@@ -36,11 +36,11 @@ theorem consuming (sig : Signature g)
   case' host h | object h | destination h => cases h
   case' returnOctets _ _ edit | object.restore _ _ _ _ edit => cases edit
   all_goals
+    dsimp only [mutates] at hit
     operand_facts at hit
-    try simp [mutates,Option.mapM,StateT.run_bind,StateT.run_pure,recordArg_run] at hit
+    try simp [Option.mapM,StateT.run_bind,StateT.run_pure,recordArg_run] at hit
   all_goals
-    operand_facts at bounds
-    simp only [Shape,Object,Destination] at shape
+    dsimp only [Shape,Object,Destination] at shape
     try subst i
   case pack | inject => exact .inl hit
   case drop => exact .inl rfl
@@ -74,6 +74,7 @@ theorem consuming (sig : Signature g)
   all_goals try solve
     | rw [shape] at loan; contradiction
     | split at shape <;> first | contradiction | rename_i eq; rw [eq] at loan; contradiction
+  all_goals operand_facts at bounds
   case' destination.fill =>
     replace shape := shape.2
     replace bounds := bounds.2.1
@@ -101,7 +102,7 @@ theorem captures (sig : Signature g) (nom : ∀ r ∈ g.records, Nominal g.recor
   have shape := types.1
   unfold Transfers at transfer
   split at transfer <;> try contradiction
-  all_goals subst i; simp only [Shape] at shape
+  all_goals subst i; dsimp only [Shape] at shape
   · rw [loan_borrowed loan] at shape; simp at shape
   · rw [fields_own shape.2] at loan; contradiction
   · rw [payload_owns shape.2] at loan; contradiction
@@ -118,7 +119,7 @@ private theorem no_action (sig : Signature g) (nom : ∀ r ∈ g.records, Nomina
   have bounds := types.2.1
   have shape := types.1
   cases op <;> try contradiction
-  all_goals operand_facts at bounds; simp only [Captures] at used; try subst i
+  all_goals operand_facts at bounds; dsimp only [Captures] at used; try subst i
   case pack =>
     exact unconsumed sig nom bounds.2 (.inl shape.2) reads.2.2.2.1 loan orig used
   case inject =>

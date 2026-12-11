@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic.Reference
 import Vive.Core.Typing.Frame
+import Vive.Core.Typing.Operands
 
 /-!
 # VC-001 · Typed integer instructions

@@ -44,10 +44,11 @@ private def optimized (chain : RenderedFloating.Chain graph l root) : Value :=
       "Integer expressions use the scalar C model and specified word helpers"])
   counted body [("blocks", encode image.body.pcs.length), ("primitives", encode names), ("optimized", encode true)]
 
-private def mixed (graph : Checked) (l : Native.Lowering) (root : String) (required : Bool) : Option Value :=
-  match RenderedFloating.Group.inspect graph l root with
+private def mixed (graph : Checked) (l : Native.Lowering) (root : String) (required : Bool)
+    (product : Result (Rendered.Emitted l)) : Option Value :=
+  match RenderedFloating.Group.inspect graph l root product with
   | .error why =>
-    match RenderedFloating.inspect graph l root with
+    match RenderedFloating.inspect graph l root product with
     | .error _ => if required then some (unsupported graph root none why) else none
     | .ok chain => some (optimized chain)
   | .ok issued =>
@@ -70,14 +71,16 @@ private def mixed (graph : Checked) (l : Native.Lowering) (root : String) (requi
 
 /-- Inspect floating workers using the original selected graph, even
     when the prepared lowering contains optimized procedures. -/
-def renderedFloating? (graph : Checked) (l : Native.Lowering) (root : String) : Option Value := do
+def renderedFloating? (graph : Checked) (l : Native.Lowering) (root : String)
+    (worker : Thunk (Result (Rendered.Emitted l))) : Option Value := do
   let q ← graph.findProc? root
   guard (RenderedFloating.Group.usesFloating graph q)
-  if let some report := mixedServices? graph l root then return report
+  let product := worker.get
+  if let some report := mixedServices? graph l root product then return report
   let direct := RenderedFloating.Group.hasSlots q
   if !direct || (Reference.FloatingSequence.certify graph.records q).isNone then
-    return ← mixed graph l root direct
-  match Native.FloatingC.inspect graph l root with
+    return ← mixed graph l root direct product
+  match Native.FloatingC.inspect graph l root product with
   | .error why => return unsupported graph root none why
   | .ok checked =>
     let names := (checked.primitives.map C.Floating.Primitive.spelling).eraseDups

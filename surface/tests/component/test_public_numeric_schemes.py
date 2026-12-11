@@ -1,21 +1,19 @@
 """Public numeric schemes defer dependent checks and preserve exact instance authority."""
 from contextlib import contextmanager
-import importlib.util
 import json
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
 
+from surface.tests.fixtures.sources import load_fixture
 from surface.tests.native import Diagnostic, Provider, check, export, load, parse
 from surface.tools import context
 
 ROOT=Path(__file__).resolve().parents[3]
 PACKET=ROOT/'surface/tests/inference/public-numeric-schemes'
 CASES=json.loads((PACKET/'CASES.json').read_text())
-_spec=importlib.util.spec_from_file_location('public_numeric_sources',PACKET/'sources.py')
-sources=importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(sources)
+sources = load_fixture('public_numeric_sources', PACKET / 'sources.py')
 
 
 class PublicNumericSchemes(unittest.TestCase):

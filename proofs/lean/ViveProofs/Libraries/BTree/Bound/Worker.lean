@@ -31,8 +31,8 @@ include down in
 private theorem header : Route p pol q m x k a l h := by
   intro lower upper c known s
   refine v.load (g.body.site 7) t.base t.header rfl rfl ?_
-  refine At.compute (g.body.site 8) 13 (inc a) rfl ?_
-  refine At.write (g.body.site 9) 14 0 rfl ?_
+  refine At.bin (g.body.site 8) (inc a) rfl ?_
+  refine At.set (g.body.site 9) 0 rfl ?_
   exact scan g cut down upper known 0 (Nat.zero_le _) lower s
 
 private theorem route {depth : Nat} (tree : Tree v a l h depth) : Route p pol q m x k a l h := by
@@ -59,8 +59,8 @@ theorem worker (valid : Valid v) :
   refine At.borrow (g.body.site 2) (.word v.root.toUInt64) rfl ?_
   refine At.write (g.body.site 3) 8 v.root.toUInt64 rfl ?_
   refine dropRef (g.body.site 4) (.word v.root.toUInt64) rfl ?_
-  refine At.write (g.body.site 5) 11 0 rfl ?_
-  refine At.write (g.body.site 6) 12 0 rfl ?_
+  refine At.set (g.body.site 5) 0 rfl ?_
+  refine At.set (g.body.site 6) 0 rfl ?_
   exact At.rebase (entry g cut valid) rfl
 
 omit cut in

@@ -20,7 +20,7 @@ include g
 private theorem skew (s : Bank) : PC p q pol m t f.kind 29 (sizes t f.kind s) := by
   have bit : t.b.n.toUInt64 >>> 4 = (t.b.n/16).toUInt64 := shifted t.b.fit 4 (by decide)
   have low : t.b.n/16 < UInt64.size := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) t.b.fit
-  refine At.compute (g.body.site 29) 10 bit rfl ?_
+  refine At.bin (g.body.site 29) bit rfl ?_
   refine Resident.testLE (g.body.site 30) t.a.fit low rfl rfl ?_ ?_
   · intro small
     cases f
@@ -31,7 +31,7 @@ private theorem skew (s : Bank) : PC p q pol m t f.kind 29 (sizes t f.kind s) :=
   · refine test (g.body.site 33) true rfl ?_
     have b : t.a.n.toUInt64 >>> 4 = (t.a.n/16).toUInt64 := shifted t.a.fit 4 (by decide)
     have l : t.a.n/16 < UInt64.size := Nat.lt_of_le_of_lt (Nat.div_le_self _ _) t.a.fit
-    refine At.compute (g.body.site 34) 10 b rfl ?_
+    refine At.bin (g.body.site 34) b rfl ?_
     refine Resident.testLE (g.body.site 35) t.b.fit l rfl rfl ?_ ?_
     · intro sm
       exact At.rebase (result g .right (.rightFound sm)) rfl

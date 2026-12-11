@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import Vive.Core.Destination.Interleaving
 
 /-! Lift actual local steps, whole helper calls and returns into the
@@ -45,7 +46,7 @@ theorem Schedule.unpassed (path : Schedule id n workers actors fills cells) (cur
   exact path.localStep cur (.call ins kept ok returned) edge
 
 abbrev saved (f : Cursor) (args : List Nat) (yes no : Nat) : Machine.Continuation :=
-  ⟨{f.frame with slots := moveArgs f.frame.slots args},args,[],yes,no⟩
+  f.frame.save args [] yes no
 
 theorem Schedule.invoke (path : Schedule id n workers actors fills cells) (cur : workers who = some f)
     (ins : f.frame.proc.code[f.frame.pc]? = some (.step (.call name types args []) yes no))
@@ -56,7 +57,7 @@ theorem Schedule.invoke (path : Schedule id n workers actors fills cells) (cur :
     Machine.advance program policy f.frame stack mem = .ok (.next g.frame (saved f args yes no :: stack) mem) ∧
     Schedule id n (place workers who (some g)) actors fills cells := by
   constructor
-  · simp [Machine.advance,ins,prepare_empty,resolved,body,bind,Except.bind,pure,Except.pure,enter,saved]
+  · exact Machine.advance_call ins (prepare_empty ..) resolved body
   simp only [Profile.handoff,Bool.and_eq_true,beq_iff_eq] at toIssuer
   obtain ⟨⟨⟨⟨name,binds⟩,edge⟩,_⟩,_⟩ := toIssuer
   rw [← name] at ins

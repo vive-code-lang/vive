@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.WorkerExecution
+import Vive.Core.Reference.CallExecution
 import Vive.Core.Reference.Library.WordDeque.Acquire.Reader
 import Vive.Core.Reference.Library.Call
 
@@ -98,7 +98,7 @@ theorem Certificate.entered (c : Certificate p proc q) (r : Request) :
   obtain ⟨full,done,pref⟩ := worker
   have passed : prepareCall (before q r) (params q) [] = .ok (some (q.args r,[])) := by cases q <;> rfl
   let caller : Machine.Frame := ⟨proc,pc q,before q r⟩
-  obtain ⟨unused,lt,run⟩ := ParallelReturn.prepared_call_exec caller (called c) passed
+  obtain ⟨unused,lt,run⟩ := Machine.prepared_call_exec caller (called c) passed
     c.target.found c.target.ordinary done []
   refine ⟨unused,by unfold enterCost; omega,fun extra => ?_⟩
   have rw_ := run extra

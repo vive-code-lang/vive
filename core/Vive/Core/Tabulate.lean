@@ -1,5 +1,5 @@
 import Vive.Core.KeyLower
-import Vive.Core.Reference.Machine
+import Vive.Core.Reference.Machine.Execution
 import Vive.Core.TableReader
 
 /-! Execute checked table initializers for native emission. -/

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import Vive.Compiler.Correspondence.Lexical.SmallStep.Requests
 
 /-! An instruction prefix in a callee either remains there or has
@@ -45,8 +46,7 @@ theorem descend (s : f.proc.code[f.pc]? = some (.step (.call n types args window
     (prep : prepareCall f.slots args windows = .ok (some (values,parents))) (found : Machine.findProc p n = .ok proc)
     (local_ : proc.decl.nativeLeaf = none) :
     ∃ k, Provider.Step p policy oracle f [] mem host (.next (Machine.frame proc values) [k] mem) host :=
-  ⟨Region.Reference.saved f args parents yes no,.ordinary (by
-    simp [Machine.advance,s,prep,found,local_,Region.Reference.saved,bind,Except.bind,pure,Except.pure])⟩
+  ⟨f.save args parents yes no, .ordinary (Machine.advance_call s prep found (by simp [local_]))⟩
 
 theorem descended (h : Provider.Step p policy oracle f [] mem host (.next g [k] out) last) :
     ∃ n types args windows yes no values parents proc, f.proc.code[f.pc]? = some (.step (.call n types args windows) yes no) ∧

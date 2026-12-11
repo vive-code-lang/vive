@@ -69,7 +69,7 @@ theorem State.rejoin (state : State p post f ks live) (site : f.proc.code[f.pc]?
 
 theorem State.enter (state : State p post f ks live) (all : Covers p) (site : f.proc.code[f.pc]? = some (.step (.call name ts ids ws) y n))
     (found : Machine.findProc p name = .ok child) (preflight : prepareCall f.slots ids ws = .ok (some (actual,parents))) :
-    State p post (Machine.frame child actual) (⟨{f with slots := moveArgs f.slots ids},ids,parents,y,n⟩ :: ks) live := by
+    State p post (Machine.frame child actual) (f.save ids parents y n :: ks) live := by
   have origin := all.body (Interleaving.Hosted.found found)
   exact .begin origin ((prepare_size preflight).trans (state.1.body.arity site found))
     (fun tag _ kept => state.rejoin site found preflight kept tag)

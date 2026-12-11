@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Image
 import ViveProofs.Packages.Receipts.Residents
-import ViveProofs.Packages.BodyGrants
+import ViveProofs.Packages.BodyGrants.Identity
 import ViveProofs.Packages.WorkerRecipe
 
 /-! VC-017/019. Inputs to the construction of a single translation

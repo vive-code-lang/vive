@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Indexed.Array
 import Vive.C.Objects.Group.Program
-import Vive.Core.Native.ObjectC.Machine.Image
 import Vive.Core.Native.ObjectC.Machine.Declarations
 import Vive.Core.Native.ObjectC.Group.Protection
 import Vive.Core.Native.ObjectC.Partition.Plan
+import Vive.Core.Typing.Rules
 
 namespace Vive.Core.Native.ObjectC.Group
 open Machine (Scope)

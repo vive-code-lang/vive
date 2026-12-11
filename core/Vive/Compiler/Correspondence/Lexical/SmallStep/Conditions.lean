@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import Vive.Compiler.Correspondence.Lexical.SmallStep.Markers
 
 /-! A live physical site is ready if the ordinary interpreter advances
@@ -30,9 +31,9 @@ variable {w : World σ} {watch : Watcher σ}
 theorem known (site : f.proc.code[f.pc]? = some (.step (.call n ts regs ws) y z))
     (prepared : prepareCall f.slots regs ws = .ok (some (args,parents))) (found : Machine.findProc g n = .ok q)
     (local_ : q.decl.nativeLeaf = none) : ¬disabled g policy f w := by
-  let k := Region.Reference.saved f regs parents y z
+  let k := f.save regs parents y z
   have go : Machine.advance g policy f [] w.1 = .ok (.next (Machine.frame q args) [k] w.1) := by
-    simp [Machine.advance,site,prepared,found,local_,k,Region.Reference.saved,bind,Except.bind,pure,Except.pure]
+    exact Machine.advance_call site prepared found (by simp [local_])
   exact fun no => no ⟨_,go⟩
 
 theorem unknown (site : f.proc.code[f.pc]? = some (.step (.call n ts regs ws) y z))

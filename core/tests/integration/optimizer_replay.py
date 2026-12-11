@@ -15,6 +15,10 @@ def edit_anonymous_result(tmp):
     frames = json.loads(captured.read_text())['frames']
     add = next(b['instruction'] for f in frames for b in f['blocks'] if b['instruction'].startswith('add '))
     opt('edit', captured, '--proc', 'plus<word>', '--at', add,
+        '--replace', add + ' # original offset', '--out', changed)
+    report = json.loads(opt('replay', changed, '--through', 'input', '--json'))
+    assert 'plus<word>' in dict(report['instances'])
+    opt('edit', captured, '--proc', 'plus<word>', '--at', add,
         '--replace', add.removesuffix('7') + '11 # new offset', '--out', changed)
     run = json.loads(opt('probe', changed, '--', '5', '3'))
     assert run['match'] and run['native']['result'] == 14
@@ -124,6 +128,10 @@ def edit_layout_and_table(tmp):
                       '  call values n ?\n  type.size out Pair\n  add out out n\n  return ok\nend\n')
     opt('repro', source, 'main', '--out', saved)
     source.unlink()
+    # An annotation must preserve the issued table and layout, even after a real edit.
+    opt('edit', saved, '--proc', 'values', '--at', 'table.lookup',
+        '--replace', 'table.lookup index # two values', '--out', saved)
+    opt('edit', saved, '--at', 'type.size', '--replace', 'type.size  out Pair', '--out', saved)
     opt('edit', saved, '--proc', 'values', '--at', 'return err', '--replace', 'return ok', '--out', saved)
     opt('edit', saved, '--at', 'add out', '--replace', 'mul out out n', '--out', saved)
     run = json.loads(opt('probe', saved, '--', '1'))

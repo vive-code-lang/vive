@@ -24,7 +24,7 @@ def memberLabel (s : String) : String :=
     for an enclosing inline aggregate. Layout types are in dependency order. -/
 def Layout.withMembers (l : Layout) (p : Checked) (sources : Std.HashSet String) : Result Layout := do
   if sources.isEmpty then return l
-  let records := Std.HashMap.ofList (p.records.map fun r => (r.name,r))
+  let records := Record.byName p.records
   let mut productLabels : Std.HashMap Ty C.Objects.Labels := {}
   for t in l.types do
     match t with

@@ -19,12 +19,16 @@ The first command checks the entry and both exits. The second prints `{"status":
 
 ## Walk packed rows
 
-Select `std = { modules = ["segments"] }` under `[dependencies]`.
+In a package, replace `imports std/segments` in the examples below with
+`std = { modules = ["segments"] }` under `[dependencies]`.
 Use [`Segments`](segments.vive) when one sequence holds the elements
 and another holds a length for each row.
 
+<!-- vive:check -->
 ```vive
-fn peak_sum(data:slice<word>, sizes:slice<u32>) -> total
+imports std/segments
+
+fn peak_sum(data:slice<word>, sizes:slice<u32>) -> total:word
   sum := 0
   expand Segments i row data sizes
     if row.len == 0 continue
@@ -44,11 +48,13 @@ opening that row fails. Unused trailing elements are allowed.
 
 ## Compare aligned chunks
 
-Select `std = { modules = ["segments"] }` under `[dependencies]`.
 `Chunks` gives you a start and a count for each block of up to `width`
 items. Use those coordinates to visit the same positions in two views.
 
+<!-- vive:check -->
 ```vive
+imports std/segments
+
 fn changed_blocks(left right:bytes, width:word) -> result:word
   guard left.len == right.len
   changed := 0
@@ -73,7 +79,10 @@ hold even at `word.max`. [Boundary example](../tests/integration/packages/record
 Select `segments` when you need both a record number and its position
 in a flat view. This example reads the first byte of each record.
 
+<!-- vive:check -->
 ```vive
+imports std/segments
+
 fn tag_sum(data:bytes, count stride:word) -> total:word
   sum = 0
   expand Offsets i pos count stride
@@ -107,7 +116,10 @@ half-open interval. Both forms use the destination's element type and
 evaluate the value at each position. Omit the value to write zeros,
 as in `expand Fill dst dst.len`.
 
+<!-- vive:check -->
 ```vive
+imports std/segments
+
 fn fill_cells edit dst:mutbytes first stop:word
   expand Fill dst first 23
   expand FillRange dst first stop 37
@@ -120,7 +132,10 @@ checks the entire range before writing, use
 
 Use `Append` from the same module to extend a prefix one cell at a time.
 
+<!-- vive:check -->
 ```vive
+imports std/segments
+
 fn emit edit dst:mutbytes edit used:word
   expand Append dst used 42
 ```

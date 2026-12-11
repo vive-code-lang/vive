@@ -1,5 +1,5 @@
 import Vive.Core.Check.CallTyping.Arguments
-import Vive.Core.Reference.Machine
+import Vive.Core.Reference.InstructionStep
 import Vive.Core.Reference.Preparation
 import Vive.Core.Range.Restoration
 import Vive.Memory.Spans
@@ -17,28 +17,21 @@ theorem call_byte_subspan (program : Checked) (policy : RunPolicy) (f : Machine.
     (arg : args[j]? = some i) (live : next.slots[j]? = some (some (.byteView child))) :
     ∃ parent : ByteView, f.slots[i]! = some (.byteView parent) ∧
       child.span.within parent.span := by
-  cases prepared : prepareCall f.slots args windows with
-  | error msg => simp [Machine.advance,site,prepared,bind,Except.bind] at stepped
-  | ok result =>
-    cases result with
-    | none =>
-      simp [Machine.advance,site,prepared,bind,Except.bind,pure,Except.pure] at stepped
-    | some pair =>
-      obtain ⟨actual,parents⟩ := pair
-      cases resolved : Machine.findProc program name with
-      | error msg => simp [Machine.advance,site,prepared,resolved,bind,Except.bind] at stepped
-      | ok callee =>
-        by_cases foreign : callee.decl.nativeLeaf.isSome
-        · simp [Machine.advance,site,prepared,resolved,foreign,bind,Except.bind,throw] at stepped
-        · simp only [Machine.advance,site,prepared,resolved,foreign,bind,Except.bind,pure,Except.pure] at stepped
-          cases stepped
-          have inside : j < actual.size := by
-            rw [prepare_size prepared]
-            exact (List.getElem?_eq_some_iff.mp arg).1
-          have inArgs : actual[j]? = some (some (.byteView child)) := by
-            simpa [Machine.frame,entrySlots_arg inside] using live
-          obtain ⟨parent,source,inside⟩ := prepare_byte_view prepared arg inArgs
-          exact ⟨parent,source,inside.spans⟩
+  generalize shape : Machine.Next.next next (saved :: stack) mem' = result at stepped
+  cases InstructionStep.observed stepped with
+  | fault hit | ret hit | jump hit => simp [site] at hit
+  | refused | op => simp at shape
+  | @call _ _ _ _ _ _ actual _ _ hit prepared _ _ =>
+    rw [site] at hit
+    cases hit
+    cases shape
+    have inside : j < actual.size := by
+      rw [prepare_size prepared]
+      exact (List.getElem?_eq_some_iff.mp arg).1
+    have inArgs : actual[j]? = some (some (.byteView child)) := by
+      simpa [Machine.frame,entrySlots_arg inside] using live
+    obtain ⟨parent,source,inside⟩ := prepare_byte_view prepared arg inArgs
+    exact ⟨parent,source,inside.spans⟩
 
 /-- If the caller's views were disjoint, two callee arguments obtained from
     them cannot name the same byte at any valid pair of offsets. -/
@@ -147,10 +140,10 @@ theorem call_transfers (program : Checked) (policy : RunPolicy) (f : Machine.Fra
       (∀ view, (j,view) ∉ saved.parents) ∧
       (∀ k, k ∉ args → saved.caller.slots[k]?.join = f.slots[k]?.join) := by
   have entry := prepare_whole (callee := callee) prepared (List.mem_zipIdx_iff_getElem?.mp position) held whole
-  refine ⟨Machine.frame callee actual, ⟨{ f with slots := moveArgs f.slots args }, args, parents, yes, no⟩,
+  refine ⟨Machine.frame callee actual, f.save args parents yes no,
     ?_, entry.1, ?_, fun _ atK => Analysis.ListCounts.unique_position unique atK (List.mem_zipIdx_iff_getElem?.mp position),
     entry.2, ?_⟩
-  · simp [Machine.advance, site, prepared, resolved, ordinary, bind, Except.bind, pure, Except.pure]
+  · exact Machine.advance_call site prepared resolved ordinary
   · change (moveArgs f.slots args)[i]?.join = none
     rw [moveArgs_join, if_pos (List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp position))]
   · intro k unpassed

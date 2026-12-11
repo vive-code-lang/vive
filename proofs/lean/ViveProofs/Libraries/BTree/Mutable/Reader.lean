@@ -33,7 +33,7 @@ theorem worker (g : Layout p q b) (ok : Ready v x s) :
     let val := v.value (x.rank b)
     apply Produces.returns
     refine Produces.start g.body (n:=4) (s:=a) ?_ rfl
-    refine At.write (g.body.site 0) 3 (dir b) rfl ?_
+    refine At.set (g.body.site 0) (dir b) rfl ?_
     by_cases h : x.live <;> simp only [useful,h,decide_true,decide_false,Mutable.Step.result,nextOut,if_true,if_false] at ran ⊢
     · refine At.call g.target (g.body.site 1) (fun z => ((z.set 0 none).set 1 (some item)).set 2 (some val)) ran rfl
         (by exact Nat.le_refl 4) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_

@@ -26,20 +26,6 @@ def Qualifier.after (q : Qualifier) (c : Char) : Qualifier :=
   else if c == ':' then if q == .colon then .code else .colon
   else if c.isWhitespace then q else .bare
 
-/-- A single colon marks a name. A code qualifier or initializer
-    marker belongs to the surrounding expression. -/
-def labelAt (s : String) (i : String.Pos) : Bool :=
-  if _h : i.byteIdx < s.utf8ByteSize then
-    let c := s.get i
-    if c == ':' then
-      let next := s.get (s.next i)
-      !(next == ':') && !(next == '=')
-    else if c.isWhitespace then labelAt s (s.next i)
-    else false
-  else false
-termination_by s.utf8ByteSize-i.byteIdx
-decreasing_by exact Nat.sub_lt_sub_left _h (s.lt_next i)
-
 @[inline] def Qualifier.binding? (q : Qualifier) (env : Bindings) (name : String) (label : Unit → Bool) :=
   env[name]?.filter fun v => memberSpelling v || !(q == .dot || q == .code || label ())
 

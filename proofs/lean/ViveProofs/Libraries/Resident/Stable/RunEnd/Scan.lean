@@ -19,7 +19,7 @@ private theorem compare {back : Bool} (before : lo < k) (inside : k+1 < hi)
   have sites := g.sites back
   obtain ⟨_,r,ran,rank⟩ := cmp pol m w.initial valid k (k+1) (by omega) (by omega)
   have dec : (k+1).toUInt64 - 1 = k.toUInt64 := by simp
-  refine At.compute sites.prev 8 dec rfl ?_
+  refine At.bin sites.prev dec rfl ?_
   refine At.call g.cmp sites.call (·.set 6 (r.map Value.word)) ran rfl (by exact Nat.le_refl 5)
     (restore_set (by simp) rfl) ?_
   cases r with
@@ -39,7 +39,7 @@ theorem scan (back : Bool) (k : Nat) (before : lo < k) (low : k < hi) : Goes p p
   intro chain s
   have sites := g.sites back
   have fits := Nat.lt_of_le_of_lt bound w.sized
-  refine At.compute sites.inc_ 7 (inc k) rfl ?_
+  refine At.bin sites.inc_ (inc k) rfl ?_
   refine At.lt sites.test (show k+1 < UInt64.size by omega) fits rfl rfl ?_ ?_
   · intro inside
     exact At.rebase (compare g valid bound cmp before inside chain (scan back (k+1) (by omega) inside)) rfl

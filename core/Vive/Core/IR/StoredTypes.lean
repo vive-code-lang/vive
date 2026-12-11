@@ -1,8 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Reachable.Fold
+import Vive.Analysis.Tables
 import Vive.Core.IR.Object
 
 namespace Vive.Core
+
+/-- Index resolved layouts in order, keeping the last entry for each name. -/
+def Record.byName (records : List Record) : Std.HashMap String Record :=
+  Analysis.toMap records fun r => (r.name,r)
 
 /-- Traverse representation edges, including instantiated fields of recursive
     stores. Phantom arguments have no representation edge. -/
@@ -17,7 +22,7 @@ def Ty.storedTypes (byName : Std.HashMap String Record) (roots : List Ty) : Resu
     products must also satisfy the representation after substitution. -/
 def ObjectShape.instances? (records : List Record) : Option (List Ty → Result (List Ty)) := do
   guard (records.any fun r => r.reprC && !r.params.isEmpty)
-  let byName := Std.HashMap.ofList (records.map fun r => (r.name, r))
+  let byName := Record.byName records
   return fun roots => return (← Ty.storedTypes byName roots).filter fun
     | .named n (_ :: _) => (byName[n]?).any (·.reprC)
     | _ => false

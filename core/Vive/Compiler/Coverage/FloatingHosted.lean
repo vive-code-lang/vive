@@ -92,10 +92,11 @@ private def describeMixed {source : Checked} {unit : C.TranslationUnit} (w : Nat
   let fields := if forward then ("budget",encode w.budget) :: fields else fields
   counted (proved names facts assumptions) fields
 
-def mixedServices? (graph : Checked) (l : Native.Lowering) (name : String) : Option Value := do
+def mixedServices? (graph : Checked) (l : Native.Lowering) (name : String)
+    (product : Result (Rendered.Emitted l)) : Option Value := do
   guard (hasServices graph)
-  if let .ok direct := RenderedFloating.Hosted.inspect graph l name then return describeMixed direct.image .worker
-  let cert ← (RenderedFloating.Hosted.compareWorker graph l name).toOption
+  if let .ok direct := RenderedFloating.Hosted.inspect graph l name product then return describeMixed direct.image .worker
+  let cert ← (RenderedFloating.Hosted.compareWorker graph l name product).toOption
   return describeMixed cert.artifact.image .worker true
 
 def mixedPublic? (graph : Checked) (name : String) (output : Thunk (Result C.Export))

@@ -65,9 +65,9 @@ theorem recover {v : Arena} (g : Layout p q v.projection) (x : Needle v) (ok : V
       intro j h; simp [u,Bank.set,Bank.empty,show 0≠j by omega,show 1≠j by omega]) 14
     refine Produces.start g.body (n:=19) (s:=u) ?_ initial
     refine Records.unpack (g.body.site 0) (Replace.original v) rfl ?_
-    refine At.write (g.body.site 1) 14 0 rfl ?_
-    refine At.write (g.body.site 2) 15 0 rfl ?_
-    refine At.write (g.body.site 3) 16 0 rfl ?_
+    refine At.set (g.body.site 1) 0 rfl ?_
+    refine At.set (g.body.site 2) 0 rfl ?_
+    refine At.set (g.body.site 3) 0 rfl ?_
     refine At.borrow (g.body.site 4) x.needle rfl ?_
     refine At.call g.find (g.body.site 5) (fun s => ((s.set 14 (reg a)).set 15 (reg i)).put 16 hit) ran rfl
       (by exact Nat.le_refl 7) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_

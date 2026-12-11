@@ -7,10 +7,12 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from surface.tests.fixtures.ordering import provider_interface
 from surface.tests.native import Diagnostic, Provider, declarations, export, load
 from surface.tools.context import describe
 
-baseline = import_module('surface.tests.component.test_ablation_main_receiver')
+ordering = import_module('surface.tests.host-ordering.algorithm.ablation.contracts')
+HOST_SCHEMA = json.loads(ordering.frozen_text(ordering.OLD_PLAN))['host_schema']
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT / 'surface/tests/projection-catalog'
 CASES = json.loads((HERE/'cases.json').read_text())
@@ -27,7 +29,7 @@ def prepare(files, *, interface=None, options=None, missing=False):
                      source_host_bindings=True)
     admission.update(options or {})
     library = None if missing else Provider(ROOT / 'surface/tests/host-ordering/algorithm/provider.vive',
-        deepcopy(baseline.interface() if interface is None else interface), root, **admission)
+        provider_interface(HOST_SCHEMA) if interface is None else deepcopy(interface), root, **admission)
     try: return directory,load(root/'source.vive',library)
     except BaseException: directory.cleanup();raise
 
@@ -36,7 +38,7 @@ class ProjectionCatalogSource(unittest.TestCase):
     def test_frozen_api_and_exact_prototype_control_match(self):
         edit=CASES['control_transformation'];control=PROGRAM.replace(edit['before'],edit['after'],1)
         expected={k:deepcopy(CASES['public_contract'][k]) for k in ('module','profile','domains','sums','functions')}
-        expected['hosts']=deepcopy(baseline.FROZEN['source_plan']['host_schema'])
+        expected['hosts']=deepcopy(HOST_SCHEMA)
         expected['fingerprint']=hashlib.sha256(json.dumps(expected,sort_keys=True,separators=(',',':')).encode()).hexdigest()
         for source in (PROGRAM,control):
             temporary,checked=prepare({'source.vive':source})
@@ -87,7 +89,9 @@ class ProjectionCatalogSource(unittest.TestCase):
 
     def test_synthetic_metadata_refusals(self):
         for row in REFUSALS['metadata_controls']:
-            interface=deepcopy(baseline.interface());selected=row['select'];options={}
+            interface = provider_interface(HOST_SCHEMA)
+            selected = row['select']
+            options = {}
             obj=interface
             if 'procedure' in selected:
                 obj=next(p for p in interface['procedures'] if p['name']==selected['procedure'])

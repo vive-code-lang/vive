@@ -1,34 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Plans
 import Vive.Compiler.Package.Native
-import Vive.Compiler.Package.Recipes
+import ViveProofs.Packages.BodyGrants.Identity
 import ViveProofs.Compiler.ByteLiterals.Intern
 
 /-! Host authority carried all the way into the packed or linked
     declarations of each emitted object and inline C header. -/
 namespace ViveProofs.Packages.BodyGrants
 open Vive.Core Vive.Compiler.Package
-
-structure Identity (a b : Proc) : Prop where
-  name : b.name = a.name
-  origin : b.origin = a.origin
-  leaf : b.nativeLeaf = a.nativeLeaf
-
-private theorem identity (q : Proc) : Identity q q := ⟨rfl,rfl,rfl⟩
-
-theorem atCalls (p : Optimizer.ImportBody.Sources) (q : CheckedProc) (external : CheckedProc → Bool)
-    (table? : CheckedProc → Option WordTable := fun _ => none) :
-    Identity q.decl (Optimizer.ImportBody.atCalls p q external table?).1.decl := by
-  unfold Optimizer.ImportBody.atCalls
-  dsimp only [Id.run,bind,pure]
-  repeat' first | exact ⟨rfl,rfl,rfl⟩ | split
-
-theorem localBody (l : Placement) (o : RecipeOptions) (root n : String) :
-    Identity l.workers.byName[n]!.decl (Contents.localBody l o root n).decl := by
-  unfold Contents.localBody Contents.included
-  split
-  · exact atCalls _ _ _ _
-  · exact identity _
 
 theorem Identity.provider {q r : CheckedProc} (h : Identity q.decl r.decl) :
     Grants.Provider r k ↔ Grants.Provider q k := by

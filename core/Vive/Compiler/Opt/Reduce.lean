@@ -1,4 +1,5 @@
 import Vive.Compiler.Opt.Replay
+import Vive.Core.DebugInfo
 
 namespace Vive.Compiler.Opt
 open Core Lean
@@ -24,6 +25,25 @@ private def bypass (blocks : Array Block) (first stop : Nat) : Option (Array Blo
       result := result.push {b with success := yes, refusal := no}
   return result
 
+/-- Adjacent procedure headers delimit candidate groups of source lines.
+    A group can include other declarations. Relinking decides whether it can go. -/
+private def sourceCuts (headers : Std.HashSet (String × Nat)) (m : ModuleImage) :
+    List (Array Nat) :=
+  let lines := Array.range (m.lines.size + 1)
+  let groups := lines.filter fun i =>
+    i == 0 || i == m.lines.size || headers.contains (m.origin, i+1)
+  if groups.size > 2 && groups.size < lines.size then [groups, lines] else [lines]
+
+/-- Keep source coordinates stable in the declarations and saved observations. -/
+private def blank (m : ModuleImage) (first stop : Nat) : Option ModuleImage := Id.run do
+  let mut lines := m.lines
+  let mut changed := false
+  for j in [first:stop] do
+    if !lines[j]!.trim.isEmpty then
+      lines := lines.set! j ""
+      changed := true
+  return if changed then some {m with lines} else none
+
 /-- Accept only readmitted candidates that exhibit the original observation.
     Try large contiguous removals first, then individual instructions. -/
 def minimize (input : Snapshot) (original : Snapshot.Linked) (checked : Root)
@@ -34,26 +54,24 @@ def minimize (input : Snapshot) (original : Snapshot.Linked) (checked : Root)
   -- Shrink the declaration witnesses first. Refreshing them regenerates the
   -- concrete closure, so do this only for a capture with no user graph edits.
   if (original.frames.map (·.blocks)) == input.frames.map (·.blocks) then
+    let headers := Std.HashSet.ofList <|
+      original.entry.program.procs.filterMap fun p => sourceLine? p.decl.location
     for m in [:input.modules.size] do
-      let mod := result.modules[m]!
-      let mut size := mod.lines.size
-      while size > 0 do
-        let mut i := 0
-        while i < mod.lines.size do
-          let mut lines := result.modules[m]!.lines
-          let mut changed := false
-          for j in [i:min lines.size (i+size)] do
-            if !lines[j]!.trim.isEmpty then
-              lines := lines.set! j ""
-              changed := true
-          if changed then
-            let trial := {result with modules := result.modules.modify m fun v => {v with lines}}
-            if let .ok next := trial.link then
-              if let some accepted ← accept {trial with frames := next.frames} next.entry then
-                result := accepted
-                linked := next
-          i := i+size
-        size := size / 2
+      for cuts in sourceCuts headers result.modules[m]! do
+        let count := cuts.size - 1
+        let mut size := count
+        while size > 0 do
+          let mut i := 0
+          while i < count do
+            let start := cuts[i]!
+            i := min count (i+size)
+            let some image := blank result.modules[m]! start cuts[i]! | continue
+            let trial := {result with modules := result.modules.set! m image}
+            let .ok next := trial.link | continue
+            if let some accepted ← accept {trial with frames := next.frames} next.entry then
+              result := accepted
+              linked := next
+          size := size / 2
   for a in [:result.frames.size] do
     let mut size := result.frames[a]!.blocks.size
     while size > 0 do

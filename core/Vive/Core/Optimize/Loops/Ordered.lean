@@ -64,12 +64,10 @@ def Counted.validates (c : Counted) (defs : Definitions p) (r : Region) : Bool :
   if c.spans.isEmpty && c.bulk.isNone then return true
   let f := defs.facts r c.guards
   unless f.trip == some c.trip do return false
-  let spans := Std.HashMap.ofList (f.accesses.toList.map fun s => (s.pc,s))
-  let derived := deferredIndex fun _ => Std.HashMap.ofList
-    ((Arithmetic.translated p r f c.trip).toList.map fun t => (t.pc,t))
+  let derived := deferredIndex fun _ => Arithmetic.translated p r f c.trip
   let bases := if c.fit.windows.isEmpty then #[] else defs.entryBases r c.trip.limit c.spans
   for s in c.spans, i in [:c.spans.size] do
-    unless spans[s.pc]? == some s || derived.get[s.pc]? == some s do return false
+    unless spanAt? f.accesses s.pc == some s || spanAt? derived.get s.pc == some s do return false
     unless f.effects.get.stableExtent s.view && c.fit.covers c.trip s (bases[i]?).join do return false
   if let some b := c.bulk then
     unless bulk? p r f c.trip c.spans == some {b with disjoint := false} do return false

@@ -30,7 +30,7 @@ private theorem combine (s : Bank) : Active p pol q v m 18 (cut v src dst width 
     ⟨Stable.Edge.upper,Nat.le_trans Stable.Edge.upper u,runs_⟩ (Nat.le_trans Stable.Edge.upper t)
   have updated := buffers.change (.refl src) change.toSame
   refine At.call g.merge (g.body.site 18) (·.set 2 ys.slot) ran rfl (by exact Nat.le_refl 6) (restore_set (by simp) rfl) ?_
-  refine At.write (g.body.site 19) 7 hi.toUInt64 rfl (At.jump (g.body.site 20) ?_)
+  refine At.set (g.body.site 19) hi.toUInt64 rfl (At.jump (g.body.site 20) ?_)
   exact At.rebase (next src ys updated rest (written.extend active change sorted)) rfl
 
 private theorem offset {pos n width : Nat} (low : pos ≤ n) : pos.toUInt64 + (min width (n-pos)).toUInt64 = (edge pos width n).toUInt64 :=
@@ -43,14 +43,14 @@ theorem compute (s : Bank) : Active p pol q v m 12 (state v src dst width k s) :
   have fit := Nat.lt_of_le_of_lt small bound
   let mid := edge k width v.n
   have middle : mid ≤ v.n := Stable.Edge.upper
-  refine At.compute (g.body.site 12) 8 (word_sub le) rfl ?_
+  refine At.bin (g.body.site 12) (word_sub le) rfl ?_
   refine selectMin (g.body.site 13) fit (right := v.n-k) (by omega) rfl rfl ?_
-  refine At.compute (g.body.site 14) 9 (offset (width := width) le) rfl ?_
-  refine At.compute (g.body.site 15) 8 (word_sub middle) rfl ?_
+  refine At.bin (g.body.site 14) (offset (width := width) le) rfl ?_
+  refine At.bin (g.body.site 15) (word_sub middle) rfl ?_
   refine selectMin (g.body.site 16) fit (right := v.n-mid) (by omega) rfl rfl ?_
   have last : mid.toUInt64 + (min width (v.n-mid)).toUInt64 = (edge k (width+width) v.n).toUInt64 :=
     (offset middle).trans (congrArg Nat.toUInt64 Stable.Edge.twice)
-  refine At.compute (g.body.site 17) 10 last rfl ?_
+  refine At.bin (g.body.site 17) last rfl ?_
   exact At.rebase (combine g active next buffers runs written) rfl
 
 end Planning

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Zipped
 import Vive.Surface.Annotation.Statements
 
 namespace Vive.Surface.Annotation
@@ -11,7 +12,7 @@ def Header (env : TypeEnv) (f : CheckedFunction) (decl : FunctionDecl) (sig : Fu
   sig.modes.map (·.spelling) = decl.params.map (·.mode.spelling) ∧
   decl.params.map (fun p => (p.name.text,f.bindings[p.name.toSite.key]?)) =
     f.params.map (fun p => (p.1,some p.2)) ∧
-  (decl.params.zip f.params).all (fun (p,(_,ty)) =>
+  Analysis.Zipped.allArray decl.params f.params (fun p (_,ty) =>
     (p.type.map (paramType env · p.mode)).getD ty == ty) ∧
   (decl.result.map env.resolve).getD f.result = f.result
 

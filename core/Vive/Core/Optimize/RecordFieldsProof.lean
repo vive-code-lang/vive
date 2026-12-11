@@ -1,6 +1,6 @@
 import Vive.Core.Optimize.RecordFields.Transfer
 import Vive.Core.Optimize.OutputCommitProof
-import Vive.Core.Reference.Machine
+import Vive.Core.Reference.InstructionStep
 import Vive.Core.Range.Restoration
 
 namespace Vive.Core.RecordFields
@@ -101,9 +101,9 @@ theorem field_call_entry {caller callee : CheckedProc} {slots : Slots} {front la
   let args := front ++ field :: later
   let values := gatherArgs slots args
   let child := Machine.frame callee values
-  let k : Machine.Continuation := ⟨⟨caller,pc,moveArgs slots args⟩,args,[],yes,no⟩
+  let k := Machine.Frame.save ⟨caller,pc,slots⟩ args [] yes no
   refine ⟨child,k,?_,?_,rfl,rfl,rfl⟩
-  · simp [Machine.advance,edge,prepare_empty,target,ordinary,args,child,values,k,bind,Except.bind,pure,Except.pure]
+  · exact Machine.advance_call edge (prepare_empty ..) target ordinary
   · have arg : args[front.length]? = some field := by simp [args,List.getElem?_append_right]
     have value : slots[field]! = some v := by rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,resident]; rfl
     change (entrySlots callee values)[front.length]? = _

@@ -41,8 +41,7 @@ theorem Current.typed (current : Current p policy q args f ks) :
     supply several windows, each of which must restore its parent. -/
 def views (p : Checked) (names : List String) : Bool :=
   names.all fun name => (p.findProc? name).any fun q =>
-    q.code.all (Schedule.stable p q) && (q.decl.nativeLeaf.isNone || q.decl.args.all fun s =>
-      !s.live || !(s.ty.isMemoryView || s.ty.isTypedView) || (q.decl.liveOnExit true s && q.decl.liveOnExit false s))
+    q.code.all (Schedule.stable p q) && Schedule.publishes q
 
 theorem site_kept {q : CheckedProc} {pc : Nat}
     (known : views p names) (here : Registered p names q)
@@ -54,24 +53,32 @@ theorem site_kept {q : CheckedProc} {pc : Nat}
   obtain ⟨bound,rfl⟩ := Array.getElem?_eq_some_iff.mp site
   exact Schedule.preserved (Array.all_eq_true.mp proof.1 _ bound) held
 
+/-- Native publication keeps each incoming descriptor on either exit. -/
+theorem publishedDescriptor (known : Schedule.publishes q) (leaf : q.decl.nativeLeaf = some provider)
+    (retained : Schedule.descriptor q j) (committed : out = Provider.commit q.decl args staged tag) :
+    j < out.size ∧ out[j]! = args[j]! := by
+  simp only [Schedule.publishes,leaf,Option.isNone_some,Bool.false_or] at known
+  cases slot : q.decl.args[j]? with
+  | none => simp [Schedule.descriptor,slot] at retained
+  | some s =>
+    have bound := (List.getElem?_eq_some_iff.mp slot).1
+    simp only [Schedule.descriptor,slot,Option.any_some] at retained
+    have exits := List.all_eq_true.mp known s (List.mem_of_getElem? slot)
+    simp [retained] at exits
+    have live := (Bool.and_eq_true_iff.mp retained).1
+    have exit : q.decl.liveOnExit tag s := by cases tag <;> first | exact exits.1 | exact exits.2
+    subst out
+    exact ⟨by simpa only [Provider.commit,Array.size_ofFn] using bound,by simp [Provider.commit_at slot,exit,live]⟩
+
 theorem at_native (known : views p names) (here : Registered p names q)
     (leaf : q.decl.nativeLeaf = some provider)
     (reply : Supply p q.decl args ok out) (retained : Schedule.descriptor q j) :
     j < out.size ∧ out[j]! = args[j]! := by
   obtain ⟨name,member,resolved⟩ := here
   have proof := List.all_eq_true.mp known name member
-  simp only [resolved,Option.any_some,Bool.and_eq_true,leaf,Option.isNone_some,Bool.false_or] at proof
-  cases slot : q.decl.args[j]? with
-  | none => simp [Schedule.descriptor,slot] at retained
-  | some s =>
-    have bound := (List.getElem?_eq_some_iff.mp slot).1
-    obtain ⟨live,view⟩ := (by simpa [Schedule.descriptor,slot] using retained : s.live = true ∧ (s.ty.isMemoryView || s.ty.isTypedView) = true)
-    have exits := List.all_eq_true.mp proof.2 s (List.mem_of_getElem? slot)
-    have onExit : q.decl.liveOnExit ok s = true := by
-      simp [live,view] at exits
-      cases ok <;> first | exact exits.1 | exact exits.2
-    obtain ⟨_,staged,rfl⟩ := reply
-    exact ⟨by simpa only [Provider.commit,Array.size_ofFn] using bound,by simp [Provider.commit_at slot,onExit,live]⟩
+  simp only [resolved,Option.any_some,Bool.and_eq_true] at proof
+  obtain ⟨_,_,committed⟩ := reply
+  exact publishedDescriptor proof.2 leaf retained committed
 
 theorem rebind {s out : Slots} {i : Nat}
     (enter : prepareCall s xs ws = .ok (some (actual,parents)))

@@ -157,7 +157,7 @@ fn rebound(src:bytes, n overlap:word) -> left right:bytes
     let (ok,after) ← run graph draw #[view n,value 2] (Array.replicate n 0)
     check (ok == success && after == expected) "changed writes on a repeated split"
 
-def main : IO Unit := do
+def LoopPlanCases.calls : IO Unit := do
   siblingReturns
   planar
   mjpeg

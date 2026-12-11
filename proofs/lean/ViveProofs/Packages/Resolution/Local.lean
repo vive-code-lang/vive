@@ -123,9 +123,6 @@ private theorem Account.insert (h : Account p scope init bs prev) (ok : Local p 
     rw [add,h.exact_,append,at_]
     simp only [or_assoc,or_left_comm]
 
-private theorem unpack (ok : problemAt loc action = .ok value) : action = .ok value := by
-  cases action <;> cases ok; rfl
-
 private theorem initial (ds : List Proc) (imports : MethodTable) :
     let defaults := Methods.localSignatures ds (Rows.of imports)
     Account p scope imports [] (imports ++ defaults) := by
@@ -168,7 +165,7 @@ private theorem account (ran : Methods.link p scope imports = .ok table) :
     (fun prior state => Account p scope imports prior state.rows.table) ?_ (initial scope.procs imports) loop
   intro prior b state ack ok hit
   obtain ⟨⟨_,_⟩,first,hit⟩ := Result.bind_ok hit
-  obtain ⟨m,read,rest⟩ := Result.bind_ok (unpack first)
+  obtain ⟨m,read,rest⟩ := Result.bind_ok (Result.of_mapError first)
   obtain ⟨impl,made,done⟩ := Result.bind_ok rest
   cases done
   cases hit

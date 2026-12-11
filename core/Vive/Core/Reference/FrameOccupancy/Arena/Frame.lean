@@ -129,7 +129,7 @@ inductive Saved (c : Certificate src p entry) (root : CheckedProc) (inputs : Slo
       (cap : Capture p.records child.decl parent.slots xs actual parents)
       (resume : ∀ ok returned, (.ret ok ∈ child.code ∨ child.decl.nativeLeaf.isSome) →
         Outputs p.records child.decl actual ok returned → FrameOK c args ((parent.save xs parents y z).resume ok returned)) :
-      Saved c root inputs child actual (⟨{parent with slots := moveArgs parent.slots xs},xs,parents,y,z⟩::stack)
+      Saved c root inputs child actual (parent.save xs parents y z :: stack)
 
 def Current (c : Certificate src p entry) (root : CheckedProc) (inputs : Slots)
     (f : Frame) (ks : List Continuation) :=

@@ -37,7 +37,7 @@ private theorem scan (k : Nat) (pos : 0 < k) (fit : k < UInt64.size)
   refine At.lt (g.body.site 3) fit v.limit rfl rfl ?_ ?_
   · intro low
     obtain ⟨_,r,ran,rank⟩ := Compare.worker (v := v) (pol := pol) (m := m) g.comparison (show k-1 < v.n by omega) low (s 4)
-    refine At.compute (g.body.site 4) 5 (word_sub (show 1 ≤ k by omega)) rfl ?_
+    refine At.bin (g.body.site 4) (word_sub (show 1 ≤ k by omega)) rfl ?_
     refine At.call g.cmp (g.body.site 5) (·.put 4 r) ran rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
     refine At.eq (g.body.site 6) r rfl ?_ ?_
     · intro desc
@@ -45,7 +45,7 @@ private theorem scan (k : Nat) (pos : 0 < k) (fit : k < UInt64.size)
       exact At.rebase (run g bad) rfl
     · intro le
       have sized := Nat.lt_of_le_of_lt low v.limit
-      refine At.compute (g.body.site 7) 3 (inc k) rfl (At.jump (g.body.site 8) ?_)
+      refine At.bin (g.body.site 7) (inc k) rfl (At.jump (g.body.site 8) ?_)
       exact At.rebase (scan (k+1) (by omega) sized (chain.next (rank.left.mp le))) rfl
   · intro done
     have yes : InOrder v := by
@@ -62,8 +62,8 @@ theorem worker : ∃ fuel ok ys after, Returns p pol fuel (Machine.frame q (args
   have output : Produces p pol (Machine.frame q (args v v.data)) m (result v pol m) := by
     refine Produces.start g.body (n := 6) (s := Bank.empty.set 0 v.slot) ?_ rfl
     refine At.write (g.body.site 0) 2 v.n.toUInt64 rfl ?_
-    refine At.write (g.body.site 1) 3 1 rfl ?_
-    refine At.write (g.body.site 2) 4 1 rfl ?_
+    refine At.set (g.body.site 1) 1 rfl ?_
+    refine At.set (g.body.site 2) 1 rfl ?_
     exact At.rebase (scan g 1 (by decide) (by decide) (.short (by decide))) rfl
   obtain ⟨_,ok,_,after,ran,ys,rfl,post⟩ := output
   exact ⟨_,ok,ys,after,ran,post⟩

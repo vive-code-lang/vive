@@ -48,7 +48,7 @@ theorem edge (t : Trees) (g : Layout p q t.a.projection) (last : Bool) (h : Good
   obtain ⟨_,got⟩ := selectKey (m:=m) (pol:=pol) sel t.a (Relations.checked t.left) live
   refine At.call (pick g last) site (·.set 3 (Algebra.output t out)) got rfl
     (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
-  refine At.write (g.body.site 24) 6 7 rfl ?_
+  refine At.set (g.body.site 24) 7 rfl ?_
   exact At.rebase (finish (c:=c) g d out (Good.done h.ca h.cb) (State.refl c) move) rfl
 
 

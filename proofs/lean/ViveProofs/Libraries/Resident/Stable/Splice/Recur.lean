@@ -53,8 +53,8 @@ theorem divide (h : Ready w xs lo mid hi) (cut : SplitAt w.order (w.read xs) lo 
   have groups : Blocks w.order (w.read ys) lo a (boundary a mid b) b hi := by rw [changed]; exact SplitAt.parts h.facing cut
   refine At.call g.rotate_ (g.body.site 31) (·.set 0 (w.root ys)) ran rfl (by exact Nat.le_refl 6)
     (restore_set (by simp) rfl) ?_
-  refine At.compute (g.body.site 32) 12 (word_sub cut.after) rfl ?_
-  refine At.compute (g.body.site 33) 15 (add a (b-mid)) rfl ?_
+  refine At.bin (g.body.site 32) (word_sub cut.after) rfl ?_
+  refine At.bin (g.body.site 33) (add a (b-mid)) rfl ?_
   refine At.weaken (At.rebase (first g more cut.lower cut.upper h.size groups live) rfl) ?_
   intro ok fields mem post
   obtain ⟨zs,same,memory,next⟩ := post

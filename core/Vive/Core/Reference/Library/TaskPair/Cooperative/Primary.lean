@@ -39,7 +39,7 @@ structure Primary (p : Checked) (q : CheckedProc) where
   same : plan.route = .of (forward target)
 
 def primary? (p : Checked) (q : CheckedProc) : Option (Primary p q) := do
-  let (_,name) ← (Dialogue.callees p q).head?
+  let name ← (Dialogue.callees p q).first? fun _ _ => true
   let child ← Dialogue.method? p name
   let worker ← perform? p child.proc
   let plan ← summarize? quiet (forward name).ports p q header (fun _ => terminal)

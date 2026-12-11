@@ -22,8 +22,8 @@ private theorem forward (zero : g.r = 0) (u : Bank) : PC p pol q x m 9 (state x 
   have goal : x.cont ↔ x.pos+1 < x.node.count := by simp [Top.cont,remains,zero]
   have pos : x.following = x.pos+1 := by simp [Top.following,next,zero]
   have ptr : x.child = x.pos+1 := by simp [Top.child,child,zero]
-  refine At.compute (w.body.site 9) 7 (inc x.pos) rfl ?_
-  refine At.write (w.body.site 10) 8 (x.pos+1).toUInt64 rfl ?_
+  refine At.bin (w.body.site 9) (inc x.pos) rfl ?_
+  refine At.set (w.body.site 10) (x.pos+1).toUInt64 rfl ?_
   refine g.v.load (w.body.site 11) x.node.base x.node.header rfl rfl ?_
   refine At.lt (w.body.site 12) after size rfl rfl ?_ ?_
   · intro active
@@ -40,7 +40,7 @@ private theorem reverse_ (more : g.r ≠ 0) (u : Bank) : PC p pol q x m 13 (stat
   have goal : x.cont ↔ x.pos ≠ 0 := by simp [Top.cont,remains,more]
   have pos : x.following = x.pos-1 := by simp [Top.following,next,more]
   have ptr : x.child = x.pos := by simp [Top.child,child,more]
-  refine At.write (w.body.site 13) 8 x.pos.toUInt64 rfl ?_
+  refine At.set (w.body.site 13) x.pos.toUInt64 rfl ?_
   refine testZero (w.body.site 14) size rfl ?_ ?_
   · intro end_
     refine At.rebase (descend w x s.pop (x.pop fun y => goal.mp y end_)) ?_
@@ -49,7 +49,7 @@ private theorem reverse_ (more : g.r ≠ 0) (u : Bank) : PC p pol q x m 13 (stat
   · intro active
     have sub_ : x.pos.toUInt64 - 1 = (x.pos-1).toUInt64 :=
       (congrArg (fun n : Nat => n.toUInt64 - 1) (show x.pos = x.pos-1+1 by omega)).trans (dec _)
-    refine At.compute (w.body.site 15) 7 sub_ rfl ?_
+    refine At.bin (w.body.site 15) sub_ rfl ?_
     refine At.rebase (push w x (goal.mpr active)) ?_
     simp only [pending,going,pos,ptr]
     rfl

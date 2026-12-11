@@ -54,7 +54,7 @@ theorem worker (g : Layout p q pick) (fit : Fits v z) (ok : Consuming v s x) (b 
     apply Produces.returns
     refine Produces.start g.body (n:=7) (s:=init) ?_ rfl
     refine Records.unpack (g.body.site 0) [start] rfl ?_
-    refine At.write (g.body.site 1) 5 (dir b) rfl ?_
+    refine At.set (g.body.site 1) (dir b) rfl ?_
     refine At.call g.target (g.body.site 2) (fun b_ => (b_.set 6 (some val)).set 3 (Step.output v x b))
       read_ rfl (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
     by_cases live : x.live

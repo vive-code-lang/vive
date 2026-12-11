@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Delta
+import Vive.Core.Typing.Operands
 
 /-! In a frame with no named origins, the initial state of a write
     is determined by the instruction. A direct loan retains its backing

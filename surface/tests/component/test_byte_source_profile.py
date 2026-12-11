@@ -4,18 +4,11 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from surface.tests.fixtures.byte_views import probe_interface as interface
 from surface.tests.native import Diagnostic, Provider, check, export, load
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT / 'surface/tests/libraries/borrowed-bytes/admission'
-
-
-def interface():
-    def formal(name, kind, entry, ok, err):
-        return dict(name=name, ty={'kind': kind}, entry=entry, ok=ok, err=err)
-    return dict(nominals=[], procedures=[dict(name='probe', params=[], keyParams=[], orderParams=[], formals=[
-        formal('input', 'bytes', True, True, True), formal('first', 'word', True, False, False),
-        formal('last', 'word', True, False, False), formal('value', 'word', False, True, True)])])
 
 
 def resource_interface():

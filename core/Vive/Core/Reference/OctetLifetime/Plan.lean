@@ -102,12 +102,8 @@ def instruction (p : Checked) (q : CheckedProc) (ids : Array (List Nat)) (pc : N
     let permitted := fun after => transfer p q (atSite ids pc) after op y n
     dispatch p q ids pc op && permitted yes && (yes == no || permitted no)
 
-def publishes (q : CheckedProc) :=
-  q.decl.nativeLeaf.isNone || q.decl.args.all (fun s => !Schedule.incoming s ||
-    (q.decl.liveOnExit true s && q.decl.liveOnExit false s))
-
 def scope (p : Checked) (q : CheckedProc) (ids : Array (List Nat)) : Prop :=
-  atSite ids 0 = [] ∧ publishes q ∧ ∀ pc : Fin q.code.size, instruction p q ids pc.val q.code[pc.val]
+  atSite ids 0 = [] ∧ Schedule.publishes q ∧ ∀ pc : Fin q.code.size, instruction p q ids pc.val q.code[pc.val]
 instance (p q ids) : Decidable (scope p q ids) := by unfold scope; infer_instance
 abbrev Body (p : Checked) (q : CheckedProc) := scope p q (table q)
 def Covers (p : Checked) := ∀ q ∈ p.procs, Body p q

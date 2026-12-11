@@ -78,6 +78,12 @@ A mutable child offers `len`. In `fn choose(edit left right:mutslice<word>) -> c
 
 For a [named packed layout](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place), type `data.` on a `bytes<Packet>` view or `raw.Packet.` on raw bytes to see the fields. The same suggestions follow a cut such as `data[..4].` or a call such as `borrow(data)?.` with a single declared result. Keep the receiver on the same line as the dot. Hover shows the scalar type, format and byte offset for each access. Go to Definition selects the field in its layout.
 
+In `if try read(x: x, value: value, code: why)`, **Go to Definition**
+on the first `value` selects the named result in the header of `read`.
+If the second `value` is a fresh destination, later uses in the caller
+link to that second name. **Find All References** keeps the two places
+separate, even across modules.
+
 In a procedure with a [qualified input group](../../surface/SYNTAX.md#share-a-signature-across-procedures)
 such as `..left:Point`, type `left.` to see its members. Hover over
 `left.x` to see the checked type. If a member holds a record, use
@@ -116,7 +122,9 @@ vive holes "$draft/route.vive" --fill send 'move x' --fill keep x
 | Fill `send` | `keep` is the remaining hole. The result has `"status":"incomplete"` and `"admitted":false`. |
 | Fill both | The compiler checks the complete procedure and returns `"status":"complete"`, `"admitted":true`, an empty `holes` array and two proposed `edits`. |
 
-Each command starts from the saved draft and tries all its fills together in memory. Apply the edits to the source to build it. Both complete and incomplete queries exit 0. A rejected fill exits 2 with the compiler's `reason` on stderr. Add `--project DIR` and any `--feature NAME` arguments to query a package file.
+Each command starts from the saved draft and tries all its fills together in memory. Apply the edits to the source to build it. Both complete and incomplete queries exit 0. A rejected fill exits 2 with the compiler's `reason` on stderr.
+
+For a standalone value or mixed module, add `--core-library FILE` to select its Core provider. For a package file, add `--project DIR` and any `--feature NAME` arguments. In the editor, completions and `vive/holes` use the session’s source context, including unsaved provider edits.
 
 Give each hole a unique name within its file. A bare `??` gets its one-based line and column as a name, such as `3:12`. In Surface value expressions, use a marker where the solver can infer a type. In a logical `fn`, replace an entire `return` or `fail` payload, the right-hand side of an assignment to a known place or the expression after the header’s `=` or `=>`. For a new local, write `x:i16 := ??seed` or `let x:i16 = ??seed` to give the hole its expected type. The initializer can still read an outer `x`. A marker can also replace a whole frame statement.
 
@@ -125,6 +133,8 @@ Read `expected` for the type and any required loan origins. Surface values expos
 Completions list matching locals, moves and loans first, followed by literals, members, constructors and single calls. For a single integer, the server suggests the value closest to zero in the expected range. When both zero and one fit, it offers both. For several scalar results, the server tries a tuple such as `false, 1` or a repeated literal such as `..0`. A word result can also use a collection’s `len`, `capacity` or `stride`, or a variant’s `tag`, when that member is readable. For a record, the same field can supply a scalar `src.value` or a loan `&src.value` depending on the required type and origin. A shared scalar input such as `n:&i16` can supply `n` for an `i16` result.
 
 For a record or variant result, the server tries a constructor using visible inputs. It matches a field by name or unambiguous type, reads scalars and moves owners. For example, `Some(move item, ..)` can consume `item` and fill the remaining scalar fields by name. If this exit must consume `item`, an empty case such as `None()` will be absent. When destructuring a record, suggestions prefer the local field binding. Private fields stay private across imports.
+
+At an exit, the matcher accounts for scope cleanup. For example, `with edit` restores the record after reading the return value. The matcher also restores fields opened by a call such as `size(edit row.box.data)?`. Inside `with move`, a bare `fail` can return the restored input. A `using` binding can release a local owner after computing the result.
 
 The server matches call arguments by name, origin or unambiguous type and reports their bindings and effects. It skips unfinished callees, their callers and calls requiring protocol grants. A type’s declared empty constructor appears as `..0` with its call details.
 

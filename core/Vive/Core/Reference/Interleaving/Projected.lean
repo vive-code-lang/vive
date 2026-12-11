@@ -121,7 +121,7 @@ private theorem Position.step {q : CheckedProc} (ready : Origin.valid ⟨q.decl,
       · exact ⟨_,w,rejectedCall site refused,.refl,.resume (.windowRefused prior site refused) no⟩
       obtain ⟨inner,v,ran,same⟩ := enterCall (cfg := cfg) (policy := policy) (w := w)
         (stack := []) (banks := banks) (saved := []) site take child.found child.body.ordinary cut
-      let k : Context := ⟨⟨⟨q,pc,moveArgs slots xs⟩,xs,parents,y,n⟩,banks,q.decl.body[pc]!.tailCall⟩
+      let k : Context := ⟨Machine.Frame.save ⟨q,pc,slots⟩ xs parents y n,banks,q.decl.body[pc]!.tailCall⟩
       have start := Execution.initial (policy := policy) (banks := inner)
         (show Execution.Prepared child given w.memory from ⟨shape.receives input,safe.1,safe.2⟩)
       unfold Execution.start at start

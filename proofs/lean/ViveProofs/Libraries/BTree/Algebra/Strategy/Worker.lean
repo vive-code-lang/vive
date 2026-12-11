@@ -39,8 +39,8 @@ theorem worker (k : Kind) :
     ∃ cost v, Returns p pol cost (Machine.frame q (args t k none)) m true (args t k (some v)) m ∧ Plan t k v := by
   have proof : Produces p pol (Machine.frame q (args t k none)) m (post t k m) := by
     refine Produces.start g.body (n:=13) (s:=base t k Bank.empty) ?_ rfl
-    refine At.write (g.body.site 0) 11 0 rfl ?_
-    refine At.write (g.body.site 1) 12 1 rfl ?_
+    refine At.set (g.body.site 0) 0 rfl ?_
+    refine At.set (g.body.site 1) 1 rfl ?_
     cases k
     · exact test (g.body.site 2) true rfl (At.rebase (same g t .union) rfl)
     · exact test (g.body.site 2) false rfl (test (g.body.site 3) false rfl (sizes_ t g .common))

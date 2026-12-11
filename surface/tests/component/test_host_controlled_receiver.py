@@ -11,9 +11,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from surface.tests.fixtures.ordering import provider_interface
+
 e = import_module('surface.tests.host-ordering.algorithm.controlled_evidence')
 runner = import_module('surface.tests.host-ordering.algorithm.run_controlled')
-provider_fixture = import_module('surface.tests.component.test_host_algorithm_receiver')
 PLAN, OLD, BEHAVIOR = e.contracts()
 REVISION, BUILD = '1' * 40, '2' * 40
 TOOLS = dict(python='/test/python', lake='/test/lake', rustc='/test/rustc', target='x86_64-unknown-linux-gnu')
@@ -22,13 +23,8 @@ RELATIVE = '.local/synthetic-controlled-histories'
 
 
 def interface(item=None):
-    result = provider_fixture.interface()
-    if item is not None:
-        formals = [dict(name=name, ty={'kind': 'host-record', 'name': kind}, entry=True, ok=True, err=True,
-                        valueInput=True, loanFrom=None) for name, kind in zip(item['input_names'], item['input_records'])]
-        formals += [dict(name=name, ty={'kind': 'word'}, entry=False, ok=True, err=False, loanFrom=None) for name in ('tag', 'payload')]
-        result['procedures'].append(dict(name='surface_export', params=[], keyParams=[], orderParams=[], formals=formals))
-    return result
+    roles = zip(item['input_names'], item['input_records']) if item is not None else None
+    return provider_interface(OLD['host_schema'], roles)
 
 
 def transcript():

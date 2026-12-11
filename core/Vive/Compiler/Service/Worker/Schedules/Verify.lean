@@ -53,7 +53,8 @@ private def afterResponse (answers : Responses g) (mode : Bool) {profile : Profi
       rw [test,ref]
       rfl)
     | .ok answer =>
-      resume part (fun c h => smaller c (sub c h)) _ (ok answer) fun last value holds fixed =>
+      let read := profiled (defs := defs) profile (C.Service.Body.Scheduling.matching main answer) how
+      resume part (fun c h => smaller c (sub c h)) read (ok answer) fun last value holds fixed =>
         done last (.ok answer,value) (fun c h => sub c (holds c h)) (fun cfg hit => by
           have ref : Worker.source g cfg mode = _ := seen cfg (holds cfg hit)
           change test g defs main mode profile cfg how = _
@@ -62,7 +63,7 @@ private def afterResponse (answers : Responses g) (mode : Bool) {profile : Profi
 
 def samples (answers : Responses g) (defs : Definitions) (main : C.Service.Wrapper) (mode := true) (profile : Profile := {}) (how : Starts := true) :
     Profiles {} (test g defs main mode profile (how := how)) [] :=
-  sharedPrefix how defs main Worker.fuel profile.granularity (prefixGoal how defs profile) {} (fun _ resume =>
+  sharedPrefix how defs main Worker.fuel profile.granularity (profiled profile (fun _ => false) how) {} (fun _ resume =>
     afterResponse answers mode (fun _ => accepts profile how) resume (fun _ h => h)
       (fun part value _ fixed => Profiles.single part value fixed)) []
 
@@ -129,9 +130,8 @@ private def combined (answers : Responses c.graph) (w : Wrapper.Image c.unit c.w
     Profiles {} (fun cfg => (test c.graph model.defs w.body model.observe .fine cfg .either,
       examine model.defs cfg w.body (watch.goal model.defs) Worker.fuel .effect .either)) [] :=
   let initial := Profile.fine.independent (fun _ => false)
-  let probe := (initial.both watch).goal model.defs
-  sharedPrefix .either model.defs w.body Worker.fuel .effect probe {} (fun domain resume =>
-    resume domain (fun _ h => h) (watch.goal model.defs) (relaxRight (.refl _)) fun _ result smaller recorded =>
+  sharedPrefix .either model.defs w.body Worker.fuel .effect (monitored (initial.both watch)) {} (fun domain resume =>
+    resume domain (fun _ h => h) (monitored watch) (relaxRight (.refl _)) fun _ result smaller recorded =>
       afterResponse answers model.observe (profile := .fine) (fun _ => relaxLeft (accepts .fine .either))
         resume smaller fun part value sub same =>
           Profiles.single part (value,result) (fun cfg ok => Prod.ext (same cfg ok) (recorded cfg (sub cfg ok)))) []

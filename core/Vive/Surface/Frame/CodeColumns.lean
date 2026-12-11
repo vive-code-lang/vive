@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Zipped
 import Vive.Surface.Frame.CodeColumns.Cells
 
 namespace Vive.Surface.Frame.CodeColumns
@@ -33,10 +34,10 @@ def Matrix.append (codes : Codes) (fields : Array Column) (locate : Line → Lin
   return ⟨m.rows.push {source with content := .text row.values.toList},row.tables⟩
 
 def Matrix.declarations (m : Matrix) (d : Declaration) (fields : Array Column) : Array Declaration :=
-  (fields.zip m.tables).foldl (fun result (column,values) =>
+  Analysis.Zipped.foldlArray fields m.tables #[{d with body := m.rows}] fun result column values =>
     match column.table d.header values with
     | none => result
-    | some table => result.push table) #[{d with body := m.rows}]
+    | some table => result.push table
 
 /-- Numeric attributes use ordinary indexed tables. Keep the resolved columns
     in the exported vocabulary so a header-only consumer sees the same rows. -/

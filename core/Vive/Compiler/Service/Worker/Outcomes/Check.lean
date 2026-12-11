@@ -27,10 +27,11 @@ def probe (x : Source p) (y : Native) (xs : Samples) (how : Starts) (cfg : RunOp
 
 def profiles (x : Source p) (y : Native) (xs : Samples) (how : Starts := true) : Profiles {} (probe x y xs how) [] :=
   sample (x.read xs.budget how) (x.inspect xs.budget how) xs.routes {} (fun scope values _ sampled =>
-    Schedules.examineWith how y.defs y.main (y.goal values how) xs.budget y.profile.granularity scope fun t n sub checked =>
+    let read := Schedules.profiled (defs := y.defs) y.profile (y.accepts values) how
+    Schedules.examineWith how y.defs y.main read xs.budget y.profile.granularity scope fun t n sub checked =>
       Profiles.single t (values,n) (fun cfg ok => by
         have eq : x.observed xs cfg how = values := sampled cfg (sub cfg ok)
-        simp only [probe,eq,Native.cost,checked cfg ok])) []
+        simp only [probe,eq,Native.cost,Native.goal,checked cfg ok])) []
 
 structure Inclusion (x : Source p) (y : Native) (xs : Samples) (how : Starts := true) where
   explored : Profiles {} (probe x y xs how) []

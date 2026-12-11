@@ -34,7 +34,7 @@ theorem left (g : Layout p q t.a.projection) (go : Need p q pol m t w i j) : Ent
   let val := path t.a (i+1) u
   refine At.call g.read_ (g.body.site 4) (fun x => (x.set 6 (some val)).set 8 (ref (t.a.key i))) read_ rfl
     (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
-  refine At.compute (g.body.site 5) 2 (decrement lt) rfl ?_
+  refine At.bin (g.body.site 5) (decrement lt) rfl ?_
   refine At.weaken (At.rebase (go u b next_ cb) rfl) ?_
   exact fun _ _ _ => transport Iff.rfl same (.refl _)
 
@@ -55,7 +55,7 @@ theorem right (g : Layout p q t.a.projection) (go : Compare p q pol m t w i j) :
   let val := path t.b (j+1) v
   refine At.call g.read_ (g.body.site 7) (fun x => (x.set 7 (some val)).set 9 (ref (t.b.key j))) read_ rfl
     (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
-  refine At.compute (g.body.site 8) 3 (decrement lt) rfl ?_
+  refine At.bin (g.body.site 8) (decrement lt) rfl ?_
   refine At.weaken (At.rebase (go a v ca next_) rfl) ?_
   exact fun _ _ _ => transport Iff.rfl (.refl _) same
 

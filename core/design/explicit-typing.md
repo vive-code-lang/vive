@@ -63,8 +63,11 @@ Typing.check graph entry notes = .ok () ↔ Typing.WellTyped graph entry notes
 
 The [signature rule](../Vive/Core/Typing/Signature.lean) checks slot types,
 backing views and both declared exits. Each body needs an entry context.
-Each instruction needs valid operands and a compatible context on every
-possible outgoing edge. A window check can refuse before a call starts,
+The [typing environment](../Vive/Core/Typing/Environment.lean) resolves
+slots, declarations and field paths for both the signature and the
+[instruction rules](../Vive/Core/Typing/Operands.lean). Each instruction
+needs valid operands and a compatible context on every outgoing edge.
+A window check can refuse before a call starts,
 preserving the original frame. Once the call starts, the caller must handle
 both declared exits. Omitting a sparse refusal edge requires evidence of
 a vacancy on every incoming path. Structural
@@ -268,6 +271,10 @@ work without a procedure or C layout catalogue.
 The [open interface checker](../Vive/Core/Check/Interfaces.lean) names the
 interface, method and type when a slot fails. `Check.method_checked` proves
 that each slot passed the rules for its transfer, edit or loan.
+During [package admission](../Vive/Compiler/Package/Load.lean), the same
+error identifies the declaring package and module. For example,
+`contract@1/decoder.Decoder.accumulate` names a method of `Decoder` in
+module `decoder` of package `contract@1`.
 
 Each [slot state](../Vive/Core/Loans/State.lean) records its immediate
 lenders. The [loan search](../Vive/Core/Loans/Search.lean) follows exact

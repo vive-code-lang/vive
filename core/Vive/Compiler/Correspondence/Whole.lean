@@ -39,9 +39,10 @@ structure Member (catalog : Catalog) (v : Selection.Validation src linked graph 
   ranges : Iteration.Summary v.context graph actual authored
 
 private def worker (catalog : Catalog) (v : Selection.Validation src linked graph named root)
+    (original : Link.Workers v.meaning) (checked : Link.Workers graph)
     (bindings : Thunk (Frame.Bindings linked graph)) (name : String) : Result (Member catalog v) := do
-  match before : v.meaning.findProc? name, after : graph.findProc? name with
-  | some chosen,some actual =>
+  match original.find name, checked.find name with
+  | ⟨some chosen,before⟩,⟨some actual,after⟩ =>
     have sourceName := (v.origin before).1
     have checkedName : actual.decl.name = name := by
       rw [Checked.findProc?_eq] at after
@@ -71,8 +72,11 @@ structure Certificate (catalog : Catalog) (v : Selection.Validation src linked g
 def certify (catalog : Catalog) (v : Selection.Validation src linked graph named root) :
     Result (Certificate catalog v) := do
   let bindings := deferredIndex fun _ => ({} : Frame.Bindings linked graph)
+  let width := graph.procs.length
+  let original := Link.workers v.meaning width
+  let checked := Link.workers graph width
   let members ← graph.procs.mapM fun q =>
-    (worker catalog v bindings q.decl.name).mapError fun e => s!"{q.decl.sourceName}: {e}"
+    (worker catalog v original checked bindings q.decl.name).mapError fun e => s!"{q.decl.sourceName}: {e}"
   let meaning := {v.meaning with procs := members.map (·.proc)}
   return ⟨members,meaning,rfl, ←Alignment.certify meaning graph root, ←Alignment.certify graph meaning root⟩
 

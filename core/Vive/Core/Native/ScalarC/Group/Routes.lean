@@ -137,14 +137,14 @@ abbrev Exit (b : Bridge p texts) (notes : Typing.Notes) (types : List Ty) (ok : 
     (ok = false → Typing.refuses (Typing.env p b.caller.proc.decl notes.plan) b.pc (info notes b.caller.proc b.pc)
       (.call b.callee.key.1 types b.args [])) ∧ b.Provided notes ok
 
-instance (b : Bridge p texts) : Decidable (b.Exit notes types ok) := by unfold Exit; infer_instance
+instance (b : Bridge p texts) [DecidablePred (· ∈ b.caller.pcs)] : Decidable (b.Exit notes types ok) := by unfold Exit; infer_instance
 
 abbrev Valid (b : Bridge p texts) (notes : Typing.Notes) (claims : List Transfers.Formal) (types : List Ty) :=
   b.site.symbol = b.callee.key.2 ∧ b.site.separate b.caller.worker.address ∧
   b.args.length = b.callee.worker.params.length ∧ b.site.args.length = b.args.length ∧
   (∀ pair ∈ b.args.zipIdx, b.Route notes claims pair.1 pair.2) ∧ b.Exit notes types true ∧ b.Exit notes types false
 
-instance validate (b : Bridge p texts) (notes claims types) : Decidable (b.Valid notes claims types) := by
+instance validate (b : Bridge p texts) (notes claims types) [DecidablePred (· ∈ b.caller.pcs)] : Decidable (b.Valid notes claims types) := by
   letI : Decidable (∀ pair ∈ b.args.zipIdx, b.Route notes claims pair.1 pair.2) := allRoutes (references b)
   unfold Valid
   infer_instance

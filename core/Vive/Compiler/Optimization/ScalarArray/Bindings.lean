@@ -61,28 +61,21 @@ theorem Held.retained (known : Held bs s t)
   obtain ⟨src,dst⟩ := Bool.and_eq_true_iff.mp both
   simpa only [Binding.holds,Binding.read,stable_read left src,stable_read right dst] using known b mem
 
-/-- An exchange changes one source cell, its input slot and one target
-    home. Other cells of the same inline array keep their values. -/
-def written (bs : Bindings) (root index item home : Nat) :=
-  ⟨root,some index,home⟩ :: bs.filter fun b =>
-    b.root != item && b.home != home && (b.root != root || b.index != some index)
+/-- An exchange only changes its input slot and one cell of the array. -/
+def untouched (bs : Bindings) (root index item : Nat) :=
+  bs.filter fun b => b.root != item && (b.root != root || b.index != some index)
 
-theorem Held.written (known : Held bs s t) (arr : liveAt s root = .ok (.record xs))
-    (at_ : xs[index]? = some old) (distinct : root ≠ item) (room : home < t.size) :
-    Held (written bs root index item home)
-      ((s.set! root (some (.record (xs.set index v)))).set! item (some old)) (t.set! home (some v)) := by
+theorem Held.untouched (known : Held bs s t) (arr : liveAt s root = .ok (.record xs)) :
+    Held (untouched bs root index item)
+      ((s.set! root (some (.record (xs.set index v)))).set! item (some old)) t := by
   have live := Ownership.inFrame (liveAt_iff.mp arr)
-  have valid := (List.getElem?_eq_some_iff.mp at_).1
-  intro b hit
-  rcases List.mem_cons.mp hit with rfl | prior
-  · exact ⟨v,⟨_,(liveAt_set_other distinct.symm).trans (liveAt_set_self live _),List.getElem?_set_self valid⟩,
-      liveAt_set_self room _⟩
+  intro b prior
   obtain ⟨mem,keep⟩ := List.mem_filter.mp prior
   simp only [Bool.and_eq_true,Bool.or_eq_true,bne_iff_ne] at keep
   obtain ⟨w,read,here⟩ := known _ mem
-  refine ⟨w,?_,(liveAt_set_other keep.1.2.symm).trans here⟩
+  refine ⟨w,?_,here⟩
   unfold Binding.read at read ⊢
-  rw [liveAt_set_other keep.1.1.symm]
+  rw [liveAt_set_other keep.1.symm]
   by_cases same : b.root = root
   · have other := keep.2.resolve_left (fun diff => diff same)
     rw [same,arr] at read
@@ -93,5 +86,17 @@ theorem Held.written (known : Held bs s t) (arr : liveAt s root = .ok (.record x
       cases eq
       exact ⟨_,rfl,(List.getElem?_set_ne (by simpa [ne_comm] using other)).trans atValue⟩
   · rwa [liveAt_set_other (Ne.symm same)]
+
+def saved (bs : Bindings) (root index home : Nat) :=
+  ⟨root,some index,home⟩ :: bs.filter (·.home != home)
+
+theorem Held.saved (known : Held bs s t) (value : (Binding.mk root (some i) home).read s v)
+    (room : home < t.size) : Held (saved bs root i home) s (t.set! home (some v)) := by
+  intro b hit
+  rcases List.mem_cons.mp hit with rfl | prior
+  · exact ⟨v,value,liveAt_set_self room _⟩
+  obtain ⟨mem,keep⟩ := List.mem_filter.mp prior
+  obtain ⟨w,read,here⟩ := known _ mem
+  exact ⟨w,read,(liveAt_set_other (bne_iff_ne.mp keep).symm).trans here⟩
 
 end Vive.Compiler.Optimization.ScalarArray

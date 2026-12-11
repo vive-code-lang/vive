@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Zipped
 import Vive.Source.TypeGroups
 import Vive.Surface.CallPlan
 import Vive.Surface.NameSupply
@@ -64,7 +65,7 @@ private def partition (ws : List String) := ws.span fun w => w != "?" && w != "-
 private def safeActuals (formals : List Formal) (actuals : List String) :=
   actuals.length == formals.length && actuals.all (fun n => Vive.Identifier.valid n true || n.toNat?.isSome) &&
     formals.all (fun f => f.type.isSome) &&
-    (formals.zip actuals).all (fun (f,a) => !a.toNat?.isSome || (f.live && f.byValue && f.type == some "word"))
+    Analysis.Zipped.all formals actuals (fun f a => !a.toNat?.isSome || (f.live && f.byValue && f.type == some "word"))
 
 /-- Frame boundaries are required for projected call actuals and dispatched workers.
     Scalar/value calls use the same already elaborated operations as a shared procedure. -/
@@ -73,7 +74,7 @@ def plainCall? (d : Declaration) (raw : List String) (types : Names) (windows : 
   let formals := d.procedure.get!.frame.formals
   -- A call can reborrow an editable byte root as readonly or pass a freshly opened
   -- word span. Both cases need the Core callee's physical access boundary.
-  safeActuals formals args && (formals.zip args).all (fun (formal,actual) =>
+  safeActuals formals args && Analysis.Zipped.all formals args (fun formal actual =>
     !(formal.type == some "bytes" && types[actual]? == some "mutbytes") &&
     !(formal.type == some "span" && windows.contains actual)) &&
     !(d.body.any fun ln =>

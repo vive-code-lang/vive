@@ -1,37 +1,17 @@
 """Potentially owning inputs retain linearity even in empty/scalar-only arms."""
-import importlib.util
 import json
-from pathlib import Path
-import subprocess
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, check, export
+from surface.tests.fixtures.sources import load_fixture
+from surface.tests.fixtures.variant_results import ROOT, VariantResultCase
+from surface.tests.native import Diagnostic, export
 
-ROOT=Path(__file__).resolve().parents[3]
 PACKET=ROOT/'surface/tests/modules/optional-owning-consumers'
-PROVIDER=ROOT/'surface/tests/libraries/variant-results/provider.vive'
+sources = load_fixture('optional_owner_sources', PACKET / 'sources.py')
+public = load_fixture('optional_owner_public', PACKET / 'public.py')
 
 
-def module(name,path):
-    spec=importlib.util.spec_from_file_location(name,path)
-    result=importlib.util.module_from_spec(spec);spec.loader.exec_module(result);return result
-
-
-sources=module('optional_owner_sources',PACKET/'sources.py')
-public=module('optional_owner_public',PACKET/'public.py')
-
-
-class OptionalOwningConsumers(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        result=subprocess.run([ROOT/'core/.lake/build/bin/declarations','--snapshot',PROVIDER],
-                              capture_output=True,text=True,check=True)
-        cls.provider=Provider.for_source(PROVIDER,json.loads(result.stdout)['interface'])
-
-    def checked(self,source):
-        # Keep the authored root in the request for later API/export operations.
-        return check(source,self.provider,source_profile='readonly-bytes')
-
+class OptionalOwningConsumers(VariantResultCase):
     def test_both_guard_placements_and_refinements_admit_exact_consumers(self):
         for placement in ('before','after'):
             for bad in (False,True):

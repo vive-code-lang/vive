@@ -60,13 +60,13 @@ private theorem settle (g : Layout p q key) (k : Option Bool) (cond : cut t w k)
     At p pol q 7 (writes k) m s (post t w m) := by
   cases k with
   | none =>
-    refine At.write (g.body.site 19) 3 2 rfl ?_
+    refine At.set (g.body.site 19) 2 rfl ?_
     exact At.finish (g.body.site 20) _ out ⟨_,rfl,rfl,rfl,cond⟩
   | some o =>
     cases o
-    · refine At.write (g.body.site 17) 3 0 rfl ?_
+    · refine At.set (g.body.site 17) 0 rfl ?_
       exact At.finish (g.body.site 18) _ out ⟨_,rfl,rfl,rfl,cond⟩
-    · refine At.write (g.body.site 15) 3 1 rfl ?_
+    · refine At.set (g.body.site 15) 1 rfl ?_
       exact At.finish (g.body.site 16) _ out ⟨_,rfl,rfl,rfl,cond⟩
 
 private theorem forget (site : q.code[pc]? = some (.step (.drop i) y z)) (val : UInt64)
@@ -127,8 +127,8 @@ theorem worker (w : Bool) :
     ∃ n k, Returns p pol n (Machine.frame q (args t w none)) m true (args t w (word (encode k))) m ∧ cut t w k := by
   have proof : Produces p pol (Machine.frame q (args t w none)) m (post t w m) := by
     refine Produces.start g.body (n:=7) (s:=bank t w) ?_ rfl
-    refine At.write (g.body.site 0) 5 0 rfl ?_
-    refine At.write (g.body.site 1) 6 1 rfl ?_
+    refine At.set (g.body.site 0) 0 rfl ?_
+    refine At.set (g.body.site 1) 1 rfl ?_
     refine At.advance (g.body.site 2) (ok:=w) (t:=start t w) (after:=m) (by cases w <;> rfl) ?_
     cases w
     · exact disjoint t g ha hb

@@ -85,9 +85,8 @@ private theorem clear (ok : checkPlaceLoan scope pc ps s loans i = .ok ()) (inde
   contradiction
 
 def Isolated (ps : Places) (enabled : Bool) (s : Live) (op : Op) :=
-  ∀ a ∈ (operands op).1, (a.1 matches .read | .address) = false →
-    (∀ b ∈ (operands op).1, ps.overlaps a.2 b.2 = false) ∧
-    (enabled → ∀ v ∈ s.toList, ∀ j ∈ v.parents, ps.overlaps a.2 j = false)
+  Typing.PlaceAccess ps.overlaps op fun i =>
+    enabled → ∀ v ∈ s.toList, ∀ j ∈ v.parents, ps.overlaps i j = false
 
 theorem isolated {enabled : Bool} (ok : checkPlaceAccess scope pc ps s loans op = .ok ())
     (index : enabled = true → loans.Indexed (some ps) slots s) : inPlace scope.slot op ∨ Isolated ps enabled s op := by

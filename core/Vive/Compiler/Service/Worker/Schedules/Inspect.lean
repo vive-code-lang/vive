@@ -27,9 +27,10 @@ theorem Inspected.reached (h : Inspected defs main goal)
   cases Option.some.inj (got.symm.trans run)
   exact seen.invariant
 
-private def probes (defs : Definitions) (main : C.Service.Wrapper) (goal : Goal) (fuel : Nat) :
+private def probes (defs : Definitions) (main : C.Service.Wrapper) (goal : Goal) (fuel : Nat)
+    (read : C.Service.Body.Scheduling.Reader defs .either goal) :
     Launch.Profiles {} (fun cfg => examine defs cfg main goal fuel .effect .either) [] :=
-  examineWith .either defs main goal fuel .effect {} (fun scope v _ seen => Launch.Profiles.single scope v seen) []
+  examineWith .either defs main read fuel .effect {} (fun scope v _ seen => Launch.Profiles.single scope v seen) []
 
 /-- Every launch completes the specified search within the supplied depth. -/
 def Within (defs : Definitions) (main : C.Service.Wrapper) (goal : Goal) (fuel : Nat) :=
@@ -45,7 +46,7 @@ def decideWithin (runs : Launch.Profiles {} (fun cfg => examine defs cfg main go
     .isFalse (fun passed => h (List.all_eq_true.mpr fun r mem => by
       rw [←runs.sampled mem]; exact passed _))
 
-instance : Decidable (Within defs main goal fuel) := decideWithin (probes defs main goal fuel)
+instance : Decidable (Within defs main goal fuel) := decideWithin (probes defs main goal fuel .direct)
 
 theorem Within.inspected (h : Within defs main goal fuel) : Inspected defs main goal := fun cfg => by
   obtain ⟨k,hit⟩ := Option.isSome_iff_exists.mp (h cfg)
@@ -91,7 +92,7 @@ def request (watch : Monitor) (accept : Inspected defs main (watch.goal defs) �
 def run (query : Inspection defs main α) (fuel : Nat) : α :=
   match query with
   | .ready x => x
-  | .pending _ answer => answer fuel inferInstance
+  | .pending watch answer => answer fuel (decideWithin (probes defs main _ fuel (monitored watch)))
 
 /-- One successful traversal supplies both decisions at the same depth.
     On rejection, check separately so neither result masks the other. -/
@@ -102,7 +103,7 @@ def zip : Inspection defs main α → Inspection defs main β → Inspection def
   | .pending a lhs,.pending b rhs => .pending (a.both b) fun n answer =>
     match answer with
     | .isTrue yes => (lhs n (.isTrue yes.split.1),rhs n (.isTrue yes.split.2))
-    | .isFalse _ => (lhs n inferInstance,rhs n inferInstance)
+    | .isFalse _ => (run (.pending a lhs) n,run (.pending b rhs) n)
 
 theorem run_zip (a : Inspection defs main α) (b : Inspection defs main β) :
     (a.zip b).run n = (a.run n,b.run n) := by

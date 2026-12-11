@@ -33,7 +33,7 @@ theorem worker : ∃ cost plan after, Returns p pol cost (Machine.frame q (Plann
   have out : Produces p pol (Machine.frame q (Planner.args v none)) m (answer v pol m) := by
     obtain ⟨_,d,run_,ans⟩ := KeySort.Direction.worker (m:=m) (pol:=pol) (v:=v) g.direction
     refine Produces.start g.body (n:=10) (s:=Bank.empty.set 0 v.slot) ?_ rfl
-    refine At.write (g.body.site 0) 9 0 rfl ?_
+    refine At.set (g.body.site 0) 0 rfl ?_
     refine At.call g.dir (g.body.site 1) (·.put 2 d.word) run_ rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
     exact directed g d ans
   obtain ⟨n,_,_,t,ran,plan,rfl,rfl,post⟩ := out

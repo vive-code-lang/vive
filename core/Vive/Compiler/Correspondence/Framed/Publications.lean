@@ -150,13 +150,14 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
   | .error e => throw e
   | .ok plan =>
     let b ← Frame.certifyCommands ctx g q (plan.script src ctx.linked q.decl.name q.decl.origin bindings.scope) bindings
-    let ⟨body,positions⟩ : (x : Body src ctx g q) × Frame.Order.Positions (Frame.Expansion.source x) q := by
+    let ⟨body,positions,checks⟩ : (x : Body src ctx g q) ×
+        Frame.Order.Positions (Frame.Expansion.source x) q × Frame.Lifetime.Checks (Frame.Expansion.source x) q := by
       unfold Body
       rw [script_eq read]
       rwa [bindings.unique] at b
     let ranges ← Iteration.checkBody body
     let source := Frame.Expansion.source body
-    let sites := Indexed.Sites.ofPositions positions
+    let sites := Indexed.Sites.ofPositions positions checks
     let exits ← Certification.all (fun x => x.verify source q sites.checks) plan.exits.toList
     let invocations ← InvocationPlan.all src sites plan.calls.toList
     let loans ← LoanOrder.check body.script plan.calls.toList

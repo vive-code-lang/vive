@@ -1,33 +1,17 @@
 """Independent whole mutable-byte contracts; runtime and provider checking separate."""
 from contextlib import contextmanager
 from copy import deepcopy
-import json,re,subprocess,tempfile,unittest
+import json, re, tempfile, unittest
 from pathlib import Path
-from unittest.mock import patch
-from surface.tools.native_frontend import BINARY
 from surface.tests.native import Diagnostic, Provider, export, load
 from surface.tools import context
-from surface.tests.component.test_helper_windows import interface as readonly_interface
+from surface.tests.fixtures.byte_views import SourceOnlyBytes, mutable_interface as interface, readonly_interface
 ROOT=Path(__file__).resolve().parents[3];HERE=ROOT/'surface/tests/libraries/mutable-bytes'
 
-def interface():
- def procedure(name,args):
-  return {'name':name,'params':[],'keyParams':[],'orderParams':[],'formals':[
-   {'name':'input','ty':{'kind':'mutbytes'},'entry':True,'ok':True,'err':True},
-   *[{'name':n,'ty':{'kind':'word'},'entry':True,'ok':True,'err':True} for n in args],
-   {'name':'result','ty':{'kind':'word'},'entry':False,'ok':True,'err':True}]}
- return {'nominals':[],'procedures':[procedure('byte_length',[]),procedure('load_byte',['index']),procedure('store_byte',['index','value']),procedure('write_then_refuse',['index','value'])]}
 
-class MutableBytes(unittest.TestCase):
+class MutableBytes(SourceOnlyBytes):
  @classmethod
  def setUpClass(cls):cls.cases=json.loads((HERE/'CASES.json').read_text())
- def setUp(self):
-  original=subprocess.Popen
-  def guarded(argv,*args,**kwargs):
-   if argv not in (['git','hash-object','--no-filters','--stdin'], [str(BINARY), 'serve']):raise AssertionError('Source-only non-Git process')
-   return original(argv,*args,**kwargs)
-  guard=patch.object(subprocess,'Popen',side_effect=guarded);guard.start();self.addCleanup(guard.stop)
-  guard=patch('surface.tools.core_interface.read_projection',side_effect=AssertionError('Source-only provider query'));guard.start();self.addCleanup(guard.stop)
  @contextmanager
  def checked(self,files=None,*,metadata=None,profile=None):
   files=files or {'source.vive':(HERE/'candidate.vive').read_text()}
