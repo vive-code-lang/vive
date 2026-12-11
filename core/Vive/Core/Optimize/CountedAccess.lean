@@ -2,7 +2,7 @@ import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.Loops.Lap
 import Vive.Core.Optimize.Elision.Rows
 import Vive.Core.StoredWordPlan
-import Vive.Core.Optimize.Loops.Lanes.Expression
+import Vive.Core.Optimize.Loops.Lanes.Combine
 
 namespace Vive.Core.CountedAccess
 

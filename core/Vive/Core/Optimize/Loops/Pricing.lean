@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
+import Vive.Core.Optimize.Loops.Policy
 
 namespace Vive.Core.Loops
 
@@ -22,17 +23,6 @@ instance : Add Work := ⟨Work.plus⟩
 
 def Work.times (w : Work) (n : Nat) : Work :=
   ⟨w.arithmetic*n,w.loads*n,w.stores*n,w.branches*n,w.calls*n,w.conversions*n⟩
-
-/-- The portable estimate counts issued operations. Calls include the transfer
-    and return at the ABI boundary. A backend can supply its measured prices. -/
-structure Prices where
-  load : Nat := 1
-  store : Nat := 1
-  branch : Nat := 1
-  call : Nat := 2
-  convert : Nat := 1
-  instructionBytes : Nat := 4
-  deriving Inhabited, Repr
 
 def Work.units (w : Work) (p : Prices := {}) : Nat :=
   w.arithmetic + p.load*w.loads + p.store*w.stores + p.branch*w.branches +
@@ -62,18 +52,6 @@ structure Cost where
   expandedInstructions : Nat := 0
   constantBytes : Nat := 0
   tailWork : TailWork := .original
-  deriving Inhabited, Repr
-
-/-- Counts from the same target and concrete offer. Scalar steps include
-    tails and bypassed entries. Replay steps count the observed scalar prefix
-    of a rejected group, including the first refusal. -/
-structure History where
-  entries : Nat
-  attempts : Nat
-  committedGroups : Nat
-  rejectedGroups : Nat
-  replaySteps : Nat
-  scalarSteps : Nat
   deriving Inhabited, Repr
 
 structure Quote where

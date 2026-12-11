@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations
+import Vive.Compiler.Opt.ProbeABI
 import Vive.Surface.Provider.Inquiry
 import Vive.Surface.Operations.TypedUnit
 import Vive.Surface.Ownership.Product
@@ -6,6 +8,7 @@ import Vive.Surface.Ownership.Reports
 import Vive.Surface.SyntaxJson
 import Vive.Surface.Driver.FrameSignature
 import Vive.Surface.Driver.ScalarSignature
+import Vive.Surface.Driver.Values
 import Vive.Surface.Driver.Module
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Frame
@@ -39,6 +42,28 @@ private def exported (p : Program) (api : Interface) (entry : String) (r : Json)
   let fn ← IO.ofExcept <| api.hostEntry entry
   let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (← outputDir r)
   IO.ofExcept <| Export.produce input (← IO.ofExcept <| mode r) symbol
+
+/-- Call a typed export directly when a bound scalar main cannot carry
+    the inputs or the result. -/
+private def runCallable (p : Program) (fn : CheckedFunction) (args : Array Json) : IO Json := do
+  let types := p.checked.types
+  let site := fn.decl.name.toSite
+  let inputs ← IO.ofExcept <| bindInputs types fn args
+  IO.FS.withTempDir fun dir => do
+    let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (← IO.FS.realPath dir))
+    let prod ← IO.ofExcept <| Export.produce input
+    let graph ← checkProduct dir prod
+    let abi ← IO.ofExcept do
+      match Compiler.Opt.ProbeABI.prepare graph prod.entry inputs with
+      | .ok abi => return abi
+      | .error reason => failAt fn.path site "S_INPUT" reason
+    let out ← IO.ofExcept <| abi.observeReference graph prod.entry
+    let result ← if out.ok then do
+      let value ← IO.ofExcept <| observeValue types fn.result out.words
+      pure (json [("status","ok"),("value",value)])
+    else pure (json [("status","trap")])
+    let result := if out.regions.isEmpty then result else result.setObjVal! "mutableBytes" (toJson out.regions)
+    return (productJson prod).setObjVal! "observation" result
 
 private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
   let root := p.graph.modules[0]!
@@ -106,11 +131,23 @@ private def measure (path : FilePath) (opts : Program.LoadOptions) (original : P
   return json [("parseNs",toJson parses),("loadCheckNs",toJson checks),("lowerNs",toJson lowers),
     ("instructions",toJson instructions),("roots",toJson roots),("declarations",toJson declarations)]
 
+private def providerReply [ToJson α] (file : FilePath) : Except String α → IO Json
+  | .ok value => pure (toJson value)
+  | .error why => throw <| IO.userError (Provider.rejection file why).compress
+
 def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   let op ← stringField r "operation"
   if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
   if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
   let path ← stringField r "path"
+  if op == "provider-interface" then
+    let file := FilePath.mk path
+    let within := (r.getObjValAs? Bool "within").toOption.getD false
+    return ← providerReply file (← Core.Declarations.queryFile file within)
+  if op == "provider-snapshot" || op == "provider-sources" then
+    let file := FilePath.mk path
+    let roots := (r.getObjValAs? (List String) "additionalRoots").toOption.getD []
+    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk))
   if op == "parse" || op == "lex" then
     let text ← match string? r "source" with
       | some text => pure text
@@ -171,12 +208,16 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   | "measure" => measure path opts p entry r
   | "emit-core" | "run" | "build" =>
     let fn ← IO.ofExcept <| api.hostEntry entry
-    if fn.params.any fun (_,t) => t matches .view _ | .host _ then
-      throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_VIEW: byte roots require a checked typed export"
-    if !(p.checked.types.isScalar fn.result && fn.params.all fun (_,t) => p.checked.types.isScalar t) then
-      throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_UNSUPPORTED: standalone execution requires a scalar entry; use emit-core-export"
+    let types := p.checked.types
     let args := (r.getObjValAs? (Array Json) "inputs").toOption.getD #[]
-    let words ← IO.ofExcept <| boundWords p.checked.types fn args
+    let scalar := types.isScalar fn.result && fn.params.all fun (_,t) => types.isScalar t
+    if !scalar then
+      if op == "run" && fn.params.all (fun (_,t) => Ownership.copyableMatchField types t || (t matches .view _)) then
+        return ← runCallable p fn args
+      if fn.params.any fun (_,t) => t matches .view _ | .host _ then
+        throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_VIEW: use emit-core-export for this entry"
+      throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_UNSUPPORTED: fixed-input execution requires a scalar entry; use emit-core-export"
+    let words ← IO.ofExcept <| boundWords types fn args
     let bind := fun (dir : FilePath) => IO.ofExcept do
       let input ← p.exportInput fn.decl.name.text (some dir)
       Export.bindWords input words
@@ -185,8 +226,8 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
       return productJson (← bind dir)
     IO.FS.withTempDir fun dir => do
       let prod ← bind (← IO.FS.realPath dir)
-      let result ← if op == "run" then runCoreIn dir prod.text p.checked.types fn.result
-        else buildCoreIn dir prod.text (← stringField r "output") ((string? r "opt").getD "2")
+      let result ← if op == "run" then runCoreIn dir prod types fn.result
+        else buildCoreIn dir prod (← stringField r "output") ((string? r "opt").getD "2")
       return (productJson prod).setObjVal! "observation" result
   | _ => throw <| IO.userError s!"unknown native Surface request {op}"
 

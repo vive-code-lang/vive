@@ -40,7 +40,8 @@ def targets (row : String) : Array String := Id.run do
   if head == "for" then
     return ((Pass.finish traversal c).toOption.map Prod.fst).getD #[]
   if head == "static" then
-    if second == "let" then return #[word (start+2)]
+    if FamilyDirective.operation ts start == "let" then
+      return #[word (FamilyDirective.bindingHead ts start).1]
     if Logical.Calls.loopHead ts[start]! ts[start+1]? then
       let .ok (b,_) := Pass.finish (Family.binders true <* Surface.expect "in") { c with pos := start+2 } | return #[]
       return b.names

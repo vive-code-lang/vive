@@ -1,27 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Difference.Plan
-import Vive.Core.Optimize.Inputs
-import Std.Data.TreeMap.Basic
+import Vive.Core.Optimize.CallIndex
 
 namespace Vive.Core.ReturnBounds
-
-/-- At one ordinary exit, index + width ≤ length(view), in the
-    units of the view. The coordinates name returned formal positions. -/
-structure Fact where
-  view : Nat
-  index : Nat
-  width : Nat
-  deriving DecidableEq, Repr, Inhabited
-
-abbrev Row := List Fact
-
-structure Summary where
-  worker : String
-  success : Row
-  refusal : Row
-  deriving BEq, Repr, Inhabited
-
-def Summary.atExit (s : Summary) (ok : Bool) := if ok then s.success else s.refusal
 
 private def viewType (ty : Ty) := ty.isMemoryView || (ty matches .slice _)
 
@@ -47,13 +28,6 @@ private def meet (left right : Row) : Row :=
   left.filterMap fun f => do
     let g ← right.find? fun g => g.view == f.view && g.index == f.index
     return {f with width := min f.width g.width}
-
-/-- The final occurrence supplies the restored actual. An earlier aliased
-    formal cannot promise a fact about the value written back after it. -/
-def actual? (args : List Nat) (formal : Nat) : Option Nat := do
-  let i ← args[formal]?
-  guard (!(args.drop (formal+1)).contains i)
-  return i
 
 def Fact.map? (f : Fact) (args : List Nat) : Option Fact := do
   let view ← actual? args f.view
@@ -160,13 +134,6 @@ def infer (p : CheckedProc) (calls : Calls) (inputs : InputPlan) : Option Summar
   let refusal := proof.returned false pairs
   guard (!success.isEmpty || !refusal.isEmpty)
   return ⟨p.decl.name,success,refusal⟩
-
-/-- Each component sees only earlier workers. A persistent index keeps
-    these lazy views without copying the entire prefix at each insertion. -/
-abbrev Index := Std.TreeMap String (Thunk (Option Summary))
-
-def Index.lookup (rows : Index) (name : String) (ok : Bool) : Row :=
-  (rows[name]?.bind (·.get)).elim [] (·.atExit ok)
 
 def Index.add (imports : CheckedProc → Option Summary) (inputs : InputPlan)
     (deps known : Index) (p : CheckedProc) : Index :=

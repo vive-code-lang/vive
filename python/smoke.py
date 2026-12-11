@@ -199,10 +199,10 @@ pub choose(first: Bool, x: Count, y: Count) -> Count {
 }
 """)
     cli = [sys.executable, "-I", "-m", "vive"]
-    call = [source, "--entry", "choose", "--inputs", "[false,34,52]"]
+    call = [source, "--entry", "choose", "--inputs", "false", "34", "52"]
     assert json.loads(subprocess.check_output([*cli, "run", *call]))["value"] == 52
     program = work / "choice"
-    subprocess.run([*cli, "build", *call, "--output", program], check=True)
+    subprocess.run([*cli, "build", *call, "-o", program], check=True)
     assert json.loads(subprocess.check_output([program]))["rows"][0]["word"] == 52
 
 
@@ -251,7 +251,12 @@ fn decode src table:bytes shape:&Grid edit dst:mutbytes
     path.write_text("import std/bit_unpack.vive\nfn main -> value:word\n  return bits_expand_msb8(128)\n")
 
     def run():
-        return json.loads(subprocess.check_output([sys.executable, "-I", "-m", "vive", "run", path]))
+        cli = [sys.executable, "-I", "-m", "vive"]
+        reference = json.loads(subprocess.check_output([*cli, "run", path]))
+        binary = work / "bitmap"
+        subprocess.run([*cli, "build", path, "-o", binary], check=True)
+        assert json.loads(subprocess.check_output([binary]))["rows"][0]["word"] == reference["result"]
+        return reference
 
     assert run() == {"status": "ok", "result": 1}
     override = work / "std" / "bit_unpack.vive"

@@ -2,7 +2,7 @@
 import Vive.Editor.Index
 import Vive.Surface.Driver.FrameSignature
 import Vive.Surface.Frame.Logical.Inputs
-import Vive.Surface.Frame.Operations
+import Vive.Surface.Frame.Forwarding
 import Vive.Surface.Driver.ScalarSignature
 
 namespace Vive.Editor
@@ -100,7 +100,9 @@ private def Document.parameter? (d : Document) (p : Position) (site : OpenCall)
     let start := if sep.toSite.key == t.toSite.key then d.start t else d.stop sep
     return (start,← Surface.Parser.argument true)
   let (args,_) ← ((Surface.Parser.arguments read).finish cursor).toOption
-  let (point,_) ← args.findRev? fun pair => pair.1 ≤ p
+  let (point,active) ← args.findRev? fun pair => pair.1 ≤ p
+  if let some (label,_) := Frame.namedArgument? active then
+    return ← fields.findIdx? (·.name == label.text)
   let named := fun (arg : Position × Surface.Expr) => (Frame.namedArgument? arg.2).map fun (t,_) => (t,arg)
   let expand := Frame.namedRange site.paren args.toList fields (fun arg => Frame.rangeArgument arg.2) named
     fun gap omitted labels => Frame.placeOverrides omitted labels (·.name) (fun _ => pure gap)
@@ -109,11 +111,12 @@ private def Document.parameter? (d : Document) (p : Position) (site : OpenCall)
 
 def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : Option Json := do
   let site ← i.openCall p
-  let mut s ← i.globals[site.name]? <|> previous.bind (·.globals[site.name]?)
+  let mut s ← i.visible? p site.name <|> previous.bind (·.visible? p site.name)
   guard (s.kind == .function)
   let mut active := site.argument
   let calls := if i.error.isSome then (previous.getD i).calls else i.calls
-  if let some c := calls.find? site.name then
+  let key := if s.name == site.name then s.target else site.name
+  if let some c := calls.find? key then
     if site.explicit then
       let frame := Surface.Frame.TypeNames.signature i.typeNames c.frame
       let info := Surface.Driver.frameSignatureInfo calls site.name {c with frame}

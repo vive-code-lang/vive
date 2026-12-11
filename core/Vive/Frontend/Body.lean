@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.TypeGroups
 import Vive.Frontend.Header
 import Vive.Source.Call
 import Vive.Source.LayoutQuery
@@ -124,7 +125,7 @@ def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln :
     let (width,count) ← match config with
       | [count] => pure (none,count)
       | [storage,count] => do pure (some (← tableWidth storage),count)
-      | _ => throw "expected 'tabulate [u8|u16|u32|u64] count'"
+      | _ => throw "expected 'tabulate [u8|u16|u32|u64|word] count'"
     let some n := count.toNat? | throw s!"expected a decimal table count, got '{count}'"
     return { p with tabulate := some { count := n, width, sourceName := p.name, location := ln.location } }
   | "locals" :: _ => throw "locals must precede instructions and labels"
@@ -151,11 +152,6 @@ def appendLine (resolve : Resolve) (records : List Record) (p : Proc)
   if words.isEmpty then return (p,sourceLabels)
   return (← appendStatement resolve records p {ln with content := ln.content.unmarked words},sourceLabels)
 
-private def listOrDash : List String → Result (List String)
-  | ["-"] => .ok []
-  | [] => .error "expected a list or '-'"
-  | ws => .ok ws
-
 structure Reader where
   proc : Proc
   names : Std.HashSet String
@@ -176,7 +172,7 @@ def localSlot (resolve : Resolve) (params : List String) (loc token : String) : 
 
 def declare (resolve : Resolve) (r : Reader) (loc : String) (words : List String) : Result Reader := do
   let extra ← problemAt loc do
-    (← listOrDash words).mapM (localSlot resolve r.proc.params loc)
+    (Source.localTypes (← Source.Signature.items words)).mapM (localSlot resolve r.proc.params loc)
   let mut names := r.names
   let mut locals := r.locals
   for s in extra do

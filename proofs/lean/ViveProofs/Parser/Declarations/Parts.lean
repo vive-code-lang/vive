@@ -143,7 +143,7 @@ theorem Implementation.syntax (h : Implementation parserBodies s item t) (blocks
   obtain ⟨kw,n,ps,read⟩ := h
   have after := Span.advance.trans n.span
   have names := ps.syntax (g := g) (fun a => a.span) (fun a => a.syntax) (plain.span after)
-  have body := (blocks (after.trans (ps.span (fun a => a.span))) read).2
+  have body := blocks.braced (after.trans (ps.span (fun a => a.span))) read
   exact ((Syntax.literal kw).seq ((n.syntax plain.advance).seq (names.seq body))).grant
     (ok "package-definition" implementationShape (by simp [partShapes]))
 

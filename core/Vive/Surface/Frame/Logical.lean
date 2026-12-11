@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Traversal
-import Vive.Surface.Frame.Parser
+import Vive.Surface.Frame.Pending
 import Vive.Surface.Frame.Logical.Header
 import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Frame.Logical.CodeScope
@@ -9,7 +9,7 @@ import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.Logical.ColumnTest
 import Vive.Surface.Frame.Logical.AssignmentRules
-import Vive.Surface.Frame.Family
+import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Codes
 
 namespace Vive.Surface.Frame.Logical
@@ -149,11 +149,6 @@ def Header.exits (h : Header) (arithmetic : ArithmeticMode := .checked)
 
 def CodeScope.forHeader (codes : Codes) (types : TypeNames) (h : Header) :=
   CodeScope.withTypes codes (types.shadow h.declaration.procedure.get!.name)
-
-structure ScopedBody where
-  tokens : Array Token
-  members : CodeSymbols := .none
-  deriving Inhabited
 
 def normalizeBody (path : String) (ts : Array Token) : Except String (Array Token) := do
   Updates.expand path (← ColumnTest.expand path ts)

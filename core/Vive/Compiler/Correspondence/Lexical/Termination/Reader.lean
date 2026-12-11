@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Lexical.Termination.Programs
 import Vive.Compiler.Correspondence.Lexical.Termination.Affine
 import Vive.Compiler.Correspondence.Lexical.Termination.Segments.Reader
@@ -43,52 +44,41 @@ private def Cache.add (cache : Cache p) (key : String) (settled : Settled p key)
 
 private abbrev Search (p : Borrowed.Program) := StateT (Cache p) Result
 
-private def each {valid : α → Prop} (check : (x : α) → Search p (PLift (valid x))) : (xs : List α) → Search p (PLift (∀ x ∈ xs, valid x))
-  | [] => pure ⟨by simp⟩
-  | x::xs => do
-    let h ← check x
-    let t ← each check xs
-    return ⟨by simpa using And.intro h.down t.down⟩
-
-private def all {valid : Fin n → Prop} (check : (i : Fin n) → Search p (PLift (valid i))) : Search p (PLift (∀ i, valid i)) := do
-  let h ← each check (List.finRange n)
-  return ⟨fun i => h.down i (List.mem_ofFn.mpr ⟨i,rfl⟩)⟩
-
 private def inspect (r : Ranking) (callee : (k : String) → Search p (PLift (ok k))) :
     (b : Block) → Search p (PLift (Bounded ok b))
   | .labels expr steps => do
     let rank ← r.labels expr steps
-    let first ← each callee (calls expr)
-    let parts ← all (fun (i : Fin steps.size) => each callee (called steps[i]))
+    let first ← Certification.all callee (calls expr)
+    let parts ← Certification.indices (fun (i : Fin steps.size) => Certification.all callee (called steps[i]))
     return ⟨first.down,parts.down,rank.down⟩
   | .done | .transfer .. => pure ⟨True.intro⟩
   | .declare _ _ v b | .assign _ _ v b | .effect _ v b => do
-    let expr ← each callee (calls v)
+    let expr ← Certification.all callee (calls v)
     let rest ← inspect r callee b
     return ⟨expr.down,rest.down⟩
   | .inspect _ v _ bodies rest => do
-    let expr ← each callee (calls v)
-    let cases_ ← all (fun i => inspect r callee (bodies i))
+    let expr ← Certification.all callee (calls v)
+    let cases_ ← Certification.indices (fun i => inspect r callee (bodies i))
     let after_ ← inspect r callee rest
     return ⟨expr.down,cases_.down,after_.down⟩
   | .branch _ v yes no b => do
-    let cond ← each callee (calls v)
+    let cond ← Certification.all callee (calls v)
     let y ← inspect r callee yes
     let n ← inspect r callee no
     let rest ← inspect r callee b
     return ⟨cond.down,y.down,n.down,rest.down⟩
   | .loop _ v body b => do
     let rank ← r.loop v body
-    let cond ← each callee (calls v)
+    let cond ← Certification.all callee (calls v)
     let pass ← inspect r callee body
     let rest ← inspect r callee b
     return ⟨cond.down,pass.down,rest.down,rank.down⟩
   | .count _ _ v body b => do
-    let expr ← each callee (calls v)
+    let expr ← Certification.all callee (calls v)
     let pass ← inspect r callee body
     let rest ← inspect r callee b
     return ⟨expr.down,pass.down,rest.down⟩
-  | .ret _ v => each callee (called v)
+  | .ret _ v => Certification.all callee (called v)
 
 private def find (r : Ranking) (p : Borrowed.Program) : Nat → (key : String) → Search p (PLift (Settled p key))
   | 0,key => throw s!"unresolved call order at '{key}'"

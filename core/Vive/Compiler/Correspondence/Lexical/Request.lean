@@ -20,6 +20,8 @@ inductive Access where
   | within (op : Access)
   deriving Repr, DecidableEq, Inhabited
 
+def Access.fromLayout (l : Core.ByteLayout) : Access := if l = .u8 then .element else .packed l
+
 def Access.editing : Access → Bool
   | .store => true
   | .within op => op.editing

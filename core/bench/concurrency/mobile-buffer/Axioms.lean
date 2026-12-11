@@ -1,5 +1,5 @@
 import Vive.Core.Requirements.Closure
-import Vive.Core.Foreign
+import Vive.Core.Foreign.Publication
 #print axioms Vive.Core.Foreign.descriptor_exits
 #print axioms Vive.Core.Foreign.descriptor_output_publication
 #print axioms Vive.Core.Requirements.concrete_shared_element

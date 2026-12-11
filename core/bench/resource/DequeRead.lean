@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Core.Reference.DequeRead
 
@@ -10,7 +10,7 @@ private def load (supplied : Vive.Source.Texts := []) : IO Checked := do
   IO.ofExcept (Vive.Compiler.fromFiles (← Vive.Source.load "std/owned_deque.vive" supplied))
 
 private def requireFrame (p : Checked) (name : String) : IO Unit := do
-  let cert ← IO.ofExcept ((FrameOccupancy.Composition.certify (Vive.Compiler.Inspect.declarations p) p name).mapError reprStr)
+  let cert ← IO.ofExcept ((FrameOccupancy.Composition.certify p.declarations p name).mapError reprStr)
   IO.println s!"{name} frame and origin proof across {cert.names}"
 
 private def probe (p : Checked) (name : String) (q : DequeRead.Ring) (i : UInt64)

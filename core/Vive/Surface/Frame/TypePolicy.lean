@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.Operands.Words
+import Vive.Surface.Lexer
 import Vive.Surface.Frame.TypeNames
 
 /-! Parse the type and arithmetic policy in a file-local defaults row.

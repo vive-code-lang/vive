@@ -36,11 +36,19 @@ def invoke(pkg, action="check", *args, cache="cache", error=None):
 def sibling_files(work):
     body = "fn client(x:word) -> y:word = next(read(x)?)?\n"
     pkg = package(work, "siblings", "import channel.vive\nimport next-row.vive\n" + body)
-    # A member named imports can stand at the left margin, even when
-    # a family emits it or the file infers a private helper's type.
-    (pkg / "channel.vive").write_text("""codes Plain
-imports Next
+    # Code names and instruction labels can spell directives at the left margin.
+    (pkg / "channel.vive").write_text("""codes Width = Only
+codes Plain
+codes Width
+imports Next echo
+pub signature Phantom
 end
+pub signature Input x:word
+static codes Copy =
+  static for member in Width
+    member
+fn size() -> n:word = Copy.len
+fn same x:array<word,Width.len> -> y:array<word,1> = x
 family Aliases(K)
   codes K
   imports Next
@@ -49,8 +57,8 @@ instantiate Aliases(Action)
 private fn echo(x) -> value:word
   return x
 proc read in x:word out?:word ok = out err =
-  call echo x out -> yes no
-yes: return ok
+  call echo x out -> signature no
+signature: return ok
 no: return err
 end
 """)
@@ -58,6 +66,7 @@ end
     source = "fn next(x:word) -> y:word = x +% 1\n"
     provider.write_text(source)
     expected = invoke(pkg)["checked"]
+    assert invoke(pkg, "run", "--entry", "size")["result"] == 1
     client = pkg / "lib.vive"
     client.write_text("# Local providers\nimports channel next-row # order matters\n" + body)
     assert invoke(pkg, cache="cold")["checked"] == expected
@@ -436,6 +445,11 @@ fn probe() -> n:word
     for n, token in ((2**64 - 1, "word.max"), (63, "63")):
         (owner / "lib.vive").write_text(body.replace("word.max", token))
         invoke(bridge, "pack", "-o", archive)
+        # Native fault recovery uses the record's empty value. Both archives
+        # must agree when it is introduced or its field defaults change.
+        manifest.write_text(packed)
+        invoke(app, error="duplicate visible declaration type/")
+        invoke(prior, "pack", "-o", work / "prior.vpkg")
         for route in (source, packed):
             manifest.write_text(route)
             assert invoke(app, "run", "--entry", "probe")["result"] == n ^ 8
@@ -445,6 +459,7 @@ fn probe() -> n:word
     (app / "lib.vive").write_text(client)
     (owner / "lib.vive").write_text(plain)
     invoke(bridge, "pack", "-o", archive)
+    invoke(prior, "pack", "-o", work / "prior.vpkg")
     invoke(app, error="provide an initial value")
 
     # This peer can inspect the outer product while its child stays opaque.
@@ -881,6 +896,24 @@ end
     assert invoke(pkg, "run", "--entry", "forward", "--inputs", "7")["result"] == 8
 
 
+def shared_numeric_predicate(work):
+    """The same nominal specialization is private in both calling units."""
+    pkg = package(work, "compare", """module order;
+pub domain Digit = 0..9;
+pub less[T](a:T,b:T)->Bool { return a<b; }
+pub below(a:Digit,b:Digit)->Bool { return less(a,b); }
+""", module="order")
+    with (pkg / "vive.toml").open("a") as manifest:
+        manifest.write('[[module]]\nname="range"\nsurface=["range.vive"]\n')
+    (pkg / "range.vive").write_text("""module range;
+import order as o;
+pub inside(x:o.Digit)->Bool { return o.less(2,x) && o.below(x,7); }
+""")
+    run = ("run", "--entry", "range.inside", "--inputs")
+    assert invoke(pkg, *run, "4")["result"] == 1
+    assert invoke(pkg, *run, "2")["result"] == 0
+
+
 def logical_ambiguity(work):
     source = "module m; pub f(x:Bool)->Bool { return x; }"
     package(work, "one", source, module="m")
@@ -1020,6 +1053,7 @@ if __name__ == "__main__":
         projected_inputs(Path(d))
         conversion_input(Path(d))
         scope(Path(d))
+        shared_numeric_predicate(Path(d))
         logical_ambiguity(Path(d))
         policy_diamond(Path(d))
         open_receiver(Path(d))

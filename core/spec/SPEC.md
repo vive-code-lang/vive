@@ -82,7 +82,7 @@ The grammar below describes the shape of a line-oriented Core procedure, includi
 <a id="c-lex-001"></a>
 **C-LEX-001 - Lines and names.** A Core file is UTF-8. Give each declaration header, instruction and `end` its own line. A label can occupy a line by itself or precede the instruction it names. An unquoted `#` starts a comment through the end of the line. Inside a [quoted byte argument](#quoted-byte-arguments), `#` is a data byte. Outside quotes and nested type arguments, the tokenizer splits on whitespace and treats each parenthesis as a token. Other punctuation stays with its token.
 
-Names are case-sensitive. The first character must satisfy Lean's `Char.isAlpha` or be `_`. Subsequent characters can satisfy `Char.isAlphanum` or be `_` or `-`. A `PERMIT-SEGMENT` names one part of an effect or a field projection. It begins with an ASCII letter or `_` and continues with ASCII letters, digits or `_`. The root after `@` accepts a full operand name or a decimal index. See the [identifier predicate](../Vive/Identifier.lean) and [line tokenizer](../Vive/Source/Syntax.lean).
+Names are case-sensitive. The first character must satisfy Lean's `Char.isAlpha` or be `_`. Subsequent characters can satisfy `Char.isAlphanum` or be `_` or `-`. A `PERMIT-SEGMENT` names one part of an effect or a field projection. It begins with an ASCII letter or `_` and continues with ASCII letters, digits or `_`. The root after `@` accepts a full operand name or a decimal index. See the [identifier predicate](../Vive/Identifier.lean) and [line tokenizer](../Vive/Source/LineLexer.lean).
 
 `NL` is a line boundary after removing comments and empty lines. `NAT` is a nonnegative decimal literal accepted by `String.toNat?`. A `WORD-LITERAL` fits in 64 unsigned bits and uses decimal digits or a hexadecimal spelling beginning with `0x` or `0X`. A `DECIMAL-WORD` has the same bound and uses decimal digits. View indices and lengths are natural numbers. `TYPE` includes the typed storage forms. The [operation table](#system-instructions) gives the arity of each System primitive.
 
@@ -153,7 +153,7 @@ At the left margin, `imports bounds detail/rows` expands to `import bounds.vive`
 
 A file can re-export declaration families, fragments and public namespace procedures with `pub import detail/rows.vive` or `pub imports bounds detail/rows`. Visibility follows public imports after the first direct dependency. Each declaration keeps its original module and permissions. [Namespace lookup](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
 
-Put imports before declarations. The loader recognizes a `PATH` by its `.vive` suffix or a slash and resolves relative paths from the importing file’s directory. A bare file import takes a relative `.vive` path. For a standalone `std/` path with no `..` component, the compiler uses its bundled file if the local path has no file or editor replacement. Start with `./std/` to require a local file. Packages must declare external libraries in `vive.toml`. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A `MODULE` consists of one or more names separated by dots. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Its target can also be the file path of that module. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
+Put imports before declarations. The loader recognizes a `PATH` by its `.vive` suffix or a slash and resolves relative paths from the importing file’s directory. A bare file import takes a relative `.vive` path. For a standalone `std/` path with no `..` component, the compiler uses its bundled file if the local path has no file or editor replacement. Start with `./std/` to require a local file. Packages must declare external libraries in `vive.toml`. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A `MODULE` consists of one or more names separated by dots. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Its target can also be the file path of that module. A module that exports only value functions also supplies callable procedures under the qualifier. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
 
 The loader’s [file traversal](../Vive/Source/Reachable.lean) includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. [Reachability](../../proofs/lean/ViveProofs/Imports/Closure.lean) · [Work bound](../../proofs/lean/ViveProofs/Imports/Cost.lean)
 
@@ -184,7 +184,7 @@ A logical `nameof(Color, tag)` uses an immutable byte literal and a checked wind
 
 A fixed array dimension uses [constant arithmetic over member values and family sizes](../../surface/spec/SPEC.md#s-frame-003). It resolves to an integer before type checking. The length must be positive. The resulting type and ABI are identical to those of the corresponding literal length.
 
-With a column schema, each tag identifies a dense row. A family annotation such as `event:u8<Event>` resolves each bare member to its word value before emission. A `u16<Event.mask>` column uses that value as a bit position and accepts `0` for the empty mask. An unsigned attribute generates a table of its declared width. A floating attribute generates a word table of directly rounded bits in `u32` for binary32 or `u64` for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. [Attribute schema and example](../../surface/spec/SPEC.md#attach-columns-to-a-code-family) · [Emitted tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
+With a column schema, each tag identifies a dense row. A family annotation such as `event:u8<Event>` resolves each bare member to its word value before emission. A `u16<Event.mask>` column uses that value as a bit position and accepts `0` for the empty mask. An unsigned attribute generates a table of its declared width. A logical `Family.column[row]` read uses the same numeric worker as `Family_column[row]`. A floating attribute generates a word table of directly rounded bits in `u32` for binary32 or `u64` for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. [Attribute schema and example](../../surface/spec/SPEC.md#attach-columns-to-a-code-family) · [Emitted tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
 
 A `word` is an unsigned 64-bit scalar. The System profile also tracks vacant slots and ownership of modeled allocations. `add`, `sub` and `mul` wrap modulo `2^64`. `lt` and `le` compare unsigned values. `and`, `or` and `xor` operate bitwise. `shl` and `shr` reduce the count modulo 64. `ctz 0` gives 64. Rust hosts represent words with `u64`. A Surface domain that can refuse overflow needs a guard or a proof that the result fits. For division, signed operations and floating point, see [typed storage](#vc-007).
 
@@ -261,6 +261,9 @@ On little-endian views, `f32_to_f16_words_inplace` narrows each binary32 word, p
 ### VC-002 - Evaluation and control
 
 A program is a finite procedure table. Each procedure declares an entry context, success context and failure context. Its instructions form a finite graph with labeled successors. Calls and loops may recurse without a static language depth limit; actual execution is subject to storage and tool limits.
+
+A Surface value function with [one expression](../../surface/spec/SPEC.md#vc-002)
+lowers to an ordinary return with the same Core exit obligations.
 
 #### Reading an entry and its exits
 
@@ -1065,7 +1068,13 @@ proc forward<T> in item:T output?:T ok output err -
 end
 ```
 
-Typed headers use `name:Type` for a live input and `name?:Type` for a vacant slot. Exit lists name live arguments, without repeating their types. `=` retains the live inputs and may append additional argument names: `ok = result` also returns the initially vacant `result` argument. All names must exist and be unique; locals cannot become return arguments. `locals name:Type ...` precedes instructions/labels and declares vacant locals.
+Typed headers use `name:Type` for a live input and `name?:Type` for a vacant slot. Exit lists name live arguments, without repeating their types. `=` retains the live inputs and may append additional argument names: `ok = result` also returns the initially vacant `result` argument. All exit names must be unique and refer to arguments.
+
+Before the first instruction or label, declare scratch slots with `locals`.
+In `locals i j:word left right:owner`, the first two slots hold words and
+the last two hold owners. All four start vacant. A type applies back to
+the preceding untyped names on the same row. An initializer such as
+`table:bytes=palette` binds only the named slot. [Division example](examples/literal-divmod.vive)
 
 Procedure and record names use explicit `<T,U>` parameters; a `K:key` procedure bound permits structural key operations, while `T:ord` permits comparison through shared references. A call supplies its physical arguments. It can spell the entire type list, as in `call vector_push<Reading> vec item -> yes no`, or omit it when the declared types of its slots determine every parameter. Inference matches corresponding type constructors. Nominal types must have the same name and argument count, and every occurrence of a parameter must agree. A vacant output of type `buffer<word>` can determine `T` for a formal `buffer<T>`. A parameter absent from all formals needs an explicit argument, as in the [byte-window `read_pair<word>` call](../bench/byte-windows/native.vive). Conflicting slot types reject the inferred call. Both forms check the type bounds, slot occupancy, visibility and aliasing.
 
@@ -1089,7 +1098,7 @@ Use an explicit failure label when a refusal needs cleanup, recovery or another 
 
 #### Records and recursive storage
 
-[Surface constructor ranges](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) lower to the same explicit field operands of `pack` or `inject`. Core checks every operand against its specialized field.
+[Surface constructor ranges](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) lower to the same explicit field operands of `pack` or `inject`. Core checks every operand against its specialized field. For a fixed array, Surface `[a, b]` and `.(a, b)` lower to the same ordered `pack` of the two elements. A local `bytes[]` list lowers to `slice.table` with a borrowed descriptor for each row.
 
 Surface groups of edited or moved places expand to separate ordered inputs.
 In a storage namespace the full instruction name has priority over a
@@ -1399,13 +1408,15 @@ The ordinary library procedure [`bits_count_ones`](../std/bit_count.vive) counts
 
 #### Floating point in typed storage
 
-Typed storage also admits distinct `f32` and `f64` scalar types in procedure slots, records, resources and generic storage. They carry binary32 and binary64 representations. The compiler rounds an exact [decimal literal](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision) once at the selected precision to nearest with ties to even. A logical procedure loads a decimal literal or an explicitly evaluated `static(expr)` with `fp.from_bits`. Each arithmetic step in `static` rounds at the selected precision before the next step. A private ambient formula embeds the rounded magnitude as a bit constant at its declared precision. Unary minus in the formula negates that value. Use explicit operations to convert a numeric value. A floating field prevents structural `key` admission; an `order` projection may omit it while comparing other admitted fields. These scalars have no disposal duty, while a containing resource retains its explicit settlement policy.
+Typed storage also admits distinct `f32` and `f64` scalar types in procedure slots, records, resources and generic storage. They carry binary32 and binary64 representations. The compiler rounds an exact [decimal literal](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision) once at the selected precision to nearest with ties to even. A logical procedure loads a decimal literal or an explicitly evaluated `static(expr)` with `fp.from_bits`. Each arithmetic step in `static` rounds at the selected precision before the next step. A private ambient formula embeds the rounded magnitude as a bit constant at its declared precision. Both `static` and ambient formulas interpret whole base-ten literals at the selected floating precision. Unary minus in the formula negates the rounded value. Use explicit operations to convert a numeric value. A floating field prevents structural `key` admission; an `order` projection may omit it while comparing other admitted fields. These scalars have no disposal duty, while a containing resource retains its explicit settlement policy.
 
 `fp.from_bits dst word` imports an exact representation. For `f32`, a word above `2^32 - 1` refuses with every slot unchanged; `f64` accepts every word. `fp.bits dst value` exports the representation into a word. Moves, aggregate/storage transfers, bit import/export and `fp.neg dst value` preserve payload bits; negation toggles only the sign. Inputs are read before an aliased scalar destination is written.
 
 The continuation checker permits ordinary fallthrough for a binary32 import of a literal word below 2³², a binary64 import, or an octet import of a literal word below 256. A binary32 import or octet import from a word register needs a refusal successor. The source can still write `?` for a primitive that admits propagation when a particular operand makes refusal impossible. Operand liveness and typing apply on both forms. [Continuation admission](../Vive/Core/Check/Continuation.lean) · [Feasible scalar refusal](../Vive/Core/Reference/Refusal.lean)
 
 `fp.of_word dst word` converts an unsigned word; `fp.convert dst value` converts between different floating precisions. `fp.add`, `fp.sub`, `fp.mul` and `fp.div` take two floating operands of the destination precision; `fp.fma` takes three and rounds the exact product-plus-addition once. Arithmetic and conversions use round-to-nearest, ties-to-even with gradual underflow. A NaN-producing arithmetic instruction may choose any quiet NaN representation once; subsequent instructions observe its stored bits. No such choice applies to bit transport or sign changes. Division by zero and invalid floating arithmetic produce their IEEE values rather than an ordinary refusal. The reference interpreter uses exact integer intermediates and rounds the final result; it chooses a canonical arithmetic NaN.
+
+Logical `sqrt(x)` and `fma(a, b, c)` use `fp.sqrt` and `fp.fma` under ordinary arithmetic. Under ambient arithmetic they call the corresponding native leaves and require the same authority as ambient addition. [Logical arithmetic rules](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision)
 
 `fp.sqrt dst src` takes one `f32` or `f64` value and writes a result of the same precision. Positive finite inputs round once to the nearest value, ties to even. Square root preserves both signs of zero and positive infinity. A negative nonzero input or a NaN yields a quiet NaN under the existing arithmetic observation rule. A precision mismatch fails source admission. [Signed-zero fixture](examples/sqrt-zero.vive) · [Mixed-precision rejection](examples/sqrt-mixed.vive)
 
@@ -1486,7 +1497,7 @@ storage-parallel = storage-workers, NL ;
 storage-directive = "locals", TYPED-SLOTS, NL
                   | "tabulate", [table-width], NAT, NL
                   | "stage", "results", NL ;
-table-width = "u8" | "u16" | "u32" | "u64" ;
+table-width = "u8" | "u16" | "u32" | "u64" | "word" ;
 table-row = table-entry, { table-entry }, NL ;
 table-entry = WORD-LITERAL | BE-QUOTED-BYTES | QUOTED-BYTES ;
 table-header = [ "private" ], "table", NAME, table-width, [ "offsets", NAME, table-width ] ;
@@ -2390,7 +2401,7 @@ Use `./dev coverage FILE PROCEDURE` or `./dev coverage PROJECT MODULE.MEMBER` fo
 
 The typed-storage [checked declaration query](../design/checked-declarations.md) uses the compiler's source loader, checker and procedure-name scope. `Vive.Core.Declarations.fromFile` selects the public view; `withinFile` selects the entry file's lexical view, including its local private procedures and ordinary shadowing. `ofProgram` accepts a parsed program and optional caller origin. A source error anywhere in the linked program, including an imported private body, prevents an interface result. The file loader visits the entry module first, then imports depth first in source order; shared or cyclic imports appear once at their first visit. Procedures and nominals retain textual order within each module.
 
-The compiled `declarations` command and its interpreted entry point also accept `--snapshot FILE` and `--sources FILE`. Both resolve the canonical entry path and use Core’s loader once. Their version-1 JSON replies include `entry` and `sources`, an ordered list of canonical path and exact text pairs. A snapshot checks those same texts and includes the public `interface`. A sources-only query reports the loaded texts even if a procedure body fails type checking. A consumer that reuses an earlier interface must compare the newly loaded sources before relying on it.
+The compiled `declarations` command and its interpreted entry point also accept `--snapshot FILE...` and `--sources FILE...`. Core loads the selected files together. Their version-1 JSON replies include the canonical path of the first file as `entry` and an ordered list of canonical path and exact text pairs as `sources`. With several input files, `roots` lists their canonical paths in command order. Each dependency appears once, including lexical Surface imports linked into a single Core module. A snapshot checks those same texts and includes the public `interface`. A sources-only query reports the loaded texts even if a procedure body fails type checking. Before reusing an earlier interface, compare the ordered roots and loaded sources with the original snapshot.
 
 A lexical query of a finite float family’s defining file reports the authored name once. For `T:float`, the row retains `params: ["T"]` and its parameter-typed formals, and adds `finiteDomains: {"T": ["f32", "f64"]}`. The public view omits the private family. Generated bodies stay internal, and public host entries retain concrete signatures. The lexical result describes the defining file’s choices. A client must resolve the authored name in its own permitted scope and pass ordinary Core admission at the chosen width.
 
@@ -2565,7 +2576,7 @@ crosses as a pointer and an element count. A byte or text view crosses as a
 pointer and a byte count. Host record fields follow declaration order and
 their names derive from Core field names. The caller supplies live, correctly
 typed backing for all nested descriptors throughout the call.
-[Entry admission](../Vive/Core/IR/Declarations.lean) · [Wrapper generation](../Vive/Core/Native/HostABI.lean) · [Mixed host and storage example](../tests/integration/checked_optimizer/hosts.vive)
+[Entry admission](../Vive/Core/HostEntry.lean) · [Wrapper generation](../Vive/Core/Native/HostABI.lean) · [Mixed host and storage example](../tests/integration/checked_optimizer/hosts.vive)
 
 The wrapper symbol MUST be an ASCII C identifier beginning with `vive_`.
 Banked wrappers and copied-owner wrappers must also avoid runtime symbols
@@ -2972,7 +2983,7 @@ reachable leaf that requires host authority. This includes external and
 indirect providers and ambient operations, even with an explicit module
 grant. For a granted C provider, the [Rust value-root companion](#returning-a-c-struct)
 exposes an unsafe call.
-[Binding admission and results](../Vive/Core/Native/BorrowedABI.lean) · [Host authority](../Vive/Core/IR/Declarations.lean) · [Host example](examples/host.vive)
+[Binding admission and results](../Vive/Core/Native/BorrowedABI.lean) · [Host authority](../Vive/Core/HostEntry.lean) · [Host example](examples/host.vive)
 
 Host types are `word`, `bool`, `str`, a declared record name, `slice.Record` or `slice.str`. The latter renders a borrowed slice of Rust `String`; it is not an assumed layout-compatible slice of arbitrary foreign strings. Supported operations are `field dst src Record.member`, `len`, checked `get`, `str-eq`, `bool-eq`, `bool-xor`, `bool-word`, `bool-set`, admitted scalar operations and local control flow.
 
@@ -4145,7 +4156,7 @@ valid. Its failure must lead back to the corresponding checked execution.
 
 #### Literal tables and row offsets
 
-`[private] table name width`, followed by rows and `end`, declares 1..65,536 immutable words. Whitespace separates entries. Outside quotes, `#` begins a comment. A decimal or hexadecimal integer MUST fit the table's declared width.
+`[private] table name width`, followed by rows and `end`, declares 1..65,536 immutable words. Whitespace separates entries. Outside quotes, `#` begins a comment. A decimal or hexadecimal integer MUST fit the declared width. Use `word` or `u64` for 64-bit entries, including row offsets.
 
 A quoted byte sequence (`QUOTED-BYTES`) in a `u8` table contributes one entry per decoded byte, with no trailing terminator. It uses the UTF-8 and escape rules for [quoted byte arguments](#quoted-byte-arguments). Numeric entries and strings can appear together. For example, `0 "é"` contributes `0 195 169`. The 65,536-entry limit applies after decoding.
 
@@ -4158,7 +4169,8 @@ The declaration defines a nongeneric, in-place word procedure. `call name index 
 #### Computed tables
 
 A procedure can request precomputed results with
-`tabulate u8|u16|u32|u64 count` before its first instruction or label.
+`tabulate width count` before its first instruction or label. The width is one of
+`u8`, `u16`, `u32`, `u64` or `word`.
 The decimal count ranges from 1 through 65,536. An explicit width
 requires a nongeneric initializer with one live word argument retained
 on both exits.

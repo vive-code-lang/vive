@@ -9,14 +9,16 @@ than matching the expression text. It does not parse an unfinished expression,
 write source, infer a fix, or exercise provider operations. An unfinished
 preview is metadata, not an executable hole or permission to edit.
 
-From a checkout with current pinned Core and Surface tools built:
+Run the preview on the [byte client](../../stdlib/bytes/client.vive) after building the checkout’s Core and Surface tools.
 
 ```sh
-python3 -B -m surface.tools.typed_draft input.vive --entry run --line 4 --column 3
+python3 -B -m surface.tools.typed_draft surface/tests/stdlib/bytes/client.vive --entry window_reverse --line 9 --column 3
 python3 -B surface/tests/editing/typed-draft/check.py --lake /path/to/lake --report /tmp/typed-controls.jsonl
 ```
 
-`--core-library FILE` uses the ordinary combined Surface/provider revision.
+The preview selects `b.reverse(input[first..last])`. It uses the bundled byte
+library and its provider. The revision covers Surface sources only. Pass
+`--core-library FILE` to use the combined Surface/provider revision.
 An optional `--expect` checks that revision during preview; the existing
 writer must still recheck before publication. Re-preview when sources move.
 Unselected, unchecked and non-scalar results refuse. This is an internal

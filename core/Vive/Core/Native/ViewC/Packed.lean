@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLayout
+import Vive.Core.IR.Word
 import Vive.C.Views.Packed
 import Vive.C.Statement
 
@@ -10,7 +11,7 @@ import Vive.C.Statement
 namespace Vive.Core.Native.ViewC.Packed
 open C.Scalar (Expr Place)
 
-def short (view : Place) (index : Arg) (l : ByteLayout) : Expr :=
+def short (view : Place) (index : IR.Arg) (l : ByteLayout) : Expr :=
   let len := Expr.load (.outer (.field view "len"))
   match index with
   | .lit n => match l.literalEnd? n with
@@ -31,7 +32,7 @@ theorem distance (len x width : UInt64) :
     have := UInt64.lt_iff_toNat_lt.mp lt
     simp [lt,show len.toNat < x.toNat + width.toNat by omega]
 
-def room (check : Bool) (view : Place) (index : Arg) (l : ByteLayout) : Option Expr :=
+def room (check : Bool) (view : Place) (index : IR.Arg) (l : ByteLayout) : Option Expr :=
   if check then some (short view index l) else none
 
 def large (check : Bool) (l : ByteLayout) : Option Expr :=

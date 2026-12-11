@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Coverage.Binding
+import ViveProofs.Parser.Capture
 import ViveProofs.Supplied.Snapshot
 import ViveProofs.Surface.Frontend
 
@@ -54,29 +56,13 @@ theorem prepared {s : Snapshot o} {select : Select s} (h : prepare s = .ok selec
   rw [certify,h]
   rfl
 
-private theorem binding (h : ProviderSource.bind provider graph = .ok input) :
-    graph.frames.isEmpty ∧ ∃ front, Vive.Surface.Frontend.admit graph (some provider.catalog) = .ok front ∧
-      input.root = graph.modules[0]!.path ∧ ∃ catalog, input.evidence = .client catalog := by
-  unfold ProviderSource.bind at h
-  by_cases empty : graph.frames.isEmpty
-  · simp only [empty,↓reduceIte,pure_bind] at h
-    obtain ⟨front,admit,h⟩ := Result.bind_ok h
-    refine ⟨empty,front,admit,?_⟩
-    split at h
-    all_goals
-      repeat' obtain ⟨_,_,h⟩ := Result.bind_ok h
-      cases h
-      exact ⟨rfl,_,rfl⟩
-  · simp only [if_neg empty] at h
-    cases h
-
 theorem Snapshot.retained {s : Snapshot o} (compiled : s.compile = .ok input) : ∃ c, o.retains input c := by
   cases o
   · rw [Snapshot.compile] at compiled
     obtain ⟨_,_,h⟩ := Result.bind_ok compiled
     obtain ⟨_,_,ok⟩ := Result.bind_ok h
-    obtain ⟨_,_,_,_,c,evidence⟩ := binding ok
-    exact ⟨c,evidence⟩
+    obtain ⟨link⟩ := ProviderSource.binding ok
+    exact ⟨link.catalog,link.retained⟩
   · obtain ⟨files,_,_,_,evidence⟩ := Snapshot.standalone compiled
     exact ⟨fileCatalog files input.program,files,evidence,rfl⟩
 
@@ -92,9 +78,9 @@ theorem Snapshot.sources (compiled : s.compile = .ok input) (rules : Parser.Decl
   rw [Snapshot.compile] at compiled
   obtain ⟨_,_,h⟩ := Result.bind_ok compiled
   obtain ⟨graph,read,ok⟩ := Result.bind_ok h
-  obtain ⟨empty,_,admit,root,_⟩ := binding ok
+  obtain ⟨link⟩ := ProviderSource.binding ok
   have files := Parser.Capture.restore_provenance read
-  exact ⟨graph,read,files,files.allValues admit empty rules,root.symm⟩
+  exact ⟨graph,read,files,files.allValues link.admitted link.ordinary rules,link.root.symm⟩
 
 theorem Translation.sources (t : Translation s root) (rules : Parser.Declarations.ProgramRules g) :
     ClientSources s g t.input.root := s.sources t.compiled rules

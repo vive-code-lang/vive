@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Coverage.Binding
 import ViveProofs.Typing.Producer.Configurations
 import ViveProofs.Supplied.Snapshot
 
@@ -18,21 +19,11 @@ private theorem form (accepted : ProviderSource.admit fs cfg = .ok source) : sou
 theorem CompilerLaw.bound (law : CompilerLaw) (keep : KeepsProcedures cfg)
     (accepted : ProviderSource.admit fs cfg = .ok provider)
     (linked : provider.bind client = .ok input) : SelectionsTyped input.program := by
-  have same := form accepted
-  unfold ProviderSource.bind at linked
-  dsimp only at linked
-  split at linked <;> try contradiction
-  simp only [pure_bind] at linked
-  obtain ⟨_,_,linked⟩ := Result.bind_ok linked
-  split at linked
-  all_goals
-    obtain ⟨_,_,linked⟩ := Result.bind_ok linked
-    obtain ⟨_,ok,linked⟩ := Result.bind_ok linked
-    obtain ⟨_,_,linked⟩ := Result.bind_ok linked
-    rw [same] at ok
-    cases linked
-    intro roots g named
-    exact law keep ok
+  obtain ⟨link⟩ := ProviderSource.binding linked
+  have ok := link.checked
+  rw [form accepted] at ok
+  intro roots g named
+  exact law keep ok
 
 theorem CompilerLaw.snapshot (law : CompilerLaw) {s : Supplied.Snapshot o} (compiled : s.compile = .ok input) :
     SelectionsTyped input.program := by

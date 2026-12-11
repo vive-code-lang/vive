@@ -51,7 +51,7 @@ def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : Li
       unless Foreign.admitsOwner p.records t do throw (Foreign.ownerRefusal p.records t)
     if (← reachableTypes p owners).any Ty.isBorrowed then
       throw "persistent state cannot contain a call-scoped borrow"
-  let mut out : Array Object.Declaration := if owned.isEmpty then #[] else #[{text := "#include \"vive_core.h\""}]
+  let mut out : Array Object.Declaration := if owned.isEmpty then #[] else #[{text := hostInclude}]
   for t in ← headerTypes p roots do
     if !(t matches .named .. | .array ..) then continue
     let d ← if l.isPublicObject t then objectDeclaration p l t true else headerProduct p l t

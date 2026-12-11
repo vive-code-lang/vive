@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Editor.Index
+import Vive.Editor.Document
 import ViveProofs.CoreSyntax.File.Index
 
 /-! The source map contains exactly the LF byte boundaries of its input and the end-of-file sentinel. -/

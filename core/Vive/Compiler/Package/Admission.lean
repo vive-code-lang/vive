@@ -1,282 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.Build
-import Vive.Compiler.Correspondence.ProviderEquality
-import Vive.Compiler.Package.Image
-import Vive.Compiler.Package.ABI
+import Vive.Compiler.Package.Imports
+import Vive.Compiler.Package.Memo
 import Vive.Compiler.Load
 import Vive.Core.Optimize.Inputs
+import Vive.Core.Optimize.EffectSummary
 
+/-! Check one package against its imported workers and publish the
+    declarations, ABI facts and dependency reads used by its clients. -/
 namespace Vive.Compiler.Package
 open Core Lean
-
-structure Member where
-  signature : Proc
-  withoutRefusal : Bool
-  body : Option Body
-  abi : LinkedWorker
-  effects : Option CallSummary
-  retained : List Nat
-  requirements : List Requirements.Use
-  calls : List String
-  mayFault : Bool
-  workerSafe : Bool
-  deriving ToJson, FromJson, Inhabited
-
-/-- The identifier installed by `imported`, using the retained body when present. -/
-def Member.workerName (m : Member) : String :=
-  m.body.elim m.signature.name (·.decl.name)
-
-structure Unit where
-  headers : List Source.Module
-  slices : List SliceInterface
-  members : List Member
-  methods : MethodTable
-  residents : List (String × ResidentCall)
-  records : List Record
-  deriving ToJson, FromJson
-
-def mergeTargets [BEq α] [BEq β] (name : String) (old incoming : List (α × β)) :
-    Result (List (α × β)) := do
-  let mut targets := old
-  for (key, target) in incoming do
-    if let some existing := targets.lookup key then
-      unless existing == target do throw s!"conflicting providers for '{name}'"
-    else targets := (key, target) :: targets
-  return targets
-
-/-- Only a binding contributed by this unit is published. Repeated method
-    declarations in a diamond keep one row for each selected receiver. -/
-def mergeMethods (units : List Unit) : Result MethodTable := do
-  let mut result : MethodTable := []
-  for u in units do
-    for (n, row) in u.methods do
-      let old := (result.lookup n).getD {hasDefault := row.hasDefault}
-      unless old.hasDefault == row.hasDefault do throw s!"conflicting defaults for '{n}'"
-      let targets ← mergeTargets n old.targets row.targets
-      let receivers ← mergeTargets n old.receivers row.receivers
-      let families ← mergeTargets n old.families row.families
-      result := (n,{old with targets, receivers, families}) :: result.filter (·.1 != n)
-  return result
-
-/-- Combine two copies of one member from separate dependency paths. -/
-def Member.merge (old m : Member) : Result Member := do
-  let n := m.signature.name
-  unless toJson old.signature == toJson m.signature && toJson (canonicalGrants old.abi) == toJson (canonicalGrants m.abi) &&
-      old.withoutRefusal == m.withoutRefusal && old.requirements == m.requirements do
-    throw s!"conflicting package procedure '{n}'"
-  if let some a := old.body then
-    if let some b := m.body then
-      unless toJson a == toJson b do throw s!"conflicting checked definitions of '{n}'"
-  if let some a := old.effects then
-    if let some b := m.effects then unless a == b do throw s!"conflicting effects for '{n}'"
-  return {old with body := old.body.orElse (fun _ => m.body), effects := old.effects.orElse (fun _ => m.effects)}
-
-/-- Prebuilt libraries may carry the same dependency. Merge equal declarations
-    once and keep an available body. Distinct definitions never share a name. -/
-def unionBy [ToJson α] (items : List α) (name : α → String) : Result (List α) := do
-  let mut seen : Std.HashMap String α := {}
-  let mut out := #[]
-  for item in items do
-    let n := name item
-    if let some prev := seen[n]? then
-      unless toJson prev == toJson item do throw s!"conflicting package declaration '{n}'"
-    else
-      seen := seen.insert n item
-      out := out.push item
-  return out.toList
-
-/-- Receiver spellings are published by the individual imports. Compare
-    their shared declaration with the lexical spelling removed. A derived
-    empty constructor adds a procedure to the provider, whose checked
-    definition is compared with other copies during member merging. -/
-def headerContract (h : Source.Module) : Source.Module :=
-  {h with declarations := (h.declarations.filter fun d => d.emptyValue?.isNone || d.procedure.isNone).map fun d =>
-    {d with procedure := d.procedure.map fun p => {p with frame.providerMethod? := none}}}
-
-def unionHeaders (headers : List Source.Module) : Result (List Source.Module) :=
-  @unionBy Source.Module ⟨fun h => toJson (headerContract h)⟩ headers (fun h => h.file.getD "")
-
-def coalesce (units : List Unit) : Result Unit := do
-  let mut members : Std.HashMap String Member := {}
-  let mut order := #[]
-  for m in units.flatMap (·.members) do
-    let n := m.signature.name
-    unless m.workerName == n do
-      throw s!"package member '{n}' contains a checked body named '{m.workerName}'"
-    if let some old := members[n]? then
-      members := members.insert n (← old.merge m)
-    else
-      order := order.push n
-      members := members.insert n m
-  return {
-    headers := ← unionHeaders (units.flatMap (·.headers))
-    records := ← unionBy (units.flatMap (·.records)) (·.name)
-    slices := ← unionBy (units.flatMap (·.slices)) (·.source.name)
-    residents := ← unionBy (units.flatMap (·.residents)) Prod.fst
-    methods := ← mergeMethods units
-    members := order.toList.map (members[·]!) }
-
-def imported (units : List Unit) : Result Admission.Imports := do
-  let entries := units.flatMap (·.members)
-  let calls := SSA.signatures (entries.map (·.signature))
-  return {
-    members := entries.map fun m =>
-      let leaf := NativeLeaf.linked ⟨m.abi, m.withoutRefusal⟩
-      let q := m.body.elim (CheckedProc.ofCode {m.signature with nativeLeaf := some leaf} #[] #[] #[] calls) (·.open calls)
-      ⟨m.signature,q,m.withoutRefusal⟩
-    requirements := entries.flatMap fun m =>
-      if m.body.isNone then m.requirements.map (Requirements.Fact.mk m.signature.name) else []
-    slices := units.flatMap (·.slices)
-    methods := ← mergeMethods units
-    residents := units.flatMap (·.residents) }
-
-structure SavedFrame where
-  unwind : Array (List Nat)
-  occupied : FrameMasks
-  forgets : List (Nat × Ty)
-  deriving ToJson, FromJson, Inhabited
-
-/-- A fresh snapshot can be reused directly in memory or streamed to disk.
-    Disk readers compare the same normalized data without decoding old trees. -/
-inductive InputKey where
-  | fresh (inputs : Admission.Inputs)
-  | stored (bytes : String)
-  deriving Inhabited
-
-structure Previous extends SavedFrame where
-  key : InputKey
-  deriving Inhabited
-
-def InputKey.record (r : Record) : Record :=
-  {r with fields := r.fields.map fun (f : Field) => {f with location := none}}
-
-/-- Complete normalized declarations belonging to the persisted frames. -/
-abbrev RecordTerms := List (String × String)
-
-structure MemoSnapshot where
-  rows : List (String × Previous) := []
-  records : Option RecordTerms := none
-
-structure Saved where
-  frames : Std.HashMap String Previous := {}
-  terms : Std.HashMap String (Thunk (String × Bool)) := {}
-
-def MemoSnapshot.openRows (old : MemoSnapshot) (records : List Record) : Saved :=
-  let terms := old.records.elim {} fun previous =>
-    let prior := Std.HashMap.ofList previous
-    Std.HashMap.ofList <| records.map fun r => (r.name, Thunk.mk fun _ =>
-      let term := (toJson (InputKey.record r)).compress
-      (term, prior[r.name]? == some term))
-  ⟨.ofList old.rows, terms⟩
-
-/-- Disk keys reference their package's immutable catalog. In memory, each
-    key retains the actual records so entries can also be reused separately. -/
-def Saved.matches (saved : Saved) (key : InputKey) (records : List Record) : Bool :=
-  match key with
-  | .stored _ => records.all fun r => saved.terms[r.name]?.any (·.get.2)
-  | .fresh before => decide (before.records.map InputKey.record = records.map InputKey.record)
-
-def Saved.catalog (saved : Saved) (rows : List Admission.Row) : RecordTerms := Id.run do
-  if saved.terms.isEmpty then return []
-  let mut names : Std.HashSet String := {}
-  for row in rows do
-    for r in row.inputs.records do names := names.insert r.name
-  return names.toList.filterMap fun n => saved.terms[n]?.map fun term => (n, term.get.1)
-
-/-- Callers depend on positional formals. Source origins and local binder spellings
-    still belong to the checked definition and its diagnostics. -/
-def clientSignature (d : Proc) : Proc := Id.run do
-  let some origin := d.linkageOrigin | return d
-  if !d.childWindows.isEmpty || (d.nativeLeaf.isSome && !(d.nativeLeaf matches some (.linked _))) then return d
-  let names := Std.HashMap.ofList (d.args.zipIdx.map fun (s,i) => (s.name,toString i))
-  let rename := fun n => names.getD n n
-  let args := d.args.map fun s => {s with
-    name := rename s.name, location := none, origins := s.origins.map (·.map rename)
-    binding := s.binding.map fun
-      | .value n => .value (rename n) | .edit n => .edit (rename n) | .result n => .result (rename n)}
-  return {d with
-    origin, location := origin, sourceSlots := [], args, yes := d.yes.map rename, no := d.no.map rename
-    valueInputs := d.valueInputs.map rename, stagedResults := d.stagedResults.map rename}
-
-/-- Complement of the normalized admission key for a restored source body.
-    Frame facts come from the memo. Include locations erased below and the
-    final privacy and fault refinements. Refresh can renumber byte literals. -/
-def Body.details? (b : Body) : Option Json := do
-  let ⟨d,_,_,_,_,excluded⟩ := b
-  guard (!d.locals.any (·.byteLiteral.isSome))
-  return Json.arr #[toJson d.location, toJson d.sourceSlots, toJson d.isPrivate,
-    toJson excluded, toJson (d.tabulate.map (·.location)),
-    toJson ((d.args ++ d.locals).map (·.location)), toJson (d.body.map (·.location))]
-
-def InputKey.withoutLocations (d : Proc) : Proc :=
-  let fields := fun (ss : List Slot) => ss.map fun s => {s with location := none}
-  {d with
-    location := "", sourceSlots := [], args := fields d.args, locals := fields d.locals
-    body := d.body.map fun (l : Core.Line) => {l with location := ""}
-    tabulate := d.tabulate.map fun (t : TableSpec) => {t with location := ""}}
-
-/-- Remove locations and rewrite imported binder names. Whole record
-    terms are checked separately and appear by name in the frame key. -/
-def InputKey.normalized (k : Admission.Inputs) : Admission.Inputs :=
-  let decl := InputKey.withoutLocations
-  {k with
-    decl := decl k.decl
-    calls := k.calls.map fun (d,b) => (decl (clientSignature d),b)
-    records := []}
-
-/-- Normalized lines without attributes need only their words. The array and
-    attributed object forms are distinct. -/
-def InputKey.line : Core.Line → Json
-  | {location := "", content} => toJson content.words
-  | row => toJson row
-
-def InputKey.slot : Core.Slot → Json
-  | {name, ty, live} => Json.arr #[toJson name, toJson ty, toJson live]
-  | s => toJson s
-
-def InputKey.procedure (d : Proc) : Json :=
-  .arr #[toJson {d with body := #[], args := [], locals := []},
-    .arr (d.body.map line), .arr (d.args.toArray.map slot), .arr (d.locals.toArray.map slot)]
-
-/-- Value inputs and staged results identify the body-visible slots
-    in the declaration after placement and loan cleanup. -/
-def InputKey.logical (k : Admission.Inputs) : Json :=
-  let n := InputKey.normalized k
-  Json.mkObj [("decl",InputKey.procedure n.decl),
-    ("code",toJson n.code), ("calls",toJson n.calls),
-    ("records",toJson (k.records.map (·.name))), ("preserved",toJson n.preserved)]
-
-deriving instance DecidableEq for Admission.Inputs
-
-def InputKey.encode : InputKey → String
-  | .fresh input => (InputKey.logical input).compress
-  | .stored bytes => bytes
-
-/-- Compare typed inputs in memory. Only a disk snapshot needs the encoding.
-    The record catalog is checked separately by `Saved.matches`. -/
-def InputKey.agrees (old : InputKey) (current : Admission.Inputs) : Bool :=
-  match old with
-  | .fresh before => decide (InputKey.normalized before = InputKey.normalized current)
-  | .stored bytes => bytes == (InputKey.logical current).compress
-
-structure MemberReads where
-  calls : List String
-  records : List String
-  deriving ToJson
-
-structure AdmissionReport where
-  image : Unit
-  dependencies : List (String × MemberReads)
-  checked : List String
-  reused : List String
-  reads : List String
-  applications : List (String × List Ty)
-  overrides : List (String × Option Ty)
-  deriving ToJson
-
-structure Product extends AdmissionReport where
-  cache : List (String × Previous)
-  recordTerms : RecordTerms
 
 /-- Include actual selections through a generic, including a private implementation
     whose obligation or effects can change independently of the method header. -/
@@ -337,30 +69,26 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
     (prepared : Option Checked := none) (summaries := true) : Result DescribeMember := do
   let graph ← publicationGraph p prepared
   let byName := graph.proceduresByName
-  let ctx := ScalarInputs.Forwarding.indexed graph (Thunk.pure byName)
   let inputs := InputPlan.analyze graph
   let known := Std.HashMap.ofList <| (dependencies.flatMap (·.members)).filterMap fun m => m.effects.map (m.signature.name,·)
   let effects := EffectPlan.build graph inputs {lookup := fun n k => (known[n]?).getD (CallSummary.unknown k)}
-  let env := environment graph
-  let bankWrites ← BankEffects.byteBankWrites graph byName (fun n => (env.getD n 0).testBit 0)
-  let origins ← originGrants graph
+  let flags := environment graph
+  let banked := fun n => (flags.getD n 0).testBit 0
+  let bankWrites ← BankEffects.byteBankWrites graph byName banked
+  let grants ← originGrants graph
   let cleanup ← cleanupCalls p
-  let faulty ← graph.callRestrictions [] .noFault
-  let unsafeWorkers := (← graph.callRestrictions [] .concurrent).blocked
-  let isolation ← graph.callRestrictions [] .isolated
-  let guarded := names.filter fun n => isolation.blocked.contains n && !unsafeWorkers.contains n
-  let effectsByResource := Core.Effects.published ⟨graph,byName,isolation⟩ guarded
-  return fun source q withoutRefusal requirements => Id.run do
+  let policies ← graph.callPolicies []
+  let guarded := names.filter fun n => policies.isolation.blocked.contains n && !policies.workers.blocked.contains n
+  let effectsByResource := Core.Effects.published ⟨graph,byName,policies.isolation⟩ guarded
+  let abis : WorkerABIs graph := {byName, inputs, flags, grants, policies, banked, bankWrites}
+  return fun source q withoutRefusal requirements =>
     let n := source.name
     let signature := {Admission.header source with location := source.location}
-    let bits := env.getD n 0
-    let retained := inputs.getD n []
-    let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]! retained ctx,faulty.blocked.contains n,
-      bits.testBit 0,bankWrites.getD n [],bits.testBit 1,bits.testBit 4,bits.testBit 2,
-      !unsafeWorkers.contains n,!isolation.blocked.contains n,effectsByResource[n]?,orderedGrants (origins.getD n [])⟩
-    return {signature,withoutRefusal,body := some (Body.pack q),abi,
-            effects := if summaries then some (effects.published n abi.symbol) else none,
-            retained,requirements,calls := calls q ++ cleanup.getD n [],mayFault := abi.mayFault,workerSafe := abi.workerSafe}
+    let abi := abis.entry n (workerSymbol p.records q ⟨n,[]⟩) effectsByResource[n]?
+    { signature, withoutRefusal, body := some (Body.pack q), abi, requirements
+      calls := calls q ++ cleanup.getD n []
+      effects := if summaries then some (effects.published n abi.symbol) else none
+      retained := abi.retained, mayFault := abi.mayFault, workerSafe := abi.workerSafe }
 
 def admissionProgram (program : Program) (origins : Std.HashMap String String)
     (edits : Std.HashMap String (List Nat)) :=
@@ -373,13 +101,6 @@ def admissionProgram (program : Program) (origins : Std.HashMap String String)
             args.modify i fun s => {s with binding := some (.edit s.name)}) p.args.toArray
           slots.toList
       {p with linkageOrigin := origins[p.name]?, args}}
-
-def packageMemo (identity : String) (saved : Saved)
-    (refine : CheckedProc → Std.HashSet String → Result CheckedProc) : Admission.Memo :=
-  {package := identity, refine, restore := fun key calls => do
-    let old ← saved.frames[key.decl.name]?
-    guard (saved.matches old.key key.records && old.key.agrees key)
-    return {CheckedProc.ofCode key.decl key.code old.unwind old.occupied calls with implicitForgets := old.forgets}}
 
 def publishRow (describe : DescribeMember) (hidden : Std.HashSet String)
     (requirements : Requirements.Table) (row : Admission.Row) : Member :=
@@ -402,13 +123,6 @@ def publishMethods (methods deps : MethodTable) : MethodTable :=
     let old := deps.lookup name
     let r := freshImplementations old row
     if old.isNone || !r.targets.isEmpty || !r.receivers.isEmpty || !r.families.isEmpty then some (name,r) else none
-
-def cacheEntry (saved : Saved) (row : Admission.Row) : String × Previous :=
-  let q := row.member.checked
-  let input := row.inputs
-  let key := if row.reused then saved.frames[input.decl.name]!.key else
-    .fresh input
-  (q.decl.name, (⟨⟨q.unwind,q.occupied,q.implicitForgets⟩,key⟩ : Previous))
 
 /-- Resolve a static capture before computing the procedure's memo key. Only
     the name and extent affect consumers. The bytes are an independent unit. -/
@@ -492,25 +206,6 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
     (refine : CheckedProc → Std.HashSet String → Result CheckedProc := fun p _ => pure p)
     (edits : Std.HashMap String (List Nat) := {}) (dataSymbols : List (String × Nat) := []) : Result Product :=
   withDeclarations modules dependencies (admitDeclared identity previous origins hidden refine edits dataSymbols)
-
-/-- A record can refer to declarations supplied by a different image.
-    Check the final catalog with the actual suppliers before installing
-    any workers. Older editions may have used different declarations. -/
-def linkedImports (units : List Unit) : Result Admission.Imports := do
-  let records := units.flatMap (·.records)
-  let _ ← Check.checkDeclarations {records,procs := []} (concreteImage := true)
-  imported units
-
-theorem linkedImports_ok (ok : linkedImports units = .ok env) : imported units = .ok env := by
-  obtain ⟨_,_,done⟩ := Result.bind_ok ok
-  exact done
-
-def link (units : List Unit) : Result Checked := do
-  let units := [← coalesce units]
-  let lib ← linkedImports units
-  return ByteLiterals.intern {
-    records := units.flatMap (·.records), procs := lib.members.map (·.checked),
-    methods := lib.methods, residentEdits := lib.residents}
 
 /-- A dependency changed optional effects or native ABI facts while the
     admission inputs stayed equal. Recompute summaries over admitted graphs. -/

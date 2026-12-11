@@ -22,7 +22,7 @@ theorem single (e : Emitter) (i : Nat) (b : ByteLiteral) (plain : b.linked = non
     intro h
     obtain ⟨byte,_,hit⟩ := List.mem_flatMap.mp h
     exact no_newline byte hit
-  rw [Emitter.byteLiteralDecl,plain]
+  rw [Emitter.byteLiteralDecl,plain,Vive.C.Octal.literal_eq]
   change SingleLine ("  vv_bytes " ++ e.place i ++ " = { (const uint8_t *)" ++
     ("\"" ++ String.mk (b.data.toList.flatMap escape) ++ "\"") ++ ", " ++ toString b.data.size ++ " };")
   repeat' first | exact encoded | exact (place e i).single | exact digits_single _ | apply SingleLine.append

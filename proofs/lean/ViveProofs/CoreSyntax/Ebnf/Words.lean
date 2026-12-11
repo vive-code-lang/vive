@@ -3,7 +3,7 @@ import Vive.Core.Syntax.Assembly
 import Vive.Core.WordLiteral
 import Vive.Core.TypeSyntax
 import Vive.Frontend.Header
-import Vive.Core.Foreign
+import Vive.Core.IR.CCall
 import Vive.Std.GrantSyntax
 import ViveProofs.Grammar.Derivation
 import ViveProofs.CoreSyntax.Header.Names

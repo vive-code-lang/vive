@@ -1,0 +1,286 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Arguments
+import Vive.Surface.Frame.Expressions.Lower
+import Vive.Surface.Frame.Logical.Parameters
+import Vive.Surface.Frame.PlaceBinding
+import Vive.Surface.Frame.TupleColumns
+
+/-! Bind places, stage values in source order and publish assignments and procedure exits. -/
+namespace Vive.Surface.Frame.Statements
+
+private def declareAlias (seen : PlaceIndices) (b : PlaceBinding) : Compile PlaceIndices := do
+  let s ← get
+  let (indices,seen) ← b.capture seen s.path savePlaceIndex
+  bindPlaceNames b indices
+  return seen
+
+def namePlace (b : PlaceBinding) : Compile Unit := do discard <| declareAlias {} b
+
+def nameFields : Compile Unit := do
+  expect "place"
+  let mut seen : PlaceIndices := {}
+  repeat
+    seen ← declareAlias seen (← syntaxP (Logical.placeBinding valueExpression))
+    if !(← accept ",") then break
+  expect ";"
+
+private def localType : Compile (Option String) := do
+  unless ← accept ":" do return none
+  let raw ← wordsUntil [",",";","="]
+  return some ((← get).calls.nominals.annotation raw)
+
+/-- The initializer sees the enclosing bindings and can fill the vacant slot. -/
+private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := do
+  let dst ← localStorage n ((← get).initialType ty e)
+  expressionTo dst e
+  nameLocal n dst false
+
+private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := do
+  let input ← syntaxP localInitializer
+  let s ← get
+  let annotation := ty <|> s.placeTypes.lookup n.text
+  if let some (ty,items) := s.calls.descriptorTable? annotation input then
+    let rows ← items.mapM byteTableRow
+    let home ← freshWord
+    emit n.toSite ["set",home,toString rows.length]
+    let dst ← localStorage n ty
+    emit n.toSite (["slice.table",dst,home] ++ rows)
+    nameLocal n dst false
+    return
+  let e ← prepareSelection input
+  if ty.isNone && !s.placeTypes.named.contains n.text && s.logical.isSome then
+    if ← bindCall? #[n] e true then return
+  let ty ← if annotation.isNone && s.logical.isSome then bindingType e else pure (annotation.getD "")
+  initialValue n ty e
+
+def localPlaces : Compile Unit := do
+  expect "let"
+  if (← get).logical.isSome && (← accept "..") then
+    let target ← name
+    expect ";"
+    let some ty ← nameType target.text | problem target "expected a typed record place"
+    for (field,ft) in ← liftM ((← get).shapes.fields ty) do
+      discard <| declare (target.toSite.token field) ft
+    return
+  repeat
+    let mut names := #[← name]
+    discard <| accept "?"
+    if (← get).logical.isSome then
+      while ![":",",",";","="].contains (← peek).text do names := names.push (← name)
+    let ty ← localType
+    if names.size == 1 && (← accept "=") then initializedPlace names[0]! ty
+    else
+      let context := (← get).placeTypes
+      for n in names do discard <| declare n ((ty <|> context.lookup n.text).getD "")
+    if !(← accept ",") then break
+  expect ";"
+
+/-- A returned scalar is copied; a move explicitly consumes its origin. Stage
+    each RHS before publishing to the frame, including retained places. -/
+def returns (site : Site) : Compile Unit := do
+  let arm ← take
+  unless arm.text == "ok" || arm.text == "err" do problem arm "expected return ok or return err"
+  let sig := (← get).signature
+  let exit_ := if arm.text == "ok" then sig.ok else sig.err
+  let explicitNames := exit_.fields.filterMap fun s =>
+    if s.startsWith "@" || s.startsWith "%" then none else some ((s.splitOn ":").head!)
+  let available := (sig.exitFields exit_).map fun s => (s.splitOn ":").head!
+  let mut writes : Array (String × String × Bool) := #[]
+  if (← accept "(") && !(← accept ")") then
+    repeat
+      let t ← peek
+      let dst ← if (← peekAt 1).text == "=" then do
+        let n ← name
+        expect "="
+        unless available.contains n.text || available.any (·.startsWith "%") do
+          problem n s!"{n.text} is not present on the {arm.text} exit"
+        pure n.text
+      else match explicitNames[writes.size]? with
+        | some n => pure n
+        | none => problem t s!"no positional place on the {arm.text} exit"
+      if writes.any (·.1 == dst) then problem t s!"duplicate return destination '{dst}'"
+      let moving := (← peek).text == "move" && (← peekAt 1).text == "("
+      let tmp ← if moving then do
+        expect "move"; expect "("
+        let src ← resolve (← name).text
+        expect ")"
+        let ty := ((← placeType src) <|> sig.resultType dst).getD ""
+        let tmp ← freshSlot ty
+        emit t.toSite ["move",src,tmp]
+        pure tmp
+      else do
+        let tmp ← freshWord
+        expressionInto tmp
+        pure tmp
+      writes := writes.push (dst,tmp,moving)
+      if ← accept ")" then break
+      expect ","
+  expect ";"
+  for (dst,tmp,moving) in writes do
+    emit site (if moving then ["move",tmp,dst] else ["set",dst,tmp])
+  emit site ["return",arm.text]
+
+/-- A word that is still in its original place at publication can be
+    read directly. Preserve every earlier operand that a later expression
+    can edit and every word an earlier publication can overwrite. -/
+private def readyWord? (dst : String) (e : Expr) (later : Bool)
+    (published : Std.HashSet String) : Compile (Option String) := do
+  if (← placeType dst).any (· != "word") then return none
+  match e with
+  | .name t =>
+    let src ← resolve t.text
+    if later || published.contains src || (← get).types[src]? != some "word" then return none
+    return some src
+  | .literal t n =>
+    if n > wordMax then problem (t.token "") "integer does not fit in a word"
+    return some (toString n)
+  | .unary { text := "..", .. } (.literal _ 0) => return some "0"
+  | .boolean _ v => return some (if v then "1" else "0")
+  | _ => return none
+
+private def stageValues (destinations : List String) (values : List Expr)
+    (save : String → Expr → Bool → Compile String) : Compile (Array String) := do
+  let select := destinations.length > 1 && Vive.allDistinct destinations
+  let mut edits := values.countP mayEdit
+  let mut staged := #[]
+  let mut published := {}
+  for (dst,e) in destinations.zip values do
+    if mayEdit e then edits := edits - 1
+    let later := edits != 0
+    let held ← if select then readyWord? dst e later published else pure none
+    let src ← match held with
+      | some value => pure value
+      | none => save dst e later
+    staged := staged.push src
+    if src != dst then published := published.insert dst
+  return staged
+
+private def stageReturn (destinations : List String) (values : List Expr) :
+    Compile (Array (String × String)) := Observe.group do
+  let single := destinations.length == 1
+  let sources ← stageValues destinations values fun dst e later => do
+    if let .name src := e then
+      if (← resolve src.text) == dst then return ← hold e dst later
+    let slot := (← get).calls.resultPlace ((← placeType dst).getD "word")
+    let place ← if single || slot.direct then pure dst else freshSlot slot.ty
+    expressionTo place e
+    return place
+  return destinations.toArray.zip sources
+
+private def resultOperands (site : Token) (first : Expr) (names : List String) : Compile (Array Expr) := do
+  let mut es := #[first]
+  while ← accept "," do es := es.push (← syntaxP resultOperand)
+  expect ";"
+  let some supply := resultRange? es.toList names.length | return es
+  return (← expandRange site es.toList names rangeArgument fun _ => supply).toArray
+
+/-- Close the lexical owners before clearing the scalar slots consumed on this exit. -/
+def closeExit (site : Site) (exits : LogicalExits) (failing := false) : Compile Unit := do
+  closeTo 0 failing
+  for n in (if failing then exits.clearFailure else exits.clearSuccess) do emit site ["clear",n]
+
+def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
+  let failing := t.text == "fail"
+  let destinations := if failing then exits.failure else exits.success
+  if !(← accept ";") then
+    let first ← syntaxP resultOperand
+    let forwarded ← if (← peek).text == ";" && destinations.length != 1 then
+      returnCall? destinations first (exits.canComplete (!failing) 1) else pure false
+    if forwarded then
+      expect ";"
+    else
+      let args ← resultOperands t first destinations
+      let values := exits.complete (!failing) args.toList
+      unless destinations.length == values.length do problem t s!"expected {destinations.length} return values"
+      for (dst,src) in ← stageReturn destinations values do
+        if dst != src then
+          emit t.toSite (if (← placeType dst) == some "word" then ["set",dst,src] else ["move",src,dst])
+  closeExit t.toSite exits failing
+  emit t.toSite ["return",if failing then "err" else "ok"]
+
+def tupleAssign : Compile Unit := do
+  let (names,declaration) ← syntaxP tupleHead
+  let mut exprs := #[]
+  if let some values ← syntaxP (eachOperands? names.size) then
+    expect ";"
+    exprs := values
+  else
+    let first ← syntaxP resultOperand
+    if (← peek).text == ";" then
+      if ← bindCall? names first declaration then
+        expect ";"
+        return
+    exprs ← resultOperands names[0]! first (names.toList.map tupleRole)
+  unless exprs.size == names.size do problem names[0]! "tuple assignment arity mismatch"
+  if declaration then return ← declareTuple names exprs
+  if let #[n] := names then return ← expressionTo (← bindLocal n "word") exprs[0]!
+  let destinations ← names.mapM fun n => writablePlace n
+  let values ← stageValues destinations.toList exprs.toList fun dst e _ => do
+    let tmp ← freshSlot ((← placeType dst).getD "word")
+    expressionTo tmp e
+    return tmp
+  for (n,tmp) in names.toList.zip values.toList do
+    let dst ← bindLocal n "word"
+    let ty := (← placeType dst).getD "word"
+    if ty == "word" then emit n.toSite ["set",dst,tmp]
+    else
+      emit n.toSite ["dup",dst,tmp]
+      emit n.toSite ["clear",tmp]
+
+/-- A chained assignment evaluates its word once. The rightmost place receives
+    it first after successful evaluation. The refusal continuation sees no chained writes. -/
+def assignLocals (first : Token) : Compile Unit := do
+  let declaration ← accept ":="
+  unless declaration do expect "="
+  let mut targets := #[first]
+  if !declaration && (← get).logical.isSome then
+    while placeName (← peek).text && (← peekAt 1).text == "=" do
+      targets := targets.push (← name)
+      expect "="
+  let e ← prepareSelection (← syntaxP valueExpression)
+  let logical := (← get).logical.isSome
+  if logical && targets.size == 1 then
+    if ← bindCall? targets e declaration then
+      expect ";"
+      return
+  if declaration then
+    initialValue first (← bindingType e) e
+    expect ";"
+    return
+  targets := targets.reverse
+  let mut destinations := #[]
+  for n in targets do
+    let dst ← if logical && !(← get).cursor.hasPlace n.text then bindLocal n (← bindingType e)
+      else writablePlace n
+    if targets.size > 1 && (← placeType dst) != some "word" then problem n "chained assignment requires word places"
+    destinations := destinations.push dst
+  if targets.size == 1 then expressionTo destinations[0]! e
+  else
+    let simple := match e with | .name _ | .literal .. | .boolean .. => true | _ => false
+    let value ← if simple then expressionValue e else do
+      let staged ← freshWord
+      expressionTo staged e
+      pure staged
+    for (n,dst) in targets.zip destinations do
+      emit n.toSite ["set",dst,value]
+  expect ";"
+
+def assignOpened? : Compile Bool := do
+  let some (root,fields) ← syntaxP (Logical.openingBefore? ":=") | return false
+  assignLocals root
+  fields.forM namePlace
+  return true
+
+/-- Parse the place after `using` or `using on fail`. The caller registers
+    cleanup only once the initializer or assignment has succeeded. -/
+def scopedPlace : Compile Token := do
+  let place ← name
+  if let some ty ← localType then
+    expect "="
+    initializedPlace place (some ty)
+    expect ";"
+  else if ["=",":="].contains (← peek).text then assignLocals place
+  else expect ";"
+  return place
+
+end Vive.Surface.Frame.Statements

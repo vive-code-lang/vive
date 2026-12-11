@@ -63,6 +63,7 @@ def main(argv):
         print(USAGE)
         print("""
 Checkout commands
+  context FILE --entry NAME [--expand NAME] [--dependencies] [--format structured|source|auto]
   build-lib | emit-core-exports | core-api | edit | request | serve
   opt | coverage | lsp
   docs | numeric | experiment | verify""")

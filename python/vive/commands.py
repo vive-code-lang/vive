@@ -6,10 +6,10 @@ USAGE = """Usage: vive COMMAND ...
   check FILE|PROJECT                 Check a file through Core or check a package
   signature FILE|PROJECT [--entry NAME]
   run FILE [NAME [INTEGER ...]]      Run main or a Core procedure in Reference
-  run FILE --entry NAME --inputs JSON
-                                     Run a typed Surface call with a JSON array
+  run FILE|PROJECT --entry NAME --inputs VALUE...
+                                     Call a named entry with arguments in order
   run PROJECT [--bin NAME] [-- ARGS...]
-  build FILE --output PATH [--entry NAME] [--inputs JSON]
+  build FILE -o PATH [--entry NAME] [--inputs VALUE...]
   build PROJECT | test PROJECT | lock PROJECT | deps PROJECT
   package --help                     All package commands and options
 
@@ -28,7 +28,7 @@ _SURFACE = {"api", "signature", "build", "emit-core", "emit-core-export", "emit-
 _CORE = {"check-exe", "inspect", "loops", "ssa"}
 _NATIVE = {"export", "export-many", "export-local", "export-vtable", "bind-rust", "reference",
            "tables", "--observe"}
-_CHECKOUT_SURFACE = {"build-lib", "edit", "emit-core-exports", "core-api", "request", "serve"}
+_CHECKOUT_SURFACE = {"build-lib", "context", "edit", "emit-core-exports", "core-api", "request", "serve"}
 _CHECKOUT_CORE = {"coverage", "opt"}
 
 

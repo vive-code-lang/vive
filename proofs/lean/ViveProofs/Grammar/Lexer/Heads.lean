@@ -7,7 +7,7 @@ After optional visibility, a physical proc head differs from a value
 function named proc by its following token. -/
 namespace ViveProofs.Grammar.Lexer
 open Vive.Surface (Token)
-open Vive.Surface.Frame (hasPlaceHead placeDeclaration placeHead headPosition)
+open Vive.Surface.Frame (hasDeclarationHead hasPlaceHead hasValueTypes placeDeclaration placeHead headPosition)
 
 def depthAt (ts : Array Token) : Nat → Nat
   | 0 => 0
@@ -44,26 +44,27 @@ private theorem candidate_iff {ts : Array Token} (h : i+1 < ts.size) : placeHead
   · exact proc_iff h
   · exact placeDeclaration_iff ts i true
 
-private theorem walk_iff (ts : Array Token) (p : Bool) (i : Nat) :
-    hasPlaceHead.walk ts p i (depthAt ts i) (boundary ts i) ↔
-      ∃ j, i ≤ j ∧ j+1 < ts.size ∧ boundary ts j ∧ Candidate ts p j := by
-  rw [hasPlaceHead.walk]
+private theorem walk_iff (ts : Array Token) (test : Nat → Bool) (candidate : Nat → Prop)
+    (spec : ∀ i, i+1 < ts.size → (test i ↔ candidate i)) (i : Nat) :
+    hasDeclarationHead.walk ts test i (depthAt ts i) (boundary ts i) ↔
+      ∃ j, i ≤ j ∧ j+1 < ts.size ∧ boundary ts j ∧ candidate j := by
+  rw [hasDeclarationHead.walk]
   split
   next inside =>
     have token := spelling_at (ts := ts) (i := i) (by omega)
     rw [←token]
-    have test : (boundary ts i && placeHead ts i true p) = true ↔ boundary ts i ∧ Candidate ts p i := by
-      rw [Bool.and_eq_true, candidate_iff inside]
+    have hit : (boundary ts i && test i) = true ↔ boundary ts i ∧ candidate i := by
+      rw [Bool.and_eq_true, spec i inside]
     split
     next found =>
-      exact ⟨fun _ => ⟨i,Nat.le_refl i,inside,test.mp found⟩,fun _ => rfl⟩
+      exact ⟨fun _ => ⟨i,Nat.le_refl i,inside,hit.mp found⟩,fun _ => rfl⟩
     next future =>
-      change hasPlaceHead.walk ts p (i+1) (depthAt ts (i+1)) (boundary ts (i+1)) = true ↔ _
-      rw [walk_iff ts p (i+1)]
+      change hasDeclarationHead.walk ts test (i+1) (depthAt ts (i+1)) (boundary ts (i+1)) = true ↔ _
+      rw [walk_iff ts test candidate spec (i+1)]
       constructor
       · rintro ⟨j,later,rest⟩; exact ⟨j,by omega,rest⟩
       · rintro ⟨j,after,bound,valid⟩
-        have ne : i ≠ j := fun e => future (test.mpr (e.symm ▸ valid))
+        have ne : i ≠ j := fun e => future (hit.mpr (e.symm ▸ valid))
         exact ⟨j,by omega,bound,valid⟩
   next outside =>
     constructor
@@ -71,8 +72,23 @@ private theorem walk_iff (ts : Array Token) (p : Bool) (i : Nat) :
     · rintro ⟨j,ge,live,_⟩; omega
 termination_by ts.size - i
 
-theorem hasPlaceHead_iff : hasPlaceHead ts places ↔ Fallback ts places := by
-  simpa [Fallback,hasPlaceHead,depthAt,boundary] using walk_iff ts places 0
+private theorem hasDeclarationHead_iff (test : Nat → Bool) (candidate : Nat → Prop)
+    (spec : ∀ i, i+1 < ts.size → (test i ↔ candidate i)) :
+    hasDeclarationHead ts test ↔ ∃ i, i+1 < ts.size ∧ boundary ts i ∧ candidate i := by
+  simpa [hasDeclarationHead,depthAt,boundary] using walk_iff ts test candidate spec 0
+
+theorem hasPlaceHead_iff : hasPlaceHead ts places ↔ Fallback ts places :=
+  hasDeclarationHead_iff (placeHead ts · true places) (Candidate ts places) (fun _ h => candidate_iff h)
+
+def ValueTypeHead (ts : Array Token) (i : Nat) :=
+  let j := keywordAt ts i
+  spelling ts j = "domain" ∨ spelling ts j = "sum" ∧ Vive.Surface.validName (spelling ts (j+1))
+
+theorem hasValueTypes_iff : hasValueTypes ts ↔ ∃ i, i+1 < ts.size ∧ boundary ts i ∧ ValueTypeHead ts i := by
+  unfold hasValueTypes
+  apply hasDeclarationHead_iff
+  intro i _
+  simp [ValueTypeHead,head_eq,←spelling_bang,Vive.Surface.startsSum,spelling]
 
 theorem PhysicalProc.typed (proc : PhysicalProc ts i) (h : i+1 < ts.size) : placeDeclaration ts i := by
   obtain ⟨kw,next⟩ := proc

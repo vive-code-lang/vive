@@ -169,7 +169,7 @@ class SourceRecheckedResourceEdits(ResourceEdits):
     def setUp(self):
         def sources(path, **kwargs):
             checked = provider_snapshot.capture(path, **kwargs)
-            return provider_snapshot.SourceClosure(checked.requested, checked.entry,
+            return provider_snapshot.SourceClosure(checked.requests, checked.roots,
                                                    checked.sources, checked.revision)
         source_patch = patch.object(provider_snapshot, 'capture_sources', side_effect=sources)
         source_patch.start(); self.addCleanup(source_patch.stop)

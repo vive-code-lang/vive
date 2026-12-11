@@ -52,6 +52,8 @@ record Group order left order right:word
 record Mark order order:word
 private record Pos anchored bytes offset:word
 private record PairPos paired left right left:Pos right:Pos
+fn combine(a b:bytes, take x:Pos@a, take y:Pos@b) -> PairPos@a&b
+  return PairPos(move x, move y)
 resource Frame read owner:word
 sealed variant Choice = Empty | Present value:word derive copy forget
 places: word
@@ -73,6 +75,19 @@ fn convert(x) -> y
   consume x>>1 ?
   return get()?
 """)
+
+    def test_long_sequence_of_declarations(self):
+        declarations = "".join(f"domain T{i} = 0..1;\n" for i in range(1500))
+        self.grammar.accepts("module many;\n" + declarations + "pub f(x:T1499)->T1499 { return x; }")
+
+    def test_unknown_production_inside_a_group(self):
+        with self.assertRaisesRegex(ValueError, r"rules\.ebnf:2:3: .*missing"):
+            Grammar('program = "module", {\n  missing, INT\n};', "rules.ebnf")
+
+    def test_embedded_location_after_indentation_and_shift(self):
+        text = "places: word\nfn convert(x) -> y\n  return x >> )"
+        with self.assertRaisesRegex(ValueError, r"SPEC\.md:42:15:"):
+            self.grammar.check_example(text, "SPEC.md", first_line=40)
 
     def test_fragment_transfers_and_variant_bindings(self):
         self.grammar.accepts("""places: word
@@ -104,10 +119,10 @@ fn pick(take choice:Choice,n:word) -> out:word
             with self.subTest(source=source): self.grammar.accepts(source)
 
     def test_identifier_reservations_follow_the_declaration_kind(self):
-        for name in ('as', 'move', 'then', '_'):
+        for name in ('as', 'move', 'sum', 'then', '_'):
             with self.subTest(name=name):
                 self.grammar.accepts(f'module names; domain {name} = 0..9;')
-        for name in ('view', 'sum'):
+        for name in ('view', 'record'):
             with self.subTest(name=name):
                 with self.assertRaises(ValueError):
                     self.grammar.accepts(f'module names; domain {name} = 0..9;')

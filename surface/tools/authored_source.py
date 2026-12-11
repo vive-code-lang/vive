@@ -2,23 +2,32 @@
 from dataclasses import dataclass
 from os.path import relpath
 from pathlib import Path
+import re
 
-from surface.tools.native_frontend import Diagnostic, request
+from surface.tools.native_frontend import Diagnostic, Site, request
 from surface.tools.source_file import open_regular
 
 
-@dataclass(frozen=True)
-class Site:
-    text: str
-    line: int
-    column: int
+class SourceLines:
+    """Map one-based parser sites to offsets in the original Unicode text."""
+
+    def __init__(self, source):
+        self.starts = [0, *(line.end() for line in re.finditer('\n', source))]
+
+    def offset(self, token: Site):
+        return self.starts[token.line - 1] + token.column - 1
+
+    def offsets(self, span: tuple[Site, Site]):
+        """Convert the first and last tokens to a half-open range."""
+        first, last = span
+        return self.offset(first), self.offset(last) + len(last.text)
 
 
 @dataclass(frozen=True)
 class Function:
     name: Site
     public: bool
-    body_span: tuple | None
+    body_span: tuple[Site, Site] | None
 
 
 @dataclass(frozen=True)
@@ -102,7 +111,12 @@ def _options(experimental_lexical, experimental_failure_scopes):
 
 
 def _provider(library):
-    return {} if library is None else dict(provider=str(library.entry), providerInterface=library.interface)
+    if library is None:
+        return {}
+    fields = dict(provider=str(library.entry))
+    if library.interface is not None:
+        fields['providerInterface'] = library.interface
+    return fields
 
 
 def checked_context(path, data, entry, library, expand, dependencies, full_source, *,
@@ -130,11 +144,16 @@ class Graph(CapturedFiles):
         self.inferred_providers = tuple(map(Path, snapshot.get('inferredProviders', ())))
         self.root = Module.from_outline(self.entry, proposed, snapshot['root'])
 
+    def authoring_request(self, operation, entry, library=None, **fields):
+        # The module reader restores a capture by physical path, including installed libraries.
+        return request(operation, path=str(self.entry), capture=self.capture, entry=entry,
+                       files={str(path): text for path, text in self._sources.items()},
+                       **self.options, **_provider(library), **fields)
+
     def selection(self, entry, library=None, *, expand=(), dependencies=False,
                   include_context=False, full_source=False):
-        result = request('authoring-context', path=str(self.entry), capture=self.capture,
-                       files={str(path): text for path, text in self._sources.items()}, entry=entry,
-                       expand=list(expand), dependencies=dependencies, context=include_context,
-                       full_source=full_source, **self.options, **_provider(library))
+        result = self.authoring_request('authoring-context', entry, library, expand=list(expand),
+                                        dependencies=dependencies, context=include_context,
+                                        full_source=full_source)
         self.require_current()
         return result

@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.IntegerOp
 import Vive.Surface.Elaboration.Application
-import Vive.Surface.Ownership.Model
+import Vive.Surface.Ownership.Shape
 import Vive.Core.ByteLayout
-import Vive.Surface.Host
+import Vive.Surface.Host.Path
 import Vive.Surface.Host.Indices
 
 namespace Vive.Surface.Elaboration
@@ -91,14 +92,20 @@ def matchResultAnchor (keyword : Token) (inputTy : Ty)
     | atSite keyword.toSite "S_INFERENCE" "match result requires a known context or one exact typed arm"
   return ty
 
-def projected (e : Expr) (v : Var) : Solve Var := do
+/-- Resolve a raw read only at its immediate numeric consumer. Record the
+    same checked conversion as an explicit domain call at the read site. -/
+def projected (e : Expr) (expected : Option Var) (v : Var) : Solve Var := do
   let ty ← known e.site v
   if ty == .rawWord then
+    if let some dest := expected then
+      if let some target ← typeOf dest then
+        if ((← get).env.domain target).isSome then
+          return ← note e.site dest (some (.convert target))
     if let .field root field := e then
       if field.text == "len" then
         if let some (v,_) := (← get).exprs[root.site.key]? then
-          if (← typeOf v).any (· matches .view _) then atSite e.site "S_VIEW" "view lengths require an immediate explicit domain conversion"
-    atSite e.site "S_UNSUPPORTED" "word projections require an immediate explicit domain conversion"
+          if (← typeOf v).any (· matches .view _) then atSite e.site "S_VIEW" "view lengths require a numeric destination or an explicit domain conversion"
+    atSite e.site "S_UNSUPPORTED" "word projections require a numeric destination or an explicit domain conversion"
   if ty matches .host _ | .hostSlice _ | .view _ | .text then atSite e.site "S_UNSUPPORTED" "host/view descriptors are not ordinary Source values"
   return v
 
@@ -222,8 +229,8 @@ mutual
         discard <| place a; discard <| place b
         return ← note t.toSite (← fresh (some boolTy))
     let x ← expression a
-    if t.text == "<<" || t.text == ">>" then
-      require (.numeric a.site x)
+    if let some op := IntegerOp.shift? t.text then
+      require (if op.wraps then .wrapping a.site x else .numeric a.site x)
       unless ← physical b (overflow := "S_UNSUPPORTED") do require (.numeric b.site (← expression b))
       return ← note t.toSite x
     let y ← expression b
@@ -304,8 +311,8 @@ mutual
     | .binary t a b => binaryExpr t a b
     | .call t args =>
       Calls.generate t args expected (fun a _mem context => expression a context) (fun a _mem => place a)
-    | .field root member => projected e (← place (.field root member))
-    | .index root s pos => projected e (← place (.index root s pos))
+    | .field root member => projected e expected (← place (.field root member))
+    | .index root s pos => projected e expected (← place (.index root s pos))
     | .matchValue keyword value arms => matchExpr keyword value arms expected
     | .window _ s .. => atSite s "S_VIEW" "windows are call-local view arguments"
     | .propagate t a =>

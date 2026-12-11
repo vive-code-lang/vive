@@ -11,13 +11,13 @@ namespace Vive.Core.Reference.Interleaving.Agreement
 open Waiting.Network (Budget)
 
 structure Certificate (p : Checked) (name : String) where
-  plan : Strong.Plan (Bridge.declarations p) p name
+  plan : Strong.Plan p.declarations p name
   budget : Budget plan.network
   orders : plan.network.states.all (compatible p) ∨
     Nonempty (Opening.CheckedSet p plan.scope.proc) ∧ plan.network.states.all (Closure.resolves p)
 
 def certify (p : Checked) (name : String) : Result (Certificate p name) := do
-  let c ← Strong.plan (Bridge.declarations p) p name
+  let c ← Strong.plan p.declarations p name
   let some budget := c.network.budget? | throw "the worker network has no finite completion budget"
   if basic : c.network.states.all (compatible p) then return ⟨c,budget,Or.inl basic⟩
   if off : c.network.states.all (Closure.resolves p) then

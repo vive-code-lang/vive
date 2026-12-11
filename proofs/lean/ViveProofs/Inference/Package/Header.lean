@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Interface
+import Vive.Surface.Package.Collect
 import ViveProofs.Inference.Templates.Lexical.Collect
 
 /-! A required package source payload contains one public definition,
