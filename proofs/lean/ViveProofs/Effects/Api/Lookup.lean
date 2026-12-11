@@ -6,7 +6,7 @@ import ViveProofs.Surface.CheckedIndex
 namespace ViveProofs.Effects.Api
 open Vive.Surface
 open Driver (Interface)
-open Link (DistinctFunctions Separate unique_key)
+open Link (DistinctFunctions Separate unique_array_key)
 
 theorem table_get {i : Interface} (distinct : DistinctFunctions i.checked) (mem : row ∈ i.checked.functions) :
     (table i)[row.decl.name.text]? = some row := by
@@ -26,8 +26,7 @@ private theorem find {m : CheckedModule} (distinct : DistinctFunctions m) (mem :
   have here := Array.mem_of_find?_eq_some some_
   have chosen := Array.find?_some some_
   have eq : fn.decl.name.text = row.decl.name.text := beq_iff_eq.mp chosen
-  have same := unique_key (fun r : CheckedFunction => r.decl.name.text) _ distinct
-    (Array.mem_toList.mpr here) (Array.mem_toList.mpr mem) eq
+  have same := unique_array_key distinct here mem eq
   exact some_.trans (congrArg some same)
 
 theorem lookup {i : Interface} (unique : DistinctFunctions i.checked) (mem : row ∈ i.checked.functions)

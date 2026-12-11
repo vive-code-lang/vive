@@ -4384,9 +4384,16 @@ A match can appear alongside live resources, in a marked scope, inside an iterat
 In a braced module without place declarations, a value record can
 use built-in integer and Boolean fields. Name the record in a value
 function, as a field of another value record or as a sum payload,
-as in `sum Range { Empty, Limits(Interval) }`. A constructor call
-also selects the value layout. If the same name is a local sum tag,
-`Ok` or `Err`, give the value an explicit record type.
+as in `sum Range { Empty, Limits(Interval) }`. A fresh binding
+such as `r := Interval(lo, hi);` also selects the value layout.
+
+A return, argument or typed binding can supply an outcome type.
+For example, in `mode() -> m.Mode { return Count(true); }`,
+`Count` can be a tag from the imported module. That call leaves
+a physical record named `Count` available to its clients. A call
+in such a position selects a value record on its own only when
+the module has no imports and the constructor name is neither
+a local sum tag nor one of the Result tags `Ok` and `Err`.
 
 Adjacent field names share the type after the colon. In the
 [interval example](examples/value-record.vive), `lo hi:u8;` declares
@@ -4398,8 +4405,13 @@ Place declarations such as `fn` retain the [typed layout](#vc-007).
 A library that declares a physical record with a `word`, `bool`
 or fixed-width field also keeps that layout when it adds an
 unrelated value function.
-For a value record in a data-only library, use a named field type
-such as `pub domain Byte = u8;`.
+A field that names a local domain, sum or value record can select
+the value layout in a data-only library. For example, after
+`pub domain Channel = u8;`, the declaration
+`pub record Sample { channel:Channel; reading:u16; }` exports
+a value record. The field name alone cannot select the layout.
+A type name also used for a primitive place type, such as `word`,
+remains ambiguous without a value use.
 
 `(left,ready) := expression;` evaluates the expression once and binds its fields in order. Use a trailing comma for a one-field pattern. A pattern must have the exact arity. Distinct names bind independent values. An underscore discards a copyable field. A copyable record can be used alongside retained views, hosts and resources. Its metadata identifies the defining types and field order. [Declarations and records](../tests/records/README.md)
 

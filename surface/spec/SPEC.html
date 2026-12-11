@@ -3998,9 +3998,15 @@ arguments with commas.</p>
 <p>In a braced module without place declarations, a value record can
 use built-in integer and Boolean fields. Name the record in a value
 function, as a field of another value record or as a sum payload,
-as in <code>sum Range { Empty, Limits(Interval) }</code>. A constructor call
-also selects the value layout. If the same name is a local sum tag,
-<code>Ok</code> or <code>Err</code>, give the value an explicit record type.</p>
+as in <code>sum Range { Empty, Limits(Interval) }</code>. A fresh binding
+such as <code>r := Interval(lo, hi);</code> also selects the value layout.</p>
+<p>A return, argument or typed binding can supply an outcome type.
+For example, in <code>mode() -&gt; m.Mode { return Count(true); }</code>,
+<code>Count</code> can be a tag from the imported module. That call leaves
+a physical record named <code>Count</code> available to its clients. A call
+in such a position selects a value record on its own only when
+the module has no imports and the constructor name is neither
+a local sum tag nor one of the Result tags <code>Ok</code> and <code>Err</code>.</p>
 <p>Adjacent field names share the type after the colon. In the
 <a href="examples/value-record.vive">interval example</a>, <code>lo hi:u8;</code> declares
 <code>lo:u8; hi:u8;</code> in that order. All names must be distinct across
@@ -4010,8 +4016,13 @@ the record. Construct it with <code>Interval(lo, hi)</code> and read
 A library that declares a physical record with a <code>word</code>, <code>bool</code>
 or fixed-width field also keeps that layout when it adds an
 unrelated value function.
-For a value record in a data-only library, use a named field type
-such as <code>pub domain Byte = u8;</code>.</p>
+A field that names a local domain, sum or value record can select
+the value layout in a data-only library. For example, after
+<code>pub domain Channel = u8;</code>, the declaration
+<code>pub record Sample { channel:Channel; reading:u16; }</code> exports
+a value record. The field name alone cannot select the layout.
+A type name also used for a primitive place type, such as <code>word</code>,
+remains ambiguous without a value use.</p>
 <p><code>(left,ready) := expression;</code> evaluates the expression once and binds its fields in order. Use a trailing comma for a one-field pattern. A pattern must have the exact arity. Distinct names bind independent values. An underscore discards a copyable field. A copyable record can be used alongside retained views, hosts and resources. Its metadata identifies the defining types and field order. <a href="../tests/records/README.md">Declarations and records</a></p>
 <p><a href="https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-record-001">Earlier record rules and evidence</a></p>
 <p><a id="s-record-009"></a>
