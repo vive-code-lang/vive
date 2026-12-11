@@ -30,7 +30,7 @@ private def LoadOptions.providerFiles (options : LoadOptions) (graph : ModuleGra
 
 /-- Admit a frozen module graph, including the exact topology restored by authoring tools. -/
 def ofGraph (graph : ModuleGraph) (options : LoadOptions := {})
-    (session? : Option Provider.Session := none) : IO Program := do
+    (session? : Option Core.Declarations.Session := none) : IO Program := do
   let providerFiles ← options.providerFiles graph
   let provider ← match options.providerInterface, providerFiles with
     | some api,_ =>
@@ -46,7 +46,7 @@ def ofGraph (graph : ModuleGraph) (options : LoadOptions := {})
   return {toFrontend := frontend, providerFiles}
 
 def loadWith (path : FilePath) (options : LoadOptions := {}) (entryRead : Option String := none)
-    (session? : Option Provider.Session := none) : IO Program := do
+    (session? : Option Core.Declarations.Session := none) : IO Program := do
   let standalone := (options.features.getObjValAs? Bool "isolated_failure_scopes").toOption.getD false
   ofGraph (← ModuleGraph.load path options.source options.files standalone entryRead) options session?
 

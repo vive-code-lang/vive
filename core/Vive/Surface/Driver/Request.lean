@@ -127,7 +127,7 @@ private def providerReply [ToJson α] (file : FilePath) : Except String α → I
   | .error why => throw <| IO.userError (Provider.rejection file why).compress
 
 private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptions)
-    (graph : ModuleGraph) (session? : Option Provider.Session) : IO Json := do
+    (graph : ModuleGraph) (session? : Option Core.Declarations.Session) : IO Json := do
   let p ← Program.ofGraph graph opts session?
   if op == "signature" then return ← IO.ofExcept <| scalarSignatures p (string? r "entry")
   let api := interface p opts
@@ -177,7 +177,7 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
   | _ => throw <| IO.userError s!"unknown native Surface request {op}"
 
 def handle (r : Json) (authoring : String → Json → IO Json)
-    (session? : Option Provider.Session := none) : IO Json := do
+    (session? : Option Core.Declarations.Session := none) : IO Json := do
   let op ← stringField r "operation"
   if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
   if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
@@ -189,11 +189,11 @@ def handle (r : Json) (authoring : String → Json → IO Json)
   if op == "provider-interface" then
     let file := FilePath.mk path
     let within := (r.getObjValAs? Bool "within").toOption.getD false
-    return ← providerReply file (← Core.Declarations.queryFile file within)
+    return ← providerReply file (← Core.Declarations.queryFile file within session?)
   if op == "provider-snapshot" || op == "provider-sources" then
     let file := FilePath.mk path
     let roots := (r.getObjValAs? (List String) "additionalRoots").toOption.getD []
-    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk))
+    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk) session?)
   if op == "parse" || op == "lex" then
     let text ← match string? r "source" with
       | some text => pure text
