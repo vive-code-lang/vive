@@ -6,17 +6,14 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 CORE = ROOT/'core/std/vector_transfer.vive'
 LIBRARY = ROOT/'surface/std/vector.vive'
 
 
-class VectorCapacity(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class VectorCapacity(CoreTestCase):
     def test_actual_checked_Core_capacity_signature_matches_len_contract(self):
         signatures = []
         for name in ('vector_len<word>', 'vector_capacity<word>'):

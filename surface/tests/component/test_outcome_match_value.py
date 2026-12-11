@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/outcome-match-value'
@@ -26,10 +26,7 @@ def materialize(spec):
     return source
 
 
-class OutcomeMatchValue(unittest.TestCase):
-    core_admits = previous.UnchangedScalarMatch.core_admits
-    provider = previous.UnchangedScalarMatch.provider
-
+class OutcomeMatchValue(CoreTestCase):
     def test_statement_and_expression_forms_preserve_selected_APIs_and_Core(self):
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory)

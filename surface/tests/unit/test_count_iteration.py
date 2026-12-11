@@ -1,10 +1,10 @@
 """Native Source checks with frozen inputs and a synthetic provider."""
-from importlib import import_module
 import json
 from pathlib import Path
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, check
+from surface.tests.native import Diagnostic, check
+from surface.tests.ordering_fixture import host_library
 from surface.tests.structured_support import count_nodes, project
 
 
@@ -15,12 +15,6 @@ NORMAL = 'readonly-bytes'
 
 def source_group(files, library=None, profile=NORMAL):
     return project(files, library, profile)
-
-
-def host_library():
-    # Retained checked-schema shape as synthetic input, never a fresh Core query.
-    fixture = import_module('surface.tests.component.test_ablation_main_receiver')
-    return Provider.for_source(ROOT / 'surface/tests/host-ordering/algorithm/provider.vive', fixture.interface())
 
 
 class CountIteration(unittest.TestCase):

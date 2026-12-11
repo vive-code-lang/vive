@@ -23,15 +23,11 @@ def load(work, bin_dir):
     products = sorted(work.glob("vive_test_*.c"))
     lib = work / "transfers.so"
     subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O3", "-shared", "-fPIC",
-                    "-I", CORE / "runtime", *products, CORE / "runtime/runtime.c", "-o", lib], check=True)
+                    "-I", CORE / "runtime", *products, "-o", lib], check=True)
     return ct.CDLL(str(lib))
 
 
-def check_copy(image, name, step, width=1, domain=None):
-    copy = getattr(image, "vive_test_" + name)
-    copy.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, U64, ct.POINTER(U64)]
-    copy.restype = ct.c_bool
-    count = 0
+def copy_frames(name, step, width=1, domain=None):
     size = 72
     before = bytes(range(size))
     for src in (0, 1, 5, 8, 9, 32, size - width, MASK):
@@ -51,24 +47,15 @@ def check_copy(image, name, step, width=1, domain=None):
                         ok = False
                         break
                     expected[b:b + width] = element
-                buf = ct.create_string_buffer(b"\xae" + before + b"\xfa")
-                out = U64(MASK)
-                actual = copy(ct.byref(buf, 1), size, src, dst, n, ct.byref(out))
-                assert (actual, out.value, buf.raw[:-1]) == (
-                    ok, last if ok else MASK, b"\xae" + expected + b"\xfa"), (name, src, dst, n)
-                count += 1
-    return count
+                yield Frame(name, (), before, (src, dst, n), ok, bytes(expected), last if ok else None)
 
 
-def check_scatter(image):
-    run = image.vive_test_scatter
-    run.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, U64, ct.POINTER(U64)]
-    run.restype = ct.c_bool
+def scatter_frames():
     cases = [(0, 0, MASK), (1, 5, 0), (1, 6, 3), (0, 6, 4),
              (0, 10, 1), (0, 4, MASK), (1 << 63, (1 << 63) + 4, 4)]
     for first, stop, pitch in cases:
-        data = bytearray(range(17))
-        buf = (ct.c_uint8 * len(data))(*data)
+        before = bytes(range(17))
+        data = bytearray(before)
         ok = True
         for i in range(first, stop):
             src, dst = (i - first) * 2, (i * pitch) & MASK
@@ -76,39 +63,27 @@ def check_scatter(image):
                 ok = False
                 break
             data[dst:dst+2] = data[src:src+2]
-        high = U64(MASK)
-        actual = run(buf, len(buf), first, stop, pitch, ct.byref(high))
         last = (stop - 1) * pitch >> 64 if first < stop else 0
-        assert (actual, bytes(buf), high.value) == (ok, data, last if ok else MASK)
-    return len(cases)
+        yield Frame("scatter", (), before, (first, stop, pitch), ok, bytes(data), last if ok else None)
 
 
-def check_decimal(image):
-    read = image.vive_test_decimal_window
-    read.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, ct.POINTER(U64)]
-    read.restype = ct.c_bool
+def decimal_frames():
     cases = [(b"", MASK, 0, 0), (b"abc", 2, 2, None), (b"abc", MASK, 2, None)]
     for value in (12345, MASK, MASK + 1, 10**20):
         for zeros in (0, 31):
             digits = bytes(zeros) + bytes(map(int, str(value)))
             cases.append((b"_" + digits, 1, len(digits), value if value <= MASK else None))
     for src, start, count, expected in cases:
-        result = U64(79)
-        ok = read(src, len(src), start, count, ct.byref(result))
-        assert (ok, result.value) == (expected is not None, 79 if expected is None else expected)
-    return len(cases)
+        yield Frame("decimal_window", (), src, (start, count), expected is not None, src, expected)
 
 
-def check_marks(image):
-    mark = image.vive_test_mark_records
-    mark.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, ct.POINTER(U64)]
-    mark.restype = ct.c_bool
+def mark_frames():
     wrapped = 1 << 62
     cases = [(0, 0, 0), (3, 0, 1), (16, 1, 4), (27, 0, 7), (64, 2, 16),
              (144, 1, 36), (143, 1, 36), (12, wrapped, wrapped + 4)]
     for size, start, stop in cases:
-        expected = bytearray(range(size))
-        buf = ct.create_string_buffer(b"\xae" + bytes(expected) + b"\xfa")
+        before = bytes(range(size))
+        expected = bytearray(before)
         last = 0
         ok = True
         for i in range(start, stop):
@@ -117,38 +92,25 @@ def check_marks(image):
                 ok = False
                 break
             expected[last:last + 4] = b"\xa5" * 4
-        result = U64(MASK)
-        assert mark(ct.byref(buf, 1), size, start, stop, ct.byref(result)) == ok
-        assert bytes(buf) == b"\xae" + expected + b"\xfa\0"
-        assert result.value == (last if ok else MASK)
-    return len(cases)
+        yield Frame("mark_records", (), before, (start, stop), ok, bytes(expected), last if ok else None)
 
 
-def check_fill(image):
-    fill = image.vive_test_fill
-    fill.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, U64]
-    fill.restype = ct.c_bool
-    count = 0
+def fill_frames():
+    before = bytes(range(16))
     for start in (0, 2, 15, 16, MASK):
         for stop in (0, 1, 9, 16, 18, MASK):
             for value in (0, 127, 255, 256):
-                expected = bytearray(range(16))
+                expected = bytearray(before)
                 at = start
                 while at < stop and at < len(expected) and value < 256:
                     expected[at] = value
                     at += 1
-                buf = ct.create_string_buffer(b"\xae" + bytes(range(16)) + b"\xfa")
-                actual = fill(ct.byref(buf, 1), 16, start, stop, value)
-                assert (actual, buf.raw[:-1]) == (
-                    at >= stop, b"\xae" + expected + b"\xfa"), (start, stop, value)
-                count += 1
-    return count
+                yield Frame("fill", (), before, (start, stop, value), at >= stop, bytes(expected))
 
 
-def check_append(image, work, lake):
+def append_frames():
     src = bytes([3, 251, 17, 0, 129, 8, 64, 255])
     initial = bytes([0xcd] * 12)
-    rows = []
     for start, stop, capacity in ((0, 0, 1), (0, 1, 2), (2, 7, 6), (0, 8, 12),
                                   (2, 7, 3), (0, 9, 12), (7, 9, 2), (MASK, MASK, 1)):
         at, code, copied = start, 0, bytearray([171])
@@ -163,25 +125,78 @@ def check_append(image, work, lake):
             at += 1
         expected = copied + initial[len(copied):]
         answer = (((at << 8) + len(copied)) * 4 + code) & MASK
-        rows.append(Frame("append_window", (src,), initial, (start, stop, capacity), True, bytes(expected), answer))
-    check_native(image, "vive_test_", rows)
-    check_reference(SOURCE, rows, work / "append-frames.txt", CORE, lake)
-    return len(rows)
+        yield Frame("append_window", (src,), initial, (start, stop, capacity), True, bytes(expected), answer)
 
-
-def check_append_fills(image):
-    append = image.vive_test_append_runs
-    append.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, ct.POINTER(U64)]
-    append.restype = ct.c_bool
+    out = bytes([111]) * 32
     cases = [(0, 0), (0, 1), (12, 4), (12, 25), (16, 32), (3, MASK)]
     for first, stop in cases:
-        out = (ct.c_uint8 * 32)(*[111] * 32)
-        complete = U64(MASK)
-        assert append(out, len(out), first, stop, ct.byref(complete))
         # A refused put leaves all earlier pushes visible.
-        expected = [7 if i < first else 239 if i < stop else 111 for i in range(len(out))]
-        assert (list(out), complete.value) == (expected, int(stop <= len(out)))
-    return len(cases)
+        expected = bytes(7 if i < first else 239 if i < stop else 111 for i in range(len(out)))
+        yield Frame("append_runs", (), out, (first, stop), True, expected, int(stop <= len(out)))
+
+
+def counted_frames(post):
+    name = "posttested" if post else "pretested"
+    data = bytes(range(1, 18))
+    for length in (0, 1, 8, len(data)):
+        for start in (0, 1, 7, 16, MASK):
+            for stop in (0, 1, 8, 14, 18, MASK):
+                cursor, value, ok = start, 17, True
+                while (post and cursor == start) or cursor < stop:
+                    if cursor + 1 >= length:
+                        ok = False
+                        break
+                    value = ((value ^ data[cursor]) * 16777619 & MASK) ^ data[cursor + 1]
+                    cursor += 2
+                yield Frame(name, (), data[:length], (start, stop), ok, data[:length], value if ok else None)
+
+
+def xor_frames():
+    payload = bytes(range(70))
+    seed = 0x123456789abcdef0
+    for length in (0, 3, 13, 65):
+        for start, stop in ((1, 1), (0, 16), (3, 17), (MASK - 2, MASK)):
+            for stride in (0, 1, 4, 7, MASK):
+                expected = seed
+                for index in range(start, stop):
+                    offset = index * stride
+                    if offset + 4 > length:
+                        break
+                    expected ^= int.from_bytes(payload[offset:offset + 4], "little")
+                yield Frame("strided_xor", (), payload[:length], (start, stop, stride, seed),
+                            True, payload[:length], expected)
+
+
+def float_frames():
+    original = bytearray(24)
+    struct.pack_into("<f", original, 0, 1.0)
+    struct.pack_into("<f", original, 8, -0.5)
+    for length in (3, 7, 13, 24):
+        for start, stop in ((0, 0), (0, 15), (2, 14), (MASK - 1, MASK)):
+            for shift in (0, 1, 3, MASK - 1):
+                expected, cursor, acc = original.copy(), start, 1.0
+                while cursor < stop:
+                    dest = (cursor + shift) & MASK
+                    if cursor + 4 > length or dest + 4 > length:
+                        break
+                    value, = struct.unpack_from("<f", expected, cursor)
+                    struct.pack_into("<f", expected, dest, acc + value)
+                    acc, = struct.unpack_from("<f", expected, dest)
+                    cursor += 3
+                yield Frame("strided_f32", (), bytes(original[:length]), (start, stop, shift, 0x3F800000),
+                            cursor >= stop, bytes(expected[:length]))
+
+
+def check_frames(image, work, lake):
+    shifted = [*copy_frames("copy_forward", 1), *copy_frames("copy_backward", -1),
+               *copy_frames("copy_words", 4, width=4), *copy_frames("copy_range", 1, domain=range(1, 41)),
+               *mark_frames(), *fill_frames()]
+    aligned = [*decimal_frames(), *scatter_frames(), *counted_frames(False), *counted_frames(True),
+               *xor_frames(), *float_frames(), *append_frames()]
+    check_native(image, "vive_test_", shifted, left=b"\xae", right=b"\xfa", sentinel=MASK)
+    check_native(image, "vive_test_", aligned, right=b"\xfa" * 72)
+    check_reference(SOURCE, shifted + aligned, work / "ordered.frames", CORE, lake)
+    return len(shifted) + len(aligned)
 
 
 def check_append_slice(image):
@@ -202,52 +217,6 @@ def check_append_slice(image):
     return len(cases)
 
 
-def check_counted(image, post):
-    run = image.vive_test_posttested if post else image.vive_test_pretested
-    run.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, ct.POINTER(U64)]
-    run.restype = ct.c_bool
-    data = bytes(range(1, 18))
-    count = 0
-    for length in (0, 1, 8, len(data)):
-        for start in (0, 1, 7, 16, MASK):
-            for stop in (0, 1, 8, 14, 18, MASK):
-                cursor, value, ok = start, 17, True
-                while (post and cursor == start) or cursor < stop:
-                    if cursor + 1 >= length:
-                        ok = False
-                        break
-                    value = ((value ^ data[cursor]) * 16777619 & MASK) ^ data[cursor + 1]
-                    cursor += 2
-                out = U64(MASK)
-                actual = run(data, length, start, stop, ct.byref(out))
-                assert (actual, out.value) == (ok, value if ok else MASK), (post, length, start, stop)
-                count += 1
-    return count
-
-
-def check_strided_xor(image):
-    run = image.vive_test_strided_xor
-    run.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, U64, U64, ct.POINTER(U64)]
-    run.restype = ct.c_bool
-    payload = bytes(range(70))
-    seed = 0x123456789abcdef0
-    count = 0
-    for length in (0, 3, 13, 65):
-        for start, stop in ((1, 1), (0, 16), (3, 17), (MASK - 2, MASK)):
-            for stride in (0, 1, 4, 7, MASK):
-                expected = seed
-                for index in range(start, stop):
-                    offset = index * stride
-                    if offset + 4 > length:
-                        break
-                    expected ^= int.from_bytes(payload[offset:offset + 4], "little")
-                out = U64()
-                assert run(payload, length, start, stop, stride, seed, ct.byref(out))
-                assert out.value == expected, (length, start, stop, stride)
-                count += 1
-    return count
-
-
 def check_record_low(image):
     run = image.vive_test_record_low
     run.argtypes = [ct.c_void_p, ct.c_size_t] * 2 + [U64, U64, U64]
@@ -266,33 +235,6 @@ def check_record_low(image):
         actual = run(dst, ndst, src, nsrc, 4, first, stop)
         assert (actual, dst.raw) == (ok, expected), (nsrc, ndst, first, stop)
     return len(cases)
-
-
-def check_strided_f32(image):
-    run = image.vive_test_strided_f32
-    run.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, U64, U64]
-    run.restype = ct.c_bool
-    original = bytearray(24)
-    struct.pack_into("<f", original, 0, 1.0)
-    struct.pack_into("<f", original, 8, -0.5)
-    count = 0
-    for length in (3, 7, 13, 24):
-        for start, stop in ((0, 0), (0, 15), (2, 14), (MASK - 1, MASK)):
-            for shift in (0, 1, 3, MASK - 1):
-                expected, cursor, acc = original.copy(), start, 1.0
-                while cursor < stop:
-                    dest = (cursor + shift) & MASK
-                    if cursor + 4 > length or dest + 4 > length:
-                        break
-                    value, = struct.unpack_from("<f", expected, cursor)
-                    struct.pack_into("<f", expected, dest, acc + value)
-                    acc, = struct.unpack_from("<f", expected, dest)
-                    cursor += 3
-                actual = ct.create_string_buffer(bytes(original))
-                ok = run(actual, length, start, stop, shift, 0x3F800000)
-                assert (ok, actual.raw[:-1]) == (cursor >= stop, expected), (length, start, stop, shift)
-                count += 1
-    return count
 
 
 def check_shared_spans(image):
@@ -378,12 +320,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="vive-ordered-") as tmp:
         image = load(Path(tmp), args.bin_dir)
-        cases = check_copy(image, "copy_forward", 1) + check_copy(image, "copy_backward", -1)
-        cases += check_copy(image, "copy_words", 4, width=4)
-        cases += check_copy(image, "copy_range", 1, domain=range(1, 41))
-        cases += check_decimal(image) + check_scatter(image) + check_signed_zip(image) + check_sample_runs(image)
-        cases += check_marks(image) + check_strided_xor(image) + check_record_low(image)
-        cases += check_fill(image) + check_counted(image, False) + check_counted(image, True)
-        cases += check_strided_f32(image) + check_shared_spans(image)
-        cases += check_append(image, Path(tmp), args.lake) + check_append_fills(image) + check_append_slice(image)
+        cases = check_frames(image, Path(tmp), args.lake)
+        cases += check_shared_spans(image) + check_record_low(image) + check_append_slice(image)
+        cases += check_signed_zip(image) + check_sample_runs(image)
         print(f"{cases} ordered copy, fill, counted, strided FP and call frames matched.")

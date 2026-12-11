@@ -164,7 +164,7 @@ private def options (opts : Options) : List String → Option Options
   | _ => none
 
 def command (args : List String) : IO UInt32 := do
-  let usage := "viveLsp --holes FILE [--project DIR [--feature NAME]...] [--fill NAME EXPRESSION]..."
+  let usage := "vive holes FILE [--project DIR [--feature NAME]...] [--fill NAME EXPRESSION]..."
   let file :: flags := args | IO.eprintln usage; return 2
   let some opts := options {} flags | IO.eprintln usage; return 2
   try

@@ -6,16 +6,13 @@ import tempfile
 import unittest
 
 from surface.tests.native import export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/resources/compound-failure-scopes'
 
 
-class CompoundFailureScopes(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class CompoundFailureScopes(CoreTestCase):
     def test_exact_policy_actors_preserve_selected_APIs_and_Core(self):
         cases = json.loads((PACKET / 'CASES.json').read_text())
         apis = json.loads((PACKET / 'API-SELECTION.json').read_text())

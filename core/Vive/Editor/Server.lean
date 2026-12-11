@@ -246,4 +246,13 @@ def serve (provider : Option FilePath := none) (project : Option Project := none
   let session ← Core.Declarations.Session.create
   listen input out {provider := ⟨provider,session⟩,project} false
 
+def command : List String → IO UInt32
+  | "--holes" :: args => Holes.command args
+  | [] | ["--stdio"] => serve
+  | ["--core-library",path] => serve (some path)
+  | "--project" :: dir :: options => do
+    let project ← Project.load (dir :: options).toArray
+    serve (project := some project)
+  | _ => do IO.eprintln "usage: vive lsp [--stdio | --core-library FILE | --project DIR [--feature NAME]...]"; return 2
+
 end Vive.Editor

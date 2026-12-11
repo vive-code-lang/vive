@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 CORE = ROOT/'core/std/vector_transfer.vive'
@@ -43,10 +43,7 @@ pub run()->Result[Done,Done] {
 '''
 
 
-class ResourceViewAdapter(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class ResourceViewAdapter(CoreTestCase):
     @classmethod
     def setUpClass(cls):
         temporary = tempfile.TemporaryDirectory(prefix='vive-resource-view-tests-')
