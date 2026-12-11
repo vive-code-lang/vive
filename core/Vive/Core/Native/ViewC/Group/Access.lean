@@ -29,11 +29,14 @@ def extents (p : Checked) (name : String) : Extents p name :=
     ⟨inputs,held.1,held.2,Elision.incoming p name inputs known.extents,rfl⟩
   else ⟨{},by simp [InputPlan.retention],by simp [RetainsInputs],Elision.incoming p name {} {},rfl⟩
 
-structure AccessPlan (p : Checked) (root : String) (q : CheckedProc) where
+/-- Passing the frame planner as a parameter lets Lean elaborate the
+    dependent `localSites` field without unfolding the planner. -/
+structure AccessPlan (p : Checked) (root : String) (q : CheckedProc)
+    (prepare : InputPlan → Elision.Frames := fun inputs => Elision.Frames.prepare (CallFrame.bodies p) inputs q) where
   words : Incoming p root q
   stored : Thunk (StoredWord.Plan q)
   context : Thunk (Extents p root)
-  localSites : Thunk (Elision.Sites q (Elision.Frames.prepare (CallFrame.bodies p) context.get.inputs q))
+  localSites : Thunk (Elision.Sites q (prepare context.get.inputs))
   groups : Thunk (List (FixedGroups.Preflight.Field q))
   ranges : Thunk (Range.Plan q)
   gaps : Thunk (GapPlan.Plan q)
