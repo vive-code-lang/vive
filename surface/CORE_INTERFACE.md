@@ -123,14 +123,25 @@ including when one of its fields needs a missing record.
 An owner can have a different Surface name when exactly one Core input
 has the required type. If several inputs share that type, use the names
 listed by the diagnostic. An edit or a view must retain the corresponding
-Core input on both exits. If an exit returns a different carrier, compare
-the reported Core type with the type the resource's finalizer consumes.
+Core input on both exits.
+
+For a split `Ok`/`Err` result, list the fresh slots and taken inputs
+live on each exit. Read the constructor fields in order. Each scalar
+uses the next word and each owner uses the next owner in Core declaration
+order. The same taken slot can therefore return on refusal. Compare a
+mismatched carrier with the type the resource's finalizer consumes.
+When a scalar is a singleton, it can stand alone or accompany one owner
+without a word slot. A successful call with no resource input that
+returns just one owner may also leave one unused status word.
+[Proof of the slot mapping](../proofs/lean/ViveProofs/Surface/ProviderOutputs.lean)
 
 A stored variant can declare its constructors in a different order.
 Match their names and keep the payload fields in order. A misspelled
 constructor shows the unexpected and missing names. A payload mismatch
 shows the instantiated Core types and the types bound by Surface.
 For example, a Surface domain backed by a word appears as `word`.
+The stored variant is the only output. Every taken input must be vacant
+on both exits, even if an arm carries that same resource.
 
 If two providers return the same owning sum as a stored Core variant,
 both must use the same variant. The diagnostic at the second prototype
@@ -156,7 +167,9 @@ A standalone scalar export has three names. `--entry sum_to` selects the Surface
 
 For an `f32` or `f64` procedure slot, the C status interface and
 borrowing Rust binding carry unsigned 32-bit or 64-bit IEEE encodings.
-`run` publishes the same bits for each floating result.
+`run` publishes the same bits for each floating result, even when
+the procedure is named `main`. A [service main](../core/spec/SPEC.md#reference-execution-options)
+starts without live inputs and reports physical rows.
 [Floating calls](../core/design/ieee/README.md#call-a-floating-procedure)
 
 With a Core provider, choose an export name outside its public procedures.

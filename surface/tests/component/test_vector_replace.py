@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 CORE = ROOT/'core/std/vector_transfer.vive'
@@ -41,10 +41,7 @@ pub run(index:v.Count,item:v.Value)->Report {
 '''
 
 
-class VectorReplace(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class VectorReplace(CoreTestCase):
     def test_actual_Core_value_formals_and_fresh_success_word(self):
         run = subprocess.run([ROOT/'surface/vive', 'signature', CORE, '--entry', 'vector_replace_word'],
                              capture_output=True, text=True, timeout=120)

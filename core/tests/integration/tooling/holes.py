@@ -150,6 +150,16 @@ fn absent() -> out:Result<owner> = ??nothing
     assert list(options(absent)) == ["Empty()"]
     assert not query(path, wrap="Some(move item, ..)", nothing="Empty()")
 
+    path.write_text("""record Box data:owner count:word
+fn take_data(take box:Box) -> out:owner ! box
+  with move box as ..
+    return ??take
+""")
+    opened, = query(path)
+    assert opened["places"]["data"] == opened["places"]["box.data"]
+    assert list(options(opened)) == ["move data"]
+    assert not query(path, take="move data")
+
     pair = "private record Pair x y:i16\n"
     (path.parent / "pair.vive").write_text(pair)
     make = "fn make(x:&i16, y:i16) -> out:Pair = ??both\n"

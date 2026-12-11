@@ -3,31 +3,17 @@ from contextlib import contextmanager
 from pathlib import Path
 import shutil
 import tempfile
-import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import ProviderTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/resources/resident-record-returns'
 CORE = ROOT/'core/std/vector_transfer.vive'
 
 
-class ResidentRecordReturns(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
-    @classmethod
-    def setUpClass(cls):
-        temporary = tempfile.TemporaryDirectory(prefix='vive-resident-record-tests-')
-        cls.addClassCleanup(temporary.cleanup)
-        cls.directory = Path(temporary.name)
-        cls._provider = None
-
-    def setUp(self):
-        if type(self)._provider is None:
-            type(self)._provider = self.provider(CORE, self.directory)
-        self.library = type(self)._provider
+class ResidentRecordReturns(ProviderTestCase):
+    provider_path = CORE
 
     @contextmanager
     def tree(self, treatment):

@@ -39,7 +39,8 @@ def CapturedSources.filesJson (s : CapturedSources) (lib : ModuleGraph.Libraries
     else row
 
 def graphJson (g : ModuleGraph) (lib : ModuleGraph.Libraries) : Json :=
-  Json.mkObj [("root",outline g.modules[0]!.parsed),("files",(CapturedSources.ofGraph g).filesJson lib),
+  let profile := if g.frames.isEmpty then "value" else "frame"
+  Json.mkObj [("profile",toJson profile),("root",outline g.modules[0]!.parsed),("files",(CapturedSources.ofGraph g).filesJson lib),
               ("inferredProviders",toJson ((lib.providers g).map System.FilePath.toString)),
               ("capture",toJson g.capture)]
 

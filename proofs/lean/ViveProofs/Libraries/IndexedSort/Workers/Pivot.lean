@@ -66,7 +66,7 @@ private theorem check (left : i < v.n) (right : j < v.n) (pair : Pair x y i j)
     · intro denied
       exact At.finish (g.pivot.site 19) (args v x y z none) rfl ⟨none,rfl,rfl,rfl,denied⟩
   · intro low
-    refine At.write (g.pivot.site 13) 4 (v.pos j).toUInt64 rfl ?_
+    refine At.set (g.pivot.site 13) (v.pos j).toUInt64 rfl ?_
     exact At.finish (g.pivot.site 14) (args v x y z (some j)) rfl
       ⟨some j,rfl,rfl,rfl,.high pair ⟨le,cmp.left low⟩⟩
 
@@ -74,19 +74,19 @@ include a ready high in
 theorem run (left : x < v.n) (right : y < v.n) :
     Produces p pol (Machine.frame g.h.pivot.proc (args v x y z none)) m (result v x y z m) := by
   refine Produces.start g.pivot (s := entry v x y z Bank.empty) (n := 11) ?_ rfl
-  refine At.write (g.pivot.site 0) 8 (v.pos x).toUInt64 rfl ?_
-  refine At.write (g.pivot.site 1) 9 (v.pos y).toUInt64 rfl ?_
-  refine At.write (g.pivot.site 2) 10 (v.pos z).toUInt64 rfl ?_
+  refine At.set (g.pivot.site 0) (v.pos x).toUInt64 rfl ?_
+  refine At.set (g.pivot.site 1) (v.pos y).toUInt64 rfl ?_
+  refine At.set (g.pivot.site 2) (v.pos z).toUInt64 rfl ?_
   refine a.compare (g.pivot.site 3) ready left right rfl (fun _ => rfl) ?_ ?_
   · intro rank cmp
     refine At.eq (g.pivot.site 4) rank rfl ?_ ?_
     · intro gt
-      refine At.write (g.pivot.site 8) 6 (v.pos y).toUInt64 rfl ?_
-      refine At.write (g.pivot.site 9) 7 (v.pos x).toUInt64 rfl ?_
+      refine At.set (g.pivot.site 8) (v.pos y).toUInt64 rfl ?_
+      refine At.set (g.pivot.site 9) (v.pos x).toUInt64 rfl ?_
       exact At.rebase (check g a ready high right left (.inr ⟨rfl,rfl⟩) (cmp.upper gt) rank) rfl
     · intro low
-      refine At.write (g.pivot.site 5) 6 (v.pos x).toUInt64 rfl ?_
-      refine At.write (g.pivot.site 6) 7 (v.pos y).toUInt64 rfl (At.jump (g.pivot.site 7) ?_)
+      refine At.set (g.pivot.site 5) (v.pos x).toUInt64 rfl ?_
+      refine At.set (g.pivot.site 6) (v.pos y).toUInt64 rfl (At.jump (g.pivot.site 7) ?_)
       exact At.rebase (check g a ready high left right (.inl ⟨rfl,rfl⟩) (cmp.left low) rank) rfl
   · intro denied
     exact At.finish (g.pivot.site 19) (args v x y z none) rfl ⟨none,rfl,rfl,rfl,denied⟩

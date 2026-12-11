@@ -2,11 +2,10 @@
 import json
 from pathlib import Path
 import shutil
-import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import ProviderTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/iteration/readonly-count-helpers'
@@ -23,24 +22,15 @@ def depth_source(depth, counted):
         '\npub probe(view vec:v.Vector,limit:v.Count)->v.Count {'+body+' return 0;}\n')
 
 
-class CountResourceViews(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
+class CountResourceViews(ProviderTestCase):
+    provider_path = CORE
 
     @classmethod
     def setUpClass(cls):
-        temporary = tempfile.TemporaryDirectory(prefix='vive-count-view-tests-')
-        cls.addClassCleanup(temporary.cleanup)
-        cls.directory = Path(temporary.name)
+        super().setUpClass()
         (cls.directory/'std').mkdir()
         shutil.copy2(ROOT/'surface/std/vector.vive', cls.directory/'std/vector.vive')
-        cls._provider = None
         cls.fences = json.loads((PACKET/'FOCUS-FENCES.json').read_text())['rows']
-
-    def setUp(self):
-        if type(self)._provider is None:
-            type(self)._provider = self.provider(CORE, self.directory)
-        self.library = type(self)._provider
 
     def checked(self, source):
         return load(self.directory/'probe.vive', self.library, source=source)
@@ -86,6 +76,12 @@ class CountResourceViews(unittest.TestCase):
                     continue
                 with self.assertRaises(Diagnostic) as caught:
                     self.checked(row['candidate'])
+                if row['id'] == 'failure-scope':
+                    # Keep discards a distinct finalizer error. The ordinary return
+                    # still has to consume extra. Replace must match the error type.
+                    self.assertEqual((caught.exception.code, caught.exception.token.line), ('S_RESOURCE', 8))
+                    with self.assertRaises(Diagnostic) as caught:
+                        self.checked(row['candidate'].replace("using keep", "using replace"))
                 self.assertEqual(caught.exception.code, row['expected_code'])
                 if 'message_contains' in row:
                     self.assertIn(row['message_contains'], caught.exception.message)

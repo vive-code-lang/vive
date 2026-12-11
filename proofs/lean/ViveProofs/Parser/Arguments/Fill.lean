@@ -36,13 +36,27 @@ theorem rangeSource_iff : Reads Parser.rangeSource s e t ↔ RangeSource s e t :
   simp only [reads_bind,reads_take,reads_get,fieldLoop_iff,and_assoc,exists_and_left,exists_eq_left']
   rfl
 
+/-- An attached name after a separate marker starts another group.
+    Otherwise the second marker finishes the current range. -/
+def Fallback (s : Cursor) : Prop :=
+  let marker := token s
+  let prev := s.tokens[s.pos-1]!
+  marker.text = ".." ∧ ((prev.line = marker.line ∧ marker.column ≤ prev.endColumn) ∨
+    ∀ n, s.tokens[s.pos+1]? = some n →
+      n.line ≠ marker.line ∨ n.column ≠ marker.endColumn ∨ ¬Vive.Identifier.valid n.text)
+
+theorem fallback_iff (s : Cursor) : Parser.hasFallback s (token s) ↔ Fallback s := by
+  simp only [Parser.hasFallback,Fallback]
+  cases s.tokens[s.pos+1]? <;> simp [or_assoc]
+
 def ProjectedArgument (gap : Token) (s : Cursor) (e : Expr) (t : Cursor) :=
   ∃ source u, RangeSource s source u ∧
-    (((token u).text = ".." ∧ .binary gap source (.name (token u)) = e ∧ advance u = t) ∨
-     ((token u).text ≠ ".." ∧ .field source gap = e ∧ u = t))
+    ((Fallback u ∧ .binary gap source (.name (token u)) = e ∧ advance u = t) ∨
+     (¬Fallback u ∧ .field source gap = e ∧ u = t))
 
 theorem projectedArgument_iff : Reads (Parser.projectedArgument gap) s e t ↔ ProjectedArgument gap s e t := by
-  simp only [Parser.projectedArgument, ProjectedArgument, reads_bind, rangeSource_iff, reads_peek, reads_ite,
+  simp only [Parser.projectedArgument, ProjectedArgument, reads_bind, rangeSource_iff, reads_get, reads_peek, reads_ite,
+    fallback_iff,
     reads_take, reads_pure, and_assoc, exists_and_left, exists_eq_left', beq_iff_eq, true_and, exists_const]
 
 inductive Remaining (s : Cursor) : Expr → Cursor → Prop

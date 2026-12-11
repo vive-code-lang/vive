@@ -158,7 +158,7 @@ mutual
       Aggregate.matchValue value guardMatchResult (condition · · ·) keyword scrutinee arms resultTy
     | .unary op a =>
       if op.text == "~" then
-        let mask := c.types.complementMask (ty.getD .rawWord)
+        let mask := wordMask (ty.bind c.types.integerRep?)
         return ← loweredArithmetic {op with text := "^"} ty (← value a) (constant mask.toNat)
       if op.text == "-" && signed (ty.bind c.types.domain) then
         let arg ← value a

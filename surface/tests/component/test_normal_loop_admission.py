@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 from surface.tests.component.test_failure_scope_experiment import exports, probe
 from surface.tests.component.test_loop_failure_scopes import HERE,library,source
 from surface.tools import context
@@ -14,9 +14,7 @@ from surface.tools import context
 closed=importlib.import_module('surface.tests.resources.failure-scope.loops.admission.closed')
 
 
-class NormalLoopAdmission(unittest.TestCase):
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class NormalLoopAdmission(CoreTestCase):
     def test_normal_loop_uses_checked_tail_sharing(self):
         for policy in ('keep','replace'):
             with tempfile.TemporaryDirectory() as directory:

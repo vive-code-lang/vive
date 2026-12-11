@@ -51,13 +51,13 @@ private theorem ascending {j : Nat} (pos : j+1 ≤ v.n) (sort : Sorted v.order (
     PC g pol 11 m (state v xs (j+1) b) (result v xs m) := by
   refine At.lt (g.direction_.site 11) (Nat.lt_of_le_of_lt pos v.sized) v.sized rfl rfl ?_ ?_
   · intro inside
-    refine At.compute (g.direction_.site 12) 5 (dec j) rfl ?_
+    refine At.bin (g.direction_.site 12) (dec j) rfl ?_
     refine compare g a (g.direction_.site 13) ready (i := j) (by omega) inside rfl (fun _ => rfl) ?_ ?_
     · intro rank cmp
-      refine At.compute (g.direction_.site 14) 4 (inc (j+1)) rfl ?_
+      refine At.bin (g.direction_.site 14) (inc (j+1)) rfl ?_
       refine At.eq (g.direction_.site 15) rank rfl ?_ ?_
       · intro _
-        refine At.write (g.direction_.site 26) 3 2 rfl ?_
+        refine At.set (g.direction_.site 26) 2 rfl ?_
         exact At.finish (g.direction_.site 27) (args v xs (some .mixed)) rfl ⟨some .mixed,rfl,rfl,rfl,True.intro⟩
       · intro same
         refine At.drop (g.direction_.site 10) rank rfl rfl ?_
@@ -65,7 +65,7 @@ private theorem ascending {j : Nat} (pos : j+1 ≤ v.n) (sort : Sorted v.order (
     · exact fun deny => refused g deny rfl
   · intro stop
     have count : v.n = j+1 := by omega
-    refine At.write (g.direction_.site 22) 3 0 rfl ?_
+    refine At.set (g.direction_.site 22) 0 rfl ?_
     exact At.finish (g.direction_.site 23) (args v xs (some .ascending)) rfl
       ⟨some .ascending,rfl,rfl,rfl,(show Sorted _ _ v.n from count.symm ▸ sort)⟩
 termination_by v.n-j
@@ -76,13 +76,13 @@ private theorem descending {j : Nat} (pos : j+1 ≤ v.n) (sort : Sorted v.order.
     PC g pol 17 m (state v xs (j+1) b) (result v xs m) := by
   refine At.lt (g.direction_.site 17) (Nat.lt_of_le_of_lt pos v.sized) v.sized rfl rfl ?_ ?_
   · intro inside
-    refine At.compute (g.direction_.site 18) 5 (dec j) rfl ?_
+    refine At.bin (g.direction_.site 18) (dec j) rfl ?_
     refine compare g a (g.direction_.site 19) ready (i := j) (by omega) inside rfl (fun _ => rfl) ?_ ?_
     · intro rank cmp
-      refine At.compute (g.direction_.site 20) 4 (inc (j+1)) rfl ?_
+      refine At.bin (g.direction_.site 20) (inc (j+1)) rfl ?_
       refine At.eq (g.direction_.site 21) rank rfl ?_ ?_
       · intro _
-        refine At.write (g.direction_.site 26) 3 2 rfl ?_
+        refine At.set (g.direction_.site 26) 2 rfl ?_
         exact At.finish (g.direction_.site 27) (args v xs (some .mixed)) rfl ⟨some .mixed,rfl,rfl,rfl,True.intro⟩
       · intro same
         refine At.drop (g.direction_.site 16) rank rfl rfl ?_
@@ -90,7 +90,7 @@ private theorem descending {j : Nat} (pos : j+1 ≤ v.n) (sort : Sorted v.order.
     · exact fun deny => refused g deny rfl
   · intro stop
     have count : v.n = j+1 := by omega
-    refine At.write (g.direction_.site 24) 3 1 rfl ?_
+    refine At.set (g.direction_.site 24) 1 rfl ?_
     exact At.finish (g.direction_.site 25) (args v xs (some .descending)) rfl
       ⟨some .descending,rfl,rfl,rfl,(show Sorted _ _ v.n from count.symm ▸ sort)⟩
 termination_by v.n-j
@@ -102,10 +102,10 @@ private theorem undecided {j : Nat} (pos : j+1 ≤ v.n)
     PC g pol 2 m (state v xs (j+1) b) (result v xs m) := by
   refine At.lt (g.direction_.site 2) (Nat.lt_of_le_of_lt pos v.sized) v.sized rfl rfl ?_ ?_
   · intro inside
-    refine At.compute (g.direction_.site 3) 5 (dec j) rfl ?_
+    refine At.bin (g.direction_.site 3) (dec j) rfl ?_
     refine compare g a (g.direction_.site 4) ready (i := j) (by omega) inside rfl (fun _ => rfl) ?_ ?_
     · intro rank cmp
-      refine At.compute (g.direction_.site 5) 4 (inc (j+1)) rfl ?_
+      refine At.bin (g.direction_.site 5) (inc (j+1)) rfl ?_
       refine At.eq (g.direction_.site 6) rank rfl ?_ ?_
       · intro same
         obtain ⟨low,high⟩ := cmp.equal same
@@ -122,7 +122,7 @@ private theorem undecided {j : Nat} (pos : j+1 ≤ v.n)
     · exact fun deny => refused g deny rfl
   · intro stop
     have count : v.n = j+1 := by omega
-    refine At.write (g.direction_.site 22) 3 0 rfl ?_
+    refine At.set (g.direction_.site 22) 0 rfl ?_
     exact At.finish (g.direction_.site 23) (args v xs (some .ascending)) rfl
       ⟨some .ascending,rfl,rfl,rfl,(show Sorted _ _ v.n from count.symm ▸ up)⟩
 termination_by v.n-j
@@ -131,13 +131,13 @@ decreasing_by omega
 include a ready in
 theorem run : Produces p pol (Machine.frame g.direction.proc (args v xs none)) m (result v xs m) := by
   refine Produces.start g.direction_ (n := 8) (s := entry v xs Bank.empty) ?_ rfl
-  refine At.write (g.direction_.site 0) 7 v.n.toUInt64 rfl ?_
-  refine At.write (g.direction_.site 1) 4 1 rfl ?_
+  refine At.set (g.direction_.site 0) v.n.toUInt64 rfl ?_
+  refine At.set (g.direction_.site 1) 1 rfl ?_
   by_cases pos : 1 ≤ v.n
   · exact At.rebase (undecided g a ready (j := 0) pos .singleton .singleton) rfl
   refine At.lt (g.direction_.site 2) (i := 1) (by decide) v.sized rfl rfl (by omega) ?_
   intro _
-  refine At.write (g.direction_.site 22) 3 0 rfl ?_
+  refine At.set (g.direction_.site 22) 0 rfl ?_
   exact At.finish (g.direction_.site 23) (args v xs (some .ascending)) rfl
     ⟨some .ascending,rfl,rfl,rfl,fun _ _ _ high => by omega⟩
 

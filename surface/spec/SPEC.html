@@ -273,7 +273,11 @@ only. The label names the callee's member. Each component is a field
 name and can use a contextual word such as <code>view</code>. After a source group,
 <code>score(..first, ..second, right.x: c)?</code> and
 <code>score(..first, ..second, x: c)?</code> both replace the first member of
-the second group. After several source groups expand, the last
+the second group. In <code>score(..first ..second right.x: c)?</code>,
+the second <code>..</code> is separate from <code>first</code> and attached to <code>second</code>,
+so it starts another group. A trailing <code>..</code> as in <code>..first..</code> or
+<code>..first ..,</code> still requests lexical fallback.
+After several source groups expand, the last
 fixed group can be followed by ordinary positional operands and
 an ordered named suffix. Labels immediately after the group
 override its members first. For a later input with the same short
@@ -426,7 +430,10 @@ body, optionally followed by <code>?</code>. Write <code>within(x limits.high)?<
 <code>within x limits.high ?</code>. A direct call can supply the whole returned
 value, as in <code>return next(x)?</code>, or the entire outcome test before an
 indented body, as in <code>if !try within x limits.high</code>.
-Each actual MUST be a direct formal place.
+Each actual MUST be a direct formal place. A local declaration or a
+loop index such as <code>n</code> in <code>for n in 0..2</code> can hide a private formal.
+The local cannot supply that formal's type. Leaving the block restores
+the formal.
 In <code>valid(valid)?</code> only the callee denotes the helper. The argument
 names a place. The ordinary call binder checks any <code>edit</code>, <code>move</code> or
 <code>&amp;</code> mode on an argument. Private inference does not
@@ -498,7 +505,10 @@ to the same imported module count once. Without a local declaration, a
 short call to <code>value</code> offered by two files is ambiguous in either import
 order. Write <code>import alpha as a</code> and call <code>a.value(x)?</code> to select one.
 A qualifier is one identifier, even when the imported module name has
-several parts. It belongs to the file that declares it. If <code>a.value</code> is
+several parts. It belongs to the file that declares it. For example,
+<code>import alpha</code> and <code>import tools as alpha</code> conflict even if <code>tools</code> is
+registered in the package and <code>alpha</code> is a file module. Give one of
+them a different alias. If <code>a.value</code> is
 unexpected, check that this file declares the import and that <code>alpha</code>
 exports <code>value</code>. A direct path can supply a short type name if it
 resolves to one identity. An exact type name declared locally or in
@@ -760,10 +770,13 @@ type arguments on frame calls. For example, <code>sizeof&lt;u8[4]&gt;()</code> a
 <code>sizeof&lt;array&lt;u8,4&gt;&gt;()</code> both return 4. A count in a call can use
 unparenthesized arithmetic such as <code>u16[Width.len+1]</code>. For a grouped
 count, declare <code>type Row = u8[(Width.len + 1) * 2]</code> and use <code>Row</code> in the
-call. Spaces around operators and parentheses are optional.
-Aliases and fields in a braced module evaluate counts using integer
-literals, parentheses and the same exact arithmetic. For example,
-<code>pub type Row = u8[(2+3)*4];</code> declares a row of 20 octets.</p>
+call. Spaces around operators and parentheses are optional. Each
+integer in a count is a single token. Write <code>u8[12]</code> for twelve octets
+or <code>u8[1 + 2]</code> for three. The value <code>[1 2]</code> contains two elements.
+Aliases and fields in a braced module use the same exact arithmetic.
+They can reference a code family visible through file imports. Given
+<code>codes Width = First=3 Last=7</code> in an imported file,
+<code>pub type Row = u8[(Width.len + Width::First) * 2];</code> declares 10 octets.</p>
 <p>Square brackets on a value select an element or window. If a comma
 separates two comparisons and the brackets index a visible place,
 field, table, column or scalar bit, the reader keeps both predicates.
@@ -1632,7 +1645,7 @@ The success path above releases both owners and returns
 <a href="../../core/tests/integration/source_forms/propagate.vive">Allocation and cleanup fixture</a></p>
 <p>In a logical body <code>drop(x, y)</code> and <code>drop x, y</code> perform the same ordered disposals. The same rule applies to <code>clear</code>. A parenthesized call to a declared procedure of that name retains its usual call meaning.</p>
 <h3 id="share-named-integer-codes">Share named integer codes</h3>
-<p>A short enumeration can share its header row. For example, <code>codes Phase = Idle Wait=7 Resume</code> assigns the values 0, 7 and 8. When a member follows the standalone <code>=</code> on the header row, the enumeration ends on that row. If <code>=</code> ends the header row, indent the members on subsequent lines. The next declaration at the left margin ends the family. In either form, <code>import Blue as Sky</code> in the list declares four members. These forms admit and export the same family as the corresponding block with <code>end</code>.</p>
+<p>A short enumeration can share its header row. For example, <code>codes Phase = Idle Wait=7 Resume</code> assigns the values 0, 7 and 8. Spaces on either side of the member’s <code>=</code> are optional, so <code>Wait = 7</code> has the same value. When a member follows the standalone <code>=</code> on the header row, the enumeration ends on that row. If <code>=</code> ends the header row, indent the members on subsequent lines. The next declaration at the left margin ends the family. In either form, <code>import Blue as Sky</code> in the list declares four members. These forms admit and export the same family as the corresponding block with <code>end</code>.</p>
 <p><a id="s-frame-003"></a>
 <strong>S-FRAME-003 - Named integer codes.</strong> A <code>codes</code> declaration assigns a word to each member. By default the values start at zero and increase by one. The following logical procedure returns 2.</p>
 <pre><code class="language-text">codes Color c VIVE_CODES_COLOR
@@ -2126,8 +2139,8 @@ installs a cleanup after each successful acquisition. If the second
 acquisition fails, the first pin is released.</p>
 <p>A row can supply a floating literal such as <code>1.25</code> or a dotted place such as <code>arg.stamp</code>. Substitution retains the literal spelling or the full symbol as one token. A code selected with <code>::</code> takes a member name or <code>*</code>. A qualified member and its projection, such as <code>Span::Last.stop</code> or <code>Span::Last.mask</code>, form one cell or template argument. <a href="../../core/Vive/Surface/Frame/Family/Binding.lean">Row binding</a></p>
 <p>Static substitution accepts a symbolic cell or wildcard
-for a bare member in <code>row.field</code> or <code>Code::field</code>. Other cells leave
-that selector as written. In <code>static for bits in [4]</code>, <code>value.bits[..bits]</code>
+for a bare member in <code>row.field</code>, <code>Code::field</code> or <code>field: value</code>.
+Other cells leave that name as written. In <code>static for bits in [4]</code>, <code>value.bits[..bits]</code>
 reads the low four bits. The same rule applies to static directives,
 generated procedures and expanded fragments.
 <code>row.{field}</code> explicitly substitutes the cell.
@@ -2193,7 +2206,11 @@ For <code>codes Level = First=8 Last=3</code>, <code>static n := Level.len</code
 Static rows can supply the whole property. Inside
 <code>static for prop in [Level.len u8.max]</code>, <code>static n := prop</code> binds 2
 in the first copy and 255 in the second. A number bound to <code>len</code>
-leaves <code>Level.len</code> unchanged.</p>
+leaves <code>Level.len</code> unchanged.
+A bare name after <code>.</code> or <code>::</code>, or before a single label colon, accepts
+a symbolic alias. After <code>static Last := 1</code>, <code>maskof(Level, Last: Last)</code>
+sets bit 3. Use explicit interpolation to include a number in a spelling,
+as in <code>Level::Item{i}</code>.</p>
 <p>The word initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested <code>if … then … else …</code>, and membership in sets and intervals. For example, <code>x in Op::[Read Write]</code> compares with two assigned values and <code>x in Op::*</code> uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. <code>&amp;&amp;</code> and <code>||</code> short-circuit. An evaluated path cannot read a runtime value or call a procedure.</p>
 <p>An initializer can read the <a href="#fixed-integers-and-ranges">numeric properties</a>
 of a built-in type after substitution of enclosing static bindings.
@@ -3754,8 +3771,11 @@ the destination on refusal, including a zero divisor, an unrepresentable
 result or an invalid shift count. Signed quotient truncates toward zero.
 Signed right shift extends the sign bit. Comparisons respect the operands'
 signedness. Wrapping arithmetic, masked shifts and bitwise operations
-require the full integer domain. In logical word expressions, <code>&lt;&lt;%</code> and
-<code>&gt;&gt;%</code> reduce the count modulo 64. Ordinary shifts check the count.</p>
+require the full integer domain. Logical procedures accept a count of
+any integer type. With data of width <code>w</code>, <code>&lt;&lt;</code> and <code>&gt;&gt;</code> require
+<code>0 ≤ count &lt; w</code>, and <code>&lt;&lt;%</code> and <code>&gt;&gt;%</code> use the count modulo <code>w</code>.
+For word data <code>w = 64</code>. For example, if <code>x:i8</code> is −128 and <code>k:word</code>
+is 9, <code>x &gt;&gt;% k</code> is −64 and <code>x &gt;&gt; k</code> refuses.</p>
 <p>Prefix <code>~x</code> evaluates <code>x</code> once and flips every bit of its integer type
 before any conversion to the destination. For a <code>u8</code> equal to 1,
 <code>word(~x)</code> is 254. For a signed integer, <code>~x</code> is <code>-1 - x</code>.
@@ -4170,7 +4190,17 @@ a local sum tag nor one of the Result tags <code>Ok</code> and <code>Err</code>.
 <code>lo:u8; hi:u8;</code> in that order. All names must be distinct across
 the record. Construct it with <code>Interval(lo, hi)</code> and read
 <code>limits.lo</code> and <code>limits.hi</code>.</p>
-<p>In a <a href="examples/mixed-records.vive">mixed module</a>, each bare record
+<p>A public, unmarked record whose fields all use unshadowed <code>word</code>,
+<code>bool</code> or integer widths is available to both value and place
+functions. For example, if <code>types</code> exports
+<code>pub record Count { value:word; }</code>, a client of <code>import types as t;</code>
+can read <code>c.value</code> from <code>c := t.Count(n);</code> in a value function.
+In a place function, write <code>let c:t.Count = t.Count(n);</code> and
+<code>unpack(c, out);</code>. The place declaration preserves field order and
+has the ordinary record permissions. The rule also applies through
+a package interface. Layout modifiers, field markers and nominal
+field types keep their own contracts.</p>
+<p>In a <a href="examples/mixed-records.vive">mixed module</a>, each remaining bare record
 has its own layout. A value use also selects the records reached
 through that record’s fields. Declaration order does not affect
 the choice. Place records with explicit layout markers, type
@@ -5718,7 +5748,7 @@ pub copy_file(view input: files.Path, view output: files.Path)
 <code>math/</code>. This also holds when a place procedure imports <code>math.units</code>
 or the loader stages its files for a build.</p>
 <p>If a <code>std.</code> import has no project file or editor overlay, the loader searches the installed <a href="../std/README.md">value modules</a> and then the Core library. A project file with the wrong module name is an error. An indented file import such as <code>import std/vector.vive</code> still selects the Core library when the local file is absent.</p>
-<p>A bundled value module selects its installed Core provider. The loader checks all selected roots in one import closure. A project copy of a module can declare the same name without selecting that provider. An explicit <code>--core-library</code> in a Surface command replaces the whole selection. When the emitted Core file still imports Surface modules, its <a href="../../core/spec/SPEC.html#importing-files-modules-and-procedures"><code>providers</code> directive</a> preserves an explicit selection after relocation. A fully lowered value client imports its selected roots directly. Direct Core admission records the same roots as dependencies for replay. When two import paths reach the same physical value module, their ordered provider selections must agree after resolving paths and removing duplicates.</p>
+<p>A bundled value module selects its installed Core provider. The loader checks all selected roots in one import closure. A project copy of a module can declare the same name without selecting that provider. An explicit <code>--core-library</code> in a Surface command replaces the whole selection. When the emitted Core file still imports Surface modules, its <a href="../../core/spec/SPEC.html#importing-files-modules-and-procedures"><code>providers</code> directive</a> preserves an explicit selection after relocation. A single export or group that still imports Surface modules retains per-module inference unless the caller selects providers explicitly. Inference requires the original installation. A fully lowered value client imports its selected roots directly. Direct Core admission records the same roots as dependencies for replay. When two import paths reach the same physical value module, their ordered provider selections must agree after resolving paths and removing duplicates.</p>
 <p>Imports precede declarations. A qualified name selects a public member of the bound module. Prelude and local names are unqualified. A qualifier named <code>core</code> follows ordinary lookup when it names an import. Duplicate qualifiers, duplicate public names within a module and ambiguous names are errors. Native grants belong to the host contract.</p>
 <p>A nominal type is identified by its declaring module and member. Through aliases, a diamond of imports or a relocated source tree, every path to that declaration yields the same type. Two domains with equal numeric bounds but different declarations have distinct identities. Header inference expands local and imported aliases using the same substitutions as final type checking. A public alias such as <code>Index&lt;T&gt;</code> can name a map of records while preserving the identity and loan origins of its contents. Physical and logical procedures use the same defining identities for local types and explicit specializations.</p>
 <p>A value function in a mixed module can import a library that declares only
@@ -6004,6 +6034,12 @@ precedence. Write the input modes in the list. The result takes its
 type from the method, including the loan source under its local name.
 For a method returning <code>ref&lt;word&gt;@first</code>, the example borrows the first
 input <code>x</code>. Borrowing <code>y</code> fails the origin check.
+The input list expands named signatures before binding the result's
+lenders. Given <code>signature Loan data:ref&lt;word&gt;</code> and
+<code>signature Pair ..left:Loan ..right:Loan</code>, write
+<code>fn(..Pair) =&gt; &amp;left.data</code> or put <code>return &amp;left.data</code> in a block
+after <code>fn(..Pair) =&gt;</code>. If the method takes <code>..Pair</code>, its inherited
+input names include the same qualified paths in both body forms.
 <a href="../../core/tests/integration/source_forms/logical_calls/declarations.py">Renamed inputs and result loan</a></p>
 <h4 id="inspecting-a-checked-declaration">Inspecting a checked declaration</h4>
 <p><code>./surface/vive core-api FILE</code> uses the running Surface compiler to obtain Core’s public <a href="../../core/spec/SPEC.html#declaration-queries">checked declaration query</a>. Standard names and paths follow the same project and bundled library lookup as <code>signature</code>. Use <code>./std/</code> to require a local file. Add <code>--within</code> for the entry file’s lexical view. Repeat <code>--select NAME</code> to return only the named procedures and the types they depend on. Selection preserves declaration order and happens after Core checks the entire graph. <a href="../tests/interfaces/README.md#query-adapter">Query examples and toolchain options</a></p>
@@ -8081,7 +8117,7 @@ A fault disposes the editable stores and disables their handles.
 <p>Each target advertises supported numeric families, layouts, foreign capabilities and resource/async features. A Wasm numeric control does not imply Wasm support for all Core profiles. Unsupported target features are diagnosed before native emission. Implementation limits are documented, deterministic and distinct from language arithmetic semantics.</p>
 <h4 id="build-an-executable-with-fixed-inputs">Build an executable with fixed inputs</h4>
 <p><a id="s-build-001"></a>
-<strong>S-BUILD-001 - Size optimization for standalone builds.</strong> <code>./surface/vive build</code> binds scalar inputs at build time. For a framed procedure, the generated <code>main</code> preserves its protocol grants and whether its result is live on each exit. The resulting executable emits Core observation JSON with raw word payloads. Use <a href="#s-tool-001"><code>run</code></a> for Surface JSON or <a href="#s-build-002"><code>build-lib</code></a> for arguments supplied at each call.</p>
+<strong>S-BUILD-001 - Size optimization for standalone builds.</strong> <code>./surface/vive build</code> binds scalar inputs at build time. A framed scalar entry has raw word slots and one initially vacant result. Bind the resolved live inputs in declaration order. The result can occur anywhere and may get its type from an exit. The generated <code>main</code> preserves its protocol grants and whether its result is live on each exit. The resulting executable emits Core observation JSON with raw word payloads. Use <a href="#s-tool-001"><code>run</code></a> for Surface JSON or <a href="#s-build-002"><code>build-lib</code></a> for arguments supplied at each call.</p>
 <p><code>--opt s</code> selects <code>-Os</code> and removes unused sections at link time. Linux uses separate function and data sections with <code>--gc-sections</code>. macOS uses <code>-dead_strip</code>. The other optimization levels are <code>0</code> and <code>2</code> (default). All strategies MUST preserve the observation protocol and program outcomes. Unsupported flags must fail without silently switching strategies. The driver compiles and links to a temporary file beside the destination, sets executable permissions and renames it into place. A compiler or linker failure preserves any existing target's bytes and permissions. <a href="../../core/Vive/Surface/Driver/Native.lean">Native build driver</a> · <a href="../tests/build/size/README.md">Size and publication cases</a></p>
 <h4 id="package-callable-entries-for-linux">Package callable entries for Linux</h4>
 <p><a id="s-build-002"></a>

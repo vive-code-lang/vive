@@ -43,13 +43,13 @@ theorem Loop.invoke (go : Loop g pol v m d) (ready : v.Valid data) (band : Bound
     Produces p pol (Machine.frame g.quick.proc (args v call data)) m (result v call lo hi data m) := by
   let call : Call := ⟨lo,hi,d⟩
   refine beginWorker g.quick_ (s := entry v data call Bank.empty) (n := 20) ?_ (by simp only [args,Window.childArgs,Window.args,Array.toList_append]; rfl)
-  refine At.write (g.quick_.site 0) 19 0 rfl ?_
-  refine At.write (g.quick_.site 1) 16 lo.toUInt64 rfl ?_
-  refine At.write (g.quick_.site 2) 17 hi.toUInt64 rfl ?_
-  refine At.write (g.quick_.site 3) 18 d.toUInt64 rfl ?_
-  refine At.write (g.quick_.site 4) 10 lo.toUInt64 rfl ?_
-  refine At.write (g.quick_.site 5) 11 hi.toUInt64 rfl ?_
-  refine At.write (g.quick_.site 6) 12 d.toUInt64 rfl ?_
+  refine At.set (g.quick_.site 0) 0 rfl ?_
+  refine At.set (g.quick_.site 1) lo.toUInt64 rfl ?_
+  refine At.set (g.quick_.site 2) hi.toUInt64 rfl ?_
+  refine At.set (g.quick_.site 3) d.toUInt64 rfl ?_
+  refine At.set (g.quick_.site 4) lo.toUInt64 rfl ?_
+  refine At.set (g.quick_.site 5) hi.toUInt64 rfl ?_
+  refine At.set (g.quick_.site 6) d.toUInt64 rfl ?_
   exact At.rebase (go call lo hi data ready band safe) rfl
 
 include go in
@@ -107,7 +107,7 @@ private theorem leftFirstTail (ready : v.Valid t) (initial : ResultRange v.order
   have mid := s.middle
   have high := s.stop
   have band : Bounds v r hi := ⟨by omega,by omega⟩
-  refine At.write (g.quick_.site 17) 10 r.toUInt64 rfl ?_
+  refine At.set (g.quick_.site 17) r.toUInt64 rfl ?_
   refine At.jump (g.quick_.site 18) ?_
   apply At.weaken (At.rebase (resume (l := l) (r := r) go ready band safe) rfl)
   rintro ok out u ⟨ys,mem_,same,live,allow,done⟩
@@ -142,7 +142,7 @@ private theorem rightFirstTail (ready : v.Valid t) (initial : ResultRange v.orde
   have mid := s.middle
   have high := s.stop
   have band : Bounds v lo l := ⟨by omega,by omega⟩
-  refine At.write (g.quick_.site 21) 11 l.toUInt64 rfl ?_
+  refine At.set (g.quick_.site 21) l.toUInt64 rfl ?_
   apply At.weaken (At.rebase (resume (l := l) (r := r) go ready band safe) rfl)
   rintro ok out u ⟨ys,mem_,same,live,allow,done⟩
   exact ⟨ys,mem_,same,live,allow,s.rightFirst initial done⟩
@@ -176,8 +176,8 @@ theorem choose (ready : v.Valid data) (safe : lo+1 < UInt64.size) (b : Bank) :
   have low := s.start
   have mid := s.middle
   have high := s.stop
-  refine At.compute (g.quick_.site 12) 14 (Library.word_sub low) rfl ?_
-  refine At.compute (g.quick_.site 13) 15 (Library.word_sub high) rfl ?_
+  refine At.bin (g.quick_.site 12) (Library.word_sub low) rfl ?_
+  refine At.bin (g.quick_.site 13) (Library.word_sub high) rfl ?_
   refine At.lt (g.quick_.site 14) (i := l-lo) (j := hi-r) (by omega) (by omega) rfl rfl ?_ ?_
   · intro h
     exact leftFirst go s valid ready safe (by omega) b
@@ -209,7 +209,7 @@ include a in
 private theorem start (ready : v.Valid data) (band : Bounds v lo hi) (safe : lo+1 < UInt64.size)
     (budget : ∀ b, lo < hi → PC g pol 9 m (state v data c d lo hi b) (result v c lo hi data m)) (b : Bank) :
     PC g pol 7 m (state v data c d lo hi b) (result v c lo hi data m) := by
-  refine At.compute (g.quick_.site 7) 13 (Library.word_sub band.order) rfl ?_
+  refine At.bin (g.quick_.site 7) (Library.word_sub band.order) rfl ?_
   have bound := v.sized
   have hi_ := band.limit
   obtain ⟨fuel,ran⟩ := Credit.threshold (pol := pol) (m := m) (i := hi-lo) g.engine.tuning (by omega)
@@ -241,7 +241,7 @@ theorem loop (limit : d < UInt64.size) : Loop g pol v m d := by
       rw [UInt64.toNat_ofNat_of_lt' limit] at e
       contradiction
     · intro _
-      refine At.compute (g.quick_.site 10) 12 (dec d) rfl ?_
+      refine At.bin (g.quick_.site 10) (dec d) rfl ?_
       exact At.rebase (divide g a (ih (by omega)) ready band nonempty safe) rfl
 
 include a in

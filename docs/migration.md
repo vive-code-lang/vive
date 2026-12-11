@@ -87,6 +87,15 @@ For two destinations named `view` and `x`, write `view, x := pair()?`.
 For two ordinary locals with the same initial value, write
 `let view x:T = value`.
 
+### Separate a destination named `edit` or `move`
+
+After `let saved:word`, the call `invoke pair n edit saved ?`
+can read `edit saved` as one argument if `edit` is a fresh name.
+To pass two destinations, use `invoke pair(n, edit, saved)?`
+or declare both names first. The same rule applies to `move`.
+To pass two owners, repeat the mode, as in
+`if try choose move first move second key`.
+
 ### Keep nominal types when adopting built-in names
 
 Braced value modules accept `word`, `bool`, the signed and unsigned
@@ -177,9 +186,11 @@ and both modules provide the procedure, the short call is ambiguous.
 Use `import alpha as a` and call `a.value(x)?` to select that
 module. For a type shared by two imports, use `a.Cell` or define
 `private type Cell = a.Cell`. A qualifier stays in the file
-that declares it. In a package, a typed import and a plain file
-can also expose the same short name. Qualify the typed call. Use
-the same qualifier for constructors such as `a.Cell(x)`.
+that declares it. In a package, a public procedure in **another
+file of your own module** takes precedence over an open file import.
+If both define `value`, check what `value(x)?` calls. To keep the
+imported procedure, add `import disk as d` in the calling file and
+write `d.value(x)?`. Use the same qualifier for `d.Cell(x)`.
 
 An import alias must be one identifier. After `import util.steps as steps`,
 call `steps.next(x)?`. Replace numeric or dotted aliases at each use.
@@ -415,6 +426,8 @@ and the [numeric control](numeric-control.md) for build options.
 
 `./vive run FILE NAME` accepts `hex:0123` for a byte view and `span:10,20`
 for a read-only word span. Pass live inputs in declaration order.
+You can use `main` as the name of a procedure with borrowed inputs
+or a floating result. A closed service `main` still reports `rows`.
 For Boolean inputs use `true` or `false`. Boolean procedure results
 are 1 or 0, just as in C. One result keeps its scalar format. Zero or several results form an
 array. On refusal `result` is null. Earlier byte edits are still visible

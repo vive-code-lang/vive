@@ -95,6 +95,15 @@ def exercise(work):
     relocated, release = sdk_package(work)
     package = work / "packet"
     shutil.copytree(FIXTURES / "packages/mixed", package)
+    # An editor can launch the wheel without activating its Python environment.
+    policy = package / "policy.vive"
+    original = policy.read_text()
+    policy.write_text(original.replace("value != 0", "??test"))
+    query = [sys.executable, "-I", "-m", "vive", "holes", policy, "--project", package,
+             "--fill", "test", "value != 0"]
+    checked = json.loads(subprocess.check_output(query, env=dict(os.environ, PATH="")))
+    assert checked["admitted"] and checked["edits"][0]["newText"] == "value != 0"
+    policy.write_text(original)
     call = [sys.executable, "-I", "-m", "vive", "surface", "run", package, "--cache", work / "cache",
             "--entry", "packet.valid", "--inputs", "hex:01000000", "0"]
     env = dict(os.environ, VIVE_PACKAGE_CORE=str(work / "missing compiler"))

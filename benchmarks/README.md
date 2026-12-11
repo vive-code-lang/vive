@@ -69,7 +69,9 @@ To compare compiler and library changes together, add `--compiler-stdlib` when p
 ./benchmarks/bench check 'crc32-*' --compiler-stdlib --before /path/to/old/bin/python --after /path/to/new/bin/python --out "$bench_dir/paired"
 ```
 
-The default screen uses eight blocks and targets 1 ms for the fastest implementation in each sample. Increase `--blocks` or `--sample-ms` when variation obscures the effect. On Linux, `--cpu` selects a logical CPU. To compare two hosts, copy the directory from `prepare` and compile it on each host with `--prepared`. Use `--built` for repeats with the same local products. Regenerate the portable inputs after changing a compiler, source or fixture. Recompile when changing native tools or flags. [Build stages](build.py)
+The default screen uses eight blocks and targets 1 ms for the fastest implementation in each sample. Increase `--blocks` or `--sample-ms` when variation obscures the effect. On Linux, `--cpu` selects a logical CPU. To compare two hosts, copy the directory from `prepare` and compile it on each host with `--prepared`. Use `--built` for repeats with the same local products. Regenerate the portable inputs after changing a compiler, source or fixture. Recompile when changing native tools or flags.
+
+Use `--jobs N` to set build parallelism. [Preparation](build.py) exports kernels in parallel. The [native build](native_build.py) compiles independent objects in parallel even for a single kernel, then links the driver and libraries. All build jobs finish before sampling starts.
 
 ## Check and diagnose
 

@@ -22,7 +22,7 @@ Read `profiles[].plan.offers` for the requested worker.
 | `laneOutput.offset`, `width` and `scale` | The first touched byte is 1 and the last is 5, so the writes span five bytes including the gap. Successive records start eight bytes apart. |
 | `guards` | The call needs all eight bytes of each window, including byte 7. The grouped path tests that the windows fit and that every lane can commit. If a test fails, scalar execution resumes at the original loop header for the uncommitted group. |
 
-Two [regression inputs](../tests/integration/typed_lanes/maps.py) show why the write order and window size both matter. For source bytes `1..33` and `reject = 19`, records 1–18 complete. Record 19 contains `00 13` at offsets 4–5 and still has its original byte at offset 1. With a 167-byte destination and no matching marker, 20 records fit. The last seven bytes could hold both fields, but the call refuses before writing either field because the window is short.
+Two [regression inputs](../tests/integration/typed_lanes/map_windows.py) show why the write order and window size both matter. For source bytes `1..33` and `reject = 19`, records 1–18 complete. Record 19 contains `00 13` at offsets 4–5 and still has its original byte at offset 1. With a 167-byte destination and no matching marker, 20 records fit. The last seven bytes could hold both fields, but the call refuses before writing either field because the window is short.
 
 ## From a checked graph to a schedule
 
@@ -163,6 +163,13 @@ The borrow must refer to the original slice and ordinal at that
 instruction. A short input or destination takes the checked loop,
 which writes each complete difference before the first refused access.
 [Source](../tests/integration/ordered_loops/transfers.vive) · [Cases](../tests/integration/ordered_loops.py)
+
+From the repository root, run `./dev check loops --test core/tests/integration/ordered_loops.py`.
+The test replays the same copies, fills, appends, counted reads and strided
+operations in Reference and C. It checks partial writes on refusal and
+guards the native buffers. Additional native calls exercise typed slices
+such as `signed_zip`, a destination followed by a source, and multiple
+writable views.
 
 ### Fixed scalar arrays
 
@@ -595,7 +602,7 @@ source order. If the read layouts differ, the caller can pick the
 loop once and check the span required by that arm.
 
 With just 67 bytes for 17 four-byte reads, the caller falls back to
-the checked loop. It [writes 16 words before refusing](../tests/integration/typed_lanes/maps.py).
+the checked loop. It [writes 16 words before refusing](../tests/integration/typed_lanes/map_masks.py).
 `alternating_width` changes the flag after each write, so it tests
 the flag on each iteration.
 
@@ -1235,7 +1242,7 @@ most negative integer and when another output is already live.
 For a 64-bit input, rounding first to binary64 can change the binary32
 result. The [runtime](../runtime/ieee_lanes.h) uses a direct packed
 conversion where available and a scalar conversion for wide values
-elsewhere. [Boundary cases](../tests/integration/typed_lanes/maps.py)
+elsewhere. [Boundary cases](../tests/integration/typed_lanes/map_arithmetic.py)
 
 For an unsigned 16-bit value, `min(x ((0 -% x) & 65535))` computes
 the magnitude of the signed interpretation. The native loop uses this
@@ -2020,7 +2027,7 @@ Every skipped add is +0 + +0 under the admitted floating-point controls.
 A negative zero or any NaN enters the ordered updates, and a scalar
 replay starts from the original index and seeds.
 [Zero-prefix proof](../Vive/Core/Optimize/Loops/StreamFoldProof.lean),
-[seeded cases](../tests/integration/typed_lanes/maps.py)
+[seeded cases](../tests/integration/typed_lanes/map_arithmetic.py)
 
 Each stream may start at its own constant byte offset, including
 overlapping windows of one input. The largest offset in each view and
@@ -2060,7 +2067,7 @@ can preserve observable payloads.
 [lane order](../Vive/Core/Optimize/Loops/StreamFoldProof.lean),
 [masked NaN proof](../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean),
 [register groups](../Vive/Core/Native/RepeatedLanes.lean),
-[reversed and short rows](../tests/integration/typed_lanes/maps.py)
+[reversed and short rows](../tests/integration/typed_lanes/map_arithmetic.py)
 
 ## What additional loop structure buys
 
@@ -2090,7 +2097,7 @@ From `core/`, check the selection and the observable behavior separately. The fi
 
 ```sh
 python3 tests/integration/loop_report.py
-python3 tests/integration/typed_lanes/maps.py
+python3 tests/integration/typed_lanes/map_windows.py
 ```
 
 When adding an offer kind, give it a public spelling and register it in
@@ -2101,6 +2108,17 @@ with the label, guards and lane outputs. The
 [text and JSON renderers](../Vive/Core/Optimize/Loops/Report.lean)
 combine that description with the selection and the region facts.
 
-For a new schedule, update its [report case](../tests/integration/loop_report.py). Add an input to the [map](../tests/integration/typed_lanes/maps.py), [word](../tests/integration/typed_lanes/words.py) or [Sobel](../tests/integration/typed_lanes/sobel.py) client where resuming at the wrong iteration would change a result or a byte in memory. From the repository root, `./dev check loops --test core/tests/integration/typed_lanes/check.py` runs all three. Select a single client by replacing `check.py` with its filename. Use the [optimizer workflow](../tools/optimizer.md) to isolate a pass, compare emitted C or reduce a failure.
+For a new schedule, update its [report case](../tests/integration/loop_report.py). Choose an input where resuming at the wrong iteration would change a result or a byte in memory. Add it to the [word](../tests/integration/typed_lanes/words.py), [Sobel](../tests/integration/typed_lanes/sobel.py) or appropriate map client below.
+
+From the repository root, `./dev check loops --test core/tests/integration/typed_lanes/check.py` runs all six clients. Replace `check.py` with [`maps.py`](../tests/integration/typed_lanes/maps.py) for all four map clients or with a single filename to check just that behavior.
+
+| Behavior | Map client |
+| --- | --- |
+| Ordered reductions, counts and numeric conversions | [map_arithmetic.py](../tests/integration/typed_lanes/map_arithmetic.py) |
+| Floating-point flags, table lookups and loan overlap | [map_effects.py](../tests/integration/typed_lanes/map_effects.py) |
+| Predicates, masks and conditional writes | [map_masks.py](../tests/integration/typed_lanes/map_masks.py) |
+| Cell windows, record stores and planar rows | [map_windows.py](../tests/integration/typed_lanes/map_windows.py) |
+
+Use the [optimizer workflow](../tools/optimizer.md) to isolate a pass, compare emitted C or reduce a failure.
 
 Measure the cost that matters to the change. The [range-planning harness](../../benchmarks/studies/core/range_planning/README.md) separates discovery, analysis, selection, rendering and complete Core export. Clang or rustc compilation has its own clock. The [native suite](../../benchmarks/README.md) measures execution of generated code. For original measurements and controls, see [loop unification](../../benchmarks/results/2026-11-03-unified-loops/README.md) and [typed maps and transfers](../../benchmarks/results/2026-11-03-typed-loop-bodies/README.md).

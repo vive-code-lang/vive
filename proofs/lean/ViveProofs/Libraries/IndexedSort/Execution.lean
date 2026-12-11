@@ -197,6 +197,21 @@ theorem At.drop (site : q.code[pc]? = some (.step (.drop i) yes no)) (r : UInt64
   apply clear site i _ next
   simp [runOp,value,erase,-Array.set!_eq_setIfInBounds,release,bind,Except.bind,pure,Except.pure]
 
+theorem At.set (site : q.code[pc]? = some (.step (.set dst arg) yes no))
+    (v : UInt64) (read : readArg (packed n s) arg = .ok v)
+    (next : At p pol q n yes m (s.put dst v) P) : At p pol q n pc m s P := by
+  refine write site dst v ?_ next
+  simp [runOp,read,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
+
+theorem At.bin (site : q.code[pc]? = some (.step (.bin fn dst a b) yes no)) (result : x = y)
+    (read : (do return fn.eval (← readArg (packed n s) a) (← readArg (packed n s) b)) = .ok x)
+    (next : At p pol q n yes m (s.put dst y) P) : At p pol q n pc m s P := by
+  obtain ⟨_,left,more⟩ := Result.bind_ok read
+  obtain ⟨_,right,value⟩ := Result.bind_ok more
+  cases value
+  refine write site dst y ?_ next
+  simp [runOp,left,right,result,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
+
 theorem At.compute (site : q.code[pc]? = some (.step op yes no)) (i : Nat) (calc_ : x = y)
     (effect : runOp pol (packed n s) m op = .ok ⟨true,packed n (s.put i x),m⟩)
     (next : At p pol q n yes m (s.put i y) P) : At p pol q n pc m s P := by

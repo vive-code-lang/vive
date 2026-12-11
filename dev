@@ -31,7 +31,7 @@ def named_roots():
             continue
         config = tomllib.loads(manifest.read_text())
         for target in config['lean_lib'] + config['lean_exe']:
-            base = project / target.get('srcDir', '')
+            base = (project / target.get('srcDir', '')).resolve()
             roots = target.get('roots', [target.get('root', target['name'])])
             for name in roots + target.get('globs', []):
                 if name.endswith(('.*', '.+')):
@@ -206,6 +206,10 @@ def check_surface(args, run, env, lake, python):
         return
 
     targets = ['surfaceCompiler'] if unit else TOOLS
+    collections = {'component.test_std_deque', 'component.test_std_hashmap',
+                   'component.test_std_vector', 'component.test_std_vector_bool_queries'}
+    if not selection or any('.'.join(name.split('.')[:2]) in collections for name in selection):
+        targets = [*targets, 'collectionCases']
     run([lake, 'build', *targets], CORE)
     env['PYTHONPATH'] += os.pathsep + str(SURFACE_TESTS)
     if not selection:

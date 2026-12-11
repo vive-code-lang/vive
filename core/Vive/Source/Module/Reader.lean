@@ -10,11 +10,12 @@ namespace Vive.Source
 
 private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : FrameInterface := {}) :
     Except String (Module × Surface.Frame.Callables) := do
-  let env := imports.includeProvider (← FrameInterface.ofModule p.unit)
+  let unit := p.unit.bindCounts imports.calls.nominals
+  let env := imports.includeProvider (← FrameInterface.ofModule unit)
   let calls := env.calls.indexProviders
   let mut declarations := #[]
   let mut helpers : Surface.GeneratedHelpers := {}
-  for d in p.unit.declarations do
+  for d in unit.declarations do
     let body? := p.body? d
     let group ← match body? with
       | none =>
@@ -101,7 +102,7 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option (String
       let (m,calls) ← lowerFrame frame path (files.frameImports.getD path {})
       pure (m,some calls)
     | none => do
-      let m ← if let some linked := files.surfaceModules[path]? then pure linked.unit
+      let m ← if let some linked := files.surfaceModules[path]? then pure (files.valueUnit path linked.unit)
         else if let some imports := files.frameImports[path]? then
           parseCore text (some path) imports files.preparedFrames[path]?
         else parse text (some path)

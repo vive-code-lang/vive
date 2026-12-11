@@ -34,13 +34,14 @@ def elementClose? (ts : Array Token) (i : Nat) : Option String := do
   guard (head == "." || Template.adjacent ts (i-2) && (Identifier.valid head || privateName head || head == ">"))
   return ")"
 
-/-- A logical code qualifier can be two colon tokens or one deferred
-    relative selector. A range delimiter is a single `..` token. -/
+/-- Fields and qualified members follow their selector. A bare label
+    precedes a single colon. A range or code qualifier stays intact. -/
 def memberSite (ts : Array Token) (i : Nat) :=
-  i > 0 && match ts[i-1]!.text with
+  let after := i > 0 && match ts[i-1]!.text with
     | "." | "::" => true
     | ":" => i > 1 && ts[i-2]!.text == ":"
     | _ => false
+  after || (ts[i+1]?.any (·.text == ":") && !ts[i+2]?.any (·.text == ":"))
 
 /-- Bare member positions accept symbolic aliases. Explicit interpolation
     also admits numeric bindings inside a generated spelling. -/
