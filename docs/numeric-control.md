@@ -11,7 +11,7 @@ Start at the repository root. Checking a file and inspecting its API use the Pyt
 ./vive numeric run examples/domains/kernel.vive --input 10
 ```
 
-`check` returns JSON with `"ok": true` and the inferred contracts. `run` compiles a shared library, loads it, and calls `kernel(10)`. Look for `"result": 285`, the sum of the squares from 0 through 9. The `artifact` field points to the library in `experiments/out/`. Use `--entry NAME` to call another function with one integer parameter and an integer result. In a file that declares domains, the entry must be public.
+`check` returns JSON with `"ok": true` and the inferred contracts. `run` reads the source once, checks the entry and input, then compiles that program into a shared library and calls `kernel(10)`. Look for `"result": 285`, the sum of the squares from 0 through 9. The `artifact` field points to the library in `experiments/out/`. Use `--entry NAME` to call another function with one integer parameter and an integer result. In a file that declares domains, the entry must be public.
 
 ## Read the inferred contracts
 

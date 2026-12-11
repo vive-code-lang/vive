@@ -87,8 +87,10 @@ def main():
             js="const fs=require('fs');WebAssembly.instantiate(fs.readFileSync(process.argv[1])).then(({instance})=>{try{instance.exports.bl_fn_kernel(1n);process.exitCode=1;}catch(e){if(!(e instanceof WebAssembly.RuntimeError))throw e;}});"
             subprocess.run(['node','-e',js,str(artifact)],check=True,capture_output=True,timeout=10)
             successful.append('wasm-'+profile+':'+name)
-        file=out/'short-circuit.vive';file.write_text('pub fn kernel(n:i64)->i64 {if false && n/0==0 {return 9;}return 7;}')
-        result=subprocess.check_output([str(ROOT/'vive'),'numeric','run',str(file),'--profile',profile],text=True)
+        # The pipe supplies one snapshot for entry validation and native compilation.
+        result = subprocess.check_output(
+            [str(ROOT/'vive'), 'numeric', 'run', '/dev/stdin', '--profile', profile],
+            input='pub fn kernel(n:i64)->i64 {if false && n/0==0 {return 9;}return 7;}', text=True)
         assert json.loads(result)['result']==7
         successful.append(profile+':short-circuit')
         ordered=out/'left-to-right.vive';ordered.write_text('fn fail()->i64{return 1/0;} fn spin()->i64{while true {} return 0;} pub fn kernel(n:i64)->i64{return fail()+spin();}')

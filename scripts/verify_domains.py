@@ -12,7 +12,7 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'experiments'))
-from compiler import build,compile_source
+from compiler import build_program, compile_source
 
 
 def quotient(a,b):return (abs(a)//abs(b))*(-1 if (a<0)!=(b<0) else 1)
@@ -56,12 +56,14 @@ pub fn boundary(n:Small)->bool{return n<100;}
     values=[-(1<<63),-(1<<63)+1,-1,0,1,(1<<63)-2,(1<<63)-1]
     counters=[dict(function='merge',arguments=[a,b],expected=((a+b+(1<<63))%(1<<64))-(1<<63),trap=False) for a in values for b in values]
     fixtures=[('operations',operations,cases),('kernel',ROOT/'examples/domains/kernel.vive',kernels),('channel',ROOT/'examples/domains/channel.vive',channels),('counter',ROOT/'examples/domains/counter.vive',counters)]
+    programs = {name: compile_source(path.read_text()) for name, path, _ in fixtures}
     artifacts=[];native_checks=0;native_traps=0;wasm_checks=0
     for profile in ['dev','size','speed']:
         for name,path,rows in fixtures:
-            manifest=compile_source(path.read_text()).manifest
+            program = programs[name]
+            manifest = program.manifest
             types={f['name']:f['result'] for f in manifest['functions']}
-            native=build(path,'native',profile,out/f'{name}-{profile}.so')
+            native = build_program(program, 'native', profile, out/f'{name}-{profile}.so')
             library=ctypes.CDLL(str(Path(native['artifact']).resolve()))
             for function in manifest['functions']:
                 if function['public']:continue
@@ -84,8 +86,8 @@ pub fn boundary(n:Small)->bool{return n<100;}
                     native_traps+=1
                 else:
                     actual=fn(*row['arguments']);assert actual==row['expected'],(name,profile,row,actual);native_checks+=1
-            wasm=build(path,'wasm',profile,out/f'{name}-{profile}.wasm')
-            data=out/f'{name}-{profile}.json';data.write_text(json.dumps(rows))
+            wasm = build_program(program, 'wasm', profile, out/f'{name}-{profile}.wasm')
+            data=out/f'{name}-{profile}.json'
             js='''const fs=require('fs');(async()=>{const {instance}=await WebAssembly.instantiate(fs.readFileSync(process.argv[1]));const rows=JSON.parse(fs.readFileSync(process.argv[2]));for(const r of rows){let trapped=false,actual;try{actual=instance.exports['bl_fn_'+r.function](...r.arguments.map(x=>BigInt(x)))}catch(e){if(!(e instanceof WebAssembly.RuntimeError))throw e;trapped=true}if(trapped!==r.trap)throw Error('wrong trap '+JSON.stringify(r));if(!trapped&&String(actual)!==String(typeof r.expected==='boolean'?Number(r.expected):r.expected))throw Error('wrong result '+JSON.stringify(r)+' '+actual)}const roots=Object.keys(instance.exports).filter(k=>typeof instance.exports[k]==='function').sort();if(JSON.stringify(roots)!==JSON.stringify(JSON.parse(process.argv[3]).sort()))throw Error('private export leak '+roots)})().catch(e=>{console.error(e);process.exit(1)});'''
             # JSON numbers lose signed-64 boundaries; encode all integer payloads as decimal strings.
             serialized=[dict(r,arguments=[str(a) for a in r['arguments']],expected=str(r['expected']) if type(r['expected']) is int else r['expected']) for r in rows]
