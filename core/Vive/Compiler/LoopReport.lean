@@ -279,10 +279,6 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
   | .lap (.structured _) | .counterCycle _ => return recipe (Report.name o.kind) (some [])
   | _ => return recipe (Report.name o.kind) none
 
-private def factLookup (w : Optimizer.Procedure) : Nat → Facts w.proc :=
-  let table := Std.HashMap.ofList (w.loops.info.regions.toList.zip w.loops.facts.toList |>.map fun (r,f) => (r.header,f))
-  fun header => table[header]!
-
 private def accessFacts (w : Optimizer.Procedure) : JsonOutput.Value :=
   let sites := (w.loops.info.cyclicPCs.toList ++ w.loops.entryBounds.toList).eraseDups.mergeSort (· < ·)
   encode (sites.filterMap fun pc => do
@@ -329,7 +325,7 @@ private def profileJSON (v : View) (source : Option String) : JsonOutput.Value :
     ("baseAccessFacts",accessFacts v.worker), ("storageFacts",storageFacts v.worker),
     ("affineAssessments",Report.affineJSON v.worker.loops.affineAssessments.get),
     ("plan", Report.json v.worker.proc v.worker.loops.info
-      (factLookup v.worker) v.selection (describe v))]
+      v.worker.loops.facts v.selection (describe v))]
 
 /-- Inspect the selected frames of one lowered package unit. -/
 def packageProfiles (plan : Native.SelectedWorkers) : List JsonOutput.Value :=
@@ -377,7 +373,7 @@ def runChecked (program : Checked) (r : Request) (options : Optimizer.Options :=
       write s!"C export {r.root}, {Report.name r.goal}"
       for v in rows do
         let origin := ((source v.worker.proc.decl.name).map ProcInstance.spelling).getD v.worker.proc.decl.name
-        write s!"[{v.profile}, {origin}] {Report.text v.worker.proc v.worker.loops.info (factLookup v.worker) v.selection (describe v)}"
+        write s!"[{v.profile}, {origin}] {Report.text v.worker.proc v.worker.loops.info v.worker.loops.facts v.selection (describe v)}"
         if let some reason := v.arithmetic.report? then
           let status := if v.arithmetic.plan?.isSome then "eligible" else "declined"
           let sites := v.arithmetic.sites
