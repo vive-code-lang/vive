@@ -322,7 +322,7 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
         callFree path text line names
         continue
     if caller && words.head? == some "locals" then
-      let frame ← Signature.parse (Signature.words (localTypes (words.drop 1)) ["="] ["="])
+      let frame ← Signature.parse (Signature.words (sharedTypes (words.drop 1)) ["="] ["="])
       known ← seed path text line frame known
     let some occurrence := tokens.find? (fun t =>
       (byName[Frame.symbolText t]?.map active.contains).getD false) | continue

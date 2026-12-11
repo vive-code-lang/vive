@@ -1110,7 +1110,7 @@ in effect before the instance. [Source examples](../../core/tests/integration/so
 
 Logical procedures use checked word arithmetic by default. A file can select `arithmetic wrapping` or `arithmetic checked` for subsequent logical procedure bodies. The setting applies to unary minus, addition, subtraction, multiplication and shifts, including compound assignments. Wrapping operations use unsigned 64-bit results modulo 2⁶⁴ and take the shift count modulo 64. The explicit wrapping operator forms retain their meaning in either setting. Division by zero, byte bounds, call outcomes and ownership keep their existing checking rules. An imported procedure follows the setting in its own source file.
 
-A logical compound assignment applies a numeric operator to a writable place, including a field, an indexed element or a field of an element. It evaluates the indices once from left to right, reads the selected value, evaluates the right operand, then writes the result at the saved indices under the ordinary type and arithmetic rules. A refused read skips the right operand. Refusal preserves earlier effects and does not publish the replacement. Whitespace calls begin with a named operation and separate operands. In a static body, `invoke {op} {value} out ?` substitutes the target and operand before call resolution. [Update grammar](../../proofs/lean/ViveProofs/Parser/Layout/Emission/Update.lean)
+An indented or braced logical procedure can update a writable local, field, indexed element or field of an element with a numeric operator. For example, `total *= scale + 1;` in a braced procedure multiplies `total` by the entire sum. It evaluates the indices once from left to right, reads the selected value, evaluates the right operand, then writes the result at the saved indices under the ordinary type and arithmetic rules. A refused read skips the right operand. Refusal preserves earlier effects and does not publish the replacement. Whitespace calls begin with a named operation and separate operands. In a static body, `invoke {op} {value} out ?` substitutes the target and operand before call resolution. [Update grammar](../../proofs/lean/ViveProofs/Parser/Layout/Emission/Update.lean)
 
 The statements `place++` and `place--` apply the compound assignment
 `place += 1` and `place -= 1`, respectively. The two signs are adjacent.
@@ -1276,7 +1276,7 @@ base count` expands as `struct Span tag:u8 base count:word`. An explicit
 annotation supplies the type of its whole group. Named defaults in
 `signature:` and `places name:T` apply to procedures only.
 
-A place record can share an explicit type across consecutive fields. In `record Address repr C base count next:word tag:u8`, the first three fields are words in the order written. The same form works in resource declarations. It uses no place defaults and preserves constructor arguments and native layout. In a braced frame declaration, write `base count next:word;` as one group. Every semicolon ends a typed group. Leading `read` and `order` markers apply to every field in that group. A readable field of an imported private type is also readable through an indexed element. Such a projection preserves the declared type arguments and grants no right to write, construct or unpack the record. After the first bare field name, a marker or layout keyword such as `read` or `paired` names another field in the group. At the start of a group, annotate such a field directly. A field named `derive` always needs its own annotation. Value records and variant payloads keep their existing syntax. [Core field names and grouping](../../core/spec/SPEC.md#records-and-recursive-storage)
+A place record can share an explicit type across consecutive fields. In `record Address repr C base count next:word tag:u8`, the first three fields are words in the order written. The same form works in resource declarations. It uses no place defaults and preserves constructor arguments and native layout. In a braced frame declaration, write `base count next:word;` as one group. Every semicolon ends a typed group. Leading `read` and `order` markers apply to every field in that group. A readable field of an imported private type is also readable through an indexed element. Such a projection preserves the declared type arguments and grants no right to write, construct or unpack the record. After the first bare field name, a marker or layout keyword such as `read` or `paired` names another field in the group. At the start of a group, annotate such a field directly. A field named `derive` always needs its own annotation. [Core field names and grouping](../../core/spec/SPEC.md#records-and-recursive-storage)
 
 In an indented logical `struct` or its single-line form, `..Fields:u8` declares a group of byte fields at that position. Name an earlier or imported static table or code family and supply the type. The labels come from the first table column or the family’s member names, in declaration order. The collection must be unambiguous and each label must be a valid field name. Ordinary field markers, scope and uniqueness rules apply. Reordering the labels changes both the positional constructor and the native layout. [Pixel encoder](../../core/examples/byte_pixels.vive)
 
@@ -1416,6 +1416,8 @@ and occupancy rules apply on each exit.
 A storage place exposes its element count as `.len`. Growable buffers and sparse slots also expose `.capacity` in elements. The receiver's checked type chooses the operation. A type alias such as `type Backing<T> = slots<T>` therefore has both properties. A record with fields named `len` or `capacity` reads its declared fields. After moving `b.left.spare`, the disjoint fields `b.left.len` and `b.left.capacity` remain available. A mutable slice child reports its own window length. The same property expression applies to a borrowed buffer or sparse store and to a store opened from a record. A nested selection such as `drain.entries.cells.len` measures the resident store. An expression such as `&entry.state.key` borrows the original key. Inside `with edit`, a nested path starts at the opened field. Core checks visibility and loan origin for the entire path.
 
 `pack(tree, ..)` and `unpack(tree, ..)` use the record's field names as the local places in declaration order. Explicit operands before and after the range supply their corresponding places. When unpacking a local record or an open record from a direct import, a fresh destination acquires its field’s type. A provider can export an alias of an open record declared earlier in that provider. An existing destination retains its place, including a declared borrow origin.
+
+A named variant payload can share a type within a case. In `variant Offset<T> = Reset | Shift first last:T`, the two `Shift` fields have type `T`. The type never crosses a case boundary. A braced declaration uses `Shift(first last:T)`. Each comma ends a group. A type on its own still names one anonymous field by its position after expansion. For example, `Shift(first last:T, word)` names `first`, `last` and `field2` in order. The fields retain the same types, permissions and positions as when each is annotated separately. [Constructor and match example](../../core/tests/integration/typed_modules/offsets.vive)
 
 A record or variant constructor expression uses the same field order. With `Sample(17, .., 2)`, the explicit operands supply the first and last fields. The compiler looks up each intervening field by name in the current scope. In `Sample(17, ..row, 2)`, those field names come from the receiving `Sample` and their values come from `row`. Write a scalar literal after the dots, as in `Sample(17, ..0, 2)`, to supply that literal to each intervening field. A constructor takes at most one range. The expanded operands keep their ordinary types, evaluation order and copy requirements. Write `move` explicitly for a field that transfers ownership. A literal range cannot repeat a call or other computation.
 
@@ -3097,7 +3099,9 @@ packed-field = CORE-NAME, ":", CORE-NAME, [ "[", INT, "]" ] ;
 struct-field = record-field | field-prefix, "..", CORE-NAME, ":", place-type, [ field-initializer ]
              | default-fields, field-initializer ;
 struct-fields = struct-field, { struct-field }, [ default-fields ] | default-fields ;
-place-case = CORE-NAME, [ "(", place-field, { ",", place-field }, ")" ] ;
+payload-fields = { CORE-NAME }, place-field ;
+payload-item = payload-fields | place-type ;
+place-case = CORE-NAME, [ "(", payload-item, { ",", payload-item }, ")" ] ;
 logical-type-decl = indented-interface | indented-impl | indented-dynamic | indented-variant | [ "private" ], [ "mobile" ], record-header,
                     ( { record-field }, [ permissions ], NEWLINE
                     | NEWLINE, INDENT, { record-field, { record-field }, NEWLINE },
@@ -3161,7 +3165,7 @@ logical-statement = braced-assignment | conditional-rule, ";" | logical-binding,
                   | "on", "fail", ( frame-block | frame-statement )
                   | logical-places, ";" | logical-opening, frame-block | indexed-edit, frame-block
                   | "retry", frame-block | logical-iteration, frame-block
-                  | ( frame-assignment | logical-unit-update | logical-call-update | member-writes ), ";" ;
+                  | ( frame-assignment | logical-update | logical-unit-update | logical-call-update | member-writes ), ";" ;
 
 place-arm = CORE-NAME, [ place-bindings ], "=>", frame-block ;
 indented-interface = ( "interface" | "dynamic" ), CORE-NAME, [ procedure-inputs ], NEWLINE, INDENT,
@@ -3173,7 +3177,7 @@ dynamic-cases = place-field, { ( "," | ";" ), place-field } ;
 indented-dynamic = [ "private" ], dynamic-header, NEWLINE,
                    [ INDENT, dynamic-cases, { NEWLINE, dynamic-cases }, [ "," | ";" ], NEWLINE, DEDENT ] ;
 indented-variant = [ "private" | "sealed" ], "variant", place-name, [ anchor ], "=",
-                   CORE-NAME, { place-field }, { "|", CORE-NAME, { place-field } }, [ permissions ], NEWLINE ;
+                   CORE-NAME, { payload-fields }, { "|", CORE-NAME, { payload-fields } }, [ permissions ], NEWLINE ;
 ```
 <!-- grammar:end -->
 
@@ -7604,7 +7608,7 @@ The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. T
 | [bfloat16](../../core/tests/integration/bfloat16/check.py) | [VC-001](#vc-001) |
 | [packed-words](../../core/tests/integration/typed_lanes/check.py) | [VC-001](#vc-001), [VC-015](#vc-015), [VC-016](#vc-016) |
 | [octet-loans](../../core/std/tests/byte_buffer/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-006](#vc-006) |
-| [typed-modules](../../core/tests/integration/typed_modules/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-007](#vc-007), [VC-012](#vc-012) |
+| [typed-modules](../../core/tests/integration/typed_modules/check.py) | [VC-001](#vc-001), [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-007](#vc-007), [VC-012](#vc-012) |
 | [typed-packages](../../core/tests/integration/typed_modules/packages.py) | [VC-003](#vc-003), [VC-005](#vc-005), [VC-012](#vc-012), [VC-015](#vc-015) |
 | [open-interfaces](../../core/tests/integration/open_interface/check.py) | [VC-005](#vc-005), [VC-012](#vc-012), [VC-013](#vc-013) |
 | [callables](../../core/tests/integration/callable/check.py) | [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-008](#vc-008), [VC-012](#vc-012) |

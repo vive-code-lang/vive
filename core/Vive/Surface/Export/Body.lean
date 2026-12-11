@@ -38,7 +38,7 @@ def leadingLocals (body : Array Line) (i : Nat) (names : List String) : List Str
   if h : i < body.size then
     match Source.statement body[i].words with
     | (none,"locals" :: xs) =>
-      let names := (localTypes (xs.filter (· != "-"))).reverseAux names
+      let names := (sharedTypes (xs.filter (· != "-"))).reverseAux names
       leadingLocals body (i+1) names
     | _ => (names.reverse,i)
   else (names.reverse,i)

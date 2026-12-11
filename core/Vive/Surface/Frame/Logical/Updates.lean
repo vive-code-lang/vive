@@ -9,6 +9,12 @@ import Vive.Surface.Frame.TypePolicy
     its source tokens so name resolution happens at the individual write. -/
 namespace Vive.Surface.Frame.Logical.Updates
 
+/-- A plain assignment can introduce a local. A compound update or a
+    projected name writes an existing place. -/
+def writesPlace (cursor : Cursor) (name next : String) : Bool :=
+  if next == "=" then cursor.fieldNames[name]?.any (·.projected)
+  else cursor.tokens[cursor.pos+2]?.any (·.text == "=") && Layout.Line.updates.contains next
+
 /-- Generated writes can prefix their right side with this single token.
     The source spelling `checked field` lexes as two identifiers. -/
 def checkedField := "checked field"

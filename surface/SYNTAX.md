@@ -404,6 +404,10 @@ a different name. Each access uses the original record, so a call can
 see and update the live fields even if it refuses. The declaration
 itself makes no copy and takes no loan. [Run both outcomes](../core/tests/integration/source_forms/live_fields.vive).
 
+Use `count += step` to add to a writable place. In a braced procedure,
+end the update with a semicolon. For example, [`bump`](../core/tests/integration/typed_modules/store.vive)
+uses `revision +%= 1;` to wrap an unsigned increment.
+
 Use `count++` to add one or `count--` to subtract one. Both are statements.
 For example, `slots[next(edit cursor)?].count++` calls `next` once and
 increments the selected field under the current arithmetic mode.
@@ -893,6 +897,14 @@ To share an existing reference, borrow it again. In the
 [task library](../core/std/tasks.vive), `peer := &view` gives a
 second worker a reference to the same destination arena. The first
 worker keeps `view`. Their caller waits for both workers to finish.
+
+A variant can share a type within a case. The
+[binary tree](../examples/benchmarks-game/binary-trees.vive) declares
+`private variant Node = Leaf | Branch left right:Box<Node>`.
+`Branch(move left, move right)` takes both boxes in that order.
+In a braced module, write `Branch(left right:Box<Node>)`. A comma
+ends a group, so `Shift(first last:word, word)` has two named fields
+and a third, anonymous word.
 
 A variant gives each case a zero-based ordinal. In the
 [queue example](../core/tests/integration/packages/queue/jobs.vive),
