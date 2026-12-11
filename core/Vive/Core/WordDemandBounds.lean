@@ -1,7 +1,6 @@
 import Vive.Core.WordDemand
 import Vive.Core.StoredWordBounds
 import Vive.Core.LowWordBounds
-import Vive.Core.FieldSlice
 import Vive.Core.CopyBytes.Access
 
 namespace Vive.Core.WordDemand
@@ -387,24 +386,9 @@ theorem step_of_reads {bounds : StoredWord.Plan p} {mask : Mask}
     have ra := project_read mask read
     rw [operand_on_visit bounds (need := .full) reach index (ok _ (by simp)) trivial] at ri
     rw [operand_on_visit bounds (need := .full) reach read (ok _ (by simp)) trivial] at ra
-    by_cases external : v.external
-    case neg =>
-      rw [RepeatedStores.refused_immutable get index read external] at run
-      cases run
-      exact ⟨_,RepeatedStores.refused_immutable (project_view mask get) ri ra external,rfl,rfl,project_twice ..⟩
-    by_cases inside : off.toNat + layout.bytes ≤ v.length ∧ x ≤ layout.maxValue
-    · rw [RepeatedStores.run_store_field get index read inside.1 inside.2 external] at run
-      cases run
-      exact ⟨_,RepeatedStores.run_store_field (project_view mask get) ri ra inside.1 inside.2 external,
-        rfl,rfl,project_twice ..⟩
-    · have bad : v.length < off.toNat + layout.bytes ∨ layout.maxValue < x := by
-        by_cases room : off.toNat + layout.bytes ≤ v.length
-        · exact Or.inr (UInt64.lt_iff_toNat_lt.mpr (Nat.lt_of_not_ge fun fit =>
-            inside ⟨room,UInt64.le_iff_toNat_le.mpr fit⟩))
-        · exact Or.inl (Nat.lt_of_not_ge room)
-      rw [FieldSlice.store_refusal get index read bad] at run
-      cases run
-      exact ⟨_,FieldSlice.store_refusal (project_view mask get) ri ra bad,rfl,rfl,project_twice ..⟩
+    rw [RepeatedStores.checked_store get index read] at run
+    cases run
+    exact ⟨_,RepeatedStores.checked_store (project_view mask get) ri ra,rfl,rfl,project_twice ..⟩
 
 theorem Certificate.step_on_visit (c : Certificate p bounds)
     (reach : Analysis.Visit (RawStep p policy) start pc s)

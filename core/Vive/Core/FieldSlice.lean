@@ -125,12 +125,4 @@ theorem load_region (get : readByteView slots src = .ok v) (atWord : readArg slo
     simp [runOp, get, atWord, inside, bind, Except.bind, pure, Except.pure]
   all_goals omega
 
-/-- Refusing an out-of-range or oversized store does not change the region. -/
-theorem store_refusal (get : readByteView slots dst = .ok v) (atWord : readArg slots idx = .ok off)
-    (source : readArg slots arg = .ok w)
-    (refused : v.length < off.toNat+l.bytes ∨ l.maxValue < w) :
-    runOp policy slots m (.byteStore dst idx arg l) = .ok ⟨false, slots, m⟩ := by
-  rcases refused with short | oversized <;>
-    simp [runOp, get, atWord, source, *, bind, Except.bind, pure, Except.pure]
-
 end Vive.Core.FieldSlice
