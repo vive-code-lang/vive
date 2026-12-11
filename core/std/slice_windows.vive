@@ -24,7 +24,7 @@ fn slice_windows_len<T> data edit iter -> n
   with edit iter as ..
     n = end - front
 
-private fn slice_windows_step<T> edit data edit iter, reverse -> view
+private fn slice_windows_step<T> edit data iter, reverse -> view
   with edit iter as ..
     guard front < end
     index = end - 1
