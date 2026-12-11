@@ -105,6 +105,8 @@ Completions try scalar literals, local values, field reads, moves, loans and sin
 
 Use `--fill` to try an expression of your own. While a hole remains, the checker infers value types with placeholders and suspends unfinished frame paths. Filling a path can expose an error at a later join or caller. Only a complete draft goes through ordinary admission.
 
+If a fragment repeats `..body` within one procedure, an unfilled frame marker in that body can produce a duplicate-label error. Supply `--fill NAME TEXT` to replace the marker before expansion and check the same text at every use.
+
 ## Requests for editor clients
 
 Each Vive request takes a `textDocument` with the open file's `uri` and current `version`. A stale version returns an error. Positions and ranges follow LSP's zero-based lines and UTF-16 character offsets. The server evaluates proposals against the open buffers, and the client decides when to apply returned edits.
