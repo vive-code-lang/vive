@@ -3874,6 +3874,13 @@ If you read it directly, use a lookup with a default, such as
 A borrowed slot still carries its origins. `contract` and `signature`
 show the logical interface.
 
+A source region's `nativeLeaf.region` object has `address` and `extent`
+strings. The extent is a field name, `"1"` for a single object, or `"-"`
+for an intrinsic. The codec writes a two-string array `[address, extent]`
+only for an internal field loan whose words also name an intrinsic.
+The [`region_source` proof](../../proofs/lean/ViveProofs/Packages/Codec/Procedure.lean)
+shows that every source field pair uses the object form.
+
 | Archive content | What it allows |
 | --- | --- |
 | Mandatory contracts | Admit calls with the declared types, generic bounds, methods, grants, effects, occupancy on each exit and returned-loan origins. The public view hides private targets while the archive retains their linking symbols. |
