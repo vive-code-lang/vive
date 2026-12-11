@@ -54,6 +54,16 @@ def frameRoot (graph : ModuleGraph) : Surface.Frame.Pending :=
 def hasValueFunctions (graph : ModuleGraph) : Bool :=
   graph.modules[0]!.parsed.declarations.any (·.value matches .function .. | .projection ..)
 
+/-- Keep a lexical implementation when its frame needs storage private
+    to this compilation unit. Its caller can construct and open the
+    owning value without gaining access to another file's private layout. -/
+def sharedTargets (p : Surface.Frontend) (targets : Std.HashMap String String) :=
+  let types := p.checked.types
+  if types.privateCarriers.isEmpty then targets else
+    targets.filter fun name _ => !(types.signatures[name]?).any fun sig =>
+      types.privateCarriers.contains sig.result.spelling ||
+        sig.params.any fun (_,t) => types.privateCarriers.contains t.spelling
+
 def frameGraph (graph : ModuleGraph) (provider : Option Surface.Provider.Catalog := none) :
     Except String (String × Surface.Frame.Pending × Option Surface.Frontend) := do
   let places := frameRoot graph
@@ -61,7 +71,7 @@ def frameGraph (graph : ModuleGraph) (provider : Option Surface.Provider.Catalog
     return (graph.root,places,none)
   let (graph,targets) := valueCalls graph
   let p ← Surface.Frontend.admit graph provider
-  let values ← p.lowerLinked targets
+  let values ← p.lowerLinked (sharedTargets p targets)
   let unit := {places.unit with declarations := places.unit.declarations ++ values.unit.declarations}
   return (graph.root,{places with unit},some p)
 

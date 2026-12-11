@@ -4119,6 +4119,10 @@ remains ambiguous without a value use.</p>
 match can consume those payloads without constructing a stored variant.
 If an implemented function, a local binding or a field stores an owning
 result, the compiler declares its private variant.</p>
+<p>A mixed module can import a value function that constructs such a
+result. When its argument or result needs private storage, the compiler
+lowers the function with the caller's layout. Each independently loaded
+module retains its own private types and construction rights.</p>
 <p>An owning provider result can carry an opaque resource or a named alternative. Its storage must be vacant on entry and live only on success. Every visible tag and substituted payload must agree with the checked Core nominal, including concrete type arguments and declared resources. Providers of the same linear Surface type must agree on the stored Core nominal. Construction of a provider-defined opaque variant belongs to its provider. A taking input is consumed on both ordinary exits. Retained views and immutable resource references survive.</p>
 <p>A private Core prototype can supply a named Surface sum as one checked, success-only nominal variant. The connector accepts retained word parameters with their exact names and independent Surface snapshots. The standalone consuming profile also accepts one explicit private <code>take</code> input of an exact opaque, nongeneric, unanchored ordinary Core type. This profile excludes loans, paired inputs, host-owned inputs and constrained or generic inputs. The provider is scoped to the defining module of each owner. A module-local consumer may expose a copying wrapper. A public source contract exposes the nominal identities of its owner payloads.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>

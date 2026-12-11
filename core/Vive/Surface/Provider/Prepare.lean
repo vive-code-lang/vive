@@ -92,7 +92,9 @@ def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : Type
                 s!"'{result}' already uses Core variant '{prior}'. '{plan.callee}' returns '{carrier}'. Use the same variant for both providers."
           carriers := carriers.insert result carrier
       plans := plans.insert d.name.text plan
-  let env := Ownership.reserveCarriers {env with ownerTypes := carriers} (Std.HashSet.ofList (c.nominals.keys ++ c.procedures.keys))
+  let root := if sources.size > 1 then some sources[0]!.2.name.text else none
+  let env := Ownership.reserveCarriers {env with ownerTypes := carriers}
+    (Std.HashSet.ofList (c.nominals.keys ++ c.procedures.keys)) root
   return (env,plans)
 
 /-- Without a provider, reject unbound prototypes and external host-view types at
