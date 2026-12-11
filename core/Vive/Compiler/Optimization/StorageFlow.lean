@@ -39,30 +39,31 @@ private theorem updated (known : Holds tracker.meaning fs s) (same : ∀ i, surv
   · obtain ⟨was,ok⟩ := List.mem_filter.mp retained
     exact tracker.same ok same (known _ was)
 
-private def advance (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) (fs : List α) : List (Nat × List α) :=
-  match q.code[pc]? with
+private def advance (plan : Thunk CallFrame.Plan) (code : Array Instr)
+    (width pc : Nat) (fs : List α) : List (Nat × List α) :=
+  match code[pc]? with
   | some (.jump j) => [(j,fs)]
   | some (.step op y n) =>
-    let edge := tracker.update plan q.decl.slots.length fs op
+    let edge := tracker.update plan width fs op
     [(y,edge true),(n,edge false)]
   | _ => []
 
-private theorem member (site : q.code[pc]? = some (.step op y n)) (ok : Bool) :
-    ((if ok then y else n),tracker.update plan q.decl.slots.length fs op ok) ∈ tracker.advance plan q pc fs := by
+private theorem member {code : Array Instr} (site : code[pc]? = some (.step op y n)) (ok : Bool) :
+    ((if ok then y else n),tracker.update plan width fs op ok) ∈ tracker.advance plan code width pc fs := by
   cases ok <;> simp [advance,site]
 
 private theorem transition (valid : Valid (Holds tracker.meaning) q fs s) (edge : CallFrame.SizedStep plan.get q policy pc s j t) :
-    ∃ f, (j,f) ∈ tracker.advance plan q pc fs ∧ Valid (Holds tracker.meaning) q f t := by
+    ∃ f, (j,f) ∈ tracker.advance plan q.code q.decl.slotCount pc fs ∧ Valid (Holds tracker.meaning) q f t := by
   have arity := edge.2.trans valid.1
   have passive {op : Op} {ok y n} (site : q.code[pc]? = some (.step op y n)) (outside : other op)
       (go : j = if ok then y else n) (same : ∀ i, survives plan op ok i → t[i]? = s[i]?) :
-      ∃ f, (j,f) ∈ tracker.advance plan q pc fs ∧ Valid (Holds tracker.meaning) q f t :=
+      ∃ f, (j,f) ∈ tracker.advance plan q.code q.decl.slotCount pc fs ∧ Valid (Holds tracker.meaning) q f t :=
     ⟨_,go ▸ tracker.member site ok,arity,tracker.updated valid.2 same (by simp [tracker.passive outside])⟩
   cases edge.1 with
   | jump site => exact ⟨fs,by simp [advance,site],valid⟩
   | @op _ m op out y n site raw =>
     refine ⟨_,tracker.member site out.ok,arity,tracker.updated valid.2 (fun _ h => keeps raw h) ?_⟩
-    rw [←valid.1]
+    rw [←Proc.slots_length,←valid.1]
     exact fun _ captured => tracker.captured raw valid.2 captured
   | denied site may => exact passive site (by cases may <;> rfl) (ok := false) rfl (fun _ _ => rfl)
   | scheduled site obs => exact passive site (by cases obs <;> rfl) rfl (fun _ h => scheduled obs h)
@@ -78,7 +79,7 @@ private theorem joined (eq : meet old out == old) (h : Holds tracker.meaning out
   exact h x (List.contains_iff_mem.mp (List.mem_filter.mp mem).2)
 
 def inferWith (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : List α) (join : List α → List α → List α) :=
-  Analysis.forward q.code.size seed join (tracker.advance plan q)
+  Analysis.forward q.code.size seed join (tracker.advance plan q.code q.decl.slotCount)
 
 theorem onVisitWith (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) start pc slots)
     (arity : start.size = q.decl.slots.length) (init : Holds tracker.meaning seed start)

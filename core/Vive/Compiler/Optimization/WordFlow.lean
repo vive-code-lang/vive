@@ -240,14 +240,15 @@ private def outgoing (eligible : Bool) (loans : Thunk Loans.Facts) (plan : Thunk
   | some ok => [edge ok]
   | none => [edge true,edge false]
 
-def advance (eligible : Bool) (loans : Loans.Table) (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) (facts : State) : List (Nat × State) :=
-  match q.code[pc]? with
+def advance (eligible : Bool) (loans : Loans.Table) (plan : Thunk CallFrame.Plan) (code : Array Instr)
+    (width pc : Nat) (facts : State) : List (Nat × State) :=
+  match code[pc]? with
   | some (.jump j) => [(j,facts)]
-  | some (.step op y n) => outgoing eligible (Loans.atPC loans pc) plan q.decl.slots.length facts op y n
+  | some (.step op y n) => outgoing eligible (Loans.atPC loans pc) plan width facts op y n
   | _ => []
 
 private theorem transition (places : Loans.Holds (Loans.atPC loans pc).get s) (valid : Flow.Valid Holds q facts s) (edge : CallFrame.SizedStep plan.get q policy pc s j t) :
-    ∃ f, (j,f) ∈ advance eligible loans plan q pc facts ∧ Flow.Valid Holds q f t := by
+    ∃ f, (j,f) ∈ advance eligible loans plan q.code q.decl.slotCount pc facts ∧ Flow.Valid Holds q f t := by
   have arity := edge.2.trans valid.1
   cases edge.1 with
   | jump site => exact ⟨facts,by simp [advance,site],valid⟩
@@ -268,7 +269,7 @@ private theorem transition (places : Loans.Holds (Loans.atPC loans pc).get s) (v
         have words := remembered valid.2.words reduced (second_kept (folded := folded) valid.2.words raw saved.words)
         exact ⟨words,FieldWords.refined places raw words saved.fields,Cells.observed raw valid.2.words saved.cells⟩
     refine ⟨_,?_,arity,next⟩
-    simp only [advance,site,outgoing,←valid.1,point,folded]
+    simp only [advance,site,outgoing,←Proc.slots_length,←valid.1,point,folded]
     cases h : outcome (fold (Loans.atPC loans pc) facts op) with
     | none => cases out.ok <;> simp
     | some ok =>
@@ -296,7 +297,7 @@ private theorem transition (places : Loans.Holds (Loans.atPC loans pc).get s) (v
 def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : Homes.Facts := [])
     (loans : Loans.Table := Loans.table plan q) :=
   let eligible := q.decl.args.any Slot.sharedReferenceInput
-  Analysis.forward q.code.size ⟨seed,[],[]⟩ meet (advance eligible loans plan q)
+  Analysis.forward q.code.size ⟨seed,[],[]⟩ meet (advance eligible loans plan q.code q.decl.slotCount)
 
 def stateAt (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : Homes.Facts) (pc : Nat) :=
   Flow.row (infer plan q seed) pc
