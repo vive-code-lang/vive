@@ -2036,6 +2036,8 @@ A fixed array count can combine integer literals, visible member values and
 family lengths with `+`, `-`, `*`, `/`, `%` and parentheses. The calculation
 uses exact integers with ordinary precedence. Division truncates toward
 zero. Divisors must be nonzero and the final length must be positive.
+A single count accepts the same integer spellings as an expression.
+For example, `u8[0x10]` and `array<u8,1_6>` each hold 16 octets.
 For example, `array<u32,Color.len*Answer.len>` has six elements and
 `array<u32,Color::Blue>` has two. Keep the expression together in a
 single-line record declaration. In a type, `Color.len` always denotes the

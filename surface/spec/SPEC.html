@@ -1714,6 +1714,8 @@ the pair binds the assigned value, including any gaps.</p>
 family lengths with <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code> and parentheses. The calculation
 uses exact integers with ordinary precedence. Division truncates toward
 zero. Divisors must be nonzero and the final length must be positive.
+A single count accepts the same integer spellings as an expression.
+For example, <code>u8[0x10]</code> and <code>array&lt;u8,1_6&gt;</code> each hold 16 octets.
 For example, <code>array&lt;u32,Color.len*Answer.len&gt;</code> has six elements and
 <code>array&lt;u32,Color::Blue&gt;</code> has two. Keep the expression together in a
 single-line record declaration. In a type, <code>Color.len</code> always denotes the

@@ -73,6 +73,14 @@ fn caller [wrapping] (src:bytes, val x) -> a b checked
                             (2, (99, 7, 0)), (2**64 - 1, (7, 7, 0))]:
             assert observe(fn, packet, len(packet), x) == expected
 
+    def test_literal_dimensions(self):
+        (self.work / "blocks.vive").write_text("module blocks;\npub type Row = u16[0x1_0];\n")
+        fn = self.export("""import blocks as b
+fn caller(n:word):word = sizeof<b.Row>() +% sizeof<array<u8,1_6>>() +% n
+""", [WORD])
+        assert observe(fn, 1)[0] == 49
+        self.check_framed()
+
     def test_trailing_dimensions(self):
         fn = self.export("""places: word
 codes Lane
