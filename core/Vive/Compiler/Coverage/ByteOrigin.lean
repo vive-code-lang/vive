@@ -46,8 +46,7 @@ private def measure (storage : StorageChecks g) : Certification.Result Bool := d
 private def status (checks : EntryChecks graph root) (storage : StorageChecks graph) : JsonOutput.Value :=
   match measure storage, checks.tree with
   | .ok physical, some (.ok t) =>
-    let via := match t with | .ordinary _ => "ordinary" | .unwind _ => "unwind"
-    accepted physical (graph.procs.any (·.decl.nativeLeaf.isSome)) (some via)
+    accepted physical (graph.procs.any (·.decl.nativeLeaf.isSome)) (some t.route)
   | .error e, _ => unsupported graph e.procedure e.pc e.reason
   | .ok physical, tree =>
     if reentrant graph checks then accepted physical true none

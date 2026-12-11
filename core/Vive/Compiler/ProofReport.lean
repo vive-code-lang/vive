@@ -17,6 +17,16 @@ inductive Workers (graph : Checked) (root : String)
   | ordinary (cert : Hosted.Certificate graph.declarations graph root)
   | unwind (cert : Hosted.Unwind graph.declarations graph root)
 
+def Workers.unwinds (w : Workers graph root) := w matches .unwind _
+
+/-- The theorem suffix for the checked scheduler profile. -/
+def Workers.route (w : Workers graph root) := if w.unwinds then "unwind" else "ordinary"
+
+open Reference.Interleaving in
+def Workers.certificate : (w : Workers graph root) → Hosted.Certificate graph.declarations graph root w.unwinds
+  | .ordinary c => c
+  | .unwind c => c.toCertificate
+
 abbrev TreeProof (graph : Checked) (root : String) :=
   Certification.Result (Workers graph root)
 

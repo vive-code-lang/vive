@@ -34,8 +34,7 @@ private def encoding (checks : EntryChecks graph root) (storage : StorageChecks 
     let projected := graph.procs.any (fun q => q.code.any (· matches .step (.object (.project ..)) ..))
     let supplied := graph.procs.any (·.decl.nativeLeaf.isSome)
     if let some (.ok tree) := checks.tree then
-      let route := match tree with | .ordinary _ => "ordinary" | .unwind _ => "unwind"
-      claims supplied projected ["Vive.Core.Reference.ByteOrigin.Plan." ++ route, "Vive.Core.Reference.ObjectCodec.Plan.worker"]
+      claims supplied projected ["Vive.Core.Reference.ByteOrigin.Plan." ++ tree.route, "Vive.Core.Reference.ObjectCodec.Plan.worker"]
     else if !graph.procs.any Capabilities.usesSchedule && (checks.frame.isOk || checks.hosted.any Except.isOk) then
       claims supplied projected []
     else if let some (.error e) := checks.tree then unsupported graph e.procedure e.pc e.reason

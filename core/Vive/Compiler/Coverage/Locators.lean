@@ -37,9 +37,8 @@ private def introductions (via : String) : JsonOutput.Value :=
     [matching,continuous,"If a previously observed locator no longer names its token in any resident slot, it fails throughout every later successful prefix"]
     (setup ++ [entryLayout])
 
-private def birth? : Workers graph root → Option String
-  | .ordinary c => if decide (Birth.Supports graph c.proc) then some "ordinary" else none
-  | .unwind c => if decide (Birth.Supports graph c.proc) then some "unwind" else none
+private def birth? (w : Workers graph root) :=
+  if decide (Birth.Supports graph w.certificate.proc) then some w.route else none
 
 private def acceptedLocators (checks : EntryChecks graph root) (q : CheckedProc) (via : Option String) : JsonOutput.Value :=
   let startsEmpty := decide (ClosedInputs graph.records q.decl)
@@ -80,9 +79,7 @@ private def locatorReport (graph : Checked) (root : String) (checks : EntryCheck
         match birth? w with
         | some via => introductions via
         | none => unsupported graph e.procedure e.pc e.reason
-      | .ok c =>
-        let via := match w with | .ordinary _ => "ordinary" | .unwind _ => "unwind"
-        acceptedLocators checks c.root (some via)
+      | .ok c => acceptedLocators checks c.root (some w.route)
     | _ => unsupported graph original.procedure original.pc original.reason
 
 def retainedLocators (graph : Checked) (root : String) (checks : EntryChecks graph root := {}) :=

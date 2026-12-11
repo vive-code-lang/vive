@@ -27,8 +27,7 @@ private def accepted (external_ temporary shared : Bool) (tree : String) : JsonO
 private def status (checks : EntryChecks graph root) (storage : StorageChecks graph) (temporary shared : Bool) : JsonOutput.Value :=
   match storage.loans.get, checks.tree with
   | .ok _, some (.ok t) =>
-    let via := match t with | .ordinary _ => "ordinary" | .unwind _ => "unwind"
-    accepted (graph.procs.any (·.decl.nativeLeaf.isSome)) temporary shared via
+    accepted (graph.procs.any (·.decl.nativeLeaf.isSome)) temporary shared t.route
   | .error e, _ | _, some (.error e) => unsupported graph e.procedure e.pc e.reason
   | _, _ => unsupported graph root none "missing typed frame proof for octet storage"
 
