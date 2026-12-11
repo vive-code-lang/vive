@@ -18,10 +18,10 @@ structure Use where
   goal : Predicate
   location : String
   origin : Origin
-  selectedBody : Option Application := none
+  selectedBody : Option ProcInstance := none
   deriving DecidableEq, Inhabited, Repr
 
-def Use.reported (u : Use) : Sum Predicate Application :=
+def Use.reported (u : Use) : Sum Predicate ProcInstance :=
   u.selectedBody.elim (.inl u.goal) .inr
 
 def Use.insertReported (row : List Use) (u : Use) : List Use :=

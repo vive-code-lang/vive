@@ -12,7 +12,7 @@ namespace Vive
 open Lean
 
 deriving instance ToJson, FromJson for Core.Requirements.Property
-deriving instance ToJson, FromJson for Core.Requirements.Application
+deriving instance ToJson, FromJson for Core.ProcInstance
 deriving instance ToJson, FromJson for Core.Requirements.Predicate
 deriving instance ToJson, FromJson for Core.Requirements.Origin
 deriving instance ToJson, FromJson for Core.Requirements.Use

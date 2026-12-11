@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.ValueType
+import Vive.Core.IR.ProcInstance
 import Vive.Core.IR.ResourceEffect
 
 /-! Predicates describe the remaining requirements on a procedure and its type arguments. -/
@@ -20,23 +20,14 @@ def Property.name : Property → String
   | .cObject => "cObject"
   | .integer => "integer"
 
-/-- A named application with its remaining type arguments in the caller's scope. -/
-structure Application where
-  name : String
-  types : List Ty
-  deriving DecidableEq, Inhabited, Repr, Hashable
-
-def Application.subst (a : Application) (bindings : List (String × Ty)) : Application :=
-  {a with types := a.types.map (·.subst bindings)}
-
 inductive Predicate where
   | property (kind : Property) (type : Ty)
   | binding (method : String) (types : List Ty)
-  | workerSafe (call : Application)
-  | isolated (call : Application)
-  | restricted (call : Application) (policy : Effects.Policy)
-  | sharedBank (call : Application) (position : Nat)
-  | disposeOnFault (call : Application) (type : Ty)
+  | workerSafe (call : ProcInstance)
+  | isolated (call : ProcInstance)
+  | restricted (call : ProcInstance) (policy : Effects.Policy)
+  | sharedBank (call : ProcInstance) (position : Nat)
+  | disposeOnFault (call : ProcInstance) (type : Ty)
   /-- Padding depends on the full substituted layout, including sibling fields. -/
   | bytePlain (type : Ty)
   deriving DecidableEq, Inhabited, Repr, Hashable
