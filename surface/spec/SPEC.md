@@ -102,6 +102,8 @@ pub fn payload<T>(row:ref<Row<T>>) -> item:ref<T>@row {
 
 A local module owns its exact declared name even when another local module has the same generated package-qualified spelling. For a package `owner` containing both `owner.a` and `a`, `import owner.a as q` selects the authored `owner.a` in either manifest order. A forward to `q.id()` retains that member’s callable grant and result. [Local scope proof](../../proofs/lean/ViveProofs/Effects/Package/Scope.lean)
 
+In a mixed package, a physical file and a braced module both resolve a declared package module before looking for a file. A qualifier MUST name one imported file or module path in its scope. For example, `import low as m` and `import high as m` reject in either order. Use `import low as l` and `import high as h` to distinguish `l.read()` from `h.read()`. [Core package contracts](../../core/spec/SPEC.md#package-contracts)
+
 An explicit import alias resolves a qualified name before the enclosing module’s name. In `module relay` with `import lib as relay`, `relay.id` selects `lib`’s public `id`, and an unqualified `id` selects the local declaration. Public forwarding uses the same lookup. [Qualifier resolution](../../proofs/lean/ViveProofs/Effects/Package/Qualifiers.lean)
 
 In a forward with named arguments, the shared header gives each label its position. The implementation can rename its formals, including by swapping two names. The bound expression and its loan origin still occupy the corresponding header position. For `leaf(first:N,last:N)` implemented as `leaf(last,first) { return last; }`, a forward binding `first:3` returns 3 for any accepted second argument. [Forwarded labels](../../proofs/lean/ViveProofs/Inference/Package/Implementation/Labels.lean)

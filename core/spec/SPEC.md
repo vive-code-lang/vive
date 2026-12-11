@@ -2170,6 +2170,8 @@ A public declaration tells a caller what to supply and which places it will reco
 
 #### Package contracts
 
+In a mixed package, a physical file can import a local module by its short or package-qualified name. The loader resolves a declared package module before looking for a file. Within one scope, file and package imports that bind different paths to the same qualifier MUST be rejected. [Surface module lookup](../../surface/spec/SPEC.md#s-module-023)
+
 A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
 
 Self-contained numeric package bodies are checked with a rigid numeric binder at definition and reload. `numeric` records the signedness and endpoint constraints that specialization requires. A new body may weaken those requirements. Closed instances still check the nominal type, carrier, interval and Core graph. [Numeric domain requirements](../../surface/design/package-numeric-schemes.md)
