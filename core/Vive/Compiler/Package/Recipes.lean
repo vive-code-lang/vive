@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Imports
 import Vive.Compiler.Package.Placement
 import Vive.Core.Native.BoundWorkerPlan
 
@@ -438,54 +437,5 @@ def Placement.link (layout : Placement) (exports : List Export) (options : Recip
     facts := layout.entries.map fun n => (n, layout.facts.read n)
     specialized := !layout.workers.named.isEmpty, bankRoots := layout.convention.bankRoots
     singleUses := layout.singleUses.names}
-
-/-- An implicit drop needs a stable entry across object boundaries, including
-    when a value escapes into an opaque host store. Only link reachable drops. -/
-private def cleanupRoots (p : Checked) (roots : List String) : Result (List Export) := do
-  unless p.records.any (fun r => (r.disposer.bind StorageProvider.worker?).isSome) do return []
-  let some select := StorageProvider.required? p.records | return []
-  let index := p.proceduresByName
-  let edges := fun (inst : ProcInstance) => do
-    let calls ← p.indexedCallees index inst
-    let q := index[inst.name]!
-    let bindings := q.decl.params.zip inst.types
-    let storage ← select (q.decl.slots.map fun s => s.ty.subst bindings)
-    let drops := storage.filterMap (·.2.callee?)
-    return calls ++ drops.map fun n => (⟨n,[]⟩ : ProcInstance)
-  let used ← ProcInstance.reachableFromRoots (roots.map fun n => ⟨n,[]⟩) edges
-  let names := Std.HashSet.ofList (used.map (·.name))
-  let targets := (p.records.filterMap (·.disposer)).eraseDups
-  return targets.filterMap fun d => do
-    let name ← StorageProvider.worker? d
-    guard (names.contains name)
-    return {name, symbol := StorageProvider.symbol d}
-
-def plan (program : Checked) (exports : List Export) (trusted : List String)
-    (config : LinkConfig := {}) : Result LinkPlan := do
-  let layout ← Placement.prepare program exports trusted config
-  layout.link exports config.recipes
-
-abbrev LinkRequest.planLinked (r : LinkRequest) (program : Checked) (units : List Unit) : Result LinkPlan :=
-  plan program r.exports r.trusted (r.config units)
-
-/-- Plan over the decoded units in the driver's package order. -/
-def LinkRequest.compile (r : LinkRequest) (units : List Unit) : Result LinkPlan := do
-  let program ← link units
-  r.planLinked program units
-
-/-- Disposing a record is an implicit call. Make it an ordinary private
-    link root before selecting workers and grants. -/
-def LinkRequest.explicitRoots (r : LinkRequest) (program : Checked) : Result LinkRequest := do
-  if r.exports.any (fun e => e.symbol.startsWith StorageProvider.cleanupPrefix) then
-    throw "reserved cleanup entry name"
-  let cleanup ← cleanupRoots program (rootsFor r.selection r.exports)
-  if cleanup.isEmpty then return r
-  let selection := r.selection.map fun s => {s with roots := s.roots ++ cleanup.map (·.name)}
-  return {r with exports := r.exports ++ cleanup,selection}
-
-def LinkRequest.compileSources (request : LinkRequest) (units : List Unit) : Result LinkPlan := do
-  let program ← link units
-  let r ← request.explicitRoots program
-  r.planLinked program units
 
 end Vive.Compiler.Package
