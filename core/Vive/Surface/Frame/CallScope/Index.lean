@@ -225,6 +225,31 @@ def memberTarget? (s : Callables) (name : String) : Option String := do
       return flat ++ name.drop stem.length
   none
 
+/-- Missing spellings are dependencies too. Publishing one can change
+    the meaning of a short call without editing its caller. -/
+structure ResolvedTarget where
+  name : String
+  missingCalls : List String := []
+  missingType? : Option String := none
+
+/-- Explicit bindings and interface members precede the current namespace
+    and opened procedure families. Keep type arguments on the chosen name. -/
+def resolveTarget (s : Callables) (shapes : RecordShapes) (sig : Source.Signature)
+    (qualifier spelling : String) : Except String ResolvedTarget := do
+  let name := s.nominals.call spelling
+  if let some target := s.localTarget? name <|> s.memberTarget? name then
+    return {name := target}
+  let mut missing := []
+  unless qualifier.isEmpty do
+    let stem := Source.Targets.name name
+    unless stem.startsWith qualifier do
+      let qualified := qualifier ++ stem
+      if s.lexical qualified then return {name := qualifier ++ name}
+      missing := [qualified]
+  if s.localTargets.prefixes.isEmpty then return {name, missingCalls := missing}
+  let (target,absent) ← s.prefixTarget shapes sig name
+  return ⟨target, missing ++ absent, if target == name then none else some (Source.Targets.name name)⟩
+
 def memberSpellings (s : Callables) (key : MemberKey) (receiver : Option Core.Ty := none) : MemberSpellings :=
   let names (group : MemberGroup) := match receiver,group.select?.get with
     | some ty,some index => index ty

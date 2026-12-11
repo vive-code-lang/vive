@@ -402,14 +402,10 @@ def scopedBody (body : Read Unit) : Read Unit := nested do
 
 def resolveTarget (ctx : Context) (spelling : String) : String := Id.run do
   if ctx.localCalls.contains spelling then return spelling
-  let named := ctx.calls.nominals.call spelling
-  if let some target := ctx.calls.localTarget? named then return target
-  if let some member := ctx.calls.memberTarget? named then return member
-  if let some l := ctx.source.body.logical then
-    let stem := (named.splitOn "<").head!
-    if !(stem.startsWith l.qualifier) && ctx.calls.lexical (l.qualifier ++ stem) then
-      return l.qualifier ++ named
-  return ((ctx.calls.prefixTarget ctx.source.environment.shapes ctx.source.signature named).toOption.map Prod.fst).getD named
+  let qualifier := (ctx.source.body.logical.map (·.qualifier)).getD ""
+  let .ok target := ctx.calls.resolveTarget ctx.source.environment.shapes ctx.source.signature qualifier spelling
+    | return ctx.calls.nominals.call spelling
+  return target.name
 
 def syntaxContext : Read SyntaxContext := do
   let c ← read

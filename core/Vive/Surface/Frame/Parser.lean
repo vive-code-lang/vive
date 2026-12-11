@@ -514,22 +514,13 @@ def hasCall (name : String) : Compile Bool := do
 def callTarget (name : String) : Compile String := do
   let st ← get
   if st.localCalls.contains name then return name
-  let name := st.calls.nominals.call name
-  if let some target := st.calls.localTarget? name then return target
-  if let some member := st.calls.memberTarget? name then return member
   let qualifier := (st.logical.map (·.qualifier)).getD ""
-  if !qualifier.isEmpty then
-    let stem := Source.Targets.name name
-    if !stem.startsWith qualifier then
-      let qualified := qualifier ++ stem
-      if st.calls.lexical qualified then return qualifier ++ name
-      rememberMiss qualified
-  if st.calls.localTargets.prefixes.isEmpty then return name
-  let (target,missing) ← liftM <| st.calls.prefixTarget st.shapes st.signature name
-  missing.forM rememberMiss
-  if target != name then
-    modify fun s => {s with missingTypes := s.missingTypes.insert (Source.Targets.name name)}
-  return target
+  let target ← liftM <| st.calls.resolveTarget st.shapes st.signature qualifier name
+  if !target.missingCalls.isEmpty then
+    modify fun s => {s with missingCalls := s.missingCalls.insertMany target.missingCalls}
+  if let some ty := target.missingType? then
+    modify fun s => {s with missingTypes := s.missingTypes.insert ty}
+  return target.name
 
 /-- Diagnose an inaccessible procedure when the caller actually needs one. -/
 def requireVisibleCall (t : Token) : Compile Unit := do
@@ -545,7 +536,7 @@ def lookupCall (t : Token) (expression := false) : Compile (Option Callable) := 
   | .error reason => problem t reason
   | .ok none =>
     unless expression do requireVisibleCall t
-    rememberMiss ((target.splitOn "<").head!)
+    rememberMiss (Source.Targets.name target)
     return none
 
 def fallsThrough : Compile Bool := do
