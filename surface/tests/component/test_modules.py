@@ -13,6 +13,25 @@ HERE = Path(__file__).resolve().parents[1] / 'modules'
 
 
 class Modules(unittest.TestCase):
+    def test_value_library_import_and_project_override(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            entry = root / 'entry.vive'
+            entry.write_text('module entry; import std.order as o; pub domain N=0..9; '
+                             'pub choose(a:N,b:N)->N {return o.max(a,b);}')
+            call = dict(path=str(entry), entry='choose', inputs=[2, 5])
+            self.assertEqual(request('run', **call)['observation']['value'], 5)
+            graph = Graph(entry, entry.read_bytes())
+            self.assertTrue(graph.unchanged())
+            self.assertEqual(graph.sources(), graph.source_files())
+            replacement = 'module std.order; pub max[T](a:T,b:T)->T { return a; }'
+            self.assertEqual(request('run', **call, files={'std/order.vive': replacement})
+                             ['observation']['value'], 2)
+            (root / 'std').mkdir()
+            (root / 'std/order.vive').write_text(replacement)
+            self.assertFalse(graph.unchanged())
+            self.assertEqual(request('run', **call)['observation']['value'], 2)
+
     def test_requested_entry_retarget_invalidates_an_equal_byte_graph(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

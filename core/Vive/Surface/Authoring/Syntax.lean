@@ -14,10 +14,13 @@ def functionDecl (decl : Decl) : Option Json := Id.run do
   return some <| Json.mkObj [("name",token decl.name), ("public",toJson decl.isPublic),
     ("declaration",span decl.span), ("body",(fn.bodySpan.map span).getD Json.null)]
 
+def importsJson (m : ParsedModule) : Json :=
+  .arr <| m.imports.map fun i => Json.arr #[token i.path, token i.alias]
+
 /-- The parsed source outline is available even when type checking subsequently refuses. -/
 def outline (m : ParsedModule) : Json := Json.mkObj [
   ("module", toJson m.name.text),
-  ("imports", Json.arr <| m.imports.map fun i => Json.arr #[token i.path, token i.alias]),
+  ("imports", importsJson m),
   ("functions", Json.arr <| m.declarations.filterMap functionDecl)]
 
 /-- Parse one complete block and report whether its last lexical span is

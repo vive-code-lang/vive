@@ -1,6 +1,6 @@
 # Surface standard modules
 
-Use these value modules for calculations on numeric domains, borrowed `Bytes` and `Words`, and collections of unsigned 64-bit words. In a standalone Surface program, `import std.order as o;` loads `std/order.vive` under the entry file’s directory. Copy the module you need there. For a package, the `std = { modules = [...] }` dependency selects the installed library in `core/std`. That library includes generic collections, typed text, tasks and OS operations. [Package imports](../../core/design/packages.md) · [Typed library index](../../core/std/README.md)
+Use these value modules for calculations on numeric domains, borrowed `Bytes` and `Words`, and collections of unsigned 64-bit words. The checkout and wheel include these modules. A standalone value import such as `import std.order as o;` uses the bundled module unless the project supplies `std/order.vive` under the entry file’s directory. For a package, the `std = { modules = [...] }` dependency selects the installed library in `core/std`. That library includes generic collections, typed text, tasks and OS operations. [Package imports](../../core/design/packages.md) · [Typed library index](../../core/std/README.md)
 
 ## Import a value module
 
@@ -10,18 +10,14 @@ After [building the compiler](../README.md#start-here), run the client from the 
 
 <!-- vive:run -->
 ```sh
-project=$(mktemp -d)
-mkdir "$project/std"
-cp surface/std/order.vive "$project/std/"
-cp surface/tests/stdlib/order/client.vive "$project/client.vive"
-./surface/vive run "$project/client.vive" --entry run_max --inputs '[3,8]'
+./surface/vive run surface/tests/stdlib/order/client.vive --entry run_max --inputs '[3,8]'
 ```
 
 ```json
 {"value":8,"status":"ok"}
 ```
 
-To try a different module, copy its source into the same `std/` directory and change the import in your client. Include the repository’s [license and notices](../../docs/licensing.md) when redistributing the sources.
+To try a different module, change the import in your client. If you keep a local copy, it must declare the same module name. Include the repository’s [license and notices](../../docs/licensing.md) when redistributing the sources.
 
 ## Choose a module and provider
 
@@ -53,12 +49,10 @@ The [byte client](../tests/stdlib/bytes/client.vive) calls `b.reverse(input[firs
 <!-- vive:run -->
 ```sh
 project=$(mktemp -d)
-mkdir "$project/std"
-cp surface/std/bytes.vive "$project/std/"
-cp surface/tests/stdlib/bytes/client.vive "$project/byte_client.vive"
+client=surface/tests/stdlib/bytes/client.vive
 provider=core/std/byte_order.vive
-./surface/vive api "$project/byte_client.vive" --core-library "$provider" --entry window_reverse
-./surface/vive emit-core-export "$project/byte_client.vive" --core-library "$provider" \
+./surface/vive api "$client" --core-library "$provider" --entry window_reverse
+./surface/vive emit-core-export "$client" --core-library "$provider" \
   --entry window_reverse --output "$project/reverse.vive"
 core/.lake/build/bin/vive check "$project/reverse.vive"
 ```
