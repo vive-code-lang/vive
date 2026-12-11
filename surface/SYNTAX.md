@@ -2745,6 +2745,8 @@ typed fields below `host Group`. In a braced module, use
 `pub host Group { rows:Row[]; }`. Each `group.rows[i]` borrows a `Row`
 and refuses if `i` is outside the slice. You can name the borrow with
 `rows:Row[] := group.rows` and use an alias of `Row[]` in either annotation.
+A copy such as `saved := rows` borrows the same records. After a callback
+that can replace them, project `group.rows` again.
 [Host fields and callbacks](spec/SPEC.md#borrowing-application-records-in-framed-procedures)
 
 To keep a native region borrowed after a helper returns, name the

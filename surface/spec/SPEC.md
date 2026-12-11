@@ -7481,6 +7481,10 @@ fn checked_amount(val detail:Detail) -> amount:word ! amount
 
 In the caller, `row = group.rows[index]` yields a borrowed `Row`. An index outside `group.rows.len` takes the current refusal continuation. `row.label == needle` compares complete byte strings, including embedded zeros. `amount = checked_amount(row.detail)?` passes the borrowed detail to the helper. Both exits publish `amount` because the assignment precedes the guard and the signature includes `amount` on both sides of `!`. The `ready` field selects the exit. [Declarations](../../core/tests/integration/checked_optimizer/member_fields.vive) · [Caller](../../core/tests/integration/checked_optimizer/members.vive)
 
+Binding `rows := group.rows` and then `saved := rows` copies the borrowed
+descriptor. Both names refer to the same backing and are subject to the
+same callback invalidation. [Copied slice](../../core/tests/integration/checked_optimizer/host_callbacks.vive)
+
 The application supplies C member paths at export time. Each selection uses its receiver's public schema. A provider that might replace the underlying rows invalidates a projected `row` on both exits. Repeating `group.rows[index]` uses the current backing and checks the new length. A binding may promise that a particular provider preserves its mapped storage. In nested selections, evaluate the receiver before its index. If selection fails, release intermediate handles in reverse order and unwind the duties still live after evaluating the index. Captures stay inside the call. [C mappings and lifetimes](../../core/spec/SPEC.md#mapped-c-records) · [Native interface report](../../core/spec/SPEC.md#native-export-metadata) · [Nested selection](../tests/host-fields/slices/two-index.vive)
 
 ### Borrow a native allocation
