@@ -68,7 +68,8 @@ def Matches (expected : Option String) (name : String) := ∀ want, expected = s
 theorem matches_iff : ¬expected.any (· != name) ↔ Matches expected name := by
   cases expected <;> simp [Matches]
 
-theorem resolve_iff : (captured c docs).resolve fromFile site label = .ok path ↔ (labels c)[label]? = some path := by
+theorem resolve_iff : (captured c docs).resolve fromFile site label = .ok file ↔
+    (labels c)[label]?.map (fun path => {path : Vive.Surface.ModuleGraph.ResolvedFile}) = some file := by
   simp only [captured,labels]
   split <;> simp_all [pure,Except.pure,Vive.Surface.failAt]
 
