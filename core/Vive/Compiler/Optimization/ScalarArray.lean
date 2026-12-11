@@ -160,16 +160,6 @@ def Table.resumes? (table : Table) (pc : Nat) (args : List Nat) (dst : Arm) :
       exact table.arrival (ok status) same held copied⟩
   else none
 
-private theorem arrives (ran : perform j policy t mem = .ok out) : out.pc ∈ j.successors := by
-  cases j with
-  | ret _ | fault => cases ran
-  | jump _ => cases ran; simp [Instr.successors,Instr.edges]
-  | step op y n =>
-    dsimp only [perform] at ran
-    cases raw : runOp policy t mem op <;> rw [raw] at ran
-    · contradiction
-    · cases ran; exact runOp_successor raw
-
 private def Table.next (table : Table) (facts : Point) (copies : Homes.Facts) (j : Instr) :=
   if table.forwards then nextCopies facts.shape.get.size copies j else []
 
@@ -237,7 +227,7 @@ def check (table : Table) (pc : Nat) (facts : Point) (i j : Instr) :
       cases both with
       | error => exact .error
       | done same =>
-        exact .done (table.arrival (ok _ (arrives right)) same
+        exact .done (table.arrival (ok _ (perform_successor right)) same
           (pair.1.2.retained left right) (table.copied known pair right))⟩
   none
 

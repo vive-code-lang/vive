@@ -105,6 +105,13 @@ private def importCalls (graph : Checked) (name : String) : Checked :=
   {graph with procs}
 
 private def predicates (source : Checked) : IO Unit := do
+  let sizes ← IO.ofExcept (Vive.Compiler.fromSource "private fn power(size:word)
+  mask = size -% 1
+  guard size, !(size & mask)
+fn sizes()
+  power(4)?
+  if try power(3) fail")
+  certified (← IO.ofExcept (lowerKeys sizes "sizes")) "sizes"
   let pair := "paired_headers"
   let g ← IO.ofExcept <| lowerKeys source pair
   let q ← IO.ofExcept <| (importCalls g pair).procedure pair

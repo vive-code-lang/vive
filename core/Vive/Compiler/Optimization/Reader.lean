@@ -20,8 +20,7 @@ private def checkExpansion (views : Sites) (pc : Nat) (plan : Expansion graph pr
   let mask := positions pc
   if ready : Composition.Ready facts.records facts.shape.get plan.action then
     let step ← checkPlaces mask positions facts (.step plan.action plan.yes plan.no) j
-    if safe : Omission.Safe plan.omitted facts (positions plan.yes) ∧
-        Omission.Safe plan.omitted facts (positions plan.no) then
+    if safe : ∀ dst ∈ j.successors, Omission.Safe plan.omitted facts (positions dst) then
       return ⟨.expanded plan safe ready step.down⟩
   none
 

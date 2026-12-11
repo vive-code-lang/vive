@@ -68,6 +68,16 @@ theorem performed (site : f.proc.code[f.pc]? = some i) (action : ordinary i) :
     dsimp only [perform]
     cases runOp policy f.slots mem op <;> rfl
 
+theorem perform_successor (ran : perform j policy t mem = .ok out) : out.pc ∈ j.successors := by
+  cases j with
+  | ret _ | fault => cases ran
+  | jump _ => cases ran; simp [Instr.successors,Instr.edges]
+  | step op y n =>
+    dsimp only [perform] at ran
+    cases raw : runOp policy t mem op <;> rw [raw] at ran
+    · contradiction
+    · cases ran; exact runOp_successor raw
+
 /-- Each reached continuation may have a different set of live temporaries. -/
 abbrev Positions := Nat → Hidden
 

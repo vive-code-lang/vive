@@ -63,8 +63,8 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
       have both := matched.step (policy := policy) (mem := m) known agree
       rw [done] at both
       obtain ⟨_,target,frames⟩ := both.result
-      obtain ⟨yes,no⟩ := safe
-      have frames := replay.agree (by dsimp only [post]; split <;> assumption) known frames
+      have taken := perform_successor target
+      have frames := replay.agree (safe post.pc taken) known frames
       rw [open_, performed (f := g) r matched.right, target]
       exact .ok (.later path (.pair body local_ (reached.performed r target) (related frames) saved))
     | @call ts xs _ w from_ into transfer resume =>

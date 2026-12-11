@@ -108,8 +108,7 @@ inductive Rule (exit : Bool → Bool) (graph : Checked) (proc : CheckedProc) (wo
     (positions : Positions) (views : Sites) (pc : Nat) : Relation → Instr → Instr → Prop where
   | local_ (step : Action (rel pc) rel (views pc) i j) : Rule exit graph proc workers positions views pc rel i j
   | expanded (plan : Expansion graph proc (views pc) i)
-      (safe : Omission.Safe plan.omitted (views pc) (positions plan.yes) ∧
-              Omission.Safe plan.omitted (views pc) (positions plan.no))
+      (safe : ∀ dst ∈ j.successors, Omission.Safe plan.omitted (views pc) (positions dst))
       (reads : Composition.Ready (views pc).records (views pc).shape.get plan.action)
       (step : Local (positions pc) positions (views pc) (.step plan.action plan.yes plan.no) j) :
       Rule exit graph proc workers positions views pc (visible positions) i j

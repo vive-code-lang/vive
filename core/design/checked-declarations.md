@@ -950,6 +950,11 @@ instructions. Every discarded assignment must be safe to skip in the
 projection at that label. The proof retains the finite source steps,
 so a target jump corresponds to the complete original branch and arm.
 
+If the optimizer replaces a [predicate and its branch](../Vive/Compiler/Optimization/Fusion.lean)
+with a jump, the reader proves that the original test takes that edge.
+The omitted predicate value must be safe to forget at the destination.
+See the specialized capacity checks in the [bucket lookup](../std/tests/collections/buckets.vive).
+
 After a foreign call, a substitution may depend on a word passed by value.
 In that case the claim lists the input positions in `providerFacts`. A
 reply must keep those values on both ordinary returns. The
