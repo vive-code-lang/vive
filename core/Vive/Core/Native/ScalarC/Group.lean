@@ -58,38 +58,43 @@ abbrev Point (notes : Typing.Notes) (claims : List Transfers.Formal) (members : 
   ∃ i block, f.proc.code[pc]? = some i ∧ f.worker.fetch (C.label pc) = some block ∧
     (Rule notes claims members f pc i block ∨ e notes f pc i block)
 
-private def checkCall (notes : Typing.Notes) (claims : List Transfers.Formal) (callees : WorkerIndex Member.key members)
+private structure Calls (members : List (Member p texts)) (claims : List Transfers.Formal) where
+  workers : WorkerIndex Member.key members
+  retained : DecidablePred (· ∈ claims)
+
+private def checkCall (notes : Typing.Notes) (calls : Calls members claims)
     (f : Member p texts) [DecidablePred (· ∈ f.pcs)] (pc : Nat) (site : Invocation) (name : String) (types : List Ty) (args : List Nat) (yes no : Nat) :
     Result (PLift (Rule notes claims members f pc (.step (.call name types args []) yes no) (.call site))) := do
-  match callees.lookup (name,site.symbol) with
+  match calls.workers.lookup (name,site.symbol) with
   | none => throw s!"{f.key.1}:{pc}: missing called C worker {site.symbol}"
   | some ⟨child,known,key⟩ =>
     let b : Bridge p texts := ⟨f,pc,child,args,site,yes,no⟩
+    letI := calls.retained
     match b.validate notes claims types with
     | .isTrue valid =>
       have named : child.key.1 = name := congrArg Prod.fst key
       return ⟨named ▸ Rule.call b known valid⟩
     | .isFalse _ => throw s!"{f.key.1}:{pc}: unproved transfer to {child.key.1} or its return edges"
 
-private def inspect (notes : Typing.Notes) (claims : List Transfers.Formal) (callees : WorkerIndex Member.key members)
+private def inspect (notes : Typing.Notes) (calls : Calls members claims)
     (f : Member p texts) (frame : Workers.Frame f.proc f.worker f.pcs)
     (pc : Nat) (i : Instr) (body : Block) : Result (PLift (Rule notes claims members f pc i body)) :=
   match i,body with
   | .step (.call n ts args []) y z,.call site =>
     letI := frame.targets.present
-    checkCall notes claims callees f pc site n ts args y z
+    checkCall notes calls f pc site n ts args y z
   | ins,block =>
     match Workers.checkRule frame pc ins block with
     | some h => .ok ⟨.scalar h.down⟩
     | none => .error s!"{f.key.1}:{pc}: unproved C block or successor"
 
-private def checkPoint {e : Extra p texts} (read : Reader e) (notes : Typing.Notes) (claims : List Transfers.Formal) (callees : WorkerIndex Member.key members)
+private def checkPoint {e : Extra p texts} (read : Reader e) (notes : Typing.Notes) (calls : Calls members claims)
     (f : Member p texts) (frame : Workers.Frame f.proc f.worker f.pcs) (pc : Nat) :
     Result (PLift (Point notes claims members f pc e)) :=
   match a : f.proc.code[pc]?, frame.targets.blocks.read (C.label pc) with
   | some i,some ⟨block,b⟩ => do
     if let some proof ← read notes f pc i block then return ⟨i,block,a,b,.inr proof.down⟩
-    let plain ← inspect notes claims callees f frame pc i block
+    let plain ← inspect notes calls f frame pc i block
     return ⟨i,block,a,b,.inl plain.down⟩
   | _,_ => .error s!"{f.key.1}:{pc}: missing worker block"
 
@@ -106,12 +111,12 @@ def Member.projected? (f : Member p texts) (root : Key) : Option f.Projection :=
   else (Low.certifyFrame f.frame).toOption
 
 private def checkBody {e : Extra p texts} (read : Reader e) (root : Key) (notes : Typing.Notes)
-    (claims : List Transfers.Formal) (callees : WorkerIndex Member.key members) (f : Member p texts) :
+    (calls : Calls members claims) (f : Member p texts) :
     Result (PLift (f.projected? root = none → ∀ pc ∈ f.pcs, Point notes claims members f pc e)) :=
   match f.projected? root with
   | some _ => .ok ⟨fun no => by cases no⟩
   | none => do
-    let blocks ← Certification.all (checkPoint read notes claims callees f f.frame) f.pcs
+    let blocks ← Certification.all (checkPoint read notes calls f f.frame) f.pcs
     return ⟨fun _ => blocks.down⟩
 
 structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes)
@@ -134,7 +139,9 @@ def inspectUnitWith (p : Checked) (name symbol : String) (u : C.TranslationUnit)
   | none => throw s!"missing root worker '{name}'"
   | some ⟨root,first,key⟩ =>
     let r ← Transfers.Retention.inspect p (seeds members)
-    let blocks ← Certification.all (checkBody read (name,symbol) notes r.claims callees) members
+    let retained := Analysis.indexedMembers r.claims.length r.claims
+    let calls : Calls members r.claims := ⟨callees,Analysis.decideMembers retained⟩
+    let blocks ← Certification.all (checkBody read (name,symbol) notes calls) members
     if links : ∀ f ∈ members, WordHelper.Linked u.declarations f.worker.helpers then
       return ⟨members,root,first,key,r,blocks.down,links⟩
     throw s!"'{name}' requires a matching signed shift definition"
