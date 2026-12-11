@@ -57,12 +57,12 @@ def arcs (slots : Nat) (ins : Instr) (inputs : Frames) : List (Nat × Arc) :=
 def Equation.before? (g : Equation) (e : Arc) (back : Bool) : Option Equation := do
   let changed ← e.changes
   let initial := if back then g.initial.plus (.literal g.stride) else g.initial
-  if g.now.untouched changed then
+  if g.now.Untouched changed then
     return if back then equation g.now initial g.stride else g
   let (d,f) ← e.assign
   let k := g.now.coeff (.word d)
   let rest := g.now.plus (.term (.word d)) (-k)
-  guard (rest.untouched changed)
+  guard (decide (rest.Untouched changed))
   return equation (rest.plus f k) initial g.stride
 
 /-- Only named, exit-specific local formals can exempt an actual from
@@ -128,6 +128,7 @@ def Arc.Carries (e : Arc) (back : Bool) (kept : Std.HashSet Nat) (source target 
   (∃ ds ∈ e.changes, ∀ i ∈ ds, i ∉ kept) ∧
   ∀ eq ∈ target, Recorded source (eq.before? e back)
 
+attribute [local instance high] Certification.decideAll in
 instance {e : Arc} : Decidable (e.Carries back kept source target) := by
   unfold Arc.Carries
   infer_instance
@@ -138,7 +139,7 @@ def Transfers (slots : Nat) (code : Array Instr) (head : Nat) (members : PCs)
     ∀ edge ∈ guardedArcs slots ins fixed inputs, members.contains edge.1 →
       edge.2.Carries (edge.1 == head) kept (table.getD pc []) (table.getD edge.1 [])
 
-attribute [local instance high] instDecidableForall in
+attribute [local instance high] instDecidableForall Certification.decideAll in
 @[inline] instance : Decidable (Transfers slots code head members fixed kept table inputs) := by
   unfold Transfers
   infer_instance

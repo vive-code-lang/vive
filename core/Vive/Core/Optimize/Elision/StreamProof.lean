@@ -119,7 +119,7 @@ theorem Equation.advance (real : Arc.applies arc s t) (check : g.before? arc bac
     cases back <;> simp [base,Int.mul_add]; omega
   unfold before? at check
   obtain ⟨diff,writes_ ,more⟩ := Option.bind_eq_some.mp check
-  change (if g.now.untouched diff then some (if back then equation g.now base g.stride else g) else _) = some prior at more
+  change (if g.now.Untouched diff then some (if back then equation g.now base g.stride else g) else _) = some prior at more
   split at more
   · rename_i unchanged
     cases more
@@ -135,7 +135,7 @@ theorem Equation.advance (real : Arc.applies arc s t) (check : g.before? arc bac
     obtain ⟨_,rest,done⟩ := Option.bind_eq_some.mp later
     let k := g.now.coeff (.word d)
     let remain := g.now.plus (.term (.word d)) (-k)
-    have holds_ : remain.untouched diff := by simpa [guard,k,remain] using rest
+    have holds_ : remain.Untouched diff := by simpa [guard,k,remain] using rest
     have prior_ : equation (remain.plus f k) base g.stride = prior := Option.some.inj done
     rw [← prior_,equation_holds,Form.eval_plus,← Form.frame (real.1 _ writes_) holds_,focus] at known
     have scaled : (k*t (.word d)) % 2^64 = (k*f.eval s) % 2^64 := by

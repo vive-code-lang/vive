@@ -157,18 +157,17 @@ theorem obvious_sound {f : Form} (range : Ranges s) (yes : f.obvious = true) : 0
   omega
 
 theorem frame (unchanged : ∀ x : Variable, x.slot ∉ writes → s x = t x)
-    (keep : untouched f writes = true) : f.eval s = f.eval t := by
-  have terms : ∀ xs : Terms, (xs.all fun (x,_) => !writes.contains x.slot) =
-      true → Terms.eval s xs = Terms.eval t xs := by
+    (keep : Untouched f writes) : f.eval s = f.eval t := by
+  have terms : ∀ xs : Terms, (∀ term ∈ xs, term.1.slot ∉ writes) →
+      Terms.eval s xs = Terms.eval t xs := by
     intro xs
     induction xs with
     | nil => intro; rfl
     | cons pair tail ih =>
       obtain ⟨x,k⟩ := pair
       intro all
-      obtain ⟨here,rest⟩ := Bool.and_eq_true_iff.mp all
-      have apart : x.slot ∉ writes := by simpa [List.contains_iff_mem] using here
-      simp only [Terms.eval,unchanged x apart,ih rest]
+      obtain ⟨here,rest⟩ := List.forall_mem_cons.mp all
+      simp only [Terms.eval,unchanged x here,ih rest]
   exact congrArg (f.offset + ·) (terms _ keep)
 
 end Form

@@ -42,7 +42,7 @@ def Edge.alternatives (e : Edge) (g : Form) (hints : List Nat) : List Row :=
   | none => []
   | some slots =>
     let reduced := e.rules.flatMap fun r => (r.factors g hints).filterMap (r.reduce g slots)
-    if g.untouched slots then reduced ++ [[g]] else reduced
+    if g.Untouched slots then reduced ++ [[g]] else reduced
 
 def Edge.Justifies (e : Edge) (row : Row) (hints : List Nat) (g : Form) : Prop :=
   ∃ needs ∈ e.alternatives g hints, ∀ f ∈ needs, row.entails f
@@ -53,7 +53,7 @@ instance {e : Edge} : Decidable (e.Justifies row hints g) :=
   let checked : Bool := match e.writes with
     | none => false
     | some slots =>
-      (g.untouched slots && row.entails g) ||
+      (decide (g.Untouched slots) && row.entails g) ||
         e.rules.any fun r => (r.factors g hints).any fun k =>
           (r.reduce g slots k).any (fun (needs : Row) => needs.all row.entails)
   decidable_of_iff (checked = true) (by
@@ -61,7 +61,7 @@ instance {e : Edge} : Decidable (e.Justifies row hints g) :=
       cases source : e.writes with
       | none => simp [checked,Edge.alternatives,source]
       | some slots =>
-        cases keep : g.untouched slots <;>
+        by_cases keep : g.Untouched slots <;>
           simp [checked,Edge.alternatives,source,keep,Option.any,Bool.or_comm] <;> rfl
     simp only [Edge.Justifies,same,List.any_eq_true,List.all_eq_true])
 

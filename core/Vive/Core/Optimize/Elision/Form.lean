@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.Optimize.IndexedAccess
 
 namespace Vive.Core.Optimizer.Elision
@@ -73,7 +74,16 @@ def lower : Terms → Option Int
     beyond the individual word and extent ranges. -/
 def obvious (f : Form) := f.offset ≥ 0 && (lower f.terms).any fun n => f.offset + n ≥ 0
 
-def untouched (f : Form) (writes : List Nat) := f.terms.all fun (x,_) => !writes.contains x.slot
+/-- Every slot observed by the inequality survives the transition. -/
+def Untouched (f : Form) (writes : List Nat) : Prop :=
+  ∀ term ∈ f.terms, term.1.slot ∉ writes
+
+instance : Decidable (Untouched f writes) :=
+  if empty : writes.isEmpty then isTrue (by simp [Untouched,List.isEmpty_iff.mp empty])
+  else
+    letI (term : Variable × Int) : Decidable (term.1.slot ∉ writes) :=
+      decidable_of_iff (!writes.contains term.1.slot) (by simp [List.contains_iff_mem])
+    Certification.decideAll f.terms
 
 end Form
 end Vive.Core.Optimizer.Elision
