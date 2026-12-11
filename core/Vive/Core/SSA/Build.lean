@@ -13,7 +13,7 @@ namespace Builder
 -- lookups shared across its arms.
 @[noinline] def SiteEffects.bindSlot (info : SiteEffects) (fixed : Array Bool)
     (row : Std.TreeMap Nat Value) (reachable : Bool) (i : Nat) : Binding :=
-  let atSlot := fun slot => (valueIn fixed row slot).getD .vacant
+  let atSlot := keyAt fixed row
   let result := fun (d : Option Definition) => d.map fun
     | .value v => v
     | .copy src => atSlot src
@@ -30,10 +30,9 @@ def SiteEffects.bindHome (info : SiteEffects) (fixed : Array Bool) (row : Std.Tr
   | r => (info.bindSlot fixed row live i).atHome permit r
 
 def assignedHomes (fixed : Array Bool) (row : Std.TreeMap Nat Value) (info : SiteEffects) (snapshot : Bool) :=
-  let lookup := valueIn fixed row
   info.reads.map fun i =>
-    let v := (lookup i).getD .vacant
-    let home := if snapshot then none else v.home?.filter fun j => j == i || lookup j == some v
+    let v := keyAt fixed row i
+    let home := if snapshot then none else v.home?.filter fun j => j == i || valueIn fixed row j == some v
     (v,home.getD i)
 
 /-- A child loan is indexed by its two coordinate slots. When one SSA
@@ -42,15 +41,14 @@ def namedWords (fixed : Array Bool) (row : Std.TreeMap Nat Value) (homes : List 
     (reachable snapshot : Bool) (op : Op) : Bool :=
   if snapshot then match op with
     | .openSlice _ 0 (.reg first) (.reg count) | .reverseRange 0 (.reg first) (.reg count) =>
-      let same := fun i => (homes.lookup ((valueIn fixed row i).getD .vacant)).get! == i
+      let same := fun i => (homes.lookup (keyAt fixed row i)).get! == i
       reachable && same first && same count
     | _ => reachable
   else reachable
 
 def assign (layout : Array Slot) (fixed : Array Bool) (returns : Core.Instr → List Nat) (row : Std.TreeMap Nat Value)
     (info : SiteEffects) (reachable snapshot : Bool) (ins : Core.Instr) (guarded : Bool := scopedReads layout) : Site := Id.run do
-  let lookup := valueIn fixed row
-  let atSlot := fun i => (lookup i).getD .vacant
+  let atSlot := keyAt fixed row
   let use := fun i => (⟨i,atSlot i⟩ : Use)
   match ins with
   | .step op yes no =>
