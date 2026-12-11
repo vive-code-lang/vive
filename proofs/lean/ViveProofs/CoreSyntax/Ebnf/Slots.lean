@@ -16,11 +16,11 @@ private abbrev name := token "NAME"
 private abbrev maybe := Rule.optional (literal "?")
 private abbrev origins := Rule.optional (ref "slot-origins")
 private abbrev names := name ⋅ Rule.many (literal "|" ⋅ name)
-private abbrev alternatives := literal "@" ⋅ names
+private abbrev originList := literal "@" ⋅ names
 private abbrev pair := literal "@" ⋅ name ⋅ literal "&" ⋅ name
 private abbrev form := (name ⋅ maybe) ⋅ literal ":" ⋅ (storageType ⋅ origins)
 
-def slots : Rules := [("slot-origins",alternatives),("slot-origins",pair),("typed-slot",form)]
+def slots : Rules := [("slot-origins",originList),("slot-origins",pair),("typed-slot",form)]
 
 private theorem compact_names (items : List String) (ok : ∀ s ∈ items, Header.Name s) :
     compact (String.intercalate "|" items) = String.intercalate "|" items := by
@@ -55,7 +55,7 @@ private theorem origin_suffix (link : Supplies g slots) (ann : Annotation raw ty
     have text : String.intercalate "|" (first::rest) = names := items.join
     have list : Packed g (name ⋅ Rule.many (literal "|" ⋅ name)) (String.intercalate "|" (first::rest)) :=
       Packed.list "|" (by simp) (fun _ m => Packed.name (valid _ m))
-    have accepted := ((Packed.lit "@").seq list).grant (link "slot-origins" alternatives (by simp [slots]))
+    have accepted := ((Packed.lit "@").seq list).grant (link "slot-origins" originList (by simp [slots]))
     refine ⟨_,by rw [←e,←noPair,←text,String.append_assoc],?_,accepted.present⟩
     rw [Text.compact_append,compact_names _ valid]; rfl
 
