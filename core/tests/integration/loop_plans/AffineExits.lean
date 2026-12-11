@@ -56,7 +56,7 @@ private def check (rows cols : Nat) (priorColumn postTest : Bool) : IO Unit := d
   unless result == expected && (← IO.ofExcept (readArg slots (.reg 1))) == finalCol.toUInt64 do
     throw (IO.userError "incorrect source memory or final inner counter")
 
-def main : IO Unit := do
+def LoopPlanCases.affineExits : IO Unit := do
   check 4 4 false false
   check 4 4 true false
   check 0 4 false false
