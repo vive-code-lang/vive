@@ -3057,6 +3057,18 @@ or `row[first..]` to continue to the end. For example,
 `for sample in data[4..].u24be` skips four bytes and visits each
 complete three-byte cell. In `data.u24be[4..]`, the cut skips four cells.
 
+Return several shared windows together. Here both borrow `src`.
+
+```vive
+fn split(src:bytes, cut:word) -> front back:bytes
+  return src[..cut], src[cut..]
+```
+
+If a later return operand refuses, implicit propagation releases the
+earlier loans opened by that return unless the failure exit keeps them.
+An explicit `on fail` handler owns the cleanup. You can also name the
+windows first and `return before, after` to reborrow them.
+
 Use `let rows:bytes[] = [header payload[..n]]` to select among borrowed
 regions. This captures the descriptors from left to right into a table
 local to the call. The original regions stay borrowed through the last
