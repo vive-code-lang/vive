@@ -111,13 +111,14 @@ def full_probe_cycle(root):
     return t.source()
 
 
-def tables(root):
-    assert growth(root, 'map', mapping(root), mapping(root, refuse=True), DENY_TABLE_GROWTH) > 1
-    assert check(root, 'set', membership(root)) > 1
-    assert check(root, 'group-churn', group_churn(root)) == 1
-    assert check(root, 'full-probe-cycle', full_probe_cycle(root)) == 1
+def tables(programs):
+    root = programs.work
+    assert growth(programs, 'map', mapping(root), mapping(root, refuse=True), DENY_TABLE_GROWTH) > 1
+    assert check(programs, 'set', membership(root)) > 1
+    assert check(programs, 'group-churn', group_churn(root)) == 1
+    assert check(programs, 'full-probe-cycle', full_probe_cycle(root)) == 1
     for name in ('map_update', 'buckets'):
-        check(root, name, (HERE / (name + '.vive')).read_text())
+        check(programs, name, (HERE / (name + '.vive')).read_text())
     print('Map and set traces, failed growth and initialization, displaced groups and bounded misses passed')
 
 

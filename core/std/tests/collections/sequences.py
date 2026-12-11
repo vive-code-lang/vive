@@ -71,12 +71,13 @@ def check_rejected(root):
     assert result.returncode == 1 and not result.stdout and 'call vec_pop' in result.stderr, result.stderr
 
 
-def sequences(root):
+def sequences(programs):
+    root = programs.work
     for name, vector in [('vector', True), ('deque', False)]:
-        assert growth(root, name, sequence(root, vector), sequence(root, vector, refuse=True),
+        assert growth(programs, name, sequence(root, vector), sequence(root, vector, refuse=True),
                       DENY_SEQUENCE_GROWTH) == 1
     for name in ('orders', 'indices'):
-        check(root, name, (HERE / (name + '.vive')).read_text())
+        check(programs, name, (HERE / (name + '.vive')).read_text())
     check_rejected(root)
     print('Vector and deque model traces, failed growth and initialization, orders, indices and use after drop passed')
 
