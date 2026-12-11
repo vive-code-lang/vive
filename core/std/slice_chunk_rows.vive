@@ -13,11 +13,8 @@ private fn partition_rows val n width reverse -> shape:ChunkRowShape, first rema
   size = width
   pack shape size count
 
-places state:P
-places rows:SliceChunkRows<T>@data
-places shape:ref<ChunkRowShape>
-places data:slice<T>
-places rest:slice<T>@data
+places state:P rows:SliceChunkRows<T>@data shape:ref<ChunkRowShape>
+places data:slice<T> rest:slice<T>@data
 
 fn chunk_row_count edit shape -> n
   n = shape.count

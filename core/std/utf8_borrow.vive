@@ -5,8 +5,7 @@ private record BorrowedStr anchored bytes first stop:word
 
 places: word
 
-places view:BorrowedStr@data
-places data:bytes
+places view:BorrowedStr@data data:bytes
 
 namespace utf8
 

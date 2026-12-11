@@ -6,12 +6,9 @@ resource VectorDedupPair<T> cursor:compact<T>
 
 places: word
 
-places policy:P
-places settlement:S
-places earlier later:T
-places vec:Vector<T>
-places scan:VectorDedupBy<T>
-places pair:VectorDedupPair<T>
+places policy:P settlement:S
+places earlier later:T vec:Vector<T>
+places scan:VectorDedupBy<T> pair:VectorDedupPair<T>
 
 namespace vector_dedup
 

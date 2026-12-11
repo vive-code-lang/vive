@@ -2,9 +2,7 @@ import owned_deque.vive
 
 places: word
 
-places policy:P
-places data:ref<Deque<T>>
-places needle:ref<K>
+places policy:P data:ref<Deque<T>> needle:ref<K>
 
 # The position is the first equal key or its insertion index.
 fn deque_binary_search<T> edit data edit key:ref<T> -> pos found

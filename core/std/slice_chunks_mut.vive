@@ -26,10 +26,8 @@ private fn chunk_bounds n width reverse exact -> bounds:ChunkBounds, remainder l
   finish:
   pack bounds .. size short count direction
 
-places state:P
-places iter:SliceChunksExactMut<T>
-places data:buffer<T>
-places child:mutslice<T>
+places state:P iter:SliceChunksExactMut<T>
+places data:buffer<T> child:mutslice<T>
 
 private fn chunks_mut_new<T> take data, width reverse -> iter:SliceChunksMut<T> ! data
   let bounds:ChunkBounds

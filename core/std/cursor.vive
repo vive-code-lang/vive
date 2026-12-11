@@ -11,8 +11,7 @@ bind cursor_bits<BitsBE> bits_read
 bind cursor_bits<BitsLE> bits_read_le
 
 places: word
-places data:bytes
-places cursor:Cursor<Unit>@data
+places data:bytes cursor:Cursor<Unit>@data
 arithmetic wrapping
 
 # First and stop delimit the unread half-open interval of this exact input.

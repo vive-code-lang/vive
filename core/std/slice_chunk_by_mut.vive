@@ -7,10 +7,8 @@ resource SliceChunkByMut<P,T> data:buffer<T> policy:P bounds:MutableGroupBounds
 
 places: word
 
-places policy:P
-places iter:SliceChunkByMut<P,T>
-places visitor:V
-places child:mutslice<T>
+places policy:P iter:SliceChunkByMut<P,T>
+places visitor:V child:mutslice<T>
 
 fn slice_chunk_by_mut<P,T> take data:buffer<T> take policy -> iter ! data policy
   let bounds:MutableGroupBounds

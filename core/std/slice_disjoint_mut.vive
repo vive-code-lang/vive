@@ -2,8 +2,7 @@ method visit_disjoint_mut<P,T>(first second:mutslice<T> state:P) ok = err =
 
 places: word
 
-places state:P
-places child:mutslice<T>
+places state:P child:mutslice<T>
 
 namespace slice_get_disjoint
 

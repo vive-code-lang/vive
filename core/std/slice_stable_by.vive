@@ -2,12 +2,9 @@ imports swap slice_child_order stable_sort
 
 places: word
 
-places plan:CachedPlan
-places keys:Vector<KeyValue<word,CacheUnit>>
-places child:mutslice<T>
-places p:owner
-places policy:ref<P>
-places data:slice<T>
+places plan:CachedPlan keys:Vector<KeyValue<word,CacheUnit>>
+places child:mutslice<T> p:owner
+places policy:ref<P> data:slice<T>
 
 # Binary-search a sorted run relative to one pivot in the original child.
 # An upper bound retains earlier equal residents on the left of the merge.

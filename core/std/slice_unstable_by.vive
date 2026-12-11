@@ -2,8 +2,7 @@ imports indexed_heap indexed_select three_way_partition order_policy indexed_sor
 
 places: word
 
-places child:mutslice<T>
-places policy:ref<P>
+places child:mutslice<T> policy:ref<P>
 
 namespace child
 

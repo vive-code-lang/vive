@@ -23,9 +23,7 @@ fn map_init<K,V> ?map:HashMap<K,V> reserve -> map
   AllocateBuckets hm_buckets
   pack map ..
 
-places map:HashMap<K,V>
-places key stored:K
-places entry:MapEntry<K,V>
+places map:HashMap<K,V> key stored:K entry:MapEntry<K,V>
 signature: value:V
 places query:ref<K>
 
