@@ -5,6 +5,7 @@ import Vive.Core.CursorBounds
 import Vive.Core.RangeReference
 import Vive.Core.Range.Observations
 import Vive.Core.ReferenceHistory
+import Vive.Core.Reference.Cursor
 
 namespace Vive.Core.CursorBounds
 open Reference
@@ -115,13 +116,6 @@ private theorem buffer_length (read : readBuffer s i = .ok (cap, cells)) : sourc
   cases v <;> try contradiction
   case' reference target => cases target <;> try contradiction
   all_goals cases buffer; rfl
-
-private theorem compact_live (read : readCompact s i = .ok (cap, state)) :
-    liveAt s i = .ok (.compact cap state) := by
-  obtain ⟨v,live,cursor⟩ := Result.bind_ok read
-  cases v <;> try contradiction
-  cases cursor
-  exact live
 
 private theorem next_read {before after : Compaction Value} {item : Value}
     (taken : before.next = some (item, after)) :
@@ -263,7 +257,7 @@ private theorem next_permits (unique : c.slots.Nodup) (bound : c.cursor < s.size
     cases done
     change c.project ((s.set! c.cursor (some (.compact cap after))).set! dst (some item)) = _
     rw [project_outside outside, project_cursor unique bound]
-    have before := cursor_seen (compact_live read)
+    have before := cursor_seen (readCompact_iff.mp read)
     simp only [Config.project, before, Compaction.next_extent state after item taken, next_read taken]
 
 private theorem keep_permits (unique : c.slots.Nodup) (bound : c.cursor < s.size)
@@ -282,7 +276,7 @@ private theorem keep_permits (unique : c.slots.Nodup) (bound : c.cursor < s.size
     cases done
     change c.project ((s.set! c.cursor (some (.compact cap after))).set! src none) = _
     rw [project_outside outside, project_cursor unique bound]
-    have before := cursor_seen (compact_live read)
+    have before := cursor_seen (readCompact_iff.mp read)
     simp only [Config.project, before, Compaction.keep_extent state after item kept, keep_read kept]
 
 private theorem last_preserves (raw : runOp policy s m (.compactLast dst cursor) = .ok out) :
@@ -456,8 +450,8 @@ private theorem next_when_inside (view : liveAt s cursor = .ok (.compact cap sta
     | nil => simp [Compaction.extent] at inside
     | cons item rest =>
       refine ⟨item, ⟨kept, holes+1, rest⟩, rfl, ?_⟩
-      have reader : readCompact s cursor = .ok (cap, ⟨kept, holes, item :: rest⟩) := by
-        unfold readCompact; rw [view]; rfl
+      have reader : readCompact s cursor = .ok (cap, ⟨kept, holes, item :: rest⟩) :=
+        readCompact_iff.mpr view
       change (readCompact s cursor >>= _) = _
       rw [reader]
       rfl

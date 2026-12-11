@@ -3,6 +3,7 @@ import Vive.Analysis.Flow
 import Vive.Core.Optimize.Compaction.Vacancy
 import Vive.Core.CallFrame
 import Vive.Core.CallFrameProof
+import Vive.Core.Reference.Cursor
 
 namespace Vive.Core.CursorVacancy
 open Reference
@@ -38,17 +39,6 @@ private theorem same_slot (valid : Valid cursor lower before)
   obtain ⟨cap,c,seen,bound⟩ := valid positive
   exact ⟨cap,c,by simpa only [liveAt,same] using seen,bound⟩
 
-private theorem compact_seen
-    (read : (do
-      let .compact cap state ← liveAt slots cursor | throw "reference: expected compaction cursor"
-      pure (cap,state)) = .ok (cap,c)) :
-    liveAt slots cursor = .ok (.compact cap c) := by
-  obtain ⟨value,seen,shape⟩ := Result.bind_ok read
-  cases value <;> simp [pure,Except.pure,throw,Except.error] at shape
-  case compact capacity state =>
-    obtain ⟨rfl,rfl⟩ := shape
-    exact seen
-
 private theorem seen_in_frame (seen : liveAt slots cursor = .ok value) : cursor < slots.size := by
   by_cases inside : cursor < slots.size
   · exact inside
@@ -79,10 +69,7 @@ private theorem next_valid (different : cursor ≠ dst) (valid : Valid cursor lo
     (raw : runOp policy slots mem (.compactNext cursor dst) = .ok out) :
     Valid cursor (if out.ok then min cap (lower+1) else lower) out.slots := by
   obtain ⟨⟨capacity,c⟩,read,tail⟩ := Result.bind_ok raw
-  change (do
-    let .compact cap state ← liveAt slots cursor | throw "reference: expected compaction cursor"
-    pure (cap,state)) = .ok (capacity,c) at read
-  have seen := compact_seen read
+  have seen := readCompact_iff.mp read
   have inside := seen_in_frame seen
   have bound := seen_bound valid seen
   cases c using Compaction.casesUnread with
@@ -107,10 +94,7 @@ private theorem keep_effect (valid : Valid cursor lower slots)
     ∃ after, effect cap cursor out.ok (.compactKeep cursor src) lower frames = some after ∧
       Valid cursor after out.slots := by
   obtain ⟨⟨capacity,c⟩,read,tail⟩ := Result.bind_ok raw
-  change (do
-    let .compact cap state ← liveAt slots cursor | throw "reference: expected compaction cursor"
-    pure (cap,state)) = .ok (capacity,c) at read
-  have seen := compact_seen read
+  have seen := readCompact_iff.mp read
   have inside := seen_in_frame seen
   have bound := seen_bound valid seen
   obtain ⟨item,_,done⟩ := Result.bind_ok tail
