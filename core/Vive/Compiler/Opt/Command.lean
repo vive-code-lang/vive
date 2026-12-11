@@ -43,13 +43,6 @@ private def diff (a b : String) := IO.FS.withTempFile fun left l =>
     if result.exitCode > 1 then throw (IO.userError result.stderr)
     return result.stdout
 
-private def ProbeFailure.sameSymptom (a b : ProbeFailure) : Bool :=
-  let x := a.difference
-  let y := b.difference
-  a.stage == b.stage && x.path == y.path && x.kind == y.kind &&
-    (x.kind != "native-exit" || x.actual == y.actual) &&
-    (x.kind != "status" || x.expected == y.expected)
-
 private def accept (r : Request) (expected : Option BoundDecision) (s : Snapshot) (entry : Root) : IO (Option Snapshot) := do
   if let some oracle := r.oracle then
     return ← IO.FS.withTempDir fun dir => do
@@ -59,11 +52,7 @@ private def accept (r : Request) (expected : Option BoundDecision) (s : Snapshot
       if result.exitCode > 1 then throw (IO.userError s!"oracle failed ({result.exitCode}): {result.stderr}")
       return if result.exitCode == 0 then some s else none
   if r.predicate == "mismatch" then
-    let p := entry.program
-    unless (HostCall.prepare p r.root r.inputs >>= fun abi => abi.reference p r.root).isOk do return none
-    let (_, some failure) ← probe p r | return none
-    if let some previous := s.probe?.bind (·.failure) then
-      unless previous.sameSymptom failure do return none
+    let some failure ← reproduce? entry.program r (s.probe?.bind (·.failure)) | return none
     return some (s.withProbe r.toProbeInput (some failure))
   let .ok rows := entry.boundDecisions r | return none
   let keep := rows.any fun row => row.proved == (r.predicate == "proved") &&

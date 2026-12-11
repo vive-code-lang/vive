@@ -216,17 +216,24 @@ os.execvp(cc, [cc, *sys.argv[1:]])
 """)
     cc.chmod(0o755)
     env = dict(os.environ, CC=str(cc), REAL_CC=os.environ.get('CC', 'clang'))
+    saved = tmp/'native-failure.vir'
     for src, dst, path, kind, expected, actual in [
         ('ff', '0103', ['result', 'cursor'], 'value', 2, 7),
         ('', '0103', ['refusal', 'cursor'], 'clobbered', 2**64-1, 7),
         ('', '0003', ['mutableBytes', 'dst', 1], 'value', 3, 9),
     ]:
-        run = subprocess.run([VIVE, 'opt', 'probe', source, 'read', '--', 'hex:'+src, 'hex:'+dst],
+        run = subprocess.run([VIVE, 'opt', 'probe', source, 'read', '--save-case', saved,
+                              '--', 'hex:'+src, 'hex:'+dst],
                              env=env, capture_output=True, text=True)
         assert run.returncode == 1 and run.stdout, run
         report = json.loads(run.stdout)
         assert report['firstMismatch'] == 'native' and not report['match'], report
         assert report['firstDifference'] == dict(path=path, kind=kind, expected=expected, actual=actual), report
+        if kind == 'clobbered':
+            subprocess.run([VIVE, 'opt', 'reduce', saved, '--keep', 'mismatch', '--out', saved],
+                           check=True, env=env, capture_output=True)
+            failure = json.loads(saved.read_text())['probe']['failure']
+            assert failure == dict(stage='native', difference=report['firstDifference'])
 
 
 def reduce_observation(tmp):

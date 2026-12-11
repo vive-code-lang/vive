@@ -15,12 +15,24 @@ private def checkedProcess (cmd : String) (args : Array String) : IO String := d
   unless p.exitCode == 0 do throw (IO.userError s!"{cmd} exited {p.exitCode}: {p.stderr}")
   return p.stdout
 
-/-- Exercise the public host ABI, including the refusal output sentinel. -/
-def probe (p : Checked) (r : Request) : IO (Json × Option ProbeFailure) := do
-  let abi ← IO.ofExcept (HostCall.prepare p r.root r.inputs)
+private structure ReferenceProbe where
+  abi : HostCall
+  observed : HostCall.Observation
+  failure : Option ProbeFailure
+  ns : Nat
+
+private def observe (p : Checked) (r : Request) : ExceptT String IO ReferenceProbe := do
+  let abi ← liftExcept (HostCall.prepare p r.root r.inputs)
   let start ← IO.monoNanosNow
-  let reference ← IO.ofExcept (abi.observeReference p r.root)
-  let refTime ← IO.monoNanosNow
+  let observed ← liftExcept (abi.observeReference p r.root)
+  let elapsed := (← IO.monoNanosNow) - start
+  let difference := r.expected.bind fun j => abi.expectedDifference j observed
+  return ⟨abi, observed, difference.map (ProbeFailure.mk "reference"), elapsed⟩
+
+private def ReferenceProbe.run (ref : ReferenceProbe) (p : Checked) (r : Request) :
+    IO (Json × Option ProbeFailure) := do
+  let abi := ref.abi
+  let start ← IO.monoNanosNow
   let unit ← IO.ofExcept (cExport p r)
   let code := unit.code
   let exportTime ← IO.monoNanosNow
@@ -42,17 +54,38 @@ def probe (p : Checked) (r : Request) : IO (Json × Option ProbeFailure) := do
     let endRun ← IO.monoNanosNow
     let (native,callNs,nativeDifference) ← if execution.exitCode == 0 then do
       let (value,ns) ← IO.ofExcept (abi.native execution.stdout)
-      pure (toJson value,toJson ns,abi.firstDifference reference value)
+      pure (toJson value,toJson ns,abi.firstDifference ref.observed value)
     else do
       let code := toJson execution.exitCode.toNat
       let value := Json.mkObj [("status",toJson "native-exit"),("exit",code),("diagnostic",toJson execution.stderr)]
       pure (value,Json.null,some ⟨[toJson "exit"],"native-exit",toJson 0,code⟩)
-    let refDifference := r.expected.bind fun j => abi.expectedDifference j reference
-    let failure := refDifference.map (ProbeFailure.mk "reference") <|> nativeDifference.map (ProbeFailure.mk "native")
-    let report := Json.mkObj [("reference",toJson reference),("native",native),("match",toJson nativeDifference.isNone),
+    let failure := ref.failure <|> nativeDifference.map (ProbeFailure.mk "native")
+    let report := Json.mkObj [("reference",toJson ref.observed),("native",native),("match",toJson nativeDifference.isNone),
       ("firstMismatch",toJson (failure.map (·.stage))),("firstDifference",toJson (failure.map (·.difference))),
-      ("referenceNs",toJson (refTime-start)),("coreExportNs",toJson (exportTime-refTime)),
+      ("referenceNs",toJson ref.ns),("coreExportNs",toJson (exportTime-start)),
       ("cCompileAndLinkNs",toJson (beginRun-beginCC)),("nativeCallNs",callNs),("nativeProcessNs",toJson (endRun-beginRun))]
     let report := if let some j := r.expected then report.setObjVal! "expected" j else report
     return (report,failure)
+
+/-- Exercise the public host ABI, including the refusal output sentinel. -/
+def probe (p : Checked) (r : Request) : IO (Json × Option ProbeFailure) := do
+  let ref ← IO.ofExcept (← (observe p r).run)
+  ref.run p r
+
+private def ProbeFailure.sameSymptom (a b : ProbeFailure) : Bool :=
+  let x := a.difference
+  let y := b.difference
+  a.stage == b.stage && x.path == y.path && x.kind == y.kind &&
+    (x.kind != "native-exit" || x.actual == y.actual) &&
+    (x.kind != "status" || x.expected == y.expected)
+
+/-- A reference discrepancy is always first. If it rules out the saved
+    symptom, the candidate needs no native build. -/
+def reproduce? (p : Checked) (r : Request) (previous : Option ProbeFailure) : IO (Option ProbeFailure) := do
+  let .ok ref ← (observe p r).run | return none
+  if let some want := previous then
+    unless ref.failure.elim (want.stage == "native") want.sameSymptom do return none
+  let (_, failure) ← ref.run p r
+  return failure.filter fun actual => previous.all (·.sameSymptom actual)
+
 end Vive.Compiler.Opt
