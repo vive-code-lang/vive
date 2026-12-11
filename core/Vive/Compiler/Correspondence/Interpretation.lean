@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Origins
 import Vive.Compiler.Correspondence.Traversal
+import Vive.Core.Check
+import Vive.Core.KeyLower.Requests
+import Vive.Core.KeyProcedures
 import Vive.Core.Reference.Provider.Invocation
 
 /-! A named instance denotes its admitted instructions at the requested
@@ -8,6 +11,22 @@ types, with method bindings selected from the source and structural
 keys generated in isolation. The entry can be inside a larger graph. -/
 namespace Vive.Compiler.Correspondence.Selection
 open Core Reference
+
+/-- Check the generated library in isolation from the candidate workers. -/
+def recipes (records : List Record) (entry : String) (rs : Requests) : Result Checked := do
+  if rs.isEmpty then return {records, procs := []}
+  let defs ← Keys.generate records rs (KeyLower.keySymbol entry) (KeyLower.helperSymbol entry)
+  Core.check {records,procs := defs}
+
+theorem recipes_checked (h : recipes records entry rs = .ok lib) (hit : lib.findProc? n = some q) :
+    ∃ defs, Keys.generate records rs (KeyLower.keySymbol entry) (KeyLower.helperSymbol entry) = .ok defs ∧
+      Core.check {records,procs := defs} = .ok lib := by
+  unfold recipes at h
+  split at h
+  · cases Except.ok.inj h
+    rw [Checked.findProc?_eq] at hit
+    cases hit
+  · exact Result.bind_ok h
 
 /-- Rechecking can reorder nominal declarations. The named layouts,
     field order, grants, and ownership policies must survive. -/
