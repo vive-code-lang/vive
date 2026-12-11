@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable
 import Vive.Core.Loans.Rebase
 
 /-! Each resulting parent is the endpoint of a finite path through

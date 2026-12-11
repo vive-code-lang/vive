@@ -23,7 +23,7 @@ def main():
                                           "--trust-foreign-module", source])
         (work / "writes.h").write_bytes(header)
         text = source.read_text()
-        for label, before, after, diagnostic in (
+        invalid = (
             ("sequential", "threadsafe noescape", "noescape", "without the threadsafe contract"),
             ("escaping", "threadsafe noescape", "threadsafe", "foreign byte views require noescape"),
             ("unmarked", "nounwind noescape", "nounwind", "foreign byte views require noescape"),
@@ -31,7 +31,8 @@ def main():
             ("overlap", "dst[0,cut] dst[cut,1]", "dst[0,2] dst[1,2]", "cannot prove dst[0,2] and dst[1,2] disjoint"),
             ("lost_on_success", "ok = count err =", "ok mode count err =", "must remain live on both exits"),
             ("lost_on_refusal", "ok = count err =", "ok = count err mode", "must remain live on both exits"),
-        ):
+        )
+        for label, before, after, diagnostic in invalid:
             bad = work / (label + ".vive")
             bad.write_text(text.replace(before, after, 1))
             result = subprocess.run([args.compiler, "export-local", bad, *exports,
@@ -43,7 +44,7 @@ def main():
         subprocess.run([args.cc, "-std=c17", "-pthread", *flags, "-I", work, "-I", CORE / "runtime",
                         HERE / "native.c", "-o", exe], check=True)
         subprocess.run([exe], check=True)
-    print("Writable windows, partial refusal, joined disjoint borrows and six rejected declarations/calls passed.")
+    print(f"Writable windows, partial refusal, joined disjoint borrows and {len(invalid)} rejection cases passed.")
 
 
 if __name__ == "__main__":

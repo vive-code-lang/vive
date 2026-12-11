@@ -1,5 +1,4 @@
 import Vive.Language
-import Vive.Language.Composition
 
 /-!
 Two independently verified primitive families can inhabit the same recursive,
@@ -12,18 +11,6 @@ namespace Vive.Link
 open Language
 
 variable {T A C X E D G U B K Y F H W : Type}
-
-private def frameEffect (packLocal : α → β) (packGlobal : γ → δ) : Effect α γ → Effect β δ
-  | .wait => .wait
-  | .next arm x g => .next arm (packLocal x) (packGlobal g)
-
-def runtime (a : Runtime X A C E G) (b : Runtime Y B K F W) :
-    Runtime (X × Y) (Sum A B) (C × K) (E × F) (G × W) where
-  prim
-    | .inl op, (x, y), (g, w), (e, _) => (a.prim op x g e).map (frameEffect (·, y) (·, w))
-    | .inr op, (x, y), (g, w), (_, f) => (b.prim op y w f).map (frameEffect (x, ·) (g, ·))
-  split cut s := splitBoth (a.split cut.1 s.1) (b.split cut.2 s.2)
-  join cut l r := joinBoth (a.join cut.1 l.1 r.1) (b.join cut.2 l.2 r.2)
 
 def model (a : Model D T X C G) (b : Model H U Y K W) :
     Model (D × H) (T × U) (X × Y) (C × K) (G × W) where
@@ -86,8 +73,8 @@ theorem laws (al : Laws a ar am) (bl : Laws b br bm) :
         have eq : mapArms (·,tb) arms = outs := by simpa [rules, ha] using rule
         subst outs
         rcases al.primitive (e := e) ha rep.1 world.1 with wait | ⟨q,x',g',u,hr,arm,ok,valid,own⟩
-        · exact Or.inl (by simp [runtime, frameEffect, wait])
-        · exact Or.inr ⟨q, (x',y), (g',w), (u,tb), by simp [runtime, frameEffect, hr],
+        · exact Or.inl (by simp [runtime, mapEffect, wait])
+        · exact Or.inr ⟨q, (x',y), (g',w), (u,tb), by simp [runtime, mapEffect, hr],
             by simp [pick_mapArms, arm], ⟨ok, rep.2⟩, ⟨valid, world.2⟩, ⟨own, bl.refl db w⟩⟩
     | inr op =>
       cases hb : b.prim op tb with
@@ -96,8 +83,8 @@ theorem laws (al : Laws a ar am) (bl : Laws b br bm) :
         have eq : mapArms (ta,·) arms = outs := by simpa [rules, hb] using rule
         subst outs
         rcases bl.primitive (e := f) hb rep.2 world.2 with wait | ⟨q,y',w',u,hr,arm,ok,valid,own⟩
-        · exact Or.inl (by simp [runtime, frameEffect, wait])
-        · exact Or.inr ⟨q, (x,y'), (g,w'), (ta,u), by simp [runtime, frameEffect, hr],
+        · exact Or.inl (by simp [runtime, mapEffect, wait])
+        · exact Or.inr ⟨q, (x,y'), (g,w'), (ta,u), by simp [runtime, mapEffect, hr],
             by simp [pick_mapArms, arm], ⟨rep.1, ok⟩, ⟨world.1, valid⟩, ⟨al.refl da g, own⟩⟩
   partition := by
     intro k d t l r x g split rep world
@@ -113,8 +100,7 @@ theorem laws (al : Laws a ar am) (bl : Laws b br bm) :
     obtain ⟨xb,hb,pb⟩ := bl.recombine j.2 fam.2 rl.2 rr.2 world.2
     exact ⟨(xa,xb), by simp [runtime, joinBoth, ha, hb], ⟨pa,pb⟩⟩
 
-/-- A checked arm keeps the other library's type unchanged. Raw effects below
-    frame the other library's local and shared state in exactly the same way. -/
+/-- A checked arm keeps the other library's type unchanged. -/
 theorem left_arm {op : A} (arm : a.prim op t = some arms) (u : U) (q : Bool) :
     ((rules a b).prim (.inl op) (t,u)).bind (pick · q) =
     (pick arms q).map (·,u) := by simp [rules, arm, pick_mapArms]
@@ -122,15 +108,5 @@ theorem left_arm {op : A} (arm : a.prim op t = some arms) (u : U) (q : Bool) :
 theorem right_arm {op : B} (arm : b.prim op u = some arms) (t : T) (q : Bool) :
     ((rules a b).prim (.inr op) (t,u)).bind (pick · q) =
     (pick arms q).map (t,·) := by simp [rules, arm, pick_mapArms]
-
-theorem left_effect {op : A} (y : Y) (w : W) (f : F) :
-    (runtime ar br).prim (.inl op) (x,y) (g,w) (e,f) =
-    (ar.prim op x g e).map (fun outcome => match outcome with
-      | .wait => .wait | .next q x' g' => .next q (x',y) (g',w)) := rfl
-
-theorem right_effect {op : B} (x : X) (g : G) (e : E) :
-    (runtime ar br).prim (.inr op) (x,y) (g,w) (e,f) =
-    (br.prim op y w f).map (fun outcome => match outcome with
-      | .wait => .wait | .next q y' w' => .next q (x,y') (g,w')) := rfl
 
 end Vive.Link

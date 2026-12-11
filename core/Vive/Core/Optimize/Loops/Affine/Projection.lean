@@ -3,7 +3,7 @@ import Vive.Core.Optimize.Loops.Affine.Tiling
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.Optimize.Loops.AccessSummary
 import Vive.Core.Optimize.Loops.Facts
-import Vive.Core.StoredWordPlan
+import Vive.Core.StoredWord.Scalar
 
 namespace Vive.Core.Loops.Affine
 
@@ -499,12 +499,6 @@ private def outerStage (p : CheckedProc) (effects : EffectPlan) (loops : Std.Has
   (project p effects l.region none l.trip.counter #[] (Action.sites body) dims known
     (if dims.size > 1 then body else [])).toOption
 
-structure FusionAssessment where
-  nextHeader : Nat
-  projection : Region
-  legal : Bool
-  reason : String
-
 /-- Fuse the outer iterations of adjacent stages. Each stage executes its
     complete ordered point program, including any inner reductions. Thus
     the only cross-stage reversal has a later producer outer coordinate. -/
@@ -541,18 +535,6 @@ private def sibling? (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashM
         if disjointSlots p effects l r then return some (⟨b.region.header,region,true,""⟩,some plan)
         if refusal.isNone then refusal := some (⟨b.region.header,region,false,"a stage reads a scalar carried by the other"⟩,none)
   return refusal
-
-/-- Opt-in scheduling diagnostics can also establish legality for a nest
-    whose current traversal is already contiguous. Ordinary compilation
-    skips the dependence solve when the cost decision keeps source order. -/
-structure Assessment where
-  header : Nat
-  projection : Option Region := none
-  legalInterchange : Bool := false
-  legalTile : Bool := false
-  preferred : Option Kind := none
-  reason : String := ""
-  fusion : Option FusionAssessment := none
 
 def assess (p : CheckedProc) (info : Info p) (facts : Array (Facts p))
     (effects : EffectPlan) (constantsAt : Loops.Region → List (Nat × UInt64) := fun _ => []) :

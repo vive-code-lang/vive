@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Authoring.Syntax
-import Vive.Surface.ModuleGraph
+import Vive.Surface.ModuleGraph.Providers
 import Vive.Surface.Driver.Wire
 
 namespace Vive.Surface.Authoring
@@ -34,6 +34,7 @@ def CapturedSources.filesJson (s : CapturedSources) (lib : ModuleGraph.Libraries
 
 def graphJson (g : ModuleGraph) (lib : ModuleGraph.Libraries) : Json :=
   Json.mkObj [("root",outline g.modules[0]!.parsed),("files",(CapturedSources.ofGraph g).filesJson lib),
+              ("inferredProviders",toJson ((lib.providers g).map System.FilePath.toString)),
               ("capture",toJson g.capture)]
 
 def parseRequest (op : String) (obj : Json) : IO Json := do

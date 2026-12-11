@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ReferenceFacts
 import Vive.Compiler.Optimization.Differences
 
 /-! A write that always replaces a destination without reading its

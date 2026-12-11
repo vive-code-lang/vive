@@ -78,6 +78,6 @@ def classify (worker : Entry p name) : Result (Verdict p name) := do
   return .service ⟨worker,← providers worker⟩
 
 def certify (p : Checked) (name : String) : Result (Verdict p name) := do
-  classify (← entry (Bridge.declarations p) p name)
+  classify (← entry p.declarations p name)
 
 end Vive.Core.Reference.Interleaving.WorkerService

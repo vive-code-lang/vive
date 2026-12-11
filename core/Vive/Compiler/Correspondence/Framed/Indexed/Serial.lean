@@ -8,7 +8,6 @@ import Vive.Core.Reference.ObjectCodec.Active
 namespace Vive.Compiler.Correspondence.Framed
 open Core Reference
 open Interleaving (valid)
-open Interleaving.Bridge (declarations)
 open Interleaving.Objects (scale)
 open FrameOccupancy
 open Frame.Order (Visit Reached)
@@ -46,7 +45,7 @@ def StoreEffect (g : Checked) (q : CheckedProc) (policy : RunPolicy) (pc : Nat)
 
 theorem Ready.effect (at_ : Ready store p q pc policy initial slots events a first rest r seen)
     (objects : ObjectCodec.Plan p.graph) (backed : ByteOrigin.Spans p.graph ⟨q,pc,slots⟩ m)
-    (cert : Composition.Certificate (declarations p.graph) p.graph name hosted) (found : p.graph.findProc? name = some root)
+    (cert : Composition.Certificate p.graph.declarations p.graph name hosted) (found : p.graph.findProc? name = some root)
     (input : Composition.Inputs p.graph.records root.decl args)
     (path : Provider.Current p.graph policy (Composition.Supply p.graph.records) root (entrySlots root args) ⟨q,pc,slots⟩ ks) :
     StoreEffect p.graph q policy pc slots m a first rest r seen := by
@@ -69,7 +68,7 @@ end Indexed.Views
     its precise success condition and memory update. -/
 theorem Body.Properties.serial_store {f : Machine.Frame} {b : Body s ctx g f.proc} (claims : b.Properties)
     (program : readProgram s f.proc.decl.origin = .ok prog)
-    (objects : ObjectCodec.Plan g) (frames : Composition.Certificate (declarations g) g name hosted)
+    (objects : ObjectCodec.Plan g) (frames : Composition.Certificate g.declarations g name hosted)
     (resolved : g.findProc? name = some root) (inputs : Composition.Inputs g.records root.decl args)
     (views : ByteOrigin.Backing g args mem (ByteOrigin.stride g root)) (packed : (OctetLifetime.store mem).Packed)
     (replies : ByteOrigin.Replies g oracle)

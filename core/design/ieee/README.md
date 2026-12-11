@@ -74,7 +74,7 @@ order in equal groups, the first shuffle can separate the two orders.
 Compare the cost across
 working sets with the [wide-record benchmark](../../../benchmarks/cases/core/optimizer/channel_dot_difference/README.md).
 Each column retains its byte order, and each row retains its order of
-arithmetic. The [shuffle proof](../../Vive/Core/Native/PackedTranspose.lean)
+arithmetic. The [shuffle proof](../../Vive/Core/Native/PackedTransposeProof.lean)
 checks where every output lane came from. A short tail follows the
 original read and write order.
 

@@ -46,6 +46,36 @@ class Modules(unittest.TestCase):
             self.assertFalse(graph.unchanged())
             self.assertEqual(request('run', **call)['observation']['value'], 2)
 
+    def test_bundled_owners_share_a_checked_provider_closure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            entry = Path(directory) / 'client.vive'
+            entry.write_text('''module client;
+import std.vector as v;
+import std.deque as d;
+pub main() -> Bool {
+  match v.init(4) {
+    Err(_) => { return false; }
+    Ok(vec) => {
+      done := v.release(vec);
+      match d.init(2) {
+        Err(_) => { return false; }
+        Ok(queue) => { gone := d.release(queue); return true; }
+      }
+    }
+  }
+}
+''')
+            self.assertTrue(request('run', path=entry)['observation']['value'])
+            # An explicit provider replaces the whole inferred selection.
+            with self.assertRaises(Diagnostic) as refused:
+                request('check', path=entry, provider=HERE.parents[2] / 'core/std/vector_transfer.vive')
+            self.assertEqual(refused.exception.code, 'S_LIBRARY')
+            outer = entry.with_name('outer.vive')
+            outer.write_text('import client.vive\n')
+            captured = Graph(outer, outer.read_bytes())
+            providers = Graph(entry, entry.read_bytes()).inferred_providers
+            self.assertLessEqual(set(providers), {path for path, _ in captured.files.values()})
+
     def test_physical_library_override_invalidates_a_transitive_capture(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

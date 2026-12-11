@@ -25,7 +25,7 @@ open JsonOutput (Value encode object)
 
 open ProofReport
 
-def typingReport (graph : Checked) (root : String) (proof : TypeProof graph root) : Value :=
+def typingReport (graph : Checked) (root : String) (proof : Typing.CheckResult graph root) : Value :=
   match proof with
   | .error e => unsupported graph e.procedure e.pc e.reason
   | .ok _ => proved
@@ -204,7 +204,7 @@ def proofRows (p graph : Checked) (correspondence : Correspondence.Reader) (d : 
     (renderedViews correspondence.catalog correspondence.input graph target checks.types units named).toList.map ("renderedViews", ·) ++
     (grantedViews p graph target units).toList.map ("grantedViews", ·) ++
     (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
-    resourceReports graph name units ++
+    resourceReports name units ++
     (librarySemantics graph target (some correspondence.catalog)).toList.map ("librarySemantics", ·) ++
     links ++ protocolReports graph name ++
     waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)

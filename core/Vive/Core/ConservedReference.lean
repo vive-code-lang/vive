@@ -1,3 +1,4 @@
+import Vive.Core.RangeHistory
 import Vive.Core.ReferenceHistory
 import Vive.Core.ConservedFrame
 

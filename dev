@@ -213,8 +213,6 @@ def run_command(args, parser, resolved, tools):
     targets = [] if args.command == 'signature' else ['vive']
     if args.command == 'signature' or (args.command == 'probe' and args.surface):
         targets.append('surfaceCompiler')
-        if args.core_library:
-            targets.append('declarations')
     run([resolved, 'build', *targets], CORE, stdout=sys.stderr)
     if args.command == 'signature':
         command = [ROOT / 'surface/vive', 'signature', args.file]

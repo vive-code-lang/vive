@@ -63,22 +63,27 @@ def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
   | .unsigned n :: rest => fields (.literal .u64 n) rest
   | _ => none
 
-def infix? : String → Option (Nat × (Expr → Expr → Expr))
-  | "||" => some (2,.orElse)
-  | "&&" => some (3,.andAlso)
-  | "|" => some (4,.binary .bor)
-  | "^" => some (5,.binary .xor)
-  | "&" => some (6,.binary .band)
-  | "==" => some (7,.binary .eq) | "!=" => some (7,.binary .ne)
-  | "<" => some (8,.binary .lt) | "<=" => some (8,.binary .le)
-  | ">" => some (8,.binary .gt) | ">=" => some (8,.binary .ge)
-  | "<<" => some (9,.binary .shl) | ">>" => some (9,.binary .shr)
-  | "+" => some (10,.binary .add) | "-" => some (10,.binary .sub)
-  | "*" => some (11,.binary .mul) | "/" => some (11,.binary .div)
-  | "%" => some (11,.binary .rem)
+/-- C11 infix precedence is the same for the scalar and storage grammars.
+    Supply the constructors of each grammar, including its short-circuit forms. -/
+@[inline] def infixOperator? (binary : Binary → α) (andAlso orElse : α) :
+    String → Option (Nat × α)
+  | "||" => some (2,orElse)
+  | "&&" => some (3,andAlso)
+  | "|" => some (4,binary .bor)
+  | "^" => some (5,binary .xor)
+  | "&" => some (6,binary .band)
+  | "==" => some (7,binary .eq) | "!=" => some (7,binary .ne)
+  | "<" => some (8,binary .lt) | "<=" => some (8,binary .le)
+  | ">" => some (8,binary .gt) | ">=" => some (8,binary .ge)
+  | "<<" => some (9,binary .shl) | ">>" => some (9,binary .shr)
+  | "+" => some (10,binary .add) | "-" => some (10,binary .sub)
+  | "*" => some (11,binary .mul) | "/" => some (11,binary .div)
+  | "%" => some (11,binary .rem)
   | _ => none
 
-private def unary? : String → Option Unary
+abbrev infix? := infixOperator? Expr.binary Expr.andAlso Expr.orElse
+
+def unary? : String → Option Unary
   | "-" => some .negate | "~" => some .invert | "!" => some .logicalNot
   | _ => none
 

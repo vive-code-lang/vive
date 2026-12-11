@@ -6,18 +6,11 @@ from pathlib import Path
 import time
 
 import c_abi
-from cache import stamp
+from cache import files_current
 from compiler import write
 from manifest import encode
 import planning
 from toolchain import GENERATED_INPUT
-
-
-def headers_changed(inputs):
-    try:
-        return any(stamp(path) != saved for path, saved in inputs.items())
-    except FileNotFoundError:
-        return True
 
 
 @dataclass
@@ -125,7 +118,7 @@ def prepare(session, tools, exports, plan, source_members, recipes, recent):
         units.append(unit)
         session.stats["imported_bodies"][name] = recipe["imports"]
         quote_dir = tools.quote_dir if bindings and tools.cc else None
-        dirty = quote_dir is not None and (quote_dir != prior.get("quote_dir") or headers_changed(prior["headers"]))
+        dirty = quote_dir is not None and (quote_dir != prior.get("quote_dir") or not files_current(prior["headers"]))
         missing_signatures = exports.signatures and recipe["host"] and "signatures" not in prior
         if (not dirty and not missing_signatures and prior.get("compiler") == session.identity
                 and recipes.rendered(recipe, prior["input"])):

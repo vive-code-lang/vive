@@ -2,28 +2,12 @@
 import Vive.Compiler.Correspondence.Arithmetic
 import Vive.Compiler.Correspondence.Sound
 import Vive.Compiler.Correspondence.Link
-import Vive.Surface.Lanes
-import Vive.Surface.Lowering.Emit
-import Vive.Surface.Frame.Origins
+import Vive.Compiler.Correspondence.Expression.Source
 
 /-! A second interpretation of resolved Surface expressions. It reads the
     syntax tree, never the lowering plan or the expression constant cache. -/
 namespace Vive.Compiler.Correspondence.Expression
 open Core Reference
-
-structure Source where
-  types : Surface.TypeEnv
-  fn : Surface.CheckedFunction
-  names : Std.HashMap String String
-  frame? : Option Vive.Source.Signature := none
-  wrapping : Bool := false
-  templates : Std.HashMap String Surface.TemplateOrigin := {}
-  layouts : Std.HashMap String Surface.ProcedureLayout := {}
-  providers : Std.HashMap String Surface.Provider.CallPlan := {}
-  operands : Surface.SiteMap (Array (Option Surface.Ownership.OperandTemp)) := {}
-  resolve : String → Option String := some
-  adapter? : Option Nat := none
-  expansion : Option Surface.Frame.Expansion := none
 
 private def fullWord (types : Surface.TypeEnv) (t : Surface.Ty) :=
   (types.domain t).any fun d => d.lower == 0 && d.upper == 2^64 - 1
@@ -109,15 +93,6 @@ private def applyCall (c : Source) (n : String) (args : Array Surface.Expr)
       modify fun st => {st with vars := st.vars.insert v.text (.value t i)}
     else unless fullWord c.types ty do throw s!"unsupported argument of '{n}'"
   return .value t args.size
-
-/-- A brace expression records the resolved builtin at its site. A
-    logical word frame uses its callable names to distinguish a local
-    procedure from a primitive with the same spelling. -/
-def Source.packed? (c : Source) (token : Surface.Token) : Option IR.LaneOp :=
-  match (c.fn.exprs[token.toSite.key]?).bind (·.call) with
-  | some .lanes => Surface.Lanes.parse? token
-  | none => if c.frame?.isSome && !c.names.contains token.text then Surface.Lanes.parse? token else none
-  | _ => none
 
 def packed (op : IR.LaneOp) (values : List Symbol) : Build Symbol := do
   let args ← op.arguments values (.word 0) fun

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Hosted.Occupancy
 import Vive.Compiler.Correspondence.Lexical.Services.Verifier
-import Vive.Compiler.ProofReport
+import Vive.Compiler.ProofReport.Claims
 
 /-! A native call can produce an arbitrary host effect with the
     declared word frame. Report the stateful equivalence under

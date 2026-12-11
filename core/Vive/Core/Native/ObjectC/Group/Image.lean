@@ -9,7 +9,7 @@ import Vive.Core.IR.RecordForms.Check
 import Vive.Core.Instantiation.ReachProof
 import Vive.Core.Reference.Typing.Preservation
 import Vive.Core.Native.ObjectC.Locals.Rule
-import Vive.Core.Native.ScalarC.Workers
+import Vive.Certification.Traversal
 
 namespace Vive.Core.Native.ObjectC.Group
 open C.Objects.Group (Statement)
@@ -145,7 +145,7 @@ private def certifyBody (ctx : Thunk (ViewC.Group.Extents p root)) (all : List (
   | .error why => throw why
   | .ok _ =>
     let plan := ViewC.Group.accessPlan ctx (ScalarC.Workers.bounds f.proc)
-    let cases_ ← ScalarC.Workers.each (check all f {} plan) (positions f.proc)
+    let cases_ ← Certification.all (check all f {} plan) (positions f.proc)
     return ⟨fun pc visited => cases_.down pc (included ran visited)⟩
 
 def represented (rs : List Record) := RecordForms rs ∧ Reference.Typed.WordTags rs
@@ -168,7 +168,7 @@ def inspect (p : Checked) (root symbol : String) (u : C.TranslationUnit) : Resul
   | none => throw "missing root worker"
   | some f =>
     let ctx := Thunk.mk fun _ => ViewC.Group.extents p root
-    let valid ← ScalarC.Workers.each (certifyBody ctx all) all
+    let valid ← Certification.all (certifyBody ctx all) all
     return ⟨forms,all,f,List.mem_of_find?_eq_some first,by simpa using List.find?_some first,valid.down⟩
 
 variable (im : Image p root sym u)

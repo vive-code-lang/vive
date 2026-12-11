@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import Vive.Core.Reference.ByteOrigin
 import Vive.Compiler.ProofReport
 import Vive.Core.Reference.Scheduler
@@ -29,7 +30,7 @@ theorem byteSchedule [ByteOrigin.Measure] {w : Scheduler.World} (cert : Workers 
     cases Option.some.inj (cert.resolved.symm.trans found)
     exact plan.unwind cert input init packed noReplies run
 
-private def frame : Workers graph name → FrameOccupancy.Composition.Certificate (Compiler.Inspect.declarations graph) graph name true
+private def frame : Workers graph name → FrameOccupancy.Composition.Certificate graph.declarations graph name true
   | .ordinary c => c.frame
   | .unwind c => c.frame
 

@@ -191,6 +191,24 @@ def signed_view(tmp):
         assert (ok, result.value) == (answer is not None, 910 if answer is None else answer)
 
 
+def package_spawn_permission(tmp):
+    """Recheck a parallel worker when its shared interface drops spawn permission."""
+    project = tmp / 'parallel'
+    project.mkdir()
+    (project / 'vive.toml').write_text('[package]\nname="parallel"\nversion="1"\n'
+        '[[module]]\nname="workers"\ninterface="api.vive"\ncore=["body.vive"]\n')
+    interface = project / 'api.vive'
+    interface.write_text('module workers; pub domain W = 0..18446744073709551615; pub run(x:W) -> W !{spawn};')
+    (project / 'body.vive').write_text(
+        'proc idle in - ok - err -\n  return ok\nend\n'
+        'implements run in x y?\n  parallel idle | idle -> done done done done done\n'
+        'done:\n  set y x\n  return ok\nend\n')
+    cache = tmp / 'parallel-cache'
+    command('check', project, cache)
+    interface.write_text(interface.read_text().replace(' !{spawn}', ''))
+    command('check', project, cache, error='requires a spawn effect')
+
+
 def package_framed_peer(tmp):
     """Resolve a framed call in its local module before assigning package link names."""
     project = tmp / 'physical'
@@ -1319,6 +1337,7 @@ def main():
         framed_call_graph(tmp)
         package_recursion(tmp)
         signed_view(tmp)
+        package_spawn_permission(tmp)
         package_framed_peer(tmp)
         package_generated_peer(tmp)
         native_returns(tmp)

@@ -48,11 +48,11 @@ def Matches (reg : Registry) (rs : List Record) (d : Proc) (ps : List Shape) :=
 private def matchDecl (reg : Registry) (rs : List Record) (d : Proc) (ps : List Shape) :
     Option (PLift (Matches reg rs d ps)) := do
   if size : d.args.length = ps.length then
-    let check (item : Slot × Shape) : Native.ObjectC.Check (PLift (Declared reg rs item.1 item.2)) :=
+    let check (item : Slot × Shape) : Certification.Result (PLift (Declared reg rs item.1 item.2)) :=
       match declare reg rs item.1 item.2 with
       | some ok => .ok ok
       | none => .error ⟨d.name,none,"parameter type differs"⟩
-    let all ← (Native.ObjectC.visit check (d.args.zip ps)).toOption
+    let all ← (Certification.all check (d.args.zip ps)).toOption
     return ⟨⟨size,all.down⟩⟩
   else none
 

@@ -120,6 +120,12 @@ static inline bool vv_ranges_apart(vv_addr_range *ranges, size_t count, size_t w
 }
 
 #ifndef __cplusplus
+/* An in-bounds offset fits size_t. Keep the conversion in a function so
+   even an unreachable access with a huge word literal compiles in C. */
+static inline size_t vv_word_index(uint64_t offset) {
+    return (size_t)offset;
+}
+
 /* Word spans use element counts internally and byte extents for host alias checks. */
 static inline bool vv_word_span_size(const uint64_t *data, size_t count, size_t *bytes) {
     if (count > SIZE_MAX / sizeof *data || (count && (uintptr_t)data % _Alignof(uint64_t)))
