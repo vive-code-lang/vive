@@ -3,7 +3,7 @@ import Vive.Core.TypeGrowth.Variables
 import Vive.Source.StorageOps
 import Vive.Std.Manifest
 import Vive.Surface.Frame.CallScope.Storage
-import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Syntax.Cursor
 
 /-! Select a method and receiver through the caller’s imports and type aliases. -/
