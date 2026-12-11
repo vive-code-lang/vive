@@ -6,7 +6,12 @@ import Vive.Surface.Ownership.Model
 namespace Vive.Surface.Authoring
 open Lean
 
-private abbrev Env := Std.HashMap String Json
+private structure Binding where
+  type? : Option Ty
+  ref : Json
+  deriving Inhabited
+
+private abbrev Env := Std.HashMap String Binding
 
 private def headSpan (t : Token) := toJson #[t.line,t.column,t.line,t.column+t.text.length]
 
@@ -39,10 +44,11 @@ private def declare (ix : Index) (env : Env) (t : Token) (mode : Option String :
     (ty : Option Ty := none) : StateM SiteState Env := do
   let s ← get
   let nativeType := ty <|> ix.checked.bindings[t.toSite.key]?
+  if !ix.targets.isEmpty then return env.insert t.text ⟨nativeType,.null⟩
   let ref := Json.mkObj [("function",ix.fn),("ordinal",toJson s.bindings.size),("name_span",headSpan t),
                           ("name",toJson t.text),("type",toJson (nativeType.map Ty.spelling)),("mode",toJson mode)]
   set {s with refs := s.refs.insert t.toSite.key ref, bindings := s.bindings.push ref}
-  return env.insert t.text ref
+  return env.insert t.text ⟨nativeType,ref⟩
 
 private def declareFields (ix : Index) (env : Env) (names : Array Token) : StateM SiteState Env :=
   names.foldlM (fun scope n => if n.text == "_" then pure scope else declare ix scope n) env
@@ -103,7 +109,7 @@ private def noteStatement (ix : Index) (env : Env) (loop : Json) (indexType : Op
     for r in (owners.getD #[] ++ ix.expected ++ ((loop.getObjValAs? (Array Json) "entry_requires").toOption.getD #[])) do
       unless refs.contains r do refs := refs.push r
     for (r,duty) in live.getD #[] do
-      if let some visible := env[duty.source.text]? then
+      if let some ⟨_,visible⟩ := env[duty.source.text]? then
         if visible != r then
           shadows := (duty.source.text,visible)::shadows
           unless refs.contains visible do refs := refs.push visible
@@ -113,7 +119,8 @@ private def noteStatement (ix : Index) (env : Env) (loop : Json) (indexType : Op
     for ty in names do
       if let some domain := ix.types.domain ty then
         domains := (ty.spelling,Json.arr #[Driver.integerJson domain.lower,Driver.integerJson domain.upper])::domains
-    let fields := [("visible",Json.mkObj env.toList),("live",toJson owners),
+    let visible := env.fold (fun rows n b => (n,b.ref) :: rows) []
+    let fields := [("visible",Json.mkObj visible),("live",toJson owners),
       ("function_return_requires",toJson ix.expected),("trap_duty",toJson trap),("loop",loop),
       ("bindings",toJson refs),("name_resolution",Json.mkObj shadows),("return_contract",Driver.typeJson ix.checked.result),
       ("domains",Json.mkObj domains),("core_admission","not-run")]
@@ -154,19 +161,19 @@ private def indexFunction (ix : Index) (decl : FunctionDecl) (body : Array Stmt)
     let mut expected := #[]
     for p in decl.params, (_,ty) in ix.checked.params do
       env ← declare ix env p.name (if p.mode == .value then none else some p.mode.spelling) (some ty)
-      if p.mode != .take && ix.types.isLinear ty then expected := expected.push (env.get! p.name.text)
+      if p.mode != .take && ix.types.isLinear ty then expected := expected.push (env.get! p.name.text).ref
     discard <| indexBlock {ix with expected := expected.reverse} body env Json.null none
   return (init.run {}).2
 
 /-- Each editor placeholder is a distinct call. Reuse the lexical walk for
     match arms, loop bindings and shadowing without generating statement reports. -/
 def callScopes (checked : CheckedFunction) (targets : Std.HashSet String) :
-    Std.HashMap String (List (String × String)) := Id.run do
+    Std.HashMap String (List (String × Ty)) := Id.run do
   let .function fn := checked.decl.value | return {}
   let .statements body := fn.body | return {}
   let ix : Index := {fn := .null, checked, heads := {}, plan := none, types := {}, targets}
-  return (indexFunction ix fn body).callScopes.map fun _ env => env.toList.filterMap fun (name,ref) =>
-    (ref.getObjValAs? String "type").toOption.map (name,·)
+  return (indexFunction ix fn body).callScopes.map fun _ env => env.toList.filterMap fun (name,b) =>
+    b.type?.map (name,·)
 
 /-- The source index uses the declarations before name qualification and the checked ownership plan.
     It exposes no independently mutable compiler object or generated cleanup-node identity. -/

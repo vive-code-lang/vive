@@ -21,14 +21,6 @@ private def spellings (p : Edits.Program) (doc : Document) (idx? : Option Index)
     for (n,c) in scope.toList do
       if let some path := c.modulePath then
         names := names.insert (path,c.origin.number,short n) n
-    if let some cap := files.surfaceCaptures[doc.path]? then
-      let g ← Surface.ModuleGraph.restore cap (.ofList files.sourceTexts)
-      let root := g.modules[0]!.parsed
-      for u in g.modules do
-        let some alias := root.imports.find? (·.path.text == u.parsed.name.text) | continue
-        for d in u.parsed.declarations do
-          if d.isPublic then
-            names := names.insert (u.path,d.name.line,d.name.text) (alias.alias.text ++ "." ++ d.name.text)
   if let some idx := idx? then
     for (n,sym) in idx.globals do
       let some location := sym.location | continue
@@ -52,10 +44,12 @@ private def bindings (p : Edits.Program) (doc : Document) (idx? : Option Index) 
     if same then local_ := local_.insert q.decl.name d
     -- A declared empty value is reachable by type, including across imports.
     let empty := d.emptyValue?.isSome
-    let some spelling := if same || empty then some name else names[(physical,line,name)]? | continue
     let value := p.authored.values[headSite d]?.bind fun values => do
       if values.size == 1 then return values[0]!
       values.find? (·.fn.decl.name.text == q.decl.name)
+    let spelling? := if same || empty then some name else
+      (value.bind fun v => p.authored.names?.bind (·.lookup? v.fn.decl.name.text)) <|> names[(physical,line,name)]?
+    let some spelling := spelling? | continue
     peers := peers.insert q.decl.name ⟨spelling,q,c,value,empty⟩
   return (peers,local_)
 
@@ -114,9 +108,14 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
   let dependent := Std.HashSet.ofList (← Core.dependents edges unfinished)
   let eligible := peers.toList.filterMap fun (name,target) =>
     if dependent.contains name || target.worker.decl.capabilities.used then none else some target
+  let lookup? := match input.authored.names? with
+    | some names => names.lookup?
+    | none =>
+      let names := (idx?.map (·.typeNames)).getD {}
+      fun n => names[n]?
   let ctx : Context := ⟨input,effects,requirements,Requirements.indexCalls generic,
     p.declarations,eligible.mergeSort (·.spelling < ·.spelling),
-    (idx?.map (·.typeNames)).getD {}, Std.HashSet.ofList (doc.rows.flatten.toList.map (·.text))⟩
+    lookup?, Std.HashSet.ofList (doc.rows.flatten.toList.map (·.text))⟩
   let mut reports : Std.HashMap String (Array Reply) := {}
   for (q,decl,sites) in points do
     let states ← Compiler.Inspect.sites p q effects (sites.map Prod.fst)

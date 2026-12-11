@@ -23,7 +23,7 @@ structure Context where
   callers : Std.HashMap String (List Requirements.Call)
   src : Core.Program
   peers : List Peer
-  typeNames : Std.HashMap String String
+  typeName? : String → Option String
   names : Std.HashSet String
 
 /-- Both clients need the checked text. Only a full hole report needs
@@ -259,17 +259,34 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
      ("exit",toJson (exit?.map fun ok => if ok then "ok" else "err"))]
   return {options,fields}
 
+private def valueApplication? (vars : List (String × Surface.Ty)) (callee : String)
+    (params : Array (String × Surface.Ty)) : Option String := do
+  let args ← params.toList.mapM fun (name,t) =>
+    (select name vars (fun actual => guard (actual == t))).map Prod.fst
+  return callee ++ "(" ++ String.intercalate ", " args ++ ")"
+
+private def valueConstructors (ctx : Context) (vars : List (String × Surface.Ty))
+    (types : Surface.TypeEnv) (ty : Surface.Ty) : List String := Id.run do
+  if types.ownerCount ty != 0 then return []
+  let mut pre := ""
+  if let .named n := ty then
+    let some spelling := ctx.typeName? n | return []
+    if types.isRecord ty then return (valueApplication? vars spelling (types.fields ty)).toList
+    pre := spelling ++ "."
+  return (types.alternatives ty).toList.filterMap fun (tag,params) =>
+    valueApplication? vars (pre ++ tag) (params.map fun t => ("",t))
+
 /-- Value expressions use the Surface solver's nominal types and shadowing.
     A machine word with a different domain is not a candidate. -/
-def valueReply (ctx : Context) (visible : List (String × String)) (v : Edits.Value) : Reply := Id.run do
+def valueReply (ctx : Context) (visible : List (String × Surface.Ty)) (v : Edits.Value) : Reply := Id.run do
   let ty := v.fn.result
   let range? := v.domain?.map fun d => (d.lower,d.upper)
-  let display := fun n => ctx.typeNames.getD n n
-  let spelling := ty.spelling
+  let display := Surface.Driver.valueTypeSpelling ctx.typeName?
   let vars := visible.mergeSort (·.1 < ·.1)
-  let mut names := vars.filterMap fun (n,t) => if t == spelling then some n else none
-  if spelling == "Bool" then names := names ++ ["false","true"]
+  let mut names := vars.filterMap fun (n,t) => if t == ty then some n else none
+  if ty == .named "Bool" then names := names ++ ["false","true"]
   if let some (lo,hi) := range? then names := names ++ (integerLiterals lo hi).map toString
+  names := names ++ valueConstructors ctx vars v.types ty
   let mut options : Array Suggestion := names.toArray.map fun text => {text}
   for c in ctx.peers do
     let some v := c.value? | continue
@@ -277,18 +294,16 @@ def valueReply (ctx : Context) (visible : List (String × String)) (v : Edits.Va
     if f.result != ty || !f.effects.isEmpty then continue
     let .function decl := f.decl.value | continue
     unless decl.params.all (·.mode == .value) do continue
-    let some args := f.params.toList.mapM (fun (name,t) =>
-      (select name vars (fun actual => guard (actual == t.spelling))).map Prod.fst) | continue
-    let text := c.spelling ++ "(" ++ String.intercalate ", " args ++ ")"
+    let some text := valueApplication? vars c.spelling f.params | continue
     let details := Thunk.mk fun _ =>
       let call := Json.mkObj [("procedure",toJson c.spelling),
-        ("parameters",toJson (f.params.map fun (name,t) => (name,display t.spelling))),
+        ("parameters",toJson (f.params.map fun (name,t) => (name,display t))),
         ("effects",toJson (ctx.effects.report c.worker []))]
       [("call",call)]
     options := options.push {text,details}
   let fields := Thunk.mk fun _ =>
     let bounds := range?.map fun (lo,hi) => [Surface.Driver.integerJson lo,Surface.Driver.integerJson hi]
-    let expected := Json.mkObj [("type",toJson (display spelling)),("bounds",toJson bounds)]
+    let expected := Json.mkObj [("type",toJson (display ty)),("bounds",toJson bounds)]
     [("expected",toJson [expected]),("visible",Json.mkObj (vars.map fun (n,t) => (n,toJson (display t))))]
   return ⟨options.toList,fields⟩
 

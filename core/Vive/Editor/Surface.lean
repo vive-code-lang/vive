@@ -213,6 +213,8 @@ private def blockEnds (doc : Document) : Surface.SiteMap Position := Id.run do
 
 def Index.scalarLocals (index : Index) (functions : Array Surface.CheckedFunction) : Index := Id.run do
   let d := index.doc
+  let names := index.typeNames
+  let display := Surface.Driver.valueTypeSpelling fun n => names[n]?
   let ends := blockEnds d
   let mut idx := index
   for f in functions do
@@ -222,7 +224,7 @@ def Index.scalarLocals (index : Index) (functions : Array Surface.CheckedFunctio
       -- callable's name site, which may belong to an imported document.
       if line == 0 || origin.toSite.key == f.decl.name.toSite.key then continue
       let some ty := f.bindings[(line,col)]? | continue
-      let s := d.symbol origin .variable (origin.text ++ ": " ++ idx.typeNames.getD ty.spelling ty.spelling)
+      let s := d.symbol origin .variable (origin.text ++ ": " ++ display ty)
       let s := {s with typeName := ty.spelling}
       idx := {idx with uses := idx.uses.insert (d.pos line col) s}
       if (line,col) == origin.toSite.key then

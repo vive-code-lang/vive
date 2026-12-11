@@ -12,9 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lsp import SERVER, HERE, at, message, replies, utf16
 
 
-def query(path, *, reject=None, **fills):
+def query(path, *context, reject=None, **fills):
     args = [arg for name, text in fills.items() for arg in ("--fill", name, text)]
-    p = subprocess.run([SERVER, "--holes", path, *args], capture_output=True, text=True)
+    p = subprocess.run([SERVER, "--holes", path, *context, *args], capture_output=True, text=True)
     if reject is not None:
         assert p.returncode == 2 and reject in json.loads(p.stderr)["reason"], p
         return
@@ -243,6 +243,30 @@ fn read(edit row:Row) -> out:word
     assert not query(path, count="x.len")
 
 
+def value_constructors(work):
+    work.mkdir()
+    (work / "types.vive").write_text("""module types;
+pub domain N = 0..99;
+pub record Pair { low high:N; }
+pub sum Choice { Empty, Both(Pair) }
+""")
+    path = work / "client.vive"
+    path.write_text("""module client; import types as t;
+pub pair(low high:t.N) -> t.Pair => ??pair;
+pub choose(p:t.Pair) -> t.Choice => ??choice;
+pub result(n:t.N) -> Result[t.N,t.N] => ??result;
+""")
+    (work / "vive.toml").write_text('[package]\nname="pairs"\nversion="1"\n' + "".join(
+        f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n' for name in ("client", "types")))
+    for context in ((), ("--project", work)):
+        pair, choice, result = query(path, *context)
+        assert "t.Pair(low, high)" in options(pair)
+        assert {"t.Choice.Empty()", "t.Choice.Both(p)"} <= options(choice).keys()
+        assert result["expected"][0]["type"] == "Result[t.N,t.N]"
+        assert {"Ok(n)", "Err(n)"} <= options(result).keys()
+        assert not query(path, *context, pair="t.Pair(low, high)", choice="t.Choice.Both(p)", result="Err(n)")
+
+
 def large_draft(path):
     # A late marker used to overflow the stack while scanning ordinary tokens.
     helpers = "".join(f"fn f{i}(x:word) -> y:word = x\n" for i in range(1024))
@@ -411,6 +435,7 @@ if __name__ == "__main__":
         split(path)
         calls(path)
         constructors(path)
+        value_constructors(root / "choices")
         scoped_exits(path)
         large_draft(path)
         local_places(path)
