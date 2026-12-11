@@ -10,7 +10,7 @@ import sys
 from cache import file_stamps, stamp
 from compiler import execute
 from manifest import SDK_ROOT, STDLIB, encode
-from native_build_inputs import compiler_environment, read_dependencies, response_inputs
+from native_build_inputs import compiler_environment, linker_environment, read_dependencies, response_inputs
 
 RUNTIME = SDK_ROOT / "runtime"
 # A worker can occupy different positions in different archives. Do not embed
@@ -102,6 +102,8 @@ class Toolchain:
         root = packages[-1]
         self.args = args
         self.link_key = option_key(args.ldflag)
+        if args.kind != "static" and (paths := linker_environment()):
+            self.link_key = [self.link_key, paths]
         self.headers = root.headers
         # The same include can resolve to different providers after a checkout moves.
         self.quote_dir = str(root.path.parent) if root.headers else None

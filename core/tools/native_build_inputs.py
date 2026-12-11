@@ -15,6 +15,10 @@ def compiler_environment():
     return {key: os.environ.get(key) for key in keys}
 
 
+def linker_environment():
+    return {key: os.environ[key] for key in ("LIBRARY_PATH", "LD_RUN_PATH") if key in os.environ}
+
+
 def response_inputs(argv, cwd):
     """GNU-style driver and linker response files, including nested @files."""
     files = set()
