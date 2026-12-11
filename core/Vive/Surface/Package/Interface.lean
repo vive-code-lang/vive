@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLiterals.Hex
 import Vive.Source.Visibility
 import Vive.Surface.Elaboration.Numeric
 import Vive.Surface.Frame.TypeNames
@@ -10,15 +11,8 @@ namespace Vive.Surface.Package
 abbrev Result := Except String
 
 /-- Each component starts with a separator outside the UTF-8 hex alphabet. -/
-def physicalName (parts : List String) : String := Id.run do
-  let digits := "0123456789abcdef".toUTF8
-  let digit := fun n => Char.ofNat digits[n]!.toNat
-  let mut id := "mixed"
-  for part in parts do
-    id := id.push '_'
-    for b in part.toUTF8.data do
-      id := id.push (digit (b.toNat / 16)) |>.push (digit (b.toNat % 16))
-  return id
+def physicalName (parts : List String) : String :=
+  parts.foldl (fun out part => part.toUTF8.foldl Core.ByteLiterals.appendHexByte (out.push '_')) "mixed"
 
 /-- Shared procedure identity, also used for object-only packages. -/
 def memberName (package module name : String) := physicalName [package,module,name]
