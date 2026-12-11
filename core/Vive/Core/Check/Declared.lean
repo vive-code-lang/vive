@@ -9,9 +9,6 @@ namespace Vive.Core.Check
 
 open Result
 
-theorem atSource_ok (hit : atSource loc run = .ok x) : run = .ok x := by
-  cases run <;> first | contradiction | exact hit
-
 theorem forM_ok {xs : List α} {validate : α → Result Unit}
     (done : xs.forM validate = .ok ()) (hit : x ∈ xs) : validate x = .ok () := by
   induction xs with
@@ -32,7 +29,7 @@ theorem declaration_local (done : checkDeclarations p locals concrete = .ok rs) 
     | split at done
   all_goals
     have checked := forM_ok (x := d) ok hit
-    rwa [SlotChecks.eq_direct (RecordScope.slotChecks _ _)] at checked
+    rwa [SlotChecks.eq_direct (SlotChecks.mk _ _)] at checked
 
 theorem declaration_no_call_loan (done : checkDeclarations p locals false = .ok rs) (hit : d ∈ locals.getD p.procs) :
     ∀ l ∈ d.body, l.callLoanAction = false := by
@@ -91,7 +88,7 @@ theorem declaration_callback_types (ok : checkDeclarations p locals mode = .ok r
   simp only [checkCallbackHeader,callback,provider,if_true] at checked
   obtain ⟨_,_,checked⟩ := bind_ok checked
   obtain ⟨_,checked,_⟩ := bind_ok checked
-  exact fun _ h => (validTy_iff p).mp (forM_ok checked h)
+  exact fun _ h => (validType_iff ..).mp (forM_ok checked h)
 
 theorem declaration_slots_distinct (checked : checkDeclarations p locals mode = .ok rs) (local_ : d ∈ locals.getD p.procs) :
     (d.slots.map (·.name)).Nodup := by
@@ -132,12 +129,12 @@ theorem host_type (hit : checkHostKind (findDecl? rs Record.name) kind = .ok ())
 
 theorem slot_type (hit : checkSlotType p params ty = .ok ()) : Typing.SlotType p.records params ty := by
   cases ty
-  case slice elem => cases elem <;> first | trivial | exact (validTy_iff p).mp hit
+  case slice elem => cases elem <;> first | trivial | exact (validType_iff ..).mp hit
   all_goals first
     | trivial
-    | exact (validTy_iff p).mp hit
+    | exact (validType_iff ..).mp hit
     | exact host_type hit
-    | obtain ⟨_,valid,_⟩ := bind_ok hit; exact (validTy_iff p).mp valid
+    | obtain ⟨_,valid,_⟩ := bind_ok hit; exact (validType_iff ..).mp valid
 
 theorem declaration_type (done : checkDeclarations p locals concrete = .ok rs)
     (hit : d ∈ locals.getD p.procs) (slot : s ∈ d.slots) : Typing.SlotType p.records d.params s.ty :=

@@ -4,7 +4,7 @@ import Vive.Core.Methods.Diagnostic
 import Vive.Core.Methods.Promises
 import Vive.Core.Methods.Rows
 import Vive.Core.Requirements.Predicate
-import Vive.Core.Check.SlotType
+import Vive.Core.Check.Type
 import Vive.Core.SourceScope
 
 /-! Link concrete implementations owned by a nominal policy or by the author

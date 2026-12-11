@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.Record
+import Vive.Core.Result
 import Std.Data.HashMap.Lemmas
 
 /-! Assign levels to inline layouts. A declaration suspends when its
