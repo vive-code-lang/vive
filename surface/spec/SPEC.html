@@ -3658,6 +3658,10 @@ position each arm returns directly. Inside another expression the result
 must be copyable. An enclosing type or a typed arm can determine its
 type. For example, in <code>n + (if flag then 1 else 2)</code> both literals have
 the type of <code>n</code>.</p>
+<p>A <a href="#s-library-018">raw byte or word read</a> needs a known numeric domain
+when its arm is checked. A declared return type, an annotated binding
+or a typed arm can supply it. Arithmetic unifies its operands later.
+For <code>n:Count</code>, write <code>n + (if ready then Count(input[i]) else 0)</code>.</p>
 <h4 id="binding-a-value-and-updating-a-place">Binding a value and updating a place</h4>
 <p>In a value function, <code>name := expression;</code> evaluates the initializer
 before introducing the name. Add <code>: Type</code> to supply a missing type
