@@ -2,7 +2,6 @@
 import Vive.Source.Word
 import Vive.Source.Comments.Spans
 import Vive.Surface.Frame.Logical
-import Vive.Surface.Frame.Operations
 import Vive.Surface.Elaboration.Solver
 import Vive.Core.IR.Word
 
@@ -177,10 +176,8 @@ private def primitive (path : String) (tokens : Array Token) (start : Nat)
     failAt path token.toSite "S_UNSUPPORTED" "inferred private helpers cannot call authored procedures"
   unless (Core.IR.Bin.common? head).isSome do
     failAt path token.toSite "S_UNSUPPORTED" "unsupported callee in an inferred private helper"
-  let empty : Signature := {entry := [],ok := ⟨true,[]⟩,err := ⟨true,[]⟩}
-  let ((_,words),_) ← Pass.finish Frame.operationHead
-    {cursor := {path,tokens,pos := start},signature := empty,file := some path}
-  unless words.length == 4 && words.head? == some head do
+  let (args,_) ← Pass.finish Frame.parseArguments {path,tokens,pos := start+1}
+  unless args.length == 3 do
     failAt path token.toSite "S_UNSUPPORTED" "expected a direct scalar word primitive"
 
 private def callFree (path text : String) (line : Nat) (names : Std.HashSet String) : Except String Unit := do

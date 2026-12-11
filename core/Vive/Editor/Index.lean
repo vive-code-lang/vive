@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Lsp.LanguageFeatures
 import Vive.Editor.Document
-import Vive.Surface.Frame.CallScope
+import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.CallScope.Views
 
 namespace Vive.Editor
 

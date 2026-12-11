@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Syntax
+import Vive.Surface.Token
 
 -- Keep the existing public Authoring.Document names while making their text
 -- index available without importing Driver, Program or Package.

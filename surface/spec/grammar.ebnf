@@ -353,8 +353,13 @@ parenthesized-inputs = "(", ( [ named-input, { ",", named-input }, [ ",", input-
 procedure-inputs = parenthesized-inputs | named-input, { [ "," ], named-input } ;
 grouped-signature = procedure-inputs, [ logical-exits ]
                   | parenthesized-inputs, ":", frame-word, [ logical-refusal ] ;
-logical-exits = "->", ( ":", frame-word | named-outputs ), [ logical-refusal ]
+(* A single bare name denotes a declared place first, then a builtin
+   or capitalized type, otherwise a named output. A leading colon forces a type. *)
+logical-exits = "->", ( logical-result-type | named-outputs ), [ logical-refusal ]
               | logical-refusal ;
+logical-result-type = ":", frame-word
+                    | [ "&" ], ( place-path | family-name ), [ frame-type-arguments ],
+                      { "[", [ dimension ], "]" }, [ "@", place-path, { "|", place-path } ] ;
 named-outputs = logical-output, { [ "," ], logical-output }
               | required-output, { required-output }, logical-output, "=", signed-integer ;
 required-output = logical-output, "," | output-names, ":", plain-frame-word ;
@@ -458,10 +463,11 @@ logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
 logical-place-call = [ call-policy ], logical-operation, logical-operand, { logical-operand } ;
 (* In a logical statement, only a visible literal fragment without an
-   ordinary binding can use this form. Its first input is separated from
-   the name. A bracketed first input requires another input on
-   the same row and an indented body. *)
-direct-fragment-call = IDENT, (fragment-start | "[", [ family-lines ], "]", [ "," ], (fragment-start | frame-value-argument)), { [ "," ], ( frame-value-argument | fragment-start | family-rows ) } ;
+   ordinary binding can use this form. Without parentheses, separate
+   the first input from the name. A bracketed first input then needs
+   another input on the same row and an indented body. *)
+direct-fragment-call = IDENT, "(", [ template-argument, { ",", template-argument } ], ")"
+                     | IDENT, (fragment-start | "[", [ family-lines ], "]", [ "," ], (fragment-start | frame-value-argument)), { [ "," ], ( frame-value-argument | fragment-start | family-rows ) } ;
 fragment-start = family-constant | "&", family-symbol | argument-range ;
 logical-condition = logical-value | [ "!" ], "try", ( frame-call | parallel-call | logical-place-call ) ;
 logical-using = "using", [ "on", "fail" ], CORE-NAME, [ ( ":=" | ":", frame-word, "=" ), logical-value ]

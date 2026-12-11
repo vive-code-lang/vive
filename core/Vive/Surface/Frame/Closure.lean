@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Closure.Environment
 import Vive.Surface.Frame.Declaration
-import Vive.Surface.Frame.Expressions
+import Vive.Surface.Frame.Expressions.Lower
 
 /-! Closure conversion for logical bodies. Resolve free names while elaborating
     the body with its own lexical scopes. Only used places become arguments.
@@ -245,21 +245,6 @@ private def body (run : Compile Forward) (h : Logical.Header) (tokens : Array To
   liftM compiled.checkMembers
   let used := captures.toList.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
   return (compiled,used,forward)
-
-def signature (sig : Source.Signature) (captures : List Capture) (env : Option Environment) : Source.Signature :=
-  let fields := captures.map fun x => Source.Field.slot {name := x.name,type := some x.ty,live := true}
-  let exit := fun (e : Source.Exit) (ok : Bool) =>
-    let keep := env.any fun ctx => ctx.retains (if ok then ctx.call.frame.ok else ctx.call.frame.err)
-    let retained := (captures.filter fun x => keep || x.mode != .take).map (·.name)
-    if e.inheritEntry && retained.length == fields.length then e
-    else ⟨false,e.tokens sig.entry ++ retained⟩
-  let readonly := captures.zipIdx.filterMap fun (x,i) =>
-    if x.mode == .read then some (sig.formals.length+i) else none
-  let logical := sig.logical.map fun m => {m with
-    edits := m.edits ++ (captures.filter (·.mode == .edit)).map (·.name)
-    consumed := m.consumed ++ (captures.filter (·.mode == .take)).map (·.name)}
-  {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false,
-            requiredReadOnly := sig.requiredReadOnly ++ readonly, logical}
 
 private def localName (cursor : Cursor) (name : String) : Cursor :=
   -- The expression reader accepts a fragment's internal spelling only

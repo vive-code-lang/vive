@@ -14,6 +14,13 @@ structure Ports where
 def resultTypes (defaults : PlaceTypes) (declared : List Parameter) : PlaceTypes :=
   {defaults with named := declared.foldl (fun env p => env.insert p.name p.ty) defaults.named}
 
+/-- A declared place wins over a bare type name. Constructed types cannot
+    name places, and a list or annotated group still names its results. -/
+def arrowType (stop : List String) (types : PlaceTypes) (first next : String) : Bool :=
+  first == "&" || ["<","[",".","@"].contains next ||
+    (stop.contains next && !types.named.contains first &&
+      (first.front.isUpper || (Core.TypeExpr.builtinAtom first).isSome))
+
 def results (types : PlaceTypes) : Parse (List Parameter) := do
   let t ← Surface.peek
   if t.text == "=>" then
@@ -21,7 +28,7 @@ def results (types : PlaceTypes) : Parse (List Parameter) := do
     return [{name := anonymousResult, ty}]
   let arrow ← Surface.accept "->"
   let stop := ["!","=","<eof>"]
-  if ← Surface.accept ":" then
+  if (← Surface.accept ":") || (arrow && arrowType stop types (← Surface.peek).text (← Surface.peekAt 1).text) then
     let ty ← typeWord ("," :: stop)
     return [{name := anonymousResult, ty}]
   unless arrow do return []
