@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Core.Optimize.DeadEdge.Access
 import Vive.Core.Optimize.Elision.Flow
 import Vive.Core.CursorVacancy
@@ -29,7 +30,7 @@ def Plan.avoids (p : Plan g q) (dst pc : Nat) : Instr → Bool
   | _ => true
 
 def Plan.excludes (p : Plan g q) (dst : Nat) :=
-  dst != 0 && q.code.toList.zipIdx.all fun (ins,pc) => p.avoids dst pc ins
+  dst != 0 && Analysis.Indexed.allArray q.code (p.avoids dst)
 
 variable {g : Checked} {q : CheckedProc} (p : Plan g q) {s start : Slots} {out : Effect}
 
@@ -42,7 +43,7 @@ theorem Plan.success (shape : q.decl.slots.length ≤ start.size) (path : Provid
   case compactKeep => exact p.cursor.on_supplied p.valid path known ran
 
 private theorem edge (ok : p.excludes dst) (code : q.code[pc]? = some ins) : p.avoids dst pc ins :=
-  List.all_eq_true.mp (Bool.and_eq_true_iff.mp ok).2 (ins,pc) (List.mem_zipIdx_iff_getElem?.mpr (by simpa using code))
+  Analysis.Indexed.allArray_at (Bool.and_eq_true_iff.mp ok).2 code
 
 private theorem branched (ok : p.excludes dst) (code : q.code[pc]? = some (.step op y n))
     (success : p.certain pc op → yes = true) : (if yes then y else n) ≠ dst := by

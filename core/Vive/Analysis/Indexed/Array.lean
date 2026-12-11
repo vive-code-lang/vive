@@ -3,6 +3,27 @@ namespace Vive.Analysis.Indexed
 
 variable {α : Type u} {β : Type v}
 
+/-- Test each array entry with its zero-based index, stopping at the first false result. -/
+abbrev allArray (items : Array α) (p : Nat → α → Bool) :=
+  items.toList.zipIdx.all fun (x,i) => p i x
+
+theorem allArray_at {items : Array α} {p : Nat → α → Bool} {x : α} {i : Nat}
+    (all : allArray items p) (read : items[i]? = some x) : p i x :=
+  List.all_eq_true.mp all (x,i) (List.mem_zipIdx_iff_getElem?.mpr (by simpa using read))
+
+@[inline] private def testArray (items : Array α) (p : Nat → α → Bool) :=
+  items.size.all fun i h => p i items[i]
+
+@[csimp] private theorem allArray_eq : @allArray = @testArray := by
+  funext α items p
+  have pairs : items.toList.zipIdx =
+      (List.finRange items.size).map fun ⟨i,h⟩ => (items[i],i) := by
+    refine List.ext_getElem (by simp) ?_
+    intro i a b
+    simp [List.getElem_zipIdx,List.finRange]
+  rw [allArray,pairs,List.all_map,testArray,Nat.all_eq_finRange_all]
+  rfl
+
 /-- Concatenate the results in source order, passing each array index first. -/
 abbrev flatMapArray (items : Array α) (f : Nat → α → List β) : List β :=
   items.toList.zipIdx.flatMap fun (x,i) => f i x

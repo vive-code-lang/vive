@@ -17,10 +17,7 @@ private theorem enters (step : RawStep q policy pred s pc t) :
 
 private theorem incoming (cert : followsAdd q fits pc left right)
     (hit : q.code[pred]? = some ins) (at_ : reaches pc ins) : addend fits pred left right ins := by
-  have member : (ins,pred) ∈ q.code.toList.zipIdx :=
-    List.mem_zipIdx_iff_getElem?.mpr (by simpa using hit)
-  have all := (Bool.and_eq_true_iff.mp cert).2
-  have h := List.all_eq_true.mp all (ins,pred) member
+  have h := Vive.Analysis.Indexed.allArray_at (Bool.and_eq_true_iff.mp cert).2 hit
   simpa [at_] using h
 
 private theorem unpack (has : addend fits pred left right ins) :

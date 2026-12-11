@@ -55,10 +55,8 @@ theorem close_result (observed : liveAt slots cursor = .ok (.compact cap c))
   exact ⟨rfl,rfl,rfl⟩
 
 theorem Certificate.edge (cert : Certificate proc pc cursor) {pred : Nat} {instr : Instr}
-    (atPC : proc.code[pred]? = some instr) : incoming pc cursor pred instr = true := by
-  apply List.all_eq_true.mp cert.edges (instr,pred)
-  apply List.mem_zipIdx_iff_getElem?.mpr
-  simpa using atPC
+    (atPC : proc.code[pred]? = some instr) : incoming pc cursor pred instr = true :=
+  Analysis.Indexed.allArray_at cert.edges atPC
 
 private theorem step_kind (hit : incoming pc cursor pred (.step op yes no) = true)
     (arrived : (if ok then yes else no) = pc) :

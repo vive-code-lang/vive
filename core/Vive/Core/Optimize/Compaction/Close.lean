@@ -1,3 +1,4 @@
+import Vive.Analysis.Indexed.Array
 import Vive.Core.IR.Program
 
 /-! Select exhausted compaction closes from their incoming control-flow edges. -/
@@ -17,10 +18,10 @@ def incoming (target cursor pred : Nat) : Instr → Bool
 
 structure Certificate (proc : CheckedProc) (pc cursor : Nat) : Type where
   nonentry : pc ≠ 0
-  edges : proc.code.toList.zipIdx.all (fun (ins,pred) => incoming pc cursor pred ins) = true
+  edges : Analysis.Indexed.allArray proc.code (incoming pc cursor) = true
 
 def certify (proc : CheckedProc) (pc cursor : Nat) : Option (Certificate proc pc cursor) :=
-  if safe : pc ≠ 0 ∧ proc.code.toList.zipIdx.all (fun (ins,pred) => incoming pc cursor pred ins) = true then
+  if safe : pc ≠ 0 ∧ Analysis.Indexed.allArray proc.code (incoming pc cursor) = true then
     some ⟨safe.1,safe.2⟩
   else none
 

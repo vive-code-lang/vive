@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Core.StoredWordPlan
 import Vive.Core.Difference.Comparison
 
@@ -31,7 +32,7 @@ def addend (fits : Fits) (site : Nat) (left right : Arg) : Instr → Bool
     incoming edges. At each one the same comparison relates an addend
     to the stored sum. -/
 def followsAdd (q : CheckedProc) (fits : Fits) (pc : Nat) (left right : Arg) : Bool :=
-  pc != 0 && q.code.toList.zipIdx.all fun (ins,site) =>
+  pc != 0 && Analysis.Indexed.allArray q.code fun site ins =>
     !reaches pc ins || addend fits site left right ins
 
 def afterAdd (plan : StoredWord.Plan q) := followsAdd q (fitsSum plan)
