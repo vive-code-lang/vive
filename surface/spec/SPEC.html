@@ -2305,7 +2305,7 @@ package-exit = ( &quot;ok&quot; | &quot;err&quot; ), [ &quot;(&quot;, [ IDENT, {
 import-decl = &quot;import&quot;, ( path | STRING ), [ &quot;as&quot;, IDENT ], &quot;;&quot; ;
 declaration = braced-declaration | projection-group | [ &quot;pub&quot; ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
 projection-group = &quot;core&quot;, &quot;{&quot;, IDENT, { &quot;,&quot;, IDENT }, &quot;}&quot;, &quot;-&gt;&quot;, type, &quot;;&quot; ;
-domain-decl = &quot;domain&quot;, IDENT, &quot;=&quot;, signed-integer, &quot;..&quot;, signed-integer, &quot;;&quot; ;
+domain-decl = &quot;domain&quot;, IDENT, &quot;=&quot;, ( signed-integer, &quot;..&quot;, signed-integer | &quot;word&quot; | integer-type ), &quot;;&quot; ;
 alias-decl = &quot;type&quot;, IDENT, [ parameters ], &quot;=&quot;, type, &quot;;&quot; ;
 signed-integer = [ &quot;-&quot; ], INT ;
 record-decl = &quot;record&quot;, IDENT, [ parameters ], &quot;{&quot;, { field }, &quot;}&quot; ;
@@ -2876,11 +2876,18 @@ for word transport and <a href="#s-tool-001">integer tool JSON</a> for exact CLI
 an integer a name and two inclusive bounds. Two domains with the same bounds
 are distinct types. The lower bound determines how to interpret a word during
 arithmetic, comparison and conversion.</p>
+<p>For the full interval of a built-in integer, use <code>word</code>, <code>u8</code>, <code>i8</code>,
+<code>u16</code>, <code>i16</code>, <code>u32</code>, <code>i32</code>, <code>u64</code> or <code>i64</code> in place of the endpoints.
+For example, <code>domain Delta = i16;</code> is equivalent to
+<code>domain Delta = -32768..32767;</code>. The name after <code>=</code> specifies only the
+bounds. The new domain has its own nominal identity and uses the same
+word transport as the explicit interval.</p>
 <p><a id="s-numeric-001"></a></p>
 <p><strong>S-NUMERIC-001 — Nonnegative domains.</strong> The bounds MUST satisfy
-0 ≤ lo ≤ hi ≤ 2⁶⁴ − 1. The following function returns its input plus one
-up to the largest tick. Calling it with the largest tick traps on addition.</p>
-<pre><code class="language-vive">pub domain Tick = 0..18446744073709551615;
+0 ≤ lo ≤ hi ≤ 2⁶⁴ − 1. Both <code>word</code> and <code>u64</code> specify this entire interval.
+The <a href="examples/full-word-domain.vive">tick example</a> returns its input plus one.
+Calling it with the largest tick traps on addition.</p>
+<pre><code class="language-vive">pub domain Tick = word;
 pub next(n:Tick)-&gt;Tick { return n + 1; }
 </code></pre>
 <p><a id="s-numeric-005"></a></p>

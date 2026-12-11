@@ -1,10 +1,9 @@
-import slice.vive
-import slice_fill.vive
+imports slice slice_fill
 
 # The caller supplies one independent clone for each borrowed original.
 # A slot holds the partial destination until that clone is put or cancelled.
-private record SliceClone<T> anchored slice<T> dest:Vector<T> at:word count:word
-private record SliceCloneSlot<T> anchored slice<T> dest:Vector<T> at:word count:word
+private record SliceClone<T> anchored slice<T> dest:Vector<T> at count:word
+private record SliceCloneSlot<T> anchored slice<T> dest:Vector<T> at count:word
 
 places: word
 

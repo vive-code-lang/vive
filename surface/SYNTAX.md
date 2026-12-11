@@ -89,6 +89,12 @@ Keep `n = 0` and change `mode` to 1. The helper still returns `Err(0)`. This tim
 {"status":"trap"}
 ```
 
+Use explicit bounds for a restricted domain, as in `domain Count = 0..20;`.
+For a whole integer range, write [`domain Tick = word;`](spec/examples/full-word-domain.vive)
+or name a fixed width, as in `domain Delta = i16;`. Each declaration gives
+the integers a distinct type. Even if two domains have the same bounds, use
+an explicit conversion to pass a value from one to the other.
+
 For a domain covering the entire unsigned word, `x <<% k` and `x >>% k`
 use the low six bits of the count. For example, `4 <<% 66` gives 16.
 Use `<<` and `>>` to reject counts outside 0 through 63.

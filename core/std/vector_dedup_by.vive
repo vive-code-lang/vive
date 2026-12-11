@@ -1,5 +1,4 @@
-import owned_vector.vive
-import compaction.vive
+imports owned_vector compaction
 
 # The last kept element stays in the scan until the next adjacent comparison.
 resource VectorDedupBy<T> cursor:compact<T> earlier:T
