@@ -11,14 +11,10 @@ theorem Local.entry (h : Local rs q.decl) (typed : Inputs rs q.decl args) :
     NoLocals q.decl (entrySlots q args) := by
   intro i member past
   have valid := (h i member past).1
-  cases pos : q.decl.locals[i - q.decl.args.length]?
-  · simp [pos] at valid
-  rename_i slot
-  have source : slot.byteSource = none := by simpa [pos,Option.isNone_iff_eq_none] using valid
-  rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_right (typed.arity.symm ▸ past),
-    Array.getElem?_map,List.getElem?_toArray,typed.arity,pos]
-  change (slot.byteSource.bind (initialView args)).map Value.byteView = none
-  simp [source]
+  rw [CallInventory.value_eq_join]
+  apply entry_vacant (typed.arity.symm ▸ past)
+  rw [typed.arity]
+  cases pos : q.decl.locals[i-q.decl.args.length]? <;> simp_all
 
 theorem Local.exit (h : Local rs d) (ret : Outputs rs d args ok slots) : NoLocals d slots := by
   intro i member past
@@ -78,7 +74,7 @@ private theorem Route.split (h : Route names d child xs ws) (ready : NoLocals ch
 
 theorem Route.plain (h : Route names d child xs ws) (member : j ∈ arguments child)
     (prepared : prepareCall s xs ws = .ok (some (actual,parents))) :
-    parents = [] ∧ actual = (xs.map fun i => s[i]!).toArray := by
+    parents = [] ∧ actual = gatherArgs s xs := by
   have empty_ := h.2.2.1 (fun bad => by simp [bad] at member)
   rw [List.isEmpty_iff.mp empty_,prepare_empty] at prepared
   cases prepared
@@ -91,8 +87,7 @@ theorem Route.entered (h : Route names d q.decl xs ws)
   intro j member
   obtain ⟨_,rfl⟩ := h.plain member prepared
   have present := beq_iff_eq.mp (Bool.and_eq_true_iff.mp (h.2.2.2 j member).1).1
-  have inside := (List.getElem?_eq_some_iff.mp present).1
-  rw [CallInventory.value_eq_join (entrySlots q _),entrySlots,Array.getElem?_append_left (by simpa using inside),List.getElem?_toArray,List.getElem?_map,present]
+  rw [CallInventory.value_eq_join (entrySlots q _),entrySlots_actual present]
   rfl
 
 theorem Route.installed {parked_ returned : Slots} (h : Route names d child xs ws) (member : j ∈ arguments child)

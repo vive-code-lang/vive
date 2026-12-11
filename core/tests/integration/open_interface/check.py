@@ -70,7 +70,7 @@ def main(work):
     # A provider called by one method shares the table aliases and all bridges.
     (work / "decoder.vive").write_bytes(VIEW.read_bytes())
     source = work / "provider.vive"
-    for name in ("vive_scale_type", "vive_scale_impl0_bridge"):
+    for name in ("vive_scale_type", "vive_scale_impl0_bridge", "VV_PLUGIN_vive_scale", "VV_HOST_TYPES"):
         raw = f"private foreign trusted nounwind proc raw c {name} in x:word y?:word ok x y err x"
         source.write_text(PLUGIN.read_text().replace("private fn multiply", raw + "\nprivate fn multiply")
                           .replace("= s.factor * n", "= raw(n)?"))

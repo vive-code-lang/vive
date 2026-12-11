@@ -33,7 +33,7 @@ def build (v : Implements q (unsigned up)) (t : Trailing.Tail q 1) : Adapter.Imp
     let x := r.input
     obtain ⟨ok,out,ran,returned⟩ := unsigned_result (p:=p) (policy:=r.policy) (m:=r.mem) (extra:=0) v x
     have initial (i) (h : i<2) : (entrySlots q (argument x))[i]?=(argument x)[i]? := by
-      rw [entrySlots,Array.getElem?_append_left (show i<(argument x).size from h)]
+      rw [entrySlots_arg (show i<(argument x).size from h)]
     have a : out[0]?=some (some (.fp .binary64 x)) :=
       (Trailing.saved t (i:=0) (by decide) (.inl (by decide)) ran).trans (initial 0 (by decide))
     change Returns p r.policy (0+q.code.size) _ _ (unsignedResult up x).isSome #[some (.fp .binary64 x),(unsignedResult up x).map packed] _

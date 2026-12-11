@@ -22,7 +22,7 @@ private theorem preserves (absent : ((statement (s.1.locate p)).bind atSite) = n
   simp [Agrees,Entry,responds,markAt,target,no,project,absent]
   exact congrArg erase
 
-local instance : DecidableEq FIFO := fun a b => withPtrEqDecEq a b fun _ => inferInstance
+local instance : DecidableEq FIFO := sharedEq
 
 private instance : Decidable (view w = view z) := decidable_of_iff _ view_eq.symm
 private instance : Decidable (Agrees s p io t) := by unfold Agrees; infer_instance

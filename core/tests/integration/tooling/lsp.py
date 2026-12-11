@@ -59,7 +59,8 @@ def session(work):
             "textDocument": doc(name), "position": at(line, col), **kw
         }, id))
 
-    middle = (work / "middle.vive").read_text().replace("return ", "/* 🍋 */ return ")
+    middle = (work / "middle.vive").read_text().replace("module middle;", "module middle; /* α 🌿 */")
+    middle = middle.replace("return ", "/* 🍋 */ return ")
     col = utf16("  /* 🍋 */ return a.")
     open_file("middle", middle)
     open_file("entry")
@@ -188,8 +189,8 @@ def session(work):
     ask(33, "hover", "cells", 2, len("  guard raw."))
     ask(34, "definition", "cells", 3, len("  return octets."))
     ask(35, "completion", "cells", 3, len("  return octets.LE"))
-    props = ("record Box data:buffer<u8>\nvariant Flag = Idle | Active\n"
-             "fn size(input:bytes, box:&Box, state:&Flag): word\n")
+    props = ("record Box<T> data:T\nvariant Flag = Idle | Active\n"
+             "fn size(input:bytes, box:&Box<buffer<u8>>, state:&Flag): word\n")
     body = "  return box.data.capacity + input.len + state.tag"
     open_file("props", props + body)
     ask(42, "completion", "props", 3, body.index("len"))

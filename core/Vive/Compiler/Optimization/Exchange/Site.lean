@@ -2,7 +2,7 @@
 import Vive.C.Exchange.Plan
 import Vive.Compiler.Optimization.Compaction.Emission
 import Vive.C.Resources.Registry
-import Vive.Compiler.Rendered
+import Vive.Compiler.Rendered.Emitted
 
 /-! The statement expected at a selected transfer site uses the
 actual worker's slot homes, word expressions and element type. -/

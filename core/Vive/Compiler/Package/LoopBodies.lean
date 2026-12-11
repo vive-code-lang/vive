@@ -2,7 +2,7 @@
 import Vive.Analysis.Reachable.Fold
 import Vive.Core.DeferredIndex
 import Vive.Core.Optimize.ContextCalls.Price
-import Vive.Core.Optimize.ImportBody
+import Vive.Core.Optimize.ImportBody.Callees
 import Vive.Core.Optimize.Loops.Info
 
 namespace Vive.Compiler.Package

@@ -27,13 +27,13 @@ def Certified (w : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assig
   Simple w → ∃ d, Direct w p q a d
 
 def direct (w : Store) (p : Frame.Order.Program) (q : CheckedProc) (a : Assignment)
-    (table : Thunk (Result (Sites p q))) : Result (PLift (Certified w p q a)) := do
+    (table : Sites p q) : Result (PLift (Certified w p q a)) := do
   if other : ¬Simple w then return ⟨fun h => (other h).elim⟩
   match src : Capture.operand p.script w.receiver, fields : a.indices with
   | .ok (.reg i),[x] =>
     let d := Dest.mk i x
     if slots : x.fields = [] ∧ i < q.decl.slots.length ∧ a.item < q.decl.slots.length ∧ i ≠ a.item then
-      let ok ← Operations.check p q (← table.get) a.rhs.ready (d.op a)
+      let ok ← Operations.check p q table a.rhs.ready (d.op a)
       return ⟨fun _ => ⟨d,src,fields,slots.1,slots.2.1,slots.2.2.1,slots.2.2.2,ok.down⟩⟩
     else throw "different destination for a resident exchange"
   | _,_ => throw "missing indexed destination"

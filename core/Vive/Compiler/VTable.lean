@@ -57,6 +57,7 @@ private def bridge (symbol name : String) (slots : MethodSlots) : String := Id.r
 
 private structure TableNames where
   symbol : String
+  headerGuard : String := "VV_PLUGIN_" ++ symbol
   view : String := symbol ++ "_view"
   state : String := symbol ++ "_state"
   tableType : String := symbol ++ "_type"
@@ -68,8 +69,7 @@ private def header (checked : Checked) (view receiver : Ty) (table : TableNames)
   let (objects,_) ← Native.Object.declarations checked layout args.zipIdx
   let v := Native.objectName view
   let r := Native.objectName receiver
-  let guard_ := "VV_PLUGIN_" ++ table.symbol
-  return String.intercalate "\n" <| ["#ifndef " ++ guard_, "#define " ++ guard_,Native.HostABI.resultIncludes] ++
+  return String.intercalate "\n" <| ["#ifndef " ++ table.headerGuard, "#define " ++ table.headerGuard,Native.HostABI.resultIncludes] ++
     objects.map (·.text) ++ [s!"typedef {v} {table.view};", s!"typedef {r} {table.state};",
     s!"typedef {v}_vtable {table.tableType};", Native.HostABI.cLinkage s!"extern const {table.tableType} {table.symbol};",
     s!"static inline {table.view} {table.bind}(const {table.state} *state) " ++ "{",
@@ -91,7 +91,7 @@ private def render (files : Source.Files) (viewSpec receiverSpec symbol : String
   let mut declarations := #[]
   let mut methods := #[]
   let table : TableNames := { symbol }
-  let mut reserved := [symbol,table.view,table.state,table.tableType,table.bind]
+  let mut reserved := [symbol,table.headerGuard,Native.HostABI.resultGuard,table.view,table.state,table.tableType,table.bind]
   let mut names : Array ExportNames := #[]
   for (proc,(member,slots)) in roots.zip d.vtable do
     let u ← emit proc.name proc.name (.embedded true)

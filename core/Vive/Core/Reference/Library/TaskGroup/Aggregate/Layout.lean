@@ -6,6 +6,7 @@ import Vive.Core.Reference.Library.TaskGroup.Aggregate.Reader
     slots are carried exactly through a saved frame. -/
 namespace Vive.Core.Reference.Library.TaskGroup.Aggregate
 
+open Interleaving.CallTree (Boundary boundary)
 open Adapter (Template)
 structure Layout where
   size : Nat
@@ -45,13 +46,14 @@ def collecting (x : Request c) (kept : Nat) (flag : Bool) (i : Nat) (acc : UInt6
 def after (x : Request c) (kept : Nat) (flag : Bool) := collecting x kept flag c.size 0
 
 abbrev Path (c : Config) (p : Checked) (q : CheckedProc) (phase : Phase) (source target : Point) (mem := 0) :=
-  Transfer.Landing (env c phase) (Interleaving.CallTree.boundary p) q source target mem
+  Transfer.Landing (env c phase) (boundary p) q source target mem
 
-def path? (c : Config) (p : Checked) (q : CheckedProc) (phase : Phase) (source target : Point) (mem := 0)
-    (again := false) := Transfer.land? (reader (Interleaving.CallTree.boundary p) c phase) q source target mem again
+def path? (c : Config) (view : Boundary p) (q : CheckedProc) (phase : Phase) (source target : Point) (mem := 0)
+    (again := false) : Option (PLift (Path c p q phase source target mem)) :=
+  view.read fun graph => Transfer.land? (reader graph c phase) q source target mem again
 
 abbrev runs (p : Checked) (q : CheckedProc) (oracle : Provider.Oracle σ) (pt : Point) (s : State c) :=
-  Provider.Execution (Interleaving.CallTree.boundary p) s.x.policy oracle (pt.at q s.view) [] s.x.mem
+  Provider.Execution (boundary p) s.x.policy oracle (pt.at q s.view) [] s.x.mem
 
 def Active (p : Checked) (q : CheckedProc) (oracle : Provider.Oracle σ) (pt : Point) (s : State c) (h : σ)
     (stop : Machine.Stop) (mem : Memory) (k : σ) := ∃ saved, runs p q oracle pt (s.save saved) h stop mem k

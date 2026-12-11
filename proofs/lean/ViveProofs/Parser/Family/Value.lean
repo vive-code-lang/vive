@@ -110,18 +110,18 @@ def Qualified (bare : Bool) (stem : String) (s : Cursor) (value : String) (t : C
   if (token s).text = ":" then
     let word := (token (advance (advance s))).text
     (token (advance s)).text = ":" ∧ Member word ∧
-      stem ++ "::" ++ word = value ∧ advance (advance (advance s)) = t
+      ∃ fs, Fields (advance (advance (advance s))) fs t ∧ spelling (stem ++ "::" ++ word) fs = value
   else Indices bare stem s value t
 
 theorem qualified_iff : Reads (Frame.Family.qualified stem bare) s v t ↔ Qualified bare stem s v t := by
   simp only [Frame.Family.qualified,Qualified,Member,reads_bind]
-  by_cases cp : (token s).text = ":" <;> simp [cp,indices_iff,reads_ite,and_assoc,exists_and_left]
+  by_cases cp : (token s).text = ":" <;> simp [cp,indices_iff,referenceFields_iff,reads_ite,and_assoc,exists_and_left]
 
 theorem Qualified.span (q : Qualified bare stem s v t) : Span s t := by
   unfold Qualified at q
   split at q
-  · rw [←q.2.2.2]
-    exact (Span.advance.trans .advance).trans .advance
+  · obtain ⟨_,_,_,fields,_⟩ := q
+    exact ((Span.advance.trans .advance).trans .advance).trans fields.span
   · exact q.span
 
 def Quoted (word : String) := word.startsWith "\""

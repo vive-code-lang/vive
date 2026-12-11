@@ -155,7 +155,7 @@ private theorem returned (ok : lent q xs ws i dst)
   obtain ⟨hit,valid⟩ := Bool.and_eq_true_iff.mp ok
   have bound : i < args.size := by rw [prepare_size done]; exact pos
   have law : Descends (entrySlots q args)[i]! values[j]! := succeeds _ (lens i j) valid run exit
-  rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left bound,←CallInventory.value_eq_join] at law
+  rw [entrySlots_value bound] at law
   exact fun v held => law v (published (beq_iff_eq.mp hit) done held)
 
 private theorem narrowed {i parent : Nat} (prep : prepareCall s xs ws = .ok (some (actual,parents)))
@@ -249,7 +249,7 @@ theorem actual_sound {s t : LoanSplit} (mapped : s.actual? xs ws = some t)
   simp only [actual?,Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def,Option.some.injEq] at mapped
   obtain ⟨a,ha,b,hb,c,hc,rfl⟩ := mapped
   have bound : s.parent < args.size := by rw [prepare_size done]; exact (List.getElem?_eq_some_iff.mp ha).1
-  rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left bound,←CallInventory.value_eq_join] at law
+  rw [entrySlots_value bound] at law
   have src := narrowed done ha
   exact ⟨fun _ h => src.trans law.1 _ (published hb done h),
     fun _ h => src.trans law.2.1 _ (published hc done h),

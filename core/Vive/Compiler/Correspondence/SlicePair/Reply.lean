@@ -58,7 +58,7 @@ theorem Worker.reply (w : Worker k n p q) (h : w.preserves) (x : Input)
     have inside : i+1 < (x.dispatch k n).size := by simp only [Input.dispatch,size]; omega
     have all := List.all_eq_true.mp h i (List.mem_range.mpr (x.count ▸ index))
     obtain ⟨valid,closed⟩ := Bool.and_eq_true_iff.mp all
-    rw [unchanged valid past _ closed,entrySlots,Array.getElem?_append_left inside]
+    rw [unchanged valid past _ closed,entrySlots_arg inside]
     exact coordinate _ _ index
 
 end Vive.Compiler.Correspondence.SlicePair

@@ -22,9 +22,11 @@ theorem mixed_admitted (source : Vive.Source.frameGraph graph provider = .ok (fi
     obtain ⟨g,ts⟩ := pair
     simp only [pure_bind] at source
     obtain ⟨_,made,source⟩ := Result.bind_ok source
-    obtain ⟨_,_,source⟩ := Result.bind_ok source
-    cases Except.ok.inj source
-    exact made
+    split at source
+    · obtain ⟨_,_,source⟩ := Result.bind_ok source
+      cases Except.ok.inj source
+      exact made
+    · cases source
   · cases source
 
 theorem loaded_lexical (load_ : Returned (ModuleGraph.load path original tab standalone saved) u g v)

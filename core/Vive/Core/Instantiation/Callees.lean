@@ -38,7 +38,7 @@ abbrev Checked.methodReader (p : Checked) (_width : Nat) : MethodReader :=
   ⟨fun n => p.methods.lookup n, p.selectCallees⟩
 
 private def preparedMethods (p : Checked) (width : Nat) : MethodReader :=
-  let index := p.methods.index width
+  let index := (p.methods.index width).read
   let select := fun (i : ProcInstance) => do
     let target ← (index.choice i ProcedureBindings.receiverTarget?).resolve i
     p.checkMethodBounds i target

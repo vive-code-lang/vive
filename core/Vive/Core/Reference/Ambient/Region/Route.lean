@@ -46,7 +46,7 @@ private def walk [DecidableEq Op] (d : Plan) (q : CheckedProc) (target : Facts) 
       | [] => if h : target ⊆ facts then some ⟨pc,.done h⟩ else none
       | r::rs =>
         match item with
-        | some (.step op yes no) => do
+        | some (.step op yes _) => do
           if op_ : product op = r.op d then
             if ok : r.needs d ⊆ facts ∧ (r.write d).1 < q.decl.slots.length then
               let ⟨last,tail⟩ ← walk d q target fuel yes (facts.put (r.write d)) rs

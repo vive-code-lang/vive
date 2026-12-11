@@ -15,9 +15,7 @@ abbrev State := Slots UInt64 Descriptor
 
 def descriptor (v : ByteView) : Descriptor := ⟨address v,v.length.toUInt64⟩
 
-def stage (slot : Option W) : Cell W V := slot.elim .vacant .word
-
-def args (self : Slots W V) (data : V) (val : Option W := none) := self ++ [.bytes data,stage val]
+def args (self : Slots W V) (data : V) (val : Option W := none) := self ++ [.bytes data,Cell.stage val]
 
 def field : Value → Cell UInt64 Descriptor
   | .word w => .word w
@@ -62,6 +60,6 @@ theorem Frame.call (h : Frame l k) {before_ after_ : State} (same : before_.leng
     let out ← Workers.invoke u Workers.pure_ n t.worker (modes l.alias k) (args before_ (descriptor part))
     pure (Report.mk out.returned.status (←out.returned.slots.getLast?).word?,out.returned.slots.take before_.length)) = _
   rw [ran]
-  cases slot <;> simp [args,stage,Workers.Cell.word?,same]
+  simp [args,same]
 
 end Vive.C.Callback.Lines

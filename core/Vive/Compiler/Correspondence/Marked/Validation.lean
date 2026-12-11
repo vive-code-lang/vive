@@ -477,7 +477,7 @@ def validate (q : CheckedProc) (plan : Protocol) (scope : Scope := none) : Resul
   let valid ← checkPhase scope q 0 (vacancies q) none plan
   return ⟨⟨by
     intro args _ _ _ _ _ _ _ _ _ _ admitted count ran
-    have width : (entrySlots q args).size = q.decl.slots.length := by simp [entrySlots,Proc.slots,count]
+    have width : (entrySlots q args).size = q.decl.slots.length := entrySlots_width count
     rcases valid.down.passes admitted width (vacancies_enter q count) ran with done | ⟨_,no,_⟩
     · exact done
     · contradiction⟩⟩

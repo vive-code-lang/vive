@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Machine.References
+import Vive.C.Objects.Machine.State
 import Vive.C.Destructors
 
 namespace Vive.C.Objects.Machine

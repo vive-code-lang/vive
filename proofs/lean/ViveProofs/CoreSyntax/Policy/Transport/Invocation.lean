@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Elaboration.CallStages
+import Vive.Core.Check.Elaboration.Materialization
 import ViveProofs.CoreSyntax.Policy.Transport.Record
 import ViveProofs.CoreSyntax.Policy.Transport.Choice
 
@@ -9,13 +9,11 @@ import ViveProofs.CoreSyntax.Policy.Transport.Choice
 namespace ViveProofs.CoreSyntax.Policy.Transport
 open Vive.Core Check Elaboration
 
-theorem literal {b : Builder} (run : b.literal d site token = .ok pair) : stream pair.1 = stream b := by
-  unfold Builder.literal at run
-  repeat' first
-    | cases Except.ok.inj run; rfl
-    | obtain ⟨_,_,run⟩ := Result.bind_ok run
-    | split at run
-    | contradiction
+private theorem retained (kept : Retained b c) : stream c = stream b := by
+  rw [stream,stream,kept.lines,kept.calls]
+
+theorem literal {b : Builder} (run : b.literal d site token = .ok pair) : stream pair.1 = stream b :=
+  retained (literal_keeps run)
 
 theorem Extends.line (b : Builder) (line) : Extends (stream b) (stream (b.addLine line)) :=
   ((stream b).appending b.before).trans (((stream b).append b.before).pushing line)
@@ -29,6 +27,16 @@ private theorem put (b : Builder) (site : Line) (same : metadata site = metadata
   have payload : Written original {site with content:=.invoke inv} inv.edge := ⟨same,request,operands,cleanup,h,rfl,rfl⟩
   simpa only [stream,Stream.add,Stream.append,Array.size_append,Builder.addLine] using
     added (stream b) b.before op payload
+
+private theorem projected (layout : Materialization.Layout base size pairs xs) (pos : Nat) :
+    Types.Each Arguments.Projected (pairs.zipIdx pos) xs := by
+  induction layout generalizing pos with
+  | nil => exact .nil
+  | cons place _ ih =>
+    refine .cons ?_ (ih (pos+1))
+    cases place with
+    | whole => exact .whole
+    | direct | loan => exact .carry
 
 theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata original) (orig_ : original.content.call? = .ok (some inv)) (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
     ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) original c.op := by
@@ -60,21 +68,9 @@ theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata
   obtain ⟨inferred,types,rest⟩ := Result.bind_ok rest
   rw [Frames.read_eq] at types
   obtain ⟨filled,places,rest⟩ := Result.bind_ok rest
-  simp only [materializeArgs,Vive.Analysis.Indexed.foldPairsM,bind_assoc,pure_bind] at places
-  obtain ⟨sameRows,issued⟩ := Arguments.gathered (fun v => stream v.builder) CallArgs.actuals
-    Arguments.Projected places rfl (by
-      rintro ⟨⟨operand,formal⟩,pos⟩ args next read
-      obtain ⟨mode,_,read⟩ := Result.bind_ok read
-      cases Except.ok.inj read
-      cases operand
-      case' place => cases mode
-      all_goals dsimp only [CallArgs.issue,CallArgs.unused,CallArgs.push]
-      case discard | shadow | range => exact ⟨_,_,rfl,rfl,rfl,.whole⟩
-      case direct => exact ⟨_,_,rfl,rfl,rfl,.carry⟩
-      case loan =>
-        split
-        · exact ⟨_,_,rfl,rfl,rfl,.carry⟩
-        split <;> exact ⟨_,_,rfl,rfl,rfl,.carry⟩)
+  obtain ⟨frame,layout⟩ := Materialization.layout places
+  have sameRows := retained frame.toRetained
+  have issued := projected layout 0
   obtain ⟨final,links,rest⟩ := Result.bind_ok rest
   have last := rebindResults_keeps links (fun v => stream v = stream b) (sameRows.trans first) (fun _ _ _ h => h)
   obtain ⟨op,chosen,done⟩ := Result.bind_ok rest

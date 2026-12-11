@@ -19,7 +19,7 @@ private drop_payload owner
 extern c noescape payload_callback() -> ptr = callback(PyObject*) void via drop_payload
 
 # Only successful construction transfers the payload to the Python owner.
-fn py_capsule pointer release -> :PyRef
+fn py_capsule pointer release -> PyRef
   owner = new_capsule(pointer 0, payload_callback()?)?
   set_context(owner release)?
   return py_adopt(owner)
@@ -34,7 +34,7 @@ private drop_storage owner
   free_storage(payload(owner)?)?
 extern c noescape storage_callback() -> ptr = callback(PyObject*) void via drop_storage
 
-fn py_storage size -> :PyRef
+fn py_storage size -> PyRef
   if try allocate_storage 1 size ptr
     on fail free_storage(ptr)?
     return py_adopt(new_capsule(ptr 0, storage_callback()?)?)?
@@ -52,7 +52,7 @@ private mobile record PyCapsule<T> read owner:PyRef
 extern region payload_layout<T>(witness:&buffer<T>) -> size alignment:word = layout
 extern region install_payload<T>(ptr:word, take item:T) -> release:word ! item = initialize
 
-private allocate_payload<T>() -> :CapsuleAllocation
+private allocate_payload<T>() -> CapsuleAllocation
   using witness:buffer<CapsulePayload<T>> := ..0
   bytes alignment = payload_layout(&witness)?
   ptr = if alignment > sizeof<word>() then payload_aligned(alignment bytes)? else payload_malloc(bytes)?

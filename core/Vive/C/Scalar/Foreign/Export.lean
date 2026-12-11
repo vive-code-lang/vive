@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Export
-import Vive.C.Scalar.Adapter
+import Vive.C.Scalar.Adapter.Parser
+import Vive.C.Scalar.Adapter.Transfer
 import Vive.C.Scalar.Foreign.Program
 
 /-! Invoke the public wrapper in a translation unit, resolving its

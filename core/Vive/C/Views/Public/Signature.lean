@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Types
 import Vive.C.Views.Admission
-import Vive.C.Scalar.Tuple.Parser
+import Vive.C.Scalar.Adapter.Signature
 
 /-! A public view consists of a byte pointer and a size_t extent.
     Reading the signature fixes their position and mutability before
@@ -81,7 +81,7 @@ def declaration (text : String) : Option (Signature × Tokens) := do
 def extent (s : Signature) : Tokens → Option (Region × Tokens)
   | .name ptr :: .symbol "," :: .name "sizeof" :: .symbol "*" :: .name id :: tail => do
     guard (ptr == id && s.result.isNone)
-    let i ← (s.outputs.map Scalar.Variable.name).idxOf? ptr
+    let i ← s.outputs.findIdx? (·.name == ptr)
     return (.result i,tail)
   | .name ptr :: .symbol "," :: .name count :: tail =>
     s.inputs.zipIdx.findSome? fun

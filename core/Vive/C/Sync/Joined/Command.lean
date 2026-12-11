@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Sync.Scheduled.Method
-import Vive.C.Sync.Scheduled.History
+import Vive.C.Sync.Scheduled.Result
+import Vive.Core.Reference.Library.Transfer.Call
 
 /-! Commands of a joined cancellation protocol. A token controls one shared atomic counter. Each invocation names its operands and, for an update, the word observed or written. The symbol and frame at the method boundary are derived from the public protocol. -/
 namespace Vive.C.Sync.Joined

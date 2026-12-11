@@ -1,14 +1,9 @@
 import Vive.Core.IR.Declarations
+import Vive.Core.Result.Location
 import Vive.Source.Visibility
 
 /-! Source locations and procedure names shared by the parser and checker. -/
 namespace Vive.Core
-
-def problemAt (loc : String) (r : Result α) : Result α :=
-  r.mapError (fun msg => if msg.startsWith (loc ++ ":") then msg else s!"{loc}: {msg}")
-
-def Check.atSource (loc : String) (r : Result α) : Result α :=
-  r.mapError fun msg => s!"{loc}: {msg}"
 
 /-- Internal continuation for the source refusal-propagation operator. -/
 def Check.refusalLabel := "return err"

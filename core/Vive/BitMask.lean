@@ -67,40 +67,5 @@ abbrev without (mask removed : BitMask) : BitMask := mask ^^^ (mask &&& removed)
 def ofList (positions : List Nat) : BitMask :=
   positions.foldl (fun mask i => mask ||| bit i) 0
 
-/-- Keep the order and multiplicity of the queried positions. -/
-abbrev select (mask : BitMask) (positions : List Nat) := positions.filter mask.testBit
-
-/-- For a dense query, extract each word once. A short list of positions
-    costs less to test directly than to split a wide mask. -/
-private def selectByWord (mask : BitMask) (positions : List Nat) :=
-  if mask == 0 then [] else
-    let n := mask.log2/64 + 1
-    if mask < 2^64 || (positions.drop n).isEmpty then positions.filter mask.contains else
-      let words := Array.ofFn fun k : Fin n => (mask >>> (64*k.val)).toUInt64
-      positions.filter fun i =>
-        if h : i/64 < words.size then wordContains words[i/64] (i%64) else false
-
-@[csimp] private theorem select_eq : select = selectByWord := by
-  funext mask positions
-  simp only [selectByWord]
-  split
-  · rename_i empty
-    simp [select,beq_iff_eq.mp empty]
-  rename_i nonempty
-  split
-  · rfl
-  unfold select
-  congr 1
-  funext i
-  split
-  · rw [wordContains_nat _ (show i%64 < 64 by omega),Array.getElem_ofFn]
-    change mask.testBit i = ((mask >>> (64*(i/64))) % 2^64).testBit (i%64)
-    rw [Nat.testBit_mod_two_pow,Nat.testBit_shiftRight]
-    simp [show i%64 < 64 by omega,show 64*(i/64) + i%64 = i by omega]
-  · rename_i past
-    simp only [Array.size_ofFn] at past
-    have bound : mask.log2 < i := by omega
-    exact Nat.testBit_lt_two_pow ((Nat.log2_lt (by simpa using nonempty)).mp bound)
-
 end BitMask
 end Vive

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Windows.Prepare
-import Vive.Core.Reference.WindowCall
+import Vive.Core.Reference.Preparation
 
 /-! Connect the prepared window to the actual local worker and its
     reply. A bounds refusal is an ordinary successor of the caller,
@@ -28,7 +28,7 @@ theorem entry (ok : prepareCall slots args ws = .ok (some (values,parents))) (ca
   intro b mem
   obtain ⟨parent,first,count,coords,bound,stored⟩ := h.passed ok b mem
   have size := (Array.getElem?_eq_some_iff.mp stored).1
-  exact ⟨parent,first,count,coords,bound,by rwa [entrySlots,Array.getElem?_append_left size]⟩
+  exact ⟨parent,first,count,coords,bound,by rwa [entrySlots_arg size]⟩
 
 theorem restored (ok : prepareCall slots args ws = .ok (some (values,parents))) (mem : b ∈ xs)
     (size : values.size ≤ returned.size) :

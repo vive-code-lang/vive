@@ -70,7 +70,22 @@ private def profile (q : CheckedProc) : Option (Target × Replies) :=
 def Declared (p : Checked) (name : Target) (r : Replies) :=
   ∃ q ∈ p.procs, (p.findProc? q.decl.name).bind profile = some (name,r)
 
-instance : Decidable (Declared p name r) := by unfold Declared; infer_instance
+/-- Check the target before resolving a name and constructing its ABI.
+    The first declaration of a shadowed name is itself a candidate. -/
+instance : Decidable (Declared p name r) := by
+  refine decidable_of_iff (∃ q ∈ p.procs, name.providedBy q ∧
+    (p.findProc? q.decl.name).bind profile = some (name,r)) ⟨?_,?_⟩
+  · rintro ⟨q,mem,_,hit⟩
+    exact ⟨q,mem,hit⟩
+  · rintro ⟨q,_,hit⟩
+    obtain ⟨d,found,info⟩ := Option.bind_eq_some.mp hit
+    rw [Checked.findProc?_eq] at found
+    have same : d.decl.name = q.decl.name := by simpa using List.find?_some found
+    refine ⟨d,List.mem_of_find?_eq_some found,?_,by rwa [same]⟩
+    unfold profile at info
+    split at info <;> cases info
+    rename_i sym native
+    simp [Target.providedBy,native]
 
 theorem Declared.found (h : Declared p port r) :
     ∃ symbol name callee, port = .external symbol ∧ findProc p name = .ok callee ∧

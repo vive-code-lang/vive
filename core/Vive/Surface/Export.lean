@@ -182,6 +182,8 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
   let error := fun code msg => failAt (site.file.getD "<source>") (Site.atPosition site.number site.column) code msg
   unless incoming.all (·.type == some "word") && outgoing.length == 1 && outgoing.head!.type == some "word" do
     error "S_UNSUPPORTED" "standalone execution requires scalar word boundaries"
+  unless Targets.name target == target do
+    error "S_UNSUPPORTED" "standalone execution requires a concrete entry. Call the generic procedure from a scalar wrapper."
   unless incoming.length == args.size do
     error "S_INPUT" (inputArityError root.procedure.get!.name (incoming.map (·.name)) args.size)
   let signature := Signature.words ["result?:word"] ["=","result"] ["="]
@@ -200,14 +202,20 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
     body
     procedure := some ⟨"main",frame,false⟩ }
 
+/-- A standalone wrapper owns `main` and needs a fresh name for its worker. -/
+def boundName (imported : Std.HashSet String) (occupied : String → Bool)
+    (stem : String) : Except String String := do
+  if imported.contains "main" then
+    throw "Standalone execution needs 'main'. Rename the provider's 'main' or make it private."
+  let mut name := stem
+  while occupied name do name := name ++ "_"
+  return name
+
 /-- Bind scalar inputs once through the same exported ABI and refusal continuation
     as a native caller. The driver validates source-level JSON values and nominal types. -/
 def bindWords (input : Input) (args : Array UInt64) : Except String Product := do
   let g ← buildGraph input
-  if input.imported.contains "main" then
-    throw "Standalone execution needs 'main'. Rename the provider's 'main' or make it private."
-  let mut internal := "_surface_bound"
-  while input.reserved.contains internal do internal := internal ++ "_"
+  let internal ← boundName input.imported input.reserved.contains "_surface_bound"
   let exported ← g.callable input .inline (some internal)
   let main ← wordMain internal g.root args
   let ds := exported.declarations.map fun d =>

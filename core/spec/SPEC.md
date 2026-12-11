@@ -158,7 +158,7 @@ If a file path contains spaces, parentheses or a comment marker, put it in doubl
 
 At the left margin, `imports bounds detail/rows` expands to `import bounds.vive` and `import detail/rows.vive` in that order. Each member is a sibling file name or a relative path. The `.vive` suffix is optional on each member. Write the group directly in the importing file, outside templates. A missing file is reported at the grouped line. For instance, `imports channel` loads `channel.vive`, and `import channel` selects the built-in protocol.
 
-Use `providers bounds detail/rows` to import checked implementations for value functions. It accepts the same paths as `imports`. The explicit files replace the providers that bundled modules would select. They also apply to value modules reached through ordinary imports. Each provider resolves its own dependencies independently. To supply several implementations, include all their files in one group or repeat the directive.
+Use `providers bounds detail/rows` to import checked implementations for value functions. It accepts the same paths as `imports`. The explicit files replace the providers that bundled modules would select. They also apply to value modules reached through ordinary imports. All paths to the same physical value module must select the same provider files in the same order. An explicit selection may name the inferred files. Aliases of the same physical provider count once. Each provider resolves its own dependencies independently. To supply several implementations, include all their files in one group or repeat the directive.
 
 A file can re-export declaration families, fragments and public namespace procedures with `pub import detail/rows.vive` or `pub imports bounds detail/rows`. Visibility follows public imports after the first direct dependency. Each declaration keeps its original module and permissions. [Namespace lookup](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
 
@@ -188,14 +188,20 @@ In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. A file path opens the short
 names of public procedures in a typed module. A local declaration takes
 precedence, including a private one. Two paths to the same module count once.
-If two modules expose `value`, a short call is ambiguous in either import
-order. Write `import alpha as a` and call `a.value(x)?` to select one.
-A qualifier belongs to the file that declares it. A direct path
-can supply a short type name if it resolves to one identity. An exact
-type name declared locally or in a directly imported plain file takes
-precedence. If two typed modules offer `Cell`, write `a.Cell` or
-select that type locally with `private type Cell = a.Cell`.
-[Typed import examples](../tests/integration/typed_modules/check.py) · [Local target proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Linked/Names.lean)
+If two imported files expose `value`, a short call is ambiguous in either
+order, including in a registered package module. Write `import alpha as a`
+and call `a.value(x)?` to select one.
+A qualifier is one identifier, even when the imported module name has
+several parts. It belongs to the file that declares it. If `a.value` is
+unexpected, check that this file declares the import and that `alpha`
+exports `value`. A direct path can supply a short type name if it
+resolves to one identity. An exact type name declared locally or in
+a directly imported plain file takes precedence. Reordering the
+[direct type bindings](../../proofs/lean/ViveProofs/CoreSyntax/Import/Nominals.lean)
+preserves the chosen identity. If two typed modules offer `Cell`, write `a.Cell` or
+select that type locally with `private type Cell = a.Cell`. The same
+qualifier names the constructor in a package body, such as `a.Cell(x)`.
+[Typed import examples](../tests/integration/typed_modules/check.py) · [Local target proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Linked/Names.lean) · [Qualifier proof](../../proofs/lean/ViveProofs/CoreSyntax/Import/Targets.lean)
 
 To supply a procedure at composition
 time, put `import proc NAME` in the file that uses it. The selected provider's
@@ -220,7 +226,7 @@ In an indented or braced logical procedure, `n +%= step` reads `n`, adds `step` 
 
 A logical `nameof(Color, tag)` uses an immutable byte literal and a checked window. For equally spaced tags, [the index](../../proofs/lean/ViveProofs/Codes/Spelling/Rows.lean#L38) is the distance from the first tag divided by the spacing. A nonzero remainder or an out-of-range index takes the refusal path. The spelling offsets use the smallest of 1, 2, 4 or 8 bytes that can hold the end of the literal. Irregular tags use a sorted word table and word offsets. Only used spellings require storage. The existing byte-view lifetime and refusal rules apply.
 
-A fixed array dimension uses [constant arithmetic over member values and family sizes](../../surface/spec/SPEC.md#s-frame-003). It resolves to an integer before type checking. The length must be positive. The resulting type and ABI are identical to those of the corresponding literal length.
+A fixed array dimension uses [constant arithmetic over member values and family sizes](../../surface/spec/SPEC.md#s-frame-003). Surface resolves the count to a positive decimal integer before Core type checking. For example, `u8[0x10]` has the type and ABI of `array<u8,16>`.
 
 With a column schema, each tag identifies a dense row. A family annotation such as `event:u8<Event>` resolves each bare member to its word value before emission. A `u16<Event.mask>` column uses that value as a bit position and accepts `0` for the empty mask. An unsigned attribute generates a table of its declared width. The backing numeric worker for `Family.column[row]` or `Family::Member.column` is `Family_column`. A named member keeps its family even if a local place shares the worker’s name. A floating attribute generates a word table of directly rounded bits in `u32` for binary32 or `u64` for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. [Attribute schema and example](../../surface/spec/SPEC.md#attach-columns-to-a-code-family) · [Emitted tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
 
@@ -2299,7 +2305,7 @@ Linking checks the complete union of record declarations in their published orde
 
 A worker may publish that an index fits a particular view and width on success or refusal. Its caller can reuse the fact only on the matching edge while the index and extent remain valid. The [optimizer](../../core/design/loop-optimizer.md#when-a-check-can-disappear) checks proposed removals against the transformed access. A missing optional summary or invalid proof leaves the ordinary check available. Such summaries give no typing authority.
 
-An expression reads scalar operands in source order. A numeric literal can occupy a specialized input slot whose type Surface inferred from a later expression. When a `u16` result and a literal add with `+%` in that domain, an inferred local receives the `u16` sum. A declared `word` local receives the widened sum. A later edit or move cannot change an earlier operand, including a call argument or a store index. A call can omit ordinary refusal only if every possible implementation permits it. A replaceable default alone cannot justify the omission.
+An expression reads scalar operands in source order. Surface can infer a specialized input slot's type from a later expression. A numeric literal, a `.(...)` constructor or an array of such literals uses that slot's type. When a `u16` result and a literal add with `+%` in that domain, an inferred local receives the `u16` sum. A declared `word` local receives the widened sum. A later edit or move cannot change an earlier operand, including a call argument or a store index. A call can omit ordinary refusal only if every possible implementation permits it. A replaceable default alone cannot justify the omission.
 
 Header inference unfolds local and imported aliases with the same substitution rules as final type checking. A generic result can therefore name a public alias such as `Index<T>` for a map of records. Inference preserves the underlying nominal identities and origins. The caller of a lookup can release a temporary text query while the returned field still borrows the collection.
 

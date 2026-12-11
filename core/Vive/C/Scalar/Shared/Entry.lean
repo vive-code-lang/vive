@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Shared.Program
-import Vive.C.Scalar.Adapter
+import Vive.C.Scalar.Adapter.Parser
+import Vive.C.Scalar.Adapter.Transfer
 
 /-!
 # Calling a worker from a positional C wrapper

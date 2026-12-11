@@ -55,9 +55,45 @@ private theorem projection_sound (h : projection op a b = some c) :
       rfl
     · cases h
 
+/-- Accept either orientation and polarity of an edge that orders these words. -/
+private def Ordered (fs : Facts) (x y : Atom) : Prop :=
+  x = y ∨ ∃ f ∈ fs,
+    let r := f.test.op.edge f.taken
+    (x = f.test.a ∧ y = f.test.b ∧ r.impliesLE) ∨
+    (x = f.test.b ∧ y = f.test.a ∧ r.flip.impliesLE)
+
+private instance : Decidable (Ordered fs x y) := by unfold Ordered; infer_instance
+
+private theorem Holds.le (fs : Holds w facts) (h : Ordered facts x y) : x.get w ≤ y.get w := by
+  rcases h with rfl | ⟨f,hit,orientation⟩
+  · exact UInt64.le_refl _
+  apply UInt64.le_iff_toNat_le.mpr
+  have edge := (f.test.op.edge_iff f.taken _ _).mpr (fs f hit)
+  rcases orientation with ⟨rfl,rfl,le⟩ | ⟨rfl,rfl,le⟩
+  · exact IR.WordRelation.le_of_edge edge le
+  · exact IR.WordRelation.le_of_edge (IR.WordRelation.flip_sound edge) le
+
+private def resultBound (b : Bindings entry) (f : Bin) (x y : Atom) :=
+  let left := b.infer x
+  let right := b.infer y
+  match f with
+  | .sub =>
+    if Ordered b.facts y x then left.difference right else Interval.binary .sub left right
+  | _ => Interval.binary f left right
+
+private theorem Known.resultBound (h : Known b slots w) :
+    (resultBound b f x y).Covers (f.eval (x.get w) (y.get w)) := by
+  unfold Results.resultBound
+  split
+  · split
+    · rename_i hit
+      exact Interval.difference_cover (h.infer x) (h.infer y) (h.path.le hit)
+    · exact Interval.binary_cover (h.infer x) (h.infer y)
+  · exact Interval.binary_cover (h.infer x) (h.infer y)
+
 def computed (b : Bindings entry) (i : Nat) (op : Bin) (x y : Atom) :=
   match projection op x y with
-  | none => b.bounded i (Interval.binary op (b.infer x) (b.infer y))
+  | none => b.bounded i (resultBound b op x y)
   | some a => b.put i a
 
 theorem binary (site : q.code[s.pc]? = some (.step (.bin f i x y) yes no))
@@ -69,7 +105,7 @@ theorem binary (site : q.code[s.pc]? = some (.step (.bin f i x y) yes no))
   have exists_ : ∃ z, Known (computed s.bound i f a b) next z := by
     unfold computed
     cases eq : projection f a b with
-    | none => exact h.bounded (Interval.binary_cover (h.infer a) (h.infer b))
+    | none => exact h.bounded h.resultBound
     | some c => exact ⟨w,by simpa [next,value,← projection_sound eq] using h.put (i := i) c⟩
   obtain ⟨z,remain⟩ := exists_
   exact ⟨_,.head _,next,z,remain,fun _ _ _ => by

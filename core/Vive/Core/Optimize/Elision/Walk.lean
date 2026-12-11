@@ -154,7 +154,7 @@ theorem opaque_call :
   cases h
   apply values_eq
   apply Range.call_other
-  simpa [Frames.callWrites,Frames.opaque,InputPlan.writes,Thunk.get] using kept
+  simpa only [Frames.opaque_callWrites] using kept
 
 private theorem crossing (step : RawStep p policy pc s dst t) (shape : p.decl.slots.length ≤ s.size) :
     ∃ ins e, p.code[pc]? = some ins ∧ (dst,e) ∈ edges p.decl.slots.length .opaque ins ∧ e.applies s t := by

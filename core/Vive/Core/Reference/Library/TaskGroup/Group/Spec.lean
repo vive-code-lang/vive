@@ -67,7 +67,7 @@ def Bindings.script (b : Bindings) : Script :=
 
 def bindings? (p : Checked) (q : CheckedProc) : Option Bindings := do
   let calls := Dialogue.callees p q
-  let find := fun name => (calls.find? (·.1 == name)).map Prod.snd
+  let find := calls.named?
   return ⟨←find "cancel_requested",←find "shared_new",←find "task_workers",←find "recover_jobs"⟩
 
 structure Certificate (p : Checked) (q : CheckedProc) where

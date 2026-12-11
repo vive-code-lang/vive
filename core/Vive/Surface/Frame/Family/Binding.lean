@@ -34,7 +34,23 @@ def elementClose? (ts : Array Token) (i : Nat) : Option String := do
   guard (head == "." || Template.adjacent ts (i-2) && (Identifier.valid head || privateName head || head == ">"))
   return ")"
 
-private structure Scope where
+/-- A logical code qualifier can be two colon tokens or one deferred
+    relative selector. A range delimiter is a single `..` token. -/
+def memberSite (ts : Array Token) (i : Nat) :=
+  i > 0 && match ts[i-1]!.text with
+    | "." | "::" => true
+    | ":" => i > 1 && ts[i-2]!.text == ":"
+    | _ => false
+
+/-- Bare member positions accept symbolic aliases. Explicit interpolation
+    also admits numeric bindings inside a generated spelling. -/
+def bindAt (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (name : String) :=
+  if memberSite ts i && !name.contains '{' then (memberBinding? env name).getD name
+  else bindName env name
+
+namespace RowBinding
+
+structure Scope where
   column : Nat
   selector : Nat
   body : Nat
@@ -58,7 +74,6 @@ private def shadow (env : Substitution.Bindings) (name : String) :=
 /-- The selector reads the outer row. Only binders that overlap with
     that row need a scope during this substitution. -/
 private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindings) : Option Scope := do
-  guard (ts[i]!.text == "static" && !outer.isEmpty)
   let keyword ← ts[i+1]?
   if FamilyDirective.operation ts i == "let" then
     let (key,s) ← (StaticWord.binder "" ts i).toOption
@@ -72,61 +87,55 @@ private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindi
   let stop := (elementClose? ts i).bind fun close => elementEnd? ts ts[i]!.line s.pos [close]
   return ⟨ts[i]!.column,s.pos,selectorEnd ts s.pos,outer,inner,stop⟩
 
-private def firstScope? (ts : Array Token) (env : Substitution.Bindings) : Option (Nat × Scope) := Id.run do
-  if env.isEmpty then return none
-  for h : i in [:ts.size] do
-    if ts[i].text == "static" then
-      if let some s := nestedScope ts i env then return some (i,s)
-  return none
+def active (ts : Array Token) (i : Nat) (t : Token) (stack : List Scope) :=
+  let live := if t.line != ts[i-1]!.line then
+      stack.dropWhile fun s => i >= s.body && t.column <= s.column
+    else stack
+  if live.head?.any (fun s => s.end? == some i) then live.tail else live
 
-/-- Until a nested name overlaps the row, every token reads `outer`.
-    Materialize per-token environments only for rows that need them. -/
-def rowEnvironments (ts : Array Token) (outer : Substitution.Bindings) : Array Substitution.Bindings := Id.run do
-  let some (first,nested) := firstScope? ts outer | return #[]
-  let mut stack := [nested]
-  let mut scopes := Array.replicate (first+1) outer
-  for i in [first+1:ts.size] do
-    let token := ts[i]!
-    if token.line != ts[i-1]!.line then
-      stack := stack.dropWhile fun s => i >= s.body && token.column <= s.column
-    if stack.head?.any (fun s => s.end? == some i) then stack := stack.tail
-    let env := match stack.head? with
-      | none => outer
-      | some s =>
-        if i >= s.body then s.inner
-        else if i >= s.selector then s.outer
-        else if ts[i-1]!.text == "{" then {} else s.inner
-    if let some s := nestedScope ts i env then stack := s :: stack
-    scopes := scopes.push env
-  return scopes
+/-- A selector reads the enclosing names. The body reads the shadowed
+    bindings until the first dedent or closing delimiter. -/
+@[inline] def step (ts : Array Token) (outer : Substitution.Bindings)
+    (stack : List Scope) (i : Nat) (t : Token) : Substitution.Bindings × List Scope :=
+  let live := if stack.isEmpty then [] else active ts i t stack
+  let env := match live with
+    | [] => outer
+    | s::_ =>
+      if i >= s.body then s.inner
+      else if i >= s.selector then s.outer
+      else if ts[i-1]!.text == "{" then {} else s.inner
+  let next := if t.text == "static" && !env.isEmpty then
+      (nestedScope ts i env).elim live (· :: live)
+    else live
+  (env,next)
 
-/-- A logical code qualifier can be two colon tokens or one deferred
-    relative selector. A range delimiter is a single `..` token. -/
-def memberSite (ts : Array Token) (i : Nat) :=
-  i > 0 && match ts[i-1]!.text with
-    | "." | "::" => true
-    | ":" => i > 1 && ts[i-2]!.text == ":"
-    | _ => false
+/-- Local constants keep the indentation of their suffix. Reuse
+    each unchanged token across subsequent bindings. -/
+@[inline] def translate (t : Token) (removed : Nat) (text : String) :=
+  if removed == 0 && text == t.text then t else {t with column := t.column-removed,text}
 
-/-- Bare member positions accept symbolic aliases. Explicit interpolation
-    also admits numeric bindings inside a generated spelling. -/
-def bindAt (env : Substitution.Bindings) (ts : Array Token) (i : Nat) (name : String) :=
-  if memberSite ts i && !name.contains '{' then (memberBinding? env name).getD name
-  else bindName env name
+/-- A binder consumes its matching private member tag. -/
+@[inline] def token (env : Substitution.Bindings) (ts : Array Token) (removed i : Nat) (t : Token) :=
+  match t.role with
+  | .member key =>
+    match memberBinding? env key with
+    | none => translate t removed t.text
+    | some text => {t with column := t.column-removed,text,role := .ordinary}
+  | _ => translate t removed (bindAt env ts i t.text)
 
-/-- Instantiate one row while translating columns into the containing
-    scope. A binder consumes its matching private member tag. -/
+/-- Bind in source order without saving an environment for each token. -/
+def walk (ts : Array Token) (outer : Substitution.Bindings) (removed i : Nat)
+    (stack : List Scope) (out : Array Token) : Array Token :=
+  if h : i < ts.size then
+    let t := ts[i]
+    let next := step ts outer stack i t
+    walk ts outer removed (i+1) next.2 (out.push (token next.1 ts removed i t))
+  else out
+termination_by ts.size-i
+
+end RowBinding
+
 def bindRow (names values : Array String) (removed : Nat) (template : Array Token) :=
-  let bindings := Substitution.environment names values
-  let scopes := rowEnvironments template bindings
-  template.mapIdx fun i t =>
-    let env := scopes[i]?.getD bindings
-    let column := t.column-removed
-    match t.role with
-    | .member key =>
-      match memberBinding? env key with
-      | none => {t with column}
-      | some text => {t with column,text,role := .ordinary}
-    | _ => {t with column,text := bindAt env template i t.text}
+  RowBinding.walk template (Substitution.environment names values) removed 0 [] (Array.mkEmpty template.size)
 
 end Vive.Surface.Frame

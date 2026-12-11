@@ -27,6 +27,15 @@ def FileInput.read (path : FilePath) (opts : Program.LoadOptions) (supplied : Op
 
 namespace FrameRequest
 
+/-- Names visible from the exported root, before specialization. -/
+structure Physical where
+  root : Source.Module
+  locals : Std.HashMap String (List Core.Slot)
+  imported : Std.HashSet String
+
+def Physical.occupied (m : Physical) (name : String) : Bool :=
+  m.locals.contains name || m.imported.contains name
+
 structure Input where
   name : String
   root : Source.Module
@@ -34,7 +43,7 @@ structure Input where
   values? : Option Surface.Frontend
   providers : List String
   checked : Core.Checked
-  physical : Thunk Source.Module
+  physical : Thunk Physical
 
 /-- Capture physical file imports through the same loader as Core and package clients. -/
 def capture (path : FilePath) (source : FileInput) (r : Json) :
@@ -56,8 +65,13 @@ def capture (path : FilePath) (source : FileInput) (r : Json) :
 
 /-- Export input access modes and the loans inferred from logical
     roles before specializing any generic declarations. -/
-private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Source.Module :=
-  let args := Std.HashMap.ofList (procs.map fun p => (p.name,p.args))
+private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Physical := Id.run do
+  let origin := root.file.getD ""
+  let mut args : Std.HashMap String (List Core.Slot) := {}
+  let mut imported : Std.HashSet String := {}
+  for p in procs do
+    if p.origin == origin then args := args.insert p.name p.args
+    else if !p.isPrivate then imported := imported.insert p.name
   let declarations := root.declarations.map fun d => Id.run do
     let some p := d.procedure | return d
     if p.frame.logical.isNone then return d
@@ -68,7 +82,7 @@ private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Sou
       | .slot f => Source.Field.slot {f with type := types[f.name]? <|> f.type}
       | field => field
     return d.writeFrame {p.frame with entry}
-  {root with declarations}
+  return ⟨{root with declarations},args,imported⟩
 
 /-- File capture has already succeeded. Preserve token diagnostics from
     lowering and classify pure Core refusals before crossing into IO. -/

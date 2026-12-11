@@ -1,3 +1,4 @@
+import Vive.Core.Check.FloatFamily
 import Vive.Core.Check.Bodies
 import Vive.Core.Check.Declarations
 import Vive.Core.Check.Capabilities

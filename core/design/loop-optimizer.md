@@ -46,6 +46,15 @@ establish that an index fits a view on one exit. The
 [return bounds certificate](../Vive/Core/Optimize/ReturnBounds/Certificate.lean)
 tracks that relation through later instructions in the caller.
 
+A promise must hold at every return of the same kind. Without a promise from
+a call or byte search, [inference](../Vive/Core/Optimize/ReturnBounds.lean)
+tries two fixed frames. One has empty views. In the other, argument indices
+equal the view extent. A path to a return of each kind under these frames
+[rules out a positive local bound](../Vive/Core/Optimize/ReturnBoundsProof.lean),
+so the compiler skips the gap search. The paths need to satisfy only the
+[abstract arithmetic premises](../Vive/Core/Difference/CertificateProof.lean).
+An actual execution may take different branches.
+
 [Natural loop discovery](../Vive/ControlFlow/Loops.lean) scans edges
 that point backward in reverse postorder. A target that dominates the
 source is a loop header. Subtree sizes give each dominator a contiguous
@@ -67,6 +76,13 @@ When following an entry condition back through a join, the planner
 [looks up](../Vive/Core/SSA/Arguments.lean) just the parameters used
 by the condition. Each lookup equals the corresponding entry in
 the simultaneous transfer.
+
+[Analysis](../Vive/Core/Optimize/Loops/Plan.lean) keeps the original
+access sites and effects before applying resolved comparisons for
+selection. A proof ties this index to the checked worker, its regions
+and effect plan. Ordered validation reconstructs loop facts from that
+index and the candidate’s guards. It does not inherit the scheduler’s
+branch decisions.
 
 Loop facts, entry checks and schedule validation share a slot array
 for each worker. Lane and affine candidates also use it during selection.
@@ -357,9 +373,12 @@ At a call, a slot can appear in more than one argument position. The
 [call index proof](../Vive/Core/Optimize/CallIndexProof.lean) shows that
 the write list keeps each occurrence in a position the callee may replace.
 Workers with ordinary indexed accesses share an
-[address plan](../Vive/Core/Optimize/Elision.lean). On first use it follows
-every forwarded position of an actual that may change and checks address
-preservation separately on success and refusal.
+[address plan](../Vive/Core/Optimize/Elision.lean). It groups positions
+[by callee](../Vive/Analysis/NameIndex/Group.lean). When an actual may
+change, the first query follows that callee's forwarding edges and checks
+address preservation on success and refusal. Later queries reuse the
+result. `Frames.claim_eq` shows that each requested claim agrees with a
+single solve over all requests.
 [`AddressPlan.callWrites_eq`](../Vive/Core/Optimize/ElisionProof.lean)
 proves that each call in an indexed worker has the same ordered write
 list under the shared plan as under that worker's individual plan.
@@ -459,7 +478,7 @@ both use `SSA.WordFacts.Matches` for inclusive bounds and masks of known zero an
 `through_iff` shows that an observed bit and all lower bits are in the carry mask.
 `through_at` shows that the mask used for an upper endpoint contains bit `i` exactly when `2^i` fits beneath that endpoint. For matching inputs, `binary` covers every word operator, `divmod` bounds both results on success and `comparison` proves each decided branch has the same truth value in Reference. `refine_` shows the taken edge preserves the meaning of the refined operand. These are local transfer laws. Applying them at a particular instruction requires facts for its incoming values. [Mask](../Vive/Core/SSA/WordFacts/Mask.lean) · [Transfer proofs](../Vive/Core/SSA/WordFacts/Transfer.lean)
 
-The translation validator can establish these incoming facts from the checked program. `Optimization.Intervals.onVisit` starts from the worker’s proved constant parameters and follows the selected edges. At a join it keeps facts shared by both paths. Calls carry facts for slots whose values the corresponding return preserves. In a loop, it widens differing bounds and checks the resulting table against every edge. `Intervals.folded` derives the original comparison’s result at that point, so the optimizer certificate can justify the single emitted successor. [Reached states](../Vive/Compiler/Optimization/Intervals/History.lean) · [Branch rule](../Vive/Compiler/Optimization/Intervals.lean)
+The translation validator can establish these incoming facts from the checked program. `Optimization.Intervals.onVisit` derives bounds at a visited instruction from the worker’s proved constant parameters and a path whose steps preserve the number of slots. At a join it keeps facts shared by both paths. Calls carry facts for slots whose values the corresponding return preserves. In a loop, it widens differing bounds and checks the resulting table against every edge. `Intervals.folded` derives the original comparison’s result at that point, so the optimizer certificate can justify the single emitted successor. [Reached states](../Vive/Compiler/Optimization/Intervals/History.lean) · [Branch rule](../Vive/Compiler/Optimization/Intervals.lean)
 
 `Intervals.Program.decided` follows the whole call graph without an incoming parameter assumption. It computes the bounds at each helper entry from the actual operands of every reached caller, including recursive calls, windows and sibling launches. A second closed forward solution carries those bounds through the helper. Under the selected provider contract, a decision from that solution is true of the two words read at the actual comparison. [Call arguments](../Vive/Compiler/Optimization/Intervals/Arguments.lean) · [Interprocedural proof](../Vive/Compiler/Optimization/Intervals/Program.lean)
 
@@ -1328,7 +1347,8 @@ during an iteration, including a callback followed by a fault.
 If a helper shrinks a buffer only on refusal and refusal exits the loop,
 the successful continuation still has its original length. If refusal
 rejoins the loop, the next access needs a new bound. The first ordering
-`barrier` identifies the operation that constrains motion.
+`barrier` identifies the operation that constrains motion. A call that
+might never return can be a barrier even when its footprint is empty.
 [Region effects](../Vive/Core/Optimize/Loops/Effects.lean) ·
 [Host projections](../Vive/HostView/ABI.lean)
 

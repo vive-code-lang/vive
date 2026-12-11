@@ -76,8 +76,7 @@ def parse (site : Line) : Except String (List Alias) :=
     else site.problem "expected private type Short = Name"
   | _ => site.problem "expected types Prefix: Name ..., calls prefix: name ... or private type Short = Name"
 
-private def nominal? (row : Rows.Row) : Option String :=
-  let line : Line := ⟨row.number,lineTokens row.slice,none,1⟩
+def nominal? (line : Line) : Option String :=
   match (recordModifiers line.words).2.2 with
   | "packed" :: name :: _ | "struct" :: name :: _ => some (name.splitOn "<").head!
   | _ => TypeNames.declared? {header := line}
@@ -104,7 +103,7 @@ private def Inventory.add (found : Inventory) (row : Rows.Row) : Inventory := Id
     let found := {found with directives := found.directives.push row}
     if let some stem := typeNamespace? row.slice then return {found with stem, start := row.number}
     return found
-  if let some name := nominal? row then
+  if let some name := nominal? ⟨row.number,lineTokens row.slice,none,1⟩ then
     let target := found.stem ++ name
     let found := {found with nominal := found.nominal.push target}
     if found.stem.isEmpty then return found

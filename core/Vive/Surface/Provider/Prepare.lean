@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Provider.Errors
 import Vive.Surface.Provider.Residents
 import Vive.Surface.Provider.Signatures
 import Vive.Surface.Host
@@ -118,10 +119,10 @@ def prepareModule (units : Array (String × ParsedModule)) (env : TypeEnv) (cata
     for d in m.declarations do
       let .function f := d.value | continue
       if (f.body matches .provider ..) || ((f.body matches .signature) && !exclude.contains d.name.text) then
-        failAt path d.name.toSite "S_LIBRARY" "private Core prototypes require a checked provider"
+        required path d.name.toSite "private Core prototypes require a checked provider"
       for param in f.params do
         if (param.type matches some (.host _)) then
-          failAt path param.name.toSite "S_LIBRARY" "host parameters require a checked provider"
+          required path param.name.toSite "host parameters require a checked provider"
   return (env,{})
 
 end Vive.Surface.Provider

@@ -10,10 +10,9 @@ import Vive.Core.Typing.Grants
     declaration, the incoming context and the continuation chosen by each
     possible outcome. Cycles use the same rule as any other edge. -/
 namespace Vive.Core.Typing
+open Analysis (indexedMembers decideMembers)
 
--- Compare immutable frames directly and use the slot equality for shared loan origins.
-local instance : DecidableEq Frame := fun a b =>
-  withPtrEqDecEq a b fun _ => decidable_of_iff (a == b) beq_iff_eq
+attribute [local instance] equalFrame
 
 structure Point where
   frame : Frame
@@ -52,7 +51,7 @@ def RootsMatch (g : Env) (s : Slot) : Prop :=
   | none => s.origins.isSome → s.ty.isLoan ∧ !s.live ∧ s.productRoots?.isNone ∧
       (((s.name ∈ g.caller.yes ∨ s.name ∈ g.caller.no) ∧
         ∀ n ∈ s.roots, Found (g.caller.args.find? (·.name == n)) fun parent =>
-          lends s.ty parent.ty ∨ g.caller.regionLender g.records s parent) ∨
+          lends s.ty parent.ty ∨ g.caller.regionLender g.record s parent) ∨
        s.localWindow g.caller.args g.caller.locals)
 
 instance : Decidable (RootsMatch g s) := by unfold RootsMatch; split <;> infer_instance
@@ -132,7 +131,18 @@ def Recorded (g : Env) (q : CheckedProc) (pc : Nat) (s : Point) : Prop :=
     q.occupiedAt pc i = occupied held ∧
     (i ∈ q.unwindAt pc ↔ (g.ty i).owns ∧ (occupied held ∨ (held matches .partitioned _ true)))
 
+/-- Check fixed parent indices without allocating singleton or pair lists. -/
+private def decideParents (n : Nat) (held : SlotState) :
+    Decidable (∀ parent ∈ held.parents, parent < n) := by
+  cases held
+  case' loan roots => cases roots
+  all_goals
+    simp only [SlotState.parents,LoanOrigin.roots,List.forall_mem_cons,
+      List.not_mem_nil,false_implies,implies_true,and_true]
+    infer_instance
+
 instance : Decidable (Recorded g q pc s) := by
+  letI := decideParents s.frame.size
   unfold Recorded CheckedProc.occupiedAt
   generalize q.unwindAt pc = unwind
   generalize q.occupancy[pc]? = mask

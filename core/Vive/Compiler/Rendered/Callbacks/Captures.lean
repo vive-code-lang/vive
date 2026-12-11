@@ -39,7 +39,7 @@ private theorem retained (cb : Callback p d q) (claimed : covers plan d q)
   have member : q ∈ p.procs := List.mem_of_find?_eq_some (Checked.findProc?_eq p _ ▸ cb.found)
   have same := (InputPlan.retained_at checked agrees).source member path i kept.2
   have inside : i < (callbackArgs args tail).size := supplied.arity ▸ kept.1
-  rw [entrySlots,Array.getElem?_append_left inside] at same
+  rw [entrySlots_arg inside] at same
   rw [← entry index found view,CallInventory.value_eq_join,CallInventory.value_eq_join,same]
 
 /-- Search ordinary code for retained positions and check every step.

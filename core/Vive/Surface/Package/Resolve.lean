@@ -108,7 +108,17 @@ def Names.rewrite (ctx : Names) (parameters : Array Token) : NameRewrite := {
     return {t with text := ref.spelling}
   call := fun t => do
     if let some lane := Lanes.resolve? t (ctx.owner.imports.contains "lane") then return lane
-    return {← ctx.scopedName parameters t with role := .spelling t.text}
+    let lexical := ctx.scopedName parameters t
+    if let .error _ := lexical then
+      let find := fun owner => do
+        let (mod,n) ← match qualified owner.text with
+          | none => some (ctx.owner,owner.text)
+          | some (q,n) => (ctx.qualifiedModule q owner.toSite).toOption.map (·,n)
+        let decl ← mod.types[n]?
+        guard (mod.origin == ctx.owner.origin || decl.isPublic)
+        return (memberName mod.package mod.name n,decl)
+      if let some tag := NameRewrite.constructor? find t then return tag
+    return {← lexical with role := .spelling t.text}
   annotation := NameRewrite.localType
     (fun t => if ctx.owner.builtin t.text then pure t else ctx.typeToken parameters .value t)
     (ctx.scopedRef parameters ·)

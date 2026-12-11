@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Hex
-import Vive.Surface.Frame.Codes.Data
 import Vive.Surface.Frame.Tables
 
 /-! Literal payloads for indexed code names and byte columns. -/
@@ -52,8 +51,8 @@ def NameIndex.layout (index : NameIndex) (limit : Nat) : Core.ByteLayout :=
   | .sorted .. => .u64le
 
 /-- Adjacent offsets delimit a spelling, including the final row. -/
-def CodeGroup.spellings (g : CodeGroup) : NameIndex × BytePool :=
-  let (rows,index) := NameIndex.arrange g.members
+def NameIndex.pack (members : Array (String × Nat)) : NameIndex × BytePool :=
+  let (rows,index) := NameIndex.arrange members
   let (labels,offsets) := rows.foldl (fun (labels,offsets) (name,_) =>
     let labels := labels ++ name
     (labels,offsets.push labels.utf8ByteSize)) ("",#[0])

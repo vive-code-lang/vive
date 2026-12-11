@@ -211,6 +211,6 @@ theorem execute {c : Certificate p name} (ready : Arguments p c.proc.decl args m
   refine ⟨tag,slots,exit,auth,FrameOccupancy.Composition.atReturn frame resolved typed path stop,?_,same ▸ limited⟩
   intro i original
   have bound : i.val < args.size := typed.arity.symm ▸ i.isLt
-  rw [Schedule.descriptor_kept stable (List.mem_of_find?_eq_some found) original path,entrySlots,Array.getElem?_append_left bound]
+  rw [Schedule.descriptor_kept stable (List.mem_of_find?_eq_some found) original path,entrySlots_arg bound]
 
 end Vive.Core.Reference.Interleaving.Projected

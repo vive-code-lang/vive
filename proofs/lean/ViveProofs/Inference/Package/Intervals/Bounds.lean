@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Packages.Promises.Numeric
-import Vive.Surface.Elaboration.Inference
+import Vive.Surface.Elaboration.Solver
+import ViveProofs.Packages.Promises.Canonical
 
 /-! The upper and lower constraints accumulated while checking a
     symbolic domain stay within their respective default bounds.

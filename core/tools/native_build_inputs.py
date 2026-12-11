@@ -148,6 +148,21 @@ def stamp(path):
     return [s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns]
 
 
+def watched_inputs(paths):
+    """Watch missing import candidates at their first existing ancestor."""
+    watched = set()
+    for path in map(Path, paths):
+        if path.exists():
+            watched.add(path)
+            continue
+        # A dangling symlink can be replaced or acquire a target elsewhere.
+        for candidate in {path, Path(os.path.realpath(path))}:
+            while not candidate.exists():
+                candidate = candidate.parent
+            watched.add(candidate)
+    return sorted(watched)
+
+
 def file_stamps(paths):
     return {str(p): stamp(p) for p in paths}
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Flow
+import Vive.Core.DeferredIndex
 import Vive.Core.ReferenceFacts
 import Vive.Core.RangeReference
 import Vive.Core.Reference.Provider.History
@@ -292,6 +293,14 @@ def known (q : CheckedProc) : Nat → Facts :=
   let result := infer q
   fun pc => (result.bind fun table => table[pc]?.join).getD []
 
+/-- Keep one alias table per worker. Each site still receives precisely
+    the facts justified by the unprepared reader. -/
+abbrev Reader (q : CheckedProc) := {get : Nat → Facts // get = known q}
+
+def reader (q : CheckedProc) : Reader q :=
+  let table := deferredIndex fun _ => infer q
+  ⟨fun pc => (table.get.bind fun rows => rows[pc]?.join).getD [],rfl⟩
+
 theorem knowledge (arity : start.size = q.decl.slots.length)
     (reach : Analysis.Visit (RawStep q policy) start pc slots) :
     Holds (known q pc) slots := by
@@ -398,6 +407,27 @@ def matchesOp (facts : Facts) (a b : Op) : Bool :=
     n == m && decide (ts = us) && args == given && windows facts ws vs
   | .fromWords d xs,.fromWords e ys => d == e && inputs facts xs ys
   | _,_ => matchesReads facts a b
+
+private theorem inputs_self (xs : List Arg) : inputs facts xs xs := by
+  induction xs <;> simp [inputs,sameWord, *]
+
+private theorem windows_self (xs : List CallWindow) : windows facts xs xs := by
+  induction xs <;> simp [windows,sameWord, *]
+
+private theorem matches_self (op : Op) : matchesOp facts op op := by
+  unfold matchesOp
+  split <;> simp_all [windows_self,inputs_self,matchesReads]
+
+/-- Equal operations require no redirection. Delay the whole-worker flow
+    analysis until the first different pair of operands. -/
+def Reader.matches (homes : Reader q) (pc : Nat) (a b : Op) : Bool :=
+  decide (a = b) || matchesOp (homes.val pc) a b
+
+theorem Reader.matches_eq (homes : Reader q) (pc : Nat) (a b : Op) :
+    homes.matches pc a b = matchesOp (known q pc) a b := by
+  unfold Reader.matches
+  rw [homes.property]
+  by_cases same : a = b <;> simp [same,matches_self]
 
 /-- Scalar redirection can affect the subscript, while its
     enclosing descriptor and field path are retained. -/

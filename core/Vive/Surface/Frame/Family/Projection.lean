@@ -12,10 +12,23 @@ open scoped Vive.Analysis.ResultOrder
     rows emitted since the last projection, and only on demand. -/
 structure Prefix where
   stop : Nat := 0
-  codes : Codes := {}
+  groups : Codes := {}
+  names : TypeNames := {}
+  own : Std.HashSet String := {}
   types : ColumnTypes := {}
   region : Source.Rows.Section := .declarations
   typePrefix : String := ""
+
+/-- Derive the vocabulary from the current groups so later declarations
+    participate in short-name selection and ambiguity checks. -/
+def Prefix.codes (p : Prefix) :=
+  let provider? := fun name => if p.own.contains name then some name else p.groups.nominal? name
+  Logical.CodeScope.withTypes p.groups {p.names with provider?}
+
+private def selectName (names : TypeNames) (key target : String) :=
+  if key != "*" then names.insert key target
+  else if names.prefixes.contains target then names
+  else {names with prefixes := target :: names.prefixes}
 
 /-- A staged loop can use either spelling of an earlier declaration. -/
 def localCode (codes : Codes) (stem name : String) := Id.run do
@@ -36,11 +49,17 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
     next := {next with region}
     if !header then continue
     if let some stem := Source.LocalNames.typeNamespace? row.toSubstring then
-      if (Source.LocalNames.owned expanded.source hidden).start == i+1 then next := {next with typePrefix := stem}
+      if (Source.LocalNames.owned expanded.source hidden).start == i+1 then
+        next := {next with typePrefix := stem,names := selectName next.names "*" stem}
+      continue
+    if Source.RowHead.begins row.toSubstring ["types"] then
+      let aliases ← Source.LocalNames.parse (expanded.locate ⟨i+1,Source.tokens row,some path,1⟩)
+      let names := aliases.foldl (fun env a => selectName env a.name a.target) next.names
+      next := {next with names}
       continue
     if Source.staticTable row.toSubstring then
       let d ← (LiteralTable.capture path lines i).mapError (expanded.locateError (some path))
-      next := {next with codes := next.codes.includeTable {d with header := expanded.locate d.header}}
+      next := {next with groups := next.groups.includeTable {d with header := expanded.locate d.header}}
       continue
     if ColumnTypes.starts row.toSubstring then
       next := {next with types := ← ColumnTypes.read (expanded.locate ⟨i+1,Source.tokens row,some path,1⟩)}
@@ -48,15 +67,19 @@ def Prefix.advance (p : Prefix) (path : String) (rows : Array ExpandedRow) : Exc
     if variantHead row.toSubstring then
       let words := Source.tokens row
       let name := ((Source.recordModifiers words).2.2[1]!.splitOn "<").head!
-      let updated := next.codes.includeVariant ⟨i+1,words,some path,1⟩ (next.typePrefix ++ ·)
-      next := {next with codes := localCode updated next.typePrefix name}
+      let updated := next.groups.includeVariant ⟨i+1,words,some path,1⟩ (next.typePrefix ++ ·)
+      next := {next with groups := localCode updated next.typePrefix name}
       continue
-    unless Source.RowHead.begins row.toSubstring ["codes"] do continue
+    unless Source.RowHead.begins row.toSubstring ["codes"] do
+      let name := Source.LocalNames.nominal? ⟨i+1,Source.tokens row,some path,1⟩
+      let own := name.elim next.own (fun k => next.own.insert (next.typePrefix ++ k))
+      next := {next with own}
+      continue
     let d := CodeLookup.capture path lines i (Source.tokens row) (Thunk.pure next.types)
     let header := {d.header with content := .text (Source.codeParts d.header.words).1}
     let book ← CodeColumns.qualify {d with header := expanded.locate (Source.LocalNames.nameCodes (next.typePrefix ++ ·) header), body := d.body.map expanded.locate} id
-    let (updated,_) ← CodeColumns.declare next.codes book
-    next := {next with codes := localCode updated next.typePrefix header.words[1]!}
+    let (updated,_) ← CodeColumns.declare next.groups book
+    next := {next with groups := localCode updated next.typePrefix header.words[1]!}
   return {next with stop := rows.size}
 
 def selectTokens (codes : Codes) (path : String) (ts : Array Token) (env : Substitution.Bindings) :

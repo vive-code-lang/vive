@@ -21,12 +21,6 @@ private def supporting (f : Facts) (low high : Value) : List Gap :=
   intermediate ++ f.gaps.filter fun e =>
     e.low == low && intermediate.any (fun next => next.low == e.high)
 
-def facts (slot : Nat → String) (certs : List (GapPlan.Certificate p)) (q : GapPlan.Demand) :=
-  certs.flatMap fun c =>
-    (c.states.atPC q.pc).toList.flatMap fun f =>
-      let name := GapPlan.atNames (c.basis.atPC q.pc)
-      (supporting f (name q.low) (name q.high)).map (relation slot)
-
 private def transition (p : CheckedProc) (src dst : Nat) (kind claim : String) : Transition :=
   let edge := match p.code[src]! with
     | .step _ yes no => if yes == no then "shared" else if yes == dst then "success" else "refusal"
@@ -73,49 +67,72 @@ def accessEvidence (p : CheckedProc) (slot : Nat → String) (frames : Frames) (
         for g in proof do pending := (src,g) :: pending
   return result.toList
 
+structure GapDetails where
+  facts : List String := []
+  history : List Transition := []
+  groups : List CertifiedGroup := []
+
+private abbrev Incoming := Array (List (Nat × GapPlan.EdgeTransfer))
+
+private def predecessors (p : CheckedProc) (cert : GapPlan.Certificate p) : Incoming := Id.run do
+  let graph := cert.basis.project p
+  let mut incoming := Array.replicate graph.size []
+  for h : src in [:graph.size] do
+    for (dst,t) in graph[src] do incoming := incoming.modify dst ((src,t) :: ·)
+  return incoming
+
 /-- Walk the certified incoming states. Report where a transfer establishes
     or loses the selected relation, and where a join weakens it. -/
-def evidence (p : CheckedProc) (slot : Nat → String) (certs : List (GapPlan.Certificate p)) (q : GapPlan.Demand) :
-    List Transition × List CertifiedGroup := Id.run do
+private def explain (p : CheckedProc) (slot : Nat → String) (cert : GapPlan.Certificate p)
+    (incoming : Incoming) (q : GapPlan.Demand) (history : Bool) (report : GapDetails) : GapDetails := Id.run do
+  let name := GapPlan.atNames (cert.basis.atPC q.pc)
+  let (low,high) := (name q.low,name q.high)
+  let atUse := (cert.states.atPC q.pc).getD {}
+  let claims := supporting atUse low high
+  let facts := claims.map (relation slot) ++ report.facts
+  unless history do return {report with facts}
   let mut result := #[]
-  let mut groups := #[]
-  for cert in certs do
-    unless cert.basis.tracks q.high && cert.basis.tracks q.low do continue
-    let graph := cert.basis.project p
-    let mut incoming := Array.replicate graph.size []
-    for h : src in [:graph.size] do
-      for (dst,t) in graph[src] do incoming := incoming.modify dst ((src,t) :: ·)
-    let low := GapPlan.atNames (cert.basis.atPC q.pc) q.low
-    let high := GapPlan.atNames (cert.basis.atPC q.pc) q.high
-    let atUse := (cert.states.atPC q.pc).getD {}
-    let incomingBounds := incoming[q.pc]!.filterMap fun (src,t) => do
-      let before ← (cert.states.atPC src)
-      return IncomingBound.mk src ((t.apply before).bound low high)
-    groups := groups.push (CertifiedGroup.mk cert.basis.words.size cert.basis.extents.size
-      (atUse.bound low high) incomingBounds)
-    for goal in (⟨low,high,q.width⟩ :: supporting atUse low high).eraseDups do
-      let fit := fun (g : Gap) (f : Facts) => (f.bound g.low g.high).any (g.width ≤ ·)
-      let mut pending := [(q.pc,goal.low,goal.high)]
-      let mut visited : Std.HashSet (Nat × Value × Value) := {}
-      while !pending.isEmpty do
-        let item@(pc,lo,hi) :: rest := pending | break
-        pending := rest
-        if visited.contains item then continue
-        visited := visited.insert item
-        let current := {goal with low := lo, high := hi}
-        let joined := (cert.states.atPC pc)
-        for (src,t) in incoming[pc]! do
-          let some before := (cert.states.atPC src) | continue
-          let after := t.apply before
-          let previous := {goal with low := t.source lo, high := t.source hi}
-          let change := if fit previous before != fit current after then
-              some (if fit current after then "established" else "invalidated")
-            else if fit current after && !(joined.any (fit current)) then some "weakened at join"
-            else none
-          if let some kind := change then
-            result := result.push (transition p src pc kind (relation slot current))
-          else pending := (src,previous.low,previous.high) :: pending
-  return (result.toList.eraseDups,groups.toList)
+  let incomingBounds := incoming[q.pc]!.filterMap fun (src,t) => do
+    let before ← (cert.states.atPC src)
+    return IncomingBound.mk src ((t.apply before).bound low high)
+  let group := CertifiedGroup.mk cert.basis.words.size cert.basis.extents.size
+    (atUse.bound low high) incomingBounds
+  for goal in (⟨low,high,q.width⟩ :: claims).eraseDups do
+    let fit := fun (g : Gap) (f : Facts) => (f.bound g.low g.high).any (g.width ≤ ·)
+    let mut pending := [(q.pc,goal.low,goal.high)]
+    let mut visited : Std.HashSet (Nat × Value × Value) := {}
+    while !pending.isEmpty do
+      let item@(pc,lo,hi) :: rest := pending | break
+      pending := rest
+      if visited.contains item then continue
+      visited := visited.insert item
+      let current := {goal with low := lo, high := hi}
+      let joined := (cert.states.atPC pc)
+      for (src,t) in incoming[pc]! do
+        let some before := (cert.states.atPC src) | continue
+        let after := t.apply before
+        let previous := {goal with low := t.source lo, high := t.source hi}
+        let fits := fit current after
+        let change := if fit previous before != fits then
+            some (if fits then "established" else "invalidated")
+          else if fits && !(joined.any (fit current)) then some "weakened at join"
+          else none
+        if let some kind := change then
+          result := result.push (transition p src pc kind (relation slot current))
+        else pending := (src,previous.low,previous.high) :: pending
+  return ⟨facts,result.toList ++ report.history,group :: report.groups⟩
+
+/-- Walk each certificate once for all selected instructions. Prepending
+    replayed groups preserves the same order as a single-site report. -/
+def gapDetails (p : CheckedProc) (slot : Nat → String) (plan : GapPlan.Plan p)
+    (uses : Array GapPlan.Demand) (history : Nat → Bool) : Std.HashMap Nat GapDetails :=
+  let add := fun (rows : Std.HashMap Nat GapDetails) (selected : Array GapPlan.Demand) (cert : GapPlan.Certificate p) =>
+    let wants := fun (q : GapPlan.Demand) => history q.pc && cert.basis.tracks q.high && cert.basis.tracks q.low
+    let edges := if selected.any wants then predecessors p cert else #[]
+    selected.foldl (fun rows q => rows.alter q.pc fun previous =>
+      some (explain p slot cert edges q (wants q) (previous.getD {}))) rows
+  let replayed := plan.additional.elim {} (fun r => r.fold uses {} add)
+  plan.certificates.foldr (fun c rows => add rows uses c) replayed
 
 /-- Inspection only. Walk backwards while the selected bound already held;
     report the incoming operations that first established it on each path. -/

@@ -80,7 +80,7 @@ theorem Representation.memberRole (ty : Representation rs ps t)
       rw [valid.unanchored] at exists_
       contradiction
     rintro ⟨_,bad,_⟩; contradiction
-  all_goals first | rfl | simp [MemberRole,Ty.scopeRoot?,Ty.byteCarrier]
+  all_goals first | rfl | simp [MemberRole,Ty.scopeRoot?,ScopedRecords.root?,Ty.byteCarrier]
 
 
 private theorem bounds {r : Record} (chosen : r.pairIndices? = some (i,j)) :
@@ -99,7 +99,7 @@ def DeclaredPair (rs : List Record) (r : Record) :=
 
 private theorem pair_roles {r : Record} : (r.pairRoots? rs args).isSome ↔
     ∃ i j, r.pairIndices? = some (i,j) ∧ MemberRole rs (r.fieldsAt args)[i]!.ty ∧ MemberRole rs (r.fieldsAt args)[j]!.ty := by
-  simp [Record.pairRoots?,Option.isSome_iff_exists,Option.bind_eq_some,MemberRole,guard]
+  simp [Record.pairRoots?,ScopedRecords.pair?,Option.isSome_iff_exists,Option.bind_eq_some,MemberRole,guard]
   constructor
   · rintro ⟨_,_,i,j,idx,x,l,y,r,⟨ok,safe⟩,_⟩
     exact ⟨i,j,idx,⟨x,l,ok⟩,y,r,safe⟩

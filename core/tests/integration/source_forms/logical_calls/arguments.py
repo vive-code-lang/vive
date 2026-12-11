@@ -272,6 +272,26 @@ fn caller(n:word) -> seen total fraction:word
         bad.write_text(source.replace("a: 9,", "a: 65536,"))
         self.assert_rejected([VIVE, "check", bad], "outside u16")
 
+    def test_computed_constructor_context(self):
+        fn = self.export("""struct Cell value:u16
+struct Pair<T> a b:T
+private fn first<T>(a b:T) -> v:T = a
+private fn next(edit seen:word, n:word) -> c:Cell
+  seen++
+  return Cell(n)?
+fn caller(n:word) -> seen total last:word
+  seen = 0
+  on fail return seen 11 12
+  cells := [.(n)?, next(edit seen, n)?]
+  pair := Pair(next(edit seen, n)?, .(4))
+  top := first(a: .(9), b: next(edit seen, n)?)?
+  grid := [[1 2], [cells[0].value pair.b.value]]
+  return seen, word(grid[1][0] +% grid[0][1]), word(top.value +% grid[1][1])
+""", [WORD])
+        assert observe(fn, 65535) == (3, 1, 13)
+        assert observe(fn, 65536) == (0, 11, 12)
+        self.check_framed()
+
     def test_generic_result_width(self):
         fn = self.export("""private fn second<T>(a b:T) -> value:T = b
 fn caller(n:word) -> narrow wide original:word

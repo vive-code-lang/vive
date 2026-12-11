@@ -15,9 +15,6 @@ theorem Holds.within (have_ : Holds schema space mem r c s) (mem_ : (i,t) ∈ r)
   | none => simp [h] at sy
   | some y => exact (Array.getElem?_eq_some_iff.mp h).1
 
-theorem entry_size {q : CheckedProc} {args : Slots} (size : args.size = q.decl.args.length) :
-    (entrySlots q args).size = q.decl.slots.length := by simp [entrySlots,Proc.slots,size]
-
 theorem passed (send : passes src dest r xs call) (current : Holds schema space mem r c s) :
     call.ready c ∧ (gatherArgs s xs).size = dest.proc.decl.args.length ∧
       Holds schema space mem (inputs dest.proc) (call.passed c) (gatherArgs s xs) := by
@@ -41,10 +38,10 @@ theorem entered (send : passes src dest r xs call) (current : Holds schema space
     call.ready c ∧ (entrySlots dest.proc (gatherArgs s xs)).size = dest.proc.decl.slots.length ∧
       Holds schema space mem (inputs dest.proc) (call.passed c) (entrySlots dest.proc (gatherArgs s xs)) := by
   obtain ⟨ready,sz,live⟩ := passed send current
-  refine ⟨ready,entry_size sz,?_⟩
+  refine ⟨ready,entrySlots_width sz,?_⟩
   intro i ty fact
   have inside := live.within fact
-  simpa [entrySlots,Array.getElem?_append_left inside] using live fact
+  simpa [entrySlots_arg inside] using live fact
 
 def Same (dest : Receiver) (before after_ : Vive.C.Mapped.Body.Cells) :=
   ∀ i, dest.fixed i → after_ i = before i

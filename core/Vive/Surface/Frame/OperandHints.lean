@@ -15,7 +15,20 @@ structure OperandHints (m : Type → Type) (α : Type) where
   declared : Expr → Option String
   ordinary : α → m String
 
-private def OperandHints.literal (h : OperandHints m α) (value : α) := numericAtom (h.term value)
+/-- A literal row has no independent element type until one of its
+    elements or the surrounding constructor supplies one. -/
+private def contextualLiteral : Expr → Bool
+  | .call t args | .propagate _ (.call t args) =>
+    t.text == "." || (t.text == "[]" && args.attach.all fun elt => contextualLiteral elt.1)
+  | e => numericAtom e
+decreasing_by
+  all_goals
+    have := Array.sizeOf_lt_of_mem elt.2
+    simp_wf
+    omega
+
+private def OperandHints.literal (h : OperandHints m α) (value : α) :=
+  contextualLiteral (h.term value)
 
 /-- A known place or computed value supplies the type of the other
     elements. Shared octet views make a local table of byte descriptors. -/
@@ -137,7 +150,7 @@ def OperandHints.nestedHints {m : Type → Type} [Monad m] (h : OperandHints m �
   return hints
 
 /-- Inspect a producer's result before evaluating its operands.
-    Numeric literals can take their type from a later operand. -/
+    Contextual literals can take their type from a later operand. -/
 def OperandHints.producedType? {m : Type → Type} [Monad m] (h : OperandHints m α)
     (callee : Callable) (arguments : m (List α)) : m (Option String) := do
   let mut c := callee

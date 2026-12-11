@@ -74,13 +74,20 @@ def query (own : Option CallContract) (n : Nat) (contracts : Contracts) : Instr 
   | .step (Op.call target _ args _) .. => (contracts[target]?).map fun c => (c,"entry",args)
   | _ => none
 
+private def unmetRange (r : WordContract) : String :=
+  let at_ := if r.when == "entry" then "call" else "return"
+  let check := if r.wraps then
+      s!"0..{r.high} or {r.low}..word.max. Keep the {at_} inside each guarded branch."
+    else s!"{r.low}..{r.high}. Guard the word before the {at_}."
+  s!"cannot establish {r.when} word {r.slot} in {check}"
+
 def enforce (q : CheckedProc) (ctx : SSA.WordFacts.Context) (caps : Thunk (StoredWord.Plan q))
     (contracts : Contracts) (pc : Nat) (c : CallContract) (edge : String) (actuals : Array Nat)
     (cache : SSA.WordFacts.Cache) (r : WordContract) : Result SSA.WordFacts.Cache := do
   if r.when != edge then return cache
   let (valid,next) := (prove q ctx caps contracts pc actuals r).run cache
   if valid then return next
-  throw s!"{q.decl.body[pc]!.location}: {c.site}: cannot establish {edge} word {r.slot} in {r.low}..{r.high}; use a checked conversion"
+  throw s!"{q.decl.body[pc]!.location}: {c.site}: {unmetRange r}"
 
 def checkAt (q : CheckedProc) (ctx : SSA.WordFacts.Context) (caps : Thunk (StoredWord.Plan q))
     (contracts : Contracts) (own : Option CallContract) (pc : Nat) (cache : SSA.WordFacts.Cache) : Result SSA.WordFacts.Cache :=

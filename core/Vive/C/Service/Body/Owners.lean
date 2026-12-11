@@ -47,7 +47,10 @@ private def fresh (kind : Allocation) (f : Frame) (w : World) (count : Nat) : Op
   | .grow => none
   | .fresh flavor segments => do
     guard (segments.all (fun (p,n) => p+n ≤ count))
-    let zeroed := fun i => flavor == .zeroed || segments.any (fun (p,n) => p ≤ i && i < p+n)
+    -- Keep uniform initializers independent of the size and segment list.
+    if flavor == .zeroed then return {count,initial := fun _ => some 0}
+    if segments.isEmpty then return {count}
+    let zeroed := fun i => segments.any (fun (p,n) => p ≤ i && i < p+n)
     return {count,initial := fun i => if zeroed i.val then some 0 else none}
   | .values xs => do
     guard (xs.length == count)

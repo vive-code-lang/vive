@@ -30,7 +30,7 @@ def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
     (requests : List (Keys.Kind × Ty)) (lookup : SourceLookup p := .indexed p) : Result ConcreteImage := do
   let nameAt := instanceSymbol entry
   let named := workerNames entry all
-  let keyName := keySymbol entry
+  let keyName := (KeyLookup.shared entry requests).val
   let plan := ClonePlan.build p named keyName lookup
   let procs ← named.mapM fun (inst, symbol) => clone plan nameAt inst symbol
   let derived ← Keys.generate p.records requests keyName (helperSymbol entry)

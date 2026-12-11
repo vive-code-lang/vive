@@ -11,10 +11,10 @@ open Core Lean
 
 def usage := "vive opt (inspect|compare|repro|replay|refresh|edit|reduce|probe) FILE [ROOT] [--proc NAME] [--at PC|line:N|SOURCE] [--through STAGE] [--without PASS] [--emit ssa|bounds|c|reference] [--out FILE] [--keep proved|kept|mismatch] [--expect JSON] [--save-case FILE.vir] [--oracle EXECUTABLE] [--json] [-- INPUTS...]"
 
-private def loops (p : Checked) (r : Request) (options : Optimizer.Options) : IO String := do
+private def loops (entry : Root) (r : Request) (options : Optimizer.Options) : IO String := do
   let lines ← IO.mkRef #[]
   let request : LoopReport.Request := {root := r.root, instanceName := r.worker, json := r.json, trusted := r.trusted}
-  let status ← LoopReport.runChecked p request r.policy options (fun line => lines.modify (·.push line))
+  let status ← LoopReport.runChecked entry request r.policy options (fun line => lines.modify (·.push line))
   unless status == 0 do throw (IO.userError "loop inspection failed")
   return String.intercalate "\n" (← lines.get).toList
 
@@ -22,21 +22,22 @@ private def loops (p : Checked) (r : Request) (options : Optimizer.Options) : IO
 private def observation (entry : Root) (r : Request) : IO (Optimizer.Options → IO String) := do
   let p := entry.program
   if r.emit == "c" || r.stage == "c" then
-    return fun options => IO.ofExcept ((entry.cExport {r with options}).map (·.code))
+    return fun options => IO.ofExcept (entry.cExport {r with options} fun _ unit => unit.code)
   if r.emit == "reference" then
     let result ← IO.ofExcept do
       if let .ok abi := HostCall.prepare p r.root r.inputs then return (← abi.reference p r.root).compress
       Compiler.reference p (r.root :: r.inputs)
     return fun _ => pure result
-  if r.stage == "loops" then return loops p r
+  if r.stage == "loops" then return loops entry r
   let r := if r.emit == "bounds" then {r with stage := "bounds"} else r
   let selection ← IO.ofExcept (entry.select r.worker)
   return fun options => do
     let result ← IO.ofExcept (selection.inspect {r with options})
     return if r.json then (toJson result).pretty else result.text r.site.isSome options.differenceBounds
 
-private def diff (a b : String) := IO.FS.withTempFile fun left l =>
-  IO.FS.withTempFile fun right r => do
+private def diff (a b : String) : IO String := do
+  if a == b then return ""
+  IO.FS.withTempFile fun left l => IO.FS.withTempFile fun right r => do
     left.putStrLn a; left.flush
     right.putStrLn b; right.flush
     let result ← IO.Process.output {cmd := "diff", args := #["-u","-L","normal","-L","experiment",l.toString,r.toString]}
@@ -128,13 +129,15 @@ def run (args : List String) : IO UInt32 := do
         writeSnapshot snapshot out
         pure (some (out,snapshot))
       else pure none
-      let (run,failure) ← entry.probe r
+      let ⟨run,failure,worker⟩ ← entry.probe r
       let mut result := run.setObjVal! "coreAdmissionNs" (toJson admissionNs)
       if let some (out,snapshot) := capture then
         if failure.isSome then writeSnapshot (snapshot.withProbe r.toProbeInput failure) out
         result := result.setObjVal! "savedCase" (toJson out.toString)
       if r.stage == "guards" then
-        result := result.setObjVal! "solver" (← IO.ofExcept (entry.guardDecisions r))
+        let some w := worker | throw (IO.userError s!"unknown reachable worker '{r.worker.getD r.root}'")
+        let (_,solver) ← IO.ofExcept (guardDecisions w r.site)
+        result := result.setObjVal! "solver" solver
       if let some out := r.output then IO.FS.writeFile out (result.pretty ++ "\n") else IO.println result.pretty
       return (if failure.isNone then 0 else 1 : UInt32)
     else do

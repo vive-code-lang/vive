@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Inputs
-import Vive.C.Scalar.Tuple.Parser
+import Vive.C.Scalar.Adapter.Signature
 
 /-! Read the actual public parameter types, including application
 typedefs and C struct pointers. Each counted parameter supplies its

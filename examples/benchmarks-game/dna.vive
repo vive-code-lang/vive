@@ -9,7 +9,7 @@ fn sequence_bounds(data:bytes, start) -> first, stop
   i = start + 1
   while i < data.len
     c = data[i]?
-    i += 1
+    i++
     if c == 10 break
   begin = i
   while i < data.len
@@ -17,6 +17,6 @@ fn sequence_bounds(data:bytes, start) -> first, stop
     if c == 62 break
     while i < data.len
       c = data[i]?
-      i += 1
+      i++
       if c == 10 break
   return begin,i

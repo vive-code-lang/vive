@@ -1,18 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Sync.Carried.Signature
 import Vive.C.Sync.Carried.Registers
 import Vive.C.Sync.Lock.Simulation
 
 /-! Read the actual handle, guard descriptor or payload passed to a parsed vector access or synchronization primitive. The expected parameter shape checks the chosen element type, including at an inlined buffer transfer. Stage only the selected outputs and preserve the remaining caller cells. -/
 namespace Vive.C.Sync.Carried
 
-open Callback.Workers (Program Shape Mode Cell Slots Return Term)
-open Lock (Buf Heap Choices)
+open Callback.Workers (Mode)
+open Lock (Buffer Engine Kind Reply Request)
 open Native (Question)
-open Lock (Buffer Request Reply Event)
-open Core.Reference.Library.SharedCell (Operation)
-open Callback.Workers (Map Algebra Preserves)
 variable {α β W X : Type}
-open Lock (Kind Engine)
 
 def modes (ty : TypeInfo) (op : Kind) :=
   let ref_ := Mode.mk desc true
