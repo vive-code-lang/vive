@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.NameIndex
+import Vive.Analysis.Membership
 import Vive.Core.IR.Declarations
 
 /-! Positional procedure frames shared by static bindings, dispatch and callbacks. -/
@@ -27,9 +27,9 @@ private def positionalOrigin (args : List Slot) (origins : LoanOrigin String) : 
 /-- Prepare the slot projection once for a traversal or a comparison. -/
 @[inline] private def withFormals (width : Nat) (d : Proc) (bindings : List (String × Ty))
     (read : (Slot → Formal) → α) : α :=
-  Analysis.NameIndex.withMembers width d.yes fun yes =>
-  Analysis.NameIndex.withMembers width d.no fun no =>
-  Analysis.NameIndex.withMembers width d.valueInputs fun value =>
+  Analysis.withMembers width d.yes fun yes =>
+  Analysis.withMembers width d.no fun no =>
+  Analysis.withMembers width d.valueInputs fun value =>
     read fun s => ⟨s.ty.subst bindings, s.live, yes s.name, no s.name, value s.name,
       s.origins.map (positionalOrigin d.args), s.brand⟩
 
