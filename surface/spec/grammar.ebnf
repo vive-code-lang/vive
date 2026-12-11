@@ -243,7 +243,8 @@ record-binding = "(", pattern-binding, ",", [ pattern-binding, { ",", pattern-bi
 failure-binding = "using", ( "keep" | "replace" ), IDENT, ":=", expression, ";" ;
 binding = [ "using" ], IDENT, [ ":", type ], ":=", expression, ";" ;
 host-capture = "view", IDENT, ":=", expression, ";" ;
-assignment = place, "=", expression, ";" ;
+assignment = place, "=", expression, ";"
+           | IDENT, [ ".", IDENT ], numeric-op, "=", expression, ";" ;
 place = IDENT, { ".", IDENT | "[", expression, "]" } ;
 return = "return", [ expression ], ";" | returned-match ;
 returned-match = "return", matched-result ;

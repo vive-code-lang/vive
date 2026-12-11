@@ -2,6 +2,7 @@
 import Vive.Surface.Provider.Plans
 import Vive.Surface.Host.Path
 import Vive.Surface.Lowering.Numeric
+import Vive.Surface.Lowering.Views
 
 namespace Vive.Surface.Lowering
 
@@ -92,12 +93,7 @@ def borrowArgument (eval : Expr → Emit Value) (e : Expr) (carrier : Core.Ty) :
   let original := (← findVar t).name
   let start ← snapshotWord eval first
   let past ← snapshotWord eval stop
-  let n ← slot
-  let len ← slot
-  emit s ["le",start,past,"else",← refusal]
-  emit s [if carrier == .span then "span.len" else "bytes.len",n,original]
-  emit s ["le",past,n,"else",← refusal]
-  emit s ["sub",len,past,start]
+  let len ← windowCount s (carrier == .span) original start past
   let child ← localSlot ("?:" ++ carrier.spelling)
   return (child,some ⟨if carrier == .span then "span.open" else "bytes.window", child,original,start,len⟩)
 

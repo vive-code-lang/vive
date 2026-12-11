@@ -2355,7 +2355,8 @@ record-binding = &quot;(&quot;, pattern-binding, &quot;,&quot;, [ pattern-bindin
 failure-binding = &quot;using&quot;, ( &quot;keep&quot; | &quot;replace&quot; ), IDENT, &quot;:=&quot;, expression, &quot;;&quot; ;
 binding = [ &quot;using&quot; ], IDENT, [ &quot;:&quot;, type ], &quot;:=&quot;, expression, &quot;;&quot; ;
 host-capture = &quot;view&quot;, IDENT, &quot;:=&quot;, expression, &quot;;&quot; ;
-assignment = place, &quot;=&quot;, expression, &quot;;&quot; ;
+assignment = place, &quot;=&quot;, expression, &quot;;&quot;
+           | IDENT, [ &quot;.&quot;, IDENT ], numeric-op, &quot;=&quot;, expression, &quot;;&quot; ;
 place = IDENT, { &quot;.&quot;, IDENT | &quot;[&quot;, expression, &quot;]&quot; } ;
 return = &quot;return&quot;, [ expression ], &quot;;&quot; | returned-match ;
 returned-match = &quot;return&quot;, matched-result ;
@@ -2930,6 +2931,15 @@ the applicable capture or resource cleanup path. For instance,
 <code>(n + 1) - 1</code> traps at the upper bound of <code>n</code> even though the final
 mathematical value would equal <code>n</code>. Multiplication by zero and later
 conversions also preserve earlier failures. <a href="../../core/Vive/Surface/Elaboration/Constants.lean">Constant evaluation</a></p>
+<p>A numeric local, parameter or <a href="#s-record-009">single record field</a> can be
+updated in place with any <code>numeric-op</code> followed by <code>=</code>. In
+<code>balance -= price + fee;</code>, compute <code>balance - (price + fee)</code> under the
+ordinary domain checks, then assign the result to <code>balance</code>. The previous
+value and the complete right-hand expression are each read once, in that
+order. For <code>row.bits &lt;&lt;%= count;</code>, the masked shift uses the field's
+full unsigned domain and the count's independent numeric domain. Indexed
+byte stores retain their <a href="#s-library-020">separate syntax and checks</a>.
+<a href="../tests/component/test_record_field_replacement.py">Update cases</a></p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
 <tr>
@@ -3100,7 +3110,9 @@ count. Left shift discards bits above bit 63. Right shift fills the high
 bits with zeros. For example, with a full unsigned data domain, <code>4 &lt;&lt;% 66</code>
 is 16 and <code>16 &gt;&gt;% 66</code> is 4. For a narrower domain, convert the data to a
 full unsigned word before shifting and convert the result back to check
-its bounds. <a href="../tests/component/test_shifts.py">Value function cases</a></p>
+its bounds. In <code>x &gt;&gt; (k &amp; 63)</code>, the intermediate result of <code>&amp;</code> must fit
+the domain of <code>k</code>. For <code>k = 64</code> in <code>1..127</code>, that result is zero, so the
+expression traps before shifting. <a href="../tests/component/test_shifts.py">Value function cases</a></p>
 <p>The CRC-32 examples combine bitwise arithmetic and shifts with borrowed
 bytes, count loops and checked windows. The direct client reuses sixteen
 checksum and window expectations. Scripted provider refusals belong to
@@ -3544,7 +3556,7 @@ domain Total = 0..6;
 pub sum_before(n: Count) -&gt; Total {
     total := 0;
     for i in ..n {
-        total = total + Total(i);
+        total += Total(i);
     }
     return total;
 }
@@ -4586,7 +4598,7 @@ writes. A borrowed result cannot outlive this temporary view.
 <tbody>
 <tr>
 <td>A private word cell</td>
-<td>Copy its <code>.value</code> through an explicit checked domain conversion. A query can use its own call-scoped numeric snapshot. A public wrapper can return the copy and keep the resident type and provider private.</td>
+<td>Read its <code>.value</code> into a known numeric destination or name the domain at the read. <a href="#s-library-018">Checked projections</a> A query can use its own call-scoped numeric snapshot. A public wrapper can return the copy and keep the resident type and provider private.</td>
 </tr>
 <tr>
 <td>An anchored iterator such as <a href="#s-library-030"><code>std.deque.Iter</code></a></td>
@@ -5042,7 +5054,7 @@ allocation still needs its own lender. <a href="../../core/spec/SPEC.html#vc-001
 <p><a id="s-task-002"></a></p>
 <h4 id="s-task-002-disjoint-mutable-byte-window-tasks">S-TASK-002 - Disjoint mutable byte-window tasks</h4>
 <p>A mutable scope partitions one incoming <code>edit Bytes</code> root into adjacent windows. Each worker has one <code>edit Bytes</code> input and may write only through its window. In launch order, followed by the optional foreground, the windows must run in increasing or decreasing address order. The lowest begins at zero, each boundary names the same checked binding on both adjacent windows, and the highest ends at the original extent. Empty windows are allowed.</p>
-<p>For example, a three-worker scope can pass <code>data[0..low]</code>, <code>data[low..high]</code> and <code>data[high..end]</code>, where <code>end := Number(data.len)</code> binds the original extent. Changing or shadowing the extent invalidates the partition. An ordinary edit parameter passed to a read-only formal retains its original sharing restrictions. The checker follows reads and writes through all loaded callees before issuing Core splits. <a href="../tests/concurrency/scopes/partition.vive">Mutable window module</a></p>
+<p>For example, a three-worker scope can pass <code>data[0..low]</code>, <code>data[low..high]</code> and <code>data[high..end]</code>, where <code>end := Number(data.len)</code> or <code>end:Number := data.len</code> binds the original extent. Changing or shadowing the extent invalidates the partition. An ordinary edit parameter passed to a read-only formal retains its original sharing restrictions. The checker follows reads and writes through all loaded callees before issuing Core splits. <a href="../tests/concurrency/scopes/partition.vive">Mutable window module</a></p>
 <p>All window guards run before dispatch. If the third launch fails, the parent joins the first two workers and recovers full access to the buffer, including their writes. The third window retains its incoming contents. <a href="../tests/component/test_scoped_tasks.py">Launch, join and partial-write tests</a></p>
 <h4 id="evidence-for-earlier-task-profiles">Evidence for earlier task profiles</h4>
 <p>The <a href="../tests/concurrency/scalar-pair/README.md">scalar pair</a>, <a href="../tests/concurrency/scalar-pair/ORDERED.md">ordered holdout</a> and <a href="../tests/concurrency/scalar-pair/QUALIFIED.json">qualification</a> cover the two-worker profile, including a Linux <code>EAGAIN</code> launch refusal. Separate fixtures cover <a href="../tests/concurrency/joined-propagation/QUALIFIED.json">joined propagation</a>, <a href="../tests/concurrency/result-workers/QUALIFIED.json">Result workers</a>, <a href="../tests/concurrency/result-workers/STATUS.md#mixed-width-workers">mixed widths</a>, <a href="../tests/concurrency/disjoint-byte-workers/QUALIFIED.md">two mutable windows</a> and <a href="../tests/concurrency/disjoint-byte-modules/QUALIFIED.md">imported workers</a>. Each receipt identifies its own inputs and observations. <a href="https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/spec/SPEC.md#tasks-observations-and-results">Original counts and revision history</a></p>
@@ -5623,6 +5635,19 @@ bounds, load the element and check that it fits <code>Value</code>. This establi
 a domain guarantee for the selected element only. Use <code>Count(input.len)</code>
 to check that the extent fits the declared domain <code>Count</code>. A failed check
 traps without publishing a result.</p>
+<p>An immediate numeric destination can supply the conversion. In a function
+returning <code>Value</code>, <code>return input[index];</code> performs the same load and checks
+as <code>return Value(input[index]);</code>. In <code>n:Count := input.len;</code>, <code>Count</code> supplies
+both bounds. This rule also applies to packed byte reads, host words and
+lengths, and private resident words. The destination may be a known binding,
+argument, record field, outcome payload or match result. The numeric type
+must already be resolved there. A raw read is unsigned, so a signed destination
+also checks that the value fits its signed carrier.</p>
+<p>An unannotated binding or arithmetic operand still needs a domain at the
+read. Write <code>n := Count(input.len);</code> or <code>Value(input[index]) + 1</code>. A later
+use cannot supply a missing domain. A typed field keeps its declared type.
+<a href="../tests/component/test_byte_values.py">Byte cases</a> ·
+<a href="../tests/component/test_word_values.py">Word cases</a></p>
 <p><a id="s-library-020"></a>
 <strong>S-LIBRARY-020 - Checked byte stores.</strong> In the normal development profile
 <code>input[index] = value;</code> MAY write through an incoming built-in
@@ -6885,7 +6910,7 @@ pub run(view order:host Order, view index:host Index)-&gt;Reply {
 <p>The <a href="../../core/spec/SPEC.html#borrowing-application-records-from-rust">Rust return type</a> follows the fresh result slots live on each Core exit. In the <a href="../tests/host-ordering/algorithm/source.vive">ordering example</a>, the generated <code>evaluate</code> returns <code>Option&lt;(u64, u64)&gt;</code>. An ordinary Surface <code>Reply</code> produces <code>Some((tag, code))</code>, with tag 0 for <code>Err</code> and tag 1 for <code>Ok</code> in declaration order. A trap takes the Core refusal exit with no fresh results and produces <code>None</code>.</p>
 <p><a id="s-library-006"></a></p>
 <h4 id="s-library-006-reading-a-word-or-bool-field">S-LIBRARY-006 - Reading a word or Bool field</h4>
-<p>A public word field MUST be the immediate operand of a numeric domain conversion. In <code>Count(row.value)</code>, the guard checks both endpoints of <code>Count</code> at the read site. Use the converted value for arithmetic. The raw word supplies neither a default domain nor a range or length contract. A public Bool field already has type <code>Bool</code> and follows the usual Bool conversion rules.</p>
+<p>A public word field requires an <a href="#s-library-018">immediate numeric domain</a>. Both <code>Count(row.value)</code> and <code>value:Count := row.value;</code> check the bounds of <code>Count</code> at the read site. Use the converted value for arithmetic. The raw word supplies neither a default domain nor a range or length contract. A public Bool field already has type <code>Bool</code> and follows the usual Bool conversion rules.</p>
 <pre><code class="language-vive">pub domain Count = 2..17;
 pub domain Total = 0..63;
 pub read(view row:host Row)-&gt;Total {
@@ -6918,7 +6943,7 @@ order.conditions[position(n)].desc
 Length(order.conditions[position(n)].fields.len)
 Item(store.rows[position(n)].value)
 </code></pre>
-<p>Each record field and indexed element requires its precise public schema. The intermediate handles are read-only and local to the path. A <a href="#s-library-010">capture</a> can retain a selected record or slice within the function. A text element is available only for <a href="#s-library-009">direct equality</a>. A word or length requires an immediate domain conversion and its full interval guard. A Bool leaf retains its type.</p>
+<p>Each record field and indexed element requires its precise public schema. The intermediate handles are read-only and local to the path. A <a href="#s-library-010">capture</a> can retain a selected record or slice within the function. A text element is available only for <a href="#s-library-009">direct equality</a>. A word or length requires an <a href="#s-library-018">immediate numeric domain</a> and its full interval guard. A Bool leaf retains its type.</p>
 <p>A nonliteral index MUST have a determined numeric domain. A Bool index is a type error, and an unresolved parameter is an inference error. A plain unsigned literal, including a parenthesized literal, denotes a position from <code>0</code> through <code>18446744073709551615</code>. A larger literal gives <code>S_CONSTANT</code>. This contextual rule applies to a literal position, including the ordinary Bytes operand case. Compound expressions need a numeric domain. Half-open Bytes windows have their own postfix and admission rules.</p>
 <p>For <code>store.rows[position(n)].value</code>, evaluation proceeds in this order.</p>
 <ol>

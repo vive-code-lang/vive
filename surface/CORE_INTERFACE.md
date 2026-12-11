@@ -48,6 +48,13 @@ For a fixed-input file call, `run` and `build` share the [Core admission step](.
 
 For a standalone value function, `run` can supply [byte and word views](BUILDING.md#pass-inputs-to-an-entry) to the checked callable. Reference borrows each input for the call and reports editable bytes on either exit. The [value converter](../core/Vive/Surface/Driver/Values.lean) packs record fields in declaration order and zeroes the inactive words of an outcome input. On success it decodes the active result using the same field offsets and tag ordinals.
 
+For a call such as `first(data[lo..hi])`, the [value expression lowerer](../core/Vive/Surface/Lowering/Expressions.lean)
+evaluates the endpoints in order. Both ordinary and provider calls
+[check the window](../core/Vive/Surface/Lowering/Views.lean) before evaluating
+the next argument. The checks establish `lo ≤ hi ≤ data.len` in the parent’s
+units. To trace a scalar result, follow the [arithmetic operations](../core/Vive/Surface/Lowering/Arithmetic.lean)
+and [numeric domain checks](../core/Vive/Surface/Lowering/Numeric.lean).
+
 ## Follow a call across both languages
 
 The packet example calls from Core into Surface and back into Core. The interface tells Surface how to interpret the reader’s two exits. [Package manifest](../core/tests/integration/packages/mixed/vive.toml) · [interface](../core/tests/integration/packages/mixed/interface.vive)

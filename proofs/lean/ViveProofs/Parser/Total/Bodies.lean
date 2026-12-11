@@ -68,7 +68,7 @@ theorem After.statementFrom (term : Terminal base.tokens) (reads : Readers (Pars
   have b := reads.body
   have child := reads.stmt
   rw [Vive.Surface.statementFrom.eq_def]
-  simp only [Vive.Surface.Parser.returned,Vive.Surface.Parser.locatedStatement]
+  simp only [Vive.Surface.Parser.assignmentOp, Vive.Surface.Parser.returned,Vive.Surface.Parser.locatedStatement]
   split
   all_goals try (apply leading; intro _)
   all_goals resolve namedStart, After.arms, After.typeRef, After.payloads

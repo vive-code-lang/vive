@@ -119,6 +119,26 @@ or name a fixed width, as in `domain Delta = i16;`. Each declaration gives
 the integers a distinct type. Even if two domains have the same bounds, use
 an explicit conversion to pass a value from one to the other.
 
+Write `total += amount;` for `total = total + amount;`. A single numeric
+record field can also be updated. For example, `row.total -= price + fee;`
+subtracts the sum of `price` and `fee`. Read the previous value once and
+publish the replacement only after all the checks succeed.
+
+A typed destination can supply the domain for a byte or word read. Here
+`at` checks the index and returns the selected byte only if it fits `Digit`.
+
+```vive
+module digits;
+pub domain Digit = 0..9;
+pub domain Index = 0..65535;
+pub at(view data:Bytes, i:Index)->Digit { return data[i]; }
+```
+
+Likewise, `n:Index := data.len;` checks the length against `Index`. In an
+unannotated local, write `n := Index(data.len);`. For arithmetic, choose
+the domain before computing, as in `Digit(data[i]) + 1`.
+[Checked reads](spec/SPEC.md#s-library-018)
+
 For a domain covering the entire unsigned word, `x <<% k` and `x >>% k`
 use the low six bits of the count. For example, `4 <<% 66` gives 16.
 Use `<<` and `>>` to reject counts outside 0 through 63.
