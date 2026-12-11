@@ -167,7 +167,7 @@ fn put(%Map)
     return
   tmp = (mask + 1) * 6
   if !(count < tmp)
-    invoke grow() ?
+    grow()?
   invoke place() ?
   count += 1
   return
