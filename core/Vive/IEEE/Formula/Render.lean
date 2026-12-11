@@ -4,8 +4,11 @@ import Vive.IEEE.Formula
 /-! C scalar spellings and parenthesized expression emission. -/
 namespace Vive.IEEE
 
+def Precision.cType : Precision → String
+  | .binary32 => "float" | .binary64 => "double"
+
 def InputKind.cType : InputKind → String
-  | .fp .binary32 => "float" | .fp .binary64 => "double"
+  | .fp p => p.cType
   | .i32 => "int32_t" | .u32 => "uint32_t" | .i64 => "int64_t" | .u64 => "uint64_t"
 
 def Expression.render (p : Precision) (input : Nat → String) (bits : UInt64 → String) (e : Expression) : String :=
@@ -13,7 +16,7 @@ def Expression.render (p : Precision) (input : Nat → String) (bits : UInt64 �
 where
   tokens : Expression → List String → List String
     | .input i, rest => input i :: rest
-    | .convertInput _ i, rest => ("((" ++ (InputKind.fp p).cType ++ ")(" ++ input i ++ "))") :: rest
+    | .convertInput _ i, rest => ("((" ++ p.cType ++ ")(" ++ input i ++ "))") :: rest
     | .bits n, rest => bits n :: rest
     | .neg a, rest => "(-" :: tokens a (")" :: rest)
     | .mathExponent fn a i, rest =>
