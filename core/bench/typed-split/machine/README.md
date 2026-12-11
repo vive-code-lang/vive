@@ -6,11 +6,16 @@ The generated exchange worker takes a backing buffer, its child’s first cell a
 
 Success assumes that the supplied child fits the representable initialized length. `ExclusiveSlices.translated_index` then proves the machine-word addition does not wrap. The receiver binds the theorems to the actual worker emitted for the independent cross-module `apply_siblings` client. The study does not prove that every possible wrapper or forwarding path establishes the fit premise, or that a native emitter preserves the checked worker.
 
-With Lean 4.19, normal Core imports, and the independent Xatu source `26cd0265` available, run from this directory with `CORE_LIB` pointing to the compiler’s `core/.lake/build/lib/lean` and `CLIENT` to the original `core/bench/typed-slice-loans/lexical/halves.vive`.
+The original replay used the independent Xatu client at `26cd0265`. To run the [current clients](../../typed-slice-loans/lexical/halves.vive), start in `core/` and use the same shell for all three blocks. Lake supplies the compiler imports. The temporary directory holds the compiled proofs and the reversed client.
 
 ```sh
-LEAN_PATH="$CORE_LIB" lean -o ExchangeMachine.olean ExchangeMachine.lean
-LEAN_PATH=".:$CORE_LIB" lean --run Receiver.lean "$CLIENT"
+lake build +Vive.Compiler.Load +Vive.Frontend +Vive.Core.ExclusiveSliceBounds +Vive.Core.ScalarForwarding
+out=$(mktemp -d)
+machine=bench/typed-split/machine
+client=bench/typed-slice-loans/lexical
+proof() { LEAN_PATH="$out" lake env lean --root="$machine" "$@"; }
+proof -o "$out/ExchangeMachine.olean" "$machine/ExchangeMachine.lean"
+proof --run "$machine/Receiver.lean" "$client/halves.vive"
 ```
 
 ## Where the two ranges come from
@@ -19,14 +24,15 @@ LEAN_PATH=".:$CORE_LIB" lean --run Receiver.lean "$CLIENT"
 
 `SplitWrapper.forwards` executes the next real call for either forwarding order. It preserves each start/count pair, the backing, all six ordinary arguments and the saved caller edges. The receiver checks both complete CFGs and follows their actual name bindings to checked private callbacks. The reversed control changes only the two child argument names in the independently authored source. Both packages check 29 procedures on `ff59b3a8`. The three wrapper/forwarding theorems use `propext` and `Quot.sound`.
 
-Use a private copy of the client checkout for the reversed source. `LEXICAL` names its `core/bench/typed-slice-loans/lexical` directory. Compile `ExchangeMachine.olean` as above, then run the wrapper receiver.
+Run both sibling orders. The reversed copy imports the same child package through a link to the Core checkout.
 
 ```sh
-sed 's/call apply_siblings<T> left right/call apply_siblings<T> right left/' \
-  "$LEXICAL/forward_pair.vive" > "$LEXICAL/reverse_forward.vive"
-LEAN_PATH=".:$CORE_LIB" lean -o SplitWrapper.olean SplitWrapper.lean
-LEAN_PATH=".:$CORE_LIB" lean --run SplitReceiver.lean \
-  "$LEXICAL/forward_pair.vive" "$LEXICAL/reverse_forward.vive"
+ln -s "$PWD" "$out/core"
+sed -e "s|^import halves.vive$|import core/$client/halves.vive|" \
+    -e 's/call apply_siblings<T> left right/call apply_siblings<T> right left/' \
+    "$client/forward_pair.vive" > "$out/reverse.vive"
+proof -o "$out/SplitWrapper.olean" "$machine/SplitWrapper.lean"
+proof --run "$machine/SplitReceiver.lean" "$client/forward_pair.vive" "$out/reverse.vive"
 ```
 
 These statements bind the observed callback arity and two forwarding orders. General source elaboration, native refinement and task lifetime remain separate obligations.
@@ -40,9 +46,9 @@ The history starts at each worker entry with a valid child extent and enough ins
 `HistoryWitness.lean` reads the two real checked source packages. In each generated worker it executes eight exchanges over six nested owners with identical word payloads and distinct owner IDs. The sequence alternates child ranges and replacement slots, refuses an out-of-range index, the largest word and an empty child, and observes every intermediate owner position and the allocator state.
 
 ```sh
-LEAN_PATH=".:$CORE_LIB" lean -o ExchangeHistory.olean ExchangeHistory.lean
-LEAN_PATH=".:$CORE_LIB" lean -o SiblingOrder.olean SiblingOrder.lean
-LEAN_PATH=".:$CORE_LIB" lean --run HistoryWitness.lean "$LEXICAL/halves.vive" "$LEXICAL/forward_pair.vive"
+proof -o "$out/ExchangeHistory.olean" "$machine/ExchangeHistory.lean"
+proof -o "$out/SiblingOrder.olean" "$machine/SiblingOrder.lean"
+proof --run "$machine/HistoryWitness.lean" "$client/halves.vive" "$client/forward_pair.vive"
 ```
 
 ## Running both siblings in either order

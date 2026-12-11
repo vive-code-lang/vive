@@ -48,9 +48,7 @@ private theorem entered (d : CheckedProc) (oneLocal : VacantLocals d 1)
 def afterReturn (p : Checked) (policy : RunPolicy) (fuel : Nat) (stack : List Continuation)
     (ok : Bool) (slots : Slots) (mem : Memory) : Result (Stop × Memory) := match stack with
   | [] => .ok (.returned ok slots, mem)
-  | k :: rest =>
-    let restored := restoreArgs k.caller.slots k.args (restoreParents k.parents slots)
-    exec p policy fuel {k.caller with pc := if ok then k.yes else k.no, slots := restored} rest mem
+  | k :: rest => exec p policy fuel (k.resume ok slots) rest mem
 
 private theorem guardRun (policy : RunPolicy) (mem : Memory) (cap cells first count i item) :
     let s := registers cap cells first count i item none
