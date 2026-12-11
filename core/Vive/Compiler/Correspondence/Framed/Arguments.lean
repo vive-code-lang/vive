@@ -76,7 +76,7 @@ def namedCall (symbol : String) (src : Frame.Source) (p : Frame.Order.Program) (
   let target ← localTarget src p.script.frame.layoutSite name
   let callee ← p.script.scope.resolve p.script.frame.origin target
   let methods := p.context.linked.methods
-  let frame := ValueInputs.bodyScope p.script.frame
+  let frame := Check.Caller.ofProc (ValueInputs.bodyScope p.script.frame)
   let actuals := Invocation.actuals i
   let types ← Check.callTypes callee frame spelled (actuals.map some) methods
   Check.resolveCall {records := p.context.linked.records,procs := p.script.scope.procs} methods frame callee types actuals
@@ -91,7 +91,7 @@ theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) 
       localTarget src p.script.frame.layoutSite name = .ok target ∧
       p.script.scope.resolve p.script.frame.origin target = .ok callee ∧
       let methods := p.context.linked.methods
-      let frame := ValueInputs.bodyScope p.script.frame
+      let frame := Check.Caller.ofProc (ValueInputs.bodyScope p.script.frame)
       Check.callTypes callee frame spelled ((Invocation.actuals inv).map some) methods = .ok types ∧
       Check.resolveCall {records := p.context.linked.records,procs := p.script.scope.procs} methods frame callee types
         (Invocation.actuals inv) = .ok (Invocation.operation inv) := by

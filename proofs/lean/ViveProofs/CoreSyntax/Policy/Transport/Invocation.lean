@@ -62,10 +62,10 @@ theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata o
         exact ⟨_,some (n ++ (splitActual token).2),rfl,literal used,rfl,.place prior used hit⟩)
   have width : names.size = inputs.length := by simpa [arity] using Arguments.width staged
   obtain ⟨operands,read,rest⟩ := Result.bind_ok rest
-  simp only [Frames.scope_eq] at read
+  simp only [Frames.actual_eq] at read
   have os : operands.length = inputs.length := by simpa [width] using Result.mapM_length read
   obtain ⟨inferred,types,rest⟩ := Result.bind_ok rest
-  rw [callTypes_direct] at types
+  rw [Frames.read_eq] at types
   obtain ⟨filled,places,rest⟩ := Result.bind_ok rest
   simp only [materializeArgs,bind_pure] at places
   have second := progress (i:=0) (fun i v => stream v.builder = stream b ∧ v.actuals.size = i) ⟨first,rfl⟩ places (by
@@ -82,7 +82,7 @@ theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata o
   obtain ⟨final,links,rest⟩ := Result.bind_ok rest
   have last := rebindResults_keeps links (fun v => stream v = stream b) second.1 (fun _ _ _ h => h)
   obtain ⟨op,chosen,done⟩ := Result.bind_ok rest
-  rw [resolveCall_direct] at chosen
+  rw [Frames.read_eq] at chosen
   obtain ⟨target,tys,selected,rfl⟩ := resolved chosen
   refine ⟨⟨key,ts,callee,inputs,inferred,filled.actuals.toList,target,tys,word,lookup,bound,⟨_,_,_,staged,Arguments.indices read,types⟩,length,selected,_,chosen⟩,?_⟩
   change Issued (stream b) (stream out) original (operation target tys filled.actuals.toList)
