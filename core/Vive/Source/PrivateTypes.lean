@@ -22,6 +22,7 @@ private structure Header where
   line : Nat
   params : Array Parameter
   inputs : Array Nat
+  holes : Array Nat
   deriving Inhabited
 
 private inductive Evidence where
@@ -84,14 +85,17 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
   let read := fun types => (Pass.finish (Frame.Logical.parseHeader (some path) types) {path,tokens}).map Prod.fst
   let .ok ((name,params),_) := Pass.finish (inputs defaults) {path,tokens}
     | return ← (read defaults).map fun _ => none
-  let holes := params.any (·.annotation.isNone)
+  -- Record omissions before the Core frame adds flow-typed results.
+  let mut holes := #[]
   let mut temporary := defaults
-  for p in params do
-    if p.annotation.isNone then temporary := {temporary with named := temporary.named.insert p.token.text "word"}
+  for p in params, i in [:params.size] do
+    if p.annotation.isNone then
+      holes := holes.push i
+      temporary := {temporary with named := temporary.named.insert p.token.text "word"}
   -- Placeholders expose only the authored frame; missing solver cells stay open.
   let checked ← read temporary
   unless checked.expression.isEmpty do
-    if !holes then return none
+    if holes.isEmpty then return none
     failAt path name.toSite "S_UNSUPPORTED" "inferred private helpers require a separate body"
   let mut all := params
   let names := Std.HashSet.ofList (params.toList.map (·.token.text))
@@ -104,7 +108,7 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
     let some i := all.findIdx? (·.token.text == input.name) |
       failAt path name.toSite "S_SIGNATURE" "logical input is absent from its authored frame"
     live := live.push i
-  return some ⟨name,line,all,live⟩
+  return some ⟨name,line,all,live,holes⟩
 
 private def top (text : String) : Bool := Rows.topLevel text.toSubstring
 
@@ -216,7 +220,7 @@ private def graph (path : String) (spans : Comments.Spans) (hs : Array Header)
   let mut active : Std.HashSet Nat := {}
   let mut reachable : Array Nat := #[]
   for i in [:hs.size] do
-    if hs[i]!.params.any (·.annotation.isNone) then
+    if !hs[i]!.holes.isEmpty then
       active := active.insert i
       reachable := reachable.push i
   let mut pos := 0
@@ -347,7 +351,7 @@ def infer (path source : String) (groups : Frame.InputScope := {}) : Except Stri
   -- Collect its possible typed anchors in the same lexical pass.
   let spans := Comments.spans source
   let (hs,names,ambiguous) ← headers path spans groups
-  unless hs.any (fun h => h.inputs.any fun i => h.params[i]!.annotation.isNone) do return {}
+  if hs.all (·.holes.isEmpty) then return {}
   let mut byName : Std.HashMap String Nat := {}
   let mut byLine : Std.HashMap Nat Nat := {}
   for i in [:hs.size] do
@@ -373,9 +377,8 @@ def infer (path source : String) (groups : Frame.InputScope := {}) : Except Stri
       if !active.contains j then continue
       let h := hs[j]!
       let mut overlay : Frame.PlaceTypes := {}
-      for i in [:h.params.size] do
+      for i in h.holes do
         let p := h.params[i]!
-        if p.annotation.isSome then continue
         let ty ← Elaboration.known p.token.toSite cells[j]![i]! "unresolved private type hole; annotate explicitly"
         unless ty == .rawWord do
           Elaboration.atSite p.token.toSite "S_UNSUPPORTED" "only exact physical word input types can be inferred"

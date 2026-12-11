@@ -416,6 +416,8 @@ A selected private component uses eligible typed headers as ground constraints. 
 The same solved per-line overlay MUST feed both cached header passes, retaining
 original source bytes and sites. Modes, readonly obligations, result types and
 both ordinary exit masks remain explicit and receive normal Core checking.
+A result declared `:vacant` keeps its ordinary flow typing. Only omitted
+input annotations start an inference component or receive a solved type.
 Selected inference requires local metadata without imports/includes or foreign
 declarations. Public, generic, inline, borrowed, owning and foreign interfaces
 receive no new inference permission. Unrelated valid typed generic/inline/
