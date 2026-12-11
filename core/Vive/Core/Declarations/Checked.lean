@@ -54,7 +54,7 @@ private def nominal (records : List Record) (origin : Option String) (r : Record
     alternatives := if r.openCases || r.canOpenFrom origin then
       r.cases.zipIdx.map fun ((name,_),i) => (name,(r.caseFields (r.params.map Ty.var) i).map (·.1.ty))
       else []
-    uses := r.derives.map fun use => match use with | .duplicate => "copy" | .forget => "forget" | .share => "share"
+    uses := r.derives.map ValueUse.spelling
     openMethods := r.vtable.map Prod.fst
     hostView := r.isHostView, reprC := r.reprC, alignment := r.alignment, allocator := r.allocator,
     disposer := r.disposer }
