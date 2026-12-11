@@ -29,7 +29,7 @@ structure Located (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (r : R
 def Query.Valid (x : Query) (p : Frame.Order.Program) (q : CheckedProc) := ∃ r, Located x p q r
 
 def locatePath (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) : Result {r // Located x p q r} := do
-  let ⟨args,labels⟩ ← x.positions p q
+  let ⟨args,labels⟩ ← x.positions table.checks
   match slot : Capture.operand p.script x.receiver with
   | .ok (.reg src) =>
     match row : element q src with

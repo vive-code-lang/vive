@@ -62,7 +62,7 @@ theorem Body.answer (c : Body e p q spec) (t : spec.attempt (e x) oracle state n
   let b := e y
   have replay : c.active x out =
       site e q (if out.ok then c.yes else c.no) ((retained c.start.out).restore c.args (spec.after out.ok).reply) y := by
-    unfold Body.active Provider.resume site
+    unfold Body.active Provider.resume Machine.Frame.save Machine.Continuation.resume site
     simp only [restoreParents,List.foldl_nil]
     rw [← restore, retained_eq saved,←received]
   obtain ⟨slots,done,values⟩ := (c.resume_ out.ok t.terminal).runs y

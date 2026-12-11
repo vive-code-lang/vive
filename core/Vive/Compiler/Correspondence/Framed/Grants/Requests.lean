@@ -46,8 +46,9 @@ structure Written (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (x : Su
   read_ : ∃ c : Coordinate, c.expr = x ∧ c.Known p.script b
   value : b.Valid p q pc
 
-private def coordinate (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) (e : Surface.Expr) (copy : Coordinate) :
+private def coordinate (checks : Frame.Lifetime.Checks p q) (pc : Nat) (e : Surface.Expr) (copy : Coordinate) :
     Result {b // Written p q pc e b} :=
+  letI := checks.available
   let c := {copy with expr := e}
   match hit : c.resolve p.script with
   | .error why => .error why
@@ -60,14 +61,14 @@ inductive Requested (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat) : Opt
   | subrange (first : Written p q pc a b.first) (count : Written p q pc c b.count)
       (ordered : b.first.ready ≤ b.count.first) : Requested p q pc (some (a,c)) (some b)
 
-private def pair (p : Frame.Order.Program) (q : CheckedProc) (pc : Nat)
+private def pair (checks : Frame.Lifetime.Checks p q) (pc : Nat)
     (terms : Option (Surface.Expr × Surface.Expr)) (actual : Option (Coordinate × Coordinate)) :
     Result {b // Requested p q pc terms b} :=
   match terms, actual with
   | none,none => .ok ⟨none,.whole⟩
   | some (a,c),some (x,y) => do
-    let ⟨first,l⟩ ← coordinate p q pc a x
-    let ⟨count,r⟩ ← coordinate p q pc c y
+    let ⟨first,l⟩ ← coordinate checks pc a x
+    let ⟨count,r⟩ ← coordinate checks pc c y
     if h : first.ready ≤ count.first then return ⟨some ⟨first,count⟩,.subrange l r h⟩
     throw "different grant coordinate order"
   | _,_ => .error "missing grant bounds"
@@ -108,12 +109,12 @@ inductive Extent (p : Frame.Order.Program) (q : CheckedProc) (pc width : Nat)
       (offset : byteProduct p width raw.first b.first)
       (length : byteProduct p width raw.count b.count) : Extent p q pc width terms (some b)
 
-def extent (p : Frame.Order.Program) (q : CheckedProc) (pc width : Nat) (terms : Option (Surface.Expr × Surface.Expr)) (g : Grant) :
+def extent (checks : Frame.Lifetime.Checks p q) (pc width : Nat) (terms : Option (Surface.Expr × Surface.Expr)) (g : Grant) :
     Result {b // Extent p q pc width terms b} := do
-  let ⟨raw,h⟩ ← pair p q pc terms g.bounds?
+  let ⟨raw,h⟩ ← pair checks pc terms g.bounds?
   if direct : width = 1 ∨ terms.isNone then return ⟨raw,.same direct h⟩
   else
-    let ⟨out,s⟩ ← pair p q pc (byteTerms width terms) g.bytes?
+    let ⟨out,s⟩ ← pair checks pc (byteTerms width terms) g.bytes?
     match raw,h,out,s with
     | some a,h,some b,s =>
       if valid : a.count.ready ≤ b.first.first ∧ byteProduct p width a.first b.first ∧

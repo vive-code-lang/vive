@@ -27,7 +27,6 @@ private theorem variant_input (kind : Variant rs ty tags borrowed) : accepts rs 
     rw [eq]
     rfl
 
-set_option maxHeartbeats 1000000 in
 theorem ready (forms : RecordForms g.records) (sig : Signature g)
     (types : HasOperands g op) (reads : Reads g f op) (plain : direct op) (text_ : readsText op = false) :
     Ready g.records (row g f) op := by
@@ -45,9 +44,9 @@ theorem ready (forms : RecordForms g.records) (sig : Signature g)
     have args := wordArgs types reads rfl
     have shape := types.1
     operand_facts at refs args
-    simp only [Typing.Shape] at shape
-    simp only [Ready, WordOperands, ByteOperands, ProductOperands, DenseOperands, SparseOperands, SequenceOperands,
-      or_false, false_or, or_true, true_or]
+    dsimp only [Typing.Shape] at shape
+    dsimp only [Ready, WordOperands, ByteOperands, ProductOperands, DenseOperands, SparseOperands, SequenceOperands]
+    simp only [or_false, false_or, or_true, true_or]
   case pack | inject => intro i mem; rw [refs i mem]; rfl
   case unpack => rw [refs, product_layout shape.2]; rfl
   case caseOf _ _ _ borrowed =>
@@ -122,8 +121,9 @@ theorem Realizes.runs (forms : RecordForms g.records) (sig : Signature g) (befor
     ∃ out, runOp policy s mem op = .ok out := by
   cases text : readsText op
   · exact (before.forget.facts (args := #[])).runs (ready forms sig types reads plain text)
-  · unfold readsText at text
-    split at text <;> try contradiction
-    exact before.textEq types reads text_
+  · cases op <;> try contradiction
+    case host request =>
+      cases request <;> try contradiction
+      exact before.textEq types reads text_
 
 end Vive.Core.Reference.Typed

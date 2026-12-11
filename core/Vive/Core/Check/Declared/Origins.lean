@@ -92,23 +92,9 @@ private theorem checked_positions {p : Program} (hit : checkPositions (findDecl?
 private theorem positions (hit : checkSlotDeclarations p d = .ok ()) : ∀ s ∈ d.slots, PositionLaw p d s :=
   checked_positions (declared_checks hit).1
 
-private theorem compatible (t v : Ty) (ok : (if t.isTypedView then
-    v == t || (if t.isExclusiveView then v.byteCarrier == .mutbytes else v.isByteView)
-    else if t.isByteView then t.acceptsByteOrigin v else (v matches .ref _ | .slice _)) = true) : lends t v := by
-  unfold lends
-  split <;> rename_i typed
-  · rw [if_pos typed] at ok
-    cases h : t.isExclusiveView <;> simp [h] at *
-    · rcases ok with eq | bytes
-      · exact .inl (.inl eq)
-      cases v <;> first | contradiction | exact .inl (.inr rfl) | exact .inr rfl | skip
-      case packedBytes w f => cases w <;> first | exact .inl (.inr rfl) | exact .inr rfl
-    exact ok
-  · rw [if_neg typed] at ok
-    exact ok
-
 private def NamedRoot (p : Program) (d : Proc) (s : Slot) (n : String) :=
-  Root d n ∧ Found (d.args.find? (·.name == n)) (fun parent => lends s.ty parent.ty ∨ d.regionLender (findDecl? p.records Record.name) s parent)
+  Root d n ∧ Found (d.args.find? (·.name == n)) fun parent =>
+    s.ty.acceptsLoanOrigin parent.ty ∨ d.regionLender (findDecl? p.records Record.name) s parent
 
 private def BareInput (p : Program) (d : Proc) (s : Slot) :=
   (s.ty.isBorrowed → s.origins = none → s.live ∧ s.name ∈ d.yes ∧ s.name ∈ d.no) ∧ AllRoots d s ∧ (s.origins.isSome → s.ty.isBorrowed) ∧
@@ -152,7 +138,7 @@ private theorem arguments (hit : checkSlotDeclarations p d = .ok ()) :
     have eq := List.find?_some found
     exact ⟨⟨_,(Except.ok.inj ran).symm⟩,
       ⟨parent,List.mem_of_find?_eq_some found,eq_of_beq eq,live,yes,no⟩,
-      parent,found,(Bool.or_eq_true_iff.mp lends).imp (compatible _ _) (fun h => (Bool.and_eq_true_iff.mp h).1)⟩
+      parent,found,(Bool.or_eq_true_iff.mp lends).imp_right (fun h => (Bool.and_eq_true_iff.mp h).1)⟩
   refine ⟨by simp [named],fun n h => (all n h).1,fun _ => loan.2,?_⟩
   intro product
   unfold RootsMatch

@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Provider.ReplayComplete
-import Vive.Core.Reference.WorkerExecution
 
 /-! A synchronous C callback may return an ordinary
     provider reply, or unwind its current receiver and
@@ -32,7 +31,7 @@ def retained (q : Request p f) : Frame :=
   | receiver :: _ => {f with slots := f.slots.set! receiver none}
 
 def disposed (q : Request p f) (stack : List Continuation) (m : Memory) :=
-  (Destruction.unwindValues (retained q :: stack.map (·.caller))).foldl (fun mem v => release v mem) m
+  unwindStack stack (releaseSlots (retained q).slots m)
 
 def respond (q : Request p f) (ks : List Continuation) (reply : Stop) (m : Memory) : Next :=
   match reply with

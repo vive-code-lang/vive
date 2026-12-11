@@ -20,7 +20,7 @@ private theorem passing (mark : tracks names ty) : ty.isBorrowed = false := by c
 private theorem aligned (app : Application g d [] xs ws) (arg : xs[j]? = some i) (formal : d.args[j]? = some dst) :
     tracks names (g.ty i) = tracks names dst.ty := by
   have kind := (actual_type app arg formal).1
-  simp only [List.zip_nil_right,Disposal.subst_empty] at kind
+  simp only [List.zip_nil_right,Ty.subst_empty] at kind
   obtain eq | view := kind
   · rw [eq]
   obtain ⟨_ | _,a,b⟩ | ⟨_,a,b⟩ := Ty.sharedView_cases view <;> rw [a,b] <;> rfl

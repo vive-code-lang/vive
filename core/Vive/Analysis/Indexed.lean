@@ -1,6 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 namespace Vive.Analysis.Indexed
 
+/-- Walk the original predicate once in index order. The default bounded
+    decision rebinds the predicate at every predecessor. -/
+@[inline] private def decideFin {n : Nat} (p : Fin n → Prop) [DecidablePred p] : Decidable (∀ i, p i) :=
+  decidable_of_iff (n.all fun i h => decide (p ⟨i, h⟩)) (by
+    rw [Nat.all_eq_finRange_all, List.all_eq_true]
+    simp [List.finRange, List.mem_ofFn])
+
+@[csimp] private theorem forallFin_eq : @Nat.decidableForallFin = @decideFin := by
+  funext n p dec
+  exact Subsingleton.elim _ _
+
 /-- Test each entry, passing its zero-based position first as in `List.mapIdx`. -/
 abbrev all (items : List α) (p : Nat → α → Bool) :=
   items.zipIdx.all fun (x,i) => p i x

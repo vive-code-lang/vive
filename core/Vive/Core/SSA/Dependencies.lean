@@ -123,13 +123,18 @@ def Dependencies.observes (s : Dependencies) (extent : Nat) := s.observations.co
 def Dependencies.slice (s : Dependencies) (extents : Std.HashSet Nat) (roots : List Dependency)
     (homes : Std.HashSet Nat) (limit : Nat) : Std.HashSet Nat × Bool := Id.run do
   if homes.size > limit then return (homes,false)
-  let observations := ((extents.toList.flatMap fun i => s.observations.getD i []).toArray.qsort
-    (fun a b => a.pc < b.pc)).toList
-  let (measured,complete) := addHomes limit homes (observations.filterMap (·.home))
+  -- Each view already lists its observations in reverse source order.
+  -- Add measured homes earliest first, then visit the latest names first.
+  let newest := match extents.toList.filterMap (s.observations[·]?) with
+    | [] => []
+    | [row] => row
+    | rows => (rows.flatten.toArray.qsort (fun a b => b.pc < a.pc)).toList
+  let measuredHomes := newest.foldl (fun xs m => m.home.elim xs (· :: xs)) []
+  let (measured,complete) := addHomes limit homes measuredHomes
   unless complete do return (measured,false)
   let mut words := measured
   let mut seen : Std.HashSet Dependency := {}
-  let mut todo := (observations.reverse.filterMap (fun m => m.value.map Prod.fst)) ++ roots
+  let mut todo := (newest.filterMap (fun m => m.value.map Prod.fst)) ++ roots
   while !todo.isEmpty do
     let v :: rest := todo | break
     todo := rest

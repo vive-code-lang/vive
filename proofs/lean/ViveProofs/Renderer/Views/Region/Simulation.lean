@@ -18,7 +18,8 @@ namespace ViveProofs.Renderer.Views.Region
 
 open Vive Core Reference
 open C.Views.Region (Trace dispatch move)
-open Compiler.Correspondence.Region.Reference (stacked withStack walk_stack walk_unstack of_execution)
+open Vive.Core.Reference.Machine (stacked)
+open Compiler.Correspondence.Region.Reference (withStack walk_stack walk_unstack of_execution)
 open Hosted (Matched)
 open Provider (Oracle Execution)
 

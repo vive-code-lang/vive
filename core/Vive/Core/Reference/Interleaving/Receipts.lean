@@ -2,6 +2,8 @@
 import Vive.Core.Reference.Interleaving.HostState
 import Vive.Core.Reference.Interleaving.Bank
 import Vive.Core.Reference.FrameOccupancy.Inventory
+import Vive.Core.Reference.Provider.Ownership
+import Vive.Core.Reference.Provider.Transport
 
 namespace Vive.Core.Reference.Interleaving.Hosted
 open Scheduler (Activation Task World)
@@ -31,6 +33,14 @@ structure Request (p : Checked) (a : Activation) where
 
 def Request.resume {a : Activation} (r : Request p a) (out : Effect) :=
   {a with frame := Provider.resume a.frame r.xs r.parents r.yes r.no out}
+
+/-- The obligation applies only to typed arguments, and to declarations
+    that the worker graph actually names. No liveness is presumed. -/
+def Respondent (p : Checked) (names : List String) (driver : Driver σ) : Prop :=
+  ∀ name ∈ names, ∀ q, p.findProc? name = some q → q.decl.nativeLeaf.isSome = true →
+    ∀ args m host out next, driver q.decl args m host = .ok (some out,next) →
+      FrameOccupancy.Composition.Inputs p.records q.decl args →
+        Provider.Contract (Provider.stored p.records) q.decl args m out
 
 structure Receipt (driver : Driver σ) (r : Request p a) (m : Memory) (before : σ)
     (out : Effect) (after : σ) : Prop where

@@ -50,12 +50,15 @@ private theorem frame (h : (preflight a w.memory).read c = (preflight a w.memory
     Scheduler.advanceFrame p c (policy c admitted) a w = Scheduler.advanceFrame p d (policy d admitted) a w := by
   cases lookup : Scheduler.allocation? a.frame.proc.decl a.frame.proc.code[a.frame.pc]! <;> simp only [preflight,lookup] at h
   · have next := Policy.advance (g := p) (stack := a.stack) (readonly (admitted := admitted) h)
-    simp only [Scheduler.advanceFrame,lookup,next]
+    dsimp only [Scheduler.advanceFrame]
+    rw [lookup,next]
   · rename_i triple
     obtain ⟨i,_,_⟩ := triple
     obtain ⟨exact_,key⟩ := Query.bank_agrees h
-    simp only [Scheduler.advanceFrame,lookup,key]
-    simp only [policy,exact_]
+    dsimp only [Scheduler.advanceFrame]
+    rw [lookup]
+    dsimp only [policy]
+    rw [key,exact_]
 
 private theorem hasBranch (h : Query.branch.read c = Query.branch.read d) : c.branch = d.branch :=
   (List.cons.inj h).1
@@ -91,8 +94,9 @@ private theorem command {op : Operation} (h : (protocol op).read c = (protocol o
 theorem active (h : (question a w.memory).read c = (question a w.memory).read d) :
     Scheduler.active p c (policy c admitted) a w = Scheduler.active p d (policy d admitted) a w := by
   generalize pc : a.frame.proc.code[a.frame.pc]! = ins
-  simp only [question,pc] at h
-  simp only [Scheduler.active,pc]
+  dsimp only [question] at h
+  dsimp only [Scheduler.active]
+  rw [pc] at h ⊢
   cases ins <;> try exact frame h
   case step op _ _ =>
     cases op <;> try exact frame h

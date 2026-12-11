@@ -19,18 +19,18 @@ structure Group where
   helpers : List Trampoline
   body : Tokens
 
-def group (name : String) : Nat → Tokens → Option Group
-  | 0,_ => none
-  | n+1,raw => do
-    let (helpers,rest) ← trampolines raw.length raw
+def group (name : String) : Fuel → Tokens → Option Group
+  | .done,_ => none
+  | .more next,raw => do
+    let (helpers,rest) ← trampolines raw
     let (body,tail) ← firstFunction 0 [] rest
     let (h,_) ← header body
     if h.name == name then return ⟨raw,helpers,body⟩
-    group name n tail
+    group name (next ()) tail
 
 def snippet (src : String) (parent : Function) (label : String) : Option Snippet := do
   let ts ← tokens src
-  let part ← group parent.proc.name ts.length ts
+  let part ← group parent.proc.name (.length ts) ts
   let at_ ← afterLabel label part.body
   let (pieces,_) ← forkParts part.helpers parent.proc.vars at_
   let child ← atEntry pieces.trampoline.name part.raw

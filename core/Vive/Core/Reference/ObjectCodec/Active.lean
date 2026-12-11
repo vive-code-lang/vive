@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ObjectCodec.Memory
 import Vive.Core.Reference.ObjectCodec.Typed
-import Vive.Core.Typing.Operands
+import Vive.Core.Reference.ObjectCodec.Check
 import Vive.Core.Reference.ByteOrigin
 
 namespace Vive.Core.Reference.ObjectCodec
@@ -10,40 +10,6 @@ open Interleaving
 open ByteOrigin (Spans stride)
 variable {p : Checked} {q : CheckedProc} {f : Machine.Frame} {m : Memory} {s : ObjectShape}
 local instance : ByteOrigin.Measure := ByteOrigin.Measure.bytes
-
-def encoded : Instr → Bool
-  | .step (.object (.read ..)) .. | .step (.object (.write ..)) .. | .step (.object (.project ..)) .. => true
-  | _ => false
-
-def types (p : Checked) (q : CheckedProc) := Typing.env p q.decl default
-
-def format (p : Checked) (q : CheckedProc) : Instr → Bool
-  | .step (.object (.read _ _ _ s)) .. => aligned s
-  | .step (.object (.project d a idx pr)) .. => aligned pr.parent && decide (Typing.Object (types p q) (.project d a idx pr))
-  | .step (.object (.write _ _ src s)) .. =>
-    aligned s && concrete s && ObjectShape.describes p.records s (Check.slotAt q.decl src).ty
-  | _ => true
-
-/-- The input check inspects only the layouts and declared source
-    types in the lowered instructions. -/
-def formats (p : Checked) := p.procs.all (fun q => q.code.all (format p q))
-
-def checkFormats (p : Checked) : Certification.Result (PLift (formats p = true)) := do
-  if h : formats p then return ⟨h⟩
-  for q in p.procs do
-    for pc in [:q.code.size] do
-      unless format p q q.code[pc]! do
-        throw ⟨q.decl.name, some pc, "object codec has an invalid layout or an unresolved source type"⟩
-  throw ⟨"", none, "missing object codec layout"⟩
-
-structure Plan (p : Checked) : Prop where
-  views : ByteOrigin.PhysicalPlan p
-  layouts : formats p
-
-def certify (p : Checked) : Certification.Result (PLift (Plan p)) := do
-  let views ← ByteOrigin.certifyPhysical p
-  let layouts ← checkFormats p
-  return ⟨⟨views.down, layouts.down⟩⟩
 
 structure Current (p : Checked) (f : Machine.Frame) (m : Memory) : Prop where
   backed : Spans p f m

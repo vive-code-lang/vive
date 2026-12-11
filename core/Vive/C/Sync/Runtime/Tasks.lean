@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Sync.Runtime.Service
 import Vive.C.Sync.Runtime.Storage
+import Vive.Core.Reference.Interleaving.Execution
 import Vive.Core.Reference.Library.TaskGroup
 
 /-! Call the selected task group under the physical synchronization provider. The public group retains its order, cancellation, storage and per-job callback results through every completed schedule. Both complete clients restore their physical tables whenever the original shared table was idle. -/

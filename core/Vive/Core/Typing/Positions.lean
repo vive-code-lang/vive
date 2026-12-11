@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Anchors
+import Vive.Core.Typing.Frame
 
 /-! The roots of live scoped values are descriptors in the same frame. -/
 namespace Vive.Core.Typing

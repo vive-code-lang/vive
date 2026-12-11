@@ -21,7 +21,7 @@ theorem actual_rule (target : g.callee name = some d) (read : Reads g f (.call n
 theorem actual_read (app : Application g d [] xs ws) (atArg : xs[j]? = some i) (formal : d.args[j]? = some dst) :
     readType (g.ty i) = readType dst.ty := by
   have kind := (actual_type app atArg formal).1
-  simp only [List.zip_nil_right,Disposal.subst_empty] at kind
+  simp only [List.zip_nil_right,Ty.subst_empty] at kind
   obtain eq | view := kind
   · rw [eq]
   obtain ⟨_ | _,a,b⟩ | ⟨_,a,b⟩ := Ty.sharedView_cases view <;> rw [a,b] <;> rfl

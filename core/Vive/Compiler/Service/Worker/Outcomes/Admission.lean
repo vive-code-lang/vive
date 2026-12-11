@@ -42,9 +42,8 @@ private def tested (x : Source p) (y : Native) (xs : Samples) : Profiles {} (pai
         have b : y.observed xs cfg .either = got := last cfg known
         rw [paired,a,b]) []
 
-private theorem retained (ok : certify c xs model profile how = .ok a) : a.samples = xs := by
-  unfold certify at ok
-  obtain ⟨_,_,ok⟩ := Core.Result.bind_ok ok
+private theorem retained (ok : check (c := c) (model := model) image xs profile how = .ok a) : a.samples = xs := by
+  unfold check at ok
   split at ok <;> try contradiction
   obtain ⟨_,_,ok⟩ := Core.Result.bind_ok ok
   cases ok
@@ -56,9 +55,10 @@ structure ByAdmission (c : Product p trusted opts) (model : Backend := backend c
   paths : forward.samples = votes Worker.fuel
   matched : ∀ cfg, paired forward.source forward.target (votes Worker.fuel) cfg
 
-def byAdmission (c : Product p trusted opts) (model : Backend := backend c.unit)
-    (profile : C.Service.Body.Scheduling.Profile := .fine) : Result (ByAdmission c model profile) :=
-  match read : certify c (votes Worker.fuel) model profile .either with
+def byAdmission {c : Product p trusted opts} {model : Backend}
+    (image : Wrapper.Image c.unit c.workers model.observe) (profile : C.Service.Body.Scheduling.Profile) :
+    Result (ByAdmission c model profile) :=
+  match read : check (c := c) (model := model) image (votes Worker.fuel) profile .either with
   | .error msg => .error msg
   | .ok proof =>
     let checked := tested proof.source proof.target (votes Worker.fuel)
