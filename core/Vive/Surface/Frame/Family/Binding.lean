@@ -142,7 +142,7 @@ private def selectorWords (text : String) : List String :=
 /-- Each part carries the position of the substituted name. Give the
     last part its width to preserve adjacency to the next token. -/
 def selectorParts (t : Token) : List Token :=
-  if Family.pathCell t.text '[' then
+  if Family.pathCell t.text then
     let words := selectorWords t.text
     let count := words.length
     words.mapIdx fun i text => {t with text, width := if i+1 == count then t.width else 0}
@@ -150,7 +150,7 @@ def selectorParts (t : Token) : List Token :=
   else [t]
 
 def selectPaths (ts : Array Token) : Array Token :=
-  if ts.any (fun t => privateMember t || Family.pathCell t.text '[') then
+  if ts.any (fun t => privateMember t || Family.pathCell t.text) then
     match ts.back? with
     | none => ts
     | some marker => (ts.pop.toList.flatMap selectorParts).toArray.push marker

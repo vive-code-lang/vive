@@ -2188,6 +2188,8 @@ generated procedure a cell can name a template parameter. The selector
 uses that invocation's argument, retaining any private places, before
 applying the active static bindings. A forwarded list, grouped
 expression or projected path occupies one cell.
+For example, `.(static for field in [p.y p.x] => field)` supplies
+`p.y` followed by `p.x` as constructor operands.
 Code-family members keep their spelling even if an outer parameter
 has the same name.
 

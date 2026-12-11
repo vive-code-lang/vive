@@ -48,6 +48,18 @@ fn caller(x:word) -> a b c:word
 """, [WORD])
         assert observe(fn, 3) == (4, 255, 3)
 
+    def test_selected_fields(self):
+        fn = self.export("""struct Point x y:word
+fn caller(n:word) -> x y total:word
+  let p:Point = .(n, 7)
+  sum := 0
+  static for value in [p.x u8.max]
+    sum +%= word(value)
+  let q:Point = .(static for field in [p.y p.x] => field)
+  return q.x, q.y, sum
+""", [WORD])
+        assert observe(fn, 5) == (7, 5, 260)
+
     def test_imported_static_length(self):
         (self.work / "labels.vive").write_text("codes Level = First=8 Last=3\n")
         fn = self.export("""import labels.vive
