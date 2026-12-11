@@ -16,8 +16,12 @@ def addressInstr : Instr → Instr
   | .step op yes no => .step (addressOp op) yes no
   | instr => instr
 
+/-- Keep the original frame if the address projection would change nothing. -/
+@[inline] def addressCode (code : Array Instr) :=
+  if code.any (· matches .step (.store ..) ..) then code.map addressInstr else code
+
 def addressBodies (lookup : CallFrame.Bodies) : CallFrame.Bodies :=
-  fun name => (lookup name).map (·.map addressInstr)
+  fun name => (lookup name).map addressCode
 
 def addressKept (plan : CallFrame.Plan) (i : Nat) (ok : Bool) (op : Op) :=
   CallFrame.keeps plan i ok (addressOp op)
