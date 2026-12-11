@@ -132,8 +132,9 @@ fn caller(n:word) -> value a b:word
         fn = self.export("""variant Maybe<T> = Empty | Some value:T derive copy forget
 struct Receiver base:word
 sealed variant Held anchored Receiver = Present field:ref<word>
-type View = Held
-private fn hold(p:&Receiver) -> item:View@p
+type View<T> = Held
+private fn hold(p:&Receiver) -> item:View<word>@p
+  if p.base return View.Present(&p.base)
   return Held.Present(&p.base)
 private fn Empty(self:&Receiver) -> n:word
   return self.base
@@ -146,6 +147,7 @@ fn caller(n:word) -> x y z:word
       return Maybe.Empty()? +% 3, y, 0
 """, [WORD])
         assert observe(fn, 4) == (7, 4, 0)
+        assert observe(fn, 0) == (3, 0, 0)
         self.check_framed()
 
     def test_inferred_record(self):

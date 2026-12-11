@@ -61,8 +61,12 @@ def NamedConstructor.needsInference (c : NamedConstructor) :=
 
 /-- Aliases can rename a family and reorder its parameters. The destination
     supplies arguments only for a complete match of the underlying type. -/
-private def NamedConstructor.contextArgs? (c : NamedConstructor) (calls : Callables)
-    (ty expected : String) : Option (List String) := do
+private def NamedConstructor.contextArgs? (c : NamedConstructor) (shapes : RecordShapes)
+    (calls : Callables) (ty expected : String) : Option (List String) := do
+  -- Unfolding an alias can erase a parameter unused in its body.
+  if c.needsInference then
+    if let .ok (name,args) := shapes.application (unanchored expected) then
+      if name == c.name then return args
   let target ← calls.storageType? expected
   if !c.needsInference then
     guard (calls.storageType? ty == some target)
@@ -80,7 +84,7 @@ def constructorType? (shapes : RecordShapes) (calls : Callables) (name : String)
     if let some (ty, record) := namedConstructor? shapes calls.nominals name expected then
       if let some target := expected then
         if ty != target && (record.needsInference || record.tag.isSome || record.shape.anchored) then
-          if let some args := record.contextArgs? calls ty target then
+          if let some args := record.contextArgs? shapes calls ty target then
             return (target, .named {record with args})
       return (ty, .named record)
     guard (name == ".")

@@ -958,7 +958,8 @@ fresh local's type, name the family too, as in `t := Token.Letter(n)?`.
 Append `?` to check each integer field before evaluating the next one.
 For `variant Maybe<T> = Empty | Some value:T`, `m := Maybe.Some(n)`
 infers `T` from `n`. For an empty case, write `m:Maybe<u16> := Empty()`
-or `m := Maybe.Empty<u16>()`.
+or `m := Maybe.Empty<u16>()`. A declared destination also supplies
+unused type arguments when the qualifier names the same alias.
 
 ```vive
 variant Token = End | Letter byte:u8
