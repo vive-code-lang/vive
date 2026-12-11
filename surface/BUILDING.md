@@ -384,8 +384,9 @@ The reference call returns `{"status":"ok","result":2}`. A package query
 accepts the source directory or the root `.vpkg` archive. Ask for a generic
 procedure by name, without type arguments. For the [map provider](../core/std/map.md#import-the-module),
 `./vive signature store.vpkg --entry store.payload` shows type parameter
-`T` and result `value:ref<T>@map`. Omit the module prefix in a package
-without named modules. The query also describes public logical calls and
+`T` and result `value:ref<T>@map`. For a procedure declared at package
+scope, use its plain name even if the package also has named modules.
+The query also describes public logical calls and
 [published templates](../core/design/packages.md#publish-source-templates).
 
 If the module name has dots, select the procedure with its full name.
