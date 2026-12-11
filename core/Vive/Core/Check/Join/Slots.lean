@@ -18,7 +18,7 @@ private theorem joinReads_shape (a b : SlotState) (n : Nat) :
       | p :: rest => some (.fromOrigins p rest)
     else none := by
   change (if reader a && reader b then
-    match SlotState.orderedParents n (a.parents ++ b.parents) with
+    match SlotState.orderedParents n a.parents b.parents with
     | [] => none
     | p :: rest => some (SlotState.fromOrigins p rest)
     else none) = _
