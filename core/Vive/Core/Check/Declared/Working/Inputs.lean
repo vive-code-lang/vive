@@ -17,11 +17,11 @@ private theorem staged (done : StagedResults.expand d = .ok q) :
     q = d ∨ q.args = d.args ∧ q.valueInputs = d.valueInputs ∧ Staged q := by
   cases StagedResults.origin done with
   | unchanged => exact .inl rfl
-  | staged results members _ _ =>
+  | staged =>
     refine .inr ⟨rfl,rfl,?_⟩
     intro n hit
     obtain ⟨s,mem,rfl⟩ := List.mem_map.mp hit
-    exact ⟨s,members mem,rfl,_,List.mem_append_right _ (List.mem_map_of_mem mem),rfl⟩
+    exact ⟨s,StagedResults.selected_args mem,rfl,_,List.mem_append_right _ (List.mem_map_of_mem mem),rfl⟩
 
 private theorem copies (done : copyInputs d names = .ok q) :
     (q.args = d.args ∧ q.valueInputs = d.valueInputs ∧ q.stagedResults = d.stagedResults) ∧

@@ -1,37 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ValueInputs
+import Vive.Core.StagedResults.Origin
 
 /-! Header facts shared by input admission, concrete rechecking and
     publication. Successful expansion preserves the source formals. -/
 namespace Vive.Core
 open Result
-
-namespace StagedResults
-
-inductive Origin (d : Proc) : Proc → Prop where
-  | unchanged : Origin d d
-  | staged {relocate : Nat → Nat} (results : List Slot) (members : results ⊆ d.args)
-      (checked : d.nativeLeaf = none) (ordinary : d.isMethod = false) :
-      Origin d {d with
-        body, labels := d.labels.map fun (name,pc) => (name,relocate pc)
-        stagedResults := results.map (·.name)
-        locals := d.locals ++ results.map fun s => {s with name := workingSlot s.name}}
-
-theorem origin (run : expand d = .ok q) : Origin d q := by
-  simp only [expand,pure_bind] at run
-  split at run <;> try {cases run; exact .unchanged}
-  split at run <;> try {cases run; exact .unchanged}
-  split at run <;> try contradiction
-  rename_i allowed
-  have local_ : d.nativeLeaf = none ∧ d.isMethod = false := by simpa using allowed
-  split at run <;> try contradiction
-  split at run <;> try contradiction
-  obtain ⟨state,_,run⟩ := bind_ok run
-  cases run
-  let shift := fun (pc : Nat) => state.2[pc]?.getD (state.1.size + (pc - d.body.size))
-  exact .staged (relocate := shift) _ (fun _ mem => (List.mem_filter.mp mem).1) local_.1 local_.2
-
-end StagedResults
 
 namespace ValueInputs
 

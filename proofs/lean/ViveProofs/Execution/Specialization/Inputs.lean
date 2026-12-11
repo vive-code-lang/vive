@@ -14,20 +14,16 @@ def Issuable (d : Proc) := d.floatFamily = false ∧ (d.nativeLeaf.isSome ∨ Gr
 def Batch (ds : List Proc) := ∀ d ∈ ds, Issuable d
 
 private theorem unstaged (ok : Issuable d) (run : StagedResults.expand d = .ok out) : out = d := by
-  unfold StagedResults.expand at run
-  split at run <;> try exact (Except.ok.inj run).symm
-  rename_i directive first
-  by_cases kw : directive.words == ["stage","results"]
-  case neg =>
-    simp only [kw,↓reduceIte] at run
-    exact (Except.ok.inj run).symm
-  simp only [kw,↓reduceIte,pure_bind] at run
-  rcases ok.2 with native|ordinary
-  · simp only [native,Bool.true_or,↓reduceIte,pure_bind] at run
-    contradiction
-  have words := ordinary directive (Array.mem_of_getElem? first)
-  rw [eq_of_beq kw] at words
-  simp [Ground,heads] at words
+  cases StagedResults.origin run with
+  | unchanged => rfl
+  | staged checked _ first =>
+    rcases ok.2 with native|ordinary
+    · simp [checked] at native
+    obtain ⟨row,hit,words⟩ := Option.map_eq_some'.mp first
+    change row.words = ["stage","results"] at words
+    have valid := ordinary row (Array.mem_of_getElem? hit)
+    rw [words] at valid
+    simp [Ground,heads] at valid
 
 theorem copied (ok : Issuable d) (run : copyInputs d keys = .ok out) : Issuable out := by
   obtain ⟨_,_,_,rfl⟩ := copy_origin run

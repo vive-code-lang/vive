@@ -45,7 +45,7 @@ private theorem modified (ok : claim.Holds d) (leaf : d.nativeLeaf = none) (targ
 private theorem staged (done : StagedResults.expand d = .ok r) (ok : claim.Holds d) : claim.Holds r := by
   cases StagedResults.origin done with
   | unchanged => exact ok
-  | staged _ _ leaf method => exact worker ok leaf rfl rfl rfl method
+  | staged leaf method _ => exact worker ok leaf rfl rfl rfl method
 
 private theorem copied (done : ValueInputs.copyInputs d names = .ok r) (ok : claim.Holds d) (leaf : d.nativeLeaf = none) :
     claim.Holds r := by

@@ -40,9 +40,9 @@ private theorem unchanged : Extended d d := ⟨rfl,rfl,rfl,[],by simp,free_nil�
 private theorem staged (done : StagedResults.expand d = .ok r) (clean : Free d.args) : Extended d r := by
   cases StagedResults.origin done with
   | unchanged => exact unchanged
-  | staged results members _ _ =>
+  | staged =>
     refine ⟨rfl,rfl,rfl,_,rfl,(free_map _).mpr ?_⟩
-    exact fun x h => clean x (members h)
+    exact fun x h => clean x (StagedResults.selected_args h)
 
 private theorem copied (done : ValueInputs.copyInputs d names = .ok r) (clean : Free d.args) : Extended d r := by
   obtain ⟨args,_,live,rfl⟩ := ValueInputs.copy_origin done
