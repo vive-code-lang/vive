@@ -74,10 +74,12 @@ fn copied_sample(x:f32) -> :f32
   cells[1] = next_value(x)?
   return cells[0] + cells[1] + cells[2] + cells[0]
 
-fn copied_word(x:word) -> :word
+fn copied_word(x n:word) -> :word
   let cells:word[3] = ..0
   cells[0] = x
   cells[2] = x
+  for i in ..n
+    cells[1] = cells[1] +% x
   return cells[1] +% cells[0] +% cells[0]")
   for root in ["copied_sample","copied_word"] do
     certified (← IO.ofExcept (lowerKeys aliases root)) root
