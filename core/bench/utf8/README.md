@@ -32,14 +32,14 @@ The client combines the two bytes as `0xC3A9`, the UTF-8 encoding of `é`. For t
 From a built `core/` checkout, run the [Rust, native and Reference comparison](check.py) with Rust 1.88.0 and a C compiler that has address and undefined-behavior sanitizers. Set `RUSTC` and `CC` to select the compilers.
 
 ```sh
-lake env python3 bench/utf8/check.py . "$(mktemp -d)/utf8"
+python3 bench/utf8/check.py . "$(mktemp -d)/utf8"
 ```
 
 The checker and native exporter must both refuse a client that packs a `ByteVector` into the private `Utf8String` representation. The corpus includes boundary cases added after the following study.
 
 ## Original validation and timing study
 
-The Rust 1.88 oracle and native client agreed on 1,362,076 inputs. The corpus includes every Unicode scalar, all byte pairs, invalid continuations, truncation, unaligned starts and 907,991 inputs abutting a protected page. The native client exercised 38,575 owned-string calls, including 1,636 allocation denials. The Reference interpreter agreed on 65 validation results and 490 owned-string outcomes. An external procedure that tried to pack unvalidated bytes into a string was rejected by the checker and the native exporter. The three Lean theorems establish the scalar ranges for accepted two-, three- and four-byte sequences. [Rust oracle](stock.rs) · [Native replay](native.c) · [Reference replay](Reference.lean)
+The Rust 1.88 oracle and native client agreed on 1,362,076 inputs. The corpus includes every Unicode scalar, all byte pairs, invalid continuations, truncation, unaligned starts and 907,991 inputs abutting a protected page. The native client exercised 38,575 owned-string calls, including 1,636 allocation denials. The Reference interpreter agreed on 65 validation results and 490 owned-string outcomes. An external procedure that tried to pack unvalidated bytes into a string was rejected by the checker and the native exporter. The three Lean theorems establish the scalar ranges for accepted two-, three- and four-byte sequences. [Rust oracle](stock.rs) · [Native replay](native.c) · [Reference replay](../../tests/integration/ReferenceCases.lean)
 
 With 65,536 ASCII bytes, validation used 59,451 instructions in Vive, 28,732 in Rust and 458,771 in a Clang++ client using ICU 74.2's `U8_NEXT`. For mixed UTF-8 the counts were 708,679, 704,559 and 532,499. Constructing, querying and copying out the mixed string took 893,151, 836,415 and 664,006. The Rust comparison validates the borrowed input before copying it into a new `String`. The table reports operation instruction counts for compiler `c6a2bfdc`. [All input shapes and alignments](results/instructions.tsv) · [Rust comparator](cost.rs) · [ICU comparator](cost.cpp)
 

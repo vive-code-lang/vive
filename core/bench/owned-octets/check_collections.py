@@ -7,6 +7,10 @@ import subprocess
 import sys
 
 HERE=Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[2]))
+from core.bench.host_oracle import check_history
+from core.tests.integration.reference_cases import Call
+
 
 def run(args,data=None):
     cmd=subprocess.run(list(map(str,args)),input=data,text=True,capture_output=True)
@@ -46,15 +50,19 @@ def grade(issuer,out,compiled):
         actual=run([exe],tape).splitlines();(out/(label+'.txt')).write_text('\n'.join(actual)+'\n')
         for i,(want,got) in enumerate(zip(gold,actual,strict=True)):
             assert want==got,(label,i,rows[i],want[:120],got[:120])
-    sample=0
-    with (out/'reference.tsv').open('w') as f:
-        for i,((keys,queries),line) in enumerate(zip(rows,gold,strict=True)):
-            if i%521 and not (len(keys)>100 and len(keys)<=256):continue
-            size,encoded=line.split(' ');frame=bytes.fromhex(encoded);cap=2*len(keys)+16*len(queries)+9*min(256,len(keys))
-            print(len(keys),len(queries),cap,size,*keys,*queries,*frame,file=f)
-            sample+=1
-    ref=run(['lean','--run',HERE/'Collections.lean',src,out/'reference.tsv']).strip()
-    assert ref==f'{sample} complete octet collection frames'
+    samples = []
+    for i, ((keys, queries), line) in enumerate(zip(rows, gold, strict=True)):
+        if i % 521 and not (100 < len(keys) <= 256):
+            continue
+        size, encoded = line.split(" ")
+        frame = bytes.fromhex(encoded)
+        cap = 2 * len(keys) + 16 * len(queries) + 9 * min(256, len(keys))
+        args = ("hex:" + keys.hex(), "hex:" + queries.hex(), "hex:" + "a5" * cap)
+        after = frame + b"\xa5" * (cap - int(size))
+        call = Call("collections", args, int(size), after=after, fuel=20_000_000)
+        samples.append(((len(keys), len(queries), cap, size, *keys, *queries, *frame), call))
+    count = check_history(issuer, src, out, samples)
+    ref = f"{count} complete octet collection frames"
     result=dict(source=run(['git','-C',HERE,'rev-parse','HEAD']).strip(),issuer=compiled,checked=checked,rust=version,
                 histories=len(rows),ordered_octet_pairs=65536,reference=ref,
                 controls=['hash/tree insertion acceptance','borrowed lookup including misses','full pop_first sequence','unwritten output bytes'])

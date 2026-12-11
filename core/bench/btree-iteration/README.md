@@ -1,6 +1,6 @@
 # Shared ordered iterator histories
 
-From `core/`, follow the [collection setup](../collections/README.md#check-the-operation). Run `lake env python3 bench/btree-iteration/check.py "$PWD" "$(mktemp -d)/btree-iteration"` for map traversal. Add `--projections` to exercise keys and values separately; the matching `profile.py` command measures whole lifecycles.
+From `core/`, follow the [collection setup](../collections/README.md#check-the-operation). Run `python3 bench/btree-iteration/check.py "$PWD" "$(mktemp -d)/btree-iteration"` for map traversal. Add `--projections` to exercise keys and values separately. The matching `profile.py` command measures whole lifecycles.
 
 `map.vive` and `set.vive` insert the supplied keys, open an iterator, read a prefix, and try to clone its current position. Each later command selects an iterator and a direction. The caller records the key and value, presence and exact remaining length after each command. A refused clone continues from the original position. The Rust 1.88 control uses `BTreeMap<u64, u64>` and `BTreeSet<u64>` and their stock double-ended iterators.
 

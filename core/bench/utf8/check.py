@@ -2,6 +2,9 @@
 import json,os,random,subprocess as sp,sys
 from pathlib import Path
 HERE=Path(__file__).resolve().parent;CORE=HERE.parents[1]
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls
+
 issuer,out=map(Path,sys.argv[1:]);out.mkdir()
 def run(args):
     p=sp.run(args,capture_output=True,text=True)
@@ -70,7 +73,26 @@ for name in ('scan','owned'):
 run([cc,*flags,HERE/'native.c',out/'scan.o',out/'owned.o','-o',out/'native'])
 native=run([out/'native',out/'corpus.bin',out/'oracle.bin']).strip()
 (out/'native-report.txt').write_text(native+'\n')
-reference=run(['lean','--run',HERE/'Reference.lean',source,out/'reference-cases.tsv']).strip()
+calls = []
+rows = (out / "reference-cases.tsv").read_text().splitlines()
+for line in rows:
+    code, mask, *octets = map(int, line.split())
+    raw = bytes(octets)
+    n = len(raw)
+    arg = "hex:" + raw.hex()
+    calls.append(Call("scan", (arg,), code))
+    valid = code % 8 == 0
+    attempts = int(valid and n != 0)
+    dst = b"\xa5" * (n + 2)
+    for index in dict.fromkeys((0, n // 2, n, n + 1)):
+        result = 4 * n + (2 if n == 0 else 0) + ((mask >> index) & 1)
+        for deny in (-1, 0):
+            ok = valid and (deny < 0 or not attempts)
+            after = b"\xa5" + raw + b"\xa5" if ok else dst
+            calls.append(Call("owned", (arg, "hex:" + dst.hex(), index, 1), result if ok else None,
+                              after=after, attempts=attempts, deny=deny))
+observed = check_calls(source, calls, issuer)
+reference = f"{len(rows)} Rust validation outcomes and {len(observed) - len(rows)} owned Reference outcomes"
 bad=out/'forge.vive'
 bad.write_text('import '+os.path.relpath(CORE/'std/utf8.vive',out)+"""
 proc bad in value:ByteVector text?:Utf8String ok text err value
