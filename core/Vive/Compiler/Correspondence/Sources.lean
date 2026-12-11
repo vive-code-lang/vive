@@ -185,12 +185,20 @@ private def declaredProvider (layouts : Thunk (Result Layouts)) (names : Definit
   if Selection.SameContract d q.decl then return true
   throw s!"provider declaration differs at '{q.decl.sourceName}'"
 
-def withProjection (names : Definitions) (index : Slices.Index) (q : CheckedProc)
-    (read : Proc → (String → Option String) → Result (Option Authored)) : Result (Option Authored) := do
-  let some b := index[q.decl.name]? | read q.decl (names.member q.decl)
+inductive SourceLookup where
+  | member (caller : Definitions.Caller)
+  | projected (worker : Slices.Projection)
+
+def SourceLookup.resolve (names : Definitions) : SourceLookup → String → Option String
+  | .member caller => names.member caller
+  | .projected worker => worker.resolve
+
+def withProjection (index : Slices.Index) (q : CheckedProc)
+    (read : Proc → SourceLookup → Result (Option Authored)) : Result (Option Authored) := do
+  let some b := index[q.decl.name]? | read q.decl (.member (.of q.decl))
   let some orig := b.original? | return some (.framed {
     signature := default,body := {tokens := #[]},slice? := some b,params := b.worker.params})
-  match ← read orig b.resolve with
+  match ← read orig (.projected b) with
   | some (.framed s) => return some (.framed {s with slice? := some b})
   | none => return none
   | _ => throw "expected a framed slice worker"
@@ -228,8 +236,8 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
     if Frame.providerForwarder p proc then return none
     let origin := proc.decl.origin
     let scope := files.names.getD origin {}
-    withProjection names (← children.get) proc fun target lookup => do
-      let resolve := lookup ∘ scope.symbol
+    withProjection (← children.get) proc fun target lookup => do
+      let resolve := lookup.resolve names ∘ scope.symbol
       if let some module := values[origin]? then
         let some c := (← module.get).lookup target.name | missing
         return some (.value c)
@@ -262,15 +270,44 @@ def clientCatalog (files : Source.Files) (front : Surface.Frontend) (p : Checked
 def fileSources (files : Source.Files) (p : Checked) : Sources :=
   (fileCatalog files p).retained
 
+private def packageValues (index : Surface.Package.SourceIndex) (resolve : String → Option String) :=
+  let checked : Surface.CheckedModule := {types := index.types,functions := index.functions}
+  valueSources ⟨#[],checked,index.providers,index.ownership⟩ index.layouts resolve
+
+structure PackageInput where
+  frames : List (String × Thunk FrameEntries)
+  value? : SourceLookup → String → Option Expression.Source
+
+/-- Share declarations and generated adapters only between workers with the
+    same lexical bindings. Each cache cell carries the equality to a fresh
+    read at that site. A projection uses its original resolver. -/
+def PackageInput.of (names : Definitions) (a : Package.Admitted) (index : Surface.Package.SourceIndex) : PackageInput :=
+  let frames := index.units.toList.filterMap fun file =>
+    file.framed.map fun unit => (file.disk,Thunk.mk fun _ => FrameEntries.of unit)
+  let read := fun lookup : SourceLookup => packageValues index (lookup.resolve names)
+  let cell := fun lookup => {v : ValueSources // v = read lookup}
+  let values := deferredIndex fun _ => a.product.image.members.foldl
+    (init := ({} : Std.DHashMap Definitions.Caller fun site => Thunk (cell (.member site)))) fun table member =>
+      let site := Definitions.Caller.of member.signature
+      if table.contains site then table else
+        table.insert site (Thunk.mk fun _ => ⟨read (.member site),rfl⟩)
+  let find : (lookup : SourceLookup) → cell lookup := fun
+    | .member site => match values.get.get? site with
+      | some entry => entry.get
+      | none => ⟨read (.member site),rfl⟩
+    | .projected p => ⟨read (.projected p),rfl⟩
+  ⟨frames,fun lookup name => (find lookup).val.lookup name⟩
+
 structure PackageSources where
   admitted : Package.Admitted
   children : Thunk (Result Slices.Index)
   documents : Std.HashMap String (Thunk LogicalSource.Document)
-  frames : List (String × Thunk FrameEntries)
+  input? : Option PackageInput
 
-def packageSource (layouts : Thunk (Result Layouts)) (unit : PackageSources) (q : CheckedProc)
-    (target : Proc) (resolve : String → Option String) : Result (Option Authored) := do
+def packageSource (names : Definitions) (layouts : Thunk (Result Layouts)) (unit : PackageSources) (q : CheckedProc)
+    (target : Proc) (lookup : SourceLookup) : Result (Option Authored) := do
   let a := unit.admitted
+  let resolve := lookup.resolve names
   let inModule := fun (ctx : Surface.Package.Names) name => do
     let target ← (ctx.resolve ((Surface.Site.atPosition 0 0).token name)).toOption
     resolve target.text
@@ -279,11 +316,9 @@ def packageSource (layouts : Thunk (Result Layouts)) (unit : PackageSources) (q 
     let lookup := doc.snapshot.owner?.elim resolve inModule
     return ← directSource doc target (lookup ∘ doc.snapshot.names.symbol)
   let env := a.sources.lexical.getD q.decl.origin {}
-  let some index := a.sources.index? | return none
-  let checked : Surface.CheckedModule := {types := index.types,functions := index.functions}
-  let values := valueSources ⟨#[],checked,index.providers,index.ownership⟩ index.layouts resolve
-  if let some c := values.lookup target.name then return some (.value c)
-  unit.frames.findSomeM? fun (disk,frames) => do
+  let some input := unit.input? | return none
+  if let some c := input.value? lookup target.name then return some (.value c)
+  input.frames.findSomeM? fun (disk,frames) => do
     let some info := a.sources.infos.find? (·.disk == disk) | return none
     let ctx ← info.names a.sources.scope
     if q.decl.origin != ctx.owner.package ++ "/" ++ disk then return none
@@ -297,12 +332,10 @@ private def packageSlices (a : Package.Admitted) : Result Slices.Index := do
   let (decls,_) ← Frontend.packageDeclarations a.modules imports.headers
   Slices.index decls.program (imports.members.map (·.signature)) imports.slices identity
 
-def PackageSources.of (layouts : Thunk (Result Layouts)) (a : Package.Admitted) : PackageSources :=
+def PackageSources.of (names : Definitions) (layouts : Thunk (Result Layouts)) (a : Package.Admitted) : PackageSources :=
   let docs := indexDocuments a.sources.direct.toList fun file =>
     LogicalSource.prepare layouts (a.sources.lexical.getD file {}) file
-  let frames := a.sources.index?.elim [] fun index => index.units.toList.filterMap fun file =>
-    file.framed.map fun unit => (file.disk, Thunk.mk fun _ => FrameEntries.of unit)
-  ⟨a,Thunk.mk fun _ => packageSlices a,docs,frames⟩
+  ⟨a,Thunk.mk fun _ => packageSlices a,docs,a.sources.index?.map (PackageInput.of names a)⟩
 
 def packageCatalog (sources : List Package.Admitted) (p : Checked)
     (units : List Package.Unit := sources.map (·.product.image)) : Catalog :=
@@ -312,13 +345,13 @@ def packageCatalog (sources : List Package.Admitted) (p : Checked)
   let layouts := Thunk.mk fun _ => frameLayouts p tables <|
     admitted ++ (units.flatMap (·.headers)).filter fun m =>
       !sources.any (fun a => a.modules.any (·.file == m.file))
-  let packages := sources.map (PackageSources.of layouts)
+  let packages := sources.map (PackageSources.of names layouts)
   Catalog.ofProgram p (tables := tables) fun q => do
     let some unit := packages.find? (fun unit =>
       unit.admitted.product.image.members.any (·.signature.name == q.decl.name)) | return none
     if ← declaredProvider layouts names p q then return none
     if Frame.providerForwarder p q then return none
-    withProjection names (← unit.children.get) q (packageSource layouts unit q)
+    withProjection (← unit.children.get) q (packageSource names layouts unit q)
 
 def packageSources (sources : List Package.Admitted) (p : Checked)
     (units : List Package.Unit := sources.map (·.product.image)) : Sources :=

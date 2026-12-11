@@ -22,7 +22,7 @@ def PackageEntry (read : SnapshotReader) (a : Admitted) (file proc : String) (s 
 abbrev PackageBody := PackageEntry FromText
 abbrev PackageFrame := PackageEntry Payload
 
-private theorem package_read (ok : packageSource schemas (PackageSources.of schemas a) q proc resolve = .ok (some (.framed worker)))
+private theorem package_read (ok : packageSource names schemas (PackageSources.of names schemas a) q proc resolve = .ok (some (.framed worker)))
     (same : bare worker = bare s) : PackageFrame a q.decl.origin proc.name s := by
   unfold packageSource at ok
   dsimp only at ok
@@ -35,14 +35,15 @@ private theorem package_read (ok : packageSource schemas (PackageSources.of sche
     exact .inl ⟨source,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp mem,payload read same⟩
   · obtain ⟨_,_,ok⟩ := bind_ok ok
     split at ok
-    · rename_i index found
+    · rename_i input prepared
+      change a.sources.index?.map (PackageInput.of names a) = some input at prepared
+      obtain ⟨index,found,rfl⟩ := Option.map_eq_some.mp prepared
       split at ok
       · cases ok
       obtain ⟨_,_,ok⟩ := bind_ok ok
       obtain ⟨⟨disk,frames⟩,picked,got⟩ := (search _ _).mp ok
       have listed := picked.member
-      change a.sources.index? = some index at found
-      simp only [PackageSources.of,found,Option.elim_some,List.mem_filterMap] at listed
+      simp only [PackageInput.of,List.mem_filterMap] at listed
       obtain ⟨input,mem,match_⟩ := listed
       obtain ⟨unit,prepared,pair⟩ := Option.map_eq_some.mp match_
       cases pair

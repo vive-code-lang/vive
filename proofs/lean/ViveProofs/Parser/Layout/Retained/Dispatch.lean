@@ -94,10 +94,10 @@ theorem Synthetic.physical (h : Synthetic s) : s.body.logical = none := by
   obtain ⟨_,_,rfl⟩ := h
   rfl
 
-theorem projection_origin {fetch : Vive.Core.Proc → (String → Option String) → Result (Option Authored)}
-    (ok : withProjection names index q fetch = .ok (some (.framed s))) :
-    Synthetic s ∨ ∃ proc resolve worker, Requested q.decl.name s proc.name ∧ bare worker = bare s ∧
-      fetch proc resolve = .ok (some (.framed worker)) := by
+theorem projection_origin {fetch : Vive.Core.Proc → SourceLookup → Result (Option Authored)}
+    (ok : withProjection index q fetch = .ok (some (.framed s))) :
+    Synthetic s ∨ ∃ proc lookup worker, Requested q.decl.name s proc.name ∧ bare worker = bare s ∧
+      fetch proc lookup = .ok (some (.framed worker)) := by
   unfold withProjection at ok
   split at ok
   · rename_i b has
