@@ -1,3 +1,4 @@
+import Vive.Core.Check
 import Vive.Core.TypeLabel
 import Vive.Core.KeyProcedures
 import Vive.Core.KeyLower.Clone
@@ -56,5 +57,10 @@ def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
   let renamed := Std.HashSet.ofList (named.filterMap fun (inst, symbol) =>
     if excluded.contains inst.name then some symbol else none)
   return ⟨{records := p.records, procs := linked ++ derived}, named, privateNames, renamed, keyName⟩
+
+/-- Concrete instances retain the certified bounds of the checked bodies from
+    which their instructions were rebuilt. User input cannot construct an image. -/
+def ConcreteImage.recheck (image : ConcreteImage) : Result Checked :=
+  Admission.checkBindings image.program true (fun unit _ _ => unit.checked) (excludedFaults := image.excludedFaults)
 
 end Vive.Core.KeyLower
