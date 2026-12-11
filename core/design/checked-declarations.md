@@ -756,6 +756,14 @@ Closing an endpoint needs no I/O decision. `launchProfiles` counts the
 resulting representatives. Each stands for every launch with the same
 answers along that execution.
 
+The label and effect comparisons share a [decision tree](../Vive/Compiler/Service/Answers.lean)
+for the stock Reference order. The tree records each launch decision
+and the public response at each leaf. All native targets use the
+same tree. A check that already knows a decision
+visits only the matching branch. The [ordinary process status](../Vive/Compiler/Service/Worker/Status.lean)
+comes from the same observed report. Faults and pending workers remain
+distinct in both modes.
+
 The allocation flag and the optional `--deny BANK EPOCH` pair stay fixed
 across all workers. With `--allocation-fails`, every bank is refused, so
 changing the denial key creates no extra profiles. The [service tests](../../proofs/lean/checks/ServiceOrders.lean)
