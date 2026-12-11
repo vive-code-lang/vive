@@ -166,10 +166,11 @@ def typeFor : Expr → Read String
     let some (_,ty) := (← read).calls.window? (← typeFor x) (e matches .unary ..)
       | throw "expected a contiguous sequence"
     return ty
-  | .unary op arg => do
+  | e@(.unary op arg) => do
     if op.text == "edit" then
       if let some (_,ty) ← byteProjection? arg then return (Core.Ty.bytesOf true ty.packedFormat?).spelling
     if op.text == "&" then return ← borrowType arg
+    if Surface.Frame.negativeAtom e && (← read).source.body.logical.isSome then return "i64"
     if op.text == "move" then
       let (root, fields) ← address arg
       return (← typeOf (".".intercalate (root :: fields))).getD "word"

@@ -495,9 +495,10 @@ two literals in a known integer type. A generic call can infer that type
 from another argument or the result. Both literals must fit.
 
 If `sample` is an `i16`, `pick := if enabled then sample else -1`
-infers `i16`. With a floating arm, a decimal literal takes that arm's
-precision. Only the selected arm runs. Integer arms with nonnegative
-domains still select a `word` unless you supply a destination type.
+infers `i16`. With two integer literals, `step := if enabled then -7 else 2`
+infers `i64` because one value is negative. Integer arms with nonnegative
+domains infer `word` unless you supply a destination type. A decimal
+literal takes the precision of a floating arm. Only the selected arm runs.
 
 A call inside a loop can introduce a scalar local in its result position.
 Here each visit to `read_small` starts with a vacant `part`. On refusal
@@ -2758,6 +2759,10 @@ and the literal have the same ordering as their full word values,
 so the compiler can test them directly. A type whose range includes
 negative numbers keeps its signed comparison.
 
+Without a receiving type, `delta := -4` and `low := i64.min` bind an
+`i64`. A negative integer literal also makes a comparison such as
+`-1 < 0` signed. For an all-ones word mask, use `word.max`.
+
 Vive evaluates inputs in order. In `digits(state, word(x))`, the
 conversion cannot change `state`. In `digits(state, word(Tick(edit state)))`,
 the first input keeps its original value because `Tick` can change it.
@@ -2833,8 +2838,8 @@ exponent with `sample.bits[23,8]` and its fraction with
 `sample.bits[..23]`. The same selectors work on integers and
 words. On a word, `x.bits` reads `x` itself. Each selector returns a
 word. Use a constant width from 0 through 64.
-To read the bits of a numeric limit, first give the limit a type.
-For example, `i64(i64.min).bits` is `0x8000000000000000`.
+You can read the bits of a numeric limit directly.
+For example, `i64.min.bits` is `0x8000000000000000`.
 [Bit positions and shift checks](spec/SPEC.md#select-bits-of-a-scalar)
 
 Select a range first when the **whole record** must fit.

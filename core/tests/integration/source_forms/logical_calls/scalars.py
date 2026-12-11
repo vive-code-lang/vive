@@ -30,6 +30,29 @@ fn caller(flag:word) -> wide small ok:word
         assert observe(fn, 0, 1 << 40, 0) == (256, WORD(-2).value, 0x80000000)
         self.check_framed()
 
+    def test_negative_literals(self):
+        fn = self.export("""fn caller(flag:word) -> low shifted sign:word
+  floor := i64.min
+  step := if flag then -7 else 2
+  shift := min(0, -4)
+  return floor.bits, (step - shift).bits, -1 < 0
+""", [WORD])
+        assert observe(fn, 0) == (1 << 63, 6, 1)
+        assert observe(fn, 1) == (1 << 63, WORD(-3).value, 1)
+        self.check_framed()
+
+    def test_negative_literal_domains(self):
+        fn = self.export("""private fn mask [wrapping] -> value:word
+  value = -1 + -1
+fn caller(x:i8) -> total high bits:word
+  let sum:range<-9,-2> = -1 + -1
+  digit := if x < 0 then -7 else x
+  return i64(sum).bits, digit.high, mask()?
+""", [c.c_int8])
+        assert observe(fn, -1) == (WORD(-2).value, 15, WORD(-2).value)
+        assert observe(fn, 48) == (WORD(-2).value, 3, WORD(-2).value)
+        self.check_framed()
+
     def test_extremum_order(self):
         fn = self.export("""defaults word wrapping
 private fn max(edit trace:mutview<word>, id x) =>

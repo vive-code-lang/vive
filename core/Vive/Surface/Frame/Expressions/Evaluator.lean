@@ -64,13 +64,20 @@ def Evaluator.intOperand (eval : Evaluator) (e other : Expr) (dest : Option Stri
     let peer ← bindingType other
     if let some peer := (← get).shapes.floatName? peer then
       return ← eval.value e (some (← freshSlot (ty.getD peer)))
-  if let .unary sign (.literal _ n) := e then
-    if sign.text == "-" && ((← dest.mapM integerType?).join.isSome || (← isFixedInteger (← bindingHint true other))) then
+  if let some n := negatedInteger? e then
+    if (← dest.mapM integerType?).join.isSome ||
+        (!integerAtom other && (← isFixedInteger (← bindingHint true other))) then
       return "-" ++ toString n
+    return ← eval.wordInput e
   eval.word e
 
 def Evaluator.pair (eval : Evaluator) (lhs rhs : Expr) (dest : Option String := none) (compared := false)
     (mixed := false) : Compile (String × String) := Observe.group do
+  -- Comparisons take their integer domain from an operand. A typed
+  -- arithmetic destination can supply it without storing either literal.
+  if (compared || dest.isNone) && signedLiterals lhs rhs && (← get).logical.isSome then
+    let first ← eval.value lhs (some (← freshSlot "i64"))
+    return (first, ← eval.intOperand rhs lhs (some first))
   let input := fun (e other : Expr) => do
     if compared then
       if ← (← get).shapes.wordTest bindingType e other then return ← eval.wordInput e

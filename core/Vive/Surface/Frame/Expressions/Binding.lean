@@ -276,6 +276,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
         return "ref<" ++ unanchored (← bindingType arg) ++ ">"
       if let some path ← borrowedPath? op arg then return "ref<" ++ path.ty ++ ">"
       return ← (← resolvePlace op arg).borrowType op
+    if negativeAtom e && (← get).logical.isSome then return "i64"
     if op.text == "move" then return (← transfer op arg).2.2
     if op.text == "~" then return ← bindingHint true arg
     if op.text == "-" || (projecting && op.text == "edit") then return ← bindingType arg
