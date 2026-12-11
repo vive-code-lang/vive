@@ -128,15 +128,68 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       idx := {idx with fields := idx.fields.insert name fields}
   return idx
 
-def Index.headers (idx : Index) (docs : Std.HashMap String Document)
-    (sigs : Array Surface.Driver.SignatureInfo) := Id.run do
+/-- Read an authored header before namespace and static expansion. The
+    compiler's template reader keeps interpolated names as one word. -/
+def Document.frameName (doc : Document) (target : String) (call : Surface.Frame.Callable) : String := Id.run do
+  let row := doc.row call.origin.number
+  let row := if row[0]?.any (·.text == "pub") then row.extract 1 row.size else row
+  let row := if Source.Headers.assemblyPrefix row then row.eraseIdx! 1 else Surface.Frame.Logical.explicitHeader row
+  if row[0]?.any (·.text == "extern") then
+    let words := Surface.Frame.rowTemplate row
+    -- Provider modifiers are optional. Their reader expects a concrete
+    -- identifier immediately after the last modifier.
+    let modes := words.map fun t => if t.text.contains '{' then {t with text := target} else t
+    let i := if words[1]?.any (·.text == "c") then (Surface.Frame.Logical.providerMode modes).1 else 2
+    if let some t := words[i]? then return t.text
+  let i := Surface.Frame.Logical.nameIndex row
+  if row[i-1]?.any (fun t => t.text == "fn" || t.text == "ambient") && row[i]?.any (·.column ≥ call.origin.column) then
+    let (stop,t) := Surface.Frame.Template.entry row i
+    unless row[stop]?.any (·.text == ".") do return t.text
+  return (call.frame.member.map (·.name)).getD target
+
+def Document.frameSymbol (doc : Document) (name : String) (ts : Token × Token)
+    (sig : Surface.Driver.SignatureInfo) : Symbol :=
+  {doc.symbolAt name ts .function "" with target := sig.name}.signature sig
+
+def Index.headers (idx : Index) (docs : Std.HashMap String Document) : Index := Id.run do
   let mut idx := idx
-  for s in sigs do
-    let some doc := docs[s.file]? | continue
-    let point := (Surface.Site.atPosition s.line s.column).token ""
-    let ts := (doc.findProcedure s.name s.line s.column).getD (point,point)
-    idx := idx.add s.name ((doc.symbolAt s.name ts .function "").signature s)
+  for (target,c) in idx.calls.toList do
+    let some doc := docs[c.origin.file.getD "<source>"]? | continue
+    let sig := Surface.Driver.frameSignatureInfo idx.calls target c
+    let name := doc.frameName target c
+    let point := (Surface.Site.atPosition sig.line sig.column).token ""
+    let ts := (doc.findProcedure name sig.line sig.column).getD (point,point)
+    idx := idx.add target (doc.frameSymbol name ts sig)
   return idx
+
+/-- Retain only changes of procedure namespace. A bare directive closes the
+    preceding one, while a type namespace leaves procedure names alone. -/
+private def Document.namespaces (doc : Document) : Array (Nat × String) :=
+  doc.rows.filterMap fun row => do
+    let t ← row[0]?
+    guard (t.text == "namespace")
+    let cursor : Source.Rows.Cursor := ⟨doc.map.positions[t.line-1]!.byteIdx,t.line-1⟩
+    let slice := (cursor.row doc.map.source).slice
+    guard (Source.Bodies.isNamespace slice)
+    let qualifier ← (Source.Bodies.namespacePrefix doc.path t.line slice).toOption
+    return (t.line,qualifier)
+
+/-- Namespace shorthands are lexical bindings. Like the compiler, offer
+    only names visible through this file's own declarations and imports. -/
+private def Index.namespaceAliases (idx : Index) : Array Binding := Id.run do
+  let mut aliases := #[]
+  let mut stop : Position := ⟨idx.doc.rows.size,0⟩
+  for (line,qualifier) in idx.doc.namespaces.reverse do
+    let start : Position := ⟨line-1,0⟩
+    unless qualifier.isEmpty do
+      for (key,s) in idx.globals do
+        let some suffix := key.dropPrefix? qualifier | continue
+        unless s.kind == .function && idx.calls.lexical key do continue
+        let name := suffix.toString
+        if name.startsWith qualifier then continue
+        aliases := aliases.push ⟨{s with name,target := key},⟨start,stop⟩⟩
+    stop := start
+  return aliases
 
 def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do
   let doc := index.doc
@@ -144,13 +197,14 @@ def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do
     let s ← index.globals[p.sourceName]?
     guard (s.location.any (·.uri == doc.uri))
     return (p,s)
-  let mut idx := index
-  let mut stop := doc.map.utf8PosToLspPos doc.map.source.endPos
+  let mut idx := {index with locals := index.namespaceAliases ++ index.locals}
+  let eof := doc.map.utf8PosToLspPos doc.map.source.endPos
+  let mut bounds : Range := ⟨eof,eof⟩
   for (p,s) in own.mergeSort (fun a b => b.2.range.start < a.2.range.start) do
-    let bounds := {s.range with «end» := stop}
+    -- Instances of one generated declaration share the whole body.
+    bounds := if s.range.start == bounds.start then bounds else ⟨s.range.start,bounds.start⟩
     unless idx.bodies.contains p.sourceName do
       idx := (idx.add p.sourceName {s with range := bounds}).frameSlots p bounds
-    stop := s.range.start
   return idx
 
 def physical (doc : Document) (files : Std.HashMap String String)
@@ -164,8 +218,7 @@ def physical (doc : Document) (files : Std.HashMap String String)
     (path,if path == doc.path then doc else Document.parse path src))
   let idx : Index := {doc, files := Std.HashMap.ofList (input.sourcePaths.toList.map fun path => (path,path))}
   let calls ← IO.ofExcept (input.callScope doc.path)
-  let infos := calls.toList.toArray.map fun (name,c) => Surface.Driver.frameSignatureInfo calls name c
-  let idx := {idx with calls}.headers docs infos
+  let idx := {idx with calls}.headers docs
   let idx := values.elim idx idx.frameValues
   let units ← match input.modules with
     | .error e => return {idx with error := some e}
