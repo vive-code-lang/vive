@@ -101,6 +101,11 @@ that backs it.
 | Live owner returned on both exits | `&mut self`. The wrapper writes the owner back in place on success and refusal. |
 | Live owner consumed on at least one exit | `self`. An exit that retains the receiver returns it in the tuple. |
 
+In `item?:HostValue`, `?` marks an empty slot on entry. At the end of a
+`call`, `?` returns through the enclosing procedure’s `err` exit if the
+callee refuses. The Pair routines use `else` where they must repack the
+container before returning.
+
 Read `ok` and `err` in the declaration separately. For `queue_push`, `ok queue
 err queue item` gives `Call::Success(())` or `Call::Refused((item,))` and
 leaves the caller holding the queue. For [pair_fill](../../examples/host_owned/pair.vive),
