@@ -60,6 +60,8 @@ The source interpretation uses the frontend’s [lexical expansion](../../core/V
 
 For direct physical procedures, the C0 reader locates the header and body rows in the original text and recovers the worker from the actual declaration pass. Its grammar theorem carries the required row and parameter conditions. [Original rows](ViveProofs/CoreSyntax/StorageOp/Original/Reader.lean)
 
+Given a record table and slot scope, [`Resolver.resolve_iff`](ViveProofs/CoreSyntax/StorageOp/Resolver/Complete.lean) proves that the compiler returns an operation exactly when the operand rules assign that operation to the input words. [`Resolver.line_iff`](ViveProofs/CoreSyntax/StorageOp/Resolver/Line.lean) extends the result to a whole instruction, including control flow, prepared calls, layout queries and literal tables.
+
 `ViveProofs.Typing.Producer.Images.files Templates.supplied` proves that every worker retained by `specializeRoots` after a successful `Compiler.fromFiles` has a valid typing signature and an empty type parameter list. This holds for any configuration. For linked package members, `Images.specialized_monomorphic` also establishes concrete headers. `Images.certifyCompiler` independently checks that capturing the embedded key templates preserves the parsed library. [Signature proof](ViveProofs/Typing/Producer/Images.lean) · [Template capture](ViveProofs/Typing/Producer/Templates.lean) · [Executable check](checks/StructuralKeys.lean)
 
 ## Prove a property of an entry
@@ -114,6 +116,11 @@ For a fixed input and allocator policy, the [public schedule certificate](VivePr
 
 - [Static independence](ViveProofs/Concurrency/Interference.lean) also fixes the final memory, slots and elapsed turns. A [frame-local arm](ViveProofs/Concurrency/Interference/Full.lean) fixes grant and bank identities too. A [three-window client](checks/ScheduleConfluence.lean) finishes in 126 turns under every order. [Imported workers](checks/HostConfluence.lean) exercise post-join faults and partial writes.
 - For an entry with no live inputs, a [policy decision tree](ViveProofs/HostEntry/Decisions.lean) can establish agreement even when internal outcomes differ. In the [destination contest](checks/DestinationConfluence.lean), opposite priorities select different winners. One order finishes in 28 turns and the other in 29. Both publish the same report.
+
+The [policy reader](ViveProofs/Concurrency/Decisions/Question.lean) follows
+only answers consistent with earlier allocations and dispatch admission.
+Its representative uses the largest admitted total as the capacity. A refusal
+at or below that total requires the policy’s single denied attempt.
 
 For replayable, certified independent workers with no native leaves, the [serial bridge](ViveProofs/Concurrency/Serial.lean) realizes a serial result within the original fuel. A return after $n$ scheduled turns takes at most $\lfloor(5n-1)/4\rfloor$ instructions in serial execution.
 

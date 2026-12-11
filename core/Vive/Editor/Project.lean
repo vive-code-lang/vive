@@ -279,8 +279,8 @@ def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps
   for dep in all do
     names := ⟨names.symbols.insertMany dep.symbols,names.origins.insertMany dep.origins⟩
     idx := {idx with files := idx.files.insertMany (dep.docs.map fun _ d => d.path)}
-    for member in dep.unit.members do
-      let p := member.signature
+    -- A public child header is published separately from its private workers.
+    for p in dep.unit.slices.map (·.source) ++ dep.unit.members.map (·.signature) do
       if p.isPrivate then
         let name := short p.sourceName
         unless p.grants ⟨file,some file⟩ && (calls.find? name).any (·.modulePath == some p.origin) do continue
@@ -295,7 +295,7 @@ def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps
   let procs := img.unit.members.filterMap fun m => do
     let body ← m.body
     let p := body.decl
-    guard (ownsProcedure doc img p && p.sourceSlots.isEmpty)
+    guard (ownsProcedure doc img p && (p.sourceSlots.isEmpty || !p.childWindows.isEmpty))
     return {p with sourceName := short p.sourceName}
   return idx.frames procs
 

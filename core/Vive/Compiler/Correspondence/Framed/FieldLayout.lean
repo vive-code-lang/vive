@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.FieldLookup.Proof
 import Vive.Core.FieldProjection
 import Vive.Core.Result
 
@@ -18,7 +19,7 @@ theorem Declared.lookup (member : Declared rs origin ty key i next) :
     FieldProjection.field rs origin ty key = .ok (i,next) := by
   obtain ⟨tag,args,r,field,rfl,found,plain,local_,open_,position,at_,_,rfl⟩ := member
   obtain ⟨bound,eq⟩ := List.getElem?_eq_some_iff.mp at_
-  simp [FieldProjection.field,found,plain,local_,open_,position,bound,eq]; rfl
+  simp [FieldProjection.field,found,plain,local_,open_,Record.fieldType?_eq,position,bound,eq]; rfl
 
 theorem Declared.of_lookup (found : FieldProjection.field rs origin ty key = .ok (i,next)) :
     Declared rs origin ty key i next := by
@@ -34,10 +35,10 @@ theorem Declared.of_lookup (found : FieldProjection.field rs origin ty key = .ok
       by_cases visible : r.canReadFieldAt origin key = true
       case neg => simp [plain,host,visible] at found; contradiction
       cases index : (r.fieldsAt args).findIdx? (·.name == key) with
-      | none => simp [plain,host,visible,index] at found
+      | none => simp [plain,host,visible,Record.fieldType?_eq,index] at found
       | some j =>
         obtain ⟨bound,name,_⟩ := List.findIdx?_eq_some_iff_getElem.mp index
-        simp [plain,host,visible,index,bound] at found
+        simp [plain,host,visible,Record.fieldType?_eq,index,bound] at found
         cases found
         exact ⟨tag,args,r,_,rfl,hit,plain,host,visible,index,List.getElem?_eq_getElem bound,by simpa using name,rfl⟩
     · contradiction

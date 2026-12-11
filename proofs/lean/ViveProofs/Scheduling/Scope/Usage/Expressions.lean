@@ -17,7 +17,6 @@ private theorem call_checks (t : Token) (xs : Array Expr)
   rw [call_paths,expressionCore]
   exact generate_checks value pick
 
-set_option maxHeartbeats 500000 in
 private theorem readers :
     (∀ e ctx, Checks (ofExpr e) (Elaboration.expression e ctx)) ∧
     (∀ e ctx, Checks (ofExpr e) (expressionCore e ctx)) ∧

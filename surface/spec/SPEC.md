@@ -419,6 +419,8 @@ refusal. Self-writes and mutation followed by restoration require `edit` under
 the existing conservative certificate. Unknown or unproved effects do not gain
 readonly permission. A `val` input retains its independent local-copy rule.
 A physical `proc` requests the same check with `read` in a typed input group.
+When a method promises a read, each implementation must declare that
+position readonly and pass the check after substitution.
 An explicit `edit` binds a retained input for in-place updates. Unmarked
 physical places keep their existing write-back rules.
 
@@ -7970,6 +7972,14 @@ mode mismatch identifies the formal and the required argument form.
 **S-TOOL-001 - Exact integers in Surface tools.** Surface encodes an integer according to its mathematical value so a JSON consumer using binary64 can recover every bit. Use the same encoding in the `--inputs` array and when reading a `run` result.
 
 When a file mixes value functions and framed procedures, a public value function selected by `--entry` keeps its declared input and result types. Its typed `run` reports `value` on success and `status: "trap"` on refusal. Scalar `build` and `emit-core` bind the same typed inputs. A positional Core call or a selected framed procedure retains its physical exits.
+
+For an `f32` or `f64` procedure input, supply a decimal or `bits:WORD`.
+In a JSON array, use a string for an exact bit pattern or negative zero.
+The procedure reports floating results as unsigned integer bit patterns.
+To read all 64 bits, use a JSON reader that preserves large integers.
+[Core host contract](../../core/spec/SPEC.md#vc-013)
+
+The following encoding applies to Surface value functions.
 
 | Value | JSON representation | Example |
 | --- | --- | --- |

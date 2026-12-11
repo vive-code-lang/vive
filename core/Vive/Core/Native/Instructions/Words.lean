@@ -99,8 +99,7 @@ private def Emitter.maskedRotate (e : Emitter) (first : Nat) (x n : Arg)
 
 def Emitter.invariantRegister (e : Emitter) (pc : Nat) (arg : Arg) : Bool := Id.run do
   let .reg i := arg | return false
-  let info := e.loops.info
-  let some loop := info.directOwners[pc]?.bind (info.regions[·]?) | return false
+  let some loop := e.loops.info.owner? pc | return false
   return (e.proc.graph.valueAt? pc i).any (Loops.invariant loop)
 
 /-- Saturate a wide comparison limit at the lane maximum. The left lane
@@ -243,7 +242,7 @@ def Emitter.wordComparison (e : Emitter) (pc : Nat) (edges : Edges) (f : Cmp) (x
       let mask := LiteralBranches.mask choice.onTrue.value choice.onFalse.value
       return e.place choice.onTrue.dst ++ " = " ++ e.arg (.lit choice.onFalse.value) ++
         " ^ ((UINT64_C(0) - (uint64_t)(" ++ test ++ ")) & " ++ e.arg (.lit mask) ++ "); " ++ go choice.onTrue.finish
-  if e.loopLowering && !e.loops.info.regions.isEmpty && e.loops.info.directOwners[pc]! < e.loops.info.regions.size then
+  if e.loopLowering && (e.loops.info.owner? pc).isSome then
     if let some m := e.masks.get[pc]?.join then
       unless e.discardedDivResults.contains m.dst do
         return Statement.target Target.speed (e.maskAssignment m ++ " " ++ go m.finish) (edges.branch test)

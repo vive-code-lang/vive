@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.ExitMasks
 import Vive.C.Statement.Render
 import Vive.Core.BufferRepeat
 import Vive.Core.Native.BoundWorker
@@ -159,10 +160,10 @@ def Emitter.residentBody? (e : Emitter) (prototype : String) :
   let arguments := actual 0 cell :: edit.stateArgs.zipIdx.map (fun (i,j) => actual (j+1) (e.place i))
   let (suffix,arguments) := if e.bound.forwarding?.isSome then ("_bound","bound" :: arguments) else ("",arguments)
   let call := e.toModule.symbol edit.target ++ suffix ++ "(" ++ String.intercalate ", " arguments ++ ")"
-  let kept := e.proc.decl.exitNames false
-  let cleanup := edit.stateArgs.reverse.filterMap fun i =>
-    let s := e.slots[i]!
-    if s.live && !kept.contains s.name then some (e.disposeValue s.ty (e.place i)) else none
+  let cleanup := e.proc.decl.withExitMask false edit.stateArgs.length fun kept =>
+    edit.stateArgs.reverse.filterMap fun i =>
+      let s := e.slots[i]!
+      if s.live && !kept s.name then some (e.disposeValue s.ty (e.place i)) else none
   let refusal := if cleanup.isEmpty then "return false;" else
     "{ " ++ String.intercalate " " cleanup ++ " return false; }"
   let intro := prototype ++ " {\n  if (" ++ invalid ++ ") " ++ refusal ++ "\n  "

@@ -21,7 +21,7 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range) : Index :=
       if contains bounds (doc.start t) && !first.contains t.text then first := first.insert t.text t
   let labels := Surface.Frame.inputLabels ((index.calls.find? p.sourceName).bind (·.frame.logical))
   let mut idx := index
-  for s in p.slots do
+  for s in Core.ExclusiveSlices.namedChildren p ++ p.slots do
     let name := Surface.Frame.inputLabel labels s.name
     -- A splice declares each of its places at the qualifier.
     let key := if name == s.name then name else name.takeWhile (· != '.')

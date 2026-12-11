@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Json
+import Vive.Identifier
 
 /-! Restore the published fields of a saved declaration. Concrete program
     admission still checks the linked bodies and their permissions. -/
@@ -109,7 +110,7 @@ private def readMember (j : Json) : Except String IR.InterfaceMember := do
 def Procedure.ofJson (j : Json) : Except String Procedure := do
   let rows : List Json ← field j "formals"
   let formals ← rows.mapM readFormal
-  unless (formals.map (·.name)).Nodup do throw "duplicate Core formal name"
+  unless allDistinct (formals.map (·.name)) do throw "duplicate Core formal name"
   let rawRequirements : List Json <- match optionalField j "requirements" with
     | none => pure []
     | some _ => field j "requirements"
@@ -155,7 +156,7 @@ def Nominal.ofJson (j : Json) : Except String Nominal := do
     if hostView && (!validName name || f != Json.mkObj [("name",toJson name),("ty",toJson (typeJson ty))]) then
       throw s!"malformed or unsupported host field metadata: {name}"
     pure ({name,ty} : ReadableField)
-  if hostView && !(readFields.map (·.name)).Nodup then throw "duplicate host field name"
+  if hostView && !allDistinct (readFields.map (·.name)) then throw "duplicate host field name"
   let arms ← alternatives.mapM fun a => do
     let ts : List Json ← field a "payload"
     pure (← field a "name", ← ts.mapM typeOfJson)

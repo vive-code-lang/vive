@@ -361,6 +361,8 @@ refusal. Self-writes and mutation followed by restoration require <code>edit</co
 the existing conservative certificate. Unknown or unproved effects do not gain
 readonly permission. A <code>val</code> input retains its independent local-copy rule.
 A physical <code>proc</code> requests the same check with <code>read</code> in a typed input group.
+When a method promises a read, each implementation must declare that
+position readonly and pass the check after substitution.
 An explicit <code>edit</code> binds a retained input for in-place updates. Unmarked
 physical places keep their existing write-back rules.</p>
 <p>Each source slot records its access mode. Core numbers readonly requests
@@ -7985,6 +7987,12 @@ mode mismatch identifies the formal and the required argument form.
 <p><a id="s-tool-001"></a>
 <strong>S-TOOL-001 - Exact integers in Surface tools.</strong> Surface encodes an integer according to its mathematical value so a JSON consumer using binary64 can recover every bit. Use the same encoding in the <code>--inputs</code> array and when reading a <code>run</code> result.</p>
 <p>When a file mixes value functions and framed procedures, a public value function selected by <code>--entry</code> keeps its declared input and result types. Its typed <code>run</code> reports <code>value</code> on success and <code>status: "trap"</code> on refusal. Scalar <code>build</code> and <code>emit-core</code> bind the same typed inputs. A positional Core call or a selected framed procedure retains its physical exits.</p>
+<p>For an <code>f32</code> or <code>f64</code> procedure input, supply a decimal or <code>bits:WORD</code>.
+In a JSON array, use a string for an exact bit pattern or negative zero.
+The procedure reports floating results as unsigned integer bit patterns.
+To read all 64 bits, use a JSON reader that preserves large integers.
+<a href="../../core/spec/SPEC.html#vc-013">Core host contract</a></p>
+<p>The following encoding applies to Surface value functions.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
 <tr>

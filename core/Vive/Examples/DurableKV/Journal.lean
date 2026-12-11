@@ -47,7 +47,7 @@ theorem Journal.acknowledgement {pc packet : Nat} {ack : String} {xs : List Nat}
     (input : args[packet]! = some (.byteView v)) (fits : v.length < 2^64)
     (reports : ∀ r ∈ replies, BoundedCount writer r) :
     ws = [] ∧ ∃ early committed, replies = early ++ committed ∧
-      Committed writer sync (gather s xs)[0]! v committed := by
+      Committed writer sync (gatherArgs s xs)[0]! v committed := by
   obtain ⟨descriptor,store,ticket,response,rfl,rfl,packetNe,ticketNe,prior⟩ := atAck control site
   let params := [store,packet,ticket]
   obtain ⟨i,_,_,old,early,calls,_,slots,invoke,⟨history,_⟩,found,result,frame,events⟩ := invoked.preceding prior
@@ -68,10 +68,10 @@ theorem Journal.acknowledgement {pc packet : Nat} {ack : String} {xs : List Nat}
   rw [events] at reports
   obtain ⟨same,order⟩ := j.successful found result
     (fun r inLog => reports r (List.mem_append_right _ inLog))
-    (by simp [Requires.gather]) ((gather_at old params rfl).trans body) fits
-  have retained := putBack_at old slots params (i := store) (j := 0) rfl (by simp [params,packetNe,ticketNe]) valid
+    (by simp) ((Range.gather_at old params rfl).trans body) fits
+  have retained := SlotTransfer.restored_value old slots params (i := store) (j := 0) ⟨rfl,by simp [params,packetNe,ticketNe]⟩ valid
   refine ⟨rfl,early,calls,events,?_⟩
-  rw [gather_at (i := store) (j := 0) s [store,ticket,response] rfl,frame,retained,same]
+  rw [Range.gather_at (i := store) (j := 0) s [store,ticket,response] rfl,frame,retained,same]
   exact order
 
 /-- Only actual prepared calls and replies to the recognized write
@@ -115,7 +115,7 @@ theorem Journal.scheduled {cert : Hosted.Certificate source p root} {a b : Sched
     (last : focus route u = some b) (level : b.stack.length = a.stack.length)
     (site : b.frame.proc.code[b.frame.pc]? = some (.step (.call ack ts xs ws) y n)) :
     ws = [] ∧ ∃ early committed, Transcript driver p cfg policy admit route t w host ticks u world next
-      (early ++ committed) ∧ Committed writer sync (gather b.frame.slots xs)[0]! v committed := by
+      (early ++ committed) ∧ Committed writer sync (gatherArgs b.frame.slots xs)[0]! v committed := by
   obtain ⟨valid,_⟩ := Hosted.prefixes typed answers began
   obtain ⟨same,_,log,_,recorded⟩ := Requires.scheduled valid cert.control answers start entry scope ran last level
   rw [same] at site

@@ -26,9 +26,9 @@ inductive Step (program : Checked) (names : List String) (d : Proc) (a yes no : 
   | op (computed : primitive program.records d a op = some edges) (success : Refines edges.yes yes)
       (refusal : ∀ b ∈ edges.no, Refines b no) : Step program names d a yes no op
   | call (covered : name ∈ names) (resolved : program.findProc? name = some callee)
-      (inputs : Fits program.records callee.decl (gather a xs))
+      (inputs : Fits program.records callee.decl (gatherArgs a xs))
       (preflight : ws.isEmpty = false → Refines a no)
-      (windows : Windowed program.records callee.decl ws (gather a xs))
+      (windows : Windowed program.records callee.decl ws (gatherArgs a xs))
       (aliases : Aliases program.records callee.decl a xs)
       (restore : ∀ ok : Bool, (.ret ok ∈ callee.code ∨ callee.decl.nativeLeaf.isSome) →
         Refines (resume a xs (outputs program.records callee.decl ok)) (if ok then yes else no)) :
@@ -43,7 +43,7 @@ def At (program : Checked) (names : List String) (d : Proc)
 
 def ready (program : Checked) (names : List String) (a : Facts) (arm : Parallel.Arm) : Bool :=
   decide (arm.name ∈ names) && (program.findProc? arm.name).any fun q =>
-    q.decl.nativeLeaf.isNone && decide (Fits program.records q.decl (gather a arm.slots))
+    q.decl.nativeLeaf.isNone && decide (Fits program.records q.decl (gatherArgs a arm.slots))
 
 /-- Both workers capture the frame at the gate, before either returns. -/
 def dispatchable (program : Checked) (names : List String) (q : CheckedProc)

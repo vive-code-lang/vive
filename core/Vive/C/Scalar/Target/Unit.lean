@@ -2,6 +2,7 @@
 import Vive.C.TranslationUnit
 import Vive.C.Scalar.Function
 import Vive.C.Scalar.Target.Reader
+import Vive.Source.Rows
 
 /-! Specialize the target-dependent definitions of an emitted unit.
     The declarations are available to their own helper readers.
@@ -9,8 +10,12 @@ import Vive.C.Scalar.Target.Reader
     loop hints before reading control-flow directives. -/
 namespace Vive.C.Scalar.Preprocessor
 
-def switches (text : String) :=
-  text.contains '#' && (text.splitOn "\n").any (opening · |>.isSome)
+/-- Look for a matching directive without materializing the worker's
+    lines. Each grammar receives the original indentation. -/
+def hasDirective (accept : String → Bool) (text : String) :=
+  Source.Rows.any text fun row => row.trimLeft.front == '#' && accept row.toString
+
+def switches := hasDirective (opening · |>.isSome)
 
 def select (fast : Bool) (text : String) : Option String := do
   unless switches text do return text

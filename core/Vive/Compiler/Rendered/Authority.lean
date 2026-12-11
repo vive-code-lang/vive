@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Unique
 import Vive.Compiler.Rendered.Request
 
 /-! The grant names of one selected public worker table. A preview
@@ -18,7 +19,7 @@ def storage (p : Checked) : Result (List String) :=
 /-- A symbolic obligation is attached only to reachable concrete
     procedures and their selected storage providers. -/
 def required (p : Checked) : Result (List String) :=
-  (storage p).map fun policy => (p.procs.flatMap CheckedProc.providerGrants ++ policy).eraseDups
+  (storage p).map fun policy => Analysis.unique (p.procs.flatMap CheckedProc.providerGrants ++ policy)
 
 structure Preview (r : Request) (input graph : Checked) (root : String) where
   names : List String

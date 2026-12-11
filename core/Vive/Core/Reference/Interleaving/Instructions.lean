@@ -3,7 +3,12 @@ import Vive.Core.ValueInputs
 import Vive.Core.WrittenSlots
 
 /-! Instruction bounds and the slot effects used by the scheduler. -/
-namespace Vive.Core.Reference.Interleaving.Schedule
+namespace Vive.Core.Reference.Interleaving
+
+/-- These four instruction families dispatch outside the value machine. -/
+def Hosted.special (x : Instr) := x matches .step .joinStart .. | .step .choice .. | .step (.protocol _) .. | .step (.bank _) ..
+
+namespace Schedule
 
 def bounds (size : Nat) : Instr → Bool
   | .jump to => to < size
@@ -38,4 +43,5 @@ def preserves (p : Checked) (d : Proc) (i : Nat) : Instr → Bool
 def stable (p : Checked) (q : CheckedProc) (ins : Instr) :=
   (List.range q.decl.args.length).all fun i => !descriptor q i || preserves p q.decl i ins
 
-end Vive.Core.Reference.Interleaving.Schedule
+end Schedule
+end Vive.Core.Reference.Interleaving

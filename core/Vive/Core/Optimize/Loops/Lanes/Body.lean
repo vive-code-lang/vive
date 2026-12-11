@@ -265,24 +265,23 @@ private abbrev ArmPlanner (p : CheckedProc) := Option Arm → Bool → Option (P
 /-- Resolve each arm against the same loop header. Reads and guards depend on
     the ordinal and stable inputs. A carried update needs a reduction or
     a recognized stored prefix. -/
-private def compileLap (effects : EffectPlan) (table : SlotTable p) (head : Nat) (members : Array Nat)
+private def compileLap (effects : EffectPlan) (table : SlotTable p) (region : Region)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) (cmp : Cmp) (left right : Arg) (yes no : Nat)
-    (h : p.code[head]? = some (.step (.cmp cmp left right) yes no)) (helperSelected : Bool) : Option (ArmPlanner p) := do
-  let inside := fun pc => members.binSearchContains pc (· < ·)
-  let taken := inside yes
-  guard (taken != inside no)
+    (h : p.code[region.header]? = some (.step (.cmp cmp left right) yes no)) (helperSelected : Bool) : Option (ArmPlanner p) := do
+  let head := region.header
+  let taken := region.contains yes
+  guard (taken != region.contains no)
   let first := if taken then yes else no
   let relation := cmp.edge taken
   let (counter,limit) ← prefixCursor? unitCursors relation left right <|>
     prefixCursor? unitCursors relation.flip right left
   let slots := table.val
   let ty := fun (i : Nat) => slots[i]!.ty
-  let start := Lap.enter p head slots unitCursors known members.size
+  let walk : Traversal p := {effects,table,region,first}
+  let start := walk.enter unitCursors known
   let initial := start.frame
-  let post := Thunk.mk fun _ => Helpers.lapJoins? p inside head first
   return fun arm joinStore => do
-    let (lap,decision,streams) ← start.run? effects p slots inside members.size head first arm
-      (ordinal := some counter) (post := post) (joinStore := joinStore)
+    let (lap,decision,streams) ← walk.run? start arm (ordinal := some counter) (joinStore := joinStore)
     let unchanged := fun (i : Nat) => lap.frame[i]! == initial[i]!
     let intactView := fun i => p.occupiedAt head i && (match lap.views[i]?.join with
       | some (.whole root) => root == i
@@ -333,15 +332,15 @@ private def compileLap (effects : EffectPlan) (table : SlotTable p) (head : Nat)
     if scan.isSome then guard tables.isEmpty
     return (plan,decision)
 
-private def prepareArms? (effects : EffectPlan) (table : SlotTable p) (head : Nat) (members : Array Nat)
+private def prepareArms? (effects : EffectPlan) (table : SlotTable p) (region : Region)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) (helperSelected := false) : Option (ArmPlanner p) :=
-  match h : p.code[head]? with
-  | some (.step (.cmp cmp left right) yes no) => compileLap effects table head members unitCursors known cmp left right yes no h helperSelected
+  match h : p.code[region.header]? with
+  | some (.step (.cmp cmp left right) yes no) => compileLap effects table region unitCursors known cmp left right yes no h helperSelected
   | _ => none
 
-def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
+def compile? (effects : EffectPlan) (p : CheckedProc) (region : Region)
     (unitCursors : Array Nat) (known : List (Nat × UInt64) := []) : Option (Plan p) := do
-  let plan ← prepareArms? effects p.slotTable head members unitCursors known
+  let plan ← prepareArms? effects p.slotTable region unitCursors known
   ((plan none false).map Prod.fst).filter Plan.validChoices
 
 structure Split (p : CheckedProc) where
@@ -567,10 +566,11 @@ private def pairedStores (p : CheckedProc) (members : Array Nat) : Bool := Id.ru
 
 /-- Fit each arm with the entry bounds before testing whether its stores
     and floating-point effects can commit as a group. -/
-def compileChoice? (effects : EffectPlan) (table : SlotTable p) (head : Nat) (members : Array Nat)
+def compileChoice? (effects : EffectPlan) (table : SlotTable p) (region : Region)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) (stored : StoredWord.Plan p)
     (retained : HeaderBounds) (admit : RowAdmission) (helperSelected := false) : Option (Choice p) := do
-  let prepare ← prepareArms? effects table head members unitCursors known helperSelected
+  let prepare ← prepareArms? effects table region unitCursors known helperSelected
+  let members := region.members
   let make := fun selected joinStore => do
     let (plan,condition) ← prepare selected joinStore
     let plan := plan.fitInputs table stored retained

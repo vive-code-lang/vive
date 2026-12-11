@@ -29,13 +29,13 @@ theorem Supply.opened (given : Supply l x oracle load) (initial : live x (load h
     exact j.account given.create
   rw [l.size] at eq
   cases j with
-  | denied _ => exact .inl ⟨SharedCell.reveal eq,care rfl,rfl⟩
+  | denied _ => exact .inl ⟨Dialogue.reveal eq,care rfl,rfl⟩
   | refused _ call bank =>
     obtain ⟨shares,tokens⟩ := given.refused _ _ _ _ call
-    exact .inl ⟨SharedCell.reveal eq,care rfl,Store.ext bank shares tokens⟩
+    exact .inl ⟨Dialogue.reveal eq,care rfl,Store.ext bank shares tokens⟩
   | issued ok call fresh bank =>
     obtain ⟨free,shares,tokens⟩ := given.accepted _ _ _ _ _ call
     have signal_ := congrArg Store.tokens initial.kept
-    exact .inr ⟨_,SharedCell.reveal eq,care rfl,ok,⟨fresh,free⟩,Store.ext bank shares (tokens.trans signal_.symm)⟩
+    exact .inr ⟨_,Dialogue.reveal eq,care rfl,ok,⟨fresh,free⟩,Store.ext bank shares (tokens.trans signal_.symm)⟩
 
 end Vive.Core.Reference.Library.TaskGroup.Group

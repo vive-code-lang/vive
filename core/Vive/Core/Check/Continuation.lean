@@ -29,6 +29,52 @@ def expandRefusals (d : Proc) : Proc := Id.run do
     labels := (refusalLabel, target.getD d.body.size) :: d.labels
     body := if target.isSome then body else body.push { location := first.location, content := ["return", "err"] } }
 
+namespace Continuation
+
+private abbrev beforeEdge (w : String) := w != "->" && w != "else"
+
+/-- Split a primitive row at its first explicit continuation after expanding `?`. -/
+abbrev split (words : List String) := words.span beforeEdge
+
+/-- The opcode and operands re-emitted during concrete specialization. -/
+abbrev operationWords (words : List String) := words.takeWhile beforeEdge
+
+private def fallthrough : List String → Bool
+  | [] => true
+  | w :: rest => beforeEdge w && fallthrough rest
+
+private theorem span_fallthrough (ws rev : List String) (ok : fallthrough ws) :
+    List.span.loop beforeEdge ws rev = (rev.reverse ++ ws,[]) := by
+  induction ws generalizing rev with
+  | nil => simp [List.span.loop]
+  | cons w ws ih =>
+    rw [fallthrough,Bool.and_eq_true] at ok
+    simp [List.span.loop,ok.1,ih _ ok.2]
+
+private theorem span_prefix (ws rev : List String) :
+    (List.span.loop beforeEdge ws rev).1 = rev.reverse ++ ws.takeWhile beforeEdge := by
+  induction ws generalizing rev with
+  | nil => simp [List.span.loop]
+  | cons w ws ih => cases h : beforeEdge w <;> simp [List.span.loop,ih,h]
+
+-- A fallthrough needs no copies of its operation words.
+@[inline] private def splitShared (ws : List String) :=
+  if fallthrough ws then (ws,[]) else ws.span beforeEdge
+
+@[csimp] private theorem split_eq_shared : split = splitShared := by
+  funext ws
+  unfold splitShared
+  split
+  · exact span_fallthrough ws [] (by assumption)
+  · rfl
+
+@[inline] private def sharedOperation (ws : List String) := (split ws).1
+
+@[csimp] private theorem operationWords_eq_shared : operationWords = sharedOperation :=
+  funext fun ws => (span_prefix ws []).symm
+
+end Continuation
+
 def Continuation.success? : Continuation → Option String
   | .target dest | .branch dest _ => some dest
   | _ => none

@@ -68,6 +68,8 @@ In the [B-tree library](../../core/std/btree.vive), use **Go to Definition** on 
 
 In a procedure, type `input.` on a `bytes` parameter for `len` and `stride`. A buffer offers `len` and `capacity`, including through a record field such as `box.data.`. A variant offers `tag` when its cases are visible.
 
+A mutable child offers `len`. In `fn choose(edit left right:mutslice<word>) -> count:word = right.len`, **Go to Definition** on `right` selects the second child. Hover shows `right: mutslice<word>` in a standalone file or a package.
+
 For a [named packed layout](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place), type `data.` on a `bytes<Packet>` view or `raw.Packet.` on raw bytes to see the fields. The same suggestions follow a cut such as `data[..4].` or a call such as `borrow(data)?.` with a single declared result. Keep the receiver on the same line as the dot. Hover shows the scalar type, format and byte offset for each access. Go to Definition selects the field in its layout.
 
 In a procedure with a [qualified input group](../../surface/SYNTAX.md#share-a-signature-across-procedures)
