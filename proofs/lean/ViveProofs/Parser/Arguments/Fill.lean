@@ -130,17 +130,34 @@ theorem fieldLabel_iff : Reads Parser.fieldLabel s x t ↔
     Vive.Identifier.valid (token s).text ∧ token s = x ∧ advance s = t := by
   simp [Parser.fieldLabel,reads_bind,reads_take,reads_ite,reads_pure,reads_syntaxError,and_assoc]
 
+def OperandLabel (s : Cursor) (key : Token × Token) (t : Cursor) :=
+  ∃ xs u, Vive.Identifier.valid (token s).text ∧ Fields (advance s) xs u ∧
+    (token u).text = ":" ∧ key = ({token s with text := spelling (token s).text xs},token u) ∧ t = advance u
+
+theorem OperandLabel.span (h : OperandLabel s key t) : Span s t := by
+  obtain ⟨_,_,_,fields,_,_,rfl⟩ := h
+  exact (Span.advance.trans fields.span).trans .advance
+
+theorem operandLabel_iff : Reads Parser.operandLabel s key t ↔ OperandLabel s key t := by
+  simp only [Parser.operandLabel,reads_bind,fieldLabel_iff,referenceFields_iff,reads_peek,reads_expect,
+    reads_pure,and_assoc,exists_and_left,exists_eq_left']
+  unfold OperandLabel
+  constructor
+  · rintro ⟨valid,_,_,⟨_,fields,rfl⟩,colon,rfl,_,rfl⟩
+    exact ⟨_,_,valid,fields,colon,rfl,rfl⟩
+  · rintro ⟨_,_,valid,fields,colon,rfl,rfl⟩
+    exact ⟨valid,_,_,⟨_,fields,rfl⟩,colon,rfl,(),rfl⟩
+
 def CallActual (logical : Bool) (child : ExprRule) : ExprRule := fun m s e t =>
-  if logical && (token s 1).text == ":" then
-    Vive.Identifier.valid (token s).text ∧ ∃ value, child m (advance (advance s)) value t ∧
-      e = .binary (token (advance s)) (.name (token s)) value
+  if logical && s.hasOperandLabel then
+    ∃ key u, OperandLabel s key u ∧ ∃ value, child m u value t ∧ e = .binary key.2 (.name key.1) value
   else if logical && (token s).text == ".." then Remaining s e t else child m s e t
 
 theorem argument_iff : Reads (Parser.argument mode) s e t ↔ CallActual mode ReadExpr 1 s e t := by
   rw [Parser.argument]
-  simp only [CallActual,reads_bind,reads_peekAt,and_assoc,exists_and_left,exists_eq_left']
+  simp only [CallActual,reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left']
   split
-  · simp only [reads_bind,fieldLabel_iff,reads_take,reads_pure,ReadExpr,and_assoc,exists_and_left,exists_eq_left']
+  · simp only [reads_bind,operandLabel_iff,reads_pure,ReadExpr,and_assoc,exists_and_left,exists_eq_left']
     simp only [←and_assoc,exists_eq_right',eq_comm]
   simp only [pure_bind,reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
   split

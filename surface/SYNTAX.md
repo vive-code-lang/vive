@@ -1467,8 +1467,19 @@ view and index for each cell in declaration order. In `read_at(..left)`,
 each operand comes from the member with the corresponding name, using
 the called parameter's access mode. Named overrides work here too. With
 several ranges, write `difference(..x, ..y)` to supply each complete group.
+If the remaining inputs have defaults, you can leave them out. The same
+rule applies to trailing fields in a record constructor.
 A further bare `..` can fill the remaining operands. Qualified groups
 can be nested in a signature, such as `signature Pair ..a:Cell ..b:Cell`.
+
+Use the full path when naming a member of the receiving group.
+For example, `difference(a, i, b, right.index: j)?` sets the last
+input to `j`. A caller with both groups in scope can also use
+`difference(.., right.index: j)?`. After `..y` in
+`difference(..x, ..y, right.index: j)?`, the shorter `index: j`
+selects the same slot.
+If Vive reports `no visible place 'right.index' to forward`, supply
+`right.index: j` explicitly or pass a group that provides `index`.
 A local function can use the same groups and result syntax. Inside
 `difference`, write `let read = fn(..right:Cell) => right.values[right.index]`.
 Its own `right` hides the outer group. The enclosing `left` stays available

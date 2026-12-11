@@ -146,6 +146,18 @@ def session(work):
     rate = "fn probe(x) => rate(x, fee: 5)?"
     open_file("rates", "defaults word wrapping\nfn rate(x, base fee=2) => x + base + fee\n" + rate)
     ask(36, "signatureHelp", "rates", 2, rate.index("5"))
+    qualified = "fn probe ..left:Pair ..right:Pair => score(.., right.y: 5)?"
+    frame = "  score(seed 2 3, right.y: 4, value: result, code: why)?"
+    bundle = "fn bundle ..a:Pair ..b:Pair => score(..a, ..b, y: 6, 5)?"
+    open_file("groups", "defaults word wrapping\nsignature Pair x y\n"
+              "fn score(..left:Pair, ..right:Pair, fee=3) -> value ! code\n"
+              "  if !left.x fail 9\n  return left.x + right.y + fee\n"
+              f"{qualified}\nfn propagate seed -> result\n{frame}\n{bundle}\n")
+    ask(86, "signatureHelp", "groups", 5, qualified.index("5"))
+    ask(87, "signatureHelp", "groups", 7, frame.index("why"))
+    ask(88, "signatureHelp", "groups", 8, bundle.index("6"))
+    ask(89, "signatureHelp", "groups", 8, bundle.index("5"))
+    ask(90, "signatureHelp", "groups", 7, frame.index("3"))
     open_file("owner", "private record State open in sibling.vive read count:word held:word\n")
     for n, file in [(31, "sibling"), (32, "reader")]:
         open_file(file, "imports owner\nfn size(item:&State) -> n:word\n  return item.count\n")
@@ -242,6 +254,11 @@ def session(work):
         inputs = values[id]["signatures"][0]["parameters"]
         assert len(inputs) == 3 and inputs[0]["label"].startswith("edit acc"), inputs
     assert values[36]["activeParameter"] == 2, values[36]
+    assert values[86]["activeParameter"] == 3, values[86]
+    assert values[87]["activeParameter"] == 6, values[87]
+    assert values[87]["signatures"][0]["label"].count("right.y") == 3, values[87]
+    active = [values[n]["activeParameter"] for n in (88, 89, 90)]
+    assert active == [3, 4, 2], active
     assert values[30]["contents"]["value"] == values[27]["signatures"][0]["label"]
     assert values[29]["activeParameter"] == 2 and len(values[29]["signatures"][0]["parameters"]) == 4
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]
