@@ -3586,7 +3586,7 @@ For example, `domain Delta = i16;` is equivalent to
 bounds. The new domain has its own nominal identity and uses the same
 word transport as the explicit interval.
 
-In a monomorphic value function, `T.min` and `T.max` give the inclusive
+In a value function, `T.min` and `T.max` give the inclusive
 bounds of a visible integer domain. An import can supply the type, as in
 `clock.Tick.max`. A local value at the first name takes precedence over
 the type or import, including when a record has a field named `min` or
@@ -3605,6 +3605,14 @@ pub width()->Delta { return Delta(i8.max) - i8.min; }
 
 The [record projection theorem](../../proofs/lean/ViveProofs/Inference/Bodies/Records/Term.lean)
 covers either selector when the receiver is a typed value.
+
+In a [numeric template](#s-infer-003), a bound of the type parameter
+uses the interval of each caller's exact nominal type. For example,
+`pub last[T](x:T)->Bool => x == T.max;` tests its upper bound.
+A [package scheme](#s-infer-005) may also use a fixed built-in
+integer bound if the name denotes that built-in in the defining module.
+The [substitution rule](../../proofs/lean/ViveProofs/Inference/Templates/Substitution.lean)
+preserves qualified names when the first name also spells the parameter.
 
 <a id="s-numeric-001"></a>
 

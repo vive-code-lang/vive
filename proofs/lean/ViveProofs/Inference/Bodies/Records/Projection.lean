@@ -58,7 +58,7 @@ theorem typed_receiver (read : Typed env path (world q σ) e ty ds) : endpointTy
   cases found : endpointType? q e n with
   | none => rfl
   | some t =>
-    unfold endpointType? at found
+    unfold endpointType? TypeEnv.endpoint? at found
     obtain ⟨⟨root,label⟩,head,hit⟩ := Option.bind_eq_some.mp found
     have bound := receiver_bound head read
     have live : q.locals.contains root.text := by

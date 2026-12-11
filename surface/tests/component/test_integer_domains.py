@@ -62,3 +62,16 @@ pub remaining(n:p.N)->p.N {
             program = load(path / "client.vive", source=source)
             result = request("run", **program.fields, entry="remaining", inputs=[4])
             self.assertEqual(result["observation"], {"status": "ok", "value": 5})
+
+    def test_binder_shadows_builtin_and_uses_each_callers_interval(self):
+        program = check("""module limits;
+pub domain Small = 2..7;
+pub domain Negative = -9..-2;
+pub last[Word](x:Word)->Bool => x == Word.max;
+pub small(x:Small)->Bool => last(x);
+pub negative(x:Negative)->Bool => last(x);
+""")
+        for entry, end in (("small", 7), ("negative", -2)):
+            for x in (end - 1, end):
+                result = request("run", **program.fields, entry=entry, inputs=[x])
+                self.assertEqual(result["observation"], {"status": "ok", "value": x == end})

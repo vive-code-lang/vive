@@ -70,6 +70,12 @@ integer width determines the modulus. Packed lanes still require the
 entire unsigned word range. A pinned full-word requirement implies
 `fixedWidth`.
 
+The open body can read `T.min` or `T.max`. The checker folds that
+bound when the caller supplies `T`. A fixed bound such as `u8.max`
+imposes the same requirements as the literal 255. If this module
+declares its own `u8`, the definition depends on a module type and
+cannot travel as a self-contained scheme.
+
 Pinning a [package contract](../../core/design/packages.md) lets a body change
 weaken these requirements. A stronger requirement fails even without a current
 caller. [`NumericRequirements.weakening`](../../core/Vive/Surface/Elaboration/NumericProof.lean)

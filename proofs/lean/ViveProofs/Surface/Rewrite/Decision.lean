@@ -11,7 +11,7 @@ open Vive.Surface
 structure Implements (r : NameRewrite) (p : Policy) : Prop where
   call : ∀ t u, r.call t = .ok u ↔ p.call t u
   annotation : ∀ t u, r.annotation t = .ok u ↔ p.annotation t u
-  selector : r.selector = p.selector
+  selector : ∀ x t role, r.selector x t = .ok role ↔ p.selector x t role
 
 theorem optional_iff (h : Implements r p) (x y : Option Token) :
     x.mapM r.annotation = .ok y ↔ Optional p.annotation x y := by
@@ -60,11 +60,13 @@ theorem block_iff (h : Implements r p) (xs ys : Array Stmt) :
 
 /-- Use the exact callback decisions, for properties of the tree
     that hold under every successful choice of names. -/
-def observed (r : NameRewrite) : Policy :=
-  ⟨fun t u => r.call t = .ok u, fun t u => r.annotation t = .ok u,r.selector⟩
+def observed (r : NameRewrite) : Policy where
+  call := fun t u => r.call t = .ok u
+  annotation := fun t u => r.annotation t = .ok u
+  selector := fun x t role => r.selector x t = .ok role
 
 theorem observing (r : NameRewrite) : Implements r (observed r) :=
-  ⟨fun _ _ => Iff.rfl, fun _ _ => Iff.rfl,rfl⟩
+  ⟨fun _ _ => Iff.rfl, fun _ _ => Iff.rfl, fun _ _ _ => Iff.rfl⟩
 
 theorem block (ok : xs.mapM r.stmt = .ok ys) : Block (observed r) xs ys :=
   (block_iff (observing r) xs ys).mp ok

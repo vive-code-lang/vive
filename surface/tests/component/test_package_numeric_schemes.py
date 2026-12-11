@@ -57,6 +57,23 @@ class PackageNumericSchemes(unittest.TestCase):
             result = self.invoke(root, 'run', client, '--entry', 'client.run', '--inputs', '255')
             self.assertEqual(json.loads(result.stdout), {'status': 'ok', 'result': 254})
 
+    def test_archived_bounds_preserve_type_identity(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            library = shutil.copytree(PACKET / 'library', root / 'library')
+            client = shutil.copytree(PACKET / 'client_count', root / 'client')
+            source = library / 'source.vive'
+            source.write_text('module extrema; domain u8 = 0..4; '
+                              'pub maximum[T](a b:T)->T => u8.max;')
+            refusal = self.invoke(root, 'check', library, expected=1)
+            self.assertIn('nominal type u8', refusal.stderr)
+
+            source.write_text('module extrema; pub maximum[T](a b:T)->T => T.max;')
+            self.invoke(root, 'pack', library, '--no-summaries', '-o', root / 'scheme-library.vpkg')
+            shutil.rmtree(library)
+            result = self.invoke(root, 'run', client, '--entry', 'client.run', '--inputs', '3', '5')
+            self.assertEqual(json.loads(result.stdout), {'status': 'ok', 'result': 9})
+
     def test_zero_demand_definition_survives_archive_without_optional_summaries(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

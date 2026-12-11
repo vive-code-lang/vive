@@ -180,6 +180,10 @@ integer (`i8.min`) or an imported domain (`clock.Tick.max`). A local value
 named `clock` takes precedence, so the last expression would read its
 record fields instead.
 
+A numeric helper can use its caller's interval. For example,
+`last[T](x:T)->Bool => x == T.max;` tests the upper bound of each
+requested `T`.
+
 Write `total += amount;` for `total = total + amount;`. A single numeric
 record field can also be updated. For example, `row.total -= price + fee;`
 subtracts the sum of `price` and `fee`. Use `total++;` to add one or

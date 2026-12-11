@@ -8,11 +8,11 @@ namespace Vive.Surface
 structure NameRewrite where
   call : Token → Except String Token
   annotation : Token → Except String Token
-  selector : Expr → Token → TokenRole := fun _ t => t.role
+  selector : Expr → Token → Except String TokenRole := fun _ t => pure t.role
 
 /-- Qualify a possible type without claiming the root of a value projection.
     Only the expression checker knows the local bindings at this use. -/
-def endpointRole (resolve : Token → Except String Token) (owner : Expr) (field : Token) : TokenRole := Id.run do
+def endpointRole (resolve : Token → Except String Token) (owner : Expr) (field : Token) : Except String TokenRole := do
   let some (root,label) := endpointHead? owner field | return field.role
   let t := label.elim root fun name => {root with text := root.text ++ "." ++ name.text}
   let .ok ty := resolve t | return field.role
@@ -32,7 +32,7 @@ mutual
     | .call t args => do return .call (← r.call t) (← args.mapM r.expr)
     | .unary t x => do return .unary t (← r.expr x)
     | .binary t x y => do return .binary t (← r.expr x) (← r.expr y)
-    | .field e n => do return .field (← r.expr e) {n with role := r.selector e n}
+    | .field e n => do return .field (← r.expr e) {n with role := ← r.selector e n}
     | .index x at_ i => do return .index (← r.expr x) at_ (← r.expr i)
     | .window x at_ a b => do return .window (← r.expr x) at_ (← r.expr a) (← r.expr b)
     | .propagate t x => do return .propagate t (← r.expr x)

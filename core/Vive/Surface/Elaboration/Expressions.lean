@@ -27,14 +27,8 @@ private def rootName : Expr → Option Token
   | _ => none
 
 /-- The owner of a bound is a type only if no lexical value shadows it. -/
-def endpointType? (q : Problem) (root : Expr) (selector : Token) : Option Ty := do
-  let (name,label) ← endpointHead? root selector
-  guard (!q.locals.contains name.text)
-  let ty ← match selector.role with
-    | .endpoint key => some (q.env.asType key)
-    | _ => if label.isNone then some (q.env.asType name.text) else none
-  guard ((q.env.domain ty).isSome)
-  return ty
+def endpointType? (q : Problem) (root : Expr) (selector : Token) : Option Ty :=
+  q.env.endpoint? q.locals.contains q.binder? root selector
 
 def hostPath (e : Expr) : Solve (Option {p : Host.Path // Host.SmallerIndices e p}) := do
   let q ← get

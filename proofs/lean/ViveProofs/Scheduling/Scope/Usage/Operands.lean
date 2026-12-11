@@ -27,7 +27,7 @@ theorem propagates_uses (arg : Checks (ofExpr e) (Elaboration.expression e)) :
     | usage_step
 
 private theorem endpoint_idle {root : Expr} (h : endpointType? q root key = some ty) : ofExpr root = idle := by
-  unfold endpointType? at h
+  unfold endpointType? TypeEnv.endpoint? at h
   obtain ⟨_,head,_⟩ := Option.bind_eq_some.mp h
   unfold endpointHead? at head
   split at head

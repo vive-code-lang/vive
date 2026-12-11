@@ -3166,7 +3166,7 @@ For example, <code>domain Delta = i16;</code> is equivalent to
 <code>domain Delta = -32768..32767;</code>. The name after <code>=</code> specifies only the
 bounds. The new domain has its own nominal identity and uses the same
 word transport as the explicit interval.</p>
-<p>In a monomorphic value function, <code>T.min</code> and <code>T.max</code> give the inclusive
+<p>In a value function, <code>T.min</code> and <code>T.max</code> give the inclusive
 bounds of a visible integer domain. An import can supply the type, as in
 <code>clock.Tick.max</code>. A local value at the first name takes precedence over
 the type or import, including when a record has a field named <code>min</code> or
@@ -3181,6 +3181,13 @@ pub width()-&gt;Delta { return Delta(i8.max) - i8.min; }
 </code></pre>
 <p>The <a href="../../proofs/lean/ViveProofs/Inference/Bodies/Records/Term.lean">record projection theorem</a>
 covers either selector when the receiver is a typed value.</p>
+<p>In a <a href="#s-infer-003">numeric template</a>, a bound of the type parameter
+uses the interval of each caller's exact nominal type. For example,
+<code>pub last[T](x:T)-&gt;Bool =&gt; x == T.max;</code> tests its upper bound.
+A <a href="#s-infer-005">package scheme</a> may also use a fixed built-in
+integer bound if the name denotes that built-in in the defining module.
+The <a href="../../proofs/lean/ViveProofs/Inference/Templates/Substitution.lean">substitution rule</a>
+preserves qualified names when the first name also spells the parameter.</p>
 <p><a id="s-numeric-001"></a></p>
 <p><strong>S-NUMERIC-001 — Nonnegative domains.</strong> The bounds MUST satisfy
 0 ≤ lo ≤ hi ≤ 2⁶⁴ − 1. Both <code>word</code> and <code>u64</code> specify this entire interval.

@@ -102,7 +102,7 @@ theorem Term.covered (shape : Term allowed e) : Covered env allowed e := by
     exact contextual rfl fun _ ctx expected =>
       call_core ctx use expected (fun a h => (inputs a h).reads.expected)
   | @field n e g _ ordinary h =>
-    have local_ (q : Problem) : endpointType? q e n = none := by simp [endpointType?,ordinary]
+    have local_ (q : Problem) : endpointType? q e n = none := by simp [endpointType?,TypeEnv.endpoint?,ordinary]
     have proc q (ctx : Context env allowed q) := projects ctx g (h.places g q ctx) n (local_ q)
     refine ⟨?_,fun _ => proc⟩
     exact contextual rfl fun q ctx expected =>

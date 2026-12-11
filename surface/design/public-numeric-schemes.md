@@ -8,7 +8,12 @@ returns a Boolean. [Ordering module](../std/order.vive) · [Scheme rule](../spec
 
 ```vive
 pub max[T](a b:T)->T => if a>b then a else b;
+pub last[T](x:T)->Bool => x == T.max;
 ```
+
+`T.min` and `T.max` name the inclusive limits of each caller's domain.
+For example, `last` returns true at 7 for the domain `2..7` and at −2
+for `-9..-2`.
 
 A library can export the scheme before any client requests an instance.
 The compiler checks its header, lexical references, visibility and purity.

@@ -9,6 +9,21 @@ def TypeEnv.bound? (types : TypeEnv) (ty : Option Ty) (key : String) : Option In
   let interval ← types.domain (← ty)
   member.bound? interval.lower interval.upper
 
+/-- Lexical values shadow both the type and its module qualifier.
+    A numeric parameter has an identity before specialization supplies its bounds. -/
+def TypeEnv.endpoint? (env : TypeEnv) (local_ : String → Bool) (binder? : Option Ty)
+    (root : Expr) (selector : Token) : Option Ty := do
+  let (name,label) ← endpointHead? root selector
+  guard (!local_ name.text)
+  let key ← match selector.role with
+    | .endpoint key => some key
+    | _ => if label.isNone then some name.text else none
+  if let some binder := binder? then
+    if key == binder.spelling then return binder
+  let ty := env.asType key
+  guard ((env.domain ty).isSome)
+  return ty
+
 /-- Conditions on the chosen domain [lower, upper]. There is no default
     domain. A negative lower bound selects signed 64-bit transport. -/
 structure NumericRequirements where

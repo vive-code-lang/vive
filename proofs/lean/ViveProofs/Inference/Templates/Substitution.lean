@@ -3,7 +3,7 @@ import Vive.Surface.Elaboration.Templates
 import ViveProofs.Surface.Rewrite.Decision
 import ViveProofs.Surface.Rewrite.Total
 
-/-! Closing a numeric instance marks the binder’s type and call
+/-! Closing a numeric instance marks the binder’s type, call and bound
     references with their resolved numeric type. Other authored tokens
     keep their values. The lexical tree relation covers every
     statement, expression and pattern in the body. -/
@@ -27,6 +27,9 @@ theorem replaces_iff (binder : String) (arg : Ty) (t u : Token) :
 def substitution (binder : String) (arg : Ty) : Rewrite.Policy where
   call := Replaces binder arg
   annotation := Replaces binder arg
+  selector := fun owner field role =>
+    (if (endpointHead? owner field).any (fun (name,label) => label.isNone && name.text == binder)
+     then .endpoint arg.spelling else field.role) = role
 
 theorem sites (binder : String) (arg : Ty) : Rewrite.Sites (substitution binder arg) := by
   rintro a b (⟨_,rfl⟩ | ⟨_,rfl⟩) <;> rfl
@@ -35,8 +38,21 @@ theorem implemented (binder : String) (arg : Ty) :
     Rewrite.Implements (Elaboration.Templates.rewrite binder arg) (substitution binder arg) := by
   constructor <;> simp [Elaboration.Templates.rewrite, substitution, replaces_iff, pure_ok]
 
+/-- A bare bound of the binder follows the requested nominal type. -/
+theorem bound_owner (binder : String) (arg : Ty) (root field : Token)
+    (name : root.text = binder) (limit : field.text = "min" ∨ field.text = "max") :
+    (Elaboration.Templates.rewrite binder arg).selector (.name root) field = .ok (.endpoint arg.spelling) := by
+  rcases limit with left | right <;>
+    simp [Elaboration.Templates.rewrite,endpointHead?,NumericMember.named?,pure_ok, *]
+
+/-- A binder cannot capture a qualified domain with the same first name. -/
+theorem qualified_owner (binder : String) (arg : Ty) (root label field : Token) :
+    (Elaboration.Templates.rewrite binder arg).selector (.field (.name root) label) field = .ok field.role := by
+  simp only [Elaboration.Templates.rewrite,endpointHead?]
+  split <;> simp [pure_ok]
+
 theorem total (binder : String) (arg : Ty) : Rewrite.Total (Elaboration.Templates.rewrite binder arg) :=
-  ⟨fun _ => ⟨_, rfl⟩, fun _ => ⟨_, rfl⟩⟩
+  ⟨fun _ => ⟨_, rfl⟩, fun _ => ⟨_, rfl⟩, fun _ _ => ⟨_, rfl⟩⟩
 
 def Reference (binder : String) (arg : Ty) : TypeRef → TypeRef → Prop
   | .named t, .named u => Replaces binder arg t u
