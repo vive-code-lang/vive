@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Membership
 import Vive.Core.Check.CallAccess
 import Vive.Core.IR.Operands
 import Vive.Core.IR.Program
@@ -107,10 +108,11 @@ def arguments (typeAt : Nat → Result Ty) (views : Thunk (Std.HashSet Nat)) (va
     (formals : List Slot) (args : List Nat) (windows : List CallWindow) : Result (List Argument) :=
   let repeated := repeatedSlots args
   let ranges := CallWindows.prepare args windows
-  (args.zip formals).zipIdx.mapM fun ((i,formal),pos) => do
-    let value := values.contains pos
-    if let some (w,guard) := ranges.get? pos then
-      return ⟨i,formal.ty,.window w value guard⟩
-    return wholeArgument views value repeated i formal (← typeAt i)
+  Analysis.withMembers values.length values fun byValue =>
+    (args.zip formals).zipIdx.mapM fun ((i,formal),pos) => do
+      let value := byValue pos
+      if let some (w,guard) := ranges.get? pos then
+        return ⟨i,formal.ty,.window w value guard⟩
+      return wholeArgument views value repeated i formal (← typeAt i)
 
 end Vive.Core.Native
