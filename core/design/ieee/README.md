@@ -13,10 +13,11 @@ The compiler rounds the exact decimal once to the selected precision, nearest wi
 
 A whole decimal literal takes a known floating precision from a destination, a call parameter or the other operand. For example, `let x:f32 = 18014399583223809` rounds directly to binary32, and `x * 2` multiplies at that precision. Floating columns and ambient formulas accept the same spelling. Write a decimal point or exponent to infer a float without a typed context. Outside an ambient formula or `static`, `7 / 2` gives the integer quotient 3. Hexadecimal literals and explicitly typed integer operands keep their integer types. Use `-0.0` to write negative zero explicitly.
 
-In a logical procedure, use `static(expr)` to compute a floating constant at compile time. Use whole or fractional decimal literals, parentheses, unary minus and the operators `+`, `-`, `*` and `/`. The expression cannot read a variable or call a procedure. A visible declaration named `static` takes precedence.
+In a logical procedure, use `static(expr)` to compute a floating constant at compile time. Use whole or fractional decimal literals, parentheses, unary minus, `+`, `-`, `*`, `/`, `sqrt` and `fma`. The expression cannot read a variable or invoke a declared procedure or constructor. A visible declaration named `static`, `sqrt` or `fma` takes precedence.
 
 ```text
 fn third() -> value:f64 = static(1 / 3)
+fn diagonal() -> value:f32 = static(sqrt(2))
 fn rounded() -> value:f32 = static((16777216 + 1) - 16777216)
 ```
 

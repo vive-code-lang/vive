@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Expressions.FloatConstant
 import Vive.Surface.Frame.Expressions.Selection
 
 /-! Lower a framed value into an optional typed destination. -/
@@ -179,8 +180,8 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         let out ← resultPlace dest
         emit t.toSite [query.op,out,ty]
         return out
-  if let some arity ← floatIntrinsic? t.text then
-    unless args.size == arity do problem t s!"wrong operand count for {t.text} (expected {arity}, got {args.size})"
+  if let some op ← floatIntrinsic? t.text then
+    unless args.size == op.arity do problem t s!"wrong operand count for {t.text} (expected {op.arity}, got {args.size})"
     let context := (← dest.mapM floatType?).join <|> (← expected.mapM floatName?).join
     let ty ← context.elim (floatInputType (bindingHint true) args) pure
     let inputs ← eval.operands args fun arg => eval.input arg (some ty) (some ty)
