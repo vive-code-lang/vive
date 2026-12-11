@@ -40,19 +40,19 @@ private theorem chain (idx : Index) (keys : List String) (s : Symbol) :
         have h := (ih _).mpr more
         simpa [field,ty,member] using h
 
-def Member (i : Index) (visible : Symbols) (name : String) (s : Symbol) :=
-  visible[name]? = some s ∨ (visible[name]? = none ∧ ∃ base fields root, name.splitOn "." = base :: fields ∧
-    visible[base]? = some root ∧ Projection i root fields s)
+def Member (i : Index) (visible : SymbolLookup) (name : String) (s : Symbol) :=
+  visible name = some s ∨ (visible name = none ∧ ∃ base fields root, name.splitOn "." = base :: fields ∧
+    visible base = some root ∧ Projection i root fields s)
 
-theorem member_iff (i : Index) (env : Symbols) : i.lookup? env key = some s ↔ Member i env key s := by
+theorem member_iff (i : Index) (env : SymbolLookup) : i.lookup? env key = some s ↔ Member i env key s := by
   unfold Index.lookup? Member
-  cases hit : env[key]? with
+  cases hit : env key with
   | some local_ => simp
   | none =>
     cases split_ : key.splitOn "." with
     | nil => simp
     | cons first xs =>
-      cases root : env[first]? with
+      cases root : env first with
       | none => simp [root,and_assoc,exists_and_left]
       | some sym =>
         simp only [root,pure_bind,bind_pure]
