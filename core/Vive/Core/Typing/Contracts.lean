@@ -55,8 +55,9 @@ private theorem covered {xs : List α} (done : close xs next = .ok ps) : Contain
 
 def roots (p : Checked) (n : Notes) (start : Env → List α)
     (site : Env → Notes → CheckedProc → Nat → Instr → List α) :=
+  let get := environments p n.plan
   p.procs.flatMap fun q =>
-    let g := env p q.decl n.plan
+    let g := get.val q.decl
     start g ++ if !body q then [] else
       q.code.toList.zipIdx.flatMap fun (ins,pc) =>
         if n.active q.decl.name pc then site g n q pc ins else []
@@ -66,8 +67,7 @@ theorem all_roots (test : α → Prop) : (∀ x ∈ roots p n start site, test x
     ∀ q ∈ p.procs, let g := env p q.decl n.plan
       (∀ x ∈ start g, test x) ∧ ∀ pc ins, body q → n.active q.decl.name pc →
         q.code[pc]? = some ins → ∀ x ∈ site g n q pc ins, test x := by
-  unfold roots
-  simp only [List.forall_mem_flatMap,List.forall_mem_append]
+  simp only [roots,(environments p n.plan).property,List.forall_mem_flatMap,List.forall_mem_append]
   apply forall_congr'; intro q
   apply forall_congr'; intro _
   apply and_congr_right; intro _

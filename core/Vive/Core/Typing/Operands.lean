@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier.Distinct
+import Vive.Analysis.NameIndex
 import Vive.Core.Typing.Objects
 import Vive.Core.TypeBindings
 import Vive.Core.Check.Operands
@@ -32,11 +33,23 @@ structure Env where
   slots : Array Slot
   plan : CallFrame.Plan
 
-def env (p : Checked) (d : Proc) (plan : CallFrame.Plan) : Env :=
-  let quiet := fun n => (p.findProc? n).any (fun q => q.decl.fixedExit q.code)
-  ⟨p.records,fun n => (p.findProc? n).map (·.decl),
+abbrev Env.ofLookup (p : Checked) (plan : CallFrame.Plan)
+    (find : String → Option CheckedProc) (d : Proc) : Env :=
+  let quiet := fun n => (find n).any (fun q => q.decl.fixedExit q.code)
+  ⟨p.records,fun n => (find n).map (·.decl),
     fun n => quiet n && (p.methods.lookup n).all (·.fixedExits quiet),
     d,d.slots.toArray,plan⟩
+
+def env (p : Checked) (d : Proc) (plan : CallFrame.Plan) : Env :=
+  Env.ofLookup p plan p.findProc? d
+
+/-- Share a first-match procedure index over a batch of workers. -/
+def environments (p : Checked) (plan : CallFrame.Plan) :
+    {get : Proc → Env // get = (env p · plan)} :=
+  let find := Analysis.NameIndex.withFirst p.procs.length (·.decl.name) p.procs id
+  ⟨Env.ofLookup p plan find, by
+    have same : find = p.findProc? := funext fun n => (p.findProc?_eq n).symm
+    rw [same]; rfl⟩
 
 def Env.slot (g : Env) (i : Nat) := g.slots[i]?.getD default
 def Env.ty (g : Env) (i : Nat) := (g.slot i).ty
