@@ -37,7 +37,7 @@ def sibling_files(work):
     body = "fn client(x:word) -> y:word = next(read(x)?)?\n"
     pkg = package(work, "siblings", "import channel.vive\nimport next-row.vive\n" + body)
     # Code names and instruction labels can spell directives at the left margin.
-    (pkg / "channel.vive").write_text("""codes Width = Only
+    (pkg / "channel.vive").write_text("""codes Width = echo
 codes Plain
 codes Width
 imports Next echo

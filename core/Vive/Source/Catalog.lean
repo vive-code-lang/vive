@@ -59,9 +59,16 @@ def Catalog.schema? : Catalog → Option (List String)
   | .layout _ fields => some fields
   | _ => none
 
-def codeGroup (row : Substring) : Bool := Id.run do
-  if staticCodes row then return (catalog (lineTokens row).tail!).schema?.isNone
-  return RowHead.begins row ["codes"] && (catalog (lineTokens row) matches .block)
+/-- Static projections with no indented schema consume rows through
+    an explicit marker. Ordinary code families can also fit on one row. -/
+@[inline] def catalogAt? (row : Substring) : Option Catalog :=
+  if staticCodes row then
+    let form := catalog (lineTokens row).tail!
+    some (if form.schema?.isSome then form else .block)
+  else if RowHead.begins row ["codes"] then some (catalog (lineTokens row))
+  else none
+
+def codeGroup (row : Substring) := catalogAt? row matches some .block
 
 @[inline] def codeBoundary (layout : Bool) (row : Substring) :=
   if layout then Rows.topLevel row else codeEnd row
