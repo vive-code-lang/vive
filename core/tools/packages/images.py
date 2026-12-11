@@ -5,6 +5,20 @@ from threading import Lock
 from manifest import encode
 
 
+def code_rows(body):
+    """Yield names, ordinals and typed values from a checked codes declaration."""
+    head = body[0]["words"]
+    if head[0] == "columns" and any(":" in field for field in head[1:]):
+        types = [field.split(":")[1] for field in head[1:]]
+        for n, row in enumerate(body[1:]):
+            name, *values = row["words"]
+            yield name, n, zip(types, values, strict=True)
+    else:
+        for i, member in enumerate(name for row in body for name in row["words"]):
+            name, _, ordinal = member.partition("=")
+            yield name, int(ordinal) if ordinal else i, ()
+
+
 def method_targets(bindings):
     for _, family in bindings["families"]:
         yield family["target"]
