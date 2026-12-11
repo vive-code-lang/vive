@@ -66,11 +66,15 @@ def install (records : List Record) (p : CheckedProc) (out : Array (Option Bool)
   | none => out
   | some table => out.mapIdx fun pc previous => choice p i table pc <|> previous
 
-def decisions (records : List Record) (p : CheckedProc) : Array (Option Bool) :=
+def workerDecisions (records : List Record) (p : CheckedProc) : Array (Option Bool) :=
   let slots := p.code.foldl (init := []) fun xs ins => match ins with
     | .step (.caseOf i ..) .. => xs.insert i
     | _ => xs
   if slots.isEmpty then #[] else
   slots.foldl (install records p) (Array.replicate p.code.size none)
+
+/-- Choose the variant solver once for all workers in a graph. -/
+@[macro_inline] def decisions (records : List Record) : CheckedProc → Array (Option Bool) :=
+  if records.any (fun r => !r.cases.isEmpty) then workerDecisions records else fun _ => #[]
 
 end Vive.Core.Optimizer.Variants

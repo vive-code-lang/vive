@@ -36,20 +36,16 @@ theorem installed (h : Justified rs q out) : Justified rs q (install rs q out k)
     exact ⟨count,table,_,decl,have_,at_,proof⟩
   · simp [guard,same] at pick; contradiction
 
-private theorem folded (is_ : List Nat) (h : Justified rs q out) :
-    Justified rs q (is_.foldl (install rs q) out) := by
-  induction is_ generalizing out with
-  | nil => exact h
-  | cons k ks ih => exact ih (installed h)
-
 theorem issued (rs : List Record) (q : CheckedProc) : Justified rs q (decisions rs q) := by
-  simp only [decisions]
+  unfold decisions
   split
-  · intro pc _ _ _ _ _ _ _ _ hit
-    simp at hit
-  apply folded
+  case isFalse => simp [Justified]
+  simp only [workerDecisions]
+  split
+  · simp [Justified]
+  refine @List.foldlRecOn _ _ (Justified rs q) _ (install rs q) _ ?_ (fun _ h _ _ => installed h)
   intro pc _ _ _ _ _ _ _ _ hit
-  simp [Array.getElem?_replicate] at hit
+  rw [Array.getElem?_replicate] at hit
   split at hit <;> contradiction
 
 theorem decided (hit : Origin rs q i pc t take)
