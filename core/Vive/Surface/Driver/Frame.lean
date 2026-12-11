@@ -2,6 +2,7 @@
 import Vive.Surface.Driver.FrameInput
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Fingerprint
+import Vive.Surface.Frame.CodeColumns.Source
 import Vive.Compiler.Opt.ProbeABI
 import Vive.Source.Targets
 
@@ -54,10 +55,36 @@ private def relocated (i : Input) (out : FilePath) : Array Source.Declaration :=
     ds := ds.set! index {d with header}
   return ds
 
+/-- Loading source columns rounds decimal cells, decodes bytes and creates
+    lookup tables. Keep the compiled declarations for in-memory admission
+    and print the source cells for the file reader. -/
+private def render (i : Input) (entry : String) (ds : Array Source.Declaration) : Except String Export.Product := do
+  let hasColumns := fun d => (Frame.CodeColumns.schema? d).isSome
+  unless ds.any hasColumns do return Export.render entry ds
+  let path := i.files.texts.head!.1
+  let scope ← match i.files.declaredModule? path with
+    | some m => Source.FrameInterface.ofModule m
+    | none => pure i.files.preparedFrames[path]!.localScope
+  let mut generated : Std.HashSet String := {}
+  let mut written := #[]
+  for d in ds do
+    if hasColumns d then
+      let family := d.words[1]!
+      let some attrs := (scope.codes.group? family).bind (·.attributes)
+        | d.header.problem s!"missing source columns for '{family}'"
+      written := written.push {d with body := attrs.declaration.body}
+      for (name,_) in ← Frame.CodeColumns.tables d do generated := generated.insert name
+    else
+      if let "table" :: name :: _ := d.words then
+        if generated.contains name then continue
+      written := written.push d
+  return {Export.render entry written with declarations := ds}
+
 /-- Aliases use an ordinary tail call with the exact source frame. For a
     relocated output, imports continue to resolve to the same physical files. -/
 private def product (i : Input) (out : FilePath) (name : String) (alias : Option String)
     (bound : Option (Array UInt64) := none) : Except String Export.Product := do
+  let i := {i with root := i.physical.get}
   let root ← entryDecl i name
   let alias := alias.getD name
   if alias != name && i.root.declarations.any (·.procedure.any (·.name == alias)) then
@@ -79,9 +106,9 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
         if d.procedure.any (·.name == "main") then
           d := d.renameProcedure inner
       ds := ds.push d
-    return Export.render "main" (ds.push (← Export.wordMain target root args))
+    return ← render i "main" (ds.push (← Export.wordMain target root args))
   let ds := if alias == name then declarations else declarations.push (forward root alias)
-  return Export.render alias ds
+  render i alias ds
 
 private def graph (i : Input) : IO Json := do
   let sources := i.sources
@@ -109,7 +136,7 @@ def handle (path : String) (text : String) (op : String) (r : Json) : IO Json :=
     let rows ← entries.mapIdxM fun idx n => do
       let alias := if bundled then some s!"bundle_entry_{idx}" else none
       let p ← IO.ofExcept <| if let some target := alias then do
-        let d ← entryDecl i n
+        let d ← entryDecl {i with root := i.physical.get} n
         let relative := if (field? r "outputDir").isSome then Program.relativeImport (FilePath.mk i.root.file.get!) out else i.root.file.get!
         let dep : Source.Declaration := {header := {d.header with content := ["import",relative]}}
         if i.root.declarations.any (·.procedure.any (·.name == target)) then

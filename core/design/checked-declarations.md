@@ -36,8 +36,14 @@ success and returns it to the caller on refusal.
 | --- | --- |
 | `declarations FILE` | Public interface of the file and its imports, using the compiler's resolver. |
 | `declarations --within FILE` | Lexical view inside the entry file, including local private names. A local name shadows an imported public name. |
-| `declarations --snapshot FILE` | Resolved entry path, loaded source texts and the public `interface` checked from those exact texts. Use this when an editor needs both the source and its declarations. |
-| `declarations --sources FILE` | Resolved entry path and loaded source texts. This mode stops before checking the interface. |
+| `declarations --snapshot FILE...` | Resolved entry path, loaded source texts and the public `interface` checked from those exact texts. Use this when an editor needs both the source and its declarations. |
+| `declarations --sources FILE...` | Resolved entry path and loaded source texts. This mode stops before checking the interface. |
+
+For example, `lake -q exe declarations --snapshot std/utf8.vive std/byte_order.vive`
+checks the two libraries together. When you supply several files, `roots`
+lists their canonical paths in command order and `entry` names the first one.
+The loader preserves each file’s private scope and includes each dependency
+once in `sources`.
 
 All modes write one JSON object on success (exit 0). In checked modes, a
 parser or checker rejection anywhere in the linked program, even in an
@@ -53,12 +59,14 @@ lake build Vive.Core.Declarations
 lake env lean --run tools/declarations.lean examples/resource/cursor.vive
 ```
 
-Lean clients import `Vive.Core.Declarations`. Use `fromFile path` for the
-public view and `withinFile path` for lexical scope. `ofSource sources`
-accepts loaded texts, and `ofProgram program` accepts a parsed program.
-Pass `(some origin)` to either to select a module's scope. See the
-[checked projection](../Vive/Core/Declarations/Checked.lean) and the
-[file and command implementations](../Vive/Core/Declarations/Projection.lean).
+For [file queries](../Vive/Core/Declarations/Projection.lean), import
+`Vive.Core.Declarations` in Lean. Use `fromFile path` for the public view
+and `withinFile path` for lexical scope. For a [stored snapshot](../Vive/Core/Declarations/Snapshot.lean),
+import `Vive.Core.Declarations.Snapshot` and use `ofFiles files` to retain
+import edges or `ofSource sources` for a list of texts. For a parsed
+program, import [`Vive.Core.Declarations.Checked`](../Vive/Core/Declarations/Checked.lean)
+and call `ofProgram program`. These three pure queries accept
+`(some origin)` to select a module's scope.
 
 ## Interpret exit occupancy
 
@@ -324,6 +332,23 @@ meaning for each selected worker. The report counts retained Surface
 bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
+
+In `lane[i] = move i`, the index is saved before the move vacates `i`.
+The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
+the saved value through the move. This lets `sourceFramed` check a store
+that uses the destination of the move for both the index and the value.
+
+For a signed conversion such as `f32(i32.from_bits(x))`, `sourceFramed`
+checks the operations that recover the unsigned magnitude, round it once
+with `fp.of_word`, then restore the sign. This order also handles the
+most negative input, whose magnitude does not fit in the signed type.
+
+For `src:slice<u8>`, `read src[0] u8(start)` reads from the slice directly.
+For `row:u8[8]`, `write row[0] u32be(7)` borrows the array as a mutable
+byte view. `sourceFramed` follows that view across
+[consecutive fields](../Vive/Compiler/Correspondence/Framed/Sequences.lean).
+For `row.u32(endian)[4] = row.u32be[0]`, it checks that the value is read
+before the mutable loan opens and that `endian` selects the write order.
 
 When a call takes a range of an owned array or buffer, `sourceFramed` follows
 the full element loan and the view passed to the callee. In the slot pool,

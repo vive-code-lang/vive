@@ -30,13 +30,12 @@ fn print_fixed(edit out, units, scale)
   drop digits
 
 fn print_real(edit out, value:f64)
-  let magnitude factor scaled rounded:f64
+  let magnitude scaled rounded:f64
   magnitude = value
   if value.bits >> 63
     write(edit out, "-")?
     magnitude = -value
-  fp.of_word factor 1000000000
-  scaled = magnitude * factor
+  scaled = magnitude * 1e9
   invoke ambient_f64_rint scaled rounded ?
   invoke ambient_f64_trunc_u64 rounded units ?
   print_fixed(edit out, units, 1000000000)?

@@ -68,7 +68,7 @@ static for kind in [bf16 bf16_flush]
 # The same magnitude test excludes either infinity and every NaN.
 fn f32_to_finite_bf16_row edit dst:mutbytes src:bytes
   BfloatExtent src dst
-  let largest:i32 = 0
+  largest:i32 := 0
   for i, bits in src.u32le
     magnitude := i32(bits & i32.max)
     if magnitude > largest then largest = magnitude

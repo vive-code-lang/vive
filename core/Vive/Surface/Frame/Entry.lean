@@ -4,18 +4,11 @@ import Vive.Surface.Frame.Declaration
 import Vive.Surface.Frame.Interface.Declaration
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Nominal
+import Vive.Surface.Frame.Pending
 
 /-! A braced place declaration contributes Core entries and, for a
     procedure, its retained located body. -/
 namespace Vive.Surface.Frame
-
-structure Body extends Logical.ScopedBody where
-  logical : Option LogicalExits := none
-  deriving Inhabited
-
-structure Entry where
-  declaration : Source.Declaration
-  body : Option Body := none
 
 def logicalHeader (file : Option String) (modifier : List String) : Parse Logical.Header := do
   let c ← get

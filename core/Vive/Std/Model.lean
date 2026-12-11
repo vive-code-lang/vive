@@ -1,23 +1,14 @@
-import Vive.Std.Rules
+import Vive.Std.Runtime
 import Vive.Frame
 import Vive.LinkProgram
 import Vive.AtomicLibrary
-import Vive.ProtocolLibrary
+import Vive.Protocol.Transaction
 
 /-! Link the system, channel, publication and protocol libraries into the
     standard machine and describe what a closed service must return. -/
 namespace Vive.Standard
 
 open Language
-
-abbrev Local := LinkProgram.Local × Option AtomicLibrary.Local × Option ProtocolLibrary.Local
-abbrev Event := LinkProgram.Event × Nat × ProtocolLibrary.Event
-abbrev Shared (bits : Nat) := LinkProgram.Shared × Publish.Raw bits × ProtocolLibrary.Global
-abbrev Territory := (List Nat × Channel.Rights) × Option Unit × Option Bool
-
-def runtime (cap : Nat) (ticket : Publish.Ticket bits) : Runtime Local Op Cut Event (Shared bits) :=
-  Link.runtime (LinkProgram.runtime cap) (Link.runtime (Frame.runtime (AtomicLibrary.runtime ticket))
-    (Frame.runtime ProtocolLibrary.runtime))
 
 def model (cap : Nat) (ticket : Publish.Ticket bits) (id : Nat) :
     Model Territory Ctx Local Cut (Shared bits) :=
@@ -28,11 +19,6 @@ theorem laws (cap : Nat) (ticket : Publish.Ticket bits) (id : Nat) :
     Laws rules (runtime cap ticket) (model cap ticket id) :=
   Link.laws (LinkProgram.laws cap) (Link.laws (Frame.laws (AtomicLibrary.laws ticket))
     (Frame.laws (ProtocolLibrary.laws id)))
-
-def ticket : Publish.Ticket 3 := ⟨0, by decide⟩
-def initial (n id : Nat) : Local := ((System.initial n,{owned := .both}),some {},some (some id))
-def shared : Shared 3 := (((),{}),Publish.Raw.empty 3,{})
-def territory (n : Nat) : Territory := ((List.range n,.both),some (),some true)
 
 /-- Observable obligations of either exit of a closed service. -/
 structure Closed (ticket : Publish.Ticket bits) (id : Nat) (x : Local) (g : Shared bits) : Prop where

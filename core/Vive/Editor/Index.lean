@@ -12,6 +12,8 @@ open Surface (Token)
 
 structure Symbol where
   name : String
+  /-- The procedure key before a local spelling abbreviates it. -/
+  target : String := name
   kind : SymbolKind
   location : Option Location := none
   range : Range := (location.map (·.range)).getD default
@@ -134,6 +136,29 @@ def Index.resolve? (i : Index) (p : Position) : Option (Symbol × Range) := do
   let t ← (i.doc.row (p.line+1)).find? fun t => contains (i.doc.span (t,t)) p
   i.resolveToken? t p
 
+/-- A declaration can be visible under several names, even in one file.
+    Collect candidate words, then disambiguate each use in its own scope. -/
+def Index.references (i : Index) (target : Symbol) (definition : Location) : Array Location := Id.run do
+  let last := fun (n : String) => (n.splitOn ".").getLast!
+  -- Several generated procedures can share one source range.
+  let same := fun (s : Symbol) => s.target == target.target && s.location == some definition
+  let mut names := Std.HashSet.ofList [last target.name]
+  for (n,s) in i.globals do
+    if same s then names := names.insert (last n)
+  let bindings := i.locals.filter fun b => same b.symbol
+  for b in bindings do names := names.insert (last b.symbol.name)
+  let mut found := #[]
+  for row in i.doc.rows do
+    for t in row do
+      unless names.contains t.text do continue
+      let p := i.doc.start t
+      -- An untracked variable use can only resolve inside its binding.
+      if target.kind == .variable && !i.uses.contains p && !bindings.any (fun b => contains b.scope p) then continue
+      let some (s,r) := i.resolveToken? t p | continue
+      let loc : Location := ⟨i.doc.uri,r⟩
+      if same s && loc != definition then found := found.push loc
+  return found
+
 private def completionKind : SymbolKind → Nat
   | .function => 3 | .module => 9 | .field => 5 | .struct => 22 | .enum => 13
   | .enumMember => 20 | .typeParameter => 25 | .constant => 21 | _ => 6
@@ -162,10 +187,10 @@ def Index.complete (i : Index) (p : Position) (previous : Option Index) : Json :
 
 def Index.outline (i : Index) : Json :=
   let own := i.globals.toList.filterMap fun (name,s) =>
-    if s.name == name && s.location.any (·.uri == i.doc.uri) then some s else none
+    if s.target == name && s.location.any (·.uri == i.doc.uri) then some s else none
   toJson <| (own.mergeSort (fun a b => a.range.start < b.range.start)).map fun s =>
     Lean.Lsp.DocumentSymbol.mk {
-      name := s.name,detail? := some s.detail,kind := s.kind
+      name := s.target,detail? := some s.detail,kind := s.kind
       range := s.range,selectionRange := s.location.get!.range}
 
 end Vive.Editor

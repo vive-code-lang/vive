@@ -6,7 +6,7 @@ Run the commands below from the repository root with Python 3.11+, the [pinned C
 
 ## Build and run an application
 
-Create a temporary project with a program and a test. The program parses a decimal string using the `ascii` library. Its test calls the same procedure and checks the result. The [integration test](../tests/integration/packages/check.py) exercises both targets after a source edit.
+Create a temporary project with a program and a test. The program parses a decimal string using the `ascii` library. Its test calls the same procedure and checks the result. The [integration test](../tests/integration/packages/native_applications.py) exercises both targets after a source edit.
 
 ```sh
 project=$(mktemp -d)
@@ -261,7 +261,7 @@ The declarations appear in the generated header and are available to
 granted C header bindings in the same package. Pointer validity and the
 lifetime of a callback remain the host's responsibility. The root package
 selects these entries for library builds and emission. See the
-[round-trip client](../tests/integration/packages/check.py).
+[round-trip client](../tests/integration/packages/native_exports.py).
 
 
 ### Mix Surface and Core procedures
@@ -302,6 +302,15 @@ to start at every procedure in the root package. The query uses the
 checked package headers and skips native planning and compilation.
 
 Each declaration has one implementation. `pub valid(view input:Bytes, index:Word) -> Bool;` can be defined with `implements valid(input, index) {` in [Surface](../tests/integration/packages/mixed/policy.vive) or `implements valid in input index answer?` in [Core](../tests/integration/packages/mixed/policy-core.vive). The [paired test](../tests/integration/packages/mixed_check.py) switches implementations while keeping both callers. Without an interface file, a typed public Surface definition supplies its signature. A declaration without `pub` stays inside its module.
+
+If either implementation can run workers in parallel, put `!{spawn}` after
+the result type in the shared declaration. The [package checker](../Vive/Compiler/Package/Load.lean)
+reads that effect from the worker ABI, even when the body is reused.
+
+Use the short module name or its package-qualified spelling, such as
+`import packets.packet as p`. File and package imports share one set of qualifiers.
+If two imports use the same qualifier for different paths, give them
+distinct aliases and qualify each call with the one you intend.
 
 In a physical file, `import` and `implements` can also be members of a code family. The package loader leaves those rows intact and ignores declarations inside multiline Surface comments.
 
@@ -541,7 +550,7 @@ to those bodies. If required declarations are missing, the builder
 retries with a broader set of dependencies.
 
 See the [initializer rules](../spec/SPEC.md#computed-tables) for index
-and evaluation bounds and the [package tests](../tests/integration/packages/check.py)
+and evaluation bounds and the [package tests](../tests/integration/packages/native_tables.py)
 for direct and indirect C++ calls across an edit.
 
 ### Compute a shared byte array at build time
@@ -683,9 +692,10 @@ eight. Both loops expand in declaration order. A literal list such as
 `[Red, Blue]` selects a subset. Use braces to insert part of a name,
 as in `Color::Dark{name}`.
 
-Use `static for i in ..4` to bind the decimal ordinals 0, 1, 2
-and 3. The limit is a nonnegative integer literal. `..0` emits no
-rows. The same source works in `static expand` inside a procedure.
+Use `static for i in ..4` to select 0, 1, 2 and 3, or `1..4` to
+start at 1. The bounds must be nonnegative integer literals after
+substitution. A start at or above the limit emits no rows. The same
+selection works in `static expand` inside a procedure.
 
 To bind several names, give each row one cell per name. A comma
 separates rows, and the opening bracket can end the first line.
@@ -827,16 +837,16 @@ end
 
 fn event_for name:bytes -> code:word
   row = action(name)?
-  return Action_event[row]
+  return Action.event[row]
 
 fn label_length row:word -> length:word
-  text = Action_label[row]
+  text = Action.label[row]
   return text.len
 ```
 
-`Action_label[row]` borrows the exact declared bytes, including any
+`Action.label[row]` borrows the exact declared bytes, including any
 embedded zero. A known row such as `Action::Open.label` or
-`Action_label[1]` selects one literal without a runtime table read.
+`Action.label[1]` selects one literal without a runtime table read.
 An index outside the table refuses. Use
 `nameof(Action, row)` for the member name. Both `Begin` and `Open`
 have the label `"begin stream"` with distinct row numbers 0 and 1.
@@ -896,7 +906,11 @@ The type `u8<Event>` accepts members of the visible `Event` family,
 including an imported family. To use numbers or qualified names such
 as `Event::Start`, declare the column as `event:u8`. Either spelling checks the value against
 its declared width and exports the same number. Each unsigned column
-(`u8`, `u16`, `u32` or `u64`) becomes an indexed table named `Family_column`.
+(`u8`, `u16`, `u32`, `u64` or `word`) becomes an indexed table named
+`Family_column`. Read it as `Family.column[i]` or `Family_column[i]`.
+The dotted form also selects the owner of a byte column when different
+families would have the same underscored name. A local place with the
+family name takes precedence. Both `word` and `u64` store all 64 bits.
 An absent name or an out-of-range index refuses.
 
 Declare a floating column as `f32` or `f64`. Write a decimal such
@@ -907,8 +921,8 @@ its exact bits and exposes a numeric constant in the C99 or C++17 macro.
 
 For data addressed by its row number, a numeric `table` can group related
 columns. The first row has index zero. The following declaration defines
-`Price_unit` and `Price_group` with two entries each. `Price_unit[i]`
-returns an `f32` rounded at the declared precision, and `Price_group[i]`
+`Price_unit` and `Price_group` with two entries each. `Price.unit[i]`
+returns an `f32` rounded at the declared precision, and `Price.group[i]`
 returns the unsigned group as a word. Both lookups refuse for `i >= 2`.
 
 ```text
@@ -1026,7 +1040,7 @@ products=$(mktemp -d)
 cat "$products/readers.h"
 ```
 
-The header declares `vive_guarded_read` and `vive_direct_read` with the types of their checked wrappers. Include it in the C client and link the archive. `--header` works for static and shared libraries and can recover declarations from a cached build. See the [C client test](../tests/integration/packages/check.py) and [native ABI guide](../tools/native.md).
+The header declares `vive_guarded_read` and `vive_direct_read` with the types of their checked wrappers. Include it in the C client and link the archive. `--header` works for static and shared libraries and can recover declarations from a cached build. See the [C client test](../tests/integration/packages/native_linking.py) and [native ABI guide](../tools/native.md).
 
 Exports share identical public type declarations. If two headers give
 the same interface incompatible method signatures, the C or C++
@@ -1357,7 +1371,7 @@ refuses, so the planner follows both outcomes and keeps the check.
 The same native rule accepts `divmod q r n d ?` when both destination
 slots are fresh. The planner charges one division and, if the divisor
 may be zero, one branch. A caller can use the quotient, the remainder
-or both directly. [Placement and refusal examples](../tests/integration/packages/edit_plans.py)
+or both directly. [Placement and refusal examples](../tests/integration/packages/plan_values.py)
 The estimate allows for a call and return. An indirect call passes
 each word or record input through an addressable slot. Count one store
 for each, and an address, store and read per additional result.
@@ -1438,7 +1452,7 @@ A short predicate such as `fn empty data:bytes -> :word = data.len == 0`
 can be imported into a caller even when the length is unknown.
 Reading the length of a byte view, typed view or slice counts as one scalar
 operation. Reading its contents falls outside this rule. The
-[package test](../tests/integration/packages/edit_plans.py) edits
+[package test](../tests/integration/packages/plan_values.py) edits
 a length predicate to read an element and back again.
 
 Importing a body makes it available to the C compiler and causes the
@@ -3660,7 +3674,7 @@ For `slice<bytes>`, binding checks the entire descriptor table,
 including rows the worker might skip. Keep the table, every descriptor
 and the storage it describes valid until reset. You can edit the bytes
 between calls. Before replacing a row or resizing its storage, reset
-the frame and bind again after the change. See the [segment client](../tests/integration/packages/check.py).
+the frame and bind again after the change. See the [segment client](../tests/integration/packages/native_exports.py).
 
 ### Pass a fresh loan to a bound worker
 
@@ -3881,7 +3895,7 @@ measures what it costs to publish these summaries.
 
 For example, a callee can establish that an index it returns has four bytes available in a particular view. The caller can reuse that bound for a four-byte read and a one-byte read on the same exit. Replacing the index or descriptor invalidates the fact, and a join keeps the width both paths establish. A window argument needs its own preflight before the callee runs. The [returned-index fixture](../tests/integration/packages/returned_indices.py) checks these rules for source edits and object-only dependencies.
 
-If an opaque worker’s contract rules out ordinary refusal, the caller can skip testing for that outcome even with `--no-summaries`. An invalid window still takes the refusal path before the call. A fault in the worker still takes the cleanup path and preserves writes already made. The [package tests](../tests/integration/packages/check.py) exercise both cases alongside a successful call.
+If an opaque worker’s contract rules out ordinary refusal, the caller can skip testing for that outcome even with `--no-summaries`. An invalid window still takes the refusal path before the call. A fault in the worker still takes the cleanup path and preserves writes already made. The [package tests](../tests/integration/packages/native_ownership.py) exercise both cases alongside a successful call.
 
 ## What the compiler reuses
 
@@ -3945,7 +3959,7 @@ reader's recipe, so editing a value can also rebuild that reader.
 Packed readers keep
 the callable interface, so a later link can replace the source table
 even if its shape changes. A declaration-only dependency also uses
-the callable interface. [Edit and archive example](../tests/integration/packages/check.py)
+the callable interface. [Edit and archive example](../tests/integration/packages/native_tables.py)
 
 For successive checkouts, `--cache-key worker` selects a writable
 store by package name, version and key within the compiler's cache.
@@ -3968,6 +3982,21 @@ checkouts keep their own copies, and staged files remain usable.
 
 Repeat a build with the same cache and inspect its JSON report. For a no-op
 build the driver can validate the output with a file stat and report `cache_hit`.
+For GNU-style options such as `--cflag=@compile.rsp` and `--ldflag=-Wl,@link.rsp`,
+the driver tracks the response files, including nested `@file` arguments.
+Changing a linker response file, `LIBRARY_PATH` or `LD_RUN_PATH` relinks an
+executable or shared library and reuses its objects.
+Changing `CPATH` or `C_INCLUDE_PATH` recompiles the workers because the same
+include can select a different header.
+
+Pass `--provider-object FILE` to link a specific object or archive. When
+linking an executable or shared library with custom linker options on Linux
+or macOS, the driver also records the files selected by the linker. For
+example, if `--ldflag=-lfoo` selects `libfoo.a`, replacing that archive
+relinks the product and reuses the Vive objects. Use an explicit path if a
+new library could appear earlier in an unchanged search path. If a linker
+option such as `--verbose` mixes diagnostics into the input trace, Vive
+writes the product and relinks on subsequent builds.
 
 | Report fields | What caused work |
 | --- | --- |
@@ -3992,7 +4021,7 @@ insertion replaces the call and takes its two original exits. The planner
 considers [small scalar helpers](#compile-a-host-export-with-its-callees)
 after the budgeted choices. An edit that moves an input copy across
 a branch can change a whole group's placement, even if the body stays
-the same size. [Native edit tests](../tests/integration/packages/edit_plans.py)
+the same size. [Native edit tests](../tests/integration/packages/plan_calls.py)
 
 An adapter can pass its own scalar copy to a worker that consumes it on
 success. When the adapter immediately returns on both exits and is that
@@ -4093,8 +4122,11 @@ reuse its key workers without loading unrelated exports to recover
 their names. A host that needs no shared disposer or saved stack can
 keep a single-callee body even when an edit adds work after the call.
 The staging report counts the workers visited across plans
-in `plan_workers`. Lean sends the driver an ordered list of native recipes
-and a shared table of record and worker definitions. Two workers with the
+in `plan_workers`. After [placing the workers](../Vive/Compiler/Package/Placement.lean),
+Lean builds an ordered list of [native recipes](../Vive/Compiler/Package/Recipes.lean).
+The [link plan](../Vive/Compiler/Package/Plan.lean) records the inputs to each
+object. The [plan writer](../Vive/Compiler/Package/PlanFile.lean) sends the recipes
+and a shared table of record and worker definitions to the driver. Two workers with the
 same symbol can have different bodies. They share a table entry only if
 their encodings agree. The [index proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Intern.lean)
 covers lookup and order. The [publication proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Plan.lean)

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration.PrivateInputs
+import Vive.Surface.Ownership.Signatures
 import ViveProofs.Inference.Traversal
 
 /-! The current typed CPU profile uses procedure-local checks under
@@ -10,14 +10,22 @@ import ViveProofs.Inference.Traversal
 
 namespace ViveProofs.Inference.Discovery
 
-open Vive.Surface Vive.Surface.Elaboration
-open Unification PrivateInputs
+open Vive.Surface
 
 open Ownership.Signatures Traversal
 
 instance : LawfulBEq ParamMode where
   eq_of_beq := by intro a b h; cases a <;> cases b <;> cases h <;> rfl
   rfl := by intro a; cases a <;> rfl
+
+def Copyable (env : TypeEnv) (t : Ty) :=
+  Ownership.coreType? env t = none ∧ env.hasResident t = false ∧
+    (env.isRecord t = true ∨ env.isOutcome t = true ∨ env.isScalar t = true)
+
+theorem inferred_value (env : TypeEnv) (t : Ty) :
+    inferredValue env t = true ↔ Copyable env t := by
+  simp only [inferredValue, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true',
+    Option.isNone_iff_eq_none, Copyable, and_assoc, or_assoc]
 
 def ViewHeader (d : Decl) (f : FunctionDecl) :=
   d.isPublic = false ∧ f.typeParameters = #[] ∧ (∃ body, f.body = .statements body) ∧

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 import ViveProofs.Concurrency.External.State
 import Vive.Core.Reference.Interleaving.WorkerService.Entry
 
@@ -67,7 +67,7 @@ def initial (q : CheckedProc) (args : Slots) (m : Memory) (host : σ) :=
 
 /-- Identify the frame and ownership evidence used at startup. -/
 abbrev Family := WorkerService.Family
-abbrev Plan (p : Checked) (name : String) (src : Program := Vive.Compiler.Inspect.declarations p) :=
+abbrev Plan (p : Checked) (name : String) (src : Program := p.declarations) :=
   WorkerService.Entry p name src
 
 def Plan.environment (plan : Plan p name src) (cfg : RunOptions) (policy : RunPolicy)

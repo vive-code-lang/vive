@@ -177,11 +177,11 @@ The editor returns JSON on stdout and exits 0 on success. A rejected plan exits 
 
 ## Strict single-file body edits
 
-Use `./surface/vive edit` to keep the declaration and replace one brace-delimited body. The selected function can be public or private and must belong to the entry file. For an imported function, open the owning source as the entry with its imports resolvable from that root. Select a [numeric template](tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md) by its authored name to validate every demanded instance.
+Use `./surface/vive edit` to keep the declaration and replace one value function body. Supply a complete block or `=> expression;`. You can switch between these two forms. The selected function can be public or private and must belong to the entry file. For an imported function, open the owning source as the entry with its imports resolvable from that root. Select a [numeric template](tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md) by its authored name to validate every demanded instance.
 
 If inspection reports `E_ENTRY` for a framed `fn` or `proc`, use [`./dev edit inspect FILE NAME`](#edit-several-definitions-together). A binding declaration without a body has nothing to replace.
 
-This example repairs a module whose body refers to an unknown name. Inspection can recover the body and revision because the source parses. Pass the returned revision to `apply` with a UTF-8 file containing the complete replacement block, then run the repaired program.
+This example repairs a module whose body refers to an unknown name. Inspection can recover the body and revision because the source parses. Pass the returned revision to `apply` with a UTF-8 file containing the complete replacement body, then run the repaired program.
 
 <!-- vive:run -->
 ```sh
@@ -193,7 +193,7 @@ pub echo(n: N) -> N { return missing; }
 VIVE
 ./surface/vive edit inspect "$d/echo.vive" --entry echo > "$d/inspection.json"
 revision=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["revision"])' < "$d/inspection.json")
-printf '{ return n; }' > "$d/body.txt"
+printf '=> n;' > "$d/body.txt"
 ./surface/vive edit apply "$d/echo.vive" --entry echo --expect "$revision" --body-file "$d/body.txt" > "$d/applied.json"
 ./surface/vive run "$d/echo.vive" --entry echo --inputs '[7]'
 ```
@@ -230,16 +230,16 @@ fixture=surface/tests/editing/provider-snapshot/fixtures
 
 Look for `context_status: checked-signatures` and `revision_scope: surface-source-graph-and-core-provider-closure`. If Surface validation fails, inspection returns a diagnostic with `context_status: unavailable-surface-check-failed`. Use `--context` only for inspection with a provider. To apply, use the combined `revision` with `--expect` and `--body-file` as above, keeping the provider argument.
 
-The default provider query is interpreted. Select `--lake PATH` for a specific pinned Lake executable or `--core-query compiled` to run the declaration executable. Each command prepares its reader once. It loads the provider before checking the client and reloads it before returning the inspection or replacing the body. Neither read executes provider operations. See the [provider editor contract](spec/SPEC.md#provider-bound-editor) and [query cost study](authoring/provider-edits/COMPILED.md).
+By default the Surface frontend reads the provider. Select `--core-query interpreted` or `--core-query compiled` to prepare a separate declaration reader with Lake. Setting `--lake PATH` or `LAKE` selects the interpreted reader unless you request the compiled one. The editor uses the same reader throughout the command. It loads the provider before checking the client and reloads it before returning the inspection or replacing the body. Neither read executes provider operations. See the [provider editor contract](spec/SPEC.md#provider-bound-editor) and [query cost study](authoring/provider-edits/COMPILED.md).
 
 For either single-body mode, `./surface/vive edit` returns JSON on stdout with exit 0 for successful inspection or application. Read `validation` on inspection. A source or edit refusal exits 2 with `status: rejected` on stderr. A Core refusal carries `S_CORE_REJECTED` and the dependency path. A refresh, transport or I/O failure exits 3 with `status: tool-error`. Existing scripts invoking [`surface/tools/edit.py`](tools/edit.py) directly receive exit 2 for both refusals and tool errors.
 
 ## Selected function context
 
-Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax. Use `context.py` when understanding a body depends on its helpers. It checks the module and returns the selected body, parameter and result contracts, direct callee signatures, caller names and relevant nominal types. For example, `combine` calls the private helper `join` in the [parameter fixture](tests/parameters/program.vive).
+Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax. In a source checkout, use `./vive context` to read a function and its helpers. It checks the module and returns the selected body, parameter and result contracts, direct callee signatures, caller names and relevant nominal types. For example, `combine` calls the private helper `join` in the [parameter fixture](tests/parameters/program.vive).
 
 ```sh
-python3 surface/tools/context.py surface/tests/parameters/program.vive --entry combine --expand join
+./vive context surface/tests/parameters/program.vive --entry combine --expand join
 ```
 
 | Option | Information returned |
@@ -248,15 +248,39 @@ python3 surface/tools/context.py surface/tests/parameters/program.vive --entry c
 | `--dependencies` | Include all reachable Surface callee bodies, with each shared helper returned once. |
 | `--format source` | Return every loaded Surface file in a logical `files` map, including private bodies and unused imports. |
 | `--format auto` | Choose the shorter of the structured and source responses by serialized UTF-8 byte length, preferring structured on ties. |
-| `--core-library FILE` | Check provider declarations for a resource module. Resource context includes declared access modes and trap finalizers. |
+| `--core-library FILE` | Check provider declarations in the same frontend request as the client. Resource context includes declared access modes and trap finalizers. |
+| `--core-query interpreted` or `--core-query compiled` | Read declarations for `--core-library` with a separate Lake tool. `--lake PATH` or `LAKE` also selects an external query and defaults to interpreted mode. |
 
-The context query uses the same source snapshot for the selected bodies and the revision. If it reports `S_STALE`, a file or an import changed during the query. For example, a new local library can take precedence over a bundled one. Inspect again to read the new source.
+The context query uses the same source snapshot for the selected bodies and the revision. When a Core file imports a value module, the snapshot includes the Core providers selected by that module. If the query reports `S_STALE`, a file or an import changed during the query. For example, a new local library can take precedence over a bundled one. Inspect again to read the new source.
+
+Use the names in the report with `--entry` and `--expand`. The query also
+accepts visible import aliases. For example, after `import units as u`,
+`--entry u.inc` selects the imported `inc` definition. The returned `entry`
+is its key in `functions`, even when several aliases name the same function.
 
 You can select a private helper or a concrete template instance. The query reports module visibility separately from root exports. Its revision covers Surface source even when a provider supplies checked declarations. Use [provider-bound inspection](#explicit-provider-bound-command) to obtain a revision covering both sources. Read provider implementations and caller bodies separately when behavior depends on them. For resource protocols, consult the [resource guide](RESOURCES.md) for duties across control-flow paths.
 
+### Framed procedures
+
+For a logical `fn` or physical `proc`, the query checks the linked Core program before returning the selected declarations. For example, inspect the private helper that both parallel branches of [`outcomes`](../core/std/tests/sync/results.vive) call.
+
+```sh
+./vive context core/std/tests/sync/results.vive --entry outcomes --dependencies
+```
+
+Each logical parameter lists its name, type, passing mode and, when declared, its default as a decimal string. The `arm` entry takes a `Job`. Its `success` role is `ok:Accepted` and its `failure` role is `error:Rejected`. For a physical procedure, `frame` lists the declared entry and exit slots. `header` and `body` preserve the authored spelling when the procedure has its own definition. For a generated procedure, inspect the indicated source or use `--format source`.
+
+Imported procedures use selectors such as `helper.vive::step` to distinguish private names in different files. A relative path can include `..` when an import lives above the entry directory. `--dependencies` follows direct checked calls. It does not predict which implementation a dynamic call will choose.
+
 ## Checked callable requirements
 
-Compact signatures include `effects` when the checked contract requires them. A public `spawn` bound remains a caller obligation even when the current body never spawns. Private requirements can be inferred transitively. For pure and explicitly empty effects, the compact report omits the field and the canonical API records the annotation distinction.
+For value functions, `signature` and structured `context` include `effects` when the checked contract requires them. In the [effects fixture](tests/queries/package-signatures/effects-source.vive), both `run` and its private callee `relay` require `spawn`.
+
+```sh
+./vive context surface/tests/queries/package-signatures/effects-source.vive --entry run
+```
+
+A public `spawn` bound remains a caller obligation even when the current body never spawns. Private requirements can be inferred transitively. For pure and explicitly empty effects, the compact report omits the field and the canonical API records the annotation distinction.
 
 Use `./vive package signature ROOT --entry MODULE.MEMBER` for a public logical Surface contract in a source package or root `.vpkg`. The package is admitted before selection. The result includes numeric binders and import or call hints. See the [package signature example](README.md#find-how-to-call-a-procedure).
 

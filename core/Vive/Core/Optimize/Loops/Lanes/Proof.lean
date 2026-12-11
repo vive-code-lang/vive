@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.IEEE.ArithmeticProofs
-import Vive.Core.Optimize.Loops.Lanes.Body
-import Vive.Core.Optimize.Loops.Lanes.PrefixProof
+import Vive.Core.Optimize.Loops.Lanes.Frontier
 import Vive.Core.Optimize.Loops.Proof
 import Vive.Core.RepeatedStoreBounds
 import Vive.Core.Reference.FrameOccupancy.Projections
@@ -126,6 +125,43 @@ theorem conditional_bound (branch : Test) (x : Value) (cap : UInt64)
     if active then (x.eval? input terms).map (fun w => IR.Cmp.le.eval w cap)
     else some true := by
   cases active <;> simp [Term.eval?, got, Value.eval?, IR.Cmp.eval]
+
+private theorem select_extremum (test : Test) (yes no : Value) (reverse : Bool)
+    (fits : (if reverse then test.isMinimum no yes else test.isMinimum yes no) = true) :
+    (Term.select test yes no).eval? input values = (do
+      let a ← yes.eval? input values
+      let b ← no.eval? input values
+      return (if reverse then Combine.greatest else Combine.least).eval a b) := by
+  rcases test with ⟨cmp,x,y,taken⟩
+  cases reverse <;> cases cmp <;> cases taken <;> simp [Test.isMinimum] at fits
+  all_goals
+    rcases fits with ⟨rfl,rfl⟩
+    cases hx : yes.eval? input values <;> cases hy : no.eval? input values <;>
+      simp [Term.eval?,Test.eval?,IR.Cmp.eval,hx,hy,Combine.eval,Combine.apply,
+        UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le]
+  all_goals
+    split <;> (try split) <;> simp [hx,hy] <;> apply UInt64.toNat_inj.mp <;> omega
+
+/-- When comparison and arm order agree, selection is the corresponding
+    unsigned extremum. The two arms agree on ties. -/
+theorem Test.extremum_eval (test : Test) (yes no : Value) (fits : test.extremum? yes no = some op) :
+    (Term.select test yes no).eval? input values = (do
+      let a ← yes.eval? input values
+      let b ← no.eval? input values
+      return op.eval a b) := by
+  unfold Test.extremum? at fits
+  split at fits
+  next found =>
+    injection fits with eq
+    subst op
+    exact select_extremum test yes no false found
+  next other =>
+    split at fits
+    next found =>
+      injection fits with eq
+      subst op
+      exact select_extremum test yes no true found
+    next => cases fits
 
 /-- The guarded native cast can use any carrier with enough magnitude
     bits. In particular, both word destinations may use a signed cast. -/
@@ -415,53 +451,5 @@ theorem ByteWrite.group_stores (policy : RunPolicy) (slots : Slots) (m : Memory)
     · simp [storeLap, same, publish, Except.map]
     · exact ⟨_, rfl⟩
   · exact ⟨m, rfl⟩
-
-private theorem select_extremum (test : Test) (yes no : Value) (reverse : Bool)
-    (fits : (if reverse then test.isMinimum no yes else test.isMinimum yes no) = true) :
-    (Term.select test yes no).eval? input values = (do
-      let a ← yes.eval? input values
-      let b ← no.eval? input values
-      return (if reverse then Combine.greatest else Combine.least).eval a b) := by
-  rcases test with ⟨cmp,x,y,taken⟩
-  cases reverse <;> cases cmp <;> cases taken <;> simp [Test.isMinimum] at fits
-  all_goals
-    rcases fits with ⟨rfl,rfl⟩
-    cases hx : yes.eval? input values <;> cases hy : no.eval? input values <;>
-      simp [Term.eval?,Test.eval?,IR.Cmp.eval,hx,hy,Combine.eval,Combine.apply,
-        UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le]
-  all_goals
-    split <;> (try split) <;> simp [hx,hy] <;> apply UInt64.toNat_inj.mp <;> omega
-
-/-- When comparison and arm order agree, selection is the corresponding
-    unsigned extremum. The two arms agree on ties. -/
-theorem Test.extremum_eval (test : Test) (yes no : Value) (fits : test.extremum? yes no = some op) :
-    (Term.select test yes no).eval? input values = (do
-      let a ← yes.eval? input values
-      let b ← no.eval? input values
-      return op.eval a b) := by
-  unfold Test.extremum? at fits
-  split at fits
-  next found =>
-    injection fits with eq
-    subst op
-    exact select_extremum test yes no false found
-  next other =>
-    split at fits
-    next found =>
-      injection fits with eq
-      subst op
-      exact select_extremum test yes no true found
-    next => cases fits
-
-/-- A flag pack processes the complete prefix. The count guard implies
-    a zero initial position and keeps every shift within a word. -/
-theorem Plan.maskReduction_prefix (q : Plan p) {bits : Nat} {fold : FlagFold}
-    {limit : UInt64} {start : Nat} (chosen : q.maskReduction? = some (bits,fold))
-    (bound : q.limit = .lit limit) (covers : bits ≤ limit.toNat - start) :
-    limit.toNat = bits ∧ start = 0 ∧ 0 < bits ∧ bits ≤ 64 := by
-  unfold Plan.maskReduction? at chosen
-  simp only [guard, bind, Option.bind] at chosen
-  repeat' first | split at chosen | contradiction
-  all_goals simp_all [pure] <;> omega
 
 end Vive.Core.Loops.Lanes

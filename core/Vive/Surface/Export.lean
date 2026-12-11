@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Signature
 import Vive.Source.Targets
+import Vive.Identifier.Fresh
+import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Export.Retained
 import Vive.Surface.Export.Symbols
 import Vive.Surface.Export.Estimate
@@ -44,19 +46,38 @@ structure Product where
 
 def nameOf (d : Declaration) := d.procedure.get!.name
 def callsOf (d : Declaration) := d.body.foldl (init := #[]) fun a l => a ++ (Source.Targets.names l.words).toArray
+
+/-- The unnamed result uses a compiler-only place in memory. Give it a
+    fresh physical name in the header and every instruction of the text. -/
+private def resultName? (d : Declaration) : Option String := do
+  let proc ← d.procedure
+  guard (proc.frame.ok.fields.contains Frame.anonymousResult)
+  let locals := (leadingLocals d.body 0 []).1
+  let occupied := Std.HashSet.ofList (slotNames proc.frame locals)
+  return Identifier.fresh occupied.inner '_' "result"
+
+private def renderWords (result? : Option String) (words : List String) : String :=
+  let words := match result? with
+    | none => words
+    | some result => words.map fun w =>
+      (w.dropPrefix? Frame.anonymousResult).elim w (fun suffix => result ++ suffix.toString)
+  String.intercalate " " words
+
 def render (entry : String) (declarations : Array Declaration) (selection : Option Lean.Json := none) (sourceFiles := true) : Product := Id.run do
   let mut text : Array String := #[]
   let mut mapping := #[]
   for d in declarations do
-    text := text.push (String.intercalate " " d.header.words)
+    let name := resultName? d
+    text := text.push (renderWords name d.header.words)
     for ln in d.body do
       let (mark,op) := Source.statement ln.words
       let indent := if mark.isSome then "" else "  "
-      text := text.push (indent ++ String.intercalate " " ln.words)
+      text := text.push (indent ++ renderWords name ln.words)
       if !op.isEmpty && op.head? != some "locals" then
         let row := [("core_line",Lean.toJson text.size),("line",Lean.toJson ln.number),("column",Lean.toJson ln.column)]
         mapping := mapping.push (Lean.Json.mkObj (row ++ (if sourceFiles then ln.file.toList else []).map fun f => ("source",Lean.toJson f)))
-    if !d.body.isEmpty || ["proc","frame","table","asm"].contains (d.words.headD "") then
+    let kind := d.words.headD ""
+    if ["proc","frame","table","asm"].contains kind || (kind != "static" && !d.body.isEmpty) then
       text := text.push "end"
   return ⟨entry,declarations,String.intercalate "\n" (text.push "").toList,mapping,selection⟩
 

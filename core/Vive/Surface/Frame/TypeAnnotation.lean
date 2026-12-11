@@ -35,4 +35,14 @@ def mapAnchors (spelling : String) (root : String → String) : String := Id.run
 def reanchor (spelling : String) (actual : String → String) : String :=
   mapAnchors spelling fun n => (actual n).takeWhile (· != '.')
 
+def typeArityError (name : String) (params : List String) (count : Nat) :=
+  let decl := (Core.Ty.named name (params.map Core.Ty.var)).spelling
+  let noun := if params.length == 1 then "argument" else "arguments"
+  s!"'{decl}' expects {params.length} type {noun}, found {count}"
+
+/-- Bind the complete argument list in declaration order. -/
+def bindTypeArguments (name : String) (params args : List String) : Except String (List (String × String)) := do
+  unless args.length == params.length do throw (typeArityError name params args.length)
+  return params.zip args
+
 end Vive.Surface.Frame

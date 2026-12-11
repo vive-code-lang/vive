@@ -28,7 +28,7 @@ _SURFACE = {"api", "signature", "build", "emit-core", "emit-core-export", "emit-
 _CORE = {"check-exe", "inspect", "loops", "ssa"}
 _NATIVE = {"export", "export-many", "export-local", "export-vtable", "bind-rust", "reference",
            "tables", "--observe"}
-_CHECKOUT_SURFACE = {"build-lib", "edit", "emit-core-exports", "core-api", "request", "serve"}
+_CHECKOUT_SURFACE = {"build-lib", "context", "edit", "emit-core-exports", "core-api", "request", "serve"}
 _CHECKOUT_CORE = {"coverage", "opt"}
 
 

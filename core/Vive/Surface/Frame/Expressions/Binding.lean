@@ -6,6 +6,7 @@ import Vive.Surface.Frame.Expressions.Constructor
 import Vive.Surface.Frame.CodeNames.Data
 import Vive.Surface.Frame.Host
 import Vive.Surface.Bounds
+import Vive.Source.Float
 
 /-! Infer expression types and resolve calls without evaluating their operands. -/
 
@@ -46,7 +47,7 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
     ⟨token, #[arg] ++ args, c⟩
 
 def resolveCall? (t : Token) (args : Array Expr) (expression := true) : Compile (Option ResolvedCall) := do
-  if t.text == "." then return none
+  if contextualConstructor t.text then return none
   if t.indexedMethod?.isSome then return ← receiverCall? t args
   let token := {t with text := ← callTarget t.text}
   if t.text.contains '.' && !(← hasCall (Source.Targets.name token.text)) then
@@ -62,15 +63,22 @@ def expressionCall? (expr : Expr) (scalar := true) : Compile (Option ResolvedCal
 def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
   let ⟨t,args,callee⟩ := call
   let inputs := callee.inputs
-  let args ← if args.any rangeArgument then do
-    unless callee.logical do problem t "forwarded expression inputs require a logical signature"
-    let s ← get
-    let mode := s.calls.forwardedMode callee (fun n => s.types[s.path n]?)
-    let expanded ← expandArguments t args.toList inputs (·.name) mode (·.byValue) callee.frame.logical
-    pure expanded.toArray
-  else if args.size < inputs.length then
-    pure (args ++ (callee.defaultInputs t.toSite args.size).toArray)
-  else pure args
+  let form := argumentForm args id
+  if !(form matches .positional) && !callee.logical then
+    problem t "named or forwarded expression inputs require a logical signature"
+  let args ← match form with
+    | .positional =>
+      if args.size < inputs.length then pure (args ++ (callee.defaultInputs t.toSite args.size).toArray)
+      else pure args
+    | .named =>
+      match callee.namedInputs t.toSite inputs args.toList id (fun _ e => e) id with
+      | .ok xs => pure xs.toArray
+      | .error why => problem t why
+    | .forwarded => do
+      let s ← get
+      let mode := s.calls.forwardedMode callee (fun n => s.types[s.path n]?)
+      let expanded ← expandArguments t args.toList inputs (·.name) mode (·.byValue) callee.frame.logical
+      pure expanded.toArray
   unless inputs.length == args.size do
     if let some values := callee.frame.logical.bind (·.defaults?) then
       problem t s!"{t.text} expects {inputs.length - values.length} to {inputs.length} inputs"
@@ -107,14 +115,31 @@ def staticFloat (t : Token) : Compile Bool := do
   unless (← callTarget t.text) == "static" do return false
   intrinsicAvailable "static"
 
-def decimalOnly : Expr → Compile Bool
+def floatIntrinsic? (name : String) : Compile (Option Source.FloatIntrinsic) := do
+  let some op := Source.FloatIntrinsic.ofName? name | return none
+  return if ← intrinsicAvailable name then some op else none
+
+/-- A floating expression with no typed operand can use a peer's precision. -/
+def contextualFloat : Expr → Compile Bool
   | .name t => pure t.isDecimal
-  | .call t _ => staticFloat t
-  | .unary _ e => decimalOnly e
+  | .call t ⟨args⟩ => do
+    if ← staticFloat t then return true
+    if (Source.FloatIntrinsic.ofName? t.text).isNone then return false
+    unless (← floatIntrinsic? (← callTarget t.text)).isSome do return false
+    for arg in args do
+      unless (decimalAtom? arg).isSome || (← contextualFloat arg) do return false
+    return true
+  | .unary _ e => contextualFloat e
   | .binary _ a b => do
-    if ← decimalOnly a then return (decimalAtom? b).isSome || (← decimalOnly b)
-    return (decimalAtom? a).isSome && (← decimalOnly b)
+    if ← contextualFloat a then return (decimalAtom? b).isSome || (← contextualFloat b)
+    return (decimalAtom? a).isSome && (← contextualFloat b)
   | _ => pure false
+
+def floatInputType (hint : Expr → Compile String) (args : Array Expr) : Compile String := do
+  for arg in args do
+    unless ← contextualFloat arg do
+      if let some ty ← floatName? (← hint arg) then return ty
+  return "f64"
 
 def numericConstructor? (name : String) : Compile (Option String) := do
   (← get).shapes.numericConstructor? hasCall name
@@ -146,15 +171,17 @@ def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (S
   let start := if first matches .literal {text := "..", ..} 0 then none else some first
   return some (field.toSite,.field value field,start,width)
 
-def tableKind? (t : Token) : Compile (Option TableKind) := do
-  if (← nameType t.text).isSome then return none
-  if let some kind := (← get).tables[t.text]? then return some kind
-  match (← get).codes.column? t.text with
-  | .error msg => problem t msg
+def indexedTable? (base : Expr) : Compile (Option TableRead) := do
+  let some (root,field) := tableBase? base | return none
+  if !root.isColumn && (← nameType root.text).isSome then return none
+  let st ← get
+  match st.codes.indexedTable? (fun k => st.tables[k]?) root field with
+  | .error msg => problem root msg
   | .ok none => return none
-  | .ok (some kind) =>
-    modify fun s => {s with tables := s.tables.insert t.text kind}
-    return some kind
+  | .ok (some item) =>
+    if let some key := item.cache? then
+      modify fun s => {s with tables := s.tables.insert key item.kind}
+    return some item
 
 private def isProducer : Expr → Bool
   | .propagate _ (.call ..) => true
@@ -207,11 +234,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let some (_,ty) ← byteProjection? e (some owner) then return ty.spelling
   | .index base .. =>
     if let some (_,fmt) ← cellLayout? base then return fmt.valueType
-    if let .name t := base then
-      match ← tableKind? t with
-      | some (.floating p) => return p.spelling
-      | some (.bytes _) => return "bytes"
-      | _ => pure ()
+    if let some item ← indexedTable? base then return item.valueType
     if let some ty ← fieldType? base then
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem
     if let some path ← indexedPath? e then return path.ty
@@ -226,14 +249,18 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       return (← get).shapes.operandType x y (← operand x) (← operand y) (commonArithmetic op.text)
   | .call t args =>
     if let some ty ← heldDescriptor? e then return ty.spelling
+    if t.text == "if word" then
+      let #[_,a,b] := args | problem t "expected two conditional values"
+      return ((← get).shapes.selectionType? true a b (← bindingHint true a) (← bindingHint true b)).getD "word"
     if ← staticFloat t then return "f64"
     let target ← callTarget t.text
+    if (← floatIntrinsic? target).isSome then return ← floatInputType (bindingHint true) args
     if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
     if let some (ty,_) ← bitsConstructor? t.text then return ty
     if extremum target && !(← hasCall target) then
       if let #[a,b] := extremumOperands t args then
         let s ← get
-        if let some ty := s.shapes.extremum? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then return ty
+        if let some ty := s.shapes.selectionType? s.ambientArithmetic a b (← bindingHint true a) (← bindingHint true b) then return ty
     if let some ty ← numericConstructor? target then return ty
     if projecting then
       if let some call ← resolveCall? t args then

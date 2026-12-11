@@ -100,6 +100,15 @@ The second lists `ViewFold` under `templates`. It shows the required
 arguments for `instantiate ViewFold name Item State combine` and the
 default group width. [Try it on a row](../core/std/README.md#reduce-a-view-to-one-value).
 
+Use the dotted name for a [value module](../surface/std/README.md).
+`vive signature std.search --entry lower` shows a `Words` input,
+a `Value` key and an `Index` result. The Core query
+`vive signature std/search.vive --entry lower_bound` shows a `span`
+and its physical exits. Both queries first look for `std/search.vive`
+in the working directory. Use the same spelling with `check`, `run`
+and `export`. For example, `vive run std/bit_unpack.vive bits_expand_msb8 128`
+returns `{"status":"ok","result":1}` with the bundled library.
+
 Omit `--entry` to list visible signatures. Pass an unfinished framed file
 to see the names it imports. For a package, pass its directory or `.vpkg`
 archive. Use the qualified name of a public procedure or the plain name
@@ -651,6 +660,10 @@ output relative to the build directory. To select a single procedure, use
 to `python -m vive.stage`. The depfile targets `OUTPUT/sources.cmake` and
 belongs on the generator machine. Declare the generated C and headers as
 additional outputs and use `restat = 1`.
+
+Adding a local `std/` file can replace a bundled import. CMake watches
+for that file. A depfile watches its nearest existing directory until
+the file exists, so adding other entries there can also trigger staging.
 
 ## Build and test the wheel
 

@@ -57,12 +57,12 @@ def signature (rs : List Record) (reg : Registry) (ctx : Scope) (q : Proc) (w : 
 def readSignature (rs : List Record) (reg : Registry) (ctx : Scope) (q : Proc) (w : C.Objects.Incoming.Header) :
     Option (PLift (signature rs reg ctx q w)) := do
   if size : q.args.length = w.parameters.length ∧ C.Objects.Public.destinations w.parameters = [] then
-    let check (i : Nat) : Check (PLift (Argument rs reg ctx q w i)) := do
+    let check (i : Nat) : Certification.Result (PLift (Argument rs reg ctx q w i)) := do
       let some item := parameter rs reg q.args[i]!.ty (ctx.kind i) (w.slices.contains i) (C.Objects.Public.param w.parameters i)
         | throw ⟨q.name,none,"incompatible incoming object type"⟩
       if live : q.args[i]!.live then return ⟨live,item.down⟩
       throw ⟨q.name,none,"expected occupied input slot"⟩
-    let all ← (ObjectC.visit check (List.range q.args.length)).toOption
+    let all ← (Certification.all check (List.range q.args.length)).toOption
     return ⟨size.1,size.2,all.down⟩
   none
 

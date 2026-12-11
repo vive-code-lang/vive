@@ -1,5 +1,5 @@
 import Vive.Core.Parallel.Site
-import Vive.Core.RangeReference
+import Vive.Core.Range.Restoration
 import Vive.Core.Reference.Machine
 
 /-! A checked join gives the two workers independent caller slots. -/

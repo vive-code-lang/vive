@@ -58,7 +58,20 @@ For a value function, pass decimal integers and `true` or `false`. Type large in
 {"status":"ok","value":"-9223372036854775807"}
 ```
 
-For a framed procedure, use `hex:` followed by byte pairs for bytes and `span:` followed by comma-separated decimal words for a word span. This [procedure](../core/spec/examples/borrowed-fields.vive) reads the same six bytes at offset 0 in both byte orders.
+Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-separated decimal words for `Words`. A value function with a scalar result can borrow these inputs. This [word-span function](std/words.vive) returns their sum.
+
+<!-- vive:run -->
+```sh
+./vive run surface/std/words.vive --entry total --inputs span:2,3,5
+```
+
+```json
+{"status":"ok","value":10}
+```
+
+For `edit data:Bytes`, the observation also contains `mutableBytes`, one array per editable input in argument order. A trap can leave earlier writes in those arrays. Fixed-input `build` and `emit-core` accept only scalars.
+
+The same input forms work for framed procedures. This [procedure](../core/spec/examples/borrowed-fields.vive) reads the same six bytes at offset 0 in both byte orders.
 
 <!-- vive:run -->
 ```sh
@@ -70,6 +83,33 @@ For a framed procedure, use `hex:` followed by byte pairs for bytes and `span:` 
 ```
 
 Standalone file commands also accept one JSON array. The same inputs are `--inputs '["hex:000100000000",0]'`. In a JSON array for a value function, quote integers whose magnitude exceeds 2⁵³ − 1.
+
+## Read a record or tagged result
+
+A typed file call returns a copyable record as an object with named fields. For a `Result` or named sum, `tag` gives the constructor and `payload` lists its active values. An alternative without arguments has an empty payload.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/records/outcomes/public/packets.vive --entry make_result --inputs 7 true
+```
+
+```json
+{"status":"ok","value":{"tag":"Ok","payload":[{"left":7,"ready":true}]}}
+```
+
+With `--inputs 7 false`, the same function returns `{"status":"ok","value":{"tag":"Err","payload":[0]}}`. With `--inputs 18 true`, the conversion to `Count` exceeds its upper bound of 17. The command reports `{"status":"trap"}` and exits 1.
+
+To pass a copyable record or alternative as an argument, give `--inputs` the same JSON object you would read from `value`. Use the declared field names in any order. A `payload` array follows the constructor’s argument order. Quote large integers inside these objects as you would in a JSON input array.
+
+<!-- vive:run -->
+```sh
+./vive run surface/tests/records/outcomes/public/packets.vive --entry copy_result \
+  --inputs '{"tag":"Ok","payload":[{"ready":true,"left":7}]}'
+```
+
+```json
+{"status":"ok","value":{"tag":"Ok","payload":[{"left":7,"ready":true}]}}
+```
 
 ## Build a fixed-input executable
 
@@ -127,20 +167,23 @@ out=$(mktemp -d)
   --entries increase flip choose at -o "$out/lib"
 ```
 
-If a function calls a Core provider, pass `--core-library FILE`. The running Surface compiler checks and reloads the provider by default. To run a separate declaration query, use `--core-query interpreted` or `--core-query compiled`. Setting `--lake PATH` or `LAKE` also selects a separate query and defaults to interpreted mode. Try the [single-entry](tests/build/library-provider/README.md) or [grouped](tests/build/library-provider-group/README.md) C caller.
+Bundled value modules select their Core providers automatically. The builder stages all selected providers together. A project copy of a module takes precedence over the bundled file and does not select a provider. Pass `--core-library FILE` to replace the whole selection with your own provider. Try the [two bundled providers](tests/build/library-provider-group/README.md#build-with-bundled-providers) or [explicit provider](tests/build/library-provider/README.md) examples.
+
+The running Surface compiler checks and reloads the providers by default. To run a separate declaration query, use `--core-query interpreted` or `--core-query compiled`. Setting `--lake PATH` or `LAKE` also selects a separate query and defaults to interpreted mode.
 
 Use `--opt s` for size optimization and `--link-layout compact` for the compact ELF layout. See the [single-entry](tests/build/library/README.md), [group](tests/build/library-group/README.md) and [compact-layout](tests/build/compact-layout/README.md) examples for independent C callers and the profiles they exercise.
 
 ## Export runtime inputs
 
-Use `emit-core-export` when you want to inspect or compile the lowered procedure yourself. Omitting `--inputs` leaves the count as a runtime parameter. `--map` records the originating Surface locations.
+Use `emit-core-export` to inspect or compile a procedure with runtime inputs. Its `--map` file records the exported name in `core_entry` and the originating Surface locations in `mappings`. Use `core_entry` when passing generated files to Core tools.
 
 ```sh
 out=$(mktemp -d)
 ./vive emit-core-export surface/spec/examples/sum.vive --entry sum_to \
   --output "$out/sum.vive" --map "$out/sum.map.json"
 ./vive check "$out/sum.vive"
-./vive export "$out/sum.vive" surface_export vive_sum_to > "$out/sum.c"
+entry=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["core_entry"])' < "$out/sum.map.json")
+./vive export "$out/sum.vive" "$entry" vive_sum_to > "$out/sum.c"
 ```
 
 `sum_to` is the Surface name, `surface_export` the emitted Core name, and `vive_sum_to` the symbol selected for C. Here `nativeC export` emits `bool vive_sum_to(uint64_t x0, uint64_t *result)`. On success it writes the result and returns true. A trap returns false and leaves the output untouched. A successful Boolean false writes zero and returns true. The [direct export contract](CORE_INTERFACE.md#direct-runtime-scalar-export) covers structured results, and the [native manual](../core/tools/native.md) covers C and Rust bindings.
@@ -155,7 +198,33 @@ call forms. Use `./vive signature` in a checkout.
 
 Use `api` for a module's public contract and `signature` for a callable name visible from the caller's file. The latter includes private helpers and imported names. In an indented procedure the query reads headers before lowering the body, so it works while you are writing the caller. Scalar modules report checked types, including inferred signatures. [File query example](README.md#find-how-to-call-a-procedure)
 
-Omit `--entry` to see the procedures in `signatures` and any visible
+An optional input has a `default` field with its exact decimal value as a
+string. The positional call example omits optional trailing inputs. Run
+`./vive signature core/std/leb128_read.vive --entry uleb64_prefix` to see
+why `uleb64_prefix(src, offset)` uses `1` for both `bounded` and `minimal`.
+A [result default](SYNTAX.md#give-success-results-a-default) shortens a
+`return` inside the body. The caller still receives every success role.
+
+To inspect a library directly, use the spelling from the import. A
+local `std/search.vive` in the working directory takes precedence.
+With the bundled libraries, these commands select the value function
+over `Words` and the Core procedure over a `span`, respectively.
+
+<!-- vive:run -->
+```sh
+./vive signature std.search --entry lower
+./vive signature std/search.vive --entry lower_bound
+```
+
+`check`, `run` and `export` use the same lookup. For example, the
+bundled `bits_expand_msb8` returns `1` when only the high bit is set.
+
+<!-- vive:run -->
+```sh
+./vive run std/bit_unpack.vive bits_expand_msb8 128
+```
+
+Omit `--entry` from `signature` to see the procedures in `signatures` and any visible
 published input groups, declaration families and fragments in `templates`. You can
 query a library before instantiating anything.
 
@@ -200,7 +269,7 @@ The report suggests `import scheme_library.extrema as extrema;` and `extrema.max
 
 ## Check a Core provider
 
-A Surface declaration can bind an operation implemented by a Core library. Pass the provider explicitly. First check the source bindings, then emit the callable procedure and check its graph in Core.
+A Surface declaration can bind an operation implemented by a Core library. A [bundled value module](std/README.md#choose-a-module-and-provider) selects its provider automatically. For your own provider, pass `--core-library FILE` to replace that selection. First check the source bindings, then emit the callable procedure and check its graph in Core.
 
 ```sh
 dir=surface/tests/libraries/multi-output

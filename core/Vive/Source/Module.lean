@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.IOOrder
-import Vive.Source.Module.Binding
-import Vive.Source.Module.Reader
+import Vive.Source.Module.Values
+import Vive.Surface.ModuleGraph.Providers
 
 /-! The public source loader captures physical and lexical imports, then
     binds their interfaces. Replay uses the same binder on saved sources. -/
@@ -15,8 +15,9 @@ structure Snapshot extends Files where
   seen : Std.HashSet String := {}
 
 def Snapshot.resolve (input : Snapshot) (choices : Implementations)
-    (requested : System.FilePath) (site : Option String) : IO (Snapshot × System.FilePath) := do
-  let physical ← readAt requested site (Surface.ModuleGraph.overlayPath requested)
+    (requested : System.FilePath) (site : Option String) (bundled : Option System.FilePath := none) :
+    IO (Snapshot × System.FilePath) := do
+  let physical ← bundled.elim (readAt requested site (Surface.ModuleGraph.overlayPath requested)) pure
   let selected := (choices[physical.toString]?).elim physical System.FilePath.mk
   if requested == selected then return (input, selected)
   return ({input with aliases := input.aliases.push requested.toString}, selected)
@@ -35,14 +36,6 @@ def importPath (path : System.FilePath) (owner : Option String) (name : String) 
   let label := name.replace "." "/" ++ ".vive"
   return (label,root / label)
 
-private def moduleFile (path : System.FilePath) (owner : Option String) (name : String)
-    (supplied : Std.HashMap String String) : IO String := do
-  let (label,target) := importPath path owner name
-  let dir := path.parent.getD "."
-  if let some std ← Surface.ModuleGraph.bundledFile label target supplied then
-    return relativeImport std dir
-  return if FileImport.isPath name then name else relativeImport target dir
-
 def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String String) (site : Option String) : IO String :=
   match supplied[path.toString]? with
   | some text => pure text
@@ -51,26 +44,27 @@ def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String Strin
     let some text := String.fromUTF8? data | throw (IO.userError "source must be UTF-8")
     pure text
 
-/-- A captured brace module has already visited its import graph. A
-    physical or framed unit supplies its ordinary import declarations. -/
+/-- A brace module has already visited its lexical imports. Visit the
+    providers they selected before lowering that graph. -/
 def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : String)
-    (supplied : Std.HashMap String String) : IO (Snapshot × Array FileImport) := do
+    (supplied : Std.HashMap String String) : IO (Snapshot × Array FileImport × Option Surface.ModuleGraph) := do
   let mut input := base
   if !input.frames.contains path.toString && Surface.Preamble.present source then
     let graph ← Surface.ModuleGraph.load path none (supplied.insert path.toString source)
     let mut docs := input.lexicalTexts
     for u in graph.modules.extract 1 graph.modules.size do docs := docs.insert u.path u.source
     if graph.frames.isEmpty then
-      let m ← IO.ofExcept (lowerGraph graph)
-      return ({input with lexicalTexts := docs, surfaceModules := input.surfaceModules.insert path.toString m,
-                          surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture},#[])
+      let roots := (← Surface.ModuleGraph.libraries).providers graph
+      let imports := roots.toArray.map fun file => (⟨file.toString,none,1,false⟩ : FileImport)
+      return ({input with lexicalTexts := docs, localImports := input.localImports && imports.isEmpty,
+                          surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture},imports,some graph)
     let (_,m,_) ← IO.ofExcept (frameGraph graph)
     input := {input with frames := input.frames.insert path.toString m}
     if graph.modules.size > 1 then
       input := {input with lexicalTexts := docs, surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture}
   let imports := fileImports source (input.frames[path.toString]?.map (·.unit))
   let localImports := input.localImports && imports.all (fun dep => siblingFile dep.name)
-  return ({input with localImports},imports)
+  return ({input with localImports},imports,none)
 
 open scoped Vive.Analysis.IOOrder in
 def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
@@ -78,16 +72,20 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
   if prior.seen.contains path.toString then return prior
   let source ← Snapshot.fetch path supplied site
   let base := {prior with seen := prior.seen.insert path.toString, texts := (path.toString, source) :: prior.texts}
-  let (initial,imports) ← Snapshot.parseImports path base source supplied
+  let (initial,imports,values) ← Snapshot.parseImports path base source supplied
   let frame := initial.frames[path.toString]?
   let mut input := initial
   for dep in imports do
-    let file ← moduleFile path (frame.bind (·.sourceModule)) dep.name supplied
-    let target := (path.parent.getD ".") / file
+    let request := importPath path (frame.bind (·.sourceModule)) dep.name
+    let bundled ← Surface.ModuleGraph.bundledFile request.1 request.2 supplied
     let atLine := some s!"{path}:{dep.line}"
-    let (resolved,child) ← input.resolve choices target atLine
+    let (resolved,child) ← input.resolve choices request.2 atLine bundled
     let deps := resolved.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
     input ← Snapshot.visit child {resolved with dependencies := deps} supplied choices atLine
+  if let some graph := values then
+    let files := if imports.isEmpty then input.toFiles else {input.toFiles with texts := input.texts.reverse}
+    let m ← IO.ofExcept do (← files.admitValues graph).lowerLinked
+    return {input with surfaceModules := input.surfaceModules.insert path.toString m}
   return input
 partial_fixpoint
 
@@ -133,17 +131,15 @@ def declarationHeaders (sources : Texts) (choices : Implementations)
   let files ← if roots.isEmpty then pure ({} : Files) else captureRoots roots supplied choices
   let files ← IO.ofExcept files.bindFileNames
   let families ← IO.ofExcept files.availableFamilies
-  let publicImports := Thunk.mk fun _ => files.publicImports
-  let published := files.templateProviders templates families publicImports
-  let sources' := files.expansions families {} templates published
-  let paths := files.texts.map fun (file,_) => (file,Thunk.mk fun _ => reachableFiles files.dependencies file)
-  let types := files.headerTypes (files.nominalScope sources' paths) {} (fun _ => {}) (files.dimensions sources' {})
-  let bindings ← IO.ofExcept (files.headerScopes sources' types templates publicImports)
-  let index := Thunk.mk fun _ => files.declarationIndex {} templates families published
+  let plan ← IO.ofExcept (files.planHeaders families (files.texts.map Prod.fst) templates)
+  let expanded := Std.HashMap.ofList (plan.sources.map fun input => (input.file,input))
   let mut result := {}
   for (file,src) in sources do
-    let imports := files.importedFamilies families file templates published
-    let h ← IO.ofExcept (prepareFrame src (some file) imports true {inputs? := (bindings file).inputs?} (codes := files.declarationCodes {} file index))
+    let bindings : HeaderBindings := {inputs? := (plan.bindings file).inputs?}
+    -- Masking a manifest import can change the text used for discovery.
+    let h ← IO.ofExcept <| match expanded[file]?.filter (·.source == src) with
+      | some input => input.headers true bindings
+      | none => prepareFrame src (some file) (plan.templates file) true bindings (plan.codes file)
     result := result.insert file h.scope.calls
   return result
 
@@ -165,7 +161,7 @@ def Files.restore (files : Files) (captures : Array (String × Surface.ModuleCap
     let graph ← Surface.ModuleGraph.restore c docs
     result := {result with surfaceCaptures := result.surfaceCaptures.insert root c}
     if graph.frames.isEmpty then
-      let m ← lowerGraph graph
+      let m ← (← result.admitValues graph).lowerLinked
       result := {result with surfaceModules := result.surfaceModules.insert root m}
     else
       let (_,m,_) ← frameGraph graph

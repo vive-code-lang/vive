@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Machine.Take
 import Vive.Core.Reference.FiniteWorker
 
 /-! Recognize a local fold that consumes its owning word buffer. Each lap is

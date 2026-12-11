@@ -18,8 +18,8 @@ def boundMember? (s : Callables) (ty method : String) (receiver : Core.Ty) : Exc
   let mut found := none
   for r in keys do
     for protocol in s.associated.protocols.getD r {} do
-      for (label,_) in s.memberSpellings (.protocol protocol) do
-        let n := label ++ "_" ++ method
+      for member in s.interfaceNames protocol do
+        let n := member.qualifier ++ "_" ++ method
         let some c := s.find? n | continue
         let some id := c.frame.member | continue
         if id.name != method || id.protocol != protocol then continue
@@ -74,31 +74,51 @@ private def physicalName (root name : String) : Bool :=
     ((Core.reservedTypeName root || ["borrow","fp","int","read","select","value"].contains root) &&
       Source.StorageOp.isVerb name)
 
+/-- A shared method list can include a sibling the caller cannot import
+    or a spelling shadowed by a local declaration. -/
+private def provider? (s : Callables) (entry : ProviderAlias) : Option Callable :=
+  (s.find? entry.name).filter fun c => c.modulePath.getD "" == entry.origin
+
 private def receiverType? (s : Callables) (c : Callable) : Option Core.Ty := do
   let arg ← c.frame.formals.find? (·.live)
-  return (← ({s with parameters := c.typeParams} : Callables).storageType? (← arg.type)).referent
+  let ty := unanchored (← arg.type)
+  return (← (s.typeScope.resolve c.typeParams ty).toOption).referent
 
-/-- Substitution preserves a closed type and the outer constructor of an open
-    type. Keep candidate order, including for different import qualifiers. -/
-private def providerIndex (s : Callables) (names : MemberSpellings) : Option (Core.Ty → MemberSpellings) := Id.run do
-  let mut exacts : Std.HashMap Core.Ty (List (Nat × (String × String))) := {}
-  let mut heads : Std.HashMap UInt64 (List (Nat × (String × String))) := {}
-  for n in names.reverse, i in [0:names.length] do
-    let some ty := (s.find? n.1).bind s.receiverType? | return none
-    if ty matches .var _ then return none
-    if Core.TypeGrowth.isGround ty then
-      exacts := exacts.insert ty ((i,n) :: exacts.getD ty [])
+/-- Substitution preserves a closed type and the outer constructor of an
+    open type. A bare parameter can match any receiver. Keep the original
+    ordering of candidates for alias selection and ambiguity diagnostics. -/
+private def providerIndex (s : Callables) (names : List ProviderAlias) : ProviderIndex := Id.run do
+  let mut index : ProviderIndex := {}
+  for entry in names.reverse, i in [0:names.length] do
+    let some ty := (s.provider? entry).bind s.receiverType? | continue
+    let candidate := (i,entry)
+    if ty matches .var _ then
+      index := {index with anyType := candidate :: index.anyType}
+    else if Core.TypeGrowth.isGround ty then
+      index := {index with exacts := index.exacts.insert ty (candidate :: index.exacts.getD ty [])}
     else
-      heads := heads.insert ty.headHash ((i,n) :: heads.getD ty.headHash [])
-  return some fun ty => ((exacts.getD ty []).merge (heads.getD ty.headHash []) (·.1 ≥ ·.1)).map Prod.snd
+      let key := ty.headHash
+      index := {index with heads := index.heads.insert key (candidate :: index.heads.getD key [])}
+  return index
+
+private def providerNames (s : Callables) (method : String) (receiver : Core.Ty) : List ProviderAlias :=
+  s.memberNames fun members =>
+    let group := members.providers.getD method {}
+    match group.index? with
+    | none => group.names
+    | some delayed =>
+      let index := delayed.get
+      let typed := (index.exacts.getD receiver []).merge (index.heads.getD receiver.headHash []) (·.1 ≥ ·.1)
+      (typed.merge index.anyType (·.1 ≥ ·.1)).map Prod.snd
 
 /-- One lazy index per overloaded method, shared by procedures in the same file. -/
 def indexProviders (s : Callables) : Callables :=
   let scope (members : MemberNames) :=
-    members.fold (fun (out : MemberNames) key group =>
-      if key matches .provider _ && group.names matches _ :: _ :: _ then
-        let names := group.names
-        out.insert key {names, select? := Thunk.mk fun _ => s.providerIndex names}
+    members.providers.fold (fun (out : MemberNames) method group =>
+      let names := group.names
+      if names matches _ :: _ :: _ then
+        let index := Thunk.mk fun _ => s.providerIndex names
+        {out with providers := out.providers.insert method {names, index? := some index}}
       else out) members
   {s with members := scope s.members,
           package := s.package.map fun p => {p with members := p.members.map scope} }
@@ -106,11 +126,11 @@ def indexProviders (s : Callables) : Callables :=
 /-- Compare the providers of this spelling through the same aliases as
     an ordinary call. The first live input must match the actual receiver. -/
 private def providerTarget? (s : Callables) (receiver : Core.Ty) (method : String) : Except String (Option String) := do
-  let stem := (method.splitOn "<").head!
+  let stem := Source.Targets.name method
   let mut found := none
-  for (name,owner) in s.memberSpellings (.provider stem) (some receiver) do
-    let some c := s.find? name | continue
-    if c.modulePath.getD "" != owner then continue
+  for entry in s.providerNames stem receiver do
+    let name := entry.name
+    let some c := s.provider? entry | continue
     let some t := s.receiverType? c | continue
     unless (t.receiverBindings? receiver).isSome do continue
     -- A mixed module offers only callable source names. Import qualifiers
@@ -133,19 +153,19 @@ def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   let written ← liftM (receiverHeads spelling)
   let select (heads : List String) := heads.findSomeM? fun head => findCall (head ++ "_" ++ method)
   if let some target ← select written then return some target
-  let storage := s.storageType? ty
-  if let some type := storage then
+  let scope := s.typeScope
+  let storage := scope.resolve s.parameters spelling
+  if let .ok type := storage then
     observe type.referent method
     if let some target ← liftM (s.boundMember? ty method type.referent) then return some target
-  if let some aliases := s.aliasScope.bind (·.get.toOption) then
-    if written.any (fun n => (aliases.alias? n).isSome) then
-      let expanded ← liftM (aliases.resolve s.parameters spelling)
-      let heads ← liftM (receiverHeads expanded.spelling)
-      if let some target ← select (heads.filter (!written.contains ·)) then
-        return some target
+  if s.aliasScope.isSome && written.any (fun n => (scope.alias? n).isSome) then
+    let expanded ← liftM storage
+    let heads ← liftM (receiverHeads expanded.spelling)
+    if let some target ← select (heads.filter (!written.contains ·)) then
+      return some target
   unless allowFree do return none
   if let some target ← findCall method then return some target
-  let some receiver := storage | return none
+  let .ok receiver := storage | return none
   liftM (s.providerTarget? receiver.referent method)
 
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)

@@ -52,7 +52,7 @@ private def each (w : C.Service.Wrapper) (mode : Bool) : (t : Option Completion)
 def mode (c : Product p ts opts) (observe : Bool) (results : Launch.Profiles {} (completed c.workers.lowering.graph) []) :
     Result (Verified c observe) := do
   let image ← read c.unit c.workers observe
-  let all ← Reference.Ownership.Arena.each (P := fun x => works image.body observe x.2) (fun x => each image.body observe x.2) results.values
+  let all ← Certification.all (P := fun x => works image.body observe x.2) (fun x => each image.body observe x.2) results.values
   return ⟨image,fun cfg t h => by
     obtain ⟨x,mem,eq⟩ := results.complete cfg
     have ok := all.down x mem

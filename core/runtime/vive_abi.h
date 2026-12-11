@@ -100,6 +100,20 @@ VV_STATE_INLINE void vv_buffer_state_dispose(vv_buffer_state *state) {
     *state = empty;
 }
 
+/* Exclusive caller-owned storage for snapshots whose checked owner header
+   stays fixed throughout the call. Zero initialization creates an empty workspace. */
+typedef struct {
+    uint64_t *data;
+    size_t capacity;
+    void (*release)(void *);
+} vv_word_workspace;
+
+static inline void vv_word_workspace_dispose(vv_word_workspace *workspace) {
+    if (workspace->release) workspace->release(workspace->data);
+    const vv_word_workspace empty = {NULL, 0, NULL};
+    *workspace = empty;
+}
+
 /* A shared reference borrows a value and its package identity. A whole
    owner lends its live disposer slot, so a reset invalidates that loan. */
 #ifdef __cplusplus
