@@ -1233,7 +1233,7 @@ lap `k` uses index `first + k < stop`. The coalesced guard for four-byte
 cells uses `stop <= len(view) / 4` even when the first cell seeds a
 reduction and the loop starts at cell one. A view of exactly `stop`
 cells then reaches the fitted loop. The bound also covers a field
-offset within each cell. [Absolute counter proof](../Vive/Core/Optimize/Loops/Ordered.lean)
+offset within each cell. [Absolute counter proof](../Vive/Core/Optimize/Elision/OrderedProof.lean)
 
 An integer map can start at any index and visit consecutive cells of
 different widths. If each stream uses the same index, take the smallest
@@ -1272,6 +1272,9 @@ multiplying a 64-bit index by two discards its top bit. The
 [stream validator](../Vive/Core/Optimize/Elision/Stream.lean) checks a
 second equation for the index **at the multiplication**. For a checked
 sum, it checks both the sum and the tested addend **at the comparison**.
+The [approved plan](../Vive/Core/Optimize/Loops/Ordered/Plan.lean) carries
+these [recurrences](../Vive/Core/Optimize/Elision/Stream/Certificate.lean)
+and the entry facts that justify each merged window.
 On each admitted lap, [`Approved.fitted_arithmetic`](../Vive/Core/Optimize/Elision/OrderedProof.lean)
 proves that the high word is zero (`highZero`) or that the sum is at
 least the base term (`aboveBase`) or the lap term (`aboveLap`). Every

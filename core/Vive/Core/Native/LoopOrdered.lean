@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.StreamFold
-import Vive.Core.Optimize.Loops.Ordered
+import Vive.Core.Optimize.Loops.Ordered.Plan
 import Vive.Core.Native.ByteAccess
 import Vive.Core.Native.Instructions
 import Vive.Core.Native.Debug
