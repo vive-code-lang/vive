@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Execution
 import ViveProofs.Execution
 
@@ -48,7 +49,7 @@ private theorem dispatch_ok (c : EntryChecks graph root) (covered : Execution.Co
     · split <;> first | rfl | simp_all
 
 private theorem composition (c : EntryChecks graph root) (covered : Execution.Covers c) :
-    Nonempty (FrameOccupancy.Composition.Certificate (Vive.Compiler.Inspect.declarations graph) graph root true) := by
+    Nonempty (FrameOccupancy.Composition.Certificate graph.declarations graph root true) := by
   unfold Execution.Covers at covered
   split at covered
   · obtain ⟨w, _⟩ := covered
@@ -213,7 +214,7 @@ private theorem sharedExit {p : Checked} {q : CheckedProc}
     exact ⟨later, extends_, kept, rights, initial.2⟩
 
 private theorem sharedLaw {c : EntryChecks graph name} (claim : Covered .sharedPools c) :
-    ∃ orig : Ownership.Arena.Certificate (Vive.Compiler.Inspect.declarations graph) graph name,
+    ∃ orig : Ownership.Arena.Certificate graph.declarations graph name,
       Nonempty (Scoped.Certificate orig) := by
   obtain ⟨a, _, ok⟩ := claim
   cases cert : a.scoped with

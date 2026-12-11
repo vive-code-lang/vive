@@ -1,12 +1,10 @@
-import hash_table_storage.vive
-import packed_bytes.vive
-import sparse_clear.vive
+imports hash_table_storage packed_bytes sparse_clear
 
 # Metadata holds twice as many bucket heads as dense slots, followed by
 # one next link per dense slot. Links store index + 1; zero ends a chain.
 # A vacant slot uses its next link for the free list. Slots below top are
 # either in one bucket chain or on the free list.
-private record HashSet<K> cells:slots<K> meta:owner mask:word top:word free:word
+private record HashSet<K> cells:slots<K> meta:owner mask top free:word
 
 places: word
 
@@ -353,8 +351,8 @@ fn cursor_close<K> take cursor -> set ! cursor
 
 # A predicate scan owns the set. Its probe lends the key from the actual slot.
 # Keeping advances the predecessor. Taking leaves it pointing at the successor.
-private record HashSetFilter<K> set:HashSet<K> bucket:word pred:word
-private record HashSetProbe<K> scan:HashSetFilter<K> slot:word link_cell:word
+private record HashSetFilter<K> set:HashSet<K> bucket pred:word
+private record HashSetProbe<K> scan:HashSetFilter<K> slot link_cell:word
 
 fn filter<K> take set -> scan ! set
   unpack set ..
@@ -418,8 +416,8 @@ fn filter_close<K> take scan -> set ! set
 
 # Lazy binary operations keep both arenas alive. The first pass visits the
 # left set; union and symmetric difference then visit right-only keys.
-private record HashSetAlgebra<K> active:HashSetCursor<K> other:HashSet<K> mode:word phase:word
-private record HashSetAlgebraVisit<K> read item:HashSetVisit<K> other:HashSet<K> mode:word phase:word
+private record HashSetAlgebra<K> active:HashSetCursor<K> other:HashSet<K> mode phase:word
+private record HashSetAlgebraVisit<K> read item:HashSetVisit<K> other:HashSet<K> mode phase:word
 
 private fn algebra_open<K> take left right, mode -> iter ! left right
   let cur:HashSetCursor<K>
@@ -614,7 +612,7 @@ fn scan_next<K> ..Reader edit next -> key:ref<K>
   fail
 
 # Retain the physical scan position and the exact number of live items.
-private record HashSetIter<K> anchored HashSet<K> next:word left:word
+private record HashSetIter<K> anchored HashSet<K> next left:word
 
 fn iter<K>(..Reader) -> iter:HashSetIter<K>@set
   left = set.cells.len
@@ -660,7 +658,7 @@ fn release_empty<K>(take iter:HashSetIntoIter<K>) ! iter
 
 # The directory stays with the drain. Neither lookup nor insertion can observe
 # its old links while keys are being yielded from the sparse backing.
-resource HashSetDrain<K> entries:HashSetIntoIter<K> meta:owner mask:word initial:word
+resource HashSetDrain<K> entries:HashSetIntoIter<K> meta:owner mask initial:word
 
 namespace set
 

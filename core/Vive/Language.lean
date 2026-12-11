@@ -1,4 +1,4 @@
-import Std
+import Vive.Language.Runtime
 
 /-! The scheduler model is a finite table of recursive procedures.
 Entries and exits describe local state. A primitive produces a yes/no outcome
@@ -6,55 +6,6 @@ or waits. A cut partitions local state, retaining a frame around a call or
 giving one part to each forked child. One global store is threaded through
 every task instruction. The scheduler chooses which child runs at each fork. -/
 namespace Vive.Language
-
-def pick (v : α × α) (b : Bool) : α := if b then v.1 else v.2
-
-inductive Instr (Op Cut : Type) where
-  | step (op : Op) (yes no : Nat)
-  | jump (target : Nat)
-  | branch (yes no : Nat)
-  | ret (success : Bool)
-  | call (cut : Cut) (callee yes no : Nat)
-  | tail (callee : Nat)
-  | fork (cut : Cut) (leftProc rightProc yes no : Nat)
-  deriving Repr
-
-instance [Inhabited Op] : Inhabited (Instr Op Cut) := ⟨.step default 0 0⟩
-
-def Instr.retarget (target : Nat → Nat) : Instr Op Cut → Instr Op Cut
-  | .step op yes no => .step op (target yes) (target no)
-  | .jump dst => .jump (target dst)
-  | .branch yes no => .branch (target yes) (target no)
-  | .call cut id yes no => .call cut id (target yes) (target no)
-  | .fork cut l r yes no => .fork cut l r (target yes) (target no)
-  | instr => instr
-
-@[match_pattern, inline] abbrev Instr.prim (op : Op) (yes no : Nat) : Instr Op Cut :=
-  .step op yes no
-
-structure Proc (T Op Cut : Type) where
-  entry : T
-  exits : T × T
-  blocks : List (T × Instr Op Cut)
-  deriving Repr
-
-abbrev Program (T Op Cut : Type) := List (Proc T Op Cut)
-
-structure Rules (T Op Cut : Type) where
-  prim : Op → T → Option (Option T × Option T)
-  split : Cut → T → Option (T × T)
-  join : Cut → T → T → Option T
-  fits : T → T → Bool
-
-inductive Effect (X G : Type) where
-  | wait
-  | next (outcome : Bool) (localState : X) (shared : G)
-  deriving Repr
-
-structure Runtime (X Op Cut E G : Type) where
-  prim : Op → X → G → E → Option (Effect X G)
-  split : Cut → X → Option (X × X)
-  join : Cut → X → X → Option X
 
 /-- Territories are proof-only. A partition records which siblings may act
     concurrently and which shared changes their suspended state tolerates. -/
@@ -83,105 +34,6 @@ structure Laws (r : Rules T Op Cut) (rt : Runtime X Op Cut E G) (m : Model D T X
   recombine : ∀ {k d a b l v t x y g}, r.join k l v = some t → m.family k d a b →
     m.rep a l x g → m.rep b v y g → m.world g →
     ∃ z, rt.join k x y = some z ∧ m.rep d t z g
-
-def both (test : Bool → Bool) := test true && test false
-
-def edge (r : Rules T Op Cut) (f : Proc T Op Cut) (t : T) (label : Nat) : Bool :=
-  f.blocks[label]?.any fun b => r.fits t b.1
-
-def checkBlock (r : Rules T Op Cut) (p : Program T Op Cut) (f : Proc T Op Cut)
-    (t : T) : Instr Op Cut → Bool
-  | .prim op yes no => (r.prim op t).any fun outs => both fun b =>
-      (pick outs b).all fun u => edge r f u (pick (yes,no) b)
-  | .jump to => edge r f t to
-  | .branch yes no => both fun b => edge r f t (pick (yes,no) b)
-  | .ret b => r.fits t (pick f.exits b)
-  | .tail callee => p[callee]?.any fun cal => r.fits t cal.entry &&
-      both fun b => r.fits (pick cal.exits b) (pick f.exits b)
-  | .call cut callee yes no => (r.split cut t).any fun parts => p[callee]?.any fun cal =>
-      r.fits parts.1 cal.entry && both fun b =>
-        (r.join cut (pick cal.exits b) parts.2).any fun u => edge r f u (pick (yes,no) b)
-  | .fork cut l r' yes no => (r.split cut t).any fun parts =>
-      p[l]?.any fun lf => p[r']?.any fun rf =>
-        r.fits parts.1 lf.entry && r.fits parts.2 rf.entry && both fun bl => both fun br =>
-          (r.join cut (pick lf.exits bl) (pick rf.exits br)).any fun u =>
-            edge r f u (pick (yes,no) (bl && br))
-
-def check (r : Rules T Op Cut) (p : Program T Op Cut) : Bool := p.all fun f =>
-  edge r f f.entry 0 && f.blocks.all (fun (t,i) => checkBlock r p f t i)
-
-abbrev Image (Op Cut : Type) := List (List (Instr Op Cut))
-
-def erase (p : Program T Op Cut) : Image Op Cut := p.map fun f => f.blocks.map Prod.snd
-
-inductive Machine (X Cut : Type) where
-  | active (proc pc : Nat) (x : X)
-  | returned (success : Bool) (x : X)
-  | calling (proc yes no : Nat) (cut : Cut) (frame : X) (child : Machine X Cut)
-  | joining (proc yes no : Nat) (cut : Cut) (left right : Machine X Cut)
-  deriving Repr
-
-def Machine.result? : Machine X Cut → Option (Bool × X)
-  | .returned b x => some (b,x)
-  | _ => none
-
-def Machine.results (l r : Machine X Cut) : Option ((Bool × X) × (Bool × X)) := do
-  return (← l.result?, ← r.result?)
-
-structure Turn (E : Type) where
-  path : List Bool := []
-  branch : Bool := true
-  env : E
-  deriving Repr
-
-def fetch (p : Image Op Cut) (f pc : Nat) : Option (Instr Op Cut) := p[f]?.bind (·[pc]?)
-
-def dispatch (rt : Runtime X Op Cut E G) (e : Turn E) (f pc : Nat) (x : X) (g : G) :
-    Instr Op Cut → Option (Machine X Cut × G)
-  | .prim op yes no => do
-      match ← rt.prim op x g e.env with
-      | .wait => return (.active f pc x, g)
-      | .next b y h => return (.active f (pick (yes,no) b) y, h)
-  | .jump to => some (.active f to x,g)
-  | .branch yes no => some (.active f (pick (yes,no) e.branch) x,g)
-  | .ret b => some (.returned b x,g)
-  | .tail callee => some (.active callee 0 x,g)
-  | .call k callee yes no => do
-      let (arg, frame) ← rt.split k x
-      return (.calling f yes no k frame (.active callee 0 arg), g)
-  | .fork k l r yes no => do
-      let (x,y) ← rt.split k x
-      return (.joining f yes no k (.active l 0 x) (.active r 0 y),g)
-
-def step (rt : Runtime X Op Cut E G) (p : Image Op Cut) (turn : Turn E) :
-    Machine X Cut → G → Option (Machine X Cut × G)
-  | .active f pc x, g => do dispatch rt turn f pc x g (← fetch p f pc)
-  | .returned b x, g => some (.returned b x, g)
-  | .calling f yes no cut frame child, g => do
-    match child.result? with
-    | some (b,x) => return (.active f (pick (yes,no) b) (← rt.join cut x frame), g)
-    | _ =>
-      let (c,h) ← step rt p turn child g
-      return (.calling f yes no cut frame c,h)
-  | .joining f yes no cut l r, g => do
-    match l.results r with
-    | some ((bl,x),(br,y)) =>
-      return (.active f (pick (yes,no) (bl && br)) (← rt.join cut x y), g)
-    | none =>
-      let next := {turn with path := turn.path.tail}
-      if turn.path.head? == some false then
-        let (r',h) ← step rt p next r g
-        return (.joining f yes no cut l r',h)
-      else
-        let (l',h) ← step rt p next l g
-        return (.joining f yes no cut l' r,h)
-
-def run (rt : Runtime X Op Cut E G) (p : Image Op Cut) (s : Machine X Cut) (g : G) :
-    List (Turn E) → Option (Machine X Cut × G)
-  | [] => some (s,g)
-  | e :: es => do
-    let (t,h) ← step rt p e s g
-    run rt p t h es
 
 private theorem some_of_any {x : Option A} {f : A → Bool} (ok : x.any f = true) :
     ∃ a, x = some a ∧ f a = true := by cases x <;> simp_all

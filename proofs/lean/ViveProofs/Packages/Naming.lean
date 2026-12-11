@@ -122,7 +122,7 @@ private theorem distinct (entry : String) (xs : List ProcInstance) (h : xs.Nodup
   simp only [List.getElem_map,List.getElem_mapIdx,assign,beq_iff_eq]
   split <;> split
   · rename_i left right
-    exact False.elim (ne ((eq_of_beq left).trans (eq_of_beq right).symm))
+    exact False.elim (ne (left.trans right.symm))
   · exact Ne.symm (instance_apart entry j)
   · exact instance_apart entry i
   · exact fun eq => Nat.ne_of_lt lt (instance_inj eq)

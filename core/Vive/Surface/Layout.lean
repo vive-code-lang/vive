@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Ownership.Model
+import Vive.Surface.Ownership.Shape
 import Vive.Surface.Layout.Values
 
 namespace Vive.Surface.Layout

@@ -26,7 +26,7 @@ open Unification
   unfold matchResultAnchor
   retains_types
 
-@[infer_steps] theorem projected_keeps (e v) : Preserving (projected e v) := by
+@[infer_steps] theorem projected_keeps (e expected v) : Preserving (projected e expected v) := by
   unfold projected
   retains_types
 

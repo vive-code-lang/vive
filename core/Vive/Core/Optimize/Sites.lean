@@ -51,17 +51,12 @@ theorem map (same : ∀ i old, Explicit (f i old) → f i old = old) : SourcePC 
   rwa [same pc old tag]
 
 theorem built (name : Proc) code calls inputs : SourcePC code (SSA.build name code calls inputs).frame := by
-  let out := (SSA.build name code calls inputs).frame
-  have shape (pc : Nat) := SSA.build_reads name code calls inputs pc
-  have empty (pc : Nat) : out.size ≤ pc ↔ code.size ≤ pc := by
-    obtain ⟨_,eq⟩ := shape pc
-    rw [←Array.getElem?_eq_none_iff,←Array.getElem?_eq_none_iff]
-    rw [eq]; simp
-  refine ⟨Nat.le_antisymm ((empty _).mpr (Nat.le_refl _)) ((empty _).mp (Nat.le_refl _)),?_⟩
+  rw [SSA.Graph.frame_eq,SSA.build_sites]
+  refine ⟨by simp,?_⟩
   intro pc op tag hit
-  obtain ⟨read,eq⟩ := shape pc
-  rw [eq] at hit
-  obtain ⟨ins,at_,rfl⟩ := Option.map_eq_some'.mp hit
+  rw [Array.getElem?_map,Array.getElem?_mapIdx] at hit
+  obtain ⟨site,source,rfl⟩ := Option.map_eq_some'.mp hit
+  obtain ⟨ins,at_,rfl⟩ := Option.map_eq_some'.mp source
   cases ins <;> first | exact at_ | cases tag
 
 theorem allocated (p : CheckedProc) code inputs : SourcePC code (p.withCode code inputs).code := built ..

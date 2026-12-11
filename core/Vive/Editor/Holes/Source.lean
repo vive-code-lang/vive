@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Document
-import Vive.Source.Module
+import Vive.Surface.Frame.Logical.Provider
+import Vive.Surface.Preamble
 
 namespace Vive.Editor.Holes
 
@@ -110,7 +111,7 @@ private def Marker.mask (m : Marker) (doc : Document) (tokens : Array Token) (br
     the ordinary lexer. Distinct names survive changes to neighboring branches. -/
 def discover (doc : Document) : Except String (Array Hole) := do
   let tokens := doc.rows.flatten
-  let braced := Source.isSurface doc.map.source || Surface.Frame.explicitModule doc.map.source
+  let braced := Surface.Preamble.present doc.map.source
   let marks := locate tokens braced
   if marks.isEmpty then return #[]
   let mut holes := #[]

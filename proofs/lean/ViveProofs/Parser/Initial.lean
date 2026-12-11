@@ -23,7 +23,7 @@ theorem keyword_text (h : keyword s = name) (nonempty : name ≠ "") : (token s)
 
 def Initial (child : ExprRule) (body : BlockRule) (word : String) (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
   match word with
-  | "." | ".." | "if" => False
+  | "." | ".." | "if" | "[" => False
   | "!" | "-" | "~" => ∃ a, child 12 (advance s) a t ∧ e = .unary (token s) a
   | "match" => MatchValue child s e t
   | "await" => ∃ a, child 12 (advance s) a t ∧ e = .awaitTask (token s) a

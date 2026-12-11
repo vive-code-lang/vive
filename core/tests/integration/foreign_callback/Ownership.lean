@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import Vive.Core.KeyLower
 import Vive.Core.Reference.Provider
 import Vive.Examples.DurableKV.Journal
@@ -6,7 +7,7 @@ import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Provider.Shared
 import Vive.Core.Reference.Provider.CallbackAssets
 import Vive.Core.Reference.Library.VisitLines
-import Vive.Editor.Project
+import Vive.Editor.Project.Linked
 import Vive.Compiler.Load
 import Vive.Compiler.Rendered.Callbacks.Lines
 import Vive.Compiler.Rendered.Callbacks.Borrowed
@@ -18,7 +19,7 @@ private def bySource (p : Checked) (name : String) : IO CheckedProc := do
   return q
 
 private def checkFrame (p : Checked) (q : CheckedProc) : IO Unit := do
-  if let .error err := FrameOccupancy.Composition.certifySupplied (Compiler.Inspect.declarations p) p q.decl.name then
+  if let .error err := FrameOccupancy.Composition.certifySupplied p.declarations p q.decl.name then
     throw <| IO.userError s!"{q.decl.sourceName}: {repr err}"
 
 private def service : IO Checked := do
@@ -26,10 +27,7 @@ private def service : IO Checked := do
   unless res.exitCode == 0 do throw <| IO.userError res.stderr
   let specs : Array Editor.PackageInput ← IO.ofExcept ((Lean.Json.parse res.stdout).bind Lean.fromJson?)
   let project ← Editor.Project.refresh {packages := specs} {} none
-  let units ← specs.toList.mapM fun spec => do
-    let a ← IO.ofExcept (project.images.get! spec.request.identity)
-    return a.unit
-  let prog ← IO.ofExcept (Compiler.Package.link units)
+  let prog := (← IO.ofExcept project.link).checked
   let root ← bySource prog "service.main"
   -- Check the journal on its own and then through the parallel service.
   let commit ← bySource prog "commit"
@@ -82,10 +80,10 @@ private def guarded (p : Checked) : IO Unit := do
 private def checkProviders (p : Checked) : IO Unit := do
   let providers := p.procs.filter (·.decl.nativeLeaf.isSome)
   for q in providers do
-    discard <| IO.ofExcept <| Provider.certify (Compiler.Inspect.declarations p) p q
+    discard <| IO.ofExcept <| Provider.certify p.declarations p q
   unless Shared.covered p do throw <| IO.userError "an unaccounted provider can move an owned value"
   let root ← bySource p "service.main"
-  let cert ← match Interleaving.Hosted.certify (Compiler.Inspect.declarations p) p root.decl.name with
+  let cert ← match Interleaving.Hosted.certify p.declarations p root.decl.name with
     | .error e => throw <| IO.userError s!"scheduler: {repr e}"
     | .ok c => pure c
   let journal ← bySource p "journal.execute"
@@ -278,7 +276,7 @@ private def callbacks : IO Unit := do
     let (p,_) ← IO.ofExcept (prog.prepareRoots name)
     let root ← IO.ofExcept (Machine.findProc p name)
     let some leaf := p.procs.find? (·.decl.callback.isSome) | throw <| IO.userError "missing driver"
-    let source := Compiler.Inspect.declarations p
+    let source := p.declarations
     let cert ← IO.ofExcept (Provider.certify source p leaf)
     unless cert.accounts do throw <| IO.userError "callback outside resource accounting"
     let escaping := {leaf with decl := {leaf.decl with foreignMode := .localCall}}
@@ -346,7 +344,7 @@ fn outer(edit bag:Stash, edit spare:Stash)
 "
   let q ← IO.ofExcept (Machine.findProc p "use")
   let update ← IO.ofExcept (Machine.findProc p "update")
-  let cert ← IO.ofExcept <| Provider.certify (Compiler.Inspect.declarations p) p update
+  let cert ← IO.ofExcept <| Provider.certify p.declarations p update
   unless cert.accounts do throw <| IO.userError "cannot account for receiver edits"
   let policy : RunPolicy := {maxElements := 4}
   let driver := runCallbacks p policy

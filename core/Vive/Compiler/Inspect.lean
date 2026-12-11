@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import Vive.Std.GrantSyntax
-import Vive.Compiler.Inspect.Replacements
-import Vive.Compiler.Correspondence.Link
+import Vive.Core.CallEffects.Permissions
+import Vive.Compiler.Inspect.Difference
+import Vive.Compiler.Load
 import Vive.Core.DebugInfo
-import Vive.Core.Declarations.Projection
+import Vive.Core.Declarations.Encoding
 
 /-! Point queries use the same slot and grant transfers as admission. Candidate
     lines are checked in separate copies of the captured import closure. -/
@@ -20,22 +22,15 @@ def options? : List String → Option (Bool × List String)
   | "--try" :: line :: more => (options? more).map fun (shorten,lines) => (shorten,line :: lines)
   | _ => none
 
-def declarations (p : Checked) : Program :=
-  { records := p.records, procs := p.procs.map (·.decl) }
-
 open Vive.Std.GrantSyntax (grantWords)
 
-structure Effects where
-  faults : CallRestrictions
-  workers : CallRestrictions
-  isolation : CallRestrictions
+structure Effects extends CallPolicies where
   byteBankWrites : Std.HashMap String (List Nat)
   withoutErr : Std.HashSet String
 
 def Effects.ofChecked (p : Checked) : Result Effects := do
   let instances ← p.methodInstances
-  return ⟨← p.callRestrictions instances .noFault, ← p.callRestrictions instances .concurrent,
-          ← p.callRestrictions instances .isolated, ← BankEffects.byteBankWrites p p.proceduresByName (fun _ => true), p.withoutErr⟩
+  return ⟨← p.callPolicies instances, ← BankEffects.byteBankWrites p p.proceduresByName (fun _ => true), p.withoutErr⟩
 
 /-- The entry editor and site trials report the same permissions. An open
     type can acquire a thread-affine provider when instantiated. -/
@@ -142,7 +137,7 @@ structure Site where
 /-- Replay the procedure once for all selected sites, including unfinished branches. -/
 def sites (p : Checked) (q : CheckedProc) (e : Effects) (pcs : List Nat) :
     Result (List Site) := do
-  let source := declarations p
+  let source := p.declarations
   let body := ValueInputs.bodyScope q.decl
   let states ← Check.flowStates source body q.code e.withoutErr
   let protocol ← Capabilities.states p e.faults.names q

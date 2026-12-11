@@ -32,7 +32,7 @@ The [example](surface/spec/examples/sum.vive) adds the integers from 1 through i
 
 <!-- vive:run -->
 ```sh
-./surface/vive run surface/spec/examples/sum.vive --entry sum_to --inputs '[10]'
+./vive run surface/spec/examples/sum.vive --entry sum_to --inputs 10
 ```
 
 ```json

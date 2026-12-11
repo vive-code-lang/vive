@@ -1,5 +1,6 @@
 import Vive.Core.SSA.ArrayLength
 import Vive.Core.Optimize.Entries
+import Vive.Core.Native.Arguments
 import Vive.Core.Native.CSignatures
 import Vive.Core.Native.HostABI.Adapters
 import Vive.Core.Native.Operands
@@ -19,15 +20,6 @@ structure DirectWorker extends HostABI.Prototype where
   operands : List String
 
 def DirectWorker.prototype (w : DirectWorker) := w.toPrototype.declare false
-
-def rawValue (retained : Bool) (s : Slot) :=
-  retained && (s.ty.isScalar || (s.ty matches .ref _))
-
-def inheritedControls (w : LinkedWorker) := w.clobbersFP && !w.fp
-
-/-- The caller selects a worker statically. Its frame is identical in either context. -/
-def workerLink (w : LinkedWorker) (strict : Bool) : LinkedWorker :=
-  if strict && inheritedControls w then {w with symbol := protectedSymbol w.symbol} else w
 
 def directWorker (w : LinkedWorker) (l : Layout) (slots : List Slot)
     (localInputs : List Nat) (caller : Bool) (binder := "a")
@@ -57,7 +49,7 @@ def directWorker (w : LinkedWorker) (l : Layout) (slots : List Slot)
 
 def Emitter.parameters (e : Emitter) : List String :=
   let binder := e.proc.decl.foreignSymbol.elim "a" (providerBinder e.proc.decl)
-  let host := (e.effects.summary e.proc.decl.name).during.external
+  let host := Thunk.mk fun _ => (e.effects.summary e.proc.decl.name).during.external
   e.proc.decl.args.zipIdx.map fun (s,i) =>
     let ty := e.layout.ctype s.ty
     let value := e.supplied.val.contains i
@@ -68,9 +60,10 @@ def Emitter.parameters (e : Emitter) : List String :=
     -- through the frame, including slots the adapter itself may update.
     -- An external call can re-enter through the host's resident owner.
     -- The effect follows ordinary and separately linked callees.
-    let pointer := if e.bound.forwarding?.isSome || (host && s.live) then " *"
+    let passing := if value then " "
+      else if s.ty.isByteView || e.bound.forwarding?.isSome || (s.live && host.get) then " *"
       else if e.layout.separate then " *VV_RESTRICT " else " *restrict "
-    qualified ++ (if value then " " else if s.ty.isByteView then " *" else pointer) ++ name
+    qualified ++ passing ++ name
 
 def Emitter.signature (e : Emitter) (suffix := "") (reserved := false) : String :=
   let extra := e.bound.forwarding?.map fun tag => "const struct " ++ tag ++ " *bound"

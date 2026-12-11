@@ -1,5 +1,5 @@
 import Vive.Core.LowWordBounds
-import Vive.Core.Optimize.CountedAccess
+import Vive.Core.Optimize.CountedAccess.Plan
 import Vive.Core.Optimize.Loops.LapProof
 import Vive.Core.StoredWordBounds
 

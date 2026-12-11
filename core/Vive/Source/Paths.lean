@@ -1,0 +1,22 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std
+
+namespace Vive.Source
+
+/-- Build-selected implementations retain their own canonical origin and import directory. -/
+abbrev Implementations := Std.HashMap String String
+
+/-- An emitted Core import resolves from the output directory, including for CLI
+    typed units and ordinary procedure exports. -/
+def relativeImport (path dir : System.FilePath) : String := Id.run do
+  let mut origin := dir.components
+  let mut target := path.components
+  while !origin.isEmpty && !target.isEmpty && origin.head! == target.head! do
+    origin := origin.tail!
+    target := target.tail!
+  return (System.mkFilePath (List.replicate origin.length ".." ++ target)).toString
+
+def siblingFile (name : String) : Bool :=
+  name.endsWith ".vive" && (System.FilePath.mk name).fileName == some name
+
+end Vive.Source

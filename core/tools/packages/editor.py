@@ -4,9 +4,13 @@ import json
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import distribution
-from manifest import closure, resolve
+# Direct invocations, including isolated wheel launches, start outside the package.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    __package__ = "tools.packages"
+
+from . import distribution
+from .manifest import closure, resolve
 
 
 def describe(package):

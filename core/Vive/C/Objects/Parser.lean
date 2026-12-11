@@ -41,7 +41,7 @@ def project (g : Guard) (ts : Tokens) : Option Fragment := do
 def fill (ts : Tokens) : Option Fragment := do
   let ((id,n),ts) ← control ts
   let (.load (.outer (.field dst "data")),.symbol "[" :: .name i :: .symbol "]" :: .symbol "=" :: ts)
-    ← Scalar.Parser.head (2*ts.length+1) {names := [id]} ts | none
+    ← Scalar.Parser.operand {names := [id]} ts | none
   guard (id == i)
   let (.outer src,.symbol ";" :: ts) ← Scalar.Parser.object {names := [id]} ts | none
   return .fill dst src n (← close ts)

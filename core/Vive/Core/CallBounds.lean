@@ -1,3 +1,4 @@
+import Vive.Core.Clamped
 import Vive.Core.CallBounds.Plan
 import Vive.Core.OwnerCapacity
 import Vive.Core.ConservedReference

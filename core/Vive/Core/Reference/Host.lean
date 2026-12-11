@@ -1,3 +1,4 @@
+import Vive.Core.HostEntry
 import Vive.Core.SSA.Build
 import Vive.Core.KeyLower
 import Vive.Core.Reference.Scheduler
@@ -73,7 +74,8 @@ def prepareHostEntry (p : Checked) (name : String) : Result HostEntry := do
     throw s!"reference execution does not support trusted foreign leaf '{foreign.decl.name}'"
   let proc ← findProc p name
   Capabilities.checkCallableRoot p proc.decl.name
-  let outputs := (← proc.decl.hostEntryResults (byteSlices := true)).filter fun (s,_) => proc.decl.liveOnExit true s
+  let vacant ← proc.decl.hostEntryResults (byteSlices := true)
+  let outputs := proc.decl.withHostExit true vacant.length fun live => vacant.filter fun (s,_) => live s
   return ⟨p, proc, outputs, (proc.decl.args.filter (·.live)).length, .select p⟩
 
 /-- Bind a host value against its checked declaration. Nested strings share

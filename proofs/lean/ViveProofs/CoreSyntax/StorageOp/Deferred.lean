@@ -26,17 +26,17 @@ scoped elab "unfold_head" : conv => do
   let lhs ← Lean.Elab.Tactic.Conv.getLhs
   Lean.Elab.Tactic.Conv.changeLhs (← Lean.Meta.deltaExpand lhs (fun name => lhs.getAppFn.isConstOf name))
 
-macro "expose_ordinary" : tactic =>
-  `(tactic| conv in (Vive.Core.Check.resolveOrdinaryOp _ _ _) =>
-      delta Vive.Core.Check.resolveOrdinaryOp
-      zeta
-      unfold_head)
+/-- Expose the selected reader and then its token matcher. -/
+macro "expose_reader" : conv => `(conv| (unfold_head; zeta; unfold_head))
 
 theorem Deferred.keys (h : Deferred k) :
     resolveOrdinaryOp p s (k::xs) = resolveKeyOrWordOp p s (k::xs) := by
-  expose_ordinary
-  dsimp only
-  repeat' rw [dif_neg (h.avoids (by decide))]
+  unfold resolveOrdinaryOp
+  split
+  all_goals try rfl
+  all_goals conv => lhs; expose_reader
+  all_goals dsimp only
+  all_goals repeat' rw [dif_neg (h.avoids (by decide))]
 
 theorem Deferred.reader (h : Deferred k) : resolveOp p s (k::xs) = resolveKeyOrWordOp p s (k::xs) :=
   h.direct.ordinary.trans h.keys

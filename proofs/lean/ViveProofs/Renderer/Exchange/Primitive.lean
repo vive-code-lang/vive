@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Primitive
 import ViveProofs.Renderer.Exchange.Projection
 
 /-! Each optional array operation supplies the complete effect of its

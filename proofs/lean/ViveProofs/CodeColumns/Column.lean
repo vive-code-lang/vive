@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CodeColumns.Schema
 
-import ViveProofs.Text.StripPrefix
 import ViveProofs.Text.Split
 import ViveProofs.Text.Prefix
 
@@ -22,23 +21,12 @@ def typeName : Encoding → String
   | .floating .binary32 => "f32"
   | .floating .binary64 => "f64"
 
-private theorem bits_iff : WordWidth.parseBits s = .ok w ↔ s = suffix w := by
-  unfold WordWidth.parseBits
-  split <;> cases w <;> simp_all [suffix,pure,Except.pure]
-
-private def readUnsigned (site : Line) (ty : String) : Except String Encoding := do
-  let some bits := ty.dropPrefix? "u" | site.problem "expected an unsigned width, f32, f64 or bytes"
-  let w ← (WordWidth.parseBits bits.toString).mapError (site.location ++ ": " ++ ·)
-  pure (.unsigned w)
-
-private theorem unsigned_ok : readUnsigned site ty = .ok x ↔ ∃ w, ty = "u" ++ suffix w ∧ x = .unsigned w := by
-  unfold readUnsigned
-  simp only [←Text.dropPrefix_iff]
-  cases ty.dropPrefix? "u" with
-  | none => simp [Line.problem]
-  | some bits =>
-    simp only [Option.map,Option.some.injEq,←bits_iff]
-    cases h : WordWidth.parseBits bits.toString <;> simp [h,pure,Except.pure,Except.mapError,bind,Except.bind,eq_comm]
+private theorem unsigned_iff : WordWidth.ofName? s = some w ↔ s = "u" ++ suffix w := by
+  constructor
+  · unfold WordWidth.ofName?
+    split <;> intro h <;> cases h <;> rfl
+  · rintro rfl
+    cases w <;> rfl
 
 private theorem spells (x : Encoding) (s : String) : s = typeName x ↔
     (s = "bytes" ∧ x = .bytes) ∨ (s = "f32" ∧ x = .floating .binary32) ∨
@@ -58,8 +46,9 @@ private theorem encoding_iff : Column.parseEncoding site ty = .ok value ↔ ty =
   · simp [separate,pure,Except.pure]; exact eq_comm
   · simp [separate,pure,Except.pure]; exact eq_comm
   · simp [separate,pure,Except.pure]; exact eq_comm
-  · change readUnsigned site ty = .ok value ↔ _
-    simp_all [unsigned_ok]
+  · simp only [←unsigned_iff]
+    cases h : WordWidth.ofName? ty <;> simp_all [Line.problem]
+    exact eq_comm
 
 def Field (family raw : String) (col : Column) : Prop :=
   ∃ k spelling, raw.splitOn ":" = [k,spelling] ∧ (storage spelling).1 = typeName col.encoding ∧
@@ -116,7 +105,7 @@ theorem bytes_storage : (storage ty).1 = "bytes" ↔ ty = "bytes" := by
         obtain ⟨suffix,bad⟩ := yes.1.1
         cases bad
       · exact h
-    · exact h
+    · by_cases full : ty = "word" <;> simp_all [WordWidth.storageName]
   · rintro rfl
     unfold storage
     split

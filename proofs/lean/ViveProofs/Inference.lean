@@ -119,7 +119,7 @@ import ViveProofs.Inference.Templates.Termination
     characterizes the exact pre-body decision in terms of the specified
     source answers. `Persistence.checkProgram_policy` ensures the
     final ordinary signatures satisfy the private resource-view and
-    omitted scalar result policies, for all body forms.
+    omitted copyable result policies, for all body forms.
 
     `Persistence.statements_keep` covers all successful statement
     traversals, including task scopes. Each model after the traversal
@@ -233,7 +233,7 @@ import ViveProofs.Inference.Templates.Termination
     `Discovery.Replacement.finishScan_iff` characterizes the batch
     of unresolved replacements at the end of a discovery round.
     Given allocated endpoints and a common assignment, the new
-    answers are exactly the scalar types forced by their equalities.
+    answers are the forced scalar or copyable aggregate types.
     Existing answers come from the independently acquired contracts.
     This batch result takes the recorded pairs as input.
 

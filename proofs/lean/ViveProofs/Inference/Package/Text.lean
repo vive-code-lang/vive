@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Interface
+import Vive.Surface.Package.Collect
 import ViveProofs.Text.Document
 
 /-! The transported body is sliced from the authored document at

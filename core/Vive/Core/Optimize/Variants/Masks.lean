@@ -9,10 +9,10 @@ namespace Vive.Core.Optimizer.Variants
 open Reference
 
 @[simp] theorem arm_at (i j : Nat) : (arm i).testBit j = decide (i = j) := by
-  rw [arm,Nat.one_shiftLeft,Nat.testBit_two_pow]
+  rw [arm,BitMask.bit,Nat.one_shiftLeft,Nat.testBit_two_pow]
 
 @[simp] theorem allTags_at (n i : Nat) : (allTags n).testBit i = decide (i < n) := by
-  rw [allTags,arm,Nat.one_shiftLeft,Nat.testBit_two_pow_sub_one]
+  rw [allTags,BitMask.full,BitMask.bit,Nat.one_shiftLeft,Nat.testBit_two_pow_sub_one]
 
 theorem nonzero {a i : Nat} (h : a.testBit i) : a ≠ 0 := by
   intro eq; simp [eq] at h
@@ -21,7 +21,7 @@ theorem hasArm (seen : tags.testBit i) : tags &&& arm i ≠ 0 :=
   nonzero (i := i) (by simp [Nat.testBit_and,seen])
 
 theorem remaining (seen : tags.testBit i) (different : i ≠ j) : (remove tags j).testBit i := by
-  simp [remove,Nat.testBit_xor,Nat.testBit_and,Ne.symm different,seen]
+  simp [remove,BitMask.without,Nat.testBit_xor,Nat.testBit_and,Ne.symm different,seen]
 
 theorem predicted (hit : predict tags i = some ok) (seen : tags.testBit j) : (j == i) = ok := by
   unfold predict at hit

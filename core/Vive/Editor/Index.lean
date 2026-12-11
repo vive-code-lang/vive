@@ -2,7 +2,8 @@
 import Lean.Data.Lsp.LanguageFeatures
 import Vive.Identifier.Qualified
 import Vive.Editor.Document
-import Vive.Surface.Frame.CallScope
+import Vive.Surface.Syntax
+import Vive.Surface.Frame.CallScope.Views
 
 namespace Vive.Editor
 

@@ -30,7 +30,7 @@ theorem Published.route {pc : Nat} (p : Published o g d) (site : d.body[pc]? = s
     Nonempty (Route p.path p.proc pc ln) :=
   Transport.route p.path p.frame (by rw [p.source]; exact site) call_
 
-def Route.app {s : Diagnostics.Sites.Path o} (r : Route s q i ln) : Requirements.Application := ⟨r.choice.target.name,r.choice.types⟩
+def Route.app {s : Diagnostics.Sites.Path o} (r : Route s q i ln) : ProcInstance := ⟨r.choice.target.name,r.choice.types⟩
 
 theorem Route.location {s : Diagnostics.Sites.Path o} (r : Route s q i ln) : r.row.location = ln.location := by
   have eq := congrArg Line.location r.same

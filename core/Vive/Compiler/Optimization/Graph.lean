@@ -8,7 +8,8 @@ import Vive.Compiler.Optimization.Retention
 import Vive.Compiler.Optimization.TagEntry
 import Vive.Compiler.Correspondence.Link
 import Vive.Core.Reference.Refusal
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Frames
+import Vive.Core.Check.Flow
 import Vive.Analysis.Reachable
 
 /-! Check a pair of worker tables. Reachability in the target chooses the

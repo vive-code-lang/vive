@@ -44,10 +44,6 @@ def actual (vs : Vars) : Parse Actual := fun ts => do
   let (e,ts) ← expression ts
   return (.value e,ts)
 
-private def arguments (vs : Vars) : Parse (List Actual)
-  | .symbol ")" :: ts => some ([],ts)
-  | ts => Scalar.Parser.parametersWith (actual vs) ts.length ts
-
 def callHead (vs : Vars) : Parse Call
   | .name fn :: .symbol "(" :: tokens => do
     guard (fn.startsWith "vv_p_" || fn.startsWith "p_")
@@ -56,7 +52,7 @@ def callHead (vs : Vars) : Parse Call
       | some (rows,.symbol ")" :: ts) => some (rows,.symbol ")" :: ts)
       | none => some (.none,tokens)
       | _ => none
-    let (args,ts) ← arguments vs ts
+    let (args,ts) ← Scalar.Parser.argumentsWith (actual vs) ts
     return ({symbol := fn,rows,args,yes := "",no := ""},ts)
   | _ => none
 

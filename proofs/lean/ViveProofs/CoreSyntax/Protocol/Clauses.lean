@@ -45,6 +45,39 @@ private theorem content (h : Header.Contents raw ws) : signs raw = signs ws := b
   · exact skipped (by decide)
   · rfl
 
+/-- A typed group contributes only storage, even when the type carries
+    a borrow origin. A marker at the start of an input still needs `in`. -/
+private theorem typed_words (h : Header.TypedEntry mode ws fs) : signs ws = [] := by
+  induction h with
+  | done => rfl
+  | value _ ih => rw [skipped (by decide),ih]
+  | share _ name _ ih =>
+    have off := (name.1.unmarked name.2).1
+    simpa [signs,matching,off] using ih
+  | @typed w _ _ _ _ colon slot _ ih =>
+    obtain ⟨n,t,v,known,src,_⟩ := Header.typed_source colon slot
+    have spelling : w.toList = n.toList ++ (Header.vacancy v ++ ':' :: t.toList ++
+        (if w.endsWith "," then "," else "").toList) := by
+      have eq := congrArg String.toList (Header.withoutComma_append w)
+      change w.toList = (Header.withoutComma w).toList ++ (if w.endsWith "," then "," else "").toList at eq
+      simpa only [src,List.append_assoc] using eq
+    have off := (known.unmarked spelling).1
+    simpa [signs,matching,off] using ih
+
+private theorem entry (h : (c : Segments).Entry args) :
+    (∀ f ∈ args, Schemas.Groups.WellFormed f) ∧ identities args = signs c.entry := by
+  unfold Segments.Entry at h
+  split at h
+  · obtain ⟨fs,params,rfl⟩ := h
+    constructor
+    · intro f mem
+      obtain ⟨arg,here,rfl⟩ := List.mem_map.mp mem
+      exact Schemas.Groups.valid_typed params arg here
+    · rw [typed_words params]
+      simp [identities,List.filterMap_map,Function.comp_def]
+  · obtain ⟨_,raw,params⟩ := h
+    exact ⟨Schemas.Groups.valid_entry params,(incoming_words params).trans (content raw).symm⟩
+
 def exitWords (args ws : List String) :=
   (if ws.head? = some "=" then signs args else []) ++ signs ws
 
@@ -61,11 +94,11 @@ def Clauses (libs : List Vive.Std.Library) (c : Segments) (g : CapabilityFrame) 
   Written libs (exitWords c.entry c.no) g.no
 
 theorem clauses_iff (shape : Segments.Forms c s) : Authority libs s g ↔ Clauses libs c g := by
-  obtain ⟨args,yes,no,⟨ws,raw,params⟩,y,n,rfl⟩ := shape
+  obtain ⟨args,yes,no,params,y,n,rfl⟩ := shape
   let f : Signature := {entry := args,ok := yes,err := no}
-  have valid : Lexical f := lexical (Schemas.Groups.valid_entry params)
-  have i : incoming f = signs c.entry :=
-    (input_identities valid).trans ((incoming_words params).trans (content raw).symm)
+  obtain ⟨slots,marks⟩ := entry params
+  have valid : Lexical f := lexical slots
+  have i : incoming f = signs c.entry := (input_identities valid).trans marks
   change Authority libs f g ↔ _
   unfold Authority
   change Written libs (incoming f) g.entry ∧ Written libs (outgoing f yes) g.yes ∧ Written libs (outgoing f no) g.no ↔ _

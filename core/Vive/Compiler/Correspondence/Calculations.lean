@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Order
-import Vive.Compiler.Correspondence.Expression
+import Vive.Compiler.Correspondence.Trace
 
 /-! A word expression can occur under arbitrary control flow. Compare its
     token, operands and mode with the local sequence of typed commands.

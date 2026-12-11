@@ -3,8 +3,10 @@ import Lean.Data.Lsp.TextSync
 import Lean.Data.Lsp.Utf16
 import Init.System.Uri
 import Vive.Source.Rows
+import Vive.Source.LineLexer
 import Vive.Source.Targets
-import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.Operands.Words
+import Vive.Surface.Lexer
 
 namespace Vive.Editor
 

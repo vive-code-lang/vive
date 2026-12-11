@@ -143,6 +143,9 @@ def session(work):
     ask(28, "signatureHelp", "counter", 6, len("  z := count(edit acc, step "))
     ask(29, "signatureHelp", "counter", 7, len("  invoke count(.. limit: "))
     ask(30, "hover", "counter", 1, 3)
+    rate = "fn probe(x) => rate(x, fee: 5)?"
+    open_file("rates", "defaults word wrapping\nfn rate(x, base fee=2) => x + base + fee\n" + rate)
+    ask(36, "signatureHelp", "rates", 2, rate.index("5"))
     open_file("owner", "private record State open in sibling.vive read count:word held:word\n")
     for n, file in [(31, "sibling"), (32, "reader")]:
         open_file(file, "imports owner\nfn size(item:&State) -> n:word\n  return item.count\n")
@@ -202,6 +205,7 @@ def session(work):
         assert values[id]["activeParameter"] == 2, values[id]
         inputs = values[id]["signatures"][0]["parameters"]
         assert len(inputs) == 3 and inputs[0]["label"].startswith("edit acc"), inputs
+    assert values[36]["activeParameter"] == 2, values[36]
     assert values[30]["contents"]["value"] == values[27]["signatures"][0]["label"]
     assert values[29]["activeParameter"] == 2 and len(values[29]["signatures"][0]["parameters"]) == 4
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]

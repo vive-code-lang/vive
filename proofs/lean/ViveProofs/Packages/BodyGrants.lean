@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Plans
 import Vive.Compiler.Package.Native
+import Vive.Compiler.Package.Recipes
 import ViveProofs.Compiler.ByteLiterals.Intern
 
 /-! Host authority carried all the way into the packed or linked

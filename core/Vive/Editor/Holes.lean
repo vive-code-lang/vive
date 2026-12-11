@@ -15,7 +15,7 @@ private def headSite (d : Source.Declaration) :=
     ordinary navigation. An unrelated private helper is never a candidate. -/
 private def spellings (p : Edits.Program) (doc : Document) (idx? : Option Index) : Result (Std.HashMap (String × Nat × String) String) := do
   let mut names := {}
-  if let some files := p.files? then
+  if let .file _ files := p.admission then
     let scope ← files.callScope doc.path
     for (n,c) in scope.toList do
       if let some path := c.modulePath then
@@ -88,7 +88,7 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
     if dependent.contains name || target.worker.decl.capabilities.used then none else some target
   let effects ← Effects.ofChecked p
   let ctx : Context := ⟨input,effects,Requirements.Context.ofProgram p effects.faults (some effects.workers),
-    Compiler.Inspect.declarations p,eligible.mergeSort (·.spelling < ·.spelling),
+    p.declarations,eligible.mergeSort (·.spelling < ·.spelling),
     (idx?.map (·.typeNames)).getD {}, Std.HashSet.ofList (doc.rows.flatten.toList.map (·.text))⟩
   let mut reports : Std.HashMap String (Array Json) := {}
   for (q,decl,sites) in points do

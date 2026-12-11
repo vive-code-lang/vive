@@ -58,7 +58,7 @@ The server checks open buffers together. Renaming a declaration in an unsaved im
 | Editor action | What the server uses |
 | --- | --- |
 | Definition and hover | Visible imported members, signatures and places. Surface variable uses resolve to their binding even under shadowing. Frame uses resolve to checked slot declarations. In `fn value(value:word)`, `value(value)` and `call value value out ?`, the first name selects the procedure and the second selects the slot. |
-| Completion and signature help | Logical calls show input modes and highlight the formal selected by a grouped argument or named override. `invoke` shows the physical frame, including destinations. During an incomplete edit the server can draw on the last successful check. |
+| Completion and signature help | Logical calls show input modes and defaults and highlight the formal selected by a grouped argument or named override. `invoke` shows the physical frame, including destinations. During an incomplete edit the server can draw on the last successful check. |
 | Document symbols and references | Declarations in the selected file for symbols, uses across open documents for references. On a Surface module name, references include the qualifiers its importers chose. A package qualifier links to the module header in its interface or, if none is declared, its first parsed Surface implementation. |
 | Diagnostics | The first compiler error for each checked root, reported at its source location. |
 
@@ -110,6 +110,8 @@ Each Vive request takes a `textDocument` with the open file's `uri` and current 
 | `vive/checkBodyEdit` | `entry` and `text` containing a complete Surface body including braces | A versioned workspace edit if the proposed body passes the check. For on-disk revisions, use the [body editor](../../surface/EDITING.md). |
 
 ## Other consumers
+
+Highlighting works without the server. For example, `fn peek: Read = x` highlights `peek` as a function with a shared signature. In a [mixed file](../../core/spec/SPEC.md#file-authored-procedures), expressions inside `surface { ... }` use Surface highlighting. Core highlighting resumes after the closing brace. Use the server for name resolution and type errors.
 
 Register the [grammar](syntaxes/vive.tmLanguage.json) as `source.vive` for `.vive` files in a TextMate-compatible host. The grammar assigns scopes and the theme assigns colors. With Shiki installed, run this ES module from the repository root to print highlighted HTML.
 
