@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 import Vive.Core.Reference.Library.Protocols
 import Vive.C.Sync.Cancel.History
 import Vive.C.Sync.Joined.Public
@@ -91,7 +91,7 @@ private def shared (p : Checked) (q : CheckedProc) (called : List String) : Deta
     let claims := ["The blocking lock extracts the resident payload. The selected editor receives this value and the context, then the blocking unlock stores the edited value under the original identity",
       "On both editor exits the share keeps its original handle. The caller receives the context and status actually returned by the editor"]
     let supplied := sharedSupply
-    if (Reference.Library.SharedCell.Edit.verify? (Inspect.declarations p) linked).isSome then
+    if (Reference.Library.SharedCell.Edit.verify? p.declarations linked).isSome then
       ⟨targets,[ns ++ "Verified.returns",ns ++ "Verified.recorded",ns ++ "Verified.editor_iff",ns ++ "Verified.update","Vive.C.Sync.Runtime.Installed.edit"],
        claims ++ ["The editor runs as an ordinary isolated Reference call and determines the final Reference memory. All other bank entries retain their contents. The raw transcript consists exactly of lock refusals and one acquisition, then unlock refusals and one release"],
        supplied ++ ["The caller's context and the actual resident payload satisfy the editor's declared input layout"]⟩
@@ -262,7 +262,7 @@ private def checksum (s : Reference.Library.TaskGroup.Checksum.Plan src p q) : D
     ["The reached shared-cell and atomic operations obey the group’s raw ABI, storage and publication contracts, and suspensions preserve the provider store. Preservation of prior arena entries requires a fresh arena identity"]⟩
 
 private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
-  let some l := Reference.Library.TaskGroup.Group.link? (Inspect.declarations p) p q
+  let some l := Reference.Library.TaskGroup.Group.link? p.declarations p q
     | throw "the group needs the checked allocation, dispatch and recovery paths, matching cell types and an isolated ordinary task with a certified exit layout and no destination operations"
   let ns := "Vive.Core.Reference.Library.TaskGroup."
   let methods := [l.query.proc,l.create.proc,l.workers.proc,l.dispatch.method.proc,l.dispatch.lane.method.proc,l.recover.proc]
@@ -306,7 +306,7 @@ private def body (row : CheckedProc × Result Details) : Value :=
   | .error reason => object (fields ++ [("status",encode "unsupported"),("reason",encode reason)])
 
 def libraryProtocolReports (p : Checked) : List (String × Value) :=
-  let src := Inspect.declarations p
+  let src := p.declarations
   let rows := p.procs.filterMap fun q =>
     if q.decl.sourceName == "task_group" then some (q,taskGroup p q)
     else if q.decl.sourceName == "task_pair" then some (q,taskPair p q)

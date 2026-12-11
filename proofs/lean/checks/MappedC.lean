@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import Lean
 import Vive.Compiler.Load
 import ViveProofs.ABI.Aggregates
@@ -216,7 +217,7 @@ run_cmd
   for name in ["filled","partial","gap","mostly_zero","large"] do
     let file ← IO.ofExcept (Owners.Words.verifyFiles files name)
     let im := file.image
-    unless (Reference.FrameOccupancy.Composition.certify (Vive.Compiler.Inspect.declarations im.selected.target) im.selected.target name).isOk do
+    unless (Reference.FrameOccupancy.Composition.certify im.selected.target.declarations im.selected.target name).isOk do
       throwError "owner identity check failed"
     if name == "large" then
       let (.returned false _,l) := Vive.C.Mapped.Owners.run .specified (fun _ _ _ => true) .specified

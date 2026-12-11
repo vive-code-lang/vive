@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import ViveProofs.Concurrency.Blocking.Supplement
 
 /-! # Deadlock freedom for a compiled worker entry
@@ -17,7 +18,7 @@ open Reference.Scheduler (Task Activation World)
 
 def certify (p : Checked) (name : String) (contracts : Effects.Control.Contracts := Proc.providerEffect) : Result (Plan p name (contracts := contracts)) := do
   let effects ← Effects.Control.certify p name contracts
-  let worker ← External.certify (Vive.Compiler.Inspect.declarations p) p name
+  let worker ← External.certify p.declarations p name
   return ⟨worker,effects⟩
 
 def Verified (files : Vive.Source.Files) (name : String) (contracts : Effects.Control.Contracts := Proc.providerEffect) :=

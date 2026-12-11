@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import ViveProofs.Scheduling.Admission.Dynamic.External.ReplayPoll
 
 namespace ViveProofs.Scheduling.Admission.Dynamic.External
@@ -26,7 +27,7 @@ variable (c : Workers src p name target nominal) {poll : Poller σ} (fit : align
 
 theorem forest (replies : Hosted.Respondent p c.names d) (fit : aligned c.proc xs)
     (seen_ : (c.session d cfg policy xs m host).Seen t s) :
-    Hosted.Forest (Vive.Compiler.Inspect.declarations p) p c.names policy c.scope.proc (c.args xs) t := by
+    Hosted.Forest p.declarations p c.names policy c.scope.proc (c.args xs) t := by
   obtain ⟨_,_,run⟩ := seen_
   unfold session at run
   rw [←c.worker_eq] at run

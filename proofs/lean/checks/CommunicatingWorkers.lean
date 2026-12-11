@@ -2,7 +2,7 @@
 import Lean
 import ViveProofs.Concurrency.Communication.Agreement
 import Vive.Compiler.Coverage.Public
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 import Vive.Compiler.Load
 
 /-! The writer publishes seven generations. The reader polls the
@@ -38,7 +38,7 @@ private def prove (files : Vive.Source.Files) : Result (PLift (Claim files)) :=
     | .error why => .error why
     | .ok g => do
       let s := g.declineAssembly
-      let c ← certify (Vive.Compiler.Inspect.declarations s) s "main"
+      let c ← certify s.declarations s "main"
       let some b := c.network.budget? | throw "expected bounded publication"
       if match_ : timings s c.scope.proc then
         return ⟨p,g,c.scope.proc,b.fuel,compiled,reached,c.scope.resolved,match_,fun _ _ _ _ args => c.converges b args⟩

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import Vive.Compiler.Correspondence.Alignment
 import Vive.Compiler.Optimization.Reader
 
@@ -43,23 +44,23 @@ theorem Exact.run (cert : Exact p q root)
 
 inductive Certificate (p q : Checked) (root : String) (mode : Assumptions := .frame) where
   | exact (aligned : Exact p q root)
-  | projected (checked : Evidence ⟨Inspect.declarations p, mode⟩ p q root)
+  | projected (checked : Evidence ⟨p.declarations, mode⟩ p q root)
 
 open FrameOccupancy
 
 abbrev Frames (p : Checked) (root : String) :=
-  Except Failure (Composition.Certificate (Inspect.declarations p) p root true)
+  Except Failure (Composition.Certificate p.declarations p root true)
 
 def projectWith (p q : Checked) (root : String) (frames : Thunk (Frames p root)) (choices : List Worker) (mode : Assumptions) :
     Except Failure (Certificate p q root mode) := do
-  let workers ← checkProjection ⟨Inspect.declarations p,mode⟩ p q root choices
+  let workers ← checkProjection ⟨p.declarations,mode⟩ p q root choices
   if h : mode = .unrestricted then
     if widths : Widths p then return .projected ⟨workers,.widths h widths⟩
     throw ⟨root,none,"cannot establish the width of a called frame"⟩
   else return .projected ⟨workers,.frames h (← frames.get)⟩
 
 def validate (p q : Checked) (root : String)
-    (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied (Inspect.declarations p) p root)
+    (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied p.declarations p root)
     (choices : List Worker := []) (mode : Assumptions := .frame) :
     Except Failure (Certificate p q root mode) := do
   if let .ok aligned := align p q root then return .exact aligned

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import ViveProofs.Concurrency.Locking.Cells.Port
 import ViveProofs.Concurrency.External.Receipt
 import Vive.Core.Reference.Provider.Shared.Accounting
@@ -20,7 +21,7 @@ open FrameOccupancy.Composition (Inputs)
 open External (Needs Answer describe)
 open Interleaving.Runnable (boot)
 
-structure Plan (p : Checked) (name : String) (src : Program := Vive.Compiler.Inspect.declarations p)
+structure Plan (p : Checked) (name : String) (src : Program := p.declarations)
     extends Locking.Plan p name src where
   ports : covered p
   assets : worker.method ≠ .regular → Provider.Shared.covered p

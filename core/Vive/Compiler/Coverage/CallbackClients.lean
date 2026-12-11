@@ -41,7 +41,7 @@ private def scanned (k : Lines.Kind) (plan : Lines.Plan k p q) (m : Native.Modul
 
 def callbackClient (p : Checked) (m : Native.Module) (u : C.TranslationUnit) (name : String) : Result Value := do
   let some q := p.findProc? name | throw "missing callback client"
-  let src := Inspect.declarations p
+  let src := p.declarations
   for k in [BorrowedCallback.Kind.weigh,.read] do
     if let some b := BorrowedCallback.select? k src p q then return ← typed b m u
   for k in [Lines.Kind.score,.cancel] do

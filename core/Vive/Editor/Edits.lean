@@ -2,6 +2,7 @@
 import Vive.Editor.Project
 import Vive.Core.Declarations
 import Vive.Compiler.Coverage
+import Vive.Compiler.Inspect
 import Vive.Compiler.Opt.ProbeABI
 import Vive.Surface.Document
 

@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Execution
 import Vive.Compiler.Optimization.Borrows
-import Vive.Compiler.Inspect
 
 /-! Read the proposed workers, their parameters and the graph. Check the
 remaining uses, erased operands and feasible continuations at each call. -/

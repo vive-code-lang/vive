@@ -183,7 +183,7 @@ private def arenaReport (graph : Checked) (name : String) : Result (ArenaProof g
 private def providerABI (graph : Checked) : Option Value := Id.run do
   let leaves := graph.procs.filter (·.decl.nativeLeaf.isSome)
   if leaves.isEmpty then return none
-  let source := Inspect.declarations graph
+  let source := graph.declarations
   let mut neutral := true
   for q in leaves do
     match Reference.Provider.certify source graph q with
@@ -227,7 +227,7 @@ private def workerProgress (graph : Checked) (root : String) (checks : EntryChec
     let proof := "Vive.Core.Reference.Interleaving.Runnable."
     let certificate (q : CheckedProc) (names : List String) (resolved : graph.findProc? root = some q)
         (theoremName : String) (report : Report) :=
-      match Runnable.certify (Inspect.declarations graph) graph root q names resolved grants with
+      match Runnable.certify graph.declarations graph root q names resolved grants with
       | .error e => unsupported graph e.procedure e.pc e.reason
       | .ok _ =>
         let theorems := [proof ++ theoremName, proof ++ "Throughout.run"]

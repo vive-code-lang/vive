@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import ViveProofs.Concurrency.Locking.Service
 
 /-! # Lock counts for recursive tasks
@@ -16,7 +17,7 @@ open Hosted (Driver)
 
 def certify (p : Checked) (name : String) : Result (Plan p name) := do
   let locks ← Locking.check p name
-  let worker ← External.certify (Vive.Compiler.Inspect.declarations p) p name
+  let worker ← External.certify p.declarations p name
   return ⟨worker,locks⟩
 
 def Verified (files : Vive.Source.Files) (name : String) :=
