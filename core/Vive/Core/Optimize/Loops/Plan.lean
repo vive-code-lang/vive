@@ -90,6 +90,8 @@ private def keepOrdered (effects : EffectPlan) (plan : Lanes.Plan p) (stored : S
 
 structure Analysis (p : CheckedProc) where
   info : Info p
+  effects : EffectPlan
+  private source : {d : Thunk (Definitions p) // d.get = Definitions.build p effects info}
   definitions : Definitions p
   facts : Array (Facts p)
   ordinary : Array (Thunk (Facts p))
@@ -102,9 +104,10 @@ structure Analysis (p : CheckedProc) where
 def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : GapPlan.Plan p)
     (inputWords : Region → List (Nat × UInt64)) (proved : Nat → Bool)
     (decisions : Std.HashMap Nat Bool := {}) (stored : StoredWord.Plan p := none) : Analysis p := Id.run do
+  let source := deferredIndex fun _ => Definitions.build p effects info
   if info.regions.isEmpty then
-    return ⟨info,{},#[],#[],{},EntrySpan.prepare p effects gaps,{}⟩
-  let defs := Definitions.build p effects info decisions stored
+    return ⟨info,effects,⟨source,rfl⟩,{},#[],#[],{},EntrySpan.prepare p effects gaps,{}⟩
+  let defs := source.get.resolve info decisions stored
   let entry := EntrySpan.prepare p effects gaps defs.slotTable
   let mut facts := #[]
   let mut ordinary := #[]
@@ -119,19 +122,18 @@ def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : Gap
     ordinary := ordinary.push source
     if f.accesses.any (!proved ·.pc) then unchecked := unchecked.push (r, source.get)
   let entryBounds := EntrySpan.covered entry unchecked proved
-  return ⟨info,defs,facts,ordinary,entryBounds,entry,words⟩
+  return ⟨info,effects,⟨source,rfl⟩,defs,facts,ordinary,entryBounds,entry,words⟩
 
 def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     (analysis : Analysis p) (recipes : Recipes p stored)
-    (effects : EffectPlan) (storage : Thunk Storage.Prepared)
+    (storage : Thunk Storage.Prepared)
     (descriptors : Thunk CallFrame.Plan) (proved : Nat → Bool)
     (localWords : Region → List (Nat × UInt64) := fun _ => []) : Plans p stored := Id.run do
-  let ⟨info,defs,facts,ordinary,entryBounds,entry,words⟩ := analysis
+  let ⟨info,effects,replay,defs,facts,ordinary,entryBounds,entry,words⟩ := analysis
   let slots := defs.slotTable
   let work := deferredIndex fun _ => Work.regions p info.directOwners (info.regions.map (·.parent))
   let regionWork := fun (r : Region) => Thunk.mk fun _ => work.get[info.directOwners[r.header]!]!
   let inputWords := fun (r : Region) => words.getD r.header []
-  let replay := Thunk.mk fun _ => Definitions.build p effects info (slots := slots.get)
   let mut orderedCount := 0
   let mut spanCount := 0
   let retained := Thunk.mk fun _ => StoredWord.retainedBounds effects.writtenActuals p
@@ -145,7 +147,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       let known := f.knownLaps
       let ordered := Ordered.select graph p r f defs source proved entry.ranges descriptors known
       for pc in ordered.proved do wordTests := wordTests.insert pc
-      let schedule := ordered.offer.bind (·.validated? replay)
+      let schedule := ordered.offer.bind (·.validated? replay.val)
       if let some candidate := schedule then
         offers := offers.push (Offer.ordered candidate orderedCount known (regionWork r))
         if let some span := candidate.sharedSpan? then
