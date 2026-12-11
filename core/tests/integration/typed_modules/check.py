@@ -86,6 +86,23 @@ pub fn present(x:word) -> n:word { n = same("é","é")? +% x; }
                                         'present', '--emit', 'reference', '--', '4'])
     assert json.loads(restored) == {'status':'ok','result':5}
 
+    for name in ('first', 'second'):
+        (work / f'{name}.vive').write_text(f'module {name};\n' + """import std.vector as v;
+pub allocated() -> Bool {
+  match v.init(4) {
+    Err(_) => { return false; }
+    Ok(vec) => { gone := v.release(vec); return true; }
+  }
+}
+""")
+    app.write_text("""module allocation;
+import first;
+import second;
+both() -> Bool => first.allocated() && second.allocated();
+pub fn count(x:word) -> n:word = both()? +% x;
+""")
+    run_native_and_reference(work, app, 'count', [(7, 8)])
+
     for alias, provider in [('left', 'alpha'), ('right', 'beta')]:
         app.write_text(f"""import alpha as left
 import beta as right
