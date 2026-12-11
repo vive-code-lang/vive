@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Disposal.Issued
+import Vive.Core.Result.Lists
 
 namespace Vive.Core.ProcInstance
 
@@ -120,7 +121,7 @@ theorem reached_call_dispatch {p : Checked} (enumerated : p.methodInstances = .o
       cases actual
     | ok cs =>
       simpa only [Checked.methodCallees,body,sites,result,Bind.bind,Except.bind,Except.mapError] using actual
-  obtain ⟨child,found,dispatch⟩ := Requirements.mapM_member (by simpa [Checked.selectCallees,active] using selected :
+  obtain ⟨child,found,dispatch⟩ := Result.mapM_keeps (by simpa [Checked.selectCallees,active] using selected :
     requests.mapM p.selectMethod = .ok children) member
   cases bounds : p.checkMethodBounds request target with
   | error e => simp [Checked.selectMethod,choice,bounds,Bind.bind,Except.bind] at dispatch

@@ -31,7 +31,7 @@ If an expected schedule is missing, find the first stage that lacks the fact you
 | Question | Where to look |
 | --- | --- |
 | Did Core recognize the loop? | [Discovery](../Vive/Core/Optimize/Loops/Info.lean) builds a forest using dominance and checked edges. Inspect the header, latches, children, entry and exit arguments, and `irreducible`. Refusal and call preflight can introduce additional exits. |
-| What can vary between iterations? | [Recurrences](../Vive/Core/Optimize/Loops/Facts.lean) identify the initial value, stride and trip test. [Entry spans](../Vive/Core/Optimize/Loops/EntrySpan.lean) combine guards on original paths with extent and difference facts. [Call summaries](../Vive/Core/Optimize/Loops/AccessSummary.lean) project a callee's accesses into the caller. |
+| What can vary between iterations? | [Recurrence analysis](../Vive/Core/Optimize/Loops/Facts.lean) records the initial value, stride and trip test in the [region summary](../Vive/Core/Optimize/Loops/Summary.lean). [Entry spans](../Vive/Core/Optimize/Loops/EntrySpan.lean) combine guards on original paths with extent and difference facts. [Call summaries](../Vive/Core/Optimize/Loops/AccessSummary.lean) project a callee's accesses into the caller. |
 | Was there a candidate? | [Planning](../Vive/Core/Optimize/Loops/Plan.lean) constructs [typed recipes](../Vive/Core/Optimize/Loops/Implementation.lean) for the checked worker. Match `entry` and `members` to the original instruction positions. Read the specific `recipe` and `guards`. |
 | Why did another candidate win? | [Selection](../Vive/Core/Optimize/Loops/Select.lean) compares nonoverlapping regions. An outer loop competes with the combined score of disjoint inner loops. `unavailable` means the worker cannot use the offer, `cost` means its score fails the goal, `budget` means its own growth exceeds the budget, and `overlap` labels an eligible offer left out of the final selection. The [cost model](../Vive/Core/Optimize/Loops/Offers.lean) estimates setup, savings and growth. |
 | What does the caller execute? | [Worker planning](../Vive/Core/Optimize/Workers.lean) supplies the same recipe to inspection and C emission. Rust bindings call these workers. Check the continuation for a failed entry guard, a partial group or a refused operation. The [checked interpreter](../README.md) executes the admitted graph for comparison. |
@@ -41,7 +41,9 @@ For a lane candidate, [traversal](../Vive/Core/Optimize/Loops/Lanes/Traversal.le
 follows one iteration from the checked header and records its
 [terms, tests and stores](../Vive/Core/Optimize/Loops/Lanes/Terms.lean).
 The [planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) decides which
-updates can run as a group. [Separation analysis](../Vive/Core/Optimize/Loops/Lanes/Separation.lean)
+updates can run as a group. When a helper branches on an invariant
+input, [helper selection](../Vive/Core/Optimize/Loops/Lanes.lean) can
+offer a plan for each tested literal. [Separation analysis](../Vive/Core/Optimize/Loops/Lanes/Separation.lean)
 determines when overlapping byte streams need a runtime check.
 
 Folding a constant branch can expose a scalar initialized on every
@@ -552,6 +554,11 @@ the same operations before writing the result. Subtraction sums the
 negated inputs. When ordinal zero takes the first input directly, the
 seed for that sum is twice the first input. Other starting ordinals
 retain the incoming carry.
+
+[The modular carry proof](../Vive/Core/Optimize/Loops/Lanes/PrefixProof.lean)
+uses the width of the decoded integer cell. It covers every integer layout.
+[The planner](../Vive/Core/Optimize/Loops/Lanes/Scan.lean) looks for this
+schedule on contiguous `u8`, `u16le`, `u32le` and `u64le` streams.
 
 A common XOR bias on the operands of a comparison orders the keys.
 For example, flipping the sign bit puts signed integers in unsigned

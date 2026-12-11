@@ -1,61 +1,40 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.WordOpcodes
-import Vive.Core.Check.BufferOps
-import Vive.Core.Check.SparseOps
+import Vive.Core.Check.Operands
 
-/-! Resolve structural keys, word arithmetic and bulk storage. -/
+/-! Resolve word arithmetic, comparisons and selects. -/
 namespace Vive.Core.Check
 
-def resolveStorageOp (records : List Record) (d : OperandScope) (words : List String) : Result Op := do
-  if (words.headD "").startsWith "slots." then return ← resolveSparseOp records d words
-  let op ← resolveBufferOp d words
-  if let some (dst,properties) := Requirements.bulkUses op then
-    let elem ← bufferElem d dst
-    properties.forM (fun k => k.check records elem)
-  return op
-
-def resolveWordOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
+def resolveWordOp (d : OperandScope) (words : List String) : Result Op := do
   let w := d.word
   let dst := fun n => d.typed n .word
   match words with
   | ["select.nz", x, test, yes, no] =>
     return .select .eq (← dst x) (← w test) (.lit 0) (← w no) (← w yes)
   | [fn, x, a, b, yes, no] =>
-    let ["select", cmp] := fn.splitOn "." | resolveStorageOp p.records d words
-    let some op := wordCmp cmp | resolveStorageOp p.records d words
+    let ["select", cmp] := fn.splitOn "." | malformedInstruction words
+    let some op := wordCmp cmp | malformedInstruction words
     return .select op (← dst x) (← w a) (← w b) (← w yes) (← w no)
   | [fn, x, a, b] =>
-    let some op := wordBin fn | resolveStorageOp p.records d words
+    let some op := wordBin fn | malformedInstruction words
     return .bin op (← dst x) (← w a) (← w b)
   | [fn, a, b] =>
-    let some op := wordCmp fn | resolveStorageOp p.records d words
+    let some op := wordCmp fn | malformedInstruction words
     return .cmp op (← w a) (← w b)
-  | _ => resolveStorageOp p.records d words
+  | _ => malformedInstruction words
 
-/-- Resolve structural comparisons and hashes before ordinary word operations.
-    Comparing words emits a native scalar order instruction. -/
-def resolveKeyOrWordOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
-  let i := d.index
+def resolvePrimitiveWord (d : OperandScope) (words : List String) : Result Op := do
+  let w := d.word
   let dst := fun n => d.typed n .word
   match words with
-  | [op@"ref.cmp", out, left, right] | [op@"ref.eq", out, left, right] =>
-    let l ← i left; let t ← refElem d l
-    if op == "ref.cmp" then Requirements.Property.order.check p.records t else Requirements.Property.key.check p.records t
-    return .relateRefs (if op == "ref.eq" then .equal else .compare) (← dst out) l (← d.typed right (.ref t))
-  | ["ref.hash", a, b] =>
-    let src ← i b; Requirements.Property.key.check p.records (← refElem d src)
-    return .hashRef (← dst a) src
-  | ["value.hash", a, b] =>
-    let j ← i b; Requirements.Property.key.check p.records (d.slot j).ty
-    return .hash (← dst a) j
-  | ["value.eq", a, b] =>
-    let j ← i a; let t := (d.slot j).ty; Requirements.Property.key.check p.records t
-    return .equal j (← d.typed b t)
-  | ["value.cmp", out, a, b] =>
-    let j ← i a; let t := (d.slot j).ty; Requirements.Property.key.check p.records t
-    let k ← d.typed b t
-    if t == .word then return .bin .order (← dst out) (.reg j) (.reg k)
-    return .compareKeys (← dst out) j k
-  | _ => resolveWordOp p d words
+  | ["set", x, a] => return .set (← dst x) (← w a)
+  | ["clz", x, a] => return .countZeros .high (← dst x) (← w a)
+  | ["ctz", x, a] => return .countZeros .low (← dst x) (← w a)
+  | ["sext", x, a, bits] => return .bin (.ashr (← IR.WordWidth.parseBits bits)) (← dst x) (← w a) (.lit 0)
+  | ["sar", x, a, count, bits] => return .bin (.ashr (← IR.WordWidth.parseBits bits)) (← dst x) (← w a) (← w count)
+  | ["divmod", q, r, a, b] =>
+    if q == r then throw "divmod requires two distinct result slots"
+    return .divmod (← dst q) (← dst r) (← w a) (← w b)
+  | _ => resolveWordOp d words
 
 end Vive.Core.Check

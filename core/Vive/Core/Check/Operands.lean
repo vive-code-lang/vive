@@ -79,9 +79,6 @@ def ref (scope : OperandScope) (name : String) (ty : Ty) := scope.loan name (.re
 
 end Check.OperandScope
 
-/-- Resolve one complete list of instruction tokens in its lexical scope. -/
-abbrev Check.OpReader := Program → OperandScope → List String → Result Op
-
 def Check.refElem (d : OperandScope) (i : Nat) : Result Ty := do
   let slot := d.slot i
   let .ref elem := slot.ty | throw s!"'{slot.name}' is not a reference"

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Ordered.Guards
 import Vive.Core.Optimize.Loops.Lap
-import Vive.Core.Optimize.Loops.Facts
+import Vive.Core.Optimize.Loops.Summary
 import Vive.Core.SSA.WordFacts
 
 /-! Some algorithms store bounded digits in full words. Use the range on

@@ -18,11 +18,12 @@ private def Native.workerHeader (header : String) (ieee : Bool) : String :=
 /-- Shared preamble for a group of independently rendered workers. -/
 def Native.exportHeader (ieee : Bool) : String := Native.workerHeader "vive_core.h" ieee
 
-/-- Layout types include the fields of nested aggregates. Sparse storage
-    includes dense storage, which in turn includes the word and view helpers. -/
+/-- Layout types include the fields of nested aggregates. Scalar workers
+    still validate ranges when they write several results. -/
 def Native.Layout.exportHeader (l : Native.Layout) (ieee : Bool) : String :=
   let header :=
-    if l.types.any (· matches .slots _ | .destinations _) then "vive_slots.h"
+    if l.types.all Ty.isScalar then "vive_ranges.h"
+    else if l.types.any (· matches .slots _ | .destinations _) then "vive_slots.h"
     else if l.types.any (· matches .owner | .cell _ | .buf _ | .compact _) then "vive_buffers.h"
     else "vive_views.h"
   Native.workerHeader header ieee

@@ -97,9 +97,13 @@ The [binder](../Vive/Core/Check/Elaboration.lean) shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
 It adds entries as it creates literals, loans and discarded outputs.
 Type inference and permission checks then read the current slot array
-by position. The [lookup proofs](../Vive/Core/Check/Arguments.lean)
+by position. The [lookup proofs](../Vive/Core/Check/CallTyping/Arguments.lean)
 show that these reads give the same types and call decisions as a
-direct lookup in the declaration.
+direct lookup in the declaration. The
+[permission proof](../Vive/Core/Check/CallTyping/Access.lean) identifies the
+exclusive views a shared formal may borrow. For projected arguments, the
+[window proof](../Vive/Core/Check/CallTyping/Windows.lean) shows that a
+successful sweep admits only pairwise compatible operands in source order.
 
 A trap has its own unwind path. Error pairing, cleanup before an early
 return and the choice of finalizer belong to the frontend and library.

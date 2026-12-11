@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Native
-import Vive.Core.Requirements.Closure
+import Vive.Core.Result.Lists
 import ViveProofs.Exports.Emission
 
 /-! Recover the complete public definition from a rendered host recipe. -/
@@ -74,7 +74,7 @@ theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.Package.
     refine ⟨g,l,q,w,prepared,selected,built,?_,List.mem_append_right _ present,embedded,?_⟩
     · cases r.symbol.startsWith StorageProvider.cleanupPrefix <;> rfl
     intro form reborrow requested
-    obtain ⟨⟨code,header⟩,member,companion⟩ := Requirements.mapM_member made requested
+    obtain ⟨⟨code,header⟩,member,companion⟩ := Result.mapM_keeps made requested
     have included : code ∈ w.code :: extra.map Prod.fst :=
       List.mem_cons_of_mem _ (List.mem_map.mpr ⟨_,member,rfl⟩)
     exact ⟨code,header,companion,List.mem_append_right _ (Exports.wrapper_included _ rendered code included)⟩
@@ -95,7 +95,7 @@ theorem execute_in_unit (r member : Recipe) (worker : r.host = false)
   all_goals
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
     obtain ⟨output,generated,emitted⟩ := Result.bind_ok emitted
-    obtain ⟨wrappers,inGroup,made⟩ := Requirements.mapM_member generated selected
+    obtain ⟨wrappers,inGroup,made⟩ := Result.mapM_keeps generated selected
     obtain ⟨_,_,made⟩ := Result.bind_ok made
     first
     | have _ : policy.protect.contains r.symbol = true := hp
@@ -103,7 +103,7 @@ theorem execute_in_unit (r member : Recipe) (worker : r.host = false)
     | skip
     obtain ⟨_,frames,done⟩ := Result.bind_ok made
     cases done
-    obtain ⟨code,mem,built⟩ := Requirements.mapM_member frames request
+    obtain ⟨code,mem,built⟩ := Result.mapM_keeps frames request
     obtain ⟨q,read,built⟩ := Result.bind_ok built
     obtain ⟨w,emit,present⟩ := Result.bind_ok built
     cases present

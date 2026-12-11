@@ -100,12 +100,12 @@ elab "readerCases" : tactic => withMainContext do
   let reader := (← getMainTarget).appArg!.getAppFn.constName!
   evalTactic (← `(tactic| opcodeCases $(mkIdent reader)))
 
-macro "sectionCases " decl:ident " using " rest:term : tactic => `(tactic| (
+macro "sectionCases " decl:ident " using " rest:tacticSeq : tactic => `(tactic| (
   unfold $decl
   split
   all_goals first
-    | exact $rest
-    | (readerCases; case fallback => exact $rest)
+    | (readerCases; case fallback => $rest)
+    | $rest
 ))
 
 syntax readRule := "(" ident " => " tacticSeq ")"
@@ -130,5 +130,18 @@ elab "readStep" rules:readRule* : tactic => withMainContext do
     if let `(readRule| ($decl:ident => $body:tacticSeq)) := rule then
       if (← resolveGlobalConstNoOverload decl) == fn then return ← evalTactic body
   evalTactic (← `(tactic| apply ensures_bind.mpr; intro _ _))
+
+/-- Retain the bounds and types established by lexical operand reads.
+    Specific rules can refine an operand or handle a storage descriptor. -/
+macro "typedReads" m:ident rules:readRule* : tactic => `(tactic| (
+  try simp only [bind_assoc,pure_bind,malformedInstruction]
+  repeat' readStep
+    $rules*
+    (OperandScope.index => apply through (Matched.checkedIndex $m); rintro _ ⟨_,_⟩)
+    (OperandScope.typed => apply through (Matched.checkedTyped $m); rintro _ ⟨_,_⟩)
+    (OperandScope.word => apply through (Matched.checkedWord $m); intro _ _)
+    (OperandScope.loan => apply through (Matched.checkedLoan $m); rintro _ ⟨_,_⟩)
+    (OperandScope.ref => apply through (Matched.checkedRef $m); rintro _ ⟨_,_⟩)
+))
 
 end Vive.Core.Check.OperandScope

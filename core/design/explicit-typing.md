@@ -197,9 +197,11 @@ The compiler [checks declarations](../Vive/Core/Check/Declarations.lean)
 before resolving procedure bodies. A declared slot, a
 [temporary slot introduced by a call](../Vive/Core/Check/WorkingSlots.lean)
 and a type used in a layout query pass the same
-[slot type check](../Vive/Core/Check/SlotType.lean). A typed view, for example,
-requires both a [storable element type](../Vive/Core/Typing/Type.lean) and
-a C object layout for that element. [Loan checking](../Vive/Core/Loans.lean)
+[slot type check](../Vive/Core/Check/SlotType.lean). A typed view requires
+a storable element type and a C object layout for that element.
+[`validType_iff` and `validTy_iff`](../Vive/Core/Typing/Type.lean) equate
+the recursive type check with `Typing.Formed` for a supplied record lookup
+and for the program's record table. [Loan checking](../Vive/Core/Loans.lean)
 tracks the backing place separately.
 
 The typing reader starts at the resolved graph, assuming its layouts, primitive semantics,

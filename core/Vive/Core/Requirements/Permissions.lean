@@ -2,6 +2,7 @@
 import Vive.Core.Requirements.Closure
 import Vive.Core.Typing.Contracts
 import Vive.Core.Check.Names
+import Vive.Core.Result.Lists
 
 /-! A permission accepted by the source requirement reader has a
     closed structural justification at every represented field type. -/
@@ -167,7 +168,7 @@ private theorem object {rs : List Record} (valid : Valid rs .object t) :
         simp [Duty.children,findDecl?_eq,h,declared,guard]
       intro u mem
       obtain ⟨f,hf,rfl⟩ := List.mem_map.mp mem
-      obtain ⟨_,_,read_⟩ := mapM_member all hf
+      obtain ⟨_,_,read_⟩ := Result.mapM_keeps all hf
       exact represented.mpr ⟨_,read_⟩
     simp only [repr_,if_false] at made
     contradiction

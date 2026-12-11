@@ -1,15 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.WordOp.Meaning
 
-/-! The final word reader delegates to storage when the word
-    count and opcode do not select a word operation. -/
+/-! The word reader accepts exactly the operands of the selected computation. -/
 namespace ViveProofs.CoreSyntax.StorageOp.WordOp
 open Vive.Core
 open Check (resolveWordOp)
 open SystemOp (CompareCode typed_iff word_iff)
 open Header (bind_iff)
 
-theorem Computation.read (h : Computation s ws op) : resolveWordOp p s ws = .ok op := by
+theorem Computation.read (h : Computation s ws op) : resolveWordOp s ws = .ok op := by
   delta resolveWordOp
   cases h with
   | binary code dst x y =>
@@ -26,7 +25,7 @@ theorem Computation.read (h : Computation s ws op) : resolveWordOp p s ws = .ok 
     dsimp only
     simp only [tag,found,typed_iff.mpr dst,word_iff.mpr x,word_iff.mpr y,word_iff.mpr u,word_iff.mpr v,bind,Except.bind,pure,Except.pure]
 
-theorem resolve_iff : resolveWordOp p s ws = .ok op ↔ Meaning p.records s ws op := by
+theorem resolve_iff : resolveWordOp s ws = .ok op ↔ Computation s ws op := by
   constructor
   · intro ok
     unfold resolveWordOp at ok
@@ -37,7 +36,7 @@ theorem resolve_iff : resolveWordOp p s ws = .ok op ↔ Meaning p.records s ws o
       obtain ⟨_,v,ok⟩ := bind_iff.mp ok
       obtain ⟨_,u,ok⟩ := bind_iff.mp ok
       cases ok
-      exact .inl (.nonzero (typed_iff.mp i) (word_iff.mp x) (word_iff.mp u) (word_iff.mp v))
+      exact .nonzero (typed_iff.mp i) (word_iff.mp x) (word_iff.mp u) (word_iff.mp v)
     · split at ok
       next c tag =>
         split at ok
@@ -48,30 +47,26 @@ theorem resolve_iff : resolveWordOp p s ws = .ok op ↔ Meaning p.records s ws o
           obtain ⟨_,u,ok⟩ := bind_iff.mp ok
           obtain ⟨_,v,ok⟩ := bind_iff.mp ok
           cases ok
-          exact .inl (.select (select_iff.mp ⟨c,tag,found⟩) (typed_iff.mp i) (word_iff.mp x)
-            (word_iff.mp y) (word_iff.mp u) (word_iff.mp v))
-        next => exact .inr (Storage.resolve_iff.mp ok)
-      next => exact .inr (Storage.resolve_iff.mp ok)
+          exact .select (select_iff.mp ⟨c,tag,found⟩) (typed_iff.mp i) (word_iff.mp x)
+            (word_iff.mp y) (word_iff.mp u) (word_iff.mp v)
+        next => contradiction
+      next => contradiction
     · split at ok
       next fn found =>
         obtain ⟨_,i,ok⟩ := bind_iff.mp ok
         obtain ⟨_,x,ok⟩ := bind_iff.mp ok
         obtain ⟨_,y,ok⟩ := bind_iff.mp ok
         cases ok
-        exact .inl (.binary (binary_iff.mp found) (typed_iff.mp i) (word_iff.mp x) (word_iff.mp y))
-      next => exact .inr (Storage.resolve_iff.mp ok)
+        exact .binary (binary_iff.mp found) (typed_iff.mp i) (word_iff.mp x) (word_iff.mp y)
+      next => contradiction
     · split at ok
       next cmp found =>
         obtain ⟨_,x,ok⟩ := bind_iff.mp ok
         obtain ⟨_,y,ok⟩ := bind_iff.mp ok
         cases ok
-        exact .inl (.compare (CompareCode.read_iff.mp found) (word_iff.mp x) (word_iff.mp y))
-      next => exact .inr (Storage.resolve_iff.mp ok)
-    · exact .inr (Storage.resolve_iff.mp ok)
-  · rintro (cmd | storage)
-    · exact cmd.read
-    · obtain ⟨k,a,rfl,t⟩ := Storage.tagged storage
-      rw [t.words]
-      exact Storage.resolve_iff.mpr storage
+        exact .compare (CompareCode.read_iff.mp found) (word_iff.mp x) (word_iff.mp y)
+      next => contradiction
+    · contradiction
+  · exact Computation.read
 
 end ViveProofs.CoreSyntax.StorageOp.WordOp

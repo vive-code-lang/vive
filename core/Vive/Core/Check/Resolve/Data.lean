@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Resolve.Keys
 import Vive.HostView.Resolve
 import Vive.Core.Check.Parameters
 
@@ -44,7 +45,7 @@ def resolveVariant (p : Program) (d : OperandScope) (opening : Bool) (name arm :
   unique "slot in variant transfer" (target :: fields)
   return if opening then .caseOf target tag fields borrowed else .inject target tag fields
 
-def resolveDataOp (next : OpReader) (p : Program) (d : OperandScope) (words : List String) : Result Op := do
+def resolveDataOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   let i := d.index
   let w := d.word
   let dst := fun n => d.typed n .word
@@ -109,6 +110,6 @@ def resolveDataOp (next : OpReader) (p : Program) (d : OperandScope) (words : Li
   | "unpack" :: name :: names => resolveProduct p d true name names
   | ["u8.from_word", a, b] => return .scalar (← d.typed a .octet) (.octetOfWord (← w b))
   | ["u8.to_word", a, b] => return .scalar (← dst a) (.wordOfOctet (← d.typed b .octet))
-  | _ => next p d words
+  | _ => resolveKeyOp p d words
 
 end Vive.Core.Check

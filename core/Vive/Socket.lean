@@ -393,11 +393,9 @@ theorem checked_socketpair (p : Language.Program Rights Op Rights) (checked : La
   refine ⟨m,g,ran,typed,valid,?_⟩
   intro b x stopped
   have fit : Fits .both {} x g := by simpa [exits, Language.pick] using ret b x stopped
-  have tx : g.ends.tx = false := fit.link .tx rfl
-  have rx : g.ends.rx = false := fit.link .rx rfl
-  have closed : g.ends = {} := by cases h : g.ends; simp_all
+  have closed : g.ends = {} := fit.ends
   refine ⟨closed, fun s => ?_⟩
-  have none (j : Side) : g.ends.has j = false := by cases j <;> assumption
+  have none (j : Side) : g.ends.has j = false := by rw [closed]; cases j <;> rfl
   have ordered := valid.stream s
   have empty := ordered.closedReader (none (peer s))
   exact ⟨by simpa [none] using valid.receipts s, empty, by simpa [empty] using ordered.bytes⟩

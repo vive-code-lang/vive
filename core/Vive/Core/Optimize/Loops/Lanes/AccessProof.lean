@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.Loops.Lanes.Pitched
 import Vive.Core.Optimize.Loops.Lanes.SpanProof
 import Vive.Core.FieldSlice
+import Vive.Core.ByteLayout.Bounds
 import Vive.Core.RowWindows
 import Vive.Core.ByteRanges
 
@@ -362,9 +363,9 @@ theorem Span.paired_store (s : Span) (old value : UInt64) (bit : Nat)
     ((old &&& ~~~s.layout.maxValue) ||| low).toBitVec.getLsbD bit =
       if bit < bits then value.toBitVec.getLsbD bit else old.toBitVec.getLsbD bit := by
   have fit : bit < 64 := by
-    have top : s.paired.layout.bytes ≤ 8 := by cases s.paired.layout <;> decide
+    have top := s.paired.layout.width.2
     omega
-  have mask : s.layout.maxValue.toNat = 2^(8*s.layout.bytes)-1 := by cases s.layout <;> decide
+  have mask := (Nat.sub_eq_of_eq_add s.layout.maxValue_bits.symm).symm
   dsimp only
   simp only [UInt64.toBitVec_or, UInt64.toBitVec_and, UInt64.toBitVec_not,
     BitVec.getLsbD_or, BitVec.getLsbD_and, BitVec.getLsbD_not]

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Lookup
 import Vive.Core.IR.Slot
+import Vive.Core.DeferredIndex
 import Vive.Analysis.Reachable.Fold
 
 namespace Vive.Core
@@ -109,11 +110,6 @@ def Ty.embedsHostOwned (rs : List Record) (t : Ty) : Bool :=
 
 def Slot.canForget (s : Slot) : Bool :=
   s.derivedForget.isSome || (s.ty.useParams [] .forget).isSome
-
--- Keep the thunk shared across lookups. Inlining its constructor into
--- each use makes the native compiler rebuild the entire index there.
-@[noinline] def deferredIndex (build : Unit → α) : Thunk α :=
-  Thunk.mk build
 
 abbrev TypeQuery {α : Type} (inspect : Ty → α) := {get : Ty → α // get = inspect}
 
