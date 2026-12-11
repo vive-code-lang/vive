@@ -17,7 +17,7 @@ private theorem edges (ok : o.Produces src concrete exclude p) (req : CallFrame.
   cases input : b.code[pc]? <;> simp only [input,Option.map_none,Option.map_some] at hit
   · simp [CallFrame.edges,CallFrame.advance,input,hit]
   rename_i ins
-  cases ins <;> simp only [CallFrame.edges,CallFrame.advance,input,hit,Option.map,ReadMap.instruction]
+  cases ins <;> simp only [CallFrame.edges,CallFrame.advance,CallFrame.outcomes,input,hit,Option.map,ReadMap.instruction]
   have known := produced_operator (plan:=plan) ok (findDecl?_member found).1 hit
   have index := requested_type (plan:=plan) ok req found
   rw [refusal_eq,keeps index typed known,keeps index typed known]
