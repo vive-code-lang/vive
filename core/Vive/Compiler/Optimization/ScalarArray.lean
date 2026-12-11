@@ -72,8 +72,8 @@ private def empty : Facts := ⟨⟨[],[]⟩,[]⟩
 
 private def join (x y : Facts) : Facts :=
   let hidden := Flow.joinSlots x.hidden y.hidden
-  let bindings := x.bindings.filter y.bindings.contains
-  ⟨⟨hidden,bindings⟩,x.copies.filter y.copies.contains⟩
+  let bindings := Analysis.FactRules.join x.bindings y.bindings
+  ⟨⟨hidden,bindings⟩,Analysis.FactRules.join x.copies y.copies⟩
 
 structure Table where
   source : CheckedProc
