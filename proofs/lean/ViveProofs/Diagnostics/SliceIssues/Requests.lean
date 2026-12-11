@@ -30,7 +30,7 @@ theorem pair_cause {d : Proc} {line : Line} (h : pairRequest scope d (children d
   split at h <;> try contradiction
   rename_i active
   simp only [Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,List.any_eq_true] at active
-  refine ⟨op,arg,parent,rest,text,active.symm,?_⟩
+  refine ⟨op,arg,parent,rest,congrArg Vive.Source.Instruction.words text,active.symm,?_⟩
   rcases (bind_error _ _).mp h with bad | ⟨⟨n,args⟩,read,h⟩
   · exact .token bad
   rcases (bind_error _ _).mp h with bad | ⟨callee,_,h⟩
@@ -78,7 +78,7 @@ theorem edit_cause (h : editRequest records scope n stem d state line = .error m
   simp only [editRequest,pure_bind] at h
   split at h <;> try contradiction
   rename_i arg parent rest read
-  refine ⟨arg,parent,rest,read,?_⟩
+  refine ⟨arg,parent,rest,congrArg Vive.Source.Instruction.words read,?_⟩
   rcases (bind_error _ _).mp h with bad | ⟨⟨spelling,args⟩,name,h⟩
   · exact .inl (.token bad)
   rcases (bind_error _ _).mp h with bad | ⟨callee,found,h⟩

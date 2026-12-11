@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Forward
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Sequence
 import Vive.Compiler.Correspondence.Lexical.Owned.Reader
@@ -54,15 +55,9 @@ private def check (p : Program) (g : Checked) (name : String) : Result (PLift (C
         exact ⟨fun h => shape.resolve_right (fun no => no h),local_.down⟩⟩
     else .error "public worker roles differ from the source"
 
-private def family (p : Program) (g : Checked) : (qs : List CheckedProc) → Result (PLift (∀ q ∈ qs, CheckedName p g q.decl.name))
-  | [] => .ok ⟨by simp⟩
-  | q :: rest => do
-    let first ← (check p g q.decl.name).mapError fun why => s!"{q.decl.name}: {why}"
-    let later ← family p g rest
-    return ⟨List.forall_mem_cons.mpr ⟨first.down,later.down⟩⟩
-
 def verify (p : Program) (g : Checked) : Result (PLift (Family p g)) := do
-  let all ← family p g g.procs
+  let all ← Certification.all (xs := g.procs) fun q =>
+    (check p g q.decl.name).mapError fun why => s!"{q.decl.name}: {why}"
   have checked : ∀ {name q}, g.findProc? name = some q → CheckedName p g name := by
     intro name q found
     rw [Checked.findProc?_eq] at found

@@ -46,6 +46,10 @@ private def tagged (discr : String) : Tokens → Option (String × Layout)
   | .symbol "}" :: rest => alias_ (.tagged discr []) rest
   | _ => none
 
+private def product (ts : Tokens) : Option (String × Layout) := do
+  let (row,tail) ← fields 0 [] ts
+  alias_ (.product row) tail
+
 private def structure_ : Tokens → Option (String × Layout)
   | .name "unsigned" :: .name "char" :: .name "unused" :: .symbol ";" :: .symbol "}" :: ts =>
     alias_ (.product []) ts
@@ -55,9 +59,7 @@ private def structure_ : Tokens → Option (String × Layout)
     let ([fields],rest) ← arms ts.length 0 ts | none
     alias_ (.nullable fields) rest
   | .name disc :: .name "tag" :: .symbol ";" :: ts => tagged disc ts
-  | ts => do
-    let (row,tail) ← fields 0 [] ts
-    alias_ (.product row) tail
+  | ts => product ts
 
 private def cellType (ts : Tokens) := do
   let ts ← Scalar.Header.consume "void *data;" ts

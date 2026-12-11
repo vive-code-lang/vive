@@ -31,7 +31,7 @@ structure ChildFrame.Layout (f : ChildFrame) (d : Proc) (windows : List ChildWin
   spans : f.spans.length = (children d).length
   windows : windows.length = (children d).length
 
-inductive GroupOrigin (records : List Record) (scope : ProcedureScope) (ids : List (String × String))
+inductive GroupOrigin (records : List Record) (scope : ProcedureScope) (ids : ChildTargets)
     (edits : EditTargets) (n : Names) (d : Proc) : Group → Prop where
   | ordinary (plain : (children d).isEmpty) (read : Rewritten records scope ids edits n d [] rows) :
       GroupOrigin records scope ids edits n d ⟨{d with body := rows},[]⟩

@@ -2,6 +2,7 @@
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Prune
 import Vive.Core.Optimize.EffectPlan
+import Vive.Core.DeferredIndex
 import Vive.Core.ScalarInputs.Forwarding
 import Vive.Analysis.ForwardLoads.Flow
 
@@ -12,7 +13,7 @@ open Vive.Analysis
 /-- A word cell survives only if its owner, index and saved value are
     unchanged. A possible write through an alias invalidates every cell. -/
 private def cellEffects (p : CheckedProc) (slots : Array Slot) (inputs : InputPlan) (summary : EffectPlan) :=
-  let cursor := Thunk.mk fun _ => summary.atProc p
+  let cursor := deferredIndex fun _ => summary.atProc p
   let frame : List Nat → ForwardLoads.Effect := fun
     | [] => .unchanged
     | [dst] => .write dst
@@ -32,7 +33,7 @@ private def cellEffects (p : CheckedProc) (slots : Array Slot) (inputs : InputPl
       -- reach an owner left in the caller. Forget every actual on this edge.
       else if args.all (fun i => slots[i]!.ty.isScalar || slots[i]!.ty == .owner) then frame args
       else .unknown
-    | .bank _ | .move .. | .object (.write ..) | .byteStore .. | .copyFromSlice .. => .unknown
+    | .bank _ | .object (.write ..) | .byteStore .. | .copyFromSlice .. => .unknown
     | .set d _ | .countZeros _ d _ | .bin _ d .. | .clear d | .alloc d _ | .fromWords d _
     | .openSpan d .. | .openSlice d .. | .octetFind d .. | .reserve d _ | .shrinkTo d _
     | .protocol (.recvWord _ d) => if ok then .write d else .unchanged

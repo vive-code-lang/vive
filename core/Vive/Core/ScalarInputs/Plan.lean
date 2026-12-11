@@ -83,7 +83,7 @@ private theorem validatesGroup_eq (p : Checked) (formals : List Formal) (name : 
     | none => simp only [validates,found,Option.any_none,List.all_cons,Bool.false_and]
     | some proc =>
       apply Bool.eq_iff_iff.mpr
-      simp only [validates,found,Option.any_some,Bool.and_eq_true,List.all_eq_true,Array.all_eq_true,permitsGroup_eq,allowedSlots_eq]
+      simp only [validates,found,Option.any_some,Bool.and_eq_true,List.all_eq_true,Array.all_eq_true,permitsGroup_eq,withAllowedSlots_eq]
       exact ⟨fun ⟨allowed,kept⟩ i hi => ⟨allowed i hi,fun pc hpc => kept pc hpc i hi⟩,
         fun each => ⟨fun i hi => (each i hi).1,fun pc hpc i hi => (each i hi).2 pc hpc⟩⟩
 

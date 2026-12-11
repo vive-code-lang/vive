@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ValueInputs.Origin
 import Vive.Core.KeyLower.Ports
+import Vive.Core.Check.Inputs
 import Vive.Core.Check.ProviderOrigin
 import Vive.Core.ExclusiveSlices.Generation
 
@@ -24,18 +26,6 @@ private theorem mapped (spec : MapSpec) (n o loc : String) (v : Bool) : Coherent
   refine ⟨map_ports _ _ _ _ _ _,?_⟩
   cases ip : spec.inPlace <;> simp [children,MapSpec.elaborate,MapSpec.procedure,ip,Id.run] <;> rfl
 
-private theorem staged (h : StagedResults.expand d = .ok q) : q.byteMap = d.byteMap := by
-  simp only [StagedResults.expand,pure_bind] at h
-  repeat' first | split at h | contradiction | obtain ⟨_,_,h⟩ := bind_ok h
-  all_goals cases h; rfl
-
-private theorem inputs (h : ValueInputs.expand d = .ok q) : q.byteMap = d.byteMap := by
-  obtain ⟨_,before,h⟩ := bind_ok h
-  have out := staged before
-  simp only [pure_bind] at h
-  repeat' first | split at h | contradiction | obtain ⟨_,_,h⟩ := bind_ok h
-  all_goals cases h; exact out
-
 theorem expand (done : Admission.expandInput false d = .ok q) : Coherent q := by
   simp only [Admission.expandInput,Bool.false_eq_true,↓reduceIte] at done
   split at done
@@ -47,7 +37,7 @@ theorem expand (done : Admission.expandInput false d = .ok q) : Coherent q := by
     cases done
     exact mapped spec d.name d.origin d.location d.isPrivate
   apply Coherent.plain
-  rw [inputs (of_mapError done)]
+  rw [ValueInputs.expand_preserved (of_mapError done)]
   assumption
 
 theorem parallel (input : All p.procs) (done : parallelProviders p [] = .ok q) : All q.procs := by

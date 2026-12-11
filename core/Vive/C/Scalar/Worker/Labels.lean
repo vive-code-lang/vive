@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Worker.Body
-import Vive.Analysis.NameIndex
+import Vive.C.Scalar.Worker.LabelIndex
 
 /-!
 # A checked projection of C control labels
@@ -73,26 +72,9 @@ private theorem same (w : Worker) : Projection .plain w w := by
 
 def canonical (label : String) := (label.splitOn "_lap_").head!
 
-open Analysis (NameIndex)
-
-private def index (w : Worker) : NameIndex (Option Block) :=
-  let rows := NameIndex.first Prod.fst w.blocks
-  ⟨fun label => (rows.get label).map Prod.snd⟩
-
-private theorem index_get (w : Worker) : (index w).get = w.fetch := by
-  funext label
-  change (w.blocks.find? (·.1 == label)).map Prod.snd = w.blocks.lookup label
-  induction w.blocks with
-  | nil => rfl
-  | cons row rest ih =>
-    obtain ⟨name,block⟩ := row
-    by_cases eq : name = label
-    · simp [List.lookup_cons,eq]
-    · simp [List.lookup_cons,eq,beq_eq_false_iff_ne.mpr (Ne.symm eq),ih]
-
 /-- An absent target always maps to an absent target, even if its
     spelling happens to be another copy of a genuine logical label. -/
-private def names (source : NameIndex (Option Block)) (label : String) :=
+private def names {w : Worker} (source : w.LabelIndex) (label : String) :=
   if (source.get label).isSome then canonical label else ""
 
 private def projected (w : Worker) (r : Layout) : Worker :=
@@ -100,21 +82,21 @@ private def projected (w : Worker) (r : Layout) : Worker :=
 
 /-- A logical label may occur more than once only if all copies agree.
     Pass the prepared index to the scan so every block uses the same table. -/
-private def consistent (target : NameIndex (Option Block)) (rows : List (String × Block)) :=
+private def consistent {w : Worker} (target : w.LabelIndex) (rows : List (String × Block)) :=
   decide (target.get "" = none ∧ ∀ p ∈ rows, target.get p.1 = some p.2)
 
 def choose (w : Worker) : Converted w := Id.run do
   let direct : Converted w := ⟨w,.plain,same w⟩
   if !w.blocks.any (fun p => p.1.contains '_') then return direct
-  let source := index w
+  let source := w.labelIndex
   let r := Layout.mapped (names source)
   let t := projected w r
-  if h : consistent (index t) t.blocks then
+  if h : consistent t.labelIndex t.blocks then
     have fetch : ∀ label, t.fetch (r.name label) = (w.fetch label).map r.block := by
-      simp only [consistent,decide_eq_true_eq,index_get] at h
+      simp only [consistent,decide_eq_true_eq,Worker.LabelIndex.exact] at h
       intro label
       cases found : w.fetch label with
-      | none => simpa [r,Layout.name,names,source,index_get,found] using h.1
+      | none => simpa [r,Layout.name,names,source,Worker.LabelIndex.exact,found] using h.1
       | some b =>
         obtain ⟨before,after,rows,_⟩ := List.lookup_eq_some_iff.mp found
         have hit : (label,b) ∈ w.blocks := by simp [rows]

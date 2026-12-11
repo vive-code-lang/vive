@@ -35,7 +35,9 @@ structure Selection (p : CheckedProc) (stored : StoredWord.Plan p) where
       Equal winners can share a rendered body, including the exact group width. -/
   chosenIds : List Nat := []
   private entries : Std.HashMap Nat Nat := {}
-  private coverage : Std.HashSet Nat := {}
+  /-- Disjoint selections give each covered instruction one entry.
+      Keep the entry-to-offer index sparse for emission. -/
+  private coverage : Std.HashMap Nat Nat := {}
   deriving Inhabited
 
 def Selection.offerAt? (s : Selection p stored) (pc : Nat) :=
@@ -51,6 +53,7 @@ def Selection.minimumTrips (s : Selection p stored) (entry : Nat) : Nat :=
   (s.entries[entry]?.map s.minimumTripsFor).getD 0
 
 def Selection.kindAt? (s : Selection p stored) (pc : Nat) := (s.offerAt? pc).map (·.kind)
+def Selection.coveringEntry? (s : Selection p stored) (pc : Nat) := s.coverage[pc]?
 def Selection.covered (s : Selection p stored) (pc : Nat) := s.coverage.contains pc
 def Selection.dispositionAt (s : Selection p stored) (index : Nat) := s.dispositions[index]!
 

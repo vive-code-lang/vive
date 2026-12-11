@@ -166,7 +166,7 @@ private def seed (path text : String) (line : Nat) (frame : Signature)
     if out.contains f.name then
       let tokens ← lexFrame path text line
       let site := (tokens.find? (·.text == f.name)).getD tokens[0]!
-      failAt path site.toSite "S_DUPLICATE" "duplicate explicit caller place"
+      failAt path site.toSite "S_DUPLICATE" s!"duplicate explicit caller place '{f.name}'"
     out := out.insert f.name (physical ty)
   return out
 

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Prepared.Spelling
-import ViveProofs.CoreSyntax.StorageOp.Authored.Reader
+import ViveProofs.CoreSyntax.StorageOp.Authored.Scope
 
 /-! Name provenance for a complete array of slots, including the
     fields and private temporaries appended by the operand builder. -/

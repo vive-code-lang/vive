@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Resolve.Word
 import ViveProofs.CoreSyntax.StorageOp.WordOp.Meaning
 
 /-! The word reader accepts exactly the operands of the selected computation. -/

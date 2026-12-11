@@ -53,15 +53,19 @@ def collect (proc : CheckedProc) (bindings : List (String × Ty)) : List Operand
     | .ok sites => collect proc (proc.decl.params.zip args) sites keys
   else { keys }
 
-def gather (p : Checked) : List ProcInstance → List Key → Roots
-  | [], keys => { keys }
-  | i :: rest, keys =>
-    match p.procedure i.name with
-    | .error err => { keys, error? := some err }
-    | .ok proc =>
-      match body proc i.types keys with
-      | ⟨more,none⟩ => gather p rest more
-      | failed => failed
+/-- Share the source procedure index across all concrete key requests. -/
+def gather (p : Checked) (all : List ProcInstance) (keys : List Key) : Roots :=
+  visit p.instanceReader.procedure all keys
+where
+  visit (find : String → Result CheckedProc) : List ProcInstance → List Key → Roots
+    | [], keys => { keys }
+    | i :: rest, keys =>
+      match find i.name with
+      | .error err => { keys, error? := some err }
+      | .ok proc =>
+        match body proc i.types keys with
+        | ⟨more,none⟩ => visit find rest more
+        | failed => failed
 
 def finish (roots : Roots) (found : List Key) : Result (List Key) :=
   match roots.error? with

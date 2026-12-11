@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Framed.Custody.Parts
 
 /-! Locate a logical call in its typed lexical schedule. For a retained
@@ -111,12 +112,8 @@ private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocatio
         else throw s!"operand '{arg.formal}' may change before invocation"
 
 def all (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature) :
-    (xs : List NamedInput) → Result (PLift (∀ arg ∈ xs, Holds s q inv sig arg))
-  | [] => .ok ⟨by simp⟩
-  | x :: xs => do
-    let head ← checked s q inv sig x
-    let rest ← all s q inv sig xs
-    return ⟨List.forall_mem_cons.mpr ⟨head.down,rest.down⟩⟩
+    (xs : List NamedInput) → Result (PLift (∀ arg ∈ xs, Holds s q inv sig arg)) :=
+  Certification.all (checked s q inv sig)
 theorem restored (inv : Invocation) {slots : Slots} {pos : Nat}
     (position : inv.args[pos]? = some slot) (inside : slot < slots.size)
     (last : slot ∉ inv.args.drop (pos+1)) (reply : Slots) :

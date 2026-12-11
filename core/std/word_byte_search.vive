@@ -30,7 +30,7 @@ private fn scan_edge edit words edit view val first count wanted reverse -> at
   value = word_byte_window_get(..)?
   if value != wanted
     drop(value)
-    i += 1
+    i++
     goto next
   return index
 
@@ -44,7 +44,7 @@ private fn group_has_byte edit group:slice<word> val count repeated -> any
     mask = word_byte_equal_lanes(..)?
     bits |= mask
     drop mask, value
-    i += 1
+    i++
   select.eq any bits 0 0 1
 
 private fn group_find_byte edit group:slice<word> val repeated reverse -> at
@@ -62,7 +62,7 @@ private fn group_find_byte edit group:slice<word> val repeated reverse -> at
   drop(value)
   if mask == 0
     drop(mask)
-    i += 1
+    i++
     goto next
   lane = word_byte_matching_lane(..)?
   at = (slot << 3) + lane

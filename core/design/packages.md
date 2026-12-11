@@ -153,6 +153,35 @@ the declaring header of each owner. A change to a private layout
 updates the unit even if the prototypes stay the same. Omit
 `signatures` to leave the tables out of the build.
 
+### Select standard value modules
+
+List the caller in the `surface` field of a named `[[module]]` in
+`vive.toml`. Keep its dotted imports and select those names under
+`[dependencies]`.
+
+```toml
+[dependencies]
+std = { modules = ["std.order", "std.utf8"] }
+```
+
+The [text module](../tests/integration/packages/value_imports/lib.vive)
+checks its bytes with `utf8.valid` and limits their count with
+`order.min`. Run it using the [complete manifest](../tests/integration/packages/value_imports/vive.toml).
+
+<!-- vive:run -->
+```sh
+p=core/tests/integration/packages/value_imports
+./vive package run "$p" --entry text.length --inputs hex:c3a9 1
+./vive package run "$p" --entry text.length --inputs hex:c328 4
+```
+
+The first call returns 1. The second returns 0 because the bytes are
+invalid UTF-8. The driver selects the required Core providers and checks
+one copy of each across the dependency graph. In `vive.lock`,
+`std.values` owns the [value modules](../../surface/std/README.md)
+and `std` owns their providers. Both use the SDK revision. To call the
+Core procedures directly, select `"utf8"`. You can select both forms.
+
 ### Select a native standard module
 
 List standard modules by path within the library, without the `.vive` suffix.
@@ -4196,9 +4225,10 @@ When checking a package resolves generic calls, the compiler uses the
 same concrete call graph to publish worker permissions and effects.
 An original procedure keeps its SSA graph if dispatch preserves the
 target and frame of every call in its body.
-Assigning link names to concrete workers changes only the targets of
-calls. This [relabeling](../Vive/Compiler/Package/Workers.lean) preserves
-every allocated operand and reuses the values and block parameters.
+[Worker selection](../Vive/Compiler/Package/Specialization.lean) checks
+the authorized origins and assigns link names.
+[Relabeling](../Vive/Compiler/Package/Workers.lean) changes the call targets
+in the checked code and preserves every allocated operand, value and block parameter.
 Refreshing an interface from an archive can reconstruct this graph from
 the checked declarations. [The selection proof](../../proofs/lean/ViveProofs/Packages/Selection.lean)
 shows that both routes select the same procedures.
@@ -4222,8 +4252,9 @@ reuse its key workers without loading unrelated exports to recover
 their names. A host that needs no shared disposer or saved stack can
 keep a single-callee body even when an edit adds work after the call.
 The staging report counts the workers visited across plans
-in `plan_workers`. After [placing the workers](../Vive/Compiler/Package/Placement.lean),
-Lean builds an ordered list of [native recipes](../Vive/Compiler/Package/Recipes.lean).
+in `plan_workers`. The [link planner](../Vive/Compiler/Package/Link.lean)
+uses the same configuration to [place workers](../Vive/Compiler/Package/Placement.lean)
+and build an ordered list of [native recipes](../Vive/Compiler/Package/Recipes.lean).
 The [link plan](../Vive/Compiler/Package/Plan.lean) records the inputs to each
 object. The [plan writer](../Vive/Compiler/Package/PlanFile.lean) sends the recipes
 and a shared table of record and worker definitions to the driver. Two workers with the
@@ -4345,6 +4376,11 @@ estimate allows for expansion of the loop. A long reduction can
 therefore stay in a separate object.
 
 Use `--emit-dir DIR` with `build` to inspect generated C, the symbol index and byte-access remarks in `bounds.json`. `--profile dev` skips body imports and expensive Core passes and selects Clang `-O0`. Release uses `-O3`. `--thinlto` lets Clang optimize across object boundaries. The [package planning code](../tools/packages/planning.py) tracks dependency changes, and the [compiler export study](../../benchmarks/studies/core/compiler_exports/README.md#independent-packages) describes the measured tradeoffs.
+
+Within one caller, the [body planner](../Vive/Core/Optimize/ImportBody.lean)
+classifies each callee once. It projects the callee's indexed accesses
+onto the arguments at each call site. Each site must justify its own
+body import. Core rechecks the composed frame before using it.
 
 Several units may import the same helper. The planner folds calls and
 checks the helper once when those units can see the same definitions.

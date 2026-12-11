@@ -4,7 +4,7 @@ import Vive.Core.ReferenceFacts
 import Vive.References
 
 namespace Vive.Core.Reference.BankLifetime
-open Scheduler (Activation)
+open Scheduler (Activation epoch overlay physical_at)
 open System (Row Word)
 open References (View Right)
 
@@ -14,30 +14,21 @@ variable {realm : Nat}
 def row? (a : Activation) (slot : Nat) : Option Row :=
   (Scheduler.physical a.frame.slots a.banks)[slot]?
 
-def epoch (row : Row) := match row.val with
-  | .owner age _ => age
-  | _ => 0
-
 theorem physical_of_owner {i token : Nat} (bank : a.banks[i]? = some r)
     (slot : a.frame.slots[i]! = some (.owner token cells)) :
     row? a i = some {r with val := .owner (epoch r) cells} := by
-  obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp bank
-  unfold row? Scheduler.physical
-  rw [getElem?_pos _ i (by simp [inside])]
-  simp only [List.getElem_map,List.getElem_zipIdx,Array.getElem_toList,Nat.zero_add,slot]
-  rfl
+  simp [row?,physical_at,bank,slot,overlay]
 
 theorem owner_of_physical (found : row? a i = some r) (live : r.val = .owner age cells) :
     ∃ token b, a.frame.slots[i]! = some (.owner token cells) ∧ a.banks[i]? = some b ∧
       r = {b with val := .owner (epoch b) cells} ∧ age = epoch b := by
-  unfold row? Scheduler.physical at found
-  obtain ⟨inside,at_⟩ := List.getElem?_eq_some_iff.mp found
-  have bound : i < a.banks.size := by simpa using inside
-  simp only [List.getElem_map,List.getElem_zipIdx,Array.getElem_toList,Nat.zero_add] at at_
-  split at at_ <;> subst r <;> try contradiction
+  rw [row?,physical_at] at found
+  obtain ⟨b,hit,eq⟩ := Option.map_eq_some.mp found
+  simp only [overlay] at eq
+  split at eq <;> subst r <;> try contradiction
   rename_i token values held
   cases live
-  exact ⟨_,_,held,getElem?_pos _ i bound,rfl,rfl⟩
+  exact ⟨_,_,held,hit,rfl,rfl⟩
 
 /-- The weak locator and the actual owning array agree on realm, bank,
     epoch and extent. The token is the Reference allocation identity. -/

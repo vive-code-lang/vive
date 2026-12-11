@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Types
 import Vive.C.Views.Memory
-import Vive.C.Scalar.Worker
+import Vive.C.Scalar.Function
 
 namespace Vive.C.Views
 open Scalar (Place Tokens Expr)

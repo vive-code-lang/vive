@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ValueInputs.Origin
 import ViveProofs.Diagnostics.Signatures.Staging
 
 /-! Call-by-value introductions append private slots and prepend copies to the body. -/
@@ -24,14 +25,11 @@ private theorem copies (copied : ValueInputs.copyInputs d names = .ok out) : Ret
   exact ⟨⟨rfl,rfl,rfl⟩,All.append.mpr ⟨generated,(Retains.refl d).positions⟩⟩
 
 theorem values (copied : ValueInputs.expand d = .ok out) : Retains d out := by
-  obtain ⟨first,read,rest⟩ := Result.bind_ok copied
-  apply (staged read).trans
-  simp only [pure_bind] at rest
-  repeat' first
-    | exact copies rest
-    | cases Except.ok.inj rest; exact Retains.refl _
-    | split at rest
-    | contradiction
+  obtain ⟨_,stage,more⟩ := ValueInputs.expansion copied
+  have first := staged stage
+  rcases more with ⟨_,rfl⟩|⟨_,copy⟩
+  · exact first
+  · exact first.trans (copies copy)
 
 theorem newInputs (copied : ValueInputs.addGenerated d names = .ok out) : Retains d out := by
   have new := copies copied

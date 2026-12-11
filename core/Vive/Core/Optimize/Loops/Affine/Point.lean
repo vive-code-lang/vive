@@ -28,8 +28,8 @@ termination_by xs => sizeOf xs
 def columnAxis (stage : Stage) := if stage.row.isSome then 1 else 0
 
 def program (stage : Stage) : Code :=
-  let body := if stage.actions.isEmpty then stage.body.toList.foldr Code.site .done else code stage.actions
-  let cols := stage.beforeColumn.toList.foldr Code.site (.bind (columnAxis stage) stage.column body)
+  let body := if stage.actions.isEmpty then stage.body.foldr Code.site .done else code stage.actions
+  let cols := stage.beforeColumn.foldr Code.site (.bind (columnAxis stage) stage.column body)
   match stage.row with
   | some i => .bind 0 i cols
   | none => cols
@@ -44,13 +44,21 @@ def Code.events (stage : Stage) : Code → List Event
   | .site pc tail => .site pc :: tail.events stage
   | .axis i body tail => .bind stage.dimensions[i]!.home :: body.events stage ++ tail.events stage
 
-def events (r : Region) := r.stages.toList.flatMap fun stage => (program stage).events stage
+/-- Both the global write set and the local address replay use this
+    exact instruction order, including each ordered inner axis. -/
+def programs (r : Region) := r.stages.toList.map fun stage => (stage,program stage)
+
+private def eventsOf (stages : List (Stage × Code)) :=
+  stages.flatMap fun (stage,block) => block.events stage
+
+def events (r : Region) := eventsOf (programs r)
 
 def writes? (p : CheckedProc) : Event → Option (List Nat)
   | .bind i => some [i]
   | .site pc => do
     let .step op .. ← p.code[pc]? | none
-    return (← Optimizer.Elision.writes .opaque op true) ++ (← Optimizer.Elision.writes .opaque op false)
+    -- With opaque calls the success footprint covers both exits.
+    Optimizer.Elision.writes .opaque op true
 
 def changed? (p : CheckedProc) (es : List Event) : Option (Std.HashSet Nat) :=
   (es.mapM (writes? p)).map fun ds => .ofList ds.flatten
@@ -89,11 +97,11 @@ def result? (env : Env) : Op → Option (Nat × Index)
   | .bin fn d x y => do return (d,← Index.binary? fn (← env.read x) (← env.read y))
   | _ => none
 
-def advance (p : CheckedProc) (env : Env) (op : Op) (changed : List Nat) : Env :=
+def advance (width : Nat) (env : Env) (op : Op) (changed : List Nat) : Env :=
   let result := result? env op
   let next := env.clear changed
   match result with
-  | some (d,idx) => if d < p.decl.slots.length then Env.put next d idx else next
+  | some (d,idx) => if d < width then Env.put next d idx else next
   | none => next
 
 /-- Reconstruct the address from the actual operation and the assignments
@@ -104,7 +112,7 @@ def covered (stage : Stage) (env : Env) (op : Op) : Bool :=
   | some a => (env.read a.index).any fun idx =>
     let r : Relation := ⟨a.owner,idx,a.width,op matches .store .. | .byteStore ..⟩
     (r.project? stage.dimensions stage.row.isSome).any fun field =>
-      stage.accesses.toList.any (fun f => decide (f = field)) && field.view == a.owner
+      stage.accesses.any (fun f => decide (f = field)) && field.view == a.owner
 
 def validLimit (global : Std.HashSet Nat) (d : Dimension) :=
   d.maximum.any fun k => 0 < k && k < UInt64.size && match d.limit with
@@ -113,30 +121,34 @@ def validLimit (global : Std.HashSet Nat) (d : Dimension) :=
 
 /-- The first and every later iteration use only values the entire inner
     loop preserves. Its final counter write also invalidates the old value. -/
-def check (p : CheckedProc) (stage : Stage) (global : Std.HashSet Nat) (env : Env) : Code → Bool
-  | .done => true
-  | .bind axis home rest =>
-    axis ≤ columnAxis stage && home < p.decl.slots.length && check p stage global (env.put home (.coordinate axis)) rest
-  | .site pc rest =>
-    match p.code[pc]?,writes? p (.site pc) with
-    | some (.step op ..),some ws =>
-      covered stage env op && check p stage global (advance p env op ws) rest
-    | _,_ => false
-  | .axis axis body rest =>
-    let dim := stage.dimensions[axis]!
-    let prior := .bind dim.home :: body.events stage
-    (changed? p prior).any fun inner =>
-      let kept := env.forget inner
-      columnAxis stage < axis && axis < stage.dimensions.size && dim.home < p.decl.slots.length &&
-        validLimit global dim && check p stage global (kept.put dim.home (.coordinate axis)) body &&
-        check p stage global kept rest
+def check (p : CheckedProc) (stage : Stage) (global : Std.HashSet Nat) (env : Env) (block : Code) : Bool :=
+  run p.decl.slots.length env block
+where
+  run (width : Nat) (env : Env) : Code → Bool
+    | .done => true
+    | .bind axis home rest =>
+      axis ≤ columnAxis stage && home < width && run width (env.put home (.coordinate axis)) rest
+    | .site pc rest =>
+      match p.code[pc]?,writes? p (.site pc) with
+      | some (.step op ..),some ws =>
+        covered stage env op && run width (advance width env op ws) rest
+      | _,_ => false
+    | .axis axis body rest =>
+      let dim := stage.dimensions[axis]!
+      let prior := .bind dim.home :: body.events stage
+      (changed? p prior).any fun inner =>
+        let kept := env.forget inner
+        columnAxis stage < axis && axis < stage.dimensions.size && dim.home < width &&
+          validLimit global dim && run width (kept.put dim.home (.coordinate axis)) body &&
+          run width kept rest
 
 def qualifies (p : CheckedProc) (r : Region) : Bool :=
-  (changed? p (events r)).any fun global =>
-    r.stages.toList.all fun stage =>
-      stage.accesses.toList.all (fun a => !global.contains a.view && (stage.row.isSome || a.address.row == 0)) &&
-      stage.dimensions.toList.all (fun d => d.maximum.all (· > 0)) &&
-      check p stage global (initial r global) (program stage)
+  let stages := programs r
+  (changed? p (eventsOf stages)).any fun global =>
+    stages.all fun (stage,block) =>
+      stage.accesses.all (fun a => !global.contains a.view && (stage.row.isSome || a.address.row == 0)) &&
+      stage.dimensions.all (fun d => d.maximum.all (· > 0)) &&
+      check p stage global (initial r global) block
 
 end Point
 

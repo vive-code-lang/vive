@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Decode.Words
+import Vive.Source.Word
 import ViveProofs.CoreSyntax.Physical.Word
 import ViveProofs.CoreSyntax.Header.Names
 
@@ -8,7 +8,6 @@ import ViveProofs.CoreSyntax.Header.Names
     corresponding word operation in the real decoder. -/
 namespace ViveProofs.CoreSyntax.SystemOp
 open Vive.Core
-open Check (OperandScope resolveOp)
 
 inductive BinaryCode : String → IR.Bin → Prop where
   | add : BinaryCode "add" .add

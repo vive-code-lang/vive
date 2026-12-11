@@ -56,17 +56,6 @@ def validateLowering (p : Checked) (l : Native.Lowering) (root : String)
     Except Failure (Certificate p l.graph root mode) :=
   validate p l.graph root frames (choices l) mode
 
-/-- Find the weakest reply contract under which this graph validates. -/
-def inspectGraph (p q : Checked) (root : String)
-    (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied p.declarations p root)
-    (picks : List Worker := []) :
-    Except Failure ((mode : Assumptions) × Certificate p q root mode) := do
-  if let .ok aligned := align p q root then return ⟨.frame,.exact aligned⟩
-  let modes := if providerFree p then [Assumptions.frame,.unrestricted] else [.unrestricted,.frame]
-  for mode in modes do
-    if let .ok cert := projectWith p q root frames picks mode then return ⟨mode,cert⟩
-  return ⟨.byValue,← projectWith p q root frames picks .byValue⟩
-
 def inspectLowering (p : Checked) (l : Native.Lowering) (root : String)
     (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied p.declarations p root) :
     Except Failure ((mode : Assumptions) × Certificate p l.graph root mode) :=
