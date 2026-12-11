@@ -27,9 +27,21 @@ private def sources (p : Program) : Sources := Id.run do
 
 private def enabled (obj : Json) (key : String) := (obj.getObjValAs? Bool key).toOption.getD false
 
+/-- Keep selectors from earlier replies stable. A caller can also use
+    a visible import alias exactly as it appears in the source. -/
+private def valueSelector (p : Program) : String → String :=
+  let names := Thunk.mk fun _ => Resolve.Names.collect p.graph
+  fun name => Id.run do
+    if p.linked.origins.contains name || !name.contains '.' then return name
+    let ns := names.get
+    let scope := ns.modules.get! ns.root
+    let .ok (owner,n,some _) := Resolve.member ns scope ((Site.atPosition 1 1).token name) | return name
+    return ns.canonical owner.unit.parsed.name.text n false
+
 private def selectContext (p : Program) (obj : Json) : Except String Json := do
-  let entry ← obj.getObjValAs? String "entry"
-  let expand := (obj.getObjValAs? (Array String) "expand").toOption.getD #[]
+  let selector := valueSelector p
+  let entry := selector (← obj.getObjValAs? String "entry")
+  let expand := ((obj.getObjValAs? (Array String) "expand").toOption.getD #[]).map selector
   let details := enabled obj "context"
   let full := enabled obj "full_source"
   let selected := p.checked.functions.filter (·.decl.name.text == entry)
@@ -74,9 +86,10 @@ private def snapshotContext (path : String) (obj : Json) (options : Program.Load
     let input ← Driver.FrameRequest.load path text obj
     let files := input.sources
     let entry ← Driver.stringField obj "entry"
-    if frameEntry input entry then
+    let scope ← IO.ofExcept <| input.files.callScope input.root.file.get!
+    if frameEntry input scope entry then
       let expand := (obj.getObjValAs? (Array String) "expand").toOption.getD #[]
-      pure (frameContext input files entry expand (enabled obj "dependencies"), files)
+      pure (frameContext input scope files entry expand (enabled obj "dependencies"), files)
     else
       let graph ← IO.ofExcept <| ModuleGraph.restore files.capture files.texts
       pure (selectContext (← Program.ofGraph graph options) obj,files)

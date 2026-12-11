@@ -118,10 +118,26 @@ class ContextFormats(unittest.TestCase):
             self.assertEqual(functions['go']['calls'], ['add', 'helper.vive::plus'])
             self.assertEqual(functions['add']['body'], '= x + 3')
             self.assertEqual(functions['helper.vive::add']['body'], '= x + 1')
+            self.assertEqual(context.inspect(path, 'plus')['entry'], 'helper.vive::plus')
             helper = context.inspect(path, 'helper.vive::add')
             self.assertEqual(helper['callers'], ['helper.vive::plus'])
             self.assertEqual(helper['revision'], result['revision'])
             self.assertEqual(context.inspect(path, 'go', output_format='source')['files'], sources)
+
+    def test_visible_alias_selects_the_same_body_as_the_reported_callee(self):
+        framed = {
+            'entry.vive': 'module entry; import units as u; pub fn run(n:word) -> r:word = u.inc(n)?;',
+            'units.vive': 'module units; pub fn inc(n:word) -> r:word = n + 1;',
+        }
+        for files in (FILES, framed):
+            with tempfile.TemporaryDirectory() as directory:
+                path = write_files(Path(directory), files)
+                caller = context.inspect(path, 'run', expand=['u.inc'])
+                callee, = caller['functions']['run']['calls']
+                selected = context.inspect(path, 'u.inc')
+                self.assertEqual(selected['entry'], callee)
+                self.assertEqual(selected['functions'][callee], caller['functions'][callee])
+                self.assertEqual(selected['callers'], ['run'])
 
     def test_parallel_call_reports_logical_ownership_and_both_exits(self):
         result = context.inspect(ROOT/'core/std/tests/sync/results.vive', 'outcomes', expand=['arm'])
