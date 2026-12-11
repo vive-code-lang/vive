@@ -66,6 +66,10 @@ def value_imports(work):
     error = invoke(project, cache, "check", error='"std.order"')
     assert '[[module]]' in error, error
     manifest.write_text(source)
+    exported = work / "length.vive"
+    exported.write_bytes(subprocess.check_output(
+        [ROOT / "vive", "emit-core-export", project / "lib.vive", "--entry", "length"], cwd=work))
+    subprocess.run([ROOT / "core/.lake/build/bin/vive", "check", exported], check=True, stdout=subprocess.PIPE)
     built = invoke(project, cache, "build", "--kind", "shared", "-o", work / "text.so")
     length = ctypes.CDLL(built["output"]).vive_length
     word = ctypes.c_uint64

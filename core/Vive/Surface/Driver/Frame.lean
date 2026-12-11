@@ -218,9 +218,6 @@ private def graph (i : Input) : IO Json := do
   return json [("profile","frame"),("root",outline),("files",sources.filesJson libraries),("limits",json []),
                ("inferredProviders",toJson roots),("capture",toJson sources.capture)]
 
-private def directory (r : Json) : IO FilePath := do
-  ModuleGraph.overlayPath ((← IO.currentDir) / (string? r "outputDir").getD ".")
-
 private def Input.reference (i : Input) (entry : String) (r : Json) : Except String Json := do
   let decl ← entryDecl i.root entry
   let args ← entryInput decl (requestInputs r)
@@ -266,7 +263,7 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped
   | "export-group" =>
     let entries ← IO.ofExcept <| r.getObjValAs? (Array String) "entries"
     let bundled := (r.getObjValAs? Bool "bundle").toOption.getD false
-    let out ← directory r
+    let out ← outputDir r
     let rows ← IO.ofExcept <| groupEntries i out entries bundled mapped
     return json [("entries",.arr rows),("bindings",json []),("profile","frame"),("core_admission","checked")]
   | "check" => return json [("status","checked"),("profile","frame"),("core_admission","checked"),
@@ -276,13 +273,13 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped
     let entry ← callEntry r
     let result ← IO.ofExcept <| i.reference entry r
     if field? r "observationOnly" == some (.bool false) then
-      let p ← IO.ofExcept <| product i (← directory r) entry none
+      let p ← IO.ofExcept <| product i (← outputDir r) entry none
       return executionJson r p result
     return json [("observation",result)]
   | "emit-core-export" | "emit-core-unit" =>
-    return productJson (← IO.ofExcept <| product i (← directory r) (← callEntry r) (string? r "exportName")) mapped
+    return productJson (← IO.ofExcept <| product i (← outputDir r) (← callEntry r) (string? r "exportName")) mapped
   | "emit-core" | "build" =>
-    let dir ← if op == "emit-core" then directory r else IO.currentDir
+    let dir ← if op == "emit-core" then outputDir r else IO.currentDir
     let p ← IO.ofExcept <| product i dir (← callEntry r) none (some (requestInputs r))
     if op == "emit-core" then return productJson p mapped
     let checked ← checkExecutableProduct p (Std.HashMap.ofList i.files.texts)
