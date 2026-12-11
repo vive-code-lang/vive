@@ -1,6 +1,6 @@
 """Check the complete actual normal-route replay against unchanged literals."""
 from surface.tests.retained_evidence.core_source import declarations
-from copy import deepcopy
+from surface.tests.retained_evidence.receipts import ReceiptFormat, write_receipts
 from importlib import import_module
 import json
 import re
@@ -15,61 +15,22 @@ MODES = {'O0': ['-O0'], 'O2': ['-O2'], 'sanitized': [
 FIELDS = {'commands': ('stdout',), 'providers': ('source', 'program', 'dependencies', 'interface'),
           'artifacts': ('cases', 'program', 'api', 'mappings', 'observer'), 'runs': ('observed', 'fault_sites')}
 
-
-def expand(data):
-    if 'format' not in data:return deepcopy(data)
-    result=deepcopy(data);assert result.pop('format')=='normal-word-runtime-receipts-v1'
-    pools=result.pop('receipt_pools')
-    for section,names in FIELDS.items():
-        for row in result[section]:
-            for name in names:
-                if name+'_receipt' in row:
-                    index=row.pop(name+'_receipt');assert type(index) is int and 0<=index<len(pools[name])
-                    row[name]=deepcopy(pools[name][index])
-    return result
+receipts = ReceiptFormat('normal-word-runtime-receipts-v1', FIELDS)
+expand = receipts.expand
 
 
 def archive(data):
     validate(data)
-    result=deepcopy(data);result['format']='normal-word-runtime-receipts-v1'
-    result['receipt_pools']=pools={name:[] for names in FIELDS.values() for name in names}
-    keys={name:{} for name in pools}
-    for section,names in FIELDS.items():
-        for row in result[section]:
-            for name in names:
-                if name in row:
-                    value=row.pop(name);key=json.dumps(value,sort_keys=True,separators=(',',':'))
-                    if key not in keys[name]:keys[name][key]=len(pools[name]);pools[name].append(value)
-                    row[name+'_receipt']=keys[name][key]
-    assert expand(result)==data
-    return result
+    return receipts.archive(data)
 
 
-def write_archive(path,data):
-    """Standard JSON with one receipt/pool value per line, preserving content."""
-    encoded=archive(data);lines=['{']
-    for index,(name,value) in enumerate(encoded.items()):
-        prefix='  '+json.dumps(name)+': '
-        if isinstance(value,list):
-            lines.append(prefix+'[')
-            lines.extend('    '+json.dumps(row,separators=(',',':'))+(',' if i+1<len(value) else '') for i,row in enumerate(value))
-            lines.append('  ]'+(',' if index+1<len(encoded) else ''))
-        elif name=='receipt_pools':
-            lines.append(prefix+'{')
-            for j,(key,pool) in enumerate(value.items()):
-                lines.append('    '+json.dumps(key)+': [')
-                lines.extend('      '+json.dumps(row,separators=(',',':'))+(',' if i+1<len(pool) else '') for i,row in enumerate(pool))
-                lines.append('    ]'+(',' if j+1<len(value) else ''))
-            lines.append('  }'+(',' if index+1<len(encoded) else ''))
-        else:lines.append(prefix+json.dumps(value)+(',' if index+1<len(encoded) else ''))
-    lines.append('}');path.write_text('\n'.join(lines)+'\n')
-    assert expand(json.loads(path.read_text()))==data
-
+def write_archive(path, data):
+    write_receipts(path, archive(data))
 
 
 def validate(data):
     diagnostic = controls.recorded_diagnostic(data)
-    data = expand(data)
+    data = receipts.view(data)
     assert data['status'] == 'passed' and data['route'] == 'normal-word-complete-runtime-v1'
     assert data['source_dirty'] is False and data['normal_loader_candidate'] is True and data['qualified_release'] is False
     assert data['base_contract_freeze'] == 'fb5e040c' and data['source_profile_freeze'] == '704f8194'
@@ -130,8 +91,9 @@ def validate(data):
                     '--entry', entry, '--calls', calls, '--output', program, '--map', mapping, *common])
                 assert emitted['stdout'] == '' and artifact['api'] == api
                 assert artifact['mappings']['source'] == 'source.vive' and artifact['mappings']['mappings']
+                line_count = len(artifact['program'].splitlines())
                 for span in artifact['mappings']['mappings']:
-                    assert 1 <= span['core_line'] <= len(artifact['program'].splitlines())
+                    assert 1 <= span['core_line'] <= line_count
                 assert (artifact['entry'], artifact['calls'], artifact['procedure'], artifact['path']) == (entry, calls, 'surface_export', program)
         if family['manual']:
             wanted.add(name + '-manual')

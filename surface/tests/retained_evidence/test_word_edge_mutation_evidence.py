@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from surface.tests.retained_evidence.word_reports import MutationReportCase
+from surface.tests.retained_evidence.word_reports import MutationReportCase, edit_command
 
 
 class WordEdgeMutationEvidence(MutationReportCase, unittest.TestCase):
@@ -11,7 +11,7 @@ class WordEdgeMutationEvidence(MutationReportCase, unittest.TestCase):
 
     def test_wrong_emission_arity(self):
         with self.corrupted('arity') as data:
-            command = next(c for c in data['commands'] if c['label'] == 'ignored-zero-call-elision-ordinary-inline-emit')
+            command = edit_command(data, 'ignored-zero-call-elision-ordinary-inline-emit')
             receipt = json.loads(command['stdout'])
             receipt['inputs'] = 3
             command['stdout'] = json.dumps(receipt)
