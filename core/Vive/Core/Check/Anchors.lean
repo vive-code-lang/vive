@@ -22,26 +22,30 @@ theorem projection_anchors (checked : checkProjections find r = .ok ()) : Typing
   unfold checkProjections at checked
   constructor
   · intro field
+    obtain ⟨_,via⟩ := Option.isSome_iff_exists.mp field
     cases eq : r.anchor <;> try rfl
     have no : ScopedRecords.projection? find r = none := by
       unfold ScopedRecords.projection?
       cases r.anchorField <;> simp [eq,Option.bind]
-    simp only [field,↓reduceIte,no] at checked
+    simp only [via,no] at checked
     repeat' first | contradiction | split at checked
   · intro pair
+    obtain ⟨⟨_,_⟩,roles⟩ := Option.isSome_iff_exists.mp pair
     cases eq : r.anchor <;> try rfl
-    simp only [pair,eq,Option.isNone_some,Bool.and_false,Bool.false_and,Bool.false_eq_true,↓reduceIte] at checked
+    simp only [roles,eq,Option.isNone_some,Bool.and_false,Bool.false_and,Bool.false_eq_true,↓reduceIte] at checked
     repeat' first | contradiction | split at checked
   · intro pair
+    obtain ⟨⟨_,_⟩,roles⟩ := Option.isSome_iff_exists.mp pair
     cases flag : r.cases.isEmpty <;> try rfl
-    simp only [pair,flag,Bool.false_eq_true,↓reduceIte] at checked
+    simp only [roles,flag,Bool.false_eq_true,↓reduceIte] at checked
     repeat' first | contradiction | split at checked
 
 private theorem projection_roles (checked : checkProjections find r = .ok ()) (pair : r.pairedFields.isSome) :
     (ScopedRecords.pair? find r (r.params.map Ty.var)).isSome := by
   unfold checkProjections at checked
+  obtain ⟨⟨_,_⟩,roles⟩ := Option.isSome_iff_exists.mp pair
   cases flag : (ScopedRecords.pair? find r (r.params.map Ty.var)).isSome <;> try rfl
-  simp only [pair,flag,Bool.false_eq_true,↓reduceIte] at checked
+  simp only [roles,flag,Bool.false_eq_true,↓reduceIte] at checked
   repeat' first | contradiction | split at checked
 
 theorem declaration_roles (done : checkDeclarations p locals concrete = .ok rs) : Typing.PairRoles rs := by

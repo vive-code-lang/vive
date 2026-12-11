@@ -44,19 +44,37 @@ private def checkAttributes (find : String → Option Record) (r : Record) : Res
     | .bytes | .mutbytes | .packedBytes .. => pure ()
     | _ => validType find r.params false root
 
+/-- Explain the refused roles only after scoped-root resolution fails. -/
+private def pairFailure (find : String → Option Record) (r : Record) (left right : String) : String :=
+  let rule := "a paired record requires two distinct fields with single scoped roots"
+  let role (name : String) :=
+    let path := s!"{r.name}.{name}"
+    match r.fields.find? (·.name == name) with
+    | none => some s!"Unknown field '{path}'"
+    | some f => match ScopedRecords.root? find f.ty with
+      | none => some s!"'{path}' has type '{f.ty.spelling}' with no single scoped root"
+      | some root =>
+        if root.byteCarrier == .mutbytes then some s!"'{path}' borrows mutable bytes and cannot be paired"
+        else none
+  let reasons := if left == right then [s!"'{r.name}.{left}' is named twice"]
+    else [left,right].filterMap role
+  String.intercalate ". " (rule :: reasons)
+
 def checkProjections (find : String → Option Record) (r : Record) : Result Unit := do
-  if r.anchorField.isSome then
-    let [inner] := r.fields | throw "a scoped projection requires one nested position"
-    unless r.readableFields.isEmpty do throw "a nested position cannot be exposed as a borrowed field"
-    let some (_, field) := ScopedRecords.projection? find r | throw "unknown or private scoped projection"
+  if let some via := r.anchorField then
+    let [inner] := r.fields | throw s!"a scoped projection requires one nested position in '{r.name}'"
+    unless r.readableFields.isEmpty do
+      throw s!"a nested position cannot be exposed as a borrowed field ('{r.name}.{inner.name}')"
+    let some (_, field) := ScopedRecords.projection? find r |
+      throw s!"unknown or private scoped projection '{via}' in '{r.name}'"
     unless ScopedRecords.root? find inner.ty == some field.ty do
-      throw "nested position must be scoped to the declared field type"
-  if r.pairedFields.isSome then
+      throw s!"nested position must be scoped to the declared field type. '{r.name}.{inner.name}' needs an anchor of type '{field.ty.spelling}' for 'via {via}'"
+  if let some (left,right) := r.pairedFields then
     unless r.isPrivate && !r.isResource && r.anchor.isNone && r.readableFields.isEmpty do
-      throw "a paired position must be private with unexposed fields"
+      throw s!"a paired position must be private with unexposed fields ('{r.name}')"
     unless (ScopedRecords.pair? find r (r.params.map Ty.var)).isSome do
-      throw "a paired record requires two distinct fields with single scoped roots. Neither root may be a mutable byte view."
-    unless r.cases.isEmpty do throw "only an ordinary record can pair position fields"
+      throw (pairFailure find r left right)
+    unless r.cases.isEmpty do throw s!"only an ordinary record can pair position fields ('{r.name}')"
 
 /-- The case table partitions the flattened fields into named payloads. -/
 def checkCases (r : Record) : Result Unit := do
