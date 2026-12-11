@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Core.Optimize.Inputs
 import Vive.Core.CallFrame.Model
 
@@ -32,7 +33,7 @@ def Frames.prepare (lookup : CallFrame.Bodies) (inputs : InputPlan) (p : Checked
     let missing := p.code.toList.flatMap fun
       | .step (.call name _ args _) .. =>
         let changed := inputs.writes name args
-        args.zipIdx.filterMap fun (i,j) => if changed.contains i then some (name,j) else none
+        Analysis.Indexed.filterMap args fun pos slot => if changed.contains slot then some (name,pos) else none
       | _ => []
     CallFrame.inferFrom (addressBodies lookup) missing⟩
 
