@@ -441,7 +441,8 @@ def build_program(functions, target, profile, output, exports=None, unwind_table
     if exports is not None:command+=['-fvisibility=hidden']
     if target == 'wasm':
         command += ['--target=wasm32', '-nostdlib', '-Wl,--no-entry']
-        if not shutil.which('wasm-ld') and shutil.which('rustc'):
+        linker = shutil.which('wasm-ld')
+        if not linker and shutil.which('rustc'):
             sysroot = subprocess.check_output(['rustc', '--print', 'sysroot'], text=True).strip()
             candidates = list(Path(sysroot).glob('lib/rustlib/*/bin/rust-lld'))
             if candidates:
@@ -449,7 +450,9 @@ def build_program(functions, target, profile, output, exports=None, unwind_table
                 linker.parent.mkdir(exist_ok=True)
                 if not linker.exists():
                     linker.symlink_to(candidates[0])
-                command += ['-fuse-ld=' + str(linker)]
+        if linker:
+            # Keep the symlink name. LLD selects its driver from the executable name.
+            command.append(f'-fuse-ld={Path(linker).absolute()}')
         command += ['-Wl,--export=bl_fn_' + name for name in (exports if exports is not None else [f['name'] for f in functions])]
     else:
         command += ['-shared', '-fPIC', '-nostdlib'] + native_link_flags()
