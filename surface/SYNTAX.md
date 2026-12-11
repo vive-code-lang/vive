@@ -1487,6 +1487,13 @@ The same rules apply to trailing fields in a record constructor.
 A further bare `..` can fill the remaining operands. Qualified groups
 can be nested in a signature, such as `signature Pair ..a:Cell ..b:Cell`.
 
+You can also forward a group when handling both exits. For
+`combine(..point:Point, delta=7) -> total ! code`, write
+`if try combine(..left, total: n, code: why)`. The group supplies
+its declared inputs. The call uses 7 for `delta`, binds `n` on
+success and binds `why` on refusal. Add a bare `..` after `..left`
+to prefer a local `delta`.
+
 Use the full path when naming a member of the receiving group.
 For example, `difference(a, i, b, right.index: j)?` sets the last
 input to `j`. A caller with both groups in scope can also use

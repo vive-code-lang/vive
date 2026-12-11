@@ -64,6 +64,9 @@ def filledValue (value : Expr) (byValue : Bool) (mode : String) : Expr :=
   | _ => value
 
 def FrameActual.range (arg : FrameActual) := arg.value matches .place ".."
+def FrameActual.sourceRange (arg : FrameActual) := match arg.value with
+  | .resident e => (operandRange? e matches some (.fields ..))
+  | _ => false
 def FrameActual.named? (arg : FrameActual) := arg.label?.map fun label => (label,{arg with label? := none})
 
 def frameDefaults (c : Callable) := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
@@ -149,24 +152,6 @@ private def FrameActual.contextual (arg : FrameActual) (cursor : Cursor) (site :
     | _ => .resident cut
   return {arg with value, mode? := arg.mode?.filter (·.text != "&")}
 
-/-- Expand aliases after filling the frame so an implicit edit selects
-    the same resident as its fully written path. -/
-def frameResidents (site : Token) (args : List FrameActual) (c : Callable)
-    (buffers : Callables.BufferWindows := {}) : Compile (List FrameActual) := do
-  let args ← bindFrame site args c
-  let cursor := (← get).cursor
-  let args := if contextualInputs buffers args c && args.length == c.frame.formals.length then
-      args.zipWith (fun a f => a.contextual cursor site.toSite buffers f) c.frame.formals else args
-  if cursor.fieldNames.isEmpty then return args
-  return args.map fun arg => Id.run do
-    let .place name := arg.value | return arg
-    let root :: fields := name.splitOn "." | return arg
-    let some path := cursor.fieldNames[root]? | return arg
-    if path.items.isEmpty then return arg
-    let expr := path.expression (site.toSite.token root)
-    let place := fields.foldl (fun e f => selectedField (cursor.values?.getD {}) e (site.toSite.token f)) expr
-    return {arg with value := .resident place}
-
 def hasResidentName (names : NamedPlaces) (args : List FrameActual) : Bool :=
   !names.isEmpty && args.any fun arg => match arg.value with
     | .place n => n == ".." || names[n.takeWhile (· != '.')]?.any (!·.items.isEmpty)
@@ -236,7 +221,8 @@ def Callable.namedInputs (callee : Callable) (site : Site) (fields : List Source
     select those places by name before evaluating any explicit operands. -/
 def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalCall) (args : List α) (fields : List β)
     (term : α → Expr) (setTerm : α → Expr → α) (place : Expr → String → α)
-    (key : β → String) (mode : β → Expr → String) (lookup : Token → Option Expr) : Except String (List α) := do
+    (key : β → String) (mode : β → Expr → String) (lookup : Token → Option Expr)
+    (completeFrame := false) : Except String (List α) := do
   if scope.widths.isEmpty then return args
   let range := fun a => operandRange? (term a)
   let group := fun a => groupSource? scope (range a)
@@ -245,8 +231,8 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
   let declared := (target.bind (·.defaults?)).getD []
   let defaults := Std.HashMap.ofList declared
   let named := fun a => namedArgument? (term a)
-  let several := (args.filter fun a => (range a).isSome).length > 1
-  let width := fun a => if several then (group a).bind (fun (r,_) => scope.widths[r]?) else none
+  let fixedGroups := completeFrame || (args.filter fun a => (range a).isSome).length > 1
+  let width := fun a => if fixedGroups then (group a).bind (fun (r,_) => scope.widths[r]?) else none
   let mut fixed := 0
   let mut holes := 0
   for a in args do
@@ -302,7 +288,8 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
       if finalGroup then
         let trailing := labels.drop within.length ++ rest
         if trailing.any (fun arg => (named arg).isSome) then
-          let suffix ← declaredOperands "input" (term a).site declared (slots.drop n) key
+          let kind := if completeFrame then "frame place" else "input"
+          let suffix ← declaredOperands kind (term a).site declared (slots.drop n) key
             trailing term setTerm (fun e => place e "") (inputLabel (inputLabels target))
           return result.toList ++ suffix
     else
@@ -310,6 +297,48 @@ def groupArguments (scope : Source.InputGroups) (target : Option Source.LogicalC
     pending := rest
     slots := slots.drop n
   return result.toList
+
+private def FrameActual.groupTerm (site : Site) (a : FrameActual) : Expr :=
+  let value := match a.value with
+    | .place n => .name (site.token n)
+    | .resident e => e
+    | .window n i len => .window (.name (site.token n)) site i len
+  match a.label? with
+  | some label => .binary (label.toSite.token ":") (.name label) value
+  | none => value
+
+/-- A complete frame keeps explicit modes and destinations. Expand only
+    known source groups at their declared widths before binding the rest. -/
+private def frameGroups (site : Token) (args : List FrameActual) (c : Callable) : Compile (List FrameActual) := do
+  unless args.any FrameActual.sourceRange do return args
+  let st ← get
+  let scope := (st.logical.map (·.inputGroups)).getD {}
+  let place : Expr → String → FrameActual := fun e _ => match e with
+    | .name t => .place t.text
+    | _ => ⟨none,.resident e,none⟩
+  let lookup := fun t => if st.cursor.hasPlace t.text then some (st.cursor.placeExpr t) else none
+  match groupArguments scope c.frame.logical args c.frame.formals (FrameActual.groupTerm site.toSite)
+      (fun arg _ => {arg with label? := none}) place (·.name) (fun _ _ => "") lookup (completeFrame := true) with
+  | .ok expanded => return expanded
+  | .error reason => problem site reason
+
+/-- Expand aliases after filling the frame so an implicit edit selects
+    the same resident as its fully written path. -/
+def frameResidents (site : Token) (args : List FrameActual) (c : Callable)
+    (buffers : Callables.BufferWindows := {}) : Compile (List FrameActual) := do
+  let args ← bindFrame site (← frameGroups site args c) c
+  let cursor := (← get).cursor
+  let args := if contextualInputs buffers args c && args.length == c.frame.formals.length then
+      args.zipWith (fun a f => a.contextual cursor site.toSite buffers f) c.frame.formals else args
+  if cursor.fieldNames.isEmpty then return args
+  return args.map fun arg => Id.run do
+    let .place name := arg.value | return arg
+    let root :: fields := name.splitOn "." | return arg
+    let some path := cursor.fieldNames[root]? | return arg
+    if path.items.isEmpty then return arg
+    let expr := path.expression (site.toSite.token root)
+    let place := fields.foldl (fun e f => selectedField (cursor.values?.getD {}) e (site.toSite.token f)) expr
+    return {arg with value := .resident place}
 
 def expandArguments (site : Token) (args : List Expr) (fields : List β)
     (key : β → String) (mode : β → Expr → String := fun _ _ => "")
