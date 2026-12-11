@@ -1,10 +1,10 @@
 """Exercise successful Rust transfers and refused Vive storage moves with original owner tags."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -12,6 +12,9 @@ CORE = HERE.parents[1]
 BIN = CORE / ".lake/build/bin"
 SOURCE = HERE / "transfer.vive"
 MASK = 2**64 - 1
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import check_owner_calls, native_rows
 
 
 def model(case, deny, duty=False):
@@ -90,18 +93,6 @@ def model(case, deny, duty=False):
     return True, h, attempts, events
 
 
-def lines(exe, cases, *args):
-    data = "".join(" ".join(map(str, row)) + "\n" for row in cases)
-    return sp.check_output([exe, *args], input=data, text=True).splitlines()
-
-
-def reference(entry, case, deny, ok, value):
-    refusal = ["--deny-allocation", str(deny)] if deny >= 0 else []
-    output = sp.check_output([BIN / "nativeC", "reference", SOURCE, entry, *map(str, case),
-                              *refusal, "--fuel", "1500000"])
-    assert json.loads(output) == {"status": "ok" if ok else "err", "result": value if ok else None}, (entry, case, deny)
-
-
 def cases():
     for n, m in product((0, 1, 3, 8, 17), (0, 1, 4, 9)):
         for mode in range(4):
@@ -140,20 +131,12 @@ def check(tmp, sanitize):
         exe = tmp / entry
         sp.run([os.getenv("CC","cc"), "-O2", "-std=c11", *flags, "-I", tmp, "-I", CORE / "runtime",
                 HERE.parent / "vector-shifts/audit.c", "-o", exe], check=True)
-        for case, row in zip(rows, lines(rust, rows, *(["held"] if duty else [])), strict=True):
+        for case, row in zip(rows, native_rows(rust, rows, *(["held"] if duty else [])), strict=True):
             ok, h, _, events = model(case, -1, duty)
             assert list(map(int, row.split())) == [int(ok), h, *(tag for _, _, tag in events)], (case, row)
         trials = [(*case, deny) for case in rows for deny in [-1, *range(model(case,-1,duty)[2]+1)]]
-        refs = 0
-        for i, (trial, row) in enumerate(zip(trials, lines(exe, trials), strict=True)):
-            case, deny = trial[:4], trial[4]
-            ok, h, calls, events = model(case, deny, duty)
-            fields = row.split()
-            assert list(map(int, fields[:3])) == [int(ok), h, calls], (entry, trial, row, calls)
-            assert [tuple(map(int,x.split(","))) for x in fields[3:]] == events, (entry, trial, row, events)
-            if i % (13 if duty else 59) == 0 or (deny == -1 and (duty or case[0] <= 1)):
-                reference(entry, case, deny, ok, h)
-                refs += 1
+        refs = check_owner_calls(CORE, SOURCE, entry, exe, trials,
+                                 lambda case, deny: model(case, deny, duty), fuel=1_500_000)
         print(entry, len(rows), "stock,", len(trials), "allocation histories,", refs, "Reference", flush=True)
     negatives(tmp)
     print("3 checker refusals")

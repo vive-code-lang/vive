@@ -2,10 +2,10 @@
 import argparse
 from functools import cache
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -13,6 +13,9 @@ CORE = HERE.parents[1]
 BIN = CORE / ".lake/build/bin"
 SOURCE = HERE / "view.vive"
 MASK = 2**64 - 1
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import check_owner_calls, native_rows
 
 
 @cache
@@ -90,9 +93,11 @@ def cases(name):
                 yield from ((n, a, b, c) for b, c in product(cuts, cuts))
 
 
-def lines(exe, cases, *args):
-    data = "".join(" ".join(map(str,c)) + "\n" for c in cases)
-    return sp.check_output([exe,*args], input=data, text=True).splitlines()
+def trace(name, case, deny):
+    allocated = 0 if name == "raw_view" and case[0] == 0 else case[0] + 1
+    ok = not 0 <= deny < allocated
+    h, events = normal(name, case) if ok else (0, range(deny - 2, -1, -1))
+    return ok, h, allocated if ok else deny + 1, [(x + 1, 16, x) for x in events]
 
 
 def negative(tmp):
@@ -141,29 +146,13 @@ def check(tmp,sanitize):
         exe = tmp/name
         sp.run([os.getenv("CC","cc"),"-O2","-std=c11",*flags,"-I",tmp,"-I",CORE/"runtime",
                 HERE/"audit.c","-o",exe],check=True)
-        for row,case in zip(lines(rust,data,name),data,strict=True):
+        for case, row in zip(data, native_rows(rust, data, name), strict=True):
             h,events = normal(name,case)
             assert list(map(int,row.split())) == [h,*events], (name,case,row,h,events)
         trials = [(*c,d) for c in data for d in [-1,*range(c[0]+2)]]
-        refs = 0
-        for i,(trial,row) in enumerate(zip(trials,lines(exe,trials),strict=True)):
-            case,deny = trial[:4],trial[4]
-            h,events = normal(name,case)
-            allocated = 0 if name == "raw_view" and case[0] == 0 else case[0]+1
-            ok = not 0 <= deny < allocated
-            calls = allocated if ok else deny+1
-            if not ok:
-                h,events = 0,list(range(deny-2,-1,-1))
-            f=row.split()
-            assert list(map(int,f[:3])) == [int(ok),h,calls], (name,trial,row)
-            assert [tuple(map(int,t.split(","))) for t in f[3:]] == [(x+1,16,x) for x in events]
-            if i%127==0 or (deny==-1 and case[0]<=2 and max(case[1:])<=2):
-                extra=["--deny-allocation",str(deny)] if deny>=0 else []
-                out=sp.check_output([BIN/"nativeC","reference",SOURCE,name,*map(str,case),
-                                     *extra,"--fuel","1500000"])
-                assert json.loads(out)=={"status":"ok" if ok else "err","result":h if ok else None}, (name,trial)
-                refs+=1
-        summary, = lines(exe,trials,"--summary")
+        refs = check_owner_calls(CORE, SOURCE, name, exe, trials,
+                                 lambda case, deny: trace(name, case, deny), fuel=1_500_000)
+        summary, = native_rows(exe, trials, "--summary")
         nonempty, empty, invalid, original, null_empty, holes = map(int,summary.split())
         assert nonempty and empty and original and holes
         if name == "raw_view":

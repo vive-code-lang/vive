@@ -15,10 +15,11 @@ SOURCE=HERE/'shift.vive'
 MASK=2**64-1
 
 sys.path.insert(0, str(CORE.parent))
-from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
+from core.tests.integration.reference_cases import check_owner_calls
 
 
-def expected(n,spare,op,index,deny):
+def expected(case, deny):
+    n, spare, op, index = case
     calls=0
     h=0
     events=[]
@@ -111,13 +112,7 @@ def main(sanitize):
         flags=['-fsanitize=address,undefined','-fno-omit-frame-pointer'] if sanitize else []
         cc=os.environ.get('CC','cc')
         subprocess.run([cc,'-O2','-std=c11',*flags,'-I',CORE/'runtime','-I',tmp,HERE/'audit.c','-o',exe],check=True)
-        refs = []
-        rows = native_rows(exe, histories)
-        for args, row in zip(histories, rows, strict=True):
-            want = expected(*args)
-            assert owner_trace(row) == want, (args, row, want)
-            refs.append(Call('shift', args[:4], want[1] if want[0] else None, deny=args[-1]))
-        check_calls(SOURCE, refs, CORE)
+        refs = check_owner_calls(CORE, SOURCE, "shift", exe, histories, expected)
         alias=tmp/'alias.c'
         alias.write_bytes(subprocess.check_output([NATIVE,'export',SOURCE,'index_alias','vive_alias']))
         with alias.open('a') as f:
@@ -125,7 +120,7 @@ def main(sanitize):
         subprocess.run([cc,'-O2',*flags,'-I',CORE/'runtime',alias,'-o',tmp/'alias'],check=True)
         subprocess.run([tmp/'alias'],check=True)
         illegal(tmp)
-    print(f'{len(histories)} original-pointer traces, {len(refs)} reference runs, 5 scalar alias cases and 5 invalid type/loan cases passed')
+    print(f'{len(histories)} original-pointer traces, {refs} reference runs, 5 scalar alias cases and 5 invalid type/loan cases passed')
 
 
 if __name__=='__main__':
