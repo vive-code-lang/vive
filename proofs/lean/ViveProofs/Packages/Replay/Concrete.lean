@@ -9,17 +9,6 @@ open Vive.Core KeyLower
 
 abbrev Names := List (ProcInstance × String)
 
-def numbered (entry : String) (all : List ProcInstance) :=
-  all.mapIdx fun n i => (i,if i == Instances.concrete entry then entry else Naming.instanceName entry n)
-
-theorem labels (h : ConcreteImage.build p entry all req = .ok image) : image.named = numbered entry all := by
-  obtain ⟨_,_,more⟩ := Result.bind_ok h
-  obtain ⟨_,_,done⟩ := Result.bind_ok more
-  cases done
-  rfl
-
-theorem originals : (numbered entry all).map Prod.fst = all := by apply List.ext_getElem <;> simp [numbered]
-
 def excluded (p : Checked) := Std.HashSet.ofList ((p.procs.filter (·.excludesExplicitFault)).map (·.decl.name))
 
 def marks (p : Checked) (named : Names) :=
@@ -53,12 +42,11 @@ theorem names {named : Names} (cover : Instances.Covers p roots (named.map Prod.
   exact h.clone cover within (List.mem_map.mpr ⟨(i,s),member,rfl⟩)
 
 theorem image (cover : Instances.Covers p roots all) (within : Within all reads) : ConcreteImage.build p entry all req = ConcreteImage.build q entry all req := by
-  have vis : Within ((numbered entry all).map Prod.fst) reads := by rw [originals]; exact within
-  have full : Instances.Covers p roots ((numbered entry all).map Prod.fst) := by rw [originals]; exact cover
-  have copy := h.names full vis (Naming.instanceName entry) (keySymbol entry)
+  have vis : Within ((workerNames entry all).map Prod.fst) reads := by rw [workerNames_instances]; exact within
+  have full : Instances.Covers p roots ((workerNames entry all).map Prod.fst) := by rw [workerNames_instances]; exact cover
+  have copy := h.names full vis (instanceSymbol entry) (keySymbol entry)
   have flags := h.marked vis
-  unfold marks excluded numbered Instances.concrete Naming.instanceName at flags
-  unfold numbered Instances.concrete Naming.instanceName at copy
+  unfold marks excluded at flags
   unfold ConcreteImage.build
   dsimp only
   rw [copy,h.records,flags]
@@ -91,7 +79,7 @@ theorem generated (cover : Instances.Covers p start all) (within : Within all re
   simp only [←h.image cover within]
   apply bind_same
   intro img made
-  have vis : Within (img.named.map Prod.fst) reads := by rw [labels made,originals]; exact within
+  have vis : Within (img.named.map Prod.fst) reads := by rw [ConcreteImage.build_names made,workerNames_instances]; exact within
   simp only [h.residents,h.resident vis]
 
 theorem specialize (scan : p.instancesFrom (roots.map Instances.concrete) = .ok all) (within : Within all reads) :
