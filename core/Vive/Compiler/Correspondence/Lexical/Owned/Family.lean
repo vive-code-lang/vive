@@ -37,7 +37,7 @@ theorem Member.arity (mem : Member c p child) (caller : q ∈ p.procs)
     (named : child.decl.name = name) (sent : prepareCall s args ws = .ok (some (actual,parents))) :
     actual.size = child.decl.args.length := by
   have checked := Array.all_eq_true'.mp (List.all_eq_true.mp mem.incoming _ caller) _ (Array.mem_of_getElem? site)
-  simpa [named,prepare_size sent] using checked
+  simpa [acceptsArity,named,prepare_size sent] using checked
 
 theorem Member.result (member : Member c p q) (same : prog.records = p.records)
     (source : prog.source name = some c) (count : args.size = q.decl.args.length)
