@@ -38,7 +38,7 @@ def Server.publication (s : Server) (uri : String) (diagnostics : Array Json) : 
 def validate (doc : Document) (files : Std.HashMap String String) (s : Server) : IO Index := do
   try
     if let some idx := s.project.bind (·.index? doc) then return idx
-    if Source.isSurface doc.map.source || Surface.Frame.explicitModule doc.map.source then
+    if Surface.Preamble.present doc.map.source then
       let graph ← Surface.ModuleGraph.load doc.path (some doc.map.source) files
       if graph.frames.isEmpty then return ← surface doc graph s.provider
       return ← physical doc files (some graph)

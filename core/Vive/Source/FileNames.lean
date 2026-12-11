@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Paths
 import Vive.Source.Procedure
 import Vive.Source.Comments
 import Vive.Source.Targets
@@ -6,38 +7,34 @@ import Vive.Surface.Frame.CallScope
 
 namespace Vive.Source
 
-/-- An emitted Core import resolves from the output directory, including for CLI
-    typed units and ordinary procedure exports. -/
-def relativeImport (path dir : System.FilePath) : String := Id.run do
-  let mut origin := dir.components
-  let mut target := path.components
-  while !origin.isEmpty && !target.isEmpty && origin.head! == target.head! do
-    origin := origin.tail!
-    target := target.tail!
-  return (System.mkFilePath (List.replicate origin.length ".." ++ target)).toString
-
 structure FileImport where
   name : String
   alias : Option String
   line : Nat
   public_ : Bool := false
 
+/-- A path is distinct from a protocol or a dotted module name. -/
+def FileImport.isPath (name : String) := name.endsWith ".vive" || name.contains '/'
+
 def FileImport.parse? (line : Nat) : List String → Option FileImport
   | ["import",name,"as",alias] => some ⟨name,some alias,line,false⟩
-  | ["import",name] => if name.endsWith ".vive" || name.contains '/' then some ⟨name,none,line,false⟩ else none
+  | ["import",name] => if FileImport.isPath name then some ⟨name,none,line,false⟩ else none
   | _ => none
 
-def siblingFiles? (line : Nat) (public_ : Bool) (names : List String) : Option (Array FileImport) :=
-  if !names.isEmpty && names.all (fun n => Identifier.valid n true) then
-    some (names.toArray.map fun n => ⟨n ++ ".vive",none,line,public_⟩)
+/-- Expand a group to the same paths as individual file imports. -/
+def FileImport.group? (line : Nat) (public_ : Bool) (names : List String) : Option (Array FileImport) :=
+  if !names.isEmpty && names.all (fun n => Identifier.valid n true || FileImport.isPath n) then
+    some (names.toArray.map fun n =>
+      let path := if n.endsWith ".vive" then n else n ++ ".vive"
+      ⟨path,none,line,public_⟩)
   else none
 
 /-- Discovery and declaration lowering agree on the files in a source row.
     Each dependency keeps its defining path when the caller re-exports it. -/
 def fileGroup? (r : Rows.Row) : Option (Array FileImport) :=
   match lineTokens r.slice with
-  | "imports" :: names => siblingFiles? r.number false names
-  | "pub" :: "imports" :: names => siblingFiles? r.number true names
+  | "imports" :: names => FileImport.group? r.number false names
+  | "pub" :: "imports" :: names => FileImport.group? r.number true names
   | ["pub","import",name] => (FileImport.parse? r.number ["import",name]).map fun dep =>
     #[{dep with public_ := true}]
   | _ => none
@@ -73,6 +70,11 @@ def fileImports (source : String) (unit : Option Module) : Array FileImport :=
   match unit with
   | some m => m.declarations.filterMap fun d => FileImport.parse? d.header.number d.words
   | none => FileImport.scan source (Comments.hidden source) {} false #[]
+
+/-- Capture prepends resolved paths. Pair each authored import with the
+    file the loader chose, preserving repeated imports and their order. -/
+def importBindings (rows : Array α) (edges : List String) : Array (α × String) :=
+  rows.zip edges.reverse.toArray
 
 /-- Files have lexical names even outside a package. A named import presents
     only its public procedure contracts. Type identity is independent of the
