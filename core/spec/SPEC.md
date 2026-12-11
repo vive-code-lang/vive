@@ -195,8 +195,9 @@ several parts. It belongs to the file that declares it. If `a.value` is
 unexpected, check that this file declares the import and that `alpha`
 exports `value`. A direct path can supply a short type name if it
 resolves to one identity. An exact type name declared locally or in
-a directly imported plain file takes
-precedence. If two typed modules offer `Cell`, write `a.Cell` or
+a directly imported plain file takes precedence. Reordering the
+[direct type bindings](../../proofs/lean/ViveProofs/CoreSyntax/Import/Nominals.lean)
+preserves the chosen identity. If two typed modules offer `Cell`, write `a.Cell` or
 select that type locally with `private type Cell = a.Cell`.
 [Typed import examples](../tests/integration/typed_modules/check.py) · [Local target proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Linked/Names.lean) · [Qualifier proof](../../proofs/lean/ViveProofs/CoreSyntax/Import/Targets.lean)
 
