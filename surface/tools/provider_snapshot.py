@@ -8,8 +8,6 @@ from surface.tools.core_declarations import validate_interface
 from surface.tools.edit import EditError, revision
 from surface.tools.source_file import open_regular
 
-SCRIPT = Path(__file__).with_suffix('.lean')
-SOURCE_SCRIPT = Path(__file__).with_name('provider_sources.lean')
 MAX_FILES = 128
 MAX_BYTES = 4 * 1024 * 1024
 
@@ -92,19 +90,12 @@ def decode(requested, envelope):
 
 def capture(source, *, lake=None, engine='interpreted', batch=None):
     requested = Path(source).absolute()
-    if engine == 'compiled':
-        return decode(requested, read_projection(requested, lake=lake, engine=engine, projection='snapshot', batch=batch))
-    if engine != 'interpreted':
-        raise ValueError('Core declaration engine must be interpreted or compiled')
-    return decode(requested, read_projection(requested, lake=lake, script=SCRIPT, batch=batch))
+    return decode(requested, read_projection(
+        requested, lake=lake, engine=engine, projection='snapshot', batch=batch))
 
 
 def capture_sources(source, *, lake=None, engine='interpreted', batch=None):
     """Identity evidence only; this result carries no checked declarations."""
     requested = Path(source).absolute()
-    if engine == 'compiled':
-        return decode_sources(requested, read_projection(requested, lake=lake, engine=engine, projection='sources', batch=batch))
-    if engine != 'interpreted':
-        raise ValueError('Core declaration engine must be interpreted or compiled')
-    return decode_sources(requested, read_projection(requested, lake=lake, script=SOURCE_SCRIPT,
-                                               dependency='Vive.Source.Module', batch=batch))
+    return decode_sources(requested, read_projection(
+        requested, lake=lake, engine=engine, projection='sources', batch=batch))
