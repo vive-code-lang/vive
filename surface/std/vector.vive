@@ -40,13 +40,13 @@ pub find(view vec:Vector,key:Value)->Search {
   match len(vec) {
     Err(_) => return ReadRefused();
     Ok(length) => {
-      index:Count := 0;
+      index := 0;
       while index<length {
         match find_word(vec,index) {
           Err(_) => return ReadRefused();
           Ok(resident) => { if resident.value==key { return Found(index); } }
         }
-        index += 1;
+        index++;
       }
       return Missing();
     }

@@ -36,10 +36,11 @@ To check the linked Core procedures and inspect the public contract, run both co
 
 The function borrows its `Words` input with `view` access and returns `stdlib_search.Report`. See the [build and export guide](../surface/BUILDING.md) to expose a typed entry to a host.
 
-The vector client uses `match v.init(4)` to acquire the owner and
-`v.release(vec)` to consume it. Inside `exercise`,
-`Ok(middle) := v.remove(vec,1) else return Unexpected();` binds the removed
-word on success. If removal fails, `run` still releases the vector.
+The vector client acquires its owner with
+`Ok(vec) := v.init(4) else return InitRefused();`. If a later operation
+fails in `exercise`, `run` still calls `v.release(vec)`. The map client
+uses `match h.into_iter(map)` because success transfers an iterator and
+refusal returns the map. Each arm releases the owner it receives.
 
 Other clients demonstrate [byte edits](stdlib/bytes.vive), [vectors](stdlib/vector.vive), [deque iteration](stdlib/deque.vive), [hash maps](stdlib/hashmap.vive) and [hash sets](stdlib/hashset.vive). Find the matching module and Core provider in the [Surface library guide](../surface/std/README.md#choose-a-module-and-provider).
 
