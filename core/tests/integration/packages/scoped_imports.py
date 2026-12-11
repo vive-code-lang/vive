@@ -672,6 +672,19 @@ fn count(): word
         source.write_text(f"types {owner}: Phase\n" + loop)
         assert invoke(app, "run", "--entry", "count")["result"] == count
 
+    # The only short-name read here disappears during declaration expansion.
+    source.write_text("""types Lane: *
+types Signal: *
+static codes Summary =
+  static tag := Phase::Ready
+  Selected=tag
+fn count -> n:word = Summary::Selected
+""")
+    other.write_text("")
+    assert invoke(app, "run", "--entry", "count")["result"] == 9
+    other.write_text("struct SignalPhase id:word\n")
+    invoke(app, error="ambiguous short name 'Phase'")
+
 
 def explicit_selections(work):
     base = "fn wire_send(x:word) -> n:word = x\nstruct FrameTag x:word\n"

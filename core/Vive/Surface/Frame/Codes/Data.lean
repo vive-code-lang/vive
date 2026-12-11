@@ -113,6 +113,8 @@ structure Codes where
   inheritedRows? : String → Option NamedRows := fun _ => none
   direct : Std.HashMap String CodeGroup := {}
   indirect : Option (String → Option CodeGroup) := none
+  /-- Type declarations visible during early code-family selection. -/
+  nominal? : String → Option String := fun _ => none
   ambiguity? : String → Option String := fun _ => none
   observe? : Option (String → Std.HashSet String → Std.HashSet String) := none
   deriving Inhabited

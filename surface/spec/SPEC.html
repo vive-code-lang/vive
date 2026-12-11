@@ -506,7 +506,10 @@ families. For example, given <code>types Lane: *</code> and <code>codes LanePhas
 <code>Phase::Done</code> selects <code>LanePhase::Done</code>. Selecting the same family by both
 names in one <code>codes:</code> list is a duplicate. The selected name applies to
 qualified members, name and mask queries, length expressions, patterns
-and static iteration within the procedure. If a record and a code family
+and static iteration within the procedure. In a declaration template
+or generated table, put the <code>types</code> selection before its first use.
+The projection reads the local code families declared so far and the
+visible imported families. If a record and a code family
 both match a short name in a static loop, choose one explicitly or use
 its full name. Column schemas and literal array dimensions use the
 declared family name.</p>

@@ -2210,9 +2210,11 @@ refers to `LanePacket`. A declared `Packet` or a generic parameter
 named `Packet` has priority. If two families provide a `Packet`,
 choose one with `types Lane: Packet` or use the full name.
 
-The same prefix selects code families in a logical body. With
+The same prefix selects code families in a logical body and in
+declaration templates that follow the selection. With
 `codes LanePhase = Queued=4 Done=9` and `types Lane: *`,
 write `Phase::Done`, `match value as Phase` or `codes: Phase::*`.
+A later `static codes` block can use `Phase.len` and `Phase::Done`.
 If two opened prefixes supply `Phase`, the diagnostic gives both names.
 Use `LanePhase` or select `types Lane: Phase` explicitly. [Package example](../core/tests/integration/packages/scoped_imports.py)
 
