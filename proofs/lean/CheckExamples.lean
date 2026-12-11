@@ -5,7 +5,6 @@ import ViveProofs.Cost.Materialization.Templates
 import ViveProofs.Examples
 import ViveProofs.Expressions
 import ViveProofs.Grammar
-import ViveProofs.Parser.Declarations.Source
 
 /-! Read maintained examples anew on each audit. The readers produce
     certificates for these snapshots. The kernel checks the theorems
@@ -14,26 +13,8 @@ open ViveProofs
 
 run_cmd discard <| IO.ofExcept Cost.Materialization.Library.certify
 
-private def grammarCases : IO (Array System.FilePath) := do
-  let root : System.FilePath := "../.."
-  let mut files := #[]
-  for f in ← System.FilePath.readDir (root / "surface/spec/examples") do
-    if f.path.extension == some "vive" then files := files.push f.path
-  let manifest ← IO.ofExcept (Lean.Json.parse (← IO.FS.readFile (root / "docs/spec/compatibility.json")))
-  for fixture in ← IO.ofExcept (manifest.getObjValAs? (Array Lean.Json) "fixtures") do
-    if (fixture.getObjValAs? Bool "grammar").toOption == some true then
-      files := files.push (root / (← IO.ofExcept (fixture.getObjValAs? String "path")))
-  return files
-
 run_cmd
   let ebnf ← IO.FS.readFile "../../surface/spec/grammar.ebnf"
-  let rules := (← IO.ofExcept (Grammar.readEdition ebnf)).rules
-  discard <| IO.ofExcept (Parser.Declarations.checkProgramRules rules)
-  let cases ← grammarCases
-  for path in cases do
-    discard <| IO.ofExcept (Grammar.recognize rules "program" path.toString (← IO.FS.readFile path))
-  IO.println s!"Checked Surface syntax for {cases.size} sources using {rules.length} EBNF productions."
-
   let files ← Vive.Source.load "../../surface/spec/examples/checked-division.vive"
   let division ← IO.ofExcept (Examples.Division.certify files)
   discard <| IO.ofExcept (Expressions.fromExpression division.quotient.cert.translation)

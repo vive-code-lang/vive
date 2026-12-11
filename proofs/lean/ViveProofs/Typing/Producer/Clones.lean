@@ -17,8 +17,8 @@ private def Snapshot (out : List Vive.Source.Instruction × Option (Slot × Stri
 private theorem empty : Snapshot (code,none) := free_nil
 private theorem snapshot : Snapshot (code,some ({name := temp,ty := .word},src)) := by simp [Snapshot]
 
-private theorem extra (p named key d bs locals line ins rest) :
-    Result.Ensures Snapshot (reifyInstruction p named key d bs locals line ins rest) := by
+private theorem extra (plan d bs locals line ins rest) :
+    Result.Ensures Snapshot (reifyInstruction plan d bs locals line ins rest) := by
   unfold reifyInstruction
   dsimp only
   repeat' first
@@ -28,11 +28,11 @@ private theorem extra (p named key d bs locals line ins rest) :
     | split
     | intro _
 
-private theorem blocks (h : Blocks sourceRows bs (reifyInstruction p named key d bs) pcs xs start ys labels rows) : Fresh xs ys := by
+private theorem blocks (h : Blocks sourceRows bs (reifyInstruction plan d bs) pcs xs start ys labels rows) : Fresh xs ys := by
   induction h with
   | nil => exact ⟨[],by simp,free_nil⟩
   | @cons locals pc ins rest code new start final labels rows made _ ih =>
-    have clean := extra p named key d bs locals sourceRows[pc]! ins rest
+    have clean := extra plan d bs locals sourceRows[pc]! ins rest
     unfold Result.Ensures at clean
     have tail_ := clean _ made
     obtain ⟨later,eq,ok⟩ := ih
@@ -54,7 +54,7 @@ private theorem mapped (rec : Records p.records) (source : Materialized p proc) 
 
 abbrev Sources (p : Checked) := Records p.records ∧ ∀ q ∈ p.procs, Materialized p q
 
-theorem cloned (run : clone p named fallback inst symbol key = .ok v) (source : Sources p) : Ready p.records v := by
+theorem cloned (run : clone (.build p named key) fallback inst symbol = .ok v) (source : Sources p) : Ready p.records v := by
   unfold clone at run
   obtain ⟨q,hit,run⟩ := bind_ok run
   let d := q.decl

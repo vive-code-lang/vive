@@ -7,7 +7,7 @@ import ViveProofs.Parser.Family.Fragment.Children
 namespace ViveProofs.Parser.Family.Lines
 open Vive.Surface.Frame (rowTemplate)
 open Vive.Surface.Frame.FamilyAssembly (Pick)
-open Vive.Surface.Frame.FamilyDirective (Action)
+open Vive.Surface.Frame.FamilyDirective (Action operands)
 open Vive.Surface.Frame.DeclarationFamily (Use)
 
 def DirectiveValues : Action → Prop
@@ -19,10 +19,19 @@ private theorem conditional (b : Bool) (test : Option Bool) :
   cases b <;> simp [DirectiveValues,Vive.Surface.Frame.FamilyDirective.whenEnabled,Written]
 
 theorem directiveValues (read : Staged.Request path line n env books previous d) (h : Environment env) (available : Projection.Available books) : DirectiveValues d := by
-  obtain ⟨_,scan,start⟩ := read
+  obtain ⟨ts,scan,start⟩ := read
   unfold Staged.Starts at start
   split at start
-  · obtain ⟨_,_,_,_,⟨v,assigned⟩,rfl⟩ := start
+  · obtain ⟨_,t,text,_,value,rfl⟩ := start
+    change Single text
+    unfold Layout.Static.Initializer at value
+    split at value
+    · rename_i literal
+      simp only [Bool.and_eq_true,beq_iff_eq] at literal
+      have live : 0 < (operands env (rowTemplate ts) t.pos).size := by rw [literal.1]; decide
+      rw [value.1,getElem!_pos (operands env (rowTemplate ts) t.pos) 0 live]
+      exact Projection.operand scan h (Array.getElem_mem live)
+    obtain ⟨v,_,assigned⟩ := value
     cases assigned with
     | word _ value =>
       cases v with

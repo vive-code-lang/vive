@@ -7,12 +7,11 @@ segment of a simple body. -/
 namespace ViveProofs.Parser.Operations
 open Grammar (Rules Supplies)
 open Grammar.Rule (ref many)
-open Declarations (Advancing)
 open Vive.Surface (Cursor)
 open Vive.Surface.Operations.Reader (terminal)
 
 private theorem actions_syntax (h : Actions child false s acts t) (valid : ValidBody acts)
-    (rules : Supplies g operationShapes) (move : Advancing child) (children : Children g false child)
+    (rules : Supplies g operationShapes) (move : Framed child) (children : Children g false child)
     (plain : PlainNames s) :
     ∃ u, Syntax g (many (ref "operation-action")) s u ∧ Syntax g Shapes.final_ u t := by
   induction h with
@@ -30,7 +29,7 @@ private theorem actions_syntax (h : Actions child false s acts t) (valid : Valid
       exact ⟨u,head.more more,last⟩
 
 private theorem lexical_syntax (h : Actions child true s acts t) (valid : ValidBody acts)
-    (rules : Supplies g operationShapes) (move : Advancing child) (children : Children g true child)
+    (rules : Supplies g operationShapes) (move : Framed child) (children : Children g true child)
     (plain : PlainNames s) : LexicalStep g s t := by
   cases h with
   | stop _ => cases valid
@@ -43,7 +42,7 @@ private theorem lexical_syntax (h : Actions child true s acts t) (valid : ValidB
       | before _ _ later => cases later
 
 theorem Layer.syntax (h : Layer child lex nested s acts t) (valid : ValidBody acts.toList)
-    (rules : Supplies g operationShapes) (move : Advancing child) (children : Children g lex child)
+    (rules : Supplies g operationShapes) (move : Framed child) (children : Children g lex child)
     (plain : PlainNames s) : Syntax g (ref (bodyName lex)) s t := by
   obtain ⟨op,actions,_,_⟩ := h
   have end_ := actions.end_

@@ -102,21 +102,32 @@ The [lookup proof](../Vive/Core/IR/Declarations.lean) equates each bit
 with membership in the authored list.
 
 When a call expands a field group, each argument still names one slot.
-The [binder](../Vive/Core/Check/Elaboration.lean) shares a
+The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
-It adds entries as it creates literals, loans and discarded outputs.
-Type inference and permission checks then read the current slot array
-by position. The [lookup proofs](../Vive/Core/Check/CallTyping/Arguments.lean)
-show that these reads give the same types and call decisions as a
-direct lookup in the declaration. For a whole-slot call the checker counts
+The [frame builder](../Vive/Core/Check/Elaboration/Builder.lean) adds
+entries as it creates literals, loans and discarded outputs.
+The [lookup proofs](../Vive/Core/Check/OperandTypes.lean) show that this
+index returns the first slot with a given name. A call operand `_` uses
+a visible slot of that name. If none exists, it requests a discarded
+scalar result.
+The argument checker reads the caller's type parameters, lexical owner
+and slot array directly. A call with explicit operands skips the list of
+implicit argument names. The [correspondence proofs](../Vive/Core/Check/Elaboration/CallStages.lean)
+show that name, window and ordinal lookup agree with rebuilding the
+declaration from the current frame.
+
+For a whole-slot call the checker counts
 an actual directly when only one formal needs a unique slot. It builds a
-count table only when several formals need uniqueness. `checkCallArgs_eq`
+count table only when several formals need uniqueness.
+[`checkCallArgs_eq`](../Vive/Core/Check/CallTyping/Arguments.lean)
 proves that either path returns the same first error as individual checks in
 declaration order. The
 [permission proof](../Vive/Core/Check/CallTyping/Access.lean) identifies the
 exclusive views a shared formal may borrow. For projected arguments, the
-[window proof](../Vive/Core/Check/CallTyping/Windows.lean) shows that a
-successful sweep admits only pairwise compatible operands in source order.
+[window proof](../Vive/Core/Check/CallTyping/Windows.lean) establishes
+`conflict_none_iff`. The sweep succeeds exactly when the operands are
+pairwise compatible in source order. `checkWindowArgs_iff` additionally
+requires each actual slot to satisfy its formal type.
 `conflict_sorted` shows that skipping the sort when starts are already in
 order preserves the result of the full, stable sort and sweep.
 
@@ -192,7 +203,7 @@ code. The [language server](../../editors/vive/README.md) also accepts trials
 against unsaved sources and a project's selected implementations.
 
 Add `--shorten` to look for a shorter spelling in a function body.
-For a one-line function the edit starts after `=`. Its columns
+For a one-line function the edit starts after `=` or `=>`. Its columns
 still refer to the full source line. For example, `choose(mode, bits)` can become
 `choose(..)` if those are the names of the inputs in that order. Names from one record,
 such as `row.mode, row.bits`, can become `..row`. If one run mixes
@@ -218,14 +229,24 @@ later arithmetic could overflow earlier. The tool leaves that cast alone.
 When the fresh destination is named `count`, it can suggest
 `count = ..row` to preserve the wider type.
 
+For `let count:word = row.count`, the tool tries `count := row.count`.
+If inference would give `count` the field’s narrower type, it tries
+`count:word := row.count` to keep the widening.
+
+A numeric update such as `count = count + step` can become `count += step`.
+Adding or subtracting one can become `count++` or `count--`.
+An explicit wrapping addition keeps `+%=`. The tool leaves
+`count = count * 31 + step` alone because `count *= 31 + step` would
+add before multiplying.
+
 When the replacement passes admission and preserves the caller’s checked
 frame and instructions, `shorter` gives the replacement `text`, its span in
 `source` and the full `trial`. The offsets `start` and `stop` count Unicode
 characters from zero and exclude `stop`. Ambiguous or unsupported lines
 have no `shorter` field. In a project, the server can reuse the checked
-program if the edited body lowers to exactly the same declarations in the
-saved file scope. Other candidates use the usual trial. Nothing is written
-to disk.
+program if an edited indented body lowers to exactly the same declarations
+in the saved file scope. An inline edit also rechecks the header containing
+its expression. Nothing is written to disk.
 
 Use [`vive package inspect --edits`](../../surface/EDITING.md#try-shorter-spellings-in-a-package)
 to try several replacements together in a source package. It reports
@@ -233,15 +254,25 @@ whether the selected edits preserve the checked program.
 
 ## Check proof coverage
 
-Use `./dev coverage` to build and run the proof reader for the current checkout.
-If you call `core/.lake/build/bin/vive coverage` directly, build both tools with
-`./dev build vive viveCoverage` after changing the compiler. The separate reader
-keeps proof dependencies out of routine compiler and language server builds.
-It also runs project queries and checks proposed batch edits. For a project,
-pass its directory, manifest or archive. Repeat `--feature NAME` to select
-features when resolving its sources and dependencies.
+Use `./dev coverage` to build and run the selected reader. The ordinary Core
+compiler handles `FILE --typing` and `FILE PROCEDURE --waits` on its own.
+Projects, explicit providers, host metadata and full reports use `viveCoverage`.
+If you call `core/.lake/build/bin/vive coverage` directly for those queries,
+build both tools with `./dev build vive viveCoverage` after changing the compiler.
+
+With just the proof reader built, `./vive coverage FILE NAME` runs it directly.
+For a project, pass its directory, manifest or archive. Repeat `--feature NAME`
+to select features when resolving its sources and dependencies.
 
 With a file path alone, `coverage` reports its public procedures and those it re-exports through `pub import` or `pub imports`. Add a name to query one of these procedures or a private helper defined in the requested file.
+
+For a helper instantiated from a family, both `coverage` and `inspect`
+accept its unique local source name. For example, query the copy of
+`deque_wrap` in `owned_deque.vive` with
+`./dev coverage core/std/owned_deque.vive deque_wrap`. If several
+instances match, select the exact `procedure` listed in the diagnostic.
+For a Surface import, use the defining module as the entry to query
+one of its helpers by its unqualified source name.
 
 From the repository root, query one named [deque operation](../std/owned_deque.vive).
 
@@ -330,6 +361,29 @@ selects the value module and its physical provider. A local `std/search.vive`
 in the working directory takes precedence over either bundled source.
 For packaged imports use a project query. See [provider examples](../../surface/design/inference-proof.md).
 
+A direct forwarding declaration such as `std.deque.iter` has no
+separate client worker. To check its concrete use, save this client
+as `/tmp/iter_probe.vive`. It reads the iterator's length while the
+borrow from `deq` is live.
+
+```vive
+module iter_probe;
+import std.deque as lib;
+pub iter(view deq:lib.Deque) -> Result[lib.Count,lib.Refused] {
+  match lib.iter(deq) {
+    Err(e) => { return Err(e); }
+    Ok(it) => { return lib.iter_len(deq,it); }
+  }
+}
+```
+
+```sh
+./dev coverage /tmp/iter_probe.vive iter --core-library core/std/deque_into_iter.vive
+```
+
+The row describes this client's `iter` and its selected provider
+workers. Read `sourceProgram` and `librarySemantics` for that graph.
+
 Append `--host-types METADATA` to a file query to bind native layout facts
 for an opaque owner at its declaring module. Each line uses the `nativeOwn`
 format with the declaration name, absolute module path, Rust type, byte
@@ -370,10 +424,31 @@ bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
 
+An exclusive child such as `right` in a `split.call` has a shared
+backing owner and its own start and count. For `right[i].count += n`,
+`sourceFramed` checks the [view used to read the row](../Vive/Compiler/Correspondence/Framed/Indexed/Residents/Origin.lean).
+It follows the same bounds, saved index and replacement through the
+[bounded editor](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Child.lean)
+on both exits. A call such as `append(edit row.values, &row.count)?`
+selects both fields of the same row in its handler.
+
 In `lane[i] = move i`, the index is saved before the move vacates `i`.
 The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
 the saved value through the move. This lets `sourceFramed` check a store
 that uses the destination of the move for both the index and the value.
+
+The [SSA builder](../Vive/Core/SSA/Builder.lean) preserves the identity
+of each size, alignment and view-stride query when it specializes a
+procedure. For instance, `sizeof<T>()` and `alignof<T>()` both yield
+2 for `u16`. `selectedLink` can still match a comparison of those
+two results to the comparison in the generic body.
+
+A private `product<T:float>` can appear twice in the selected graph.
+`sourceProgram` binds its original signature to each requested precision,
+whether the call spells `product<f32>(x, y)?` or infers the precision
+from the operands. This also applies to a `proc` with an embedded
+`surface frame` body. The `workers.framed` count includes both bodies
+when the entry reaches both binary32 and binary64 implementations.
 
 For a signed conversion such as `f32(i32.from_bits(x))`, `sourceFramed`
 checks the operations that recover the unsigned magnitude, round it once
@@ -404,7 +479,8 @@ and run options, a proved entry has matching live workers, saved calls, grants,
 memory and release records. Hosted runs require corresponding launch decisions
 and provider replies, including waits. The [built-in runner](../Vive/Compiler/Correspondence/Scheduling/Execute.lean)
 agrees at every fuel budget. The comparison erases PCs and fault location text.
-For a converted byte extent followed by a scope, `sourceTaskWindows` reads
+A mutable scope can use either `end := Count(data.len);` or
+`end:Count := data.len;` for its checked extent. `sourceTaskWindows` reads
 the unsigned domains, endpoints and worker identities from the checked
 Surface declaration. It follows the selected caller symbolically and checks
 every nested partition and fork. The Reference scheduler returns false at
@@ -936,6 +1012,12 @@ checks the layout after substituting the caller's type arguments.
   array means the source declares the method without a concrete binding.
   In the [ordering example](../bench/static-methods/order.vive), `compare_by`
   publishes two policy types and the implementing `rank` procedures stay private.
+  If an implementation is missing when a generic caller is instantiated, the
+  diagnostic points to the call and names both concrete instances. In the
+  [missing-policy example](../spec/examples/static-missing-policy.vive),
+  `helper<Unbound>` needs a binding for `mix<Unbound>` at line 4.
+  If a generated split or range adapter needs the binding, the diagnostic
+  names the source method and points to its declaration.
 
 An `anchor` names the referent type that a scoped record needs. In the
 [position example](../bench/scoped-records/host-boundary.vive), `HostPosition`

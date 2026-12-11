@@ -73,8 +73,7 @@ theorem token_global (i : Index) (p : Position) (key : String)
     simp only [Bool.and_eq_true] at hit
     simp [applicable,hit.1.2,hit.2]
   simp only [Index.tokenScope,selected,Index.callee?,empty,found]
-  simp [Option.filter]
-  split <;> simp
+  by_cases call : (s.kind == .function) = true <;> simp [Option.filter,call]
 
 end Navigation
 

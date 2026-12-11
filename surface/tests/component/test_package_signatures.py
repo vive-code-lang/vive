@@ -46,6 +46,14 @@ class PackageSignatures(unittest.TestCase):
             report = self.invoke(folder, 'signature', archive, '--entry', 'packet.accept')
             self.assertEqual(report['signatures'], [physical])
 
+    def test_package_frames_show_local_and_imported_nominals_with_their_anchors(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            report = self.invoke(Path(temporary), 'signature', ROOT / 'examples/durable-kv/index',
+                                 '--entry', 'index.erase')
+            row, = report['signatures']
+            self.assertEqual([p['type'] for p in row['parameters']], ['Index', 'bytes', 'wire.Utf8Key@packet'])
+            self.assertIn('data:Index', row['frame']['ok'])
+
     def test_physical_lanes_share_a_namespace_with_parameters_and_split_outputs(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
@@ -79,7 +87,10 @@ class PackageSignatures(unittest.TestCase):
                     '  set left 1\n  set shared 2\n  set extra 0\n  return ok\n'
                     'no:\n  set shared 4\n  set last {}\n  return err\nend\n')
             (folder/'body.vive').write_text(body.format(7))
-            self.invoke(folder, 'check', folder)
+            for flag,tag,payload in [('true','Good',[{'fst':1,'snd':2},0]),
+                                     ('false','Bad',[{'fst':4,'snd':7}])]:
+                out = self.invoke(folder, 'run', folder, '--surface', '--entry', 'sample.read', '--inputs', flag)
+                self.assertEqual(out, dict(status='ok', value=dict(tag=tag, payload=payload)))
             (folder/'body.vive').write_text(body.format(42))
             self.assertIn('cannot establish err word', self.invoke(folder, 'check', folder, expected=1))
 
@@ -343,7 +354,8 @@ class PackageSignatures(unittest.TestCase):
             (owner / 'source.vive').write_text('module source; pub domain N=0..7; pub id(x:N)->N {return x;}')
             (owner / 'relay.vive').write_text('module relay; import source as other; '
                 'pub id(x:other.N)->other.N {return x;} pub pick = other.id();')
-            self.invoke(folder, 'pack', owner, '-o', folder / 'owner.vpkg', '--body', '*')
+            self.invoke(folder, 'pack', owner, '-o', folder / 'owner.vpkg',
+                        '--body', 'source.id', '--body', 'relay.pick')
             for member, local, original, dep in (
                 ('id', 'source', 'owner.source', 'path="../owner"'),
                 ('pick', 'owner.source', 'source', 'artifact="../owner.vpkg"'),

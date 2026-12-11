@@ -4,12 +4,11 @@ import Vive.C.Scalar.Worker.Labels
 import Vive.C.Scalar.Worker.Statements
 
 /-!
-# Scalar C workers
+# Reading C workers
 
-The function returns a bool. Integer parameters are passed by value or
-by restricted pointer. Uninitialized local declarations precede the
-entry jump. Every labeled block ends with a jump or return. One step
-executes a complete C block, including any nested automatic storage.
+The declaration and block readers determine the worker profile.
+All profiles use the same header, entry jump, name checks and helper
+collection. Scalar workers can also project copied control labels.
 -/
 
 namespace Vive.C.Scalar
@@ -25,13 +24,6 @@ private def blocks (readBlock : TokenReader B) : Nat → Tokens → Option (List
   | _,_ => none
 
 def labelledBlocks (read : TokenReader B) (ts : Tokens) := blocks read ts.length ts
-
-/-- The typed declaration grammar for a worker. A mixed worker can
-    reuse the same lexer, entry and labeled block reader. -/
-structure Declarations (V : Type) where
-  signature : Tokens → Option (String × List V × Tokens)
-  locals : Tokens → List V × Tokens
-  name : V → String
 
 private def scalarDecls : Declarations Variable := ⟨boolSignature .restricted,localDecls,Variable.name⟩
 
@@ -161,28 +153,6 @@ theorem helper_references (read : parseWorker text = some w) :
   exact readFunction_references raw
 
 end Parser
-
-inductive Status where
-  | running (state : Exit)
-  | returned (ok : Bool) (store : Store)
-  | undefined
-
-def Worker.step (w : Worker) (addr : Address) (state : Exit) (helpers : Helpers := .specified) : Status :=
-  match w.fetch state.label with
-  | none | some (.call _) => .undefined
-  | some (.ret ok) => .returned ok state.store
-  | some (.transfer b) =>
-    match b.exec addr state.store helpers with
-    | none => .undefined
-    | some out => .running out
-
-def Worker.run (w : Worker) (addr : Address) (fuel : Nat) (state : Exit) (helpers : Helpers := .specified) : Status :=
-  match fuel with
-  | 0 => .running state
-  | n+1 =>
-    match w.step addr state helpers with
-    | .running out => w.run addr n out helpers
-    | other => other
 
 def runWorker (text : String) (addr : Address) (fuel : Nat) (store : Store) (helpers : Helpers := .specified)
     (read := Parser.parseWorker) : Status :=

@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Typing.Ownership.Simple
 import Vive.Core.Reference.Typing.Ownership.Uses
 import Vive.Core.Reference.Typing.Host
+import Vive.Core.IR.Object.Proof
 
 /-! Inline object operations preserve live resources across decoding and replication. -/
 

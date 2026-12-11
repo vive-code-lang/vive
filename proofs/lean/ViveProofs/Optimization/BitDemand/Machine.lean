@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import ViveProofs.Optimization.BitDemand.Lowered
 
 /-! Execution with selected load payloads. Dispatch, call frames, return restoration and fault cleanup use the Reference machine. -/
@@ -27,8 +28,7 @@ theorem direct {f : Frame} (site : f.proc.code[f.pc]? = some (.step op y n)) (or
     Machine.advance p policy f ks m = (runOp policy f.slots m op).map (continued f.proc y n ks) := by
   have no : ∀ name types args windows, op ≠ .call name types args windows := by
     rintro _ _ _ _ rfl; cases ordinary
-  simp only [Machine.advance,site]
-  rfl
+  exact Machine.advance_primitive site no
 
 theorem advance_whole : advance whole p policy f ks m = Machine.advance p policy f ks m := by
   unfold advance

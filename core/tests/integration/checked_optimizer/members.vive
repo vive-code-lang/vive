@@ -1,7 +1,7 @@
 import member_fields.vive
 type Fallback = Group
 
-fn inspect(val group:Fallback, val groups:slice.Group, val needle:str, val index:word) -> result:word ! result
+fn inspect(val group:Fallback, val groups:Group[], val needle:str, val index:word) -> result:word ! result
   result = 7
   if groups.len == 0
     row = group.rows[index]

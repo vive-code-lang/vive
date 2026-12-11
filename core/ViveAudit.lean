@@ -167,7 +167,7 @@ inductive Scope where
     private helpers, and the public Vive names in other Core imports. Keep
     the axiom scan for generated partial implementations as well. Their
     opaque logical counterparts are the declarations sent to the kernel. -/
-def inspect (env : Environment) (scope : Scope) : IO Report := do
+def inspectModules (env : Environment) (scope : Scope) : IO Report := do
   let withCore := scope != .spec
   let withSpec := scope != .core
   let mut core : Inventory := {}
@@ -201,9 +201,14 @@ def inspect (env : Environment) (scope : Scope) : IO Report := do
   let jobs := batches.map fun batch => Task.spawn fun _ => externalReferences roots batch
   for job in jobs do
     for (root,name) in job.get do state ← collect kernel state root name
-  if withCore && core.theorems.isEmpty then throw <| IO.userError "no Vive theorems imported"
-  if withSpec && spec.theorems.isEmpty then throw <| IO.userError "no specification theorems imported"
   let replayed ← replay env state.visited
   return {core,spec,replayed,axioms := state.axioms.map (·.toString)}
+
+/-- Complete projects must also expose named theorems in each requested library. -/
+def inspect (env : Environment) (scope : Scope) : IO Report := do
+  let r ← inspectModules env scope
+  if scope != .spec && r.core.theorems.isEmpty then throw <| IO.userError "no Vive theorems imported"
+  if scope != .core && r.spec.theorems.isEmpty then throw <| IO.userError "no specification theorems imported"
+  return r
 
 end ViveAudit

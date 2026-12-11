@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Display
 import Vive.Core.Reference.BankLifetime.Drivers
 import Vive.Core.Reference.BankLifetime.Receipts
 
@@ -21,7 +22,7 @@ private def unsupported (q : CheckedProc) (ins : Instr) : String :=
       if !decide args.Nodup then s!"repeated bank position in call to {name}"
       else s!"unresolved bank positions or arity in call to {name}"
     | .step (.bank .cleanup) .. => "bank cleanup needs the declared retention of each surviving owner"
-    | .step op .. => s!"unresolved direct owner origin through {reprStr op}"
+    | .step op .. => s!"unresolved direct owner origin through {op.describe}"
     | _ => "unresolved bank transfer"
 
 private def firstGap (p : Checked) (name : String) (rule : Classifier) : Certification.Failure := Id.run do

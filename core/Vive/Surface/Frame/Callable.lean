@@ -87,7 +87,7 @@ def mode (c : Callable) (f : Source.Formal) : CallMode :=
   if !f.live then .output
   else if f.byValue then .value
   else match c.frame.logical with
-    | none => .frame
+    | none => if f.mode == .read then .read else .frame
     | some m =>
       if m.edits.contains f.name then .edit
       else if m.consumed.contains f.name then .take

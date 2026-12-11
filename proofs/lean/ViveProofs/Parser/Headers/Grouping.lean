@@ -25,13 +25,24 @@ theorem afterDefault_iff {word : String} : afterDefault? ts i = some word ↔ Af
   simp only [afterDefault?,AfterLiteral]
   split <;> simp_all
 
+def InputLiteral (ts : Array Token) (i : Nat) :=
+  ∃ w, AfterLiteral ts i w ∧ (w ∈ ["->","!",",","?","..","=","=>","<eof>"] ∨ Grammar.Lexical.Name w false)
+
+theorem inputLiteral_iff : Vive.Surface.Frame.Logical.Direct.inputInitializer ts i ↔ InputLiteral ts i := by
+  unfold Vive.Surface.Frame.Logical.Direct.inputInitializer InputLiteral
+  simp only [←afterDefault_iff]
+  cases afterDefault? ts i <;> simp [Vive.Surface.Frame.Logical.Direct.endInputs,Grammar.Lexical.name_iff,or_assoc]
+
 def End (st : Context) (ts : Array Token) (i : Nat) (t : Token) :=
+  let initializer := if st.inputs && (st.names || st.closed) then ¬InputLiteral ts i
+    else st.inputs ∨ ¬AfterLiteral ts i "!"
   st.nesting = 0 ∧
-    ((t.text = "=" ∧ (st.inputs ∨ ¬AfterLiteral ts i "!") ∨ t.text = "=>") ∨
+    ((t.text = "=>" ∨ (t.text = "=" ∧ initializer)) ∨
       (st.inputs ∧ t.text ∈ ["->","!"]))
 
 theorem completes_iff : completes st ts i t.text ↔ End st ts i t := by
-  simp [completes,bodyMarker,End,afterDefault_iff,and_assoc]
+  unfold completes bodyMarker End
+  split <;> simp_all [Vive.Surface.Frame.Logical.Direct.endInputs,afterDefault_iff,←inputLiteral_iff]
 
 inductive Grouping (ts : Array Token) : Nat → Context → List Token → Nat → Prop
   | end_ (last : ts.size ≤ i+1) : Grouping ts i st [] i

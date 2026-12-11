@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.RecordSyntax
 import Vive.Source.HeaderKinds
 import Vive.Surface.Frame.Logical.Normalize
 import Vive.Surface.Syntax.Lists
@@ -157,8 +156,10 @@ def providerMode (tokens : Array Token) : Nat × List String :=
   | "transfer" => (3,[mode,"nounwind"])
   | _ => (2,["nounwind"])
 
+def assignment? (tokens : Array Token) := (bodyMarker? tokens).filter fun i => tokens[i]!.text == "="
+
 def cBinding? (tokens : Array Token) : Option (Nat × Token) := do
-  let i ← tokens.findIdx? (·.text == "=")
+  let i ← assignment? tokens
   let name ← tokens[i+1]?
   if Identifier.valid name.text then return (i,name)
   none
@@ -166,7 +167,7 @@ def cBinding? (tokens : Array Token) : Option (Nat × Token) := do
 def readProvider (path : String) (tokens : Array Token) (exported : Bool) : Except String (Array Token × Provider) := do
   let site := tokens[0]!
   unless tokens[1]?.any (·.text == "c") do failAt path site.toSite "S_SIGNATURE" "expected extern c or extern region"
-  let some binding := tokens.findIdx? (·.text == "=") |
+  let some binding := assignment? tokens |
     failAt path site.toSite "S_SIGNATURE" "expected = followed by a C symbol or function address"
   let (target,_) ← Pass.finish providerTarget {path,tokens,pos := binding+1}
   let (start,contract) := providerMode tokens
@@ -213,20 +214,6 @@ def explicitHeader (tokens : Array Token) :=
   if implicitHeader tokens then
     #[tokens[0]!,tokens[0]!.toSite.token "fn"] ++ tokens.extract 1 tokens.size
   else tokens
-
-/-- A private callable can opt in to the same single-sibling scope as a
-    private product. The filename here may contain a contiguous hyphen. -/
-def siblingAt? (tokens : Array Token) (i : Nat) : Option (String × Nat) := do
-  guard (tokens[i]?.any (·.text == "open") && tokens[i+1]?.any (·.text == "in"))
-  let mut file := ""
-  for k in [i+2:tokens.size] do
-    let t := tokens[k]!
-    if k > i+2 then
-      let prev := tokens[k-1]!
-      guard (prev.line == t.line && prev.column+prev.text.length == t.column)
-    file := file ++ t.text
-    if Source.peerFilename file then return (file,k+1)
-  none
 
 def readPeer (path : String) (tokens : Array Token) : Except String (Array Token × Option String) := do
   let i := argumentStart tokens

@@ -1,23 +1,25 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Flow
+import Vive.Core.Check.Flow.Targets
 
 /-! The predecessor pass counts incoming edges with multiplicity and
     adds a synthetic predecessor at entry. It may retain extra sites
     to handle a delayed success queued across a refusal backedge. -/
 namespace Vive.Core.Check.Flow
 
-/-- Register each syntactic edge once, then register the delayed
-    success again if the refusal may continue at another instruction. -/
+/-- The same registrations in visit order, including duplicates. -/
 def registered (code : Array Instr) (ins : Instr) : List Nat :=
-  ins.successors ++ match ins.successors with
-    | [yes,no] => if code[no]? matches some (.jump _) | some (.step ..) then [yes] else []
-    | _ => []
+  foldTargets code ins [] (fun xs dst => xs ++ [dst])
 
 def incoming (code : Array Instr) :=
   (List.range code.size).flatMap fun i => registered code code[i]!
 
 theorem registered_contains (code : Array Instr) (ins : Instr) :
-    ins.successors.Sublist (registered code ins) := List.sublist_append_left ..
+    ins.successors.Sublist (registered code ins) := by
+  cases ins with
+  | step op yes no =>
+    cases possible : op.canTakeFailure <;> simp [registered,foldTargets,Instr.successors,Instr.edges,possible]
+    split <;> simp
+  | _ => exact .refl _
 
 private theorem ordered (code : Array Instr) :
     (List.range code.size).map (fun i => code[i]!) = code.toList := by
@@ -48,10 +50,11 @@ private theorem counts (xs : Array Nat) (targets : List Nat) (pc : Nat) (hi : pc
 
 private theorem counted (code : Array Instr) (xs : Array Nat) (ins : Instr) :
     countTargets code xs ins = (registered code ins).foldl bump xs := by
-  unfold countTargets registered
-  rw [List.foldl_append]
-  split <;> simp_all
-  split <;> simp_all
+  cases ins with
+  | step op yes no =>
+    cases possible : op.canTakeFailure <;> simp [countTargets,registered,foldTargets,possible,bump]
+    split <;> simp
+  | _ => rfl
 
 private theorem flattened (code : Array Instr) (xs : Array Nat) (ins : List Instr) :
     ins.foldl (countTargets code) xs = (ins.flatMap (registered code)).foldl bump xs := by
@@ -79,10 +82,6 @@ theorem predecessor_count (code : Array Instr) (pc : Nat) (hi : pc < code.size) 
 /-- Entry, syntactic edge occurrences and delayed-success contributions
     together register at most one input at this instruction. -/
 def Single (code : Array Instr) (dst : Nat) := (0 :: incoming code).count dst ≤ 1
-
-theorem unretained (known : c.predecessors = predecessors c.code) (bound : dst < c.code.size)
-    (forget : retains c dst = false) : Single c.code dst := by
-  simpa [retains,known,predecessor_count _ _ bound,Single] using (Bool.or_eq_false_iff.mp forget).2
 
 private theorem portion {f : Nat → List Nat} {xs : List Nat} (here : i ∈ xs) :
     (f i).count k ≤ (xs.flatMap f).count k := by
@@ -169,6 +168,6 @@ theorem Single.refusal (one : Single code yes) (i : Nat)
   obtain ⟨bound,site⟩ := Array.getElem?_eq_some_iff.mp fetch
   have count := one.portion bound
   rw [getElem!_pos code i bound,site] at count
-  cases other <;> simp_all [registered,Instr.successors,Instr.edges,List.count_cons]
+  cases other <;> simp_all [registered,foldTargets,Instr.successors,Instr.edges,List.count_cons]
 
 end Vive.Core.Check.Flow

@@ -29,7 +29,15 @@ private def stride (ts : Tokens) : Option (Place × Tokens) := do
   let (data,.symbol "[" :: .number 0 :: .symbol "]" :: .symbol ")" :: rest) ← place ts | none
   return (data,rest)
 
-def area : Tokens → Option (Area × Tokens)
+private def counted (ts : Tokens) : Option (Area × Tokens) := do
+  let (d,.symbol "," :: .symbol "(" :: .name "size_t" :: .symbol ")" :: ts) ← place ts | none
+  let (n,.symbol "*" :: ts) ← place ts | none
+  let (elt,rest) ← stride ts
+  guard (d == elt)
+  return (.buffer (.counted d n),rest)
+
+def area (tokens : Tokens) : Option (Area × Tokens) :=
+  match tokens with
   | .name ptr :: .symbol "," :: .name "sizeof" :: .symbol "*" :: .name obj :: ts => do
     guard (ptr == obj)
     return (.object (.object ptr),ts)
@@ -42,12 +50,7 @@ def area : Tokens → Option (Area × Tokens)
     let (obj,.symbol ")" :: rest) ← place ts | none
     guard (p == obj)
     return (.object p,rest)
-  | ts => do
-    let (d,.symbol "," :: .symbol "(" :: .name "size_t" :: .symbol ")" :: ts) ← place ts | none
-    let (n,.symbol "*" :: ts) ← place ts | none
-    let (elt,rest) ← stride ts
-    guard (d == elt)
-    return (.buffer (.counted d n),rest)
+  | _ => counted tokens
 
 def limit : Tokens → Option (Limit × Tokens)
   | .symbol "!" :: .name "vv_byte_range_valid" :: .symbol "(" :: ts => do

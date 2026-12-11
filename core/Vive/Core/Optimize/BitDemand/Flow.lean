@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.BitDemand.Calls
+import Vive.Core.Optimize.BitDemand.Masks
 
 /-! A bit-demand certificate indexed by raw Core program counters
     and mutable slots. A caller needs the callee's entry bits and the
@@ -79,8 +79,6 @@ def required (t : Table) (name : String) (ins : Instr) : Need :=
   | .step op yes no => uses (d yes) (d no) op
 
 abbrev Reads := String → Nat → ByteLayout → Footprint
-
-deriving instance DecidableEq for Footprint
 
 abbrev whole : Reads := fun _ _ => Footprint.full
 

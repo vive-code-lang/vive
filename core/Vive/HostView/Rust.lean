@@ -8,14 +8,17 @@ open Core
 
 private def encodedName (name : String) : String :=
   String.intercalate "_" (name.toList.map fun c => toString c.toNat)
-private def rustName (name : String) : String :=
-  let reserved := ["_", "as", "async", "await", "become", "box", "break", "const", "continue",
+
+private def reserved : Std.HashSet String := .ofList
+  ["_", "as", "async", "await", "become", "box", "break", "const", "continue",
     "crate", "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if",
     "impl", "in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv",
     "pub", "ref", "return", "safe", "self", "Self", "static", "struct", "super", "trait", "true",
     "try", "type", "typeof", "union", "unsafe", "unsized", "use", "virtual", "where", "while", "yield"]
+
+private def rustName (name : String) : String :=
   if name == "INLINE_TEXT" || name.startsWith "ViveEsc_" || reserved.contains name ||
-      !name.toList.all (fun c => c.toNat < 128 && (c.isAlphanum || c == '_')) then
+      !name.all (fun c => c.toNat < 128 && (c.isAlphanum || c == '_')) then
     "ViveEsc_" ++ encodedName name
   else name
 def associated := rustName
@@ -37,7 +40,8 @@ structure RecordAccess where
 
 structure Bindings where
   records : List RecordAccess
-  members : List Member
+  /-- Resolved callback keys in the order of the requested Rust projections. -/
+  members : List (String × Member)
   shapes : List MemberShape
 
 private def memberShape? (record : String) (index : Nat) (fields : List FieldAccess) : Option MemberShape := do
@@ -45,27 +49,37 @@ private def memberShape? (record : String) (index : Nat) (fields : List FieldAcc
   let columns ← fields.mapM fun f => do (← f.member).column? f.key f.ty
   return { record, tag := s!"Shape{index}", columns }
 
-private def preferred (record member : String) := rustName (record.toLower ++ "_" ++ member)
+private def methodPrefix (record : String) := record.toLower ++ "_"
 
 /-- Reserve names across the whole reachable schema, including fields supplied
     by concrete members. Switching to a direct getter leaves the other names intact. -/
 def bindings (schema : List Record) (requested : List Member) : Bindings := Id.run do
-  let members := requested.filter fun m => schema.any (·.name == m.record)
   let mut counts : Std.HashMap String Nat := {}
   for r in schema do
+    let stem := methodPrefix r.name
     for f in r.fields do
-      let key := preferred r.name f.name
+      let key := stem ++ f.name
       counts := counts.insert key (counts.getD key 0 + 1)
-  let byField := Member.index members
-  let records : List RecordAccess := schema.zipIdx.map fun (r,i) =>
-    let fields := r.fields.zipIdx.map fun (f,j) =>
-      let name := preferred r.name f.name
-      let method := if counts[name]! == 1 then name else
+  let byField := Analysis.Associations.ofList (requested.zipIdx.map fun (m,i) => ((m.record,m.field),(m,i)))
+  let mut members := Array.replicate requested.length none
+  let mut plans : Array RecordAccess := #[]
+  for (r,i) in schema.zipIdx do
+    let stem := methodPrefix r.name
+    let mut accessors : Array FieldAccess := #[]
+    for (f,j) in r.fields.zipIdx do
+      let name := stem ++ f.name
+      let method := if counts[name]! == 1 then rustName name else
         "ViveEsc_" ++ encodedName r.name ++ "__" ++ encodedName f.name
-      { key := Projection.fieldKey i j, ty := f.ty, method, member := byField[(r.name,f.name)]? : FieldAccess }
-    { name := r.name, associated := associated r.name, stride := Projection.strideKey i,
+      let key := Projection.fieldKey i j
+      let selected := byField.lookup (r.name,f.name)
+      if let some (member,k) := selected then members := members.set! k (some (key,member))
+      accessors := accessors.push {key,ty := f.ty,method,member := selected.map Prod.fst}
+    let fields := accessors.toList
+    plans := plans.push {
+      name := r.name, associated := associated r.name, stride := Projection.strideKey i,
       fields, shape := memberShape? r.name i fields }
-  return { records, members, shapes := records.filterMap (·.shape) }
+  let records := plans.toList
+  return {records,members := members.toList.filterMap id,shapes := records.filterMap (·.shape)}
 
 def ty : Kind → String
   | .text => "&'call str"
@@ -107,12 +121,13 @@ def memberGetter (symbol key record : String) (ty : Ty) (member : Member) : List
     | .host (.slice (.record n)) => ("self::alloc::vec::Vec<<BoundHost as Host>::" ++ associated n ++ ">", "field.as_slice()")
     | .host (.record n) => ("<BoundHost as Host>::" ++ associated n, "field")
     | .boolean => match member.variant with
-      | some (_, v) => (tagType key, "matches!(field, " ++ tagType key ++ "::" ++ (v.splitOn "::").getLast! ++ ")")
+      | some v => (tagType key, "matches!(field, " ++ tagType key ++ "::" ++ v.name ++ ")")
       | none => ("bool", "*field")
     | _ => ("u64", "*field")
   let mut lines := [attr "_offset", "static OFFSET_" ++ key.toUpper ++ ": usize = core::mem::offset_of!(" ++ recordTy ++ ", " ++ member.path ++ ");"]
-  if let some (width, v) := member.variant then
-    let tag := tagType key ++ "::" ++ (v.splitOn "::").getLast!
+  if let some v := member.variant then
+    let width := v.rep.spelling
+    let tag := tagType key ++ "::" ++ v.name
     lines := lines ++ ["const _: " ++ width ++ " = " ++ tag ++ " as " ++ width ++ ";", attr "_tag",
       "static TAG_" ++ key.toUpper ++ ": " ++ width ++ " = unsafe { core::mem::transmute::<" ++ tagType key ++ ", " ++ width ++ ">(" ++ tag ++ ") };"]
   return lines ++ ["#[inline]", "fn member_" ++ key ++ "(record: &" ++ recordTy ++ ") -> " ++ rawType ty ++ " {",

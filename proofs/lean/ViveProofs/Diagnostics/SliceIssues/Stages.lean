@@ -56,7 +56,7 @@ inductive Rejected (p : Program) (scope : ProcedureScope) (msg : String) : Prop
       (edits : editTargets p.records scope n stem p.procs = .ok (targets,workers))
       (bindings : p.bindings.flatMapM (target scope) = .ok bs)
       (stop : Rewrite p scope ids targets n
-        {nestedSplits := publicPairs ++ pairs_.nestedSplits,ranges := publicPairs ++ pairs_.ranges} bs i msg)
+        (pairs_.includePublic publicPairs) (Std.HashSet.ofList bs) i msg)
 
 abbrev signatures (hs : List Proc) (es : List SliceInterface) := hs ++ es.map (·.source)
 

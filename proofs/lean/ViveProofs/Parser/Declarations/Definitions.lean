@@ -15,11 +15,11 @@ local infixr:60 " ⋅ " => Rule.seq
 
 inductive ProviderArgs (s : Cursor) : Array Token → Cursor → Prop
   | absent (no : (token s).text ≠ "[") : ProviderArgs s #[] s
-  | provided (op : (token s).text = "[") (body : Separated Name (advance s) xs.toList u)
+  | provided (op : (token s).text = "[") (body : Separated LocatedName (advance s) xs.toList u)
       (cl : (token u).text = "]") : ProviderArgs s xs (advance u)
 
 inductive Definition (forms : BodyRules) (f : FunctionDecl) (s : Cursor) : FunctionDecl → Cursor → Prop
-  | provider (eq : (token s).text = "=") (target : Name (advance s) n u)
+  | provider (eq : (token s).text = "=") (target : LocatedName (advance s) n u)
       (roles : ProviderArgs u args t) (semi : (token t).text = ";") :
       Definition forms f s {f with body := .provider n args} (advance t)
   | terminator (semi : (token s).text = ";") : Definition forms f s f (advance s)
@@ -39,7 +39,7 @@ theorem providerArgs_iff : Reads providerArgs s args t ↔ ProviderArgs s args t
     | provided op body cl => exact .inr ⟨op,_,_,body,cl,rfl,rfl⟩
 
 theorem definition_iff : Reads (definition f) s out t ↔ Definition parserBodies f s out t := by
-  simp [definition,providerArgs_iff,name_iff,-reads_identifier,and_assoc,exists_and_left]
+  simp [definition,providerArgs_iff,locatedName_iff,-reads_identifier,and_assoc,exists_and_left]
   constructor
   · rintro (⟨no,(⟨nonempty,xs,u,body,rfl,rfl⟩ | ⟨semi,rfl,rfl⟩)⟩ | ⟨eq,n,u,target,args,v,roles,semi,rfl,rfl⟩)
     · exact .statements no nonempty body

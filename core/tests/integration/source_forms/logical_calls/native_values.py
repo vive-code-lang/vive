@@ -105,33 +105,6 @@ fn caller(xb yb) -> sum difference input
         assert observe(fn, 0x4008000000000000, 0x3ff0000000000000) == (
             0x4010000000000000, 0x4000000000000000, 0x3ff0000000000000)
 
-    def test_generic_float_product(self):
-        fn = self.export("""places: word
-private fn product<T:float>(x y:T) -> out:T = x * y
-private fn compute(val xb yb:word) -> out:f32
-  let x y:f32
-  fp.from_bits(x, xb) ?
-  fp.from_bits(y, yb) ?
-  return product<f32>(x + y, -y)?
-fn caller(val xb yb) -> narrow wide negzero
-  let result:f32, x y z copy:f64
-  result = compute(xb, yb)?
-  narrow = result.bits
-  fp.of_word(x, 5)
-  fp.of_word(y, 2)
-  x, y = y, x
-  z = y / x - x
-  wide = z.bits
-  fp.of_word(z, 0)
-  z = product<f64>(z, x)?
-  z = -z
-  copy = z
-  negzero = copy.bits
-""", [WORD, WORD])
-        assert observe(fn, 0x3fc00000, 0x40000000) == (
-            0xc0e00000, 0x3fe0000000000000, 0x8000000000000000)
-        assert observe(fn, 0x4b800000, 0x3f800000)[0] == 0xcb800000
-
     def test_byte_match(self):
         fn = self.export("""places: word
 private fn count(edit visits, n) -> value

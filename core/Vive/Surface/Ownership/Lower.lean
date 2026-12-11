@@ -53,13 +53,15 @@ private partial def clean (s : Site) (ty : Ty) (place outer : String) : Emit Uni
         dispose arm.fields
 
 private def track (s : Site) (ty : Ty) (home : String) (policy : Option FailurePolicy := none) : Emit Unit := do
-  if (← read).types.isPending ty then return
-  let outer ← ownerRefusal
+  if (← read).types.isPending ty then
+    modify fun b => {b with owners := {home, trap := none} :: b.owners}
+    return
+  let outer ← ownerRefusal s
   let cleanup ← fresh; let ready ← fresh
   jump s ready; mark s cleanup
   clean s ty home outer
   mark s ready
-  let owner := {home, trap := cleanup, onError := policy.map (ty,·)}
+  let owner := {home, trap := some cleanup, onError := policy.map (ty,·)}
   modify fun b => {b with owners := owner :: b.owners}
 
 private def bindOwner (n : Token) (ty : Ty) (home : String) (policy : Option FailurePolicy := none) : Emit Unit := do

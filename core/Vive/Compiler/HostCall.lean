@@ -106,15 +106,19 @@ namespace HostCall
 
 /-- Like the external C wrapper, publish vacant slots only on success,
     including slots that an internal caller can also read on refusal. -/
-def prepare (p : Checked) (root : String) (inputs : List String) : Result HostCall := do
+def prepareWith (p : Checked) (root : String) (inputs : List α)
+    (read : Slot → α → Result Argument) : Result HostCall := do
   let d := (← p.entry root).decl
   let outputs ← d.hostSuccessResults
   unless outputs.all (fun (s,_) => s.ty.hostResultCarrier.intDomain?.isSome) do
     throw "use an external oracle for this result ABI"
   let live := d.args.filter (·.live)
   unless live.length == inputs.length do throw (inputArityError root (live.map (·.name)) inputs.length)
-  let args ← (live.zip inputs).mapM fun (s,text) => Argument.prepare s text
+  let args ← (live.zip inputs).mapM fun (s,value) => read s value
   return ⟨args,outputs.toArray.map fun (s,_) => (s.name,s.ty.hostResultCarrier.intDomain?.get!.rep)⟩
+
+def prepare (p : Checked) (root : String) (inputs : List String) : Result HostCall :=
+  prepareWith p root inputs Argument.prepare
 
 /-- The output pointers are observable on both exits. On refusal the caller
     expects to find the sentinel it wrote before the call. -/
@@ -143,14 +147,20 @@ def integers (abi : HostCall) (ok : Bool) (values : Array UInt64) : Array Int :=
     let value := rep.decode raw
     if !ok && value == rep.decode 0xffffffffffffffff then sentinel else value
 
+def mutableRegions (arguments : List Argument) (regions : Array ByteArray) : Array (Array Nat) :=
+  ((arguments.filterMap (·.byteRegion)).zip regions.toList).filterMap (fun (writable,data) =>
+    if writable then some (data.data.map UInt8.toNat) else none) |>.toArray
+
+def initialRegions (arguments : List Argument) : Array (Array Nat) :=
+  (arguments.filterMap fun a => match a.input with
+    | .mutbytes data => some (data.data.map UInt8.toNat) | _ => none).toArray
+
 def observe (abi : HostCall) (result : RunReport × Array ByteArray) : Result Observation := do
   let (report,regions) := result
   if let some fault := report.fault then throw fault
   let words := if report.ok then abi.integers true (report.outputs.toArray.map Prod.snd)
     else Array.replicate abi.outputs.size sentinel
-  let mutableBytes := ((abi.arguments.filterMap (·.byteRegion)).zip regions.toList).filterMap
-    fun (writable,data) => if writable then some (data.data.map UInt8.toNat) else none
-  return ⟨report.ok,words,mutableBytes.toArray⟩
+  return ⟨report.ok,words,mutableRegions abi.arguments regions⟩
 
 def observeReference (abi : HostCall) (p : Checked) (root : String) (fuel := 100000)
     (policy : RunPolicy := {}) : Result Observation := do
@@ -160,9 +170,7 @@ def reference (abi : HostCall) (p : Checked) (root : String) (fuel := 100000) : 
   toJson <$> abi.observeReference p root fuel
 
 def refused (abi : HostCall) : Json :=
-  let regions := abi.arguments.filterMap fun a => match a.input with
-    | .mutbytes data => some (data.data.map UInt8.toNat) | _ => none
-  toJson (Observation.mk false (Array.replicate abi.outputs.size sentinel) regions.toArray)
+  toJson (Observation.mk false (Array.replicate abi.outputs.size sentinel) (initialRegions abi.arguments))
 
 end HostCall
 end Vive.Compiler

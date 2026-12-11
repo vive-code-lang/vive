@@ -46,6 +46,7 @@ theorem checkWorker_view :
 theorem roots_view : taskRoots (taskModule m) = taskRoots m := by
   unfold taskRoots taskModule
   simp only [←Array.forIn_toList,Array.toList_map,List.forIn_map]
+  simp only [taskView,bodyView]
   with_unfolding_all rfl
 
 open WorkerGraph

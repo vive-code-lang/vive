@@ -6,12 +6,16 @@ import Vive.Surface.Syntax.Tree
     the independent source reader. -/
 namespace Vive.Surface.Frame
 
-def packedWords (values : Array Nat) (width := 8) : String := Id.run do
+private def packedWords (values : Array Nat) (width : Nat) : String := Id.run do
   let mut out := "\""
   for n in values do
     for i in [:width] do
       out := Core.ByteLiterals.appendHexByte (out ++ "\\x") (n >>> (8*i)).toUInt8
   return out.push '"'
+
+/-- Select the smallest native load that represents the final offset. -/
+def BytePool.layoutFor (limit : Nat) : Core.ByteLayout :=
+  if limit < 2^8 then .u8 else if limit < 2^16 then .u16le else if limit < 2^32 then .u32le else .u64le
 
 private def bytePool (rows : Array Source.Line) (cell : Source.Line → Except String String) :
     Except String BytePool := do
@@ -21,9 +25,7 @@ private def bytePool (rows : Array Source.Line) (cell : Source.Line → Except S
     let bytes ← cell rows[i]!
     hex := hex ++ bytes
     offsets := offsets.push (hex.utf8ByteSize / 2)
-  let stop := offsets.back!
-  let layout : Core.ByteLayout :=
-    if stop < 2^8 then .u8 else if stop < 2^16 then .u16le else if stop < 2^32 then .u32le else .u64le
+  let layout := BytePool.layoutFor offsets.back!
   return ⟨rows.size-1,layout,packedWords offsets layout.bytes,CodeColumns.byteToken hex⟩
 
 /-- The first row is the schema. Source and archived rows supply the same hex
@@ -82,6 +84,11 @@ def TableRead.valueType (item : TableRead) : String :=
   | .floating p => p.spelling
   | .word | .rows _ => "word"
 
+/-- An indexed byte column lends an immutable view of the selected row. -/
+@[inline] def readsByteColumn {m} [Monad m] (lookup : Expr → m (Option TableRead)) (e : Expr) : m Bool := do
+  let .index base .. := e | return false
+  return (← lookup base).any fun item => item.kind matches .bytes _
+
 /-- Qualifiers select exactly one vocabulary. Keep that spelling in the
     column cache even when two owners produce the same underscored name. -/
 def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
@@ -103,14 +110,32 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
   let some kind ← group.columnKind? target.text | throw s!"unknown column '{field}' in code family '{root.text}'"
   return some {target,kind,cache? := some key}
 
-def CodeGroup.spellings (g : CodeGroup) : Array Nat × BytePool := Id.run do
+/-- Uniformly spaced tags need no key table. Otherwise search the
+    sorted words at the same stride as their spelling offsets. -/
+inductive NameIndex where
+  | range (first step : Nat)
+  | sorted (keys : String)
+
+def NameIndex.regular (rows : Array (String × Nat)) (first step : Nat) : Bool :=
+  go rows.size
+where
+  go : Nat → Bool
+    | 0 => true
+    | i+1 => rows[i]!.2 == first + i * step && go i
+
+def CodeGroup.spellings (g : CodeGroup) : NameIndex × BytePool := Id.run do
   let sorted := g.members.qsort (·.2 < ·.2)
   let mut labels := ""
   let mut offsets := #[0]
   for (name,_) in sorted do
     labels := labels ++ name
     offsets := offsets.push labels.utf8ByteSize
-  let table := packedWords offsets
-  return (sorted.map Prod.snd,⟨sorted.size,.u64le,table,"\"" ++ labels ++ "\""⟩)
+  let first := sorted[0]!.2
+  let step := sorted[1]?.elim 1 (fun item => item.2 - first)
+  let regular := NameIndex.regular sorted first step
+  let layout := if regular then BytePool.layoutFor offsets.back! else .u64le
+  let index := if regular then NameIndex.range first step else .sorted (packedWords (sorted.map Prod.snd) layout.bytes)
+  let table := packedWords offsets layout.bytes
+  return (index,⟨sorted.size,layout,table,"\"" ++ labels ++ "\""⟩)
 
 end Vive.Surface.Frame

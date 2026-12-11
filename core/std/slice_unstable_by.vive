@@ -109,9 +109,9 @@ private fn extreme<P,T> edit data:slice<T> edit policy val n wanted -> position
   while i < n
     slice.get candidate data i ?
     slice.get current data best else release_candidate
-    invoke compare_by policy candidate current compared else release_both
+    compare_by policy candidate current compared else release_both
     drop current, candidate
-    invoke order_code compared tag ?
+    order_code compared tag ?
     select.eq best tag wanted i best
     drop(tag)
     i +%= 1

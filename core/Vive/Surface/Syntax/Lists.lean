@@ -6,11 +6,16 @@ namespace Vive.Surface
 
 open scoped Pass.Recursion
 
+/-- A nonempty list. A comma commits the parser to one more item. -/
+@[specialize] def Parser.commaList (item : Parse α) : Parse (Array α) := do
+  let mut xs := #[← item]
+  while ← accept "," do xs := xs.push (← item)
+  return xs
+
 def Parser.patternPayloads : Parse (Array Token) := do
   unless ← accept "(" do return #[]
   if (← peek).text == ")" then syntaxError (← peek) "nullary patterns use the bare alternative name, without parentheses"
-  let mut names := #[← identifier]
-  while ← accept "," do names := names.push (← identifier)
+  let names ← Parser.commaList identifier
   expect ")"
   return names
 
@@ -77,17 +82,14 @@ open Lean.Order in
 
 @[inline] def Parser.arguments (read : Parse α) : Parse (Array α) := do
   if ← accept ")" then return #[]
-  let mut args := #[]
-  repeat
-    args := args.push (← read)
-    unless ← accept "," do break
+  let args ← Parser.commaList read
   expect ")"
   return args
 
 open Lean.Order in
 @[partial_fixpoint_monotone] theorem Parser.arguments_mono {γ : Type} [PartialOrder γ]
     (read : γ → Parse Expr) (hf : monotone read) : monotone (fun k => Parser.arguments (read k)) := by
-  unfold Parser.arguments
+  unfold Parser.arguments Parser.commaList
   repeat' first | assumption | apply monotone_const | monotonicity
 
 namespace Parser
@@ -95,18 +97,9 @@ namespace Parser
 def duplicate (t : Token) (what : String) : Parse α :=
   parseError t "S_DUPLICATE" what
 
-/-- A nonempty list. A comma commits the parser to one more item. -/
-@[specialize] def commaList (item : Parse α) : Parse (Array α) := do
-  let mut xs := #[← item]
-  while ← accept "," do xs := xs.push (← item)
-  return xs
-
 @[specialize] def parens (item : Parse α) : Parse (Array α) := do
   expect "("
-  if ← accept ")" then return #[]
-  let xs ← commaList item
-  expect ")"
-  return xs
+  arguments item
 
 def namesInParens := parens identifier
 

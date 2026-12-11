@@ -95,7 +95,9 @@ private def check (all : List (Member p texts)) (f : Member p texts) (plan : Acc
     match src : WordProducts.followedBy? f.proc op dst x y next with
     | none => .error "missing product pair"
     | some p => if h : Produces f.worker x y p t then .ok ⟨.product src h⟩ else .error "different product bindings"
-  | ins,b =>
+  | ins,b => localRule ins b
+where
+  localRule (ins : Instr) (b : Block) : Result (PLift (Rule root all f pc loc ins b)) :=
     if let some h := checkPrimitive false f plan pc loc ins b then .ok ⟨.primitive plan h.down⟩
     else if let some h := Iteration.check? f pc loc ins b then .ok ⟨.iteration h.down⟩
     else if let some h := cached all f plan pc loc ins b then .ok h

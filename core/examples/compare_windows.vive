@@ -7,7 +7,7 @@ fn same_windows<T> rows:T[] first second count =>
   return slice_equal(rows[first,count], rows[second,count])?
 
 fn demo() =>
-  let rows:Key[3] = [Key(7 5), Key(7 9), Key(7 9)]
+  rows := [Key(7 5), Key(7 9), Key(7 9)]
   guard slice_is_sorted(edit rows[..])?
   guard !same_windows(rows[..], 0, 1, 2)?
   return same_windows(rows[..], 1, 2, 1)?

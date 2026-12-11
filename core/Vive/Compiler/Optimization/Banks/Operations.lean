@@ -55,10 +55,10 @@ theorem keys_size (h : keys a₁ = keys a₂) : a₁.size = a₂.size := by
   simpa using congrArg List.length h
 
 @[simp] theorem push_width : (afterSave s ls i v).size = ls.size := by
-  simp [afterSave,physical]
+  simp [afterSave]
 
 @[simp] theorem pop_width : (restored s ls d i v).size = ls.size := by
-  simp [restored,System.putWord,physical]
+  simp [restored,System.putWord]
 
 theorem pop_keys : keys (physical s ls).toArray = keys ls := by
   simp only [keys,Array.toArray_toList]
