@@ -90,7 +90,7 @@ private def takeDuty (c : Walk) (s : Site) (live : List Duty) (identity : DutyId
     if let some d := details then
       liftM <| (failAt c.path s "S_RESOURCE" message : Except String Unit).mapError (Operations.Diagnostics.withDetails · d)
     else problem c s message
-  return live.filter (fun d => d.identity != atName.identity)
+  return live.erase atName
 
 private def takeNamed (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) : Check (List Duty) := do
   let .name t := e | problem c e.site "move requires a named owner"
@@ -106,8 +106,8 @@ private def ownerActual (c : Walk) (ls : Locals) (live : List Duty)
   let some binding := localAt? c ls name | problem c actual.site "owner is unavailable or already consumed"
   let id : DutyId := .inl binding.token.toSite.key
   let some duty := live.find? (·.identity == id) | problem c actual.site "owner is unavailable or already consumed"
-  if duty.retained && mode != .view then
-    if c.fn.params.any (fun p => p.mode == .view && p.name.toSite.key == binding.token.toSite.key) then
+  if let .borrowed access := duty.custody then
+    if access == .view && mode != .view then
       problem c actual.site "a view resource cannot be passed for edit or take"
     if mode == .take then problem c actual.site "a retained input cannot be consumed"
   return id
@@ -143,11 +143,18 @@ private def transfer (c : Walk) (ls : Locals) (live : List Duty) (types : Array 
       after ← takeDuty c site after d.identity target
   return after
 
-private def propagateExit (c : Walk) (s : Site) (live : List Duty) : Check Unit := do
+/-- Propagation and explicit Err returns settle the same marked owners.
+    Partition in stack order, keeping borrowed inputs on both exits. -/
+private def checkExit (c : Walk) (s : Site) (live : List Duty) (failure : Bool)
+    (message : String) : Check Unit := do
   if sameState live c.expected then return
-  unless sameState (live.filter (·.retained)) c.expected && live.all (fun d => d.retained || d.policy.isSome) do
-    problem c s "propagation can abandon a live owner; finalize explicitly first"
-  modify fun p => {p with failures := p.failures.insert s.key ⟨cleanupOrder live⟩}
+  let (retained,owed) := live.partition (·.retained)
+  unless failure && sameState retained c.expected && owed.all (·.policy.isSome) do
+    problem c s message
+  modify fun p => {p with failures := p.failures.insert s.key ⟨owed.toArray⟩}
+
+private def propagateExit (c : Walk) (s : Site) (live : List Duty) : Check Unit :=
+  checkExit c s live true "propagation can abandon a live owner; finalize explicitly first"
 
 private def remember (c : Walk) (s : Site) (live : List Duty) (result : Ty) (helper : Bool) : Check Unit := do
   if c.selected && ((live.foldl (fun n d => n + c.types.ownerCount d.ty) 0 + c.types.ownerCount result > 1) || helper) then
@@ -276,7 +283,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       let temporary : Option OperandTemp := do
         operandTemp? c t i (← formals[i]?) (← modes[i]?) a
       if let some temp := temporary then
-        after := {source := a.site.token temp.ty.spelling, ty := temp.ty, operand := some temp.identity} :: after
+        after := {source := a.site.token temp.ty.spelling, ty := temp.ty, custody := .temporary temp.identity} :: after
       operands := operands.push temporary
     if operands.any Option.isSome then
       modify fun p => {p with operands := p.operands.insert t.toSite.key operands}
@@ -313,7 +320,7 @@ private def join (c : Walk) (s : Site) (flows : Array (Option (List Duty))) : Ch
 private def extend (c : Walk) (ls : Locals) (live : List Duty) (n : Token) (ty : Ty)
     (policy : Option FailurePolicy := none) : Locals × List Duty := Id.run do
   let vars := declareLocal c ls n ty
-  return (vars, if c.types.isLinear ty then {source := n, ty, policy} :: live else live)
+  return (vars, if c.types.isLinear ty then {source := n, ty, custody := .owned policy} :: live else live)
 
 /-- An underscore discards a copyable pattern field. In an ordinary
     declaration it is a local name with the same duties as any other. -/
@@ -338,15 +345,6 @@ private def applyBinding (c : Walk) (ls : Locals) (live : List Duty) (n : Token)
       after ← takeNamed c ls after e
   return extend c ls after n ty
 
-private def failReturn (c : Walk) (s : Site) (e : Expr) (live : List Duty) : Check Unit := do
-  if sameState live c.expected then return
-  if let .call t _ := e then
-    if t.tagName == "Err" && sameState (live.filter (·.retained)) c.expected &&
-        live.all (fun d => d.retained || d.policy.isSome) then
-      modify fun p => {p with failures := p.failures.insert s.key ⟨cleanupOrder live⟩}
-      return
-  problem c s "ordinary return must consume the live owner and retain exactly the borrowed inputs"
-
 private def returned (c : Walk) (ls : Locals) (s : Site) (e : Expr) (live : List Duty) : Check Unit := do
   let mut flow ← eval c ls live e
   if c.types.isLinear c.result then
@@ -361,7 +359,8 @@ private def returned (c : Walk) (ls : Locals) (s : Site) (e : Expr) (live : List
       problem c s "return from a resident arm requires an independent result"
     let returnSite := ResidentReturnSite.mk loan c.result
     modify fun p => {p with residentReturns := p.residentReturns.insert s.key returnSite}
-  failReturn c s e flow
+  let failure := match e with | .call tag _ => tag.tagName == "Err" | _ => false
+  checkExit c s flow failure "ordinary return must consume the live owner and retain exactly the borrowed inputs"
 
 private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : Array Stmt) :
     Check (Option (List Duty)) := do
@@ -508,7 +507,8 @@ private def analyzeFunction (c : Walk) (sig : FunctionType) (statements : Array 
     let ty := named.2
     ls := declareLocal c ls p.name ty
     if c.types.isLinear ty then
-      initial := {source := p.name, ty, retained := p.mode != .take} :: initial
+      let custody := if p.mode == .take then Custody.owned none else .borrowed p.mode
+      initial := {source := p.name, ty, custody} :: initial
   let mut anchors := {}
   if let some checked := c.checked then
     for input in c.types.residentInputs.getD checked.decl.name.text #[] do

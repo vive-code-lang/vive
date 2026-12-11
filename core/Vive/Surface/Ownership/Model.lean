@@ -35,22 +35,34 @@ abbrev OperandTemps := SiteMap (Array (Option OperandTemp))
 
 abbrev DutyId := Sum (Nat × Nat) OperandId
 
+/-- Borrowed inputs keep their declared access. Only an owned binding
+    can carry a failure policy. A produced operand belongs to one call. -/
+inductive Custody where
+  | borrowed (mode : ParamMode)
+  | owned (policy : Option FailurePolicy)
+  | temporary (id : OperandId)
+  deriving Inhabited, Repr, BEq
+
 structure Duty where
   source : Token
   ty : Ty
-  retained : Bool := false
-  policy : Option FailurePolicy := none
-  operand : Option OperandId := none
+  custody : Custody
   deriving Inhabited, Repr
 
 def Duty.identity (d : Duty) : DutyId :=
-  match d.operand with
-  | some id => .inr id
-  | none => .inl d.source.toSite.key
+  match d.custody with
+  | .temporary id => .inr id
+  | _ => .inl d.source.toSite.key
+
+def Duty.retained (d : Duty) := d.custody matches .borrowed _
+
+def Duty.policy (d : Duty) : Option FailurePolicy :=
+  match d.custody with
+  | .owned policy => policy
+  | _ => none
 
 instance : BEq Duty where
-  beq a b := a.identity == b.identity && a.ty == b.ty &&
-    a.retained == b.retained && a.policy == b.policy
+  beq a b := a.identity == b.identity && a.ty == b.ty && a.custody == b.custody
 
 structure FailureExit where
   -- The innermost terminal runs first. A retained parameter must survive a trap.
@@ -70,9 +82,5 @@ structure FunctionPlan where
 abbrev Plans := Std.HashMap String FunctionPlan
 
 def sameState (a b : List Duty) := a == b
-
-/-- This rule explicitly distinguishes open obligations from retained inputs. -/
-def cleanupOrder (live : List Duty) : Array Duty :=
-  (live.filter fun o => !o.retained).toArray
 
 end Vive.Surface.Ownership
