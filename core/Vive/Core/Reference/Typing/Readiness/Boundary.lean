@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Typing.Host
 import Vive.Core.Reference.FrameOccupancy.Ready
+import Vive.Core.IR.Object.Proof
 
 /-! Operand shapes for host products, typed object views and
     destination tickets follow from their declaration judgments. -/

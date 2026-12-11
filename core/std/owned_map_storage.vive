@@ -73,7 +73,7 @@ fn reserve<K,V> edit map, additional
     need = cells.len + additional
     cap = mask +% 1
     hm_buckets .. ?
-    invoke hm_rehash .. cap ?
+    hm_rehash .. cap ?
 
 fn shrink_to<K,V> edit map, minimum
   with edit map as ..
@@ -83,7 +83,7 @@ fn shrink_to<K,V> edit map, minimum
       need = max(live, minimum)
       cap = 0
       hm_buckets .. ?
-      invoke hm_rehash .. cap ?
+      hm_rehash .. cap ?
 
 fn shrink_to_fit<K,V> edit map
   invoke shrink_to map 0 ?
@@ -111,7 +111,7 @@ fn map_merge<P,K,V> edit map take key value ! key value
   with edit map as ..
     if try hm_probe(..)
       old = &bucket.value
-      invoke map_merge_values<P,V> old value ?
+      map_merge_values<P,V> old value ?
       drop old, bucket
       slots.exchange_field cells pos value value ?
       drop value, key
@@ -127,7 +127,7 @@ bind map_merge_values<ReplaceValue,_> replace_value
 namespace map for HashMap
 
 fn put<K,V> edit map take key value ! key value
-  invoke map_merge<ReplaceValue,K,V> map key value ?
+  map_merge<ReplaceValue,K,V> .. ?
 
 fn insert<K,V> edit map take key value -> inserted ! key value
   with edit map as ..

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Protocol.Resolve
-import ViveProofs.CoreSyntax.View.Resolve
-import ViveProofs.CoreSyntax.SystemOp.Dispatch
+import ViveProofs.CoreSyntax.Protocol.Dispatch
+import ViveProofs.CoreSyntax.View.Dispatch
+import ViveProofs.CoreSyntax.SystemOp.Scope
 import ViveProofs.CoreSyntax.StorageOp.Direct
 
 /-! The qualified import and bank routes are interpreted in

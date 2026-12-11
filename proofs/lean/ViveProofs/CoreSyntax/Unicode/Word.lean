@@ -27,6 +27,18 @@ inductive Word : Mode → List Char → List Char → List Char → Prop where
   | char (data : ¬Ends m c) (rest : Word (advance m c) cs taken after) :
       Word m (c :: cs) (c :: taken) after
 
+/-- A plain prefix ends before the first unquoted space. -/
+theorem Word.stops (pre : List Char) (plain : ∀ c ∈ pre, advance {} c = {})
+    (w : Word {} source (pre ++ ' ' :: rest) tail) : False := by
+  induction pre generalizing source with
+  | nil =>
+    cases w with | char data _ => exact data (by decide)
+  | cons c cs ih =>
+    cases w with
+    | char _ tail =>
+      rw [plain c (.head _)] at tail
+      exact ih (List.forall_mem_cons.mp plain).2 tail
+
 theorem Word.exists (source : List Char) (m : Mode) : ∃ word rest, Word m source word rest := by
   induction source generalizing m with
   | nil => exact ⟨_,_,.eof⟩

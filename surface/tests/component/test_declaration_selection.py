@@ -4,6 +4,8 @@ from copy import deepcopy
 import io
 import json
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -80,6 +82,23 @@ class DeclarationSelection(unittest.TestCase):
             code, out, err = self.invoke(['core-api', source, '--within', '--select', 'helper'])
             self.assertEqual((code, err), (0, ''))
             self.assertEqual([p['name'] for p in json.loads(out)['procedures']], ['helper'])
+
+    def test_library_queries_resolve_against_the_callers_project(self):
+        with tempfile.TemporaryDirectory() as project, patch.dict('os.environ', LAKE=''):
+            def query(name, entry):
+                data = subprocess.check_output([ROOT/'vive', 'core-api', name, '--select', entry], cwd=project)
+                self.assertEqual([p['name'] for p in json.loads(data)['procedures']], [entry])
+
+            query('std.search', 'lower')
+            query('std/search.vive', 'lower_bound')
+            missing = subprocess.run([ROOT/'vive', 'core-api', './std/search.vive'],
+                                     cwd=project, capture_output=True)
+            self.assertNotEqual(missing.returncode, 0)
+            local = Path(project)/'std/search.vive'
+            local.parent.mkdir()
+            local.write_text('fn mine() -> n:word = 1\n')
+            query('std.search', 'mine')
+            query('std/search.vive', 'mine')
 
     def test_selection_requires_core_api(self):
         with patch('surface.tools.core_interface.query') as query:

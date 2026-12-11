@@ -28,6 +28,7 @@ def WindowRead.prepared (x : WindowRead) (edit : Option Surface.Site) : Read Win
   return {x with parent := .name (x.parent.site.token src), receiver := pure ⟨src,[]⟩}
 
 def WindowRead.cutSource (x : WindowRead) (edit : Bool) (target : Option String := none) : Read WindowRead := do
+  if (← heldDescriptor? x.parent).isSome then return ← x.prepared none
   unless clipped x.parent do return x
   let writable := edit || (target.bind (← read).calls.storageType?).any Core.Ty.isExclusiveView
   x.prepared (if writable then some x.parent.site else none)

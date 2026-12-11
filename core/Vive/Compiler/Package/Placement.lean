@@ -2,6 +2,7 @@
 import Vive.Compiler.Package.Workers
 import Vive.Core.TableCheck
 import Vive.Core.TableDomain
+import Vive.Core.DeferredIndex
 import Vive.Core.Check.Admission
 import Vive.Compiler.Package.Plan
 import Vive.Core.Native.HostABI.State
@@ -282,7 +283,7 @@ def Workers.rowImages (w : Workers) (enabled : Bool) (deps : CheckedProc → Lis
   let find : TableDomain.Lookup w.graph := fun n => ⟨w.byName[n]?, (w.byName_eq n).symm⟩
   -- A nested initializer validates even the ordinals its caller never reads.
   -- Compute reachability once, only if a candidate has a callee.
-  let tables := Thunk.mk fun _ => Dependencies.flags.analyze w.graph.procs fun q =>
+  let tables := deferredIndex fun _ => Dependencies.flags.analyze w.graph.procs fun q =>
     ⟨q.decl.name,deps q,if q.decl.tabulate.isSome then 1 else 0⟩
   let nested := fun q => (deps q).any fun n => tables.get.getD n 1 != 0
   if enabled then .ofList (w.graph.procs.filterMap (rowSource? w.graph find nested)) else {}

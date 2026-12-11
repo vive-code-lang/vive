@@ -23,7 +23,8 @@ theorem strict_of_untyped (h : valueTokens path text places = .ok ts) (untyped :
 private theorem raw : readGraphUnit path text file = .ok (m,none) ↔
     ¬explicitModule text ∧ ∃ ts t, lex path text 1 = .ok ts ∧ ¬typedHeads ts ∧
       ModuleForm parserBodies path .source (start path ts) m t := by
-  unfold readGraphUnit
+  unfold readGraphUnit Vive.Surface.readModuleFile
+  simp only [show (Vive.Surface.ModuleRole.source == .source) = true from rfl,Bool.true_or,Bool.true_and,↓reduceIte]
   by_cases ex : explicitModule text
   · simp [ex,except_bind_ok,pure,Except.pure]
   simp only [if_neg ex,except_bind_ok,pure,Except.pure,Except.ok.injEq,Prod.mk.injEq]

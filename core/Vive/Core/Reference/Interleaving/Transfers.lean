@@ -161,17 +161,6 @@ theorem Finished.transfer (done : Finished p q args slots ok) (incoming : k ∈ 
   exact ⟨row,actual,out,Cell.same (actual.slot j.val) here (ret.1 out).2.2,here,
     fun i atSlot => congrArg Fin.val (only i atSlot)⟩
 
-private theorem restored {positions : List Nat} {i j : Nat} {caller returned : Slots} (unique : positions.Nodup)
-    (formal : positions[j]? = some i) (inside : i < caller.size) :
-    (restoreArgs caller positions returned)[i]? = some returned[j]! := by
-  obtain ⟨valid,atIndex⟩ := List.getElem?_eq_some_iff.mp formal
-  have layout : positions = positions.take j ++ i :: positions.drop (j+1) := by
-    conv => lhs; rw [← List.take_append_drop j positions,List.drop_eq_getElem_cons valid,atIndex]
-  rw [layout] at unique ⊢
-  have last := (List.pairwise_append.mp unique).2.1
-  have alone : i ∉ positions.drop (j+1) := (List.nodup_cons.mp last).1
-  rw [Range.restore_last_actual _ _ _ _ _ inside alone,List.length_take_of_le (Nat.le_of_lt valid)]
-
 /-- Join publishes exactly the left or right formal at each captured place.
     The suspended caller retains every other slot, including its loans. -/
 theorem placement (a : Scheduler.Activation) (site : Parallel.Site) (l r : Bool)
@@ -194,11 +183,11 @@ theorem placement (a : Scheduler.Activation) (site : Parallel.Site) (l r : Bool)
       Range.restore_unpassed _ _ _ _ ml,CallCustody.saved_slot,if_neg other,true_and]
   · intro j atSlot
     have mr : i ∉ site.right.slots := fun h => apart i (List.mem_of_getElem? atSlot) i h rfl
-    rw [CallInventory.value_eq_join,Range.restore_unpassed _ _ _ _ mr,restored left atSlot]
+    rw [CallInventory.value_eq_join,Range.restore_unpassed _ _ _ _ mr,Range.restore_unique left atSlot]
     · rfl
     · simpa only [moveArgs_size] using inside
   · intro j atSlot
-    rw [CallInventory.value_eq_join,restored right atSlot]
+    rw [CallInventory.value_eq_join,Range.restore_unique right atSlot]
     · rfl
     · simpa only [restoreArgs_size,moveArgs_size] using inside
 

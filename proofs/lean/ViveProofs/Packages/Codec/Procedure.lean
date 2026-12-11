@@ -11,6 +11,15 @@ variant_codec CastEvaluation
 variant_codec ExpressionPolicy
 variant_codec AmbientOp
 
+/-- Every physical source declaration keeps its address and extent in the archive. -/
+theorem region_source (address extent : String) :
+    toJson (RegionOp.ofFields address extent) = Lean.Json.mkObj [("address",toJson address),("extent",toJson extent)] := by
+  let op := RegionOp.ofFields address extent
+  change (let (a,b) := op.fields
+          if (op matches .lend ..) && !(RegionOp.ofFields a b matches .lend ..) then toJson (a,b)
+          else Lean.Json.mkObj [("address",toJson a),("extent",toJson b)]) = _
+  simp [op, RegionOp.fields_ofFields]
+
 instance : Roundtrip RegionOp where
   restored op := by
     cases op

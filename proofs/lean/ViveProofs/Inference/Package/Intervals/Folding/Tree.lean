@@ -33,7 +33,7 @@ mutual
       return none
     | .call _ args =>
       let values ← args.mapM (term g)
-      if let some (.convert _) := g.target e.site.key then
+      if let some .convert := g.target e.site.key then
         return ← store g e (values[0]?.join) true
       return none
     | .field r _ | .propagate _ r | .awaitTask _ r => discard <| term g r; return none

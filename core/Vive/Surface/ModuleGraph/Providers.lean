@@ -3,14 +3,15 @@ import Vive.Surface.ModuleGraph
 
 namespace Vive.Surface.ModuleGraph
 
-private def providerName? : String → Option String
-  | "std.bytes" => some "byte_order"
-  | "std.utf8" => some "utf8"
-  | "std.search" => some "search"
-  | "std.vector" => some "vector_transfer"
-  | "std.deque" => some "deque_into_iter"
-  | "std.hashmap" => some "owned_hash_map"
-  | "std.hashset" => some "owned_hash_set"
+/-- The Core source that implements a bundled value module. -/
+def providerFile? : String → Option String
+  | "std.bytes" => some "byte_order.vive"
+  | "std.utf8" => some "utf8.vive"
+  | "std.search" => some "search.vive"
+  | "std.vector" => some "vector_transfer.vive"
+  | "std.deque" => some "deque_into_iter.vive"
+  | "std.hashmap" => some "owned_hash_map.vive"
+  | "std.hashset" => some "owned_hash_set.vive"
   | _ => none
 
 /-- Only a value module supplied by the installation selects a provider.
@@ -18,9 +19,9 @@ private def providerName? : String → Option String
 def Libraries.providers (lib : Libraries) (graph : ModuleGraph) : List System.FilePath :=
   graph.modules.toList.filterMap fun unit => do
     let name := unit.parsed.name.text
-    let provider ← providerName? name
+    let provider ← providerFile? name
     let path := lib.surface / (name.replace "." "/" ++ ".vive")
     guard (unit.path == path.toString)
-    return lib.core / "std" / (provider ++ ".vive")
+    return lib.core / "std" / provider
 
 end Vive.Surface.ModuleGraph

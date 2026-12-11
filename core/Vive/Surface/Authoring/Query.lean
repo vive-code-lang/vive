@@ -5,6 +5,15 @@ import Vive.Analysis.Reachable.Fold
 namespace Vive.Surface.Authoring
 open Lean
 
+/-- Keep frame rendering behind the same selection boundary as value bodies. -/
+structure FrameMember where
+  calls : Array String
+  render : Bool → Except String Json
+
+structure CheckedFrames where
+  members : Std.HashMap String FrameMember
+  selector : String → String
+
 /-- Auto requests both views. Source alone still checks every selector. -/
 structure ContextQuery where
   entry : String

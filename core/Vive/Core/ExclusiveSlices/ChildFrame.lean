@@ -24,8 +24,11 @@ private def outputs (d : Proc) (head : List Slot) (xs : List String) : List Stri
 def ChildFrame.worker (f : ChildFrame) (d : Proc) (n : Names) (rows : Array Line) : Proc :=
   let head := f.head n
   let args := head ++ d.args.drop (children d).length
+  -- A shared view retains its child's start slot. Keep its authored
+  -- parameter name for diagnostics even when siblings share the root.
+  let starts := f.spans.map fun c => (c.first,(d.sourceSlots.lookup c.name).getD c.name)
   {d with
-   name := f.name, isPrivate := true, args, requiredReadOnly := d.requiredReadOnlyFor args,
+   name := f.name, sourceSlots := starts ++ d.sourceSlots, isPrivate := true, args, requiredReadOnly := d.requiredReadOnlyFor args,
    yes := outputs d head d.yes, no := outputs d head d.no, body := rows}
 
 inductive PairForm where

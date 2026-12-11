@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.PartitionPoint
 import Vive.Core.Check.CallAccess
 
 namespace Vive.Core.WindowSeparation
@@ -89,14 +90,11 @@ private structure Boundaries where
   symbolicStarts : Std.HashMap Nat Nat := {}
   prefixes : Std.HashMap Nat Nat := {}
 
-private def lowerBound (keys : Array Nat) (n : Nat) (upper := false) : Nat := Id.run do
-  let mut lo := 0
-  let mut hi := keys.size
-  while lo < hi do
-    let mid := (lo+hi)/2
-    let k := keys[mid]!
-    if k < n || (upper && k == n) then lo := mid+1 else hi := mid
-  return lo
+private def lowerBound (keys : Array Nat) (n : Nat) :=
+  Analysis.partitionPoint keys (· < n)
+
+private def upperBound (keys : Array Nat) (n : Nat) :=
+  Analysis.partitionPoint keys (· ≤ n)
 
 /-- Prefix sums on the compressed, nonnegative literal byte coordinates. -/
 private def bump (tree : Std.HashMap Nat Nat) (at_ stop : Nat) : Std.HashMap Nat Nat := Id.run do
@@ -135,7 +133,7 @@ private def Boundaries.disjoint (b : Boundaries) (keys : Array Nat) (a : WindowA
   match w.start with
   | .reg k => return b.prefixes.getD k 0
   | .lit start =>
-    let before := total b.ends (lowerBound keys start.toNat true)
+    let before := total b.ends (upperBound keys start.toNat)
     match w.count with
     | .lit count => return before + total b.starts keys.size - total b.starts (lowerBound keys (start.toNat+count.toNat))
     | .reg k => return before + (if start == 0 then b.symbolicStarts.getD k 0 else 0)

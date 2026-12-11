@@ -66,6 +66,10 @@ list or one import from its authored physical row, with path syntax,
 alias and visibility. `Import.ordered_batches` proves strictly increasing
 line numbers between rows. `Import.group_iff` preserves stem order within
 a row, and `Import.module_iff` covers pre-parsed declarations.
+`Import.Decoded` uses the same JSON string reader as brace imports.
+`Import.read_plain` proves that unquoted tokens are unchanged.
+`Import.quoted_file` connects a successful string read to the path and
+line number reported by file discovery.
 
 `File.parseCore_complete` characterizes successful reading of any physical
 Core text with any imported lexical context. `Headers.frameHeaders_iff`
@@ -286,8 +290,9 @@ with its exact element type and root. `Sparse.Resident` records
 the selected record and field, their visibility, and a distinct
 replacement of the instantiated field type. `Sparse.checked_iff`
 relates these meanings to the top-level `slots.` resolver.
-`StorageOp.fields` proves that each product field in an admitted
-frontend graph has a lexical name. `Sparse.frontend_iff` uses
+Import `ViveProofs.CoreSyntax.StorageOp.Nominals` for the
+frontend admission results. `StorageOp.fields` proves that each
+product field in an admitted graph has a lexical name. `Sparse.frontend_iff` uses
 that result to obtain the live grammar under the slot-name premise.
 
 `StorageOp.WordOp.primitive_iff`, `Compact.checked_iff` and

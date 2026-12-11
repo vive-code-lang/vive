@@ -31,7 +31,7 @@ private fn slice_windows_step<T> edit data edit iter, reverse -> view
     select.nz index reverse index front
     slice.open view data index width ?
     if !reverse
-      front += 1
+      front++
       goto done
     end = index
     done:

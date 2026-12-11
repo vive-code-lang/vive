@@ -110,10 +110,10 @@ family WordBitmap Shape count test intersect
     fail
 
 namespace bitmap
-fn contains(words:view<word>, bit:word, base:word=0) =>
+fn contains words:view<word> bit:word base:word=0 =>
   words[base + bit / 64].bits[bit & 63]
 
-fn exchange(edit words:mutview<word>, bit value:word, base:word=0) =>
+fn exchange edit words:mutview<word> bit value:word base:word=0 =>
   i = base + bit / 64
   old mask = words[i], 1 << (bit & 63)
   words[i] = if value then old | mask else old & ~mask

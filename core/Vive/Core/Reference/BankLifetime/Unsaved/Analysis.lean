@@ -6,7 +6,7 @@ namespace Vive.Core.Reference.BankLifetime
 namespace Unsaved
 
 open System (Row)
-open Scheduler (Task Activation)
+open Scheduler (Task Activation overlay physical_at)
 variable {q : CheckedProc} {rs : Array Row} {a : Activation} {t : Task} {i : Nat}
 
 /-- Without an earlier save, a restore takes the refusal edge. -/

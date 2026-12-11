@@ -14,6 +14,19 @@ def TypeRef.spelling : TypeRef → String
   | .named n => n.text | .host n => "host " ++ n.text
   | .result ok err => "Result[" ++ ok.text ++ "," ++ err.text ++ "]"
 
+/-- Rename lexical type references. A host record belongs to its foreign catalog. -/
+@[inline] def TypeRef.mapNamesM [Monad m] (f : Token → m Token) : TypeRef → m TypeRef
+  | .named n => do return .named (← f n)
+  | .host n => pure (.host n)
+  | .result ok err => do return .result (← f ok) (← f err)
+
+/-- Recover both payload names from a local binding's compact Result annotation. -/
+def TypeRef.resultNames? (name : String) : Option (String × String) := do
+  let rest ← name.toSubstring.dropPrefix? "Result[".toSubstring
+  let body ← rest.dropSuffix? "]".toSubstring
+  let [ok,err] := body.splitOn "," | none
+  return (ok.toString,err.toString)
+
 mutual
   inductive Expr where
     | literal (token : Token) (value : Nat)

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.Result.Attach
 import Vive.Compiler.Correspondence.Framed.Membership.Patterns
 import Vive.Compiler.Correspondence.Framed.Captured
@@ -75,11 +76,7 @@ def Site.certify (site : Site) (p : Frame.Order.Program) (q : CheckedProc) : Res
     if ok : reading.Valid p q then return ⟨reading,got,ok⟩
     else throw s!"membership at {site.token.site.line} differs from its declared set"
 
-def all (p : Frame.Order.Program) (q : CheckedProc) : (xs : List Site) → Result (PLift (∀ x ∈ xs, x.Correct p q))
-  | [] => .ok ⟨by simp⟩
-  | x::xs => do
-    let head ← x.certify p q
-    let tail ← all p q xs
-    return ⟨List.forall_mem_cons.mpr ⟨head.down,tail.down⟩⟩
+def all (p : Frame.Order.Program) (q : CheckedProc) : (xs : List Site) → Result (PLift (∀ x ∈ xs, x.Correct p q)) :=
+  Certification.all fun x => x.certify p q
 
 end Vive.Compiler.Correspondence.Framed.Collection

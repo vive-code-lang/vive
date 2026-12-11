@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Opt.ProbeCase
-import Vive.Core.KeyLower
 import Vive.Core.Optimize.Loops.Select
 import Vive.Core.Optimize.Options
 
@@ -59,24 +58,5 @@ def parse (r : Request) : List String → Result Request
   | "--json" :: rest => parse {r with json := true} rest
   | "--" :: args => pure {r with inputs := args}
   | other => throw s!"unexpected option {other.head!}"
-
-def matchesSource (p : CheckedProc) (sel : String) (pc : Nat) :=
-  (p.decl.body[pc]?).any fun line => line.location == sel || ((String.intercalate " " line.words).splitOn sel).length > 1
-
-/-- Decimal selectors address the current graph directly. Other selectors
-    match source locations or instruction fragments in graph order. -/
-def selectSites (size : Nat) (sel : String) (bySource : Nat → Bool) : List Nat :=
-  if let some pc := sel.toNat? then if pc < size then [pc] else []
-  else (List.range size).filter bySource
-
-def concreteWorker (source : Checked) (r : Request) : Result (Checked × String × List (String × String)) := do
-  let (graph,names) ← source.reachableNamed r.root
-  let name := r.worker.getD r.root
-  let resolved ← if (graph.findProc? name).isSome then pure name else
-    match names.filter (fun (i,_) => i.spelling == name || i.name == name) with
-    | [(_,symbol)] => pure symbol
-    | [] => pure name
-    | hits => throw ("ambiguous instance: " ++ String.intercalate ", " (hits.map fun (i,_) => i.spelling))
-  return (graph,resolved,names.map fun (i,n) => (i.spelling,n))
 
 end Vive.Compiler.Opt

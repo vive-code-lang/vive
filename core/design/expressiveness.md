@@ -30,7 +30,7 @@ Change only `99` to `3` and only the second result changes. The final argument s
 
 `span.open view source start count else refused` checks that the requested interval fits. Refusal leaves `view` vacant. On success, `span.load` indexes relative to the view and `span.len` reports its word count. The caller keeps the backing live and immutable while dependent views exist. The fixture opens a nested view, passes it to the helper and drops both views before disposing of the owner.
 
-Lean proves the bounds condition for projection and that a pure query making relative reads produces the same answer on equal selected words. The native comparison also covers an empty interval, allocation refusal and a fault while a view is live. [Projection proofs](../Vive/Core/Span.lean) · [Read-only trace model](../Vive/Memory.lean) · [Differential check](../bench/read-span/check.py)
+Lean proves the bounds condition for projection and that a pure query making relative reads produces the same answer on equal selected words. The native comparison also covers an empty interval, allocation refusal and a fault while a view is live. [Projection proofs](../Vive/Core/Span.lean) · [Read-only trace](../Vive/Memory/Trace.lean) · [Relative read queries](../Vive/Memory/Events.lean) · [Differential check](../bench/read-span/check.py)
 
 ## A mutable graph with stale worklist entries
 

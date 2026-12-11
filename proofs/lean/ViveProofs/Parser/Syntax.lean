@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Cursor
+import ViveProofs.Parser.Region
 import ViveProofs.Grammar.Lexical
 import ViveProofs.Grammar.Shapes
 
@@ -114,4 +114,12 @@ theorem slice (h : Syntax g r s t) (stop : t.pos ≤ s.tokens.size) :
   rwa [p.slice stop] at d
 
 end Syntax
+
+/-- A judgment over the consumed segment of each read. Plain names are
+    stable within that segment because a read preserves the scope. -/
+def Yields (p : ReadRule α) (shape : Cursor → Cursor → Prop) :=
+  ∀ {s x t}, PlainNames s → p s x t → Span s t ∧ shape s t
+
+def Produces (g : Rules) (r : Rule) (p : ReadRule α) := Yields p (Syntax g r)
+
 end ViveProofs.Parser

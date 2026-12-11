@@ -23,7 +23,7 @@ theorem Kind.supplied (k : Kind) (eligible : k.initial q i) (linked : q.decl.nat
   cases k
   · exact accept.2.2.2.2 w linked
   · have h := accept.2
-    simp [ScalarInputs.eligible,Foreign.retainedInput,linked] at h
+    simp [ScalarInputs.eligible,Foreign.retainedInput,Foreign.inputSubset?,linked] at h
     exact h.1
 
 theorem Kind.published (k : Kind) (m : k.allow g (n,i)) : Retained g n i := by

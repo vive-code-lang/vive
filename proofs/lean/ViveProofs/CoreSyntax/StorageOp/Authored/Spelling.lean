@@ -22,9 +22,4 @@ def Original (s : String) := Header.Name s ∨ Private s
 
 theorem Original.visible (h : Original n) : Visible n := fun w => h.elim id (fun p => (p.unwritten w).elim)
 
-theorem original (h : Schemas.Groups.Generated n) : Original n := by
-  rcases h with name | ⟨k,_,rfl⟩
-  · exact .inl name
-  · right; reserved_word "(private"
-
 end ViveProofs.CoreSyntax.StorageOp.Authored

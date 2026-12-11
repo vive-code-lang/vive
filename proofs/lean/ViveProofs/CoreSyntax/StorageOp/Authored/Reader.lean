@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.StorageOp.Authored.Declare
 import ViveProofs.CoreSyntax.StorageOp.Authored.Line
 
@@ -9,8 +10,6 @@ namespace ViveProofs.CoreSyntax.StorageOp.Authored
 open Vive.Core
 open Vive.Frontend.Body
 open Result (bind_ok)
-
-def Labels (p : Proc) := ∀ addr ∈ p.labels, Visible addr.1
 
 theorem internal (h : Body.Internal n.toList) : Visible n := by
   rintro ⟨_,_,source,found⟩

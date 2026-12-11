@@ -56,7 +56,7 @@ theorem expanded (d : Proc) : Admission.expandInput true (template d) = Admissio
     cases h : d.byteMap
     · simp [h] at flags
     · have no : d.floatFamily = false := by simpa using flags.2
-      simp [Admission.expandInput,procedure,h,no]
+      simp [Admission.expandInput,Admission.initialFrame,procedure,h,no]
   · rfl
 
 private theorem inputs (ds : List Proc) :
