@@ -34,8 +34,8 @@ theorem locatedStatement_iff :
 abbrev StmtArm := Token × Array Token × Array Stmt
 
 def ReturnedBody (p : Parts) : ArmBody StmtArm := fun tag names arrow s item t =>
-  ∃ e u, p.value s e u ∧ (token u).text = ";" ∧ item = (tag,names,#[.ret arrow.toSite (some e)]) ∧
-    t = remember arrow.toSite arrow (advance u)
+  ∃ e u, p.value s e u ∧ (token u).text = ";" ∧ item = (tag,names,#[e.returnAt arrow.toSite]) ∧
+    t = remember (e.returnAt arrow.toSite).site arrow (advance u)
 
 def BranchBody (p : Parts) : ArmBody StmtArm := fun tag names _ s item t =>
   ((token s).text = "{" ∧ ∃ body, p.body s body t ∧ item = (tag,names,body)) ∨
@@ -47,7 +47,7 @@ def Matched (p : Parts) (arm : ArmBody StmtArm) (s : Cursor) (x : Stmt) (t : Cur
 /-- The result after a return marker. A direct match returns in each arm. -/
 inductive Returned (p : Parts) (head : Token) (s : Cursor) : Stmt → Cursor → Prop
   | value (val : (token s).text ≠ "match") (expr : p.value s e u) (semi : (token u).text = ";") :
-      Returned p head s (.ret head.toSite (some e)) (advance u)
+      Returned p head s (e.returnAt head.toSite) (advance u)
   | matched (kw : (token s).text = "match") (node : Matched p (ReturnedBody p) s cmd u)
       (semi : (token u).text = ";") : Returned p head s cmd (advance u)
 
@@ -96,9 +96,9 @@ private theorem returnedBody_iff (tag names arrow s x t) :
     Reads (do
       let result ← expression
       expect ";"
-      let arm ← Vive.Surface.Parser.locatedStatement arrow (.ret arrow.toSite (some result))
+      let arm ← Vive.Surface.Parser.locatedStatement arrow (result.returnAt arrow.toSite)
       return (tag,names,#[arm])) s x t ↔ ReturnedBody current tag names arrow s x t := by
-  simp [reads_bind,locatedStatement_iff,Stmt.site,ReturnedBody,current,and_assoc,exists_and_left,eq_comm]
+  simp [reads_bind,locatedStatement_iff,ReturnedBody,current,and_assoc,exists_and_left,eq_comm]
   simp only [and_comm]
 
 private def readBranch (tag : Token) (payload : Array Token) (_arrow : Token) : Parse StmtArm := do

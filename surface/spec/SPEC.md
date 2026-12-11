@@ -3186,6 +3186,10 @@ indented-variant = [ "private" | "sealed" ], "variant", place-name, [ anchor ], 
 <a id="s-expr-001"></a>
 **S-EXPR-001 - Precedence.** From tightest to loosest: postfix calls/member/index/`?`; prefix `!`, `-`, `~`, `await`; `* / %`; `+ -`; `<< >>`; `&`; `^`; `|`; `..`; `< <= > >=`; `== !=`; `&&`; `||`. Arithmetic, numeric bitwise and shift operators associate left. Operators within either comparison precedence level do not chain: `a < b < c` and `a == b == c` require explicit grouping. Range operators likewise do not chain. Assignment is a statement. Operands, callees and arguments evaluate left to right; boolean conjunction and disjunction short-circuit. Named call arguments MUST follow positional arguments and MUST NOT repeat a parameter.
 
+In `if test then a else b`, each arm is a full expression. Use
+`(if test then a else b) + c` to add `c` to the selected value.
+[Conditional evaluation](#vc-002)
+
 A range `a..b` is half-open: it visits `a` through `b - 1`, or no elements if `b <= a`. Iteration MUST NOT wrap its index. A pair or larger tuple uses commas; `()` is unit and `(x)` is grouping. Array literals are homogeneous and require an inferred or explicit element contract. An uncontextualized empty array is an error.
 
 ## Values, domains and representation
@@ -3842,6 +3846,14 @@ effects and ownership obligations as the explicit return. A public function
 still declares `-> Type`. A private helper may [infer its scalar result](#s-infer-004).
 An effect annotation precedes either body. The marker `=` keeps its meaning
 for [Core provider bindings](#s-library-001). [Example](examples/concise.vive) · [Body grammar and source positions](../../proofs/lean/ViveProofs/Parser/DefinitionBody.lean)
+
+In a value function, `if test then a else b` evaluates the `Bool` test
+once. Only the selected arm runs. The checker requires the same type
+for both arms and checks both arms for effects and ownership. In return
+position each arm returns directly. Inside another expression the result
+must be copyable. An enclosing type or a typed arm can determine its
+type. For example, in `n + (if flag then 1 else 2)` both literals have
+the type of `n`.
 
 #### Binding a value and updating a place
 

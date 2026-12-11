@@ -286,7 +286,9 @@ use the flush conversions and check the whole layout before the first write.</p>
 <h3 id="vc-002-evaluation-and-control"><span class="rule-id"><a href="#vc-002">VC-002</a> · <a href="../../surface/spec/SPEC.html#vc-002" aria-label="Surface rule VC-002">Surface rule</a></span>Evaluation and control</h3>
 <p>A program is a finite procedure table. Each procedure declares an entry context, success context and failure context. Its instructions form a finite graph with labeled successors. Calls and loops may recurse without a static language depth limit; actual execution is subject to storage and tool limits.</p>
 <p>A Surface value function with <a href="../../surface/spec/SPEC.html#vc-002">one expression</a>
-lowers to an ordinary return with the same Core exit obligations.</p>
+lowers to an ordinary return with the same Core exit obligations.
+For a returned conditional, each branch returns directly. Core checks
+both exits. Only the selected branch runs.</p>
 <h4 id="reading-an-entry-and-its-exits">Reading an entry and its exits</h4>
 <p>Slots appear in the physical order of the <code>in</code> list. A typed input such as <code>n:word</code> is live at entry. <code>answer?:word</code> declares a vacant destination with a known type. A bare slot name starts vacant, with its type determined by its exits and checked uses. An exit lists the formal slots that must be live at that return. Omitted formals must be vacant. <code>-</code> denotes an empty list. <code>=</code> inherits the live slots and grants from entry, and can be followed by additional results. A result position belongs to the declared frame. The checker expands frame and capability declarations before inferring the contexts within the body.</p>
 <p>For example, the <a href="examples/staged-scalar-results.vive">staged results fixture</a> begins with this helper.</p>

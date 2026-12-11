@@ -38,6 +38,20 @@ class Modules(unittest.TestCase):
         result = request('run', **fields, entry='go', inputs=[1])
         self.assertEqual(result['observation']['value'], mask ^ 1)
 
+    def test_conditional_operand_checks_both_arms_and_runs_one(self):
+        source = """module entry; import units as u;
+        pub run(n d:u.N) -> u.N => n + (if d == 0 then 1 else 1/d);"""
+        path = HERE / 'fixtures/entry.vive'
+        for inputs, expected in [([6, 0], {'status': 'ok', 'value': 7}),
+                                 ([6, 2], {'status': 'ok', 'value': 6}),
+                                 ([7, 0], {'status': 'trap'})]:
+            with self.subTest(inputs=inputs):
+                result = request('run', path=path, source=source, entry='run', inputs=inputs)
+                self.assertEqual(result['observation'], expected)
+        with self.assertRaises(Diagnostic) as caught:
+            request('check', path=path, source=source.replace('then 1', 'then u.E(1)'))
+        self.assertEqual(caught.exception.code, 'S_TYPE')
+
     def test_value_library_import_and_project_override(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

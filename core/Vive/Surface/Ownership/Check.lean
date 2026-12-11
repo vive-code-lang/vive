@@ -2,6 +2,7 @@
 import Vive.Surface.Effects
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Ownership.RefusalEvidence
+import Vive.Surface.Types.Cases
 
 namespace Vive.Surface.Ownership
 
@@ -198,8 +199,8 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       | problem c t.toSite "resource scalar match result metadata is missing" "S_UNSUPPORTED"
     let some input := checked.exprs[value.site.key]?
       | problem c value.site "resource scalar match scrutinee metadata is missing" "S_UNSUPPORTED"
-    let variants := c.types.alternatives input.type
-    unless copyableMatchResult c.types result.type && c.types.isOutcome input.type &&
+    let variants := c.types.matchCases input.type
+    unless copyableMatchResult c.types result.type &&
         !variants.isEmpty && variants.all (fun a => a.2.all (copyableMatchField c.types)) do
       problem c t.toSite "resource matches require a closed copyable result and scalar or validated record payloads" "S_UNSUPPORTED"
     let entry ← eval c ls live value

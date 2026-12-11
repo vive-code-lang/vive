@@ -23,6 +23,7 @@ def index := literal "[" ⋅ ref "expression" ⋅ literal "]"
 def suffix := alt call (alt field (alt index (literal "?")))
 def post := ref "primary" ⋅ many suffix
 def parens := literal "(" ⋅ ref "expression-list" ⋅ literal ")"
+def choice := literal "if" ⋅ ref "expression" ⋅ literal "then" ⋅ ref "expression" ⋅ literal "else" ⋅ ref "expression"
 def spawn := literal "spawn" ⋅ Rule.token "IDENT" ⋅ ref "block"
 def nextArg := literal "," ⋅ ref "call-argument"
 def args := ref "call-argument" ⋅ many nextArg
@@ -44,7 +45,7 @@ def expressionShapes : Rules := typeShapes ++ operators ++ [
   ("binary-op",ref "infix-op"), ("binary-op",literal ".."), ("prefix-op",literal "!"), ("prefix-op",literal "-"),
   ("prefix-op",literal "~"), ("prefix-op",literal "await"),
   ("expression",expr), ("prefix",pref), ("postfix",post), ("primary",ref "atom"), ("primary",ref "path"),
-  ("primary",parens), ("expression-list",ref "expression"), ("atom",Rule.token "INT"), ("atom",Rule.token "FLOAT"), ("atom",literal "true"),
+  ("primary",choice), ("primary",parens), ("expression-list",ref "expression"), ("atom",Rule.token "INT"), ("atom",Rule.token "FLOAT"), ("atom",literal "true"),
   ("atom",literal "false"), ("atom",spawn), ("atom",ref "match-value"), ("call-argument",ref "expression"),
   ("call-arguments",args), ("pattern-binding",Rule.token "IDENT"), ("match-value-arm",arm), ("match-value",matched)]
 
