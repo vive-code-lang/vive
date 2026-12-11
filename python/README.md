@@ -55,13 +55,12 @@ Save this Surface module as `choice.vive`.
 ```vive
 module choice;
 domain Count = 0..100;
-pub choose(first: Bool, x: Count, y: Count) -> Count {
-    if first { return x; }
-    return y;
-}
+pub choose(first:bool, x y:Count) -> Count => if first then x else y;
 ```
 
-Use `--entry` and pass the values in declaration order after `--inputs`.
+`x y:Count` gives both inputs the domain `0..100`. The expression after
+`=>` returns `x` when `first` is true and `y` otherwise. Use `--entry`
+and pass the values in declaration order after `--inputs`.
 
 ```sh
 vive check choice.vive
