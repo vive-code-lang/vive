@@ -108,6 +108,13 @@ srcDir = "tests/integration"
 root = "ReferenceCases"
 moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
+# Compile the same Surface reader used by the pinned collection replays.
+[[lean_exe]]
+name = "collectionCases"
+srcDir = ".."
+root = "surface.tests.collections.vector.Reference"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
+
 # Standalone proof-model controls used by their respective benchmark suites.
 [[lean_exe]]
 name = "kernelC"

@@ -2,13 +2,11 @@
 from pathlib import Path
 import json
 import shutil
-import subprocess
 import tempfile
 import unittest
 
-from benchmarks.build import lake_for
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.fixtures.core import ProviderTestCase
+from surface.tests.fixtures.core import ProviderTestCase, collection_rows
 
 ROOT = Path(__file__).resolve().parents[3]
 LIBRARY = ROOT/'surface/std/deque.vive'
@@ -136,18 +134,9 @@ class StandardDeque(ProviderTestCase):
                 export(checked, name)
             self.assertEqual(caught.exception.code, 'S_ENTRY')
         cases = json.loads((RESERVE/'CASES.json').read_text())
-        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
-        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
         expected = [{'status':'returned', 'words':case['words'], 'allocation_attempts':attempt,
                      'elements_held':0, 'fault':None}
                     for case, attempt in zip(cases, (2,1,2,1,1,1))]
-        def interpreter_stack():
-            # Same interpreted-checker recursion headroom as the sibling
-            # clients; preserve the inherited hard limit.
-            import resource
-            soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
-            ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
-            resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
         with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
             root = Path(temporary)
             (root/'std').mkdir()
@@ -163,11 +152,7 @@ class StandardDeque(ProviderTestCase):
                     target = self.directory/('reserve-'+mode+'.vive')
                     target.write_text(core)
                     self.core_admits(target)
-                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
-                        'env', 'lean', '--run', reference, target, *arguments],
-                        capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
-                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
+                    self.assertEqual(collection_rows(target, cases), expected)
 
 
     def test_edit_verbs_swap_remove_and_insert_keep_their_contracts(self):
@@ -206,16 +191,9 @@ class StandardDeque(ProviderTestCase):
                 export(checked, name)
             self.assertEqual(caught.exception.code, 'S_ENTRY')
         cases = json.loads((EDITS/'CASES.json').read_text())
-        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
-        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
         rows = [{'status':'returned', 'words':case['words'], 'allocation_attempts':attempt,
                  'elements_held':0, 'fault':None}
                 for case, attempt in zip(cases, (1,1,2,1,1,1,1))]
-        def interpreter_stack():
-            import resource
-            soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
-            ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
-            resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
         with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
             root = Path(temporary)
             (root/'std').mkdir()
@@ -232,11 +210,7 @@ class StandardDeque(ProviderTestCase):
                     target = self.directory/('edits-'+mode+'.vive')
                     target.write_text(core)
                     self.core_admits(target)
-                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
-                        'env', 'lean', '--run', reference, target, *arguments],
-                        capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
-                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], rows)
+                    self.assertEqual(collection_rows(target, cases), rows)
 
 
     def test_remainder_verbs_rotate_swap_remove_truncate_and_clear(self):
@@ -277,15 +251,8 @@ class StandardDeque(ProviderTestCase):
                 export(checked, name)
             self.assertEqual(caught.exception.code, 'S_ENTRY')
         cases = json.loads((REMAINDER/'CASES.json').read_text())
-        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
-        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
         rows = [{'status':'returned', 'words':case['words'], 'allocation_attempts':1,
                  'elements_held':0, 'fault':None} for case in cases]
-        def interpreter_stack():
-            import resource
-            soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
-            ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
-            resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
         with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
             root = Path(temporary)
             (root/'std').mkdir()
@@ -304,11 +271,7 @@ class StandardDeque(ProviderTestCase):
                     target = self.directory/('remainder-'+mode+'.vive')
                     target.write_text(core)
                     self.core_admits(target)
-                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
-                        'env', 'lean', '--run', reference, target, *arguments],
-                        capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
-                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], rows)
+                    self.assertEqual(collection_rows(target, cases), rows)
 
     def test_same_carrier_nominals_defining_module_and_readonly_guards(self):
         (self.directory/'mirror.vive').write_text(LIBRARY.read_text().replace('module std.deque;', 'module mirror;'))

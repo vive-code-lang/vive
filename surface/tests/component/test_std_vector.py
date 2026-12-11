@@ -5,10 +5,8 @@ import shutil
 import tempfile
 import unittest
 
-from benchmarks.build import lake_for
 from surface.tests.native import Diagnostic, export, load
-import subprocess
-from surface.tests.fixtures.core import CoreTestCase
+from surface.tests.fixtures.core import CoreTestCase, collection_rows
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/stdlib/vector'
@@ -83,15 +81,8 @@ class StandardVector(CoreTestCase):
                     export(module, name)
                 self.assertEqual(caught.exception.code, 'S_ENTRY')
             cases = json.loads((EDITS/'CASES.json').read_text())
-            arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
-            reference = ROOT/'surface/tests/collections/vector/Reference.lean'
             rows = [{'status':'returned', 'words':case['words'], 'allocation_attempts':1,
                      'elements_held':0, 'fault':None} for case in cases]
-            def interpreter_stack():
-                import resource
-                soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
-                ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
-                resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
             with tempfile.TemporaryDirectory(dir=Path(temporary)) as work:
                 root = Path(work)
                 (root/'std').mkdir()
@@ -108,11 +99,7 @@ class StandardVector(CoreTestCase):
                         target = Path(temporary)/('edits-'+mode+'.vive')
                         target.write_text(core)
                         self.core_admits(target)
-                        result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
-                            'env', 'lean', '--run', reference, target, *arguments],
-                            capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
-                        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-                        self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], rows)
+                        self.assertEqual(collection_rows(target, cases), rows)
 
     def test_split_application_emits_admitted_Core_in_both_modes(self):
         with tempfile.TemporaryDirectory() as temporary:

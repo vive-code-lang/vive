@@ -1,4 +1,4 @@
-"""Run Core admission and use its declarations as real Surface providers."""
+"""Check Surface exports, replay Core calls and load real provider declarations."""
 import json
 from pathlib import Path
 import subprocess
@@ -10,11 +10,18 @@ from surface.tests.native import Provider
 BIN = Path(__file__).resolve().parents[3] / 'core/.lake/build/bin'
 
 
-def _run(tool, option, path):
-    run = subprocess.run([BIN / tool, option, path], capture_output=True, text=True, timeout=120)
+def _run(tool, *args):
+    run = subprocess.run([BIN / tool, *args], capture_output=True, text=True, timeout=120)
     if run.returncode:
-        raise AssertionError(f'{tool} {option} {path} exited with {run.returncode}\n{run.stdout}{run.stderr}')
+        raise AssertionError(f'{tool} {args} exited with {run.returncode}\n{run.stdout}{run.stderr}')
     return run.stdout
+
+
+def collection_rows(path, cases):
+    """Replay allocation attempts against one exported worker in Core Reference."""
+    arguments = [','.join(map(str, case['inputs'])) + '/' + str(case.get('deny_allocation', -1))
+                 for case in cases]
+    return [json.loads(line) for line in _run('collectionCases', path, *arguments).splitlines()]
 
 
 class CoreTestCase(unittest.TestCase):
