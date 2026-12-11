@@ -131,18 +131,26 @@ private theorem possible (raw : runOp policy s mem op = .ok out) (take : outcome
     cases take
     exact (runOp_outcome raw).resolve_right (by assumption)
 
+/-- Partial substitutions can add a register copy or an equality on
+    the success edge. An unfolded binary operation adds neither. -/
+private def addsBinding : Op → Op → Bool
+  | .set d a, .set e b => d != e || a != b
+  | .cmp .eq a b, .cmp .eq x y => a != x || b != y
+  | .set .., _ | .cmp .eq .., _ => true
+  | _, _ => false
+
 /-- Remember the original register as well as a propagated literal.
 At a loop join the equality of two registers can persist while the
 literal inferred from the first incoming edge changes. -/
 private def supplement (size : Nat) (facts : Homes.Facts) (more folded : Op) (ok : Bool) (saved : Homes.Facts) :=
-  if more == folded then saved else remember size facts more ok saved
+  if addsBinding more folded then remember size facts more ok saved else saved
 
 private theorem supplemented (valid : Homes.Holds facts s) (raw : runOp policy s m op = .ok out) (saved : Homes.Holds kept out.slots) :
     Homes.Holds (supplement s.size facts op folded out.ok kept) out.slots := by
   unfold supplement
   split
-  · exact saved
   · exact remembered valid raw saved
+  · exact saved
 
 private def second (size : Nat) (facts : Homes.Facts) (op folded : Op) (ok : Bool) (saved : Homes.Facts) :=
   match op with

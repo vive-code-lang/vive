@@ -16,20 +16,26 @@ def retention (p : Checked) : CallFrame.Plan :=
 
 theorem validated : CallFrame.validates p (retention p) = true := CallFrame.inferredFrom_valid p _
 
-def survives (plan : Thunk CallFrame.Plan) (op : Op) (ok : Bool) (i : Nat) : Bool :=
+/-- Resolve a known write set once for all facts on this edge. -/
+@[macro_inline] def survives (plan : Thunk CallFrame.Plan) (op : Op) (ok : Bool) : Nat → Bool :=
   match op with
-  | .call .. => CallFrame.keeps plan.get i ok op
-  | .protocol (.recvWord _ d) | .bank (.restore d _) | .bank (.views d _) | .bank (.copy d ..) => !ok || d != i
-  | .protocol _ | .bank (.save ..) | .choice => true
-  | _ => Homes.stable op i || CallFrame.keeps {} i ok op
+  | .call .. => fun i => CallFrame.keeps plan.get i ok op
+  | .protocol (.recvWord _ d) | .bank (.restore d _) | .bank (.views d _) | .bank (.copy d ..) =>
+    fun i => !ok || d != i
+  | .protocol _ | .bank (.save ..) | .choice => fun _ => true
+  | _ => match Range.writtenSlots ok op with
+    | some changed => fun i => !changed.contains i
+    | none => fun i => Homes.stable op i || CallFrame.keeps {} i ok op
 
 theorem keeps (raw : runOp policy s mem op = .ok out) (survived : survives plan op out.ok i = true) :
     out.slots[i]? = s[i]? := by
   unfold survives at survived
   split at survived <;> try contradiction
+  cases writes : Range.writtenSlots out.ok op <;> rw [writes] at survived
   · rcases Bool.or_eq_true_iff.mp survived with known|kept
     · exact Homes.sameSlot raw known
     · exact CallFrame.primitive_frame raw kept
+  · exact Range.reference_writes raw writes i (by simpa using survived)
 
 theorem scheduled (obs : Provider.Observed d op s ok t) (survived : survives plan op ok i = true) :
     t[i]? = s[i]? := by

@@ -85,9 +85,9 @@ private theorem capture_valid (raw : runOp policy s m op = .ok out)
 /-- Keep the original cell and the one with known operands resolved.
 Overwriting the carrier can invalidate only the first snapshot. -/
 private def access (size : Nat) (aliases : Homes.Facts) (op : Op) (ok : Bool) : Facts :=
-  let first := (capture size op ok).toList
-  let resolved := Homes.mapReads (Homes.original aliases) op
-  if resolved = op then first else first ++ (capture size resolved ok).toList
+  let first := capture size op ok
+  let resolved := capture size (Homes.mapReads (Homes.original aliases) op) ok
+  if resolved == first then first.toList else first.toList ++ resolved.toList
 
 private theorem accessed (raw : runOp policy s m op = .ok out) (prior : Homes.Holds aliases s)
     (hit : c ∈ access s.size aliases op out.ok) : Snapshot c out.slots := by
@@ -112,7 +112,7 @@ theorem kept (known : Holds facts s) (same : ∀ i, live i = true → t[i]? = s[
 
 def observe (size : Nat) (aliases : Homes.Facts) (saved : Facts) (op : Op) (ok : Bool) : Facts :=
   match op with
-  | .load .. | .store .. => access size aliases op ok ++ saved
+  | .load .. | .store .. => if ok then access size aliases op ok ++ saved else saved
   | _ => saved
 
 theorem observed (raw : runOp policy s m op = .ok out) (prior : Homes.Holds aliases s)
@@ -120,6 +120,7 @@ theorem observed (raw : runOp policy s m op = .ok out) (prior : Homes.Holds alia
   unfold observe
   split <;> try exact saved
   all_goals
+    split <;> try exact saved
     intro c hit
     rcases List.mem_append.mp hit with took | retained
     · exact accessed raw prior took
