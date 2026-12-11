@@ -33,6 +33,22 @@ theorem Registry.header (h : Registry units env out) (mem : w ∈ workList units
   obtain ⟨sig,hit,labels⟩ := h.table _ mem
   rw [labels.exact wrote,hit]; rfl
 
+/-- An inferred result leaves every access input's written nominal type
+    and label intact in the published table. -/
+theorem Registry.inferredAccess (h : Registry units env out) (prep : checkPrepared units env ext pub = .ok raw)
+    (mem : w ∈ workList units) (missing : InferredResult env w.decl w.function)
+    (i : Nat) (b : i < w.function.params.size) (access : w.function.params[i].mode ≠ .value) :
+    ∃ ref sig, w.function.params[i].type = some ref ∧ out.types.signatures[w.decl.name.text]? = some sig ∧
+      sig.params[i]? = some (w.function.params[i].name.text, paramType env ref w.function.params[i].mode) := by
+  obtain ⟨_, _, _, _, _, made, _⟩ := prepared_rows prep
+  have legal := ((Headers.prepare_iff ..).mp ⟨_, made⟩).2 _ mem
+  have eligible : Headers.InferredResult w := by
+    simpa [Headers.ResultOK, missing.1, missing.2] using legal.2.2
+  have typed := (eligible.2.2.2.1 _ (Array.getElem_mem b)).resolve_left access
+  obtain ⟨ref, wrote⟩ := Option.ne_none_iff_exists'.mp typed
+  obtain ⟨sig, hit, slots⟩ := h.table _ mem
+  exact ⟨ref, sig, wrote, hit, by simpa [publishedType] using slots.input i b wrote⟩
+
 theorem claimed (prep : checkPrepared units env ext pub = .ok raw) (views : SameBodies raw out)
     (names : DistinctNames (workNames (workList units)))
     (listed : ∀ f ∈ out.functions, ∀ fn, f.decl.value = .function fn → Listed out.types f) :
