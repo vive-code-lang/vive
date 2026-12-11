@@ -87,7 +87,7 @@ theorem Cursor.related (walk : Cursor op p q n 1 k) (locals : VacantLocals q n)
     simp only [Machine.frame,entry_vacant_locals locals,Keys.pair_bank]
     change At p pol q (n+3) 0 m (Words.bank x y 1) (result op k x y m)
     refine At.write begin_ 2 1 ?_ ?_
-    · simp [runOp,readArg,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    · simp [runOp,readArg,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
     · rw [Keys.initialized]
       exact walk pol m x y a b
   obtain ⟨fuel,_,_,_,run_,v,rfl,rfl,rfl,rank⟩ := r

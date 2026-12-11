@@ -15,7 +15,7 @@ private theorem taken (xs : List Nat) (s : Bank) :
   induction xs generalizing s with
   | nil => rfl
   | cons i xs ih =>
-    rw [List.foldl_cons,List.foldl_cons,Keys.packed_set]
+    rw [List.foldl_cons,List.foldl_cons,packed_set]
     exact ih _
 
 private theorem placed (xs : List (Nat × Value)) (s : Bank) :
@@ -26,7 +26,7 @@ private theorem placed (xs : List (Nat × Value)) (s : Bank) :
     cases item
     rw [List.foldl_cons,List.foldl_cons]
     dsimp only
-    rw [Keys.packed_set]
+    rw [packed_set]
     exact ih _
 
 def gather (s : Bank) (i : Nat) (fields : List Nat) (vs : List Value) :=
@@ -38,14 +38,14 @@ theorem pack (site : q.code[pc]? = some (.step (.pack i fields) y z))
     (vs : List Value) (source : fields.mapM (liveAt (packed n s)) = .ok vs)
     (next_ : At p pol q n y m (gather s i fields vs) P) : At p pol q n pc m s P := by
   refine At.advance site (ok:=true) ?_ next_
-  simp only [runOp,source,bind,Except.bind,pure,Except.pure,taken,Keys.packed_set]
+  simp only [runOp,source,bind,Except.bind,pure,Except.pure,taken,packed_set]
   rfl
 
 theorem unpack (site : q.code[pc]? = some (.step (.unpack i fields) y z))
     (vs : List Value) (source : liveAt (packed n s) i = .ok (.record vs))
     (next_ : At p pol q n y m (scatter s i fields vs) P) : At p pol q n pc m s P := by
   refine At.advance site (ok:=true) ?_ next_
-  simp only [runOp,source,bind,Except.bind,pure,Except.pure,Keys.packed_set,placed]
+  simp only [runOp,source,bind,Except.bind,pure,Except.pure,packed_set,placed]
   rfl
 
 end Records

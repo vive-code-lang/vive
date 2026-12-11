@@ -38,7 +38,7 @@ theorem worker (g : Layout p q b) (fit : Fits v z) (ok : Consuming v s x) :
   let i := x.rank b
   have proof : ∃ fuel, Returns p pol fuel (Machine.frame q (Next.args v x s none)) m (decide x.live)
       (Next.args v y out (field false v x b)) m := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=5) (s:=Bank.empty.set 0 (some (wrap src))) ?_ rfl
     refine Records.unpack (g.body.site 0) [src] rfl ?_
     refine At.call g.target (g.body.site 1) (fun u => (u.set 4 (some end_)).set 2 (Step.output v x b)) ran rfl

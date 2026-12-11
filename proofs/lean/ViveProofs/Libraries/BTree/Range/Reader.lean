@@ -35,7 +35,7 @@ theorem worker (g : Layout p q b) (ok : Ready v x s) :
       (args v (x.next b) out (pair v x b)) m := by
     let y := x.next b
     let val := pair v x b
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=4) (s:=a) ?_ rfl
     refine At.write (g.body.site 0) 3 (dir b) rfl ?_
     refine At.call g.target (g.body.site 1) (fun z => (z.set 1 (some (image v y out))).set 2 val) ran rfl

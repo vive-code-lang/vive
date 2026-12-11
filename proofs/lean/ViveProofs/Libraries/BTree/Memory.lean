@@ -14,7 +14,7 @@ theorem Arena.load {s : Bank} (v : Arena) (site : q.code[pc]? = some (.step (.lo
     (more : At p pol q n yes m (s.set dst (reg j)) P) : At p pol q n pc m s P := by
   subst j
   refine At.write site dst _ ?_ more
-  rw [Resident.Stable.loadTable held read pos (Nat.lt_trans pos v.words),Keys.packed_set]
+  rw [Resident.Stable.loadTable held read pos (Nat.lt_trans pos v.words),packed_set]
 
 theorem Arena.eof (v : Arena) (site : q.code[pc]? = some (.step (.load dst src index) yes no))
     (nil_ : v.nodes.size = 0) (held : readWords (packed n s) src = .ok v.nodes.table.toSubarray)
@@ -34,7 +34,7 @@ theorem Store.borrow {n : Nat} {s : Bank} (v : Store) (site : q.code[pc]? = some
   refine At.advance site (ok:=true) ?_ more
   rcases held with h|h <;>
     simp [runOp,read,h,Store.entries,v.resident i a,UInt64.toNat_ofNat_of_lt' (v.slot_fit a),
-      bind,pure,Except.bind,Except.pure,ref,Keys.packed_set,-Array.set!_eq_setIfInBounds,Store.pair]
+      bind,pure,Except.bind,Except.pure,ref,packed_set,-Array.set!_eq_setIfInBounds,Store.pair]
 
 theorem testZero (site : q.code[pc]? = some (.step (.cmp .eq x (.lit 0)) y z)) (fits : i < UInt64.size)
     (read : readArg (packed n s) x = .ok i.toUInt64)

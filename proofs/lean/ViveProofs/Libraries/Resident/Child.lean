@@ -22,13 +22,13 @@ theorem openSlice (site : q.code[pc]? = some (.step (.openSlice dst src pos len)
   have bound : w.first.toNat + w.n ≤ xs.size := valid.fits
   have count := UInt64.toNat_ofNat_of_lt' w.sized
   simp [runOp,root_,a,b,count,Span.project,Array.toSubarray,Subarray.size,bound,Window.slice,Window.stop,
-    bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 theorem dropSlice (site : q.code[pc]? = some (.step (.drop i) y z)) (w : Window) (xs : Storage)
     (source : liveAt (packed n s) i = .ok (.slice xs w.start w.stop))
     (next : At p pol q n y m (Bank.set s i none) P) : At p pol q n pc m s P := by
   refine At.clear site i ?_ next
-  simp [runOp,source,release,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  simp [runOp,source,release,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 namespace Child
 
@@ -62,7 +62,7 @@ theorem Layout.reply (g : Layout p q) {w : Window} (valid : w.Valid xs)
     (ran : Returns p pol fuel (Machine.frame g.shared.proc (w.sharedArgs xs i j none)) m
       r.isSome (w.sharedArgs xs i j r) m) :
     ∃ n, Returns p pol n (Machine.frame q (w.cmpArgs xs i j none)) m r.isSome (w.cmpArgs xs i j r) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   let s := ((w.child xs Bank.empty).set 4 (reg i)).set 5 (reg j)
   let body := g.body
   refine Produces.start body (n := 10) (s := s) ?_ rfl
