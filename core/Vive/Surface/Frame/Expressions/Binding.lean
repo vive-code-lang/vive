@@ -3,7 +3,6 @@ import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.Expressions.Place
 import Vive.Surface.Frame.Expressions.Constructor
-import Vive.Surface.Frame.CodeNames.Data
 import Vive.Surface.Frame.Host
 import Vive.Surface.Bounds
 import Vive.Source.Float
@@ -161,27 +160,16 @@ private def encodedWindow? : Expr → Option (Expr × Token × Expr × Expr)
     if field.text == "bits" then some (value,field,first,count) else none
   | _ => none
 
-/-- Distinguish scalar selectors from sequence fields without evaluating
+/-- Distinguish scalar selectors from columns and sequence fields without evaluating
     the receiver or start. An omitted start needs no shift. -/
 def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (Site × Expr × Option Expr × Nat)) := do
   let some (value,field,first,count) := encodedWindow? e | return none
+  if (← indexedTable? (.field value field)).isSome then return none
   unless (← encodingType? (← typeOf value)).isSome do return none
   let .literal _ width := count | problem field "expected a constant bit count"
   if width > 64 then problem field "bit count exceeds word width"
   let start := if first matches .literal {text := "..", ..} 0 then none else some first
   return some (field.toSite,.field value field,start,width)
-
-def indexedTable? (base : Expr) : Compile (Option TableRead) := do
-  let some (root,field) := tableBase? base | return none
-  if !root.isColumn && (← nameType root.text).isSome then return none
-  let st ← get
-  match st.codes.indexedTable? (fun k => st.tables[k]?) root field with
-  | .error msg => problem root msg
-  | .ok none => return none
-  | .ok (some item) =>
-    if let some key := item.cache? then
-      modify fun s => {s with tables := s.tables.insert key item.kind}
-    return some item
 
 private def isProducer : Expr → Bool
   | .propagate _ (.call ..) => true

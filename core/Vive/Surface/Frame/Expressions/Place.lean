@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Views
+import Vive.Surface.Frame.CodeNames.Data
 import Vive.Surface.Frame.InputEdits
 import Vive.Surface.Frame.Parser
 import Vive.Surface.Frame.PackedLayout
@@ -91,6 +92,20 @@ def transfer (op : Token) (arg : Expr) : Compile (String × String × String) :=
 def fieldType? (e : Expr) : Compile (Option String) := do
   let some (base,fields) := placePath e | return none
   nameType (String.intercalate "." (base.text :: fields))
+
+/-- A lexical place shadows an ordinary table name. A resolved
+    member column always belongs to its original family. -/
+def indexedTable? (base : Expr) : Compile (Option TableRead) := do
+  let some (root,field) := tableBase? base | return none
+  if !root.isColumn && (← nameType root.text).isSome then return none
+  let st ← get
+  match st.codes.indexedTable? (fun k => st.tables[k]?) root field with
+  | .error msg => problem root msg
+  | .ok none => return none
+  | .ok (some item) =>
+    if let some key := item.cache? then
+      modify fun s => {s with tables := s.tables.insert key item.kind}
+    return some item
 
 structure IndexedStep where
   index : Expr

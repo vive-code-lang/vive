@@ -442,7 +442,7 @@ struct Current cost:word
 
     def test_indexed_columns(self):
         # The two byte columns share the flattened name DeviceBook_code_text.
-        fn = self.export(r"""codes DeviceBook columns code_text:bytes u8:u8
+        fn = self.export(r"""codes DeviceBook columns code_text:bytes u8:u8 bits:u8=4
   Red "A\0" 12
   Blue "X" 21
 codes DeviceBook_code columns text:bytes
@@ -458,7 +458,7 @@ fn caller(i) -> first second last
   n := i
   DeviceBook := "ab"
   fixed := Red.code_text
-  guard fixed.len == 2
+  guard fixed.len == 2 && Book.bits[i] == 4
   left := Book.code_text[step(edit n)?]
   right := DeviceBook_code.text[i]
   return left.len, right.len, n + DeviceBook.u8[i]

@@ -127,6 +127,7 @@ where
 
 def bitSlice? (source start : Input) (count : Expr) : Read (Option Input) := do
   let .field base {text := "bits", ..} := source.term | return none
+  if (← indexedTable? source.term).isSome then return none
   let owner ← source.resultPath?.elim (typeFor base) ResultPath.parentType
   unless (← encodingType? owner).isSome do return none
   let .literal _ n := count | throw "expected a literal bit count"
