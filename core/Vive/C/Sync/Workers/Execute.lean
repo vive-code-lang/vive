@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Callback.Workers.Provider
 import Vive.C.Sync.Workers.Paths
 
 /-! For every admitted operation, the parsed private worker and its staged external adapter complete through the supplied runtime implementation. The resulting journal contains exactly that raw operation with the provided values, and its physical result contains the fields of the live source values. -/
