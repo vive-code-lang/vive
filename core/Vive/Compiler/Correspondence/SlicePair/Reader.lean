@@ -8,12 +8,6 @@ import Vive.Compiler.Correspondence.Equality
 namespace Vive.Compiler.Correspondence.SlicePair
 open Core Reference Library
 
-abbrev Public (all wanted : Template) := all.toList.take wanted.size = wanted.toList
-
-theorem Public.project (prefix_ : Public all expected) (u : Given) :
-    Prefix ((world n u).slots expected) ((world n u).slots all) := by
-  simp [Prefix,Adapter.Env.slots,←List.map_take,prefix_]
-
 def harmless : Cell → Bool | .word _ | .vacant => true | _ => false
 
 structure Site (k : Kind) (n : Nat) (target : String) (q : CheckedProc) (pc : Nat) (s : Template) where
@@ -23,7 +17,7 @@ structure Site (k : Kind) (n : Nat) (target : String) (q : CheckedProc) (pc : Na
   call : q.code[pc]? = some (.step (.call target [] args []) yes no)
   supply : s.gather args = k.call n false
   width : args.length ≤ (k.call n true).size
-  reply : Public (s.restore args (k.call n true)) (k.row n true)
+  reply : Prefix (k.row n true) (s.restore args (k.call n true))
   saved : (s.clear args).toList.all harmless
   accepted : q.code[yes]? = some (.ret true)
   refused : q.code[no]? = some (.ret false)
@@ -33,14 +27,14 @@ def site? (k : Kind) (n : Nat) (target : String) (q : CheckedProc) (pc : Nat) (s
   match h : q.code[pc]? with
   | some (.step (.call name [] args []) y no) =>
     if ok : name = target ∧ s.gather args = k.call n false ∧ args.length ≤ (k.call n true).size ∧
-        Public (s.restore args (k.call n true)) (k.row n true) ∧ (s.clear args).toList.all harmless ∧ q.code[y]? = some (.ret true) ∧ q.code[no]? = some (.ret false) then
+        Prefix (k.row n true) (s.restore args (k.call n true)) ∧ (s.clear args).toList.all harmless ∧ q.code[y]? = some (.ret true) ∧ q.code[no]? = some (.ret false) then
       some ⟨args,y,no,by rw [h,ok.1],ok.2.1,ok.2.2.1,ok.2.2.2.1,ok.2.2.2.2.1,ok.2.2.2.2.2.1,ok.2.2.2.2.2.2⟩
     else none
   | _ => none
 
 inductive Code (k : Kind) (n : Nat) (target : String) (q : CheckedProc) : Guard → Nat → Template → Prop where
   | passed (call : Site k n target q pc s) : Code k n target q .pass pc s
-  | refused (ret : q.code[pc]? = some (.ret false)) (same : Public s (k.row n false)) : Code k n target q .refuse pc s
+  | refused (ret : q.code[pc]? = some (.ret false)) (same : Prefix (k.row n false) s) : Code k n target q .refuse pc s
   | test (op : q.code[pc]? = some (.step (.cmp .le x y) l r)) (a : s.number? x = some (.ref lhs)) (b : s.number? y = some (.ref rhs))
       (yes : Code k n target q ok l s) (no : Code k n target q fail r s) : Code k n target q (.le lhs rhs ok fail) pc s
   | jump (op : q.code[pc]? = some (.jump dst)) (more : Code k n target q guards dst s) : Code k n target q guards pc s
@@ -52,7 +46,7 @@ def check (p : Checked) (k : Kind) (n : Nat) (target : String) (q : CheckedProc)
   | 0,_,_,_ => none
   | fuel+1,guards,pc,s =>
     match h : q.code[pc]?,guards with
-    | some (.ret false),.refuse => if same : Public s (k.row n false) then some ⟨.refused h same⟩ else none
+    | some (.ret false),.refuse => if same : Prefix (k.row n false) s then some ⟨.refused h same⟩ else none
     | some (.step (.call ..) ..),.pass => (site? k n target q pc s).map fun c => ⟨.passed c⟩
     | some (.step (.cmp .le x y) l r),.le lhs rhs a b => do
       if names : s.number? x = some (.ref lhs) ∧ s.number? y = some (.ref rhs) then

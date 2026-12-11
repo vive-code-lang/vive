@@ -16,7 +16,7 @@ def withTypes (codes : Codes) (types : TypeNames) : Codes :=
   let names := {types with provider?}
   let lookup := fun name => codes.indirect.bind (· name) <|> (names.lookup? name).bind codes.group?
   let observe? := if names.prefixes.isEmpty then none else some (fun name seen => names.queries name seen)
-  {codes with indirect := some lookup, observe?}
+  {codes with indirect := some lookup, ambiguity? := names.ambiguity?, observe?}
 
 private def star (ts : Array Token) (i : Nat) : Bool :=
   ts[i+1]!.text == ":" && ts[i+2]!.text == ":" && ts[i+3]!.text == "*" &&
@@ -111,7 +111,7 @@ def settings (ts : Array Token) (codes : Codes) (inherited : List CodeSelection)
       pure (stop,names)
     else pure (0,inherited)
   let groups ← names.mapM fun ⟨t,opened⟩ => do
-    let some group := codes.group? t.text | throw (t.toSite,s!"unknown code family '{t.text}'")
+    let some group := codes.group? t.text | throw (t.toSite,codes.unknownFamily t.text)
     return Selection.mk t.text group opened
   unless Vive.allDistinct (groups.map (·.group.family)) do
     throw (names.head!.family.toSite,"duplicate code family")

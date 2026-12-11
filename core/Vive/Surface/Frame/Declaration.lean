@@ -66,7 +66,7 @@ def formalSlots : Parse (List String) := do
   let ty ← parseWord [",",")"]
   return names.toList.map (fun name => name ++ ":" ++ ty)
 
-/-- A field named `read` or `val` keeps its own spelling when the
+/-- A field named after a marker keeps its own spelling when the
     next token gives it a type, vacancy or delimiter. -/
 def formalMode? (word next : String) : Option Source.SlotMode :=
   if ["?",":",",",")"].contains next then none else Source.SlotMode.marker? word
@@ -103,7 +103,7 @@ def parseDeclaration (path : String) (file : Option String) : Parse Declaration 
   Surface.expect "err"
   let no ← parseArguments
   let inputs := args.flatMap fun (mode,slot) => mode.words slot
-  let words := Source.Signature.words inputs yes no (args.any (·.1 == .read))
+  let words := Source.Signature.words inputs yes no (args.any (·.1.explicitAccess))
   let words := words.map (TypeNames.mapSlot TypeNames.expandNotation)
   let frame ← liftM <| (Source.Signature.parse words).mapError fun e => s!"{path}:{site.line}:{site.column}: S_SIGNATURE: {name}: {e}"
   let body ← bracedBody name

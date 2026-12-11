@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Body
-import Vive.Core.IndexedBuffer.Operations
+import Vive.Core.IndexedBuffer
 
 /-! Logical values in a sparse backing appear in physical
     index order. A cleared prefix has no residents. Releasing

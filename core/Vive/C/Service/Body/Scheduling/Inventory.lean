@@ -19,6 +19,26 @@ def frame (f : Frame) : List Place :=
   (f.refs.toList.filterMap (physical ·.2.addr.base)) ++
   (List.range' f.base (f.endCell-f.base)).map Place.cell ++ f.banks.map Place.row
 
+/-- Fold the reference map directly. Its roots keep the map's order
+    and precede the automatic cells and bank rows. -/
+private def collectFrame (f : Frame) : List Place :=
+  let refs := f.refs.fold (fun roots _ loc => (physical loc.addr.base).elim roots (· :: roots)) []
+  refs.reverseAux ((List.range' f.base (f.endCell-f.base)).map Place.cell ++ f.banks.map Place.row)
+
+private theorem collected (entries : List (Nat × Location)) (roots tail : List Place) :
+    (entries.foldl (fun out row => (physical row.2.addr.base).elim out (· :: out)) roots).reverseAux tail =
+    roots.reverse ++ entries.filterMap (physical ·.2.addr.base) ++ tail := by
+  induction entries generalizing roots with
+  | nil => simp
+  | cons entry rest ih =>
+    rw [List.foldl_cons,ih]
+    cases found : physical entry.2.addr.base <;> simp [found,List.append_assoc]
+
+@[csimp] private theorem frame_eq : frame = collectFrame := by
+  funext f
+  simp only [frame,collectFrame,Std.HashMap.fold_eq_foldl_toList,collected,
+    List.reverse_nil,List.nil_append,List.append_assoc]
+
 theorem indirect {f : Frame} (h : f.at? slot = some l) (eq : physical l.addr.base = some p) : p ∈ frame f := by
   have in_ : (slot,l) ∈ f.refs.toList := Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr h
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_filterMap.mpr ⟨(slot,l),in_,eq⟩))

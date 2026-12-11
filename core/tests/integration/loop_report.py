@@ -156,6 +156,8 @@ fn combine src lut:bytes edit dst:mutbytes
         (source, "sum_u32le", "sum_u32le", "fitted strided map"),
         (source, "subtract_broadcast", "subtract_broadcast", "fitted floating-point map"),
         (source, "sum_u64le", "sum_u64le", "grouped lanes"),
+        (CORE / "std/int32_rows.vive", "convert_int32_inplace", "int32_integer_6",
+         "invariant selection of fitted maps"),
     ]:
         status, data = report(binary, path, entry, proc, "c")
         assert status == 0 and any(o["disposition"] == "selected" and o["recipe"] == recipe

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.ByteTable
 import Vive.Surface.Frame.PlaceBinding
 import Vive.Surface.Frame.Expressions.Calls
 import Vive.Surface.Frame.Expressions.Value
@@ -101,9 +102,10 @@ def operand : Compile String := do evaluator.word (← syntaxP valueExpression)
     directly into its declared carrier. -/
 def byteTableRow (e : Expr) : Compile String := do
   let ty := "bytes"
-  let e := Callables.byteRow e (← declaredByteType? e)
-  let dst ← if e matches .name .. then pure none else some <$> freshSlot ((← get).initialType ty e)
-  evaluator.word e dst (some ty)
+  let some row := ByteTable.rowValue? e (← declaredByteType? e)
+    | evaluator.word e none (some ty)
+  let dst ← freshSlot ((← get).initialType ty row)
+  evaluator.word row (some dst) (some ty)
 
 def expressionInto (dest : String) : Compile Unit := do
   discard <| evaluator.word (← syntaxP valueExpression) (some dest)

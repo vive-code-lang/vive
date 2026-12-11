@@ -24,44 +24,45 @@ def control : Reader (String × Nat)
     return ((id,n),rest)
   | _ => none
 
-private def many (parse : Reader α) : Nat → Reader (Series α)
-  | 0,_ => none
-  | n+1,ts => do
+private def many (parse : Reader α) : Fuel → Reader (Series α)
+  | .done,_ => none
+  | .more next,ts => do
     let loop := match ts with
       | .name "VV_UNROLL_COPY" :: .symbol "(" :: .symbol ")" :: rest => rest
       | _ => ts
     if let some ((id,count),.symbol "{" :: rest) := control loop then
-      let (body,.symbol "}" :: rest) ← many parse n rest | none
-      let (more,rest) ← many parse n rest
+      let (body,.symbol "}" :: rest) ← many parse (next ()) rest | none
+      let (more,rest) ← many parse (next ()) rest
       return (.loop id count body :: more,rest)
     if let some (x,rest) := parse ts then
-      let (more,rest) ← many parse n rest
+      let (more,rest) ← many parse (next ()) rest
       return (.once x :: more,rest)
     return ([],ts)
 
-def series (parse : Reader α) (ts : Tokens) := many parse (ts.length + 1) ts
+def series (parse : Reader α) (ts : Tokens) := many parse (.tokens 1 1 ts) ts
 
-private def comparisons : Nat → Reader (List Predicate)
-  | 0,_ => none
-  | n+1,ts => do
+private def comparisons : Fuel → Reader (List Predicate)
+  | .done,_ => none
+  | .more next,ts => do
     if let some (c,rest) := predicate ts then
-      let (cs,rest) ← comparisons n rest
+      let (cs,rest) ← comparisons (next ()) rest
       return (c :: cs,rest)
     return ([],ts)
 
 def inspection : Reader Inspection
   | .symbol "{" :: .name ty :: .name "value" :: .symbol ";" :: ts => do
     let (m,ts) ← move ts
-    let (checks,.symbol "}" :: ts) ← comparisons (ts.length+1) ts | none
+    let (checks,.symbol "}" :: ts) ← comparisons (.tokens 1 1 ts) ts | none
     return (⟨ty,m,checks⟩,ts)
   | _ => none
 
-def validation (parse : Reader α) : Reader (Option (Validation α))
-  | .symbol "{" :: .name "bool" :: .name "valid" :: .symbol "=" :: .name "true" :: .symbol ";" :: ts => do
-    let (checks,.name "if" :: .symbol "(" :: .symbol "!" :: .name "valid" :: .symbol ")" :: ts) ← series parse ts | none
-    let (no,.symbol "}" :: ts) ← jump ts | none
-    return (some ⟨checks,no⟩,ts)
-  | ts => some (none,ts)
+def validation (parse : Reader α) : Reader (Option (Validation α)) := fun ts => do
+  let some ts := ts.dropPrefix? [.symbol "{",.name "bool",.name "valid",.symbol "=",.name "true",.symbol ";"]
+    | return (none,ts)
+  let (checks,ts) ← series parse ts
+  let ts ← ts.dropPrefix? [.name "if",.symbol "(",.symbol "!",.name "valid",.symbol ")"]
+  let (no,.symbol "}" :: ts) ← jump ts | none
+  return (some ⟨checks,no⟩,ts)
 
 private def plusOne : Tokens → Option Tokens
   | .symbol "+" :: .name "UINT64_C" :: .symbol "(" :: .number 1 :: .symbol ")" :: ts => some ts

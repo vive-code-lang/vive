@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Imports
+import Vive.Compiler.Package.Codec.Declaration
 import Vive.Compiler.Package.WordContract
 import Vive.Compiler.HostCall
 
@@ -52,7 +53,11 @@ where
 
 def referenceProgram (units : List Unit) (bytes : BytePayloads := {}) : Result Checked := do
   if let some m := (units.flatMap (·.members)).find? (·.body.isNone) then
-    throw s!"Reference requires a checked body for {m.signature.name}"
+    let d := m.signature
+    let selector := if d.isPrivate then d.name else d.sourceName
+    let quoted := selector.replace "'" "'\\''"
+    throw <| s!"Reference requires a checked body for {d.sourceName} ({d.origin}). " ++
+      s!"Repack the declaring package with --body '{quoted}' and include the bodies it calls."
   bindByteData (← link units) bytes
 
 def invokeReference (units : List Unit) (root : String) (inputs : List String) (ranges : List WordContract)

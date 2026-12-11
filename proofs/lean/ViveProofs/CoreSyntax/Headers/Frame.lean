@@ -50,7 +50,8 @@ theorem shadowedType (s : TypeNames) (opened : s.prefixes.isEmpty = false) (name
 theorem competingTypes (s : TypeNames) (opened : s.prefixes = [a,b]) (unbound : s.bindings[name]? = none)
     (first : s.provider? (a ++ name) = some x) (second : s.provider? (b ++ name) = some y)
     (different : x ≠ y) : s.lookup? name = none := by
-  simp [Id.run, TypeNames.lookup?, TypeNames.opened?, opened, unbound, first, second, different]
+  simp [Id.run, TypeNames.lookup?, TypeNames.opened?, TypeNames.selection, opened, unbound, first, second, different]
+  split <;> simp [Except.toOption]
 
 def start (text : String) (file : Option String) (exports : Bool) (types : HeaderBindings) (locate : Line → Line)
     (localNames : Scope) (codes : Codes) : Context :=

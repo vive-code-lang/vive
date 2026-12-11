@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! Numbered identifiers for locals, labels and exported procedures. -/
 namespace Vive.Surface.NameSupply

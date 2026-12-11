@@ -2,7 +2,7 @@
 import Vive.C.Scalar.WordExpressions
 import Vive.Core.Native.ScalarC.Layout
 import Vive.Core.Native.ScalarC.Branches
-import Vive.Core.LowWordPlan
+import Vive.Core.LowWord.Rules
 
 /-! The allowed C expressions for computations on unsigned words. -/
 

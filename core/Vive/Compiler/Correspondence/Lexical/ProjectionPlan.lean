@@ -99,7 +99,7 @@ theorem tie.prepared {ins : List Nat} {i j : Nat} (key : ins[j]? = some i) (h : 
   obtain ⟨p,c,read,slice,rfl⟩ := h.2 w mem eq
   obtain ⟨p',c',parent,child,window_⟩ := narrow w mem
   have root : ins[w.position]! = i := by simp [List.getElem!_eq_getElem?_getD,eq,key]
-  rw [root,view_slot read] at parent
+  rw [root,readByteView_iff.mp read] at parent
   cases Value.byteView.inj (Option.some.inj parent)
   cases child_unique slice window_
   rw [eq] at child

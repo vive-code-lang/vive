@@ -19,13 +19,18 @@ private def plain : Nat → List String → Option (List String)
       return g.typedef ++ (← plain n rest)
     return x :: (← plain n tail)
 
-def declaration (profile : Profile) (text : String) : Option String := do
+private def unguard (text : String) : Option String := do
   let lines := text.splitOn "\n"
   let body ← plain lines.length lines
-  Service.Body.Parser.original profile (String.intercalate "\n" body)
+  return String.intercalate "\n" body
+
+/-- Replace guarded object declarations with their checked typedefs.
+    Leave the complete worker definitions for profile selection. -/
+def unguarded (u : TranslationUnit) : TranslationUnit :=
+  {u with declarations := u.declarations.filterMap unguard}
 
 def source (u : TranslationUnit) (profile : Profile) : Service.Body.Parser.Selection :=
-  ⟨profile.observe,u.declarations.filterMap (declaration profile),u.definitions.filterMap (Service.Body.Parser.original profile)⟩
+  Service.Body.Parser.select (unguarded u) profile
 
 def parse (u : TranslationUnit) (profile : Profile) : Definitions :=
   Service.Body.Parser.compileWith u (source u profile) (typed := true)

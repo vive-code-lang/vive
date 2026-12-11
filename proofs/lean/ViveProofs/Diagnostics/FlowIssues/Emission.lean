@@ -27,7 +27,7 @@ private theorem done {d : Proc} (ok : Bool) (run : Result Unit) (value : α) :
   cases run <;> rfl
 
 private theorem returns {d : Proc} (run : Result Unit) (value : α) :
-    status (d.atInstruction pc (run.mapError fun e => s!"{e} when '?' returns err from procedure '{d.name}'") >>=
+    status (d.atInstruction pc (run.mapError fun e => s!"{e} when '?' returns err from procedure '{d.sourceName}'") >>=
       fun _ => pure value) = publish d pc (run.mapError Cause.propagated) := by cases run <;> rfl
 
 theorem emission_eq (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) :

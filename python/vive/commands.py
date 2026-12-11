@@ -18,7 +18,12 @@ USAGE = """Usage: vive COMMAND ...
   surface check FILE [--core-library FILE]
                                      Report the source profile and Core admission
   api FILE [--entry NAME]            Show the public source contract
+  core-api FILE [--within] [--select NAME]...
+  context FILE --entry NAME [--expand NAME] [--dependencies] [--format structured|source|auto]
+  edit inspect | edit apply          Read or replace one checked function body
   emit-core FILE | emit-core-export FILE | emit-core-unit FILE
+  emit-core-exports FILE --entry NAME [--entry NAME]... --output-dir DIR
+  build-lib FILE -o DIR [--entry NAME | --entries NAME...]
   inspect FILE NAME (PC | line:N) [--shorten] [--try LINE]...
   loops FILE NAME [--proc INSTANCE] [--json]
   ssa FILE NAME                      Show the procedure in SSA form
@@ -56,7 +61,7 @@ def dispatch(args: list[str], *, checkout: bool = False) -> tuple[str, list[str]
         if path.is_dir() or path.suffix in (".toml", ".vpkg"):
             return "package", (["--surface", *args] if value_call else args)
 
-    if not checkout and (command in _CHECKOUT_CORE or command in HOST_COMMANDS):
+    if not checkout and command in _CHECKOUT_CORE:
         raise SystemExit(f"vive {command} requires a source checkout.")
     if command in ("check", "run"):
         typed = {"--core-library", "--entry", "--inputs"} if command == "run" else {"--core-library"}

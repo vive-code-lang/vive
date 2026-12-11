@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Incoming
+import Vive.Core.Optimize.Loops.Incoming.Certificate
 import Vive.Core.Optimize.ReturnBoundsProof
 
 namespace Vive.Core.Loops.Incoming
@@ -198,7 +198,7 @@ private theorem materialized (path : Analysis.Visit (RawStep proc policy) start 
         simpa [length,readLength,liveAt,entered,slot,size,bind,pure,Except.bind,Except.pure,Except.toOption] using checked
       · contradiction
 
-private theorem enter_call (check : closed prog root inputs rows)
+private theorem enter_call (check : closed prog root inputs rows floors)
     (member : p ∈ prog.procs) (walk : Analysis.Visit (Propagates p (inputs.getD p.decl.name [])) start pc s)
     (path : Analysis.Visit (RawStep p policy) start pc s)
     (previous : Valid (inputs.getD p.decl.name []) (rows.getD p.decl.name []) s)
@@ -224,7 +224,7 @@ private theorem enter_call (check : closed prog root inputs rows)
 
 private theorem saved_valid (inputsOK : ReturnBounds.InputEvidence prog inputs)
     (rootLookup : prog.procs.find? (·.decl.name == root.decl.name) = some root)
-    (check : closed prog root.decl.name inputs rows)
+    (check : closed prog root.decl.name inputs rows floors)
     (saved : SavedPath prog policy root initial proc start stack) :
     prog.procs.find? (·.decl.name == proc.decl.name) = some proc ∧
     Valid (inputs.getD proc.decl.name []) (rows.getD proc.decl.name []) start := by
@@ -266,7 +266,7 @@ private theorem atLaunch (startPC : Provider.LaunchPC p pc atPC)
 
 private theorem arrived (inputsOK : InputPlan.Held prog inputs grant)
     (rootLookup : prog.procs.find? (·.decl.name == root.decl.name) = some root)
-    (check : closed prog root.decl.name inputs rows)
+    (check : closed prog root.decl.name inputs rows floors)
     (saved : Provider.Arrival prog policy grant root initial proc start) :
     prog.procs.find? (·.decl.name == proc.decl.name) = some proc ∧
     Valid (inputs.getD proc.decl.name []) (rows.getD proc.decl.name []) start := by
@@ -286,12 +286,11 @@ private theorem arrived (inputsOK : InputPlan.Held prog inputs grant)
 theorem valid_at (inputsOK : ReturnBounds.InputEvidence prog inputs)
     (rootLookup : prog.procs.find? (·.decl.name == root.decl.name) = some root)
     (reached : Reachable prog policy root args initial proc pc s)
-    (used : ((validateExtents prog root.decl.name inputs proposed).getD proc.decl.name []).lookup j = some n) :
+    (check : closed prog root.decl.name inputs rows floors)
+    (used : (rows.getD proc.decl.name []).lookup j = some n) :
     n ≤ length s j := by
-  rcases validated_extents prog root.decl.name inputs proposed with empty | all
-  · simp [empty] at used
   obtain ⟨start,stack,saved,path⟩ := reached.calls
-  obtain ⟨found,valid⟩ := saved_valid inputsOK rootLookup all saved
+  obtain ⟨found,valid⟩ := saved_valid inputsOK rootLookup check saved
   have current := valid_frame valid (fun _ kept => (inputsOK.holds kept found path).symm)
   exact (current j n (lookup_mem used)).2
 
@@ -299,11 +298,10 @@ theorem valid_provider (inputsOK : InputPlan.Held prog inputs grant)
     (rootLookup : prog.procs.find? (·.decl.name == root.decl.name) = some root)
     (saved : Provider.Arrival prog policy grant root initial proc start)
     (path : Provider.History prog policy grant proc start pc s)
-    (used : ((validateExtents prog root.decl.name inputs proposed).getD proc.decl.name []).lookup j = some n) :
+    (check : closed prog root.decl.name inputs rows floors)
+    (used : (rows.getD proc.decl.name []).lookup j = some n) :
     n ≤ length s j := by
-  rcases validated_extents prog root.decl.name inputs proposed with empty | all
-  · simp [empty] at used
-  obtain ⟨found,valid⟩ := arrived inputsOK rootLookup all saved
+  obtain ⟨found,valid⟩ := arrived inputsOK rootLookup check saved
   have current := valid_frame valid (fun i keep => (inputsOK.source (List.mem_of_find?_eq_some found) path i keep).symm)
   exact (current j n (lookup_mem used)).2
 

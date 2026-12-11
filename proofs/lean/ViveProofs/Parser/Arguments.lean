@@ -193,8 +193,8 @@ theorem Lifts.callActual {child other : ExprRule} (f : Lifts (child 1) (other 1)
   intro s x t h
   unfold CallActual at h ⊢
   split <;> rename_i selected <;> simp only [selected,Bool.false_eq_true,↓reduceIte] at h
-  · obtain ⟨key,_,value,rfl⟩ := h
-    exact ((f value).before (Span.advance.trans .advance)).map fun arg => ⟨key,_,arg,rfl⟩
+  · obtain ⟨_,_,label,_,value,rfl⟩ := h
+    exact ((f value).before label.span).map fun arg => ⟨_,_,label,_,arg,rfl⟩
   split <;> rename_i selected <;> simp only [selected,Bool.false_eq_true,↓reduceIte] at h
   · exact .known h.span h
   · exact f h

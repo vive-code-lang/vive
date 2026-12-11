@@ -99,7 +99,7 @@ theorem field_call_entry {caller callee : CheckedProc} {slots : Slots} {front la
     ∃ child k, Machine.advance program policy ⟨caller,pc,slots⟩ stack mem = .ok (.next child (k :: stack) mem) ∧
       child.slots[front.length]? = some (some v) ∧ k.parents = [] ∧ k.yes = yes ∧ k.no = no := by
   let args := front ++ field :: later
-  let values := (args.map (fun i => slots[i]!)).toArray
+  let values := gatherArgs slots args
   let child := Machine.frame callee values
   let k : Machine.Continuation := ⟨⟨caller,pc,moveArgs slots args⟩,args,[],yes,no⟩
   refine ⟨child,k,?_,?_,rfl,rfl,rfl⟩
@@ -109,7 +109,7 @@ theorem field_call_entry {caller callee : CheckedProc} {slots : Slots} {front la
     have value : slots[field]! = some v := by rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,resident]; rfl
     change (entrySlots callee values)[front.length]? = _
     rw [entrySlots, Array.getElem?_append_left bound]
-    simp only [values,List.getElem?_toArray,List.getElem?_map,arg]
+    simp only [values,Range.gather_actual arg]
     exact congrArg some value
 
 /-- For either ordinary outcome the real return edge restores the callee's

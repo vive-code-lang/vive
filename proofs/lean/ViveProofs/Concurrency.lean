@@ -60,13 +60,13 @@ def ClearsWithin (m : Network C) (limit : Nat) : Prop :=
 
 private theorem matched_wait (h : Progress.Matched m xs ys) (r : Progress.Resources) :
     blockedChannel m ⟨xs,r⟩ = blockedChannel m ⟨ys,r⟩ := by
+  cases empty : r.channels.isEmpty
+  case true => simp [blockedChannel,empty]
   induction h with
   | nil => rfl
   | cons delay _ ih =>
-    simp only [blockedChannel, List.any_cons] at *
-    cases delay with
-    | same => rw [ih]
-    | path first _ now => simp only [first,now,ih]
+    simp only [blockedChannel,empty,Bool.not_false,Bool.true_and,List.any_cons] at *
+    rw [delay.same_event,ih]
 
 private theorem tracked_wait (h : Tracks m u v) : blockedChannel m u = blockedChannel m v := by
   cases u; cases v; cases h.same
@@ -111,8 +111,8 @@ private theorem ready (accepted : Progress.certify m = .ok ()) (history : Histor
   | nil =>
     obtain ⟨_,_,row,_⟩ := List.lookup_eq_some_iff.mp pick
     have member : (who,Progress.Cursor.run pc) ∈ w.actors := by rw [row]; simp
-    have free := List.any_eq_false.mp clear (who,Progress.Cursor.run pc) member
-    rcases channel with h|h <;> simp [head,replies,h,Except.toOption] at free
+    have blocked := Progress.blocked_of_disabled member head channel replies
+    simp [blocked] at clear
 
 /-- A computable threshold in units of interactions. -/
 def waitLimit (m : Network C) : Vive.Core.Result Nat := do

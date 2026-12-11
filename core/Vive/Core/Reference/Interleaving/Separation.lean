@@ -45,9 +45,9 @@ theorem Division.transfer (ok : Division rs q f xs ws g ys vs cross)
   · rw [if_neg same] at rule
     apply before _ _ (.inr same) rule.1 _ _ xAt yAt region pos
     · rw [←rule.2.1]
-      exact Objects.narrowed xView.within.1 xView.within.2.1 xView.within.2.2 u
+      exact Objects.narrowed xView.within u
     · rw [←rule.2.2]
-      exact Objects.narrowed yView.within.1 yView.within.2.1 yView.within.2.2 v
+      exact Objects.narrowed yView.within v
 
 def Distributed (rs : List Record) (a : Activation) (gate : Parallel.Site) (l r : CheckedProc) :=
   let x := gather a.frame.slots gate.left

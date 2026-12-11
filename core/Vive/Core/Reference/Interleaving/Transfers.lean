@@ -7,7 +7,7 @@ namespace Vive.Core.Reference.Interleaving
 theorem gather_at (s : Slots) (arm : Parallel.Arm) (j : Fin arm.slots.length) :
     (gather s arm)[j.val]! = s[arm.slots[j]]! := by
   rw [getElem!_pos _ _ (by simp [gather,j.isLt])]
-  simp [gather]
+  simp [gather,gatherArgs]
 
 private theorem gather_origin (seen : (gather s arm)[j]! = some x) :
     ∃ h : j < arm.slots.length, s[arm.slots[j]]! = some x := by

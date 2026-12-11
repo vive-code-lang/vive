@@ -103,8 +103,20 @@ def main():
         parser.error('unrecognized arguments: ' + ' '.join(rest))
 
     from scripts.lean_tools import lake_for, lean_tools
-    with lean_tools(lake_for(CORE, args.lake)) as (lake, env):
+    try:
+        selected = lake_for(CORE, args.lake)
+    except ValueError as error:
+        parser.error(str(error))
+    with lean_tools(selected) as (lake, env):
         return run_command(args, parser, lake, env)
+
+
+def check_python():
+    from scripts.lean_tools import main_checkout
+    python = ROOT / '.venv/bin/python'
+    if not python.is_file():
+        python = main_checkout(ROOT) / '.venv/bin/python'
+    return str(python) if python.is_file() else sys.executable
 
 
 def surface_python(run, python):
@@ -193,10 +205,7 @@ def run_command(args, parser, resolved, env):
         run([sys.executable, CORE/'tools/packages/build.py', *args.args], Path.cwd())
         return
     if args.command == 'check':
-        common = subprocess.check_output(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
-                                         cwd=ROOT, text=True).strip()
-        python = next((str(p) for p in (ROOT/'.venv/bin/python', Path(common).parent/'.venv/bin/python')
-                       if p.is_file()), sys.executable)
+        python = check_python()
         layers = [args.layer, *args.more]
         if all(layer in CORE_SUITES for layer in layers):
             suites = [suite for layer in layers for suite in CORE_SUITES[layer]]

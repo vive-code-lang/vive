@@ -20,10 +20,10 @@ open Native.FloatingC.Wiring (Layout)
 variable {w : Layout} {s out : Slots} {store result : Store}
 
 def Preserved (w : Layout) (s out : Slots) := ∀ (j : Nat) param, w.params[j]? = some param → w.site.borrowed j param = false →
-  out[j]? = (actuals s w.args)[j]?
+  out[j]? = (gatherArgs s w.args)[j]?
 
 def Supplied (w : Layout) (s out : Slots) := ∀ (j : Nat) param, w.params[j]? = some param → w.site.borrowed j param = false →
-  ∀ v, out[j]? = some (some v) → (actuals s w.args)[j]? = some (some v)
+  ∀ v, out[j]? = some (some v) → (gatherArgs s w.args)[j]? = some (some v)
 
 theorem restore_supplied (wires : w.Connected kept) (parent : Physical w s store)
     (child : Cells w.params out result) (room : w.args.length ≤ out.size) (same : Supplied w s out) :

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import Vive.Core.Optimize.Constants
+import Vive.Core.Optimize.Inputs
 
 namespace WordClock
 open Vive.Core

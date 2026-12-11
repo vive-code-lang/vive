@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Difference.Plan
 import Vive.Core.Difference.Reference
 
 /-! Prove a removed comparison from the difference between its

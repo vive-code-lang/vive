@@ -32,12 +32,13 @@ structure Worker (catalog : Catalog) (v : Selection.Validation src linked graph 
   proc : CheckedProc
   reading : Reading original proc
 
-def worker (m : Whole.Member catalog v) : Result (Worker catalog v) := do
+def worker (m : Whole.Member catalog v) (bindings : Thunk (Frame.Bindings linked graph)) :
+    Result (Worker catalog v) := do
   match h : retained m.authored with
   | none => return ⟨m, m.proc, .original h⟩
   | some s =>
     let q := m.actual
-    let b ← (Body.certify s v.context graph q).mapError (fun reason => s!"{q.decl.sourceName}: {reason}")
+    let b ← (Body.certify s v.context graph q bindings.get).mapError (fun reason => s!"{q.decl.sourceName}: {reason}")
     return ⟨m, b.val.proc, .authored h b.val b.property⟩
 
 theorem Reading.name {m : Whole.Member catalog v} (r : Reading m q) : q.decl.name = m.proc.decl.name := by
@@ -49,11 +50,11 @@ theorem Reading.name {m : Whole.Member catalog v} (r : Reading m q) : q.decl.nam
     rw [Checked.findProc?_eq] at found
     simpa using List.find?_some found
 
-private def workers : (ms : List (Whole.Member catalog v)) →
+private def workers (bindings : Thunk (Frame.Bindings linked graph)) : (ms : List (Whole.Member catalog v)) →
     Result {ws : List (Worker catalog v) // ws.map Worker.original = ms}
   | [] => .ok ⟨[], rfl⟩
   | m :: ms => do
-    match made : worker m with
+    match made : worker m bindings with
     | .error reason => throw reason
     | .ok w =>
       have eq : w.original = m := by
@@ -63,7 +64,7 @@ private def workers : (ms : List (Whole.Member catalog v)) →
         · obtain ⟨_, _, tail⟩ := Result.bind_ok made
           cases tail
           rfl
-      let rest ← workers ms
+      let rest ← workers bindings ms
       return ⟨w :: rest.val, by simp [eq, rest.property]⟩
 
 def interpreted (c : Whole.Certificate catalog v) (ws : List (Worker catalog v)) : Checked :=
@@ -76,7 +77,8 @@ structure Certificate (c : Whole.Certificate catalog v) where
   backward : Alignment.Certificate graph (interpreted c members) root
 
 def certify (c : Whole.Certificate catalog v) : Result (Certificate c) := do
-  let ws ← workers c.members
+  let bindings := Core.deferredIndex fun _ => ({} : Frame.Bindings linked graph)
+  let ws ← workers bindings c.members
   let p := interpreted c ws.val
   return ⟨ws.val, ws.property, ← Alignment.certify p graph root, ← Alignment.certify graph p root⟩
 

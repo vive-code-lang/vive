@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Words.Algebra
-import Vive.Core.LowWordPlan
+import Vive.Core.LowWord.Rules
 
 /-! The unsigned C operators on 32-bit values commute with discarding
     the high bits of full words. A small mask also constrains the result. -/

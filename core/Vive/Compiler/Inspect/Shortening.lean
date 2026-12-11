@@ -128,7 +128,7 @@ private def localEdits (row : String) (ts : Array Surface.Token) : List RangeEdi
 private def unitStep? (ts : Array Surface.Token) (last op : Surface.Token) (rhs : Nat) : Option RangeEdit := do
   guard (op.text == "+" || op.text == "-")
   let one ← ts[rhs]?
-  guard (one.text == "1" && ts[rhs+1]?.any (·.text == "<eof>"))
+  guard (one.text == "1" && ts[rhs+1]?.any fun t => t.text == "<eof>" || t.text == ";")
   return ⟨last.endColumn - 1, one.endColumn - 1, op.text ++ op.text⟩
 
 /-- The repeated destination must be the left operand of the outermost
