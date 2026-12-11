@@ -39,16 +39,21 @@ abbrev Group := Slots × Array String
 
 def lane (hint : String) (index : Nat) := if index == 0 then hint else s!"{hint}_{index}"
 
+/-- Unpack the group before extending either member. Retaining the group
+    during `Slots.add` would copy the labels and formals at every lane. -/
+@[inline] private def pushLane (group : Group) (formal : Source.Formal) (primary : Bool) : Group :=
+  let (slots,names) := group
+  let (slots,name) := slots.add formal primary
+  (slots,names.push name)
+
 def addLane (group : Group) (hint : String) (carrier : String) (live : Bool) (mode : Source.SlotMode) (index : Nat) : Group :=
-  let (slots,name) := group.1.add ⟨lane hint index,some carrier,live,mode,none⟩ (live && index == 0)
-  (slots,group.2.push name)
+  pushLane group ⟨lane hint index,some carrier,live,mode,none⟩ (live && index == 0)
 
 def Slots.group (s : Slots) (hint carrier : String) (width : Nat) (live : Bool) (mode : Source.SlotMode) : Group :=
   Analysis.Indexed.foldlRange width (s,#[]) fun g i => addLane g hint carrier live mode i
 
 @[inline] def resultLane (g : Group) (arg : String × Nat) : Group :=
-  let (slot,name) := g.1.add ⟨s!"result{arg.2}",some arg.1,false,.place,none⟩
-  (slot,g.2.push name)
+  pushLane g ⟨s!"result{arg.2}",some arg.1,false,.place,none⟩ false
 
 def Slots.result (s : Slots) (carriers : Array String) : Group :=
   Analysis.Indexed.foldlArray carriers (s,#[]) fun g i carrier => resultLane g (carrier,i)
