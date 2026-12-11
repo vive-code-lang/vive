@@ -594,3 +594,39 @@ edit after the leaf returned still used the original captured caller
 overlay and refused the stale report. The default independent profile and
 its Unicode, overlay, parser and stale controls still pass. No provider
 graph, multi-hop dependency, repair, or compiler change was introduced.
+
+### Reuse a parsed module without reusing diagnostics
+
+The [matched comparison](../../../surface/tests/editing/diagnostic-islands/README.md#reuse-one-parsed-module)
+at `70c9b228d8` uses 24 scalar functions, two nominal domains and one local
+call. Each timed observation had to equal the entire report from the
+ordinary masking observer. A separate oracle checks the locations, errors
+and caller status. Same-length edits invalidate the observation; repairing
+the leaf exposes the caller's own error. Neither arm supplies a value for
+a failed expression or drops an eligible check.
+
+On x86-64 WSL2 (Core Ultra 9 185H, Python 3.12.7), both arms used one
+warmed Lean 4.19.0 interpreter and compiler source `85384239a3`.
+`compare.py --extra-functions 20 --rounds 3` exited 0: 12 pairs after a
+warm-up pair per input. The original `check.py` also exited 0, including
+its three Reference executions. Observed and stale `--snapshot` CLI
+invocations exited 0 and 2. Medians below are for whole observations,
+excluding process startup; counts are per observation.
+
+| Input | Parses: mask / snapshot | Checks in each arm | Mask wall ms | Snapshot wall ms |
+| --- | ---: | ---: | ---: | ---: |
+| Blocked caller | 26 / 1 | 24 | 74.32 | 36.54 |
+| Changed failed leaf | 26 / 1 | 24 | 73.72 | 36.56 |
+| Failed caller after leaf repair | 27 / 1 | 25 | 78.83 | 38.39 |
+| Healthy | 27 / 1 | 25 | 83.95 | 43.43 |
+
+This measures a single generated module shape and an interpreted adapter,
+not compiled editor latency. The remaining admissions still consume time.
+Keep the feature opt-in until a representative end-to-end workload shows
+an advantage. To inspect the [raw paired samples](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-snapshot-20261211.tar.gz)
+from the repository root:
+
+```sh
+python3 scripts/artifacts.py restore surface-diagnostic-snapshot --from release
+jq '.samples[] | {case, pair, arm, parses, checks, parseNs, checkNs, wallNs}' surface/tests/editing/diagnostic-islands/snapshot-20261211.json
+```

@@ -1,6 +1,6 @@
 # Vive recovery checkpoint
 
-Refreshed 2026-12-01. Use sections 2-7 to pick up work. The dated logs
+Refreshed 2026-12-11. Use sections 2-7 to pick up work. The dated logs
 after section 12 preserve evidence and decisions, not a second work queue.
 
 ## 1. Project and workstream
@@ -14,12 +14,11 @@ parity remain future milestones.
 ## 2. Goal and governing instructions
 
 The user asked for thorough research into published proofs and techniques,
-and to expand the plan for both Surface and Core. The latest implementation
-direction was "go ahead and implement the next Core experiment and verify it,
-continue autonomously and do not stop". The shared signed frame has landed.
-The current request is to document the handoff for a new session. At pickup,
-continue the next bounded Core experiment (section 7), not the completed
-shared frame or the earlier website redesign.
+and to expand the plan for both Surface and Core. After the shared signed
+frame and its handoff, the user requested: "go ahead and implement both
+experiments and verify them". These are the checked Core motion classifier
+and the Surface single-edge diagnostic snapshot comparison. Neither changes
+the language contract or asks for a new grammar or optimizer default.
 
 Work autonomously, preserve the already recovered Pi-Sol history, publish
 qualified changes separately on `main`, and retire task-owned scratch. The
@@ -51,19 +50,25 @@ draft or review in isolation. No shared Git hold applies.
 
 | Workstream | Current state | Provenance and boundary |
 | --- | --- | --- |
-| Canonical Git | Fetched `origin/main` at `d026ced44b066e337c1d69583003a58e4472602c` before this refresh. | **VERIFIED** by fetch. Refresh `origin/main` again; do not pin new work to this pre-refresh tip. |
-| Local checkouts | `/home/shahzad/~~/vive` at `c2e0c8910` was clean, 0 ahead and 36 behind that tip. `/home/shahzad/~~/vive-count-four` was clean and detached at `725f6afbb`. | **VERIFIED** by `git status`, `git worktree list --porcelain` and `git rev-list --left-right --count HEAD...origin/main`. Neither checkout is the new implementation base. |
+| Implementation base | Both fixtures use compiler source `85384239a322172ee82c9e17260a7694889e8a54`. | **VERIFIED** by `git rev-parse HEAD` in the clean implementation worktree before editing. Fetch current `origin/main` at pickup. |
+| Local checkouts | Implementation worktree: `/home/shahzad/~~/vive-current`. The original `/home/shahzad/~~/vive` at `c2e0c89101` and `/home/shahzad/~~/vive-count-four` at `725f6afbb8` were both clean. | **VERIFIED** by `git status --porcelain` and `git rev-parse --short HEAD` in each checkout. Preserve the historical checkouts. |
 | Shared signed Core frame | Published for successful scalar shared `compare_value`. Checks actual Reference return, all physical caller slots and unchanged memory. Shared branch has only a local theorem. | **VERIFIED** publication and source. **CLAIMED** from the [producing receipt](docs/research/math-corpus-coverage/experiments.md#prove-the-generated-shared-signed-reference-frame), not rerun: exit 0, 177 Surface, 295 Reference and 590 native observations. No native theorem. |
-| Core loop motion | The guarded divider already rejects a concrete exit bypass; other moved fallible candidates are also refused. The next anticipation classifier is not in the fetched fixture. | **VERIFIED** by source inspection. Prior guard/peel replay is **CLAIMED** from the [receipt](docs/research/math-corpus-coverage/experiments.md#validate-the-selected-core-motion-plan), not rerun. |
-| Surface research | One blocked local-caller edge and a separate executed arithmetic-guidance trial landed at `26893e52b` and `49738cf8d4`. | **VERIFIED** publication. Cohort and executable outcomes are **CLAIMED** from the producing receipts. No broader recovery, default enablement or model-wide claim. |
-| Build capacity | Linux 614 GiB free; Windows `/mnt/c` 273 MiB free at pickup. No `lean` or `lake` on `PATH`. The earlier shared-proof scratch was absent. | **VERIFIED** by `df -h / /mnt/c`, `command -v`, and path checks. The historical `vive` binary was present, not matched to canonical source. |
+| Core loop motion | `ec4cb5ee22` distinguishes eight anticipation/permission controls and does not move any fallible operation. | **VERIFIED**: focused runner exit 0, including guarded and peeled workers, 13 Reference, 52 untouched native and 13 instrumented histories, plus four Reference and eight native division decisions. [Receipt](docs/research/math-corpus-coverage/experiments.md#distinguish-anticipation-from-permission). |
+| Surface diagnostics | `70c9b228d8` reuses one parse per observation; all eligible admissions still run. | **VERIFIED**: original regression and scaled comparison both exited 0. Across 12 timed pairs on a 24-function module the complete reports matched, including the blocked caller. [Timing boundary and samples](docs/research/math-corpus-coverage/experiments.md#reuse-a-parsed-module-without-reusing-diagnostics). The separate arithmetic-guidance cohort was not rerun. |
+| Build capacity | At setup Linux had 711 GiB free and the backing Windows volume had 11 GiB free. Use the pinned Lean 4.19.0 with checked-out compiler sources, not an unrelated cached compiler. | **VERIFIED** with `df -h / /mnt/c`. Recheck before building. |
 
-The isolated docs worktree was clean before editing. This refresh changes
-only `HANDOVER.md`; the receiving implementation worktree should start
-clean. No compiler, native suite or model cohort was rerun for this refresh.
+Expect a clean implementation worktree after publication. The replay built
+867 matched Lean imports in RAM; the import build and focused runners
+exited 0. No production optimizer, public syntax or default editor behavior
+changed. No application benchmark, model cohort or full suite was run.
 
 ## 5. Latest deliveries
 
+- `ec4cb5ee22`: distinguishes anticipation from motion permission. A shared
+  suffix is not an avoiding cycle, and all-path reach does not justify
+  exposing a refusal earlier.
+- `70c9b228d8`: opt-in single-observation snapshot. The independent
+  masking observer remains the default and the correctness control.
 - `d026ced44`: checked admission adds two private `val` copies. The shared
   signed wrapper passes `[3,4,2]` and returns `[a,b,result,a,b,a,b]` without
   a separate output write. Two mutants keep the correct Boolean but each
@@ -109,40 +114,29 @@ Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d
 
 ## 6. In flight
 
-No task-owned compiler, validation runner, agent, or service was observed
-active. The previous proof worktree and its scratch were absent. A read
-after the shared-frame board receipt returned no newer messages in that
-read; recheck current claims. Peer local state is not inferred from silence.
-The roadmap below is queued, not running. No old session handle is required.
+Both research fixtures and their focused checks are complete. The raw
+Surface timing asset was restored and compared byte-for-byte before
+cleanup. The temporary compiler namespace and task scratch are retired;
+no agent, job handle or build cache is needed to pick up this work.
+Check fresh board claims before starting another experiment.
 
 ## 7. First action and roadmap
 
-**First: qualify bounded Core anticipation without moving any operations.**
-Fetch canonical `main`, check current overlap, and inspect `placementMove`
-and the guarded divide in
-[ValidateMotion.lean](core/tests/integration/loop_plans/ValidateMotion.lean).
-Reuse [`div_guarded`/`div_early`](core/tests/integration/loop_plans/motion-placement.vive)
-for the existing exit-bypass result.
+**First: decide whether the Surface result transfers to a real edit.**
+Fetch current `origin/main`, check current claims, and start at the
+[snapshot replay](surface/tests/editing/diagnostic-islands/README.md#reuse-one-parsed-module).
+Select a representative standalone module within the existing profile,
+record its ordinary reports through a failed leaf and repair, then compare
+startup-inclusive latency with matched compiled tools. Retain the independent
+per-declaration and whole-report assertions. A positive finding needs lower
+end-to-end cost without weakening freshness or skipping checks. Until then,
+keep the masking observer as the default.
 
-1. Freeze independent checked cases for an exit bypass, a cycle before the
-   original instruction, an intervening call with unproved completion, and
-   a changed operand reaching definition. Also include an acyclic all-path
-   reach positive and a separate total-operation case. Use `SSA.successors`
-   on the checked graph. A visited bit alone cannot tell convergence from
-   a source-avoiding cycle; unknown edges or exhausted bounds are unproved.
-2. Report evidence separately from permission: even all-path reach does not
-   authorize moving a fallible operation. Run the focused motion matrix
-   from section 10 on a matched host. Inspect its exact exit, independent
-   classifications, and existing selected-body/Reference/native controls.
-   Update the [receipt](docs/research/math-corpus-coverage/experiments.md)
-   and [Core research plan](docs/surface-core-plan.md#6-core-prove-one-projection-step-against-the-actual-reference-machine).
-   The slice is finished when the controls distinguish these reasons,
-   existing movement policy stays unchanged, and the tested result is
-   published. It is not a general termination or native refinement proof.
-3. Separately, [Surface](docs/surface-core-plan.md#5-surface-separate-recovery-evidence-from-a-repair-suggestion)
-   should measure repeated parse/check cost on a scaled module and require
-   identical diagnostics when reusing a parsed snapshot. Keep the one-edge
-   bound; no provider support or executable recovery in that study.
+**Core: no new placement rule follows from this result.** If a real worker
+needs to move a fallible operation, record the expected observable write
+prefix on success and refusal first. Compare original vs proposed placement
+on that worker. Without such a use case, leave the optimizer unchanged;
+the bounded classifier is not a termination or native refinement theorem.
 
 **Longer queue: confirm status with the owning plan or issue first.**
 
@@ -199,7 +193,7 @@ are absolute on any clone. The measured local path uses a literal `~~`.
 | --- | --- |
 | Instructions and coordination | `$ROOT/AGENTS.md`, `$ROOT/docs/agent-coordination.md` |
 | Research corpus, plan and receipts | `$ROOT/docs/research/math-corpus-coverage/README.md`, `$ROOT/docs/surface-core-plan.md`, `$ROOT/docs/research/math-corpus-coverage/experiments.md` |
-| Next fixture | `$ROOT/core/tests/integration/loop_plans/ValidateMotion.lean`, `$ROOT/core/tests/integration/loop_plans/motion-placement.vive` |
+| Research fixtures | `$ROOT/core/tests/integration/loop_plans/ValidateMotion.lean`, `$ROOT/core/tests/integration/loop_plans/motion-placement.vive`, `$ROOT/surface/tests/editing/diagnostic-islands/compare.py` |
 | Runners and pin | `$ROOT/docs/research/math-corpus-coverage/check_motion_placement.py`, `$ROOT/docs/research/math-corpus-coverage/check_signed_predicate.py`, `$ROOT/core/lean-toolchain` |
 | Owning state and contracts | `$ROOT/core/PLAN.md`, `$ROOT/surface/PLAN.md`, `$ROOT/surface/STATE.md`, `$ROOT/surface/PROGRESS.json`, `$ROOT/core/spec/SPEC.md`, `$ROOT/surface/spec/SPEC.md` |
 | Evidence and scratch rules | `$ROOT/docs/artifacts/README.md`; no live task logs to inherit. Record new disposable logs under a task-owned `/tmp` directory before growth. |
@@ -230,18 +224,20 @@ git -C "$root" show origin/main:HANDOVER.md
 git -C "$root" show origin/main:core/tests/integration/loop_plans/ValidateMotion.lean
 ```
 
-On the fresh implementation worktree, use a source-matched Core import
-build, Lean 4.19.0 (see the pin), Python 3 with assertions enabled and
-Clang. Run the motion command for the next slice. The signed command is
-only for signed proof changes, not a gate for loop work. These runtime
-commands were not rerun in the docs refresh.
+Use the pinned Lean toolchain and imports built from the compiler revision
+being tested. Keep host Clang first on `PATH` for generated C. For Surface,
+build the corresponding `surfaceCompiler` on a host with sufficient space.
+The [study README](surface/tests/editing/diagnostic-islands/README.md#reuse-one-parsed-module)
+describes the equivalent private launcher options used for the RAM replay.
 
 ```sh
 root=$(git rev-parse --show-toplevel)
 cd "$root/core"
 lean=$(lake env which lean)
-lake env python3 -B "$root/docs/research/math-corpus-coverage/check_motion_placement.py" "$lean"
-lake env python3 -B "$root/docs/research/math-corpus-coverage/check_signed_predicate.py" "$lean"
+LEAN_PATH="$(lake env printenv LEAN_PATH)" python3 -B "$root/docs/research/math-corpus-coverage/check_motion_placement.py" "$lean"
+cd "$root"
+python3 -B surface/tests/editing/diagnostic-islands/check.py
+python3 -B surface/tests/editing/diagnostic-islands/compare.py --extra-functions 20 --rounds 3
 ```
 
 ## 11. Gotchas
@@ -265,8 +261,8 @@ lake env python3 -B "$root/docs/research/math-corpus-coverage/check_signed_predi
 
 ## 12. Decisions requiring owners
 
-No owner decision is needed for the read-only Core experiment on a suitable
-host. Policy or interface changes require Core review. Recheck the issues:
+Neither completed experiment needs a user decision. A change to Core
+placement policy or the public interface requires Core review. Recheck the issues:
 Jeff/Core owns writable Plan admission (`#75`); the DefraDB owners approve
 the baseline and parity oracle (`#25`); the evaluation owners freeze the
 cohort roster and metering (`#76`). Host maintenance remains an owner action.

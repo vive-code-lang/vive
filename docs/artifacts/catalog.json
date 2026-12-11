@@ -1,4 +1,13 @@
 {
+  "surface-diagnostic-snapshot": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-snapshot-20261211.tar.gz",
+      "source_revision": "70c9b228d8689c766ae95fb03bb019c9b1b6aeae",
+      "directory": "surface/tests/editing/diagnostic-islands",
+      "bytes": 6350
+    }
+  ],
   "checked-composition": [
     {
       "tag": "evidence-2026-11-05",
