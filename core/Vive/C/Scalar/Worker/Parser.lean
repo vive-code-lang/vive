@@ -13,15 +13,27 @@ collection. Scalar workers can also project copied control labels.
 
 namespace Vive.C.Scalar.Parser
 
-private def blocks (readBlock : TokenReader B) : Nat → Tokens → Option (List (String × B))
+private def blocks (read : TokenReader B) (skipUnlabelled : Bool) : Fuel → Tokens → Option (List (String × B))
   | _,[.symbol "}"] => some []
-  | n+1,.name label :: .symbol ":" :: tail => do
+  | .more next,.name label :: .symbol ":" :: tail => do
     guard (Lexer.identifier label)
-    let (b,rest) ← readBlock tail
-    return (label,b) :: (← blocks readBlock n rest)
-  | _,_ => none
+    let (b,rest) ← read tail
+    return (label,b) :: (← blocks read skipUnlabelled (next ()) rest)
+  | .more next,ts => do
+    guard skipUnlabelled
+    let (_,rest) ← read ts
+    blocks read skipUnlabelled (next ()) rest
+  | .done,_ => none
 
-def labelledBlocks (read : TokenReader B) (ts : Tokens) := blocks read ts.length ts
+def labelledBlocks (read : TokenReader B) (ts : Tokens) (skipUnlabelled := false) :=
+  blocks read skipUnlabelled (.length ts) ts
+
+abbrev Entries (V B : Type) := List V → Tokens → Option (Contents B V)
+
+/-- Each block must end in a transfer. A service worker can also contain
+    unreachable unlabelled blocks whose syntax must still be consumed. -/
+def labelled (read : List V → TokenReader B) (skipUnlabelled := false) : Entries V B :=
+  fun vars ts => (labelledBlocks (read vars) ts skipUnlabelled).map ([],·)
 
 private def scalarDecls : Declarations Variable := ⟨boolSignature .restricted,localDecls,Variable.name⟩
 
@@ -43,7 +55,7 @@ def beginning (pre : Prologue V P) (decls : Declarations V) (ts : Tokens) : Opti
   let (first,rest) ← jump rest
   return ⟨name,args,vars,head,first,rest⟩
 
-private def definition? (decls : Declarations V) (contents : List V → Tokens → Option (Contents B V))
+private def definition? (decls : Declarations V) (contents : Entries V B)
     (pre : Prologue V P) (ts : Tokens) : Option (Worker B V × P) := do
   let start ← beginning pre decls ts
   let (scope,body) ← contents (start.args ++ start.locals) start.rest
@@ -52,34 +64,32 @@ private def definition? (decls : Declarations V) (contents : List V → Tokens �
 private def declared (ts : Tokens) (row : Worker B V × P) :=
   ({row.1 with helpers := WordHelper.references ts},row.2)
 
-def readWith (pre : Prologue V P) (decls : Declarations V) (entries : List V → Tokens → Option (Contents B V))
-    (text : String) (expand : Tokens → Tokens) (lex : String → Option Tokens) : Option (Worker B V × P) :=
-  let w := (lex text).bind fun ts => (definition? decls entries pre (expand ts)).map (declared ts)
+/-- Expansion changes the body grammar. Helper references still come
+    from the original tokens. -/
+def readTokensWith (pre : Prologue V P) (decls : Declarations V) (entries : Entries V B)
+    (ts : Tokens) (expand : Tokens → Tokens := id) : Option (Worker B V × P) :=
+  let w := (definition? decls entries pre (expand ts)).map (declared ts)
   w.filter fun (worker,_) => allDistinct (worker.vars.map decls.name) && allDistinct (worker.blocks.map Prod.fst)
+
+def readTokens (decls : Declarations V) (entries : Entries V B) (ts : Tokens) : Option (Worker B V) :=
+  (readTokensWith (fun _ ts => some ((),ts)) decls entries ts).map Prod.fst
+
+def readWith (pre : Prologue V P) (decls : Declarations V) (entries : Entries V B)
+    (text : String) (expand : Tokens → Tokens) (lex : String → Option Tokens) : Option (Worker B V × P) :=
+  (lex text).bind fun ts => readTokensWith pre decls entries ts expand
 
 theorem uniqueWith (h : readWith pre decls entries text expand lex = some row) :
     (row.1.vars.map decls.name).Nodup ∧ (row.1.blocks.map Prod.fst).Nodup := by
-  simpa [allDistinct_iff] using (Option.filter_eq_some.mp h).2
+  obtain ⟨_,_,parsed⟩ := Option.bind_eq_some.mp h
+  simpa [allDistinct_iff] using (Option.filter_eq_some.mp parsed).2
 
-def readFunction (decls : Declarations V) (entries : List V → Tokens → Option (Contents B V))
+def readFunction (decls : Declarations V) (entries : Entries V B)
     (text : String) (expand : Tokens → Tokens := id) (lex := Lexer.functionTokens) : Option (Worker B V) :=
   (readWith (fun _ ts => some ((),ts)) decls entries text expand lex).map Prod.fst
 
-/-- Read a prologue against the declared parameters before the entry
-    jump. The returned worker and prologue come from one definition. -/
-def parseWorkerParts (decls : Declarations V) (pre : Prologue V P) (readBlock : TokenReader B)
-    (text : String) (lex := Lexer.functionTokens) : Option (Worker B V × P) :=
-  readWith pre decls (fun _ ts => (labelledBlocks readBlock ts).map ([],·)) text id lex
-
-/-- The statement grammar can resolve identifiers in the original
-    parameter and local declaration order. -/
-def parseWorkerIn (decls : Declarations V) (readBlock : List V → TokenReader B)
-    (text : String) (expand : Tokens → Tokens := id) (lex := Lexer.functionTokens) : Option (Worker B V) :=
-  readFunction decls (fun vars ts => (labelledBlocks (readBlock vars) ts).map ([],·)) text expand lex
-
 def parseWorkerAs (decls : Declarations V) (readBlock : TokenReader B)
     (text : String) (expand : Tokens → Tokens := id) (lex := Lexer.functionTokens) : Option (Worker B V) :=
-  parseWorkerIn decls (fun _ => readBlock) text expand lex
+  readFunction decls (labelled (fun _ => readBlock)) text expand lex
 
 /-- Parse the complete definition, including its signature, prologue
     and labels. The ordinary scalar profile has one fallthrough-free
@@ -114,8 +124,8 @@ theorem unique (h : parseWorker text = some w) : (w.vars.map Variable.name).Nodu
 theorem bodyWith (read : readWith pre decls entries text expand lex = some row) :
     ∃ tokens start locals, lex text = some tokens ∧ beginning pre decls (expand tokens) = some start ∧
       entries (start.args ++ start.locals) start.rest = some (locals,row.1.blocks) := by
-  obtain ⟨tokens,input,get⟩ := Option.bind_eq_some.mp (Option.filter_eq_some.mp read).1
-  obtain ⟨found,part,rfl⟩ := Option.map_eq_some'.mp get
+  obtain ⟨tokens,input,get⟩ := Option.bind_eq_some.mp read
+  obtain ⟨found,part,rfl⟩ := Option.map_eq_some'.mp (Option.filter_eq_some.mp get).1
   obtain ⟨start,head,labels⟩ := Option.bind_eq_some.mp part
   obtain ⟨⟨scope,body⟩,contents,ok⟩ := Option.bind_eq_some.mp labels
   cases Option.some.inj ok
@@ -123,22 +133,14 @@ theorem bodyWith (read : readWith pre decls entries text expand lex = some row) 
 
 theorem referencesWith (read : readWith pre decls entries text expand lex = some row) :
     ∃ ts, lex text = some ts ∧ row.1.helpers = WordHelper.references ts := by
-  obtain ⟨ts,hit,got⟩ := Option.bind_eq_some.mp (Option.filter_eq_some.mp read).1
-  obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp got
+  obtain ⟨ts,hit,got⟩ := Option.bind_eq_some.mp read
+  obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp (Option.filter_eq_some.mp got).1
   exact ⟨ts,hit,rfl⟩
-
-theorem helper_referencesParts (read : parseWorkerParts decls pre readBlock text lex = some row) :
-    ∃ ts, lex text = some ts ∧ row.1.helpers = WordHelper.references ts :=
-  referencesWith read
 
 theorem readFunction_references (read : readFunction decls entries text expand lex = some w) :
     ∃ ts, lex text = some ts ∧ w.helpers = WordHelper.references ts := by
   obtain ⟨_,hit,rfl⟩ := Option.map_eq_some'.mp read
   exact referencesWith hit
-
-theorem helper_referencesIn (read : parseWorkerIn decls readBlock text expand lex = some w) :
-    ∃ ts, lex text = some ts ∧ w.helpers = WordHelper.references ts :=
-  readFunction_references read
 
 theorem helper_referencesWith (read : parseWorkerWith readBlock text expand = some w) :
     ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts :=

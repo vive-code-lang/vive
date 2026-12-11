@@ -15,19 +15,6 @@ open Mapped.Body (Variable Vars)
 open Scalar (Tokens Token)
 open Scalar.Parser (Declarations)
 
-/-- Each parsed block ends with a transfer. An unlabelled block after
-    that transfer has no incoming edge, but its syntax is still consumed. -/
-private def labels (read : Parse Block) : Nat → Tokens → Option (List (String × Block))
-  | _,[.symbol "}"] => some []
-  | fuel+1,.name name :: .symbol ":" :: rest => do
-    guard (Scalar.Lexer.identifier name)
-    let (op,rest) ← read rest
-    return (name,op) :: (← labels read fuel rest)
-  | fuel+1,ts => do
-    let (_,rest) ← read ts
-    labels read fuel rest
-  | 0,_ => none
-
 private def prologue (vars : Vars) : Parse (Option (Storage.Term × Call))
   | .name "if" :: .symbol "(" :: ts => do
     let (test,.symbol ")" :: .name "return" :: ts) ← Storage.Parser.expression ts | none
@@ -65,7 +52,7 @@ private def worker (typed : Bool) (helpers : List Trampoline) (tokens : Tokens) 
   guard (!h.reserved)
   let tokens := .name "static" :: .name "inline" :: (← linkage tokens)
   let read := fun vs ts => forkBlock helpers vs ts <|> labelBody typed vs ts
-  let plain := Scalar.Parser.readFunction scope (fun vs ts => (labels (read vs) ts.length ts).map ([],·)) "" (lex := fun _ => some tokens)
+  let plain := Scalar.Parser.readTokens scope (Scalar.Parser.labelled read (skipUnlabelled := true)) tokens
   let rich := fun rs => forkBlock helpers (h.params++vars) rs <|> block (h.params++vars) rs true
   let (w,tempCount) ← plain.map (·,0) <|> readControl h.name h.params vars ts rich
   guard ((w.name.startsWith "vv_p_" || w.name.startsWith "p_") && decide (w.vars.map Variable.slot).Nodup)
