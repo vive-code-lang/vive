@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Counters
 import Vive.C.Scalar.Syntax
 
 /-! The two immutable operands of a native unsigned quotient and remainder. -/

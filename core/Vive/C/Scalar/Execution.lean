@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.State
-import Vive.C.Scalar.Packed.Symbol
+import Vive.C.Scalar.Counters
 
 /-!
 # Execution of a C scalar statement fragment
@@ -44,6 +44,9 @@ def extremeWord (greater : Bool) (left right : Number) : Number :=
 
 def elementwise (greater : Bool) (x y : Number) : Option Number :=
   if x.ty = y.ty then some ⟨x.ty,if greater then max x.val y.val else min x.val y.val⟩ else none
+
+def Packed.invoke (op : Core.IR.LaneOp) (w : Core.IR.LaneWidth) (x y : Number) : Number :=
+  ⟨.u64,(op.eval w (Core.intWord x.val) (Core.intWord y.val)).toNat⟩
 
 /-- Calls made by the scalar fragment. The helper definitions can be
     supplied from a parsed header. The compiler's constant detection

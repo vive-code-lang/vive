@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Values
 import Vive.C.Scalar.Syntax
 
 /-! Outer C objects are addressed by the caller. A compound statement

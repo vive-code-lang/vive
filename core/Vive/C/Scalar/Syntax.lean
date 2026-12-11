@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Counters
+import Vive.C.Scalar.Operators
 import Vive.Core.IR.WordEquality
 
 /-! Typed scalar C expressions, automatic objects and transfers.

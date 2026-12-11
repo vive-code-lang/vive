@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Values
 import Vive.C.Scalar.Syntax
 
 /-! C expressions in the constant-count rotation specialization.

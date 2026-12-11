@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.WordEquality
-import Vive.C.Scalar.Values
 
 /-! A packed helper identifier ends in lane_<operator>_<bits>. The
     identifier prefix belongs to the enclosing translation unit. -/
@@ -21,8 +20,5 @@ private def operator? : List Char → List Char → Option LaneOp
 def parse? (name : String) : Option (LaneOp × LaneWidth) := do
   let (w,rest) ← width? name.toList.reverse
   return (← operator? rest [],w)
-
-def invoke (op : LaneOp) (w : LaneWidth) (x y : Number) : Number :=
-  ⟨.u64,(op.eval w (Core.intWord x.val) (Core.intWord y.val)).toNat⟩
 
 end Vive.C.Scalar.Packed
