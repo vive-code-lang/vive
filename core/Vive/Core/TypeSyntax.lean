@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.ValueType
+import Vive.Core.TypeConstructors
 import Vive.SourceSlots
 
 namespace Vive.Core
@@ -95,15 +95,6 @@ def TypeExpr.packed? (name : String) (args : List TypeExpr) : Option (Bool × Pa
   guard (name == "bytes" || name == "mutbytes")
   let [.app layout []] := args | none
   return (name == "mutbytes", ← PackedFormat.scalar? layout)
-
-def TypeExpr.builtinAtom : String → Option Ty
-  | "f32" => some (.fp .binary32) | "f64" => some (.fp .binary64)
-  | "bool" => some .boolean | "str" => some (.host .text)
-  | "word" => some .word | "u8" => some .octet | "owner" => some .owner | "span" => some .span
-  | "bytes" => some .bytes | "mutbytes" => some .mutbytes
-  | n => (IntRep.ofName? n).map fun r => .integer (.full r)
-
-def reservedTypeName (name : String) := (TypeExpr.builtinAtom name).isSome || ["view","mutview","array","range", "destinations","destination","cell", "buffer", "slots", "compact", "ref", "slice", "mutslice"].contains name
 
 /-- The source name, type parameters and procedure-only bounds from a header. -/
 structure ProcedureName where

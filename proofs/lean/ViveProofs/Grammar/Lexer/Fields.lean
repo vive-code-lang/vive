@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Heads
+import ViveProofs.CoreSyntax.Types.Builtins
 
 /-! Disambiguating an ordinary scalar record from a record with a
     Core field. The evidence must precede the first closing brace. -/
@@ -21,10 +22,10 @@ theorem spelling_bang (ts : Array Token) (i : Nat) : spelling ts i = ts[i]!.text
     rfl
 
 def CoreType (name : String) := (∃ ty, Vive.Core.TypeExpr.builtinAtom name = some ty) ∨
-  name ∈ ["view","mutview","array","range","destinations","destination","cell","buffer","slots","compact","ref","slice","mutslice"]
+  name ∈ CoreSyntax.Types.compoundNames
 
 theorem reserved_iff (name : String) : reservedTypeName name ↔ CoreType name := by
-  simp only [reservedTypeName,CoreType,Bool.or_eq_true,Option.isSome_iff_exists,List.contains_iff_mem]
+  simp only [CoreSyntax.Types.reserved_eq,CoreType,Bool.or_eq_true,Option.isSome_iff_exists,List.contains_iff_mem]
 
 def Specific (ts : Array Token) (i : Nat) (field : String → Prop) :=
   spelling ts i = "<" ∨ spelling ts (i-1) = ":" ∧ field (spelling ts i)
