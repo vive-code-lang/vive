@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Optimization.WordFacts.Feedback.Program
-import Vive.Core.Optimize.Pipeline
+import Vive.Core.Optimize.PipelineProof
 import Vive.Core.CallBounds.Plan
 
 namespace ViveProofs.Optimization.WordFacts.Feedback

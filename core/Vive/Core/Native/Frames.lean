@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.BankEffects
 import Vive.Core.Optimize.Inputs
-import Vive.Core.Optimize.Pipeline
+import Vive.Core.Optimize.Program
 
 namespace Vive.Core.Native
 
