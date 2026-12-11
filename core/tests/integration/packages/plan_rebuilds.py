@@ -74,6 +74,26 @@ def toolchain_edits(work):
         linked = compile_package(4, "--cflag=-I.", "-o", cwd / "relative.so", cwd=cwd)
         assert value(ctypes.CDLL(linked["output"]), "level", 3) == (True, 45 + offset)
 
+    # Supply the header through a compiler response and compile C while linking.
+    manifest = work / "vive.toml"
+    manifest.write_text(manifest.read_text().partition("headers=")[0])
+    nested.write_text(f'-DBASE=2 -include "{work / "level.h"}"')
+    linker.write_text(f'"{extra}" -DEXTRA=20')
+    compile_package()
+    provider = work / "extra.h"
+    provider.write_text("#define BONUS 1\n")
+    edits = [
+        (extra, '#include "extra.h"\nunsigned extra(void) { return EXTRA + BONUS; }\n', 26, False),
+        (provider, "#define BONUS 2\n", 27, False),
+        (work / "0/offset.h", "#define OFFSET 4\n", 31, True),
+    ]
+    for path, text, score, recompile in edits:
+        path.write_text(text)
+        linked = compile_package(0, "-o", work / f"{score}.so")
+        assert linked["linked"] and bool(linked["objects"]) == recompile
+        assert value(ctypes.CDLL(linked["output"]), "level", 3) == (True, score)
+    assert compile_package()["cache_hit"]
+
 
 def image_ownership(work):
     """Editing a shared table recompiles its provider, even with a local copy."""
