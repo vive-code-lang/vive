@@ -49,7 +49,7 @@ Once execution begins, a failed range check traps in the compiled code. Checks a
 ./vive numeric build examples/domains/kernel.vive --target wasm
 ```
 
-Native builds produce a Linux shared library (`experiments/out/kernel.so`). WebAssembly builds produce a bare module (`experiments/out/kernel.wasm`) and require a Clang with the `wasm32` target and a linker. The driver uses `wasm-ld` or looks for `rust-lld` in the installed Rust toolchain. Both builds report the generated C path, artifact path, byte count and exports. Use `-o PATH` to choose a destination. The default `size` profile selects the smallest linked native candidate from `-O3`, `-Os` and `-Oz`, and uses `-Oz` for Wasm. The other profiles are `dev` and `speed`.
+Native builds produce a Linux shared library (`experiments/out/kernel.so`). WebAssembly builds produce a bare module (`experiments/out/kernel.wasm`) and require a Clang with the `wasm32` target and a linker. The driver selects `wasm-ld` from `PATH` and tells Clang to use that executable. If `wasm-ld` is absent, the driver looks for `rust-lld` in the installed Rust toolchain. Both builds report the generated C path, artifact path, byte count and exports. Use `-o PATH` to choose a destination. The default `size` profile selects the smallest linked native candidate from `-O3`, `-Os` and `-Oz`, and uses `-Oz` for Wasm. The other profiles are `dev` and `speed`.
 
 Domain programs export their public functions by default. The compiler prefixes exported function names with `bl_fn_` for its integration fixtures. To call the Wasm kernel from Node.js, pass its 64-bit argument as a `BigInt`. This prints `285`.
 
