@@ -15,8 +15,9 @@ structure Snapshot extends Files where
   seen : Std.HashSet String := {}
 
 def Snapshot.resolve (input : Snapshot) (choices : Implementations)
-    (requested : System.FilePath) (site : Option String) : IO (Snapshot × System.FilePath) := do
-  let physical ← readAt requested site (Surface.ModuleGraph.overlayPath requested)
+    (requested : System.FilePath) (site : Option String) (bundled : Option System.FilePath := none) :
+    IO (Snapshot × System.FilePath) := do
+  let physical ← bundled.elim (readAt requested site (Surface.ModuleGraph.overlayPath requested)) pure
   let selected := (choices[physical.toString]?).elim physical System.FilePath.mk
   if requested == selected then return (input, selected)
   return ({input with aliases := input.aliases.push requested.toString}, selected)
@@ -34,14 +35,6 @@ def importPath (path : System.FilePath) (owner : Option String) (name : String) 
       root := root.parent.getD "."
   let label := name.replace "." "/" ++ ".vive"
   return (label,root / label)
-
-private def moduleFile (path : System.FilePath) (owner : Option String) (name : String)
-    (supplied : Std.HashMap String String) : IO String := do
-  let (label,target) := importPath path owner name
-  let dir := path.parent.getD "."
-  if let some std ← Surface.ModuleGraph.bundledFile label target supplied then
-    return relativeImport std dir
-  return if FileImport.isPath name then name else relativeImport target dir
 
 def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String String) (site : Option String) : IO String :=
   match supplied[path.toString]? with
@@ -83,10 +76,10 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
   let frame := initial.frames[path.toString]?
   let mut input := initial
   for dep in imports do
-    let file ← moduleFile path (frame.bind (·.sourceModule)) dep.name supplied
-    let target := (path.parent.getD ".") / file
+    let request := importPath path (frame.bind (·.sourceModule)) dep.name
+    let bundled ← Surface.ModuleGraph.bundledFile request.1 request.2 supplied
     let atLine := some s!"{path}:{dep.line}"
-    let (resolved,child) ← input.resolve choices target atLine
+    let (resolved,child) ← input.resolve choices request.2 atLine bundled
     let deps := resolved.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
     input ← Snapshot.visit child {resolved with dependencies := deps} supplied choices atLine
   if let some graph := values then
