@@ -32,6 +32,35 @@ def edit_call_policy(tmp):
     opt('replay', saved, '--through', 'input')
 
 
+def edit_call_operands(tmp):
+    source, saved = tmp/'window.vive', tmp/'window.vir'
+    source.write_text("""frame Pair with:word else:word
+end
+private proc first in a:word b:word src:bytes out?:word ok = out err =
+  bytes.load out src 0 ?
+  add out out a
+  add out out b
+  return ok
+end
+proc probe in with:word else:word src:bytes val i:word out?:word ok = out err =
+  add i i 1
+  call first %Pair src[i,1] out ?
+  add out out 1
+  return ok
+end
+""")
+    args = ('--', '20', '3', 'hex:0102', '0')
+    opt('repro', source, 'probe', '--out', saved)
+    opt('edit', saved, '--at', 'add out out 1', '--replace', 'add out out 5', '--out', saved)
+    assert json.loads(opt('replay', saved, '--emit', 'reference', *args))['result'] == 30
+    call = next(b['instruction'] for b in json.loads(saved.read_text())['frames'][0]['blocks']
+                if b['instruction'].startswith('call '))
+    # The working index is 1. Widening the window to 2 must now refuse.
+    opt('edit', saved, '--at', call, '--replace', call.replace(',1]', ',2]'), '--out', saved)
+    run = json.loads(opt('probe', saved, *args))
+    assert run['match'] and run['native']['status'] == 'err'
+
+
 def edit_control_flow(tmp):
     saved = tmp/'dispatch.vir'
     opt('repro', CORE/'examples/dispatch.vive', 'main', '--out', saved)
@@ -151,6 +180,7 @@ def main():
         linked_edit(tmp)
         edit_anonymous_result(tmp)
         edit_call_policy(tmp)
+        edit_call_operands(tmp)
         edit_control_flow(tmp)
         edit_borrowed_comparison(tmp)
         edit_banked_worker(tmp)

@@ -806,9 +806,11 @@ type arguments on frame calls. For example, `sizeof<u8[4]>()` and
 unparenthesized arithmetic such as `u16[Width.len+1]`. For a grouped
 count, declare a type alias.
 
-Square brackets on a value select an element or window. When a
-bracketed list between `<` and `>` contains a comma, a place or field
-before `<` or a place name in the list keeps it in the value grammar.
+Square brackets on a value select an element or window. In a list
+between `<` and `>` containing both brackets and a comma, the reader
+keeps the comparisons if `<` follows a place or one of its fields,
+if the list names a place, or if the brackets index a table, column
+or `.bits` selector.
 Thus `choose(n < cells[0], n > (1))` passes two predicates. Use a
 type alias if an explicit type list would be ambiguous.
 
@@ -4519,6 +4521,11 @@ A provider can return `Result[T,E]` on two physical exits. A direct
 match can consume those payloads without constructing a stored variant.
 If an implemented function, a local binding or a field stores an owning
 result, the compiler declares its private variant.
+
+A mixed module can import a value function that constructs such a
+result. When its argument or result needs private storage, the compiler
+lowers the function with the caller's layout. Each independently loaded
+module retains its own private types and construction rights.
 
 An owning provider result can carry an opaque resource or a named alternative. Its storage must be vacant on entry and live only on success. Every visible tag and substituted payload must agree with the checked Core nominal, including concrete type arguments and declared resources. Providers of the same linear Surface type must agree on the stored Core nominal. Construction of a provider-defined opaque variant belongs to its provider. A taking input is consumed on both ordinary exits. Retained views and immutable resource references survive.
 

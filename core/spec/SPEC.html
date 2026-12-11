@@ -230,6 +230,9 @@ Snapshot replay uses the same captured provider files.</p>
 <p>When a Core file imports a value module, its matching namespace
 directories belong to the import path. For example, <code>util.a</code> in
 <code>util/a.vive</code> imports <code>util.b</code> from <code>util/b.vive</code>.</p>
+<p>A public value can share a name with a private Core provider. The
+qualified member keeps its authored name even if the file linker
+assigns the implementation a fresh symbol.</p>
 <p>The loader’s <a href="../Vive/Source/Reachable.lean">file traversal</a> includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. <a href="../../proofs/lean/ViveProofs/Imports/Closure.lean">Reachability</a> · <a href="../../proofs/lean/ViveProofs/Imports/Cost.lean">Work bound</a></p>
 <p>In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. Importing two files from a

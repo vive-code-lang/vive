@@ -55,11 +55,15 @@ The [binary search](../Vive/Analysis/PartitionPoint.lean) finds the first
 rank at or beyond each endpoint. Reports still show original instruction
 numbers.
 
-A worker’s lane candidates share the slot array built for its loop facts.
+Lane candidates, affine schedules and regional effect checks share the
+slot array built for each worker’s loop facts.
 The [indexed frame](../Vive/Core/SlotTable.lean) carries a proof that
 the array lists exactly the slots from the checked declaration. The
 [proof for omitted lane tests](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 uses that equality when applying bounds from the loop header.
+The [affine checker](../Vive/Core/Optimize/Loops/Affine/Point.lean)
+uses it to recover the exact frame size. It still reconstructs the
+addresses of each proposed schedule from the original instructions.
 
 Lane maps and [stream folds](../Vive/Core/Optimize/Loops/StreamFold.lean)
 use the same [traversal](../Vive/Core/Optimize/Loops/Lanes/Traversal.lean).
@@ -1489,8 +1493,10 @@ and the entry facts that justify each merged window. Predecessor lists
 and equations use the original instruction numbers even when the loop
 body is noncontiguous. On each internal edge admitted by the guards,
 the table supplies a predecessor equation for every fact required at
-the next instruction. The planner checks the margins for all fields in
-one search. If any margin remains unproved, it tests each field’s endpoints.
+the next instruction. Success and refusal share one recurrence check
+when their target, write set and assignment are identical.
+The planner checks the margins for all fields in one search. If any
+margin remains unproved, it tests each field’s endpoints.
 The renderer reads the [scratch and transfer plan](../Vive/Core/Optimize/Loops/Ordered/Body.lean)
 and [arithmetic and field guards](../Vive/Core/Optimize/Loops/Ordered/Guards.lean)
 without importing the searches that select them.

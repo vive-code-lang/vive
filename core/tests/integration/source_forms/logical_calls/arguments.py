@@ -278,6 +278,8 @@ fn caller(n:word) -> size second both:word
   copy := keep<u16[Width.len]>(cells)?
   row := Sample(n)
   score := choose(n < cells[0], n > (1))?
+  guard choose(Width.len < cutoff[0], word.max > (1))? == 42
+  guard choose(word.min < 9.bits[0], Width.len > (1))? == 42
   return sizeof<u16[Width.len+1][2]>(), word(copy[1]), score +% choose(row.value < cutoff[0], 4 > (1))?
 """, [WORD])
         assert observe(fn, 1) == (12, 2, 42)

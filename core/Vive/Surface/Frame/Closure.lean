@@ -28,7 +28,7 @@ private def body (run : Compile Forward) (h : Logical.Header) (tokens : Array To
     reserved := s.reserved.union outer, logical := some logical, calls := s.calls
     tables := s.tables, codes := s.codes, shapes := s.shapes, placeTypes := s.placeTypes
     cursor := {path := s.cursor.path,tokens,placeNames := scope.union lexical,logicalFrame := true,
-               values? := s.cursor.values?, scalarEndpoint? := s.cursor.scalarEndpoint?}
+               values? := s.cursor.values?, scalarEndpoint? := s.cursor.scalarEndpoint?, isTable := s.cursor.isTable}
   }
   let child := fields.foldl (fun st (alias,path) => st.bindPlace alias path) child
   let (forward,compiled) ← liftM <| Pass.finish run child

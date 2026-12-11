@@ -12,6 +12,7 @@ import Vive.Compiler.Correspondence.Framed.RangeSyntax
 import Vive.Compiler.Correspondence.Framed.Repeat.Syntax
 import Vive.Compiler.Correspondence.Framed.PairCall.Syntax
 import Vive.Compiler.Correspondence.Framed.ReturnSyntax
+import Vive.Surface.Frame.CodeNames.Data
 
 /-! Interpret a framed body as named actions and symbolic continuations.
     Lexical references are resolved before physical slot placement. The
@@ -401,6 +402,7 @@ def syntaxContext : Read SyntaxContext := do
   let values := c.source.environment.shapes.withSelections c.calls values s.types s.scope.names.bindings s.scope.fieldNames
   return ⟨values,c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared,
     s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
+    c.source.environment.codes.isTable c.source.environment.tables,
     fun n => (c.calls.lookup (resolveTarget c n)).toOption.join,
     c.calls.bufferWindows c.source.environment.shapes
       (fun n => c.source.environment.shapes.placeType? s.types (s.scope.names.place n))⟩

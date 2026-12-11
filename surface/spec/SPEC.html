@@ -692,9 +692,11 @@ type arguments on frame calls. For example, <code>sizeof&lt;u8[4]&gt;()</code> a
 <code>sizeof&lt;array&lt;u8,4&gt;&gt;()</code> both return 4. A count in a call can use
 unparenthesized arithmetic such as <code>u16[Width.len+1]</code>. For a grouped
 count, declare a type alias.</p>
-<p>Square brackets on a value select an element or window. When a
-bracketed list between <code>&lt;</code> and <code>&gt;</code> contains a comma, a place or field
-before <code>&lt;</code> or a place name in the list keeps it in the value grammar.
+<p>Square brackets on a value select an element or window. In a list
+between <code>&lt;</code> and <code>&gt;</code> containing both brackets and a comma, the reader
+keeps the comparisons if <code>&lt;</code> follows a place or one of its fields,
+if the list names a place, or if the brackets index a table, column
+or <code>.bits</code> selector.
 Thus <code>choose(n &lt; cells[0], n &gt; (1))</code> passes two predicates. Use a
 type alias if an explicit type list would be ambiguous.</p>
 <p>A live input of type <code>ref&lt;T&gt;</code> can receive a place holding <code>T</code>. Elaboration
@@ -4122,6 +4124,10 @@ remains ambiguous without a value use.</p>
 match can consume those payloads without constructing a stored variant.
 If an implemented function, a local binding or a field stores an owning
 result, the compiler declares its private variant.</p>
+<p>A mixed module can import a value function that constructs such a
+result. When its argument or result needs private storage, the compiler
+lowers the function with the caller's layout. Each independently loaded
+module retains its own private types and construction rights.</p>
 <p>An owning provider result can carry an opaque resource or a named alternative. Its storage must be vacant on entry and live only on success. Every visible tag and substituted payload must agree with the checked Core nominal, including concrete type arguments and declared resources. Providers of the same linear Surface type must agree on the stored Core nominal. Construction of a provider-defined opaque variant belongs to its provider. A taking input is consumed on both ordinary exits. Retained views and immutable resource references survive.</p>
 <p>A private Core prototype can supply a named Surface sum as one checked, success-only nominal variant. The connector accepts retained word parameters with their exact names and independent Surface snapshots. The standalone consuming profile also accepts one explicit private <code>take</code> input of an exact opaque, nongeneric, unanchored ordinary Core type. This profile excludes loans, paired inputs, host-owned inputs and constrained or generic inputs. The provider is scoped to the defining module of each owner. A module-local consumer may expose a copying wrapper. A public source contract exposes the nominal identities of its owner payloads.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
