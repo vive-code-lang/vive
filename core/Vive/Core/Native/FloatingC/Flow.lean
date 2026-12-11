@@ -177,8 +177,7 @@ abbrev ExactPoint (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :=
 
 namespace Projection
 
-def mask (q : CheckedProc) (vars : Places) :=
-  WordDemand.localMask q (q.decl.slots.toArray.mapIdx fun i _ => !(vars i).any (·.ty == .u32))
+open ScalarC.Low (mask)
 
 def wide (q : CheckedProc) (vars : Places) := { homes vars with widen := WordDemand.narrow (mask q vars) }
 

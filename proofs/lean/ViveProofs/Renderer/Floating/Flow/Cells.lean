@@ -9,7 +9,8 @@ namespace ViveProofs.Renderer.Floating.Flow.Cells
 open Vive.Core Native Reference
 open WordDemand (Mask narrow project stored)
 open Native.FloatingC.Flow (Places homes locations)
-open Native.FloatingC.Flow.Projection (mask wide Plan ExprMatches)
+open Native.ScalarC.Low (mask)
+open Native.FloatingC.Flow.Projection (wide Plan ExprMatches)
 open Vive.C.Scalar (Variable Address Store CType Number Expr State)
 open Renderer.Workers (WordVal word_cast)
 open ScalarC.Workers (Formula)

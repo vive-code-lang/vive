@@ -92,13 +92,17 @@ private def checkPoint (plan : StoredWord.Plan q) (mask : Mask) (w : Worker) (pc
     | none => .error s!"PC {pc}: unproved C block over projected words"
   | _,_ => .error s!"PC {pc}: missing C block"
 
-def wideSlots (q : CheckedProc) (w : Worker) : Mask :=
-  q.decl.slots.toArray.mapIdx fun i _ => !(binding w i).any (·.ty == .u32)
+/-- Only a declared uint32_t local can supply a projected word. -/
+def mask (q : CheckedProc) (vars : Nat → Option Variable) : Mask :=
+  WordDemand.localMask q fun i => (vars i).any (·.ty == .u32)
+
+theorem mask_type (small : narrow (mask q vars) i) (hit : vars i = some v) : v.ty = .u32 := by
+  simpa [hit] using (WordDemand.narrow_localMask.mp small).2
 
 structure Certificate (q : CheckedProc) (w : Worker) where
   plan : StoredWord.Plan q
   demand : WordDemand.Certificate q plan
-  declared : demand.mask = WordDemand.localMask q (wideSlots q w)
+  declared : demand.mask = mask q (binding w)
   signature : Workers.Signature q w
   pcs : List Nat
   entry : w.entry = C.label 0
@@ -108,9 +112,9 @@ structure Certificate (q : CheckedProc) (w : Worker) where
 def certifyAt (q : CheckedProc) (w : Worker) (pcs : List Nat) : Result {c : Certificate q w // c.pcs = pcs} := do
   if h : Workers.Signature q w ∧ w.entry = C.label 0 ∧ 0 ∈ pcs then
     let plan := StoredWord.analyze q true
-    let mask := WordDemand.localMask q (wideSlots q w)
-    if ok : WordDemand.ValidMask mask plan then
-      let need : WordDemand.Certificate q plan := ⟨mask,⟨_,rfl⟩,ok⟩
+    let m := mask q (binding w)
+    if ok : WordDemand.ValidMask m plan then
+      let need : WordDemand.Certificate q plan := ⟨m,⟨_,rfl⟩,ok⟩
       let points ← Certification.all (checkPoint plan need.mask w pcs) pcs
       return ⟨⟨plan,need,rfl,h.1,pcs,h.2.1,h.2.2,points.down⟩,rfl⟩
     throw "cannot justify discarded high bits at every read"
