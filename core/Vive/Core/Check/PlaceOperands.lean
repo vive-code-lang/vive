@@ -107,10 +107,9 @@ private def readsSequence (site : Line) (token : String) (formal : Option Slot) 
 def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
   let some (name,fields) := unboundPath? d token | return (b,token)
-  let some base := b.slots.find? (·.name == name) | return (b,token)
-  unless (base.ty matches .named .. | .ref (.named ..)) do return (b,token)
-  let root ← b.index name
+  let some root := b.positions.val[name]? | return (b,token)
   let ty := b.slots[root]!.ty
+  unless (ty matches .named .. | .ref (.named ..)) do return (b,token)
   let shared := ty matches .ref _
   let wantsRef := formal.any (fun s => s.ty matches .ref _)
   let mutable := !shared && (fields.foldlM (m := Option) (init := ty) fun t f => do
@@ -137,10 +136,11 @@ def fieldActual (records : List Record) (d : Proc) (site : Line) (b : Builder)
 def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
   if formal.any (fun s => s.live && (s.ty matches .ref _)) then
-    if let some slot := b.slots.find? (·.name == token) then
-      if !(slot.ty matches .ref _) then
+    if let some i := b.positions.val[token]? then
+      let ty := b.slots[i]!.ty
+      if !(ty matches .ref _) then
         let temp := s!"borrow {token} at {b.slots.size}"
-        let loan : Slot := {name := temp, ty := .ref slot.ty, location := some site.location}
+        let loan : Slot := {name := temp, ty := .ref ty, location := some site.location}
         let line : Line := {location := site.location, content := ["ref.local",temp,token]}
         return ({b.push loan with before := b.before.push line},temp)
   fieldActual records d site b token formal byValue

@@ -3,7 +3,7 @@ import ViveProofs.CoreSyntax.StorageOp.Data.Assignment
 import ViveProofs.CoreSyntax.StorageOp.Data.Lookup
 import ViveProofs.CoreSyntax.StorageOp.Data.Loop
 import ViveProofs.CoreSyntax.StorageOp.Guards
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Resolve.Data
 
 /-! Array transfers use the declared length and a repeated
     element type. Product transfers use the visible record's
