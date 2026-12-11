@@ -51,6 +51,38 @@ def search : Nat → List State → Option Nat
 
 variable {defs cfg started goal}
 
+/-- Relaxing the final observation cannot change a successful layer. -/
+def Goal.Relaxes (after before : Goal) :=
+  after.always = before.always ∧ ∀ s, before.finish s → after.finish s
+
+theorem Goal.Relaxes.refl (goal : Goal) : goal.Relaxes goal := ⟨rfl,fun _ h => h⟩
+
+private theorem Node.relax {before after : Goal} (h : after.Relaxes before)
+    (ok : Node.inspect cfg before node = some xs) : Node.inspect cfg after node = some xs := by
+  unfold Node.inspect at ok ⊢
+  rw [h.1]
+  split at ok <;> try contradiction
+  rename_i safe
+  simp only [safe,if_true]
+  obtain ⟨children,found,passed⟩ := Option.bind_eq_some.mp ok
+  rw [found]
+  cases children with
+  | cons t rest => simpa using passed
+  | nil =>
+    have good : before.finish node.state := by
+      cases hit : before.finish node.state <;> simp_all
+    simpa [good,h.2 _ good] using passed
+
+theorem Goal.Relaxes.layer {before after : Goal} (h : after.Relaxes before)
+    (ok : layer cfg before work = some xs) : layer cfg after work = some xs := by
+  induction work generalizing xs with
+  | nil => exact ok
+  | cons node rest ih =>
+    obtain ⟨head,passed,more⟩ := Option.bind_eq_some.mp ok
+    obtain ⟨tail,rest_,out⟩ := Option.bind_eq_some.mp more
+    simp only [Scheduling.layer,Node.relax h passed,ih rest_]
+    exact out
+
 theorem checked (ok : (Node.ofState defs started s).inspect cfg goal = some xs)
     (next : ∀ t ∈ xs, Resolves defs cfg started goal k t) :
     Resolves defs cfg started goal (s.1.width+k) s := by
