@@ -136,6 +136,10 @@ A procedure can declare a type parameter, use it in the physical layout, and cal
 
 Ordinary value modules may include a physical `proc` with live word or view inputs and one fresh word on success. It uses the ordinary expression call convention. Use a logical `fn` or a frame module for other physical signatures. A frame module may import another physical file, including a file containing ordinary Surface source. A package can bind a frame module's definitions to its shared logical interface and checks the physical entry and exit sets against that interface.
 
+The public `api` of a physical module includes the frame of each public
+`proc` and `method`. A method's declared inputs and both exits contribute
+to the module fingerprint. Typed groups expand to individual slots.
+
 Physical declarations use Core's existing carrier types, ownership and requirement inference. Word expressions and structured control in a physical body lower to ordinary Core operations. The declared frame can carry several borrowed inputs, multiple results, or no value result. The caller still has to satisfy Core's aliasing, liveness and capability rules at each operation. Target-specific instructions and foreign calls retain their existing provider, target and trust boundaries. [VC-001](#vc-001) · [VC-006](#vc-006) · [VC-013](#vc-013)
 
 ### Declare inputs and the two exits
