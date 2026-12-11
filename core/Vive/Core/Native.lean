@@ -1,13 +1,9 @@
 import Vive.Core.Foreign.Origins
-import Vive.Core.Native.ProviderSymbols
+import Vive.Core.Native.Callable
 import Vive.Core.Native.Provenance
 import Vive.C.TranslationUnit
 import Vive.Core.KeyLower
-import Vive.Core.CLayout
-import Vive.Core.Native.BorrowedABI
-import Vive.Core.Optimize.Inputs
 import Vive.Core.Native.Lowering
-import Vive.Std.Native
 
 /-! Prepare checked roots, validate export symbols and assemble C units. -/
 namespace Vive.Core
@@ -27,48 +23,6 @@ def Lowering.owningUnit (l : Lowering) (symbol wrapper : String) : Result String
   return String.intercalate "\n\n" (header ++ l.wordHelpers ++ (← l.definitions) ++ [wrapper])
 
 end Native
-
-/-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
-def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{symbol}_"
-
-/-- Worker plans and the admitted host ABI of a callable C export. -/
-structure Native.Callable where
-  lowering : Native.Lowering
-  wrapper : Native.HostABI.Wrapper
-  providers : List (String × Native.Provider)
-  includes : List String
-  runtime : Bool
-  fuseResultAdapter : Bool
-
-/-- Prepare workers for the specialized program after checking its foreign grants. -/
-def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValue : Bool)
-    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Request := none)
-    (cBinding : Option HostView.C.Binding := none) : Result Native.Callable := do
-  let decl ← Native.lookupProc p proc
-  let namePrefix := if embedded then embeddedPrefix symbol else "vv_"
-  let viewABI ← match binding, cBinding with
-    | some _, some _ => throw "C host projections and Rust host bindings require separate exports"
-    | some _, none => pure HostView.ABI.callbacks
-    | none, c => pure (.direct c)
-  let copied := binding.isNone && decl.decl.args.head?.any (fun s => s.live && s.ty == .owner)
-  let l ← Native.Lowering.prepare p proc namePrefix copied (boundary := .host) (policy := policy) (options := options) (viewABI := viewABI)
-  if copied then
-    let libs := Vive.Std.Native.link ⟨0, {}, false, false⟩ l.protocolOps
-    unless libs.linked.isEmpty do throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
-  Capabilities.checkCallable l.graph
-  let providers ← Native.checkForeignSymbols l symbol
-  let concurrent := Native.Mask.required p
-  let wrapper ← match binding with
-    | some b => Native.BorrowedABI.render l.toModule decl symbol b concurrent
-    | none => Native.HostABI.exportWrapper l.toModule decl symbol concurrent embedded byValue workspace
-  let header := if embedded then [] else [Native.exportHeader l.fpEnvironment]
-  let runtime := copied || l.frames.runtime
-  let header := (if runtime then ["#include \"vive_frame.h\""] else []) ++ header
-  let header := if concurrent then header ++ ["#include <pthread.h>"] else header
-  let results := decl.decl.args.countP fun s => !s.live && s.ty.isScalar &&
-    (decl.decl.liveOnExit true s || decl.decl.liveOnExit false s)
-  let fuse := results > 1 && !l.frames.banked proc
-  return ⟨l,wrapper,providers,header,runtime,fuse⟩
 
 private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
     (placement : C.Placement) (tables : PreparedTables := .empty)
