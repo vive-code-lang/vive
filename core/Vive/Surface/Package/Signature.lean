@@ -19,7 +19,7 @@ def callableInfo (m : Interface) (name : Token) (params : Array ParamDecl)
     effects := effects.toList.map (fun t => t.text)
     parameters := params.toList.map Driver.SignatureParameter.declared
     success := [("result",result.spelling)]
-    calls := [("import","import " ++ m.qualifiedName ++ " as " ++ qualifier ++ ";"),
+    callTemplates := [("import","import " ++ m.qualifiedName ++ " as " ++ qualifier ++ ";"),
       ("expression",target ++ "(" ++ arguments ++ ")")]
   }
 

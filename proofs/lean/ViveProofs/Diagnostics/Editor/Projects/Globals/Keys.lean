@@ -31,7 +31,8 @@ structure Entry (ids : Project.PrivateNames) (doc : Document) (d : Declaration) 
   identity : key ids d ident = some k
   site : Token × Token
   location : doc.findProcedure (name doc d ident signature) d.header.number d.header.column = some site
-  result : s = doc.frameSymbol (name doc d ident signature) site (frameInfo d ident signature)
+  result : s = doc.frameSymbol (name doc d ident signature) site
+    (Vive.Identifier.short (d.sourceName?.getD ident)) (frameInfo d ident signature)
 
 theorem procedure_iff : Project.procedureSymbol ids doc d p = some (k,s) ↔ Nonempty (Entry ids doc d p k s) := by
   unfold Project.procedureSymbol

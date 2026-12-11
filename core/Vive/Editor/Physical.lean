@@ -139,7 +139,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
         let some ts := aliasSite? doc d.header | continue
         let s := doc.symbolAt visible ts .struct (String.intercalate " " d.header.words)
         unless idx.globals.contains visible do idx := idx.add visible s
-        idx := idx.addLayout visible {s with kind := .field, detail := packedDetail visible f, typeName := "bytes"}
+        idx := idx.addLayout visible {s with kind := .field, presentation := .pure {detail := packedDetail visible f}, typeName := "bytes"}
         continue
       let some t := doc.findName sourceName d.header.number d.header.column | continue
       if let "type" :: _ :: "packed" :: cells := words then
@@ -194,24 +194,26 @@ def Document.frameName (doc : Document) (target : String) (call : Surface.Frame.
   return (call.frame.member.map (·.name)).getD target
 
 def Document.frameSymbol (doc : Document) (name : String) (ts : Token × Token)
-    (sig : Surface.Driver.SignatureInfo) : Symbol :=
-  {doc.symbolAt name ts .function "" with target := sig.name}.signature sig
+    (target : String) (sig : Thunk Surface.Driver.SignatureInfo) : Symbol :=
+  {doc.symbolAt name ts .function "" with target}.signature sig
 
 def Index.headers (idx : Index) (docs : Std.HashMap String Document) (names : Source.FileNames)
     (members : List (String × Surface.Frame.Callable)) : Index := Id.run do
+  let calls := idx.calls
+  let types := idx.typeNames
   let mut idx := idx
   for (target,c) in members do
     let some doc := docs[c.origin.file.getD "<source>"]? | continue
-    let sig := Surface.Driver.frameSignatureInfo idx.calls target c idx.typeNames
     -- Keep imported spellings for lookup and the provider's member for
     -- reference identity. Generated members can share an authored name.
     let key := match Identifier.qualified target with
       | some (alias,member) => if names.imports.contains alias then member else target
       | none => target
     let name := doc.frameName key c
-    let point := (Surface.Site.atPosition sig.line sig.column).token ""
-    let ts := (doc.findProcedure name sig.line sig.column).getD (point,point)
-    idx := idx.add target {doc.frameSymbol name ts sig with target := key}
+    let loc := c.origin
+    let point := (Surface.Site.atPosition loc.number loc.column).token ""
+    let ts := (doc.findProcedure name loc.number loc.column).getD (point,point)
+    idx := idx.add target (doc.frameSymbol name ts key (Surface.Driver.frameSignatureInfo calls target c types))
   return idx
 
 /-- Retain only changes of procedure namespace. A bare directive closes the

@@ -92,7 +92,7 @@ def procedureSymbol (ids : PrivateNames) (doc : Document) (d : Source.Declaratio
   let n := short (d.sourceName?.getD id)
   let name := doc.frameName n c
   let ts ← doc.findProcedure name d.header.number d.header.column
-  return (key,doc.frameSymbol name ts (Surface.Driver.frameSignatureInfo {} n c))
+  return (key,doc.frameSymbol name ts n (Surface.Driver.frameSignatureInfo {} n c))
 
 private def moduleSources (r : SourceRequest) (docs : Std.HashMap String Document)
     (units : Array (String × Surface.ParsedModule)) : Std.HashMap String ModuleSource := Id.run do
@@ -158,7 +158,7 @@ private def archiveSymbols (unit : Compiler.Package.Unit) : Symbols := Id.run do
       let some p := d.procedure | continue
       let .ok (id,c) := Surface.Frame.Callable.ofProcedure d.header p | continue
       let name := short (d.sourceName?.getD id)
-      let sym : Symbol := {name,kind := .function,detail := name}
+      let sym : Symbol := {name,kind := .function}
       symbols := symbols.insert id (sym.signature (Surface.Driver.frameSignatureInfo {} name c))
   return symbols
 
@@ -244,10 +244,10 @@ def qualified (idx : Index) (ctx : Surface.Package.Names) (catalog : SymbolCatal
       if m.types.contains n || m.nominals.contains n then
         idx := {idx with typeNames := idx.typeNames.insert id target}
       let kind := if m.types.contains n || m.nominals.contains n then Lean.Lsp.SymbolKind.struct else .function
-      let sym := catalog.symbols.getD id {name := n, kind, detail := target}
+      let sym := catalog.symbols.getD id {name := n, kind, presentation := .pure {detail := target}}
       let sym := if let some f := m.members[n]? then
         let sig := Surface.Package.callableInfo m f.name f.params f.result #[] f.effects
-        sym.signature {sig with name := target}
+        sym.signature (.pure {sig with name := target})
         else sym
       idx := idx.add target sym
   let authored := (catalog.origins[ctx.owner.origin]?).bind (·.imports[idx.doc.path]?)
