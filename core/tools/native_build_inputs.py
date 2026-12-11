@@ -198,6 +198,12 @@ def publish_if_changed(path, data):
     return True
 
 
+def replace_if_changed(path, fresh):
+    """Install a staged binary with its permissions, keeping equal outputs in place."""
+    if not path.exists() or fresh.read_bytes() != path.read_bytes():
+        fresh.replace(path)
+
+
 @contextmanager
 def locked(output):
     """Serialize publishers of one named product, including its intermediates."""

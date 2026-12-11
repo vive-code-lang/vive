@@ -166,6 +166,8 @@ on standard output, use `export SOURCE PROCEDURE`.
 With `--members`, exports to the same library directory share the
 compiled layout probe. Every export still runs the probe with its target
 compiler and flags to generate the matching accessors and Rust library.
+Track `libvive_NAME_views.rlib` alongside `libNAME.a` when deciding
+whether to rebuild the caller. Equal files keep their timestamps.
 
 For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. Add `--interface FILE` to get the [same manifest as C exports](#generate-the-c-interface-from-a-module). Use its `sources` for build dependencies, including the Rust member mapping.
 
