@@ -50,26 +50,30 @@ def callsOf (d : Declaration) := d.body.foldl (init := #[]) fun a l => a ++ (Sou
 
 /-- The unnamed result uses a compiler-only place in memory. Give it a
     fresh physical name in the header and every instruction of the text. -/
-private def renderWords (d : Declaration) : List String → String := Id.run do
-  let plain := String.intercalate " "
-  let some proc := d.procedure | return plain
-  unless proc.frame.ok.fields.contains Frame.anonymousResult do return plain
+private def resultName? (d : Declaration) : Option String := do
+  let proc ← d.procedure
+  guard (proc.frame.ok.fields.contains Frame.anonymousResult)
   let locals := (leadingLocals d.body 0 []).1
   let occupied := Std.HashSet.ofList (slotNames proc.frame locals)
-  let result := Identifier.fresh occupied.inner '_' "result"
-  return fun ws => plain (ws.map fun w =>
-    (w.dropPrefix? Frame.anonymousResult).elim w (fun suffix => result ++ suffix.toString))
+  return Identifier.fresh occupied.inner '_' "result"
+
+private def renderWords (result? : Option String) (words : List String) : String :=
+  let words := match result? with
+    | none => words
+    | some result => words.map fun w =>
+      (w.dropPrefix? Frame.anonymousResult).elim w (fun suffix => result ++ suffix.toString)
+  String.intercalate " " words
 
 def render (entry : String) (declarations : Array Declaration) (selection : Option Lean.Json := none) (sourceFiles := true) : Product := Id.run do
   let mut text : Array String := #[]
   let mut mapping := #[]
   for d in declarations do
-    let words := renderWords d
-    text := text.push (words d.header.words)
+    let name := resultName? d
+    text := text.push (renderWords name d.header.words)
     for ln in d.body do
       let (mark,op) := Source.statement ln.words
       let indent := if mark.isSome then "" else "  "
-      text := text.push (indent ++ words ln.words)
+      text := text.push (indent ++ renderWords name ln.words)
       if !op.isEmpty && op.head? != some "locals" then
         let row := [("core_line",Lean.toJson text.size),("line",Lean.toJson ln.number),("column",Lean.toJson ln.column)]
         mapping := mapping.push (Lean.Json.mkObj (row ++ (if sourceFiles then ln.file.toList else []).map fun f => ("source",Lean.toJson f)))
