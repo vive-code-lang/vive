@@ -17,8 +17,8 @@ private def operand (frame : Frame) (i : Nat) (ty : Shape) (ptr : Bool) : Option
 def storage (kind : BufferOp) (args : List Actual) (y n : String) : Block :=
   .call ⟨⟨"",args,y,n⟩,none,some kind⟩
 
-private def vector (buffer item : Shape) (vars : Frame) (s : Mapped.Vectors.Operation) : Option Block := do
-  let v ← operand vars s.vector buffer true
+private def vector (storageTy item : Shape) (vars : Frame) (s : Mapped.Vectors.Operation) : Option Block := do
+  let v ← operand vars s.vector storageTy true
   match s with
   | .init _ (.lit n) y no =>
     guard (n == 1)
@@ -28,9 +28,14 @@ private def vector (buffer item : Shape) (vars : Frame) (s : Mapped.Vectors.Oper
   | .releaseEmpty _ y (some no) => return storage .release [v] y no
   | _ => none
 
-def labelFor (item : String) (layout : Layout) (vars : List Callback.Formal) (ts : Tokens) : Option (Block × Tokens) := do
-  let (v,ts) ← Mapped.Vectors.Parser.operation (Native.vars vars) ts (item := item)
-  return (←vector (←layout.shape "vv_buffer") (←layout.shape item) (←Callback.Workers.allocate layout 0 vars) v,ts)
+def labelFor (item : String) (layout : Layout) : Callback.Workers.Parser.Extension := fun vars frame => do
+  guard (vars.any (·.ty.base == "vv_buffer"))
+  let storageTy ← layout.shape "vv_buffer"
+  let element ← layout.shape item
+  let mapped := Native.vars vars
+  return fun ts => do
+    let (v,rest) ← Mapped.Vectors.Parser.operation mapped ts (item := item)
+    return (←vector storageTy element frame v,rest)
 
 abbrev label := labelFor "uint64_t"
 
