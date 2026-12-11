@@ -2,7 +2,7 @@
 import Vive.Surface.Frame.Family.Cells
 import ViveProofs.Parser.Path
 import ViveProofs.Parser.Layout.Template.Parts
-import ViveProofs.Grammar.Integer
+import ViveProofs.Parser.Number
 
 /-! A literal family cell retains its spelling. A symbol collects
     its maximal dotted path and any code member or wildcard. -/
@@ -22,16 +22,13 @@ def IndexKey (s : Cursor) (v : String) (t : Cursor) :=
       key ++ "::" ++ member = v ∧ advance (advance (advance next)) = t
   else (Frame.Family.indexSymbol key ∨ Grammar.Lexical.integer key) ∧ key = v ∧ next = t
 
-private theorem reads_number : Reads (number x) s n t ↔ Grammar.Lexical.Integer x.text n ∧ s = t :=
-  finish_iff.symm.trans (Grammar.Lexical.number_iff ..)
-
 theorem indexKey_iff : Reads Frame.Family.indexKey s v t ↔ IndexKey s v t := by
   simp only [Frame.Family.indexKey,IndexKey,reads_bind,reads_take]
   by_cases colon : (token (advance s)).text = ":"
   · simp [colon,reads_ite,Parser.fieldLabel,and_assoc,exists_and_left]
     intros; exact and_comm
   · by_cases named : Frame.Family.indexSymbol (token s).text <;>
-      simp [colon,named,reads_ite,reads_discard,reads_number,Grammar.Lexical.integer_iff,and_assoc,exists_and_left]
+      simp [colon,named,reads_ite,reads_discard,integer_read,Grammar.Lexical.integer_iff,and_assoc,exists_and_left]
     intros; exact and_comm
 
 theorem IndexKey.span (h : IndexKey s v t) : Span s t := by

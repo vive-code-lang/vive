@@ -2,7 +2,7 @@
 import ViveProofs.Parser.Infix
 import ViveProofs.Parser.Region
 import ViveProofs.Parser.Path
-import ViveProofs.Grammar.Integer
+import ViveProofs.Parser.Number
 import ViveProofs.Text.Prefix
 
 /-! A logical range names a source, repeats a literal or forwards
@@ -82,11 +82,9 @@ private theorem numeric (d : (token s).text.front.isDigit) :
       rw [←eq]; rfl
     rw [same] at d
     contradiction
-  have num (u v t) : Reads (number (token s)) u v t ↔ Integer (token s).text v ∧ u = t :=
-    finish_iff.symm.trans (Grammar.Lexical.number_iff ..)
   rw [primary] <;> try solve | intro h; rw [h] at d; contradiction
   cases dec : (token s).isDecimal <;>
-    simp [d,unquoted,num,eq_comm,and_assoc,exists_and_left] <;> simp [and_comm,and_left_comm,and_assoc]
+    simp [d,unquoted,integer_read,eq_comm,and_assoc,exists_and_left] <;> simp [and_comm,and_left_comm,and_assoc]
 
 private def permitted (negative : Bool) (s : Cursor) :=
   (token s).text.front.isDigit || (!negative && ((token s).text == "true" || (token s).text == "false"))
