@@ -178,9 +178,14 @@ def completion (doc : Document) (sources : Sources)
     (holes : Array Hole) (h : Hole) : IO Json := do
   let draft ← IO.ofExcept (overlay doc holes [])
   let rows ← checkDraft doc sources draft (some h)
-  return .arr <| rows[0]!.options.toArray.map fun suggestion =>
+  let marker := doc.map.source.extract (Document.offset doc.map h.range.start) (Document.offset doc.map h.range.end)
+  let options := rows[0]!.options.toArray
+  let width := (toString options.size).length
+  return .arr <| options.mapIdx fun i suggestion =>
+    let rank := String.mk ((toString i).toList.leftpad width '0')
     let edit : Lean.Lsp.TextEdit := {range := h.range,newText := suggestion.text}
-    Json.mkObj [("label",toJson suggestion.text),("textEdit",toJson edit)]
+    Json.mkObj [("label",toJson suggestion.text),("filterText",toJson marker),
+      ("sortText",toJson rank),("textEdit",toJson edit)]
 
 private structure Options where
   project : Array String := #[]

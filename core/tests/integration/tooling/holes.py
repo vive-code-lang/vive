@@ -346,11 +346,13 @@ fn blocked(x:word) -> y:word = waiting(x)?
 fn choose(x:word) -> y:word = ??here
 """
     doc = dict(uri=path.as_uri(), version=1)
-    pos = at(3, draft.splitlines()[3].index("??"))
-    ask = message("textDocument/completion", dict(textDocument=doc, position=pos), 2)
+    line = draft.splitlines()[3]
+    span = dict(start=at(3, line.index("??")), end=at(3, len(line)))
+    ask = message("textDocument/completion", dict(textDocument=doc, position=span["end"]), 2)
     choices = session(doc, draft, [ask])[2]["result"]
-    assert {c["label"] for c in choices} == {"0", "1", "x", "ready(x)?"}
-    assert all(c["textEdit"]["range"]["start"] == pos for c in choices)
+    assert all(c["textEdit"]["range"] == span and c["filterText"] == "??here" for c in choices)
+    ranked = sorted(choices, key=lambda c: c["sortText"])
+    assert [c["label"] for c in ranked] == ["x", "0", "1", "ready(x)?"]
 
 
 def provider(work):
