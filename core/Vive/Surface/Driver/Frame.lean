@@ -65,7 +65,7 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
     failAt (i.root.file.getD "<source>") (Site.atPosition root.header.number 1) "S_DUPLICATE" s!"export name {alias} is already in the module"
   let declarations := relocated i out
   if let some values := bound then
-    let args ← entryInput root <| values.mapM fun a => Core.Reference.parseWordInput (inputText a)
+    let args ← entryInput root <| values.mapM fun a => Compiler.HostCall.decodeWord (inputText a)
     let hasMain := i.root.declarations.any (·.procedure.any (·.name == "main"))
     let mut inner := "_frame_main"
     while i.root.declarations.any (·.procedure.any (·.name == inner)) do inner := inner ++ "_"

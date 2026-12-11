@@ -59,6 +59,25 @@ fn next(n:word): word
   return x
 ```
 
+### Check names in braced variant cases
+
+`Shift(first last:word)` declares two payload fields. Draft 490 joined
+those names into `firstlast`. If the case should keep its single field,
+write `Shift(firstlast:word)`. A comma separates groups and anonymous
+fields. `Shift(first last:word, word)` has three fields.
+
+### Check grouped names in braced Core procedures
+
+`proc f(a b:word, out?:word) ok(=,out) err(=) { ... }` now takes two live
+words. Draft 490 could join `a b` into one name `ab`. For one input spell
+`ab:word`. Separate groups with commas in braced modules.
+
+### Keep declarations outside code lists
+
+Inside a code list, the row `codes Width` names two members. Draft 490
+could also treat it as a second family. If you used `Width.len`, check
+which family you meant and declare it outside the list.
+
 ### Review masked shifts in value functions
 
 `x <<% k` shifts left. Draft 490 could shift right instead. For
@@ -69,6 +88,27 @@ The data operand must cover the full unsigned 64-bit range. If `Word`
 has that range and `Small` is narrower, widen before shifting.
 `Small(Word(x) <<% k)` checks the narrowed result. Keep `<<` or `>>`
 to reject counts outside 0–63.
+
+In `x >> (k & 63)`, the masked value must fit the domain of `k`.
+For `domain Step = 64..127;` and `k:Step`, draft 490 could skip
+that check. The expression now traps. For full-width unsigned `x`,
+use `x >>% k`. To keep a checked shift, widen first with
+`x >> (Word(k) & 63)`.
+
+<!-- vive:run -->
+```sh
+d=$(mktemp -d)
+cat > "$d/shifts.vive" <<'VIVE'
+module shifts;
+pub domain Bits = word;
+pub left(x k:Bits) -> Bits => x <<% k;
+VIVE
+./vive run "$d/shifts.vive" --entry left --inputs 16 65
+```
+
+```json
+{"status":"ok","value":32}
+```
 
 ## Keep the same driver and result format
 
@@ -117,6 +157,14 @@ For input 10 the typed call returns `"value":55` and the positional call
 returns `"result":55`. See [driver selection](../surface/BUILDING.md#choose-the-entry-point)
 and the [numeric control](numeric-control.md) for build options.
 
+### Pass views and read multiple results
+
+`./vive run FILE NAME` accepts `hex:0123` for a byte view and `span:10,20`
+for a read-only word span. Pass live inputs in declaration order. One
+integer result keeps its scalar format. Zero or several results form an
+array. On refusal `result` is null. Earlier byte edits are still visible
+in `mutableBytes`. See [worked calls](../core/bench/host-results/README.md#compare-success-refusal-and-fault).
+
 ### Read the status and the value
 
 A typed call can return a record or a tagged value. A returned `Err`
@@ -130,6 +178,10 @@ and its Core provider. A local `std/search.vive` still wins. To use the
 installed version, remove an unmodified local copy and its redundant
 `--core-library` flag. An explicit provider replaces the entire inferred
 selection. Keep customized modules and providers together.
+
+If you store API fingerprints for physical methods, refresh them after
+reviewing the reported method frames. They now contribute to the
+fingerprint even when source and layout are unchanged.
 
 ### Ship the runtime headers together
 
@@ -146,11 +198,63 @@ The following forms preserve the meaning of the examples on the left.
 | --- | --- | --- |
 | Declare a fresh local | `let count:u32 = 3` | `count:u32 := 3` |
 | Scope a fresh owner | `using row:T = acquire()?` | `using row:T := acquire()?` |
+| Group case fields | `Shift first:word last:word` | `Shift first last:word` |
+| Compute a static integer | `static let mask = 1 << n` | `static mask := 1 << n` |
 | Load two files | `import bounds.vive` and `import std/ascii.vive` | `imports bounds std/ascii` |
+| Bind a local function | `let add = fn(x:word) ...` | `add := fn(x:word) ...` |
+| Declare a full-width code column | `cost:u64` | `cost:word` |
+| Read a code column | `Op_cost[i]` | `Op.cost[i]` unless a local shadows `Op` |
+| Build a fixed array | `let v:u8[2] = .(3 7)` | `v:u8[2] := [3 7]` |
+| Update a value field | `row.total = row.total - (a + b);` | `row.total -= a + b;` |
 | Group value parameters | `f(x:N, y:N)` | `f(x y:N)`. Calls still use commas. |
+| Return a value | `pub twice(x:N) -> N { return x+x; }` | `pub twice(x:N) -> N => x+x;` |
+| Declare a nominal domain | `domain Word = 0..18446744073709551615;` | `domain Word = word;` |
+| Type each Core slot | `proc f in x:word y:word out?:word` | `proc f(x y out?:word)` |
+| Declare scratch slots | `locals i:word j:word` | `locals i j:word` |
+
+Retain both `ok` and `err` clauses on a physical header. In parentheses
+a type and `val` apply to the whole group, but `?` applies to one slot.
+**`in x y:word` leaves x vacant. `(x y:word)` makes both inputs live.**
+Keep `in` for entries with untyped slots, frame references or grants.
 
 `imports channel` loads a file. Keep `import channel` for the protocol.
 Keep singular `import` for a module alias.
+
+A logical procedure can `return src[..cut], src[cut..]` to lend two
+windows. On implicit refusal, the return releases any earlier loans it
+opened unless the refusal exit retains them. Explicit handlers and
+earlier assignments still need their own cleanup.
+
+Use `fma(a, b, c)` when you want the product and sum rounded once.
+Keep `a * b + c` when separate roundings matter. In a floating context
+`static(7 / 2)` gives 3.5. In `f32(7 / 2)` the integer division gives 3
+before the conversion.
+
+For `-> kind:word, width flags:word=0`, `return 7 32` gives
+`7,32,0`. You can still omit the whole defaulted group. A bare `return`
+publishes places already filled.
+
+For a logical call, name later inputs in declaration order. Omitted
+inputs use their declared defaults. Keep `..` when you intend to forward
+names from the caller. Here the default fee is 7 and the local fee is 9.
+
+<!-- vive:run -->
+```sh
+d=$(mktemp -d)
+cat > "$d/price.vive" <<'VIVE'
+private fn price(seed:word, fee:word=7, scale:word=2) -> word = seed + fee * scale
+
+fn quotes(seed fee:word) -> standard custom:word
+  a := price(seed, scale: 5)?
+  b := price(seed, .., scale: 5)?
+  return a, b
+VIVE
+./vive run "$d/price.vive" --entry quotes --inputs 3 9
+```
+
+```json
+{"status":"ok","result":[38,48],"value":[38,48]}
+```
 
 In a value module, `sum Choice { Empty, Item(N) }` still declares a type.
 You can use `sum` as a function, local or field name.

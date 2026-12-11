@@ -1,11 +1,24 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Json
-import Vive.Core.Reference.WordEntry
+import Vive.InputArity
+import Vive.Core.Check
+import Vive.Core.Reference.Host
 
 namespace Vive.Compiler
 open Core Lean
 
 namespace HostCall
+
+def decodeWord (word : String) : Result UInt64 := do
+  let some n := word.toNat? | throw s!"expected an unsigned decimal word, got '{word}'"
+  unless n < 2 ^ 64 do throw s!"word out of range: '{word}'"
+  return n.toUInt64
+
+private def decodeInt (t : Ty) (d : IntDomain) (text : String) : Result UInt64 := do
+  if t == .word then return ← decodeWord text
+  let some n := decimalInt? text | throw s!"expected a decimal {t.spelling}, got '{text}'"
+  unless d.contains n do throw s!"'{text}' is outside {t.spelling}"
+  return intWord n
 
 private def nibble (c : Char) : Result Nat := do
   if c.isDigit then return c.toNat - '0'.toNat
@@ -29,7 +42,7 @@ private def span (text : String) : Result (Array UInt64) := do
   let mut start := 0
   repeat
     let stop := text.nextUntil (· == ',') start
-    words := words.push (← Reference.parseWordInput (text.extract start stop))
+    words := words.push (← decodeWord (text.extract start stop))
     if text.atEnd stop then break
     start := text.next stop
   return words
@@ -62,7 +75,7 @@ def Argument.byteRegion (a : Argument) : Option Bool :=
 
 def Argument.prepare (s : Slot) (text : String) : Result Argument := do
   if let some d := s.ty.intDomain? then
-    let n ← Reference.parseIntInput s.ty text
+    let n ← decodeInt s.ty d text
     return ⟨s.name,.word d.rep n⟩
   match s.ty with
   | .bytes | .mutbytes | .packedBytes .. =>
@@ -83,10 +96,12 @@ structure HostCall where
 
 namespace HostCall
 
+/-- Like the external C wrapper, publish vacant slots only on success,
+    including slots that an internal caller can also read on refusal. -/
 def prepare (p : Checked) (root : String) (inputs : List String) : Result HostCall := do
   let d := (← p.entry root).decl
   let outputs ← d.hostSuccessResults
-  unless outputs.all (fun (s,_) => s.ty.intDomain?.isSome && d.isFreshSuccessResult s) do
+  unless outputs.all (fun (s,_) => s.ty.intDomain?.isSome) do
     throw "use an external oracle for this result ABI"
   let live := d.args.filter (·.live)
   unless live.length == inputs.length do throw (inputArityError root (live.map (·.name)) inputs.length)
@@ -129,8 +144,9 @@ def observe (abi : HostCall) (result : RunReport × Array ByteArray) : Result Ob
     fun (writable,data) => if writable then some (data.data.map UInt8.toNat) else none
   return ⟨report.ok,words,mutableBytes.toArray⟩
 
-def observeReference (abi : HostCall) (p : Checked) (root : String) (fuel := 100000) : Result Observation := do
-  abi.observe (← runHostObserved p root (abi.arguments.map (·.input)) fuel)
+def observeReference (abi : HostCall) (p : Checked) (root : String) (fuel := 100000)
+    (policy : RunPolicy := {}) : Result Observation := do
+  abi.observe (← runHostObserved p root (abi.arguments.map (·.input)) fuel policy)
 
 def reference (abi : HostCall) (p : Checked) (root : String) (fuel := 100000) : Result Json :=
   toJson <$> abi.observeReference p root fuel

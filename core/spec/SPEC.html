@@ -2387,8 +2387,11 @@ have an empty list, so inspect the status. <code>RunReport.word</code> returns
 <code>some w</code> for exactly one reported word and <code>none</code> for an empty list or
 multiple results. Before execution, <code>runWords</code> requires a declaration
 with word formals and exactly one initially vacant result that is live on
-success. The scalar CLI checks for one integer result at entry.
-<a href="../Vive/Core/Reference/Host.lean">Reference host API</a> · <a href="../Vive/Core/Reference/WordEntry.lean">Scalar CLI</a></p>
+success. The positional CLI accepts zero or more integer results in
+declaration order. It checks that every vacant formal is live on
+success. On refusal the CLI publishes no results, even if a vacant
+formal is live on both exits.
+<a href="../Vive/Core/Reference/Host.lean">Reference host API</a> · <a href="../Vive/Compiler/HostCall/Command.lean">Positional CLI</a></p>
 <h5 id="borrowed-memory">Borrowed memory</h5>
 <p>The caller supplies initialized, suitably aligned storage for the duration
 of the call. Read-only views can overlap. Each nonempty writable view must
@@ -4053,7 +4056,7 @@ that identity. These private names have no fixed spelling in the host ABI.
 · <a href="../../proofs/lean/ViveProofs/Cost/KeyRequests/Images.lean">Independent selections</a></p>
 <h4 id="reference-execution-options">Reference execution options</h4>
 <p>From <code>core/</code>, run <code>lake exe vive run FILE</code> to execute <code>main</code>. The
-<a href="../Vive/Compiler/Reference.lean">driver</a> selects the service or integer
+<a href="../Vive/Compiler/Reference.lean">driver</a> selects the service or positional
 entry according to the declared capabilities and result. The two paths
 have different options and observation formats.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
@@ -4071,15 +4074,16 @@ have different options and observation formats.</p>
 <td><code>--branch-false</code>, <code>--allocation-fails</code>, <code>--lost-ack</code> and <code>--cancel</code> exercise environment choices.</td>
 </tr>
 <tr>
-<td><a href="../Vive/Core/Reference/WordEntry.lean">Integer</a></td>
-<td>Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status and a decoded integer result on success.</td>
+<td><a href="../Vive/Compiler/HostCall/Command.lean">Positional</a></td>
+<td>Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status, decoded integer results on success and any edited byte regions.</td>
 <td><code>--fuel N</code> sets the instruction budget, <code>--max-elements N</code> sets the allocation budget and <code>--deny-allocation N</code> refuses allocation attempt <code>N</code>, starting at zero.</td>
 </tr>
 </tbody>
 </table></div>
-<p>For a named integer entry, pass the procedure name followed by its live
-arguments in declaration order as decimal integers. The driver checks
-their declared domains. Fuel exhaustion reports a tool error. A
+<p>For a positional call, pass the procedure name followed by its live
+arguments in declaration order. Use decimal integers, <code>hex:0123</code> for
+a byte view and <code>span:10,20</code> for a read-only word span. <code>hex:</code> and
+<code>span:</code> denote empty views. The driver checks integer domains. Fuel exhaustion reports a tool error. A
 budget-based allocation refusal follows the procedure's ordinary failure
 edge. Native code uses the platform allocator. The reference service
 policy selects one schedule from those allowed by the formal model.</p>
@@ -4101,9 +4105,13 @@ separately in <code>templates</code>, with their source arguments and invocation
 A call with concrete operands still undergoes type, effect and
 loan checking. <a href="../../surface/README.md">Signature query</a></p>
 <p>The Core <code>declarations</code> command writes the checked interface to standard output and exits 0 on success. Source parse or type rejection exits 65 and reports its diagnostic on standard error. File or import I/O failure exits 1, and invalid command usage exits 2. A failed query yields no interface. <a href="../design/checked-declarations.md">Declaration command</a></p>
-<p>An integer entry returns <code>{"status":"ok","result":N}</code> on success and
-<code>{"status":"err","result":null}</code> on ordinary refusal. Read the JSON
-status to distinguish the two. The service entry reports row states
+<p>A positional call with one result returns <code>{"status":"ok","result":N}</code>
+on success. With zero or several results, <code>result</code> is an array in
+declaration order. Ordinary refusal returns <code>{"status":"err","result":null}</code>.
+On either exit <code>mutableBytes</code> contains one byte array per editable
+input, in argument order. The field is absent without such inputs.
+<a href="../bench/host-results/README.md#compare-success-refusal-and-fault">CLI and host examples</a></p>
+<p>Read the JSON status to distinguish success from refusal. The service entry reports row states
 and any resource observations instead. These are CLI reports. For
 transport across a native boundary, use the selected <a href="#vc-013">host ABI</a>.</p>
 </section><section class="chapter"><h2 id="compiler-work-and-capabilities">Compiler work and capabilities</h2>

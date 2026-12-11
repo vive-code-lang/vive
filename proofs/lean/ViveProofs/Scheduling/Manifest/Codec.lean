@@ -10,7 +10,7 @@ open ViveProofs.Expressions.Packages (Meaning Text)
 open Vive.Compiler.Package (referenceProgram invokeReference runReference)
 
 /-- The public text codec needs the names and kinds of live
-    slots, and the names and representations of fresh results. -/
+    slots, and the names and representations of successful results. -/
 structure Codec where
   inputs : List (String × Ty)
   outputs : Array (String × IntRep)
@@ -21,7 +21,7 @@ private def slot (x : String × Ty) : Slot := {name := x.1,ty := x.2}
 
 def Codec.ofHeader (d : Proc) : Result Codec := do
   let outputs ← d.hostSuccessResults
-  unless outputs.all (fun (s,_) => s.ty.intDomain?.isSome && d.isFreshSuccessResult s) do
+  unless outputs.all (fun (s,_) => s.ty.intDomain?.isSome) do
     throw "use an external oracle for this result ABI"
   return ⟨(d.args.filter (·.live)).map parameter,outputs.toArray.map fun (s,_) => (s.name,s.ty.intDomain?.get!.rep)⟩
 
