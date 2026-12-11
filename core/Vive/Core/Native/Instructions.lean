@@ -10,6 +10,7 @@ import Vive.Core.Native.LoopStorage
 import Vive.Core.Native.Target
 import Vive.Core.Native.GuardedAccess
 import Vive.Core.Optimize.RelativeIndices
+import Vive.Core.Optimize.ZeroConstruction
 import Vive.Core.Optimize.Compaction.Close
 
 /-! Render individual checked instructions as C statements. -/
@@ -76,12 +77,6 @@ def Emitter.placeMove (e : Emitter) (ty : Ty) (src dst : Nat) : PlaceMove :=
 def PlaceMove.render (t : PlaceMove) (layout : Layout) : String :=
   let exchange := t.banks.elim "" fun (a,b) => s!"vive_swap_banks({a}, {b}); "
   exchange ++ layout.transfer t.ty t.destination t.source
-
-/-- Capacity zero creates only a descriptor. Even with a custom allocator
-    the runtime neither visits a resident nor requests storage. -/
-def Instructions.emptyStore? : Op → Option Nat
-  | .init dst (.lit 0) | .sinit dst (.lit 0) => some dst
-  | _ => none
 
 def byteTableName (pc : Nat) : String := "vv_rows" ++ toString pc
 
@@ -367,7 +362,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     if ty == .owner then
       let gate := if e.banked then s!"vive_allocation_allowed({e.bank i}, {a n}) && " else ""
       return edges.branch (gate ++ "vv_owner_grow" ++ args ++ ")")
-    if (Instructions.emptyStore? op).isSome then
+    if (ZeroConstruction.emptyStore? op).isSome then
       return edges.success s!"{r i} = VV_ZERO({e.layout.ctype ty});"
     let elem ← elemType e i
     let operation := match op, ty with

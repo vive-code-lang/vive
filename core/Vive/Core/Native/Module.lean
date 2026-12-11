@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.WorkerControls
+import Vive.Core.Native.TableShape
 import Vive.Core.CLayout.Types
 import Vive.Core.DebugInfo
 import Vive.Core.Native.Frames
@@ -17,20 +18,6 @@ inductive CallBoundary where
   | worker (strict : Bool)
 
 def CallBoundary.admitsByteLoans (boundary : CallBoundary) := !(boundary matches .bare)
-
-/-- The provider owns the prefix of computed results. When complete,
-    every remaining ordinal produces ordinary refusal. -/
-structure RowImage where
-  width? : Option WordWidth := none
-  count : Nat
-  complete : Bool := false
-  internal : Bool := false
-  deriving Inhabited
-
-def RowImage.symbol (image : RowImage) (name : String) :=
-  match image.width? with
-  | none => s!"vv_rows_{image.count}_{name}"
-  | some width => s!"vv_words_{width.bits}_{image.count}_{name}"
 
 /-- The checked program, worker ABI and runtime requirements of one C translation unit. -/
 structure Module where
