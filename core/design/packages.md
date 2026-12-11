@@ -4251,8 +4251,8 @@ checker builds each group of 64 bits once and skips empty groups in a
 wide frame. Later changes update just the relevant group. The
 [occupancy proof](../Vive/Core/Check/Flow/Presence.lean)
 relates both operations to the state of each slot. When
-a mask needs more than 64 bits, the writer stores just the words that
-changed since the preceding instruction. [The decoder restores every
+a mask needs more than 64 bits, the [image writer](../Vive/Compiler/Package/Image.lean)
+stores just the words that changed since the preceding instruction. [The decoder restores every
 mask](../Vive/Compiler/Package/MaskDeltas.lean). Existing archives with
 full masks remain readable. To share a checked body with an older
 compiler that cannot read `xor64`, pack it with that compiler. Native
