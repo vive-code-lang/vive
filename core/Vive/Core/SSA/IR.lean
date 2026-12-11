@@ -2,6 +2,7 @@
 import Vive.Core.SSA.Values
 import Vive.Core.IR.Operands
 import Vive.Core.IR.ControlFlow
+import Vive.Core.IR.Display
 
 namespace Vive.Core.SSA
 
@@ -62,6 +63,8 @@ def Binding.output? (b : Binding) (ok : Bool) : Option Value :=
   | .place _ => none
 
 abbrev Instr := IR.Instruction (Operation Binding Word)
+
+local instance : Repr (Operation Binding Word) := ⟨Operation.format⟩
 
 structure Site where
   instruction : Instr
