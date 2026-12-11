@@ -97,7 +97,7 @@ Give each hole a unique name within its file. A bare `??` gets its one-based lin
 
 Read `expected` for the type and any required loan origins. Surface values expose visible bindings and numeric bounds. For frames, inspect `owners`, `heldGrants`, `requirements` and `places` to see which resources and bindings are in scope. Each slot lists `typePermissions` and whether it must be live on success (`requiredLive.ok`) or refusal (`requiredLive.err`). The [call inspection guide](../../core/design/checked-declarations.md#inspect-a-call) explains these fields.
 
-Completions try local values, moves, field loans and single calls. For calls, the server matches arguments by name, origin or unambiguous type and reports their bindings and effects. It skips unfinished callees, their callers and calls requiring protocol grants. Use `--fill` to try an expression of your own. While a hole remains, the checker infers value types with placeholders and suspends unfinished frame paths. Filling a path can expose an error at a later join or caller. Only a complete draft goes through ordinary admission.
+Completions try scalar literals, local values, moves, field loans and single calls. The integer suggestion is the value closest to zero in the expected range. For calls, the server matches arguments by name, origin or unambiguous type and reports their bindings and effects. It skips unfinished callees, their callers and calls requiring protocol grants. Use `--fill` to try an expression of your own. While a hole remains, the checker infers value types with placeholders and suspends unfinished frame paths. Filling a path can expose an error at a later join or caller. Only a complete draft goes through ordinary admission.
 
 ## Requests for editor clients
 

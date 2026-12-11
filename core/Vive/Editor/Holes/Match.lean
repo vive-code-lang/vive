@@ -73,11 +73,19 @@ private def Frame.transfer (f : Frame) (ctx : Context) (op : Op) : Result (Check
   if let some ps := f.places then Check.checkPlaceAccess scope f.pc ps f.live f.loans op
   Check.transfer scope f.pc (SlotState.hasLoan f.live) f.live op
 
+private def nearestZero (lo hi : Int) := max lo (min hi 0)
+
 private def simple (ctx : Context) (f : Frame) : List Suggestion := Id.run do
   let [dst] := f.destinations | return []
   let target := f.body.slots[dst]!
   let mut options := #[]
-  if target.ty == .word then options := options.push ("0", some (Op.set dst (.lit 0)))
+  if let some d := target.ty.intDomain? then
+    let n := nearestZero d.lo d.hi
+    let op := if target.ty == .word then Op.set dst (.lit 0)
+      else .scalar dst (.integer ⟨.set,d.rep,d⟩ (.lit (intWord n)) (.lit 0))
+    options := options.push (toString n,some op)
+  if let .fp p := target.ty then
+    options := options.push ("0.0",some (.scalar dst (.fromBits p (.lit 0))))
   if target.ty == .boolean then
     for b in [true,false] do options := options.push (toString b,some (.scalar dst (.boolSet b)))
   for (n,i) in f.available do
@@ -242,7 +250,7 @@ def valueReply (ctx : Context) (visible : List (String × String)) (v : Edits.Va
   let candidates := fun type => vars.filterMap fun (n,t) => if t == type then some n else none
   let mut names := candidates spelling
   if spelling == "Bool" then names := names ++ ["false","true"]
-  if let some (lo,hi) := range? then names := names ++ [toString (max lo (min hi 0))]
+  if let some (lo,hi) := range? then names := names ++ [toString (nearestZero lo hi)]
   let mut options : Array Suggestion := names.toArray.map fun text => {text}
   for c in ctx.peers do
     let some v := c.value? | continue
