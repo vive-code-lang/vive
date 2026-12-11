@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Arguments
+import Vive.Core.Check.Elaboration.Calls
 import Vive.Core.Syntax.Variants
-import Vive.Core.FieldProjection
+import Vive.Core.TypeGrowth.Variables
 
 namespace Vive.Core.Check
 
@@ -12,6 +12,40 @@ structure MatchResults where
   names : Std.HashSet String := {}
 
 def MatchResults.originals (r : MatchResults) (d : Proc) := r.originals?.getD d.locals
+
+private structure VariantResult where
+  slot : Slot
+  variant : Record
+  types : List Ty
+
+private def variantResult? (records : List Record) (callee : Proc) (slot : Slot) : Option VariantResult := do
+  guard (callee.isFreshSuccessResult slot)
+  let .named n types := slot.ty | none
+  let variant ← records.find? (·.name == n)
+  guard (!variant.cases.isEmpty)
+  return {slot,variant,types}
+
+/-- Resolve the supplied operands exactly as for an ordinary call. Case
+    payload destinations can determine any remaining type parameters. -/
+private def matchBindings (records : List Record) (d callee : Proc) (result : VariantResult) (line : Line)
+    (args arms : List String) : Result TypeBindings.Env := do
+  let visible := ValueInputs.bodyScope d
+  let initial := Elaboration.Builder.initial visible
+  let frames := Elaboration.Frames.ofScope visible (.fromNames visible initial.slots initial.positions) rfl
+  let mut bindings := []
+  if callee.args.any (fun s => !TypeGrowth.isGround s.ty) then
+    let (b,names) ← Elaboration.bindNames records d frames.scope callee line initial args
+    let operands ← frames.operands b names
+    bindings ← argumentBindings callee (frames.read b) (operands.map Elaboration.Operand.actual?)
+  for arm in Syntax.Variants.alternatives arms do
+    let (pattern,_) ← Vive.Source.splitClause "->" arm
+    let tag :: names := pattern | throw "expected a named case"
+    let some index := result.variant.cases.findIdx? (·.1 == tag) | throw s!"unknown case '{tag}'"
+    for ((field,_),target) in (result.variant.caseFields result.types index).zip names do
+      if let .ok j := frames.scope.index target then
+        bindings ← inferCallBinding callee.sourceName bindings field.ty (frames.scope.slot j).ty
+  discard <| inferredCallTypes callee.sourceName callee.params bindings
+  return bindings
 
 /-- A result which is immediately matched belongs to the call expression. The
     caller can instead supply an ordinary slot to store the identical result. -/
@@ -32,39 +66,20 @@ def matchCalls (records : List Record) (scope : ProcedureScope) (d : Proc) : Res
         | [] => pure ["?"]
         | ["else",label] => pure ["else",label]
         | _ => throw "expected 'else label' before the case list"
-      let callee ← scope.resolveCall d.layoutSite (← nameArg spec).1
-      let [result] := callee.args.filter fun s => callee.isFreshSuccessResult s &&
-          (match s.ty with | .named n _ => (records.find? (·.name == n)).any (!·.cases.isEmpty) | _ => false)
+      let (target,spelled) ← Elaboration.readTarget d.params line spec
+      let callee ← scope.resolveCall d.layoutSite target
+      let [result] := callee.args.filterMap (variantResult? records callee)
         | throw "match call requires one fresh variant result"
-      let formals := callee.args.filter (·.name != result.name)
+      let position := callee.args.findIdx (·.name == result.slot.name)
+      let formals := callee.args.eraseIdx position
       unless args.length == formals.length do throw s!"'{callee.name}' needs {formals.length} operands before its cases"
-      let mut bindings := callee.params.zip (line.resolvedCall.getD [])
-      if bindings.isEmpty && !callee.params.isEmpty then
-        let frame := OperandScope.ofProc (ValueInputs.bodyScope out)
-        for (f,token) in formals.zip args do
-          let ty ← if let some (root,path) := FieldProjection.path? token then do
-            let base ← frame.index root
-            let (_,t) ← FieldProjection.resolve records d.layoutSite (frame.slot base).ty path
-            pure (if f.ty matches .ref _ then .ref t else t)
-          else if token.front.isDigit then pure Ty.word else do
-            let (j,_) ← frame.callActual token 0
-            pure (frame.slot j).ty
-          bindings ← inferCallBinding callee.sourceName bindings f.ty ty
-        let .named nominal ts := result.ty | throw "expected a nominal result"
-        let some r := records.find? (·.name == nominal) | throw s!"unknown variant '{nominal}'"
-        for arm in Syntax.Variants.alternatives arms do
-          let (pattern,_) ← Vive.Source.splitClause "->" arm
-          let tag :: names := pattern | throw "expected a named case"
-          let some index := r.cases.findIdx? (·.1 == tag) | throw s!"unknown case '{tag}'"
-          for ((field,_),target) in (r.caseFields ts index).zip names do
-            if let .ok j := frame.index target then
-              bindings ← inferCallBinding callee.sourceName bindings field.ty (frame.slot j).ty
-        discard <| inferredCallTypes callee.sourceName callee.params bindings
-      let actuals := callee.args.map fun s => if s.name == result.name then held else args[formals.findIdx (·.name == s.name)]!
+      let bindings ← if callee.params.isEmpty || !spelled.isEmpty then pure (callee.params.zip spelled)
+        else matchBindings records out {callee with args := formals} result line args arms
+      let actuals := args.insertIdx position held
       let actualOf := fun n => (formals.zip args).findSome? fun (s,a) => if s.name == n then some a else none
       let slot : Slot := {
-        name := held, ty := result.ty.subst bindings, location := some line.location
-        origins := result.origins.bind (·.mapM actualOf id) }
+        name := held, ty := result.slot.ty.subst bindings, location := some line.location
+        origins := result.slot.origins.bind (·.mapM actualOf id) }
       let call := {line with content := ["call",spec] ++ actuals ++ edge}
       Syntax.Variants.matchValue records {out with locals := out.locals ++ [slot], body := out.body.push call} line held arms
   return ({out with labels := out.labels ++ d.labels.map fun (n,i) => (n,starts[i]!)},⟨some d.locals,results⟩)

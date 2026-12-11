@@ -1,109 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.WindowSeparation
 
-/-! A successful sweep establishes pairwise compatibility in source order. -/
+/-! The ordered sweep decides pairwise operand compatibility in source order. -/
 namespace Vive.Core.WindowSeparation
-
-private theorem Ends.join_before {x y : Ends} (ok : (x.join y).before window = true) :
-    x.before window = true ∧ y.before window = true := by
-  cases window with
-  | none => cases ok
-  | some w =>
-    cases h : w.start with
-    | lit k =>
-      cases l : x.literal <;> cases r : y.literal <;> simp_all [join,before,h,Nat.max_le]
-    | reg k =>
-      by_cases same : x.symbol = y.symbol <;> simp_all [join,before,h]
-
-private theorem Ends.sound {a b : Option CallWindow} (ok : (ofWindow a).before b = true) :
-    windowsApart a b = true := by
-  cases a with
-  | none => cases b with
-    | none => cases ok
-    | some b => cases k : b.start <;> simp [ofWindow,before,k] at ok
-  | some a =>
-    cases b with
-    | none => cases ok
-    | some b =>
-      have forward : windowBefore a.start a.count b.start := by
-        cases i : a.start <;> cases n : a.count <;> cases j : b.start <;>
-          simp_all [ofWindow,before,windowBefore] <;> split at ok <;> simp_all
-      simp [windowsApart,forward]
-
-private theorem windowsApart_comm (a b : Option CallWindow) : windowsApart a b = windowsApart b a := by
-  cases a <;> cases b <;> simp only [windowsApart,or_comm,Bool.or_right_comm]
-
-private theorem add_fits {x : WindowEnds} {a b : Option CallWindow}
-    (accepted : fits (addEnd x a) b = true) :
-    fits x b = true ∧ windowsApart a b = true := by
-  have empty_left {l r : Option CallWindow} (h : emptyWindow l) : windowsApart l r = true := by
-    cases l <;> cases r <;> simp_all [emptyWindow, windowsApart]
-  by_cases e : emptyWindow b
-  · exact ⟨by simp [fits,e], (windowsApart_comm a b).trans (empty_left e)⟩
-  by_cases f : emptyWindow a
-  · exact ⟨by simpa [addEnd,f] using accepted,empty_left f⟩
-  cases x with
-  | none =>
-    exact ⟨by simp [fits], Ends.sound (by simpa [fits,addEnd,e,f] using accepted)⟩
-  | some x =>
-    obtain ⟨left,right⟩ := Ends.join_before (show (x.join (Ends.ofWindow a)).before b = true by
-      simpa [fits,addEnd,e,f] using accepted)
-    exact ⟨by simp [fits,left], Ends.sound right⟩
-
-private theorem WindowGroup.views_step {all exclusive : WindowEnds} {a b : WindowActual}
-    (view : a.formal.isByteView)
-    (ok : ((views all exclusive).add a).accept b = true) :
-    (views all exclusive).accept b = true ∧ a.compatible b = true := by
-  by_cases ra : a.formal.byteCarrier = .bytes <;> by_cases rb : b.formal.byteCarrier = .bytes <;>
-    simp only [add,accept,beq_iff_eq,ra,rb,ite_true,ite_false,Bool.and_eq_true] at ok ⊢
-  · exact ⟨ok, by simp [WindowActual.compatible,view,ok.1,ra,rb]⟩
-  all_goals
-    obtain ⟨earlier,apart⟩ := add_fits ok.2
-    exact ⟨⟨ok.1,earlier⟩, by simp [WindowActual.compatible,view,ok.1,apart]⟩
-
-private theorem WindowGroup.accept_add {g : WindowGroup} {a b : WindowActual}
-    (old : g.accept a = true) (ok : (g.add a).accept b = true) :
-    g.accept b = true ∧ a.compatible b = true := by
-  cases g with
-  | empty =>
-    by_cases scalar : a.formal.isScalar
-    · simp [add,accept,scalar] at ok
-      simp [accept,WindowActual.compatible,scalar,ok]
-    by_cases view : a.formal.isByteView
-    · have first : empty.add a = (views none none).add a := by simp [add,scalar,view]
-      rw [first] at ok
-      exact ⟨rfl, (views_step view ok).2⟩
-    · simp [add,accept,scalar,view] at ok
-  | scalars => simp_all [accept,add,WindowActual.compatible]
-  | unique => cases old
-  | views all exclusive => exact views_step (Bool.and_eq_true_iff.mp old).1 ok
-
-private theorem sweepConflict_sound {p : WindowIndex} {xs : List WindowActual}
-    (ok : sweepConflict p xs = none) :
-    xs.Pairwise (fun a b => a.compatible b = true) ∧
-    ∀ b ∈ xs, (p.getD b.slot .empty).accept b = true := by
-  induction xs generalizing p with
-  | nil => simp
-  | cons a rest ih =>
-    simp only [sweepConflict] at ok
-    split at ok
-    case isFalse => cases ok
-    rename_i accepted
-    obtain ⟨pairs,previous⟩ := ih ok
-    have step {b} (member : b ∈ rest) :
-        (p.getD b.slot .empty).accept b = true ∧ a.compatible b = true := by
-      have earlier := previous b member
-      by_cases same : a.slot = b.slot
-      · simp only [same,Std.HashMap.getD_insert_self] at accepted earlier
-        exact WindowGroup.accept_add accepted earlier
-      · exact ⟨by simpa [Std.HashMap.getD_insert,same,Ne.symm same] using earlier,
-          by simp [WindowActual.compatible,same]⟩
-    exact ⟨List.pairwise_cons.mpr ⟨fun b m => (step m).2,pairs⟩,fun b m =>
-      (List.mem_cons.mp m).elim (fun eq => eq ▸ accepted) (fun mem => (step mem).1)⟩
-
-private theorem compatible_symmetric {a b : WindowActual} (h : a.compatible b = true) :
-    b.compatible a = true := by
-  simpa only [WindowActual.compatible,windowsApart_comm,bne_comm,Bool.and_comm] using h
 
 def startOrder (a : WindowActual) : Nat × Nat := match a.window with
   | some w => match w.start with | .lit i => (0,i.toNat) | .reg i => (1,i)
@@ -123,6 +22,21 @@ private theorem startsLE_order (a b : WindowActual) :
   case some.some x y =>
     cases x.start <;> cases y.start <;> first | rfl | exact le _ _
 
+private theorem startsLE_trans (a b c : WindowActual) (ab : startsLE a b) (bc : startsLE b c) :
+    startsLE a c := by
+  rw [startsLE_order] at ab bc ⊢
+  exact Std.TransOrd.isLE_trans ab bc
+
+private theorem startsLE_total (a b : WindowActual) : startsLE a b || startsLE b a := by
+  simp only [startsLE_order]
+  rw [Std.OrientedOrd.eq_swap (a := startOrder b)]
+  cases compare (startOrder a) (startOrder b) <;> rfl
+
+private theorem startsLE_compare :
+    startsLE = (fun a b => compare (startOrder a) (startOrder b) != .gt) := by
+  funext a b
+  rw [startsLE_order,isLE_ne_gt]
+
 private theorem ordered_pairwise {xs : List WindowActual} (ok : ordered xs = true) :
     xs.Pairwise (fun a b => startsLE a b = true) := by
   induction xs with
@@ -138,25 +52,144 @@ private theorem ordered_pairwise {xs : List WindowActual} (ok : ordered xs = tru
       intro c member
       rcases List.mem_cons.mp member with rfl | inTail
       · exact ab
-      have bc := List.rel_of_pairwise_cons next inTail
-      rw [startsLE_order] at ab bc ⊢
-      exact Std.TransOrd.isLE_trans ab bc
+      exact startsLE_trans a b c ab (List.rel_of_pairwise_cons next inTail)
 
 /-- The fast path preserves the exact sweep order, including equal starts. -/
 theorem conflict_sorted (xs : List WindowActual) :
     conflict xs = sweepConflict {} (xs.mergeSort fun a b => compare (startOrder a) (startOrder b) != .gt) := by
-  have same : startsLE = (fun a b => compare (startOrder a) (startOrder b) != .gt) := by
-    funext a b
-    rw [startsLE_order,isLE_ne_gt]
-  rw [← same]
+  rw [← startsLE_compare]
   unfold conflict
   split
   · rw [List.mergeSort_of_sorted (ordered_pairwise (by assumption))]
   · rfl
 
+private theorem windowsApart_comm (a b : Option CallWindow) : windowsApart a b = windowsApart b a := by
+  cases a <;> cases b <;> simp only [windowsApart,or_comm,Bool.or_right_comm]
+
+private theorem compatible_symmetric {a b : WindowActual} (h : a.compatible b = true) :
+    b.compatible a = true := by
+  simpa only [WindowActual.compatible,windowsApart_comm,bne_comm,Bool.and_comm] using h
+
+private theorem Ends.of_before_eq (a b : CallWindow) :
+    (ofWindow (some a)).before (some b) = windowBefore a.start a.count b.start := by
+  simp only [ofWindow,before,windowBefore]
+  cases a.start <;> cases a.count <;> cases b.start <;> simp
+  case lit.lit.lit => rintro rfl rfl; simp
+  case lit.reg.reg =>
+    split <;> apply Bool.eq_iff_iff.mpr <;> simp_all
+
+private theorem Ends.join_before_iff {x y : Ends} :
+    (x.join y).before window ↔ x.before window ∧ y.before window := by
+  cases window with
+  | none => simp [before]
+  | some w =>
+    cases h : w.start with
+    | lit k =>
+      cases l : x.literal <;> cases r : y.literal <;> simp [join,before,h,l,r,Nat.max_le]
+    | reg k =>
+      by_cases same : x.symbol = y.symbol <;> simp [join,before,h,same]
+      exact fun a b => same (a.trans b.symm)
+
+/-- For nonempty windows sorted by start, only the forward endpoint can separate them. -/
+private theorem Ends.apart_iff {a b : WindowActual} (order : startsLE a b)
+    (nonempty : ¬emptyWindow a.window) (next : ¬emptyWindow b.window) :
+    (ofWindow a.window).before b.window ↔ windowsApart a.window b.window := by
+  cases wa : a.window <;> cases wb : b.window <;> simp [emptyWindow,wa,wb] at nonempty next
+  case none.none => rfl
+  case none.some v => simp [startsLE,wa,wb] at order
+  case some.none u => simp [before,windowsApart,nonempty]
+  case some.some u v =>
+    have backward : ¬windowBefore v.start v.count u.start := by
+      intro reverse
+      cases vi : v.start
+      case reg => simp [vi,windowBefore] at reverse
+      cases ui : u.start
+      case reg => simp [startsLE,wa,wb,ui,vi] at order
+      cases count : v.count <;> simp [windowBefore,ui,vi,count,← UInt64.toNat_inj] at reverse next
+      simp [startsLE,wa,wb,ui,vi,UInt64.le_iff_toNat_le] at order
+      omega
+    simp [of_before_eq,windowsApart,nonempty,next,backward]
+
+private theorem fits_add {x : WindowEnds} {a b : WindowActual} (order : startsLE a b) :
+    fits (addEnd x a.window) b.window ↔ fits x b.window ∧ windowsApart a.window b.window := by
+  have empty_left {l r : Option CallWindow} (h : emptyWindow l) : windowsApart l r = true := by
+    cases l <;> cases r <;> simp_all [emptyWindow,windowsApart]
+  by_cases e : emptyWindow a.window
+  · simp [addEnd,e,empty_left e]
+  by_cases f : emptyWindow b.window
+  · simp [fits,f,(windowsApart_comm a.window b.window).trans (empty_left f)]
+  cases x <;> simp [fits,addEnd,e,f,Ends.join_before_iff,Ends.apart_iff order e f]
+
+private theorem byte_not_scalar {t : Ty} (h : t.isByteView) : t.isScalar = false := by
+  unfold Ty.isByteView at h
+  split at h <;> first | rfl | contradiction
+
+private theorem WindowGroup.views_add_iff {all exclusive : WindowEnds} {a b : WindowActual}
+    (same : a.slot = b.slot) (order : startsLE a b) (view : a.formal.isByteView) :
+    ((views all exclusive).add a).accept b ↔ (views all exclusive).accept b ∧ a.compatible b := by
+  by_cases second : b.formal.isByteView
+  · simp only [add,accept,WindowActual.compatible,same,view,second,byte_not_scalar view,
+      bne_self_eq_false,Bool.false_and,Bool.false_or,Bool.true_and]
+    cases a.formal.byteCarrier == .bytes <;> cases b.formal.byteCarrier == .bytes <;>
+      simp [fits_add order]
+  · simp [add,accept,second]
+
+/-- Adding an accepted operand introduces exactly one more compatibility condition
+    for each later operand of the same slot. -/
+private theorem WindowGroup.accept_add_iff {g : WindowGroup} {a b : WindowActual}
+    (same : a.slot = b.slot) (order : startsLE a b) (old : g.accept a) :
+    (g.add a).accept b ↔ g.accept b ∧ a.compatible b := by
+  cases g with
+  | empty =>
+    by_cases view : a.formal.isByteView
+    · have first : empty.add a = (views none none).add a := by simp [add,view,byte_not_scalar view]
+      rw [first,views_add_iff same order view]
+      simp [accept,fits,WindowActual.compatible,same,view,byte_not_scalar view]
+    · cases scalar : a.formal.isScalar <;> simp [add,accept,WindowActual.compatible,same,scalar,view]
+  | scalars =>
+    constructor
+    · intro scalar
+      exact ⟨scalar,by simp [WindowActual.compatible,show a.formal.isScalar from old,show b.formal.isScalar from scalar]⟩
+    · exact fun h => h.1
+  | unique => cases old
+  | views all exclusive => exact views_add_iff same order (Bool.and_eq_true_iff.mp old).1
+
+private theorem sweepConflict_iff {p : WindowIndex} {xs : List WindowActual}
+    (order : xs.Pairwise (fun a b => startsLE a b = true)) :
+    sweepConflict p xs = none ↔ xs.Pairwise (fun a b => a.compatible b = true) ∧
+      ∀ b ∈ xs, (p.getD b.slot .empty).accept b = true := by
+  induction xs generalizing p with
+  | nil => simp [sweepConflict]
+  | cons a rest ih =>
+    rw [sweepConflict, List.pairwise_cons, List.forall_mem_cons]
+    by_cases accepted : (p.getD a.slot .empty).accept a
+    · have step {b} (member : b ∈ rest) :
+          ((p.insert a.slot ((p.getD a.slot .empty).add a)).getD b.slot .empty).accept b ↔
+          (p.getD b.slot .empty).accept b ∧ a.compatible b := by
+        by_cases same : a.slot = b.slot
+        · simp only [same,Std.HashMap.getD_insert_self] at accepted ⊢
+          exact WindowGroup.accept_add_iff same (List.rel_of_pairwise_cons order member) accepted
+        · simp [Std.HashMap.getD_insert, WindowActual.compatible, same,Ne.symm same]
+      simp only [accepted,if_true,ih order.of_cons, true_and]
+      constructor
+      · rintro ⟨pairs,checked⟩
+        have before {b} (m : b ∈ rest) := (step m).mp (checked b m)
+        exact ⟨⟨fun b m => (before m).2,pairs⟩,fun b m => (before m).1⟩
+      · rintro ⟨⟨compatible,pairs⟩,prior⟩
+        exact ⟨pairs,fun b m => (step m).mpr ⟨prior b m,compatible b m⟩⟩
+    · simp [accepted]
+
+/-- Sorting, grouping by slot and merging endpoints preserve the full pairwise test. -/
+theorem conflict_none_iff (xs : List WindowActual) :
+    conflict xs = none ↔ xs.Pairwise (fun a b => a.compatible b = true) := by
+  rw [conflict_sorted,← startsLE_compare,sweepConflict_iff (List.sorted_mergeSort startsLE_trans startsLE_total xs)]
+  have perm := List.mergeSort_perm xs startsLE
+  constructor
+  · exact fun h => perm.pairwise h.1 (fun p => compatible_symmetric p)
+  · exact fun h => ⟨perm.symm.pairwise h (fun p => compatible_symmetric p),by simp [WindowGroup.accept]⟩
+
 theorem separated {xs : List WindowActual} (ok : conflict xs = none) :
-    xs.Pairwise (fun a b => a.compatible b = true) := by
-  rw [conflict_sorted] at ok
-  exact (List.mergeSort_perm xs _).pairwise (sweepConflict_sound ok).1 (fun h => compatible_symmetric h)
+    xs.Pairwise (fun a b => a.compatible b = true) :=
+  (conflict_none_iff xs).mp ok
 
 end Vive.Core.WindowSeparation

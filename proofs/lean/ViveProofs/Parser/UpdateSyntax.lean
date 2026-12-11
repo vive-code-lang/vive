@@ -25,6 +25,28 @@ private theorem compound_write (forms : Supplies g statementShapes)
   exact ordinary forms (k := "assignment") (by simp [kinds])
     ((root.seq (field.seq (op.seq ((Syntax.literal eq).seq body)))).grant (forms _ compound (by simp [statementShapes])))
 
+private theorem replacement_syntax (c : Children g p) (forms : Supplies g statementShapes)
+    (plain : PlainNames s) (root : Syntax g ident s (advance s))
+    (field : Syntax g (optional ValueShapes.field) (advance s) u) (place : Syntax g (ref "place") s u)
+    (before : Span s u) (value : Replacement p prior u x t) (semi : (token t).text = ";") :
+    Span s (advance t) ∧ Syntax g (ref "statement") s (advance t) := by
+  cases value with
+  | value op val =>
+    have start := before.trans op.span
+    obtain ⟨b,body⟩ := c.terminated (plain.span start) val semi
+    refine ⟨start.trans b, ?_⟩
+    cases op with
+    | plain eq => exact write forms place eq body
+    | compound numeric eq => exact compound_write forms root field numeric eq body
+  | unit step =>
+    have op : Syntax g (ref "unit-op") u (advance (advance u)) := by
+      rcases step.1 with h | h <;>
+        exact ((Syntax.literal h).seq (Syntax.literal (step.2.1.trans h))).grant
+          (forms _ _ (by simp [statementShapes]))
+    refine ⟨((before.trans .advance).trans .advance).trans .advance, ?_⟩
+    exact ordinary forms (k := "assignment") (by simp [kinds])
+      ((root.seq (field.seq (op.seq (Syntax.literal semi)))).grant (forms _ unitUpdate (by simp [statementShapes])))
+
 private theorem bound (forms : Supplies g statementShapes)
     (name : Syntax g ident s (advance s)) (ann : Syntax g (optional (literal ":" ⋅ ref "type")) (advance s) u)
     (op : (token u).text = ":=") (body : Syntax g rhs (advance u) t) : Syntax g (ref "statement") s t :=
@@ -44,24 +66,16 @@ theorem update_syntax (c : Children g p) (forms : Supplies g statementShapes) :
     have before := ((((Span.advance.trans .advance).trans a).trans .advance).trans .advance)
     obtain ⟨b,body⟩ := c.terminated (plain.span before) val semi
     exact ⟨before.trans b,write forms place op body⟩
-  | field dot key op val semi =>
+  | field dot key val semi =>
     have label : Syntax g ident _ _ := .ident (plain.advance.advance _ key)
+    have field := (Syntax.literal dot).seq label
     have place : Syntax g (ref "place") s _ :=
-      (name.seq ((Syntax.literal dot).seq label)).grant
-        (forms _ (ident ⋅ ValueShapes.field) (by simp [statementShapes]))
-    have before := ((Span.advance.trans .advance).trans .advance).trans op.span
-    obtain ⟨b,body⟩ := c.terminated (plain.span before) val semi
-    refine ⟨before.trans b, ?_⟩
-    cases op with
-    | plain eq => exact write forms place eq body
-    | compound numeric eq => exact compound_write forms name ((Syntax.literal dot).seq label).present numeric eq body
-  | assign op val semi =>
-    have before := Span.advance.trans op.span
-    obtain ⟨b,body⟩ := c.terminated (plain.span before) val semi
-    refine ⟨before.trans b, ?_⟩
-    cases op with
-    | plain eq => exact write forms (name.grant (forms "place" ident (by simp [statementShapes]))) eq body
-    | compound numeric eq => exact compound_write forms name .absent numeric eq body
+      (name.seq field).grant (forms _ (ident ⋅ ValueShapes.field) (by simp [statementShapes]))
+    exact replacement_syntax c forms plain name field.present place
+      ((Span.advance.trans .advance).trans .advance) val semi
+  | assign val semi =>
+    have place := name.grant (forms "place" ident (by simp [statementShapes]))
+    exact replacement_syntax c forms plain name .absent place .advance val semi
   | bind op val semi =>
     obtain ⟨b,body⟩ := c.terminated plain.advance.advance val semi
     exact ⟨(Span.advance.trans .advance).trans b,bound forms name .absent op body⟩
@@ -75,7 +89,7 @@ theorem update_syntax (c : Children g p) (forms : Supplies g statementShapes) :
     have before := (Span.advance.trans payload.span).trans .advance
     obtain ⟨b,v⟩ := c.expr (plain.span before) expr
     have second := (before.trans b).trans .advance
-    obtain ⟨d,body⟩ := c.body (plain.span second) after
+    obtain ⟨d,body⟩ := c.branch forms (plain.span second) after
     have tree := (name.seq names).seq ((Syntax.literal op).seq (v.seq ((Syntax.literal kw).seq body)))
     exact ⟨second.trans d,ordinary forms (k := "outcome-binding") (by simp [kinds])
       (tree.grant (forms _ outcome (by simp [statementShapes])))⟩

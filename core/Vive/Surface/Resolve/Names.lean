@@ -116,6 +116,7 @@ def rewrite (ns : Names) (s : Scope) (parameters : Array Token) : NameRewrite wh
     if parameters.any (·.text == t.text) then pure {t with role := .spelling t.text}
     else callName ns s t
   annotation := NameRewrite.localType (scopedTypeName ns s parameters) (scopedTypeRef ns s parameters)
+  selector := endpointRole (scopedTypeName ns s parameters)
 
 def declaration (ns : Names) (s : Scope) (d : Decl) : Except String Decl := do
   let key := fun (t : Token) (type : Bool) => {t with text := ns.canonical s.unit.parsed.name.text t.text type}

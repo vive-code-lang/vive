@@ -11,7 +11,7 @@ def Header (d : Proc) := d.params = [] ∨ (d.byteMap.isSome ∧ d.nativeLeaf = 
 
 def Headers (p : Program) := ∀ d ∈ p.procs, Header d
 
-theorem clone_header (done : clone p named fallback inst symbol key = .ok proc) : Header proc := by
+theorem clone_header (done : clone plan fallback inst symbol = .ok proc) : Header proc := by
   unfold clone at done
   obtain ⟨worker, _, done⟩ := bind_ok done
   dsimp only at done

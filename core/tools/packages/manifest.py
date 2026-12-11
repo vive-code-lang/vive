@@ -12,6 +12,7 @@ from . import distribution
 
 SDK_ROOT = Path(__file__).resolve().parents[2]
 STDLIB = SDK_ROOT / "std" / "vive.toml"
+VALUE_LIBRARY = (SDK_ROOT if (SDK_ROOT / "revision").is_file() else SDK_ROOT.parent) / "surface/std/vive.toml"
 # A declaration's origin is one package component followed by its resolved file.
 IDENTITY_ESCAPES = str.maketrans({"%": "%25", "@": "%40", "/": "%2F", "\\": "%5C"})
 
@@ -213,6 +214,7 @@ class Package:
     data: dict = field(default_factory=dict)
     signatures: str | None = None
     c_abi: dict = field(default_factory=dict)
+    standard_values: list = field(default_factory=list)
 
     @property
     def binary(self):
@@ -220,7 +222,15 @@ class Package:
 
     @property
     def sdk(self):
-        return self.path == STDLIB or self.path.is_relative_to(SDK_ROOT / "packages")
+        return self.path in (STDLIB, VALUE_LIBRARY) or self.path.is_relative_to(SDK_ROOT / "packages")
+
+    def source_request(self):
+        request = dict(identity=self.identity, directory=str(self.path.parent), sources=self.sources,
+                       templates=self.templates, contract=self.contract, logicalModules=self.modules,
+                       providers=sorted(self.providers.items()), dataSymbols=self.data_symbols)
+        if self.standard_values:
+            request["standardValues"] = self.standard_values
+        return request
 
     @property
     def data_symbols(self):
@@ -237,11 +247,56 @@ class Package:
         return encode([self.identity, self.features, self.providers, self.binary])
 
 
+class StandardModules:
+    """Collect selectors across the graph before configuring the two SDK units."""
+
+    def __init__(self):
+        self.names = set()
+
+    @cached_property
+    def value_files(self):
+        return {"std." + p.stem: p.name for p in VALUE_LIBRARY.parent.glob("*.vive")}
+
+    def dependencies(self, declared):
+        edges = sorted(declared.items())
+        std = declared.get("std")
+        if isinstance(std, dict) and "modules" in std:
+            names = name_list(std["modules"])
+            self.names.update(names)
+            if any(n.startswith("std.") and n in self.value_files for n in names):
+                edges.append(("std.values", {"path": str(VALUE_LIBRARY)}))
+        return iter(edges)
+
+    def select(self, std, values):
+        named = set()
+        if values is not None:
+            # Checking the value library itself selects every bundled module.
+            named = self.names.intersection(self.value_files) or set(self.value_files)
+            values.features = tuple(sorted(named))
+            values.modules = [dict(name=n, surface=[self.value_files[n]]) for n in values.features]
+            std.standard_values = list(values.features)
+        logical = {m["name"].removeprefix("std."): m for m in std.modules}
+        aliases = {m["name"]: key for key, m in logical.items()}
+        roots = {aliases.get(n, n) for n in self.names - named}
+        std.modules = []
+        for name in sorted(roots):
+            if name in logical:
+                std.modules.append(logical[name])
+                continue
+            source = name + ".vive"
+            if not all(part.isidentifier() for part in name.split("/")) or not (STDLIB.parent / source).is_file():
+                if "std." + name in self.value_files:
+                    raise ValueError(f"select 'std.{name}' in std.modules to import the bundled value module")
+                raise ValueError(f"unknown standard module {name!r}")
+            std.sources.append(source)
+        std.features = tuple(sorted(roots | named))
+        std.templates = [f for f in std.templates if f in std.sources]
+
+
 def resolve(root, requested):
     ordered, by_path, identities = [], {}, {}
-
     active = set()
-    standard_modules = set()
+    standard = StandardModules()
 
     def load(path, features):
         path = manifest_path(path)
@@ -298,7 +353,7 @@ def resolve(root, requested):
         if members == "source":
             pkg.source_members = [pkg.identity]
         active.add(path)
-        return pkg, iter(sorted(data.get("dependencies", {}).items()))
+        return pkg, standard.dependencies(data.get("dependencies", {}))
 
     first, edges = load(root, requested)
     stack = [(first, edges, None)]
@@ -315,7 +370,6 @@ def resolve(root, requested):
                     raise ValueError(f"expected an SDK package name, found {name!r}")
                 path = SDK_ROOT / "packages" / name
             elif name == "std" and "modules" in item:
-                standard_modules.update(name_list(item["modules"]))
                 path = STDLIB
             else:
                 path = pkg.path.parent / (item.get("artifact") or item["path"])
@@ -339,19 +393,7 @@ def resolve(root, requested):
                 raise ValueError(f"{pkg.identity} does not match the pinned Git revision {item['revision']}")
             parent.dependencies.append(pkg)
     if STDLIB in by_path and by_path[STDLIB] is not first:
-        std = by_path[STDLIB]
-        logical = {m["name"].removeprefix("std."): m for m in std.modules}
-        std.modules = []
-        for name in sorted(standard_modules):
-            if name in logical:
-                std.modules.append(logical[name])
-                continue
-            source = name + ".vive"
-            if not all(part.isidentifier() for part in name.split("/")) or not (STDLIB.parent / source).is_file():
-                raise ValueError(f"unknown standard module {name!r}")
-            std.sources.append(source)
-        std.features = tuple(sorted(standard_modules))
-        std.templates = [f for f in std.templates if f in std.sources]
+        standard.select(by_path[STDLIB], by_path.get(VALUE_LIBRARY))
     for pkg in ordered:
         if pkg.templates:
             pkg.sources = list(dict.fromkeys(pkg.sources + pkg.templates))

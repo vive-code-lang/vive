@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Lanes.Syntax
 import Vive.Surface.Lanes
+import Vive.Surface.IntegerOp
 import Vive.Compiler.Correspondence.Lexical.Joining
 import Vive.Compiler.Correspondence.Lexical.Propagation
 import Vive.Compiler.Correspondence.Lexical.Pattern
@@ -211,6 +213,28 @@ private def checkedRead (types : Surface.TypeEnv) (fn : Surface.CheckedFunction)
   let some ty := (fn.exprs[site.key]?).bind Surface.ExprInfo.conversion? | return raw
   return .cast false (← Domain.read types ty) raw
 
+/-- A wrapped calculation discards high bits and restores the signed
+    representation. Shift counts are independent of the data signedness. -/
+private def fixedWrap? (rep : Core.IntRep) (op : Surface.IntegerOp)
+    (lhs rhs : Scalar) : Option Scalar := do
+  if !op.wraps || (!rep.signed && rep.width == .u64) then none
+  let mask := Scalar.lit rep.upper.toNat.toUInt64
+  let reduce := fun x =>
+    if rep.width == .u64 then x
+    else if rep.signed then Scalar.wordOp (.ashr rep.width) x (.lit 0)
+    else .wordOp .band x mask
+  let count := if rep.width == .u64 then rhs
+    else Scalar.wordOp .band rhs (.lit (rep.bits-1).toUInt64)
+  match op with
+  | .wrapAdd => return reduce (.wordOp .add lhs rhs)
+  | .wrapSub => return reduce (.wordOp .sub lhs rhs)
+  | .wrapMul => return reduce (.wordOp .mul lhs rhs)
+  | .wrapShiftL => return reduce (.wordOp .shl lhs count)
+  | .wrapShiftR =>
+    if rep.signed then return .wordOp (.ashr rep.width) lhs rhs
+    return .wordOp .shr (reduce lhs) count
+  | _ => none
+
 def Pattern.choose (p : Pattern) (yes no : Scalar) : Scalar :=
   let x := Scalar.var .subject
   let tag := Scalar.project ⟨0,.atom .word⟩ x
@@ -253,9 +277,10 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
       return .compare r lhs rhs d.signed
     let ty ← typeOf fn op.toSite
     let d ← Domain.read types ty
-    if op.text == "<<" || op.text == ">>" then
-      if let some rep := types.integerRep? ty then
-        if rep.bits < 64 then
+    if let some rep := types.integerRep? ty then
+      if let some operator := Surface.IntegerOp.parse? op.text then
+        if let some value := fixedWrap? rep operator lhs rhs then return .restrict d value
+        if (operator matches .shiftL | .shiftR) && rep.bits < 64 then
           rhs := .restrict (.atom ⟨0,(rep.bits-1).toUInt64,false⟩) rhs
     return .restrict d (.binary op.text lhs rhs d.signed)
   | .propagate _ arg =>

@@ -54,7 +54,8 @@ theorem assigned_rendered (valid : Grammar.Lexical.Name key) (fits : val < 2^64)
     apply (Text.contains_iff ..).mpr
     simp [render]
   rw [Assigned, if_pos marker]
-  exact ⟨_,_,(Text.splitOn_two _ '=').mpr ⟨by simp [render],name,value⟩,word_rendered fits,by simp [Nat.mod_eq_of_lt fits]⟩
+  exact ⟨_,(Text.splitOn_two _ '=').mpr ⟨by simp [render],name,value⟩,
+    .inl ⟨_,word_rendered fits,by simp [Nat.mod_eq_of_lt fits]⟩⟩
 
 theorem Reads.canonical (h : Reads xs start raw ys stop) :
     Reads xs start ((ys.drop xs.length).map render) ys stop := by

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Data.Assignment
 import ViveProofs.CoreSyntax.StorageOp.Data.Lookup
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Operands
 
 /-! A variant transfer follows its declared case ordinal and
     instantiated payload types. A loaned case borrows each

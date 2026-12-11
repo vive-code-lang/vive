@@ -2,6 +2,7 @@
 import ViveProofs.Typing.Producer.Operands
 import ViveProofs.Typing.Producer.Promises
 import Vive.Core.Typing.Positions.Calls
+import Vive.Core.IR.Object.Proof
 
 /-! The preservation analysis follows sparse tables and compact cursors.
     A type parameter can receive one through a generic call. A renamed

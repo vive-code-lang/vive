@@ -81,8 +81,8 @@ theorem supplied (q : CheckedProc) (allowed : Passable rs.size ids) (separate : 
     (values : Picked caller ids args) (size : args.size = ids.length)
     (kept : ∀ i ∉ hidden ++ ids, saved[i]! = caller[i]!) :
     Flow (frame caller rs hidden) w.nextBank
-      (Table.pair (frame (entrySlots q args) (privateBanks w (CallSlots.gather rs ids) q.decl.locals.length).1)
+      (Table.pair (frame (entrySlots q args) (privateBanks w (gatherArgs rs ids) q.decl.locals.length).1)
         (frame saved rs (hidden ++ ids))) (w.nextBank+q.decl.locals.length) :=
-  (dispatch allowed separate values kept).trans ((enter q (gatherSize.trans size.symm)).left _)
+  (dispatch allowed separate values kept).trans ((enter q ((gatherArgs_size rs ids).trans size.symm)).left _)
 
 end Vive.Core.Reference.BankLifetime

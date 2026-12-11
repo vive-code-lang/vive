@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Parser.Bytes
-import Vive.C.Scalar.Worker
+import Vive.C.Scalar.Function
 
 /-!
 Recognize the actual stack-local row initializer, pointer vector,

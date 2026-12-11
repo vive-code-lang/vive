@@ -57,11 +57,11 @@ theorem host_route
       repeat' obtain ⟨_,_,built⟩ := Result.bind_ok built
       cases ready : form.prepared
       · cases sharedFrame <;> simp only [ready,Bool.false_eq_true,↓reduceIte] at built ⊢ <;> cases built
-        · exact .inl (ordinary_tail _ _)
+        · exact .inl (ordinary_tail (banked := m.frames.banked q.decl.name) _ _)
         · exact .inr ⟨rfl,_,rfl,(Includes.refl _).before _⟩
       · cases dispatch : form == .bound .dispatch <;>
           simp only [ready,dispatch,Bool.false_eq_true,↓reduceIte] at built ⊢ <;> cases built
-        · exact .inl (ordinary_tail _ _)
+        · exact .inl (ordinary_tail (banked := m.frames.banked q.decl.name) _ _)
         · exact .inr ⟨rfl,_,rfl,(Includes.refl _).before _⟩
     · change Except.error _ = .ok w at built
       cases built

@@ -11,7 +11,7 @@ theorem packed_name (chosen : Expression.Source.packed? c token = some fn) :
   split at chosen <;> first | assumption | contradiction | split at chosen <;> first | assumption | contradiction
 
 private theorem packed_fits (h : IR.LaneWidth.ofBits? bits = some w) : bits < 2 ^ 64 := by
-  rw [(ViveProofs.Arithmetic.Packed.bits_iff ..).mp h]
+  rw [(IR.LaneWidth.ofBits?_iff ..).mp h]
   cases w <;> decide
 
 private theorem packed_computes (fn : IR.LaneOp) (w : IR.LaneWidth) (s : Expression.State) (a b : Symbol) :

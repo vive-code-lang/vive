@@ -51,22 +51,22 @@ private theorem local_root (h : Layout.Derived l p es trust sums obj pub mode se
     exact ⟨e,mem,by rw [if_pos chosen]; exact (binding_key h plain kept _).mpr key⟩
 
 variable {l r : Placement} {o : RecipeOptions}
-variable (old : Plans.Certificate p es trust o obj pub mode none out l ws hs)
+variable (old : Plans.Certificate p es trust ⟨o,obj,pub,mode,none⟩ out l ws hs)
     (plain : l.workers.named = []) (mono : Resolution.Concrete p) (ask : Request p es out s)
     (raw : p.residentEdits = []) (off : o.optimize = false)
 include old plain mono ask
 
 theorem requested_placement :
-    ∃ r, Placement.prepare p es trust o.summaries obj pub mode (some s) o.separate o.inlineCalls = .ok r ∧ Subgraph l r ∧ Receipts.Available r s := by
+    ∃ r, Placement.prepare p es trust ⟨o,obj,pub,mode,some s⟩ = .ok r ∧ Subgraph l r ∧ Receipts.Available r s := by
   have sub : rootsFor (some s) es ⊆ l.workers.reads := old.units.sources ▸ ask.anchors
-  obtain ⟨r,run⟩ := preflight old.layout plain mono sub ask.hosts (externals := o.summaries) (connections := obj)
-    (archive := pub) (standalone := mode) (shareRows := o.inlineCalls)
+  obtain ⟨r,run⟩ := preflight old.layout plain mono sub ask.hosts (o := o) (connections := obj)
+    (archive := pub) (standalone := mode)
   have sub_ := subgraph old.layout plain mono sub run
   exact ⟨r,run,sub_,(covers_iff (Layout.derived run) sub_.reused).mpr ask.objects⟩
 
 include raw off
 
-theorem retains (prep : Placement.prepare p es trust o.summaries obj pub mode (some s) o.separate o.inlineCalls = .ok r)
+theorem retains (prep : Placement.prepare p es trust ⟨o,obj,pub,mode,some s⟩ = .ok r)
     (same : Contacts l r es out s.selected) : Receipts.Retained l r es out s.selected := by
   obtain ⟨_,ready,small,cov⟩ := requested_placement old plain mono ask
   cases Except.ok.inj (ready.symm.trans prep)
@@ -79,8 +79,7 @@ theorem retains (prep : Placement.prepare p es trust o.summaries obj pub mode (s
     obtain ⟨a,b⟩ := residents old.layout plain next small raw
     have initial := old.prepared
     have disabled : o.inlineCalls = false := by simp [RecipeOptions.inlineCalls,off]
-    rw [disabled] at initial prep
-    have image : l.images = r.images := (Layout.images_disabled initial).trans (Layout.images_disabled prep).symm
+    have image : l.images = r.images := (Layout.images_disabled disabled initial).trans (Layout.images_disabled disabled prep).symm
     exact ⟨by simp [Receipts.kept,a,b],fun k h => boundaries old next ask.boundaries (covered chosen m k h),
       fun _ h => small.body (covered chosen m _ (.inl h)),same.imports n used m chosen,fun _ _ => by rw [image]⟩
   · exact fun _ chosen m => policy_ (start old ask.boundaries cov chosen m)
@@ -117,9 +116,8 @@ theorem replay {req : LinkRequest} (history : Resolution.Grounded inputs units)
   cases Except.ok.inj (init.symm.trans prior)
   obtain ⟨ws,hs,plan⟩ := Products.linked done
   have empty : l.workers.named = [] := by simpa [plan.specialized] using plain
-  rw [all] at prepared
-  have old : Plans.Certificate p req.exports req.trusted (req.options units)
-      (.ofList req.objectCalls) (.ofList req.archiveWorkers) req.closed none out l ws hs := ⟨prepared,plan⟩
+  rw [LinkRequest.config,all] at prepared
+  have old : Plans.Certificate p req.exports req.trusted {req.config units with selection := none} out l ws hs := ⟨prepared,plan⟩
   have mono := history.concrete linked
   obtain ⟨r,ready,small,cov⟩ := requested_placement old empty mono ask
   have next : Receipts.before (Receipts.pick req s) units = .ok r := by rw [Receipts.before,linked]; exact ready

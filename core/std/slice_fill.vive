@@ -82,7 +82,7 @@ fn seed<T>(edit visit:ref<SliceFillCloneVisit<T>>) -> seed:ref<T> = &visit.seed
 fn clone_put<T> take visit:SliceFillCloneVisit<T> take old:T -> edit ! visit, old
   let current:SliceFillVisit<T>, scan, seed:T
   with move visit as current ..
-    invoke put current old scan ?
+    put current old scan ?
     pack edit ..
 
 fn cancel<T>(take edit) -> vec, seed:T ! vec, seed

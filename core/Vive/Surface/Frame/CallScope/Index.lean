@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Lanes.Syntax
 import Vive.Source.Reachable
 import Vive.Source.Visibility
 import Vive.Source.Word
@@ -240,14 +241,10 @@ def privateReason? (s : Callables) (name : String) : Option String := do
     else some (Source.privateMemberMessage "procedure" stem location)
 
 def memberTarget? (s : Callables) (name : String) : Option String := do
-  if name.contains '.' then
-    let stem := Source.Targets.name name
-    let parts := stem.splitOn "."
-    let member := parts.getLast!
-    let flat := String.intercalate "." parts.dropLast ++ "_" ++ member
-    if (s.find? flat).any (fun c => c.frame.member.any (·.name == member)) then
-      return flat ++ name.drop stem.length
-  none
+  let (owner,member,args) ← qualifiedMember? name
+  let flat := owner ++ "_" ++ member
+  guard ((s.find? flat).any fun c => c.frame.member.any (·.name == member))
+  return flat ++ args
 
 /-- Missing spellings are dependencies too. Publishing one can change
     the meaning of a short call without editing its caller. -/

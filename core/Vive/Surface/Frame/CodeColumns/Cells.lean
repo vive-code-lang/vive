@@ -42,8 +42,7 @@ def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
     let family := raw.dropRight 4
     unless (codes.group? family).isSome do throw s!"unknown code family '{family}'"
     return 0
-  if let some n ← Core.wordLiteral? raw then return n.toNat
-  match integerMember? raw with
+  match ← integerConstant? raw with
   | some (.ofNat n) => return n
   | some (.negSucc _) => throw s!"'{raw}' is negative in an unsigned column"
   | none => throw "expected a code, word literal or integer-valued scalar member"

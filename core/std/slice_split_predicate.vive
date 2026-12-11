@@ -134,14 +134,14 @@ private fn split_equal_part<T,D> edit data edit it edit needle, other -> part
   ref.eq matched resident needle
   drop(resident)
   guard matched == 0 else leave_window
-  pos += 1
+  pos++
   goto front
   leave_window:
   drop(window)
   goto finish
   tail:
   guard first < pos else finish
-  pos -= 1
+  pos--
   slice.get resident data pos else refused
   ref.eq matched resident needle
   drop(resident)

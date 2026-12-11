@@ -77,14 +77,15 @@ theorem listen_iff : Returned (listen input out s flag) u code v ↔ ∃ xs, Tra
   ⟨complete input out s flag u code v,fun ⟨_,h⟩ => h.resumes.mpr ⟨rfl,rfl⟩⟩
 
 theorem serve_iff : Returned (serve provider project) u code v ↔
-    ∃ input t out w xs, Returned IO.getStdin u input t ∧ Returned IO.getStdout t out w ∧
-      Transcript input out (fresh provider project) false w xs (.exit code) v := by
+    ∃ input t out w session z xs, Returned IO.getStdin u input t ∧ Returned IO.getStdout t out w ∧
+      Returned Vive.Core.Declarations.Session.create w session z ∧
+      Transcript input out (fresh ⟨provider,session⟩ project) false z xs (.exit code) v := by
   simp only [serve,then_,listen_iff,fresh]
   constructor
-  · rintro ⟨input,t,si,out,w,so,xs,run⟩
-    exact ⟨input,t,out,w,xs,si,so,run⟩
-  · rintro ⟨input,t,out,w,xs,si,so,run⟩
-    exact ⟨input,t,si,out,w,so,xs,run⟩
+  · rintro ⟨input,t,si,out,w,so,session,z,new,xs,run⟩
+    exact ⟨input,t,out,w,session,z,xs,si,so,new,run⟩
+  · rintro ⟨input,t,out,w,session,z,xs,si,so,new,run⟩
+    exact ⟨input,t,si,out,w,so,session,z,new,xs,run⟩
 
 
 end State

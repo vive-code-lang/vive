@@ -45,28 +45,25 @@ def capture (path : FilePath) (source : FileInput) (r : Json) : IO (Source.Files
     for (name,value) in (← IO.ofExcept obj.getObj?).fold (fun xs k v => (k,v)::xs) [] do
       let actual ← ModuleGraph.overlayPath (dir / name)
       unless actual == entry do supplied := (actual.toString, ← IO.ofExcept value.getStr?) :: supplied
-  let initial ← match source with
-    | .raw _ => pure ({} : Source.Snapshot)
-    | .modules graph => do
-      let (_,frame,values?) ← IO.ofExcept (Source.frameGraph graph)
-      pure (Source.Snapshot.withFrame {} entry.toString graph frame values?)
-  let snap ← Source.Snapshot.capture [entry] supplied {} initial
-  return (← IO.ofExcept snap.toFiles.bindFrameImports,snap.entryValues?)
+  let graph := match source with
+    | .raw _ => none
+    | .modules graph => some graph
+  Source.loadEntry entry supplied graph
 
-/-- The physical reader has no logical argument modes for inferring loans.
-    Use the admitted generic declarations before specialization. -/
+/-- Export readonly obligations and the loans inferred from logical
+    roles before specializing any generic declarations. -/
 private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Source.Module :=
   let args := Std.HashMap.ofList (procs.map fun p => (p.name,p.args))
   let declarations := root.declarations.map fun d => Id.run do
     let some p := d.procedure | return d
     if p.frame.logical.isNone then return d
-    let some slots := args[Source.Targets.name p.name]? | return d
-    let inferred := inferredLoanTypes p.frame slots
-    if inferred.isEmpty then return d
-    let spellings := Std.HashMap.ofList (inferred.map fun (f,t) =>
-      (f.render, ({f with type := some t} : Source.Formal).render))
-    let words := d.header.words.map fun word => spellings.getD word word
-    return {d with header := {d.header with content := .text words}}
+    let inferred := (args[Source.Targets.name p.name]?).elim [] (inferredLoanTypes p.frame)
+    if inferred.isEmpty then return if p.frame.hasReads then d.writeFrame p.frame else d
+    let types := Std.HashMap.ofList (inferred.map fun (f,t) => (f.name,t))
+    let entry := p.frame.entry.map fun
+      | .slot f => Source.Field.slot {f with type := types[f.name]? <|> f.type}
+      | field => field
+    return d.writeFrame {p.frame with entry}
   {root with declarations}
 
 def load (path : FilePath) (source : FileInput) (r : Json) : IO Input := do
@@ -88,26 +85,24 @@ def Input.sources (i : Input) : Authoring.CapturedSources := Id.run do
   let mut lookups : Std.HashMap (String × String) Authoring.LibraryLookup := {}
   for (path,src) in i.files.texts do
     if let some capture := i.files.surfaceCaptures[path]? then
-      let parent := (FilePath.mk path).parent.getD "."
+      let parent := Source.labelRoot path capture.entry
       for (name,target) in capture.logicalFiles do
         if name == capture.entry then continue
         let logical := Source.relativeImport (parent / name) dir
         links := links.push (logical,target)
         if ModuleGraph.standardLabel name then
           lookups := lookups.insert (logical,target) ⟨name,true,some parent.toString⟩
-    -- Value modules have lexical imports above and inferred provider
-    -- roots here. The latter have no authored file import to pair with.
-    if i.files.surfaceModules.contains path then
-      for target in (i.files.dependencies.getD path []).reverse do
-        links := links.push (Source.relativeImport target dir,target)
-      continue
+    let imports := if i.files.surfaceModules.contains path then #[] else i.files.importsAt path src
     let owner := i.files.frames[path]?.bind (·.sourceModule)
-    for (dep,target) in i.files.importsAt path src do
+    for (dep,target) in imports do
       let (name,requested) := Source.importPath path owner dep.name
       let logical := Source.relativeImport requested dir
       links := links.push (logical,target)
       if ModuleGraph.standardLabel name then
         lookups := lookups.insert (logical,target) ⟨name,!Source.FileImport.isPath dep.name,none⟩
+    if i.files.surfaceCaptures.contains path then
+      for target in i.files.providerRoots path imports.size do
+        links := links.push (Source.relativeImport target dir,target)
   return ⟨⟨label,links⟩,Std.HashMap.ofList i.files.sourceTexts,toJson i.root.imports,lookups⟩
 
 end FrameRequest

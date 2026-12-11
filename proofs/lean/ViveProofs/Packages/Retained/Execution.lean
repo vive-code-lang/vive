@@ -43,7 +43,7 @@ def Issues (l : Placement) (out : LinkPlan) :=
   ∀ n b, (n,b) ∈ out.facts → ∃ q, l.workers.graph.findProc? n = some q ∧
     (q.decl.nativeLeaf = none → ∃ abi, b.body = Body.pack (opaqueBody q abi) ∧ Returned l.workers.graph q n abi.retained)
 
-theorem issued (h : Plans.Certificate p es trust opts obj pub mode sel out l ws hs)
+theorem issued (h : Plans.Certificate p es trust config out l ws hs)
     (d : Distinct l.workers.graph) : Issues l out := by
   intro n b m
   obtain ⟨q,read⟩ := h.layout.installed (h.worker_request.mp (h.fact.mp m).1)

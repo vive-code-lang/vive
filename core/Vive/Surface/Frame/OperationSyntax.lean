@@ -2,7 +2,7 @@
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Operands.Words
 import Vive.Source.LayoutQuery
-import Vive.Core.IR.Lanes
+import Vive.Core.IR.Lanes.Syntax
 import Vive.Core.IR.ResourceEffect
 
 /-! Call prefixes and primitive destination types shared by the source readers. -/
@@ -40,6 +40,14 @@ def CallPrefix.parse (worker := false) : Parse CallPrefix := do
     discard <| Surface.accept "invoke"
     return .isolated
   return if ← Surface.accept "invoke" then .invoke else .infer
+
+structure CallHead where
+  start : Token
+  policy : CallPrefix
+  target : String
+
+def CallHead.read (worker := false) : Parse CallHead := do
+  return ⟨← Surface.peek, ← CallPrefix.parse worker, ← declaredWord ["("]⟩
 
 def CallPrefix.opcode (policy : CallPrefix) (args : List String) : Except String String := do
   match policy with

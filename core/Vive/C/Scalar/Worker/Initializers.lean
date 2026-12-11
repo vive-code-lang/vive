@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Expressions
 import Vive.C.Scalar.Function
 
 /-! Scalar declarations with initializers, and updates of a plain

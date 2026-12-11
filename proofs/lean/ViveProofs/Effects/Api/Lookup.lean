@@ -1,21 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Effects.Link.Separate
 import ViveProofs.Effects.Api.Selection
+import ViveProofs.Surface.CheckedIndex
 
 namespace ViveProofs.Effects.Api
 open Vive.Surface
 open Driver (Interface)
-open Link (DistinctFunctions Separate unique_key)
+open Link (DistinctFunctions Separate unique_array_key)
 
 theorem table_get {i : Interface} (distinct : DistinctFunctions i.checked) (mem : row ∈ i.checked.functions) :
     (table i)[row.decl.name.text]? = some row := by
-  unfold table
-  apply Std.HashMap.getElem?_ofList_of_mem (k := row.decl.name.text) (by simp)
-  · rw [List.pairwise_map]
-    apply List.Pairwise.imp _ (List.pairwise_map.mp distinct)
-    intro _ _ diff
-    simpa using diff
-  · exact List.mem_map.mpr ⟨row,Array.mem_toList.mpr mem,rfl⟩
+  have key := (Surface.CheckedIndex.named i.checked.functions row.decl.name.text).mpr ⟨row,mem,rfl⟩
+  have exists_ : ((table i)[row.decl.name.text]?).isSome := by simp [table,key]
+  obtain ⟨f,hit⟩ := Option.isSome_iff_exists.mp exists_
+  obtain ⟨seen,name⟩ := Surface.CheckedIndex.member hit
+  have same := unique_key (fun r : CheckedFunction => r.decl.name.text) _ distinct
+    (Array.mem_toList.mpr seen) (Array.mem_toList.mpr mem) name
+  exact hit.trans (congrArg some same)
 
 private theorem find {m : CheckedModule} (distinct : DistinctFunctions m) (mem : row ∈ m.functions) :
     m.functions.find? (fun f => f.decl.name.text == row.decl.name.text) = some row := by
@@ -25,8 +26,7 @@ private theorem find {m : CheckedModule} (distinct : DistinctFunctions m) (mem :
   have here := Array.mem_of_find?_eq_some some_
   have chosen := Array.find?_some some_
   have eq : fn.decl.name.text = row.decl.name.text := beq_iff_eq.mp chosen
-  have same := unique_key (fun r : CheckedFunction => r.decl.name.text) _ distinct
-    (Array.mem_toList.mpr here) (Array.mem_toList.mpr mem) eq
+  have same := unique_array_key distinct here mem eq
   exact some_.trans (congrArg some same)
 
 theorem lookup {i : Interface} (unique : DistinctFunctions i.checked) (mem : row ∈ i.checked.functions)

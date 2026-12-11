@@ -1,5 +1,5 @@
 import Vive.SystemOps
-import Vive.Memory
+import Vive.Memory.Check
 
 namespace Vive.Analysis.Copy
 

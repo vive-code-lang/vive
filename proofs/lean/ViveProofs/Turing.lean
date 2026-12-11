@@ -1,5 +1,3 @@
-import Std
-
 namespace ViveProofs
 
 inductive Side where

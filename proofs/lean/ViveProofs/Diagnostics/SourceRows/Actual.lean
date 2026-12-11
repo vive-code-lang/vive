@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Elaboration.Place
 import ViveProofs.Diagnostics.SourceRows.Introduced
 
 /-! A projected actual may introduce a borrow or a read at the referring site. -/
@@ -27,30 +28,16 @@ theorem placed {b : Builder} (ok : b.place records d root path = .ok pair) :
   cases Except.ok.inj step
   exact (exposed expose).trans keep
 
-private theorem fieldRows (source : Accepts holds site.location) (start : All holds b.before)
-    (ok : PlaceOperands.fieldActual records d site b token formal copy = .ok pair) :
-    All holds pair.1.before := by
-  unfold PlaceOperands.fieldActual at ok
-  repeat' first
-    | (cases Except.ok.inj ok
-       first
-         | exact start
-         | exact All.push.mpr ⟨start,source _ rfl (by simp [introduced,Line.words,Vive.Source.Instruction.words])⟩
-         | rw [placed work]; exact start)
-    | obtain ⟨_,work,ok⟩ := Result.bind_ok ok
-    | simp only [pure_bind] at ok
-    | split at ok
-    | contradiction
-
 theorem actualRows (source : Accepts holds site.location) (start : All holds b.before)
     (ok : PlaceOperands.actual records d site b token formal copy = .ok pair) :
     All holds pair.1.before := by
-  unfold PlaceOperands.actual at ok
-  repeat' first
-    | exact fieldRows source start ok
-    | (cases Except.ok.inj ok
-       exact All.push.mpr ⟨start,source _ rfl (by simp [introduced,Line.words,Vive.Source.Instruction.words])⟩)
-    | split at ok
+  cases actual_cases ok with
+  | same => exact start
+  | place hit => exact (placed hit).symm ▸ start
+  | project _ _ _ loan =>
+    cases loan <;> exact All.push.mpr ⟨start,source _ rfl (by simp [introduced,Line.words,Vive.Source.Instruction.words])⟩
+  | borrow =>
+    exact All.push.mpr ⟨start,source _ rfl (by simp [introduced,Line.words,Vive.Source.Instruction.words])⟩
 
 theorem actual (source : Source base site) (start : All (Source base) b.before)
     (ok : PlaceOperands.actual records d site b token formal copy = .ok pair) :

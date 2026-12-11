@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! To compare an instruction reader with its relational meaning,
     follow the shared discriminator on the opcode and then on the

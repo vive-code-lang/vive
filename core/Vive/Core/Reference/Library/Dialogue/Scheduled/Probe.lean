@@ -65,10 +65,10 @@ def Probe.exit? [DecidableEq W] [DecidableEq V] (h : Probe e p q start) (ok : Bo
     Option (PLift (Terminal e p start ok want)) :=
   match done_ : q.code[h.pc]? with
   | some (.ret tag) =>
-    if got : tag = ok ∧ h.slots.toList.take want.size = want.toList then
+    if got : tag = ok ∧ want.isPrefixOf h.slots then
       some ⟨fun silent x call => by
         obtain ⟨rfl,rfl,rfl⟩ := (h.reaches silent x call).finished done_
-        exact ⟨rfl,got.1,(e x).truncate got.2 (by simp [Prefix,Adapter.site])⟩⟩
+        exact ⟨rfl,got.1,(e x).truncate (Template.prefix_iff.mp got.2) (by simp [Prefix,Adapter.site])⟩⟩
     else none
   | _ => none
 
