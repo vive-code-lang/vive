@@ -182,10 +182,13 @@ private def visible (s : Callables) (name : String) (c : Callable) : Bool :=
     scope.packageCalls || s.bindings.contains name || scope.namespaceImport path || scope.paths.reachable.get.contains path
   | _, _ => true
 
-def missingImport? (s : Callables) (name : String) : Option String := do
-  if s.own.contains name || s.package.isSome then none else
+/-- Package lookup may defer a missing procedure to another unit.
+    A collision among imported files is already known in this scope. -/
+def missingImport? (s : Callables) (name : String) (standalone := true) : Option String := do
+  if s.own.contains name then none else
     if let some (.ambiguous a b) := s.fileScope.bind (·.opened[name]?) then
       return s!"ambiguous procedure '{name}' from '{a}' and '{b}'. Use a qualified import."
+    guard (standalone && s.package.isNone)
     let c ← s.shared[name]?
     if s.visible name c then none else
       some s!"procedure '{name}' requires import of {← c.modulePath}"

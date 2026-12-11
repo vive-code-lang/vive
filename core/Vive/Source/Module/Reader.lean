@@ -106,8 +106,8 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option (String
           parseCore text (some path) imports files.preparedFrames[path]?
         else parse text (some path)
       pure (m,none)
-  if origin.isNone then
-    if let some env := files.frameImports[path]? then
+  if let some env := files.frameImports[path]? then
+    if origin.isNone || env.calls.fileScope.any (fun s => !s.opened.isEmpty) then
       let calls := match lowered with
         | some calls => calls
         | none =>
@@ -116,7 +116,7 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option (String
       for d in m.declarations do
         for ln in d.body do
           for target in Targets.ofInstruction ln.content do
-            if let some reason := calls.missingImport? target then ln.problem reason
+            if let some reason := calls.missingImport? target origin.isNone then ln.problem reason
   let m := (files.names[path]?).elim m (·.link m)
   let m := {m with dependencies := files.dependencies[path]?.getD []}
   let some name := origin | return m

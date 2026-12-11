@@ -188,8 +188,9 @@ In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. A file path opens the short
 names of public procedures in a typed module. A local declaration takes
 precedence, including a private one. Two paths to the same module count once.
-If two modules expose `value`, a short call is ambiguous in either import
-order. Write `import alpha as a` and call `a.value(x)?` to select one.
+If two imported files expose `value`, a short call is ambiguous in either
+order, including in a registered package module. Write `import alpha as a`
+and call `a.value(x)?` to select one.
 A qualifier is one identifier, even when the imported module name has
 several parts. It belongs to the file that declares it. If `a.value` is
 unexpected, check that this file declares the import and that `alpha`
@@ -198,7 +199,8 @@ resolves to one identity. An exact type name declared locally or in
 a directly imported plain file takes precedence. Reordering the
 [direct type bindings](../../proofs/lean/ViveProofs/CoreSyntax/Import/Nominals.lean)
 preserves the chosen identity. If two typed modules offer `Cell`, write `a.Cell` or
-select that type locally with `private type Cell = a.Cell`.
+select that type locally with `private type Cell = a.Cell`. The same
+qualifier names the constructor in a package body, such as `a.Cell(x)`.
 [Typed import examples](../tests/integration/typed_modules/check.py) · [Local target proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Linked/Names.lean) · [Qualifier proof](../../proofs/lean/ViveProofs/CoreSyntax/Import/Targets.lean)
 
 To supply a procedure at composition
