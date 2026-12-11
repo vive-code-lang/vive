@@ -50,7 +50,7 @@ private def Imports.read (s : Imports) (scope : Scope) (path : String) (site : S
     return ({s with bindings,fileAliases := alias :: s.fileAliases},false)
   let other ← scope.module? name
   let alias ← match rest with
-    | [] => pure (name.splitOn ".").getLast!
+    | [] => pure (Identifier.short name)
     | ["as",n] => pure n
     | _ => failAt path site "S_IMPORT" "expected import MODULE [as ALIAS]"
   let bindings ← bindImport path site s.bindings alias name

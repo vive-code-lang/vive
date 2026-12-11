@@ -43,8 +43,7 @@ theorem Slot.builtin {m : Interface} (r : Slot dst k d g) (hit : m.types[k]? = s
 
 theorem no_local (path : qualified raw = some parts) : ¬Standard m raw := by
   intro st
-  have one : raw.splitOn "." = [raw] := (Text.splitOn_one _ '.').mpr ⟨rfl,st.plain⟩
-  simp [qualified,one] at path
+  simp [qualified,Text.unqualified st.plain] at path
 
 theorem Ready.intrinsic (h : Ready s t m recv) (supplied : Needs m raw) (before : Intrinsic s m raw owner name) :
     ∃ u, Intrinsic t recv raw u name := by

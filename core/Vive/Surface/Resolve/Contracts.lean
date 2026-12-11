@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Unseen
+import Vive.Identifier.Qualified
 import Vive.Surface.Resolve.Names
 import Vive.Surface.Resolve.Parameters
 import Vive.Surface.Resident.Syntax
@@ -74,7 +75,7 @@ private def resultTags (ds : Declarations) (r : Option TypeRef) : Array String :
   return #[]
 
 def checkResultName (ds : Declarations) (s : Scope) (d : Decl) (f : FunctionDecl) : Except String Unit := do
-  let short := (d.name.text.splitOn ".").getLast!
+  let short := Identifier.short d.name.text
   if (resultTags ds f.result).contains short then
     s.problem d.name "S_DUPLICATE" "function name also names its result alternative"
 
