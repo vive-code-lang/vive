@@ -286,7 +286,7 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped
     -- A service can have several result slots or none. Its own executable
     -- frame carries those rows and the original protocol grants.
     let direct := entry == "main" && inputs.toOption.any (·.isEmpty) &&
-      (i.exposesMain || i.physical.get.locals[entry]?.any (fun p => !p.wordEntryResult.isOk))
+      (i.exposesMain || Compiler.Service.selected i.checked)
     let p ← IO.ofExcept <| product i dir entry none (if direct then none else some inputs)
     if direct then IO.ofExcept <| Compiler.checkExecutable i.checked
     if op == "emit-core" then return productJson p mapped
