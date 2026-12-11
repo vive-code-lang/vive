@@ -1,23 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Operands
+import Vive.Core.Native.LaneSchedule
 import Vive.Core.Native.LaneAccess
 import Vive.C.Word
 
 namespace Vive.Core.Native.PrefixLanes
 
 open Loops.Lanes
-
-private def singleCell (scan : StoredPrefix) : Bool :=
-  (scan.src.layout.bytes >= 4 && scan.op == .mul) ||
-  (scan.src.layout == .u64le && (scan.op matches .least | .greatest))
-
-/-- Return the lanes per vector and the vectors per backedge. Grouping
-    larger cells shares the loop test while each vector commits
-    its carry and stores before the next load. -/
-def grouping (plan : Plan p) (scan : StoredPrefix) : Nat × Nat :=
-  let n := if scan.output matches .extrema .. then plan.groupWidth else plan.naturalBatch
-  if singleCell scan then (1,n*4)
-  else (n, if scan.src.layout.bytes >= 4 then 4 else 1)
 
 private def scanWord (arg : Arg → String) (v : Value) : Option String := do
   let x ← match v with
