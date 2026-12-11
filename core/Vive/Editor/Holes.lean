@@ -127,16 +127,19 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
 
 structure Sources where
   texts : Std.HashMap String String := {}
-  packages : Array PackageInput := #[]
+  project : Option Project := none
   library? : Option System.FilePath := none
 
 /-- Both the CLI and completion use the same admitted overlay. -/
 private def checkDraft (doc : Document) (sources : Sources)
     (draft : Draft) (cursor? : Option Hole := none) : IO (Array Reply) := do
   let texts := sources.texts.insert doc.path draft.source
-  let library? := sources.library?.filter fun _ => Surface.Preamble.present draft.source
-  let providers ← Surface.ModuleGraph.providerPaths library?.toList texts
-  let input ← Edits.load ⟨doc.path,sources.packages,texts.toList⟩ providers
+  let input ← if let some project := sources.project then
+    Edits.ofProject (← project.refresh texts (some doc.path))
+  else do
+    let library? := sources.library?.filter fun _ => Surface.Preamble.present draft.source
+    let providers ← Surface.ModuleGraph.providerPaths library?.toList texts
+    Edits.ofFile doc.path texts.toList providers
   let some (_,checked) := input.docs.toList.find? (·.2.path == doc.path)
     | throw (IO.userError "file is outside the selected program")
   if draft.remaining.isEmpty then return #[]
@@ -179,8 +182,8 @@ def command (args : List String) : IO UInt32 := do
   try
     let path ← IO.FS.realPath file
     let doc := Document.parse path.toString (← IO.FS.readFile path)
-    let packages ← if opts.project.isEmpty then pure #[] else Project.packages <$> Project.load opts.project
-    IO.println (← query doc {packages,library? := opts.library?} opts.fills).compress
+    let project ← if opts.project.isEmpty then pure none else some <$> Project.load opts.project
+    IO.println (← query doc {project,library? := opts.library?} opts.fills).compress
     return 0
   catch e =>
     IO.eprintln (Json.mkObj [("status","rejected"),("admitted",false),("reason",toJson e.toString)]).compress
