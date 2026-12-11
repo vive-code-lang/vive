@@ -144,17 +144,8 @@ private def Server.completion (s : Server) (params : Json) : IO Json := do
   let f ← IO.ofExcept (s.findDoc doc.uri)
   let pos ← IO.ofExcept (params.getObjValAs? Lean.Lsp.Position "position")
   let d := f.index.doc
-  if (d.row (pos.line+1)).any (·.text == "?") then
-    let .ok holes := Holes.discover d | return f.index.complete pos f.previous
-    if let some h := holes.find? (fun h => h.range.start ≤ pos && pos ≤ h.range.end) then
-      let result ← Holes.query d s.texts s.project []
-      let rows ← IO.ofExcept (result.getObjValAs? (Array Json) "holes")
-      let row := (rows.find? (fun j => Surface.Driver.string? j "name" == some h.name)).get!
-      let options ← IO.ofExcept (row.getObjValAs? (Array Json) "completions")
-      return .arr <| options.map fun item =>
-        let text := (Surface.Driver.string? item "text").get!
-        let edit : Lean.Lsp.TextEdit := {range := h.range,newText := text}
-        Json.mkObj [("label",toJson text),("textEdit",toJson edit)]
+  if let some (holes,h) := Holes.completionSite? d pos then
+    return ← Holes.completion d s.texts s.project holes h
   return f.index.complete pos f.previous
 
 private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
