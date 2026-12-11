@@ -135,8 +135,11 @@ private def graph (i : Input) : IO Json := do
     json [("name",json [("text",p.name),("line",toJson d.header.number),("column",toJson d.header.column)]),
           ("public",toJson (!d.isPrivate)),("body",.null)]
   let outline := json [("module",i.name),("functions",.arr functions),("imports",sources.imports)]
+  let (path,src) := i.files.texts.head!
+  let roots := if i.providers.isEmpty && i.files.surfaceCaptures.contains path then
+    i.files.providerRoots path (i.files.importsAt path src).size else []
   return json [("root",outline),("files",sources.filesJson libraries),("limits",json []),
-               ("capture",toJson sources.capture)]
+               ("inferredProviders",toJson roots),("capture",toJson sources.capture)]
 
 private def directory (r : Json) : IO FilePath := do
   ModuleGraph.overlayPath ((← IO.currentDir) / (string? r "outputDir").getD ".")
