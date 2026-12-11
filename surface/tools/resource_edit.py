@@ -1,18 +1,12 @@
 """Provider-bound one-body edits with checked Source/provider revalidation."""
 from dataclasses import dataclass
 import json
-from pathlib import Path
 
 from surface.tools.authored_source import Graph, Module
 from surface.tools.json_wire import encode
 from surface.tools.native_frontend import Diagnostic
 from surface.tools.edit import PROFILE
 from surface.tools import edit, provider_snapshot
-
-
-def selected_span(root, entry):
-    return edit.parsed_body_span(root.text, root.functions, entry,
-                                 selection_error='select a root Surface function with a brace-delimited body')
 
 
 def bound_revision(graph, root, provider):
@@ -41,12 +35,16 @@ class _InspectionObservation:
     checked_source_profile: str | None = None
 
 
-def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query='interpreted',
-            include_context=False):
+def _check_options(recheck, core_query):
     if recheck not in ('checked', 'sources'):
         raise ValueError('provider recheck must be checked or sources')
     if core_query not in ('interpreted', 'compiled'):
         raise ValueError('Core declaration engine must be interpreted or compiled')
+
+
+def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query='interpreted',
+            include_context=False):
+    _check_options(recheck, core_query)
     if type(include_context) is not bool:
         raise ValueError('selected inspection context must be explicitly true or false')
     observation = _capture_inspection(path, entry, provider, lake=lake, core_query=core_query,
@@ -64,10 +62,8 @@ def _capture_inspection(path, entry, provider, *, lake=None, core_query='interpr
 
 def _prepare_inspection(path, entry):
     """Own the ordinary source graph and selected body before any provider query."""
-    path = Path(path)
-    data, _ = edit.read_source(path)
-    graph, root = edit.source_graph(path, data)
-    return graph, root, selected_span(root, entry)
+    source = edit.BodySource(path)
+    return source.graph, source.root, source.span(entry)
 
 
 def _check_inspection(graph, root, span, entry, captured, *, include_context=False):
@@ -102,34 +98,22 @@ def _finish_inspection(observation, *, lake=None, recheck='checked', core_query=
 
 
 def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked', core_query='interpreted'):
-    if recheck not in ('checked', 'sources'):
-        raise ValueError('provider recheck must be checked or sources')
-    if core_query not in ('interpreted', 'compiled'):
-        raise ValueError('Core declaration engine must be interpreted or compiled')
-    path = Path(path)
+    _check_options(recheck, core_query)
     replacement = edit.BodyReplacement.parse(body, experimental_failure_scopes=True)
     with edit.edit_lock():
-        data, info = edit.read_source(path)
-        graph, root = edit.source_graph(path, data)
-        start, end = selected_span(root, entry)
+        source = edit.BodySource(path)
+        span = source.span(entry)
         captured = provider_snapshot.capture(provider, lake=lake, engine=core_query)
-        if bound_revision(graph, root, captured) != expected:
+        if bound_revision(source.graph, source.root, captured) != expected:
             raise edit.EditError('E_STALE', 'Surface or Core source changed; inspect again')
-        updated = replacement.splice(root.text, start, end)
-        new_graph = Graph(path, data, source=updated.decode('utf-8'))
-        new_root = new_graph.root
-        checked = new_graph.selection(entry, captured)
-        next_revision = bound_revision(new_graph, new_root, captured)
+        proposed = source.propose(replacement, span)
+        checked = proposed.selection(entry, captured)
+        next_revision = bound_revision(proposed, proposed.root, captured)
 
-        def verify():
+        def recheck_provider():
             captured.require_current(lake=lake, mode=recheck, engine=core_query)
-            current, current_info = edit.read_source(path)
-            if (current != data or (current_info.st_dev, current_info.st_ino, current_info.st_mtime_ns)
-                    != (info.st_dev, info.st_ino, info.st_mtime_ns)
-                    or not graph.unchanged() or not new_graph.unchanged()):
-                raise edit.EditError('E_STALE', 'Surface source changed; edit not published')
 
-        durability = edit.publish(path, updated, info, verify)
+        durability = source.publish(proposed, recheck_provider=recheck_provider)
         metadata = boundary(captured)
         metadata['profile'] = checked['profile']
         return dict(status='applied', revision=next_revision, validation='surface-check-passed',

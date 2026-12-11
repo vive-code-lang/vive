@@ -119,43 +119,33 @@ Here `step` inherits wrapping arithmetic from its file. Moving it to `main.vive`
 d=$(mktemp -d)
 printf 'arithmetic wrapping\nfn step(val x:word) -> y:word = x + 1\n' > "$d/helper.vive"
 printf 'import helper.vive\nfn go(val x:word) -> y:word = step(x)?\n' > "$d/main.vive"
-./dev edit inspect "$d/main.vive" step > "$d/plan.json"
-python3 - "$d/plan.json" <<'PY'
-import json, sys
-from pathlib import Path
-
-path = Path(sys.argv[1])
-plan = json.loads(path.read_text())
-plan["edits"]["helper.vive::step"]["move_to"] = "main.vive"
-plan["checks"] = [{"entry": "go", "inputs": ["18446744073709551615"],
-                   "expect": {"status": "ok", "result": 0}}]
-path.write_text(json.dumps(plan))
-PY
-./dev edit preview "$d/main.vive" "$d/plan.json" > "$d/preview.json"
-python3 - "$d/preview.json" <<'REPORT'
-import json, sys
-with open(sys.argv[1]) as stream:
-    report = json.load(stream)
-print(report["status"], report["moved"], report["tests"]["reference"])
-REPORT
+./dev edit inspect "$d/main.vive" step > "$d/before.json"
+cat > "$d/plan.json" <<'PLAN'
+{
+  "edits": {"helper.vive::step": {"move_to": "main.vive"}},
+  "checks": [{"entry": "go", "inputs": ["18446744073709551615"],
+              "expect": {"status": "ok", "result": 0}}]
+}
+PLAN
+./dev edit preview "$d/main.vive" "$d/before.json" "$d/plan.json" --no-coverage
 ```
 
-The summary prints `preview`, a move to `main.vive::step` and a passing Reference check with result 0. The full report, including proof coverage, is in `preview.json`. Preview reads and checks the files without writing them. Apply reruns the checks against the files on disk.
+The preview reports a move to `main.vive::step` and a passing Reference check with result 0. It leaves the files unchanged. Apply reruns the checks against the files on disk. Omit `--no-coverage` to include the full proof reports.
 
 ```sh
-./dev edit apply "$d/main.vive" "$d/plan.json" > "$d/applied.json"
+./dev edit apply "$d/main.vive" "$d/before.json" "$d/plan.json" > "$d/applied.json"
 cat "$d/main.vive"
 ```
 
-The reply in `applied.json` has `status: applied`. The moved definition has an explicit `[wrapping]` on its header. Review the [call and contract report](#read-the-result) when a move could change how other names resolve.
+The reply in `applied.json` has `status: applied` and proof coverage for both procedures. The moved definition has an explicit `[wrapping]` on its header. Review the [call and contract report](#read-the-result) when a move could change how other names resolve.
 
 ### Construct a plan
 
 1. Run `./dev edit inspect ROOT` to list loaded files and editable definitions. `ROOT` accepts a standalone `.vive` file, a package directory or a manifest. Repeat `--feature NAME` for selected package features on inspect, preview and apply.
 2. Run `./dev edit inspect ROOT SELECTOR …` to generate the `edits` object. A selector is `path::name` relative to the root directory. Inspection also accepts a unique unqualified name. Select a package interface and its implementation separately. For numeric instances, select the authored definition. Foreign bindings without bodies, generated instructions and archive contents have no editable source.
 3. Preserve each row's `expect`. It records the old header, body, resolved arithmetic, checked contract and direct callee contracts. A row containing only `expect` pins that definition. Include a callee this way if your change depends on its body. An unrelated private edit can coexist with the plan, and admission still checks any new callers.
-4. Add an operation to each row you want to change. Append optional `checks` to the plan as in the move example. Supply an independent expected observation for each input. Encode large integers as decimal strings to preserve precision across JSON clients.
-5. Run `./dev edit preview ROOT PLAN`, inspect the report, then run `./dev edit apply ROOT PLAN`. Both commands accept multiple plan files or `-` for standard input. Distinct edits for the same selector conflict.
+4. Write the operations in a second plan using the same selectors, or add them directly to the inspected rows. Include optional `checks` as in the move example. Supply an independent expected observation for each input. Encode large integers as decimal strings to preserve precision across JSON clients.
+5. Preview and apply with the same plan files. Use `-` for a plan on standard input. Across all plans, each selector needs one `expect` and can have one set of operations. Keep paired operations such as `header` and `body` in the same row. Different revisions or different sets of operations for one selector produce `E_CONFLICT`.
 
 | Operation | Replacement |
 | --- | --- |
@@ -164,6 +154,8 @@ The reply in `applied.json` has `status: applied`. The moved definition has an e
 | `declaration` | The whole named definition. For a new definition, use `expect: null` and select a loaded destination file. |
 | `move_to` | A different loaded file. May accompany `body`. The editor makes inherited logical arithmetic explicit when moving the definition. |
 | `delete: true` | Remove the definition. The proposed program must still supply configured package targets. |
+
+To test the current program, preview a plan with an empty `edits` object and your `checks`. Include the saved inspection as a second file if the tests depend on specific revisions. When no files change, the editor runs the checks on the current admitted program.
 
 The plan addresses declarations in loaded files. Make import or manifest changes through ordinary source editing before inspecting the resulting program.
 
@@ -175,7 +167,7 @@ The plan addresses declarations in loaded files. Make import or manifest changes
 | `moved`, `arithmetic` | Destination selectors and resolved arithmetic modes |
 | `changed_contracts` | Before and after values for changed fields such as slot occupancy, loan origins, ordered exits, effects and permissions |
 | `changed_calls`, `affected_callers` | Changed call targets and transitive callers found across both graphs, including possible dispatch targets |
-| `proofs` | The `./dev coverage` reports for edited bodies and affected public procedures. Read the selected graph, assumptions and unsupported sites. Proof coverage is reported independently of admission. |
+| `proofs` | The `./dev coverage` reports for edited bodies and affected public procedures. Read the selected graph, assumptions and unsupported sites. With `--no-coverage` on preview or apply, this field is `null`. The editor still admits the program and runs every Reference check. |
 | `tests.reference` | Expected and actual observations through the public probe ABI. A mismatch or unsupported input rejects the plan. An empty list means the plan supplied no behavioral checks. |
 | `tests.native` | Affected manifest tests. Run them separately using the [package test workflow](../core/design/packages.md). |
 
@@ -186,6 +178,8 @@ The editor returns JSON on stdout and exits 0 on success. A rejected plan exits 
 ## Strict single-file body edits
 
 Use `./surface/vive edit` to keep the declaration and replace one brace-delimited body. The selected function can be public or private and must belong to the entry file. For an imported function, open the owning source as the entry with its imports resolvable from that root. Select a [numeric template](tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md) by its authored name to validate every demanded instance.
+
+If inspection reports `E_ENTRY` for a framed `fn` or `proc`, use [`./dev edit inspect FILE NAME`](#edit-several-definitions-together). A binding declaration without a body has nothing to replace.
 
 This example repairs a module whose body refers to an unknown name. Inspection can recover the body and revision because the source parses. Pass the returned revision to `apply` with a UTF-8 file containing the complete replacement block, then run the repaired program.
 

@@ -1,23 +1,32 @@
 """Captured authored files around the native frontend's module reader."""
 from dataclasses import dataclass
 from pathlib import Path
+import re
 
-from surface.tools.native_frontend import Diagnostic, request
+from surface.tools.native_frontend import Diagnostic, Site, request
 from surface.tools.source_file import open_regular
 
 
-@dataclass(frozen=True)
-class Site:
-    text: str
-    line: int
-    column: int
+class SourceLines:
+    """Map one-based parser sites to offsets in the original Unicode text."""
+
+    def __init__(self, source):
+        self.starts = [0, *(line.end() for line in re.finditer('\n', source))]
+
+    def offset(self, token: Site):
+        return self.starts[token.line - 1] + token.column - 1
+
+    def offsets(self, span: tuple[Site, Site]):
+        """Convert the first and last tokens to a half-open range."""
+        first, last = span
+        return self.offset(first), self.offset(last) + len(last.text)
 
 
 @dataclass(frozen=True)
 class Function:
     name: Site
     public: bool
-    body_span: tuple | None
+    body_span: tuple[Site, Site] | None
 
 
 @dataclass(frozen=True)
