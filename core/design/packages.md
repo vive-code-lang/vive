@@ -3972,6 +3972,11 @@ executable or shared library and reuses its objects.
 Changing `CPATH` or `C_INCLUDE_PATH` recompiles the workers because the same
 include can select a different header.
 
+When linking an executable or shared library, pass a local provider object or
+archive with `--provider-object FILE` to track edits to that file. With
+`--ldflag=-lfoo` alone, replacing `libfoo.a` in place can leave the cached
+product using the old code.
+
 | Report fields | What caused work |
 | --- | --- |
 | `seed_status` and `seed_seconds` | With either option, `copied` means the target started from a snapshot, `read` means the trial opened a snapshot, `local` means the target used its own cache, and `missing` means no committed seed was available. The time covers opening the cache and any copy and is included in `check_seconds`. |
