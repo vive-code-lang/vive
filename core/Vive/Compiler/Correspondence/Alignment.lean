@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Link
 import Vive.Analysis.Reachable.QueryProof
 import Vive.Core.Reference.Refusal
@@ -96,18 +95,13 @@ def checkBody (p q : Checked) (names : List String) [DecidablePred (· ∈ names
   else throw s!"{a.decl.name}: frame, provider contract, or set of callees differs"
 
 abbrev Covered (p q : Checked) (names : List String) (n : String) :=
-  ∃ a b, p.findProc? n = some a ∧ q.findProc? n = some b ∧ Body p q names a b
+  Link.Paired p q n n (Body p q names)
 
 private def checkAll (p q : Checked) (names : List String) :
     Result (PLift (∀ n ∈ names, Covered p q names n)) :=
   let members := Analysis.indexedMembers names.length names
   letI := Analysis.decideMembers members
-  Certification.all (xs := names) fun n => do
-    match h : p.findProc? n, h' : q.findProc? n with
-    | some a,some b =>
-      let pair ← checkBody p q names a b
-      return ⟨a,b,h,h',pair.down⟩
-    | _,_ => throw s!"missing instantiated definition '{n}'"
+  Link.checkPairs p q names (checkBody p q names) fun n => s!"missing instantiated definition '{n}'"
 
 structure Certificate (left right : Checked) (root : String) where
   names : List String

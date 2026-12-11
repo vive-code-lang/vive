@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link.Frame
+import Vive.Compiler.Correspondence.Link.Pairs
 import Vive.Analysis.Membership.Decide
 import Vive.Compiler.Correspondence.ProviderEquality
 import Vive.Core.Reference.Provider.Call
@@ -53,6 +54,11 @@ abbrev Agrees (rename : Renaming) (names : List String) (a b : CheckedProc) (fix
   SameFrame a.decl b.decl ∧
   b.code = a.code.map (instruction rename) ∧
   Closed a.code names
+
+instance (rename : Renaming) (names : List String) (a b : CheckedProc) (fixedNativeNames : Bool)
+    [DecidablePred (· ∈ names)] : Decidable (Agrees rename names a b fixedNativeNames) := by
+  unfold Agrees
+  infer_instance
 
 def entry (p q : Checked) (rename : Renaming) (names : List String) (n : String) (fixedNativeNames := true) : Prop :=
   match p.findProc? n, q.findProc? (rename n) with
@@ -217,11 +223,14 @@ def certify (p q : Checked) (rename : Renaming) (root : String) (fixedNativeName
   let names := p.procs.map (·.decl.name)
   let members := Analysis.indexedMembers names.length names
   letI := Analysis.decideMembers members
-  if inside : root ∈ names then
-    if valid : Valid p q rename names fixedNativeNames then .ok ⟨names,inside,valid⟩
-    else
-      let failed := names.find? fun n => !decide (entry p q rename names n fixedNativeNames)
-      .error s!"{failed.getD root}: linked frame, instructions, provider identity or call targets differ"
+  if inside : root ∈ names then do
+    let failure := fun n => s!"{n}: linked frame, instructions, provider identity or call targets differ"
+    let pairs ← checkPairs p q names (body := fun a b => Agrees rename names a b fixedNativeNames)
+      (fun a b => if same : Agrees rename names a b fixedNativeNames then .ok ⟨same⟩
+        else .error (failure a.decl.name)) failure rename
+    return ⟨names,inside,fun n member => by
+      obtain ⟨_,_,before,after,ok⟩ := pairs.down n member
+      simpa only [entry,before,after] using ok⟩
   else .error s!"missing source procedure '{root}'"
 
 /-- Uniform in all Reference policies, memories, argument values and fuel.
