@@ -1,111 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.PlaceState
 import Vive.Core.ScalarInputs
-import Vive.Core.Optimize.Inputs
+import Vive.Core.Optimize.ReturnBounds
+import Vive.Core.Optimize.EarlySuccess
 import Vive.Core.Optimize.ExactAccess
 import Vive.Core.Optimize.LoanSplit
 import Vive.ControlFlow
 
 namespace Vive.Core
 
-/-- Payload observations name storage slots. Descriptor changes are separate:
-    writing a byte cannot change the extent of its view. Masks in a call
-    summary name formal positions, and masks at an instruction name actuals. -/
-structure Footprint where
-  reads : Nat := 0
-  writes : Nat := 0
-  descriptors : Nat := 0
-  allocation : Bool := false
-  release : Bool := false
-  ownership : Bool := false
-  fpEnvironment : Bool := false
-  external : Bool := false
-  deriving BEq, Inhabited, Repr
-
-def Footprint.join (a b : Footprint) : Footprint :=
-  ⟨a.reads ||| b.reads, a.writes ||| b.writes, a.descriptors ||| b.descriptors,
-   a.allocation || b.allocation, a.release || b.release, a.ownership || b.ownership,
-   a.fpEnvironment || b.fpEnvironment, a.external || b.external⟩
-
-private def Footprint.affectsEnvironment (e : Footprint) :=
-  e.allocation || e.release || e.fpEnvironment || e.external
-
-def Footprint.observable (e : Footprint) :=
-  e.ownership || e.affectsEnvironment
-
-def Footprint.stableExtent (e : Footprint) (slot : Nat) : Bool :=
-  !e.external && !e.descriptors.testBit slot
-
 private def bit (i : Nat) : Nat := 1 <<< i
-
-/-- Comparing two entry words can lead directly to an effect-free success.
-    This is a conditional call fact, independent of the worker's other paths. -/
-structure EarlySuccess where
-  op : IR.Cmp
-  left : Arg
-  right : Arg
-  whenTrue : Bool
-  deriving Inhabited, Repr, BEq
-
-private def entryWord (arity : Nat) : Arg → Bool
-  | .lit _ => true
-  | .reg i => i < arity
-
-/-- The frontend may initialize scratch words before the first branch.
-    Ignore those writes only if the branch reads literals or original inputs. -/
-def EarlySuccess.find? (code : Array Instr) (arity pc : Nat) : Option EarlySuccess :=
-  if h : pc < code.size then
-    match code[pc] with
-    | .step (.set i _) next _ =>
-      if i >= arity && next == pc + 1 then EarlySuccess.find? code arity (pc + 1) else none
-    | .step (.cmp op x y) yes no =>
-      let hit := code[yes]? matches some (.ret true)
-      if entryWord arity x && entryWord arity y && (hit || (code[no]? matches some (.ret true))) then
-        some ⟨op,x,y,hit⟩ else none
-    | _ => none
-  else none
-termination_by code.size - pc
-
-def EarlySuccess.ofProc? (p : CheckedProc) : Option EarlySuccess := do
-  guard (p.decl.nativeLeaf.isNone && p.decl.args.all fun s =>
-    s.live && s.ty == .word && s.methodMode == .input)
-  EarlySuccess.find? p.code p.decl.args.length 0
-
-/-- The effects accumulated up to an ordinary return include earlier writes
-    even if the final operation refuses. Effects on a faulting or divergent
-    prefix also appear in `during`. -/
-structure CallSummary where
-  success : Option Footprint := none
-  refusal : Option Footprint := none
-  during : Footprint := {}
-  mayFault : Bool := false
-  mayDiverge : Bool := false
-  earlySuccess? : Option EarlySuccess := none
-  exactAccess : Option ExactAccess := none
-  indices : Option ReturnBounds.Summary := none
-  split? : Option LoanSplit := none
-  /-- Formal inputs used by a reachable indexed read of inline array storage. -/
-  indexedReads? : Option Nat := none
-  deriving Inhabited, Repr, BEq
-
-/-- When every formal is a scalar or a shared reference input, no owner
-    crosses the call boundary. An ownership transfer alone describes a
-    private value in the callee. Payload writes still affect the caller. -/
-def CallSummary.readOnlyForShared (s : CallSummary) : Bool :=
-  !s.during.affectsEnvironment && s.during.writes == 0 && s.during.descriptors == 0
-
-def CallSummary.readOnly (s : CallSummary) : Bool :=
-  !s.during.ownership && s.readOnlyForShared
-
-def CallSummary.pure (s : CallSummary) : Bool := s.readOnly && s.during.reads == 0
-
-def CallSummary.total (s : CallSummary) : Bool :=
-  s.success.isSome && s.refusal.isNone && !s.mayFault && !s.mayDiverge
-
-def CallSummary.unknown (arity : Nat) : CallSummary :=
-  let all := bit arity - 1
-  let e : Footprint := ⟨all,all,all,true,true,true,true,true⟩
-  {success := some e, refusal := some e, during := e, mayFault := true, mayDiverge := true}
 
 /-- Remove descriptor changes for places whose value is preserved. Writes
     through handles and all other effects of a provider remain observable. -/

@@ -298,7 +298,7 @@ def directSource (schemas : Thunk (Result Layouts)) (environment : Source.FrameI
     fun _ types fn _ layouts => pure (types,fn,layouts)
   let some (types,_,layouts) := bodies[0]? | return none
   let checked : Surface.CheckedModule := {types,functions := bodies.map (·.2.1)}
-  return (valueSources ⟨#[],checked,{},#[]⟩ layouts resolve target.name).map fun s =>
+  return (valueSources ⟨#[],checked,{},{}⟩ layouts resolve target.name).map fun s =>
     Authored.value {s with expansion := captured.expansion}
 
 private def moduleSources (files : Source.Files) (names : Definitions) (file : String) : Result ValueSources := do

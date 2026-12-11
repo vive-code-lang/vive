@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Programs
+import Vive.Surface.Frame.Closure.Scope
 
 /-! A local callable's visible names are sorted once. Its own formals
     shadow those names. An older callable can still need a hidden place

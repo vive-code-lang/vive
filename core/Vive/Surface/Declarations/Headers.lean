@@ -8,11 +8,6 @@ import Vive.Surface.Syntax.Lists
 namespace Vive.Surface.Parser
 open scoped Pass.Recursion
 
-def signedNumber : Parse Int := do
-  let neg ← accept "-"
-  let n : Int := Int.ofNat (← number (← take))
-  return if neg then -n else n
-
 def parseDomain (n : Token) : Parse DeclValue := do
   expect "="; let low ← signedNumber; expect ".."; let high ← signedNumber; expect ";"
   if low > high then parseError n "S_DOMAIN" "domain lower bound exceeds upper bound"
