@@ -43,11 +43,25 @@ From the repository root, run `make setup` once to install the pinned documentat
 
 To check a checkout without writing files, run `.venv/bin/python scripts/specs.py --readers`. It verifies generated content, edition and rule IDs, local targets, fragments within the paired HTML, coverage tables and grammar examples. Both commands work offline after setup. Read the generated diff before committing. If the check reports stale HTML, regenerate from the authored sources.
 
+The grammar probe reports the file, line and column of an undefined production or a rejected example. For a fenced example, the position is in the Markdown file. For a JSON case, the probe names the case and gives the position in its source string.
+
 The full `make spec-check` also [checks retained research receipts](../../scripts/spec_research.py) against the contracts and independent cases, restoring the `research` artifact group on demand. `make specs` regenerates the pair and runs that full check. For a missing receipt, see [evidence restoration](../artifacts/README.md#restore-evidence).
 
 ### Run executable cases
 
-Install the [Core toolchain](../../core/README.md#try-it) and the C and Rust compilers for the selected host. The [Core harness](../../scripts/spec_conformance.py) builds its Lake targets. It writes a JSON report to `VIVE_SPEC_RESULTS`.
+For a focused replay, install the [Core toolchain](../../core/README.md#try-it) and pass one or more IDs from `fixtures` in the [manifest](compatibility.json). The [Core harness](../../scripts/spec_conformance.py) builds the tools those fixtures use. The first example needs a C compiler and checks that Reference and native execution both return 116. The second checks that Core rejects a byte window used with the wrong view.
+
+<!-- vive:run -->
+```sh
+python3 scripts/specs.py --fixture packed-word-byte-window packed-word-window-wrong-view
+```
+
+```text
+packed-word-byte-window passed (positive, native storage)
+packed-word-window-wrong-view passed (negative)
+```
+
+A focused replay skips the paired readers, archived evidence and other clients. It leaves any existing conformance report untouched. For the full run, install C and Rust compilers for the selected host. The harness saves `conformance.json` in `VIVE_SPEC_RESULTS`.
 
 ```sh
 export VIVE_SPEC_RESULTS=$(mktemp -d)

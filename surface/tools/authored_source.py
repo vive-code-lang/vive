@@ -30,12 +30,16 @@ class Function:
 
 
 @dataclass(frozen=True)
-class Module:
-    path: Path
+class Source:
     text: str
+    imports: list
+
+
+@dataclass(frozen=True)
+class Module(Source):
+    path: Path
     name: str
     functions: dict
-    imports: list
 
     @classmethod
     def from_outline(cls, path, source, outline):
@@ -44,32 +48,30 @@ class Module:
             token = Site(**row['name'])
             span = tuple(Site(**site) for site in row['body']) if row['body'] is not None else None
             functions[token.text] = Function(token, row['public'], span)
-        return cls(path, source, outline['module'], functions, outline['imports'])
+        return cls(source, outline['imports'], path, outline['module'], functions)
 
 
-class Graph:
-    """Lean resolves and parses imports; the publisher retains the bytes it checked."""
+class CapturedFiles:
+    """Keep both logical import paths and the physical sources to which they resolve."""
 
-    def __init__(self, path, original, *, source=None, experimental_lexical=False,
-                 experimental_failure_scopes=False):
+    profile = 'readonly-bytes'
+
+    def __init__(self, path, original, rows):
         self.requested_entry = Path(path).absolute()
-        self.entry = self.requested_entry.resolve()
-        self.profile = 'readonly-bytes'
-        self.options = dict(profile=self.profile, features={'experimental_lexical': experimental_lexical,
-                                               'experimental_failure_scopes': experimental_failure_scopes})
-        proposed = original.decode('utf-8') if source is None else source
-        snapshot = request('authoring-graph', path=str(self.requested_entry), source=proposed, **self.options)
-        self.capture = snapshot['capture']
-        self.root = Module.from_outline(self.entry, proposed, snapshot['root'])
+        self.entry = Path(rows[0]['path'])
         self.files, self._sources = {}, {}
-        for row in snapshot['files']:
+        self._bundled = {}
+        for row in rows:
             logical, actual = self.entry.parent/row['logical'], Path(row['path'])
             text = row['source']
             self.files[logical] = (actual, original if actual == self.entry else text.encode('utf-8'))
             self._sources[actual] = text
+            if 'fallbacks' in row and not logical.exists():
+                self._bundled[logical] = tuple(map(Path, row['fallbacks']))
 
     def sources(self):
-        return {path.relative_to(self.entry.parent).as_posix(): text for path, text in self._sources.items()}
+        return {(logical if logical in self._bundled else actual).relative_to(self.entry.parent).as_posix():
+                self._sources[actual] for logical, (actual, _) in self.files.items()}
 
     def source_files(self):
         return {logical.relative_to(self.entry.parent).as_posix(): self._sources[actual]
@@ -79,6 +81,10 @@ class Graph:
         for logical, (actual, data) in self.files.items():
             requested = self.requested_entry if logical == self.entry else logical
             try:
+                if logical in self._bundled:
+                    if logical.exists() or not logical.resolve().is_relative_to(self.entry.parent):
+                        return False
+                    requested = next((p for p in self._bundled[logical] if p.exists()), logical)
                 if requested.resolve(strict=True) != actual:
                     return False
                 with open_regular(actual) as (source, _):
@@ -88,14 +94,58 @@ class Graph:
                 return False
         return True
 
-    def selection(self, entry, library=None, *, expand=(), dependencies=False,
-                  include_context=False, full_source=False):
-        provider = {} if library is None else dict(provider=str(library.entry), providerInterface=library.interface)
-        result = request('authoring-context', path=str(self.entry), capture=self.capture,
-                       files={str(path): text for path, text in self._sources.items()}, entry=entry,
-                       expand=list(expand), dependencies=dependencies, context=include_context,
-                       full_source=full_source, **self.options, **provider)
+    def require_current(self):
         if not self.unchanged():
             raise Diagnostic(dict(code='S_STALE', message='source changed during checking',
                                   line=1, column=1, source=self.entry.name))
+
+
+def _options(experimental_lexical, experimental_failure_scopes):
+    return dict(profile=CapturedFiles.profile, features={
+        'experimental_lexical': experimental_lexical,
+        'experimental_failure_scopes': experimental_failure_scopes,
+    })
+
+
+def _provider(library):
+    return {} if library is None else dict(provider=str(library.entry), providerInterface=library.interface)
+
+
+def checked_context(path, data, entry, library, expand, dependencies, full_source, *,
+                    experimental_lexical, experimental_failure_scopes):
+    """Select checked bodies and capture their sources in one compiler request."""
+    source = data.decode('utf-8')
+    result = request('authoring-context', path=Path(path).absolute(), source=source, entry=entry, snapshot=True,
+                     expand=list(expand), context=True, dependencies=dependencies, full_source=full_source,
+                     **_options(experimental_lexical, experimental_failure_scopes), **_provider(library))
+    files = CapturedFiles(path, data, result['files'])
+    files.require_current()
+    return files, Source(source, result['imports']), result
+
+
+class Graph(CapturedFiles):
+    """A parseable snapshot with editable spans. Admission may still refuse it."""
+
+    def __init__(self, path, original, *, source=None, experimental_lexical=False,
+                 experimental_failure_scopes=False):
+        self.options = _options(experimental_lexical, experimental_failure_scopes)
+        proposed = original.decode('utf-8') if source is None else source
+        snapshot = request('authoring-graph', path=Path(path).absolute(), source=proposed, **self.options)
+        super().__init__(path, original, snapshot['files'])
+        self.capture = snapshot['capture']
+        self.inferred_providers = tuple(map(Path, snapshot.get('inferredProviders', ())))
+        self.root = Module.from_outline(self.entry, proposed, snapshot['root'])
+
+    def authoring_request(self, operation, entry, library=None, **fields):
+        # The module reader restores a capture by physical path, including installed libraries.
+        return request(operation, path=str(self.entry), capture=self.capture, entry=entry,
+                       files={str(path): text for path, text in self._sources.items()},
+                       **self.options, **_provider(library), **fields)
+
+    def selection(self, entry, library=None, *, expand=(), dependencies=False,
+                  include_context=False, full_source=False):
+        result = self.authoring_request('authoring-context', entry, library, expand=list(expand),
+                                        dependencies=dependencies, context=include_context,
+                                        full_source=full_source)
+        self.require_current()
         return result

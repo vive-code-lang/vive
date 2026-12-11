@@ -70,7 +70,7 @@ class CoreChecks:
     def __init__(self, env, temporary):
         self.env = env
         self.temporary = temporary
-        self.cc = [env['CC'], '-std=c11', '-O2', '-pthread', '-Iruntime']
+        self.cc = [env.get('CC', 'cc'), '-std=c11', '-O2', '-pthread', '-Iruntime']
         self.runtime = temporary / 'runtime.o'
 
     def run(self, args, expected=0, diagnostic=None):
@@ -131,6 +131,11 @@ class CoreChecks:
             self.run([*self.cc, c, self.runtime, '-lm', '-o', exe])
             assert self.run([exe]).strip() == str(fixture['expected_result']), fixture['id']
             return Path(fixture['path']).stem
+
+    def submit_fixtures(self, pool, storage, fixtures):
+        if storage:
+            self.run([*self.cc, '-c', 'runtime/runtime.c', '-o', self.runtime])
+        return pool.map(self.check_storage, storage), pool.map(self.check_fixture, fixtures)
 
     def check_sum(self):
         source = self.temporary / 'sum.vive'
@@ -201,29 +206,61 @@ fn main() {
                  'reference execution does not support trusted foreign leaf')
 
 
-def conformance(manifest, lake):
+def native_storage(fixtures):
+    return [f for f in fixtures if f['profile'] == 'storage' and f['check'] == 'check-exe' and f.get('run')]
+
+
+def build_core(lake, targets):
     lake, env = tool_environment(lake)
-    command = [lake, 'build', 'vive', 'nativeC', 'nativeOwn', 'declarations']
-    lean_version = version(env, lake, 'env', 'lean')
-    expected_lean = (CORE / 'lean-toolchain').read_text().strip().split(':v')[-1]
-    assert f'version {expected_lean},' in lean_version, 'Core conformance must use its pinned Lean toolchain'
-    subprocess.run(command, cwd=CORE, env=env, check=True, timeout=1200, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    compiler = os.environ.get('CC') or shutil.which('cc') or shutil.which('clang')
+    lean = version(env, lake, 'env', 'lean')
+    expected = (CORE / 'lean-toolchain').read_text().strip().split(':v')[-1]
+    assert f'version {expected},' in lean, 'Core conformance must use its pinned Lean toolchain'
+    build = subprocess.run([lake, 'build', *targets], cwd=CORE, env=env, timeout=1200,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if build.returncode:
+        print(build.stdout, file=sys.stderr, end='')
+        build.check_returncode()
+    compiler = env.get('CC') or shutil.which('cc') or shutil.which('clang')
+    if compiler:
+        env['CC'] = compiler
+    return lake, env, lean
+
+
+def replay_fixtures(manifest, names, lake):
+    """Replay just the named fixtures, without publishing a conformance report."""
+    by_id = {fixture['id']: fixture for fixture in manifest['fixtures']}
+    try:
+        fixtures = [by_id[name] for name in names]
+    except KeyError as error:
+        raise ValueError(f'Unknown fixture {error}. See fixtures in docs/spec/compatibility.json.') from error
+    storage = native_storage(fixtures)
+    exports = {'rust-host': 'nativeC', 'c-host': 'nativeC', 'owning-rust-host': 'nativeOwn'}
+    targets = {exports.get(f['profile'], 'vive') for f in fixtures}
+    if storage:
+        targets.add('nativeC')
+    _, env, _ = build_core(lake, sorted(targets))
+    with tempfile.TemporaryDirectory(prefix='vive-fixtures-') as work, ThreadPoolExecutor() as pool:
+        clients = CoreChecks(env, Path(work))
+        native, checked = clients.submit_fixtures(pool, storage, fixtures)
+        executed = {fixture['id'] for fixture, _ in zip(storage, native)}
+        for case in checked:
+            extra = ', native storage' if case['id'] in executed else ''
+            print(f"{case['id']} passed ({case['expected']}{extra})")
+
+
+def conformance(manifest, lake):
+    lake, env, lean_version = build_core(lake, ['vive', 'nativeC', 'nativeOwn', 'declarations'])
+    compiler = env.get('CC')
     rustc = shutil.which('rustc')
     assert compiler and rustc, 'native conformance needs a C compiler and rustc; no skipped pass'
-    env['CC'] = compiler
-
-    native_storage = [f for f in manifest['fixtures']
-                      if f['profile'] == 'storage' and f['check'] == 'check-exe' and f.get('run')]
+    storage = native_storage(manifest['fixtures'])
     with tempfile.TemporaryDirectory(prefix='vive-spec-') as temporary, ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
         temporary = Path(temporary)
         cursor_output = (temporary / 'cursor-vacancy').resolve()
         clients = CoreChecks(env, temporary)
         probes = probe_commands(lake, cursor_output)
         probe_outputs = pool.map(clients.run, probes.values())
-        clients.run([*clients.cc, '-c', 'runtime/runtime.c', '-o', clients.runtime])
-        storage_results = pool.map(clients.check_storage, native_storage)
-        fixture_results = pool.map(clients.check_fixture, manifest['fixtures'])
+        storage_results, fixture_results = clients.submit_fixtures(pool, storage, manifest['fixtures'])
         oracle_cases = clients.check_sum()
         clients.check_rust_hosts()
         clients.check_foreign()
@@ -251,7 +288,7 @@ def conformance(manifest, lake):
     output = Path(os.environ.get("VIVE_SPEC_RESULTS", ROOT / "docs/spec/results")) / "conformance.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2) + '\n')
-    print(f'Core checks pass: {len(results)} positive/rejection fixtures, {len(oracle_cases)} bounded oracle inputs, {len(native_storage)} native storage programs and four native Rust-host inputs. Surface scalar integration has a separate report.')
+    print(f'Core checks pass: {len(results)} positive/rejection fixtures, {len(oracle_cases)} bounded oracle inputs, {len(storage)} native storage programs and four native Rust-host inputs. Surface scalar integration has a separate report.')
     return report
 
 

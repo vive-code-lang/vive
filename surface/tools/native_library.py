@@ -21,20 +21,26 @@ def publish(plan, output, files, manifest, *, freshness=None):
                 os.fchmod(destination.fileno(), 0o644)
 
 
-def prepare_provider(args, stage, selection):
-    """Bind original inputs, then check and emit only an immutable staged tree."""
+def prepare(args, stage, selection):
+    """Select providers from the captured source and stage both trees together."""
     from surface.tools.core_interface import query_batch
     from surface.tools.provider_stage import stage_provider
     from surface.tools.edit import EditError
+    graph = export_groups.read_graph(args.source)
+    roots = (args.core_library,) if args.core_library else graph.inferred_providers
+    if not roots:
+        plan = selection.prepare(graph, args.calls)
+        return plan, plan, None, None
     lake = args.lake or os.environ.get('LAKE')
     engine = args.core_query or ('interpreted' if lake else 'surface')
     batch = nullcontext if engine == 'surface' else query_batch
     with batch() as queries:
-        provider = stage_provider(args.core_library, stage / 'provider', lake=lake, engine=engine, batch=queries)
-    original = selection.prepare(args.source, args.calls, library=provider.original, output_dir=stage)
+        provider = stage_provider(roots[0], stage / 'provider', additional=roots[1:],
+                                  lake=lake, engine=engine, batch=queries)
+    original = selection.prepare(graph, args.calls, library=provider.original, output_dir=stage)
     source_root = stage / 'source'
     source_root.mkdir()
-    sources = original['graph'].source_files()
+    sources = graph.source_files()
     for name, text in sources.items():
         relative = Path(name)
         if relative.is_absolute() or '..' in relative.parts:
@@ -42,7 +48,7 @@ def prepare_provider(args, stage, selection):
         target = source_root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
-    entry = source_root / original['graph'].entry.name
+    entry = source_root / graph.entry.name
     staged = selection.prepare(entry, args.calls, library=provider.staged, output_dir=stage)
     if (original['bindings'] != staged['bindings'] or
             [(item['entry'], item['api']) for item in original['manifest']['entries']] !=
@@ -100,11 +106,7 @@ def build(args):
         raise RuntimeError('C compiler unavailable')
     with tempfile.TemporaryDirectory(prefix='vive-native-library-') as directory:
         stage = Path(directory)
-        provenance, freshness = None, None
-        if args.core_library:
-            plan, emitted, provenance, freshness = prepare_provider(args, stage, selection)
-        else:
-            plan = emitted = selection.prepare(args.source, args.calls)
+        plan, emitted, provenance, freshness = prepare(args, stage, selection)
         exports = stage / 'exports'
         files, description = emit(emitted, selection, exports)
         library = stage / 'libvive.so'

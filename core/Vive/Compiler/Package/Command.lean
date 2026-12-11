@@ -6,6 +6,7 @@ import Vive.Compiler.Package.Reference
 import Vive.Compiler.LoopReport
 import Vive.Compiler.Opt.Inspect
 import Vive.JsonInput
+import Vive.Core.Declarations.Encoding
 import Vive.Surface.Package.Signature
 import Vive.Surface.Driver.FrameSignature
 

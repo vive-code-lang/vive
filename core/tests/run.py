@@ -23,6 +23,11 @@ class Check:
     targets: tuple[str, ...]
     command: tuple[str | Path, ...] = ()
     cwd: Path = ROOT
+    replay: Path | None = None
+
+    @property
+    def files(self):
+        return (self.path, self.replay) if self.replay else (self.path,)
 
 
 def unit(name):
@@ -42,9 +47,9 @@ def lean(path, *args, run=True):
     return Check(path, (imports(path),), command, CORE)
 
 
-def python(path, *targets, args=()):
+def python(path, *targets, args=(), replay=None):
     path = INTEGRATION / path
-    return Check(path, targets, (sys.executable, path, *args))
+    return Check(path, targets, (sys.executable, path, *args), replay=replay)
 
 
 NETWORK = CORE / 'bench/concurrency/network-effects'
@@ -75,7 +80,8 @@ SUITES = {
         lean('checked_optimizer/Elision.lean'), NETWORK_CHECK,
     ],
     'core-packages': [
-        python('packages/check.py', 'packageCore'),
+        *(python(p, 'packageCore', replay=INTEGRATION / 'packages/check.py')
+          for p in sorted((INTEGRATION / 'packages').glob('native_*.py'))),
         python('packages/scoped_imports.py', 'packageCore'),
         python('packages/returned_indices.py', 'packageCore'),
         python('packages/edit_plans.py', 'packageCore'),
@@ -171,12 +177,12 @@ def select(names, tests, match):
     checks = list(dict.fromkeys(check for name in names for check in SUITES[name]))
     if tests:
         paths = {(ROOT / name).resolve() for name in tests}
-        if missing := paths - {c.path for c in checks}:
+        if missing := paths - {p for c in checks for p in c.files}:
             raise ValueError('not in the selected suites: ' + ', '.join(map(str, sorted(missing))))
-        checks = [c for c in checks if c.path in paths]
+        checks = [c for c in checks if paths.intersection(c.files)]
     if match:
         pattern = match if '*' in match else f'*{match}*'
-        checks = [c for c in checks if fnmatchcase(c.path.relative_to(ROOT).as_posix(), pattern)]
+        checks = [c for c in checks if any(fnmatchcase(p.relative_to(ROOT).as_posix(), pattern) for p in c.files)]
     if not checks:
         raise ValueError('no checks matched the selection')
     return checks

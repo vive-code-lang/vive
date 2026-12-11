@@ -6,65 +6,7 @@ import Vive.Compiler.Opt.ProbeABI
 namespace Vive.Editor.Edits
 
 open Lean (Json toJson fromJson?)
-open Surface (Token)
-open Surface.Frame.Logical (explicitHeader)
-
-private def declarationHead (tokens : Array Token) (start : Nat) : Option (Token × Token × Token) := do
-  let row := explicitHeader (tokens.extract start (start+3))
-  let first ← row[0]?
-  let i := if ["pub","private","policy"].contains first.text then 1 else 0
-  return (first,← row[i]?,← row[i+1]?)
-
-/-- For a braced frame the lexer knows which delimiters belong to code.
-    Keep visibility modifiers, which precede the physical header's site. -/
-private def frameRanges (doc : Document) (chars : Surface.Authoring.Document) :
-    Std.HashMap (Nat × Nat) Definition := Id.run do
-  let tokens := doc.rows.flatten
-  let mut start := 0
-  let mut depth := 0
-  let mut body := none
-  let mut ranges := {}
-  for (t,i) in tokens.zipIdx do
-    if depth == 0 && (t.text == "{" || (body.isNone && t.text == "=")) then body := some t
-    if t.text == "{" then depth := depth + 1
-    if t.text == "}" then depth := depth - 1
-    unless depth == 0 && (t.text == "}" || t.text == ";") do continue
-    if let (some (first,tag,name),some block) := (declarationHead tokens start,body) then
-      if ["fn","proc"].contains tag.text then
-        ranges := ranges.insert tag.toSite.key {
-          name := name.text, start := offset chars first, body := offset chars block,
-          stop := offset chars t + 1 }
-    start := i+1
-    body := none
-  return ranges
-
-private def lineRanges (doc : Document) (chars : Surface.Authoring.Document) :
-    Std.HashMap (Nat × Nat) Definition := Id.run do
-  let lines := (chars.text.splitOn "\n").toArray
-  let last := fun i => chars.starts[i]! + (lines[i]!.dropRightWhile (· == '\r')).length
-  let mut ranges := {}
-  for (row,i) in doc.rows.zipIdx do
-    let some (t,head,name) := declarationHead row 0 | continue
-    if t.column != 1 then continue
-    unless ["fn","proc","implements"].contains head.text do continue
-    let mut body := chars.starts[i+1]?.getD (last i)
-    let mut stop := last i
-    if head.text == "fn" then
-      if let some eq := row.find? (·.text == "=") then body := offset chars eq
-      else
-        for j in [i+1:lines.size] do
-          let line := lines[j]!
-          if line.trim.isEmpty || line.front == '#' then continue
-          if !line.front.isWhitespace then break
-          stop := last j
-    else
-      for j in [i+1:lines.size] do
-        if Source.tokens lines[j]! == ["end"] then
-          stop := last j
-          break
-    if stop ≥ body then
-      ranges := ranges.insert (i+1,1) {name := name.text,start := chars.starts[i]!,body,stop}
-  return ranges
+open Surface.Authoring (Definition)
 
 def Program.evidence (input : Program) : Compiler.Coverage.Evidence :=
   match input.project? with
@@ -82,8 +24,8 @@ private def index (input : Program) : Except String Json := do
     let src := doc.map.source
     let chars := Surface.Authoring.Document.ofString src
     starts := starts.insert key chars.starts
-    let ranges := if Surface.Preamble.present src then frameRanges doc chars
-                  else lineRanges doc chars
+    let ranges := if Surface.Preamble.present src then chars.frameRanges doc.rows
+                  else chars.lineRanges doc.rows
     for ((line,column),span) in ranges do spans := spans.insert (key,line,column) span
   let sites := input.declarations
   let procs := graph.proceduresByName.map fun _ (q : Core.CheckedProc) => q.decl

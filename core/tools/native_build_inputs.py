@@ -5,7 +5,44 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import tempfile
+
+
+def compiler_environment():
+    keys = ("CPATH", "C_INCLUDE_PATH", "SDKROOT", "DEVELOPER_DIR",
+            "MACOSX_DEPLOYMENT_TARGET", "SOURCE_DATE_EPOCH", "ZERO_AR_DATE")
+    return {key: os.environ.get(key) for key in keys}
+
+
+def linker_environment():
+    return {key: os.environ[key] for key in ("LIBRARY_PATH", "LD_RUN_PATH") if key in os.environ}
+
+
+def response_inputs(argv, cwd):
+    """GNU-style driver and linker response files, including nested @files."""
+    files = set()
+    pending = list(argv)
+    while pending:
+        arg = pending.pop()
+        if arg.startswith("-Wl,"):
+            pending.extend(arg[4:].split(","))
+        elif arg.startswith("@"):
+            path = cwd / arg[1:]
+            if path in files:
+                continue
+            try:
+                pending.extend(shlex.split(path.read_text()))
+            except FileNotFoundError:
+                # Mach-O loader paths can look like response files.
+                if arg.partition("/")[0] in ("@rpath", "@loader_path", "@executable_path"):
+                    continue
+                return None
+            except (OSError, UnicodeError, ValueError):
+                # Let the driver interpret spellings we cannot track.
+                return None
+            files.add(path)
+    return sorted(files)
 
 
 def read_dependencies(path):
@@ -22,6 +59,14 @@ def stamp(path):
 
 def file_stamps(paths):
     return {str(p): stamp(p) for p in paths}
+
+
+def files_current(files, *, lookup=stamp):
+    """Check recorded inputs without building a second index of their stamps."""
+    try:
+        return all(lookup(path) == saved for path, saved in files.items())
+    except (FileNotFoundError, NotADirectoryError):
+        return False
 
 
 def publish(path, data, *, executable=False):
@@ -61,7 +106,7 @@ def current(receipt, recipe, *, lookup=stamp):
     try:
         old = json.loads(receipt.read_bytes())
         return (old['recipe'] == recipe
-                and all(lookup(p) == s for p, s in old['files'].items())
+                and files_current(old['files'], lookup=lookup)
                 and all(os.path.realpath(p) == target for p, target in old['bindings'].items()))
     except (FileNotFoundError, NotADirectoryError):
         return False

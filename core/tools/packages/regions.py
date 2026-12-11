@@ -45,9 +45,9 @@ class Regions:
 
     def archive(self, pkg):
         key = {"archive": [pkg.key, self.store.expected("header", pkg.key)]}
-        for name in pkg.data:
-            if self.store.json("data-inputs", name) != key:
-                self.publish(name, key, distribution.data_bytes(pkg.path, name))
+        changed = {name: "data/" + name for name in pkg.data if self.store.json("data-inputs", name) != key}
+        for name, payload in distribution.payloads(pkg.path, changed):
+            self.publish(name, key, payload)
 
     def signatures(self, name, units):
         """Publish the C prototypes and let the target compiler lay out opaque owners."""

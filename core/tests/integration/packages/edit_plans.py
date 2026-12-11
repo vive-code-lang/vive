@@ -1,8 +1,9 @@
-"""Observe native edits with shared callees and a dormant loop import."""
+"""Exercise incremental package builds after source and toolchain edits."""
 import ctypes
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
@@ -30,6 +31,41 @@ def emit(work, cache, *flags):
     info = json.loads(subprocess.check_output(
         [driver, "package", "emit", work, "--cache", work / cache, "-o", out, *flags]))
     return info["planned"], {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}
+
+
+def toolchain_edits(work):
+    """Nested compiler options and linker inputs affect different build stages."""
+    (work / "vive.toml").write_text('[package]\nname="flags"\nversion="1"\n'
+                                    '[exports]\nlevel="vive_level"\n[native]\n'
+                                    'trust=["flags@1/lib.vive"]\nheaders={"flags@1/lib.vive"="level.h"}\n')
+    (work / "lib.vive").write_text("extern c number() -> n:word = const LEVEL value\n"
+                                   "fn level(x:word) -> n:word = x +% number()?\n")
+    (work / "level.h").write_text("#include <offset.h>\nunsigned extra(void);\n#define LEVEL (BASE + OFFSET + extra())\n")
+    for offset in (0, 4):
+        directory = work / str(offset)
+        directory.mkdir()
+        (directory / "offset.h").write_text(f"#define OFFSET {offset}\n")
+    extra = work / "extra.c"
+    extra.write_text("unsigned extra(void) { return EXTRA; }\n")
+    compiler, nested, linker = (work / name for name in ("cc", "nested flags", "ld"))
+    compiler.write_text(f'@"{nested}"')
+    nested.write_text("-DBASE=1")
+    linker.write_text(f'"{extra}" -DEXTRA=10')
+
+    def compile_package(offset=0):
+        return json.loads(subprocess.check_output([
+            driver, "build", work, "--cache", work / "cache", f"--cflag=@{compiler}", f"--ldflag=@{linker}"
+        ], env={**os.environ, "CPATH": str(work / str(offset))}))
+
+    compile_package()
+    assert compile_package()["cache_hit"]
+    nested.write_text("-DBASE=2")
+    assert compile_package()["objects"]
+    linker.write_text(f'"{extra}" -DEXTRA=20')
+    linked = compile_package()
+    assert linked["linked"] and not linked["objects"]
+    redirected = compile_package(offset=4)
+    assert value(ctypes.CDLL(redirected["output"]), "level", 3) == (True, 29)
 
 
 def repeated_calls(work):
@@ -1558,83 +1594,31 @@ def shared_targets(work):
     assert subprocess.run([binary]).returncode == 51
 
 
+# Each group keeps a scratch checkout across its edits. In particular,
+# checkouts starts from the final source and manifest written by loop.
+GROUPS = (
+    (repeated_calls,), (grouped_workers, prepared_group), (service_edits,), (image_ownership,),
+    (linked_choices,), (captured_choice,), (layout_only,), (field_locations,),
+    (projected_fields, transparent_transfers), (literal_transfers,), (scalar_expressions,),
+    (refusal_results,), (length_expressions,), (separate_view,), (fixed_windows,),
+    (tuple_results,), (narrow_results,), (scalar_paths,), (scalar_conditions,),
+    (scalar_stores,), (resident_transfers,), (store_workers,), (table_comparisons,),
+    (spelling_edits,), (indexed_edits,), (shared_resident,), (copied_definition,),
+    (supplied_branch,), (loop_keys,), (traversal_calls,), (literal_family,),
+    (borrowed_queries,), (guarded_scalar,), (literal_division,), (nested_outcomes,),
+    (toolchain_edits,), (shared, loop, checkouts, report_sites, shared_targets),
+)
+
+
+def run(groups):
+    passed = 0
+    for group in groups:
+        with tempfile.TemporaryDirectory(prefix=f"vive-{group[0].__name__}-") as tmp:
+            for case in group:
+                case(Path(tmp))
+                passed += 1
+    print(f"All selected package edits passed ({passed}).")
+
+
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="vive-repeated-") as tmp:
-        repeated_calls(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-grouped-") as tmp:
-        grouped_workers(Path(tmp))
-        prepared_group(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-service-") as tmp:
-        service_edits(Path(tmp))
-    with tempfile.TemporaryDirectory() as tmp:
-        image_ownership(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-choices-") as tmp:
-        linked_choices(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-capture-") as tmp:
-        captured_choice(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-layout-") as tmp:
-        layout_only(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-fields-") as tmp:
-        field_locations(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-transfer-") as tmp:
-        projected_fields(Path(tmp))
-        transparent_transfers(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-literal-transfer-") as tmp:
-        literal_transfers(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-scalar-") as tmp:
-        scalar_expressions(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-refusals-") as tmp:
-        refusal_results(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-lengths-") as tmp:
-        length_expressions(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-separate-view-") as tmp:
-        separate_view(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-windows-") as tmp:
-        fixed_windows(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-tuples-") as tmp:
-        tuple_results(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-widths-") as tmp:
-        narrow_results(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-paths-") as tmp:
-        scalar_paths(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-tests-") as tmp:
-        scalar_conditions(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-stored-") as tmp:
-        scalar_stores(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-resident-") as tmp:
-        resident_transfers(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-header-") as tmp:
-        store_workers(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-table-") as tmp:
-        table_comparisons(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-spelling-") as tmp:
-        spelling_edits(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-indexed-") as tmp:
-        indexed_edits(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-rows-") as tmp:
-        shared_resident(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-copied-") as tmp:
-        copied_definition(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-branch-") as tmp:
-        supplied_branch(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-loop-keys-") as tmp:
-        loop_keys(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-traversal-") as tmp:
-        traversal_calls(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-family-") as tmp:
-        literal_family(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-query-") as tmp:
-        borrowed_queries(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-scalar-path-") as tmp:
-        guarded_scalar(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-literal-") as tmp:
-        literal_division(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-outcomes-") as tmp:
-        nested_outcomes(Path(tmp))
-    with tempfile.TemporaryDirectory(prefix="vive-edit-") as tmp:
-        shared(Path(tmp))
-        loop(Path(tmp))
-        checkouts(Path(tmp))
-        report_sites(Path(tmp))
-        shared_targets(Path(tmp))
-    print("Shared specialization, propagated refusal and changed loop imports passed.")
+    run(GROUPS)

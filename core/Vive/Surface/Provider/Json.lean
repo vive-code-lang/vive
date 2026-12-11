@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Lean.Data.Json
+import Vive.Core.Declarations.Json
 import Vive.Surface.Provider.Model
 
 /-! Read the caller-visible portion of a saved checked declaration projection.
@@ -8,33 +8,7 @@ namespace Vive.Surface.Provider
 
 open Lean (Json toJson)
 
-/-- The command-line file loader uses the normal Source profile. Explicit saved
-    projections can request the historical scalar control and opt into individual bindings. -/
-def Access.ofJson (opts : Json) : Access := Id.run do
-  if opts == .null then return {}
-  let on := fun key => (opts.getObjValAs? Bool key).toOption.getD false
-  return {outcomes := on "experimentalWordOutcomes", bytes := on "sourceByteBindings" || on "experimentalByteViews",
-          mutableBytes := on "sourceByteBindings", spans := on "sourceSpanBindings", hosts := on "sourceHostBindings"}
-
-partial def typeJson (t : Core.Ty) : Json := Id.run do
-  let unary := fun (k : String) (t : Core.Ty) => Json.mkObj [("kind",toJson k),("element",typeJson t)]
-  match t with
-  | .var n => return Json.mkObj [("kind","parameter"),("name",toJson n)]
-  | .named "mutslice" [a] => return unary "mutslice" a
-  | .named n as => return Json.mkObj [("kind","nominal"),("name",toJson n),("arguments",toJson (as.map typeJson))]
-  | .view w a => return unary (if w then "mutview" else "view") a
-  | .array n a => return Json.mkObj [("kind","array"),("count",toJson n),("element",typeJson a)]
-  | .buf a => return unary "buffer" a
-  | .slots a => return unary "slots" a
-  | .destinations a => return unary "destinations" a
-  | .destination a => return unary "destination" a
-  | .cell a => return unary "cell" a
-  | .compact a => return unary "compact" a
-  | .ref a => return unary "ref" a
-  | .slice a => return unary "slice" a
-  | .host (.record n) => return Json.mkObj [("kind","host-record"),("name",toJson n)]
-  | .host (.slice e) => return unary "host-slice" (.host e.type)
-  | _ => return Json.mkObj [("kind",toJson t.spelling)]
+def typeJson (t : Core.Ty) : Json := toJson (Core.Declarations.typeJson t)
 
 private def validName (name : String) :=
   !name.isEmpty && !name.toList.any (fun c => c.isWhitespace || c == Char.ofNat 0)

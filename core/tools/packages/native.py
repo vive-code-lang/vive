@@ -2,7 +2,7 @@
 from hashlib import sha256
 import time
 
-from cache import file_stamps
+from cache import file_stamps, files_current
 from compiler import write
 import distribution
 import headers
@@ -54,7 +54,7 @@ class NativeBuild:
     def library_inputs(self):
         """Inputs beyond the checked plan that can change a linked library or its header."""
         args, exports, workers, tools = self.args, self.exports, self.workers, self.tools
-        key = encode([self.root.key, tools.config, args.kind, args.program, args.ldflag,
+        key = encode([self.root.key, tools.config, args.kind, args.program, tools.link_key,
                       [str(p) for p in args.provider_object]])
         inputs = [file_stamps(args.provider_object), tools.runtime_inputs(self.sources), tools.headers, tools.quote_dir]
         if self.data.versions:
@@ -125,7 +125,7 @@ class NativeBuild:
         if args.action == "build":
             output_key, inputs = self.library_inputs()
             if (reads.valid and not args.emit_dir and store.json("selection", output_key) == [base, reads.versions, *inputs]
-                    and not (self.root.headers and units.headers_changed(store.json("header-inputs", output_key, {})))):
+                    and (not self.root.headers or files_current(store.json("header-inputs", output_key, {})))):
                 stats["cache_hit"] = True
                 return stats, output_key
 
@@ -144,33 +144,34 @@ class NativeBuild:
         units.render(session, self.tools, self.exports, jobs, key, previous)
         if args.emit_dir:
             emit_remarks(store, args.emit_dir, rendered)
-        dependencies = self.dependencies(linked)
+        self.require_target(linked)
         if pack:
-            return stats, self.archive(rendered, dependencies, objects.cleanup, index)
+            return stats, self.archive(rendered, linked, objects.cleanup, index)
         if self.exports.signatures:
             self.data.signatures(self.exports.signatures,
                                  {u.key: u.receipt["signatures"] for u in rendered if u.spec["host"]})
-        if any(u.spec["runtime"] for u in rendered) or any(row[2] for row in dependencies.values()):
+        if any(u.spec["runtime"] for u in rendered) or any(r["runtime"] for _, _, r in linked.values()):
             self.sources["runtime"] = []
         if args.action == "emit":
             return stats, self.emit(link, rendered)
 
-        self.link(output_key, objects, rendered, dependencies)
+        self.link(output_key, objects, rendered, linked)
         store.save("selection", output_key, encode([base, reads.versions, *inputs]))
         return stats, output_key
 
-    def dependencies(self, linked):
+    def require_target(self, linked):
         target = self.tools.target
-        objects = {}
-        for name, (path, built, record) in linked.items():
+        for name, (path, built, _) in linked.items():
             if self.args.action == "emit":
                 raise ValueError(f"{path}: cannot emit C for prebuilt worker {name}")
             if built != target:
                 raise ValueError(f"{path} provides {built} objects, requested {target}")
-            objects[name] = (distribution.object_bytes(path, record), record["calls"], record["runtime"])
-        return objects
 
-    def archive(self, rendered, artifacts, cleanup, index):
+    def archive(self, rendered, linked, cleanup, index):
+        artifacts = {}
+        for name, payload in distribution.objects(linked):
+            record = linked[name][2]
+            artifacts[name] = (payload, record["calls"], record["runtime"])
         for unit in rendered:
             r = unit.spec
             # Store lenders need the final link's disposer address. Re-emit their adapters.
@@ -239,19 +240,21 @@ class NativeBuild:
         files.update(self.headers(rendered, origin_of))
         return files
 
-    def link(self, output_key, plan, rendered, native_deps):
+    def link(self, output_key, plan, rendered, linked):
         session, args = self.session, self.args
         store, work = session.store, session.work
         objects = [(unit.path, unit.object_key) for unit in rendered]
-        for i, (name, (payload, _, _)) in enumerate(sorted(native_deps.items())):
-            member = work / f"installed{i}.o"
-            member.write_bytes(payload)
-            objects.append((member, [name, file_stamps([self.project.installed[name][0]])]))
+        installed = {name: work / f"installed{i}.o" for i, name in enumerate(sorted(linked))}
+        archives = {path for path, _, _ in linked.values()}
+        stamps = {path: file_stamps([path]) for path in archives}
+        objects.extend((obj, [name, stamps[linked[name][0]]]) for name, obj in installed.items())
         header = self.headers(rendered)["package.h"]
         objects.extend(self.data.objects(self.tools, session.stats))
         objects.extend(self.tools.runtime_objects(session, self.sources, header))
         inputs = [[key for _, key in objects], args.kind, args.ldflag, file_stamps(args.provider_object)]
         if store.json("link-inputs", output_key) != inputs:
+            for name, payload in distribution.objects(linked):
+                installed[name].write_bytes(payload)
             for unit in rendered:
                 if not unit.path.exists():
                     unit.path.write_bytes(store.get("object", unit.key))

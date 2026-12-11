@@ -15,19 +15,18 @@ Pass a **package directory** to the root `./vive` launcher for these programs. T
 
 The [search client](stdlib/search.vive) locates a key in a sorted word array. In `[1,4,4,6]`, searching for 4 returns `Bounds(1,3)` with an exclusive upper bound. Searching for 5 returns `Inserted(3)`, the index where it would fit.
 
-The import `std.search` resolves to `std/search.vive` beside the client. Copy the two Surface modules into that layout, then point the checker at the Core procedures implementing the search.
+The import `std.search` selects the bundled value module and the Core procedures that implement the search.
 
 <!-- vive:run -->
 ```sh
-demo=$(mktemp -d)
-mkdir "$demo/std"
-cp examples/stdlib/search.vive "$demo/client.vive"
-cp surface/std/search.vive "$demo/std/"
-./vive check "$demo/client.vive" --core-library core/std/search.vive
-./vive api "$demo/client.vive" --core-library core/std/search.vive --entry run
+./vive run examples/stdlib/search.vive --entry run --inputs span:1,4,4,6 4
 ```
 
-The check reports `"status":"checked"`. In the API, `run` borrows its `Words` input with `view` access and returns `stdlib_search.Report`. See the [build and export guide](../surface/BUILDING.md) to expose a typed entry to a host.
+```json
+{"status":"ok","value":{"tag":"Bounds","payload":[1,3]}}
+```
+
+Use `./vive api examples/stdlib/search.vive --entry run` to inspect the contract. The function borrows its `Words` input with `view` access and returns `stdlib_search.Report`. See the [build and export guide](../surface/BUILDING.md) to expose a typed entry to a host.
 
 Other clients demonstrate [byte edits](stdlib/bytes.vive), [vectors](stdlib/vector.vive), [deque iteration](stdlib/deque.vive), [hash maps](stdlib/hashmap.vive) and [hash sets](stdlib/hashset.vive). Find the matching module and Core provider in the [Surface library guide](../surface/std/README.md#choose-a-module-and-provider).
 

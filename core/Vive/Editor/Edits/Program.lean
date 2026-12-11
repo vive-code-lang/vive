@@ -1,36 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Project
 import Vive.Core.Declarations
-import Vive.Surface.Document
+import Vive.Surface.Authoring.Definition
 
 /-! Capture declarations, source ranges and the admitted graph for completions and edits. -/
 namespace Vive.Editor.Edits
 
 open Lean (Json toJson fromJson?)
-open Surface (Token)
+open Surface.Authoring (Definition)
 
 structure Input where
   file : String
   packages : Array PackageInput
   texts : List (String × String)
   deriving Lean.FromJson
-
-/-- Half-open Unicode scalar offsets into the exact authored file. -/
-structure Definition where
-  name : String
-  start : Nat
-  body : Nat
-  stop : Nat
-  modeSite : Option Nat := none
-  deriving Inhabited, Lean.ToJson
-
-def offset (doc : Surface.Authoring.Document) (t : Token) :=
-  doc.starts[t.line-1]! + t.column-1
-
-private def valueRange (doc : Surface.Authoring.Document) (d : Surface.Decl) : Definition :=
-  let stop := offset doc d.span.2 + d.span.2.text.length
-  {name := d.name.text, start := offset doc d.span.1,
-   body := (d.bodySpan.map fun b => offset doc b.1).getD stop, stop}
 
 abbrev Site := String × Nat × Nat
 
@@ -55,7 +38,7 @@ private def Syntax.addModule (x : Syntax) (file : String) (src : String)
   for d in m.declarations do
     if d.bodySpan.isSome then
       let site := (file,d.name.line,d.name.column)
-      x := {x with ranges := x.ranges.insert site (valueRange chars d)}
+      x := {x with ranges := x.ranges.insert site (chars.valueRange d)}
       if d.isPublic then x := {x with publicValues := x.publicValues.insert site}
   return x
 
@@ -141,7 +124,7 @@ private def packages (r : Input) : IO Program := do
         if d.value matches .function .. then
           let target := Surface.Package.memberName id s.name d.name.text
           x := {x with interfaces := x.interfaces.push <| Json.mkObj [
-            ("file",toJson doc.path),("target",toJson target),("range",toJson (valueRange chars d))]}
+            ("file",toJson doc.path),("target",toJson target),("range",toJson (chars.valueRange d))]}
   let checked ← IO.ofExcept (Compiler.Package.link units.toList)
   let rows := units.toList.flatMap (·.members)
   let requirements := Std.HashMap.ofList (rows.map fun m => (m.signature.name,m.requirements))

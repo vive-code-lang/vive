@@ -208,13 +208,14 @@ def check(*, readers_only=False, write=False):
     assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
     assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
 
-    grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
+    ebnf = 'surface/spec/grammar.ebnf'
+    grammar = Grammar((ROOT / ebnf).read_text(), ebnf)
     if not readers_only:
         from spec_research import check_evidence
         check_evidence(manifest, grammar)
     syntax = {}
     for example in sorted((ROOT / 'surface/spec/examples').glob('*.vive')):
-        syntax[example.name] = grammar.accepts(example.read_text())
+        syntax[example.name] = grammar.check_example(example.read_text(), example.relative_to(ROOT))
     for bad in ['module broken', 'module broken; pub f() { value = ; }', 'module broken; pub f() { return "\\q"; }']:
         try:
             grammar.accepts(bad)
@@ -235,9 +236,10 @@ def check(*, readers_only=False, write=False):
         page = Page(rendered[layer])
         pages[base / 'SPEC.html'] = page
         assert all(count <= 1 for count in page.ids.values()), f'{layer}: duplicate HTML IDs'
-        for source in re.findall(r'```vive\n([\s\S]*?)\n```', expected):
-            if source.startswith('module '):
-                grammar.accepts(source)
+        for match in re.finditer(r'```vive\n([\s\S]*?)\n```', expected):
+            if match[1].startswith('module '):
+                line = 1 + expected.count('\n', 0, match.start(1))
+                grammar.check_example(match[1], f'{layer}/spec/SPEC.md', line)
         assert '/home/' not in expected and '.local/' not in expected, 'private machine context in public spec'
     check_html_links(ROOT, pages)
     resources = edition.markdown['surface']
@@ -245,7 +247,7 @@ def check(*, readers_only=False, write=False):
     for fixture in manifest['fixtures']:
         assert (ROOT / fixture['path']).is_file(), fixture['id']
         if fixture.get('grammar'):
-            grammar.accepts((ROOT / fixture['path']).read_text())
+            grammar.check_example((ROOT / fixture['path']).read_text(), fixture['path'])
         if fixture['profile'] == 'owning-rust-host':
             assert (ROOT / fixture['api']).is_file(), fixture['id']
         assert fixture['kind'] in ('positive', 'negative'), fixture['id']
@@ -264,7 +266,10 @@ def main():
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--readers', action='store_true',
                         help='check the paired Markdown and HTML using the checkout alone, skipping archived evidence')
-    parser.add_argument('--conformance', action='store_true')
+    parser.add_argument('--conformance', action='store_true',
+                        help='run the full Core conformance harness and save its report')
+    parser.add_argument('--fixture', metavar='ID', nargs='+',
+                        help='replay selected Core fixtures from docs/spec/compatibility.json')
     parser.add_argument('--cpu-conformance', metavar='REPORT', type=Path,
                         help='run the current CPU clients and write their observations to REPORT')
     parser.add_argument('--lake')
@@ -290,11 +295,14 @@ def main():
         changes = SHARED / 'CHANGES.md'
         changes.write_text(changes.read_text() + f'\nInterface review at `{revision}`: {args.reason.strip()}\n')
         print('Recorded explicit interface review. Rebuild both specs and run checks.')
-    if args.check or args.write or args.conformance or args.readers or not (args.refresh_lock or args.cpu_conformance):
+    check_pair = args.check or args.write or args.readers or args.conformance
+    if check_pair or not (args.refresh_lock or args.fixture or args.cpu_conformance):
         check(readers_only=args.readers, write=args.write)
-    if args.conformance or args.cpu_conformance:
-        from spec_conformance import conformance, cpu_conformance
+    if args.conformance or args.fixture or args.cpu_conformance:
+        from spec_conformance import conformance, cpu_conformance, replay_fixtures
         manifest = read_json(SHARED / 'compatibility.json')
+        if args.fixture:
+            replay_fixtures(manifest, args.fixture, args.lake)
         if args.conformance:
             conformance(manifest, args.lake)
         if args.cpu_conformance:

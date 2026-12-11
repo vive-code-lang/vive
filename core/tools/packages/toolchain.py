@@ -10,7 +10,7 @@ import sys
 from cache import file_stamps, stamp
 from compiler import execute
 from manifest import SDK_ROOT, STDLIB, encode
-from native_build_inputs import read_dependencies
+from native_build_inputs import compiler_environment, linker_environment, read_dependencies, response_inputs
 
 RUNTIME = SDK_ROOT / "runtime"
 # A worker can occupy different positions in different archives. Do not embed
@@ -45,6 +45,14 @@ def boot_session():
         return None
 
 
+def option_key(flags):
+    responses = response_inputs(flags, Path.cwd())
+    if responses is None:
+        # An unreadable response may have nested inputs. Let the driver run.
+        return [flags, os.urandom(16).hex()]
+    return [flags, file_stamps(responses)] if responses else flags
+
+
 def compiler_settings(args, sdk_headers, wheel):
     cc = shutil.which(args.cc)
     if not cc:
@@ -59,10 +67,13 @@ def compiler_settings(args, sdk_headers, wheel):
         flags.extend(["-iquote", str(SDK_ROOT)])
     flags.extend(args.cflag)
     native_flags = [*base, "-I", str(RUNTIME), *flags]
-    flag_key = base + flags if wheel else native_flags
+    flag_key = option_key(base + flags if wheel else native_flags)
+    env = compiler_environment()
     native_config = [cc, stamp(cc), flag_key, platform.system(), platform.machine(),
-                     os.environ.get("MACOSX_DEPLOYMENT_TARGET"), os.environ.get("SDKROOT"),
+                     env.pop("MACOSX_DEPLOYMENT_TARGET"), env.pop("SDKROOT"),
                      wheel or file_stamps(sorted(RUNTIME.glob("*.h")))]
+    if any(value is not None for value in env.values()):
+        native_config.append(env)
     # The same compiler and flags can target different CPUs on two hosts.
     if any(f.partition("+")[0] in ("-march=native", "-mcpu=native", "-mtune=native")
            for f in (*args.cflag, *args.ldflag)):
@@ -90,6 +101,9 @@ class Toolchain:
     def __init__(self, args, packages, wheel):
         root = packages[-1]
         self.args = args
+        self.link_key = option_key(args.ldflag)
+        if args.kind != "static" and (paths := linker_environment()):
+            self.link_key = [self.link_key, paths]
         self.headers = root.headers
         # The same include can resolve to different providers after a checkout moves.
         self.quote_dir = str(root.path.parent) if root.headers else None

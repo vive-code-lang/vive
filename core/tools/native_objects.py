@@ -9,38 +9,20 @@ import sys
 import tempfile
 import time
 
-from native_build_inputs import current, read_dependencies, remember, stamp
+from native_build_inputs import (
+    compiler_environment, current, linker_environment, read_dependencies, remember, response_inputs, stamp,
+)
 
 
-def response_inputs(argv, cwd):
-    """GNU-style driver and linker response files, including nested @files."""
-    files = set()
-    pending = list(argv)
-    while pending:
-        arg = pending.pop()
-        if arg.startswith("-Wl,"):
-            pending.extend(arg[4:].split(","))
-        elif arg.startswith("@"):
-            path = cwd / arg[1:]
-            if path in files:
-                continue
-            files.add(path)
-            try:
-                pending.extend(shlex.split(path.read_text()))
-            except (OSError, UnicodeError, ValueError):
-                # Let the driver interpret spellings we cannot track.
-                return None
-    return sorted(files)
-
-
-def _build(output, command, dependencies, lookup=stamp, *, cwd=None, stdout=None):
+def _build(output, command, dependencies, lookup=stamp, *, cwd=None, stdout=None, linking=False):
     output = Path(output).absolute()
     cwd = Path(cwd or ".").absolute()
     argv = list(map(str, command(output)))
     executable = shutil.which(argv[0]) or argv[0]
-    environment = ("CPATH", "C_INCLUDE_PATH", "SDKROOT", "DEVELOPER_DIR",
-                   "MACOSX_DEPLOYMENT_TARGET", "SOURCE_DATE_EPOCH", "ZERO_AR_DATE")
-    recipe = [str(cwd), executable, argv, {key: os.environ.get(key) for key in environment}]
+    environment = compiler_environment()
+    if linking:
+        environment.update(linker_environment())
+    recipe = [str(cwd), executable, argv, environment]
     receipt = output.parent / ".vive" / (output.name + ".build.json")
     started = time.time_ns()
     responses = response_inputs(argv, cwd)
@@ -168,7 +150,7 @@ def build_client(output, command, *, cwd):
     def dependencies(binary):
         return [*read_dependencies(Path(f"{binary}.d")), *_link_dependencies(binary, cwd)]
 
-    return _build(output, compile_and_link, dependencies, cwd=cwd,
+    return _build(output, compile_and_link, dependencies, cwd=cwd, linking=True,
                   stdout=None if darwin else lambda binary: Path(f"{binary}.trace"))
 
 
@@ -182,4 +164,4 @@ def assemble_archive(output, objects):
 def link_executable(output, objects, cc):
     """Link a consumer of generated objects and archives."""
     objects = tuple(objects)
-    return _build(output, lambda binary: [cc, *objects, '-o', binary], lambda _: objects)
+    return _build(output, lambda binary: [cc, *objects, '-o', binary], lambda _: objects, linking=True)

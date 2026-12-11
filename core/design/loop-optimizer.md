@@ -832,7 +832,7 @@ may still accept key 33 and refuse key 34. Its original body determines
 what happens on a miss. The planner extends the bounds it already has
 when another table call adds terms. The [bounds proofs](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 show that resuming from an unchanged prefix gives the same bounds, and
-that a bounded lookup returns the supplied row. The [package tests](../tests/integration/packages/check.py)
+that a bounded lookup returns the supplied row. The [package tests](../tests/integration/packages/native_tables.py)
 exercise a table edit and the writes before a refusal.
 
 If a helper adds two samples, the map can call it with the same

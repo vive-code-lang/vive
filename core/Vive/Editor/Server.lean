@@ -8,7 +8,6 @@ import Vive.Surface.Authoring.Syntax
 namespace Vive.Editor
 
 open Lean (Json toJson fromJson?)
-open Lean.Lsp (Location)
 open _root_.System (FilePath)
 
 structure OpenFile where
@@ -108,14 +107,7 @@ def Server.notify (s : Server) (out : IO.FS.Stream) (method : String) (params : 
 private def Server.references (s : Server) (target : Symbol) (includeDecl : Bool) : Json := Id.run do
   let some definition := target.location | return .arr #[]
   let mut found := if includeDecl then #[definition] else #[]
-  for (_,f) in s.docs do
-    let idx := f.index
-    for row in idx.doc.rows do
-      for t in row do
-        if t.text != target.name then continue
-        let some (sym,r) := idx.resolveToken? t (idx.doc.start t) | continue
-        let loc : Location := ⟨idx.doc.uri,r⟩
-        if sym.location == target.location && loc != definition then found := found.push loc
+  for (_,f) in s.docs do found := found ++ f.index.references target definition
   return toJson found
 
 def Server.query (s : Server) (method : String) (params : Json) : Except String Json := do
