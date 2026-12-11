@@ -11,15 +11,16 @@ namespace ViveProofs.Grammar.Lexer
 open Vive.Surface (Token)
 open Vive.Surface.Frame (hasDeclarationHead hasPlaceHead hasValueRecord hasValueTypes placeDeclaration placeHead headPosition)
 
-def ValueUse (ts : Array Token) (i : Nat) :=
+def ValueUse (ts : Array Token) (i : Nat) (wanted : String → Prop := fun _ => True) :=
   let j := keywordAt ts i
   let head := spelling ts j
   let after := spelling ts (j+1)
-  (after = "(" ∧ Vive.Surface.validName head ∧ TypeUse ts (RecordLabel ts) .function (j+1) 0) ∨
-    (head = "sum" ∧ Vive.Surface.validName after ∧ TypeUse ts (RecordLabel ts) .payload (j+2) 0) ∨
-    (head = "record" ∧ hasValueTypes ts ∧
-      ((RecordLabel ts after ∧ TypeUse ts (ValueLabel ts) .field (j+2) 0) ∨
-        (¬RecordLabel ts after ∧ TypeUse ts (RecordLabel ts) .field (j+2) 0)))
+  let target := fun name => RecordLabel ts name ∧ wanted name
+  if after = "(" ∧ Vive.Surface.validName head then TypeUse ts target .function (j+1) 0
+  else if head = "sum" ∧ Vive.Surface.validName after then TypeUse ts target .payload (j+2) 0
+  else head = "record" ∧ hasValueTypes ts ∧
+    ((RecordLabel ts after ∧ wanted after ∧ TypeUse ts (ValueLabel ts) .field (j+2) 0) ∨
+      (¬RecordLabel ts after ∧ TypeUse ts target .field (j+2) 0))
 
 def ValueRecords (ts : Array Token) :=
   ValueModule ts ∧ ∃ i, Head ts i ∧ ValueUse ts i
@@ -54,30 +55,55 @@ private theorem candidate_iff {ts : Array Token} {check : String → Bool}
   · exact proc_iff h
   · exact placeHead_iff ts i true field
 
+open Vive.Surface.Frame (RecordQuery recordQuery? addDataName knownTags? usesType)
+
+def QueryUse (ts : Array Token) (wanted : String → Prop) (q : RecordQuery) :=
+  match q.owner? with
+  | none => TypeUse ts (fun n => q.names.contains n ∧ wanted n) q.site q.first 0
+  | some owner => wanted owner ∧ TypeUse ts (fun n => q.names.contains n) q.site q.first 0
+
+theorem query_iff (index : Indexed ts heads) (i : Nat) (wanted : String → Prop) :
+    (∃ q, recordQuery? ts (hasValueTypes ts)
+      (Thunk.mk fun _ => heads.foldl (addDataName ts (hasValueTypes ts)) {}) i = some q ∧
+          QueryUse ts wanted q) ↔ ValueUse ts i wanted := by
+  have look (j) : (ts[j]?.map (·.text)).getD "" = spelling ts j := rfl
+  simp only [recordQuery?,Thunk.get,ValueUse,head_eq,←spelling_bang,look,Vive.Surface.startsSum,
+    Bool.and_eq_true,beq_iff_eq]
+  split
+  · simp [QueryUse,recordNames_iff index]
+  split
+  · simp [QueryUse,recordNames_iff index]
+  split
+  · rename_i eligible
+    split
+    · rename_i hit
+      have record := (recordNames_iff index _).mp hit
+      have matched := valueNames_iff index
+      rw [eligible.2] at matched
+      simp [eligible.1,eligible.2,record,QueryUse,matched]
+    · rename_i miss
+      have record := mt (recordNames_iff index _).mpr miss
+      have matched := recordNames_iff index
+      rw [eligible.2] at matched
+      simp [eligible.1,eligible.2,record,QueryUse,matched]
+  · rename_i miss
+    simp [←and_assoc,miss]
+
+private theorem query_any (ts : Array Token) (query : Option RecordQuery) :
+    query.any (fun q => usesType ts q.names (Thunk.mk fun _ => knownTags? ts) q.site q.first 0) ↔
+      ∃ q, query = some q ∧ QueryUse ts (fun _ => True) q := by
+  cases query with
+  | none => simp
+  | some q =>
+    have match_ := usesType_iff ts q.names (label := fun n => q.names.contains n) (fun _ => Iff.rfl)
+    cases owner : q.owner? <;> simp [match_,QueryUse,owner]
+
 theorem hasValueRecord_iff : hasValueRecord ts ↔ ValueRecords ts := by
   unfold hasValueRecord ValueRecords
   by_cases ordinary : ValueModule ts
   case neg => simp only [Array.any_eq_true',valueHeads_iff,ordinary,false_and,exists_false]
-  simp only [indexedTypes ordinary,Array.any_eq_true',valueHeads_iff,ordinary,true_and]
-  apply exists_congr
-  intro i
-  apply and_congr_right
-  intro _
-  have records := usesType_iff ts _ (recordNames_iff ordinary)
-  have values := usesType_iff ts _ (valueNames_iff ordinary)
-  let names := (Vive.Surface.Frame.valueHeads ts).foldl (Vive.Surface.Frame.addDataName ts (hasValueTypes ts)) {}
-  have field (n : String) (j : Nat) :
-      Vive.Surface.Frame.usesType ts (if names.records.contains n then names.values else names.records)
-        (Thunk.mk fun _ => Vive.Surface.Frame.knownTags? ts) .field j 0 ↔
-      (RecordLabel ts n ∧ TypeUse ts (ValueLabel ts) .field j 0) ∨
-        (¬RecordLabel ts n ∧ TypeUse ts (RecordLabel ts) .field j 0) := by
-    split
-    · rename_i h; simp [names,values,(recordNames_iff ordinary n).mp h]
-    · rename_i h; simp [names,records,mt (recordNames_iff ordinary n).mpr h]
-  unfold names at field
-  simp only [Thunk.get,Vive.Surface.startsSum,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,records,field]
-  simp [ValueUse,head_eq,←spelling_bang,spelling,and_assoc,or_assoc]
-
+  have index := valueIndex ordinary
+  simp only [index.types,Array.any_eq_true',valueHeads_iff,ordinary,true_and,query_any,query_iff index]
 
 theorem hasPlaceHead_iff : hasPlaceHead ts places ↔ Fallback ts places := by
   unfold hasPlaceHead Fallback

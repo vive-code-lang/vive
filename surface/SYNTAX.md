@@ -74,8 +74,7 @@ sets the interval and keeps the 64-bit carrier.
 `u8`. Use `domain` for a distinct named interval. For borrowed inputs,
 write `view src:bytes`, `edit dst:bytes` or `view values:words`.
 
-In a module of value functions, records accept the same integer and
-Boolean types. Write `record Interval { lo hi:u8; }` to group
+Value records accept the same integer and Boolean types. Write `record Interval { lo hi:u8; }` to group
 fields with one type. The [interval example](spec/examples/value-record.vive)
 passes `Interval(lo, hi)` to a helper that reads the two fields. An
 interval can also be a field of a larger value record or a sum payload.
@@ -92,6 +91,19 @@ name a local domain such as `Channel` alongside built-in widths.
 
 ```json
 {"status":"ok","value":true}
+```
+
+A [mixed module](spec/examples/mixed-records.vive) can use both layouts.
+Here `toggle` receives a `Sample` with a nested `Point`. The place
+function `count` packs and unpacks a separate `Counter`.
+
+<!-- vive:run -->
+```sh
+./surface/vive run surface/spec/examples/mixed-records.vive --entry toggle --inputs '{"point":{"x":2,"y":3},"valid":true}'
+```
+
+```json
+{"status":"ok","value":{"point":{"x":2,"y":3},"valid":false}}
 ```
 
 The [first program](../docs/first-program.md) returns a single number. For a single return, write `=> expression;` in place of `{ return expression; }`.

@@ -4477,8 +4477,8 @@ A match can appear alongside live resources, in a marked scope, inside an iterat
 <a id="s-record-005"></a>
 **S-RECORD-001 through S-RECORD-005 - Copyable products.** A record declaration gives the type its identity and names its fields in order. Construct a value by supplying all fields in that order. Nesting must be acyclic. Two declarations with identical layouts are distinct types. Every copy has its own logical field values. Every type reachable through a public record's fields must be public. A private record can be used inside its defining module and behind a wrapper that returns copies.
 
-In a braced module without place declarations, a value record can
-use built-in integer and Boolean fields. Name the record in a value
+In a braced module, a value record can use built-in integer and
+Boolean fields. Name the record in a value
 function, as a field of another value record or as a sum payload,
 as in `sum Range { Empty, Limits(Interval) }`. A fresh binding
 such as `r := Interval(lo, hi);` also selects the value layout.
@@ -4497,10 +4497,15 @@ Adjacent field names share the type after the colon. In the
 the record. Construct it with `Interval(lo, hi)` and read
 `limits.lo` and `limits.hi`.
 
-Place declarations such as `fn` retain the [typed layout](#vc-007).
-A library that declares a physical record with a `word`, `bool`
-or fixed-width field also keeps that layout when it adds an
-unrelated value function.
+In a [mixed module](examples/mixed-records.vive), each bare record
+has its own layout. A value use also selects the records reached
+through that record’s fields. Declaration order does not affect
+the choice. Place records with explicit layout markers, type
+parameters or place-only fields retain the [typed layout](#vc-007).
+An unrelated value function leaves a physical record available
+to local place functions and their clients.
+[Record selection proof](../../proofs/lean/ViveProofs/Grammar/Lexer/Mixed.lean)
+
 A field that names a local domain, sum or value record can select
 the value layout in a data-only library. For example, after
 `pub domain Channel = u8;`, the declaration

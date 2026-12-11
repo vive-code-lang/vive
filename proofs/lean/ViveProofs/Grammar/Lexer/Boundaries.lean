@@ -6,7 +6,7 @@ import ViveProofs.Grammar.Lexer.Place
     exactly these positions. -/
 namespace ViveProofs.Grammar.Lexer
 open Vive.Surface (Token)
-open Vive.Surface.Frame (visitHeads hasDeclarationHead valueTypeHead hasValueTypes valueHeads)
+open Vive.Surface.Frame (visitHeads hasDeclarationHead valueTypeHead hasValueTypes indexHeads valueHeads)
 
 def depthAt (ts : Array Token) : Nat → Nat
   | 0 => 0
@@ -83,33 +83,47 @@ private theorem place_only (ts : Array Token) (i : Nat) :
   simp only [PlaceOnly,Vive.Surface.Frame.placeDeclaration,head_eq,←spelling_bang,
     Bool.and_eq_true,bne_iff_ne,placeHead_iff ts i true reserved_iff]
 
-private theorem positions (ts : Array Token) (out : Array Nat) (j i : Nat) :
-    j ∈ visitHeads ts (valueHeads.step ts) out i (depthAt ts i) (boundary ts i) ↔
-      ¬Later ts (PlaceOnly ts) i ∧ (j ∈ out ∨ Later ts (· = j) i) := by
-  rw [visitHeads,later_step ts (PlaceOnly ts) i, later_step ts (· = j) i]
+private theorem positions (ts : Array Token) (blocked : Nat → Bool) (out : Array Nat) (j i : Nat) :
+    j ∈ visitHeads ts (fun k xs => if blocked k then .done #[] else .yield (xs.push k))
+        out i (depthAt ts i) (boundary ts i) ↔
+      ¬Later ts (fun k => blocked k) i ∧ (j ∈ out ∨ Later ts (· = j) i) := by
+  rw [visitHeads,later_step ts (fun k => blocked k) i, later_step ts (· = j) i]
   split
   · rename_i live
     rw [←spelling_at (ts := ts) (i := i) (by omega)]
     by_cases head : boundary ts i
     · simp only [live,head,↓reduceIte,true_and]
-      by_cases place : PlaceOnly ts i
-      · simp [valueHeads.step,(place_only ts i).mpr place,place]
-      · simp only [valueHeads.step,mt (place_only ts i).mp place,↓reduceIte,place,false_or]
-        change j ∈ visitHeads ts (valueHeads.step ts) (out.push i) (i+1) (depthAt ts (i+1)) (boundary ts (i+1)) ↔ _
-        rw [positions ts (out.push i) j (i+1)]
+      by_cases block : blocked i
+      · simp [block]
+      · simp only [block,Bool.false_eq_true,↓reduceIte,false_or]
+        change j ∈ visitHeads ts _ (out.push i) (i+1) (depthAt ts (i+1)) (boundary ts (i+1)) ↔ _
+        rw [positions ts blocked (out.push i) j (i+1)]
         simp [or_assoc,eq_comm (b := j)]
     · simp only [live,head,Bool.false_eq_true,↓reduceIte,true_and,false_and,false_or]
-      exact positions ts out j (i+1)
+      exact positions ts blocked out j (i+1)
   · simp [*]
 termination_by ts.size - i
 
-theorem valueHeads_iff : i ∈ valueHeads ts ↔ ValueModule ts ∧ Head ts i := by
-  simpa [valueHeads,depthAt,boundary,Head,Later,ValueModule,and_assoc] using positions ts #[] i 0
+private theorem indexHeads_iff : i ∈ indexHeads ts blocked ↔
+    (¬∃ j, Head ts j ∧ blocked j) ∧ Head ts i := by
+  simpa [indexHeads,depthAt,boundary,Head,Later,and_assoc] using positions ts blocked #[] i 0
 
-theorem indexedTypes (ordinary : ValueModule ts) :
-    (valueHeads ts).any (valueTypeHead ts) = hasValueTypes ts := by
+theorem valueHeads_iff : i ∈ valueHeads ts ↔ ValueModule ts ∧ Head ts i := by
+  simp only [valueHeads,indexHeads_iff,place_only,ValueModule]
+
+def Indexed (ts : Array Token) (heads : Array Nat) := ∀ i, i ∈ heads ↔ Head ts i
+
+theorem indexHeads_exact (ts : Array Token) : Indexed ts (indexHeads ts) := by
+  intro i
+  simp [indexHeads_iff]
+
+theorem valueIndex (ordinary : ValueModule ts) : Indexed ts (valueHeads ts) := by
+  intro i
+  simp only [valueHeads_iff,ordinary,true_and]
+
+theorem Indexed.types (index : Indexed ts heads) :
+    heads.any (valueTypeHead ts) = hasValueTypes ts := by
   rw [Bool.eq_iff_iff]
-  simp only [Array.any_eq_true',valueHeads_iff,ordinary,true_and,
-    valueTypeHead_iff,hasValueTypes_iff,Head,and_assoc]
+  simp only [Array.any_eq_true',index _,valueTypeHead_iff,hasValueTypes_iff,Head,and_assoc]
 
 end ViveProofs.Grammar.Lexer
