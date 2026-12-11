@@ -19,13 +19,14 @@ def shifts (op : Bin) (need : Mask) (amount : Known) : Mask := Id.run do
     used := used ||| (if op matches .shl then need >>> i.toUInt64 else need <<< i.toUInt64)
   return used
 
-/-- Required operand bits for the currently observed result bits. -/
-@[inline] def operands [Monad m] (facts : α → m Known) (f : Bin) (a b : α) (need : Mask) : m (Mask × Mask) :=
+/-- Required operand bits for the currently observed result bits.
+    `facts a b` describes `b` when refining demand for `a`. -/
+@[inline] def operands [Monad m] (facts : α → α → m Known) (f : Bin) (a b : α) (need : Mask) : m (Mask × Mask) :=
   match f with
-  | .band => do pure (need &&& ~~~(← facts b).zeros, need &&& ~~~(← facts a).zeros)
-  | .bor => do pure (need &&& ~~~(← facts b).ones, need &&& ~~~(← facts a).ones)
+  | .band => do pure (need &&& ~~~(← facts a b).zeros, need &&& ~~~(← facts b a).zeros)
+  | .bor => do pure (need &&& ~~~(← facts a b).ones, need &&& ~~~(← facts b a).ones)
   | .xor => pure (need,need)
-  | .shl | .shr => do pure (shifts f need (← facts b),63)
+  | .shl | .shr => do pure (shifts f need (← facts a b),63)
   | .add | .sub | .mul => pure (through need,through need)
   | _ => pure (all,all)
 

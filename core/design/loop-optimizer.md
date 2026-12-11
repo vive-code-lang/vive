@@ -241,6 +241,13 @@ choose a smaller one-, two- or four-byte load only if that window
 covers the needed bits and lies inside the original read. The
 [read plan](../Vive/Core/Optimize/BitDemand/Plan.lean) gives the renderer
 the original layout, physical layout, byte offset and result shift.
+
+For `x & 255`, the planner uses the literal's zero bits to restrict the
+mask on `x`. It can skip looking up `x` to refine the mask on the
+literal because only SSA uses receive masks. If the worker has a join
+and a backward branch target, it keeps the query order. The first
+query in a cycle seeds the cache with provisional word bounds.
+
 The [independent audit](../Vive/Core/Optimize/BitDemand/Audit.lean)
 uses the [backward worklist](../Vive/Analysis/Backward.lean) to propagate
 slot demands within each worker. If a worker needs more input bits,
