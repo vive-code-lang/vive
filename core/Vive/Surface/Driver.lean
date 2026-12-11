@@ -12,7 +12,8 @@ private def host (args : List String) : IO UInt32 := do
   let child ← IO.Process.spawn {cmd := "python3",args := #[script.toString] ++ args.toArray}
   child.wait
 
-private def request (r : Json) := handle r Authoring.request
+private def request (session? : Option Provider.Session) (r : Json) :=
+  handle r (fun op obj => Authoring.request op obj session?) session?
 
 private def apiHexEscape (out : String) (n : Nat) : String :=
   (out ++ "\\u").push (Nat.digitChar (n / 4096)) |>.push (Nat.digitChar (n / 256 % 16))
@@ -54,7 +55,7 @@ private partial def apiStdout (out : String) : Json → String
 private def dispatch (o : Options) : IO UInt32 := do
   let req := o.request.setObjVal! "opt" o.opt
   let req := if let some out := o.output then req.setObjVal! "output" (toJson out.toString) else req
-  let result ← request req
+  let result ← request none req
   if let some dest := o.sourceMap then
     let mappings ← IO.ofExcept <| result.getObjVal? "mappings"
     let filename := (FilePath.mk o.path).fileName.getD o.path
@@ -76,8 +77,10 @@ private def dispatch (o : Options) : IO UInt32 := do
 
 def run (args : List String) : IO UInt32 := do
   match args with
-  | ["request"] => return ← protocol request false
-  | ["serve"] => return ← protocol request true
+  | ["request"] => return ← protocol (request none) false
+  | ["serve"] =>
+    let session ← Provider.Session.create
+    return ← protocol (request (some session)) true
   | [] | ["--help"] | ["-h"] => IO.println usage; return 0
   | "edit" :: _ | "context" :: _ => return ← host args
   | _ =>
