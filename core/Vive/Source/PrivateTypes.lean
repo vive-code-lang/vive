@@ -281,13 +281,16 @@ private def formal? (groups : InputGroups) (arg : Expr) : Option Token := do
   let name ← groups.members[".".intercalate (root.text :: fields)]?
   return {root with text := name}
 
-private def directCall (path : String) (tokens : Array Token) (groups : InputGroups) :
+private def directCall (path : String) (tokens : Array Token) (caller : Header) :
     Except String (Token × Array Token) := do
   let parse : Parse Expr := do
     let e ← Surface.expression
     expect "<eof>"
     return e
-  let (expression,_) ← Pass.finish parse {path,tokens := Frame.Logical.markedInputs tokens,logicalFrame := true}
+  let placeNames := if tokens.any (fun t => transferWord t.text) then
+      Std.HashSet.ofList (caller.positions.keys ++ caller.groups.widths.keys)
+    else {}
+  let (expression,_) ← Pass.finish parse {path,tokens := Frame.Logical.markedInputs tokens,logicalFrame := true,placeNames}
   let expression := match expression with | .propagate _ e => e | e => e
   let .call target args := expression |
     failAt path tokens[0]!.toSite "S_UNSUPPORTED" "expected a direct private helper call statement"
@@ -296,7 +299,7 @@ private def directCall (path : String) (tokens : Array Token) (groups : InputGro
     let arg := match arg with
       | .unary op e => if ["edit","move","&"].contains op.text then e else arg
       | _ => arg
-    let some actual := formal? groups arg |
+    let some actual := formal? caller.groups arg |
       failAt path arg.site "S_UNSUPPORTED" "private graph arguments require direct formal places"
     actuals := actuals.push actual
   return (target,actuals)
@@ -354,7 +357,7 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
         callFree path (← lexFrame path text line) names
         continue
       let local_ := hs[from_]!
-      let (target,actuals) ← directCall path sites.tokens local_.groups
+      let (target,actuals) ← directCall path sites.tokens local_
       let some which := byName[Frame.symbolText target]? |
         failAt path sites.targets[0]!.2.toSite "S_UNSUPPORTED" "selected helper used outside the direct call target"
       let h := hs[which]!

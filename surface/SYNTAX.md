@@ -390,6 +390,11 @@ a call or a constructor on the next line. A nested group can wrap too.
     min(limit, x + 1))?
 ```
 
+In an indented call statement, `advance edit dst count ?` means
+`advance(edit dst, count)?`. Each mode applies to one visible place.
+Repeat it for another owner, as in `if try choose move left move right key`.
+Keep a borrow together as `&src`. [Examples with both exits](../core/tests/integration/source_forms/frame_places.py)
+
 In this indented file, the newline ends each statement. Omit the trailing
 semicolon. `fn width` exports the procedure. You can also
 write `pub fn width`. To use braces and semicolons, start the file

@@ -136,7 +136,7 @@ fn probe x:word -> word = independent(x)?
     again(edit n)?
 
 private fn again(edit n)
-  lower(edit n)?
+  lower edit n ?
 
 proc run in val n:word result?:word ok = result err =
   locals value:word

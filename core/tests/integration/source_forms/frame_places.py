@@ -263,7 +263,7 @@ fn pick(n:word) -> size:word
   if !try buffer.init(second,11)
     drop first
     fail
-  if try choose(move first,move second,n)
+  if try choose move first move second n
     size = first.capacity
     drop first
   else
@@ -274,6 +274,23 @@ fn pick(n:word) -> size:word
     source.write_text(source.read_text().replace('take box', 'edit box'))
     rejected = subprocess.run([BIN/'vive', 'check', source], capture_output=True)
     assert rejected.returncode and b"success result 'pair.left.box'" in rejected.stderr
+
+
+def scoped_modes(work):
+    source = work / 'modes.vive'
+    source.write_text("""private fn pair(n:word) -> first second:word = n,n
+private fn advance(edit dst:word, by:word)
+  dst +%= by
+fn sum(n:word) -> word
+  total = 3
+  if n
+    invoke pair n edit right ?
+    guard edit == right
+  advance dst:edit total by:n ?
+  return total
+""")
+    run_cases(source, 'sum', work, [(0, 3), (4, 7)])
+    check_framed(source, 'sum')
 
 
 def input_defaults(work):
@@ -669,6 +686,7 @@ def main():
         shared_inputs(work)
         refusal_groups(work)
         returned_group_members(work)
+        scoped_modes(work)
         input_defaults(work)
         named_families(work)
         imported_split(work)

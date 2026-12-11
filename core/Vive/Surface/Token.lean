@@ -58,6 +58,10 @@ def ColumnName.token (col : ColumnName) (site : Site) : Token :=
 /-- Exclusive end of the authored spelling, in Unicode scalars. -/
 def Token.endColumn (t : Token) := t.column + t.width
 
+/-- An inserted delimiter takes the next token's position. -/
+abbrev Token.insertedBefore (mark next : Token) :=
+  mark.line == next.line && mark.column == next.column
+
 /-- One rewritten word spans its first and last authored spellings. -/
 def Token.widthThrough (t last : Token) := last.endColumn - t.column
 
