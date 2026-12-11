@@ -21,6 +21,15 @@ def resolveTypedOp (p : Program) (d : OperandScope) (words : List String)
       return .set (← d.typed target .word) (.lit size)
   resolveOp p d words
 
+/-- Resolve the operands before assigning physical continuation PCs. -/
+def resolvePrimitive (p : Program) (d : OperandScope) (line : Line) (words : List String) : Result Op :=
+  match line.literalTable with
+  | some table => do
+    let ["table.lookup", index] := words | throw "expected an indexed literal lookup"
+    table.check
+    pure (.lookup (← d.typed index .word) table)
+  | none => resolveTypedOp p d words line.resolvedCall
+
 def resolveLine (p : Program) (d : OperandScope) (labels : Std.HashMap String Nat) (sourceSize pc : Nat) (line : Line)
     (call : Option (Op × Continuation)) : Result Instr := do
   let label := fun s => match labels[s]? with
@@ -36,12 +45,7 @@ def resolveLine (p : Program) (d : OperandScope) (labels : Std.HashMap String Na
   | ["jump", target] => return .jump (← label target)
   | ws =>
     let (words, suffix) := ws.span (fun s => s != "->" && s != "else")
-    let op ← match line.literalTable with
-      | some table => do
-        let ["table.lookup", index] := words | throw "expected an indexed literal lookup"
-        table.check
-        pure (.lookup (← d.typed index .word) table)
-      | none => resolveTypedOp p d words line.resolvedCall
+    let op ← resolvePrimitive p d line words
     (← Continuation.parse suffix).resolve op label next
 
 end Vive.Core.Check

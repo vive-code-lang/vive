@@ -155,21 +155,21 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
     if let some line := lines[i]? then d ← appendLine s input d line
   return ← ValueInputs.expand d
 
+private def control? : List String → Option Statement
+  | ["return","ok"] => some (.halt true)
+  | ["return","err"] => some (.halt false)
+  | ["fault"] => some .fault
+  | ["jump",dest] => some (.jump dest)
+  | ["branch",yes,no] => some (.effect .choice (.branch yes no))
+  | _ => none
+
 private def statement (p : Program) (scope : Check.OperandScope) (line : Core.Line)
     (call : Option (Op × Check.Continuation)) : Result Statement := do
   if let some (op,edge) := call then return .effect op edge
-  match line.words with
-  | ["return","ok"] => return .halt true
-  | ["return","err"] => return .halt false
-  | ["fault"] => return .fault
-  | ["jump",dest] => return .jump dest
-  | ["branch",yes,no] => return .effect .choice (.branch yes no)
-  | row =>
-    let (words,suffix) := row.span (fun s => !["->","else","?"].contains s)
-    let labels := Std.HashMap.ofList [("exit",0)]
-    let .step op .. ← Check.resolveLine p scope labels 1 0 {line with content := .text (words ++ ["->","exit","exit"])} none
-      | throw "expected primitive"
-    return .effect op (← Check.Continuation.parse suffix)
+  let row := line.words
+  if let some direct := control? row then return direct
+  let (words,suffix) := row.span (fun s => !["->","else","?"].contains s)
+  return .effect (← Check.resolvePrimitive p scope line words) (← Check.Continuation.parse suffix)
 
 /-- Interpret the labelled body of a provider using the declared procedures,
     records and methods visible at its binding site. -/
