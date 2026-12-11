@@ -3,6 +3,7 @@ import Vive.Analysis.NameIndex
 import Vive.Core.Check.CallAccess
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Numeric
+import Vive.Surface.Frame.Range
 import Vive.Surface.Frame.Scalar
 
 /-! Infer argument and result types from declared places and the call context. -/

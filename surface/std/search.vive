@@ -25,6 +25,6 @@ pub find(view input:Words,key:Value)->Search => binary_search(input,key);
 pub bounds(view input:Words,key:Value)->Bounds {
   lower:=lower(input,key);
   upper:=upper(input,key);
-  if lower==upper { return Missing(lower,upper); }
+  if lower==upper return Missing(lower,upper);
   return Found(lower,upper);
 }
