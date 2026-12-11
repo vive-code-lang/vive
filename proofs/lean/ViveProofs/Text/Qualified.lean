@@ -31,25 +31,28 @@ theorem unqualified (plain : '.' ∉ s.toList) : qualified s = none := by
   have no := skip_end (Suffix.start s) plain
   change s.revPosOf '.' = s.revPosOfAux '.' 0 at no
   rw [String.revPosOfAux.eq_1,dif_pos rfl] at no
-  simp [qualified,no]
+  simp [qualified,Vive.splitAtLast?,no]
 
-theorem qualified_join (plain : '.' ∉ label.toList) :
-    qualified (q ++ "." ++ label) = some (q,label) := by
-  let s := q ++ "." ++ label
-  have all_ : Suffix s 0 (q.toList ++ '.' :: label.toList) := by
+theorem splitAtLast_join (plain : sep ∉ label.toList) :
+    Vive.splitAtLast? (q ++ String.singleton sep ++ label) sep = some (q,label) := by
+  let s := q ++ String.singleton sep ++ label
+  have all_ : Suffix s 0 (q.toList ++ sep :: label.toList) := by
     simpa [s] using Suffix.start s
-  have dot := all_.advance
-  have last := dot.tail
+  have separator := all_.advance
+  have last := separator.tail
   have found := skip_end last plain
-  rw [back dot,if_pos rfl] at found
-  change qualified s = _
-  unfold qualified
+  rw [back separator,if_pos rfl] at found
+  change Vive.splitAtLast? s sep = _
+  unfold Vive.splitAtLast?
   rw [found]
-  have chars : Suffix s (0 + width q.toList + '.'.utf8Size) (label.toList ++ []) := by simpa using last
+  have chars : Suffix s (0 + width q.toList + sep.utf8Size) (label.toList ++ []) := by simpa using last
   simp only [bind,Option.bind,pure,shift_pos]
   change some (s.extract ⟨0⟩ _,s.extract _ ⟨s.utf8ByteSize⟩) = _
   rw [all_.extract,last.size,chars.extract]
   rfl
+
+theorem qualified_join (plain : '.' ∉ label.toList) :
+    qualified (q ++ "." ++ label) = some (q,label) := splitAtLast_join plain
 
 private theorem suffix_or_plain (s : String) :
     ('.' ∉ s.toList) ∨ ∃ q n, s = q ++ "." ++ n ∧ '.' ∉ n.toList := by
