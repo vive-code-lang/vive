@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Facts
+import Vive.Core.Optimize.Loops.Summary
 import Vive.Core.Optimize.Loops.Selection
-import Vive.Core.Optimize.Loops.Lanes.Separation
-import Vive.Core.Optimize.Loops.Lanes.Render
+import Vive.Core.Optimize.Loops.Report.Recipe
 import Vive.Core.Optimize.Loops.Affine.Projection
 import Vive.Core.ByteLayout
 import Vive.Core.SSA.Print
@@ -24,10 +23,6 @@ private def barrierName : Barrier → String
   | .external => "external" | .allocation => "allocation" | .release => "release"
   | .ownership => "ownership" | .fpEnvironment => "fpEnvironment"
   | .fault => "fault" | .divergence => "divergence"
-
-private def argName (slot : Nat → String) : Arg → String
-  | .reg i => "%" ++ slot i
-  | .lit n => toString n
 
 private def relationName : IR.WordRelation → String
   | .equal => "=" | .different => "!=" | .less => "<"
@@ -94,14 +89,14 @@ private def spanLayout (p : CheckedProc) (s : Span) : Option String :=
 private def spanFields (p : CheckedProc) (slot : Nat → String) (s : Span) := [
   ("pc", encode s.pc), ("location", encode (location p s.pc)), ("access", encode (spanAccess p s)),
   ("layout", encode (spanLayout p s)), ("view", encode (slot s.view)), ("width", encode s.width),
-  ("base", encode (argName slot s.base)), ("scale", encode s.scale),
+  ("base", encode (ssaArgName slot s.base)), ("scale", encode s.scale),
   ("offset", encode s.offset), ("step", encode s.step)]
 
 private def factsJSON {p : CheckedProc} (slot : Nat → String) (facts : Facts p) : JsonOutput.Value :=
   let trip := facts.trip.map fun t => object [
     ("test", encode t.test), ("counter", encode (slot t.counter)), ("step", encode t.step),
     ("phase", encode t.phase), ("comparison", encode (relationName t.relation)),
-    ("limit", encode (argName slot t.limit)), ("kind", encode (tripName t.kind)),
+    ("limit", encode (ssaArgName slot t.limit)), ("kind", encode (tripName t.kind)),
     ("postTest", encode t.postTest), ("body", encode t.body), ("exit", encode t.exit)]
   let recurrences := facts.recurrences.map fun r => object [
     ("value", encode (SSA.valueName slot r.value)), ("step", encode r.step),
@@ -123,17 +118,6 @@ private def indexJSON (i : Affine.Index) :=
 private def dimensionJSON (dim : Affine.Dimension) :=
   object [("counter",encode dim.home), ("limit",operandJSON dim.limit),
     ("maximum",encode dim.maximum), ("dependent",encode (dim.dependent.map indexJSON))]
-
-/-- The chosen profile decides whether a proof may rely on admitted loans. -/
-structure LaneOutput where
-  stores : Lanes.Stores
-  samplePeriod : Option Nat
-  compactionWidth : Option Nat
-  rules : List (Lanes.Span × Lanes.SeparationRule)
-
-def LaneOutput.ofPlan (v : Lanes.Plan p) (admitted : Bool) : List LaneOutput :=
-  v.body.stores.toList.zipIdx.map fun (stores,i) =>
-    ⟨stores, v.samplePeriod?, v.compactionWidth?, v.separationRules admitted i⟩
 
 private def streamFields (slot : Nat → String) (s : Lanes.Span) :=
   let base := s.base.map fun o =>
@@ -165,22 +149,6 @@ private def LaneOutput.json (o : LaneOutput) (slot : Nat → String) :=
      ("separation",encode (o.rules.map fun (s,rule) =>
        object (streamFields slot s ++ [("layout",encode s.layout.spelling)] ++ ruleFields rule)))])
 
-def laneWindow (slot : Nat → String) (s : Lanes.Span) (width := s.layout.bytes)
-    (arg := argName slot) :=
-  s!"{slot s.view}[{s.indexExpr arg (some "lane")}, {width} byte(s)]"
-
-def LaneOutput.guards (o : LaneOutput) (slot : Nat → String) : List String :=
-  let w := o.stores.window
-  o.rules.filterMap fun (src,rule) => do
-    let requirement ← match rule with
-      | .disjointPrefix => some "disjoint byte envelopes across the fitted prefix"
-      | .identicalOrDisjointPrefix => some "identical or disjoint windows across the fitted prefix"
-      | .disjointGroup => some "disjoint byte envelopes per group"
-      | .identicalOrDisjointGroup => some "identical or disjoint windows per group"
-      | .planePrefix cap => some s!"at most {cap} iterations across the fitted prefix"
-      | .disjointViews | .admittedLoans | .sameLane | .forwardOnly | .disjointPlanes _ => none
-    return s!"parallel execution requires {requirement} for {laneWindow slot src src.layout.bytes} and {laneWindow slot w.first w.width}"
-
 private def LaneOutput.evidence (o : LaneOutput) (slot : Nat → String) : List String := Id.run do
   let w := o.stores.window
   let mut lines := []
@@ -200,15 +168,6 @@ private def LaneOutput.evidence (o : LaneOutput) (slot : Nat → String) : List 
     return s!"    {slot src.view} and {slot w.first.view} {evidence}"
   return lines ++ proofs
 
-structure Recipe where
-  label : String
-  guards : Option (List String) := none
-  dimensions : Array Affine.Dimension := #[]
-  preflight : Option (Nat × Array Span) := none
-  tiling : Option Nat := none
-  shuffleTile : Bool := false
-  laneOutputs : List LaneOutput := []
-
 private def spanEdges (p : CheckedProc) (s : Span) :=
   (SSA.successors p.code[s.pc]!).map fun (dst,kind) => Continuation.ofEdge p (.from s.pc kind) dst
 
@@ -225,7 +184,7 @@ private def costJSON (c : Cost) (q : Quote) :=
 
 private def exitJSON (slot : Nat → String) (words : List Nat) (exit : TerminalWords.Exit) :=
   object [("returns",encode exit.ok), ("values",encode ((words.zip exit.words).map fun (i,a) =>
-    object [("home",encode (slot i)),("value",encode (argName slot a))]))]
+    object [("home",encode (slot i)),("value",encode (ssaArgName slot a))]))]
 
 private def regionContract (slot : Nat → String) (o : Offer p stored) : List (String × JsonOutput.Value) := Id.run do
   let replay := fun pc => object [("mode",encode "scalar"),("entry",encode pc)]
@@ -355,7 +314,7 @@ def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts :
     let schedule := if chosen.isEmpty then "original header" else "covered by " ++ pcList chosen
     lines := lines.push s!"  loop ^{r.header} ({location p r.header}), {r.size} sites, latches {pcList r.latches}, {schedule}"
     if let some t := f.trip then
-      lines := lines.push s!"    {tripName t.kind} trip at ^{t.test}, %{slot t.counter} {relationName t.relation} {argName slot t.limit}, step {t.step}"
+      lines := lines.push s!"    {tripName t.kind} trip at ^{t.test}, %{slot t.counter} {relationName t.relation} {ssaArgName slot t.limit}, step {t.step}"
     else lines := lines.push "    trip count unknown"
     let e := f.effects.get
     unless e.footprint == {} do lines := lines.push ("    possible effects " ++ footprintText slot e.footprint)

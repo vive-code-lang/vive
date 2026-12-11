@@ -1,24 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.LaneAccess
 import Vive.Core.Native.LaneSchedule
-import Vive.Core.Optimize.Loops.Report
+import Vive.Core.Optimize.Loops.Report.Recipe
+import Vive.Core.Optimize.Loops.Selection
 import Vive.Core.Optimize.Loops.Affine.Lower
+import Vive.Core.SSA.Print
 
 /-! Describe a native loop offer using the same lane groups and byte-loan facts as the emitter. -/
 namespace Vive.Compiler.LoopReport
 
 open Core Core.Loops
 
-private def argName (slot : Nat → String) : Arg → String
-  | .reg i => slot i
-  | .lit n => toString n
-
 private def recipe (label : String) (guards : List String) : Report.Recipe :=
   {label, guards := some guards}
 
 private def orderedRecipe (p : CheckedProc) (slot : Nat → String) (admitted : Bool)
     (ordered : Ordered.Plan p) : Report.Recipe := Id.run do
-  let arg := argName slot
+  let arg := Report.argName slot
   let fixed := fun (values : List (Nat × UInt64)) => values.map fun (i,n) => s!"{slot i} = {n}"
   let extent := fun (s : Span) =>
     let unit := match (Optimizer.Access.atInstr p.code[s.pc]!).map (·.kind) with
@@ -100,7 +98,7 @@ private def orderedRecipe (p : CheckedProc) (slot : Nat → String) (admitted : 
 private def laneRecipe (slots : Array Slot) (admitted : Bool) (minimum : Nat)
     (v : Lanes.Plan p) : Report.Recipe := Id.run do
   let slot := SSA.slotName slots
-  let arg := argName slot
+  let arg := Report.argName slot
   let window := fun s => Report.laneWindow slot s (arg := arg)
   if let some t := v.bulkTransfer? (v.fieldMove? admitted) then
     return recipe "ordered fitted transfer" [
@@ -183,7 +181,7 @@ private def laneRecipe (slots : Array Slot) (admitted : Bool) (minimum : Nat)
 
 def describe (admitted : Bool) (slots : Array Slot) (o : Offer p stored) : Report.Recipe := Id.run do
   let slot := SSA.slotName slots
-  let arg := argName slot
+  let arg := Report.argName slot
   match o.implementation with
   | .linearFold f =>
     let exit := match f.exit with | .complete pc => s!"finish at ^{pc}" | .replay => "replay final scalar lap"
