@@ -179,4 +179,22 @@ theorem moveWithin_perm {cells moved : Array (Option α)} {first stop dest : Nat
     apply Move.walk_perm
   · contradiction
 
+theorem equalSlices_eq (x y : Subarray α) (eqv : α → α → Bool) :
+    equalSlices x y eqv = (materialize x).isEqv (materialize y) eqv := by
+  have size (s : Subarray α) : (materialize s).size = s.size := by
+    simp [materialize, Subarray.size, Nat.min_eq_left s.stop_le_array_size]
+  have loop (same : x.size = y.size) (n : Nat) (h : n ≤ x.size) :
+      equalSlices.go x y eqv same n h = Array.isEqvAux (materialize x)
+        (materialize y) (by simpa [size]) eqv n (by simpa [size]) := by
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+      rw [equalSlices.go, Array.isEqvAux, ih]
+      simp only [materialize, Array.getElem_extract]
+      rfl
+  unfold equalSlices Array.isEqv
+  by_cases same : x.size = y.size
+  · simp only [dif_pos same, loop, size]
+  · simp [size, same]
+
 end Vive.Core.IndexedBuffer

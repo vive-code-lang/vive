@@ -32,9 +32,9 @@ def equalViewValues (slots : Slots) (mem : Memory) (a b : Nat) : Result Bool := 
       if xs[x.start+i]! != ys[y.start+i]! then return false
     return true
   | _ =>
-    let x := IndexedBuffer.materialize (← readSlice slots a)
-    let y := IndexedBuffer.materialize (← readSlice slots b)
-    return x.isEqv y equalInteger
+    let x ← readSlice slots a
+    let y ← readSlice slots b
+    return IndexedBuffer.equalSlices x y equalInteger
 
 def octetSearchIndex (cells : Array Value) (first stop : Nat) (needle : UInt8) (reverse : Bool) :
     Option Nat :=
