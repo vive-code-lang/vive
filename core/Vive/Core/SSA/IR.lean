@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Values
-import Vive.Core.IR.Declarations
 import Vive.Core.IR.Operands
 import Vive.Core.IR.ControlFlow
 
@@ -122,16 +121,6 @@ def Formal.occupied (f : Formal) : Exit → Bool
   | .success => f.success | .refusal => f.refusal | .preflight => f.input
 
 abbrev Signatures := Std.HashMap String (Array Formal)
-
-def signature (d : Proc) (typeAt : Ty → Ty := id) : Array Formal :=
-  let yes := d.exitNames true
-  let no := d.exitNames false
-  d.args.toArray.map fun arg =>
-    let s := {arg with ty := typeAt arg.ty}
-    ⟨s.live, yes.contains arg.name, no.contains arg.name, s.sharedReferenceInput⟩
-
-def signatures (procs : List Proc) : Signatures :=
-  procs.foldl (fun calls d => calls.insert d.name (signature d)) {}
 
 /-- Checked operations, basic-block entries and the values carried by their edges. -/
 structure Body where
