@@ -149,19 +149,19 @@ def run_command(args, parser, resolved, tools):
             return
         run([resolved, 'build', *dict.fromkeys(map(lake_target, targets or TOOLS))], CORE)
         return
-    if args.command == 'coverage' and args.args[1:2] == ['--recursive']:
-        run([resolved, '--quiet', '--log-level=error', 'build', 'vive'], CORE, stdout=sys.stderr)
-        run([sys.executable, CORE/'tools/proof_inventory.py', args.args[0], *args.args[2:]], Path.cwd())
-        return
-    project_coverage = args.command == 'coverage' and args.args and (
-        Path(args.args[0]).is_dir() or Path(args.args[0]).suffix in ('.toml', '.vpkg'))
-    if project_coverage and len(args.args) < 2:
-        args.args.append('--entries')
-    if args.command in ('edit', 'holes') or project_coverage:
-        run([resolved, '--quiet', '--log-level=error', 'build', 'viveLsp'], CORE, stdout=sys.stderr)
-        command = ([CORE/'.lake/build/bin/viveLsp', '--' + args.command] if args.command != 'edit'
-                   else [sys.executable, '-m', 'surface.tools.batch_edit'])
-        run([*command, *args.args], Path.cwd())
+    if args.command in ('coverage', 'edit', 'holes'):
+        target = 'viveLsp' if args.command == 'holes' else 'viveCoverage'
+        run([resolved, '--quiet', '--log-level=error', 'build', target], CORE, stdout=sys.stderr)
+        binary = CORE/'.lake/build/bin'/target
+        if args.command == 'edit':
+            command = [sys.executable, '-m', 'surface.tools.batch_edit', *args.args]
+        elif args.command == 'holes':
+            command = [binary, '--holes', *args.args]
+        elif args.args[1:2] == ['--recursive']:
+            command = [sys.executable, CORE/'tools/proof_inventory.py', args.args[0], *args.args[2:]]
+        else:
+            command = [binary, *args.args]
+        run(command, Path.cwd())
         return
     if args.command == 'package':
         run([resolved, 'build', 'packageCore'], CORE)
@@ -232,7 +232,7 @@ def run_command(args, parser, resolved, tools):
         run(command, Path.cwd())
         return
     binary = CORE/'.lake/build/bin/vive'
-    if args.command in ('opt', 'inspect', 'coverage'):
+    if args.command in ('opt', 'inspect'):
         run([binary, args.command, *args.args], Path.cwd())
     else:
         flags = [item for name in args.without for item in ('--without', name)]

@@ -1,6 +1,7 @@
 import Vive.Compiler.Reference
 import Vive.Compiler.Opt.Command
-import Vive.Compiler.Coverage.File
+import Vive.Compiler.Inspect
+import Vive.Compiler.Coverage.Command
 import Vive.Core.SSA.Print
 
 open Vive
@@ -18,11 +19,10 @@ def main (args : List String) : IO UInt32 := do
      Compiler.Inspect.usage, Compiler.Coverage.usage, Compiler.LoopReport.usage,
      "vive package (check|build|pack|interface|contract|lock) MANIFEST", Compiler.Opt.usage]
   let cmd :: path :: flags := args | IO.eprintln usage; return 2
-  unless cmd == "run" || (cmd == "ssa" && flags.length == 1) || ((cmd == "check" || cmd == "check-exe") && flags.isEmpty) ||
-      cmd == "coverage" do
+  if cmd == "coverage" then return ← Compiler.Coverage.launch (path :: flags)
+  unless cmd == "run" || (cmd == "ssa" && flags.length == 1) || ((cmd == "check" || cmd == "check-exe") && flags.isEmpty) do
     IO.eprintln usage; return 2
   try
-    if cmd == "coverage" then return ← Compiler.Coverage.file path flags
     let files ← Source.load path
     let program ← IO.ofExcept (Compiler.fromFiles files)
     let result : Frontend.Result String := do

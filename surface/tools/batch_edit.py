@@ -13,7 +13,7 @@ from surface.tools import edit
 from surface.tools.json_wire import encode
 
 
-BINARY = edit.ROOT / 'core/.lake/build/bin/viveLsp'
+BINARY = edit.ROOT / 'core/.lake/build/bin/viveCoverage'
 
 
 class Rejected(edit.EditError):
