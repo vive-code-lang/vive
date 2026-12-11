@@ -291,7 +291,9 @@ def surface_import_snapshot(tmp):
                         'pub apply(x:v.N)->v.N{return v.twice(x);}')
     source.write_text('import calc.vive\nproc enter in val x:word y?:word ok = y err =\n'
                       '  call apply x y ?\n  return ok\nend\n')
-    mapped = dev_probe(source, 'enter', '3', '--line', '3', '--out-dir', tmp)
+    mapped = dev_probe(source, 'enter', '3', '--line', '3', '--out-dir', tmp,
+                       '--runtime', CORE/'runtime', '--assembly')
+    assert Path(mapped['assembly']).stat().st_size
     assert mapped['match'] and mapped['native']['result'] == 6
     assert any(row['instruction'].startswith('call apply ') for row in mapped['mappedInstructions'])
     snapshot = tmp / 'surface.vir'

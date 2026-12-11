@@ -14,6 +14,7 @@ def parse_probe(prog, args, argv):
     parser.add_argument('root', nargs='?', help='procedure name, inferred from a .vir case')
     parser.add_argument('words', nargs='*')
     parser.add_argument('--without', action='append', default=[])
+    parser.add_argument('--runtime', type=Path, metavar='DIR', help='Vive C headers and runtime.c for this probe')
     parser.add_argument('--benchmark', help='also time a named suite workload against C++ and Rust')
     export = parser.add_argument_group('source mapping', 'Each option requests a mapped source export.')
     export.add_argument('--surface', action='store_true', help='retain the lowered Core and source map')
@@ -40,6 +41,8 @@ def core_command(binary, args, source, entry, snapshot, c_file=None):
     command = [binary, 'opt', 'probe', source]
     if entry:
         command.append(entry)
+    if args.runtime:
+        command.extend(['--runtime', args.runtime])
     if args.line is not None:
         command.extend(['--through', 'guards'])
     for name in args.without:
@@ -136,7 +139,8 @@ def surface_probe(root, binary, args, env):
                                     'leftUpper': guard['left']['upper'], 'rightUpper': guard['right']['upper']}
         if args.assembly:
             assembly = directory/'entry.s'
-            run('assembly', [env['CC'], '-std=c11', '-O3', '-I', root/'core/runtime',
+            runtime = args.runtime or root/'core/runtime'
+            run('assembly', [env['CC'], '-std=c11', '-O3', '-pthread', '-I', runtime,
                              '-S', c_file, '-o', assembly])
             report['assembly'] = str(assembly)
         report['stage'] = 'complete'
