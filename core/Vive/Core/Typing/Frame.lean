@@ -2,7 +2,7 @@
 import Vive.Core.Loans.Rebase
 import Vive.Core.Loans.Homes
 import Vive.Core.Typing.Indexed
-import Vive.Core.Typing.Operands
+import Vive.Core.Typing.Origins
 import Vive.Core.Check.Flow.Windows
 import Vive.Core.Check.ChildLoans
 import Vive.Core.Check.PlaceState
@@ -13,23 +13,12 @@ import Vive.Core.ValueInputs
 namespace Vive.Core.Typing
 
 abbrev Frame := Array SlotState
-abbrev Roots := LoanOrigin Nat (Option Nat)
-
--- Build the name list only for a slot with origins and share it across those roots.
-@[macro_inline] def origins (names : List String) (where_ : Nat → Nat) (s : Slot) : Option Roots :=
-  s.origins.map fun o =>
-    let slots := names
-    Id.run (o.mapM (pure ∘ where_ ∘ slots.idxOf) (fun _ => none))
 
 def Env.windowHomes (g : Env) := WindowHomes.ofSlots g.slot g.records
 
-def Env.roots (g : Env) (i : Nat) := origins (g.caller.slots.map (·.name)) id (g.slot i)
-
-def formalRoots (q : Proc) (args : List Nat) (s : Slot) :=
-  origins (q.args.map (·.name)) (fun i => args[i]?.getD args.length) s
-
 def entry (g : Env) : Frame :=
-  g.slots.mapIdx fun i slot => if slot.live then (g.roots i).elim .live .loan else .vacant
+  let names := g.rootReader
+  g.slots.mapIdx fun i slot => if slot.live then (names.val i).elim .live .loan else .vacant
 
 def occupied : SlotState → Bool
   | .live | .child .. | .loan _ | .unresolved => true
@@ -396,7 +385,8 @@ instance : Decidable (Returns g f ok) := by
   generalize g.caller.args.length = arity
   generalize (if ok then g.caller.yes else g.caller.no) = mask
   let live := indexedMembers arity mask
-  rw [← live.property]
+  let names := g.rootReader
+  rw [← live.property,← names.property]
   refine @decideIndexed _ g.slots _ ?_
   intro pair
   dsimp only
