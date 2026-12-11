@@ -20,6 +20,9 @@ Build the exporter from the repository root with the [pinned Core toolchain](../
 
 ## Standalone programs
 
+To build an executable directly, use [`vive build FILE -o PROGRAM`](../../surface/BUILDING.md#build-a-service-with-no-inputs).
+The following steps also give you the C source.
+
 The [service example](../examples/service.vive) sends a command over a channel. The receiver submits a transaction and reconciles it if the acknowledgement is lost. Build an executable with observations enabled, then run the reference interpreter with the same input.
 
 <!-- vive:run -->

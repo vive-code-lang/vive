@@ -3732,6 +3732,11 @@ must remain live, give it a replacement field or open the record itself
 with `move`. See how [`visit_close`](../core/std/owned_hash_set.vive)
 consumes a visit while editing the set inside its cursor.
 
+Inside `with move box`, use `move box.data` to transfer the opened field.
+In `.(move box.data, box.count / scale)`, the owner stays in its slot
+until the division succeeds. If it refuses, the scope restores `box`.
+See [nested moves and refusal](../core/tests/integration/source_forms/opened_moves.vive).
+
 ### Share acquisition and cleanup
 
 A fragment inserts statements into the caller's scope. Use one when

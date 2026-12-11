@@ -67,6 +67,15 @@ class RunCommand(unittest.TestCase):
             subprocess.check_output([ROOT / 'vive', 'request'], text=True, input=json.dumps(request))
             self.assertEqual(json.loads(subprocess.check_output([program]))['rows'][0]['word'], 8)
 
+    def test_closed_main_keeps_its_rows_and_receipts(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            program = Path(cwd) / 'service'
+            subprocess.check_output([ROOT / 'vive', 'build', ROOT / 'core/examples/service.vive', '-o', program])
+            result = json.loads(subprocess.check_output([program, '--lost-ack']))
+            self.assertEqual(result['status'], 'ok')
+            self.assertEqual([row['word'] for row in result['rows']], [713, 713, None])
+            self.assertEqual(result['transaction']['applied'], 1)
+
     def test_malformed_request_does_not_call_main(self):
         for text in ('module zero; pub main() -> Bool { return true; }',
                      'proc main(value?:word) ok = value err =\n  set value 1\n  return ok\nend\n'):
@@ -89,6 +98,8 @@ class RunCommand(unittest.TestCase):
             # Just above the binary32 midpoint. Rounding through binary64 loses the last digit.
             out = json.loads(subprocess.check_output([*run, '1.0000000596046447753906250001', '-0.0']))
             self.assertEqual(out['result'], [0x3f800001, 1 << 63])
+            out = json.loads(subprocess.check_output([*run, '[0e-100, "-0.0"]']))
+            self.assertEqual(out['result'], [0, 1 << 63])
             out = json.loads(subprocess.check_output([*run, 'bits:0xff800001', 'bits:0x7ff123456789abcd']))
             self.assertEqual(out['result'], [0xff800001, 0x7ff123456789abcd])
             for bad in ('bits:4294967296', '-'):
