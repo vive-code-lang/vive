@@ -39,9 +39,10 @@ theorem Chain.prepared (p : Chain s ws 0 ins xs) (ok : shapes ws ins.length) (ou
       exact rel.prepared (by simp [List.getElem?_append_left h,h]) prep project
     · have k : j-ins.length < outs.length := by omega
       have len := p.size
-      rw [output (by omega) (by omega),(prepare_plain prep (ok.plain (by omega))).1]
+      have index : (ins ++ outs)[j]? = some outs[j-ins.length] := by
+        rw [List.getElem?_append_right (by omega),List.getElem?_eq_getElem k]
+      rw [output (by omega) (by omega),prepare_actual prep (ok.plain (by omega)) index]
       have fresh := occupied (out _ (List.getElem_mem k))
-      rw [List.getElem?_toArray,List.getElem?_map,List.getElem?_append_right (by omega),List.getElem?_eq_getElem k]
       exact congrArg some fresh
   exact ⟨kept,by rwa [←exact_]⟩
 

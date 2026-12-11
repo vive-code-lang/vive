@@ -8,12 +8,11 @@ variable {s : Slots} {i j : Nat}
 
 theorem actuals_slot {xs : List Nat} (pos : xs[j]? = some i) (inside : i < s.size) :
     (gatherArgs s xs)[j]? = s[i]? := by
-  rw [Range.gather_actual pos,getElem!_pos s i inside,getElem?_pos s i inside]
+  rw [gatherArgs_slot pos,getElem!_pos s i inside,getElem?_pos s i inside]
 
 theorem entered_slot {xs : List Nat} {q : CheckedProc} (pos : xs[j]? = some i) (inside : i < s.size) :
     (entrySlots q (gatherArgs s xs))[j]? = s[i]? := by
-  rw [entrySlots,Array.getElem?_append_left (by simpa using (List.getElem?_eq_some_iff.mp pos).1)]
-  exact actuals_slot pos inside
+  rw [entrySlots_actual pos,getElem!_pos s i inside,getElem?_pos s i inside]
 
 /-- Complete a call from its original caller frame and the returned formals. -/
 def restored (s : Slots) (xs : List Nat) (out : Slots) := restoreArgs (moveArgs s xs) xs out

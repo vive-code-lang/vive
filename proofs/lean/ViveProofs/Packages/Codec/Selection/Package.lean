@@ -35,7 +35,7 @@ theorem roots (given : Supplies us) (rs : List String) :
   · rfl
   · exact specialize_roots (offered_link given h) rs
 
-theorem selected_traces (prod : Product) :
+theorem selected_traces (prod : NamedGraph) :
     Surface.Traces (selected prod).1 root policy o args m state trace after final ↔
     Surface.Traces prod.1 root policy o args m state trace after final := by
   unfold selected

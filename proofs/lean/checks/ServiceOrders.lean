@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Source.Module
 import Vive.C.RuntimeHeader
 import Vive.Compiler.Service.Worker.Schedules
 import Vive.C.Service.Runtime
@@ -184,7 +185,7 @@ run_cmd
     throwError "mandatory pthread failure did not end the process"
   -- The same refusal violates a goal that excludes fatal exits.
   -- The independent order and its bound still hold.
-  let noExit : Vive.C.Service.Body.Scheduling.Goal :=
+  let noExit : Vive.C.Service.Body.Scheduling.Monitor :=
     {finish := fun s => !Vive.C.Service.Body.Scheduling.Failure.halted s}
   let (shared,history) := Vive.Compiler.Service.Worker.Schedules.inspect (c := c)
     (model := Vive.Compiler.Service.Worker.backend c.unit) ok.toImage (.request noExit id)

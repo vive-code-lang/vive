@@ -208,11 +208,8 @@ theorem At.exchange {inv : Invocation} {current actual returned : Slots} {name :
     (entrySlots callee actual)[j]? = current[slot]? ∧
       Restored inv returned (restoreArgs (moveArgs current inv.args) inv.args returned) slot := by
   obtain ⟨⟨_,_,_,_,hit⟩,_,bound,plain⟩ := h
-  obtain ⟨start,_⟩ := prepare_plain ready plain
-  have inside : j < actual.size := by rw [prepare_size ready]; exact (List.getElem?_eq_some_iff.mp hit).1
   constructor
-  · rw [entrySlots,Array.getElem?_append_left inside,start,List.getElem?_toArray,List.getElem?_map,hit]
-    simp [bound,getElem!_pos current slot bound]
+  · rw [prepare_entry ready plain hit,getElem!_pos current slot bound,getElem?_pos current slot bound]
   · obtain ⟨k,last⟩ := Last.exists_of_mem (List.mem_of_getElem? hit)
     exact ⟨_,last,SlotTransfer.restored_at last bound⟩
 

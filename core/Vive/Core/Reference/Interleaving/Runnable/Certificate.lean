@@ -18,7 +18,7 @@ open Ownership.Arena (pending)
 
 private theorem width : Widths (boot q args mem).1 := by
   refine ⟨?_,.nil⟩
-  simp [boot,Authority.boot,Machine.frame,entrySlots,Scheduler.privateBanks,System.initial]
+  simp [boot,Authority.boot,Machine.frame,entrySlots,Scheduler.rootBanks]
 
 def Progress (p : Checked) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy) (q : CheckedProc)
     (args : Slots) (mem : Memory) (driver : Hosted.Driver σ) (host : σ) (admit : Nat → Scheduler.Activation → Bool) :=

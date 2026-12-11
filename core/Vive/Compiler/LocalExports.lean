@@ -61,10 +61,11 @@ def checkExternalProviders (units : List ExportNames) : Result Unit := do
 
 /-- Several individually admitted roots must also agree on the names and
     provider declarations that share file scope in the host translation unit. -/
-def localHeader (units : List ExportNames) (hostPrototypes : Bool) : Result String := do
+def localHeader (units : List ExportNames) (hostPrototypes : Bool) (reserved : List String := []) : Result String := do
   let symbols := units.map (·.symbol)
   let names := Std.HashSet.ofList symbols
   unless names.size == symbols.length do throw "local export symbols must be distinct"
+  let names := reserved.foldl (·.insert ·) names
   let stems := symbols.map embeddedPrefix
   let ieee := units.any (·.usesIeeeRuntime)
   let providers ← sharedProviders units fun name => do

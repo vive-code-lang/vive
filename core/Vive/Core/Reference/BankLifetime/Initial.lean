@@ -27,23 +27,21 @@ theorem Ready.enter (h : Ready ss) : Ready (entrySlots q ss) := by
 
 abbrev start (base : World) (q : CheckedProc) (args : Slots) (grants : Standard.Local) : Activation :=
   { frame := Machine.frame q args, held := grants
-    banks := (Scheduler.privateBanks base (System.initial args.size).toArray q.decl.locals.length).1 }
+    banks := (Scheduler.privateBanks base (Scheduler.inputBanks args.size) q.decl.locals.length).1 }
 
 theorem width : (start base q args grants).banks.size = args.size + q.decl.locals.length := by
-  simp [start,Scheduler.privateBanks,System.initial]
+  simp [start]
 
 def initialName (cut privateBase i : Nat) := if i < cut then i else privateBase + (i-cut)
 
 theorem initial_name {i : Nat} (at_ : (start base q args grants).banks[i]? = some r) :
     r = Row.empty (initialName args.size base.nextBank i) := by
-  have bound := (Array.getElem?_eq_some_iff.mp at_).1
-  rw [width] at bound
-  simp only [start,Scheduler.privateBanks,System.initial,Array.getElem?_append,List.size_toArray,
-    List.length_map,List.length_range,List.getElem?_toArray,List.getElem?_map] at at_
+  change (Scheduler.privateBanks base (Scheduler.inputBanks args.size) q.decl.locals.length).1[i]? = some r at at_
   by_cases live : i < args.size
-  · simpa [initialName,live] using at_.symm
-  · have room : i - args.size < q.decl.locals.length := by omega
-    simpa [initialName,live,room] using at_.symm
+  · rw [Scheduler.privateBanks_left (by simpa using live)] at at_
+    simpa [initialName,live] using (Scheduler.inputBank at_).2
+  · have outside : (Scheduler.inputBanks args.size).size ≤ i := by simpa using Nat.le_of_not_gt live
+    simpa [initialName,live] using (Scheduler.privateBank outside at_).2
 
 theorem initial_named (size : args.size ≤ base.nextBank) : Named (start base q args grants).banks := by
   intro i j r t left right same

@@ -6,15 +6,6 @@ import Vive.Analysis.ListCounts
 namespace Vive.Core.Range
 open Reference Analysis
 
-/-- A gathered formal reads its corresponding caller slot. -/
-theorem gather_actual [Inhabited α] {s : Array α} {ids : List Nat} {i j : Nat}
-    (actual : ids[j]? = some i) : (gatherArgs s ids)[j]? = some s[i]! := by
-  simp [gatherArgs,actual]
-
-theorem gather_at [Inhabited α] {i j : Nat} (s : Array α) (ids : List Nat) (actual : ids[j]? = some i) :
-    (gatherArgs s ids)[j]! = s[i]! := by
-  simp [gatherArgs,actual]
-
 theorem set_other {s : Slots} (d : Nat) (v : Option Value) :
     ∀ j, j ∉ [d] → (s.set! d v)[j]? = s[j]? := by
   intro j h
@@ -23,13 +14,7 @@ theorem set_other {s : Slots} (d : Nat) (v : Option Value) :
 
 theorem moved_other (slots : Slots) (args : List Nat) (j : Nat) (outside : j ∉ args) :
     (moveArgs slots args)[j]? = slots[j]? := by
-  induction args generalizing slots with
-  | nil => rfl
-  | cons a rest ih =>
-    simp only [List.mem_cons,not_or] at outside
-    change (moveArgs (slots.set! a none) rest)[j]? = slots[j]?
-    rw [ih _ outside.2]
-    simp [Array.set!_eq_setIfInBounds, Ne.symm outside.1]
+  simp [moveArgs_slot,outside]
 
 theorem assigned_other (slots : Array β) (pairs : List (Nat × α)) (value : α → β)
     (outside : ∀ p ∈ pairs, p.1 ≠ j) :
@@ -131,7 +116,7 @@ theorem restore_gathered [Inhabited α] {saved target : Array α} {ids : List Na
     restoreArgs saved ids (gatherArgs target ids) = target := by
   apply restore_eq same outside
   intro i j inside last
-  rw [gather_at target _ last.1,getElem!_pos target i inside,getElem?_pos target i inside]
+  rw [gatherArgs_value target _ last.1,getElem!_pos target i inside,getElem?_pos target i inside]
 
 theorem restore_gather [Inhabited α] (saved : Array α) (ids : List Nat) :
     restoreArgs saved ids (gatherArgs saved ids) = saved :=

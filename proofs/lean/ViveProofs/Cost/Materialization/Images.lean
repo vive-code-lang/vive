@@ -11,22 +11,14 @@ open Vive.Core KeyLower
 open Cost.Specialization (ordinary Discovered)
 open KeyRequests (Receipt)
 
-private theorem assigned (all : List ProcInstance) (f : Nat → ProcInstance → String) :
-    (all.mapIdx fun i x => (x,f i x)).map Prod.fst = all := by
-  apply List.ext_getElem <;> simp
-
 /-- All cloning failures have been excluded by source admission and
     closed instance selection. The remaining diagnostic is exactly
     the result of generating the requested structural workers. -/
 theorem build_error (ok : check src = .ok p) (found : p.instancesFrom roots = .ok all) :
     ConcreteImage.build p entry all ks = .error msg ↔
       Keys.generate p.records ks (keySymbol entry) (helperSymbol entry) = .error msg := by
-  let symbol := fun (i : Nat) => freshPrefix entry ++ "proc_" ++ toString i
-  let name := fun i x => if x == ProcInstance.mk entry [] then entry else symbol i
-  let ns := all.mapIdx fun j i => (i,name j i)
-  obtain ⟨ps,copied⟩ := copies ok found (named:=ns) (assigned all name)
-    (name:=symbol) (key:=keySymbol entry)
-  simp only [ns,name,symbol] at copied
+  obtain ⟨ps,copied⟩ := copies ok found (named:=workerNames entry all) workerNames_instances
+    (name:=instanceSymbol entry) (key:=keySymbol entry)
   simp only [ConcreteImage.build,copied,bind,Except.bind]
   cases Keys.generate p.records ks (keySymbol entry) (helperSymbol entry) <;> simp [pure,Except.pure]
 

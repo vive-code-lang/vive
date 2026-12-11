@@ -34,7 +34,7 @@ private theorem start (supported : Supports p q) (found : p.findProc? name = som
   have arity := input.arity
   have body := supported.2.body found
   refine ⟨supported.2,.live ⟨body,?_,body.2.2.1,.root (Nat.zero_le _)⟩,?_,typed⟩
-  · simp [boot,Scheduler.boot,Scheduler.privateBanks,System.initial,Machine.frame,Proc.slots,arity]
+  · simp [boot,Scheduler.boot,Scheduler.rootBanks,Machine.frame,Proc.slots,arity]
   · apply Table.Flow.pad.valid
     exact initial body input (arity ▸ supported.1)
 

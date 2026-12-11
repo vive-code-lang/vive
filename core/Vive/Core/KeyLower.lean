@@ -8,6 +8,10 @@ namespace Vive.Core
 
 open KeyLower (concreteInstances)
 
+/-- A selected graph and its source instances paired with concrete symbols
+    in discovery order. A reused graph keeps its source names and has no pairs. -/
+abbrev NamedGraph := Checked × List (ProcInstance × String)
+
 /-- Keep the workers reached after deriving key operations. Restore the
     lexical visibility of their source declarations. -/
 def KeyLower.ConcreteImage.prune (image : KeyLower.ConcreteImage) (checked : Checked)
@@ -22,7 +26,7 @@ def KeyLower.ConcreteImage.prune (image : KeyLower.ConcreteImage) (checked : Che
 
 def KeyLower.lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
     (keepConcrete : Bool) (otherRoots : List String := []) (lookup : SourceLookup p := .indexed p) :
-    Result (Checked × List (ProcInstance × String)) := do
+    Result NamedGraph := do
   let requests ← KeyLower.requests p all lookup
   if keepConcrete && p.methods.isEmpty && requests.isEmpty && all.all (·.types.isEmpty) then return (p, [])
   let image ← KeyLower.ConcreteImage.build p entry all requests lookup
@@ -54,20 +58,20 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
 /-- Reuse every selected source body or specialize and check the whole link. -/
 def KeyLower.selectInstances (p : Checked) (lookup : SourceLookup p)
     (reuse : CheckedProc → Bool) (all : List ProcInstance) (entry : String) (others : List String := []) :
-    Result (Checked × List (ProcInstance × String)) := do
+    Result NamedGraph := do
   if let some graph ← sourceGraphWith p lookup.val reuse all then return (graph,[])
   lowerInstances p entry all false others lookup
 
 /-- Check the source once. A closed graph of ordinary concrete procedures
     keeps its lexical identities, checked slots, PCs and unwind lists when
     every instruction survives specialization. Discovery orders its workers. -/
-def Checked.reachableNamed (p : Checked) (entry : String) : Result (Checked × List (ProcInstance × String)) := do
+def Checked.reachableNamed (p : Checked) (entry : String) : Result NamedGraph := do
   let reader := p.instanceReader
   let all ← KeyLower.discover reader.procedure reader.instancesFrom entry
   KeyLower.selectInstances p ⟨reader.procedure,rfl⟩ (KeyLower.reusableBody p) all entry
 
 structure RootReader where
-  select : String → Result (Checked × List (ProcInstance × String))
+  select : String → Result NamedGraph
 
 structure RootReader.Body where
   proc : CheckedProc
@@ -95,10 +99,10 @@ def Checked.rootReader (p : Checked) : RootReader :=
     let all ← KeyLower.discover pick.val visit entry
     KeyLower.selectInstances p pick reuse all entry⟩
 
-def Checked.prepareRoots (p : Checked) : String → Result (Checked × List (ProcInstance × String)) := p.rootReader.select
+def Checked.prepareRoots (p : Checked) : String → Result NamedGraph := p.rootReader.select
 
 /-- All native roots in a link share one concrete instantiation and method resolution. -/
-def Checked.specializeRoots (p : Checked) (roots : List String) : Result (Checked × List (ProcInstance × String)) := do
+def Checked.specializeRoots (p : Checked) (roots : List String) : Result NamedGraph := do
   let entry :: rest := roots | return ({p with procs := []},[])
   let reader := p.instanceReader
   for name in roots do

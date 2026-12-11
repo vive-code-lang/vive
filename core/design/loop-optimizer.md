@@ -46,6 +46,11 @@ establish that an index fits a view on one exit. The
 [return bounds certificate](../Vive/Core/Optimize/ReturnBounds/Certificate.lean)
 tracks that relation through later instructions in the caller.
 
+[Natural loop discovery](../Vive/ControlFlow/Loops.lean) scans edges
+that point backward in reverse postorder. A target that dominates the
+source is a loop header. Subtree sizes give each dominator a contiguous
+interval, so one containment test decides whether an edge is a backedge.
+
 Each natural loop and its children occupy a contiguous interval of
 instruction ranks, even if the source places a body before its header.
 All regions of the worker share one array mapping instructions to ranks.
@@ -57,6 +62,11 @@ to find memory accesses and comparisons already resolved in the worker.
 The [binary search](../Vive/Analysis/PartitionPoint.lean) finds the first
 rank at or beyond each endpoint. Reports still show original instruction
 numbers.
+
+When following an entry condition back through a join, the planner
+[looks up](../Vive/Core/SSA/Arguments.lean) just the parameters used
+by the condition. Each lookup equals the corresponding entry in
+the simultaneous transfer.
 
 Loop facts, entry checks and schedule validation share a slot array
 for each worker. Lane and affine candidates also use it during selection.

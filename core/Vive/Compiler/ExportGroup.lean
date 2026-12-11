@@ -68,11 +68,11 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
 /-- Retain just the interface after a translation unit reaches its provisional file. -/
 structure ExportNames where
   symbol : String
-  providers : List (String × Core.Native.Provider) := []
-  frameRuntime : Bool := false
-  usesIeeeRuntime : Bool := false
+  providers : List (String × Core.Native.Provider)
+  frameRuntime : Bool
+  usesIeeeRuntime : Bool
   metadata : Option Lean.Json := none
-  providerObjects : List String := []
+  providerObjects : List String
 
 def ExportNames.ofExport (u : C.Export) : ExportNames where
   symbol := u.symbol

@@ -1,11 +1,67 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Callback.Workers.Code
+import Vive.C.Callback.Signature
+import Vive.C.Callback.Workers.Storage
+import Vive.C.Scalar.Worker.Parser
+import Vive.C.TranslationUnit
 
 /-! Reparse complete C definitions. Local declarations allocate independent objects, and pointer uses resolve to their referents. A drop call is a no-op only when the supplied unit contains its matching empty function. All three signed exits must use the status returned by that call. -/
 namespace Vive.C.Callback.Workers
 
 open Scalar (Tokens)
 namespace Parser
+
+def read (vars : Frame) (p : Scalar.Place) : Option Term := do
+  if let .field base "len" := p then
+    let view ← object vars base
+    guard (view.shape == .bytes)
+    return .length view.start
+  let src ← object vars p
+  guard (src.shape == .word)
+  return .cell src.start
+
+def term (vars : Frame) : Scalar.Expr → Option Term
+  | .literal ty (.ofNat n) => do
+    guard (ty == .u64 && n < 2^64)
+    return .word n.toUInt64
+  | .load (.outer p) => read vars p
+  | .binary .add a b => do return .plus (← term vars a) (←term vars b)
+  | .binary .mul a b => do return .times (← term vars a) (←term vars b)
+  | _ => none
+
+def assignment (vars : Frame) (action : Scalar.Action) : Option Assignment := do
+  let .assign (.outer dst) rhs := action | none
+  let out ← object vars dst
+  guard out.mutable_
+  if out.shape == .unused && rhs == .literal .int 0 then return (out.start,.word 0)
+  if let .record alias 1 := out.shape then
+    let .load (.outer address) := rhs | none
+    let src ← object vars address
+    guard (src.shape == .record alias 1)
+    return (out.start,.cell src.start)
+  guard (out.shape == .word)
+  return (out.start,←term vars rhs)
+
+def copies (dst src : Nat) (shape : Shape) := (List.range shape.width).map fun i => (dst+i,Term.cell (src+i))
+
+private def assignments (vars : Frame) (action : Scalar.Action) : Option (List Assignment) := do
+  if let some single := assignment vars action then return [single]
+  let .assign (.outer p) (.load (.outer q)) := action | none
+  let dst ← object vars p
+  let src ← object vars q
+  guard (dst.mutable_ && dst.shape == src.shape && (dst.shape matches .buffer | .aggregate .. | .whole ..))
+  return copies dst.start src.start dst.shape
+
+def fragment (vars : Frame) (f : Scalar.Fragment) : Option Block := do
+  guard f.declarations.isEmpty
+  if let [.branch (.binary op a b) yes] := f.body then
+    let p ← match op with | .lt => some Predicate.lt | .le => some Predicate.le | .eq => some Predicate.eq | _ => none
+    return .branch p (←term vars a) (←term vars b) yes f.next
+  return .set (← f.body.mapM (assignments vars)).flatten f.next
+
+def call (vars : Frame) (s : Scalar.Invocation) (fault : Option String) : Option Block := do
+  let slots ← s.args.mapM (actual vars)
+  guard (separate slots)
+  return .call ⟨⟨s.symbol,slots,s.yes,s.no⟩,fault,none⟩
 
 private def locals : Tokens → List Formal × Tokens
   | .name ty :: .name id :: .symbol ";" :: tail =>
@@ -111,12 +167,7 @@ def parse (l : Layout) (text : String) : Option Code := do
 
 end Parser
 
-abbrev Program := List Code
-
 def program (u : TranslationUnit) := u.definitions.filterMap (Parser.parse (layout u.declarations))
-
-def find (p : Program) (name : String) := p.find? (·.syntax_.name == name)
-def budget (p : Program) := (p.map (·.syntax_.blocks.length)).sum
 
 theorem definition {u : TranslationUnit} (h : find (program u) id_ = some w) :
     ∃ text ∈ u.definitions, Parser.parse (layout u.declarations) text = some w := by

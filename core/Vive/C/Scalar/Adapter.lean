@@ -28,17 +28,23 @@ structure Adapter where
 
 namespace Parser
 
-private def preflight (scope : Scope) : Nat → Tokens → List Expr × Tokens
-  | k+1, ts@(.name "if" :: .symbol "(" :: rest) =>
-    match expression scope rest with
-    | some (test, .symbol ")" :: .name "return" :: .name "false" :: .symbol ";" :: tail) =>
-      let (checks, tail) := preflight scope k tail
-      (test :: checks, tail)
-    | _ => ([], ts)
-  | _, ts => ([], ts)
+def falseReturn (ts : Tokens) : Option Tokens := ts.dropPrefix? [.name "return",.name "false",.symbol ";"]
+
+/-- Stop at the first statement that is not a refusal of this kind. -/
+def refusals (condition : TokenReader α) := TokenReader.many fun ts => do
+  let .name "if" :: .symbol "(" :: ts := ts | none
+  let (test,.symbol ")" :: ts) ← condition ts | none
+  return (test,← falseReturn ts)
 
 /-- Read the initial sequence of scalar guards returning false on rejection. -/
-def checks (scope : Scope) (ts : Tokens) := preflight scope ts.length ts
+def checks (scope : Scope) := refusals (expression scope)
+
+/-- Check the ordered copies out of staged locals and the final success return. -/
+def stores : List (Variable × Variable) → Tokens → Bool
+  | [], [.name "return",.name "true",.symbol ";",.symbol "}"] => true
+  | (out,tmp) :: rows, .symbol "*" :: .name ptr :: .symbol "=" :: .name src :: .symbol ";" :: rest =>
+    ptr == out.name && src == tmp.name && stores rows rest
+  | _,_ => false
 
 /-- Match each input to its worker argument, followed by the result arguments. -/
 def arguments : List Variable → Tokens → Option (List Variable × Tokens)
@@ -61,21 +67,27 @@ def adapterStart (text : String) : Option (String × List Variable × Tokens) :=
   let (name, params, .symbol "{" :: rest) ← boolSignature .ordinary tokens | none
   return (name, params, rest)
 
+/-- A wrapper stages its results in locals and tests the worker's status. -/
+def stagedCall : TokenReader (List Variable) := fun ts => do
+  let (slots,.name "if" :: .symbol "(" :: rest) := localDecls ts | none
+  return (slots,rest)
+
+private def singleResult : TokenReader (Variable × String) := fun ts => do
+  let ([slot],.symbol "!" :: .name target :: .symbol "(" :: rest) ← stagedCall ts | none
+  return ((slot,target),rest)
+
 /-- Resolve the positional inputs, staged result and output pointer. -/
 def adapterBody (name : String) (params : List Variable) (rest : Tokens) : Option Adapter := do
   let out :: rev := params.reverse | none
   let inputs := rev.reverse
   let (checks, rest) := checks {names := inputs.map Variable.name} rest
-  let ([slot], .name "if" :: .symbol "(" :: .symbol "!" :: .name target :: .symbol "(" :: rest) :=
-    localDecls rest | none
+  let ((slot,target),rest) ← singleResult rest
   guard (out.pointer && slot.ty == out.ty && Lexer.identifier target && name != target)
   guard ((target :: slot.name :: params.map Variable.name).Nodup)
   let (passed, rest) ← arguments inputs rest
-  let .symbol "&" :: .name tmp :: .symbol ")" :: .symbol ")" ::
-    .name "return" :: .name "false" :: .symbol ";" :: rest := rest | none
-  let [.symbol "*", .name dest, .symbol "=", .name src, .symbol ";",
-    .name "return", .name "true", .symbol ";", .symbol "}"] := rest | none
-  guard (tmp == slot.name && src == tmp && dest == out.name)
+  let .symbol "&" :: .name tmp :: .symbol ")" :: .symbol ")" :: rest := rest | none
+  guard (tmp == slot.name)
+  guard (stores [(out,slot)] (← falseReturn rest))
   return ⟨name, passed, out.ty, checks, target⟩
 
 /-- Read the complete function, including each refusal and both uses of

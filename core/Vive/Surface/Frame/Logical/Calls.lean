@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Logical.Rows
+import Vive.Surface.Frame.Operands.Words
 
 /-! Delimit whitespace-separated names and operands of a logical statement before
     expanding static rows. Selectors, windows and generic arguments
@@ -109,7 +110,7 @@ def recordUpdate (ts : Array Token) (start limit : Nat) : Bool := Id.run do
   return false
 
 def reservedHead (ts : Array Token) (start limit : Nat) :=
-  reserved.contains ts[start]!.text || recordUpdate ts start limit ||
+  reserved.contains ts[start]!.text || (viewInitializer? ts start).isSome || recordUpdate ts start limit ||
     (ts[start]!.text == "edit" && placeName ts[start+1]!.text && (ts.extract start limit).any (·.text == "as"))
 
 def first? (ts : Array Token) (start limit : Nat) : Option Nat := do
@@ -150,6 +151,7 @@ def namePart (ts : Array Token) (i : Nat) :=
 /-- Keep the original statement when its first name is a keyword. -/
 def destinationEnd? (ts : Array Token) (start limit : Nat) : Option Nat := do
   guard (symbol ts start && !reserved.contains ts[start]!.text)
+  guard (!(viewInitializer? ts start).isSome)
   let stop := through limit (namePart ts) start
   guard (start+1 < stop && stop < limit && ["=",":="].contains ts[stop]!.text)
   return stop
