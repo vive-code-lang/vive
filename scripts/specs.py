@@ -214,7 +214,7 @@ def check(*, readers_only=False, write=False):
         check_evidence(manifest, grammar)
     syntax = {}
     for example in sorted((ROOT / 'surface/spec/examples').glob('*.vive')):
-        syntax[example.name] = grammar.accepts(example.read_text())
+        syntax[example.name] = grammar.check_example(example.read_text(), example.relative_to(ROOT))
     for bad in ['module broken', 'module broken; pub f() { value = ; }', 'module broken; pub f() { return "\\q"; }']:
         try:
             grammar.accepts(bad)
@@ -235,9 +235,10 @@ def check(*, readers_only=False, write=False):
         page = Page(rendered[layer])
         pages[base / 'SPEC.html'] = page
         assert all(count <= 1 for count in page.ids.values()), f'{layer}: duplicate HTML IDs'
-        for source in re.findall(r'```vive\n([\s\S]*?)\n```', expected):
-            if source.startswith('module '):
-                grammar.accepts(source)
+        for match in re.finditer(r'```vive\n([\s\S]*?)\n```', expected):
+            if match[1].startswith('module '):
+                line = 1 + expected.count('\n', 0, match.start(1))
+                grammar.check_example(match[1], f'{layer}/spec/SPEC.md', line)
         assert '/home/' not in expected and '.local/' not in expected, 'private machine context in public spec'
     check_html_links(ROOT, pages)
     resources = edition.markdown['surface']
@@ -245,7 +246,7 @@ def check(*, readers_only=False, write=False):
     for fixture in manifest['fixtures']:
         assert (ROOT / fixture['path']).is_file(), fixture['id']
         if fixture.get('grammar'):
-            grammar.accepts((ROOT / fixture['path']).read_text())
+            grammar.check_example((ROOT / fixture['path']).read_text(), fixture['path'])
         if fixture['profile'] == 'owning-rust-host':
             assert (ROOT / fixture['api']).is_file(), fixture['id']
         assert fixture['kind'] in ('positive', 'negative'), fixture['id']
