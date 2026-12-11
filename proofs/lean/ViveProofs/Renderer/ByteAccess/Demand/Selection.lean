@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLayout.Bounds
 import Vive.Core.Optimize.BitDemand.Masks
 import ViveProofs.Renderer.ByteAccess.Demand.Octets
-import ViveProofs.Renderer.ByteIO.Layout
 
 /-! Every narrower read selected by the producer covers all
     nonzero significance lanes of its demanded mask. -/
@@ -42,15 +42,15 @@ theorem full (l : ByteLayout) (mask : UInt64) : Window l mask (.full l) 0 := by
   exact ⟨rfl,by simp [Footprint.full],.inr rfl,rfl,by simp [Footprint.full],fun h _ => by simpa [Footprint.full] using h⟩
 
 theorem Window.width (chosen : Window l mask f low) : low < 8 := by
-  have := ByteIO.width l
-  have := ByteIO.width f.layout
+  have := ByteLayout.width l
+  have := ByteLayout.width f.layout
   have := chosen.range
   omega
 
 theorem Window.single (chosen : Window l mask f low) (one : l = .u8) : f = .full .u8 := by
   subst l
   obtain ⟨logical,extent,_,shift,at_,_⟩ := chosen
-  have positive := (ByteIO.width f.layout).1
+  have positive := (ByteLayout.width f.layout).1
   change low+f.layout.bytes ≤ 1 at extent
   have small : low = 0 := by omega
   have unit : f.layout = .u8 := by

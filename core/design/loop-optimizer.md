@@ -242,6 +242,10 @@ one-, two- or four-byte load must cover the whole interval and fit
 inside the original read. The
 [read plan](../Vive/Core/Optimize/BitDemand/Plan.lean) gives the renderer
 the original layout, physical layout, byte offset and result shift.
+The [selection proof](../../proofs/lean/ViveProofs/Renderer/ByteAccess/Demand/Selection.lean)
+checks coverage and byte order using word arithmetic. The
+[load proof](../../proofs/lean/ViveProofs/Renderer/ByteAccess/Demand.lean)
+applies those facts to a backed byte view.
 
 For `x & 255`, the planner uses the literal's zero bits to restrict the
 mask on `x`. It can skip looking up `x` to refine the mask on the
