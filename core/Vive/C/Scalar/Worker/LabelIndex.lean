@@ -9,7 +9,12 @@ structure LabelIndex (w : Worker B V) where
   get : String → Option B
   exact : get = w.fetch
 
+/-- A short list is cheaper to scan than to hash. Inspect one position
+    so selecting the lookup method never counts a long input. -/
+def LabelIndex.short (labels : List α) := (labels[8]?).isNone
+
 def labelIndex (w : Worker B V) : LabelIndex w :=
+  if LabelIndex.short w.blocks then ⟨w.fetch,rfl⟩ else
   let rows := Analysis.NameIndex.first Prod.fst w.blocks
   ⟨fun label => (rows.get label).map Prod.snd, by
     funext label

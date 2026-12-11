@@ -4,7 +4,8 @@ import Vive.Core.Native.ScalarC.Tables
 import Vive.Core.Native.ScalarC.Division
 import Vive.Core.Instantiation.Callees
 import Vive.Core.Native.ScalarC.Boolean
-import Vive.C.Scalar.Worker.Body
+import Vive.C.Scalar.Worker.LabelIndex
+import Std.Data.HashSet.Lemmas
 
 /-!
 # Translation validation for a scalar C worker
@@ -46,7 +47,8 @@ inductive Rule (proc : CheckedProc) (site : Nat) (w : Worker) (pcs : List Nat) :
   | table (found : binding w i = some v) (typed : v.ty = .u64) (size : t.words.size < 2^64)
       (ok : yes ∈ pcs) (err : no ∈ pcs) : Rule proc site w pcs (.step (.lookup i t) yes no) (.transfer (lookup v t yes no stored))
 
-private def checkCopy (w : Worker) (pcs : List Nat) (op : Copy i src dst move) (b : Block) (yes no : Nat) :
+private def checkCopy (w : Worker) (pcs : List Nat) [DecidablePred (· ∈ pcs)]
+    (op : Copy i src dst move) (b : Block) (yes no : Nat) :
     Option (PLift (Rule proc site w pcs (.step i yes no) b)) :=
   match left : binding w src, right : binding w dst with
   | some x,some y =>
@@ -55,7 +57,8 @@ private def checkCopy (w : Worker) (pcs : List Nat) (op : Copy i src dst move) (
     else none
   | _,_ => none
 
-def checkRule (plan : Bounds proc) (site : Nat) (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PLift (Rule proc site w pcs i b)) :=
+def checkRule (plan : Bounds proc) (site : Nat) (w : Worker) (pcs : List Nat) [DecidablePred (· ∈ pcs)]
+    (i : Instr) (b : Block) : Option (PLift (Rule proc site w pcs i b)) :=
   match i,b with
   | .step (.divmod q r x y) yes no,b =>
     if h : Division.Certifies plan site w pcs q r x y yes no b then some ⟨.division h⟩ else none
@@ -98,10 +101,25 @@ def checkRule (plan : Bounds proc) (site : Nat) (w : Worker) (pcs : List Nat) (i
 abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :=
   ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule q pc w pcs i b
 
-private def checkPoint (plan : Bounds q) (w : Worker) (pcs : List Nat) (pc : Nat) :
+/-- The block and successor lookups in one pass share their indexes.
+    The proof for each successor still refers to the original PC list. -/
+structure Targets (w : Worker B V) (pcs : List Nat) where
+  blocks : w.LabelIndex
+  present : DecidablePred (· ∈ pcs)
+
+def Targets.prepare {w : Worker B V} (blocks : w.LabelIndex) (pcs : List Nat) : Targets w pcs :=
+  if Worker.LabelIndex.short pcs then
+    ⟨blocks,fun pc => decidable_of_iff (pcs.contains pc = true) List.contains_iff_mem⟩
+  else
+    let seen := Std.HashSet.ofList pcs
+    ⟨blocks,fun pc => decidable_of_iff (seen.contains pc = true) (by
+      simp only [seen, Std.HashSet.contains_ofList, List.contains_iff_mem])⟩
+
+private def checkPoint (plan : Bounds q) {w : Worker} (targets : Targets w pcs) (pc : Nat) :
     Option (PLift (Point q w pcs pc)) :=
-  match a : q.code[pc]?, b : w.fetch (C.label pc) with
-  | some i,some f => (checkRule plan pc w pcs i f).map fun r => ⟨i,f,a,b,r.down⟩
+  letI := targets.present
+  match a : q.code[pc]?, targets.blocks.read (C.label pc) with
+  | some i,some ⟨f,b⟩ => (checkRule plan pc w pcs i f).map fun r => ⟨i,f,a,b,r.down⟩
   | _,_ => none
 
 structure Certificate (q : CheckedProc) (w : Worker) where
@@ -111,15 +129,17 @@ structure Certificate (q : CheckedProc) (w : Worker) where
   starts : 0 ∈ pcs
   sites : ∀ pc ∈ pcs, Point q w pcs pc
 
-def positions (q : CheckedProc) (w : Worker) :=
+def positions (q : CheckedProc) (w : Worker) (labels : w.LabelIndex := w.labelIndex) :=
   let live := q.reachableMask.toOption
-  (List.range q.code.size).filter fun pc => (live.all (·[pc]!)) && (w.fetch (C.label pc)).isSome
+  (List.range q.code.size).filter fun pc => (live.all (·[pc]!)) && (labels.get (C.label pc)).isSome
 
 def certify (q : CheckedProc) (w : Worker) : Result (Certificate q w) := do
-  let pcs := positions q w
+  let labels := w.labelIndex
+  let pcs := positions q w labels
   if h : Signature q w ∧ w.entry = C.label 0 ∧ 0 ∈ pcs then
     let plan := bounds q
-    let sites ← Certification.all (fun pc => match checkPoint plan w pcs pc with
+    let targets := Targets.prepare labels pcs
+    let sites ← Certification.all (fun pc => match checkPoint plan targets pc with
       | some pair => .ok pair
       | none => .error s!"PC {pc}: unproved C block or successor") pcs
     return ⟨h.1,pcs,h.2.1,h.2.2,sites.down⟩

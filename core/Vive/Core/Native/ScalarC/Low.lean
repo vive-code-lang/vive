@@ -57,7 +57,8 @@ private def expression (plan : StoredWord.Plan q) (pc : Nat) (mask : Mask) (w : 
     else none
 
 private def check (plan : StoredWord.Plan q) (pc : Nat) (mask : Mask) (w : Worker)
-    (pcs : List Nat) (i : Instr) (b : Block) : Option (PLift (Rule q pc mask w pcs i b)) :=
+    (pcs : List Nat) [DecidablePred (· ∈ pcs)]
+    (i : Instr) (b : Block) : Option (PLift (Rule q pc mask w pcs i b)) :=
   match i with
   | .ret ok => if same : Block.ret ok = b then some ⟨same ▸ Rule.ret⟩ else none
   | .jump j => if h : j ∈ pcs ∧ Workers.jump j = b then some ⟨h.2 ▸ Rule.jump h.1⟩ else none
@@ -83,10 +84,11 @@ private def check (plan : StoredWord.Plan q) (pc : Nat) (mask : Mask) (w : Worke
 abbrev Point (q : CheckedProc) (mask : Mask) (w : Worker) (pcs : List Nat) (pc : Nat) :=
   ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule q pc mask w pcs i b
 
-private def checkPoint (plan : StoredWord.Plan q) (mask : Mask) (w : Worker) (pcs : List Nat) (pc : Nat) :
+private def checkPoint (plan : StoredWord.Plan q) (mask : Mask) {w : Worker} (targets : Workers.Targets w pcs) (pc : Nat) :
     Result (PLift (Point q mask w pcs pc)) :=
-  match a : q.code[pc]?, b : w.fetch (C.label pc) with
-  | some i,some body =>
+  letI := targets.present
+  match a : q.code[pc]?, targets.blocks.read (C.label pc) with
+  | some i,some ⟨body,b⟩ =>
     match check plan pc mask w pcs i body with
     | some ok => .ok ⟨i,body,a,b,ok.down⟩
     | none => .error s!"PC {pc}: unproved C block over projected words"
@@ -111,7 +113,8 @@ def certifyAt (q : CheckedProc) (w : Worker) (pcs : List Nat) : Result {c : Cert
     let mask := WordDemand.localMask q (wideSlots q w)
     if ok : (List.range q.code.size).all (fun pc => WordDemand.valid mask plan pc q.code[pc]!) then
       let need : WordDemand.Certificate q plan := ⟨mask,⟨_,rfl⟩,ok⟩
-      let points ← Certification.all (checkPoint plan need.mask w pcs) pcs
+      let targets := Workers.Targets.prepare w.labelIndex pcs
+      let points ← Certification.all (checkPoint plan need.mask targets) pcs
       return ⟨⟨plan,need,rfl,h.1,pcs,h.2.1,h.2.2,points.down⟩,rfl⟩
     throw "cannot justify discarded high bits at every read"
   throw "unsupported C slot layout or entry label"
