@@ -756,8 +756,9 @@ body. For example, `fn next n:word -> word => n +% 1` wraps at the
 largest word. A named signature such as `fn next: Step` uses `=`.
 
 An indented function with one anonymous result can end with a value
-at the same indentation as its first statement. A word expression
-such as `clz(x)` or `lane.add(a,b,8)` supplies that result directly.
+at the same indentation as its first statement. Word examples include
+`clz(x)`, `lane.add(a,b,8)` and `maskof(Signal, Retry)`. For an `f32`
+or `f64` result, you can write `sqrt(x)` or `static(sqrt(4))`.
 Typed constructors and calls returning one value work here, including
 `lookup(key)?`, `key.lookup()?` and `lookup(..)?`. The anonymous result
 exists only on success. If the callee also produces a partial value on

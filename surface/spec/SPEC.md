@@ -221,10 +221,12 @@ The callee has made no edits and its fresh result slots are vacant.
 If the callee enters and then refuses, it can leave declared partial
 results. A named destination can receive one. An unnamed result must
 permit forgetting, and its slot is vacant when the refusal handler runs.
-A bare `..` can forward inputs to this call. A typed constructor such as
-`Row(a,b)` and a numeric expression such as `min(a,b)` supply values
-here too. Invocation policies, explicit outcome edges, and calls that
-supply complete frame destinations select ordinary statements.
+A bare `..` can forward inputs to this call. Typed constructors such as
+`Row(a,b)`, numeric operations such as `min(a,b)` and `fma(a,b,c)`,
+code masks and floating `static(...)` expressions can supply the
+result under the same rules as a written `return`. Invocation policies,
+explicit outcome edges and calls with complete frame destinations select
+ordinary statements.
 A conditional success can use a return rule. Other explicit exits use
 `return` or `fail`. Evaluation, refusal and cleanup follow the ordinary
 exit rules. [Located tail result](../../proofs/lean/ViveProofs/Parser/Layout/Terminal.lean) · [Executable cases](../../core/tests/integration/source_forms/logical_calls/results.py)
