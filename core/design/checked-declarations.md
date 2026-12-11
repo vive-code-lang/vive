@@ -202,7 +202,10 @@ whether the selected edits preserve the checked program.
 Use `./dev coverage` to build and run the proof reader for the current checkout.
 If you call `core/.lake/build/bin/vive coverage` directly, build both tools with
 `./dev build vive viveCoverage` after changing the compiler. The separate reader
-keeps proof dependencies out of routine `vive` builds.
+keeps proof dependencies out of routine compiler and language server builds.
+It also runs project queries and checks proposed batch edits. For a project,
+pass its directory, manifest or archive. Repeat `--feature NAME` to select
+features when resolving its sources and dependencies.
 
 With a file path alone, `coverage` reports its public procedures and those it re-exports through `pub import` or `pub imports`. Add a name to query one of these procedures or a private helper defined in the requested file.
 
@@ -264,7 +267,7 @@ before the result widens to a word.
 | `FILE PROCEDURE` or `PROJECT MODULE.MEMBER` | One entry with its selected bodies, including imported workers. Projects accept an unambiguous procedure name. |
 | `--typing` | One typing decision for the linked declarations, including open generics. Read `typing.status`. |
 | `DIRECTORY --recursive` | Tracked `.vive` files as independent inputs. With `--typing`, one declaration decision per file. `--report PATH` saves one JSON line per file including failures. Query projects separately when a file needs package context. |
-| `FILE PROCEDURE --waits` | Interaction progress for the named concrete entry. |
+| `FILE PROCEDURE --waits` or `PROJECT MEMBER --waits` | Interaction progress for the named concrete entry. |
 | `FILE PROCEDURE --without PASS` | Check the selected public C export. Repeat `--without PASS` to disable more passes. The report lists the symbol, disabled passes and applicable `renderedExport`, `renderedViews` or `renderedHost` claims. |
 
 For a loop whose optimized C is outside the reader’s vocabulary, check
@@ -891,7 +894,7 @@ and run the [tooling regression](../tests/integration/tooling/inspection.py)
 from `core/`.
 
 ```sh
-lake build vive viveCoverage viveLsp
+lake build vive viveCoverage
 python3 tests/integration/tooling/inspection.py
 ```
 

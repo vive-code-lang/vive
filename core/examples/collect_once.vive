@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-import std/bitmap.vive
+imports std/bitmap
 places: word
 
 struct Key shard generation:word

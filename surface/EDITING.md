@@ -11,7 +11,7 @@ Start with the state of the program and the files you need to change.
 | Read signatures, callers or callee bodies before planning an edit | [Signature and context queries](#selected-function-context) | A read-only view of the selected source |
 | Complete an unfinished expression or branch | [Typed holes](../editors/vive/README.md#typed-holes) | Local suggestions and a joint check of proposed fills in memory |
 
-Run the examples from the repository root after the [Surface build](README.md#start-here). The on-disk editors use Python 3.11+, Git and POSIX file locking. `./dev edit` builds the editor executable with the pinned Lean toolchain on demand. For unsaved buffers, use the [language server](../editors/vive/README.md#language-server).
+Run the examples from the repository root after the [Surface build](README.md#start-here). The on-disk editors use Python 3.11+, Git and POSIX file locking. `./dev edit` builds the proof reader (`viveCoverage`) with the pinned Lean toolchain on demand. For unsaved buffers, use the [language server](../editors/vive/README.md#language-server).
 
 ## Try shorter spellings in a package
 
@@ -159,7 +159,7 @@ The reply in `applied.json` has `status: applied`. The moved definition has an e
 
 | Operation | Replacement |
 | --- | --- |
-| `body` | One body in the form shown by `expect.body`. Keep the braces, indentation, leading `=` or closing `end` required by that source form. |
+| `body` | One body in the form shown by `expect.body`. Keep the braces, indentation, leading `=` or `=>`, or closing `end` shown there. Parameter and result defaults belong to the header. |
 | `header` | A header including its separator from the body. May accompany `body`. Include the terminating `;` for a package signature. |
 | `declaration` | The whole named definition. For a new definition, use `expect: null` and select a loaded destination file. |
 | `move_to` | A different loaded file. May accompany `body`. The editor makes inherited logical arithmetic explicit when moving the definition. |
@@ -256,7 +256,7 @@ python3 surface/tools/context.py surface/tests/parameters/program.vive --entry c
 | `--format auto` | Choose the shorter of the structured and source responses by serialized UTF-8 byte length, preferring structured on ties. |
 | `--core-library FILE` | Check provider declarations for a resource module. Resource context includes declared access modes and trap finalizers. |
 
-The context query uses the same source snapshot for the selected bodies and the revision. If it reports `S_STALE`, a file or an import changed during the query. Inspect again to read the new source.
+The context query uses the same source snapshot for the selected bodies and the revision. If it reports `S_STALE`, a file or an import changed during the query. For example, a new local library can take precedence over a bundled one. Inspect again to read the new source.
 
 You can select a private helper or a concrete template instance. The query reports module visibility separately from root exports. Its revision covers Surface source even when a provider supplies checked declarations. Use [provider-bound inspection](#explicit-provider-bound-command) to obtain a revision covering both sources. Read provider implementations and caller bodies separately when behavior depends on them. For resource protocols, consult the [resource guide](RESOURCES.md) for duties across control-flow paths.
 
@@ -283,10 +283,10 @@ The single-body writer requires a regular entry file with one hard link and refu
 
 After an editor change, run the affected example from inspection through application. Check the resulting source and its behavior. Keep the fields, exit codes and recovery advice here aligned with the [provider-bound specification](spec/SPEC.md#provider-bound-editor) and the [integration cases](../core/tests/integration/tooling/edits.py).
 
-For the batch editor, run the [integration cases](../core/tests/integration/tooling/edits.py) after building `viveLsp`. They exercise stale revisions, coordinated caller updates, cross-file moves, package interfaces and rollback.
+For the batch editor, run the [integration cases](../core/tests/integration/tooling/edits.py) after building `viveCoverage`. They exercise stale revisions, coordinated caller updates, cross-file moves, package interfaces and rollback.
 
 ```sh
-./dev build viveLsp
+./dev build viveCoverage
 python3 core/tests/integration/tooling/edits.py
 ```
 

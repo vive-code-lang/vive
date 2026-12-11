@@ -1,5 +1,6 @@
 """Captured authored files around the native frontend's module reader."""
 from dataclasses import dataclass
+from os.path import relpath
 from pathlib import Path
 
 from surface.tools.native_frontend import Diagnostic, request
@@ -58,10 +59,11 @@ class CapturedFiles:
             self.files[logical] = (actual, original if actual == self.entry else text.encode('utf-8'))
             self._sources[actual] = text
             if 'fallbacks' in row and not logical.exists():
-                self._bundled[logical] = tuple(map(Path, row['fallbacks']))
+                root = self.entry.parent/row['moduleRoot'] if row['moduleRoot'] is not None else None
+                self._bundled[logical] = (tuple(map(Path, row['fallbacks'])), root)
 
     def sources(self):
-        return {(logical if logical in self._bundled else actual).relative_to(self.entry.parent).as_posix():
+        return {relpath(logical if logical in self._bundled else actual, self.entry.parent):
                 self._sources[actual] for logical, (actual, _) in self.files.items()}
 
     def source_files(self):
@@ -73,9 +75,10 @@ class CapturedFiles:
             requested = self.requested_entry if logical == self.entry else logical
             try:
                 if logical in self._bundled:
-                    if logical.exists() or not logical.resolve().is_relative_to(self.entry.parent):
+                    paths, root = self._bundled[logical]
+                    if logical.exists() or (root and not logical.resolve().is_relative_to(root)):
                         return False
-                    requested = next((p for p in self._bundled[logical] if p.exists()), logical)
+                    requested = next((p for p in paths if p.exists()), logical)
                 if requested.resolve(strict=True) != actual:
                     return False
                 with open_regular(actual) as (source, _):
