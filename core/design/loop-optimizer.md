@@ -691,6 +691,13 @@ both sides afresh. For a fitted loop that splits a wide word into
 narrower fields, the planner can use this evidence to scatter the
 fields into separate rows without testing each pair before the loop.
 
+[Affine planning](../Vive/Core/Optimize/Loops/Affine/Projection.lean)
+starts from the SSA bindings at the loop header. It uses the same
+[invariant values](../Vive/Core/Optimize/Loops/Summary.lean) as recurrence
+analysis. It shares the backing table across pairs of views and consecutive candidates
+that request the same slots in the same order. Each candidate checks
+separation at its own entry.
+
 For a dynamic split, the best scalar alternative may already express
 each unresolved access as a complete cell at the loop counter. The
 backend then clips the count to the shortest such view and retains
@@ -1328,7 +1335,8 @@ The [instruction counts](../Vive/Core/Optimize/Loops/Work.lean) used
 for code growth charge at least one unit per site for both loops and
 specialized calls. The estimate of execution work omits moves and
 jumps. Each site contributes to its innermost loop, then each child
-loop adds its total to its parent.
+loop adds its total to its parent. Offers for one worker share this table
+from the first query onward.
 
 The [selector](../Vive/Core/Optimize/Loops/Select.lean) prices each
 offer once per worker variant. Size and speed use the same growth

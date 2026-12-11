@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Optimize.Loops.Affine.Tiling
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.Optimize.Loops.AccessSummary
@@ -231,13 +232,12 @@ private def axisWord (dim : Dimension) (i : Nat) : Word :=
   ⟨some (Index.coordinate i),dim.maximum.elim (UInt64.size-1) (·-1)⟩
 
 private def initial (p : CheckedProc) (region : Loops.Region) (known : List (Nat × UInt64)) : Projection :=
-  let initial := (Array.range p.decl.slots.length).map fun i =>
-    match p.graph.valueAt? region.header i with
-    | some (.literal n) => Word.literal n.toNat
-    | some (.input _) => {address := some {base := some i}}
-    | some (.result pc ..) | some (.param pc _) =>
-      if region.contains pc then {} else {address := some {base := some i}}
-    | _ => ({} : Word)
+  let empty := Array.replicate p.decl.slots.length ({} : Word)
+  let initial := (p.graph.bindingsAt region.header).foldl (init := empty) fun ws i v =>
+    match v with
+    | .literal n => ws.set! i (Word.literal n.toNat)
+    | .boolean _ | .vacant => ws
+    | _ => if invariant region v then ws.set! i {address := some {base := some i}} else ws
   ⟨known.foldl (fun ws (i,n) => ws.set! i (Word.literal n.toNat)) initial,#[]⟩
 
 private def applySite (p : CheckedProc) (effects : EffectPlan) (q : Projection) (pc : Nat) : Except String Projection := do
@@ -311,22 +311,45 @@ def Plan.validates (a : Plan p) (info : Info p) (effects : EffectPlan) : Bool :=
         s.accesses.all (fun field => changed.stableExtent field.view) do return false
   return true
 
-private def guards (p : CheckedProc) (effects : EffectPlan) (r : Region) (observed : Footprint) :
-    Option (List (Nat × Nat)) := do
+/-- A repeated request for the same views yields exactly the same backing
+    information. The witness ties the whole procedure and effect plan to
+    the cached table, including the order of its descriptor indices. -/
+private abbrev Origins (p : CheckedProc) (effects : EffectPlan) (views : List Nat) :=
+  {table : Thunk (Backings p) // table.get = effects.backings p views.toArray}
+
+/-- Consecutive candidates often use the same streams. Carry the last
+    request across candidates without retaining every worker-sized table. -/
+private abbrev Search (p : CheckedProc) (effects : EffectPlan) :=
+  StateM (Option (Sigma (Origins p effects)))
+
+@[inline] private def search (p : CheckedProc) (effects : EffectPlan)
+    (run : Search p effects α) : α :=
+  run.run' none
+
+private def originsFor (p : CheckedProc) (effects : EffectPlan) (views : List Nat) :
+    Search p effects (Origins p effects views) := do
+  if let some saved ← get then
+    if h : saved.1 = views then return h ▸ saved.2
+  let origins : Origins p effects views := ⟨deferredIndex fun _ => effects.backings p views.toArray, rfl⟩
+  set (some (⟨views,origins⟩ : Sigma (Origins p effects)))
+  return origins
+
+private def guarded (p : CheckedProc) (effects : EffectPlan) (r : Region) (observed : Footprint) :
+    Search p effects (Option Region) := do
   let accesses := r.stages.toList.flatMap (·.accesses.toList)
   let views := (accesses.map (·.view)).eraseDups
-  guard (views.all observed.stableExtent)
-  let origins := Thunk.mk fun _ => effects.backings p views.toArray
+  unless views.all observed.stableExtent do return none
+  let origins ← originsFor p effects views
   let writers := (accesses.filterMap fun a => if a.write then some a.view else none).eraseDups
   let mut disjoint := []
   for a in writers do
     for b in views do
       if a != b && !(writers.contains b && b < a) then
-        match origins.get.separationAt r.entry false a b with
+        match origins.val.get.separationAt r.entry false a b with
         | .proved => pure ()
         | .guard x y => disjoint := (min x y,max x y) :: disjoint
-        | .unknown => return ← none
-  return disjoint
+        | .unknown => return none
+  return some {r with disjoint}
 
 private structure Loop where
   region : Loops.Region
@@ -391,7 +414,7 @@ private def strip? (p : CheckedProc) (effects : EffectPlan) (l : Loop) : Option 
   guard (stage.accesses.all fun a => l.effects.get.stableExtent a.view)
   (Plan.certify p r .strip (r.tileWidth .strip)).toOption
 
-private def nestRegion (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashMap Nat Loop) (outer inner : Loop)
+private def projectNest (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashMap Nat Loop) (outer inner : Loop)
     (known : List (Nat × UInt64)) : Except String Region := do
   unless outer.region.children == #[inner.region.header] && outer.trip.counter != inner.trip.counter do
     throw "the nest has multiple children or shares a counter"
@@ -425,10 +448,16 @@ private def nestRegion (p : CheckedProc) (effects : EffectPlan) (loops : Std.Has
   let caps : Caps := ⟨rowDim.maximum,colDim.maximum⟩
   let stage ← project p effects outer.region (some outer.trip.counter) inner.trip.counter before sites dims known
     (if dims.size > 2 then program else [])
-  let r : Region := ⟨outer.region.header,outer.trip.exit,outer.region.members,outer.trip.limit,columns,
+  return ⟨outer.region.header,outer.trip.exit,outer.region.members,outer.trip.limit,columns,
     pitchCaps caps stage.accesses,#[stage],[],known⟩
-  let disjoint ← (guards p effects r outer.effects.get.continuing).elim (throw "storage provenance or a stable extent is missing") pure
-  return {r with disjoint}
+
+private def nestRegion (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashMap Nat Loop) (outer inner : Loop)
+    (known : List (Nat × UInt64)) : Search p effects (Except String Region) := do
+  let candidate := projectNest p effects loops outer inner known
+  let .ok r := candidate | return candidate
+  let some fitted ← guarded p effects r outer.effects.get.continuing
+    | return .error "storage provenance or a stable extent is missing"
+  return .ok fitted
 
 private def order? (r : Region) : Option Kind := do
   let accesses := r.stages[0]!.accesses
@@ -445,11 +474,11 @@ private def order? (r : Region) : Option Kind := do
     input context first, and spend at most two extra projections per nest. -/
 private def contexts (p : CheckedProc) (effects : EffectPlan) (region : Loops.Region) (known : List (Nat × UInt64)) :=
   Id.run do
-    let homes := p.graph.bindingsAt region.header
-    let changed := (used p effects region.members).2
+    let homes := deferredIndex fun _ => p.graph.bindingsAt region.header
+    let changed := deferredIndex fun _ => (used p effects region.members).2
     let live := fun i => p.occupiedAt region.header i
-    let stable := fun i => live i && !changed.contains i
-    let known := known.filter fun (i,_) => live i && (stable i || (homes[i]?).any (invariant region))
+    let stable := fun i => live i && !changed.get.contains i
+    let known := known.filter fun (i,_) => live i && (stable i || (homes.get[i]?).any (invariant region))
     for pc in region.members do
       let .step (.cmp .eq a b) yes no := p.graph.sites[pc]!.instruction | continue
       unless yes != no && region.contains yes && region.contains no do continue
@@ -460,7 +489,7 @@ private def contexts (p : CheckedProc) (effects : EffectPlan) (region : Loops.Re
       let some (v,k) := pair | continue
       let actual := p.graph.sites[pc]!.homes.lookup v
       let source := (actual.filter stable).orElse fun _ =>
-        if invariant region v then (homes.toList.find? (fun (i,atHeader) => live i && atHeader == v)).map Prod.fst
+        if invariant region v then (homes.get.toList.find? (fun (i,atHeader) => live i && atHeader == v)).map Prod.fst
         else none
       let some i := source | continue
       if (known.lookup i).isSome then continue
@@ -468,12 +497,12 @@ private def contexts (p : CheckedProc) (effects : EffectPlan) (region : Loops.Re
     return [known]
 
 private def nested? (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashMap Nat Loop) (outer inner : Loop)
-    (known : List (Nat × UInt64)) : Option (Plan p) := do
+    (known : List (Nat × UInt64)) : Search p effects (Option (Plan p)) := do
   for ctx in contexts p effects outer.region known do
-    let .ok r := nestRegion p effects loops outer inner ctx | continue
-    let kind ← order? r
-    if let .ok plan := Plan.certify p r kind (r.tileWidth kind) then return plan
-  none
+    let .ok r ← nestRegion p effects loops outer inner ctx | continue
+    let some kind := order? r | return none
+    if let .ok plan := Plan.certify p r kind (r.tileWidth kind) then return some plan
+  return none
 
 /-- Follow the unique bridge and require it to initialize the second
     counter. An intervening effect or a different domain keeps both loops. -/
@@ -506,7 +535,7 @@ private def outerStage (p : CheckedProc) (effects : EffectPlan) (loops : Std.Has
     the only cross-stage reversal has a later producer outer coordinate. -/
 private def sibling? (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashMap Nat Loop)
     (a b : Loop) (bridge : Array Nat) (known : List (Nat × UInt64)) :
-    Option (FusionAssessment × Option (Plan p)) := Id.run do
+    Search p effects (Option (FusionAssessment × Option (Plan p))) := do
   let members := a.region.members ++ bridge ++ b.region.members
   if !(bodyBudget members.size).isOk then return none
   let writes := (used p effects members).2
@@ -527,8 +556,7 @@ private def sibling? (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashM
         ⟨some 1,limitCap ctx a.trip.limit⟩,#[l,r],[],ctx⟩
       -- Exiting the first stage enters the bridge and the next stage.
       let changed := a.effects.get.footprint.join (effects.region p bridge)
-      let some disjoint := guards p effects region (changed.join b.effects.get.continuing) | continue
-      let region := {region with disjoint}
+      let some region ← guarded p effects region (changed.join b.effects.get.continuing) | continue
       match Plan.certify p region .fusion 1 with
       | .error why =>
         let reason := why.message "a later producer can overlap an earlier consumer"
@@ -538,13 +566,17 @@ private def sibling? (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashM
         if refusal.isNone then refusal := some (⟨b.region.header,region,false,"a stage reads a scalar carried by the other"⟩,none)
   return refusal
 
+private def tripIndex (info : Info p) (facts : Array (Facts p)) : Std.HashMap Nat Loop := Id.run do
+  let mut loops := {}
+  for r in info.regions, f in facts do
+    if let some t := counterTrip r f then loops := loops.insert r.header ⟨r,t,f.effects⟩
+  return loops
+
 def assess (p : CheckedProc) (info : Info p) (facts : Array (Facts p))
     (effects : EffectPlan) (constantsAt : Loops.Region → List (Nat × UInt64) := fun _ => []) :
-    Array Assessment := Id.run do
+    Array Assessment := search p effects do
   let mut out := #[]
-  let mut loops : Std.HashMap Nat Loop := {}
-  for (r,f) in info.regions.zip facts do
-    if let some t := counterTrip r f then loops := loops.insert r.header ⟨r,t,f.effects⟩
+  let loops := tripIndex info facts
   for r in info.regions do
     let mut assessment : Assessment := {header := r.header}
     if let .error why := bodyBudget r.size then
@@ -554,7 +586,7 @@ def assess (p : CheckedProc) (info : Info p) (facts : Array (Facts p))
       if let some outer := loops[r.header]? then
         if let some inner := loops[child]? then
           for ctx in contexts p effects r (constantsAt r) do
-            match nestRegion p effects loops outer inner ctx with
+            match ← nestRegion p effects loops outer inner ctx with
             | .error reason => assessment := {assessment with reason}
             | .ok model =>
               let swap := Plan.certify p model .interchange (model.tileWidth .interchange)
@@ -571,27 +603,25 @@ def assess (p : CheckedProc) (info : Info p) (facts : Array (Facts p))
       if let some (b,bridge) := nextSibling? p effects loops a then
         if let .error why := bodyBudget (r.size + bridge.size + b.region.size) then
           assessment := {assessment with reason := why.message ""}
-        else if let some (fusion,_) := sibling? p effects loops a b bridge (constantsAt r) then
+        else if let some (fusion,_) ← sibling? p effects loops a b bridge (constantsAt r) then
           assessment := {assessment with fusion := some fusion}
     if r.children.size == 1 || assessment.fusion.isSome || !assessment.reason.isEmpty then out := out.push assessment
   return out
 
 def select (_graph : Checked) (p : CheckedProc) (info : Info p) (facts : Array (Facts p))
-    (effects : EffectPlan) (constantsAt : Loops.Region → List (Nat × UInt64) := fun _ => []) : Array (Plan p) := Id.run do
+    (effects : EffectPlan) (constantsAt : Loops.Region → List (Nat × UInt64) := fun _ => []) : Array (Plan p) := search p effects do
   if info.regions.isEmpty then return #[]
-  let mut loops : Std.HashMap Nat Loop := {}
-  for (r,f) in info.regions.zip facts do
-    if let some trip := counterTrip r f then loops := loops.insert r.header ⟨r,trip,f.effects⟩
+  let loops := tripIndex info facts
   let mut result := #[]
   for region in info.regions do
     if !(bodyBudget region.size).isOk then continue
     let some l := loops[region.header]? | continue
     if let #[child] := region.children then
       if let some inner := loops[child]? then
-        if let some plan := nested? p effects loops l inner (constantsAt region) then result := result.push plan
+        if let some plan ← nested? p effects loops l inner (constantsAt region) then result := result.push plan
     if let some plan := strip? p effects l then result := result.push plan
     if let some (b,bridge) := nextSibling? p effects loops l then
-      if let some (_,some plan) := sibling? p effects loops l b bridge (constantsAt region) then
+      if let some (_,some plan) ← sibling? p effects loops l b bridge (constantsAt region) then
         result := result.push plan
   return result
 
