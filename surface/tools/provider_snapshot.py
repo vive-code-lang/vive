@@ -47,7 +47,7 @@ class SourceClosure:
 class ProviderSnapshot(SourceClosure):
     interface: dict
 
-    def require_current(self, *, lake=None, mode='checked', engine='interpreted', batch=None):
+    def require_current(self, *, mode='checked', **query):
         # Re-run Core's loader too: a symlinked import can change while the old
         # target and its bytes still exist. A bytes-only check would miss that.
         if mode == 'checked':
@@ -56,7 +56,7 @@ class ProviderSnapshot(SourceClosure):
             read = capture_sources
         else:
             raise ValueError('provider recheck must be checked or sources')
-        current = read(*self.requests, lake=lake, engine=engine, batch=batch)
+        current = read(*self.requests, **query)
         if (current.revision != self.revision or current.roots != self.roots
                 or current.sources != self.sources):
             raise EditError('E_STALE', 'Core provider closure changed; inspect again')
@@ -110,12 +110,12 @@ def decode(requested, envelope, *, additional=()):
     return ProviderSnapshot(**vars(closure), interface=validate_interface(envelope.get('interface')))
 
 
-def capture(source, *additional, lake=None, engine='interpreted', batch=None):
-    envelope = read_projection(source, *additional, lake=lake, engine=engine, projection='snapshot', batch=batch)
+def capture(source, *additional, **query):
+    envelope = read_projection(source, *additional, projection='snapshot', **query)
     return decode(source, envelope, additional=additional)
 
 
-def capture_sources(source, *additional, lake=None, engine='interpreted', batch=None):
+def capture_sources(source, *additional, **query):
     """Identity evidence only; this result carries no checked declarations."""
-    envelope = read_projection(source, *additional, lake=lake, engine=engine, projection='sources', batch=batch)
+    envelope = read_projection(source, *additional, projection='sources', **query)
     return decode_sources(source, envelope, additional=additional)

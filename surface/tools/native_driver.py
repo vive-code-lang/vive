@@ -16,9 +16,9 @@ def tool(name):
     return str(path)
 
 
-def command(args, *, timeout=60):
+def command(args, *, timeout=60, env=None):
     result = subprocess.run([str(x) for x in args], cwd=CORE, capture_output=True,
-                            text=True, timeout=timeout)
+                            text=True, timeout=timeout, env=env)
     if result.returncode:
         raise RuntimeError(f'tool failed ({result.returncode}): {args[0]}\n{result.stderr[-3000:]}')
     return result.stdout
