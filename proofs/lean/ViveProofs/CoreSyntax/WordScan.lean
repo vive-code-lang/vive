@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.LineLexer
 import ViveProofs.CoreSyntax.Lexicon
 
 /-! The maximal word rule decides the production reader's byte limit. -/
