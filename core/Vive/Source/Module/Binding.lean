@@ -179,12 +179,11 @@ def Files.readProviders (files : Files) (seed : Surface.Frame.Callables)
     let lexical := files.names[file]?
     let rename := lexical.elim (symbol file) fun names => (symbol file) ∘ names.declarationSymbol
     let header := {provider with calls := {}, families := available.getD file {}}
-    let groups := provider.calls.associated
     let (publicCalls,pending) :=
-      if groups.isEmpty then (provider.calls,pending) else
+      if provider.calls.associated.isEmpty then (provider.calls,pending) else
       match lexical with
       | none => (provider.calls,pending)
-      | some names => ({provider.calls with associated := {}}, pending.push (names,groups))
+      | some names => ({provider.calls with associated := {}}, pending.push (names,provider.calls.publicBindings))
     return ({calls := out.calls.publish publicCalls rename,
              headers := out.headers.insert file header,
              codes := out.codes.addProvider file provider,

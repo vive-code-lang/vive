@@ -5991,7 +5991,7 @@ An implementation receives the complete input list.
 
 For example, `pub interface Accumulate { type Item; fn push(edit self:Self, item:Item); }` declares a method. `impl Accumulate for Total { type Item = word; push = add; }` binds its target. The caller writes `Accumulate.push(edit total,n)?;`. In an indented module, indent the members under their declaration. [Interface and dispatch examples](../../core/std/accumulate.md)
 
-With `import accumulate as lib`, write `impl lib.Accumulate for Total`. Receiver calls and associated types refer to the interface exported by `accumulate` under any visible alias, in both standalone files and packages.
+With `import accumulate as lib`, write `impl lib.Accumulate for Total`. Receiver calls and associated types refer to the interface exported by `accumulate` under any visible alias, in both standalone files and packages. An implementation of a private interface stays in its declaring file, even if another file exports an interface with the same name.
 
 A generic implementation such as `impl<T> Read for Cell<T>` applies the receiver constructor to all implementation parameters in order. Associated types can depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations must be disjoint. After alias resolution, sibling methods must agree on the receiver and associated-type domain. The interface query reports the ordered members and method families.
 

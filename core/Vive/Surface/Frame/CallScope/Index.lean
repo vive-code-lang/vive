@@ -34,6 +34,7 @@ structure MemberNames where
   declaring : Std.HashMap String (Std.HashSet String) := {}
   providers : Std.HashMap String (List ProviderAlias) := {}
   indexes : Thunk (Std.HashMap String (Thunk ProviderIndex)) := Thunk.pure {}
+  privateProtocols : Std.HashSet String := {}
 
 instance : Inhabited MemberNames := ⟨{}⟩
 
@@ -58,7 +59,7 @@ def MemberNames.withLocals (shared own : MemberNames) : MemberNames :=
   let protocols := own.protocols.fold (fun m k names => m.insert k (names ++ m.getD k [])) shared.protocols
   let providers := own.providers.fold (fun m k names => m.insert k (names ++ m.getD k [])) shared.providers
   let declaring := own.declaring.fold (fun m k names => m.insert k ((m.getD k {}).union names)) shared.declaring
-  {protocols,declaring,providers}
+  {protocols,declaring,providers, privateProtocols := own.privateProtocols}
 
 /-- Scope updates share the package lookups. A function field
     directly on the scope can capture the previous scope on each update. -/
@@ -326,8 +327,13 @@ def declare (s : Callables) (name : String) (c : Callable) (exportedOnly : Bool)
       let target := Source.peerPath file peer
       {s with grants := s.grants.insert target ((name,c) :: s.grants.getD target [])}
     | _,_ => s
-  if exportedOnly && c.origin.words.head? == some "private" then s.hide name c.origin
-  else s.insert name c
+  let private_ := c.origin.words.head? == some "private"
+  let s := match c.frame.member with
+    | some id =>
+      if !private_ then s else
+      {s with members := {s.members with privateProtocols := s.members.privateProtocols.insert id.protocol}}
+    | none => s
+  if exportedOnly && private_ then s.hide name c.origin else s.insert name c
 
 /-- A private grant is usable only if its provider is in this file's import closure. -/
 def forFile (s : Callables) (file : String) (scope : FileScope) : Callables := Id.run do
@@ -353,6 +359,15 @@ def withImplementation (s : Callables) (d : Source.Declaration) : Callables := I
     return {s with associated := s.associated.insert (.group name receiver) (.ordered args)}
   | _ => return s
 
+/-- An importer can share a protocol's spelling without owning any of
+    its implementations. Private groups belong to the declaring file. -/
+def publicBindings (s : Callables) : Associations :=
+  if s.members.privateProtocols.isEmpty then s.associated else
+  s.associated.entries.fold (fun (out : Associations) key types =>
+    match key with
+    | .group name _ => if s.members.privateProtocols.contains name then out else out.insert key types
+    | _ => out.insert key types) {}
+
 /-- Build the shared index before attaching it to any caller. Keep just the
     declaration site of a private procedure for failed lookups. -/
 def publish (scope declarations : Callables) (symbol : String → String := id) : Callables :=
@@ -363,7 +378,7 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
   let emptyOwners := scope.emptyOwners.union declarations.emptyOwners
   let scope := {scope with grants,typeOrigins,emptyOwners,aliases := declarations.aliases ++ scope.aliases,
                             hostNames := declarations.hostNames ++ scope.hostNames,
-                            associated := scope.associated.combine declarations.associated}
+                            associated := scope.associated.combine declarations.publicBindings}
   let scope := declarations.hidden.fold (fun s n l => s.hide (symbol n) l) scope
   declarations.own.fold (fun s n c =>
     if c.origin.words.head? == some "private" then s.hide (symbol n) (declarations.hidden[n]?.getD c.origin)
