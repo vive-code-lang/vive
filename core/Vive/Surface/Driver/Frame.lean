@@ -3,7 +3,9 @@ import Vive.Surface.Frame.Module
 import Vive.Surface.Program
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Fingerprint
+import Vive.Surface.Driver.Origins
 import Vive.Compiler.Opt.ProbeABI
+import Vive.Source.Signature.Render
 import Vive.Source.Targets
 
 namespace Vive.Surface.Driver.FrameRequest
@@ -14,6 +16,7 @@ structure Input where
   root : Source.Module
   files : Source.Files
   checked : Core.Checked
+  physical : Thunk Source.Module
 
 /-- Capture physical file imports through the same loader as Core and package clients. -/
 def capture (path : FilePath) (text : String) (r : Json) : IO Source.Files := do
@@ -34,12 +37,30 @@ def parse (path : FilePath) (text : String) (r : Json) : IO Json := do
   return json [("profile","frame"),("module",name),("declarations",.arr <| m.declarations.map fun d =>
     json [("words",toJson d.header.words),("body",toJson (d.body.map (·.words)))])]
 
+/-- The physical reader has no logical argument modes for inferring loans.
+    Use the admitted generic declarations before specialization. -/
+private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Source.Module :=
+  let args := Std.HashMap.ofList (procs.map fun p => (p.name,p.args))
+  let declarations := root.declarations.map fun d => Id.run do
+    let some p := d.procedure | return d
+    if p.frame.logical.isNone then return d
+    let some slots := args[Source.Targets.name p.name]? | return d
+    let inferred := inferredLoanTypes p.frame slots
+    if inferred.isEmpty then return d
+    let spellings := Std.HashMap.ofList (inferred.map fun (f,t) =>
+      (f.render, ({f with type := some t} : Source.Formal).render))
+    let words := d.header.words.map fun word => spellings.getD word word
+    return {d with header := {d.header with content := .text words}}
+  {root with declarations}
+
 private def load (path : FilePath) (text : String) (r : Json) : IO Input := do
   let files ← capture path text r
   let modules ← IO.ofExcept files.modules
-  let checked ← IO.ofExcept (Compiler.check modules)
+  let program := (← IO.ofExcept (Frontend.declarations modules)).program
+  let checked ← IO.ofExcept (Core.check program)
   let some root := modules.head? | throw (IO.userError "missing frame module")
-  return ⟨← IO.ofExcept (Frame.moduleName path.toString text),root,files,checked⟩
+  return ⟨← IO.ofExcept (Frame.moduleName path.toString text),root,files,checked,
+    Thunk.mk (fun _ => physicalModule root program.procs)⟩
 
 private def entryDecl (i : Input) (name : String) : Except String Source.Declaration := do
   let some d := i.root.declarations.find? (·.procedure.any (·.name == name)) |
@@ -71,6 +92,7 @@ private def forward (target : Source.Declaration) (alias : String) : Source.Decl
     relocated output, imports continue to resolve to the same physical files. -/
 private def product (i : Input) (out : FilePath) (name : String) (alias : Option String)
     (bound : Option (Array UInt64) := none) : Except String Export.Product := do
+  let i := {i with root := i.physical.get}
   let root ← entryDecl i name
   let alias := alias.getD name
   if alias != name && i.root.declarations.any (·.procedure.any (·.name == alias)) then
@@ -145,7 +167,7 @@ def handle (path : String) (text : String) (op : String) (r : Json) : IO Json :=
     let rows ← entries.mapIdxM fun idx n => do
       let alias := if bundled then some s!"bundle_entry_{idx}" else none
       let p ← IO.ofExcept <| if let some target := alias then do
-        let d ← entryDecl i n
+        let d ← entryDecl {i with root := i.physical.get} n
         let relative := if (field? r "outputDir").isSome then Program.relativeImport (FilePath.mk i.root.file.get!) out else i.root.file.get!
         let dep : Source.Declaration := {header := {d.header with content := ["import",relative]}}
         if i.root.declarations.any (·.procedure.any (·.name == target)) then

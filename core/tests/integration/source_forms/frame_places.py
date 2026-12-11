@@ -40,7 +40,11 @@ private fn next(result:word) -> word
   static for step in Deltas
     result_ +%= step
   result +% result_
-fn adjusted(x:word) -> err:word = next(x)?
+private fn borrow<T>(src:&T) -> &T = &src
+fn adjusted(val x:word) -> err:word
+  r := borrow(&x)?
+  dup value r
+  return next(value)?
 """)
     physical = work / 'physical.vive'
     subprocess.run([BIN/'surfaceCompiler', 'emit-core-export', source, '--entry', 'adjusted',

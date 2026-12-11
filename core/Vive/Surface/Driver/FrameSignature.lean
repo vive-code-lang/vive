@@ -4,6 +4,7 @@ import Vive.Frontend.Header
 import Vive.Source.Targets
 import Vive.Source.Module
 import Vive.Surface.Driver.SignatureJson
+import Vive.Surface.Driver.Origins
 
 namespace Vive.Surface.Driver
 open Lean Frame
@@ -72,12 +73,11 @@ private def shownOrigins (scope : Callables) (target : String) (c : Callable) : 
   let d := if target.contains '<' then (scope.find? (Source.Targets.name target)).getD c else c
   let .ok aliases := scope.aliasScope.elim (pure {}) (·.get) | return c
   let .ok args := d.frame.formals.mapM (Frontend.Header.argument aliases.resolve d.typeParams "" d.frame {}) | return c
-  let roots := Std.HashMap.ofList ((Frontend.Header.resultOrigins d.frame args).filterMap fun f => f.exactRoot?.map (f.name,·))
-  if roots.isEmpty then return c
+  let inferred := inferredLoanTypes c.frame (Frontend.Header.resultOrigins d.frame args)
+  if inferred.isEmpty then return c
+  let types := Std.HashMap.ofList (inferred.map fun (f,t) => (f.name,t))
   let entry := c.frame.entry.map fun
-    | .slot f => match roots[f.name]? with
-      | some n => Source.Field.slot {f with type := f.type.map fun t => if t.contains '@' then t else t ++ "@" ++ n}
-      | none => .slot f
+    | .slot f => Source.Field.slot {f with type := types[f.name]? <|> f.type}
     | other => other
   return {c with frame := {c.frame with entry}}
 
