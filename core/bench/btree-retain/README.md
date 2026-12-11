@@ -2,7 +2,7 @@
 
 Use `btree-retain-region-map-half` for the elapsed time of a traversal that removes half the entries. The map is initialized before the clock starts. Check which owners survive with the local oracle below. [Run a collection comparison](../collections/README.md#measure-a-change) · [Case definition](../../../benchmarks/cases/stdlib/ordered/std_btree_retain_region/case.toml)
 
-Run `lake env python3 bench/btree-retain/check.py "$PWD" "$(mktemp -d)/btree-retain"` from `core/` after the [collection setup](../collections/README.md#check-the-operation) to compare retained map and set contents with the ownership oracle. Supply a new output directory; the runner creates it.
+Run `python3 bench/btree-retain/check.py "$PWD" "$(mktemp -d)/btree-retain"` from `core/` after the [collection setup](../collections/README.md#check-the-operation) to compare retained map and set contents with the ownership oracle. For owning elements, select `check_held.py` with the same arguments. Append `set` for an owning set. Use a fresh output directory each time.
 
 A map visit borrows the resident key and gives the caller custody of the value. Keeping the visit restores the caller's value at the original arena slot. Removing it transfers the original key to the caller, who already holds the value. A set visit exposes just its key. Closing a walk commits earlier removals and preserves the current entry and unvisited suffix. A caller that stops during a predicate first keeps its pending visit. Opening the walk can refuse its path allocation and return the original collection.
 
