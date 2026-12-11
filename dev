@@ -170,7 +170,7 @@ def main():
                               ('coverage', 'report checks, proofs and native trust per Core procedure')]:
         commands.add_parser(name, help=description).add_argument('args', nargs=argparse.REMAINDER)
     holes = commands.add_parser('holes', help='inspect typed holes and check proposed completions together',
-                                usage='%(prog)s FILE [--project DIR [--feature NAME]...] [--fill NAME TEXT]...')
+                                usage='%(prog)s FILE [--core-library FILE | --project DIR [--feature NAME]...] [--fill NAME EXPRESSION]...')
     holes.add_argument('args', nargs=argparse.REMAINDER)
     package = commands.add_parser('package', help='build and run the Core package driver')
     package.add_argument('args', nargs=argparse.REMAINDER)
