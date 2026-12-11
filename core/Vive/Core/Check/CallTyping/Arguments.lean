@@ -1,0 +1,80 @@
+import Vive.Core.Check.Arguments
+import Vive.Core.Check.CallTyping.Windows
+
+/-! Argument checks establish each slot's permissions and preserve position roots.
+    Indexed and direct slot reads give the same call decisions. -/
+namespace Vive.Core
+
+open Check
+
+private theorem multiplicities_count (indices : List Nat) (i : Nat) :
+    (multiplicities indices).getD i 0 = indices.count i := by
+  induction indices with
+  | nil => simp [multiplicities]
+  | cons a rest ih =>
+    change ((multiplicities rest).insert a ((multiplicities rest).getD a 0 + 1)).getD i 0 = _
+    by_cases same : a = i
+    · subst a; simp [Std.HashMap.getD_insert, ih]
+    · simp [Std.HashMap.getD_insert, same, ih]
+
+/-- Every argument in a checked call satisfied the actual slot check. -/
+theorem checkCallArgs_member {d : Proc} {indices : List Nat} {args : List (Nat × Ty)}
+    (ok : checkCallArgs d indices args = .ok ()) :
+    ∀ a ∈ args, checkCallArg d indices a.1 a.2 = .ok () := by
+  simp only [checkCallArgs,multiplicities_count] at ok
+  change (args.forM fun (i,t) => checkCallArg d indices i t) = .ok () at ok
+  induction args with
+  | nil => simp
+  | cons a rest ih =>
+    change (checkCallArg d indices a.1 a.2 >>= fun _ => rest.forM fun (i,t) => checkCallArg d indices i t) = .ok () at ok
+    cases h : checkCallArg d indices a.1 a.2 with
+    | error e => rw [h] at ok; cases ok
+    | ok u =>
+      cases u
+      rw [h] at ok
+      exact List.forall_mem_cons.mpr ⟨h, ih ok⟩
+
+/-- An admitted nominal argument has the declared name and all its type arguments,
+    and the argument list uses its slot exactly once. Its field layout is irrelevant. -/
+theorem checkCallArgs_named {d : Proc} {indices : List Nat} {args : List (Nat × Ty)}
+    {i : Nat} {name : String} {params : List Ty} (slots : args.map Prod.fst = indices)
+    (ok : checkCallArgs d indices args = .ok ()) (member : (i, .named name params) ∈ args) :
+    d.slots[i]!.ty = .named name params ∧ indices.count i = 1 := by
+  obtain ⟨unique, matchesTy⟩ := checkCallArg_admitted (checkCallArgs_member ok _ member)
+  have atMost : indices.count i ≤ 1 := by simpa [Ty.requiresUniqueActual] using unique
+  have present : i ∈ indices := slots ▸ List.mem_map.mpr ⟨_, member, rfl⟩
+  rcases (Ty.acceptsCallArg_iff _ _).mp matchesTy with eq | shared
+  · exact ⟨eq, Nat.le_antisymm atMost (List.count_pos_iff.mpr present)⟩
+  rcases Ty.sharedView_cases shared with ⟨_ | _,_,bad⟩ | ⟨_,_,bad⟩ <;> cases bad
+
+theorem checked_position_unprojected {d : Proc} {ws : List CallWindow} {j : Nat} {root : Slot}
+    (ok : checkPositionWindows d ws = .ok ()) (atRoot : d.args[j]? = some root)
+    (held : d.positionUses root.name = true) : ∀ w ∈ ws, w.position ≠ j := by
+  intro w hw equal
+  have conflict : ws.any (fun v => d.args[v.position]?.any (fun s => d.positionUses s.name)) = true :=
+    List.any_eq_true.mpr ⟨w, hw, by simp [equal, atRoot, held]⟩
+  simp [checkPositionWindows, conflict] at ok
+
+theorem checkWindowArgs_pairs {d : Proc} {args : List WindowActual}
+    (ok : checkWindowArgs d args = .ok ()) : args.Pairwise (fun a b => a.compatible b = true) := by
+  cases h : WindowSeparation.conflict args with
+  | none => exact WindowSeparation.separated h
+  | some clash => simp [checkWindowArgs,h,bind,Except.bind] at ok
+
+/-- An owning or reference actual stays unique even in a windowed call. -/
+theorem checkWindowArgs_distinct {d : Proc} {args : List WindowActual} {a b : WindowActual}
+    (ok : checkWindowArgs d args = .ok ()) (pair : List.Sublist [a,b] args)
+    (other : a.formal.isByteView = false ∨ b.formal.isByteView = false)
+    (nonScalar : a.formal.isScalar = false ∨ b.formal.isScalar = false) : a.slot ≠ b.slot := by
+  intro same
+  have allowed := List.pairwise_iff_forall_sublist.mp (checkWindowArgs_pairs ok) pair
+  rcases other with h | h <;> rcases nonScalar with n | n <;>
+    simp [WindowActual.compatible, same, h, n] at allowed
+
+theorem Check.resolveCall_direct (read : Ordinals d) :
+    resolveCall p m d f ts xs read = resolveCall p m d f ts xs := by rw [read.eq_direct]
+
+theorem Check.callTypes_direct (read : Ordinals d) :
+    callTypes f d ts xs m read = callTypes f d ts xs m := by rw [read.eq_direct]
+
+end Vive.Core
