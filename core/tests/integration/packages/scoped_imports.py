@@ -42,6 +42,8 @@ codes Plain
 codes Width
 imports Next echo
 pub signature Phantom
+family Example
+  expand Missing
 end
 pub signature Input x:word
 static codes Copy =

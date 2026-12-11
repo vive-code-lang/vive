@@ -165,7 +165,7 @@ end Collection
 /-- A declaration family contributes code only when instantiated in a module.
     Its parameters occupy complete symbols or explicit name interpolations. -/
 def declarationFamilies (path source : String) : Except String DeclarationFamilies :=
-  let (lines,hidden) := Source.Comments.templateRows source
-  Collection.run path lines hidden
+  let input := Source.Comments.templateRows source
+  Collection.run path input.1 (Source.Comments.templateMask input)
 
 end Vive.Surface.Frame
