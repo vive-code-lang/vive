@@ -1,3 +1,4 @@
+import Vive.Analysis.Indexed.Array
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
 
@@ -35,7 +36,7 @@ def targets (dst : Nat) : Instr → Bool
   | _ => false
 
 def incoming (proc : CheckedProc) (dst : Nat) : List Nat :=
-  (List.range proc.code.size).filter fun src => (proc.code[src]?).any (targets dst)
+  Analysis.Indexed.filterMapArray proc.code fun src ins => if targets dst ins then some src else none
 
 /-- A control-flow edge whose destination can be reached only through this
     instruction. Entry also has an implicit predecessor, so it cannot qualify. -/
