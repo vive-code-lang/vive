@@ -1063,7 +1063,13 @@ proc forward<T> in item:T output?:T ok output err -
 end
 ```
 
-Typed headers use `name:Type` for a live input and `name?:Type` for a vacant slot. Exit lists name live arguments, without repeating their types. `=` retains the live inputs and may append additional argument names: `ok = result` also returns the initially vacant `result` argument. All names must exist and be unique; locals cannot become return arguments. `locals name:Type ...` precedes instructions/labels and declares vacant locals.
+Typed headers use `name:Type` for a live input and `name?:Type` for a vacant slot. Exit lists name live arguments, without repeating their types. `=` retains the live inputs and may append additional argument names: `ok = result` also returns the initially vacant `result` argument. All exit names must be unique and refer to arguments.
+
+Before the first instruction or label, declare scratch slots with `locals`.
+In `locals i j:word left right:owner`, the first two slots hold words and
+the last two hold owners. All four start vacant. A type applies back to
+the preceding untyped names on the same row. An initializer such as
+`table:bytes=palette` binds only the named slot. [Division example](examples/literal-divmod.vive)
 
 Procedure and record names use explicit `<T,U>` parameters; a `K:key` procedure bound permits structural key operations, while `T:ord` permits comparison through shared references. A call supplies its physical arguments. It can spell the entire type list, as in `call vector_push<Reading> vec item -> yes no`, or omit it when the declared types of its slots determine every parameter. Inference matches corresponding type constructors. Nominal types must have the same name and argument count, and every occurrence of a parameter must agree. A vacant output of type `buffer<word>` can determine `T` for a formal `buffer<T>`. A parameter absent from all formals needs an explicit argument, as in the [byte-window `read_pair<word>` call](../bench/byte-windows/native.vive). Conflicting slot types reject the inferred call. Both forms check the type bounds, slot occupancy, visibility and aliasing.
 
@@ -2563,7 +2569,7 @@ crosses as a pointer and an element count. A byte or text view crosses as a
 pointer and a byte count. Host record fields follow declaration order and
 their names derive from Core field names. The caller supplies live, correctly
 typed backing for all nested descriptors throughout the call.
-[Entry admission](../Vive/Core/IR/Declarations.lean) · [Wrapper generation](../Vive/Core/Native/HostABI.lean) · [Mixed host and storage example](../tests/integration/checked_optimizer/hosts.vive)
+[Entry admission](../Vive/Core/HostEntry.lean) · [Wrapper generation](../Vive/Core/Native/HostABI.lean) · [Mixed host and storage example](../tests/integration/checked_optimizer/hosts.vive)
 
 The wrapper symbol MUST be an ASCII C identifier beginning with `vive_`.
 Banked wrappers and copied-owner wrappers must also avoid runtime symbols
@@ -2970,7 +2976,7 @@ reachable leaf that requires host authority. This includes external and
 indirect providers and ambient operations, even with an explicit module
 grant. For a granted C provider, the [Rust value-root companion](#returning-a-c-struct)
 exposes an unsafe call.
-[Binding admission and results](../Vive/Core/Native/BorrowedABI.lean) · [Host authority](../Vive/Core/IR/Declarations.lean) · [Host example](examples/host.vive)
+[Binding admission and results](../Vive/Core/Native/BorrowedABI.lean) · [Host authority](../Vive/Core/HostEntry.lean) · [Host example](examples/host.vive)
 
 Host types are `word`, `bool`, `str`, a declared record name, `slice.Record` or `slice.str`. The latter renders a borrowed slice of Rust `String`; it is not an assumed layout-compatible slice of arbitrary foreign strings. Supported operations are `field dst src Record.member`, `len`, checked `get`, `str-eq`, `bool-eq`, `bool-xor`, `bool-word`, `bool-set`, admitted scalar operations and local control flow.
 

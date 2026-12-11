@@ -13,5 +13,5 @@ def main (args : List String) : IO Unit := do
     let line ← stdin.getLine
     if line.isEmpty then break
     let inputs ← IO.ofExcept ((Lean.Json.parse line).bind (Lean.fromJson? (α := List String)))
-    let abi ← IO.ofExcept (Opt.ProbeABI.prepare program {root,inputs})
+    let abi ← IO.ofExcept (Opt.ProbeABI.prepare program root inputs)
     IO.println (← IO.ofExcept (abi.reference program root)).compress

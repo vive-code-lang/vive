@@ -5,7 +5,7 @@ import Vive.Core.Native.ViewC.Group.Division
 import Vive.Core.Native.ViewC.Group.Order
 import Vive.Core.Native.ViewC.Group.Fields
 import Vive.Core.Native.ViewC.Group.Scalars
-import Vive.Core.Native.ScalarC.Workers
+import Vive.Certification.Traversal
 
 /-! A parsed worker with projected locals has a rule at every
     retained physical label. The corresponding source instruction
@@ -90,7 +90,7 @@ def inspect (cfg : Fields p root) (f : Member p texts) (plan : AccessPlan p root
   if wide : C.Views.Wide f.worker.params then
     if widths : (List.range f.proc.code.size).all (fun pc => WordDemand.valid storage plan.stored.get pc f.proc.code[pc]!) then
       if fields : ∀ pc ∈ List.range f.proc.code.size, BitDemand.Flow.original cfg.read f.proc.decl.name pc f.proc.code[pc]! then
-        let rows ← (ScalarC.Workers.each (point f plan) (Group.locations f)).toOption
+        let rows ← (Certification.all (point f plan) (Group.locations f)).toOption
         return ⟨plan,wide,widths,fields,rows.down⟩
   none
 

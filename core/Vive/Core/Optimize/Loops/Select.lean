@@ -4,14 +4,6 @@ import Vive.Core.Optimize.Loops.Pricing
 
 namespace Vive.Core.Loops
 
-inductive Goal where | speed | size
-  deriving BEq, Repr, Inhabited
-
-def Goal.parse? : String → Option Goal
-  | "speed" => some .speed
-  | "size" => some .size
-  | _ => none
-
 structure Offer (p : CheckedProc) (stored : StoredWord.Plan p) where
   entry : Nat
   implementation : Implementation p stored
@@ -33,17 +25,6 @@ def Offer.entersFrom (o : Offer p stored) (source : Option Nat) : Bool :=
 inductive Disposition where
   | selected | unavailable | cost | budget | overlap
   deriving BEq, Repr, Inhabited
-
-abbrev Histories := Std.HashMap (Nat × Kind × Nat × Option Nat) History
-
-structure Policy where
-  prices : Prices := {}
-  growthBytes : Option Nat := none
-  histories : Histories := {}
-  laneWidths : List Nat := []
-  deriving Inhabited
-
-abbrev PolicyFile := Std.HashMap String Policy
 
 structure Selection (p : CheckedProc) (stored : StoredWord.Plan p) where
   prices : Prices := {}

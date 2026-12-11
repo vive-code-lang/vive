@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.IEEE.Math
 import Vive.Core.Native.CSignatures
 
 /-! The caller-facing part of an export, shared by C and Rust. -/
@@ -46,8 +47,21 @@ def hostHeaderStart (symbol : String) := s!"#ifndef VV_HOST_API_{symbol}\n#defin
 
 end HostABI
 
-def exportHeader (ieee : Bool) : String :=
-  "#include \"vive_core.h\"\n#include <string.h>" ++ (if ieee then "\n#include \"ieee.h\"" else "")
+private def workerHeader (header : String) (ieee : Bool) : String :=
+  s!"#include \"{header}\"\n#include <stdlib.h>\n#include <string.h>" ++
+    (if ieee then "\n#include \"ieee.h\"" else "")
+
+/-- Shared preamble for a group of independently rendered workers. -/
+def exportHeader (ieee : Bool) : String := workerHeader "vive_core.h" ieee
+
+/-- Layout types include the fields of nested aggregates. Sparse storage
+    includes dense storage, which in turn includes the word and view helpers. -/
+def Layout.exportHeader (l : Layout) (ieee : Bool) : String :=
+  let header :=
+    if l.types.any (· matches .slots _ | .destinations _) then "vive_slots.h"
+    else if l.types.any (· matches .owner | .cell _ | .buf _ | .compact _) then "vive_buffers.h"
+    else "vive_views.h"
+  workerHeader header ieee
 
 /-- Names used by the arithmetic support header and its generated libm calls. -/
 def fpRuntimeSymbol (name : String) : Bool :=

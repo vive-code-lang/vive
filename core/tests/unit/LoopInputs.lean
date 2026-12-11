@@ -1,3 +1,4 @@
+import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Native.DescriptorPlacement
 import Vive.Core.Optimize.Loops.Inputs
 import Vive.Core.Optimize.Loops.Lanes.Helpers

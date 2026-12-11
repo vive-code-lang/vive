@@ -149,15 +149,19 @@ def run_command(args, parser, resolved, tools):
             return
         run([resolved, 'build', *dict.fromkeys(map(lake_target, targets or TOOLS))], CORE)
         return
-    if args.command == 'coverage' and args.args[1:2] == ['--recursive']:
-        run([resolved, '--quiet', '--log-level=error', 'build', 'vive'], CORE, stdout=sys.stderr)
-        run([sys.executable, CORE/'tools/proof_inventory.py', args.args[0], *args.args[2:]], Path.cwd())
+    if args.command == 'coverage':
+        target = 'viveCoverage'
+        if args.args[1:2] == ['--recursive']:
+            command = [sys.executable, CORE/'tools/proof_inventory.py', args.args[0], *args.args[2:]]
+        elif args.args and (Path(args.args[0]).is_dir() or Path(args.args[0]).suffix in ('.toml', '.vpkg')):
+            target = 'viveLsp'
+            command = [CORE/'.lake/build/bin'/target, '--coverage', args.args[0], *(args.args[1:] or ['--entries'])]
+        else:
+            command = [CORE/'.lake/build/bin'/target, *args.args]
+        run([resolved, '--quiet', '--log-level=error', 'build', target], CORE, stdout=sys.stderr)
+        run(command, Path.cwd())
         return
-    project_coverage = args.command == 'coverage' and args.args and (
-        Path(args.args[0]).is_dir() or Path(args.args[0]).suffix in ('.toml', '.vpkg'))
-    if project_coverage and len(args.args) < 2:
-        args.args.append('--entries')
-    if args.command in ('edit', 'holes') or project_coverage:
+    if args.command in ('edit', 'holes'):
         run([resolved, '--quiet', '--log-level=error', 'build', 'viveLsp'], CORE, stdout=sys.stderr)
         command = ([CORE/'.lake/build/bin/viveLsp', '--' + args.command] if args.command != 'edit'
                    else [sys.executable, '-m', 'surface.tools.batch_edit'])
@@ -232,7 +236,7 @@ def run_command(args, parser, resolved, tools):
         run(command, Path.cwd())
         return
     binary = CORE/'.lake/build/bin/vive'
-    if args.command in ('opt', 'inspect', 'coverage'):
+    if args.command in ('opt', 'inspect'):
         run([binary, args.command, *args.args], Path.cwd())
     else:
         flags = [item for name in args.without for item in ('--without', name)]

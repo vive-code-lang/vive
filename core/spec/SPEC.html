@@ -973,7 +973,12 @@ proc forward&lt;T&gt; in item:T output?:T ok output err -
   return ok
 end
 </code></pre>
-<p>Typed headers use <code>name:Type</code> for a live input and <code>name?:Type</code> for a vacant slot. Exit lists name live arguments, without repeating their types. <code>=</code> retains the live inputs and may append additional argument names: <code>ok = result</code> also returns the initially vacant <code>result</code> argument. All names must exist and be unique; locals cannot become return arguments. <code>locals name:Type ...</code> precedes instructions/labels and declares vacant locals.</p>
+<p>Typed headers use <code>name:Type</code> for a live input and <code>name?:Type</code> for a vacant slot. Exit lists name live arguments, without repeating their types. <code>=</code> retains the live inputs and may append additional argument names: <code>ok = result</code> also returns the initially vacant <code>result</code> argument. All exit names must be unique and refer to arguments.</p>
+<p>Before the first instruction or label, declare scratch slots with <code>locals</code>.
+In <code>locals i j:word left right:owner</code>, the first two slots hold words and
+the last two hold owners. All four start vacant. A type applies back to
+the preceding untyped names on the same row. An initializer such as
+<code>table:bytes=palette</code> binds only the named slot. <a href="examples/literal-divmod.vive">Division example</a></p>
 <p>Procedure and record names use explicit <code>&lt;T,U&gt;</code> parameters; a <code>K:key</code> procedure bound permits structural key operations, while <code>T:ord</code> permits comparison through shared references. A call supplies its physical arguments. It can spell the entire type list, as in <code>call vector_push&lt;Reading&gt; vec item -&gt; yes no</code>, or omit it when the declared types of its slots determine every parameter. Inference matches corresponding type constructors. Nominal types must have the same name and argument count, and every occurrence of a parameter must agree. A vacant output of type <code>buffer&lt;word&gt;</code> can determine <code>T</code> for a formal <code>buffer&lt;T&gt;</code>. A parameter absent from all formals needs an explicit argument, as in the <a href="../bench/byte-windows/native.vive">byte-window <code>read_pair&lt;word&gt;</code> call</a>. Conflicting slot types reject the inferred call. Both forms check the type bounds, slot occupancy, visibility and aliasing.</p>
 <p>In a checked storage procedure header, <code>val name:word</code> accepts a live word. At entry, the body receives a private copy under the declared name. The body may overwrite or drop the copy. A jump back to the first source label continues with the current copy. On <code>return ok</code> and <code>return err</code>, the caller keeps the original word even when the exit list omits it. Other formals follow their declared write-back and occupancy rules on each exit.</p>
 <p>A literal or a repeated actual still requires every receiving position that uses it to satisfy scalar-input admission. Vacant inputs and foreign declarations cannot use the marker. Other admitted
@@ -2253,7 +2258,7 @@ crosses as a pointer and an element count. A byte or text view crosses as a
 pointer and a byte count. Host record fields follow declaration order and
 their names derive from Core field names. The caller supplies live, correctly
 typed backing for all nested descriptors throughout the call.
-<a href="../Vive/Core/IR/Declarations.lean">Entry admission</a> · <a href="../Vive/Core/Native/HostABI.lean">Wrapper generation</a> · <a href="../tests/integration/checked_optimizer/hosts.vive">Mixed host and storage example</a></p>
+<a href="../Vive/Core/HostEntry.lean">Entry admission</a> · <a href="../Vive/Core/Native/HostABI.lean">Wrapper generation</a> · <a href="../tests/integration/checked_optimizer/hosts.vive">Mixed host and storage example</a></p>
 <p>The wrapper symbol MUST be an ASCII C identifier beginning with <code>vive_</code>.
 Banked wrappers and copied-owner wrappers must also avoid runtime symbols
 such as <code>vive_allocation_policy</code>. Choose the exported C name independently
@@ -2679,7 +2684,7 @@ reachable leaf that requires host authority. This includes external and
 indirect providers and ambient operations, even with an explicit module
 grant. For a granted C provider, the <a href="#returning-a-c-struct">Rust value-root companion</a>
 exposes an unsafe call.
-<a href="../Vive/Core/Native/BorrowedABI.lean">Binding admission and results</a> · <a href="../Vive/Core/IR/Declarations.lean">Host authority</a> · <a href="examples/host.vive">Host example</a></p>
+<a href="../Vive/Core/Native/BorrowedABI.lean">Binding admission and results</a> · <a href="../Vive/Core/HostEntry.lean">Host authority</a> · <a href="examples/host.vive">Host example</a></p>
 <p>Host types are <code>word</code>, <code>bool</code>, <code>str</code>, a declared record name, <code>slice.Record</code> or <code>slice.str</code>. The latter renders a borrowed slice of Rust <code>String</code>; it is not an assumed layout-compatible slice of arbitrary foreign strings. Supported operations are <code>field dst src Record.member</code>, <code>len</code>, checked <code>get</code>, <code>str-eq</code>, <code>bool-eq</code>, <code>bool-xor</code>, <code>bool-word</code>, <code>bool-set</code>, admitted scalar operations and local control flow.</p>
 <p>A reachable host record produces a <code>Host</code> trait with lifetime-bound accessors. A provider supplies the declared projections and Rust checks the borrow lifetimes. The independent scheduler theorem applies to its represented operations. Native layout, host accessors and native compilers have separate trust assumptions.</p>
 <p>The C compiler and generated FFI are part of the native trust boundary. Compile and link the worker for the Rust caller's target. The Rust borrow checker enforces the public lifetimes.</p>

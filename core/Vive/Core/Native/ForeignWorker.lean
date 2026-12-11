@@ -1,9 +1,13 @@
+import Vive.C.Statement.Render
+import Vive.IEEE.Formula.Render
 import Vive.Core.Native.Operands
+import Vive.Core.Foreign
 import Vive.Core.Foreign.Recovery
 import Vive.Core.Native.Integer
 import Vive.Core.Foreign.SlotEffects
 import Vive.Core.Native.CSignatures
 import Vive.Core.Native.Callback
+import Vive.Core.Foreign
 import Vive.Core.Native.HostABI.Ranges
 
 /-! Render trusted foreign providers with the selected native worker calling convention. -/
@@ -13,7 +17,7 @@ private def pointerType (base : String) (ro : Bool) :=
   (if ro then "const " else "") ++ base ++ " *"
 
 private def nativeValueType : Ty → String
-  | .fp p => (IEEE.InputKind.fp p).cType
+  | .fp p => p.cType
   | t => objectName t
 
 /-- Pair the native type with its operand so named and addressed calls
@@ -49,7 +53,7 @@ private def functionType (fn : Foreign.CType) (mode : Foreign.CResult)
 private def storeValue (ty : Ty) (dst temp expr : String) : List String :=
   match ty with
   | .fp p =>
-    [s!"  {(IEEE.InputKind.fp p).cType} {temp} = {expr};", s!"  memcpy(&{dst}, &{temp}, sizeof({dst}));"]
+    [s!"  {p.cType} {temp} = {expr};", s!"  memcpy(&{dst}, &{temp}, sizeof({dst}));"]
   | _ => [s!"  {dst} = {expr};"]
 
 /-- Evaluate the provider once and normalize its result before ordinary exit publication. -/

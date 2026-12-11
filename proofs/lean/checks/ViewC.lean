@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import ViveProofs.Renderer.Header.Input
 import Vive.C.Copying.Fill
 import Vive.Core.Native.ObjectC.Machine.Literals
 import Vive.Compiler.Rendered.Objects
@@ -412,7 +413,7 @@ run_cmd
       throwError "accepted a modified literal fill at {before}"
 
 run_cmd
-  let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  let header ← ViveProofs.Renderer.Header.readRuntime "../../core/runtime"
   for (version,localEntry) in [("201402L",false),("201703L",true)] do
     let env : Vive.C.Views.Runtime.Environment := ⟨[("__cplusplus",version)],fun _ => false⟩
     let some src := env.select header | throwError "unrecognized C++ header"

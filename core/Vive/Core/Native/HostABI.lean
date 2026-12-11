@@ -1,3 +1,4 @@
+import Vive.Core.HostEntry
 import Vive.C.Word
 import Vive.Core.Requirements.Structural
 import Vive.Identifier
@@ -163,7 +164,7 @@ def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
   let api : Prototype := ⟨symbol, "bool", if workspace then .pointer "vv_word_workspace *" "workspace" :: base else base⟩
   let signature := api.declare embedded
   let typedHeader := if workspace then
-    some (hostHeaderStart symbol ++ "#include \"vive_frame.h\"\n" ++ cLinkage (signature ++ ";") ++ "#endif\n") else none
+    some (hostHeaderStart symbol ++ hostInclude ++ "\n" ++ cLinkage (signature ++ ";") ++ "#endif\n") else none
   return {code := definition entry embedded signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n" ++ finish ++ "\n}",
           signature, prototype? := some api, typedHeader, emitHeader := !embedded}
 
@@ -324,7 +325,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     unless byValue || host.needsHostTypes || !host.objects.isEmpty do return (none,[])
     let hostIncludes := if host.needsHostTypes then
       let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews layout.viewABI.cBinding?
-      "#include \"vive_core.h\"\n" ++ String.intercalate "\n" hostTypes ++ "\n"
+      hostInclude ++ "\n" ++ String.intercalate "\n" hostTypes ++ "\n"
       else ""
     -- Public types carry their own guards. An earlier declaration of this
     -- entry must not hide a type needed by another entry in the package.

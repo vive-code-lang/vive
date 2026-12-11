@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Recipes
+import Vive.Compiler.Package.Plan
 import ViveProofs.Packages.Enumeration
 
 /-! Native plans assemble worker objects followed by host adapters.

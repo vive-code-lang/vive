@@ -1,7 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Affine.Domain
+import Vive.Core.IR.ByteLayout
 
 namespace Vive.Core.Loops.Lanes
+
+open IR (Arg)
 
 abbrev Capture := Affine.Term
 
