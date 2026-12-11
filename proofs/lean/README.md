@@ -116,6 +116,11 @@ For a fixed input and allocator policy, the [public schedule certificate](VivePr
 - [Static independence](ViveProofs/Concurrency/Interference.lean) also fixes the final memory, slots and elapsed turns. A [frame-local arm](ViveProofs/Concurrency/Interference/Full.lean) fixes grant and bank identities too. A [three-window client](checks/ScheduleConfluence.lean) finishes in 126 turns under every order. [Imported workers](checks/HostConfluence.lean) exercise post-join faults and partial writes.
 - For an entry with no live inputs, a [policy decision tree](ViveProofs/HostEntry/Decisions.lean) can establish agreement even when internal outcomes differ. In the [destination contest](checks/DestinationConfluence.lean), opposite priorities select different winners. One order finishes in 28 turns and the other in 29. Both publish the same report.
 
+The [policy reader](ViveProofs/Concurrency/Decisions/Question.lean) follows
+only answers consistent with earlier allocations and dispatch admission.
+Its representative uses the largest admitted total as the capacity. A refusal
+at or below that total requires the policy’s single denied attempt.
+
 For replayable, certified independent workers with no native leaves, the [serial bridge](ViveProofs/Concurrency/Serial.lean) realizes a serial result within the original fuel. A return after $n$ scheduled turns takes at most $\lfloor(5n-1)/4\rfloor$ instructions in serial execution.
 
 #### Visits and progress

@@ -659,10 +659,11 @@ before and after preparing the native workers. `serviceWorker` compares the
 Reference outcome with the parsed C worker. Check `pendingProfiles` for
 launches still pending at the [100,000-tick budget](../Vive/Compiler/Service/Launch.lean).
 The [Reference](../Vive/Compiler/Service/Trace.lean)
-and [parsed C](../Vive/Compiler/Service/Worker/Waiting.lean) readers can finish
-a profile early when every selectable worker is waiting and all options those
-waits observe are fixed. Each reader proves that every remaining tick
-preserves its entire state.
+and [parsed C](../Vive/Compiler/Service/Worker/Stationary.lean) readers
+can finish a pending profile early when they prove every remaining tick
+preserves the entire state for every launch in that profile. Both a disabled
+wait and a jump to the current label can satisfy this test. The Reference
+scheduler still counts the jump as a non-waiting turn.
 
 The [Reference order checker](../../proofs/lean/ViveProofs/Concurrency/Communication/Service/Options.lean)
 and both readers share the same [launch domains](../Vive/Compiler/Service/Scope.lean).
@@ -680,7 +681,11 @@ the same successor state.
 The [launch option reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
 shares native turns across launches until a quiet worker needs a Reference
 response. It proves that resuming at that layer preserves the result and
-selector budget of a fresh search for each configuration.
+selector budget of a fresh search for each configuration. If every state
+in a nonempty frontier also appears among its productive successors, the
+[checker](../Vive/C/Service/Body/Scheduling/Checker.lean) proves that no
+search depth can settle every order. A spinning worker remains active
+for the deadlock check.
 
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
