@@ -4,6 +4,10 @@ Check the affected headers and expressions before rebuilding. A program can
 still compile after an output changes name or a shift changes direction.
 For earlier releases, review the [edition changes](spec/CHANGES.md).
 
+[Source changes](#source-changes-to-check) ·
+[Commands and dependencies](#update-commands-and-dependencies) ·
+[Optional syntax](#optional-shorter-forms)
+
 ## Source changes to check
 
 ### Preserve named procedure results
@@ -53,6 +57,7 @@ With `places: word`, `! tag code:u8` used to give a fresh `tag` type
 old types, write `! tag:word, code:u8` or `! tag, code:u8`.
 A place already declared by name keeps its type. In
 `-> count:word ! count tag code:u8`, `count` is a word on both exits.
+Use `! count tag, code:u8` to keep `tag` a word too.
 
 ### Keep nominal types when adopting built-in names
 
@@ -156,7 +161,7 @@ VIVE
 {"status":"ok","value":32}
 ```
 
-## Keep the same driver and result format
+## Update commands and dependencies
 
 From a checkout, run `./dev build`. The root `./vive` now handles standalone
 Surface and Core files as well as packages. **If you used the Python arithmetic
@@ -235,6 +240,19 @@ Their types, access modes and callable names differ.
 Run `./vive api FILE` before refreshing a stored fingerprint. The
 entry slots and both exits of public physical methods now contribute
 to the fingerprint even when the source and layout are unchanged.
+
+### Rebuild compiled package dependencies
+
+A draft 490 `.vpkg` with physical slots lacks the per-slot modes required
+by the package reader. Repack it from source with the new compiler,
+for example `./vive package pack codec -o codec.vpkg`. Keep your original
+`--body NAME` options for procedures a consumer runs under Reference.
+Rebuild dependencies before their consumers. This change needs no source
+edits and preserves the external C ABI. See [package builds](../core/design/packages.md).
+
+If you have only the old archive, obtain a rebuilt `.vpkg` from its
+publisher or keep using the compiler that matches the archive. Generating
+a new consumer alone cannot restore the missing slot descriptions.
 
 ### Ship the runtime headers together
 
