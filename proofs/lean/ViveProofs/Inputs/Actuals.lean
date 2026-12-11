@@ -40,7 +40,7 @@ theorem call (args : List (Nat × Nat)) (xs : WordSlots) :
   | nil => simp
   | cons a rest ih => rw [List.foldl_cons,ih,passed,List.forall_mem_cons,and_assoc]
 
-private theorem disabled (xs : WordSlots) :
+theorem disabled (xs : WordSlots) :
     Ready p (xs.setIfInBounds j none) i ↔ Ready p xs i ∧ i ≠ j := by
   unfold Ready
   simp only [Array.getElem?_setIfInBounds]
@@ -55,12 +55,13 @@ theorem drop (changed : List Nat) (xs : WordSlots) :
   | nil => simp
   | cons j rest ih => rw [List.foldl_cons,ih,disabled,List.mem_cons,not_or,and_assoc]
 
-theorem initial (q : CheckedProc) : Ready p (ScalarInputs.initial q) i ↔ Kind.word.initial q i := by
+theorem initial (q : CheckedProc) :
+    Ready p (ScalarInputs.initial q) i ∧ AddressFree q.code.toList i ↔ Kind.word.initial q i := by
   unfold Ready ScalarInputs.initial Kind.initial Kind.eligible
   simp only [withAllowedSlots_eq,Array.getElem?_mapIdx,List.getElem?_toArray]
   cases q.decl.args[i]?
   · simp
   rename_i slot
-  by_cases cond : slot.ty = .word ∧ eligible q i <;> simp [cond,Contains]
+  by_cases value : slot.ty = .word <;> cases eligible q i <;> simp [value,Contains]
 
 end ViveProofs.Inputs.Word
