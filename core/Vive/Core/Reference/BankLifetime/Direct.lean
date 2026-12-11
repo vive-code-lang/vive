@@ -69,11 +69,22 @@ private theorem cleared (rs : Array System.Row) (ss : Slots) (i : Nat) (r : Syst
   rw [CallInventory.value_eq_join (ss.set! i none),Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,if_pos rfl]
   split <;> simp
 
-theorem step_drop (site : a.frame.proc.code[a.frame.pc]? = some (.step (.drop i) y n))
-    (ran : Scheduler.active p cfg policy a w = .ok (t,z)) : Advances a w y n t z := by
+/-- A successful drop clears the source and closes its bank only for a direct owner. -/
+theorem dropped (site : a.frame.proc.code[a.frame.pc]? = some (.step (.drop i) y n))
+    (ran : Scheduler.active p cfg policy a w = .ok (t,z)) :
+    z.nextBank = w.nextBank ∧
+      t = .active (continued a y (a.frame.slots.set! i none)
+        (if a.frame.proc.decl.slots[i]!.ty == Ty.owner then
+          a.banks.set! i (a.banks[i]!.close?.getD a.banks[i]!) else a.banks)) := by
   cases got : liveAt a.frame.slots i <;>
     simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,runOp,got,bind,Except.bind,pure,Except.pure] at ran
-  split at ran <;> cases ran <;> refine .next (.inl rfl) rfl rfl rfl (by simp) rfl ?_
+  obtain ⟨rfl,rfl⟩ := ran
+  simp [continued]
+
+theorem step_drop (site : a.frame.proc.code[a.frame.pc]? = some (.step (.drop i) y n))
+    (ran : Scheduler.active p cfg policy a w = .ok (t,z)) : Advances a w y n t z := by
+  obtain ⟨cursor,rfl⟩ := dropped site ran
+  split <;> refine .next (.inl rfl) rfl rfl rfl (by simp [continued]) cursor ?_
   · apply cleared
     intro r at_
     simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,at_,Option.getD_some]

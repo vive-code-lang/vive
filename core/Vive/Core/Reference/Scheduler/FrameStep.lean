@@ -4,11 +4,18 @@ import Vive.Core.Reference.Provider.Scheduled
 
 namespace Vive.Core.Reference.Scheduler
 
-/-- The scheduler can disable allocation, deny a specific bank receipt
-    or refuse to issue a new receipt from an exhausted bank. -/
-abbrev allocationDenied (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (i : Nat) (issue : Bool) :=
-  let b := a.banks[i]!
-  !cfg.allocation || cfg.deny == some (b.bank,b.next) || (issue && b.next ≥ 2^64-1)
+theorem issueOwner_rows (rows : Array System.Row) (i : Nat) (log : AllocationLog) (slot : Option Value) :
+    (issueOwner rows i log slot).1 = rows.set! i (issuedRow rows[i]!) ∨
+    ((issueOwner rows i log slot).1 = rows ∧ ∀ id xs, slot ≠ some (.owner id xs)) := by
+  unfold issueOwner
+  split
+  · exact .inl rfl
+  · exact .inr ⟨rfl,by assumption⟩
+
+@[simp] theorem issueOwner_size : (issueOwner banks i log value).1.size = banks.size := by
+  rcases issueOwner_rows banks i log value with made | ⟨same,_⟩
+  · rw [made]; simp
+  · rw [same]
 
 /-- Observers of the active frame, stack and memory can ignore bank
     bookkeeping. Either an allocation is denied or the value machine advances. -/
