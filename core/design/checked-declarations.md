@@ -57,7 +57,8 @@ Lean clients import `Vive.Core.Declarations`. Use `fromFile path` for the
 public view and `withinFile path` for lexical scope. `ofSource sources`
 accepts loaded texts, and `ofProgram program` accepts a parsed program.
 Pass `(some origin)` to either to select a module's scope. See the
-[projection and CLI implementation](../Vive/Core/Declarations/Projection.lean).
+[checked projection](../Vive/Core/Declarations/Checked.lean) and the
+[file and command implementations](../Vive/Core/Declarations/Projection.lean).
 
 ## Interpret exit occupancy
 
@@ -770,7 +771,7 @@ not establish whole-program equivalence to machine code.
 ## Read the JSON interface
 
 The [interface types](../Vive/Core/Declarations/Interface.lean) define the
-information available to a frontend. The [projection](../Vive/Core/Declarations/Projection.lean)
+information available to a frontend. The [encoder](../Vive/Core/Declarations/Encoding.lean)
 defines the JSON field names and when optional fields appear. File queries
 visit the entry module first, then imports depth first in source order.
 Shared and cyclic imports appear once at first visit. Procedures and nominals
