@@ -37,8 +37,9 @@ attribute [effect_steps] Records.pure Records.get Records.lift Records.error
   unfold samePending
   preserves_scopes
 
-@[effect_steps] theorem incompatible_records (site a b) : Records False (incompatible (α := α) site a b) :=
-  Records.error
+@[effect_steps] theorem incompatible_records (site a b) : Records False (incompatible (α := α) site a b) := by
+  unfold incompatible
+  preserves_scopes
 
 @[effect_steps] theorem combine_records (site a b) : Records False (combine site a b) := by
   unfold combine

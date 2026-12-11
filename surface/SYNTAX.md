@@ -196,6 +196,11 @@ returns `choose(pair(a,b))` as `Result[Digit,Digit]`. That contract lets
 
 With inputs `[3,8]`, the result is 8. An annotation is useful if the result has no typed caller and its body only returns a tag or a number.
 
+A conflict between two numeric domains can be resolved with a checked
+conversion such as `Digit(x)`. For records, sums and owners, check
+that the argument in each position has the exact nominal type the
+callee expects.
+
 Keep the type on each `view`, `edit` or `take` input when omitting a result.
 For example, `first(view data:bytes) => u8(data[0]);` returns a byte by value.
 With an explicit result, a helper can infer the nominal type of a

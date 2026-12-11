@@ -80,6 +80,7 @@ class PrivateValueSignatures(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught:
             check(source.replace('query(xs,ys)', 'query(ys,xs)'))
         self.assertEqual(caught.exception.code, 'S_TYPE')
+        self.assertNotIn('conversion', caught.exception.message)
 
     def test_identical_layouts_do_not_unify_at_call_sites(self):
         with self.assertRaises(Diagnostic) as caught:
