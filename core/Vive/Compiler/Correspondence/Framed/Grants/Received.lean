@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Attach
 import Vive.Compiler.Correspondence.Framed.Grants.Requests
 import Vive.Compiler.Correspondence.Framed.Indexed.Parents.Agreement
 import Vive.Compiler.Correspondence.PostedActions
@@ -38,14 +39,14 @@ def received (e : Surface.Expr) (i : NamedInput) (p : Frame.Order.Program) (q : 
     Result (Received e i p q stop slot path) := do
   let some ⟨r,seen⟩ := (i.grant?.bind Grant.producer?).attach | throw "missing grant result"
   let some (_,fields) := producer? (parent e) | throw "missing grant producer"
-  let ⟨a,first⟩ ← Capture.checked (Capture.lookup p.script i.first)
-  let ⟨b,last⟩ ← Capture.checked (Capture.lookup p.script i.ready)
-  let ⟨call,hit⟩ ← Capture.checked (Invocation.between p.script r.first r.last)
-  let ⟨proc,found⟩ ← Capture.checked (p.script.scope.resolve p.script.frame.origin call.name)
+  let ⟨a,first⟩ ← Result.attach (Capture.lookup p.script i.first)
+  let ⟨b,last⟩ ← Result.attach (Capture.lookup p.script i.ready)
+  let ⟨call,hit⟩ ← Result.attach (Invocation.between p.script r.first r.last)
+  let ⟨proc,found⟩ ← Result.attach (p.script.scope.resolve p.script.frame.origin call.name)
   let some ⟨f,formal⟩ := proc.args[r.position]?.attach | throw "missing grant result formal"
   let some ⟨owner,supplies⟩ := call.args[r.position]?.attach | throw "missing grant result place"
-  let ⟨arg,key⟩ ← Capture.checked (Capture.operand p.script r.place)
-  let ⟨dest,route⟩ ← Capture.checked (FieldLoan.locate p owner (storedFields p r fields))
+  let ⟨arg,key⟩ ← Result.attach (Capture.operand p.script r.place)
+  let ⟨dest,route⟩ ← Result.attach (FieldLoan.locate p owner (storedFields p r fields))
   if ok : producer? (parent e) = some (r.target,fields) ∧
       (a ≤ call.pc ∧ call.pc < b ∧ b ≤ stop) ∧ (f.live = false ∧ f.name ∈ proc.yes) ∧
       arg = .reg owner ∧ dest = (slot,path) then
