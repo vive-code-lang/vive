@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Primitive
+import Vive.Core.Reference.Primitive.Eval
 import Vive.Core.Result.Lists
 
 /-! A local descriptor table copies its input descriptors in order. The backing

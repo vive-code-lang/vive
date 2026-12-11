@@ -15,6 +15,9 @@ def main(argv):
     from surface.tools.native_frontend import Diagnostic
     from surface.tools.core_interface import CoreSourceRejected
     try:
+        if cmd == 'context':
+            from surface.tools.context import main as context
+            return context(rest)
         if cmd == 'edit':
             from surface.tools.edit_command import main as edit
             return edit(rest)

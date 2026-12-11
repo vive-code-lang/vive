@@ -23,12 +23,12 @@ def outline (m : ParsedModule) : Json := Json.mkObj [
   ("imports", importsJson m),
   ("functions", Json.arr <| m.declarations.filterMap functionDecl)]
 
-/-- Parse one complete block and report whether its last lexical span is
+/-- Parse one complete value body and report whether its last lexical span is
     a line comment that would continue into a same-line suffix. -/
 def fragmentBoundary (path source : String) : Except String Bool := do
   let finish := fun last tokens => (tokens,Lexer.lineComment source false last (Lexer.byteAt source last))
   let (tokens,comment) ← Lexer.scanWith source path false finish 0 1 1 #[]
-  let p : Parse Unit := do discard block; expect "<eof>"
+  let p : Parse Unit := do discard Parser.valueBody; expect "<eof>"
   discard <| Pass.finish p {path, tokens, recordHeads := true}
   return comment
 

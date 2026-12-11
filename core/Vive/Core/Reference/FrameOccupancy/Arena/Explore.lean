@@ -103,7 +103,7 @@ def explore (tags : Tags) (driver : Hosted.Driver σ) (p : Checked) (cfg : Runti
     | 0 => throw "unable to certify all branches within the supplied depth"
     | n+1 =>
       let here ← checkNeeds tags w.1.memory t
-      let all ← each (P := fun v => ∃ x, v = .ok x ∧ All tags driver p cfg policy post n x.1 x.2)
+      let all ← Certification.all (P := fun v => ∃ x, v = .ok x ∧ All tags driver p cfg policy post n x.1 x.2)
         (fun v => do
           match v with
           | .error msg => throw msg

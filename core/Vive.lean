@@ -21,6 +21,7 @@ import Vive.Interface
 import Vive.Io
 import Vive.Pipeline
 import Vive.Protocol
+import Vive.ProtocolLibrary
 import Vive.Publish
 import Vive.Reactor
 import Vive.ResourceExamples

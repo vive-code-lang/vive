@@ -2,7 +2,7 @@
 import Vive.Compiler.Load
 import Vive.Core.Destination.Steps
 import Vive.Core.KeyLower
-import Vive.Compiler.Coverage.ProviderUnit
+import Vive.Compiler.Coverage.Products
 import Vive.C.Sync.Workers.Link
 import Vive.Compiler.Rendered.Callbacks.Binding
 import Vive.C.Sync.Source.Comparison
@@ -17,7 +17,7 @@ private def selected (program : Checked) (name : String) : IO Unit := do
   let p := (← IO.ofExcept (program.reachable name)).declineAssembly
   let some q := p.findProc? name | throw (IO.userError s!"missing {name}")
   let some role := Role.named name | throw (IO.userError name)
-  let (m,u,_) ← IO.ofExcept (providerUnit p name (products program p name))
+  let (m,u,_) ← IO.ofExcept (products program p name).providerUnit
   unless (connect p q u (m.symbol name) role).isSome do throw (IO.userError s!"invalid source or C worker at {name}")
 
 open Vive.C.Sync in

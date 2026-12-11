@@ -3,7 +3,7 @@ import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.ConstructorShape
 import Vive.Surface.Frame.Expressions.Emit
 
-/-! Construct records and arrays, retaining earlier fields if a later field refuses. -/
+/-! Construct aggregates, retaining earlier fields if a later field refuses. -/
 
 namespace Vive.Surface.Frame.Expressions
 
@@ -59,6 +59,7 @@ def construct? (evalField : Expr → String → Bool → Compile String)
   let ctx ← get
   let some (ty,layout) := constructorType? ctx.shapes ctx.calls t.text expected | do
     if t.text == "." then problem t ".(...) needs an expected record type or fixed array type"
+    if t.text == "[]" then problem t "[...] needs a fixed array type or a local bytes[] declaration"
     return none
   let (tag,items) ← match layout with
     | .named tag =>
@@ -77,7 +78,7 @@ def construct? (evalField : Expr → String → Bool → Compile String)
   let operands ← stageOperands <| items.mapM fun (arg,fieldType) => do
     if let some src := movedField? arg then return ← resolve src.text
     let field ← freshSlot fieldType
-    discard <| evalField arg field (checked && tag.isNone)
+    discard <| evalField arg field checked
     retainField arg.site fieldType field
   let moves := items.any fun (arg,_) => (movedField? arg).isSome
   let target := constructorDestination? ty expected dest moves

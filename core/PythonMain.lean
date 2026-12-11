@@ -2,6 +2,7 @@
 import Vive.Compiler.FileCommand
 import Vive.Compiler.NativeCommand
 import Vive.Compiler.Package.Command
+import Vive.Compiler.LoopReport
 import Vive.Surface.Driver
 
 open Vive

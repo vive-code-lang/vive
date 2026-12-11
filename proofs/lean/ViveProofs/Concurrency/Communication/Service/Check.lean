@@ -23,7 +23,7 @@ private def verify [DecidableEq α] (x : Input α) (val : α) (fuel : Nat) (s : 
       if let some u := prefer? x.graph s x.admitted then
         let more ← verify x val n u.val h
         return ⟨fun cfg ok => preferred end_ u.property (more.down cfg ok)⟩
-      let all ← Ownership.Arena.each (P := fun k => Applicable h (Rest x val k)) (fun k => branch h k.query fun sample hs same =>
+      let all ← Vive.Certification.all (P := fun k => Applicable h (Rest x val k)) (fun k => branch h k.query fun sample hs same =>
         match move : k.take sample with
         | .error msg =>
           return ⟨fun cfg ok u ran => by rw [k.agrees (same cfg ok),move] at ran; cases ran⟩

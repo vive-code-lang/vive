@@ -53,7 +53,31 @@ order. The [signed example](spec/SPEC.md#s-numeric-005) gives −2 for
 `adjust(-5, 3)`. A comma starts a new group, so `value, delta:Balance`
 leaves `value` untyped.
 
-The [first program](../docs/first-program.md) returns a single number. A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
+The [first program](../docs/first-program.md) returns a single number. For a single return, write `=> expression;` in place of `{ return expression; }`.
+In the [complete example](spec/examples/concise.vive), the public signature
+determines the input and result type of the private helper.
+
+```vive
+module concise;
+domain N = 0..10;
+
+twice(n) => n+n;
+pub run(n:N) -> N => twice(n);
+```
+
+<!-- vive:run -->
+```sh
+./surface/vive run surface/spec/examples/concise.vive --entry run --inputs '[5]'
+```
+
+```json
+{"value":10,"status":"ok"}
+```
+
+Input 6 traps because 12 exceeds the upper bound of `N`. Write an effect
+annotation before `=>`. Use `= target;` only to bind a provider.
+
+A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
 
 `sum Choice { Empty, Item(N) }` declares a type. You can also name a
 function `sum`, bind `sum := a + b;` or read a field with `row.sum`.
@@ -89,12 +113,53 @@ Keep `n = 0` and change `mode` to 1. The helper still returns `Err(0)`. This tim
 {"status":"trap"}
 ```
 
+Use explicit bounds for a restricted domain, as in `domain Count = 0..20;`.
+For a whole integer range, write [`domain Tick = word;`](spec/examples/full-word-domain.vive)
+or name a fixed width, as in `domain Delta = i16;`. Each declaration gives
+the integers a distinct type. Even if two domains have the same bounds, use
+an explicit conversion to pass a value from one to the other.
+
+Write `total += amount;` for `total = total + amount;`. A single numeric
+record field can also be updated. For example, `row.total -= price + fee;`
+subtracts the sum of `price` and `fee`. Read the previous value once and
+publish the replacement only after all the checks succeed.
+
+A typed destination can supply the domain for a byte or word read. Here
+`at` checks the index and returns the selected byte only if it fits `Digit`.
+
+```vive
+module digits;
+pub domain Digit = 0..9;
+pub domain Index = 0..65535;
+pub at(view data:Bytes, i:Index)->Digit { return data[i]; }
+```
+
+Likewise, `n:Index := data.len;` checks the length against `Index`. In an
+unannotated local, write `n := Index(data.len);`. For arithmetic, choose
+the domain before computing, as in `Digit(data[i]) + 1`.
+[Checked reads](spec/SPEC.md#s-library-018)
+
 For a domain covering the entire unsigned word, `x <<% k` and `x >>% k`
 use the low six bits of the count. For example, `4 <<% 66` gives 16.
 Use `<<` and `>>` to reject counts outside 0 through 63.
 Checked left shift also rejects overflow. [Shift rules](spec/SPEC.md#s-numeric-004)
 
 See the [domain rules](spec/SPEC.md#vc-001) for checked arithmetic, the [outcome rules](spec/SPEC.md#vc-003) for matching and propagation, and the [export guide](CORE_INTERFACE.md#direct-runtime-scalar-export) for what a native caller observes.
+
+### Infer private parameter and result types
+
+In the [pair example](spec/examples/private-value-returns.vive), `pair(a,b) { return Pair(a,b); }` needs no type annotations. The constructor names the record and its two fields have type `Digit`. The public caller supplies `Result[Digit,Digit]` when it returns `choose(pair(a,b))`. That tells `choose` which outcome its `Ok` and `Err` belong to.
+
+<!-- vive:run -->
+```sh
+./surface/vive run surface/spec/examples/private-value-returns.vive --entry digit --inputs '[3,0]'
+```
+
+```json
+{"value":3,"status":"ok"}
+```
+
+With inputs `[3,8]`, the result is 8. An annotation is useful if the result has no typed caller and its body only returns a tag or a number. Keep explicit types and modes when ownership crosses the call. See [private value inference](spec/SPEC.md#s-infer-004).
 
 ## Read both exits of a procedure
 
@@ -122,7 +187,7 @@ The checker follows both calls to a wrapping addition. This also works
 if `advance` comes from a package whose checked interface says it
 cannot refuse. If you add a guard to `advance`, the outer caller
 must handle refusal or delay initializing `left`. The
-[package edit test](../core/tests/integration/packages/edit_plans.py)
+[package edit test](../core/tests/integration/packages/plan_values.py)
 shows how changing the dependency affects a cached caller.
 
 With either input spelling, write `-> low high:u8 count:word` for two
@@ -140,12 +205,13 @@ the usual shape in this decoder has zero width and flags.
 places: word
 fn decode tag -> kind, width flags=0
   if tag == 1 return 5
+  if tag == 2 return 7 32
   return 7 32 1
 ```
 
-The first return supplies all three values, `5 0 0`. The second
-supplies them explicitly. A caller still receives three words.
-You can omit the whole final group or write all its values.
+A caller always receives three words. The first branch returns `5 0 0`,
+the second `7 32 0` and the last `7 32 1`. You can omit any trailing
+values covered by the default.
 Separate the two groups with a comma or a type annotation. The default must
 be an integer literal that fits every result in the final group. Vive
 checks the resolved types even if you supply every result explicitly.
@@ -197,6 +263,12 @@ contains only `kind`, `fault(..p)?` uses that same default.
 requires each selected field. For a single named result, a binding
 such as `sold = quote(..)?` selects the logical inputs and their defaults.
 A physical invocation supplies its full frame.
+
+In a logical call, you can name inputs after any positional inputs.
+Write each name once, in declaration order. With
+`fn price(seed:word, fee:word=7, scale:word=2)`,
+`price(seed, scale: 5)?` uses a fee of 7 even if the caller has a local
+`fee`. Write `price(seed, .., scale: 5)?` to use that local.
 
 ### Give record fields a default
 
@@ -331,6 +403,10 @@ if try invoke advance(..)
 a different name. Each access uses the original record, so a call can
 see and update the live fields even if it refuses. The declaration
 itself makes no copy and takes no loan. [Run both outcomes](../core/tests/integration/source_forms/live_fields.vive).
+
+Use `count += step` to add to a writable place. In a braced procedure,
+end the update with a semicolon. For example, [`bump`](../core/tests/integration/typed_modules/store.vive)
+uses `revision +%= 1;` to wrap an unsigned increment.
 
 Use `count++` to add one or `count--` to subtract one. Both are statements.
 For example, `slots[next(edit cursor)?].count++` calls `next` once and
@@ -733,15 +809,19 @@ This refuses if `low` or `high` exceeds 65,535 or `scale` exceeds 255.
 An expression with typed operands finishes in its own arithmetic domain
 before the result is converted. A refusal skips the remaining fields.
 
-For a fixed array, list one value per element. With
-`struct Sample values:u16[2]`, write `let sample:Sample = .(.(7 9))`.
-To replace the pair together, write `sample.values = .(left right)?`.
+For a fixed array, put one value per element in brackets. The type can
+come from a local, field, parameter or result. With
+`struct Sample values:u16[2]`, write `let sample:Sample = .([7 9])`.
+To replace the pair together, write `sample.values = [left right]?`.
 If either conversion refuses, the previous pair stays in the field.
+Use commas between expressions, as in `[x + 1, y - 1]`.
+The contextual constructor `.(left right)?` works for the same array.
+See [arrays of records](../core/examples/compare_windows.vive).
 
 When the elements follow a pattern, write the pattern once.
 
 ```vive
-let offsets:word[4] = .(static for i in ..4 => base + i)
+let offsets:word[4] = [static for i in ..4 => base + i]
 let chunks:bytes[] = [static for n in [2 0 1] => data[4*n,4]]
 ```
 
@@ -818,6 +898,14 @@ To share an existing reference, borrow it again. In the
 second worker a reference to the same destination arena. The first
 worker keeps `view`. Their caller waits for both workers to finish.
 
+A variant can share a type within a case. The
+[binary tree](../examples/benchmarks-game/binary-trees.vive) declares
+`private variant Node = Leaf | Branch left right:Box<Node>`.
+`Branch(move left, move right)` takes both boxes in that order.
+In a braced module, write `Branch(left right:Box<Node>)`. A comma
+ends a group, so `Shift(first last:word, word)` has two named fields
+and a third, anonymous word.
+
 A variant gives each case a zero-based ordinal. In the
 [queue example](../core/tests/integration/packages/queue/jobs.vive),
 `Payload::Mark` is zero and `Payload.len` is two.
@@ -825,6 +913,18 @@ A variant gives each case a zero-based ordinal. In the
 `array<word,Bin.len*Payload.len>` reserves one counter per bin and case.
 Reordering cases changes their ordinals. Use a `codes` family with
 explicit values when numbers must stay fixed across revisions.
+
+The destination type selects the variant. As with a record, append `?` to
+check each integer field before evaluating the next one.
+
+```vive
+variant Token = End | Letter byte:u8
+
+fn letter(n:word): Token
+  return Letter(n)?
+```
+
+`letter(255)` produces `Letter(255)`. `letter(256)` refuses.
 
 ### Borrow or copy record fields
 
@@ -1698,6 +1798,8 @@ Put shared types on a `columns:` line. You can write
 Each table lists its own columns, in order, and can set a default
 for any of them. In `columns start low high:u32`, `start` keeps
 its declared type. The new names `low` and `high` share `u32`.
+Use `word` or `u64` for a full-width unsigned column. For example,
+`flags:word<Mode.mask>` can store bit 63 for a member numbered 63.
 
 ```vive
 codes Mode =
@@ -1724,9 +1826,9 @@ codes FrameTime columns seconds:f64
 Use a named row to read one of its columns. For example,
 `IOAction::Scan.cost` reads 12. Within `codes: IOAction`, write
 `::Scan.cost`. Opening the members with `codes: IOAction::*` also
-allows `Scan.cost`. In each form the selected member supplies the
-index into `IOAction_cost`. For a computed index, write
-`IOAction_cost[index]`.
+allows `Scan.cost`. For a computed row, write `IOAction.cost[index]`.
+The index is evaluated once. A local place called `IOAction` takes
+precedence. You can still name the generated table `IOAction_cost`.
 
 `Poll` and `Check` take the default mode and have distinct row
 numbers 0 and 1. `Scan` overrides `mode` in its declared position.
@@ -2065,15 +2167,17 @@ indentation as `static if`. A plain `else` still pairs with a run-time
 You can also write `static let wide = n > 1` followed by `static if wide`.
 The ordinary `if` above selects the read at run time.
 
-Use `static let` to calculate a word during expansion. You can
-use the result in generated names, loop limits and expressions.
+Write `static name := expression` or `static let name = expression`
+to calculate a word during expansion. Both forms work in a procedure,
+a declaration template, a generated table or an assembly fragment.
+Use the result in names, loop limits and expressions.
 
 ```vive
 fn dot_pairs x0 x1 x2 x3:word -> :word
   sum = 0
   static for i in ..2
-    static let left = 2 * i
-    static let right = left + 1
+    static left := 2 * i
+    static right := left + 1
     sum += x{left} * x{right}
   return sum
 ```
@@ -2904,9 +3008,16 @@ precision at compile time in either mode. For `f32(7 / 2)` the integer division
 yields 3 before the conversion. A transparent alias such as `type Sample = f32`
 also works as `Sample(x)`. A visible procedure of the same name takes precedence.
 
+In a logical procedure, use `sqrt(x)` for a square root. Use `fma(a, b, c)`
+to round the product plus the addend once. For example,
+`fn magnitude(x y:f32) -> value:f32 = sqrt(fma(x, x, y * y))` rounds
+`y * y` first. Both calls follow the enclosing floating-point policy.
+A visible procedure or constructor of the same name takes precedence.
+
 A floating parameter can take a computed constant such as
-`static(1.0 / 3.0)`. The compiler rounds each step to the parameter's
-precision and passes the result as a literal. See the [rounding
+`static(7 / 2)`. Each whole or fractional decimal literal takes the
+parameter’s floating precision. The compiler rounds each step and passes
+the result, here 3.5, as a literal. See the [rounding
 examples](../core/design/ieee/README.md).
 
 ## Parameter access and writeback
@@ -3252,7 +3363,8 @@ a caller's `..body` block also keep their original meaning. Inside
 `instructions`, a supplied block can use `static if`, `static for` and
 `static let`. An assembly fragment can select its `..body` at most once.
 
-The wildcard picks up bare `=` and `:=` targets, `let` names, initialized
+The wildcard picks up bare `=` and `:=` targets, typed `name:T :=`
+bindings, `let` names, initialized
 `using` names, explicit `place name = root` aliases, loop binders and
 `static let` names. To keep an output available by its usual name, add
 a parameter such as `out=out`. A place only written by a call needs an
@@ -3272,10 +3384,13 @@ private place per index. Read the first with `{saved}0`. If you
 prefer `{saved}_{i}`, read it with `{saved}_0`. These names stay private
 when passed to another fragment.
 You can make a local function private too. Declare `local read` and
-define `let read = fn => value` in the fragment. Call `read()?` there
+define `read := fn => value` in the fragment. Call `read()?` there
 or from another local function. To handle refusal, use `if try read(result)`.
 The caller's own `read` stays in scope in the caller's block.
 `isolated` and `permit` check the same local function and its captured inputs.
+A stored closure can use `task:Read := fn` followed by an indented body.
+It can capture a private local even if the caller has a place with the
+same name. [Stored closure in a fragment](../core/tests/integration/callable/private.vive)
 Private names follow the usual place rules. For example, `clz hi n`
 can introduce a word, and `each [hi mid]` can read both private places.
 For more examples, see the [binary search](../core/std/partition_point.vive)

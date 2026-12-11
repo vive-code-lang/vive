@@ -1,9 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Frame.Contract
+import Vive.Compiler.Correspondence.Link.Frame
 import Vive.Compiler.Correspondence.Script
 import Vive.Core.Check.Elaboration
+import Vive.Core.Check.Resolve
 import Vive.Frontend.Body
 import Vive.Frontend.Inputs
+import Vive.Source.LineLexer
 
 /-! Read the same lexical places and arguments as the framed parser.
     Continuations remain symbolic until a separate translation check. -/

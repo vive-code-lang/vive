@@ -3,6 +3,8 @@ import Vive.Surface.ModuleGraph.Capture
 import Vive.Surface.Resolve
 import Vive.Surface.Profiles.FailureScopes
 import Vive.Surface.Pipeline
+import Vive.Surface.Pipeline.Lower
+import Vive.Surface.Profiles
 import Vive.Surface.Operations
 import Vive.Surface.Provider.Options
 import Vive.Surface.Ownership.TerminalTails

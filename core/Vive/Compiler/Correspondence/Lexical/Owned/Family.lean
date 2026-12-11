@@ -36,8 +36,7 @@ theorem Member.arity (mem : Member c p child) (caller : q ∈ p.procs)
     {pc : Nat} (site : q.code[pc]? = some (.step (.call name types args ws) y z))
     (named : child.decl.name = name) (sent : prepareCall s args ws = .ok (some (actual,parents))) :
     actual.size = child.decl.args.length := by
-  have checked := Array.all_eq_true'.mp (List.all_eq_true.mp mem.incoming _ caller) _ (Array.mem_of_getElem? site)
-  simpa [named,prepare_size sent] using checked
+  exact (prepare_size sent).trans (arity_at_call mem.incoming caller site named)
 
 theorem Member.result (member : Member c p q) (same : prog.records = p.records)
     (source : prog.source name = some c) (count : args.size = q.decl.args.length)

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.FiniteFma
-import Vive.Core.Optimize.Pipeline
+import Vive.Core.Optimize.Program
 import Vive.Core.Optimize.LinearByteFold
 import Vive.Core.Optimize.Loops.Observed
 import Vive.Core.Optimize.Loops.Select

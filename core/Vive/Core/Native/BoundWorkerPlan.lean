@@ -9,9 +9,6 @@ import Vive.Core.Optimize.Loops.Info
     the checked graph. Recheck them using the selected native storage plan. -/
 namespace Vive.Core.Native.BoundWorker
 
-abbrev Positions := List Nat
-abbrev Frames := Std.HashMap String Positions
-
 /-- Price the inter-unit direct ABI, which passes each position as one
     scalar, reference or slot pointer. A multi-word view is one pointer
     to its descriptor. Above eight carriers, both the six-register SysV

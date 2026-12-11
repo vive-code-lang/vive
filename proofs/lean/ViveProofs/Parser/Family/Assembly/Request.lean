@@ -26,9 +26,6 @@ private theorem delimited_iff {p : Parse α} (read : ∀ c v t, Reads p c v t �
   · rintro ⟨_,u,name,assign,last,rfl⟩; exact ⟨u,name,assign,last⟩
   · rintro ⟨u,name,assign,last⟩; exact ⟨v,u,name,assign,last,rfl⟩
 
-private theorem take_binder : Pass.finish Frame.StaticWord.binder c = .ok (key,t) ↔
-    Delimited (Binder true) "=" c key t := delimited_iff fun _ _ _ => binder_iff
-
 private theorem take_head : Pass.finish (Frame.Family.binders true <* expect "in") c = .ok (head,t) ↔
     Delimited (Head true) "in" c head t := delimited_iff fun _ _ _ => head_iff
 
@@ -45,10 +42,10 @@ theorem selectionScope_iff : selectionScope books env name = .ok scope ↔
 
 def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyAssembly.Directive) : Prop :=
   let start : Cursor := {path,tokens:=ts,pos:=2}
-  match ts[1]!.text with
+  match Frame.FamilyDirective.operation ts 0 with
   | "let" =>
     ∃ mark t key digits last,
-      Delimited (Binder true) "=" start mark t ∧ Layout.Static.Binding books path (bound env ts t.pos) 0 key digits last ∧
+      Layout.Static.BindingPrefix path ts 0 mark t ∧ Layout.Static.Binding books path (bound env ts t.pos) 0 key digits last ∧
       Directive.binding key digits = d
   | "if" =>
     ∃ n, Layout.Static.NamedValue books path ((bound env ts 2).extract 2 (ts.size-1)) ts[0]!.toSite n ∧
@@ -75,7 +72,7 @@ theorem read_iff {d : Directive} :
   intro _
   unfold Starts
   split
-  all_goals simp only [Layout.bind_result,Prod.exists,selectionScope_iff,take_binder,take_head,take_family,
+  all_goals simp only [Layout.bind_result,Prod.exists,selectionScope_iff,Layout.Static.binder_iff,take_head,take_family,
     Layout.Static.binding_iff,Layout.Static.named_iff,pure,Except.pure,failAt,Except.ok.injEq,reduceCtorEq]
   all_goals simp_all only [exists_and_left]
   · simp [Layout.Static.otherwise_iff,finish_iff]

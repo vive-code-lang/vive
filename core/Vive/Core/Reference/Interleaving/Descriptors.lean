@@ -83,8 +83,7 @@ theorem primitive_kept (held : preserves p d i (.step op y n) = true)
       · simp [Array.set!_eq_setIfInBounds,bne_iff_ne.mp held]
   · cases eq
     rcases Bool.or_eq_true_iff.mp held with ordinary | extra
-    · obtain ⟨changed,known,away⟩ := Range.preservesSlot_on_edge ordinary out.ok
-      exact Range.reference_writes ran known i away
+    · exact Range.preservesSlot_sound ran ordinary
     · exact additional_kept ran extra
   · exact (eq op y n rfl).elim
 

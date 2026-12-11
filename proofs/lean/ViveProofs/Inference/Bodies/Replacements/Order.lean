@@ -2,14 +2,14 @@
 import ViveProofs.Inference.Bodies.Replacements.Decision
 
 /-! Private replacement discovery and shared checking
-    determine each scalar signature independently of
+    determine each copyable signature independently of
     declaration order. Restrictions factor by source body. -/
 namespace ViveProofs.Inference.Bodies.Replacements
 open Vive.Surface Vive.Surface.Elaboration Unification
 
 open Headers (specification declarations LegalHeaders)
 open Setup (Known Computes Environments Declared)
-open Checking (Accepts Plain Scalars Contracts)
+open Checking (Accepts Plain Contracts)
 open Declarations (Admissible Compatible)
 open Group (EqualMembers)
 
@@ -22,8 +22,8 @@ private theorem uniform (h : Declarations.Conservative s ws ans) :
   simp only [Uniform,Group.Uniform,same]
 
 variable {work other : Array Work} {env : TypeEnv} {ts : Headers.Templates}
-variable (src : Plain (specification work env ts) work r) (copy : Scalars env) (views : AnnotatedViews work)
-include src copy views
+variable (src : Plain (specification work env ts) work r) (views : AnnotatedViews work)
+include src views
 
 private theorem factors (legal : LegalHeaders work env ext) (policy : Contracts (specification work env ts) work)
     (valid : Compatible (specification work env ts) work) :
@@ -31,7 +31,7 @@ private theorem factors (legal : LegalHeaders work env ext) (policy : Contracts 
   obtain ⟨c,z,prep,load⟩ := (Headers.setup_iff work env ext ts).mpr legal
   have ins := Setup.installation (Headers.prepared prep).catalog load
   have basis := conservative prep src load
-  have p := profile prep src load copy views valid policy
+  have p := profile prep src load views valid policy
   have shape := Group.regular (Setup.profile prep ins rfl p)
   rw [Setup.alternatives prep ins rfl,Setup.environment prep ins,(Setup.fresh prep ins).noBinder] at shape
   rw [←basis.decision,←uniform basis]
@@ -39,19 +39,19 @@ private theorem factors (legal : LegalHeaders work env ext) (policy : Contracts 
 
 theorem per_body : (∃ rows out, Computes work env ext ts rows out) ↔
     LegalHeaders work env ext ∧ Contracts (specification work env ts) work ∧ Uniform (specification work env ts) work := by
-  rw [decision src copy views]
+  rw [decision src views]
   constructor
   · rintro ⟨leg,pol,valid⟩
-    exact ⟨leg,pol,(factors src copy views leg pol valid.compatible).mp valid⟩
+    exact ⟨leg,pol,(factors src views leg pol valid.compatible).mp valid⟩
   · rintro ⟨leg,pol,⟨w,h,j⟩⟩
-    exact ⟨leg,pol,(factors src copy views leg pol (Declarations.compatible_iff.mpr ⟨w,h⟩)).mpr ⟨w,h,j⟩⟩
+    exact ⟨leg,pol,(factors src views leg pol (Declarations.compatible_iff.mpr ⟨w,h⟩)).mpr ⟨w,h,j⟩⟩
 
-omit src copy views in
+omit src views in
 theorem permuted {s : Headers.Schema} (p : Plain s work r) (perm : work.toList.Perm other.toList) : Plain s other r := by
   have m {a} (hit : a ∈ other) : a ∈ work := Array.mem_toList.mp (perm.mem_iff.mpr (Array.mem_toList.mpr hit))
   exact ⟨⟨(perm.map _).nodup_iff.mp p.1.distinct,p.1.written,fun a h => p.1.body a (m h)⟩,fun a h => p.2 a (perm.mem_iff.mpr h)⟩
 
-omit src copy views in
+omit src views in
 private theorem same_policy (members : EqualMembers work other) : Contracts s work ↔ Contracts s other := by
   have eq : Declarations.Required s work = Declarations.Required s other := Setup.required_order members
   unfold EqualMembers at members
@@ -64,11 +64,11 @@ theorem order (perm : work.toList.Perm other.toList) (ok : Computes work env ext
   have other_ := permuted src perm
   rw [plan] at other_
   have mode : AnnotatedViews other := fun w hit => views w ((mem w).mpr hit)
-  obtain ⟨leg,pol,u⟩ := (per_body src copy views).mp ⟨_,_,ok⟩
+  obtain ⟨leg,pol,u⟩ := (per_body src views).mp ⟨_,_,ok⟩
   unfold Uniform at u
   rw [same_policy mem,plan] at pol
   rw [Group.uniform_order mem,plan] at u
-  obtain ⟨ys,v,run⟩ := (per_body (ext := ext) other_ copy mode).mpr ⟨leg.reordered perm,pol,u⟩
+  obtain ⟨ys,v,run⟩ := (per_body (ext := ext) other_ mode).mpr ⟨leg.reordered perm,pol,u⟩
   refine ⟨ys,v,run,Headers.read_eq ?_⟩
   intro a t
   change Known z a t ↔ Known v a t

@@ -74,7 +74,7 @@ def construct (site : Site) (key : String) (args : List Input)
       unless args.length = n ∧ args.all (fun x => !Surface.Frame.rangeArgument x.term) do
         throw "expected one positional expression for each array element"
       pure (none, args.map (·, elem))
-  let places ← stageOperands <| items.mapM fun (arg, element) => payload arg element (checked && tag.isNone)
+  let places ← stageOperands <| items.mapM fun (arg, element) => payload arg element checked
   let moves := items.any fun (arg,_) => (Surface.Frame.movedField? arg.term).isSome
   let target := Surface.Frame.constructorDestination? ty expected dst moves
   let x ← target.elim (temporary ty) pure

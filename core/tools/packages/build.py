@@ -37,13 +37,9 @@ class Session:
         self.compiler(action, write(self.work / (action + "-request"), value), dest)
         return json.loads(dest.read_bytes())
 
-
-class CheckedPackages:
-    def __init__(self, session, packages, *, located):
-        self.packages, self.located = packages, located
-        self.images, self.indices, self.installed, self.body_versions, self.structure = admit(
-            packages, session.compiler, session.identity, session.store, session.work, session.stats,
-            located=located, wheel=session.wheel)
+    def admit(self, packages, *, located):
+        return admit(packages, self.compiler, self.identity, self.store, self.work, self.stats,
+                     located=located, wheel=self.wheel)
 
 
 def build(args, packages, store, work, compiler, compiler_id, wheel):
@@ -55,14 +51,14 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         if root.binary:
             raise ValueError("--edits needs a source package")
         # The reader admits the root and its overlay against the same dependency images.
-        deps = CheckedPackages(session, packages[:-1], located=True)
+        deps = session.admit(packages[:-1], located=True)
         request = source_request(root, deps.packages, deps.images, deps.indices, full=True)
         request["edits"] = str(args.edits.resolve())
         request["allowLocalRenaming"] = args.allow_local_renaming
         request["explain"] = args.explain
         return session.query("inspect-edits", request), None
     located = args.debug_info or args.action == "loops" or bool(args.emit_dir)
-    project = CheckedPackages(session, packages, located=located)
+    project = session.admit(packages, located=located)
     images, indices = project.images, project.indices
     if args.action == "calls":
         entry = exported_member(root, images.header(root), args.entry) if args.entry and root.modules else args.entry
