@@ -15,7 +15,7 @@ def writtenSlots (ok : Bool) : Op → Option (List Nat)
   | .equalViews d .. | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .capacity d _ | .scap d _ | .slen d _ | .compactLast d _ | .sfind d .. | .smask d .. | .clear d | .drop d => some [d]
   | .scalar d _ | .borrowCell d .. | .load d .. | .store d .. | .copyWithin d .. | .extendWithin d .. | .reverseRange d .. | .copyFromSlice d .. | .appendSlice d .. | .smoveWithin d .. | .srotate d .. | .lookup d _ | .byteLoad d .. | .octetLoad d .. => some (if ok then [d] else [])
   | .alloc d _ | .fromWords d _ | .reserve d _ | .shrinkTo d _ | .swap d ..
-  | .openSpan d .. | .octetFind d .. => some [d]
+  | .borrow d .. | .openSpan d .. | .octetFind d .. => some [d]
   | op => match op with
     | .move src dst | .exchange src _ dst | .compactOpen dst src _ => some [src,dst]
     | .put src dst | .take src dst | .sput src _ dst | .stake src _ dst | .smove src _ dst _
