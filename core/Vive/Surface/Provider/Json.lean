@@ -114,6 +114,17 @@ private def requirement (j : Json) : Except String Core.Requirements.Use := do
     return .mk (.disposeOnFault application ty) location origin none
   return .mk (.property property ty) location origin none
 
+private def typeTuples (j : Json) (key : String) : Except String (Option (List (List Core.Ty))) := do
+  let rows : Option (List (List Json)) ← opt j key
+  rows.mapM fun ts => ts.mapM (·.mapM typeOfJson)
+
+private def receiver (j : Json) : Except String Core.Declarations.ReceiverBinding := do
+  return ⟨← typeOfJson (← j.getObjVal? "receiver"), ← field j "keyParams", ← field j "orderParams"⟩
+
+private def member (j : Json) : Except String Core.IR.InterfaceMember := do
+  -- The public projection omits the sibling names used by Core linkage.
+  return ⟨← field j "name", ← field j "method", []⟩
+
 private def proc (j : Json) : Except String Procedure := do
   let rows : List Json ← field j "formals"
   let formals ← rows.mapM formal
@@ -122,6 +133,7 @@ private def proc (j : Json) : Except String Procedure := do
     | none => pure []
     | some _ => field j "requirements"
   let requirements <- rawRequirements.mapM requirement
+  let receivers : Option (List Json) ← opt j "methodReceiverBindings"
   let family : Option String ← match optionalField j "finiteDomains" with
     | none => pure none
     | some v => do
@@ -134,8 +146,18 @@ private def proc (j : Json) : Except String Procedure := do
     orderParams := ← field j "orderParams"
     formals
     requirements
+    explainRequirements := !rawRequirements.isEmpty && rawRequirements.all fun r =>
+      (optionalField r "operation").isSome && (optionalField r "location").isSome
+    methodBindings? := ← typeTuples j "methodBindings"
+    methodFamilies? := ← typeTuples j "methodFamilies"
+    methodReceiverBindings? := ← receivers.mapM (·.mapM receiver)
+    interfaceMember? := ← (← opt j "interface").mapM member
+    defaultOverrides := (← typeTuples j "defaultOverrides").getD []
     deadlockFree := (← opt j "deadlockFree").getD false
     floatParam? := family }
+
+private def allocator (j : Json) : Except String Core.StorageAllocator := do
+  return ⟨← field j "allocate", ← field j "release"⟩
 
 def nominalOfJson (j : Json) : Except String Nominal := do
   let hostView := (← opt j "hostView").getD false
@@ -172,6 +194,11 @@ def nominalOfJson (j : Json) : Except String Nominal := do
     anchorField? := ← opt j "anchorField"
     pairedFields? := ← opt j "pairedFields"
     uses := (← opt j "derives").getD []
+    openMethods := (← opt j "openMethods").getD []
+    reprC := (← opt j "repr") == some "C"
+    alignment := ← opt j "alignment"
+    allocator := ← (← opt j "allocator").mapM allocator
+    disposer := ← opt j "disposer"
     hostView }
 
 def Catalog.ofJson (j : Json) : Except String Catalog := do
