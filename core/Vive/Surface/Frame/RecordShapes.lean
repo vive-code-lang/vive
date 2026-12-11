@@ -153,11 +153,6 @@ def RecordShapes.importOpaque (shapes : RecordShapes) (raw : String) (members : 
   let types := payloadTypes ((fieldList members.productFields).getD [])
   return shapes.insert name {parameters,layout,anchored,forget,duplicate,payloadTypes := types}
 
-def RecordShape.bindings (shape : RecordShape) (name : String) (args : List String) :
-    Except String (List (String × String)) := do
-  unless shape.parameters.length == args.length do throw s!"wrong number of type arguments for '{name}'"
-  return shape.parameters.zip args
-
 def specializeFields (bindings fields : List (String × String)) : Except String (List (String × String)) :=
   if bindings.isEmpty then pure fields else
     fields.mapM fun (name,ty) => do return (name,← specializeType bindings ty)
@@ -166,7 +161,7 @@ def specializeFields (bindings fields : List (String × String)) : Except String
     Aliases preserve field names and loan origins when used for projection. -/
 private def RecordShape.bind (shape : RecordShape) (name : String) (args : List String) :
     Except String RecordShape := do
-  let bindings ← shape.bindings name args
+  let bindings ← bindTypeArguments name shape.parameters args
   if bindings.isEmpty then return shape
   let bindFields := fun (fs : ProductFields) => ProductFields.ofList <$> specializeFields bindings fs.ordered
   let layout ← match shape.layout with
@@ -192,8 +187,9 @@ open scoped Vive.Analysis.ResultOrder in
 def RecordShapes.application (shapes : RecordShapes) (ty : String) : Except String (String × List String) := do
   let app ← Core.typeApplication ty
   if app.2.isEmpty then return app
-  let some i := (shapes.lookup? app.1).bind RecordShape.parameterIndex? | return app
-  let some arg := app.2[i]? | throw s!"wrong number of type arguments for '{app.1}'"
+  let some shape := shapes.lookup? app.1 | return app
+  let some i := shape.parameterIndex? | return app
+  let some arg := app.2[i]? | throw (typeArityError app.1 shape.parameters app.2.length)
   shapes.application arg
 partial_fixpoint
 

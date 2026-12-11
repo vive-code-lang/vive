@@ -102,9 +102,9 @@ open Vive.Core.Result (bind_ok)
 open Inference.Templates (schema schemes)
 
 theorem checked_rows_from (ok : checkPrepared units env ext pub = .ok out)
-    (verify : NoRequests (workList units) env (schemes units)) :
-    ∃ rows q z, Setup.Computes (workList units) env ext (schemes units) rows q ∧
-      Parser.Reads (emitAll (schemes units) rows) q out.functions z := by
+    (verify : NoRequests (workList units) env (schemes env units)) :
+    ∃ rows q z, Setup.Computes (workList units) env ext (schemes env units) rows q ∧
+      Parser.Reads (emitAll (schemes env units) rows) q out.functions z := by
   have ts := (Inference.Templates.prepared_schemes ok).1
   unfold checkPrepared at ok
   obtain ⟨_,got,ok⟩ := bind_ok ok
@@ -119,19 +119,19 @@ theorem checked_rows_from (ok : checkPrepared units env ext pub = .ok out)
   exact ⟨rows,q,z,build,release⟩
 
 theorem checked_rows (ok : checkPrepared units env ext pub = .ok out)
-    (verify : Verifies (workList units) env (schemes units) answer) :
-    ∃ rows q z, Setup.Computes (workList units) env ext (schemes units) rows q ∧
-      Parser.Reads (emitAll (schemes units) rows) q out.functions z :=
+    (verify : Verifies (workList units) env (schemes env units) answer) :
+    ∃ rows q z, Setup.Computes (workList units) env ext (schemes env units) rows q ∧
+      Parser.Reads (emitAll (schemes env units) rows) q out.functions z :=
   checked_rows_from ok (fun ok => (verify ok).empty)
 
 theorem checked_with (ok : checkPrepared units env ext pub = .ok out)
-    (verify : Verifies (workList units) env (schemes units) answer) :
+    (verify : Verifies (workList units) env (schemes env units) answer) :
     Principal (schema units env) (workList units) answer out.functions := by
   obtain ⟨_,_,_,run,release⟩ := checked_rows ok verify
   exact (verify run).emits run release
 
 theorem checked (ok : checkPrepared units env ext pub = .ok out)
-    (supply : Headers.Supplies (workList units) env (schemes units) answer)
+    (supply : Headers.Supplies (workList units) env (schemes env units) answer)
     (src : Setup.Profile (schema units env) (workList units) answer) :
     Principal (schema units env) (workList units) answer out.functions :=
   checked_with ok (verifies supply src)

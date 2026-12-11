@@ -2,6 +2,7 @@
 import Vive.Surface.Driver.FrameInput
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Fingerprint
+import Vive.Surface.Frame.CodeColumns.Source
 import Vive.Compiler.HostCall
 import Vive.Source.Targets
 
@@ -9,7 +10,7 @@ namespace Vive.Surface.Driver.FrameRequest
 open Lean _root_.System
 
 def parse (path : FilePath) (text : String) (r : Json) : IO Json := do
-  let files ← capture path text r
+  let (files,_) ← capture path text r
   let (origin,source) :: _ := files.texts | throw (IO.userError "missing frame module")
   let m ← IO.ofExcept (files.moduleAt origin source)
   let name ← IO.ofExcept (Frame.moduleName path.toString text)
@@ -54,6 +55,31 @@ private def relocated (i : Input) (out : FilePath) : Array Source.Declaration :=
     ds := ds.set! index {d with header}
   return ds
 
+/-- Loading source columns rounds decimal cells, decodes bytes and creates
+    lookup tables. Keep the compiled declarations for in-memory admission
+    and print the source cells for the file reader. -/
+private def render (i : Input) (entry : String) (ds : Array Source.Declaration) : Except String Export.Product := do
+  let hasColumns := fun d => (Frame.CodeColumns.schema? d).isSome
+  unless ds.any hasColumns do return Export.render entry ds
+  let path := i.files.texts.head!.1
+  let scope ← match i.files.declaredModule? path with
+    | some m => Source.FrameInterface.ofModule m
+    | none => pure i.files.preparedFrames[path]!.localScope
+  let mut generated : Std.HashSet String := {}
+  let mut written := #[]
+  for d in ds do
+    if hasColumns d then
+      let family := d.words[1]!
+      let some attrs := (scope.codes.group? family).bind (·.attributes)
+        | d.header.problem s!"missing source columns for '{family}'"
+      written := written.push {d with body := attrs.declaration.body}
+      for (name,_) in ← Frame.CodeColumns.tables d do generated := generated.insert name
+    else
+      if let "table" :: name :: _ := d.words then
+        if generated.contains name then continue
+      written := written.push d
+  return {Export.render entry written with declarations := ds}
+
 /-- Aliases use an ordinary tail call with the exact source frame. For a
     relocated output, imports continue to resolve to the same physical files. -/
 private def product (i : Input) (out : FilePath) (name : String) (alias : Option String)
@@ -81,9 +107,9 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
         if d.procedure.any (·.name == "main") then
           d := d.renameProcedure inner
       ds := ds.push d
-    return Export.render "main" (ds.push (← Export.wordMain target root args))
+    return ← render i "main" (ds.push (← Export.wordMain target root args))
   let ds := if alias == name then declarations else declarations.push (forward root alias)
-  return Export.render alias ds
+  render i alias ds
 
 private def graph (i : Input) : IO Json := do
   let sources := i.sources

@@ -62,6 +62,19 @@ def package_clients(script, pattern):
     return [python(p, 'packageCore', replay=replay) for p in sorted(replay.parent.glob(pattern))]
 
 
+def logical_clients():
+    replay = INTEGRATION / 'source_forms/logical_calls.py'
+    for script in sorted(replay.with_suffix('').glob('*.py')):
+        if script.stem == 'caller':
+            continue
+        targets = ['nativeC']
+        if not script.stem.startswith('native_'):
+            targets.extend(('vive', 'viveCoverage'))
+        if script.stem == 'declarations':
+            targets.append('surfaceCompiler')
+        yield python(script, *targets, replay=replay)
+
+
 NETWORK = CORE / 'bench/concurrency/network-effects'
 NETWORK_CHECK = python(NETWORK / 'replay.py', 'vive', 'viveCoverage',
                        imports(NETWORK / 'Cases.lean'), args=('--proof-only',))
@@ -136,7 +149,7 @@ SUITES = {
         python('allocators/check.py', 'vive', 'nativeC', 'packageCore'),
         python('source_forms/check.py', 'vive', 'surfaceCompiler'),
         python('source_forms/frame_places.py', 'vive', 'nativeC', 'surfaceCompiler', 'packageCore', 'viveCoverage'),
-        python('source_forms/logical_calls.py', 'vive', 'nativeC', 'surfaceCompiler', 'viveCoverage'),
+        *logical_clients(),
         python('source_forms/hex.py', 'vive'),
         python('source_forms/propagate.py', 'vive', 'nativeC'), python('source_forms/word_or.py', 'vive', 'nativeC'),
     ],

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Ordered.Plan
-import Vive.Core.Optimize.Loops.Lanes
+import Vive.Core.Optimize.Loops.Lanes.Body
 import Vive.Core.Optimize.Loops.Channels
 import Vive.Core.Optimize.Loops.Affine.Tiling
 import Vive.Core.Optimize.Loops.Affine.Point
@@ -14,7 +14,7 @@ import Vive.Core.Optimize.CounterCycles
 import Vive.Core.Optimize.CountedAccess.Plan
 import Vive.Core.Optimize.BoundedCopy
 import Vive.Core.Optimize.StructuredLoop.Plan
-import Vive.Core.Optimize.FiniteFma
+import Vive.Core.Optimize.FiniteFma.Plan
 import Vive.Core.Optimize.RecordValidation
 import Vive.Core.Optimize.LinearByteFold.Recipe
 import Vive.Core.StripLoop

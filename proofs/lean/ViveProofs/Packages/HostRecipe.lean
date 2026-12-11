@@ -53,7 +53,7 @@ def Needed (l : Placement) (entry : Export) := Reach [root l entry] (callsTo l e
 
 def Local (leaf : Option NativeLeaf) :=
   leaf = none ∨ (∃ op, leaf = some (.ambient op)) ∨ (∃ variants, leaf = some (.assembly variants)) ∨
-    (∃ address extent, leaf = some (.region address extent)) ∨
+    (∃ op, leaf = some (.region op)) ∨
     (∃ member, leaf = some (.indirect member)) ∨ ∃ symbol, leaf = some (.external symbol)
 
 def Provider (l : Placement) (entry : Export) (n : String) :=

@@ -79,8 +79,7 @@ theorem spelling_type (coh : Coherent s) (local_ : Known s here) (reply : Known 
   · unfold Known at reply
     rw [same,local_] at reply
     cases Option.some.inj reply
-    have one : d.name.text.splitOn "." = [d.name.text] := (Text.splitOn_one _ '.').mpr ⟨rfl,plain⟩
-    simp [spelling,TypeLookup,qualified,one,localType,found]
+    simp [spelling,TypeLookup,qualified,Text.unqualified plain,localType,found]
   unfold spelling TypeLookup
   simp only [same,↓reduceIte,joined plain]
   refine ⟨owner,(binding_iff coh).mp (retained_owner coh reply),?_⟩

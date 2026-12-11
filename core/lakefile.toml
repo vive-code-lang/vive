@@ -109,9 +109,12 @@ name = "hostC"
 srcDir = "bench"
 root = "host.HostMain"
 
+# Lean 4.19 selects full compiler startup even for Lean.Data.Json. The six
+# overrides use PythonMain's runtime startup for commands that need only Lean's data and file APIs.
 [[lean_exe]]
 name = "vive"
 root = "FrontendMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "viveEdit"
@@ -124,15 +127,18 @@ root = "CoverageMain"
 [[lean_exe]]
 name = "nativeC"
 root = "NativeMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "nativeOwn"
 root = "HostOwnMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "declarations"
 srcDir = "tools"
 root = "CompiledDeclarations"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "wordNarrowReference"
@@ -153,6 +159,7 @@ root = "BufferReference"
 [[lean_exe]]
 name = "packageCore"
 root = "PackageMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "surfaceFrontendClock"
@@ -162,6 +169,7 @@ root = "FrontendClock"
 [[lean_exe]]
 name = "surfaceCompiler"
 root = "SurfaceMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_lib]]
 name = "CoreUnits"

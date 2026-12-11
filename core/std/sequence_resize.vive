@@ -6,9 +6,7 @@ private record DequeResize<T> ring:Deque<T> remaining:word
 
 places: word
 
-places ring:Deque<T>
-places edit:DequeResize<T>
-places item seed:T
+places ring:Deque<T> edit:DequeResize<T> item seed:T
 
 arithmetic wrapping
 

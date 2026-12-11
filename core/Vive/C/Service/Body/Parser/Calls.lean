@@ -52,7 +52,7 @@ def callHead (vs : Vars) : Parse Call
       | some (rows,.symbol ")" :: ts) => some (rows,.symbol ")" :: ts)
       | none => some (.none,tokens)
       | _ => none
-    let (args,ts) ← Scalar.Parser.argumentsWith (actual vs) ts
+    let (args,ts) ← Scalar.TokenReader.arguments (actual vs) ts
     return ({symbol := fn,rows,args,yes := "",no := ""},ts)
   | _ => none
 

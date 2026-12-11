@@ -7,6 +7,7 @@ import Vive.Surface.Provider.Model
 namespace Vive.Surface.Provider
 
 open Lean (Json toJson)
+export Core.Declarations (typeOfJson)
 
 def typeJson (t : Core.Ty) : Json := toJson (Core.Declarations.typeJson t)
 
@@ -19,46 +20,6 @@ private def opt [Lean.FromJson α] (j : Json) (k : String) : Except String (Opti
   match optionalField j k with
   | none | some .null => pure none
   | some v => some <$> Lean.fromJson? v
-
-partial def typeOfJson (j : Json) : Except String Core.Ty := do
-  let k : String ← field j "kind"
-  let child := fun _ : Unit => do typeOfJson (← j.getObjVal? "element")
-  match k with
-  | "word" => return .word
-  | "bool" => return .boolean
-  | "u8" => return .octet
-  | "f32" => return .fp .binary32
-  | "f64" => return .fp .binary64
-  | "owner" => return .owner
-  | "span" => return .span
-  | "bytes" => return .bytes
-  | "mutbytes" => return .mutbytes
-  | "str" => return .host .text
-  | "host-record" => return .host (.record (← field j "name"))
-  | "host-slice" =>
-    match ← child () with
-    | .host .text => return .host (.slice .text)
-    | .host (.record n) => return .host (.slice (.record n))
-    | _ => throw "invalid checked host slice element"
-  | "parameter" => return .var (← field j "name")
-  | "nominal" =>
-    let args : List Json ← field j "arguments"
-    return .named (← field j "name") (← args.mapM typeOfJson)
-  | "view" | "mutview" => return .view (k == "mutview") (← child ())
-  | "array" => return .array (← field j "count") (← child ())
-  | "buffer" => return .buf (← child ())
-  | "ref" => return .ref (← child ())
-  | "slots" => return .slots (← child ())
-  | "destinations" => return .destinations (← child ())
-  | "destination" => return .destination (← child ())
-  | "cell" => return .cell (← child ())
-  | "compact" => return .compact (← child ())
-  | "slice" => return .slice (← child ())
-  | "mutslice" => return .named "mutslice" [← child ()]
-  | _ =>
-    if k.startsWith "range<" then return .ofIntDomain (← Core.IntDomain.parseRange (((k.drop 6).dropRight 1).splitOn ","))
-    if let some r := Core.IntRep.ofName? k then return .ofIntDomain (.full r)
-    throw s!"unknown checked Core kind '{k}'"
 
 private def formal (j : Json) : Except String Formal := do
   let raw ← j.getObjVal? "ty"
@@ -153,6 +114,17 @@ private def requirement (j : Json) : Except String Core.Requirements.Use := do
     return .mk (.disposeOnFault application ty) location origin none
   return .mk (.property property ty) location origin none
 
+private def typeTuples (j : Json) (key : String) : Except String (Option (List (List Core.Ty))) := do
+  let rows : Option (List (List Json)) ← opt j key
+  rows.mapM fun ts => ts.mapM (·.mapM typeOfJson)
+
+private def receiver (j : Json) : Except String Core.Declarations.ReceiverBinding := do
+  return ⟨← typeOfJson (← j.getObjVal? "receiver"), ← field j "keyParams", ← field j "orderParams"⟩
+
+private def member (j : Json) : Except String Core.IR.InterfaceMember := do
+  -- The public projection omits the sibling names used by Core linkage.
+  return ⟨← field j "name", ← field j "method", []⟩
+
 private def proc (j : Json) : Except String Procedure := do
   let rows : List Json ← field j "formals"
   let formals ← rows.mapM formal
@@ -161,6 +133,7 @@ private def proc (j : Json) : Except String Procedure := do
     | none => pure []
     | some _ => field j "requirements"
   let requirements <- rawRequirements.mapM requirement
+  let receivers : Option (List Json) ← opt j "methodReceiverBindings"
   let family : Option String ← match optionalField j "finiteDomains" with
     | none => pure none
     | some v => do
@@ -173,8 +146,18 @@ private def proc (j : Json) : Except String Procedure := do
     orderParams := ← field j "orderParams"
     formals
     requirements
+    explainRequirements := !rawRequirements.isEmpty && rawRequirements.all fun r =>
+      (optionalField r "operation").isSome && (optionalField r "location").isSome
+    methodBindings? := ← typeTuples j "methodBindings"
+    methodFamilies? := ← typeTuples j "methodFamilies"
+    methodReceiverBindings? := ← receivers.mapM (·.mapM receiver)
+    interfaceMember? := ← (← opt j "interface").mapM member
+    defaultOverrides := (← typeTuples j "defaultOverrides").getD []
     deadlockFree := (← opt j "deadlockFree").getD false
     floatParam? := family }
+
+private def allocator (j : Json) : Except String Core.StorageAllocator := do
+  return ⟨← field j "allocate", ← field j "release"⟩
 
 def nominalOfJson (j : Json) : Except String Nominal := do
   let hostView := (← opt j "hostView").getD false
@@ -211,6 +194,11 @@ def nominalOfJson (j : Json) : Except String Nominal := do
     anchorField? := ← opt j "anchorField"
     pairedFields? := ← opt j "pairedFields"
     uses := (← opt j "derives").getD []
+    openMethods := (← opt j "openMethods").getD []
+    reprC := (← opt j "repr") == some "C"
+    alignment := ← opt j "alignment"
+    allocator := ← (← opt j "allocator").mapM allocator
+    disposer := ← opt j "disposer"
     hostView }
 
 def Catalog.ofJson (j : Json) : Except String Catalog := do
@@ -219,18 +207,14 @@ def Catalog.ofJson (j : Json) : Except String Catalog := do
   let mut c : Catalog := {}
   for row in ps do
     let name : String ← field row "name"
-    if c.procedures.contains name || c.procedureErrors.contains name then throw s!"ambiguous Core procedure: {name}"
-    match proc row with
-    | .ok p => c := {c with procedures := c.procedures.insert name p}
-    | .error why => c := {c with procedureErrors := c.procedureErrors.insert name why}
+    if c.procedures.contains name then throw s!"ambiguous Core procedure: {name}"
+    c := {c with procedures := c.procedures.insert name (.saved (Thunk.mk fun _ => proc row))}
   for row in ns do
     let name : String ← field row "name"
     unless validName name do throw "host schemas require nonempty Core declaration names"
-    if c.nominals.contains name || c.nominalErrors.contains name then throw s!"ambiguous Core nominal: {name}"
-    c := {c with nominalOrder := c.nominalOrder.push name}
-    match nominalOfJson row with
-    | .ok n => c := {c with nominals := c.nominals.insert name n}
-    | .error why => c := {c with nominalErrors := c.nominalErrors.insert name why}
+    if c.nominals.contains name then throw s!"ambiguous Core nominal: {name}"
+    c := {c with nominals := c.nominals.insert name (.saved (Thunk.mk fun _ => nominalOfJson row))
+                 nominalOrder := c.nominalOrder.push name}
   return c
 
 end Vive.Surface.Provider

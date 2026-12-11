@@ -163,21 +163,11 @@ theorem sibling_steps_preserve_bank (checked : Language.check (rules n) p = true
     (outside : d.has side = false) (held : g.place = .held side)
     (ran : Language.run runtime (Language.erase p) s g turns = some (t,h)) :
     h.place = .held side ∧ h.row = g.row := by
-  induction turns generalizing s g with
-  | nil =>
-    cases ran
-    exact ⟨held, rfl⟩
-  | cons e rest ih =>
-    cases step : Language.step runtime (Language.erase p) e s g with
-    | none => simp [Language.run, step] at ran
-    | some pair =>
-      obtain ⟨s', g'⟩ := pair
-      have act := Language.step_acts (laws bank n) checked typed valid step
-      obtain ⟨nextHeld, sameRow⟩ := held_frame act outside held
-      obtain ⟨t', h', one, certified, valid'⟩ := Language.prefixes (laws bank n) checked typed valid [e]
-      obtain ⟨rfl, rfl⟩ : s' = t' ∧ g' = h' := by simpa [Language.run, step] using one
-      obtain ⟨preserved, finalRow⟩ := ih certified valid' nextHeld (by simpa [Language.run, step] using ran)
-      exact ⟨preserved, finalRow.trans sameRow⟩
+  refine Language.run_preserves (laws bank n) checked typed valid ran
+    (P := fun j => j.place = .held side ∧ j.row = g.row) ⟨held,rfl⟩ ?_
+  intro _ _ prior act
+  obtain ⟨next,same⟩ := held_frame act outside prior.1
+  exact ⟨next,same.trans prior.2⟩
 
 /-- A successful transfer carries only the bank's identity and changes only its
     location. The complete row, including its array and ledger, is unchanged. -/

@@ -25,7 +25,7 @@ def groups (s : Segments) :=
 def canonical (s : Segments) := (if s.grouped then ")" else "ok") ∉ s.entry ∧ "err" ∉ s.yes
 
 def Entry (s : Segments) (fields : List Vive.Source.Field) :=
-  if s.grouped then ∃ fs, Header.TypedEntry none s.entry fs ∧ fields = fs.map Vive.Source.Field.slot
+  if s.grouped then ∃ fs, Header.GroupedEntry s.entry fs ∧ fields = fs.map Vive.Source.Field.slot
   else Slots s.entry fields
 
 def Forms (s : Segments) (f : Signature) :=
@@ -65,8 +65,8 @@ theorem form (link : MethodRules g) (s : Segments) :
       (∃ y, Header.ExitClause s.yes y) ∧ ∃ n, Header.ExitClause s.no n :=
     ⟨fun ⟨_,_,_,_,x,y,z,_⟩ => ⟨⟨_,x⟩,⟨_,y⟩,⟨_,z⟩⟩,
      fun ⟨⟨_,x⟩,⟨_,y⟩,⟨_,z⟩⟩ => ⟨_,_,_,_,x,y,z,rfl⟩⟩
-  have typed : (∃ fields fs, Header.TypedEntry none s.entry fs ∧ fields = fs.map Vive.Source.Field.slot) ↔
-      ∃ fs, Header.TypedEntry none s.entry fs :=
+  have typed : (∃ fields fs, Header.GroupedEntry s.entry fs ∧ fields = fs.map Vive.Source.Field.slot) ↔
+      ∃ fs, Header.GroupedEntry s.entry fs :=
     ⟨fun ⟨_,_,h,_⟩ => ⟨_,h⟩,fun ⟨_,h⟩ => ⟨_,_,h,rfl⟩⟩
   rw [Grouped.reference link.signature_,form]
   cases kind : s.grouped <;>

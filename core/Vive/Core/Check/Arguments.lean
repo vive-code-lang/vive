@@ -16,55 +16,29 @@ open Check
 def callArguments (indices : List Nat) (formals : List Slot) (bindings : List (String × Ty)) :=
   List.zipWith (fun i (formal : Slot) => (i, formal.ty.subst bindings)) indices formals
 
-private def multiplicities (indices : List Nat) : Std.HashMap Nat Nat :=
-  indices.foldr (fun i table => table.insert i (table.getD i 0 + 1)) {}
+def Check.multiplicities (indices : List Nat) : Std.HashMap Nat Nat :=
+  indices.foldl (fun table i => table.alter i fun n => some (n.getD 0 + 1)) {}
 
-private theorem multiplicities_count (indices : List Nat) (i : Nat) :
-    (multiplicities indices).getD i 0 = indices.count i := by
-  induction indices with
-  | nil => simp [multiplicities]
-  | cons a rest ih =>
-    change ((multiplicities rest).insert a ((multiplicities rest).getD a 0 + 1)).getD i 0 = _
-    by_cases same : a = i
-    · subst a; simp [Std.HashMap.getD_insert, ih]
-    · simp [Std.HashMap.getD_insert, same, ih]
+@[inline] def checkCallArg (d : Proc) (indices : List Nat) (i : Nat) (formal : Ty)
+    (read : Ordinals d := .direct d) : Result Unit :=
+  if formal.requiresUniqueActual && indices.count i > 1 then .error "duplicate slot in call"
+  else checkCallType d i formal read
 
+/-- Shareable formals need no counts. Count a single exclusive actual directly.
+    If several need unique slots, index the full call once and check the rest in order. -/
 def checkCallArgs (d : Proc) (indices : List Nat) (args : List (Nat × Ty))
     (read : Ordinals d := .direct d) : Result Unit :=
-  let counts := multiplicities indices
-  args.forM fun (i,formal) =>
-    if formal.requiresUniqueActual && counts.getD i 0 > 1 then .error "duplicate slot in call"
-    else checkCallType d i formal read
-
-/-- Every argument in a checked call satisfied the actual slot check. -/
-theorem checkCallArgs_member {d : Proc} {indices : List Nat} {args : List (Nat × Ty)}
-    (ok : checkCallArgs d indices args = .ok ()) :
-    ∀ a ∈ args, checkCallArg d indices a.1 a.2 = .ok () := by
-  simp only [checkCallArgs,multiplicities_count] at ok
-  change (args.forM fun (i,t) => checkCallArg d indices i t) = .ok () at ok
-  induction args with
-  | nil => simp
-  | cons a rest ih =>
-    change (checkCallArg d indices a.1 a.2 >>= fun _ => rest.forM fun (i,t) => checkCallArg d indices i t) = .ok () at ok
-    cases h : checkCallArg d indices a.1 a.2 with
-    | error e => rw [h] at ok; cases ok
-    | ok u =>
-      cases u
-      rw [h] at ok
-      exact List.forall_mem_cons.mpr ⟨h, ih ok⟩
-
-/-- An admitted nominal argument has the declared name and all its type arguments,
-    and the argument list uses its slot exactly once. Its field layout is irrelevant. -/
-theorem checkCallArgs_named {d : Proc} {indices : List Nat} {args : List (Nat × Ty)}
-    {i : Nat} {name : String} {params : List Ty} (slots : args.map Prod.fst = indices)
-    (ok : checkCallArgs d indices args = .ok ()) (member : (i, .named name params) ∈ args) :
-    d.slots[i]!.ty = .named name params ∧ indices.count i = 1 := by
-  obtain ⟨unique, matchesTy⟩ := checkCallArg_admitted (checkCallArgs_member ok _ member)
-  have atMost : indices.count i ≤ 1 := by simpa [Ty.requiresUniqueActual] using unique
-  have present : i ∈ indices := slots ▸ List.mem_map.mpr ⟨_, member, rfl⟩
-  rcases (Ty.acceptsCallArg_iff _ _).mp matchesTy with eq | shared
-  · exact ⟨eq, Nat.le_antisymm atMost (List.count_pos_iff.mpr present)⟩
-  rcases Ty.sharedView_cases shared with ⟨_ | _,_,bad⟩ | ⟨_,_,bad⟩ <;> cases bad
+  match args with
+  | [] => pure ()
+  | (i,formal) :: rest =>
+    if formal.requiresUniqueActual && rest.any (·.2.requiresUniqueActual) then
+      let counts := multiplicities indices
+      args.forM fun (j,ty) =>
+        if ty.requiresUniqueActual && counts.getD j 0 > 1 then .error "duplicate slot in call"
+        else checkCallType d j ty read
+    else do
+      checkCallArg d indices i formal read
+      checkCallArgs d indices rest read
 
 private def WindowActual.spelling (d : Proc) (a : WindowActual) : String :=
   let name := d.slots[a.slot]!.name
@@ -96,30 +70,6 @@ def checkPositionWindows (d : Proc) (ws : List CallWindow) : Result Unit :=
   if ws.any (fun w => d.args[w.position]?.any (fun root => d.positionUses root.name)) then
     throw "a scoped position requires its original byte view across the call"
   else pure ()
-
-theorem checked_position_unprojected {d : Proc} {ws : List CallWindow} {j : Nat} {root : Slot}
-    (ok : checkPositionWindows d ws = .ok ()) (atRoot : d.args[j]? = some root)
-    (held : d.positionUses root.name = true) : ∀ w ∈ ws, w.position ≠ j := by
-  intro w hw equal
-  have conflict : ws.any (fun v => d.args[v.position]?.any (fun s => d.positionUses s.name)) = true :=
-    List.any_eq_true.mpr ⟨w, hw, by simp [equal, atRoot, held]⟩
-  simp [checkPositionWindows, conflict] at ok
-
-theorem checkWindowArgs_pairs {d : Proc} {args : List WindowActual}
-    (ok : checkWindowArgs d args = .ok ()) : args.Pairwise (fun a b => a.compatible b = true) := by
-  cases h : WindowSeparation.conflict args with
-  | none => exact WindowSeparation.separated h
-  | some clash => simp [checkWindowArgs,h,bind,Except.bind] at ok
-
-/-- An owning or reference actual stays unique even in a windowed call. -/
-theorem checkWindowArgs_distinct {d : Proc} {args : List WindowActual} {a b : WindowActual}
-    (ok : checkWindowArgs d args = .ok ()) (pair : List.Sublist [a,b] args)
-    (other : a.formal.isByteView = false ∨ b.formal.isByteView = false)
-    (nonScalar : a.formal.isScalar = false ∨ b.formal.isScalar = false) : a.slot ≠ b.slot := by
-  intro same
-  have allowed := List.pairwise_iff_forall_sublist.mp (checkWindowArgs_pairs ok) pair
-  rcases other with h | h <;> rcases nonScalar with n | n <;>
-    simp [WindowActual.compatible, same, h, n] at allowed
 
 /-- A projected actual still occupies its original slot for call compatibility;
     its scalar bounds are read before any actual is transferred. -/
@@ -217,11 +167,5 @@ def Check.resolveCall (p : Program) (methods : MethodTable) (d requested : Proc)
       ⟨i, f.ty.subst bindings, w⟩) callee.args) read
     checkPositionWindows callee windows
   return .call callee.name types indices windows
-
-theorem Check.resolveCall_direct (read : Ordinals d) :
-    resolveCall p m d f ts xs read = resolveCall p m d f ts xs := by rw [read.eq_direct]
-
-theorem Check.callTypes_direct (read : Ordinals d) :
-    callTypes f d ts xs m read = callTypes f d ts xs m := by rw [read.eq_direct]
 
 end Vive.Core

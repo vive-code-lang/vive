@@ -59,12 +59,17 @@ private def nominal (records : List Record) (origin : Option String) (r : Record
     hostView := r.isHostView, reprC := r.reprC, alignment := r.alignment, allocator := r.allocator,
     disposer := r.disposer }
 
+private def requirementView (methods : MethodTable) (rows : Requirements.Table)
+    (procs : List Proc) (records : List Record) (origin : Option String) : RequirementView :=
+  let byName := if methods.isEmpty && rows.isEmpty then {} else
+    procs.foldl (fun index d => index.insert d.name d) ({} : Std.HashMap String Proc)
+  ⟨methods, rows, byName, records, origin⟩
+
 /-- Check the whole program. An external client sees public declarations; a supplied
     origin sees that module's lexical scope. Both use original source spellings. -/
 def ofProgram (p : Program) (callerOrigin : Option String := none) : Result Interface :=
   withRequirements p fun scope methods _ rows =>
-    let byName := if methods.isEmpty then {} else Std.HashMap.ofList (scope.procs.map fun d => (d.name, d))
-    let view : RequirementView := ⟨methods, rows, byName, p.records, callerOrigin⟩
+    let view := requirementView methods rows scope.procs p.records callerOrigin
     let procedures := (p.procs.zip scope.procs).filterMap fun (source, authored) => do
       let visible ← match callerOrigin with
         | none => scope.publics[source.name]?
@@ -78,8 +83,7 @@ def ofProgram (p : Program) (callerOrigin : Option String := none) : Result Inte
 /-- Project the already admitted package vocabulary for Surface provider bindings. -/
 def ofChecked (p : Checked) (rows : Requirements.Table) : Interface := Id.run do
   let procs := p.procs.map (·.decl)
-  let view : RequirementView := ⟨p.methods, rows, Std.HashMap.ofList (procs.map fun d => (d.name,d)),
-                                  p.records, none⟩
+  let view := requirementView p.methods rows procs p.records none
   return ⟨(procs.filter (!·.isPrivate)).map (fun d => procedure d.name d view false),
           p.records.map (nominal p.records none), []⟩
 

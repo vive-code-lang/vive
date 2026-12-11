@@ -73,6 +73,8 @@ Import the Lean module that defines the type or operation you need. Lake rebuild
 
 Use the same distinction for executable code and proofs. [Coverage.Input](../core/Vive/Compiler/Coverage/Input.lean) admits source and selects entries. [Coverage.File](../core/Vive/Compiler/Coverage/File.lean) reads their certificates. The ordinary command invokes the separate [coverage executable](../core/CoverageMain.lean) so changing a certificate can leave all five daily tools up to date. Run `./dev coverage FILE NAME` to build that reader and query a procedure. Run `./dev check formal` to rebuild and audit the Lean declarations.
 
+The commands `vive`, `nativeC`, `nativeOwn`, `packageCore`, `surfaceCompiler` and `declarations` use Lean's runtime initializer, as does the [Python wheel](../python/backend.py). Lean 4.19 otherwise starts its own compiler even for JSON imports. The [Lake options](../core/lakefile.toml) change startup only for those executable roots. All imported modules still initialize. If a tool starts using Lean's elaborator or kernel, remove its `moreLeancArgs` override.
+
 ## Put a test where its failure can be diagnosed
 
 Start with the smallest client that observes the behavior you changed. For a parser diagnostic, compare the location and message on one malformed source. For a lowering change, execute the emitted Core against an independently specified result. For an ABI change, call the generated worker from the affected host language and inspect the return status and caller-owned storage. For an application change, exercise the registered upstream callback or database operation with the same inputs on both builds.

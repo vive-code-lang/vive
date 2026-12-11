@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Inspect.Difference
 import Vive.Compiler.Inspect.Site
-import Vive.Compiler.Load
+import Vive.Compiler.CommandSource
 import Vive.Core.DebugInfo
 
 /-! Check candidate lines in independent copies of the captured import closure. -/
@@ -257,7 +257,7 @@ def command (args : List String) : IO UInt32 := do
   let file :: name :: selector :: flags := args | IO.eprintln usage; return 2
   let some (shorten, trials) := options? flags | IO.eprintln usage; return 2
   try
-    let files ← Source.load file
+    let files := (← CommandSource.capture file).files
     let program ← IO.ofExcept (fromFiles files)
     IO.println (← IO.ofExcept (atSite files program name selector trials shorten)).compress
     return 0

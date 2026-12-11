@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Protocols.Native.Source
-import Vive.Core.Requirements.Closure
+import Vive.Core.Result.Lists
 
 /-! Every selected join contributes a child trampoline. The debug
     renderer may annotate its lines with source directives. -/
@@ -26,15 +26,15 @@ theorem worker_child {w : WorkerPlan} {plan : SelectedWorkers} (member : w ∈ p
   cases Except.ok.inj made
   have selected : ∃ sig, (w,sig) ∈ workerPrototypes workers root := ⟨_,List.mem_map.mpr ⟨w,member,rfl⟩⟩
   obtain ⟨_,used⟩ := selected
-  obtain ⟨text,part,run⟩ := Requirements.mapM_member emitted (List.mem_append_left _ used)
+  obtain ⟨text,part,run⟩ := Result.mapM_keeps emitted (List.mem_append_left _ used)
   obtain ⟨sites,placed,run⟩ := Result.bind_ok run
-  obtain ⟨site,here,found⟩ := Requirements.mapM_member placed gate
+  obtain ⟨site,here,found⟩ := Result.mapM_keeps placed gate
   obtain ⟨body,_,run⟩ := Result.bind_ok run
   simp only [ordinary,nonempty here,Option.isSome_none,Bool.false_eq_true,ite_false,pure_bind] at run
   split at run
   all_goals
     obtain ⟨helpers,checked,stored⟩ := Result.bind_ok run
-    obtain ⟨helper,inside,built⟩ := Requirements.mapM_member checked here
+    obtain ⟨helper,inside,built⟩ := Result.mapM_keeps checked here
     obtain ⟨code,issued,done⟩ := Result.bind_ok built
     cases Except.ok.inj done
     refine ⟨site,code,text,found,issued,by simp [part],?_⟩

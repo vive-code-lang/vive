@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Methods
+import Vive.Core.Methods.Frame
 
 /-! A statically bound implementation has the same frame as the
     method, after instantiation and positional normalization of loans. -/

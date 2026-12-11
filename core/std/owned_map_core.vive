@@ -4,14 +4,10 @@ imports map_projections
 types HashMap: *
 types Hm: *
 places: word
-places map:HashMap<K,V>
-places drain:HashMapDrain<K,V>
-places scan:HashMapFilter<K,V>
-places visit:HashMapFilterVisit<K,V>
+places map:HashMap<K,V> drain:HashMapDrain<K,V>
+places scan:HashMapFilter<K,V> visit:HashMapFilterVisit<K,V>
 places iter:HashMapProjection<K,V,M>@map
-places key stored:K
-places query:ref<K>
-places value:V
+places key stored:K query:ref<K> value:V
 
 fn map_is_empty<K,V> map:&HashMap<K,V> -> empty = map.cells.len == 0
 

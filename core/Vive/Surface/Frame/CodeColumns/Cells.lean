@@ -44,10 +44,6 @@ def resolveNumber (codes : Codes) (raw : String) : Except String Nat := do
   let some n ← Core.wordLiteral? raw | throw "expected a code or word literal"
   return n.toNat
 
-/-- A byte in a compiled header or a literal escape occupies two digits. -/
-def appendHexByte (out : String) (b : UInt8) : String :=
-  (out.push (b.toNat / 16).digitChar).push (b.toNat % 16).digitChar
-
 def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String := do
   let atRow := fun msg => site.location ++ ": " ++ col.name ++ ": " ++ msg
   if let .floating p := col.encoding then
@@ -57,7 +53,7 @@ def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except St
   let .unsigned width := col.encoding | do
     let data ← (readBytes raw).mapError atRow
     -- A compiled header carries exact bytes, independent of the host's string escapes.
-    return data.foldl appendHexByte ""
+    return data.foldl Core.ByteLiterals.appendHexByte ""
   let value ← (resolveNumber codes raw).mapError atRow
   unless value < 2^width.bits do throw (atRow s!"'{raw}' does not fit u{width.bits}")
   return toString value
@@ -120,7 +116,8 @@ def projectedPiece (codes : Codes) (token : String) : Except String String := do
   if token.startsWith ".." && token != ".." then return ← joinedColumn codes (token.drop 2)
   if token.front == '"' then return token
   let some key := CodeLabel.joined? token codes | return token
-  let .column table := key.read | return token
+  let .column col := key.read | return token
+  let table := col.table
   let some group := codes.group? key.family | throw s!"unknown code family '{key.family}'"
   let index ← group.value key.family key.member
   let some attrs := group.attributes | throw s!"missing column '{table}'"

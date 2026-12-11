@@ -3,14 +3,14 @@ import Vive.Surface.Elaboration.Environment
 import Vive.Core.Result
 
 /-! The value declarations of a resolved unit, identified by
-    their names and type expressions. A framed procedure may
-    also introduce a physical Word domain. The projection
-    contains the information needed to form the value tables. -/
+    their names and type expressions. The linker tracks physical
+    result names separately. Only nominal declarations populate
+    the value tables. -/
 namespace ViveProofs.Effects.Environment.Declarations
 open Vive.Surface
 open Vive.Core.Result (bind_ok)
 
-def erase (env : TypeEnv) := {env with signatures := {}, contextualPositions := true}
+def erase (env : TypeEnv) := {env with procedures := {}, signatures := {}, contextualPositions := true}
 
 def syntaxType : TypeRef → Ty
   | .named n => .named n.text
@@ -59,16 +59,13 @@ def declare (e : TypeEnv) : Value → TypeEnv
   | .record n _ => {e with records := e.records.insert n #[]}
   | .sum n _ => {e with sums := e.sums.insert n #[]}
 
-def word (e : TypeEnv) (n : String) : TypeEnv :=
-  if e.domains.contains n then e else {e with domains := e.domains.insert "Word" ⟨0,UInt64.size-1⟩}
-
 def install (e : TypeEnv) : Value → TypeEnv
   | .record n fs => {e with records := e.records.insert n (fs.map fun (f,r) => (f,resolve e r))}
   | .sum n vs => {e with sums := e.sums.insert n (vs.map fun (t,rs) => (t,rs.map (resolve e)))}
   | _ => e
 
 def announce (env : TypeEnv) (g : Group) := g.values.foldl declare env
-def fill (env : TypeEnv) (g : Group) := g.values.foldl install (g.frames.foldl word env)
+def fill (env : TypeEnv) (g : Group) := g.values.foldl install env
 
 def populate (env : TypeEnv) (gs : List Group) := gs.foldl fill (gs.foldl announce (erase env))
 

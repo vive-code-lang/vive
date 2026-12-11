@@ -88,7 +88,7 @@ guarded_read = "vive_guarded_read"
   package name and version each escape percent signs, `@` and path
   separators. A compiled dependency retains the identities of the
   packages it contains. The importing package cannot reuse one of them.
-- **Standard modules.** `std = { modules = ["ascii"] }` selects modules from the [Core library](../std/README.md). Packages can request different modules. The driver admits their union and imports once, then Core code calls the public names directly.
+- **Standard modules.** `std = { modules = ["ascii"] }` selects modules from the [Core library](../std/README.md). When moving a standalone file into the package, remove `import std/ascii.vive` and keep the call to `ascii_decimal`. The driver combines the selections across packages and admits each module once.
 - **SDK packages.** A dependency such as `adjust = { sdk = true }` resolves `packages/adjust/vive.toml` in the installed toolchain. The package uses the ordinary source, feature and provider selection. The lock records `std` and standalone SDK packages by identity and toolchain revision, so the same wheel can move between virtual environments. Refresh an older lock containing the physical `std` path with `vive lock DIR`. The [installed toolchain example](../../python/smoke.py) creates a small package, moves the SDK, edits the provider and builds the client again.
 - **Features and revisions.** A dependency can specify a Git `revision` and `features`. A `[features.NAME]` table adds sources and can override the default `[providers]` files. `--locked` checks identities, paths, features, provider choices and revisions. Editable sources come from the working tree.
 - **Native authority.** The final host grants foreign, assembly and [ambient arithmetic](#use-the-callers-floating-point-rounding-mode) access in `[native].trust` with origins such as `wire@1/provider.vive`, `asm:wire@1/instructions.vive` and `std@1/ambient_f32.vive`. An archived worker carries the grants required by its reachable providers. Supply external provider objects with `--provider-object FILE`.
@@ -315,6 +315,11 @@ Each declaration has one implementation. `pub valid(view input:Bytes, index:Word
 If either implementation can run workers in parallel, put `!{spawn}` after
 the result type in the shared declaration. The [package checker](../Vive/Compiler/Package/Load.lean)
 reads that effect from the worker ABI, even when the body is reused.
+
+Use the short module name or its package-qualified spelling, such as
+`import packets.packet as p`. File and package imports share one set of qualifiers.
+If two imports use the same qualifier for different paths, give them
+distinct aliases and qualify each call with the one you intend.
 
 In a physical file, `import` and `implements` can also be members of a code family. The package loader leaves those rows intact and ignores declarations inside multiline Surface comments.
 
@@ -696,9 +701,10 @@ eight. Both loops expand in declaration order. A literal list such as
 `[Red, Blue]` selects a subset. Use braces to insert part of a name,
 as in `Color::Dark{name}`.
 
-Use `static for i in ..4` to bind the decimal ordinals 0, 1, 2
-and 3. The limit is a nonnegative integer literal. `..0` emits no
-rows. The same source works in `static expand` inside a procedure.
+Use `static for i in ..4` to select 0, 1, 2 and 3, or `1..4` to
+start at 1. The bounds must be nonnegative integer literals after
+substitution. A start at or above the limit emits no rows. The same
+selection works in `static expand` inside a procedure.
 
 To bind several names, give each row one cell per name. A comma
 separates rows, and the opening bracket can end the first line.
@@ -724,6 +730,14 @@ imported `codes` or `static codes` declaration, or a compiled
 package header. It can bind the name or [the name and columns](#attach-attributes-to-named-codes).
 Each row generates ordinary declarations. The incoming arithmetic mode
 resumes after the loop.
+
+Within a generated table or declaration family, a nested loop reads
+its selector before binding new names. If the outer `n` is 3,
+`static for {n} in ..{n}` gives `{n}` the values 0, 1 and 2 in its
+body. Bare `n` still means 3. Code-family members keep their
+spelling. A named static table resolves symbolic cells at each use.
+A parameter passed a list such as `[2,3]` or `[]` occupies one cell
+when forwarded through a literal row such as `[filled items]`.
 
 To share a projection, write `static codes Name` in a file reachable
 through imports. Declarations can use its rows if the provider has no
@@ -1006,7 +1020,7 @@ Without `order by name`, the first row is `Red`. A group such as
 places each name independently. Duplicates are errors in either order.
 You can also write `expand Member slot_{i}` inside a loop that binds
 `i`. All rows supplied by a fragment participate in sorting and lookup.
-Later projections and importers see the same rows. [Imported table example](../tests/integration/source_forms/logical_calls.py)
+Later projections and importers see the same rows. [Imported table example](../tests/integration/source_forms/logical_calls/families.py)
 
 A fragment invoked in a static catalog can take an indented block. The
 catalog substitutes the enclosing loop's names in the block before
@@ -4048,7 +4062,7 @@ An adapter can pass its own scalar copy to a worker that consumes it on
 success. When the adapter immediately returns on both exits and is that
 worker's sole caller, a speed build can inline the worker. The native
 compiler can then discard writes to the copy on refusal. Edits to the
-caller's own places remain observable. [Example](../tests/integration/source_forms/logical_calls.py)
+caller's own places remain observable. [Example](../tests/integration/source_forms/logical_calls/arguments.py)
 
 For an unchanged package graph, the driver can reuse admission without
 loading each declaration and its imported contracts. It compares the ordered

@@ -100,6 +100,15 @@ The second lists `ViewFold` under `templates`. It shows the required
 arguments for `instantiate ViewFold name Item State combine` and the
 default group width. [Try it on a row](../core/std/README.md#reduce-a-view-to-one-value).
 
+Use the dotted name for a [value module](../surface/std/README.md).
+`vive signature std.search --entry lower` shows a `Words` input,
+a `Value` key and an `Index` result. The Core query
+`vive signature std/search.vive --entry lower_bound` shows a `span`
+and its physical exits. Both queries first look for `std/search.vive`
+in the working directory. Use the same spelling with `check`, `run`
+and `export`. For example, `vive run std/bit_unpack.vive bits_expand_msb8 128`
+returns `{"status":"ok","result":1}` with the bundled library.
+
 Omit `--entry` to list visible signatures. Pass an unfinished framed file
 to see the names it imports. For a package, pass its directory or `.vpkg`
 archive. Use the qualified name of a public procedure or the plain name

@@ -6,19 +6,18 @@ private record BitsBE
 private record BitsLE
 private record Cursor<Unit> anchored bytes read first:word read stop:word
 
-private method cursor_bits<Unit> in data:bytes at:word width:word value?:word ok = value err =
+private method cursor_bits<Unit>(data:bytes at width value?:word) ok = value err =
 bind cursor_bits<BitsBE> bits_read
 bind cursor_bits<BitsLE> bits_read_le
 
 places: word
-places data:bytes
-places cursor:Cursor<Unit>@data
+places data:bytes cursor:Cursor<Unit>@data
 arithmetic wrapping
 
 # First and stop delimit the unread half-open interval of this exact input.
 static for (op, Kind, shift) in [(byte_cursor_open, Octets, 0), (bit_cursor_open_be, BitsBE, 3), (bit_cursor_open_le, BitsLE, 3)]
   fn op data, first stop -> cursor:Cursor<Kind>@data
-    guard data.len <= (0xffffffffffffffff >> shift)
+    guard data.len <= (word.max >> shift)
     guard first <= stop, stop <= (data.len << shift)
     lo, hi = first, stop
     pack cursor lo hi

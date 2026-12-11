@@ -42,6 +42,30 @@ def package_selectors(root):
     assert query("coverage", root, "first_call") == query("coverage", root, "first.first_call")
 
 
+def policy_loan(path):
+    default = """places: word
+policy fn digest<T>(key:T) -> result
+  result = 1
+"""
+    binding = """private fn reject(key:word) -> result
+  guard key > 2
+  result = 7
+bind digest<word> reject
+"""
+    caller = """fn go(val value, seed) -> result
+  let peer:ref<word>
+  ref.local peer value
+  if try digest(seed, result)
+    return
+  ref.word result peer
+"""
+    for override, expected in (("", 1), (binding, 4)):
+        path.write_text(default + override + caller)
+        assert query("run", path, "go", "4", "2")["result"] == expected
+        row, = query("coverage", path, "go")["exports"]
+        assert row["proofs"]["sourceProgram"]["status"] == "proved", row
+
+
 def provider_clients():
     fixtures = CORE.parent / "surface/tests"
     protocol = CORE / "bench/resource/owned-read/protocol.vive"
@@ -132,6 +156,7 @@ def forward_inputs():
 def check():
     with tempfile.TemporaryDirectory() as directory:
         package_selectors(Path(directory))
+        policy_loan(Path(directory) / "fallback.vive")
     scalar = query("coverage", "tests/integration/typed_lanes/maps.vive",
                    "payload_width", "--without", "loop-lowering")
     row, = scalar["exports"]

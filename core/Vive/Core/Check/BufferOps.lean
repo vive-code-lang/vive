@@ -62,38 +62,4 @@ def resolveBufferOp (d : OperandScope) (words : List String) : Result Op := do
   | ["buffer.release_empty", a] => return .releaseEmpty (← buffer a)
   | _ => malformedInstruction words
 
-def compactElem (d : OperandScope) (i : Nat) : Result Ty := do
-  let .compact t := (d.slot i).ty | throw "expected a compaction cursor"
-  return t
-
-def resolveCompactOp (next : OpReader) (p : Program) (d : OperandScope) (words : List String) : Result Op := do
-  let i := d.index
-  let w := d.word
-  let dst := fun n => d.typed n .word
-  let buffer := bufferSlot d
-  match words with
-  | ["compact.len", out, source] =>
-    let src ← i source
-    match (d.slot src).ty with
-    | .compact _ | .ref (.compact _) => return .len (← dst out) src
-    | _ => throw "compact.len requires a compaction cursor or a reference to one"
-  | ["compact.open", dst, src] =>
-    let b ← buffer src
-    return .compactOpen (← d.typed dst (.compact (← bufferElem d b))) b (.lit 0)
-  | ["compact.open", dst, src, start] =>
-    let b ← buffer src
-    return .compactOpen (← d.typed dst (.compact (← bufferElem d b))) b (← w start)
-  | ["compact.close", dst, src] =>
-    let c ← i src
-    return .compactClose (← d.typed dst (.buf (← compactElem d c))) c
-  | [op@"compact.next", src, item] | [op@"compact.next_back", src, item] | [op@"compact.keep", src, item] =>
-    let c ← i src
-    let j ← d.typed item (← compactElem d c)
-    if op == "compact.keep" then return .compactKeep c j
-    return if op == "compact.next_back" then .compactNextBack c j else .compactNext c j
-  | ["compact.last", dst, src] =>
-    let c ← i src
-    return .compactLast (← d.ref dst (← compactElem d c)) c
-  | _ => next p d words
-
 end Vive.Core.Check

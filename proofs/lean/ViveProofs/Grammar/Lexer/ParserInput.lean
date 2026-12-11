@@ -2,7 +2,7 @@
 import ViveProofs.Except
 import ViveProofs.Grammar.Lexer.Profiles
 import ViveProofs.Grammar.Lexer.Heads
-import ViveProofs.Grammar.MixedParser
+import ViveProofs.Grammar.ParserTokens
 
 /-! Connect the parser's choice of input to the complete scalar judgment.
     Its value path first tries ordinary lexing. A physical procedure or

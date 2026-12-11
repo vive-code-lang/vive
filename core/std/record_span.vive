@@ -4,10 +4,8 @@ private record RecordSpanMut anchored mutbytes base count width:word
 
 places: word
 
-places compare:RecordCompare@data
-places order:RecordOrder@data
-places span:RecordSpanMut@data
-places data:mutbytes
+places compare:RecordCompare@data order:RecordOrder@data
+places span:RecordSpanMut@data data:mutbytes
 
 arithmetic wrapping
 

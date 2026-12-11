@@ -14,3 +14,9 @@ fn capture(n:word) -> result:word
   task := 20
   expand ReadBack observed n
   return saved +% task +% observed
+
+private fn fn(x:word) -> n:word = x +% 1
+fn ordinary(fn:word) -> result:word
+  value:word := fn
+  let called = fn(value)?, saved:word = value
+  return called +% saved

@@ -24,7 +24,6 @@ theorem Parents.slice (parent : Parents c g) (windows : c.decl.childWindows = g.
   obtain ⟨_,_,ran⟩ := bind_ok ran
   obtain ⟨_,_,ran⟩ := bind_ok ran
   obtain ⟨_,_,ran⟩ := bind_ok ran
-  obtain ⟨_,_,ran⟩ := bind_ok ran
   rw [write]
   cases root : (g.roots dst).isNone <;> cases child : ChildLoans.window? g.caller src first count
   all_goals

@@ -162,6 +162,18 @@ def main(project):
         assert values[3]["uri"] == doc("arithmetic")["uri"] and values[3]["range"]["start"] == at(2, 4)
         assert values[4]["uri"] == doc("middle")["uri"] and values[4]["range"]["start"] == at(5, 4)
 
+    # With only frame procedures, the compiler retains no value module.
+    (project / "arithmetic.vive").write_text("module arithmetic;\npub fn increment(x:word) -> y:word { return x +% 1; }\n")
+    (project / "middle.vive").write_text("module middle;\nimport arithmetic as a;\n"
+                                       "pub fn calculate(x:word) -> y:word {\n  return a.increment(x)?;\n}\n")
+    stream = [
+        message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
+        ask(2, "references", "arithmetic", 0, 7, context={"includeDeclaration": False}),
+        message("shutdown", id=3), message("exit"),
+    ]
+    for values in both_modes(stream):
+        assert [r["range"]["start"] for r in values[2]] == [at(1, 7), at(1, 21), at(3, 9)]
+
     # File-private helpers also take precedence after another file
     # publishes a procedure with the same spelling.
     (project / "vive.toml").write_text("""[package]

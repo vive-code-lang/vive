@@ -1,5 +1,8 @@
 import Vive.Core.CursorFacts
-import Vive.Core.RangeFacts
+import Vive.Analysis.Flow.Graph
+import Vive.Analysis.Flow.Solver
+import Vive.Core.WrittenSlots
+import Vive.Core.Range.Search
 
 namespace Vive.Core.CursorBounds
 
@@ -76,11 +79,13 @@ private def measured : Instr → Option (Nat × Nat)
   | .step (.len dst src) .. => some (dst,src)
   | _ => none
 
-private def candidates (code : List Instr) : List Config := Id.run do
-  let measures := (code.filterMap measured).eraseDups
-  let tests := (code.filterMap Range.indexLimit?).eraseDups
+private def candidates (code : Array Instr) : List {c : Config // c.slots.Nodup} := Id.run do
+  let cursors := Range.Search.pairs code opened
+  if cursors.isEmpty then return []
+  let measures := Range.Search.pairs code measured
+  let tests := Range.Search.pairs code Range.indexLimit?
   let mut found := []
-  for (cursor,source) in (code.filterMap opened).eraseDups do
+  for (cursor,source) in cursors do
     for (length,buf) in measures do
       if buf != source then continue
       for (limit,stop) in tests do
@@ -88,9 +93,9 @@ private def candidates (code : List Instr) : List Config := Id.run do
         for (index,bound) in tests do
           if bound != limit then continue
           let cfg := Config.mk source cursor index limit length
-          if cfg.slots.Nodup then
-            found := cfg :: found
-            if found.length == 8 then return found
+          if distinct : cfg.slots.Nodup then
+            found := ⟨cfg,distinct⟩ :: found
+            if found.length == Range.Search.limit then return found
   return found
 
 abbrev Plan (proc : CheckedProc) := List (Certificate proc)
@@ -100,18 +105,16 @@ def Plan.admits (p : Plan proc) (pc cursor : Nat) := p.any (·.admits pc cursor)
 /-- Candidate enumeration only bounds analysis cost. The independently closed
     forward table proves every accepted use, including all loop backedges. -/
 def select (proc : CheckedProc) : Plan proc :=
-  if proc.code.size > 96 || proc.decl.slots.length > 32 then [] else
-  (candidates proc.code.toList).filterMap fun cfg =>
-    if distinct : cfg.slots.Nodup then
-      if bounded : cfg.slots.all (fun i => i < proc.decl.slots.length) = true then
+  if !Range.Search.eligible proc then [] else
+  (candidates proc.code).filterMap fun ⟨cfg,distinct⟩ =>
+    if bounded : cfg.slots.all (fun i => i < proc.decl.slots.length) = true then
       match closed : cfg.solve proc with
       | some table =>
-        let cert : Certificate proc := ⟨cfg, distinct, bounded, table, closed⟩
-        if proc.code.toList.zipIdx.any (fun (ins,pc) => match ins with
+        let cert : Certificate proc := ⟨cfg,distinct,bounded,table,closed⟩
+        if Range.Search.anySite proc.code (fun pc ins => match ins with
           | .step (.compactNext cursor _) .. => cert.admits pc cursor
           | _ => false) then some cert else none
       | none => none
-      else none
     else none
 
 end Vive.Core.CursorBounds

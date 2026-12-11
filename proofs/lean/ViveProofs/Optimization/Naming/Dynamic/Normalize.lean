@@ -43,7 +43,7 @@ private theorem shared_key {path : Routes cfg} (layout : Layout cfg) (src : Supp
     Redirect path p.value q.value := by
   obtain ⟨i,l,from_⟩ := supplied (path:=path) layout src norm
   obtain ⟨j,r,to_⟩ := supplied (path:=path) layout dst norm
-  have pc : p.block = q.block := by simpa only [column_pc] using congrArg Prod.fst same
+  have pc : p.block = q.block := by simpa only [column_pc] using congrArg Parameter.Column.block same
   rw [←pc] at r to_
   rw [←same] at to_
   have col : Names path p.block i (.param p.block j) :=

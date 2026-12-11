@@ -35,13 +35,8 @@ def expect (fragment : String) : Read Unit := do
   let some tail := Scalar.Header.consume fragment (← get) | failure
   set tail
 
-private def manyAux (read : Read α) : Nat → Read (List α)
-  | 0 => pure []
-  | fuel+1 => do
-    let some a ← (some <$> read) <|> pure none | return []
-    return a :: (← manyAux read fuel)
-
-def many (read : Read α) : Read (List α) := do manyAux read (← get).length
+def many (read : Read α) : Read (List α) := fun ts =>
+  some (Scalar.TokenReader.many read ts)
 
 private def formal : Read (Kind × Nat) := do
   match ← name with

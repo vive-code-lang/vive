@@ -19,8 +19,7 @@ fn width_one() -> width:FixedWidth<WidthOne>
   n = 1
   pack width n
 
-places width:ref<FixedWidth<W>>
-places table:ref<RowVector<W,T>>
+places width:ref<FixedWidth<W>> table:ref<RowVector<W,T>>
 
 fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
   let field:ref<word>
@@ -28,7 +27,7 @@ fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
 
 private fn next_width<W> edit width val bit -> n
   fixed_width width old?
-  guard old in 1..9223372036854775808
+  guard old in 1..word.msb_mask
   n = (old <<% 1) +% bit
 
 static for (operation, Kind, value) in [(width_even, WidthEven, 0), (width_odd, WidthOdd, 1)]
@@ -87,7 +86,7 @@ fn capacity<W,T> edit table -> n
     if size != 0
       n = table.storage.capacity / size
       return
-    return 18446744073709551615
+    return word.max
   fail
 
 # Once there is a nonempty backing, ordinary geometric growth preserves the
@@ -95,7 +94,7 @@ fn capacity<W,T> edit table -> n
 fn push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! row
   let items:Vector<T>
   with edit table as data ..
-    guard rows < 18446744073709551615 else full
+    guard rows < word.max else full
     unpack row items
     if data.capacity == 0
       size = items.len
