@@ -160,6 +160,11 @@ def session(work):
     ask(38, "definition", "mixed", 1, call + 3)
     ask(39, "completion", "mixed", 1, call)
     ask(47, "signatureHelp", "mixed", 2, len("pub fn copy(item:ref<h.Pair>) -> y:word = h.first("))
+    open_file("compact", "module compact;\n"
+              "pub prefer[T](x:T,y:T)->T {return x;}\n"
+              "pub present(view data:Bytes)->Bool {return true;}\n")
+    ask(48, "hover", "compact", 1, 5)
+    ask(49, "hover", "compact", 2, 5)
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -173,6 +178,8 @@ def session(work):
     helpers = [s["label"] for s in values[39] if "keep" in s["label"] or "surface_link" in s["label"]]
     assert helpers == ["h.keep"], helpers
     assert values[47]["signatures"][0]["parameters"][0]["label"] == "item: ref<h.Pair>", values[47]
+    assert values[48]["contents"]["value"] == "prefer[T](x: T, y: T) -> T"
+    assert values[49]["contents"]["value"] == "present(view data: Bytes) -> Bool"
     assert {v["label"] for v in values[31]} == {"item.count", "item.held"}, values[31]
     assert [v["label"] for v in values[32]] == ["item.count"], values[32]
     assert "a.increment" in values[12]["signatures"][0]["label"], values[12]

@@ -15,11 +15,13 @@ private def argumentLabels (s : Surface.Driver.SignatureInfo) : List String :=
   if let some frame := s.frame then frame.entry else
     let implicit := if s.kind == "logical" then "read" else "val"
     s.parameters.map fun p =>
-      let mode := if p.mode == implicit then "" else p.mode ++ " "
+      let mode := if p.mode == implicit then "" else if p.mode == "read" then "view " else p.mode ++ " "
       mode ++ p.name ++ ": " ++ p.type ++ (p.default?.map (fun n => " = " ++ toString n)).getD ""
 
 def signatureText (s : Surface.Driver.SignatureInfo) : String := Id.run do
-  let params := if s.typeParams.isEmpty then "" else "<" ++ String.intercalate "," s.typeParams ++ ">"
+  let params := if s.typeParams.isEmpty then "" else
+    let names := String.intercalate "," s.typeParams
+    if s.kind == "function" then "[" ++ names ++ "]" else "<" ++ names ++ ">"
   let name := s.name ++ params
   let names := String.intercalate ", "
   if let some frame := s.frame then
