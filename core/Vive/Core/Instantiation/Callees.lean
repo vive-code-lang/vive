@@ -34,6 +34,10 @@ structure ProcInstance where
   types : List Ty
   deriving BEq, Inhabited
 
+def ProcInstance.spelling (i : ProcInstance) : String :=
+  if i.types.isEmpty then i.name else
+    i.name ++ "<" ++ String.intercalate "," (i.types.map Ty.spelling) ++ ">"
+
 def ProcInstance.ofCall (name : String) (args : List Ty) (bindings : List (String × Ty)) : ProcInstance :=
   ⟨name, args.map (·.subst bindings)⟩
 
