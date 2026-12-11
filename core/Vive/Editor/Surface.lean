@@ -117,8 +117,7 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
   let key := if s.name == site.name then s.target else site.name
   if let some c := calls.find? key then
     if site.explicit then
-      let frame := Surface.Frame.TypeNames.signature i.typeNames c.frame
-      let info := Surface.Driver.frameSignatureInfo calls site.name {c with frame}
+      let info := Surface.Driver.frameSignatureInfo calls site.name c i.typeNames
       s := s.signature {info with kind := "physical"}
       if c.frame.formals.length == c.frame.entry.length then
         active := (i.doc.parameter? p site c.frame.formals).getD active

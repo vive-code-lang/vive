@@ -25,6 +25,7 @@ private def frameDocument (path src : String) : Except String FrameDocument := d
   return ⟨doc,ranges⟩
 
 private structure FrameSources where
+  types : Frame.TypeNames
   labels : Std.HashMap String String
   scopes : Std.HashMap String (Thunk (Except String Frame.Callables))
   documents : Std.HashMap String (Thunk (Except String FrameDocument))
@@ -38,7 +39,7 @@ private def frameRow (s : FrameSources) (p : Core.Proc) (calls : Array String) (
   let some env := s.scopes[file]? | return generated
   let scope ← env.get
   let some c := scope.own[p.sourceName]? | return generated
-  let sig := Driver.frameSignatureInfo scope p.sourceName c
+  let sig := Driver.frameSignatureInfo scope p.sourceName c s.types
   let source := s.labels.getD sig.file sig.file
   row := row.mergeObj (Json.mkObj [("kind",toJson sig.kind),("source",toJson source),("line",toJson sig.line)])
   if c.logical then
@@ -98,7 +99,7 @@ def checkedFrames (i : Input) (files : CapturedSources) (structured : Bool) : Ex
     let scopes := Std.HashMap.ofList <| i.files.texts.map fun (file,_) =>
       (file,Thunk.mk fun _ => if file == path then .ok scope else i.files.callScope file)
     let documents := files.texts.map fun file src => Thunk.mk fun _ => frameDocument file src
-    ({labels,scopes,documents} : FrameSources)
+    ({labels,scopes,documents,types := Driver.sourceTypeNames scope} : FrameSources)
   let mut members : Std.HashMap String FrameMember := {}
   for q in frames do
     let name := names.get! q.decl.name

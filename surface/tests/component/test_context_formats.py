@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from surface.tests.native import export, load
+from surface.tests.native import export, load, request
 from surface.tools import context, edit
 from surface.tools.core_interface import ProviderSource
 from surface.tests.fixtures.providers import owner_interface as interface
@@ -160,6 +160,16 @@ class ContextFormats(unittest.TestCase):
         self.assertEqual(arm['parameters'][0], ['job', 'Job', 'take'])
         self.assertEqual(arm['success'], [['ok', 'Accepted']])
         self.assertEqual(arm['failure'], [['error', 'Rejected']])
+
+    def test_frame_nominals_use_caller_aliases_and_keep_the_lender(self):
+        path = ROOT/'core/tests/integration/typed_modules/reader.vive'
+        signature, = request('signature', path=path, entry='db.read_hit')['signatures']
+        types = [p['type'] for p in signature['parameters']]
+        self.assertEqual(types, ['ref<db.Index<T>>', 'db.Hit<T>@map'])
+        selected = context.inspect(path, 'db.read_hit')
+        row = selected['functions'][selected['entry']]
+        self.assertEqual([p[1] for p in row['parameters']], types)
+        self.assertEqual(row['success'][0], ['value', 'ref<T>@map'])
 
     def test_dependencies_cross_value_and_place_calls_in_both_directions(self):
         path = ROOT/'core/tests/integration/typed_modules/mixed.vive'

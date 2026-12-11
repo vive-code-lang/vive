@@ -205,6 +205,9 @@ value functions and logical procedures in the same file. Run
 its logical `word` places. Use the visible qualifier for an imported name.
 For example, in [the reader](../core/tests/integration/typed_modules/reader.vive),
 query `--entry db.round_trip`. Internal linker symbols are omitted.
+A query for `db.read_hit` shows `ref<db.Index<T>>` and `db.Hit<T>@map`.
+For place procedures, `signature`, `context` and the editor use the
+shortest visible type alias and keep the declared lender, here `map`.
 
 An optional input has a `default` field with its exact decimal value as a
 string. The positional call example omits optional trailing inputs. Run

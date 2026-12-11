@@ -157,7 +157,7 @@ def Index.headers (idx : Index) (docs : Std.HashMap String Document)
   let mut idx := idx
   for (target,c) in members do
     let some doc := docs[c.origin.file.getD "<source>"]? | continue
-    let sig := Surface.Driver.frameSignatureInfo idx.calls target c
+    let sig := Surface.Driver.frameSignatureInfo idx.calls target c idx.typeNames
     let name := doc.frameName target c
     let point := (Surface.Site.atPosition sig.line sig.column).token ""
     let ts := (doc.findProcedure name sig.line sig.column).getD (point,point)
@@ -236,7 +236,7 @@ def physical (doc : Document) (files : Std.HashMap String String)
   let idx : Index := {doc, files := Std.HashMap.ofList (input.sourcePaths.toList.map fun path => (path,path))}
   let calls ← IO.ofExcept (input.callScope doc.path)
   let authored := Surface.Driver.AuthoredFrames.ofFiles input values doc.path calls
-  let idx := {idx with calls}.headers docs authored.entries
+  let idx := {idx with calls, typeNames := (Surface.Driver.sourceTypeNames calls).bindings}.headers docs authored.entries
   let idx := values.elim idx idx.frameValues
   let units ← match input.modules with
     | .error e => return {idx with error := some e}

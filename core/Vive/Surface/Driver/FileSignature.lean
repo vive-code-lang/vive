@@ -29,12 +29,13 @@ private def fileSignatures (files : Source.Files) (only : Option String) (fronte
   let forms := visibleTemplates imports path only ++ visibleTemplates groups path (only.map Logical.publicKey)
   let values := (frontend?.map fun p => scalarSignatureInfos {toFrontend := p} only).getD #[]
   let authored := AuthoredFrames.ofFiles files frontend? path scope
+  let types := sourceTypeNames scope
   let infos ← match only with
-    | none => pure <| authored.entries.toArray.map fun (name,c) => frameSignatureInfo scope name c
+    | none => pure <| authored.entries.toArray.map fun (name,c) => frameSignatureInfo scope name c types
     | some target => do
       if !values.isEmpty then pure #[]
       else if let some c ← scope.lookup target then
-        pure (if authored.visible (Source.Targets.name target) c then #[frameSignatureInfo scope target c] else #[])
+        pure (if authored.visible (Source.Targets.name target) c then #[frameSignatureInfo scope target c types] else #[])
       else if !forms.isEmpty then pure #[]
       else if let some why := scope.privateReason? (Source.Targets.name target) then
         failAt path (Site.atPosition 1 1) "S_VISIBILITY" why
