@@ -167,11 +167,13 @@ private def physicalImports (source : String) (modules : Std.HashSet String) : S
 /-- A mixed package binds explicit raw declarations before replacing its
     `implements` headers from the shared interface. Imported input groups
     contribute the same typed slots in this pass and in the body reader. -/
-def declarationHeaders (sources : Texts) (choices : Implementations)
+def declarationHeaders (sources : Texts) (choices : Implementations) (overlay : Std.HashMap String String)
     (templates : Surface.Frame.DeclarationFamilies := {}) (modules : Std.HashSet String := {}) :
     IO (Std.HashMap String Surface.Frame.Callables) := do
   let mut roots := []
-  let mut supplied := []
+  -- The capture prefers earlier entries. Mask manifest imports in the
+  -- roots while keeping unsaved versions of their physical dependencies.
+  let mut supplied := overlay.toList
   for (file,src) in sources.reverse do
     let (text,imports) := physicalImports src modules
     supplied := (file,text)::supplied
