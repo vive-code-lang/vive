@@ -3,7 +3,7 @@ import Vive.Model.Encoding
 import Vive.Runtime.Observation
 import Vive.Core.Check.Capabilities
 import Vive.Core.Reference.Machine
-import Vive.Core.ValueInputs
+import Vive.Core.Reference.Scheduler.Sweep
 
 namespace Vive.Core.Reference
 
@@ -124,6 +124,12 @@ theorem physical_at (s : Slots) (banks : Array System.Row) (i : Nat) :
   · simp [physical,List.getElem?_ofFn,h]
   · simp [physical,List.getElem?_ofFn,h,getElem?_neg banks i h]
 
+@[inline] def restoreRow (old rows : Array System.Row) (i : Nat) :=
+  rows.set! i old[i]!
+
+def sweep (d : Proc) (old : Array System.Row) (rows : Array System.Row) (memory : Memory) (slots : Slots) :=
+  ValueInputs.foldBanks d (Sweep.mk rows memory slots) (Sweep.step (restoreRow old))
+
 def runBank (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (world : World)
     (op : IR.Bank) (yes no : Nat) : Frontend.Result (Task × World) := do
   let some (ok,rows) := System.exec op.model (physical a.frame.slots a.banks) cfg.branch
@@ -141,12 +147,10 @@ def runBank (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (world : Wo
       let .owner _ cells := banks[i]!.val | throw "reference: bank lost its owner"
       slots := slots.set! i (some (.owner id cells))
     | .cleanup =>
-      for (slot,i) in a.frame.proc.decl.slots.zipIdx do
-        if ValueInputs.retained a.frame.proc.decl i then
-          banks := banks.set! i a.banks[i]!
-        else if slot.ty == .word || slot.ty == .owner then
-          if let some value := slots[i]! then mem := Core.Reference.release value mem
-          slots := slots.set! i none
+      let out := sweep a.frame.proc.decl a.banks banks mem slots
+      banks := out.rows
+      mem := out.memory
+      slots := out.slots
     | _ => pure ()
   return (.active {a with banks, frame := {a.frame with slots, pc := if ok then yes else no}}, {world with memory := mem})
 

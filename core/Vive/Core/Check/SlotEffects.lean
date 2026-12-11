@@ -3,7 +3,7 @@ import Vive.SystemViewCheck
 import Vive.Core.Check.Positions
 import Vive.Core.IR.ExitMasks
 import Vive.Core.Check.Operands
-import Vive.Core.ValueInputs
+import Vive.Core.ValueInputs.Cleanup
 import Vive.Core.Check.ChildLoans
 
 /-! Ownership requirements and outgoing slot states for an instruction. -/
@@ -115,10 +115,9 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
       pure s
     | .cleanup => unchanged do
       let mut cleared := s
-      for (slot,i) in d.slots.zipIdx do
-        if !ValueInputs.retained d i && (slot.ty == .word || slot.ty == .owner) then
-          available i
-          cleared := mark cleared i false
+      for i in ValueInputs.cleanup d do
+        available i
+        cleared := mark cleared i false
       pure cleared
   | .protocol (.sendWord _ i) => unchanged do expectTy (slot i) .word; word (.reg i); pure s
   | .protocol (.recvWord _ i) => unchanged do

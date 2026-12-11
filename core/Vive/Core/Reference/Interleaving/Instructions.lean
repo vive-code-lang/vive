@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ValueInputs
+import Vive.Core.ValueInputs.Cleanup
 import Vive.Core.WrittenSlots
 
 /-! Instruction bounds and the slot effects used by the scheduler. -/
