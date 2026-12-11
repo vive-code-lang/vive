@@ -2804,8 +2804,8 @@ With a receiver, `row.first<u8[4],word>(n)?` supplies the same
 arguments as `first<u8[4],word>(row,n)?`.
 In aliases and fields, counts can use parentheses. A braced module can
 declare `pub type Row = u8[(2+3)*4];`. In frame source, a count can
-also use named values. Keep the expression together, as in
-`type Row = u8[(Width.len+1)*2]`. Use `sizeof<Row>()` in a call.
+also use named values, as in `type Row = u8[(Width.len + 1) * 2]`.
+Use `sizeof<Row>()` in a call.
 
 For a borrowed host schema, write `host Group rows:Row[]` or indent the
 typed fields below `host Group`. In a braced module, use

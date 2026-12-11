@@ -752,7 +752,8 @@ These forms work in aliases, signatures, locals, fields and explicit
 type arguments on frame calls. For example, <code>sizeof&lt;u8[4]&gt;()</code> and
 <code>sizeof&lt;array&lt;u8,4&gt;&gt;()</code> both return 4. A count in a call can use
 unparenthesized arithmetic such as <code>u16[Width.len+1]</code>. For a grouped
-count, declare <code>type Row = u8[(Width.len+1)*2]</code> and use <code>Row</code> in the call.
+count, declare <code>type Row = u8[(Width.len + 1) * 2]</code> and use <code>Row</code> in the
+call. Spaces around operators and parentheses are optional.
 Aliases and fields in a braced module evaluate counts using integer
 literals, parentheses and the same exact arithmetic. For example,
 <code>pub type Row = u8[(2+3)*4];</code> declares a row of 20 octets.</p>
