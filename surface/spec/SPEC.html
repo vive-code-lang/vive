@@ -2472,7 +2472,7 @@ logical-exits = &quot;-&gt;&quot;, ( logical-result-type | named-outputs ), [ lo
               | logical-refusal ;
 logical-result-type = &quot;:&quot;, frame-word
                     | [ &quot;&amp;&quot; ], ( place-path | family-name ), [ frame-type-arguments ],
-                      { &quot;[&quot;, [ dimension ], &quot;]&quot; }, [ &quot;@&quot;, place-path, { &quot;|&quot;, place-path } ] ;
+                      { &quot;[&quot;, [ dimension ], &quot;]&quot; }, [ &quot;@&quot;, place-path, ( &quot;&amp;&quot;, place-path | { &quot;|&quot;, place-path } ) ] ;
 named-outputs = logical-output, { [ &quot;,&quot; ], logical-output }
               | required-output, { required-output }, logical-output, &quot;=&quot;, signed-integer ;
 required-output = logical-output, &quot;,&quot; | output-names, &quot;:&quot;, plain-frame-word ;

@@ -52,6 +52,8 @@ record Group order left order right:word
 record Mark order order:word
 private record Pos anchored bytes offset:word
 private record PairPos paired left right left:Pos right:Pos
+fn combine(a b:bytes, take x:Pos@a, take y:Pos@b) -> PairPos@a&b
+  return PairPos(move x, move y)
 resource Frame read owner:word
 sealed variant Choice = Empty | Present value:word derive copy forget
 places: word

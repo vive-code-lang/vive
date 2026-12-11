@@ -1256,7 +1256,7 @@ private make: Make
   .(Plan)
 private empty() -> Plan = .(0)
 private named(value) -> Plan:word = value
-fn caller n -> count echoed why
+fn caller n -> count echoed err
   if try make(n, plan, reason)
     return plan.count, named(n)?, 0
   zero := empty()?

@@ -360,7 +360,7 @@ logical-exits = "->", ( logical-result-type | named-outputs ), [ logical-refusal
               | logical-refusal ;
 logical-result-type = ":", frame-word
                     | [ "&" ], ( place-path | family-name ), [ frame-type-arguments ],
-                      { "[", [ dimension ], "]" }, [ "@", place-path, { "|", place-path } ] ;
+                      { "[", [ dimension ], "]" }, [ "@", place-path, ( "&", place-path | { "|", place-path } ) ] ;
 named-outputs = logical-output, { [ "," ], logical-output }
               | required-output, { required-output }, logical-output, "=", signed-integer ;
 required-output = logical-output, "," | output-names, ":", plain-frame-word ;
