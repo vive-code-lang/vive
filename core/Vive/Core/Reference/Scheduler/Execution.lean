@@ -209,21 +209,21 @@ def issueOwner (banks : Array System.Row) (i : Nat) (log : AllocationLog) :
 
 @[noinline] def advanceFrame (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy : Core.RunPolicy) (a : Activation) (world : World) :
     Frontend.Result (Task × World) := do
-  let f := a.frame
+  let ⟨f,callStack,grants,rows,callers⟩ := a
   let ins := f.proc.code[f.pc]!
   let allocation := allocation? f.proc.decl ins
   if let some (i,no,issue) := allocation then
     if allocationDenied cfg a i issue then
       return (.active {a with frame := {f with pc := no}},world)
-  match ← Core.Reference.Machine.advance graph policy f a.stack world.memory with
-  | .stop stop mem => return (.returned stop a.held a.banks, {world with memory := mem})
+  match ← Core.Reference.Machine.advance graph policy f callStack world.memory with
+  | .stop stop mem => return (.returned stop grants rows, {world with memory := mem})
   | .next frame stack mem =>
     let (banks,allocations) := match allocation with
-      | some (i,_,true) => issueOwner a.banks i world.allocations frame.slots[i]!
-      | _ => (a.banks,world.allocations)
+      | some (i,_,true) => issueOwner rows i world.allocations frame.slots[i]!
+      | _ => (rows,world.allocations)
     let world := {world with memory := mem, allocations}
     let banks := match ins with
-      | .step (.move src dst) .. => (banks.set! src a.banks[dst]!).set! dst a.banks[src]!
+      | .step (.move src dst) .. => (banks.set! src rows[dst]!).set! dst rows[src]!
       | .step (.drop i) .. =>
         if f.proc.decl.slots[i]!.ty == Core.Ty.owner then
           let b := banks[i]!
@@ -233,16 +233,16 @@ def issueOwner (banks : Array System.Row) (i : Nat) (log : AllocationLog) :
     let next := {a with frame, stack, banks}
     match ins with
     | .step (.call _ _ actuals windows) _ _ =>
-      if !windows.isEmpty && stack.length == a.stack.length then return (.active next,world)
+      if !windows.isEmpty && stack.length == callStack.length then return (.active next,world)
       let cut := Core.Capabilities.callCut f.proc f.pc frame.proc.decl
-      let (passed,kept) ← partition cut a.held
+      let (passed,kept) ← partition cut grants
       let (childBanks,nextWorld) := privateBanks world (gatherArgs banks actuals) frame.proc.decl.locals.length
       let saved := {cut, held := kept, banks, actuals, tail := f.proc.decl.body[f.pc]!.tailCall : Saved}
-      return (.active {next with held := passed, banks := childBanks, saved := saved :: a.saved},nextWorld)
+      return (.active {next with held := passed, banks := childBanks, saved := saved :: callers},nextWorld)
     | .ret _ =>
-      let caller :: saved := a.saved | throw "reference: missing call continuation"
-      let held ← rejoin caller.cut a.held caller.held
-      let held := if caller.tail then ((held.1.1,{a.held.1.2 with owned := held.1.2.owned}),held.2) else held
+      let caller :: saved := callers | throw "reference: missing call continuation"
+      let held ← rejoin caller.cut grants caller.held
+      let held := if caller.tail then ((held.1.1,{grants.1.2 with owned := held.1.2.owned}),held.2) else held
       return (.active {next with held, saved
                                  banks := restoreArgs caller.banks caller.actuals banks},world)
     | _ => return (.active next,world)
