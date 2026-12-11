@@ -26,7 +26,7 @@ def Snapshot.resolve (input : Snapshot) (choices : Implementations)
 private def moduleFile (path : System.FilePath) (owner : Option String) (name : String)
     (supplied : Std.HashMap String String) : IO String := do
   let dir := path.parent.getD "."
-  if name.endsWith ".vive" || name.contains '/' then
+  if FileImport.isPath name then
     if let some std ← Surface.ModuleGraph.bundledFile name (dir / name) supplied then
       return relativeImport std dir
     return name

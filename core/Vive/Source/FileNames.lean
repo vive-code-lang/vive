@@ -13,22 +13,28 @@ structure FileImport where
   line : Nat
   public_ : Bool := false
 
+/-- A path is distinct from a protocol or a dotted module name. -/
+def FileImport.isPath (name : String) := name.endsWith ".vive" || name.contains '/'
+
 def FileImport.parse? (line : Nat) : List String → Option FileImport
   | ["import",name,"as",alias] => some ⟨name,some alias,line,false⟩
-  | ["import",name] => if name.endsWith ".vive" || name.contains '/' then some ⟨name,none,line,false⟩ else none
+  | ["import",name] => if FileImport.isPath name then some ⟨name,none,line,false⟩ else none
   | _ => none
 
-def siblingFiles? (line : Nat) (public_ : Bool) (names : List String) : Option (Array FileImport) :=
-  if !names.isEmpty && names.all (fun n => Identifier.valid n true) then
-    some (names.toArray.map fun n => ⟨n ++ ".vive",none,line,public_⟩)
+/-- Expand a group to the same paths as individual file imports. -/
+def FileImport.group? (line : Nat) (public_ : Bool) (names : List String) : Option (Array FileImport) :=
+  if !names.isEmpty && names.all (fun n => Identifier.valid n true || FileImport.isPath n) then
+    some (names.toArray.map fun n =>
+      let path := if n.endsWith ".vive" then n else n ++ ".vive"
+      ⟨path,none,line,public_⟩)
   else none
 
 /-- Discovery and declaration lowering agree on the files in a source row.
     Each dependency keeps its defining path when the caller re-exports it. -/
 def fileGroup? (r : Rows.Row) : Option (Array FileImport) :=
   match lineTokens r.slice with
-  | "imports" :: names => siblingFiles? r.number false names
-  | "pub" :: "imports" :: names => siblingFiles? r.number true names
+  | "imports" :: names => FileImport.group? r.number false names
+  | "pub" :: "imports" :: names => FileImport.group? r.number true names
   | ["pub","import",name] => (FileImport.parse? r.number ["import",name]).map fun dep =>
     #[{dep with public_ := true}]
   | _ => none

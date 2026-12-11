@@ -414,11 +414,13 @@ keep their distinct qualification cohorts. The scalar accessors expose the helpe
 
 ### Resolve names and bind foreign procedures
 
-In line-based source, `imports bounds rows` at the left margin loads
-`bounds.vive` and `rows.vive` from beside the importing file. Each name
-has the visibility of an individual file import in the same position.
-`imports channel` selects `channel.vive`. Use the singular form for
-an explicit path or alias. Write grouped imports outside templates.
+In line-based source, `imports bounds detail/rows` at the left margin
+loads `bounds.vive` and `detail/rows.vive` relative to the importing
+file. A group accepts sibling names and relative paths, each with an
+optional `.vive` suffix. It has the same visibility and order as the
+individual file imports. `imports channel` loads `channel.vive`.
+Use `import` for a protocol or module alias. Write file groups outside
+templates.
 
 In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. Importing two files from a
@@ -1199,7 +1201,7 @@ and [checked example](../../core/tests/integration/source_forms/logical_calls.py
 
 ### Open records and borrow their fields
 
-An ordinary private record can name a sibling file that implements additional operations on its fields. In `row.vive`, write `private record Row open in edit-row.vive value:word`. In `edit-row.vive`, use `pub imports row` to give callers the original API and add operations that construct, open or edit `Row`. Importing `row.vive` alone loads just the original implementation. The grant applies to declarations authored in the named sibling of the same package, including a local anchored position, when the record is in the compilation scope. It imports neither file. Imported declaration families, clients of either file and equally named files elsewhere retain ordinary caller permissions. The stem follows the `imports` naming rule. [Package example](../../core/tests/integration/packages/scoped_imports.py) · [Core visibility rules](../../core/spec/SPEC.md#named-frames-and-private-representations)
+An ordinary private record can name a sibling file that implements additional operations on its fields. In `row.vive`, write `private record Row open in edit-row.vive value:word`. In `edit-row.vive`, use `pub imports row` to give callers the original API and add operations that construct, open or edit `Row`. Importing `row.vive` alone loads just the original implementation. The grant applies to declarations authored in the named sibling of the same package, including a local anchored position, when the record is in the compilation scope. It imports neither file. Imported declaration families, clients of either file and equally named files elsewhere retain ordinary caller permissions. The stem must be a `CORE-NAME`. [Package example](../../core/tests/integration/packages/scoped_imports.py) · [Core visibility rules](../../core/spec/SPEC.md#named-frames-and-private-representations)
 
 To share a private procedure with one sibling, add `open in` after
 the procedure name and any type parameters. For example, `row.vive`
@@ -2485,7 +2487,7 @@ ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">="
 local-names = ( "types" | "calls" ), path, ":", ( IDENT, { IDENT } | "*" ), NEWLINE
             | "private", "type", IDENT, "=", path, NEWLINE ;
 logical-declaration = local-names | ambient-declaration | logical-type-decl | code-declaration | numeric-table | code-default | column-default | static-code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
-                    | [ "pub" ], "imports", CORE-NAME, { CORE-NAME }, NEWLINE
+                    | [ "pub" ], "imports", frame-word, { frame-word }, NEWLINE
                     | "pub", "import", frame-word, NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | "namespace", CORE-NAME, "for", CORE-NAME, NEWLINE

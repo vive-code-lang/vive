@@ -66,8 +66,8 @@ end
     invoke(pkg, error="'next' is private")
     provider.unlink()
     invoke(pkg, error="lib.vive:2")
-    client.write_text("imports no/path\n" + body)
-    invoke(pkg, error="expected one or more sibling file stems")
+    client.write_text("imports no.path\n" + body)
+    invoke(pkg, error="expected one or more file names or relative paths")
     client.write_text("static for name in [a, b]\n  imports name\n")
     invoke(pkg, error="file imports must be written outside templates")
 
@@ -168,14 +168,15 @@ def public_imports(work):
 namespace lane
 fn run() -> out:word = next()? +% lane_next()?
 """)
-    (pkg / "facade.vive").write_text("pub import detail.vive\nimports values\n")
+    (pkg / "detail").mkdir()
+    (pkg / "facade.vive").write_text("pub imports detail/steps.vive\nimports values\n")
     (pkg / "values.vive").write_text("""private record Row value:word
 fn lane_make(n:word) -> row:Row = Row(n)
 fn next() -> n:word = 1
 fn lane_next() -> n:word = 2
 """)
     for prefix, total in [("pub ", 4), ("", 3), ("pub ", 4)]:
-        (pkg / "detail.vive").write_text(prefix + "imports values\n")
+        (pkg / "detail/steps.vive").write_text(prefix + "imports ../values\n")
         assert invoke(pkg, "run", "--entry", "lane_run")["result"] == total
     (pkg / "lib.vive").write_text("imports facade\nnamespace lane\nfn run() -> out:word = make(9)?.value\n")
     invoke(pkg, error="private to its module")
