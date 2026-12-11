@@ -153,10 +153,41 @@ def forward_inputs():
     assert copied["shorter"]["trial"]["line"].strip() == "count = ..row"
 
 
+def compact_bindings(root):
+    path = root / "plus.vive"
+    path.write_text("""places: word
+struct Row count:u8
+fn plus(row:Row, offset:word) -> size
+  let count:word = row.count
+  let extra:word = offset
+  return count + extra
+fn inline(row:Row, offset:word) => plus(row, offset)?
+""")
+    for entry, n, expected in [
+        ("plus", 4, "count:word := row.count"),
+        ("plus", 5, "extra := offset"),
+        ("inline", 7, "fn inline(row:Row, offset:word) => plus(..)?"),
+    ]:
+        edit = query("inspect", path, entry, f"line:{n}", "--shorten")["shorter"]
+        assert edit["trial"]["sameBody"] and edit["trial"]["line"].strip() == expected
+
+
 def check():
     with tempfile.TemporaryDirectory() as directory:
         package_selectors(Path(directory))
         policy_loan(Path(directory) / "fallback.vive")
+        compact_bindings(Path(directory))
+    # Both files instantiate DequeScope. Only the root's private wrap is visible.
+    file = "std/owned_deque.vive"
+    wrap, = query("coverage", file, "deque_wrap")["exports"]
+    assert query("inspect", file, "deque_wrap", "0")["procedure"] == wrap["procedure"]
+    assert query("coverage", file, wrap["procedure"])["exports"] == [wrap]
+    assert query("coverage", "std.owned_deque", "deque_wrap", "--waits") == query("coverage", file, "deque_wrap", "--waits")
+    # Lexical imports share a Core origin but retain their defining module.
+    file = CORE.parent / "surface/tests/modules/fixtures/left.vive"
+    for tool, flag in (("coverage", "--waits"), ("inspect", "0")):
+        hidden = subprocess.run([VIVE, tool, file, "narrow", flag], capture_output=True)
+        assert hidden.returncode == 1 and b"narrow" in hidden.stderr, hidden
     scalar = query("coverage", "tests/integration/typed_lanes/maps.vive",
                    "payload_width", "--without", "loop-lowering")
     row, = scalar["exports"]
@@ -366,9 +397,11 @@ def reexported_coverage():
         row, = query("coverage", facade)["exports"]
         assert row["procedure"] == "visible"
         assert query("coverage", facade, "visible")["exports"] == [row]
+        assert query("coverage", facade, "visible", "--waits") == query("coverage", root / "leaf.vive", "visible", "--waits")
         for hidden in ("secret", "internal"):
-            result = subprocess.run([VIVE, "coverage", facade, hidden], capture_output=True)
-            assert result.returncode == 1 and hidden.encode() in result.stderr, result
+            for flags in ([], ["--waits"]):
+                result = subprocess.run([VIVE, "coverage", facade, hidden, *flags], capture_output=True)
+                assert result.returncode == 1 and hidden.encode() in result.stderr, result
 
 
 if __name__ == "__main__":

@@ -172,6 +172,8 @@ def Document.isCallee (d : Document) (t : Token) : Bool := Id.run do
   if let some paren := (d.row t.line).find? (fun k => k.column > t.column && k.text == "(") then
     if (d.openCall (d.stop paren)).any (fun c => c.callee.line == t.line && c.callee.column == t.column) then return true
   let stop := d.map.ofPosition ⟨t.line,t.column-1+t.text.length⟩
+  -- The qualifier in 'call m.f' is only the start of a target operand.
+  if d.map.source.get stop == '.' then return false
   let words := Source.lineTokens ⟨d.map.source,d.map.positions[t.line-1]!,stop⟩
   let (_,body) := Source.statement words
   return body.getLast? == some t.text && (Source.Targets.indices body).contains (body.length-1)

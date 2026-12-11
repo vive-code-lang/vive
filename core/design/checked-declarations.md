@@ -192,7 +192,7 @@ code. The [language server](../../editors/vive/README.md) also accepts trials
 against unsaved sources and a project's selected implementations.
 
 Add `--shorten` to look for a shorter spelling in a function body.
-For a one-line function the edit starts after `=`. Its columns
+For a one-line function the edit starts after `=` or `=>`. Its columns
 still refer to the full source line. For example, `choose(mode, bits)` can become
 `choose(..)` if those are the names of the inputs in that order. Names from one record,
 such as `row.mode, row.bits`, can become `..row`. If one run mixes
@@ -218,14 +218,18 @@ later arithmetic could overflow earlier. The tool leaves that cast alone.
 When the fresh destination is named `count`, it can suggest
 `count = ..row` to preserve the wider type.
 
+For `let count:word = row.count`, the tool tries `count := row.count`.
+If inference would give `count` the field’s narrower type, it tries
+`count:word := row.count` to keep the widening.
+
 When the replacement passes admission and preserves the caller’s checked
 frame and instructions, `shorter` gives the replacement `text`, its span in
 `source` and the full `trial`. The offsets `start` and `stop` count Unicode
 characters from zero and exclude `stop`. Ambiguous or unsupported lines
 have no `shorter` field. In a project, the server can reuse the checked
-program if the edited body lowers to exactly the same declarations in the
-saved file scope. Other candidates use the usual trial. Nothing is written
-to disk.
+program if an edited indented body lowers to exactly the same declarations
+in the saved file scope. An inline edit also rechecks the header containing
+its expression. Nothing is written to disk.
 
 Use [`vive package inspect --edits`](../../surface/EDITING.md#try-shorter-spellings-in-a-package)
 to try several replacements together in a source package. It reports
@@ -233,15 +237,24 @@ whether the selected edits preserve the checked program.
 
 ## Check proof coverage
 
-Use `./dev coverage` to build and run the proof reader for the current checkout.
-If you call `core/.lake/build/bin/vive coverage` directly, build both tools with
-`./dev build vive viveCoverage` after changing the compiler. The separate reader
-keeps proof dependencies out of routine compiler and language server builds.
-It also runs project queries and checks proposed batch edits. For a project,
-pass its directory, manifest or archive. Repeat `--feature NAME` to select
-features when resolving its sources and dependencies.
+Use `./dev coverage` to build and run the selected reader. The ordinary Core
+compiler handles `FILE --typing` and `FILE PROCEDURE --waits` on its own.
+Projects, explicit providers, host metadata and full reports use `viveCoverage`.
+If you call `core/.lake/build/bin/vive coverage` directly for those queries,
+build both tools with `./dev build vive viveCoverage` after changing the compiler.
+
+For a project, pass its directory, manifest or archive. Repeat `--feature NAME`
+to select features when resolving its sources and dependencies.
 
 With a file path alone, `coverage` reports its public procedures and those it re-exports through `pub import` or `pub imports`. Add a name to query one of these procedures or a private helper defined in the requested file.
+
+For a helper instantiated from a family, both `coverage` and `inspect`
+accept its unique local source name. For example, query the copy of
+`deque_wrap` in `owned_deque.vive` with
+`./dev coverage core/std/owned_deque.vive deque_wrap`. If several
+instances match, select the exact `procedure` listed in the diagnostic.
+For a Surface import, use the defining module as the entry to query
+one of its helpers by its unqualified source name.
 
 From the repository root, query one named [deque operation](../std/owned_deque.vive).
 
@@ -329,6 +342,29 @@ root, `./dev coverage std.search bounds --core-library std/search.vive`
 selects the value module and its physical provider. A local `std/search.vive`
 in the working directory takes precedence over either bundled source.
 For packaged imports use a project query. See [provider examples](../../surface/design/inference-proof.md).
+
+A direct forwarding declaration such as `std.deque.iter` has no
+separate client worker. To check its concrete use, save this client
+as `/tmp/iter_probe.vive`. It reads the iterator's length while the
+borrow from `deq` is live.
+
+```vive
+module iter_probe;
+import std.deque as lib;
+pub iter(view deq:lib.Deque) -> Result[lib.Count,lib.Refused] {
+  match lib.iter(deq) {
+    Err(e) => { return Err(e); }
+    Ok(it) => { return lib.iter_len(deq,it); }
+  }
+}
+```
+
+```sh
+./dev coverage /tmp/iter_probe.vive iter --core-library core/std/deque_into_iter.vive
+```
+
+The row describes this client's `iter` and its selected provider
+workers. Read `sourceProgram` and `librarySemantics` for that graph.
 
 Append `--host-types METADATA` to a file query to bind native layout facts
 for an opaque owner at its declaring module. Each line uses the `nativeOwn`

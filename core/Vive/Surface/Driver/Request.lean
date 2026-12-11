@@ -43,17 +43,14 @@ private def exported (p : Program) (api : Interface) (entry : String) (r : Json)
 private def runCallable (r : Json) (p : Program) (fn : CheckedFunction) (args : Array Json) : IO Json := do
   let types := p.checked.types
   let site := fn.decl.name.toSite
-  let inputs ← IO.ofExcept <| bindInputs types fn args
+  let target : ValueEntry := ⟨fn.path, fn.decl.name, fn.params, fn.result⟩
+  let inputs ← IO.ofExcept <| target.bind types args
   let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (← IO.currentDir))
   let prod ← IO.ofExcept <| Export.produce input
   let graph ← checkProduct prod
-  let abi ← IO.ofExcept <| inputResult fn.path site (Compiler.HostCall.prepare graph prod.entry inputs)
+  let abi ← IO.ofExcept <| inputResult fn.path site (Compiler.HostCall.prepareWith graph prod.entry inputs InputLane.prepare)
   let out ← IO.ofExcept <| abi.observeReference graph prod.entry
-  let result ← if out.ok then do
-    let value ← IO.ofExcept <| observeValue types fn.result out.words
-    pure (json [("status","ok"),("value",value)])
-  else pure (json [("status","trap")])
-  let result := if out.regions.isEmpty then result else result.setObjVal! "mutableBytes" (toJson out.regions)
+  let result ← IO.ofExcept <| target.observe types out
   return executionJson r prod result
 
 private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
