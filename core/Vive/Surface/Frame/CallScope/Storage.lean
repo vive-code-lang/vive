@@ -60,7 +60,9 @@ def boundPlace? (lexical procedure : Std.HashMap String String) (key : String) :
 
 namespace Callables
 
-private def typeScope (s : Callables) : Core.TypeScope :=
+/-- The prepared aliases are shared across callers and provider declarations.
+    Each query supplies the type parameters of its own declaration. -/
+def typeScope (s : Callables) : Core.TypeScope :=
   (s.aliasScope.bind fun f => f.get.toOption).getD {}
 
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=

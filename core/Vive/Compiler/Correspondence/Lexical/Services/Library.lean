@@ -19,17 +19,19 @@ structure Library where
 def indirect : Answer := fun name body args ret => do
   return args.bind (← invoke body.frame name args (List.range body.frame.args.length) [] (← ret true) (← ret false))
 
-private def cached (names : List String) (read : String → Result α) : String → Result α :=
+/-- Materialize the table once. Each declaration is read on demand and
+    shared by contracts, reachability and body verification. -/
+private def cached (names : List String) (read : String → Result α) : Analysis.NameIndex (Result α) :=
   let table := Std.HashMap.ofList (names.map fun n => (n,Thunk.mk fun _ => read n))
-  fun n => (table[n]?).elim (.error s!"missing service '{n}'") Thunk.get
+  ⟨fun n => (table[n]?).elim (.error s!"missing service '{n}'") Thunk.get⟩
 
 def Library.supplied (f : Surface.Frontend) (env : Declarations) (direct : Direct := {}) : Library :=
   let keys := (targets f).insertMany direct.toList
   let names := env.scope.procs.map (·.name)
-  let scripts := cached names env.script
+  let scripts := (cached names env.script).get
   let calls := fun n => (findFunction f.checked n).elim [] fun fn =>
     (Verifier.targets fn (keys[·]?)).filter fun k => (Scripts.native scripts k).isNone
-  ⟨components f scripts indirect direct,calls,cached names (Scripts.provider scripts),names.length⟩
+  ⟨components f scripts indirect direct,calls,(cached names (Scripts.provider scripts)).get,names.length⟩
 
 def Library.declared (catalog : Catalog) (input : Checked) : Library :=
   let keys := fun (owner : String) => match catalog.retained owner with
@@ -37,10 +39,10 @@ def Library.declared (catalog : Catalog) (input : Checked) : Library :=
     | _ => []
   let env := Thunk.mk fun _ => Declarations.ofProgram input
   let names := input.procs.map (·.decl.name)
-  let scripts := cached names (script catalog input env)
+  let scripts := (cached names (script catalog input env)).get
   let contract := fun n k ls => (component catalog scripts indirect n k ls).toOption
   let calls := fun n => (keys n).filter fun k => (Scripts.native scripts k).isNone
-  ⟨contract,calls,cached names (Scripts.provider scripts),names.length⟩
+  ⟨contract,calls,(cached names (Scripts.provider scripts)).get,names.length⟩
 
 end Services
 namespace Borrowed

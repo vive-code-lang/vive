@@ -182,9 +182,8 @@ def Files.bindFrameImports (files : Files) (focus : Option String := none)
   let plan ← files.planHeaders available callers templates codes seed types
   -- Repeated imports can offer different local names for one declaration.
   let seedCalls := ({} : Surface.Frame.Callables).publish seed
-  let members := seed.members.fold (fun m key rows =>
-    if key matches .provider _ then m.insert key rows else m) seedCalls.members
-  let mut publicCalls := {seedCalls with members}
+  let providers := seedCalls.members.providers.insertMany seed.members.providers
+  let mut publicCalls := {seedCalls with members.providers := providers}
   let drafts := files.headerDrafts plan.sources plan.bindings
   let mut headers : Std.HashMap String FrameInterface := {}
   let mut codeGroups : CodeOrigins := {}
