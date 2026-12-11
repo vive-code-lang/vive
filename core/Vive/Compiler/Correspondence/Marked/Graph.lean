@@ -113,7 +113,7 @@ private theorem inputs (origin : Started p policy oracle root args m₀ h₀ q a
     have checked := Array.all_eq_true.mp (List.all_eq_true.mp arity _ (registered caller here)) _ bound
     have name := List.find?_some (Provider.resolved found)
     have named : q.decl.name = _ := beq_iff_eq.mp name
-    simp [same,named] at checked
+    simp [acceptsArity,same,named] at checked
     exact (prepare_size prepared).trans checked
 
 /-- Every covered activation conforms at each observation with the
