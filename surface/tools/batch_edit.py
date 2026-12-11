@@ -85,8 +85,12 @@ class Program:
             selected = {self.interfaces.get(key, key) for key in keys}
             needed = selected | {c for key in selected for c in self.calls[key]}
             names = [row['symbol'] for key in needed for row in self.rows.get(key, ())]
+        report = exchange(proc, names)
+        values = {s: value for symbols, value in report['instances'] for s in symbols}
         grouped = defaultdict(list)
-        for symbol, contract in exchange(proc, names):
+        for symbol, contract in report['workers']:
+            if symbol in values:
+                contract['value'] = values[symbol]
             instances = grouped[self.symbols[symbol]]
             if contract not in instances:
                 instances.append(contract)

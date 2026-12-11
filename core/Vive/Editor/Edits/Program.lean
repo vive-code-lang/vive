@@ -19,9 +19,12 @@ abbrev Site := String × Nat × Nat
 
 structure Value where
   fn : Surface.CheckedFunction
-  domain? : Option Surface.NumericDomain
-  contract : Json
+  types : Surface.TypeEnv
+  isPublic : Bool
   deriving Inhabited
+
+def Value.domain? (v : Value) : Option Surface.NumericDomain :=
+  v.types.domain v.fn.result
 
 structure Syntax where
   ranges : Std.HashMap Site Definition := {}
@@ -43,19 +46,9 @@ private def Syntax.addModule (x : Syntax) (file : String) (src : String)
   return x
 
 private def Syntax.addValue (x : Syntax) (file : String) (f : Surface.CheckedFunction)
-    (types : Surface.TypeEnv := {}) : Syntax :=
-  let args := match f.decl.value with
-    | .function fn => f.params.zipWith (fun (arg : String × Surface.Ty) (param : Surface.ParamDecl) =>
-      Json.arr #[toJson arg.1,toJson param.mode.spelling,toJson arg.2.spelling]) fn.params
-    | _ => #[]
-  let effects := (types.signatures[f.decl.name.text]?.map (·.effects)).getD f.effects
-  let domains := ((f.params.map (·.2)).push f.result).filterMap fun t =>
-    (types.domain t).map fun domain => (t.spelling,toJson (domain.lower,domain.upper))
+    (types : Surface.TypeEnv) : Syntax :=
   let site := (file,f.decl.name.line,f.decl.name.column)
-  let value := Json.mkObj [("params",toJson args),("result",toJson f.result.spelling),
-    ("public",toJson (x.publicValues.contains site)),("effects",toJson effects),
-    ("domains",Json.mkObj domains.toList)]
-  let row : Value := ⟨f,types.domain f.result,value⟩
+  let row : Value := ⟨f,types,x.publicValues.contains site⟩
   {x with values := x.values.alter site fun vs => some ((vs.getD #[]).push row)}
 
 inductive Admission where
