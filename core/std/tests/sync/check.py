@@ -258,6 +258,18 @@ fn root [deadlock_free]()
     check(cancel + ordered.replace("  invoke acquire(a)?", "  invoke acquire(a)?\n  invoke poll(a)?"),
           "worker returns while holding a lock")
 
+    # A silent worker can also strand a join after its sibling returns.
+    spin = HERE.parents[2] / "design/protocol-obligations/fifo-progress/busy.vive"
+    path.write_text(spin.read_text() + """
+fn idle()
+  return
+fn joined()
+  parallel main() | idle() either
+""")
+    for name in ("main", "joined"):
+        proof = json.loads(subprocess.check_output([CORE / ".lake/build/bin/vive", "coverage", path, name, "--waits"]))
+        assert proof["status"] == "unsupported" and "local cycle" in proof["firstUnsupported"]["reason"], proof
+
     promised = """record Tag
 method task<T> deadlock_free in id:word ok = err =
 extern c threadsafe update(id:word) = store nowait store@id
