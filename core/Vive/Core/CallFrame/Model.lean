@@ -81,13 +81,18 @@ def closed (lookup : Bodies) (plan : Plan) := plan.toList.all (checks lookup pla
 
 def validates (p : Checked) (plan : Plan) := closed (bodies p) plan
 
-/-- Only follow operands that could affect a sparse table or a compact cursor. -/
-def forwards (code : Array Instr) (wanted : Nat → Bool) : List Formal :=
-  code.toList.flatMap fun instr =>
-    match instr with
+/-- Visit forwarding occurrences in call and operand order. A single
+    actual may occupy more than one formal position. -/
+@[inline] def forwardsWith (code : Array Instr) (select : String → List Nat → α) (wanted : α → Nat → Bool) :
+    List Formal :=
+  code.toList.flatMap fun
     | .step (.call name _ args _) .. =>
-      Analysis.Indexed.filterMap args fun j a => if wanted a then some (name,j) else none
+      let slots := select name args
+      Analysis.Indexed.filterMap args fun j a => if wanted slots a then some (name,j) else none
     | _ => []
+
+def forwards (code : Array Instr) (wanted : Nat → Bool) : List Formal :=
+  forwardsWith code (fun _ _ => wanted) id
 
 def track (slots : Std.HashSet Nat) : Instr → Std.HashSet Nat
   | .step (.sinit i (.lit _)) .. | .step (.compactKeep i _) .. => slots.insert i

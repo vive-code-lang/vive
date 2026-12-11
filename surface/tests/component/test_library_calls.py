@@ -83,8 +83,9 @@ class LibraryCalls(unittest.TestCase):
         proc['formals'][1]['name'] = 'operand'
         library = Provider(LIBRARY, data)
         with self.assertRaises(Diagnostic) as caught:
-            check(SOURCE, library)
+            check(SOURCE.replace('Result[N,N];', 'Result[N,N] =\n    read[word];'), library)
         self.assertIn('= read[word,word]', caught.exception.message)
+        self.assertEqual((caught.exception.token.line, caught.exception.token.column), (2, 5))
         source = SOURCE.replace('Result[N,N];', 'Result[N,N] = read[word,word];')
         with self.assertRaises(Diagnostic) as caught:
             check(source, library)

@@ -60,6 +60,6 @@ theorem Supply.queried (ports : Supply l x oracle load) (initial : live x (load 
     ReturnsAs stop true (checkedArgs x flag) ∧ mem = m ∧ load k = load h := by
   obtain ⟨_,resp,change_,bank,shares,mem⟩ := l.query.effect (id_ := x.token) (ports.ports 0) run
   obtain ⟨seen,tokens⟩ := loaded initial resp change_
-  exact ⟨SharedCell.reveal seen,mem,Store.ext bank shares tokens⟩
+  exact ⟨Dialogue.reveal seen,mem,Store.ext bank shares tokens⟩
 
 end Vive.Core.Reference.Library.TaskGroup.Group

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Parser
 import Vive.C.Mapped.Worker.Parser.Declarations
 
 /-! Read the projections, descriptor initializers and indexing operators

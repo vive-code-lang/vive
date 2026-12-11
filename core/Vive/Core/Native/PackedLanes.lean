@@ -172,7 +172,7 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
   let inputs := LaneInputs.bind frame "packed_env" share
   let floating := {frame with arg := inputs.word}
   let address := fun (s : Span) => s.cAddress inputs.source frame.arg
-  let fitted := Thunk.mk fun _ => plan.body.upperBounds plan.body.fittedSpans
+  let clipped := plan.body.clippedBounds
   let mut body := inputs.lines
   if !shared.isEmpty then body := body.push "      vv_ieee_lane_u32 exponent = 0;"
   let mut fma := false
@@ -254,7 +254,7 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
     let rhs ← expression? args (early?.any (·.exactWords)) width node <|> do
       -- A fitted zero bound includes the final lane used for writeback.
       guard (node matches .binary ..)
-      guard (StoredWord.argBound fitted.get (.reg i) == 0)
+      guard (StoredWord.argBound clipped.get.upper (.reg i) == 0)
       return literal width "0"
     body := body.push s!"      const {ctype width} {n} = {rhs};"
     if let .scalar op := node then

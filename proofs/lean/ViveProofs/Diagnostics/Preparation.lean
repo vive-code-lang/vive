@@ -44,6 +44,7 @@ theorem step_error {s : State} :
 
 theorem read_eq (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (matches_ : Names) :
     prepareLines p scope methods d matches_ = foldLines d.body (initial d) (step p scope methods d matches_) := by
+  simp only [prepareLines,Frames.ofBody_eq]
   rfl
 
 /-- A reported instruction failure identifies the complete sequence of

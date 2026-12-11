@@ -43,8 +43,9 @@ private def one (ports : Ports) (p : Checked) (child resume : Boundary p ending)
       if let some r := ports (target name callee) then
         if arity : r.covers args.length then
           let shifted := stack.map Saved.prior
-          let yes ← next y (r.yes.restore s args) shifted
-          let no ← next n (r.no.restore s args) shifted
+          let frame := ReplyFrame.prepare s args
+          let yes ← next y (frame.receive r.yes) shifted
+          let no ← next n (frame.receive r.no) shifted
           return .call loc found arity (fun | true => yes | false => no)
         none
       else

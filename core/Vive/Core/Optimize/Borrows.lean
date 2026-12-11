@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.SSA.Build
 import Vive.Analysis.Flow.Solver
 import Vive.Core.Optimize.Borrows.Projection
@@ -250,7 +251,7 @@ private def capturedFields (p : CheckedProc) (kept : InputPlan) (stable : Nat �
     Array (Nat × Nat) := Id.run do
   let slots := p.decl.indexedSlots
   let args := p.decl.args.length
-  let info := Thunk.mk fun _ => Loops.discover p
+  let info := deferredIndex fun _ => Loops.discover p
   -- Charge the added scalar live ranges to the original instruction and slot counts.
   let mut budget := p.code.size + p.graph.fixedInputs.size
   let mut seen : Std.HashMap (Nat × Bool × List Nat) (Nat × Nat) := {}
@@ -264,8 +265,7 @@ private def capturedFields (p : CheckedProc) (kept : InputPlan) (stable : Nat �
     if let some (start,home) := seen[key]? then
       if p.occupiedAt pc home then
         if pc - start > budget || !stable root then continue
-        let loops := info.get
-        let some region := loops.directOwners[pc]?.bind (loops.regions[·]?) | continue
+        let some region := info.get.owner? pc | continue
         if region.contains start then continue
         copies := copies.push (pc,home)
         budget := budget - (pc-start)

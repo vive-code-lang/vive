@@ -50,7 +50,7 @@ theorem refined (done : Calls.refine q possible fresh returns = .ok next) : Sour
   split at done
   · obtain ⟨_,edit,done⟩ := Result.bind_ok done
     cases Except.ok.inj done
-    exact (kept.trans (.allocated ..)).trans (Edits.pruned edit)
+    exact (kept.trans (Edits.prunedCode edit)).trans (.allocated ..)
   · cases done; exact .refl _
 
 end Refinement

@@ -48,7 +48,7 @@ def initial (arity : Nat) (imports : List Nat) : Slots :=
   let (i,j) := arg
   if i < arity then rows.modify i (·.map ((to_,j) :: ·)) else rows
 
-def observe (body : Array Line) (arity : Nat) (rows : Slots) (site : Instr × Nat) : Slots :=
+@[inline] def observe (body : Array Line) (arity : Nat) (rows : Slots) (site : Instr × Nat) : Slots :=
   let (ins,pc) := site
   let rows := (writes arity ins).foldl (localWrite body arity pc) rows
   match ins with
@@ -63,7 +63,7 @@ def uses (proc : CheckedProc) : Uses := do
   if proc.decl.isMethod then
     return Array.replicate arity (.error "The worker implementation is unresolved.")
   let rows := initial arity (inherited proc)
-  return (← proc.reachable).foldl (observe proc.decl.body arity) rows
+  proc.foldReachable rows fun out ins pc => observe proc.decl.body arity out (ins,pc)
 
 /-- Each body is indexed once on first demand, across all type tuples. -/
 def index (procs : Std.HashMap String CheckedProc) : Index :=

@@ -15,7 +15,7 @@ private def namesScalar : Expr → Bool
   | .window (.field _ {text := "bits", ..}) _ (.literal {text := "..", ..} 0) (.literal _ 64) => true
   | .field .. => true
   | .propagate _ e => namesScalar e
-  | .call n _ => n.text == "Word" || n.text == "word"
+  | .call n _ => wordConstructor n.text
   | _ => false
 
 private def snapshot (e : Expr) (src : String) (later : Bool) : Compile String := do

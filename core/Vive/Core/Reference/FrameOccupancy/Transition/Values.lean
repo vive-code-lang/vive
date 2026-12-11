@@ -104,11 +104,17 @@ def slices (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Opti
 def borrowFields (src : Fact) (a : Facts) (ids : List Nat) (ts : List Ty) :=
   (ids.zip ts).foldl (fun row (i,t) => row.set! i (src.borrow (.reference t))) a
 
+/-- Read one borrowed arm without expanding its siblings into a frame layout. -/
+def borrowedPayload? (rs : List Record) (ty : Ty) (tag : Nat) : Option (List Ty) := do
+  let .named name args := ty | none
+  let r ← rs.find? (·.name == name)
+  if r.isHostOwned then none
+  else (r.cases[tag]?).map fun _ => (r.caseFields args tag).map (·.1.ty)
+
 def variants (rs : List Record) (a : Facts) : Op → Option Edges
   | .caseOf src tag ids true => do
     let some (.reference ty) := a[src]!.kind | none
-    let .choice tags := layout rs ty | none
-    let ts ← tags[tag]?
+    let ts ← borrowedPayload? rs ty tag
     if ids.length = ts.length ∧ ids.Nodup ∧ ids.all (fun i => disposable rs a[i]!) then
       return ⟨borrowFields a[src]! a ids ts,some a⟩
     none

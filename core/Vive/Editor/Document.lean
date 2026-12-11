@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Data.Lsp.TextSync
-import Lean.Data.Lsp.Utf16
+import Lean.Data.Position
 import Init.System.Uri
 import Vive.Source.Rows
 import Vive.Source.LineLexer
@@ -23,6 +23,17 @@ def Document.fileMap (text : String) : FileMap :=
   let starts := Vive.Source.Rows.collectWith text Document.nextLine {} #[0]
   {source := text, positions := starts.push text.endPos}
 
+/-- UTF-16 uses two units above U+FFFF. Keeping both cursor walks here
+    leaves Lean's declaration environment out of the editor tools. -/
+def Document.units16 (c : Char) : UInt32 := if c.val ≤ 0xffff then 1 else 2
+
+def Document.count16 (text : String) : Nat → String.Pos → Nat → Nat
+  | 0, _, col => col
+  | n+1, pos, col => Document.count16 text n (text.next pos) (col + (Document.units16 (text.get pos)).toNat)
+
+def Document.lineStart (map : FileMap) (line : Nat) : String.Pos :=
+  map.positions[line]?.getD (map.positions.back?.getD 0)
+
 /-- Walk UTF-16 units directly in the original UTF-8 string. The
     second unit of a surrogate pair advances to the same byte
     boundary as the first. -/
@@ -31,12 +42,13 @@ def Document.advance (text : String) (pos : String.Pos) : Nat → String.Pos
   | 1 => text.next pos
   | n+2 =>
     let next := text.next pos
-    if (text.get pos).utf16Size == 1 then Document.advance text next (n+1)
+    if Document.units16 (text.get pos) == 1 then Document.advance text next (n+1)
     else Document.advance text next n
 
 def Document.offset (map : FileMap) (p : Position) : String.Pos :=
-  let start := map.positions[p.line]?.getD (map.positions.back?.getD 0)
-  Document.advance map.source start p.character
+  let start := Document.lineStart map p.line
+  if map.source.length == map.source.utf8ByteSize then ⟨start.byteIdx + p.character⟩
+  else Document.advance map.source start p.character
 
 /-- Apply a client edit to the current file map. As in Lean's LSP
     server, each replacement normalizes its own CRLF line endings. -/
@@ -74,7 +86,15 @@ def Document.parse (path text : String) : Document := Id.run do
   return {path,map,rows}
 
 def Document.pos (d : Document) (line column : Nat) : Position :=
-  d.map.leanPosToLspPos ⟨line,column-1⟩
+  let i := line - 1
+  let n := column - 1
+  let text := d.map.source
+  if text.length == text.utf8ByteSize then ⟨i,n⟩
+  else ⟨i,Document.count16 text n (Document.lineStart d.map i) 0⟩
+
+def Document.bytePos (d : Document) (offset : String.Pos) : Position :=
+  let p := d.map.toPosition offset
+  d.pos p.line (p.column+1)
 
 def Document.start (d : Document) (t : Token) := d.pos t.line t.column
 def Document.stop (d : Document) (t : Token) := d.pos t.line (t.column+t.text.length)
@@ -126,7 +146,25 @@ def referenceChar (c : Char) : Bool := c.isAlphanum || c == '_' || c == '.'
 def Document.before (d : Document) (p : Position) : String × Position :=
   let prefix_ : Substring := ⟨d.map.source,0,Document.offset d.map p⟩
   let name := prefix_.takeRightWhile referenceChar
-  (name.toString,d.map.utf8PosToLspPos name.startPos)
+  (name.toString,d.bytePos name.startPos)
+
+/-- Token bounds of the same-line receiver preceding a dotted suffix. -/
+def Document.receiverBounds? (doc : Document) (dot : Position) : Option (Nat × Nat) := do
+  let row := doc.row (dot.line + 1)
+  let column := (doc.map.toPosition (Document.offset doc.map dot)).column + 1
+  let stop ← row.findIdx? fun t => t.column == column && t.text == "."
+  let mut depth := 0
+  for k in [:stop] do
+    let j := stop-1-k
+    let text := row[j]!.text
+    if text == ")" || text == "]" then depth := depth + 1
+    else if depth > 0 then
+      if text == "(" || text == "[" then depth := depth - 1
+    else if text != "?" && text != "." then
+      guard (Identifier.valid text)
+      if j > 0 && row[j-1]!.text == "." then continue
+      return (j,stop)
+  none
 
 structure OpenCall where
   name : String
@@ -150,9 +188,11 @@ def Document.openCall (d : Document) (p : Position) : Option OpenCall := do
           if t.text == "<" then nesting := nesting - 1
         else
           guard (Identifier.valid t.text)
-          let name := (d.before (d.stop t)).1
-          let start := t.column + t.text.length - name.length
-          let prior := (d.row t.line).findRev? (·.column < start)
+          let (name,point) := d.before (d.stop t)
+          let row := d.row t.line
+          let head := if name.startsWith "." then (d.receiverBounds? point).map (fun (j,_) => row[j]!.column) else none
+          let start := head.getD (t.column + t.text.length - name.length)
+          let prior := row.findRev? (·.column < start)
           -- A closing bracket can end a permit list before the callee.
           let explicit := prior.any fun w => ["invoke","try","isolated","]"].contains w.text
           return ⟨name,t,paren,argument,explicit⟩

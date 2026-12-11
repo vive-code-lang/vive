@@ -32,7 +32,7 @@ def known : Arg → SSA.WordFacts.Known
   | .lit n => SSA.WordFacts.literal n
   | .reg _ => {}
 
-def inputs (f : Bin) (x y : Arg) (mask : UInt64) := Id.run (operands (pure ∘ known) f x y mask)
+def inputs (f : Bin) (x y : Arg) (mask : UInt64) := Id.run (operands (fun _ a => pure (known a)) f x y mask)
 
 def uses (yes no : Need) : Op → Need
   | .endLoans _ => yes

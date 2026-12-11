@@ -120,9 +120,9 @@ def sourceTasks (input : Coverage.FileInput) : List (String × Value) :=
   let p := input.program
   let owned := fun (q : CheckedProc) => q.decl.origin == input.root
   match input.evidence with
-  | .standalone (some files) =>
-    let src := Thunk.mk fun _ => Vive.Compiler.Correspondence.Lexical.resolveFiles files
-    let cat := fileCatalog files p
+  | .standalone (some source) =>
+    let src := Thunk.mk fun _ => Vive.Compiler.Correspondence.Lexical.resolveFiles source.toFiles
+    let cat := source.catalog p
     rows p owned cat (some src)
   | .standalone none => []
   | .client catalog => rows p owned catalog

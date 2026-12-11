@@ -1,26 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Identifier
+import Vive.Source.RowHead
 
-/-! Physical-row dispatch observes the same whitespace boundaries as
-    the source reader. Each keyword begins at the current position.
-    The next word starts after its whole intervening gap. -/
 namespace Vive.Source
 
-namespace RowHead
-
-def after? (s : Substring) (key : String) : Option Substring := do
-  guard (key.isEmpty || s.front == key.front)
-  let tail ← s.dropPrefix? key.toSubstring
-  if !tail.isEmpty && tail.front.isWhitespace then some tail.trimLeft else none
-
-def begins (s : Substring) : List String → Bool
-  | [] => true
-  | k::ks => (after? s k).any (begins · ks)
-
-end RowHead
-
 private def startsWord (row : Substring) (word : String) : Bool :=
-  (row.dropPrefix? word.toSubstring).any (fun rest => rest.isEmpty || rest.front.isWhitespace)
+  (RowHead.dropPrefix? row word).any (fun rest => rest.isEmpty || rest.front.isWhitespace)
 
 def publicImport (row : Substring) : Bool :=
   (RowHead.after? row "pub").any fun tail => startsWord tail "import" || startsWord tail "imports"

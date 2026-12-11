@@ -46,52 +46,22 @@ def field (tree : Branches) (node : Node) (index : Nat) : Node :=
 
 def node (tree : Branches) (a : Address) := a.2.foldl (field tree) (base a.1)
 
-private def step (tree : Branches) (xs : Array Node) (si : Slot × Nat) :=
-  xs.push <| match si.1.placeHome with
-    | some (p,f) => field tree (xs[p]?.getD (base 0)) f
-    | none => base si.2
+def nodes (tree : Branches) (slots : Array Slot) :=
+  Slot.indexHomes slots base fun xs p f => field tree (xs[p]?.getD (base 0)) f
 
-private def push (tree : Branches) (xs : Array Node) (s : Slot) := step tree xs (s,xs.size)
-
-def nodes (tree : Branches) (slots : Array Slot) := slots.foldl (push tree) #[]
-
-private theorem with_index (tree : Branches) (xs : List Slot) (init : Array Node) :
-    xs.foldl (push tree) init = (xs.zipIdx init.size).foldl (step tree) init := by
-  induction xs generalizing init with
-  | nil => rfl
-  | cons s xs ih =>
-    rw [List.foldl_cons,ih,List.zipIdx_cons,List.foldl_cons]
-    simp only [push,step,Array.size_push]
-
-
-private def address (xs : Array Address) (si : Slot × Nat) :=
-  xs.push <| match si.1.placeHome with
-    | some (p,f) => let (r,path) := xs[p]!; (r,path ++ [f])
-    | none => (si.2,[])
-
-private theorem walk (slots : Array Slot) : Slot.addresses slots = slots.toList.zipIdx.foldl address #[] := by
-  simp [Slot.addresses,Id.run]
-  rfl
-
-private theorem one (tree : Branches) (xs : Array Address) (si : Slot × Nat) :
-    (address xs si).map (node tree) = step tree (xs.map (node tree)) si := by
-  simp only [step,address,Array.map_push]
-  cases e : si.1.placeHome
-  · rfl
-  rename_i edge
-  obtain ⟨p,f⟩ := edge
-  simp only [getElem!_def,Array.getElem?_map]
-  cases idx : xs[p]? <;> simp [node,List.foldl_append,getElem!_def,idx]
-  rfl
-
-theorem indexed (tree : Branches) (slots : Array Slot) : nodes tree slots = (Slot.addresses slots).map (node tree) := by
-  have go (xs : List (Slot × Nat)) (acc : Array Address) :
-      xs.foldl (step tree) (acc.map (node tree)) = (xs.foldl address acc).map (node tree) := by
-    induction xs generalizing acc with
-    | nil => rfl
-    | cons x xs ih => rw [List.foldl_cons,List.foldl_cons,←one,ih]
-  rw [walk,nodes,←Array.foldl_toList,with_index]
-  exact go _ #[]
+theorem indexed (tree : Branches) (slots : Array Slot) :
+    nodes tree slots = (Slot.addresses slots).map (node tree) := by
+  unfold nodes Slot.addresses Slot.indexHomes
+  apply Array.foldl_hom (Array.map (node tree)) (init := Array.emptyWithCapacity slots.size)
+  intro xs s
+  simp only [Array.map_push,Array.size_map]
+  cases s.placeHome with
+  | none => rfl
+  | some edge =>
+    obtain ⟨p,f⟩ := edge
+    simp only [getElem!_def,Array.getElem?_map]
+    cases hit : xs[p]? <;> simp [node,List.foldl_append,getElem!_def,hit]
+    rfl
 
 end PlaceTree
 

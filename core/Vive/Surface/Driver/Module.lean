@@ -6,6 +6,14 @@ import Vive.Surface.Driver.Interface
 namespace Vive.Surface.Driver
 open Lean _root_.System
 
+/-- Only an omitted selector defaults to the program's main entry. -/
+def callEntry (r : Json) : IO String :=
+  match field? r "entry" with
+  | none => pure "main"
+  | some (.str name) => pure name
+  | some _ => IO.ofExcept <| failAt "<source>" (Site.atPosition 1 1) "S_ENTRY"
+      "entry must be a string. Omit it to select main."
+
 /-- Decode the same source and provider overlays for admission and authoring. -/
 def moduleOptions (obj : Json) : Except String Program.LoadOptions := do
   let providers ← match field? obj "providerFiles" with

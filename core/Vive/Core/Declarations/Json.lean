@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations.Encoding
+import Vive.Core.TypeConstructors
 import Vive.JsonInput.Tree
 
 /-! The checked declaration interface and its structured types in Lean JSON. -/
@@ -33,42 +34,23 @@ private def readType (j : Lean.Json) (read : JsonInput.Part j → Result Ty) : R
   let child := fun _ : Unit => do
     let some e := JsonInput.member j "element" | throw s!"missing element type of '{k}'"
     read e
+  if let some t := TypeExpr.builtinAtom k then return t
   match k with
-  | "word" => return .word
-  | "bool" => return .boolean
-  | "u8" => return .octet
-  | "f32" => return .fp .binary32
-  | "f64" => return .fp .binary64
-  | "owner" => return .owner
-  | "span" => return .span
-  | "bytes" => return .bytes
-  | "mutbytes" => return .mutbytes
-  | "str" => return .host .text
   | "host-record" => return .host (.record (← j.getObjValAs? String "name"))
+  -- The interface records the physical slice kind explicitly.
+  | "slice" => return .slice (← child ())
   | "host-slice" =>
-    match ← child () with
-    | .host .text => return .host (.slice .text)
-    | .host (.record n) => return .host (.slice (.record n))
-    | _ => throw "invalid checked host slice element"
+    let .host (.slice e) := Ty.sharedSlice (← child ()) | throw "invalid checked host slice element"
+    return .host (.slice e)
   | "parameter" => return .var (← j.getObjValAs? String "name")
   | "nominal" =>
     let name ← j.getObjValAs? String "name"
     let some args := JsonInput.member j "arguments" | throw s!"missing type arguments of '{name}'"
     return .named name (← args.mapArray read (.error "expected an array of nominal type arguments"))
-  | "view" | "mutview" => return .view (k == "mutview") (← child ())
   | "array" => return .array (← j.getObjValAs? Nat "count") (← child ())
   | "arrayPrefix" => return .arrayPrefix (← j.getObjValAs? Nat "count") (← child ())
-  | "buffer" => return .buf (← child ())
-  | "ref" => return .ref (← child ())
-  | "slots" => return .slots (← child ())
-  | "destinations" => return .destinations (← child ())
-  | "destination" => return .destination (← child ())
-  | "cell" => return .cell (← child ())
-  | "compact" => return .compact (← child ())
-  | "slice" => return .slice (← child ())
-  | "mutslice" => return .named "mutslice" [← child ()]
   | _ =>
-    if let some r := IntRep.ofName? k then return .ofIntDomain (.full r)
+    if let some make := TypeExpr.builtinUnary k then return make (← child ())
     if k.endsWith ">" then
       if let [kind,payload] := (k.dropRight 1).splitOn "<" then
         if kind == "range" then return .ofIntDomain (← IntDomain.parseRange (payload.splitOn ","))

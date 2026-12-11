@@ -43,17 +43,21 @@ theorem Contexts.procedure (h : Contexts p plan qs m) (distinct : (qs.map (·.de
     have ne : worker.decl.name ≠ q.decl.name := fun eq => miss (by dsimp; rw [eq]; exact List.mem_map_of_mem later)
     simpa [Std.HashMap.getElem?_insert,ne] using ih ok later
 
-def contexts (p : Checked) (plan : CallFrame.Plan) : (qs : List CheckedProc) → Decision (Contexts p plan qs)
-  | [] => .found {} .nil
-  | q :: qs =>
-    match contexts p plan qs with
-    | .failed why no => .failed why (by intro _ h; cases h <;> apply no <;> assumption)
-    | .found m more =>
-      if impl : body q then
-        match Flow.infer (env p q.decl plan) q.code with
-        | .failed why no => .failed why (by intro _ h; cases h <;> simp_all)
-        | .found t flow => .found (m.insert q.decl.name t) (.worker impl flow more)
-      else .found m (.external (Bool.eq_false_iff.mpr impl) more)
+def contexts (p : Checked) (plan : CallFrame.Plan) (qs : List CheckedProc) : Decision (Contexts p plan qs) :=
+  let get := environments p plan
+  let rec go : (qs : List CheckedProc) → Decision (Contexts p plan qs)
+    | [] => .found {} .nil
+    | q :: qs =>
+      match go qs with
+      | .failed why no => .failed why (by intro _ h; cases h <;> apply no <;> assumption)
+      | .found m more =>
+        if impl : body q then
+          have same : get.val q.decl = env p q.decl plan := congrFun get.property q.decl
+          match same ▸ Flow.infer (get.val q.decl) q.code with
+          | .failed why no => .failed why (by intro _ h; cases h <;> simp_all)
+          | .found t flow => .found (m.insert q.decl.name t) (.worker impl flow more)
+        else .found m (.external (Bool.eq_false_iff.mpr impl) more)
+  go qs
 
 /-- All flow information is implicit. A client supplies the call and
     effect contracts. The checker validates these contracts against the

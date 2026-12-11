@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Occupancy
-import Vive.Compiler.Package.Unit
+import Vive.Compiler.Package.Frames
 import ViveProofs.Packages.Rebase
 
 /-! VC-012/020. A package body stores its allocated frame and explicit

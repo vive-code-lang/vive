@@ -35,6 +35,22 @@ def NumericMember.named? : String → Option NumericMember
   | "exponent_bias" => some .bias
   | _ => none
 
+def NumericMember.bound? (member : NumericMember) (lo hi : Int) : Option Int :=
+  match member with
+  | .lower => some lo
+  | .upper => some hi
+  | _ => none
+
+/-- A braced bound names a local or imported type. Keep the first token
+    separate so a value in that scope can shadow the entire path. -/
+def endpointHead? (owner : Expr) (field : Token) : Option (Token × Option Token) :=
+  if (NumericMember.named? field.text).any (· matches .lower | .upper) then
+    match owner with
+    | .name t => some (t,none)
+    | .field (.name t) label => some (t,some label)
+    | _ => none
+  else none
+
 inductive ScalarEndpoint where
   | integer (value : Int)
   | floating (precision : IEEE.Precision) (bits : Nat)

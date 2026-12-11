@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Editor.Navigation.Merge
 import ViveProofs.Diagnostics.Editor.Navigation.Scalar
+import ViveProofs.Diagnostics.Editor.Snapshot.Roots
 import ViveProofs.Diagnostics.Editor.State.Frames
 
 /-! Typed uses in a mixed frame index come from the value frontend actually selected by frame lowering. -/
@@ -47,29 +48,21 @@ theorem optional (i : Index) (fs : Option Frontend) (hit : lookup p sym (fs.elim
     · exact ⟨_,rfl,new_⟩
 
 def Mixed (d : Document) (graph : Option Vive.Surface.ModuleGraph) (p : Pos) (sym : Symbol) :=
-  ∃ g input pending f, graph = some g ∧ Vive.Source.frameGraph g = .ok (input,pending,some f) ∧
-    targets (program f) d p sym
+  ∃ g f, graph = some g ∧ Capture.FromGraph g f ∧ targets (program f) d p sym
 
 theorem physical {idx : Index} (run : Returned (Vive.Editor.physical doc files graph) u idx v)
     (hit : lookup p sym idx) : Mixed doc graph p sym := by
   unfold Vive.Editor.physical at run
-  cases graph <;> simp only [proceed] at run
-  case' some graph =>
-    obtain ⟨⟨src,places,fs⟩,read,run⟩ := Returned.before.mp run
-    simp only [proceed] at run
+  obtain ⟨⟨data,fs⟩,_,loaded,run⟩ := then_.mp run
+  simp only [proceed] at run
+  obtain ⟨infos,_,_,run⟩ := then_.mp run
+  repeat' first
+    | cases (given.mp run).1; simp only [lookup,frame_uses,type_uses] at hit
+    | split at run
   all_goals
-    obtain ⟨data,_,_,run⟩ := then_.mp run
-    obtain ⟨infos,_,_,run⟩ := then_.mp run
-    repeat' first
-      | cases (given.mp run).1; simp only [lookup,frame_uses,type_uses] at hit
-      | split at run
-  all_goals
-    first
-    | solve | simp [header_uses] at hit
-    | obtain ⟨f,eq,origin_⟩ := optional _ _ hit (by simp)
-      subst fs
-      refine ⟨_,_,_,_,rfl,read,?_⟩
-      simpa only [State.headers] using origin_
+    obtain ⟨f,eq,origin_⟩ := optional _ _ hit (by simp)
+    obtain ⟨g,selected,read⟩ := (Capture.loadEntry loaded).2 f eq
+    exact ⟨g,f,selected,read,by simpa only [State.headers] using origin_⟩
 
 
 end Navigation
