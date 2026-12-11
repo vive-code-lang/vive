@@ -104,20 +104,12 @@ private theorem untouched_run {p : Checked} {a : Grants} {id : Nat}
     (world : (Standard.model 1 Standard.ticket id).world g)
     (ran : run (Standard.runtime 1 Standard.ticket) (erase p.core) s g turns = some (t,h)) :
     Untouched a g h := by
-  induction turns generalizing s g with
-  | nil => cases ran; exact ⟨fun _ => rfl, fun _ => rfl⟩
-  | cons turn tail ih =>
-    obtain ⟨⟨u,v⟩, one, rest⟩ := Option.bind_eq_some.mp ran
-    have first := untouched_step (Language.step_acts (Standard.laws 1 Standard.ticket id)
-      p.admitted typed world one)
-    obtain ⟨u',v', single, next, valid⟩ := Language.prefixes (Standard.laws 1 Standard.ticket id)
-      p.admitted typed world [turn]
-    change run _ (erase p.core) _ _ [turn] = some (u',v') at single
-    simp only [run,one,Option.bind_some,Option.some.injEq,Prod.mk.injEq] at single
-    obtain ⟨rfl,rfl⟩ := single
-    have last := ih next valid rest
-    exact ⟨fun m => (first.publication m).trans (last.publication m),
-      fun m => (first.transaction m).trans (last.transaction m)⟩
+  refine Language.run_preserves (Standard.laws 1 Standard.ticket id) p.admitted typed world ran
+    (P := Untouched a g) ⟨fun _ => rfl, fun _ => rfl⟩ ?_
+  intro _ _ prior act
+  have next := untouched_step act
+  exact ⟨fun m => (prior.publication m).trans (next.publication m),
+    fun m => (prior.transaction m).trans (next.transaction m)⟩
 
 /-- The entry certificate supplies the initial tree and world invariants
     used by library-specific proofs of the checked schedule. -/
@@ -125,10 +117,8 @@ theorem Executable.initial_typed {p : Checked} (e : Executable p) (id : Nat) :
     let model := Standard.model 1 Standard.ticket id
     Typed Standard.rules model p.core e.grants.territory e.shared e.decl.exits
       (.active e.mainId 0 (e.initial id)) ∧ model.world e.shared := by
-  obtain ⟨_,_,start,typed,world,_⟩ := checked_run (Standard.laws 1 Standard.ticket id)
-    p.admitted e.lookup (e.fresh ▸ initialized e.grants id) (validWorld e.grants id) []
-  cases start
-  exact ⟨typed,world⟩
+  exact ⟨Typed.enter (Standard.laws 1 Standard.ticket id) p.admitted e.lookup
+    (e.fresh ▸ initialized e.grants id), validWorld e.grants id⟩
 
 theorem absent_unchanged {p : Checked} (e : Executable p) (id : Nat)
     (ran : run (Standard.runtime 1 Standard.ticket) p.image
