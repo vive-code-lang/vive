@@ -220,8 +220,10 @@ private def point (read : ProviderReader rule) (cfg : Fields p root) (all : List
     return ⟨i,a,.inl ok.down⟩
   | none => .error "missing source instruction"
 
-private def procedure (read : ProviderReader rule) (cfg : Fields p root) (all : List (Member p texts)) (f : Member p texts)
-    (plan : AccessPlan p root f.proc) : Result (PLift (∀ loc ∈ locations f, PointWith rule cfg all f loc)) := do
+private def procedure (read : ProviderReader rule) (cfg : Fields p root) (all : List (Member p texts))
+    (ctx : Thunk (Extents p root)) (words : Compiler.Optimization.Intervals.Program.Tables p root .unrestricted)
+    (f : Member p texts) : Result (PLift (∀ loc ∈ locations f, PointWith rule cfg all f loc)) := do
+  let plan := accessPlan ctx (ScalarC.Workers.bounds f.proc) (words.worker f.proc)
   if let some cert := Projection.inspect cfg f plan then
     return ⟨fun row mem => by
       obtain ⟨i,hit,_⟩ := cert.rows row mem
@@ -249,11 +251,9 @@ def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationUnit)
   | some top =>
     have key : top.version = ((name,symbol),[]) := by simpa using List.find?_some found
     let choices ← Certification.all (dispatches all) all
-    let words := incoming p name
+    let words := Compiler.Optimization.Intervals.Program.tables p name .unrestricted
     let ctx := Thunk.mk fun _ => extents p name
-    let rules ← Certification.all (fun f =>
-      let plan := accessPlan ctx (ScalarC.Workers.bounds f.proc) (words f.proc)
-      procedure read cfg all f plan) all
+    let rules ← Certification.all (procedure read cfg all ctx words) all
     if links : C.Views.Wide top.worker.params ∧ (∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker) ∧
         (∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers) then
       let separation ← Transfers.Separation.inspect p name (copyPairs all)
