@@ -31,18 +31,20 @@ def reusableBody (p : Checked) (proc : CheckedProc) : Bool :=
       | .step (.call n ..) .. => (p.methods.lookup n).isSome
       | _ => false
 
+/-- Stop at the first specialized instance or lookup error. Only after
+    selecting all bodies in discovery order do we inspect their control flow. -/
+def sourceBodies (find : String → Result CheckedProc) (reuse : CheckedProc → Bool) :
+    List ProcInstance → List CheckedProc → Result (Option (List CheckedProc))
+  | [],rev => .ok (some rev.reverse)
+  | inst :: rest,rev => if !inst.types.isEmpty then .ok none else do
+    let proc ← find inst.name
+    if reuse proc then sourceBodies find reuse rest (proc :: rev) else .ok none
+
 def sourceGraphWith (p : Checked) (find : String → Result CheckedProc)
     (reuse : CheckedProc → Bool) (all : List ProcInstance) : Result (Option Checked) := do
-  let mut reversed := []
-  for inst in all do
-    if !inst.types.isEmpty then return none
-    let proc ← find inst.name
-    unless reuse proc do return none
-    reversed := proc :: reversed
-  let procs := reversed.reverse
-  for proc in procs do
-    unless ← proc.allReachable do return none
-  return some {p with procs}
+  let some procs ← sourceBodies find reuse all [] | return none
+  if ← procs.allM CheckedProc.allReachable then return some {p with procs}
+  return none
 
 def sourceGraph? (p : Checked) := sourceGraphWith p p.instanceReader.procedure (reusableBody p)
 

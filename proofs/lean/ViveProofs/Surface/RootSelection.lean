@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.KeyLower
+import Vive.Core.KeyLower.Reuse
 
 /-! Equality of the graphs used by the batched, single-entry and
     single-export readers, including the order of specialized names. -/
@@ -19,14 +19,7 @@ private theorem reuse_congr (p : Checked) (u v : CheckedProc → Bool)
     (agree : ∀ n q, p.procedure n = .ok q → u q = v q) (all : List ProcInstance) :
     sourceGraphWith p p.procedure u all = sourceGraphWith p p.procedure v all := by
   unfold sourceGraphWith
-  dsimp only
-  congr 2
-  funext inst state
-  split
-  · rfl
-  · cases h : p.procedure inst.name with
-    | error _ => rfl
-    | ok q => simp only [pure, Except.pure, bind, Except.bind, agree _ _ h]
+  rw [sourceBodies_congr [] (fun _ _ => rfl) (fun i _ => agree i.name)]
 
 private theorem found {p : Checked} (h : p.procedure n = .ok q) : p.findProc? q.decl.name = some q := by
   cases d : p.findProc? n with
