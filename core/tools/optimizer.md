@@ -352,7 +352,9 @@ The driver saves the generated Core, source map, checked snapshot, C and JSON re
 
 If a tool fails, open `report.json` for the last `stage`, the tool's `exitCode` and any `diagnostic` it wrote to stderr. A completed comparison can still fail. Check `firstMismatch` and `firstDifference` alongside `reference` and `native`.
 
-Use `--core-library FILE` to supply a provider. For value functions, `--calls shared` retains helper boundaries. `--calls auto` reports the chosen strategy and reason in `callSelection`. The same field explains when the default strategy falls back to sharing. [Call planning](../../surface/CALL_SHARING.md)
+The entry and `--core-library` provider can name standard modules. From the checkout root, `./dev probe std.utf8 valid hex:c3a9 --core-library std/utf8.vive` calls the Surface function with the Core validator. Both executors return 1 for the UTF-8 encoding of é.
+
+For value functions, `--calls shared` retains helper boundaries. `--calls auto` reports the chosen strategy and reason in `callSelection`. The same field explains when the default strategy falls back to sharing. [Call planning](../../surface/CALL_SHARING.md)
 
 With `--line N`, mapped comparisons include guard decisions and operand bounds from the same checked input as the probe. For a Core file or saved graph, `./dev opt probe FILE ROOT --through guards` adds these decisions under `solver.guards`. Use `--proc` and `--at` to select a worker and site. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
 

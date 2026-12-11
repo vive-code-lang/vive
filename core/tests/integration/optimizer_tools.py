@@ -19,9 +19,9 @@ def opt(*args, fail=False, status=0):
     return result.stdout
 
 
-def dev_probe(*args):
+def dev_probe(*args, cwd=None):
     run = subprocess.run([sys.executable, CORE.parent/'dev', 'probe', *args],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, cwd=cwd)
     assert run.returncode == 0, (run.stderr, run.stdout)
     return json.loads(run.stdout)
 
@@ -303,6 +303,10 @@ def surface_import_snapshot(tmp):
         path.unlink()
     assert opt('replay', snapshot, 'enter', '--through', 'input') == original
     assert json.loads(opt('replay', snapshot, 'enter', '--emit', 'reference', '--', '3'))['result'] == 6
+
+    bundled = dev_probe('std.utf8', 'valid', 'hex:c3a9', '--core-library', 'std/utf8.vive',
+                        '--out-dir', tmp, cwd=tmp)
+    assert bundled['match'] and bundled['native']['result'] == 1
 
 
 def compare_passes(tmp):

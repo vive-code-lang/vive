@@ -75,7 +75,10 @@ def run_probe(root, binary, lake, args, env):
 
 
 def surface_probe(root, binary, args, env):
-    source = Path(args.file).resolve()
+    from surface.tools.native_frontend import entry_path
+
+    cwd = Path.cwd()
+    source = entry_path(args.file, cwd).resolve()
     parent = args.out_dir.resolve() if args.out_dir else None
     if parent:
         parent.mkdir(parents=True, exist_ok=True)
@@ -91,7 +94,7 @@ def surface_probe(root, binary, args, env):
         report['expected'] = args.expect
     options = ['--calls', report['calls']]
     if args.core_library:
-        report['provider'] = str(args.core_library.resolve())
+        report['provider'] = str(entry_path(args.core_library, cwd).resolve())
         options.extend(['--core-library', report['provider']])
     command = [root/'surface/vive', 'emit-core-export', source, '--entry', args.root,
                '--output', core, '--map', mapping, *options]
