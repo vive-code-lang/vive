@@ -877,9 +877,10 @@ type arguments on frame calls. For example, `sizeof<u8[4]>()` and
 unparenthesized arithmetic such as `u16[Width.len+1]`. For a grouped
 count, declare `type Row = u8[(Width.len + 1) * 2]` and use `Row` in the
 call. Spaces around operators and parentheses are optional.
-Aliases and fields in a braced module evaluate counts using integer
-literals, parentheses and the same exact arithmetic. For example,
-`pub type Row = u8[(2+3)*4];` declares a row of 20 octets.
+Aliases and fields in a braced module use the same exact arithmetic.
+They can reference a code family visible through file imports. Given
+`codes Width = First=3 Last=7` in an imported file,
+`pub type Row = u8[(Width.len + Width::First) * 2];` declares 10 octets.
 
 Square brackets on a value select an element or window. If a comma
 separates two comparisons and the brackets index a visible place,

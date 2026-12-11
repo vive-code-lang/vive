@@ -117,7 +117,7 @@ inductive HeaderDraft where
 def Files.headerDrafts (files : Files) (sources : List ExpandedSource) (plans : HeaderScopes) : List (String × HeaderDraft) :=
   sources.map fun input =>
     let draft := match files.declaredModule? input.file with
-      | some m => HeaderDraft.declared m
+      | some m => HeaderDraft.declared (m.bindCounts (plans input.file).types)
       | none =>
         let bindings := plans input.file
         .logical input.source bindings input.codes (Thunk.mk fun _ => input.headers false bindings)
