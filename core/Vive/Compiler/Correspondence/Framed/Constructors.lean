@@ -78,11 +78,13 @@ def recordItems (site : Site) (args : List Input) (ty : String) (record : Surfac
     pure args
   record.prepare ty (fieldHints ctx s) expand
 
-def construct (site : Site) (key : String) (args : List Input)
-    (expected dst : Option String) (checked := false) : Read String := do
+def construct? (site : Site) (key : String) (args : List Input)
+    (expected dst : Option String) (checked := false) : Read (Option String) := do
   let expected := (← dst.mapM typeOf).join <|> expected
   let expected ← if key == "[]" && expected.isNone then some <$> arrayType args else pure expected
-  let some (ty, layout) ← constructorType? key expected | throw s!"unknown value constructor '{key}'"
+  let some (ty, layout) ← constructorType? key expected | do
+    if Surface.Frame.contextualConstructor key then throw s!"unknown value constructor '{key}'"
+    return none
   let (ty, tag, items) ← match layout with
     | .named record =>
       let (ty,items) ← recordItems site args ty record
@@ -98,8 +100,8 @@ def construct (site : Site) (key : String) (args : List Input)
   match tag with
   | none => effect site "pack" (x :: places)
   | some label => effect site "inject" (x :: label :: places)
-  let some out := dst | return x
+  let some out := dst | return some x
   if x != out then effect site "move" [x, out]
-  return out
+  return some out
 
 end Vive.Compiler.Correspondence.Framed

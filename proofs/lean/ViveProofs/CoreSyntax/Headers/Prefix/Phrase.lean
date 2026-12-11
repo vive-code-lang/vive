@@ -67,7 +67,7 @@ private theorem short_iff (src : Suffix text i (raw++more)) : shortHead (window 
     simpa [name (cut.after src)] using tail
 
 def Logical (raw : List Char) :=
-  (∃ phrase ∈ [["fn"],["private","fn"],["policy","fn"],["extern"],["pub","extern"],["private","asm","fn"]], Phrase raw phrase) ∨ Short raw
+  (∃ phrase ∈ [["fn"],["pub","fn"],["private","fn"],["policy","fn"],["extern"],["pub","extern"],["private","asm","fn"]], Phrase raw phrase) ∨ Short raw
 
 theorem logical_iff (h : Authored text row) : logicalHead row.slice ↔ Logical row.slice.toString.toList := by
   obtain ⟨_,src⟩ := h.spelling

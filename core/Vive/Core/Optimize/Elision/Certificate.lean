@@ -34,6 +34,27 @@ def Edge.alternatives (e : Edge) (g : Form) (hints : List Nat) : List Row :=
     let reduced := e.rules.flatMap fun r => (r.factors g hints).filterMap (r.reduce g slots)
     if g.untouched slots then reduced ++ [[g]] else reduced
 
+def Edge.Justifies (e : Edge) (row : Row) (hints : List Nat) (g : Form) : Prop :=
+  ∃ needs ∈ e.alternatives g hints, ∀ f ∈ needs, row.entails f
+
+/-- Forward an unchanged bound before forcing any instruction rules.
+    Stop at the first sufficient reduction without building a list of alternatives. -/
+instance {e : Edge} : Decidable (e.Justifies row hints g) :=
+  let checked : Bool := match e.writes with
+    | none => false
+    | some slots =>
+      (g.untouched slots && row.entails g) ||
+        e.rules.any fun r => (r.factors g hints).any fun k =>
+          (r.reduce g slots k).any (fun (needs : Row) => needs.all row.entails)
+  decidable_of_iff (checked = true) (by
+    have same : checked = (e.alternatives g hints).any (fun needs => needs.all row.entails) := by
+      cases source : e.writes with
+      | none => simp [checked,Edge.alternatives,source]
+      | some slots =>
+        cases keep : g.untouched slots <;>
+          simp [checked,Edge.alternatives,source,keep,Option.any,Bool.or_comm] <;> rfl
+    simp only [Edge.Justifies,same,List.any_eq_true,List.all_eq_true])
+
 abbrev Rows := Std.TreeMap Nat Row
 abbrev Hints := Std.HashMap Nat (List Nat)
 
@@ -57,8 +78,7 @@ def Transfers (len : Nat) (inputs : Frames) (code : Array Instr)
     (src dst : Nat → Prop) (rows : Rows) (facts : Nat → Row) (hints : Nat → List Nat) : Prop :=
   Certification.Every code fun pc ins => src pc →
     ∀ edge ∈ edges len inputs ins, dst edge.1 →
-      ∀ g ∈ facts edge.1, ∃ needs ∈ edge.2.alternatives g (hints pc),
-        ∀ f ∈ needs, (rows.getD pc []).entails f
+      ∀ g ∈ facts edge.1, edge.2.Justifies (rows.getD pc []) (hints pc) g
 
 -- Inline each implication so skipping a PC or edge needs no closure.
 attribute [local instance high] instDecidableForall in

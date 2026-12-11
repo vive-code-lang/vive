@@ -1,20 +1,12 @@
-import Vive.Core.CopyMemory
+import Vive.Core.CopyBytes
+import Vive.Core.Optimize.PatternSteps
 
 /-! Recognize checked contiguous copy loops by following their actual successors.
     Private words may change freely. The only observed mutation is the destination. -/
 namespace Vive.Core.CopyRuns
 
-private inductive Link (p : CheckedProc) : Nat → Nat → Prop where
-  | same : Link p pc pc
-  | jump (atPC : p.code[pc]? = some (.jump dst)) : Link p pc dst
-
-private theorem Link.edge (h : Link p a b) : a = b ∨ p.code[a]? = some (.jump b) := by
-  cases h with | same => exact Or.inl rfl | jump atPC => exact Or.inr atPC
-
-private def target (p : CheckedProc) (pc : Nat) : {dst // Link p pc dst} :=
-  match atPC : p.code[pc]? with
-  | some (.jump dst) => ⟨dst,.jump atPC⟩
-  | _ => ⟨pc,.same⟩
+private theorem edge (h : CheckedProc.DirectOrJump p a b) : a = b ∨ p.code[a]? = some (.jump b) := by
+  cases h with | stay => exact .inl rfl | jump atPC => exact .inr atPC
 
 private inductive Spelling where
   | len (limit view : Nat)
@@ -59,23 +51,21 @@ private structure Step (p : CheckedProc) (start : Nat) where
   yes : Nat
   no : Nat
   form : Spelling
-  reached : Link p start pc
+  reached : p.DirectOrJump start pc
   checked : p.code[pc]? = some (.step form.op yes no)
 
 private def step? (p : CheckedProc) (start : Nat) : Option (Step p start) := do
-  let dst := target p start
-  match h : p.code[dst.val]? with
-  | some (.step op yes no) =>
-    let s ← spell op
-    return ⟨dst.val,yes,no,s.val,dst.property,s.property.symm ▸ h⟩
-  | _ => none
+  let dst := p.followJump start
+  let ⟨.step op yes no,h⟩ ← p.instruction? dst.val | none
+  let s ← spell op
+  return ⟨dst.val,yes,no,s.val,dst.property,s.property.symm ▸ h⟩
 
 private def returns (p : CheckedProc) (pc : Nat) (ok : Bool) :=
-  match p.code[(target p pc).val]? with
+  match p.code[(p.followJump pc).val]? with
   | some (.ret result) => result == ok
   | _ => false
 
-private def samePC (p : CheckedProc) (a b : Nat) := (target p a).val == (target p b).val
+private def samePC (p : CheckedProc) (a b : Nat) := (p.followJump a).val == (p.followJump b).val
 
 private theorem layout_eq {a b : ByteLayout} (same : (a == b) = true) : a = b := by
   cases a <;> cases b <;> first | rfl | cases same
@@ -242,7 +232,7 @@ private def Field.pair (f : Field p) : Pair p :=
   ⟨f.source,f.dest,f.index,f.value,f.layout,f.read.pc,f.store.pc,f.read.yes,f.read.no,f.store.yes,f.store.no,
    by simpa [f.loadAt,Spelling.op] using f.read.checked,
    by simpa [f.storeAt,Spelling.op] using f.store.checked,
-   f.store.reached.edge,
+   edge f.store.reached,
    f.separate⟩
 
 /-- A recognized byte-only copy has its tail field; a grouped copy has both. -/
@@ -270,8 +260,7 @@ theorem Pair.reference (q : Pair p) (getSrc : readByteView s q.source = .ok src)
     simpa [next,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds,q.separate.1] using idx
   have sample : readArg next (.reg q.value) = .ok w := by
     simp [next,readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,slot,bind,Except.bind,pure,Except.pure]
-  exact ⟨by simp [runOp,getSrc,idx,Nat.not_lt.mpr inside,bind,Except.bind,pure,Except.pure],
-         CopyBytes.store_field src dst get cursor sample external⟩
+  exact ⟨EqualFields.run_field getSrc idx inside,CopyBytes.store_field src dst get cursor sample external⟩
 
 /-- On the path established by the zero cursor and the bounded increment, the
     wrapping source operations implement the natural remaining-length schedule. -/

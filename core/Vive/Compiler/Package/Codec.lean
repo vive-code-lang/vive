@@ -282,6 +282,7 @@ deriving instance ToJson, FromJson for Core.DestinationOp
 deriving instance ToJson, FromJson for Core.Operation
 deriving instance ToJson, FromJson for Core.ResidentCall
 
+deriving instance ToJson, FromJson for Source.SlotMode
 deriving instance ToJson, FromJson for Source.Formal
 deriving instance ToJson, FromJson for Source.Field
 deriving instance ToJson, FromJson for Source.Exit

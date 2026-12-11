@@ -2,7 +2,7 @@
 import Vive.Model.Encoding
 import Vive.Analysis.Worklist
 import Vive.Core.Parallel.Site
-import Vive.Core.CallEffects
+import Vive.Core.CallEffects.Sources
 import Vive.Core.SourceScope
 
 namespace Vive.Core.Capabilities

@@ -106,9 +106,8 @@ private theorem keys (m : Matched d g) (lookup : SameLookup p.records g.records)
     all_goals repeat' readStep
     all_goals first | exact True.intro | (simp_all [Immediate,m.ty,Ty.referent,Requirements.Valid,Typing.Duty.property])
 
-private theorem storage_property {field : String} {read : Nat → Nat → Op} (get : storageProperty ty field = some read) : Immediate g (read d s) := by
-  unfold storageProperty at get
-  split at get <;> cases get <;> exact True.intro
+private theorem storage_measure (kind : StorageMeasure) : Immediate g (kind.op d s) := by
+  cases kind <;> exact True.intro
 
 private theorem normal_ (m : Matched d g) (lookup : SameLookup p.records g.records) :
     Ensures (Immediate g) (resolveOrdinaryOp p d words) := by
@@ -129,7 +128,7 @@ private theorem normal_ (m : Matched d g) (lookup : SameLookup p.records g.recor
     all_goals try simp only [m.ty] at *
     all_goals first
       | exact True.intro
-      | (apply storage_property; assumption)
+      | exact storage_measure _
       | (apply immediate_place; first | assumption | (simp_all <;> rfl))
       | (simp_all [Immediate,Requirements.Valid,Typing.Duty.property])
   all_goals sources

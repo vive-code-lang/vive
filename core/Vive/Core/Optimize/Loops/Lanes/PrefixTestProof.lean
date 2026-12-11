@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Comparison.Proof
 import Vive.Core.Optimize.Loops.Lanes.Prefix
 
 namespace Vive.Core.Loops.Lanes
@@ -28,8 +29,15 @@ theorem PrefixTest.comparison {cmp firstSide takeTrue limitArg cut}
     (decide (lane < count cut.inclusive first.toNat bound.toNat width) == cut.inside) =
       (cmp.eval (if firstSide then first + lane.toUInt64 else bound)
         (if firstSide then bound else first + lane.toUInt64) == takeTrue) := by
-  cases cmp <;> cases firstSide <;> simp [ofComparison] at made <;> subst cut <;>
-    cases takeTrue <;> simp [IR.Cmp.eval,word_iff active fits,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le]
-  all_goals simp only [← decide_not, Nat.not_lt, Nat.not_le]
+  have edge (x y : UInt64) :
+      (if firstSide then cmp.edge takeTrue else (cmp.edge takeTrue).flip).holds x.toNat y.toNat ↔
+        cmp.eval (if firstSide then x else y) (if firstSide then y else x) = takeTrue := by
+    cases firstSide <;> simp [IR.WordRelation.flip_iff, IR.Cmp.edge_iff]
+  apply Bool.eq_iff_iff.mpr
+  simp only [beq_iff_eq, ← edge]
+  dsimp only [ofComparison] at made
+  generalize (if firstSide then cmp.edge takeTrue else (cmp.edge takeTrue).flip) = r at made ⊢
+  cases r <;> simp at made <;> subst cut <;>
+    simp [IR.WordRelation.holds, word_iff active fits, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le]
 
 end Vive.Core.Loops.Lanes

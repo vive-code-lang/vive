@@ -25,7 +25,7 @@ theorem Matched.buffers (m : Matched d g) : Ensures (Typing.HasOperands g) (reso
   all_goals typedReads m
     (Check.bufferSlot => apply through m.bufferSlot; rintro _ ⟨_,_,_⟩)
     (Check.bufferElem => apply through m.bufferElem; intro _ _)
-  all_goals apply operands
+  all_goals operandShape
   all_goals try dsimp only [Typing.Shape]
   all_goals try simp_all [m.ty]
   all_goals repeat' first | assumption | rfl | constructor

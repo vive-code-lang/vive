@@ -188,17 +188,26 @@ def session(work):
     ask(33, "hover", "cells", 2, len("  guard raw."))
     ask(34, "definition", "cells", 3, len("  return octets."))
     ask(35, "completion", "cells", 3, len("  return octets.LE"))
+    props = ("record Box data:buffer<u8>\nvariant Flag = Idle | Active\n"
+             "fn size(input:bytes, box:&Box, state:&Flag): word\n")
+    body = "  return box.data.capacity + input.len + state.tag"
+    open_file("props", props + body)
+    ask(42, "completion", "props", 3, body.index("len"))
+    ask(43, "completion", "props", 3, body.index("tag"))
+    change("props", 2, props + "  return box.data.")
+    ask(44, "completion", "props", 3, len("  return box.data."))
     open_file("helper", "module helper; pub keep(x:Bool)->Bool !{spawn} {return x;}\n"
               "pub record Pair { n:word; }\n"
               "pub fn first(item:ref<Pair>) -> y:word = item.n;\n")
-    open_file("mixed", "module mixed; import helper as h;\n"
+    open_file("mixed", "module mixed; import helper as h; import helper as longer;\n"
               "pub run(x:Bool)->Bool !{spawn} {return h.keep(x);}\n"
-              "pub fn copy(item:ref<h.Pair>) -> y:word = h.first(item)?;\n")
+              "pub fn copy(item:ref<longer.Pair>) -> y:word = h.first(item)?;\n")
     call = len("pub run(x:Bool)->Bool !{spawn} {return ")
     ask(37, "signatureHelp", "mixed", 1, call + len("h.keep("))
     ask(38, "definition", "mixed", 1, call + 3)
     ask(39, "completion", "mixed", 1, call)
-    ask(47, "signatureHelp", "mixed", 2, len("pub fn copy(item:ref<h.Pair>) -> y:word = h.first("))
+    ask(47, "signatureHelp", "mixed", 2, len("pub fn copy(item:ref<longer.Pair>) -> y:word = h.first("))
+    ask(50, "definition", "mixed", 2, len("pub fn copy(item:ref<longer."))
     open_file("compact", "module compact;\n"
               "pub prefer[T](x:T,y:T)->T {return x;}\n"
               "pub present(view data:Bytes)->Bool {return true;}\n")
@@ -215,7 +224,8 @@ def session(work):
     start = len("module helper; pub ")
     assert values[38] == {**doc("helper"), "range": {"start": at(0, start), "end": at(0, start + 4)}}
     helpers = [s["label"] for s in values[39] if "keep" in s["label"] or "surface_link" in s["label"]]
-    assert helpers == ["h.keep"], helpers
+    assert sorted(helpers) == ["h.keep", "longer.keep"], helpers
+    assert values[50] == {**doc("helper"), "range": {"start": at(1, 11), "end": at(1, 15)}}
     assert values[47]["signatures"][0]["parameters"][0]["label"] == "item: ref<h.Pair>", values[47]
     assert values[48]["contents"]["value"] == "prefer[T](x: T, y: T) -> T"
     assert values[49]["contents"]["value"] == "present(view data: Bytes) -> Bool"
@@ -246,7 +256,8 @@ def session(work):
     assert "u16le at byte 3" in values[21]["contents"]["value"], values[21]
     assert [s["label"] for s in values[22]] == ["raw.Packet.marker", "raw.Packet.samples"], values[22]
     assert values[23] == values[19] and values[24]["contents"] == values[21]["contents"]
-    sample, = values[25]
+    assert {".len", ".stride"} <= {item["label"] for item in values[25]}
+    sample = next(item for item in values[25] if item["label"] == ".samples")
     assert sample["textEdit"] == dict(range=dict(start=at(3, len(select) - 1), end=at(3, len(select))),
                                       newText=".samples")
     assert not values[26], values[26]
@@ -256,6 +267,9 @@ def session(work):
     row = (work / "byte_layouts.vive").read_text().splitlines()[start["line"]]
     assert row[start["character"]:end["character"]] == "LE{width}"
     assert "octets.LE32" in [s["label"] for s in values[35]], values[35]
+    assert {s["label"] for s in values[42]} == {"input.len", "input.stride"}, values[42]
+    assert {s["label"] for s in values[43]} == {"state.tag"}, values[43]
+    assert {s["label"] for s in values[44]} == {"box.data.len", "box.data.capacity"}, values[44]
     for id in (27, 28):
         assert values[id]["activeParameter"] == 2, values[id]
         inputs = values[id]["signatures"][0]["parameters"]

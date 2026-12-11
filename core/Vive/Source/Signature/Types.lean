@@ -6,6 +6,12 @@ import Vive.Core.IR.Interface
 /-! Frame data shared by the frontends, checked calls and authoring queries. -/
 namespace Vive.Source
 
+/-- A place is passed in its declared state. A read requests checked
+    readonly access. A value requests an independent copy. -/
+inductive SlotMode where
+  | place | read | value
+  deriving DecidableEq, Repr, Inhabited
+
 /-- A formal binds one location for the duration of a call. A type on a vacant
     location constrains the value the procedure may produce there. A bare
     location acquires its kind from the operations and its declared exits. -/
@@ -13,9 +19,11 @@ structure Formal where
   name : String
   type : Option String
   live : Bool
-  byValue : Bool := false
+  mode : SlotMode := .place
   brand : Option Core.IR.FieldIdentity := none
   deriving Repr, Inhabited
+
+def Formal.byValue (f : Formal) := f.mode == .value
 
 inductive Field where
   | slot (formal : Formal)
@@ -68,8 +76,6 @@ structure Signature where
   entry : List Field
   ok : Exit
   err : Exit
-  /-- Ordinary logical inputs. This is a checked obligation, not readonly evidence. -/
-  requiredReadOnly : List Nat := []
   logical : Option LogicalCall := none
   /-- An interface method carries its relative name and ordered sibling names.
       Associated types follow the receiver in the declaration's type parameters. -/
@@ -84,6 +90,11 @@ structure Signature where
 def Signature.formals (s : Signature) := s.entry.filterMap fun
   | .slot f => some f
   | _ => none
+
+/-- Number the requests in the current storage layout. Expanding a group
+    or inserting a captured place preserves each original slot's mode. -/
+def Signature.requiredReadOnly (s : Signature) : List Nat :=
+  s.formals.zipIdx.filterMap fun (f,i) => if f.mode == .read then some i else none
 
 def Field.entryToken : Field → String
   | .slot f => if f.live then f.name ++ ":" ++ f.type.getD "word" else f.name

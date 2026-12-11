@@ -21,9 +21,9 @@ theorem Collected.proper (h : Collected ls sets) : Domains sets :=
 
 private theorem collect {ls : List Line}
     (sources : (ls.mapM fun ln => problemAt ln.location (LayoutSet.parse ln.words)) = .ok sets)
-    (unique : Vive.Frontend.Header.distinct "layout set" (sets.map LayoutSet.name) = .ok ()) :
+    (unique : Vive.Identifier.distinct "layout set" (sets.map LayoutSet.name) = .ok ()) :
     Collected ls sets :=
-  ⟨((each_iff _).mp sources).imp (fun _ _ _ r => set_iff.mp (Linked.problem_iff.mp r)),Resolved.distinct_iff.mp unique⟩
+  ⟨((each_iff _).mp sources).imp (fun _ _ _ r => set_iff.mp (Linked.problem_iff.mp r)),Vive.Identifier.distinct_iff.mp unique⟩
 
 theorem vocabulary (run : Vive.Frontend.vocabulary files = .ok scope) :
     Collected (files.flatMap RowKind.layout.stored) scope.sets := by

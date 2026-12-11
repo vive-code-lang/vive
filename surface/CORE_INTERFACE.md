@@ -57,6 +57,11 @@ Use `emit-core` for a program with fixed inputs or `emit-core-export` for a call
 
 An emitted `codes` declaration keeps its source cells. Reading the file rounds floating literals at the declared precision, decodes byte strings and builds each numeric lookup table once.
 
+A saved provider interface carries the same named type properties as a direct
+Core query. For example, `slice.equal` on elements of type `T` can require
+`integer`. Selecting that procedure with `[word]` discharges the property
+through the Core integer check.
+
 For Lean clients, `Vive.Compiler.load` reads a file and its imports, `fromFiles` takes a file snapshot, `fromSource` parses a single string and `check` takes parsed modules. Each returns a checked program on success. [Loader definitions](../core/Vive/Compiler/Load.lean) · [build and export commands](BUILDING.md)
 
 For a fixed-input file call, `run` and `build` share the [Core admission step](../core/Vive/Surface/Driver/Native.lean). If the generated program has no imports, Core checks the generated declarations directly. Otherwise, the file loader reads the imports with the generated root supplied in memory. Both paths check the executable entry before interpretation or C generation.
@@ -111,12 +116,21 @@ Write one `word` per Core type parameter in the explicit target, such as
 `= vector_push[word]`. If the count is wrong, the diagnostic shows the
 target spelling. For a mismatched scalar parameter, use the missing Core
 input name in the prototype and keep the Surface domain. Parameter order
-can differ. [Provider binding rules](spec/SPEC.md#s-library-002)
+can differ. A host schema error points to the parameter’s `host` type,
+including when one of its fields needs a missing record.
+[Provider binding rules](spec/SPEC.md#s-library-002)
+
+If two providers return the same owning sum as a stored Core variant,
+both must use the same variant. The diagnostic at the second prototype
+shows both Core names.
 
 For file-backed providers, the Surface request server reads the sources and
 resolves imports on each check. It can reuse the last checked declarations
-when the roots, file contents and import targets agree. It checks the client
-and its requested permissions each time.
+when the roots, file contents and import targets agree. Public queries and
+source checks share that result. A source-only request can defer checking
+provider bodies until a caller needs the public interface. An internal
+`--within` query runs separately. The server checks the client and its
+requested permissions each time.
 
 A saved interface retains the published method bindings, requirements and
 record layouts. Core checks the selected implementation in the linked program.

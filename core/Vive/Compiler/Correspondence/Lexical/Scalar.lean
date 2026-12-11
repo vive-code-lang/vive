@@ -245,13 +245,18 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     throw s!"unsupported unary operator '{op.text}'"
   | .binary op a b =>
     let lhs ← read types fn a
-    let rhs ← read types fn b
+    let mut rhs ← read types fn b
     if op.text == "&&" then return .choose lhs rhs (.lit 0)
     if op.text == "||" then return .choose lhs (.lit 1) rhs
     if let some r := relation op.text then
       let d ← scalarDomain types fn a.site
       return .compare r lhs rhs d.signed
-    let d ← scalarDomain types fn op.toSite
+    let ty ← typeOf fn op.toSite
+    let d ← Domain.read types ty
+    if op.text == "<<" || op.text == ">>" then
+      if let some rep := types.integerRep? ty then
+        if rep.bits < 64 then
+          rhs := .restrict (.atom ⟨0,(rep.bits-1).toUInt64,false⟩) rhs
     return .restrict d (.binary op.text lhs rhs d.signed)
   | .propagate _ arg =>
     let t ← typeOf fn arg.site

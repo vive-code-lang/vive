@@ -72,6 +72,13 @@ def callee? (t : Token) (first : Option Expr := none) : Read (Option Callee) := 
   if let some c := signature then return some (resolved ctx (← get) t name c)
   member? ctx t first
 
+/-- A physical expression call without a lexical frame has one fresh
+    word result. The selected graph must still resolve its target. -/
+def valueCallee (t : Token) (target : String) (arity : Nat) : Read Callee := do
+  let ctx ← read
+  if let some reason := ctx.calls.privateReason? target then throw reason
+  return resolved ctx (← get) t target (Callable.valueFrame arity)
+
 /-- Inferred operands have fixed local selectors. Interpret their
     coordinates and storage using the same readers as explicit inputs. -/
 private def placeTerm (e : Expr) : Term :=

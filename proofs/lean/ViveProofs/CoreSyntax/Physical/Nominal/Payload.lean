@@ -37,13 +37,13 @@ theorem arm_iff (scope : TypeScope) : readArm scope.resolve raw tags words = .ok
       split at done
       · rename_i fit
         cases done
-        exact ⟨prior,ws,rfl,name,(slots_iff _).mp slots,Resolved.distinct_iff.mp distinct_,(live _).mp fit⟩
+        exact ⟨prior,ws,rfl,name,(slots_iff _).mp slots,Vive.Identifier.distinct_iff.mp distinct_,(live _).mp fit⟩
       · contradiction
     · rintro ⟨fresh,_,e,name,slots,unique,init⟩
       obtain ⟨rfl,rfl⟩ := List.cons.inj e
       refine ⟨_,⟨name,rfl⟩,?_⟩
       have no : tags.contains a.1 = false := Bool.eq_false_iff.mpr fresh
       simp only [no,Bool.false_eq_true,if_false,pure_bind,bind_iff]
-      exact ⟨_,(slots_iff _).mpr slots,(),Resolved.distinct_iff.mpr unique,by simp [(live _).mpr init]; rfl⟩
+      exact ⟨_,(slots_iff _).mpr slots,(),Vive.Identifier.distinct_iff.mpr unique,by simp [(live _).mpr init]; rfl⟩
 
 end ViveProofs.CoreSyntax.Physical.Nominal
