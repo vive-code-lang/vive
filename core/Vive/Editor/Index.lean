@@ -118,27 +118,13 @@ def recordName : Core.Ty → String
   | .named n _ => n
   | t => if Surface.Frame.Callables.byteStorage t then "bytes" else t.spelling
 
-/-- Find the beginning of a same-line receiver. The Surface reader decides
-    whether the bracket is a cut or an index and checks the whole expression. -/
 private def Document.receiver? (doc : Document) (dot : Position) : Option Surface.Expr := do
+  let (j,stop) ← doc.receiverBounds? dot
   let row := doc.row (dot.line + 1)
-  let column := (doc.map.toPosition (Document.offset doc.map dot)).column + 1
-  let stop ← row.findIdx? fun t => t.column == column && t.text == "."
-  let mut depth := 0
-  for k in [:stop] do
-    let j := stop-1-k
-    let text := row[j]!.text
-    if text == ")" || text == "]" then depth := depth + 1
-    else if depth > 0 then
-      if text == "(" || text == "[" then depth := depth - 1
-    else if text != "?" && text != "." then
-      guard (Identifier.valid text)
-      if j > 0 && row[j-1]!.text == "." then continue
-      let tokens := (row.extract j stop).push {row[stop]! with text := "<eof>"}
-      let (e,c) ← ((Surface.expression 1).finish {path := doc.path,tokens,logicalFrame := true}).toOption
-      guard (c.pos == stop-j)
-      return e
-  none
+  let tokens := (row.extract j stop).push {row[stop]! with text := "<eof>"}
+  let (e,c) ← ((Surface.expression 1).finish {path := doc.path,tokens,logicalFrame := true}).toOption
+  guard (c.pos == stop-j)
+  return e
 
 private def Index.declared? (i : Index) (names : SymbolLookup) : Surface.Expr → Option Core.Ty
   | .name t => do

@@ -157,7 +157,8 @@ def session(work):
               "struct Box n:word\nsignature Work item:Box\nfn peek ..task:Work => task.item.n\n"
               "private fn Box_n(box:Box, fee=2) -> value ! code\n"
               "  if !box.n fail 8\n  return box.n + fee\n"
-              f"fn fetch ..task:Work =>\n{method}\n    return task.item.n(3)?\n  return why\n")
+              f"fn fetch ..task:Work =>\n{method}\n"
+              "    let boxes:Box[1] = [task.item]\n    return boxes[0].n(3)?\n  return why\n")
     ask(86, "signatureHelp", "groups", 5, qualified.index("5"))
     ask(87, "signatureHelp", "groups", 7, frame.index("why"))
     ask(88, "signatureHelp", "groups", 8, bundle.index("6"))
@@ -168,7 +169,7 @@ def session(work):
     ask(93, "definition", "groups", 11, len("fn peek ..task:Work => task.item."))
     ask(94, "definition", "groups", 16, method.index("n("))
     ask(95, "signatureHelp", "groups", 16, method.index("why"))
-    ask(96, "signatureHelp", "groups", 17, len("    return task.item.n("))
+    ask(96, "signatureHelp", "groups", 18, len("    return boxes[0].n("))
     ask(97, "references", "groups", 12, len("private fn "), context={"includeDeclaration": False})
     row = "  return id.read()? + x.read()?"
     open_file("ids", "defaults word wrapping\ntype ID = word\n"
@@ -271,7 +272,8 @@ def session(work):
     assert values[94]["range"]["start"] == at(12, len("private fn ")), values[94]
     assert values[95]["activeParameter"] == 3, values[95]
     assert values[96]["activeParameter"] == 1, values[96]
-    assert {r["range"]["start"]["line"] for r in values[97]} == {16, 17}, values[97]
+    assert len(values[96]["signatures"][0]["parameters"]) == 2, values[96]
+    assert {r["range"]["start"]["line"] for r in values[97]} == {16, 18}, values[97]
     assert [values[n]["range"]["start"]["line"] for n in (98, 99)] == [2, 3]
     assert values[30]["contents"]["value"] == values[27]["signatures"][0]["label"]
     assert values[29]["activeParameter"] == 2 and len(values[29]["signatures"][0]["parameters"]) == 4

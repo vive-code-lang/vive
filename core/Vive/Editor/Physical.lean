@@ -92,12 +92,15 @@ private def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Positi
   let .ok (some call) := line.content.call? | none
   let tokens := idx.doc.row line.number
   let pos ← tokens.findIdx? (·.column == line.column)
-  guard (tokens[pos+1]?.any (·.text == "."))
+  -- An indexed receiver locates its call at the member after the dot.
+  let suffix := pos > 0 && tokens[pos-1]!.text == "."
+  guard (suffix || tokens[pos+1]?.any (·.text == "."))
   let (name,next) ← (Surface.reference.finish {path := idx.doc.path,tokens,pos}).toOption
   guard (tokens[next.pos]?.any fun t => t.text == "(" || t.text == "<")
   let member ← tokens[next.pos-1]?
   let point := idx.doc.start member
-  guard ((idx.callee? point name.text).isNone)
+  let spelling := if suffix then (idx.doc.before (idx.doc.stop member)).1 else name.text
+  guard ((idx.callee? point spelling).isNone)
   let key := Source.Targets.name call.target
   let sym ← idx.callee? point key
   return (point,{sym with name := key})
