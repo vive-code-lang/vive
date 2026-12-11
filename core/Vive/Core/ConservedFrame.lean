@@ -1,6 +1,6 @@
 import Vive.Core.ReferenceFacts
 import Vive.Core.ConservedBounds
-import Vive.Core.RangeReference
+import Vive.Core.Range.Observations
 
 namespace Vive.Core.Conserved
 open Reference

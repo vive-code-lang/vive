@@ -1,7 +1,7 @@
 import Vive.Core.ReferenceFacts
 import Vive.Core.Optimize.FixedGroups.Preflight
 import Vive.Core.FixedGroupBounds
-import Vive.Core.RangeHistory
+import Vive.Core.Range.Observations
 
 namespace Vive.Core.FixedGroups.Preflight
 open Reference

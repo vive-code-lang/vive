@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Facts
-import Vive.Core.RangeReference
+import Vive.Core.Range.Observations
 
 /-! The typed parameters supply all operands of the C prologue.
     Entering the specialized body establishes its assumptions on the

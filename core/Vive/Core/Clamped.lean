@@ -1,3 +1,4 @@
+import Vive.Core.ReferenceHistory
 import Vive.Core.ClampedArithmetic
 
 namespace Vive.Core.Clamped

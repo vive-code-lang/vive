@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.WindowPlan
-import Vive.Core.RangeReference
+import Vive.Core.Range.Restoration
 
 /-! Recover a loaned descriptor at every place of the resumed caller.
     Repeated inputs use the last write to their shared destination. -/

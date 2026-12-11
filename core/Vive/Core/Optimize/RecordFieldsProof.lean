@@ -1,7 +1,7 @@
 import Vive.Core.Optimize.RecordFields.Transfer
 import Vive.Core.Optimize.OutputCommitProof
 import Vive.Core.Reference.Machine
-import Vive.Core.RangeReference
+import Vive.Core.Range.Restoration
 
 namespace Vive.Core.RecordFields
 open Reference

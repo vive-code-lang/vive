@@ -1,3 +1,4 @@
+import Vive.Core.ReferenceFacts
 import Vive.Core.Compaction
 import Vive.Core.CursorBounds
 import Vive.Core.RangeReference
