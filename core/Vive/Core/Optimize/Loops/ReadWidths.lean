@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Plan
-import Vive.Core.Optimize.BitDemand
+import Vive.Core.Optimize.BitDemand.Plan
 
 namespace Vive.Core.Loops
 

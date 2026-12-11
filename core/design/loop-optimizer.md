@@ -200,10 +200,16 @@ with live cursor, byte offset, raw field and masked value.
 
 An ordinary bounds check can disappear if the compiler proves that the unsigned index plus the full logical width fits the current descriptor on every path to the access. The [validator](../Vive/Core/Optimize/Elision.lean) checks the proposal after call specialization and records its reason in the [bounds table](../Vive/Core/Optimize/Elision/Table.lean). The [native selector](../Vive/Core/Native/GuardedAccess.lean) matches the storage kind, view, index and width of the emitted operation to the validated site. A byte store may also need a value check.
 
-[Bit demand](../Vive/Core/Optimize/BitDemand.lean) can keep just the
-part of a field the caller uses. It chooses a smaller one-, two- or
-four-byte load only if that window covers the needed bits and lies
-inside the original read. For example, masking a four-byte field with
+[Bit demand](../Vive/Core/Optimize/BitDemand.lean) traces the bits the
+caller uses back through SSA values. The [mask rules](../Vive/Core/Optimize/BitDemand/Masks.lean)
+choose a smaller one-, two- or four-byte load only if that window
+covers the needed bits and lies inside the original read. The
+[read plan](../Vive/Core/Optimize/BitDemand/Plan.lean) gives the renderer
+the original layout, physical layout, byte offset and result shift.
+The [independent audit](../Vive/Core/Optimize/BitDemand/Audit.lean)
+checks selected windows using demands on mutable slots.
+
+For example, masking a four-byte field with
 `0x00ff00ff` leaves the load intact so the native compiler can combine
 adjacent lanes. [join_tags](../tests/integration/checked_optimizer/accesses.vive)
 uses just the high halves of two fields to write a four-byte field.
