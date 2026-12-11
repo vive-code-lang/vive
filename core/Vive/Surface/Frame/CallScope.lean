@@ -7,7 +7,7 @@ import Vive.Core.Requirements.Structural
 import Vive.Core.Check.CallAccess
 import Vive.Source.Word
 import Vive.Surface.Frame.TypeNames
-import Vive.Surface.Syntax
+import Vive.Surface.Syntax.Cursor
 import Vive.Source.RecordSyntax
 import Vive.Source.StorageOps
 import Vive.Source.Visibility
