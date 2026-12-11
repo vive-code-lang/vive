@@ -52,6 +52,7 @@ theorem walkStates_iff :
     ∃ entry history, slots.mapM (entrySlot d) = .ok entry ∧
       Analysis.Worklist.Run (visit c summary) [initial c entry] (empty code.size) history (.ok out) := by
   unfold walkStates
+  change (d.slots.toArray.mapM (entrySlot d) >>= _) = .ok out ↔ _
   cases h : d.slots.toArray.mapM (entrySlot d) <;>
     simp [h,bind,Except.bind,dispatch_eq,Analysis.Worklist.accepts_iff]
 

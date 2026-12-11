@@ -55,7 +55,7 @@ A record reference lends a field to the named result `held`. The procedure
 reads and drops that loan repeatedly, then returns a final loan. The two
 files differ only in whether the lender is the first or last input.
 The [checker](../../../../core/Vive/Core/Check/LoanNames.lean) shares a
-name index when resolving declared origins during transfers and returns.
+name index when resolving declared origins at entry, transfers and returns.
 With `--loans nested`, two intermediate references lead from the lender
 to the record containing the field. The [loan search](../../../../core/Vive/Core/Loans/Search.lean)
 can follow those exact projections without indexing every slot.

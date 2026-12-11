@@ -296,8 +296,8 @@ def expand (c : Config) (summary : Summary α) : Ordered.Expand Edge (Tables α)
 def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr : Std.HashSet String)
     (plan : CallFrame.Plan) (summary : Summary α) (materialize : Bool) : Result (Tables α) := do
   let slots := d.slots.toArray
-  let entry ← slots.mapM (entrySlot d)
   let c := setup p d code slots withoutErr plan materialize
+  let entry ← slots.mapM (entrySlot d · ⟨c.scope.names.resolve,rfl⟩)
   Ordered.run (priority c) (initial c entry) (empty code.size) (expand c summary)
 
 end Check.Flow
