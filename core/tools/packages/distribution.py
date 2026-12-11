@@ -1,8 +1,21 @@
 """Portable interfaces and opt-in checked bodies beside target-specific native objects."""
 from collections import defaultdict
+from dataclasses import dataclass
 from io import BytesIO
 import json
+from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
+
+
+@dataclass(frozen=True, slots=True)
+class ArchivedWorker:
+    archive: Path
+    target: dict
+    spec: dict
+
+    @property
+    def calls(self):
+        return self.spec["calls"]
 
 
 def metadata(path):
@@ -26,7 +39,7 @@ def read(path):
         return info, image
 
 
-def assemble(pkg, images, objects, body_names, summaries, target, sources, data, source_members, cleanup):
+def assemble(pkg, images, objects, body_names, *, summaries, target, sources, data, source_members):
     unit = {field: [] for field in ("headers", "slices", "records", "members", "methods", "residents")}
     for image in images:
         for field in unit:
@@ -69,12 +82,13 @@ def assemble(pkg, images, objects, body_names, summaries, target, sources, data,
             put("optimization.json", effects)
         for path, body in body_files.items():
             put(path, body)
-        for i, (symbol, (payload, deps, runtime)) in enumerate(sorted(objects.items())):
+        for i, (symbol, (payload, spec)) in enumerate(sorted(objects.items())):
             path = f"objects/{i}.o"
-            info["objects"][symbol] = dict(path=path, calls=deps, runtime=runtime)
+            record = dict(path=path, calls=spec["calls"], runtime=spec["runtime"])
             for key in ("threadedCleanup", "controlScope"):
-                if cleanup[symbol].get(key):
-                    info["objects"][symbol][key] = True
+                if spec.get(key):
+                    record[key] = True
+            info["objects"][symbol] = record
             archive.writestr(path, payload)
         if data.versions:
             info["data"] = data.declarations
@@ -94,8 +108,8 @@ def payloads(path, entries):
 
 def objects(linked):
     archives = defaultdict(dict)
-    for name, (path, _, record) in linked.items():
-        archives[path][name] = record["path"]
+    for name, worker in linked.items():
+        archives[worker.archive][name] = worker.spec["path"]
     for path, entries in archives.items():
         yield from payloads(path, entries)
 
@@ -107,6 +121,6 @@ def install(installed, package):
     if shared:
         with ZipFile(package.path) as archive:
             for name, payload in objects(shared):
-                if shared[name][1] != target or payload != archive.read(rows[name]["path"]):
+                if shared[name].target != target or payload != archive.read(rows[name]["path"]):
                     raise ValueError(f"conflicting prebuilt workers for {name}")
-    installed.update((n, (package.path, target, row)) for n, row in rows.items())
+    installed.update((n, ArchivedWorker(package.path, target, row)) for n, row in rows.items())
