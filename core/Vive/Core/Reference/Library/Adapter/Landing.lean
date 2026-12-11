@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Adapter.Segment
+import Vive.Core.Reference.Library.Adapter.Frame
 
 /-! Check a loop boundary against the known fields of its invariant.
     Private fields are available to the continuation as exact saved slots. -/

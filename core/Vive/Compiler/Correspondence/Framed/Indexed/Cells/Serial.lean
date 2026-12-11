@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Framed.Publications
     from an actual serial prefix, at a direct or snapshot lookup. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Core Reference
-open Region.Reference (Span)
+open Core.Reference.Machine (Span)
 open Frame.Order (Reached)
 open Frame.Order.Serial (Entry Stack)
 local instance lookupMeasure : ByteOrigin.Measure := ByteOrigin.Measure.bytes

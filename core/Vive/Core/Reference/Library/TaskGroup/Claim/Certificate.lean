@@ -72,9 +72,9 @@ theorem Certificate.returns (c : Certificate p q) (r : Request) :
   constructor
   · rintro ⟨raw,run,rfl⟩
     obtain ⟨rfl,rfl,rfl⟩ := (Execution.ordinary_iff done).mp run
-    exact ⟨Transfer.visible_eq seq,rfl,rfl⟩
+    exact ⟨Dialogue.visible_prefix seq,rfl,rfl⟩
   · rintro ⟨rfl,rfl,rfl⟩
-    exact ⟨_,Execution.of_exec done,Transfer.visible_eq seq⟩
+    exact ⟨_,Execution.of_exec done,Dialogue.visible_prefix seq⟩
 
 theorem Request.account {r : Request} (ok : r.ok) :
     r.jobs.size = r.index.toNat+1 ∧ r.jobs[r.index.toNat]? = some r.item ∧
