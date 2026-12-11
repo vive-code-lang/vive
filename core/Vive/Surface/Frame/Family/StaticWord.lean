@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Directive
 import Vive.Surface.Frame.Family.Header
 import Vive.Surface.Frame.Family.Declarations
 import Vive.Surface.Frame.Logical.CodeScope
 import Vive.Surface.Frame.Logical.Rows
-import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.Scalar
 import Vive.Surface.IntegerConstant
 
@@ -107,7 +108,9 @@ def named (books : DeclarationFamily.BookSource) (path : String) (ts : Array Tok
   let words ← codes.resolveWith path ts (some (column codes))
   value path words site
 
-def binder := Family.parameter true <* expect "="
+def binder (path : String) (ts : Array Token) (i : Nat) :=
+  let (pos,marker) := FamilyDirective.bindingHead ts i
+  Pass.finish (Family.parameter true <* expect marker) {path,tokens:=ts,pos}
 
 def lineEnd (tokens : Array Token) (line i : Nat) :=
   (Logical.Rows.scan tokens line false i false (fun j => tokens[j]!.text != "<eof>")).1
@@ -136,7 +139,7 @@ def initializer (books : DeclarationFamily.BookSource) (path : String) (ts : Arr
   return spelling
 
 def read (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (i : Nat) : Except String (String × String × Nat) := do
-  let (key,c) ← Pass.finish binder {path,tokens,pos := i+2}
+  let (key,c) ← binder path tokens i
   let stop := lineEnd tokens tokens[i]!.line c.pos
   let val ← initializer books path (tokens.extract c.pos stop) tokens[i]!.toSite
   return (key,val,stop)

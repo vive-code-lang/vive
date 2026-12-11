@@ -37,20 +37,30 @@ def placeHead (ts : Array Token) (start : Nat) (scalarRecords places : Bool) : B
 def placeDeclaration (ts : Array Token) (start : Nat) (scalarRecords := true) :=
   placeHead ts start scalarRecords true
 
-/-- Only a declaration head can select the mixed lexer. The value loader
-reads physical procedures. The graph loader also reads typed place declarations. -/
-def hasPlaceHead (ts : Array Token) (places : Bool) : Bool :=
+/-- Inspect declarations after the module header, skipping tokens inside bodies. -/
+def hasDeclarationHead (ts : Array Token) (test : Nat → Bool) : Bool :=
   walk 0 0 false
 where
   walk (i depth : Nat) (head : Bool) : Bool :=
     if h : i + 1 < ts.size then
-      if head && placeHead ts i true places then true
+      if head && test i then true
       else
         let t := ts[i].text
         let next := if t == "{" then depth+1 else if t == "}" then depth-1 else depth
         walk (i+1) next (next == 0 && (t == ";" || t == "}"))
     else false
   termination_by ts.size - i
+
+def hasPlaceHead (ts : Array Token) (places : Bool) : Bool :=
+  hasDeclarationHead ts (placeHead ts · true places)
+
+/-- A value type declaration selects scalar records. A local or a field
+    named sum has no bearing on the interpretation of a record. -/
+def hasValueTypes (ts : Array Token) : Bool :=
+  hasDeclarationHead ts fun start =>
+    let i := headPosition ts start
+    let name := ts[i]!.text
+    name == "domain" || startsSum name ((ts[i+1]?.map (·.text)).getD "")
 
 def typedHeads (ts : Array Token) := hasPlaceHead ts true
 
@@ -64,23 +74,6 @@ def moduleName (path source : String) : Except String String :=
   match Preamble.name? source <|> Preamble.name? source false with
   | some name => pure name
   | none => pure (((_root_.System.FilePath.mk path).fileStem).getD path)
-
-/-- Keep located procedure tokens until the loader has bound the file's imports.
-    Package admission may remove logical import declarations, so identify each
-    body by its declaration site. -/
-structure Pending where
-  unit : Source.Module
-  ordinary : Bool := false
-  sourceModule : Option String := none
-  bodies : Std.HashMap (Nat × Nat) Body := {}
-  deriving Inhabited
-
-def Pending.add (p : Pending) (d : Source.Declaration) (body : Option Body := none) : Pending :=
-  let bodies := body.elim p.bodies fun b => p.bodies.insert (d.header.number,d.header.column) b
-  {p with unit := {p.unit with declarations := p.unit.declarations.push d}, bodies}
-
-def Pending.addEntries (p : Pending) (xs : List Entry) : Pending :=
-  xs.foldl (fun a x => a.add x.declaration x.body) p
 
 def readDeclaration (p : Pending) (ordinary : Bool) : Parse Pending := do
   return p.addEntries (← readEntries p.unit.file ordinary)

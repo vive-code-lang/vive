@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Sources
 import ViveProofs.Parser.Layout.Retained.Choose
 import ViveProofs.Compiler.Catalog
 
@@ -36,7 +37,7 @@ theorem Embedded.source (source : Embedded snap file proc s) :
   have tokens : s.body = owner.body := related.body
   exact ⟨env,unit,blocks,d,ts,shapes,r,mem,by rw [tokens,body],(related.parent root).trans same⟩
 
-theorem direct_origin (ok : directSource schemas env file target snap resolve = .ok (some (.framed s))) :
+theorem direct_origin (ok : directSource (LogicalSource.prepare schemas env file snap) target resolve = .ok (some (.framed s))) :
     Captured snap file target.name (Vive.Surface.Frame.Logical.CodeScope.forHeader env.codes snap.names.types) resolve s ∨ Embedded snap file target.name s := by
   unfold directSource at ok
   obtain ⟨item,hit,ok⟩ := bind_ok ok
@@ -74,7 +75,7 @@ theorem direct_origin (ok : directSource schemas env file target snap resolve = 
           · cases ok
     · cases ok
 
-theorem direct (ok : directSource schemas env file target snap resolve = .ok (some (.framed s)))
+theorem direct (ok : directSource (LogicalSource.prepare schemas env file snap) target resolve = .ok (some (.framed s)))
     (logical : Logical s) : Captured snap file target.name (Vive.Surface.Frame.Logical.CodeScope.forHeader env.codes snap.names.types) resolve s := by
   rcases direct_origin ok with source | embedded
   · exact source

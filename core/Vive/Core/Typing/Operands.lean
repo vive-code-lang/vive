@@ -323,4 +323,7 @@ def HasOperands (g : Env) (op : Op) : Prop :=
 
 instance : Decidable (HasOperands g op) := by unfold HasOperands; infer_instance
 
+-- Generate the instruction equations once for all proofs that use them.
+attribute [local simp] Shape Scalar
+
 end Vive.Core.Typing

@@ -20,46 +20,57 @@ def ProductFields.ofList (rows : List (String × String)) : ProductFields :=
 
 instance : Inhabited ProductFields := ⟨.ofList []⟩
 
-/-- An opaque product exposes only named projections. Only a complete
-    product permits positional operations or enumeration of its fields. -/
-inductive VisibleFields where
-  | hidden
-  | readable (names : ProductFields)
-  | product (all : ProductFields)
+/-- Only a complete product permits positional operations. An opaque
+    product can still expose individual readable fields. -/
+inductive RecordLayout where
+  | opaque (readable : ProductFields)
+  | product (plain : Bool) (fields : ProductFields)
+  | host (name : String) (fields : ProductFields)
+  | variant (cases : Std.HashMap String (List (String × String)))
+  | indexed (kind element : String)
+  /-- A scalar or a parameter forwarding the entire type argument. -/
+  | atom (ty : Core.Ty)
   deriving Inhabited
 
-def VisibleFields.lookup? (view : VisibleFields) (key : String) : Option String :=
-  match view with
-  | .hidden => none
-  | .readable fs | .product fs => fs.byName.get[key]?
-
 structure RecordShape where
+  parameters : List String
+  layout : RecordLayout
   constructorDefaults : List (String × Int) := []
   selectors : ProductFields := default
-  parameters : List String
-  visible : VisibleFields := .hidden
-  alternatives : Std.HashMap String (List (String × String)) := {}
-  hostName : Option String := none
-  /-- A scalar type or a parameter selecting the whole type of an argument. -/
-  aliasAtom : Option Core.Ty := none
-  indexed : Option (String × String) := none
   anchored : Bool := false
   forget : Bool := false
   duplicate : Bool := false
   payloadTypes : Thunk (Option (List (String × Core.TypeExpr))) := Thunk.pure (some [])
-  plainProduct : Bool := false
 
-instance : Inhabited RecordShape := ⟨{parameters := []}⟩
+instance : Inhabited RecordShape := ⟨{parameters := [], layout := default}⟩
 
 def RecordShape.product (shape : RecordShape) : Option ProductFields :=
-  match shape.visible with | .product fs => some fs | _ => none
+  match shape.layout with
+  | .product _ fields | .host _ fields => some fields
+  | _ => none
+
+private def RecordShape.visible (shape : RecordShape) : Option ProductFields :=
+  match shape.layout with
+  | .opaque fields => some fields
+  | _ => shape.product
+
+def RecordShape.field? (shape : RecordShape) (key : String) : Option String := do
+  (← shape.visible).byName.get[key]?
+
+def RecordShape.case? (shape : RecordShape) (tag : String) : Option (List (String × String)) := do
+  let .variant cases := shape.layout | none
+  cases[tag]?
+
+def RecordShape.isRecord (shape : RecordShape) :=
+  shape.layout matches .opaque _ | .product ..
+
+private def RecordShape.aliasAtom (shape : RecordShape) : Option Core.Ty :=
+  match shape.layout with | .atom t => some t | _ => none
 
 def RecordShape.indexSelectors (shape : RecordShape) (names : Std.HashSet String) :=
   let add := fun (acc : Std.HashSet String) (field : String × String) => acc.insert field.1
   let names := shape.selectors.ordered.foldl add names
-  match shape.visible with
-  | .hidden => names
-  | .readable fs | .product fs => fs.ordered.foldl add names
+  shape.visible.elim names fun fields => fields.ordered.foldl add names
 
 /-- A header inventory supplies the declaration spellings even if the
     caller can only borrow the child opaquely. Access still follows its path. -/
@@ -69,7 +80,7 @@ def RecordShape.resolveSelectors (shape : RecordShape) (names : ChildNames) : Re
   if !shape.selectors.ordered.any (·.1 == "*") then shape else
     let choices := shape.selectors.ordered.flatMap fun (name,child) =>
       if name != "*" then [(name,child)] else
-        let ty := shape.visible.lookup? child
+        let ty := shape.field? child
         (ty.toList.flatMap (names shape.parameters)).map (·,child)
     {shape with selectors := .ofList choices}
 
@@ -138,31 +149,31 @@ def RecordShapes.importOpaque (shapes : RecordShapes) (raw : String) (members : 
   let forget := !anchored && members.paired.isNone && members.derives.contains "forget"
   let duplicate := !anchored && members.paired.isNone && members.derives.contains "copy"
   let (name,parameters) ← Core.typeApplication raw
-  let visible := if readable.isEmpty then VisibleFields.hidden else .readable (.ofList readable)
+  let layout := RecordLayout.opaque (.ofList readable)
   let types := payloadTypes ((fieldList members.productFields).getD [])
-  return shapes.insert name {parameters,anchored,visible,forget,duplicate,payloadTypes := types}
+  return shapes.insert name {parameters,layout,anchored,forget,duplicate,payloadTypes := types}
 
-def RecordShape.bindings (shape : RecordShape) (name : String) (args : List String) :
-    Except String (List (String × String)) := do
-  unless shape.parameters.length == args.length do throw s!"wrong number of type arguments for '{name}'"
-  return shape.parameters.zip args
+def specializeFields (bindings fields : List (String × String)) : Except String (List (String × String)) :=
+  if bindings.isEmpty then pure fields else
+    fields.mapM fun (name,ty) => do return (name,← specializeType bindings ty)
 
 /-- Bind a previously declared shape at its actual generic arguments.
     Aliases preserve field names and loan origins when used for projection. -/
 private def RecordShape.bind (shape : RecordShape) (name : String) (args : List String) :
     Except String RecordShape := do
-  let bindings ← shape.bindings name args
+  let bindings ← bindTypeArguments name shape.parameters args
   if bindings.isEmpty then return shape
-  let fields := fun (xs : List (String × String)) => xs.mapM fun (n,ty) => do
-    return (n, ← specializeType bindings ty)
-  let mut alternatives := {}
-  for (tag,fs) in shape.alternatives do alternatives := alternatives.insert tag (← fields fs)
-  let bindFields := fun (fs : ProductFields) => ProductFields.ofList <$> fields fs.ordered
-  let visible ← match shape.visible with
-    | .hidden => pure VisibleFields.hidden
-    | .readable fs => VisibleFields.readable <$> bindFields fs
-    | .product fs => VisibleFields.product <$> bindFields fs
-  return {shape with visible, parameters := [], alternatives}
+  let bindFields := fun (fs : ProductFields) => ProductFields.ofList <$> specializeFields bindings fs.ordered
+  let layout ← match shape.layout with
+    | .opaque fs => RecordLayout.opaque <$> bindFields fs
+    | .product plain fs => RecordLayout.product plain <$> bindFields fs
+    | .host host fs => RecordLayout.host host <$> bindFields fs
+    | .variant cases => do
+      let mut bound := {}
+      for (tag,fs) in cases do bound := bound.insert tag (← specializeFields bindings fs)
+      pure (.variant bound)
+    | other => pure other
+  return {shape with layout, parameters := []}
 
 /-- A transparent alias can select a type argument as its entire body. -/
 private def RecordShape.parameterIndex? (shape : RecordShape) : Option Nat :=
@@ -176,8 +187,9 @@ open scoped Vive.Analysis.ResultOrder in
 def RecordShapes.application (shapes : RecordShapes) (ty : String) : Except String (String × List String) := do
   let app ← Core.typeApplication ty
   if app.2.isEmpty then return app
-  let some i := (shapes.lookup? app.1).bind RecordShape.parameterIndex? | return app
-  let some arg := app.2[i]? | throw s!"wrong number of type arguments for '{app.1}'"
+  let some shape := shapes.lookup? app.1 | return app
+  let some i := shape.parameterIndex? | return app
+  let some arg := app.2[i]? | throw (typeArityError app.1 shape.parameters app.2.length)
   shapes.application arg
 partial_fixpoint
 
@@ -219,7 +231,7 @@ private def RecordShapes.indexedApp? (shapes : RecordShapes) (app : String × Li
   | "buffer",[elem] | "slots",[elem] | "cell",[elem] | "mutslice",[elem] => some (carrier,elem)
   | _,_ =>
     let shape ← shapes.lookup? carrier
-    let (kind,elem) ← shape.indexed
+    let .indexed kind elem := shape.layout | none
     return (kind,← (specializeType (shape.parameters.zip args) elem).toOption)
 
 /-- A typed index yields a copied resident. A shared reference inherits
@@ -232,10 +244,10 @@ private def RecordShapes.addFields (shapes : RecordShapes) (words : List String)
   if let ["type",lhs,"=",rhs] := words then
     let .ok (alias,params) := Core.declaredName lhs | return shapes
     if let some scalar := (Core.parseTy params rhs).toOption.bind shapes.carrier? then
-      return shapes.insert alias {parameters := params, aliasAtom := some scalar}
+      return shapes.insert alias {parameters := params, layout := .atom scalar}
     let .ok (target,args) := shapes.application rhs | return shapes
-    if let some item := shapes.indexedApp? (target,args) then
-      return shapes.insert alias {parameters := params, indexed := some item}
+    if let some (kind,elem) := shapes.indexedApp? (target,args) then
+      return shapes.insert alias {parameters := params, layout := .indexed kind elem}
     let some shape := shapes.lookup? target | return shapes
     let .ok resolved := shape.bind target args | return shapes
     return shapes.insert alias {resolved with parameters := params}
@@ -256,11 +268,13 @@ private def RecordShapes.addFields (shapes : RecordShapes) (words : List String)
       let some fs := fieldList payload | return shapes
       cases := cases.insert tag fs
     let types := payloadTypes (cases.toList.flatMap Prod.snd)
-    return shapes.insert name {parameters := params, alternatives := cases, anchored, forget, duplicate, payloadTypes := types}
+    return shapes.insert name {parameters := params, layout := .variant cases, anchored, forget, duplicate, payloadTypes := types}
   let some fs := fieldList members.productFields | return shapes
-  let hostName := if kind == "host" then some name else none
   let plainProduct := kind == "record" && !anchored && members.allocator.isNone && members.disposer.isNone
-  return shapes.insert name {constructorDefaults, parameters := params, selectors := .ofList members.selectors, visible := .product (.ofList fs), hostName, anchored, forget, duplicate, payloadTypes := payloadTypes fs, plainProduct}
+  let product := ProductFields.ofList fs
+  let layout := if kind == "host" then RecordLayout.host name product else .product plainProduct product
+  return shapes.insert name {parameters := params, layout, constructorDefaults, selectors := .ofList members.selectors,
+                              anchored, forget, duplicate, payloadTypes := payloadTypes fs}
 
 def RecordShapes.add (shapes : RecordShapes) (words : List String) :=
   shapes.addFields words []

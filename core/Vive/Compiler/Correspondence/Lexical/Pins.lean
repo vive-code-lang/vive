@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Lexical.Layout
 
 /-! A pinned symbolic slot denotes the original descriptor of its
@@ -42,7 +43,7 @@ def State.checkPort (s : State) (p : Port) :
 
 def State.checkPorts (s : State) (ports : Ports) :
     Result (PLift (∀ {v slots width}, s.Valid v slots width → ports.hold v.roots slots)) := do
-  let checked ← verifyAll (s.checkPort ·) ports
+  let checked ← Certification.all (s.checkPort ·) ports
   return ⟨fun hv p h => checked.down p h hv⟩
 
 theorem held_live (value : slots[i]? = some (some v)) : liveAt slots i = .ok v := by simp [liveAt,value]

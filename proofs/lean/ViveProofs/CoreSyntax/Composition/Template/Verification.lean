@@ -11,7 +11,7 @@ import ViveProofs.Parser.Family.Pass.Origin
 namespace ViveProofs.CoreSyntax.Composition.Template
 open Grammar (Rules Rule Derives Vocabulary)
 open Grammar (Closed)
-open Vive.Source.Comments (templateRows)
+open Vive.Source.Comments (templateRows templateMask)
 
 def Matched (sg cg : Rules) (path : String) (src : Array String) (i : Nat) :=
   ∀ b, Vive.Surface.Frame.StaticBlock.read path src i = .ok b → Storage b →
@@ -33,11 +33,11 @@ instance : Decidable (Trigger src hidden i) := by unfold Trigger; infer_instance
 
 def Verified (sg cg : Rules) (path text : String) :=
   let input := templateRows text
-  ∀ i ∈ List.range input.1.size, Trigger input.1 input.2 i → Matched sg cg path input.1 i
+  ∀ i ∈ List.range input.1.size, Trigger input.1 (templateMask input) i → Matched sg cg path input.1 i
 
 def verified (c : Closed sg) (cg path text) : Decidable (Verified sg cg path text) :=
   letI : DecidablePred (Matched sg cg path (templateRows text).1) := matched c cg path _
-  inferInstanceAs (Decidable (∀ i ∈ List.range (templateRows text).1.size, Trigger (templateRows text).1 (templateRows text).2 i →
+  inferInstanceAs (Decidable (∀ i ∈ List.range (templateRows text).1.size, Trigger (templateRows text).1 (templateMask (templateRows text)) i →
     Matched sg cg path (templateRows text).1 i))
 
 private theorem selected (h : Parser.Family.Pass.Step path src mask fs s e t) (pick : e.cause = .selection b) :
@@ -48,8 +48,8 @@ theorem Verified.event (ok : Verified sg cg path text) (doc : Parser.Family.Pass
     Members sg cg path src e.first b ∧ Aligned sg cg b e.rows := by
   obtain ⟨_,_,live,step⟩ := doc.event member_
   rw [←step.span.1] at live
-  have m : Parser.Family.Collection.Mask (templateRows text).2 (Comments.Masked text) := fun _ => Comments.hidden_rows
-  have t : Trigger src (templateRows text).2 e.first := (Parser.Family.Pass.route_eq m).trans (selected step pick)
+  have m : Parser.Family.Collection.Mask (templateMask (templateRows text)) (Comments.Protected text) := fun _ => Comments.template_mask
+  have t : Trigger src (templateMask (templateRows text)) e.first := (Parser.Family.Pass.route_eq m).trans (selected step pick)
   obtain ⟨read,_,_,_,emit_,_,closed⟩ := doc.copied member_ pick
   unfold Verified at ok
   dsimp only at ok

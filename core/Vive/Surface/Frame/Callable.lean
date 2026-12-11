@@ -107,8 +107,15 @@ def inputs (c : Callable) := c.frame.formals.filter (·.live)
 private def results (c : Callable) (success : Bool) : List Source.Formal :=
   match c.frame.logical with
   | some m =>
-    let named := Std.HashMap.ofList (c.frame.formals.map fun f => (f.name, f))
-    (if success then m.success else m.failure).filterMap fun name => named[name]?
+    match if success then m.success else m.failure with
+    | [] => []
+    | [name] =>
+      (c.frame.entry.findSome? fun
+        | .slot f => if f.name == name then some f else none
+        | _ => none).toList
+    | names =>
+      let named := Std.HashMap.ofList (c.frame.formals.map fun f => (f.name,f))
+      names.filterMap fun name => named[name]?
   | none =>
     let exit_ := if success then c.frame.ok else c.frame.err
     let named := Std.HashMap.ofList <| exit_.fields.map fun field =>
@@ -147,9 +154,9 @@ def editorExit (c : Callable) (inputs : List Source.Formal) (ok := true) : Sourc
     let kept := inputs.filterMap fun f => if f.live && !moved.contains f.name then some f.name else none
     ⟨false,kept ++ results⟩
 
-def specialize (c : Callable) (args : List String) : Except String Callable := do
-  unless args.length == c.typeParams.length do throw "wrong number of call type arguments"
-  let typeOf := specializeAnnotation (c.typeParams.zip args)
+def specialize (c : Callable) (args : List String)
+    (name := (c.frame.member.map (·.name)).getD "call") : Except String Callable := do
+  let typeOf := specializeAnnotation (← bindTypeArguments name c.typeParams args)
   let entry ← c.frame.entry.mapM fun
     | .slot f => do pure (Source.Field.slot {f with type := ← f.type.mapM typeOf})
     | other => pure other

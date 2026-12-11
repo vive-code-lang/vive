@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include "vive_remember.h"
 #include "vive_increment.h"
+#include "runtime.h"
 #include <assert.h>
+#include <stdlib.h>
 
 static bool refuse;
 void *snapshot_malloc(size_t n) { return refuse ? NULL : malloc(n); }

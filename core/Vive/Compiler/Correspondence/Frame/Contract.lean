@@ -2,9 +2,12 @@
 import Vive.Frontend.Header
 import Vive.Frontend.Layouts
 import Vive.Source.FrameInterface
-import Vive.Surface.Frame.Entry
+import Vive.Surface.Frame.Observations
+import Vive.Surface.Frame.Pending
 import Vive.Surface.Operations.Frame
 import Vive.Core.ByteFields
+import Vive.Core.Check.Operands
+import Vive.Compiler.Correspondence.ProviderEquality
 import Vive.Compiler.Correspondence.Slices
 
 /-! Recover a frame's lexical call targets and declared ports before

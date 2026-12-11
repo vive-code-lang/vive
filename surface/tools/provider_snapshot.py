@@ -1,4 +1,4 @@
-"""Experimental source-bound Core metadata for checked edit transactions."""
+"""Checked Core declarations and their source closure for edits and native builds."""
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -14,16 +14,25 @@ MAX_BYTES = 4 * 1024 * 1024
 
 @dataclass(frozen=True)
 class SourceClosure:
-    requested: Path
-    entry: str
-    sources: tuple
+    requests: tuple[Path, ...]
+    roots: tuple[str, ...]
+    sources: tuple[tuple[str, str], ...]
     revision: str
+
+    @property
+    def requested(self):
+        return self.requests[0]
+
+    @property
+    def entry(self):
+        return self.roots[0]
 
     def check_bytes(self):
         """Check captured files, without guessing how Core resolves imports."""
         try:
-            if str(self.requested.resolve(strict=True)) != self.entry:
-                raise OSError('provider entry changed')
+            for requested, root in zip(self.requests, self.roots, strict=True):
+                if str(requested.resolve(strict=True)) != root:
+                    raise OSError('provider entry changed')
             for name, text in self.sources:
                 path = Path(name)
                 with open_regular(path) as (stream, _):
@@ -33,6 +42,7 @@ class SourceClosure:
         except OSError as error:
             raise EditError('E_STALE', 'Core provider source changed during validation') from error
 
+
 @dataclass(frozen=True)
 class ProviderSnapshot(SourceClosure):
     interface: dict
@@ -41,18 +51,28 @@ class ProviderSnapshot(SourceClosure):
         # Re-run Core's loader too: a symlinked import can change while the old
         # target and its bytes still exist. A bytes-only check would miss that.
         if mode == 'checked':
-            current = capture(self.requested, lake=lake, engine=engine, batch=batch)
+            read = capture
         elif mode == 'sources':
-            current = capture_sources(self.requested, lake=lake, engine=engine, batch=batch)
+            read = capture_sources
         else:
             raise ValueError('provider recheck must be checked or sources')
-        if (current.revision != self.revision or current.entry != self.entry
+        current = read(*self.requests, lake=lake, engine=engine, batch=batch)
+        if (current.revision != self.revision or current.roots != self.roots
                 or current.sources != self.sources):
             raise EditError('E_STALE', 'Core provider closure changed; inspect again')
         return current
 
 
-def decode_sources(requested, envelope):
+def identify_sources(requests, roots, sources):
+    """Identify the ordered roots and texts without reopening the files."""
+    identity = dict(entry=roots[0], sources=sources)
+    if len(roots) > 1:
+        identity['roots'] = roots
+    manifest = json.dumps(identity, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
+    return SourceClosure(requests, roots, sources, revision(b'vive-core-provider-source-v1\0' + manifest))
+
+
+def decode_sources(requested, envelope, *, additional=()):
     if (not isinstance(envelope, dict) or type(envelope.get('version')) is not int
             or envelope['version'] != 1):
         raise ValueError('unsupported provider snapshot envelope')
@@ -75,27 +95,27 @@ def decode_sources(requested, envelope):
         files[name] = text
     if rows[0][0] != entry:
         raise ValueError('provider snapshot entry must be the first loaded source')
-    manifest = json.dumps(dict(entry=entry, sources=rows), ensure_ascii=False,
-                          sort_keys=True, separators=(',', ':')).encode('utf-8')
-    result = SourceClosure(Path(requested).absolute(), entry, tuple(files.items()),
-                           revision(b'vive-core-provider-source-v1\0' + manifest))
+    roots = envelope.get('roots', [entry])
+    if (not isinstance(roots, list) or roots[:1] != [entry] or
+            any(not isinstance(path, str) or path not in files for path in roots)):
+        raise ValueError('provider roots must name loaded sources starting with the entry')
+    requests = tuple(Path(p).absolute() for p in (requested, *additional))
+    result = identify_sources(requests, tuple(roots), tuple(files.items()))
     result.check_bytes()
     return result
 
 
-def decode(requested, envelope):
-    closure = decode_sources(requested, envelope)
+def decode(requested, envelope, *, additional=()):
+    closure = decode_sources(requested, envelope, additional=additional)
     return ProviderSnapshot(**vars(closure), interface=validate_interface(envelope.get('interface')))
 
 
-def capture(source, *, lake=None, engine='interpreted', batch=None):
-    requested = Path(source).absolute()
-    return decode(requested, read_projection(
-        requested, lake=lake, engine=engine, projection='snapshot', batch=batch))
+def capture(source, *additional, lake=None, engine='interpreted', batch=None):
+    envelope = read_projection(source, *additional, lake=lake, engine=engine, projection='snapshot', batch=batch)
+    return decode(source, envelope, additional=additional)
 
 
-def capture_sources(source, *, lake=None, engine='interpreted', batch=None):
+def capture_sources(source, *additional, lake=None, engine='interpreted', batch=None):
     """Identity evidence only; this result carries no checked declarations."""
-    requested = Path(source).absolute()
-    return decode_sources(requested, read_projection(
-        requested, lake=lake, engine=engine, projection='sources', batch=batch))
+    envelope = read_projection(source, *additional, lake=lake, engine=engine, projection='sources', batch=batch)
+    return decode_sources(source, envelope, additional=additional)

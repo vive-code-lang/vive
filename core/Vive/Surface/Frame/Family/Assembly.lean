@@ -20,7 +20,8 @@ def bound (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
 /-- Retain a collection name for the shared header reader. Values in
     a local literal or range still use the current row's bindings. -/
 def selectionTokens (env : Substitution.Bindings) (tokens : Array Token) (start : Nat) :=
-  if Identifier.valid tokens[start]!.text then tokens else bound env tokens start
+  if Identifier.valid tokens[start]!.text && !tokens[start+1]?.any (Family.explicitRange tokens[start]!) then tokens
+  else bound env tokens start
 
 def selectionScope (books : DeclarationFamily.BookSource) (env : Substitution.Bindings)
     (name : String) : Except String Family.Scope := do
@@ -37,9 +38,9 @@ def read (path line : String) (number : Nat) (env : Substitution.Bindings)
     (books : DeclarationFamily.BookSource) (previous : Option Bool) : Except String Directive := do
   let tokens := rowTemplate (← lexFrame path line number)
   let c : Cursor := {path,tokens,pos := 2}
-  match tokens[1]!.text with
+  match FamilyDirective.operation tokens 0 with
   | "let" =>
-    let (_,c) ← Pass.finish StaticWord.binder c
+    let (_,c) ← StaticWord.binder path tokens 0
     let (key,n,_) ← StaticWord.read books path (bound env tokens c.pos) 0
     return .binding key n
   | "if" =>
@@ -53,7 +54,7 @@ def read (path line : String) (number : Nat) (env : Substitution.Bindings)
   | "for" =>
     let (_,c) ← Pass.finish (Family.binders true <* expect "in") c
     let ts := selectionTokens env tokens c.pos
-    let scope ← selectionScope books env tokens[c.pos]!.text
+    let scope ← selectionScope books env ts[c.pos]!.text
     let (f,_) ← Pass.finish (familyHeader (some scope) <* expect "<eof>") {path,tokens := ts}
     return .rows f none
   | _ => failAt path tokens[1]!.toSite "S_SYNTAX" "expected an assembly selection or constant binding"

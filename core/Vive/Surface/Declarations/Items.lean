@@ -66,10 +66,10 @@ def itemBody (path : String) (role : ModuleRole) (pub : Bool) (start : Nat) : Pa
     let (n,v) ← framedFunction path
     return (n,v,none)
   if head.text == "implements" && role == .implementation then return ← implementation
+  if startsSum head.text next then return ← nominal parseSum
   match head.text with
   | "domain" => nominal parseDomain
   | "record" => nominal parseRecord
-  | "sum" => nominal parseSum
   | "resource" => nominal parseResource
   | _ =>
     if head.text == "core" && next == "{" then

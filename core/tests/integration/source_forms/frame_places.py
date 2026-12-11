@@ -30,6 +30,51 @@ def run_cases(path, name, work, cases=CASES):
         assert exported(x, ctypes.byref(value)) and value.value == expected, (name, x, value.value)
 
 
+def emitted_result(work):
+    source = work / 'anonymous.vive'
+    source.write_text(r"""codes Bias columns amount:f32 label:bytes
+  Half 1/2 "half"
+  NegativeZero -0.0 "\x00"
+static table Steps
+  0
+  1
+private fn next(result:word seed:word=0) -> word
+  result_ := seed
+  static for step in Steps
+    amount := Bias_amount[step]
+    result_ ^= amount.bits
+  result +% result_
+private fn borrow<T>(src:&T) -> &T = &src
+fn adjusted(val x:word) -> err:word
+  r := borrow(&x)?
+  dup value r
+  return next(value)?
+""")
+    physical = work / 'physical.vive'
+    subprocess.run([BIN/'surfaceCompiler', 'emit-core-export', source, '--entry', 'adjusted',
+                    '--output', physical], check=True)
+    bits = 0x3f000000 ^ 0x80000000
+    run_cases(physical, 'adjusted', work, [(0, bits), (2**64 - 1, bits - 1)])
+
+
+def named_exits(work):
+    path = work / 'named.vive'
+    path.write_text("""defaults word wrapping
+private fn read(x) -> value ! code
+  if !x fail 9
+  return 2 * x
+fn named seed -> out
+  if !try read(seed, value: doubled, code: reason)
+    return reason
+  read(doubled, value: result, code: reason)?
+  return result
+""")
+    run_cases(path, 'named', work, [(0, 9), (4, 16)])
+    report = subprocess.check_output([BIN/'vive', 'coverage', path, 'named'])
+    proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
+    assert proof['status'] == 'proved', proof['firstUnsupported']
+
+
 def imported_split(work):
     bridge = work/'bridge.vive'
     bridge.write_text("""import frame_places.vive
@@ -433,6 +478,8 @@ def main():
         forwarded_values(work)
         converted_calls(work)
         declared_properties(work)
+        emitted_result(work)
+        named_exits(work)
         imported_split(work)
         embedded_markers(work)
         generated_exchange(work)

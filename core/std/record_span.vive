@@ -1,6 +1,6 @@
 # A fixed-stride mutable record table borrows caller storage. The position
 # carries only checked coordinates and exists only with this exact descriptor.
-private record RecordSpanMut anchored mutbytes base:word count:word width:word
+private record RecordSpanMut anchored mutbytes base count width:word
 
 places: word
 
@@ -75,9 +75,9 @@ fn span_u32le edit data edit span val i field -> value
 # Start with the input run (5 undecided, 6 nondecreasing, 7 strictly descending).
 # On its first inversion use adjacent insertion for short tables, otherwise a heap.
 # Heap phases 1–3 build or sift. Phase 4 is complete and 0 is insertion.
-private record RecordProgress limit:word next:word root:word best:word step:word
-private record RecordOrder anchored mutbytes base:word count:word width:word progress:RecordProgress
-private record RecordCompare anchored mutbytes base:word count:word width:word progress:RecordProgress left:word right:word
+private record RecordProgress limit next root best step:word
+private record RecordOrder anchored mutbytes base count width:word progress:RecordProgress
+private record RecordCompare anchored mutbytes base count width:word progress:RecordProgress left right:word
 
 # Reverse only a strictly descending prefix. Equal rows never change order here.
 private fn reverse edit data val base width count

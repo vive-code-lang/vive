@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Resources.Sites.Source
 import Vive.C.Resources.Sites.Location
-import Vive.Core.Native.ObjectC.Unit
+import Vive.Core.Reference.Provider.History
 
 /-! Bind an eligible source drop to a complete packet from the
 active worker. Its typed receiver, callee and sole control
@@ -13,7 +13,6 @@ open C.Resources (Types)
 open C.Service (Profile)
 open C.WorkerSource (Function)
 open Reference (Slots)
-open Native.ObjectC (Check visit)
 abbrev Call := C.Resources.Sites.Call
 
 def Required (graph : Vive.Core.Checked) (q : CheckedProc) (pc : Nat) :=

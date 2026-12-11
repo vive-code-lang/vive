@@ -57,32 +57,32 @@ theorem trial_iff (edges : List Edge) (h : Bounded f.nodes) (allocated : Scoped 
   simp only [(trial_exact edges h allocated compatible).2.2, forced, joint]
 
 /-- A component may contribute to the entry contract precisely when
-    the equations fix the component to a scalar type. -/
-def scalar (env : TypeEnv) (f : Forest) (edges : List Edge) (i : Var) :=
-  ∃ ty, env.isScalar ty = true ∧ forced f edges i ty
+    the equations fix the component to a copyable value. -/
+def grounded (env : TypeEnv) (f : Forest) (edges : List Edge) (i : Var) :=
+  ∃ ty, valueAnchor env ty = true ∧ forced f edges i ty
 
 def active (env : TypeEnv) (f : Forest) (edges : List Edge) (σ : Assignment) :=
-  ∀ p ∈ edges, scalar env f edges p.1 → agrees σ p
+  ∀ p ∈ edges, grounded env f edges p.1 → agrees σ p
 
 def selected (env : TypeEnv) (f : Forest) (edges : List Edge) (σ : Assignment) :=
   Fits f.nodes σ ∧ active env f edges σ
 
 theorem joint.selected (h : joint f xs σ) : selected env f xs σ := ⟨h.1, fun e mem _ => h.2 e mem⟩
 
-theorem scalar_iff (eq : ∀ σ, joint f xs σ → σ i = σ j) :
-    scalar env f xs i ↔ scalar env f xs j :=
+theorem grounded_iff (eq : ∀ σ, joint f xs σ → σ i = σ j) :
+    grounded env f xs i ↔ grounded env f xs j :=
   ⟨fun ⟨t, kind, all⟩ => ⟨t, kind, fun σ sat => (eq σ sat).symm.trans (all σ sat)⟩,
    fun ⟨t, kind, all⟩ => ⟨t, kind, fun σ sat => (eq σ sat).trans (all σ sat)⟩⟩
 
-theorem scalar_edge (e : edge ∈ xs) : scalar env f xs edge.1 ↔ scalar env f xs edge.2 :=
-  scalar_iff fun _ m => m.2 _ e
+theorem grounded_edge (e : edge ∈ xs) : grounded env f xs edge.1 ↔ grounded env f xs edge.2 :=
+  grounded_iff fun _ m => m.2 _ e
 
 def enabled (env : TypeEnv) (trial : Forest) (e : Edge) :=
-  ∃ t, observedType trial e.1 = some t ∧ env.isScalar t = true ∧ observedType trial e.2 = some t
+  ∃ t, observedType trial e.1 = some t ∧ valueAnchor env t = true ∧ observedType trial e.2 = some t
 
 theorem enabled_iff (edges : List Edge) (h : Bounded f.nodes) (allocated : Scoped f.nodes.size edges)
     (compatible : ∃ σ, joint f edges σ) (mem : edge ∈ edges) :
-    enabled env (replacementTypes f edges) edge ↔ scalar env f edges edge.1 := by
+    enabled env (replacementTypes f edges) edge ↔ grounded env f edges edge.1 := by
   simp only [enabled, trial_iff edges h allocated compatible]
   exact ⟨fun ⟨t, left, kind, _⟩ => ⟨t, kind, left⟩,
     fun ⟨t, kind, left⟩ => ⟨t, left, kind, fun σ sat => (sat.2 _ mem).symm.trans (left σ sat)⟩⟩

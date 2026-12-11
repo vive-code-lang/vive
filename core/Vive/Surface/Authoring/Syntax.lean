@@ -14,18 +14,21 @@ def functionDecl (decl : Decl) : Option Json := Id.run do
   return some <| Json.mkObj [("name",token decl.name), ("public",toJson decl.isPublic),
     ("declaration",span decl.span), ("body",(fn.bodySpan.map span).getD Json.null)]
 
+def importsJson (m : ParsedModule) : Json :=
+  .arr <| m.imports.map fun i => Json.arr #[token i.path, token i.alias]
+
 /-- The parsed source outline is available even when type checking subsequently refuses. -/
 def outline (m : ParsedModule) : Json := Json.mkObj [
   ("module", toJson m.name.text),
-  ("imports", Json.arr <| m.imports.map fun i => Json.arr #[token i.path, token i.alias]),
+  ("imports", importsJson m),
   ("functions", Json.arr <| m.declarations.filterMap functionDecl)]
 
-/-- Parse one complete block and report whether its last lexical span is
+/-- Parse one complete value body and report whether its last lexical span is
     a line comment that would continue into a same-line suffix. -/
 def fragmentBoundary (path source : String) : Except String Bool := do
   let finish := fun last tokens => (tokens,Lexer.lineComment source false last (Lexer.byteAt source last))
   let (tokens,comment) ← Lexer.scanWith source path false finish 0 1 1 #[]
-  let p : Parse Unit := do discard block; expect "<eof>"
+  let p : Parse Unit := do discard Parser.valueBody; expect "<eof>"
   discard <| Pass.finish p {path, tokens, recordHeads := true}
   return comment
 

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import Vive.Compiler.Optimization.Scheduled.Plan
 import Vive.Compiler.Optimization.Banks.Dispatch
 
@@ -55,7 +56,7 @@ def select (p q : Checked) (name : String) (replay := false) : Option (Certifica
   guard (Banks.scheduled p && Banks.scheduled q)
   let entries := q.procs.map fun c => (c.decl.name,c.decl.args.length)
   selectWith p q name ⟨entries,false,replay⟩ (fun h => by cases h) <|> do
-    let proof ← (Interleaving.Hosted.certify (Inspect.declarations p) p name).toOption
+    let proof ← (Interleaving.Hosted.certify p.declarations p name).toOption
     selectWith p q name ⟨entries,true,replay⟩ fun _ => ⟨proof⟩
 
 end Vive.Compiler.Optimization.Scheduled

@@ -19,20 +19,6 @@ structure Signature where
   result : Var
   deriving Inhabited
 
-/-- A validated private numeric header. Its binder never enters ground Ty or
-    ordinary monomorphic signatures; each call requests its own closed instance. -/
-structure NumericTemplate where
-  path : String := ""
-  decl : Decl := default
-  binder : Token := default
-  arity : Nat := 0
-  /-- None names this call's binder; some is an already validated closed scalar. -/
-  parameterTypes : Array (Option Ty) := #[]
-  /-- None shares the numeric binder; some is the validated fixed Bool result.
-      Lexical binder identity takes precedence over the spelling Bool. -/
-  resultType : Option Ty := none
-  deriving Inhabited
-
 /-- Retarget only after this occurrence's numeric cell is known. Site alone is
     not identity: separate checked functions/clones can share authored sites. -/
 structure TemplateCall where

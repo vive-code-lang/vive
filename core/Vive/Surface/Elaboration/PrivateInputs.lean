@@ -158,22 +158,21 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
   | .boolean .. => attach (← allocate (some (.named "Bool"))) expected
   | .call n args =>
     let expectedTy ← match expected with | some v => observe v | none => pure none
-    let q ← get
-    if expectedTy.isNone && deferTag && q.tags.contains n.tagName then return ← allocate
-    let env := q.types
-    let scope : Calls.Scope := ⟨env,none,q.templates,q.signatures⟩
-    let target := (scope.select expectedTy n).val
-    if let .alternative ty i := target then
+    let {types := env,tags,templates,signatures,..} := (← get).toData
+    if expectedTy.isNone && deferTag && tags.contains n.tagName then return ← allocate
+    let scope : Calls.Scope := ⟨env,none,templates,signatures⟩
+    match (scope.select expectedTy n).val with
+    | .alternative ty i =>
       let fields := (env.alternatives ty)[i]!.2
       for arg in args, field in fields do discard <| probe arg (some (← allocate (some field)))
       return ← allocate (some ty)
-    if let .record ty := target then
+    | .record ty =>
       for a in args, (_,t) in env.fields ty do discard <| probe a (some (← allocate (some t)))
       return ← attach (← allocate (some ty)) expected
-    if let .conversion ty := target then
+    | .conversion ty =>
       for a in args do discard <| probe a
       return ← attach (← allocate (some ty)) expected
-    if let .template template := target then
+    | .template template =>
       -- Discovery follows the same independent binder/result plan as Solve.
       -- A fixed Bool context must never flow backwards into numeric actuals.
       let v ← allocate
@@ -183,14 +182,15 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
         let formal ← Calls.slot (@allocate old) v closed
         discard <| probe a (some formal) true
       return result
-    if let .procedure f := target then
+    | .procedure f =>
       for a in args, (_,v,_) in f.params do discard <| probe a (some v) true
       return ← attach f.result expected
-    if (Lanes.parse? n).isSome then
-      let v ← attach (← allocate) expected
-      for arg in args do discard <| probe arg (some v)
-      return v
-    return ← allocate
+    | .unknown =>
+      if (Lanes.parse? n).isSome then
+        let v ← attach (← allocate) expected
+        for arg in args do discard <| probe arg (some v)
+        return v
+      return ← allocate
   | .field a t =>
     let v ← probe a
     let env := (← get).types
@@ -251,7 +251,7 @@ def setLocal (t : Token) (v : Var) : Discover old Unit :=
   modify fun q => {q with locals := q.locals.insert t.text v}
 
 /-- An established destination supplies the replacement context. Only
-    a scalar replacement can determine an unknown entry contract. -/
+    a copyable replacement can determine an unknown entry contract. -/
 def replacement (name : Token) (e : Expr) : Discover old Unit := do
   let some dst := (← get).locals[name.text]? | discard (probe e)
   if let some t ← observe dst then
@@ -270,26 +270,31 @@ def fieldReplacement (name field : Token) (e : Expr) : Discover old Unit := do
 
 /-- A later use may anchor a chain of replacements with open
     destinations. Try their equalities together. Only
-    a component with a scalar anchor contributes to the real forest. -/
+    a component with a copyable value anchor contributes to the real forest. -/
 def replacementTypes (forest : Unification.Forest) (edges : List (Var × Var)) :=
   edges.foldl (fun f pair => (f.learn pair.1 pair.2).1) forest
 
 def observedType (forest : Unification.Forest) (i : Var) :=
   (Unification.cell forest.nodes (forest.find i).index).type
 
-def scalarPair (env : TypeEnv) (trial : Unification.Forest) (edge : Var × Var) : Bool :=
-  (observedType trial edge.1).any (fun t => env.isScalar t && observedType trial edge.2 == some t)
+/-- A scalar equation needs no aggregate layout lookup. For a product
+    or sum, require a copyable nominal shape before learning from it. -/
+@[inline] def valueAnchor (env : TypeEnv) (ty : Ty) :=
+  env.isScalar ty || Ownership.Signatures.inferredValue env ty
 
-def touchesScalar (env : TypeEnv) (forest : Unification.Forest) (edge : Var × Var) : Bool :=
-  (observedType forest edge.1).any env.isScalar || (observedType forest edge.2).any env.isScalar
+def valuePair (env : TypeEnv) (trial : Unification.Forest) (edge : Var × Var) : Bool :=
+  (observedType trial edge.1).any (fun t => valueAnchor env t && observedType trial edge.2 == some t)
+
+def touchesValue (env : TypeEnv) (forest : Unification.Forest) (edge : Var × Var) : Bool :=
+  (observedType forest edge.1).any (valueAnchor env) || (observedType forest edge.2).any (valueAnchor env)
 
 def settleReplacements (edges : List (Var × Var)) : Discover old Unit := do
   let q ← get
   let env := q.types
-  if edges.any (touchesScalar env q.forest) then
+  if edges.any (touchesValue env q.forest) then
     let trial := replacementTypes q.forest edges
     for edge in edges do
-      if scalarPair env trial edge then learn edge.1 edge.2
+      if valuePair env trial edge then learn edge.1 edge.2
 
 def deferredEdges (q : Data) : List (Var × Var) :=
   q.deferred.fold (fun xs _ edges => edges ++ xs) []
@@ -303,7 +308,7 @@ def watchReplacements (edges : List (Var × Var)) : Discover old Unit := do
 
 /-- Revisit a replacement under the last known destination contract.
     A tag spelling can also denote an ordinary helper. Resolve all
-    independent contexts before propagating scalar replacements. -/
+    independent contexts before propagating replacements. -/
 def finishScan (q : Snapshot old) : Snapshot old :=
   if q.deferred.isEmpty then q else
   let localEdges := q.deferred.getD q.pending.queue.current []
@@ -416,8 +421,7 @@ def discover (q : Problem) (decls : Array Decl) : Unification.Forest :=
   run decls (context q) (initial q.store.forest decls.size)
 
 @[inline] def eligible (env : TypeEnv) (slots : Std.HashSet Var) (i : Var) (t : Ty) : Bool :=
-  let copyable := (Ownership.coreType? env t).isNone && !env.hasResident t
-  (copyable && (env.isRecord t || env.isOutcome t || env.isScalar t)) ||
+  Ownership.Signatures.inferredValue env t ||
     (slots.contains i && Ownership.Signatures.inferredViewResource env t)
 
 def install (q : Problem) (slots : Std.HashSet Var) (forest : Unification.Forest) : Solve Unit := do

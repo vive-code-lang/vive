@@ -1,5 +1,6 @@
 import Vive.Core.Check
 import Vive.Frontend
+import Vive.Source.Module
 import Vive.Core.Run
 import Vive.Core.Reference.FrameOccupancy.Certificate
 import Vive.Core.Reference.FrameOccupancy.Composition

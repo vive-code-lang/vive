@@ -73,7 +73,7 @@ def Certificate.budget (a : Certificate c model profile how) := maximum a.launch
 def certify (c : Product p trusted opts) (model : Backend := backend c.unit) (profile : Profile := {}) (how : Starts := true) : Result (Certificate c model profile how) := do
   let w ← Wrapper.read c.unit c.workers model.observe
   let profiles := samples c.graph model.defs w.body model.observe profile how
-  let ok ← Reference.Ownership.Arena.each (P := fun x => Covered x.2) each profiles.values
+  let ok ← Certification.all (P := fun x => Covered x.2) each profiles.values
   return ⟨w,profiles.values,fun cfg => by
     obtain ⟨x,mem,seen⟩ := profiles.complete cfg
     obtain ⟨answer,k,h⟩ := ok.down x mem

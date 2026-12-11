@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Imports
-import Vive.Compiler.Package.Refinements
+import Vive.Compiler.Package.WordContract
 import Vive.Compiler.Opt.ProbeABI
 
 namespace Vive.Compiler.Package
@@ -22,7 +22,7 @@ def entryRanges (clients : List (String × Json)) (rules : List CallContract) : 
     supplies the entry ranges before the worker is invoked. -/
 def runReference (p : Checked) (root : String) (inputs : List String) (ranges : List WordContract)
     (fuel := 100000) : Result Lean.Json := do
-  let abi ← Opt.ProbeABI.prepare p {root,inputs}
+  let abi ← Opt.ProbeABI.prepare p root inputs
   let words := abi.arguments.toArray.map (·.word?)
   if ranges.any (!·.accepts words) then return abi.refused
   abi.reference p root fuel

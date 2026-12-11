@@ -253,7 +253,7 @@ private theorem ite_bind {cond : Prop} (p q : Parse α) (f : α → Parse β) [D
     ((if cond then p else q) >>= f) = (if cond then p >>= f else q >>= f) := by
   split <;> rfl
 
-def headWords := [".", "..", "if", "!", "-", "~", "match", "await", "spawn", "true", "false", "("]
+def headWords := ["[", ".", "..", "if", "!", "-", "~", "match", "await", "spawn", "true", "false", "("]
 
 private theorem implementation {word : String} (name : word ∉ headWords) (digit : tok.text.front.isDigit = false)
     (plain : (mode && tok.text.startsWith "\"") = false) :

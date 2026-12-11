@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallEffects.Permissions.Proof
 import ViveProofs.Packages.Loaded
 import ViveProofs.Packages.Selection
 import ViveProofs.Packages.BankWrites.Sharing
@@ -60,15 +61,14 @@ theorem described {get : DescribeMember} (ran : describeMember p deps names = .o
   obtain ⟨_,writes,more⟩ := Result.bind_ok more
   obtain ⟨_,computed,more⟩ := Result.bind_ok more
   obtain ⟨_,cleanup,more⟩ := Result.bind_ok more
-  obtain ⟨faulty,faults,more⟩ := Result.bind_ok more
-  obtain ⟨unsafe_,safety,more⟩ := Result.bind_ok more
-  obtain ⟨isolated,isolation,done⟩ := Result.bind_ok more
+  obtain ⟨policies,permitted,done⟩ := Result.bind_ok more
+  obtain ⟨faults,safety,isolation⟩ := Checked.callPolicies_ok permitted
   cases done
   refine ⟨g,selected,fun source q without needs => ⟨rfl,rfl,?_,rfl,rfl,rfl,⟨_,cleanup,rfl⟩,rfl,rfl,rfl⟩⟩
   exact ⟨rfl,Grants.ordered _,fun k => (Grants.ordered_mem _).trans (Grants.originGrants_iff computed),Environment.environment_iff _ _ _,
     fun _ => BankWrites.required_iff writes,Environment.environment_iff _ _ _,Environment.environment_iff _ _ _,
-    Environment.environment_iff _ _ _,rfl,rfl,⟨faulty,faults,rfl⟩,
-    ⟨unsafe_,safety,rfl⟩,⟨isolated,isolation,rfl⟩⟩
+    Environment.environment_iff _ _ _,rfl,rfl,⟨policies.faults,faults,rfl⟩,
+    ⟨policies.workers,safety,rfl⟩,⟨policies.isolation,isolation,rfl⟩⟩
 
 def FromRow (s : Snapshot) (g : Checked) (deps : Units) (hidden : Std.HashSet String) (row : Admission.Row) (m : Member) :=
   let source := row.member

@@ -219,4 +219,7 @@ private theorem map_state (xs : List α) (visit : α → StateM σ β) (init : �
     rw [map_state,map_state]
     rfl
 
+-- Generate the instruction equations once for all proofs that use them.
+attribute [local simp] Operation.traverse ScalarOp.traverse
+
 end Vive.Core

@@ -1,8 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Difference.Plan
-import Vive.Core.Optimize.Inputs
-import Vive.Core.Optimize.CallSummary
-import Std.Data.TreeMap.Basic
+import Vive.Core.Optimize.CallIndex
 
 namespace Vive.Core.ReturnBounds
 
@@ -136,13 +134,6 @@ def infer (p : CheckedProc) (calls : Calls) (inputs : InputPlan) : Option Summar
   let refusal := proof.returned false pairs
   guard (!success.isEmpty || !refusal.isEmpty)
   return ⟨p.decl.name,success,refusal⟩
-
-/-- Each component sees only earlier workers. A persistent index keeps
-    these lazy views without copying the entire prefix at each insertion. -/
-abbrev Index := Std.TreeMap String (Thunk (Option Summary))
-
-def Index.lookup (rows : Index) (name : String) (ok : Bool) : Row :=
-  (rows[name]?.bind (·.get)).elim [] (·.atExit ok)
 
 def Index.add (imports : CheckedProc → Option Summary) (inputs : InputPlan)
     (deps known : Index) (p : CheckedProc) : Index :=

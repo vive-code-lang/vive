@@ -3,7 +3,7 @@ import ViveProofs.Scheduling.Admission.Dynamic.Source
 import ViveProofs.Scheduling.Admission.Dynamic.Monitor
 import ViveProofs.Scheduling.Admission.Dynamic.Paths
 import ViveProofs.Scheduling.Admission.Dynamic.Return
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 import ViveProofs.Expressions.Progress.Inputs
 
 namespace ViveProofs.Scheduling.Admission.Dynamic
@@ -21,11 +21,11 @@ variable {p : Checked} {d : Hosted.Driver σ}
     each dynamically reachable worker and its operands. -/
 structure Workers (src : Vive.Compiler.Correspondence.Lexical.Borrowed.Program) (p : Checked)
     (name target : String) (nominal := false) extends Sequential src p name target nominal where
-  parallel : Interference.Certificate (Vive.Compiler.Inspect.declarations p) p target
+  parallel : Interference.Certificate p.declarations p target
   replayable : Serial.replayable p
 
 def workers (s : Sequential src p name target nominal) : Result (Workers src p name target nominal) := do
-  let parallel ← Interference.certify (Vive.Compiler.Inspect.declarations p) p target
+  let parallel ← Interference.certify p.declarations p target
   if replay : Serial.replayable p then return ⟨s,parallel,replay⟩
   throw "missing a dispatch for serial reconstruction"
 

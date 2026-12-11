@@ -69,30 +69,26 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
     (prepared : Option Checked := none) (summaries := true) : Result DescribeMember := do
   let graph ← publicationGraph p prepared
   let byName := graph.proceduresByName
-  let ctx := ScalarInputs.Forwarding.indexed graph (Thunk.pure byName)
   let inputs := InputPlan.analyze graph
   let known := Std.HashMap.ofList <| (dependencies.flatMap (·.members)).filterMap fun m => m.effects.map (m.signature.name,·)
   let effects := EffectPlan.build graph inputs {lookup := fun n k => (known[n]?).getD (CallSummary.unknown k)}
-  let env := environment graph
-  let bankWrites ← BankEffects.byteBankWrites graph byName (fun n => (env.getD n 0).testBit 0)
-  let origins ← originGrants graph
+  let flags := environment graph
+  let banked := fun n => (flags.getD n 0).testBit 0
+  let bankWrites ← BankEffects.byteBankWrites graph byName banked
+  let grants ← originGrants graph
   let cleanup ← cleanupCalls p
-  let faulty ← graph.callRestrictions [] .noFault
-  let unsafeWorkers := (← graph.callRestrictions [] .concurrent).blocked
-  let isolation ← graph.callRestrictions [] .isolated
-  let guarded := names.filter fun n => isolation.blocked.contains n && !unsafeWorkers.contains n
-  let effectsByResource := Core.Effects.published ⟨graph,byName,isolation⟩ guarded
-  return fun source q withoutRefusal requirements => Id.run do
+  let policies ← graph.callPolicies []
+  let guarded := names.filter fun n => policies.isolation.blocked.contains n && !policies.workers.blocked.contains n
+  let effectsByResource := Core.Effects.published ⟨graph,byName,policies.isolation⟩ guarded
+  let abis : WorkerABIs graph := {byName, inputs, flags, grants, policies, banked, bankWrites}
+  return fun source q withoutRefusal requirements =>
     let n := source.name
     let signature := {Admission.header source with location := source.location}
-    let bits := env.getD n 0
-    let retained := inputs.getD n []
-    let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]! retained ctx,faulty.blocked.contains n,
-      bits.testBit 0,bankWrites.getD n [],bits.testBit 1,bits.testBit 4,bits.testBit 2,
-      !unsafeWorkers.contains n,!isolation.blocked.contains n,effectsByResource[n]?,orderedGrants (origins.getD n [])⟩
-    return {signature,withoutRefusal,body := some (Body.pack q),abi,
-            effects := if summaries then some (effects.published n abi.symbol) else none,
-            retained,requirements,calls := calls q ++ cleanup.getD n [],mayFault := abi.mayFault,workerSafe := abi.workerSafe}
+    let abi := abis.entry n (workerSymbol p.records q ⟨n,[]⟩) effectsByResource[n]?
+    { signature, withoutRefusal, body := some (Body.pack q), abi, requirements
+      calls := calls q ++ cleanup.getD n []
+      effects := if summaries then some (effects.published n abi.symbol) else none
+      retained := abi.retained, mayFault := abi.mayFault, workerSafe := abi.workerSafe }
 
 def admissionProgram (program : Program) (origins : Std.HashMap String String)
     (edits : Std.HashMap String (List Nat)) :=

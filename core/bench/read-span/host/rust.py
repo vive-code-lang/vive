@@ -14,26 +14,11 @@ with TemporaryDirectory() as tmp:
     for entry in ("gather", "mixed_fields", "redirected", "recovered_prefix", "before_short", "guarded_fields", "side_entry", "byte_prefix", "search_then_test", "paired_stride"):
         sources[entry] = HERE / "calls.vive"
     sources["byte_rows_relation"] = CORE / "std/strided_disjoint.vive"
-    for entry, source in sources.items():
-        with (run / f"{entry}.rs").open("w") as stream:
-            subprocess.run([CORE / "tools/rust_host.py", "export", source, entry],
-                           stdout=stream, check=True, cwd=CORE)
+    rust = CORE / "tools/rust_host.py"
+    entries = [arg for name, source in sources.items() for arg in (source, name, run / f"{name}.rs")]
+    subprocess.run([rust, "export-many", "--lib-dir", run, *entries], cwd=CORE, check=True)
     main = run / "main.rs"
-    main.write_text('''mod read_at;
-mod recover;
-mod partial_words;
-mod observe;
-mod gather;
-mod mixed_fields;
-mod redirected;
-mod recovered_prefix;
-mod before_short;
-mod guarded_fields;
-mod side_entry;
-mod byte_prefix;
-mod search_then_test;
-mod paired_stride;
-mod byte_rows_relation;
+    main.write_text("\n".join(f"mod {name};" for name in sources) + '''
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("short-loop") {
         println!("entered");
@@ -112,7 +97,7 @@ fn main() {
     assert_eq!(mixed_fields::evaluate(&bytes, 1), Some(0xcdef11));
 }
 ''')
-    subprocess.run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-O", main, "-o", run / "test"], check=True)
+    subprocess.run([rust, "rustc", "-L", run, "--edition=2021", "-O", main, "-o", run / "test"], check=True)
     subprocess.run([run / "test"], check=True)
     with subprocess.Popen([run / "test", "short-loop"], stdout=subprocess.PIPE, text=True) as child:
         assert child.stdout.readline() == "entered\n"
