@@ -156,7 +156,9 @@ A standalone scalar export has three names. `--entry sum_to` selects the Surface
 
 For an `f32` or `f64` procedure slot, the C status interface and
 borrowing Rust binding carry unsigned 32-bit or 64-bit IEEE encodings.
-`run` publishes the same bits for each floating result.
+`run` publishes the same bits for each floating result, even when
+the procedure is named `main`. A [service main](../core/spec/SPEC.md#reference-execution-options)
+starts without live inputs and reports physical rows.
 [Floating calls](../core/design/ieee/README.md#call-a-floating-procedure)
 
 With a Core provider, choose an export name outside its public procedures.

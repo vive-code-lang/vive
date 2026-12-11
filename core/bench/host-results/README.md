@@ -59,6 +59,11 @@ In the reference interpreter, `runHostObserved` exposes the results as
 `RunReport.outputs`, a list of name/value pairs. The list is empty after
 refusal or fault. `RunReport.word` extracts a single result. From the
 checkout root, try the [positional CLI](../../spec/SPEC.md#vc-013).
+It also accepts `main` with live inputs. For example, save
+`fn main(src:bytes): word = src.len` in `count.vive` and run
+`./vive run count.vive main hex:aa55` to get `"result":2`.
+A [service entry](../../spec/SPEC.md#reference-execution-options)
+reports physical `rows`.
 
 <!-- vive:run -->
 ```sh

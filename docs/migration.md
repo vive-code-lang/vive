@@ -425,6 +425,8 @@ and the [numeric control](numeric-control.md) for build options.
 
 `./vive run FILE NAME` accepts `hex:0123` for a byte view and `span:10,20`
 for a read-only word span. Pass live inputs in declaration order.
+You can use `main` as the name of a procedure with borrowed inputs
+or a floating result. A closed service `main` still reports `rows`.
 For Boolean inputs use `true` or `false`. Boolean procedure results
 are 1 or 0, just as in C. One result keeps its scalar format. Zero or several results form an
 array. On refusal `result` is null. Earlier byte edits are still visible
