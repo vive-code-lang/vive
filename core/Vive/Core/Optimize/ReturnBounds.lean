@@ -89,15 +89,12 @@ def emptyViews (p : CheckedProc) : GapPlan.Model :=
   let paired := p.code.foldl (init := ({} : Std.HashSet Nat)) fun seen ins =>
     if let .step (.cmp _ (.reg i) (.reg j)) .. := ins then (seen.insert i).insert j else seen
   let args := p.decl.args.length
-  ⟨(fun i => if i < args && !paired.contains i then UInt64.size else 0),0⟩
+  ⟨(fun i => if i < args && !paired.contains i then UInt64.size else 0),fun _ => 0⟩
 
 /-- Alternatively, set argument indices and observed lengths equal to
     the extent. No positive gap fits in either model. -/
 def equalIndices (p : CheckedProc) : GapPlan.Model :=
-  let lengths := p.code.foldl (init := ({} : Std.HashSet Nat)) fun seen ins =>
-    if let .step (.len n _) .. := ins then seen.insert n else seen
-  let args := p.decl.args.length
-  ⟨(fun i => if i < args || lengths.contains i then UInt64.size else 0),UInt64.size⟩
+  GapPlan.Model.withLength p UInt64.size
 
 /-- A local promise must hold at every return of one kind. A model
     reaching even one such site therefore rules out that kind. -/

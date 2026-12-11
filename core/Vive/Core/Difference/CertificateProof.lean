@@ -153,18 +153,45 @@ private theorem Model.edge (m : Model) (b : Slice) (valid : Valid m.value f)
   rw [EdgeTransfer.apply_eq]
   exact rename_sound (transfer_sound rfl rfl valid (fun _ _ => rfl) act) (m.renamed t)
 
-/-- Every positive or zero-width gap proved at a model-reachable site
-    also holds for that fixed valuation. -/
+/-- A certified gap holds in every fixed valuation that reaches the site. -/
 theorem Plan.gap_in_model (plan : Plan p) (m : Model) (reached : (m.reached p)[pc]? = some true)
-    (hit : plan.proveGap pc (.extent view) (.word i) width = true) :
-    m.word i + width ≤ m.extent := by
+    (hit : plan.proveGap pc high low width = true) :
+    m.value low + width ≤ m.value high := by
   obtain ⟨cert,_,_,bound⟩ := plan.certifiedBound hit
   obtain ⟨f,atPC,valid⟩ := Analysis.closedBy_facts_at_visit
     (meaning := fun _ f _ => Valid m.value f) cert.closed (by constructor <;> simp)
     (fun eq v => covered_valid rfl v eq)
     (fun h e => m.edge cert.basis h e) (m.visit reached)
   have fit := bound rfl atPC valid
-  simp only [atNames,Model.value_key] at fit
-  exact fit
+  have names (v : Analysis.Difference.Value) :
+      m.value (atNames (cert.basis.atPC pc) v) = m.value v := by
+    cases v <;> first | rfl | exact m.value_key
+  rwa [names,names] at fit
+
+private theorem Model.keeps (m : Model) {plan : Plan p} {uses : Array Demand} {u : Demand}
+    (member : u ∈ uses) (width : u.width ≤ k) (hit : plan.proveGap u.pc u.high u.low k) :
+    u ∈ m.remaining p uses := by
+  unfold remaining
+  dsimp only
+  split
+  · exact member
+  · apply Array.mem_filter.mpr
+    refine ⟨member,?_⟩
+    by_cases reached : (m.reached p)[u.pc]? = some true
+    · have := plan.gap_in_model m reached hit
+      simp [reached]; omega
+    · simp [reached]
+
+/-- A refutation also covers wider requests for the same pair at the same site. -/
+theorem Model.rulesOut_width (skip : Model.rulesOut p models uses) (member : u ∈ uses)
+    (width : u.width ≤ k) (plan : Plan p) :
+    plan.proveGap u.pc u.high u.low k = false := by
+  apply Bool.eq_false_iff.mpr
+  intro hit
+  have kept : u ∈ models.foldl (fun pending m => m.remaining p pending) uses :=
+    Analysis.Difference.fold_preserves (P := fun pending : Array Demand => u ∈ pending)
+      models member (fun m _ _ found => m.keeps found width hit)
+  simp [Model.rulesOut,Array.isEmpty_iff] at skip
+  simp [skip] at kept
 
 end Vive.Core.GapPlan

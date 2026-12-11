@@ -69,18 +69,18 @@ theorem noLocalBounds_empty (skip : noLocalBounds p (exits p true) (exits p fals
         · simp [Fact.atExit,getElem?_neg p.decl.args f.index inside] at live
       have miss : ¬(exits p ok).all (fun pc => (⟨plan,none⟩ : Proofs p calls inputs).atPC pc {f with width := 1}) := by
         intro found
-        have impossible (m : GapPlan.Model) (reached : reaches (exits p ok) m) (large : m.extent ≤ m.word f.index) :
+        have impossible (m : GapPlan.Model) (reached : reaches (exits p ok) m) (large : m.extent f.view ≤ m.word f.index) :
             False := by
           obtain ⟨pc,member,at_⟩ := List.any_eq_true.mp reached
           have hit := List.all_eq_true.mp found pc member
           simp only [Proofs.atPC,Option.any_none,Bool.or_false,Fact.demand,GapPlan.Plan.proves,GapPlan.Demand.indexed] at hit
-          have := plan.gap_in_model m (beq_iff_eq.mp at_) hit
+          have fit : m.word f.index + 1 ≤ m.extent f.view := plan.gap_in_model m (beq_iff_eq.mp at_) hit
           omega
         rcases Bool.or_eq_true_iff.mp excluded with empty | equal
         · rcases Bool.or_eq_true_iff.mp empty with no | reached
           · contradiction
           · exact impossible (emptyViews p) reached (Nat.zero_le _)
-        · exact impossible (equalIndices p) equal (by simp [equalIndices,arg])
+        · exact impossible (equalIndices p) equal (by simp [equalIndices,GapPlan.Model.withLength,arg])
       simp [guard,live,miss]
     · simp [guard,live]
 
