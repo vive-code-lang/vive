@@ -169,12 +169,15 @@ private def track (s : Site) (ty : Ty) (home : String) : Emit Unit := do
   mark s ready
   modify fun b => {b with ownerFailure := some cleanup, ownerParent := (home,parent)::b.ownerParent}
 
+private def bindOwner (n : Token) (ty : Ty) (home : String) : Emit Unit := do
+  bind n {name := home, kind := .place, type := some ty}
+  track n.toSite ty home
+
 private def bindField (n : Token) (ty : Ty) (vs : Array String) : Emit Unit := do
   let env := (← read).types
   if n.text == "_" then guardPayload n.toSite ty vs; return
   if (coreType? env ty).isSome then
-    bind n {name := vs[0]!, kind := .place, type := some ty}
-    track n.toSite ty vs[0]!
+    bindOwner n ty vs[0]!
   else
     guardPayload n.toSite ty vs
     let v := Value.ofOperands vs (kindOf env ty)
@@ -596,7 +599,7 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
     let (_,wins,yes) := arms[0]!
     mark e.site yes
     let owner := wins[0]!.2
-    bindField n good owner
+    bindOwner n good owner[0]!
     modify fun b => {b with ownerScopes := b.ownerScopes.push (owner[0]!,good,policy.text == "replace")}
     return some true
   | .bind n _ e =>
@@ -604,7 +607,7 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
     if (coreType? c.types ty).isSome then
       let source ← eval e
       if let .name _ := e then removeDuty source.operand
-      bindField n ty #[source.operand]
+      bindOwner n ty source.operand
       return some true
   | .unpack t names e =>
     let some ty ← typeOf? e | return none
