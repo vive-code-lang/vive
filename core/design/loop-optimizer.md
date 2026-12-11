@@ -427,7 +427,10 @@ with [predicates and overflow tests](../Vive/Core/SSA/WordFacts/Context.lean)
 from the checked SSA graph. Queries use the graph's shared parameter
 index when they reach a join. The entry block has an unconditional
 incoming path, so a query there cannot assume a comparison on a
-backedge and needs no guard index.
+backedge and needs no guard index. Other blocks inherit a predicate
+only from a single comparison edge. A failed window preflight and
+a refusal by the callee reach the same target. Either rules out a
+unique comparison there.
 
 An unsigned sum is checked against an operand, and a product is checked for a zero high half. A successful integer cast to `word` preserves the source type’s upper bound. For example, the product of two `i32` values successfully cast to `word` has a zero high half. If a cast refuses, the destination keeps its earlier value. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
 

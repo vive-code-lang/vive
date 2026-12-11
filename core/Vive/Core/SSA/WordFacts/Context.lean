@@ -21,12 +21,16 @@ private def incomingGuards (p : CheckedProc) : Array (Option Edge) := Id.run do
   let mut edges := Array.replicate p.code.size none
   if !seen.isEmpty then seen := seen.set! 0 true
   for h : pc in [:p.code.size] do
-    for (dst,exit) in SSA.successors p.code[pc] do
+    let ins := p.code[pc]
+    -- A window preflight reaches the ordinary refusal target of a call,
+    -- which already rules out a unique comparison at that block.
+    for dst in ins.successors do
       if p.graph.heads[dst]! != dst then continue
       if seen[dst]! then edges := edges.set! dst none
       else
         seen := seen.set! dst true
-        if p.code[pc] matches .step (.cmp ..) .. then edges := edges.set! dst (some (.from pc exit))
+        if let .step (.cmp ..) yes _ := ins then
+          edges := edges.set! dst (some (.from pc (if dst == yes then .success else .refusal)))
   return edges
 
 private def hasBackwardEdge (p : CheckedProc) : Bool := Id.run do
