@@ -203,11 +203,11 @@ measures this on initialized storage and on the reserved tail.
 
 ## Follow one record through both exits
 
-After [building Core](../README.md#try-it), run the [sensor example](../examples/owned-records.vive) from `core/`.
+After [building Core](../README.md#try-it), run the [sensor example](../examples/owned-records.vive) from the repository root.
 
 ```sh
-.lake/build/bin/vive run examples/owned-records.vive
-.lake/build/bin/vive run examples/owned-records.vive --deny-allocation 1
+./vive run core/examples/owned-records.vive
+./vive run core/examples/owned-records.vive --deny-allocation 1
 ```
 
 The first command prints `{"status":"ok","result":42}`. The program packs a sensor ID of `7` and an allocation holding `35` into a `Reading`. It pushes the record, pops it, unpacks the fields and adds the sample to the ID. Pushing and popping move the sample allocation with the record.

@@ -113,11 +113,11 @@ the same suffix before recycling their IDs.
 
 ## Run two traversals
 
-After [building Core](../README.md#try-it), run these commands from `core/`. The first argument to `list_iterate_run` is the number of two-word payloads. The second chooses the traversal.
+After [building Core](../README.md#try-it), run these commands from the repository root. The first argument to `list_iterate_run` is the number of two-word payloads. The second chooses the traversal.
 
 ```sh
-.lake/build/bin/vive run bench/linked-list/list_iterate.vive list_iterate_run 2 1
-.lake/build/bin/vive run bench/linked-list/list_iterate.vive list_iterate_run 2 4
+./vive run core/bench/linked-list/list_iterate.vive list_iterate_run 2 1
+./vive run core/bench/linked-list/list_iterate.vive list_iterate_run 2 4
 ```
 
 Both print `{"status":"ok","result":9147048702}`. Mode `1` borrows each payload from the front, reads it and drops the reference. The list still owns both payloads when the walk ends. Mode `4` moves the list into an iterator, takes a payload from the front and then one from the back, and drops each after reading it. With two elements the two walks observe the same payloads in the same order and fold the same remaining counts into their result. In the [client](../bench/linked-list/list_iterate.vive), compare `read_pass` with `consume`.
