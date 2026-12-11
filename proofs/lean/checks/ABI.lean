@@ -77,6 +77,20 @@ private def loopCarried : IO Unit := do
       if (Vive.Compiler.ValueABI.Results.postflight c.graph pre).isOk then
         throw (IO.userError "accepted a malformed loop-carried variant")
 
+private def orderedDifference : IO Unit := do
+  let text := "module bounds; pub diff(x y:u8) -> u8 { if x <= y { return 0; } return x - y; }"
+  let front ← IO.ofExcept (Vive.Compiler.Correspondence.Lexical.resolveText text)
+  let body ← IO.ofExcept (Routes.origin {toFrontend := front} {name := "diff"})
+  let src ← IO.ofExcept (Routes.certify body .inline)
+  discard <| IO.ofExcept (src.results.mapError (·.explain))
+  let c := src.result
+  let reversed := c.proc.code.map fun ins => match ins with
+    | .step (.bin .sub dst x y) ok err => .step (.bin .sub dst y x) ok err
+    | _ => ins
+  let pre ← IO.ofExcept ((Vive.Compiler.ValueABI.preflight c.layout (c.proc.withCode reversed)).mapError (·.explain))
+  if (Vive.Compiler.ValueABI.Results.postflight c.graph pre).isOk then
+    throw (IO.userError "accepted y - x on the x > y branch")
+
 private def packageChecks : IO Unit := do
   let identity := "packets@1"
   let request : Vive.Compiler.Package.SourceRequest := {
@@ -118,6 +132,7 @@ private def packageChecks : IO Unit := do
 run_cmd
   direct
   loopCarried
+  orderedDifference
   packageChecks
   IO.println s!"Checked direct and packaged C value adapters for {entries.length} logical declarations."
 
