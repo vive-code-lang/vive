@@ -27,9 +27,9 @@ def add (edges : List Edge) (caller callee : String) (params : List String) (arg
 abbrev IDs := Std.HashMap Vertex Nat
 abbrev Network := Vive.ControlFlow.Forest.Graph
 
-def intern (ids : IDs) (v : Vertex) := if ids.contains v then ids else ids.insert v ids.size
+def intern (ids : IDs) (v : Vertex) := ids.insertIfNew v ids.size
 def endpoints (ids : IDs) (e : Edge) := intern (intern ids e.src) e.dst
-def index (es : List Edge) := es.foldl endpoints {}
+def index (es : List Edge) := es.foldl endpoints (Std.HashMap.emptyWithCapacity es.length)
 
 def connect (ids : IDs) (graph : Network) (e : Edge) := graph.modify ids[e.src]! (ids[e.dst]! :: ·)
 def graph (ids : IDs) (es : List Edge) := es.foldl (connect ids) (Array.replicate ids.size [])
