@@ -238,7 +238,7 @@ private def directCall (path : String) (tokens : Array Token) : Except String (T
     let e ← Surface.expression
     expect "<eof>"
     return e
-  let (expression,_) ← Pass.finish parse {path,tokens,logicalFrame := true}
+  let (expression,_) ← Pass.finish parse {path,tokens := Frame.Logical.markedInputs tokens,logicalFrame := true}
   let expression := match expression with | .propagate _ e => e | e => e
   let .call target args := expression |
     failAt path tokens[0]!.toSite "S_UNSUPPORTED" "expected a direct private helper call statement"

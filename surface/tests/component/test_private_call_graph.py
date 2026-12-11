@@ -25,10 +25,10 @@ class PrivateCallGraph(unittest.TestCase):
     def test_flow_typed_results_keep_their_own_types(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'helpers.vive'
-            path.write_text("""private fn nonzero(n)
-  guard n != 0
-private fn identity(x:word) -> result:vacant
-  nonzero(x)?
+            path.write_text("""private fn within(n limit)
+  guard n <= limit
+private fn identity(x cap:word) -> result:vacant
+  within(x cap)?
   return x
 private fn independent(x:word) -> value:vacant
   return x +% 1

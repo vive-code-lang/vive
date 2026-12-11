@@ -349,7 +349,8 @@ procedure. After <code>signature edit: saved:word</code>, a private header
 <code>remember(value, saved)</code> declares an edited word for <code>saved</code>. A physical
 caller can determine the missing type of <code>value</code> (VC-004, VC-012).</p>
 <p>The private-call extension accepts a separate body containing bare direct
-parenthesized call statements, optionally followed by <code>?</code>. Each actual MUST be a
+parenthesized call statements, optionally followed by <code>?</code>. A call such as
+<code>within(x cap)?</code> can separate plain formal names with spaces. Each actual MUST be a
 direct authored formal place; the existing <code>edit</code>, <code>move</code> and <code>&amp;</code> spellings may
 mark it, but ordinary call binding still checks the authored mode. It does not
 admit arbitrary expression calls, assignments of call results, <code>invoke</code>, nested
