@@ -3936,6 +3936,11 @@ must be copyable. An enclosing type or a typed arm can determine its
 type. For example, in `n + (if flag then 1 else 2)` both literals have
 the type of `n`.
 
+A [raw byte or word read](#s-library-018) needs a known numeric domain
+when its arm is checked. A declared return type, an annotated binding
+or a typed arm can supply it. Arithmetic unifies its operands later.
+For `n:Count`, write `n + (if ready then Count(input[i]) else 0)`.
+
 #### Binding a value and updating a place
 
 In a value function, `name := expression;` evaluates the initializer
