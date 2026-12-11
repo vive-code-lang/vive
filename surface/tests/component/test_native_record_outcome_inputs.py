@@ -30,6 +30,8 @@ class NativeRecordOutcomeInputs(unittest.TestCase):
         self.assertEqual(run('combine', ok, 2, extra), dict(status='ok', value=mixed))
         err = dict(tag='Err', payload=[0])
         self.assertEqual(run('result_echo', err), dict(status='ok', value=err))
+        with self.assertRaisesRegex(Diagnostic, r'\.ready'):
+            run('result_echo', dict(tag='Ok', payload=[dict(item, ready=1)]))
         item['value'] = -1
         self.assertEqual(run('unused_result', ok), dict(status='trap'))
 
