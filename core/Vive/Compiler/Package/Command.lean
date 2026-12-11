@@ -38,7 +38,7 @@ structure DataRequest where
 private def read [FromJson α] (file : String) : IO α := do
   IO.ofExcept (fromJson? (← JsonInput.readFile file))
 
-private def decodeImage (json : Json) : IO Unit :=
+private def decodeImage [FromJson α] (json : Json) : IO α :=
   match fromJson? json with
   | .ok image => pure image
   | .error cause =>
@@ -250,7 +250,7 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       inspectReplacements request.toSourceRequest deps edits request.allowLocalRenaming request.explain
     | "contract" => do
       let j ← JsonInput.readFile input
-      let image ← decodeImage (← IO.ofExcept (j.getObjVal? "image"))
+      let image : Unit ← decodeImage (← IO.ofExcept (j.getObjVal? "image"))
       let logical ← IO.ofExcept (j.getObjVal? "logical")
       let entry ← IO.ofExcept (j.getObjValAs? (Option String) "entry")
       IO.ofExcept (Promises.describe image logical (entry.map (fun n => [n])))
@@ -261,7 +261,7 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let prepared ← IO.ofExcept (Surface.Package.prepare ⟨scope,#[],#[],#[],{}⟩ none)
       pure (toJson (editPositions prepared).toList)
     | "signature" => do
-      let r : SignatureRequest ← read input
+      let r : SignatureRequest ← decodeImage (← JsonInput.readFile input)
       IO.ofExcept r.report
     | "refresh" => do
       let paths : List String ← read input
