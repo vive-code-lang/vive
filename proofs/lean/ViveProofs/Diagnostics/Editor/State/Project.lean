@@ -10,8 +10,11 @@ open Vive.Core
 namespace State
 open Vive.Editor
 
+private theorem rebound (idx : Index) (bs : Array Binding) : anchors {idx with locals := bs} = anchors idx := rfl
+
 @[simp] theorem qualified_anchors (idx : Index) : anchors (Project.qualified idx ctx syms) = anchors idx := by
   unfold Project.qualified; index_loops
+  rw [rebound]
   apply fixed anchors
   rintro ⟨alias,key⟩ i
   simp only [Id.run]

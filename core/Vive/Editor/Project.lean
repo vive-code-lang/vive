@@ -18,10 +18,15 @@ structure PackageInput where
   archive : Option Json
   deriving Lean.FromJson
 
+/-- One public module header, with import sites for each source file. -/
+structure ModuleSource where
+  symbol : Symbol
+  imports : Std.HashMap String (Array Surface.ImportDecl) := {}
+
 /-- Module origins and physical linker names are different key spaces. -/
 structure SymbolCatalog where
   symbols : Symbols := {}
-  moduleNames : Symbols := {}
+  origins : Std.HashMap String ModuleSource := {}
 
 structure PackageImage extends SymbolCatalog where
   unit : Compiler.Package.Unit
@@ -89,6 +94,20 @@ def procedureSymbol (ids : PrivateNames) (doc : Document) (d : Source.Declaratio
   let ts ← doc.findProcedure name d.header.number d.header.column
   return (key,doc.frameSymbol name ts (Surface.Driver.frameSignatureInfo {} n c))
 
+private def moduleSources (r : SourceRequest) (docs : Std.HashMap String Document)
+    (units : Array (String × Surface.ParsedModule)) : Std.HashMap String ModuleSource := Id.run do
+  let parsed := Std.HashMap.ofList units.toList
+  let mut origins := {}
+  for spec in r.logicalModules.getD [] do
+    let key := label r spec.name
+    for file in spec.interface.toList ++ spec.surface.getD [] do
+      let some doc := docs[documentKey r file]? | continue
+      let header := (parsed[file]?).map fun p => (p.name,p.imports)
+      let some (name,imports) := header <|> doc.frameHeader? | continue
+      let src : ModuleSource := origins.getD key {symbol := {doc.moduleSymbol name with target := key}}
+      origins := origins.insert key {src with imports := src.imports.insert doc.path imports}
+  return origins
+
 /-- Index definitions by the linker's physical identity. A caller's lexical
     qualifier is applied later, so two aliases still navigate to one body. -/
 def catalog (r : SourceRequest) (a : Admitted) (docs : Std.HashMap String Document) : SymbolCatalog := Id.run do
@@ -129,12 +148,7 @@ def catalog (r : SourceRequest) (a : Admitted) (docs : Std.HashMap String Docume
       -- may be a physical procedure in another file.
       if symbols.contains id && d.value matches .function {body := .signature,..} then continue
       symbols := symbols.insert id sym
-  -- Interfaces come first. Otherwise choose the first parsed implementation.
-  let moduleNames := units.foldl (init := ({} : Symbols)) fun names (file,parsed) =>
-    let key := label r parsed.name.text
-    (docs[documentKey r file]?).elim names fun doc =>
-      names.insertIfNew key {doc.moduleSymbol parsed.name with target := key}
-  return {symbols,moduleNames}
+  return {symbols,origins := moduleSources r docs units}
 
 /-- An archive supplies the checked contracts but has no navigable files. -/
 private def archiveSymbols (unit : Compiler.Package.Unit) : Symbols := Id.run do
@@ -220,7 +234,7 @@ def qualified (idx : Index) (ctx : Surface.Package.Names) (catalog : SymbolCatal
   let aliases := ("",ctx.owner.name) :: (ctx.owner.name,ctx.owner.name) :: ctx.owner.imports.toList
   for (alias,key) in aliases do
     let .ok m := ctx.scope.module? key | continue
-    idx := idx.qualifier alias catalog.moduleNames[m.origin]?
+    idx := idx.qualifier alias ((catalog.origins[m.origin]?).map (·.symbol))
     let names := m.order.toList ++ m.schemes.keys ++ m.core.keys ++ m.types.keys ++ m.nominals.keys
     for n in names do
       let target := if alias.isEmpty then n else alias ++ "." ++ n
@@ -236,7 +250,8 @@ def qualified (idx : Index) (ctx : Surface.Package.Names) (catalog : SymbolCatal
         sym.signature {sig with name := target}
         else sym
       idx := idx.add target sym
-  return idx
+  let entries := ((catalog.origins[ctx.owner.origin]?).bind (·.imports[idx.doc.path]?)).getD #[]
+  return {idx with locals := idx.importSites entries}
 
 def ownsProcedure (doc : Document) (img : PackageImage) (p : Core.Proc) :=
   (img.docs[p.origin]?).any (·.path == doc.path)
@@ -261,7 +276,7 @@ def frameIndex (doc : Document) (spec : PackageInput) (img : PackageImage) (deps
   let mut names : SymbolCatalog := {}
   let all := deps ++ [img]
   for dep in all do
-    names := ⟨names.symbols.insertMany dep.symbols,names.moduleNames.insertMany dep.moduleNames⟩
+    names := ⟨names.symbols.insertMany dep.symbols,names.origins.insertMany dep.origins⟩
     idx := {idx with files := idx.files.insertMany (dep.docs.map fun _ d => d.path)}
     for member in dep.unit.members do
       let p := member.signature
@@ -290,11 +305,6 @@ def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : Li
   let some info := a.sources.index? | return idx
   let some unit := sourceUnit? spec.request img doc info | return idx
   let some parsed := unit.parsed | return idx
-  let locals := parsed.imports.foldl (init := idx.locals) fun bindings entry =>
-    match idx.locals.findRev? (fun b => b.symbol.kind == .module && b.symbol.name == entry.alias.text) with
-    | some b => bindings.push ⟨{b.symbol with name := entry.path.text},doc.span (entry.path,entry.path)⟩
-    | none => bindings
-  idx := {idx with locals}
   let privateNames := a.sources.privateNames.getD unit.disk {}
   for decl in parsed.declarations do
     idx := idx.noteBody decl
