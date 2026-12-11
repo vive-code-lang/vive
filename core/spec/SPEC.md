@@ -171,6 +171,10 @@ In a standalone braced module with both value functions and place
 procedures, provider selection also applies to the value bodies.
 Snapshot replay uses the same captured provider files.
 
+When a Core file imports a value module, its matching namespace
+directories belong to the import path. For example, `util.a` in
+`util/a.vive` imports `util.b` from `util/b.vive`.
+
 The loader’s [file traversal](../Vive/Source/Reachable.lean) includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. [Reachability](../../proofs/lean/ViveProofs/Imports/Closure.lean) · [Work bound](../../proofs/lean/ViveProofs/Imports/Cost.lean)
 
 In a file-based program, a procedure can call its own declarations and the

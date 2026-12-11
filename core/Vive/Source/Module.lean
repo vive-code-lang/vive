@@ -26,14 +26,6 @@ def Snapshot.resolve (input : Snapshot) (choices : Implementations)
   if requested == selected then return (input, selected)
   return ({input with aliases := input.aliases.push (requested.toString,selected.toString)}, selected)
 
-private def moduleRoot (dir : System.FilePath) (owner : Option String) : System.FilePath := Id.run do
-  let mut root := dir
-  if let some mod := owner then
-    for part in (mod.splitOn ".").reverse.drop 1 do
-      if root.fileName != some part then break
-      root := root.parent.getD "."
-  return root
-
 /-- The library label and requested path before any bundled fallback.
     Dotted names resolve from the module root, paths from beside the caller. -/
 def importPath (path : System.FilePath) (owner : Option String) (name : String) :
@@ -44,18 +36,6 @@ def importPath (path : System.FilePath) (owner : Option String) (name : String) 
     return (label,dir / label)
   let label := name.replace "." "/" ++ ".vive"
   return (label,moduleRoot dir owner / label)
-
-/-- Copying sibling modules can still require their shared namespace directories. -/
-def Files.moduleRoots (files : Files) : Array String := Id.run do
-  if files.localImports || files.frames.isEmpty then return #[]
-  let mut roots := #[]
-  for (file,_) in files.texts do
-    let some owner := files.frames[file]?.bind (·.sourceModule) | continue
-    unless files.dependencies.contains file do continue
-    let dir := (System.FilePath.mk file).parent.getD "."
-    let root := moduleRoot dir (some owner)
-    if dir != root && !roots.contains root.toString then roots := roots.push root.toString
-  return roots
 
 def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String String) (site : Option String) : IO String :=
   match supplied[path.toString]? with
@@ -72,12 +52,16 @@ def Snapshot.withImports (s : Snapshot) (path : String) (graph : Surface.ModuleG
 /-- A brace module has already visited its lexical imports. Visit the
     providers they selected before lowering that graph. -/
 def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : String)
-    (supplied : Std.HashMap String String) : IO (Snapshot × Array FileImport × Option Surface.ModuleGraph) := do
+    (supplied : Std.HashMap String String) (imported : Bool) : IO (Snapshot × Array FileImport × Option Surface.ModuleGraph) := do
   let mut input := base
   if !input.frames.contains path.toString && Surface.Preamble.present source then
     let graph ← match input.entryGraph? with
       | some graph => pure graph
-      | none => Surface.ModuleGraph.load path none (supplied.insert path.toString source)
+      | none =>
+        let project := if imported then
+          some (moduleRoot (path.parent.getD ".") (some (Surface.Frame.moduleName path.toString source)))
+          else none
+        Surface.ModuleGraph.load path none (supplied.insert path.toString source) (project := project)
     input := {input with entryGraph? := none}
     if !graph.frames.isEmpty then
       input := {input with frames := input.frames.insert path.toString (frameRoot graph)}
@@ -98,7 +82,7 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
   if prior.seen.contains path.toString then return prior
   let source ← Snapshot.fetch path supplied site
   let base := {prior with seen := prior.seen.insert path.toString, texts := (path.toString, source) :: prior.texts}
-  let (initial,imports,values) ← Snapshot.parseImports path base source supplied
+  let (initial,imports,values) ← Snapshot.parseImports path base source supplied site.isSome
   let frame := initial.frames[path.toString]?
   let mut input := initial
   for dep in imports do

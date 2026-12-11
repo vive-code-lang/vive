@@ -201,7 +201,7 @@ Bundled value modules select their Core providers automatically. The builder sta
 
 The running Surface compiler checks and reloads the providers by default. To run a separate declaration query, use `--core-query interpreted` or `--core-query compiled`. Setting `--lake PATH` or `LAKE` also selects a separate query and defaults to interpreted mode.
 
-Staging preserves the directory prefixes used by dotted imports, even when the provider and its dependencies all share one folder. A provider can also import bundled modules. The builder copies those sources into a private installation for checking and native emission. You can point the tools at a different trusted checkout by setting `VIVE_LIBRARY_ROOT` to the directory containing `surface/std` and `core/std`. Local imports still take precedence.
+Staging preserves namespace directories. If a provider imports `util.a` and that value module imports `util.b`, both files stay under `util/` even when they share a folder with the provider. The builder copies bundled modules into a private installation for checking and native emission. You can point the tools at a different trusted checkout by setting `VIVE_LIBRARY_ROOT` to the directory containing `surface/std` and `core/std`. Local imports still take precedence.
 
 Use `--opt s` for size optimization and `--link-layout compact` for the compact ELF layout. See the [single-entry](tests/build/library/README.md), [group](tests/build/library-group/README.md) and [compact-layout](tests/build/compact-layout/README.md) examples for independent C callers and the profiles they exercise.
 

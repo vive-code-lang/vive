@@ -85,7 +85,7 @@ def Input.sources (i : Input) : Authoring.CapturedSources := Id.run do
   let mut lookups : Std.HashMap (String × String) Authoring.LibraryLookup := {}
   for (path,src) in i.files.texts do
     if let some capture := i.files.surfaceCaptures[path]? then
-      let parent := (FilePath.mk path).parent.getD "."
+      let parent := Source.labelRoot path capture.entry
       for (name,target) in capture.logicalFiles do
         if name == capture.entry then continue
         let logical := Source.relativeImport (parent / name) dir

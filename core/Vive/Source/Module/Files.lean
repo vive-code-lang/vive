@@ -57,8 +57,21 @@ def Files.sourceTexts (files : Files) : Texts := Id.run do
 
 private def Files.lexicalPaths (files : Files) (root : String) : Array (String × String) := Id.run do
   let some capture := files.surfaceCaptures[root]? | return #[]
-  let dir := (System.FilePath.mk root).parent.getD "."
+  let dir := labelRoot root capture.entry
   return capture.logicalFiles.map fun (label,path) => ((dir / label).toString, path)
+
+/-- Copying siblings must preserve namespace directories used by an
+    imported value module or by a frame's own named imports. -/
+def Files.moduleRoots (files : Files) : Array String := Id.run do
+  if (files.localImports || files.frames.isEmpty) && files.lexicalTexts.isEmpty then return #[]
+  let mut roots := #[]
+  for (file,_) in files.texts do
+    let dir := (System.FilePath.mk file).parent.getD "."
+    let owner := files.frames[file]?.bind (·.sourceModule)
+    let root := if owner.isSome && files.dependencies.contains file then moduleRoot dir owner
+      else (files.surfaceCaptures[file]?).elim dir fun c => labelRoot file c.entry
+    if dir != root && !roots.contains root.toString then roots := roots.push root.toString
+  return roots
 
 /-- Keep exact texts and redirected imports together when checking freshness.
     An import can switch between two files already in the captured texts. -/

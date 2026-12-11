@@ -22,6 +22,15 @@ pub fn next(x:word) -> y:word = x +% 1;
     caller.write_text("import util.steps as s\nfn increment(x:word) -> y:word = s.next(x)?\n")
     run_native_and_reference(work, caller, 'increment', [(4, 5)])
 
+    (util / 'bits.vive').write_text('module util.bits; pub flip(x:Bool) -> Bool => !x;')
+    (util / 'flag.vive').write_text('module util.flag; import util.bits; pub set() -> Bool => bits.flip(false);')
+    caller.write_text("""module step;
+import util.flag;
+enabled() -> Bool => flag.set();
+pub fn plus(x:word) -> n:word = enabled()? +% x;
+""")
+    run_native_and_reference(work, caller, 'plus', [(4, 5)])
+
     app = HERE / 'consumer.vive'
     observed = subprocess.check_output([BIN / 'vive', 'run', app, 'exercise', '3'])
     assert json.loads(observed) == {'status':'ok','result':126}
