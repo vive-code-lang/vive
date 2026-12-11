@@ -17,13 +17,14 @@ PLANAR = CORE / "tests/fixtures/media/planar.vive"
 
 
 def report(binary, source, root, instance, target):
-    run = subprocess.run([binary / "vive", "loops", source, root, "--proc", instance,
+    worker = [] if instance is None else ["--proc", instance]
+    run = subprocess.run([binary / "vive", "loops", source, root, *worker,
                           "--target", target, "--json"], capture_output=True, text=True)
     return run.returncode, json.loads(run.stdout)
 
 
-def selected(binary, file, name):
-    status, data = report(binary, file, name, name, "c")
+def selected(binary, file, name, *, linked=False):
+    status, data = report(binary, file, name, None if linked else name, "c")
     assert status == 0, data
     return [o for p in data["profiles"] for o in p["plan"]["offers"]
             if o["disposition"] == "selected"]

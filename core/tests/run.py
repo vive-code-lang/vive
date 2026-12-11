@@ -256,7 +256,7 @@ SUITES = {
         python('ieee_bits/literals.py', 'nativeC', 'vive', 'packageCore', replay=IEEE),
         *(python(f'ieee_bits/{client}.py', 'nativeC', replay=IEEE)
           for client in ('binary16', 'compact', 'int32_rows', 'integer', 'order')),
-        python('channel_recurrences/check.py', 'vive', 'nativeC'), python('loop_report.py', 'vive'),
+        python('channel_recurrences/check.py', 'vive', 'nativeC', REFERENCE_CASES), python('loop_report.py', 'vive'),
     ],
     'stdlib-storage': [
         python(CORE / 'std/tests/storage/check.py', 'nativeC', REFERENCE_CASES),

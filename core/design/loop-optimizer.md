@@ -2182,6 +2182,12 @@ share one loop body. Inspect the tiled transfer with
 `vive loops core/tests/integration/loop_affine/words.vive permute`
 or use `permute_last` to observe the final word.
 
+For [channel scans](../tests/integration/channel_recurrences/rows.vive),
+run `./dev check loops --test core/tests/integration/channel_recurrences/check.py`.
+The client checks all linked workers for channel scheduling. It compares
+Reference and C with an independent scan in lane order, including the
+writes before a refused step and reads from a neighbouring channel.
+
 For loop-invariant code motion and induction-variable strength reduction,
 run `./dev check loops --test core/tests/integration/loop_plans/motion.py`.
 The same executable [checks both motion plans](../tests/integration/loop_plans/MotionRows.lean)
