@@ -11,13 +11,17 @@ structure Edge where
   dst : Vertex
   grows : Bool
 
-/-- An argument contributes a growing edge only when it wraps a caller variable. -/
-def add (edges : List Edge) (caller callee : String) (params : List String) (args : List Ty) : List Edge := Id.run do
-  let mut result := edges
-  for (arg,param) in args.zip params do
-    for (var,grows) in variables arg do
-      result := ⟨(caller,var),(callee,param),grows⟩ :: result
-  return result
+def link (caller callee : String) (param : String) (v : String × Bool) : Edge :=
+  ⟨(caller,v.1),(callee,param),v.2⟩
+
+/-- Pair each argument with its callee parameter. An occurrence grows
+    only when a constructor wraps the caller variable. -/
+def add (edges : List Edge) (caller callee : String) (params : List String) (args : List Ty) : List Edge :=
+  match params, args with
+  | param :: ps, arg :: ts =>
+    let more := (variables arg).foldl (fun es v => link caller callee param v :: es) edges
+    add more caller callee ps ts
+  | _, _ => edges
 
 def check (edges : List Edge) : Result Unit := do
   unless edges.any (·.grows) do return
