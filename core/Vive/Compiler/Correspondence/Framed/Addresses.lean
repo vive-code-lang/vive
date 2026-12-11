@@ -39,8 +39,18 @@ def direct (script : Frame.Script) (scope : PlaceScope) : Surface.Expr → Optio
 
 def key (path : String × List String) := ".".intercalate (path.1 :: path.2)
 
+/-- A forwarded child names the backing slot at dispatch. Indexed
+    reads open the corresponding view and use its own bounds. -/
+def ownerSlot (s : Frame.Script) (n : String) : Result Arg :=
+  match Capture.operand s n with
+  | .ok a => .ok a
+  | .error e => if (s.childBounds? s.frame n).isSome then .ok (.reg 0) else .error e
+
+theorem ownerSlot_of_operand (hit : Capture.operand s n = .ok a) :
+    ownerSlot s n = .ok a := by simp [ownerSlot,hit]
+
 abbrev Stored (p : Frame.Order.Program) (source : String × List String) (owner slot : Nat) :=
-  Capture.operand p.script source.1 = .ok (.reg owner) ∧ FieldLoan.locate p owner source.2 = .ok (slot,{})
+  ownerSlot p.script source.1 = .ok (.reg owner) ∧ FieldLoan.locate p owner source.2 = .ok (slot,{})
 
 theorem Stored.follows {state : Slots} (h : Stored p source owner slot) :
     FieldLoan.Follows p state owner source.2 value ↔ state[slot]? = some (some value) := by
@@ -57,7 +67,7 @@ abbrev At (inv : Invocation) (program : Frame.Order.Program) (sig : Source.Signa
 
 def denotes (inv : Invocation) (program : Frame.Order.Program) (sig : Source.Signature) (width : Nat)
     (source : String × List String) (formal : String) : Bool :=
-  match inv.argument sig formal,Capture.operand program.script source.1 with
+  match inv.argument sig formal,ownerSlot program.script source.1 with
   | .ok (j,k),.ok (.reg owner) =>
     match FieldLoan.locate program owner source.2 with
     | .ok (slot,⟨false,[]⟩) => decide (slot = k ∧ k < width ∧ ∀ w ∈ inv.windows, w.position ≠ j)
@@ -104,7 +114,7 @@ def borrowed (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) (sig
   throw "unexpected window on a reference"
 
 def named (p : Frame.Order.Program) (place : String × List String) :=
-  match Capture.operand p.script place.1 with
+  match ownerSlot p.script place.1 with
   | .ok (.reg i) => match FieldLoan.locate p i place.2 with
     | .ok (_,⟨false,[]⟩) => true
     | _ => false
