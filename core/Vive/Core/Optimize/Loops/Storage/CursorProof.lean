@@ -285,7 +285,7 @@ theorem on_path {q : Probe} {a : Storage q.schema} (g : a.gate)
   refine ⟨held_.1,?_⟩
   intro i k used
   rw [← beq_iff_eq.mp eq] at used
-  exact held_.2 i k (List.contains_iff_mem.mp (List.mem_filter.mp used).2)
+  exact held_.2 i k (Analysis.FactRules.mem_right used)
 
 theorem read_at {q : Probe} {a : Storage q.schema} (cert : checked p q links)
     (g : a.gate) (shape : p.decl.slots.length ≤ start.size) (root : a.has start q.root .root)

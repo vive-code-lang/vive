@@ -1,3 +1,4 @@
+import Vive.Analysis.FactRules
 import Vive.Core.OwnerHeaders.Effects
 import Vive.Analysis.Flow.Solver
 
@@ -5,8 +6,6 @@ import Vive.Analysis.Flow.Solver
 namespace Vive.Core.OwnerCapacity
 
 abbrev Facts := List Nat
-
-def join (a b : Facts) : Facts := a.filter b.contains
 
 namespace Transfer
 
@@ -56,7 +55,7 @@ def edges (p : Checked) (proc : CheckedProc) (cap pc : Nat) (fs : Facts) : List 
   (proc.code[pc]?).elim [] fun i => i.mapEdges fs fun ok op => apply p cap ok fs op
 
 def solve (p : Checked) (proc : CheckedProc) (cap : Nat) :=
-  Analysis.forward proc.code.size [] join (edges p proc cap)
+  Analysis.forward proc.code.size [] Analysis.FactRules.join (edges p proc cap)
 
 structure Certificate (p : Checked) (proc : CheckedProc) (cap : Nat) where
   table : Array (Option Facts)
