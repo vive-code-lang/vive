@@ -231,11 +231,12 @@ covers the needed bits and lies inside the original read. The
 the original layout, physical layout, byte offset and result shift.
 The [independent audit](../Vive/Core/Optimize/BitDemand/Audit.lean)
 uses the [backward worklist](../Vive/Analysis/Backward.lean) to propagate
-slot demands within each worker, then exchanges masks across calls until
-they stabilize. When several formals use the same caller slot, the
-audit combines their entry masks. Success and refusal have separate
-exit masks. The audit checks every site's demands and selected window
-against the resulting table.
+slot demands within each worker. If a worker needs more input bits,
+the audit revisits its callers. If a caller needs more bits on a
+success or refusal edge, the audit revisits that callee. It combines
+entry masks for formals that use the same caller slot and keeps the
+two exit masks separate. Once the masks stabilize, the audit checks
+every site's demands and selected window against the table.
 
 For example, masking a four-byte field with
 `0x00ff00ff` leaves the load intact so the native compiler can combine
