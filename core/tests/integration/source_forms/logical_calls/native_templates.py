@@ -76,6 +76,21 @@ fn caller -> item count score:word
 """, [])
         assert observe(fn) == (2, 3, 7)
 
+    def test_inner_static_binders(self):
+        fn = self.export("""fn pair(x y:word) -> out:word = x *% 10 +% y
+fn caller(i:word) -> total arguments limit:word
+  acc := 0
+  static for n in [i]
+    static for n in ..2
+      acc +%= i +% n
+  static n := 3
+  static for n in ..n
+    acc +%= n
+  value := pair(static for n in 1..n => n)? +% n
+  return acc, value, n
+""", [WORD])
+        assert observe(fn, 10) == (24, 15, 3)
+
     def test_mixed_template_input(self):
         (self.work / "family.vive").write_text("""family Named name fields
   signature {name}Inputs fields

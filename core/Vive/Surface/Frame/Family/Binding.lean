@@ -43,21 +43,29 @@ private def selectorEnd (ts : Array Token) (start : Nat) :=
   | some ".." => start + 2
   | _ => if ts[start+1]?.any (Family.explicitRange ts[start]!) then start + 3 else start + 1
 
-/-- Only nested braced binders shadow interpolation. Their table is
-    selected in the outer scope, which still supplies bare names. -/
+/-- A bare loop binder hides the old bare name. A braced binder hides
+    interpolation while leaving the bare name visible. -/
+private def shadow (env : Substitution.Bindings) (name : String) :=
+  if name.startsWith "{" then env.insert name name else env.erase name
+
+/-- The selector reads the outer row. Only binders that overlap with
+    that row need a scope during this substitution. -/
 private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindings) : Option Scope := do
-  guard (ts[i]!.text == "static")
+  guard (ts[i]!.text == "static" && !outer.isEmpty)
   let keyword ← ts[i+1]?
   if FamilyDirective.operation ts i == "let" then
     let (key,s) ← (StaticWord.binder "" ts i).toOption
-    let brace := "{" ++ Family.unbraced key ++ "}"
+    let bare := Family.unbraced key
+    let brace := "{" ++ bare ++ "}"
+    guard (outer.contains bare || outer.contains brace)
     let inner := (outer.erase key).insert brace brace
     return ⟨ts[i]!.column-1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,inner,none⟩
   guard (keyword.text == "for" || keyword.text == "expand")
   let (head,s) ← (Pass.finish (Family.binders true <* expect "in") {path := "", tokens := ts, pos := i+2}).toOption
-  let names := head.names.filter (·.startsWith "{")
+  let names := head.names.filter fun key =>
+    outer.contains key || key.startsWith "{" && outer.contains (Family.unbraced key)
   guard (!names.isEmpty)
-  let inner := names.foldl (fun env name => env.insert name name) outer
+  let inner := names.foldl shadow outer
   let stop := (elementClose? ts i).bind fun close => elementEnd? ts ts[i]!.line s.pos [close]
   return ⟨ts[i]!.column,s.pos,selectorEnd ts s.pos,outer,inner,stop⟩
 

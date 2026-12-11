@@ -1713,8 +1713,8 @@ line. Element templates cannot nest. The expression supplies the entire
 list, one operand per row in selection order. Calls, constructors and
 tables apply their usual arity, type and loan rules. Each selected expression is evaluated in turn, and
 a refusal prevents later operands from running. An empty selection
-emits no operands. Braced binders in nested procedure selections
-shadow interpolation only through the closing delimiter.</p>
+emits no operands. A nested selection's binders go out of scope at
+the closing delimiter.</p>
 <p>In a logical procedure body, <code>{(</code> begins a computed word. After static
 substitution the expression through the closing <code>}</code> must contain only
 integer literals, parentheses, <code>Family.len</code> for a selected code family
@@ -1739,8 +1739,10 @@ and procedure bodies. Each row still has the full declared width.</p>
 each selected member. The <a href="../SYNTAX.md#visit-and-copy-record-fields">field operations</a>
 use braced loop parameters to preserve names supplied by the caller.</p>
 <p>An inner static loop reads its selector in the enclosing scope.
-This also applies in declaration families, generated tables, code
-families and assembly fragments. In <code>static for {n} in ..{n}</code>,
+Its binders keep their names. Given <code>static n := 3</code>, the body of
+<code>static for n in ..n</code> receives 0, 1 and 2 in turn. This also applies
+in declaration families, generated tables, code families and assembly
+fragments. In <code>static for {n} in ..{n}</code>,
 the outer <code>{n}</code> supplies the limit. Within the body, the braced
 binder shadows only the braced spelling. Dedenting restores the
 outer binding. A literal list can refer to outer parameters.

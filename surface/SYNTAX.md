@@ -2197,6 +2197,8 @@ row on its own line or separate rows with commas.
 An outer row can select the table or code family for an inner loop.
 For example, if `static for mode sizes in Modes` binds `sizes` to
 `Wide`, then `static for width in sizes` visits the rows of `Wide`.
+An inner loop can reuse an outer name. After `static n := 3`,
+`static for n in ..n` binds 0, 1 and 2 in the loop. Afterward `n` is 3.
 You can use the same loops to generate procedures, assign codes
 and dispatch calls. [Worked example](../core/design/packages.md#share-a-private-helper-across-modules)
 
