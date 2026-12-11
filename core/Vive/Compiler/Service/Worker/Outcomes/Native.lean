@@ -39,7 +39,7 @@ theorem issued (ok : x.read n how sel cfg = some r) : Worker.target (x.driver se
   cases v : Worker.target (x.driver sel how) x.main cfg n <;> simp_all [read,Except.toOption]
 
 def inspect (n : Nat) (how : Starts := true) : Inspect (x.read n how) f := fun sel domain done =>
-  Worker.choices (d := x.driver sel how) sessionStationary x.main.input n domain fun scope state sub runs =>
+  Worker.choices (d := x.driver sel how) sessionReader x.main.input n domain fun scope state sub runs =>
     let report := fun s => (Worker.publish x.main (x.driver sel how) s).toOption.join
     done scope (report state) sub (fun cfg h => congrArg report (runs cfg h))
 

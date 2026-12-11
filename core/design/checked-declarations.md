@@ -733,6 +733,12 @@ preserves the entire state for every launch in that profile. Both a disabled
 wait and a jump to the current label can satisfy this test. The Reference
 scheduler still counts the jump as a non-waiting turn.
 
+The [parsed worker reader](../Vive/Compiler/Service/Worker/Trace.lean)
+can also skip whole periods of a loop. It does so when the complete
+state recurs and every selector chooses the same effect at each step
+in the period. It runs the remaining ticks and proves that they give
+the same state as the full prefix for every launch represented here.
+
 The [Reference order checker](../../proofs/lean/ViveProofs/Concurrency/Communication/Service/Options.lean)
 and both readers share the same [launch domains](../Vive/Compiler/Service/Scope.lean).
 The readers split a profile only on the [options queried by an instruction](../Vive/Compiler/Service/Step.lean).
