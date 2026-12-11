@@ -7,14 +7,12 @@ import Vive.Core.StoredWordPlan
 
 namespace Vive.Core.Loops
 
-/-- Index joins once for all the regions of a checked procedure. -/
+/-- Share effects, resolved comparisons and access sites across loop regions. -/
 structure Definitions (p : CheckedProc) where
   effects : Nat → RegionEffects := fun _ => {}
   decisions : Std.HashMap Nat Bool := {}
   slots : Array Slot := #[]
   accessSites : Array (Nat × Nat) := #[]
-  joins : Std.HashMap SSA.Value SSA.Parameter := {}
-  headers : Std.HashMap Nat (Array SSA.Parameter) := {}
   deriving Inhabited
 
 def Definitions.build (p : CheckedProc) (decisions : Std.HashMap Nat Bool := {})
@@ -35,13 +33,7 @@ def Definitions.build (p : CheckedProc) (decisions : Std.HashMap Nat Bool := {})
     sites := (accessPCs.map fun pc => (ranks[pc]!,pc)).qsort (fun a b => a.1 < b.1)
   let table := RegionEffects.analyze effects p info
   let owners := info.directOwners
-  let mut d : Definitions p :=
-    {decisions, slots, accessSites := sites, effects := fun head => table.get[owners[head]!]!}
-  for param in p.graph.parameters do
-    let .param pc _ := param.value | continue
-    d := {d with joins := d.joins.insert param.value param
-                 headers := d.headers.alter pc fun old => some ((old.getD #[]).push param)}
-  return d
+  return {decisions, slots, accessSites := sites, effects := fun head => table.get[owners[head]!]!}
 
 private def Definitions.accesses (d : Definitions p) (r : Region) : Array Nat := Id.run do
   if d.accessSites.isEmpty then return #[]
@@ -100,7 +92,7 @@ private partial def Projection.linear {p : CheckedProc} (q : Projection p) (v : 
   modify (·.insert v none)
   let answer ← match v with
     | .param pc _ => do
-      let some param := q.defs.joins[v]? | pure none
+      let some param := p.graph.parameter? v | pure none
       let mut common := none
       for (edge,input) in param.incoming do
         unless q.admits edge pc do continue
@@ -161,7 +153,7 @@ def Definitions.entryBases (defs : Definitions p) (r : Region) (limit : Arg)
     let some v := value s.base | return none
     if let .param pc _ := v then
       if pc == r.header then
-        let some param := defs.joins[v]? | return none
+        let some param := p.graph.parameter? v | return none
         let mut common := none
         for (edge, input) in param.incoming do
           if let .from pred _ := edge then if r.contains pred then continue
@@ -406,7 +398,7 @@ def Definitions.facts {p : CheckedProc} (defs : Definitions p) (r : Region)
   let (q,required) := Projection.build defs r guards
   let action : StateM Cache (Facts p) := do
     let mut recurs := #[]
-    for param in defs.headers.getD r.header #[] do
+    for param in (p.graph.parametersAt r.header).reverse do
       if let some rec ← q.recurrence? param then recurs := recurs.push rec
     let mut trip := none
     for pc in [r.header:p.code.size] do

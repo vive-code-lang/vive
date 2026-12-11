@@ -68,7 +68,6 @@ private inductive AccessState where
     every incoming value has that meaning. Resolve demanded block arguments once. -/
 private def readResults (p : CheckedProc) (loads : Std.HashSet SSA.Value) (returns : List SSA.Value) : Bool := Id.run do
   if returns.all loads.contains then return true
-  let params := Std.HashMap.ofList (p.graph.parameters.toList.map fun phi => (phi.value,phi.inputs))
   let mut known := loads
   let mut active : Std.HashSet SSA.Value := {}
   let mut work := returns.map (·,false)
@@ -77,7 +76,8 @@ private def readResults (p : CheckedProc) (loads : Std.HashSet SSA.Value) (retur
     work := rest
     if leaving then known := known.insert value; active := active.erase value; continue
     if known.contains value then continue
-    let some incoming := params[value]? | return false
+    let some param := p.graph.parameter? value | return false
+    let incoming := param.inputs
     if incoming.isEmpty || active.contains value then return false
     active := active.insert value
     work := incoming.foldl (fun ws v => (v,false) :: ws) ((value,true) :: work)
