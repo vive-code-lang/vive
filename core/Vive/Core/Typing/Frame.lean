@@ -4,6 +4,7 @@ import Vive.Core.Loans.Homes
 import Vive.Analysis.Membership.Decide
 import Vive.Core.Typing.Indexed
 import Vive.Core.Typing.Origins
+import Vive.Core.Typing.Records
 import Vive.Core.Check.Flow.Windows
 import Vive.Core.Check.ChildLoans
 import Vive.Core.Check.PlaceKeys

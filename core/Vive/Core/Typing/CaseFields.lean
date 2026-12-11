@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Typing.Operands
+import Vive.Core.Typing.Environment
+import Vive.Core.Typing.Records
 import Vive.Core.Check.Names
 
 /-! A variant stores its alternatives as consecutive slices of the

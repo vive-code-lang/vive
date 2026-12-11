@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Environment
 import Vive.Core.Typing.Substitution
 
 /-! A nominal field's free variables are among its record parameters.

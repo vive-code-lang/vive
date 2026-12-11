@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Duties
-import Vive.Core.Typing.Operands
+import Vive.Core.Typing.Environment
 import Vive.Core.Parallel.Site
 
 /-! Permission demands from a worker's slots, instructions and parallel captures. -/

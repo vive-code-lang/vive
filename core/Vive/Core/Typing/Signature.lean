@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Membership.Decide
+import Vive.Core.Check.CallAccess
 import Vive.Core.IR.PositionViews
 import Vive.Core.IR.RecordIndex
 import Vive.Core.Typing.Indexed
-import Vive.Core.Typing.Operands
+import Vive.Core.Typing.Environment
+import Vive.Core.Typing.Records
 
 /-! Slot types, backing views, and the two declared exit masks. These
     checks use the signature independently of the annotated local edges. -/

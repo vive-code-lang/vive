@@ -63,8 +63,11 @@ Typing.check graph entry notes = .ok () ↔ Typing.WellTyped graph entry notes
 
 The [signature rule](../Vive/Core/Typing/Signature.lean) checks slot types,
 backing views and both declared exits. Each body needs an entry context.
-Each instruction needs valid operands and a compatible context on every
-possible outgoing edge. A window check can refuse before a call starts,
+The [typing environment](../Vive/Core/Typing/Environment.lean) resolves
+slots, declarations and field paths for both the signature and the
+[instruction rules](../Vive/Core/Typing/Operands.lean). Each instruction
+needs valid operands and a compatible context on every outgoing edge.
+A window check can refuse before a call starts,
 preserving the original frame. Once the call starts, the caller must handle
 both declared exits. Omitting a sparse refusal edge requires evidence of
 a vacancy on every incoming path. Structural
