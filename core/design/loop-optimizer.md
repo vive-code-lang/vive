@@ -1144,7 +1144,9 @@ A refused access preserves the contributions of earlier elements.
 
 If the loop computes just one extremum and its accesses are already
 covered, the planner keeps the scalar loop when it can use the
-same width. The [selection proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+same width. The [lane evaluator](../Vive/Core/Optimize/Loops/Lanes/Evaluation.lean)
+models the selected value and prepares the field writes.
+The [selection proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
 covers comparison order and ties. The [fold proof](../Vive/Core/Optimize/Loops/Lanes/WordProof.lean)
 accounts for the initial value.
 Floating-point and signed comparisons have different ordering rules.
