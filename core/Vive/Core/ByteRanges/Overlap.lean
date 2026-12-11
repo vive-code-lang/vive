@@ -38,33 +38,6 @@ theorem no_overlap_iff (a b : View) :
           UInt64.toNat_sub_of_le _ _ back]
     omega
 
-private theorem last_toNat (v : View) (fits : valid v = true) (nonempty : v.size ≠ 0) :
-    (v.base + (v.size - 1)).toNat = v.base.toNat + v.size.toNat - 1 := by
-  have positive : v.size.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using nonempty
-  have one : 1 ≤ v.size := UInt64.le_iff_toNat_le.mpr (by simp; omega)
-  have bound := ((valid_iff v).mp fits).resolve_left nonempty
-  have small : v.base.toNat + (v.size.toNat - 1) < 2^64 := by
-    simp [UInt64.size] at bound
-    omega
-  rw [UInt64.toNat_add, UInt64.toNat_sub_of_le _ _ one]
-  simp only [UInt64.toNat_one, Nat.mod_eq_of_lt small]
-  omega
-
-theorem overlapLast_eq (va : valid a = true) (vb : valid b = true) :
-    overlapLast a b = overlap a b := by
-  by_cases ha : a.size = 0
-  · simp [overlapLast, overlap, ha]
-  by_cases hb : b.size = 0
-  · simp [overlapLast, overlap, hb]
-  have na : a.size.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using ha
-  have nb : b.size.toNat ≠ 0 := by simpa [← UInt64.toNat_inj] using hb
-  have equivalent : overlapLast a b = false ↔ overlap a b = false := by
-    rw [no_overlap_iff]
-    simp [overlapLast, ha, hb, UInt64.le_iff_toNat_le, last_toNat a va ha, last_toNat b vb hb,
-      View.loan, Span.disjoint]
-    omega
-  cases l : overlapLast a b <;> cases r : overlap a b <;> simp_all
-
 namespace AddressWord
 
 def ofView (v : View) : Range 64 := ⟨v.base.toBitVec, v.size.toBitVec⟩
@@ -92,14 +65,28 @@ theorem opens_eq_valid (v : View) : opens v = valid v := by
   rw [← AddressWord.opens64, AddressWord.opens_iff (by decide), valid_iff]
   simp [AddressWord.ofView, AddressWord.toBitVec64_eq_zero, View.fits, UInt64.size]
 
+private theorem opened (v : View) (h : valid v) : (AddressWord.ofView v).opens :=
+  (AddressWord.opens64 v).trans ((opens_eq_valid v).trans h)
+
+private theorem last_toNat (v : View) (fits : valid v = true) (nonempty : v.size ≠ 0) :
+    (v.base + (v.size - 1)).toNat = v.base.toNat + v.size.toNat - 1 :=
+  (AddressWord.live_last (by decide) _ (opened v fits)
+    (mt (AddressWord.toBitVec64_eq_zero v.size).mp nonempty)).2
+
 theorem bounds_overlap_eq (va : valid a = true) (vb : valid b = true) :
     boundsOverlap a b = overlap a b := by
-  have opened := fun (v : View) (h : valid v = true) => (AddressWord.opens64 v).trans ((opens_eq_valid v).trans h)
-  have equivalent := AddressWord.no_overlap_iff (by decide) _ _ (opened a va) (opened b vb)
-  rw [AddressWord.overlap64] at equivalent
-  have decisions : boundsOverlap a b = false ↔ overlap a b = false :=
-    equivalent.trans (no_overlap_iff a b).symm
-  cases x : boundsOverlap a b <;> cases y : overlap a b <;> simp_all
+  have apart := AddressWord.no_overlap_iff (by decide) _ _ (opened a va) (opened b vb)
+  rw [AddressWord.overlap64] at apart
+  apply Bool.eq_iff_iff.mpr
+  simpa only [Bool.ne_false_iff] using not_congr (apart.trans (no_overlap_iff a b).symm)
+
+theorem overlapLast_eq (va : valid a = true) (vb : valid b = true) :
+    overlapLast a b = overlap a b := by
+  by_cases ha : a.size = 0
+  · simp [overlapLast, overlap, ha]
+  by_cases hb : b.size = 0
+  · simp [overlapLast, overlap, hb]
+  simpa [overlapLast, boundsOverlap, bounds, ha, hb] using bounds_overlap_eq va vb
 
 private theorem mod_once {n u : Nat} (h : n < u + u) :
     n % u = if n < u then n else n - u := by

@@ -55,7 +55,8 @@ theorem opens_iff (hw : 0 < w) (r : Range w) :
     have tooSmall : ¬r.base ≤ r.last := fun le => by have := BitVec.le_def.mp le; omega
     simp [Range.opens, empty, fits, tooSmall]
 
-private theorem live_last (hw : 0 < w) (r : Range w) (ok : r.opens = true) (hn : r.bytes ≠ 0) :
+/-- A nonempty open range starts above zero and its last byte does not wrap. -/
+theorem live_last (hw : 0 < w) (r : Range w) (ok : r.opens = true) (hn : r.bytes ≠ 0) :
     0 < r.base.toNat ∧ r.last.toNat = r.base.toNat + r.bytes.toNat - 1 := by
   obtain ⟨base, fit⟩ := ((opens_iff hw r).mp ok).resolve_left hn
   have n := positive r.bytes hn
