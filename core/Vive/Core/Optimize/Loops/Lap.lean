@@ -48,7 +48,7 @@ def Spine.read? (p : CheckedProc) (r : Region) : Option (Spine p) := do
     match back : p.code[latch]? with
     | some (.jump dest) =>
       if closes : dest = r.header then
-        let path ← Route.read p latch first r.members.size
+        let path ← Route.read p latch first r.size
         return ⟨r.header,first,finish,latch,index,limit,path.val,header,closes ▸ back,path.property⟩
       none
     | _ => none

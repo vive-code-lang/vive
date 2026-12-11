@@ -85,14 +85,18 @@ index and the candidate’s guards. It does not inherit the scheduler’s
 branch decisions.
 
 Loop facts, entry checks and schedule validation share a slot array
-for each worker. Lane and affine candidates also use it during selection.
+for each worker. Lane, channel and affine candidates use it during
+selection. A helper selector index is tied to the worker that owns
+its input slots.
 The [indexed frame](../Vive/Core/SlotTable.lean) carries a proof that
 the array lists exactly the slots from the checked declaration. The
 [proof for omitted lane tests](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 uses that equality when applying bounds from the loop header.
 The [affine checker](../Vive/Core/Optimize/Loops/Affine/Point.lean)
-uses it to recover the exact frame size. It still reconstructs the
-addresses of each proposed schedule from the original instructions.
+uses it to recover the exact frame size. During selection, a strip
+and adjacent fusions can share a leaf projection with no fixed inputs.
+Validation reconstructs the addresses of each proposed schedule from
+the original instructions.
 
 Lane maps and [stream folds](../Vive/Core/Optimize/Loops/StreamFold.lean)
 use the same [traversal](../Vive/Core/Optimize/Loops/Lanes/Traversal.lean).
