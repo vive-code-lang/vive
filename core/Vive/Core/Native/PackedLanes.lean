@@ -242,7 +242,7 @@ def group? (frame : LaneFrame p) (replay : Unit → Array String) (share := fals
   let fields := plan.body.fields
   let outputs ← fields.mapM fun (dst,_) => streamType? dst
   let ⟨initial, source, floating⟩ := LaneInputs.bind frame "packed_env" share
-  let address := fun (s : Span) => s!"{source s.view} + {s.indexExpr arg}"
+  let address := fun (s : Span) => s.cAddress source arg
   let fitted := Thunk.mk fun _ => plan.body.upperBounds plan.body.fittedSpans
   let used := plan.usedTerms false
   let foldsWord := needsWordLiteral plan used
