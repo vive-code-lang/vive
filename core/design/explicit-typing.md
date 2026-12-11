@@ -233,6 +233,10 @@ C object layouts and procedure slots.
 `Check.records_checked` proves that every input record passed its field
 and attribute checks and that ordering returned the checked record list.
 `CheckedRecords.perm` shows that ordering preserved every declaration.
+When inline layouts form a cycle, the [layout checker](../Vive/Core/Check/Inline.lean)
+traces the fields in one cycle, such as `Right.payload -> Left.next -> Right`.
+Other records that depend on that cycle are omitted. Storing recursive
+children in `slots<T>` breaks the inline dependency on `T`.
 
 A declared slot, a
 [temporary slot introduced by a call](../Vive/Core/Check/WorkingSlots.lean)
