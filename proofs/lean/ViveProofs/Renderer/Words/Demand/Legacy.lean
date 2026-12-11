@@ -10,46 +10,19 @@ open WordDemand
 
 namespace Legacy
 
-private theorem is_local (h : i ∈ LowWord.select p) :
-    p.decl.args.length ≤ i ∧ (p.decl.locals[i-p.decl.args.length]?).any (·.ty == .word) := by
+private theorem is_local (h : i ∈ LowWord.select p) : LocalWord p i := by
   unfold LowWord.select at h
   split at h
   · have local_ := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp (List.mem_filter.mp h).2).1).1
     exact ⟨of_decide_eq_true (Bool.and_eq_true_iff.mp local_).1,(Bool.and_eq_true_iff.mp local_).2⟩
   · contradiction
 
-private def wide (p : CheckedProc) := Array.ofFn fun i : Fin (p.decl.args.length + p.decl.locals.length) =>
-  !(LowWord.select p).contains i.val
-
-def mask (p : CheckedProc) := localMask p (wide p)
-
-private theorem atWide (p : CheckedProc) (i : Nat) (size : i < p.decl.args.length + p.decl.locals.length) :
-    narrow (wide p) i = !(LowWord.select p).contains i := by
-  simp [wide,narrow,size]
+def mask (p : CheckedProc) := localMask p (LowWord.select p).contains
 
 theorem chosen (p : CheckedProc) (i : Nat) : narrow (mask p) i = (LowWord.select p).contains i := by
-  have only := @is_local p i
-  unfold mask localMask
-  by_cases formal : i < p.decl.args.length
-  · have no : i ∉ LowWord.select p := by intro hi; have := (only hi).1; omega
-    simp [narrow,Array.getElem?_append_left,formal,no]
-  · have valid : (Array.replicate p.decl.args.length false).size ≤ i := by simp; omega
-    have offset : p.decl.args.length + (i-p.decl.args.length) = i := by omega
-    unfold narrow
-    rw [Array.getElem?_append_right valid]
-    simp only [Array.size_replicate,Array.getElem?_mapIdx,List.getElem?_toArray,offset]
-    cases slot : p.decl.locals[i-p.decl.args.length]? with
-    | none =>
-      have no : i ∉ LowWord.select p := by intro hi; simpa [slot] using (only hi).2
-      simp [no]
-    | some v =>
-      have size := (List.getElem?_eq_some_iff.mp slot).1
-      change (v.ty == .word && !narrow (wide p) i) = _
-      rw [atWide p i (by omega)]
-      by_cases picked : i ∈ LowWord.select p
-      · have ty_ : v.ty == .word := by simpa [slot] using (only picked).2
-        simp [ty_]
-      · simp [picked]
+  apply Bool.eq_iff_iff.mpr
+  rw [mask,narrow_localMask,List.contains_iff_mem]
+  exact ⟨And.right,fun h => ⟨is_local h,h⟩⟩
 
 private theorem supported (ok : LowWord.permits i op) : (reads op).isSome := by
   cases op <;> simp only [LowWord.permits,Bool.false_eq_true] at ok
@@ -112,7 +85,7 @@ private theorem allowed (hit : p.code[pc]? = some (.step op yes no)) (found : re
     instruction under the general word-demand transfer rules. -/
 def certificate (bounds : StoredWord.Plan p) (nonempty : LowWord.select p ≠ []) : Certificate p bounds where
   mask := mask p
-  privateLocals := ⟨wide p,rfl⟩
+  privateLocals := ⟨_,rfl⟩
   checked := by
     intro pc ins hit
     cases ins with

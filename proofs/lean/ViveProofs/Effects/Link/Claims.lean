@@ -10,17 +10,17 @@ open ViveProofs.Parser.Declarations
 open Symbols (Simple)
 open Vive.Core.Result (bind_ok)
 
-private theorem name_simple (h : Name s t u) (plain : PlainNames s) : Simple t.text := by
+private theorem name_simple (h : LocatedName s t u) (plain : PlainNames s) : Simple t.text := by
   cases h with | token ok => exact Symbols.simple (plain _ ok)
 
-private theorem comma_names (read : Commas Name s xs t) (plain : PlainNames s) : ∀ n ∈ xs, Simple n.text := by
+private theorem comma_names (read : Commas LocatedName s xs t) (plain : PlainNames s) : ∀ n ∈ xs, Simple n.text := by
   induction read with
   | stop => simp
   | more _ take _ ih =>
     have next := plain.span .advance
     exact List.forall_mem_cons.mpr ⟨name_simple take next,ih (next.span take.span)⟩
 
-private theorem listed (read : Separated Name s xs t) (plain : PlainNames s) : ∀ n ∈ xs, Simple n.text := by
+private theorem listed (read : Separated LocatedName s xs t) (plain : PlainNames s) : ∀ n ∈ xs, Simple n.text := by
   cases read with
   | first take rest => exact List.forall_mem_cons.mpr ⟨name_simple take plain,comma_names rest (plain.span take.span)⟩
 

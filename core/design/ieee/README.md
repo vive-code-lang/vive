@@ -25,6 +25,15 @@ As with decimal literals, the context selects `f32` or `f64`, with `f64` as the 
 
 The compiler emits one `fp.from_bits` instruction. This sets no host exception flags and requires no floating-point admission check, even for an infinite or NaN result. Surrounding arithmetic still follows its ordinary or `with ambient` policy.
 
+A private `<T:float>` body is checked at both precisions. Pass a decimal
+or computed constant from a concrete caller. Here `x` fixes `T` to
+`f32`, so the compiler rounds the square root to binary32 before the call.
+
+```text
+private fn square_add<T:float>(x k:T) -> value:T = fma(x, x, k)
+fn shifted(x:f32) -> value:f32 = square_add(x, static(sqrt(2)))
+```
+
 From the repository root with the [Core toolchain](../../README.md#try-it), run the [square-root fixture](../../bench/ieee/sqrt.vive).
 
 <!-- vive:run -->
@@ -64,7 +73,7 @@ optimizer and the verifier see the same worker plan as the emitter.
 
 When ordinary floating arithmetic is reachable, the native entry checks the thread’s controls before the first source effect. Supported x86-64 and AArch64 profiles require nearest-even rounding, gradual underflow and masked exceptions. Every synchronous foreign call in that execution restores the controls on success and refusal, even inside an integer helper in another native unit. Sticky exception flags remain observable. Bit-only exports can run without that arithmetic check. Private ambient operations deliberately observe the host rounding mode and have separate trust requirements. [Entry implementation](../../runtime/ieee_control.h) · [Pending x87 exception regression](../../bench/ieee/pending-x87.c) · [Ambient operations](../../spec/SPEC.md#vc-013)
 
-For an ambient formula, the [checker](../../Vive/IEEE/Formula/Check.lean) assigns a scalar type to each positional input and result. The [Core signature](../../Vive/Core/IR/AmbientSignature.lean) maps these types to slots. The [C renderer](../../Vive/IEEE/Formula/Render.lean) uses the same expression tree and preserves its grouping.
+For an ambient formula, the [checker](../../Vive/IEEE/Formula/Check.lean) assigns a scalar type to each positional input and result. The [Core signature](../../Vive/Core/IR/AmbientSignature.lean) maps these types to slots. The [C renderer](../../Vive/IEEE/Formula/Render.lean) uses the same expression tree and preserves its grouping. The [ambient adapter](../../Vive/Core/Native/Ambient.lean) binds the inputs and publishes the results. It shares [bit transport and casts](../../Vive/IEEE/C.lean) and [evaluation controls](../../Vive/Core/Native/Floating.lean) with [ordinary scalar emission](../../Vive/Core/Native/Scalar.lean).
 
 ## Independent packed arithmetic
 

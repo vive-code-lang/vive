@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.TypeGrowth.Variables
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Numeric
 
@@ -19,25 +20,112 @@ def RecordShapes.bitConstructor? (shapes : RecordShapes) (calls : Callables)
   if let .integer domain := ty then guard domain.unrestricted
   return (spelling,name,ty)
 
+structure NamedConstructor where
+  name : String
+  shape : RecordShape
+  args : List String
+  tag : Option String
+
 /-- A variant tag gets its family from the expected type. A named record
     constructor can supply its own type when binding a fresh local. -/
 private def namedConstructor? (shapes : RecordShapes) (types : TypeNames) (name : String)
-    (expected : Option String) : Option (String × Option String) := do
+    (expected : Option String) : Option (String × NamedConstructor) := do
   if let some ty := expected then
-    if let .ok (record,_) := shapes.application (unanchored ty) then
+    if let .ok (record,args) := shapes.application (unanchored ty) then
       if let some shape := shapes.lookup? record then
-        if (shape.case? name).isSome then return (ty,some name)
+        if (shape.case? name).isSome then return (ty,⟨record,shape,args,some name⟩)
         if shape.isRecord && (name == "." || types.resolve name == record) then
-          return (ty,none)
+          return (ty,⟨record,shape,args,none⟩)
   let name := types.resolve name
-  let .ok (record,_) := shapes.application name | none
+  let .ok (record,args) := shapes.application name | none
   let shape ← shapes.lookup? record
   guard shape.isRecord
-  return (name,none)
+  return (name,⟨record,shape,args,none⟩)
 
 inductive ConstructorFields where
-  | named (tag : Option String)
+  | named (record : NamedConstructor)
   | elements (count : Nat) (ty : String)
+
+def NamedConstructor.needsInference (c : NamedConstructor) :=
+  c.args.isEmpty && !c.shape.parameters.isEmpty && c.tag.isNone
+
+/-- Aliases can rename a record and reorder its parameters. The destination
+    supplies arguments only for a complete match of the underlying type. -/
+private def NamedConstructor.contextArgs? (c : NamedConstructor) (calls : Callables)
+    (expected : String) : Option (List String) := do
+  let scope ← (← calls.aliasScope).get.toOption
+  let formal ← (scope.resolveApp [] c.name (c.shape.parameters.map Core.Ty.var)).toOption
+  let bindings ← formal.receiverBindings? (← calls.storageType? expected)
+  c.shape.parameters.mapM fun p => (bindings.lookup p).map Core.Ty.spelling
+
+/-- A place has a declared type before evaluation. Other operands can
+    supply their ordinary expression type if no place fixes the context. -/
+structure FieldHints (m : Type → Type) (α : Type) where
+  calls : Callables
+  declared : α → Option String
+  ordinary : α → m String
+
+/-- Every position in a fixed array has the same type. A known place
+    supplies that type to literals and nested constructors. -/
+def FieldHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
+    (h : FieldHints m α) (values : List α) : m String := do
+  let known := values.filterMap h.declared
+  let types ← if known.isEmpty then values.mapM h.ordinary else pure known
+  let resolve : Except String String := do
+    let first :: rest := types | throw "a fixed array needs at least one element"
+    let scope ← h.calls.aliasScope.elim (pure {}) (·.get)
+    let element ← scope.resolve h.calls.parameters (unanchored first)
+    if element.isByteView then throw "declare a local bytes[] table to borrow byte rows"
+    for next in rest do
+      if first == next then continue
+      let other ← scope.resolve h.calls.parameters (unanchored next)
+      unless element == other do
+        throw s!"declare an array type for elements of both '{element.spelling}' and '{other.spelling}'"
+    return (Core.Ty.array values.length element).spelling
+  liftM resolve
+
+/-- Match declared places by the same structural rule as a generic call.
+    Fields still missing type arguments use their ordinary expression types.
+    Read no operands and leave a literal's type to a sibling when possible. -/
+private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
+    (c : NamedConstructor) (h : FieldHints m α) (fields : List (String × String))
+    (values : List α) : m (List Core.Ty) := do
+  let calls := h.calls
+  let scope ← liftM <| calls.aliasScope.elim (pure {}) (·.get)
+  let bind := fun bindings formal ty => do
+    let actual ← scope.resolve calls.parameters (unanchored ty)
+    Core.Check.inferCallBinding c.name bindings formal actual
+  let mut known := []
+  let mut pending := #[]
+  for ((_,f),value) in fields.zip values do
+    let formal ← liftM <| scope.resolve c.shape.parameters (unanchored f)
+    if let some ty := h.declared value then
+      known ← liftM <| bind known formal ty
+    else pending := pending.push (formal,value)
+  let mut bindings := known
+  for (formal,value) in pending do
+    if (Core.TypeGrowth.variables formal).any (fun (p,_) => (known.lookup p).isNone) then
+      bindings ← liftM <| bind bindings formal (← h.ordinary value)
+  liftM <| c.shape.parameters.mapM (m := Except String) fun p => do
+    let some t := bindings.lookup p
+      | throw s!"cannot infer '{p}' for '{c.name}'. Declare the result type or supply type arguments"
+    return t
+
+/-- Expand by declared field name before specializing the field types.
+    Neither specialization nor inference evaluates a field or its index. -/
+@[inline] def NamedConstructor.prepare {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
+    (c : NamedConstructor) (ty : String) (hints : FieldHints m α)
+    (expand : List (String × String) → List (String × Int) → m (List α)) :
+    m (String × List (α × String)) := do
+  let fields ← liftM <| c.shape.fields c.name c.tag
+  let values ← expand fields c.shape.constructorDefaults
+  let (ty,args) ← if c.needsInference then do
+    let args ← c.infer hints fields values
+    pure ((Core.Ty.named c.name args).spelling,args.map Core.Ty.spelling)
+    else pure (ty,c.args)
+  let bindings ← liftM <| bindTypeArguments c.name c.shape.parameters args
+  let fields ← liftM <| specializeFields bindings fields
+  return (ty,values.zip (fields.map Prod.snd))
 
 def contextualConstructor (name : String) := name == "." || name == "[]"
 
@@ -52,8 +140,12 @@ def Callables.descriptorTable? (calls : Callables) (ty : Option String) (e : Exp
 def constructorType? (shapes : RecordShapes) (calls : Callables) (name : String)
     (expected : Option String) : Option (String × ConstructorFields) := do
   if name != "[]" then
-    if let some (ty, tag) := namedConstructor? shapes calls.nominals name expected then
-      return (ty, .named tag)
+    if let some (ty, record) := namedConstructor? shapes calls.nominals name expected then
+      if record.needsInference then
+        if let some target := expected then
+          if let some args := record.contextArgs? calls target then
+            return (target, .named {record with args})
+      return (ty, .named record)
     guard (name == ".")
   let ty ← expected
   let .array n elem ← calls.storageType? ty | none

@@ -33,9 +33,6 @@ def nameInstances (p : Checked) (instances : List ProcInstance) : Names := Id.ru
       named := (inst, name) :: named
   return named.reverse
 
-def actualTypes (bindings : List (String × Ty)) (types : List Ty) :=
-  if bindings.isEmpty then types else types.map (·.subst bindings)
-
 /-- An issued alias already carries the concrete types in its slots. -/
 def Aliases.rename (named : Aliases) (inst : ProcInstance) : ProcInstance :=
   (named.lookup inst).elim inst fun name => ⟨name,[]⟩
@@ -53,7 +50,7 @@ def callTarget (methods : MethodTable) (named : Aliases) (inst : ProcInstance) (
 def calls (methods : MethodTable) (named : Aliases) (bindings : List (String × Ty))
     (ins : Instr) (symbolic := false) : Instr := match ins with
   | .step (.call callee types args windows) yes no =>
-    let target := callTarget methods named ⟨callee,actualTypes bindings types⟩ symbolic
+    let target := callTarget methods named (.ofCall callee types bindings) symbolic
     .step (.call target.name target.types args windows) yes no
   | ins => ins
 

@@ -85,7 +85,7 @@ def admission_steps():
              diagnostic=['S_TYPE','incompatible contracts','word','bool']),
         dict(id='restore-after-conflict', source='original', exit=0),
         dict(id='readonly-helper-body-write', source='readonly_body', exit=1,
-             diagnostic=["logical input 'byte' requires edit"]),
+             diagnostic=["input 'byte' requires edit"]),
         dict(id='restore-after-body-write', source='original', exit=0),
         dict(id='final-warm', source='original', exit=0, warm=True),
     ]

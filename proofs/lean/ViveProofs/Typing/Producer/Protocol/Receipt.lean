@@ -30,6 +30,7 @@ def Granted (p : Checked) (faults : Typing.Faults.Set) := ∀ q ∈ p.procs, ∃
     feasible chain to a violation or an unbound implementation. -/
 theorem named {p : Checked} (run : p.faultingProcs = .ok names) :
     x ∈ Std.HashSet.ofList names ↔ CallPolicy.Excludes .noFault p x := by
+  rw [Checked.faultingProcs_eq] at run
   obtain ⟨r,issued,hit⟩ := Result.bind_ok run
   rw [←Except.ok.inj hit,←(Checked.restrictions_closed issued).1]
   exact Checked.restrictions_exact issued
@@ -37,11 +38,12 @@ theorem named {p : Checked} (run : p.faultingProcs = .ok names) :
 theorem names {p : Checked} (ready : ∀ q ∈ p.procs, q.callSites.isOk) :
     ∃ ns, p.faultingProcs = .ok ns := by
   obtain ⟨r,issued⟩ := (Checked.callRestrictions_iff p .noFault).mpr ready
-  exact ⟨r.names,by rw [Checked.faultingProcs,issued]; rfl⟩
+  exact ⟨r.names,by rw [Checked.faultingProcs_eq,issued]; rfl⟩
 
 theorem subset {p g : Checked} (map_ : Projection p g) (table : g.methods = p.methods)
     (old : p.faultingProcs = .ok parents) (new_ : g.faultingProcs = .ok chosen) :
     ∀ x ∈ Std.HashSet.ofList chosen, x ∈ Std.HashSet.ofList parents := by
+  rw [Checked.faultingProcs_eq] at old
   obtain ⟨r,issued,hit⟩ := Result.bind_ok old
   obtain ⟨close,methods⟩ := Checked.restrictions_linked issued
   rw [←Except.ok.inj hit,←(Checked.restrictions_closed issued).1]

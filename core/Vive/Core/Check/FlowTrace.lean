@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow.Walk
 import Vive.Core.Check.Flow.Merged
-import Vive.Core.Result
+import Vive.Core.Result.Lists
 
 /-! Exact worklist obligations sent by a successful operation. The
     receiver sees the promoted state, while the input at the join
@@ -125,17 +125,6 @@ theorem Sent.width (sent : Sent c pc input ins additions) (width : input.live.si
     obtain ⟨left,right⟩ := outcomes_width width h
     by_cases possible : c.possible pc op <;> simp [branches,child,possible,left,right]
 
-private theorem length_map {xs : List α} {f : α → Result β} (ok : xs.mapM f = .ok ys) :
-    ys.length = xs.length := by
-  induction xs generalizing ys with
-  | nil => cases ok; rfl
-  | cons x xs ih =>
-    rw [List.mapM_cons] at ok
-    obtain ⟨_,_,rest⟩ := Result.bind_ok ok
-    obtain ⟨_,tail,eq⟩ := Result.bind_ok rest
-    cases Except.ok.inj eq
-    simp [ih tail]
-
 theorem entry_width (d : Proc) (ok : d.slots.toArray.mapM (entrySlot d) = .ok live) :
     live.size = d.slots.length := by
   rw [Array.mapM_eq_mapM_toList,List.toList_toArray] at ok
@@ -144,6 +133,6 @@ theorem entry_width (d : Proc) (ok : d.slots.toArray.mapM (entrySlot d) = .ok li
   | ok xs =>
     rw [h] at ok
     cases Except.ok.inj ok
-    simpa using length_map h
+    simpa using Result.mapM_length h
 
 end Vive.Core.Check.Flow

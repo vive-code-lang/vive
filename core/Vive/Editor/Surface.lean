@@ -15,17 +15,19 @@ private def argumentLabels (s : Surface.Driver.SignatureInfo) : List String :=
   if let some frame := s.frame then frame.entry else
     let implicit := if s.kind == "logical" then "read" else "val"
     s.parameters.map fun p =>
-      let mode := if p.mode == implicit then "" else p.mode ++ " "
+      let mode := if p.mode == implicit then "" else if p.mode == "read" then "view " else p.mode ++ " "
       mode ++ p.name ++ ": " ++ p.type ++ (p.default?.map (fun n => " = " ++ toString n)).getD ""
 
 def signatureText (s : Surface.Driver.SignatureInfo) : String := Id.run do
-  let params := if s.typeParams.isEmpty then "" else "<" ++ String.intercalate "," s.typeParams ++ ">"
+  let params := if s.typeParams.isEmpty then "" else
+    let names := String.intercalate "," s.typeParams
+    if s.kind == "function" then "[" ++ names ++ "]" else "<" ++ names ++ ">"
   let name := s.name ++ params
   let names := String.intercalate ", "
   if let some frame := s.frame then
     return s!"{name}({names frame.entry}) ok({names frame.ok}) err({names frame.err})"
   let args := argumentLabels s
-  let effects := if s.effects.isEmpty then "" else " uses " ++ names s.effects
+  let effects := if s.effects.isEmpty then "" else " !{" ++ names s.effects ++ "}"
   let outcome := fun arrow (slots : List (String × String)) =>
     if slots.isEmpty then "" else arrow ++ names (slots.map fun (n,ty) =>
       if s.kind == "logical" && !n.isEmpty then n ++ ": " ++ ty else ty)
@@ -82,8 +84,7 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
   let key := if s.name == site.name then s.target else site.name
   if let some c := calls.find? key then
     if site.explicit then
-      let frame := Surface.Frame.TypeNames.signature i.typeNames c.frame
-      let info := Surface.Driver.frameSignatureInfo calls site.name {c with frame}
+      let info := Surface.Driver.frameSignatureInfo calls site.name c i.typeNames
       s := s.signature {info with kind := "physical"}
       if c.frame.formals.length == c.frame.entry.length then
         active := (i.doc.parameter? p site c.frame.formals).getD active

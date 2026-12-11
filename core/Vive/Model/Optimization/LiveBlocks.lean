@@ -13,11 +13,7 @@ private abbrev Code := Array (Option (Instr Op Cut))
 /-- Intra-procedure successors in the rewritten graph. Calls and forks can
     return to either label. Tail calls have no local successor. -/
 def successors (code : Code) (pc : Nat) : List Nat :=
-  match (code[pc]?).join with
-  | some (.prim _ yes no) | some (.branch yes no) | some (.call _ _ yes no)
-  | some (.fork _ _ _ yes no) => [yes, no]
-  | some (.jump dst) => [dst]
-  | some (.ret _) | some (.tail _) | none => []
+  (code[pc]?).join.elim [] Instr.destinations
 
 private def transfer (code : Code) (pc : Nat) (_ : Unit) : List (Nat × Unit) :=
   (successors code pc).map fun dst => (dst, ())

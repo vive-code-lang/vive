@@ -7,6 +7,10 @@ projection, `row.ready`, already has type `Bool`. The [Core provider](provider.v
 supplies the nominal identity and field types. See S-LIBRARY-006 in the
 [host data specification](../../spec/SPEC.md#host-data-and-foreign-calls).
 
+The frozen cases predate [numeric read inference](../../spec/SPEC.md#s-library-018).
+Dropping `Count` in the candidate lets the later use select `Wide` and
+loses the `2..17` check. Write `value:Count := row.value;` to keep it.
+
 From the repository root, after `./dev build`, check the candidate against
 its provider and exercise the compiler tests.
 

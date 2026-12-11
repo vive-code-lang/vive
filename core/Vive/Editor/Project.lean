@@ -250,7 +250,8 @@ def qualified (idx : Index) (ctx : Surface.Package.Names) (catalog : SymbolCatal
         sym.signature {sig with name := target}
         else sym
       idx := idx.add target sym
-  let entries := ((catalog.origins[ctx.owner.origin]?).bind (·.imports[idx.doc.path]?)).getD #[]
+  let authored := (catalog.origins[ctx.owner.origin]?).bind (·.imports[idx.doc.path]?)
+  let entries := authored.getD (idx.doc.coreImports (Source.fileImports idx.doc.map.source none))
   return {idx with locals := idx.importSites entries}
 
 def ownsProcedure (doc : Document) (img : PackageImage) (p : Core.Proc) :=

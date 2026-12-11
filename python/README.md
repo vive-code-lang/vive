@@ -81,6 +81,23 @@ profile and `vive ssa FILE PROCEDURE` to inspect the checked graph.
 [Surface build and export](../surface/BUILDING.md) covers call and input
 forms. Run `vive --help` for commands available in the wheel.
 
+## Send several file requests
+
+Use `vive serve` to keep the frontend open for newline-delimited JSON.
+Read each reply before deciding whether a call succeeded. An invalid
+request returns `error` and leaves the session open. Close stdin to finish.
+
+```sh
+printf '%s\n' \
+  '{"operation":"run","path":"std.search","entry":"lower","inputs":["span:1,3,6",3],"observationOnly":true}' \
+  '{"operation":"run","path":"std.search","entry":"lower","inputs":["span:1,3,6",4],"observationOnly":true}' \
+  | vive serve
+```
+
+The two `result.observation.value` fields are 1 and 2. Use `vive request`
+for one request. See the [frontend protocol](../surface/BUILDING.md#call-the-frontend-from-a-tool)
+for generated text, maps and diagnostics.
+
 ## Look up a call
 
 Query a bundled module by its import path. A file at that path in your
@@ -108,6 +125,10 @@ and its physical exits. Both queries first look for `std/search.vive`
 in the working directory. Use the same spelling with `check`, `run`
 and `export`. For example, `vive run std/bit_unpack.vive bits_expand_msb8 128`
 returns `{"status":"ok","result":1}` with the bundled library.
+
+In a [package Surface unit](../core/design/packages.md#select-standard-value-modules),
+select `"std.search"` in `std.modules` and keep `import std.search;`.
+The wheel supplies the value module and its checked provider.
 
 Omit `--entry` to list visible signatures. Pass an unfinished framed file
 to see the names it imports. For a package, pass its directory or `.vpkg`

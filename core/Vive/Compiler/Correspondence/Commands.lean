@@ -245,8 +245,9 @@ def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : A
     | some p => do
       let body ← p.original?.mapM fun _ => read {s with inst := [],slice? := none}
       p.expand s.inst name body
-  let p : Program := {records := input.records, procs := scope.val.procs}
-  scriptOf p input.methods d origin o s.literals scope.val
+  let scope := (scope.withFamilies s.families).val
+  let p : Program := {records := input.records,procs := scope.procs}
+  scriptOf p input.methods d origin o s.literals scope
 
 /-- A provider operation unit carries the authored site of each labelled
     command. Preserve those sites from the header through both exits. -/

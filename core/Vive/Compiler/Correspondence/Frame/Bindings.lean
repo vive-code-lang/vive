@@ -19,6 +19,13 @@ def archivedScope (procs : List Proc) : ProcedureScope :=
 abbrev LinkedScope (input : Checked) :=
   {scope : ProcedureScope // scope = archivedScope input.declarations.procs}
 
+/-- Family headers precede concrete procedures in the lexical environment. -/
+def LinkedScope.withFamilies (s : LinkedScope input) (families : List Proc) :
+    {scope // scope = archivedScope (families ++ input.declarations.procs)} :=
+  match families with
+  | [] => s
+  | fs => ⟨archivedScope (fs ++ s.val.procs),by rw [s.property]; rfl⟩
+
 /-- Lexical lookup and fixed exits belong to the linked source. SSA calls
     must use the signatures of the selected graph. -/
 structure Bindings (linked graph : Checked) where

@@ -18,7 +18,7 @@ def Selected (lang : Language) (n : Token) :=
 def SupportedHead (p : Ty → Prop) (lang : Language) (n : Token) := Selected lang n ∨
   ∃ t, Discovery.Unambiguous lang n ∧ Calls.Named lang.calls n (.conversion t) ∧ p t
 
-def Probes (old : Agenda) (p : Ty → Prop) (lang : Language) (e : Expr) :=
+def Probes (old : Agenda → Prop) (p : Ty → Prop) (lang : Language) (e : Expr) :=
   ∀ expect defer, Keeps p lang (probe (old := old) e expect defer)
 
 private theorem arguments {xs : Array Expr} (each : ∀ x ∈ xs, Probes old p lang x) (f : Signature) :

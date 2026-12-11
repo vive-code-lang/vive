@@ -14,7 +14,7 @@ def read (catalog : Catalog) (named : Selection.Names) (n : String) : Result (Op
   let some i := Selection.instanceOf named n | return none
   let some authored ← catalog i.name | return none
   match authored with
-  | .framed s => return some (.framed {s with inst := i.types})
+  | .framed s => return some (.framed (s.specialize i.types))
   | .value s => return some (.value (s.concrete named))
 
 inductive Basis (context : Selection.Context) (graph : Checked) (chosen actual : CheckedProc) :
@@ -99,7 +99,7 @@ theorem member (in_ : name ∈ cert.forward.names) :
 theorem framed (in_ : name ∈ cert.forward.names) (origin : Selection.instanceOf named name = some i)
     (source : catalog i.name = .ok (some (.framed s))) :
     ∃ q, graph.findProc? name = some q ∧
-      ∃ t : Frame.Translation {s with inst := i.types} v.context graph q,
+      ∃ t : Frame.Translation (s.specialize i.types) v.context graph q,
         cert.meaning.findProc? name = some t.proc := by
   obtain ⟨r,_,key,hit,_,_⟩ := cert.member in_
   have authored := r.source

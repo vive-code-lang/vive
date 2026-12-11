@@ -7,20 +7,19 @@ import ViveProofs.Parser.Headers.Defaults
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor validName lexFrame)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Signatures checkSignature signature signatureTokens signaturePlaces)
+open Vive.Surface.Frame.Logical (Signatures checkSignature signature signatureTokens)
 open Declarations (except_bind_ok)
 
 def label (ts : Array Token) := ts[1]?.getD ts.back!
 def parametersOf (ts : Array Token) := ts.extract 2 (ts.size-1)
 
-def template (ts : Array Token) :=
-  #[(label ts).toSite.token "fn",label ts] ++ parametersOf ts ++ #[ts.back!]
+def template (ts : Array Token) := ts.set! 0 ((label ts).toSite.token "fn")
 
-def containsBody (ts : Array Token) := (Vive.Surface.Frame.Logical.bodyMarker? (parametersOf ts)).isSome
+def containsBody (ts : Array Token) := (Vive.Surface.Frame.Logical.bodyMarker? ts).isSome
 
 def Template (path : String) (defaults : PlaceTypes) (ts : Array Token) (out : String × Array Token) :=
-  validName (label ts).text ∧ ¬ containsBody ts ∧ ∃ norm : Array Token, Direct.Normal (template ts) norm.toList ∧
-    ∃ h t, Procedure none defaults {path,tokens := norm} h t ∧ ((label ts).text,parametersOf norm) = out
+  validName (label ts).text ∧ ¬ containsBody ts ∧ ∃ h t,
+    Procedure none defaults {path,tokens := template ts} h t ∧ ((label ts).text,parametersOf (template ts)) = out
 
 def Reusable (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) (table : Signatures)
     (out : String × Array Token) :=
@@ -41,10 +40,9 @@ private theorem checked (m : Except String α) (answer : β) :
 private theorem template_iff :
     checkSignature path ts defaults = .ok out ↔ Template path defaults ts out := by
   unfold checkSignature Vive.Surface.Frame.Logical.signatureHeader Template
-  simp only [←Direct.normalize_iff,exists_eq_left']
   unfold containsBody template label parametersOf Vive.Surface.Frame.Logical.hasBodyMarker
   by_cases valid : validName (ts[1]?.getD ts.back!).text
-  · by_cases body : (Vive.Surface.Frame.Logical.bodyMarker? (ts.extract 2 (ts.size-1))).isSome
+  · by_cases body : (Vive.Surface.Frame.Logical.bodyMarker? ts).isSome
     · simp only [valid,body,↓reduceIte,true_and,not_true,false_and]
       simp [Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
     · simp only [valid,body,Bool.false_eq_true,↓reduceIte,true_and,not_false_eq_true,pure_bind]
@@ -58,7 +56,7 @@ theorem reusable_iff :
     Reusable, Scanned, grouped_iff, template_iff]
 
 theorem Template.valid (h : Template path defaults ts pair) : validName pair.1 := by
-  obtain ⟨v,_,_,_,_,_,_,rfl⟩ := h
+  obtain ⟨v,_,_,_,_,rfl⟩ := h
   exact v
 
 theorem Reusable.unique (a : Reusable path line text defaults table x) (b : Reusable path line text defaults table y) : x = y :=

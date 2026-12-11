@@ -75,7 +75,7 @@ fn shrink_to_fit<T> edit heap
   invoke shrink_to heap 0 ?
 
 fn clear<T> edit heap
-  invoke vector_clear heap.cells either
+  vector_clear heap.cells either
 
 fn push<T> edit heap take item ! item
   with edit heap as ..
@@ -89,7 +89,7 @@ fn pop<T> edit heap -> item
   with edit heap as ..
     n = cells.len
     guard n != 0 else empty
-    n -= 1
+    n--
     buffer.swap cells 0 n else empty
     buffer.take cells item else restore
     order = pos = 0
@@ -97,7 +97,7 @@ fn pop<T> edit heap -> item
       right = child + 1
       guard right < n else sink
       both:
-      invoke vector_order_at cells child right order else both
+      vector_order_at cells child right order else both
       select.lt child order 1 right child
       sink:
       buffer.swap cells pos child else sink

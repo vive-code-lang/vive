@@ -88,7 +88,7 @@ Names are case-sensitive. The first character must satisfy Lean's `Char.isAlpha`
 
 ```ebnf
 document = { import-line }, { frame | procedure } ;
-import-line = ( "import", ( library | PATH, [ "as", NAME ] | "proc", NAME | MODULE, "as", NAME )
+import-line = ( "import", ( library | PATH, [ "as", NAME ] | "proc", NAME | MODULE, [ "as", NAME ] )
               | "imports", ( NAME | PATH ), { NAME | PATH }
               | "pub", ( "import", PATH | "imports", ( NAME | PATH ), { NAME | PATH } ) ), NL ;
 library = "channel" | "publication" | "transaction" ;
@@ -103,7 +103,7 @@ entry-item = formal | frame-ref | capability ;
 signature-list = "-" | entry-item, { entry-item } ;
 exit-item = NAME, [ ":", TYPE ] | frame-ref | capability ;
 exit-list = "-" | "=", { exit-item } | exit-item, { exit-item } ;
-typed-slot-group = [ "val" ], { NAME, [ "?" ] }, NAME, [ "?" ], ":", TYPE, [ "," ] ;
+typed-slot-group = [ "val" | "read" ], { NAME, [ "?" ] }, NAME, [ "?" ], ":", TYPE, [ "," ] ;
 procedure = [ "private" ], "proc", NAME, [ "cold" ], [ "deadlock_free" ],
             ( "in", signature-list | "(", { typed-slot-group }, ")" ),
             "ok", exit-list, "err", exit-list, NL, { line }, "end", NL ;
@@ -151,11 +151,21 @@ Protocol states occupy a separate position in the header. `@txn:fresh` and `@pub
 
 ### Importing files, modules and procedures
 
+Write a dotted module name as one token in a line-based import. For example, `import util.steps as s` selects the module declared by `module util . steps;`. Spaces and comments around the dot in that declaration do not change its name.
+
+If a file path contains spaces, parentheses or a comment marker, put it in double quotes. For example, write `import "my files/rows.vive"` or `imports bounds "my files/rows.vive"`. The path uses JSON string escapes, as it does in a brace module.
+
 At the left margin, `imports bounds detail/rows` expands to `import bounds.vive` and `import detail/rows.vive` in that order. Each member is a sibling file name or a relative path. The `.vive` suffix is optional on each member. Write the group directly in the importing file, outside templates. A missing file is reported at the grouped line. For instance, `imports channel` loads `channel.vive`, and `import channel` selects the built-in protocol.
 
 A file can re-export declaration families, fragments and public namespace procedures with `pub import detail/rows.vive` or `pub imports bounds detail/rows`. Visibility follows public imports after the first direct dependency. Each declaration keeps its original module and permissions. [Namespace lookup](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
 
-Put imports before declarations. The loader recognizes a `PATH` by its `.vive` suffix or a slash and resolves relative paths from the importing file’s directory. A bare file import takes a relative `.vive` path. For a standalone `std/` path with no `..` component, the compiler uses its bundled file if the local path has no file or editor replacement. Start with `./std/` to require a local file. Packages must declare external libraries in `vive.toml`. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A `MODULE` consists of one or more names separated by dots. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Its target can also be the file path of that module. For a standalone dotted standard name, lookup checks the project first, then the [bundled value modules](../../surface/std/README.md), then Core. A bundled value module also selects its checked provider. For example, `import std.search as s` supplies `s.lower` and `import std/search.vive` supplies `lower_bound`. A module that exports only value functions also supplies callable procedures under the qualifier. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
+Put imports before declarations. The loader recognizes a `PATH` by its `.vive` suffix or a slash and resolves relative paths from the importing file’s directory. A bare file import takes a relative `.vive` path. For a standalone `std/` path with no `..` component, the compiler uses its bundled file if the local path has no file or editor replacement. Start with `./std/` to require a local file. Packages must declare external libraries in `vive.toml`. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A `MODULE` consists of one or more names separated by dots. Without `as`, the last name is the qualifier, so `import std.utf8` supplies `utf8.valid`. The bare names `channel`, `publication` and `transaction` select protocols. Use an explicit alias to select a module with one of those names. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Its target can also be the file path of that module. For a standalone dotted standard name, lookup checks the project first, then the [bundled value modules](../../surface/std/README.md), then Core. A bundled value module also selects its checked provider. For example, `import std.search as s` supplies `s.lower` and `import std/search.vive` supplies `lower_bound`. A module that exports only value functions also supplies callable procedures under the qualifier. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
+
+In a [package](../design/packages.md#select-standard-value-modules),
+the `std.modules` selector `"std.utf8"` admits the named value module
+and its required Core provider. The selector `"utf8"` admits the
+physical Core file. The selections combine across dependencies and
+a provider shared by both forms is loaded once.
 
 The loader’s [file traversal](../Vive/Source/Reachable.lean) includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. [Reachability](../../proofs/lean/ViveProofs/Imports/Closure.lean) · [Work bound](../../proofs/lean/ViveProofs/Imports/Cost.lean)
 
@@ -182,7 +192,7 @@ An indexed Surface selection supplies its position as a decimal literal in each 
 
 In an indented or braced logical procedure, `n +%= step` reads `n`, adds `step` with wrapping arithmetic and writes the result to the same place. A static row can substitute an infix operator. Core checks the resulting expression or update under the same operand types, arithmetic policy and refusal rules as the written operator.
 
-A logical `nameof(Color, tag)` uses an immutable byte literal and a checked window. Dynamic lookups index spelling offsets by value, using a sorted key table when values have gaps. Only used spellings require storage. The existing byte-view lifetime and refusal rules apply.
+A logical `nameof(Color, tag)` uses an immutable byte literal and a checked window. For equally spaced tags, [the index](../../proofs/lean/ViveProofs/Codes.lean) is the distance from the first tag divided by the spacing. A nonzero remainder or an out-of-range index takes the refusal path. The spelling offsets use the smallest of 1, 2, 4 or 8 bytes that can hold the end of the literal. Irregular tags use a sorted word table and word offsets. Only used spellings require storage. The existing byte-view lifetime and refusal rules apply.
 
 A fixed array dimension uses [constant arithmetic over member values and family sizes](../../surface/spec/SPEC.md#s-frame-003). It resolves to an integer before type checking. The length must be positive. The resulting type and ABI are identical to those of the corresponding literal length.
 
@@ -192,7 +202,8 @@ A `word` is an unsigned 64-bit scalar. The System profile also tracks vacant slo
 
 [Built-in integer domains](../../surface/spec/SPEC.md#built-in-value-types)
 in Surface value functions use the same word transport and range checks as
-declared domains. A logical procedure with a fixed-width place uses the
+declared domains. Each such field of a [value record](../../surface/spec/SPEC.md#s-record-001)
+occupies one word. A logical procedure with a fixed-width place uses the
 object layout of that width.
 
 The [word product module](../std/word_product.vive) also supplies `wide_divmod hi lo divisor`. It divides `hi * 2^64 + lo` by an unsigned word. It returns a word quotient and remainder when `hi < divisor` and refuses when the divisor is zero or the quotient exceeds a word.
@@ -462,6 +473,12 @@ A nominal variant declares named alternatives with zero or more typed fields. Fo
 Within one case, a type applies to the preceding untyped payload names. In `private variant Node = Leaf | Branch left right:Box<Node>`, a `Branch` holds two boxes in the order written. Each group must end in a type before the next `|` or the end of the declaration. Every field must be live and names must be unique within the case.
 
 `inject result Displaced old` moves the payload into the result. `return result Displaced old` also takes the procedure's ordinary success exit. `case result Displaced old -> hit other` consumes the result and initializes the selected fields on a hit. A miss retains the result. `match result Inserted -> fresh | Displaced old -> replaced | Refused key -> declined` must name every alternative exactly once. `match call replace set key with …` supplies the fresh variant result and dispatches its cases directly. An optional `else label` before `with` handles ordinary call refusal. Without it, ordinary refusal propagates through `?`. Both spellings use the same checked type and payload duties.
+
+An inferred `match call` resolves its operands like an ordinary call.
+Case payload slots can determine type parameters. A discarded scalar
+result supplies no type evidence. In the [`classified` example](../tests/integration/place_values/values.vive),
+`"A["[offset,1]` supplies a one-byte window. An out-of-bounds offset
+refuses the call before either payload arm runs.
 
 A returned or expression match selects one arm after evaluating the scrutinee once. Every arm must establish the required result contract and live duties. An expression join preserves the incoming duties. Call-scoped references and windows are closed before the caller resumes. [Surface match rules](../../surface/spec/SPEC.md#s-outcome-016)
 
@@ -1098,6 +1115,12 @@ argument.
   whitespace or a comma. In `(n:range<1,99>,out?:word)`, the first
   comma belongs to the type and the second starts a new group.
   A trailing comma is optional. `()` is an empty entry.
+- `(read x y:word, out?:word)` requires both live inputs to pass
+  the same readonly check as ordinary logical inputs. Core verifies
+  scalar effects on both exits, including calls. Non-scalar places
+  retain their resource and view rules. Omit `read` to allow an
+  in-place update, or use `val` for a private copy. If a live slot
+  itself is named `read` or `val`, attach its type as in `read:word`.
 - With `in`, each annotation applies to one slot. `in x y:word`
   starts `x` vacant and `y` live. `(x y:word)` starts both live.
   Use `in` for untyped places, frame references and protocol grants.
@@ -1133,7 +1156,7 @@ Use an explicit failure label when a refusal needs cleanup, recovery or another 
 
 #### Records and recursive storage
 
-[Surface constructor ranges](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) lower to the same explicit field operands of `pack` or `inject`. Core checks every operand against its specialized field. For a fixed array, Surface `[a, b]` and `.(a, b)` lower to the same ordered `pack` of the two elements. A local `bytes[]` list lowers to `slice.table` with a borrowed descriptor for each row.
+[Surface constructor ranges](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) lower to the same explicit field operands of `pack` or `inject`. For a generic record, Surface supplies the same specialized slot type whether the arguments came from the constructor, the destination or the fields. Core checks every operand against its specialized field. For a fixed array, Surface `[a, b]` and `.(a, b)` lower to the same ordered `pack` of the two elements. If the bracket list supplies the type, the Core slot still declares the element type and length. A local `bytes[]` list lowers to `slice.table` with a borrowed descriptor for each row.
 
 Surface groups of edited or moved places expand to separate ordered inputs.
 In a storage namespace the full instruction name has priority over a
@@ -1389,7 +1412,7 @@ The checker inspects the resolved Vive callee and every formal reached by forwar
 
 A forwarding path may terminate at a trusted foreign leaf only when every selected occurrence is a by-value `word` retained on both ordinary exits. A consumed word or a floating formal does not qualify for this foreign rule. This preserves the original declaring-module grant; an ordinary forwarding helper grants no new authority.
 
-For this certificate, shared `ref.field` and `ref.word` reads write only their destination slot. Borrowed `ref.eq` and `ref.cmp` conservatively include both operands and the result in their write footprint. An unrelated literal or repeated scalar input may therefore qualify across those operations when its complete checked forwarding closure preserves the selected slot on both ordinary exits. This grants no repeated-reference argument or foreign purity. The [borrowed-read fixture](../bench/scalar-inputs/borrowed.vive) admits repeated and literal inputs; its [refusal-edge write control](examples/scalar-borrowed-write-refusal.vive) rejects a write to the selected scalar on the refusal edge.
+Creating a shared reference with `ref.local` or `ref.field` writes only its destination slot. A scalar input can therefore lend its value to a helper and remain read-only. The ordinary loan rules still apply. Reading with `ref.word` also writes only the destination. Borrowed `ref.eq` and `ref.cmp` conservatively include both operands and the result in their write footprint. Unrelated scalar inputs qualify when the complete checked forwarding closure preserves their slots on both ordinary exits. This grants no repeated-reference argument or foreign purity. The [logical callers](../tests/integration/source_forms/logical_calls/arguments.py) and [borrowed-read fixture](../bench/scalar-inputs/borrowed.vive) admit repeated and literal inputs. The [refusal-edge write control](examples/scalar-borrowed-write-refusal.vive) rejects a write to the selected scalar on the refusal edge.
 
 The checked footprint of `pack` and `unpack` includes the record slot and every field slot. A literal or repeated scalar input outside that footprint can remain certified across those operations and their checked forwarding closure. Moving or writing the selected scalar still prevents certification. Record movement grants no repeated-reference admission or whole-procedure purity. The [record-input fixture](../bench/scalar-inputs/inputs.vive) and [writeback controls](../bench/scalar-inputs/check.py) exercise this admission boundary.
 
@@ -1445,7 +1468,7 @@ The ordinary library procedure [`bits_count_ones`](../std/bit_count.vive) counts
 
 #### Floating point in typed storage
 
-Typed storage also admits distinct `f32` and `f64` scalar types in procedure slots, records, resources and generic storage. They carry binary32 and binary64 representations. The compiler rounds an exact [decimal literal](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision) once at the selected precision to nearest with ties to even. A logical procedure loads a decimal literal or an explicitly evaluated `static(expr)` with `fp.from_bits`. Each arithmetic step in `static` rounds at the selected precision before the next step. A private ambient formula embeds the rounded magnitude as a bit constant at its declared precision. Both `static` and ambient formulas interpret whole base-ten literals at the selected floating precision. Unary minus in the formula negates the rounded value. Use explicit operations to convert a numeric value. A floating field prevents structural `key` admission; an `order` projection may omit it while comparing other admitted fields. These scalars have no disposal duty, while a containing resource retains its explicit settlement policy.
+Typed storage also admits distinct `f32` and `f64` scalar types in procedure slots, records, resources and generic storage. They carry binary32 and binary64 representations. The compiler rounds an exact [decimal literal](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision) once at the selected precision to nearest with ties to even. A logical procedure loads a decimal literal or an explicitly evaluated `static(expr)` with `fp.from_bits`. Each arithmetic step in `static` rounds at the selected precision before the next step. At a generic call, a concrete parameter type inferred from a sibling input or result applies to the argument before it is evaluated. A private ambient formula embeds the rounded magnitude as a bit constant at its declared precision. Both `static` and ambient formulas interpret whole base-ten literals at the selected floating precision. Unary minus in the formula negates the rounded value. Use explicit operations to convert a numeric value. A floating field prevents structural `key` admission; an `order` projection may omit it while comparing other admitted fields. These scalars have no disposal duty, while a containing resource retains its explicit settlement policy.
 
 `fp.from_bits dst word` imports an exact representation. For `f32`, a word above `2^32 - 1` refuses with every slot unchanged; `f64` accepts every word. `fp.bits dst value` exports the representation into a word. Moves, aggregate/storage transfers, bit import/export and `fp.neg dst value` preserve payload bits; negation toggles only the sign. Inputs are read before an aliased scalar destination is written.
 
@@ -2218,11 +2241,13 @@ In the capacity-one Lean model, erasing ghost phase tags commutes with each queu
 <a id="vc-012"></a>
 ### VC-012 - Public contracts are closed
 
+An indented logical procedure introduced by `fn` or `pub fn` publishes the same Core declaration. In an ordinary braced module, `pub fn` publishes that declaration and `fn` keeps it local.
+
 A public declaration tells a caller what to supply and which places it will recover. The defining module controls access to private fields, while the linked checker resolves the implementations used by the call. Read [package contracts](#package-contracts) to pin a public promise and [declaration queries](#declaration-queries) to inspect the resolved slots, origins and requirements.
 
 #### Package contracts
 
-In a mixed package, a physical file can import a local module by its short or package-qualified name. The loader resolves a declared package module before looking for a file. Within one scope, file and package imports that bind different paths to the same qualifier MUST be rejected. [Surface module lookup](../../surface/spec/SPEC.md#s-module-023)
+In a mixed package, a physical file can import a local module by its short or package-qualified name. The loader resolves a declared package module before looking for a file. Among dependencies, an exact package-qualified name takes precedence over a colliding short module name. An import MUST select one provider at that priority. Within one scope, file and package imports that bind different paths to the same qualifier MUST be rejected. In a value body, a local record or view can share an import alias. Qualified calls use the import and field expressions use the local value. [Surface module lookup](../../surface/spec/SPEC.md#s-module-023)
 
 A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
 
@@ -2934,8 +2959,11 @@ A `slice<bytes>` parameter borrows an array of immutable byte views. `slice.get 
 
 #### Reading a host record
 
-Declare a logical schema with `host Record field:Type ...`. Bind a read-only
-input with `val` and declare scratch with `locals`. A procedure can project
+Declare a borrowed record with `host Record field:Type ...` or indent its
+typed field groups below `host Record`. In a host field, `Row[]`,
+`slice<Row>` and `slice.Row` denote the same borrowed sequence of host
+records. Use `str[]` for a sequence of strings. Bind a read-only input
+with `val` and declare scratch with `locals`. A procedure can project
 a field, call a scalar helper and write to an owned buffer in the same
 checked graph. The following procedure reads one word from an application
 record.

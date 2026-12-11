@@ -87,6 +87,11 @@ structure Script where
   predicates : List Predicate := []
   counts : List Surface.Frame.CountLoop := []
   literals : Std.HashMap String Vive.Source.Declaration := {}
+  /-- Lexical exclusive children in the order of their lowered bounds. -/
+  children : List String := []
+
+def Script.childBounds? (s : Script) (d : Proc) (name : String) : Option ChildWindow := do
+  d.childWindows[← s.children.idxOf? name]?
 
 /-- Bind symbolic edges once for the whole command stream. The first
     declaration of a label and the first refusal retain their priority. -/

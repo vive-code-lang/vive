@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.HashMap
+
 namespace Vive.Core.FiniteFma
 
 /-- The source loop advances both byte cursors by one group before decreasing
@@ -24,7 +26,7 @@ structure Caller where
   calls : List (Nat × String)
 
 structure Plan where
-  rows : List Row := []
-  callers : List Caller := []
+  rows : Std.HashMap String Row := {}
+  callers : Std.HashMap String Caller := {}
 
 end Vive.Core.FiniteFma

@@ -2,6 +2,7 @@
 import Vive.InputArity
 import Vive.Source.Signature
 import Vive.Source.Targets
+import Vive.Source.PathLiteral
 import Vive.Identifier.Fresh
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Export.Retained
@@ -71,7 +72,10 @@ private def document (declarations : Array Declaration) (sourceFiles : Bool) :
   let mut mapping := #[]
   for d in declarations do
     let name := resultName? d
-    text := text.push (renderWords name d.header.words)
+    let header := match d.header.words with
+      | "import" :: path :: tail => "import" :: PathLiteral.render path :: tail
+      | other => other
+    text := text.push (renderWords name header)
     for ln in d.body do
       let (mark,op) := Source.statement ln.words
       let indent := if mark.isSome then "" else "  "

@@ -71,9 +71,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .object access => Object.render e pc access yes no
   | .host h =>
     match h with
-    | .field dst src record member _ =>
+    | .field dst src record member index =>
       let ty ← e.typeAt dst
-      let expr := e.layout.viewABI.readField e.layout.hostViews (r src) record member ty
+      let expr := e.layout.viewABI.readField e.layout.hostViews (r src) record member index ty
       return edges.assign (r dst) expr
     | .shareBytes dst src =>
       let extent := match (← e.typeAt src).referent with

@@ -38,6 +38,14 @@ fn constant() -> bits:word
 """)
     # The product alone rounds to 1. Only a fused step retains -2^-26.
     assert json.loads(subprocess.check_output([native, 'reference', src, 'constant']))['result'] == 0xb2800000
+    src.write_text("""type Sample = f32
+private fn square_add<T:float>(x k:T) -> out:T = fma(x, x, k)
+fn probe() -> bits:word
+  let x:Sample = 3
+  return square_add(x, -static(16777216 + 1) + 16777216).bits
+""")
+    # The first argument fixes binary32, so the second rounds to zero.
+    assert json.loads(subprocess.check_output([native, 'reference', src, 'probe']))['result'] == 0x41100000
 
 
 def literals(work):

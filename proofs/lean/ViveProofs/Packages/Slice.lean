@@ -7,8 +7,6 @@ import ViveProofs.Packages.Replay
 namespace ViveProofs.Packages.Slice
 open Vive.Core Vive.Compiler.Package
 
-variable {separate : Std.HashSet String}
-
 def selection (exports : List Export) (out : LinkPlan) (names : List String) : Selection :=
   ⟨exports.map (·.name),out.facts.map Prod.fst,names,out.singleUses,out.bankRoots⟩
 
@@ -18,15 +16,15 @@ def request (r : LinkRequest) (out : LinkPlan) (names : List String) :=
 def symbols (out : LinkPlan) := out.units.map Recipe.symbol
 
 variable {p : Checked} {es : List Export} {trusted : List String}
-  {summaries : Layout.Summaries} {optimize : Bool} {objects : Layout.Links} {archive : Layout.Names}
-  {dirs : Option (List (String × String))} {closed : Bool} {out : LinkPlan} {r : LinkRequest}
+  {o : RecipeOptions} {objects : Layout.Links} {archive : Layout.Names}
+  {closed : Bool} {out : LinkPlan} {r : LinkRequest}
 
 /-- Any selection of native symbols, including an empty selection,
     returns exactly the corresponding recipes, use receipts and boundary
     facts in their original order. The global placement data agree. -/
-theorem plan_selected (full : plan p es trusted summaries optimize objects archive dirs closed none separate = .ok out)
+theorem plan_selected (full : plan p es trusted ⟨o,objects,archive,closed,none⟩ = .ok out)
     (names : List String) :
-    plan p es trusted summaries optimize objects archive dirs closed (some (selection es out names)) separate = .ok (select names out) := by
+    plan p es trusted ⟨o,objects,archive,closed,some (selection es out names)⟩ = .ok (select names out) := by
   obtain ⟨l,run,hit⟩ := Result.bind_ok full
   obtain ⟨_,_,prod⟩ := Products.linked hit
   have order : out.facts.map Prod.fst = l.entries := by simp [prod.boundaries,List.map_map,Function.comp_def]
@@ -39,7 +37,7 @@ theorem plan_selected (full : plan p es trusted summaries optimize objects archi
 theorem compile (initial : r.compile units = .ok out) (full : r.selection = none) (names : List String) :
     (request r out names).compile units = .ok (select names out) := by
   obtain ⟨p,linked,ok⟩ := Result.bind_ok initial
-  unfold LinkRequest.planLinked at ok
+  unfold LinkRequest.planLinked LinkRequest.config at ok
   rw [full] at ok
   unfold LinkRequest.compile
   rw [linked]
@@ -47,9 +45,9 @@ theorem compile (initial : r.compile units = .ok out) (full : r.selection = none
 
 /-- The complete declaration receipt is necessary and sufficient even
     when emitting one recipe from a placement with all the roots. -/
-theorem minimum (full : plan p es trusted summaries optimize objects archive dirs closed none separate = .ok out)
+theorem minimum (full : plan p es trusted ⟨o,objects,archive,closed,none⟩ = .ok out)
     (names keys : List String) :
-    plan (Replay.retain p keys) es trusted summaries optimize objects archive dirs closed (some (selection es out names)) separate = .ok value ↔
+    plan (Replay.retain p keys) es trusted ⟨o,objects,archive,closed,some (selection es out names)⟩ = .ok value ↔
       out.reads ⊆ keys ∧ value = select names out := Replay.retain_iff (plan_selected full names)
 
 theorem recipe {r : Recipe} : r ∈ (select keys out).units ↔ r ∈ out.units ∧ r.symbol ∈ keys := by
@@ -95,15 +93,15 @@ private theorem objectNames_iff : n ∈ objectNames out ↔ Plans.Worker out n :
 def restored (es : List Export) (out : LinkPlan) (names order : List String) :=
   {selection es out names with boundaries := order}
 
-theorem plan_restored (full : plan p es trusted summaries optimize objects archive dirs closed none separate = .ok out)
+theorem plan_restored (full : plan p es trusted ⟨o,objects,archive,closed,none⟩ = .ok out)
     (same : Equivalent order (objectNames out)) (names : List String) :
-    ∃ used, plan p es trusted summaries optimize objects archive dirs closed (some (restored es out names order)) separate = .ok used ∧
+    ∃ used, plan p es trusted ⟨o,objects,archive,closed,some (restored es out names order)⟩ = .ok used ∧
       Agreement (select names out) used := by
   obtain ⟨l,prepare,hit⟩ := Result.bind_ok full
   obtain ⟨ws,hs,built⟩ := Products.linked hit
   let s := restored es out names order
   have filtered := linked (names := names) hit (Layout.derived prepare).mask
-  have cert : Plans.Certificate p es trusted ⟨summaries,optimize,dirs,separate⟩ objects archive closed none out l ws hs := ⟨prepare,built⟩
+  have cert : Plans.Certificate p es trusted ⟨o,objects,archive,closed,none⟩ out l ws hs := ⟨prepare,built⟩
   have keys : Equivalent s.boundaries l.entries := fun n => (same n).trans (objectNames_iff.trans cert.worker_request)
   have relist := place prepare (s := s) rfl built.banks built.single
   obtain ⟨next,run,agree⟩ := (reorder cert.layout keys).assemble filtered
@@ -124,7 +122,7 @@ theorem compile_restored (initial : r.compile units = .ok out) (full : r.selecti
     (same : Equivalent order (objectNames out)) (names : List String) :
     ∃ used, (resume r out names order).compile units = .ok used ∧ Agreement (select names out) used := by
   obtain ⟨p,linked,ok⟩ := Result.bind_ok initial
-  unfold LinkRequest.planLinked at ok
+  unfold LinkRequest.planLinked LinkRequest.config at ok
   rw [full] at ok
   obtain ⟨next,run,id⟩ := plan_restored ok same names
   refine ⟨next,?_,id⟩

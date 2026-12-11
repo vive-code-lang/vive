@@ -7,23 +7,12 @@ import ViveProofs.CoreSyntax.Body.Extension
 namespace ViveProofs.CoreSyntax.Body
 open Unicode
 
-theorem stops (pre : List Char) (plain : ∀ c ∈ pre, advance {} c = {})
-    (w : Word {} source (pre ++ ' ' :: rest) tail) : False := by
-  induction pre generalizing source with
-  | nil =>
-    cases w with | char data _ => exact data (by decide)
-  | cons c cs ih =>
-    cases w with
-    | char _ tail =>
-      rw [plain c (.head _)] at tail
-      exact ih (List.forall_mem_cons.mp plain).2 tail
-
 theorem Internal.unwritten (h : Internal chars) (w : Word {} source chars rem) : False := by
   cases h with
-  | tail => exact stops "tail".toList (by decide) w
-  | parallel => exact stops "parallel".toList (by decide) w
-  | arm => exact stops "case".toList (by decide) w
-  | refusal => exact stops "return".toList (by decide) w
+  | tail => exact Word.stops "tail".toList (by decide) w
+  | parallel => exact Word.stops "parallel".toList (by decide) w
+  | arm => exact Word.stops "case".toList (by decide) w
+  | refusal => exact Word.stops "return".toList (by decide) w
 
 theorem sentence_unwritten (h : Sentence source words) : ∀ token ∈ words, ¬Internal token.toList := by
   induction h with

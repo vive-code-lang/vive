@@ -21,7 +21,7 @@ theorem Callee.outgoing (c : Callee p q env (name,xs.length)) (passed : Binding 
 
 theorem Callee.installed (c : Callee p q env (name,xs.length)) (passed : Binding env b.proc pc full name xs)
     (old : Match env policy a.proc b.proc pc full s ls rs) :
-    Correspondence.Frame.Homes.Holds (env.worker c.after.decl.name).seed (entrySlots c.before (actuals s xs)) := by
+    Correspondence.Frame.Homes.Holds (env.worker c.after.decl.name).seed (entrySlots c.before (gatherArgs s xs)) := by
   have proof := ((env.worker name).check (knowledge env b.proc pc) xs []).get passed.2.2.2
   rw [c.label]
   exact proof.down old.history.observed.words (prepare_empty s xs)

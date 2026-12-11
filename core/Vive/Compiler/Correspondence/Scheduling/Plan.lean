@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Order
 import Vive.Core.Reference.Scheduler.Execution
 
@@ -201,14 +202,12 @@ abbrev Covered (p q : Checked) (scope : Scope) (name : String) :=
   ∃ a b, p.findProc? name = some a ∧ q.findProc? name = some b ∧ Body p scope a b
 
 private def allBodies (p q : Checked) (scope : Scope) :
-    (rest : List String) → Result (PLift (∀ n ∈ rest, Covered p q scope n))
-  | [] => .ok ⟨by simp⟩
-  | n :: ns => do
+    Result (PLift (∀ n ∈ scope.names, Covered p q scope n)) :=
+  Certification.all (xs := scope.names) fun n => do
     match before : p.findProc? n, after : q.findProc? n with
     | some a,some b =>
       let one ← body p scope a b
-      let more ← allBodies p q scope ns
-      return ⟨List.forall_mem_cons.mpr ⟨⟨a,b,before,after,one.down⟩,more.down⟩⟩
+      return ⟨a,b,before,after,one.down⟩
     | _,_ => throw s!"missing scheduled procedure '{n}'"
 
 structure Certificate (p q : Checked) (root : String) (pace : Pace := .clock) where
@@ -225,7 +224,7 @@ def certify (p q : Checked) (root : String) (pace : Pace := .clock) : Result (Ce
   let names := p.procs.map (·.decl.name)
   if inside : root ∈ names ∧ localWorker p root then
     let mayRefuse := fallible p q
-    return ⟨names,mayRefuse,rfl,inside.1,inside.2,(←allBodies p q ⟨names,pace,mayRefuse⟩ names).down⟩
+    return ⟨names,mayRefuse,rfl,inside.1,inside.2,(←allBodies p q ⟨names,pace,mayRefuse⟩).down⟩
   throw s!"missing local scheduler entry '{root}'"
 
 end Vive.Compiler.Correspondence.Scheduling

@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Instantiation.Callees
+import Vive.Core.IR.BodyFlow
 import Vive.Core.SSA.Build
 import Vive.Core.Difference.Plan
 import Vive.Core.Check.Flow
 import Vive.Core.ValueInputs
+import Vive.Core.DeferredIndex
 import Vive.Core.StoredWord.Transfer
 import Vive.Core.Optimize.Loops.Work
 import Vive.Core.Optimize.TableScans.Lookup
@@ -179,6 +180,11 @@ private def remap (op : Op) (homes : Array Nat) : Op :=
   op.mapOperands (fun _ i => homes[i]!) fun
     | .lit n => .lit n | .reg i => .reg homes[i]!
 
+private inductive Leaf where
+  | table (data : WordTable)
+  | insertion (op : Op)
+  | body (work : Nat) (accesses : Array Access)
+
 /-- A qualifying leaf uses scalar temporaries and caller-owned views. A new
     frame introduces no cleanup, address identity or grant transfer. -/
 private def portable (q : CheckedProc) : Bool :=
@@ -190,22 +196,37 @@ private def portable (q : CheckedProc) : Bool :=
         | _ => false
       | _ => false
 
-/-- Project an accessed formal's extent and its incoming index onto a caller.
-    This query only selects imports. The ordinary optimizer must establish
-    bounds again on the composed checked graph before omitting a test. -/
-private def demands (q : CheckedProc) (pc : Nat) (args : Array Nat) : Array GapPlan.Demand := Id.run do
-  let mut out := #[]
+/-- Keep only accesses whose index is a literal or an original input.
+    Register indices name the original formal slots. -/
+private def accessedInputs (q : CheckedProc) : Array Access := Id.run do
+  let mut accesses := #[]
   for h : i in [:q.code.size] do
     let some a := Access.atInstr q.code[i] | continue
-    let some view := args[a.owner]? | continue
+    match a.index with
+    | .lit _ => accesses := accesses.push a
+    | .reg j =>
+      let some (.input formal) := q.graph.valueAt? i j | continue
+      accesses := accesses.push {a with index := .reg formal}
+  return accesses
+
+private def leaf? (q : CheckedProc) (table? : CheckedProc → Option WordTable) : Option Leaf := do
+  if let some table := table? q then return .table table
+  if let some op := insertion? q then return .insertion op
+  guard (portable q)
+  let accesses := accessedInputs q
+  if accesses.isEmpty then
+    guard (q.code.size ≤ ({} : Loops.Prices).call + 1 && scalarExpression q)
+  return .body (q.code.countP fun ins => ins matches .step ..) accesses
+
+/-- A projection selects imports only. The optimizer must establish bounds
+    again on the composed checked graph before omitting a test. -/
+private def demands (accesses : Array Access) (pc : Nat) (args : Array Nat) : Array GapPlan.Demand :=
+  accesses.filterMap fun a => do
+    let view ← args[a.owner]?
     let index ← match a.index with
-      | .lit n => pure (.lit n : Core.Arg)
-      | .reg j => do
-        let some (.input f) := q.graph.valueAt? i j | continue
-        let some actual := args[f]? | continue
-        pure (.reg actual)
-    out := out.push (.indexed pc view index a.width)
-  return out
+      | .lit n => some (.lit n : Arg)
+      | .reg j => args[j]?.map (.reg ·)
+    return .indexed pc view index a.width
 
 private structure Site where
   pc : Nat
@@ -214,73 +235,79 @@ private structure Site where
   yes : Nat
   no : Nat
   queries : Array GapPlan.Demand
+  work : Nat
 
 /-- The caller immediately publishes and clears a fresh temporary.
     Reuse the destination only when every write to the result ends the
     callee. Earlier steps then see the original arguments even if they
     name that destination. Leave both continuations intact for other edges. -/
-private def Site.publish? (site : Site) (caller : CheckedProc) : Option Site := do
+private def Site.publish? (site : Site) (caller : CheckedProc) (slots : Array Slot) : Option Site := do
   let .step (.set dst (.reg tmp)) clear _ ← caller.code[site.yes]? | none
   let .step (.clear discarded) .. ← caller.code[clear]? | none
   let formal ← site.callee.decl.args.findIdx? (!·.live)
   guard (tmp == discarded && site.args[formal]? == some tmp &&
-    (Check.slotAt caller.decl dst).ty == .word)
+    slots[dst]!.ty == .word)
   guard (site.callee.code.all fun
     | .step op yes _ => Range.preservesSlot formal op ||
       (site.callee.code[yes]? matches some (.ret true))
     | _ => true)
   return {site with args := site.args.set! formal dst, yes := clear}
 
-private def collect (p : Sources) (caller : CheckedProc) (external : CheckedProc → Bool)
+private def collect (p : Sources) (caller : CheckedProc) (slots : Thunk (Array Slot)) (external : CheckedProc → Bool)
     (table? : CheckedProc → Option WordTable) : Array Instr × List String × Array Site := Id.run do
-  let uses := Thunk.mk fun _ => scalarUses caller
+  let uses := deferredIndex fun _ => scalarUses caller
+  let mut leaves : Std.HashMap String (Option (CheckedProc × Leaf)) := {}
   let mut sites := #[]
   let mut code := caller.code
   let mut imported := []
   for h : pc in [:caller.code.size] do
     let .step (.call n [] args []) yes no := caller.code[pc] | continue
-    let some q := p.procs[n]? | continue
-    if external q then continue
-    if let some table := table? q then
+    let candidate ← match leaves[n]? with
+      | some known => pure known
+      | none => do
+        let found := p.procs[n]?.bind fun q =>
+          if external q then none else (leaf? q table?).map (q,·)
+        leaves := leaves.insert n found
+        pure found
+    let some (q,leaf) := candidate | continue
+    let accepts (lengths : Bool) := args.Nodup && (args.zip q.decl.args).all fun (i,s) =>
+      let ty := slots.get[i]!.ty
+      ty == s.ty || (lengths && s.live && ty == .mutbytes && s.ty == .bytes)
+    match leaf with
+    | .table table =>
       if let some read := TableScans.constantRead? caller table pc args yes no then
         code := code.set! pc read
         imported := n :: imported
-      continue
-    let insert := insertion? q
-    unless insert.isSome || portable q do continue
-    unless args.Nodup do continue
-    let accepts (lengths : Bool) := (args.zip q.decl.args).all fun (i,s) =>
-      let ty := (Check.slotAt caller.decl i).ty
-      ty == s.ty || (lengths && s.live && ty == .mutbytes && s.ty == .bytes)
-    if let some op := insert then
+    | .insertion op =>
       unless accepts false do continue
       code := code.set! pc (.step (remap op args.toArray) yes no)
       imported := n :: imported
-      continue
-    let queries := demands q pc args.toArray
-    -- Only the total scalar-expression path can borrow a writable byte
-    -- view for a retained length input. Access imports keep exact types.
-    unless accepts queries.isEmpty do continue
-    -- An interior byte access can pay for a larger leaf. Without one,
-    -- only a small total expression used by a check or comparison is eligible.
-    if queries.isEmpty then
-      unless !caller.decl.cold && q.code.size ≤ ({} : Loops.Prices).call + 1 &&
-        scalarExpression q do continue
-      let (stores,tests) := uses.get
-      unless stores.contains pc do
-        -- A fresh result can join vacancy at a common exit block.
-        let tested := (args.zip q.decl.args).any fun (slot,formal) =>
-          !formal.live && (tests.contains (.result pc slot true) ||
-            (yes == no && tests.contains (.param yes slot)))
-        unless tested do continue
-    sites := sites.push (⟨pc,q,args.toArray,yes,no,queries⟩ : Site)
+    | .body work accesses =>
+      let actuals := args.toArray
+      let queries := demands accesses pc actuals
+      -- Only the total scalar-expression path can borrow a writable byte
+      -- view for a retained length input. Access imports keep exact types.
+      unless accepts queries.isEmpty do continue
+      -- An interior byte access can pay for a larger leaf. Without one,
+      -- only a small total expression used by a check or comparison is eligible.
+      if queries.isEmpty then
+        unless !caller.decl.cold && accesses.isEmpty do continue
+        let (stores,tests) := uses.get
+        unless stores.contains pc do
+          -- A fresh result can join vacancy at a common exit block.
+          let tested := (args.zip q.decl.args).any fun (slot,formal) =>
+            !formal.live && (tests.contains (.result pc slot true) ||
+              (yes == no && tests.contains (.param yes slot)))
+          unless tested do continue
+      sites := sites.push (⟨pc,q,actuals,yes,no,queries,work⟩ : Site)
   return (code,imported,sites)
 
 /-- Keep failure and success continuations separate. Rechecking the composed
     frame also accounts for partial writes and independently live caller owners. -/
 def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Bool := fun _ => false)
     (table? : CheckedProc → Option WordTable := fun _ => none) : CheckedProc × List String := Id.run do
-  let (initial,replaced,sites) := collect p caller external table?
+  let slots := caller.decl.indexedSlots
+  let (initial,replaced,sites) := collect p caller slots external table?
   let mut code := initial
   let mut imported := replaced
   if sites.isEmpty && imported.isEmpty then return (caller,[])
@@ -290,9 +317,8 @@ def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Boo
   for site in sites do
     let saved := site.queries.countP proof.proves
     -- Price one shared call and each removed guard against the leaf's work.
-    let work := site.callee.code.countP fun ins => ins matches .step ..
-    unless site.queries.isEmpty || (saved > 0 && work ≤ site.args.size + saved) do continue
-    let site := if site.queries.isEmpty then (site.publish? caller).getD site else site
+    unless site.queries.isEmpty || (saved > 0 && site.work ≤ site.args.size + saved) do continue
+    let site := if site.queries.isEmpty then (site.publish? caller slots.get).getD site else site
     let start := code.size
     let base := caller.decl.args.length + locals.size
     let homes := site.args ++ (List.range' base site.callee.decl.locals.length).toArray
