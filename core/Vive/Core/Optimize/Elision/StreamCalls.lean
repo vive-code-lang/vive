@@ -103,7 +103,7 @@ private theorem Event.raw (event : Event graph policy supply p pc s dst t) : Raw
 
 /-- Recover the current lap from the most recent external entry. The
     source prefix may include earlier completed activations of this loop. -/
-theorem active (single : singleEntry p head members)
+theorem active (single : SingleEntry p head members)
     (history : Provider.History graph policy supply p start pc s) (here : members.contains pc) :
     ∃ init lap, init.size = start.size ∧ Entered p head members policy init ∧
       Segment (Event graph policy supply p) members head init lap pc s := by
@@ -116,7 +116,7 @@ theorem active (single : singleEntry p head members)
   induction trace with
   | entry =>
     refine ⟨.entry,fun here => ?_⟩
-    have atZero : 0 = head := by simpa [here] using (Bool.and_eq_true_iff.mp single).1
+    have atZero : 0 = head := by simpa [here] using single.1
     subst head
     exact ⟨_,0,rfl,.first rfl,.enter⟩
   | @next pc s dst t _ edge previous =>

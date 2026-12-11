@@ -182,14 +182,14 @@ theorem Approved.fitted_arithmetic (c : Approved p r) (selected : c.arithmetic.f
   have used : (pc,q) ∈ c.arithmetic.facts.toList :=
     Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr Std.HashMap.getElem?_eq_some_getElem
   obtain ⟨_,ready,⟨sched⟩⟩ := c.projection.active (.inr (List.ne_nil_of_mem used)) shape start passed control
-  obtain ⟨away,record⟩ := Bool.and_eq_true_iff.mp (List.all_eq_true.mp sched.factors _ used)
-  have visited := sched.visits shape ready control stop counted path (by simpa using away)
-  simp only [Array.toArray_toList,Stream.Fitted.at?,site] at record
+  obtain ⟨away,es,issued,record⟩ := sched.factors _ used
+  have visited := sched.visits shape ready control stop counted path away
+  simp only [Array.toArray_toList,Stream.Fitted.at?,site] at issued
   cases hit : c.spans[q.field]? with
-  | none => simp [hit] at record
+  | none => simp [hit] at issued
   | some span =>
-    simp only [hit,bind,Option.bind] at record
-    split at record <;> try contradiction
+    simp only [hit,bind,Option.bind] at issued
+    split at issued <;> try contradiction
     rename_i supported
     let scale := span.scale.toNat / q.unit
     let step := span.step.toNat / q.unit
@@ -204,14 +204,16 @@ theorem Approved.fitted_arithmetic (c : Approved p r) (selected : c.arithmetic.f
     have read {arg x a b} (value : readArg s arg = .ok x)
         (eq : Stream.unscaled arg span.base a b ∈ sched.trace.rows.getD pc []) :=
       readUnscaled base value ((sched.trace.facts shape ready path).2 _ eq)
-    unfold Stream.Fitted.terms? at record
-    split at record <;> try contradiction
+    unfold Stream.Fitted.terms? at issued
+    split at issued <;> try contradiction
     · rename_i d a b kind
       intro l v left right
       cases input : q.input? a b with
-      | none => simp [input] at record
+      | none => simp [input] at issued
       | some arg =>
-        simp [input] at record
+        simp [input] at issued
+        subst es
+        simp at record
         obtain ⟨x,k,value,bound,order⟩ := productOperand q input left right
         have sum : x = lhs + rhs := read value record
         have high := (both k bound).2.2.2
@@ -219,12 +221,14 @@ theorem Approved.fitted_arithmetic (c : Approved p r) (selected : c.arithmetic.f
         · rw [sum]; exact high.1
         · rw [sum]; exact high.2
     · intro l v left right
+      cases issued
       simp at record
       have lo : l = lhs := by simpa [lhs,scale] using read left record.1
       have sum : v = lhs + rhs := read right record.2
       rw [lo,sum]
       exact (both 0 (by simp)).2.1
     · intro l v left right
+      cases issued
       simp at record
       have lo : l = rhs := by simpa [rhs,step] using read left record.1
       have sum : v = lhs + rhs := read right record.2
