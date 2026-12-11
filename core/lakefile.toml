@@ -73,6 +73,7 @@ roots = ["scanner.Rendering"]
 name = "surfaceProofs"
 srcDir = "tests/integration"
 root = "tooling.SourceTyping"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 # Compile the large replay clients against the same objects as viveCoverage.
 # The work happens in imported modules. Skip optimizing the fixture drivers.
@@ -86,13 +87,13 @@ moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
 name = "renderedIntegers"
 srcDir = "tests/integration"
 root = "integers.Rendered"
-moreLeancArgs = ["-O0"]
+moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "surfacePrograms"
 srcDir = "tests/integration"
 root = "tooling.SurfacePrograms"
-moreLeancArgs = ["-O0"]
+moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
 
 # The nativeC build already supplies the Reference reader's imported objects.
 [[lean_exe]]
