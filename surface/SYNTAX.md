@@ -3327,7 +3327,8 @@ a caller's `..body` block also keep their original meaning. Inside
 `instructions`, a supplied block can use `static if`, `static for` and
 `static let`. An assembly fragment can select its `..body` at most once.
 
-The wildcard picks up bare `=` and `:=` targets, `let` names, initialized
+The wildcard picks up bare `=` and `:=` targets, typed `name:T :=`
+bindings, `let` names, initialized
 `using` names, explicit `place name = root` aliases, loop binders and
 `static let` names. To keep an output available by its usual name, add
 a parameter such as `out=out`. A place only written by a call needs an
@@ -3347,10 +3348,13 @@ private place per index. Read the first with `{saved}0`. If you
 prefer `{saved}_{i}`, read it with `{saved}_0`. These names stay private
 when passed to another fragment.
 You can make a local function private too. Declare `local read` and
-define `let read = fn => value` in the fragment. Call `read()?` there
+define `read := fn => value` in the fragment. Call `read()?` there
 or from another local function. To handle refusal, use `if try read(result)`.
 The caller's own `read` stays in scope in the caller's block.
 `isolated` and `permit` check the same local function and its captured inputs.
+A stored closure can use `task:Read := fn` followed by an indented body.
+It can capture a private local even if the caller has a place with the
+same name. [Stored closure in a fragment](../core/tests/integration/callable/private.vive)
 Private names follow the usual place rules. For example, `clz hi n`
 can introduce a word, and `each [hi mid]` can read both private places.
 For more examples, see the [binary search](../core/std/partition_point.vive)

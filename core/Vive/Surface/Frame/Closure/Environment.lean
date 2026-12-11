@@ -14,6 +14,21 @@ structure Capture where
   mode : CallMode
   deriving Inhabited
 
+private def captureName (i : Nat) (used : String → Bool) : String := Id.run do
+  let mut n := "_capture" ++ toString i
+  while used n do n := n ++ "_"
+  return n
+
+/-- A fragment's private lexical spelling can be a worker parameter, but
+    a nominal environment needs identifier-shaped field names. Preserve
+    the public captures and give each private one its own ordinal. -/
+def receiverFields (captures : List Capture) : List Capture :=
+  if !captures.any (privateName ·.name) then captures
+  else
+    let used := Std.HashSet.ofList (captures.map Capture.name)
+    captures.zipIdx.map fun (c,i) =>
+      if privateName c.name then {c with name := captureName i used.contains} else c
+
 structure Environment where
   constructor : String
   params : List String
@@ -75,12 +90,7 @@ private def adapter (e : Environment) (site : Source.Line) (target : String) (ca
     let fields := captures.map fun c => self.name ++ "." ++ c.name
     body := #[emit (["call",target] ++ args ++ fields ++ ["?"]),emit ["return","ok"]]
   else
-    let mut slots := #[]
-    for (_,i) in captures.zipIdx do
-      let mut n := "_capture" ++ toString i
-      while n == self.name || args.contains n do n := n ++ "_"
-      slots := slots.push n
-    let fields := slots.toList
+    let fields := captures.zipIdx.map fun (_,i) => captureName i (fun n => n == self.name || args.contains n)
     unless fields.isEmpty do
       body := body.push <| emit ("locals" :: fields.zipWith (fun n c => n ++ ":" ++ c.ty) captures)
     body := body.push (emit (["unpack",self.name] ++ fields))
@@ -109,8 +119,9 @@ def construct (e : Environment) (t : Token) (site : Source.Line) (target : Strin
       emit t.toSite ["dup",copy,c.actual]
       pure copy
     fields := fields.push field
-  let record := ["private","mobile","record",e.receiver] ++ captures.map fun c => c.name ++ ":" ++ c.ty
-  let adapter := e.adapter site target captures
+  let stored := receiverFields captures
+  let record := ["private","mobile","record",e.receiver] ++ stored.map fun c => c.name ++ ":" ++ c.ty
+  let adapter := e.adapter site target stored
   let bind := Interface.binding site e.method e.arguments adapter.procedure.get!.name
   let key := e.call.memberKey e.constructor
   modify fun s => {s with
