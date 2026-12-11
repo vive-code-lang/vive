@@ -116,7 +116,7 @@ def check(compiler, file, count):
 def joins(area, shape, n, rounds, compiler):
     # Each procedure XORs the integers from 1 through min(key, n).
     lines = ['proc fold in key:word total?:word ok = total err =']
-    locals_count = {'diamonds': n, 'ladder': 0, 'dispatch': n + 1}[shape]
+    locals_count = {'diamonds': n, 'ladder': 0, 'dispatch': n + 1, 'guards': n}[shape]
     if locals_count:
         lines.append('  locals ' + ' '.join(f'x{i}:word' for i in range(locals_count)))
     lines.append('  set total 0')
@@ -124,6 +124,11 @@ def joins(area, shape, n, rounds, compiler):
         for i in range(n):
             lines += [f'  lt {i} key else next{i}',
                       f'  set x{i} {i+1}', f'  xor total total x{i}', f'next{i}:']
+    elif shape == 'guards':
+        lines.extend(f'  set x{i} {i+1}' for i in range(n))
+        for i in range(n):
+            lines += [f'  lt {i} key else done', f'  xor total total x{i}']
+        lines.append('done:')
     elif shape == 'dispatch':
         lines += ['  set x0 0', 'loop:', '  lt x0 key else done']
         for i in range(1, n + 1):
@@ -155,7 +160,7 @@ def main():
     cases = p.add_mutually_exclusive_group()
     cases.add_argument('--records', action='store_true', help='visit every field of a plain and generic product')
     cases.add_argument('--body-only',action='store_true',help='vary operations inside one procedure')
-    cases.add_argument('--flow', choices=['diamonds', 'ladder', 'dispatch'],
+    cases.add_argument('--flow', choices=['diamonds', 'ladder', 'dispatch', 'guards'],
                        help='check a procedure with many branch joins')
     a = p.parse_args()
     compiler = a.compiler.resolve()
