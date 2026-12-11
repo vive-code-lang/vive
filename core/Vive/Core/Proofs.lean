@@ -16,6 +16,7 @@ import Vive.Core.SSA.WordFacts.Transfer
 import Vive.Core.Optimize.LoanSplitProof
 import Vive.Core.Optimize.Loops.SplitHistoryProof
 import Vive.Core.Optimize.Loops.AccessSummaryProof
+import Vive.Core.Optimize.Loops.EntrySpanProof
 import Vive.Core.Optimize.Loops.BulkProof
 import Vive.Core.Optimize.Loops.StreamFoldProof
 import Vive.Core.Optimize.Loops.Lanes.Bounds

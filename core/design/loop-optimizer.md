@@ -416,6 +416,8 @@ can share one [difference solver](../Vive/Core/Difference/Plan.lean) replay.
 It retains answers at the requested instructions and releases the solver's
 intermediate states. Each loop still needs a proof at every incoming edge.
 
+The [entry arithmetic proofs](../Vive/Core/Optimize/Loops/EntrySpanProof.lean)
+cover exact subtraction, field bounds and the separation of row starts.
 A counted loop reading a field of `width` bytes at `i * stride` needs
 the last active field to fit. When `count ≤ source.len / stride` and
 `width ≤ stride`, every `i < count` satisfies
@@ -1932,7 +1934,7 @@ nonzero starting index uses the usual clipped prefix.
 
 In `tagged_rows` the loop starts at zero. Reading the tags after the
 two rows proves both extents. Each start is a multiple of 68, so distinct
-rows cannot overlap. The [entry proof](../Vive/Core/Optimize/Loops/EntrySpan.lean)
+rows cannot overlap. The [entry analysis](../Vive/Core/Optimize/Loops/EntrySpan.lean)
 uses facts from successful accesses on every incoming path. It checks
 that neither the ordinal multiplication nor the tag offset can wrap.
 For `tagged_sum`, two inputs feed a third row. The planner checks
