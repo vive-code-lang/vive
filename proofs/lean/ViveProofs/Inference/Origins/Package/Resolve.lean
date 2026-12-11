@@ -36,17 +36,20 @@ private theorem statement (ok : resolvedBody ctx ps src = .ok (.statements ys)) 
     cases ok
   exact ⟨_,_,rfl,Rewrite.block (by assumption)⟩
 
-theorem resolved (ok : resolvedFn ctx f = .ok g) : From f g := by
+theorem resolved (ok : resolvedFn ctx f required = .ok g) : From f g := by
   unfold resolvedFn at ok
-  obtain ⟨ps,params,ok⟩ := bind_ok ok
-  obtain ⟨_,_,ok⟩ := bind_ok ok
-  obtain ⟨body,read,ok⟩ := bind_ok ok
-  cases ok
-  refine ⟨param_names ((Rewrite.mapM_ok ..).mp params) (fun _ _ got => parameter got),?_⟩
-  intro ys eq
-  change body = .statements ys at eq
-  subst body
-  exact statement read
+  cases required <;> simp only [Bool.false_eq_true,↓reduceIte] at ok
+  all_goals
+    obtain ⟨ps,params,ok⟩ := bind_ok ok
+    obtain ⟨_,_,ok⟩ := bind_ok ok
+    obtain ⟨body,read,ok⟩ := bind_ok ok
+    cases ok
+    constructor
+    · first | (cases params; rfl) | exact param_names ((Rewrite.mapM_ok ..).mp params) (fun _ _ got => parameter got)
+    intro ys eq
+    change body = .statements ys at eq
+    subst body
+    exact statement read
 
 def Adjusted (f g : FunctionDecl) :=
   written g = written f ∧ (∀ xs, g.body = .statements xs → f.body = .statements xs)

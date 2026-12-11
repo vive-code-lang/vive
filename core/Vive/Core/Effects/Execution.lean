@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Effects.Host
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Sound
 
 /-! An invariant over arbitrary interleavings of actual interpreter steps.
     Memory is a parameter of each step, so the proof need not assume a

@@ -1,7 +1,7 @@
 import ordering.vive
 
 # Compare adjacent borrowed values. An ordinary refusal leaves sorted vacant.
-method compare_by<P,T> in policy:ref<P> previous:ref<T> item:ref<T> order?:Ordering ok = order err =
+method compare_by<P,T>(policy:ref<P> previous item:ref<T> order?:Ordering) ok = order err =
 
 fn slice_is_sorted_by<P,T>(edit policy:ref<P>, edit data:slice<T>) -> sorted:word
   let previous item:ref<T>, order:Ordering

@@ -16,9 +16,10 @@ def CommandSource.capture (file : System.FilePath) (choices : Source.Implementat
   let dir ← IO.currentDir
   let label := Surface.ModuleGraph.entryLabel file.toString
   -- A newly created local file can shadow the bundled entry on the next build.
-  let aliases := files.aliases.push (dir / file).toString
+  let selected := files.texts.head!.1
+  let aliases := files.aliases.push ((dir / file).toString, selected)
   let aliases := if label == file.toString || label == path.toString then aliases
-    else aliases.push (dir / label).toString
+    else aliases.push ((dir / label).toString, selected)
   return ⟨path,{files with aliases}⟩
 
 def CommandSource.load (file : System.FilePath) (choices : Source.Implementations := {}) :

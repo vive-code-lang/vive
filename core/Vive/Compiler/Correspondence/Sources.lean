@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Sources.Frames
 import Vive.Compiler.Correspondence.Values.Lowering
 import Vive.Compiler.Package.Load
+import Vive.Core.Check.Arguments
 import Vive.Core.Requirements.Structural
 
 /-! Restore source catalogs from file closures, bound providers and

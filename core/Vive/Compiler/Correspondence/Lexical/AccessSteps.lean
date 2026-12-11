@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Ports
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.CopyBytes.Access
 
 /-! Primitive steps for a supplied view. A packed read decodes the
     ordered octets mathematically. A store changes exactly the selected

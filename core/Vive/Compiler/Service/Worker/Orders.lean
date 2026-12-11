@@ -23,9 +23,9 @@ inductive Orders (c : Product p trusted opts) (model : Backend := backend c.unit
 
 def withCreation (c : Product p trusted opts) (model : Backend) (schedule : C.Service.Body.Scheduling.Profile)
     (checkStarts := true) : Result (Orders c model schedule × Creation c model schedule) := do
-  if let .ok solo := read c (C.Service.Body.Scheduling.soloAt schedule.granularity) model then
+  if let .ok solo := read c (C.Service.Body.Scheduling.soloAt schedule.granularity) model soloQuiet then
     return (.solo solo,⟨.solo,solo⟩)
-  let checked ← read c (orderAt schedule.granularity id) model
+  let checked ← read c (orderAt schedule.granularity id) model sessionQuiet
   if checkStarts then
     if let .ok all := Schedules.certify c model schedule .either then
       return (.joined checked (Schedules.Independent.fixed all),⟨.independent,all⟩)

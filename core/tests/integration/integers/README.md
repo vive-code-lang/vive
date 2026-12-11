@@ -9,6 +9,18 @@ type WideScore = range<-40,100,i32>
 fn update(x delta:Score) -> result:WideScore = x + delta
 ```
 
+For a Boolean procedure argument, pass `true` or `false`. The external
+result is 1 or 0. Equal flags give a successful false result.
+
+<!-- vive:run -->
+```sh
+./vive run core/tests/integration/integers/kernels.vive flags_differ true true
+```
+
+```json
+{"status":"ok","result":0}
+```
+
 ## Observe a refused update
 
 From the repository root, use the [Core toolchain](../../../README.md#try-it) to build the tools with `./dev build vive nativeC`. Then run the same entry twice.
@@ -26,7 +38,7 @@ core/.lake/build/bin/vive run core/tests/integration/integers/kernels.vive updat
 
 The return type widens the stored value because every `Score` fits in a `WideScore`. The addition produces a `Score`, so 101 takes the refusal edge before the conversion to `WideScore`. Both invocations of the interpreter exit successfully. The JSON status describes the program’s outcome.
 
-The generated C entry takes two `int8_t` inputs and an `int32_t *` for the result. It validates the inputs before calling the worker. On refusal it returns `false` and preserves the caller’s result slot. With Clang installed, run `python3 core/tests/integration/integers/check.py` from the root after the build. The [runner](check.py) checks both calls against Reference and C, then passes an out-of-range input directly to C and checks that the output still holds its sentinel.
+The generated C entry takes two `int8_t` inputs and an `int32_t *` for the result. It validates the inputs before calling the worker. On refusal it returns `false` and preserves the caller’s result slot. With Clang installed, run `./dev check source --test core/tests/integration/integers/check.py` from the root. This builds the compiler and coverage tools and runs the independent [integer checks](check.py) concurrently. The update check compares both calls against Reference and C, then passes an out-of-range input directly to C and checks that the output still holds its sentinel.
 
 ## Choose an operation
 
@@ -68,8 +80,7 @@ C lowering and the host compiler sit outside the scheduler theorem. See the [Cor
 Run the statement reader from `core/`. It checks the [integer](kernels.vive) and [strided bitmap](strided-bitmap.vive) fixtures together.
 
 ```sh
-lake build Vive.Core.Native.ScalarC.Emission Vive.Core.Native.ScalarC
-lake env lean --run tests/integration/integers/Rendered.lean
+lake exe renderedIntegers
 ```
 
 For each selected checked integer instruction, the reader invokes the ordinary emitter and parses its complete C statement, including the jumps. The [validation theorem](../../../../proofs/lean/ViveProofs/Renderer.lean) applies when the parsed code matches the required operations. Given a typed Core frame, corresponding input objects and a writable destination, executing the text in the scalar C model reaches the same successor as Reference. Refusal preserves the entire outer store. Success changes the destination, which can itself be an input. Preserving other live slots requires their addresses to be distinct from that destination. The [test](Rendered.lean) also changes the signed division guard and checks that the validator rejects the altered C.

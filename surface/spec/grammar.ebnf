@@ -195,7 +195,7 @@ package-exit = ( "ok" | "err" ), [ "(", [ IDENT, { ",", IDENT } ], ")" ], "=", I
 import-decl = "import", ( path | STRING ), [ "as", IDENT ], ";" ;
 declaration = braced-declaration | projection-group | [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
 projection-group = "core", "{", IDENT, { ",", IDENT }, "}", "->", type, ";" ;
-domain-decl = "domain", IDENT, "=", ( signed-integer, "..", signed-integer | "word" | integer-type ), ";" ;
+domain-decl = "domain", IDENT, "=", ( signed-integer, [ "..", signed-integer ] | "word" | integer-type ), ";" ;
 alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
 signed-integer = [ "-" ], INT ;
 record-decl = "record", IDENT, [ parameters ], "{", { field }, "}" ;
@@ -289,7 +289,8 @@ frame-declaration = braced-declaration | [ "private" | "policy" ], ( frame-proce
 frame-import = "import", ( STRING | frame-word ), [ "as", CORE-NAME ], ";" ;
 frame-procedure = "proc", frame-word, [ "cold" ], "(", [ frame-formal, { ",", frame-formal } ], ")",
                   "ok", frame-arguments, "err", frame-arguments, frame-block ;
-frame-formal = [ "val" ], frame-word ;
+frame-formal = [ "val" ], ( frame-word | frame-slot, { frame-slot }, ":", frame-word ) ;
+frame-slot = CORE-NAME, [ "?" ] ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" )
                 | "codes", frame-arguments, "{", { ( frame-word | "(", code-name, { code-name }, ")" ), frame-arguments, ";" }, "}" ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
@@ -383,7 +384,7 @@ place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
 opened-place = "..", CORE-NAME | selected-place ;
 named-input = logical-input | [ "edit" | "take" | "val" ], "..", CORE-NAME
             | "..", CORE-NAME, ":", CORE-NAME ;
-logical-error = CORE-NAME, [ ":", frame-word ] ;
+logical-error = CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
 frame-states = frame-state, { ",", frame-state } ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;

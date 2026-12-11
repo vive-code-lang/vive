@@ -7,10 +7,8 @@ private record SliceConcatSlot<T> anchored slice<Vector<T>> dest:Vector<T> row i
 
 places: word
 
-places scan:SliceConcat<T>@rows
-places slot:SliceConcatSlot<T>@rows
-places sep:slice<T>
-places rows:slice<Vector<T>>
+places scan:SliceConcat<T>@rows slot:SliceConcatSlot<T>@rows
+places sep:slice<T> rows:slice<Vector<T>>
 
 private fn joined_length<T> edit rows, gap -> size
   let vec:ref<Vector<T>>

@@ -5,7 +5,9 @@ Surface decides what an expression means, which declarations it can see and whic
 ## Boundary and entry paths
 
 A packed view such as `bytes<u24be>` keeps its layout in the Core
-signature. Surface translates its element indices into byte offsets.
+signature and in a saved declaration interface. A prototype with a plain
+`Bytes` parameter cannot bind that packed input. Surface translates packed
+element indices into byte offsets.
 A named layout such as `packed Packet words:u32le tag:u16be[3]` also
 keeps its name across calls. `p.len` counts bytes, `p.words.len` counts
 complete four-byte words, and `p.tag` reads two bytes at offset 3.
@@ -99,6 +101,14 @@ Write one `word` per Core type parameter in the explicit target, such as
 target spelling. For a mismatched scalar parameter, use the missing Core
 input name in the prototype and keep the Surface domain. Parameter order
 can differ. [Provider binding rules](spec/SPEC.md#s-library-002)
+
+For file-backed providers, the Surface request server reads the sources and
+resolves imports on each check. It can reuse the last checked declarations
+when the roots, file contents and import targets agree. It checks the client
+and its requested permissions each time.
+
+A saved interface retains the published method bindings, requirements and
+record layouts. Core checks the selected implementation in the linked program.
 
 ## Direct runtime scalar export
 

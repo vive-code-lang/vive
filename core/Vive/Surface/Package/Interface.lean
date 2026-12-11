@@ -1,4 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLiterals.Hex
+import Vive.Identifier.Qualified
+import Vive.Surface.Intrinsic
 import Vive.Source.Visibility
 import Vive.Surface.Elaboration.Numeric
 import Vive.Surface.Frame.TypeNames
@@ -10,15 +13,8 @@ namespace Vive.Surface.Package
 abbrev Result := Except String
 
 /-- Each component starts with a separator outside the UTF-8 hex alphabet. -/
-def physicalName (parts : List String) : String := Id.run do
-  let digits := "0123456789abcdef".toUTF8
-  let digit := fun n => Char.ofNat digits[n]!.toNat
-  let mut id := "mixed"
-  for part in parts do
-    id := id.push '_'
-    for b in part.toUTF8.data do
-      id := id.push (digit (b.toNat / 16)) |>.push (digit (b.toNat % 16))
-  return id
+def physicalName (parts : List String) : String :=
+  parts.foldl (fun out part => part.toUTF8.foldl Core.ByteLiterals.appendHexByte (out.push '_')) "mixed"
 
 /-- Shared procedure identity, also used for object-only packages. -/
 def memberName (package module name : String) := physicalName [package,module,name]
@@ -134,10 +130,7 @@ def Scope.module? (s : Scope) (name : String) : Result Interface := do
   | [] => throw s!"unknown imported module {name}"
   | _ => throw s!"ambiguous imported module {name}"
 
-def qualified (s : String) : Option (String × String) := do
-  let k := s.splitOn "."
-  let _ :: _ :: _ := k | none
-  return (String.intercalate "." k.dropLast,k.getLast!)
+abbrev qualified := Identifier.qualified
 
 /-- A qualified nominal may carry its defining module's exact origin.
     An archived type binding also refers to an origin in this registry.
@@ -159,7 +152,7 @@ def Scope.type (s : Scope) (m : Interface) (name : String) : Result (Interface �
 /-- The declaring module may provide a nominal with a view type's
     ordinary spelling. An exact origin selects the original context. -/
 def Interface.builtin (m : Interface) (label : String) :=
-  label == "Bool" || (["Word","Bytes","Words"].contains label && !m.types.contains label)
+  (Intrinsic.lookup? label m.types.contains).isSome
 
 def Scope.builtin? (s : Scope) (m : Interface) (name : String) : Option (Interface × String) := do
   if m.builtin name then return (m,name)

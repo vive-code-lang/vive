@@ -58,8 +58,8 @@ theorem declared (types : TypeNames) (sig : d.procedure = some p) (authored : Fi
     ∃ q, (types.declaration d).procedure = some q ∧ SameMarkers p.frame q.frame :=
   ⟨_,File.indexed types sig,retyped types p authored⟩
 
-private theorem map_after (types : TypeNames) (head : List String) :
-    signs (head.takeWhile (· != "in") ++ (head.dropWhile (· != "in")).map types.procedureSlot) = signs head := by
+private theorem map_after (types : TypeNames) (head : List String) (before : String → Bool) :
+    signs (head.takeWhile before ++ (head.dropWhile before).map types.procedureSlot) = signs head := by
   have append_ (as bs : List String) : signs (as ++ bs) = signs as ++ signs bs := List.filter_append ..
   rw [append_,(procedureSlot types).map,←append_,List.takeWhile_append_dropWhile]
 
@@ -69,7 +69,7 @@ theorem header (types : TypeNames) (sig : d.procedure = some p) :
   simp only [Id.run,sig,span_eq,pure_bind]
   split
   · rfl
-  · exact map_after _ _
+  · exact map_after _ _ _
 
 theorem authored_at (site : File.NamedSite types file rows d) (has : d.procedure = some q) :
     ∃ raw p, d.header.number = raw.header.number ∧ File.Site file rows raw ∧ raw.procedure = some p ∧ Header.Declared raw.header.words p ∧

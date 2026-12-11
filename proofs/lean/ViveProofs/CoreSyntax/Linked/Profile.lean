@@ -15,7 +15,7 @@ open Vive.Frontend.Body (start)
 theorem entry_physical (physical : Header.Physical words src) :
     entry v f d src head = Vive.Frontend.decorate (v.scoped f.path (Vive.Frontend.Inputs.ordinary f.path d src)) head := by
   obtain ⟨_,_,_,_,_,frame⟩ := physical
-  have plain : src.frame.logical = none := by generalize src.frame = sig at frame ⊢; cases frame; rfl
+  have plain : src.frame.logical = none := by generalize src.frame = sig at frame ⊢; cases frame <;> rfl
   simp only [entry, Resolved.physical_origins plain]
 
 def Lexical (f : Inputs) (d : Declaration) (src : Procedure) (p : Proc) :=

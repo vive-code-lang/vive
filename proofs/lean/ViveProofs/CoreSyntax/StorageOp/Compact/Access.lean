@@ -1,19 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Compact.Meaning
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Resolve.Storage
 
 /-! The length operation also admits an indirect cursor.
     The cursor must be owned to close or advance it. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Compact
 open Vive.Core
-open Check (compactElem resolveOrdinaryOp)
+open Check (compactElem resolveCompactOp)
 open Header (bind_iff)
 open SystemOp (typed_iff)
 
 theorem elem_iff : compactElem s i = .ok t ↔ (s.slot i).ty = .compact t := by
   unfold compactElem; split <;> simp_all [pure,Except.pure,throw]
 
-theorem length_iff : resolveOrdinaryOp p s ["compact.len",dst,src] = .ok op ↔
+theorem length_iff : resolveCompactOp rs s ["compact.len",dst,src] = .ok op ↔
     Meaning s ["compact.len",dst,src] op := by
   constructor
   · intro ok

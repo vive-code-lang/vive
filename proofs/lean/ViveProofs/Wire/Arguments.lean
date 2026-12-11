@@ -19,7 +19,7 @@ theorem Arguments.length (h : Arguments env ps vs ws) :
 
 private theorem map_list (params : List (String × Ty)) (values : List Json) (words : List UInt64)
     (same : params.length = values.length) :
-    ((params.zip values).mapM fun ((_,ty),v) => bindWord env path site ty v) = .ok words ↔
+    ((params.zip values).mapM fun ((name,ty),v) => bindWord env path site name ty v) = .ok words ↔
     Arguments env params values words := by
   induction params generalizing values words with
   | nil =>
@@ -46,7 +46,7 @@ private theorem map_list (params : List (String × Ty)) (values : List Json) (wo
         cases h with
         | cons arg rest =>
           dsimp only
-          rw [(bindWord_iff env path site ..).2 arg, (ih _ _ same).2 rest]
+          rw [(bindWord_iff env path site name ..).2 arg, (ih _ _ same).2 rest]
           rfl
 
 theorem boundWords_iff (env : TypeEnv) (fn : CheckedFunction) (vs : Array Json) (ws : Array UInt64) :
@@ -55,7 +55,7 @@ theorem boundWords_iff (env : TypeEnv) (fn : CheckedFunction) (vs : Array Json) 
   by_cases size : vs.size = fn.params.size
   · simp only [size, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, pure_bind]
     rw [Array.mapM_eq_mapM_toList, Array.toList_zip]
-    let read := (fn.params.toList.zip vs.toList).mapM fun ((_,ty),v) => bindWord env fn.path fn.decl.name.toSite ty v
+    let read := (fn.params.toList.zip vs.toList).mapM fun ((name,ty),v) => bindWord env fn.path fn.decl.name.toSite name ty v
     have same : fn.params.toList.length = vs.toList.length := size.symm
     have sameList := map_list (env := env) (path := fn.path) (site := fn.decl.name.toSite)
       fn.params.toList vs.toList ws.toList same

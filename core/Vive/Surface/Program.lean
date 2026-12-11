@@ -29,14 +29,15 @@ private def LoadOptions.providerFiles (options : LoadOptions) (graph : ModuleGra
   return (← ModuleGraph.libraries).providers graph
 
 /-- Admit a frozen module graph, including the exact topology restored by authoring tools. -/
-def ofGraph (graph : ModuleGraph) (options : LoadOptions := {}) : IO Program := do
+def ofGraph (graph : ModuleGraph) (options : LoadOptions := {})
+    (session? : Option Provider.Session := none) : IO Program := do
   let providerFiles ← options.providerFiles graph
   let provider ← match options.providerInterface, providerFiles with
     | some api,_ =>
       let entry := graph.modules[0]!
       some <$> IO.ofExcept ((Provider.Catalog.ofJson api).mapError fun msg =>
         s!"{entry.label}:{entry.parsed.name.line}:{entry.parsed.name.column}: S_LIBRARY: {msg}")
-    | _,file :: rest => some <$> Provider.Catalog.load file rest
+    | _,file :: rest => some <$> Provider.Catalog.load file rest session?
     | _,[] => pure none
   let frontend ← IO.ofExcept (Frontend.admit graph provider options.toOptions)
   unless ← graph.unchanged do
@@ -44,9 +45,10 @@ def ofGraph (graph : ModuleGraph) (options : LoadOptions := {}) : IO Program := 
     return ← IO.ofExcept (failAt entry.label entry.parsed.name.toSite "S_STALE" "module source changed during checking")
   return {toFrontend := frontend, providerFiles}
 
-def loadWith (path : FilePath) (options : LoadOptions := {}) (entryRead : Option String := none) : IO Program := do
+def loadWith (path : FilePath) (options : LoadOptions := {}) (entryRead : Option String := none)
+    (session? : Option Provider.Session := none) : IO Program := do
   let standalone := (options.features.getObjValAs? Bool "isolated_failure_scopes").toOption.getD false
-  ofGraph (← ModuleGraph.load path options.source options.files standalone entryRead) options
+  ofGraph (← ModuleGraph.load path options.source options.files standalone entryRead) options session?
 
 def load (path : FilePath) (provider : Option FilePath := none) :=
   loadWith path {providers := provider.toList}

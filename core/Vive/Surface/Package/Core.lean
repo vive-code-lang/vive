@@ -50,7 +50,7 @@ private def Imports.read (s : Imports) (scope : Scope) (path : String) (site : S
     return ({s with bindings,fileAliases := alias :: s.fileAliases},false)
   let other ← scope.module? name
   let alias ← match rest with
-    | [] => pure (name.splitOn ".").getLast!
+    | [] => pure (Identifier.short name)
     | ["as",n] => pure n
     | _ => failAt path site "S_IMPORT" "expected import MODULE [as ALIAS]"
   let bindings ← bindImport path site s.bindings alias name
@@ -102,16 +102,13 @@ def framedSource (scope : Scope) (m : Interface) (layouts : Std.HashMap String A
   return ({unit with declarations},⟨disk,m.name,names.toList,hidden.toList,false,aliases⟩,
     defs.toList,imports.used.toList)
 
-/-- Imports and implementations in physical files can be indented. Inside
-    a logical body or a catalog, the same words name places or members. -/
+/-- Imports and implementations in physical files can be indented.
+    Inside logical bodies the same words may name places. -/
 private def ownsIndentedRows (row : Source.Rows.Row) :=
-  match Source.Comments.enter row with
-  | .core => Source.RowHead.begins row.slice ["codes"] &&
-      (Source.catalog (Source.lineTokens row.slice)).schema?.isSome
-  | _ => true
+  !(Source.Comments.enter row matches .core)
 
 /-- Only tokenize rows that could be package directives. The common file
-    prepass excludes multiline comments and delimited code families. -/
+    prepass excludes multiline comments and catalog members. -/
 private def directives (src : String) : Array Source.Rows.Row :=
   let select := fun (s : Option Source.Rows.Row × Array Source.Rows.Row) (row : Source.Rows.Row) =>
     let head := row.slice.trimLeft

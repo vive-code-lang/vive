@@ -281,8 +281,8 @@ extern c noescape box_word value -> raw = PyLong_FromUnsignedLongLong nonnull
 extern c noescape box_bool flag -> raw = vive_cpython_bool nonnull
 extern c noescape box_float value:f64 -> raw = PyFloat_FromDouble nonnull
 
-method py_read<T> in raw:word value?:T ok = value err =
-method py_box<T> in value:T owner?:PyRef ok = owner err =
+method py_read<T>(raw:word value?:T) ok = value err =
+method py_box<T>(value:T owner?:PyRef) ok = owner err =
 
 extern c noescape type_error() -> kind = vive_cpython_type_error nonnull
 extern c noescape overflow() -> kind = vive_cpython_overflow nonnull
@@ -331,7 +331,7 @@ bind py_box<f64> make_float
 extern c noescape py_items raw start -> items = vive_cpython_items(PyObject*) nonnull
 extern c noescape install items index raw = vive_cpython_install(void*, _, PyObject*) void
 
-method PyBuilder_extend<T> in row:PyBuilder values:slice<T> ok = err =
+method PyBuilder_extend<T>(row:PyBuilder values:slice<T>) ok = err =
 # A byte flag selects a Boolean singleton. An integer selects the same
 # signedness for a single value and a repeated run in a sequence.
 static for Type Wide make integer in [

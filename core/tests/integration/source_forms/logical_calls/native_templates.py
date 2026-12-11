@@ -6,6 +6,23 @@ from caller import BYTE, Caller, NATIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
+    def test_forwarded_table_cells(self):
+        source = """static table Inputs
+  filled items, empty missing
+family Sums items missing
+  static for label values in Inputs
+    fn sum_{label} -> n:word
+      x := 0
+      static for i in values
+        x += i
+      return x
+instantiate Sums([2,3], [])
+fn caller -> a b c:word
+  return sum_filled()?, sum_empty()?, 0
+"""
+        for variant in (source, source.replace("in Inputs", "in [filled items, empty missing]")):
+            assert observe(self.export(variant, [])) == (5, 0, 0)
+
     def test_nested_static_rows(self):
         fn = self.export("""static codes Level =
   static for n in [3]
@@ -88,6 +105,26 @@ static for name scale in [(caller,100)]
         site = self.work / "broken.vive"
         site.write_text(source.replace("score, .., step", "score, .., .., step"))
         self.assert_rejected([NATIVE, "export", site, "caller", "vive_caller"], f"{site}:6:")
+
+    def test_static_callee_scope(self):
+        fn = self.export("""codes Ops = chosen
+private fn chosen()
+  return
+fragment pick()
+  x +%= 1
+fn caller() -> a b c:word
+  x := 0
+  static if 1
+    static pick := nameof(Ops, 0)
+    pick()
+  a = x
+  pick()
+  b = x
+  static for {pick} in [1]
+    pick()
+  return a, b, x
+""", [])
+        assert observe(fn) == (0, 1, 2)
 
     def test_direct_fragments(self):
         (self.work / "provider.vive").write_text("""fragment step dst amount

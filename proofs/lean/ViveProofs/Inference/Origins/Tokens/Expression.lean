@@ -22,6 +22,11 @@ private theorem initial (f : Children child) (b : Emits Body body) (w : String) 
       first | exact ⟨next,.unary valid⟩ | exact ⟨next,.awaitTask valid⟩
     | obtain ⟨rfl,rfl⟩ := h
       exact ⟨ctx.step,.boolean⟩
+  · obtain ⟨_,_,test,_,_,_,yes,_,_,no,rfl⟩ := h
+    obtain ⟨u,c⟩ := f 1 test ctx.step
+    obtain ⟨v,l⟩ := f 1 yes u.step
+    obtain ⟨end_,r⟩ := f 1 no v.step
+    exact ⟨end_,.matchValue c (by simp [Held]) (by simp [l,r])⟩
   · exact matched f h ctx
   · obtain ⟨_,_,read,rfl⟩ := h
     obtain ⟨next,valid⟩ := b read ctx.step.step

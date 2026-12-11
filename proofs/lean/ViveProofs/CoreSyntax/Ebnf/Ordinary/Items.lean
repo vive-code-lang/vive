@@ -40,7 +40,7 @@ def Allowed : Field → Prop
   | .group w => FrameRules.RefWords w
   | .capability w => Protocol.GrantWord w
 
-private theorem declared (allow : Allowed (Header.typed n t v b)) : TypeWord t := by
+theorem declared (allow : Allowed (Header.typed n t v b)) : TypeWord t := by
   unfold Header.typed at allow
   split at allow
   · rename_i eq; rw [eq]; exact TypeWord.vacant

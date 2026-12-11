@@ -32,12 +32,13 @@ def edited_modules():
 def lake_target(target):
     if not target.endswith('.lean'):
         return target
+    from scripts.lean_tools import module_name
     path = (ROOT / target).resolve()
     if path.is_relative_to(PROOFS):
         base = PROOFS
     else:
         base = CORE / 'tests' if path.is_relative_to(CORE / 'tests/unit') else CORE
-    return '+' + '.'.join(path.relative_to(base).with_suffix('').parts)
+    return '+' + module_name(path.relative_to(base))
 
 
 def surface_target(name):
@@ -101,18 +102,9 @@ def main():
     elif rest:
         parser.error('unrecognized arguments: ' + ' '.join(rest))
 
-    from benchmarks.build import lake_for
-    lake = Path(lake_for(CORE, args.lake))
-    resolved = Path(shutil.which(str(lake)) or lake).absolute()
-    with tempfile.TemporaryDirectory(prefix='vive-dev-lean-') as directory:
-        # Nested Make and Python commands invoke bare lake/lean. The standalone
-        # toolchain also ships its own clang and linker for internal use.
-        tools = Path(directory)
-        (tools / 'lake').symlink_to(resolved)
-        lean = resolved.with_name('lean')
-        if lean.is_file():
-            (tools / 'lean').symlink_to(lean)
-        run_command(args, parser, resolved, tools)
+    from scripts.lean_tools import lake_for, lean_tools
+    with lean_tools(lake_for(CORE, args.lake)) as (lake, env):
+        return run_command(args, parser, lake, env)
 
 
 def surface_python(run, python):
@@ -152,9 +144,7 @@ def check_surface(args, run, env, lake, python):
     run([python, '-m', 'unittest', *selection, *match])
 
 
-def run_command(args, parser, resolved, tools):
-    env = os.environ.copy()
-    env['PATH'] = str(tools) + os.pathsep + env['PATH']
+def run_command(args, parser, resolved, env):
     env['PYTHONPATH'] = os.pathsep.join([str(ROOT / 'scripts'), str(ROOT), env.get('PYTHONPATH', '')])
     env.pop('PYTHONSAFEPATH', None)
     if sys.platform == 'darwin':
@@ -164,6 +154,10 @@ def run_command(args, parser, resolved, tools):
 
     def run(argv, cwd=ROOT, *, stdout=None):
         subprocess.run(argv, cwd=cwd, env=env, check=True, stdout=stdout)
+
+    def prepare(target):
+        run([resolved, '--quiet', '--log-level=error', 'build', target], CORE, stdout=sys.stderr)
+        return CORE/'.lake/build/bin'/target
 
     if args.command == 'build':
         targets = args.targets + (edited_modules() if args.changed else [])
@@ -176,23 +170,25 @@ def run_command(args, parser, resolved, tools):
         proof = any(name.lstrip('+@').startswith(proof_roots) for name in names)
         run([resolved, 'build', *names], PROOFS if proof else CORE)
         return
-    if args.command in ('coverage', 'edit', 'holes'):
-        target = 'viveLsp' if args.command == 'holes' else 'viveCoverage'
-        run([resolved, '--quiet', '--log-level=error', 'build', target], CORE, stdout=sys.stderr)
-        binary = CORE/'.lake/build/bin'/target
-        if args.command == 'edit':
-            command = [sys.executable, '-m', 'surface.tools.batch_edit', *args.args]
-        elif args.command == 'holes':
-            command = [binary, '--holes', *args.args]
-        elif args.args[1:2] == ['--recursive']:
+    if args.command == 'edit':
+        from surface.tools import batch_edit
+        request = batch_edit.options(args.args)
+        prepare(batch_edit.reader(request.coverage))
+        return batch_edit.execute(request)
+    if args.command == 'holes':
+        run([prepare('viveLsp'), '--holes', *args.args], Path.cwd())
+        return
+    if args.command == 'coverage':
+        binary = prepare('viveCoverage')
+        if args.args[1:2] == ['--recursive']:
             command = [sys.executable, CORE/'tools/proof_inventory.py', args.args[0], *args.args[2:]]
         else:
             command = [binary, *args.args]
         run(command, Path.cwd())
         return
     if args.command == 'package':
-        run([resolved, 'build', 'packageCore'], CORE)
-        run([sys.executable, str(CORE/'tools/packages/build.py'), *args.args])
+        run([resolved, 'build', 'packageCore'], CORE, stdout=sys.stderr)
+        run([sys.executable, CORE/'tools/packages/build.py', *args.args], Path.cwd())
         return
     if args.command == 'check':
         common = subprocess.check_output(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],

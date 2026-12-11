@@ -14,8 +14,7 @@ fn ascii_space_lanes val value -> mask
   tab |= ff
   mask = tab | space
 
-places view:WordByteWindow@words
-places words:slice<word>
+places view:WordByteWindow@words words:slice<word>
 
 arithmetic wrapping
 

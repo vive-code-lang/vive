@@ -1,4 +1,5 @@
 """Compare mathematical integers with Reference and the emitted C status ABI."""
+from concurrent.futures import ThreadPoolExecutor
 import ctypes as c
 from itertools import product
 import json
@@ -13,6 +14,8 @@ CORE = HERE.parents[2]
 VIVE = CORE / '.lake/build/bin/vive'
 NATIVE = CORE / '.lake/build/bin/nativeC'
 SOURCE = HERE / 'kernels.vive'
+i8, i16, i32, i64 = c.c_int8, c.c_int16, c.c_int32, c.c_int64
+u8, u16, u32, u64 = c.c_uint8, c.c_uint16, c.c_uint32, c.c_uint64
 
 
 def compile_probe(root, name, input_source):
@@ -244,158 +247,182 @@ def limb_remainders(root):
                 assert r.value == (x % d if d else 17)
 
 
-
-def byte_lanes(root):
+def byte_lanes(root, name, lanes):
     word = c.c_uint64
     value = 0x8d3ca17e509b62f4
-    for name, lanes in (('lanes32', 4), ('lanes', 8)):
-        for op in ('gather', 'spread'):
-            cases = []
-            for width in range(9):
-                read, write = (8, width) if op == 'gather' else (width, 8)
-                mask = (1 << width) - 1
-                packed = sum(((value >> (i * read)) & mask) << (i * write) for i in range(lanes))
-                cases.append((value, width, packed))
-            cases.append((value, 9, None))
-            exercise(root, f'bits_{op}_{name}', [word, word], word, cases, CORE / 'std/bit_unpack.vive')
+    for op in ('gather', 'spread'):
+        cases = []
+        for width in range(9):
+            read, write = (8, width) if op == 'gather' else (width, 8)
+            mask = (1 << width) - 1
+            packed = sum(((value >> (i * read)) & mask) << (i * write) for i in range(lanes))
+            cases.append((value, width, packed))
+        cases.append((value, 9, None))
+        exercise(root, f'bits_{op}_{name}', [word, word], word, cases, CORE / 'std/bit_unpack.vive')
 
 
-def strided_fields(root):
+def strided_fields(root, carrier, size):
     word = c.c_uint64
     value = 0xf731054e19b2cda9
     shapes = [(1, 1, 1), (1, 4, 1), (1, 8, 1), (0, 4, 1), (3, 2, 1), (4, 4, 2),
               (2, 8, 6), (2, 8, 0), (65, 2, 1), (1, 128, 7)]
-    for carrier, size in (('word', 64), ('u32', 32), ('u16', 16), ('u8', 8)):
-        cases = [(value, 1, 0, 1, 1, None)]
-        for width, stride, kept in shapes:
-            field = min(1 << (max(width, 1) - 1).bit_length(), size // stride)
-            positions = [bit for bit in range(size) if field and bit // field % stride < kept]
-            gather = sum(((value >> bit) & 1) << i for i, bit in enumerate(positions))
-            spread = sum(((value >> i) & 1) << bit for i, bit in enumerate(positions))
-            cases.extend([(value, width, stride, kept, 1, gather), (value, width, stride, kept, 0, spread)])
-        exercise(root, f'strided_{carrier}', [word] * 5, word, cases, HERE / 'strided-bitmap.vive')
+    cases = [(value, 1, 0, 1, 1, None)]
+    for width, stride, kept in shapes:
+        field = min(1 << (max(width, 1) - 1).bit_length(), size // stride)
+        positions = [bit for bit in range(size) if field and bit // field % stride < kept]
+        gather = sum(((value >> bit) & 1) << i for i, bit in enumerate(positions))
+        spread = sum(((value >> i) & 1) << bit for i, bit in enumerate(positions))
+        cases.extend([(value, width, stride, kept, 1, gather), (value, width, stride, kept, 0, spread)])
+    exercise(root, f'strided_{carrier}', [word] * 5, word, cases, HERE / 'strided-bitmap.vive')
+
+
+def integer_bounds(root):
+    exercise(root, 'lower_bound', [u64], i64, [(1, -40), (0, -2**63)])
+    exercise(root, 'upper_bound', [u64], u64, [(2**64 - 1, 100), (0, 2**32 - 1)])
+    exercise(root, 'projected_bound', [u64], u64, [(9, 2**64 - 10), (0, 2**64 - 1)])
+    exercise(root, 'truncate', [u64], u64, [(2**64 - 1, 2**32 - 1)])
+    exercise(root, 'lookup', [u8, u16], u64, [(2, 256, 90), (3, 1, None), (0, 0, None)])
+    exercise(root, 'slot_value', [u8, u64], u64, [(254, 1, 9), (255, 0, 9), (255, 1, None)])
+    proof, = json.loads(subprocess.check_output([VIVE, 'coverage', SOURCE, 'slot_value']))['exports']
+    evaluation = proof['proofs']['sourceEvaluation']
+    assert evaluation['status'] == 'proved', evaluation
+    exercise(root, 'position', [i16], u64, [(-1, None), (0, None), (255, 255), (256, None)])
+    exercise(root, 'ranked', [i32, i32], u64, [(-4, 0, 0), (3, -2, 2), (-7, -7, 1)])
+
+
+def member_values(root):
+    exercise(root, 'member_step', [i16], i16, [(-8, -7), (-3, -2), (-1, 0), (-4, None), (8, 9), (32767, None)])
+    exercise(root, 'next_step', [i64, i16], i16, [
+        (-2**63, -2, -1), (0, 32767, 1), (0, -1, 1), (1, -1, None),
+    ])
+    exercise(root, 'sampled', [u64, u64], u64, [(3, 0, 34), (3, 1, 34)])
+    exercise(root, 'byte_class', [u8], u64, [(6, 1), (7, 0), (127, 0), (128, 2), (255, 3)])
+    exercise(root, 'compare_score', [u8, i16], u64, [(255, -1, 2), (255, 255, 1), (0, 256, 0)])
+    exercise(root, 'above_floor', [i8, i16], u64, [(-40, -39, 1), (-1, -2, 0)])
+
+
+def mixed_widths(root):
+    exercise(root, 'raise_floor', [i8, i16], i16, [(-128, -129, -128), (-1, 256, 256), (127, 127, 127)])
+    exercise(root, 'combine', [u8, i16], i16, [(0, -2, -1), (250, 1, 6), (255, -10, None), (1, 32767, None)])
+    exercise(root, 'flagged_step', [u8], u64, [(0, 1), (254, 256), (255, None)])
+    exercise(root, 'combine_scores', [i8, i32], i32, [(34, -10, 14), (99, 2, None), (75, 20, None)])
+    exercise(root, 'advance_byte', [i8, u64], i16, [(127, 1, -128), (-1, 0, -1), (-1, 1, 0)])
+    exercise(root, 'difference', [i16, i16], i16, [(8, 11, -3), (8, 6, -1), (-32768, 1, None)])
+    exercise(root, 'shift', [i32, i32], i32, [(-1, 31, -2**31), (1, 31, None), (0, -1, None)])
+    exercise(root, 'magnitude', [i8], u8, [(127, 127), (-1, None)])
+    exercise(root, 'negative', [u32], i8, [(127, 127), (128, None)])
+
+
+def score_updates(root):
+    exercise(root, 'negative_cap', [i64, i8], i64, [
+        (-2**63, -128, -2**63), (0, -128, -16), (-1, -9, -9), (2**63 - 1, 127, -1),
+    ])
+    exercise(root, 'lower_bound_pair', [i16, u8], i32, [(-1234, 255, -1234), (256, 255, 255)])
+    exercise(root, 'higher_score', [i8, i8], i8, [(-40, -1, -1), (100, -1, 100)])
+    update = exercise(root, 'update', [i8, i8], i32, [(34, -40, -6), (100, 1, None)])
+    result = i32(73)
+    assert not update(101, -40, c.byref(result)) and result.value == 73
+    exercise(root, 'update_or_keep', [i8, i8], i64, [(34, -40, -6), (100, 1, 100)])
+    exercise(root, 'same_on_overflow', [i8, i8], i8, [(125, 3, 125), (125, 2, 127)])
+
+
+def products_and_quotients(root):
+    exercise(root, 'wrapping', [u16, u16], u16, [(65535, 65535, 1)])
+    exercise(root, 'unsigned', [u64, u64], u64, [(2**64 - 1, 1, 2**64 - 1), (2**63, 2, None)])
+    exercise(root, 'quotient', [i64, i64], i64, [(-9, 2, -4), (-2**63, -1, None), (1, 0, None)])
+    exercise(root, 'remainder', [i64, i64], i64, [(-9, 2, -1), (-2**63, -1, 0)])
+    for name, width in [('signed_divmod', 64), ('signed_divmod32', 32)]:
+        minimum = -2**(width-1)
+        cases = [(1, (1 << width) % 2**64, 0, None)]
+        for a, b, q, r in [(minimum, -1, minimum, 0), (-9, 2, -4, -1), (9, -2, -4, 1)]:
+            for part, value in enumerate((q, r)):
+                cases.append((a % 2**width, b % 2**width, part, value % 2**64))
+        exercise(root, 'result_' + name, [u64, u64, u64], u64, cases)
+
+
+def wide_division(root):
+    cases = [(0, 1, 0, 0, None), (7, 0, 7, 0, None)]
+    # Exercise normalization and the two-step correction of a trial digit.
+    for d in [1, 3, 2**32, 0x80000000ffffffff, 2**64 - 1]:
+        for lo in (0, 2**64 - 1):
+            hi = d - 1
+            for part, value in enumerate(divmod((hi << 64) + lo, d)):
+                cases.append((hi, lo, d, part, value))
+    exercise(root, 'result_wide_divmod', [u64]*4, u64, cases)
+
+
+def random_words(root):
+    exercise(root, 'splitmix64_mix', [u64], u64, [
+        (0, 0), (0x9e3779b97f4a7c15, 0xe220a8397b1dcdaf),
+        (2**64 - 1, 0xb4d055fcf2cbbd7b), (0x0123456789abcdef, 0xb2c058e4ebb5112c),
+    ])
+    # Random123 v1.14.0 tests/kat_vectors, philox4x32 10.
+    exercise(root, 'philox_matches', [u64]*7, u64, [
+        (0, 0, 0,
+         0x6627e8d5, 0xe169c58d, 0xbc57ac4c, 0x9b00dbd8, 1),
+        (2**64 - 1, 2**64 - 1, 2**64 - 1,
+         0x408f276d, 0x41c83b0e, 0xa20bc7c6, 0x6d5451fd, 1),
+        (0x85a308d3243f6a88, 0x0370734413198a2e, 0x299f31d0a4093822,
+         0xd16cfe09, 0x94fdcceb, 0x5001e420, 0x24126ea1, 1),
+    ])
+    limit = 2**64 - 1
+    exercise(root, 'philox_sample', [u64]*7, u64, [
+        (0, 0, 0, 12, 2, 0, 0, 0xbc57ac4c),
+        (limit, limit, limit, 16, 0, 1, 3, 0x6d5451fd),
+        # Carry into the all-zero counter on a clipped edge and in the dense interior.
+        (limit, limit, 0, 20, 3, 0, 1, 0x6627e8d5),
+        (limit - 8, limit, 0, 272, 1, 0, 35, 0x6627e8d5),
+        (limit - 8, limit, 0, 272, 0, 1, 39, 0x9b00dbd8),
+        (0, 0, 0, 0, 3, 0, 0, 0),
+        (0, 0, 0, 0, 4, 0, 0, None),
+        (0, 0, 0, 3, 0, 0, 0, None),
+        (0, 0, 0, 12, 0, 1, 0, None),
+    ])
+
+
+def invalid_inputs(root):
+    example = root / 'invalid.vive'
+    # The sign must have a magnitude in both source and command-line input.
+    argument = subprocess.run([VIVE, 'run', SOURCE, 'difference', '-', '1'], capture_output=True)
+    assert argument.returncode == 1 and b'expected a decimal' in argument.stderr
+    for text in ['proc bad in x?:range<-,1> ok x err -\n  int.set x 0\n  return ok\nend',
+                 'proc bad in x?:i16 ok x err -\n  int.set x -\n  return ok\nend',
+                 'type Bad = range<0,256,u8>', 'fn bad(x:i16) -> y:i8 = x',
+                 'type T = u8\nprivate fn pass<T>(take x:T) -> y:T = move x\n'
+                 'fn bad(val x:i64) -> out:u16 = pass(move x)?',
+                 'fn bad() -> y:i8 = u8.max',
+                 'fn bad(x:i16) -> y:word = x', 'fn bad(x:u8) -> y:i8 = x',
+                 'fn bad(x:word) -> r:word = x in [1 -1]',
+                 'fn bad(x:i8) -> r:word = x in "A"',
+                 'fn bad(a:i8, b:u8) -> result:i16 = min(a b)',
+                 'fn bad(a:u64, b:i64) -> result:i64 = max(a b)',
+                 'fn bad(a:u8, b:i8) -> result:bool = a < b',
+                 'fn bad(a:u8, b:i8) -> result:i16 = a + b',
+                 'fn bad(a:u8, b:word) -> result:word = a << b',
+                 'record Row id:word derive copy forget\nrecord Col id:word derive copy forget\n'
+                 'fn bad(row:Row, col:Col) -> result:bool = row == col',
+                 'fn bad() -> y:i8 = 128', 'fn bad(x:range<0,9>) -> y:range<0,9> = x +% 1']:
+        example.write_text(text + '\n')
+        check = subprocess.run([VIVE, 'check', example], capture_output=True)
+        assert check.returncode == 1, text
+
+
+def run(group, *args):
+    with tempfile.TemporaryDirectory(prefix=f'vive-{group.__name__}-') as tmp:
+        group(Path(tmp), *args)
 
 
 def main():
-    i8, i16, i32, i64 = c.c_int8, c.c_int16, c.c_int32, c.c_int64
-    u8, u16, u32, u64 = c.c_uint8, c.c_uint16, c.c_uint32, c.c_uint64
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        strided_fields(root)
-        byte_lanes(root)
-        residue_windows(root)
-        residue_solutions(root)
-        bitmap_words(root)
-        strided_masks(root)
-        byte_sets(root)
-        limb_remainders(root)
-        exercise(root, 'lower_bound', [u64], i64, [(1, -40), (0, -2**63)])
-        exercise(root, 'upper_bound', [u64], u64, [(2**64 - 1, 100), (0, 2**32 - 1)])
-        exercise(root, 'projected_bound', [u64], u64, [(9, 2**64 - 10), (0, 2**64 - 1)])
-        exercise(root, 'splitmix64_mix', [u64], u64, [
-            (0, 0), (0x9e3779b97f4a7c15, 0xe220a8397b1dcdaf),
-            (2**64 - 1, 0xb4d055fcf2cbbd7b), (0x0123456789abcdef, 0xb2c058e4ebb5112c),
-        ])
-        exercise(root, 'truncate', [u64], u64, [(2**64 - 1, 2**32 - 1)])
-        exercise(root, 'lookup', [u8, u16], u64, [(2, 256, 90), (3, 1, None), (0, 0, None)])
-        exercise(root, 'slot_value', [u8, u64], u64, [(254, 1, 9), (255, 0, 9), (255, 1, None)])
-        proof, = json.loads(subprocess.check_output([VIVE, 'coverage', SOURCE, 'slot_value']))['exports']
-        evaluation = proof['proofs']['sourceEvaluation']
-        assert evaluation['status'] == 'proved', evaluation
-        exercise(root, 'member_step', [i16], i16, [(-8, -7), (-3, -2), (-1, 0), (-4, None), (8, 9), (32767, None)])
-        exercise(root, 'next_step', [i64, i16], i16, [
-            (-2**63, -2, -1), (0, 32767, 1), (0, -1, 1), (1, -1, None),
-        ])
-        exercise(root, 'sampled', [u64, u64], u64, [(3, 0, 34), (3, 1, 34)])
-        exercise(root, 'byte_class', [u8], u64, [(6, 1), (7, 0), (127, 0), (128, 2), (255, 3)])
-        exercise(root, 'compare_score', [u8, i16], u64, [(255, -1, 2), (255, 255, 1), (0, 256, 0)])
-        exercise(root, 'above_floor', [i8, i16], u64, [(-40, -39, 1), (-1, -2, 0)])
-        exercise(root, 'raise_floor', [i8, i16], i16, [(-128, -129, -128), (-1, 256, 256), (127, 127, 127)])
-        exercise(root, 'combine', [u8, i16], i16, [(0, -2, -1), (250, 1, 6), (255, -10, None), (1, 32767, None)])
-        exercise(root, 'flagged_step', [u8], u64, [(0, 1), (254, 256), (255, None)])
-        exercise(root, 'combine_scores', [i8, i32], i32, [(34, -10, 14), (99, 2, None), (75, 20, None)])
-        exercise(root, 'advance_byte', [i8, u64], i16, [(127, 1, -128), (-1, 0, -1), (-1, 1, 0)])
-        exercise(root, 'difference', [i16, i16], i16, [(8, 11, -3), (8, 6, -1), (-32768, 1, None)])
-        exercise(root, 'negative_cap', [i64, i8], i64, [
-            (-2**63, -128, -2**63), (0, -128, -16), (-1, -9, -9), (2**63 - 1, 127, -1),
-        ])
-        exercise(root, 'lower_bound_pair', [i16, u8], i32, [(-1234, 255, -1234), (256, 255, 255)])
-        exercise(root, 'higher_score', [i8, i8], i8, [(-40, -1, -1), (100, -1, 100)])
-        update = exercise(root, 'update', [i8, i8], i32, [(34, -40, -6), (100, 1, None)])
-        result = i32(73)
-        assert not update(101, -40, c.byref(result)) and result.value == 73
-        exercise(root, 'update_or_keep', [i8, i8], i64, [(34, -40, -6), (100, 1, 100)])
-        exercise(root, 'wrapping', [u16, u16], u16, [(65535, 65535, 1)])
-        exercise(root, 'unsigned', [u64, u64], u64, [(2**64 - 1, 1, 2**64 - 1), (2**63, 2, None)])
-        exercise(root, 'quotient', [i64, i64], i64, [(-9, 2, -4), (-2**63, -1, None), (1, 0, None)])
-        exercise(root, 'remainder', [i64, i64], i64, [(-9, 2, -1), (-2**63, -1, 0)])
-        for name, width in [('signed_divmod', 64), ('signed_divmod32', 32)]:
-            minimum = -2**(width-1)
-            cases = [(1, (1 << width) % 2**64, 0, None)]
-            for a, b, q, r in [(minimum, -1, minimum, 0), (-9, 2, -4, -1), (9, -2, -4, 1)]:
-                for part, value in enumerate((q, r)):
-                    cases.append((a % 2**width, b % 2**width, part, value % 2**64))
-            exercise(root, 'result_' + name, [u64, u64, u64], u64, cases)
-        cases = [(0, 1, 0, 0, None), (7, 0, 7, 0, None)]
-        # Exercise normalization and the two-step correction of a trial digit.
-        for d in [1, 3, 2**32, 0x80000000ffffffff, 2**64 - 1]:
-            for lo in (0, 2**64 - 1):
-                hi = d - 1
-                for part, value in enumerate(divmod((hi << 64) + lo, d)):
-                    cases.append((hi, lo, d, part, value))
-        exercise(root, 'result_wide_divmod', [u64]*4, u64, cases)
-        exercise(root, 'shift', [i32, i32], i32, [(-1, 31, -2**31), (1, 31, None), (0, -1, None)])
-        exercise(root, 'magnitude', [i8], u8, [(127, 127), (-1, None)])
-        exercise(root, 'negative', [u32], i8, [(127, 127), (128, None)])
-        # Random123 v1.14.0 tests/kat_vectors, philox4x32 10.
-        exercise(root, 'philox_matches', [u64]*7, u64, [
-            (0, 0, 0,
-             0x6627e8d5, 0xe169c58d, 0xbc57ac4c, 0x9b00dbd8, 1),
-            (2**64 - 1, 2**64 - 1, 2**64 - 1,
-             0x408f276d, 0x41c83b0e, 0xa20bc7c6, 0x6d5451fd, 1),
-            (0x85a308d3243f6a88, 0x0370734413198a2e, 0x299f31d0a4093822,
-             0xd16cfe09, 0x94fdcceb, 0x5001e420, 0x24126ea1, 1),
-        ])
-        limit = 2**64 - 1
-        exercise(root, 'philox_sample', [u64]*7, u64, [
-            (0, 0, 0, 12, 2, 0, 0, 0xbc57ac4c),
-            (limit, limit, limit, 16, 0, 1, 3, 0x6d5451fd),
-            # Carry into the all-zero counter on a clipped edge and in the dense interior.
-            (limit, limit, 0, 20, 3, 0, 1, 0x6627e8d5),
-            (limit - 8, limit, 0, 272, 1, 0, 35, 0x6627e8d5),
-            (limit - 8, limit, 0, 272, 0, 1, 39, 0x9b00dbd8),
-            (0, 0, 0, 0, 3, 0, 0, 0),
-            (0, 0, 0, 0, 4, 0, 0, None),
-            (0, 0, 0, 3, 0, 0, 0, None),
-            (0, 0, 0, 12, 0, 1, 0, None),
-        ])
-        exercise(root, 'position', [i16], u64, [(-1, None), (0, None), (255, 255), (256, None)])
-        exercise(root, 'ranked', [i32, i32], u64, [(-4, 0, 0), (3, -2, 2), (-7, -7, 1)])
-        exercise(root, 'same_on_overflow', [i8, i8], i8, [(125, 3, 125), (125, 2, 127)])
-        example = root / 'invalid.vive'
-        # The sign must have a magnitude in both source and command-line input.
-        argument = subprocess.run([VIVE, 'run', SOURCE, 'difference', '-', '1'], capture_output=True)
-        assert argument.returncode == 1 and b'expected a decimal' in argument.stderr
-        for text in ['proc bad in x?:range<-,1> ok x err -\n  int.set x 0\n  return ok\nend',
-                     'proc bad in x?:i16 ok x err -\n  int.set x -\n  return ok\nend',
-                     'type Bad = range<0,256,u8>', 'fn bad(x:i16) -> y:i8 = x',
-                     'type T = u8\nprivate fn pass<T>(take x:T) -> y:T = move x\n'
-                     'fn bad(val x:i64) -> out:u16 = pass(move x)?',
-                     'fn bad() -> y:i8 = u8.max',
-                     'fn bad(x:i16) -> y:word = x', 'fn bad(x:u8) -> y:i8 = x',
-                     'fn bad(x:word) -> r:word = x in [1 -1]',
-                     'fn bad(x:i8) -> r:word = x in "A"',
-                     'fn bad(a:i8, b:u8) -> result:i16 = min(a b)',
-                     'fn bad(a:u64, b:i64) -> result:i64 = max(a b)',
-                     'fn bad(a:u8, b:i8) -> result:bool = a < b',
-                     'fn bad(a:u8, b:i8) -> result:i16 = a + b',
-                     'fn bad(a:u8, b:word) -> result:word = a << b',
-                     'record Row id:word derive copy forget\nrecord Col id:word derive copy forget\n'
-                     'fn bad(row:Row, col:Col) -> result:bool = row == col',
-                     'fn bad() -> y:i8 = 128', 'fn bad(x:range<0,9>) -> y:range<0,9> = x +% 1']:
-            example.write_text(text + '\n')
-            check = subprocess.run([VIVE, 'check', example], capture_output=True)
-            assert check.returncode == 1, text
+    groups = (residue_windows, residue_solutions, bitmap_words, strided_masks, byte_sets, limb_remainders,
+              integer_bounds, member_values, mixed_widths, score_updates, products_and_quotients,
+              wide_division, random_words, invalid_inputs)
+    with ThreadPoolExecutor() as pool:
+        jobs = [pool.submit(run, strided_fields, carrier, size)
+                for carrier, size in (('word', 64), ('u32', 32), ('u16', 16), ('u8', 8))]
+        jobs.extend(pool.submit(run, byte_lanes, name, lanes) for name, lanes in (('lanes32', 4), ('lanes', 8)))
+        jobs.extend(pool.submit(run, group) for group in groups)
+        for job in jobs:
+            job.result()
     print('Fixed and refined integer cases agree in Reference and native C.')
 
 

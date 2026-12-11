@@ -34,21 +34,40 @@ private structure Observation where
   value : Option (Dependency × Nat)
   deriving Inhabited
 
+/-- The order of first occurrences determines a bounded slice. A binary
+    operation links a name to at most two neighbors. Index longer lists
+    for membership while preserving the order of `List.insert`. -/
+private structure Links (α : Type) [BEq α] [Hashable α] where
+  order : List α := []
+  seen : Option (Std.HashSet α) := none
+
+@[inline] private def Links.insert [BEq α] [Hashable α] (s : Links α) (item : α) : Links α :=
+  match s with
+  | ⟨order,some seen⟩ =>
+    let (found,seen) := seen.containsThenInsert item
+    ⟨if found then order else item :: order,some seen⟩
+  | ⟨order,none⟩ =>
+    let items := order.insert item
+    ⟨items,if items matches _::_::_::_ then some (.ofList items) else none⟩
+
+private structure Node where
+  homes : Links Nat := {}
+  neighbors : Links Dependency := {}
+
 structure Dependencies where
-  homes : Std.HashMap Dependency (List Nat) := {}
-  neighbors : Std.HashMap Dependency (List Dependency) := {}
+  private nodes : Std.HashMap Dependency Node := {}
   private observations : Std.HashMap Nat (List Observation) := {}
 
-private def Dependencies.connect (s : Dependencies) (operands : List (Option (Dependency × Nat))) :=
-  Id.run do
-    let used := operands.reduceOption
-    let mut homes := s.homes
-    let mut neighbors := s.neighbors
-    for (v,home) in used do
-      homes := homes.alter v fun old => some ((old.getD []).insert home)
-      for (other,_) in used do
-        if other != v then neighbors := neighbors.alter v fun old => some ((old.getD []).insert other)
-    return {s with homes, neighbors}
+private def Dependencies.connect (s : Dependencies) (operands : List (Option (Dependency × Nat))) : Dependencies :=
+  let used := operands.reduceOption
+  let nodes := used.foldl (fun nodes (v,home) => nodes.alter v fun old =>
+    -- Unpack both fields before extending either set. Retaining the old
+    -- node would force Lean to copy a shared set on every insertion.
+    let ⟨homes,previous⟩ := old.getD {}
+    let neighbors := used.foldl (fun seen (other,_) =>
+      if other == v then seen else seen.insert other) previous
+    some {homes := homes.insert home,neighbors}) s.nodes
+  {s with nodes}
 
 /-- Dependencies of word differences and guards. Multiple definitions of a
     source slot meet only through actual SSA arguments to the same block. -/
@@ -67,7 +86,8 @@ def Dependencies.build (g : Graph) : Dependencies := Id.run do
     | .step (.len d buf) .. =>
       graph := observe graph buf.home ⟨pc,some d.home,destination d⟩
     | .step (.openWindow ⟨d,_,_,count,_⟩) .. =>
-      graph := observe graph d.home ⟨pc,(source site count).map Prod.snd,source site count⟩
+      let size := source site count
+      graph := observe graph d.home ⟨pc,size.map Prod.snd,size⟩
     | .step (.set d a) .. => graph := graph.connect [destination d,source site a]
     | .step (.bin .add d a b) .. | .step (.bin .sub d a b) .. =>
       graph := graph.connect [destination d,source site a,source site b]
@@ -103,10 +123,11 @@ def Dependencies.slice (s : Dependencies) (extents : Std.HashSet Nat) (roots : L
     todo := rest
     unless seen.contains v do
       seen := seen.insert v
-      let (next,covered) := addHomes limit words (s.homes.getD v [])
+      let node := s.nodes.getD v {}
+      let (next,covered) := addHomes limit words node.homes.order
       unless covered do return (next,false)
       words := next
-      todo := s.neighbors.getD v [] ++ todo
+      todo := if todo.isEmpty then node.neighbors.order else node.neighbors.order ++ todo
   return (words,true)
 
 end Vive.Core.SSA

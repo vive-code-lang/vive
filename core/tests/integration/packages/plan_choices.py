@@ -13,8 +13,8 @@ def service_edits(work):
     from contextlib import nullcontext, redirect_stdout
     from io import StringIO
     from unittest.mock import patch
-    with patch.object(sys, "path", [str(driver.parent / "core/tools/packages"), *sys.path]):
-        import build as package_driver
+    with patch.object(sys, "path", [str(driver.parent), *sys.path]):
+        from core.tools.packages import build as package_driver, toolchain
 
     (work / "vive.toml").write_text('[package]\nname="edits"\nversion="1"\n'
                                      '[exports]\nfirst="vive_first"\nother="vive_other"\npigment="vive_pigment"\n'
@@ -63,10 +63,12 @@ fn pigment i:word -> :word
 
     # Model two hosts with identical compiler paths, stamps and flags.
     args = ["build", str(work), "--cache", str(work/"cache"), "-o", str(work/"native.so")]
-    with patch.object(package_driver.toolchain, "boot_session", side_effect=["one", "one", "two"]):
+    tuning = work / "tuning.rsp"
+    tuning.write_text("-mtune=native")
+    with patch.object(toolchain, "boot_session", side_effect=["one", "one", "two"]):
         for rebuild in (True, False, True):
             with redirect_stdout(StringIO()) as result:
-                assert not package_driver.main([*args, "--cflag=-mtune=native"])
+                assert not package_driver.main([*args, f"--cflag=@{tuning}"])
             report = json.loads(result.getvalue())
             assert bool(report["objects"]) == report["linked"] == rebuild
             assert not report["checked"] and not report["plan_rebuilt"]

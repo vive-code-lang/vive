@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link.Frame
-import Vive.Core.Instantiation.Callees
+import Vive.Core.IR.ProcInstance
 
 /-! Decode a proposed worker symbol and specialize its declared slot
     types before interpreting any of its instructions. -/

@@ -2,9 +2,9 @@
 module std.deque;
 pub domain Count = word;
 pub domain Value = word;
-pub domain Done = 0..0;
-pub domain Refused = 0..0;
-pub domain Empty = 0..0;
+pub domain Done = 0;
+pub domain Refused = 0;
+pub domain Empty = 0;
 pub resource Deque using release;
 
 pub init(cap:Count)->Result[Deque,Refused] = deque_init[word];

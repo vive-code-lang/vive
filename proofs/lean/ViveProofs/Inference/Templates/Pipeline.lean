@@ -14,8 +14,8 @@ open Vive.Surface Vive.Surface.Elaboration
 
 open ViveProofs.Effects (bodyView SameBodies)
 
-theorem Worker.owner (w : Worker env (schemes units) log k n f) :
-    (metadata (schemes units) log k).declaration = k.1 := stored_key w.found
+theorem Worker.owner (w : Worker env (schemes env units) log k n f) :
+    (metadata (schemes env units) log k).declaration = k.1 := stored_key w.found
 
 theorem Worker.transfer (w : Worker env ts log k n f) (same : bodyView f = bodyView g) :
     Worker env ts log k n g := by

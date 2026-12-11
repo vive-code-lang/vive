@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.IterationProof
 import ViveProofs.Renderer.Ordered.Span.Geometry
-import Vive.Core.Optimize.Loops.Iteration
 
 /-! Relate the actual preflight to the optimizer's signed source
     span. If the first multiplication cannot be represented, the

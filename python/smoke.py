@@ -180,7 +180,7 @@ def exercise(work):
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
     stage_native(work, package, src)
     check_standalone(work)
-    check_std_import(work)
+    check_std_import(work / "example project")
     channel_layouts(work)
     check_replacements(work)
     retype_export(work)
@@ -207,6 +207,7 @@ pub choose(first: Bool, x: Count, y: Count) -> Count {
 
 
 def check_std_import(work):
+    work.mkdir()
     draft = work / "translate.vive"
     draft.write_text("import std/byte_translate.vive\nfn convert(edit dst:mutbytes, src table:bytes)\n  byte_lookup_rows(\n")
 
