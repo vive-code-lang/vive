@@ -5,7 +5,7 @@ import Vive.Core.Typing.Indexed
 import Vive.Core.Typing.Origins
 import Vive.Core.Check.Flow.Windows
 import Vive.Core.Check.ChildLoans
-import Vive.Core.Check.PlaceState
+import Vive.Core.Check.PlaceKeys
 import Vive.Core.ValueInputs
 
 /-! A context is an exact frame. Joins may weaken a forgettable value or
