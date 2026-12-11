@@ -8,6 +8,10 @@ import Vive.Core.Check.Flow.Predecessors
 
 namespace Vive.Core.Check.Flow
 
+theorem unretained (known : c.predecessors = predecessors c.code) (bound : dst < c.code.size)
+    (forget : retains c dst = false) : Single c.code dst := by
+  simpa [retains,known,predecessor_count _ _ bound,Single] using (Bool.or_eq_false_iff.mp forget).2
+
 def InRange (c : Config) : Prop := ∀ {pc}, Reaches c pc → pc < c.code.size
 
 structure Routes (c : Config) : Prop where

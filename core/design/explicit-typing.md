@@ -159,8 +159,13 @@ of the unwind list in the order emitted by `Check.flow`. The agreement covers
 both arbitrary-precision masks and the compiler's indexed words for wide frames.
 
 [Frame admission](../Vive/Core/Check/Flow.lean) processes a transient
-frame while its predecessor is still current. For states it keeps at joins,
-it starts with each instruction’s position in reverse postorder.
+frame while its predecessor is still current. If a refusal loops back, it
+can queue a newer success before the older one arrives. To keep both inputs
+at that join, the [predecessor pass](../Vive/Core/Check/Flow/Targets.lean)
+counts the success target twice whenever the refusal can continue.
+
+The priority of a retained input starts with the instruction’s position
+in reverse postorder.
 A loop header gets a priority just after the last instruction with a
 backedge to it. This lets pending arrivals at a join inside the loop
 merge before another pass around the loop. If two paths are invalid,

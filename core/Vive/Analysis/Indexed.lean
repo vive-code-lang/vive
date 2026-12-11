@@ -18,24 +18,39 @@ abbrev all (items : List α) (p : Nat → α → Bool) :=
     induction xs generalizing i <;> simp [test, *]
   exact go items 0
 
-/-- Collect selected entries in their original order without allocating indexed pairs. -/
-abbrev filterMap (items : List α) (f : Nat → α → Option β) :=
-  items.zipIdx.filterMap fun (x,i) => f i x
+variable {α : Type u} {β : Type v}
+
+/-- Select entries in declaration order. -/
+abbrev filterMap (xs : List α) (f : Nat → α → Option β) :=
+  xs.zipIdx.filterMap fun (x,i) => f i x
+
+/-- Select entries in reverse order, retaining their original indices. -/
+abbrev filterMapRev (xs : List α) (f : Nat → α → Option β) :=
+  xs.zipIdx.reverse.filterMap fun (x,i) => f i x
 
 @[specialize] private def collect (f : Nat → α → Option β) : List α → Nat → List β → List β
-  | [],_,acc => acc.reverse
-  | x :: xs,i,acc => collect f xs (i+1) ((f i x).elim acc (· :: acc))
+  | [], _, out => out
+  | x :: xs, i, out =>
+    collect f xs (i+1) (match f i x with | none => out | some y => y :: out)
 
-@[inline] private def collectDirect (items : List α) (f : Nat → α → Option β) :=
-  collect f items 0 []
+private theorem collect_eq (f : Nat → α → Option β) (xs : List α) (i : Nat) (out : List β) :
+    collect f xs i out = (xs.zipIdx i).reverse.filterMap (fun (x,j) => f j x) ++ out := by
+  induction xs generalizing i out with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [collect,ih,List.zipIdx_cons,List.reverse_cons,List.filterMap_append,List.append_assoc]
+    cases h : f i x <;> simp [h]
 
-@[csimp] private theorem filterMap_eq : @filterMap = @collectDirect := by
-  funext α β items f
-  have go (xs : List α) (i : Nat) (acc : List β) :
-      collect f xs i acc = acc.reverse ++ (xs.zipIdx i).filterMap (fun (x,j) => f j x) := by
-    induction xs generalizing i acc with
-    | nil => simp [collect]
-    | cons x rest ih => cases h : f i x <;> simp [collect,ih,h,List.append_assoc]
-  exact (go items 0 []).symm
+@[inline] private def backward (xs : List α) (f : Nat → α → Option β) := collect f xs 0 []
+
+@[inline] private def forward (xs : List α) (f : Nat → α → Option β) := (backward xs f).reverse
+
+@[csimp] private theorem backward_eq : @filterMapRev.{u,v} = @backward.{u,v} := by
+  funext α β xs f
+  simp only [filterMapRev,backward,collect_eq,List.append_nil]
+
+@[csimp] private theorem forward_eq : @filterMap.{u,v} = @forward.{u,v} := by
+  funext α β xs f
+  simp [filterMap,forward,backward,collect_eq,List.filterMap_reverse]
 
 end Vive.Analysis.Indexed
