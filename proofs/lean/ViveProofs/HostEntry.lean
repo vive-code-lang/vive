@@ -44,7 +44,7 @@ private theorem checkedSignature {d : Proc} (checked : d.hostEntryResults (byteS
     intro s hit
     have ok := valid.2 s hit
     simp only [Ty.isMemoryView, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at ok
-    cases kind : s.ty <;> simp [kind, Ty.intDomain?, Ty.isByteView, Ty.isHostBorrow] at ok
+    cases kind : s.ty <;> simp [kind, Ty.isScalar, Ty.isByteView, Ty.isHostBorrow] at ok
     all_goals try rfl
     case integer d =>
       simp only [FrameOccupancy.Composition.layout, FrameOccupancy.Composition.Layout.integer]

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Lists
 import ViveProofs.Effects.Visibility
 import ViveProofs.Effects.Memo
 import ViveProofs.Effects.Symbols
@@ -6,7 +7,7 @@ import ViveProofs.Effects.Symbols
 /-! Origin of an effect annotation used by the linked forwarder. -/
 namespace ViveProofs.Effects.Forward
 open Vive.Surface Vive.Surface.Resolve
-open Vive.Core.Result (bind_ok)
+open Vive.Core.Result (bind_ok foldlM_array_inv)
 
 theorem renamed_annotation (typed : declaration ns owner d = .ok renamed)
     (function_ : renamed.value = .function f) :
@@ -46,31 +47,6 @@ theorem Chosen.original (h : Chosen g key entry f) : Original g key f := by
 private def Origin (g : ModuleGraph) (s : Collected) := ∀ (k : String) a fn,
   s.all[k]? = some a → a.decl.value = .function fn → Chosen g k a.decl fn
 
-private theorem fold {α β : Type} {xs : Array α} {a b : β} {p : β → Prop} {fn : β → α → Except String β}
-    (done : xs.foldlM fn a = .ok b) (initial : p a)
-    (step : ∀ item ∈ xs, ∀ before after, fn before item = .ok after → p before → p after) : p b := by
-  rw [←Array.foldlM_toList] at done
-  simp only [←Array.mem_toList] at step
-  generalize xs.toList = ys at *
-  induction ys generalizing a with
-  | nil => cases Except.ok.inj done; exact initial
-  | cons x xs ih =>
-    rw [List.foldlM_cons] at done
-    obtain ⟨_,act,done⟩ := bind_ok done
-    exact ih (step _ List.mem_cons_self _ _ act initial) done
-      (fun i hi => step i (List.mem_cons_of_mem _ hi))
-
-private theorem foldPure {α β : Type} {xs : Array α} {a : β} {p : β → Prop}
-    {fn : β → α → β} (initial : p a)
-    (step : ∀ item ∈ xs, ∀ before, p before → p (fn before item)) : p (xs.foldl fn a) := by
-  rw [←Array.foldl_toList]
-  simp only [←Array.mem_toList] at step
-  generalize xs.toList = ys at *
-  induction ys generalizing a with
-  | nil => exact initial
-  | cons x xs ih =>
-    exact ih (step _ List.mem_cons_self _ initial) (fun i hi => step i (List.mem_cons_of_mem _ hi))
-
 private theorem issued (h : Origin g before) (unit : u ∈ g.modules) (d_ : d ∈ u.parsed.declarations)
     (own : owner = (Names.collect g).modules.get! u.parsed.name.text)
     (typed : declaration (Names.collect g) owner d = .ok renamed)
@@ -97,19 +73,19 @@ private theorem one (h : Origin g before.1) (unit : u ∈ g.modules) (d_ : d ∈
   obtain ⟨_,typed,ok⟩ := bind_ok ok
   split at ok <;> obtain ⟨_,_,ok⟩ := bind_ok ok <;> cases Except.ok.inj ok
   all_goals
-    apply foldPure (p := Origin g)
+    apply Array.foldl_induction (fun _ => Origin g)
     · exact h
-    · exact fun _ label _ start => issued start unit d_ own typed label qualified
+    · intro i _ start
+      exact issued start unit d_ own typed (Array.getElem_mem ..) qualified
 
 private theorem origin (qualified : (Names.collect g).qualifiedTypes)
     (done : g.modules.foldlM (collectUnit (Names.collect g)) {} = .ok out) : Origin g out := by
-  refine fold done (by simp [Origin]) (fun u hu before after item initial => ?_)
+  refine foldlM_array_inv done (Origin g) (by simp [Origin]) (fun u hu before after initial item => ?_)
   unfold collectUnit at item
   obtain ⟨⟨s,_⟩,each,item⟩ := bind_ok item
   cases Except.ok.inj item
-  have h := fold (p := fun a => Origin g a.1) each initial
-    (fun d hd _ _ made good => one good hu hd rfl qualified made)
-  exact h
+  exact foldlM_array_inv each (fun a => Origin g a.1) initial
+    (fun d hd _ _ good made => one good hu hd rfl qualified made)
 
 theorem chosen (qualified : (Names.collect g).qualifiedTypes)
     (collect : g.modules.foldlM (collectUnit (Names.collect g)) {} = .ok pre)

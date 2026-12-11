@@ -32,7 +32,9 @@ def Destination.allocate (d : Destination) (ty : String) : Read String :=
     modify fun env => {env with newlyDeclared := slot :: env.newlyDeclared}
     return slot
   | .place n => pure n
-  | .word n => do if ← fixed ty then Framed.temporary ty else pure n
+  | .word n => do
+    let ctx ← read
+    if ctx.source.environment.shapes.convertsToWord ctx.calls.storageType? ty then Framed.temporary ty else pure n
   | .binding key true => introduce key ty
   | .forwarded key | .binding key false => ensure key ty
 
@@ -89,8 +91,10 @@ private def prepare (site : Site) (sig : Callable) (inputs : Bindings) (outs : O
   let fresh ← vacants.mapM fun f => do
     let place := storage f
     let env ← get
-    let dst := (destinations.bind (·.lookup f.name)).filter fun n => physical || place.direct ||
-      (reuse.get n && env.types[n]?.any (calls.inlineResult place.ty))
+    let dst := (destinations.bind (·.lookup f.name)).filter fun n =>
+      let target := ctx.source.environment.shapes.placeType? env.types n
+      physical || place.directTo callee ctx.source.environment.shapes target ||
+        (reuse.get n && target.any (calls.inlineResult place.ty))
     let slot ← dst.elim (resultSlot site place.ty (scratch := outs.isNone)) fun n => do
       if freshTuple then beginResult site n place.ty
       pure n
@@ -186,8 +190,10 @@ private def CallFrame.accepted (cs : CallFrame) (site : Site) : Read CallOutputs
   -- optional conversion comes after the call's last checkpoint.
   let mut direct := cs.destinations
   if let (some [(_,dst)], [src]) := (direct,saved) then
-    let shapes := (← read).source.environment.shapes
-    if (← cs.signature.resultConversion? shapes typeOf src (some dst) none).isSome then
+    let ctx ← read
+    let conversion ← cs.signature.resultConversion?
+      ctx.source.environment.shapes ctx.calls.storageType? typeOf src (some dst) none
+    if conversion.isSome then
       direct := none
   let results ← match direct,saved with
     | some destinations,_ => do
@@ -217,32 +223,6 @@ def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Dest
   modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
   return results.results
 
-/-- Each successful call binding records the original callee token,
-    the symbol selected in its scope, the supplied arguments (including
-    the receiver) and the exact expansion of positional forwarding. -/
-theorem Callee.recorded {callee : Callee} (run : ((callee.bind given dest expected edge).run ctx).run start = .ok (value,done)) :
-    ∃ site ∈ done.program.calls.toList, site.target = callee.written ∧ site.symbol = callee.symbol ctx ∧
-      site.arguments.formals = callee.signature.inputs ∧ site.success.names = callee.signature.successResults.map (·.name) ∧
-      CallOutputs.roles site.failure? = failureRoles callee.signature site.success dest.isSome ∧
-      site.success.results = value ∧
-      (callee.formals given).map (List.map Input.term) = .ok site.arguments.inferred ∧
-      Forward argumentName ((callee.supplied given).map Input.term) site.arguments.inferred site.arguments.authored := by
-  obtain ⟨⟨arg,at_⟩,_,rest⟩ := Core.Result.bind_ok run
-  obtain ⟨⟨frame,prepared⟩,_,rest⟩ := Core.Result.bind_ok rest
-  obtain ⟨⟨span,invoked⟩,_,rest⟩ := Core.Result.bind_ok rest
-  obtain ⟨⟨results,accepted⟩,_,eq⟩ := Core.Result.bind_ok rest
-  dsimp only at eq
-  split at eq
-  case isFalse => contradiction
-  rename_i shape
-  let plan := InvocationPlan.mk callee.written (callee.symbol ctx) frame.signature.frame arg.val results span.failure? span.span.1 span.span.2
-  have record : done.program.calls = accepted.program.calls.push plan := by
-    exact congrArg (fun p => p.2.program.calls) (Except.ok.inj eq).symm
-  refine ⟨plan,by simp [record],rfl,rfl,arg.property.2.2,shape.1,shape.2,?_,arg.property.2.1,?_⟩
-  · exact congrArg Prod.fst (Except.ok.inj eq)
-  rw [←arg.property.1]
-  exact arg.val.forwarded
-
 private def relayPlan (site : Site) (target owner slot : String) (state : List String) (at_ : String)
     (source : Option {r : EditCall.Relay // r.written.toSite = site ∧ r.at owner slot} := none) :
     Core.Result EditCall.Plan :=
@@ -254,7 +234,7 @@ private def relayPlan (site : Site) (target owner slot : String) (state : List S
 private def EditCall.Relay.command (r : EditCall.Relay) (child : Option EditCall.Plan)
     (edge : Core.Check.Continuation) : Command :=
   match child with
-  | none => .effect "call" (r.target :: r.arguments) edge
+  | none => .effect "call" (r.target :: r.layout.arguments) edge
   | some p => .effect "edit.call" p.request edge
 
 /-- Each row either invokes the authored callee or edits its child
@@ -267,33 +247,17 @@ def EditCall.Relay.program (r : EditCall.Relay) (scope : List Nat) (child : Opti
     (site,r.command child (.otherwise refused)),
     (site,.finish true),(site,.label refused),(site,.finish false)]}
 
-private def EditCall.Relay.worker (r : EditCall.Relay) : Read String := do
-  let child ← match _children : r.children with
-    | [] => pure none
-    | next :: rest => do
-      let inner := {r with row := next.row,element := next.element,children := rest}
-      let target ← inner.worker
-      let owner := ".".intercalate (r.row :: next.fields)
-      let state := (r.kept.map (·.name)) ++ r.cuts.operands.map Prod.fst ++ inner.indices
-      some <$> liftM (relayPlan r.written.toSite target owner next.index state "(child edit)")
+private def EditCall.Relay.worker (r : EditCall.Relay) (inner? : Option String) : Read String := do
+  let child ← inner?.mapM fun target => do
+    let owner :: index :: state := r.layout.arguments | throw "missing nested edit operands"
+    liftM (relayPlan r.written.toSite target owner index state "(child edit)")
   let words := (r.command child .propagate).instruction.words
-  let identity := "\n".intercalate (words ++ r.signature.formals.map (fun f => f.type.getD "word"))
   let suffix := "call_" ++ toString (← get).helperCount
-  let whole := child.isNone && r.cuts.suffixes.isEmpty
-  let moduleKey? := Surface.Frame.callEditorKey? (← read).calls r.target r.element r.arguments whole
-  let (w,created) ← internAs .exchange suffix identity moduleKey?
+  let moduleKey? := Surface.Frame.callEditorKey? (← read).calls r.target r.layout.element r.layout.arguments r.layout.whole
+  let (w,created) ← internAs .exchange suffix (r.layout.identity words) moduleKey?
   if created then
     modify fun s => {s with workers := s.workers.push (w.declaration,r.program s.program.scopePath child)}
   return w.target
-termination_by r.children.length
-decreasing_by simp_all
-
-private def rowName (c : Callable) (stem : String) : String := Id.run do
-  let mut key := stem
-  for _ in c.frame.formals do
-    unless c.frame.formals.any (fun f => f.name == key || f.name == key ++ "_index") do break
-    key := key ++ "_"
-  return key
 
 def Arguments.testedEdge (args : Arguments) (edge : Core.Check.Continuation) : Read Core.Check.Continuation := do
   let .branch yes no := edge | return edge
@@ -309,25 +273,17 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
   let dispatch? ← if edge.isSome && outputs?.isNone then some <$> label else pure none
   let args := (← callee.evaluate given true (resultHints dest expected) dispatch?).val
   let paths := EditCall.paths args
-  match first : paths.head? with
+  let selections := EditCall.selections args
+  match first : selections.head? with
   | none => throw "missing indexed edit"
   | some (field,path) =>
     let ctx ← read
     let owner := args.scope.names.place path.parent.receiver
-    let some element := (← typeOf owner).bind ctx.calls.residentType? | throw "missing resident type"
-    let root := rowName callee.signature "resident"
-    let mut key := root
-    let mut item := element
-    let mut children := #[]
-    for fields in path.parent.selectors.dropLast do
-      let ty ← liftM (args.scope.shapes.project item fields)
-      let some next := ctx.calls.residentType? ty | throw "missing resident type"
-      key := rowName callee.signature (key ++ "_")
-      item := next
-      children := children.push (EditCall.Child.mk fields key item)
     let cuts := EditCall.windows args callee.signature
-    let hints ← (EditCall.selections args).mapM fun (key,p) => do
-      let ty ← liftM (args.scope.shapes.project item p.parent.selectors.getLast!)
+    let hints ← selections.mapM fun (key,_) => do
+      let some (element,fields) := args.residents.findSome? (fun r => (r.paths.lookup key).map (r.elem,·))
+        | throw "missing resident field"
+      let ty ← liftM (args.scope.shapes.project element fields)
       return (key,cuts.input ctx.calls key ty ((paths.lookup key).isSome))
     let dest ← if let some outputs := outputs? then do
       let targets ← callee.signature.successResults.mapM fun f => do
@@ -341,16 +297,22 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     unless c.preflightRefusal &&
         c.inputs.all (fun f => (paths.lookup f.name).isNone || c.mode f == .edit) &&
         !ctx.localCalls.contains callee.target.text do throw "unsupported resident call frame"
-    let r : EditCall.Relay := ⟨callee.written,callee.target.text,c,args,root,element,children.toList⟩
-    let target ← r.worker
+    let ranges := args.inputs.filterMap fun x => x.bounds?.map (x.formal,·)
+    let actuals := c.frame.formals.map fun f => (ranges.lookup f.name).getD (frame.slot f)
+    let some layout := Surface.Frame.ResidentCall.layout? args.residents cuts c actuals
+      | throw "missing resident call layout"
+    let relay := fun columns => EditCall.Relay.mk callee.written callee.target.text c args columns
+    let mut target? := none
+    for columns in layout.inner do target? := some (← (relay columns).worker target?)
+    let r := relay layout.outer
+    let target ← r.worker target?
     let site := callee.written.toSite
     let slot := (args.row.lookup field).get!
-    let ranges := args.inputs.filterMap fun x => x.bounds?.map (x.formal,·)
-    let state := (r.kept.map fun f => (ranges.lookup f.name).getD (frame.slot f)) ++
-      r.cuts.operands.map Prod.snd ++ args.residentIndices.reverse
     if let some position := dispatch? then mark site position
     let at_ ← checkpoint site
-    let plan ← liftM (relayPlan site target owner slot state at_ (some ⟨r,rfl,field,path,first,rfl,rfl⟩))
+    let plan ← if edit : EditCall.EditedRow args owner slot then
+        liftM (relayPlan site target owner slot layout.state at_ (some ⟨r,rfl,_,first,⟨rfl,rfl⟩,edit⟩))
+      else throw "no edit of the first resident"
     let route ← args.testedEdge (edge.getD .propagate)
     args.invoke (effect site "edit.call" plan.request route)
     modify fun s => {s with program := {s.program with editors := s.program.editors.push plan}}
@@ -371,11 +333,12 @@ def Callee.apply (c : Callee) (given : List Input) (dest : Option (List Destinat
     | some [.place n] => pure (some n)
     | some [.binding key _] => pure (some ((← get).scope.names.place key))
     | _ => return values
-  let shapes := (← read).source.environment.shapes
-  let some (target,conversion) ← c.signature.resultConversion? shapes typeOf src dst expected | return values
+  let ctx ← read
+  let some (target,conversion) ← c.signature.resultConversion?
+      ctx.source.environment.shapes ctx.calls.storageType? typeOf src dst expected | return values
   let out ← result dst target
   match conversion with
-  | .integer domain => integerInto c.target.toSite (some domain) out src
+  | .integer r => readInteger c.target.toSite out src r
   | .boolWord => effect c.target.toSite "bool-word" [out, src]
   | .requiresCast _ => throw "call result requires a checked conversion"
   return [out]

@@ -14,7 +14,7 @@ def wraps (name : String) := ["+%", "-%", "*%"].contains name
 
 /-- Arithmetic, bitwise and ordered comparisons require the same nominal
     operand type. Comparisons produce Bool. The explicit wrapping forms
-    carry a second requirement for the full unsigned domain. -/
+    require a built-in integer or a full unsigned domain. -/
 def binaryRule (op : Token) : Two :=
   fun path (left, right) ty ds =>
     left = right ∧ ty = (if orders op.text then boolTy else left) ∧

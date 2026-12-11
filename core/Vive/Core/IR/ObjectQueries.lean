@@ -147,7 +147,7 @@ private abbrev Memo (f : Fold α) (rs : List Record) :=
 
 /-- A flat record needs one lookup. Build the name index on the first nested product. -/
 private def locate (rs : List Record) (dir : Thunk (RecordIndex rs)) (nested : Bool) : RecordIndex rs :=
-  if nested then dir.get else ⟨findDecl? rs Record.name, findDecl?_eq rs Record.name⟩
+  if nested then dir.get else .direct rs
 
 private instance (q : Result α) : Inhabited (Answer q) := ⟨⟨q,rfl⟩⟩
 
@@ -270,23 +270,10 @@ theorem Admissions.require_eq (c : Admissions rs) (t : Ty) :
   dsimp only [validate, Fold.query]
   cases ofType rs t <;> rfl
 
-/-- Retain the table for procedure checks only when there are cached products. -/
-def Admissions.reuse? (c : Admissions rs) : Option (Admissions rs) :=
-  if c.seen.isEmpty then none else some c
-
-/-- Batch slot checks can reuse the admitted product layouts. -/
-abbrev validateIn (_cache : Option (Admissions rs)) (t : Ty) := validate rs t
-
-private def cachedValidation (cache : Option (Admissions rs)) (t : Ty) : Result Unit :=
-  match cache with
-  | none => validate rs t
-  | some seen => discard (seen.require t)
-
-@[csimp] private theorem validateIn_eq : @validateIn = @cachedValidation := by
-  funext rs cache t
-  cases cache with
-  | none => rfl
-  | some seen => exact (seen.require_eq t).symm
+/-- Keep the table for batch slot checks when it contains product layouts. -/
+def Admissions.validator (c : Admissions rs) : {check : Ty → Result Unit // check = validate rs} :=
+  if c.seen.isEmpty then ⟨validate rs,rfl⟩
+  else ⟨fun t => discard (c.require t), funext c.require_eq⟩
 
 /-- Hosts can access a resident directly only with a valid, unrestricted C shape. -/
 def plainElement (rs : List Record) (t : Ty) : Bool :=

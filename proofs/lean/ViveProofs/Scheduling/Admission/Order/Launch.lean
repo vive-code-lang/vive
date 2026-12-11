@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.Launch
 import ViveProofs.Scheduling.Admission.Order.Frames
 import ViveProofs.Scheduling.Admission.Host
 import Vive.Compiler.Correspondence.Tasks.History.Turns
@@ -67,24 +68,14 @@ private theorem passing (cur : Focus plan a.frame a.stack limit)
 theorem launched (cur : Focus plan a.frame a.stack limit) (yes : gate a)
     (done : Scheduler.active p cfg policy a w = .ok (t,v)) : Move plan limit t (choice a t watch) := by
   obtain ⟨_,_,line⟩ := instruction yes
-  simp only [Scheduler.active,Interleaving.hit line] at done
-  split at done
-  · cases done
+  cases Interleaving.launch_step (Interleaving.hit line) done with
+  | denied _ =>
     cases track : watch (a.frame.proc.decl.name,a.frame.pc) <;>
       simp only [choice,yes,track,Bool.true_and,↓reduceIte,Bool.false_eq_true]
     · exact ⟨True.intro,.active (Cursor.go cur (passing cur line track).1)⟩
     · obtain ⟨ok,_,no,more⟩ := enabled cur line track
       exact ⟨ok,.active (Cursor.after cur more.cost no)⟩
-  · simp only [pure_bind] at done
-    obtain ⟨site,where_,done⟩ := Result.bind_ok done
-    obtain ⟨_,left,done⟩ := Result.bind_ok done
-    obtain ⟨_,first,lh⟩ := Result.bind_ok left
-    cases lh
-    obtain ⟨_,right,done⟩ := Result.bind_ok done
-    obtain ⟨_,second,rh⟩ := Result.bind_ok right
-    cases rh
-    obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok done
-    cases done
+  | @started site _ _ _ _ _ where_ first second _ =>
     cases track : watch (a.frame.proc.decl.name,a.frame.pc) <;>
       simp only [choice,yes,track,Bool.true_and,↓reduceIte,Bool.false_eq_true]
     · refine ⟨True.intro,?_⟩

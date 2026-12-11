@@ -35,8 +35,9 @@ def substitute (p : Checked) (updated : List CheckedProc) : Option Checked := do
   let index := Std.HashMap.ofList <| updated.map fun q => (q.decl.name,q)
   return {p with procs := p.procs.map fun q => index.getD q.decl.name q}
 
-def propose (p : Checked) (root symbol : String) (unit : C.TranslationUnit) : Option Checked := do
-  let members ← (Group.gather p unit.definitions root symbol).toOption
+def propose (p : Checked) (root symbol : String) (unit : C.TranslationUnit)
+    (index := Literals.scalarWorkers unit) : Option Checked := do
+  let members ← (Group.gather p unit.definitions root symbol index.get).toOption
   substitute p (members.filterMap compact)
 
 def arguments (graph : Checked) (root : String) (choices : List Optimization.Worker) : List Optimization.Worker :=

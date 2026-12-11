@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Arguments
-import Vive.Core.Optimize.Calls
+import Vive.Core.Optimize.Calls.Facts
 import Vive.Compiler.Optimization.Transport
 
 /-! A callee with a known return bit can rule out a caller edge. Window

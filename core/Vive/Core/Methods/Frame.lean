@@ -28,7 +28,7 @@ structure Formal where
     (read : (Slot → Formal) → α) : α :=
   d.withExitMasks width fun yes no =>
   Analysis.withMembers width d.valueInputs fun value =>
-  d.withLenderPositions width fun index =>
+  Check.withSlotPositions d.args width fun index =>
     read fun s => ⟨s.ty.subst bindings, s.live, yes s.name, no s.name, value s.name,
       s.origins.map (positionalOrigin index), s.brand⟩
 

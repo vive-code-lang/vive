@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Floating.Ambient.Half.Profiled
 import ViveProofs.Renderer.Floating.Adoption
+import ViveProofs.Renderer.Floating.Emission
 import ViveProofs.Renderer.Floating.Hosted.Optimized
 import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Renderer.Floating.Conversion.Unsigned
@@ -92,6 +93,9 @@ compose these results with the parsed `ieee.h` helpers and their scope
 in the rendered C unit, including byte-exact bitcasts and concrete
 selection of the library or builtin square root.
 
+For a supplied C translation unit, import
+`ViveProofs.Renderer.Floating.Flow.Execution`. The worker proofs
+take an image from `Vive.Core.Native.FloatingC.Flow.inspectImage`.
 `Flow.certifyFile` also supports word computations, comparisons,
 jumps and cycles between floating operations. `Flow.issued_required`
 tracks every finite execution prefix and `Flow.Paired.terminates`

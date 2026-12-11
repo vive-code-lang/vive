@@ -10,14 +10,14 @@ open Package (WordContract)
 open Contracts
 
 
-private def ordinal (n : Nat) : Domain := ⟨0,↑(n-1)⟩
+private def ordinal (n : Nat) : Domain := .interval 0 ↑(n-1)
 
 private theorem ordinal_ok (limit : k ≤ 2^64) : representable (ordinal k) := by
-  simp [ordinal, representable]
+  simp [ordinal,representable,Surface.NumericDomain.lower,Surface.NumericDomain.upper]
   omega
 
 private theorem ordinal_iff (limit : 0 < k) : fits (ordinal k) x ↔ x.toNat < k := by
-  simp [ordinal,fits,decode]
+  simp [ordinal,fits,decode,Surface.NumericDomain.lower,Surface.NumericDomain.upper]
   omega
 
 private def pad (edge : String) (gs : Guards) (start : Nat) : Nat → List WordContract
@@ -43,7 +43,7 @@ private theorem pad_ok (hg : guardBounds n gs) (end_ : i+k ≤ n) : within n (pa
   | succ k ih =>
     simp only [pad, within_cons]
     refine ⟨?_,ih (by omega)⟩
-    simp [wellFormed,interval,ordinal,hg]
+    simp [wellFormed,interval,ordinal,Surface.NumericDomain.lower,Surface.NumericDomain.upper,hg]
     omega
 
 mutual

@@ -5,12 +5,6 @@ import ViveProofs.Scheduling.Relabel
 namespace ViveProofs.Scheduling.Copies
 open Vive.Core Reference
 
-/-- A copied procedure has its own dispatch name. The projection
-    retains the caller's positions and restores ordinary call targets. -/
-def redirect (name : String → String) : IR.Instruction (Operation α β) → IR.Instruction (Operation α β)
-  | .step (.call fn ts args ws) y n => .step (.call (name fn) ts args ws) y n
-  | ins => ins
-
 structure Projection (copies original : Checked) extends Relabel where
   find : ∀ {n q}, copies.findProc? n = some q → original.findProc? (name n) = some (proc q)
   code : ∀ q ∈ copies.procs, ∀ pc : Nat, (proc q).code[pc]? = q.code[pc]?.map (redirect name)

@@ -1,204 +1,39 @@
-import Std.Data.HashSet.Lemmas
-import Vive.Core.IR.LoanOrigin
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Loans.Search
 
+/-! Exact detection of covered loan origins, including cycles and joins. -/
 namespace Vive.Core
 
-/-- A local read loan retains its immediate source until the local is dropped.
-    Incoming borrowed parameters are live for the entire call. -/
-inductive SlotState where
-  | vacant | live | maybeScalar
-  | partitioned (roots : List Nat) (resource : Bool)
-  | child (owner first : Nat)
-  | loan (origin : LoanOrigin Nat (Option Nat))
-  /-- The empty set of possible lenders in the frame lattice. A
-      checked release establishes a nonempty set for each rebase. -/
-  | unresolved
-  deriving DecidableEq, Inhabited
+open BorrowPath (follows)
 
-/-- Control-flow joins commonly see the same immutable loan on both edges. -/
-instance : BEq SlotState := ⟨fun a b =>
-  withPtrEq a b (fun _ => decide (a = b)) (by intro h; simp [h])⟩
-
-@[match_pattern] abbrev SlotState.borrowed (parent : Nat) (field : Option Nat := none) : SlotState :=
-  .loan (.exact parent field)
-@[match_pattern] abbrev SlotState.alternatives (first second : Nat) (rest : List Nat) : SlotState :=
-  .loan (.alternatives first second rest)
-@[match_pattern] abbrev SlotState.paired (left right : Nat) : SlotState := .loan (.product left right)
-
-def SlotState.origin? : SlotState → Option Nat
-  | .borrowed origin _ => some origin
-  | _ => none
-
-def SlotState.parents : SlotState → List Nat
-  | .loan roots => roots.roots
-  | .child owner _ => [owner]
-  | .partitioned roots _ => roots
-  | _ => []
-
-def SlotState.retains (state : SlotState) (origin : Nat) : Bool :=
-  match state with
-  | .loan roots => roots.contains origin
-  | .child owner _ => origin == owner
-  | .partitioned roots _ => roots.contains origin
-  | _ => false
-
-def SlotState.hasLoan (slots : Array SlotState) (origin : Nat) : Bool :=
-  slots.any (·.retains origin)
-
-def SlotState.fromOrigins (first : Nat) (others : List Nat) (field : Option Nat := none) : SlotState :=
-  .loan (.choices first others field)
-
-def SlotState.isRead : SlotState → Bool
-  | .borrowed .. | .child .. | .alternatives .. | .unresolved => true
-  | _ => false
-
-theorem SlotState.mem_parents (state : SlotState) :
-    i ∈ state.parents ↔ state.retains i = true := by
-  cases state <;> simp [parents,retains,List.contains_iff_mem]
-  rename_i origin
-  cases origin <;> simp [LoanOrigin.roots,or_assoc,List.contains_iff_mem]
-
-private def SlotState.joinedParents (left right : SlotState) (size : Nat) :=
-  ((Std.HashSet.ofList (left.parents ++ right.parents)).toList.filter (· < size)).mergeSort
-
-/-- Both incoming states must be live read loans. Slot order gives their
-    union a canonical representation independent of predecessor order. -/
-def SlotState.joinReads? (left right : SlotState) (size : Nat) : Option SlotState :=
-  if left.isRead && right.isRead then
-    match joinedParents left right size with
-    | [] => none
-    | first :: rest => some (fromOrigins first rest)
-  else none
-
-private theorem SlotState.fromOrigins_retains (first : Nat) (rest : List Nat) :
-    (fromOrigins first rest).retains i = true ↔ i ∈ first :: rest := by
-  cases rest <;> simp [fromOrigins, LoanOrigin.choices, retains, or_assoc]
-
-/-- At a merge, exactly the live immediate parents from both predecessor
-    states remain protected. The slot table bounds every valid parent index. -/
-theorem SlotState.joinReads_retains (merged : joinReads? left right size = some joined)
-    (valid : i < size) : joined.retains i = true ↔ left.retains i = true ∨ right.retains i = true := by
-  unfold joinReads? at merged
-  split at merged
-  · generalize members : joinedParents left right size = parents at merged
-    cases parents with
-    | nil => simp at merged
-    | cons first rest =>
-      have eq : fromOrigins first rest = joined := Option.some.inj merged
-      rw [← eq, fromOrigins_retains, ← members]
-      simp [joinedParents,valid,Std.HashSet.mem_toList,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem,mem_parents]
-
-  · contradiction
-
-/-- Answer a group of loan checks against one frame. -/
-structure LoanRoots where
-  contains : Nat → Bool
-
-def SlotState.loanRoots (s : Array SlotState) (_queries : List Nat) : LoanRoots :=
-  ⟨SlotState.hasLoan s⟩
-
-private def collectParents (roots : Std.HashSet Nat) (s : SlotState) :=
-  roots.insertMany s.parents
-
--- A single check needs no index. Multiple checks share one set of surviving parents.
-private def loanRoots (s : Array SlotState) (queries : List Nat) : LoanRoots :=
-  if queries.tail.isEmpty then ⟨SlotState.hasLoan s⟩ else ⟨(s.foldl collectParents {}).contains⟩
-
-@[csimp] private theorem loanRoots_eq : SlotState.loanRoots = loanRoots := by
-  funext s queries
-  unfold SlotState.loanRoots loanRoots
-  split
-  · rfl
-  · apply congrArg LoanRoots.mk
-    funext i
-    have all (xs : List SlotState) (roots : Std.HashSet Nat) :
-        i ∈ xs.foldl collectParents roots ↔ i ∈ roots ∨ xs.any (·.retains i) := by
-      induction xs generalizing roots with
-      | nil => simp
-      | cons x xs ih => simp [ih,collectParents,SlotState.mem_parents,or_assoc]
-    apply Bool.eq_iff_iff.mpr
-    simpa [SlotState.hasLoan] using (all s.toList {}).symm
-
-/-- A source can have several simultaneous readers, and each reader can
-    project a field, a word subspan, or another read loan. -/
-inductive BorrowPath (slots : Array SlotState) : Nat → Nat → Prop
-  | direct (edge : slots[child]? = some (.borrowed parent field)) : BorrowPath slots parent child
-  | extend (path : BorrowPath slots root parent) (edge : slots[child]? = some (.borrowed parent field)) :
-      BorrowPath slots root child
-
-/-- Checking only immediate children suffices at a mutation, move or drop:
-    a live descendant keeps the root protected at every nesting depth. -/
-theorem BorrowPath.protects_root (path : BorrowPath slots root child) :
-    SlotState.hasLoan slots root = true := by
-  induction path with
-  | direct edge =>
-    exact Array.any_eq_true'.mpr ⟨_, Array.mem_of_getElem? edge, by simp [SlotState.retains]⟩
-  | extend _ _ ih => exact ih
-
-/-- Follow at most one edge per live slot. A result borrowed from a caller
-    must be derived from the input named in the procedure declaration. -/
-def BorrowPath.reaches (slots : Array SlotState) (root source : Nat) : Nat → Bool
-  | 0 => root == source
-  | fuel + 1 =>
-    if root = source then true
-    else match slots[source]? with
-      | some (.borrowed parent _) => reaches slots root parent fuel
-      | _ => false
+private theorem follows_sound {goal : Nat → Prop} (hit : follows via done slots source fuel)
+    (root : ∀ i, done i → goal i)
+    (projection : ∀ i p field, via i → slots[i]? = some (.borrowed p field) → goal p → goal i) :
+    goal source := by
+  induction fuel generalizing source with
+  | zero => exact root _ (by simpa [follows] using hit)
+  | succ fuel ih =>
+    rw [follows, Bool.or_eq_true] at hit
+    rcases hit with hit | hit
+    · exact root _ hit
+    split at hit
+    · rename_i p field edge
+      obtain ⟨step,reached⟩ := Bool.and_eq_true_iff.mp hit
+      exact projection _ _ _ step edge (ih reached)
+    · contradiction
 
 theorem BorrowPath.reaches_sound {slots : Array SlotState} {root source fuel : Nat}
     (h : reaches slots root source fuel = true) : root = source ∨ BorrowPath slots root source := by
-  induction fuel generalizing source with
-  | zero => exact Or.inl (by simpa [reaches] using h)
-  | succ fuel ih =>
-    by_cases same : root = source
-    · exact Or.inl same
-    · cases edge : slots[source]? with
-      | none => simp [reaches, same, edge] at h
-      | some state =>
-        cases state with
-        | vacant | live | maybeScalar
-  | unresolved | child _ _ | partitioned _ _ => simp [reaches, same, edge] at h
-        | loan origin => cases origin with
-          | alternatives _ _ _ | product _ _ => simp [reaches, same, edge] at h
-          | exact parent field =>
-            have prev := ih (source := parent) (by simpa [reaches, same, edge] using h)
-            rcases prev with rfl | path
-            · exact Or.inr (.direct edge)
-            · exact Or.inr (path.extend edge)
-
-/-- Every possible immediate parent of a shared result stays protected while
-    the result is live. A projection of that result also retains the result. -/
-theorem SlotState.alternatives_protect {slots : Array SlotState} {child : Nat}
-    (held : slots[child]? = some (.alternatives first second more))
-    (parent : origin ∈ first :: second :: more) : hasLoan slots origin = true := by
-  apply Array.any_eq_true'.mpr
-  refine ⟨_, Array.mem_of_getElem? held, ?_⟩
-  simpa [SlotState.retains, List.mem_cons, or_assoc] using parent
-
-/-- A storage projection follows borrowed descriptors to the named roots.
-    An owned position can depend on its anchor while its own fields live
-    in separate storage. Such a position ends the path. -/
-inductive CoveredBy (via : Nat → Bool) (slots : Array SlotState) (roots : List Nat) : Nat → Prop
-  | named (mem : n ∈ roots) : CoveredBy via slots roots n
-  | projection (loan : via n) (atSlot : slots[n]? = some (.borrowed parent field))
-      (covered : CoveredBy via slots roots parent) : CoveredBy via slots roots n
-  | choices (loan : via n) (atSlot : slots[n]? = some (.alternatives first second rest))
-      (covered : ∀ p ∈ first :: second :: rest, CoveredBy via slots roots p) : CoveredBy via slots roots n
+  refine follows_sound (goal := fun i => root = i ∨ BorrowPath slots root i) h ?_ ?_
+  · exact fun _ same => .inl (eq_of_beq same)
+  · intro i p field _ edge prev
+    rcases prev with rfl | path
+    · exact .inr (.direct edge)
+    · exact .inr (path.extend edge)
 
 namespace CoveredBy
 
-private abbrev Known := Std.HashSet Nat
-private abbrev Users := Std.HashMap Nat (List Nat)
-
-private def parentsOf (f : Array SlotState) (i : Nat) : List Nat :=
-  match f[i]? with
-  | some (.borrowed k _) => [k]
-  | some (.alternatives a b rest) => a :: b :: rest
-  | _ => []
-
-private def enabled (via : Nat → Bool) (f : Array SlotState) (known : Known) (i : Nat) :=
-  let ps := parentsOf f i
-  !ps.isEmpty && ps.all known.contains && via i
+open Search
 
 private theorem enabled_sound (valid : ∀ i ∈ known, CoveredBy via f roots i)
     (yes : enabled via f known i = true) : CoveredBy via f roots i := by
@@ -211,9 +46,6 @@ private theorem enabled_sound (valid : ∀ i ∈ known, CoveredBy via f roots i)
     exact .choices loan h (fun p hp => valid p (by simpa using List.all_eq_true.mp (Bool.and_eq_true_iff.mp yes).2 p hp))
   · contradiction
 
-private def links (es : List (Nat × Nat)) : Users :=
-  es.foldr (fun (a,b) tab => tab.insert a (b :: tab.getD a [])) {}
-
 private theorem linked (hit : (a,b) ∈ es) : b ∈ (links es).getD a [] := by
   induction es with
   | nil => simp at hit
@@ -222,29 +54,6 @@ private theorem linked (hit : (a,b) ∈ es) : b ∈ (links es).getD a [] := by
     rcases List.mem_cons.mp hit with eq | more
     · cases eq; simp [links]
     · by_cases h : x = a <;> simp_all [links,Std.HashMap.getD_insert]
-
-/-- Each newly justified parent wakes its users. Removing the reverse
-    edges means even cycles terminate without an externally chosen bound. -/
-private def walk (via : Nat → Bool) (frame : Array SlotState) (goal : Nat) (idx : Users) (todo : List Nat) (known : Known) : Bool :=
-  if known.contains goal then true else match todo with
-  | [] => false
-  | i :: rest =>
-    if !known.contains i && enabled via frame known i then
-      let pending := idx.getD i [] ++ rest
-      walk via frame goal (idx.erase i) pending (known.insert i)
-    else walk via frame goal idx rest known
-termination_by (idx.size,todo.length)
-decreasing_by
-  · by_cases hit : first ∈ idx
-    · have nonempty := Std.HashMap.isEmpty_eq_false_iff_exists_mem.mpr ⟨_,hit⟩
-      rw [Std.HashMap.isEmpty_eq_size_eq_zero] at nonempty
-      have pos : idx.size > 0 := Nat.pos_of_ne_zero (by simpa using nonempty)
-      apply Prod.Lex.left
-      simp only [Std.HashMap.size_erase,if_pos hit]
-      omega
-    · rw [Std.HashMap.size_erase,if_neg hit,Std.HashMap.getD_eq_fallback hit,List.nil_append]
-      apply Prod.Lex.right; simp
-  · apply Prod.Lex.right; simp
 
 private theorem walk_exact (valid : ∀ i ∈ known, CoveredBy via frame roots i)
     (base : ∀ i ∈ roots, i ∈ known)
@@ -310,22 +119,12 @@ private theorem walk_exact (valid : ∀ i ∈ known, CoveredBy via frame roots i
       · exact .inl (by simpa [ready] using skip)
       · exact .inr later
 
-private def indexUsers (frame : Array SlotState) :=
-  links ((List.range frame.size).flatMap fun i => (parentsOf frame i).map (·,i))
-
 private theorem listed (h : i ∈ parentsOf frame j) : j ∈ (indexUsers frame).getD i [] := by
   have bound : j < frame.size := by
     by_cases ok : j < frame.size
     · exact ok
     · simp [parentsOf,Array.getElem?_eq_none (Nat.le_of_not_gt ok)] at h
   exact linked (List.mem_flatMap.mpr ⟨_,List.mem_range.mpr bound,List.mem_map_of_mem h⟩)
-
-def check (via : Nat → Bool) (frame : Array SlotState) (roots : List Nat) (source : Nat) := Id.run do
-  if roots.contains source then return true
-  let known := Std.HashSet.ofList roots
-  if enabled via frame known source then return true
-  let users := indexUsers frame
-  return walk via frame source users (roots.flatMap fun i => users.getD i []) known
 
 theorem check_iff : check via frame roots source = true ↔ CoveredBy via frame roots source := by
   let known := Std.HashSet.ofList roots
@@ -337,7 +136,10 @@ theorem check_iff : check via frame roots source = true ↔ CoveredBy via frame 
   split
   · next hit => exact ⟨fun _ => .named (by simpa using hit),fun _ => rfl⟩
   split
-  · next hit => exact ⟨fun _ => enabled_sound valid hit,fun _ => rfl⟩
+  · next hit =>
+      have covered := follows_sound (goal := CoveredBy via frame roots) hit
+        (fun _ => enabled_sound valid) (fun _ _ _ => .projection)
+      exact ⟨fun _ => covered,fun _ => rfl⟩
   apply walk_exact valid (fun i => (base i).mpr) _ (fun _ _ h => .inr (listed h))
   intro i ready
   obtain ⟨nonempty,all⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ready).1
@@ -353,8 +155,6 @@ theorem check_sound (ok : check via slots roots source = true) : CoveredBy via s
 
 instance : Decidable (CoveredBy via frame roots source) :=
   decidable_of_iff _ check_iff
-
-def accepts := check
 
 theorem accepts_sound (ok : accepts via slots roots source = true) : CoveredBy via slots roots source :=
   check_sound ok

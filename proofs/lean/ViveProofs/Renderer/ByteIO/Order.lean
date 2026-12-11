@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.ByteIO
-import Vive.Core.FieldSlice
 
 /-! The relation between a fixed-width unsigned integer and its
     physical representation as a sequence of octets. -/
@@ -78,18 +77,5 @@ theorem encode_swap (big : Bool) (n value : Nat) : encode big n (swap n value) =
 theorem encode_lane (big : Bool) (n value i : Nat) (inside : i < (encode big n value).length) :
     (encode big n value)[i] = (value / 256^(if big then n-1-i else i)).toUInt8 := by
   cases big <;> simp [encode,order,digits,List.getElem_reverse]
-
-theorem region (view : Reference.ByteView) (mem : Reference.Memory) (i : Nat) (l : ByteLayout) :
-    decode l.bigEndian
-      (List.ofFn fun k : Fin l.bytes => mem.regions[view.region]![view.start + i + k.val]!) =
-        (view.wordAt mem i l).toNat := by
-  rw [←FieldSlice.pack_wordAt]
-  unfold decode FieldSlice.regionOctets
-  congr 1
-  cases h : l.bigEndian
-  · rfl
-  apply List.ext_getElem (by simp)
-  intro j _ _
-  simp [order,List.getElem_reverse]
 
 end ViveProofs.Renderer.ByteIO

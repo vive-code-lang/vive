@@ -69,8 +69,8 @@ private def outer (pair : Bool) : Place → Bool
       !(pair && ["g","p","second"].contains s)
   | _ => false
 
-private def opening (ts : Tokens) : Option (Window × Place × Start × Bool × Tokens) := do
-  let (w, .symbol "#if !defined(VV_LANES_PORTABLE) && VV_HAS_BUILTIN(__builtin_shufflevector)" :: ts) ← Lanes.window ts | none
+private def opening (w : Window) (ts : Tokens) : Option (Place × Start × Bool × Tokens) := do
+  let .symbol "#if !defined(VV_LANES_PORTABLE) && VV_HAS_BUILTIN(__builtin_shufflevector)" :: ts := ts | none
   let (condition,ts) ← Scalar.Parser.expression {} (← consume "if (" ts)
   let ts ← consume ") { typedef uint8_t V __attribute__((vector_size(16))); const V zero = {0}; V prev = zero + (uint8_t)" ts
   let (.load (.outer state),ts) ← Scalar.Parser.expression {} ts | none
@@ -81,11 +81,11 @@ private def opening (ts : Tokens) : Option (Window × Place × Start × Bool × 
   if let .arg stop := w.limit then guard (outer pairs stop)
   if pairs then
     let bit := Scalar.Expr.binary .le (word state) (.literal .int 1)
-    if condition == .andAlso count bit then return (w,state,.carry,true,ts)
+    if condition == .andAlso count bit then return (state,.carry,true,ts)
     guard (condition == .andAlso count (.orElse (.unary .logicalNot (word w.cursor)) bit))
-    return (w,state,.zero,true,ts)
+    return (state,.zero,true,ts)
   let (start,ts) ← initial w ts
-  return (w,state,start,false,ts)
+  return (state,start,false,ts)
 
 /-- Each of the two samples compares the loaded cell with a broadcast.
     On a raw first cell the third sample supplies the second lane. -/
@@ -138,8 +138,8 @@ private def body (w : Window) (start : Start) (pairs : Bool) (ts : Tokens) :
   let network := Network.mk ⟨16,stages.toArray,broadcast⟩ .u8 op (if op matches .mul then 1 else 0)
   return (rel,neg,network,ts)
 
-def read (ts : Tokens) : Option (Plan × Tokens) := do
-  let (w,state,start,pairs,ts) ← opening ts
+def read (w : Window) (ts : Tokens) : Option (Plan × Tokens) := do
+  let (state,start,pairs,ts) ← opening w ts
   let (rel,neg,network,ts) ← body w start pairs ts
   let ts ← expected (word w.cursor) ts
   let ts ← consume "+= 16; lane_count -= 16; } while (lane_count >= 16);" ts

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.BankWrites.Positions
+import Vive.Core.Instantiation.ReachProof
 
 /-! Projecting one slot of the mutable index gives its direct-write
     test and all positional forwarding uses in reverse source order. -/
@@ -58,7 +59,7 @@ theorem size (ok : uses q = .ok rows) : rows.size = q.decl.args.length := by
   dsimp only at ok
   split at ok
   · cases ok; simp
-  · simp only [pure_bind] at ok
+  · simp only [pure_bind,CheckedProc.foldReachable_eq] at ok
     obtain ⟨_,_,done⟩ := Result.bind_ok ok
     cases done
     rw [size_fold _ _ (size_observe _ _),size_initial]
@@ -93,13 +94,13 @@ theorem uses_iff (q : CheckedProc) (i : Nat) (xs : List Formal) :
     split at ok
     · cases ok; simp [lim] at hit
     rename_i local_
-    simp only [pure_bind] at ok
+    simp only [pure_bind,CheckedProc.foldReachable_eq] at ok
     obtain ⟨sites,run,done⟩ := Result.bind_ok ok
     cases done
     exact ⟨_,run,(edge_row q sites i lim (Bool.eq_false_iff.mpr local_)).mp (row_iff.mpr hit)⟩
   · rintro ⟨sites,ran,good,eq⟩
     have value := (edge_row q sites i good.2.1 good.1).mpr ⟨good,eq⟩
-    simp only [uses,good.1,ran,Bool.false_eq_true,if_false,bind,Except.bind,pure,Except.pure]
+    simp only [uses,CheckedProc.foldReachable_eq,good.1,ran,Bool.false_eq_true,if_false,bind,Except.bind,pure,Except.pure]
     exact ⟨_,rfl,row_iff.mp value⟩
 
 end ViveProofs.Packages.BankWrites

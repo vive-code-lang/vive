@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Script
 import Vive.Compiler.Correspondence.Framed.CallSyntax
+import Vive.Core.Check.Operands
+import Vive.Core.ValueInputs
 
 /-! Match the markers of the source reading to typed lexical
     positions, including the lifetime of an issued reference. -/
@@ -68,6 +70,13 @@ def NamedInput.opening? (i : NamedInput) (s : Frame.Script) : Option Nat := do
 def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List Frame.ReadUse) := do
   let mut loans := []
   for site in calls do
+    let call ← site.call s
+    let start ← Capture.lookup s site.first
+    -- An implicit reference to a captured argument opens during call
+    -- preparation. Its slot stays live until the worker receives it.
+    for i in [start:call.pc] do
+      if let some (.effect (.borrow dst src _) _) := s.forms[i]? then
+        if call.args.contains dst then loans := ⟨src,dst,i,call.pc⟩ :: loans
     -- A field must stay open between its write and the rest of the
     -- result copies. It may close again at the publication boundary.
     unless s.products.products.isEmpty do
@@ -85,19 +94,17 @@ def outstanding (s : Frame.Script) (calls : Array InvocationPlan) : Result (List
       if let some src := arg.grant?.bind Grant.producer? then
         let .reg slot ← Capture.operand s src.place | throw "missing returned grant"
         let produced ← Invocation.between s src.first src.last
-        let last := (← site.call s).pc
-        loans := ⟨slot,slot,produced.pc,last⟩ :: loans
+        loans := ⟨slot,slot,produced.pc,call.pc⟩ :: loans
       if let some start := arg.opening? s then
         if let some (.effect op _) := s.forms[start]? then
-          if let some dst := openedSlot? op then loans := ⟨dst,dst,start,(← site.call s).pc⟩ :: loans
+          if let some dst := openedSlot? op then loans := ⟨dst,dst,start,call.pc⟩ :: loans
       let some read := arg.read? | continue
       -- A computed view is held from its ready marker through the call.
       unless (read.access matches some (.loan,_)) || read.first == arg.ready do continue
       let .reg src ← Capture.operand s read.place | throw "missing loan source"
       let .reg dst ← Capture.operand s arg.actual | throw "missing loan destination"
       let first ← Capture.lookup s read.first
-      let last := (← site.call s).pc
-      loans := ⟨src,dst,first,last⟩ :: loans
+      loans := ⟨src,dst,first,call.pc⟩ :: loans
   return loans
 
 theorem Invocation.between_form {s : Frame.Script} (h : between s first last = .ok i) :

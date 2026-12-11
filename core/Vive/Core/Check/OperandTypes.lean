@@ -8,28 +8,6 @@ import Vive.Core.Result
     index bound and the type at its eventual physical position. -/
 namespace Vive.Core.Check
 
-namespace SlotNames
-
-/-- An evolving frame resolves the first slot with the requested name. -/
-theorem position_eq (names : SlotNames slots) (name : String) :
-    names.val[name]? = slots.toList.findIdx? (·.name == name) := by
-  rw [names.property,position]
-
-private theorem firstSlot (xs : List Slot) (p : Slot → Bool) :
-    (xs.findIdx? p).map (xs[·]!) = xs.find? p := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    rw [List.findIdx?_cons,List.find?_cons]
-    cases p x <;> simp [Option.map_map,Function.comp_def,←ih]
-
-theorem found_eq (t : SlotNames slots) (name : String) :
-    (t.val[name]?).map (slots[·]!) = slots.find? (·.name == name) := by
-  rw [position_eq,←Array.find?_toList,←firstSlot]
-  simp [getElem!_def]
-
-end SlotNames
-
 namespace OperandScope
 open Result
 

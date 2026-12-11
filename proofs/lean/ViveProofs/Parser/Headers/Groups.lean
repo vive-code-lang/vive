@@ -149,19 +149,54 @@ theorem mode.allowed (h : mode part s m t) : permitted part m := by
       · simp [permitted,active.2]
       · simp [permitted]
 
-theorem Names.valid (h : Names stop s names t) : ∀ n ∈ names, Grammar.Lexical.Name n true := by
-  have tail {u t xs} (h : Declarations.Series (further stop) Symbol u xs t) :
-      ∀ n ∈ xs, Grammar.Lexical.Name n true := by
-    induction h with
-    | stop => simp
-    | next _ field _ ih => exact List.forall_mem_cons.mpr ⟨field.2.1,ih⟩
-  cases h with | group name others => exact List.forall_mem_cons.mpr ⟨name.2.1,tail others⟩
+open Grammar.Lexical (Name Subsequent Initial)
+
+private theorem qualifiedName (path : List String) (good : ∀ n ∈ path, Name n true) :
+    Name (Parameter.slotName path) true := by
+  have join (xs : List String) (s : String) : (xs.foldl (· ++ ·) s).toList = s.toList ++ xs.flatMap String.toList := by
+    induction xs generalizing s <;> simp_all [List.append_assoc]
+  have app (a b : String) : (a ++ b).toList = a.toList ++ b.toList := by simp
+  unfold Name Parameter.slotName
+  dsimp only
+  rw [app,String.join,join]
+  refine ⟨by unfold Initial; decide,List.forall_mem_append.mpr ⟨?_,?_⟩⟩
+  · intro c h
+    change c ∈ ['v','a','r','g'] at h
+    simp at h
+    rcases h with rfl | rfl | rfl | rfl <;> unfold Subsequent Initial <;> decide
+  · intro c h
+    obtain ⟨_,item,hit⟩ := List.mem_flatMap.mp h
+    obtain ⟨n,member,rfl⟩ := List.mem_map.mp item
+    simp only [app,List.mem_append] at hit
+    rcases hit with ((mark | digit) | mark) | field
+    · exact .inl (.inr (.inr (List.mem_singleton.mp mark)))
+    · have h := (Wire.Numeral.rendered n.length).digits _ digit
+      exact .inr (.inl (by simpa only [Char.isDigit,Bool.and_eq_true,decide_eq_true_eq] using h))
+    · exact .inl (.inr (.inr (List.mem_singleton.mp mark)))
+    · exact Classical.byContradiction fun bad => (good n member).excludes bad field
+
+private theorem seriesNames (seq : Declarations.Series more r s ns t)
+    (valid : ∀ {u n v}, r u n v → Name n true) : ∀ n ∈ ns, Name n true := by
+  induction seq with
+  | stop => simp
+  | next _ field _ ih => exact List.forall_mem_cons.mpr ⟨valid field,ih⟩
+
+theorem FieldName.valid (h : FieldName part s n t) : Name n true := by
+  have member {k} (h : ExitName k s n t) : Name n true := by
+    unfold ExitName at h
+    split at h
+    · obtain ⟨_,⟨root,fields⟩,same,_⟩ := h
+      rw [same]
+      exact qualifiedName _ (List.forall_mem_cons.mpr ⟨root.2.1,seriesNames fields (fun x => x.2.1)⟩)
+    · exact h.2.1
+  cases part <;> first | exact member h | exact h.2.1
+
+theorem Names.valid (h : Names stop part s names t) : ∀ n ∈ names, Name n true := by
+  cases h with | group x rest => exact List.forall_mem_cons.mpr ⟨x.valid,seriesNames rest FieldName.valid⟩
 
 private theorem permitting (h : permitted part m) :
     permitted part (Vive.Surface.Frame.Logical.inputMode part defaults m ty name) := by
   cases part <;> simp [Vive.Surface.Frame.Logical.inputMode,permitted] at * <;> first | assumption | split <;> simp_all
-
-open Grammar.Lexical (Name Subsequent Initial)
 
 private def Valid (part : HeaderPart) (x : Parameter) :=
   (Name x.name true ∧ permitted part x.mode) ∧ ∀ n ∈ x.inputPath, Name n true
@@ -195,30 +230,6 @@ private theorem Group.fields (h : Group stop part defaults s ps t) :
 
 theorem Group.valid (h : Group stop part defaults s ps t) :
     ∀ x ∈ ps, Name x.name true ∧ permitted part x.mode := fun x m => (h.fields x m).1
-
-private theorem qualifiedName (path : List String) (good : ∀ n ∈ path, Name n true) :
-    Name (Parameter.slotName path) true := by
-  have join (xs : List String) (s : String) : (xs.foldl (· ++ ·) s).toList = s.toList ++ xs.flatMap String.toList := by
-    induction xs generalizing s <;> simp_all [List.append_assoc]
-  have app (a b : String) : (a ++ b).toList = a.toList ++ b.toList := by simp
-  unfold Name Parameter.slotName
-  dsimp only
-  rw [app,String.join,join]
-  refine ⟨by unfold Initial; decide,List.forall_mem_append.mpr ⟨?_,?_⟩⟩
-  · intro c h
-    change c ∈ ['v','a','r','g'] at h
-    simp at h
-    rcases h with rfl | rfl | rfl | rfl <;> unfold Subsequent Initial <;> decide
-  · intro c h
-    obtain ⟨_,item,hit⟩ := List.mem_flatMap.mp h
-    obtain ⟨n,member,rfl⟩ := List.mem_map.mp item
-    simp only [app,List.mem_append] at hit
-    rcases hit with ((mark | digit) | mark) | field
-    · exact .inl (.inr (.inr (List.mem_singleton.mp mark)))
-    · have h := (Wire.Numeral.rendered n.length).digits _ digit
-      exact .inr (.inl (by simpa only [Char.isDigit,Bool.and_eq_true,decide_eq_true_eq] using h))
-    · exact .inl (.inr (.inr (List.mem_singleton.mp mark)))
-    · exact Classical.byContradiction fun bad => (good n member).excludes bad field
 
 private theorem qualifyGroup_valid {ps : List Parameter} (name : Name root true) (fields : ∀ p ∈ ps, Valid part p) :
     ∀ x ∈ ps.map (Parameter.qualified root), Valid part x := by

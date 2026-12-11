@@ -49,12 +49,12 @@ private theorem formatted (h : Scope scope) (regular : name ≠ "array") (run : 
     exact .inl (builtin lookup)
   simp only [beq_iff_eq,regular,↓reduceIte,pure_bind] at run
   split at run
-  · rename_i known
-    split at run
-    case h_2 => contradiction
+  · rename_i make known
+    split at run <;> try contradiction
     rename_i x
-    simp only [List.contains_iff,List.mem_cons,List.not_mem_nil,or_false] at known
-    rcases known with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> cases run
+    cases run
+    unfold TypeExpr.builtinUnary at known
+    split at known <;> cases known
     all_goals first
       | (left; simp [Ty.spelling,Ty.spell,applied,String.intercalate] <;> rfl)
       | exact nominal ..

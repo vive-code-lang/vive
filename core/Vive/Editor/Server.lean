@@ -21,7 +21,7 @@ structure OpenFile where
 structure Server where
   docs : Std.HashMap String OpenFile := {}
   published : Std.HashMap String (Array Json) := {}
-  provider : Option FilePath := none
+  provider : ValueProvider
   project : Option Project := none
 
 def Server.findDoc (s : Server) (uri : String) : Except String OpenFile := do
@@ -39,7 +39,7 @@ def validate (doc : Document) (files : Std.HashMap String String) (s : Server) :
     if let some idx := s.project.bind (·.index? doc) then return idx
     if Surface.Preamble.present doc.map.source then
       let graph ← Surface.ModuleGraph.load doc.path (some doc.map.source) files
-      if graph.frames.isEmpty then return ← surface doc graph s.provider
+      if graph.frames.isEmpty then return ← surface doc graph s.provider files
       return ← physical doc files (some graph)
     return ← physical doc files
   catch e => return {doc,error := some e.toString}
@@ -242,6 +242,7 @@ partial_fixpoint
 def serve (provider : Option FilePath := none) (project : Option Project := none) : IO UInt32 := do
   let input ← IO.getStdin
   let out ← IO.getStdout
-  listen input out {provider,project} false
+  let session ← Core.Declarations.Session.create
+  listen input out {provider := ⟨provider,session⟩,project} false
 
 end Vive.Editor

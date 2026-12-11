@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Concurrency.Payload
-import ViveProofs.Surface.Intrinsic
 
 namespace ViveProofs.Scheduling.Workers
 open Vive.Surface Vive.Surface.Concurrency
@@ -89,24 +88,28 @@ theorem copyable_result (env a b) :
 
 /-- The launch error has a named numeric declaration whose only value is zero. -/
 def Parent (env : TypeEnv) (t : Ty) :=
-  ∃ a n, t = .result a (.named n) ∧ Copyable env a ∧ env.domains[n]? = some ⟨0,0⟩
+  ∃ a n, t = .result a (.named n) ∧ Copyable env a ∧ env.domains[n]? = some (.interval 0 0)
 
 private theorem singleton (d : Option NumericDomain) :
-    d.any (fun v => v.lower == 0 && v.upper == 0) ↔ d = some ⟨0,0⟩ := by
+    d.any (fun v => v.lower == 0 && v.upper == 0) ↔ d = some (.interval 0 0) := by
   cases d with
   | none => simp
-  | some v => cases v; simp
+  | some v =>
+    cases v with
+    | interval lo hi => simp [NumericDomain.lower,NumericDomain.upper]
+    | integer r =>
+      rcases r with ⟨s,w⟩
+      cases s <;> cases w <;>
+        simp [NumericDomain.upper,Vive.Core.IntRep.upper,Vive.Core.IntRep.bits,Vive.Core.IR.WordWidth.bits]
 
 private theorem declared_zero (env : TypeEnv) (n : String) :
-    env.domain (.named n) = some ⟨0,0⟩ ↔ env.domains[n]? = some ⟨0,0⟩ := by
+    env.domain (.named n) = some (.interval 0 0) ↔ env.domains[n]? = some (.interval 0 0) := by
   simp only [TypeEnv.domain]
   cases env.domains[n]? <;> simp
   cases h : Intrinsic.lookup? n env.declared with
   | none => simp
   | some b =>
-    cases b with
-    | alias => simp
-    | integer d => simp [ViveProofs.Surface.Intrinsic.nonzero h]
+    cases b <;> simp
 
 theorem parent_result_iff (env t) : parentResult env t ↔ Parent env t := by
   cases t with

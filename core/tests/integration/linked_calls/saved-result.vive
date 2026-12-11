@@ -5,7 +5,7 @@ private variant Mark = Numbered number:word | Blank
 
 private fn number(divisor direct) -> result:Mark
   if direct return Numbered(6 / divisor)
-  let staged:Mark = Numbered(6 / divisor)
+  staged := Mark.Numbered(6 / divisor)
   return move staged
 
 # Only the explicit move exchanges the saved words.

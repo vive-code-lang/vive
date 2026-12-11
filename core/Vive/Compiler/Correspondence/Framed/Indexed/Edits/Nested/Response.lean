@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Framed.Indexed.Stages
 namespace Vive.Compiler.Correspondence.Framed.Indexed.Edits.Nested
 open Core Reference
 open Frame.Order.Serial (Visit Entry Stack)
-open Region.Reference (Span)
+open Core.Reference.Machine (Span)
 
 structure Edit (σ : Type) where
   visit : Visit σ

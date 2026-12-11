@@ -13,9 +13,9 @@ abbrev Records (rs : List Record) := ∀ r ∈ rs, FieldsTyped rs r
 theorem records (hit : checkDeclarations src locals mode = .ok rs) : Records rs := by
   intro r mem f field_
   rw [← (declaration_lookup hit).field]
-  obtain ⟨_,verified⟩ := records_checked hit
-  have inside := (declaration_records hit).mem_iff.mp mem
-  exact field_type ((record_fields (record_checked verified inside)).2.2 f field_)
+  have scope := records_checked hit
+  have inside := scope.perm.mem_iff.mp mem
+  exact field_type ((record_fields (scope.record inside)).2.2 f field_)
 
 abbrev Bindings := List (String × Ty)
 def Cell.subst (bs : Bindings) (c : Cell) : Cell := {c with ty := c.ty.subst bs}

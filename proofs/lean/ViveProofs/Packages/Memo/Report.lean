@@ -13,7 +13,7 @@ def identityOf (r : Admission.Row) := r.member.signature.name
 def dependenciesOf (row : Admission.Row) : MemberReads :=
   ⟨row.inputs.calls.map (·.1.name),row.inputs.records.map (·.name)⟩
 
-def frame (q : CheckedProc) : SavedFrame := ⟨q.unwind,q.occupied,q.implicitForgets⟩
+abbrev frame := SavedFrame.capture
 
 structure Report (rows : List Admission.Row) (prod : Product) : Prop where
   published : emitted prod = rows.map identityOf
@@ -40,6 +40,7 @@ theorem reports
   cases Except.ok.inj (pass.symm.trans checked)
   obtain ⟨_,desc,more⟩ := Result.bind_ok done
   obtain ⟨_,_,done⟩ := Result.bind_ok more
+  simp only [Vive.Compiler.Package.publicationRows_eq] at done
   cases done
   obtain ⟨_,pub⟩ := Publication.published checked desc (hidden := hidden)
   refine ⟨pub.names,?_,?_,rfl,rfl⟩

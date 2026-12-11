@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ReferenceFacts
-import Vive.Core.Reference.CallFrame
+import Vive.Core.Reference.SlotRelation
 import Vive.Core.Reference.Primitive.Eval
 import Vive.Core.Reference.FrameOccupancy.Projections
 
@@ -179,14 +179,13 @@ instance (a b : Facts) : Decidable (Refines a b) :=
   decidable_of_iff (a.size = b.size ∧ Nat.all b.size (fun j _ => decide (a[j]!.implies b[j]!)))
     (by simp [Refines,Nat.all_eq_finRange_all,List.all_eq_true,List.finRange])
 
-structure Matches [Resources] (records : List Record) (args : Slots) (facts : Facts) (s : Slots) : Prop where
-  size : facts.size = s.size
-  slot : ∀ i : Nat, facts[i]!.Holds records args s[i]!
+abbrev Matches [Resources] (records : List Record) (args : Slots) (facts : Facts) (s : Slots) :=
+  SlotRelation (fun f v => Fact.Holds records args v f) facts s
 
 theorem Matches.operand (seen : Matches rs args a s) (typed : a[i]!.fits k) :
     ∃ v, liveAt s i = .ok v ∧ Shaped rs k v := by
   obtain ⟨v,held,shape⟩ := Fact.shaped (seen.slot i) typed
-  exact ⟨v,by simp only [liveAt,← CallInventory.value_eq_join,held],shape⟩
+  exact ⟨v,liveAt_iff.mpr held,shape⟩
 
 theorem Matches.weaken (h : Matches records args a s) (checked : Refines a b) : Matches records args b s := by
   refine ⟨checked.1.symm.trans h.size, fun i => ?_⟩
@@ -195,13 +194,8 @@ theorem Matches.weaken (h : Matches records args a s) (checked : Refines a b) : 
   · rw [getElem!_neg b i inside]; trivial
 
 theorem Matches.put (h : Matches records args a s) (i : Nat) (observed : Fact.Holds records args v f) :
-    Matches records args (a.set! i f) (s.set! i v) := by
-  refine ⟨by simp [Array.set!_eq_setIfInBounds,h.size], fun j => ?_⟩
-  have old := h.slot j
-  simp only [Array.set!_eq_setIfInBounds, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?,
-    Array.getElem?_setIfInBounds,h.size] at old ⊢
-  split <;> try exact old
-  split <;> first | exact observed | trivial
+    Matches records args (a.set! i f) (s.set! i v) :=
+  SlotRelation.put h i observed
 
 theorem source_slot (read : liveAt s i = .ok v) : s[i]! = some v :=
   liveAt_iff.mp read
@@ -245,10 +239,8 @@ def clear (initial : Facts) (indices : List Nat) : Facts :=
   indices.foldl (fun f i => f.set! i .vacant) initial
 
 theorem Matches.clear (seen : Matches records args a s) (xs : List Nat) :
-    Matches records args (clear a xs) (moveArgs s xs) := by
-  induction xs generalizing a s with
-  | nil => exact seen
-  | cons x xs ih => exact ih (seen.put x (f := .vacant) rfl)
+    Matches records args (clear a xs) (moveArgs s xs) :=
+  SlotRelation.clear seen xs Fact.vacant none rfl
 
 
 structure Edges where

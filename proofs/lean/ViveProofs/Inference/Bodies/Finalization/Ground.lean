@@ -21,7 +21,7 @@ def values (row : Inferred) (sig : Signature) (σ : Assignment) : Values :=
 def vars (row : Inferred) (sig : Signature) := exprVars row ++ (bindingVars row ++ paramVars sig)
 
 def read (row : Inferred) (sig : Signature) : Solve Values := do
-  return ⟨←row.resolveSites,←resolveBindings row,←resolveParams sig⟩
+  return ⟨←row.resolveSites,←row.resolveBindings,←sig.params.mapM resolveParameter⟩
 
 theorem query (row : Inferred) (sig : Signature) : Query (read row sig) (vars row sig) (values row sig) := by
   unfold read
@@ -80,7 +80,7 @@ theorem stages (q : Problem) (row : Inferred) :
       let v ← read row (signature q row.work)
       let f ← liftM (fold q row v)
       return make row v f (←result q row f)) : Solve CheckedFunction) (start q row) := by
-  simp only [read,resolveBindings,resolveParams,fold,make,result,update,if_bind,bind_assoc,pure_bind]
+  simp only [read,fold,make,result,update,if_bind,bind_assoc,pure_bind]
   rfl
 
 end ViveProofs.Inference.Bodies.Finalization

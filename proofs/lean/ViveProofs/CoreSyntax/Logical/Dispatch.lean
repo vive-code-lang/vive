@@ -72,7 +72,6 @@ theorem Body.tokens (b : Body ctx s row source group) (indented_ : (headerAt ctx
         Frame.lower ctx.path ctx.file (headerAt ctx row).declaration ts.tokens (some exits) (members := ts.members) s.blocks.shapes ctx.calls
           (Layout.groups (headerAt ctx row) s.blocks.framePlaces) s.defaults ctx.tables codes = .ok group := by
   obtain ⟨exits,ts,decl,⟨raw,input,pre⟩,lower⟩ := b
-  rw [if_pos indented_] at pre
   cases input with
   | physical _ _ scan marked => exact ⟨_,_,_,scan,marked,pre,exits,decl,lower⟩
   | inline no => contradiction
