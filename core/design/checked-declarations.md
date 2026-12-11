@@ -141,7 +141,8 @@ a separate index on the first projected path.
 that these lookups agree with reading the declarations directly.
 
 When a call expands a field group, each argument still names one slot.
-The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
+Ordinary calls and variant-result inference use the same
+[operand reader](../Vive/Core/Check/Elaboration/Inputs.lean). It shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
 The [frame builder](../Vive/Core/Check/Elaboration/Builder.lean) adds
 entries as it creates literals, loans and discarded outputs.
