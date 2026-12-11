@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Manifest
+import Vive.Surface.Package.Manifest.Traversal
 
 /-! Structural guarantees for arbitrary file replies. The manifest
     traversal needs only the return, sequencing and error laws of

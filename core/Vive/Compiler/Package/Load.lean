@@ -6,6 +6,7 @@ import Vive.Compiler.Package.Promises
 import Vive.Compiler.Package.Refinements
 import Vive.Core.Declarations.Checked
 import Vive.Core.DeferredIndex
+import Vive.Surface.Package.Manifest
 import Vive.Surface.Package.Sources
 
 namespace Vive.Compiler.Package
