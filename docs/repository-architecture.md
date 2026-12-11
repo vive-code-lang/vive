@@ -101,6 +101,8 @@ For [byte storage](../core/std/tests/storage/check.py), [ordered loops](../core/
 
 [Differential](../core/tests/integration/differential/README.md), [integer ABI](../core/tests/integration/integers/README.md) and [object view](../core/tests/integration/object_views/README.md) tests use the same reader to replay positional calls. Reference admits a source once, prepares each named entry once and decodes signed results and mutable bytes through the [host-call interface](../core/Vive/Compiler/HostCall.lean). Each client compares those observations and native results with its own expectations.
 
+[Place](../core/tests/integration/place_values/execution.py) and integer cases share a [scalar runner](../core/tests/integration/scalar_cases.py). It exports the selected entries together and checks that C leaves the result untouched on refusal. Run `./dev check calls --match place_values` for all place checks, or select `place_values/admission.py`, `place_values/execution.py` or `place_values/proofs.py` with `--match`. Only the proof client needs `viveCoverage`.
+
 To narrow a run, pass one or more test paths after `--test` or filter the paths with `--match` and a substring or quoted glob. The runner builds only the selected checks’ prerequisites and supplies each client’s arguments. This example compares the C loop guards with Lean’s trip counts and span checks.
 
 <!-- vive:run -->

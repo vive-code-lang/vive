@@ -92,6 +92,7 @@ REFERENCE_CASES = 'referenceCases'
 IEEE = INTEGRATION / 'ieee_bits/check.py'
 INTEGERS = INTEGRATION / 'integers/check.py'
 OBJECT_VIEWS = INTEGRATION / 'object_views/check.py'
+PLACE_VALUES = INTEGRATION / 'place_values/check.py'
 FIXED_READS = imports(CORE / 'bench/optimizer/fixed-byte-bounds/Reference.lean')
 DECISIONS = lean('checked_optimizer/Decisions.lean', 'tests/integration/checked_optimizer/accesses.vive')
 
@@ -180,7 +181,9 @@ SUITES = {
     'core-linked-calls': [
         lean(CORE / 'std/tests/sync/Projection.lean'), NETWORK_CHECK, *LINKED_CALLS,
         python('requirements/check.py', 'vive', 'nativeC', 'declarations'),
-        python('place_values/check.py', 'vive', 'nativeC', 'viveCoverage'),
+        python('place_values/admission.py', 'vive', replay=PLACE_VALUES),
+        python('place_values/execution.py', 'nativeC', REFERENCE_CASES, replay=PLACE_VALUES),
+        python('place_values/proofs.py', 'vive', 'viveCoverage', replay=PLACE_VALUES),
         *(python(CORE / f'std/tests/sync/{name}.py', tool, replay=CORE / 'std/tests/sync/check.py')
           for name, tool in [('ownership', 'vive'), ('policies', 'vive'), ('workers', 'nativeC')]),
     ],
