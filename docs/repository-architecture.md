@@ -75,7 +75,7 @@ Run the commands in this table from the checkout root. `./dev check calls source
 
 | What changed | Command | What to inspect |
 | --- | --- | --- |
-| Surface behavior in one module | `./dev check surface --test component.test_byte_forwarding` | Substitute the relevant unittest module, class or method. The driver prepares the authoring dependencies and builds the frontend. [Surface tests](../surface/TESTING.md) |
+| Focused Surface behavior | `./dev check surface --test component.test_byte_forwarding` | List unittest names or test files to share a build. Unit tests alone need only the frontend and Python's standard library. [Surface tests](../surface/TESTING.md) |
 | Surface discovery or retained fixtures | `./dev check surface` | Full discovery includes unit, component and evidence suites and restores their retained inputs. Use `--match NAME` for a name pattern. |
 | Surface output consumed by Core or Rust | `make test-surface-core` or `make test-surface-exports` | [Cross-layer runners](../surface/tests/cross_layer/) exercise fresh generated code. The callable export tests need rustc. |
 | Core source, packages or editor | `./dev check source packages tooling` | [Source forms](../core/tests/integration/source_forms/README.md), [mixed packages](../core/tests/integration/packages/) and [editor fixtures](../core/tests/integration/tooling/) exercise the selected consumer. |
