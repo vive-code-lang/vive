@@ -67,23 +67,32 @@ def filledValue (value : Expr) (byValue : Bool) (mode : String) : Expr :=
 def FrameActual.range (arg : FrameActual) := arg.value matches .place ".."
 def FrameActual.named? (arg : FrameActual) := arg.label?.map fun label => (label,{arg with label? := none})
 
+def frameDefaults (c : Callable) := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
+
+def FrameActual.defaultInput (site : Site) (n : Int) : FrameActual :=
+  ⟨none,.resident (defaultLiteral site n),none⟩
+
 def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) : Compile (List FrameActual) :=
   namedRange site args c.frame.formals FrameActual.range FrameActual.named? fun _ omitted overrides => do
     if !overrides.isEmpty && c.frame.entry.length != c.frame.formals.length then
       problem site "forward named places from an expanded frame"
     if let some (label,_) := overrides.find? (·.2.range) then
       problem label "expected one operand after the label"
-    placeOverrides omitted overrides (·.name) fun field => do
-      requireRole site field.name field.live
-      return FrameActual.place field.name
+    let defaults := frameDefaults c
+    placeOverrides omitted overrides (·.name) fun field =>
+      forwardRole site field.name field.live FrameActual.place fun key =>
+        defaults[key]?.map (FrameActual.defaultInput site.toSite)
 
-/-- A physical call supplies every position unless it requests forwarding. -/
+/-- A label fixes a frame position. Only a declared input default can
+    fill a skipped position, never a vacant destination. -/
 private def bindFrame (site : Token) (args : List FrameActual) (c : Callable) : Compile (List FrameActual) := do
   if args.any FrameActual.range then return ← forwardFrame site args c
   unless args.any (·.label?.isSome) do return args
   let fields := c.frame.formals
   if fields.length != c.frame.entry.length then problem site "named places require an expanded frame"
-  match namedSuffix "frame place" fields (·.name) args FrameActual.named? (fun _ => none) with
+  let defaults := frameDefaults c
+  let supply := fun name => defaults[name]?.map (FrameActual.defaultInput site.toSite)
+  match namedSuffix "frame place" fields (·.name) args FrameActual.named? supply with
   | .ok bound => return bound
   | .error why => problem site why
 
@@ -92,6 +101,11 @@ def State.bufferWindows (s : State) :=
 
 def hasBufferInputs (windows : Callables.BufferWindows) (c : Callable) :=
   c.frame.entry.any fun | .slot f => f.live && f.type.any windows.slice | _ => false
+
+/-- A bare range can introduce computed operands when a logical input
+    has a default. Buffer inputs can require a whole-view loan. -/
+def bindsFrameInputs (windows : Callables.BufferWindows) (args : List FrameActual) (c : Callable) :=
+  hasBufferInputs windows c || ((c.frame.logical.bind (·.defaults?)).isSome && args.any FrameActual.range)
 
 def FrameActual.lendBuffer (arg : FrameActual) (site : Site) (windows : Callables.BufferWindows)
     (f : Source.Formal) : FrameActual := Id.run do

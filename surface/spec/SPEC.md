@@ -157,9 +157,8 @@ For a named input group such as `..p:Point`, a call with `..p` forwards
 the group members. An absent optional member uses the callee's declared
 default. Named overrides and any requested lexical fallback resolve
 before the default. A vacant, moved or ill-typed place is still an
-error. Record field ranges and `..0` keep their own rules. A physical
-invocation and the native interface
-still use the complete frame. Changing a default changes calls
+error. Record field ranges and `..0` keep their own rules. Core calls
+and the native interface still use the complete frame. Changing a default changes calls
 that omit it when those callers are rebuilt.
 
 A private logical procedure can start with `private` and its name. For instance, `private identity n => n` declares the same procedure as `private fn identity n => n`. Use the explicit `fn` if the name starts with a declaration keyword such as `table`, or with a quoted token. The same rule applies in braced modules.
@@ -807,15 +806,18 @@ frame, including result places. Inside a logical procedure, the same
 ordered override rule applies after `..` in a frame call to a visible
 procedure. Each named operand must be valid at that frame position.
 For example, `if try invoke byte_limits(.., code: status)` binds the
-callee's refusal output `code` to `status`. Only live positions without
-an override need a matching name in scope.
+callee's refusal output `code` to `status`. A forwarded live input
+takes the visible place of its name or, if absent, its declared default.
 
 In a logical procedure, an expanded frame call without a range can name
-its trailing operands. Supply every input and destination, even if a
-logical input has a default. The names must be unique and in declaration
-order. For `fn read(x:word) -> value:word ! code:word`,
+its trailing operands. A label naming a vacant destination in a
+propagated statement selects the frame call. Supply all destinations
+and all required inputs. Each skipped input takes its declared default.
+Labels must be unique and in declaration order. Given
+`fn read(x:word, scale:word=2) -> value:word ! code:word`,
 `if try read(x, value: n, code: reason)` binds the same frame as
-`if try read(x, n, reason)`.
+`if try read(x, 2, n, reason)` even if `scale` is visible.
+A positional frame call still supplies every slot.
 
 A tested receiver call binds its live inputs as a logical call, including
 declared defaults. Supply the vacant places after those inputs. You can

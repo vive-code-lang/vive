@@ -207,7 +207,7 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (target : String)
   | .ok written rest =>
     let labels := written.any (·.label?.isSome)
     let selected? := (ctx.callable? target).filter fun c =>
-      labels || Frame.hasResidentName cursor.fieldNames written || Frame.hasBufferInputs ctx.buffers c
+      labels || Frame.hasResidentName cursor.fieldNames written || Frame.bindsFrameInputs ctx.buffers written c
     if let some c := selected? then
       match Pass.finish (Frame.frameResidents site written c ctx.buffers) {cursor,signature := default, file := none} with
       | .error why => .error why rest
