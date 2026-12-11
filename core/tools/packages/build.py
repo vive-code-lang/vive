@@ -11,14 +11,18 @@ import sys
 import tempfile
 import time
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from admission import admit, installed_wheel, public_contracts, source_request, wheel_identity
-from cache import CacheRace, Store, publish, stamp
-from compiler import package_compiler, write
-from manifest import SDK_ROOT, exported_member, lock, manifest_path, resolve
-from regions import Regions
-from native import NativeBuild, publish_sources
-import toolchain
+# Direct invocations, including isolated wheel launches, start outside the package.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    __package__ = "tools.packages"
+
+from .admission import admit, installed_wheel, public_contracts, source_request, wheel_identity
+from .cache import CacheRace, Store, publish, stamp
+from .compiler import package_compiler, write
+from .manifest import SDK_ROOT, exported_member, lock, manifest_path, resolve
+from .regions import Regions
+from .native import NativeBuild, publish_sources
+from . import toolchain
 
 CORE = SDK_ROOT
 

@@ -2,7 +2,7 @@
 from collections import Counter
 from threading import Lock
 
-from manifest import encode
+from .manifest import encode
 
 
 def code_rows(body):

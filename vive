@@ -73,8 +73,8 @@ Checkout commands
         from surface.tools.driver_host import main as host_main
         return host_main(args)
     if route == "package":
-        sys.path.insert(0, str(ROOT / "core/tools/packages"))
-        from build import main as package_main
+        sys.path.insert(0, str(ROOT))
+        from core.tools.packages.build import main as package_main
         return package_main(args)
     tool({"core": "vive", "surface": "surfaceCompiler", "native": "nativeC"}[route], args)
 
