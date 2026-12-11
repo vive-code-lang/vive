@@ -49,14 +49,14 @@ private def arm (m : Mode) (ts : Tokens) : Option (Clause × Tokens) := do
   let (elem,path,ts) ← field (← consume "if (((" ts)
   let ts ← consume ".tag" ts
   let .symbol "==" :: .number tag :: .symbol ")" :: .symbol "{" :: ts := ts | none
-  let (parts,ts) := Destructors.actions (act m) ts.length ts
+  let (parts,ts) := Scalar.TokenReader.many (act m) ts
   return (.tagged elem path tag parts,← consume "}" ts)
 
 private def optional (m : Mode) (ts : Tokens) : Option (Clause × Tokens) := do
   let (elem,path,ts) ← field (← consume "if ((unsigned)(((" ts)
   let (tag,ts) ← polarity ts
   let ts ← consume ("== " ++ toString tag ++ ") {") ts
-  let (parts,ts) := Destructors.actions (act m) ts.length ts
+  let (parts,ts) := Scalar.TokenReader.many (act m) ts
   return (.nullable elem path tag parts,← consume "}" ts)
 
 def clause (m : Mode) (ts : Tokens) :=
