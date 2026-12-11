@@ -1,6 +1,7 @@
 import ViveKeySource
 import Vive.Core.Keys.Kind
 import Vive.Frontend
+import Vive.Source.Module.Binding
 
 /-! Specialize the Vive key library and derive concrete record traversal.
     Every resulting body uses ordinary instructions and the usual checker. -/

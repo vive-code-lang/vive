@@ -1,21 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Declarations.Checked
+import Vive.Core.Declarations.Snapshot
 import Vive.Core.Declarations.Encoding
-import Vive.Frontend
+import Vive.Source.Module
 
 /-! File and snapshot queries for checked Core declarations. -/
 namespace Vive.Core.Declarations
 
 open JsonOutput (Value encode object)
-
-/-- Project the host-visible declarations of the linked source. -/
-def ofFiles (input : Vive.Source.Files) (callerOrigin : Option String := none) : Result Interface := do
-  let parsed ← Vive.Frontend.fromFiles input
-  return { (← ofProgram parsed.program callerOrigin) with byteLayouts := parsed.byteLayouts }
-
-/-- Project supplied module texts without reading the filesystem. -/
-def ofSource (sources : Vive.Source.Texts) (callerOrigin : Option String := none) : Result Interface :=
-  ofFiles {texts := sources} callerOrigin
 
 private def queryFile (path : System.FilePath) (within : Bool) : IO (Result Interface) := do
   let origin ← if within then some <$> IO.FS.realPath path else pure none

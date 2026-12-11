@@ -53,12 +53,14 @@ lake build Vive.Core.Declarations
 lake env lean --run tools/declarations.lean examples/resource/cursor.vive
 ```
 
-Lean clients import `Vive.Core.Declarations`. Use `fromFile path` for the
-public view and `withinFile path` for lexical scope. `ofSource sources`
-accepts loaded texts, and `ofProgram program` accepts a parsed program.
-Pass `(some origin)` to either to select a module's scope. See the
-[checked projection](../Vive/Core/Declarations/Checked.lean) and the
-[file and command implementations](../Vive/Core/Declarations/Projection.lean).
+For [file queries](../Vive/Core/Declarations/Projection.lean), import
+`Vive.Core.Declarations` in Lean. Use `fromFile path` for the public view
+and `withinFile path` for lexical scope. For a [stored snapshot](../Vive/Core/Declarations/Snapshot.lean),
+import `Vive.Core.Declarations.Snapshot` and use `ofFiles files` to retain
+import edges or `ofSource sources` for a list of texts. For a parsed
+program, import [`Vive.Core.Declarations.Checked`](../Vive/Core/Declarations/Checked.lean)
+and call `ofProgram program`. These three pure queries accept
+`(some origin)` to select a module's scope.
 
 ## Interpret exit occupancy
 
