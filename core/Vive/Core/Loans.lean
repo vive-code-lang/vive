@@ -52,7 +52,7 @@ def SlotState.isRead : SlotState → Bool
   | .borrowed .. | .child .. | .alternatives .. | .unresolved => true
   | _ => false
 
-private theorem SlotState.mem_parents (state : SlotState) :
+theorem SlotState.mem_parents (state : SlotState) :
     i ∈ state.parents ↔ state.retains i = true := by
   cases state <;> simp [parents,retains,List.contains_iff_mem]
   rename_i origin
