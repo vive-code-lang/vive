@@ -2793,6 +2793,10 @@ On success, release it with the returned disposer after its last use.
 See the [pin example](../core/std/native-services.md#reference-counted-native-storage)
 for a library owner that handles disposal.
 
+For a typed view, you can declare `type Item<T> = Row<T>` before
+`record Row<T> repr C amount:T derive copy forget`. A function with
+`edit rows:mutview<Item<word>>` can write `rows[i].amount += 1`.
+
 In a type annotation, use `T[n]` for an array of `n` items and `T[]`
 for a shared slice. For example, `u8[4][2]` holds two four-byte rows.
 Counts can use hexadecimal or digit separators, as in `u8[0x10]` or `u8[1_024]`.

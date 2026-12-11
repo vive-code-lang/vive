@@ -72,6 +72,15 @@ def typeScope (s : Callables) : Core.TypeScope :=
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   (s.typeScope.resolve s.parameters (unanchored ty)).toOption
 
+/-- An element alias can precede its record. The type scope has resolved
+    these aliases, while record visibility still comes from the current file. -/
+def indexedElement? (s : Callables) (shapes : RecordShapes) (ty : String) : Option (String × String) := do
+  let (kind,elem) ← shapes.indexed? ty
+  if !s.aliases.isEmpty then
+    if let some (_, .named ..) := s.typeScope.alias? (elem.takeWhile (· != '<')) then
+      return (kind,(← s.storageType? elem).spelling)
+  return (kind,elem)
+
 def elementKind (s : Callables) (kind elem : String) : ElementKind :=
   if kind == "view" then .view
   else if kind == "slice" && (Core.TypeExpr.builtinAtom elem <|> s.storageType? elem) == some .bytes then .descriptor
