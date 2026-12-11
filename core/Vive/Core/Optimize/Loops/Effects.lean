@@ -1,23 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.EffectPlan
-import Vive.Core.Optimize.Loops.Info
+import Vive.Core.Optimize.Loops.Summary
 
 namespace Vive.Core.Loops
-
-/-- An event whose order another observer can distinguish. Payload accesses
-    have separate dependence tests, which can admit a different schedule. -/
-inductive Barrier where
-  | external | allocation | release | ownership | fpEnvironment | fault | divergence
-  deriving BEq, Inhabited, Repr
-
-def Barrier.describe : Barrier → String
-  | .external => "an external operation may observe or replace the backing allocation"
-  | .allocation => "allocation can change storage and may refuse"
-  | .release => "storage can be released"
-  | .ownership => "ownership can change"
-  | .fpEnvironment => "arithmetic observes the floating-point environment"
-  | .fault => "an operation can fault before later effects"
-  | .divergence => "an operation may never return"
 
 private def barrier? (row : EffectTransfer) : Option Barrier :=
   if row.during.external then some .external
@@ -28,18 +13,6 @@ private def barrier? (row : EffectTransfer) : Option Barrier :=
   else if row.mayFault then some .fault
   else if row.mayDiverge then some .divergence
   else none
-
-structure RegionEffects where
-  /-- All effects, including the prefix of a fault or nonreturning call. -/
-  footprint : Footprint := {}
-  /-- Effects on edges whose next instruction is still inside this region. -/
-  continuing : Footprint := {}
-  /-- First observable site in source order. -/
-  barrier : Option (Nat × Barrier) := none
-  deriving Inhabited, Repr
-
-def RegionEffects.stableExtent (e : RegionEffects) (slot : Nat) :=
-  e.continuing.stableExtent slot
 
 private def first (a b : Option (Nat × Barrier)) := match a,b with
   | some x, some y => if x.1 ≤ y.1 then a else b
