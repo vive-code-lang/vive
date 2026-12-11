@@ -2,7 +2,7 @@
 import Vive.Core.Optimize.Loops.Lanes.Body
 import Vive.Core.Optimize.Loops.Lanes.TermBounds
 import Vive.Core.Optimize.Loops.Lanes.PrefixProof
-import Vive.Core.StoredWordBounds
+import Vive.Core.StoredWord.Retained
 
 namespace Vive.Core.Loops.Lanes
 

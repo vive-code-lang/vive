@@ -956,7 +956,7 @@ selected address and length on entry and fits one integer map. An unused
 input may be empty. For a rectangle of rows, the selected views can have
 independent pitches when their storage is disjoint. A shared pitch lets
 the planner test the first row for identical cells or disjoint windows.
-[Span.sameStride_pointwise](../Vive/Core/Optimize/Loops/Lanes/Access.lean)
+[Span.sameStride_pointwise](../Vive/Core/Optimize/Loops/Lanes/SpanProof.lean)
 shows that matching first addresses and contiguous strides give matching
 cells at every step, even across views.
 Shifting the output into a later input cell preserves the ordered path,
@@ -970,7 +970,7 @@ planner can use a known loop bound or test the length of the fitted
 prefix. It clips both columns at the farther endpoint because they
 share a cursor and stride. On a longer run an earlier write can supply
 a later read, so the loop keeps the original order.
-[`Span.plane_separation`](../Vive/Core/Optimize/Loops/Lanes/Access.lean)
+[`Span.plane_separation`](../Vive/Core/Optimize/Loops/Lanes/SpanProof.lean)
 covers this distance rule. For integer maps that split wide cells, the
 planner gives the vectorizer an independence hint only after proving
 all the input and output pairs independent across iterations.

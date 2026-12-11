@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallEffects
-import Vive.Core.Requirements.Graph
+import Vive.Core.Requirements.Uses
 import Vive.Core.Parallel.Grants
 
 namespace Vive.Core.Parallel

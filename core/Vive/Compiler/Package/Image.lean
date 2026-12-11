@@ -2,7 +2,7 @@
 import Vive.Core.SSA.Build
 import Vive.Compiler.Package.Codec
 import Vive.Compiler.Package.MaskDeltas
-import Vive.Core.Requirements.Graph
+import Vive.Core.Requirements.Uses
 import Vive.Core.Optimize.CallSummary
 
 /-! The compiler cache stores resolved instructions and checked frame facts.

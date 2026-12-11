@@ -159,6 +159,12 @@ backedge to it. This lets pending arrivals at a join inside the loop
 merge before another pass around the loop. If two paths are invalid,
 the first diagnostic follows this visit order.
 
+[The merge](../Vive/Core/Check/Join.lean) stops immediately when both
+paths share one immutable frame. For distinct frames it starts merging
+at the first slot whose incoming state the earlier visit cannot absorb.
+[The proof](../Vive/Core/Check/JoinProof.lean) shows that skipping this
+prefix preserves the result and the first error of a full scan.
+
 The [priority queue](../Vive/Analysis/OrderedWorklist.lean) merges sorted
 runs of pending edges. For any priority function its proof relates the
 implementation to a single list ordered by that function, including
