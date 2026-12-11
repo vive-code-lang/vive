@@ -7,6 +7,7 @@ import Vive.C.Views.Runtime.Active
     uintptr_t and its maximum, preserving casts in the expression AST. -/
 namespace Vive.C.Views.Runtime.Parser
 open Scalar (Tokens Token Expr Place)
+open Scalar.Header (structLayout)
 
 private def clean (text : String) : Option String := do
   guard (!(text.contains '"' || text.contains '\'' || text.contains '\\' || text.contains '?'))
@@ -73,21 +74,13 @@ def read (clang : Bool) (header name params : String) : Option Body := do
   let (b,[.symbol "}"]) ← body tail.length tail | none
   return b
 
-private def layout (header name fields : String) : Option Unit := do
-  let tag := "typedef struct " ++ name ++ " {"
-  let stop := "} " ++ name ++ ";"
-  let text ← Scalar.Header.declaration header (· == tag.toSubstring) stop
-  let actual ← Scalar.Lexer.tokenize text
-  let decl ← Scalar.Lexer.tokenize (tag ++ " " ++ fields ++ " " ++ stop)
-  guard (actual == decl)
-
 def library (clang : Bool) (header : String) : Option Library := do
   Elements.read header
   unless guardDefinitions header == some [hintedGuard,plainGuard] do none
-  layout header "vv_slice" "const void *data; size_t len;"
-  layout header "vv_bytes" "const uint8_t *data; size_t len;"
-  layout header "vv_mutbytes" "uint8_t *data; size_t len;"
-  layout header "vv_addr_range" "uintptr_t first,last;"
+  structLayout header "vv_slice" "const void *data; size_t len;"
+  structLayout header "vv_bytes" "const uint8_t *data; size_t len;"
+  structLayout header "vv_mutbytes" "uint8_t *data; size_t len;"
+  structLayout header "vv_addr_range" "uintptr_t first,last;"
   let range := "const void *data,size_t len"
   let get := read clang header
   -- Inline the checked capacity branch, retaining both casts and the comparison operands.
