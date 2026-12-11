@@ -1282,12 +1282,13 @@ each hot caller.
 A call such as `convert(1, x)?` may need just one branch of a
 shared worker. A word operation on two literals, such as `16 >> 3`,
 also supplies a known input on its successful exit. After planning
-loops, Vive groups calls by their known inputs. If each group takes
-one forward success path, preserves its inputs and returns one
-fresh scalar, the planner counts the remaining word operations and
-guards. A guard may branch directly to refusal. A group reduced to
-copies or literals costs one step. All groups together must fit the
-unit’s budget.
+loops, Vive [groups calls](../Vive/Core/Optimize/ContextCalls/Groups.lean)
+by their known inputs. If each group takes one forward success path,
+preserves its inputs and returns one fresh scalar, the
+[import planner](../Vive/Core/Optimize/ContextCalls/Price.lean)
+counts the remaining word operations and guards. A guard may branch
+directly to refusal. A group reduced to copies or literals costs one
+step. All groups together must fit the unit’s budget.
 
 For instance, `bits_spread_lanes(x 5)?` can become part of a loop
 over packed words even when another caller supplies a variable width.

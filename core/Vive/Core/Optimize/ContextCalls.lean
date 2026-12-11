@@ -1,19 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.BodyFlow
-import Vive.Core.Optimize.CallPlan
-import Vive.Core.Optimize.ContextCalls.Index
-import Vive.Core.SSA.Build
-import Vive.Core.Optimize.Constants
-import Vive.Core.Optimize.Loops.Work
 import Vive.Core.Optimize.CallPlacement
-import Vive.Core.Optimize.Loops.Info
+import Vive.Core.Optimize.Constants
+import Vive.Core.Optimize.ContextCalls.Groups
+import Vive.Core.Optimize.Loops.Work
 
 namespace Vive.Core.ContextCalls
-
-private structure Group where
-  arguments : Arguments
-  sites : List Site
-  count : Nat
 
 private structure Variant (input : CheckedProc) where
   group : Group
@@ -43,126 +35,10 @@ private abbrev Sourced (g : Checked) := {q : CheckedProc // Traced g q}
 private def issued (code : List (Instr × Nat)) : Nat :=
   code.foldl (fun n (ins,_) => n + Loops.Work.issued ins) 0
 
-/-- Formal inputs shared by every incoming site of an earlier worker. -/
-private abbrev SharedInputs := Std.HashMap String (Std.HashMap Nat UInt64)
-
-@[inline] private def Site.literal? (s : Site) (inputs : Option (Std.HashMap Nat UInt64))
-    (actual : SSA.Binding) : Option UInt64 :=
-  let i := actual.home
-  let materialized? := fun slot => if slot < s.firstLocal then none else s.literals.get[slot]?
-  match actual.input? <|> s.caller.graph.valueAt? s.pc i with
-  | some (.literal k) => some k
-  | some (.input j) => materialized? i <|> inputs.bind (·[j]?)
-  | some (.result pc _ true) =>
-    match s.caller.code[pc]! with
-    | .step (.bin op _ (.lit a) (.lit b)) .. => some (op.eval a b)
-    | _ => materialized? i
-  | _ => materialized? i
-
--- The sparse tuple is sorted by formal position. Walk both rows once until
--- an actual needs a fact from the caller to justify its constant value.
-private def Site.forwards (s : Site) (tuple : Arguments) : Bool :=
-  s.args?.any (walk 0 tuple)
-where
-  walk : Nat → Arguments → List SSA.Binding → Bool
-    | _, [], _ => false
-    | base, (i,_) :: rest, args =>
-      match args.drop (i - base) with
-      | [] => false
-      | a :: tail => (s.literal? none a).isNone || walk (i+1) rest tail
-
-private def Group.requireCallers (g : Group) (known : SharedInputs) (needed : Std.HashSet String) :=
-  g.sites.foldl (init := needed) fun acc site =>
-    let name := site.caller.decl.name
-    if known.contains name && !acc.contains name && site.forwards g.arguments then acc.insert name else acc
-
--- The operands belong to the checked graph. Borrow their list when
--- collecting known inputs so we allocate just the sparse tuple.
-set_option compiler.reuse false in
-private def Site.formals (s : Site) (positions : List (Option Nat)) (known : SharedInputs) : Arguments := Id.run do
-  let some args := s.args? | return []
-  return collect (s.literal? known[s.caller.decl.name]?) positions args
-where
-  @[specialize] collect (literal? : SSA.Binding → Option UInt64) : List (Option Nat) → List SSA.Binding → Arguments
-    | some i :: slots,actual :: args =>
-      match literal? actual with
-      | some v => (i,v) :: collect literal? slots args
-      | none => collect literal? slots args
-    | none :: slots,_ :: args => collect literal? slots args
-    | _,_ => []
-
-/-- Resolve each site's eligible inputs once. Each tuple stores only
-    slots with known values, in ascending formal order. -/
-private def CallIndex.rows (index : CallIndex) (q : CheckedProc) (requireKnown : Bool := false)
-    (known : SharedInputs := {}) : List (Site × Arguments) := Id.run do
-  let sites := index.sites.getD q.decl.name []
-  if sites.isEmpty then return []
-  let positions := q.decl.args.mapIdx fun i slot => if slot.live && (slot.ty matches .word) then some i else none
-  let mut rows := []
-  for site in sites do
-    let args := site.formals positions known
-    if requireKnown && args.isEmpty then return []
-    rows := (site,args) :: rows
-  return rows.reverse
-
-private def commonArgs : Arguments → Arguments → Arguments
-  | (i,x) :: xs,(j,y) :: ys =>
-    if i < j then commonArgs xs ((j,y) :: ys)
-    else if i > j then commonArgs ((i,x) :: xs) ys
-    else if x == y then (i,x) :: commonArgs xs ys
-    else commonArgs xs ys
-  | _,_ => []
-termination_by xs ys => xs.length + ys.length
-
-private def uniform? (rows : List (Site × Arguments)) : Option (Group × Bool) := do
-  let (_,first) :: rest := rows | none
-  guard (!first.isEmpty)
-  let mut shared := first
-  let mut more := false
-  for (_,args) in rest do
-    if args == shared then continue
-    more := true
-    shared := commonArgs shared args
-    guard (!shared.isEmpty)
-  return (⟨shared,rows.map Prod.fst,rows.length⟩,more)
-
-/-- Sites run from the latest call to the earliest. The first encounter
-    with a tuple fixes its priority when two residuals have equal gains. -/
-private def groups (rows : List (Site × Arguments)) : List Group := Id.run do
-  let mut groups : Std.HashMap Arguments Group := {}
-  let mut order := #[]
-  for (site,args) in rows do
-    let old := groups[args]?
-    if old.isNone then order := order.push args
-    groups := groups.insert args ⟨args,site :: (old.map (·.sites)).getD [],(old.map (·.count)).getD 0 + 1⟩
-  return order.toList.filterMap groups.get?
-
-/-- If there are too many tuples to trial, keep the shared inputs and the
-    ones that can immediately resolve a branch in the worker. Calls
-    supplying only the shared inputs can keep the general worker. -/
-private def branchGroups (q : CheckedProc) (rows : List (Site × Arguments)) (shared : Arguments) : List Group := Id.run do
-  let mut selectors := Std.HashSet.ofList (shared.map Prod.fst)
-  for site in q.graph.sites do
-    let .step (.cmp _ a b) yes no := site.instruction | continue
-    if yes == no then continue
-    match a.value?,b.value? with
-    | some (.input i),some (.literal _) | some (.literal _),some (.input i) =>
-      selectors := selectors.insert i
-    | _,_ => pure ()
-  let count := shared.length
-  if selectors.size == count then return []
-  return groups (rows.filterMap fun (site,args) =>
-    let selected := args.filter (selectors.contains ·.1)
-    if selected.length == count then none else some (site,selected))
-
-private def propagate (q : CheckedProc) (inputs : InputPlan) (args : Arguments) :=
-  let seed : SSA.Environment := Std.HashMap.ofList (args.map fun (i,n) => (SSA.Value.input i,n))
-  Optimizer.WordPropagation.analyze q inputs seed
-
 private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (original : Nat)
     (leafOnly := false) : Option (Variant q) := do
   guard (!group.arguments.isEmpty)
-  let facts ← propagate q inputs group.arguments
+  let facts ← Optimizer.WordPropagation.analyze q inputs group.arguments.seed
   let worker := facts.materialize inputs
   let code ← worker.reachable.toOption
   let cost := issued code
@@ -171,86 +47,6 @@ private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (or
   if leafOnly || (!q.decl.isPrivate && cost > original - cost) then
     guard (!code.any fun (op,_) => op matches .step (.call ..) ..)
   return ⟨group,worker,cost,facts.materialize_decl inputs,facts.materialize_sites inputs,facts.materialize_graph inputs⟩
-
-/-- The index visits each body once. Grouping by tuple keeps its sites
-    adjacent, so one pass suffices without a second index of names. -/
-private def Group.callers (g : Group) : Nat := Id.run do
-  let mut prior := none
-  let mut count := 0
-  for s in g.sites do
-    let name := s.caller.decl.name
-    if prior != some name then
-      prior := some name
-      count := count + 1
-  return count
-
-/-- Each tuple carries the number of distinct caller bodies using it.
-    Only consider a private dispatcher when every site supplies literals. -/
-def CallIndex.supplied? (index : CallIndex) (q : CheckedProc) : Option (List (Arguments × Nat)) :=
-  match groups (index.rows q true) with
-  | [] => none
-  | contexts => some (contexts.map fun g => (g.arguments,g.callers))
-
-/-- Charge for the dynamic integer operations on all reachable forward
-    paths. A conditional charges for its test and both arms. -/
-private def scalarWork? (formals : Array Slot) (worker : CheckedProc) (reduced : Bool) (code : List (Instr × Nat)) : Option Nat := do
-  let refuses := fun (i : Nat) => worker.code[i]? matches some (.ret false)
-  let fresh := fun (d : Nat) => !formals[d]?.any (·.live)
-  let mut success := false
-  let mut cost := 0
-  for (ins,pc) in code do
-    match ins with
-    | .step (.set d _) yes _ => guard (fresh d && pc < yes)
-    | .step (.divmod x y (.lit _) (.lit b)) yes _ => guard (b != 0 && fresh x && fresh y && pc < yes)
-    | .step (.scalar d (.integer ..)) yes no =>
-      guard (fresh d && pc < yes && pc < no)
-      cost := cost + 1
-    | .step (.scalar d (.wordOfBool ..)) yes _ | .step (.select _ d ..) yes _
-    | .step (.bin _ d _ _) yes _ | .step (.countZeros _ d _) yes _ =>
-      guard (fresh d && pc < yes)
-      cost := cost + 1
-    | .jump dst => guard (pc < dst)
-    | .step (.cmp ..) yes no =>
-      guard (pc < yes && pc < no && (reduced || refuses yes || refuses no))
-      cost := cost + 1
-    | .ret ok => success := success || ok
-    | _ => failure
-  guard success
-  return cost
-
-/-- Price the dynamic operations if every supplied context reduces to
-    forward scalar work. Otherwise charge the smaller reachable
-    bodies whose remaining calls fit the supplied predicate. -/
-def residualPrice? (q : CheckedProc) (contexts : List (Arguments × Nat)) (budget : Nat)
-    (cheap : String → Bool) : Option Nat := do
-  guard (!q.decl.cold && q.decl.nativeLeaf.isNone)
-  guard (contexts.length ≤ budget)
-  let original := (← q.reachable.toOption).length
-  let formals := q.decl.args.toArray
-  let simple := q.decl.args.countP (!·.live) == 1 && q.decl.slots.all (·.ty.isScalar)
-  let mut scalar := if simple then some 0 else none
-  let mut price := 0
-  let mut additional := 0
-  for (args,callers) in contexts do
-    let facts ← propagate q {} args
-    let worker := facts.materialize {}
-    let code ← worker.reachable.toOption
-    let size := code.length
-    if let some work := scalar then
-      if let some cost := scalarWork? formals worker (size < original) code then
-        -- Each further caller body may embed its own copy. Bound that
-        -- added work by the original body, as for private clones.
-        additional := additional + (callers - 1) * cost
-        let charge := work + max 1 cost
-        guard (charge ≤ budget)
-        scalar := if additional ≤ original then some charge else none
-      else scalar := none
-    price := if size < original then price + size else budget + 1
-    unless scalar.isSome do
-      guard (price ≤ budget)
-      for (op,_) in code do
-        if let .step (.call n ..) .. := op then guard (cheap n)
-  return scalar.getD price
 
 /-- A public split must price its full set of residuals. The remaining
     work also accounts for trials that yielded no useful reduction. -/
