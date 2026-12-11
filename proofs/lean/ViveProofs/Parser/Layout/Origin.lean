@@ -179,8 +179,10 @@ private theorem emitted (path : String) (inputs : Nat → Vive.Source.InputGroup
     split
     · split
       · split
-        · rename_i name stop _
-          exact emitted path inputs ts _ (max stop (i+1)) nonempty (push _ ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩)
+        · rename_i name key stop _
+          split
+          · exact emitted path inputs ts _ (max stop (i+1)) nonempty (push _ ⟨rfl,rfl,Nat.le_refl _,.inl rfl⟩)
+          · exact emitted path inputs ts _ (max stop (i+1)) nonempty (push _ ⟨rfl,rfl,Nat.le_refl _,.inr rfl⟩)
         · split
           · split
             · exact ⟨_,mem,_,rfl⟩

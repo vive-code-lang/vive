@@ -223,9 +223,7 @@ private def callArguments (ctx : SyntaxContext) (site : Token) (target : String)
     | .error e rest => .error e rest
 
 private def operation (ctx : SyntaxContext) : Parse Operation := do
-  let site ← peek
-  let policy ← Frame.CallPrefix.parse
-  let target ← Frame.parseWord ["("]
+  let ⟨site,policy,target⟩ ← Frame.CallHead.read
   let (args, selections?) ← callArguments ctx site target
   return ⟨policy, target, args, selections?⟩
 

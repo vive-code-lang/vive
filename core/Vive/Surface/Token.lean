@@ -33,6 +33,8 @@ inductive TokenRole where
   | column (name : ColumnName)
   /-- A resolved numeric type, including a specialized lexical binder. -/
   | numeric
+  /-- A qualified input slot carries the path used in the caller's source. -/
+  | groupInput (path : String)
   deriving Inhabited, Repr, DecidableEq
 
 structure Token extends Site where
@@ -63,6 +65,13 @@ def Token.widthThrough (t last : Token) := last.endColumn - t.column
   | _ => none
 
 def Token.tagName (t : Token) := t.constructorName.getD t.text
+
+/-- A qualified input and an imported callable can share a spelling.
+    Recover the authored path when the parser selects a call. -/
+def Token.callee (t : Token) : Token :=
+  match t.role with
+  | .groupInput path => {t with text := path, role := .ordinary}
+  | _ => t
 
 def Token.isBase10 (t : Token) :=
   t.text.front.isDigit && !t.text.startsWith "0x"

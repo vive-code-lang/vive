@@ -195,9 +195,8 @@ private def primitiveOperands (start : Token) (op : String) (args : List String)
   return args
 
 private def singleOperation (callArgs : Token → Compile CallArguments) (worker := false) : Compile (Site × List String) := do
-  let start ← peek
-  let policy ← syntaxP (CallPrefix.parse worker)
-  let op ← callTarget (← wordsUntil ["("])
+  let ⟨start,policy,target⟩ ← syntaxP (CallHead.read worker)
+  let op ← callTarget target
   if worker || !(policy matches .infer) || ((← get).logical.isSome && (← hasCall (Source.Targets.name op))) then
     return (start.toSite, ← invocation start op policy worker callArgs)
   let raw ← primitiveOperands start op (← arguments)
