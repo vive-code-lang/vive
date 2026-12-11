@@ -32,10 +32,6 @@ theorem reifiable {o : Admission.Origin} (ok : o.Produces src mode excluded p) (
     exact ordered fit.2.1 ty
   contradiction
 
-def CommandsOf (w : String → Prop) (d : Proc) := ∀ line ∈ d.body, Ground w line.words
-def Grounded (d : Proc) := CommandsOf (Visible d) d
-def Draft (d : Proc) := d.nativeLeaf.isSome ∨ d.byteMap.isSome ∨ Grounded d
-
 private theorem appends (chain : Blocks src bs emit pending locals start final labels rows) : locals <+: final := by
   induction chain with
   | nil => exact ⟨[],by simp⟩
