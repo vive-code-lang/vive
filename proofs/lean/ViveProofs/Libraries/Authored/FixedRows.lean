@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.Authored.Certificate
 import ViveProofs.Libraries.Authored.Catalog.FixedRows
 
 /-! The selected constructor, validator, row push, projection and

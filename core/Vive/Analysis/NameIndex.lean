@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std.Data.HashMap.Lemmas
+import Vive.Analysis.Associations
 
 namespace Vive.Analysis
 
@@ -11,8 +11,7 @@ abbrev NameIndex.first (key : α → String) (items : List α) : NameIndex (Opti
   ⟨fun name => items.find? (fun item => key item == name)⟩
 
 private def preparedLookup (key : α → String) (items : List α) : NameIndex (Option α) :=
-  let slots := items.foldr (fun item (m : Std.HashMap String α) => m.insert (key item) item)
-    (.emptyWithCapacity items.length)
+  let slots := Associations.indexBy key id items
   ⟨fun name => slots[name]?⟩
 
 @[csimp] private theorem NameIndex.first_eq : @NameIndex.first = @preparedLookup := by
@@ -20,47 +19,7 @@ private def preparedLookup (key : α → String) (items : List α) : NameIndex (
   unfold NameIndex.first preparedLookup
   congr 1
   funext name
-  generalize items.length = capacity
-  induction items with
-  | nil => simp
-  | cons item rest ih =>
-    simp only [List.foldr_cons,Std.HashMap.getElem?_insert,List.find?_cons]
-    cases (key item == name) <;> simp [ih]
-
-/-- Read the first named declaration on each query. -/
-abbrev NameIndex.withFirst (_width : Nat) (key : α → String) (items : List α)
-    (read : (String → Option α) → β) :=
-  read (NameIndex.first key items).get
-
-/-- Keep the thunk outside the reader's loop when Lean specializes it. -/
-@[noinline] private def lazyFirst (key : α → String) (items : List α) : Thunk (NameIndex (Option α)) :=
-  Thunk.mk fun _ => NameIndex.first key items
-
-/-- In a wide frame the first input often lends to many results. Consult
-    it directly and defer the remaining index until a query needs it. -/
-@[inline] private def batchedFirst (width : Nat) (key : α → String) (items : List α)
-    (read : (String → Option α) → β) :=
-  if width ≤ 32 then read (fun name => items.find? (fun x => key x == name))
-  else match items with
-    | [] => read fun _ => none
-    | x :: xs =>
-      let head := key x
-      let rest := lazyFirst key xs
-      read fun name => if head == name then some x else rest.get.get name
-
-@[csimp] private theorem withFirst_eq : @NameIndex.withFirst = @batchedFirst := by
-  funext α β width key items read
-  unfold batchedFirst
-  split
-  · rfl
-  · cases items with
-    | nil => rfl
-    | cons x xs =>
-      unfold NameIndex.withFirst
-      apply congrArg read
-      funext n
-      simp only [NameIndex.first,lazyFirst,Thunk.get,List.find?_cons]
-      cases key x == n <;> rfl
+  simp [Associations.lookup_indexBy]
 
 /-- Reject a repeated declaration while building the shared lookup for further checks. -/
 @[specialize] def NameIndex.checked (what : String) (key : α → String) (items : List α) :

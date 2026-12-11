@@ -40,13 +40,19 @@ with tempfile.TemporaryDirectory() as temp:
     if expected:
         raise AssertionError(f'missing methods: {list(expected)}')
 
-    source = here/'owners.vive'
+    branch, api = Path(temp)/'branch.vive', Path(temp)/'branch.api'
+    branch.write_text('opaque HostValue\nproc coin in box:owner item:HostValue ok = err =\n'
+                      '  branch yes no\nyes:\n  return ok\nno:\n  return err\nend\n')
+    api.write_text('type Box coin box\ntype Item coin item\nmethod Box coin coin box\n')
+    collisions = [(here/'owners.vive', here/'owners.api', symbol)
+                  for symbol in ('vive_host_Queue_new', 'vive_typed_Queue_new', 'vive_host_drop_Queue')]
+    collisions.append((branch, api, 'vive_init_private_at'))
     word = ctypes.c_uint64
     refused = Path(temp)/'refused'
-    for symbol in ['vive_host_Queue_new', 'vive_typed_Queue_new', 'vive_host_drop_Queue']:
+    for source, config, symbol in collisions:
         metadata.write_text(f'HostValue {source} ::std::primitive::u64 '
                             f'{ctypes.sizeof(word)} {ctypes.alignment(word)} {symbol}\n')
-        run = subprocess.run([compiler, source, here/'owners.api', metadata, refused],
+        run = subprocess.run([compiler, source, config, metadata, refused],
                              capture_output=True, text=True)
         if run.returncode != 1 or symbol not in run.stderr or refused.exists():
             raise AssertionError((symbol, run.returncode, run.stderr))

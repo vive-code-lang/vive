@@ -107,9 +107,10 @@ theorem excludes_word {p : Checked} (found : p.procs.find? (·.decl.name == name
     (arg : proc.decl.args[i]? = some slot) (word : slot.ty = .word) :
     i ∉ (index (build p)).getD name [] := by
   intro hit
+  rw [Std.HashMap.getD_eq_getD_getElem?, FormalPlan.index_lookup] at hit
   rcases closed p with empty | fixed
-  · simp [empty, index, FormalPlan.index] at hit
-  rw [Std.HashMap.getD_eq_getD_getElem?, FormalPlan.index_lookup, ← fixed] at hit
+  · simp [empty] at hit
+  rw [← fixed] at hit
   simp only [prune, prepare, List.map_map, Function.comp_def, lookup_procs, found,
     Option.map_some, Option.getD_some] at hit
   simp [accepted, rules, List.mem_filterMap, Prod.exists, List.mk_mem_zipIdx_iff_getElem?,

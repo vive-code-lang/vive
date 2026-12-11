@@ -9,7 +9,7 @@ namespace Vive.Compiler.Correspondence.Framed.Indexed.Views
 open Core Reference ObjectCodec
 open Interleaving (valid)
 open Interleaving.Objects (scale)
-open Region.Reference (Span)
+open Core.Reference.Machine (Span)
 
 inductive Run (q : CheckedProc) (policy : RunPolicy) : Nat → Slots → Memory → Bool → Nat → Slots → Memory → Prop
   | denied (at_ : q.code[pc]? = some (.step (.object (.project dst src i pr)) yes no))

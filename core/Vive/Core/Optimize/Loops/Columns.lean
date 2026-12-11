@@ -29,7 +29,7 @@ def Plans.columns? (plans : Plans p stored) (effects : EffectPlan) (choice : Sel
       let inner ← plans.info.atHeader? h
       guard (inner.members.any fun pc => p.code[pc]! matches .step (.scalar _ (.binary ..)) ..)
       let f ← plans.facts[plans.info.directOwners[h]!]?
-      Lanes.compile? effects p h inner.members f.unitCursors
+      Lanes.compile? effects p inner f.unitCursors
     let tile ← seed.seededTile? update parent
     let last ← tile.nextMap?
     let next ← choice.lanesAt? last

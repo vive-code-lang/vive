@@ -58,7 +58,7 @@ theorem captured (known : Knows v row slots) : Knows v (capture row arm) (Interl
   · simp [capture,Interleaving.gather]
   intro i x hit
   rw [capture,List.getElem?_toArray,List.getElem?_map] at hit
-  rw [Interleaving.gather,List.getElem?_toArray,List.getElem?_map]
+  rw [Interleaving.gather,gatherArgs,List.getElem?_toArray,List.getElem?_map]
   cases pos : arm.slots[i]? with
   | none => simp [pos] at hit
   | some j =>

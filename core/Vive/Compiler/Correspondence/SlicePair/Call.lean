@@ -31,7 +31,7 @@ theorem Grant.invokes (t : Grant w x) :
 def Grant.output (t : Grant w x) (y : Answer) := (world n ⟨x,y⟩).slots (t.slots.restore t.site.args (k.call n true))
 
 theorem Grant.prefix_ (t : Grant w x) (y : Answer) : Prefix (y.out x k n) (t.output y) := by
-  have h := t.site.reply.project (n:=n) ⟨x,y⟩
+  have h := (world n ⟨x,y⟩).prefix t.site.reply
   rwa [Given.out] at h
 
 theorem Grant.restore (t : Grant w x) (y : Answer) (agrees : Prefix (y.reply x k n) ret) :

@@ -1,19 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Operands.Argument
 import Vive.Surface.Frame.Operands.Words
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Syntax
 
 /-! Read frame arguments and results in the current lexical scope. -/
 namespace Vive.Surface.Frame
-
-/-- Only the base and index/count slots of a window are local references.
-    Field paths and type arguments otherwise preserve their source spelling. -/
-@[specialize] def mapArgument [Monad m] (read : String → m String) (s : String) : m String := do
-  if let [base,rest] := s.splitOn "[" then
-    if rest.endsWith "]" then
-      let indexes ← (rest.dropRight 1 |>.splitOn ",").mapM read
-      return (← read base) ++ "[" ++ String.intercalate "," indexes ++ "]"
-  read s
 
 /-- Only names visible in the caller can denote its existing storage.
     A compound or quoted operand can name a slot that no token reserved. -/
@@ -87,6 +79,7 @@ open scoped Vive.Surface.Pass.Recursion in
     field path go through the same resolution before any value is staged. -/
 def tupleHead : Parse (Array Token × Bool) := do
   let mut names := #[]
+  let spaced := placeName (← Surface.peekAt 1).text
   let symbols := (← get).values?
   repeat
     let root ← parseName
@@ -94,7 +87,9 @@ def tupleHead : Parse (Array Token × Bool) := do
     while ← Surface.accept "." do path := path ++ "." ++ (← parseName).text
     let key := if path == root.text then root else {root with text := selectedPath symbols path}
     names := names.push key
-    unless ← Surface.accept "," do break
+    if spaced then
+      unless placeName (← Surface.peek).text do break
+    else unless ← Surface.accept "," do break
   let fresh ← Surface.accept ":="
   if fresh then
     if let some field := names.find? (·.text.contains '.') then

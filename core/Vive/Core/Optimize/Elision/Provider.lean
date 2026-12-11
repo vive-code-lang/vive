@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.CallIndexProof
 import Vive.Core.Optimize.Elision.Retention
 import Vive.Core.Reference.Provider.Prefix
 import Vive.Core.CallFrameProof
@@ -118,18 +119,6 @@ theorem retained_at (checked : retention p inputs) (grant : inputs.Agrees suppli
     have kept := List.all_eq_true.mp (atPC member used site) (i,j) pair
     have named := List.find?_some found; simp only [beq_iff_eq] at named
     exact grant _ _ _ _ given j (by simpa [named] using kept)
-
-theorem outside {inputs : InputPlan} {args : List Nat} (notWritten : i ∉ inputs.writes name args) (pair : (i,j) ∈ args.zipIdx) :
-    j ∈ inputs.getD name [] := by
-  by_cases h : j ∈ inputs.getD name []
-  · exact h
-  exfalso
-  apply notWritten
-  unfold writes
-  dsimp only
-  split
-  · exact List.fst_mem_of_mem_zipIdx pair
-  · exact List.mem_filterMap.mpr ⟨(i,j),pair,by simp [List.contains_iff_mem,h]⟩
 
 theorem Held.call (h : Held p inputs grant) (prepared : prepareCall s args ws = .ok (some (actual,parents)))
     (found : p.procs.find? (·.decl.name == name) = some q)

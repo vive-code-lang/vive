@@ -7,7 +7,6 @@ import ViveProofs.Renderer.Views.Providers.Outputs
 namespace ViveProofs.Renderer.Views.Providers
 open Vive Core Core.Reference Native.ViewC.Providers
 open Core.Native.ScalarC.Hosted (ports Port Writes produce)
-open SlotTransfer (actuals)
 open FrameOccupancy.Composition (Inputs)
 open C.Views.Provider (cells loaded)
 open C.Views.Call (Route)
@@ -58,7 +57,7 @@ variable (st : FrameStore f.worker m s c) (out : Posted b s resp store)
 include st out
 
 theorem restored : FrameStore f.worker m (edits b s resp) (updated b c store) := by
-  have width : (edits b s resp).size = s.size := by simp [edits,SlotTransfer.restored,restoreArgs_size,moveArgs_size]
+  have width : (edits b s resp).size = s.size := by simp [edits]
   refine ⟨by rw [width]; exact st.width,by simpa [updated,C.Views.Call.restore] using st.size,?_⟩
   intro i v have_ need
   have bounds : i < s.size := width ▸ (Array.getElem?_eq_some_iff.mp have_).1

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage
+import Vive.Compiler.Coverage.Load
 import Vive.Compiler.Entries
 
 namespace Vive.Compiler.Coverage
@@ -11,8 +12,8 @@ private def FileInput.owned (input : FileInput) : CheckedProc → Bool :=
   | _ => ownedByFile input.root
 
 private def FileInput.resolve (input : FileInput) (name : String) : Result String := do
-  if let .standalone files? := input.evidence then
-    return ← fileMember input.program files? input.root name
+  if let .standalone src? := input.evidence then
+    return ← fileMember input.program (src?.map (·.toFiles)) input.root name
   let selector := if input.evidence matches .package .. then Entries.packageSelector input.root
     else Proc.name
   Entries.select (input.program.procs.filter input.owned) input.root name selector

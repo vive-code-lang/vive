@@ -22,6 +22,7 @@ structure Cursor where
   fieldNames : NamedPlaces := {}
   scalarEndpoint? : String → NumericMember → Option ScalarEndpoint := fun _ _ => none
   frameHeaders : Frame.HeaderScope := {}
+  isTable : Token → Option String → Bool := fun _ _ => false
   deriving Inhabited
 
 def Cursor.placeExpr (c : Cursor) (t : Token) : Expr :=
@@ -74,10 +75,12 @@ def identifier : Parse Token := do
   return t
 
 /-- Read the maximal dotted suffix of a previously accepted name. -/
-def referenceFields (root : String) : Parse String := do
+@[inline] def dottedFields (read : Parse Token) (root : String) : Parse String := do
   let mut name := root
-  while ← accept "." do name := name ++ "." ++ (← identifier).text
+  while ← accept "." do name := name ++ "." ++ (← read).text
   return name
+
+def referenceFields (root : String) := dottedFields identifier root
 
 /-- A qualified argument label is a path ending in a colon. Stop at
     the first token that cannot continue the path without consuming it. -/
@@ -93,7 +96,7 @@ def Cursor.hasOperandLabel (s : Cursor) := operandLabelAt s.tokens s.pos
 
 def Parser.operandLabel : Parse (Token × Token) := do
   let root ← fieldLabel
-  let key ← referenceFields root.text
+  let key ← dottedFields fieldLabel root.text
   let colon ← peek
   expect ":"
   return ({root with text := key},colon)
@@ -193,37 +196,71 @@ def Cursor.fieldExpr (c : Cursor) (root : Token) (fields : Array Token) (after :
           return (fields.extract n fields.size).foldl .field (v.expr root)
   return fields.foldl .field (c.placeExpr root)
 
-/-- Count each closing angle against an outstanding opener. A token
-    spelling a right shift can close two nested argument lists. -/
-def Parser.angleDepth (prior word : String) (depth : Nat) : Option Nat :=
-  match word with
+/-- A trailing dimension admits arithmetic without ending a type
+    argument. Outside it, a right shift can close two argument lists. -/
+def Parser.angleDepth (prior word : String) (depth : Nat) (inCount : Bool) : Option Nat :=
+  if inCount then
+    if Identifier.valid word || word.front.isDigit || [".",":","+","-","*","/","%","]"].contains word
+    then some depth else none
+  else match word with
   | "<" => some (depth+1)
   | ">" => match depth with | d+1 => some d | _ => none
   | "&" => if ["<",","].contains prior then some depth else none
   | ">>" => match depth with | d+2 => some d | _ => none
-  | _ => if Identifier.valid word || word.front.isDigit || [",",".","-"].contains word then some depth else none
+  | _ => if Identifier.valid word || word.front.isDigit || [",",".","-","["].contains word then some depth else none
 
 /-- Look ahead through balanced arguments. A call begins exactly at
     the first parenthesis following the last closing angle. -/
-def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) : Option Nat :=
+def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) (inCount := false) : Option Nat :=
   if h : pos < tokens.size then
-    match Parser.angleDepth tokens[pos-1].text tokens[pos].text depth with
+    let word := tokens[pos].text
+    match Parser.angleDepth tokens[pos-1].text word depth inCount with
     | none => none
     | some 0 => if tokens[pos+1]?.any (·.text == "(") then some (pos+1) else none
-    | some (n+1) => Parser.angleEnd tokens (pos+1) (n+1)
+    | some (n+1) => Parser.angleEnd tokens (pos+1) (n+1) (if inCount then word != "]" else word == "[")
   else none
 termination_by tokens.size - pos
+
+/-- A dotted index can read a field of a lexical place. -/
+def Cursor.placeBefore (c : Cursor) : Nat → Bool
+  | 0 => false
+  | i+1 =>
+    if i > 0 && c.tokens[i-1]!.text == "." then c.placeBefore (i-1) else
+    c.shadows c.tokens[i]!.text
+
+/-- Static columns and scalar bits can be indexed without a local place. -/
+def Cursor.indexesValue (c : Cursor) (stop : Nat) : Bool := Id.run do
+  for i in [c.pos+2:stop] do
+    if c.tokens[i]!.text != "[" then continue
+    if c.placeBefore i then return true
+    let key := c.tokens[i-1]!
+    if c.tokens[i-2]!.text == "." then
+      let owner := c.tokens[i-3]!
+      -- A literal or property can supply bits. A module can also export
+      -- a type called bits, as in pkg.bits[2].
+      if key.text == "bits" && (owner.text.front.isDigit || c.tokens[i-4]!.text == ".") then return true
+      if c.isTable owner (some key.text) then return true
+    else if key.isColumn || c.isTable key none then return true
+  return false
 
 /-- Form a specialized callee from the consumed tokens, at the root
     name's source location. Failed lookahead leaves the comparison
     operator for the expression reader. -/
 def Parser.applicationName (root : Token) : Parse Token := do
   let c ← get
-  if !c.logicalFrame || (← peek).text != "<" then return root
+  let next := (← peek).text
+  if !c.logicalFrame then return root
+  if next != "<" then return if next == "(" then root.callee else root
   let some pos := Parser.angleEnd c.tokens (c.pos+1) 1 | return root
-  let words := (c.tokens.extract c.pos pos).toList.map (·.text)
+  let args := (c.tokens.extract c.pos pos).toList
+  -- In f(n < cells[0], n > (1)), the two comparisons span a
+  -- balanced angle pair. Only an indexed value competes with a type
+  -- dimension. An empty () cannot be a comparison's right operand.
+  if !c.tokens[pos+1]?.any (·.text == ")") && args.any (·.text == ",") && c.indexesValue pos then return root
+  let words := args.map (·.callee.text)
   set {c with pos}
-  return {root with text := root.text ++ String.join words}
+  let name := root.callee
+  return {name with text := name.text ++ String.join words}
 
 @[inline] def Parser.recordCall (name : Token) : Parse Unit := do
   if let some calls := (← get).collectedCalls then

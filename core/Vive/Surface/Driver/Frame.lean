@@ -147,7 +147,6 @@ private def Input.reference (i : Input) (entry : String) (r : Json) : Except Str
 
 def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped : Bool) : IO Json := do
   let i ← load path source r
-  let entry := (string? r "entry").getD "main"
   match op with
   | "authoring-graph" => graph i
   | "export-group" =>
@@ -170,16 +169,17 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped
       ("functions",toJson (i.root.declarations.filter (·.procedure.isSome)).size)]
   | "api" | "inspect" => IO.ofExcept (api i (string? r "entry"))
   | "run" =>
+    let entry ← callEntry r
     let result ← IO.ofExcept <| i.reference entry r
     if field? r "observationOnly" == some (.bool false) then
       let p ← IO.ofExcept <| product i (← directory r) entry none
       return executionJson r p result
     return json [("observation",result)]
   | "emit-core-export" | "emit-core-unit" =>
-    return productJson (← IO.ofExcept <| product i (← directory r) entry (string? r "exportName")) mapped
+    return productJson (← IO.ofExcept <| product i (← directory r) (← callEntry r) (string? r "exportName")) mapped
   | "emit-core" | "build" =>
     let dir ← if op == "emit-core" then directory r else IO.currentDir
-    let p ← IO.ofExcept <| product i dir entry none (some (requestInputs r))
+    let p ← IO.ofExcept <| product i dir (← callEntry r) none (some (requestInputs r))
     if op == "emit-core" then return productJson p mapped
     let out ← buildCore p (← stringField r "output") ((string? r "opt").getD "2")
     return executionJson r p out

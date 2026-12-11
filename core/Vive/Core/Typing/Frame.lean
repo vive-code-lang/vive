@@ -88,7 +88,13 @@ def Available (f : Frame) (i : Nat) (window : Option (List Nat) := none) : Prop 
   ∀ s ∈ f.toList, i ∈ s.parents → Found window fun w =>
     ∃ first ∈ (match s with | .child _ k => [k] | _ => []), first ∉ w
 
-instance : Decidable (Available f i w) := by unfold Available; infer_instance
+/-- An ordinary access only needs the direct loan test used at admission.
+    A scoped window can also coexist with disjoint child intervals. -/
+instance : Decidable (Available f i w) := by
+  cases w
+  · exact decidable_of_iff (SlotState.hasLoan f i = false) (by
+      simp [Available,Found,SlotState.hasLoan,← Array.any_toList,SlotState.mem_parents])
+  · unfold Available; infer_instance
 
 /-- Unlike a union of possible read roots, a scoped position carries a
     specific view or an ordered pair of views. -/
@@ -175,7 +181,11 @@ instance : Decidable (Separates g f op) := by
   unfold Separates ExclusiveReads SeparatePlaces PlaceAccess
   refine @instDecidableAnd _ _ ?_ inferInstance
   refine @instDecidableOr _ _ inferInstance ?_
-  exact decideIndexed f _
+  refine @decideIndexed _ f _ ?_
+  intro pair
+  if empty : pair.1.parents.isEmpty then
+    exact isTrue (by simp [List.isEmpty_iff.mp empty])
+  else infer_instance
 
 def cleanSlot (g : Env) (i : Nat) :=
   !ValueInputs.retained g.caller i && (g.ty i == .word || g.ty i == .owner)
@@ -372,8 +382,14 @@ def Returns (g : Env) (f : Frame) (ok : Bool) : Prop :=
     else forgettable s ∨ s.byteSource.isSome ∨ Holds f i false
 
 instance : Decidable (Returns g f ok) := by
-  unfold Returns
+  unfold Returns Proc.liveOnExit
   generalize g.caller.args.length = arity
-  exact decideIndexed g.slots _
+  generalize (if ok then g.caller.yes else g.caller.no) = mask
+  let live := indexedMembers arity mask
+  rw [← live.property]
+  refine @decideIndexed _ g.slots _ ?_
+  intro pair
+  dsimp only
+  split <;> infer_instance
 
 end Vive.Core.Typing

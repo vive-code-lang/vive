@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallBounds.Plan
 import Vive.Core.Optimize.EffectPlan
-import Vive.Core.Optimize.ReturnBounds
+import Vive.Core.Optimize.ReturnBounds.Certificate
 import Vive.Core.Optimize.Elision.Certificate
 import Vive.Core.Optimize.FixedGroups.Preflight
-import Vive.Core.Optimize.Loops.Incoming
+import Vive.Core.Optimize.Loops.Incoming.Certificate
 import Vive.Core.StoredWordPlan
 import Vive.Core.WindowBounds
 
@@ -47,10 +47,13 @@ namespace Elision
 def sameAddress (p : CheckedProc) (pc : Nat) (op : Op) :=
   (Access.ofOp op).any fun a => decide (p.code[pc]?.bind Access.atInstr = some a)
 
-structure Simple (p : CheckedProc) (graph : Checked) (inputs : InputPlan) where
+/-- A local request and a batch of requests use the same checked bodies. -/
+structure AddressPlan (graph : Checked) (inputs : InputPlan) where
   bodies : {b // b = CallFrame.bodies graph}
   frames : Frames
-  origin : frames = Frames.prepare (CallFrame.bodies graph) inputs p
+  origin : ∃ request, frames = Frames.infer (CallFrame.bodies graph) inputs request
+
+structure Simple (p : CheckedProc) (graph : Checked) (inputs : InputPlan) extends AddressPlan graph inputs where
   sites : Thunk (Sites p frames)
 
 /-- Recheck claims once for all workers of this export. Callers of a different
@@ -58,7 +61,7 @@ structure Simple (p : CheckedProc) (graph : Checked) (inputs : InputPlan) where
 structure Incoming (graph : Checked) (inputs : InputPlan) where
   root : String
   rows : Loops.ExtentIndex
-  checked : ∃ claims, rows = Loops.validateExtents graph root inputs claims
+  checked : ∃ bounds, Loops.Incoming.closed graph root inputs rows bounds
 
 structure Evidence (w : CallBounds.Worker) where
   graph : Checked

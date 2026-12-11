@@ -57,12 +57,15 @@ theorem unbound {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toLi
 
 /-- The scanner leaves both field and index delimiters separate from
     an authored identifier. Only a bound cell can already contain them. -/
-private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toList)
-    (separator : mark = '[' ∨ mark = '.') : ¬Frame.Family.pathCell word mark := by
+private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toList) :
+    ¬Frame.Family.pathCell word := by
   intro hit
   simp only [Frame.Family.pathCell,Bool.and_eq_true,Bool.or_eq_true] at hit
   have first := hit.1.resolve_right (private_inaccessible atom)
-  have present := (Text.contains_iff word mark).mp hit.2
+  obtain ⟨mark,separator,present⟩ : ∃ mark, (mark = '[' ∨ mark = '.') ∧ mark ∈ word.toList := by
+    rcases hit.2 with index | field
+    · exact ⟨'[',.inl rfl,(Text.contains_iff ..).mp index⟩
+    · exact ⟨'.',.inr rfl,(Text.contains_iff ..).mp field⟩
   rcases atom with rfl | atom
   · have no : mark ∉ "<eof>".toList := by rcases separator with rfl | rfl <;> decide
     exact no present
@@ -109,7 +112,7 @@ private theorem notGroup {word : String} (atom : word = "<eof>" ∨ Lexeme mode 
   rcases mark with rfl | rfl <;> rcases group with ⟨_,bad⟩ | ⟨_,bad⟩ <;> contradiction
 
 structure Atom (t : Token) : Prop where
-  separate : ¬Frame.Family.pathCell t.text '[' ∧ ¬Frame.Family.pathCell t.text '.'
+  separate : ¬Frame.Family.pathCell t.text
   name : Frame.Family.indexSymbol t.text → Vive.Identifier.valid t.text
   bytes : (decode t.text).isOk → vocabulary.token "BYTE-STRING" t
   number : NumericOrBound t.text → vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t
@@ -134,7 +137,7 @@ theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
   have terminal := h.terminal
   have mem : token s ∈ ts.toList := by rw [←same]; exact Terminal.member (same.symm ▸ terminal)
   have atom := got.member mem
-  refine ⟨⟨notPath atom (.inl rfl),notPath atom (.inr rfl)⟩,?_,?_,?_⟩
+  refine ⟨notPath atom,?_,?_,?_⟩
   · simp [Frame.Family.indexSymbol,Frame.placeName,private_inaccessible atom,unbound atom]
   · intro ok
     have lf : Grammar.Lexer.SingleLine (token s).text.toList := by

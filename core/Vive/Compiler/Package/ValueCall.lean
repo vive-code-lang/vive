@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Reference
+import Vive.Compiler.Package.Codec.Source
 import Vive.Identifier.Qualified
 import Vive.Surface.Package.ABI
 import Vive.Surface.Package.CheckedSources
@@ -21,10 +22,13 @@ private def ValueCall.resolve (r : ValueCall) :
     Result (Surface.TypeEnv × Surface.Driver.ValueEntry × Surface.ProcedureLayout) := do
   let modules ← Surface.Package.signatureModules r.logical
   let scope := Surface.Package.signatureScope r.identity modules
-  let missing := s!"{r.identity}:1:1: S_ENTRY: {r.entry} has no public value contract. Use run for a physical procedure."
+  let missing := s!"{r.identity}:1:1: S_ENTRY: no public value function named '{r.entry}'. Use vive signature PROJECT to list qualified names."
   let some (qualifier,name) := Identifier.qualified r.entry | throw missing
   let some m := scope.modules[r.identity ++ "/" ++ qualifier]? | throw missing
-  let some f := m.members[name]? | throw missing
+  let some f := m.members[name]? |
+    if m.core.contains name then
+      throw s!"{r.identity}:1:1: S_ENTRY: {r.entry} has no public value contract. Use run for a physical procedure."
+    else throw missing
   discard <| Surface.Package.memberInfo? m (some r.entry) name f
   let types := (← Surface.Package.ImportedTypes.load scope).env
   let abi ← Surface.Package.memberABI types m f
@@ -33,6 +37,7 @@ private def ValueCall.resolve (r : ValueCall) :
     | some h => (h.file.getD m.path, {f.name with line := h.number, column := h.column})
     | none => (m.path, f.name)
   let fn : Surface.Driver.ValueEntry := ⟨path, {site with text := r.entry}, ty.params,ty.result⟩
+  fn.checkHost types r.entry
   return (types, fn, abi.layout)
 
 /-- Split exits can share physical homes and use them in different orders.

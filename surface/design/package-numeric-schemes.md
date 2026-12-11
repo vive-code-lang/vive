@@ -60,18 +60,31 @@ error. `./vive package contract DIR` publishes them under `numeric`.
 | `unsigned` | When true, `lower ≥ 0`. |
 | `lowerAtMost` | When set, `lower` must be at most this integer. |
 | `upperAtLeast` | When set, `upper` must be at least this integer. |
+| `fixedWidth` | When true, the caller must select a built-in integer or the full unsigned word interval. |
 
 For example, `return 7` requires the domain to contain 7. In `return x + 7`,
 the literal need only fit the carrier. Nonliteral negation requires a negative
-lower bound, a counted loop requires a zero lower bound, and wrapping arithmetic
-requires the entire unsigned word range.
+lower bound and a counted loop requires a zero lower bound. Scalar
+wrapping requires `fixedWidth`. For `return x +% 1`, the caller's
+integer width determines the modulus. Packed lanes still require the
+entire unsigned word range. A pinned full-word requirement implies
+`fixedWidth`.
+
+The open body can read `T.min` or `T.max`. The checker folds that
+bound when the caller supplies `T`. A fixed bound such as `u8.max`
+imposes the same requirements as the literal 255. If this module
+declares its own `u8`, the definition depends on a module type and
+cannot travel as a self-contained scheme.
 
 Pinning a [package contract](../../core/design/packages.md) lets a body change
 weaken these requirements. A stronger requirement fails even without a current
 caller. [`NumericRequirements.weakening`](../../core/Vive/Surface/Elaboration/NumericProof.lean)
-proves that every ordered interval accepted by the pinned requirements remains
-accepted when the comparison succeeds. It does not prove elaboration or
-execution. Every requested specialization still checks the actual nominal
+proves that every legal numeric domain accepted by the pinned requirements
+remains accepted when the comparison succeeds. For a fixed-width promise,
+the comparison covers all eight representations. A new `return 0` admits
+them all. A new `return 128` excludes `i8`.
+
+The theorem concerns domain admission. Every requested specialization still checks the nominal
 identity, domain bounds and carrier, and undergoes ordinary Core admission.
 Runtime guards can still refuse a value outside its domain.
 

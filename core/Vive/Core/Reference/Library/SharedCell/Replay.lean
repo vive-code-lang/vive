@@ -6,7 +6,7 @@ import Vive.Core.Reference.Library.SharedCell.History
 namespace Vive.Core.Reference.Library.SharedCell
 
 open Provider (Oracle Execution recording)
-open Dialogue (emitted)
+open Dialogue (emitted reveal)
 open Provider.Shared (Bank install)
 variable {id : UInt64} {oracle : Oracle σ} {bank : σ → Bank}
 

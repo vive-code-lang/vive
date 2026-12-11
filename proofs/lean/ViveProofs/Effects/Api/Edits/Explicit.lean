@@ -21,7 +21,7 @@ theorem unlisted (keys : Link.DistinctNames (Link.workNames (workList us))) (mem
   let target : Work := ⟨u.1,d,f,u.2.statementHeads⟩
   have known : target ∈ workList us :=
     (Generation.work_iff ..).mpr ⟨u,unit,d,row,f,has,by simp [mono],rfl⟩
-  have eq := Link.unique_key (fun z : Work => z.decl.name.text) _ keys.unique (Array.mem_toList.mpr known) (Array.mem_toList.mpr mem) same
+  have eq := Link.unique_array_key keys.unique known mem same
   apply present
   change target.function.result = none
   rw [eq,missing]

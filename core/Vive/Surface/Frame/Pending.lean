@@ -46,6 +46,11 @@ structure Pending where
   bodies : Std.HashMap (Nat × Nat) Body := {}
   deriving Inhabited
 
+/-- The unit can contain lowered value declarations from other files.
+    A deferred body belongs to a position in this file alone. -/
+def Pending.body? (p : Pending) (d : Source.Declaration) : Option Body :=
+  if d.header.file == p.unit.file then p.bodies[(d.header.number,d.header.column)]? else none
+
 def Pending.add (p : Pending) (d : Source.Declaration) (body : Option Body := none) : Pending :=
   let bodies := body.elim p.bodies fun b => p.bodies.insert (d.header.number,d.header.column) b
   {p with unit := {p.unit with declarations := p.unit.declarations.push d}, bodies}

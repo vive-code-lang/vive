@@ -16,7 +16,7 @@ def header (p : Core.Checked) (q : Core.CheckedProc) (pt : Point) : Point :=
 
 def Begins (p : Core.Checked) (q : Core.CheckedProc) (first last : Point) :=
   let t := walk p q first
-  t.pc = last.pc ∧ Adapter.Template.overlay t.slots last.slots = t.slots
+  t.pc = last.pc ∧ Adapter.Template.Agrees t.slots last.slots
 
 instance : Decidable (Begins p q c last) := by unfold Begins; infer_instance
 

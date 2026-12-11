@@ -46,20 +46,6 @@ theorem inspect (h : Together r x y) (got : x = .ok a) : ∃ b, y = .ok b ∧ r 
 
 end Together
 
-theorem KnownAt.unknown (x : UInt64) : KnownAt {} x := by
-  have bound : x ≤ all := by
-    apply UInt64.le_iff_toNat_le.mpr
-    have := x.toNat_lt
-    change x.toNat ≤ 18446744073709551615
-    omega
-  exact ⟨UInt64.zero_le,bound,by simp,by simp⟩
-
-theorem KnownAt.literal (v : UInt64) : KnownAt (SSA.WordFacts.literal v) v := by
-  refine ⟨UInt64.le_refl _,UInt64.le_refl _,?_,fun h => h⟩
-  intro i h
-  simp [SSA.WordFacts.literal] at h
-  exact h.2
-
 variable {s t : Slots} {need : Need} {i : Nat}
 
 theorem live (cell : CellBits mask s[i]?.join t[i]?.join) : Together (ValueBits mask) (liveAt s i) (liveAt t i) := by
@@ -71,11 +57,11 @@ theorem live (cell : CellBits mask s[i]?.join t[i]?.join) : Together (ValueBits 
 
 def Operand (a : Arg) (m : UInt64) (x y : UInt64) := Agrees m x y ∧ Both (known a) x y
 
-private theorem register (a : Agrees m x y) : Operand (.reg i) m x y := ⟨a,.unknown _,.unknown _⟩
+private theorem register (a : Agrees m x y) : Operand (.reg i) m x y := ⟨a,SSA.WordFacts.unknown _,SSA.WordFacts.unknown _⟩
 
 theorem Aligned.operand (h : Aligned (read d arg mask) s t) : Together (Operand arg mask) (readArg s arg) (readArg t arg) := by
   cases arg with
-  | lit n => exact .ok ⟨.refl,.literal _,.literal _⟩
+  | lit n => exact .ok ⟨.refl,SSA.WordFacts.exact_value _,SSA.WordFacts.exact_value _⟩
   | reg i =>
     exact (live h.observed).bind (fun _ _ r => by
       cases r with

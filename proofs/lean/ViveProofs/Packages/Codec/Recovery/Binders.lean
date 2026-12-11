@@ -62,7 +62,7 @@ theorem client (h : Exits d) : SSA.signature (clientSignature d) = SSA.signature
   split <;> split <;> try rfl
   all_goals
     apply Array.toList_inj.mp
-    simp only [SSA.signature,Proc.exitNames_contains,Id.run,pure,Id.instMonad,Array.toList_map,List.toList_toArray,List.map_map,Function.comp_def]
+    simp only [SSA.signature_toList,Id.run,pure,Id.instMonad,List.map_map,Function.comp_def]
     apply List.map_congr_left
     intro s mem
     simp only [Proc.liveOnExit,Slot.sharedReferenceInput,↓reduceIte,Bool.false_eq_true,optional]
@@ -71,7 +71,7 @@ theorem client (h : Exits d) : SSA.signature (clientSignature d) = SSA.signature
 
 theorem withoutLocations (d : Proc) : SSA.signature (InputKey.withoutLocations d) = SSA.signature d := by
   apply Array.toList_inj.mp
-  simp only [InputKey.withoutLocations,SSA.signature,Array.toList_map,List.toList_toArray,List.map_map]
+  simp only [InputKey.withoutLocations,SSA.signature_toList,List.map_map]
   rfl
 
 theorem formal (good : Exits d) : SSA.signature (procedure (InputKey.withoutLocations (clientSignature d))) = SSA.signature d :=

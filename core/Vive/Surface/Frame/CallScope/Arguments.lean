@@ -46,35 +46,36 @@ def defaultInputs (c : Callable) (site : Site) (count : Nat) : List Expr := Id.r
   let missing := c.inputs.length - count
   return (defaultSuffix missing defaults).map fun (_,n) => defaultLiteral site n
 
-/-- A delivered scalar can widen automatically. With a concrete
-    destination, narrowing needs a checked conversion in the source. -/
+/-- Read a delivered value in its own type before converting it. -/
 inductive ResultConversion
-  | integer (domain : Core.IntDomain)
+  | integer (read : IntegerRead)
   | boolWord
   | requiresCast (actual : String)
 
+/-- A taken input or a result retained on refusal keeps its declared place. -/
+def singleFreshResult (c : Callable) : Bool := c.frame.logical.any fun exits =>
+  match exits.success with
+  | [n] => !exits.consumed.contains n && !exits.failure.contains n
+  | _ => false
+
 /-- Use the types of the resolved places. A type parameter can have the
-    same spelling as an alias in the caller. A taken input or an output
-    returned on refusal keeps its declared place on both exits. -/
+    same spelling as an alias in the caller. -/
 @[inline] def resultConversion? {m : Type → Type} [Monad m] (c : Callable) (shapes : RecordShapes)
-    (typeOf : String → m (Option String)) (src : String) (dst hint : Option String) :
+    (resolve : String → Option Core.Ty) (typeOf : String → m (Option String))
+    (src : String) (dst hint : Option String) :
     m (Option (String × ResultConversion)) := do
-  if dst == some src then return none
-  let some exits := c.frame.logical | return none
-  let [n] := exits.success | return none
-  if exits.consumed.contains n || exits.failure.contains n then return none
+  if dst == some src || !c.singleFreshResult then return none
   let some target ← dst.elim (pure hint) typeOf | return none
   let some actual ← typeOf src | return none
   if actual == target then return none
   if shapes.boolean actual && shapes.isWord target then return some (target, .boolWord)
-  match shapes.integerFit (some actual) (some target) with
-  | .identity => return none
-  | .wider domain => return some (target, .integer domain)
-  | .checked =>
-    -- A hint may come from an enclosing checked conversion.
-    if dst.isSome && shapes.isInteger actual && shapes.isInteger target then
-      return some (target, .requiresCast actual)
-    return none
+  unless shapes.isInteger target do return none
+  let r := shapes.integerRead resolve (some actual) (some target)
+  if r.implicit then return some (target, .integer r)
+  -- A hint may come from an enclosing checked conversion.
+  if dst.isSome && (r.fit matches .checked) && (r.referent?.isSome || shapes.isInteger actual) then
+    return some (target, .requiresCast actual)
+  return none
 
 end Callable
 
@@ -92,14 +93,6 @@ def computedInput : Expr → Bool
   | .unary op _ => !["move","edit","&"].contains op.text
   | .field root _ | .propagate _ root => computedInput root
   | _ => false
-
-/-- Only a source literal itself receives the precision of a float context.
-    Arithmetic on integer operands stays in its original domain. -/
-def decimalAtom? : Expr → Option Token
-  | .name t | .literal t _
-  | .unary { text := "-", .. } (.name t) | .unary { text := "-", .. } (.literal t _) =>
-    if t.isBase10 then some t else none
-  | _ => none
 
 /-- A sibling or result can supply a concrete precision for an abstract
     formal. The value reader applies it only to contextual expressions. -/
@@ -126,26 +119,6 @@ def inferStorage (s : Callables) (c : Callable) (evidence : Array (Source.Formal
   if matched.typeParams.isEmpty then return matched
   let some scope := s.aliasScope | return matched
   c.inferStorage evidence s.associated (← scope.get) s.parameters
-
-/-- A sibling place or destination can fix the type of a nested producer.
-    Match once for the call. Final admission still uses the evaluated inputs. -/
-def nestedHints (s : Callables) (c : Callable) (args : List Expr)
-    (shapes : RecordShapes) (lookup : String → Option String)
-    (results : List (Option String)) : Std.HashMap String String := Id.run do
-  let inputs := c.inputs.zip args
-  unless inputs.any (fun (f,e) => (c.inputHint f).isNone && c.needsContext shapes f e) do return {}
-  let mut known := #[]
-  for (f,e) in inputs do
-    if let some ty := shapes.placeEvidence lookup e then known := known.push (f,ty)
-  for (f,ty?) in c.successResults.zip results do
-    if let some ty := ty? then known := known.push (f,ty)
-  if known.isEmpty then return {}
-  let .ok instance_ := s.inferStorage c known | return {}
-  let mut hints := {}
-  for (f,e) in instance_.inputs.zip args do
-    if instance_.needsContext shapes f e then
-      if let some ty := instance_.inputHint f then hints := hints.insert f.name ty
-  return hints
 
 def inferExpression (s : Callables) (c : Callable) (evidence : Array (Source.Formal × String))
     (expected : Option String) : Except String Callable := do
@@ -179,6 +152,11 @@ def freshResults (targets before after : List String) : Analysis.NameIndex Bool 
 structure ResultPlace where
   ty : String
   direct : Bool
+
+/-- A loan needs its own slot when the caller receives the integer it
+    refers to. A reference destination receives the grant directly. -/
+def ResultPlace.directTo (p : ResultPlace) (c : Callable) (shapes : RecordShapes) (dst : Option String) :=
+  p.direct && !(dst.any (fun ty => ty != p.ty && shapes.isInteger ty) && c.singleFreshResult)
 
 /-- A loan is installed directly by a call edge. Its local has no formal
     origin. A scoped product instead keeps its anchors in the caller's names. -/

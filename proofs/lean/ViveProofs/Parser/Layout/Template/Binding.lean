@@ -67,7 +67,7 @@ def Instantiated (names values : Array String) (removed : Nat) (ts out : Array T
 theorem row_iff : bindRow names values removed (rowTemplate ts) = out ↔ Instantiated names values removed ts out := by
   have eq : (bindRow names values removed (rowTemplate ts)).toList =
       (rowTemplate ts).toList.mapIdx (copy (environment names values) (rowTemplate ts) removed) := by
-    simp only [bindRow,Array.toList_mapIdx,bind_name]
+    simp only [bindRow,Array.toList_mapIdx,Frame.bindAt,bind_name]
     rfl
   constructor
   · rintro rfl

@@ -1,7 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.FileNames
 import Vive.Source.Reachable
-import Vive.Source.Module.Frame
+import Vive.Source.FrameSource
+import Vive.Surface.Frame.Family.Collection
+import Vive.Surface.Frame.Heads
+import Vive.Surface.Frame.Pending
 import Vive.Surface.ModuleGraph.Capture
 import Vive.ControlFlow.Forest
 
@@ -54,8 +57,21 @@ def Files.sourceTexts (files : Files) : Texts := Id.run do
 
 private def Files.lexicalPaths (files : Files) (root : String) : Array (String × String) := Id.run do
   let some capture := files.surfaceCaptures[root]? | return #[]
-  let dir := (System.FilePath.mk root).parent.getD "."
+  let dir := labelRoot root capture.entry
   return capture.logicalFiles.map fun (label,path) => ((dir / label).toString, path)
+
+/-- Copying siblings must preserve namespace directories used by an
+    imported value module or by a frame's own named imports. -/
+def Files.moduleRoots (files : Files) : Array String := Id.run do
+  if (files.localImports || files.frames.isEmpty) && files.lexicalTexts.isEmpty then return #[]
+  let mut roots := #[]
+  for (file,_) in files.texts do
+    let dir := (System.FilePath.mk file).parent.getD "."
+    let owner := files.frames[file]?.bind (·.sourceModule)
+    let root := if owner.isSome && files.dependencies.contains file then moduleRoot dir owner
+      else (files.surfaceCaptures[file]?).elim dir fun c => labelRoot file c.entry
+    if dir != root && !roots.contains root.toString then roots := roots.push root.toString
+  return roots
 
 /-- Keep exact texts and redirected imports together when checking freshness.
     An import can switch between two files already in the captured texts. -/
@@ -82,6 +98,15 @@ def Files.importsAt (files : Files) (file src : String) : Array (FileImport × S
   let deps := files.dependencies.getD file []
   if deps.isEmpty then #[] else importBindings (fileImports src (files.declaredModule? file)) deps
 
+/-- Parsed declarations and the headers of a logical file supply the
+    same nominal vocabulary. Only unparsed inputs need the text. -/
+def Files.typeInventory (files : Files) (file : String) (text : Thunk String) : LocalNames.Inventory :=
+  if let some m := files.declaredModule? file then
+    {nominal := m.declarations.filterMap Surface.Frame.TypeNames.declared?}
+  else
+    let src := text.get
+    LocalNames.inventory src (Comments.hidden src)
+
 private abbrev ImportBindings := List (String × Array (FileImport × String))
 
 private def Files.moduleImports (files : Files) : ImportBindings :=
@@ -92,8 +117,10 @@ private def Files.moduleImports (files : Files) : ImportBindings :=
 
 private structure ModuleNames where
   name : String
+  own : FileNames
   exports : FileNames
   qualified : Bool
+  exposed : Bool
 
 /-- Typed modules carry their own namespace. A bare value-module import
     exposes its original symbols throughout the file closure. If callers
@@ -106,16 +133,49 @@ private def Files.moduleNames (files : Files) (imports : ImportBindings) :
       aliasesOnly := aliasesOnly.insert dep (decl.alias.isSome && aliasesOnly.getD dep true)
   let mut providers := {}
   for (file,src) in files.texts do
-    let some qualified := aliasesOnly[file]? | continue
+    let some aliased := aliasesOnly[file]? | continue
     let some unit := files.declaredModule? file | continue
     let name := Surface.Frame.moduleName file src
     let owner := if file == files.texts.head!.1 then none else
       match files.frames[file]? with
       | some p => p.sourceModule
-      | none => if qualified then some name else none
-    let exports := FileNames.exports unit (owner.elim "" FileNames.modulePrefix)
-    providers := providers.insert file {name,exports,qualified := owner.isSome}
+      | none => if aliased then some name else none
+    let (own,exports) := FileNames.ofModule unit (owner.elim "" FileNames.modulePrefix)
+    providers := providers.insert file {name,own,exports,qualified := owner.isSome,exposed := owner.isSome && !aliased}
   return providers
+
+/-- Reverse only physical import edges. A qualifier belongs to its
+    declaring file and does not open the imported namespace. -/
+private def Files.pathImporters (files : Files) (imports : ImportBindings) : Reachable.Imports := Id.run do
+  let mut edges := files.dependencies
+  for (file,rows) in imports do
+    if rows.any (fun row => row.1.alias.isSome) then
+      edges := edges.insert file (rows.toList.filterMap fun (decl,dep) => if decl.alias.isNone then some dep else none)
+  return edges.fold (fun out file deps => deps.foldl (fun seen dep =>
+    seen.alter dep (fun parents => some (file :: parents.getD []))) out) {}
+
+/-- A path opens short procedure names throughout its physical import
+    closure. Walk once per provider so diamonds expose one declaration.
+    A collision matters only when the caller uses the short spelling. -/
+private def Files.openedProcedures (files : Files) (imports : ImportBindings)
+    (providers : Std.HashMap String ModuleNames) : Std.HashMap String FileNames := Id.run do
+  let opened := providers.toList.filter (fun (_,p) => p.exposed && !p.exports.procedures.isEmpty)
+  if opened.isEmpty then return {}
+  let parents := files.pathImporters imports
+  let mut visible : Std.HashMap String FileNames := {}
+  for (dep,provider) in opened do
+    let members := provider.exports.procedures.map fun _ symbol => Surface.Frame.FileProcedure.member provider.name symbol
+    for file in Reachable.visit parents {} [dep] do
+      if file == dep then continue
+      let names := visible.getD file {}
+      let inherited := if names.opened.isEmpty then members else
+        members.fold (fun (index : Std.HashMap String Surface.Frame.FileProcedure) n candidate =>
+          match index.get? n with
+          | none => index.insert n candidate
+          | some (.member prior _) => index.insert n (.ambiguous prior provider.name)
+          | some (.ambiguous ..) => index) names.opened
+      visible := visible.insert file {names with opened := inherited}
+  return visible
 
 /-- Resolve nominal identities before binding calls. The saved dependency
     order also reconstructs aliases on replay without consulting the disk. -/
@@ -125,11 +185,15 @@ def Files.bindFileNames (files : Files) : Except String Files := do
   let imports := files.moduleImports
   let providers := files.moduleNames imports
   let exported := fun file => (providers[file]?).filter (·.qualified)
-  let mut linked := files
+  let declared := Thunk.mk fun _ => Std.HashMap.ofList (files.texts.map fun (file,src) =>
+    (file, Thunk.mk fun _ => files.typeInventory file (Thunk.pure src)))
+  let mut linked := {files with names := files.openedProcedures imports providers}
   for (file,rows) in imports do
     let own := exported file
     if own.isNone && rows.isEmpty then continue
-    let mut names : FileNames := {}
+    let mut names := linked.names.getD file {}
+    let mut shortTypes := []
+    let mut exactFiles := []
     for (decl,dep) in rows do
       if let some alias := decl.alias then
         let site := s!"{file}:{decl.line}"
@@ -141,17 +205,25 @@ def Files.bindFileNames (files : Files) : Except String Files := do
         let path := relativeImport dep ((System.FilePath.mk file).parent.getD ".")
         names := {names with imports := names.imports.insert alias path}
       else if let some provider := exported dep then
-        names := names.includeAs provider.exports ""
-    if let some provider := own then names := names.includeAs provider.exports ""
+        unless provider.exports.types.isEmpty do
+          shortTypes := provider.exports.types.bindings :: shortTypes
+      else exactFiles := dep :: exactFiles
+    unless shortTypes.isEmpty do
+      let inventory := fun path => (declared.get.getD path (Thunk.pure {})).get
+      let localTypes ← (inventory file).lexicalTypes file
+      let exact := exactFiles.foldl (fun out path => out.insertMany (inventory path).nominal) localTypes
+      names := names.openTypes shortTypes exact
+    if let some provider := own then names := names.includeAs provider.own ""
     if let some p := files.frames[file]? then
       for d in p.unit.declarations do
-        if d.isPrivate || own.isNone then
-          if let some proc := d.procedure then
-            names := {names with procedures := names.procedures.erase (Targets.name proc.name)}
+        if let some proc := d.procedure then
+          let n := Targets.name proc.name
+          names := names.shadow n
+          if d.isPrivate || own.isNone then names := {names with procedures := names.procedures.erase n}
       let declarations := p.unit.declarations.map names.types.declaration
       let p := {p with unit := {p.unit with declarations}}
       linked := {linked with frames := linked.frames.insert file p}
-    unless names.procedures.isEmpty && names.types.isEmpty && names.imports.isEmpty do
+    if !names.procedures.isEmpty || !names.types.isEmpty || !names.imports.isEmpty || linked.names.contains file then
       linked := {linked with names := linked.names.insert file names}
   return linked
 

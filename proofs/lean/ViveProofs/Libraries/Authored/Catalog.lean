@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.Authored.Certificate
 import ViveProofs.Libraries.Authored.Catalog.ResidentSort
 import ViveProofs.Libraries.Authored.Catalog.Ordered
 import ViveProofs.Libraries.Authored.Catalog.ViewSort

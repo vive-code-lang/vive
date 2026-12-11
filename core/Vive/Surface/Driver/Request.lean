@@ -125,7 +125,6 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
   let p ← Program.ofGraph graph opts session?
   if op == "signature" then return ← IO.ofExcept <| scalarSignatures p (string? r "entry")
   let api := interface p opts
-  let entry := (string? r "entry").getD "main"
   match op with
   | "check" =>
     let physical := p.checked.functions.any fun f => f.decl.value matches .function {body := .framed ..,..}
@@ -144,13 +143,13 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
     let result ← IO.ofExcept <| api.inspect ((r.getObjValAs? Bool "observations").toOption.getD false)
     return (result.mergeObj (Ownership.scopeInspection p)).mergeObj <| json [("providers",json (p.providers.toList.map fun (n,plan) => (n,plan.toJson))),
       ("owner_types",json (p.checked.types.ownerTypes.toList.map fun (n,ty) => (n,toJson ty)))]
-  | "emit-core-unit" => unitExport p entry r mapped
-  | "emit-core-export" => return productJson (← exported p api entry r (string? r "exportName")) mapped
+  | "emit-core-unit" => unitExport p (← callEntry r) r mapped
+  | "emit-core-export" => return productJson (← exported p api (← callEntry r) r (string? r "exportName")) mapped
   | "owned-product" => return ← IO.ofExcept <| Ownership.Product.report p r
   | "export-group" => exportGroup p api r mapped
-  | "measure" => measure path opts p entry r
+  | "measure" => measure path opts p (← callEntry r) r
   | "emit-core" | "run" | "build" =>
-    let fn ← IO.ofExcept <| api.hostEntry entry
+    let fn ← IO.ofExcept <| api.hostEntry (← callEntry r)
     let types := p.checked.types
     let args ← IO.ofExcept <| inputResult fn.path fn.decl.name.toSite (requestInputs r)
     let scalar := types.isScalar fn.result && fn.params.all fun (_,t) => types.isScalar t

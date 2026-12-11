@@ -28,11 +28,10 @@ structure Basis (p : Checked) (roots trusted : List String) (archive : Std.HashS
 theorem basis (ran : Workers.prepare p roots trusted archive = .ok w) :
     ∃ g providers, Basis p roots trusted archive w g providers := by
   obtain ⟨⟨g,named⟩,selected,more⟩ := Result.bind_ok ran
-  obtain ⟨_,foreign,more⟩ := Result.bind_ok more
   obtain ⟨_,native,more⟩ := Result.bind_ok more
   obtain ⟨providers,found,done⟩ := Result.bind_ok more
   cases done
-  exact ⟨g,providers,selected,(Exports.authorized_iff _ _).mpr ⟨foreign,native⟩,found,rfl,rfl,rfl⟩
+  exact ⟨g,providers,selected,(Exports.authorized_iff _ _).mpr native,found,rfl,rfl,rfl⟩
 
 /-- Assignment succeeds precisely when specialization succeeds and its
     selected graph has the required host grants. -/
@@ -44,9 +43,9 @@ theorem prepare_iff (p : Checked) (roots trusted : List String) (archive : Std.H
     obtain ⟨g,_,facts⟩ := basis ran
     exact ⟨g,w.named,facts.selected,facts.authorized⟩
   · rintro ⟨g,named,hit,ok⟩
-    obtain ⟨foreign,native⟩ := (Exports.authorized_iff _ _).mp ok
+    have native := (Exports.authorized_iff _ _).mp ok
     obtain ⟨_,pick,_⟩ := Providers.native hit
-    simp only [Workers.prepare,hit,foreign,native,pick,bind,Except.bind]
+    simp only [Workers.prepare,hit,native,pick,bind,Except.bind]
     exact ⟨_,rfl⟩
 
 theorem rename_authorized (index : WorkerIndex) (h : Exports.Authorized g permits) :

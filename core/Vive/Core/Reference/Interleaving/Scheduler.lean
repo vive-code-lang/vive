@@ -85,7 +85,7 @@ theorem unstarted {a : Activation} (c : Certificate p a.frame.proc a.frame.pc)
     Scheduler.step p cfg policy tick w (.active a) =
       .ok (.active {a with frame := {a.frame with pc := c.site.unstarted}},w) := by
   have gate := hit (ParallelReturn.site_calls _ _ _ c.found).2.1
-  simp [Scheduler.step,Scheduler.visit,Scheduler.active,gate,refused,conditional,pure,Except.pure]
+  exact LaunchStep.runs (cfg := cfg) gate (.denied (Bool.or_eq_false_iff.mpr ⟨refused,conditional⟩))
 
 theorem launch {a : Activation} (c : Certificate p a.frame.proc a.frame.pc)
     (ready : Inputs c a.frame.slots w.memory) (authority : a.held = noGrants)

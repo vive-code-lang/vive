@@ -183,6 +183,19 @@ fn caller initial -> sum other cursor
         assert observe(fn, 1) == (7, 13, 3)
         self.check_framed()
 
+    def test_terminal_word_operations(self):
+        fn = self.export("""places: word
+private fn packed a b =>
+  lane.add(a,b,8)
+private fn leading value =>
+  clz(value)
+fn caller a b -> sum zeros physical
+  sum = packed(a,b)?
+  zeros = leading(a)?
+  lane.add(physical,a,b,8)
+""", [WORD, WORD])
+        assert observe(fn, 0x1FF, 1) == (0x100, 55, 0x100)
+
     def test_terminal_results(self):
         source = """places: word
 struct Row first last
@@ -281,6 +294,18 @@ fn caller i flag -> cell accepted extra
         assert observe(index, 0, 2) == (24, 1, 9)
         assert observe(index, 0, 3) == (7, 1, 9)
         assert observe(index, 1, 3) == (5, 0, 9)
+
+    def test_braced_positional_groups(self):
+        fn = self.export("""frame module groups;
+fn pair(n step:word) -> low high:word { return n, n +% step; }
+fn caller(n:word) -> first other saved:word {
+  a b := pair(n 3)?;
+  a b = b a;
+  return a b n;
+}
+""", [WORD])
+        assert observe(fn, 8) == (11, 8, 8)
+        self.check_framed()
 
     def test_braced_assignment(self):
         pair = self.export("""frame module writes;

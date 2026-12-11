@@ -14,7 +14,7 @@ from typing import Callable
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 sys.path.insert(0, str(CORE.parent))
-from core.tests.integration.byte_frames import Frame, check_native, check_reference
+from core.tests.integration.reference_cases import Frame, check_native, check_reference
 
 
 @dataclass

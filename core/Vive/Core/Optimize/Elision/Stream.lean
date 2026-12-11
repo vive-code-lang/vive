@@ -6,21 +6,21 @@ import Vive.Core.Optimize.Elision.Flow
 namespace Vive.Core.Optimizer.Elision.Stream
 open Loops
 
-private abbrev Incoming := Std.HashMap Nat (List (Nat × Arc))
+private abbrev Incoming := SiteRows (Nat × Arc)
 
-private def incoming (p : CheckedProc) (members : PCs) (fixed : Guards) (inputs : Frames) : Incoming :=
+private def incoming (p : CheckedProc) (head : Nat) (members : PCs) (fixed : Guards) (inputs : Frames) : Incoming :=
   let slots := p.decl.slots.length
-  members.toList.foldl (init := {}) fun out pc =>
+  members.toList.foldl (init := SiteRows.empty head members.size) fun out pc =>
     (guardedArcs slots p.code[pc]! fixed inputs).foldl (init := out) fun acc (dst,e) =>
-      if members.contains dst then acc.insert dst ((pc,e) :: acc.getD dst []) else acc
+      if members.contains dst then acc.insert dst ((pc,e) :: acc.at dst) else acc
 
 private partial def trace (edges : Incoming) (head : Nat) (active : List Nat) (given : Guards)
     (rows : Table) (pc : Nat) (g : Equation) : Option Table := do
-  let row := rows.getD pc []
+  let row := rows.at pc
   if row.contains g then return rows
   guard (!active.contains pc && (pc != head || g.enters given))
   let mut rows := rows.insert pc (g :: row)
-  for (src,e) in edges.getD pc [] do
+  for (src,e) in edges.at pc do
     let earlier ← g.before? e (pc == head)
     rows ← trace edges head (if src ≥ pc then pc :: active else active) given rows src earlier
   return rows
@@ -28,8 +28,8 @@ private partial def trace (edges : Incoming) (head : Nat) (active : List Nat) (g
 def certify (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards) (views : List Nat)
     (demands : List (Nat × Equation)) (inputs : Frames) : Option (Trace p head members given views inputs) := do
   let candidate := fun (narrow : Bool) => do
-    let edges := incoming p members (if narrow then given else []) inputs
-    let rows ← demands.foldlM (fun rows (pc,g) => trace edges head [] given rows pc g) {}
+    let edges := incoming p head members (if narrow then given else []) inputs
+    let rows ← demands.foldlM (fun rows (pc,g) => trace edges head [] given rows pc g) (.empty head members.size)
     if h : Closed p head members given rows views narrow inputs then some (Trace.mk rows narrow h) else none
   (candidate false).orElse fun _ => if given.isEmpty then none else candidate true
 
@@ -53,7 +53,7 @@ private def schedule (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (
     return terms.foldl (fun ds g => (pc,g) :: ds) prior) fields
   let cert ← certify p head members given (spans.map (·.view))
     ((t.test,test.counter) :: (t.test,test.limit) :: demands) inputs
-  if hit : test.counter ∈ cert.rows.getD t.test [] ∧ test.limit ∈ cert.rows.getD t.test [] ∧
+  if hit : test.counter ∈ cert.rows.at t.test ∧ test.limit ∈ cert.rows.at t.test ∧
       Indexed p cert.rows spans ∧ RecordedFactors p t.test indexed cert.rows fitted then
     return ⟨test,control,cert,⟨hit.1,hit.2.1⟩,hit.2.2.1,by
       cases fitted with

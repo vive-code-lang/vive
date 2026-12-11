@@ -4,17 +4,16 @@ import Vive.Core.Optimize.Loops.Lanes.Body
 
 namespace Vive.Core.Loops.Lanes
 
-def choice? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Facts p)
+def choice? (effects : EffectPlan) (table : SlotTable p) (region : Region) (facts : Facts p)
     (admit : RowAdmission) (known : List (Nat × UInt64)) (stored : StoredWord.Plan p := none)
     (retained : HeaderBounds := Thunk.pure none) (helperSelected := false) : Option (Choice p) := do
   let cursors := facts.unitCursors
   guard (!cursors.isEmpty)
-  let slots := p.decl.indexedSlots
   guard (region.members.any fun pc => match p.code[pc]! with
     | .step (.byteLoad ..) .. | .step (.octetLoad ..) .. | .step (.byteStore ..) .. => true
-    | .step (.call _ [] args _) .. => args.any fun i => slots.get[i]!.ty.isByteView
+    | .step (.call _ [] args _) .. => args.any fun i => table.val[i]!.ty.isByteView
     | _ => false)
-  compileChoice? effects p region.header region.members cursors known stored retained admit helperSelected
+  compileChoice? effects table region cursors known stored retained admit helperSelected
 
 private abbrev Key := Nat × UInt64
 
@@ -55,7 +54,7 @@ private def forwardedKeys (effects : EffectPlan) (q : CheckedProc) (direct : Arr
 /-- A source-level equality test already selects that value. Prefer
     values introduced by the helper and avoid offering duplicate cases.
     Each callee's comparisons are collected on first use in this worker. -/
-def selectorIndex (effects : EffectPlan) (p : CheckedProc) : SelectorIndex := Id.run do
+def selectorIndex (effects : EffectPlan) (table : SlotTable p) : SelectorIndex := Id.run do
   let mut chosen : Std.HashSet Key := {}
   let mut helpers : Std.HashMap String Helper := {}
   for line in p.code do
@@ -68,7 +67,7 @@ def selectorIndex (effects : EffectPlan) (p : CheckedProc) : SelectorIndex := Id
       let hints := deferredIndex fun _ => q.code.filterMap (fun op => (literalTest? op).filter (·.1 < n))
       let forwarded := Thunk.mk fun _ => forwardedKeys effects q hints.get
       helpers := helpers.insert name ⟨q.code.size,hints,forwarded⟩
-  return ⟨p.decl.slots.toArray,chosen,helpers⟩
+  return ⟨table.val,chosen,helpers⟩
 
 private def selectorHints (index : Thunk SelectorIndex) (p : CheckedProc) (r : Region)
     (known : List Key) (more := false) : Array Key × Nat := Id.run do
@@ -137,7 +136,7 @@ def callChoices? (index : Thunk SelectorIndex) (p : CheckedProc) (r : Region) (k
 
 def plan? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Facts p)
     (known : List (Nat × UInt64) := []) : Option (Plan p) := do
-  let .inl plan ← choice? effects p region facts (fun _ _ _ _ _ => false) known | none
+  let .inl plan ← choice? effects p.slotTable region facts (fun _ _ _ _ _ => false) known | none
   return plan
 
 end Vive.Core.Loops.Lanes

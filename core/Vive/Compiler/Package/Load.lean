@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Admission
+import Vive.Compiler.Package.Admitted
 import Vive.Compiler.Package.Codec.Template
 import Vive.Compiler.Package.Promises
 import Vive.Compiler.Package.Refinements
@@ -210,7 +211,7 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
   let localFiles := overlay.isNone && r.contract.isNone && r.providers.isEmpty &&
     (r.logicalModules.getD []).isEmpty && r.sources.all relativeSource &&
     files.localImports && files.aliases.isEmpty && files.surfaceModules.isEmpty && files.frames.isEmpty
-  return ⟨files,modules.toList,distinct.toList,localFiles,direct,lexical,← IO.ofExcept (unionBy published Prod.fst)⟩
+  return ⟨files,modules.toList,distinct.toList,localFiles,direct,lexical,← IO.ofExcept (unionBy published Prod.fst toJson)⟩
 
 def SourceRequest.logicalFiles (r : SourceRequest) :=
   (r.logicalModules.getD []).flatMap fun spec => spec.interface.toList ++ spec.core.getD [] ++ spec.surface.getD []
@@ -239,7 +240,7 @@ structure LoadedSources where
 
 /-- Apply the same key and collision rules to imported and queried templates. -/
 def readTemplates (items : Templates) : Result Templates := do
-  let unique ← unionBy items Prod.fst
+  let unique ← unionBy items Prod.fst toJson
   for (key,f) in unique do
     unless (Source.templateName? key f).isSome do
       throw s!"invalid package template key '{key}'"
@@ -271,11 +272,6 @@ def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.Ha
   let prepared := {prepared with
     localAliases, direct := files.direct, lexical := files.lexical, templates := files.templates}
   return ⟨files.files,files.modules,files.paths,files.localFiles,prepared,overlay.isSome⟩
-
-structure ExpansionQueries where
-  calls : Std.HashSet String := {}
-  types : Std.HashSet String := {}
-  templates : Std.HashSet String := {}
 
 /-- A package template precedes a public file re-export. A visible
     procedure or constructor precedes an implicit fragment call.
@@ -317,16 +313,6 @@ private def expansionQueries (r : SourceRequest) (files : Source.Files) : Expans
     return names
   let exact := select fun _ => [""]
   return {calls := exact.union (select (·.targets.prefixes)), types := exact.union (select (·.types.prefixes)), templates}
-
-structure Admitted where
-  product : Product
-  modules : List Source.Module
-  paths : List String
-  sources : Surface.Package.Prepared
-  /-- Only a retained source unit needs its exact slice import environment. -/
-  sliceImports? : Option (String × List Unit) := none
-  localFiles : Bool := false
-  expanded : ExpansionQueries := {}
 
 /-- A Core implementation may rename the slots of a typed interface.
     Resolve edit positions after expanding logical parameters into carriers. -/

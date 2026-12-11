@@ -8,13 +8,12 @@ open FiniteWorker.Captures
 
 private theorem selected {j i : Nat} {callee : CheckedProc} {indices : List Nat} {caller : Machine.Frame}
     (form : indices[j]? = some i) :
-    (Machine.frame callee ((indices.map fun n => caller.slots[n]!).toArray)).slots[j]? =
+    (Machine.frame callee (gatherArgs caller.slots indices)).slots[j]? =
       some (caller.slots[i]!) := by
-  have within : j < (indices.map fun n => caller.slots[n]!).toArray.size := by
-    simpa using (List.getElem?_eq_some_iff.mp form).1
-  change (entrySlots callee ((indices.map fun n => caller.slots[n]!).toArray))[j]? = _
-  rw [entrySlots, Array.getElem?_append_left within]
-  simp [form]
+  have picked := Range.gather_actual (s := caller.slots) form
+  change (entrySlots callee (gatherArgs caller.slots indices))[j]? = _
+  rw [entrySlots,Array.getElem?_append_left (Array.getElem?_eq_some_iff.mp picked).1]
+  exact picked
 
 /-- At the actual machine push of a whole-argument worker, every formal gets
     the entire selected caller value. Under the ordinary entry occupancy rule,

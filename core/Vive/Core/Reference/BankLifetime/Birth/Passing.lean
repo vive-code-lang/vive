@@ -28,7 +28,7 @@ private def path (ids : List Nat) (i : Nat) : Nat ⊕ Nat → Prop
 
 private theorem forward (p : path ids i x) (q : path ids i y) : x = y := by
   cases x <;> cases y
-  · exact congrArg Sum.inl (once p.2 p.1 q.1)
+  · exact congrArg Sum.inl (Analysis.ListCounts.distinct_position p.2 p.1 q.1)
   · exact (q.2 (List.mem_of_getElem? p.1)).elim
   · exact (p.2 (List.mem_of_getElem? q.1)).elim
   · exact congrArg Sum.inr (p.1.trans q.1.symm)

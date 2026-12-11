@@ -7,9 +7,10 @@ import Vive.Core.IR.Interface
 namespace Vive.Source
 
 /-- A place is passed in its declared state. A read requests checked
-    readonly access. A value requests an independent copy. -/
+    readonly access. An edit binds the caller's place for updates.
+    A value requests an independent copy. -/
 inductive SlotMode where
-  | place | read | value
+  | place | read | value | edit
   deriving DecidableEq, Repr, Inhabited
 
 /-- A formal binds one location for the duration of a call. A type on a vacant
@@ -34,7 +35,7 @@ inductive Field where
 structure Exit where
   inheritEntry : Bool
   fields : List String
-  deriving Repr, Inhabited
+  deriving DecidableEq, Repr, Inhabited
 
 /-- Names of independent formal inputs reached through qualified signature
     splices. No group has a physical place of its own. -/
@@ -60,7 +61,6 @@ def InputGroups.ofPaths (paths : List (String × List String)) : InputGroups := 
     cannot express. Package headers carry the same declaration as source. -/
 structure LogicalCall where
   inputPaths? : Option (List (String × List String)) := none
-  edits : List String := []
   consumed : List String := []
   success : List String := []
   failure : List String := []
@@ -105,15 +105,6 @@ def Exit.tokens (e : Exit) (entry : List Field) : List String :=
     | .slot f => if f.live then some (Field.slot f).entryToken else none
     | f => some f.entryToken
    else []) ++ e.fields
-
-/-- A bare exit name inherits its formal's type. An explicit type describes
-    the result of a flow-typed location. Omitted locations are vacant. -/
-def Signature.exitFields (s : Signature) (e : Exit) : List String :=
-  (e.tokens s.entry).map fun token =>
-    if token.contains ':' || token.startsWith "@" || token.startsWith "%" then token
-    else match s.formals.find? (·.name == token) with
-      | some f => f.type.elim token (fun type => token ++ ":" ++ type)
-      | none => token
 
 def Signature.resultType (s : Signature) (name : String) : Option String :=
   (s.ok.fields ++ s.err.fields).findSome? fun token => match token.splitOn ":" with

@@ -64,6 +64,7 @@ theorem Binding.interpreted (bound : Binding rs ty x start v added) (forms : Hos
     ∀ ps, (∀ pair ∈ pairs, Typing.SlotType rs ps pair.1) → Issued resources start (fields pairs) →
       Shaped rs (.product (pairs.map Prod.fst)) (.record values)) <;> try intro ps valid ready
   case word | boolean => exact .word
+  case fp => exact .fp
   case octet => exact .octet
   case integer => exact Shaped.integer _ _
   case span => exact .span

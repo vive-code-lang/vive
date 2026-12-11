@@ -26,9 +26,7 @@ private def parsePlain : Tokens → Option Block
   | [.name "return",.name "true",.symbol ";"] => some (.ret true)
   | [.name "return",.name "false",.symbol ";"] => some (.ret false)
   | tokens => do
-    if let some (t,[]) := Views.Transfer.parse tokens then
-      let (guard_,_) ← Views.Transfer.preamble tokens
-      return .byte (guard_.map Prod.fst) t
+    if let some (b,[]) := Views.Transfer.parseWith Block.byte tokens then return b
     if let some (t,[]) := Views.Packed.parse tokens then return .packed t
     let (f,[]) ← Scalar.Parser.fragment tokens | none
     match f with

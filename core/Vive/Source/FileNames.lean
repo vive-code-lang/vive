@@ -76,22 +76,32 @@ structure FileNames where
   procedures : Std.HashMap String String := {}
   privateSites : List (String × Line) := []
   types : Surface.Frame.TypeNames := {}
+  opened : Std.HashMap String Surface.Frame.FileProcedure := {}
   deriving Inhabited
 
 namespace FileNames
 
 def modulePrefix (mod : String) := "module_" ++ Identifier.component mod ++ "_"
 
-def exports (unit : Module) (qualifier : String) : FileNames := Id.run do
+/-- A value can share a spelling with a Core provider. In its own
+    module, calls use the fresh worker symbol. Importers see the
+    authored name and resolve to that same worker. -/
+def ofModule (unit : Module) (qualifier : String) : FileNames × FileNames := Id.run do
   let mut names : FileNames := {}
+  let mut renamed := #[]
   for d in unit.declarations do
     if let some name := Surface.Frame.TypeNames.declared? d then
       names := {names with types := names.types.insert name (qualifier ++ name)}
     if let some p := d.procedure then
       let n := Targets.name p.name
       if d.isPrivate then names := {names with privateSites := (n,d.header) :: names.privateSites}
-      else names := {names with procedures := names.procedures.insert n (qualifier ++ n)}
-  return names
+      else
+        let symbol := qualifier ++ n
+        names := {names with procedures := names.procedures.insert n symbol}
+        if let some source := d.sourceName? then renamed := renamed.push (n,source,symbol)
+  let procedures := renamed.foldl (fun visible (n,source,symbol) =>
+    (visible.erase n).insert source symbol) names.procedures
+  return (names,{names with procedures})
 
 def includeAs (names other : FileNames) (alias : String) : FileNames :=
   let add := fun (source dest : Std.HashMap String String) =>
@@ -104,25 +114,72 @@ def includeAs (names other : FileNames) (alias : String) : FileNames :=
     procedures := add other.procedures names.procedures
     types := add other.types.bindings names.types.bindings}
 
-def symbol (names : FileNames) (n : String) := names.procedures.getD n n
+/-- As with open prefixes, a short type needs one provider and no exact
+    meaning. Drop conflicts so an explicit selection can still bind them. -/
+def openTypes (names : FileNames) (sources : List Surface.Frame.TypeBindings)
+    (exact : Std.HashSet String) : FileNames := Id.run do
+  let mut bindings := names.types.bindings
+  let mut taken := exact
+  for source in sources do
+    for (n,target) in source do
+      if taken.contains n then continue
+      if bindings[n]?.any (· != target) then
+        taken := taken.insert n
+        bindings := bindings.erase n
+      else bindings := bindings.insert n target
+  return {names with types := bindings}
+
+/-- A local procedure takes precedence over a name inherited from a
+    file path, including a formerly ambiguous one. -/
+def shadow (names : FileNames) (key : String) : FileNames :=
+  {names with opened := names.opened.erase key}
+
+/-- Opening a module affects calls but never renames a local declaration. -/
+def declarationSymbol (names : FileNames) (n : String) := names.procedures.getD n n
+
+def symbol (names : FileNames) (n : String) :=
+  (names.procedures[n]? <|> names.opened[n]?.bind (·.symbol?)).getD n
+
+/-- The header pass can expand local procedure declarations. Resolve
+    short names against those declarations at the same point as calls. -/
+def inModule (names : FileNames) (unit : Module) : FileNames :=
+  if names.opened.isEmpty then names else
+    unit.declarations.foldl (fun ns d =>
+      match d.procedure with
+      | none => ns
+      | some p => ns.shadow (Targets.name p.name)) names
 
 def calls (names : FileNames) (s : Surface.Frame.Callables) : Surface.Frame.Callables :=
-  names.procedures.fold (fun (calls : Surface.Frame.Callables) n sym =>
+  let bind := fun (calls : Surface.Frame.Callables) n sym =>
     match s.shared[sym]? with
     | none => calls
-    | some c => {calls with shared := calls.shared.insert n c, members := calls.members.add n c})
-    {s with nominals := names.types, hidden := s.hidden.insertMany names.privateSites}
+    | some c => {calls with shared := calls.shared.insert n c, members := calls.members.add n c}
+  let scope := {s with nominals := names.types, hidden := s.hidden.insertMany names.privateSites}
+  -- Plain files already publish short names in the shared index. A typed
+  -- provider cannot silently replace a visible procedure from one of them.
+  let opened := names.opened.fold (fun (calls : Surface.Frame.Callables) n p =>
+    match p with
+    | .member owner sym =>
+      match (s.find? n).bind (·.modulePath) with
+      | none => bind calls n sym
+      | some other =>
+        let conflict := Surface.Frame.FileProcedure.ambiguous owner other
+        let fileScope := calls.fileScope.map fun scope => {scope with opened := scope.opened.insert n conflict}
+        {calls with fileScope, shared := calls.shared.erase n}
+    | .ambiguous .. => {calls with shared := calls.shared.erase n}) scope
+  names.procedures.fold bind opened
 
 def link (names : FileNames) (unit : Module) : Module := Id.run do
+  let scope := names.inModule unit
   let rename := fun (l : Line) =>
-    {l with content := Id.run (Targets.mapInstruction l.content (pure ∘ names.symbol))}
+    {l with content := Id.run (Targets.mapInstruction l.content (pure ∘ scope.symbol))}
   let declarations := unit.declarations.map fun d => Id.run do
     if let some alias := (FileImport.parse? d.header.number d.words).bind (·.alias) then
       return {d with header := {d.header with content := ["import",names.imports[alias]!]}}
     let body := d.body.map rename
     if let some p := d.procedure then
       let n := Targets.name p.name
-      let target := names.symbol n
+      let target := names.declarationSymbol n
       if n == target || d.isPrivate then return {d with body}
       return {d.renameProcedure (target ++ p.name.drop n.length) with body, sourceName? := some (d.sourceName?.getD n)}
     return {d with header := rename d.header,body}

@@ -93,7 +93,7 @@ theorem words_iff : codes.resolveWith path ts (some (column codes)) = .ok out �
   cases codes.resolveWith path ts (some (column codes)) <;> simp [Except.map]
 
 def NamedValue (books : Frame.DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) (v : Int) :=
-  let ts := punctuated ts site
+  let ts := punctuated (Frame.selectOperands ts) site
   if ts.any (·.text.contains ':') then
     ∃ codes ws, books.get = .ok codes ∧ Words codes path ts ws ∧ Value books path ws site v
   else Value books path ts site v

@@ -181,6 +181,27 @@ end"
   | .error reason => (reason.splitOn "'second' has a live read span or reference. Finish using 'b'").length > 1
   | .ok _ => false
 
+-- Authored slots can already occupy several successive worker namespaces.
+private def shiftedChild := "proc shifted in part:mutslice<word> vive_exclusive_0_root:word result?:word ok = result err =
+  locals vive_exclusive_1_first:word
+  slice.len vive_exclusive_1_first part
+  add result vive_exclusive_1_first vive_exclusive_0_root
+  return ok
+end"
+
+#guard (Vive.Compiler.fromSource shiftedChild).isOk
+
+-- A propagated refusal checks the source procedure's exit at the failing label.
+private def childRefusal := "proc guarded in part:mutslice<word> held:owner ok part held err part
+test: eq 0 1 ?
+  return ok
+end"
+
+#guard match Vive.Compiler.fromSource childRefusal with
+  | .error reason =>
+    (reason.splitOn "'held' must be vacant when '?' returns err from procedure 'guarded' (guarded/test:").length > 1
+  | .ok _ => false
+
 -- Reified field slots can have different names for one address.
 -- A loan through either name protects the same storage.
 private def sharedField (source : String) : Result Checked := do

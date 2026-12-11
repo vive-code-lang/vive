@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Policy.Transport.Preparation
+import ViveProofs.CoreSyntax.Policy.Transport.Resolution
+import ViveProofs.CoreSyntax.Policy.Transport.Arguments.Index
 import ViveProofs.CoreSyntax.Policy.Transport.Patterns
 import ViveProofs.CoreSyntax.Policy.Transport.Dispatch
 import ViveProofs.CoreSyntax.Policy.Transport.Publication
@@ -59,14 +60,26 @@ structure Route (s : Path o) (q : CheckedProc) (idx : Nat) (src : Line) where
   row : Line
   same : metadata row = metadata src
   site : Passage s preparedPC pc row choice.op
-  windows : List CallWindow
-  output : StepAt q.decl q.code pc row (.call choice.target.name choice.types (choice.actuals.map Prod.fst) windows)
+  reads : ReadMap
+  typed : reads.Typed q.decl.slots.toArray
+  output : StepAt q.decl q.code pc row (.call choice.target.name choice.types (choice.actuals.map Prod.fst)
+    ((choice.actuals.filterMap Prod.snd).map reads.window))
+
+def Route.windows (r : Route s q idx src) : List CallWindow :=
+  (r.choice.actuals.filterMap Prod.snd).map r.reads.window
+
+/-- SSA rewrites the start and count with the worker's typed read map.
+    The original projection is bound at the same source position. -/
+theorem Route.window (r : Route s q idx src) (mem : w ∈ r.windows) :
+    ∃ original, r.choice.SourceWindow original ∧ w = r.reads.window original := by
+  obtain ⟨original,here,rfl⟩ := List.mem_map.mp mem
+  exact ⟨original,r.choice.window here,rfl⟩
 
 theorem route (s : Path o) (f : o.Frame q s.candidate) {pc : Nat}
     (hit : s.input.body[pc]? = some ln) (direct : Direct ln) : Nonempty (Route s q pc ln) := by
   obtain ⟨at_,k,move⟩ := before s hit direct
   obtain ⟨j,_,edge,offset,⟨inv,read,c,rfl⟩,plan⟩ := prepared s.prepare move.present direct
-  obtain ⟨i,ln,ws,same,from_,output⟩ := plan.allocated f
-  exact ⟨⟨at_,k,move,inv,read,c,j,offset,edge,plan,i,ln,same,from_,ws,output⟩⟩
+  obtain ⟨i,ln,reads,same,from_,typed,output⟩ := plan.allocated f
+  exact ⟨⟨at_,k,move,inv,read,c,j,offset,edge,plan,i,ln,same,from_,reads,typed,output⟩⟩
 
 end ViveProofs.CoreSyntax.Policy.Transport

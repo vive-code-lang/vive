@@ -26,7 +26,7 @@ theorem residents (run : Provider.prepareResidents c units env decls = .ok (out,
   rw [←eq]
   exact ⟨_,_,rfl⟩
 
-theorem carriers (env : TypeEnv) (held) : (Ownership.reserveCarriers env held).signatures = env.signatures := rfl
+theorem carriers (env : TypeEnv) (held owner) : (Ownership.reserveCarriers env held owner).signatures = env.signatures := rfl
 
 /-- The tables read by type and layout checks after provider preparation. -/
 def common (env : TypeEnv) := {Layout.valueTypes env with signatures := env.signatures, layouts := env.layouts}

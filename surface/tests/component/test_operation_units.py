@@ -204,10 +204,12 @@ class OperationUnits(unittest.TestCase):
             self.assertEqual(caught.exception.code, 'S_VISIBILITY')
 
     def test_unknown_unit_entries_fail_structurally(self):
-        for entry in ('missing', 'close_ready', None):
-            with self.subTest(entry=entry), self.assertRaises(Diagnostic) as caught:
-                emit_unit(check(), entry)
-            self.assertEqual(caught.exception.code, 'S_OPERATION')
+        unit = check()
+        for entry, code in (('missing', 'S_OPERATION'), ('close_ready', 'S_OPERATION'), (None, 'S_ENTRY')):
+            with self.subTest(entry=entry):
+                with self.assertRaises(Diagnostic) as caught:
+                    emit_unit(unit, entry)
+                self.assertEqual(caught.exception.code, code)
 
     def test_unit_name_cannot_capture_a_public_provider_or_host_entry(self):
         for name in ('retire', 'export'):

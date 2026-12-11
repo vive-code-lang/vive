@@ -2,7 +2,6 @@
 from pathlib import Path
 import argparse
 import ctypes as C
-import os
 import random
 import subprocess
 import tempfile
@@ -46,9 +45,8 @@ def main():
         if args.lean:
             cases = root / "cases"
             cases.write_text("".join(f"{x} {nearest(x)}\n" for x in fields))
-            env = dict(os.environ, LEAN_PATH=str(args.core / ".lake/build/lib/lean"))
-            subprocess.run([args.lean, "--run", HERE / "Reference.lean", args.source, cases],
-                           cwd=args.core, env=env, check=True)
+            subprocess.run(["lake", "env", args.lean, "--run", HERE / "Reference.lean", args.source.resolve(), cases],
+                           cwd=args.core, check=True)
         for arm in ("parent", "candidate", "rust", "cpp"):
             so = root / (arm + ".so")
             subprocess.run([args.cc, "-shared", args.objects / (arm + "-ebml_float_bits.o"),

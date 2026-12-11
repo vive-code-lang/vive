@@ -37,17 +37,17 @@ def ending (p : Checked) (q : CheckedProc) : Ending Mark :=
 
 private def done (here : q.code[pc]? = some (.ret b)) (width : 4 ≤ cells.size) :
     At observe p q pc cells (ending p q) where
-  route := .done b (cells.toList.take 4).toArray
+  route := .done b (cells.extract 0 4)
   covers := by
     intro _ d e _ _ _ _ _ expected path
     obtain ⟨rfl,rfl,rfl⟩ := path.finished here
     apply Exception.normal
     refine ⟨[],[],_,_,rfl,expected,?_⟩
-    have size : (e.slots (cells.toList.take 4).toArray).size = 4 := by
+    have size : (e.slots (cells.extract 0 4)).size = 4 := by
       simp [Env.slots,Adapter.Env.slots,Nat.min_eq_left width]
     simp only [ending,size]
     refine ⟨rfl,rfl,?_⟩
-    simp [Prefix,Dialogue.site,Adapter.site,Env.slots,Adapter.Env.slots]
+    exact e.publicSlots cells 4
 
 private def loop (clear : VacantLocals q n) (same : cells = (state 1).enter n) (at_ : pc = 0) :
     At observe p q pc cells (ending p q) where

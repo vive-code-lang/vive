@@ -56,25 +56,40 @@ def expected (want : Expr) (ts : Tokens) : Option Tokens := do
   guard (e == want)
   return rest
 
-private def capacity (i : Place) (ts : Tokens) : Option (Place × Tokens) := do
-  let rest ← consume "; { const uint64_t capacity =" ts
-  let (.cast .u64 (.load (.outer (.field src "len"))),next) ← expression {} rest | none
+/-- Each subtraction from the descriptor length has its own guard. -/
+private def reduced (view : Place) (x y : Expr) :=
+  let n := Expr.cast .u64 (word (.field view "len"))
+  let gap := Expr.binary .sub n x
+  Expr.cond (.andAlso (.binary .lt x n) (.binary .lt y gap)) (.binary .sub gap y) (.literal .int 0)
+
+/-- Retain even a zero offset when the C formula subtracts it.
+    Only a span copy can use the reduced length. -/
+private def extent : Expr → Option (Place × Option Limit)
+  | .cast .u64 (.load (.outer (.field v "len"))) => some (v,none)
+  | t@(.cond (.andAlso (.binary .lt x (.cast .u64 (.load (.outer (.field v "len"))))) (.binary .lt y _)) ..) => do
+    guard (t == reduced v x y)
+    if y == number 0 then return (v,some (← Limit.read x))
+    guard (x == number 0)
+    return (v,some (← Limit.read y))
+  | _ => none
+
+def capacity (i : Place) (ts : Tokens) : Option (Place × Option Limit × Tokens) := do
+  let (e,next) ← expression {} (← consume "{ const uint64_t capacity =" ts)
+  let (src,offset) ← extent e
   let next ← consume "; const uint64_t available =" next
   let next ← expected (remaining (word i) (word (.name "capacity"))) next
-  return (src,← consume "; if (lane_count > available) lane_count = available; }" next)
+  return (src,offset,← consume "; if (lane_count > available) lane_count = available; }" next)
 
-def opening (ts : Tokens) : Option (Option UInt64 × Place × Limit × Tokens) := do
+/-- The common lane-count initialization and first descriptor clamp. -/
+def window (ts : Tokens) : Option (Window × Option Limit × Tokens) := do
   let (guard_,ts) ← outer ts
-  let (e,tail) ← expression {} (← consume "uint64_t lane_count =" ts)
+  let (e,.symbol ";" :: tail) ← expression {} (← consume "uint64_t lane_count =" ts) | none
   let .cond (.binary .lt (.load (.outer c)) hi) .. := e | none
   guard (e == remaining (word c) hi)
-  let limit ← bound (word c) hi guard_
-  return (limit,c,← Limit.read hi,tail)
-
-def window (ts : Tokens) : Option (Window × Tokens) := do
-  let (limit,c,hi,tail) ← opening ts
-  let (src,rest) ← capacity c tail
-  return (⟨limit,c,hi,src⟩,rest)
+  let threshold ← bound (word c) hi guard_
+  let limit ← Limit.read hi
+  let (src,offset,rest) ← capacity c tail
+  return (⟨threshold,c,limit,src⟩,offset,rest)
 
 def Window.after (w : Window) (ts : Tokens) := consume (if w.threshold.isSome then "} }" else "}") ts
 

@@ -29,11 +29,9 @@ private theorem returned_body (r : Reader p) : Branch AlternativeBody (ReturnedB
   exact ⟨v.step.next (remembered ..),names,Items.nil.push (value.returnAt _)⟩
 
 private theorem branch_body (r : Reader p) : Branch AlternativeBody (BranchBody p) := by
-  rintro _ _ _ _ _ _ (⟨_,_,body,rfl⟩ | ⟨_,_,st,rfl⟩) _ names ctx
-  · obtain ⟨v,valid⟩ := r.body body ctx
-    exact ⟨v,names,valid⟩
-  · obtain ⟨v,valid⟩ := r.stmt st ctx
-    exact ⟨v,names,Items.nil.push valid⟩
+  rintro _ _ _ _ _ _ ⟨_,body,rfl⟩ _ names ctx
+  obtain ⟨v,valid⟩ := r.branch body ctx
+  exact ⟨v,names,valid⟩
 
 private theorem match_stmt (r : Reader p) (arm : Branch AlternativeBody body) : Emits Action (Matched p body) := by
   rintro _ _ _ ⟨_,_,_,expr,rows,rfl⟩ _ ctx
@@ -64,12 +62,12 @@ private theorem alternative (r : Reader p) : Emits Body (Alternative p) := by
   | next _ _ cmd =>
     obtain ⟨v,valid⟩ := r.stmt cmd ctx.step
     exact ⟨v,Items.nil.push valid⟩
-  | braced _ _ body => exact r.body body ctx.step
+  | branch _ _ body => exact r.branch body ctx.step
 
 private theorem conditional (r : Reader p) : Emits Action (Conditional p) := by
   rintro _ _ _ ⟨_,_,test,_,_,yes,_,no,rfl⟩ _ ctx
   obtain ⟨u,e⟩ := r.term test ctx.step
-  obtain ⟨v,a⟩ := r.body yes u
+  obtain ⟨v,a⟩ := r.branch yes u
   obtain ⟨w,b⟩ := alternative r no v
   exact ⟨w,.branch e a b⟩
 

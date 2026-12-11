@@ -13,6 +13,7 @@ inductive CType where
 namespace CType
 
 abbrev int : CType := .fixed ⟨true,.u32⟩
+abbrev u32 : CType := .fixed ⟨false,.u32⟩
 abbrev i64 : CType := .fixed ⟨true,.u64⟩
 abbrev u64 : CType := .fixed ⟨false,.u64⟩
 
@@ -48,4 +49,10 @@ def parse? : String → Option CType
   | _ => none
 
 end CType
+
+structure Number where
+  ty : CType
+  val : Int
+  deriving DecidableEq, Repr
+
 end Vive.C.Scalar

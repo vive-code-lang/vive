@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Declarations.Items
+import Vive.Surface.Frame.ValueRecords
 import Vive.Source.Targets
 
 namespace Vive.Surface
@@ -38,19 +39,20 @@ def readPlace (places : Frame.Pending) (used : Std.HashSet String) : Parse (Fram
   let names ← entries.foldlM (claimPlace site) used
   return (places.addEntries entries,names)
 
-def itemStep (path : String) (role : ModuleRole) (mixed scalarRecords : Bool)
+def itemStep (path : String) (role : ModuleRole) (mixed : Bool) (records : Thunk Frame.RecordChoices)
     (state : Frame.Pending × Std.HashSet String) : Parse (Option Decl × (Frame.Pending × Std.HashSet String)) := do
   let (places,seen) := state
   let c ← get
-  if mixed && Frame.placeDeclaration c.tokens c.pos scalarRecords then
+  if mixed && Frame.placeItem c.tokens c.pos records then
     return (none,← readPlace places seen)
   let (decl,updated) ← valueItem path role seen
   return (some decl,(places,updated))
 
 def readItems (path : String) (role : ModuleRole) (mixed : Bool) (initial : Frame.Pending) :
     Parse (Array Decl × Frame.Pending) := do
-  let scalarRecords := mixed && Frame.hasValueTypes (← get).tokens
-  let (decls,places,_) ← collect (·.text != "<eof>") (initial,{"Bool"}) (itemStep path role mixed scalarRecords)
+  let tokens := (← get).tokens
+  let records := Thunk.mk fun _ => Frame.recordChoices tokens
+  let (decls,places,_) ← collect (·.text != "<eof>") (initial,{"Bool"}) (itemStep path role mixed records)
   return (decls,places)
 
 def readParts (path : String) (role : ModuleRole) (file : Option String) (mixed : Bool) : Parse ModuleParts := do

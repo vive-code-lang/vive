@@ -53,15 +53,25 @@ private def writeWords (result? : Option String) (words : List String) (text : S
   | head :: tail =>
     tail.foldl (fun out w => out.push ' ' ++ renderWord result? w) (text ++ renderWord result? head)
 
+private def writeHeader (name : Option String) (d : Declaration) (text : String) : String := Id.run do
+  let words := match d.header.words with
+    | "import" :: path :: tail => "import" :: PathLiteral.render path :: tail
+    | other => other
+  let some proc := d.procedure | return writeWords name words text
+  let (pre,rest) := words.span (· != "(")
+  let "(" :: rest := rest | return writeWords name words text
+  let (args,tail) := rest.span (· != ")")
+  let left := if pre.getLast? == some proc.name then "(" else " ("
+  let text := writeWords name pre text ++ left
+  let text := writeWords name args text ++ ") "
+  return writeWords name tail.tail text
+
 def Document.declarations (out : Document) (declarations : Array Declaration) (sourceFiles := true) :
     Document := Id.run do
   let mut out := out
   for d in declarations do
     let name := resultName? d
-    let header := match d.header.words with
-      | "import" :: path :: tail => "import" :: PathLiteral.render path :: tail
-      | other => other
-    out := out.row (writeWords name header)
+    out := out.row (writeHeader name d)
     for ln in d.body do
       let words := ln.words
       let (mark,op) := Source.statement words

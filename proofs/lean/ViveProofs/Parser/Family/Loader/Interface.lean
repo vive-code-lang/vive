@@ -5,8 +5,7 @@ import ViveProofs.Parser.Family.Scope.Interface
     input file. Caller publication records the view of its direct
     imports, independent of procedure and record-shape bindings. -/
 namespace ViveProofs.Parser.Family
-open Vive.Source (Files Texts FrameSource FrameInterface FamilyMap prepareFrame)
-open Vive.Surface.Frame (TypeNames Callables DeclarationFamilies)
+open Vive.Source (Files FrameInterface FamilyMap)
 open Vive.Core.Result (bind_ok)
 namespace Loader
 open Std (HashMap)

@@ -9,12 +9,11 @@ open Vive.Core Vive.Core.Typing
 open KeyLower (unhide)
 
 private theorem focused_shape (g : Env) (op : Op) : Shape (focus g op) op = Shape g op := by
-  unfold Shape
-  split <;> try rfl
-  rename_i n ts args ws
-  simp only [focus,name?,Option.bind]
-  cases g.callee n <;> simp [Found]
-  rfl
+  cases op <;> try rfl
+  case call n ts args ws =>
+    dsimp only [Shape,focus,name?,Option.bind]
+    cases g.callee n <;> simp [Found]
+    rfl
 
 private theorem focused_operands (g : Env) (op : Op) : HasOperands (focus g op) op = HasOperands g op := by
   unfold HasOperands
@@ -30,12 +29,12 @@ theorem Context.resolved (c : Context g h code) (active : ProcFlow.Visited code 
   simp only [Check.OperandScope.Resolved,Check.OperandScope.Deferred,c.operands active fetch,c.slots]
 
 private theorem focused_obligations (g : Env) (op : Op) : Obligations (focus g op) f op = Obligations g f op := by
-  unfold Obligations
-  split <;> try rfl
-  rename_i n ts args ws
-  simp only [focus,name?,Option.bind]
-  cases g.callee n <;> simp [Found]
-  rfl
+  cases op <;> try rfl
+  case destination sub | object sub | bank sub | caseOf _ _ _ sub => cases sub <;> rfl
+  case call n ts args ws =>
+    dsimp only [Obligations,focus,name?,Option.bind]
+    cases g.callee n <;> simp [Found]
+    rfl
 
 private theorem focused_reads (g : Env) (op : Op) :
     Reads (focus g op) (retire (focus g op) f op) op = Reads g (retire g f op) op := by
@@ -43,12 +42,9 @@ private theorem focused_reads (g : Env) (op : Op) :
   rw [focused_obligations]
   rfl
 
-private theorem empty_focus (c : Context g h code) : focus g .choice = focus h .choice := by
-  simp only [focus,name?,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
-
 theorem Context.returns (c : Context g h code) : Returns g f ok = Returns h f ok := by
-  change Returns (Producer.focus g .choice) f ok = Returns (Producer.focus h .choice) f ok
-  rw [empty_focus c]
+  change Returns (Producer.focus g .joinStart) f ok = Returns (Producer.focus h .joinStart) f ok
+  rw [c.withoutCall (op := .joinStart) rfl]
 
 theorem Context.contract (c : Context g h code) (ok : SiteContract g code cfg rows)
     (seen : ∀ pc, Check.Flow.Reaches cfg pc → ProcFlow.Visited code pc) : SiteContract h code cfg rows := by
@@ -60,7 +56,9 @@ theorem Context.contract (c : Context g h code) (ok : SiteContract g code cfg ro
     rw [←c.resolved active hit]
     exact ok.resolved active hit
   · intro pc op y n hit
-    simpa only [Check.OperandScope.Immediate,Env.ty,Env.slot,c.slots,c.records] using ok.immediate hit
+    change Check.OperandScope.Immediate (Producer.focus h .joinStart) op
+    rw [←c.withoutCall (op := .joinStart) rfl]
+    exact ok.immediate hit
   · intro pc op y n reached hit
     rw [←c.operands (seen pc reached) hit]
     exact ok.operands reached hit
@@ -69,20 +67,19 @@ theorem Context.contract (c : Context g h code) (ok : SiteContract g code cfg ro
   exact ok.returns reached hit
 
 private theorem focused_header (g : Env) (op : Op) : CalleeSignature (focus g op) op = CalleeSignature g op := by
-  unfold CalleeSignature
-  split <;> try rfl
-  rename_i n ts args ws
-  simp only [focus,name?,Option.bind]
-  cases g.callee n <;> simp
-  rename_i d
-  exact eq_iff_iff.mp (localSignature (g.withProc d))
+  cases op <;> try rfl
+  case call n ts args ws =>
+    dsimp only [CalleeSignature,focus,name?,Option.bind]
+    cases g.callee n <;> simp
+    rename_i d
+    exact eq_iff_iff.mp (localSignature (g.withProc d))
 
-private theorem focused_uses (g : Env) (op : Op) : usedBy (focus g op) op = usedBy g op := by
-  unfold usedBy
-  split <;> try rfl
-  rename_i n ts args ws
-  simp only [focus,name?,Option.bind]
-  cases g.callee n <;> rfl
+theorem focused_uses (g : Env) (op : Op) : usedBy (focus g op) op = usedBy g op := by
+  cases op <;> try rfl
+  case object sub | scalar _ sub | relateRefs sub _ _ _ => cases sub <;> rfl
+  case call n ts args ws =>
+    dsimp only [usedBy,focus,name?,Option.bind]
+    cases g.callee n <;> rfl
 
 private theorem focused_permits (g : Env) (op : Op) : positionPermit (focus g op) op = positionPermit g op := by
   have copy : NoScopedCopies (focus g op) op = NoScopedCopies g op := by

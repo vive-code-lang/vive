@@ -39,7 +39,9 @@ attribute [lexical_origin_steps] Relates.pure Relates.get Relates.lift failure
 
 @[lexical_origin_steps] theorem unify_ok (s a b) : Checks r bs (unify s a b) := equate_ok ..
 @[lexical_origin_steps] theorem specify_ok (s v t) : Checks r bs (specify s v t) := equate_ok ..
-@[lexical_origin_steps] theorem incompatible_ok (s a b) : Checks r bs (incompatible (α := α) s a b) := failure ..
+@[lexical_origin_steps] theorem incompatible_ok (s a b) : Checks r bs (incompatible (α := α) s a b) := by
+  unfold incompatible
+  keeps_origins
 
 @[lexical_origin_steps] theorem known_ok (s v m) : Checks r bs (known s v m) := by
   unfold known

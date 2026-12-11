@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Module.Frame
+import Vive.Source.FrameSource
 import Vive.Source.FileNames
 import Vive.Surface.Package.Resolve
 
@@ -24,7 +24,8 @@ def FramedText.ofFile (src : String) (prepared : Source.FrameSource)
   let tables := imports.insertMany prepared.scope.tables.toList
   let types := owner?.elim scope.types fun ctx => scope.types.insertMany ctx.typeNames
   let types := types.insertMany prepared.localNames.types
-  ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, {scope with types},
+  let opened := scope.opened.filter fun n _ => !prepared.scope.calls.own.contains n
+  ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, {scope with types,opened},
     tables.insertMany prepared.privateTables.toList,owner?,prepared.expansion,none⟩
 
 end Vive.Surface.Package

@@ -24,4 +24,16 @@ Use `./dev check packages --match edit_plans.py` to run all [incremental build c
 | Record layouts, storage transfers and windows | [plan_storage.py](plan_storage.py) |
 | Scalar expressions, return values and refusal | [plan_values.py](plan_values.py) |
 
-The same filter selects [scoped imports](scoped_imports.py), [returned indices](returned_indices.py), [mixed-language clients](mixed_check.py), [independent histories](mixed_oracle.py), [task projections](../../../../surface/tests/package-interop/task-projection/check.py) or [effect proofs](Effects.lean). See the [package guide](../../../design/packages.md) to trace a source edit through admission and linking.
+Use `./dev check packages --match mixed_check.py` to run all [mixed-language clients](mixed_check.py). To check one boundary, select its filename. For example, `./dev check packages --match interop_policies.py` builds only `packageCore` and tests the same callers with Core and Surface implementations.
+
+| Change | Client |
+| --- | --- |
+| Calls, signed views, byte windows or checked offsets in standalone files | [framed_files.py](framed_files.py) |
+| Module calls, recursion, permissions or generated procedures | [interop_calls.py](interop_calls.py) |
+| Catalog values shared with C and C++ | [interop_codes.py](interop_codes.py) |
+| Proposed edits and local renaming | [interop_edits.py](interop_edits.py) |
+| Exported edits, returned loans and inline workers | [interop_exports.py](interop_exports.py) |
+| Replacing a procedure implementation behind a shared interface | [interop_policies.py](interop_policies.py) |
+| Filtered catalogs and imported row or record templates | [interop_templates.py](interop_templates.py) |
+
+The same filter selects [scoped imports](scoped_imports.py), [returned indices](returned_indices.py), [independent histories](mixed_oracle.py), [task projections](../../../../surface/tests/package-interop/task-projection/check.py) or [effect proofs](Effects.lean). See the [package guide](../../../design/packages.md) to trace a source edit through admission and linking.

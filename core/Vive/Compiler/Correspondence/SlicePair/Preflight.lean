@@ -14,7 +14,7 @@ def point (n : Nat) (x : Input) (y : Answer) (pc : Nat) (s : Template) := Point.
 def first (k : Kind) (n : Nat) (x : Input) (q : CheckedProc) := Point.mk 0 (entrySlots q (x.args k n)) x.mem
 
 inductive Boundary (k : Kind) (n : Nat) (name : String) (q : CheckedProc) (pc : Nat) (s : Template) : Bool → Prop where
-  | refused (exit_ : q.code[pc]? = some (.ret false)) (fields : Public s (k.row n false)) : Boundary k n name q pc s false
+  | refused (exit_ : q.code[pc]? = some (.ret false)) (fields : Prefix (k.row n false) s) : Boundary k n name q pc s false
   | issued (site : Site k n name q pc s) : Boundary k n name q pc s true
 
 theorem Code.arrives (code : Code k n name q tree pc s) (x : Input) :
@@ -68,7 +68,7 @@ structure Grant (w : Worker k n p q) (x : Input) extends Paused k n q x where
 
 structure Refused (w : Worker k n p q) (x : Input) extends Paused k n q x where
   done : q.code[toPaused.pc]? = some (.ret false)
-  same : Public toPaused.slots (k.row n false)
+  same : Prefix (k.row n false) toPaused.slots
 
 theorem Worker.grants (w : Worker k n p q) (x : Input) (ready : k = .ranges ∨ x.valid k) : Nonempty (Grant w x) := by
   obtain ⟨t,done⟩ := w.arrives x

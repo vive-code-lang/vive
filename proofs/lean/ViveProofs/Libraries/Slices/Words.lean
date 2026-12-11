@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IndexedBuffer
 import ViveProofs.Libraries.Slices.Keys
 
 namespace ViveProofs.Libraries.Slices
@@ -39,7 +40,7 @@ theorem run (body : Body q code 0) (a : Words v) (_b : Words pat) :
   let t := (region v).isEqv (region pat) equalInteger
   have compare : equalViewValues (packed 3 s) m 0 1 = .ok t := by
     simp [equalViewValues,readSlice,left,right,View.value,View.range,bind,pure,Except.bind,Except.pure,
-      t,region,IndexedBuffer.materialize,Array.toSubarray,v.inside,pat.inside]
+      t,region,IndexedBuffer.equalSlices_eq,IndexedBuffer.materialize,Array.toSubarray,v.inside,pat.inside]
   have semantic : t = true ↔ region v = region pat := by
     apply equal_region
     intro x h
