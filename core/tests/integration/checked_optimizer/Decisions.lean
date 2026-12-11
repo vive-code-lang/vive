@@ -191,3 +191,14 @@ def main (args : List String) : IO Unit := do
   let plan := GapPlan.analyze p #[⟨pc,.word 0,.zero,1⟩,⟨pc,.word 0,.word 1,1⟩]
   unless plan.proveGap pc (.word 0) .zero 5 && !plan.proveGap pc (.word 0) .zero 6 do
     throw (IO.userError "lost the stronger bound from an overlapping slice")
+
+  -- A later guard can establish a width absent from every initial site.
+  -- Without one, the implicit zero-width bound still holds.
+  for size in [0,8] do
+    let g ← IO.ofExcept (Vive.Compiler.fromSource
+      s!"proc late in src:bytes {formals} ok = err =\nlocals n:word\nbytes.len n src\nle {size} n ?\nreturn ok\nend")
+    let p ← IO.ofExcept (g.procedure "late")
+    let plan := GapPlan.analyze p ((Array.range names.length).map fun i => .indexed 0 0 (.reg (i+1)) 1)
+    let after := plan.atSites #[.indexed 2 0 (.lit 0) 1]
+    unless after.proveGap 2 (.extent 0) .zero size && !after.proveGap 2 (.extent 0) .zero (size+1) do
+      throw (IO.userError s!"wrong extent after guarding {size} bytes")
