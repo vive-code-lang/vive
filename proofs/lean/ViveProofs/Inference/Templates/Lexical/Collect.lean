@@ -28,7 +28,7 @@ def Verified (env : TypeEnv) (defs : Definitions) (pub : Visible) (ts : Table) :
   ∀ (key : String) t, ts[key]? = some t → Eligible env defs pub ts t
 
 def WellFormed (src : Array Input) (env : TypeEnv) (pub : Visible) :=
-  LegalGroup src env pub ∧ Verified env (definitions src) pub (schemes src)
+  LegalGroup src env pub ∧ Verified env (definitions src) pub (schemes env src)
 
 theorem callee_iff (defs : Definitions) (ts : Table) (t : NumericTemplate) (key : String) :
     checkCallee defs ts t key = .ok () ↔ Explicit defs ts key := by
@@ -65,7 +65,7 @@ private theorem allSchemes (ts : Table) (check : NumericTemplate → Except Stri
   simp [Std.HashMap.mem_toList_iff_getElem?_eq_some,action]
 
 theorem collect_iff (src : Array Input) (env : TypeEnv) (pub : Visible) (ts : Table) :
-    Elaboration.Templates.collect src env pub = .ok ts ↔ WellFormed src env pub ∧ ts = schemes src := by
+    Elaboration.Templates.collect src env pub = .ok ts ↔ WellFormed src env pub ∧ ts = schemes env src := by
   unfold Elaboration.Templates.collect
   rw [bind_ok]
   simp only [headers_iff,unit_bind,pure_ok,allSchemes,verify_iff]

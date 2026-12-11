@@ -5,7 +5,9 @@ Surface decides what an expression means, which declarations it can see and whic
 ## Boundary and entry paths
 
 A packed view such as `bytes<u24be>` keeps its layout in the Core
-signature. Surface translates its element indices into byte offsets.
+signature and in a saved declaration interface. A prototype with a plain
+`Bytes` parameter cannot bind that packed input. Surface translates packed
+element indices into byte offsets.
 A named layout such as `packed Packet words:u32le tag:u16be[3]` also
 keeps its name across calls. `p.len` counts bytes, `p.words.len` counts
 complete four-byte words, and `p.tag` reads two bytes at offset 3.
@@ -41,6 +43,8 @@ Run `./vive check FILE` on Surface or Core source, or `./vive check PROJECT` on 
 A logical header [builds its typed frame](../core/Vive/Surface/Frame/Logical/Schema.lean) directly. For example, `fn status n:word -> err:word = n` returns a word on success. The [physical header](../core/Vive/Source/Signature/Render.lean) says `ok = err:word err =` so the result name and the refusal delimiter are distinct.
 
 Use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. The emitted file gives an anonymous result the name `result`, adding underscores until it differs from every parameter and local. An inferred loan origin becomes explicit. For example, `fn borrow<T>(src:&T) -> &T = &src` declares `result?:ref<T>@src` in Core.
+
+An emitted `codes` declaration keeps its source cells. Reading the file rounds floating literals at the declared precision, decodes byte strings and builds each numeric lookup table once.
 
 For Lean clients, `Vive.Compiler.load` reads a file and its imports, `fromFiles` takes a file snapshot, `fromSource` parses a single string and `check` takes parsed modules. Each returns a checked program on success. [Loader definitions](../core/Vive/Compiler/Load.lean) · [build and export commands](BUILDING.md)
 
@@ -98,9 +102,23 @@ target spelling. For a mismatched scalar parameter, use the missing Core
 input name in the prototype and keep the Surface domain. Parameter order
 can differ. [Provider binding rules](spec/SPEC.md#s-library-002)
 
+For file-backed providers, the Surface request server reads the sources and
+resolves imports on each check. It can reuse the last checked declarations
+when the roots, file contents and import targets agree. It checks the client
+and its requested permissions each time.
+
 ## Direct runtime scalar export
 
 A standalone scalar export has three names. `--entry sum_to` selects the Surface function, `emit-core-export` names the Core procedure `surface_export` by default, and `nativeC export` accepts a C symbol such as `vive_sum_to`. A framed procedure keeps its authored name by default. Use `--export-name` to choose a different Core name. For both forms, `emit-core-export --map FILE` records the selected name in `core_entry`. [Export commands](BUILDING.md) · [naming rule](spec/SPEC.md#s-export-001)
+
+With a Core provider, choose an export name outside its public procedures.
+If the provider exports `surface_export`, pass another name with `--export-name`.
+The default name and generated helpers cannot overlap public procedures imported
+into the unit. A saved interface reserves each public name even if Surface
+cannot read its signature. You can still select another procedure.
+
+Fixed-input execution generates `main`. If an imported provider already exports
+`main`, rename that procedure or declare it `private` in the provider.
 
 For the triangle example the default C pointer interface has this shape. [Source declaration](spec/examples/sum.vive)
 

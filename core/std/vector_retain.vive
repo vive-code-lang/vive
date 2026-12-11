@@ -6,10 +6,8 @@ resource VectorRetainVisit<T> cursor:compact<T> left:word
 
 places: word
 
-places item:T
-places vec:Vector<T>
-places scan:VectorRetain<T>
-places visit:VectorRetainVisit<T>
+places item:T vec:Vector<T>
+places scan:VectorRetain<T> visit:VectorRetainVisit<T>
 
 namespace vector
 

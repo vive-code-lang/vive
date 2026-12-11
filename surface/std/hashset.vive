@@ -5,9 +5,9 @@ pub domain Key = word;
 pub domain Value = word;
 pub domain Found = 0..1;
 pub domain Inserted = 0..1;
-pub domain Done = 0..0;
-pub domain Empty = 0..0;
-pub domain Refused = 0..0;
+pub domain Done = 0;
+pub domain Empty = 0;
+pub domain Refused = 0;
 pub resource Set using release;
 
 pub init(reserve:Count)->Result[Set,Refused] = set_init[word];

@@ -52,7 +52,9 @@ private def run (path : System.FilePath) (opts : Options) : IO UInt32 := do
   let project := (← path.isDir) || path.extension == some "toml" || path.extension == some "vpkg"
   let some query := opts.query project | return ← usage
   let input ← if project then loadProject path.toString opts.features else do
-    Coverage.loadFile path opts.library (← opts.metadata.mapM IO.FS.readFile)
+    let entry ← Surface.ModuleGraph.entryPath path
+    let library ← opts.library.mapM (Surface.ModuleGraph.entryPath ·)
+    Coverage.loadFile entry library (← opts.metadata.mapM IO.FS.readFile)
   IO.println (← IO.ofExcept (input.query query)).compress
   return 0
 

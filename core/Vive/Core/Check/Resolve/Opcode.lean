@@ -2,6 +2,7 @@
 import Vive.Source.StorageOps
 import Vive.Std.Primitives
 import Vive.Core.Check.Integer
+import Vive.Core.Check.Resolve.Storage
 import Vive.Core.Check.Resolve.Word
 import Vive.Core.Check.Resolve.Scalar
 import Vive.Core.Check.Resolve.Data
@@ -16,13 +17,13 @@ namespace Vive.Core.Check
     Synthetic loan and synchronization operations have no source verb. -/
 @[inline] def resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List String) : Result Op :=
   match Vive.Source.StorageOp.group? (words.headD "") with
-  | some .word => resolvePrimitiveWord resolveKeyOrWordOp p d words
-  | some .byte => resolveByteOp resolveKeyOrWordOp p d words
-  | some .array => resolveArrayOp resolveKeyOrWordOp p d words
-  | some .reference => resolveReferenceOp resolveKeyOrWordOp p d words
-  | some .buffer => resolveCompactOp resolveKeyOrWordOp p d words
-  | some .slot => resolveKeyOrWordOp p d words
-  | _ => resolveDataOp resolveKeyOrWordOp p d words
+  | some .word => resolvePrimitiveWord d words
+  | some .byte => resolveByteOp d words
+  | some .array => resolveArrayOp p d words
+  | some .reference => resolveReferenceOp p d words
+  | some .buffer => resolveCompactOp p.records d words
+  | some .slot => resolveStorageOp p.records d words
+  | _ => resolveDataOp p d words
 
 def resolveOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   match Vive.Source.StorageOp.group? (words.headD ""), words with

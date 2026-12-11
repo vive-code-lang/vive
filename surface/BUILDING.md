@@ -30,7 +30,7 @@ After `./dev build`, start with `./vive check` on a file or project. The install
 
 Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. A [package call](../core/design/packages.md#build-and-run-an-application) accepts the same flags and reports `result`.
 
-With positional arguments, `run FILE NAME INTEGER...` runs the Core procedure. Read `status` and `result` even when the command exits 0. Omit the name to run Core's `main`.
+`run FILE NAME VALUE...` runs a Core procedure. Pass decimal integers, `hex:0123` for bytes or `span:10,20` for words in argument order. Read `status` and `result` even when the command exits 0. A single result is an integer. Zero or several results form an array. Completed byte edits appear in `mutableBytes` on either exit. See [named results](../core/bench/host-results/README.md#compare-success-refusal-and-fault). Omit the name to run Core's `main`.
 
 For example, the input 21 exceeds the [sum function’s domain](../docs/first-program.md#trace-the-loop). The typed call traps. Here is the same input at the Core boundary.
 
@@ -58,7 +58,7 @@ For a value function, pass decimal integers and `true` or `false`. Type large in
 {"status":"ok","value":"-9223372036854775807"}
 ```
 
-Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-separated decimal words for `Words`. A value function with a scalar result can borrow these inputs. This [word-span function](std/words.vive) returns their sum.
+Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-separated decimal words for `Words`. A value function can borrow these inputs and return a scalar, record or alternative. This [word-span function](std/words.vive) returns their sum.
 
 <!-- vive:run -->
 ```sh
@@ -84,7 +84,7 @@ The same input forms work for framed procedures. This [procedure](../core/spec/e
 
 Standalone file commands also accept one JSON array. The same inputs are `--inputs '["hex:000100000000",0]'`. In a JSON array for a value function, quote integers whose magnitude exceeds 2⁵³ − 1.
 
-If a typed call has the wrong number of inputs, `S_INPUT` lists the parameters in order and shows how many values you supplied. Each record or alternative counts as one input. A malformed byte or word view also reports `S_INPUT` at the selected declaration. These input errors exit 2 before execution.
+If a typed call has the wrong number of inputs, `S_INPUT` lists the parameters in order and shows how many values you supplied. Each record or alternative counts as one input. A value function names the parameter or record field when a scalar has the wrong type. An invalid word or view in a framed call also reports `S_INPUT` at the selected declaration. These errors exit 2 before running a call, emitting Core or building an executable.
 
 ## Read a record or tagged result
 
@@ -115,7 +115,7 @@ To pass a copyable record or alternative as an argument, give `--inputs` the sam
 
 ## Build a fixed-input executable
 
-`run` executes a checked call in Core Reference without creating temporary files. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The inputs become part of the program. Set the output path with `-o` or `--output`. Its parent directory must exist. The compiler stages the build there and replaces the destination only on success. Calling the binary again repeats the same calculation.
+`run` executes a checked call in Core Reference without creating temporary files. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The inputs become part of the program. Set the output path with `-o` or `--output`. Its parent directory must exist. The compiler stages the build there and replaces the destination only on success. Calling the binary again repeats the same calculation. File imports keep their original targets even if the project directory contains spaces.
 
 <!-- vive:run -->
 ```sh
@@ -202,6 +202,12 @@ call forms. Use `./vive signature` in a checkout.
 
 Use `api` for a module's public contract and `signature` for a callable name visible from the caller's file. The latter includes private helpers and imported names. In an indented procedure the query reads headers before lowering the body, so it works while you are writing the caller. Scalar modules report checked types, including inferred signatures. [File query example](README.md#find-how-to-call-a-procedure)
 
+A [mixed module](../core/tests/integration/typed_modules/mixed.vive) can call
+value functions and logical procedures in the same file. Run
+`./vive signature core/tests/integration/typed_modules/mixed.vive` to see
+`round(x)` with its checked `Temp` input and result, and `y = next(x)` with
+its logical `word` places. Imported values use their visible qualifiers.
+
 An optional input has a `default` field with its exact decimal value as a
 string. The positional call example omits optional trailing inputs. Run
 `./vive signature core/std/leb128_read.vive --entry uleb64_prefix` to see
@@ -213,7 +219,26 @@ For a physical module, `api` includes the entry slots and both exit clauses
 of each public procedure and method. Equivalent grouped and individually
 typed slots contribute the same frame to the fingerprint.
 
-Omit `--entry` to see the procedures in `signatures` and any visible
+To inspect a library directly, use the spelling from the import. A
+local `std/search.vive` in the working directory takes precedence.
+With the bundled libraries, these commands select the value function
+over `Words` and the Core procedure over a `span`, respectively.
+
+<!-- vive:run -->
+```sh
+./vive signature std.search --entry lower
+./vive signature std/search.vive --entry lower_bound
+```
+
+`check`, `run` and `export` use the same lookup. For example, the
+bundled `bits_expand_msb8` returns `1` when only the high bit is set.
+
+<!-- vive:run -->
+```sh
+./vive run std/bit_unpack.vive bits_expand_msb8 128
+```
+
+Omit `--entry` from `signature` to see the procedures in `signatures` and any visible
 published input groups, declaration families and fragments in `templates`. You can
 query a library before instantiating anything.
 

@@ -4,6 +4,8 @@ A `vive.toml` manifest tells Vive which sources to check together and which proc
 
 Run the commands below from the repository root with Python 3.11+, the [pinned Core toolchain](../README.md#try-it) and Clang for native builds. Build the package compiler once with `./dev build packageCore`. The [Python wheel](../../python/README.md) also provides the package driver without a Lean installation.
 
+While editing the compiler, use `./dev package` to build `packageCore` before each invocation. Package paths are relative to your working directory. Lake writes to standard error, so you can pipe a query such as `./dev package interface core/tests/integration/packages/wire` directly into a JSON reader.
+
 ## Build and run an application
 
 Create a temporary project with a program and a test. The program parses a decimal string using the `ascii` library. Its test calls the same procedure and checks the result. The [integration test](../tests/integration/packages/native_applications.py) exercises both targets after a source edit.
@@ -86,7 +88,7 @@ guarded_read = "vive_guarded_read"
   package name and version each escape percent signs, `@` and path
   separators. A compiled dependency retains the identities of the
   packages it contains. The importing package cannot reuse one of them.
-- **Standard modules.** `std = { modules = ["ascii"] }` selects modules from the [Core library](../std/README.md). Packages can request different modules. The driver admits their union and imports once, then Core code calls the public names directly.
+- **Standard modules.** `std = { modules = ["ascii"] }` selects modules from the [Core library](../std/README.md). When moving a standalone file into the package, remove `import std/ascii.vive` and keep the call to `ascii_decimal`. The driver combines the selections across packages and admits each module once.
 - **SDK packages.** A dependency such as `adjust = { sdk = true }` resolves `packages/adjust/vive.toml` in the installed toolchain. The package uses the ordinary source, feature and provider selection. The lock records `std` and standalone SDK packages by identity and toolchain revision, so the same wheel can move between virtual environments. Refresh an older lock containing the physical `std` path with `vive lock DIR`. The [installed toolchain example](../../python/smoke.py) creates a small package, moves the SDK, edits the provider and builds the client again.
 - **Features and revisions.** A dependency can specify a Git `revision` and `features`. A `[features.NAME]` table adds sources and can override the default `[providers]` files. `--locked` checks identities, paths, features, provider choices and revisions. Editable sources come from the working tree.
 - **Native authority.** The final host grants foreign, assembly and [ambient arithmetic](#use-the-callers-floating-point-rounding-mode) access in `[native].trust` with origins such as `wire@1/provider.vive`, `asm:wire@1/instructions.vive` and `std@1/ambient_f32.vive`. An archived worker carries the grants required by its reachable providers. Supply external provider objects with `--provider-object FILE`.
@@ -285,12 +287,13 @@ Run the same procedure with a full word and a short buffer, then inspect the pol
 packet=core/tests/integration/packages/mixed
 ./vive package run "$packet" --entry packet.accept --inputs hex:01000000 0
 ./vive package run "$packet" --entry packet.accept --inputs hex:01 0
-./vive package signature "$packet" --entry packet.valid
+./vive signature "$packet" --entry packet.valid
+./vive signature "$packet" --entry packet.accept
 ./vive package calls "$packet" --entry packet.valid
 ./vive package inspect "$packet" --entry packet.valid
 ```
 
-The first call returns `{"status":"ok","result":1}`. The reader found the little-endian word 1 at offset 0. The short buffer returns `{"status":"ok","result":0}` because `valid` handles the short read and returns false. `signature` shows the policy’s source parameters and result. `inspect` shows its checked Core representation. Reference execution needs the reachable checked bodies, including those in dependencies.
+The first call returns `{"status":"ok","result":1}`. The reader found the little-endian word 1 at offset 0. The short buffer returns `{"status":"ok","result":0}` because `valid` handles the short read and returns false. `signature` shows the policy’s source parameters and result. For `packet.accept` it shows the caller’s frame and both exit masks. Omit `--entry` to list public callables. The same queries work on the packed archive without the source files. `inspect` shows its checked Core representation. Reference execution needs the reachable checked bodies, including those in dependencies.
 
 `calls` starts at `packet.valid` and finds `packet.read`. Use the IDs in
 `roots` and each node’s `calls` to look up `nodes[id]`. Its `sourceName`
@@ -306,6 +309,11 @@ Each declaration has one implementation. `pub valid(view input:Bytes, index:Word
 If either implementation can run workers in parallel, put `!{spawn}` after
 the result type in the shared declaration. The [package checker](../Vive/Compiler/Package/Load.lean)
 reads that effect from the worker ABI, even when the body is reused.
+
+Use the short module name or its package-qualified spelling, such as
+`import packets.packet as p`. File and package imports share one set of qualifiers.
+If two imports use the same qualifier for different paths, give them
+distinct aliases and qualify each call with the one you intend.
 
 In a physical file, `import` and `implements` can also be members of a code family. The package loader leaves those rows intact and ignores declarations inside multiline Surface comments.
 
@@ -687,9 +695,10 @@ eight. Both loops expand in declaration order. A literal list such as
 `[Red, Blue]` selects a subset. Use braces to insert part of a name,
 as in `Color::Dark{name}`.
 
-Use `static for i in ..4` to bind the decimal ordinals 0, 1, 2
-and 3. The limit is a nonnegative integer literal. `..0` emits no
-rows. The same source works in `static expand` inside a procedure.
+Use `static for i in ..4` to select 0, 1, 2 and 3, or `1..4` to
+start at 1. The bounds must be nonnegative integer literals after
+substitution. A start at or above the limit emits no rows. The same
+selection works in `static expand` inside a procedure.
 
 To bind several names, give each row one cell per name. A comma
 separates rows, and the opening bracket can end the first line.
@@ -715,6 +724,12 @@ imported `codes` or `static codes` declaration, or a compiled
 package header. It can bind the name or [the name and columns](#attach-attributes-to-named-codes).
 Each row generates ordinary declarations. The incoming arithmetic mode
 resumes after the loop.
+
+Within a generated table or declaration family, a nested loop reads
+its selector before binding new names. If the outer `n` is 3,
+`static for {n} in ..{n}` gives `{n}` the values 0, 1 and 2 in its
+body. Bare `n` still means 3. Members of a named collection keep
+their spelling even when a template parameter has the same name.
 
 To share a projection, write `static codes Name` in a file reachable
 through imports. Declarations can use its rows if the provider has no
@@ -997,7 +1012,7 @@ Without `order by name`, the first row is `Red`. A group such as
 places each name independently. Duplicates are errors in either order.
 You can also write `expand Member slot_{i}` inside a loop that binds
 `i`. All rows supplied by a fragment participate in sorting and lookup.
-Later projections and importers see the same rows. [Imported table example](../tests/integration/source_forms/logical_calls.py)
+Later projections and importers see the same rows. [Imported table example](../tests/integration/source_forms/logical_calls/families.py)
 
 A fragment invoked in a static catalog can take an indented block. The
 catalog substitutes the enclosing loop's names in the block before
@@ -3978,6 +3993,9 @@ Repeat a build with the same cache and inspect its JSON report. For a no-op
 build the driver can validate the output with a file stat and report `cache_hit`.
 For GNU-style options such as `--cflag=@compile.rsp` and `--ldflag=-Wl,@link.rsp`,
 the driver tracks the response files, including nested `@file` arguments.
+When you pass `-include` or `-imacros`, it asks the C preprocessor which
+headers those options read. Editing those headers recompiles the objects.
+Host-specific flags such as `-mtune=native` also apply inside a response file.
 Changing a linker response file, `LIBRARY_PATH` or `LD_RUN_PATH` relinks an
 executable or shared library and reuses its objects.
 Changing `CPATH` or `C_INCLUDE_PATH` recompiles the workers because the same
@@ -3990,9 +4008,15 @@ linking an executable or shared library with custom linker options on Linux
 or macOS, the driver also records the files selected by the linker. For
 example, if `--ldflag=-lfoo` selects `libfoo.a`, replacing that archive
 relinks the product and reuses the Vive objects. Use an explicit path if a
-new library could appear earlier in an unchanged search path. If a linker
-option such as `--verbose` mixes diagnostics into the input trace, Vive
-writes the product and relinks on subsequent builds.
+new library could appear earlier in an unchanged search path.
+
+If the compiler builds a C source during the link, Vive also tracks that
+source and its headers. Some compilers report only the last source when
+several are linked together. An incomplete report or a linker option such
+as `--verbose` that mixes diagnostics into the trace prevents reuse. Vive
+still writes the product and relinks on subsequent builds. For incremental
+links with several C sources, compile them separately and pass each object
+with `--provider-object`.
 
 Each build reads a SQLite snapshot. If another builder commits first, Vive
 checks the revisions it consumed before committing its own edits. A changed
@@ -4030,7 +4054,16 @@ An adapter can pass its own scalar copy to a worker that consumes it on
 success. When the adapter immediately returns on both exits and is that
 worker's sole caller, a speed build can inline the worker. The native
 compiler can then discard writes to the copy on refusal. Edits to the
-caller's own places remain observable. [Example](../tests/integration/source_forms/logical_calls.py)
+caller's own places remain observable. [Example](../tests/integration/source_forms/logical_calls/arguments.py)
+
+For an unchanged package graph, the driver can reuse admission without
+loading each declaration and its imported contracts. It compares the ordered
+package inputs, current source files and aliases, and each package's saved
+revision. If another checkout replaced a dependency in the shared cache,
+Vive checks that dependency before using it again. For a reborrowed worker,
+it remembers which procedures the entire graph calls. An
+[edit that adds a caller](../tests/integration/packages/plan_storage.py)
+can restore the worker's ordinary entry.
 
 An edit can take time even when every procedure appears under `reused`.
 Vive still reads the changed package and compares its resolved inputs.

@@ -16,7 +16,7 @@ def clauses : Grammar.Vocabulary (List String) where
   literal key xs := xs == [key]
   token kind xs := match kind with
     | "TYPED-SLOTS" => (Signature.items xs >>= Signature.fields).isOk
-    | "GROUPED-SLOTS" => (Signature.typedFields none xs).isOk
+    | "GROUPED-SLOTS" => (Signature.grouped xs).isOk
     | "LIVE-NAMES" => (Signature.exit xs).isOk
     | _ => match xs with
       | [w] => vocabulary.token kind w
@@ -50,9 +50,9 @@ theorem slots (raw : List String) : clauses.token "TYPED-SLOTS" raw ↔ ∃ xs, 
   simp only [isOk_iff, Header.bind_iff, Header.items_iff, Header.fields_iff, Slots]
 
 theorem typed (raw : List String) :
-    clauses.token "GROUPED-SLOTS" raw ↔ ∃ fs, Header.TypedEntry none raw fs := by
-  change (Signature.typedFields none raw).isOk ↔ _
-  simp only [isOk_iff,Header.typedFields_iff]
+    clauses.token "GROUPED-SLOTS" raw ↔ ∃ fs, Header.GroupedEntry raw fs := by
+  change (Signature.grouped raw).isOk ↔ _
+  simp only [isOk_iff,Header.grouped_iff]
 
 theorem live (raw : List String) : clauses.token "LIVE-NAMES" raw ↔ ∃ e, Header.ExitClause raw e := by
   change (Signature.exit raw).isOk ↔ _

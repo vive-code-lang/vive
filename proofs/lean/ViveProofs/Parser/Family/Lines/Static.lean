@@ -28,11 +28,11 @@ theorem literal (h : Literal n s xs t) (positive : 0 < n) (input : Stream s) :
   · exact seq rows positive input.advance
 
 theorem counted (h : Counted n s rows t scope) : ∀ vs ∈ rows.toList, Written vs.toList := by
-  obtain ⟨_,_,_,_,_,rfl,_⟩ := h
+  obtain ⟨_,lo,_,_,_,_,_,rfl⟩ := h
   intro vs hv
-  simp only [Frame.Family.indicesTo,Array.toList_map,List.mem_map] at hv
-  obtain ⟨i,_,rfl⟩ := hv
-  simpa [Written] using number i
+  simp only [Frame.Family.rangeRows,Array.toList_ofFn,List.mem_ofFn] at hv
+  obtain ⟨i,rfl⟩ := hv
+  simpa [Written] using number (lo+i.val)
 
 theorem positions (b : Frame.Family.Binders) (written : ∀ vs ∈ rows.toList, Written vs.toList) :
     ∀ vs ∈ (b.family rows).rows.toList, Written vs.toList := by

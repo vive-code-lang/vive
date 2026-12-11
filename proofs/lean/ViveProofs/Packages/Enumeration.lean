@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.EraseDups
 import Std
 import Vive.Core.Result
 
@@ -15,17 +16,7 @@ theorem fromLast {motive : List γ → Prop} (nil : motive [])
     | cons y ys ih => rw [List.reverse_cons]; exact append_singleton _ _ ih
   simpa using reverse xs.reverse
 
-theorem mem_eraseDups [BEq α] [LawfulBEq α] (r : α) (xs : List α) :
-    r ∈ xs.eraseDups ↔ r ∈ xs := by
-  have aux (xs acc : List α) : r ∈ List.eraseDups.loop xs acc ↔ r ∈ xs ∨ r ∈ acc := by
-    induction xs generalizing acc with
-    | nil => simp [List.eraseDups.loop]
-    | cons x xs ih =>
-      cases h : acc.elem x <;> simp only [List.eraseDups.loop, h, ih, List.mem_cons]
-      · simp only [or_assoc, or_left_comm]
-      · have hit : x ∈ acc := by simpa using h
-        by_cases eq : r = x <;> simp [eq, hit]
-  simpa [List.eraseDups] using aux xs []
+export Vive (mem_eraseDups)
 
 theorem mapM_iff {f : α → Result β} {xs : List α} {ys : List β} (ran : xs.mapM f = .ok ys) :
     y ∈ ys ↔ ∃ x ∈ xs, f x = .ok y := by

@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Arrays.Views
 import ViveProofs.CoreSyntax.StorageOp.Guards
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Resolve.Arrays
 
 /-! Resolve a view projection using the parent's element type
     and the destination's access mode and requested element. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Arrays
 open Vive.Core
-open Check (resolveOrdinaryOp)
+open Check (resolveArrayOp)
 open SystemOp (word_iff)
 open Header (bind_iff)
 
@@ -22,7 +22,7 @@ private theorem target_iff (t : Ty) (write : Bool) (next : Option Ty → Result 
   cases t <;> cases write <;> simp [Target,Ty.isExclusiveView,bind,Except.bind,throw,pure,Except.pure]
   all_goals rename_i w t; cases w <;> simp
 
-theorem project_iff : resolveOrdinaryOp p s ("view.project"::a::b::n::labels) = .ok op ↔
+theorem project_iff : resolveArrayOp p s ("view.project"::a::b::n::labels) = .ok op ↔
     Project p.records s a b n labels op := by
   constructor
   · intro h

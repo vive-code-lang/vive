@@ -9,7 +9,7 @@ import Vive.Core.Native.Arguments
 import Vive.Core.Native.Module
 import Vive.Core.Native.ByteTable
 import Vive.Core.Optimize.FixedScalars
-import Vive.Core.Optimize.Workers
+import Vive.Core.Optimize.Workers.Frame
 
 /-! Inputs used to render a specialized C worker. -/
 namespace Vive.Core.Native
@@ -34,8 +34,7 @@ private def operandCounts (p : CheckedProc) : Option (Array Nat) := do
   for ins in p.code do
     let .step op .. := ins | continue
     guard (!op.implicitFrame)
-    counts := op.foldOperands counts (fun ns _ i => ns.modify i (· + 1)) fun ns a =>
-      match a with | .reg i => ns.modify i (· + 1) | .lit _ => ns
+    counts := SlotUse.count op counts
   return counts
 
 structure Emitter extends Optimizer.Workers.Frame, Module where

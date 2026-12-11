@@ -157,7 +157,7 @@ At the left margin, `imports bounds detail/rows` expands to `import bounds.vive`
 
 A file can re-export declaration families, fragments and public namespace procedures with `pub import detail/rows.vive` or `pub imports bounds detail/rows`. Visibility follows public imports after the first direct dependency. Each declaration keeps its original module and permissions. [Namespace lookup](../../surface/spec/SPEC.md#resolve-names-and-bind-foreign-procedures)
 
-Put imports before declarations. The loader recognizes a `PATH` by its `.vive` suffix or a slash and resolves relative paths from the importing file’s directory. A bare file import takes a relative `.vive` path. For a standalone `std/` path with no `..` component, the compiler uses its bundled file if the local path has no file or editor replacement. Start with `./std/` to require a local file. Packages must declare external libraries in `vive.toml`. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A `MODULE` consists of one or more names separated by dots. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Its target can also be the file path of that module. A module that exports only value functions also supplies callable procedures under the qualifier. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
+Put imports before declarations. The loader recognizes a `PATH` by its `.vive` suffix or a slash and resolves relative paths from the importing file’s directory. A bare file import takes a relative `.vive` path. For a standalone `std/` path with no `..` component, the compiler uses its bundled file if the local path has no file or editor replacement. Start with `./std/` to require a local file. Packages must declare external libraries in `vive.toml`. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A `MODULE` consists of one or more names separated by dots. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Its target can also be the file path of that module. For a standalone dotted standard name, lookup checks the project first, then the [bundled value modules](../../surface/std/README.md), then Core. A bundled value module also selects its checked provider. For example, `import std.search as s` supplies `s.lower` and `import std/search.vive` supplies `lower_bound`. A module that exports only value functions also supplies callable procedures under the qualifier. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
 
 The loader’s [file traversal](../Vive/Source/Reachable.lean) includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. [Reachability](../../proofs/lean/ViveProofs/Imports/Closure.lean) · [Work bound](../../proofs/lean/ViveProofs/Imports/Cost.lean)
 
@@ -188,9 +188,14 @@ A logical `nameof(Color, tag)` uses an immutable byte literal and a checked wind
 
 A fixed array dimension uses [constant arithmetic over member values and family sizes](../../surface/spec/SPEC.md#s-frame-003). It resolves to an integer before type checking. The length must be positive. The resulting type and ABI are identical to those of the corresponding literal length.
 
-With a column schema, each tag identifies a dense row. A family annotation such as `event:u8<Event>` resolves each bare member to its word value before emission. A `u16<Event.mask>` column uses that value as a bit position and accepts `0` for the empty mask. An unsigned attribute generates a table of its declared width. A logical `Family.column[row]` read uses the same numeric worker as `Family_column[row]`. A floating attribute generates a word table of directly rounded bits in `u32` for binary32 or `u64` for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. [Attribute schema and example](../../surface/spec/SPEC.md#attach-columns-to-a-code-family) · [Emitted tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
+With a column schema, each tag identifies a dense row. A family annotation such as `event:u8<Event>` resolves each bare member to its word value before emission. A `u16<Event.mask>` column uses that value as a bit position and accepts `0` for the empty mask. An unsigned attribute generates a table of its declared width. The backing numeric worker for `Family.column[row]` or `Family::Member.column` is `Family_column`. A named member keeps its family even if a local place shares the worker’s name. A floating attribute generates a word table of directly rounded bits in `u32` for binary32 or `u64` for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. [Attribute schema and example](../../surface/spec/SPEC.md#attach-columns-to-a-code-family) · [Emitted tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
 
 A `word` is an unsigned 64-bit scalar. The System profile also tracks vacant slots and ownership of modeled allocations. `add`, `sub` and `mul` wrap modulo `2^64`. `lt` and `le` compare unsigned values. `and`, `or` and `xor` operate bitwise. `shl` and `shr` reduce the count modulo 64. `ctz 0` gives 64. Rust hosts represent words with `u64`. A Surface domain that can refuse overflow needs a guard or a proof that the result fits. For division, signed operations and floating point, see [typed storage](#vc-007).
+
+[Built-in integer domains](../../surface/spec/SPEC.md#built-in-value-types)
+in Surface value functions use the same word transport and range checks as
+declared domains. A logical procedure with a fixed-width place uses the
+object layout of that width.
 
 The [word product module](../std/word_product.vive) also supplies `wide_divmod hi lo divisor`. It divides `hi * 2^64 + lo` by an unsigned word. It returns a word quotient and remainder when `hi < divisor` and refuses when the divisor is zero or the quotient exceeds a word.
 
@@ -268,6 +273,8 @@ A program is a finite procedure table. Each procedure declares an entry context,
 
 A Surface value function with [one expression](../../surface/spec/SPEC.md#vc-002)
 lowers to an ordinary return with the same Core exit obligations.
+For a returned conditional, each branch returns directly. Core checks
+both exits. Only the selected branch runs.
 
 #### Reading an entry and its exits
 
@@ -830,7 +837,7 @@ A synchronous C provider may borrow shared or exclusive byte views through a `no
 
 `bytes.read dst view offset layout` reads one unsigned packed element at a byte offset using any `byte-layout` listed in VC-007. The complete element must fit within the view; otherwise the failure edge preserves every slot and byte. Successful reads zero-extend into a word, except that a 64-bit layout fills the word. A six-byte `u48le` or `u48be` field occupies exactly six bytes at its offset. Its decoded word ranges from `0` through `0xffffffffffff`. Alignment is not required, and reading through a mutable view does not modify its bytes. `bytes.load` remains the one-byte form.
 
-A quoted byte literal can also supply the source view for `bytes.len`, `bytes.load`, `bytes.read`, or `bytes.window`. It has the same read-only backing and decoded length as a byte literal passed to a procedure.
+A quoted byte literal can also supply the source view for `bytes.len`, `bytes.load`, `bytes.read`, or `bytes.window`. It has the same read-only backing and decoded length as a byte literal passed to a procedure. In a logical frame, the compiler resolves `.len` and `.stride` on a quoted literal to word constants. The length counts decoded bytes and the stride is 1.
 
 A live immutable byte local obtains its entry value from its byte initializer. In a program supplied through the Core API, the slot must omit a separate loan-origin annotation. The initializer identifies either the literal or the live immutable byte parameter providing the capture. [Initial slot theorem](../Vive/Core/Check/SlotDeclarations.lean)
 
@@ -872,6 +879,12 @@ For linked typed storage sources with named layouts, the declaration query inclu
 In typed storage, an ordinary synchronous `call` can pass a double-quoted argument to a `bytes` parameter. The callee receives an immutable view over exactly the decoded bytes. The view adds no terminator. `""` supplies a view of length zero. Spaces, `#` and angle brackets inside the quotes are data. Unescaped characters use UTF-8. The escapes `\"`, `\\`, `\n`, `\r`, `\t` and `\0` denote a double quote, a backslash, LF, CR, tab and NUL. `\xHH` supplies one byte from two hexadecimal digits and can represent a value outside UTF-8.
 
 For example, `call ascii_prefix text 0 "<window" 1 matched ?` supplies the seven bytes of the pattern without adding a parameter to the enclosing procedure. The callee may pass the view to further synchronous reads. A `mutbytes` formal rejects the literal. The existing backing rules also apply when a callee validates its input locally. A literal cannot stand in for the incoming descriptor of a position rooted in another view. [Checked byte-input example](../bench/byte-inputs/aliases.vive)
+
+For a read-only window, attach `[offset,count]` to the closing quote.
+In `call write_read dst "[é\0"[offset,2] result ?`, the first bracket
+is a data byte. At offset 2 the callee sees the bytes `0xA9, 0`. At
+offset 3 the window exceeds the literal and the call refuses before
+the callee can write to `dst`.
 
 ### Immutable package data
 
@@ -1083,8 +1096,10 @@ argument.
 
 - `(val x y:word, low? high?:word)` passes both inputs by value and
   reserves two results. The mode and type apply to the whole group.
-  The vacancy marker `?` belongs to one name. Groups are separated by
-  whitespace and may end in a comma. `()` is an empty entry.
+  The vacancy marker `?` belongs to one name. Separate groups with
+  whitespace or a comma. In `(n:range<1,99>,out?:word)`, the first
+  comma belongs to the type and the second starts a new group.
+  A trailing comma is optional. `()` is an empty entry.
 - With `in`, each annotation applies to one slot. `in x y:word`
   starts `x` vacant and `y` live. `(x y:word)` starts both live.
   Use `in` for untyped places, frame references and protocol grants.
@@ -1344,9 +1359,11 @@ An ordinary call substitutes its actual types into the callee's requirements. Re
 A typed-storage library can declare a generic procedure signature with `method`. Its first type parameter selects a nominal policy. In that nominal’s defining module, `bind` can associate a complete tuple of concrete type arguments with an ordinary concrete procedure. The procedure is resolved in that module’s lexical scope, so its author may keep it private. Different modules can use the same private procedure name for their own policies.
 
 ```vive
-method compare_by<P,T> in policy:ref<P> left:ref<T> right:ref<T> order?:Ordering ok = order err =
+method compare_by<P,T>(policy:ref<P> left right:ref<T> order?:Ordering) ok = order err =
 bind compare_by<Ascending,word> rank
 ```
+
+Here `left` and `right` share the type `ref<T>`. The `order` slot starts vacant and holds an `Ordering` on success.
 
 A nominal receiver can also supply one implementation for all remaining type arguments. For example, `bind compare_by<Ascending,_> rank_by_value` forwards the element type to `rank_by_value<T>`. The first argument must be a fully specified nominal type. Every following position is `_`, and the implementation declares one parameter for each in order. An exact tuple takes precedence regardless of declaration order. A second receiver binding for the same nominal type is an error.
 
@@ -1438,7 +1455,7 @@ The continuation checker permits ordinary fallthrough for a binary32 import of a
 
 `fp.of_word dst word` converts an unsigned word; `fp.convert dst value` converts between different floating precisions. `fp.add`, `fp.sub`, `fp.mul` and `fp.div` take two floating operands of the destination precision; `fp.fma` takes three and rounds the exact product-plus-addition once. Arithmetic and conversions use round-to-nearest, ties-to-even with gradual underflow. A NaN-producing arithmetic instruction may choose any quiet NaN representation once; subsequent instructions observe its stored bits. No such choice applies to bit transport or sign changes. Division by zero and invalid floating arithmetic produce their IEEE values rather than an ordinary refusal. The reference interpreter uses exact integer intermediates and rounds the final result; it chooses a canonical arithmetic NaN.
 
-Logical `sqrt(x)` and `fma(a, b, c)` use `fp.sqrt` and `fp.fma` under ordinary arithmetic. Under ambient arithmetic they call the corresponding native leaves and require the same authority as ambient addition. [Logical arithmetic rules](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision)
+Logical `sqrt(x)` and `fma(a, b, c)` use `fp.sqrt` and `fp.fma` under ordinary arithmetic. Under ambient arithmetic they call the corresponding native leaves and require the same authority as ambient addition. Inside `static(expr)` they use the exact IEEE reference at compile time, even under an ambient policy. [Logical arithmetic rules](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision)
 
 `fp.sqrt dst src` takes one `f32` or `f64` value and writes a result of the same precision. Positive finite inputs round once to the nearest value, ties to even. Square root preserves both signs of zero and positive infinity. A negative nonzero input or a NaN yields a quiet NaN under the existing arithmetic observation rule. A precision mismatch fails source admission. [Signed-zero fixture](examples/sqrt-zero.vive) · [Mixed-precision rejection](examples/sqrt-mixed.vive)
 
@@ -1653,7 +1670,8 @@ storage-target = GENERIC-NAME | NAME, ".", storage-target
 storage-index = NAME | WORD-LITERAL ;
 storage-window = NAME, "[", storage-index, ",", storage-index, "]" ;
 storage-projection = NAME, ".", NAME, { ".", NAME } ;
-storage-operand = storage-projection | storage-index | storage-window | QUOTED-BYTES | frame-ref | CUT-CAPABILITY ;
+storage-operand = storage-projection | storage-index | storage-window | frame-ref | CUT-CAPABILITY
+                | QUOTED-BYTES, [ "[", storage-index, ",", storage-index, "]" ] ;
 storage-argument = storage-operand | storage-index, "=>", NAME ;
 storage-cut = "-" | storage-argument, { storage-argument } ;
 storage-direct = ( "call" | "call.isolated" | "call.permit[", [ permit, { ",", permit } ], "]" ),
@@ -2206,6 +2224,8 @@ A public declaration tells a caller what to supply and which places it will reco
 
 #### Package contracts
 
+In a mixed package, a physical file can import a local module by its short or package-qualified name. The loader resolves a declared package module before looking for a file. Within one scope, file and package imports that bind different paths to the same qualifier MUST be rejected. [Surface module lookup](../../surface/spec/SPEC.md#s-module-023)
+
 A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
 
 Self-contained numeric package bodies are checked with a rigid numeric binder at definition and reload. `numeric` records the signedness and endpoint constraints that specialization requires. A new body may weaken those requirements. Closed instances still check the nominal type, carrier, interval and Core graph. [Numeric domain requirements](../../surface/design/package-numeric-schemes.md)
@@ -2664,8 +2684,11 @@ have an empty list, so inspect the status. `RunReport.word` returns
 `some w` for exactly one reported word and `none` for an empty list or
 multiple results. Before execution, `runWords` requires a declaration
 with word formals and exactly one initially vacant result that is live on
-success. The scalar CLI checks for one integer result at entry.
-[Reference host API](../Vive/Core/Reference/Host.lean) · [Scalar CLI](../Vive/Core/Reference/WordEntry.lean)
+success. The positional CLI accepts zero or more integer results in
+declaration order. It checks that every vacant formal is live on
+success. On refusal the CLI publishes no results, even if a vacant
+formal is live on both exits.
+[Reference host API](../Vive/Core/Reference/Host.lean) · [Positional CLI](../Vive/Compiler/HostCall/Command.lean)
 
 ##### Borrowed memory
 
@@ -4463,18 +4486,19 @@ that identity. These private names have no fixed spelling in the host ABI.
 #### Reference execution options
 
 From `core/`, run `lake exe vive run FILE` to execute `main`. The
-[driver](../Vive/Compiler/Reference.lean) selects the service or integer
+[driver](../Vive/Compiler/Reference.lean) selects the service or positional
 entry according to the declared capabilities and result. The two paths
 have different options and observation formats.
 
 | Entry | Reference policy | Options |
 | --- | --- | --- |
 | [Service](../Vive/Compiler/Service.lean) | Alternates unfinished siblings, chooses the first external branch and allows 100,000 steps. Reports status, physical rows and any protocol observations. | `--branch-false`, `--allocation-fails`, `--lost-ack` and `--cancel` exercise environment choices. |
-| [Integer](../Vive/Core/Reference/WordEntry.lean) | Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status and a decoded integer result on success. | `--fuel N` sets the instruction budget, `--max-elements N` sets the allocation budget and `--deny-allocation N` refuses allocation attempt `N`, starting at zero. |
+| [Positional](../Vive/Compiler/HostCall/Command.lean) | Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status, decoded integer results on success and any edited byte regions. | `--fuel N` sets the instruction budget, `--max-elements N` sets the allocation budget and `--deny-allocation N` refuses allocation attempt `N`, starting at zero. |
 
-For a named integer entry, pass the procedure name followed by its live
-arguments in declaration order as decimal integers. The driver checks
-their declared domains. Fuel exhaustion reports a tool error. A
+For a positional call, pass the procedure name followed by its live
+arguments in declaration order. Use decimal integers, `hex:0123` for
+a byte view and `span:10,20` for a read-only word span. `hex:` and
+`span:` denote empty views. The driver checks integer domains. Fuel exhaustion reports a tool error. A
 budget-based allocation refusal follows the procedure's ordinary failure
 edge. Native code uses the platform allocator. The reference service
 policy selects one schedule from those allowed by the formal model.
@@ -4507,9 +4531,14 @@ loan checking. [Signature query](../../surface/README.md)
 
 The Core `declarations` command writes the checked interface to standard output and exits 0 on success. Source parse or type rejection exits 65 and reports its diagnostic on standard error. File or import I/O failure exits 1, and invalid command usage exits 2. A failed query yields no interface. [Declaration command](../design/checked-declarations.md)
 
-An integer entry returns `{"status":"ok","result":N}` on success and
-`{"status":"err","result":null}` on ordinary refusal. Read the JSON
-status to distinguish the two. The service entry reports row states
+A positional call with one result returns `{"status":"ok","result":N}`
+on success. With zero or several results, `result` is an array in
+declaration order. Ordinary refusal returns `{"status":"err","result":null}`.
+On either exit `mutableBytes` contains one byte array per editable
+input, in argument order. The field is absent without such inputs.
+[CLI and host examples](../bench/host-results/README.md#compare-success-refusal-and-fault)
+
+Read the JSON status to distinguish success from refusal. The service entry reports row states
 and any resource observations instead. These are CLI reports. For
 transport across a native boundary, use the selected [host ABI](#vc-013).
 

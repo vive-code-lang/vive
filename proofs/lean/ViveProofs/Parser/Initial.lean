@@ -21,9 +21,24 @@ theorem keyword_text (h : keyword s = name) (nonempty : name ≠ "") : (token s)
   simp only [keyword] at h
   split at h <;> simp_all
 
+def Choice (logical : Bool) (child : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
+  ∃ cond u, child 1 (advance s) cond u ∧ (token u).text = "then" ∧
+    ∃ yes v, child 1 (advance u) yes v ∧ (token v).text = "else" ∧
+      ∃ no, child 1 (advance v) no t ∧
+        e = if logical then .call {token s with text := "if word"} #[cond,yes,no]
+            else .matchValue (token s) cond #[({token u with text := "true"},#[],token u,yes),
+                                              ({token v with text := "false"},#[],token v,no)]
+
+theorem choose_lifts {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) :
+    Lifts (Choice logical child) (Choice logical other) lo hi := by
+  rintro s x t ⟨cond,u,a,then_,yes,v,b,else_,no,c,eq⟩
+  exact (((f a).after .advance).seq (((f b).after .advance).seq (f c) And.intro)
+    fun a ⟨b,c⟩ => ⟨cond,u,a,then_,yes,v,b,else_,no,c,eq⟩).lead
+
 def Initial (child : ExprRule) (body : BlockRule) (word : String) (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
   match word with
-  | "." | ".." | "if" | "[" => False
+  | "." | ".." | "[" => False
+  | "if" => Choice false child s e t
   | "!" | "-" | "~" => ∃ a, child 12 (advance s) a t ∧ e = .unary (token s) a
   | "match" => MatchValue child s e t
   | "await" => ∃ a, child 12 (advance s) a t ∧ e = .awaitTask (token s) a
@@ -46,7 +61,7 @@ theorem initial_iff (value : s.logicalFrame = false) :
   all_goals try exact matchValue_iff
   all_goals try solve
     | rw [primary]
-      simp [reads_bind, reads_discard, ReadExpr, and_assoc, exists_and_left, eq_comm] <;> simp [and_comm, and_assoc, and_left_comm]
+      simp [Choice, reads_bind, reads_discard, ReadExpr, and_assoc, exists_and_left, eq_comm] <;> simp [and_comm, and_assoc, and_left_comm]
   by_cases decimal : (token s).isDecimal = true
   · rw [primary] <;> try assumption
     simp [decimal,reads_bind,reads_discard,eq_comm,and_comm]
@@ -84,6 +99,7 @@ theorem Substitution.initial (f : Substitution child other body body' lo hi) (wo
   all_goals try solve
     | obtain ⟨a, child, eq⟩ := h
       exact (f.operand child).lead.map fun v => ⟨a, v, eq⟩
+  · exact choose_lifts f.full h
   · exact Lifts.matchValue f.full h
   · obtain ⟨name, b, read, eq⟩ := h
     exact ((f.block read).before .advance).lead.map fun v => ⟨name,b,v,eq⟩

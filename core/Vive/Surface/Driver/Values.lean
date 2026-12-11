@@ -35,7 +35,7 @@ private partial def appendInput (types : TypeEnv) (fn : CheckedFunction) (name :
     for field in arm.fields, v in payload do
       result ← appendInput types fn s!"{name}.{tag}[{field.name}]" field.type v result
     return result ++ Array.replicate (types.width ty - (arm.width + 1)) "0"
-  let word ← (bindWord types fn.path site ty value).mapError (· ++ s!" ({name})")
+  let word ← bindWord types fn.path site name ty value
   return inputs.push (toString word)
 
 def bindInputs (types : TypeEnv) (fn : CheckedFunction) (args : Array Json) : Except String (List String) := do

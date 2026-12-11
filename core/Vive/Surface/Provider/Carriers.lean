@@ -67,7 +67,7 @@ def resourceTypes (c : Catalog) (env : TypeEnv) (decls : Sites)
         continue
     -- A Source-only resource need not be exported by the provider.
     let physicalName := (name.splitOn ".").getLastD name
-    if c.nominals.contains physicalName || c.nominalErrors.contains physicalName then
+    if c.nominals.contains physicalName then
       let (path,site) := (decls[name]?.map fun (p,d) => (p,d.name)).getD (root.1,root.2.name)
       owners := owners.insert name (← located path site (ownerType c (.named physicalName [])))
   return owners

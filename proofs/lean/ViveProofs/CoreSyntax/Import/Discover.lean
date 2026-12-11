@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Import.Group
     authored file import, in order, on its original source row.
     A pre-parsed module supplies its own ordered declarations. -/
 namespace ViveProofs.CoreSyntax.Import
-open Vive.Source (fileImports FileImport Module Declaration fileGroupDirective fileGroup? codeGroup codeEnd)
+open Vive.Source (fileImports FileImport Module Declaration fileGroupDirective fileGroup? Catalog catalogAt?)
 open Vive.Source.Comments (hidden)
 open Vive.Source.Rows (all Cursor Row)
 open File (Authored Document Trace)
@@ -119,45 +119,51 @@ theorem batch_iff (src : Authored text r) : pick text r = some deps ↔ Batch te
     have no (d) : ¬Written text r d := fun h => disjoint src h ok
     simp [←group,hit,no]
 
-/-- Code-family members may be unindented. Exclude every row through
-    the matched terminator, except when the opening lies in a comment. -/
-def outside (text : String) : Bool → List Row → List Row
+/-- An explicit end is consumed. A dedent can carry another declaration,
+    including an import on the very next row. -/
+def outside (text : String) : Option Catalog → List Row → List Row
   | _, [] => []
-  | true, r::rs => outside text (!codeEnd r.slice) rs
-  | false, r::rs => r :: outside text (codeGroup r.slice && !(hidden text).contains r.number) rs
+  | codes, r::rs =>
+    if (hidden text).contains r.number then outside text codes rs
+    else match Catalog.position codes r.slice with
+      | .member => outside text codes rs
+      | .terminator => outside text none rs
+      | .outside => r :: outside text (catalogAt? r.slice) rs
 
-theorem outside_sublist (text : String) (rows : List Row) (codes : Bool) :
+theorem outside_sublist (text : String) (rows : List Row) (codes : Option Catalog) :
     (outside text codes rows).Sublist rows := by
   induction rows generalizing codes with
   | nil => simp [outside]
   | cons r rs ih =>
-    cases codes with
-    | true => exact (ih _).cons _
-    | false => exact (ih _).cons₂ _
+    rw [outside]
+    split
+    · exact (ih _).cons _
+    · cases Catalog.position codes r.slice with
+      | member | terminator => exact (ih _).cons _
+      | outside => exact (ih _).cons₂ _
 
-private theorem scan (text : String) (rows : List Row) (codes : Bool) (out : Array FileImport) :
+private theorem scan (text : String) (rows : List Row) (codes : Option Catalog) (out : Array FileImport) :
     (rows.foldl (Vive.Source.Rows.visibleStep (hidden text) FileImport.append) (codes,out)).2.toList =
       out.toList ++ ((outside text codes rows).filterMap (pick text)).flatten := by
   induction rows generalizing codes out with
   | nil => simp [outside]
   | cons r rs ih =>
-    rw [List.foldl_cons,Vive.Source.Rows.visibleStep]
-    cases codes with
-    | true => exact ih _ _
-    | false =>
-      simp only [Bool.false_eq_true,↓reduceIte,Vive.Source.codeRegion,outside,List.filterMap_cons,pick]
-      by_cases masked : (hidden text).contains r.number
-      · simp [masked,ih]
-      · simp only [Bool.false_or,masked,↓reduceIte,FileImport.append]
-        cases FileImport.batch? r <;> simp [ih,Array.toList_append]
+    rw [List.foldl_cons,Vive.Source.Rows.visibleStep,outside]
+    by_cases masked : (hidden text).contains r.number
+    · simp [masked,ih]
+    simp only [masked,↓reduceIte]
+    cases Catalog.position codes r.slice with
+    | member | terminator => exact ih _ _
+    | outside =>
+      cases h : FileImport.batch? r <;> simp [List.filterMap_cons,pick,FileImport.append,masked,h,ih]
 
-def active (text : String) := outside text false (all text).toList
+def active (text : String) := outside text none (all text).toList
 
 theorem filtered (text : String) :
     (fileImports text none).toList = ((active text).filterMap (pick text)).flatten := by
   obtain ⟨_,doc⟩ := File.all_iff.mp (rfl : (all text).toList = _)
   rw [fileImports,Vive.Source.Rows.foldVisible,doc.trace.foldl_eq]
-  exact scan text _ false #[]
+  exact scan text _ none #[]
 
 private theorem authored (mem : r ∈ active text) : Authored text r := by
   obtain ⟨_,doc⟩ := File.all_iff.mp (rfl : (all text).toList = _)
@@ -197,7 +203,7 @@ theorem ordered_batches (g : Select (Batch text) (active text) batches) : batche
     intro i j hi hj lt
     rw [doc.trace.index (List.getElem?_eq_getElem hi),doc.trace.index (List.getElem?_eq_getElem hj)]
     omega
-  have source := List.Pairwise.sublist (outside_sublist text (all text).toList false) full
+  have source := List.Pairwise.sublist (outside_sublist text (all text).toList none) full
   rw [←si,List.pairwise_filterMap]
   refine source.imp_of_mem ?_
   intro r t hr ht lt ds hd es he d md e me

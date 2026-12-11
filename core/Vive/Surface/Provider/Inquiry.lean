@@ -38,7 +38,7 @@ private def selectSchemas (input : Json) (roots : Array String) : Except String 
   let selected ← Host.schemas c roots
   return .arr (c.nominalOrder.filterMap fun n => do
     guard (selected.contains n)
-    let nom ← c.nominals[n]?
+    let nom ← (c.findNominal n).toOption
     return obj [("name",toJson n),("hostView",.bool true),
       ("fields",.arr (nom.fields.toArray.map fun f => obj [("name",toJson f.name),("type",typeJson f.ty)]))])
 

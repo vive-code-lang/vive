@@ -1,5 +1,6 @@
 import Vive.Core.ConservedFacts
 import Vive.Core.RangeBounds
+import Vive.Core.Range.Search
 
 namespace Vive.Core.Conserved
 
@@ -84,18 +85,21 @@ private def copy : Instr → Option (Nat × Nat)
 private def store : Instr → Option (Nat × Nat)
   | .step (.store s (.reg i) _) .. => some (s,i) | _ => none
 
-private def increments (code : List Instr) (i : Nat) := code.any fun ins => match ins with
+private def increments (code : Array Instr) (i : Nat) := code.any fun ins => match ins with
   | .step (.bin fn d a b) .. => match Source.bin fn a b with
     | .increment j => d == i && i == j
     | _ => false
   | _ => false
 
-private def candidates (proc : CheckedProc) (code : List Instr) : List Config := Id.run do
+private def candidates (proc : CheckedProc) : List {c : Config // c.slots.Nodup} := Id.run do
+  let code := proc.code
+  let stores := Range.Search.pairs code store
+  if stores.isEmpty then return []
   let mut found := []
-  let copies := (code.filterMap copy).eraseDups
-  let tests := (code.filterMap Range.indexLimit?).eraseDups
+  let copies := Range.Search.pairs code copy
+  let tests := Range.Search.pairs code Range.indexLimit?
   let live := fun i ty => (proc.decl.args[i]?).any fun s => s.live && s.ty == ty
-  for (storage,out) in (code.filterMap store).eraseDups do
+  for (storage,out) in stores do
     if !live storage .owner || !increments code out then continue
     for (dst,first) in copies do
       if dst != out || !live first .word then continue
@@ -104,9 +108,9 @@ private def candidates (proc : CheckedProc) (code : List Instr) : List Config :=
         for (right,stop) in tests do
           if !copies.contains (right,middle) || !live stop .word || !increments code right then continue
           let cfg := Config.mk storage first middle stop left right out
-          if cfg.slots.Nodup then
-            found := cfg :: found
-            if found.length == 8 then return found
+          if distinct : cfg.slots.Nodup then
+            found := ⟨cfg,distinct⟩ :: found
+            if found.length == Range.Search.limit then return found
   return found
 
 /-- Under middle ≤ stop, testing stop against a storage also covers its
@@ -118,16 +122,13 @@ def Config.fullGuards (p : Config) (guards : List (Nat × Nat)) :=
     entry test can license only the stores justified by the checked CFG. -/
 def select (proc : CheckedProc) (ranges : Range.Plan proc) : Option (Plan proc) := do
   guard (Range.outlinesFallback ranges.guards)
-  let code := proc.code.toList
-  (candidates proc code).findSome? fun cfg => do
-    if distinct : cfg.slots.Nodup then
-      match closed : cfg.solve proc with
-      | some table =>
-        let p : Plan proc := ⟨cfg,distinct,table,closed⟩
-        guard <| code.zipIdx.any fun (ins,pc) =>
-          (store ins).any fun (s,i) => p.admits pc s (.reg i)
-        return p
-      | none => none
-    else none
+  (candidates proc).findSome? fun ⟨cfg,distinct⟩ => do
+    match closed : cfg.solve proc with
+    | some table =>
+      let p : Plan proc := ⟨cfg,distinct,table,closed⟩
+      guard <| Range.Search.anySite proc.code fun pc ins =>
+        (store ins).any fun (s,i) => p.admits pc s (.reg i)
+      return p
+    | none => none
 
 end Vive.Core.Conserved

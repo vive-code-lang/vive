@@ -39,10 +39,14 @@ def sibling_files(work):
     pkg = package(work, "siblings", "import channel.vive\nimport next-row.vive\n" + body)
     # Code names and instruction labels can spell directives at the left margin.
     (pkg / "channel.vive").write_text("""codes Width = echo
+codes Aliased =
+  import Missing as Name
 codes Plain
 codes Width
 imports Next echo
 pub signature Phantom
+family Example
+  expand Missing
 end
 pub signature Input x:word
 static codes Copy =
@@ -819,6 +823,14 @@ fn close(take c:Count)
 """)
     invoke(app, error="Pass 'move c'")
 
+    # A bare type parameter offers a method on every receiver, even when
+    # another provider uses a closed type.
+    generic = "namespace fallback for T\nfn step<T>(c:T) -> :word = 31\nnamespace\n"
+    probe = package(work, "fallback", generic + "fn stage(x:word) -> n:word = x.step()?\n", "counted")
+    assert invoke(probe, *args)["result"] == 31
+    (probe / "lib.vive").write_text(generic + source)
+    invoke(probe, error="ambiguous method 'step'")
+
 
 def qualified_receivers(work):
     service = package(work, "measures", """type Count = word
@@ -913,6 +925,24 @@ pub inside(x:o.Digit)->Bool { return o.less(2,x) && o.below(x,7); }
     run = ("run", "--entry", "range.inside", "--inputs")
     assert invoke(pkg, *run, "4")["result"] == 1
     assert invoke(pkg, *run, "2")["result"] == 0
+
+
+def physical_import_qualifiers(work):
+    """Qualified package paths resolve locally and two targets cannot share an alias."""
+    pkg = package(work, "ports", "fn value(): word = 7\n")
+    with (pkg / "vive.toml").open("a") as manifest:
+        manifest.write('[[module]]\nname="low"\ncore=["lib.vive"]\n'
+                       '[[module]]\nname="high"\ncore=["high.vive"]\n'
+                       '[[module]]\nname="reader"\ncore=["reader.vive"]\n')
+    (pkg / "high.vive").write_text("fn value(): word = 42\n")
+    caller = pkg / "reader.vive"
+    body = "fn get(): word = p.value()?\n"
+    caller.write_text("import ports.low as p\n" + body)
+    assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 7
+    (pkg / "disk.vive").write_text("module disk; pub fn value(): word { return 17; }")
+    for target in ("low", "disk.vive"):
+        caller.write_text(f"import {target} as p\nimport high as p\n" + body)
+        invoke(pkg, error="ambiguous import qualifier 'p'")
 
 
 def logical_ambiguity(work):
@@ -1034,6 +1064,7 @@ if __name__ == "__main__":
         (typed_empty, child_fields, opened_types, type_namespaces, opened_families),
         (opened_calls, explicit_selections, packed_diamond, receiver_calls, receiver_namespaces,
          qualified_receivers, projected_inputs, conversion_input),
-        (scope, shared_numeric_predicate, logical_ambiguity, policy_diamond, open_receiver, private_fault, export_promises),
+        (scope, shared_numeric_predicate, physical_import_qualifiers, logical_ambiguity,
+         policy_diamond, open_receiver, private_fault, export_promises),
     )
     print("Scoped aliases, missing calls and specialized policy edits passed.")

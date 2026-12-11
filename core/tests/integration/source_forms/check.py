@@ -69,7 +69,7 @@ def main():
             actual = subprocess.check_output([VIVE, "run", path, "area", str(packed)], text=True)
             assert json.loads(actual) == expected, actual
         reject(path, "places ? x:word\nfn f(take x) -> x\n  return\n", "expected a place name")
-        reject(path, "places: word\nfn f()\n  let a b = =\n  return\n", "expected ;, found =")
+        reject(path, "places: word\nfn f()\n  let a b = =\n  return\n", "expected an identifier, found '='")
         reject(path, DIMS.replace("locals w h:word", "locals w\n  locals h:word"), "explicitly typed physical caller place")
         reject(path, DIMS.replace("w?", "w??"), "invalid name 'w?'")
         reject(path, DIMS.replace("ok = w h", "ok = packed w h"), "duplicate exit slot")
@@ -93,6 +93,8 @@ end
         lookup = method_api(path, "(key item?:T) ok = item err =")
         assert lookup == method_api(path, " in key:T item?:T ok = item err =")
         assert lookup["fingerprint"] != method_api(path, "(key item?:T) ok = item err = item")["fingerprint"]
+        bounded = method_api(path, " in key:range<1,99> item?:T ok = item err =")
+        assert bounded == method_api(path, "(key:range<1,99>,item?:T) ok = item err =")
         path.write_text(REPEATED_INPUT)
         actual = subprocess.check_output([VIVE, "run", path, "keep", "42"], text=True)
         assert json.loads(actual) == {"status": "ok", "result": 42}, actual

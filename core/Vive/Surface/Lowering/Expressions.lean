@@ -155,7 +155,7 @@ mutual
       return {operand := v.name, kind := v.kind, tail := v.tail, upper := min range.upper (if v.kind == .boolean then 1 else v.upper), lower := range.lower}
     | .matchValue keyword scrutinee arms =>
       let some resultTy := ty | problem keyword.toSite "S_TYPE" "missing checked match result"
-      Aggregate.matchValue value guardMatchResult keyword scrutinee arms resultTy
+      Aggregate.matchValue value guardMatchResult (condition · · ·) keyword scrutinee arms resultTy
     | .unary op a =>
       if op.text == "~" then
         let bits ← loweredArithmetic {op with text := "^"} ty (← value a) (constant limit)

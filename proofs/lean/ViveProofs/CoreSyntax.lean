@@ -268,11 +268,11 @@ width change in `fp.convert`, and all three inputs to `fp.fma`.
 meaning and valid register names.
 
 `StorageOp.Storage.resolve_iff`, `WordOp.resolve_iff` and
-`Key.resolve_iff` specify the three delegated readers for every
+`Key.resolve_iff` specify three independent readers for every
 input list. Each select records its condition and both alternatives.
 Borrowed comparison requires the order property, and owned comparison
-requires the key property. `Key.checked_iff` places these results in
-the production dispatcher for all delegated names. `Key.syntax_iff`
+requires the key property. `Deferred.checked_iff` places these results in
+the production dispatcher for all delegated names. `Deferred.syntax_iff`
 adds a complete C0 derivation under valid register and field names.
 
 `StorageOp.Buffer.resolve_iff` characterizes the 16 direct buffer

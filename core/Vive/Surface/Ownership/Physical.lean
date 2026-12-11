@@ -134,10 +134,9 @@ private def materialized? (p : Provider.CallPlan) (formal : Provider.Formal) (in
     Project the other fields in order, then identify the temporary words
     that must be released after the caller copies the payload. -/
 def providerArms (env : TypeEnv) (ty : Ty) (p : Provider.CallPlan)
-    (homes : Array String) (yes no : String) : Array Arm := Id.run do
+    (homes : Array String) (yes no : String) : Arm × Arm :=
   let alternatives := env.alternatives ty
-  let mut arms := #[]
-  for (success,tag,label) in [(true,"Ok",yes),(false,"Err",no)] do
+  let project (success : Bool) (tag label : String) : Arm := Id.run do
     let ordinal := (alternatives.findIdx? (·.1 == tag)).get!
     let edge := p.edge success
     let projected := edge.outputs.map fun i => homes[i]!
@@ -153,7 +152,7 @@ def providerArms (env : TypeEnv) (ty : Ty) (p : Provider.CallPlan)
       offset := next
     let release := p.formals.zipIdx.filterMap fun (f,i) =>
       if materialized? p f i success then some homes[i]! else none
-    arms := arms.push {tag,ordinal,label,fields,release}
-  return arms
+    return {tag,ordinal,label,fields,release}
+  (project true "Ok" yes,project false "Err" no)
 
 end Vive.Surface.Ownership.Physical
