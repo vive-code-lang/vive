@@ -25,13 +25,14 @@ def _package(*args):
             dict(os.environ, VIVE_PACKAGE_CORE=str(compiler)))
 
 
-def _run(command, env=None) -> str:
+def _run(command, env=None, *, cwd=None, stdout=None, check=True):
     # The CLI execs the compiler directly. Load build dependencies only
     # when a Python caller requests a build or export.
     import subprocess
 
     try:
-        return subprocess.run(command, env=env, check=True, capture_output=True, text=True).stdout
+        return subprocess.run(command, env=env, cwd=cwd, check=check, text=True,
+                              stdout=stdout or subprocess.PIPE, stderr=subprocess.PIPE).stdout
     except subprocess.CalledProcessError as error:
         if error.stderr:
             error.add_note(error.stderr.rstrip("\n"))
@@ -80,24 +81,26 @@ def build_extension(project: str | Path, output: str | Path, *, prefix: str = "P
                     cflags: Sequence[str] = (), ldflags: Sequence[str] = ()) -> Path:
     """Link a Surface module for the current CPython. Give output its importable filename."""
     import sysconfig
-    import tempfile
+    from .tools.native_build_inputs import locked
+    from .tools.native_objects import build_client
 
     output = Path(output)
-    output.parent.mkdir(parents=True, exist_ok=True)
     cc = cc or os.environ.get("CC", "clang")
     flags = ["-fvisibility=hidden", "-I" + sysconfig.get_path("include"), *cflags]
     darwin = ["-undefined", "dynamic_lookup"] if sys.platform == "darwin" else []
-    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
-        work = Path(tmp)
-        library = work / "workers.a"
+    work = output.parent / ".vive" / output.name
+    library = work / "workers.a"
+
+    def link(module):
+        return [cc, "-std=c11", "-O3", "-shared", "-fPIC", *flags, *darwin,
+                "-I", work, "-I", runtime, "-I", _ROOT, "-DVIVE_PY_PREFIX=" + prefix,
+                "-x", "c", _ROOT / "packages/cpython/module.h", "-x", "none", library,
+                *ldflags, "-pthread", "-lm", "-o", module]
+
+    with locked(output):
         build(project, library, kind="static", header=work / "package.h",
               cc=cc, cflags=flags, cache=cache)
-        module = work / "extension.so"
-        _run([cc, "-std=c11", "-O3", "-shared", "-fPIC", *flags, *darwin,
-              "-I", work, "-I", runtime, "-I", _ROOT, "-DVIVE_PY_PREFIX=" + prefix,
-              "-x", "c", _ROOT / "packages/cpython/module.h", "-x", "none", library,
-              *ldflags, "-pthread", "-lm", "-o", module])
-        module.replace(output)
+        build_client(output, link, cwd=Path.cwd(), run=_run, strict_trace=False)
     return output
 
 

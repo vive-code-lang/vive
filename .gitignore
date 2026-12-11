@@ -29,4 +29,5 @@ proofs/lean/.lake/
 
 # Local Core package products and distribution archives.
 .vive-build/
+.vive/
 *.vpkg

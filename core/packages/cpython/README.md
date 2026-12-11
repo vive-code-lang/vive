@@ -47,6 +47,14 @@ package build cache. Use `cache=` to choose its location and `cc=`,
 that imports the result. The result needs neither a C++ compiler nor Vive
 at import time.
 
+Repeat the build with the same output path to skip compiling the Python
+adapter and linking the extension when their inputs are unchanged.
+Vive keeps the archive, generated header and link dependencies in
+`.vive/` beside the extension. You can delete that directory between
+builds or leave it behind when shipping the module. If the tools report
+an incomplete list of inputs, Vive relinks on every build. This can happen
+if you pass extra C sources or verbose linker flags in `ldflags`.
+
 The [extension example](../../../python/examples/cpython/extension.vive)
 defines the module, a callable box and a label in Surface.
 The [manifest](../../../python/examples/cpython/vive.toml) exports their
