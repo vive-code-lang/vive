@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ByteRanges
+import Vive.Core.ByteRanges.Overlap
 
 /-! The clang shortcut in vv_byte_ranges_overlap. The low-bit tests
     mean the two bases are multiples of the same power-of-two extent.
