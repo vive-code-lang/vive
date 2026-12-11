@@ -6,11 +6,12 @@ import ViveProofs.Optimization.BitDemand.Shifts
 namespace ViveProofs.Optimization.BitDemand
 open Vive.Core
 
-open SSA.WordFacts (Known)
+open SSA.WordFacts (Known Matches)
+open IR (Bin)
 open Vive.Core.BitDemand (operands)
 variable {u v a b x y m : UInt64}
 
-def Both (known : Known) (a b : UInt64) := KnownAt known a ∧ KnownAt known b
+def Both (known : Known) (a b : UInt64) := Matches known a ∧ Matches known b
 
 private theorem treat (hit : bit m i) (free : ¬bit v i) : bit (m &&& ~~~v) i := by
   simp [hit,inside hit,free]
@@ -21,9 +22,9 @@ private theorem andMask (ka : Both left a x) (kb : Both right b y)
   apply agrees
   intro i hit
   by_cases l : bit left.zeros i
-  · simp [ka.1.missing l,ka.2.missing l]
+  · simp [ka.1.bits.clear _ l,ka.2.bits.clear _ l]
   by_cases r : bit right.zeros i
-  · simp [kb.1.missing r,kb.2.missing r]
+  · simp [kb.1.bits.clear _ r,kb.2.bits.clear _ r]
   simp [lhs.at (treat hit r),rhs.at (treat hit l)]
 
 private theorem orMask (ka : Both left a x) (kb : Both right b y)
@@ -32,9 +33,9 @@ private theorem orMask (ka : Both left a x) (kb : Both right b y)
   apply agrees
   intro i hit
   by_cases l : bit left.ones i
-  · simp [ka.1.present l,ka.2.present l]
+  · simp [ka.1.bits.set _ l,ka.2.bits.set _ l]
   by_cases r : bit right.ones i
-  · simp [kb.1.present r,kb.2.present r]
+  · simp [kb.1.bits.set _ r,kb.2.bits.set _ r]
   simp [lhs.at (treat hit r),rhs.at (treat hit l)]
 
 private theorem xorMask (lhs : Agrees m a x) (rhs : Agrees m b y) : Agrees m (a ^^^ b) (x ^^^ y) := by

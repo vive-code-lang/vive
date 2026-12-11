@@ -13,6 +13,9 @@ structure ValueEntry where
   params : Array (String × Ty)
   result : Ty
 
+def ValueEntry.ofFunction (fn : CheckedFunction) : ValueEntry :=
+  ⟨fn.path,fn.decl.name,fn.params,fn.result⟩
+
 /-- Value exports transport scalars as words. Borrowed arguments keep their
     source names for diagnostics and use the ordinary Core view reader. -/
 inductive InputLane where
@@ -88,5 +91,10 @@ def ValueEntry.observe (fn : ValueEntry) (types : TypeEnv) (out : Compiler.HostC
   else pure (json [("status","trap")])
   if out.regions.isEmpty then return result
   return result.setObjVal! "mutableBytes" (toJson out.regions)
+
+def ValueEntry.run (fn : ValueEntry) (types : TypeEnv) (p : Core.Checked) (symbol : String)
+    (inputs : List InputLane) : Except String Json := do
+  let abi ← inputResult fn.path fn.name.toSite (Compiler.HostCall.prepareWith p symbol inputs InputLane.prepare)
+  fn.observe types (← abi.observeReference p symbol)
 
 end Vive.Surface.Driver

@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallBounds.Plan
 import Vive.Core.Optimize.EffectPlan
-import Vive.Core.Optimize.ReturnBounds
+import Vive.Core.Optimize.ReturnBounds.Certificate
 import Vive.Core.Optimize.Elision.Certificate
 import Vive.Core.Optimize.FixedGroups.Preflight
-import Vive.Core.Optimize.Loops.Incoming
+import Vive.Core.Optimize.Loops.Incoming.Certificate
 import Vive.Core.StoredWordPlan
 import Vive.Core.WindowBounds
 
@@ -58,7 +58,7 @@ structure Simple (p : CheckedProc) (graph : Checked) (inputs : InputPlan) where
 structure Incoming (graph : Checked) (inputs : InputPlan) where
   root : String
   rows : Loops.ExtentIndex
-  checked : ∃ claims, rows = Loops.validateExtents graph root inputs claims
+  checked : ∃ bounds, Loops.Incoming.closed graph root inputs rows bounds
 
 structure Evidence (w : CallBounds.Worker) where
   graph : Checked

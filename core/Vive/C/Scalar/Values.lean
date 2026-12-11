@@ -14,8 +14,7 @@ at division, shift, or arithmetic records undefined behavior.
 -/
 
 namespace Vive.C.Scalar
-
-attribute [local csimp] Core.shiftPowers_eq
+open Core.IntegerBounds (pow2)
 
 namespace CType
 
@@ -80,7 +79,7 @@ def shift (left : Bool) (x y : Number) : Option Number :=
   let t := x.ty.promote
   if 0 ≤ y.val ∧ y.val < t.bits then
     if left then
-      if t.signed ∧ x.val < 0 then none else arithmetic t (x.val * CType.pow2 y.val.toNat)
+      if t.signed ∧ x.val < 0 then none else arithmetic t (x.val * pow2 y.val.toNat)
     else some ⟨t,x.val >>> y.val.toNat⟩
   else none
 

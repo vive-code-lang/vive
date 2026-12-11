@@ -1,11 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.BitDemand.Plan
-import Vive.Core.SSA.WordFacts.Definitions
+import Vive.Core.SSA.WordFacts.Domain
 
 /-! Operand demands and byte windows. The SSA planner and the
     independent audit use the same operand rules. -/
 namespace Vive.Core.BitDemand
 open SSA.WordFacts
+open IR (Bin)
 
 abbrev Mask := UInt64
 

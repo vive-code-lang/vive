@@ -51,8 +51,8 @@ theorem eligible (mem : w ∈ work) (src : Placed s w) (ok : Compatible s work)
     exact ⟨ty,proposal ok known (fun _ => eligible_view mem src body b missing access used),used⟩
   · intro header
     refine ⟨(params header).1,?_⟩
-    intro i bound
-    obtain ⟨ty,known,allowed⟩ := (params header).2 i bound
+    intro i bound inside mode
+    obtain ⟨ty,known,allowed⟩ := (params header).2 i bound inside mode
     exact ⟨ty,proposal ok known (fun _ => .inl allowed),allowed⟩
 
 end ViveProofs.Inference.Bodies.Checking

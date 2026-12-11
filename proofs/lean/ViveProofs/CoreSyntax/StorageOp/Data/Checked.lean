@@ -13,7 +13,7 @@ open SystemOp (typed_iff word_iff)
 
 theorem checked_iff (h : Active dataOps key) :
     resolveOp p s (key::args) = .ok op ↔ Meaning p.records s (key::args) op := by
-  inline_cases Meaning via Meaning.match_1 with h on key
+  inline_cases h on key
   all_goals try simp only [←dup_iff (p := p),←drop_iff (p := p),←product_iff (p := p),←variant_iff (p := p),
     ←SystemOp.resolve_iff (p := p),SystemOp.reader]
   all_goals try rfl
@@ -23,6 +23,6 @@ theorem checked_iff (h : Active dataOps key) :
   all_goals simp [Role.valid,hostSlice_iff]
 
 theorem tagged (h : Meaning rs s ws op) : Tagged dataOps ws := by
-  prove_tagged Meaning via Meaning.match_1 with h on ws
+  prove_tagged Meaning with h on ws
 
 end ViveProofs.CoreSyntax.StorageOp.Data

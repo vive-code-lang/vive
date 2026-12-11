@@ -25,8 +25,8 @@ def main():
     core, out = args.core.resolve(), args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     bins = core / ".lake/build/bin"
-    env = {**os.environ, "LEAN_PATH": str(core / ".lake/build/lib/lean")}
-    (out / "proof.log").write_text(run(args.lean, HERE / "Unwind.lean", env=env))
+    proof = run("lake", "-d", core, "env", args.lean, HERE / "Unwind.lean")
+    (out / "proof.log").write_text(proof)
 
     src = HERE / "unwind.vive"
     c = run(bins / "nativeC", "export", src, "unwind_choice", "vive_unwind_choice",

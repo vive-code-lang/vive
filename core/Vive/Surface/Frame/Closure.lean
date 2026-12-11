@@ -72,7 +72,7 @@ def emitCallerReturn (t : Site) (results : List Source.Formal) : Compile Unit :=
   for n in exits.clearSuccess do emit t ["clear",n]
   emit t ["return","ok"]
 
-def read (run : Option String → Compile Forward) : Compile Unit := do
+def read (run : Option String → Compile Forward) : Compile Token := do
   let b ← syntaxP binding
   let t := b.key
   let parent ← get
@@ -141,9 +141,10 @@ def read (run : Option String → Compile Forward) : Compile Unit := do
     else
       emit t.toSite (words ++ exit)
       if forward.exits then emitCallerReturn t.toSite results
-    return
+    return t
   match env with
   | some e => e.construct t site target captures b.moveAll
   | none => lexical t target {c with typeParams := []} captures b.moveAll
+  return t
 
 end Vive.Surface.Frame.Closure

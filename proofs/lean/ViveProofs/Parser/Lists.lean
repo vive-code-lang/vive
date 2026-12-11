@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Syntax.Lists
 import ViveProofs.Parser.Region
 
 /-! Nonempty comma lists and possibly empty parenthesized lists.

@@ -19,6 +19,7 @@ structure Scope where
   fields? : String → Option (List (String × String)) := fun _ => none
   collection : String → String := id
   privateRoots : Nat → PrivateRoots := fun _ => .pure {}
+  rowBindings : Thunk (Std.HashMap String String) := .pure {}
 
 def fieldRows (fields : List (String × String)) (indexed : Bool) : Array (Array String) :=
   fields.toArray.mapIdx fun i (field, _) => if indexed then #[field, toString i] else #[field]
@@ -29,7 +30,9 @@ def Scope.memberRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
   | some group =>
     if tuple then CodeColumns.bindings s.codes group arity
     else .ok (group.members.map fun (member, _) => #[member])
-  | none => match s.fields? name with
+  | none =>
+    if let some reason := s.codes.ambiguity? name then .error reason else
+    match s.fields? name with
     | none => .error s!"unknown code family or record '{name}'"
     | some fields =>
       if tuple && arity != 2 then .error "expected a field name or (field, index)"
@@ -86,12 +89,21 @@ def Scope.boundRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
   let tokens ← lexFrame path source 1
   return (← Pass.finish (literal arity <* expect "<eof>") {path,tokens}).1
 
+/-- Symbolic cells of a named table or forwarded list use the enclosing
+    row. Code members and record fields keep their declared spelling. -/
+def Scope.contextualRows (s : Scope) (name : String) (rows : Array (Array String)) :=
+  let key := s.collection name
+  if key.front == '[' || (s.codes.namedRows? key).isSome then
+    let env := s.rowBindings.get
+    if env.isEmpty then rows else rows.map fun row => row.map fun value => env.getD value value
+  else rows
+
 def table (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array (Array String)) := do
   if let some s := scope then
     unless (← peek).text == "[" do
       let group ← identifier
       match s.boundRows group.text (tuple || arity > 1) arity with
-      | .ok rows => return rows
+      | .ok rows => return s.contextualRows group.text rows
       | .error msg => syntaxError group msg
   literal arity
 

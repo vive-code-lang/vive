@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Affine.Form
 import Vive.C.Scalar.WordExpressions
-import Vive.Core.LowWordPlan
+import Vive.Core.LowWord.Rules
 
 /-! An ordinary label can compute only the low word if it stores
     to a 32-bit destination or applies a 32-bit mask. A point

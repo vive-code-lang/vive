@@ -84,7 +84,9 @@ CORRESPONDENCE = [
     lean('tooling/Correspondence.lean'), compiled('tooling/SurfacePrograms.lean', 'surfacePrograms'),
     lean('tooling/Linking.lean'), lean('tooling/NativeTransfers.lean'),
 ]
-BYTE_FRAMES = imports('ByteFrames.lean')
+BYTE_FRAMES = 'byteFrames'
+IEEE = INTEGRATION / 'ieee_bits/check.py'
+OBJECT_VIEWS = INTEGRATION / 'object_views/check.py'
 FIXED_READS = imports(CORE / 'bench/optimizer/fixed-byte-bounds/Reference.lean')
 DECISIONS = lean('checked_optimizer/Decisions.lean', 'tests/integration/checked_optimizer/accesses.vive')
 
@@ -146,7 +148,9 @@ SUITES = {
         python('callable/check.py', 'vive', 'nativeC'), python('callable/packages.py', 'packageCore'),
         python('integers/check.py', 'vive', 'nativeC', 'viveCoverage'),
         python('objects/check.py', 'vive', 'nativeC'),
-        python('object_views/check.py', 'vive', 'nativeC', 'viveCoverage'),
+        python('object_views/admission.py', 'vive', replay=OBJECT_VIEWS),
+        python('object_views/execution.py', 'nativeC', 'vive', BYTE_FRAMES, replay=OBJECT_VIEWS),
+        python('object_views/proofs.py', 'vive', 'viveCoverage', replay=OBJECT_VIEWS),
         python('object_providers/check.py', 'vive', 'nativeC'),
         python('foreign_callback/check.py', 'vive', 'nativeC', 'packageCore'),
         python('open_interface/check.py', 'vive', 'nativeC', 'packageCore'),
@@ -185,9 +189,12 @@ SUITES = {
         python('loop_plans/motion.py', 'nativeC', imports('loop_plans/MotionRows.lean')),
         python('ordered_loops.py', 'nativeC', BYTE_FRAMES),
         python('loop_profile.py', 'vive', 'nativeC'),
-        python('typed_lanes/check.py', 'nativeC', BYTE_FRAMES),
+        *(python(f'typed_lanes/{name}.py', 'nativeC', BYTE_FRAMES,
+                 replay=INTEGRATION / 'typed_lanes/check.py') for name in ('words', 'sobel', 'maps')),
         python('bfloat16/check.py', 'nativeC'),
-        python('ieee_bits/check.py', 'vive', 'nativeC', 'packageCore'),
+        python('ieee_bits/literals.py', 'nativeC', 'vive', 'packageCore', replay=IEEE),
+        *(python(f'ieee_bits/{client}.py', 'nativeC', replay=IEEE)
+          for client in ('binary16', 'compact', 'int32_rows', 'integer', 'order')),
         python('channel_recurrences/check.py', 'vive', 'nativeC'), python('loop_report.py', 'vive'),
     ],
     'stdlib-storage': [
@@ -253,6 +260,8 @@ def main():
     if code:
         return code
     print(f'Build and Lean unit checks in {time.monotonic() - start:.2f}s', flush=True)
+    if BYTE_FRAMES in targets:
+        os.environ['VIVE_TEST_BYTE_FRAMES'] = str(CORE / '.lake/build/bin' / BYTE_FRAMES)
     # Resolve the host compiler before lake env prepends its own toolchain.
     cc = os.environ.get('CC', 'cc')
     os.environ['CC'] = shutil.which(cc) or cc

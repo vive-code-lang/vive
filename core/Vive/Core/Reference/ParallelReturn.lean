@@ -95,7 +95,7 @@ def WorkerFrame (program : Checked) (policy : RunPolicy) (caller : Machine.Frame
     callee.decl.nativeLeaf.isSome = false →
     ∀ (stack : List Machine.Continuation) (mem : Memory), ∃ saved,
       Machine.advance program policy caller stack mem =
-        .ok (.next (Machine.frame callee ((arm.slots.map fun i => caller.slots[i]!).toArray)) (saved :: stack) mem) ∧
+        .ok (.next (Machine.frame callee (gatherArgs caller.slots arm.slots)) (saved :: stack) mem) ∧
       ∀ (worker : Machine.Frame) (current : Memory) (ok : Bool), worker.proc.code[worker.pc]? = some (.ret ok) →
         Machine.advance program policy worker (saved :: stack) current =
           .ok (.next { caller with

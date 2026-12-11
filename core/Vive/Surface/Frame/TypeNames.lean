@@ -14,17 +14,27 @@ def intrinsic (name : String) : Bool :=
   | .ok (.named ..) => name == "Word"
   | _ => true
 
-/-- An open family lends a short name only when it has one distinct
-    provider and no exact or intrinsic meaning. -/
-def opened? (s : TypeNames) (name : String) : Option String := Id.run do
-  if s.prefixes.isEmpty || name.isEmpty || name.any (fun c => c == '.' || c == ':') then return none
+/-- Keep both providers of an ambiguous suffix so users can resolve
+    the selection without searching their imports. -/
+def selection (s : TypeNames) (name : String) : Except (String × String) (Option String) := Id.run do
+  if s.prefixes.isEmpty || name.isEmpty || name.any (fun c => c == '.' || c == ':') then return .ok none
   let mut selected := none
   for stem in s.prefixes do
     if let some target := s.provider? (stem ++ name) then
-      if selected.any (· != target) then return none
+      if let some first := selected then
+        if first != target then return .error (first,target)
       selected := some target
-  if selected.isSome && ((s.provider? name).isSome || intrinsic name) then return none
-  return selected
+  if selected.isSome && ((s.provider? name).isSome || intrinsic name) then return .ok none
+  return .ok selected
+
+def opened? (s : TypeNames) (name : String) : Option String :=
+  (s.selection name).toOption.join
+
+def ambiguity? (s : TypeNames) (name : String) : Option String := do
+  guard (!s.bindings.contains name)
+  let .error (first,second) := s.selection name | none
+  guard ((s.provider? name).isNone && !intrinsic name)
+  return s!"ambiguous short name '{name}' matches '{first}' and '{second}'. Write the full name"
 
 /-- Explicit bindings take priority over an open family. -/
 def lookup? (s : TypeNames) (name : String) : Option String :=

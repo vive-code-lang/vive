@@ -1,9 +1,10 @@
 """Native projection checks with synthetic Core declaration metadata."""
 from copy import deepcopy
 from pathlib import Path
+import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, check
+from surface.tests.native import Diagnostic, Provider, check, load
 
 
 
@@ -94,6 +95,21 @@ class ProjectionCatalog(unittest.TestCase):
         self.refused(data)
         data = interface(); data['nominals'][0]['constructible'] = False
         self.refused(data)
+
+    def test_missing_nested_schema_points_to_the_imported_host_parameter(self):
+        data = interface()
+        data['nominals'].append(record('Batch', [dict(name='child', ty=dict(kind='host-record', name='Missing'))]))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'entry.vive'
+            root.write_text('module entry; import helpers; pub run()->Bool { return true; }')
+            (root.parent / 'helpers.vive').write_text(
+                'module helpers;\n'
+                'pub inspect(view first:host Container,\n'
+                '            view other:host Batch)->Bool { return true; }')
+            with self.assertRaisesRegex(Diagnostic, 'Missing') as caught:
+                load(root, library(data))
+            site = caught.exception.token
+            self.assertEqual((site.source, site.line, site.text), ('helpers.vive', 3, 'Batch'))
 
     def test_input_and_output_boolean_masks_are_exact(self):
         edits = [(0, 'entry', 1), (0, 'ok', False), (0, 'err', False),

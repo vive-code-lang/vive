@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! Unsigned division by an invariant runtime divisor. The full word
 uses one correction. A narrow dividend uses a normalized multiplier. -/

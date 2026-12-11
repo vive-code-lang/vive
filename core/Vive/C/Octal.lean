@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 import Vive.C.Octal.Literal
 
 /-! Interpreting the octal escapes of the generated C literal. Every

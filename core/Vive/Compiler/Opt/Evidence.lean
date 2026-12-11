@@ -1,4 +1,4 @@
-import Vive.Core.Difference.Plan
+import Vive.Core.Difference.Certificate
 import Vive.Core.Optimize.Elision.Certificate
 import Vive.Core.StoredWordPlan
 import Vive.Compiler.Opt.Report

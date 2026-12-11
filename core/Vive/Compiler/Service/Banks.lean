@@ -61,18 +61,18 @@ theorem passing (rows : Array System.Row) (ids : List Nat) (valid : ∀ i ∈ id
 theorem returning (rows : Array System.Row) (ids : List Nat) (child : Array System.Row)
     (arity : ids.length ≤ child.size) :
     C.Service.Banks.publish (table rows) ids (table child) = table (restoreArgs rows ids child) := by
-  rw [restoreArgs,CallSlots.restore_eq]
   have walk (ids : List Nat) (rows : Array System.Row) (j : Nat) (room : j + ids.length ≤ child.size) :
-      C.Service.Banks.publish (table rows) ids ((table child).drop j) = table (CallSlots.restore.go child ids j rows) := by
+      C.Service.Banks.publish (table rows) ids ((table child).drop j) =
+        table ((ids.zipIdx j).foldl (fun xs (i,k) => xs.set! i child[k]!) rows) := by
     induction ids generalizing j rows with
-    | nil => simp [C.Service.Banks.publish,CallSlots.restore.go]
+    | nil => simp [C.Service.Banks.publish]
     | cons i rest ih =>
       have pos : j < (table child).length := by simp [table,List.length_cons] at *; omega
       rw [List.drop_eq_getElem_cons pos]
-      simp only [C.Service.Banks.publish,List.zip_cons_cons,List.foldl_cons,CallSlots.restore.go]
+      simp only [C.Service.Banks.publish,List.zip_cons_cons,List.zipIdx_cons,List.foldl_cons]
       have more := ih (rows.set! i child[j]!) (j+1) (by simp only [List.length_cons] at room; omega)
       have bound : j < child.size := by simpa [table] using pos
       simpa [C.Service.Banks.publish,table,Array.set!_eq_setIfInBounds,getElem!_pos,bound] using more
-  simpa [CallSlots.restore] using walk ids rows 0 (by simpa using arity)
+  simpa [restoreArgs] using walk ids rows 0 (by simpa using arity)
 
 end Vive.Compiler.Service.Banks

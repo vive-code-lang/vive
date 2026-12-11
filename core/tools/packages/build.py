@@ -65,7 +65,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     images = project.images
     entry = args.entry
     if entry and args.action in ("run", "inspect", "calls"):
-        entry = requested_member(root, images.header(root), entry)
+        header = images.header(root)
+        entry = requested_member(root, header, entry)
     if args.action == "calls":
         return images.call_graph(packages, entry), None
     if args.action == "contract":
@@ -282,7 +283,8 @@ def main(args=None):
     p.add_argument("--provider-object", type=Path, action="append", default=[])
     p.add_argument("--emit-dir", type=Path)
     p.add_argument("--header", type=Path, help="write the library's public C declarations to this file")
-    p.add_argument("--body", action="append", default=[], help="also publish this checked procedure body, or *")
+    p.add_argument("--body", action="append", default=[],
+                   help="publish a checked body by procedure name or MODULE.MEMBER, or * for all available bodies")
     p.add_argument("--no-summaries", action="store_true", help="publish only mandatory admission facts and required bodies")
     p.add_argument("-o", "--output", type=Path)
     argv = list(sys.argv[1:] if args is None else args)

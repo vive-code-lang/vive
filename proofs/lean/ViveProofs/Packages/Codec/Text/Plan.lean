@@ -96,7 +96,7 @@ private theorem plan_eq (input output : String) : command ["plan",input,output] 
   congr 2
   change (((do
       let r : LinkRequest ← fetch input
-      let units ← r.packages.mapM (fetch (α := Image))
+      let units ← r.packages.mapM readImage
       let result ← IO.ofExcept (r.compileSources units)
       let data ← publishPlan output result
       IO.FS.writeFile output data.compress

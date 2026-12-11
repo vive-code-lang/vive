@@ -17,8 +17,9 @@ def Payload (s t : Cursor) :=
 def Content (g : Group) (s t : Cursor) :=
   if (token s).text = ".." then
     if g.named s.tokens (s.pos+1) then advance s = t
-    else (token s 1).text ≠ ":" ∧ ∃ e, Remaining s e t
-  else Payload (if g.named s.tokens s.pos then advance (advance s) else s) t
+    else ¬s.hasOperandLabel ∧ ∃ e, Remaining s e t
+  else if g.named s.tokens s.pos then ∃ key u, OperandLabel s key u ∧ Payload u t
+  else Payload s t
 
 def Cell (g : Group) (s : Cursor) (i : Nat) (t : Cursor) := Content g s t ∧ s.pos = i
 
@@ -37,11 +38,14 @@ theorem cell_iff : Reads (cell g) s i t ↔ Cell g s i t := by
   by_cases gap : (token s).text = ".."
   · by_cases bare : g.named s.tokens (s.pos+1)
     · simp [cell,Cell,Content,gap,bare,reads_ite,reads_discard,and_assoc,exists_and_left]
-    · by_cases colon : (token s 1).text = ":" <;>
-        simp [cell,Cell,Content,gap,bare,colon,reads_ite,reads_discard,argument_iff,CallActual,
+    · by_cases colon : s.hasOperandLabel <;>
+        simp [cell,Cell,Content,gap,bare,colon,reads_ite,reads_discard,argument_iff,CallActual,OperandLabel,
           show ¬Vive.Identifier.valid ".." by decide,exists_and_left,and_assoc]
   · by_cases label : g.named s.tokens s.pos <;>
-      simp [cell,Cell,Content,gap,label,reads_ite,reads_discard,payload_iff,and_assoc,exists_and_left]
+      simp [cell,Cell,Content,gap,label,reads_ite,reads_discard,operandLabel_iff,payload_iff,and_assoc,exists_and_left]
+    constructor
+    · rintro ⟨_,⟨_,_,key⟩,body,i⟩; exact ⟨⟨_,_,_,key,body⟩,i⟩
+    · rintro ⟨⟨_,_,_,key,body⟩,i⟩; exact ⟨_,⟨_,_,key⟩,body,i⟩
 
 theorem Payload.span (h : Payload s t) : Span s t ∧ s.pos < t.pos := by
   obtain ⟨_,_,_,_,value,fields⟩ := h
@@ -56,8 +60,8 @@ theorem Content.span (h : Content g s t) : Span s t ∧ s.pos < t.pos := by
       · obtain ⟨_,_,value⟩ := h; exact value.afterHead
     exact ⟨Span.advance.trans rest,Nat.lt_of_lt_of_le (Nat.lt_succ_self _) rest.forward⟩
   · split at h
-    · have rest := Span.advance.trans h.span.1
-      exact ⟨Span.advance.trans rest,Nat.lt_of_lt_of_le (Nat.lt_succ_self _) rest.forward⟩
+    · obtain ⟨_,_,label,payload⟩ := h
+      exact ⟨label.span.trans payload.span.1,Nat.lt_of_le_of_lt label.span.forward payload.span.2⟩
     · exact h.span
 
 theorem more_iff : Reads (more g) s b t ↔ More g s b t := by simp [more,More,eq_comm,and_assoc,exists_and_left,and_comm]

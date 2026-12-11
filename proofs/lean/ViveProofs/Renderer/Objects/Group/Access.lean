@@ -45,7 +45,7 @@ private def HasStorage (s : Slots) := ∀ i v, readByteView s i = .ok v → v.ex
 
 private theorem storage (h : ObjectC.Partition.Located ctx base m part s c) : HasStorage s := by
   intro i v read
-  have hit := view_slot read
+  have hit := readByteView_iff.mp read
   rw [CallInventory.value_eq_join] at hit
   cases found : s[i]? <;> simp [found] at hit
   subst_vars

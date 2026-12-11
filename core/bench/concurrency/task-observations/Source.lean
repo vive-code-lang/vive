@@ -1,16 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean.Elab.Command
 import Vive.Compiler.Load
+import Vive.Core.Disposal
 import Vive.Core.Run
 
 namespace Vive.Core.TaskObservation
 open Reference
 
 private def named (s : String) : Ty := .named s []
-private def source := (Vive.Compiler.fromFiles {texts := [
-    ("compaction.vive", include_str "../../../std/compaction.vive"),
-    ("owned_vector.vive", include_str "../../../std/owned_vector.vive"),
-    ("scope.vive", include_str "scope.vive"),
-    ("client.vive", include_str "client.vive")]}).toOption
 
 /-- Check the actual library declarations and the closing operation's two exits. -/
 private def shape (p : Checked) : Bool := Id.run do
@@ -27,7 +24,11 @@ private def shape (p : Checked) : Bool := Id.run do
     new.ty == closing && !new.live && !close.decl.liveOnExit true new && close.decl.liveOnExit false new &&
     rest.ty == closing && rest.live && !finish.decl.liveOnExit true rest && finish.decl.liveOnExit false rest
 
-#guard source.any shape
+open Lean Elab Command in
+run_cmd
+  let dir := (System.FilePath.mk (← getFileName)).parent.getD "."
+  let client ← Vive.Compiler.load (dir / "client.vive")
+  unless shape client do throwError "the linked observation and closing declarations do not match the scope proof"
 
 /-- With a live anchored observation or collection, both the named view and the
     underlying scope remain protected in the actual checker. -/

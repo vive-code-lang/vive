@@ -34,7 +34,7 @@ theorem checks (ok : o.Produces src concrete exclude p) (req : CallFrame.Request
     rename_i ins; cases ins <;> rfl
   have next := edges (plan:=plan) ok req found issued
   simp only [CallFrame.formal] at next
-  simp only [CallFrame.checks,Option.any_some,next,same]
+  exact CallFrame.checks_congr rfl rfl next same
 
 theorem includes (ok : o.Produces src concrete exclude p) (unique : (p.procs.map (·.decl.name)).Nodup) :
     Supply.Includes (o.batch.plan b).contains (CallFrame.infer p).contains := by

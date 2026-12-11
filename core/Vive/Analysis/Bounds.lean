@@ -1,3 +1,4 @@
+import Std.Data.HashSet.Basic
 import Vive.System.Primitive
 import Vive.Analysis.CallEffects
 import Vive.Analysis.Flow

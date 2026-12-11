@@ -53,6 +53,18 @@ class ConsumingVariantSource(unittest.TestCase):
             self.assertIn('NoReceipt', core)
             self.assertIn('release_unknown', core)
 
+    def test_conflicting_carriers_identify_the_second_prototype(self):
+        data = interface()
+        state = next(n for n in data['nominals'] if n['name'] == 'WriteState')
+        data['nominals'].append(dict(state, name='Alternate'))
+        flush = next(p for p in data['procedures'] if p['name'] == 'flush_outcome')
+        formals = [f if f['entry'] else dict(f, ty=nominal('Alternate')) for f in flush['formals']]
+        data['procedures'].append(dict(flush, name='other_flush', formals=formals))
+        source = (HERE / 'source.vive').read_text() + '\nother_flush(take owner:Dirty)->WriteState;'
+        with self.assertRaisesRegex(Diagnostic, 'WriteState.*Alternate') as caught:
+            self.checked(source, data)
+        self.assertEqual((caught.exception.code, caught.exception.token.text), ('S_LIBRARY', 'other_flush'))
+
     def test_frozen_source_refusals(self):
         source = (HERE / 'source.vive').read_text()
         for case in json.loads((HERE / 'ACTORS.json').read_text())['refusals']:

@@ -1,14 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link.Frame
-import Vive.Compiler.Correspondence.ProviderEquality
-import Vive.Source.Syntax
+import Vive.Compiler.Correspondence.SourceEquality
 
 /-! Compare checked instruction streams and the storage contract they share.
     Line trials and package edits use the same equivalence test. -/
 namespace Vive.Compiler.Inspect
-
-deriving instance DecidableEq for Source.Line, Source.Formal, Source.Field, Source.Exit,
-  Source.LogicalCall, Source.Signature, Source.Procedure, Source.Declaration, Source.Module
 
 def changedWord : List String → List String → String
   | [], [] => "different bindings"

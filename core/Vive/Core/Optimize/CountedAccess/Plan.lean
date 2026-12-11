@@ -213,43 +213,6 @@ def Loop.fittedProducts (l : Loop p ranges) : Array Bool :=
     | some (.product q) => scales.contains q
     | _ => false
 
-/-- The success footprint bounds both edges. Build the union once, even
-    when every access uses a different invariant. -/
-private def writes? (p : CheckedProc) (stop : Nat) :
-    (pcs : List Nat) → Option {changed : Std.HashSet Nat // ∀ i, i ∉ changed → Loops.keeps p i stop pcs}
-  | [] => some ⟨{},by simp [Loops.keeps]⟩
-  | pc::tail => do
-    let rest ← writes? p stop tail
-    match hit : p.code[pc]? with
-    | some (.jump _) =>
-      return ⟨rest.val,by
-        intro i h
-        simp [Loops.keeps,FixedGroups.untouched,hit,rest.property i h]⟩
-    | some (.step op ..) =>
-      match known : Range.writtenSlots true op with
-      | some slots =>
-        return ⟨rest.val.insertMany slots,by
-          intro i h
-          simp only [Std.HashSet.mem_insertMany_list,List.contains_iff_mem,not_or] at h
-          have keep : Range.preservesSlot i op := by simp [Range.preservesSlot,known,h.2]
-          simp only [Loops.keeps,Bool.and_eq_true,rest.property i h.1,and_true,List.all_eq_true]
-          intro edge _
-          obtain ⟨ds,writes,away⟩ := Range.preservesSlot_on_edge keep edge.2
-          simp [FixedGroups.untouched,hit,writes,away]⟩
-      | none => none
-    | _ => none
-
-def stableArgs? (p : CheckedProc) (head : Nat) (body : List Nat) :
-    Option ((k : Arg) → Option (PLift (Loops.keepsArg p head body k))) := do
-  let writes ← writes? p head body
-  let occupied := p.occupiedAt head
-  return fun (k : Arg) => show Option (PLift (Loops.keepsArg p head body k)) from
-    match k with
-    | .lit _ => some ⟨rfl⟩
-    | .reg i => if h : i ∉ writes.val then
-        if occupied i then some ⟨writes.property i h⟩ else none
-      else none
-
 /-- A word observed through a low mask advances by a loop-invariant
     step. Every other use of the full word keeps its ordinary result. -/
 structure Progression (p : CheckedProc) (spine : Loops.Spine p) where
@@ -272,7 +235,7 @@ def Loop.progression? (loop : Loop p stored) : Option (Progression p loop.toSpin
   guard (loop.rows.isNone && body.any fun pc => p.code[pc]! matches .step (.bin .band ..) ..)
   let values := products loop.toSpine true
   guard (values.any fun a => a matches some (.shifted _ (.reg _)))
-  let stable? ← stableArgs? p loop.head loop.body
+  let stable? ← (Loops.Invariants.ofLap p loop.head loop.body).get
   for h : ordinal in [:body.size] do
     let pc := body[ordinal]
     have located : loop.body[ordinal]? = some pc := by simp [body,pc]

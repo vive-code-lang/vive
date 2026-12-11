@@ -77,6 +77,13 @@ def arrow (line : Array Token) : Option Nat :=
 def usingName (ts : Array Token) (i : Nat) :=
   if word ts (i+1) "on" && word ts (i+2) "fail" then i+3 else i+1
 
+/-- An indented body completes a stored function. A propagated call
+    or a complete expression body starts an ordinary cleanup scope. -/
+def storedHeader (line : Array Token) :=
+  word line (usingName line 0 + 1) ":" && line.back!.text != "?" &&
+    (line.findIdx? (fun t => t.text == ":=" || t.text == "=")).any (fun eq =>
+      functionHead line (eq+1) && (line.back!.text == "=>" || !functionBody line (eq+1)))
+
 def usingBlock (line : Array Token) :=
   let i := usingName line 0
   (line.size == i+1 && !word line i ":") ||
@@ -181,7 +188,7 @@ def tableUpdate (line : Array Token) :=
 def ending (line : Array Token) (opens : Bool) : Ending :=
   let first := line[0]!
   if opens then
-    if first.text == "using" then .binding first else .block first
+    if first.text == "using" && !storedHeader line then .binding first else .block first
   else if line.back!.text == ":" then .complete else .semi first.toSite
 
 def spell (path : String) (line : Array Token) : Form → Except String Emission
