@@ -25,10 +25,13 @@ def exclusive(path):
         yield
 
 
+def metadata_key(value):
+    return sha256(encode(value).encode()).hexdigest()
+
+
 def namespace(directory, manifest, compiler, name=None):
     # A (package identity, key) pair cannot collide with a manifest path.
-    identity = encode([name if name is not None else str(manifest), str(compiler)])
-    return directory / sha256(identity.encode()).hexdigest()
+    return directory / metadata_key([name if name is not None else str(manifest), str(compiler)])
 
 
 SCHEMA = ("CREATE TABLE IF NOT EXISTS artifacts "

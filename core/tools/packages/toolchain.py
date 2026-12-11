@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 
-from cache import file_stamps, stamp
+from cache import file_stamps, metadata_key, stamp
 from compiler import execute
 from manifest import SDK_ROOT, STDLIB, encode
 from native_build_inputs import LinkerInputs, compiler_environment, linker_environment, read_dependencies, response_inputs
@@ -78,7 +78,9 @@ def compiler_settings(args, sdk_headers, wheel):
     if any(f.partition("+")[0] in ("-march=native", "-mcpu=native", "-mtune=native")
            for f in (*args.cflag, *args.ldflag)):
         native_config.append(boot_session() or os.urandom(16).hex())
-    return cc, native_flags, native_config
+    # Each object and receipt needs the same options and runtime file stamps.
+    # Encode that identity once instead of repeating it in every SQLite key.
+    return cc, native_flags, metadata_key(native_config)
 
 
 def runtime_sources(root, program, exports, indices):
