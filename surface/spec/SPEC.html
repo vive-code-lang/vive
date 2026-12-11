@@ -66,13 +66,13 @@ pub sum_to(n: Count) -&gt; Total {
     i := 0;
     total := 0;
     while i &lt; n {
-        i = i + 1;
-        total = total + Total(i);
+        i++;
+        total += Total(i);
     }
     return total;
 }
 </code></pre>
-<p><code>:=</code> introduces each local binding. The comparison with <code>n</code> gives <code>i</code> the domain <code>Count</code>, and the return contract gives <code>total</code> the domain <code>Total</code>. On each iteration <code>=</code> updates an existing binding. <code>Total(i)</code> explicitly converts the current count to the domain required for addition. Every intermediate value must satisfy its inferred contract.</p>
+<p><code>:=</code> introduces each local binding. The comparison with <code>n</code> gives <code>i</code> the domain <code>Count</code>, and the return contract gives <code>total</code> the domain <code>Total</code>. Each iteration increments <code>i</code> with <code>++</code> and updates <code>total</code> with <code>+=</code>. <code>Total(i)</code> converts the current count to the domain required for addition. Every intermediate value must satisfy its inferred contract.</p>
 <p>After <a href="../README.md">building the compiler</a>, run the example from the repository root. For input <code>4</code>, the loop accumulates 1, 3, 6 and 10.</p>
 <!-- vive:run -->
 
@@ -2595,7 +2595,10 @@ failure-binding = &quot;using&quot;, ( &quot;keep&quot; | &quot;replace&quot; ),
 binding = [ &quot;using&quot; ], IDENT, [ &quot;:&quot;, type ], &quot;:=&quot;, expression, &quot;;&quot; ;
 host-capture = &quot;view&quot;, IDENT, &quot;:=&quot;, expression, &quot;;&quot; ;
 assignment = place, &quot;=&quot;, expression, &quot;;&quot;
-           | IDENT, [ &quot;.&quot;, IDENT ], numeric-op, &quot;=&quot;, expression, &quot;;&quot; ;
+           | IDENT, [ &quot;.&quot;, IDENT ], numeric-op, &quot;=&quot;, expression, &quot;;&quot;
+           | IDENT, [ &quot;.&quot;, IDENT ], unit-op, &quot;;&quot; ;
+(* The two signs of an increment or decrement must be adjacent. *)
+unit-op = &quot;+&quot;, &quot;+&quot; | &quot;-&quot;, &quot;-&quot; ;
 place = IDENT, { &quot;.&quot;, IDENT | &quot;[&quot;, expression, &quot;]&quot; } ;
 return = &quot;return&quot;, [ expression ], &quot;;&quot; | returned-match ;
 returned-match = &quot;return&quot;, matched-result ;
@@ -2756,8 +2759,7 @@ destination-names = CORE-NAME, { CORE-NAME } ;
 logical-operation = ( CORE-NAME | family-name ), { ( &quot;.&quot; | &quot;-&quot; ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
 logical-operand = ( [ &quot;&amp;&quot; ], ( CORE-NAME | family-name ) | relative-code | INT | FLOAT | BYTE-STRING | &quot;..&quot; ), { frame-part | &quot;=&quot; } ;
 logical-update = frame-place, numeric-op, &quot;=&quot;, logical-value ;
-(* The two signs of an increment or decrement must be adjacent. *)
-logical-unit-update = frame-place, ( &quot;+&quot;, &quot;+&quot; | &quot;-&quot;, &quot;-&quot; ) ;
+logical-unit-update = frame-place, unit-op ;
 logical-call-update = frame-place, &quot;.&quot;, &quot;=&quot;, CORE-NAME, [ frame-type-arguments ], frame-arguments, [ &quot;?&quot; ] ;
 member-writes = &quot;set&quot;, frame-place, &quot;(&quot;, member-write, { &quot;,&quot;, member-write }, &quot;)&quot;, [ &quot;?&quot; ] ;
 member-write = CORE-NAME, [ &quot;:&quot;, logical-value ] ;
@@ -3226,7 +3228,9 @@ updated in place with any <code>numeric-op</code> followed by <code>=</code>. In
 <code>balance -= price + fee;</code>, compute <code>balance - (price + fee)</code> under the
 ordinary domain checks, then assign the result to <code>balance</code>. The previous
 value and the complete right-hand expression are each read once, in that
-order. For <code>row.bits &lt;&lt;%= count;</code>, the masked shift uses the field's
+order. <code>balance++;</code> means <code>balance += 1;</code> and <code>row.count--;</code> means
+<code>row.count -= 1;</code>. Both are statements. The two signs MUST be adjacent.
+For <code>row.bits &lt;&lt;%= count;</code>, the masked shift uses the field's
 integer width and the count's independent numeric domain. Indexed
 byte stores retain their <a href="#s-library-020">separate syntax and checks</a>.
 <a href="../tests/component/test_record_field_replacement.py">Update cases</a></p>

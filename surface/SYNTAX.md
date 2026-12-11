@@ -182,8 +182,9 @@ record fields instead.
 
 Write `total += amount;` for `total = total + amount;`. A single numeric
 record field can also be updated. For example, `row.total -= price + fee;`
-subtracts the sum of `price` and `fee`. Read the previous value once and
-publish the replacement only after all the checks succeed.
+subtracts the sum of `price` and `fee`. Use `total++;` to add one or
+`row.total--;` to subtract one. These statements read the previous value
+once and trap if the result falls outside its domain.
 
 A typed destination can supply the domain for a byte or word read. Here
 `at` checks the index and returns the selected byte only if it fits `Digit`.

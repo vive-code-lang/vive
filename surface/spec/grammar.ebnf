@@ -248,7 +248,10 @@ failure-binding = "using", ( "keep" | "replace" ), IDENT, ":=", expression, ";" 
 binding = [ "using" ], IDENT, [ ":", type ], ":=", expression, ";" ;
 host-capture = "view", IDENT, ":=", expression, ";" ;
 assignment = place, "=", expression, ";"
-           | IDENT, [ ".", IDENT ], numeric-op, "=", expression, ";" ;
+           | IDENT, [ ".", IDENT ], numeric-op, "=", expression, ";"
+           | IDENT, [ ".", IDENT ], unit-op, ";" ;
+(* The two signs of an increment or decrement must be adjacent. *)
+unit-op = "+", "+" | "-", "-" ;
 place = IDENT, { ".", IDENT | "[", expression, "]" } ;
 return = "return", [ expression ], ";" | returned-match ;
 returned-match = "return", matched-result ;
@@ -409,8 +412,7 @@ destination-names = CORE-NAME, { CORE-NAME } ;
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
 logical-operand = ( [ "&" ], ( CORE-NAME | family-name ) | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
 logical-update = frame-place, numeric-op, "=", logical-value ;
-(* The two signs of an increment or decrement must be adjacent. *)
-logical-unit-update = frame-place, ( "+", "+" | "-", "-" ) ;
+logical-unit-update = frame-place, unit-op ;
 logical-call-update = frame-place, ".", "=", CORE-NAME, [ frame-type-arguments ], frame-arguments, [ "?" ] ;
 member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")", [ "?" ] ;
 member-write = CORE-NAME, [ ":", logical-value ] ;

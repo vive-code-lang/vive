@@ -39,14 +39,14 @@ pub sum_to(n: Count) -> Total {
     i := 0;
     total := 0;
     while i < n {
-        i = i + 1;
-        total = total + Total(i);
+        i++;
+        total += Total(i);
     }
     return total;
 }
 ```
 
-`:=` introduces each local binding. The comparison with `n` gives `i` the domain `Count`, and the return contract gives `total` the domain `Total`. On each iteration `=` updates an existing binding. `Total(i)` explicitly converts the current count to the domain required for addition. Every intermediate value must satisfy its inferred contract.
+`:=` introduces each local binding. The comparison with `n` gives `i` the domain `Count`, and the return contract gives `total` the domain `Total`. Each iteration increments `i` with `++` and updates `total` with `+=`. `Total(i)` converts the current count to the domain required for addition. Every intermediate value must satisfy its inferred contract.
 
 After [building the compiler](../README.md), run the example from the repository root. For input `4`, the loop accumulates 1, 3, 6 and 10.
 
@@ -3013,7 +3013,10 @@ failure-binding = "using", ( "keep" | "replace" ), IDENT, ":=", expression, ";" 
 binding = [ "using" ], IDENT, [ ":", type ], ":=", expression, ";" ;
 host-capture = "view", IDENT, ":=", expression, ";" ;
 assignment = place, "=", expression, ";"
-           | IDENT, [ ".", IDENT ], numeric-op, "=", expression, ";" ;
+           | IDENT, [ ".", IDENT ], numeric-op, "=", expression, ";"
+           | IDENT, [ ".", IDENT ], unit-op, ";" ;
+(* The two signs of an increment or decrement must be adjacent. *)
+unit-op = "+", "+" | "-", "-" ;
 place = IDENT, { ".", IDENT | "[", expression, "]" } ;
 return = "return", [ expression ], ";" | returned-match ;
 returned-match = "return", matched-result ;
@@ -3174,8 +3177,7 @@ destination-names = CORE-NAME, { CORE-NAME } ;
 logical-operation = ( CORE-NAME | family-name ), { ( "." | "-" ), ( CORE-NAME | family-name ) | frame-type-arguments } ;
 logical-operand = ( [ "&" ], ( CORE-NAME | family-name ) | relative-code | INT | FLOAT | BYTE-STRING | ".." ), { frame-part | "=" } ;
 logical-update = frame-place, numeric-op, "=", logical-value ;
-(* The two signs of an increment or decrement must be adjacent. *)
-logical-unit-update = frame-place, ( "+", "+" | "-", "-" ) ;
+logical-unit-update = frame-place, unit-op ;
 logical-call-update = frame-place, ".", "=", CORE-NAME, [ frame-type-arguments ], frame-arguments, [ "?" ] ;
 member-writes = "set", frame-place, "(", member-write, { ",", member-write }, ")", [ "?" ] ;
 member-write = CORE-NAME, [ ":", logical-value ] ;
@@ -3662,7 +3664,9 @@ updated in place with any `numeric-op` followed by `=`. In
 `balance -= price + fee;`, compute `balance - (price + fee)` under the
 ordinary domain checks, then assign the result to `balance`. The previous
 value and the complete right-hand expression are each read once, in that
-order. For `row.bits <<%= count;`, the masked shift uses the field's
+order. `balance++;` means `balance += 1;` and `row.count--;` means
+`row.count -= 1;`. Both are statements. The two signs MUST be adjacent.
+For `row.bits <<%= count;`, the masked shift uses the field's
 integer width and the count's independent numeric domain. Indexed
 byte stores retain their [separate syntax and checks](#s-library-020).
 [Update cases](../tests/component/test_record_field_replacement.py)

@@ -150,9 +150,7 @@ private def callAssignment (marker : Nat) : Parse (Span × List Span × Nat) := 
   return (target,if singleNames then [] else indices,args)
 
 private def unitUpdate (ts : Array Token) (i : Nat) : Bool :=
-  let op := ts[i]!
-  (op.text == "+" || op.text == "-") && ts[i+1]?.any (fun t =>
-    t.text == op.text && t.line == op.line && t.column == op.endColumn) && ts[i+2]?.any (·.text == ";")
+  ts[i+1]?.any (Parser.unitStep ts[i]!) && ts[i+2]?.any (·.text == ";")
 
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
   if i < ts.size then

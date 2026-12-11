@@ -23,6 +23,21 @@ def Parser.assignmentOp (dotted : Bool) : Parse (Option Token) := do
 @[inline] def Parser.updated (op : Option Token) (prior rhs : Expr) : Expr :=
   op.elim rhs (fun t => .binary t prior rhs)
 
+/-- The two markers form one statement operator only when adjacent. -/
+@[inline] def Parser.unitStep (a b : Token) :=
+  (a.text == "+" || a.text == "-") && b.text == a.text && b.line == a.line && b.column == a.endColumn
+
+abbrev Parser.replacement (dotted : Bool) (prior : Expr) (rhs : Parse Expr) : Parse Expr := do
+  let first ← peek
+  if unitStep first (← peekAt 1) then
+    discard take
+    -- Elaboration keys expressions by source position. Keep the operator
+    -- on the first sign and give its implied operand the second sign.
+    let second ← take
+    return .binary first prior (.literal (second.toSite.token "1") 1)
+  let op ← assignmentOp dotted
+  return updated op prior (← rhs)
+
 def Parser.setMember (t : Token) : Parse Expr := do
   if t.text == "-" then
     let n ← take
@@ -335,10 +350,9 @@ mutual
       if ← accept "." then
         let field ← identifier
         if (← peek).text == "." then parseError (← peek) "S_UNSUPPORTED" "field replacement accepts one declared field"
-        let op ← Parser.assignmentOp true
-        let e ← expression
+        let e ← Parser.replacement true (.field (.name name) field) expression
         expect ";"
-        return .assignField name field (Parser.updated op (.field (.name name) field) e)
+        return .assignField name field e
       if (← peek).text == "(" then
         let names ← Parser.patternPayloads; expect ":="; let e ← expression; expect "else"
         return .patternBind name names e (← branchBody)
@@ -352,10 +366,9 @@ mutual
         expect ";"
         return .bind name ty e
       if ty.isSome then syntaxError name "type annotation requires a binding"
-      let op ← Parser.assignmentOp false
-      let e ← expression
+      let e ← Parser.replacement false (.name name) expression
       expect ";"
-      return .assign name (Parser.updated op (.name name) e)
+      return .assign name e
   partial_fixpoint
 end
 
