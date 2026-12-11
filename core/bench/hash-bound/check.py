@@ -7,7 +7,8 @@ HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
 NO_DENIAL = 1_000_000
 sys.path.insert(0, str(CORE.parent))
-from core.tests.integration.reference_cases import Call, check_calls
+from core.bench.host_oracle import check_history
+from core.tests.integration.reference_cases import Call
 
 
 def run(args,data=None):
@@ -42,14 +43,12 @@ def unobserved(source, target):
 
 def check_histories(source, rows, issuer, out, *, denials=False):
     """Save the oracle rows and replay each with fresh allocation state."""
-    (out / "reference.tsv").write_text("".join(" ".join(map(str, row)) + "\n" for row in rows))
-    calls = []
-    for entry, *inputs, digest in rows:
+    def call(entry, *rest):
+        *inputs, digest = rest
         deny = inputs.pop() if denials else NO_DENIAL
-        calls.append(Call(entry, tuple(inputs), digest, fuel=3_500_000,
-                          deny=-1 if deny == NO_DENIAL else deny))
-    observed = check_calls(source.resolve(), calls, issuer)
-    return f"{len(observed)} bound histories"
+        return Call(entry, tuple(inputs), digest, fuel=3_500_000, deny=-1 if deny == NO_DENIAL else deny)
+    count = check_history(issuer, source, out, ((row, call(*row)) for row in rows))
+    return f"{count} bound histories"
 
 
 def qualify(out,issuer):

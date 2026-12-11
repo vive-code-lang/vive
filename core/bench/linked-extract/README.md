@@ -2,6 +2,14 @@
 
 The caller walks the original nodes from front to back. Every predicate visit owns one element until the caller restores it or extracts it. Closing the walk leaves unvisited nodes in place. The Rust 1.88 oracle calls `LinkedList::extract_if` on boxed tickets, records the input address of every original payload and catches a panic after a predicate mutation. The native caller writes the visited, extracted and surviving values in order. Its allocator checks original pointer identity and payload bits at each release. [Rust caller](stock.rs) · [Vive caller](held.vive) · [Native and Reference replay](check.py)
 
+From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run both the extraction and mutable iteration probes.
+
+```sh
+out=$(mktemp -d)
+python3 bench/linked-extract/check.py "$PWD" "$out/extract"
+python3 bench/linked-extract/check_mut.py "$PWD" "$out/mutate"
+```
+
 The owning replay on `e94d0171`, issued by `1edbd3ab`, matched 1,500 Rust histories, 440 predicate panics, 1,323 extracted items and 11,160 original releases. It includes alternating end insertion, arena reuse, zero and short yield limits, all three list layouts, 362 chosen allocation failures and 90 Reference images. Normal native and fatal Clang address, undefined-behavior and leak sanitizer runs agreed. The compiler rejects discarding an unsettled ticket and unlinking a visit with a live loan.
 
 ## Native work

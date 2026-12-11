@@ -5,7 +5,7 @@ import itertools
 import json
 from pathlib import Path
 
-from check import CORE, HERE, UNLIMITED, compile_products, pack, run
+from check import CORE, HERE, UNLIMITED, Call, check_history, compile_products, pack, run
 
 
 def native(binaries, rows):
@@ -36,6 +36,11 @@ def conserve(shape, events, originals, ok):
     assert [tag for _, tag in queries] == keys[::-1]
     assert [i for i, _ in queries] == sorted((i for i, _ in queries), reverse=True)
     assert events[width:] == originals and len(originals) == 2*n
+
+
+def key_call(n, order, width, code, denied, ok, result):
+    return Call("owned_key_image", (n, order, width, code), result if ok else None,
+                fuel=3_000_000, deny=-1 if denied == UNLIMITED else denied)
 
 
 def qualify(out, issuer):
@@ -78,8 +83,8 @@ def qualify(out, issuer):
                 print(*case, denied, ok, observed, *events, file=tape)
                 if n == 4 and order == 0 and width == 5:
                     reference.append((*case, denied, ok, observed))
-    (out / "reference.tsv").write_text("".join(" ".join(map(str,row)) + "\n" for row in reference))
-    counts["reference"] = run(["lean", "--run", HERE / "OwnedReference.lean", HERE / "owned_keys.vive", out / "reference.tsv"]).strip()
+    count = check_history(issuer, HERE / "owned_keys.vive", out, ((r, key_call(*r)) for r in reference))
+    counts["reference"] = f"{count} owned-key histories"
     counts.update(source=run(["git", "-C", CORE, "rev-parse", "HEAD"]).strip(),
                   issuer=run(["git", "-C", issuer, "rev-parse", "HEAD"]).strip(), rust=rust)
     (out / "qualification.json").write_text(json.dumps(counts, indent=2) + "\n")

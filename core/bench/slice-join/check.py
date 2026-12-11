@@ -7,6 +7,10 @@ import subprocess
 import sys
 
 here = Path(__file__).resolve().parent
+sys.path.insert(0, str(here.parents[2]))
+from core.bench.host_oracle import check_history, word_view
+from core.tests.integration.reference_cases import Call
+
 issuer, out = map(Path, sys.argv[1:])
 out.mkdir()
 src = here / "words.vive"
@@ -55,13 +59,16 @@ for i, (case, oracle, actual) in enumerate(zip(cases, stock.splitlines(), native
     valid += expected[0]
     empty += expected[0] and expected[1] == 0
     if i % 119 == 0 or (case[1:6] == (147,4,0,4,2)):
-        refs.append((*case,*expected))
+        dst, image = word_view(expected[2:], 24)
+        result = expected[1] if expected[0] else None
+        call = Call("word_trace", (dst, *case), result, after=image, fuel=200_000)
+        refs.append(((*case, *expected), call))
     if i % 613 == 0 or case in ((1,147,4,0,4,2,unlimited),(0,147,4,0,4,0,3)):
         denials.extend((*case,d) for d in range(actual[0]))
 for row, actual in zip(denials, native("denied", denials), strict=True):
     assert actual == [row[-1]+1,0], (row, actual)
-(out/"reference.tsv").write_text(encode(refs))
-reference = run(["lean", "--run", here/"Reference.lean", src, out/"reference.tsv"]).strip()
+count = check_history(issuer, src, out, refs)
+reference = f"{count} slice concat/join histories"
 summary = dict(source=run(["git","-C",here,"rev-parse","HEAD"]).strip(),
                issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),
                rust=rust,checked=checked,cases=len(cases),accepted=valid,refused=len(cases)-valid,

@@ -52,15 +52,31 @@ def run_lean(issuer, driver, *inputs):
     return subprocess.check_output(command, text=True).strip()
 
 
-def check_word_images(issuer, source, entry, out, samples, *, fuel):
-    """Compare a scalar and the little-endian words written to an initially all-ones view."""
-    from core.tests.integration.reference_cases import Call, check_calls
+def check_history(issuer, source, out, samples):
+    """Save each oracle row with its original fields and run the corresponding host calls."""
+    from core.tests.integration.reference_cases import check_calls
 
     calls = []
     with (out / "reference.tsv").open("w") as tape:
-        for args, result, words in samples:
-            image = struct.pack(f"<{len(words)}Q", *words)
-            print(*args, result, *image, file=tape)
-            dst = "hex:" + "ff" * len(image)
-            calls.append(Call(entry, (dst, *args), result, after=image, fuel=fuel))
+        for row, call in samples:
+            print(*row, file=tape)
+            calls.append(call)
     return len(check_calls(source.resolve(), calls, issuer))
+
+
+def word_view(words, slots):
+    """Prepare an all-ones view and its expected little-endian contents, including untouched bytes."""
+    size = 8 * slots
+    data = struct.pack(f"<{len(words)}Q", *words)
+    return "hex:" + "ff" * size, data.ljust(size, b"\xff")
+
+
+def check_word_images(issuer, source, entry, out, samples, *, fuel):
+    """Record the scalar arguments, result and complete byte image for each call."""
+    from core.tests.integration.reference_cases import Call
+
+    def records():
+        for args, result, words in samples:
+            dst, image = word_view(words, len(words))
+            yield (*args, result, *image), Call(entry, (dst, *args), result, after=image, fuel=fuel)
+    return check_history(issuer, source, out, records())

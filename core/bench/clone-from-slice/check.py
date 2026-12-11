@@ -5,9 +5,14 @@ import os
 from itertools import product
 from pathlib import Path
 import subprocess
+import sys
 from fixture import render
 
 here=Path(__file__).resolve().parent
+sys.path.insert(0, str(here.parents[2]))
+from core.bench.host_oracle import check_history, word_view
+from core.tests.integration.reference_cases import Call
+
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('issuer',type=Path)
 parser.add_argument('out',type=Path)
@@ -70,9 +75,17 @@ for i,(case,line) in enumerate(zip(normal+denied,raw+faults,strict=True)):
     summary[{11:'complete',13:'mismatched',17:'interrupted',0:'construction_refused'}[edge]]+=1
     summary['released']+=len(events)
     if i%31==0 or (i>=len(normal) and i%7==0):
-        refs.append(' '.join(map(str,[*case[:-1],99999 if case[-1]<0 else case[-1],ok,edge,*image])))
-(out/'reference.tsv').write_text('\n'.join(refs)+'\n')
-reference=run(['lean','--run',here/'Reference.lean',src,out/'reference.tsv']).strip()
+        slots = case[0] + case[1] + 2
+        words = list(map(int, image)) if ok else []
+        if ok:
+            assert len(words) == slots
+        dst, after = word_view(words, slots)
+        call = Call("clone_case", (dst, *case[:-1]), edge if ok else None,
+                    after=after, fuel=2_000_000, deny=case[-1])
+        row = (*case[:-1], 99999 if case[-1] < 0 else case[-1], ok, edge, *image)
+        refs.append((row, call))
+count = check_history(issuer, src, out, refs)
+reference = f"{count} complete clone-from histories"
 lib=os.path.relpath(here.parents[1]/'std/slice_clone.vive',out)
 itemlib=os.path.relpath(here.parent/'slice-fill/item.vive',out)
 negatives={
