@@ -41,10 +41,10 @@ private theorem copy (i : Nat) (le : i ≤ v.n) (t : Indices) (hold : Arena v.n 
       simpa using hold.output (val:=src i) lt
     have put : Holds next_ 0 (i+1) src := by
       simpa using placed.more (hold.right lt) (Nat.lt_trans (order.bound _ lt) v.limit)
-    refine At.compute (g.body.site 73) 19 (add v.n i) rfl ?_
+    refine At.bin (g.body.site 73) (add v.n i) rfl ?_
     refine load (g.body.site 74) t rfl rfl low (hold.fit width low) (hold.source _ lt) ?_
     refine Indices.store (g.body.site 75) t (j:=src i) rfl rfl rfl room (hold.fit width room) ?_
-    refine At.compute (g.body.site 76) 8 (inc i) rfl (At.jump (g.body.site 77) ?_)
+    refine At.bin (g.body.site 76) (inc i) rfl (At.jump (g.body.site 77) ?_)
     exact At.rebase (copy (i+1) lt next_ same order put) rfl
   · intro no
     have eq : i = v.n := by omega
@@ -64,7 +64,7 @@ theorem deliver (t : Indices) (hold : Arena v.n a b orig t src) (order : Order_ 
   · intro no
     rcases cases_ with ⟨hit,_⟩ | ⟨rfl,rfl⟩
     · exact (no hit).elim
-    refine At.write (g.body.site 71) 8 0 rfl ?_
+    refine At.set (g.body.site 71) 0 rfl ?_
     exact At.rebase (copy g key width final_ 0 (Nat.zero_le _) t hold order Holds.empty) rfl
 
 end Worker

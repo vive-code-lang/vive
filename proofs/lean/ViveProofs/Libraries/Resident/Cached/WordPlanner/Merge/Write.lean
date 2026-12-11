@@ -30,8 +30,8 @@ theorem takeLeft (left : i < d.mid) (pick : j < d.n → d.v.positions.le (d.ix i
   have placed : d.valid out (i+1) j (k+1) :=
     Progress.left d.pair state left pick (t.at_write low fit) (fun _ h => t.kept (by omega))
   refine Indices.store (g.body.site 33) t (j:=d.ix i) rfl rfl rfl low (Nat.lt_trans hit d.fit) ?_
-  refine At.compute (g.body.site 34) 8 (inc i) rfl ?_
-  refine At.compute (g.body.site 35) 10 (inc k) rfl (At.jump (g.body.site 36) ?_)
+  refine At.bin (g.body.site 34) (inc i) rfl ?_
+  refine At.bin (g.body.site 35) (inc k) rfl (At.jump (g.body.site 36) ?_)
   exact At.rebase (more out (same.trans ⟨rfl,Indices.size_write⟩) _ _ placed) rfl
 
 theorem takeRight (right : j < d.n) (pick : i < d.mid → d.v.positions.le (d.ix j) (d.ix i)) (s : Bank) :
@@ -45,8 +45,8 @@ theorem takeRight (right : j < d.n) (pick : i < d.mid → d.v.positions.le (d.ix
     Progress.right d.pair state right pick (t.at_write low fit) (fun _ h => t.kept (by omega))
   have next_ : (j-d.mid).toUInt64 + 1 = (j+1-d.mid).toUInt64 := by rw [inc,show j-d.mid+1 = j+1-d.mid by omega]
   refine Indices.store (g.body.site 30) t (j:=d.ix j) rfl rfl rfl low (Nat.lt_trans hit d.fit) ?_
-  refine At.compute (g.body.site 31) 9 next_ rfl (At.jump (g.body.site 32) ?_)
-  refine At.compute (g.body.site 35) 10 (inc k) rfl (At.jump (g.body.site 36) ?_)
+  refine At.bin (g.body.site 31) next_ rfl (At.jump (g.body.site 32) ?_)
+  refine At.bin (g.body.site 35) (inc k) rfl (At.jump (g.body.site 36) ?_)
   exact At.rebase (more out (same.trans ⟨rfl,Indices.size_write⟩) _ _ placed) rfl
 
 theorem select (left : i < d.mid) (right : j < d.n) (s : Bank) : PC p pol q 22 m (d.ready t i j k s) P := by

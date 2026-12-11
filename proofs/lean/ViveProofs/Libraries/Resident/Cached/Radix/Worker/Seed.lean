@@ -22,9 +22,9 @@ include g key width final_
 private theorem seeded (t : Indices) (same : orig.Same t) (bound : t.size = space v.n)
     (fixed : Holds t 0 v.n id) (s : Bank) : PC p pol q 17 m (seed v t v.n s) P := by
   have arena : Arena v.n 0 v.n orig t id := ⟨same,bound,.inl ⟨rfl,rfl⟩,fixed⟩
-  refine At.write (g.body.site 17) 11 0 rfl ?_
-  refine At.write (g.body.site 18) 12 v.n.toUInt64 rfl ?_
-  refine At.write (g.body.site 19) 13 0 rfl ?_
+  refine At.set (g.body.site 17) 0 rfl ?_
+  refine At.set (g.body.site 18) v.n.toUInt64 rfl ?_
+  refine At.set (g.body.site 19) 0 rfl ?_
   exact At.rebase (passes g key width final_ 0 (by decide) _ _ _ _ arena (initial (words v) v.n)) rfl
 
 private theorem fill (i : Nat) (le : i ≤ v.n) (t : Indices) (same : orig.Same t) (bound : t.size = space v.n)
@@ -42,7 +42,7 @@ private theorem fill (i : Nat) (le : i ≤ v.n) (t : Indices) (same : orig.Same 
     refine At.write (g.body.site 12) 10 (val ^^^ words v 0) rfl ?_
     refine At.drop (g.body.site 13) val rfl rfl ?_
     refine At.write (g.body.site 14) 9 (variation (words v) (i+1)) rfl ?_
-    refine At.compute (g.body.site 15) 8 (inc i) rfl (At.jump (g.body.site 16) ?_)
+    refine At.bin (g.body.site 15) (inc i) rfl (At.jump (g.body.site 16) ?_)
     exact At.rebase (fill (i+1) lt next_ (same.trans ⟨rfl,Indices.size_write⟩) (Indices.size_write.trans bound) placed) rfl
   · intro no
     have eq : i = v.n := by omega
@@ -52,8 +52,8 @@ termination_by v.n-i
 decreasing_by change v.n - (i+1) < v.n - i; omega
 
 theorem setup (bound : orig.size = space v.n) (s : Bank) : PC p pol q 7 m (begin_ v orig s) P := by
-  refine At.write (g.body.site 7) 8 0 rfl ?_
-  refine At.write (g.body.site 8) 9 0 rfl ?_
+  refine At.set (g.body.site 7) 0 rfl ?_
+  refine At.set (g.body.site 8) 0 rfl ?_
   exact At.rebase (fill g key width final_ 0 (Nat.zero_le _) orig (.refl _) bound Holds.empty) rfl
 
 end Worker

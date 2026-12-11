@@ -75,7 +75,7 @@ theorem equalFrom (t : Target p) (child : RelatedFrom initial .equality p t.proc
   refine Produces.start body (n := 5) (s := bank x y) ?_ rfl
   refine At.borrow (body.site 0) x rfl ?_
   refine At.borrow (body.site 1) y rfl ?_
-  refine At.write (body.site 2) 4 initial rfl ?_
+  refine At.set (body.site 2) initial rfl ?_
   refine At.call t (body.site 3) (·.put 4 r) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
   refine At.endLoans (body.site 7) rfl ?_
   refine At.eq (body.site 4) r rfl ?_ ?_

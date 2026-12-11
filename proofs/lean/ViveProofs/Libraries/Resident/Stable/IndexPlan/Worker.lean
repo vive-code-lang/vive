@@ -28,12 +28,12 @@ private theorem fill (i : Nat) (low : i ≤ w.n) (src : Indices) (same : a.Same 
       · subst z; exact src.at_write pos limit
       · exact (src.kept (Ne.symm eq)).trans (fixed z (by omega))
     refine Indices.store (g.body.site 3) src (j := i) rfl rfl rfl pos limit ?_
-    refine At.compute (g.body.site 4) 6 (inc i) rfl (At.jump (g.body.site 5) ?_)
+    refine At.bin (g.body.site 4) (inc i) rfl (At.jump (g.body.site 5) ?_)
     exact At.rebase (fill (i+1) inside ys remain visit) rfl
   · intro done
     have eq : i = w.n := by omega
     subst i
-    refine At.write (g.body.site 6) 7 1 rfl ?_
+    refine At.set (g.body.site 6) 1 rfl ?_
     have keep : Matches a b src b := .inl ⟨same,.refl b⟩
     exact At.rebase (passes g 1 (by decide) nonempty src b keep (Runs.seed fixed 0 (Nat.zero_le _))) rfl
 termination_by w.n-i
@@ -43,8 +43,8 @@ theorem worker : ∃ fuel ok src dst, Returns p pol fuel (Machine.frame q (args 
     Response w a b src dst ok := by
   have out : Produces p pol (Machine.frame q (args w a b)) m (result w a b m) := by
     refine Produces.start g.body (n := 13) (s := base w a b Bank.empty) ?_ rfl
-    refine At.write (g.body.site 0) 12 w.n.toUInt64 rfl ?_
-    refine At.write (g.body.site 1) 6 0 rfl ?_
+    refine At.set (g.body.site 0) w.n.toUInt64 rfl ?_
+    refine At.set (g.body.site 1) 0 rfl ?_
     exact At.rebase (fill g nonempty 0 (Nat.zero_le _) a (.refl a) (by intro _ h; omega)) rfl
   obtain ⟨cost,ok,_,_,ran,src,dst,rfl,rfl,post⟩ := out
   exact ⟨cost,ok,src,dst,ran,post⟩
