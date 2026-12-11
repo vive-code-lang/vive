@@ -8,7 +8,7 @@ import Vive.Core.Reference.FrameOccupancy.Facts
 namespace Vive.Core.ElementCheck
 open Reference
 open Reference.FrameOccupancy.Composition (resident resident_effect)
-open SlotRestore (Holder Located Unchanged Relocation unchangedWord following)
+open SlotRestore (Holder Located Unchanged Relocation)
 
 private theorem indexed (read : readIndexed s table = .ok (count,cells)) :
     ∃ root, liveAt s table = .ok root ∧ ∀ i, resident root i = cells[i]?.join := by
@@ -163,12 +163,11 @@ private theorem moved (old : Known facts s) (keep : Unchanged op ok s t) (move :
     Known (facts.filterMap (carry op ok)) t := by
   intro f mem
   obtain ⟨prev,at_,hit⟩ := List.mem_filterMap.mp mem
-  obtain ⟨_,stable,rest⟩ := Option.bind_eq_some.mp hit
-  obtain ⟨loc,there,eq⟩ := Option.bind_eq_some.mp rest
-  have h : SlotRestore.stableIndex prev.index op ok := by simpa [guard] using stable
+  obtain ⟨_,there,eq⟩ := Option.bind_eq_some.mp hit
   cases eq
   obtain ⟨root,read,result⟩ := old prev at_
-  exact ⟨root,following there read keep move,fun i pos => result i ((unchangedWord h keep).symm.trans pos)⟩
+  obtain ⟨placed,key⟩ := SlotRestore.indexed_after there read keep move
+  exact ⟨root,placed,fun i pos => result i (key.symm.trans pos)⟩
 
 private theorem retained (old : Known facts s) (raw : runOp policy s m op = .ok out) :
     Known (next used op out.ok facts) out.slots := by

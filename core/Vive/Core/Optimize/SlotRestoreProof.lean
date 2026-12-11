@@ -2,6 +2,7 @@
 import Vive.Analysis.Flow
 import Vive.Core.Optimize.SlotRestore
 import Vive.Core.Optimize.SlotRestore.Location
+import Vive.Core.Optimize.SlotRestore.ProjectionProof
 import Vive.Core.ReferenceHistory
 import Vive.Core.Reference.ElementLoan
 
@@ -197,12 +198,11 @@ private theorem retained (old : Tracks v ⟨s,origin⟩)
     Tracks (kept? op ok v) ⟨t,origin⟩ := by
   intro w hit
   obtain ⟨a,found,rest⟩ := Option.bind_eq_some.mp hit
-  obtain ⟨_,guarded,rest⟩ := Option.bind_eq_some.mp rest
   obtain ⟨_,there,eq⟩ := Option.bind_eq_some.mp rest
-  have held : stableIndex a.index op ok := by simpa [guard] using guarded
   cases eq
   obtain ⟨⟨pos,count,cells,read,holder,vacancy⟩,original,remember,marks⟩ := old a found
-  refine ⟨⟨pos,count,cells,(unchangedWord held keep).trans read,following there holder keep move,vacancy⟩,original,remember,?_⟩
+  obtain ⟨placed,key⟩ := indexed_after there holder keep move
+  refine ⟨⟨pos,count,cells,key.trans read,placed,vacancy⟩,original,remember,?_⟩
   intro j h val placed src
   simp only [project_eq,Array.getElem?_map] at placed
   cases old_ : a.origins[j]?.join with

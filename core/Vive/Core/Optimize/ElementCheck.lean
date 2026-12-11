@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Flow.Solver
-import Vive.Core.Optimize.SlotRestore
+import Vive.Core.Optimize.SlotRestore.Holder
 
 namespace Vive.Core.ElementCheck
-open SlotRestore (Holder stableIndex)
+open SlotRestore (Holder)
 
 /-- Each of these instructions tests for a resident element before doing
     anything else. On an unchanged place and index its decision is stable. -/
@@ -104,8 +104,7 @@ def remember (facts : List Fact) : Option Fact → List Fact
     else (f :: facts).take Analysis.factLimit
 
 def carry (op : Op) (ok : Bool) (f : Fact) : Option Fact := do
-  guard (stableIndex f.index op ok)
-  return {f with table := ← f.table.after? op ok}
+  return {f with table := ← f.table.indexedAfter? f.index op ok}
 
 /-- A lookup tests the input place. A length is measured into a fresh
     register. Follow both by the same write and relocation analysis. -/

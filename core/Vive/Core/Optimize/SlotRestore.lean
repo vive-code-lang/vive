@@ -24,13 +24,9 @@ def join (a b : Option Vacancy) : Option Vacancy := do
   guard (x.table == y.table && x.index == y.index)
   return {x with origins := x.origins.zipWith shared y.origins}
 
-def stableIndex (idx : Arg) (op : Op) (ok : Bool) : Bool :=
-  match idx with | .lit _ => true | .reg i => CallFrame.keeps {} i ok op
-
 def kept? (op : Op) (ok : Bool) (v : Option Vacancy) : Option Vacancy := do
   let s ← v
-  guard (stableIndex s.index op ok)
-  let table ← s.table.after? op ok
+  let table ← s.table.indexedAfter? s.index op ok
   return {s with table, origins := project op ok s.origins}
 
 def next (width : Nat → Nat) (op : Op) (ok : Bool) (v : Option Vacancy) : Option Vacancy :=
