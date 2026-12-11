@@ -2820,7 +2820,9 @@ for a library owner that handles disposal.
 
 For a typed view, you can declare `type Item<T> = Row<T>` before
 `record Row<T> repr C amount:T derive copy forget`. A function with
-`edit rows:mutview<Item<word>>` can write `rows[i].amount += 1`.
+`edit rows:mutview<Item<word>>` can write `rows[i].amount += 1`. To name the
+whole view, write `type Items = Writable<Item<word>>`. The declaration
+`type Writable<T> = mutview<T>` can follow it.
 
 In a type annotation, use `T[n]` for an array of `n` items and `T[]`
 for a shared slice. For example, `u8[4][2]` holds two four-byte rows.
