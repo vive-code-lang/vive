@@ -58,22 +58,13 @@ private def schema (env : TypeEnv) (xs : Array Ty) : List String :=
 
 /-- Private constructed nominals belong to the Surface unit. Provider-owned raw
     resources and stored variants keep their checked Core identity. -/
-def declarations (m : CheckedModule) : Array Source.Declaration := Id.run do
-  let env := m.types
+def declarations (env : TypeEnv) : Array Source.Declaration := Id.run do
   unless env.hasOwners do return #[]
   let mut declarations := #[]
   let mut visited : Std.HashSet String := {}
   let mut work := (env.records.toList.map fun (n,_) => Ty.named n) ++
-    (env.sums.toList.map fun (n,_) => Ty.named n)
-  -- A provider can deliver a Result on two physical exits, with no
-  -- stored variant. Emit storage for implemented frames and local receipts.
-  for f in m.functions do
-    let .function fn := f.decl.value | continue
-    unless fn.body matches .statements .. | .framed .. do continue
-    work := f.result :: work
-    for (_,ty) in f.params do work := ty :: work
-    for (_,ty) in f.bindings do
-      if ty matches .result .. then work := ty :: work
+    (env.sums.toList.map fun (n,_) => Ty.named n) ++
+    (env.signatures.toList.flatMap fun (_,sig) => sig.result :: (sig.params.toList.map (·.2)))
   while !work.isEmpty do
     let ty := work.head!
     work := work.tail!

@@ -128,7 +128,7 @@ def exportInputs (p : Program) (entries : Array String) (outputDir : Option File
     for file in p.providerFiles do
       preamble := preamble.push {header := {number := 1,content := ["import",outputDir.elim file.toString (relativeImport file)],file := some root.label}}
       imported := reserved
-  preamble := preamble ++ Ownership.declarations p.checked
+  preamble := preamble ++ Ownership.declarations p.checked.types
   let mut helpers : GeneratedHelpers := {}
   for f in checked do
     let some layout := bindings.layouts[f.decl.name.text]? | continue
