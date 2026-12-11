@@ -9,17 +9,6 @@ import Vive.Compiler.Correspondence.Trace
 namespace Vive.Compiler.Correspondence.Frame
 open Core Reference
 
-def inputs (size : Nat) : Shape := (Array.range size).map (.value 0 ·)
-
-private theorem values (s : Slots) : Models #[s] (inputs s.size) s := by
-  refine ⟨by simp [inputs],fun i => ?_⟩
-  by_cases in_ : i < s.size
-  · simp [inputs,Symbol.get,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,in_]
-  · have left : (inputs s.size)[i]? = none := Array.getElem?_eq_none (by simpa [inputs] using Nat.le_of_not_gt in_)
-    have right : s[i]? = none := Array.getElem?_eq_none (Nat.le_of_not_gt in_)
-    simp [Symbol.get,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,left,right]
-    rfl
-
 abbrev Fetch := Nat → Option Instr
 
 variable {read : Fetch} {use : WordUse} {env : Env}
@@ -69,24 +58,28 @@ private def deriveSpan (read : Fetch) (use : WordUse) :
       else throw "wrong division refusal continuation"
     | _ => throw s!"unexpected arithmetic instruction at {pc}"
 
-def WordUse.meaning (use : WordUse) (size : Nat) :=
-  Expression.operationMeaning use.operator use.wrapping
-    ((inputs size).read use.left) ((inputs size).read use.right) use.framed
+private def WordUse.describe (use : WordUse) (shape : Shape) :=
+  Expression.operationMeaning use.operator use.wrapping (shape.read use.left) (shape.read use.right) use.framed
+
+def WordUse.meaning (use : WordUse) (size : Nat) := use.describe (Shape.inputs size)
 
 def WordUse.Valid (u : WordUse) (read : Fetch) (size : Nat) : Prop :=
-  ∃ body, u.meaning size = .ok body ∧ Span read u (u.stop-u.start) u.start 1 (inputs size) body
+  ∃ body, u.meaning size = .ok body ∧ Span read u (u.stop-u.start) u.start 1 (Shape.inputs size) body
 
-private def certifyUse (read : Fetch) (size : Nat) (u : WordUse) : Result (PLift (u.Valid read size)) := do
-  let actual ← deriveSpan read u (u.stop-u.start) u.start 1 (inputs size)
-  match authored : u.meaning size with
+private def certifyUse (read : Fetch) (shape : Shape) (initial : shape = Shape.inputs size) (u : WordUse) :
+    Result (PLift (u.Valid read size)) := do
+  let actual ← deriveSpan read u (u.stop-u.start) u.start 1 shape
+  match authored : u.describe shape with
   | .error why => throw why
   | .ok expected =>
-    if same : expected = actual.val then return ⟨_,authored,same.symm ▸ actual.property⟩
+    if same : expected = actual.val then
+      return ⟨expected,by rwa [initial] at authored,initial ▸ same.symm ▸ actual.property⟩
     else throw s!"word operator {u.operator} at {u.start} has different operands, guards or result"
 
 def certifyUses (read : Fetch) (size : Nat) :
-    (uses : List WordUse) → Result (PLift (∀ use ∈ uses, use.Valid read size)) :=
-  Certification.all (certifyUse read size)
+    (uses : List WordUse) → Result (PLift (∀ use ∈ uses, use.Valid read size))
+  | [] => .ok ⟨by simp⟩
+  | x::xs => Certification.all (certifyUse read (Shape.inputs size) rfl) (x::xs)
 
 /-- Run the next k primitive effects, stopping on the first refusal. -/
 def Attempt (read : Fetch) (policy : RunPolicy) :
@@ -165,6 +158,6 @@ theorem WordUse.Valid.run (valid : use.Valid read s.size)
     ∃ body, use.meaning s.size = .ok body ∧ use.continuation ok = some end_ ∧
     Evaluation p policy body.result body.actions #[s] m ok (if ok then out[use.result]! else none) final := by
   obtain ⟨body,meaning,expansion⟩ := valid
-  exact ⟨body,meaning,expansion.sound rfl (values _) ran⟩
+  exact ⟨body,meaning,expansion.sound rfl (Models.identity _) ran⟩
 
 end Vive.Compiler.Correspondence.Frame
