@@ -311,6 +311,25 @@ def concurrent_generations(work):
             raise AssertionError("published a plan for a stale body revision")
 
 
+def shared_graphs(work):
+    """Feature variants share a dependency slot despite using different source trees."""
+    for n in (3, 7):
+        project = work / str(n)
+        dep = project / "dep"
+        dep.mkdir(parents=True)
+        (dep / "vive.toml").write_text('[package]\nname="base"\nversion="1"\n')
+        (dep / "lib.vive").write_text(f"fn delta() -> :word = {n}\n")
+        (project / "vive.toml").write_text('[package]\nname="app"\nversion="1"\n'
+                                          '[features.other]\n[dependencies]\nbase="dep"\n')
+        (project / "lib.vive").write_text("fn read() -> :word = delta()?\n")
+    # Returning to the unchanged first tree must restore its dependency.
+    for n in (3, 7, 3):
+        flags = ["--feature", "other"] if n == 7 else []
+        result = subprocess.check_output([driver, "package", "run", work/str(n), "--entry", "read",
+                                          "--cache", work/"cache", "--cache-key", "shared", *flags])
+        assert json.loads(result)["result"] == n
+
+
 def checkouts(work):
     # Same public symbols, different implementation, one shared cache.
     other = work / "other"
@@ -480,5 +499,6 @@ if __name__ == "__main__":
     run(spelling_edits)
     run(toolchain_edits)
     run(concurrent_generations)
+    run(shared_graphs)
     # checkouts starts from the final source and manifest written by loop.
     run(shared, loop, checkouts, report_sites, shared_targets)

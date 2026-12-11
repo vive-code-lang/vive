@@ -44,7 +44,7 @@ class NativeBuild:
         self.session, self.args, self.project, self.data = session, args, project, data
         self.root = root = project.packages[-1]
         self.exports, self.workers = select(args, project.packages, project.images, project.installed, data)
-        self.sources = toolchain.runtime_sources(root, args.program, self.exports, project.indices)
+        self.sources = toolchain.runtime_sources(project, args.program, self.exports)
         self.tools = toolchain.Toolchain(args, project.packages, session.wheel)
         self.source_members = sorted({owner for pkg in project.packages for owner in pkg.source_members})
 

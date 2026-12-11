@@ -260,8 +260,9 @@ def installed_wheel(store, binary, wheel):
     return wheel
 
 
-def source_request(p, deps, images, indices, *, full):
-    modules = {k: v for d in deps for k, v in indices[d.key].items() if k.startswith("module/")}
+def source_request(p, deps, project, *, full):
+    images = project.images
+    modules = {k: v for d in deps for k, v in project.index(d).items() if k.startswith("module/")}
     return dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, templates=p.templates,
                 contract=p.contract, logicalModules=p.modules, providers=sorted(p.providers.items()),
                 dataSymbols=p.data_symbols, logicalImports=list(modules.values()),
@@ -269,31 +270,81 @@ def source_request(p, deps, images, indices, *, full):
                 imports=[images.admission_path(d, full) for d in deps])
 
 
+def source_inputs(pkg, driver):
+    inputs = dict(driver=driver, sources=pkg.sources, providers=pkg.providers,
+                  dependencies=[d.key for d in pkg.dependencies], templates=pkg.templates,
+                  modules=pkg.modules, contract=file_stamps([pkg.path.parent / pkg.contract]) if pkg.contract else None)
+    if symbols := pkg.data_symbols:
+        inputs["dataSymbols"] = symbols
+    return inputs
+
+
+def sources_current(pkg, state):
+    return (files_current(state["files"]) and
+            (pkg.binary or source_aliases(state["files"], pkg.path.parent) == state["aliases"]))
+
+
 class CheckedPackages:
     """Checked definitions, layout versions and native providers in dependency order."""
 
     def __init__(self, packages, images, located):
         self.packages, self.images, self.located = packages, images, located
-        self.indices, self.installed, self.body_versions, self.structure = {}, {}, {}, {}
+        self._indices, self.installed, self.body_versions, self.structure = {}, {}, {}, {}
+        self.receipts = []
 
-    def publish(self, package, state):
-        self.images.files.update(state["files"])
-        self.indices[package.key] = state["index"]
+    def index(self, package):
+        # Public interface and program queries may need declarations even
+        # when the ordered graph and all its admissions remain unchanged.
+        if package.key not in self._indices:
+            self._indices[package.key] = self.images.store.json("admission", package.key)["index"]
+        return self._indices[package.key]
+
+    def restore(self, saved, inputs):
+        if saved is None or saved["inputs"] != inputs:
+            return False
+        for i, row in saved["receipts"]:
+            pkg = self.packages[i]
+            if (self.images.store.expected("admission", pkg.key) != row["generation"]
+                    or not sources_current(pkg, row)):
+                return False
+        for i, row in saved["receipts"]:
+            self.publish(self.packages[i], row)
+        return True
+
+    def record(self, i, package, state):
+        self._indices[package.key] = state["index"]
+        row = dict(generation=self.images.store.expected("admission", package.key), files=state["files"])
+        if package.binary:
+            version = state["revision"]
+            bodies = {n[5:]: version for n in state["index"] if n.startswith("proc/")}
+            row.update(versions=bodies, structure_version=version, layout_version=version)
+        else:
+            for key in ("versions", "aliases", "structure_version", "layout_version"):
+                row[key] = state[key]
+        self.receipts.append([i, row])
+        self.publish(package, row)
+
+    def publish(self, package, row):
+        self.images.files.update(row["files"])
         if package.binary:
             distribution.install(self.installed, package)
-            version = state["revision"]
-            bodies = ((n[5:], version) for n in state["index"] if n.startswith("proc/"))
-        else:
-            version = state["structure_version" if self.located else "layout_version"]
-            bodies = state["versions"].items()
-        self.structure[package.key] = version
-        self.body_versions.update((name, [package.key, v]) for name, v in bodies)
+        self.structure[package.key] = row["structure_version" if self.located else "layout_version"]
+        self.body_versions.update((name, [package.key, v]) for name, v in row["versions"].items())
 
 
 def admit(packages, compiler, compiler_id, store, work, stats, *, located=False, wheel=None):
     images = Images(store, work)
     index_stamp = wheel or [stamp(__file__), stamp(dependencies.__file__)]
     project = CheckedPackages(packages, images, located)
+    if not packages:
+        return project
+    # Only the same ordered dependency graph can reuse its visibility checks.
+    # A changed input or admission goes through the selective reader below.
+    graph_key = packages[-1].key
+    sources = [None if p.binary else source_inputs(p, index_stamp) for p in packages]
+    inputs = [compiler_id, index_stamp, [[p.key, str(p.path), src] for p, src in zip(packages, sources)]]
+    if project.restore(store.json("admission-graph", graph_key), inputs):
+        return project
     visibility = dependencies.Visibility(packages)
 
     def admit_one(pair):
@@ -313,18 +364,13 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
             return checked, reused, admitted, refreshed, old
         old = store.json("admission", p.key, {})
         manifest = str(p.path)
-        inputs = dict(driver=index_stamp, sources=p.sources, providers=p.providers,
-                      dependencies=[d.key for d in p.dependencies], templates=p.templates,
-                      modules=p.modules, contract=file_stamps([p.path.parent / p.contract]) if p.contract else None)
-        if symbols := p.data_symbols:
-            inputs["dataSymbols"] = symbols
+        inputs = sources[idx]
         same_inputs = False
         moved = None
         local_files = old.get("local_files", False)
         if compiler_id == old.get("compiler") and inputs == old["inputs"]:
             if manifest == old["manifest"]:
-                same_inputs = (files_current(old["files"]) and
-                               source_aliases(old["files"], p.path.parent) == old["aliases"])
+                same_inputs = sources_current(p, old)
             elif local_files and not located:
                 moved = moved_files(Path(old["manifest"]).parent, p.path.parent, old["files"])
                 if moved is not None:
@@ -381,7 +427,7 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
                         return [dict(m, body=store.json("body", key))
                                 for dep in deps for m, key in images.members(dep, names=tables) if key]
 
-                    req = source_request(p, deps, images, project.indices, full=full)
+                    req = source_request(p, deps, project, full=full)
                     req.update(previous)
                     path = write(work / f"{idx}.request", req)
                     if deps and not full:
@@ -473,10 +519,11 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
         for batch in levels.values():
             results = map(admit_one, batch) if len(batch) == 1 else pool.map(admit_one, batch)
             for (idx, package), (checked, reused, admitted, refreshed, state) in zip(batch, list(results)):
-                project.publish(package, state)
+                project.record(idx, package, state)
                 visibility.publish(idx, state)
                 stats["checked"].extend(checked)
                 stats["reused"].extend(reused)
                 stats["admitted_packages"].extend(admitted)
                 stats["refreshed_packages"].extend(refreshed)
+    store.save("admission-graph", graph_key, encode(dict(inputs=inputs, receipts=project.receipts)))
     return project

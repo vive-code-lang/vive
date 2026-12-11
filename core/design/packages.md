@@ -4021,6 +4021,12 @@ worker's sole caller, a speed build can inline the worker. The native
 compiler can then discard writes to the copy on refusal. Edits to the
 caller's own places remain observable. [Example](../tests/integration/source_forms/logical_calls.py)
 
+For an unchanged package graph, the driver can reuse admission without
+loading each declaration and its imported contracts. It compares the ordered
+package inputs, current source files and aliases, and each package's saved
+revision. If another checkout replaced a dependency in the shared cache,
+Vive checks that dependency before using it again.
+
 An edit can take time even when every procedure appears under `reused`.
 Vive still reads the changed package and compares its resolved inputs.
 An editor compares the normalized inputs in memory. The build cache stores

@@ -83,12 +83,13 @@ def compiler_settings(args, sdk_headers, wheel):
     return cc, native_flags, metadata_key(native_config)
 
 
-def runtime_sources(root, program, exports, indices):
+def runtime_sources(project, program, exports):
+    root = project.packages[-1]
     sources = {Path(name).name: [] for name in ("os", "sync", "owned_channel", "native/host_storage")
                if f"std@1/{name}.vive" in root.trusted}
     if program:
         name = exports.roots[0]["name"]
-        signature = indices[root.key].get("proc/" + name)
+        signature = project.index(root).get("proc/" + name)
         if not signature:
             raise ValueError(f"unknown public program entry {program!r}")
         formals = signature[0]["args"]
