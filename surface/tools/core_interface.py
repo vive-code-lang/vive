@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import sys
 
-from .core_declarations import select_declarations, validate_interface
+from .core_declarations import validate_interface
 from .native_frontend import request
 
 CORE = Path(__file__).resolve().parents[2] / 'core'
@@ -21,9 +21,9 @@ CORE = Path(__file__).resolve().parents[2] / 'core'
 
 @dataclass(frozen=True)
 class ProviderSource:
-    """A source identity paired with the checked Core declaration projection."""
+    """A provider path with an optional externally checked declaration projection."""
     entry: Path
-    interface: dict
+    interface: dict | None = None
 
 
 class CoreSourceRejected(RuntimeError):

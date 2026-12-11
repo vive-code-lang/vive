@@ -254,7 +254,8 @@ python3 surface/tools/context.py surface/tests/parameters/program.vive --entry c
 | `--dependencies` | Include all reachable Surface callee bodies, with each shared helper returned once. |
 | `--format source` | Return every loaded Surface file in a logical `files` map, including private bodies and unused imports. |
 | `--format auto` | Choose the shorter of the structured and source responses by serialized UTF-8 byte length, preferring structured on ties. |
-| `--core-library FILE` | Check provider declarations for a resource module. Resource context includes declared access modes and trap finalizers. |
+| `--core-library FILE` | Check provider declarations in the same frontend request as the client. Resource context includes declared access modes and trap finalizers. |
+| `--core-query interpreted` or `--core-query compiled` | Read declarations for `--core-library` with a separate Lake tool. `--lake PATH` or `LAKE` also selects an external query and defaults to interpreted mode. |
 
 The context query uses the same source snapshot for the selected bodies and the revision. If it reports `S_STALE`, a file or an import changed during the query. Inspect again to read the new source.
 
