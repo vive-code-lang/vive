@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Internal scalar return-payload preview; no draft is parsed or published."""
 import argparse
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import subprocess
@@ -8,7 +9,7 @@ import sys
 
 from surface.tools import edit, provider_snapshot, resource_edit
 from surface.tools.authored_source import SourceLines
-from surface.tools.core_interface import CoreSourceRejected
+from surface.tools.core_interface import CoreSourceRejected, query_batch
 from surface.tools.native_frontend import Diagnostic, Site, request
 
 
@@ -41,8 +42,20 @@ def _payload_range(source, tokens, line, column, body_start, body_end):
 
 
 def _preview(path, entry, line, column, *, provider, lake, expected, payload=None):
-    graph, root, (body_start, body_end) = resource_edit._prepare_inspection(path, entry)
-    captured = provider_snapshot.capture(provider, lake=lake) if provider is not None else None
+    graph, _, span = resource_edit._prepare_inspection(path, entry)
+    with (nullcontext() if provider is None else query_batch()) as batch:
+        captured = None if provider is None else provider_snapshot.capture(provider, lake=lake, batch=batch)
+        draft = _draft(graph, span, entry, line, column, captured=captured, expected=expected, payload=payload)
+        if captured is not None:
+            captured.require_current(lake=lake, batch=batch)
+        if not graph.unchanged():
+            raise edit.EditError('E_STALE', 'Surface source changed during preview')
+        return draft
+
+
+def _draft(graph, span, entry, line, column, *, captured, expected, payload):
+    root = graph.root
+    body_start, body_end = span
     extras = (dict(provider=str(captured.entry), providerInterface=captured.interface)
               if captured is not None else {})
     if captured is None:
@@ -81,10 +94,6 @@ def _preview(path, entry, line, column, *, provider, lake, expected, payload=Non
             raise edit.EditError('E_DRAFT_FOCUS', 'payload must preserve the authored return terminator')
         candidate = source[body_start:body_end + delta]
 
-    if captured is not None:
-        captured.require_current(lake=lake)
-    if not graph.unchanged():
-        raise edit.EditError('E_STALE', 'Surface source changed during preview')
     result = dict(status='incomplete', entry=entry, revision=revision, revision_scope=scope,
                   focus=dict(head=[line, column], offsets=[start, end], units='unicode-codepoints',
                              original=root.text[start:end]),
