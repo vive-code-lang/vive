@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Worker.Calls
-import Vive.Source.Rows
 
 /-!
 # The scalar C adapter for an external provider
@@ -122,28 +121,10 @@ def mode : Tokens → Option (Bool × Tokens)
   | .name "uint64_t" :: ts => some (false,ts)
   | _ => none
 
-def prototypeWith (item : TokenReader α) (text symbol : String) : Option (List α) := do
-  let .name "extern" :: .name "bool" :: .name name :: .symbol "(" :: ts ← Lexer.tokenize text | none
-  guard (symbol == name)
-  if let [.name "void",.symbol ")",.symbol ";"] := ts then return []
-  let (args,[.symbol ";"]) ← TokenReader.parameters item ts | none
-  return args
-
-def prototype := prototypeWith mode
-
 end Parser
 
-/-- Read the first well-formed declaration of this symbol. Stream the
-    rows and check the name prefix before tokenizing a candidate.
-    The prototype reader checks the complete name and parameter list. -/
 def declarationWith (item : TokenReader α) (texts : List String) (symbol : String) : Option (List α) :=
-  let name := symbol.toSubstring
-  texts.findSome? fun text =>
-    let candidates := Source.Rows.collectWith text (fun row => do
-      let rest ← row.slice.dropPrefix? "extern bool ".toSubstring
-      let _ ← (rest.dropWhile Lexer.spaces).dropPrefix? name
-      return row.slice) {} #[]
-    candidates.findSome? fun line => Parser.prototypeWith item line.toString symbol
+  Scalar.Parser.findPrototype texts [.name symbol] (TokenReader.formals item)
 
 def declaration := declarationWith Parser.mode
 

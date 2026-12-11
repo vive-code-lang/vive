@@ -39,7 +39,12 @@ where
     | .done, _ => none
     | .more next, ts => commaSep ")" List.cons [] read (fun rest => go (next ()) rest) ts
 
-/-- Calls can have an empty argument list. Function definitions spell it `void`. -/
+/-- Prototypes and definitions spell an empty parameter list `void`. -/
+def formals (read : TokenReader α) : TokenReader (List α)
+  | .name "void" :: .symbol ")" :: rest => some ([],rest)
+  | ts => parameters read ts
+
+/-- Calls can have an empty argument list. -/
 def arguments (read : TokenReader α) : TokenReader (List α)
   | .symbol ")" :: rest => some ([],rest)
   | ts => parameters read ts
