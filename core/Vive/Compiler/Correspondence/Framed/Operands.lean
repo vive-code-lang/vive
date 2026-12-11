@@ -328,9 +328,10 @@ def wholeBytes (site : Site) (src : Expr) (ty : Core.Ty) (target : Option String
   openRange site "bytes.window" dst root "0" size
   return dst
 
-def withPackedPlace (base : Expr) (editing : Bool)
+/-- Use a descriptor directly or borrow the owner's whole extent for
+    the duration of one selector or consecutive field sequence. -/
+def withPackedSource (src : Expr) (editing : Bool)
     (access : String → String → Read Unit) : Read Unit := do
-  let .field src _ := base | throw "expected a packed selector"
   let site := src.site
   let (name,fields) ← address src
   let root := ".".intercalate (name :: fields)
@@ -345,29 +346,36 @@ def withPackedPlace (base : Expr) (editing : Bool)
   access window op
   effect site "drop" [window]
 
+def withPackedPlace (base : Expr) (editing : Bool)
+    (access : String → String → Read Unit) : Read Unit := do
+  let .field src _ := base | throw "expected a packed selector"
+  withPackedSource src editing access
+
 def carrier (root : String) : Read String := do
   let some kind := (← typeOf root).bind (← read).calls.wordView?
     | throw s!"unsupported carrier at '{root}'"
   return kind
 
+def orderedField (t : Surface.Token) : Read (Expr × Surface.Frame.PackedLayout) := do
+  let [base,width] := t.text.splitOn "." | throw "expected a view and packed width"
+  let some fmt := Surface.Frame.PackedLayout.parse? width true | throw "unknown packed layout"
+  return (.name {t with text := base},fmt)
+
 /-- A zero selector chooses little-endian byte order. Each arm issues
     one read or write, using operands captured before the split. -/
-def packed (site : Site) (receiver selector : String)
-    (access : String → String → Read Unit) : Read Unit := do
-  let [base, width] := receiver.splitOn "." | throw "expected a view and packed width"
-  let root ← name base
-  let some fmt := Surface.Frame.PackedLayout.parse? width true | throw "unknown packed layout"
+def packedOrder (site : Site) (fmt : Surface.Frame.PackedLayout) (selector : String)
+    (access : String → Read Unit) : Read Unit := do
   let le := fmt.raw ++ "le"
   let be := fmt.raw ++ "be"
   if let some n := selector.toNat? then
-    return ← access root (if n == 0 then le else be)
+    return ← access (if n == 0 then le else be)
   let big ← label
   let end_ ← label
   effect site "eq" [selector, "0"] (.otherwise big)
-  access root le
+  access le
   goto site end_
   mark site big
-  access root be
+  access be
   mark site end_
 
 def integerInto (site : Surface.Site) (promotion : Option Core.IntDomain) (dst src : String) : Read Unit := do

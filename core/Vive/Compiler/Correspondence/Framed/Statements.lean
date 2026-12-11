@@ -143,12 +143,13 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   match target with
   | .index (.call t #[order]) _ offset =>
     if origin.update.isSome then throw "packed order is not an update place"
+    let (src,fmt) ← orderedField t
     let endian ← hold order (← wordInput order) (mayWrite offset || mayWrite e)
-    let fmt := Surface.Frame.PackedLayout.access? (.call t #[order])
-    let (i, v) ← packedPair offset e (fmt.bind (·.precision))
+    let (i,v) ← packedPair offset e fmt.precision
     consumes [endian]
-    packed site t.text endian.saved fun base fmt =>
-      effect site "bytes.write" [base, i, fmt, v] .propagate
+    withPackedSource src true fun base op =>
+      packedOrder site fmt endian.saved fun layout =>
+        effect site op [base,i,layout,v] .propagate
   | .index base at_ offset =>
     let (base, width) ← byteAccess base
     let (base,close) ← match base with

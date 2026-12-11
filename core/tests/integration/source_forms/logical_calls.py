@@ -3471,6 +3471,7 @@ fn caller(edit lane:mutbytes, val n) -> x y end
     result = observe(fn, data, len(data), 1)
     assert result == (2, 4, 6), result
     assert list(data) == [5, 1, 2, 2, 4], list(data)
+    check_framed(work)
 
 
 def check_framed(work):
@@ -4543,6 +4544,8 @@ fn caller x -> echo low high
     x = 2**63 - 1
     assert observe(fn, x) == (x, 0xbf800000, 0x43e0000000000000)
     assert observe(fn, 0) == (0, 0, 0)
+    assert observe(fn, 2**63) == (2**63, 0, 0xc3e0000000000000)
+    check_framed(work)
 
 
 def check_bit_selectors(work):
@@ -5991,22 +5994,25 @@ fn caller(src:Octets, endian:word) -> offset field total:word
         assert observe(fn, data, 5, 0) == (1, 0x0302, 0x0406)
         assert observe(fn, data, 5, 1) == (1, 0x0203, 0x0406)
         assert not fn(data, 2, 0, c.byref(WORD()), c.byref(WORD()), c.byref(WORD()))
+        check_framed(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """private fn next(edit n:word) -> i:word
   n += 1
   return 0
-fn caller(first count:word) -> accepted visits value:word
+fn caller(first count endian:word) -> accepted visits value:word
   let row:array<u8,8> = ..0
   write row[0] u32be(0x10203040)
   n := 0
   on fail return 0, n, 0
   row[first,count].u16le[next(edit n)?] += 1
-  row.u32be[4] = row.u32be[0]
+  row.u32(endian)[4] = row.u32be[0]
   return 1, n, row.u32be[4]
-""", [WORD, WORD])
-        assert observe(fn, 1, 6) == (1, 1, 0x10213040)
-        assert observe(fn, 1, 8) == (0, 0, 0)
-        assert observe(fn, 1, 1) == (0, 1, 0)
+""", [WORD, WORD, WORD])
+        assert observe(fn, 1, 6, 1) == (1, 1, 0x10213040)
+        assert observe(fn, 1, 6, 0) == (1, 1, 0x40302110)
+        assert observe(fn, 1, 8, 1) == (0, 0, 0)
+        assert observe(fn, 1, 1, 1) == (0, 1, 0)
+        check_framed(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         for writing in (False, True):
             work = Path(directory).resolve() / ("write" if writing else "read")
