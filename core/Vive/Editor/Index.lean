@@ -94,9 +94,14 @@ def Index.tokenScope (i : Index) (p : Position) (t : Token) (word : String)
 def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option Symbol := do
   if let some s := visible name then return s
   let base :: fields := name.splitOn "." | none
-  let mut s ← visible base
-  for f in fields do s ← (← i.fields[s.typeName]?)[f]?
-  return s
+  -- A qualified signature member can itself be a record. Resolve the
+  -- named place before traversing its stored fields.
+  let mut path := base
+  let mut owner := visible path
+  for f in fields do
+    path := path ++ "." ++ f
+    owner := (owner.bind fun s => (i.fields[s.typeName]?).bind (·[f]?)) <|> visible path
+  owner
 
 def recordName : Core.Ty → String
   | .ref t => recordName t

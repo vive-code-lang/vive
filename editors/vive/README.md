@@ -66,6 +66,11 @@ In the [B-tree library](../../core/std/btree.vive), use **Go to Definition** on 
 
 For a [named packed layout](../../surface/SYNTAX.md#read-or-edit-packed-fields-in-place), type `data.` on a `bytes<Packet>` view or `raw.Packet.` on raw bytes to see the fields. The same suggestions follow a cut such as `data[..4].` or a call such as `borrow(data)?.` with a single declared result. Keep the receiver on the same line as the dot. Hover shows the scalar type, format and byte offset for each access. Go to Definition selects the field in its layout.
 
+In a procedure with a [qualified input group](../../surface/SYNTAX.md#share-a-signature-across-procedures)
+such as `..left:Point`, type `left.` to see its members. Hover over
+`left.x` to see the checked type. If a member holds a record, use
+**Go to Definition** on its fields as you would on any other record.
+
 ## Typed holes
 
 A marker such as `??send` asks what fits at that point in a draft. Try this procedure with two exits. On refusal, the caller gets the owner back in `x`. On success, the owner moves from `x` to `y`.

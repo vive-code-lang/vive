@@ -152,12 +152,16 @@ def session(work):
     open_file("groups", "defaults word wrapping\nsignature Pair x y\n"
               "fn score(..left:Pair, ..right:Pair, fee=3) -> value ! code\n"
               "  if !left.x fail 9\n  return left.x + right.y + fee\n"
-              f"{qualified}\nfn propagate seed -> result\n{frame}\n{bundle}\n")
+              f"{qualified}\nfn propagate seed -> result\n{frame}\n{bundle}\n"
+              "struct Box n:word\nsignature Work item:Box\nfn peek ..task:Work => task.item.n\n")
     ask(86, "signatureHelp", "groups", 5, qualified.index("5"))
     ask(87, "signatureHelp", "groups", 7, frame.index("why"))
     ask(88, "signatureHelp", "groups", 8, bundle.index("6"))
     ask(89, "signatureHelp", "groups", 8, bundle.index("5"))
     ask(90, "signatureHelp", "groups", 7, frame.index("3"))
+    ask(91, "completion", "groups", 4, len("  return left."))
+    ask(92, "hover", "groups", 4, len("  return left."))
+    ask(93, "definition", "groups", 11, len("fn peek ..task:Work => task.item."))
     open_file("owner", "private record State open in sibling.vive read count:word held:word\n")
     for n, file in [(31, "sibling"), (32, "reader")]:
         open_file(file, "imports owner\nfn size(item:&State) -> n:word\n  return item.count\n")
@@ -247,6 +251,9 @@ def session(work):
     assert values[87]["signatures"][0]["label"].count("right.y") == 3, values[87]
     active = [values[n]["activeParameter"] for n in (88, 89, 90)]
     assert active == [3, 4, 2], active
+    assert [s["label"] for s in values[91]] == ["left.x", "left.y"], values[91]
+    assert values[92]["contents"]["value"] == "left.x: word", values[92]
+    assert values[93]["range"]["start"] == at(9, len("struct Box ")), values[93]
     assert values[30]["contents"]["value"] == values[27]["signatures"][0]["label"]
     assert values[29]["activeParameter"] == 2 and len(values[29]["signatures"][0]["parameters"]) == 4
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]

@@ -19,15 +19,19 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range) : Index :=
   for line in [bounds.start.line:bounds.end.line+1] do
     for t in doc.row (line+1) do
       if contains bounds (doc.start t) && !first.contains t.text then first := first.insert t.text t
+  let labels := Surface.Frame.inputLabels ((index.calls.find? p.sourceName).bind (·.frame.logical))
   let mut idx := index
   for s in p.slots do
+    let name := Surface.Frame.inputLabel labels s.name
+    -- A splice declares each of its places at the qualifier.
+    let key := if name == s.name then name else name.takeWhile (· != '.')
     let named := s.location.bind fun loc => do
       let (_,line) ← Core.sourceLine? loc
-      let t ← doc.findName s.name line 1
+      let t ← doc.findName key line 1
       guard (contains bounds (doc.start t))
       return t
-    let some t := named <|> first[s.name]? | continue
-    let sym := doc.symbol t .variable (s.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
+    let some t := named <|> first[key]? | continue
+    let sym := doc.symbolAt name (t,t) .variable (name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
     idx := idx.bind {sym with typeName := recordName s.ty} bounds
   for n in p.params do
     if let some t := first[n]? then idx := idx.bind (doc.symbol t .typeParameter n) bounds
