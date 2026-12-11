@@ -21,8 +21,8 @@
 Import [byte_layouts.vive](byte_layouts.vive) for the little-endian
 integer layouts `LE16`, `LE24`, `LE32`, `LE48` and `LE64`, and the
 floating-point layouts `LEF32` and `LEF64`. Use the `BE` prefix for
-big-endian data. In a package, add `"byte_layouts"` to
-the `std` dependency's module list. If a sibling file declares the
+big-endian data. In a package, replace the examples’ `imports std/…` lines with
+[standard modules in the manifest](README.md#add-a-module-to-a-program). If a sibling file declares the
 layout, import that file where you use its selectors.
 
 The library declares the byte orders with `static for`.
@@ -56,8 +56,9 @@ corresponding cells in a second buffer.
 For example, a reader can lend a window of big-endian samples to a
 writer that stores them in little-endian order.
 
+<!-- vive:check -->
 ```vive
-import std/byte_layouts.vive
+imports std/byte_layouts
 
 fn window(src:BEF32, first count:word) -> samples:BEF32@src
   return src[first,count]
@@ -87,8 +88,10 @@ the one-, two-, four- and eight-byte integer layouts, their byte widths
 and their low-bit masks. Use the rows to generate a family of checked
 operations without a runtime width test.
 
+<!-- vive:check -->
 ```vive
-import byte_layouts.vive
+imports std/byte_layouts
+
 static for cell width mask in LECells
   fn write_{width}(edit dst:mutbytes, offset value:word)
     dst.cell[offset] = value & mask
@@ -103,8 +106,10 @@ When the size comes from the input, use `LECell` to select the
 layout once. Give the width a name even if your code uses only the
 layout and mask. You can omit the mask with `_`.
 
+<!-- vive:check -->
 ```vive
-import byte_layouts.vive
+imports std/byte_layouts
+
 fn store(edit dst:mutbytes, offset size value:word)
   expand LECell size cell width mask
     dst.cell[offset] = value & mask
@@ -166,8 +171,9 @@ destination. The last three arguments are the source offset, destination
 offset and byte count. This example copies bytes 5 through 12 into the
 first eight bytes of `dst`.
 
+<!-- vive:check -->
 ```vive
-import std/byte_copy.vive
+imports std/byte_copy
 
 fn copy_header src:bytes edit dst:mutbytes
   byte_copy_range(src, edit dst, 5, 0, 8)?
@@ -329,7 +335,10 @@ Import [`ascii_unsigned.vive`](ascii_unsigned.vive) or
 [`ascii_signed.vive`](ascii_signed.vive). For a package, add
 `ascii_unsigned` or `ascii_signed` to its standard library modules.
 
-```text
+<!-- vive:check -->
+```vive
+imports std/ascii_unsigned
+
 fn read_hex(src:bytes) -> value:word
   end, n, overflow = ascii_unsigned(src, 0, 16, 0xffffffff)?
   guard end > 0, end == src.len, overflow == 0
@@ -372,8 +381,9 @@ little-endian byte image, access each word through `LE64`. In a
 [package](../design/packages.md), use `std = { modules = ["bitmap"] }`
 under `[dependencies]` and omit the file import below.
 
+<!-- vive:check -->
 ```vive
-import std/bitmap.vive
+imports std/bitmap
 
 fn mark_interval edit words:mutview<word>, first stop:word
   expand BitmapWords first stop i mask
@@ -429,7 +439,10 @@ Use `BitmapMark` when you need to decide what to do *before* setting a
 bit. It infers the cell width from the view. For example, count new
 positions in a byte bitmap with a checked addition.
 
+<!-- vive:check -->
 ```vive
+imports std/bitmap
+
 fn count_new edit seen:mutbytes, positions:word[] -> count:word ! count
   count = 0
   for bit in positions
@@ -462,8 +475,10 @@ one skip the body, so handle an empty set at the call site.
 A [`ByteSet`](byte_set.vive) uses four words. Values and offsets wrap
 modulo 256. Counts and lengths use the full unsigned word.
 
+<!-- vive:check -->
 ```vive
-import std/byte_set.vive
+imports std/byte_set
+
 calls byte_set: *
 
 fn main()
@@ -545,8 +560,10 @@ sign of zero and the sign and payload of a NaN.
 For a reduction, keep only the best unsigned key. Convert each input
 once and decode the winner at the end.
 
+<!-- vive:check -->
 ```vive
-import std/ieee_order.vive
+imports std/ieee_order
+
 instantiate FloatNumberKey rank u32 f32.inf.bits
 
 fn minimum values:u32[] -> bits:word
@@ -622,7 +639,10 @@ Use `NarrowFP8Row` for packed binary32 inputs. The count is in cells.
 Each cell reads four little-endian bytes and writes one byte using the
 same format parameters and rounding as `f32_bits_to_fp8_bits`.
 
+<!-- vive:check -->
 ```vive
+imports std/compact_float_bits
+
 fn narrow_row edit output:mutbytes input:bytes n width bias extend saturate:word
   expand NarrowFP8Row n output input width bias extend saturate
 ```
@@ -637,7 +657,10 @@ with the name for its binary32 bits. At every index, the fragment reads
 all inputs in list order, then runs the body. A short input stops the
 loop after the last complete set of reads.
 
+<!-- vive:check -->
 ```vive
+imports std/compact_float_bits
+
 fn widen_row edit output:mutbytes input:bytes n width bias extend:word
   expand DecodeFP8Cells n i [input bits] width bias extend
     output.u32le[4 * i] = bits
@@ -857,8 +880,9 @@ For example, two planes can have padding after each source row.
 Store the number of columns and the distance between row starts in
 one record. Both providers accept the same call.
 
+<!-- vive:check -->
 ```vive
-import std/bfloat16_rows.vive
+imports std/bfloat16_rows
 
 struct Grid columns pitch:u32
 fn pack edit dst:mutbytes low high:bytes grid:Grid
@@ -887,8 +911,9 @@ unbiased exponent and the NaN flag. Reject or return another result for
 nonfinite values and exponents above 63. The remaining values truncate
 toward zero, with negative numbers encoded in two's complement.
 
+<!-- vive:check -->
 ```vive
-import std/float_int.vive
+imports std/float_int
 
 fn truncated(bits:word) -> value:word
   expand TruncateFloatWord f32 bits negative exp nan value
@@ -902,7 +927,10 @@ Instantiate `ScaledIntegerToF32 encode` from `float_int` to convert a fixed-poin
 
 Use `IntegralFloat` from `float_int` to round a raw encoding to an integral value in the same format.
 
+<!-- vive:check -->
 ```vive
+imports std/float_int
+
 instantiate IntegralFloat round_bf16 bf16
 
 fn ceil_bf16_bits(raw:word) -> result:word
@@ -928,7 +956,10 @@ to zero.
 
 To round and clamp a floating-point value to a full integer type, name the two types. The library takes the width and signedness from the destination.
 
+<!-- vive:check -->
 ```vive
+imports std/float_int
+
 instantiate SaturatingCast to_byte f32 i8
 
 fn pixel(x:f32) -> channel:i8
@@ -943,7 +974,10 @@ Use `word` as the carrier for widths through 64, or `u32` with a binary32 source
 
 To fix the destination, pass the width and signedness to `SaturatingField` before the two flags. This example converts binary32 to a signed byte, flushing subnormals and mapping NaNs to 127.
 
+<!-- vive:check -->
 ```vive
+imports std/float_int
+
 instantiate SaturatingField round_field f32 u32 8 1 true true
 
 fn signed_byte(bits:word) -> result:word
@@ -960,6 +994,7 @@ Use ambient arithmetic when a native caller observes the rounding mode, exceptio
 
 In a logical frame, `with ambient` applies these native operations to infix `+`, `-`, `*`, `/` and all six comparisons on concrete `f32` or `f64` values. Grant the file containing the block. Each operator lowers to a separate private leaf in source expression order. Compile with contraction disabled when separate rounding matters.
 
+<!-- vive:check -->
 ```vive
 fn lower_bound(x scale offset floor:f64) -> value:f64
   with ambient

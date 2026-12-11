@@ -224,6 +224,13 @@ From the repository root, run `make setup` for the documentation dependencies. `
 
 For a small, repeatable shell example, put `<!-- vive:run -->` immediately before a fenced `sh` block. Follow it with a fenced `json` or `text` block containing the expected standard output. The [first run in the README](../README.md#run-a-program) shows the rendered pair. The runner starts each block in a fresh shell at the repository root, in page order. Blocks on a page share a temporary directory through `$TMPDIR`. For a command that demonstrates a failure, give the expected exit status in the marker, such as `<!-- vive:run exit=1 -->`. Derive expected values from the example’s semantics, and review changes to them alongside the code.
 
+For a complete standalone program, put `<!-- vive:check -->` immediately
+before a fenced `vive` block. The runner copies the published code into
+a temporary file and calls `./vive check` on it. Include imports and
+type defaults, as in [this collection example](../core/std/map.md#copy-or-borrow-a-value).
+To check the result of calling a procedure, use a shell example with
+`./vive run` and the expected output.
+
 ### Check the local site
 
 For navigation or rendering changes, run `./vive docs`, open the [local manual](http://localhost:8787) and follow the affected route from the home page. Check the destination heading, code blocks and tables at a narrow width. In a second terminal, run `.venv/bin/python scripts/check_site.py` to check the generated links. With Playwright installed, `node scripts/browser_check.cjs` exercises navigation, search, keyboard access and themes. Set `BROWSER_ENGINE=firefox` for Firefox. Keep the site available until the checks finish.

@@ -5,7 +5,7 @@ Use the Core libraries to store values, borrow parts of a collection, process by
 Use [native storage and floating-point scopes](native-services.md) for mapped files, private pages, POSIX mutexes, lazy shared bytes and calls that restore the thread’s floating-point environment.
 
 Run `vive signature std/fold.vive` with an installed wheel or
-`./surface/vive signature core/std/fold.vive` in the checkout
+`./vive signature core/std/fold.vive` in the checkout
 to see the library's procedures and templates. Add `--entry ViewFold`
 to [inspect its arguments and invocation](../../surface/BUILDING.md#inspect-a-call).
 
@@ -58,8 +58,7 @@ Build the compiler with the [Core setup](../README.md#try-it). From the reposito
 
 <!-- vive:run -->
 ```sh
-cd core
-lake exe vive run examples/owned-collections.vive
+./vive run core/examples/owned-collections.vive
 ```
 
 ```json
@@ -72,9 +71,14 @@ Follow the `else lose_both` branch of `deque_push_back` to see who owns what on 
 
 ## Add a module to a program
 
-In a standalone file, write `import std/byte_translate.vive` to load the
-compiler’s copy of that library. If `std/byte_translate.vive` exists beside
-your file, it wins. Use `./std/byte_translate.vive` to require the local copy.
+Copy any example that starts with `imports std/` into `example.vive` and
+check it with `./vive check example.vive` from the checkout root. With an
+installed wheel, use `vive check example.vive`.
+
+`imports std/byte_translate` looks for `std/byte_translate.vive` beside
+your file, then in the compiler’s library. Use `import ./std/byte_translate.vive`
+to require the local copy. In a package, omit the `imports std/…` line
+and select the same modules under `[dependencies]`.
 
 For a named module, `import std.map as table;` gives the caller names such as `table.Map` and `table.borrow_bytes`. In a package, list the modules you use in `vive.toml`. [Map client](../tests/integration/typed_modules/std_map.vive) · [Build and run a package](../design/packages.md)
 
@@ -126,8 +130,10 @@ A caller can keep the layout in a record. In this example, `..shape`
 supplies the four layout inputs by name. The call widens the smaller
 unsigned fields to words. It borrows the record and both byte inputs.
 
+<!-- vive:check -->
 ```vive
-import std/byte_translate.vive
+imports std/byte_translate
+
 places: word
 struct Grid width:u8 rows count:u32 pitch
 fn decode src table:bytes shape:&Grid edit dst:mutbytes
@@ -150,8 +156,9 @@ the duration of the loop. The two slices select the source and output
 windows. Between them, `..` supplies `width`, `rows`, `count` and
 `pitch` from the current job.
 
+<!-- vive:check -->
 ```vive
-import std/byte_translate.vive
+imports std/byte_translate
 
 struct Job origin extent offset capacity:word width:u8 rows count:u32 pitch:word
 fn decode src table:bytes edit dst:mutbytes jobs:slice<Job>
@@ -197,8 +204,9 @@ below `width` in each row. The body receives the row, column and
 `origin + row * pitch + offsets[column]` modulo 2^64. This gathers the
 first byte of each run into the corresponding output column.
 
+<!-- vive:check -->
 ```vive
-import strided_range.vive
+imports std/strided_range
 
 fn gather_starts(edit dst:mutbytes, src:bytes, offsets:i64[], origin rows pitch width run:word)
   expand IndexedRowRuns offsets origin rows pitch width run row col at
@@ -350,8 +358,10 @@ its container. Use [Resident](resident.vive) for an optional heap cell.
 Both start empty with `..0`. Moving a populated resident keeps the
 item at the same address. A live loan still restricts moves and edits.
 
+<!-- vive:check -->
 ```vive
-import std/resident.vive
+imports std/resident
+
 struct Counter value:word
 
 fn increment(x:word) -> out:word
@@ -381,8 +391,9 @@ in a layout you choose. This example replaces the minimum of a nonempty
 heap in `rows[1]` through `rows[n]`. The vacant position moves down
 until the replacement fits.
 
+<!-- vive:check -->
 ```vive
-import std/indexed_heap.vive
+imports std/indexed_heap
 
 fn replace_min edit rows:mutview<word> n value:word
   hole = 1
@@ -403,9 +414,12 @@ In either walk, `break` leaves `hole` at its current position.
 Use [`slice_compare`](slice_compare.vive) to compare two sequences or
 check their order. The windows can overlap and the elements stay in place.
 
+<!-- vive:check -->
 ```vive
-fn same_windows<T> rows:T[] first second count =>
-  return slice_equal(rows[first,count], rows[second,count])?
+imports std/slice_compare
+
+fn same_windows<T> rows:T[] first second count:word -> word
+  slice_equal(rows[first,count], rows[second,count])?
 ```
 
 The call infers that `T` supports key equality. Lengths must match and
@@ -420,8 +434,7 @@ windows of two-field keys. The first pair differs. The last two keys match.
 
 <!-- vive:run -->
 ```sh
-cd core
-lake exe vive run examples/compare_windows.vive demo
+./vive run core/examples/compare_windows.vive demo
 ```
 
 ```json
@@ -435,7 +448,10 @@ integer and each row is safe to copy. Supply two places indexed by
 the same position. For example, sort a batch of readings by station,
 then time. The last key in the list has highest priority.
 
+<!-- vive:check -->
 ```vive
+imports std/radix_sort
+
 places: word
 struct Reading station time value:word
 signature Batch rows scratch:mutview<Reading>
@@ -547,10 +563,13 @@ Give `ViewFold` a name, an item type, a state type and an operation.
 For example, the following function finds the highest reading or keeps
 the previous peak if none is higher.
 
+<!-- vive:check -->
 ```vive
+imports std/fold
+
 instantiate ViewFold highest i16 i16 max
 
-fn update(values:view<i16>, peak:i16) -> :i16
+fn update(values:view<i16>, peak:i16) -> i16
   return highest(values, peak)?
 ```
 
@@ -576,11 +595,14 @@ loop over the whole view.
 
 ### Reduce several rows together
 
-Use `FoldRows` from the same module when several reductions visit
+Use `FoldRows` from `view_fold` when several reductions visit
 the same positions. List each result next to its source. For example,
 to find the peak byte in each of two streams, start both peaks at zero.
 
+<!-- vive:check -->
 ```vive
+imports std/view_fold
+
 fn peaks(a b:bytes, n:word) -> left right:word
   expand FoldRows [x a, y b] 0 n 1 peak row pos 0
     peak .= max(row[pos])
@@ -597,7 +619,10 @@ Here an empty interval returns two zeros.
 For sums that start with the first sample, use `RowSums`. This example
 keeps the first sample's sign even when it is negative zero.
 
+<!-- vive:check -->
 ```vive
+imports std/view_fold
+
 fn sums(a b:bytes, n:word) -> left right:f32
   guard n
   expand RowSums [x a, y b] n 4 src pos (src.f32le[pos])
@@ -617,9 +642,9 @@ views, the column and row counts, the first byte offset and the
 distance in bytes between rows. Negative distances use a two's
 complement word. This example publishes each NaN in canonical form.
 
+<!-- vive:check -->
 ```vive
-import std/view_fold.vive
-import std/ieee_bits.vive
+imports std/view_fold std/ieee_bits
 
 fn sum_columns(src:bytes, edit dst:mutbytes, start pitch rows:word)
   let row:bytes
@@ -669,8 +694,9 @@ between row starts in cells. Each row should fit in the view and its
 pitch should cover all the columns. A short view refuses at the first
 missing cell and keeps earlier sums.
 
+<!-- vive:check -->
 ```vive
-import std/pairwise_sum.vive
+imports std/pairwise_sum
 
 fn sum_tile(edit tile:mutbytes)
   PairwiseColumnSums 32 tile 4 2 3
@@ -690,7 +716,10 @@ Select `partition_point` when you can test an index without building
 a sorted collection. For a table sorted by end offset, this example
 finds the first range that ends after `offset`.
 
+<!-- vive:check -->
 ```vive
+imports std/partition_point
+
 fn containing(ends:view<word>, offset:word) -> row:word
   expand PartitionPoint i ends.len before
     before = ends[i] <= offset
@@ -730,7 +759,10 @@ Select the `splitmix64` module. `FindBucket` multiplies the key by
 table of `2^b` slots. It visits consecutive slots, wrapping through
 zero, until it finds this key or a slot whose occupancy is zero.
 
+<!-- vive:check -->
 ```vive
+imports std/splitmix64
+
 defaults word wrapping
 
 fn insert edit keys:mutview<word> key
