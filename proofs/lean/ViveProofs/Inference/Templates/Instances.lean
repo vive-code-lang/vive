@@ -37,9 +37,9 @@ private theorem specialize_ref {arg : Ty} (named : Named env arg) (allow : Allow
   rw [← (optional_iff ..).mp update]
   obtain ⟨n, rfl, valid⟩ := allow
   by_cases eq : n.text = b
-  · simp [slot, Elaboration.Templates.typeRef, Elaboration.Templates.substitute, eq, TypeEnv.resolve]
+  · simp [slot, Elaboration.Templates.typeRef, TypeRef.mapNamesM, Elaboration.Templates.substitute, eq, TypeEnv.resolve]
     exact named
-  · simp [slot, Elaboration.Templates.typeRef, Elaboration.Templates.substitute, eq, TypeEnv.resolve]
+  · simp [slot, Elaboration.Templates.typeRef, TypeRef.mapNamesM, Elaboration.Templates.substitute, eq, TypeEnv.resolve]
 
 def inputTypes (t : NumericTemplate) (arg : Ty) := t.parameterTypes.map (·.getD arg)
 def outputType (t : NumericTemplate) (arg : Ty) := t.resultType.getD arg

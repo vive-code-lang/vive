@@ -82,10 +82,8 @@ def typeName (names : Names) (s : Scope) (t : Token) : Except String Token := do
   unless d.any (fun d => isType d.value) do s.problem t "S_TYPE" s!"unknown type {t.text}"
   return {t with text := names.canonical owner.unit.parsed.name.text n true}
 
-def typeRef (names : Names) (s : Scope) : TypeRef → Except String TypeRef
-  | .named t => .named <$> typeName names s t
-  | .host t => pure (.host t)
-  | .result ok err => do return .result (← typeName names s ok) (← typeName names s err)
+def typeRef (names : Names) (s : Scope) (ref : TypeRef) : Except String TypeRef :=
+  ref.mapNamesM (typeName names s)
 
 /-- A template binder is lexical type syntax, never a global domain declaration.
     Free references still pass through the ordinary visibility/name authority. -/
@@ -93,24 +91,8 @@ def scopedTypeName (names : Names) (s : Scope) (parameters : Array Token)
     (t : Token) : Except String Token :=
   if parameters.any (·.text == t.text) then pure t else typeName names s t
 
-def scopedTypeRef (names : Names) (s : Scope) (parameters : Array Token) :
-    TypeRef → Except String TypeRef
-  | .named t => .named <$> scopedTypeName names s parameters t
-  | .host t => pure (.host t)
-  | .result ok err => do
-    let ok ← scopedTypeName names s parameters ok
-    let err ← scopedTypeName names s parameters err
-    return .result ok err
-
-private def annotation (names : Names) (s : Scope) (parameters : Array Token)
-    (t : Token) : Except String Token := do
-  -- Syntax retains the structured spelling for local annotations as a single token.
-  if t.text.startsWith "Result[" then
-    if let [ok,err] := ((t.text.drop 7).dropRight 1).splitOn "," then
-      let ty ← scopedTypeRef names s parameters (.result {t with text := ok} {t with text := err})
-      return {t with text := ty.spelling}
-  if t.text.startsWith "host " then return t
-  scopedTypeName names s parameters t
+def scopedTypeRef (names : Names) (s : Scope) (parameters : Array Token) (ref : TypeRef) : Except String TypeRef :=
+  ref.mapNamesM (scopedTypeName names s parameters)
 
 def functionName (names : Names) (s : Scope) (t : Token) : Except String Token := do
   let (owner,n,d) ← member names s t
@@ -133,7 +115,7 @@ def rewrite (ns : Names) (s : Scope) (parameters : Array Token) : NameRewrite wh
   call := fun t =>
     if parameters.any (·.text == t.text) then pure {t with role := .spelling t.text}
     else callName ns s t
-  annotation := annotation ns s parameters
+  annotation := NameRewrite.localType (scopedTypeName ns s parameters) (scopedTypeRef ns s parameters)
 
 def declaration (ns : Names) (s : Scope) (d : Decl) : Except String Decl := do
   let key := fun (t : Token) (type : Bool) => {t with text := ns.canonical s.unit.parsed.name.text t.text type}

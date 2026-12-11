@@ -45,7 +45,7 @@ def Reference (binder : String) (arg : Ty) : TypeRef → TypeRef → Prop
 
 theorem reference_iff (binder : String) (arg : Ty) (r s : TypeRef) :
     Reference binder arg r s ↔ Elaboration.Templates.typeRef binder arg r = s := by
-  cases r <;> cases s <;> simp [Reference, Elaboration.Templates.typeRef, replaces_iff]
+  cases r <;> cases s <;> simp [Reference, Elaboration.Templates.typeRef, TypeRef.mapNamesM, replaces_iff]
 
 theorem optional_iff (binder : String) (arg : Ty) (r s : Option TypeRef) :
     Optional (Reference binder arg) r s ↔ r.map (Elaboration.Templates.typeRef binder arg) = s := by

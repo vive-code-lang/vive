@@ -9,6 +9,15 @@ structure NameRewrite where
   call : Token → Except String Token
   annotation : Token → Except String Token
 
+/-- Resolve local annotations at their authored site. A host type keeps
+    its foreign spelling. Result payloads use the signature resolver. -/
+def NameRewrite.localType (named : Token → Except String Token)
+    (resolve : TypeRef → Except String TypeRef) (t : Token) : Except String Token := do
+  if t.text.startsWith "host " then return t
+  let some (ok,err) := TypeRef.resultNames? t.text | named t
+  let ref ← resolve (.result {t with text := ok} {t with text := err})
+  return {t with text := ref.spelling}
+
 mutual
   def NameRewrite.expr (r : NameRewrite) : Expr → Except String Expr
     | .call t args => do return .call (← r.call t) (← args.mapM r.expr)
