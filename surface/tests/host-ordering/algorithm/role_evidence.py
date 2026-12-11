@@ -194,8 +194,7 @@ def _validate(data, plan, wrapper_plan, old_plan):
     same(a.rt.git_read('diff', data['core_tools_built_from'], data['source_revision'], '--', 'core'), '', 'Core differs from actual build')
     relative = data['artifacts_relative']; path = Path(relative)
     require(type(relative) is str and not path.is_absolute() and path.as_posix() == relative and len(path.parts) > 1 and path.parts[0] == '.local' and '..' not in path.parts, 'invalid artifact root')
-    same(sorted(data['source_objects']), sorted(DEPENDENCIES), 'wrong dependency set')
-    for p in DEPENDENCIES: same(a.rt.git_read('rev-parse', data['source_revision'] + ':' + p).strip(), data['source_objects'][p], 'wrong dependency object')
+    a.rt.check_source_objects(data, DEPENDENCIES)
     protected = data['protection']; same(sorted(protected), sorted([SOURCE, PROVIDER, HOST]), 'wrong protected source set')
     for p, state in protected.items():
         same({k: state[k] for k in ('kind', 'canonical', 'text')}, dict(kind='regular-file', canonical='$VIVE_ROOT/' + p, text=frozen(p)), 'wrong protected source')

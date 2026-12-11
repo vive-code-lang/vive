@@ -398,7 +398,10 @@ For a package, `vive.export_package("packet", "raw-package")` writes the
 units reachable from the manifest exports and `package.h`. Repeating
 the call removes obsolete files marked as generated. Read the C
 filenames from `units` and the required runtime filenames from `runtime`. Both
-export APIs report the transitive inputs in `sources`. C generation needs
+export APIs report the transitive inputs in `sources`. For packages,
+this includes the paths used to reach each manifest and its resolved path.
+If `packet/` or a dependency is a symlink, switching to another checkout
+triggers a [live rebuild](#rebuild-on-edits-with-ninja). C generation needs
 source for every reachable worker. A dependency available only as a
 prebuilt object can participate in a native library build.
 
@@ -458,16 +461,21 @@ exit status.
 
 Staging collects the generated C, headers, required runtime files,
 `LICENSE`, `NOTICE` and a relocatable `sources.cmake` in one directory.
+The version and notices come from the wheel that supplies the imported
+`vive` module. Keep the matching `vive_compiler-*.dist-info`
+directory beside `vive/` when moving an installation.
 
 By default, package staging keeps a separate SQLite database for each manifest
 and compiler path under `$XDG_CACHE_HOME/vive/packages` (by default
 `~/.cache/vive/packages`). Use the same wheel installation and cache
-for checkouts that share work.
+for checkouts that share work. With `python -I`, staging runs the package
+driver in the same isolated interpreter and reads its report directly.
+The CMake function `vive_generate` uses this mode.
 
 ```sh
-python -m vive.stage packet generated --timings base.json
-python -m vive.stage next/packet next/generated --seed-from packet --timings next.json
-python -m vive.stage trial/packet trial/generated --reuse-from next/packet --timings trial.json
+python -I -m vive.stage packet generated --timings base.json
+python -I -m vive.stage next/packet next/generated --seed-from packet --timings next.json
+python -I -m vive.stage trial/packet trial/generated --reuse-from next/packet --timings trial.json
 ```
 
 To build a library directly, call
@@ -499,9 +507,8 @@ for project in checkouts:
 
 A key selects one writable cache for a package name and version under the
 same cache directory and compiler identity. Two installations of the same
-released wheel can share the key. Keep the matching `vive_compiler-*.dist-info`
-beside `vive/` when moving an installation. Release reuse assumes the
-installed wheel is unmodified. Its version, revision and platform tag
+released wheel can share the key. Release reuse assumes the installed
+wheel is unmodified. Its version, revision and platform tag
 identify the bundled compiler. The driver records file stamps per
 installation and still checks the project and its dependencies. Use a
 development wheel or source checkout for a custom compiler.

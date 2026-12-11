@@ -153,22 +153,23 @@ def restore_cache(entry, source):
         archive = download(entry, list(files), work, 'release')
         staged = work / 'verified'; staged.mkdir()
         with tarfile.open(archive) as tar:
-            archive_files = {}
+            unseen = set(files)
             for member in tar:
                 name = _relative(member.name)
-                if not member.isfile() or name in archive_files:
+                if name not in files:
+                    raise ValueError('cache archive differs from exact inventory')
+                if not member.isfile() or name not in unseen:
                     raise ValueError('duplicate/nonregular evidence archive member')
-                archive_files[name] = member
-            if set(archive_files) != set(files):
-                raise ValueError('cache archive differs from exact inventory')
-            for name, row in files.items():
-                member = archive_files[name]
+                unseen.remove(name)
+                row = files[name]
                 if member.size != row['bytes'] or member.mode != int(row['mode'], 8):
                     raise ValueError('archive member size/mode differs')
                 target = staged / name; target.parent.mkdir(parents=True, exist_ok=True)
                 with tar.extractfile(member) as data, target.open('xb') as output:
                     shutil.copyfileobj(data, output)
                 target.chmod(int(row['mode'], 8)); _cache_match(target, row)
+            if unseen:
+                raise ValueError('cache archive differs from exact inventory')
         # No destination writes occur until the entire archive has validated.
         _cache_dirs(dest, create=True)
         count = 0
@@ -216,16 +217,15 @@ def download(entry, paths, directory, source):
             raise RuntimeError(f'could not download {entry["asset"]}')
     elif source == 'release':
         raise RuntimeError('GitHub CLI is required for --from release')
-    # Old qualification environments can reconstruct the same files using
-    # their existing Git transport and the original immutable revision.
     revision = entry.get('git_source')
     if not revision:
-        raise RuntimeError(f'{entry["asset"]} requires access to the private GitHub release')
+        raise RuntimeError(f'{entry["asset"]} requires access to the GitHub release')
     if subprocess.run(['git', 'cat-file', '-e', revision + '^{tree}'], cwd=ROOT,
                       stderr=subprocess.DEVNULL).returncode:
         subprocess.run(['git', 'fetch', '--no-tags', '--no-write-fetch-head', 'origin', revision],
                        cwd=ROOT, check=True)
-    subprocess.run(['git', 'archive', '--format=tar.gz', '-o', archive, revision,
+    archive = directory / 'restore.tar'
+    subprocess.run(['git', 'archive', '--format=tar', '-o', archive, revision,
                     '--', *paths], cwd=ROOT, check=True)
     return archive
 
@@ -247,7 +247,8 @@ def restore(entry, source):
             files = {prefix + member.name: member for member in tar if member.isfile()}
             if set(files) != set(inventory):
                 raise ValueError(f'{entry["asset"]} differs from its inventory')
-            for path in sorted(missing):
+            # After checking the full inventory, decompress in archive order.
+            for path in sorted(missing, key=lambda path: files[path].offset):
                 dest = ROOT / path
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 with tempfile.NamedTemporaryFile(dir=dest.parent) as staged:

@@ -1,6 +1,6 @@
 # Clone into an existing vector interval
 
-From a built `core/` checkout, run `python3 bench/clone-from-slice/check.py "$PWD" /tmp/vive-clone-slice`; add `--borrowed` for the borrowed-input fixture. The output directory holds generated products.
+From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run `python3 bench/clone-from-slice/check.py "$PWD" /tmp/vive-clone-slice`. Add `--borrowed` for the borrowed-input fixture. The output directory holds generated products.
 
 `slice_clone_from<T>` takes a borrowed source slice and an owned destination vector. It validates the destination interval and checks equal lengths before replacing an element. Each visit lends the source item and transfers the original destination item. A provider can update and return that item, including its existing allocation, or settle it and return a replacement. A completed step writes back to the same position. Finishing early leaves every unvisited destination unchanged. The source remains borrowed throughout.
 

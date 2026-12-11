@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import random
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -12,17 +13,15 @@ CORE = HERE.parents[2]
 BIN = CORE / ".lake/build/bin"
 SOURCE = HERE / "rows.vive"
 
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.native_workers import load_workers
+
 
 def main():
     histories = 0
     with tempfile.TemporaryDirectory() as tmp:
-        out = Path(tmp)
         roots = ("rolling_row", "partial", "neighbour")
-        subprocess.run([BIN / "nativeC", "export-many", SOURCE, out, "--public-prefix", "vive_"], check=True)
-        library = out / "rows.so"
-        subprocess.run([os.environ.get("CC", "clang"), "-O3", "-std=c11", "-fPIC", "-shared",
-                        "-I", CORE / "runtime", *(out / f"vive_{name}.c" for name in roots), "-o", library], check=True)
-        rows = C.CDLL(str(library))
+        rows = load_workers(CORE, os.environ.get("CC", "clang"), tmp, SOURCE, flags=("-std=c11", "-O3"))
         for root in roots:
             report = json.loads(subprocess.check_output([BIN / "vive", "loops", SOURCE, root, "--json"]))
             selected = any(row["kind"] == "channels" and row["disposition"] == "selected"

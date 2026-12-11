@@ -2,11 +2,13 @@
 from pathlib import Path
 import json
 import os
-import struct
 import subprocess
 import sys
 
 here=Path(__file__).resolve().parent
+sys.path.insert(0, str(here.parents[2]))
+from core.bench.host_oracle import check_word_images
+
 issuer,out=map(Path,sys.argv[1:])
 out.mkdir()
 def run(argv, data=None):
@@ -64,7 +66,7 @@ for c,line,oracle in zip(cases,normal,stock.splitlines(),strict=True):
     overflows+=(phase&7)==3
     n,initial_cap,pivot,extra,mode=c
     if n in (0,4,7,8) and pivot in (0,n//2) and extra in (0,1,initial_cap//2+2,maximum) and mode in (0,1,3,4):
-        references.append((*c,result,*b"".join(struct.pack("<Q",word) for word in [cap,width,*values])))
+        references.append((c, result, [cap, width, *values]))
 denied=[]
 for c in cases:
     n,cap,pivot,extra,mode=c
@@ -84,8 +86,8 @@ for row,line in zip(denied,replay("denied",denied),strict=True):
         reserve_denials+=1
     releases+=len(drops)
 (out/"split-differences.json").write_text(json.dumps(width_errors)+"\n")
-(out/"reference.tsv").write_text(tape(references))
-reference=run(["lean","--run",here/"Reference.lean",src,out/"reference.tsv"]).strip()
+count = check_word_images(issuer, src, "exact_trace", out, references, fuel=2_000_000)
+reference = f"{count} exact Reference sequences, split shapes and balanced owners"
 mixed=out/"mixed"
 mixed.mkdir()
 word_source=here/"mixed.vive"
@@ -105,9 +107,9 @@ for case,line,expected in zip(word_cases,replay("normal",[(*c,-1) for c in word_
     odd+=bool(words[0] & (words[0]-1))
     n,cap,pivot,extra,mode=case
     if n in (0,4,7,16) and pivot in (0,n//2) and n+extra in (cap+1,cap+5):
-        refs.append((*case,result,*b"".join(struct.pack("<Q",v) for v in words)))
-(mixed/"reference.tsv").write_text(tape(refs))
-mixed_reference=run(["lean","--run",here/"Reference.lean",word_source,mixed/"reference.tsv"]).strip()
+        refs.append((case, result, words))
+count = check_word_images(issuer, word_source, "exact_trace", mixed, refs, fuel=2_000_000)
+mixed_reference = f"{count} exact Reference sequences, split shapes and balanced owners"
 q=dict(source=run(["git","-C",here,"rev-parse","HEAD"]).strip(),issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),
        rust=rust,checked=checked,cases=len(cases),wrapped=wrapped,nonpower=nonpower,overflow_refusals=overflows,
        denied=len(denied),reserve_denials=reserve_denials,tracked_releases=releases,split_differences=len(width_errors),reference=reference,

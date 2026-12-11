@@ -1,7 +1,12 @@
 import {readFileSync} from "node:fs";
+import {deepStrictEqual} from "node:assert";
 
 for (const fixture of JSON.parse(readFileSync(process.argv[2], "utf8"))) {
   const {instance} = await WebAssembly.instantiate(readFileSync(fixture.path));
+  if (fixture.exports) {
+    const functions = Object.keys(instance.exports).filter(key => typeof instance.exports[key] === "function");
+    deepStrictEqual(functions.sort(), fixture.exports.sort(), `${fixture.path} exports`);
+  }
   for (const {entry, args, expected} of fixture.cases) {
     let actual;
     try {

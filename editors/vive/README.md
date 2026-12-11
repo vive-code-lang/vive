@@ -4,14 +4,19 @@ The VS Code extension highlights `.vive` files with a [TextMate grammar](syntaxe
 
 ## VS Code
 
-Try the extension from a checkout with VS Code 1.82 or later, the `code` command, Node.js and npm. Run the shell commands in this guide from the repository root.
+Try highlighting from a checkout with VS Code 1.82 or later and the `code` command. Leave `vive.languageServer.path` empty. Run the shell commands in this guide from the repository root.
 
 ```sh
-npm ci --prefix editors/vive
 code --extensionDevelopmentPath="$PWD/editors/vive" core/tests/integration/tooling/middle.vive
 ```
 
-The development window should highlight `middle.vive`. To enable navigation in a trusted workspace, [install the compiler wheel](../../python/README.md#install-the-compiler). With its Python environment active, run `command -v vive`. In VS Code User Settings, set `vive.languageServer.path` to that absolute path and `vive.languageServer.arguments` to `["lsp"]`.
+The development window should highlight `middle.vive`. To enable navigation in a trusted workspace, install the checkout's language client with Node.js and npm.
+
+```sh
+npm ci --prefix editors/vive
+```
+
+For the server, [install the compiler wheel](../../python/README.md#install-the-compiler). With its Python environment active, run `command -v vive`. In VS Code User Settings, set `vive.languageServer.path` to that absolute path and `vive.languageServer.arguments` to `["lsp"]`.
 
 To use a checkout build, install Python 3.11+ and the [Core toolchain](../../core/README.md#try-it). Build the server, set `vive.languageServer.path` to the printed path and leave the arguments empty.
 
@@ -126,21 +131,27 @@ Each command starts from the saved draft and tries all its fills together in mem
 
 For a standalone value or mixed module, add `--core-library FILE` to select its Core provider. For a package file, add `--project DIR` and any `--feature NAME` arguments. In the editor, completions and `vive/holes` use the session’s source context, including unsaved provider edits.
 
-Give each hole a unique name within its file. A bare `??` gets its one-based line and column as a name, such as `3:12`. In Surface value expressions, use a marker where the solver can infer a type. In a logical `fn`, replace an entire `return` or `fail` payload, the right-hand side of an assignment to a known place or the expression after the header’s `=` or `=>`. For a new local, write `x:i16 := ??seed` or `let x:i16 = ??seed` to give the hole its expected type. The initializer can still read an outer `x`. A marker can also replace a whole frame statement.
+Give each hole a unique name within its file. A bare `??` gets its one-based line and column as a name, such as `3:12`. In Surface value expressions, use a marker where the solver can infer a type.
+
+In a logical `fn`, replace an entire `return` or `fail` payload, the right-hand side of an assignment to a known place or the expression after the header’s `=` or `=>`. For example, `module scores; pub fn score(n:word) -> word => ??body;` offers `n` for the body. A marker can also replace a whole frame statement. For a new local, write `x:i16 := ??seed` or `let x:i16 = ??seed` to give the hole its expected type. The initializer can still read an outer `x`.
 
 Read `expected` for the type and any required loan origins. Surface values expose visible bindings and numeric bounds. For frames, inspect `owners`, `heldGrants`, `requirements` and `places` to see which resources and bindings are in scope. Each slot lists `typePermissions` and whether it must be live on success (`requiredLive.ok`) or refusal (`requiredLive.err`). The [call inspection guide](../../core/design/checked-declarations.md#inspect-a-call) explains these fields.
 
+In VS Code, put the cursor after `??send` and run **Trigger Suggest**. Accept `move x` to replace the whole marker. The server sends the marker as `filterText` and ranks the choices with `sortText`.
+
 Completions list matching locals, moves and loans first, followed by literals, members, constructors and single calls. For a single integer, the server suggests the value closest to zero in the expected range. When both zero and one fit, it offers both. For several scalar results, the server tries a tuple such as `false, 1` or a repeated literal such as `..0`. A word result can also use a collection’s `len`, `capacity` or `stride`, or a variant’s `tag`, when that member is readable. For a record, the same field can supply a scalar `src.value` or a loan `&src.value` depending on the required type and origin. A shared scalar input such as `n:&i16` can supply `n` for an `i16` result.
 
-For a record or variant result, the server tries a constructor using visible inputs. It matches a field by name or unambiguous type, reads scalars and moves owners. For example, `Some(move item, ..)` can consume `item` and fill the remaining scalar fields by name. If this exit must consume `item`, an empty case such as `None()` will be absent. When destructuring a record, suggestions prefer the local field binding. Private fields stay private across imports.
+For a record or variant result, the server tries a constructor using visible inputs. It matches a field by name or unambiguous type, reads scalars and moves owners. For example, `Some(move item, ..)` can consume `item` and fill the remaining scalar fields by name. If this exit must consume `item`, an empty case such as `None()` will be absent. For a single-field wrapper, `move box.item` consumes the wrapper and returns its contents. When destructuring a record, suggestions prefer the local field binding. Without a local binding, a nested field keeps a source path such as `row.box.data`. Private fields stay private across imports.
 
 At an exit, the matcher accounts for scope cleanup. For example, `with edit` restores the record after reading the return value. The matcher also restores fields opened by a call such as `size(edit row.box.data)?`. Inside `with move`, a bare `fail` can return the restored input. A `using` binding can release a local owner after computing the result.
 
-The server matches call arguments by name, origin or unambiguous type and reports their bindings and effects. It skips unfinished callees, their callers and calls requiring protocol grants. A type’s declared empty constructor appears as `..0` with its call details.
+The server matches call arguments by name, origin or unambiguous type and reports their bindings and effects. It checks new generic requirements against existing callers and lists any requirements left open for future callers. It skips unfinished callees, their callers and calls requiring protocol grants. A type’s declared empty constructor appears as `..0` with its call details.
 
 If your signature includes `..left:Row`, completions can use inputs such as `left.offset` and `left.data.len`. The `places` table links qualified names to checked slots. When the caller provides the callee’s grouped inputs under the same names, a suggestion such as `size(..)?` forwards them.
 
 Use `--fill` to try an expression of your own. While a hole remains, the checker infers value types with placeholders and suspends unfinished frame paths. Filling a path can expose an error at a later join or caller. Only a complete draft goes through ordinary admission.
+
+If a procedure family expands one marker into several workers, the report shows each worker’s types and effects. It offers only completion text that fits every expansion because a fill edits the template once.
 
 If a fragment repeats `..body` within one procedure, an unfilled frame marker in that body can produce a duplicate-label error. Supply `--fill NAME TEXT` to replace the marker before expansion and check the same text at every use.
 
@@ -158,7 +169,7 @@ Count UTF-16 units from the start of the line. For example, `🍋` occupies two 
 
 ## Other consumers
 
-Highlighting works without the server. For example, `fn peek: Read = x` highlights `peek` as a function with a shared signature. In `imports` and `providers` groups, a quoted path such as `"bytes #1.vive"` keeps the comment marker inside the string. In a [mixed file](../../core/spec/SPEC.md#file-authored-procedures), expressions inside `surface { ... }` use Surface highlighting. Core highlighting resumes after the closing brace. Use the server for name resolution and type errors.
+Highlighting works without the server. A typed hole such as `??send` is one placeholder. A single `?` on a call or slot remains an operator. A header such as `fn peek: Read = x` highlights `peek` as a function with a shared signature. In `imports` and `providers` groups, a quoted path such as `"bytes #1.vive"` keeps the comment marker inside the string. In a [mixed file](../../core/spec/SPEC.md#file-authored-procedures), expressions inside `surface { ... }` use Surface highlighting. Core highlighting resumes after the closing brace. Both `in` and [grouped Core inputs](../../core/spec/examples/borrowed-fields.vive) keep Core highlighting through `end`. Use the server for name resolution and type errors.
 
 Register the [grammar](syntaxes/vive.tmLanguage.json) as `source.vive` for `.vive` files in a TextMate-compatible host. The grammar assigns scopes and the theme assigns colors. With Shiki installed, run this ES module from the repository root to print highlighted HTML.
 

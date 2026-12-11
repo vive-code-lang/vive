@@ -1811,7 +1811,15 @@ For a nonzero initial cursor a merged field can cross bit 63. Rotating
 each piece keeps the original positions across that boundary. The
 [field proofs](../Vive/Core/Optimize/Loops/Lanes/PackedWordProof.lean)
 establish the single-field shift and each doubling, including the merge
-with an arbitrary accumulator. The [native check](../tests/integration/loop_qualification/packed_word.py)
+with an arbitrary accumulator. The [packed-field fixture](../tests/integration/loop_qualification/packed_word.vive)
+uses static rows to vary the field width, origin and update. To inspect
+one generated procedure, run this command in `core/`.
+
+```sh
+lake exe vive loops tests/integration/loop_qualification/packed_word.vive sum_u16le_shifted --json
+```
+
+The [native check](../tests/integration/loop_qualification/packed_word.py)
 exercises shifted starts, unaligned views and partial writes.
 
 ### Reading a lane schedule
@@ -2156,6 +2164,23 @@ To supply a different packet, multiview or affine fixture, run
 `lake exe loopPlans maps FILE`, `lake exe loopPlans reference FILE` or
 `lake exe loopPlans affine FILE` in `core/`. The fixture must still
 satisfy the selected client’s expectations.
+
+For [affine transfers](../tests/integration/loop_affine/check.py), run
+`./dev check loops --test core/tests/integration/loop_affine/check.py`.
+The client compares Reference and C with independent byte images,
+including the prefix written before a short read or store. It checks
+overlapping views through the C entry and the ordered reductions
+through Rust. The [permutations](../tests/integration/loop_affine/words.vive)
+share one loop body. Inspect the tiled transfer with
+`vive loops core/tests/integration/loop_affine/words.vive permute`
+or use `permute_last` to observe the final word.
+
+For loop-invariant code motion and induction-variable strength reduction,
+run `./dev check loops --test core/tests/integration/loop_plans/motion.py`.
+The same executable [checks both motion plans](../tests/integration/loop_plans/MotionRows.lean)
+and supplies the observed status, cursor and result for each Reference
+call. A [Rust caller](../tests/integration/loop_plans/motion.rs) checks
+the generated C and Rust workers against those observations.
 
 Use the [optimizer workflow](../tools/optimizer.md) to isolate a pass, compare emitted C or reduce a failure.
 

@@ -4,6 +4,19 @@ Use `hash-policy-reserved-collisions` to measure a reserved set whose keys all s
 
 Import `hash_policy.vive` to choose a builder when constructing a map or set. The collection owns it, and each lookup borrows it to compute the digest. A separate ordinary word map indexes the distinct digests and owns probing and table growth. An arena stores the original key/value pairs, including distinct keys with equal full digests. Removal returns an original pair and makes its slot available for reuse. The API accepts the key itself and has no entry point for caller-supplied precomputed digests. [Collection implementation](../../std/hash_policy.vive) · [Builder examples](policies.vive)
 
+## Check a policy
+
+From `core/` on x86-64 Linux, select Rust 1.88.0 and a C compiler with address and undefined behavior sanitizers. For example, to check the owning set with GCC, choose a new output directory and run
+
+```sh
+lake build vive nativeC referenceCases
+CC=gcc RUSTC=rustc python3 bench/hash-bound/check_owners.py --issuer . --collection set --out /tmp/policy-set
+```
+
+The [shared reader](../../tests/integration/ReferenceCases.lean) loads the program once and replays the cases saved in `reference.tsv`. Each call gets fresh storage and 3,500,000 steps. For constructor and owner cases, the number before the expected digest is the allocation attempt to deny. The value 1,000,000 means no denial. Every case must succeed with the expected digest, release all owners and leave no elements held. Read `qualification.json` for the source and compiler revisions and the case counts.
+
+## Earlier measurements
+
 At `7b4ae56b`, 672 word histories and 66 owning map/set histories qualified against Rust 1.88 and fatal native sanitizers. In the owning cases, 30 physically denied insertions preserved the incoming offers. Sixty interleavings separately exercised two live policies. The Reference interpreter checked 64 word histories, all 66 owning histories and 16 interleavings. The checker rejected a crossed nominal builder and a returned value loan tied to the query. [Word histories](check.py) · [Owning histories](check_owners.py) · [Interleaved policies](check_dual.py)
 
 The constructor receiver at `1a98cbc5` denies each of the four physical backing allocations and retries with the returned builder. Across both families this gave 30 normal constructions and 96 refused constructions. The original salt allocation was released exactly once at collection drop. All 126 outcomes matched Reference, and a stock Rust constructor supplied the installed-builder fingerprint and minimum capacity. A separate 240-history comparison reserved space, removed alternating residents, reused the holes and drained the survivors across as many as seven waves. Both Rust and Vive made zero post-reserve allocation attempts for dispersed hashes, a single digest, and four digest groups. [Constructor and retry](check_constructor.py) · [Reserved churn](check_churn.py)

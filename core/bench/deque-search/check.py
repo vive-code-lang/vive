@@ -2,10 +2,10 @@
 import argparse
 from bisect import bisect_left, bisect_right
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -13,6 +13,9 @@ CORE = HERE.parents[1]
 BIN = CORE / ".lake/build/bin"
 SOURCE = HERE / "probe.vive"
 MAX = 2**64 - 1
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import check_owner_calls, native_rows
 
 
 def cases():
@@ -63,11 +66,6 @@ def model(case, denied):
     return True, h, attempts, events + q
 
 
-def invoke(exe, rows, *args):
-    data = "".join(" ".join(map(str, row)) + "\n" for row in rows)
-    return sp.check_output([exe, *args], input=data, text=True).splitlines()
-
-
 def check(tmp, sanitize):
     exe, stock = tmp / "native", tmp / "stock"
     sp.run([os.getenv("RUSTC", "rustc"), "--edition=2021", "-O", HERE / "stock.rs", "-o", stock], check=True)
@@ -78,25 +76,14 @@ def check(tmp, sanitize):
 
     cube = list(cases())
     trials = []
-    for row, case in zip(invoke(stock, cube), cube, strict=True):
+    for case, row in zip(cube, native_rows(stock, cube), strict=True):
         ok, h, attempts, _ = model(case, -1)
         assert list(map(int, row.split())) == [int(ok), h], (case, row)
         n, pivot, query, resident = case
         sweep = n in (0, 7, 17) and pivot in (0, 1, n // 2, n) and query in (0, 3, n, MAX)
         trials.extend([(*case, d) for d in range(-1, attempts + 1)] if sweep else [(*case, -1)])
-    ref_count = 0
-    for i, (case, row) in enumerate(zip(trials, invoke(exe, trials), strict=True)):
-        ok, h, attempts, events = model(case[:-1], case[-1])
-        observed, digest, calls, *tokens = row.split()
-        assert (int(observed), int(digest), int(calls)) == (ok, h, attempts), (case, row, h, attempts)
-        assert [tuple(map(int, token.split(","))) for token in tokens] == events, (case, row, events)
-        if i % 61 == 0 or (case[0] == 7 and case[1:3] == (3, 3) and case[-1] == -1):
-            policy = ["--deny-allocation", str(case[-1])] if case[-1] >= 0 else []
-            out = sp.check_output([BIN / "nativeC", "reference", SOURCE, "search_trace", *map(str, case[:-1]),
-                                   *policy, "--fuel", "1800000"])
-            assert json.loads(out) == dict(status="ok" if ok else "err", result=h if ok else None), (case, out)
-            ref_count += 1
-    summary, = invoke(exe, trials, "--summary")
+    ref_count = check_owner_calls(CORE, SOURCE, "search_trace", exe, trials, model, fuel=1_800_000)
+    summary, = native_rows(exe, trials, "--summary")
     inserted, taken, equal_wraps = map(int, summary.split())
     assert inserted == taken and equal_wraps
     print(f"{len(cube)} Rust cases; {len(trials)} native histories; {ref_count} Reference; "

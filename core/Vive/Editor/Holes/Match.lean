@@ -20,6 +20,7 @@ structure Context where
   program : Edits.Program
   effects : Effects
   requirements : Requirements.Context
+  callers : Std.HashMap String (List Requirements.Call)
   src : Core.Program
   peers : List Peer
   typeNames : Std.HashMap String String
@@ -124,6 +125,9 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
   for use in ctx.program.requirements.getD q.decl.name [] do
     let residual ← (caller.forward ctx.requirements ⟨q.decl.name,use⟩).toOption
     obligations := obligations ++ residual
+  unless obligations.isEmpty do
+    let graph : Requirements.Graph := ⟨obligations,ctx.callers⟩
+    guard (graph.facts ctx.requirements).isOk
   let text := if peer.emptyValue then "..0" else peer.spelling ++ "(" ++ String.intercalate ", " args.toList ++ ")?"
   let details := Thunk.mk fun _ =>
     let bindings := indices.toList.map fun i => slots[i]!.name
@@ -178,6 +182,24 @@ private def Closing.restore (c : Closing) (src : Core.Program) (body : Proc)
     if body.liveOnExit false slot then no := no ++ packs
   return {yes, no}
 
+/-- A nested opening uses the physical parent as its projection root.
+    Parents precede fresh fields. Rebuild source paths in that order,
+    preferring explicit bindings over projections of the same slot. -/
+private def openedPlaces (body : Proc) (labels : Std.HashMap String String)
+    (aliases : List (String × String)) : Std.HashMap String String × List (String × String) := Id.run do
+  let mut names := Std.HashMap.ofList (aliases.map Prod.swap)
+  unless aliases.any (fun a => a.1.contains '.') do return (names,aliases)
+  let project := fun (names : Std.HashMap String String) (name : String) =>
+    match Identifier.qualified name with
+    | none => name
+    | some (parent,field) =>
+      match names[parent]? <|> labels[parent]? with
+      | none => name
+      | some root => root ++ "." ++ field
+  for slot in body.slots do
+    if let some n := names[slot.name]? then names := names.insert slot.name (project names n)
+  return (names,aliases.map fun (n,i) => (project names n,i))
+
 def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
     (hole : Hole) (site : Compiler.Inspect.Site) : Result Reply := do
   let kind := hole.kind
@@ -188,6 +210,7 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
   let body := site.body
   let logical := decl.procedure.bind (·.frame.logical)
   let labels := Surface.Frame.inputLabels logical
+  let (bySlot,aliases) := openedPlaces body labels aliases
   let names ← match kind with
     | .exit ok => do
       let some frame := logical | throw "return payload requires a logical procedure"
@@ -199,9 +222,6 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
   let mut options : List Suggestion := []
   if let some live := site.live then
     let slots := body.slots.toArray
-    -- Explicit lexical bindings follow projections in the label snapshot.
-    -- Prefer the binding when both refer to the same opened field.
-    let bySlot := Std.HashMap.ofList (aliases.map Prod.swap)
     let shadowed := Std.HashSet.ofList (aliases.map Prod.fst)
     let available := body.slots.zipIdx.filterMap fun (s,i) => do
       guard (live[i]!.present == some true)

@@ -2,13 +2,16 @@
 import argparse
 from collections import deque
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 from check import CORE, HERE, MASK, compile_fixture, keys, outputs
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls
 
 
 def expect(case):
@@ -131,6 +134,7 @@ def check_first_after_clear(tmp, native, cc, sanitize, stock):
     exe = compile_fixture(tmp, native, cc, sanitize, source, 'first_after_clear', 'first', '-DTRACE', '-DPENDING')
     cases = [(key, mode, 0, 0, 0, 0) for key, mode in product((0, 1, 31, MASK), range(4))]
     rust = outputs(stock, cases, 'first')
+    refs = []
     histories = 0
     for case, expected in zip(cases, rust, strict=True):
         want = int(expected)
@@ -143,9 +147,8 @@ def check_first_after_clear(tmp, native, cc, sanitize, stock):
                 retried = 3 <= denied < 6
                 assert (ok, digest, attempts) == (1, (want + retried) & MASK, 6 + retried)
             histories += 1
-        value = json.loads(sp.check_output([native, 'reference', source, 'first_after_clear',
-                                            *map(str, case[:2]), '--fuel', '1000000']))
-        assert value == dict(status='ok', result=want)
+        refs.append(Call('first_after_clear', case[:2], want, fuel=1_000_000))
+    check_calls(source, refs, CORE)
     print(f'{histories} first insertion/entry histories, {len(cases)} stock empty-range controls and Reference')
 
 
@@ -162,14 +165,13 @@ def check(tmp, sanitize):
              for refill in sorted({0, 1, n//2, n+3, 2*n+1}) for rounds in (1,2)]
     got = outputs(plain, [(*c,-1) for c in cases])
     rust = outputs(stock,cases)
-    refs = 0
+    refs = []
     for i,(case,line,comparison) in enumerate(zip(cases,got,rust,strict=True)):
         want,_ = expect(case)
         assert line == f'1 {want}' and comparison == str(want), (case,line,comparison,want)
         if i % 137 == 0 and case[0] <= 65:
-            value = json.loads(sp.check_output([native,'reference',source,'clear_history',*map(str,case),'--fuel','16000000']))
-            assert value == dict(status='ok',result=want)
-            refs += 1
+            refs.append(Call('clear_history', case, want, fuel=16_000_000))
+    check_calls(source, refs, CORE)
 
     small = [c for c in cases if c[0] <= 17 and c[4] <= 8 and c[5] == 2]
     traces = outputs(traced,[(*c,-1) for c in small])
@@ -186,7 +188,7 @@ def check(tmp, sanitize):
         assert list(map(int,rust_row.split())) == [want,*observed],(c,rust_row,observed)
         key = n,order,prune,refill,rounds,pattern==0
         assert int(count)==alloc.setdefault(key,int(count))
-    print(f'{len(cases)} Rust/finite-set clear and refill histories, {refs} Reference, {len(small)} allocation and disposal traces')
+    print(f'{len(cases)} Rust/finite-set clear and refill histories, {len(refs)} Reference, {len(small)} allocation and disposal traces')
     check_growth(tmp,native,cc,sanitize)
     check_first_after_clear(tmp,native,cc,sanitize,stock)
     check_obligations(tmp,native,cc,sanitize)

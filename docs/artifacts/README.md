@@ -22,9 +22,11 @@ Use the [historical Vive catalog](https://github.com/vive-code-lang/vive/blob/b4
 | --- | --- |
 | `--from auto` (default) | Tries the Vive release using the GitHub CLI (`gh`). If the download fails or `gh` is unavailable, it can use the Git tree named by the asset's `git_source`. |
 | `--from release` | Uses `gh release download` to get the named asset from `vive-code-lang/vive`. Set up `gh` with `gh auth login` if needed. |
-| `--from git` | Reconstructs the archive from `git_source`, fetching that revision from `origin` if needed. A `source_revision` identifies provenance. Only `git_source` supplies this restore route. |
+| `--from git` | Reads the tree at `git_source`, fetching that revision from `origin` if needed. A `source_revision` identifies provenance. Only `git_source` supplies this restore route. |
 
 Use `python3 scripts/artifacts.py list` to find groups. Select several with `python3 scripts/artifacts.py restore benchmarks core`. Omitting the group from `restore` requests the entire catalog, including release-only assets.
+
+A Git restore writes a temporary uncompressed tar file for each asset with missing files. Allow space for the largest selected asset plus tar headers in the temporary directory and for the missing files in the checkout.
 
 `make test-surface-component`, `make test-surface-evidence`, `make test-surface` and `make spec-check` restore the `research` group as part of the check. The separate `count-resource` group includes file-observer transcripts, fixed inputs and the first failed cleanup attempt. To inspect those records, run `python3 scripts/artifacts.py restore count-resource --from release`. [Surface test targets](../../Makefile) · [Spec checker](../../scripts/specs.py)
 

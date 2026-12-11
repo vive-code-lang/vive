@@ -4,8 +4,9 @@ from dataclasses import dataclass
 from itertools import zip_longest
 import json
 import os
-from pathlib import Path
 import subprocess
+
+from .native_workers import load_workers
 
 
 def encode(values):
@@ -34,7 +35,7 @@ class Frame:
 
 def reader(lake="lake"):
     executable = os.environ.get("VIVE_TEST_REFERENCE_CASES")
-    return [executable] if executable else [lake, "env", "lean", "--run", Path(__file__).with_name("ReferenceCases.lean")]
+    return [executable] if executable else [lake, "-q", "exe", "referenceCases"]
 
 
 def positional_calls(source, calls):
@@ -49,6 +50,16 @@ class Call:
     args: tuple[int | str, ...]
     result: int | None
     after: bytes | None = None
+    fuel: int | None = None
+    deny: int = -1  # Native history fixtures use -1 for no allocation refusal.
+
+    def run_args(self):
+        args = self.args
+        if self.fuel is not None:
+            args += ("--fuel", self.fuel)
+        if self.deny >= 0:
+            args += ("--deny-allocation", self.deny)
+        return args
 
 
 def observe_calls(source, calls, core):
@@ -58,18 +69,48 @@ def observe_calls(source, calls, core):
 
 
 def check_calls(source, calls, core):
-    """Check typed scalar results and any caller-owned byte image."""
-    rows = observe_calls(source, ((c.name, c.args) for c in calls), core)
+    """Check typed results and byte images. Return the observations in input order."""
+    rows = observe_calls(source, ((c.name, c.run_args()) for c in calls), core)
     for call, got in zip(calls, rows, strict=True):
         expected = {"status": "err" if call.result is None else "ok", "result": call.result}
         if call.after is not None:
             expected["mutableBytes"] = [list(call.after)]
-        assert got == expected, (call.name, call.args, expected, got)
+        assert got == expected, (call.name, call.run_args(), expected, got)
+    return rows
 
 
 def check_reference(source, frames, records, core, lake="lake"):
     records.write_text("".join(f.record() + "\n" for f in frames))
     subprocess.run([*reader(lake), "frames", source, records], cwd=core, check=True)
+
+
+def native_rows(executable, rows, *args):
+    """Feed space-separated inputs to a native host or its independent control."""
+    data = "".join(" ".join(map(str, row)) + "\n" for row in rows)
+    return subprocess.check_output([executable, *args], input=data, text=True).splitlines()
+
+
+def trace_events(fields):
+    return [tuple(map(int, field.split(","))) for field in fields]
+
+
+def owner_trace(row):
+    """Decode the outcome, digest, allocation count and releases from owner_trace.h."""
+    status, digest, attempts, *events = row.split()
+    return int(status), int(digest), int(attempts), trace_events(events)
+
+
+def check_owner_calls(core, source, entry, host, trials, expected, *, fuel=None):
+    """Check native allocation traces and replay the same calls and refusals in Reference."""
+    calls = []
+    for trial, row in zip(trials, native_rows(host, trials), strict=True):
+        args, deny = trial[:-1], trial[-1]
+        want = expected(args, deny)
+        assert owner_trace(row) == want, (entry, trial, row, want)
+        ok, digest, _, _ = want
+        calls.append(Call(entry, args, digest if ok else None, fuel=fuel, deny=deny))
+    check_calls(source, calls, core)
+    return len(calls)
 
 
 class ByteView:
@@ -115,20 +156,18 @@ def check_native(image, prefix, frames, *, left=b"", right=b"", null_empty=False
             view.check(expected, f"{context} view {i}")
 
 
+def load_frame_image(core, cc, work, source, frames, prefix, flags):
+    """Check the expected frames in Reference and build those entries for native replay."""
+    check_reference(source, frames, work / f"{source.stem}.frames", core)
+    names = dict.fromkeys(f.name for f in frames)
+    return load_workers(core, cc, work, source, names=names, prefix=prefix, flags=["-std=c11", *flags])
+
+
 def check_accesses(core, cc, work, source, rows):
     """Read or edit a byte view with two word arguments and a guarded word result."""
-    directory = work / source.stem
-    directory.mkdir()
     frames = [Frame(name, (), data, (mode, value), result is not None, after, result)
               for name, data, mode, value, result, after in rows]
-    check_reference(source, frames, directory / "cases", core)
-    names = dict.fromkeys(f.name for f in frames)
-    entries = [arg for name in names for arg in (name, "vive_probe_" + name)]
-    subprocess.run([core / ".lake/build/bin/nativeC", "export-many", source, directory, *entries], check=True)
-    lib = directory / "probes.so"
-    subprocess.run([cc, "-std=c11", "-O2", "-shared", "-fPIC", "-I", core / "runtime",
-                    *sorted(directory.glob("*.c")), "-o", lib], check=True)
-    image = ct.CDLL(str(lib))
+    image = load_frame_image(core, cc, work, source, frames, "vive_probe_", ["-O2"])
     for pad in (0, 1, 7):
         check_native(image, "vive_probe_", frames, left=b"\xa5" * pad, right=b"\xb7" * 11,
                      sentinel=0xface879abc218567)

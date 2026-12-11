@@ -307,11 +307,7 @@ def _validate_report(report, frozen):
     same(rt.git_read('diff', report['core_tools_built_from'], report['source_revision'], '--', 'core'), '', 'Core differs from actual build')
     relative = report['artifacts_relative']; path = PurePosixPath(relative)
     require(type(relative) is str and not path.is_absolute() and path.as_posix() == relative and len(path.parts) > 1 and path.parts[0] == '.local' and '..' not in path.parts, 'invalid isolated artifact path')
-    same(sorted(report['source_objects']), sorted(DEPENDENCIES), 'wrong executed dependencies')
-    for path in DEPENDENCIES:
-        value = report['source_objects'][path]
-        require(type(value) is str and re.fullmatch('[0-9a-f]{40}', value) is not None, 'invalid source object')
-        same(rt.git_read('rev-parse', report['source_revision'] + ':' + path).strip(), value, 'source object differs')
+    rt.check_source_objects(report, DEPENDENCIES)
     same(report['freezes'], [dict(path=p, revision=r) for p, r in c.receipt_freezes(report).items()], 'wrong frozen pins')
     same(report['source_files'], source_files(frozen), 'wrong exact arm source inventories')
     same(report['protection'], protection(frozen), 'wrong source/provider protection')

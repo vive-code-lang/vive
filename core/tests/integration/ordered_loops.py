@@ -4,7 +4,6 @@ import ctypes as ct
 import os
 from pathlib import Path
 import struct
-import subprocess
 import sys
 import tempfile
 
@@ -15,16 +14,8 @@ U64 = ct.c_uint64
 MASK = (1 << 64) - 1
 
 sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.native_workers import load_workers
 from core.tests.integration.reference_cases import Frame, check_native, check_reference
-
-
-def load(work, bin_dir):
-    subprocess.run([bin_dir / "nativeC", "export-many", SOURCE, work, "--public-prefix", "vive_test_"], check=True)
-    products = sorted(work.glob("vive_test_*.c"))
-    lib = work / "transfers.so"
-    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O3", "-shared", "-fPIC",
-                    "-I", CORE / "runtime", *products, "-o", lib], check=True)
-    return ct.CDLL(str(lib))
 
 
 def copy_frames(name, step, width=1, domain=None):
@@ -319,7 +310,8 @@ if __name__ == "__main__":
     parser.add_argument("--lake", default=os.environ.get("LAKE", "lake"))
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="vive-ordered-") as tmp:
-        image = load(Path(tmp), args.bin_dir)
+        image = load_workers(CORE, os.environ.get("CC", "cc"), tmp, SOURCE, prefix="vive_test_",
+                             flags=("-std=c11", "-O3"), bin_dir=args.bin_dir)
         cases = check_frames(image, Path(tmp), args.lake)
         cases += check_shared_spans(image) + check_record_low(image) + check_append_slice(image)
         cases += check_signed_zip(image) + check_sample_runs(image)

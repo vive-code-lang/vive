@@ -333,7 +333,7 @@ Use `./vive package signature ROOT --entry MODULE.MEMBER` for a public logical S
 
 ## Concurrent work and interruption
 
-The editors share an advisory lock within a checkout. They stage and synchronize replacements, recheck captured sources, then rename files. External writers can race the final recheck. Each rename replaces one file atomically. A batch can be partially visible to another reader, and a crash can leave a partially installed batch.
+The editors share an advisory lock within a checkout. They stage and synchronize replacements, recheck captured sources and import paths, then rename files. If a bundled import relies on a missing local file, the batch editor rechecks that path. A new local override invalidates the edit with `E_STALE`. External writers can race the final recheck. Each rename replaces one file atomically. A batch can be partially visible to another reader, and a crash can leave a partially installed batch.
 
 | Event | Recovery |
 | --- | --- |

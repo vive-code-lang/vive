@@ -1,10 +1,10 @@
 """Check suffix disposal order, capacity reuse, allocation refusal and source ownership."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -12,6 +12,9 @@ CORE = HERE.parents[1]
 BIN = CORE / ".lake/build/bin"
 SOURCE = HERE / "suffix.vive"
 MASK = 2**64 - 1
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import check_owner_calls, native_rows
 
 
 def cases():
@@ -60,10 +63,6 @@ def model(case, denied):
     return finish(True)
 
 
-def rows(exe, cases, *args):
-    return sp.check_output([exe,*args],input="".join(" ".join(map(str,x))+"\n" for x in cases),text=True).splitlines()
-
-
 def refusals(tmp):
     module = os.path.relpath(CORE/"std/owned_deque.vive",tmp)
     examples = {
@@ -90,23 +89,12 @@ def check(tmp, sanitize):
     sp.run([os.getenv("CC","cc"),"-O2","-std=c11",*flags,"-I",tmp,"-I",CORE/"runtime",HERE/"audit.c","-o",native],check=True)
     cube = list(cases())
     trials = []
-    for case,row in zip(cube,rows(stock,cube),strict=True):
+    for case, row in zip(cube, native_rows(stock, cube), strict=True):
         ok,h,attempts,events = model(case,-1)
         assert ok and list(map(int,row.split())) == [h,*(x[2] for x in events)], (case,row)
         trials.extend([(*case,d) for d in range(-1,attempts+1)])
-    refs = 0
-    for i,(case,row) in enumerate(zip(trials,rows(native,trials),strict=True)):
-        ok,h,attempts,events = model(case[:-1],case[-1])
-        got,value,allocs,*tokens = row.split()
-        assert (int(got),int(value),int(allocs)) == (ok,h,attempts), (case,row)
-        assert [tuple(map(int,x.split(","))) for x in tokens] == events, (case,row,events)
-        if i % 199 == 0 or (case[0:3] == (5,2,1) and case[-1] == -1):
-            deny = ["--deny-allocation",str(case[-1])] if case[-1]>=0 else []
-            out = sp.check_output([BIN/"nativeC","reference",SOURCE,"suffix_trace",*map(str,case[:-1]),*deny,
-                                   "--fuel","1200000"])
-            assert json.loads(out) == dict(status="ok" if ok else "err",result=h if ok else None), (case,out)
-            refs += 1
-    summary, = rows(native,trials,"--summary")
+    refs = check_owner_calls(CORE, SOURCE, "suffix_trace", native, trials, model, fuel=1_200_000)
+    summary, = native_rows(native, trials, "--summary")
     put,take,reset = map(int,summary.split())
     assert put == take and reset
     print(len(cube),"Rust release sequences,",len(trials),"native failure histories,",refs,"Reference,",

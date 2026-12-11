@@ -6,8 +6,7 @@ import Vive.Core.Reference.Machine
 open Vive.Core Vive.Core.Reference
 
 /-- Supply the complete observed call result to the C and Rust host driver. -/
-def main (args : List String) : IO Unit := do
-  let [path] := args | throw (IO.userError "expected motion fixture")
+def LoopPlanCases.motionRows (path : String) : IO Unit := do
   let program ← Vive.Compiler.load path
   let root := "observe_motion"
   let p ← IO.ofExcept (program.entry root)

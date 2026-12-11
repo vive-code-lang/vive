@@ -5,8 +5,8 @@ from itertools import product
 import json
 import os
 from pathlib import Path
-import re
 import subprocess as sp
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -14,6 +14,9 @@ CORE = HERE.parents[1]
 BIN = CORE / ".lake/build/bin"
 SOURCE = HERE / "probe.vive"
 MASK = (1 << 64) - 1
+
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import borrowed_export
 
 
 def lines(exe, cases):
@@ -81,12 +84,8 @@ def check(tmp, sanitize):
     negative(tmp)
     stock = tmp / "stock"
     sp.run([os.getenv("RUSTC", "rustc"), "--edition=2021", "-O", HERE / "stock.rs", "-o", stock], check=True)
-    exported = sp.check_output([BIN / "nativeC", "export", SOURCE, "range_trace", "vive_range"], text=True)
-    resolver = HERE.parent / "slice-match/query-only/Worker.lean"
-    symbol = sp.check_output(["lean", "--run", resolver, SOURCE, "range_trace", "read_range_item"], text=True).strip()
-    signature = rf"(\b{symbol}\([^()\n]+\) \{{)"
-    observed, insertions = re.subn(signature, r"\1\n  observe_returned(a0);", exported)
-    assert insertions == 1, symbol
+    exported, observed = borrowed_export(CORE, SOURCE, "range_trace", "vive_range",
+                                         "read_range_item", "observe_returned")
     flags = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if sanitize else []
     for name, code in [("normal", exported), ("observed", observed)]:
         (tmp / "unit.c").write_text(code)

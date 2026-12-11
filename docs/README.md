@@ -45,3 +45,7 @@ Use the [research index](research/README.md) for proposals and their evidence, t
 ## Read offline
 
 From the repository root, run `make setup` after cloning or updating the [documentation dependencies](../requirements.txt). Run `./vive docs` and open [localhost:8787](http://localhost:8787). Press Ctrl+C to stop the server. To write the static reader to `site/`, use `./vive docs --build-only`.
+
+In **Search docs**, type a rule ID such as `VC-013` to open that rule in
+either specification. Search for a heading such as **Check what the reader
+sees** to jump to that section of a guide.

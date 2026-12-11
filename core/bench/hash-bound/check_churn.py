@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 
-from check import CORE, HERE, revision, run
+from check import CORE, HERE, check_histories, revision, run, unobserved
 
 
 def qualify(issuer, out):
@@ -54,14 +54,8 @@ def qualify(issuer, out):
                 refs.append((name, *row, digest))
         stats[name] = dict(histories=len(cases), stock_wave_allocations=sum(a for _, a in stock_rows),
                            vive_wave_allocations=sum(attempts), forced_reserve_refusals=sum(attempts))
-    # The allocation bracket is a native observer. The checked algorithm runs unchanged in Reference.
-    reference_src = out / "churn.vive"
-    source = src.read_text().replace("import policies.vive", "import "+os.path.relpath(HERE/"policies.vive", out))
-    mark = "private foreign trusted nounwind proc mark c policy_churn_marker in phase:word ok = err ="
-    reference_src.write_text(source.replace(mark, "private proc mark in phase:word ok = err =\n  return ok\nend"))
-    reference = out / "reference.tsv"
-    reference.write_text("".join(" ".join(map(str, row))+"\n" for row in refs))
-    observed = run(["lean", "--run", HERE/"Reference.lean", reference_src, reference]).strip()
+    reference_src = unobserved(src, out / "churn.vive")
+    observed = check_histories(reference_src, refs, issuer, out)
     facts = dict(source=revision(CORE), issuer=revision(issuer), rust=version,
                  policies=stats, reference=observed)
     (out/"qualification.json").write_text(json.dumps(facts, indent=2)+"\n")

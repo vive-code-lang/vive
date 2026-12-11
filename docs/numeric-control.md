@@ -11,7 +11,7 @@ Start at the repository root. Checking a file and inspecting its API use the Pyt
 ./vive numeric run examples/domains/kernel.vive --input 10
 ```
 
-`check` returns JSON with `"ok": true` and the inferred contracts. `run` compiles a shared library, loads it, and calls `kernel(10)`. Look for `"result": 285`, the sum of the squares from 0 through 9. The `artifact` field points to the library in `experiments/out/`. Use `--entry NAME` to call another function with one integer parameter and an integer result. In a file that declares domains, the entry must be public.
+`check` returns JSON with `"ok": true` and the inferred contracts. `run` reads the source once, checks the entry and input, then compiles that program into a shared library and calls `kernel(10)`. Look for `"result": 285`, the sum of the squares from 0 through 9. The `artifact` field points to the library in `experiments/out/`. Use `--entry NAME` to call another function with one integer parameter and an integer result. In a file that declares domains, the entry must be public.
 
 ## Read the inferred contracts
 
@@ -49,7 +49,7 @@ Once execution begins, a failed range check traps in the compiled code. Checks a
 ./vive numeric build examples/domains/kernel.vive --target wasm
 ```
 
-Native builds produce a Linux shared library (`experiments/out/kernel.so`). WebAssembly builds produce a bare module (`experiments/out/kernel.wasm`) and require a Clang with the `wasm32` target and a linker. The driver uses `wasm-ld` or looks for `rust-lld` in the installed Rust toolchain. Both builds report the generated C path, artifact path, byte count and exports. Use `-o PATH` to choose a destination. The default `size` profile selects the smallest linked native candidate from `-O3`, `-Os` and `-Oz`, and uses `-Oz` for Wasm. The other profiles are `dev` and `speed`.
+Native builds produce a Linux shared library (`experiments/out/kernel.so`). WebAssembly builds produce a bare module (`experiments/out/kernel.wasm`) and require a Clang with the `wasm32` target and a linker. The driver selects `wasm-ld` from `PATH` and tells Clang to use that executable. If `wasm-ld` is absent, the driver looks for `rust-lld` in the installed Rust toolchain. Both builds report the generated C path, artifact path, byte count and exports. Use `-o PATH` to choose a destination. The default `size` profile selects the smallest linked native candidate from `-O3`, `-Os` and `-Oz`, and uses `-Oz` for Wasm. The other profiles are `dev` and `speed`.
 
 Domain programs export their public functions by default. The compiler prefixes exported function names with `bl_fn_` for its integration fixtures. To call the Wasm kernel from Node.js, pass its 64-bit argument as a `BigInt`. This prints `285`.
 
@@ -72,5 +72,11 @@ python3 -m unittest discover -s tests -p test_numeric_domains.py
 ```
 
 For generated-code changes, run `python3 scripts/verify_domains.py` on Linux with both build targets and Node.js available. The [differential check](../scripts/verify_domains.py) compares arithmetic, conversions and traps with an independent oracle across all three profiles. It writes scratch under `experiments/out/domain-verification/` and refreshes the tracked `docs/vive/results/domain-frontend.json`. The broader `./vive verify` also checks the original arithmetic fixtures, resource fixtures and atlas, and refreshes `docs/vive/results/verification.json`.
+
+To replay the Wasm checks without rebuilding, keep those modules in place and run the [checker](../experiments/wasm-check.mjs) on the saved cases.
+
+```sh
+node experiments/wasm-check.mjs experiments/out/domain-verification/wasm-fixtures.json
+```
 
 The [parser and C backend](../experiments/compiler.py) call the [domain inference and lowering pass](../experiments/domain_frontend.py) for files with domain declarations. The [original domain milestone](vive/18-domain-frontend.md) records the design decisions and measurements that motivated this control. To compare kernel sizes across build profiles, run the `size` probe in the [experiment guide](../experiments/README.md).

@@ -3,11 +3,13 @@ from itertools import product
 from pathlib import Path
 import json
 import os
-import struct
 import subprocess
 import sys
 
 here = Path(__file__).resolve().parent
+sys.path.insert(0, str(here.parents[2]))
+from core.bench.host_oracle import check_word_images
+
 issuer,out = map(Path,sys.argv[1:])
 out.mkdir()
 def run(argv,inputs=None):
@@ -52,7 +54,7 @@ for c,rustline,line in zip(cases,stock.splitlines(),replay("normal",[(*c,-1) for
     n,cap,first,stop,salt = c
     denied.extend((*c,i) for i in range(attempts))
     if n in (1,6,17) and cap==n and first in (0,n//2,n) and stop in (n//2,n,n+1):
-        refs.append((*c,result,*b"".join(struct.pack("<Q",v) for v in items)))
+        refs.append((c, result, items))
 for c,line in zip(denied,replay("denied",denied),strict=True):
     n,cap,first,stop,salt,deny = c
     ok,result,attempts,items = unpack(line)
@@ -60,8 +62,8 @@ for c,line in zip(denied,replay("denied",denied),strict=True):
         assert not ok and result==maximum and not items and attempts==1
     else:
         assert ok and result==(n<<32)|3 and items==[i^salt for i in range(n)] and attempts==deny+1
-(out/"reference.tsv").write_text(tape(refs))
-ref = run(["lean","--run",here/"Reference.lean",src,out/"reference.tsv"]).strip()
+count = check_word_images(issuer, src, "within", out, refs, fuel=1_000_000)
+ref = f"{count} exact Reference range extensions with balanced owners"
 receipt = dict(source=run(["git","-C",here,"rev-parse","HEAD"]).strip(),issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),
                checked=checked,rust=rust,cases=len(cases),invalid=invalid,denied=len(denied),reference=ref)
 (out/"qualification.json").write_text(json.dumps(receipt,indent=2)+"\n")

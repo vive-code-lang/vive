@@ -7,6 +7,10 @@ import subprocess
 import sys
 
 here = Path(__file__).resolve().parent
+sys.path.insert(0, str(here.parents[2]))
+from core.bench.host_oracle import check_history, word_view
+from core.tests.integration.reference_cases import Call
+
 issuer, out = map(Path, sys.argv[1:])
 out.mkdir()
 bins = issuer/".lake/build/bin"
@@ -84,6 +88,12 @@ for n in range(4):
         cases.append((mode,shape,n,start,count,gap,fail))
 stock=run([out/"stock"],encode(cases))
 (out/"stock.tsv").write_text(stock)
+def sample(inputs, expected, deny=-1):
+    dst, image = word_view(expected[2:], 24)
+    result = expected[1] if expected[0] else None
+    call = Call("held_trace", (dst, *inputs), result, after=image, fuel=1_000_000, deny=deny)
+    return (*inputs, deny + 1, *expected), call
+
 refs=[]; denied=[]; original_releases=cloned=panics=invalid=0
 for i,(c,oracle,row) in enumerate(zip(cases,stock.splitlines(),replay("native",[(*c,-1) for c in cases]),strict=True)):
     attempts,measured,events=row
@@ -95,7 +105,8 @@ for i,(c,oracle,row) in enumerate(zip(cases,stock.splitlines(),replay("native",[
     panics+=bool(expected[0] and (expected[1]&7)==2)
     original_releases+=len(events)-len(copies)
     cloned+=len(copies)
-    if i%277==0 or c==(1,27,3,0,3,2,3): refs.append((*c,0,*expected))
+    if i%277==0 or c==(1,27,3,0,3,2,3):
+        refs.append(sample(c, expected))
     if c[-1]==unlimited and (i%157==0 or c in ((1,27,3,0,3,2,unlimited),(0,27,3,0,3,0,unlimited))):
         denied.extend(((*c,which),copies) for which in range(attempts))
 denied_partial=0
@@ -111,9 +122,10 @@ for i,((inputs,full),row) in enumerate(zip(denied,replay("denied",[x for x,_ in 
         rows,sep=original(inputs[:-1])
         got=[v for _,v in sorted(events)]
         assert got==(rows+sep)[:len(got)]
-    if i%21==0 or measured[0] and i%9==0:refs.append((*inputs[:-1],inputs[-1]+1,*measured))
-(out/"reference.tsv").write_text(encode(refs))
-reference=run(["lean","--run",here/"HeldReference.lean",src,out/"reference.tsv"]).strip()
+    if i%21==0 or measured[0] and i%9==0:
+        refs.append(sample(inputs[:-1], measured, inputs[-1]))
+count = check_history(issuer, src, out, refs)
+reference = f"{count} Reference histories with original and cloned owners settled"
 summary=dict(source=run(["git","-C",here,"rev-parse","HEAD"]).strip(),issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).strip(),
              checked=checked,rust=rust,cases=len(cases),invalid=invalid,caught_clone_panics=panics,original_releases=original_releases,
              clone_releases=cloned,denials=len(denied),denied_with_partial=denied_partial,reference=reference)

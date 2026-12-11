@@ -44,11 +44,14 @@ class PackageSignatures(PackageCase):
             physical, _ = rows
             self.assertEqual(physical['declaration']['file'], 'packets@1/client.vive')
             self.assertEqual(physical['frame']['err'], ['input:bytes', 'index:word'])
+            valid = self.invoke(folder, 'contract', source, '--entry', 'packet.valid')
             archive = folder / 'packet.vpkg'
             self.invoke(folder, 'pack', source, '-o', archive)
             shutil.rmtree(source)
             report = self.invoke(folder, 'signature', archive, '--entry', 'packet.accept')
             self.assertEqual(report['signatures'], [physical])
+            self.assertEqual(self.invoke(folder, 'contract', archive, '--entry', 'packet.valid'),
+                             valid)
             missing = self.invoke(folder, 'run', archive, '--entry', 'packet.valid',
                                   '--inputs', 'hex:01', '0', expected=1)
             self.assertIn("--body 'packet.valid'", missing)
@@ -71,11 +74,12 @@ class PackageSignatures(PackageCase):
 
     def test_package_frames_show_local_and_imported_nominals_with_their_anchors(self):
         with workspace() as folder:
-            report = self.invoke(folder, 'signature', ROOT / 'examples/durable-kv/index',
-                                 '--entry', 'index.erase')
-            row, = report['signatures']
-            self.assertEqual([p['type'] for p in row['parameters']], ['Index', 'bytes', 'wire.Utf8Key@packet'])
-            self.assertIn('data:Index', row['frame']['ok'])
+            index = ROOT / 'examples/durable-kv/index'
+            # The second query reads the imported type from the admitted package cache.
+            for entry, receiver in [('index.erase', 'Index'), ('index.get', 'ref<Index>')]:
+                row, = self.invoke(folder, 'signature', index, '--entry', entry)['signatures']
+                self.assertEqual([p['type'] for p in row['parameters']], [receiver, 'bytes', 'wire.Utf8Key@packet'])
+                self.assertIn(f'data:{receiver}', row['frame']['ok'])
 
     def test_physical_lanes_share_a_namespace_with_parameters_and_split_outputs(self):
         with workspace() as folder:

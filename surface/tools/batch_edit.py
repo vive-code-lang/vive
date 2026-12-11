@@ -36,6 +36,11 @@ def exchange(process, data):
     return row
 
 
+def import_binding(path):
+    # A missing local override can appear without changing the resolved path.
+    return path.resolve(), path.exists()
+
+
 class Program:
     """Keep compiler symbols inside one snapshot. Source selectors survive reordering."""
 
@@ -45,7 +50,7 @@ class Program:
             return os.path.relpath(file, directory) if os.path.isabs(file) else file
 
         self.texts = {relative(p): text for p, text in report['files'].items()}
-        self.paths = {Path(p): Path(p).resolve() for p in report['paths']}
+        self.paths = {p: import_binding(p) for p in dict.fromkeys(map(Path, report['paths']))}
         self.symbols = {}
         self.rows = defaultdict(list)
         self.public = defaultdict(list)
@@ -85,8 +90,12 @@ class Program:
             selected = {self.interfaces.get(key, key) for key in keys}
             needed = selected | {c for key in selected for c in self.calls[key]}
             names = [row['symbol'] for key in needed for row in self.rows.get(key, ())]
+        report = exchange(proc, names)
+        values = {s: value for symbols, value in report['instances'] for s in symbols}
         grouped = defaultdict(list)
-        for symbol, contract in exchange(proc, names):
+        for symbol, contract in report['workers']:
+            if symbol in values:
+                contract['value'] = values[symbol]
             instances = grouped[self.symbols[symbol]]
             if contract not in instances:
                 instances.append(contract)
@@ -152,8 +161,8 @@ class Project:
         for path, stamp in self.manifests.items():
             if path.stat().st_ctime_ns != stamp.st_ctime_ns:
                 raise Rejected('E_STALE', f'package changed during validation: {path}')
-        for path, physical in program.paths.items():
-            if path.resolve() != physical:
+        for path, binding in program.paths.items():
+            if import_binding(path) != binding:
                 raise Rejected('E_STALE', f'import changed during validation: {path}')
         for file, text in program.texts.items():
             path = self.directory / file

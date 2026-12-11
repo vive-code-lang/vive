@@ -18,17 +18,25 @@ def splitRunArgs (args : List String) : Result (List String × List (String × N
       split positionals ((arg,n) :: limits) rest
   split [] [] args
 
-/-- Run a positional host call with the supplied Reference limits. -/
-def runEntry (p : Checked) (flags : List String) : Result String := do
+structure RunArgs where
+  positionals : List String
+  fuel : Nat
+  policy : RunPolicy
+
+def parseRunArgs (flags : List String) : Result RunArgs := do
   let (positionals, limits) ← splitRunArgs flags
-  let (name, inputs) := match positionals with
-    | [] => ("main", [])
-    | proc :: inputs => (proc, inputs)
-  let call ← prepare p name inputs
   let policy : RunPolicy := {
     maxElements := (limits.lookup "--max-elements").getD ({} : RunPolicy).maxElements,
     denyAttempt := limits.lookup "--deny-allocation" }
-  let fuel := (limits.lookup "--fuel").getD 100000
-  return (Lean.toJson (← call.observeReference p name fuel policy)).compress
+  return ⟨positionals, (limits.lookup "--fuel").getD 100000, policy⟩
+
+/-- Run a positional host call with the supplied Reference limits. -/
+def runEntry (p : Checked) (flags : List String) : Result String := do
+  let args ← parseRunArgs flags
+  let (name, inputs) := match args.positionals with
+    | [] => ("main", [])
+    | proc :: inputs => (proc, inputs)
+  let call ← prepare p name inputs
+  return (Lean.toJson (← call.observeReference p name args.fuel args.policy)).compress
 
 end Vive.Compiler.HostCall

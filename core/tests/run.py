@@ -58,9 +58,10 @@ def python(path, *targets, args=(), replay=()):
     return Check(path, targets, (sys.executable, path, *args), replays=replays)
 
 
-def package_clients(script, pattern):
+def package_clients(script, pattern, **tools):
     replay = INTEGRATION / 'packages' / script
-    return [python(p, 'packageCore', replay=replay) for p in sorted(replay.parent.glob(pattern))]
+    return [python(p, 'packageCore', *tools.get(p.stem, ()), replay=replay)
+            for p in sorted(replay.parent.glob(pattern))]
 
 
 def object_clients(directory, *execution_tools):
@@ -100,8 +101,15 @@ def logical_clients():
         yield python(script, *targets, replay=replay)
 
 
-def loop_plan(path, *args):
-    return compiled(path, 'loopPlans', *args, replays=(INTEGRATION / 'loop_plans/Replay.lean',))
+def compiled_clients(target, driver):
+    def client(path, *args):
+        return compiled(path, target, *args, replays=(INTEGRATION / driver,))
+    return client
+
+
+loop_plan = compiled_clients('loopPlans', 'loop_plans/Replay.lean')
+program_test = compiled_clients('surfacePrograms', 'tooling/ProgramTests.lean')
+bounds_test = compiled_clients('optimizerBounds', 'checked_optimizer/BoundsTests.lean')
 
 
 def lane_clients():
@@ -123,15 +131,18 @@ LINKED_CALLS = [
 ]
 CORRESPONDENCE = [
     unit('CoreTyping'), unit('ReferenceOwnership'),
-    lean('tooling/Correspondence.lean'), compiled('tooling/SurfacePrograms.lean', 'surfacePrograms'),
-    lean('tooling/Linking.lean'), lean('tooling/NativeTransfers.lean'),
+    program_test('tooling/SurfacePrograms.lean'),
+    program_test('tooling/Correspondence.lean', 'correspondence'),
+    program_test('tooling/Linking.lean', 'linking'),
+    program_test('tooling/NativeTransfers.lean', 'transfers'),
 ]
 REFERENCE_CASES = 'referenceCases'
 IEEE = INTEGRATION / 'ieee_bits/check.py'
 INTEGERS = INTEGRATION / 'integers/check.py'
-ELISION = compiled('checked_optimizer/Elision.lean', 'optimizerElision')
-DECISIONS = compiled('checked_optimizer/Decisions.lean', 'optimizerDecisions',
-                     'tests/integration/checked_optimizer/accesses.vive')
+CALLBACK_OWNERSHIP = compiled('foreign_callback/Ownership.lean', 'callbackOwnership')
+ELISION = bounds_test('checked_optimizer/Elision.lean', 'elision')
+DECISIONS = bounds_test('checked_optimizer/Decisions.lean', 'decisions',
+                        'tests/integration/checked_optimizer/accesses.vive')
 
 # Unit checks run during the build. Each client declares its executables and
 # Lean entry points so a focused run uses the same prerequisites as a suite.
@@ -144,11 +155,11 @@ SUITES = {
         lean(CORE / 'examples/check-interleaving.lean', run=False),
         lean(CORE / 'std/tests/sync/Arena.lean'),
         python('tooling/programs.py', 'viveCoverage'),
-        compiled('integers/Rendered.lean', 'renderedIntegers'), lean('foreign_callback/Ownership.lean'),
+        compiled('integers/Rendered.lean', 'renderedIntegers'), CALLBACK_OWNERSHIP,
         ELISION, NETWORK_CHECK,
     ],
     'core-packages': [
-        *package_clients('check.py', 'native_*.py'),
+        *package_clients('check.py', 'native_*.py', native_applications=('surfaceCompiler', 'vive')),
         *package_clients('edit_plans.py', 'plan_*.py'),
         *package_clients('scoped_imports.py', 'import_*.py'),
         python('packages/returned_indices.py', 'packageCore'),
@@ -210,8 +221,8 @@ SUITES = {
         python('source_forms/propagate.py', 'vive', 'nativeC'), python('source_forms/word_or.py', 'vive', 'nativeC'),
     ],
     'core-host-integration': [
-        unit('HostTransport'), unit('OutputPlacement'), lean('foreign_callback/Ownership.lean'),
-        python('host_views.py', 'nativeC', imports('checked_optimizer/HostViews.lean')),
+        unit('HostTransport'), unit('OutputPlacement'), CALLBACK_OWNERSHIP,
+        python('host_views.py', 'vive', 'nativeC', imports('checked_optimizer/HostViews.lean')),
         python('host_storage/check.py', 'nativeC'), python('host_text/check.py', 'nativeC'),
         python('scan_views.py', 'nativeC'), python('initialization/check.py', 'nativeC'),
     ],
@@ -230,14 +241,14 @@ SUITES = {
         loop_plan('loop_plans/CallAccess.lean', 'calls'),
         loop_plan('loop_storage.lean', 'storage'),
         loop_plan('loop_affine/Plans.lean', 'affine', 'tests/integration/loop_affine/kernels.vive'),
-        python('loop_affine/check.py', 'nativeC'),
+        python('loop_affine/check.py', 'nativeC', REFERENCE_CASES),
         python('loop_affine/rank.py', 'vive', 'nativeC', REFERENCE_CASES),
         python('loop_qualification/refusing_nest.py', 'nativeC', REFERENCE_CASES),
         python('loop_qualification/linear_fold.py', 'nativeC'),
         python('loop_qualification/packed_word.py', 'nativeC'),
         python('ambient_region/check.py', 'nativeC'),
         python('loop_qualification/overlap.py', 'nativeC', REFERENCE_CASES),
-        python('loop_plans/motion.py', 'nativeC', imports('loop_plans/MotionRows.lean')),
+        python('loop_plans/motion.py', 'nativeC', 'loopPlans', replay=INTEGRATION / 'loop_plans/MotionRows.lean'),
         python('ordered_loops.py', 'nativeC', REFERENCE_CASES),
         python('loop_profile.py', 'vive', 'nativeC'),
         *lane_clients(),

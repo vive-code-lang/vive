@@ -2,15 +2,15 @@
 import ctypes as c
 from functools import partial
 import os
-from pathlib import Path
 import struct
 import subprocess
 import sys
 import tempfile
 
-from check import CORE, NATIVE, SOURCE, VIVE
+from check import CORE, SOURCE, VIVE
 
 sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.native_workers import load_workers
 from core.tests.integration.reference_cases import Call, check_calls
 
 ptr, size_t, word, short = c.c_void_p, c.c_size_t, c.c_uint64, c.c_int16
@@ -363,12 +363,7 @@ def copies(dll, probe):
 
 def main():
     with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        subprocess.run([NATIVE, 'export-many', SOURCE, root, '--public-prefix', 'vive_'], check=True)
-        library = root / 'views.so'
-        subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-shared', '-fPIC',
-                        '-I', CORE / 'runtime', *sorted(root.glob('*.c')), '-o', library], check=True)
-        dll = c.CDLL(str(library))
+        dll = load_workers(CORE, os.environ.get('CC', 'clang'), tmp, SOURCE)
         calls = []
         probe = partial(byte_probe, dll, calls)
         inline_arrays(dll, probe)

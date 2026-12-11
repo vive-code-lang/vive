@@ -3,7 +3,17 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['python/**', 'core/**', 'benchmarks/*.py', 'LICENSE', 'NOTICE', '.github/workflows/wheels.yml']
+    paths:
+      - 'python/**'
+      - 'core/**'
+      - 'surface/std/*.vive'
+      - 'surface/std/vive.toml'
+      - 'surface/tools/*.py'
+      - 'scripts/__init__.py'
+      - 'scripts/lean_tools.py'
+      - 'LICENSE'
+      - 'NOTICE'
+      - '.github/workflows/wheels.yml'
 
 permissions:
   contents: read

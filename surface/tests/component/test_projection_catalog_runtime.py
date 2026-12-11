@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from surface.tests.fixtures.ordering import provider_interface
+from surface.tests.fixtures.receipts import revision_reader
 
 e = import_module('surface.tests.projection-catalog.runtime')
 FROZEN = e.contracts()
@@ -94,15 +95,14 @@ def transcript():
     return data
 
 
+read_revision = revision_reader(REVISION, BUILD, OBJECTS)
+
+
 def synthetic_git(*argv):
-    if argv[:2] == ('rev-parse', '--verify') and argv[2].removesuffix('^{commit}') in (REVISION, BUILD):
-        return argv[2].removesuffix('^{commit}') + '\n'
-    if argv == ('diff', BUILD, REVISION, '--', 'core'): return ''
-    if argv[0] == 'rev-parse' and argv[1].startswith(REVISION + ':'):
-        return OBJECTS[argv[1].split(':', 1)[1]] + '\n'
     builder = FROZEN['packet']['freezes']['fixture_builder']
-    if argv == ('rev-parse', builder['revision'] + ':' + builder['path']): return OBJECTS[builder['path']] + '\n'
-    raise ValueError('unexpected synthetic Git read: ' + repr(argv))
+    if argv == ('rev-parse', builder['revision'] + ':' + builder['path']):
+        return OBJECTS[builder['path']] + '\n'
+    return read_revision(*argv)
 
 
 class ProjectionCatalogRuntime(unittest.TestCase):

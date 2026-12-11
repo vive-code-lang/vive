@@ -189,7 +189,7 @@ class NativeBuild:
     def emit(self, link, rendered):
         packages, images = self.project.packages, self.project.images
         store = self.session.store
-        inputs = images.files | {str(p.path) for p in packages}
+        inputs = images.files | {str(path) for p in packages for path in p.manifest_inputs}
         inputs.update(str(p) for p in self.tools.sdk_headers)
         for p in packages:
             if p.contract:

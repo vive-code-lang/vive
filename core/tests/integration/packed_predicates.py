@@ -3,7 +3,8 @@ import ctypes
 from itertools import product
 import os
 from pathlib import Path
-import subprocess
+
+from native_workers import load_workers
 
 
 def check_packed(core, out):
@@ -11,12 +12,7 @@ def check_packed(core, out):
     wrap = (1 << 64) - 1
     source = Path(__file__).with_name("packed_predicates.vive")
 
-    subprocess.run([core / ".lake/build/bin/nativeC", "export-many", source, out,
-                    "--public-prefix", "vive_predicate_"], check=True)
-    library = out / "packed.so"
-    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-fPIC", "-shared",
-                    "-I", core / "runtime", *sorted(out.glob("vive_predicate_*.c")), "-o", library], check=True)
-    packed = ctypes.CDLL(str(library))
+    packed = load_workers(core, os.environ.get("CC", "cc"), out, source, prefix="vive_predicate_")
 
     def load(name, inputs, outputs):
         fn = getattr(packed, "vive_predicate_" + name)

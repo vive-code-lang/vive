@@ -380,7 +380,13 @@ For a generic frame procedure, quote a specialization such as `'take_payload<wor
 ./vive run core/tests/integration/source_forms/frame_places.vive tagged 32
 ```
 
-The reference call returns `{"status":"ok","result":2}`. A package query accepts the source directory or the root `.vpkg` archive and describes its public logical calls and [published templates](../core/design/packages.md#publish-source-templates).
+The reference call returns `{"status":"ok","result":2}`. A package query
+accepts the source directory or the root `.vpkg` archive. Ask for a generic
+procedure by name, without type arguments. For the [map provider](../core/std/map.md#import-the-module),
+`./vive signature store.vpkg --entry store.payload` shows type parameter
+`T` and result `value:ref<T>@map`. Omit the module prefix in a package
+without named modules. The query also describes public logical calls and
+[published templates](../core/design/packages.md#publish-source-templates).
 
 ```sh
 ./vive signature surface/tests/inference/package-numeric-schemes/library --entry extrema.maximum

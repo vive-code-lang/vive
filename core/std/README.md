@@ -30,11 +30,21 @@ wraps to zero. `low_bit(mask)` isolates the lowest set bit,
 `clear_low_bit(mask)` removes it, and `has_single_bit(mask)`
 recognizes a nonzero power of two.
 
-To repeat a bit pattern across a word, import
-[`word_byte_lanes.vive`](word_byte_lanes.vive). For example,
-`expand WordSplat signs i16 i16.msb_mask` binds `signs` to
-`0x8000800080008000`. The lane width comes from the type. The
-compiler checks that the pattern fits and substitutes the constant.
+To repeat a bit pattern across a word, select
+[`word_byte_lanes`](word_byte_lanes.vive). This example tests whether
+any of four packed signed 16-bit integers is negative.
+
+<!-- vive:check -->
+```vive
+imports std/word_byte_lanes
+
+fn any_negative(packed:word) -> bool
+  expand WordSplat signs i16 i16.msb_mask
+  (packed & signs) != 0
+```
+
+The lane width comes from the type. The compiler checks that the
+pattern fits and substitutes `0x8000800080008000` for `signs`.
 [UTF-8 validation](utf8.vive) uses both byte and two-byte patterns.
 
 Use [`Segments`](borrowed-iteration.md#walk-packed-rows) to traverse
@@ -199,7 +209,7 @@ Keep the ordinary load when the batch consumes the lookup.
 
 ### Visit indexed runs across rows
 
-`IndexedRowRuns` in `strided_range.vive` visits columns `0, run, ...`
+`IndexedRowRuns` in [`strided_range`](strided_range.vive) visits columns `0, run, ...`
 below `width` in each row. The body receives the row, column and
 `origin + row * pitch + offsets[column]` modulo 2^64. This gathers the
 first byte of each run into the corresponding output column.
@@ -219,6 +229,10 @@ arithmetic progression gives the starting displacement and step to reuse
 across rows. Irregular and short tables take checked reads in order, so
 a missing entry stops after the preceding visits. A nonempty walk
 requires a positive run length.
+
+In a package, select `std = { modules = ["strided_range"] }` under
+`[dependencies]`. The [row traversal example](../tests/integration/packages/record-client.vive)
+uses negative offsets to visit each row from right to left.
 
 Trailing `indexed` and `stride` arguments select the displacement. Pass
 `0 stride` to use `column * stride` as the displacement without reading

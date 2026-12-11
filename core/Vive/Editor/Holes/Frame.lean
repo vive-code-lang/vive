@@ -192,10 +192,16 @@ def Frame.simple (f : Frame) : Array String := Id.run do
       for property in properties.names s.ty do
         if let .ok op := Check.resolveReferenceOp f.src operands.get ["read.place",target.name,s.name,property] then
           members := members.push (n ++ "." ++ property,some op)
+    let .named name args := s.ty.referent | continue
+    let some record := f.src.records.find? (·.name == name) | continue
+    unless projects || (record.fields matches [_]) do continue
+    let fields := record.fieldsAt args
+    if let [field] := fields then
+      if field.ty == target.ty && !s.ty.isBorrowed && record.cases.isEmpty &&
+          record.canOpenAt f.body.layoutSite && !f.worker.decl.requiredReadOnly.contains i then
+        members := members.push ("move " ++ n ++ "." ++ field.name,some (.unpack i [dst]))
     if projects then
-      let .named name args := s.ty.referent | continue
-      let some record := f.src.records.find? (·.name == name) | continue
-      for field in record.fieldsAt args do
+      for field in fields do
         if field.ty != target.ty.referent then continue
         let .ok (path,_) := FieldProjection.resolve f.src.records f.body.layoutSite s.ty [field.name] | continue
         members := members.push (project (n ++ "." ++ field.name) i path)

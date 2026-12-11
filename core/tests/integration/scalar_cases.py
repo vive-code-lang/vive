@@ -5,25 +5,17 @@ import ctypes as c
 from dataclasses import dataclass
 import os
 from pathlib import Path
-import subprocess
 import tempfile
 
+from .native_workers import load_workers
 from .reference_cases import Call, check_calls
 
 CORE = Path(__file__).resolve().parents[2]
-NATIVE = CORE / '.lake/build/bin/nativeC'
 
 
 def workers(root, source, *names):
     """Compile the selected entries together, in their requested order."""
-    # dlopen reuses an existing handle if a second export uses the same path.
-    work = Path(tempfile.mkdtemp(dir=root))
-    pairs = [arg for name in names for arg in (name, 'vive_' + name)]
-    subprocess.run([NATIVE, 'export-many', source, work, *pairs], check=True)
-    image = work / 'workers.so'
-    subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-shared', '-fPIC',
-                    '-I', CORE / 'runtime', *work.glob('*.c'), '-o', image], check=True)
-    lib = c.CDLL(str(image))
+    lib = load_workers(CORE, os.environ.get('CC', 'clang'), root, source, names=names)
     return [getattr(lib, 'vive_' + name) for name in names]
 
 

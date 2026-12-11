@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from replay import run, tape, unpack
+from replay import reference, run, tape, unpack
 
 here = Path(__file__).resolve().parent
 core = here.parents[1]
@@ -97,12 +97,19 @@ with (out/"histories.tsv").open("w") as raw:
                 print(*case,ids[j],*frame,events,file=raw)
                 if n==5 and j in (0,4):
                     refs.append((*case,ids[j],1,len(frame)-2,*frame[2:]))
-(out/"reference.tsv").write_text(tape(refs))
-results["reference"]=run(["lean","--run",here/"Reference.lean",source,out/"reference.tsv","mut_iter_case"]).strip()
+results["reference"] = reference(issuer, source, "mut_iter_case", out, refs)
+borrowed = """proc bad in list:LinkedList<word> iter?:ListIterMut<word> ok iter err list
+  locals loan:ref<LinkedList<word>>
+  ref.local loan list
+  call list_iter_mut<word> list iter ?
+  drop loan
+  return ok
+end
+"""
 rejects=[
     ("unsettled","proc bad in held:ListIterMutVisit<owner> ok - err -\n  drop held\n  return ok\nend\n","no implicit disposer"),
     ("reuse","proc bad in iter:ListIterMut<owner> ok = err =\n  locals h:ListIterMutVisit<owner> v:owner h2:ListIterMutVisit<owner> v2:owner\n  call list_iter_mut_next<owner> iter h v else empty\n  call list_iter_mut_next_back<owner> iter h2 v2 -> lost lost\nlost:\n  fault\nempty:\n  return err\nend\n","not definitely live"),
-    ("borrow","proc bad in list:LinkedList<word> ok = err =\n  locals loan:ref<LinkedList<word>> iter:ListIterMut<word>\n  ref.local loan list\n  call list_iter_mut<word> list iter ?\n  fault\nend\n","live read span or reference")]
+    ("borrow", borrowed, "live read span or reference")]
 for name,body,reason in rejects:
     path=out/(name+".vive")
     path.write_text("import "+os.path.relpath(core/"std/linked_list.vive",out)+"\n"+body)

@@ -1056,7 +1056,7 @@ private def poolRange : IO Unit := do
   if (Framed.Grants.inputs site inv (.ofPositions positions (.prepare source wrong)) args).isOk then
     throw (IO.userError "lost restoration of the full pool loan")
 
-def main : IO Unit := do
+def ProgramTests.programs : IO Unit := do
   poolRange
   octetEditor
   framedCalls

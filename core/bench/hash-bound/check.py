@@ -1,9 +1,14 @@
 """Exercise one generic collection body with two nominal bindings against Rust."""
 import argparse,itertools,json,os,re,subprocess
 from pathlib import Path
+import sys
 
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
+NO_DENIAL = 1_000_000
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import check_history
+from core.tests.integration.reference_cases import Call
 
 
 def run(args,data=None):
@@ -21,6 +26,29 @@ def revision(core):
 
 def history_cases():
     return list(itertools.product((0,1,6,7,16,37,129),(17,23,2**64-1),(0,1,7,64),(0,1)))
+
+
+def unobserved(source, target):
+    """Omit native allocation markers while retaining the policy import and algorithm."""
+    program = source.read_text().replace("import policies.vive",
+                                         "import " + os.path.relpath(HERE / "policies.vive", target.parent))
+    for name, symbol, inputs in (("observe", "bound_marker", "phase:word opened:word"),
+                                 ("mark", "policy_churn_marker", "phase:word")):
+        frame = f"in {inputs} ok = err ="
+        program = program.replace(f"private foreign trusted nounwind proc {name} c {symbol} {frame}",
+                                  f"private proc {name} {frame}\n  return ok\nend")
+    target.write_text(program)
+    return target
+
+
+def check_histories(source, rows, issuer, out, *, denials=False):
+    """Save the oracle rows and replay each with fresh allocation state."""
+    def call(entry, *rest):
+        *inputs, digest = rest
+        deny = inputs.pop() if denials else NO_DENIAL
+        return Call(entry, tuple(inputs), digest, fuel=3_500_000, deny=-1 if deny == NO_DENIAL else deny)
+    count = check_history(issuer, source, out, ((row, call(*row)) for row in rows))
+    return f"{count} bound histories"
 
 
 def qualify(out,issuer):
@@ -53,7 +81,7 @@ def qualify(out,issuer):
         for row,gold in zip(cases,map(int,expected.split()),strict=True):
             n,seed,cap,reserve=row
             if n in (0,7) and seed in (17,2**64-1) and cap in (0,7): ref.append((entry,*row,gold))
-    rf=out/'reference.tsv';rf.write_text(''.join(' '.join(map(str,r))+'\n' for r in ref));observed=run(['lean','--run',HERE/'Reference.lean',src,rf]).strip()
+    observed = check_histories(src, ref, issuer, out)
     # The losing builder is still live if its constructor is rejected.
     bad=out/'crossed.vive';bad.write_text('import '+os.path.relpath(HERE/'policies.vive',out)+'''\nproc crossed in incoming:RotateBuilder map?:PolicyMap<word,word,ConstantBuilder> ok map err incoming
   call policy_map_with_hasher<word,word,ConstantBuilder> incoming map ?
