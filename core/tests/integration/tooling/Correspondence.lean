@@ -1,16 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence
-import Vive.Compiler.Load
 import Vive.Compiler.Package.Load
 import Vive.Core.Typing
 import Vive.JsonOutput
+import Vive.Source.Module
 
 open Vive Core Compiler.Correspondence
 
 private def admit (files : Source.Files) : IO (FileSource × Checked) := do
   let src := FileSource.of files
-  let modules ← IO.ofExcept src.parsed.get
-  return (src,← IO.ofExcept (Compiler.check modules))
+  return (src,← IO.ofExcept src.check)
 
 private def unit (source : String) : IO (FileSource × Checked) := do
   let file := (← IO.currentDir) / "source.vive"
