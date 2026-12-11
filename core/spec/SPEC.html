@@ -2626,7 +2626,8 @@ storage lifetimes remain trusted.</p>
 <p>Declare a borrowed record with <code>host Record field:Type ...</code> or indent its
 typed field groups below <code>host Record</code>. In a host field, <code>Row[]</code>,
 <code>slice&lt;Row&gt;</code> and <code>slice.Row</code> denote the same borrowed sequence of host
-records. Use <code>str[]</code> for a sequence of strings. Bind a read-only input
+records. Use <code>str[]</code> for a sequence of strings. Type aliases preserve
+the field type and its borrow. Bind a read-only input
 with <code>val</code> and declare scratch with <code>locals</code>. A procedure can project
 a field, call a scalar helper and write to an owned buffer in the same
 checked graph. The following procedure reads one word from an application

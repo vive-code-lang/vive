@@ -7401,7 +7401,7 @@ native observations. The complete source counts fell short of the 2×
 target. Broader editor behavior, getter traces and whole-agent costs remain
 open.</p>
 <h4 id="borrowing-application-records-in-framed-procedures">Borrowing application records in framed procedures</h4>
-<p>Declare or import a <code>host</code> record with the fields the procedure needs. Put typed groups on the header or on indented lines. In a braced module, write <code>pub host Group { rows:Row[]; }</code>. The field types <code>Row[]</code>, <code>slice&lt;Row&gt;</code> and <code>slice.Row</code> select the same borrowed sequence. Here, a group contains rows, and each row has an embedded detail. The helper reads that detail through the incoming borrow.</p>
+<p>Declare or import a <code>host</code> record with the fields the procedure needs. Put typed groups on the header or on indented lines. In a braced module, write <code>pub host Group { rows:Row[]; }</code>. The field types <code>Row[]</code>, <code>slice&lt;Row&gt;</code> and <code>slice.Row</code> select the same borrowed sequence. A field or local capture may use an alias of its type, including an applied alias such as <code>Items&lt;Row&gt;</code> for <code>type Items&lt;T&gt; = T[]</code>. Here, a group contains rows, and each row has an embedded detail. The helper reads that detail through the incoming borrow.</p>
 <pre><code class="language-vive">host Detail amount:word ready:bool
 host Row label:str detail:Detail visits:word
 host Group rows:Row[]
