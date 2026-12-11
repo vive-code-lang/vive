@@ -119,12 +119,13 @@ def _provider(library):
     return fields
 
 
-def checked_context(path, data, entry, library, expand, dependencies, full_source, *,
+def checked_context(path, data, entry, library, expand, dependencies, output_format, *,
                     experimental_lexical, experimental_failure_scopes):
     """Select checked bodies and capture their sources in one compiler request."""
     source = data.decode('utf-8')
     result = request('authoring-context', path=Path(path).absolute(), source=source, entry=entry, snapshot=True,
-                     expand=list(expand), context=True, dependencies=dependencies, full_source=full_source,
+                     expand=list(expand), dependencies=dependencies, context=output_format != 'source',
+                     full_source=output_format != 'structured',
                      **_options(experimental_lexical, experimental_failure_scopes), **_provider(library))
     files = CapturedFiles(path, data, result['files'])
     files.require_current()
