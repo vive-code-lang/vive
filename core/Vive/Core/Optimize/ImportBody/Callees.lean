@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.ExitMasks
 import Vive.Core.Optimize.IndexedAccess
 import Vive.Core.Optimize.Loops.Work
 
@@ -27,8 +28,8 @@ def insertion? (q : CheckedProc) : Option Op := do
   let item ← match op with
     | .put _ i | .sput _ _ i => some i
     | _ => none
-  guard (q.decl.args.zipIdx.all fun (s,i) =>
-    s.live && q.decl.liveOnExit false s && q.decl.liveOnExit true s == (i != item))
+  guard (q.decl.withExitMasks q.decl.args.length fun kept restored =>
+    Analysis.Indexed.all q.decl.args fun i s => s.live && restored s.name && kept s.name == (i != item))
   return op
 
 /-- A pure result expression may inspect fields and lengths or compute an integer.
