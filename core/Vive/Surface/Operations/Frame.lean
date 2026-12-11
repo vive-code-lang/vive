@@ -73,12 +73,6 @@ structure Unit where
   signatures : Resolve
   deriving Inhabited
 
-def Unit.emit (u : Unit) : String × Array Json :=
-  let rows := u.lines.mapIdx fun i l =>
-    Json.mkObj ([("core_line",toJson (i+1)),("line",toJson l.origin.line),("column",toJson l.origin.column)] ++
-      (if u.source.isEmpty then [] else [("source",toJson u.source)]))
-  (String.intercalate "\n" (u.lines.map (·.text)).toList ++ "\n",rows)
-
 structure Units where
   profile : String
   members : Array Unit

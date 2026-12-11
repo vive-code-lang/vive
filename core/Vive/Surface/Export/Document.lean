@@ -1,0 +1,77 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.PathLiteral
+import Vive.Identifier.Fresh
+import Vive.Surface.Export.Body
+import Vive.Surface.Frame.Family.Private
+import Vive.Surface.Token
+
+namespace Vive.Surface.Export
+open Source
+
+/-- A row of generated Core and the Surface token that produced it. -/
+structure Mapping where
+  coreLine : Nat
+  site : Site
+  file : Option String
+
+structure Document where
+  text : String := ""
+  lines : Nat := 0
+  mapped : Bool := false
+  mappings : Array Mapping := #[]
+
+@[inline] private def Document.row (d : Document) (write : String → String)
+    (site : Option Site := none) (file : Option String := none) : Document :=
+  let next := d.lines + 1
+  let d := match site with
+    | some t => if d.mapped then {d with mappings := d.mappings.push ⟨next,t,file⟩} else d
+    | none => d
+  {d with text := (write d.text).push '\n', lines := next}
+
+def Document.line (d : Document) (text : String)
+    (site : Option Site := none) (file : Option String := none) : Document :=
+  d.row (· ++ text) site file
+
+/-- The unnamed result uses a compiler-only place in memory. Give it a
+    fresh physical name in the header and every instruction of the text. -/
+private def resultName? (d : Declaration) : Option String := do
+  let proc ← d.procedure
+  guard (proc.frame.ok.fields.contains Frame.anonymousResult)
+  let locals := (leadingLocals d.body 0 []).1
+  let occupied := Std.HashSet.ofList (slotNames proc.frame locals)
+  return Identifier.fresh occupied.inner '_' "result"
+
+private def renderWord (result? : Option String) (word : String) : String :=
+  match result? with
+  | none => word
+  | some result =>
+    (word.dropPrefix? Frame.anonymousResult).elim word (fun suffix => result ++ suffix.toString)
+
+private def writeWords (result? : Option String) (words : List String) (text : String) : String :=
+  match words with
+  | [] => text
+  | head :: tail =>
+    tail.foldl (fun out w => out.push ' ' ++ renderWord result? w) (text ++ renderWord result? head)
+
+def Document.declarations (out : Document) (declarations : Array Declaration) (sourceFiles := true) :
+    Document := Id.run do
+  let mut out := out
+  for d in declarations do
+    let name := resultName? d
+    let header := match d.header.words with
+      | "import" :: path :: tail => "import" :: PathLiteral.render path :: tail
+      | other => other
+    out := out.row (writeWords name header)
+    for ln in d.body do
+      let words := ln.words
+      let (mark,op) := Source.statement words
+      let site := if op.isEmpty || op.head? == some "locals" then none
+        else some (Site.atPosition ln.number ln.column)
+      let write := fun text => writeWords name words (if mark.isSome then text else text ++ "  ")
+      out := out.row write site (if sourceFiles then ln.file else none)
+    let kind := d.words.headD ""
+    if ["proc","frame","table","asm"].contains kind || (kind != "static" && !d.body.isEmpty) then
+      out := out.line "end"
+  return out
+
+end Vive.Surface.Export
