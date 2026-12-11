@@ -99,11 +99,16 @@ private theorem lookup (xs : List String) (i : Nat) (w : String) :
     · simp [h]
     · cases xs.findIdx? (· == w) <;> simp [beq_eq_false_iff_ne.mpr h, beq_eq_false_iff_ne.mpr (Ne.symm h)] <;> omega
 
-/-- The indexed and direct readers select the same first declaration. -/
+/-- The table selects the first matching slot, including in a growing frame. -/
+theorem position (slots : Array Slot) (name : String) :
+    (build slots)[name]? = slots.toList.findIdx? (·.name == name) := by
+  rw [build,first,lookup,List.findIdx?_map]
+  simp [Function.comp_def]
+
 theorem index_eq (d : Proc) (name : String) :
     requireSlot name (build d.slots.toArray)[name]? = slotIndex d name := by
-  rw [build,first,slotIndex_names,lookup]
-  simp
+  rw [position,slotIndex_names,List.findIdx?_map]
+  rfl
 
 end SlotNames
 
