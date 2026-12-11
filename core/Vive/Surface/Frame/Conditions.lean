@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Bounds
 import Vive.Surface.Frame.Callable
+import Vive.Surface.Frame.Numeric
 import Vive.Surface.Frame.Operands
 
 /-! Select the representation and operands of a condition before emitting
