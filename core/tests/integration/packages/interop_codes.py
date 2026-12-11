@@ -1,7 +1,7 @@
 """Link a catalog through source imports and an archived provider."""
 import subprocess
 
-from check import invoke, run
+from check import HERE, invoke, run
 
 
 def package_codes(tmp):
@@ -243,79 +243,6 @@ fn sample(id:word) -> gain:word, delay:word
   y = Sample_delay[id]
   return x.bits, y.bits
 """ + reporting.replace('reported', 'replay').replace('ReportedKey','ReplayKey'))
-    (tmp/'use.c').write_text("""#define SPELL(name, ...) #name,
-#define TABLE(name, macro, rows, columns) \\
-    static const char *const names_##name[rows] = { macro(SPELL) }; \\
-    enum { columns_##name = columns };
-#define VIVE_CODE_TABLES(tables) tables(TABLE)
-#include "tags.h"
-#include <string.h>
-#define SAMPLE(name, id, a, b, note) {a, b},
-static const struct { float gain; double delay; } values[] = { VIVE_CODES_SAMPLE(SAMPLE) };
-enum Kind { VIVE_MEMBERS(KIND) };
-enum Limit { VIVE_MEMBERS(LIMIT) };
-static const char *const names[] = { VIVE_NAMES(KIND) };
-static const char *const dark[] = { VIVE_VALUES(COLOR_DARK) };
-#define PAIR(name, index, group, id, label) {group,id},
-static const int colors[][2] = { VIVE_CODES_INDEX(PAIR) };
-#define COLOR_LABEL(name, index, group, id, label) label,
-static const char *const labels[] = { VIVE_CODES_INDEX(COLOR_LABEL) };
-#define ROW(name, id, kind, fallback, label) {kind, fallback, label},
-static const struct { int kind, fallback; const char *label; } channels[] = { VIVE_CODES_CHANNEL(ROW) };
-int main(int argc, char **argv) {
-    uint64_t n;
-    if (columns_Kind || columns_ColorDark != 1 || columns_Sample != 3) return 1;
-    if (sizeof names_Sample / sizeof *names_Sample != 7 || strcmp(names_Kind[2], "Small")) return 1;
-    if (argc != 3 || strcmp(labels[2], argv[1])) return 1;
-    if (!vive_color((const uint8_t *)argv[1], strlen(argv[1]), &n) || n != 2) return 1;
-    if (vive_color((const uint8_t *)argv[2], strlen(argv[2]), &n)) return 1;
-    const uint32_t gains[] = {0x80000000, 0x3f800001, 0x7f800000, 0x5a800001,
-                              0x3f800000, 0xbf800002, 0x80000000};
-    const uint64_t delays[] = {0x8000000000000001, 0xbff0000000000001, 0x8000000000000000, 0xc030000000000000,
-                               0x3ff0000000000000, 0xbff0000000000002, 0x3fd5555555555555};
-    const unsigned size = sizeof gains / sizeof gains[0];
-    for (unsigned i = 0; i < size; ++i) {
-        uint32_t gain;
-        uint64_t delay, a, b;
-        memcpy(&gain, &values[i].gain, sizeof gain);
-        memcpy(&delay, &values[i].delay, sizeof delay);
-        if (gain != gains[i] || delay != delays[i]) return 1;
-        if (!vive_sample(i, &a, &b) || a != gain || b != delay) return 1;
-    }
-    uint64_t a = 1, b = 2;
-    if (vive_sample(size, &a, &b) || a != 1 || b != 2) return 1;
-    if (!vive_replay(&n) || n != 3334) return 1;
-    if (Large != 34 || MultiwordTestCode != 65536) return 1;
-    if (Low != 0 || Floor != 1) return 1;
-    if (strcmp(names[2], "Small") || strcmp(names[3], "Large")) return 1;
-    if (strcmp(dark[0], "sky") || strcmp(dark[1], "ink")) return 1;
-    if (!vive_known(Large, &n) || !n || !vive_known(32, &n) || n) return 1;
-    if (!vive_subset(Large, &n) || !n || !vive_subset(ITEM, &n) || !n) return 1;
-    if (!vive_subset(Small, &n) || n || !vive_subset(UINT64_MAX, &n) || n) return 1;
-    const unsigned char *label = (const unsigned char *)channels[1].label;
-    if (colors[0][0] != 3 || colors[0][1] != 1 || colors[2][0] != 17) return 1;
-    if (channels[0].fallback != Other || channels[1].fallback != Other) return 1;
-    if (!vive_route(label, 4, &n) || n != Large || n != channels[1].kind) return 1;
-    if (vive_route((const uint8_t *)"Second", 6, &n) || n != Large) return 1;
-    if (label[0] != 255 || label[1] != 'A' || label[2] || label[3] != '7') return 1;
-    #define CHECK(name, id) if (!vive_read((const uint8_t *)#name, sizeof(#name)-1, &n) || n != id) return 1;
-    VIVE_CODES_KIND(CHECK)
-    #define ROUNDTRIP(name, id) if (!vive_spell(id, &n) || n != id) return 1;
-    VIVE_CODES_KIND(ROUNDTRIP)
-    n = 17;
-    if (vive_spell(32, &n) || vive_spell(UINT64_MAX, &n) || n != 17) return 1;
-    uint64_t index = 0;
-    #define RANK(name, id) if (!vive_rank(id, &n) || n != index++) return 1;
-    VIVE_CODES_KIND(RANK)
-    const uint8_t *name = (const uint8_t *)" MultiwordTestCode" + 1;
-    if (!vive_read(name, 17, &n) || n != MultiwordTestCode) return 1;
-    n = 17;
-    if (vive_read(name, 0, &n) || vive_read(name, 16, &n) || n != 17) return 1;
-    if (vive_read((const uint8_t *)"MultiwordTestCade", 17, &n) || n != 17) return 1;
-    if (vive_read((const uint8_t *)"S\\0all", 5, &n) || n != 17) return 1;
-    return !(vive_size(Large, &n) && n == 8 && vive_size(ITEM, &n) && n == 4);
-}
-""")
     # The cached provider, derived labels and header-only consumer
     # all follow a change to the imported default and its undo.
     getter = tags/'getter.vive'
@@ -325,7 +252,8 @@ int main(int argc, char **argv) {
         invoke(tags, cache, 'pack', '-o', tmp/'tags.vpkg')
         invoke(app, cache, 'build', '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
         for cc in ('cc', 'c++'):
-            subprocess.run([cc, tmp/'use.c', tmp/'libtags.a', '-o', tmp/'use'], check=True)
+            subprocess.run([cc, '-I', tmp, HERE / 'catalog-client.c', tmp / 'libtags.a',
+                            '-o', tmp / 'use'], check=True)
             subprocess.run([tmp/'use', name, absent], check=True)
 
     source = app/'lib.vive'
