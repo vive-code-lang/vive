@@ -173,6 +173,8 @@ The `--waits` query isolates interaction progress. For the service bound, run `.
 
 During an edit, run `./dev build --changed` from the checkout root to build the edited Core and specification modules together. To exercise one reader, select its client in [`checks/`](checks/). For example, in `proofs/lean/` run `lake lean checks/ModuleGraph.lean -- --error=hasSorry`. Lake builds the client’s imports before it checks replay of a shared file, a cycle and a missing document.
 
+For a library catalog, import [`ViveProofs.Libraries.Authored.Rule`](ViveProofs/Libraries/Authored/Rule.lean) to describe a checked procedure and register its contract. Import [`ViveProofs.Libraries.Authored.Certificate`](ViveProofs/Libraries/Authored/Certificate.lean) when you need `Worker.read` or `assess` to connect the contract to a selected source procedure.
+
 To replay a few modules through the kernel, name them from the checkout root.
 
 ```sh
