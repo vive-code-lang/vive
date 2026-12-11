@@ -321,12 +321,16 @@ static bl_i64 bl_rem(bl_i64 a, bl_i64 b) { if (!b || (a==BL_MIN && b==-1)) __bui
 
 
 def emit(functions, exports=None):
-    counter = [0]
+    exported = set(exports or ())
+    helpers = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem'}
+    counter = 0
 
     def ordered(values, finish):
+        nonlocal counter
         names, declarations = [], []
         for value in values:
-            name = f'bl_tmp_{counter[0]}'; counter[0] += 1
+            name = f'bl_tmp_{counter}'
+            counter += 1
             names.append(name); declarations.append(f'__auto_type {name} = {value};')
         return '({ ' + ' '.join(declarations) + ' ' + finish(names) + '; })'
 
@@ -341,7 +345,6 @@ def emit(functions, exports=None):
         if kind == 'unary':
             return '((bl_bool)!' + expr(node[2]) + ')' if node[1] == '!' else 'bl_sub(0,' + expr(node[2]) + ')'
         operator, left, right = node[1], expr(node[2]), expr(node[3])
-        helpers = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem'}
         if operator in helpers:
             return ordered([left, right], lambda args: f'bl_{helpers[operator]}({args[0]},{args[1]})')
         if operator in ('&&', '||'):
@@ -368,14 +371,18 @@ def emit(functions, exports=None):
     def signature(function):
         result = 'bl_i64' if function['result'] == 'i64' else 'bl_bool'
         args = ', '.join(('bl_i64' if t == 'i64' else 'bl_bool') + ' v_' + n for n, t in function['params']) or 'void'
-        visibility = '__attribute__((visibility("default"))) ' if exports is not None and function['name'] in exports else ''
-        storage='static ' if function.get('internal') else ''
+        visibility = '__attribute__((visibility("default"))) ' if function['name'] in exported else ''
+        storage = 'static ' if function.get('internal') else ''
         return f'{storage}{visibility}{result} bl_fn_{function["name"]}({args})'
 
-    lines = [PRELUDE] + [signature(f) + ';' for f in functions]
+    declarations, definitions = [PRELUDE], []
     for function in functions:
-        lines.append(signature(function) + ' {'); lines.extend(body(function['body'])); lines.append('}')
-    return '\n'.join(lines) + '\n'
+        head = signature(function)
+        declarations.append(head + ';')
+        definitions.append(head + ' {')
+        definitions.extend(body(function['body']))
+        definitions.append('}')
+    return '\n'.join(declarations + definitions) + '\n'
 
 
 def compile_source(source):
