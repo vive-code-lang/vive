@@ -10,7 +10,7 @@ struct ByteSet words:word[4]
 namespace byte_set
 signature edit: ..mask:ByteSet
 
-fn singleton value -> :ByteSet = translate(ByteSet(.(1 0 0 0)), value)?
+fn singleton value -> ByteSet = translate(ByteSet(.(1 0 0 0)), value)?
 
 fn insert mask value =>
   i = value.bits[6,2]
@@ -20,7 +20,7 @@ fn insert mask value =>
 
 fn contains &mask value => words[value.bits[6,2]].bits[value & 63]
 
-fn translate &mask amount -> :ByteSet
+fn translate &mask amount -> ByteSet
   a b c d = words[each [0 1 2 3]]
   if amount & 128 then a b c d = c d a b
   if amount & 64 then a b c d = d a b c
