@@ -39,7 +39,7 @@ private def Position.advance (site : Site) (index : String) (width : Nat) : Posi
     effect site "add" [dst, index, toString width]
     return .cursor t dst
 
-private def Field.access (receiver : String) (tag : Token) (pos : Position) (field : Field) : Read Position := do
+private def Field.access (receiver op : String) (tag : Token) (pos : Position) (field : Field) : Read Position := do
   let site := tag.toSite
   let some layout := Surface.Frame.PackedLayout.parse? tag.text | throw "unknown packed layout"
   let index ← pos.offset site
@@ -47,18 +47,19 @@ private def Field.access (receiver : String) (tag : Token) (pos : Position) (fie
     | .read n => do
       let dst ← ensure n.text layout.valueType
       discard <| packedRead n.toSite layout.precision (some dst) fun bits =>
-        effect n.toSite "bytes.read" [bits, receiver, index, layout.raw] .propagate
+        effect n.toSite op [bits, receiver, index, layout.raw] .propagate
       pure index
     | .write e => do
       let (i, v) ← match pos with
         | .cursor t _ => packedPair (.name t) e layout.precision
         | _ => do pure (index, ← layout.precision.elim (wordInput e) (floatPayload e))
-      effect site "bytes.write" [receiver, i, layout.raw, v] .propagate
+      effect site op [receiver, i, layout.raw, v] .propagate
       pure i
   pos.advance site selected layout.bytes
 
 def fields (base : Token) (start : Expr) (xs : List (Token × Field)) : Read Unit := do
-  let receiver ← name base.text
-  discard <| xs.foldlM (fun pos (tag, x) => x.access receiver tag pos) (← position start)
+  let editing := xs.head?.any fun (_,field) => field matches .write ..
+  withPackedSource (.name base) editing fun receiver op => do
+    discard <| xs.foldlM (fun pos (tag,x) => x.access receiver op tag pos) (← position start)
 
 end Vive.Compiler.Correspondence.Framed

@@ -448,17 +448,17 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
     let test := contextualScalar e fun expected dst => calculateTerms t lhs rhs dst true expected
     {value with inspect := test.inspect}
 
-private def readPacked (site : Site) (path : String) (args : List Input) (index : Input)
+private def readPacked (site : Site) (path : Surface.Token) (args : List Input) (index : Input)
     (dst : Option String) : Read String := do
   let [order] := args | throw "expected one packed order"
-  let [_,width] := path.splitOn "." | throw "expected a packed layout"
-  let some fmt := Surface.Frame.PackedLayout.parse? width true | throw "unknown packed layout"
-  packedRead site fmt.precision dst fun out => do
-    let held ← holdBefore order.term (← order.wordInput) index.term
-    let i ← index.coordinateInput
-    consumes [held]
-    packed site path held.saved fun base layout =>
-      effect site "bytes.read" [out, base, i, layout] .propagate
+  let (src,fmt) ← orderedField path
+  packedRead site fmt.precision dst fun out =>
+    withPackedSource src false fun base op => do
+      let held ← holdBefore order.term (← order.wordInput) index.term
+      let i ← index.coordinateInput
+      consumes [held]
+      packedOrder site fmt held.saved fun layout =>
+        effect site op [out,base,i,layout] .propagate
 
 /-- Fold the expression syntax to its value and conditional readings.
     Each binary decision selects which continuation can inspect the next
@@ -481,7 +481,7 @@ def term (e : Expr) : Term :=
   | .index arg@(.call t args) site i =>
     let terms := (args.map term).toList
     let pos := (term i).toInput
-    let ordinary := scalar e (readPacked site t.text (terms.map Term.toInput) pos)
+    let ordinary := scalar e (readPacked site t (terms.map Term.toInput) pos)
     extendPath ordinary (invokeTerm arg t terms) fun value =>
       selection (.index value.term site i) value (some pos)
   | .index arg site i =>

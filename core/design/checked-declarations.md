@@ -322,6 +322,13 @@ bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
 
+For `src:slice<u8>`, `read src[0] u8(start)` reads from the slice directly.
+For `row:u8[8]`, `write row[0] u32be(7)` borrows the array as a mutable
+byte view. `sourceFramed` follows that view across
+[consecutive fields](../Vive/Compiler/Correspondence/Framed/Sequences.lean).
+For `row.u32(endian)[4] = row.u32be[0]`, it checks that the value is read
+before the mutable loan opens and that `endian` selects the write order.
+
 When a call takes a range of an owned array or buffer, `sourceFramed` follows
 the full element loan and the view passed to the callee. In the slot pool,
 `order_rows(edit rows[1..], first second)?` lends all of `rows` and opens
