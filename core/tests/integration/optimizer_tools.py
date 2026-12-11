@@ -156,6 +156,17 @@ def word_guards(tmp):
         assert run['match'] and run['native']['result'] == result
 
 
+def word_instructions():
+    packed = CORE/'tests/integration/source_forms/packed_words.vive'
+    lines = opt('inspect', packed, 'main', '--through', 'input', '--at', 'lane.').splitlines()
+    diff, total = [line.split(' = ') for line in lines]
+    assert diff[1].startswith('lane.absdiff ') and diff[1].endswith(' 8')
+    assert total[1] == f'lane.reduce_add {diff[0].partition("] ")[2]} 8'
+    opus = CORE/'tests/fixtures/media/opus.vive'
+    shift = opt('inspect', opus, 'opus_head', '--through', 'input', '--at', 'sar')
+    assert ' = sar ' in shift and shift.rstrip().endswith(' 0 16')
+
+
 def host_probes(tmp):
     opus = CORE/'tests/fixtures/media/opus.vive'
     packet = 'hex:4f707573486561640102380180bb0000000000'
@@ -348,6 +359,7 @@ def main():
         reduced = json.loads(opt('replay', small, 'read_sized', '--json', *picked))
         assert any(x['proved'] for x in reduced['accesses'])
         word_guards(tmp)
+        word_instructions()
         partitioned_bounds(tmp)
         window_calls(tmp)
         repeated_byte_results(tmp)

@@ -53,7 +53,7 @@ structure Exact (s : Schema) (ws : Array Work) (ans : Answer) (out : CheckedModu
   contracts : Contracts ws (after s ws ans) out.functions
   table : ∀ w, Typing s ws ans w ↔ w = ofEnv out.types
 
-theorem checked (produced : Produces (workList units) env (schemes units) ans)
+theorem checked (produced : Produces (workList units) env (schemes env units) ans)
     (inc : Output.Includes (schema units env) ans) (ok : checkPrepared units env ext pub = .ok out) :
     Exact (schema units env) (workList units) ans out := by
   obtain ⟨_,_,_,run,release⟩ := Output.checked_rows_from ok (fun h => (produced h).empty)

@@ -1,24 +1,29 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Resolve.Keys
 import Vive.Core.Check.BufferOps
+import Vive.Core.IR.StorageMeasure
 import Vive.Core.FieldProjection
 import Vive.Core.SourceScope
 
 /-! Resolve place projections, references, and cells. -/
 namespace Vive.Core.Check
 
-/-- Select the existing storage operation after alias and type-argument
-    resolution. Named records keep their own fields, including len and capacity. -/
-def storageProperty (ty : Ty) (field : String) : Option (Nat → Nat → Op) :=
-  match field, ty with
-  | "len", .view .. | "len", .array .. | "len", .ref (.array ..) => some .len
-  | "len", .slots _ | "len", .ref (.slots _) => some .slen
-  | "capacity", .slots _ | "capacity", .ref (.slots _) => some .scap
-  | "capacity", .buf _ | "capacity", .ref (.buf _) => some .capacity
-  | "len", .owner | "len", .ref .owner | "len", .span | "len", .bytes | "len", .mutbytes
-  | "len", .slice _ | "len", .buf _ | "len", .ref (.buf _)
-  | "len", .compact _ | "len", .ref (.compact _) => some .len
-  | _, _ => none
+/-- Nominal records retain their declared fields, including len and capacity. -/
+def storageMeasure? (ty : Ty) (field : String) : Option StorageMeasure :=
+  match field with
+  | "len" =>
+    match ty with
+    | .slots _ | .ref (.slots _) => some .slotsLen
+    | .view .. | .array .. | .ref (.array ..) | .owner | .ref .owner
+    | .span | .bytes | .mutbytes | .slice _ | .buf _ | .ref (.buf _)
+    | .compact _ | .ref (.compact _) => some .len
+    | _ => none
+  | "capacity" =>
+    match ty with
+    | .slots _ | .ref (.slots _) => some .slotsCapacity
+    | .buf _ | .ref (.buf _) => some .capacity
+    | _ => none
+  | _ => none
 
 /-- The stride comes from the declared view type, even before a window is opened. -/
 def viewStride? (rs : List Record) : Ty → Option (Result Nat)
@@ -41,7 +46,7 @@ def resolveReferenceOp (p : Program) (d : OperandScope) (words : List String) : 
     let ty := (d.slot src).ty
     if op == "read.place" then
       if let [field] := fields then
-        if let some read := storageProperty ty field then return read (← dst dstName) src
+        if let some measure := storageMeasure? ty field then return measure.op (← dst dstName) src
         if field == "tag" then
           if let some borrowed := ty.tagAccess? (findDecl? p.records Record.name) d.decl.origin then
             return .scalar (← dst dstName) (.tag src borrowed)

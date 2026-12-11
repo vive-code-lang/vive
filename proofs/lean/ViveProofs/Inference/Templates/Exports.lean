@@ -65,48 +65,48 @@ theorem Exports.contains (h : Exports env ts pub rows) (s : NumericScheme) :
     have eq := ((record_iff ..).mpr read).symm.trans ((record_iff ..).mpr rep)
     exact Except.ok.inj eq ▸ mem
 
-theorem stored_key {k : String} (eq : (schemes units)[k]? = some t) : t.decl.name.text = k := by
+theorem stored_key {k : String} (eq : (schemes initial units)[k]? = some t) : t.decl.name.text = k := by
   obtain ⟨u,_,d,_,name,val⟩ := source_of_scheme eq
   obtain ⟨⟨f,b⟩,_,rfl⟩ := Option.map_eq_some.mp val
   exact name
 
-theorem Exports.name_iff (h : Exports env (schemes units) pub rows) (k : String) :
+theorem Exports.name_iff (h : Exports env (schemes initial units) pub rows) (k : String) :
     (∃ s ∈ rows, s.decl.name.text = k) ↔ k ∈ pub ∧ Declared units k := by
-  rw [← declared_iff]
+  rw [← declared_iff initial]
   constructor
   · rintro ⟨s,mem,rfl⟩
     obtain ⟨n,t,hit,vis,_,eq,_⟩ := (h.contains _).mp mem
     rw [eq,stored_key hit]
-    have yes : (schemes units)[n]?.isSome := by simp [hit]
+    have yes : (schemes initial units)[n]?.isSome := by simp [hit]
     exact ⟨vis,by simpa using yes⟩
   · rintro ⟨vis,mem⟩
-    have yes : (schemes units)[k]?.isSome := by simpa using mem
+    have yes : (schemes initial units)[k]?.isSome := by simpa using mem
     obtain ⟨t,hit⟩ := Option.isSome_iff_exists.mp yes
     obtain ⟨s,mem,_,decl,_⟩ := Paired.mem_left h ((selected_iff ..).mpr ⟨hit,vis⟩)
     exact ⟨s,mem,by rw [decl,stored_key hit]⟩
 
-theorem Exports.names (h : Exports env (schemes units) pub rows) :
-    rows.map (·.decl.name.text) = (Selected (schemes units) pub).map (·.1) := by
+theorem Exports.names (h : Exports env (schemes initial units) pub rows) :
+    rows.map (·.decl.name.text) = (Selected (schemes initial units) pub).map (·.1) := by
   have size := h.1
   apply Array.ext
   · simp [size]
   · intro i a b
     simp only [Array.size_map] at a b
-    let p := (Selected (schemes units) pub)[i]
-    have rep : Represents env (schemes units) p.2 rows[i] := h.2 i b a
-    have sel := (selected_iff (schemes units) pub p.1 p.2).mp (Array.getElem_mem b)
+    let p := (Selected (schemes initial units) pub)[i]
+    have rep : Represents env (schemes initial units) p.2 rows[i] := h.2 i b a
+    have sel := (selected_iff (schemes initial units) pub p.1 p.2).mp (Array.getElem_mem b)
     simp only [Array.getElem_map,rep.2.1,stored_key sel.1]
     rfl
 
-theorem Exports.unique (h : Exports env (schemes units) pub rows) :
+theorem Exports.unique (h : Exports env (schemes initial units) pub rows) :
     (rows.toList.map (·.decl.name.text)).Nodup := by
   rw [← Array.toList_map,h.names]
-  have unique_ := Std.HashMap.distinct_keys_toList (m := schemes units)
+  have unique_ := Std.HashMap.distinct_keys_toList (m := schemes initial units)
   have sel := unique_.filter (fun p => pub.contains p.1)
   simpa [Selected,List.Nodup,List.pairwise_map] using sel
 
 theorem checkPrepared_exports (ok : checkPrepared units env ext pub = .ok out) :
-    Exports out.types (schemes units) pub out.numericSchemes := by
+    Exports out.types (schemes env units) pub out.numericSchemes := by
   unfold checkPrepared at ok
   obtain ⟨ts,plans,ok⟩ := bind_ok.mp ok
   cases (collect_headers plans).2

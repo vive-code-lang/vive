@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Load
+import Vive.Compiler.CommandSource
 import Vive.Compiler.LoopProfile
 import Vive.Compiler.LoopReport.Profiles
 import Vive.Core.Foreign.Origins
@@ -92,7 +92,7 @@ def runChecked (program : Checked) (r : Request) (policy : PolicyFile) (options 
     return 0
 
 def run (path : String) (r : Request) : IO UInt32 := do
-  let program ← try load path catch e => return ← failure r "input-error" (toString e)
+  let program ← try CommandSource.load path catch e => return ← failure r "input-error" (toString e)
   let trusted ← try r.trusted.mapM fun (file : String) => do
       if file.startsWith "asm:" || file.startsWith "region:" then return file
       System.FilePath.toString <$> IO.FS.realPath file

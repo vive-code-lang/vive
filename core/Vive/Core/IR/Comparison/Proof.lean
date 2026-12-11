@@ -17,11 +17,24 @@ theorem Cmp.onIntervals_sound {cmp : Cmp} {alo ahi blo bhi a b : UInt64} {take :
 
 namespace WordRelation
 
+theorem strict_sound {read : α → UInt64 → Prop} {r : WordRelation}
+    (left : read a x) (right : read b y) (ordered : r.holds x.toNat y.toNat)
+    (hit : r.strictOperands? a b = some (lo,hi)) :
+    ∃ l h, read lo l ∧ read hi h ∧ l.toNat < h.toNat := by
+  cases r <;> simp [strictOperands?] at hit
+  · obtain ⟨rfl,rfl⟩ := hit
+    exact ⟨x,y,left,right,ordered⟩
+  · obtain ⟨rfl,rfl⟩ := hit
+    exact ⟨y,x,right,left,ordered⟩
+
 theorem le_of_edge {r : WordRelation} (edge : r.holds a b) (ordered : r.impliesLE = true) :
     a ≤ b := by cases r <;> simp_all [holds,impliesLE] <;> omega
 
-theorem flip_sound {r : WordRelation} (h : r.holds a b) : r.flip.holds b a := by
-  cases r <;> simp_all [holds,flip] <;> omega
+theorem flip_iff (r : WordRelation) : r.flip.holds b a ↔ r.holds a b := by
+  cases r <;> simp [holds,flip] <;> omega
+
+theorem flip_sound {r : WordRelation} (h : r.holds a b) : r.flip.holds b a :=
+  (flip_iff r).mpr h
 
 theorem lower_sound {r : WordRelation} (h : r.holds a b) : r.lowerBound b ≤ a := by
   cases r <;> cases b <;> simp_all [holds,lowerBound] <;> omega
@@ -33,9 +46,14 @@ theorem upper_sound {r : WordRelation} (h : r.holds a b) (word : a < UInt64.size
 
 end WordRelation
 
-theorem Cmp.edge_sound (cmp : Cmp) (a b : UInt64) : (cmp.edge (cmp.eval a b)).holds a.toNat b.toNat := by
-  cases taken : cmp.eval a b <;> cases cmp <;>
-    simp_all [Cmp.eval,Cmp.edge,WordRelation.holds,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le,
-      ← UInt64.toNat_inj] <;> omega
+/-- The relation holds exactly when the operands select this edge. -/
+theorem Cmp.edge_iff (cmp : Cmp) (ok : Bool) (a b : UInt64) :
+    (cmp.edge ok).holds a.toNat b.toNat ↔ cmp.eval a b = ok := by
+  cases cmp <;> cases ok <;>
+    simp [Cmp.eval, Cmp.edge, WordRelation.holds, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le,
+      ← UInt64.toNat_inj]
+
+theorem Cmp.edge_sound (cmp : Cmp) (a b : UInt64) : (cmp.edge (cmp.eval a b)).holds a.toNat b.toNat :=
+  (cmp.edge_iff _ a b).mpr rfl
 
 end Vive.Core.IR

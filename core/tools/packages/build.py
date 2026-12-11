@@ -16,9 +16,10 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     __package__ = "tools.packages"
 
-from .admission import admit, installed_wheel, public_contracts, source_request, wheel_identity
+from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
+from .contracts import public_contracts
 from .manifest import SDK_ROOT, exported_member, lock, manifest_path, resolve
 from .regions import Regions
 
@@ -54,14 +55,14 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             raise ValueError("--edits needs a source package")
         # The reader admits the root and its overlay against the same dependency images.
         deps = session.admit(packages[:-1], located=True)
-        request = source_request(root, deps.packages, deps.images, deps.indices, full=True)
+        request = source_request(root, deps.packages, deps, full=True)
         request["edits"] = str(args.edits.resolve())
         request["allowLocalRenaming"] = args.allow_local_renaming
         request["explain"] = args.explain
         return session.query("inspect-edits", request), None
     located = args.debug_info or args.action == "loops" or bool(args.emit_dir)
     project = session.admit(packages, located=located)
-    images, indices = project.images, project.indices
+    images = project.images
     if args.action == "calls":
         entry = exported_member(root, images.header(root), args.entry) if args.entry and root.modules else args.entry
         return images.call_graph(packages, entry), None
@@ -73,12 +74,13 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     if args.action == "signature":
         header = images.header(root)
         query = dict(identity=root.identity, logical=header.get("logical", {}), entry=args.entry,
-                     templates=header.get("templates", []))
+                     templates=header.get("templates", []),
+                     frames=signature_frames(root.identity, header, args.entry))
         return session.query("signature", query), None
     if args.action == "interface":
         header = images.header(root)
         public = {m["signature"]["name"]: m for m in header["members"] if not m["signature"]["isPrivate"]}
-        return {"package": root.identity, "contracts": public_contracts(indices[root.key], indices.values()),
+        return {"package": root.identity, "contracts": public_contracts(project.index(root), map(project.index, packages)),
                 **({"modules": header["logical"]} if header.get("logical") else {}),
                 **({"data": dict(symbols)} if (symbols := root.data_symbols) else {}),
                 "requires_default_fp": sorted(n for n, m in public.items() if m["abi"]["fp"]),
@@ -102,6 +104,22 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         query["entryRanges"] = images.header(root).get("entryRanges", {}).get(name, [])
         return session.query(args.action, query), None
     return args.native.NativeBuild(session, args, project, data).run()
+
+
+def signature_frames(identity, header, entry):
+    """Select admitted physical headers by their public source names."""
+    modules = [m for m in header.get("logical", {}).values() if m["package"] == identity]
+    if modules:
+        selected = {symbol for m in modules for name, symbol in m["core"].items()
+                    if not entry or entry == m["module"] + "." + name}
+    else:
+        signatures = (m["signature"] for m in header["members"])
+        selected = {s["name"] for s in signatures if not s["isPrivate"] and not s["isMethod"]
+                    and (not entry or s["name"] == entry)}
+    if not selected:
+        return []
+    return [d for file in header["headers"] if file["file"].startswith(identity + "/")
+            for d in file["declarations"] if d["procedure"] and d["procedure"]["name"] in selected]
 
 
 def build_target(args, root, name, entry):

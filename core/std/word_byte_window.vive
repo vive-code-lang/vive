@@ -4,8 +4,7 @@ private record WordByteWindow anchored slice<word> first count:word
 
 places: word
 
-places view:WordByteWindow@words
-places words:slice<word>
+places view:WordByteWindow@words words:slice<word>
 
 fn word_byte_window edit words val logical first count -> view
   initialized = words.len

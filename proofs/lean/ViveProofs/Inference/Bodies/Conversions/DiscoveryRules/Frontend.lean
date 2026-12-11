@@ -19,7 +19,7 @@ abbrev ResultFor (units) (env : TypeEnv) := Exact (schema units env) (workList u
 
 theorem checkPrepared_table (ok : checkPrepared units env ext pub = .ok out) (p : Profile (schema units env) (workList units)) :
     ResultFor units env ext out := by
-  have proof_ : Groups.Produces (workList units) env (Inference.Templates.schemes units) (Declared (schema units env)) := produces p.from_units
+  have proof_ : Groups.Produces (workList units) env (Inference.Templates.schemes env units) (Declared (schema units env)) := produces p.from_units
   obtain ⟨_,_,_,run,_⟩ := Output.checked_rows_from ok (fun h => (proof_ h).empty)
   exact ⟨(sound p.from_units run).1,Groups.checked proof_ (fun _ _ x => x) ok⟩
 

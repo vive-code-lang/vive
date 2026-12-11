@@ -46,10 +46,10 @@ def Config.below (p : Config) (a b : Arg) : Event :=
   if isReg p.left a && isReg p.middle b then .leftTest else
   if isReg p.right a && isReg p.stop b then .rightTest else .keep
 
-def Config.compare (p : Config) : Cmp → Arg → Arg → Bool → Event
-  | .lt,a,b,true => p.below a b
-  | .le,a,b,false => p.below b a
-  | _,_,_,_ => .keep
+def Config.compare (p : Config) (fn : Cmp) (a b : Arg) (ok : Bool) : Event :=
+  match (fn.edge ok).strictOperands? a b with
+  | some (lo,hi) => p.below lo hi
+  | none => .keep
 
 def Config.event (p : Config) (ok : Bool) : Op → Event
   | .set d (.reg i) => p.write d (.copy i)
@@ -61,7 +61,8 @@ def Config.event (p : Config) (ok : Bool) : Op → Event
   | .call _ _ args _ => if args.any p.slots.contains then .forget else .keep
   | _ => .forget
 
-def Config.edges (p : Config) (i : Instr) := i.mapEdges .keep p.event
+def Config.edges (p : Config) (i : Instr) :=
+  Analysis.FlowGraph.coalesce <| i.mapEdges .keep p.event
 
 def Config.graph (p : Config) (proc : CheckedProc) := proc.code.map p.edges
 abbrev Step (g : Analysis.FlowGraph Event) := g.Step Event.permits

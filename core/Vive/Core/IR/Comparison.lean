@@ -17,7 +17,7 @@ inductive WordRelation where
   | equal | different | less | atMost | greater | atLeast
   deriving DecidableEq, Inhabited
 
-def Cmp.edge : Cmp → Bool → WordRelation
+@[inline] def Cmp.edge : Cmp → Bool → WordRelation
   | .eq, true => .equal | .eq, false => .different
   | .lt, true => .less | .lt, false => .atLeast
   | .le, true => .atMost | .le, false => .greater
@@ -33,6 +33,13 @@ def holds : WordRelation → Nat → Nat → Prop
   | .equal, a, b => a = b | .different, a, b => a ≠ b
   | .less, a, b => a < b | .greater, a, b => b < a
   | .atMost, a, b => a ≤ b | .atLeast, a, b => b ≤ a
+
+/-- Lower and upper operands, when this edge gives a strict order. -/
+@[inline] def strictOperands? (r : WordRelation) (a b : α) : Option (α × α) :=
+  match r with
+  | .less => some (a,b)
+  | .greater => some (b,a)
+  | _ => none
 
 def impliesLE : WordRelation → Bool
   | .equal | .less | .atMost => true
@@ -50,5 +57,9 @@ def upperBound : WordRelation → Nat → Nat
   | _, _ => UInt64.size-1
 
 end WordRelation
+
+/-- Candidate relation before the taken edge is known. -/
+@[inline] def Cmp.strictCandidate? (fn : Cmp) (a b : α) :=
+  (fn.edge true).strictOperands? a b <|> (fn.edge false).strictOperands? a b
 
 end Vive.Core.IR

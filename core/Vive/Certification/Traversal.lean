@@ -32,7 +32,7 @@ where
 /-- An array certificate gives the obligation directly at each successful
     indexed lookup. Its decision walks the array in order. -/
 def Every (xs : Array α) (P : Nat → α → Prop) : Prop :=
-  ∀ {i x}, xs[i]? = some x → P i x
+  ∀ ⦃i x⦄, xs[i]? = some x → P i x
 
 @[inline] instance (xs : Array α) (P : Nat → α → Prop) [∀ i x, Decidable (P i x)] :
     Decidable (Every xs P) :=

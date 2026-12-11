@@ -38,7 +38,7 @@ def inspect(path, entry, expand=(), library=None, dependencies=False, output_for
         raise EditError('E_ARGUMENT', 'context format must be structured, source or auto')
     data, _ = read_source(path)
     graph, root, selected = checked_context(
-        path, data, entry, library, expand, dependencies, output_format != 'structured',
+        path, data, entry, library, expand, dependencies, output_format,
         experimental_lexical=experimental_lexical, experimental_failure_scopes=experimental_failure_scopes)
     details = description(selected)
     result = dict(profile=selected['profile'], revision=source_revision(graph, root),

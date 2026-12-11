@@ -1,5 +1,5 @@
 import Vive.Core.Reference.ParallelReturn
-import Vive.Core.Reference.ReleaseProof
+import Vive.Core.Reference.Destruction.Unwind
 
 /-! Complete reference worker executions under the continuation saved by a checked join. -/
 namespace Vive.Core.Reference.ParallelReturn

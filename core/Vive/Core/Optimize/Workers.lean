@@ -14,20 +14,21 @@ def frames (graph : Checked) (procedures : List Procedure) (inputs : InputPlan)
   let products := RecordFields.products graph
   let direct := CallBounds.directCalls <| procedures.filterMap fun w =>
     if banked w.proc.decl.name then none else some w.toWorker
-  let finite := Loops.Worker.finite graph procedures inputs finiteInputs fun name => procedures.any fun w =>
-    w.proc.decl.name == name && w.ranges.guarded.isEmpty && w.stores.isNone && !faulty.contains name && !banked name
+  let finite := Loops.Worker.finite graph procedures inputs finiteInputs fun w =>
+    let name := w.proc.decl.name
+    w.ranges.guarded.isEmpty && w.stores.isNone && !faulty.contains name && !banked name
   procedures.map fun w =>
     let name := w.proc.decl.name
     {toProcedure := w, banked := banked name, valueInputs := inputs.getD name [], direct := direct.getD name [],
      recordFields := if Parallel.hasGate w.proc || banked name then {} else RecordFields.plans graph products w.proc w.lowCandidates,
-     finiteCaller := finite.callers.find? (·.name == name), finiteRow := finite.rows.find? (·.name == name)}
+     finiteCaller := finite.callers[name]?, finiteRow := finite.rows[name]?}
 
 private def Frame.profileSelections (e : Frame) (offers : Array (Loops.Offer e.proc e.storedWords)) (v : WorkerVariant) :=
-  let policy := e.loops.policy
-  ([.size,.speed] : List Loops.Goal).map fun t =>
-    (t, if e.loopLowering then Loops.choose e.loops.info.ranks t offers
-      (Loops.Worker.available e.toProcedure v.mode e.banked) policy.prices policy.growthBytes
-      (some e.loops.sourceInstructions) policy.histories else {})
+  let goals : List Loops.Goal := [.size,.speed]
+  if !e.loopLowering || offers.isEmpty then goals.map fun t => (t,{})
+  else
+    let priced := Loops.Selector.prepare e.loops.info.ranks offers e.loops.policy e.loops.sourceInstructions
+    goals.map fun t => (t,priced.choose t (Loops.Worker.available e.toProcedure v.mode e.banked))
 
 /-- Frame-sensitive selection is performed once before prototypes, helper
     declarations, diagnostics and worker bodies consume the same choices. -/
@@ -49,12 +50,9 @@ private def Frame.select (e : Frame) (effects : EffectPlan) (tables : LinearByte
 
 def select (effects : EffectPlan) (frames : List Frame) (tables : LinearByteFold.LocalTables) : List WorkerPlan :=
   let workers := frames.map fun frame => frame.select effects tables
-  let finite := workers.filterMap fun w => w.finiteRow.map (·.name)
+  let finite := Std.HashSet.ofList (workers.filterMap fun w => w.finiteRow.map (·.name))
   workers.map fun w =>
-    let caller := w.finiteCaller.bind fun c =>
-      let calls := c.calls.filter (fun (_,name) => finite.contains name)
-      if calls.isEmpty then none else some {c with calls}
-    {w with finiteCaller := caller}
+    {w with finiteCaller := w.finiteCaller.bind (·.restrict finite.contains)}
 
 theorem frames_member (member : w ∈ frames graph procedures inputs banked faulty finite) :
     w.toProcedure ∈ procedures := by

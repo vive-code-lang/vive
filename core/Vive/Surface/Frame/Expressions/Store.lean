@@ -147,10 +147,7 @@ private def storeResident (t : Token) (root : String) (path : IndexedPath)
   return true
 
 private def assignment (allowUpdate := true) : Compile (Option Token × Expr) := do
-  let op ← if allowUpdate && (← get).logical.isSome && Logical.Layout.Line.updates.contains (← peek).text
-    then some <$> take else pure none
-  expect "="
-  return (op,← syntaxP Logical.Updates.initializer)
+  syntaxP (Logical.Updates.writeValue (allowUpdate && (← get).logical.isSome))
 
 /-- Read the old value at the coordinates already evaluated for the write.
     Preserve field tokens and source sites, including the root's projections. -/
@@ -277,9 +274,10 @@ def store (field : Bool) : Compile Unit := do
     t := {t with text := ".".intercalate (("#" ++ path.root) :: path.fields)}
   else if field && !((fieldPath base).1 matches .index ..) && (← fixedPacket? base).isNone then
     let (op,rhs) ← assignment
-    let dst ← if op.isSome then writablePlace t else resolve t.text
+    let value := Surface.Parser.updated op base rhs
+    let dst ← if op.isSome then assignmentPlace t value else resolve t.text
     unless (← get).outer.isEmpty do captureUse ((dst.splitOn ".").head!) .edit
-    expressionTo dst (op.map (Expr.binary · base rhs) |>.getD rhs)
+    expressionTo dst value
     expect ";"
     return
   let layout ← if ← accept "." then some <$> name else pure none

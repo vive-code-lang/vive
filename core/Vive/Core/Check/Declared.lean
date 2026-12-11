@@ -94,7 +94,7 @@ theorem declaration_slots_distinct (checked : checkDeclarations p locals mode = 
   obtain ⟨_,_,h⟩ := bind_ok h
   obtain ⟨_,_,h⟩ := bind_ok h
   obtain ⟨_,names,_⟩ := bind_ok h
-  exact (unique_iff _).mp names
+  exact Identifier.distinct_iff.mp names
 
 theorem declaration_args_distinct (checked : checkDeclarations p locals mode = .ok rs) (local_ : d ∈ locals.getD p.procs) :
     (d.args.map (·.name)).Nodup := by

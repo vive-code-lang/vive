@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Available
 import ViveProofs.Renderer.Views.Paint.Machine
+import ViveProofs.Renderer.Views.Paint.Opening
 
 /-! Capture the non-index operands at entry to the fast fill.
     Changing the cursor slot preserves their values in the

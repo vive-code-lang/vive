@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLayout.Bounds
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.Views
 
 /-! A field read assembles one byte per disjoint lane. A prefix of the read
     contains the bytes already visited and zeros elsewhere. -/

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Destination.Registers
 import Vive.Core.Destination.Reference
 import Vive.Core.RangeReference
 
@@ -6,15 +7,6 @@ import Vive.Core.RangeReference
     projection follows both registers through real whole-argument calls. -/
 namespace Vive.Core.Destination.Worker
 open Reference
-
-structure Registers where
-  view : Nat
-  ticket : Nat
-
-def Registers.acts (r : Registers) (held : Bool) : DestinationOp Nat Arg → Bool
-  | .claim d v _ => !held && d == r.ticket && v == r.view
-  | .fill v d _ | .cancel v d => held && d == r.ticket && v == r.view
-  | _ => false
 
 /-- Primitive operations with a checked memory-preservation lemma. -/
 def localOp : Op → Bool
@@ -33,17 +25,6 @@ theorem local_memory (small : localOp op = true) (ran : runOp policy s m op = .o
       | trivial
   unfold Result.Ensures at h
   exact h out ran
-
-def Registers.kept (r : Registers) (op : Op) :=
-  Range.preservesSlot r.view op && Range.preservesSlot r.ticket op
-
-/-- Position in the actual parameter list, accounting for the interpreter's
-    ordered return writes. -/
-def boundTo (args : List Nat) (actual formal : Nat) :=
-  args[formal]? == some actual && !(args.drop (formal+1)).contains actual
-
-def Registers.binds (caller callee : Registers) (args : List Nat) :=
-  boundTo args caller.view callee.view && boundTo args caller.ticket callee.ticket
 
 structure Cursor where
   frame : Machine.Frame

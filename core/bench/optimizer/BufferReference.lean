@@ -1,4 +1,5 @@
 import Vive.BufferExport
+import Vive.Compiler.Load
 import Vive.Compiler.Scheduler
 
 open Vive

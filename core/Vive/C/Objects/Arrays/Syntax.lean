@@ -57,12 +57,17 @@ def window (c : Code) (ts : Tokens) : Option Action := do
   let (yes,ts) ← Scalar.Parser.jump ts
   return .window (← Locals.put c dst "vv_slice" false) (← elements c base cap ty) off len yes (← jump ts)
 
-private def refusal (ts : Tokens) : Option (Expr × Sum Nat Place × String × Tokens) := do
+private structure IndexGuard where
+  index : Expr
+  limit : Sum Nat Place
+  no : String
+
+private def refusal (ts : Tokens) : Option (IndexGuard × Tokens) := do
   let .name "if" :: .symbol "(" :: .symbol "!" :: .symbol "(" :: ts := ts | none
   let (idx,.symbol "<" :: ts) ← operand ts | none
   let (n,.symbol ")" :: .symbol ")" :: ts) ← limit ts | none
   let (no,ts) ← Scalar.Parser.jump ts
-  return (idx,n,no,ts)
+  return (⟨idx,n,no⟩,ts)
 
 private structure At where
   ty : String
@@ -82,26 +87,30 @@ private def element (readOnly : Bool) (ts : Tokens) : Option (At × Tokens) := d
 
 /-- Both sides of the exchange designate the same typed element.
     The old value travels through a fresh, block-local temporary. -/
+private def IndexGuard.exchange (g : IndexGuard) (c : Code) (ty tmp : String) (ts : Tokens) : Option Action := do
+  let (src,.symbol ";" :: ts) ← element false ts | none
+  let (dst,.symbol "=" :: ts) ← element false ts | none
+  let (value,.symbol ";" :: ts) ← exterior ts | none
+  let (target,.symbol "=" :: .name old :: .symbol ";" :: .symbol "}" :: ts) ← exterior ts | none
+  guard (Scalar.Lexer.identifier tmp && !c.worker.vars.any (·.name == tmp) && old == tmp && tmp != ty)
+  guard (decide (src = dst ∧ src.index = g.index ∧ value = target) && src.ty == ty)
+  let seq ← elements c src.source g.limit ty
+  let home ← c.worker.vars[seq.source.slot]?
+  guard (!home.constant && !seq.source.indirect && seq.count.isSome && seq.source.offset == 0)
+  return .exchange seq g.index (← Locals.put c value ty false) (← jump ts) g.no
+
+private def IndexGuard.item (g : IndexGuard) (c : Code) (ts : Tokens) : Option Action := do
+  let (dst,.symbol "=" :: .symbol "&" :: ts) ← exterior ts | none
+  let (src,.symbol ";" :: ts) ← element true ts | none
+  guard (decide (src.index = g.index))
+  let seq ← elements c src.source g.limit src.ty
+  return .item (← Locals.put c dst src.ty true) seq g.index (← jump ts) g.no
+
 def indexed (c : Code) (ts : Tokens) : Option Action := do
-  let (idx,n,no,ts) ← refusal ts
+  let (g,ts) ← refusal ts
   match ts with
-  | .symbol "{" :: .name ty :: .name tmp :: .symbol "=" :: ts =>
-    let (src,.symbol ";" :: ts) ← element false ts | none
-    let (dst,.symbol "=" :: ts) ← element false ts | none
-    let (value,.symbol ";" :: ts) ← exterior ts | none
-    let (target,.symbol "=" :: .name old :: .symbol ";" :: .symbol "}" :: ts) ← exterior ts | none
-    guard (Scalar.Lexer.identifier tmp && !c.worker.vars.any (·.name == tmp) && old == tmp && tmp != ty)
-    guard (decide (src = dst ∧ src.index = idx ∧ value = target) && src.ty == ty)
-    let seq ← elements c src.source n ty
-    let home ← c.worker.vars[seq.source.slot]?
-    guard (!home.constant && !seq.source.indirect && seq.count.isSome && seq.source.offset == 0)
-    return .exchange seq idx (← Locals.put c value ty false) (← jump ts) no
-  | ts =>
-    let (dst,.symbol "=" :: .symbol "&" :: ts) ← exterior ts | none
-    let (src,.symbol ";" :: ts) ← element true ts | none
-    guard (decide (src.index = idx))
-    let seq ← elements c src.source n src.ty
-    return .item (← Locals.put c dst src.ty true) seq idx (← jump ts) no
+  | .symbol "{" :: .name ty :: .name tmp :: .symbol "=" :: ts => g.exchange c ty tmp ts
+  | ts => g.item c ts
 
 /-- A checked packed load through the octet pointer of a slice. Both
     preprocessor arms and the length test must name that descriptor. -/

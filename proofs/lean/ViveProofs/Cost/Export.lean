@@ -13,7 +13,7 @@ def requested (symbol : Option String) := symbol.getD "surface_export"
 
 def Available (i : Input) (g : Graph) (symbol : Option String) :=
   let n := requested symbol
-  Identifier.valid n ∧ ¬(i.reserved.contains n ∧ (i.hostSchemas ∨ symbol.isSome)) ∧
+  Identifier.valid n ∧ ¬(if symbol.isSome then i.reserved else i.imported).contains n ∧
     ¬((symbol.isSome ∧ i.authored.any (!·.contains n)) ∧ g.decls.contains n)
 
 private theorem gated (v a b : Bool) (x y z value n : String) :
@@ -23,7 +23,7 @@ private theorem gated (v a b : Bool) (x y z value n : String) :
 
 theorem allowed (i g sym n) : outputName i g sym = .ok n ↔ Available i g sym ∧ n = requested sym := by
   rw [outputName,gated]
-  simp only [Available,requested,Bool.and_eq_true,Bool.or_eq_true]
+  simp only [Available,requested,Bool.and_eq_true]
 
 theorem reported (m : Mode) (reason : Reason) :
     (reason.report m graph entry).isSome ↔ m = .auto ∨ reason.selected ≠ m := by
