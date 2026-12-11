@@ -247,7 +247,7 @@ assert read(key="count") == 7
 
 ## Expose a typed function
 
-For a function with one result, list the Python parameter names in the
+For a logical `fn` with one result, list the Python parameter names in the
 worker's argument order. Add the generated entry to `PyFunctions`.
 Here the signature supplies all three conversion types.
 
@@ -268,6 +268,22 @@ run in parameter order and preserve exceptions from Python callbacks.
 | Signed or unsigned 8-, 16-, 32- or 64-bit integer, `word` | Integer or `__index__` value in range. Overflow raises `OverflowError`. | `int` |
 | `bool` | Python truth value | `bool` |
 | `f64` | Python double conversion | `float` |
+
+For a braced value function, `PyFunction` sees the lowered Core frame.
+For example, a module imported as `num` can declare
+`pub lower(x y:i16) -> i16 => if x < y then x else y;`.
+Its frame uses unsigned words. Registering `num.lower` directly would
+reject a negative Python integer. Give the Python adapter a logical
+procedure with the intended types.
+
+```vive
+fn lower(x y:i16) -> i16 = i16.from_bits(num.lower(x.bits, y.bits)?)
+codes CompareArgs = x y
+instantiate PyFunction py_lower lower CompareArgs
+```
+
+Register `py_lower` as `lower` in `PyFunctions`. With this adapter
+`lower(-1, 0)` returns `-1` and `lower(32768, 0)` raises `OverflowError`.
 
 For a custom value type `T`, bind `py_read<T>` to a procedure that
 accepts a borrowed word handle and returns `T`. Bind `py_box<T>` to a
