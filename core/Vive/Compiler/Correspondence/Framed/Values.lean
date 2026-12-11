@@ -324,7 +324,7 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   let some callee ← callee? t (args.head?.map Input.term) | return ← typeFor e
   let mut c := callee.signature
   unless c.typeParams.isEmpty do
-    let (_,inputs) ← liftM (callee.arguments args)
+    let inputs := (← liftM (callee.arguments args)).actuals
     let mut evidence := #[]
     for (f,x) in c.inputs.zip inputs do
       evidence := evidence.push (f, ← x.typeHint true)

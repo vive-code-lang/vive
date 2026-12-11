@@ -157,13 +157,12 @@ def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) 
       (fun a term => {a with term}) (fun e => Input.fromPlace e "")
   Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) c.forwardedMode c.lookup
 
-def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) := do
-  let field ← Input.inferred c.fieldNames c.sourceFields (← c.grouped given) c.target.toSite
+private def Callee.inferredInputs (c : Callee) (grouped : List Input) : Core.Result (List Input) := do
+  let field ← Input.inferred c.fieldNames c.sourceFields grouped c.target.toSite
     c.signature.frame.logical c.lookup
   return c.signature.inputs.map (fun f => field f.name (c.forwardedMode f) f.byValue)
 
-def Callee.supplied (c : Callee) (given : List Input) :=
-  let given := (c.grouped given).toOption.getD given
+private def Callee.positionalInputs (c : Callee) (given : List Input) : List Input :=
   let positional := Input.positional given
   let args := match c.receiver with
     | none => positional
@@ -172,36 +171,50 @@ def Callee.supplied (c : Callee) (given : List Input) :=
   if omitted.isEmpty || given.any (Surface.Frame.rangeArgument ·.term) then args
   else args ++ omitted.map (fun e => Input.fromPlace e "")
 
-def Callee.arguments (c : Callee) (given : List Input) : Core.Result (List Input × List Input) := do
-  let formals ← c.formals given
-  let args ← forwarded (c.supplied given) formals Input.spelling
-  return (formals,args)
+def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) :=
+  c.grouped given >>= c.inferredInputs
+
+def Callee.supplied (c : Callee) (given : List Input) : List Input :=
+  c.positionalInputs ((c.grouped given).toOption.getD given)
+
+structure BoundInputs where
+  supplied : List Input
+  inferred : List Input
+  actuals : List Input
+
+/-- Group operands once. The reader retains both sides of the forwarding
+    rule to record which places the call supplied and which it inferred. -/
+def Callee.arguments (c : Callee) (given : List Input) : Core.Result BoundInputs := do
+  let grouped ← c.grouped given
+  let inferred ← c.inferredInputs grouped
+  let supplied := c.positionalInputs grouped
+  let actuals ← forwarded supplied inferred Input.spelling
+  return ⟨supplied,inferred,actuals⟩
 
 /-- A field receiver occupies the first position. An omitted range
     takes its names and modes from consecutive live formals. -/
-theorem Callee.arguments_iff (c : Callee) {formals : List Input} :
-    c.arguments given = .ok (formals,args) ↔
-      c.formals given = .ok formals ∧ Forward Input.spelling (c.supplied given) formals args := by
-  constructor
-  · intro found
-    obtain ⟨_,selected,next⟩ := Core.Result.bind_ok found
-    obtain ⟨_,read,same⟩ := Core.Result.bind_ok next
-    rcases Prod.mk.inj (Except.ok.inj same) with ⟨rfl,rfl⟩
-    exact ⟨selected,forwarded_iff.mp read⟩
-  · rintro ⟨selected,h⟩
-    unfold Callee.arguments
-    rw [selected]
-    change (forwarded (c.supplied given) formals Input.spelling >>= fun xs => pure (formals,xs)) = _
-    rw [forwarded_iff.mpr h]
-    rfl
+theorem Callee.arguments_iff (c : Callee) {supplied inferred actuals : List Input} :
+    c.arguments given = .ok ⟨supplied,inferred,actuals⟩ ↔
+      c.supplied given = supplied ∧ c.formals given = .ok inferred ∧
+      Forward Input.spelling supplied inferred actuals := by
+  unfold Callee.arguments Callee.supplied Callee.formals
+  cases c.grouped given with
+  | error why => simp [bind,Except.bind]
+  | ok grouped =>
+    cases h : c.inferredInputs grouped with
+    | error why => simp [bind,Except.bind,h]
+    | ok inputs =>
+      simp only [bind,Except.bind,h,Except.toOption,Option.getD_some,Except.ok.injEq,← forwarded_iff]
+      cases e : forwarded (c.positionalInputs grouped) inputs Input.spelling <;>
+        simp [pure,Except.pure] <;> rintro rfl rfl <;> simp [e]
 
 private def editedOperands (backing? : Option InputEdits.Backing)
     (t : Token) (args : Array Expr) : Read (List (Option String)) := do
   let some c ← callee? t args[0]?
     | return InputEdits.unresolved (← read).source.environment.shapes t args
-  let .ok (_,inputs) := c.arguments (args.toList.map (Input.fromPlace · "")) | return [none]
+  let .ok inputs := c.arguments (args.toList.map (Input.fromPlace · "")) | return [none]
   let captures := ((← read).localCalls[c.target.text]?.map (·.actuals)).getD []
-  return InputEdits.targets backing? (← get).scope.names.place c.signature (inputs.map Input.term) captures
+  return InputEdits.targets backing? (← get).scope.names.place c.signature (inputs.actuals.map Input.term) captures
 
 /-- An unresolved edit may alias the receiver. Resolve the names without
     advancing the reader past the point where the parent is selected. -/
@@ -388,7 +401,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     (indexed : Bool) (dispatch? : Option String) (results : Read (List (Option String))) : Read {a // c.Written given a ∧ a.scope = scope} := do
   match expand : c.arguments given with
   | .error reason => throw reason
-  | .ok (formals,args) =>
+  | .ok ⟨supplied,formals,args⟩ =>
     let fields := c.signature.inputs
     let hints ← if !c.signature.typeParams.isEmpty then do
       let types ← results
@@ -486,12 +499,13 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let inputs := actual.toList
     if h : inputs.map NamedInput.formal = fields.map Source.Formal.name ∧ original.length = inputs.length ∧
         Observes scope original inputs then
-      let written := (c.supplied given).map Input.term
+      let written := supplied.map Input.term
       let inferred := formals.map Input.term
       have selected := (c.arguments_iff).mp expand
-      have forwarded : Forward argumentName written inferred authored := selected.2.map
-      have read := congrArg (Except.map (List.map Input.term)) selected.1
-      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,indices.toList.tail,dispatch?⟩,⟨rfl,read,rfl⟩,rfl⟩
+      have forwarded : Forward argumentName written inferred authored := selected.2.2.map
+      have read := congrArg (Except.map (List.map Input.term)) selected.2.1
+      have suppliedEq := congrArg (List.map Input.term) selected.1.symm
+      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,indices.toList.tail,dispatch?⟩,⟨suppliedEq,read,rfl⟩,rfl⟩
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)
