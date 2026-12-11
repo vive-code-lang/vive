@@ -1,11 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Linked
 import Vive.Core.Native.Lowering
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Certification
 
 namespace Vive.Core.Native.ObjectC
-open Reference.FrameOccupancy.Composition (Failure)
-abbrev Check := Except Failure
+abbrev Check := Certification.Result
 
 structure Site where
   pc : Nat

@@ -105,7 +105,8 @@ def linkGraph (graph : ModuleGraph) (hasLibrary := true) : Except String Linked 
   if !names.qualifiedTypes then return result
   for (_,m) in result.units do
     let s := names.modules.get! m.name.text
-    for d in m.declarations do Resolve.checkContract all s d
+    let roles := Resident.candidates m.declarations
+    for d in m.declarations do Resolve.checkContract all s roles d
   let expanded ← Resolve.collectForwards all forwards
   return Resolve.materialize graph.root expanded result
 
