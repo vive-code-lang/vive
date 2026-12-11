@@ -4,6 +4,7 @@ Uses the existing package driver; no compiler build or new packager. Native
 objects are packaged but no new native runtime or end-to-end proof is claimed.
 """
 import argparse
+from contextlib import closing
 import copy
 import hashlib
 import json
@@ -11,7 +12,6 @@ import os
 from pathlib import Path
 import re
 import shutil
-import sqlite3
 import subprocess
 import sys
 import time
@@ -20,6 +20,10 @@ from zipfile import ZipFile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 CORE = ROOT/'core'
+sys.path.insert(0,str(CORE/'tools/packages'))
+from cache import namespace, snapshot
+import distribution
+
 KEEP = 'proc keep in x:word ok = err =\n  eq x x ?\n  return ok\nend\n'
 DEPENDENCY = KEEP+'''proc touch_ok in x:word ok = err =
   add x x 1
@@ -140,7 +144,7 @@ def main():
             ('bodyless-keep','check','keep',0,None),('bodyless-touch-ok','check','touch_ok',1,'requires edit'),
             ('bodyless-touch-err','check','touch_err',1,'requires edit'),('bodyless-edit','check','edit',0,None),
             ('old-member-archive','check','keep',1,'package lacks logical readonly admission metadata'),
-            ('old-client-archive','check','keep',1,'client signature lacks logical readonly admission metadata'),
+            ('old-client-archive','check','keep',1,'package lacks logical readonly admission metadata'),
             ('valid-Lean-reader','declarations','keep',0,None),
             ('old-Core-Lean-reader','declarations','keep',1,'requiredReadOnly'),
             ('old-Source-Lean-reader','declarations','keep',1,'Source.Signature.entry')]
@@ -196,7 +200,7 @@ def main():
             return result
 
         def cache_snapshot(label):
-            with sqlite3.connect(cache/'packages.sqlite') as db:
+            with closing(snapshot(namespace(cache,consumer/'vive.toml',args.package_core))) as db:
                 rows=db.execute("SELECT kind,key,value FROM artifacts WHERE kind IN ('header','body','admission') ORDER BY kind,key").fetchall()
             captured=[dict(kind=k,key=key,value=json.loads(value)) for k,key,value in rows]
             (out/(label+'-cache.json')).write_text(json.dumps(captured,indent=2)+'\n')
@@ -239,8 +243,6 @@ def main():
                 bodies=[r['value'] for r in captured if r['kind']=='body' and r['value']['decl']['name']==relay[0]['signature']['name']]
                 require(len(bodies)==1 and bodies[0]['decl']['requiredReadOnly']==[0],'checked body lost request')
             if label=='pack-provider':
-                sys.path.insert(0,str(CORE/'tools/packages'))
-                import distribution
                 metadata,image=distribution.read(archive)
                 (out/'archive-interface.json').write_text(json.dumps(image,indent=2)+'\n')
                 (out/'archive-package.json').write_text(json.dumps(metadata,indent=2)+'\n')
