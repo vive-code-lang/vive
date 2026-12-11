@@ -44,11 +44,13 @@ structure Snapshot.Linked where
   entry : Root
   frames : Array Frame
 
+private def Root.link (entry : Root) : Result Snapshot.Linked := do
+  let (graph,_) ← entry.concrete.get
+  return ⟨entry,graph.procs.toArray.map Frame.ofProc⟩
+
 def Snapshot.link (s : Snapshot) : Result Snapshot.Linked := do
-  let program ← s.source
-  let concrete ← program.reachableNamed s.root
-  let entry : Root := {program, name := s.root, concrete := Thunk.pure (.ok concrete)}
-  return ⟨entry,concrete.1.procs.toArray.map Frame.ofProc⟩
+  let entry : Root := {program := ← s.source, name := s.root}
+  entry.link
 
 deriving instance DecidableEq for ResidentCall
 
@@ -99,24 +101,30 @@ def ProgramInput.admit (input : ProgramInput) (r : Request) : Result (Request ×
     let linked ← s.link
     return (← linked.resolveWorker r, ← linked.admit s.frames)
 
-private def captureFiles (files : Source.Files) (source : Checked) (root : String) : Result Snapshot := do
-  let frames := (← source.reachable root).procs.toArray.map Frame.ofProc
+private def Snapshot.Linked.capture (linked : Snapshot.Linked) (files : Source.Files) : Snapshot :=
   let modules := files.texts.toArray.map fun (name,text) =>
     {origin := name,dependencies := files.dependencies[name]?.getD [],lines := (text.splitOn "\n").toArray,
      surface := files.surfaceCaptures[name]? : ModuleImage}
   let lexicalSources := (files.sourceTexts.drop files.texts.length).toArray
-  return {root, modules, frames, lexicalSources}
+  {root := linked.entry.name, frames := linked.frames, modules, lexicalSources}
 
-def ProgramInput.capture (input : ProgramInput) (r : Request) (checked : Option Checked := none) : Result Snapshot := do
-  let s ← match input with
-    | .snapshot s => pure s
+/-- Save the exact input of an admitted probe, including any graph edits. -/
+def ProgramInput.capture (input : ProgramInput) (entry : Root) : Result Snapshot := do
+  match input with
+  | .files images => return (← entry.link).capture images
+  | .snapshot s => return s
+
+/-- Fresh source issues its frames during capture. A saved graph is linked
+    against its embedded declarations before inspecting or applying edits. -/
+def ProgramInput.link (input : ProgramInput) (r : Request) : Result (Snapshot × Snapshot.Linked) := do
+  let (s,linked) ← match input with
     | .files images => do
-      let p ← match checked with
-        | some p => pure p
-        | none => Compiler.fromFiles images
-      captureFiles images p r.root
-  if (s.probe?.map (·.toProbeInput)).getD {} == r.toProbeInput then return s
-  return s.withProbe r.toProbeInput
+      let (_,entry) ← input.admit r
+      let linked ← entry.link
+      pure (linked.capture images, linked)
+    | .snapshot s => pure (s, ← s.link)
+  let saved := (s.probe?.map (·.toProbeInput)).getD {}
+  return (if saved == r.toProbeInput then s else s.withProbe r.toProbeInput, linked)
 
 def Snapshot.edit (s : Snapshot) (linked : Snapshot.Linked) (r : Request) (replacement : String) : Result Snapshot := do
   let chosen ← linked.entry.select r.worker

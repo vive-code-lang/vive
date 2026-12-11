@@ -71,8 +71,7 @@ private def accept (r : Request) (expected : Option BoundDecision) (s : Snapshot
   return if keep then some s else none
 
 private def updateSnapshot (mode : String) (input : ProgramInput) (r : Request) : IO Snapshot := do
-  let s ← IO.ofExcept (input.capture r)
-  let linked ← IO.ofExcept s.link
+  let (s,linked) ← IO.ofExcept (input.link r)
   let r ← if input matches .snapshot _ then IO.ofExcept (linked.resolveWorker r) else pure r
   let (s,linked) ← match mode with
     | "refresh" => pure ({s with frames := linked.frames},linked)
@@ -137,7 +136,7 @@ def run (args : List String) : IO UInt32 := do
     let result ← if mode == "probe" then do
       let admissionNs := (← IO.monoNanosNow) - start
       let capture ← if let some out := r.saveCase then do
-        let snapshot := (← IO.ofExcept (input.capture r (some p))).withProbe r.toProbeInput
+        let snapshot := (← IO.ofExcept (input.capture entry)).withProbe r.toProbeInput
         writeSnapshot snapshot out
         pure (some (out,snapshot))
       else pure none

@@ -237,7 +237,7 @@ out=$(mktemp -d)
 ./dev opt replay "$out/short.vir" --emit c --out "$out/short.c"
 ```
 
-A `.vir` contains editable JSON with the linked declarations, module choices, typed worker frames, entry and exit occupancy, and instruction blocks with success and refusal edges. The original source files can be removed. Replay checks declarations and frame layouts, admits the edited graph, and recomputes SSA identities and optimizer facts using the current compiler. Supply trusted native grants at replay time.
+A `.vir` contains editable JSON with the linked declarations, module choices, typed worker frames, entry and exit occupancy, and instruction blocks with success and refusal edges. Capture derives the frames and saves the module texts from the same admission. The original files can then be removed. Replay checks the embedded declarations and frame layouts, admits the edited graph, and recomputes SSA identities and optimizer facts using the current compiler. Supply trusted native grants at replay time.
 
 | Change | How to make it |
 | --- | --- |
