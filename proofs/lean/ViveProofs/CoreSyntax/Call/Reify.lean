@@ -33,7 +33,7 @@ theorem reified (slot target positions windows edge) :
   refine ⟨names,⟨?_,?_⟩,rfl⟩
   · simp [names,reifyCall]
   · intro index h
-    simp only [names,reifyCall,Option.getD,List.getElem_map,List.getElem_zipIdx,Nat.zero_add]
+    simp only [names,reifyCall,Option.getD,List.getElem_mapIdx]
     cases range : windows.find? (·.position == index) with
     | none => exact .place (by simpa [List.find?_eq_none] using range)
     | some w =>

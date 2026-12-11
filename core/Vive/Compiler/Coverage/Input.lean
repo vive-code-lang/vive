@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Sources.Files
 import Vive.Compiler.Coverage.FileScope
+import Vive.Compiler.Coverage.Provider
 import Vive.Compiler.Package.Admitted
-import Vive.Core.Result.Attach
 import Vive.Core.Typing.Rules
 
 /-! Admit the source and select its entries independently of the proof
@@ -20,38 +20,11 @@ structure FileInput where
   root : String
   evidence : Evidence
 
-/-- A source provider admitted before parsing the client's imports. -/
-structure ProviderSource where
-  files : Correspondence.FileSource
-  modules : List Source.Module
-  loaded : files.toFiles.modules = .ok modules
-  catalog : Surface.Provider.Catalog
-  configure : Program → Result Program
-
-def ProviderSource.admit (files : Source.Files) (configure : Program → Result Program := pure) :
-    Result ProviderSource := do
-  let src := Correspondence.FileSource.of files
-  let ⟨modules,loaded⟩ ← Result.attach src.parsed.get
-  let declared ← Frontend.declarations modules
-  let catalog ← configure declared.program >>= fun p => Declarations.ofProgram p
-  return ⟨src,modules,loaded,Surface.Provider.Catalog.ofInterface catalog,configure⟩
-
-/-- Bind an explicit provider to the lexical client closure, then retain
-    their authored definitions for the same program checked by the compiler. -/
+/-- Retain the authored definitions of the client and its linked providers. -/
 def ProviderSource.bind (s : ProviderSource) (graph : Surface.ModuleGraph) : Result FileInput := do
-  unless graph.frames.isEmpty do
-    throw "framed modules bind providers through explicit imports or a project manifest"
-  let front ← Surface.Frontend.admit graph (some s.catalog)
-  let origin := graph.modules[0]!.path
-  let unit ← match front.operations with
-    | some ops => do
-      let ds ← ops.members.mapM fun u => Correspondence.Frame.operation u origin
-      pure {file := some origin,declarations := ds}
-    | none => front.lowerModule
-  let root := s.files.texts.head!.1
-  let checked ← Compiler.check ({unit with dependencies := [root]} :: s.modules) s.configure
-  let sources ← Correspondence.clientCatalog s.files front checked
-  return ⟨checked,origin,.client sources⟩
+  let c ← s.link graph
+  let sources ← Correspondence.clientCatalog s.files c.front c.program
+  return ⟨c.program,graph.modules[0]!.path,.client sources⟩
 
 def FileInput.admit (files : Source.Files) (configure : Program → Result Program := pure) : Result FileInput := do
   let src := Correspondence.FileSource.of files

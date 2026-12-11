@@ -78,6 +78,13 @@ def Root.boundDecisions (entry : Root) (r : Request) : Result (List BoundDecisio
   let slot := SSA.slotName w.proc.decl.slots.toArray
   return sites.map fun (_,q) => decision w slot q
 
+/-- A mapped probe already has the checked root. Collect its word decisions
+    without formatting SSA or retaining access histories. -/
+def Root.guardDecisions (entry : Root) (r : Request) : Result Json := do
+  let s ← entry.select r.worker
+  let w ← s.plan r false
+  return wordGuards w (← selected w.proc r.site)
+
 def Selection.inspect (s : Selection) (r : Request) : Result Report := do
   let base := s.report r.stage
   if let some stage := RewriteStage.parse? r.stage then

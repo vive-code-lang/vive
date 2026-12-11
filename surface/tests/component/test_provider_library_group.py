@@ -1,6 +1,8 @@
 """Staging and publication of ordered native provider groups."""
+import json
 from pathlib import Path
 import shutil
+import subprocess
 from types import SimpleNamespace
 import tempfile
 import unittest
@@ -24,6 +26,36 @@ def args(**changes):
 
 
 class ProviderLibraryGroup(unittest.TestCase):
+    def test_local_file_can_shadow_an_explicit_bundled_provider(self):
+        fixture = ROOT / 'core/tests/integration/typed_modules'
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            with patch.object(Path, 'cwd', return_value=project):
+                graph = export_groups.ExportSource(fixture / 'selected.vive', ('std/utf8',))
+            self.assertTrue(graph.unchanged())
+            (project / 'std').mkdir()
+            shutil.copyfile(fixture / 'refuse.vive', project / 'std/utf8.vive')
+            self.assertFalse(graph.unchanged())
+
+    def test_mixed_client_keeps_its_provider_after_staging(self):
+        fixture = ROOT / 'core/tests/integration/typed_modules'
+        for provider, expected in ((None, 5), (fixture / 'refuse.vive', 4)):
+            with self.subTest(provider=provider), tempfile.TemporaryDirectory() as directory:
+                stage = Path(directory)
+                source = stage / 'mixed.vive'
+                shutil.copyfile(fixture / 'selected.vive', source)
+                options = args(source=source, core_library=provider, core_query=None, lake=None,
+                               entries=['present', 'valid'] if provider else None,
+                               entry=None if provider else 'present')
+                original, staged, _, recheck = native_library.prepare(options, stage, Selection.from_args(options))
+                for plan in (original, staged):
+                    row = plan['manifest']['entries'][0]
+                    export = stage / row['core']
+                    export.write_text(plan['files'][row['core']])
+                    result = subprocess.check_output([ROOT / 'vive', 'run', export, row['core_entry'], '4'])
+                    self.assertEqual(json.loads(result), dict(status='ok', result=expected))
+                recheck()
+
     def test_project_override_after_bundled_provider_selection_prevents_publication(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict('os.environ', LAKE=''):
             stage = Path(directory)

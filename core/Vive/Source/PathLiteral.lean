@@ -21,6 +21,7 @@ def read : List String → Except String (List String)
   | "pub" :: rest => ("pub" :: ·) <$> read rest
   | "import" :: name :: tail => (fun p => "import" :: p :: tail) <$> operand false name
   | "imports" :: names => ("imports" :: ·) <$> names.mapM (operand true)
+  | "providers" :: names => ("providers" :: ·) <$> names.mapM (operand true)
   | words => pure words
 
 /-- Keep simple paths short. Escape characters that the line reader interprets. -/

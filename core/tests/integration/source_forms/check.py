@@ -84,6 +84,9 @@ def main():
         path.write_text("module dimensions;\n" + braced)
         actual = subprocess.check_output([VIVE, "run", path, "echo", "7"])
         assert json.loads(actual) == {"status": "ok", "result": 7}
+        path.write_text("fn three() -> :word = {(1 + 2)}\n")
+        actual = subprocess.check_output([VIVE, "run", path, "three"])
+        assert json.loads(actual) == {"status": "ok", "result": 3}
         reject(path, "places ? x:word\nfn f(take x) -> x\n  return\n", "expected a place name")
         reject(path, "places: word\nfn f()\n  let a b = =\n  return\n", "expected an identifier, found '='")
         reject(path, DIMS.replace("locals w h:word", "locals w\n  locals h:word"), "explicitly typed physical caller place")

@@ -320,8 +320,9 @@ private def fileModules (doc : Document) (input : Source.Files) (docs : Std.Hash
   return idx.importSites imports
 
 def physical (doc : Document) (files : Std.HashMap String String)
-    (graph : Option Surface.ModuleGraph := none) : IO Index := do
-  let (input,values) ← Source.loadEntry doc.path files.toList graph
+    (graph : Option Surface.ModuleGraph := none) (library? : Option _root_.System.FilePath := none) : IO Index := do
+  let providers ← Surface.ModuleGraph.providerPaths library?.toList files
+  let (input,values) ← Source.loadEntry doc.path files.toList graph providers
   let docs := Std.HashMap.ofList (input.sourceTexts.map fun (path,src) =>
     (path,if path == doc.path then doc else Document.parse path src))
   let names := input.names.getD doc.path {}
