@@ -250,8 +250,9 @@ def command (args : List String) : IO UInt32 := do
   try
     let files := (← CommandSource.capture file).files
     let program ← IO.ofExcept (fromFiles files)
+    let root := files.texts.head!.1
     let name ← if (program.findProc? name).isSome then pure name
-      else IO.ofExcept (Entries.inFile program files.texts.head!.1 name)
+      else IO.ofExcept (Entries.inFile program root name files.surfaceModules[root]?)
     IO.println (← IO.ofExcept (atSite files program name selector trials shorten)).compress
     return 0
   catch err => IO.eprintln (toString err); return 1

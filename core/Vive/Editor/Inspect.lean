@@ -56,7 +56,7 @@ def inspect (doc : Document) (texts : Std.HashMap String String) (project : Opti
       return site.report reports
   let files ← Source.load doc.path texts.toList
   let graph ← IO.ofExcept (Compiler.fromFiles files)
-  let name ← IO.ofExcept (Compiler.Entries.inFile graph doc.path entry)
+  let name ← IO.ofExcept (Compiler.Entries.inFile graph doc.path entry files.surfaceModules[doc.path]?)
   IO.ofExcept (atSite files graph name selector trials shorten)
 
 end Vive.Editor

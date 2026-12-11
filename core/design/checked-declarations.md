@@ -242,6 +242,8 @@ accept its unique local source name. For example, query the copy of
 `deque_wrap` in `owned_deque.vive` with
 `./dev coverage core/std/owned_deque.vive deque_wrap`. If several
 instances match, select the exact `procedure` listed in the diagnostic.
+For a Surface import, use the defining module as the entry to query
+one of its helpers by its unqualified source name.
 
 From the repository root, query one named [deque operation](../std/owned_deque.vive).
 

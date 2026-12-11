@@ -163,6 +163,11 @@ def check():
     assert query("inspect", file, "deque_wrap", "0")["procedure"] == wrap["procedure"]
     assert query("coverage", file, wrap["procedure"])["exports"] == [wrap]
     assert query("coverage", "std.owned_deque", "deque_wrap", "--waits") == query("coverage", file, "deque_wrap", "--waits")
+    # Lexical imports share a Core origin but retain their defining module.
+    file = CORE.parent / "surface/tests/modules/fixtures/left.vive"
+    for tool, flag in (("coverage", "--waits"), ("inspect", "0")):
+        hidden = subprocess.run([VIVE, tool, file, "narrow", flag], capture_output=True)
+        assert hidden.returncode == 1 and b"narrow" in hidden.stderr, hidden
     scalar = query("coverage", "tests/integration/typed_lanes/maps.vive",
                    "payload_width", "--without", "loop-lowering")
     row, = scalar["exports"]

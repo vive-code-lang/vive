@@ -24,6 +24,6 @@ def fileMember (p : Checked) (files? : Option Source.Files) (root name : String)
     unless ownedByFile root q || fileExports files? (some root) q do
       throw s!"procedure '{name}' is outside the public interface of '{root}'"
     return name
-  Entries.inFile p root name (fileExports files? (some root))
+  Entries.inFile p root name (files?.bind (·.surfaceModules[root]?)) (fileExports files? (some root))
 
 end Vive.Compiler.Coverage
