@@ -6,6 +6,11 @@ which suffices when collapsing repeated states in a schedule search. -/
 namespace Vive.C.Service.Body
 open Std.DHashMap.Internal
 
+/-- Immutable worker states often share the same value. Use structural
+    equality only when their pointers differ. -/
+@[inline] def sharedEq [DecidableEq α] : DecidableEq α :=
+  fun a b => withPtrEqDecEq a b fun _ => inferInstance
+
 private def bucketEq [DecidableEq β] (a b : AssocList Nat (fun _ => β)) : Decidable (a=b) :=
   match a,b with
   | .nil,.nil => isTrue rfl
