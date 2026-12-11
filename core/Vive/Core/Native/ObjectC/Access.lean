@@ -1,12 +1,38 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ObjectC.Selection
 import Vive.Core.Native.ObjectC.Execution
 
 namespace Vive.Core.Native.ObjectC
 open Reference
-open C.Objects (Inputs View Command)
+open C.Objects (Inputs View Command execText)
 open C.Scalar (Place)
 open ScalarC (homes)
-variable {env : Inputs Value} {m : Memory} {v : View} {i : UInt64}
+variable {env : Inputs Value} {slots : Slots} {m : Memory} {v : View} {i : UInt64}
+
+/-- Execute the actual source through tokenization, parsing, typed
+    resolution and the C object evaluator. Initial operand and
+    allocation witnesses suffice to derive both executions. -/
+theorem Certificate.exec (c : Certificate e op yes no text) (inputs : Operands (ScalarC.homes e) env slots m op) :
+    Paired policy (ScalarC.homes e) yes no slots m op (execText c.ctx text env m.regions) := by
+  rw [execText,c.recovered]
+  exact execute inputs c.format c.agrees
+
+/-- An object instruction uses the same renderer under ordinary,
+    guarded, and specialized worker selections. -/
+theorem instruction : Instructions.emitOp e plans pc (.object op) y n body gate fp fit = Object.render e pc op y n := rfl
+
+theorem Emission.statement (em : Emission e pc op y n) :
+    ∃ stmt, Instructions.emitOp e plans pc (.object op) y n body gate fp fit = .ok stmt ∧
+      C.Statement.renderLines [stmt] = em.text := by
+  obtain ⟨stmt,issued,rendered⟩ := Result.bind_ok em.issued
+  exact ⟨stmt,issued,Except.ok.inj rendered⟩
+
+/-- Both continuations, the complete byte store, and the assignment
+    to the selected C lvalue agree with the corresponding reference
+    operation. The physical premise binds the incoming values only. -/
+theorem Emission.exec (em : Emission e pc op y n) (inputs : Operands (ScalarC.homes e) env slots m op) :
+    Paired policy (ScalarC.homes e) (C.label y) (C.label n) slots m op
+      (execText em.certificate.ctx em.text env m.regions) := em.certificate.exec inputs
 
 /-- A physical descriptor and index loaded from the selected worker
     lvalues. These witnesses precede the object operation. -/

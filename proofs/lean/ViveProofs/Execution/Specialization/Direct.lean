@@ -6,7 +6,7 @@ import ViveProofs.Diagnostics.KeySources.Blocks
 namespace ViveProofs.Execution.Specialization
 open Vive.Core Check Result
 
-open Diagnostics.KeySources (Block atPC)
+open Diagnostics.KeySources (Block atPC record_words)
 
 /-- The permitted spelling test inspects only the left operand of a word comparison. -/
 def accepted (name : String → Bool) (ws : List String) :=
@@ -47,13 +47,11 @@ private theorem plainBlocks (ok : clear parts_ (fun _ => false)) : PreparedKeys 
 
 theorem owned (k read ty name) : PreparedKeys (Keys.owned k read ty name) := by
   unfold Keys.owned
-  dsimp only [Id.run,pure,Id.instMonad]
   apply plainBlocks
   cases k <;> rfl
 
 theorem integer_worker (k d name) : PreparedKeys (Keys.integerTraversal k d name) := by
   unfold Keys.integerTraversal
-  dsimp only [Id.run,pure,Id.instMonad]
   cases d.rep.signed <;> cases k
   all_goals first
     | exact plainBlocks rfl
@@ -63,20 +61,9 @@ theorem integer_worker (k d name) : PreparedKeys (Keys.integerTraversal k d name
     cases eq_of_beq h
     exact List.Mem.tail _ (.tail _ (.tail _ (.tail _ (.head _))))
 
-private theorem record_body (good : first.all (accepted ok)) (xs : List α) (f : α → List (List String))
-    (each : ∀ x, (f x).all (accepted ok)) : clear [("entry",first ++ xs.flatMap f),("done",[["return","ok"]])] ok := by
-  simp only [clear,List.flatMap_cons,List.flatMap_nil,List.all_append,good,Bool.true_and]
-  have rest : (xs.flatMap f).all (accepted ok) := by
-    induction xs with
-    | nil => rfl
-    | cons x xs ih => simp only [List.flatMap_cons,List.all_append,each,ih,Bool.and_self]
-  rw [rest]
-  rfl
-
 theorem record_worker (k r ts name) : PreparedKeys (Keys.recordTraversal k r ts name) := by
   unfold Keys.recordTraversal
-  dsimp only [Id.run,pure,Id.instMonad]
   apply plainBlocks
-  cases (k == .foldRef) <;> exact record_body rfl _ _ (fun _ => rfl)
+  cases (k == .foldRef) <;> exact record_words rfl _ _ (fun _ => rfl) rfl
 
 end ViveProofs.Execution.Specialization

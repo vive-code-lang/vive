@@ -68,7 +68,7 @@ theorem entered (a : d.aligned q) : State (d.start x) q (entrySlots q (d.argumen
     exact congrArg some vacant
   · obtain ⟨k,which,value⟩ := at_index used
     have before := (List.getElem?_eq_some_iff.mp which).1
-    rw [entrySlots,Array.getElem?_append_left (by simpa using before),argument which,value]
+    rw [entrySlots_arg (by simpa using before),argument which,value]
 
 def published (d : Plan) (x : Vive.Core.Reference.Ambient.Region.Input) (v : IEEE.Raw d.p) := (d.arguments x).set! d.output (some (d.outputs v))
 

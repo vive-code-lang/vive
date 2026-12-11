@@ -100,7 +100,7 @@ theorem Matches.initial {live : Live} (inputs : Inputs records proc.decl args) (
       | true =>
         by_cases formal : i < proc.decl.args.length <;> simp only [formal,ite_true,ite_false]
         · have same : (entrySlots proc args)[i]! = args[i]! := by
-            simp only [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left (inputs.arity.symm ▸ formal)]
+            simp only [entrySlots_value (inputs.arity.symm ▸ formal)]
           rw [getElem!_pos proc.decl.args i formal]
           have found := getElem?_pos proc.decl.args i formal
           have live := inputs.present i _ found
@@ -119,11 +119,9 @@ theorem Matches.initial {live : Live} (inputs : Inputs records proc.decl args) (
             simp only [entrySlots,Array.size_append,Array.size_map,List.size_toArray] at within
             omega
           let s := proc.decl.locals[i-args.size]
-          have actual : (entrySlots proc args)[i]! = (s.byteSource.bind (initialView args)).map Value.byteView := by
-            rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_right past,Array.getElem?_map,
-              List.getElem?_toArray,getElem?_pos proc.decl.locals _ valid]
-            rfl
-          rw [actual] at occupied ⊢
+          have actual : (entrySlots proc args)[i]! = initialLocal args s :=
+            entrySlots_local_value past (getElem?_pos proc.decl.locals _ valid)
+          rw [actual,initialLocal] at occupied ⊢
           cases h : s.byteSource.bind (initialView args) with
           | none => simp [h] at occupied
           | some v => exact ⟨v,rfl,Resources.admits_all _⟩

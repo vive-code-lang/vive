@@ -57,8 +57,10 @@ by name if both files keep their `maths/numbers/` prefix.
 All modes write one JSON object on success (exit 0). In checked modes, a
 parser or checker rejection anywhere in the linked program, even in an
 imported private body, exits 65. File or import I/O failure exits 1, and
-invalid usage exits 2. A failure produces a diagnostic on stderr. Use the
-exit status of the executable to decide whether a reply is available.
+invalid usage exits 2. A failure produces a diagnostic on stderr. Frame
+diagnostics use `file:line` for the defining source, including imported
+[layouts](protocol-obligations/README.md). Use the exit status of the
+executable to decide whether a reply is available.
 
 For one query from an empty build cache, the interpreted driver needs only
 the declaration module.
@@ -162,6 +164,12 @@ implicit argument names. The [correspondence proofs](../Vive/Core/Check/Elaborat
 show that name, window and ordinal lookup agree with rebuilding the
 declaration from the current frame.
 
+After body checking, the [literal index](../Vive/Core/ByteLiterals.lean)
+shares a region across equal decoded byte sequences.
+[`intern_eq`](../Vive/Core/ByteLiterals/Order.lean) proves that the
+region numbers follow first occurrence in procedure and local-slot order,
+even when unequal sequences have the same hash.
+
 The [storage decision](../Vive/Core/Check/Elaboration/Calls.lean) for
 an omitted output contains its scalar type. A supplied place can keep
 its slot, open a range or reuse a loan descriptor. If multiple
@@ -171,6 +179,12 @@ temporary slots. The last result remains visible.
 [`materialize_keeps`](../Vive/Core/Check/Elaboration/CallStages.lean)
 lets a proof establish a frame property for each kind of decision
 and carry it through the entire call.
+[`Materialization.layout`](../Vive/Core/Check/Elaboration/Materialization.lean)
+pairs each physical argument with its operand and formal. For a slot
+that existed when the operands were resolved, `Layout.original`
+recovers the same index and window at the same position. A discarded
+result uses a whole slot added for this call. A loan can share a new
+descriptor and retain the original window.
 The checker and [native argument emitter](../Vive/Core/Native/Arguments.lean)
 visit each actual and formal together. The [indexed traversal proofs](../Vive/Analysis/Indexed/Monadic.lean)
 equate these direct walks with pairing and numbering the inputs first.
@@ -747,6 +761,11 @@ unverified layer. The reader proves that resuming preserves
 the result and selector budget of a fresh search for each configuration.
 A rejected history therefore leaves the schedule verdict intact.
 
+A live pthread lease records its owner and the lifetime IDs of the cells
+it borrows. For a nested owner, [`Child.origin`](../Vive/C/Service/Body/Scheduling/Threads/Owners.lean)
+identifies the parallel scope whose right arm contains the child. That
+scope’s path is strictly shorter, so the ownership graph has no cycle.
+
 If every state in a nonempty frontier also appears among its productive successors, the
 [checker](../Vive/C/Service/Body/Scheduling/Checker.lean) proves that no
 search depth can settle every order. A spinning worker remains active
@@ -859,9 +878,11 @@ a pairing. See the [store and reload examples](../tests/integration/checked_opti
 
 [Borrow projections](../Vive/Compiler/Optimization/Borrows.lean) use
 the original place and field path while both the loan and its base
-retain their values. A nested projection can then read the fields
-directly from that base. Removing a borrow requires a readable path
-in the source frame, and ending a reference releases no owner.
+retain their values. When a local copy or projected field is borrowed,
+the checker can prove a borrow of the original place yields the same
+Reference value. See [`adjacent` and `delegated`](../tests/integration/checked_optimizer/snapshots.vive).
+Removing a borrow requires a readable path in the source frame, and
+ending a reference releases no owner.
 
 The [call check](../Vive/Compiler/Optimization/Dispatch.lean) compares the
 values of window bounds before either graph moves its arguments. A proposed

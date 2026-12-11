@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.TaskGroup.Lane.Boundary
+import Vive.Core.Reference.Library.Dialogue.Method
 import Vive.Core.Reference.Library.Dialogue.Visible
 
 /-! One pass of the task lane. It checks cancellation under the lock,
@@ -55,7 +56,7 @@ def Bindings.script (b : Bindings) : Script :=
 
 def bindings? (p : Checked) (q : CheckedProc) : Option Bindings := do
   let calls := Dialogue.callees p q
-  let find := fun name => (calls.find? (·.1 == name)).map Prod.snd
+  let find := calls.named?
   let lock ← find "shared_lock"
   let check ← find "cancel_check"
   let claim ← find "claim"

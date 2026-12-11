@@ -15,6 +15,7 @@ grammar.
 -/
 
 namespace Vive.C.Scalar.Parser
+open TokenReader (argumentPair)
 
 structure Scope where
   names : List String := []
@@ -116,12 +117,6 @@ abbrev infix? := infixOperator? Expr.binary Expr.andAlso Expr.orElse
 def unary? : String → Option Unary
   | "-" => some .negate | "~" => some .invert | "!" => some .logicalNot
   | _ => none
-
-/-- Read the last two expressions of a call through its closing parenthesis. -/
-def argumentPair (expr : TokenReader Expr) : TokenReader (Expr × Expr) := fun ts => do
-  let (x,.symbol "," :: ts) ← expr ts | none
-  let (y,.symbol ")" :: rest) ← expr ts | none
-  return ((x,y),rest)
 
 def readCall (expr : TokenReader Expr) (scope : Scope) (id : String) (ts : Tokens) :
     Option (Expr × Tokens) := do

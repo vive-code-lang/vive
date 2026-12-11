@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Sync.Scheduled.Result
+import Vive.C.Sync.Scheduled.Observation
+import Vive.C.Sync.Runtime.Service
 
 /-! A method is resolved in a portable closure of the selected program, with a checked source script and arity. Its actual scheduled call returns the physical provider result and contributes exactly one request and answer to the local journal. The physical pre-state can differ at every call, allowing arbitrary activity by sibling workers. -/
 namespace Vive.C.Sync.Scheduled
@@ -35,11 +37,6 @@ theorem publishes (profiles : Profiles p) : Publication p (driver s e) := by
   obtain ⟨sym,nat,run_⟩ := Runtime.actual called
   cases eq.symm.trans nat
   exact Runtime.publishes (profiles _ (List.mem_of_find?_eq_some (Provider.resolved found))) ext run_
-
-def Initialized (r : Role) (v : Atomic.Reply) :=
-  v.output.isSome = Atomic.Public.writes r.primitive v.ok ∧ v.ok = Atomic.Public.result r.primitive v.ok
-
-def entry (r : Role) (x y z : UInt64) (v : Atomic.Reply) : Note := ⟨r.request x y z v.output,v⟩
 
 private theorem allocation (r : Role) (alloc : (r.request x y z key).allocation val) :
     r.request x y z key = r.request x y z val := by

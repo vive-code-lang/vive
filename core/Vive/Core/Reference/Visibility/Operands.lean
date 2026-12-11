@@ -1,13 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Arg
 import Vive.Core.IR.Operands
 
 namespace Vive.Core.Reference.Visibility
 
 abbrev Mask := Nat → Bool
 
-def argument (m : Mask) : Arg → Bool
-  | .lit _ => true
-  | .reg i => m i
+def argument (m : Mask) (a : Arg) := a.onRegister m
 
 /-- Variable-length operands use membership over the same position lists as
 the interpreter. Other operations share the compiler's operand traversal. -/

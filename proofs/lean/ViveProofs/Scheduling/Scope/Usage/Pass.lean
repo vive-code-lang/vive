@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Effects.Generation.Flow
 import ViveProofs.Scheduling.Scope.Usage.State
 
 namespace ViveProofs.Scheduling.Scope.Usage
@@ -32,7 +33,7 @@ theorem failed (site code msg) : Checks a (atSite (α := α) site code msg) keep
 
 /-- A rejected read cannot enter its continuation. -/
 theorem reject {k : α → Solve β} : Checks p (atSite s code msg >>= k) keep :=
-  ⟨fun bad => by cases bad⟩
+  Relates.reject
 
 theorem error_ (e : String) : Checks a (throw e : Solve α) keep := by
   constructor
@@ -48,13 +49,11 @@ register_simp_attr usage_steps
 
 scoped macro "preserve" : tactic => `(tactic|
   repeat' first
-    | (intro)
-    | with_reducible exact Checks.reject
-    | with_reducible apply Relates.bind
+    | flow_control Relates.bind
     | (simp only [usage_steps]; done)
     | with_reducible exact Follows.copy rfl rfl rfl
     | with_reducible exact Follows.changes rfl rfl
-    | flow_step Relates.bind)
+    | flow_local)
 
 scoped macro "usage_step" : tactic => `(tactic|
   first

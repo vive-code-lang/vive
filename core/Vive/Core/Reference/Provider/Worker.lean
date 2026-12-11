@@ -40,14 +40,6 @@ private def returned (d : Proc) (row : Row) (xs : List Nat) (ok : Bool) : Row :=
 def after (d : Proc) (row : Row) (xs : List Nat) (ok : Bool) : Row :=
   restoreArgs (vacate row xs) xs (returned d row xs ok)
 
-private theorem parent_size (parents : List (Nat × ByteView)) (slots : Slots) :
-    (restoreParents parents slots).size = slots.size := by
-  induction parents generalizing slots with
-  | nil => rfl
-  | cons p tail ih =>
-    change (restoreParents tail (slots.set! p.1 (some (.byteView p.2)))).size = slots.size
-    rw [ih]; simp
-
 private theorem within {d : Proc} {entry row : Row} {xs : List Nat}
     (h : Allowed d entry row xs ws) (state : Realizes args row slots) :
     ∀ r i, actualWrites d xs slots r i → Interleaving.writes entry args r i := by
@@ -72,11 +64,11 @@ private theorem installed (accepted : Allowed d entry row xs ws)
   obtain ⟨staged,written,staging⟩ := host.frame
   have size : out.slots.size = d.args.length := by simp [staging,commit]
   have count : (returned d row xs out.ok).size = d.args.length := by simp [returned]
-  refine ⟨by simp [count,parent_size,size], fun j => ?_⟩
+  refine ⟨by simp [count,restoreParents_size,size], fun j => ?_⟩
   by_cases inRange : j < d.args.length
   rotate_left
   · rw [getElem!_neg (returned d row xs out.ok) j (by omega),
-        getElem!_neg (restoreParents parents out.slots) j (by simp [parent_size,size,inRange])]
+        getElem!_neg (restoreParents parents out.slots) j (by simp [restoreParents_size,size,inRange])]
     rfl
   let s := d.args[j]
   let k := xs[j]!
@@ -91,8 +83,7 @@ private theorem installed (accepted : Allowed d entry row xs ws)
       intro w member same
       obtain ⟨was,yes,no⟩ := kept (List.mem_map.mpr ⟨w,member,same⟩)
       exact changed ⟨was,by cases out.ok <;> assumption⟩
-    rw [CallInventory.value_eq_join,restoreParents_other _ _ (prepare_plain prepared whole).2,
-        ← CallInventory.value_eq_join]
+    exact restore_plain_value prepared whole _
   rw [getElem!_pos (returned d row xs out.ok) j (by omega)]
   simp only [returned,Array.getElem_ofFn]
   change Cell.holds args _ (if d.liveOnExit out.ok s then
@@ -106,11 +97,8 @@ private theorem installed (accepted : Allowed d entry row xs ws)
     obtain ⟨v,installed,value⟩ := written.output (inputs := actual) atSlot incoming keep
     rw [plain (by simp [incoming]),staging,installed,typed]
     exact ⟨v,rfl,value kind typed⟩
-  · obtain ⟨came,agree⟩ := prepare_projection prepared (List.mem_zipIdx_iff_getElem?.mpr arg)
-    have prior : out.slots[j]! = slots[k]! ∨ ∃ v, (j,v) ∈ parents := came.imp_left (fun h => by
-      simp only [staging,commit_at atSlot,keep,incoming,if_true]
-      rw [CallInventory.value_eq_join,h]; rfl)
-    rw [restored _ _ _ (by omega) prior agree]
+  · have same : out.slots[j]! = actual[j]! := by simp [staging,commit_at atSlot,keep,incoming]
+    rw [restore_retained prepared arg (by omega) (fun _ => same)]
     exact held.slot k
 
 /-- Applies to both statuses, including calls passing child windows. The

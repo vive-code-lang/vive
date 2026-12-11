@@ -61,5 +61,17 @@ theorem append (h : SlotRelation rel a s) (k : SlotRelation rel b t) :
   · simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using h.slot i
   · simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using k.slot (i-s.size)
 
+/-- To extend a witnessed frame, relate each declared local to its initializer. -/
+theorem enter {holds : α → Option Value → Prop} {args : Slots}
+    (h : SlotRelation holds a args) (q : CheckedProc) (fact : Slot → α)
+    (ok : ∀ slot ∈ q.decl.locals, holds (fact slot) (initialLocal args slot)) :
+    SlotRelation holds (a ++ q.decl.locals.toArray.map fact) (entrySlots q args) := by
+  apply h.append
+  refine ⟨by simp, fun i => ?_⟩
+  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_map,List.getElem?_toArray]
+  cases found : q.decl.locals[i]? with
+  | none => exact h.missing
+  | some slot => exact ok slot (List.mem_of_getElem? found)
+
 end SlotRelation
 end Vive.Core.Reference

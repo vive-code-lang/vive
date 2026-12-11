@@ -1,5 +1,5 @@
 import Vive.Analysis.LoopGuard
-import Vive.Analysis.Bounds
+import Vive.Analysis.Bounds.Graph
 
 namespace Vive.Analysis.LoopVersion
 

@@ -56,6 +56,25 @@ termination_by items.size - i
   funext α β items init step
   simpa [foldlArray,foldlDirect] using (walk_eq items step 0 init).symm
 
+/-- Visit each index below `size` without first allocating an array of indices. -/
+abbrev foldlRange (size : Nat) (init : α) (step : α → Nat → α) : α :=
+  (Array.range size).foldl step init
+
+theorem foldlRange_list (size : Nat) (init : α) (step : α → Nat → α) :
+    foldlRange size init step = (List.range size).foldl step init := by
+  rw [foldlRange,←Array.foldl_toList,Array.toList_range]
+
+@[inline] private def foldNat (size : Nat) (init : α) (step : α → Nat → α) : α :=
+  size.fold (fun i _ acc => step acc i) init
+
+@[csimp] private theorem foldlRange_eq : @foldlRange.{u} = @foldNat.{u} := by
+  funext α size init step
+  rw [foldlRange_list]
+  unfold foldNat
+  induction size with
+  | zero => rfl
+  | succ n ih => rw [List.range_succ,List.foldl_append,List.foldl_cons,List.foldl_nil,ih,Nat.fold]
+
 /-- Select entries without first materializing their ordinal pairs. -/
 abbrev filterMapArray (items : Array α) (f : Nat → α → Option β) : List β :=
   items.toList.zipIdx.filterMap fun (x,i) => f i x

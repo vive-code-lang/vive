@@ -25,9 +25,6 @@ theorem preserves (e : Env) : Preserves e.map symbols concrete := by
   simp only [symbols] at eq
   split at eq <;> first | assumption | contradiction
 
-def next (p : Program) (alg : Algebra W V) (n : Nat) (q : Question W V) (r : Return W V) :=
-  (q.answer r).bind (seek p alg n)
-
 def post (p : Program) (current : TestHead) (r : Recipe) : Option TestHead := do
   let .pending q := current | none
   guard (q.fits r)

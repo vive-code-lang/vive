@@ -40,7 +40,9 @@ theorem local_loan {i : Nat} (hit : i ∈ (plan callee quiet d code).locals) :
     let slots := (plan callee quiet d code).slots
     d.args.length ≤ i ∧ i < slots.size ∧ slots[i]!.ty.isLoan := by
   let slots := (plan callee quiet d code).slots
-  change i ∈ localLoans d slots at hit
+  have set := (List.mem_filter.mp hit).2
+  change (maskOf (localLoans d slots)).testBit i at set
+  have hit := BitMask.mem_ofList.mp set
   obtain ⟨⟨s,j⟩,member,eq⟩ := List.mem_filterMap.mp hit
   dsimp only at eq
   split at eq <;> try contradiction

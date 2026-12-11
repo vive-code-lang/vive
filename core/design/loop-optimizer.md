@@ -46,6 +46,15 @@ establish that an index fits a view on one exit. The
 [return bounds certificate](../Vive/Core/Optimize/ReturnBounds/Certificate.lean)
 tracks that relation through later instructions in the caller.
 
+A promise must hold at every return of the same kind. Without a promise from
+a call or byte search, [inference](../Vive/Core/Optimize/ReturnBounds.lean)
+tries two fixed frames. One has empty views. In the other, argument indices
+equal the view extent. A path to a return of each kind under these frames
+[rules out a positive local bound](../Vive/Core/Optimize/ReturnBoundsProof.lean),
+so the compiler skips the gap search. The paths need to satisfy only the
+[abstract arithmetic premises](../Vive/Core/Difference/CertificateProof.lean).
+An actual execution may take different branches.
+
 [Natural loop discovery](../Vive/ControlFlow/Loops.lean) scans edges
 that point backward in reverse postorder. A target that dominates the
 source is a loop header. Subtree sizes give each dominator a contiguous
@@ -67,6 +76,13 @@ When following an entry condition back through a join, the planner
 [looks up](../Vive/Core/SSA/Arguments.lean) just the parameters used
 by the condition. Each lookup equals the corresponding entry in
 the simultaneous transfer.
+
+[Analysis](../Vive/Core/Optimize/Loops/Plan.lean) keeps the original
+access sites and effects before applying resolved comparisons for
+selection. A proof ties this index to the checked worker, its regions
+and effect plan. Ordered validation reconstructs loop facts from that
+index and the candidate’s guards. It does not inherit the scheduler’s
+branch decisions.
 
 Loop facts, entry checks and schedule validation share a slot array
 for each worker. Lane and affine candidates also use it during selection.
@@ -302,14 +318,21 @@ For ordinary loads and stores, the solver starts at each final access.
 It indexes the control-flow edges first. Two exits of an assignment can
 share a predecessor when the destination, write set and rules are identical.
 The search computes the frame effects and arithmetic rules when it first
-visits the edge. Suppose `src[j]` succeeded. That tells us the view
-contains at least one byte. It gives no upper
-bound on an independent index `i`. The [input trials](../Vive/Core/Optimize/Elision/Trials.lean)
+visits the edge. It tries each reduction until one succeeds. If none
+succeeds and the edge leaves the goal unchanged, it tries the goal itself.
+[The traversal proof](../Vive/Core/Optimize/Elision/Alternatives.lean)
+shows this has the same result as visiting the full list in order, even
+when a failed attempt changes the search state.
+
+Suppose `src[j]` succeeded. That tells us the view contains at least
+one byte. It gives no upper bound on an independent index `i`. The [input trials](../Vive/Core/Optimize/Elision/Trials.lean)
 use a small value for `i`, its neighbor and a large value. The neighbor helps when
-wrapping sends the largest input back to a small index. The solver
-propagates all three values through binary operations with one varying
-input and stores their results once per instruction. For `(base +% i) *% 2`
-it can hold `base` fixed. For `i +% i` both operands move together.
+wrapping sends the largest input back to a small index. A trial against a
+view's extent applies only at an indexed access to that view. On the first
+applicable query, the solver propagates all three values through binary
+operations with one varying input and stores the results once per
+instruction. For `(base +% i) *% 2` it can hold `base` fixed. For `i +% i`
+both operands move together.
 
 If a trial would exceed the available extent, the search can stop and
 retain the check. Comparisons restrict which inputs can vary. When a
@@ -347,9 +370,12 @@ At a call, a slot can appear in more than one argument position. The
 [call index proof](../Vive/Core/Optimize/CallIndexProof.lean) shows that
 the write list keeps each occurrence in a position the callee may replace.
 Workers with ordinary indexed accesses share an
-[address plan](../Vive/Core/Optimize/Elision.lean). On first use it follows
-every forwarded position of an actual that may change and checks address
-preservation separately on success and refusal.
+[address plan](../Vive/Core/Optimize/Elision.lean). It groups positions
+[by callee](../Vive/Analysis/NameIndex/Group.lean). When an actual may
+change, the first query follows that callee's forwarding edges and checks
+address preservation on success and refusal. Later queries reuse the
+result. `Frames.claim_eq` shows that each requested claim agrees with a
+single solve over all requests.
 [`AddressPlan.callWrites_eq`](../Vive/Core/Optimize/ElisionProof.lean)
 proves that each call in an indexed worker has the same ordered write
 list under the shared plan as under that worker's individual plan.
@@ -1318,7 +1344,8 @@ during an iteration, including a callback followed by a fault.
 If a helper shrinks a buffer only on refusal and refusal exits the loop,
 the successful continuation still has its original length. If refusal
 rejoins the loop, the next access needs a new bound. The first ordering
-`barrier` identifies the operation that constrains motion.
+`barrier` identifies the operation that constrains motion. A call that
+might never return can be a barrier even when its footprint is empty.
 [Region effects](../Vive/Core/Optimize/Loops/Effects.lean) ·
 [Host projections](../Vive/HostView/ABI.lean)
 

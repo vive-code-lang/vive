@@ -12,11 +12,11 @@ open Vive.Surface.Frame LocatedMessage
 
 def column : LocatedMessage.Address → Nat
   | .token c => c
-  | .row | .declaration => 1
+  | .row => 1
 
 def complete (why : String) (at_ : LocatedMessage.Address) (n : Nat) :=
   match at_ with
-  | .row | .declaration => True
+  | .row => True
   | .token _ => (Vive.Surface.Driver.diagnostic? (render none n at_ why)).isNone
 
 theorem address (file why : String) (n : Nat) (at_ : LocatedMessage.Address) :
@@ -30,7 +30,7 @@ private theorem text (s : String) : toString s = s := rfl
 theorem starts (file why : String) (n : Nat) (at_ : LocatedMessage.Address) :
     (render (some file) n at_ why).startsWith file := by
   apply (Text.startsWith_iff _ _).mpr
-  cases at_ <;> simp [render,text,String.append_assoc] <;> exact ⟨_,rfl⟩
+  cases at_ <;> simp [render,Vive.Source.lineLocation,text,String.append_assoc] <;> exact ⟨_,rfl⟩
 
 theorem forFile (file why : String) (n : Nat) (at_ : LocatedMessage.Address) :
     LocatedMessage.forFile (render (some file) n at_ why) file = some ⟨file,n,at_,why⟩ := by

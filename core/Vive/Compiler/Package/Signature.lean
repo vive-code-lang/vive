@@ -5,6 +5,7 @@ import Vive.Surface.Package.Signature
 import Vive.Surface.Driver.FrameSignature
 
 namespace Vive.Compiler.Package
+open scoped TreeCodec
 open Lean Core
 
 /-- Logical APIs are read from the normally admitted root package header. -/

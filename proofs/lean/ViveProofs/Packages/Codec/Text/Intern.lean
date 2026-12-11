@@ -8,7 +8,7 @@ private theorem sameText_sound {render : α → String} {a b : α} (h : sameText
   simpa only [sameText, withPtrEq, beq_iff_eq] using h
 
 theorem Term.sound {a b : Term} : a.same b → a.text = b.text := by
-  cases a <;> cases b <;> simp only [Term.same, Bool.false_eq_true, false_implies, Bool.and_eq_true]
+  cases a <;> cases b <;> simp only [Term.same, withPtrEq, Bool.false_eq_true, false_implies, Bool.and_eq_true]
   · exact sameText_sound
   · rename_i x y
     rintro ⟨⟨hs,hd⟩,hc⟩

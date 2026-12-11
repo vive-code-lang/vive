@@ -65,7 +65,7 @@ theorem Expansion.expand (w : Expansion p name args size) (current : f.slots.siz
   let inp := gatherArgs f.slots args
   have params : inp.size = w.proc.decl.args.length := by simpa [inp] using w.count
   obtain ⟨post,run,result⟩ := InlineAccess.apply (Transport.entry f.slots args w.proc) w.mapped (by rw [current]; exact w.output) raw
-  have len : (entrySlots w.proc inp).size = w.proc.decl.slots.length := by simp [entrySlots,Proc.slots,params]
+  have len : (entrySlots w.proc inp).size = w.proc.decl.slots.length := entrySlots_width params
   obtain ⟨pc,returned,ret,eq,trace⟩ := w.helper.run (k::stack) len run
   refine ⟨_,_,opened w site,trace.append (.cons ?_ .nil)⟩
   have same : PrefixEqual args.length returned post.slots := by simpa [w.count] using eq

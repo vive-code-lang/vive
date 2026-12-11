@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.SlotType
+import Vive.Core.Check.Type
 
 namespace Vive.Core
 
@@ -74,9 +74,11 @@ theorem validType_iff (record : String → Option Record) (params : List String)
       rw [ih false]
       exact ⟨fun h => by constructor; exact h, fun h => by cases h; assumption⟩
 
-theorem validTy_iff (p : Program) :
-    validTy p params localOK ty = .ok () ↔ Typing.Formed (findDecl? p.records Record.name) params localOK ty :=
-  validType_iff _ _ _ _
-
 end Check
+
+instance : Decidable (Typing.Formed lookup ps localOK t) :=
+  match h : Check.validType lookup ps localOK t with
+  | .ok () => isTrue ((Check.validType_iff ..).mp h)
+  | .error _ => isFalse fun ok => by cases h.symm.trans ((Check.validType_iff ..).mpr ok)
+
 end Vive.Core

@@ -45,9 +45,10 @@ select the imported type of the same name.
 has lost the name `word`. Use `-> word:word` to retain the name, or `-> :T`
 to force a type when `T` also names a place.
 Check `success` and `failure` in `./vive signature FILE --entry NAME` before
-relying on named arguments or forwarding. The [bit writer](../core/std/bit_packer.vive)
-now says `-> bytes:word ! writer`. It returns a count on success and the
-writer on refusal.
+relying on named arguments or forwarding. With the old [bit writer](../core/std/bit_packer.vive)
+header, the checker reports an unnamed `bytes` result at `return next` and
+suggests `-> bytes:word`. Write `-> bytes:word ! writer` to return the count
+on success and the writer on refusal.
 
 <!-- vive:run -->
 ```sh
@@ -576,6 +577,11 @@ When any linked method needs the [frame runtime](../core/runtime/runtime.h),
 its C declarations reserve names across the bundle. Rename a conflicting
 export such as `vive_init` to `vive_app_init` and update the caller.
 For a conflicting foreign function, rename the C provider and its binding.
+
+For a plugin table named `vive_scale`, rename any provider called
+`vive_scale_type`, `VV_PLUGIN_vive_scale` or `VV_HOST_TYPES`.
+See [generated plugin headers](../core/tests/integration/open_interface/README.md#inspect-the-generated-headers)
+for the other names the table reserves.
 
 ### Ship the runtime headers together
 

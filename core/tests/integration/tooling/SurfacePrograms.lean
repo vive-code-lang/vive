@@ -1051,7 +1051,9 @@ private def poolRange : IO Unit := do
     | .step (.object (.restore ..)) next _ => .jump next
     | _ => ins)
   let args := site.arguments.expanded.zip site.arguments.inputs
-  if (Framed.Grants.inputs site inv (Frame.Expansion.source b) wrong args).isOk then
+  let source := Frame.Expansion.source b
+  let positions ← IO.ofExcept (Frame.Order.certify source wrong)
+  if (Framed.Grants.inputs site inv (.ofPositions positions) args).isOk then
     throw (IO.userError "lost restoration of the full pool loan")
 
 def main : IO Unit := do

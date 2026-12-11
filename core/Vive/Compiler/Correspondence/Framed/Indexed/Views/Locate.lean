@@ -65,6 +65,7 @@ private def inspect (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p
     (dst : Nat) (l : Endpoint) (s : ObjectShape) (pc : Nat) : Result (PLift (∃ c, Reads p q pc dst l s c)) :=
   match h : q.code[pc]? with
   | some (.step (.object (.read slot src ix shape)) y n) =>
+    letI := same table.pcs.homes pc
     let c := Command.mk ix y n
     if op : slot = dst ∧ src = l.slot ∧ shape = s ∧ Same q pc ix l.key.arg then
       if ready : Runnable p.graph q pc (c.op dst l s) table.states ∧ dst < q.decl.slots.length then

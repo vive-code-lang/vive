@@ -44,24 +44,23 @@ private def checkInput (pool : List Producer) (p : Frame.Order.Program) (q : Che
     let root ← named x p q table l
     return ⟨by simpa only [Available,prev,↓reduceIte] using root.down⟩
 
-private def check (pool : List Producer) (p : Frame.Order.Program) (q : CheckedProc) (table : Thunk (Result (Sites p q))) :
+private def check (pool : List Producer) (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) :
     (z : Producer) → Result (PLift (z.valid pool p q))
   | .cell x => do
     let l ← Cells.layout x p q
-    let input ← checkInput pool p q (← table.get) x l.val
+    let input ← checkInput pool p q table x l.val
     return ⟨fun _ h => l.property.unique h ▸ input.down⟩
   | .field x => do
-    let t ← table.get
-    let f ← locateField x p q t
-    let m ← resolve pool p q t pool.length x.input x.owner
-    let kept ← supply m.val p q t f.val.copy.src f.val.pc f.val.pc
+    let f ← locateField x p q table
+    let m ← resolve pool p q table pool.length x.input x.owner
+    let kept ← supply m.val p q table f.val.copy.src f.val.pc f.val.pc
     return ⟨f.val,m.val,f.property,m.property,kept.down⟩
   | .view _ | .resident _ => .ok ⟨True.intro⟩
 
 def CheckedInputs (prog : Framed.Program) (p : Frame.Order.Program) (q : CheckedProc) :=
   ∀ x ∈ producers prog, x.valid (producers prog) p q
 
-def all (prog : Framed.Program) (p : Frame.Order.Program) (q : CheckedProc) (table : Thunk (Result (Sites p q))) :
+def all (prog : Framed.Program) (table : Sites p q) :
     Result (PLift (CheckedInputs prog p q)) :=
   let pool := producers prog
   Certification.all (xs := pool) fun x => (check pool p q table x).mapError fun e => s!"{x.output}: {e}"

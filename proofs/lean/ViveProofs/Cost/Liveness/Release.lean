@@ -44,7 +44,9 @@ theorem guarded (h : ControlFlow.Graph code) : Guarded (input callees quiet d co
   have ok : Ready a.problem a.width := valid (fun pc hi => (h.get pc hi).successors)
   have size : a.problem.live.size = code.size := (least ok).valid.1
   obtain ⟨more,paired⟩ := Joins.extended_all h a.problem.info _ size
-  exact ⟨ok,rfl,rfl,rfl,rfl,more,paired,fun _ => Joins.first_iff⟩
+  have locals : Vive.BitMask.indices a.slots.size a.seed = localLoans a.decl a.slots := by
+    rw [Input.seed,locals_eq,maskOf,Vive.BitMask.indices_filter]
+  exact ⟨ok,locals,rfl,rfl,rfl,more,paired,fun _ => Joins.first_iff⟩
 
 theorem Guarded.mask_eq (ok : Guarded a p) : p.mask = maskOf p.locals := by rw [ok.mask,ok.locals]; rfl
 

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.KeySources.Generation
+import Vive.Core.KeyProcedures
 
 /-! Library recipes and their appended helpers preserve parameters, lexical headers and body indices. -/
 namespace ViveProofs.Diagnostics.KeySources

@@ -20,10 +20,10 @@ structure Saved where
   owner : Option Path
   deriving DecidableEq
 
-def Saved.places (h : Saved) := Inventory.thread h.parent ++ h.capture.toList.flatMap Inventory.held
+def places (parent : Thread) (capture : Option Captured) := Inventory.thread parent ++ capture.toList.flatMap Inventory.held
 
 def Saved.cells (h : Saved) : List Nat :=
-  h.places.filterMap fun | .cell i => some i | _ => none
+  (places h.parent h.capture).filterMap fun | .cell i => some i | _ => none
 
 structure Lease where
   saved : Saved
@@ -76,6 +76,19 @@ theorem site (h : atPath s p = some v) :
   split at h
   · exact ⟨_,_,_,by assumption,(Option.some.inj h).symm⟩
   · cases h
+
+theorem live_site (h : live s p = some item) :
+    ∃ scope l r, s.1.locate p = some (.joined scope l r) ∧ item = holding s p scope := by
+  obtain ⟨entry,at_,key⟩ := Option.map_eq_some'.mp h
+  obtain ⟨scope,l,r,where_,rfl⟩ := site at_
+  exact ⟨scope,l,r,where_,key.symm⟩
+
+/-- A live lease already records the enclosing owner and the stamps
+    at its borrowed cells in the current world. -/
+theorem live_origin (h : live s p = some item) :
+    item.saved.owner = owner s.1 p ∧ rent s.2 item.saved = item := by
+  obtain ⟨_,_,_,_,rfl⟩ := live_site h
+  exact ⟨rfl,rfl⟩
 
 theorem absent (miss : p ∉ paths s.1) : atPath s p = none := by
   cases found : atPath s p

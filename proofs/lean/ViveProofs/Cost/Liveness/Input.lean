@@ -14,15 +14,7 @@ open Vive.Analysis.BitClosure (close)
 open Bits (Inside Subset)
 open Worklist (total weight)
 
-private theorem encoded (indices : List Nat) (bits i : Nat) :
-    (indices.foldl (fun m j => m ||| (1 <<< j)) bits).testBit i ↔ bits.testBit i ∨ i ∈ indices := by
-  induction indices generalizing bits with
-  | nil => simp
-  | cons j xs ih => simp only [List.foldl_cons,ih,Bits.addBit,List.mem_cons,or_assoc]
-
-theorem mask_iff : (maskOf xs).testBit i ↔ i ∈ xs := by
-  change (List.foldl (fun m j => m ||| (1 <<< j)) 0 xs).testBit i ↔ _
-  rw [encoded]; simp
+theorem mask_iff : (maskOf xs).testBit i ↔ i ∈ xs := Vive.BitMask.mem_ofList
 
 theorem local_index (e : i ∈ localLoans d slots) : i < slots.size := by
   obtain ⟨⟨s,j⟩,at_,eq⟩ := List.mem_filterMap.mp e

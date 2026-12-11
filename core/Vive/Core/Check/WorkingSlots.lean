@@ -27,8 +27,9 @@ def checkIssued (p : Program) (d : Proc) (added : List Slot) : Result Unit := do
   if added.isEmpty then return
   Identifier.distinct "slot name" (d.slots.map (·.name))
   checkWorkingNames d
-  checkPositions p d added
-  checkInitialLocals p d added
+  let find := findDecl? p.records Record.name
+  checkPositions find d added
+  checkInitialLocals find d added
   added.forM fun s => (checkSlotType p d.params s.ty).mapError fun why => s!"generated slot '{s.name}': {why}"
 
 end Vive.Core.Check

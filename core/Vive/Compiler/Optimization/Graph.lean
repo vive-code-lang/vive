@@ -6,7 +6,8 @@ import Vive.Compiler.Optimization.Fusion
 import Vive.Compiler.Optimization.LoanFlow
 import Vive.Compiler.Optimization.Retention
 import Vive.Compiler.Optimization.TagEntry
-import Vive.Compiler.Correspondence.Link
+import Vive.Compiler.Correspondence.Link.Frame
+import Vive.Compiler.Correspondence.ProviderEquality
 import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.FrameOccupancy.Composition.Frames
 import Vive.Core.Check.Flow

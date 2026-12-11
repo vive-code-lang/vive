@@ -57,7 +57,7 @@ private theorem call (right : Accurate g read) (site : q.code[pc]? = some (.step
   intro fs prev
   cases ws <;> simp only [capture,effects,site,found]
   · by_cases leaf : child.decl.nativeLeaf.isNone <;> simp [leaf]
-    · exact restore q (reply (right body (invoked prev prep)) returns)
+    · exact restore (reply (right body (invoked prev prep)) returns)
     · exact empty _
   · exact empty _
 

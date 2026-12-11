@@ -79,7 +79,7 @@ def sameInput (q : CheckedProc) := q.decl.locals.all (·.byteSource.isNone)
 
 theorem initialSlot (ok : sameInput q) (args : Slots) (i : Nat) : (entrySlots q args)[i]! = args[i]! := by
   by_cases h : i < args.size
-  · simp [getElem!_def,entrySlots,Array.getElem?_append_left h]
+  · exact entrySlots_value h
   have free := entry_vacant (proc := q) (args := args) (i := i) (by omega) (by
     cases slot : q.decl.locals[i-args.size]? with
     | none => rfl

@@ -16,7 +16,7 @@ def Prior (p : Checked) (policy : RunPolicy) (q : CheckedProc) (pc : Nat) (slots
 
 theorem Prior.begin_ (width : args.size = q.decl.args.length) (tags : Tags.Held (Tags.seed p q) (entrySlots q args)) :
     Prior p policy q 0 (entrySlots q args) :=
-  ⟨_,by simp [entrySlots,Proc.slots,width],tags,.entry⟩
+  ⟨_,entrySlots_width width,tags,.entry⟩
 
 theorem Prior.next (h : Prior p policy q pc s) (act : RawStep q policy pc s dst t) :
     Prior p policy q dst t := by

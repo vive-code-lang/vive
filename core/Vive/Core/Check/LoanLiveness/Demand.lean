@@ -115,9 +115,14 @@ def transfer (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
       | _ => 0
     known ||| close parents (without seed known)
 
+/-- If no parent link survives, local demand is already closed.
+    Choose the transfer once before visiting the worklist. -/
 def liveBefore (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
     (parents children : Analysis.Links) : Array Nat :=
-  backwardBits code (transfer canRefuse code info parents children)
+  let step := if parents.all List.isEmpty then
+      fun pc live => demands canRefuse code[pc]! info[pc]! live
+    else transfer canRefuse code info parents children
+  backwardBits code step
 
 def localLoans (d : Proc) (slots : Array Slot) :=
   let arity := d.args.length

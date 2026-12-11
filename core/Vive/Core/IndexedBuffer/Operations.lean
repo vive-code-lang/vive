@@ -103,13 +103,19 @@ def extendWithin (live : Array α) (cap first stop : Nat) : Option (Array α) :=
 def materialize (source : Subarray α) : Array α :=
   source.array.extract source.start source.stop
 
-/-- Compare borrowed elements from the end, as Array.isEqv does. -/
-@[inline] def equalSlices (x y : Subarray α) (eqv : α → α → Bool) : Bool :=
-  if h : x.size = y.size then go h x.size (Nat.le_refl _) else false
+/-- Compare from the end, as Array.isEqv does. -/
+@[inline] def equalElements (n m : Nat) (eqAt : (i : Nat) → i < n → i < m → Bool) : Bool :=
+  if h : n = m then go h n (Nat.le_refl _) else false
 where
-  @[specialize] go (h : x.size = y.size) : (n : Nat) → n ≤ x.size → Bool
+  @[specialize] go (h : n = m) : (k : Nat) → k ≤ n → Bool
     | 0, _ => true
-    | n+1, hi => eqv x[n] (y[n]'(h ▸ hi)) && go h n (by omega)
+    | k+1, hk => eqAt k hk (h ▸ hk) && go h k (by omega)
+
+@[inline] def equalSlices (x y : Subarray α) (eqv : α → α → Bool) : Bool :=
+  equalElements x.size y.size fun i hi hj => eqv x[i] y[i]
+
+@[inline] def equalBytes (x y : ByteArray) : Bool :=
+  equalElements x.size y.size fun i hi hj => x[i] == y[i]
 
 /-- Replace precisely the initialized interval, or leave the buffer untouched. -/
 def copyFromSlice (live : Array α) (first stop : Nat) (source : Subarray α) : Option (Array α) :=

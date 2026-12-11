@@ -21,6 +21,12 @@ def collect (read : TokenReader α) : Fuel → Tokens → List α × Tokens
 
 def many (read : TokenReader α) (ts : Tokens) := collect read (.length ts) ts
 
+/-- Read the last two arguments of a call through its closing parenthesis. -/
+def argumentPair (read : TokenReader α) : TokenReader (α × α) := fun ts => do
+  let (x,.symbol "," :: ts) ← read ts | none
+  let (y,.symbol ")" :: rest) ← read ts | none
+  return ((x,y),rest)
+
 /-- Read one item. After a comma, the continuation decides whether the
     final separator can precede the closing delimiter. -/
 @[inline] def commaSep (close : String) (cons : α → β → β) (empty : β)
@@ -31,13 +37,15 @@ def many (read : TokenReader α) (ts : Tokens) := collect read (.length ts) ts
   let (xs,rest) ← more rest
   return (cons x xs,rest)
 
-/-- Read a nonempty comma-separated list through its closing parenthesis. -/
-def parameters (read : TokenReader α) : TokenReader (List α) := fun ts =>
+/-- Read a nonempty comma-separated list through its closing delimiter. -/
+def commaList (close : String) (read : TokenReader α) : TokenReader (List α) := fun ts =>
   go (.length ts) ts
 where
   go : Fuel → TokenReader (List α)
     | .done, _ => none
-    | .more next, ts => commaSep ")" List.cons [] read (fun rest => go (next ()) rest) ts
+    | .more next, ts => commaSep close List.cons [] read (fun rest => go (next ()) rest) ts
+
+abbrev parameters (read : TokenReader α) := commaList ")" read
 
 /-- Prototypes and definitions spell an empty parameter list `void`. -/
 def formals (read : TokenReader α) : TokenReader (List α)

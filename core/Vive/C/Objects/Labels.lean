@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.MemberNames
 import Vive.Identifier
 import Vive.C.Scalar.Names
 
@@ -29,7 +30,7 @@ def names : Labels → Array Label
   | _ => #[]
 
 def field (p : Labels) (i : Nat) : String :=
-  if let some s := p.names[i]? then s.val else "f" ++ toString i
+  if let some s := p.names[i]? then s.val else memberName i
 
 def child (p : Labels) (i : Nat) : Labels :=
   match p with

@@ -19,22 +19,9 @@ theorem recovery (r : prepareCall slots args ws = .ok (some (values,parents))) :
   · rw [if_pos direct]
     exact restoreParents_other parents ret (prepare_plain r direct).2
   rw [if_neg direct]
-  obtain ⟨_,_,_,keys⟩ := prepare_views r
-  have here : j ∈ parents.map Prod.fst := by
-    rw [keys,List.mem_reverse,List.mem_map]
-    simpa [Windows.plain] using direct
-  obtain ⟨⟨i,b⟩,hit,eq⟩ := List.mem_map.mp here
-  change i = j at eq
-  subst i
-  have at_ : args[j]? = some args[j]! := by simp [fit]
-  exact Windows.preserved room (.inr ⟨b,hit⟩) (prepare_projection r (List.mem_zipIdx_iff_getElem?.mpr at_)).2
-
-private theorem size (s : Slots) (ps : List (Nat × ByteView)) : (restoreParents ps s).size = s.size := by
-  induction ps generalizing s with
-  | nil => rfl
-  | cons p ps ih =>
-    change (restoreParents ps (s.set! p.1 (some (.byteView p.2)))).size = _
-    simp [ih]
+  obtain ⟨w,hit,here⟩ : ∃ w ∈ ws, w.position = j := by simpa [Windows.plain] using direct
+  subst j
+  exact restore_window_slot r hit (by simp [fit]) room
 
 def recover (s : State) (args : List Nat) (ws : List CallWindow) (after_ : State) : State :=
   {after_ with bank := Bank.ofFn args.length fun j =>
@@ -43,7 +30,7 @@ def recover (s : State) (args : List Nat) (ws : List CallWindow) (after_ : State
 theorem recovered (ok : ready width q args) (r : recovers slots args ws saved)
     (h : State.Valid s v slots width) (g : State.Valid t v ret q.decl.slots.length) :
     (recover s args ws t).Valid v (restoreParents saved ret) q.decl.slots.length := by
-  refine ⟨g.facts,?_,by rw [size,g.size],g.measured⟩
+  refine ⟨g.facts,?_,by rw [restoreParents_size,g.size],g.measured⟩
   intro j
   simp only [recover,Bank.ofFn_at]
   by_cases hit : j < args.length

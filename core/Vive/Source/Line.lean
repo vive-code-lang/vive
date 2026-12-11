@@ -12,7 +12,13 @@ structure Line where
 
 def Line.words (ln : Line) := ln.content.words
 
-def Line.location (ln : Line) := (ln.file.map (· ++ ": ") |>.getD "") ++ s!"line {ln.number}"
+/-- Named rows use the same address in the parser, checker and editor. -/
+@[inline] def lineLocation (file : Option String) (number : Nat) :=
+  match file with
+  | some path => s!"{path}:{number}"
+  | none => s!"line {number}"
+
+def Line.location (ln : Line) := lineLocation ln.file ln.number
 
 def Line.problem (ln : Line) (message : String) : Except String α :=
   .error s!"{ln.location}: {message}"

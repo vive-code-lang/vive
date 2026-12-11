@@ -97,7 +97,7 @@ theorem ordered (live : Hosted.Visits source p names policy q args t) : Ordered 
   | active here => exact .active (position here)
   | done arity ret outputs =>
     obtain ⟨pc,path,site⟩ := ret
-    exact .done site (described path (by simp [entrySlots,Proc.slots,arity])) outputs
+    exact .done site (described path (entrySlots_width arity)) outputs
   | joining here _ _ _ _ _ l r => exact .joining (position here) l r
 
 theorem Ordered.returned (order : Ordered graph policy q args (.returned stop held banks))

@@ -156,8 +156,8 @@ theorem perm (ok : Ranked xs r) (unique : (xs.map Record.name).Nodup) (same : xs
 
 end NominalGrowth
 
-theorem CheckedRecords.ranked (scope : CheckedRecords p sorted) :
-    ∃ r, Typing.Nominals.Ranked p.records r ∧ Typing.Nominals.Ranked sorted r := by
+theorem CheckedRecords.ranked (scope : CheckedRecords source sorted) :
+    ∃ r, Typing.Nominals.Ranked source r ∧ Typing.Nominals.Ranked sorted r := by
   obtain ⟨r,ranked⟩ := NominalGrowth.ordered scope.distinct (fun _ => rfl) scope.order
   exact ⟨r,ranked,NominalGrowth.perm ranked scope.distinct scope.perm.symm⟩
 

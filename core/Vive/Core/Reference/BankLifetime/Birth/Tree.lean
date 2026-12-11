@@ -10,6 +10,9 @@ open Machine (Continuation)
 open Table (pair Flow)
 variable {p : Checked} {a b : Activation} {t : Task}
 
+theorem Body.within {pc : Nat} (ok : Body p q) (site : q.code[pc]? = some (.step op y n)) : Linked.Edges q y n := by
+  simpa [Linked.Edges,Interleaving.Schedule.bounds] using ok.bounds site
+
 def callers (p : Checked) : List Continuation → List Saved → Table
   | k :: ks, s :: ss => pair (frame k.caller.slots s.banks (pending p k.caller.proc k.caller.pc) k.args) (callers p ks ss)
   | _,_ => Table.empty

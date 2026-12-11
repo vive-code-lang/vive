@@ -31,10 +31,10 @@ def equalViewValues (slots : Slots) (mem : Memory) (a b : Nat) : Result Bool := 
     for i in [:x.length] do
       if xs[x.start+i]! != ys[y.start+i]! then return false
     return true
-  | _ =>
-    let x ← readSlice slots a
+  | .slice cells first stop =>
     let y ← readSlice slots b
-    return IndexedBuffer.equalSlices x y equalInteger
+    return IndexedBuffer.equalSlices (cells.toSubarray first stop) y equalInteger
+  | _ => throw "reference: expected a slice"
 
 def octetSearchIndex (cells : Array Value) (first stop : Nat) (needle : UInt8) (reverse : Bool) :
     Option Nat :=
@@ -61,7 +61,7 @@ def hostResult (slots : Slots) (mem : Memory) (op : HostView.Op) : Result (Bool 
   let text := fun i => do
     let view ← readByteView slots i
     let some bytes := mem.regions[view.region]? | throw "reference: unknown host text region"
-    return (bytes.extract view.start (view.start + view.length)).data
+    return bytes.extract view.start (view.start + view.length)
   match op with
   | .field _ src _ _ index =>
     let .reference (.record fields) ← liveAt slots src | throw "reference: expected a host record"
@@ -76,7 +76,7 @@ def hostResult (slots : Slots) (mem : Memory) (op : HostView.Op) : Result (Bool 
   | .table _ _ rows =>
     let cells := (← rows.mapM (liveAt slots)).toArray
     return (true, some (.slice cells 0 cells.size))
-  | .textEq a b => return ((← text a) == (← text b), none)
+  | .textEq a b => return (IndexedBuffer.equalBytes (← text a) (← text b), none)
 
 def hostOp (slots : Slots) (mem : Memory) (op : HostView.Op) : Result Effect := do
   let (ok,value) ← hostResult slots mem op

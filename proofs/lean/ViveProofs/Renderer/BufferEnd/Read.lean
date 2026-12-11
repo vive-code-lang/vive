@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.WorkerSource
 import Vive.C.Compaction.Parser
+import Vive.Compiler.Correspondence.Equality
 import Vive.Compiler.Optimization.Exchange.Unit
 
 /-! Read one complete buffer endpoint transfer from the active worker.

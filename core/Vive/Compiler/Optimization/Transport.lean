@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Moving
-import Vive.Core.ScalarForwarding
+import Vive.Core.Range.Restoration
 
 /-! The ordinary no-window call places each actual in its positional
 formal. A write through a unique formal has the same result as writing
@@ -44,7 +44,7 @@ theorem Mirrors.bytes (same : Mirrors args s t) (at_ : args[j]? = some i) (read 
 theorem Mirrors.restore (same : Mirrors args s t) : restoreArgs (moveArgs s args) args t = s := by
   apply Array.ext_getElem?
   intro i
-  apply ScalarInputs.restoreArgs_preserves_slot
+  apply Range.restore_preserves_slot
   intro j pair
   rw [CallInventory.value_eq_join,same (List.mem_zipIdx_iff_getElem?.mp pair)]
   rfl
