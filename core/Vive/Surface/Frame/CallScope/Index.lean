@@ -241,7 +241,7 @@ def firstMember? (s : Callables) (protocol : String) : Option Callable :=
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
   if !target.contains '<' then return s.find? target
   let (name,args) ← qualifiedApplication target
-  (s.find? name).mapM fun c => c.specialize args
+  (s.find? name).mapM fun c => c.specialize args name
 
 def insert (s : Callables) (name : String) (c : Callable) :=
   {s with own := s.own.insert name c, members := s.members.add name c}
