@@ -51,7 +51,10 @@ private structure Query (α : Type) where
     part. If we could not establish an inequality, trying a stronger
     offset on the same path cannot justify the weaker one. Keep only
     the weakest missed offset. Positive evidence always takes priority. -/
-private abbrev Misses := Std.TreeMap (Query Terms) Int
+private abbrev Misses :=
+  -- Specialize the usual pair order without allocating two projections per comparison.
+  letI : Ord (Variable × Int) := ⟨fun a b => (compare a.1 b.1).then (compare a.2 b.2)⟩
+  Std.TreeMap (Query Terms) Int
 
 /-- Retain the strongest established offset for a shared linear part.
     A later, weaker demand can reuse it without walking the path again. -/
