@@ -1,6 +1,49 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IndexedBuffer.Operations
+import Vive.BitMask.PackProof
 
+/-! Index and resident guarantees for the operations on reference buffers. -/
 namespace Vive.Core.IndexedBuffer
+
+theorem findIndex?_eq (used : Nat → Bool) (reverse : Bool) (start count : Nat) :
+    findIndex? used reverse start count =
+      (if reverse then (List.range' start count).reverse else List.range' start count).find? used := by
+  induction count generalizing start with
+  | zero => cases reverse <;> rfl
+  | succ n ih =>
+    cases reverse
+    · cases h : used start <;> simp [findIndex?,List.range'_succ,ih,h]
+    · cases h : used (start+n) <;> simp [findIndex?,List.range'_concat,ih,h]
+
+theorem findOccupied_spec (cells : Array (Option α)) (start limit : Nat) :
+    let i := findOccupied cells start limit
+    (i = limit ∨ (start ≤ i ∧ i < min limit cells.size ∧ cells[i]?.join.isSome)) ∧
+    ∀ j, start ≤ j → j < min i cells.size → cells[j]?.join.isSome = false := by
+  simp only [findOccupied,findIndex?_eq,Bool.false_eq_true,↓reduceIte]
+  cases found : (List.range' start (min limit cells.size - start)).find? (fun k => cells[k]?.join.isSome) with
+  | none =>
+    simp only [Option.getD_none]
+    have gap := List.find?_range'_eq_none.mp found
+    exact ⟨Or.inl trivial, fun j lo hi => by simpa using gap j lo (by omega)⟩
+  | some i =>
+    simp only [Option.getD_some]
+    obtain ⟨used,inside,gap⟩ := List.find?_range'_eq_some.mp found
+    rw [List.mem_range'_1] at inside
+    exact ⟨Or.inr ⟨inside.1,by omega,used⟩, fun j lo hi => by simpa using gap j lo (by omega)⟩
+
+theorem occupiedMask_bit (cells : Array (Option α)) (start : Nat) (i : Fin 64) :
+    (occupiedMask cells start).toBitVec.getLsbD i.val = cells[start + i.val]?.join.isSome := by
+  change (BitMask.wordOf cells Option.isSome start).toNat.testBit i.val = _
+  rw [BitMask.wordOf_bit _ _ _ _ i.isLt]
+  cases cells[start+i.val]? <;> rfl
+
+theorem extend_old (cells : Array α) (empty : α) (h : i < cells.size) :
+    (extend cells n empty)[i]? = cells[i]? := by
+  simp [extend, Array.getElem?_append, h]
+
+theorem extend_new (cells : Array α) (empty : α) (lo : cells.size ≤ i) (hi : i < n) :
+    (extend cells n empty)[i]? = some empty := by
+  simp [extend, Array.getElem?_append, Nat.not_lt_of_le lo, Array.getElem?_replicate, (show i - cells.size < n - cells.size by omega)]
 
 /-- Counting the caller's slot as well as the buffer preserves each complete
     value, including the identities of any move-only fields. -/
@@ -71,6 +114,22 @@ theorem rotateOccupied_perm {cells moved : Array (Option α)} {first cut stop : 
       (cells.toList.take first)).append_right (tail.drop (stop-first))
     simpa [region, tail, List.append_assoc, -List.drop_drop] using swapped
   · contradiction
+
+/-- A live source and vacant newly covered cells guarantee the transfer succeeds. -/
+theorem moveWithin_admitted {cells : Array (Option α)} {first stop dest : Nat}
+    (bounds : first ≤ stop ∧ stop ≤ cells.size ∧ dest ≤ cells.size ∧ stop - first ≤ cells.size - dest)
+    (source : ∀ i, i < stop - first → cells[first + i]!.isSome = true)
+    (space : ∀ i, i < stop - first →
+      (first ≤ dest + i ∧ dest + i < stop) ∨ cells[dest + i]!.isNone = true) :
+    (moveWithin cells first stop dest).isSome = true := by
+  have admitted : admitsMove cells first stop dest = true := by
+    simp only [admitsMove, if_pos bounds, List.all_eq_true]
+    intro i inRange
+    have within := List.mem_range.mp inRange
+    rcases space i within with overlap | vacant
+    · simp [source i within, overlap]
+    · simp [source i within, vacant]
+  simp [moveWithin, admitted]
 
 private theorem moveRun_perm (order : List Nat) (first dest : Nat) (cells : Array α) :
     (order.foldl (fun live i => live.swapIfInBounds (first + i) (dest + i)) cells).Perm cells := by
