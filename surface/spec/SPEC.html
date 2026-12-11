@@ -106,6 +106,7 @@ pub fn payload&lt;T&gt;(row:ref&lt;Row&lt;T&gt;&gt;) -&gt; item:ref&lt;T&gt;@row
 <p><code>row</code> borrows an existing record. <code>&amp;row.payload</code> selects the field inside that record. The result annotation <code>@row</code> tells the caller to keep the record alive while using <code>item</code>. <a href="#vc-005">Loan origins</a></p>
 <p><a id="s-module-023"></a>
 <strong>S-MODULE-023 - Composition by procedure.</strong> Calls can recurse, including across source forms and package implementations. Inference must establish one consistent contract for every function in a recursive component. Calls may run indefinitely. Lexical imports must form an acyclic graph. The loader checks all declarations in each unit, including unused ones. A public function exposes a closed signature, and forwarding derives its types, modes, outcomes and effects from the imported target.</p>
+<p>In a braced module header, spaces and comments can surround a dot. For example, <code>module util /* qualifier */ . steps;</code> declares <code>util.steps</code>. A line-based import writes the qualified name as one token. <a href="../../core/Vive/Surface/Preamble.lean">Module header reader</a></p>
 <p>A local module owns its exact declared name even when another local module has the same generated package-qualified spelling. For a package <code>owner</code> containing both <code>owner.a</code> and <code>a</code>, <code>import owner.a as q</code> selects the authored <code>owner.a</code> in either manifest order. A forward to <code>q.id()</code> retains that member’s callable grant and result. <a href="../../proofs/lean/ViveProofs/Effects/Package/Locals.lean">Local scope proof</a></p>
 <p>Among dependencies, an exact package-qualified name takes precedence over a colliding short module name. If package <code>alpha</code> exports <code>x</code> and package <code>beta</code> exports <code>alpha.x</code>, use <code>alpha.x</code> and <code>beta.alpha.x</code> to select the two modules. If several distinct providers share the highest-priority spelling, lookup MUST reject it as ambiguous. In particular, two versions of one package cannot both supply the same qualified name to an import. <a href="../../proofs/lean/ViveProofs/Effects/Package/Scope.lean">Dependency scope proof</a></p>
 <p>In a mixed package, a physical file and a braced module both resolve a declared package module before looking for a file. A qualifier MUST name one imported file or module path in its scope. For example, <code>import low as m</code> and <code>import high as m</code> reject in either order. Use <code>import low as l</code> and <code>import high as h</code> to distinguish <code>l.read()</code> from <code>h.read()</code>. <a href="../../core/spec/SPEC.html#package-contracts">Core package contracts</a></p>
@@ -153,9 +154,8 @@ For a named input group such as <code>..p:Point</code>, a call with <code>..p</c
 the group members. An absent optional member uses the callee's declared
 default. Named overrides and any requested lexical fallback resolve
 before the default. A vacant, moved or ill-typed place is still an
-error. Record field ranges and <code>..0</code> keep their own rules. A physical
-invocation and the native interface
-still use the complete frame. Changing a default changes calls
+error. Record field ranges and <code>..0</code> keep their own rules. Core calls
+and the native interface still use the complete frame. Changing a default changes calls
 that omit it when those callers are rebuilt.</p>
 <p>In an indented file, <code>fn</code> and <code>pub fn</code> both export a procedure. In an ordinary braced module, <code>fn</code> is local and <code>pub fn</code> exports the procedure. <a href="../../core/tests/integration/source_forms/logical_calls.vive">Imported procedures</a></p>
 <p>A private logical procedure can start with <code>private</code> and its name. For instance, <code>private identity n =&gt; n</code> declares the same procedure as <code>private fn identity n =&gt; n</code>. Use the explicit <code>fn</code> if the name starts with a declaration keyword such as <code>table</code>, or with a quoted token. The same rule applies in braced modules.</p>
@@ -731,14 +731,17 @@ frame, including result places. Inside a logical procedure, the same
 ordered override rule applies after <code>..</code> in a frame call to a visible
 procedure. Each named operand must be valid at that frame position.
 For example, <code>if try invoke byte_limits(.., code: status)</code> binds the
-callee's refusal output <code>code</code> to <code>status</code>. Only live positions without
-an override need a matching name in scope.</p>
+callee's refusal output <code>code</code> to <code>status</code>. A forwarded live input
+takes the visible place of its name or, if absent, its declared default.</p>
 <p>In a logical procedure, an expanded frame call without a range can name
-its trailing operands. Supply every input and destination, even if a
-logical input has a default. The names must be unique and in declaration
-order. For <code>fn read(x:word) -&gt; value:word ! code:word</code>,
+its trailing operands. A label naming a vacant destination in a
+propagated statement selects the frame call. Supply all destinations
+and all required inputs. Each skipped input takes its declared default.
+Labels must be unique and in declaration order. Given
+<code>fn read(x:word, scale:word=2) -&gt; value:word ! code:word</code>,
 <code>if try read(x, value: n, code: reason)</code> binds the same frame as
-<code>if try read(x, n, reason)</code>.</p>
+<code>if try read(x, 2, n, reason)</code> even if <code>scale</code> is visible.
+A positional frame call still supplies every slot.</p>
 <p>A tested receiver call binds its live inputs as a logical call, including
 declared defaults. Supply the vacant places after those inputs. You can
 name a suffix of these places or forward them with <code>..</code>. For a method
@@ -1178,7 +1181,12 @@ rules for editing its container. The callee cannot receive overlapping
 edits to a parent and its child.</p>
 <p>In a logical procedure, a complete frame accepts an expression for
 a read-only scalar input or an explicit shared loan such as <code>&amp;rows[i]</code>.
-For example, <code>if try vector_swap(edit values,
+A bare numeric literal takes the parameter's scalar type, including
+transparent aliases. An integer must fit the parameter's domain.
+A decimal rounds at the declared floating-point precision. For a
+Boolean input use <code>true</code> or <code>false</code>. An existing place of either name
+keeps its meaning. <a href="../../core/tests/integration/source_forms/frame_places.py">Literal inputs</a></p>
+<p>For example, <code>if try vector_swap(edit values,
 i, i + 7)</code> computes the second index before invoking the swap. Expressions
 and bounds evaluate in their written order. A bare name supplies its place
 at dispatch. If an operand refuses, the enclosing failure handler runs.
@@ -2523,8 +2531,9 @@ frame-slot = CORE-NAME, [ &quot;?&quot; ] ;
 frame-directive = frame-word, frame-arguments, ( &quot;;&quot; | &quot;{&quot;, { frame-word, frame-arguments, &quot;;&quot; }, &quot;}&quot; )
                 | &quot;codes&quot;, frame-arguments, &quot;{&quot;, { ( frame-word | &quot;(&quot;, code-name, { code-name }, &quot;)&quot; ), frame-arguments, &quot;;&quot; }, &quot;}&quot; ;
 frame-arguments = &quot;(&quot;, [ frame-argument, { &quot;,&quot;, frame-argument } ], &quot;)&quot; ;
-(* In a logical procedure, name the trailing places of a complete frame
-   or override positions immediately after a forwarded range. *)
+(* In a logical procedure, name trailing operands in declaration order
+   or override positions immediately after a forwarded range.
+   A skipped input needs a declared default or a forwarded place. *)
 frame-argument = [ CORE-NAME, &quot;:&quot; ], ( frame-operand | logical-value ) | &quot;..&quot; | &quot;group&quot;, frame-arguments ;
 frame-operand = [ &quot;edit&quot; | &quot;move&quot; | &quot;take&quot; | &quot;&amp;&quot; ], frame-word
               | [ &quot;edit&quot; ], frame-word, &quot;[&quot;, frame-window, &quot;]&quot;

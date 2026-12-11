@@ -13,6 +13,15 @@ SOURCE = HERE / 'store.vive'
 
 
 def lexical_imports(work):
+    util = work / 'util'
+    util.mkdir()
+    (util / 'steps.vive').write_text("""module util /* qualifier */ . steps;
+pub fn next(x:word) -> y:word = x +% 1;
+""")
+    caller = work / 'step.vive'
+    caller.write_text("import util.steps as s\nfn increment(x:word) -> y:word = s.next(x)?\n")
+    run_native_and_reference(work, caller, 'increment', [(4, 5)])
+
     app = HERE / 'consumer.vive'
     observed = subprocess.check_output([BIN / 'vive', 'run', app, 'exercise', '3'])
     assert json.loads(observed) == {'status':'ok','result':126}
