@@ -422,6 +422,12 @@ individual file imports. `imports channel` loads `channel.vive`.
 Use `import` for a protocol or module alias. Write file groups outside
 templates.
 
+A line-based caller can use `import alpha as left` and `import beta as right`
+when both modules export a value function named `value`. The
+calls `left.value(x)?` and `right.value(x)?` select their respective
+providers using the lowered signatures. With `import alpha.vive`,
+the caller and files that import it can use `value(x)?` directly.
+
 In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. Importing two files from a
 third file gives each its own scope. To supply a procedure at composition
