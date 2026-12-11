@@ -131,6 +131,9 @@ size_t vive_calls(void) { size_t n = calls; calls = 0; return n; }
     subprocess.run([os.getenv('CC','cc'), '-fPIC', '-c', hooks, '-o', obj], check=True)
     run('pack', provider, *flags, '--no-summaries', '-o', work / 'store.vpkg')
     shutil.rmtree(provider)
+    payload, = run('signature', work / 'store.vpkg', '--entry', 'store.payload')['signatures']
+    assert payload['type_params'] == ['T']
+    assert payload['success'] == [{'name': 'value', 'type': 'ref<T>@map'}]
     manifest.write_text(manifest.read_text().replace('path="../lib"','artifact="../store.vpkg"'))
     dylib = work / 'consumer.so'
     archive = work / 'app.a'

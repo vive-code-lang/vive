@@ -35,10 +35,10 @@ private def SignatureRequest.frameInfos (r : SignatureRequest) (modules : List S
   for d in frames do
     if d.isPrivate then continue
     let some proc := d.procedure | continue
-    let some (name,types) := if own.isEmpty then some (proc.name,{}) else names[proc.name]? | continue
+    let (symbol,call) ← Surface.Frame.Callable.ofProcedure d.header proc
+    let some (name,types) := if own.isEmpty then some (symbol,{}) else names[symbol]? | continue
     unless r.entry.all (· == name) do continue
-    let proc := {proc with frame := types.signature proc.frame}
-    let (_,call) ← Surface.Frame.Callable.ofProcedure d.header proc
+    let call := {call with frame := types.signature call.frame}
     let info := Surface.Driver.frameSignatureInfo {} name call
     infos := infos.push {info with scope := "package"}
   return infos

@@ -19,7 +19,7 @@ if not __package__:
 from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
-from .contracts import public_contracts
+from .contracts import declaration_name, public_contracts
 from .manifest import SDK_ROOT, lock, manifest_path, public_worker, requested_member, resolve
 from .regions import Regions
 
@@ -139,7 +139,8 @@ def signature_frames(identity, header, entry):
                     and (not entry or s["name"] == entry)}
     if not selected:
         return []
-    return [d for d in procedure_headers(identity, header) if d["procedure"]["name"] in selected]
+    return [d for d in procedure_headers(identity, header)
+            if declaration_name(d["procedure"]["name"]) in selected]
 
 
 def build_target(args, root, name, entry):
