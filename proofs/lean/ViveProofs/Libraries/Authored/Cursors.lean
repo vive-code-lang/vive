@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.Authored.Certificate
 import ViveProofs.Libraries.Authored.Catalog.Cursors
 
 /-! A client can fork the opened byte interval, perform arbitrary

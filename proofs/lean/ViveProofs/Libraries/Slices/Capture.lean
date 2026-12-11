@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
+import ViveProofs.Surface.Frontend
 import ViveProofs.Libraries.Slices.Basic
 import ViveProofs.Libraries.Slices.Match
 import ViveProofs.Libraries.Slices.Bounds.Query
@@ -89,19 +91,8 @@ private def recognize (rs : List Record) (p : Checked) (q : CheckedProc) : Excep
       cases Option.some.inj found
       exact ⟨worker⟩⟩
 
-private def each (rs : List Record) (p : Checked) : (qs : List CheckedProc) →
-    Except String (PLift (∀ q ∈ qs, Verified rs p q))
-  | [] => .ok ⟨by simp⟩
-  | q::qs => do
-    let h ← recognize rs p q
-    let t ← each rs p qs
-    return ⟨by
-      intro impl hit
-      rcases List.mem_cons.mp hit with rfl | more
-      · exact h.down
-      · exact t.down _ more⟩
-
-def check (rs : List Record) (p : Checked) := each rs p p.procs
+def check (rs : List Record) (p : Checked) :=
+  Vive.Certification.all (recognize rs p) p.procs
 
 structure Certificate (files : Vive.Source.Files) (root : String) where
   source : Surface.Translation files root
