@@ -17,8 +17,9 @@ def Prepared.render (request : Prepared) : Frontend.Result C.TranslationUnit := 
   let libs := Std.Native.link grants l.protocolOps
   let args := root.decl.args.zipIdx
   let count := args.length
-  let mask := fun ok => if args.isEmpty then "0" else String.intercalate ", " (args.map fun (s,_) =>
-    if root.decl.liveOnExit ok s then "1" else "0")
+  let mask := fun ok => if args.isEmpty then "0" else
+    root.decl.withHostExit ok count fun live =>
+      String.intercalate ", " (args.map fun (s,_) => if live s then "1" else "0")
   let bankArgs := if args.isEmpty then "NULL" else "(struct vive_row *[]){" ++ String.intercalate ", " (args.map fun (_,i) => s!"&rows[{i}]") ++ "}"
   let arguments := String.intercalate ", " ((if l.frames.banked "main" then [bankArgs] else []) ++ args.map fun (_,i) => s!"&slot{i}")
   let function := l.toModule.symbol "main"

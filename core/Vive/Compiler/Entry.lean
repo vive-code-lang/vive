@@ -20,7 +20,9 @@ def entry (graph : Core.Checked) : Frontend.Result (Core.CheckedProc × Vive.Run
   unless c.entry.model == grants.entry do throw "main needs fresh protocol grants"
   for (ok, exit) in [(true,c.yes),(false,c.no)] do
     unless grants.terminal exit.model do throw "both main exits must close the granted capabilities"
-    if p.decl.args.any (fun s => p.decl.liveOnExit ok s && s.ty != .word) then
+    let nonWord := p.decl.withHostExit ok p.decl.args.length fun live =>
+      p.decl.args.any (fun s => live s && s.ty != .word)
+    if nonWord then
       throw "executable main must release its owners and return only words"
   return (p,grants)
 
