@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Dependents.Closure
 import Vive.Core.Check.BankEffects
 import ViveProofs.Packages.Enumeration
 
@@ -82,14 +83,10 @@ private theorem propagate (ran : reachableFromRoots roots (Children next) = .ok 
   · rintro ⟨reports,error⟩
     induction error with
     | @direct k b =>
-      by_cases inside : k ∈ list
-      · exact inside
-      exact ((unaffected_calls done inside).1 ((rows.stopped _).mpr ⟨(reached _).mpr reports,b⟩)).elim
+      exact (dependents_closed done).1 ((rows.stopped k).mpr ⟨(reached _).mpr reports,b⟩)
     | @forwarded k _ e _ ih =>
-      by_cases inside : k ∈ list
-      · exact inside
-      have seen_ := (rows.forwarded _ _).mpr ⟨(reached _).mpr reports,e⟩
-      exact ((unaffected_calls done inside).2 _ seen_ (ih (.step reports rfl e))).elim
+      have edge := (rows.forwarded k _).mpr ⟨(reached _).mpr reports,e⟩
+      exact (dependents_closed done).2 _ _ edge (ih (.step reports rfl e))
 
 theorem affected_iff (hit : affected roots next = .ok keys) :
     i ∈ keys ↔ Reached roots next i ∧ Conflict next i := by
