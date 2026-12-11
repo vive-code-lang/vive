@@ -69,10 +69,9 @@ def Definitions.resolve (source : Definitions p) (info : Info p)
 def Definitions.hasDecision (d : Definitions p) (r : Region) :=
   !d.resolved.isEmpty && d.resolved.overlaps r
 
-private structure Paths where
-  members : Std.HashSet Nat := {}
-  edges : Std.HashSet (SSA.Edge × Nat) := {}
-  deriving Inhabited
+/-- A reached instruction owns its retained outcomes, including those
+    leaving the region. Absence means the instruction was unreachable. -/
+private abbrev Paths := Std.HashMap Nat (List (Nat × SSA.Exit))
 
 private structure Projection (p : CheckedProc) where
   region : Region
@@ -84,7 +83,8 @@ private structure Projection (p : CheckedProc) where
 
 private def Projection.admits (q : Projection p) (edge : SSA.Edge) (target : Nat) := match edge with
   | .entry => true
-  | .from source _ => !q.region.contains source || q.paths.elim true (fun paths => paths.edges.contains (edge,target))
+  | .from source exit => q.paths.elim true fun paths =>
+      !q.region.contains source || (paths.getD source []).contains (target,exit)
 
 private abbrev Cache := Std.HashMap SSA.Value (Option Linear)
 
@@ -92,7 +92,8 @@ private abbrev Cache := Std.HashMap SSA.Value (Option Linear)
     unknown. All access and induction queries in this region share the cache. -/
 private partial def Projection.linear {p : CheckedProc} (q : Projection p) (v : SSA.Value) :
     StateM Cache (Option Linear) := do
-  if let some n := q.constants[v]? then return some ⟨none,0,n⟩
+  unless q.constants.isEmpty do
+    if let some n := q.constants[v]? then return some ⟨none,0,n⟩
   if let .literal n := v then return some ⟨none,0,n⟩
   if v == .vacant || (v matches .boolean _) then return none
   if let some limit := q.entryLimit then
@@ -105,8 +106,8 @@ private partial def Projection.linear {p : CheckedProc} (q : Projection p) (v : 
     if invariant q.region v then return some ⟨some v,1,0⟩
     if let .param pc _ := v then
       if pc == q.region.header then return some ⟨some v,1,0⟩
-  if let some previous := (← get)[v]? then return previous
-  modify (·.insert v none)
+  let prior ← modifyGet fun (cache : Cache) => cache.getThenInsertIfNew? v none
+  if let some previous := prior then return previous
   let answer ← match v with
     | .param pc _ => do
       let some param := p.graph.parameter? v | pure none
@@ -127,7 +128,7 @@ private partial def Projection.linear {p : CheckedProc} (q : Projection p) (v : 
       let some y ← Projection.linear q b | pure none
       pure (x.binary op y)
     | _ => pure none
-  modify (·.insert v answer)
+  if answer.isSome then modify (·.insert v answer)
   return answer
 
 /-- An entry guard may make an entire layout arm unreachable. Keep ordinary
@@ -138,8 +139,7 @@ private def Projection.reachable (q : Projection p) : StateM Cache Paths := do
   while !pending.isEmpty do
     let pc :: rest := pending | break
     pending := rest
-    if paths.members.contains pc then continue
-    paths := { paths with members := paths.members.insert pc }
+    if paths.contains pc then continue
     let mut next := SSA.successors p.code[pc]!
     if let some take := q.defs.decisions[pc]? then
       next := next.filter (·.2 == (if take then .success else .refusal))
@@ -150,8 +150,8 @@ private def Projection.reachable (q : Projection p) : StateM Cache Paths := do
             if let some ⟨none,_,y⟩ ← q.linear b then
               let taken := if cmp.eval x y then SSA.Exit.success else .refusal
               next := next.filter (·.2 == taken)
-    for (target,exit) in next do
-      paths := { paths with edges := paths.edges.insert (.from pc exit,target) }
+    paths := paths.insert pc next
+    for (target,_) in next do
       if q.region.contains target then pending := target :: pending
   return paths
 
@@ -394,7 +394,7 @@ def Definitions.facts {p : CheckedProc} (defs : Definitions p) (r : Region)
     let mut spans := #[]
     let sites := Sites.within defs.accessSites r
     for pc in sites do
-      if q.paths.any (!·.members.contains pc) then continue
+      if q.paths.any (!·.contains pc) then continue
       -- A pre-test block executes once more on the final failed comparison.
       if trip.any (fun t => !t.postTest && p.graph.heads[pc]! == r.header && pc < t.test) then continue
       if let some span ← q.span? recurs pc then spans := spans.push span

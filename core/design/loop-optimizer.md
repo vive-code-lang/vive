@@ -72,6 +72,13 @@ The [binary search](../Vive/Analysis/PartitionPoint.lean) finds the first
 rank at or beyond each endpoint. Reports still show original instruction
 numbers.
 
+When a guard or a resolved comparison restricts a loop, the planner
+records the remaining outcomes at each reached instruction. A join
+checks both the outcome and its destination, even when success and
+refusal have the same destination. While following SSA definitions,
+the planner marks an unfinished expression as unknown so a cyclic
+dependency cannot supply a value.
+
 When following an entry condition back through a join, the planner
 [looks up](../Vive/Core/SSA/Arguments.lean) just the parameters used
 by the condition. Each lookup equals the corresponding entry in
