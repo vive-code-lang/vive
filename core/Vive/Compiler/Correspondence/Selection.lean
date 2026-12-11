@@ -250,7 +250,7 @@ def decl (d : Proc) (inst : ProcInstance) (symbol : String) : Proc :=
   { d with name := symbol, params := [], args := d.args.map slot, locals := d.locals.map slot }
 
 /-- Represent already resolved instructions without asking the SSA builder
-    to optimize them again. The certifier checks the resulting frame too. -/
+    to optimize them again. SSA.physical_frame gives the exact allocation. -/
 def physical (d : Proc) (code : Array Instr) (cleanup : Cleanup)
     (occupancy : Array Occupancy) : CheckedProc :=
   {decl := d, graph := SSA.physical code, cleanup, occupancy}
@@ -258,26 +258,45 @@ def physical (d : Proc) (code : Array Instr) (cleanup : Cleanup)
 def prepare (src : Inputs) (linked : Checked) (named : Names) (symbol : String) : Option CheckedProc := do
   let inst ← instanceOf named symbol
   let d ← src.definition inst.name
-  let mapped := d.code.mapIdx (instruction src linked named d.decl (d.decl.params.zip inst.types))
-  let worker := physical (decl d.decl inst symbol) (mapped.map (·.getD .fault))
-    (.explicit d.unwind) (d.occupied.map Occupancy.narrow)
-  if d.decl.name = inst.name ∧ d.decl.params.length = inst.types.length ∧ worker.code.map some = mapped
-    then some worker else none
+  guard (d.decl.name == inst.name && d.decl.params.length == inst.types.length)
+  let code ← d.code.mapIdxM (instruction src linked named d.decl (d.decl.params.zip inst.types))
+  return physical (decl d.decl inst symbol) code (.explicit d.unwind) (d.occupied.map Occupancy.narrow)
+
+/-- A successful traversal records the resolution at every original PC.
+    The identity traversal retains the individual optional results. -/
+private theorem mapIdxM_some {f : Nat → α → Option β} {xs : Array α} {ys : Array β}
+    (ran : xs.mapIdxM f = some ys) : ys.map some = xs.mapIdx f := by
+  have go {rest : List α} {acc : Array β} {out : List β}
+      (hit : List.mapIdxM.go f rest acc = some out) :
+      out.map some = List.mapIdxM.go (m:=Id) f rest (acc.map some) := by
+    induction rest generalizing acc with
+    | nil => simpa [List.mapIdxM.go] using congrArg (List.map some) (Option.some.inj hit).symm
+    | cons x tail ih =>
+      obtain ⟨v,found,next⟩ := Option.bind_eq_some.mp hit
+      rw [ih next]
+      simp [List.mapIdxM.go,found]
+  have list : xs.toList.mapIdxM f = some ys.toList := by rw [←Array.toList_mapIdxM,ran];rfl
+  have eq := go (acc:=#[]) list
+  apply Array.toList_inj.mp
+  have idMap := Array.toList_mapIdxM (xs:=xs) (m:=Id) (f:=f)
+  change (xs.mapIdx f).toList = List.mapIdxM.go (m:=Id) f xs.toList #[] at idMap
+  rw [idMap]
+  simpa using eq
 
 private theorem prepared (h : prepare src linked named symbol = some worker) :
     ∃ i raw, instanceOf named symbol = some i ∧ src.definition i.name = some raw ∧
       worker.decl = decl raw.decl i symbol ∧
       worker.code.map some = raw.code.mapIdx (instruction src linked named raw.decl (raw.decl.params.zip i.types)) := by
   unfold prepare at h
-  cases request : instanceOf named symbol <;> simp only [request,bind,Option.bind,reduceCtorEq] at h
-  rename_i i
-  cases body : src.definition i.name <;> simp only [body,reduceCtorEq] at h
-  rename_i raw
-  split at h
-  · rename_i agrees
-    cases h
-    exact ⟨i,raw,rfl,body,rfl,agrees.2.2⟩
-  · contradiction
+  obtain ⟨i,request,h⟩ := Option.bind_eq_some.mp h
+  obtain ⟨raw,body,h⟩ := Option.bind_eq_some.mp h
+  obtain ⟨_,_,h⟩ := Option.bind_eq_some.mp h
+  obtain ⟨code,mapped,out⟩ := Option.bind_eq_some.mp h
+  cases Option.some.inj out
+  refine ⟨i,raw,request,body,rfl,?_⟩
+  change (SSA.physical code).frame.map some = _
+  rw [SSA.physical_frame]
+  exact mapIdxM_some mapped
 
 def program (src : Inputs) (linked : Checked) (named : Names) (symbols : List String) : Checked :=
   {records := linked.records, procs := symbols.filterMap (prepare src linked named)}
