@@ -67,6 +67,26 @@ private theorem scan_eq (z : Joined) (fits : i + count = slots.size) :
         · exact ih ⟨true, z.2.set! i t⟩ rest
         · exact ih z rest
 
+private theorem skip_absorbed (slots : Array Slot) (a b : Fin slots.size → SlotState)
+    (i : Nat) (old : Live) :
+    let first := joinLive.firstPending slots a b i
+    (if first == slots.size then .ok none else joinLive.scan slots a b first false old) =
+      joinLive.scan slots a b i false old := by
+  dsimp only
+  by_cases h : i < slots.size
+  · rw [joinLive.firstPending, dif_pos h]
+    by_cases same : absorbsArrival slots i (a ⟨i,h⟩) (b ⟨i,h⟩)
+    · rw [if_pos same, skip_absorbed slots a b (i+1)]
+      conv => rhs; rw [joinLive.scan, dif_pos h]
+      simp only [same, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    · rw [if_neg same]
+      simp [Nat.ne_of_lt h]
+  · rw [joinLive.firstPending, dif_neg h]
+    simp only [beq_self_eq_true, ↓reduceIte]
+    rw [joinLive.scan, dif_neg h]
+    rfl
+termination_by slots.size - i
+
 private theorem walk_eq :
     joinLive slots old incoming =
       (do let ⟨changed, result⟩ ← forIn (List.range' 0 slots.size) (⟨false, old⟩ : Joined) (visit slots old incoming)
@@ -77,7 +97,8 @@ private theorem walk_eq :
   unfold joinLive
   split
   · rename_i h
-    rw [same old h.1, same incoming h.2]
+    dsimp only [withPtrEq, Thunk.get, Thunk.mk]
+    rw [skip_absorbed, same old h.1, same incoming h.2]
     exact scan_eq ⟨false, old⟩ (Nat.zero_add _)
   · exact scan_eq ⟨false, old⟩ (Nat.zero_add _)
 

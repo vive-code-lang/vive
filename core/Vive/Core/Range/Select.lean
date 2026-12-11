@@ -9,10 +9,6 @@ private def access : Instr → Option (Nat × Nat)
   | .step (.byteLoad _ owner (.reg i) .u8) .. | .step (.byteStore owner (.reg i) _ .u8) .. => some (owner,i)
   | _ => none
 
-private def test : Instr → Option (Nat × Nat)
-  | .step (.cmp .lt (.reg i) (.reg n)) .. | .step (.cmp .le (.reg n) (.reg i)) .. => some (i,n)
-  | _ => none
-
 private def certify (proc : CheckedProc) (rule : Rule) (gate : Bool) (uses : List Nat) :
     Option (Certificate proc gate) := do
   guard !uses.isEmpty
@@ -59,7 +55,7 @@ def select (proc : CheckedProc) : Plan proc := Id.run do
   if sites.isEmpty then return {}
   let code := proc.code.toList
   let accesses := (sites.map Prod.fst).eraseDups
-  let tests := (code.filterMap test).eraseDups
+  let tests := (code.filterMap indexLimit?).eraseDups
   let rules := (accesses.flatMap fun (s,i) =>
     tests.filterMap fun (j,n) => if i == j && s != i && s != n then some (Rule.mk s i n) else none).take 8
   if rules.isEmpty then return {}

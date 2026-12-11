@@ -43,24 +43,28 @@ private theorem remaining {lib bank : Bool} (s : OperandScope)
 theorem resolve_iff : resolveOp p s ws = .ok op ↔ Meaning p.records s ws op := by
   constructor
   · intro read
-    rcases ws with _ | ⟨key, _ | ⟨dst,args⟩⟩
-    · exact ordinary (p := p) (s := s) (ws := []) read
-    · simp only [resolveOp,pure_bind,bind_pure] at read
-      exact remaining s read
-    · have raw := read
-      simp only [resolveOp,pure_bind,bind_pure] at read
-      split at read
+    have raw := read
+    unfold resolveOp at read
+    split at read
+    · split at read
       · rename_i fn tag
         rw [Integer.parse_iff.mp tag]
         exact .inl (.inl (.integer (Integer.resolve_iff.mp read)))
+      · contradiction
+    · split at read
+      · rename_i fn tag
+        have eq := (IR.LaneOp.parse?_iff ..).mp tag
+        rw [eq] at raw ⊢
+        exact .inl (.inl (.lane ((Lane.checked_iff fn).mp raw)))
+      · contradiction
+    · exact .inl (.inl (.float (Floating.resolve_iff.mp read)))
+    · simp only [pure_bind,bind_pure] at read
+      split at read
       · split at read
-        · rename_i fn tag
-          have e := (IR.LaneOp.parse?_iff ..).mp tag
-          subst key
-          exact .inl (.inl (.lane ((Lane.checked_iff fn).mp raw)))
-        · split at read
-          · exact .inl (.inl (.float (Floating.resolve_iff.mp read)))
-          · exact remaining s read
+        · exact .inl (.inl (.float (Floating.resolve_iff.mp read)))
+        · exact remaining s read
+      · exact remaining s read
+    · exact ordinary read
   · rintro (v|g|lib|bank)
     · exact v.read
     · exact Generated.read g

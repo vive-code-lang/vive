@@ -11,7 +11,7 @@ namespace Vive.Source
     (next,applyType field suffix :: rest)) (last,[])).2
 
 /-- Initializers such as `p:bytes=symbol` apply only to their own slot. -/
-def localTypes (row : List String) : List String :=
+def sharedTypes (row : List String) : List String :=
   if row.all (·.contains ':') then row else
   groupTypes (·.takeWhile (· != '=')) (fun word suffix =>
     if word.contains ':' then word else word ++ suffix) row ""

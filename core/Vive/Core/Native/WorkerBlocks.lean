@@ -88,13 +88,13 @@ private structure BlockPlan (e : Emitter) where
   choice : Loops.Selection e.proc e.storedWords
   mode : Optimizer.Body
   cleanups : List (List Nat)
-  declarations : Statement
-  counted : Array (CountedAccess.Loop e.proc e.storedWords)
-  versions : Array (Optimizer.Version e.proc)
-  latches : Std.HashMap Nat (Loops.Implementation e.proc e.storedWords)
-  gates : Std.HashMap String (String × (Option Nat → Bool))
-  spanSites : GuardedAccess.Sites e.proc e.elisions.descriptors
-  rowGates : Std.HashMap Nat Statement
+  declarations : Array Statement
+  counted : Array (CountedAccess.Loop e.proc e.storedWords) := #[]
+  versions : Array (Optimizer.Version e.proc) := #[]
+  latches : Std.HashMap Nat (Loops.Implementation e.proc e.storedWords) := {}
+  gates : Std.HashMap String (String × (Option Nat → Bool)) := {}
+  spanSites : GuardedAccess.Sites e.proc e.elisions.descriptors := {}
+  rowGates : Std.HashMap Nat Statement := {}
   opens : Std.HashSet Nat
   closes : Std.HashSet Nat
   sharedFP : Bool
@@ -108,13 +108,46 @@ private def BlockPlan.enter (b : BlockPlan e) (source : Option Nat) (name : Stri
 private def BlockPlan.redirect (b : BlockPlan e) (pc : Nat) (stmt : Statement) : Statement :=
   if b.gates.isEmpty then stmt else stmt.mapJumps (b.enter (some pc))
 
+private def BlockPlan.add {e : Emitter} (b : BlockPlan e) (o : Loops.Offer e.proc e.storedWords) :
+    Result (BlockPlan e) := do
+  let b := if o.entersFrom none then
+      {b with gates := b.gates.insert (label o.entry) (entryGate o.entry,o.entersFrom)}
+    else b
+  let latch := fun pc => b.latches.insert pc o.implementation
+  match o.implementation with
+  | .lanes plan =>
+    let b := match e.loops.columns? e.effects b.choice plan with
+      | none => b
+      | some series =>
+        let rows := RepeatedLanes.seededTile e plan series.update series.tile series.finish
+        {b with rowGates := b.rowGates.insert plan.header rows}
+    let info := e.loops.info
+    let some parent := (info.atHeader? plan.header).bind (fun r => r.parent.bind info.atHeader?) | return b
+    if b.choice.covered parent.header then return b
+    let some m := plan.pitched? parent.header | return b
+    let body ← RepeatedLanes.pitched e plan m b.cleanups b.mode (b.choice.minimumTrips o.entry)
+    let outside := fun (src : Option Nat) => src.all fun pc => !parent.contains pc
+    return {b with
+      gates := b.gates.insert (label m.header) (entryGate m.header,outside)
+      rowGates := b.rowGates.insert m.header body}
+  | .ordered (.shared r c) =>
+    let flag := GuardedAccess.spanFlag r.header
+    let sites := if holds : c.supported e.elisions.descriptors then
+        c.spans.attach.foldl (fun sites access => GuardedAccess.shared sites c holds access) b.spanSites
+      else b.spanSites
+    return {b with spanSites := sites, declarations := b.declarations.push s!"  bool {flag} = false;"}
+  | .version v =>
+    let gate := label (versionGate v e.proc.code.size)
+    let outside := fun (src : Option Nat) => src.all fun pc => pc != v.header && !v.region.contains pc
+    return {b with versions := b.versions.push v, gates := b.gates.insert (label v.header) (gate,outside)}
+  | .lap (.fitted l) => return {b with counted := b.counted.push l, latches := latch l.latch}
+  | .strip l => return {b with latches := latch l.latch}
+  | .copy l => return {b with latches := latch l.loop.postTest}
+  | .finiteFma row => return {b with latches := latch row.back}
+  | _ => return b
+
 private def Emitter.planBlocks (e : Emitter) (sites : List Parallel.Site) (cleanups : List (List Nat))
-    (mode : Optimizer.Body) (choice : Loops.Selection e.proc e.storedWords) : Result (BlockPlan e) := do
-  let mut counted := #[]
-  let mut versions := #[]
-  let mut latches : Std.HashMap Nat (Loops.Implementation e.proc e.storedWords) := {}
-  let mut gates : Std.HashMap String (String × (Option Nat → Bool)) := {}
-  let mut spanSites : GuardedAccess.Sites e.proc e.elisions.descriptors := {}
+    (mode : Optimizer.Body) (choice : Loops.Selection e.proc e.storedWords) : Result (BlockPlan e) :=
   let floating := choice.chosen.any fun o => match o.implementation with
     | .lanes plan => plan.body.terms.any (·.changesFPStatus)
     | _ => false
@@ -122,51 +155,14 @@ private def Emitter.planBlocks (e : Emitter) (sites : List Parallel.Site) (clean
       let during := (e.effects.summary e.proc.decl.name).during
       !(during.external || during.allocation || during.release)
     else false
-  let mut prelude := if sharedFP then #[Statement.text "  const uint64_t worker_env = vv_ieee_group();"] else #[]
+  let declarations := if sharedFP then #[Statement.text "  const uint64_t worker_env = vv_ieee_group();"] else #[]
   let alternatives := Thunk.mk fun _ => LoopOrdered.alternatives choice
-  let mut rowGates : Std.HashMap Nat Statement := {}
-  for o in choice.chosen do
-    if o.entersFrom none then gates := gates.insert (label o.entry) (entryGate o.entry,o.entersFrom)
-    match o.implementation with
-    | .lanes plan =>
-      if let some series := e.loops.columns? e.effects choice plan then
-        rowGates := rowGates.insert plan.header
-          (RepeatedLanes.seededTile e plan series.update series.tile series.finish)
-      let info := e.loops.info
-      let parent := (info.atHeader? plan.header).bind fun r => r.parent.bind info.atHeader?
-      if let some r := parent then
-        unless choice.covered r.header do
-          if let some m := plan.pitched? r.header then
-            let body ← RepeatedLanes.pitched e plan m cleanups mode (choice.minimumTrips o.entry)
-            rowGates := rowGates.insert m.header body
-            gates := gates.insert (label m.header) (entryGate m.header,
-              fun src => src.all fun pc => !r.contains pc)
-    | .ordered (.shared r c) =>
-      let flag := GuardedAccess.spanFlag r.header
-      prelude := prelude.push (Statement.text s!"  bool {flag} = false;")
-      if holds : c.supported e.elisions.descriptors then
-        for access in c.spans.attach do spanSites := GuardedAccess.shared spanSites c holds access
-    | .version v =>
-      versions := versions.push v
-      gates := gates.insert (label v.header) (label (versionGate v e.proc.code.size),
-        fun source => source.all (fun pc => pc != v.header && !v.region.contains pc))
-    | .lap (.fitted l) =>
-      counted := counted.push l
-      latches := latches.insert l.latch o.implementation
-    | .strip l => latches := latches.insert l.latch o.implementation
-    | .copy l => latches := latches.insert l.loop.postTest o.implementation
-    | .finiteFma row => latches := latches.insert row.back o.implementation
-    | _ => pure ()
   let nests := if e.loopLowering && sites.isEmpty then
     e.loops.fixedNests.filter fun (head,back) => !choice.covered head && !choice.covered back
     else #[]
   let opens := Std.HashSet.ofList (nests.toList.map Prod.fst)
   let closes := Std.HashSet.ofList (nests.toList.map Prod.snd)
-  let declarations := Statement.join "\n" prelude.toList
-  return {
-    choice, mode, cleanups, declarations, counted, versions, latches,
-    gates, spanSites, rowGates, opens, closes, sharedFP, alternatives
-  }
+  choice.chosen.foldlM BlockPlan.add {choice, mode, cleanups, declarations, opens, closes, sharedFP, alternatives}
 
 /-- Prepend the optimized entry to the original block. Internal jumps can
     still reach the original block without repeating the preflight. -/
@@ -272,7 +268,7 @@ def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     next := cursor
   let countedBodies ← b.counted.toList.mapM (e.countedBody plans mode b.redirect)
   let fast ← b.versions.toList.mapM (fun v => e.versionBody v code plans b.redirect)
-  return ⟨b.declarations, .jump (b.enter none (label 0)), body.toList,
+  return ⟨Statement.join "\n" b.declarations.toList, .jump (b.enter none (label 0)), body.toList,
     Statement.join "\n" (fast.flatten ++ countedBodies)⟩
 
 /-- Conditional code shares ordinary blocks, fallbacks and cleanup labels

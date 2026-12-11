@@ -110,6 +110,10 @@ same arguments.
 
 Use `api` for a module's public contract and `signature` for a callable name visible from the caller's file. The latter includes private helpers and imported names. In an indented procedure the query reads headers before lowering the body, so it works while you are writing the caller. Scalar modules report checked types, including inferred signatures. [File query example](README.md#find-how-to-call-a-procedure)
 
+For a physical module, `api` includes the entry slots and both exit clauses
+of each public procedure and method. Equivalent grouped and individually
+typed slots contribute the same frame to the fingerprint.
+
 Omit `--entry` to see the procedures in `signatures` and any visible
 published input groups, declaration families and fragments in `templates`. You can
 query a library before instantiating anything.

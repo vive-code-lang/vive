@@ -8,15 +8,9 @@ namespace ViveProofs.Renderer.ByteIO
 open Vive.Core
 
 export Vive.C.ByteIO (lanes layout)
+export Vive.Core.ByteLayout (width valid_shift)
 
 open Reference
-
-theorem width (l : ByteLayout) : 0 < l.bytes ∧ l.bytes ≤ 8 := by cases l <;> decide
-
-theorem valid_shift (l : ByteLayout) (h : i < l.bytes) : l.shiftAt i < 64 := by
-  have := width l
-  unfold ByteLayout.shiftAt
-  split <;> omega
 
 theorem valid (h : lane ∈ (layout l).lanes) : lane.index < l.bytes ∧ lane.shift < 64 := by
   obtain ⟨i,hit,rfl⟩ := List.mem_map.mp h

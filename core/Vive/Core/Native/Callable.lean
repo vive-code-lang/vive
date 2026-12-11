@@ -11,6 +11,22 @@ namespace Vive.Core
 /-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
 def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{symbol}_"
 
+private def Native.workerHeader (header : String) (ieee : Bool) : String :=
+  s!"#include \"{header}\"\n#include <stdlib.h>\n#include <string.h>" ++
+    (if ieee then "\n#include \"ieee.h\"" else "")
+
+/-- Shared preamble for a group of independently rendered workers. -/
+def Native.exportHeader (ieee : Bool) : String := Native.workerHeader "vive_core.h" ieee
+
+/-- Layout types include the fields of nested aggregates. Sparse storage
+    includes dense storage, which in turn includes the word and view helpers. -/
+def Native.Layout.exportHeader (l : Native.Layout) (ieee : Bool) : String :=
+  let header :=
+    if l.types.any (· matches .slots _ | .destinations _) then "vive_slots.h"
+    else if l.types.any (· matches .owner | .cell _ | .buf _ | .compact _) then "vive_buffers.h"
+    else "vive_views.h"
+  Native.workerHeader header ieee
+
 /-- Worker plans and the admitted host ABI of a callable C export. -/
 structure Native.Callable where
   lowering : Native.Lowering

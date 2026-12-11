@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ByteLayout
+import Vive.Core.ByteLayout.Bounds
 
 /-! The endian and width of each byte layout are fixed by its
     notation. Its end offset must be representable by a word. -/
@@ -15,9 +15,6 @@ theorem layout_iff : ByteLayout.parse t = .ok layout ↔ t = layout.spelling := 
   · rintro rfl; exact layout_roundtrip layout
 
 theorem layout_plain (layout : ByteLayout) : ':' ∉ layout.spelling.toList ∧ '@' ∉ layout.spelling.toList := by
-  cases layout <;> decide
-
-theorem layout_width (layout : ByteLayout) : 0 < layout.bytes ∧ layout.bytes ≤ 8 := by
   cases layout <;> decide
 
 theorem end_value : ByteLayout.literalEnd? layout offset = some stop ↔ offset.toNat + layout.bytes = stop.toNat := by

@@ -155,7 +155,7 @@ def CallSummary.total (s : CallSummary) : Bool :=
   s.success.isSome && s.refusal.isNone && !s.mayFault && !s.mayDiverge
 
 def CallSummary.unknown (arity : Nat) : CallSummary :=
-  let all := BitMask.bit arity - 1
+  let all := BitMask.full arity
   let e : Footprint := ⟨all,all,all,true,true,true,true,true⟩
   {success := some e, refusal := some e, during := e, mayFault := true, mayDiverge := true}
 

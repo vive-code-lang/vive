@@ -2,7 +2,7 @@
 import Vive.IEEE.ArithmeticProofs
 import Vive.Core.Optimize.Loops.Lanes.Frontier
 import Vive.Core.Optimize.Loops.Proof
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.CopyBytes.Access
 import Vive.Core.Reference.FrameOccupancy.Projections
 import Vive.IEEE.TruncationBounds
 

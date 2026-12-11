@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Ebnf.Nominal.Words
+import ViveProofs.CoreSyntax.Ebnf.Nominal.Payload
 import ViveProofs.CoreSyntax.Physical.Nominal.Cases
 import ViveProofs.CoreSyntax.Physical.Nominal.Vtable
 
@@ -41,9 +41,10 @@ theorem sections (r : Rules g) (s : Sections ws parts) (h : ∀ x ∈ parts, Wri
     Written g (ref "storage-arms") ws :=
   (series s h).grant (r.forms _ arms (by simp [shapes]))
 
-theorem item (r : Rules g) (n : Header.Name w) (slots_ : Slots scope ps loc ws ss) :
+theorem item (r : Rules g) (n : Header.Name w) (slots_ : Slots scope ps loc (Vive.Source.sharedTypes ws) ss)
+    (init : Physical.Nominal.Initialized ss) :
     Written g (ref "storage-arm") (w :: ws) :=
-  ((Written.name n).seq (r.payload slots_)).grant (r.forms _ arm (by simp [shapes]))
+  ((Written.name n).seq (r.grouped slots_ init)).grant (r.forms _ arm (by simp [shapes]))
 
 private theorem methodSlots (r : Rules g) (h : Types.Each (MethodSlot scope loc) (methodFields ws) ss) :
     Written g (many methodSlot) ws := by
@@ -76,8 +77,12 @@ theorem alternatives (r : Rules g) (ok : Cases scope raw ws as) :
   obtain ⟨_,parts,each,_⟩ := ok
   apply r.sections parts
   intro x mem
-  obtain ⟨_,_,_,rfl,n,ss,_⟩ := each.left mem
-  exact r.item n ss
+  obtain ⟨_,_,_,eq,n,ss,_,init⟩ := each.left (List.mem_map.mpr ⟨x,mem,rfl⟩)
+  cases x with
+  | nil => contradiction
+  | cons tag args =>
+    obtain ⟨rfl,rfl⟩ := List.cons.inj eq
+    exact r.item n ss init
 
 theorem choice (r : Rules g) (ok : Cases scope raw ws as) (ending : Written g tail suffix) :
     Written g (.seq (mod "=") (.seq (ref "storage-arms") tail)) (ws ++ suffix) := by

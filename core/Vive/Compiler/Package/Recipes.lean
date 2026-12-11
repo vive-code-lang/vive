@@ -154,10 +154,16 @@ def UnitContent.add (out : UnitContent) (part : Part) : UnitContent :=
 def Placement.copies (layout : Placement) (optimize : Bool) (member : String) : Std.HashSet String × ImportReads :=
   if optimize && layout.localImports member then (layout.localCopies.get, {})
   else if optimize then
-    (loopBodies layout.workers.byName layout.dependencies (layout.prices.getD · none)
-      (fun n => (layout.facts.read n).scalarWorker) layout.boundaries member
-      (fun n => layout.images[n]?.any (·.complete))
-      ⟨layout.singleUses.index, fun n => layout.localCopies.get.contains n⟩).run {}
+    let policy : ImportPolicy := {
+      graph := layout.workers.byName
+      dependencies := layout.dependencies
+      boundary := layout.boundaries.contains
+      price := (layout.prices.getD · none)
+      scalar := fun n => (layout.facts.read n).scalarWorker
+      covered := fun n => layout.images[n]?.any (·.complete)
+      singleUse := layout.singleUses.index.contains
+      localBody := fun n => layout.localCopies.get.contains n }
+    (policy.copies member).run {}
   else ({}, {})
 
 def gatherParts (parts : Parts) (copies : Std.HashSet String)

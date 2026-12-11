@@ -1,4 +1,4 @@
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Arguments
 
 namespace NominalKey
 open Vive.Core

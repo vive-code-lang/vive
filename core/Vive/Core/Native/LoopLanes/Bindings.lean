@@ -57,7 +57,7 @@ def prepare (frame : LaneFrame p) (schedule : Grouping) (paired share : Bool) : 
       let signed := if facts.kind p k value == .u64 then "" else "(int64_t)"
       s!"(uint64_t){signed}vv_ieee_{p.spelling}({arg})",
     scalar := fun op => scalarExpression id id op,
-    extent := fun view => s!"(uint64_t){frame.place view}.len",
+    extent := frame.extent,
     term := SignedLanes.word narrow }
   let floating := {exprs with
     word := inputs.word
