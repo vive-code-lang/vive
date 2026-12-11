@@ -4,9 +4,10 @@ import Vive.C.Service.Body.Scheduling.Tasks
 /-!
 # Deduplicating reachable states
 
-PC labels and fork structure route each task to a bucket. Equality
-tests compare the entire state including the heap, row metadata, TLS
-and continuations before the search coalesces two entries.
+Tasks at the same label can have different frame addresses when
+sibling workers start in a different order. Hash both the address
+and label along the fork tree. Equality still compares full states,
+including the heap, row metadata, thread locals and continuations.
 -/
 namespace Vive.C.Service.Body.Scheduling
 
@@ -23,7 +24,7 @@ local instance sameThread : DecidableEq Thread := sharedEq
 deriving instance DecidableEq for Task
 
 private def labels : Task → UInt64
-  | .active t _ | .part t _ | .blocked t _ _ => mixHash (hash t.frame.fn.symbol) (hash t.frame.next)
+  | .active t _ | .part t _ | .blocked t _ _ => mixHash (hash t.frame.base) (hash t.frame.next)
   | .done code _ | .exit code => hash code
   | .queued => 0
   | .joined _ l r => mixHash (labels l) (labels r)
