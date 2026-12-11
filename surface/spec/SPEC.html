@@ -486,9 +486,11 @@ names of public procedures in a typed module. A local declaration takes
 precedence, including a private one. Two paths to the same module count once.
 If two modules expose <code>value</code>, a short call is ambiguous in either import
 order. Write <code>import alpha as a</code> and call <code>a.value(x)?</code> to select one.
-A qualifier belongs to the file that declares it. A direct path
-can supply a short type name if it resolves to one identity. An exact
-type name declared locally or in a directly imported plain file takes
+A qualifier belongs to the file that declares it. If <code>a.value</code> is
+unexpected, check that this file declares the import and that <code>alpha</code>
+exports <code>value</code>. A direct path can supply a short type name if it
+resolves to one identity. An exact type name declared locally or in
+a directly imported plain file takes
 precedence. If two typed modules offer <code>Cell</code>, write <code>a.Cell</code> or
 select that type locally with <code>private type Cell = a.Cell</code>.
 <a href="../../core/tests/integration/typed_modules/check.py">Typed import examples</a> · <a href="../../proofs/lean/ViveProofs/CoreSyntax/Frame/Linked/Names.lean">Local target proof</a></p>
