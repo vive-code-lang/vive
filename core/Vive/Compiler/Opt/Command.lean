@@ -134,6 +134,8 @@ def run (args : List String) : IO UInt32 := do
       if let some (out,snapshot) := capture then
         if failure.isSome then writeSnapshot (snapshot.withProbe r.toProbeInput failure) out
         result := result.setObjVal! "savedCase" (toJson out.toString)
+      if r.stage == "guards" then
+        result := result.setObjVal! "solver" (← IO.ofExcept (entry.guardDecisions r))
       if let some out := r.output then IO.FS.writeFile out (result.pretty ++ "\n") else IO.println result.pretty
       return (if failure.isNone then 0 else 1 : UInt32)
     else do
