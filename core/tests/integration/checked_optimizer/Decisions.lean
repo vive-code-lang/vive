@@ -47,6 +47,26 @@ private def projections (path : System.FilePath) : IO Unit := do
   let .ok _ := Vive.Compiler.Optimization.inspectGraph graph compiled.graph name
     | throw (IO.userError "unproved field equality after replacing the comparison temporary")
 
+open Vive.Compiler.Optimization in
+private def arrayTaps (path : System.FilePath) : IO Unit := do
+  let name := "paired_taps"
+  let graph ← IO.ofExcept (lowerKeys (← Vive.Compiler.load path) name)
+  let target ← IO.ofExcept (beforeLayout graph name)
+  let p ← IO.ofExcept (graph.procedure name)
+  let q ← IO.ofExcept (target.graph.procedure name)
+  let inspect := fun (proc : CheckedProc) =>
+    inspectGraph graph {target.graph with procs := [proc]} name (picks := selectedChoices target)
+  let .ok _ := inspect q | throw (IO.userError "unproved scalar taps across the loop")
+  -- Swap the scale cells. Both destinations are still initialized before the loop.
+  let writes := p.code.toList.zipIdx.filterMap fun (i,pc) =>
+    match i,q.code[pc]! with
+    | .step (.exchange ..) ..,.step (.scalar d (.copy src)) y n => some (pc,d,src,y,n)
+    | _,_ => none
+  let (first,x,a,y,n) :: (second,z,b,v,w) :: _ := writes
+    | throw (IO.userError "missing scalar replacements for the scale array")
+  let bad := (q.code.set! first (.step (.scalar z (.copy a)) y n)).set! second (.step (.scalar x (.copy b)) v w)
+  if let .ok _ := inspect (q.withCode bad) then throw (IO.userError "accepted swapped array cells")
+
 private def importCalls (graph : Checked) (name : String) : Checked :=
   let sources := Optimizer.ImportBody.Sources.build graph (Std.HashMap.ofList <| graph.procs.map fun q => (q.decl.name,q))
   let procs := graph.procs.map fun q => if q.decl.name == name then (Optimizer.ImportBody.atCalls sources q).1 else q
@@ -80,6 +100,7 @@ private def predicates (source : Checked) : IO Unit := do
 def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected a Core fixture")
   projections ((System.FilePath.mk path).withFileName "snapshots.vive")
+  arrayTaps ((System.FilePath.mk path).withFileName "../typed_lanes/maps.vive")
   let source ← Vive.Compiler.load path
   predicates source
   for name in ["reloaded_copy", "stored_zero", "retained_refusal"] do

@@ -809,6 +809,14 @@ Reference value. See [`adjacent` and `delegated`](../tests/integration/checked_o
 Removing a borrow requires a readable path in the source frame, and
 ending a reference releases no owner.
 
+For private inline arrays, the [serial graph reader](../Vive/Compiler/Optimization/ScalarArray.lean)
+can check that a scalar slot holds the value of a particular array cell.
+It follows literal-index exchanges, loans and projections, keeping an
+equality at a join only if it holds on every incoming path. It also
+checks that omitted fills and writes leave fault cleanup unchanged.
+Try `./dev coverage core/tests/integration/typed_lanes/maps.vive paired_taps`.
+This check covers ordinary steps within a worker.
+
 The [call check](../Vive/Compiler/Optimization/Dispatch.lean) compares the
 values of window bounds before either graph moves its arguments. A proposed
 return bit must hold at every reached return site before it can rule

@@ -103,20 +103,21 @@ theorem Reached.performed (prior : Reached p a b pc) (site : b.code[pc]? = some 
         cases op <;> first | rfl | contradiction
       exact .step prior usual (runOp_successor raw)
 
-inductive Rule (exit : Bool → Bool) (graph : Checked) (proc : CheckedProc) (workers : List Worker) (mask : Hidden) (positions : Positions) (views : Sites) (pc : Nat) : Instr → Instr → Prop where
-  | local_ (step : Local mask positions (views pc) i j) : Rule exit graph proc workers mask positions views pc i j
+inductive Rule (exit : Bool → Bool) (graph : Checked) (proc : CheckedProc) (workers : List Worker)
+    (positions : Positions) (views : Sites) (pc : Nat) : Relation → Instr → Instr → Prop where
+  | local_ (step : Action (rel pc) rel (views pc) i j) : Rule exit graph proc workers positions views pc rel i j
   | expanded (plan : Expansion graph proc (views pc) i)
       (safe : Omission.Safe plan.omitted (views pc) (positions plan.yes) ∧
               Omission.Safe plan.omitted (views pc) (positions plan.no))
       (reads : Composition.Ready (views pc).records (views pc).shape.get plan.action)
-      (step : Local mask positions (views pc) (.step plan.action plan.yes plan.no) j) :
-      Rule exit graph proc workers mask positions views pc i j
-  | converged (path : Convergence.Fork proc views mask (positions dst) pc x z y n dst) :
-      Rule exit graph proc workers mask positions views pc (.step (.cmp fn x z) y n) (.jump dst)
-  | ret (ok) (accept : exit ok) : Rule exit graph proc workers mask positions views pc (.ret ok) (.ret ok)
-  | fault : Rule exit graph proc workers mask positions views pc .fault .fault
-  | call (w : Worker) (src dst : Arm) (transfer : Invocation graph workers mask positions (views pc) w src dst ts xs) :
-      Rule exit graph proc workers mask positions views pc (src.ins w.source ts xs) (dst.ins w.name ts xs)
+      (step : Local (positions pc) positions (views pc) (.step plan.action plan.yes plan.no) j) :
+      Rule exit graph proc workers positions views pc (visible positions) i j
+  | converged (path : Convergence.Fork proc views (positions pc) (positions dst) pc x z y n dst) :
+      Rule exit graph proc workers positions views pc (visible positions) (.step (.cmp fn x z) y n) (.jump dst)
+  | ret (ok) (accept : exit ok) : Rule exit graph proc workers positions views pc rel (.ret ok) (.ret ok)
+  | fault : Rule exit graph proc workers positions views pc rel .fault .fault
+  | call (w : Worker) (src dst : Arm) (transfer : Invocation graph workers (positions pc) positions (views pc) w src dst ts xs) :
+      Rule exit graph proc workers positions views pc (visible positions) (src.ins w.source ts xs) (dst.ins w.name ts xs)
 
 def publishes (hints : ExitHints) (proc : CheckedProc) (m : Hidden) (ok : Bool) :=
   accepts hints proc ok && m.all (proc.decl.args.length ≤ ·)
@@ -125,16 +126,19 @@ def Possible (source : Scope) (p : Checked) (a : CheckedProc) (seed : Homes.Fact
   Flow.mayVisit (WordFlow.infer (preserved p source.mode) a seed) pc = true
 
 abbrev Valid (source : Scope) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (positions : Positions)
-    (a b : CheckedProc) (pc : Nat) :=
+    (rel : Relation) (a b : CheckedProc) (pc : Nat) :=
   Possible source p a seed pc →
     ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧
-      Rule (publishes (Optimizer.silentReturns p) a (positions pc)) p a workers (positions pc) positions (sites source p a seed) pc i j
+      Rule (publishes (Optimizer.silentReturns p) a (positions pc)) p a workers positions (sites source p a seed) pc rel i j
 
 structure Body (source : Scope) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (a b : CheckedProc) where
   positions : Positions
+  relation : Relation
+  entry : ∀ s, relation 0 s s
+  agrees : ∀ {pc s t}, relation pc s t → Agree (positions pc) s t
   layout : Link.SameFrame a.decl b.decl
   leaf : a.decl.nativeLeaf = b.decl.nativeLeaf
-  sites : a.decl.nativeLeaf = none → ∀ pc, Reached p a b pc → Valid source p workers seed positions a b pc
+  sites : a.decl.nativeLeaf = none → ∀ pc, Reached p a b pc → Valid source p workers seed positions relation a b pc
 
 def Covered (source : Scope) (p q : Checked) (workers : List Worker) (w : Worker) : Prop :=
   ∃ a b, p.findProc? w.source = some a ∧ q.findProc? w.name = some b ∧ Nonempty (Body source p workers w.seed a b)
