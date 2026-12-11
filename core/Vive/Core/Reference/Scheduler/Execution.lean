@@ -40,20 +40,11 @@ def privateBanks (world : World) (args : Array System.Row) (n : Nat) :=
   (args ++ ((List.range n).map (fun i => System.Row.empty (world.nextBank+i))).toArray,
    {world with nextBank := world.nextBank+n})
 
-private def gather (banks : Array System.Row) (actuals : List Nat) :=
-  (actuals.map fun i => banks[i]!).toArray
-
-private def restore (banks : Array System.Row) (actuals : List Nat) (returned : Array System.Row) :=
-  actuals.zipIdx.foldl (fun (bs : Array System.Row) (i,j) => bs.set! i returned[j]!) banks
-
-theorem gather_size (banks : Array System.Row) (xs : List Nat) : (gather banks xs).size = xs.length := by
-  simp [gather]
+theorem gather_size (banks : Array System.Row) (xs : List Nat) :
+    (gatherArgs banks xs).size = xs.length := gatherArgs_size banks xs
 
 theorem restore_size (banks returned : Array System.Row) (xs : List Nat) :
-    (restore banks xs returned).size = banks.size :=
-  xs.zipIdx.foldlRecOn (motive := fun bs : Array System.Row => bs.size = banks.size) _ rfl fun _ h pair _ => by
-    cases pair
-    simpa [Array.set!_eq_setIfInBounds] using h
+    (restoreArgs banks xs returned).size = banks.size := restoreArgs_size banks xs returned
 
 def physical (slots : Slots) (banks : Array System.Row) : System.State :=
   banks.toList.zipIdx.map fun (bank,i) =>
@@ -158,7 +149,7 @@ def runProtocol (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (world 
       if !windows.isEmpty && stack.length == a.stack.length then return (.active next,world)
       let cut := Core.Capabilities.callCut f.proc f.pc frame.proc.decl
       let (passed,kept) ← partition cut a.held
-      let (childBanks,nextWorld) := privateBanks world (gather banks actuals) frame.proc.decl.locals.length
+      let (childBanks,nextWorld) := privateBanks world (gatherArgs banks actuals) frame.proc.decl.locals.length
       let saved := {cut, held := kept, banks, actuals, tail := f.proc.decl.body[f.pc]!.tailCall : Saved}
       return (.active {next with held := passed, banks := childBanks, saved := saved :: a.saved},nextWorld)
     | .ret _ =>
@@ -166,7 +157,7 @@ def runProtocol (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (world 
       let held ← rejoin caller.cut a.held caller.held
       let held := if caller.tail then ((held.1.1,{a.held.1.2 with owned := held.1.2.owned}),held.2) else held
       return (.active {next with held, saved
-                                 banks := restore caller.banks caller.actuals banks},world)
+                                 banks := restoreArgs caller.banks caller.actuals banks},world)
     | _ => return (.active next,world)
 
 def active (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy : Core.RunPolicy) (a : Activation) (world : World) :
@@ -184,15 +175,15 @@ def active (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (polic
     let site ← Core.Parallel.site f.proc f.pc
     let child := fun (arm : Core.Parallel.Arm) => do
       let q ← Core.Reference.Machine.findProc graph arm.name
-      let args := (arm.slots.map fun i => f.slots[i]!).toArray
+      let args := gatherArgs f.slots arm.slots
       pure (Core.Reference.Machine.frame q args)
     let left ← child site.left
     let right ← child site.right
     let cut := Core.Capabilities.forkCut f.proc site left.proc.decl right.proc.decl
     let (l,r) ← partition cut a.held
     let slots := Core.Reference.moveArgs f.slots (site.left.slots ++ site.right.slots)
-    let (lb,world) := privateBanks world (gather a.banks site.left.slots) left.proc.decl.locals.length
-    let (rb,world) := privateBanks world (gather a.banks site.right.slots) right.proc.decl.locals.length
+    let (lb,world) := privateBanks world (gatherArgs a.banks site.left.slots) left.proc.decl.locals.length
+    let (rb,world) := privateBanks world (gatherArgs a.banks site.right.slots) right.proc.decl.locals.length
     return (.joining {a with frame := {f with slots}} site cut
       (.active {frame := left, held := l, banks := lb}) (.active {frame := right, held := r, banks := rb}),world)
   | _ => advanceFrame graph cfg policy a world
@@ -209,7 +200,7 @@ def visit {σ : Type} (advance : Activation → σ → Frontend.Result (Task × 
       return (.returned (.fault msg) held banks,world)
     | .returned (.returned l xs) lc lb, .returned (.returned r ys) rc rb =>
       let slots := Core.Reference.restoreArgs (Core.Reference.restoreArgs a.frame.slots site.left.slots xs) site.right.slots ys
-      let banks := restore (restore a.banks site.left.slots lb) site.right.slots rb
+      let banks := restoreArgs (restoreArgs a.banks site.left.slots lb) site.right.slots rb
       return (.active {a with frame := {a.frame with pc := site.continuation l r, slots}, held := ← rejoin cut lc rc, banks},world)
     | _, _ =>
       let takeLeft := match left,right with

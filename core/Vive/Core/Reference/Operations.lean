@@ -24,13 +24,23 @@ theorem ByteView.window_within {parent child : ByteView} {start count : Nat}
 def moveArgs (slots : Slots) (args : List Nat) : Slots :=
   args.foldl (fun s i => s.set! i none) slots
 
-def restoreArgs (saved : Slots) (args : List Nat) (returned : Slots) : Slots :=
-  args.zipIdx.foldl (fun (s : Slots) (i,j) => s.set! i returned[j]!) saved
+/-- The reference scheduler transfers physical values and their associated
+    bank histories using the same ordered list of actual arguments. -/
+def gatherArgs [Inhabited α] (slots : Array α) (args : List Nat) : Array α :=
+  (args.map (fun i => slots[i]!)).toArray
 
-private def restoreArgsDirect : Slots → List Nat → Slots → Slots := CallSlots.restore
+@[csimp] private theorem gatherArgs_eq_direct : @gatherArgs = @CallSlots.gather := by
+  funext α inst slots args
+  exact CallSlots.gather_eq slots args
 
-@[csimp] private theorem restoreArgs_eq_direct : restoreArgs = restoreArgsDirect := by
-  funext saved args returned
+@[simp] theorem gatherArgs_size [Inhabited α] (slots : Array α) (args : List Nat) :
+    (gatherArgs slots args).size = args.length := by simp [gatherArgs]
+
+def restoreArgs [Inhabited α] (saved : Array α) (args : List Nat) (returned : Array α) : Array α :=
+  args.zipIdx.foldl (fun (s : Array α) (i,j) => s.set! i returned[j]!) saved
+
+@[csimp] private theorem restoreArgs_eq_direct : @restoreArgs = @CallSlots.restore := by
+  funext α inst saved args returned
   exact CallSlots.restore_eq saved args returned
 
 end Reference
@@ -46,15 +56,6 @@ private def prepareWindows (slots : Slots) (args : List Nat) :
     let count := (← readArg slots w.count).toNat
     let some child := parent.window start count | return none
     prepareWindows slots args ws (values.set! w.position (some (.byteView child))) ((w.position,parent)::parents)
-
-private def gatherArgs (slots : Slots) (args : List Nat) : Slots :=
-  (args.map (fun i => slots[i]!)).toArray
-
-private def gatherArgsDirect : Slots → List Nat → Slots := CallSlots.gather
-
-@[csimp] private theorem gatherArgs_eq_direct : gatherArgs = gatherArgsDirect := by
-  funext slots args
-  exact CallSlots.gather_eq slots args
 
 /-- Evaluate windows against the untouched caller and retain every parent
     descriptor for restoration on either ordinary callee return. -/
@@ -492,9 +493,9 @@ theorem Reference.moveArgs_size (s : Slots) (args : List Nat) : (moveArgs s args
   args.foldlRecOn (motive := fun t : Slots => t.size = s.size) _ rfl fun _ size _ _ => by
     simpa [Array.set!_eq_setIfInBounds] using size
 
-theorem Reference.restoreArgs_size (s : Slots) (args : List Nat) (returned : Slots) :
+theorem Reference.restoreArgs_size [Inhabited α] (s : Array α) (args : List Nat) (returned : Array α) :
     (restoreArgs s args returned).size = s.size :=
-  args.zipIdx.foldlRecOn (motive := fun t : Slots => t.size = s.size) _ rfl fun _ size pair _ => by
+  args.zipIdx.foldlRecOn (motive := fun t : Array α => t.size = s.size) _ rfl fun _ size pair _ => by
     cases pair
     simpa [Array.set!_eq_setIfInBounds] using size
 
