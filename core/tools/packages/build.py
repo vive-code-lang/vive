@@ -74,9 +74,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     if args.action == "calls":
         return images.call_graph(packages, entry), None
     if args.action == "contract":
-        header = images.header(root)
-        query = dict(image=header, logical=header.get("logical", {}), entry=args.entry)
-        return session.query("contract", query), None
+        return session.query("contract", images.contract_query(root, args.entry)), None
     stats["check_seconds"] = time.perf_counter() - args.started
     if args.action == "signature":
         header = images.header(root)

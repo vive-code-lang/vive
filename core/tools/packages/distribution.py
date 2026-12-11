@@ -8,6 +8,8 @@ from pathlib import Path
 from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 import zlib
 
+from .images import UNIT_FIELDS
+
 
 @dataclass(frozen=True, slots=True)
 class ArchivedWorker:
@@ -56,7 +58,7 @@ def read(path):
 def assemble(project, objects, requested, *, summaries, target, sources, data, source_members):
     pkg = project.packages[-1]
     images = [project.images.header(p) for p in project.packages]
-    unit = {field: [] for field in ("headers", "slices", "records", "members", "methods", "residents")}
+    unit = {field: [] for field in UNIT_FIELDS}
     for image in images:
         for field in unit:
             if field != "members":

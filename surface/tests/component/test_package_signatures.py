@@ -44,11 +44,14 @@ class PackageSignatures(PackageCase):
             physical, _ = rows
             self.assertEqual(physical['declaration']['file'], 'packets@1/client.vive')
             self.assertEqual(physical['frame']['err'], ['input:bytes', 'index:word'])
+            valid = self.invoke(folder, 'contract', source, '--entry', 'packet.valid')
             archive = folder / 'packet.vpkg'
             self.invoke(folder, 'pack', source, '-o', archive)
             shutil.rmtree(source)
             report = self.invoke(folder, 'signature', archive, '--entry', 'packet.accept')
             self.assertEqual(report['signatures'], [physical])
+            self.assertEqual(self.invoke(folder, 'contract', archive, '--entry', 'packet.valid'),
+                             valid)
             missing = self.invoke(folder, 'run', archive, '--entry', 'packet.valid',
                                   '--inputs', 'hex:01', '0', expected=1)
             self.assertIn("--body 'packet.valid'", missing)

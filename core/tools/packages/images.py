@@ -4,6 +4,13 @@ from threading import Lock
 
 from .manifest import encode
 
+# Compiler.Package.Unit. Module interfaces and templates travel alongside it.
+UNIT_FIELDS = ("headers", "slices", "records", "members", "methods", "residents")
+
+
+def physical_unit(header):
+    return {field: value for field, value in header.items() if field in UNIT_FIELDS}
+
 
 def code_rows(body):
     """Yield names, ordinals and typed values from a checked codes declaration."""
@@ -175,12 +182,9 @@ class Images:
 
     def write_unit(self, path, pkg, *, names=None, required=None, shared_files=None):
         """Stream cached bodies in their original JSON encoding to Core."""
-        header = dict(self.header(pkg))
+        header = physical_unit(self.header(pkg))
         rows = list(self.members(pkg, names, required))
         del header["members"]
-        if required is not None or names is not None:
-            for key in ("logical", "clientSignatures", "entryRanges", "entryNames", "dataReads"):
-                header.pop(key, None)
         if shared_files is not None:
             header["headers"] = [h for h in header["headers"] if (h.get("file") or "") in shared_files]
             if not rows and not any(header.values()):
@@ -206,6 +210,16 @@ class Images:
                 self.write_unit(path, pkg, required=required)
                 paths[full] = str(path)
             return paths[full]
+
+    def contract_query(self, pkg, entry):
+        header = self.header(pkg)
+        image = physical_unit(header)
+        # Source members have passed admission. Let Core decode every archive
+        # member so it can diagnose missing metadata before selecting a name.
+        if entry is not None and not pkg.binary:
+            image["members"] = [m for m in image["members"]
+                                if entry in (m["signature"]["name"], m["signature"]["sourceName"])]
+        return dict(image=image, logical=header.get("logical", {}), entry=entry)
 
     def call_index(self, packages):
         return CallIndex(self.header(pkg) for pkg in packages)
