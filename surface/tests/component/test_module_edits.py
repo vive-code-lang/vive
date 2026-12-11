@@ -88,6 +88,16 @@ class ModuleEdits(unittest.TestCase):
         draft = typed_draft.preview(self.path, 'window_reverse', 9, 3, expected=inspected['revision'])
         self.assertEqual(draft['focus']['original'], 'b.reverse(input[first..last])')
 
+    def test_draft_splices_a_conditional_expression_body(self):
+        self.path.write_text('module main;\npub pick(x:Word) -> Word => if x > 0 then x else 1 /* tail */;')
+        location = (self.path, 'pick', 2, 26)
+        draft = typed_draft.preview(*location)
+        self.assertEqual(draft['focus']['original'], 'if x > 0 then x else 1')
+        candidate = typed_draft.splice(*location, 'x + 2', expected=draft['revision'])
+        self.assertEqual(candidate['body'], '=> x + 2 /* tail */;')
+        edit.apply(self.path, 'pick', draft['revision'], candidate['body'])
+        self.assertEqual(typed_draft.preview(*location)['focus']['original'], 'x + 2')
+
     def test_context_expansion_reads_the_actual_dependency_body(self):
         case = CASES['context-expansion-uses-actual-dependency-file']
         result = context.inspect(self.path, case['entry'], dependencies=True)

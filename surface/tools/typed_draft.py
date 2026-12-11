@@ -17,9 +17,10 @@ def _payload_range(source, tokens, line, column, body_start, body_end):
     # The caller already chose a checked return. Lex only that captured source;
     # comments or a later identical spelling cannot change the token identity.
     index = next((i for i, token in enumerate(tokens)
-                  if (token['line'], token['column'], token['text']) == (line, column, 'return')), None)
+                  if (token['line'], token['column']) == (line, column)
+                  and token['text'] in ('return', '=>')), None)
     if index is None:
-        raise edit.EditError('E_DRAFT_FOCUS', 'select an authored return keyword')
+        raise edit.EditError('E_DRAFT_FOCUS', 'select an authored return or expression-body arrow')
     stack = []
     openings = {'(': ')', '[': ']'}
     for finish in range(index + 1, len(tokens)):
@@ -68,9 +69,12 @@ def _draft(graph, span, entry, line, column, *, captured, expected, payload):
         raise edit.EditError('E_STALE', 'source or provider changed; inspect again')
 
     index = graph.authoring_request('authoring-sites', entry, captured, sourceName=root.path.name)
+    head = root.functions[entry].body_span[0]
+    # A conditional expression lowers to a branch at the authored arrow.
+    inline = (head.text, head.line, head.column) == ('=>', line, column)
     selected = [row for row in index['statements']
                 if row['function']['file'] == root.path.name and row['function']['name'] == entry
-                and row['kind'] == 'return'
+                and (inline or row['kind'] == 'return')
                 and row['head_span'][:2] == [line, column]]
     if len(selected) != 1:
         raise edit.EditError('E_DRAFT_FOCUS', 'select an exact checked return in the requested root function')
@@ -118,7 +122,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', required=True)
-    parser.add_argument('--line', type=int, required=True, help='one-based return keyword line')
+    parser.add_argument('--line', type=int, required=True, help='one-based line of return or the expression-body arrow')
     parser.add_argument('--column', type=int, required=True, help='one-based Unicode character column')
     parser.add_argument('--expect', help='optional exact revision from the ordinary inspection route')
     parser.add_argument('--payload', help='compose an unchecked body at the selected site; requires --expect')
