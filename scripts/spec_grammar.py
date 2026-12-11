@@ -13,8 +13,24 @@ C_BASE_EXCLUDED = {
     'struct', 'switch', 'typedef', 'union', 'volatile', 'while', '_Alignas', '_Alignof',
     '_Atomic', '_Bool', '_Complex', '_Generic', '_Imaginary', '_Noreturn', '_Static_assert', '_Thread_local',
 }
-META = re.compile(r'\s+|\(\*[\s\S]*?\*\)|"(?:[^"\\]|\\.)*"|[A-Za-z_][A-Za-z_0-9-]*|[=;,|{}\[\]()]')
-SOURCE = re.compile(r'\s+|#[^\n]*|`(?:[^`\\\n]|\\[^\n])*`|@|//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*"|(?:[0-9](?:_?[0-9])*\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?|[0-9](?:_?[0-9])*[eE][+-]?[0-9](?:_?[0-9])*)|0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.|[{}()\[\];:,.+*/%!=<>?&^|\-]')
+IDENT = re.compile(r'[A-Za-z_][A-Za-z_0-9]*')
+GROUP = re.compile(r'[A-Za-z_][A-Za-z_0-9-]*')
+DIGITS = r'[0-9](?:_?[0-9])*'
+EXPONENT = rf'[eE][+-]?{DIGITS}'
+META = re.compile(
+    r'(?P<skip>\s+|\(\*[\s\S]*?\*\))'
+    rf'|"(?:[^"\\]|\\.)*"|{GROUP.pattern}'
+    r'|[=;,|{}\[\]()]'
+)
+SOURCE = re.compile(
+    r'(?P<skip>\s+|#[^\n]*|//[^\n]*|/\*[\s\S]*?\*/)'
+    r'|(?P<quoted>"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*")'
+    rf'|(?P<FLOAT>{DIGITS}(?:\.{DIGITS}(?:{EXPONENT})?|{EXPONENT}))'
+    rf'|(?P<INT>0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|{DIGITS})'
+    rf'|(?P<IDENT>{IDENT.pattern})'
+    r'|(?P<literal>`(?:[^`\\\n]|\\[^\n])*`|@|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.'
+    r'|[{}()\[\];:,.+*/%!=<>?&^|\-])'
+)
 
 
 class SourceError(ValueError):
@@ -65,7 +81,7 @@ def pieces(pattern, text):
         match = pattern.match(text, at)
         if not match:
             raise SourceError(at, f'unrecognized token at offset {at}: {text[at:at+24]!r}')
-        yield at, match.group()
+        yield at, match.lastgroup, match.group()
         at = match.end()
 
 
@@ -132,11 +148,11 @@ def terminals(words, position):
         matches['STRING'] = matches['BYTE-STRING'] = end
     if kind not in ('NEWLINE', 'INDENT', 'DEDENT') and value not in (';', '(', ')', '[', ']', '{', '}'):
         matches['FRAGMENT-TOKEN'] = end
-    if re.fullmatch(r'[A-Za-z_][A-Za-z_0-9-]*', value) and value != 'derive':
+    if GROUP.fullmatch(value) and value != 'derive':
         matches['GROUP-TAIL'] = end
         if value not in GROUP_PREFIXES:
             matches['GROUP-NAME'] = end
-    if re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', value):
+    if IDENT.fullmatch(value):
         matches['CORE-NAME'] = end
         if value not in C_BASE_EXCLUDED:
             matches['C-BASE'] = end
@@ -149,8 +165,7 @@ class Productions:
     """Read EBNF with one token of lookahead and expand its groups."""
 
     def __init__(self, text):
-        self.tokens = ((at, word) for at, word in pieces(META, text)
-                       if not word.isspace() and not word.startswith('(*'))
+        self.tokens = ((at, word) for at, kind, word in pieces(META, text) if kind != 'skip')
         self.end = (len(text), None)
         self.offset, self.word = next(self.tokens, self.end)
         self.rules = {}
@@ -161,7 +176,7 @@ class Productions:
         while self.word is not None:
             at = self.offset
             name = self.take()
-            if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9-]*', name) or name in self.rules:
+            if not GROUP.fullmatch(name) or name in self.rules:
                 raise SourceError(at, f'invalid or duplicate grammar production: {name}')
             self.take('=')
             self.rules[name] = self.expression()
@@ -216,7 +231,7 @@ class Productions:
                 alternatives = [rhs + (name,) for rhs in alternatives] + [()]
             self.rules[name] = alternatives
             return name
-        if not re.fullmatch(r'[A-Za-z_][A-Za-z_0-9-]*', token):
+        if not GROUP.fullmatch(token):
             raise SourceError(at, f'invalid EBNF factor: {token}')
         self.references.setdefault(token, at)
         return token
@@ -241,8 +256,8 @@ class Grammar:
 
     def located(self, source):
         first = 0
-        for pos, word in pieces(SOURCE, source):
-            if word.isspace() or word.startswith(('#', '//', '/*')):
+        for pos, kind, word in pieces(SOURCE, source):
+            if kind == 'skip':
                 newline = word.rfind('\n')
                 if newline >= 0:
                     first = pos + newline + 1
@@ -254,15 +269,9 @@ class Grammar:
                 yield Token(first, pos, 'literal', '>')
                 yield Token(first, pos + 1, 'shift-tail', '>')
                 continue
-            if word.startswith('"'):
+            if kind == 'quoted':
                 kind = string_kind(word, pos)
-            elif re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', word) and word not in self.keywords:
-                kind = 'IDENT'
-            elif re.fullmatch(r'0x[0-9A-Fa-f_]+|[0-9][0-9_]*', word):
-                kind = 'INT'
-            elif word[0].isdigit():
-                kind = 'FLOAT'
-            else:
+            elif kind == 'IDENT' and word in self.keywords:
                 kind = 'literal'
             yield Token(first, pos, kind, word)
 
