@@ -463,6 +463,11 @@ logical procedure header. `sourceFramed` checks the source and destination
 windows and the single word result at the call. `sourceProgram.workers.core`
 lists `byte_copy_bulk` because the map loop is a Core definition.
 
+In [`loan_items`](../tests/integration/objects/storage.vive),
+`buffer.repeat items 3 seed ?` passes the count through a temporary slot.
+`sourceFramed` checks that this slot still holds 3 at the call. On success,
+`items` holds three copies of `seed`.
+
 When a call takes a range of an owned array or buffer, `sourceFramed` follows
 the full element loan and the view passed to the callee. In the slot pool,
 `order_rows(edit rows[1..], first second)?` lends all of `rows` and opens
