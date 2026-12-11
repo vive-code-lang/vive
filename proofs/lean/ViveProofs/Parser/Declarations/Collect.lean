@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Declarations
+import Vive.Surface.Syntax.Lists
 import ViveProofs.Parser.Syntax
 
 /-! A module reader visits declarations in order. Each step can publish

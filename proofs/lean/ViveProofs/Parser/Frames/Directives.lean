@@ -8,7 +8,7 @@ import ViveProofs.Parser.Declarations.Collect
     an assembly line preserves its decoded text following the bar. -/
 namespace ViveProofs.Parser.Frames.Directives
 open Vive.Surface (Cursor Token)
-open Vive.Surface.Frame hiding Declaration
+open Vive.Surface.Frame
 open Vive.Source (Line Declaration)
 open Operands (Operand Words operand_iff arguments_segment_iff)
 open Declarations (Series manyWhile_iff)
