@@ -13,18 +13,18 @@ CC=clang python3 bench/vector-shifts/check_loops.py --sanitize
 CC=clang python3 bench/vector-shifts/aggregate.py --sanitize
 ```
 
-The 710 schedules cover empty, full and spare-capacity vectors, front, middle and end positions, out-of-range words, refused allocation, and retry. A test allocator forces every successful resize to relocate. The oracle checks the original allocation of each returned or drained two-word resource, release order and exactly-once settlement. The reference interpreter executes 68 of the same cases. Five scalar cases use equal index and payload values in distinct call slots, and five invalid programs exercise the checker.
+The 710 schedules cover empty, full and spare-capacity vectors, front, middle and end positions, out-of-range words, refused allocation, and retry. A test allocator forces every successful resize to relocate. The oracle checks the original allocation of each returned or drained two-word resource, release order and exactly-once settlement. Reference checks the status and result on every schedule using the same allocation refusals. Five scalar cases use equal index and payload values in distinct call slots, and five invalid programs exercise the checker.
 
 The native planner recognizes the ascending carried exchange in the checked loop.
 For a complete nonempty interval it emits an overlapping move and publishes the
 last resident in the carrier. The [Reference history theorem](../../Vive/Core/Optimize/ExchangeRunsProof.lean)
 identifies all the resulting slots. Individual swaps and exchanges transfer record
-and descriptor fields separately. The 30 nested-aggregate cases verify differing
+and descriptor fields separately. The 30 nested exchanges and five removals in [aggregate.py](aggregate.py) verify differing
 buffer and sparse storage lengths, capacities, resident identities, self-swaps and
-disposal. The 2,226 direct-loop cases compare the final permutation, outcome
-and loop words with an independent oracle. Of these, 77 also run through the
-reference interpreter. They cover empty loops, short ranges, cursor and bound
-aliases, changed strides and entry into a loop body.
+disposal. Native and Reference replay all 2,226 direct-loop cases. They compare
+the final permutation, outcome and loop words with an independent oracle.
+The cases cover empty loops, short ranges, cursor and bound aliases, changed
+strides and entry into a loop body.
 
 The proofs describe the Reference machine. The native tests also check
 physical allocation identities. The measurements below apply to the
@@ -36,7 +36,7 @@ revisions named in their reports.
 
 The matched programs reserve a contiguous vector, fill it with records containing two independently allocated word pairs and a scalar tag, perform up to 64 edits, and fold every word in the final order while draining. Ordered edits remove an element and reinsert it at a second position. Swap edits remove an element by moving the tail into its place and push it back. Each runs at the front or at permuted positions on both vector sizes. The Python oracle computes the expected sequence independently. [Vive workload](workload.vive) · [Rust control](controls.rs) · [C++ control](controls.cpp)
 
-The dual-owner fixture separately checks 480 allocation histories, including refusal at each allocation, partial construction, ordered and swap removal, and the release of both original pointers in each surviving record. Twenty-six cases also run in the reference interpreter.
+The dual-owner fixture separately checks 480 allocation histories, including refusal at each allocation, partial construction, ordered and swap removal, and the release of both original pointers in each surviving record. Reference replays both edit operations across the same 480 histories.
 
 ```sh
 CC=clang python3 bench/vector-shifts/check_wide.py

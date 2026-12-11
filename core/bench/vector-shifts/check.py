@@ -1,17 +1,21 @@
 """Exercise dense insertion, stable/swap removal, aliases and resource custody."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
 BINS=CORE/'.lake/build/bin'
+NATIVE = BINS / 'nativeC'
 SOURCE=HERE/'shift.vive'
-MAX=2**64-1
+MASK=2**64-1
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
 
 
 def expected(n,spare,op,index,deny):
@@ -36,7 +40,7 @@ def expected(n,spare,op,index,deny):
     def settle(id_):
         nonlocal h
         events.append((tokens[id_],16,id_))
-        h=((h*33+id_)*33+(id_^90)) & MAX
+        h=((h*33+id_)*33+(id_^90)) & MASK
 
     def finish(ok):
         for id_ in reversed(items):settle(id_)
@@ -71,7 +75,7 @@ def expected(n,spare,op,index,deny):
 
 def cases():
     for n in (0,1,2,4,5,9):
-        for spare,op,index in product((0,1),range(5),(*range(n+2),MAX)):
+        for spare,op,index in product((0,1),range(5),(*range(n+2),MASK)):
             yield n,spare,op,index,-1
     for spare,op,index,deny in product((0,1),range(5),(0,2,4,5),range(8)):
         yield 4,spare,op,index,deny
@@ -102,32 +106,26 @@ def main(sanitize):
     histories=list(cases())
     with tempfile.TemporaryDirectory() as t:
         tmp=Path(t)
-        (tmp/'unit.c').write_bytes(subprocess.check_output([BINS/'nativeC','export',SOURCE,'shift','vive_shift']))
+        (tmp/'unit.c').write_bytes(subprocess.check_output([NATIVE,'export',SOURCE,'shift','vive_shift']))
         exe=tmp/'trace'
         flags=['-fsanitize=address,undefined','-fno-omit-frame-pointer'] if sanitize else []
         cc=os.environ.get('CC','cc')
         subprocess.run([cc,'-O2','-std=c11',*flags,'-I',CORE/'runtime','-I',tmp,HERE/'audit.c','-o',exe],check=True)
-        inputs=''.join(' '.join(map(str,args))+'\n' for args in histories)
-        rows=subprocess.check_output([exe],input=inputs,text=True).splitlines()
-        assert len(rows)==len(histories)
-        reference=0
-        for i,(args,row) in enumerate(zip(histories,rows)):
-            ok,h,calls,events=expected(*args)
-            fields=row.split()
-            assert list(map(int,fields[:3]))==[ok,h,calls] and [tuple(map(int,e.split(','))) for e in fields[3:]]==events, (args,row,(ok,h,calls,events))
-            if i%29==0 or (args[0:2]==(4,0) and args[3]==2):
-                denied=['--deny-allocation',str(args[-1])] if args[-1]>=0 else []
-                ref=json.loads(subprocess.check_output([BINS/'nativeC','reference',SOURCE,'shift',*map(str,args[:4]),*denied]))
-                assert ref=={'status':'ok' if ok else 'err','result':h if ok else None},(args,ref)
-                reference+=1
+        refs = []
+        rows = native_rows(exe, histories)
+        for args, row in zip(histories, rows, strict=True):
+            want = expected(*args)
+            assert owner_trace(row) == want, (args, row, want)
+            refs.append(Call('shift', args[:4], want[1] if want[0] else None, deny=args[-1]))
+        check_calls(SOURCE, refs, CORE)
         alias=tmp/'alias.c'
-        alias.write_bytes(subprocess.check_output([BINS/'nativeC','export',SOURCE,'index_alias','vive_alias']))
+        alias.write_bytes(subprocess.check_output([NATIVE,'export',SOURCE,'index_alias','vive_alias']))
         with alias.open('a') as f:
             f.write('\n#include <assert.h>\nint main(void) { uint64_t h; for(uint64_t i=0;i<3;++i) { assert(vive_alias(i,&h) && h==i*257+51); } assert(!vive_alias(3,&h) && !vive_alias(UINT64_MAX,&h)); }\n')
         subprocess.run([cc,'-O2',*flags,'-I',CORE/'runtime',alias,'-o',tmp/'alias'],check=True)
         subprocess.run([tmp/'alias'],check=True)
         illegal(tmp)
-    print(f'{len(histories)} original-pointer traces, {reference} reference runs, 5 scalar alias cases and 5 invalid type/loan cases passed')
+    print(f'{len(histories)} original-pointer traces, {len(refs)} reference runs, 5 scalar alias cases and 5 invalid type/loan cases passed')
 
 
 if __name__=='__main__':
