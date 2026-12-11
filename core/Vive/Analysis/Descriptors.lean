@@ -1,11 +1,12 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.System.History
-import Vive.Analysis.Bounds
+import Vive.Analysis.Bounds.Primitive
+import Vive.Analysis.CallEffects
 
 namespace Vive.Analysis.Descriptors
 
-open Language System
+open Language System Model.Optimization
 
-private abbrev Statement := Instr Standard.Op Standard.Cut
 private abbrev Procedure := Proc Standard.Ctx Standard.Op Standard.Cut
 
 /-- Stores can change a backing cell without changing its allocation. Row
@@ -71,24 +72,13 @@ theorem selected_live (selected : s ∈ analyze f) (rep : Rep territory f.entry.
 
 private theorem store_preserves {s : Nat} (step : exec (.store dst idx v) x env = some (ok, y)) :
     descriptor y s = descriptor x s := by
-  simp only [exec, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some] at step
-  obtain ⟨i, _, w, _, r, hr, result⟩ := step
-  split at result
-  · contradiction
-  · cases writing : r.write? i.toNat w with
-    | none =>
-      simp only [writing, Option.some.injEq, Prod.mk.injEq] at result
-      exact result.2 ▸ rfl
-    | some fresh =>
-      simp only [writing, Option.some.injEq, Prod.mk.injEq] at result
-      rw [← result.2]
-      by_cases same : dst = s
-      · subst dst
-        cases value : r.val <;> simp [Row.write?, value] at writing
-        obtain ⟨_, rfl⟩ := writing
-        have bound := (List.getElem?_eq_some_iff.mp hr).1
-        simp [descriptor, List.getElem?_set_self bound, hr, value]
-      · simp [descriptor, List.getElem?_set_ne same]
+  cases Bounds.store_effect step with
+  | refused => rfl
+  | written _ _ _ _ _ _ _ hit owner _ =>
+    by_cases same : dst = s
+    · subst dst
+      simp [descriptor, List.getElem?_set_self (List.getElem?_eq_some_iff.mp hit).choose, hit, owner]
+    · simp [descriptor, List.getElem?_set_ne same]
 
 private theorem stableOp_sound (accepted : stableOp s op = true)
     (step : exec op x env = some (ok, y)) : descriptor y s = descriptor x s := by
@@ -100,11 +90,7 @@ private theorem stableOp_sound (accepted : stableOp s op = true)
   | none =>
     simp only [dst] at accepted
     cases op <;> try cases accepted
-    case test.refl =>
-      simp only [exec, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some,
-        Option.some.injEq, Prod.mk.injEq] at step
-      obtain ⟨_, _, _, _, _, rfl⟩ := step
-      rfl
+    case test.refl => rw [(Bounds.test_effect step).1]
     case store.refl => exact store_preserves step
     case move src dest =>
       have apart : s ≠ src ∧ s ≠ dest := by simpa using accepted

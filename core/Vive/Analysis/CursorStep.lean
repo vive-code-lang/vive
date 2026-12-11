@@ -1,3 +1,5 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Bounds.Graph
 import Vive.Analysis.CursorOrder
 
 namespace Vive.Analysis.Cursor
@@ -58,13 +60,9 @@ private theorem set_value (step : exec (.set d a) x env = some (ok,y)) :
   simpa [value,hu] using put_value hit u
 
 private theorem store_others (step : exec (.store s i a) x env = some (ok,y)) : Others s x y := by
-  simp only [exec, Option.bind_eq_bind, Option.bind_eq_some] at step
-  obtain ⟨_,_,_,_,_,_,step⟩ := step
-  split at step
-  · contradiction
-  · split at step <;> cases step
-    · exact fun j ne => List.getElem?_set_ne ne.symm
-    · exact fun _ _ => rfl
+  cases Bounds.store_effect step with
+  | refused => exact fun _ _ => rfl
+  | written => exact fun _ ne => List.getElem?_set_ne ne.symm
 
 /-- Writing a cell preserves every word and owner length in the order domain. -/
 private theorem store_terms (step : exec (.store s i a) x env = some (true,y)) (t : Term) : t.val y = t.val x := by
@@ -107,10 +105,8 @@ theorem changeOp_sound {op : Op} (step : exec op x env = some (ok,y)) :
         exact ⟨other, by simpa [Vive.Core.IR.Bin.eval, value, Vive.Core.IR.Arg.eval, UInt64.add_comm] using bin_value step⟩
       · exact other
   | test c a b =>
-    simp only [exec, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some,
-      Option.some.injEq, Prod.mk.injEq] at step
-    obtain ⟨u,hu,v,hv,rfl,rfl⟩ := step
-    exact ⟨rfl, by simp [value,hu,hv]⟩
+    obtain ⟨rfl, u, v, hu, hv, outcome⟩ := Bounds.test_effect step
+    exact ⟨rfl, by simpa [value,hu,hv] using outcome⟩
   | load d s i =>
     have other := (Bounds.write_slot_effect (dst := d) rfl step).1
     simp only [changeOp]

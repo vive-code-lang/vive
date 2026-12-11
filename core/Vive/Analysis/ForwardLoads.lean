@@ -1,5 +1,7 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.ForwardLoads.Flow
-import Vive.Analysis.Bounds
+import Vive.Analysis.Bounds.Graph
+import Vive.Analysis.Flow
 
 namespace Vive.Analysis.ForwardLoads
 
@@ -103,34 +105,17 @@ private theorem load_sound (valid : Holds facts x)
 keep their cells, and a refused write leaves the input state unchanged. -/
 private theorem store_sound (valid : Holds facts x)
     (step : exec (.store s i a) x env = some (b,y)) : Holds ((transferOp (.store s i a) b).apply facts) y := by
-  simp only [exec, Option.bind_eq_bind, Option.bind_eq_some] at step
-  obtain ⟨offset, hi, word, hv, row, hit, step⟩ := step
-  cases owner : row.val with
-  | vacant | word _ => simp [owner, Val.kind] at step
-  | owner e cells =>
-    simp only [owner, Val.kind, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte] at step
-    by_cases bound : offset.toNat < cells.size
-    · simp [Row.write?, owner, bound] at step
-      obtain ⟨rfl,rfl⟩ := step
-      apply insert_sound (forget_sound valid fun _ other => List.getElem?_set_ne other.symm)
-      let out := {row with val := Val.owner e (cells.setIfInBounds offset.toNat word)}
-      have found : (x.set s out)[s]? = some out := List.getElem?_set_self (List.getElem?_eq_some_iff.mp hit).choose
-      have stable : ∀ arg : Arg, arg.eval (x.set s out) = arg.eval x := by
-        intro arg
-        cases arg with
-        | lit => rfl
-        | reg j =>
-          by_cases same : s = j
-          · subst j
-            simp [Vive.Core.IR.Arg.eval, getWord?, found, hit, owner, out]
-          · simp [Vive.Core.IR.Arg.eval, getWord?, List.getElem?_set_ne same]
-      intro idx v hidx hval
-      obtain rfl := Option.some.inj (((stable i).trans hi).symm.trans hidx)
-      obtain rfl := Option.some.inj (((stable a).trans hv).symm.trans hval)
-      exact ⟨out, found, rfl, by simp [Row.read?, out, Array.getElem?_setIfInBounds_self, bound]⟩
-    · simp [Row.write?, owner, bound] at step
-      obtain ⟨rfl,rfl⟩ := step
-      exact valid
+  have stable := (Bounds.store_keeps_facts step).2.2
+  cases Bounds.store_effect step with
+  | refused => exact valid
+  | written offset word row e cells hi hv hit owner bound =>
+    apply insert_sound (forget_sound valid fun _ other => List.getElem?_set_ne other.symm)
+    let out := {row with val := Val.owner e (cells.setIfInBounds offset.toNat word)}
+    have found : (x.set s out)[s]? = some out := List.getElem?_set_self (List.getElem?_eq_some_iff.mp hit).choose
+    intro idx v hidx hval
+    obtain rfl := Option.some.inj (((stable i).trans hi).symm.trans hidx)
+    obtain rfl := Option.some.inj (((stable a).trans hv).symm.trans hval)
+    exact ⟨out, found, rfl, by simp [Row.read?, out, Array.getElem?_setIfInBounds_self, bound]⟩
 
 private theorem other_write_sound (classified : Bounds.writeSlot? op = some dst)
     (valid : Holds facts x) (step : exec op x env = some (b,y)) :
@@ -156,17 +141,7 @@ private theorem effect_sound (e : Bounds.Effect) (valid : Holds facts x) (taken 
       | exact load_sound valid step
       | exact store_sound valid step
       | exact other_write_sound rfl valid step
-    case test =>
-      simp only [exec, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some,
-        Option.some.injEq, Prod.mk.injEq] at step
-      obtain ⟨_,_,_,_,_,rfl⟩ := step
-      exact valid
-
-private theorem typed_arg {a : Arg} (rep : Rep territory ctx x) (typed : a.typed ctx = true) :
-    ∃ v, a.eval x = some v := by
-  cases a with
-  | lit v => exact ⟨v, rfl⟩
-  | reg r => exact rep.wordAt (by simpa [Vive.Core.IR.Arg.typed] using typed)
+    case test => exact (Bounds.test_effect step).1 ▸ valid
 
 /-- Every replacement at an original load takes its success edge and writes
 exactly the selected word, on every represented visit including loop backs. -/
