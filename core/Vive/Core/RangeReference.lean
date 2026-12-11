@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Range.Restoration
+import Vive.Core.Reference.Primitive.Frame
 import Vive.Core.WrittenSlots
 
 /-! A known write footprint covers every slot changed by a reference operation. -/
