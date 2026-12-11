@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Projection
 import ViveProofs.Parser.Family.Whole
-import ViveProofs.Parser.Family.Assembly.Request
+import ViveProofs.Parser.Family.Directive.Request
 import ViveProofs.Parser.Family.Block.Capture
 import ViveProofs.CoreSyntax.Delimiter
 
@@ -35,7 +35,7 @@ theorem selected_iff : select codes path row env = .ok f ↔ Selected codes path
 /-- The selected header includes all physical rows of a multiline loop.
     A condition or binding sees the same preceding codebooks as a loop. -/
 inductive Choice (codes : Codes) (path : String) (lines : Array String) (row : ExpandedRow)
-    (env : Substitution.Bindings) (previous : Option Bool) : Option (Nat × FamilyAssembly.Directive) → Prop where
+    (env : Substitution.Bindings) (previous : Option Bool) : Option (Nat × FamilyDirective.Action) → Prop where
   | plain (loop_ : ¬ (keyword? row == some "for"))
       (other : ¬ (keyword? row).any (["let", "if", "else"].contains ·)) :
       Choice codes path lines row env previous none

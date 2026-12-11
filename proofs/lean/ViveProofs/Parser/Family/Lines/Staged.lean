@@ -6,7 +6,8 @@ import ViveProofs.Parser.Family.Fragment.Children
     and static table columns cannot introduce line breaks into its operands. -/
 namespace ViveProofs.Parser.Family.Lines
 open Vive.Surface.Frame (rowTemplate)
-open Vive.Surface.Frame.FamilyAssembly (Directive Pick bound selectionTokens)
+open Vive.Surface.Frame.FamilyAssembly (Pick)
+open Vive.Surface.Frame.FamilyDirective (Action bound selectionTokens)
 open Vive.Surface.Frame.DeclarationFamily (Use)
 
 private theorem bounded (s : Scanned path line n ts) (h : Environment env) (start : Nat) :
@@ -40,13 +41,13 @@ private theorem selector (s : Scanned path line n ts) (h : Environment env) (sta
   · exact Projection.whole (Projection.rejoined (scanned_iff.mpr s))
   · exact bounded s h start
 
-def DirectiveValues : Directive → Prop
+def DirectiveValues : Action → Prop
   | .binding _ v => Single v
   | .rows f _ => ∀ vs ∈ f.rows.toList, Written vs.toList
 
 private theorem conditional (b : Bool) (test : Option Bool) :
-    DirectiveValues (.rows (Vive.Surface.Frame.FamilyAssembly.whenEnabled b) test) := by
-  cases b <;> simp [DirectiveValues,Vive.Surface.Frame.FamilyAssembly.whenEnabled,Written]
+    DirectiveValues (.rows (Vive.Surface.Frame.FamilyDirective.whenEnabled b) test) := by
+  cases b <;> simp [DirectiveValues,Vive.Surface.Frame.FamilyDirective.whenEnabled,Written]
 
 theorem directiveValues (read : Staged.Request path line n env books previous d) (h : Environment env) (available : Projection.Available books) : DirectiveValues d := by
   obtain ⟨_,scan,start⟩ := read

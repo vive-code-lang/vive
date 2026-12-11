@@ -47,7 +47,7 @@ structure Writer where
 /-- Only examine directives at this declaration margin. Use the original
     physical rows for header columns and multiline tables. -/
 def Writer.action (w : Writer) (head : Substring) (body : FamilyBody) (env : Substitution.Bindings)
-    (i : Nat) (previous : Option Bool) : Except String (Option (Nat × FamilyAssembly.Directive)) :=
+    (i : Nat) (previous : Option Bool) : Except String (Option (Nat × FamilyDirective.Action)) :=
   if FamilyDirective.starts head "static" then
     let row : ExpandedRow := ⟨body.rows[i]!,{number:=i+1}⟩
     let origin := fun n => some ({number:=body.first+n} : RowOrigin)

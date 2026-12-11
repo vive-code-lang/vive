@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Assembly
+import Vive.Surface.Frame.Family.Control
 import ViveProofs.Parser.Family.Block.Capture
 import ViveProofs.Parser.Family.Header
 import ViveProofs.Parser.Layout.Static.Binding
@@ -10,7 +10,7 @@ import ViveProofs.Parser.Layout.Static.Binding
     condition use the same checked-word grammar as procedure layout. -/
 namespace ViveProofs.Parser.Family.Staged
 open Vive.Surface
-open Vive.Surface.Frame.FamilyAssembly
+open Vive.Surface.Frame.FamilyDirective
 open Frame.Substitution (Bindings)
 open Frame.DeclarationFamily (BookSource)
 
@@ -40,30 +40,30 @@ theorem selectionScope_iff : selectionScope books env name = .ok scope ↔
   unfold Supply selectionScope
   split <;> simp [Layout.bind_result,pure,Except.pure]
 
-def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyAssembly.Directive) : Prop :=
+def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyDirective.Action) : Prop :=
   let start : Cursor := {path,tokens:=ts,pos:=2}
   match Frame.FamilyDirective.operation ts 0 with
   | "let" =>
     ∃ mark t key digits last,
       Layout.Static.BindingPrefix path ts 0 mark t ∧ Layout.Static.Binding books path (bound env ts t.pos) 0 key digits last ∧
-      Directive.binding key digits = d
+      Action.binding key digits = d
   | "if" =>
     ∃ n, Layout.Static.NamedValue books path ((bound env ts 2).extract 2 (ts.size-1)) ts[0]!.toSite n ∧
-      Directive.rows (whenEnabled (n != 0)) (some (n != 0)) = d
+      Action.rows (whenEnabled (n != 0)) (some (n != 0)) = d
   | "else" =>
-    (token start).text = "<eof>" ∧ ∃ b, previous = some (!b) ∧ Directive.rows (whenEnabled b) none = d
+    (token start).text = "<eof>" ∧ ∃ b, previous = some (!b) ∧ Action.rows (whenEnabled b) none = d
   | "for" =>
     ∃ head t codes f last, Delimited (Head true) "in" start head t ∧ Supply books env (selectionTokens env ts t.pos)[t.pos]!.text codes ∧
       Delimited (Header (some (Frame.Family.Scope.inRows codes env))) "<eof>"
-        {path,tokens:=selectionTokens env ts t.pos} f last ∧ Directive.rows f none = d
+        {path,tokens:=selectionTokens env ts t.pos} f last ∧ Action.rows f none = d
   | _ => False
 
-def Request (path line : String) (n : Nat) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyAssembly.Directive) : Prop :=
+def Request (path line : String) (n : Nat) (env : Bindings) (books : BookSource) (previous : Option Bool) (d : Frame.FamilyDirective.Action) : Prop :=
   ∃ ts, Scanned path line n ts ∧ Starts path (Frame.rowTemplate ts) env books previous d
 
-theorem read_iff {d : Directive} :
-    Frame.FamilyAssembly.read path line n env books previous = .ok d ↔ Request path line n env books previous d := by
-  unfold Frame.FamilyAssembly.read Request
+theorem read_iff {d : Action} :
+    Frame.FamilyDirective.read path line n env books previous = .ok d ↔ Request path line n env books previous d := by
+  unfold Frame.FamilyDirective.read Request
   rw [Layout.bind_result]
   simp only [scanned_iff]
   apply exists_congr

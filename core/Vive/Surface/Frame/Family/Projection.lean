@@ -87,14 +87,14 @@ def keyword? (row : ExpandedRow) : Option String :=
   FamilyDirective.control? row.text.toSubstring.trimLeft
 
 def action (codes : Codes) (path : String) (lines : Array String) (row : ExpandedRow)
-    (env : Substitution.Bindings) (previous : Option Bool) : Except String (Option (Nat × FamilyAssembly.Directive)) := do
+    (env : Substitution.Bindings) (previous : Option Bool) : Except String (Option (Nat × FamilyDirective.Action)) := do
   let key := keyword? row
   if key == some "for" then
     let (ts, stop) ← StaticBlock.header path lines (row.origin.number-1)
     let f ← selectTokens codes path ts env
     return some (stop, .rows f none)
   if FamilyDirective.staged key then
-    let d ← FamilyAssembly.read path row.text row.origin.number env (Thunk.pure (.ok codes)) previous
+    let d ← FamilyDirective.read path row.text row.origin.number env (Thunk.pure (.ok codes)) previous
     return some (row.origin.number, d)
   return none
 
