@@ -127,6 +127,24 @@ theorem sound (ok : all test defs s) (ran : (step defs i b s).run cfg = some t) 
   obtain ⟨_,_,path,hit⟩ := visited seen took
   simpa only [path] using hit
 
+private theorem all_both (a b : α → Bool) (xs : List α) :
+    xs.all (fun x => a x && b x) = (xs.all a && xs.all b) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp only [List.all_cons,ih]; ac_rfl
+
+def selected (node : Node) (test : TurnCheck) :=
+  node.turns.all fun o => test o.lane o.started o.effect
+
+theorem selected_fixed (test) :
+    selected (Node.ofState defs (.fixed b) s) test = visitEach test defs s b := by
+  simp [selected,Node.ofState,Starts.indices,Offer.at,Starts.select,visitEach,Function.comp_def]
+
+theorem selected_both (test) :
+    selected (Node.ofState defs .either s) test = s.1.checkStarts (visitEach test defs s) := by
+  cases open_ : s.1.mayStart <;>
+    simp [selected,Node.ofState,Starts.indices,open_,Task.checkStarts,visitEach,Offer.at,unpack,all_both,Function.comp_def]
+
 end Edges
 
 /-- Prefix invariants and final observations for every selector and
@@ -148,16 +166,19 @@ def both (a b : Monitor) : Monitor where
   before s := a.before s && b.before s
   turn s i started e := a.turn s i started e && b.turn s i started e
 
-private theorem all_both (a b : α → Bool) (xs : List α) :
-    xs.all (fun x => a x && b x) = (xs.all a && xs.all b) := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih => simp only [List.all_cons,ih]; ac_rfl
+/-- Use the same deferred turns as the frontier expansion. -/
+def checks (m : Monitor) (node : Node) :=
+  m.before node.state && Edges.selected node (m.turn node.state)
+
+theorem checks_eq (m : Monitor) (s : State) :
+    m.checks (Node.ofState defs .either s) = (m.goal defs).always s := by
+  rw [checks,Edges.selected_both]
+  rfl
 
 private theorem turns_both (a b : Monitor) :
     visitEach ((a.both b).turn s) defs s started =
       (visitEach (a.turn s) defs s started && visitEach (b.turn s) defs s started) :=
-  all_both _ _ _
+  Edges.all_both _ _ _
 
 theorem always_both (a b : Monitor) :
     ((a.both b).goal defs).always s = ((a.goal defs).always s && (b.goal defs).always s) := by
