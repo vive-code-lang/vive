@@ -190,14 +190,15 @@ names of public procedures in a typed module. A local declaration takes
 precedence, including a private one. Two paths to the same module count once.
 If two modules expose `value`, a short call is ambiguous in either import
 order. Write `import alpha as a` and call `a.value(x)?` to select one.
-A qualifier belongs to the file that declares it. If `a.value` is
+A qualifier is one identifier, even when the imported module name has
+several parts. It belongs to the file that declares it. If `a.value` is
 unexpected, check that this file declares the import and that `alpha`
 exports `value`. A direct path can supply a short type name if it
 resolves to one identity. An exact type name declared locally or in
 a directly imported plain file takes
 precedence. If two typed modules offer `Cell`, write `a.Cell` or
 select that type locally with `private type Cell = a.Cell`.
-[Typed import examples](../tests/integration/typed_modules/check.py) · [Local target proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Linked/Names.lean)
+[Typed import examples](../tests/integration/typed_modules/check.py) · [Local target proof](../../proofs/lean/ViveProofs/CoreSyntax/Frame/Linked/Names.lean) · [Qualifier proof](../../proofs/lean/ViveProofs/CoreSyntax/Import/Targets.lean)
 
 To supply a procedure at composition
 time, put `import proc NAME` in the file that uses it. The selected provider's

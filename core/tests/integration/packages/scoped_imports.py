@@ -1035,6 +1035,8 @@ def physical_import_qualifiers(work):
     body = "fn get(): word = p.value()?\n"
     caller.write_text("import ports.low as p\n" + body)
     assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 7
+    caller.write_text("import ports.low as 99\nfn get(): word = 7\n")
+    invoke(pkg, error="invalid import qualifier '99'")
     (pkg / "disk.vive").write_text("module disk; pub fn value(): word { return 17; }")
     for target in ("low", "disk.vive"):
         caller.write_text(f"import {target} as p\nimport high as p\n" + body)
