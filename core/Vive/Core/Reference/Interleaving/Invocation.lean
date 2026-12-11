@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Running
-import Vive.Core.Reference.Interleaving.Host
+import Vive.Core.Reference.Interleaving.SelectStep
 
 /-! An external call with a resolved provider and prepared arguments
     reaches its driver exactly once. A suspended driver retains the
@@ -106,17 +106,19 @@ end Invocation
 theorem advance_iff :
     Hosted.advance d p cfg policy a (w,h) = .ok (t,v,k) ↔ Hosted.Activity d p cfg policy a w h t v k := by
   constructor
-  · unfold Hosted.advance
-    cases Hosted.observe d p cfg policy a w h with
-    | error => intro impossible; contradiction
-    | ok event =>
-      obtain ⟨⟨_,_,_⟩,act⟩ := event
-      intro same; cases Except.ok.inj same; exact act
+  · exact observed
   · intro event
     cases event with
     | ordinary ran => exact Invocation.ordinary ran
     | waiting site prep found native done | returned site prep found native done =>
       rw [Invocation.advanced site prep found native,done]
       rfl
+
+/-- The admission vote and activity reconstruct the full selected turn. -/
+theorem SelectStep.runs (step : SelectStep d p cfg policy admit a w h out) :
+    select d p cfg policy admit a (w,h) = .ok out := by
+  cases step with
+  | refused site optional off => exact select_refused site optional off
+  | advanced on event => rw [select_permitted on]; exact advance_iff.mpr event
 
 end Vive.Core.Reference.Interleaving.Hosted
