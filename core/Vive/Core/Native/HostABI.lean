@@ -1,3 +1,4 @@
+import Vive.Core.HostEntry
 import Vive.C.Word
 import Vive.Core.Requirements.Structural
 import Vive.Identifier
