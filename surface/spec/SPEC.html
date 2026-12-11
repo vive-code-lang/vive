@@ -703,6 +703,12 @@ procedure. Each named operand must be valid at that frame position.
 For example, <code>if try invoke byte_limits(.., code: status)</code> binds the
 callee's refusal output <code>code</code> to <code>status</code>. Only live positions without
 an override need a matching name in scope.</p>
+<p>In a logical procedure, an expanded frame call without a range can name
+its trailing operands. Supply every input and destination, even if a
+logical input has a default. The names must be unique and in declaration
+order. For <code>fn read(x:word) -&gt; value:word ! code:word</code>,
+<code>if try read(x, value: n, code: reason)</code> binds the same frame as
+<code>if try read(x, n, reason)</code>. <a href="../../core/tests/integration/source_forms/frame_places.py">Both exits</a></p>
 <p>In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, <code>select.eq tag mode 0 cold hot</code> has the same operands as <code>select.eq(tag, mode, 0, cold, hot)</code>. <code>select.nz tag mode hot cold</code> expresses the same eager selection with the nonzero arm first. The whitespace rule also applies to <code>invoke send header .. written ?</code>. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.</p>
 <p>In a logical call or constructor, spaces can separate a group of names, literals and paths such as <code>rows[i].value</code>. For example, <code>Point(x y)</code> initializes two fields, <code>max(p.x p.y)</code> reads the larger one and <code>if try ordered(a b)</code> tests a call with two operands. Commas separate these groups from other arguments, as in <code>update(edit dst, x y, count + 1)?</code>. An operator keeps its expression together, so <code>max(x -y, 0)</code> compares the difference with zero. The reader uses the static row syntax after substituting values, so a template can supply an argument mode. The callee’s signature then checks the operand count. <a href="../../core/tests/integration/source_forms/logical_calls.py">Call examples</a></p>
 <p>When an ordinary procedure signature is visible in the current module or a direct import, a statement can omit <code>invoke</code> if its operands contain a forwarded range or it names the success or refusal continuation. For example, <code>insert(..) else retained</code> uses the physical frame, and <code>if try insert(..)</code> branches on the actual call outcome. A range inside a borrowed view argument remains part of that expression. An ordinary value call uses its declared input modes and results. The explicit <code>invoke</code> form also reaches Core providers whose signatures are unavailable to the logical frontend.</p>
@@ -852,7 +858,7 @@ fn decode tag -&gt; kind, width flags=0
   if tag == 1 return 5
   return 7 32 1
 </code></pre>
-<p>Separate the required prefix and the initialized group with a comma. A type annotation also ends a group, so <code>kind:word width flags=0</code> has the same boundary. Supply all of <code>width flags</code> together when either needs an explicit value. Use <code>..0</code> at the site when it initializes a typed aggregate. A constructor can group related fields into a nominal result when the caller works with that type.</p>
+<p>Separate the required prefix and the initialized group with a comma. A type annotation also ends a group, so <code>kind:word width flags=0</code> has the same boundary. Use <code>..0</code> at the site when it initializes a typed aggregate. A constructor can group related fields into a nominal result when the caller works with that type.</p>
 <p>For one destination, <code>count := ..row</code> infers the type of <code>row.count</code>.
 <code>count = ..row</code> uses the destination type, or <code>word</code> for a fresh name,
 as it would in a longer destination list.</p>
@@ -2437,6 +2443,8 @@ frame-formal = [ &quot;val&quot; ], frame-word ;
 frame-directive = frame-word, frame-arguments, ( &quot;;&quot; | &quot;{&quot;, { frame-word, frame-arguments, &quot;;&quot; }, &quot;}&quot; )
                 | &quot;codes&quot;, frame-arguments, &quot;{&quot;, { ( frame-word | &quot;(&quot;, code-name, { code-name }, &quot;)&quot; ), frame-arguments, &quot;;&quot; }, &quot;}&quot; ;
 frame-arguments = &quot;(&quot;, [ frame-argument, { &quot;,&quot;, frame-argument } ], &quot;)&quot; ;
+(* In a logical procedure, name the trailing places of a complete frame
+   or override positions immediately after a forwarded range. *)
 frame-argument = [ CORE-NAME, &quot;:&quot; ], ( frame-operand | logical-value ) | &quot;..&quot; | &quot;group&quot;, frame-arguments ;
 frame-operand = [ &quot;edit&quot; | &quot;move&quot; | &quot;take&quot; | &quot;&amp;&quot; ], frame-word
               | [ &quot;edit&quot; ], frame-word, &quot;[&quot;, frame-window, &quot;]&quot;
