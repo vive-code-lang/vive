@@ -8,6 +8,7 @@ import Vive.Core.IR.Interface
     through smaller JSON values in named fields and argument arrays. -/
 namespace Vive
 open Lean
+open scoped Compiler.Package.TreeCodec
 deriving instance ToJson, FromJson for Core.IR.FieldIdentity
 deriving instance ToJson, FromJson for Core.IR.InterfaceMember
 deriving instance ToJson, FromJson for HostView.Element
