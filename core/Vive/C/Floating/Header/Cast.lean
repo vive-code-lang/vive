@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Floating.Header.Source
-import Vive.IEEE
+import Vive.IEEE.Bits
 
 /-!
 # Reading the two implementations of a raw-bit transfer
