@@ -23,6 +23,8 @@ open Vive.Surface (Frontend)
 @[simp] theorem type_uses (i : Index) : (i.frameTypes docs units rs orig).uses = i.uses :=
   congrArg State.Anchors.uses (State.types_anchors i)
 
+@[simp] theorem method_uses (i : Index) : (i.methodUses units orig).uses = i.uses := rfl
+
 def program (f : Frontend) : Vive.Surface.Program := {toFrontend := f}
 
 def table (i : Index) (f : Frontend) := (surfaceHeader i.doc f.graph).scalarMembers (program f)
@@ -57,7 +59,7 @@ theorem physical {idx : Index} (run : Returned (Vive.Editor.physical doc files g
   simp only [proceed] at run
   obtain ⟨infos,_,_,run⟩ := then_.mp run
   repeat' first
-    | cases (given.mp run).1; simp only [lookup,frame_uses,type_uses] at hit
+    | cases (given.mp run).1; simp only [lookup,frame_uses,method_uses,type_uses] at hit
     | split at run
   all_goals
     obtain ⟨f,eq,origin_⟩ := optional _ _ hit (by simp)
