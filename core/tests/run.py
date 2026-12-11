@@ -123,8 +123,10 @@ LINKED_CALLS = [
 ]
 CORRESPONDENCE = [
     unit('CoreTyping'), unit('ReferenceOwnership'),
-    lean('tooling/Correspondence.lean'), compiled('tooling/SurfacePrograms.lean', 'surfacePrograms'),
-    lean('tooling/Linking.lean'), lean('tooling/NativeTransfers.lean'),
+    compiled('tooling/Correspondence.lean', 'surfacePrograms', 'correspondence'),
+    compiled('tooling/SurfacePrograms.lean', 'surfacePrograms'),
+    compiled('tooling/Linking.lean', 'surfacePrograms', 'linking'),
+    compiled('tooling/NativeTransfers.lean', 'surfacePrograms', 'transfers'),
 ]
 REFERENCE_CASES = 'referenceCases'
 IEEE = INTEGRATION / 'ieee_bits/check.py'
