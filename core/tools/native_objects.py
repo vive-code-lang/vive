@@ -9,28 +9,7 @@ import sys
 import tempfile
 import time
 
-from native_build_inputs import current, read_dependencies, remember, stamp
-
-
-def response_inputs(argv, cwd):
-    """GNU-style driver and linker response files, including nested @files."""
-    files = set()
-    pending = list(argv)
-    while pending:
-        arg = pending.pop()
-        if arg.startswith("-Wl,"):
-            pending.extend(arg[4:].split(","))
-        elif arg.startswith("@"):
-            path = cwd / arg[1:]
-            if path in files:
-                continue
-            files.add(path)
-            try:
-                pending.extend(shlex.split(path.read_text()))
-            except (OSError, UnicodeError, ValueError):
-                # Let the driver interpret spellings we cannot track.
-                return None
-    return sorted(files)
+from native_build_inputs import compiler_environment, current, read_dependencies, remember, response_inputs, stamp
 
 
 def _build(output, command, dependencies, lookup=stamp, *, cwd=None, stdout=None):
@@ -38,9 +17,7 @@ def _build(output, command, dependencies, lookup=stamp, *, cwd=None, stdout=None
     cwd = Path(cwd or ".").absolute()
     argv = list(map(str, command(output)))
     executable = shutil.which(argv[0]) or argv[0]
-    environment = ("CPATH", "C_INCLUDE_PATH", "SDKROOT", "DEVELOPER_DIR",
-                   "MACOSX_DEPLOYMENT_TARGET", "SOURCE_DATE_EPOCH", "ZERO_AR_DATE")
-    recipe = [str(cwd), executable, argv, {key: os.environ.get(key) for key in environment}]
+    recipe = [str(cwd), executable, argv, compiler_environment()]
     receipt = output.parent / ".vive" / (output.name + ".build.json")
     started = time.time_ns()
     responses = response_inputs(argv, cwd)

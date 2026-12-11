@@ -2,7 +2,7 @@
 from hashlib import sha256
 import time
 
-from cache import file_stamps
+from cache import file_stamps, files_current
 from compiler import write
 import distribution
 import headers
@@ -54,7 +54,7 @@ class NativeBuild:
     def library_inputs(self):
         """Inputs beyond the checked plan that can change a linked library or its header."""
         args, exports, workers, tools = self.args, self.exports, self.workers, self.tools
-        key = encode([self.root.key, tools.config, args.kind, args.program, args.ldflag,
+        key = encode([self.root.key, tools.config, args.kind, args.program, tools.link_key,
                       [str(p) for p in args.provider_object]])
         inputs = [file_stamps(args.provider_object), tools.runtime_inputs(self.sources), tools.headers, tools.quote_dir]
         if self.data.versions:
@@ -125,7 +125,7 @@ class NativeBuild:
         if args.action == "build":
             output_key, inputs = self.library_inputs()
             if (reads.valid and not args.emit_dir and store.json("selection", output_key) == [base, reads.versions, *inputs]
-                    and not (self.root.headers and units.headers_changed(store.json("header-inputs", output_key, {})))):
+                    and (not self.root.headers or files_current(store.json("header-inputs", output_key, {})))):
                 stats["cache_hit"] = True
                 return stats, output_key
 
