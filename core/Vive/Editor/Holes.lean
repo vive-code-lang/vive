@@ -103,19 +103,19 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
     let targets := sites.filterMap fun (_,_,target) => (target.bind (·.value?)).map (·.fn.decl.name.text)
     let scopes := (peers[q.decl.name]?.bind (·.value?)).map fun v =>
       Surface.Authoring.callScopes v.fn (.ofList targets)
-    let grantReport := toJson (effects.report q (q.decl.params.map Ty.var))
-    for ((pc,hole,target),snapshot) in sites.zip states do
+    let procedure := Thunk.mk fun _ =>
+      [("entry",toJson q.decl.sourceName),("grants",toJson (Compiler.Inspect.grantReport q)),
+       ("requirements",toJson (constraints ctx q))]
+    for ((_,hole,target),snapshot) in sites.zip states do
       let reply ← if let some callee := target then do
         let some v := callee.value? | throw s!"{hole.name}: missing Surface type"
         let some visible := scopes.bind (·[v.fn.decl.name.text]?) | throw s!"{hole.name}: missing expression site"
         pure (valueReply ctx visible v)
-      else frameReply ctx q pc decl hole snapshot
-      let state := toJson snapshot.report
-      let fields ← ["slots","owners","heldGrants","reachable"].mapM fun key => do return (key,← state.getObjVal? key)
-      let fields := fields ++ [
-        ("name",toJson hole.name),("range",toJson hole.range),("entry",toJson q.decl.sourceName),
-        ("grants",← grantReport.getObjVal? "grants"),("requirements",toJson (constraints ctx q))]
-      let reply := {reply with fields := fields ++ reply.fields}
+      else frameReply ctx q decl hole snapshot
+      let fields := Thunk.mk fun _ =>
+        let state := (snapshot.stateFields p.records).map fun (key,value) => (key,toJson value)
+        [("name",toJson hole.name),("range",toJson hole.range)] ++ procedure.get ++ state ++ reply.fields.get
+      let reply := {reply with fields}
       reports := reports.alter hole.name fun old => some ((old.getD #[]).push reply)
   let mut rows := #[]
   let requested := if let some h := cursor? then #[h] else holes
