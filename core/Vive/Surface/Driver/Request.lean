@@ -118,7 +118,7 @@ private def measure (path : FilePath) (opts : Program.LoadOptions) (original : P
 
 private def providerReply [ToJson α] (file : FilePath) : Except String α → IO Json
   | .ok value => pure (toJson value)
-  | .error why => throw <| IO.userError (Provider.rejection file why).compress
+  | .error why => throw <| IO.userError (CoreRejection.declarations file why).compress
 
 private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptions)
     (graph : ModuleGraph) (session? : Option Core.Declarations.Session) (mapped : Bool) : IO Json := do
