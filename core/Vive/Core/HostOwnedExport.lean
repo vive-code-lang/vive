@@ -8,6 +8,7 @@ import Vive.Core.OutputPlacement
 import Vive.JsonOutput
 
 namespace Vive.Core.Native.HostOwning
+open HostOwned (EntryStatus)
 open JsonOutput (encode)
 
 structure Owner where
@@ -236,7 +237,8 @@ private def wrapperBody (l : Lowering) (name : String) (args : List ABIArg)
     else (if byValue then "x" else "&x") ++ toString a.index
   let call := "  bool ok = " ++ invoke ++ ";"
   let dispose := if banked then l.frames.dispose name "rows" 0 args.length else []
-  String.intercalate "\n" (bankInit ++ locals ++ [call] ++ dispose ++ writes ++ ["  return ok ? 2 : 1;\n"])
+  let result := s!"  return ok ? {EntryStatus.workerOk.code} : {EntryStatus.workerErr.code};\n"
+  String.intercalate "\n" (bankInit ++ locals ++ [call] ++ dispose ++ writes ++ [result])
 
 /-- The worker receives a local receiver snapshot. These operations access
     only worker frames, separate outputs and the receiver's owned slot backing.
@@ -257,6 +259,10 @@ private def stagedReceiver (root : Root) (args : List ABIArg) : Option Nat := do
       | .fault => false
   return receiver
 
+private def refuse (tests : List String) : String :=
+  if tests.isEmpty then "" else
+    s!"  if ({String.intercalate " || " tests}) return {EntryStatus.noTransfer.code};\n"
+
 private def wrapper (l : Lowering) (root : Root) (args : List ABIArg) (stem : String) : String := Id.run do
   let pointers := args.map fun a =>
     s!"!vv_byte_range_valid(p{a.index}, sizeof({a.objectType})) || (uintptr_t)p{a.index} % _Alignof({a.objectType}) != 0"
@@ -276,8 +282,8 @@ private def wrapper (l : Lowering) (root : Root) (args : List ABIArg) (stem : St
     s!"!vv_byte_range_valid(b{a.index}.data, b{a.index}.len)" ::
       writers.map fun b =>
         s!"vv_byte_ranges_overlap(b{a.index}.data, b{a.index}.len, p{b.index}, sizeof({b.objectType}))"
-  let byteGuards := String.intercalate "\n" byteLocals ++
-    (if byteTests.isEmpty then "" else "\n  if (" ++ String.intercalate " || " byteTests ++ ") return 0;\n")
+  let byteGuards := if byteViews.isEmpty then "" else
+    String.intercalate "\n" byteLocals ++ "\n" ++ refuse byteTests
   let body := wrapperBody l root.method.proc args
   let fresh := fun (a : ABIArg) => (a.caller == .wordOutput || a.caller == .hostOutput) && a.ok && !a.err
   let placed := if args.any fresh then OutputPlacement.select root.program root.method.proc else []
@@ -291,7 +297,7 @@ private def wrapper (l : Lowering) (root : Root) (args : List ABIArg) (stem : St
     "uint32_t " ++ name ++ "(" ++ String.intercalate ", " params ++ ") {\n"
   let positive := args.map fun a => s!"_Static_assert(sizeof({a.objectType}) > 0, \"positive argument object\");"
   return String.intercalate "\n" positive ++ "\n" ++ head (symbol stem) none ++
-    (if tests.isEmpty then "" else "  if (" ++ String.intercalate " || " tests ++ ") return 0;\n") ++ byteGuards ++ body ++ "}\n" ++
+    refuse tests ++ byteGuards ++ body ++ "}\n" ++
     "__attribute__((visibility(\"hidden\"))) " ++ head (typedSymbol stem) (stagedReceiver root args) ++ typedBody ++ "}\n"
 
 private def methodJson (root : Root) (args : List ABIArg) (stem : String) : JsonOutput.Value :=
@@ -349,7 +355,8 @@ def bundle (p : Checked) (config : String) : Result (List (String × String)) :=
     ("rust_type", encode b.typeIdentity), ("size", encode b.size), ("alignment", encode b.alignment),
     ("drop_symbol", encode b.dropSymbol)]
   let manifest := JsonOutput.object [("profile", encode "experimental-nominal-rust-owned-fault-free"),
-    ("status", JsonOutput.object [("no_transfer", encode (0 : Nat)), ("worker_err", encode (1 : Nat)), ("worker_ok", encode (2 : Nat))]),
+    ("status", JsonOutput.object [("no_transfer", encode EntryStatus.noTransfer.code),
+      ("worker_err", encode EntryStatus.workerErr.code), ("worker_ok", encode EntryStatus.workerOk.code)]),
     ("owners", encode ownerJson), ("hosts", encode hostJson), ("methods", encode (plans.map fun (root,args,stem) => methodJson root args stem))]
   return [("own_layout.h", "#include \"vive_core.h\"\n#include <string.h>\n" ++ header ++ "\n"),
     ("own_drop.c", "#include \"own_layout.h\"\n" ++ String.intercalate "\n" dropBodies ++ "\n"),
