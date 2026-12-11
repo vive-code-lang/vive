@@ -22,10 +22,10 @@ private theorem lower_sizes (h : Form.lower xs = some n) : xs.any Terms.negative
 private theorem entails (prior : ∀ g ∈ row, Possible plain g)
     (known : Row.entails row g) : Possible plain g := by
   rcases Bool.or_eq_true_iff.mp known with yes|hit
-  · cases h : Form.lower g.terms with
-    | none => simp [Form.obvious,h] at yes
-    | some k =>
-      exact ⟨lower_sizes h, fun _ e => by simpa [Form.obvious,e,Form.lower] using yes⟩
+  · obtain ⟨k,h,nonneg⟩ := Form.obvious_iff.mp yes
+    refine ⟨lower_sizes h, fun _ empty => ?_⟩
+    simp [empty,Form.lower] at h
+    omega
   · obtain ⟨f,mem,both⟩ := List.any_eq_true.mp hit
     obtain ⟨lo,terms⟩ := Bool.and_eq_true_iff.mp both
     have same := beq_iff_eq.mp terms
