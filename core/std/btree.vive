@@ -135,7 +135,7 @@ fn btree_contains<K,V> edit tree edit query:K -> found
 namespace tree
 
 private fn grow<K,V> edit nodes links edit entries, cap
-  guard cap <= 9223372036854775807
+  guard cap <= i64.max
   next = max(cap + cap, 4)
   words = 0
   invoke words next words ?

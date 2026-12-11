@@ -9,20 +9,23 @@ import Vive.Surface.Frame.TypePolicy
     its source tokens so name resolution happens at the individual write. -/
 namespace Vive.Surface.Frame.Logical.Updates
 
-/-- A plain assignment can introduce a local. A compound update or a
-    projected name writes an existing place. -/
+/-- Projected names and numeric updates share the indexed place writer. -/
 def writesPlace (cursor : Cursor) (name next : String) : Bool :=
   if next == "=" then cursor.fieldNames[name]?.any (·.projected)
-  else cursor.tokens[cursor.pos+2]?.any (·.text == "=") && Layout.Line.updates.contains next
+  else cursor.tokens[cursor.pos+2]?.any (·.text == "=") && (IntegerOp.parse? next).isSome
 
 /-- Generated writes can prefix their right side with this single token.
     The source spelling `checked field` lexes as two identifiers. -/
 def checkedField := "checked field"
 
-def initializer : Parse Expr := do
+private def initializer : Parse Expr := do
   let marker ← Surface.peek
   if ← Surface.accept checkedField then return .unary marker (← valueExpression)
   valueExpression
+
+def writeValue (allowUpdate : Bool) : Parse (Option Token × Expr) := do
+  let op ← if allowUpdate then Surface.Parser.assignmentOp false else Surface.expect "=" *> pure none
+  return (op,← initializer)
 
 structure Span where
   start : Nat
@@ -152,32 +155,22 @@ private def unitUpdate (ts : Array Token) (i : Nat) : Bool :=
   (op.text == "+" || op.text == "-") && ts[i+1]?.any (fun t =>
     t.text == op.text && t.line == op.line && t.column == op.endColumn) && ts[i+2]?.any (·.text == ";")
 
-/-- A name or call spelled `fn` is still an expression. A lexical
-    function supplies a block or an expression body after its header. -/
-private def functionBody (ts : Array Token) (start : Nat) : Bool := Id.run do
-  unless Layout.Line.functionHead ts start do return false
-  let mut depth := 0
-  for i in [start+1:ts.size] do
-    let word := ts[i]!.text
-    if depth == 0 then
-      if [";", "}"].contains word then return false
-      if ["{", "=", "=>"].contains word then return true
-    if word == "(" || word == "[" then depth := depth + 1
-    if word == ")" || word == "]" then depth := depth - 1
-  return false
-
 private def freshBinding? (ts : Array Token) (i : Nat) : Option Nat := do
   guard (atHead ts i)
-  if Layout.Line.word ts (i+1) ":=" && functionBody ts (i+2) then return i+1
-  let name := if ts[i]!.text == "using" then Layout.Line.usingName ts i else i
-  typedInitializer? ts name
+  if Layout.Line.word ts (i+1) ":=" && Layout.Line.functionBody ts (i+2) then return i+1
+  let head := ts[i]!.text
+  if head == "using" then return ← typedInitializer? ts (Layout.Line.usingName ts i)
+  if Layout.Line.word ts (i+1) ":" then return ← typedInitializer? ts i
+  guard (placeName head && !Calls.reserved.contains head)
+  let stop := Calls.through ts.size (fun j => placeName ts[j]!.text) (i+1)
+  typedInitializer? ts (stop-1)
 
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
   if i < ts.size then
     if let some eq := freshBinding? ts i then
       let acc := out ++ ts.extract copied i
       let acc := if ts[i]!.text == "using" then acc else acc.push (ts[i]!.toSite.token "let")
-      let acc := (acc ++ ts.extract i eq).push (ts[eq]!.toSite.token "=")
+      let acc := (acc ++ ts.extract i eq).push ((tokenAt ts eq).toSite.token "=")
       scan path ts (max (i+1) (eq+1)) (eq+1) acc
     else if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then
       let start := statementStart ts i
@@ -189,10 +182,9 @@ def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token)
         let acc := if ts[args]!.text == ")" then acc else acc.push (ts[i]!.toSite.token ",")
         scan path ts (max (i+1) c.pos) c.pos (acc ++ ts.extract args c.pos)
     else if unitUpdate ts i then
-      let start := statementStart ts i
       let token := ts[i]!.toSite.token
-      let step := Layout.Line.update (ts.extract start (i+1) ++ #[token "=",token "1"])
-      scan path ts (i+2) (i+2) (out ++ ts.extract copied start ++ step)
+      let acc := ((out ++ ts.extract copied (i+1)).push (token "=")).push (token "1")
+      scan path ts (i+2) (i+2) acc
     else if Calls.recordUpdate ts i ts.size && atHead ts i then
       match read {path,tokens:=ts,pos:=i,logicalFrame:=true} with
       | .error e _ => .error e

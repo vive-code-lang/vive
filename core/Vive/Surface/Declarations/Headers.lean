@@ -15,7 +15,9 @@ def parseDomain (n : Token) : Parse DeclValue := do
     discard take
     expect ";"
     return .domain bounds.lo bounds.hi
-  let low ← signedNumber; expect ".."; let high ← signedNumber; expect ";"
+  let low ← signedNumber
+  let high ← if ← accept ".." then signedNumber else pure low
+  expect ";"
   if low > high then parseError n "S_DOMAIN" "domain lower bound exceeds upper bound"
   if (low < 0 && (low < -(2^63) || high >= 2^63)) || high >= 2^64 then
     parseError n "S_UNSUPPORTED" "domain exceeds its signed or unsigned word carrier"

@@ -71,12 +71,6 @@ private def signedArithmetic (s : Site) (op : IntegerOp) (x y : String) : Emit V
 private def stableOperand (operand : String) : Emit Bool := do
   return !(← get).mutableHomes.contains operand
 
-def forwardFacts (dest source : String) : Emit Unit := do
-  let b ← get
-  if let some v := b.differences[source]? then modify fun a => {a with differences := a.differences.insert dest v}
-  if let some v := b.quotients[source]? then modify fun a => {a with quotients := a.quotients.insert dest v}
-  if let some v := b.products[source]? then modify fun a => {a with products := a.products.insert dest v}
-
 def unsignedArithmetic (s : Site) (op : IntegerOp) (left right : Value) : Emit Value := do
   let x := left.operand
   let y := right.operand
@@ -100,11 +94,13 @@ def unsignedArithmetic (s : Site) (op : IntegerOp) (left right : Value) : Emit V
       emit s ["shr",bound,toString limit,y]
       emit s ["le",x,bound,"else",← refusal]
   emit s [op.wordOpcode,r,x,y]
-  let b ← get
-  let cap := if op matches .mul | .wrapMul then b.bounds.capacity? x y else none
+  let bounds := (← get).bounds
+  let cap := if op matches .mul | .wrapMul then bounds.capacity? x y else none
   if let some known := cap then modify fun b => {b with products := b.products.insert r known}
-  let fitsSum := fun prod base => (b.products[prod]?.bind (·.base)).any (·.1 == base)
-  if op == .add && left.upper+right.upper > limit && !fitsSum x y && !fitsSum y x then emit s ["le",x,r,"else",← refusal]
+  if op == .add && left.upper+right.upper > limit then
+    let products := (← get).products
+    let fits := fun prod base => (products[prod]?.bind (·.base)).any (·.1 == base)
+    unless fits x y || fits y x do emit s ["le",x,r,"else",← refusal]
   if op == .mul && left.upper*right.upper > limit && cap.isNone then
     let top ← slot
     emit s ["mulhi",top,x,y]; emit s ["eq",top,"0","else",← refusal]

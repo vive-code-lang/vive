@@ -257,13 +257,14 @@ def findVar (t : Token) : Emit Binding := do
   return v
 
 def bind (t : Token) (v : Binding) : Emit Unit := do
-  let b ← get
-  let mutableHomes := if (← read).assigned.contains t.text then
-    v.tail.foldl (fun homes name => homes.insert name) (b.mutableHomes.insert v.name)
-    else b.mutableHomes
-  if b.scope.contains t.text then problem t.toSite "S_DUPLICATE" s!"duplicate local binding '{t.text}'"
-  let observed := b.observed.map fun o => {o with homes := o.homes.push ((t.toSite.key,t.text),v.name :: v.tail.toList)}
-  set {b with vars := b.vars.insert t.text v, scope := b.scope.insert t.text, mutableHomes, observed}
+  if (← get).scope.contains t.text then problem t.toSite "S_DUPLICATE" s!"duplicate local binding '{t.text}'"
+  let assigned := (← read).assigned.contains t.text
+  modify fun b =>
+    let mutableHomes := if assigned then
+      v.tail.foldl (fun homes name => homes.insert name) (b.mutableHomes.insert v.name)
+      else b.mutableHomes
+    let observed := b.observed.map fun o => {o with homes := o.homes.push ((t.toSite.key,t.text),v.name :: v.tail.toList)}
+    {b with vars := b.vars.insert t.text v, scope := b.scope.insert t.text, mutableHomes, observed}
 
 def withScope (action : Emit Bool) : Emit Bool := do
   let before ← get

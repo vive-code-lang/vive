@@ -90,17 +90,17 @@ theorem failed_iff (ok : Collection.Mask hidden mask) :
     rw [walk.resume ok,run,if_pos live,(problem_iff ok live).mpr bad]
     rfl
 
-open Vive.Source.Comments (templateRows)
-open CoreSyntax.Comments (Input Masked rows_iff hidden_rows)
+open Vive.Source.Comments (templateRows templateMask)
+open CoreSyntax.Comments (Input Protected rows_iff template_mask)
 
 def Refusal (path text : String) (deps : TemplateScope) (msg : String)
     (codes : Vive.Surface.Frame.Codes := {}) :=
   Scope.prepare path text deps = .error msg ∨
-    ∃ fs lines, Scope.Layers path text deps fs ∧ Input text lines ∧ Failed path lines (Masked text) fs {books := {codes}} msg
+    ∃ fs lines, Scope.Layers path text deps fs ∧ Input text lines ∧ Failed path lines (Protected text) fs {books := {codes}} msg
 
 theorem refused_iff : prepare path text deps codes = .error msg ↔ Refusal path text deps msg codes := by
-  have mask : Collection.Mask (templateRows text).2 (Masked text) := fun _ => hidden_rows
-  change (Scope.prepare path text deps >>= fun fs => run path (templateRows text).1 (templateRows text).2 fs {books := {codes}} >>= _) =
+  have mask : Collection.Mask (templateMask (templateRows text)) (Protected text) := fun _ => template_mask
+  change (Scope.prepare path text deps >>= fun fs => run path (templateRows text).1 (templateMask (templateRows text)) fs {books := {codes}} >>= _) =
     .error msg ↔ _
   simp [bind_failed,Refusal,Scope.layers_iff,failed_iff mask,←rows_iff,pure,Except.pure]
 

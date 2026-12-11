@@ -12,7 +12,7 @@ structure Local where
 def Local.isEmpty (scope : Local) := scope.selected.isEmpty && scope.prefixes.isEmpty
 
 /-- Core callees are bare procedure names, optionally followed by type arguments. -/
-def name (word : String) := (word.splitOn "<").head!
+def name (word : String) := word.takeWhile (· != '<')
 
 /-- Positions in an instruction after its optional source label is removed. -/
 def indices : List String → List Nat

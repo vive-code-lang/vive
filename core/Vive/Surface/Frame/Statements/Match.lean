@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Expressions.Lower
 import Vive.Surface.Frame.LiteralWindow
+import Vive.Surface.Frame.Open
 
 /-! Dispatch byte strings by length, variants by tag and scalar arms by value. -/
 namespace Vive.Surface.Frame.Statements
@@ -65,7 +66,6 @@ private def byteMatch (site : Site) (subject : String) (body : Compile Unit) : C
   let choose ← freshLabel
   let done_ ← freshLabel
   jump site choose
-  let mut widths := #[]
   let mut arms : Std.HashMap Nat (Array (Token × String)) := {}
   let mut defaultArm := none
   let mut depth := 1
@@ -82,18 +82,17 @@ private def byteMatch (site : Site) (subject : String) (body : Compile Unit) : C
         defaultArm := some target
       else
         let bytes ← liftM <| Core.ByteLiterals.decode pattern.text
-        if !arms.contains bytes.size then widths := widths.push bytes.size
-        arms := arms.insert bytes.size ((arms.getD bytes.size #[]).push (pattern,target))
+        arms := arms.alter bytes.size fun bucket => some ((bucket.getD #[]).push (pattern,target))
     mark members[0]!.toSite target
     body
     if ← fallsThrough then jump site done_
-  if widths.isEmpty && defaultArm.isNone then problem (site.token "match") "expected a match arm"
+  if arms.isEmpty && defaultArm.isNone then problem (site.token "match") "expected a match arm"
   let fallback := defaultArm.getD done_
   mark site choose
   let count ← freshWord
   let equal ← freshWord
   emit site ["bytes.len",count,subject]
-  let ordered := widths.qsort (· < ·)
+  let ordered := arms.keysArray.qsort (· < ·)
   if ordered.size > 1 then
     let delta ← freshWord
     emit site ["sub",delta,count,toString ordered[0]!]
@@ -130,19 +129,15 @@ private def variantMatch (site : Site) (subject ty : String) (shared : Bool)
     mark tag.toSite target
     let payload ← withScope do
       let mut payload := #[]
-      if !fields.isEmpty then
-        expect "("
-        for ((_,field),i) in fields.zipIdx do
-          if i != 0 then expect ","
-          let binding ← name
-          let field := shapes.caseType ty shared field
-          let dst ← if binding.text == "_" then do
-              let temp ← freshSlot field
-              emit binding.toSite ["drop",temp]
-              pure temp
-            else declare binding field
-          payload := payload.push dst
-        expect ")"
+      let bindings ← matchLabels tag fields
+      for ((_,field),binding) in fields.zip bindings do
+        let field := shapes.caseType ty shared field
+        let dst ← if binding.text == "_" then do
+            let temp ← freshSlot field
+            emit binding.toSite ["drop",temp]
+            pure temp
+          else declare binding field
+        payload := payload.push dst
       expect "=>"
       block
       if ← fallsThrough then jump site done_
@@ -189,13 +184,15 @@ def readCase (t : Token) (block : Compile Unit) : Compile Unit := do
   let skip ← freshLabel
   mark t.toSite ctx.nextLabel
   let wild ← accept "_"
+  -- The guard depends only on membership and count. Prepend while the
+  -- enclosing state still holds the previous collection of keys.
   let mut literals := ctx.literals
   if !wild && (← peekAt 1).text == "|" then
     let members ← patterns
     let enter ← freshLabel
     for (key,i) in members.toList.zipIdx do
       let value ← literal ctx key
-      literals := literals.map (·.push value)
+      literals := literals.map (value :: ·)
       if i+1 == members.size then emit key.toSite ["eq",ctx.subject,toString value,"else",skip]
       else
         let next ← freshLabel
@@ -205,7 +202,7 @@ def readCase (t : Token) (block : Compile Unit) : Compile Unit := do
   else
     unless wild do
       let key ← if ctx.family.isNone then operand else do pure (toString (← literal ctx (← take)))
-      literals := do return (← literals).push (← key.toNat?)
+      literals := literals.bind fun keys => key.toNat?.map (· :: keys)
       emit t.toSite ["eq",ctx.subject,key,"else",skip]
     expect "=>"
   let logical := (← get).logical

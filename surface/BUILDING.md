@@ -113,7 +113,7 @@ To pass a copyable record or alternative as an argument, give `--inputs` the sam
 
 ## Build a fixed-input executable
 
-`run` executes a checked call in Core Reference. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The inputs become part of the program. Set the output path with `-o` or `--output`. Calling the binary again repeats the same calculation.
+`run` executes a checked call in Core Reference. `build` generates C for that call and invokes the host compiler (`CC`, default `cc`). The inputs become part of the program. Set the output path with `-o` or `--output`. Calling the binary again repeats the same calculation. File imports keep their original targets even if the project directory contains spaces.
 
 <!-- vive:run -->
 ```sh
@@ -198,6 +198,12 @@ call forms. Use `./vive signature` in a checkout.
 
 Use `api` for a module's public contract and `signature` for a callable name visible from the caller's file. The latter includes private helpers and imported names. In an indented procedure the query reads headers before lowering the body, so it works while you are writing the caller. Scalar modules report checked types, including inferred signatures. [File query example](README.md#find-how-to-call-a-procedure)
 
+A [mixed module](../core/tests/integration/typed_modules/mixed.vive) can call
+value functions and logical procedures in the same file. Run
+`./vive signature core/tests/integration/typed_modules/mixed.vive` to see
+`round(x)` with its checked `Temp` input and result, and `y = next(x)` with
+its logical `word` places. Imported values use their visible qualifiers.
+
 An optional input has a `default` field with its exact decimal value as a
 string. The positional call example omits optional trailing inputs. Run
 `./vive signature core/std/leb128_read.vive --entry uleb64_prefix` to see
@@ -205,7 +211,26 @@ why `uleb64_prefix(src, offset)` uses `1` for both `bounded` and `minimal`.
 A [result default](SYNTAX.md#give-success-results-a-default) shortens a
 `return` inside the body. The caller still receives every success role.
 
-Omit `--entry` to see the procedures in `signatures` and any visible
+To inspect a library directly, use the spelling from the import. A
+local `std/search.vive` in the working directory takes precedence.
+With the bundled libraries, these commands select the value function
+over `Words` and the Core procedure over a `span`, respectively.
+
+<!-- vive:run -->
+```sh
+./vive signature std.search --entry lower
+./vive signature std/search.vive --entry lower_bound
+```
+
+`check`, `run` and `export` use the same lookup. For example, the
+bundled `bits_expand_msb8` returns `1` when only the high bit is set.
+
+<!-- vive:run -->
+```sh
+./vive run std/bit_unpack.vive bits_expand_msb8 128
+```
+
+Omit `--entry` from `signature` to see the procedures in `signatures` and any visible
 published input groups, declaration families and fragments in `templates`. You can
 query a library before instantiating anything.
 

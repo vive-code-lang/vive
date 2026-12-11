@@ -40,6 +40,15 @@ class LibraryCalls(unittest.TestCase):
             with self.subTest(field=field, value=value):
                 self.refused(data)
 
+    def test_packed_provider_types_keep_layout_and_write_permission(self):
+        source = SOURCE.replace('n:N', 'view n:Bytes')
+        for kind in ('bytes<u24be>', 'mutbytes<Packet>'):
+            with self.subTest(kind=kind):
+                data = interface()
+                data['procedures'][0]['formals'][1]['ty'] = {'kind': kind}
+                with self.assertRaisesRegex(Diagnostic, f'requires {kind}, got bytes'):
+                    check(source, Provider.for_source(LIBRARY, data), source_profile='readonly-bytes')
+
     def test_copied_word_inputs_can_be_consumed_independently_on_each_exit(self):
         for ok, err in ((True, True), (True, False), (False, True), (False, False)):
             data = interface(); data['procedures'][0]['formals'][1].update(ok=ok, err=err)
