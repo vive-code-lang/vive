@@ -48,7 +48,7 @@ theorem worker {v : Arena} (b : Body q code 2) (low : i < v.n) :
   apply Produces.returns
   let s := (Bank.empty.set 0 (ref v.object)).set 1 (reg (handle v.toStore i))
   refine Produces.start b (n:=5) (s:=s) ?_ rfl
-  refine At.compute (b.site 0) 3 (dec (v.slot i)) rfl ?_
+  refine At.bin (b.site 0) (dec (v.slot i)) rfl ?_
   refine At.borrow (b.site 1) v.entries rfl ?_
   refine v.toStore.borrow (b.site 2) low (.inl rfl) rfl ?_
   let after := (s.set 2 (ref (v.pair i))).set 3 (reg (v.slot i))

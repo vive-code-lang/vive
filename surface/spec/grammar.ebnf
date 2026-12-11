@@ -45,7 +45,7 @@ template-declaration = logical-declaration | "private", "ambient", ambient-name,
                      | "static", "if", logical-value, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT,
                        [ "static", "else", NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ] ;
 (* Each name takes the next integer starting from zero unless the author
-   writes Name=value as one physical operand. A column schema introduces
+   assigns Name = value on the same row. A column schema introduces
    one name and its attributes per row. "end" occupies its own line. *)
 code-declaration = "codes", code-name, [ "c", [ code-name ] ], [ "lookup", code-name, [ "by", code-name ] ],
                    ( code-layout | "=", code-member, { code-member }, NEWLINE | NEWLINE, ( code-rows | code-attributes ), "end", NEWLINE ) ;

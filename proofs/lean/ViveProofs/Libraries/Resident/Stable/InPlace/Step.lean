@@ -26,7 +26,7 @@ private theorem combine (s : Bank) : PC p pol q 9 m (atCall w data width k s) (r
   | true =>
     have remains := Series.other tail post.motion.edits (Nat.le_refl _)
     have update := filled.extend (by omega) post.motion.edits (post.sorted rfl)
-    refine At.write (g.body.site 10) 6 hi.toUInt64 rfl (At.jump (g.body.site 11) ?_)
+    refine At.set (g.body.site 10) hi.toUInt64 rfl (At.jump (g.body.site 11) ?_)
     refine At.weaken (At.rebase (next ys post.valid remains update) rfl) ?_
     intro ok fields after end_
     obtain ⟨zs,out,mem,res⟩ := end_
@@ -38,10 +38,10 @@ theorem prepare (s : Bank) : PC p pol q 5 m (state w data width k s) (result w d
   have limit := w.sized
   have le : mid ≤ w.n := Nat.le_of_lt active
   have count : mid + min (w.n-mid) width = edge k (width+width) w.n := by unfold mid edge; omega
-  refine At.compute (g.body.site 5) 8 (add k width) rfl ?_
-  refine At.compute (g.body.site 6) 7 (word_sub le) rfl ?_
+  refine At.bin (g.body.site 5) (add k width) rfl ?_
+  refine At.bin (g.body.site 6) (word_sub le) rfl ?_
   refine selectMin (g.body.site 7) (left := w.n-mid) (right := width) (by omega) (by omega) rfl rfl ?_
-  refine At.compute (g.body.site 8) 10 ((add mid _).trans (congrArg Nat.toUInt64 count)) rfl ?_
+  refine At.bin (g.body.site 8) ((add mid _).trans (congrArg Nat.toUInt64 count)) rfl ?_
   exact At.rebase (combine g cmp next active valid runs filled) rfl
 
 end InPlace

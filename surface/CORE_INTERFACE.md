@@ -128,12 +128,20 @@ Core input on both exits.
 For a split `Ok`/`Err` result, list the fresh slots and taken inputs
 live on each exit. Read the constructor fields in order. Each scalar
 uses the next word and each owner uses the next owner in Core declaration
-order. The same taken slot can therefore return on refusal. Compare a
-mismatched carrier with the type the resource's finalizer consumes.
+order. The same taken slot can therefore return on refusal. If an exit
+has no field for a returned owner, add the field to the named constructor
+or have Core consume the owner. The diagnostic uses the Core slot name
+even when the Surface parameter has a different name. Compare a mismatched
+carrier with the type the resource's finalizer consumes.
 When a scalar is a singleton, it can stand alone or accompany one owner
 without a word slot. A successful call with no resource input that
 returns just one owner may also leave one unused status word.
 [Proof of the slot mapping](../proofs/lean/ViveProofs/Surface/ProviderOutputs.lean)
+
+An immediate `using` or `?` can follow the provider's two exits without
+constructing an owning variant when neither exit needs to copy and release
+a temporary word. See the [vector acquisitions](tests/records/field-scopes/source.vive)
+and the [proof about temporary slots](../core/Vive/Surface/Ownership/Physical.lean).
 
 A stored variant can declare its constructors in a different order.
 Match their names and keep the payload fields in order. A misspelled

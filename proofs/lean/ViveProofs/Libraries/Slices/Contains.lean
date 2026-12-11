@@ -52,14 +52,14 @@ private theorem loop (i : Nat) (bound : i ≤ v.n) (miss : ∀ j, j < i → ¬g.
   refine At.lt (b.site 2) (Nat.lt_of_le_of_lt bound v.sized) v.sized rfl rfl ?_ ?_
   · intro inside
     refine fetch (b.site 3) inside rfl rfl ?_
-    refine At.write (b.site 4) 4 1 rfl ?_
+    refine At.set (b.site 4) 1 rfl ?_
     refine g.invoke (b.site 5) (valid i inside) ready rfl (fun _ => rfl) ?_
     intro r cmp
     refine Resident.dropRef (b.site 6) a rfl ?_
     refine At.eq (b.site 7) r rfl ?_ ?_
     · intro hit
       have found : Member g.key v x := ⟨i,inside,cmp.tied.mp hit⟩
-      refine At.write (b.site 10) 2 1 rfl ?_
+      refine At.set (b.site 10) 1 rfl ?_
       exact At.finish (b.site 11) (args v x (word 1)) rfl ⟨true,rfl,rfl,rfl,by simp [found]⟩
     · intro ne
       have more : ∀ j, j < i+1 → ¬g.key.same (v.read j) x := by
@@ -67,11 +67,11 @@ private theorem loop (i : Nat) (bound : i ≤ v.n) (miss : ∀ j, j < i → ¬g.
         by_cases eq : j = i
         · subst j; exact fun h => ne (cmp.tied.mpr h)
         · exact miss j (by omega)
-      refine At.compute (b.site 8) 6 (inc i) rfl (At.jump (b.site 9) ?_)
+      refine At.bin (b.site 8) (inc i) rfl (At.jump (b.site 9) ?_)
       exact At.rebase (loop (i+1) inside more) rfl
   · intro done
     have none_ : ¬Member g.key v x := by rintro ⟨j,lt,eq⟩; exact miss j (by omega) eq
-    refine At.write (b.site 12) 2 0 rfl ?_
+    refine At.set (b.site 12) 0 rfl ?_
     exact At.finish (b.site 13) (args v x (word 0)) rfl ⟨false,rfl,rfl,rfl,by simp [none_]⟩
 termination_by v.n-i
 
@@ -81,7 +81,7 @@ theorem run : Decides p pol q m (args v x) (Member g.key v x) := by
   let s := (Bank.empty.set 0 v.slot).set 1 (ref x)
   refine Produces.start g.body (s := s) (n := 7) ?_ rfl
   refine length (g.body.site 0) (v := v) rfl ?_
-  refine At.write (g.body.site 1) 6 0 rfl ?_
+  refine At.set (g.body.site 1) 0 rfl ?_
   exact At.rebase (loop g valid ready 0 (by omega) (by omega)) rfl
 
 end Contains

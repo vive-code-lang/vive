@@ -84,7 +84,7 @@ private theorem descend (s : Tape) (ready : g.Ready s (g.rest l h)) (room : g.sp
     omega
   have reduced : t.count.toUInt64 - 1 = (t.count-1).toUInt64 := (congrArg (fun n : Nat => n.toUInt64 - 1)
     (show t.count=t.count-1+1 by omega)).trans (dec _)
-  refine At.compute (w.body.site 4) 7 reduced rfl ?_
+  refine At.bin (w.body.site 4) reduced rfl ?_
   refine Resident.choose (w.body.site 5) (x:=g.r) (v:=0) (i:=0) (j:=t.count-1) rfl rfl rfl rfl ?_
   refine At.call w.helper (w.body.site 6) (fun u => (u.set 1 out.path.slot).set 2 (reg out.used)) push rfl
     (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_

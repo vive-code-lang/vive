@@ -61,7 +61,7 @@ def physical_import_qualifiers(work):
         caller.write_text(f"import {target} as p\nimport high as p\n" + body)
         invoke(pkg, error="ambiguous import qualifier 'p'")
 
-    for imports in ("import disk\nimport high as disk", "import high as disk\nimport disk"):
+    for imports in ("import disk\nimport high as disk", 'import high as disk\nimport "disk"'):
         caller.write_text(imports + "\nfn get(): word = disk.value()?\n")
         invoke(pkg, error="ambiguous import qualifier 'disk'")
 

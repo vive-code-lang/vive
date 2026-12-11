@@ -64,9 +64,9 @@ variable {p : Checked} {q : CheckedProc} {pol : RunPolicy} {m : Memory} {n : Nat
 include g
 
 theorem pack (yes_ : eligible pol m n) (u : Bank) : PC p q pol m n 17 (reserved_ m n u) (slotMem m n) := by
-  refine At.write (g.body.site 17) 8 0 rfl ?_
-  refine At.write (g.body.site 18) 9 0 rfl ?_
-  refine At.write (g.body.site 19) 10 0 rfl ?_
+  refine At.set (g.body.site 17) 0 rfl ?_
+  refine At.set (g.body.site 18) 0 rfl ?_
+  refine At.set (g.body.site 19) 0 rfl ?_
   refine Records.pack (g.body.site 20) (fields m n) rfl ?_
   exact At.finish (g.body.site 21) (args n (some (image m n))) rfl ⟨rfl,.made yes_⟩
 

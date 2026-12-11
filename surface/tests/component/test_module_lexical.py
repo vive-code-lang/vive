@@ -160,7 +160,7 @@ pub fn read(n:word) -> out:word {
                           pair, pair + 'pub fn copy(n:word)->out:word { out=n; }'):
                 (root/'types.vive').write_text(body + extra)
                 for reader in ('pub read(n:word)->word { c := t.Count(n); return c.value; }',
-                               'pub fn read(n:word)->out:word { let c:t.Count=t.Count(n); unpack(c,out); }'):
+                               'pub fn read(n:word)->out:word { c := t.Count(n); unpack(c,out); }'):
                     path.write_text('module client; import types as t; ' + reader)
                     result = request('run', path=str(path), entry='read', inputs=[513])
                     self.assertEqual(result['observation']['value'], 513)

@@ -43,9 +43,9 @@ theorem worker (body : Body q code 12) (v : Arena) (fit : v.links.size < UInt64.
   refine Produces.start body (n:=14) (s:=init) ?_ ?_
   · refine Records.unpack (body.site 0) (match v.object with | .record vs => vs | _ => []) rfl ?_
     refine At.write (body.site 1) 11 v.links.size.toUInt64 rfl ?_
-    refine At.compute (body.site 2) 10 (show v.links.size.toUInt64 >>> 1 = (split v).toUInt64 from shifted fit 1 (by decide)) rfl ?_
-    refine At.write (body.site 3) 12 0 rfl ?_
-    refine At.write (body.site 4) 13 (split v).toUInt64 rfl ?_
+    refine At.bin (body.site 2) (show v.links.size.toUInt64 >>> 1 = (split v).toUInt64 from shifted fit 1 (by decide)) rfl ?_
+    refine At.set (body.site 3) 0 rfl ?_
+    refine At.set (body.site 4) (split v).toUInt64 rfl ?_
     refine Records.pack (body.site 5) (match value v (begin_ v) (whole v) with | .record vs => vs | _ => []) rfl ?_
     exact At.finish (body.site 6) (outputs v) rfl ⟨rfl,rfl,rfl⟩
   · apply initialSlots (n:=2) (inputs v) init rfl _ 12

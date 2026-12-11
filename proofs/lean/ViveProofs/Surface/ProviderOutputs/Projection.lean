@@ -9,8 +9,8 @@ namespace ViveProofs.Surface.ProviderOutputs
 open Vive.Surface
 open Provider
 
-abbrev Held := List (Nat × Vive.Core.Ty)
 abbrev Row := Formal × Nat
+abbrev Held := List Row
 
 def offered (fs : Array Formal) (taken : Std.HashSet Nat) (success : Bool) : List Row :=
   fs.zipIdx.toList.filter (fun (f,i) => outputOn f success (taken.contains i))
@@ -25,13 +25,13 @@ theorem offered_iff : (f,i) ∈ offered fs taken success ↔ Eligible fs taken s
 inductive Partition : List Row → List Nat → Held → Prop
   | empty : Partition [] [] []
   | word (kind : f.ty = .word) (rest : Partition rs ws os) : Partition ((f,i)::rs) (i::ws) os
-  | owner (kind : f.ty ≠ .word) (rest : Partition rs ws os) : Partition ((f,i)::rs) ws ((i,f.ty)::os)
+  | owner (kind : f.ty ≠ .word) (rest : Partition rs ws os) : Partition ((f,i)::rs) ws ((f,i)::os)
 
 private theorem fold (rows : List Row) (use : Row → Bool) :
     let result := rows.foldr (fun (f,i) (words,held) =>
       if !use (f,i) then (words,held)
       else if f.ty == .word then (i::words,held)
-      else (words,(i,f.ty)::held)) ([],[])
+      else (words,(f,i)::held)) ([],[])
     Partition (rows.filter use) result.1 result.2 := by
   induction rows with
   | nil => exact .empty
@@ -55,7 +55,7 @@ theorem partition (h : splitSlots fs taken success = (words,held)) :
 
 /-- The two streams together contain exactly the original slots. -/
 theorem Partition.covers (p : Partition rows words held) :
-    (words ++ held.map Prod.fst).Perm (rows.map Prod.snd) := by
+    (words ++ held.map Prod.snd).Perm (rows.map Prod.snd) := by
   induction p with
   | empty => rfl
   | word _ _ ih => exact ih.cons _
@@ -68,12 +68,12 @@ inductive Placement (env : TypeEnv) (owners : Owners) :
   | word (carrier : physical env owners t = .ok .word)
       (rest : Placement env owners ts ws os slots) :
       Placement env owners (t::ts) (i::ws) os (i::slots)
-  | owner (carrier : physical env owners t = .ok ty) (kind : ty ≠ .word)
+  | owner (carrier : physical env owners t = .ok f.ty) (kind : f.ty ≠ .word)
       (rest : Placement env owners ts ws os slots) :
-      Placement env owners (t::ts) ws ((i,ty)::os) (i::slots)
+      Placement env owners (t::ts) ws ((f,i)::os) (i::slots)
 
 theorem Placement.covers (p : Placement env owners ts words held slots) :
-    slots.Perm (words ++ held.map Prod.fst) := by
+    slots.Perm (words ++ held.map Prod.snd) := by
   induction p with
   | done => rfl
   | word _ _ ih => exact ih.cons _
@@ -101,9 +101,9 @@ private theorem assign (count : words.length + held.length = ts.length)
     · cases held with
       | nil => simp [tag] at hit
       | cons x rest =>
-        obtain ⟨i,carrier⟩ := x
-        by_cases same : carrier = ty
-        · subst carrier
+        obtain ⟨f,i⟩ := x
+        by_cases same : f.ty = ty
+        · subst ty
           simp [tag] at hit
           obtain ⟨slots,p,map⟩ := ih (by simp only [List.length_cons] at count; omega) hit
           exact ⟨_,.owner phys tag p,by simpa using map⟩
@@ -121,13 +121,13 @@ inductive Projection (env : TypeEnv) (owners : Owners) (sig : FunctionType)
   | scalar (fixed : singleton env ts = some n) :
       Projection env owners sig success ts [] [] {singleton := some n}
   | bundled (one : (ts.filter env.isResource).toList = [resource])
-      (carrier : physical env owners resource = .ok ty)
+      (carrier : physical env owners resource = .ok f.ty)
       (fixed : singleton env (ts.filter (!env.isResource ·)) = some n) :
-      Projection env owners sig success ts [] [(i,ty)] {outputs := #[i], singleton := some n}
+      Projection env owners sig success ts [] [(f,i)] {outputs := #[i], singleton := some n}
   | acquisition (one : (ts.filter env.isResource).toList = [resource])
-      (carrier : physical env owners resource = .ok ty)
+      (carrier : physical env owners resource = .ok f.ty)
       (opening : Opens env sig success ts) (status : words.length ≤ 1) :
-      Projection env owners sig success ts words [(i,ty)] {outputs := #[i]}
+      Projection env owners sig success ts words [(f,i)] {outputs := #[i]}
 
 private theorem ordinary (hit :
     (if words.length + held.length = ts.size then do
@@ -148,9 +148,11 @@ theorem projected (split : splitSlots plan.formals taken success = (words,held))
     (hit : ownerEdge env owners sig plan taken success ts = .ok edge) :
     Projection env owners sig success ts words held edge := by
   unfold ownerEdge at hit
-  simp only [split,Bool.and_eq_true,List.isEmpty_iff,pure_bind,refused_bind,beq_iff_eq] at hit
+  rw [split] at hit
+  simp only [Bool.and_eq_true,List.isEmpty_iff,pure_bind,refused_bind,beq_iff_eq] at hit
   split at hit
   · next empty =>
+    simp only [Bool.and_eq_true,List.isEmpty_iff] at empty
     obtain ⟨rfl,rfl⟩ := empty
     split at hit
     · next n fixed =>
@@ -158,7 +160,7 @@ theorem projected (split : splitSlots plan.formals taken success = (words,held))
       exact .scalar fixed
     · exact ordinary hit
   · split at hit
-    · next i carrier =>
+    · next formal i =>
       split at hit
       · next resource one =>
         generalize fixed : (if words = [] then singleton env (ts.filter (!env.isResource ·)) else none)
@@ -207,9 +209,9 @@ private theorem Partition.wordAt (part : Partition rows words held) (slot : i �
     exact ⟨f,.tail _ mem,kind⟩
 
 private theorem Projection.complete (proj : Projection env owners sig success ts words held edge) :
-    edge.outputs.toList.Perm (words ++ held.map Prod.fst) ∨
+    edge.outputs.toList.Perm (words ++ held.map Prod.snd) ∨
     ∃ status i, words = [status] ∧ edge.outputs = #[i] ∧ Opens env sig success ts ∧
-      (status::edge.outputs.toList).Perm (words ++ held.map Prod.fst) := by
+      (status::edge.outputs.toList).Perm (words ++ held.map Prod.snd) := by
   cases proj with
   | ordinary p => exact .inl p.covers
   | scalar _ | bundled _ _ _ => left; rfl

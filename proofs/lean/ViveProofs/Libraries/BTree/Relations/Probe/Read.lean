@@ -74,11 +74,11 @@ theorem read (g : Layout p q t.a.projection) (h : Prepared t.a 0 c i) (lt : i < 
   cases found with
   | none =>
     refine At.clear (g.body.site 19) 6 rfl ?_
-    refine At.write (g.body.site 7) 9 0 rfl ?_
+    refine At.set (g.body.site 7) 0 rfl ?_
     exact At.rebase (follow false d hit ok same) rfl
   | some j =>
     refine At.advance (g.body.site 18) (ok:=true) (t:=slot t w i (i+1) d s) (after:=m) rfl ?_
-    refine At.write (g.body.site 5) 9 1 rfl (At.jump (g.body.site 6) ?_)
+    refine At.set (g.body.site 5) 1 rfl (At.jump (g.body.site 6) ?_)
     exact follow true d hit ok same s
 
 end Probe

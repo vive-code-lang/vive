@@ -66,7 +66,7 @@ theorem worker (t : Trees) (g : Layout p q t.a.projection) (ha : 0 < t.a.n) (hb 
     refine Produces.start g.body (n:=7) (s:=bank) ?_ rfl
     refine At.call g.pick (g.body.site 0) (·.set 5 (ref a)) l rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
     refine At.call g.pick (g.body.site 1) (·.set 6 (ref b)) r rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
-    refine At.write (g.body.site 2) 4 1 rfl ?_
+    refine At.set (g.body.site 2) 1 rfl ?_
     refine At.call g.rank (g.body.site 3) (·.put 4 tag) cmp rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
     refine At.advance (g.body.site 7) (ok:=true) (t:=bank.put 4 tag) (after:=m) rfl ?_
     exact At.finish (g.body.site 4) (args t i j (word tag)) rfl ⟨rfl,rfl,rfl⟩

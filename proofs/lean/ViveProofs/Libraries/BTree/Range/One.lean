@@ -46,7 +46,7 @@ theorem worker {v : Arena} (g : Layout p q v.projection b) (a : Mark v)
   obtain ⟨_,out,mem,ran,start_⟩ := start (pol:=pol) (m:=m) v _ first_ tree cuts.front
   have proof : Produces p pol (Machine.frame q (args a x none)) m (post a x pol m (needed v z)) := by
     refine Produces.start g.body (n:=7) (s:=bank a) ?_ rfl
-    refine At.write (g.body.site 0) 6 0 rfl ?_
+    refine At.set (g.body.site 0) 0 rfl ?_
     refine At.call g.target (g.body.site 1) (fun u => (u.set 4 (out.map Tape.value)).set 5 (stored v 0 x.lo out)) ran
       (by cases b <;> rfl) (by cases b <;> apply Nat.le_refl)
       (restore_pair (by cases b <;> simp [frontSlots]) (by cases b <;> simp [frontSlots]) (by cases b <;> rfl)) ?_

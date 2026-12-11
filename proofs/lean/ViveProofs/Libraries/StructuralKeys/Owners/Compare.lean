@@ -59,14 +59,14 @@ private theorem scan (body : Body q code 4) (left : Position xs i as) (right : P
     | nil =>
       refine eof (body.site 2) rfl rfl (right.bound rfit) right ?_
       have rank : Rank lex (a::as) [] 2 := by constructor <;> simp [lex,precedes]
-      refine At.write (body.site 3) 2 2 rfl ?_
+      refine At.set (body.site 3) 2 rfl ?_
       exact At.finish (body.site 4) (pair _ _ 2) rfl ⟨2,rfl,rfl,rfl,rank⟩
     | cons b bs =>
       refine load (body.site 2) rfl rfl (right.bound rfit) right ?_
       refine cmp (body.site 5) a b rfl ?_ ?_
       · intro eq
         subst b
-        refine At.compute (body.site 8) 5 (increment i) rfl ?_
+        refine At.bin (body.site 8) (increment i) rfl ?_
         refine At.jump (body.site 9) ?_
         have run_ := ih left.next right.next
         apply At.weaken (At.rebase run_ rfl)
@@ -85,7 +85,7 @@ theorem fromInitial (body : Body q code 4) (initial : UInt64) : RelatedFrom init
   let y := Value.owner v ys
   have out : Produces p pol (Machine.frame q (pair x y initial)) m (post x y xs.toList ys.toList m) := by
     refine Produces.start body (s := Words.bank x y initial) (n := 7) ?_ rfl
-    refine At.write (body.site 0) 5 0 rfl ?_
+    refine At.set (body.site 0) 0 rfl ?_
     exact At.rebase (scan body (.start xs) (.start ys) lfit rfit) rfl
   obtain ⟨fuel,_,_,_,ran,r,rfl,rfl,rfl,rank⟩ := out
   exact ⟨fuel,r,ran,IndexedSort.Rank.on rank⟩
