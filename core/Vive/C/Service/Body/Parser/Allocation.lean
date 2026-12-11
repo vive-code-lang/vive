@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Parser.Pieces
+import Vive.C.Mapped.Worker.Parser.Expressions
 
 /-! Read the allocation test, selected allocator and successful issue
 in an observed worker. All repeated slot, bank and size expressions

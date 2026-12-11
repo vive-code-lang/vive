@@ -2,7 +2,7 @@
 import Vive.C.Service.Body.Parser.Allocation
 import Vive.C.Service.Body.Parser.Calls
 import Vive.C.Service.Body.Parser.Bytes
-import Vive.C.Service.Parser
+import Vive.C.Mapped.Owners.Parser
 import Vive.C.Scalar.Function
 import Vive.C.Storage.Parser.Block
 import Vive.C.Floating.Parser
