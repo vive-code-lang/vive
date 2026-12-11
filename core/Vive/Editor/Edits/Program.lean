@@ -80,8 +80,8 @@ def Program.project? (p : Program) : Option Project :=
   | .project linked => some linked.project
   | .file .. => none
 
-private def standalone (r : Input) : IO Program := do
-  let files ← Source.load r.file r.texts
+def ofFile (file : String) (overlay : Source.Texts) (providers : List System.FilePath := []) : IO Program := do
+  let (files,_) ← Source.loadEntry file overlay none providers
   let modules ← IO.ofExcept files.modules
   let source ← IO.ofExcept (Frontend.declarations modules)
   let (checked,requirements) ← IO.ofExcept <| Core.withRequirements source.program fun _ _ c rows => (c,rows)
@@ -101,8 +101,7 @@ private def standalone (r : Input) : IO Program := do
       for value in f.checked.functions do x := x.addValue (labels.get! value.path) value f.checked.types
   return ⟨.file checked files,requirements,modules,docs,files.sourcePaths,x⟩
 
-private def packages (r : Input) : IO Program := do
-  let project ← Project.refresh {packages := r.packages} (.ofList r.texts) none
+def ofProject (project : Project) : IO Program := do
   let linked ← IO.ofExcept project.link
   let mut modules := #[]
   let mut paths := #[]
@@ -137,8 +136,9 @@ private def packages (r : Input) : IO Program := do
   let requirements := Compiler.Package.Member.requirementsByName rows
   return ⟨.project linked,requirements,modules.toList,linked.documents,paths,x⟩
 
-def load (r : Input) : IO Program :=
-  if r.packages.isEmpty then standalone r else packages r
+def load (r : Input) : IO Program := do
+  if r.packages.isEmpty then ofFile r.file r.texts
+  else ofProject (← Project.refresh {packages := r.packages} (.ofList r.texts) none)
 
 def Program.declarations (input : Program) : Std.HashMap (String × Nat × String) Source.Declaration := Id.run do
   let mut sites := {}

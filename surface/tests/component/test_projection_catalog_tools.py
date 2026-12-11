@@ -8,8 +8,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from surface.tests.fixtures.ordering import provider_interface
+
 e = import_module('surface.tests.projection-catalog.tools')
-provider = import_module('surface.tests.component.test_host_algorithm_receiver')
 FROZEN = e.contracts()
 FROZEN_TEXTS = {p: e.frozen(p) for p in e.FREEZES}
 REVISION, BUILD = '1' * 40, '2' * 40
@@ -19,7 +20,7 @@ TOOLS = dict(python='/synthetic/python', lake='/synthetic/lake')
 
 
 def interface():
-    result = provider.interface()
+    result = provider_interface(FROZEN['source_plan']['host_schema'])
     old = next(p for p in result['procedures'] if p['name'] == 'ordering_host')
     old.update(params=[], keyParams=[], orderParams=[], formals=[
         dict(name=name, ty={'kind': 'host-record', 'name': kind}, entry=True, ok=True, err=True,

@@ -42,10 +42,10 @@ The first command uses Git to populate `ports/ffmpeg` and `ports/defradb` from t
 
 ## Compare alternatives
 
-To measure the effect of Vive's loop lowering on the byte sum, export the same source twice. The `before` export uses the default compiler passes, and the `after` export disables loop lowering. Clang compiles both generated C files with the same host flags. For a revision comparison, replace the two `.` arguments with paths to the baseline and candidate checkouts and omit `--after-without loop-lowering`. The runner takes the workload from the checkout where you invoke it and the compiler and runtime from each selected revision. [Optimizer guide](../core/tools/optimizer.md)
+To measure the effect of Vive's loop lowering on the byte sum, export the same source twice. The `before` export uses the default compiler passes, and the `after` export disables loop lowering. Clang compiles both generated C files with the same host flags. The two exports share one compiler build. For a revision comparison, pass `--before BASELINE --after CANDIDATE` with the two checkout paths and omit `--after-without loop-lowering`. The runner takes the workload from the checkout where you invoke it and the compiler and runtime from each selected revision. [Optimizer guide](../core/tools/optimizer.md)
 
 ```sh
-./benchmarks/bench prepare opt-byte-range-sum --before . --after . --after-without loop-lowering --out "$bench_dir/portable"
+./benchmarks/bench prepare opt-byte-range-sum --before . --after-without loop-lowering --out "$bench_dir/portable"
 ./benchmarks/bench check opt-byte-range-sum --prepared "$bench_dir/portable" --out "$bench_dir/ablation"
 ./benchmarks/bench run opt-byte-range-sum --built "$bench_dir/ablation" --seed 101 --out "$bench_dir/seed-101"
 ./benchmarks/bench run opt-byte-range-sum --built "$bench_dir/ablation" --seed 202 --out "$bench_dir/seed-202"

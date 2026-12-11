@@ -4,7 +4,7 @@ from pathlib import Path
 import unittest
 
 from surface.tests.native import Diagnostic, check
-from surface.tests.ordering_fixture import host_library
+from surface.tests.fixtures.ordering import host_library
 from surface.tests.structured_support import count_nodes, project
 
 

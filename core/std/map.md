@@ -14,10 +14,14 @@ refuse when the key is absent. A count can be copied before editing the
 table again. A buffer owns its allocation, so borrow it to read a word
 while the table holds it.
 
+<!-- vive:check -->
 ```vive
-fn count_for counts:&HashMap<word,word>, val key:word => counts.map_copy(&key)?
+imports std/owned_map_storage
 
-fn first_word rows:&HashMap<word,buffer<word>>, val key:word =>
+fn count_for(counts:&HashMap<word,word>, val key:word) -> word
+  counts.map_copy(&key)?
+
+fn first_word(rows:&HashMap<word,buffer<word>>, val key:word) -> word
   map_get rows key words ?
   return words[0]
 ```
@@ -28,7 +32,7 @@ From the repository root, build the compiler with the [pinned Lean toolchain](..
 
 ```sh
 ./dev build vive
-core/.lake/build/bin/vive run core/tests/integration/typed_modules/std_map.vive run 83
+./vive run core/tests/integration/typed_modules/std_map.vive run 83
 ```
 
 Expect `{"status":"ok","result":83}`. The program offers a row containing
@@ -60,6 +64,7 @@ surface = ["store.vive"]
 The store defines a record, names its map type, and exports a lookup that lends
 the payload. These declarations come from the provider.
 
+<!-- vive:check -->
 ```vive
 module store;
 import std.map as table;
@@ -257,8 +262,8 @@ repository root. The consumer adds a payload of `40` and a revision of `2`
 three times, returning `126`. The drain example returns its input, `83`.
 
 ```sh
-core/.lake/build/bin/vive run core/tests/integration/typed_modules/consumer.vive exercise 3
-core/.lake/build/bin/vive run core/tests/integration/typed_modules/map_iteration.vive run 83
+./vive run core/tests/integration/typed_modules/consumer.vive exercise 3
+./vive run core/tests/integration/typed_modules/map_iteration.vive run 83
 ```
 
 For changes to map contracts, run the integration drivers with Python 3.11+

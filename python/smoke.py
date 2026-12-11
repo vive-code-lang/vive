@@ -613,17 +613,22 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
     # A dangling override gains a target, then switches to an older implementation.
     override = work / "std/bfloat16.vive"
     override.parent.mkdir(exist_ok=True)
+    branch = work / "variants/branch"
+    branch.mkdir(parents=True)
+    (override.parent / "branch").symlink_to(branch)
+    override.symlink_to("branch/../selected.vive")
+    selected = branch.parent / "selected.vive"
     truncate = work / "truncate.vive"
     upward = work / "upward.vive"
     upward.write_text("module std.bfloat16;\n"
                       "pub fn narrow_row(edit dst:mutbytes, src:bytes) { dst[0]=src[2]+1; dst[1]=src[3]; }\n")
-    override.symlink_to(truncate)
+    selected.symlink_to(truncate)
     run(build, "edited")
     truncate.write_text("module std.bfloat16;\n"
                         "pub fn narrow_row(edit dst:mutbytes, src:bytes) { dst[0]=src[2]; dst[1]=src[3]; }\n")
     run(build, "edited", "truncate")
-    override.unlink()
-    override.symlink_to(upward)
+    selected.unlink()
+    selected.symlink_to(upward)
     run(build, "edited")
     override.unlink()
     run(build, "edited")

@@ -210,6 +210,13 @@ globs = ["unit.+"]
 [[lean_lib]]
 name = "CoreClients"
 globs = ["tests.integration.+", "std.tests.+"]
+moreLeancArgs = ["-O0"]
+
+# Share one optional binary across the optimizer's loop-plan clients.
+[[lean_exe]]
+name = "loopPlans"
+root = "tests.integration.loop_plans.Replay"
+moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_lib]]
 name = "CoreExampleChecks"

@@ -7,7 +7,7 @@ import unittest
 from surface.tests.native import Diagnostic, export, load
 from surface.tools import context
 from surface.tools.authored_source import Graph
-from surface.tests.component.test_failure_scope_experiment import interface, library
+from surface.tests.fixtures.failure_scopes import interface, library
 
 fixtures = importlib.import_module('surface.tests.resources.failure-scope.modules.fixtures')
 

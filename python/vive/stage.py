@@ -29,9 +29,12 @@ def _source_inputs(paths):
         seen.add(path)
         pending.append(path.parent)
         if path.is_symlink():
-            yield path.parent
-            target = Path(os.path.abspath(path.parent / path.readlink()))
-            yield target
+            # A relative target's ".." follows directory links first.
+            # Walk the spelling too, so each intermediate link stays watched.
+            parent = Path(os.path.realpath(path.parent))
+            yield parent
+            target = parent / path.readlink()
+            yield Path(os.path.realpath(target))
             pending.append(target)
 
 

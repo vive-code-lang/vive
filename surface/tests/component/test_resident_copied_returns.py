@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 
 from benchmarks.build import lake_for
-from surface.tests.native import export, load
+from surface.tests.native import load
 from surface.tests.fixtures.core import ProviderTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -66,14 +66,6 @@ class ResidentCopiedReturns(ProviderTestCase):
             shutil.copy2(base/'application.vive', root/'application.vive')
             yield root
 
-    def core_modes(self, checked, label):
-        for mode in ('inline', 'shared'):
-            core, mapping = export(checked, 'run', calls=mode)
-            self.assertTrue(mapping)
-            target = self.directory/(label+'-'+mode+'.vive')
-            target.write_text(core)
-            self.core_admits(target)
-
     def test_named_sum_and_scalar_Result_returns_preserve_APIs_and_actual_Core(self):
         for cohort in ('', 'guard'):
             expected = None
@@ -84,7 +76,7 @@ class ResidentCopiedReturns(ProviderTestCase):
                         expected = checked.api('run')
                     else:
                         self.assertEqual(checked.api('run'), expected)
-                    self.core_modes(checked, (cohort or 'main')+'-'+treatment)
+                    self.check_exports(checked, self.directory, (cohort or 'main')+'-'+treatment)
         copied = load(PACKET/'control/std/vector.vive', self.library)
         candidate = load(PACKET/'candidate/std/vector.vive', self.library)
         self.assertEqual(candidate.api(), copied.api())
@@ -112,7 +104,7 @@ class ResidentCopiedReturns(ProviderTestCase):
                 self.assertEqual(checked.functions['std.vector.'+name]['result'], result)
             # Source calls lower in a fresh function context; later Core inlining
             # must not mistake double's own return for its caller's loan return.
-            self.core_modes(checked, 'scalar-helpers')
+            self.check_exports(checked, self.directory, 'scalar-helpers')
 
     def test_resident_return_snapshots_nested_copyable_payloads(self):
         shapes = [
@@ -141,7 +133,7 @@ class ResidentCopiedReturns(ProviderTestCase):
                     load(root/'application.vive', self.library)
                     vendor.write_text(base+candidate)
                     admitted = load(root/'application.vive', self.library)
-                    self.core_modes(admitted, 'early-' + label)
+                    self.check_exports(admitted, self.directory, 'early-' + label)
             # Identical nominal and guard body, different incoming authority.
             anchor = 'pub guarded_copy(view vec:Vector,index:Count,selected:Bool)'
             self.assertEqual(base.count(anchor), 1)

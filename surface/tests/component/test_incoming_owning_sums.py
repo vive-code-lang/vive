@@ -6,12 +6,13 @@ import re
 import tempfile
 import unittest
 
+from surface.tests.fixtures.sources import load_fixture
+from surface.tests.fixtures.writer import UNCERTAINTY, writer_interface
 from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.component.test_consuming_variant_source import HERE, interface
-from surface.tests.component.test_public_owning_contracts import sources as contracts
 from surface.tools import context
 
 PACKET = Path(__file__).resolve().parents[1]/'modules/incoming-owning-sums'
+contracts = load_fixture('public_owning_sources', PACKET.parent / 'public-owning-contracts/sources.py')
 SOURCE = (PACKET/'candidate.vive').read_text()
 CASES = json.loads((PACKET/'PROFILE-CASES.json').read_text())['rows']
 
@@ -29,7 +30,7 @@ class IncomingOwningSums(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             contracts.materialize(root, client=source, contract=contract)
-            yield load(root/'client.vive', Provider.for_source(HERE/'provider.vive', interface()))
+            yield load(root/'client.vive', Provider.for_source(UNCERTAINTY/'provider.vive', writer_interface()))
 
     def test_private_profile_and_single_rename_are_admitted(self):
         for row in CASES:

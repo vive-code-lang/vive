@@ -27,8 +27,7 @@ private def checkPairBudget (planes : Nat) (expected : Option String) : IO Unit 
   unless reordered == expected.isNone && expected.all (fun why => assessments.any (·.reason == why)) do
     throw (IO.userError s!"incorrect unrolled-plane schedule for {planes} planes")
 
-def main (args : List String) : IO Unit := do
-  let [file] := args | throw (IO.userError "expected affine loop fixture")
+def LoopPlanCases.affine (file : String) : IO Unit := do
   let g ← Vive.Compiler.load file
   let effects := EffectPlan.build g (InputPlan.analyze g)
   for (name,kind) in [("transpose_band","tile"),("fill_columns","interchange"),

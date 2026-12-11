@@ -96,7 +96,7 @@ test-root:
 	$(PYTHON) -m unittest discover -s tests
 
 test-surface-unit:
-	$(PYTHON) -m unittest discover -s surface/tests/unit
+	$(PYTHON) scripts/surface_tests.py surface/tests/unit
 
 .PHONY: surface-compiler surface-tools surface-collections
 surface-compiler:

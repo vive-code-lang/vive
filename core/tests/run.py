@@ -48,8 +48,8 @@ def lean(path, *args, run=True):
     return Check(path, (imports(path),), command, CORE)
 
 
-def compiled(path, target, *args):
-    return Check(INTEGRATION / path, (target,), (CORE / '.lake/build/bin' / target, *args), CORE)
+def compiled(path, target, *args, replays=()):
+    return Check(INTEGRATION / path, (target,), (CORE / '.lake/build/bin' / target, *args), CORE, replays)
 
 
 def python(path, *targets, args=(), replay=()):
@@ -98,6 +98,10 @@ def logical_clients():
         if script.stem == 'declarations':
             targets.append('surfaceCompiler')
         yield python(script, *targets, replay=replay)
+
+
+def loop_plan(path, *args):
+    return compiled(path, 'loopPlans', *args, replays=(INTEGRATION / 'loop_plans/Replay.lean',))
 
 
 def lane_clients():
@@ -219,11 +223,13 @@ SUITES = {
           for name, tool in [('ownership', 'vive'), ('policies', 'vive'), ('workers', 'nativeC')]),
     ],
     'core-loop-integration': [
-        lean('checked_optimizer/OrderedMaps.lean', 'tests/fixtures/media/pcm.vive'),
+        loop_plan('checked_optimizer/OrderedMaps.lean', 'maps', 'tests/fixtures/media/pcm.vive'),
         lean('ordered_loops/Guards.lean'),
-        lean('loop_plans/Reference.lean', '../benchmarks/studies/core/checked_lanes/fixtures/byte/multiview.vive'),
-        lean('loop_plans/AffineExits.lean'), lean('loop_plans/CallAccess.lean'), lean('loop_storage.lean'),
-        lean('loop_affine/Plans.lean', 'tests/integration/loop_affine/kernels.vive'),
+        loop_plan('loop_plans/Reference.lean', 'reference', '../benchmarks/studies/core/checked_lanes/fixtures/byte/multiview.vive'),
+        loop_plan('loop_plans/AffineExits.lean', 'exits'),
+        loop_plan('loop_plans/CallAccess.lean', 'calls'),
+        loop_plan('loop_storage.lean', 'storage'),
+        loop_plan('loop_affine/Plans.lean', 'affine', 'tests/integration/loop_affine/kernels.vive'),
         python('loop_affine/check.py', 'nativeC'),
         python('loop_affine/rank.py', 'vive', 'nativeC', REFERENCE_CASES),
         python('loop_qualification/refusing_nest.py', 'nativeC', REFERENCE_CASES),

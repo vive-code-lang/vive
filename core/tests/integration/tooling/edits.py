@@ -83,10 +83,12 @@ def logical_bodies(directory):
 
 def templates():
     path = ROOT/'surface/tests/inference/private-numeric-generics/candidate.vive'
+    # A caller of one specialization pins the whole authored callee.
+    caller = batch.inspect(path, ['run_count'])
     plan = batch.inspect(path, ['max'])
     plan['edits']['candidate.vive::max']['body'] = '{ return a; }'
     plan['checks'] = [case('run_count', [1, 2], 1), case('run_byte', [3, 201], 3)]
-    result = batch.apply(path, plan, preview=True)
+    result = batch.apply(path, caller, plan, preview=True)
     assert len(result['affected_callers']) == 5
 
 

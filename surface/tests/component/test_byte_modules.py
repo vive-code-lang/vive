@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess,tempfile,unittest
 from unittest.mock import patch
 from surface.tests.native import Diagnostic, Provider, check, export, load, request
-from surface.tests.component.test_helper_windows import interface
+from surface.tests.fixtures.byte_views import readonly_interface as interface
 
 ROOT=Path(__file__).resolve().parents[3];HERE=ROOT/'surface/tests/libraries/borrowed-bytes/modules'
 

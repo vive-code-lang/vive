@@ -14,7 +14,7 @@ import tempfile
 from uuid import uuid4
 
 from native_artifacts import bind_rust
-from native_build_inputs import locked, publish_if_changed
+from native_build_inputs import locked, publish_if_changed, replace_if_changed
 from native_objects import assemble_archive, build_rust_tool, compile_object
 
 CORE = Path(__file__).resolve().parents[1]
@@ -39,7 +39,9 @@ def member_flags(libraries, library, target, out):
     with locked(probe):
         build_rust_tool(CORE / "tools/rust_views.rs", probe, rust)
     # Each export gets offsets and an alloc type witness from its target compiler.
-    args = [probe, rust, target or "", out, view_crate(library), *shlex.split(os.environ.get("RUSTFLAGS", ""))]
+    # Keep the temporary source directory out of the witness's crate metadata.
+    args = [probe, rust, target or "", out, view_crate(library),
+            *shlex.split(os.environ.get("RUSTFLAGS", "")), f"--remap-path-prefix={out}=."]
     return subprocess.check_output(args, text=True).splitlines()
 
 
@@ -123,7 +125,7 @@ def build(entries, libraries, library, native=NATIVE, cc=None, cflags=(), goal=N
             (out / archive.name).replace(archive)
         if members:
             witness = f"lib{view_crate(library)}.rlib"
-            (out / witness).replace(libraries / witness)
+            replace_if_changed(libraries / witness, out / witness)
         for output, source in modules.items():
             if output is None:
                 sys.stdout.write(source)
