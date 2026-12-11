@@ -4324,6 +4324,8 @@ struct Current cost:word
 """
     source = header + """fn caller input -> a b c
   Idle := Current(input)
+  let Mode_cost:array<word,1> = ..0
+  guard Mode_cost[0] == 0
   rate := Busy.ratio
   text := ::Busy.label
   extra = 0
@@ -4352,6 +4354,7 @@ codes DeviceBook_code columns text:bytes
   Red "abc"
   Blue ""
 types Device: Book
+codes: Book::*
 places: word
 private fn step(edit n) -> index
   index = n
@@ -4359,6 +4362,8 @@ private fn step(edit n) -> index
 fn caller(i) -> first second last
   n := i
   DeviceBook := "ab"
+  fixed := Red.code_text
+  guard fixed.len == 2
   left := Book.code_text[step(edit n)?]
   right := DeviceBook_code.text[i]
   return left.len, right.len, n + DeviceBook.u8[i]

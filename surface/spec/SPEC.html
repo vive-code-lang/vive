@@ -1510,7 +1510,9 @@ fn event_for name:bytes -&gt; code:word
 The same rule applies to floating-point and byte columns. Relative
 <code>::Begin.cost</code> selects its family under <code>codes:</code>, and <code>Begin.cost</code>
 works for an opened member. Resolve the member by name before selecting
-the column. A local binding takes precedence over an opened name.
+the column. A local binding takes precedence over an opened member name.
+Once the member resolves, its column belongs to that family even if a
+local place or a different family has the same generated table name.
 If the member name is ambiguous, qualify it with its family. The
 <code>Family::Member.mask</code> form denotes the member's bit mask. Use <code>Family.mask[index]</code>
 for a column called <code>mask</code>.</p>

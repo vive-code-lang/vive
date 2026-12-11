@@ -148,7 +148,7 @@ def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (S
 
 def indexedTable? (base : Expr) : Compile (Option TableRead) := do
   let some (root,field) := tableBase? base | return none
-  if (← nameType root.text).isSome then return none
+  if !root.isColumn && (← nameType root.text).isSome then return none
   let st ← get
   match st.codes.indexedTable? (fun k => st.tables[k]?) root field with
   | .error msg => problem root msg
