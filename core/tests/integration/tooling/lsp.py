@@ -180,14 +180,15 @@ def session(work):
     open_file("helper", "module helper; pub keep(x:Bool)->Bool !{spawn} {return x;}\n"
               "pub record Pair { n:word; }\n"
               "pub fn first(item:ref<Pair>) -> y:word = item.n;\n")
-    open_file("mixed", "module mixed; import helper as h;\n"
+    open_file("mixed", "module mixed; import helper as h; import helper as longer;\n"
               "pub run(x:Bool)->Bool !{spawn} {return h.keep(x);}\n"
-              "pub fn copy(item:ref<h.Pair>) -> y:word = h.first(item)?;\n")
+              "pub fn copy(item:ref<longer.Pair>) -> y:word = h.first(item)?;\n")
     call = len("pub run(x:Bool)->Bool !{spawn} {return ")
     ask(37, "signatureHelp", "mixed", 1, call + len("h.keep("))
     ask(38, "definition", "mixed", 1, call + 3)
     ask(39, "completion", "mixed", 1, call)
-    ask(47, "signatureHelp", "mixed", 2, len("pub fn copy(item:ref<h.Pair>) -> y:word = h.first("))
+    ask(47, "signatureHelp", "mixed", 2, len("pub fn copy(item:ref<longer.Pair>) -> y:word = h.first("))
+    ask(50, "definition", "mixed", 2, len("pub fn copy(item:ref<longer."))
     open_file("compact", "module compact;\n"
               "pub prefer[T](x:T,y:T)->T {return x;}\n"
               "pub present(view data:Bytes)->Bool {return true;}\n")
@@ -204,7 +205,8 @@ def session(work):
     start = len("module helper; pub ")
     assert values[38] == {**doc("helper"), "range": {"start": at(0, start), "end": at(0, start + 4)}}
     helpers = [s["label"] for s in values[39] if "keep" in s["label"] or "surface_link" in s["label"]]
-    assert helpers == ["h.keep"], helpers
+    assert sorted(helpers) == ["h.keep", "longer.keep"], helpers
+    assert values[50] == {**doc("helper"), "range": {"start": at(1, 11), "end": at(1, 15)}}
     assert values[47]["signatures"][0]["parameters"][0]["label"] == "item: ref<h.Pair>", values[47]
     assert values[48]["contents"]["value"] == "prefer[T](x: T, y: T) -> T"
     assert values[49]["contents"]["value"] == "present(view data: Bytes) -> Bool"
