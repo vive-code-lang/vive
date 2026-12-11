@@ -2032,15 +2032,17 @@ indentation as `static if`. A plain `else` still pairs with a run-time
 You can also write `static let wide = n > 1` followed by `static if wide`.
 The ordinary `if` above selects the read at run time.
 
-Use `static let` to calculate a word during expansion. You can
-use the result in generated names, loop limits and expressions.
+Write `static name := expression` or `static let name = expression`
+to calculate a word during expansion. Both forms work in a procedure,
+a declaration template, a generated table or an assembly fragment.
+Use the result in names, loop limits and expressions.
 
 ```vive
 fn dot_pairs x0 x1 x2 x3:word -> :word
   sum = 0
   static for i in ..2
-    static let left = 2 * i
-    static let right = left + 1
+    static left := 2 * i
+    static right := left + 1
     sum += x{left} * x{right}
   return sum
 ```

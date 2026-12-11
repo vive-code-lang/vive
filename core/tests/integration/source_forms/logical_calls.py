@@ -3496,7 +3496,7 @@ fragment Relay dst term
   expand Add dst term
 fragment Visit input:word count dst=sum local .. {width}
   static for size axis in [2 width]
-    static let limit = size
+    static limit := size
     row := Edge(input.bits[..count], Offset::delta)
     {width} = row.axis
     if {width} then delta = row.delta

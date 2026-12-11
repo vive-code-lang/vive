@@ -45,8 +45,8 @@ private def selectorEnd (ts : Array Token) (start : Nat) :=
 private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindings) : Option Scope := do
   guard (ts[i]!.text == "static")
   let keyword ← ts[i+1]?
-  if keyword.text == "let" then
-    let (key,s) ← (Pass.finish StaticWord.binder {path := "",tokens := ts,pos := i+2}).toOption
+  if FamilyDirective.operation ts i == "let" then
+    let (key,s) ← (StaticWord.binder "" ts i).toOption
     let brace := "{" ++ Family.unbraced key ++ "}"
     let inner := (outer.erase key).insert brace brace
     return ⟨ts[i]!.column-1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,inner,none⟩

@@ -41,7 +41,7 @@ logical-declaration = local-names | ambient-declaration | logical-type-decl | co
 (* A logical declaration can itself be a family instance or another static header with its body. *)
 template-declaration = logical-declaration | "private", "ambient", ambient-name, ambient-name, ".", ambient-operation, NEWLINE
                      | provider-binding, ( "effect" | "nowait" ), template-effect-name, effect-target, [ ":", CORE-NAME ], NEWLINE
-                     | "static", "let", family-parameter, "=", logical-value, NEWLINE
+                     | static-binding, NEWLINE
                      | "static", "if", logical-value, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT,
                        [ "static", "else", NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ] ;
 (* Each name takes the next integer starting from zero unless the author
@@ -65,7 +65,7 @@ projected-rows = projected-row, { projected-row } ;
 projected-name = ( code-name | family-name ), [ "=", ( INT | code-name | family-name ) ] ;
 projected-row = ( projected-name | "(", projected-name, { projected-name }, ")" ), { [ code-name, ":" ], ( code-attribute | family-symbol | projected-bytes ) }, NEWLINE
               | catalog-call
-              | "static", "let", family-parameter, "=", logical-value, NEWLINE
+              | static-binding, NEWLINE
               | "static", "if", logical-value, NEWLINE, INDENT, projected-rows, DEDENT,
                 [ "static", "else", NEWLINE, INDENT, projected-rows, DEDENT ]
               | "static", "for", family-parameters, "in", ( code-name | family-name | family-rows ),
@@ -113,7 +113,7 @@ projected-piece = byte-part | family-parameter | "..", projected-key, ".", proje
 projected-bytes = "(", projected-piece, { projected-piece }, ")" ;
 family-declaration = family-member | logical-type-decl | ambient-declaration
                    | static-header, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT
-                   | "static", "let", family-parameter, "=", logical-value, NEWLINE
+                   | static-binding, NEWLINE
                    | "static", "if", logical-value, NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT,
                      [ "static", "else", NEWLINE, INDENT, family-declaration, { family-declaration }, DEDENT ] ;
 arithmetic-mode = ( "checked" | "wrapping" ), [ "ambient" ] ;
@@ -133,13 +133,14 @@ literal-table = "static", "table", IDENT,
 literal-table-line = family-lines, [ "," ], NEWLINE ;
 generated-rows = generated-row, { generated-row } ;
 generated-row = literal-table-line | catalog-call
-              | "static", "let", family-parameter, "=", logical-value, NEWLINE
+              | static-binding, NEWLINE
               | "static", "if", logical-value, NEWLINE, INDENT, generated-rows, DEDENT,
                 [ "static", "else", NEWLINE, INDENT, generated-rows, DEDENT ]
               | "static", "for", family-parameters, "in", ( code-name | family-name | family-rows ),
                 NEWLINE, INDENT, generated-rows, DEDENT ;
 (* A caller block supplies rows at the fragment's splice. *)
 catalog-call = fragment-call, NEWLINE, [ INDENT, (projected-rows | generated-rows), DEDENT ] ;
+static-binding = "static", ( family-parameter, ":=" | "let", family-parameter, "=" ), logical-value ;
 static-header = "static", "for", family-parameters, "in", ( family-rows | code-name ) ;
 fragment-header = [ "asm" ], "fragment", template-head, [ "local", fragment-local, { [ "," ], fragment-local } ] ;
 fragment-local = family-parameter | ".." ;
@@ -496,7 +497,7 @@ logical-line = ( conditional-rule | "let", ( "..", CORE-NAME | logical-local, { 
                  | logical-value, ",", logical-results
                  | "on", "fail", ( "return", [ logical-results ] | "goto", CORE-NAME | frame-word, frame-arguments, [ "either" ] )
                  | logical-cleanup
-                 | "static", "let", family-parameter, "=", logical-value
+                 | static-binding
                  | static-bytes
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
 logical-control = ordered-assignment | logical-inline | logical-alternate | ( fragment-call | direct-fragment-call | lexical-head | indexed-edit | region-edit | logical-using | "on", "fail" | "with", "ambient" | logical-opening
