@@ -103,7 +103,7 @@ theorem Nominal.positions (nom : Nominal rs r) (flags : Anchors r) (host : r.isH
     (subst : BindsTypes (findDecl? rs Record.name) r.params ps args) (member : f ∈ r.fields) :
     (f.ty.subst args).isLoan = false ∧ (((f.ty.subst args).scopedRoots? rs).isSome → pairedRole r f) := by
   have valid := nom.2.2.2 f member
-  simp [FieldType,flags.direct empty,host,Record.sameRootField,empty] at valid
+  simp [FieldType,flags.direct empty,host,Record.sameRootField,ScopedRecords.sameRootField,empty] at valid
   change Formed (findDecl? rs Record.name) r.params (pairedRole r f) f.ty at valid
   rcases valid.substitute subst with positioned | stored
   · refine ⟨positioned.noLoan,fun issued => ?_⟩

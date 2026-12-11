@@ -34,11 +34,14 @@ def Ty.anchorView (root : Ty) : Ty := match root with
 
 /-- Each private position field may depend on the same immutable view as
     its container. Other fields use ordinary storage admission. -/
-def Record.sameRootField (r : Record) (records : List Record) (field : Field) : Bool :=
+@[specialize] def ScopedRecords.sameRootField (find : String → Option Record) (r : Record) (field : Field) : Bool :=
   match r.anchor with
   | some root => r.anchorField.isNone && r.isPrivate && !r.isResource &&
-    r.readableFields.isEmpty && root.byteCarrier != .mutbytes && field.ty.scopeRoot? records == some root
+    r.readableFields.isEmpty && root.byteCarrier != .mutbytes && ScopedRecords.root? find field.ty == some root
   | none => false
+
+abbrev Record.sameRootField (r : Record) (records : List Record) (field : Field) :=
+  ScopedRecords.sameRootField (findDecl? records Record.name) r field
 
 /-- Field positions in a paired record retain the roles named in its declaration,
     even if their types and the types of their views are equal. -/
@@ -112,14 +115,17 @@ abbrev Ty.scopedRoots? (ty : Ty) (records : List Record) :=
   ScopedRecords.roots? (findDecl? records Record.name) ty
 
 /-- Resolve a wrapper's fixed field in the type parameters of its declaration. -/
-def Record.rootProjection? (r : Record) (records : List Record) : Option (Nat × Field) := do
+@[specialize] def ScopedRecords.projection? (find : String → Option Record) (r : Record) : Option (Nat × Field) := do
   let field ← r.anchorField
   let .named name args ← r.anchor | none
-  let root ← findDecl? records Record.name name
+  let root ← find name
   guard (root.canReadFieldAt r.layoutSite field)
   let fields := root.fieldsAt args
   let index ← fields.findIdx? (·.name == field)
   return (index, fields[index]!)
+
+abbrev Record.rootProjection? (r : Record) (records : List Record) :=
+  ScopedRecords.projection? (findDecl? records Record.name) r
 
 namespace ScopedRecords
 

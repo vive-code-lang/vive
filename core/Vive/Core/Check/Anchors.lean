@@ -8,7 +8,7 @@ import Vive.Core.Check.Provenance
 namespace Vive.Core.Check
 open Result
 
-private theorem projections_checked (done : checkRecord p find r = .ok ()) : checkProjections p r = .ok () := by
+private theorem projections_checked (done : checkRecord find r = .ok ()) : checkProjections find r = .ok () := by
   unfold checkRecord at done
   split at done <;> try contradiction
   simp only [pure_bind] at done
@@ -18,13 +18,13 @@ private theorem projections_checked (done : checkRecord p find r = .ok ()) : che
   obtain ⟨_,ok,_⟩ := bind_ok done
   exact atSource_ok ok
 
-theorem projection_anchors (checked : checkProjections p r = .ok ()) : Typing.Anchors r := by
+theorem projection_anchors (checked : checkProjections find r = .ok ()) : Typing.Anchors r := by
   unfold checkProjections at checked
   constructor
   · intro field
     cases eq : r.anchor <;> try rfl
-    have no : r.rootProjection? p.records = none := by
-      unfold Record.rootProjection?
+    have no : ScopedRecords.projection? find r = none := by
+      unfold ScopedRecords.projection?
       cases r.anchorField <;> simp [eq,Option.bind]
     simp only [field,↓reduceIte,no] at checked
     repeat' first | contradiction | split at checked
@@ -37,10 +37,10 @@ theorem projection_anchors (checked : checkProjections p r = .ok ()) : Typing.An
     simp only [pair,flag,Bool.false_eq_true,↓reduceIte] at checked
     repeat' first | contradiction | split at checked
 
-private theorem projection_roles (checked : checkProjections p r = .ok ()) (pair : r.pairedFields.isSome) :
-    (r.pairRoots? p.records (r.params.map Ty.var)).isSome := by
+private theorem projection_roles (checked : checkProjections find r = .ok ()) (pair : r.pairedFields.isSome) :
+    (ScopedRecords.pair? find r (r.params.map Ty.var)).isSome := by
   unfold checkProjections at checked
-  cases flag : (r.pairRoots? p.records (r.params.map Ty.var)).isSome <;> try rfl
+  cases flag : (ScopedRecords.pair? find r (r.params.map Ty.var)).isSome <;> try rfl
   simp only [pair,flag,Bool.false_eq_true,↓reduceIte] at checked
   repeat' first | contradiction | split at checked
 

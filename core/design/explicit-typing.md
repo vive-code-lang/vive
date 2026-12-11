@@ -225,7 +225,8 @@ use the same [name index](../Vive/Analysis/NameIndex.lean). Building it
 reports a repeated name. `NameIndex.checked_iff` proves that it accepts
 exactly the lists with distinct names and finds the same declaration as a
 search in source order. The [record checker](../Vive/Core/Check/Records.lean)
-keeps that index for derived permissions, C object layouts and procedure slots.
+uses the index for anchored fields, paired positions and projections.
+The same index serves derived permissions, C object layouts and procedure slots.
 `Check.records_checked` proves that every input record passed its field
 and attribute checks and that ordering returned the checked record list.
 `CheckedRecords.perm` shows that ordering preserved every declaration.

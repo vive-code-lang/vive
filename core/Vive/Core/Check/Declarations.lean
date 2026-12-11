@@ -76,7 +76,7 @@ def Check.checkCallLoanSource (concreteImage : Bool) (d : Proc) : Result Unit :=
       throw s!"{l.location}: temporary views are issued by call elaboration"
 
 def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc)
-    (types : SlotChecks p := {}) : Result Unit := do
+    (types : SlotChecks p.records := {}) : Result Unit := do
   checkCallLoanSource concreteImage d
   if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
   atSource d.location (checkDecl p d concreteImage types.record)
@@ -130,7 +130,7 @@ def Check.checkDisposalWorker (p : Program) (r : Record) (concreteImage : Bool) 
       disposalWorker r (← findProc p target)
 
 def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do
-  let scope ← checkRecords p
+  let scope ← checkRecords p.records
   let records := scope.ordered
   let mut objects := ObjectShape.Admissions.start (Thunk.pure scope.index)
   let mut derived : Derivations := {}
@@ -163,7 +163,7 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
   declarations.forM fun d => checkLocal p concreteImage d types
   return records
 
-theorem Check.records_checked (checked : checkDeclarations p locals concrete = .ok rs) : CheckedRecords p rs := by
+theorem Check.records_checked (checked : checkDeclarations p locals concrete = .ok rs) : CheckedRecords p.records rs := by
   unfold checkDeclarations at checked
   obtain ⟨scope, _, checked⟩ := Result.bind_ok checked
   repeat' first

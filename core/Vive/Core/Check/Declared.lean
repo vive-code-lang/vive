@@ -119,14 +119,14 @@ theorem method_parameter (done : checkDecl p d concrete = .ok ()) (leaf : d.nati
   exact Bool.eq_false_iff.mpr (fun e => h (Bool.or_eq_true_iff.mpr (.inl e)))
 
 private theorem host_record (hit : (do
-    let r ← findRecord p n
+    let r ← requireRecord n (findDecl? rs Record.name n)
     unless r.isHostView do throw err : Result Unit) = .ok ()) :
-    Typing.Found (findDecl? p.records Record.name n) (·.isHostView = true) := by
+    Typing.Found (findDecl? rs Record.name n) (·.isHostView = true) := by
   obtain ⟨r,h,view⟩ := bind_ok hit
-  refine ⟨r,findRecord_iff.mp h,?_⟩
+  refine ⟨r,requireRecord_iff.mp h,?_⟩
   split at view <;> first | assumption | contradiction
 
-theorem host_type {p : Program} (hit : checkHostKind (findDecl? p.records Record.name) kind = .ok ()) : Typing.SlotType p.records params (.host kind) := by
+theorem host_type (hit : checkHostKind (findDecl? rs Record.name) kind = .ok ()) : Typing.SlotType rs params (.host kind) := by
   unfold checkHostKind at hit
   split at hit <;> first | trivial | exact host_record hit
 
