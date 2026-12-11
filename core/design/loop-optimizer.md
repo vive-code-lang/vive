@@ -351,7 +351,10 @@ Suppose two paths check for at least 8 and 16 bytes before they
 join. A one-byte read at offset zero leaves at least seven bytes
 to spare on both paths. The solver proposes the stronger eight-byte
 bound and checks it on every incoming edge. Later reads can reuse
-that fact while the extent stays unchanged. Offset 8 still needs
+that fact while the extent stays unchanged. For inequalities of the form
+`terms + offset ≥ 0`, a smaller offset gives a stronger bound on the
+same terms. [`Row.entails_iff`](../Vive/Core/Optimize/Elision/Certificate.lean)
+states exactly when a row justifies a demand. Offset 8 still needs
 a check. Before the first possible loop header, every predecessor has
 a smaller instruction number. The search records a fact there only
 after checking its predecessors. Inside a cycle, a search can depend

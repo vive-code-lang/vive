@@ -9,8 +9,20 @@ namespace Vive.Core.Optimizer.Elision
 
 abbrev Row := List Form
 
+private def recorded (g : Form) : Row → Bool
+  | [] => false
+  | f :: rest => f.subsumes g || recorded g rest
+
 def Row.entails (row : Row) (g : Form) :=
-  g.obvious || row.any (fun f => f.offset ≤ g.offset && f.terms == g.terms)
+  g.obvious || recorded g row
+
+/-- An obvious bound needs no row. Otherwise a fact with the same
+    linear part and no larger offset suffices. -/
+theorem Row.entails_iff {row : Row} {g : Form} : row.entails g ↔
+    g.obvious ∨ ∃ f ∈ row, f.offset ≤ g.offset ∧ f.terms = g.terms := by
+  have found : recorded g row ↔ ∃ f ∈ row, f.offset ≤ g.offset ∧ f.terms = g.terms := by
+    induction row <;> simp [recorded,Form.subsumes, *]
+  simp [entails,found]
 
 structure Edge where
   writes : Option (List Nat)
