@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Qualified
 import Vive.Source.Targets
 import Vive.Surface.Intrinsic
 import Vive.Surface.Lanes
@@ -58,22 +59,21 @@ def Scope.problem (s : Scope) (t : Token) (code msg : String) : Except String α
 /-- Resolve an imported member against the named import, never by searching the
     global declaration table. A local missing spelling can still be an outcome tag. -/
 def member (names : Names) (scope : Scope) (t : Token) : Except String (Scope × String × Option Decl) := do
-  match t.text.splitOn "." with
-  | [n] => return (scope,n,scope.declarations[n]?)
-  | [alias,n] =>
-    -- A caller-local projection carries this module's full-word domain.
-    if let some d := scope.declarations[t.text]? then return (scope,t.text,some d)
-    let some target := scope.imports[alias]? | scope.problem t "S_IMPORT" "qualified name requires an imported qualifier and member"
-    let some target := names.modules[target]? |
-      scope.problem t "S_IMPORT" s!"imported module '{target}' is unavailable"
-    let some d := target.declarations[n]? |
-      scope.problem t "S_VISIBILITY" s!"member '{n}' is unavailable in module '{target.unit.parsed.name.text}' ({target.unit.label})"
-    unless d.isPublic do
-      let location := s!"{target.unit.label}:{d.name.line}:{d.name.column}"
-      scope.problem t "S_VISIBILITY" <| Source.privateMemberMessage "member" t.text location
-        "Mark the declaration 'pub' to export it or use a public member of that module."
-    return (target,n,some d)
-  | _ => scope.problem t "S_IMPORT" "qualified name requires an imported qualifier and member"
+  let some (alias,n) := Identifier.qualified t.text | return (scope,t.text,scope.declarations[t.text]?)
+  let missing := "qualified name requires an imported qualifier and member"
+  if alias.contains '.' then scope.problem t "S_IMPORT" missing
+  -- A caller-local projection carries this module's full-word domain.
+  if let some d := scope.declarations[t.text]? then return (scope,t.text,some d)
+  let some target := scope.imports[alias]? | scope.problem t "S_IMPORT" missing
+  let some target := names.modules[target]? |
+    scope.problem t "S_IMPORT" s!"imported module '{target}' is unavailable"
+  let some d := target.declarations[n]? |
+    scope.problem t "S_VISIBILITY" s!"member '{n}' is unavailable in module '{target.unit.parsed.name.text}' ({target.unit.label})"
+  unless d.isPublic do
+    let location := s!"{target.unit.label}:{d.name.line}:{d.name.column}"
+    scope.problem t "S_VISIBILITY" <| Source.privateMemberMessage "member" t.text location
+      "Mark the declaration 'pub' to export it or use a public member of that module."
+  return (target,n,some d)
 
 def typeName (names : Names) (s : Scope) (t : Token) : Except String Token := do
   let declared := fun n => s.declarations[n]?.any (fun d => isType d.value)
