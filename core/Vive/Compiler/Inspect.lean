@@ -3,6 +3,7 @@ import Vive.Compiler.Inspect.Difference
 import Vive.Compiler.Inspect.Site
 import Vive.Compiler.Load
 import Vive.Core.DebugInfo
+import Vive.Surface.Authoring.Definition
 
 /-! Check candidate lines in independent copies of the captured import closure. -/
 namespace Vive.Compiler.Inspect
@@ -211,12 +212,24 @@ private def Point.inputLine? (site : Point) : Option (String × Array Surface.To
   let row := line.slice.toString
   let tokens ← (Surface.lexFrame "" row line.number).toOption
   if h.number == line.number then
-    let eq ← tokens.findIdx? (·.text == "=")
-    return (row, tokens.extract (eq+1) tokens.size)
+    let marker ← Surface.Authoring.inlineMarker? tokens
+    return (row,tokens.filter (·.column > marker.column))
   return (row,tokens)
 
-private def Point.proposal? (site : Point) (p : Checked) :
-    Option (RangeEdit × String) := do
+/-- Prefer an inferred type only when the new checked body is unchanged.
+    Keeping the annotation can preserve a widening or a context for literals. -/
+private def localEdits (row : String) (ts : Array Surface.Token) : List RangeEdit := Id.run do
+  let some kw := ts[0]? | return []
+  unless kw.text == "let" do return []
+  let some name := ts[1]? | return []
+  let some eq := ts.find? (·.text == "=") | return []
+  let lhs := ((row.drop (name.column - 1)).take (eq.column - name.column)).trimRight
+  let compact : RangeEdit := ⟨kw.column - 1, eq.column, lhs ++ " :="⟩
+  if ts[2]?.any (·.text == ":") then
+    return [{compact with text := name.text ++ " :="},compact]
+  return [compact]
+
+private def Point.proposals? (site : Point) (p : Checked) : Option (String × List RangeEdit) := do
   let q := site.original
   let (row,tokens) ← site.inputLine?
   let atLine ← (q.filterMapReachable fun op pc =>
@@ -224,22 +237,27 @@ private def Point.proposal? (site : Point) (p : Checked) :
   let forward := do
     let [target] := atLine.filterMap Correspondence.Link.target | none
     inputRange? tokens (← p.findProc? target).decl
-  let edit ← forward <|> tupleRange? tokens <|> do
+  let value := forward <|> tupleRange? tokens <|> do
     guard (atLine.any fun op => op matches .step (.scalar _ (.integer ⟨.bits,_,_⟩ ..)) ..)
     bareRead? row tokens
-  guard (!p.procs.any fun r => r.decl.name != q.decl.name && r.decl.body.any (·.location == site.location))
-  return (edit,row.take edit.start ++ edit.text ++ row.drop edit.stop)
+  let edits := value.toList ++ localEdits row tokens
+  guard (!edits.isEmpty && !p.procs.any fun r =>
+    r.decl.name != q.decl.name && r.decl.body.any (·.location == site.location))
+  return (row,edits)
 
 /-- Admission alone cannot show that the edit preserves arithmetic width,
     argument order, projected loans or exits. Compare the checked bodies. -/
 def Point.shorten [Monad m] (site : Point) (p : Checked)
     (admit : String → m (Result Checked)) : m Point := do
-  let some (edit,line) := site.proposal? p | return site
-  let .ok next ← admit line | return site
-  let .ok (true,row) := site.accepted line next | return site
-  let shorter := object [("start",encode edit.start),("stop",encode edit.stop),
-    ("text",encode edit.text),("trial",row)]
-  return {site with fields := ("shorter",shorter) :: site.fields}
+  let some (row,edits) := site.proposals? p | return site
+  for edit in edits do
+    let line := row.take edit.start ++ edit.text ++ row.drop edit.stop
+    let .ok next ← admit line | continue
+    let .ok (true,trial) := site.accepted line next | continue
+    let shorter := object [("start",encode edit.start),("stop",encode edit.stop),
+      ("text",encode edit.text),("trial",trial)]
+    return {site with fields := ("shorter",shorter) :: site.fields}
+  return site
 
 def atSite (files : Source.Files) (p : Checked) (name selector : String)
     (trials : List String) (shorten := false) : Result Value := do

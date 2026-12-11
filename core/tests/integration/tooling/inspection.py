@@ -128,9 +128,29 @@ def forward_inputs():
     assert copied["shorter"]["trial"]["line"].strip() == "count = ..row"
 
 
+def compact_bindings(root):
+    path = root / "plus.vive"
+    path.write_text("""places: word
+struct Row count:u8
+fn plus(row:Row, offset:word) -> size
+  let count:word = row.count
+  let extra:word = offset
+  return count + extra
+fn inline(row:Row, offset:word) => plus(row, offset)?
+""")
+    for entry, n, expected in [
+        ("plus", 4, "count:word := row.count"),
+        ("plus", 5, "extra := offset"),
+        ("inline", 7, "fn inline(row:Row, offset:word) => plus(..)?"),
+    ]:
+        edit = query("inspect", path, entry, f"line:{n}", "--shorten")["shorter"]
+        assert edit["trial"]["sameBody"] and edit["trial"]["line"].strip() == expected
+
+
 def check():
     with tempfile.TemporaryDirectory() as directory:
         package_selectors(Path(directory))
+        compact_bindings(Path(directory))
     scalar = query("coverage", "tests/integration/typed_lanes/maps.vive",
                    "payload_width", "--without", "loop-lowering")
     row, = scalar["exports"]
