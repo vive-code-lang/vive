@@ -2142,8 +2142,8 @@ line. Element templates cannot nest. The expression supplies the entire
 list, one operand per row in selection order. Calls, constructors and
 tables apply their usual arity, type and loan rules. Each selected expression is evaluated in turn, and
 a refusal prevents later operands from running. An empty selection
-emits no operands. Braced binders in nested procedure selections
-shadow interpolation only through the closing delimiter.
+emits no operands. A nested selection's binders go out of scope at
+the closing delimiter.
 
 In a logical procedure body, `{(` begins a computed word. After static
 substitution the expression through the closing `}` must contain only
@@ -2173,13 +2173,18 @@ each selected member. The [field operations](../SYNTAX.md#visit-and-copy-record-
 use braced loop parameters to preserve names supplied by the caller.
 
 An inner static loop reads its selector in the enclosing scope.
-This also applies in declaration families, generated tables, code
-families and assembly fragments. In `static for {n} in ..{n}`,
+Its binders keep their names. Given `static n := 3`, the body of
+`static for n in ..n` receives 0, 1 and 2 in turn. This also applies
+in declaration families, generated tables, code families and assembly
+fragments. In `static for {n} in ..{n}`,
 the outer `{n}` supplies the limit. Within the body, the braced
 binder shadows only the braced spelling. Dedenting restores the
 outer binding. A literal list can refer to outer parameters.
-A named static table resolves symbolic cells at each use. A forwarded
-list, grouped expression or projected path occupies one cell.
+A named static table resolves symbolic cells at each use. For a cell
+named `amount` inside `static amount := 3`, both a loop over the table
+and an inline operand selection receive 3. Outside that scope the same
+cell can refer to a runtime place named `amount`. A forwarded list,
+grouped expression or projected path occupies one cell.
 Code-family members keep their spelling even if an outer parameter
 has the same name.
 

@@ -152,7 +152,8 @@ theorem resolvedRows_iff : Frame.Family.Scope.boundRows scope name pair n = .ok 
 def ByName (scope : Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
   let name := (token s).text
-  name ≠ "[" ∧ Named s name ∧ advance s = t ∧ ResolvedRows scope name (tuple || arity > 1) arity rows
+  name ≠ "[" ∧ Named s name ∧ advance s = t ∧ ∃ raw,
+    ResolvedRows scope name (tuple || arity > 1) arity raw ∧ scope.contextualRows name raw = rows
 
 def Table (scope : Option Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
@@ -193,12 +194,26 @@ private theorem Contents.width (h : Contents scope name tuple n rows) (single : 
     · exact (single rfl).symm
     · exact (arity rfl).symm
 
+private theorem contextual_width (shape : ∀ ys ∈ rows.toList, ys.size = n)
+    (present : xs ∈ (Frame.Family.Scope.contextualRows scope name rows).toList) : xs.size = n := by
+  unfold Frame.Family.Scope.contextualRows at present
+  dsimp only at present
+  split at present
+  · split at present
+    · exact shape xs present
+    · rw [Array.toList_map] at present
+      obtain ⟨raw,hit,rfl⟩ := List.mem_map.mp present
+      simpa using shape raw hit
+  · exact shape xs present
+
 theorem Table.width (h : Table scope tuple n s rows t) (positive : 0 < n)
     (present : xs ∈ rows.toList) : xs.size = n := by
-  rcases h with lit | ⟨_,_,_,_,_,contents⟩
+  rcases h with lit | ⟨_,_,_,_,_,raw,contents,rfl⟩
   · obtain ⟨_,_,row⟩ := lit.row present
     exact row.1
-  · dsimp only [ResolvedRows] at contents
+  · refine contextual_width ?_ present
+    intro xs present
+    dsimp only [ResolvedRows] at contents
     split at contents
     · obtain ⟨_,_,_,lit,_⟩ := contents
       obtain ⟨_,_,row⟩ := lit.row present

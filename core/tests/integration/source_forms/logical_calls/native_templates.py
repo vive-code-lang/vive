@@ -76,6 +76,41 @@ fn caller -> item count score:word
 """, [])
         assert observe(fn) == (2, 3, 7)
 
+    def test_inner_static_binders(self):
+        fn = self.export("""fn pair(x y:word) -> out:word = x *% 10 +% y
+fn caller(i:word) -> total arguments limit:word
+  acc := 0
+  static for n in [i]
+    static for n in ..2
+      acc +%= i +% n
+  static n := 3
+  static for n in ..n
+    acc +%= n
+  value := pair(static for n in 1..n => n)? +% n
+  return acc, value, n
+""", [WORD])
+        assert observe(fn, 10) == (24, 15, 3)
+
+    def test_table_cells_in_nested_scopes(self):
+        (self.work / "rows.vive").write_text("static table Entries\n  First value, Second 4\n")
+        fn = self.export("""import rows.vive
+codes Key = value=8 Other=1
+fn pair(x y:word) -> out:word = x *% 10 +% y
+fn caller(value:word) -> total nested outside:word
+  sum := 0
+  inner := 0
+  static if 1
+    static value := 3
+    static for _ amount in Entries
+      sum +%= amount
+    static for value in [6]
+      inner +%= pair(static for _ amount in Entries => amount)?
+    static for label in Key
+      sum +%= Key::label
+  return sum, inner, pair(static for _ amount in Entries => amount)?
+""", [WORD])
+        assert observe(fn, 9) == (16, 64, 94)
+
     def test_mixed_template_input(self):
         (self.work / "family.vive").write_text("""family Named name fields
   signature {name}Inputs fields
