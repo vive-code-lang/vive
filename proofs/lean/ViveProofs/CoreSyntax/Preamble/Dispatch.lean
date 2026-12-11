@@ -34,10 +34,10 @@ theorem framed_iff (text : String) : isModule text ↔ Framed text.toList := by
   simp only [isModule,Framed,Bool.or_eq_true,Bool.and_eq_true,explicit_iff,declared_iff,places_iff]
 
 theorem name_selection (path text : String) :
-    moduleName path text = .ok name ↔
+    moduleName path text = name ↔
       Header true text.toList name ∨ (¬Declared true text.toList ∧
         (Header false text.toList name ∨ (¬Declared false text.toList ∧ name = ((System.FilePath.mk path).fileStem).getD path))) := by
   simp only [moduleName,←name_iff,←declared_iff]
-  cases name? text true <;> cases name? text false <;> simp [pure,Except.pure,eq_comm]
+  cases name? text true <;> cases name? text false <;> simp [eq_comm]
 
 end ViveProofs.CoreSyntax.Preamble

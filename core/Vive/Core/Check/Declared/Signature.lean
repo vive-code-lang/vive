@@ -59,6 +59,7 @@ theorem decl_header (hit : checkDecl p d concrete = .ok ()) : Signature.Header d
   obtain ⟨_,_,hit⟩ := bind_ok hit
   obtain ⟨_,_,hit⟩ := bind_ok hit
   obtain ⟨_,exits,_⟩ := bind_ok hit
+  obtain ⟨_,exits,_⟩ := bind_ok exits
   have all : ∀ names ∈ [d.yes,d.no], names.Nodup ∧ ∀ n ∈ names, n ∈ d.args.map (·.name) := by
     refine each exits ?_
     intro names _ _ step
@@ -66,7 +67,7 @@ theorem decl_header (hit : checkDecl p d concrete = .ok ()) : Signature.Header d
     obtain ⟨_,tested,step⟩ := bind_ok step
     refine ⟨⟨_,(Except.ok.inj step).symm⟩,Identifier.distinct_iff.mp unique,?_⟩
     intro name mem
-    simpa only [Std.HashSet.contains_ofList,List.contains_iff_mem] using allowable tested name mem
+    exact List.contains_iff_mem.mp (allowable tested name mem)
   obtain ⟨yes,left⟩ := all d.yes (by simp)
   obtain ⟨no,right⟩ := all d.no (by simp)
   exact ⟨params form,Identifier.distinct_iff.mp keys,by simpa using allowable bound,yes,no,List.forall_mem_append.mpr ⟨left,right⟩⟩

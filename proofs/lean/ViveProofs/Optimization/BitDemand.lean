@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.BitDemand.Calls
 import ViveProofs.Optimization.BitDemand.Lowering
 
 /-! # Shortening a field read
@@ -9,7 +10,7 @@ bits of the word. `Issued.load` identifies the exact displacement,
 width and shift from each selected native frame. `Issued.slice` does
 the same for octet slices with initialized backing.
 
-`Vive.Core.BitDemand.Flow.compiled` reconstructs the demands on
+`Vive.Core.BitDemand.Flow.audit` reconstructs the demands on
 mutable slots and checks the footprints selected by `BitDemand.program`.
 Both callee exits account for all restored arguments. A successful
 audit justifies the masks at every visit, including recursive calls.
@@ -28,7 +29,7 @@ open Vive.Core
 
 open Reference Vive.Core.BitDemand.Flow
 
-theorem compiled (ok : (Vive.Core.BitDemand.Flow.compiled p root formals).isSome)
+theorem compiled (ok : (audit p root (selected (Vive.Core.BitDemand.program p root formals))).isSome)
     (entry : p.procs.find? (·.decl.name == root) = some q) :
     (Machine.exec p run fuel (Machine.frame q args) [] m).map (publication q) =
       (exec (selected (Vive.Core.BitDemand.program p root formals)) p run fuel (Machine.frame q args) [] m).map

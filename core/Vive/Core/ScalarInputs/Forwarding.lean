@@ -9,7 +9,7 @@ namespace Vive.Core.ScalarInputs
 def written (ok : Bool) : Op → Option (List Nat)
   -- Dispatch chooses an edge. The worker calls account for their own writes.
   | .joinStart => some []
-  | .init dst _ | .sinit dst _ | .borrowCell dst .. | .borrow dst _ ⟨true,_⟩ | .openSlice dst .. => some [dst]
+  | .init dst _ | .sinit dst _ | .openSlice dst .. => some [dst]
   | .relateRefs _ dst a b => some [a,b,dst]
   | op => Range.writtenSlots ok op
 
@@ -30,19 +30,27 @@ def eligible (callee : CheckedProc) (i : Nat) : Bool :=
       (s.ty.isScalar && callee.decl.interfaceMember.isSome && callee.decl.requiredReadOnly.contains i))
   else (callee.decl.args[i]?).any (fun s => s.live && s.ty.isScalar)
 
-/-- Index ordinary formals once when checking a group of positions. -/
-def allowedSlots (slots : Array Slot) (q : CheckedProc) :=
-  if q.decl.nativeLeaf.isSome || q.decl.isMethod then eligible q
-  else fun i => slots[i]?.any fun a => a.live && a.ty.isScalar
+/-- Prepare the eligibility tests once for the selected worker's entire walk. -/
+@[inline] def withAllowedSlots (slots : Array Slot) (q : CheckedProc) (read : (Nat → Bool) → α) : α :=
+  if q.decl.nativeLeaf.isSome then Foreign.withRetainedInputs q.decl slots read
+  else if q.decl.isMethod then read (eligible q)
+  else read fun i => slots[i]?.any fun a => a.live && a.ty.isScalar
 
-theorem allowedSlots_eq (q : CheckedProc) : allowedSlots q.decl.args.toArray q = eligible q := by
-  unfold allowedSlots
+theorem withAllowedSlots_eq (q : CheckedProc) (read : (Nat → Bool) → α) :
+    withAllowedSlots q.decl.args.toArray q read = read (eligible q) := by
+  unfold withAllowedSlots
+  split
+  · rename_i native
+    rw [Foreign.withRetainedInputs_eq]
+    apply congrArg read
+    funext i
+    simp [eligible,native]
   split
   · rfl
-  · rename_i h
-    simp only [Bool.or_eq_true,not_or] at h
+  · rename_i native ordinary
+    apply congrArg read
     funext i
-    simp [eligible,h.1,h.2]
+    simp [eligible,native,ordinary]
 
 def readOnly (callee : CheckedProc) (i : Nat) : Bool :=
   eligible callee i && callee.code.all (keeps i)

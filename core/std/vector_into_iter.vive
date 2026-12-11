@@ -81,7 +81,7 @@ namespace
 static for step _ in IterSteps
   fn vector_drain_{step}<T> edit drain -> item
     with edit drain as ..
-      invoke vector_into_{step} inner item ?
+      vector_into_{step} inner item ?
 
 namespace vector_drain
 

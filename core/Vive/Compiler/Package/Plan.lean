@@ -151,6 +151,39 @@ structure LinkPlan where
   singleUses : List String
   deriving ToJson
 
+structure RecipeOptions where
+  summaries : Std.HashMap String CallSummary := {}
+  optimize : Bool := true
+  debugDirs? : Option (List (String × String)) := none
+  separate : Std.HashSet String := {}
+
+def RecipeOptions.inlineCalls (options : RecipeOptions) := options.optimize && options.debugDirs?.isNone
+
+/-- Share object boundaries and recipe choices across both planning stages. -/
+structure LinkConfig where
+  recipes : RecipeOptions := {}
+  objects : Std.HashMap String (List String) := {}
+  archive : Std.HashSet String := {}
+  closed : Bool := false
+  selection : Option Selection := none
+
+def LinkRequest.options (r : LinkRequest) (units : List Unit) : RecipeOptions :=
+  let effects := (units.flatMap (·.members)).filterMap fun m => m.effects.map (m.abi.symbol,·)
+  let directories := if r.debugInfo == some true then some (r.sourceDirs.getD []) else none
+  { summaries := .ofList effects
+    optimize := r.optimize
+    debugDirs? := directories
+    separate := .ofList (r.separate.getD []) }
+
+def LinkRequest.closed (r : LinkRequest) := r.executable == some true && r.optimize
+
+def LinkRequest.config (r : LinkRequest) (units : List Unit) : LinkConfig :=
+  { recipes := r.options units
+    objects := .ofList r.objectCalls
+    archive := .ofList r.archiveWorkers
+    closed := r.closed
+    selection := r.selection }
+
 structure Units where
   recipes : List Recipe := []
   uses : List (String × UnitReads) := []

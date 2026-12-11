@@ -11,7 +11,9 @@ namespace Vive.Compiler.Correspondence.Framed.Indexed.Edits.Nested
 open Core
 open Workers (Path Hop Label Spells)
 
-abbrev Composite (w : Store) := w.kind ≠ "view" ∧ ¬Simple w
+/-- Replacement in an owned container. Exclusive children instead
+    dispatch through a bounded adapter and the remaining row editor. -/
+abbrev Composite (w : Store) := w.kind ≠ "view" ∧ w.kind ≠ "mutslice" ∧ ¬Simple w
 def arguments (a : Assignment) := a.indices.map (·.value.saved)
 def route (a : Assignment) := Workers.labels (a.indices.map fun x => (x.value.saved,x.fields))
 

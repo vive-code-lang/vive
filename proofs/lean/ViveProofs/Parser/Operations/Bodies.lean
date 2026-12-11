@@ -10,7 +10,7 @@ namespace ViveProofs.Parser.Operations
 open Vive.Surface (Cursor)
 open Vive.Surface.Operations (Action)
 open Vive.Surface.Operations.Reader (actionStep sequence body)
-open Declarations (Claims Series Advancing)
+open Declarations (Claims Series)
 
 def Entry (child : BodyRule) (lexical : Bool) (s : Cursor) (act : Action) (t : Cursor) :=
   ActionForm child lexical s act t ∧ (lexical = true → (token t).text = "}")
@@ -101,7 +101,7 @@ theorem body_iff : Reads (body lex nested) s acts t ↔ Body lex nested s acts t
     rw [body,sequence_iff]
     exact read.map ih
 
-theorem Actions.span (h : Actions child lex s acts t) (move : Advancing child) : Span s t := by
+theorem Actions.span (h : Actions child lex s acts t) (move : Framed child) : Span s t := by
   induction h with
   | stop => exact .refl
   | next _ head _ ih => exact (head.1.span move).trans ih

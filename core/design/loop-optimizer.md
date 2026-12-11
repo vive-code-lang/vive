@@ -200,10 +200,16 @@ with live cursor, byte offset, raw field and masked value.
 
 An ordinary bounds check can disappear if the compiler proves that the unsigned index plus the full logical width fits the current descriptor on every path to the access. The [validator](../Vive/Core/Optimize/Elision.lean) checks the proposal after call specialization and records its reason in the [bounds table](../Vive/Core/Optimize/Elision/Table.lean). The [native selector](../Vive/Core/Native/GuardedAccess.lean) matches the storage kind, view, index and width of the emitted operation to the validated site. A byte store may also need a value check.
 
-[Bit demand](../Vive/Core/Optimize/BitDemand.lean) can keep just the
-part of a field the caller uses. It chooses a smaller one-, two- or
-four-byte load only if that window covers the needed bits and lies
-inside the original read. For example, masking a four-byte field with
+[Bit demand](../Vive/Core/Optimize/BitDemand.lean) traces the bits the
+caller uses back through SSA values. The [mask rules](../Vive/Core/Optimize/BitDemand/Masks.lean)
+choose a smaller one-, two- or four-byte load only if that window
+covers the needed bits and lies inside the original read. The
+[read plan](../Vive/Core/Optimize/BitDemand/Plan.lean) gives the renderer
+the original layout, physical layout, byte offset and result shift.
+The [independent audit](../Vive/Core/Optimize/BitDemand/Audit.lean)
+checks selected windows using demands on mutable slots.
+
+For example, masking a four-byte field with
 `0x00ff00ff` leaves the load intact so the native compiler can combine
 adjacent lanes. [join_tags](../tests/integration/checked_optimizer/accesses.vive)
 uses just the high halves of two fields to write a four-byte field.
@@ -701,7 +707,23 @@ and replaces the same slot still needs its incoming value.
 
 The planner shares the backing table across pairs of views and
 consecutive candidates that request the same slots in the same order.
-Each candidate checks separation at its own entry.
+Each candidate checks separation at its own entry. For a proposed change
+of order, the [schedule](../Vive/Core/Optimize/Loops/Affine/Schedule.lean)
+constructs an integer conflict system for each pair of accesses to the
+same view that includes a write. The
+[solver](../Vive/Core/Optimize/Loops/Affine/Solver.lean) must prove each
+system empty. It first eliminates coordinates in source order. If that
+fails, it starts again from the same integer inequalities and chooses
+the coordinate with the fewest pairs of positive and negative
+coefficients. A one-sided coordinate needs no combinations. If both
+attempts fail, the report gives the first refusal. The renderer consumes
+the plan without importing the elimination algorithm.
+
+The [point checker](../Vive/Core/Optimize/Loops/Affine/Point.lean)
+builds each stage’s instruction sequence once. It collects the changed
+slots, then replays the sequence to check that every address has a
+matching guard. It treats calls as opaque. Under that rule, the
+[success footprint covers both exits](../Vive/Core/Optimize/Loops/Affine/PointFrame.lean).
 
 For a dynamic split, the best scalar alternative may already express
 each unresolved access as a complete cell at the loop counter. The
@@ -1443,8 +1465,10 @@ value through an argument or if another final value cannot be recovered.
 successful byte borrow attached to its allocation. A nested window adds
 its start to its parent’s offset. A row selected by a signed pitch
 keeps its width, but its offset can vary. This matters when rows
-overlap. The generated code checks separation unless the known ranges
-or the caller’s loans already establish it.
+overlap. The [separation query](../Vive/Core/Optimize/Loops/Backing/Descriptor.lean)
+uses the known ranges and the caller’s loans. The table retains the
+slot types used by the analysis, with a proof that they match the
+checked declaration. Unresolved byte views need a runtime check.
 
 For a counted byte append, the compiler first checks capacity and separation from
 the source. It can skip the separation test for a fresh allocation.
@@ -1889,6 +1913,14 @@ From `core/`, check the selection and the observable behavior separately. The fi
 python3 tests/integration/loop_report.py
 python3 tests/integration/typed_lanes/check.py
 ```
+
+When adding an offer kind, give it a public spelling and register it in
+the [profile reader](../Vive/Core/Optimize/Loops/Policy.lean).
+For each offer, the [native backend](../Vive/Compiler/LoopReport/Recipes.lean)
+fills in a [report recipe](../Vive/Core/Optimize/Loops/Report/Recipe.lean)
+with the label, guards and lane outputs. The
+[text and JSON renderers](../Vive/Core/Optimize/Loops/Report.lean)
+combine that description with the selection and the region facts.
 
 For a new schedule, update its [report case](../tests/integration/loop_report.py) and add a [behavioral case](../tests/integration/typed_lanes/check.py) that would distinguish a wrong continuation from the source execution. Use the [optimizer workflow](../tools/optimizer.md) to isolate a pass, compare emitted C or reduce a failure.
 

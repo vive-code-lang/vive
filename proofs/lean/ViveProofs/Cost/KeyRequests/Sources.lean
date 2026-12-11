@@ -63,7 +63,7 @@ private theorem gathering (p : Checked) (all : List ProcInstance) (old : List Ke
   induction all generalizing old with
   | nil => exact List.append_nil _
   | cons i rest ih =>
-    simp only [List.flatMap_cons,gather]
+    simp only [List.flatMap_cons,gather,gather.visit]
     cases h : p.procedure i.name
     · simp only [events,h,List.singleton_append]
       exact halt

@@ -86,6 +86,11 @@ structure Script where
   predicates : List Predicate := []
   counts : List Surface.Frame.CountLoop := []
   literals : Std.HashMap String Vive.Source.Declaration := {}
+  /-- Lexical exclusive children in the order of their lowered bounds. -/
+  children : List String := []
+
+def Script.childBounds? (s : Script) (d : Proc) (name : String) : Option ChildWindow := do
+  d.childWindows[← s.children.idxOf? name]?
 
 def Script.next (s : Script) (i : Nat) (ok : Bool) (edge : Check.Continuation) : Option Nat :=
   match edge with

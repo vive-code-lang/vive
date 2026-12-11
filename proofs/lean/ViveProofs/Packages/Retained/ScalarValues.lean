@@ -45,7 +45,7 @@ def Protected (l : Placement) (plan_ : LinkPlan) :=
     readPositions b = promisedRead l.workers.graph q ∧
     ∀ i ∈ (readPositions b).getD [], Assured l.workers.graph (n,i)
 
-theorem protected_ (plan_ : Plans.Certificate p es trust opts obj pub mode sel out l ws hs)
+theorem protected_ (plan_ : Plans.Certificate p es trust config out l ws hs)
     (d : Inputs.Distinct l.workers.graph) : Protected l out := by
   intro n b m
   obtain ⟨used,rfl⟩ := plan_.fact.mp m

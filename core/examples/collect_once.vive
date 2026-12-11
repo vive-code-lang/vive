@@ -17,7 +17,7 @@ fn demo() =>
   jobs[0] = Job(target 8)
   jobs[63] = Job(target 10)
   jobs[64] = Job(target 32)
-  let hits:word[2] = [1 0]
+  hits := [1 0]
   first := collect(jobs[..], &target, edit hits[..])?
   second := collect(jobs[..], &target, edit hits[..])?
   guard second == 0

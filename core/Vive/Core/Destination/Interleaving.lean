@@ -43,13 +43,13 @@ inductive Schedule (id n : Nat) :
   | empty : Schedule id n (fun _ => none) [] [] (Array.replicate n .vacant)
   | start (prior : Schedule id n workers actors fills cells) (free : workers who = none)
       (entry : f.frame.pc = 0) (valid : Valid id f)
-      (checked : f.profile.accepts child false = true) :
+      (checked : f.profile.Accepts child false) :
       Schedule id n (place workers who (some f)) actors fills cells
   | localStep (prior : Schedule id n workers actors fills cells) (current : workers who = some f)
       (step : Transport f g) (edge : g.held = f.held) :
       Schedule id n (place workers who (some g)) actors fills cells
   | arena (prior : Schedule id n workers actors fills cells) (current : workers who = some f)
-      (checked : f.profile.accepts child gives = true)
+      (checked : f.profile.Accepts child gives)
       (ins : f.frame.proc.code[f.frame.pc]? = some (.step (.destination op) yes no))
       (before : (m : Memory).arenas[id]? = some cells)
       (ran : runOp policy f.frame.slots m (.destination op) = .ok out)
@@ -58,7 +58,7 @@ inductive Schedule (id n : Nat) :
         (who :: actors) ((publication f.frame.slots op).toList ++ fills) next
   | retire (prior : Schedule id n workers actors fills cells) (current : workers who = some f)
       (ret : f.frame.proc.code[f.frame.pc]? = some (.ret ok))
-      (checked : f.profile.accepts child false = true) :
+      (checked : f.profile.Accepts child false) :
       Schedule id n (place workers who none) actors fills cells
 
 variable {id : Nat}
@@ -69,8 +69,7 @@ theorem Schedule.projects (path : Schedule id n workers actors fills cells) :
   | empty => exact ⟨by simp [Aligned],.start⟩
   | start prior free entry valid checked ih =>
     obtain ⟨aligned,run⟩ := ih
-    have freeAtEntry := (Bool.and_eq_true_iff.mp checked).1
-    have vacant := valid.index_free (by simpa [Cursor.held,entry,Cursor.profile] using freeAtEntry)
+    have vacant := valid.index_free (by simpa [Cursor.held,entry,Cursor.profile] using checked.1)
     refine ⟨align aligned (by simpa using valid),?_⟩
     rwa [same_index _ _ _ (by simp [indices,free,vacant])]
   | localStep prior cur step edge ih =>
@@ -93,7 +92,7 @@ theorem Schedule.projects (path : Schedule id n workers actors fills cells) :
 /-- Any actual destination instruction in a covered participant extends
     the schedule at precisely the interpreter's successor. -/
 theorem Schedule.advance (path : Schedule id n workers actors fills cells) (cur : workers who = some f)
-    (checked : f.profile.accepts child gives = true)
+    (checked : f.profile.Accepts child gives)
     (ins : f.frame.proc.code[f.frame.pc]? = some (.step (.destination op) yes no))
     (before : (m : Memory).arenas[id]? = some cells)
     (ran : Machine.advance program policy f.frame stack m = .ok (.next g stack' mem)) :

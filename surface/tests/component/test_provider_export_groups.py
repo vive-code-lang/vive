@@ -1,10 +1,11 @@
 """Explicit provider admission preserves the public Source-only group default."""
+import json
 from pathlib import Path
 import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, Provider, bind_inputs, check, export, load
-from surface.tools import export_groups
+from surface.tools import export_groups, provider_snapshot
 
 ROOT=Path(__file__).resolve().parents[3]
 FIXTURE=ROOT/'surface/tests/build/library-provider'
@@ -19,6 +20,21 @@ def library():
 
 
 class ProviderExportGroups(unittest.TestCase):
+    def test_provider_import_paths_round_trip_through_emitted_core(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory).resolve()
+            provider = base / 'provider (1) #test.vive'
+            worker = base / 'say "hello".vive'
+            worker.write_text('fn mix(n:word) -> out:word = n\n')
+            provider.write_text('pub imports ' + json.dumps(worker.stem) + '\n')
+            checked = provider_snapshot.capture(provider, engine='surface')
+            plan = export_groups.prepare(FIXTURE/'source.vive', ['run'], library=checked,
+                                         allow_provider=True, output_dir=base)
+            emitted = base / 'run.vive'
+            emitted.write_text(plan['files']['0-run.vive'])
+            linked = provider_snapshot.capture(emitted, engine='surface')
+            self.assertEqual(linked.sources[1:], checked.sources)
+
     def test_existing_group_default_rejects_explicit_provider(self):
         with self.assertRaises(Diagnostic) as caught:
             export_groups.prepare(FIXTURE/'source.vive',['run'],library=library())

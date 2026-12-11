@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Declared.HomeCalls
 import Vive.Core.Check.CallTyping.Builder
 import Std.Data.TreeMap.Lemmas
 
@@ -47,12 +48,10 @@ theorem Suffix.upgrade {ty : Ty} (ok : Suffix base now m) (i : LoanKey) :
     Suffix base (now.modify (m.getD i now.size) fun s => {s with ty}) m :=
   ⟨ok.temps.upgrade _,fun _ _ h => by simpa using ok.upper _ _ h⟩
 
-abbrev Work := MProd (Array Actual) (MProd Builder (MProd CallLoans (MProd (Array Line) (Array String))))
+abbrev Working (b : Builder) (st : CallArgs) :=
+  st.builder.originalArity = b.originalArity ∧ st.builder.calls = b.calls ∧ Suffix b.slots st.builder.slots st.loans
 
-abbrev Working (b : Builder) (st : Work) :=
-  st.2.1.originalArity = b.originalArity ∧ st.2.1.calls = b.calls ∧ Suffix b.slots st.2.1.slots st.2.2.1
-
-theorem Working.preserves {m : Work} (w : Working a m) : Preserves a m.2.1 :=
+theorem Working.preserves {m : CallArgs} (w : Working a m) : Preserves a m.builder :=
   ⟨⟨w.1,(w.2.2.temps.valid (plan := {}) (rs := []) (origin := "")).pref⟩,w.2.1⟩
 
 theorem plain (size : j < n) : Positioned i (j,none) ∧ Available slots n (j,none) :=

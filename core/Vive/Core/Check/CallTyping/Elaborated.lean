@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Declared.HomeBodies
 import Vive.Core.Check.CallTyping.Materialize
 
 /-! A call recovered by PC from an elaborated body has a complete
@@ -30,13 +31,13 @@ private theorem lines (hit : prepareLines p scope methods d names = .ok (out,sta
     Ready p scope methods d (ValueInputs.bodyScope d) out := by
   unfold prepareLines foldLines at hit
   simp only [Std.Range.forIn'_eq_forIn'_range',bind_pure] at hit
-  apply Homes.visit hit (fun st => Ready p scope methods d (ValueInputs.bodyScope d) st.1) ⟨At.initial _,Table.empty⟩
+  apply Result.forIn'_inv hit (fun st => Ready p scope methods d (ValueInputs.bodyScope d) st.1) ⟨At.initial _,Table.empty⟩
   intro pos _ st _ ready step
   obtain ⟨_,run,step⟩ := bind_ok step
   obtain ⟨_,ok,run⟩ := bind_ok run
   cases step
   cases run
-  exact ⟨_,rfl,line (of_mapError ok) ready⟩
+  exact line (of_mapError ok) ready
 
 theorem Issued.align (h : Issued p s ms d v frame op)
     (target : d.layoutSite = e.layoutSite) (origin : v.origin = e.origin) (params : v.params = e.params) :

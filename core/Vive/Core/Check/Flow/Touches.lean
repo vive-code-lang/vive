@@ -1,9 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Flow.Presence
+import Vive.Core.Check.Flow.Operands
+import Vive.Core.Check.Live
+import Vive.Core.IR.Traversal
 
 /-! Variable-arity operand lists in the incremental mask update. -/
 
 namespace Vive.Core.Check.Flow
+
+def touches (op : Op) (i : Nat) :=
+  refreshAll op ||
+    op.foldOperands false (fun seen role k => seen || (changed role && k == i)) (fun seen _ => seen)
+
+def Outside (op : Op) (s t : Live) := ∀ i, ¬touches op i → s[i]! = t[i]!
 
 private def record (i : Nat) (r : IR.Role) (k : Nat) : StateM Bool Nat :=
   fun seen => (k,seen || (changed r && k == i))

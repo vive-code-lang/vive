@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Optimization.Lowering
+import Vive.Compiler.Optimization
 import ViveProofs.Surface.Frontend
 
 /-! Compose the selected source graph's translation with the optimizer

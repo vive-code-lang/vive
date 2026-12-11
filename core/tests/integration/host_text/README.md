@@ -1,6 +1,6 @@
 # Generic host text comparison
 
-The [Core procedure](equal.vive) reads two string fields from a Rust record and returns 1 for equal bytes or 0 for different bytes. The generated Rust binding borrows both fields for the call. The C worker checks their lengths and selects a comparison by byte count. Embedded NULs are ordinary bytes. For instance, the strings `"a\0b"` and `"a\0c"` differ at their third byte.
+The [indented procedure](equal.vive) reads two string fields from a Rust record and returns 1 for equal bytes or 0 for different bytes. The generated Rust binding borrows both fields for the call. The C worker checks their lengths and selects a comparison by byte count. Embedded NULs are ordinary bytes. For instance, the strings `"a\0b"` and `"a\0c"` differ at their third byte.
 
 ## Run the check
 

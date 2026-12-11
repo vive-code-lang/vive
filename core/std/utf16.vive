@@ -18,7 +18,7 @@ arithmetic wrapping
 private fn decode_utf16 edit data val lossy -> text
   let first, scalar:Utf8Scalar
   n = data.len
-  invoke utf8_string_with_capacity n text ?
+  utf8_string_with_capacity n text ?
   i = 0
   while i < n
     read_utf16_unit data i first else failed
@@ -43,8 +43,8 @@ private fn decode_utf16 edit data val lossy -> text
     value = first
     emit:
     drop(first)
-    invoke utf8_scalar_from_word value scalar else failed
-    invoke utf8_string_push text scalar else drop_scalar
+    utf8_scalar_from_word .. else failed
+    utf8_string_push .. else drop_scalar
     drop(scalar)
   return
   drop_scalar:

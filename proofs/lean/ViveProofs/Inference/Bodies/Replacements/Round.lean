@@ -44,7 +44,7 @@ theorem step {ws : Array Work} (catalog : Catalog plan lang ws) (h : Running pla
     (next : w.todo = i :: rest) :
     let z := advance (declarations ws) q w i rest next
     ∃ τ, Arrival q z σ τ ∧ Running plan lang ws z z.pending.queue τ := by
-  let start := Discovery.Watching.start q w i rest next
+  let start := PrivateInputs.startScan q w i rest next
   have act : language start = lang := h.language
   have p : Visited plan start (visit ws i start) σ (indexed plan lang ws i) := by
     rw [←act]

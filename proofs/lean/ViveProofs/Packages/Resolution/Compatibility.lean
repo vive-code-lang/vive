@@ -116,7 +116,7 @@ theorem merge_iff (units : Images) : (∃ table, mergeMethods units = .ok table)
   ⟨fun ⟨_,done⟩ => (merged done).compatible,fun ok => (accepted ok).imp fun _ h => h.1⟩
 
 private def reply (r : ProcInstance) (ready : Option ProcInstance) : Result ProcInstance :=
-  ready.elim (.error s!"no implementation for '{r.name}<{String.intercalate "," (r.types.map Ty.spelling)}>'") .ok
+  ready.elim (.error s!"no implementation for '{r.spelling}'") .ok
 
 private theorem response (t : MethodTable) (r : ProcInstance) :
     t.select r = reply r (t.select r).toOption := by

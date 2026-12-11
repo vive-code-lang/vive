@@ -5,6 +5,10 @@ import Vive.Surface.Token
 namespace Vive.Surface.Driver
 open Lean
 
+/-- Prefer the shortest visible spelling and break ties consistently. -/
+def preferredSpelling (a b : String) : String :=
+  if a.length < b.length || (a.length == b.length && a ≤ b) then a else b
+
 structure FrameSummary where
   entry : List String
   ok : List String

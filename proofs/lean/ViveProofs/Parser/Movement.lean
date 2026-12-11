@@ -134,7 +134,7 @@ theorem advances_close (opening : Token) : Advances (Vive.Surface.Parser.closeBl
   cursor_motion
 
 theorem advances_payloads : Advances Vive.Surface.Parser.patternPayloads := by
-  unfold Vive.Surface.Parser.patternPayloads
+  unfold Vive.Surface.Parser.patternPayloads Vive.Surface.Parser.commaList
   cursor_motion
 
 theorem advances_application (root : Token) : Advances (Vive.Surface.Parser.applicationName root) :=

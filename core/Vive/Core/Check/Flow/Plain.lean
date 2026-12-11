@@ -10,13 +10,11 @@ open Result
 open Typing (changes applyChanges)
 open Typing.Plain
 
-structure Unbound (c : TransferScope) : Prop where
-  local_ : ∀ i, (c.slot i).origins = none
-  formal : ∀ i, (slotAt c.decl i).origins = none
+abbrev Unbound (c : TransferScope) := ∀ i, (c.slot i).origins = none
 
 theorem Unbound.borrow (h : Unbound c) :
     borrowState c s dst src field more = pure (.fromOrigins src more field) := by
-  simp [borrowState,h.formal]
+  simp [borrowState,h]
 
 private theorem unchanged {success : Result Live} (h : Ensures (· = v) success) :
     Ensures (· = (v,s)) (do return (←success,s)) := by
@@ -40,7 +38,7 @@ theorem simple (roots : Unbound c) (fixed : Edits.repeated op = false) (apart : 
   all_goals try contradiction
   all_goals dsimp only [transfer]
   all_goals try apply unchanged
-  all_goals simp only [roots.local_,roots.borrow,ensures_bind,ensures_pure,pure_bind]
+  all_goals simp only [roots,roots.borrow,ensures_bind,ensures_pure,pure_bind]
   case' openSlice.h dst src start count =>
     simp only [run,creates,Typing.loanSource]
     cases ChildLoans.window? c.decl src start count

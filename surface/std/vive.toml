@@ -1,0 +1,8 @@
+[package]
+name = "std.values"
+version = "1"
+sources = []
+
+# The driver registers the selected value modules and their Core providers.
+[dependencies]
+std = { modules = [] }
