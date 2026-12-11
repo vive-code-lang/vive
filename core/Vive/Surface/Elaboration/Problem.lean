@@ -15,8 +15,11 @@ structure Local where
   observation : Bool := false
   deriving Inhabited
 
+abbrev InputSlot := Token × Var × ParamMode
+abbrev FormalParams := Array InputSlot
+
 structure Signature where
-  params : Array (Token × Var × ParamMode)
+  params : FormalParams
   /-- One monomorphic identity shared by the body and all callers. -/
   result : Var
   deriving Inhabited
@@ -102,8 +105,10 @@ def typeOf (v : Var) : Solve (Option Ty) := modifyGet fun q =>
   let (ty,store) := q.store.typeOf v
   (ty,{q with store})
 
-def incompatible (s : Site) (a b : Ty) : Solve α :=
-  atSite s "S_TYPE" s!"incompatible contracts {a} and {b}; use an explicit conversion"
+def incompatible (s : Site) (a b : Ty) : Solve α := do
+  let env := (← get).env
+  let hint := if (env.domain a).isSome && (env.domain b).isSome then "; use an explicit conversion" else ""
+  atSite s "S_TYPE" s!"incompatible contracts {a} and {b}{hint}"
 
 def combine (s : Site) (a b : Ty) : Solve Ty := do
   if a != b then incompatible s a b

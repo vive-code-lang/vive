@@ -212,9 +212,18 @@ returns `choose(pair(a,b))` as `Result[Digit,Digit]`. That contract lets
 
 With inputs `[3,8]`, the result is 8. An annotation is useful if the result has no typed caller and its body only returns a tag or a number.
 
+A conflict between two numeric domains can be resolved with a checked
+conversion such as `Digit(x)`. For records, sums and owners, check
+that the argument in each position has the exact nominal type the
+callee expects.
+
 Keep the type on each `view`, `edit` or `take` input when omitting a result.
 For example, `first(view data:bytes) => u8(data[0]);` returns a byte by value.
-Returning ownership requires an explicit result type.
+With an explicit result, a helper can infer the nominal type of a
+[resource view](spec/SPEC.md#s-infer-008). After `import std.vector as v;`,
+write `size(view xs) -> Result[v.Count,v.Refused] => v.len(xs);`.
+Byte and word views always need an input type. Returning ownership
+requires an explicit result type.
 See [private value inference](spec/SPEC.md#s-infer-004).
 
 ## Read both exits of a procedure

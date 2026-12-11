@@ -517,7 +517,10 @@ an eligible header needs a known resource with the finalizer above.
 For legal distinct headers in the source profile, `contracts_iff`
 proves these exact conditions in terms of the declared and forced
 position types after discovery. Once the contract is ready, processing
-other bodies preserves its readiness. For every ordinary name outside
+other bodies preserves its readiness. The proof uses the same input
+and result checks as the compiler. [`contract_reads`](../../proofs/lean/ViveProofs/Effects/Generation/Headers.lean)
+shows that successful header validation preserves any reflexive,
+transitive relation preserved by reading a known type. For every ordinary name outside
 the instance namespace, `checkProgram_policy` proves the emitted
 signature satisfies the two policies after successful elaboration,
 including for bodies outside this profile. [Admission decision](../../proofs/lean/ViveProofs/Inference/Persistence/Admission.lean) · [Emitted contracts](../../proofs/lean/ViveProofs/Inference/Persistence/Result.lean)
@@ -1212,8 +1215,11 @@ signature preserves its label and resolved nominal type.
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)
 maintains finite paths to roots. Lean checks termination of its recursive
-lookup using this invariant. The proof is erased during compilation. Union
-by rank, path compression and reuse of cells for known types remain enabled.
+lookups using this invariant. The proof is erased during compilation.
+The solver uses union by rank, path compression and shared cells for
+known types. When private discovery only reads a type, it leaves the
+shared forest intact. `Forest.readType_of_path` proves this lookup
+returns the type at the same root as a compressing lookup.
 
 | Result | What it establishes |
 | --- | --- |

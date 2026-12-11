@@ -278,6 +278,10 @@ def replacementTypes (forest : Unification.Forest) (edges : List (Var × Var)) :
 def observedType (forest : Unification.Forest) (i : Var) :=
   (Unification.cell forest.nodes (forest.find i).index).type
 
+@[csimp] private theorem observedType_eq : observedType = Unification.Forest.readType := by
+  funext forest i
+  exact (forest.readType_of_path (forest.find i).trace.source).symm
+
 /-- A scalar equation needs no aggregate layout lookup. For a product
     or sum, require a copyable nominal shape before learning from it. -/
 @[inline] def valueAnchor (env : TypeEnv) (ty : Ty) :=
