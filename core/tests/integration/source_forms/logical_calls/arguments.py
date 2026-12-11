@@ -230,6 +230,28 @@ fn caller(flag:word) -> result current changed:word
         assert observe(fn, 0) == (0, 8, 1)
         self.check_framed()
 
+    def test_generic_dimensions(self):
+        fn = self.export("""codes Width = First Last
+table cutoff word
+  9
+end
+struct Sample value:word
+private fn keep<T>(value:T) -> out:T = value
+private fn choose(a b:bool):word
+  if a && b return 42
+  return 0
+fn caller(n:word) -> size second both:word
+  cells:u16[2] := .(9,2)
+  copy := keep<u16[Width.len]>(cells)?
+  row := Sample(n)
+  score := choose(n < cells[0], n > (1))?
+  return sizeof<u16[Width.len+1][2]>(), word(copy[1]), score +% choose(row.value < cutoff[0], 4 > (1))?
+""", [WORD])
+        assert observe(fn, 1) == (12, 2, 42)
+        assert observe(fn, 2) == (12, 2, 84)
+        assert observe(fn, 9) == (12, 2, 0)
+        self.check_framed()
+
     def test_generic_order(self):
         fn = self.export("""private fn first<A,T>(owner:A, n y:T) -> value:T = n
 private fn keep<A,T>(owner:A, edit n:T, next:T) -> saved:T

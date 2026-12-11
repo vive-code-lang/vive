@@ -2578,8 +2578,10 @@ for a library owner that handles disposal.
 In a type annotation, use `T[n]` for an array of `n` items and `T[]`
 for a shared slice. For example, `u8[4][2]` holds two four-byte rows.
 `&u8[4]` borrows one complete row. A return type such as `u8[]@row`
-names the input that keeps the slice alive. In an explicit type argument
-on a call, write `sizeof<array<u8,4>>()` or use a named alias.
+names the input that keeps the slice alive. Use the same notation in
+calls. For example, `sizeof<u8[4]>()` returns 4, and
+`keep<u8[4]>(row)?` passes a four-byte row to a generic procedure.
+Use a type alias for a count that needs parentheses.
 
 For a borrowed host schema, write `host Group rows:Row[]` or indent the
 typed fields below `host Group`. In a braced module, use

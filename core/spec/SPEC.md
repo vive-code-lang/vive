@@ -1215,6 +1215,10 @@ Native disposal visits live elements of recursive stores in their ordinary rever
 
 #### Cells and arrays
 
+In a Surface frame call, `keep<u8[4]>(row)?` supplies the same Core
+type argument as `keep<array<u8,4>>(row)?`. The usual element,
+length and loan rules apply to either spelling.
+
 `cell<T>` owns exactly one initialized value at a stable address. `cell.new dst item ?` allocates storage and moves the item into it. Allocation refusal leaves the item live and the destination vacant. `cell.borrow view src ?` lends a shared reference rooted in the cell or its incoming shared reference. `cell.take src dst` consumes the cell, moves out its value and frees the storage. A live loan prevents taking or dropping the cell. A cell cannot be copied or forgotten. Disposal and worker transfer require the corresponding permission on `T`.
 
 `cell.borrow view src index ?` accepts only index zero. `buffer.from_cell dst src` transfers the allocation to a buffer of length and capacity one. `cell.from_buffer dst src ?` transfers a buffer with exactly that length and capacity into a cell. On refusal the buffer remains live and the destination vacant. On success each conversion consumes its source and keeps the address, the item and the allocator. The source must have no outstanding loans. A buffer can subsequently grow, which may move its storage.

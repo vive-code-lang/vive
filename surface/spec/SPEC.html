@@ -624,10 +624,16 @@ to its left, so <code>u8[4][2]</code> is two arrays of four octets. The prefix i
 storage rules. For example, <code>&amp;T[]</code> expands to <code>ref&lt;slice&lt;T&gt;&gt;</code>, and
 <code>ref&lt;T&gt;[]</code> expands to <code>slice&lt;ref&lt;T&gt;&gt;</code>. A result
 <code>T[]@source</code> carries the same loan origin as <code>slice&lt;T&gt;@source</code>.
-These forms work in aliases, signatures, locals and fields. An explicit
-type argument on an expression callee uses the named constructor or an
-alias, as in <code>sizeof&lt;array&lt;u8,4&gt;&gt;()</code>. Square brackets in a value
-expression select an element or window.</p>
+These forms work in aliases, signatures, locals, fields and explicit
+type arguments on frame calls. For example, <code>sizeof&lt;u8[4]&gt;()</code> and
+<code>sizeof&lt;array&lt;u8,4&gt;&gt;()</code> both return 4. A count in a call can use
+unparenthesized arithmetic such as <code>u16[Width.len+1]</code>. For a grouped
+count, declare a type alias.</p>
+<p>Square brackets on a value select an element or window. When a
+bracketed list between <code>&lt;</code> and <code>&gt;</code> contains a comma, a place or field
+before <code>&lt;</code> or a place name in the list keeps it in the value grammar.
+Thus <code>choose(n &lt; cells[0], n &gt; (1))</code> passes two predicates. Use a
+type alias if an explicit type list would be ambiguous.</p>
 <p>A live input of type <code>ref&lt;T&gt;</code> can receive a place holding <code>T</code>. Elaboration
 creates a shared reference for the call. Passing an existing reference reuses
 that reference. The checker tracks the resulting loan and its lifetime on
