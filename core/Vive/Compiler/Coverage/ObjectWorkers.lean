@@ -151,11 +151,12 @@ def indexReport (family : Rendered.ObjectStorage.Indexed.Family p root u sym) (p
 
 def hasSlice (s : Core.CheckedProc) := s.decl.args.any (fun a => a.ty matches .slice ..)
 
-def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String) : Option Value := do
+def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String)
+    (product : Thunk (Result (Rendered.Emitted l))) : Option Value := do
   let objects := Native.ObjectC.applicable g
   let initialized := (g.findProc? root).any (·.decl.locals.any (·.byteLiteral.isSome))
   guard (objects || initialized)
-  let emitted ← (Rendered.Emitted.read l).toOption
+  let emitted ← product.get.toOption
   if initialized && !C.Preprocessor.Projection.sensitive emitted.unit then
     if let some im := Native.ObjectC.Machine.Literals.inspect g root (l.toModule.symbol root) emitted.unit then
       return counted (proved ["ViveProofs.Renderer.Objects.Literals.worker", "ViveProofs.Renderer.Objects.Outcome.defined"]
