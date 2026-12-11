@@ -9,9 +9,10 @@ namespace Vive.Core
 structure MethodLookup where
   lookup : String → Option ProcedureBindings
   choice : ProcInstance → ReceiverLookup → MethodChoice
+  target? : String → List Ty → Option String
 
 abbrev MethodTable.direct (methods : MethodTable) : MethodLookup :=
-  ⟨fun n => methods.lookup n, methods.choice⟩
+  ⟨fun n => methods.lookup n, methods.choice, methods.target?⟩
 
 /-- A saved index belongs to the ordered bindings from which it was built. -/
 abbrev MethodIndex (methods : MethodTable) := {lookup : MethodLookup // lookup = methods.direct}
@@ -30,6 +31,7 @@ private def entry (b : ProcedureBindings) :=
   if width ≤ 32 || methods.isEmpty then methods.direct else
   let rows := deferredIndex fun _ => Analysis.Associations.ofList (methods.map fun (n,b) => (n,entry b))
   { lookup := fun n => (rows.get.lookup n).map Prod.fst
+    target? := fun n types => (rows.get.lookup n).bind fun (_,ts) => ts.get.lookup types
     choice := fun i receiver? =>
       match rows.get.lookup i.name with
       | none => .original
@@ -60,6 +62,12 @@ private theorem prepared_eq (methods : MethodTable) (width : Nat) :
     cases methods.lookup i.name
     · rfl
     · simp only [Option.map,entry,Thunk.get,read]
+  · funext n types
+    unfold MethodTable.target?
+    cases methods.lookup n
+    · rfl
+    · simp only [Option.map,entry,Thunk.get,read]
+      rfl
 
 /-- The batch size estimates whether repeated lookup will repay the cost
     of indexing. It has no effect on the selected implementation. -/
