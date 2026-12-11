@@ -153,7 +153,7 @@ class ResourceInspectionObservation(unittest.TestCase):
              patch.object(observation.graph, 'unchanged', return_value=False) as source:
             with self.assertRaises(edit.EditError) as caught:
                 resource_edit._finish_inspection(observation, lake='selected-lake',
-                                                recheck='sources', core_query='compiled')
+                                                mode='sources', engine='compiled')
         self.assertIs(caught.exception, failure)
         provider.assert_called_once_with(lake='selected-lake', mode='sources', engine='compiled')
         source.assert_not_called()
