@@ -7,10 +7,10 @@ import shutil
 import subprocess
 import sys
 
-from cache import file_stamps, metadata_key, stamp
-from compiler import execute
-from manifest import SDK_ROOT, STDLIB, encode
-from native_build_inputs import LinkerInputs, compiler_environment, linker_environment, read_dependencies, response_inputs
+from ..native_build_inputs import LinkerInputs, compiler_environment, linker_environment, read_dependencies, response_inputs
+from .cache import file_stamps, metadata_key, stamp
+from .compiler import execute
+from .manifest import SDK_ROOT, STDLIB, encode
 
 RUNTIME = SDK_ROOT / "runtime"
 # A worker can occupy different positions in different archives. Do not embed

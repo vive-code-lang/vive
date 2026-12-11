@@ -11,14 +11,16 @@ import sys
 import tempfile
 import time
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from admission import admit, installed_wheel, public_contracts, source_request, wheel_identity
-from cache import CacheRace, Store, publish, stamp
-from compiler import package_compiler, write
-from manifest import SDK_ROOT, exported_member, lock, manifest_path, resolve
-from regions import Regions
-from native import NativeBuild, publish_sources
-import toolchain
+# Direct invocations, including isolated wheel launches, start outside the package.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    __package__ = "tools.packages"
+
+from .admission import admit, installed_wheel, public_contracts, source_request, wheel_identity
+from .cache import CacheRace, Store, publish, stamp
+from .compiler import package_compiler, write
+from .manifest import SDK_ROOT, exported_member, lock, manifest_path, resolve
+from .regions import Regions
 
 CORE = SDK_ROOT
 
@@ -99,10 +101,12 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
             query["byteFiles"] = data.files(sorted(refs))
         query["entryRanges"] = images.header(root).get("entryRanges", {}).get(name, [])
         return session.query(args.action, query), None
-    return NativeBuild(session, args, project, data).run()
+    return args.native.NativeBuild(session, args, project, data).run()
 
 
 def build_target(args, root, name, entry):
+    from . import toolchain
+
     destination = root.path.parent / ".vive-build"
     if entry:
         if not name or Path(name).name != name or name in (".", ".."):
@@ -129,8 +133,12 @@ def build_target(args, root, name, entry):
     return argparse.Namespace(**{**vars(args), "action": "build", "kind": kind, "program": entry, "ldflag": flags}), products
 
 
+def builds_target(args):
+    return args.action in ("build", "test") or (args.action == "run" and not args.entry)
+
+
 def targets(args, root):
-    if args.action not in ("build", "run", "test") or (args.action == "run" and args.entry):
+    if not builds_target(args):
         return [(args, {})]
     programs = root.tests if args.action == "test" else root.binaries
     selection = args.test or args.bin
@@ -195,7 +203,7 @@ def compile_project(args, packages, binary, compiler, outputs):
     if args.action == "emit":
         result["wait_seconds"] = waited
         result["check_seconds"] -= waited
-        publish_sources(args.output, product)
+        args.native.publish_sources(args.output, product)
     if args.action == "pack":
         root = packages[-1]
         out = args.output or root.path.parent / ".vive-build" / (root.name + ".vpkg")
@@ -279,6 +287,11 @@ def main(args=None):
         ns.ldflag += flags
     if ns.header and ns.action != "build":
         p.error("--header requires package build")
+    # Load native planning before starting the package timers. Reader commands skip it.
+    if builds_target(ns) or ns.action in ("emit", "pack", "loops"):
+        from . import native
+
+        ns.native = native
     ns.started = time.perf_counter()
     try:
         packages = resolve(ns.manifest, ns.feature)

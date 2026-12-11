@@ -187,6 +187,8 @@ The editor returns JSON on stdout and exits 0 on success. A rejected plan exits 
 
 Use `./surface/vive edit` to keep the declaration and replace one brace-delimited body. The selected function can be public or private and must belong to the entry file. For an imported function, open the owning source as the entry with its imports resolvable from that root. Select a [numeric template](tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md) by its authored name to validate every demanded instance.
 
+If inspection reports `E_ENTRY` for a framed `fn` or `proc`, use [`./dev edit inspect FILE NAME`](#edit-several-definitions-together). A binding declaration without a body has nothing to replace.
+
 This example repairs a module whose body refers to an unknown name. Inspection can recover the body and revision because the source parses. Pass the returned revision to `apply` with a UTF-8 file containing the complete replacement block, then run the repaired program.
 
 <!-- vive:run -->
@@ -220,7 +222,7 @@ The response reports `core_admission: not-run`. Follow the edit with an [executi
 | --- | --- |
 | One file without imports | Git blob identity of the exact bytes |
 | Module with imports | Loaded relative paths and exact Surface texts, including private bodies and unused imports |
-| Explicit `--core-library` | Surface sources plus the ordered canonical paths and exact texts of the loaded Core provider files |
+| Explicit `--core-library` | Surface sources plus the ordered canonical paths and exact texts of all loaded provider files, including Surface imports linked into one Core module |
 
 A private helper can change behavior while its public signature stays the same. Inspect again when a covered source changes. The revision excludes the toolchain, foreign implementations and tests.
 
@@ -236,7 +238,7 @@ fixture=surface/tests/editing/provider-snapshot/fixtures
 
 Look for `context_status: checked-signatures` and `revision_scope: surface-source-graph-and-core-provider-closure`. If Surface validation fails, inspection returns a diagnostic with `context_status: unavailable-surface-check-failed`. Use `--context` only for inspection with a provider. To apply, use the combined `revision` with `--expect` and `--body-file` as above, keeping the provider argument.
 
-The default provider query is interpreted. Select `--lake PATH` for a specific pinned Lake executable or `--core-query compiled` for repeated queries through the declaration executable. Both engines refresh the provider before reporting context or replacing the root body. Provider inspection reads declarations without executing provider operations. See the [provider editor contract](spec/SPEC.md#provider-bound-editor) and [query cost study](authoring/provider-edits/COMPILED.md).
+The default provider query is interpreted. Select `--lake PATH` for a specific pinned Lake executable or `--core-query compiled` to run the declaration executable. Each command prepares its reader once. It loads the provider before checking the client and reloads it before returning the inspection or replacing the body. Neither read executes provider operations. See the [provider editor contract](spec/SPEC.md#provider-bound-editor) and [query cost study](authoring/provider-edits/COMPILED.md).
 
 For either single-body mode, `./surface/vive edit` returns JSON on stdout with exit 0 for successful inspection or application. Read `validation` on inspection. A source or edit refusal exits 2 with `status: rejected` on stderr. A Core refusal carries `S_CORE_REJECTED` and the dependency path. A refresh, transport or I/O failure exits 3 with `status: tool-error`. Existing scripts invoking [`surface/tools/edit.py`](tools/edit.py) directly receive exit 2 for both refusals and tool errors.
 

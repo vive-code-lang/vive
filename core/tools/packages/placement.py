@@ -3,9 +3,9 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from functools import cached_property
 
-import c_abi
-from images import code_rows
-from manifest import exported_member
+from . import c_abi
+from .images import code_rows
+from .manifest import exported_member
 
 
 @dataclass

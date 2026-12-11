@@ -36,7 +36,7 @@ Start with the caller. The source of its signature determines where to look when
 | A logical `fn` or a physical `proc` | A logical signature names arguments, modes, results and returned origins. A physical signature spells out the places live on each exit. Lowering resolves calls against the actual frame. | [Typed CPU programs](spec/SPEC.md#typed-cpu-programs) · [logical signatures](../core/Vive/Surface/Frame/Logical.lean) · [physical frames](spec/SPEC.md#physical-frame-procedures) |
 | A Surface body inside an existing Core `proc` | The Core header supplies the places. A value body `surface {` initializes a fresh word, and `surface -> place {` writes a retained word. Use `surface frame {` for explicit places and continuations. | [Value body adaptation](../core/Vive/Surface/Framed.lean) · [frame statements](../core/Vive/Surface/Frame/Statements.lean) · [worked frame](../core/tests/integration/source_forms/frame_places.vive) |
 
-The file and package loaders pass declarations in memory with their source locations. To inspect a standalone translation as text, use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. For Lean clients, `Vive.Compiler.load` reads a file and its imports, `fromFiles` takes a file snapshot, `fromSource` parses a single string and `check` takes parsed modules. Each returns a checked program on success. [Loader definitions](../core/Vive/Compiler/Load.lean) · [build and export commands](BUILDING.md)
+Run `./vive check FILE` on Surface or Core source, or `./vive check PROJECT` on a package. Both loaders pass declarations in memory with their source locations. Use `./vive surface check FILE` for a source report. Its `core_admission` field records whether Core checked the lowered module. To inspect a standalone translation as text, use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. For Lean clients, `Vive.Compiler.load` reads a file and its imports, `fromFiles` takes a file snapshot, `fromSource` parses a single string and `check` takes parsed modules. Each returns a checked program on success. [Loader definitions](../core/Vive/Compiler/Load.lean) · [build and export commands](BUILDING.md)
 
 ## Follow a call across both languages
 
@@ -75,7 +75,7 @@ The paired implementation test also selects a Core policy for the same interface
 
 ## Direct runtime scalar export
 
-A standalone scalar export has three names. `--entry sum_to` selects the Surface function, `emit-core-export` names the Core procedure `surface_export` by default, and `nativeC export` accepts a C symbol such as `vive_sum_to`. Use `--export-name` on `emit-core-export` to choose a different Core name. [Export commands](BUILDING.md) · [naming rule](spec/SPEC.md#s-export-001)
+A standalone scalar export has three names. `--entry sum_to` selects the Surface function, `emit-core-export` names the Core procedure `surface_export` by default, and `nativeC export` accepts a C symbol such as `vive_sum_to`. A framed procedure keeps its authored name by default. Use `--export-name` to choose a different Core name. For both forms, `emit-core-export --map FILE` records the selected name in `core_entry`. [Export commands](BUILDING.md) · [naming rule](spec/SPEC.md#s-export-001)
 
 For the triangle example the default C pointer interface has this shape. [Source declaration](spec/examples/sum.vive)
 

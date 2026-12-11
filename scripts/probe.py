@@ -1,4 +1,5 @@
-"""Bridge a Surface entry and source map to the existing checked Core probe."""
+"""Run a checked Core probe, optionally retaining a Surface export and source map."""
+import argparse
 import json
 from pathlib import Path
 import subprocess
@@ -7,7 +8,66 @@ import tempfile
 import time
 
 
-def probe(root, binary, lake, args, env, flags):
+def parse_probe(prog, args, argv):
+    parser = argparse.ArgumentParser(prog=prog)
+    parser.add_argument('file', help='Vive source or saved .vir case')
+    parser.add_argument('root', nargs='?', help='procedure name, inferred from a .vir case')
+    parser.add_argument('words', nargs='*')
+    parser.add_argument('--without', action='append', default=[])
+    parser.add_argument('--benchmark', help='also time a named suite workload against C++ and Rust')
+    parser.add_argument('--surface', action='store_true', help='lower a Surface source entry before probing')
+    parser.add_argument('--calls', choices=('inline', 'shared'), help='Surface helper lowering')
+    parser.add_argument('--core-library', type=Path, help='Core provider for the Surface entry')
+    parser.add_argument('--out-dir', type=Path, help='retain the Surface map, checked graph and probe report here')
+    parser.add_argument('--line', type=int, help='show Core instructions mapped to this Surface line')
+    parser.add_argument('--assembly', action='store_true', help='retain compiler assembly for this Surface probe')
+    parser.add_argument('--expect', type=json.loads, default=argparse.SUPPRESS, metavar='JSON',
+                        help='expected Core observation, or null to clear a saved expectation')
+    parser.add_argument('--save-case', type=Path, metavar='FILE.vir',
+                        help='save a replayable .vir with its inputs and observation')
+    delimiter = argv.index('--') if '--' in argv else len(argv)
+    parser.parse_intermixed_args(argv[:delimiter], namespace=args)
+    args.words.extend(argv[delimiter + 1:])
+    args.replace_inputs = bool(args.words) or delimiter < len(argv)
+    if args.root is None and (args.surface or not args.file.endswith('.vir')):
+        parser.error('source probes require a procedure name')
+    if not args.surface and (args.assembly or any(
+            value is not None for value in (args.calls, args.core_library, args.out_dir, args.line))):
+        parser.error('Surface probe options require --surface')
+
+
+def core_command(binary, args, source, entry, snapshot, c_file=None):
+    command = [binary, 'opt', 'probe', source]
+    if entry:
+        command.append(entry)
+    for name in args.without:
+        command.extend(['--without', name])
+    # Omission inherits the saved expectation. JSON null explicitly clears it.
+    if 'expect' in vars(args):
+        command.extend(['--expect', json.dumps(args.expect)])
+    if snapshot:
+        command.extend(['--save-case', snapshot])
+    if c_file:
+        command.extend(['--save-c', c_file])
+    if args.replace_inputs:
+        command.extend(['--', *args.words])
+    return command
+
+
+def run_probe(root, binary, lake, args, env):
+    if args.surface:
+        surface_probe(root, binary, lake, args, env)
+    else:
+        command = core_command(binary, args, args.file, args.root, args.save_case)
+        subprocess.run(command, env=env, check=True)
+    if args.benchmark:
+        experiment = [item for name in args.without for item in ('--after-without', name)]
+        baseline = ['--before', root] if experiment else []
+        subprocess.run([root/'benchmarks/bench', 'run', args.benchmark, '--after', root, '--lake', lake,
+                        *baseline, *experiment], env=env, cwd=root, check=True)
+
+
+def surface_probe(root, binary, lake, args, env):
     source = Path(args.file).resolve()
     parent = args.out_dir.resolve() if args.out_dir else None
     if parent:
@@ -20,7 +80,7 @@ def probe(root, binary, lake, args, env, flags):
     c_file = directory/'entry.c'
     report = dict(source=str(source), entry=args.root, inputs=args.words, core=str(core),
                   sourceMap=str(mapping), snapshot=str(snapshot), c=str(c_file), calls=args.calls or 'inline', disabled=args.without)
-    if args.expect is not None:
+    if 'expect' in vars(args):
         report['expected'] = args.expect
     options = ['--calls', args.calls or 'inline']
     if args.core_library:
@@ -37,8 +97,8 @@ def probe(root, binary, lake, args, env, flags):
             print(lowered.stderr, file=sys.stderr, end='')
             lowered.check_returncode()
         report['surfaceExportProcessNs'] = time.perf_counter_ns() - start
+        mapped = json.loads(mapping.read_text())
         if args.line is not None:
-            mapped = json.loads(mapping.read_text())
             lines = core.read_text().splitlines()
             report['mappedInstructions'] = [
                 dict(row, instruction=lines[row['core_line']-1].strip())
@@ -46,10 +106,8 @@ def probe(root, binary, lake, args, env, flags):
                 and (not row.get('source') or Path(row['source']).resolve() == source
                      or row['source'] == source.name)]
         report['stage'] = 'core-probe'
-        expected = ['--expect', json.dumps(args.expect)] if args.expect is not None else []
-        result = subprocess.run(
-            [binary, 'opt', 'probe', core, 'surface_export', '--save-case', snapshot, '--save-c', c_file,
-             *flags, *expected, '--', *args.words], env=env, stdout=subprocess.PIPE, text=True)
+        command = core_command(binary, args, core, mapped['core_entry'], snapshot, c_file)
+        result = subprocess.run(command, env=env, stdout=subprocess.PIPE, text=True)
         if not result.stdout.strip():
             result.check_returncode()
         report.update(json.loads(result.stdout))

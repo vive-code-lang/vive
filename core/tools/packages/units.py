@@ -5,12 +5,11 @@ import json
 from pathlib import Path
 import time
 
-import c_abi
-from cache import files_current
-from compiler import write
-from manifest import encode
-import planning
-from toolchain import GENERATED_INPUT
+from . import c_abi, planning
+from .cache import files_current
+from .compiler import write
+from .manifest import encode
+from .toolchain import GENERATED_INPUT
 
 
 @dataclass

@@ -2,9 +2,9 @@
 from graphlib import TopologicalSorter, CycleError
 import json
 
-from compiler import write
-from manifest import closure, encode, exported_member
-import distribution
+from . import distribution
+from .compiler import write
+from .manifest import closure, encode, exported_member
 
 
 class Regions:
