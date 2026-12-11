@@ -11,6 +11,14 @@ open Vive.Core.Result (bind_ok)
 
 def linkedNames (xs : Units) := xs.toList.flatMap fun x => labels x.2.declarations
 
+theorem same_decl (ok : DistinctNames (linkedNames units)) (u_ : u ∈ units) (d_ : d ∈ u.2.declarations)
+    (v_ : v ∈ units) (e_ : e ∈ v.2.declarations) (eq : d.name.text = e.name.text) : d = e := by
+  let declarations := units.toList.flatMap (fun u => u.2.declarations.toList)
+  have keys : (declarations.map (·.name.text)).Nodup := by
+    simpa [declarations,List.map_flatMap,linkedNames,labels] using ok.unique
+  exact unique_key _ _ keys (List.mem_flatMap.mpr ⟨_,Array.mem_toList.mpr u_,Array.mem_toList.mpr d_⟩)
+    (List.mem_flatMap.mpr ⟨_,Array.mem_toList.mpr v_,Array.mem_toList.mpr e_⟩) eq
+
 private theorem renamed {g : ModuleGraph} (mem : u ∈ g.modules) (run : Symbols.rename g u d = .ok out) :
     out.name.text = resolvedName g u d := by
   unfold Symbols.rename at run
