@@ -74,10 +74,7 @@ theorem codeBody_rows (input : Raw d.body) (read : codeBody text c d layout = .o
     · cases read; exact input
     · cases read
 termination_by text.utf8ByteSize - c.byte
-decreasing_by
-  have := Vive.Source.Rows.lineEnd_ge text c.byte
-  simp only [row,Vive.Source.Rows.Cursor.row,Vive.Source.Rows.Row.after]
-  omega
+decreasing_by exact c.progress ‹_›
 
 private theorem header_words (row : Vive.Source.Headers.HeaderRow) : Written (lineTokens row.slice) := by
   obtain ⟨bound,ts,h,eq⟩ := (CoreSyntax.physicalLine_iff row.within).mp

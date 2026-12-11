@@ -57,10 +57,7 @@ def readRows (roles : Roles) (braces : Bool) (source : String) (indent : Nat) (f
     else (cursor,out)
   else (cursor,out)
 termination_by source.utf8ByteSize - cursor.byte
-decreasing_by
-  have := Rows.lineEnd_ge source cursor.byte
-  simp only [row,Rows.Cursor.row,Rows.Row.after]
-  omega
+decreasing_by exact cursor.progress _h
 
 /-- Use the current target for the entire indented block. -/
 def read (roles : Roles) (source : String) (indent : Nat) (file : Option String)

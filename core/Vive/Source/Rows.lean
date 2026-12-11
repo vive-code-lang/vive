@@ -48,6 +48,14 @@ def Cursor.extent (start stop : Cursor) : Extent := ⟨stop.byte - start.byte,st
 @[inline] def Cursor.advance (start : Cursor) (skip : Extent) : Cursor :=
   ⟨start.byte + skip.bytes,start.number + skip.lines⟩
 
+/-- Reading a row advances the cursor even when the content is empty.
+    A declaration can consume more bytes after the row. -/
+theorem Cursor.progress (c : Cursor) {source : String} (inside : c.byte < source.utf8ByteSize)
+    (extra : Nat := 0) :
+    source.utf8ByteSize - ((c.row source).after.byte + extra) < source.utf8ByteSize - c.byte :=
+  have next : c.byte < (c.row source).after.byte := Nat.lt_succ_of_le (lineEnd_ge source c.byte)
+  Nat.sub_lt_sub_left inside (Nat.lt_of_lt_of_le next (Nat.le_add_right ..))
+
 /-- Continue with the state returned for each row. The first row with
     no successor state terminates the search. -/
 @[specialize] def seekBy (source : String) (step : Row → α → Option α) (cursor : Cursor)
@@ -59,10 +67,7 @@ def Cursor.extent (start stop : Cursor) : Extent := ⟨stop.byte - start.byte,st
     | some next => seekBy source step row.after next
   else (cursor,none)
 termination_by source.utf8ByteSize - cursor.byte
-decreasing_by
-  have := lineEnd_ge source cursor.byte
-  simp only [row,Cursor.row,Row.after]
-  omega
+decreasing_by exact cursor.progress _h
 
 /-- Return the cursor at the first row satisfying the predicate, or
     the final cursor at EOF. The caller may consume the matched row. -/
@@ -81,10 +86,7 @@ def any (source : String) (pred : Substring → Bool) := (seek source pred {}).2
     foldM source step (row.after.advance skip) a
   else return acc
 termination_by source.utf8ByteSize - cursor.byte
-decreasing_by
-  have := lineEnd_ge source cursor.byte
-  simp only [row,Cursor.row,Row.after,Cursor.advance]
-  omega
+decreasing_by exact cursor.progress _h _
 
 /-- Fold physical rows in source order without retaining the row array. -/
 @[specialize] def foldl (source : String) (step : α → Row → α) (c : Cursor) (acc : α) : α :=
@@ -93,10 +95,7 @@ decreasing_by
     foldl source step row.after (step acc row)
   else acc
 termination_by source.utf8ByteSize - c.byte
-decreasing_by
-  have := lineEnd_ge source c.byte
-  simp only [row,Cursor.row,Row.after]
-  omega
+decreasing_by exact c.progress _h
 
 /-- Collect selected rows from the original stream in order. -/
 @[inline] def collectWith (source : String) (pick : Row → Option α) (c : Cursor) (out : Array α) : Array α :=
