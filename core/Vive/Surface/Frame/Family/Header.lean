@@ -287,13 +287,18 @@ def selection (scope : Option Scope) (tuple : Bool) (arity : Nat) : Parse (Array
   unless arity == 1 do syntaxError dots "a static range binds one name"
   return rangeRows lo (← rangeBound scope "limit")
 
+/-- Stop at the selector so outer bindings cannot replace a new binder. -/
+def loopHead (joined splice : Bool) : Parse Binders := do
+  expect "static"
+  expect (if splice then "expand" else "for")
+  let b ← binders joined
+  expect "in"
+  return b
+
 end Family
 
 def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family := do
-  expect "static"
-  expect (if splice then "expand" else "for")
-  let b ← Family.binders scope.isSome
-  expect "in"
+  let b ← Family.loopHead scope.isSome splice
   let rows ← Family.selection scope b.tuple b.fields.size
   return b.family rows
 
