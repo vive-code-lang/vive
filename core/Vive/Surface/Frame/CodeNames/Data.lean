@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns.Cells
+import Vive.Surface.Syntax.Tree
 
 /-! Literal payloads and offset tables shared by framed emission and
     the independent source reader. -/
@@ -37,25 +38,67 @@ private def byteColumn (attrs : CodeGroup.Attributes) (col : CodeColumns.Column)
     return (CodeColumns.byteToken hex, hex.utf8ByteSize / 2)
   ⟨literal?, Thunk.mk fun _ => bytePool rows cell⟩
 
-/-- Resolve a column through the same imports as its vocabulary. A numeric
-    table takes precedence over byte columns at any split of the name. -/
+private def CodeGroup.columnKind? (group : CodeGroup) (name : String) : Except String (Option TableKind) := do
+  let some attrs := group.attributes | return none
+  let fields ← CodeColumns.columns attrs.declaration id
+  let some j := fields.findIdx? (·.name == name) | return none
+  let field := fields[j]!
+  if let some (_,kind) := field.numericTable? then return some kind
+  return some (.bytes (byteColumn attrs field j))
+
+/-- Bare table names can have several underscore splits. Numeric tables
+    take precedence. For bytes there must be a unique owning family. -/
 def Codes.column? (codes : Codes) (name : String) : Except String (Option TableKind) := do
   let mut family := ""
   let mut byteColumns := []
   for c in name.toList do
     if c == '_' then
-      if let some attrs := (codes.group? family).bind (·.attributes) then
-        let .ok fields := CodeColumns.columns attrs.declaration id
-          | throw s!"invalid columns in '{family}'"
-        for (col,j) in fields.zipIdx do
-          if col.name == name then
-            if let some (_,kind) := col.numericTable? then return some kind
-            byteColumns := byteColumn attrs col j :: byteColumns
+      if let some group := codes.group? family then
+        match ← group.columnKind? name with
+        | some (.bytes col) => byteColumns := col :: byteColumns
+        | some kind => return some kind
+        | none => pure ()
     family := family.push c
   match byteColumns with
   | [] => return none
   | [col] => return some (.bytes col)
-  | _ => throw s!"ambiguous byte column '{name}'"
+  | _ => throw s!"ambiguous byte column '{name}'. Write Family.column[index]"
+
+def tableBase? : Expr → Option (Token × Option String)
+  | .name t => some (t,none)
+  | .field (.name t) field => some (t,some field.text)
+  | _ => none
+
+structure TableRead where
+  target : Token
+  kind : TableKind
+  cache? : Option String := none
+
+def TableRead.valueType (item : TableRead) : String :=
+  match item.kind with
+  | .bytes _ => "bytes"
+  | .floating p => p.spelling
+  | .word | .rows _ => "word"
+
+/-- Qualifiers select exactly one vocabulary. Keep that spelling in the
+    column cache even when two owners produce the same underscored name. -/
+def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
+    (root : Token) (field? : Option String) : Except String (Option TableRead) := do
+  let some field := field? | do
+    if let some kind := known root.text then return some {target := root, kind}
+    let some kind ← codes.column? root.text | return none
+    return some {target := root, kind, cache? := some root.text}
+  let some group := codes.group? root.text | do
+    -- Positional tables export each column as a numeric worker.
+    let target := {root with text := root.text ++ "_" ++ field}
+    let some kind := known target.text | return none
+    if kind matches .bytes _ then return none
+    return some {target,kind}
+  let key := group.family ++ "." ++ field
+  let target := {root with text := group.family ++ "_" ++ field}
+  if let some kind := known key then return some {target,kind}
+  let some kind ← group.columnKind? target.text | throw s!"unknown column '{field}' in code family '{root.text}'"
+  return some {target,kind,cache? := some key}
 
 def CodeGroup.spellings (g : CodeGroup) : Array Nat × BytePool := Id.run do
   let sorted := g.members.qsort (·.2 < ·.2)

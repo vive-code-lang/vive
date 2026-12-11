@@ -1693,6 +1693,8 @@ Put shared types on a `columns:` line. You can write
 Each table lists its own columns, in order, and can set a default
 for any of them. In `columns start low high:u32`, `start` keeps
 its declared type. The new names `low` and `high` share `u32`.
+Use `word` or `u64` for a full-width unsigned column. For example,
+`flags:word<Mode.mask>` can store bit 63 for a member numbered 63.
 
 ```vive
 codes Mode =
@@ -1719,9 +1721,9 @@ codes FrameTime columns seconds:f64
 Use a named row to read one of its columns. For example,
 `IOAction::Scan.cost` reads 12. Within `codes: IOAction`, write
 `::Scan.cost`. Opening the members with `codes: IOAction::*` also
-allows `Scan.cost`. In each form the selected member supplies the
-index into `IOAction_cost`. For a computed index, write
-`IOAction_cost[index]`.
+allows `Scan.cost`. For a computed row, write `IOAction.cost[index]`.
+The index is evaluated once. A local place called `IOAction` takes
+precedence. You can still name the generated table `IOAction_cost`.
 
 `Poll` and `Check` take the default mode and have distinct row
 numbers 0 and 1. `Scan` overrides `mode` in its declared position.

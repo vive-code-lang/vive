@@ -180,10 +180,7 @@ def typeFor : Expr → Read String
     return (← typeOf (".".intercalate (root :: fields))).getD "word"
   | e@(.index base ..) => do
     if let some ty ← hostStorage? e then return ty
-    match ← tableKind? base with
-    | some (.bytes _) => return "bytes"
-    | some (.floating p) => return p.spelling
-    | _ => pure ()
+    if let some item ← indexedTable? base then return item.valueType
     if let some path ← selected? e then return path.ty
     return ((Surface.Frame.PackedLayout.access? (← byteAccess base).1).map (·.valueType)).getD "word"
   | .binary op a b => binaryType op a b (typeFor a) (typeFor b)
@@ -404,19 +401,19 @@ def byteOffset (s : Site) (index : String) (width : Nat) : Read String := do
   arithmetic (s.token "*%") index (toString width) (some offset)
 
 def load (site : Site) (base : Expr) (index : Read String) (target : Option String) : Read String := do
-  let (base, width) ← byteAccess base
-  let (root, fields) ← address base
-  if let some kind ← tableKind? base then
+  if let some ⟨name,kind,_⟩ ← indexedTable? base then
     if let .bytes col := kind then return ← indexedBytes site col (← index) target
     let bits ← if kind matches .floating _ then temporary else result target
     let i ← index
-    let args := if i == bits then [root, i] else [root, i, "=>", bits]
+    let args := if i == bits then [name.text, i] else [name.text, i, "=>", bits]
     effect site "call" args .propagate
     if let .floating p := kind then
       let value ← temporary p.spelling
       effect site "fp.from_bits" [value,bits] (if p == .binary32 then .propagate else .next)
       return ← put site target value
     return bits
+  let (base, width) ← byteAccess base
+  let (root, fields) ← address base
   let fmt := Surface.Frame.PackedLayout.access? base
   packedRead site (fmt.bind (·.precision)) target fun dst => do
     if fields.isEmpty then

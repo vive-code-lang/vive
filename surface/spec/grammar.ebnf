@@ -82,7 +82,7 @@ code-number = INT | code-value | relative-code ;
 code-set = [ code-name ], ":", ":", ( "*" | "[", [ code-name, { ",", code-name } ], "]" ) ;
 code-attributes = "columns", code-column, { code-column }, NEWLINE, code-entries
                 | INDENT, code-attributes, DEDENT ;
-column-width = "u8" | "u16" | "u32" | "u64" ;
+column-width = "u8" | "u16" | "u32" | "u64" | "word" ;
 column-family = column-width, "<", code-name, [ ".", "mask" ] ;
 column-type = column-width | column-family, ">" | "f32" | "f64" | "bytes" ;
 column-default = "columns", ":", { code-name, { code-name }, ":", column-type }, NEWLINE ;

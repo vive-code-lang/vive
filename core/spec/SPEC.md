@@ -184,7 +184,7 @@ A logical `nameof(Color, tag)` uses an immutable byte literal and a checked wind
 
 A fixed array dimension uses [constant arithmetic over member values and family sizes](../../surface/spec/SPEC.md#s-frame-003). It resolves to an integer before type checking. The length must be positive. The resulting type and ABI are identical to those of the corresponding literal length.
 
-With a column schema, each tag identifies a dense row. A family annotation such as `event:u8<Event>` resolves each bare member to its word value before emission. A `u16<Event.mask>` column uses that value as a bit position and accepts `0` for the empty mask. An unsigned attribute generates a table of its declared width. A floating attribute generates a word table of directly rounded bits in `u32` for binary32 or `u64` for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. [Attribute schema and example](../../surface/spec/SPEC.md#attach-columns-to-a-code-family) · [Emitted tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
+With a column schema, each tag identifies a dense row. A family annotation such as `event:u8<Event>` resolves each bare member to its word value before emission. A `u16<Event.mask>` column uses that value as a bit position and accepts `0` for the empty mask. An unsigned attribute generates a table of its declared width. A logical `Family.column[row]` read uses the same numeric worker as `Family_column[row]`. A floating attribute generates a word table of directly rounded bits in `u32` for binary32 or `u64` for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. [Attribute schema and example](../../surface/spec/SPEC.md#attach-columns-to-a-code-family) · [Emitted tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
 
 A `word` is an unsigned 64-bit scalar. The System profile also tracks vacant slots and ownership of modeled allocations. `add`, `sub` and `mul` wrap modulo `2^64`. `lt` and `le` compare unsigned values. `and`, `or` and `xor` operate bitwise. `shl` and `shr` reduce the count modulo 64. `ctz 0` gives 64. Rust hosts represent words with `u64`. A Surface domain that can refuse overflow needs a guard or a proof that the result fits. For division, signed operations and floating point, see [typed storage](#vc-007).
 
@@ -1492,7 +1492,7 @@ storage-parallel = storage-workers, NL ;
 storage-directive = "locals", TYPED-SLOTS, NL
                   | "tabulate", [table-width], NAT, NL
                   | "stage", "results", NL ;
-table-width = "u8" | "u16" | "u32" | "u64" ;
+table-width = "u8" | "u16" | "u32" | "u64" | "word" ;
 table-row = table-entry, { table-entry }, NL ;
 table-entry = WORD-LITERAL | BE-QUOTED-BYTES | QUOTED-BYTES ;
 table-header = [ "private" ], "table", NAME, table-width, [ "offsets", NAME, table-width ] ;
@@ -4151,7 +4151,7 @@ valid. Its failure must lead back to the corresponding checked execution.
 
 #### Literal tables and row offsets
 
-`[private] table name width`, followed by rows and `end`, declares 1..65,536 immutable words. Whitespace separates entries. Outside quotes, `#` begins a comment. A decimal or hexadecimal integer MUST fit the table's declared width.
+`[private] table name width`, followed by rows and `end`, declares 1..65,536 immutable words. Whitespace separates entries. Outside quotes, `#` begins a comment. A decimal or hexadecimal integer MUST fit the declared width. Use `word` or `u64` for 64-bit entries, including row offsets.
 
 A quoted byte sequence (`QUOTED-BYTES`) in a `u8` table contributes one entry per decoded byte, with no trailing terminator. It uses the UTF-8 and escape rules for [quoted byte arguments](#quoted-byte-arguments). Numeric entries and strings can appear together. For example, `0 "é"` contributes `0 195 169`. The 65,536-entry limit applies after decoding.
 
@@ -4164,7 +4164,8 @@ The declaration defines a nongeneric, in-place word procedure. `call name index 
 #### Computed tables
 
 A procedure can request precomputed results with
-`tabulate u8|u16|u32|u64 count` before its first instruction or label.
+`tabulate width count` before its first instruction or label. The width is one of
+`u8`, `u16`, `u32`, `u64` or `word`.
 The decimal count ranges from 1 through 65,536. An explicit width
 requires a nongeneric initializer with one live word argument retained
 on both exits.

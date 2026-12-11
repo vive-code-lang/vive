@@ -4307,12 +4307,13 @@ fn caller(x) -> a b c
 
 
 def check_member_columns(work):
-    (work / "meter.vive").write_text("""codes Mode columns cost:u16 ratio:f32 label:bytes
-  Idle 7 1.5 "rest"
+    (work / "meter.vive").write_text("""codes Mode columns cost:word ratio:f32 label:bytes
+  Idle 0x8000000000000007 1.5 "rest"
   Busy 11 0.25 "run"
-codes DevicePrice columns cost:u16
-  Idle 19
-  Hold 23
+codes Fee = Basic=19 Full=23
+codes DevicePrice columns cost:word<Fee>
+  Idle Basic
+  Hold Full
 codes Status = Missing
 """)
     header = """import meter.vive
@@ -4331,7 +4332,7 @@ struct Current cost:word
   return Mode::Idle.cost + Price::Idle.cost + Idle.cost, rate.bits, text.len + ::Hold.cost + extra
 """
     fn = export(work, source, [WORD])
-    assert observe(fn, 4) == (30, 0x3e800000, 37)
+    assert observe(fn, 4) == (2**63 + 30, 0x3e800000, 37)
     check_framed(work)
     file = work / "caller.vive"
     # Missing has the same ordinal as both Idle members.
@@ -4340,6 +4341,32 @@ struct Current cost:word
         bad = subprocess.run([CORE / ".lake/build/bin/nativeC", "export", file, "caller", "vive_caller"],
                              capture_output=True, text=True)
         assert bad.returncode and f"{file}:6:" in bad.stderr, bad.stderr
+
+
+def check_indexed_columns(work):
+    # The two byte columns share the flattened name DeviceBook_code_text.
+    fn = export(work, r"""codes DeviceBook columns code_text:bytes u8:u8
+  Red "A\0" 12
+  Blue "X" 21
+codes DeviceBook_code columns text:bytes
+  Red "abc"
+  Blue ""
+types Device: Book
+places: word
+private fn step(edit n) -> index
+  index = n
+  n +%= 1
+fn caller(i) -> first second last
+  n := i
+  DeviceBook := "ab"
+  left := Book.code_text[step(edit n)?]
+  right := DeviceBook_code.text[i]
+  return left.len, right.len, n + DeviceBook.u8[i]
+""", [WORD])
+    assert observe(fn, 0) == (2, 3, 98)
+    assert observe(fn, 1) == (1, 0, 100)
+    assert not fn(2, *(c.byref(WORD()) for _ in range(3)))
+    check_framed(work)
 
 
 def check_member_masks(work):
@@ -4358,7 +4385,7 @@ fn caller(input) -> ordinal selected both
   bits = ::mask.mask | Attr::Red.mask
   static for item in [Read]
     bits |= Signal::item.mask
-  return Signal::mask, bits, Attr_mask[::Red] ^ row.mask
+  return Signal::mask, bits, Attr.mask[::Red] ^ row.mask
 """
     fn = export(work, source, [WORD])
     assert observe(fn, 14) == (63, 2**63 + 5, 19 ^ 14)
@@ -5122,7 +5149,7 @@ def main():
         check_fresh_range_inputs, check_forwarded_scope, check_extraction, check_private_calls,
         check_input_groups, check_typed_exits, check_imported_input_type, check_opened_inputs, check_opened_locals, check_borrowed_role, check_selected_inputs,
         check_selected_members, check_bit_constructors, check_signed_rounding, check_bit_selectors, check_scalar_parts,
-        check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_filtered_layout, check_scalar_octets, check_packed_window_edit, check_nested_window, check_byte_table_window, check_byte_table_lengths, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_match_calls, check_inline_codes, check_code_masks, check_member_masks, check_member_columns,
+        check_float_endpoints, check_named_packed_layout, check_named_scalar_layout, check_filtered_layout, check_scalar_octets, check_packed_window_edit, check_nested_window, check_byte_table_window, check_byte_table_lengths, check_endpoint_window, check_packed_floats, check_conditional_masks, check_open_statement_matches, check_match_calls, check_inline_codes, check_code_masks, check_member_masks, check_member_columns, check_indexed_columns,
     ):
         with tempfile.TemporaryDirectory() as directory:
             check(Path(directory))
