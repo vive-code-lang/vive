@@ -779,8 +779,12 @@ the same successor state.
 The [launch option reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
 shares native turns across launches until a quiet worker needs a Reference
 response. At effect granularity, the [order and history checks](../Vive/Compiler/Service/Worker/Schedules/Verify.lean)
-also share the turns they both accept. The [monitors](../Vive/C/Service/Body/Scheduling/Edges.lean)
-compute each selected effect once. For example, a local arithmetic step
+also share the turns they both accept. Each [frontier node](../Vive/C/Service/Body/Scheduling/Choices.lean)
+records the selected lane and creation choice with its deferred effect.
+The [monitors](../Vive/C/Service/Body/Scheduling/Edges.lean) use those
+same effects before the search expands the node. The reader proves
+that the checks agree with enumerating the turns afresh.
+For example, a local arithmetic step
 must preserve the FIFO and transaction records without consulting a
 transport setting. Each check can resume independently at the first
 unverified layer. The reader proves that resuming preserves
