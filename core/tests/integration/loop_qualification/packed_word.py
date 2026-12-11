@@ -2,11 +2,14 @@
 import ctypes
 import os
 import random
-import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 CORE = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.native_workers import load_workers
+
 WORD = ctypes.c_uint64
 MASK = (1 << 64) - 1
 rng = random.Random(664)
@@ -56,14 +59,8 @@ def check(image, size, layout, update, displaced):
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as tmp:
-        out = Path(tmp)
-        source = Path(__file__).with_suffix('.vive')
-        subprocess.run([CORE / '.lake/build/bin/nativeC', 'export-many', source, out,
-                        '--public-prefix', 'vive_'], check=True)
-        lib = out / 'packed.so'
-        subprocess.run([os.environ.get('CC', 'clang'), '-std=c17', '-O3', '-shared', '-fPIC',
-                        '-I', CORE / 'runtime', *sorted(out.glob('*.c')), '-o', lib], check=True)
-        image = ctypes.CDLL(str(lib))
+        image = load_workers(CORE, os.environ.get("CC", "clang"), tmp, Path(__file__).with_suffix(".vive"),
+                             flags=("-std=c17", "-O3"))
         for size, layout in [(1, 'u8'), (2, 'u16le'), (4, 'u32le')]:
             for update in ('or', 'xor', 'sum', 'store'):
                 for displaced in (False, True):

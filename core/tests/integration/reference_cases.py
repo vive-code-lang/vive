@@ -6,6 +6,8 @@ import json
 import os
 import subprocess
 
+from .native_workers import load_workers
+
 
 def encode(values):
     return ",".join(map(str, values)) or "-"
@@ -156,16 +158,9 @@ def check_native(image, prefix, frames, *, left=b"", right=b"", null_empty=False
 
 def load_frame_image(core, cc, work, source, frames, prefix, flags):
     """Check the expected frames in Reference and build those entries for native replay."""
-    directory = work / source.stem
-    directory.mkdir()
-    check_reference(source, frames, directory / "cases", core)
+    check_reference(source, frames, work / f"{source.stem}.frames", core)
     names = dict.fromkeys(f.name for f in frames)
-    entries = [arg for name in names for arg in (name, prefix + name)]
-    subprocess.run([core / ".lake/build/bin/nativeC", "export-many", source, directory, *entries], check=True)
-    lib = directory / "probes.so"
-    subprocess.run([cc, "-std=c11", *flags, "-shared", "-fPIC", "-I", core / "runtime",
-                    *sorted(directory.glob("*.c")), "-o", lib], check=True)
-    return ct.CDLL(str(lib))
+    return load_workers(core, cc, work, source, names=names, prefix=prefix, flags=["-std=c11", *flags])
 
 
 def check_accesses(core, cc, work, source, rows):
