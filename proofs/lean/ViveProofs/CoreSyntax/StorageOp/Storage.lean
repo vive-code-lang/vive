@@ -11,29 +11,11 @@ open Header (bind_iff)
 
 theorem Buffer.tagged (h : Buffer.Meaning s ws op) :
     ∃ key args, ws = key::args ∧ Prefix "buffer." key := by
-  rcases ws with _ | ⟨key,args⟩
-  · cases h
-  refine ⟨key,args,rfl,?_⟩
-  revert h
-  delta Buffer.Meaning
-  delta Buffer.Meaning.match_1
-  dsimp only
-  repeat' (apply Cases.branch <;> intro c <;> try subst key)
-  all_goals intro hit
-  all_goals first | decide | exact False.elim hit
+  prove_tagged Buffer.Meaning with h on ws
 
 theorem Sparse.tagged (h : Sparse.Meaning rs s ws op) :
     ∃ key args, ws = key::args ∧ Prefix "slots." key := by
-  rcases ws with _ | ⟨key,args⟩
-  · cases h
-  refine ⟨key,args,rfl,?_⟩
-  revert h
-  delta Sparse.Meaning
-  delta Sparse.Meaning.match_1
-  dsimp only
-  repeat' (apply Cases.branch <;> intro c <;> try subst key)
-  all_goals intro hit
-  all_goals first | decide | exact False.elim hit
+  prove_tagged Sparse.Meaning with h on ws
 
 namespace Storage
 

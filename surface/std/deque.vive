@@ -56,9 +56,7 @@ pub iter_next_back(view deq:Deque,edit iter:Iter)->Result[Value,Empty] = deque_i
 resource DequeWord;
 deque_word(view deq:Deque,index:Count)->Result[DequeWord,Empty] = deque_get[word];
 
-pub get(view deq:Deque,index:Count)->Result[Value,Empty] {
-  match deque_word(deq,index) {
-    Err(code) => { return Err(code); }
-    Ok(cell) => { return Ok(Value(cell.value)); }
-  }
-}
+pub get(view deq:Deque,index:Count)->Result[Value,Empty] => match deque_word(deq,index) {
+  Err(code) => Err(code);
+  Ok(cell) => Ok(cell.value);
+};

@@ -315,6 +315,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
       path,tokens,placeNames := scope,logicalFrame := logical.isSome
       values?
       scalarEndpoint? := shapes.scalarEndpoint? calls
+      isTable := codes.isTable tables
     }
     procedure := proc.name
     ambientArithmetic := logical.any (·.arithmetic.ambient)

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Rebase
-import Vive.Compiler.Package.Image
+import Vive.Compiler.Package.Unit
 
 /-! The packed worker depends on its original body and the installed
     names in its calls and metadata. Unrelated names can change freely. -/
@@ -27,6 +27,12 @@ private theorem same_site (h : Names q f g) (pc : Nat) (line : Line) :
     rw [h.call pc _ _ _ _ _ _ hit]
   · rfl
 
+private theorem any_renamed (q : CheckedProc) (f : String → String) :
+    q.callSites.toOption.any (fun sites => sites.any fun (n,_) => f n != n) =
+      (calls q).any (fun n => f n != n) := by
+  unfold calls
+  cases q.callSites.toOption <;> simp [List.any_map, Function.comp_def]
+
 private theorem change (h : Names q f g) :
     (calls q).any (fun n => f n != n) = (calls q).any (fun n => g n != n) := by
   apply Bool.eq_iff_iff.mpr
@@ -48,7 +54,7 @@ theorem declaration_eq (h : Names q f g) : workerDecl f q = workerDecl g q := by
     rename_i m
     simp [h.mapper _ r]
   unfold workerDecl
-  rw [h.name,change h,loc,mapper]
+  rw [h.name, any_renamed q f, any_renamed q g, change h, loc, mapper]
   by_cases active : q.LocalBody
   · simp [active.1,active.2]
   · rw [cb active]

@@ -31,9 +31,9 @@ private def project (files : Source.Files) : IO (Thunk (Result Interface)) := do
 
 /-- Resolve every import and read the current files on every request. Identical
     texts can still select different bodies after an import is redirected. -/
-private def readPublic (roots : List System.FilePath) (session? : Option Session) :
+def readPublic (roots : List System.FilePath) (session? : Option Session) (supplied : Source.Texts := []) :
     IO (Source.Files × Thunk (Result Interface)) := do
-  let files ← Source.captureRoots roots [] {}
+  let files ← Source.captureRoots roots supplied {}
   let some session := session? | return (files, ← project files)
   let (sources,redirects) := files.sourceSnapshot
   let input : Input := {roots, sources, redirects, imports := files.dependencies.toList}

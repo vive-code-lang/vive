@@ -4,12 +4,16 @@ from itertools import product
 import os
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
 CORE = Path(os.environ.get('VIVE_CORE', HERE.parents[2]))
 SOURCE = HERE / 'rows.vive'
 WORD = C.c_uint64
+
+sys.path.insert(0, str(HERE.parents[3]))
+from core.tests.integration.reference_cases import Frame, check_native, check_reference
 
 
 def layouts():
@@ -29,10 +33,6 @@ def paint(src, dst, origin, pitch, width, readable, rows, y):
     start = origin + pitch * y
     value = src[start + readable - 1]
     return True, dst[:start] + bytes([value]) * width + dst[start + width:]
-
-
-def fields(values):
-    return ','.join(map(str, values)) or '-'
 
 
 def check_envelopes(work):
@@ -57,34 +57,18 @@ def check(work):
     subprocess.run([os.environ.get('CC', 'cc'), '-O2', '-std=c11', '-shared', '-fPIC',
                     '-I', CORE / 'runtime', *work.glob('*.c'), '-o', so], check=True)
     native = C.CDLL(str(so))
-    view = [C.c_void_p, C.c_size_t]
-    native.vive_paint.argtypes = view * 2 + [WORD] * 6
-    native.vive_cursors.argtypes = view
-    native.vive_paint.restype = native.vive_cursors.restype = C.c_bool
-    native.vive_positions.argtypes = view * 2 + [WORD]
-    native.vive_positions.restype = C.c_bool
-    row = C.create_string_buffer(4)
-    assert not native.vive_positions(bytes([3, 5]), 2, row, 4, 100)
-    assert int.from_bytes(row.raw, 'little') == 103
-    records = [f'positions 3,5 0,0,0,0 100 0 {fields(row.raw)}']
+    frames = [Frame('positions', (bytes([3, 5]),), bytes(4), (100,), False, (103).to_bytes(4, 'little'))]
     src, dst = bytes(range(12)), b'\xa5' * 11
     for dims in layouts():
-        buf = C.create_string_buffer(dst, len(dst))
         expected, after = paint(src, dst, *dims)
-        ok = native.vive_paint(src, len(src), buf, len(dst), *dims)
-        assert (ok, buf.raw) == (expected, after), dims
-        words = fields(WORD(n).value for n in dims)
-        records.append(f'paint {fields(src)} {fields(dst)} {words} {int(expected)} {fields(after)}')
+        words = tuple(WORD(n).value for n in dims)
+        frames.append(Frame('paint', (src,), dst, words, expected, after))
     for length in [3, 4]:
         data = bytes.fromhex('81 a5 ef 42')[:length]
-        buf = C.create_string_buffer(data, length)
-        assert native.vive_cursors(buf, length) == (length == 4) and buf.raw == data
-        records.append(f'cursors _ {fields(data)} _ {int(length == 4)} {fields(data)}')
-    cases = work / 'cases'
-    cases.write_text('\n'.join(records))
-    print(f'Native matched {len(records)} borrowed storage cases.')
-    subprocess.run(['lake', 'env', 'lean', '--run', 'tests/integration/ByteFrames.lean',
-                    SOURCE, cases], cwd=CORE, check=True)
+        frames.append(Frame('cursors', (), data, (), length == 4, data))
+    check_native(native, 'vive_', frames)
+    print(f'Native matched {len(frames)} borrowed storage cases.')
+    check_reference(SOURCE, frames, work / 'cases', CORE)
 
 
 if __name__ == '__main__':

@@ -18,7 +18,7 @@ theorem delegates (c : Contract g)
     (loc : q.code[s.pc]? = some (.step (.call name tys args []) yes no))
     (same : c.name = name) (ordinary : c.proc.decl.nativeLeaf.isNone)
     (call : Invocation args c.layout.inputs.width c.layout.output.width s.bound.homes.size)
-    (ok : proves s.bound.context c.layout.inputs 0 (product s.bound.homes args) s.bound.facts)
+    (ok : proves s.bound.context c.layout.inputs 0 (gatherArgs s.bound.homes args) s.bound.facts)
     (after : resume? s.bound args c.layout = some known) :
     Delegates g q s [⟨yes,known⟩,⟨no,s.bound.park args⟩] := by
   intro w slots h pol m fuel out final run
@@ -41,7 +41,7 @@ def invoke (g : Checked) (available : Contracts g) (q : CheckedProc) (s : Site e
   let c ← member available name s.pc
   if h : c.name = name ∧ c.proc.decl.nativeLeaf.isNone then
     if physical : Invocation args c.layout.inputs.width c.layout.output.width s.bound.homes.size then
-      if valid : proves s.bound.context c.layout.inputs 0 (product s.bound.homes args) s.bound.facts then
+      if valid : proves s.bound.context c.layout.inputs 0 (gatherArgs s.bound.homes args) s.bound.facts then
         match e : resume? s.bound args c.layout with
         | some _ => return ⟨_,delegates c loc h.1 h.2 physical valid e⟩
         | none => throw ⟨s.pc,s!"{name}: missing result homes"⟩

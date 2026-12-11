@@ -1,4 +1,4 @@
-"""One copyable nominal contract is shared by all callers of a private helper."""
+"""All callers of a private helper share one nominal contract."""
 from pathlib import Path
 import unittest
 
@@ -64,6 +64,23 @@ class PrivateValueSignatures(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught:
             check(source.replace('gone := v.release(xs);', ''))
         self.assertEqual(caught.exception.code, 'S_RESOURCE')
+
+    def test_grouped_views_share_a_mode_and_infer_distinct_resources(self):
+        source = '''module capacities; import std.vector as v; import std.deque as d;
+            record Counts { n:v.Count; m:d.Count; }
+            query(view vec queue) -> Counts {
+                Ok(n) := v.capacity(vec) else { return Counts(0,0); }
+                Ok(m) := d.capacity(queue) else { return Counts(0,0); }
+                return Counts(n,m);
+            }
+            pub run(view xs:v.Vector, view ys:d.Deque) -> v.Count => query(xs,ys).n;
+        '''
+        query = check(source).functions['query']
+        self.assertEqual(query['parameters'], [['vec', 'std.vector.Vector'], ['queue', 'std.deque.Deque']])
+        with self.assertRaises(Diagnostic) as caught:
+            check(source.replace('query(xs,ys)', 'query(ys,xs)'))
+        self.assertEqual(caught.exception.code, 'S_TYPE')
+        self.assertNotIn('conversion', caught.exception.message)
 
     def test_identical_layouts_do_not_unify_at_call_sites(self):
         with self.assertRaises(Diagnostic) as caught:

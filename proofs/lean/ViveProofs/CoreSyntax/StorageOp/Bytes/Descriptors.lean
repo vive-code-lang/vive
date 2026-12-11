@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Resolve.Bytes
 import ViveProofs.CoreSyntax.StorageOp.Bytes.Series
 
 /-! Read the two descriptor constructors with their lifetime

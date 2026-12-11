@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Core.Optimize.Inputs
 import Vive.Core.CallFrame.Model
 
@@ -31,17 +32,37 @@ def Frames.prepare (lookup : CallFrame.Bodies) (inputs : InputPlan) (p : Checked
   ⟨inputs,Thunk.mk fun _ =>
     let missing := p.code.toList.flatMap fun
       | .step (.call name _ args _) .. =>
-        let changed := inputs.writes name args
-        args.zipIdx.filterMap fun (i,j) => if changed.contains i then some (name,j) else none
+        let changed := Std.HashSet.ofList (inputs.writes name args)
+        Analysis.Indexed.filterMap args fun pos slot => if changed.contains slot then some (name,pos) else none
       | _ => []
     CallFrame.inferFrom (addressBodies lookup) missing⟩
 
+/-- Index the actuals with at least one unprotected formal position.
+    A retained alias cannot hide a replacement through another position. -/
+def unprotectedActuals (plan : CallFrame.Plan) (name : String) (args : List Nat)
+    (windows : List CallWindow) (ok : Bool) : Std.HashSet Nat :=
+  let ranged := Std.HashSet.ofList (windows.map (·.position))
+  .ofList <| Analysis.Indexed.filterMap args fun formal actual =>
+    if plan.contains (name,formal,ok) && !ranged.contains formal then none else some actual
+
+def Frames.callWrites (inputs : Frames) (name : String) (args : List Nat)
+    (windows : List CallWindow) (ok : Bool) : List Nat :=
+  let changed := inputs.retained.writes name args
+  if changed.isEmpty || inputs.payload.get.isEmpty then changed else
+  match changed with
+  | [i] => if addressKept inputs.payload.get i ok (.call name [] args windows) then [] else [i]
+  | _ =>
+    let blocked := unprotectedActuals inputs.payload.get name args windows ok
+    changed.filter blocked.contains
+
 def writes (inputs : Frames) (op : Op) (ok : Bool) : Option (List Nat) :=
   match op with
-  | .call name _ args _ => some ((inputs.retained.writes name args).filter
-      fun i => !addressKept inputs.payload.get i ok op)
+  | .call name _ args ws => some (inputs.callWrites name args ws ok)
   | .store .. | .choice => some []
   | .bank (.copy d ..) => some [d]
+  -- Keep a local loan as a boundary for indexed access optimization.
+  -- Carrying bounds across it can duplicate a lookup loop to guard a span.
+  | .borrow _ _ ⟨false,_⟩ => none
   | _ => ScalarInputs.written ok op
 
 end Vive.Core.Optimizer.Elision

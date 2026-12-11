@@ -30,7 +30,7 @@ theorem site (read : b.Source) : b.caller.proc.code[b.pc]? = some (.step (operat
 theorem target (read : b.Source) : b.caller.worker.fetch (Vive.C.label b.pc) = some (.call b.call.site) :=
   (Native.FloatingC.Flow.request_spec read).2
 
-abbrev arguments (b : Bridge p u) (s : Slots) := actuals s b.call.args
+abbrev arguments (b : Bridge p u) (s : Slots) := gatherArgs s b.call.args
 abbrev initialSlots (b : Bridge p u) (s : Slots) := entrySlots b.callee.proc (arguments b s)
 abbrev afterSlots (b : Bridge p u) (s next : Slots) := restored s b.call.args next
 
@@ -56,9 +56,9 @@ theorem application_at (selected : p.findProc? r.name = some q) (call : f.reques
   simpa only [contextOf, Typed.context, named, Option.getD_some] using shape
 
 theorem inputs_at (selected : p.findProc? r.name = some q) (call : f.request pc = some r) (before : Here f pc s store) :
-    FrameOccupancy.Composition.Inputs p.records q.decl (actuals s r.args) := by
+    FrameOccupancy.Composition.Inputs p.records q.decl (gatherArgs s r.args) := by
   obtain ⟨name, types, reads, ready⟩ := application_at selected call before
-  exact ready.arguments types name reads SlotTransfer.prepare
+  exact ready.arguments types name reads (prepare_empty ..)
 
 theorem returnedBounds (fetch : f.request pc = some r) (here : Here f pc s store) :
     WordNarrow.Frame f.proc (restored s r.args out) :=
@@ -73,7 +73,7 @@ theorem resumed_at {ok : Bool} (selected : p.findProc? r.name = some q) (call : 
   have typed := f.view.typed
   obtain ⟨name, types, reads, ready⟩ := application_at selected call before
   have lookup : q ∈ p.procs := List.mem_of_find?_eq_some (by simpa using src)
-  have arg := ready.resume (typed.atProc _ lookup).1.1 types name reads SlotTransfer.prepare returned
+  have arg := ready.resume (typed.atProc _ lookup).1.1 types name reads (prepare_empty ..) returned
   obtain ⟨path, point, named, _⟩ := before.physical
   have jump : Typing.Next (envOf f) pc (contextOf f pc) (.step (requestOp r) r.yes r.no)
       (if ok then r.yes else r.no) (Typing.advance (envOf f) (contextOf f pc) (requestOp r) ok) :=

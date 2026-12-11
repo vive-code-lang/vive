@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IndexedBuffer
 import Vive.Core.Reference.Primitive.Frame
 
 /-! Concrete buffer and byte transitions of the interpreter in `Primitive.Eval`.
@@ -158,6 +159,16 @@ theorem octetLoad_refuses_past_slice (policy : RunPolicy) (slots : Slots) (mem :
     (past : offset.toNat + layout.bytes > stop - first) :
     runOp policy slots mem (.octetLoad dst src (.lit offset) layout) = .ok ⟨false, slots, mem⟩ := by
   simp [runOp, live, readArg, past, bind, Except.bind, pure, Except.pure]
+
+/-- Every result is inside the borrowed interval and selects the requested value. -/
+theorem octetSearch_hit (hit : octetSearchIndex cells first stop needle reverse = some i) :
+    i < stop - first ∧ cells[first+i]? = some (.octet needle) := by
+  rw [octetSearchIndex,IndexedBuffer.findIndex?_eq,← List.range_eq_range'] at hit
+  have member := List.mem_of_find?_eq_some hit
+  have matched := List.find?_some hit
+  constructor
+  · cases reverse <;> simpa using member
+  · split at matched <;> simp_all
 
 /-- An absent octet leaves the destination, borrowed source and memory untouched. -/
 theorem octetFind_absent (policy : RunPolicy) (slots : Slots) (mem : Memory)

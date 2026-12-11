@@ -22,7 +22,7 @@ private theorem label (p : Proc × Bool) : (noted p).name = p.1.name := by
 
 theorem signature_header (p : Proc) : SSA.signature (Admission.header p) = SSA.signature p := by
   apply Array.toList_inj.mp
-  simp only [Admission.header,SSA.signature,Array.toList_map,List.toList_toArray,List.map_map]
+  simp only [Admission.header,SSA.signature_toList,List.map_map]
   rfl
 
 private theorem header_exits (good : Exits d) : Exits (Admission.header d) := by

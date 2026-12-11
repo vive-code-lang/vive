@@ -20,15 +20,16 @@ def focus (g : Env) (op : Op) : Env :=
     withoutErr := fun _ => (name? op).any g.withoutErr }
 
 private theorem focused_updates (g : Env) (op : Op) : updates (focus g op) f op b = updates g f op b := by
-  unfold updates
-  split <;> try rfl
-  rename_i n ts args ws
-  simp only [focus,name?,Option.bind]
-  cases g.callee n <;> rfl
+  cases op <;> try rfl
+  case object sub | bank sub => cases sub <;> rfl
+  case call n ts args ws =>
+    dsimp only [updates,focus,name?,Option.bind]
+    cases g.callee n <;> rfl
 
-private theorem focused_refuses (g : Env) (op : Op) : refuses (focus g op) pc pt op = refuses g pc pt op := by
-  unfold refuses Proc.mayRefuse
-  split <;> rfl
+private theorem focused_policy (g : Env) (op : Op) :
+    (focus g op).caller.mayRefuse (focus g op).withoutErr pc op = g.caller.mayRefuse g.withoutErr pc op := by
+  cases op <;> try rfl
+  case call _ _ _ windows => cases windows <;> rfl
 
 private theorem focused_advance (g : Env) (op : Op) : advance (focus g op) pt op b = advance g pt op b := by
   unfold advance result
@@ -45,14 +46,17 @@ structure Context (g h : Env) (code : Array Instr) : Prop where
   plan : g.plan = h.plan
   calls : ∀ n, Mentions code n → (g.callee n).map header = (h.callee n).map header ∧ g.withoutErr n = h.withoutErr n
 
+theorem Context.withoutCall (c : Context g h code) (plain : name? op = none) :
+    Producer.focus g op = Producer.focus h op := by
+  simp only [Producer.focus,plain,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
+
 theorem Context.focus (c : Context g h code) (active : ProcFlow.Visited code pc) (read : code[pc]? = some (.step op y n)) :
     Producer.focus g op = Producer.focus h op := by
-  simp only [Producer.focus,c.records,c.caller,c.slots,c.plan]
-  unfold name?
-  split <;> try rfl
-  rename_i name ts args ws
-  obtain ⟨sig,policy⟩ := c.calls name ⟨_,_,_,_,_,_,active,read⟩
-  simp only [Option.bind,Option.any_some,sig,policy]
+  cases op <;> try exact c.withoutCall rfl
+  case call name ts args ws =>
+    obtain ⟨sig,policy⟩ := c.calls name ⟨_,_,_,_,_,_,active,read⟩
+    dsimp only [Producer.focus,name?,Option.bind,Option.any]
+    rw [c.records,c.caller,c.slots,c.plan,sig,policy]
 
 theorem Context.effects (c : Context g h code) (active : ProcFlow.Visited code pc) (hit : code[pc]? = some (.step op y n)) :
     updates g f op b = updates h f op b := by
@@ -60,11 +64,7 @@ theorem Context.effects (c : Context g h code) (active : ProcFlow.Visited code p
 
 theorem Context.policy (c : Context g h code) (active : ProcFlow.Visited code pc) (hit : code[pc]? = some (.step op y n)) :
     g.caller.mayRefuse g.withoutErr pc op = h.caller.mayRefuse h.withoutErr pc op := by
-  have reduced (g : Env) : (Producer.focus g op).caller.mayRefuse (Producer.focus g op).withoutErr pc op =
-      g.caller.mayRefuse g.withoutErr pc op := by
-    unfold Proc.mayRefuse
-    split <;> rfl
-  rw [←reduced g,c.focus active hit,reduced]
+  rw [←focused_policy g,c.focus active hit,focused_policy]
 
 theorem Context.symm (c : Context g h code) : Context h g code :=
   ⟨c.records.symm,c.caller.symm,c.slots.symm,c.plan.symm,fun n m => ⟨(c.calls n m).1.symm,(c.calls n m).2.symm⟩⟩
@@ -78,16 +78,16 @@ theorem Context.next (c : Context g h code) (active : ProcFlow.Visited code pc) 
     exact .success
   | refusal ok =>
     rw [←focused_advance,c.focus active hit,focused_advance]
-    rw [←focused_refuses,c.focus active hit,focused_refuses] at ok
+    rw [refuses,c.policy active hit] at ok
     exact .refusal ok
 
 theorem Context.entry (c : Context g h code) : Typing.entry g = Typing.entry h := by
   change Typing.entry (Producer.focus g .joinStart) = Typing.entry (Producer.focus h .joinStart)
-  simp only [Producer.focus,name?,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
+  rw [c.withoutCall (op := .joinStart) rfl]
 
 theorem Context.windows (c : Context g h code) : returnedWindows g = returnedWindows h := by
   change returnedWindows (Producer.focus g .joinStart) = returnedWindows (Producer.focus h .joinStart)
-  simp only [Producer.focus,name?,Option.bind,Option.any,c.caller,c.slots,c.plan,c.records]
+  rw [c.withoutCall (op := .joinStart) rfl]
 
 theorem Context.reaching (c : Context g h code) (prop : SlotState → Bool) :
     Residence.every prop g code = Residence.every prop h code := by
@@ -96,7 +96,8 @@ theorem Context.reaching (c : Context g h code) (prop : SlotState → Bool) :
   unfold Residence.destinations
   split <;> try rfl
   rename_i hit
-  simp only [Residence.writes,Residence.rebasing,c.windows,c.entry,c.policy active hit,c.effects active hit]
+  unfold Residence.writes Residence.rebasing
+  rw [c.windows,c.entry,c.policy active hit,c.effects (b := true) active hit,c.effects (b := false) active hit]
 
 theorem Context.weaker (c : Context g h code) : Weaker g = Weaker h := by
   funext a b

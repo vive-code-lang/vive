@@ -27,7 +27,7 @@ def wrapper (ts : Tokens) (name : String) : Bool :=
   match ts with
   | [.name "typedef",.name "struct",.symbol "{",.name "vv_compact",.name "f0",.symbol ";",
       .symbol "}",.name id,.symbol ";"] => id == name
-  | ts => match Objects.Declarations.Parser.form ts with
+  | _ => match Objects.Declarations.Parser.form ts with
     | some (.record _ [f],id) => id == name && f.type_ == "vv_compact"
     | _ => false
 

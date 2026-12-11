@@ -133,6 +133,11 @@ def forward_inputs():
     loan = query("inspect", path, "copy", "line:13", "--shorten", "--try", "return joined(..src)?")
     trial, = loan["trials"]
     assert trial["admitted"] and not trial["sameBody"] and "shorter" not in loan
+    for name in ("copy", "sampled_word", "shared_first"):
+        entry, = query("coverage", path, name)["exports"]
+        proof = entry["proofs"]["sourceFramed"]
+        assert proof["status"] == "proved", proof["firstUnsupported"]
+    assert query("run", path, "sampled_word", "3")["result"] == 7
     read = query("inspect", path, "length", "line:23", "--shorten")
     assert read["shorter"]["trial"]["line"].strip() == "size = row.count"
     fill = query("inspect", path, "reset", "line:25", "--shorten")
@@ -176,6 +181,9 @@ fn inline(row:Row, offset:word) => plus(row, offset)?
         edit = query("inspect", path, entry, f"line:{n}", "--shorten")["shorter"]
         assert edit["trial"]["sameBody"] and edit["trial"]["line"].strip() == expected
     assert "shorter" not in query("inspect", path, "plus", "line:8", "--shorten")
+    path.write_text("module steps;\npub fn step(edit n:word) {\n  n -= 1;\n}\n")
+    edit = query("inspect", path, "step", "line:3", "--shorten")["shorter"]
+    assert edit["trial"]["line"].strip() == "n--;"
 
 
 def check():

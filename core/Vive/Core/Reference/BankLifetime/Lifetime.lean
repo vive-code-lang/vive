@@ -2,7 +2,7 @@
 import Vive.Core.Reference.BankLifetime.Tree
 
 namespace Vive.Core.Reference.BankLifetime
-open Scheduler (Activation Task)
+open Scheduler (Activation Task epoch)
 open References (View)
 open System (Word Row)
 

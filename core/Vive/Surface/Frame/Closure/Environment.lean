@@ -86,7 +86,7 @@ def header (e : Environment) (site : Source.Line) (name : String)
     | _ => id
   let rest := fun (xs : List String) => xs.filterMap fun n => if n == self then none else some (key n)
   let m := f.logical.get!
-  let logical := {m with edits := rest m.edits, consumed := rest m.consumed, success := rest m.success, failure := rest m.failure}
+  let logical := {m with consumed := rest m.consumed, success := rest m.success, failure := rest m.failure}
   let formals := f.formals.filter (·.name != self)
   let frame : Source.Signature := {
     entry := formals.map fun a => .slot {a with name := key a.name}
@@ -159,14 +159,13 @@ end Environment
 
 def signature (sig : Source.Signature) (captures : List Capture) (env : Option Environment) : Source.Signature :=
   let fields := captures.map fun x => Source.Field.slot {
-    name := x.name, type := some x.ty, live := true, mode := if x.mode == .read then .read else .place }
+    name := x.name, type := some x.ty, live := true, mode := if x.mode == .read then .read else if x.mode == .edit then .edit else .place }
   let exit := fun (e : Source.Exit) (ok : Bool) =>
     let keep := env.any fun ctx => ctx.retains (if ok then ctx.call.frame.ok else ctx.call.frame.err)
     let retained := (captures.filter fun x => keep || x.mode != .take).map (·.name)
     if e.inheritEntry && retained.length == fields.length then e
     else ⟨false,e.tokens sig.entry ++ retained⟩
   let logical := sig.logical.map fun m => {m with
-    edits := m.edits ++ (captures.filter (·.mode == .edit)).map (·.name)
     consumed := m.consumed ++ (captures.filter (·.mode == .take)).map (·.name)}
   {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false, logical}
 

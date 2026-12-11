@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+imports std/compact_float_bits
+defaults word wrapping
+
+fn compact_row edit output:mutbytes input:bytes n e b ext sat:word
+  expand NarrowFP8Row n output input e b ext sat
+
+fn compact_pair edit output:mutbytes left right:bytes n e b ext:word
+  expand DecodeFP8Cells n i [left a, right b2] e b ext
+    output.u32le[8 * i] = a
+    output.u32le[8 * i + 4] = b2
+
+fn compact_limited mag -> value
+  fraction offset = 2 3
+  shift need = 6 1
+  expand AlignCompactMagnitude shift need
+
+fn compact_signed_byte code -> bits
+  layout := CompactFloatDecoder(8, 256, 134, 256, 256, 255, 128)
+  return decode_compact_bf16(code, layout)
+
+fn compact_asymmetric bits -> code
+  layout := CompactFloatEncoder(3, 121, 128, 127, 255, 1, 129)
+  return encode_compact_bf16(bits, layout)

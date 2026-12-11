@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Segments
 import Vive.Compiler.Correspondence.Framed.Windows.Read
 import Vive.Compiler.Correspondence.Framed.Arguments
@@ -106,11 +107,7 @@ def Plan.check (plan : Plan) (src : Frame.Source) (p : Frame.Order.Program) (q :
     else throw "changed the target of the window call"
 
 def all (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :
-    (xs : List Plan) → Result (PLift (∀ site ∈ xs, site.Valid src p q))
-  | [] => .ok ⟨by simp⟩
-  | x::xs => do
-    let h ← (x.check src p q).mapError (fun e => s!"{x.target}: {e}")
-    let rest ← all src p q xs
-    return ⟨List.forall_mem_cons.mpr ⟨h.down,rest.down⟩⟩
+    (xs : List Plan) → Result (PLift (∀ site ∈ xs, site.Valid src p q)) :=
+  Certification.all fun x => (x.check src p q).mapError (fun e => s!"{x.target}: {e}")
 
 end Vive.Compiler.Correspondence.Framed.Windows

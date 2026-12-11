@@ -87,7 +87,8 @@ def assembly (file : Option String) (site : Token) (vis : List String) (name : S
 /-- Named places use the physical slot rule, including its marker for
     inferred storage. An anonymous result always has a declared type. -/
 def portField (s : Schema) (p : Parameter) (vacant : Bool) : Vive.Source.Field :=
-  let mode := if !vacant && p.mode.isEmpty then Vive.Source.SlotMode.read else if p.mode == "val" then .value else .place
+  let mode := if !vacant && p.mode.isEmpty then Vive.Source.SlotMode.read
+    else if p.mode == "val" then .value else if p.mode == "edit" then .edit else .place
   if p.name = anonymousResult then
     .slot ⟨p.name, some (s.annotation p), !vacant, mode, none⟩
   else CoreSyntax.Header.typed p.name (s.annotation p) vacant mode

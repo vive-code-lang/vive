@@ -31,6 +31,17 @@ class PackageSignatures(unittest.TestCase):
         self.assertEqual(run.returncode, expected, run.stdout + run.stderr)
         return json.loads(run.stdout) if expected == 0 else run.stderr
 
+    def test_selecting_a_published_fragment_keeps_its_namesake_procedure(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root/'vive.toml').write_text('[package]\nname="steps"\nversion="1"\ntemplates=["unit.vive"]\n')
+            (root/'unit.vive').write_text('fragment step n:word\n  n += 1\nfn step x:word -> y:word = x\n')
+            archive = root/'steps.vpkg'
+            self.invoke(root, 'pack', root, '-o', archive)
+            report = self.invoke(root, 'signature', archive, '--entry', 'step')
+            for section in ('templates', 'signatures'):
+                self.assertEqual([row['name'] for row in report[section]], ['step'])
+
     def test_public_physical_and_logical_entries_survive_pack(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
@@ -45,6 +56,26 @@ class PackageSignatures(unittest.TestCase):
             shutil.rmtree(source)
             report = self.invoke(folder, 'signature', archive, '--entry', 'packet.accept')
             self.assertEqual(report['signatures'], [physical])
+            missing = self.invoke(folder, 'run', archive, '--entry', 'packet.valid',
+                                  '--inputs', 'hex:01', '0', expected=1)
+            self.assertIn("--body 'packet.valid'", missing)
+
+    def test_private_body_selector_survives_a_mixed_package(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            (folder / 'vive.toml').write_text('[package]\nname="mix"\nversion="1"\nsources=["lib.vive"]\n'
+                '[[module]]\nname="tags"\nsurface=["tags.vive"]\n[exports]\na="vive_a"\nb="vive_b"\n')
+            (folder / 'tags.vive').write_text('module tags; pub domain Tag=word;')
+            (folder / 'lib.vive').write_text('private fn bump(n:word): word = n + 1\n'
+                'fn a(n:word): word = bump(n)?\nfn b(n:word): word = bump(n)?\n')
+            worker, = self.invoke(folder, 'calls', folder, '--entry', 'a')['nodes']['a']['calls']
+            archive = folder / 'mix.vpkg'
+            pack = ('pack', folder, '-o', archive, '--body', 'a')
+            run = ('run', archive, '--entry', 'a', '--inputs', '5')
+            self.invoke(folder, *pack)
+            self.assertIn(worker, self.invoke(folder, *run, expected=1))
+            self.invoke(folder, *pack, '--body', worker)
+            self.assertEqual(self.invoke(folder, *run)['result'], 6)
 
     def test_package_frames_show_local_and_imported_nominals_with_their_anchors(self):
         with tempfile.TemporaryDirectory() as temporary:

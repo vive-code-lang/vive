@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Effects.Link.Directory.Names
+import ViveProofs.Effects.Link.Distinct
+import ViveProofs.Effects.Symbols
+import ViveProofs.Parser.Capture.Units
 import ViveProofs.Text.Qualified
 
 /-! The retrieved resolver scope belongs to the original
@@ -16,7 +19,7 @@ def selectedScope (g : ModuleGraph) (u : UnitSource) := (Names.collect g).module
 theorem selected_unit (unique : Distinct g) (here : u ∈ g.modules) : Matches (selectedScope g u) u := by
   obtain ⟨s,got,name⟩ := Symbols.collected u here
   obtain ⟨mem,_,read⟩ := entries g _ _ got
-  have identity := unique_key (fun x : UnitSource => x.parsed.name.text) _ unique (Array.mem_toList.mpr mem) (Array.mem_toList.mpr here) name
+  have identity := unique_array_key unique mem here name
   unfold selectedScope
   rw [Std.HashMap.get!_eq_getElem!,Std.HashMap.getElem!_eq_get!_getElem?,got]
   exact identity ▸ read

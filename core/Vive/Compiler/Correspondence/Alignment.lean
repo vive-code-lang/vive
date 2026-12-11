@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Link
 import Vive.Analysis.Reachable.QueryProof
 import Vive.Core.Reference.Refusal
@@ -98,14 +99,12 @@ abbrev Covered (p q : Checked) (names : List String) (n : String) :=
   ∃ a b, p.findProc? n = some a ∧ q.findProc? n = some b ∧ Body p q names a b
 
 private def checkAll (p q : Checked) (names : List String) :
-    (rest : List String) → Result (PLift (∀ n ∈ rest, Covered p q names n))
-  | [] => .ok ⟨by simp⟩
-  | n::ns => do
+    Result (PLift (∀ n ∈ names, Covered p q names n)) :=
+  Certification.all (xs := names) fun n => do
     match h : p.findProc? n, h' : q.findProc? n with
     | some a,some b =>
       let pair ← checkBody p q names a b
-      let rest ← checkAll p q names ns
-      return ⟨List.forall_mem_cons.mpr ⟨⟨a,b,h,h',pair.down⟩,rest.down⟩⟩
+      return ⟨a,b,h,h',pair.down⟩
     | _,_ => throw s!"missing instantiated definition '{n}'"
 
 structure Certificate (left right : Checked) (root : String) where
@@ -116,7 +115,7 @@ structure Certificate (left right : Checked) (root : String) where
 def certifyNames (left right : Checked) (names : List String) (root : String) :
     Result (Certificate left right root) := do
   if h : root ∈ names then
-    return ⟨names,h,(← checkAll left right names names).down⟩
+    return ⟨names,h,(← checkAll left right names).down⟩
   throw s!"missing linked root '{root}'"
 
 def certify (left right : Checked) (root : String) : Result (Certificate left right root) :=

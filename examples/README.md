@@ -36,7 +36,30 @@ To check the linked Core procedures and inspect the public contract, run both co
 
 The function borrows its `Words` input with `view` access and returns `stdlib_search.Report`. See the [build and export guide](../surface/BUILDING.md) to expose a typed entry to a host.
 
+The vector client uses `match v.init(4)` to acquire the owner and
+`v.release(vec)` to consume it. Inside `exercise`,
+`Ok(middle) := v.remove(vec,1) else return Unexpected();` binds the removed
+word on success. If removal fails, `run` still releases the vector.
+
 Other clients demonstrate [byte edits](stdlib/bytes.vive), [vectors](stdlib/vector.vive), [deque iteration](stdlib/deque.vive), [hash maps](stdlib/hashmap.vive) and [hash sets](stdlib/hashset.vive). Find the matching module and Core provider in the [Surface library guide](../surface/std/README.md#choose-a-module-and-provider).
+
+### Build the six clients together
+
+The [package manifest](stdlib/vive.toml) selects the same dotted module names
+and gives each `run` function its own C symbol. You can use the six standalone
+files unchanged.
+
+<!-- vive:run -->
+```sh
+work=$(mktemp -d)
+./vive package run examples/stdlib --cache "$work/cache" --entry stdlib_search.run --inputs span:1,4,4,6 4
+./vive build examples/stdlib --cache "$work/cache" --kind shared -o "$work/clients.so" --header "$work/clients.h"
+```
+
+The package run returns `[0,1,3]`, the tag for `Bounds` followed by its two
+indices. The generated header declares `vive_search` and the other five
+exports. See [standard value modules in packages](../core/design/packages.md#select-standard-value-modules)
+for a smaller example.
 
 ## Reproduce a numeric experiment
 

@@ -32,7 +32,7 @@ def localInitializer : Parse Expr := do
   valueExpression
 
 def localAnnotation : Parse (Option String) := do
-  if ← Surface.accept ":" then some <$> parseWord [",",";","=",":="] else pure none
+  if ← Surface.accept ":" then some <$> declaredWord [",",";","=",":="] else pure none
 
 structure LocalGroup where
   first : Token

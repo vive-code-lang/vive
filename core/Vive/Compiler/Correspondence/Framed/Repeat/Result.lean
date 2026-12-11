@@ -36,7 +36,7 @@ private theorem same (s : Slots) (h : i < s.size) : s.set! i s[i]! = s := by
 
 structure Reply (g : Checked) (policy : RunPolicy) (f : Machine.Frame) (ks : List Machine.Continuation)
     (m : Memory) (x : Places) (call : Call g) (n : UInt64) (v : Reference.Value) : Prop where
-  qty : liveAt f.slots x.count = .ok (.word n)
+  qty : CallOperands.operand f.slots x.count = some (.word n)
   seed : liveAt f.slots x.seed = .ok v
   bound : x.dest < f.slots.size
   resume :
@@ -45,7 +45,8 @@ structure Reply (g : Checked) (policy : RunPolicy) (f : Machine.Frame) (ks : Lis
       (.next ⟨f.proc,if ok then call.yes else call.no,x.replace f.slots ok n v⟩ ks after)
 
 theorem Selected.reply {f : Machine.Frame} {call : Call g} (site : Selected f.proc f.pc x call)
-    (r : Resolved w s f.proc x) (now : Indexed.Current g f m) :
+    (r : Resolved w s f.proc x) (now : Indexed.Current g f m)
+    (path : Frame.Order.Actual g f.proc policy start f.pc f.slots log) :
     ∃ n v, Reply g policy f ks m x call n v := by
   obtain ⟨_,fits⟩ := now.slots
   obtain ⟨word,live,typed⟩ := site.usable (fits.realizes.size_eq.trans now.width)
@@ -58,18 +59,20 @@ theorem Selected.reply {f : Machine.Frame} {call : Call g} (site : Selected f.pr
       obtain ⟨_,read,shape⟩ := fits.operand (typed selected)
       cases shape with
       | @word value => exact ⟨value,Except.ok.inj (seed.symm.trans read)⟩
-    refine ⟨n,v,qty,seed,now.width.symm ▸ r.inside,?_⟩
+    have known := CallOperands.available_holds (path.size.symm.trans now.width) path
+    have count := (CallOperands.agrees_value site.count known).symm.trans (source_slot qty)
+    refine ⟨n,v,count,seed,now.width.symm ▸ r.inside,?_⟩
     generalize req : Reference.request policy m n.toNat = a
     obtain ⟨ok,after⟩ := a
     let dst := f.slots[x.dest]!
-    have passed : (x.args.map fun i => f.slots[i]!).toArray = Library.BufferRepeat.args dst n v := by
-      simp [Places.args,Library.BufferRepeat.args,source_slot qty,source_slot seed,dst]
+    have passed : ((call.args x).map fun i => f.slots[i]!).toArray = Library.BufferRepeat.args dst n v := by
+      simp [Call.args,Library.BufferRepeat.args,source_slot qty,source_slot seed,dst]
     have worker := call.worker.cert.property.returns (p:=g) (dst:=dst) kind req
     have span := Span.invoke (ks:=ks) call.worker site.instruction passed worker (Nat.le_refl 3)
-    have out : restoreArgs (moveArgs f.slots x.args) x.args (Library.BufferRepeat.args (result dst ok n v) n v) =
+    have out : restoreArgs (moveArgs f.slots (call.args x)) (call.args x) (Library.BufferRepeat.args (result dst ok n v) n v) =
         x.replace f.slots ok n v := by
-      unfold Places.args Library.BufferRepeat.args Library.word
-      rw [←source_slot qty,←source_slot seed,restore _ (now.width.symm ▸ r.inside) r.separate]
+      unfold Call.args Library.BufferRepeat.args Library.word
+      rw [←source_slot qty,←source_slot seed,restore _ (now.width.symm ▸ r.inside) site.separate]
       cases ok
       · exact same _ (now.width.symm ▸ r.inside)
       · rfl

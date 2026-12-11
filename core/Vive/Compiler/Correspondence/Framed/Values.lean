@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Lanes.Syntax
 import Vive.Compiler.Correspondence.Framed.CallResults
 import Vive.Compiler.Correspondence.Framed.Copies
 import Vive.Compiler.Correspondence.Framed.Constructors
@@ -242,6 +243,8 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
             (Surface.Frame.predicateSyntax arg.term && (ctx.source.environment.shapes.predicateForm? ty).isSome) then
           discard <| arg.eval (some out)
         else castInto token.toSite out (← arg.word)
+    if (← dst.mapM typeOf).join.any ctx.source.environment.shapes.narrowsWord then
+      throw "word conversion needs an unsigned word destination"
     if Surface.Frame.integerAtom arg.term then return ← arg.readAs dst (some "word")
     let called ← arg.produce?.elim (pure none) (·.word? dst)
     let convert ← if called.isSome then pure false
@@ -252,7 +255,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
     let dest ← if convert then pure (some (← result dst)) else pure dst
     let x ← called.elim arg.word pure
     if dest == some x then return x
-    if convert || (← fixedDestination? (some x)).isSome then
+    if convert || (← typeOf x).any (ctx.source.environment.shapes.convertsToWord ctx.calls.storageType?) then
       let d ← result dest
       castInto token.toSite d x
       return d
@@ -356,20 +359,17 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   let fallback := do
     if t.text == "[]" then return ← arrayType args
     if let some (ty,.named record) ← constructorType? t.text none then
+      if record.tag.isSome then
+        if (← callee? t (args.head?.map Input.term)).isSome then return ← typeFor e
       if record.needsInference then return (← recordItems t.toSite args ty record).1
+      if record.tag.isSome then return ty
     typeFor e
   unless producing do return ← fallback
   let some callee ← callee? t (args.head?.map Input.term) | return ← fallback
-  let mut c := callee.signature
-  unless c.typeParams.isEmpty do
-    let inputs := (← liftM (callee.arguments args)).actuals
-    let mut evidence := #[]
-    for (f,x) in c.inputs.zip inputs do
-      evidence := evidence.push (f, ← x.typeHint true)
-    let .ok resolved := (← read).calls.inferExpression c evidence none | return ← typeFor e
-    c := resolved
-  let [out] := c.successResults | return ← typeFor e
-  return (out.type <|> c.frame.resultType out.name).getD "word"
+  let hints := operandHints (← read) (← get)
+  let operands : Read (List Input) := do return (← liftM (callee.arguments args)).actuals
+  let some ty ← hints.producedType? callee.signature operands | return ← typeFor e
+  return ty
 
 private def selectionHint (e : Expr) (ty : String) : Read String := do
   let ctx ← read
@@ -541,7 +541,9 @@ def term (e : Expr) : Term :=
   | .unary t arg =>
     let parent := term arg
     let shared := if t.text == "&" then some parent.toInput else none
-    let ordinary := {unaryTerm e t arg parent with borrowed? := shared}
+    let value := unaryTerm e t arg parent
+    let reads := if t.text == "&" then parent.coordinates.map Input.coordinateInput else value.indexReads
+    let ordinary := {value with borrowed? := shared, indexReads := reads}
     let base := if t.text == "&" || (t.text == "edit" && clipped arg) then parent else ordinary
     extendPath ordinary base fun value => unaryTerm (.unary t value.term) t value.term value
   | .binary t lhs rhs =>

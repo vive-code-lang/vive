@@ -18,8 +18,14 @@ inductive Clause (f : Frame) : List String → Frame → Prop where
   | state (name_ : Name n) (raw : Members f ns) (live : Representable f ns) (fresh : Different f n) :
     Clause f ("state"::n::ns) {f with states := (n,ns)::f.states}
 
-private theorem members : (Vive.allDistinct ns && ns.all (fun n => f.fields.any (·.name == n))) ↔ Members f ns := by
-  simp [allDistinct_iff,Members,names,List.all_eq_true,List.any_eq_true]
+private theorem members {f : Frame} {u : Unit} : f.checkMembers ns = .ok u ↔ Members f ns := by
+  cases u
+  have known : ns.find? (fun n => !f.fields.any (·.name == n)) = none ↔ ∀ x ∈ ns, x ∈ names f := by
+    simp [List.find?_eq_none,names,List.any_eq_true]
+  unfold Frame.checkMembers Members
+  rw [←known]
+  simp only [bind_iff,Vive.Identifier.distinct_iff,exists_const]
+  cases ns.find? (fun n => !f.fields.any (·.name == n)) <;> simp [pure,Except.pure]
 
 private theorem exposes {ns : List String} : ns.all (fun n => f.fields.any (fun x => x.name == n && x.kind == .word)) ↔ Words f ns := by
   simp [Words,List.all_eq_true,List.any_eq_true]
@@ -31,10 +37,9 @@ private theorem expose (f : Frame) (ns : List String) :
     clause f ("expose" :: ns) = .ok g ↔ Members f (f.exposed ++ ns) ∧ Words f (f.exposed ++ ns) ∧
       {f with exposed := f.exposed ++ ns} = g := by
   unfold clause
-  simp only [←members,←exposes]
+  simp only [bind_iff,members,exists_const,←exposes]
   generalize f.exposed ++ ns = fields
-  cases Vive.allDistinct fields && fields.all (fun n => f.fields.any (·.name == n)) <;>
-    cases fields.all (fun n => f.fields.any (fun s => s.name == n && s.kind == .word)) <;>
+  cases fields.all (fun n => f.fields.any (fun s => s.name == n && s.kind == .word)) <;>
     simp [pure,Except.pure,bind,Except.bind]
 
 private theorem realizable (f : Frame) (ns : List String) :
@@ -45,9 +50,8 @@ private theorem state (f : Frame) (n : String) (ns : List String) :
     clause f ("state" :: n :: ns) = .ok g ↔ Name n ∧ Members f ns ∧ Representable f ns ∧ Different f n ∧
       {f with states := (n,ns) :: f.states} = g := by
   unfold clause
-  simp only [←members,←different,←realizable]
+  simp only [bind_iff,members,exists_const,←different,←realizable]
   cases f.fields.find? (fun x => ns.contains x.name && x.kind == .vacant) <;>
-    cases Vive.allDistinct ns && ns.all (fun n => f.fields.any (·.name == n)) <;>
     cases n == "empty" || f.states.any (·.1 == n) <;>
     simp [bind_iff,pure,Except.pure]
   intro _

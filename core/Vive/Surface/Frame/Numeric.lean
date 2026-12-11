@@ -89,6 +89,11 @@ def IntegerRead.implicit (r : IntegerRead) : Bool :=
 def RecordShapes.convertsToWord (shapes : RecordShapes) (resolve : String → Option Core.Ty) (ty : String) :=
   shapes.fixedInteger ty || ((resolve ty).bind integerReferent?).isSome
 
+/-- A destination for an explicit word conversion must admit the
+    unsigned word domain. Otherwise using it could erase the sign check. -/
+def RecordShapes.narrowsWord (shapes : RecordShapes) (ty : String) :=
+  shapes.fixedInteger ty && (shapes.integerFit (some "word") (some ty) matches .checked)
+
 /-- For a comparison against an in-domain literal, a total word promotion
     lets the test branch directly. Preserve contextual typing elsewhere. -/
 def RecordShapes.wordTest {m : Type → Type} [Monad m] (shapes : RecordShapes)
@@ -145,6 +150,14 @@ def RecordShapes.floatPair? (shapes : RecordShapes) (left right : String) : Opti
     compute in the domain of one of their operands. -/
 def commonArithmetic (op : String) :=
   ["+", "-", "*", "/", "%", "+%", "-%", "*%", "&", "|", "^"].contains op
+
+/-- Only a source literal itself receives the precision of a float context.
+    Arithmetic on integer operands stays in its original domain. -/
+def decimalAtom? : Expr → Option Token
+  | .name t | .literal t _
+  | .unary { text := "-", .. } (.name t) | .unary { text := "-", .. } (.literal t _) =>
+    if t.isBase10 then some t else none
+  | _ => none
 
 /-- A bare integer literal takes its domain from the other operand or the
     destination. Only a negative value needs a signed default. -/

@@ -30,7 +30,7 @@ def report (q : CheckedProc) (s : Result Stock) := do
 theorem reads (entry : Vive.Compiler.Service.entry g.declineAssembly = .ok (q,grants)) :
     run g cfg = report q (stock g.declineAssembly q grants cfg) := by
   obtain rfl := (Authority.entry_spec entry).issued
-  simp only [run,entry,bind,Except.bind]
+  simp only [run,runWith,entry,bind,Except.bind]
   rw [Schedule.execute_eq]
   simp only [stock,initial,play,←List.range_eq_range',report]
   generalize Schedule.run _ _ _ _ _ _ = raw
@@ -58,7 +58,7 @@ private theorem observed : run g cfg = observeStock g Except.error report cfg :=
   unfold observeStock
   split
   · rename_i _ missing
-    simp [run,missing,bind,Except.bind]
+    simp [run,runWith,missing,bind,Except.bind]
   · exact reads (by assumption)
 
 def explore (g : Checked) (s : Domain) (done : Continue s (run g) f) : Build s f :=

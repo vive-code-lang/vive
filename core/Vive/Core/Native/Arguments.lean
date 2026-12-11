@@ -104,12 +104,21 @@ def prepare (args : List Nat) (ws : List CallWindow) : CallWindows :=
 
 end CallWindows
 
+/-- Pair the slots at their formal ordinals without building two intermediate lists. -/
+@[inline] def pairArguments (xs : List Nat) (formals : List Slot)
+    (f : Nat → Nat → Slot → Result Argument) : Result (List Argument) :=
+  go xs formals #[]
+where
+  @[specialize] go : List Nat → List Slot → Array Argument → Result (List Argument)
+    | i :: more, slot :: rest, plan => do go more rest (plan.push (← f plan.size i slot))
+    | _, _, plan => pure plan.toList
+
 def arguments (typeAt : Nat → Result Ty) (views : Thunk (Std.HashSet Nat)) (values : List Nat)
     (formals : List Slot) (args : List Nat) (windows : List CallWindow) : Result (List Argument) :=
   let repeated := repeatedSlots args
   let ranges := CallWindows.prepare args windows
   Analysis.withMembers values.length values fun byValue =>
-    (args.zip formals).zipIdx.mapM fun ((i,formal),pos) => do
+    pairArguments args formals fun pos i formal => do
       let value := byValue pos
       if let some (w,guard) := ranges.get? pos then
         return ⟨i,formal.ty,.window w value guard⟩

@@ -1,4 +1,5 @@
 import Vive.Reactor
+import Vive.Memory.Placement
 
 /-!
 An adapter publishes a new exclusive device write only while its range is available.

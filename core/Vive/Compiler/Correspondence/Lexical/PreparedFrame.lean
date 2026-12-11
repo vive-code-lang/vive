@@ -52,7 +52,7 @@ private theorem inputs (selected : Selection s args ws) (ok : ready width q args
   obtain ⟨w,hit,rfl⟩ := direct
   obtain ⟨p,c,read,piece,held⟩ := all w hit
   obtain ⟨p',c',root,actual,part⟩ := slices w hit
-  rw [view_slot read] at root
+  rw [readByteView_iff.mp read] at root
   cases Value.byteView.inj (Option.some.inj root)
   cases Windows.child_unique piece part
   rw [Windows.alive actual]

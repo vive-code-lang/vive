@@ -39,7 +39,7 @@ structure Member (catalog : Catalog) (v : Selection.Validation src linked graph 
   ranges : Iteration.Summary v.context graph actual authored
 
 private def worker (catalog : Catalog) (v : Selection.Validation src linked graph named root)
-    (name : String) : Result (Member catalog v) := do
+    (bindings : Thunk (Frame.Bindings linked graph)) (name : String) : Result (Member catalog v) := do
   match before : v.meaning.findProc? name, after : graph.findProc? name with
   | some chosen,some actual =>
     have sourceName := (v.origin before).1
@@ -52,11 +52,11 @@ private def worker (catalog : Catalog) (v : Selection.Validation src linked grap
       return ⟨chosen,chosen,actual,none,by rwa [sourceName],by rwa [sourceName],by rwa [sourceName],.original,
         .ok ⟨0,rfl⟩⟩
     | .ok (some (.value e)) =>
-      let t ← Values.translate e v.context graph actual
+      let t ← Values.translate e v.context graph actual bindings.get
       have h := t.checked.name.trans checkedName
       return ⟨t.checked.proc,chosen,actual,_,by rwa [h],by rwa [h],by rwa [h],.value t,Iteration.brace t⟩
     | .ok (some (.framed s)) =>
-      let t ← Frame.translate s v.context graph actual
+      let t ← Frame.translate s v.context graph actual bindings.get
       have h := t.name.trans checkedName
       return ⟨t.proc,chosen,actual,_,by rwa [h],by rwa [h],by rwa [h],.framed t,Iteration.framed t⟩
   | _,_ => throw s!"missing selected worker '{name}'"
@@ -70,8 +70,9 @@ structure Certificate (catalog : Catalog) (v : Selection.Validation src linked g
 
 def certify (catalog : Catalog) (v : Selection.Validation src linked graph named root) :
     Result (Certificate catalog v) := do
+  let bindings := deferredIndex fun _ => ({} : Frame.Bindings linked graph)
   let members ← graph.procs.mapM fun q =>
-    (worker catalog v q.decl.name).mapError fun e => s!"{q.decl.sourceName}: {e}"
+    (worker catalog v bindings q.decl.name).mapError fun e => s!"{q.decl.sourceName}: {e}"
   let meaning := {v.meaning with procs := members.map (·.proc)}
   return ⟨members,meaning,rfl, ←Alignment.certify meaning graph root, ←Alignment.certify graph meaning root⟩
 

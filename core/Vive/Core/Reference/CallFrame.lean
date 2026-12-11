@@ -1,0 +1,136 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Program
+import Vive.Core.Reference.Operands
+import Vive.Core.CallSlots
+
+/-! Arguments, window preflight, local initialization and caller restoration. -/
+namespace Vive.Core.Reference
+
+/-- A call moves its arguments out of the caller, then restores exactly those
+    slots on either ordinary return. The callee can change every passed slot. -/
+def moveArgs (slots : Slots) (args : List Nat) : Slots :=
+  args.foldl (fun s i => s.set! i none) slots
+
+/-- The reference scheduler transfers physical values and their associated
+    bank histories using the same ordered list of actual arguments. -/
+def gatherArgs [Inhabited α] (slots : Array α) (args : List Nat) : Array α :=
+  (args.map (fun i => slots[i]!)).toArray
+
+@[csimp] private theorem gatherArgs_eq_direct : @gatherArgs = @CallSlots.gather := by
+  funext α inst slots args
+  exact CallSlots.gather_eq slots args
+
+@[simp] theorem gatherArgs_size [Inhabited α] (slots : Array α) (args : List Nat) :
+    (gatherArgs slots args).size = args.length := by simp [gatherArgs]
+
+def restoreArgs [Inhabited α] (saved : Array α) (args : List Nat) (returned : Array α) : Array α :=
+  args.zipIdx.foldl (fun (s : Array α) (i,j) => s.set! i returned[j]!) saved
+
+@[csimp] private theorem restoreArgs_eq_direct : @restoreArgs = @CallSlots.restore := by
+  funext α inst saved args returned
+  exact CallSlots.restore_eq saved args returned
+
+theorem moveArgs_size (s : Slots) (args : List Nat) : (moveArgs s args).size = s.size :=
+  args.foldlRecOn (motive := fun t : Slots => t.size = s.size) _ rfl fun _ size _ _ => by
+    simpa [Array.set!_eq_setIfInBounds] using size
+
+theorem restoreArgs_size [Inhabited α] (s : Array α) (args : List Nat) (returned : Array α) :
+    (restoreArgs s args returned).size = s.size :=
+  args.zipIdx.foldlRecOn (motive := fun t : Array α => t.size = s.size) _ rfl fun _ size pair _ => by
+    cases pair
+    simpa [Array.set!_eq_setIfInBounds] using size
+
+def prepareWindows (slots : Slots) (args : List Nat) :
+    List CallWindow → Slots → List (Nat × ByteView) → Result (Option (Slots × List (Nat × ByteView)))
+  | [], values, parents => pure (some (values,parents))
+  | w :: ws, values, parents => do
+    let parent ← readByteView slots args[w.position]!
+    let start := (← readArg slots w.start).toNat
+    let count := (← readArg slots w.count).toNat
+    let some child := parent.window start count | return none
+    prepareWindows slots args ws (values.set! w.position (some (.byteView child))) ((w.position,parent)::parents)
+
+/-- Evaluate windows against the untouched caller and retain every parent
+    descriptor for restoration on either ordinary callee return. -/
+def prepareCall (slots : Slots) (args : List Nat) (windows : List CallWindow) :=
+  prepareWindows slots args windows (gatherArgs slots args) []
+
+theorem prepare_empty (s : Slots) (args : List Nat) :
+    prepareCall s args [] = .ok (some (gatherArgs s args,[])) := rfl
+
+def restoreParents (views : List (Nat × ByteView)) (returned : Slots) : Slots :=
+  views.foldl (fun s (i,view) => s.set! i (some (.byteView view))) returned
+
+def initialView (args : Slots) : ByteSource → Option ByteView
+  | .literal b => some ⟨b.region, 0, b.data.size⟩
+  | .input i => match args[i]?.join with | some (.byteView view) => some view | _ => none
+
+private def initialLocal (args : Slots) (s : Slot) : Option Value :=
+  (s.byteSource.bind (initialView args)).map .byteView
+
+def entrySlots (p : CheckedProc) (args : Slots) : Slots :=
+  args ++ p.decl.locals.toArray.map (initialLocal args)
+
+/-- A local without a byte initializer contributes a vacant cell to the
+new frame. An out-of-range slot also reads as vacant. -/
+theorem entry_vacant {args : Slots} {proc : CheckedProc}
+    (local_ : args.size ≤ i) (unbound : proc.decl.locals[i-args.size]?.all (·.byteSource.isNone)) :
+    (entrySlots proc args)[i]?.join = none := by
+  simp only [entrySlots,Array.getElem?_append_right local_,Array.getElem?_map,List.getElem?_toArray]
+  cases h : proc.decl.locals[i-args.size]? <;> simp_all [initialLocal]
+
+/-- These locals have no byte initializer and enter the reference frame vacant. -/
+abbrev VacantLocals (p : CheckedProc) (count : Nat) : Prop :=
+  p.decl.locals.length = count ∧ p.decl.locals.all (·.byteSource.isNone) = true
+
+private theorem initialLocals_vacant (args : Slots) (locals : List Slot)
+    (empty : locals.all (·.byteSource.isNone) = true) :
+    locals.map (initialLocal args) = List.replicate locals.length none := by
+  induction locals with
+  | nil => rfl
+  | cons s rest ih =>
+    simp only [List.all_cons, Bool.and_eq_true] at empty
+    have source : s.byteSource = none := Option.isNone_iff_eq_none.mp empty.1
+    simp [initialLocal, source, ih empty.2, List.replicate_succ]
+
+theorem entry_vacant_locals {p : CheckedProc} {count : Nat}
+    (vacant : VacantLocals p count) (args : Slots) :
+    entrySlots p args = args ++ Array.replicate count none := by
+  unfold entrySlots
+  congr 1
+  apply Array.toList_inj.mp
+  simpa [vacant.1] using initialLocals_vacant args p.decl.locals vacant.2
+
+/-- Capturing an input preserves its region, start and length. -/
+theorem entry_input_view (p : CheckedProc) (args : Slots) {j src : Nat} {s : Slot} {view : ByteView}
+    (localSlot : p.decl.locals[j]? = some s) (source : s.byteSource = some (.input src))
+    (input : args[src]? = some (some (Value.byteView view))) :
+    (entrySlots p args)[args.size + j]? = some (some (Value.byteView view)) := by
+  rw [entrySlots, Array.getElem?_append_right (by omega), Array.getElem?_map]
+  rw [show args.size + j - args.size = j by omega]
+  simp only [List.getElem?_toArray, localSlot, Option.map_some]
+  simp [initialLocal, source, initialView, input]
+
+/-- An initially live local holds an immutable descriptor, including a captured input. -/
+theorem entry_local_byte (p : CheckedProc) (args : Slots) (i : Nat)
+    (localSlot : args.size ≤ i) (live : (entrySlots p args)[i]? = some (some v)) :
+    ∃ view, v = .byteView view := by
+  rw [entrySlots, Array.getElem?_append_right localSlot, Array.getElem?_map] at live
+  cases found : p.decl.locals.toArray[i - args.size]? with
+  | none => simp [found] at live
+  | some slot =>
+    cases src : slot.byteSource.bind (initialView args) with
+    | none => simp [found, initialLocal, src] at live
+    | some view =>
+      exact ⟨view, (by simpa [found, initialLocal, src] using live : Value.byteView view = v).symm⟩
+
+/-- An initialized local is an immutable byte descriptor. Word locals still
+    enter vacant, including those selected for narrow arithmetic. -/
+theorem entry_local_not_word (p : CheckedProc) (args : Slots) (i : Nat)
+    (localSlot : args.size ≤ i) (v : UInt64) :
+    (entrySlots p args)[i]? ≠ some (some (.word v)) := by
+  intro live
+  obtain ⟨_, impossible⟩ := entry_local_byte p args i localSlot live
+  contradiction
+
+end Vive.Core.Reference

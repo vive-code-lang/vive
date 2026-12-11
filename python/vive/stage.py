@@ -1,6 +1,5 @@
 """Stage generated C, its runtime and a relocatable CMake source list."""
 import argparse
-from importlib.metadata import distribution
 import json
 import os
 from pathlib import Path
@@ -43,8 +42,7 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
           reuse_from: Path | None = None, seed_from: Path | None = None) -> list[Path]:
     if timings is not None:
         start, cpu = time.perf_counter(), sum(os.times()[:4])
-    wheel = distribution("vive-compiler")
-    licenses = wheel.locate_file(f"vive_compiler-{wheel.version}.dist-info/licenses")
+    licenses = vive._licenses()
     tools = vive.runtime.parent / "tools"
     inputs = [Path(__file__), Path(vive.__file__), vive.compiler,
               tools / "__init__.py", tools / "native_build_inputs.py"]

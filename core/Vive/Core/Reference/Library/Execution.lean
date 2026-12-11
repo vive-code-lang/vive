@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import Vive.Core.Reference.WorkerExecution
 
 /-! Compose properties of the actual Reference instructions of a library
@@ -15,8 +16,8 @@ abbrev run (p : Checked) (policy : RunPolicy) (proc : CheckedProc) (mem : Memory
 
 theorem advance_step (site : proc.code[pc]? = some (.step op yes no))
     (ran : runOp policy s mem op = .ok ⟨ok,t,after⟩) :
-    advance p policy ⟨proc,pc,s⟩ stack mem = .ok (.next ⟨proc,if ok then yes else no,t⟩ stack after) := by
-  cases op <;> first | contradiction | simp [advance,site,ran,bind,Except.bind,pure,Except.pure]
+    advance p policy ⟨proc,pc,s⟩ stack mem = .ok (.next ⟨proc,if ok then yes else no,t⟩ stack after) :=
+  advance_of_runOp site ran
 
 theorem step (site : proc.code[pc]? = some (.step op yes no))
     (ran : runOp policy s mem op = .ok ⟨ok,t,after⟩) :
@@ -43,16 +44,36 @@ theorem more (done : exec p policy n f stack mem = .ok result) (bound : n ≤ fu
       rw [exec,advanced]
       cases next <;> first | exact rest | exact ih rest (by omega)
 
-/-- Exact values of the caller-visible slots, including vacancy on refusal. -/
-def Prefix (publicSlots returned : Slots) := returned.toList.take publicSlots.size = publicSlots.toList
+/-- Exact values of the caller-visible slots, including vacancy on refusal.
+    The relation applies to symbolic templates and to the slots they describe. -/
+def Prefix (publicSlots returned : Array α) :=
+  returned.toList.take publicSlots.size = publicSlots.toList
+
+/-- Check the visible slots directly without copying the private tail. -/
+instance [DecidableEq α] (xs ys : Array α) : Decidable (Prefix xs ys) :=
+  decidable_of_iff (xs.isPrefixOf ys = true) (by
+    rw [← Array.isPrefixOf_toList, List.isPrefixOf_iff_prefix, List.prefix_iff_eq_take]
+    exact eq_comm)
+
+variable {publicSlots returned : Array α}
 
 theorem Prefix.get (h : Prefix publicSlots returned) (i : Nat) (hi : i < publicSlots.size) :
     returned[i]? = publicSlots[i]? := by
   simpa [List.getElem?_take, hi] using congrArg (fun xs => xs[i]?) h
 
-theorem Prefix.read (h : Prefix publicSlots returned) (i : Nat) (hi : i < publicSlots.size) :
+theorem Prefix.read [Inhabited α] (h : Prefix publicSlots returned) (i : Nat) (hi : i < publicSlots.size) :
     returned[i]! = publicSlots[i]! := by
   rw [Array.getElem!_eq_getD,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getD_eq_getD_getElem?,h.get i hi]
+
+theorem Prefix.size {out full : Array α} (h : Prefix out full) : out.size ≤ full.size := by
+  have length := congrArg List.length h
+  simp at length
+  omega
+
+theorem Prefix.trans {xs ys zs : Array α} (left : Prefix xs ys) (right : Prefix ys zs) : Prefix xs zs := by
+  have result := congrArg (List.take xs.size) right
+  simp only [List.take_take,Nat.min_eq_left left.size] at result
+  exact result.trans left
 
 /-- The complete return effect on public slots and the whole memory. -/
 def Returns (p : Checked) (policy : RunPolicy) (fuel : Nat) (f : Frame) (mem : Memory)

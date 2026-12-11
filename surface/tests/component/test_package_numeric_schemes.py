@@ -37,6 +37,43 @@ class PackageNumericSchemes(unittest.TestCase):
             result = self.invoke(root, 'run', client, '--entry', 'client.run', '--inputs', '255')
             self.assertEqual(json.loads(result.stdout), {'status': 'ok', 'result': 254})
 
+    def test_fixed_width_scheme_accepts_a_full_word_promise_and_archived_byte_request(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name in ('library', 'client_count'):
+                shutil.copytree(PACKET / name, root / name)
+            library, client = root / 'library', root / 'client_count'
+            source = library / 'source.vive'
+            source.write_text('module extrema; pub twice[T](x:T)->T => x +% x;')
+            promised = json.loads(self.invoke(root, 'contract', library).stdout)
+            promised['extrema.twice']['numeric'] = dict(unsigned=True, lowerAtMost=0, upperAtLeast=2**64-1)
+            (library / 'promises.json').write_text(json.dumps(promised))
+            manifest = library / 'vive.toml'
+            manifest.write_text(manifest.read_text().replace('[package]', '[package]\ncontract="promises.json"'))
+            self.invoke(root, 'pack', library, '--no-summaries', '-o', root / 'scheme-library.vpkg')
+            shutil.rmtree(library)
+            (client / 'source.vive').write_text('module client; import scheme_library.extrema as e; '
+                                                'pub run(x:u8)->u8 => e.twice(x);')
+            result = self.invoke(root, 'run', client, '--entry', 'client.run', '--inputs', '255')
+            self.assertEqual(json.loads(result.stdout), {'status': 'ok', 'result': 254})
+
+    def test_archived_bounds_preserve_type_identity(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            library = shutil.copytree(PACKET / 'library', root / 'library')
+            client = shutil.copytree(PACKET / 'client_count', root / 'client')
+            source = library / 'source.vive'
+            source.write_text('module extrema; domain u8 = 0..4; '
+                              'pub maximum[T](a b:T)->T => u8.max;')
+            refusal = self.invoke(root, 'check', library, expected=1)
+            self.assertIn('nominal type u8', refusal.stderr)
+
+            source.write_text('module extrema; pub maximum[T](a b:T)->T => T.max;')
+            self.invoke(root, 'pack', library, '--no-summaries', '-o', root / 'scheme-library.vpkg')
+            shutil.rmtree(library)
+            result = self.invoke(root, 'run', client, '--entry', 'client.run', '--inputs', '3', '5')
+            self.assertEqual(json.loads(result.stdout), {'status': 'ok', 'result': 9})
+
     def test_zero_demand_definition_survives_archive_without_optional_summaries(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -116,14 +153,17 @@ class PackageNumericSchemes(unittest.TestCase):
 
             body('return true;')
             self.assertIn("numeric parameter 'T'", self.invoke(root, 'check', library, expected=1).stderr)
-            body('return -a +% b;')
+            body('return -a + lane.add(b,b,8);')
             self.assertIn('no numeric domain', self.invoke(root, 'check', library, expected=1).stderr)
+            body('return -a +% b;')
+            self.assertEqual(contract()['extrema.maximum']['numeric']['lowerAtMost'], -1)
             body('return -9223372036854775808 | 1;')
             signed = contract()['extrema.maximum']['numeric']
             self.assertEqual(signed['lowerAtMost'], 1 - 2**63)
             body('return a +% b;')
-            self.assertEqual(contract()['extrema.maximum']['numeric'],
-                             dict(unsigned=True, lowerAtMost=0, upperAtLeast=2**64 - 1))
+            fixed = contract()
+            self.assertEqual(fixed['extrema.maximum']['numeric'],
+                             dict(unsigned=False, lowerAtMost=None, upperAtLeast=None, fixedWidth=True))
 
             body('if a < b { return 2; } return 7;')
             promised = contract()
@@ -133,6 +173,15 @@ class PackageNumericSchemes(unittest.TestCase):
             lock.write_text(json.dumps(promised))
             manifest = library / 'vive.toml'
             manifest.write_text(manifest.read_text().replace('[package]', '[package]\ncontract="promises.json"'))
+
+            body('return a +% b;')
+            self.assertIn('maximum.numeric now needs', self.invoke(root, 'check', library, expected=1).stderr)
+            lock.write_text(json.dumps(fixed))
+            body('return 0;')
+            self.invoke(root, 'check', library)
+            body('return 128;')
+            self.assertIn('maximum.numeric now needs', self.invoke(root, 'check', library, expected=1).stderr)
+            lock.write_text(json.dumps(promised))
 
             # Every domain containing 2 and 7 contains 4. The operand 100
             # only has to fit the carrier, even in a narrow domain.

@@ -3,7 +3,7 @@ import Vive.Analysis.Flow
 import Vive.Core.RangeReference
 import Vive.Core.ReferenceHistory
 import Vive.Analysis.DifferenceSound
-import Vive.Core.Difference.Plan
+import Vive.Core.Difference.Certificate
 import Vive.Core.Range.Observations
 import Vive.Core.CopyBytes.Access
 
@@ -267,15 +267,18 @@ theorem Plan.gap_on_visit (plan : Plan p) (trace : Analysis.Visit (RawStep p pol
     (admit : plan.proveGap pc high low width = true) :
     values s low + width ≤ values s high := by
   obtain ⟨cert,conditions⟩ := plan.witness admit
-  obtain ⟨⟨lo,hi⟩,found⟩ := (Bool.and_eq_true_iff.mp conditions).imp_left Bool.and_eq_true_iff.mp
-  obtain ⟨facts,hf,hit⟩ := of_any found
+  obtain ⟨n,found,fit⟩ := of_any conditions
+  unfold Certificate.width? at found
+  split at found <;> try contradiction
+  rename_i tracked
+  obtain ⟨lo,hi⟩ := Bool.and_eq_true_iff.mp tracked
+  obtain ⟨facts,hf,hn⟩ := Option.bind_eq_some.mp found
   let holds := fun pc f s => ∃ old, Valid (observe (cert.basis.atPC pc) s old) f
   have init : holds 0 {} start := ⟨fun _ => 0,by constructor <;> simp⟩
   obtain ⟨f,atPC,old,valid⟩ := Analysis.closedBy_facts_at_visit (meaning := holds) cert.closed init
     (fun eq ⟨env,v⟩ => ⟨env,covered_valid rfl v eq⟩)
     (fun h e => edge_valid cert.basis h e) trace
   rw [cert.states.lookup atPC] at hf; cases hf
-  obtain ⟨n,hn,fit⟩ := of_any hit
   have bound := bound_sound rfl valid hn
   have resolve (v : Analysis.Difference.Value) (tracked : cert.basis.tracks v = true) :
       observe (cert.basis.atPC pc) s old (atNames (cert.basis.atPC pc) v) = values s v := by

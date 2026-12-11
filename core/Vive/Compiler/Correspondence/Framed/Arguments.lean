@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Frame.Contract
 import Vive.Compiler.Correspondence.Framed.Outputs
 import Vive.Compiler.Correspondence.Framed.Protection
@@ -75,7 +76,7 @@ def namedCall (symbol : String) (src : Frame.Source) (p : Frame.Order.Program) (
   let target ← localTarget src p.script.frame.layoutSite name
   let callee ← p.script.scope.resolve p.script.frame.origin target
   let methods := p.context.linked.methods
-  let frame := ValueInputs.bodyScope p.script.frame
+  let frame := Check.Caller.ofProc (ValueInputs.bodyScope p.script.frame)
   let actuals := Invocation.actuals i
   let types ← Check.callTypes callee frame spelled (actuals.map some) methods
   Check.resolveCall {records := p.context.linked.records,procs := p.script.scope.procs} methods frame callee types actuals
@@ -90,7 +91,7 @@ theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) 
       localTarget src p.script.frame.layoutSite name = .ok target ∧
       p.script.scope.resolve p.script.frame.origin target = .ok callee ∧
       let methods := p.context.linked.methods
-      let frame := ValueInputs.bodyScope p.script.frame
+      let frame := Check.Caller.ofProc (ValueInputs.bodyScope p.script.frame)
       Check.callTypes callee frame spelled ((Invocation.actuals inv).map some) methods = .ok types ∧
       Check.resolveCall {records := p.context.linked.records,procs := p.script.scope.procs} methods frame callee types
         (Invocation.actuals inv) = .ok (Invocation.operation inv) := by
@@ -157,7 +158,8 @@ def Timeline (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc)
           ∃ src mode, Custody.Owned p q slot r.place r.access ∧ Framed.Invocation.input p r.place r.access = .ok (src,mode) ∧
             let at_ := position p.script r
             Capture.lookup p.script r.first = .ok at_ ∧ Projected p q policy start at_ (seen at_).slots (seen at_).events ∧
-              (seen at_).events <+: events ∧ mode.Initialized (seen at_).slots src ∧ liveAt out slot = mode.load (seen at_).slots src ∧
+              (seen at_).events <+: events ∧ mode.Initialized (seen at_).slots src ∧
+              liveAt out slot = Invocation.deliver (Invocation.byReference p.script slot r.place r.access) (mode.load (seen at_).slots src) ∧
               ∀ w ∈ i.windows, w.position ≠ pos
 
 /-- Every operand supplied or forwarded to the call has a live formal
@@ -185,20 +187,18 @@ theorem Valid.timeline {plan : InvocationPlan} {start : Slots}
     obtain ⟨j,slot,arg,holds⟩ := ok _ (List.mem_of_getElem? actual)
     refine ⟨x,f,j,slot,actual,formal,name,arg,?_⟩
     intro r obs
-    obtain ⟨c,mode,got,cv,own,plain⟩ := holds r obs
-    obtain ⟨key,marker,dest⟩ := Invocation.resolve_source got
+    obtain ⟨c,mode,got,cv,preparation,own,plain⟩ := holds r obs
+    obtain ⟨key,marker,_⟩ := Invocation.resolve_source got
     refine ⟨c.value,mode,own,key,?_⟩
-    rw [position_eq got,←dest]
+    rw [position_eq got]
     obtain ⟨past,pre,same⟩ := cv.observed h false
-    exact ⟨marker,past,pre,cv.initialized size h,same,plain⟩
+    have arrived := preparation.received h
+    rw [same] at arrived
+    exact ⟨marker,past,pre,cv.initialized size h,arrived,plain⟩
 
 def all (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :
-    (xs : List InvocationPlan) → Result (PLift (∀ x ∈ xs, x.Valid src p q))
-  | [] => .ok ⟨by simp⟩
-  | x :: xs => do
-    let h ← (x.certify src p q).mapError (fun e => s!"{x.target.text}: {e}")
-    let rest ← all src p q xs
-    return ⟨List.forall_mem_cons.mpr ⟨h.down,rest.down⟩⟩
+    (xs : List InvocationPlan) → Result (PLift (∀ x ∈ xs, x.Valid src p q)) :=
+  Certification.all fun x => (x.certify src p q).mapError (fun e => s!"{x.target.text}: {e}")
 
 end InvocationPlan
 end Vive.Compiler.Correspondence.Framed

@@ -15,7 +15,7 @@ theorem demand_iff : k ∈ demand p banked ↔ Demanded p banked k := by
   rw [demand,List.mem_flatMap]
   constructor
   · rintro ⟨q,pub,hit⟩
-    dsimp only at hit
+    dsimp only [Vive.Analysis.Indexed.filterMap] at hit
     split at hit
     · cases hit
     rename_i need

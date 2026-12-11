@@ -19,7 +19,7 @@ private def bounds (source : Checked) (name : String) : Result (List Bool) := do
 private def projections (path : System.FilePath) : IO Unit := do
   let source ← Vive.Compiler.load path
   for (name,wanted) in [("shared",1),("adjacent",2),("delegated",2),("mutable",0),("escaped",0),("observed",0),
-                        ("sibling",0),("joined",0),("fields",0)] do
+                        ("shared_twice",1),("observed_after_read",0),("sibling",0),("joined",0),("fields",0)] do
     let graph ← IO.ofExcept (lowerKeys source name)
     let q ← IO.ofExcept (graph.procedure name)
     let kept := Optimizer.retainedInputs graph
@@ -40,12 +40,22 @@ private def projections (path : System.FilePath) : IO Unit := do
   let .ok _ := Vive.Compiler.Optimization.inspectGraph graph compiled.graph name
     | throw (IO.userError "unproved field equality after replacing the comparison temporary")
 
-private def predicates (source : Checked) : IO Unit := do
-  let name := "writable_width"
-  let graph ← IO.ofExcept <| lowerKeys source name
+private def importCalls (graph : Checked) (name : String) : Checked :=
   let sources := Optimizer.ImportBody.Sources.build graph (Std.HashMap.ofList <| graph.procs.map fun q => (q.decl.name,q))
   let procs := graph.procs.map fun q => if q.decl.name == name then (Optimizer.ImportBody.atCalls sources q).1 else q
-  let imported := {graph with procs}
+  {graph with procs}
+
+private def predicates (source : Checked) : IO Unit := do
+  let pair := "paired_headers"
+  let g ← IO.ofExcept <| lowerKeys source pair
+  let q ← IO.ofExcept <| (importCalls g pair).procedure pair
+  let remaining := q.code.toList.filterMap fun
+    | .step (.call _ _ (view :: _) _) .. => some (Check.slotAt q.decl view).name
+    | _ => none
+  unless remaining == ["b"] do throw (IO.userError "only the first header read has a proved extent")
+  let name := "writable_width"
+  let graph ← IO.ofExcept <| lowerKeys source name
+  let imported := importCalls graph name
   let compiled ← IO.ofExcept (Optimizer.run imported name)
   let .ok _ := Vive.Compiler.Optimization.inspectGraph imported compiled.graph name
     | throw (IO.userError "unproved branch after a writable length query")
@@ -67,7 +77,7 @@ def main (args : List String) : IO Unit := do
   predicates source
   for (name,wanted) in [("kept",[true]), ("retained",[true]), ("changed",[false]), ("joined",[false,false]),
                         ("ordered_reads",[true,false]), ("interval_reads",[false,true]),
-                        ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("record_margin",[false,true]),
+                        ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("move_reads",[false,false]), ("record_margin",[false,true]),
                         ("record_field",[true,true,true]), ("record_copy_join",[true]), ("record_mixed_join",[false]), ("copied_call",[false,false]), ("chained_field",[true]), ("reused_extent",[true]), ("repainted",[true,true]), ("register_guard",[true]), ("weakening_loop",[false]),
                         ("read_field",[true]), ("read_sized",[true]), ("rebound_window",[true,false])] do
     let decisions ← IO.ofExcept (bounds source name)
@@ -170,3 +180,25 @@ def main (args : List String) : IO Unit := do
   unless !cuts.proveGap 0 (.word 0) .zero 4 && cuts.proveGap 1 (.word 0) .zero 4 &&
       cuts.proveGap 2 (.word 0) .zero 8 && !cuts.proveGap 2 (.word 0) .zero 9 do
     throw (IO.userError "inconsistent batched bounds")
+
+  -- The projection for x alone fills before it reaches y. The other
+  -- projection keeps y and can establish 4 ≤ y < x at the same site.
+  let guards := String.join (names.map fun n => s!"le {n} x ?\n")
+  let g ← IO.ofExcept (Vive.Compiler.fromSource
+    s!"proc overlap in x:word y:word {formals} ok = err =\nle 4 y ?\nlt y x ?\n{guards}return ok\nend")
+  let p ← IO.ofExcept (g.procedure "overlap")
+  let some pc := p.code.findIdx? (· matches .ret true) | throw (IO.userError "missing overlap return")
+  let plan := GapPlan.analyze p #[⟨pc,.word 0,.zero,1⟩,⟨pc,.word 0,.word 1,1⟩]
+  unless plan.proveGap pc (.word 0) .zero 5 && !plan.proveGap pc (.word 0) .zero 6 do
+    throw (IO.userError "lost the stronger bound from an overlapping slice")
+
+  -- A later guard can establish a width absent from every initial site.
+  -- Without one, the implicit zero-width bound still holds.
+  for size in [0,8] do
+    let g ← IO.ofExcept (Vive.Compiler.fromSource
+      s!"proc late in src:bytes {formals} ok = err =\nlocals n:word\nbytes.len n src\nle {size} n ?\nreturn ok\nend")
+    let p ← IO.ofExcept (g.procedure "late")
+    let plan := GapPlan.analyze p ((Array.range names.length).map fun i => .indexed 0 0 (.reg (i+1)) 1)
+    let after := plan.atSites #[.indexed 2 0 (.lit 0) 1]
+    unless after.proveGap 2 (.extent 0) .zero size && !after.proveGap 2 (.extent 0) .zero (size+1) do
+      throw (IO.userError s!"wrong extent after guarding {size} bytes")

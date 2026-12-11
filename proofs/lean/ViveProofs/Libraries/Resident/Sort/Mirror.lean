@@ -68,7 +68,7 @@ theorem reverse (valid : Window.Valid w xs) :
       w.read ys = reflected (w.read xs) w.n := by
   let ys := (fold xs.toList w.start w.n).toArray
   have fits : w.start+w.n ≤ xs.size := valid.fits
-  have ok : IndexedBuffer.reverseRange xs w.start w.n = some ys := by simp [IndexedBuffer.reverseRange,fits,ys,fold]
+  have ok : IndexedBuffer.reverseRange xs w.start w.n = some ys := IndexedBuffer.reverseRange_ok fits
   have result_ : w.read ys = reflected (w.read xs) w.n := by
     funext i
     have point := suffix (xs := xs.toList) fits i

@@ -446,6 +446,16 @@ fn caller row -> high low size
         self.source.write_text(source.replace("u8.max", "i8.min"))
         self.assert_rejected([VIVE, "check", self.source], "negative in an unsigned column")
 
+    def test_explicit_code_limit_and_successor(self):
+        source = """codes Edge = Prefix=u8.max Next Last=word.max
+places: word
+fn caller() -> low next high
+  return Edge::Prefix, Edge::Next, Edge::Last
+"""
+        assert observe(self.export(source, [])) == (255, 256, 2**64 - 1)
+        self.source.write_text(source.replace("Last=word.max", "Last=word.max Overflow"))
+        self.assert_rejected([VIVE, "check", self.source], "exceeds a word")
+
     def test_member_columns(self):
         (self.work / "meter.vive").write_text("""codes Mode columns cost:word ratio:f32 label:bytes
   Idle 0x8000000000000007 1.5 "rest"

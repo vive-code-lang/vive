@@ -7,6 +7,7 @@ namespace Vive.Core.SSA
 /-- Wake the parameters using a merged value and keep a source-order leader
     for each equal, edge-labelled incoming column. -/
 def Substitution.sweep (initial : Substitution) (ps : Array Parameter) : Tracked initial ps := Id.run do
+  let seeded := !initial.isEmpty
   let mut aliases := Tracked.start initial ps
   let mut users : Std.HashMap Value (List (Fin ps.size)) := {}
   let mut leaders : Std.HashMap Parameter.Column (Fin ps.size) := {}
@@ -23,8 +24,12 @@ def Substitution.sweep (initial : Substitution) (ps : Array Parameter) : Tracked
     let p := ps[i.val]
     if aliases.val.contains p.value then continue
     let .param .. := p.value | continue
-    let norm := aliases.val.resolve
-    have prior : ∀ k, Derives initial ps k (norm k) := aliases.property.resolve
+    let norm := fun v : Value => if seeded then aliases.val.resolve v else aliases.val.resolveParameter v
+    have prior (v) : Derives initial ps v (norm v) := by
+      dsimp only [norm]
+      split
+      · exact aliases.property.resolve v
+      exact aliases.property.resolveParameter v
     have here : p ∈ ps := Array.getElem_mem i.isLt
     let change : Edit initial ps ← match hit : p.uniform? norm with
       | some v => pure (⟨(p.value,v),.uniform here norm prior hit⟩ : Edit initial ps)

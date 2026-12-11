@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.CallTree.Portable
-import Vive.Core.Instantiation
+import Vive.Core.Instantiation.Reader
 
 /-! Check the ordinary call closure against an operation
     profile. The default accepts operations that can be

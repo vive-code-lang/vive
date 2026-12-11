@@ -183,6 +183,19 @@ fn caller initial -> sum other cursor
         assert observe(fn, 1) == (7, 13, 3)
         self.check_framed()
 
+    def test_terminal_word_operations(self):
+        fn = self.export("""places: word
+private fn packed a b =>
+  lane.add(a,b,8)
+private fn leading value =>
+  clz(value)
+fn caller a b -> sum zeros physical
+  sum = packed(a,b)?
+  zeros = leading(a)?
+  lane.add(physical,a,b,8)
+""", [WORD, WORD])
+        assert observe(fn, 0x1FF, 1) == (0x100, 55, 0x100)
+
     def test_terminal_results(self):
         source = """places: word
 struct Row first last

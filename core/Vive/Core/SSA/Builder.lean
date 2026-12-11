@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.IR
+import Vive.Analysis.Membership
+import Vive.Core.SSA.Signatures
 import Vive.Core.SSA.Index
 import Vive.Core.ValueInputs
 import Vive.ControlFlow.Reachable
@@ -20,24 +21,6 @@ def deferredLiteral (d : Proc) (pc : Nat) : Bool :=
 def literalValue (deferred : Nat → Bool) (pc dst : Nat) (n : UInt64) : Value :=
   if deferred pc then .result pc dst true else .literal n
 
-private structure Retained where
-  contains : Nat → Bool
-
-private abbrev retain (_width : Nat) (positions : List Nat) : Retained := ⟨positions.contains⟩
-
-private def retainedSet (width : Nat) (positions : List Nat) : Retained :=
-  if SiteEffects.wide width && !positions.tail.isEmpty then
-    let set := Std.HashSet.ofList positions
-    ⟨set.contains⟩
-  else retain width positions
-
-@[csimp] private theorem retain_eq : retain = retainedSet := by
-  funext width positions
-  unfold retainedSet
-  split
-  · exact congrArg Retained.mk (funext fun _ => Std.HashSet.contains_ofList.symm)
-  · rfl
-
 /-- Shared references and retained inputs keep their names. Other actuals
     publish a result or become vacant on each exit. -/
 def SiteEffects.argument (effects : SiteEffects) (pc i : Nat) (f : Formal) (preserved : Bool) :=
@@ -56,15 +39,16 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     return {success := cleanup.get.map fun i => (i,.value .vacant)}
   if let .call name _ args windows := op then
     let formals := calls.get! name
-    let kept := retain formals.size (retained name)
-    let mut effects := SiteEffects.start formals.size
-    for (i,j) in args.zipIdx do
-      let f := formals[j]!
-      effects := effects.argument pc i f (f.sharedReference || kept.contains j)
-    for win in windows do
-      for a in [win.start,win.count] do
-        if let .reg i := a then effects := effects.read i
-    return effects
+    let capacity := if SiteEffects.wide formals.size then formals.size else 0
+    return Analysis.withMembers capacity (retained name) fun kept => Id.run do
+      let mut effects := SiteEffects.start formals.size
+      for (i,j) in args.zipIdx do
+        let f := formals[j]!
+        effects := effects.argument pc i f (f.sharedReference || kept j)
+      for win in windows do
+        for a in [win.start,win.count] do
+          if let .reg i := a then effects := effects.read i
+      return effects
   let value := fun i => match op with
     | .set _ (.lit n) => Definition.value (literalValue deferred pc i n)
     | .scalar _ (.boolSet b) => Definition.value (.boolean b)
@@ -134,16 +118,6 @@ def CFG.index (entry : Array Bool) (code : Array Core.Instr) (effects : Array Si
   let incoming := sharedEdges code.size preds effects
   return ⟨entry,fixed,effects,preds,incoming,heads,writes⟩
 
-def returned (d : Proc) : Core.Instr → List Nat :=
-  let formals := d.args.zipIdx
-  let onExit := fun ok => Thunk.mk fun _ =>
-    let names := d.exitNames ok
-    formals.filterMap fun (s,i) => if names.contains s.name then some i else none
-  let onSuccess := onExit true
-  let onRefusal := onExit false
-  fun
-    | .ret true => onSuccess.get | .ret false => onRefusal.get | _ => []
-
 def cleanup (d : Proc) := Thunk.mk fun _ => ValueInputs.cleanup d
 
 def active (code : Array Core.Instr) :=
@@ -169,6 +143,7 @@ def active (code : Array Core.Instr) :=
   CFG.index (slots.map (·.live)) code inventory.1 inventory.2
 
 def configuration (d : Proc) (code : Array Core.Instr) (calls : Signatures) (retained : String → List Nat) :=
-  configure (deferredLiteral d) d.slots.toArray code (active code) (returned d) (cleanup d) calls retained
+  let exits := ExitSlots.ofDecl d
+  configure (deferredLiteral d) d.slots.toArray code (active code) exits.read (cleanup d) calls retained
 
 end Vive.Core.SSA.Builder

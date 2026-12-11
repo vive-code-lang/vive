@@ -42,15 +42,12 @@ private def exported (p : Program) (api : Interface) (entry : String) (r : Json)
     the inputs or the result. -/
 private def runCallable (r : Json) (p : Program) (fn : CheckedFunction) (args : Array Json) : IO Json := do
   let types := p.checked.types
-  let site := fn.decl.name.toSite
-  let target : ValueEntry := ⟨fn.path, fn.decl.name, fn.params, fn.result⟩
+  let target := ValueEntry.ofFunction fn
   let inputs ← IO.ofExcept <| target.bind types args
   let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (← IO.currentDir))
   let prod ← IO.ofExcept <| Export.produce input
   let graph ← checkProduct prod
-  let abi ← IO.ofExcept <| inputResult fn.path site (Compiler.HostCall.prepareWith graph prod.entry inputs InputLane.prepare)
-  let out ← IO.ofExcept <| abi.observeReference graph prod.entry
-  let result ← IO.ofExcept <| target.observe types out
+  let result ← IO.ofExcept <| target.run types graph prod.entry inputs
   return executionJson r prod result
 
 private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
@@ -131,7 +128,6 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
   let p ← Program.ofGraph graph opts session?
   if op == "signature" then return ← IO.ofExcept <| scalarSignatures p (string? r "entry")
   let api := interface p opts
-  let entry := (string? r "entry").getD "main"
   match op with
   | "check" =>
     let physical := p.checked.functions.any fun f => f.decl.value matches .function {body := .framed ..,..}
@@ -150,13 +146,13 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
     let result ← IO.ofExcept <| api.inspect ((r.getObjValAs? Bool "observations").toOption.getD false)
     return (result.mergeObj (Ownership.scopeInspection p)).mergeObj <| json [("providers",json (p.providers.toList.map fun (n,plan) => (n,plan.toJson))),
       ("owner_types",json (p.checked.types.ownerTypes.toList.map fun (n,ty) => (n,toJson ty)))]
-  | "emit-core-unit" => unitExport p entry r
-  | "emit-core-export" => return productJson (← exported p api entry r (string? r "exportName"))
+  | "emit-core-unit" => unitExport p (← callEntry r) r
+  | "emit-core-export" => return productJson (← exported p api (← callEntry r) r (string? r "exportName"))
   | "owned-product" => return ← IO.ofExcept <| Ownership.Product.report p r
   | "export-group" => exportGroup p api r
-  | "measure" => measure path opts p entry r
+  | "measure" => measure path opts p (← callEntry r) r
   | "emit-core" | "run" | "build" =>
-    let fn ← IO.ofExcept <| api.hostEntry entry
+    let fn ← IO.ofExcept <| api.hostEntry (← callEntry r)
     let types := p.checked.types
     let args ← IO.ofExcept <| inputResult fn.path fn.decl.name.toSite (requestInputs r)
     let scalar := types.isScalar fn.result && fn.params.all fun (_,t) => types.isScalar t

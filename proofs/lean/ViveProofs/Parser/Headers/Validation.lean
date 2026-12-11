@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Schema
 import ViveProofs.Parser.Cursor
-import ViveProofs.CoreSyntax.Header.Distinct
+import Vive.Identifier.Distinct
 
 /-! Source invariants checked before projection into a Core signature.
     Success places that reuse inputs are either absent result sites
@@ -43,9 +43,15 @@ private theorem each_iff {xs : List α} : Reads (Schema.each site xs ok message)
   unfold Schema.each
   cases xs.find? (!ok ·) <;> simp
 
+private theorem distinct_iff : Reads (Schema.distinctNames site kind names) s u t ↔ names.Nodup ∧ s = t := by
+  cases u
+  unfold Schema.distinctNames
+  rw [← Vive.Identifier.distinct_iff (kind := kind) (name := toString) (u := ())]
+  cases Vive.Identifier.distinct kind names <;> simp
+
 theorem validate_iff : Reads (Schema.validate p site) s u t ↔ Legal p ∧ s = t := by
   cases u
-  simp [Schema.validate,Std.HashSet.contains_ofList,each_iff,reads_ite,success_iff,error_iff,CoreSyntax.allDistinct_iff,and_assoc,exists_and_left]
+  simp [Schema.validate,Std.HashSet.contains_ofList,each_iff,reads_ite,success_iff,error_iff,distinct_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨fresh,suffix,success,error,allocation,outputs,failure,ret,rfl⟩
     exact ⟨⟨by simpa using fresh,suffix,success,error,by simpa using allocation,outputs,failure,ret⟩,rfl⟩

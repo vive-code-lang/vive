@@ -18,7 +18,12 @@ variable (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
 
 /-- Keep the loan diagnostic out of the per-instruction dispatch. -/
 @[noinline] private def loanConflict (i : Nat) (blocks : SlotState → Bool) : String :=
-  s!"'{(scope.slot i).name}' has a live read span or reference" ++ scope.loanNote pc s (fun _ st => blocks st)
+  let loan := scope.blockingLoan? pc s (fun _ st => blocks st)
+  let owner := (scope.slot i).name
+  let name := match loan with
+    | some (.child _ first,_) => (scope.decl.sourceSlots.lookup (scope.slot first).name).getD owner
+    | _ => owner
+  s!"'{name}' has a live read span or reference" ++ (loan.map Prod.snd).getD ""
 
 def requireAvailable (i : Nat) : Result Unit := do
   if held i then throw (loanConflict scope pc s i (·.retains i))
@@ -287,6 +292,7 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     for w in windows do word w.start; word w.count
     let callee ← findProc p name
     let bindings := args.zip callee.args
+    let roots : CallRoots callee args := {}
     let success := callee.exitNames true
     let refusal := callee.exitNames false
     let mut yes := s
@@ -295,7 +301,7 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
       requireState d s actual formal.live
       mutableLoans scope pc s bindings actual formal
       if let some named := formal.origins then
-        let held ← callLoan scope s available callee args actual formal named
+        let held ← callLoan scope s available callee args actual formal named roots
         yes := if success.contains formal.name then yes.set! actual held else mark yes actual false
         no := if refusal.contains formal.name then no.set! actual held else mark no actual false
       else if !formal.ty.isBorrowed then
