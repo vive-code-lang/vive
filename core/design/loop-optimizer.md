@@ -1174,6 +1174,12 @@ The [loop policy](../Vive/Core/Optimize/Loops/Policy.lean) lists the offer kinds
 | `version`, `strip`, `affine` | Clone under stronger bounds, fit an inclusive strided read, or reorder a nest after checking its dependencies. |
 | `counterCycle`, `countShifts`, `linearFold`, `record` | Summarize a counter exit, shift count, linear byte transition, or words observable on record validation and refusal. |
 
+For a packed-byte map, the [identity arm](../Vive/Core/Optimize/Loops/Elements/Plan.lean)
+bypasses the mapper when the input and output have equal widths and the
+mapper preserves the sample. An arm can require a zero context or disjoint
+windows. A map from `u16le` to `u16be` still changes byte order on this
+arm. A map from `u8` to `u16be` uses the ordinary element conversion.
+
 A [carried exchange](../Vive/Core/Optimize/ExchangeRuns.lean) moves one value through
 consecutive initialized cells of a buffer or fixed array. Each exchange puts the
 carried value into one cell and picks up its resident. The matcher proves that
