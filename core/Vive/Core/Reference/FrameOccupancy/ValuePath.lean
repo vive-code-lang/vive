@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ReferenceHistory
 import Vive.Core.Reference.FrameOccupancy.Composition.FrameProof
 
 /-! Typed values along the physical path of one frame. A call edge
