@@ -103,6 +103,22 @@ private def literalTuple? (ctx : Context) (f : Frame) : Option Suggestion := do
   let text := if values.all (· == first) then ".." ++ first else String.intercalate ", " values.toList
   return {text}
 
+/-- Check each transfer. Several ways of producing a scalar can
+    leave the same frame, so their exit check has the same answer. -/
+private def Frame.accept (f : Frame) (ctx : Context) (dst : Nat)
+    (options : Array (String × Option Op)) : List Suggestion := Id.run do
+  let mut previous : Option (Check.Live × Bool) := none
+  let mut chosen := #[]
+  for (text,op) in options do
+    let some state := op.elim (some f.live) (f.write? ctx dst) | continue
+    if f.exits.isSome then
+      let accepted := if let some (_,ok) := previous.filter (·.1 == state) then ok
+        else (f.finish state f.exits).isOk
+      previous := some (state,accepted)
+      unless accepted do continue
+    chosen := chosen.push {text}
+  return chosen.toList
+
 private def simple (ctx : Context) (f : Frame) : List Suggestion := Id.run do
   let [dst] := f.destinations | return (literalTuple? ctx f).toList
   let target := f.slots[dst]!
@@ -134,21 +150,29 @@ private def simple (ctx : Context) (f : Frame) : List Suggestion := Id.run do
         if field.ty != target.ty.referent then continue
         let .ok (path,_) := FieldProjection.resolve ctx.src.records f.body.layoutSite s.ty [field.name] | continue
         options := options.push (project (n ++ "." ++ field.name) i path)
-  return options.toList.filterMap fun (text,op) => do
-    let state ← match op with
-      | some candidate => f.write? ctx dst candidate
-      | none => pure f.live
-    guard (f.finish state f.exits).isOk
-    return {text}
+  return f.accept ctx dst options
 
-/-- Select by formal name, otherwise by unique type. Never enumerate the
-    Cartesian product of possible bindings. -/
-private def select [Inhabited α] (name : String) (choices : List (String × α)) : Option α :=
-  choices.lookup name <|> (if choices.length == 1 then some choices.head!.2 else none)
+/-- Try the named input first. Without a named match, a second
+    admissible input makes the selection ambiguous. -/
+@[specialize] private def select (name : String) (choices : List (String × α))
+    (bind? : α → Option β) : Option (String × β) := do
+  if let some value := choices.findSome? (fun (key,a) => if key == name then bind? a else none) then
+    return (name,value)
+  let mut only := none
+  for (key,a) in choices do
+    if let some value := bind? a then
+      if only.isSome then failure
+      only := some (key,value)
+  only
 
-/-- A candidate is a single call in this frame. Use ordinary argument
-    resolution, transfer, generic obligations and both return checks. -/
-private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion := do
+private structure CallInputs where
+  destinations : List (String × Nat)
+  types : List (String × Ty)
+  indices : Array Nat
+  operands : Array String
+
+/-- Result types and lender origins constrain the inputs of a candidate. -/
+private def bindCall (ctx : Context) (f : Frame) (peer : Peer) : Option CallInputs := do
   let q := peer.worker
   let c := peer.call
   let outputs := c.successResults
@@ -167,31 +191,37 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
   let mut args := #[]
   let labels := Surface.Frame.inputLabels c.frame.logical
   let mut forward := !labels.isEmpty
+  let inputs := c.inputs
   for (formal,k) in q.decl.args.zipIdx do
+    unless formal.live do
+      indices := indices.push (← dst.lookup formal.name)
+      continue
     let label := Surface.Frame.inputLabel labels formal.name
-    let (name,i) ← if !formal.live then do
-      let i ← dst.lookup formal.name
-      pure (slots[i]!.name,i)
-    else do
-      let choices := f.available.filterMap fun (name,index) => do
-        let slot := slots[index]!
-        let bs ← (Check.inferCallBinding q.decl.name types formal.ty slot.ty).toOption
-        guard (formal.ty.subst bs == slot.ty && !indices.contains index)
-        return (name,(name,index))
-      let preferred := (parents.lookup formal.name).elim label (Surface.Frame.inputLabel f.labels)
-      select preferred choices
-    if formal.live then
-      -- A bare range resolves the callee's slot key in the caller's scope.
-      forward := forward && name == label && slots[i]!.name == formal.name
-      types ← (Check.inferCallBinding q.decl.name types formal.ty slots[i]!.ty).toOption
-      let a ← c.inputs.find? (·.name == formal.name)
-      let mode := (c.mode a).argument
-      if f.worker.decl.requiredReadOnly.contains i then
-        guard mode.isEmpty
-        if slots[i]!.ty.isScalar then
-          guard (q.decl.requiredReadOnly.contains k || ScalarInputs.acceptsReadOnly ctx.program.checked q k)
-      args := args.push ((if mode.isEmpty then "" else mode ++ " ") ++ name)
+    let preferred := (parents.lookup formal.name).elim label (Surface.Frame.inputLabel f.labels)
+    let (name,i,bindings) ← select preferred f.available fun index => do
+      guard (!indices.contains index)
+      let slot := slots[index]!
+      let bs ← (Check.inferCallBinding q.decl.name types formal.ty slot.ty).toOption
+      guard (formal.ty.subst bs == slot.ty)
+      return (index,bs)
+    let a ← inputs.find? (·.name == formal.name)
+    let mode := (c.mode a).argument
+    if f.worker.decl.requiredReadOnly.contains i then
+      guard mode.isEmpty
+      if slots[i]!.ty.isScalar then
+        guard (q.decl.requiredReadOnly.contains k || ScalarInputs.acceptsReadOnly ctx.program.checked q k)
+    -- A bare range resolves the callee's slot key in the caller's scope.
+    forward := forward && name == label && slots[i]!.name == formal.name
+    args := args.push (if mode.isEmpty then name else mode ++ " " ++ name)
     indices := indices.push i
+    types := bindings
+  return ⟨dst,types,indices,if forward then #[".."] else args⟩
+
+/-- Validate the selected call, its residual obligations and both exits. -/
+private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion := do
+  let ⟨dst,types,indices,args⟩ ← bindCall ctx f peer
+  let q := peer.worker
+  let slots := f.slots
   let ts ← (Check.inferredCallTypes q.decl.name q.decl.params types).toOption
   let actuals := indices.toList.map fun i => (i,none)
   let op ← (Check.resolveCall ctx.src ctx.program.checked.methods (.indexed f.body slots) q.decl ts actuals).toOption
@@ -216,8 +246,7 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Suggestion 
   for use in ctx.program.requirements.getD q.decl.name [] do
     let residual ← (caller.forward ctx.requirements ⟨q.decl.name,use⟩).toOption
     obligations := obligations ++ residual
-  let operands := if forward then ".." else String.intercalate ", " args.toList
-  let text := peer.spelling ++ "(" ++ operands ++ ")?"
+  let text := peer.spelling ++ "(" ++ String.intercalate ", " args.toList ++ ")?"
   let details := Thunk.mk fun _ =>
     let bindings := indices.toList.map fun i => slots[i]!.name
     let call := JsonOutput.object <| callInfo ctx.program.checked ctx.effects q ts bindings
@@ -289,8 +318,7 @@ def valueReply (ctx : Context) (visible : List (String × String)) (v : Edits.Va
   let display := fun n => ctx.typeNames.getD n n
   let spelling := ty.spelling
   let vars := visible.mergeSort (·.1 < ·.1)
-  let candidates := fun type => vars.filterMap fun (n,t) => if t == type then some n else none
-  let mut names := candidates spelling
+  let mut names := vars.filterMap fun (n,t) => if t == spelling then some n else none
   if spelling == "Bool" then names := names ++ ["false","true"]
   if let some (lo,hi) := range? then names := names ++ [toString (nearestZero lo hi)]
   let mut options : Array Suggestion := names.toArray.map fun text => {text}
@@ -301,7 +329,7 @@ def valueReply (ctx : Context) (visible : List (String × String)) (v : Edits.Va
     let .function decl := f.decl.value | continue
     unless decl.params.all (·.mode == .value) do continue
     let some args := f.params.toList.mapM (fun (name,t) =>
-      select name ((candidates t.spelling).map fun n => (n,n))) | continue
+      (select name vars (fun actual => guard (actual == t.spelling))).map Prod.fst) | continue
     let text := c.spelling ++ "(" ++ String.intercalate ", " args ++ ")"
     let details := Thunk.mk fun _ =>
       let call := Json.mkObj [("procedure",toJson c.spelling),
