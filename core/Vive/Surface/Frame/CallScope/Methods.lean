@@ -81,7 +81,8 @@ private def provider? (s : Callables) (name owner : String) : Option Callable :=
 
 private def receiverType? (s : Callables) (c : Callable) : Option Core.Ty := do
   let arg ← c.frame.formals.find? (·.live)
-  return (← ({s with parameters := c.typeParams} : Callables).storageType? (← arg.type)).referent
+  let ty := unanchored (← arg.type)
+  return (← (s.typeScope.resolve c.typeParams ty).toOption).referent
 
 /-- Substitution preserves a closed type and the outer constructor of an open
     type. Keep candidate order, including for different import qualifiers. -/
@@ -137,19 +138,19 @@ def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   let written ← liftM (receiverHeads spelling)
   let select (heads : List String) := heads.findSomeM? fun head => findCall (head ++ "_" ++ method)
   if let some target ← select written then return some target
-  let storage := s.storageType? ty
-  if let some type := storage then
+  let scope := s.typeScope
+  let storage := scope.resolve s.parameters spelling
+  if let .ok type := storage then
     observe type.referent method
     if let some target ← liftM (s.boundMember? ty method type.referent) then return some target
-  if let some aliases := s.aliasScope.bind (·.get.toOption) then
-    if written.any (fun n => (aliases.alias? n).isSome) then
-      let expanded ← liftM (aliases.resolve s.parameters spelling)
-      let heads ← liftM (receiverHeads expanded.spelling)
-      if let some target ← select (heads.filter (!written.contains ·)) then
-        return some target
+  if s.aliasScope.isSome && written.any (fun n => (scope.alias? n).isSome) then
+    let expanded ← liftM storage
+    let heads ← liftM (receiverHeads expanded.spelling)
+    if let some target ← select (heads.filter (!written.contains ·)) then
+      return some target
   unless allowFree do return none
   if let some target ← findCall method then return some target
-  let some receiver := storage | return none
+  let .ok receiver := storage | return none
   liftM (s.providerTarget? receiver.referent method)
 
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
