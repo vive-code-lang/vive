@@ -550,6 +550,11 @@ its C declarations reserve names across the bundle. Rename a conflicting
 export such as `vive_init` to `vive_app_init` and update the caller.
 For a conflicting foreign function, rename the C provider and its binding.
 
+For a plugin table named `vive_scale`, rename any provider called
+`vive_scale_type`, `VV_PLUGIN_vive_scale` or `VV_HOST_TYPES`.
+See [generated plugin headers](../core/tests/integration/open_interface/README.md#inspect-the-generated-headers)
+for the other names the table reserves.
+
 ### Ship the runtime headers together
 
 Generated C and C++ declarations include the host layouts they need.
