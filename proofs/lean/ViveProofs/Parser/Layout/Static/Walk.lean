@@ -31,9 +31,10 @@ theorem walk_iff (prior : Earlier codes path ts.size) (i : Nat) (levels : List L
           obtain ⟨chunks,items,emitted⟩ := (copies_iff (s.ready prior) f.rows.zipIdx).mp copies
           obtain ⟨ys,tail,eq⟩ := (follow live skip _ _).mp after
           exact ⟨_,.family s items tail,by simpa [emitted] using eq⟩
-      · rw [plain live at_] at ok
+      · rw [plain live at_,bind_result] at ok
+        obtain ⟨_,read,ok⟩ := ok
         obtain ⟨xs,tail,eq⟩ := (follow live (rowEnd_progress live) _ _).mp ok
-        exact ⟨_,.plain live at_ tail,by simpa using eq⟩
+        exact ⟨_,.plain live at_ read tail,by simpa using eq⟩
     · have last := Nat.le_of_not_lt live
       rw [finish last] at ok
       cases Except.ok.inj ok
@@ -43,9 +44,9 @@ theorem walk_iff (prior : Earlier codes path ts.size) (i : Nat) (levels : List L
     | done stop =>
       rw [finish stop]
       exact congrArg Except.ok (Array.toList_inj.mp (by simpa using eq.symm))
-    | plain live no tail =>
-      rw [plain live no]
-      exact (follow live (rowEnd_progress live) _ _).mpr ⟨_,tail,by simpa using eq⟩
+    | plain live no read tail =>
+      rw [plain live no,bind_result]
+      exact ⟨_,read,(follow live (rowEnd_progress live) _ _).mpr ⟨_,tail,by simpa using eq⟩⟩
     | enabled s pick tail =>
       exact s.resume ((bind_result _ _).mpr ⟨true,choose_iff.mpr pick,(follow s.live s.bounds.1 _ _).mpr ⟨_,tail,eq⟩⟩)
     | disabled s pick tail =>

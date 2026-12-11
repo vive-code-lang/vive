@@ -97,8 +97,9 @@ inductive Expansion (codes : Frame.Family.Scope) (path : String) : Array Token �
 inductive Walk (codes : Frame.Family.Scope) (path : String) : Array Token → Nat → List Level → List Token → Prop
   | done (last : ts.size ≤ i+1) : Walk codes path ts i levels [ts.back!]
   | plain (live : i+1 < ts.size) (ordinary : ¬At ts i)
+      (read : Frame.Logical.Static.Elements.row codes path (copiedRow ts i levels) = .ok row)
       (tail : Walk codes path ts (rowEnd ts i) (scope i levels) xs) :
-      Walk codes path ts i levels ((copiedRow ts i levels).toList ++ xs)
+      Walk codes path ts i levels (row.tokens.toList ++ xs)
   | enabled (apply_ : Selected codes path ts i (.condition test) first body)
       (yes : Choice ts[i]! i levels test true)
       (tail : Walk codes path ts first (child ts i levels body test) xs) :

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Binding
+import Vive.Surface.Frame.Logical.Static.Elements
 import Vive.Analysis.ResultOrder
 
 /-! Static directives select a contiguous indented body before
@@ -101,23 +101,6 @@ def written (ts : Array Token) (first last removed : Nat) :=
 
 open scoped Vive.Analysis.ResultOrder
 
-structure Expanded where
-  tokens : Array Token
-  queries : Std.HashSet String := {}
-
-def Expanded.merge (w : Expanded) (seen : Std.HashSet String) :=
-  {w with queries := w.queries.insertMany seen}
-
-/-- Retain name selections made by an initializer or a test even
-    when none of its tokens survive expansion. -/
-def observations (codes : Codes) (ts : Array Token) (i first : Nat) : Std.HashSet String :=
-  if codes.observe?.isNone then {} else
-  match FamilyDirective.operation ts i with
-  | "if" => CodeScope.queries codes [] (ts.extract (i+2) first) {}
-  | "let" => CodeScope.queries codes [] (ts.extract (FamilyDirective.bindingHead ts i).1 first) {}
-  | "else" => {}
-  | _ => codes.observe ts[first-1]!.text {}
-
 mutual
 
 def expandWithQueries (tables : Family.Scope) (path : String) (tokens : Array Token) : Except String Expanded :=
@@ -133,7 +116,12 @@ def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Toke
   let anchor := {head with column := head.column-removed}
   if head.text != "static" || !(["for","expand","if","let"].contains (FamilyDirective.operation tokens i) || alternative tokens i) then
     let last := Rows.stop tokens i
-    walkWithQueries tables path tokens last active (out ++ written tokens i last removed)
+    let row ← Elements.row tables path (written tokens i last removed)
+    let out := out ++ row.tokens
+    if row.queries.isEmpty then walkWithQueries tables path tokens last active out
+    else
+      let result ← walkWithQueries tables path tokens last active out
+      return result.merge row.queries
   else
     let (kind,first) ← read tables path tokens i
     let body ← area path tokens i first
@@ -172,58 +160,6 @@ def walk (tables : Family.Scope) (path : String) (tokens : Array Token) (i : Nat
 
 def expand (tables : Family.Scope) (path : String) (tokens : Array Token) :=
   Expanded.tokens <$> expandWithQueries tables path tokens
-
-namespace Elements
-
-/-- Each row supplies one parenthesized expression. Its nested readers
-    and refusals belong to the same ordinary operand as a written item. -/
-def append (site : Site) (out item : Array Token) : Array Token :=
-  let next := if out.isEmpty then out else out.push (site.token ",")
-  ((next.push (site.token "(")) ++ item).push (site.token ")")
-
-def emit (site : Site) (f : Family) (body : Array Token) : Array Token :=
-  let template := rowTemplate body
-  f.rows.foldl (fun out row => append site out (bindRow f.names row 0 template)) #[]
-
-def read (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
-    (close : String) : Except String (Family × Nat × Nat) := do
-  let (f,c) ← Pass.finish (familyHeader (some tables)) {path,tokens:=ts,pos:=i}
-  let site := ts[i]!.toSite
-  let arrow := ts[c.pos]!
-  unless arrow.text == "=>" && arrow.line == site.line do
-    failAt path site "S_SYNTAX" "expected => after static element selection"
-  let first := c.pos+1
-  let some stop := elementEnd? ts site.line first [close] |
-    failAt path site "S_SYNTAX" s!"expected {close} on the static element line"
-  unless first < stop do failAt path site "S_SYNTAX" "expected a static element expression"
-  return (f,first,stop)
-
-def walk (tables : Family.Scope) (path : String) (ts : Array Token) (i : Nat)
-    (acc : Expanded) : Except String Expanded := do
-  if live : i+1 < ts.size then
-    match elementClose? ts i with
-    | none => walk tables path ts (i+1) {acc with tokens := acc.tokens.push ts[i]}
-    | some close =>
-      let (f,first,stop) ← read tables path ts i close
-      let cells := emit ts[i].toSite f (ts.extract first stop)
-      let queries := observations tables.codes ts i (first-1)
-      walk tables path ts (max (i+1) stop) (({acc with tokens := acc.tokens ++ cells} : Expanded).merge queries)
-  else return {acc with tokens := acc.tokens.push ts.back!}
-termination_by ts.size-i
-decreasing_by all_goals omega
-
-def expand (tables : Family.Scope) (path : String) (w : Expanded) :=
-  if w.tokens.any (·.text == "static") then walk tables path w.tokens 0 {w with tokens := #[]}
-  else .ok w
-
-end Elements
-
-/-- Inspect surviving inline selections only in bodies that use static
-    syntax. Discarded branches never expand or observe their selectors. -/
-def prepare (tables : Family.Scope) (path : String) (tokens : Array Token) : Except String Expanded :=
-  if tokens.any (·.text == "static") then
-    walkWithQueries tables path tokens 0 [] #[] >>= Elements.expand tables path
-  else .ok {tokens}
 
 end Static
 

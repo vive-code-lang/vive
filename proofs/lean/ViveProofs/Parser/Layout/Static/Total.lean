@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Layout.Static.Diagnostic
+import ViveProofs.Parser.Layout.Static.Elements
 import ViveProofs.Parser.Layout.Static.Reader
 
 /-! The production static expansion has a defined result for any
@@ -51,7 +51,7 @@ private theorem checked (term : EndMarker ts) (prior : Prior codes path ts.size)
         exact (checked_rows _ (fun _ _ => copied selected term prior) f.rows.zipIdx acc).bind
           (fun next_ _ => follow live skip _ next_)
     · rw [plain live at_]
-      exact follow live (rowEnd_progress live) _ _
+      exact (Elements.outcomes ..).bind (fun _ _ => follow live (rowEnd_progress live) _ _)
   · rw [finish (Nat.le_of_not_lt live)]
     trivial
 termination_by ts.size - i

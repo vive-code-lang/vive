@@ -82,7 +82,9 @@ private theorem ordinary_iff : ordinary ts i ↔ ¬At ts i := by
 private theorem unpack (codes path ts i levels acc) :
     walk codes path ts i levels acc =
       if ts.size ≤ i+1 then .ok (acc.push ts.back!)
-      else if ordinary ts i then walk codes path ts (rowEnd ts i) (scope i levels) (acc ++ copiedRow ts i levels)
+      else if ordinary ts i then (do
+        let row ← Frame.Logical.Static.Elements.row codes path (copiedRow ts i levels)
+        walk codes path ts (rowEnd ts i) (scope i levels) (acc ++ row.tokens))
       else (do
         let (kind,first) ← Frame.Logical.Static.read codes path ts i
         let body ← area path ts i first
@@ -91,7 +93,11 @@ private theorem unpack (codes path ts i levels acc) :
   rw [Vive.Surface.Frame.Logical.Static.walkWithQueries.eq_1]
   simp only [pure_bind]
   split <;> try rfl
-  split <;> try rfl
+  split
+  · rw [project_bind]
+    congr 1
+    funext row
+    exact follow (.ok row) (fun part => walkWithQueries codes path ts (rowEnd ts i) (scope i levels) (acc ++ part))
   rw [project_bind]
   congr 1
   funext pair
@@ -121,7 +127,9 @@ theorem finish (stop : ts.size ≤ i+1) :
     walk codes path ts i levels acc = .ok (acc.push ts.back!) := by rw [unpack,if_pos stop]
 
 theorem plain (live : i+1 < ts.size) (no : ¬At ts i) :
-    walk codes path ts i levels acc = walk codes path ts (rowEnd ts i) (scope i levels) (acc ++ copiedRow ts i levels) := by
+    walk codes path ts i levels acc = (do
+      let row ← Frame.Logical.Static.Elements.row codes path (copiedRow ts i levels)
+      walk codes path ts (rowEnd ts i) (scope i levels) (acc ++ row.tokens)) := by
   rw [unpack,if_neg (Nat.not_le.mpr live),if_pos (ordinary_iff.mpr no)]
 
 theorem command (live : i+1 < ts.size) (at_ : At ts i) :

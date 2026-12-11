@@ -12,9 +12,9 @@ theorem Walk.ending (h : Walk codes path ts i levels xs) : ∃ ys, xs = ys ++ [t
   · intros; trivial
   · intros; trivial
   · intros; exact ⟨[],rfl⟩
-  · intro i ts levels xs _ _ _ ih
+  · intro i ts levels row xs _ _ _ _ ih
     obtain ⟨ys,rfl⟩ := ih
-    exact ⟨(copiedRow ts i levels).toList ++ ys, by simp⟩
+    exact ⟨row.tokens.toList ++ ys, by simp⟩
   · intros; assumption
   · intros; assumption
   · intro ts i f first body levels chunks xs _ _ _ _ ih
