@@ -1666,7 +1666,7 @@ The result is 3. `open` calls `create_permit`. Success obligates the caller to c
 | 2, false | 2, explicit close failed | 2 |
 | 2, true | 3, original error retained | 2, cleanup error replaces it |
 
-In **value functions** bind a Result with `using keep h := acquire(args);` or `using replace h := acquire(args);`. Failure unwinds newest first. On success consume or transfer each. Pass names to `take`. Finalizers consume on both exits with matching errors. Handle returned custody.
+In **value functions** write `using keep h := acquire(args);` or `using replace h := acquire(args);`. Acquisition errors match the enclosing Result. Only `replace` requires matching finalizer errors. Failure unwinds newest first. Finalizers consume on both exits. Consume or transfer each owner on success. Pass names to `take` and handle returned custody.
 
 ### Give validated data a type
 

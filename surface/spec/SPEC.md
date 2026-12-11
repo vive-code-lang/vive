@@ -4842,7 +4842,7 @@ Nested acquisitions and calls compose if their ownership contracts agree. A shor
 <a id="s-owner-016"></a>
 **S-OWNER-012 through S-OWNER-016 - Marked failure and iteration-local ownership.** Write `using keep handle := acquire(args);` or `using replace handle := acquire(args);` when acquisition returns `Result[Owner,Error]`. On success, `handle` belongs to the enclosing lexical block. To leave that block successfully, the body must explicitly consume or transfer the owner. On acquisition refusal, cleanup starts with the previously acquired owners and the error from `acquire`.
 
-Each binding selects its own policy. Its finalizer must take the owner on both ordinary exits and return the enclosing error type on refusal. Cleanup visits each remaining marked owner exactly once, starting with the most recently acquired. After each finalizer returns, its binding determines which error continues to propagate.
+The acquisition error must have the enclosing Result’s error type. Each finalizer consumes its owner on both ordinary exits. With `using replace`, the finalizer’s error type must also match the enclosing Result. With `using keep`, it may differ because the current error survives. Cleanup visits each remaining marked owner exactly once, starting with the most recently acquired. After each finalizer returns, its binding determines which error continues to propagate.
 
 | Binding | Finalizer succeeds | Finalizer refuses |
 | --- | --- | --- |

@@ -4451,7 +4451,7 @@ pub run(a:N,b:N)-&gt;Bool { return earlier(a,b); }
 <a id="s-owner-015"></a>
 <a id="s-owner-016"></a>
 <strong>S-OWNER-012 through S-OWNER-016 - Marked failure and iteration-local ownership.</strong> Write <code>using keep handle := acquire(args);</code> or <code>using replace handle := acquire(args);</code> when acquisition returns <code>Result[Owner,Error]</code>. On success, <code>handle</code> belongs to the enclosing lexical block. To leave that block successfully, the body must explicitly consume or transfer the owner. On acquisition refusal, cleanup starts with the previously acquired owners and the error from <code>acquire</code>.</p>
-<p>Each binding selects its own policy. Its finalizer must take the owner on both ordinary exits and return the enclosing error type on refusal. Cleanup visits each remaining marked owner exactly once, starting with the most recently acquired. After each finalizer returns, its binding determines which error continues to propagate.</p>
+<p>The acquisition error must have the enclosing Result’s error type. Each finalizer consumes its owner on both ordinary exits. With <code>using replace</code>, the finalizer’s error type must also match the enclosing Result. With <code>using keep</code>, it may differ because the current error survives. Cleanup visits each remaining marked owner exactly once, starting with the most recently acquired. After each finalizer returns, its binding determines which error continues to propagate.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
 <tr>
