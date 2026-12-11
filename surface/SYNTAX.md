@@ -47,7 +47,31 @@ creates a queue only when the handle is empty.
 
 ## Read a value function
 
-The [first program](../docs/first-program.md) returns a single number. A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
+The [first program](../docs/first-program.md) returns a single number. For a single return, write `=> expression;` in place of `{ return expression; }`.
+In the [complete example](spec/examples/concise.vive), the public signature
+determines the input and result type of the private helper.
+
+```vive
+module concise;
+domain N = 0..10;
+
+twice(n) => n+n;
+pub run(n:N) -> N => twice(n);
+```
+
+<!-- vive:run -->
+```sh
+./surface/vive run surface/spec/examples/concise.vive --entry run --inputs '[5]'
+```
+
+```json
+{"value":10,"status":"ok"}
+```
+
+Input 6 traps because 12 exceeds the upper bound of `N`. Write an effect
+annotation before `=>`. Use `= target;` only to bind a provider.
+
+A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
 
 ```vive
 pub run(n:N,mode:Mode)->Out {

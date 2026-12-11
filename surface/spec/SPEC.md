@@ -2667,7 +2667,8 @@ parameters = "[", parameter-type, { ",", parameter-type }, "]" ;
 parameter-type = IDENT, [ ":", type, { "+", type } ] ;
 type = "host", path | path, [ "[", type, { ",", type }, "]" ] | "(", [ type, { ",", type } ], ")" ;
 result-type = type | variant, "|", variant, { "|", variant } ;
-function = IDENT, [ parameters ], "(", [ arguments ], ")", [ "->", result-type ], [ effects ], ( block | ";" | core-binding ) ;
+function = IDENT, [ parameters ], "(", [ arguments ], ")", [ "->", result-type ], [ effects ], ( block | expression-body | ";" | core-binding ) ;
+expression-body = "=>", ( expression, ";" | matched-result ) ;
 core-binding = "=", IDENT, [ "[", IDENT, { ",", IDENT }, "]" ], ";" ;
 forwarding-decl = IDENT, "=", IDENT, ".", IDENT, "(", [ literal-binding, { ",", literal-binding } ], ")", ";" ;
 literal-binding = IDENT, ":", forwarding-literal ;
@@ -2707,7 +2708,8 @@ host-capture = "view", IDENT, ":=", expression, ";" ;
 assignment = place, "=", expression, ";" ;
 place = IDENT, { ".", IDENT | "[", expression, "]" } ;
 return = "return", [ expression ], ";" | returned-match ;
-returned-match = "return", "match", expression, "{", returned-arm, { returned-arm }, "}", ";" ;
+returned-match = "return", matched-result ;
+matched-result = "match", expression, "{", returned-arm, { returned-arm }, "}", ";" ;
 returned-arm = pattern, "=>", expression, ";" ;
 match-value = "match", expression, "{", match-value-arm, { match-value-arm }, "}" ;
 match-value-arm = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], "=>", expression, ";" ;
@@ -3740,6 +3742,16 @@ for the scope of the native checks.
 <a id="vc-002"></a>
 ### VC-002 - Evaluation and control
 
+#### Return one expression
+
+A value function can replace `{ return expression; }` with
+`=> expression;`. A direct `=> match ...;` returns from each selected arm
+as in `return match`. The expression has the same type, evaluation order,
+effects and ownership obligations as the explicit return. A public function
+still declares `-> Type`. A private helper may [infer its scalar result](#s-infer-004).
+An effect annotation precedes either body. The marker `=` keeps its meaning
+for [Core provider bindings](#s-library-001). [Example](examples/concise.vive) · [Body grammar and source positions](../../proofs/lean/ViveProofs/Parser/DefinitionBody.lean)
+
 #### Binding a value and updating a place
 
 In a value function, `name := expression;` evaluates the initializer
@@ -4045,7 +4057,7 @@ pass(work) -> Result[Value,Error] { return work; }
 An outcome constructor or match requires a known outcome type. A record constructor names its declaration. A projection requires a known record type even if its field name appears unique. A projection from an unresolved input rejects with `S_INFERENCE`. A missing field on a known record rejects with `S_TYPE`. The compiler determines the entry type before checking replacement assignments. It solves the constraints to a fixed point, then checks every use, payload, return and duty. Owners, owning outcomes, access modes, public inputs and Core prototype inputs require explicit contracts, subject to the private view rule below. Scalar conversions retain their own inference rules. [Outcome inference cases](../tests/inference/outcomes/README.md) · [Record inference cases](../tests/records/inference/README.md)
 
 <a id="s-infer-004"></a>
-**S-INFER-004 - Private scalar return contracts.** A private monomorphic function with a statement body MAY omit `-> Type` when one exact scalar result type is known before ordinary body checking. Every value parameter MUST also resolve to a scalar. The function must have no authored effects. Scalars include declared numeric domains and intrinsic Bool. Distinct domains with equal ranges keep distinct identities. Public, interface, provider and generic contracts require explicit results, as do records, outcomes, owners and borrowed results. An explicit interface can supply an inherited signature.
+**S-INFER-004 - Private scalar return contracts.** A private monomorphic function with a braced or concise body MAY omit `-> Type` when one exact scalar result type is known before ordinary body checking. Every value parameter MUST also resolve to a scalar. The function must have no authored effects. Scalars include declared numeric domains and intrinsic Bool. Distinct domains with equal ranges keep distinct identities. Public, interface, provider and generic contracts require explicit results, as do records, outcomes, owners and borrowed results. An explicit interface can supply an inherited signature.
 
 Typed callers and operands, independently typed constructors and intrinsic Bool can determine the result, including through a chain of private helpers. All calls and returns share one identity. The checker validates every branch and use regardless of declaration, branch or call order. Conflicting types reject with `S_TYPE`. An unresolved result rejects with `S_INFERENCE`, including in an unused helper. A bare number, a conversion around the call or a bare outcome tag supplies insufficient information.
 
@@ -5550,7 +5562,7 @@ Core identifies a borrowed host declaration in checked nominal metadata with `ho
 <a id="provider-bound-editor"></a>
 #### Editing a body against a provider
 
-The experimental `./surface/vive edit` command replaces one brace-delimited body in the entry file. Select the provider explicitly with `--core-library FILE`. Its revision covers the complete Surface source graph and the ordered canonical paths and exact texts loaded by Core, including private bodies and unused imports. Without a provider the revision covers the Surface sources alone. Compiler identity, foreign implementations, tests and intent are outside either revision. `--lake PATH` selects the toolchain. Provider queries default to `--core-query interpreted` and can explicitly select `compiled`. [Checked body edits](../EDITING.md)
+The experimental `./surface/vive edit` command replaces one value function body in the entry file, including its braces or the opening `=>` and final `;`. Select the provider explicitly with `--core-library FILE`. Its revision covers the complete Surface source graph and the ordered canonical paths and exact texts loaded by Core, including private bodies and unused imports. Without a provider the revision covers the Surface sources alone. Compiler identity, foreign implementations, tests and intent are outside either revision. `--lake PATH` selects the toolchain. Provider queries default to `--core-query interpreted` and can explicitly select `compiled`. [Checked body edits](../EDITING.md)
 
 1. Run `inspect` with the source, `--entry NAME` and provider options. Keep the returned revision. With `--context`, inspection uses the same checked model and final source/provider checks to return required nominal types, direct callee contracts and caller names. The context covers signatures. Flow-sensitive custody, effect summaries and `custody_basis` are outside its scope. On semantic failure, inspection returns the diagnostic and `context_status: unavailable-surface-check-failed` without context. Only `inspect --core-library` accepts `--context`. Other routes reject it with `E_ARGUMENT` before querying or writing.
 2. Run `apply` with the same selection, `--expect REVISION` and `--body-file FILE`. The writer checks the complete proposed Surface graph and rechecks source and provider freshness before replacing the root file. Its cooperative lock and `fsync` cover one file. An external writer can race the final checks. The result reports `core_admission: not-run`. Provider execution, native execution and foreign grants require separate commands.

@@ -159,7 +159,7 @@ The reply in `applied.json` has `status: applied`. The moved definition has an e
 
 | Operation | Replacement |
 | --- | --- |
-| `body` | One body in the form shown by `expect.body`. Keep the braces, indentation, leading `=` or closing `end` required by that source form. |
+| `body` | One body in the form shown by `expect.body`. Include the delimiters required by the source form, such as braces, `=> expression;`, a leading `=`, indentation or a closing `end`. |
 | `header` | A header including its separator from the body. May accompany `body`. Include the terminating `;` for a package signature. |
 | `declaration` | The whole named definition. For a new definition, use `expect: null` and select a loaded destination file. |
 | `move_to` | A different loaded file. May accompany `body`. The editor makes inherited logical arithmetic explicit when moving the definition. |
@@ -185,9 +185,9 @@ The editor returns JSON on stdout and exits 0 on success. A rejected plan exits 
 
 ## Strict single-file body edits
 
-Use `./surface/vive edit` to keep the declaration and replace one brace-delimited body. The selected function can be public or private and must belong to the entry file. For an imported function, open the owning source as the entry with its imports resolvable from that root. Select a [numeric template](tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md) by its authored name to validate every demanded instance.
+Use `./surface/vive edit` to keep the declaration and replace one value function body. Supply a complete block or `=> expression;`. You can switch between these two forms. The selected function can be public or private and must belong to the entry file. For an imported function, open the owning source as the entry with its imports resolvable from that root. Select a [numeric template](tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md) by its authored name to validate every demanded instance.
 
-This example repairs a module whose body refers to an unknown name. Inspection can recover the body and revision because the source parses. Pass the returned revision to `apply` with a UTF-8 file containing the complete replacement block, then run the repaired program.
+This example repairs a module whose body refers to an unknown name. Inspection can recover the body and revision because the source parses. Pass the returned revision to `apply` with a UTF-8 file containing the complete replacement body, then run the repaired program.
 
 <!-- vive:run -->
 ```sh
@@ -199,7 +199,7 @@ pub echo(n: N) -> N { return missing; }
 VIVE
 ./surface/vive edit inspect "$d/echo.vive" --entry echo > "$d/inspection.json"
 revision=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["revision"])' < "$d/inspection.json")
-printf '{ return n; }' > "$d/body.txt"
+printf '=> n;' > "$d/body.txt"
 ./surface/vive edit apply "$d/echo.vive" --entry echo --expect "$revision" --body-file "$d/body.txt" > "$d/applied.json"
 ./surface/vive run "$d/echo.vive" --entry echo --inputs '[7]'
 ```

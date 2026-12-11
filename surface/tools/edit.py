@@ -234,7 +234,7 @@ def main(argv=None):
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', required=True)
     parser.add_argument('--expect', help='exact source or module-graph Git blob identity returned by inspect')
-    parser.add_argument('--body-file', type=Path, help='UTF-8 file containing exactly one brace-delimited body')
+    parser.add_argument('--body-file', type=Path, help='UTF-8 file containing one block or => expression;')
     args = parser.parse_args(argv)
     try:
         if args.command == 'inspect':
