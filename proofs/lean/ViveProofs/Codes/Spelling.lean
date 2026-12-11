@@ -104,7 +104,10 @@ private theorem read_offsets (rows : List Entry) (index : NameIndex)
     unfold layout
     rw [h.top]
     cases index with
-    | range => exact index_layout fits (Nat.le_refl _)
+    | range first step =>
+      by_cases hstep : step = 1 <;> simp only [NameIndex.layout, hstep, ↓reduceIte]
+      · exact ⟨rfl,fits⟩
+      · exact index_layout fits (Nat.le_refl _)
     | sorted => exact ⟨rfl,fits⟩
   exact ByteWindow.of_offsets h length decoded fits layout load hit
 

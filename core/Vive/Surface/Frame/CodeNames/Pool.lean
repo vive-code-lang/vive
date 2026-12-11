@@ -31,10 +31,11 @@ def NameIndex.arrange (members : Array (String × Nat)) : Array (String × Nat) 
   | some index => (rows,index)
   | none => (rows,.sorted (BytePool.words (rows.map Prod.snd) Core.ByteLayout.u64le.bytes))
 
-/-- A sparse key and its offset share a word-sized byte position. -/
+/-- Contiguous tags use direct word loads for their offsets. Sparse keys
+    share the same stride as their offsets. Only strided ranges pack offsets. -/
 def NameIndex.layout (index : NameIndex) (limit : Nat) : Core.ByteLayout :=
   match index with
-  | .range .. => BytePool.layoutFor limit
+  | .range _ step => if step = 1 then .u64le else BytePool.layoutFor limit
   | .sorted .. => .u64le
 
 /-- Adjacent offsets delimit a spelling, including the final row. -/
