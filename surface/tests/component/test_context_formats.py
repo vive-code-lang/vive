@@ -161,6 +161,17 @@ class ContextFormats(unittest.TestCase):
         self.assertEqual(arm['success'], [['ok', 'Accepted']])
         self.assertEqual(arm['failure'], [['error', 'Rejected']])
 
+    def test_generated_workers_share_the_unexpanded_family(self):
+        path = ROOT/'core/std/bit_count.vive'
+        selected = context.inspect(path, 'bits_count_ones', expand=['bits_count_ones32'])
+        key, = selected['families']
+        for worker in ('bits_count_ones', 'bits_count_ones32'):
+            self.assertEqual(selected['functions'][worker]['family'], key)
+        family = selected['families'][key]
+        self.assertEqual(family['name'], 'BitCount')
+        expected = path.read_text().split('instantiate BitCount', 1)[0]
+        self.assertEqual(family['declaration'], expected[expected.index('family BitCount'):])
+
     def test_frame_nominals_use_caller_aliases_and_keep_the_lender(self):
         path = ROOT/'core/tests/integration/typed_modules/reader.vive'
         signature, = request('signature', path=path, entry='db.read_hit')['signatures']

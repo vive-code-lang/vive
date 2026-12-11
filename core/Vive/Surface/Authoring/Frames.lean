@@ -14,6 +14,7 @@ private structure FrameDocument where
   text : Document
   ranges : Ranges
   values : Thunk (Except String Ranges) := Thunk.pure (.ok {})
+  families : Thunk (Except String Frame.DeclarationFamilies) := Thunk.pure (.ok {})
 
 private def FrameDocument.range? (doc : FrameDocument) (site : Nat × Nat) : Except String (Option Definition) := do
   if let some r := doc.ranges[site]? then return some r
@@ -24,7 +25,10 @@ private def frameDocument (path src : String) : Except String FrameDocument := d
   let mut rows := Array.replicate doc.starts.size #[]
   for t in ← lexFrame path src 1 do
     unless t.text == "<eof>" do rows := rows.modify (t.line-1) (·.push t)
-  unless Preamble.present src do return {text := doc,ranges := doc.lineRanges rows}
+  unless Preamble.present src do
+    let families := Thunk.mk fun _ =>
+      if Source.Rows.any src Frame.FamilyDirective.defines then Frame.declarationFamilies path src else .ok {}
+    return {text := doc,ranges := doc.lineRanges rows,families}
   -- A frame-only caller can import lowered value functions. Their
   -- original headers and bodies come from the value parser.
   let values := Thunk.mk fun _ => do
@@ -33,7 +37,22 @@ private def frameDocument (path src : String) : Except String FrameDocument := d
     for d in parsed.declarations do
       if d.bodySpan.isSome then ranges := ranges.insert d.name.toSite.key (doc.valueRange d)
     return ranges
-  return ⟨doc,doc.frameRanges rows,values⟩
+  return {text := doc,ranges := doc.frameRanges rows,values}
+
+/-- A family worker points into the original template. Keep one exact,
+    unexpanded definition even when several workers select that template. -/
+private def FrameDocument.family? (doc : FrameDocument) (source : String) (line : Nat) :
+    Except String (Option (String × Thunk Json)) := do
+  for (name,f) in ← doc.families.get do
+    if f.statements || f.assembly || line < f.firstLine || line ≥ f.firstLine + f.body.size then continue
+    let declaration := Thunk.mk fun _ =>
+      let header := f.firstLine - 1
+      let start := doc.text.starts[header-1]!
+      let stop := doc.text.starts[header + f.body.size]?.getD doc.text.text.length
+      Json.mkObj [("name",toJson name),("source",toJson source),("line",toJson header),
+        ("declaration",toJson (doc.text.extractCharacters start stop))]
+    return some (source ++ "::" ++ name,declaration)
+  return none
 
 private structure FrameSources where
   types : Frame.TypeNames
@@ -42,14 +61,14 @@ private structure FrameSources where
   documents : Std.HashMap String (Thunk (Except String FrameDocument))
 
 private def frameRow (s : FrameSources) (p : Core.Proc) (calls : Array String) (name : String)
-    (selected : Bool) : Except String Json := do
+    (selected : Bool) : Except String FrameDescription := do
   let file := p.issuedIn.getD p.origin
   let mut row := Json.mkObj [("public",toJson (!p.isPrivate)),("source",toJson (s.labels.getD file file))]
   if selected then row := row.setObjVal! "calls" (toJson calls)
   let generated := (row.setObjVal! "kind" "generated").setObjVal! "body" "no single authored body"
-  let some env := s.scopes[file]? | return generated
+  let some env := s.scopes[file]? | return {row := generated}
   let scope ← env.get
-  let some c := scope.own[p.sourceName]? | return generated
+  let some c := scope.own[p.sourceName]? | return {row := generated}
   let sig := Driver.frameSignatureInfo scope p.sourceName c s.types
   let source := s.labels.getD sig.file sig.file
   row := row.mergeObj (Json.mkObj [("kind",toJson sig.kind),("source",toJson source),("line",toJson sig.line)])
@@ -58,15 +77,18 @@ private def frameRow (s : FrameSources) (p : Core.Proc) (calls : Array String) (
     row := row.mergeObj <| Json.mkObj [("parameters",toJson params),("success",toJson sig.success),
                                       ("failure",toJson sig.failure)]
   else row := row.setObjVal! "frame" (toJson sig.frame)
-  if sig.kind == "foreign" then return row.setObjVal! "body" "foreign declaration"
-  unless selected do return row.setObjVal! "body" (toJson ("omitted; use --expand " ++ name))
+  if sig.kind == "foreign" then return {row := row.setObjVal! "body" "foreign declaration"}
+  unless selected do return {row := row.setObjVal! "body" (toJson ("omitted; use --expand " ++ name))}
   if let some text := s.documents[sig.file]? then
     let doc ← text.get
     if let some span ← doc.range? (sig.line,sig.column) then
-      return row.mergeObj <| Json.mkObj [
+      return {row := row.mergeObj <| Json.mkObj [
         ("header",toJson (doc.text.extractCharacters span.start span.body)),
-        ("body",toJson (doc.text.extractCharacters span.body span.stop))]
-  return row.setObjVal! "body" "no single authored body"
+        ("body",toJson (doc.text.extractCharacters span.body span.stop))]}
+    if let some family ← doc.family? source sig.line then
+      row := (row.setObjVal! "family" (toJson family.1)).setObjVal! "body" "generated body with unexpanded family source"
+      return ⟨row,some family⟩
+  return {row := row.setObjVal! "body" "no single authored body"}
 
 /-- Keep value identities through physical lowering. Other procedures belong
     to their issuing file, which can have private names shared with a peer. -/

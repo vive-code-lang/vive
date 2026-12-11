@@ -282,6 +282,17 @@ Each logical parameter lists its name, type, passing mode and, when declared, it
 
 Imported procedures use selectors such as `helper.vive::step` to distinguish private names in different files. A relative path can include `..` when an import lives above the entry directory. `--dependencies` follows direct checked calls. It does not predict which implementation a dynamic call will choose.
 
+When a selected procedure comes from a declaration family, its `family`
+key points to the original source in `families`. For example, the two
+[popcount procedures](../core/std/bit_count.vive) share one definition.
+
+```sh
+./vive context std/bit_count.vive --entry bits_count_ones --expand bits_count_ones32
+```
+
+The shared declaration is unexpanded. Use `--format source` to read the
+`instantiate` lines that supply the different masks and shifts.
+
 In a [mixed module](../core/tests/integration/typed_modules/mixed.vive),
 `--dependencies` follows calls in both directions. Here the logical `test`
 calls the value function `round`, which calls the private logical `next`.
