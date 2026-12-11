@@ -43,12 +43,17 @@ theorem execution (history : Provider.History graph policy supply p entry pc s) 
 
 private theorem otherArcs (other : ¬(some ins matches some (.step (.call ..) ..))) :
     arcs slots ins inputs = arcs slots ins .opaque := by
-  cases ins <;> try rfl
-  rename_i op y n
-  have keeps (b : Bool) : writes inputs op b = writes .opaque op b := by
-    unfold writes
-    split <;> first | contradiction | rfl
-  simp [arcs,Arc.ofOp,keeps]
+  unfold arcs Instr.mapEdges IR.Instruction.mapEdges
+  split
+  · rfl
+  · rename_i op yes no
+    have keeps (b : Bool) : writes inputs op b = writes .opaque op b := by
+      unfold writes
+      split
+      · exact (other rfl).elim
+      all_goals rfl
+    simp only [Arc.ofOp,keeps]
+  all_goals rfl
 
 private theorem subset (supported : claims.all plan.contains)
     (accepted : addressKept (frame claims).payload.get i ok (.call name types args ws)) :
@@ -81,7 +86,7 @@ theorem Event.project (edge : Event graph policy supply p pc s dst t)
     by_cases held : x.slot ∈ args
     · apply call_value valid prep lookup done (types:=types)
       apply subset supported
-      simpa [frame,InputPlan.writes,held] using absent
+      exact (frame claims).exempt (by simpa [frame,InputPlan.writes] using held) absent
     · exact values_eq (Range.call_other _ _ _ _ held)
 
 /-- A plan without local dependencies admits any raw return, with no
