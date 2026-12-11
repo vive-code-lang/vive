@@ -39,6 +39,7 @@ If an expected schedule is missing, find the first stage that lacks the fact you
 
 Each natural loop and its children occupy a contiguous interval of
 instruction ranks, even if the source places a body before its header.
+All regions of the worker share one array mapping instructions to ranks.
 [Loop facts](../Vive/Core/Optimize/Loops/Facts.lean) use that interval
 to find memory accesses and comparisons already resolved in the worker.
 The [binary search](../Vive/Analysis/PartitionPoint.lean) finds the first
