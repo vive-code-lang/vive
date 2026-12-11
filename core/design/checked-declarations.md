@@ -43,7 +43,16 @@ For example, `lake -q exe declarations --snapshot std/utf8.vive std/byte_order.v
 checks the two libraries together. When you supply several files, `roots`
 lists their canonical paths in command order and `entry` names the first one.
 The loader preserves each file’s private scope and includes each dependency
-once in `sources`.
+once in `sources`. If a requested import resolves to a different path, both
+queries also return `aliases` as ordered `[requested, selected]` path pairs.
+For example, a symlink can switch between two already loaded files without
+changing `sources`. Compare `aliases` as well when checking freshness.
+
+When a typed module uses namespace directories above its own folder, the
+queries include those base directories in `moduleRoots`. To relocate the
+files, keep their paths relative to those directories. For example, a provider
+called `maths.numbers.root` can import its sibling `maths.numbers.leaf`
+by name if both files keep their `maths/numbers/` prefix.
 
 All modes write one JSON object on success (exit 0). In checked modes, a
 parser or checker rejection anywhere in the linked program, even in an
