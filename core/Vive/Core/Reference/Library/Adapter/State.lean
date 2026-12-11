@@ -135,11 +135,11 @@ theorem Env.restore (e : Env W V) (s out : Template W V) (args : List Nat) (enou
     e.slots (s.restore args out) = restoreArgs (moveArgs (e.slots s) args) args returned := by
   exact e.restore_slots s out args (fun k h => values.read k (by simp [Env.slots]; omega))
 
-theorem Env.truncate (e : Env W V) {s t : Template W V} (h : t.toList.take s.size = s.toList)
-    (values : Prefix (e.slots t) returned) : Prefix (e.slots s) returned := by
-  have le : s.size ≤ t.size := by have eq := congrArg List.length h; simp at eq; omega
-  unfold Prefix at values ⊢
-  have h' := congrArg (List.take s.size) values
-  simp only [Env.slots,Array.size_map,Array.toList_map,List.take_take,Nat.min_eq_left le] at h' ⊢
-  rw [h',←List.map_take,h]
+theorem Env.prefix (e : Env W V) {s t : Template W V} (h : Prefix s t) : Prefix (e.slots s) (e.slots t) := by
+  simpa only [Prefix,Env.slots,Array.size_map,Array.toList_map,List.map_take] using congrArg (List.map e.value) h
+
+theorem Env.truncate (e : Env W V) {s t : Template W V} (h : Prefix s t)
+    (values : Prefix (e.slots t) returned) : Prefix (e.slots s) returned :=
+  (e.prefix h).trans values
+
 end Vive.Core.Reference.Library.Adapter

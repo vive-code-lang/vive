@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Captured.Read
+import ViveProofs.CoreSyntax.Import.Grammar
 import ViveProofs.CoreSyntax.Linked.Libraries
 
 /-! Trace a library import across file linking. A named file
@@ -59,7 +60,8 @@ private theorem procedure {d : Declaration}
 
 inductive Reference (names : Option FileNames) (lib : Library) : List String → Prop where
   | direct : Reference names lib ["import",lib.name]
-  | alias (get : names = some n) (form : Header.Visible ws ["import",dep,"as",qualifier])
+  | alias (get : names = some n) (header : Header.Visible ws words)
+      (form : Import.Form line words dep) (named : dep.alias = some qualifier)
       (resolves : n.imports[qualifier]! = lib.name) : Reference names lib ws
 
 theorem Reference.literal (h : Reference none lib ws) : ws = ["import",lib.name] := by
@@ -74,10 +76,10 @@ private theorem joined (names : FileNames) (has : d ∈ (names.link m).declarati
   obtain ⟨raw,member,rfl⟩ := List.mem_map.mp has
   refine ⟨raw,member,?_⟩
   split at hit
-  · rename_i dep qualifier row
-    have bare := Header.declaration_visible raw
-    rw [row] at bare
-    exact .alias rfl bare (List.cons.inj (List.cons.inj hit).2).1
+  · rename_i qualifier row
+    obtain ⟨dep,read,named⟩ := Option.bind_eq_some.mp row
+    exact .alias rfl (Header.declaration_visible raw) ((Import.form_iff _).mp read)
+      named (List.cons.inj (List.cons.inj hit).2).1
   split at hit
   · split at hit
     · change raw.header.words = _ at hit

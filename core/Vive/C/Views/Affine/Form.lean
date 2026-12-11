@@ -31,7 +31,7 @@ def Form.times (a : Form) (k : Nat) := if a.base.isSome then none else some {a w
 def Form.literal (f : Form) := f.base = none ∧ f.step = 0
 instance : Decidable (Form.literal f) := by unfold Form.literal; infer_instance
 
-def binary (op : Core.Bin) (a b : Form) :=
+def binary (op : Core.IR.Bin) (a b : Form) :=
   match op with
   | .add => a.plus b
   | .mul => if b.literal then a.times b.offset else if a.literal then b.times a.offset else none

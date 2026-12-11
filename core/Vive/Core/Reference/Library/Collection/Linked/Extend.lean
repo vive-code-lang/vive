@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IndexedBuffer
 import Vive.Core.Reference.Library.Collection.Linked.Chain
 
 /-! Extending an arena appends unoccupied entries and zero link

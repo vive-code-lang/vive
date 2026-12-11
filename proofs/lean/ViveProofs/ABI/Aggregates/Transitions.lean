@@ -52,7 +52,7 @@ private theorem response {a : Adapter registry p u.definitions target site.symbo
   have link := h.2.2.2
   obtain ⟨_,_,live⟩ := passed link.1 held
   obtain ⟨finish,results_⟩ := Renderer.Hosted.publication a.shape (incoming a.direct live) writes
-  let values := produce (ports a.proc.decl) (SlotTransfer.actuals s xs) r
+  let values := produce (ports a.proc.decl) (gatherArgs s xs) r
   have route : restores w (receiver a) (w.row pc) xs site r.ok (if r.ok then yes else no) := by
     cases r.ok
     · exact link.2.2

@@ -35,19 +35,6 @@ private theorem calls (done : Optimizer.calls g root fresh = .ok plan) : plan.gr
   obtain ⟨_,reduces,loop⟩ := Result.bind_ok done
   exact (sweep loop).trans (reachable reduces)
 
-private theorem branch {g : Checked} {test : Prop} [Decidable test] {rest : ContextCalls.Plan}
-    (kept : rest.graph.records = g.records) :
-    (if test then (⟨g,{}⟩ : ContextCalls.Plan) else rest).graph.records = g.records := by
-  split
-  · rfl
-  · exact kept
-
-private theorem contexts : (ContextCalls.prepare g root inputs).graph.records = g.records := by
-  unfold ContextCalls.prepare
-  apply branch
-  apply branch
-  rfl
-
 private theorem through (ran : Optimizer.throughCalls g root fresh opts ctx = .ok plan) :
     plan.called.graph.records = g.records := by
   unfold Optimizer.throughCalls at ran
@@ -57,7 +44,7 @@ private theorem through (ran : Optimizer.throughCalls g root fresh opts ctx = .o
   have eq : stage.graph.records = raw.records := by
     unfold stage
     split
-    · exact contexts
+    · exact ContextCalls.records ..
     · rfl
   obtain ⟨_,select,ran⟩ := Result.bind_ok ran
   cases Except.ok.inj ran

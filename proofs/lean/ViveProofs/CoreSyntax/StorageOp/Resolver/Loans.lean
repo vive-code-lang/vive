@@ -10,7 +10,7 @@ open Check (resolveOp)
 theorem resolve_iff : Check.resolveGeneratedOp records s ws = .ok op ↔ Meaning records s ws op := by
   rcases ws with _ | ⟨k,args⟩
   · exact iff_false_intro (by intro h; cases h)
-  select_cases Meaning via Meaning.match_1 on k
+  select_cases k
   all_goals try simp only [malformed_iff]
   all_goals try rw [←transfer_iff]
   all_goals try rfl

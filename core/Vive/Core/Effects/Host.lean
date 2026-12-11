@@ -120,7 +120,7 @@ theorem enter_call (accepted : Progress.certify (network p q contracts) = .ok ()
     (site : f.proc.code[f.pc]? = some (.step (.call name ts args windows) y n))
     (prepared : Reference.prepareCall f.slots args windows = .ok (some (actual,parents)))
     (called : p.procedure name = .ok target) :
-    let next := t.call target args (gather t.active.slots args) y n windows
+    let next := t.call target args (CallSlots.gather t.active.slots args) y n windows
     Progress.Step (network p q contracts) w (Progress.update w who (.run next)) ∧
       Tracks env next (Reference.Machine.frame target actual)
         (⟨{f with slots := Reference.moveArgs f.slots args},args,parents,y,n⟩::stack) := by

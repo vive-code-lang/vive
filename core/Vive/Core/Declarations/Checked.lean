@@ -2,6 +2,7 @@
 import Vive.Core.Check
 import Vive.Core.Declarations.Interface
 import Vive.Core.Declarations.Requirements
+import Vive.Core.IR.ExitMasks
 
 /-! Caller-visible declarations of a checked Core program. -/
 namespace Vive.Core.Declarations
@@ -22,9 +23,6 @@ def procedure (name : String) (d : Proc) (view : RequirementView) (explain : Boo
   let requirements := uses.filter fun u => match u.selectedBody, u.goal with
     | none, .property .order (.var n) => !keys.contains n
     | _, _ => true
-  let ok := d.exitNames true
-  let err := d.exitNames false
-  let byValue := Std.HashSet.ofList d.valueInputs
   { name, params := d.params, keyParams := keys, orderParams := orders, requirements, explainRequirements := explain
     deadlockFree := d.deadlockFree
     defaultOverrides := ((methods.lookup d.name).filter (·.hasDefault)).toList.flatMap (fun b => b.targets.reverse.map Prod.fst)
@@ -39,10 +37,14 @@ def procedure (name : String) (d : Proc) (view : RequirementView) (explain : Boo
       let b ← methods.lookup d.name
       guard (!b.receivers.isEmpty)
       return b.receivers.reverse.filterMap (receiverBinding d.params.tail view.procedures)
-    formals := d.args.map fun a =>
-      let choices := a.origins.bind fun o => if o matches .alternatives .. then some o.roots else none
-      ⟨a.name, a.ty, a.live, ok.contains a.name, err.contains a.name, a.exactRoot?, choices, a.productRoots?,
-       if byValue.contains a.name then some true else none⟩ }
+    formals :=
+      let width := d.args.length
+      d.withExitMasks width fun ok err =>
+      Analysis.withMembers width d.valueInputs fun byValue =>
+        d.args.map fun a =>
+          let choices := a.origins.bind fun o => if o matches .alternatives .. then some o.roots else none
+          ⟨a.name, a.ty, a.live, ok a.name, err a.name, a.exactRoot?, choices, a.productRoots?,
+           if byValue a.name then some true else none⟩ }
 
 private def nominal (records : List Record) (origin : Option String) (r : Record) : Nominal :=
   let origin := origin.map fun file => r.layoutAuthority ⟨file,some file⟩

@@ -77,6 +77,23 @@ pub run(x y:u8)->i16 => width(Edge(x, y, true));
             self.assertEqual(caught.exception.code, 'S_DUPLICATE')
             self.assertEqual(caught.exception.token.column, text.splitlines()[1].rindex('hi') + 1)
 
+    def test_nested_record_and_sum_payloads_select_value_fields(self):
+        cases = (
+            ('pub domain N = 0..7; pub record Box { num:Num; mark:N; } '
+             'pub peek(b:Box)->u8 => b.num.n;', 't.Box(t.Num(n),0)'),
+            ('pub sum Choice { Empty, Selected(Num) } '
+             'pub peek(c:Choice)->u8 => match c { Empty => 0; Selected(x) => x.n; };',
+             'Selected(t.Num(n))'),
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for declarations, argument in cases:
+                (root/'types.vive').write_text('module types; pub record Num { n:u8; } ' + declarations)
+                (root/'app.vive').write_text('module app; import types as t; '
+                    f'pub run(n:u8)->u8 => t.peek({argument});')
+                result = request('run', path=str(root/'app.vive'), entry='run', inputs=[255])
+                self.assertEqual(result['observation']['value'], 255)
+
     def test_unrelated_helpers_preserve_a_physical_record_import(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -88,6 +105,7 @@ pub fn read(n:word) -> out:word {
 }
 """)
             for helper in ('', 'pub ready() -> Bool { return true; }',
+                           'pub sum Mode { Count(Bool), Idle } pub mode()->Mode { return Count(true); }',
                            'domain N = 0..1; record Mark { flag:N; } '
                            'pub ready() -> Bool { m := Mark(1); return m.flag == 1; }'):
                 (root/'types.vive').write_text('module types; pub record Count { value:word; } ' + helper)

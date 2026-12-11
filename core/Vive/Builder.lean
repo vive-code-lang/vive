@@ -1,5 +1,3 @@
-import Std
-
 namespace Vive.Builder
 
 /-- One control value says how many slots own elements and whether the

@@ -137,22 +137,46 @@ theorem Matches.set (h : Matches env slots values) (i : Nat) (ok : Known env n v
   · rw [getElem!_neg _ _ (by simpa using inside)]
     apply Known.opaque
 
+private theorem erase_eq_map (slots : Slots) (ids : List Nat) :
+    erase slots ids = slots.mapIdx (fun i name => if ids.contains i then .opaque else name) := by
+  induction ids generalizing slots with
+  | nil => ext <;> simp [erase]
+  | cons j ids ih =>
+    change erase (slots.set! j .opaque) ids = _
+    rw [ih]
+    apply Array.ext
+    · simp
+    intro i hi hj
+    simp only [Array.getElem_mapIdx,Array.set!_eq_setIfInBounds]
+    by_cases e : i = j
+    · subst j; simp
+    · have bound : i < slots.size := by simpa using hj
+      simp [bound,e,Ne.symm e]
+
+theorem keep_eq (slots : Slots) (op : Op) (ok : Bool) :
+    keep slots op ok = slots.mapIdx (fun i n => if CallFrame.keeps {} i ok op then n else .opaque) := by
+  simp only [CallFrame.keeps_empty,keep]
+  cases ScalarInputs.clobbers ok op with
+  | none => ext <;> simp
+  | some ids => simp [erase_eq_map]
+
 theorem Matches.footprint (h : Matches env slots values) (size : result.size = values.size)
     (retained : ∀ i, CallFrame.keeps {} i ok op → result[i]? = values[i]?) :
     Matches env (keep slots op ok) result := by
-  refine ⟨by simp [Control.keep,size,h.sizeEq],?_⟩
+  rw [keep_eq]
+  refine ⟨by simp [size,h.sizeEq],?_⟩
   intro i
   by_cases bound : i < slots.size
   · have input : i < values.size := h.sizeEq ▸ bound
     have output : i < result.size := size.symm ▸ input
-    rw [getElem!_pos (Control.keep slots op ok) _ (by simpa [Control.keep] using bound)]
-    simp only [Control.keep,Array.getElem_mapIdx]
+    rw [getElem!_pos _ _ (by simpa using bound)]
+    simp only [Array.getElem_mapIdx]
     split
     · rename_i kept
       have eq : result[i] = values[i] := by simpa [input,output] using retained i kept
       simpa [getElem!_pos result i output, getElem!_pos values i input,getElem!_pos slots i bound,eq] using h.slot i
     · exact .opaque _ _
-  · rw [getElem!_neg _ _ (by simpa [Control.keep] using bound)]
+  · rw [getElem!_neg _ _ (by simpa using bound)]
     exact .opaque _ _
 
 theorem Matches.keep (h : Matches env slots values) (run : Reference.runOp policy values mem op = .ok out) :

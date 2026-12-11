@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lookup.Readback
+import ViveProofs.Parser.Family.Pass.Origin
 
 /-! Connect the producer and the selected graph. For a certified
     procedure, its observed reference result is determined by the
@@ -56,5 +57,17 @@ theorem certified_iff (cert : Certificate files root) :
       ∃ ks, Built cert result.toList ks := (source_iff (header_live cert.source)).trans (built_iff cert)
 
 end Lookup
+
+namespace Pass
+open Codes.Lookup (Certificate)
+
+theorem Document.worker (h : Document path text deps p lines es last codes) (at_ : e ∈ es) (pick : e.cause = .lookup rs)
+    (cert : Certificate files root) (same : Lookup.block path lines e.first = cert.source.doc) :
+    ∃ keys, Lookup.Built cert rs keys := by
+  obtain ⟨exp,_⟩ := h.lookup at_ pick
+  rw [same] at exp
+  exact (Lookup.built_iff cert).mp exp
+
+end Pass
 
 end ViveProofs.Parser.Family

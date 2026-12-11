@@ -18,7 +18,7 @@ variable {lib : Installed text} {e : Runtime.Choices} {h k : Host}
 variable {f : Ref p}
 
 def result (r : Role) (d : Decision) : Head p → Bool
-  | .returned ok slots => decide (ok = d.ok ∧ slots.toList.take (outputs r d.ok).size = (outputs r d.ok).toList)
+  | .returned ok slots => decide (ok = d.ok ∧ Prefix (outputs r d.ok) slots)
   | _ => false
 
 def Passed (q : Ref p) (r : Role) (d : Decision) (n : Nat) := (route q r (r.calls d n)).any (result r d)

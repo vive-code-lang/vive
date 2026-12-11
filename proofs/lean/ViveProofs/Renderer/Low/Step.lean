@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Low.Division
-import ViveProofs.Renderer.Workers
+import ViveProofs.Renderer.Workers.Execution
 
 /-! Compare a Reference step on full words to an actual C block on
     projected words. The source-side visit supplies the bounds and the

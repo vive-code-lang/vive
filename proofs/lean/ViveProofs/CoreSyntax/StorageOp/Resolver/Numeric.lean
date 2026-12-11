@@ -15,10 +15,7 @@ theorem Floating.prefix (h : Floating.Meaning s key d args op) : Prefix "fp." ke
   · subst key; decide
   obtain ⟨_,_,_,e⟩ := h
   revert e
-  delta Floating.Expression
-  delta Floating.Expression.match_1
-  dsimp only
-  repeat' (apply Cases.branch <;> intro c <;> try subst key)
+  opcode_cases Floating.Expression on key
   all_goals intro hit
   all_goals first | decide | exact False.elim hit
 

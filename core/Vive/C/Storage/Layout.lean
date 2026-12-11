@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Types
+import Vive.Identifier
 
 /-!
 # Typed C objects on the observed service ABI
@@ -119,7 +120,7 @@ def Types.allows (ts : Types) (root : Ty) (off : Nat) (wanted : Ty) : Bool :=
 def aligned (k a : Nat) := ((k+a-1)/a)*a
 
 def Types.record (ts : Types) (name : String) (members : List (String × Ty)) : Option Layout := do
-  guard (!members.isEmpty && decide (members.map Prod.fst).Nodup)
+  guard (!members.isEmpty && allDistinct (members.map Prod.fst))
   let mut fields := []
   let mut bytes := 0
   let mut a := 1

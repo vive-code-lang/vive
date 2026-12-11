@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Check.Elaboration.Builder
 import Vive.Core.Check.Arguments
 import Vive.Core.Check.ResultSlots
@@ -112,10 +113,10 @@ def materializeArgs (records : List Record) (callee : Proc) (name : String) (typ
     (line : Line) (pc : Nat) (edge : Continuation) (b : Builder) (operands : List Operand) : Result CallArgs := do
   let mut args : CallArgs := {builder := b}
   -- Byte windows of one lender must share a descriptor for separation checks.
-  let roots := Thunk.mk fun _ => callee.args.foldl (init := ({} : Std.HashSet String))
+  let roots := deferredIndex fun _ => callee.args.foldl (init := ({} : Std.HashSet String))
     fun seen arg => arg.roots.foldl (·.insert ·) seen
   let bound := (operands.zip callee.args).zipIdx
-  let last := Thunk.mk fun _ => ResultSlots.latest byteOutput bound
+  let last := deferredIndex fun _ => ResultSlots.latest byteOutput bound
   for ((operand,formal),pos) in bound do
     let current := args.builder
     match operand with

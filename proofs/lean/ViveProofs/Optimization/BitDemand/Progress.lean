@@ -22,7 +22,7 @@ private theorem inputs (h : calls op = false) :
     required t name (.step op y n) = uses (point t name y) (point t name n) op := by
   have no : ∀ name types args, op ≠ .call name types args [] := by
     rintro _ _ _ rfl; cases h
-  simp only [required,point]
+  simp only [required,Points.required,point]
 
 private theorem continued_eq (rel : Outputs (point t q.decl.name y) (point t q.decl.name n) a b)
     (mem : q ∈ p.procs) (stack : Stack p t root q.decl.name ks ls) :

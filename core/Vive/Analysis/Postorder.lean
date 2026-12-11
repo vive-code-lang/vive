@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
+import Std.Data.HashSet.Basic
 
 /-! Depth-first traversal with postorder emission. A frame holds the
     vertex being expanded and the siblings to inspect after emitting it. -/

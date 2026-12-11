@@ -1,5 +1,3 @@
-import Std
-
 /-! Sparse typed storage: a hole owns nothing and an occupied slot owns one
 whole element. This model covers element custody, not the native allocator,
 hash/ring placement policy or correspondence to emitted C. -/

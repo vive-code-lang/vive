@@ -1,5 +1,3 @@
-import Std
-
 namespace Vive.Arena
 
 /-- A slot has exactly `top + 1` possible live generations. -/

@@ -125,12 +125,12 @@ private def valueCall (c : Expression.Source) (site : Surface.Site) (name : Stri
   decode c.types sig.result values
 
 def call (c : Expression.Source) (site : Surface.Site) (args : List Datum) : Action Datum := do
-  let some target := (c.fn.exprs[site.key]?).bind (·.call) | missing "requires a resolved call"
+  let some ⟨ty,_,some target⟩ := c.fn.exprs[site.key]? | missing "requires a resolved call"
   match target, args with
   | .alternative (.result ..) tag, [value] => return .result (tag == 0) value
   | .alternative ty tag, values => makeVariant c site ty tag values
   | .record ty, values => makeRecord c site ty values
-  | .convert ty, [value] =>
+  | .convert, [value] =>
     let v ← word value
     checked site (← readResult (domain c.types ty)) v
     return .atom v

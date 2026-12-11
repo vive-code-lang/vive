@@ -74,30 +74,49 @@ def recordNames (ts : Array Token) (scalarRecords : Bool) (i := 0) (found : Std.
   else found
 termination_by ts.size - i
 
-/-- Look for a type or constructor reference within one ordinary
-    function. An unrelated scalar helper cannot change a library's layout. -/
-def usesRecord (ts : Array Token) (names : Std.HashSet String) (i depth : Nat) : Bool :=
+/-- An outcome tag can also be written as a call. Such a call
+    alone cannot choose the layout of a record with the same name. -/
+def sumTags (ts : Array Token) (i depth := 0) (tags : Std.HashSet String := {"Ok","Err"}) : Std.HashSet String :=
+  if h : i+1 < ts.size then
+    let t := ts[i].text
+    let enter := t == "{" && startsSum ts[i-2]!.text ts[i-1]!.text
+    let next := if depth == 0 then (if enter then 1 else 0) else
+      if t == "(" then depth+1 else if t == ")" || t == "}" then depth-1 else depth
+    let tags := if depth == 1 && validName t then tags.insert t else tags
+    sumTags ts (i+1) next tags
+  else tags
+termination_by ts.size - i
+
+/-- Scan one value declaration. In a sum, only the types inside a
+    case's parentheses refer to records. Case labels are independent. -/
+def usesRecord (ts : Array Token) (names : Std.HashSet String) (tags : Thunk (Std.HashSet String))
+    (payload : Bool) (i depth : Nat) : Bool :=
   if h : i+1 < ts.size then
     let t := ts[i].text
     let before := ts[i-1]!.text
     let after := ts[i+1].text
     let reference := before != "." && after != "." &&
-      (before == ":" || before == "->" || after == "(" ||
+      (if payload then depth > 1 else before == ":" || before == "->" || after == "(" ||
         (before == "[" && ts[i-2]!.text == "Result") || (before == "," && after == "]"))
-    let next := if t == "{" then depth+1 else if t == "}" then depth-1 else depth
-    (reference && names.contains t) ||
-      (!(next == 0 && (t == ";" || t == "}")) && usesRecord ts names (i+1) next)
+    let next := if t == "{" || t == "(" then depth+1
+      else if t == "}" || t == ")" then depth-1 else depth
+    (reference && names.contains t && (payload || after != "(" || !tags.get.contains t)) ||
+      (!(next == 0 && (t == ";" || t == "}")) && usesRecord ts names tags payload (i+1) next)
   else false
 termination_by ts.size - i
 
 def hasValueRecord (ts : Array Token) : Bool :=
   let names := Thunk.mk fun _ => recordNames ts (hasValueTypes ts)
+  let tags := Thunk.mk fun _ => sumTags ts
   hasDeclarationHead ts fun start =>
     let i := headPosition ts start
+    let head := ts[i]!.text
     let after := (ts[i+1]?.map (·.text)).getD ""
-    after == "(" && validName ts[i]!.text && usesRecord ts names.get (i+1) 0
+    (after == "(" && validName head && usesRecord ts names.get tags false (i+1) 0) ||
+      (startsSum head after && usesRecord ts names.get tags true (i+2) 0) ||
+      (head == "record" && !names.get.contains after && usesRecord ts names.get tags false (i+2) 0)
 
-/-- A bare record of integers or Booleans can serve a value function.
+/-- A bare record of integers or Booleans can serve a value declaration.
     Other place syntax still selects the mixed reader. Without a local
     value use, these records keep their physical layout for importers. -/
 def hasPlaceHead (ts : Array Token) (places : Bool) : Bool :=
