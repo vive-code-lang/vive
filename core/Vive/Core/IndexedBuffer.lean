@@ -1,6 +1,14 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IndexedBuffer.Operations
+import Vive.BitMask.PackProof
 
 namespace Vive.Core.IndexedBuffer
+
+theorem occupiedMask_bit (cells : Array (Option α)) (start : Nat) (i : Fin 64) :
+    (occupiedMask cells start).toBitVec.getLsbD i.val = cells[start + i.val]?.join.isSome := by
+  change (BitMask.wordOf cells Option.isSome start).toNat.testBit i.val = _
+  rw [BitMask.wordOf_bit _ _ _ _ i.isLt]
+  cases cells[start+i.val]? <;> rfl
 
 /-- Counting the caller's slot as well as the buffer preserves each complete
     value, including the identities of any move-only fields. -/
