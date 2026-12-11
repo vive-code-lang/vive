@@ -64,8 +64,9 @@ private theorem dispose (vs : List Reference.Value) (m : Memory) (plain : ∀ v 
     rw [List.foldl_cons,plain v (.head _)]
     exact ih (fun x h => plain x (.tail _ h))
 
-theorem Grant.fault (t : Grant w x) (m : Memory) : ParallelReturn.unwind [t.saved] m = m := by
+theorem Grant.fault (t : Grant w x) (m : Memory) : Machine.unwindStack [t.saved] m = m := by
   let e := world n ⟨x,empty⟩
+  rw [Destruction.unwind_in_order]
   apply dispose
   intro v present
   have mem : v ∈ (moveArgs t.frame.slots t.site.args).toList.filterMap id := by

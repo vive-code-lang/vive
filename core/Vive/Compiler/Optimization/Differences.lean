@@ -83,7 +83,7 @@ theorem write (m : Hidden) (new : release v = id) (old : Inert s[i]!) (hit : i �
   m.overwrite (by simp [Inert,forget,new]) old hit
 
 theorem unwind (m : Hidden) (s : Slots) (mem : Memory) :
-    (m.view s).foldr Visibility.dispose mem = s.foldr Visibility.dispose mem := by
+    releaseSlots (m.view s) mem = releaseSlots s mem := by
   apply Visibility.project_unwind
   intro i v _ _
   unfold forget
@@ -144,7 +144,7 @@ theorem Agree.public_ (eq : Agree m s t) (ok : ∀ i ∈ m, count ≤ i) : Visib
   simp only [Hidden.view,Visibility.get yes] at both
   rw [CallInventory.value_eq_join,CallInventory.value_eq_join,both]
 
-theorem Agree.unwind (eq : Agree m s t) : s.foldr Visibility.dispose mem = t.foldr Visibility.dispose mem := by
+theorem Agree.unwind (eq : Agree m s t) : releaseSlots s mem = releaseSlots t mem := by
   rw [←m.unwind s mem,eq,m.unwind]
 
 theorem Agree.move (eq : Agree m s t) (args : List Nat) : Agree m (moveArgs s args) (moveArgs t args) := by

@@ -15,7 +15,7 @@ private theorem cut (quiet : Quiet p name) (family : Within (Interference.Member
   induction fuel generalizing f stack m with
   | zero => contradiction
   | succ n ih =>
-    rw [exec,advance_with_caller] at run
+    rw [exec,Machine.advance_stack] at run
     cases h : advance p policy f stack m <;> simp only [h,Except.map,bind,Except.bind] at run
     · contradiction
     rename_i next

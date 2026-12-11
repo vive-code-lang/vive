@@ -8,7 +8,6 @@ open Vive.Core Reference
 
 open Machine (Frame Continuation Next)
 open Provider.Replay (Request request?)
-open ParallelReturn (withCaller advance_with_caller)
 open ViveProofs.Concurrency.Serial (Known)
 variable {e : Engine σ} {p : Checked} {pol : RunPolicy} {f : Frame}
 
@@ -80,7 +79,7 @@ theorem Transition.unique (a : Transition p pol f ks mem b out r) (h : Transitio
   Engine.step.unique (e := Engine.fixed) a h
 
 theorem Transition.under (step : Transition p pol f ks mem b next r) (saved : Continuation) (tail : List Continuation) :
-    Transition p pol f (ks ++ saved :: tail) mem b (withCaller saved tail next) r :=
+    Transition p pol f (ks ++ saved :: tail) mem b (Machine.stacked (saved :: tail) next) r :=
   Engine.step.under (e := Engine.fixed) step saved tail
 
 namespace Passage

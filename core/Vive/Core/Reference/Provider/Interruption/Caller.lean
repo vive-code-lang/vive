@@ -12,14 +12,13 @@ actual caller resumed with that reply.
 namespace Vive.Core.Reference.Provider
 
 open Machine
-open ParallelReturn (withCaller unwind)
 
 variable {p : Checked} {policy : RunPolicy} {oracle : Oracle σ}
 
 theorem Blocked.under_iff :
     Blocked p policy oracle f (ks ++ saved :: tail) m h ↔ Blocked p policy oracle f ks m h := by
   constructor
-  · intro no _ _ step; exact no (step.under saved tail)
+  · intro no _ _ step; exact no (step.under (saved :: tail))
   · intro no _ _ step
     obtain ⟨_,one,_⟩ := Step.under_iff.mp step
     exact no one
@@ -27,9 +26,9 @@ theorem Blocked.under_iff :
 theorem Interrupts.under (run : Interrupts p policy oracle fuel f ks m h cause n k) (saved : Continuation) (tail : List Continuation) :
     Interrupts p policy oracle fuel f (ks ++ saved :: tail) m h cause (cause.settle (saved :: tail) n) k := by
   induction run with
-  | fault stop => exact .fault (stop.under saved tail)
+  | fault stop => exact .fault (stop.under (saved :: tail))
   | blocked no => exact .blocked (Blocked.under_iff.mpr no)
-  | next first _ ih => exact .next (first.under saved tail) ih
+  | next first _ ih => exact .next (first.under (saved :: tail)) ih
 
 theorem Interrupted.under (run : Interrupted p policy oracle f ks m h cause n k) (tail : List Continuation) :
     Interrupted p policy oracle f (ks ++ tail) m h cause (cause.settle tail n) k := by

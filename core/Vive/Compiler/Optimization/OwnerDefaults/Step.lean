@@ -138,7 +138,7 @@ theorem Aligned.advance (rel : Aligned g f ks f' ks') :
     | same => exact Together.same Matching.same _
     | patch safe => exact patch_advance (p := ⟨_,_,_,_⟩) selected fits safe
   | @parked left rest right f inner exit release =>
-    rw [advance_with_caller,advance_with_caller]
+    rw [Machine.advance_stack,Machine.advance_stack]
     cases Machine.advance g policy f inner m with
     | error _ => exact .error
     | ok x => exact .ok (Matching.parked exit release x)

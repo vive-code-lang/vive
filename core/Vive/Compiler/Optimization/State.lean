@@ -83,14 +83,12 @@ theorem Active.enter (body : Body source p workers params a b) (local_ : a.decl.
   rw [←Link.entrySlots_eq body.layout]
   exact .pair body local_ .entry (body.entry _) saved
 
-def unwind (mem : Memory) (k : Continuation) := k.caller.slots.foldr dispose mem
-
 theorem Saved.unwind_eq (s : Saved source p workers n arity params permitted ks ls) (mem : Memory) :
-    ls.foldl unwind mem = ks.foldl unwind mem := by
+    Machine.unwindStack ls mem = Machine.unwindStack ks mem := by
   induction s generalizing mem with
   | nil => rfl
   | cons _ _ same _ _ _ _ ih =>
-    simp only [List.foldl_cons,unwind,←same.unwind]
+    simp only [Machine.unwindStack,List.foldl_cons,←same.unwind]
     exact ih _
 
 def resume (stack : List Continuation) (ok : Bool) (s : Slots) (mem : Memory) : Next :=

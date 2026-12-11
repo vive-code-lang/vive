@@ -14,7 +14,6 @@ unbounded predicates agree with `Execution` and `Prefix`.
 namespace Vive.Core.Reference.Provider
 
 open Machine
-open ParallelReturn (withCaller unwind)
 
 variable {p : Checked} {policy : RunPolicy} {oracle : Oracle σ}
 
@@ -25,7 +24,7 @@ inductive Incident where
 
 def Incident.settle (cause : Incident) (ks : List Continuation) (m : Memory) :=
   match cause with
-  | .fault _ => unwind ks m
+  | .fault _ => Machine.unwindStack ks m
   | .blocked => m
 
 @[simp] theorem Incident.settle_nil (cause : Incident) (m : Memory) : cause.settle [] m = m := by
@@ -33,7 +32,7 @@ def Incident.settle (cause : Incident) (ks : List Continuation) (m : Memory) :=
 
 @[simp] theorem Incident.settle_append (cause : Incident) (m : Memory) :
     cause.settle (ks ++ rest) m = cause.settle rest (cause.settle ks m) := by
-  cases cause <;> simp [settle,unwind,Destruction.unwindValues]
+  cases cause <;> simp [settle,Machine.unwindStack]
 
 def Blocked (p : Checked) (policy : RunPolicy) (oracle : Oracle σ) (f : Frame)
     (ks : List Continuation) (m : Memory) (h : σ) :=

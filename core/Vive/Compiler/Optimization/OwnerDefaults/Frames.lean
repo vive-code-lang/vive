@@ -18,7 +18,7 @@ inductive Aligned (g : Checked) : Frame → List Continuation → Frame → List
   | here (selected : g.findProc? name = some proc) (fits : Fits g cs ks)
       (diff : Changes g name pc cs s t) : Aligned g ⟨proc,pc,s⟩ ks ⟨proc,pc,t⟩ ks
   | parked (exit : ∀ ok out, Aligned g (left.resume ok out) ks (right.resume ok out) ks)
-      (release : ∀ m, unwind (left :: ks) m = unwind (right :: ks) m) :
+      (release : ∀ m, Machine.unwindStack (left :: ks) m = Machine.unwindStack (right :: ks) m) :
       Aligned g f (inner ++ left :: ks) f (inner ++ right :: ks)
 
   | chain (left : Aligned g f ks a bs) (right : Aligned g a bs t ts) : Aligned g f ks t ts
@@ -60,23 +60,14 @@ theorem Together.flip (ab : Together (Matching g) a b) : Together (Matching g) b
 
 theorem Matching.parked
     (exit : ∀ ok out, Aligned g (left.resume ok out) ks (right.resume ok out) ks)
-    (release : ∀ m, unwind (left :: ks) m = unwind (right :: ks) m) (x : Next) :
-    Matching g (withCaller left ks x) (withCaller right ks x) := by
+    (release : ∀ m, Machine.unwindStack (left :: ks) m = Machine.unwindStack (right :: ks) m) (x : Next) :
+    Matching g (Machine.stacked (left :: ks) x) (Machine.stacked (right :: ks) x) := by
   cases x with
   | next => exact .next (.parked exit release)
   | stop out mem =>
     cases out with
     | returned => exact .next (exit _ _)
-    | fault => simp only [withCaller,release]; exact .stop
-
-private theorem unwind_head (k : Continuation) (ks : List Continuation) (mem : Memory) :
-    unwind (k :: ks) mem = unwind ks (k.caller.slots.foldr Visibility.dispose mem) := by
-  simp only [unwind,Destruction.unwindValues,List.map_cons,List.flatMap_cons,List.foldl_append,List.foldl_reverse,
-    List.foldr_filterMap,id_eq]
-  rw [← Array.foldr_toList]
-  congr 2
-  funext v m
-  cases v <;> rfl
+    | fault => simp only [Machine.stacked,release]; exact .stop
 
 variable {p : Site} {d : Patch} {q : CheckedProc}
 
@@ -94,8 +85,7 @@ theorem parked (selected : g.findProc? p.name = some q) (fits : Fits g p.stack k
         (Visibility.restore visible (fun _ _ => rfl)).symm]
     exact .patch (ok.yesNo b)
   · intro m
-    rw [unwind_head,unwind_head]
-    simp only [Machine.Frame.save]
+    simp only [Machine.unwindStack,List.foldl_cons,Machine.Frame.save]
     rw [show moveArgs (d.slots p.owner s) args = d.slots p.owner (moveArgs s args) from Visibility.move.symm,d.unwind]
 
 inductive CallPath (g : Checked) (p : Site) (d : Patch)

@@ -70,7 +70,7 @@ def Conforms (p : Program) (ctx : Session g σ) (order : Order) :=
   ∀ {a : Location σ} {name ts args ws y z xs parents}, Active p ctx a →
     a.proc.code[a.pc]? = some (.step (.call name ts args ws) y z) →
     prepareCall a.slots args ws = .ok (some (xs,parents)) → name ∈ Typing.Faults.potential g →
-    ∀ m, ParallelReturn.unwind [a.frame.save args parents y z] m =
+    ∀ m, Machine.unwindStack [a.frame.save args parents y z] m =
       release (order.current ⟨a.expose p,.procedure name,xs⟩) m
 
 end Vive.Compiler.Correspondence.Lexical.Owned.Exact.Disposition

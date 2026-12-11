@@ -28,8 +28,8 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
     cases rule with
     | fault =>
       simp only [Machine.advance,l,r,pure,Except.pure]
-      change Steps source p workers n policy (.ok (.stop _ (ks.foldl unwind (s.foldr dispose m))))
-        (.ok (.stop _ (ls.foldl unwind (t.foldr dispose m))))
+      change Steps source p workers n policy (.ok (.stop _ (Machine.unwindStack ks (releaseSlots s m))))
+        (.ok (.stop _ (Machine.unwindStack ls (releaseSlots t m))))
       rw [agree.unwind,saved.unwind_eq]
       exact .ok (.done rfl)
     | ret ok accept =>

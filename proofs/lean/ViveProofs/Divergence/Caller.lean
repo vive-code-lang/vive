@@ -23,7 +23,7 @@ def resume (saved : Machine.Continuation) (ks : List Machine.Continuation) (bit 
     (h : σ) : Configuration σ := ⟨saved.resume bit out,ks,m,h⟩
 
 theorem Continues.under (step : Continues p policy oracle a b) (saved : Machine.Continuation) (ks : List Machine.Continuation) :
-    Continues p policy oracle (a.under saved ks) (b.under saved ks) := Provider.Step.under step saved ks
+    Continues p policy oracle (a.under saved ks) (b.under saved ks) := Provider.Step.under step (saved :: ks)
 
 theorem Diverges.under (div : Diverges p policy oracle s) (saved : Machine.Continuation) (ks : List Machine.Continuation) :
     Diverges p policy oracle (s.under saved ks) := by
@@ -39,10 +39,10 @@ private theorem returned (run : Provider.Execution p policy oracle f stack m h s
   | stop step =>
     cases eq
     refine .cons ?_ .nil
-    exact step.under saved ks
+    exact step.under (saved :: ks)
   | next step _ ih =>
     refine .cons ?_ (ih eq)
-    exact step.under saved ks
+    exact step.under (saved :: ks)
 
 theorem Segment.resumed (run : Provider.Execution p policy oracle f stack m h (.returned bit out) n k)
     (saved : Machine.Continuation) (ks : List Machine.Continuation) :

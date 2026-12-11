@@ -25,7 +25,6 @@ theorem Segment.append (before : Segment r f ks x i g stack y) (after_ : Segment
 namespace Engine
 abbrev Path (e : Engine σ) (p : Checked) (pol : RunPolicy) := Segment (e.step p pol)
 variable {e : Engine σ} {p : Checked} {pol : RunPolicy} {f : Frame}
-open ParallelReturn (withCaller)
 
 def Reaches (e : Engine σ) (p : Checked) (pol : RunPolicy) (f : Frame) (stack : List Continuation) (x : Memory × σ)
     (n : Nat) (target : Frame) (z : Memory × σ) := ∃ tail, e.Path p pol f stack x n target tail z

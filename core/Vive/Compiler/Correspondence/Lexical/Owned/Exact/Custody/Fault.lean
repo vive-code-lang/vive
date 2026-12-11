@@ -31,7 +31,7 @@ def Prescribed (p : Program) (ctx : Session g σ) :=
 def Issued (p : Program) (ctx : Session g σ) (events : List (Event σ)) (origin : Origin σ)
     (msg : String) (receipts : List Inventory) :=
   ∃ ks, Interruption.Unwind p ctx (Location.initial ctx) events origin ks msg ∧
-    receipts.map amounts = ks.map stock ∧ apply receipts = ParallelReturn.unwind ks
+    receipts.map amounts = ks.map stock ∧ apply receipts = Machine.unwindStack ks
 
 theorem Issued.prescribed (proof : Issued p ctx events origin msg receipts) (credit : Funding ctx) :
     Prescribed p ctx events origin msg receipts := by

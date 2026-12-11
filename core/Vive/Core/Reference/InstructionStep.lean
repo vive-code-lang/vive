@@ -100,4 +100,42 @@ theorem InstructionStep.observed (ran : advance p policy f stack m = .ok out) :
         cases done
         exact .op found raw
 
+namespace Machine
+
+/-- Transport one transition through the enclosing callers. A root return
+    resumes the first caller, and a fault releases the entire outer stack. -/
+def stacked (outer : List Continuation) : Next → Next
+  | .next f ks m => .next f (ks ++ outer) m
+  | .stop (.fault why) m => .stop (.fault why) (unwindStack outer m)
+  | .stop (.returned ok s) m =>
+    match outer with
+    | [] => .stop (.returned ok s) m
+    | k::tail => .next (k.resume ok s) tail m
+
+private theorem bind_map (r : Result α) (f g : α → Result Next)
+    (h : ∀ a, f a = (g a).map (stacked outer)) :
+    (r >>= f) = (r >>= g).map (stacked outer) := by
+  cases r with
+  | error _ => rfl
+  | ok a => exact h a
+
+theorem advance_stack (p : Checked) (policy : RunPolicy) (f : Frame) (ks : List Continuation)
+    (m : Memory) (tail : List Continuation) :
+    advance p policy f (ks ++ tail) m = (advance p policy f ks m).map (stacked tail) := by
+  unfold advance
+  split <;> try rfl
+  split <;> try rfl
+  · simp only [unwindStack,List.foldl_append]; rfl
+  · cases ks <;> cases tail <;> rfl
+  · apply bind_map
+    rintro (_|⟨values,parents⟩)
+    · rfl
+    · apply bind_map
+      intro callee
+      split <;> rfl
+  · apply bind_map
+    intro value
+    rfl
+
+end Machine
 end Vive.Core.Reference

@@ -10,30 +10,6 @@ import Vive.Core.Reference.WorkerExecution
 namespace Vive.Core.Reference.Provider
 
 open Machine
-open ParallelReturn (withCaller unwind advance_with_caller)
-
-theorem Step.under (step : Step p policy oracle f stack m host n k) (saved : Continuation) (tail : List Continuation) :
-    Step p policy oracle f (stack ++ saved :: tail) m host (withCaller saved tail n) k := by
-  cases step with
-  | ordinary raw => exact .ordinary (by rw [advance_with_caller,raw]; rfl)
-  | foreign call =>
-    cases call with
-    | dispatch site prepared found native reply => exact .foreign (.dispatch site prepared found native reply)
-
-theorem Step.under_iff :
-    Step p policy oracle f (stack ++ saved :: tail) m host n k ↔
-      ∃ inner, Step p policy oracle f stack m host inner k ∧ withCaller saved tail inner = n := by
-  constructor
-  · intro step
-    cases step with
-    | ordinary raw =>
-      rw [advance_with_caller] at raw
-      cases actually : Machine.advance p policy f stack m <;> simp [actually,Except.map] at raw
-      exact ⟨_,.ordinary actually,raw⟩
-    | foreign call =>
-      cases call with
-      | dispatch site prepared found native reply => exact ⟨_,.foreign (.dispatch site prepared found native reply),rfl⟩
-  · rintro ⟨_,one,rfl⟩; exact one.under saved tail
 
 /-- Resume after an ordinary answer, or release suspended owners after
     an explicit fault. A fault keeps its original diagnostic. -/
@@ -42,15 +18,15 @@ def Continues (p : Checked) (policy : RunPolicy) (oracle : Oracle σ) (saved : C
     (result : Stop) (mem : Memory) (final : σ) : Prop :=
   match answer with
   | .returned ok slots => Execution p policy oracle (saved.resume ok slots) tail m host result mem final
-  | .fault why => result = .fault why ∧ mem = unwind (saved :: tail) m ∧ final = host
+  | .fault why => result = .fault why ∧ mem = Machine.unwindStack (saved :: tail) m ∧ final = host
 
 theorem Execution.under (first : Execution p policy oracle f stack m host answer mid k)
     (rest : Continues p policy oracle saved tail answer mid k result mem final) :
     Execution p policy oracle f (stack ++ saved :: tail) m host result mem final := by
   induction first with
-  | next step _ ih => exact .next (step.under saved tail) (ih rest)
+  | next step _ ih => exact .next (step.under (saved :: tail)) (ih rest)
   | @stop _ _ _ _ answer _ _ step =>
-    have moved := step.under saved tail
+    have moved := step.under (saved :: tail)
     cases answer with
     | returned => exact .next moved rest
     | fault => obtain ⟨rfl,rfl,rfl⟩ := rest; exact .stop moved

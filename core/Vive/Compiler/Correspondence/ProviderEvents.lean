@@ -108,8 +108,8 @@ private theorem resume (run : Provider.Execution p policy oracle f ks m h result
     (before : Prefix p policy oracle root args₀ initial state f (ks++caller::tail_) m h) :
     Prefix p policy oracle root args₀ initial state (caller.resume ok slots) tail_ mem host := by
   induction run with
-  | stop last => cases returned; exact .next before (last.under caller tail_)
-  | next one _ ih => exact ih returned (.next before (one.under caller tail_))
+  | stop last => cases returned; exact .next before (last.under (caller :: tail_))
+  | next one _ ih => exact ih returned (.next before (one.under (caller :: tail_)))
 
 private theorem sent {f : Machine.Frame}
     (site : f.proc.code[f.pc]? = some (.step (.call n ts args ws) y z))

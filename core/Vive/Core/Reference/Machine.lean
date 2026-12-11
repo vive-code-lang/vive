@@ -41,8 +41,9 @@ inductive Stop where
   | returned (ok : Bool) (slots : Slots)
   | fault (message : String)
 
-private def releaseFrame (f : Frame) (mem : Memory) :=
-  f.slots.foldr (fun slot m => slot.elim m (fun v => release v m)) mem
+/-- After the current frame, a fault visits saved callers from nearest to oldest. -/
+@[inline] abbrev unwindStack (stack : List Continuation) (mem : Memory) : Memory :=
+  stack.foldl (fun m k => releaseSlots k.caller.slots m) mem
 
 inductive Next where
   | stop (out : Stop) (mem : Memory)
@@ -60,7 +61,7 @@ inductive Next where
   let some instr := f.proc.code[f.pc]? | throw s!"reference: missing instruction at {f.pc}"
   match instr with
   | .fault =>
-    let mem := stack.foldl (fun m k => releaseFrame k.caller m) (releaseFrame f mem)
+    let mem := unwindStack stack (releaseSlots f.slots mem)
     let loc := (f.proc.decl.body[f.pc]?.map (·.location)).getD f.proc.decl.location
     return .stop (.fault s!"{loc}: fault in procedure '{f.proc.decl.sourceName}'") mem
   | .ret ok =>

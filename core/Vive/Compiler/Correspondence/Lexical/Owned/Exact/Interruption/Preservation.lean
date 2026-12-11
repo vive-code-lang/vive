@@ -71,7 +71,8 @@ private theorem dispose (vs : List Value) (each : ∀ v ∈ vs, ∀ m, Reference
 
 private theorem same {a : Location σ} (inert : InertContexts p g ctx.notes) (live : Active p ctx a)
     (fetch : a.proc.code[a.pc]? = some (.step (.call name ts args ws) y z)) (potential : name ∈ Typing.Faults.potential g)
-    (m : Memory) : ParallelReturn.unwind [a.frame.save args parents y z] m = m := by
+    (m : Memory) : Machine.unwindStack [a.frame.save args parents y z] m = m := by
+  rw [Destruction.unwind_in_order]
   apply dispose
   intro v hit
   apply savedValue inert live fetch potential
