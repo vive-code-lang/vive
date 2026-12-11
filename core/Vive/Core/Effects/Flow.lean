@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallSlots
 import Vive.Core.Effects.Identity
 import Vive.Core.CallEffects.Restrictions
 import Vive.Core.CallEffects.Sources
@@ -33,6 +34,9 @@ private def unknown (d : Proc) (kept : List Nat) : Flow :=
   let input := d.args.toArray.mapIdx fun i s =>
     if s.sharedReferenceInput || (s.ty.isScalar && kept.contains i) then initial i s else []
   {yes := some (output d input true), no := some (output d input false)}
+
+private def Flow.needsOrder (f : Flow) : Bool :=
+  !f.effects.all (·.wait == .immediate) && !f.effects.any (·.wait == .unknown)
 
 private def Flow.edges (f : Flow) (yes no : Nat) : List Nat :=
   (if f.yes.isSome then [yes] else []) ++ (if f.no.isSome then [no] else [])
@@ -75,62 +79,68 @@ private def provider (ordered : Bool) (q : CheckedProc) (types : List Ty) (callb
   return {yes := some yes,no := some (output d input false),effects := events,waits}
 
 private structure Call where
+  pc : Nat
   target : ProcInstance
   flow : Flow
   slots : List Nat
   preflight : Bool
-  deriving Inhabited
 
 private def Call.arguments (c : Call) (addresses : Addresses) (state : State) : State :=
-  c.slots.toArray.map (getPlace addresses state)
+  CallSlots.gatherFrom (getPlace addresses state) c.slots
 
-private def Call.exits (c : Call) (addresses : Addresses) (state : State) (pc : Nat)
+private def Call.exits (c : Call) (addresses : Addresses) (state : State)
     (success refusal : α) : List (α × State) :=
   let args := c.arguments addresses state
   let apply (values : State) := Id.run do
     let mut r := state
     for i in c.slots, v in values do
-      r := setPlace addresses r i (applyValue args pc v)
+      r := setPlace addresses r i (applyValue args c.pc v)
     return r
   let yes := c.flow.yes.map apply
   let no := c.flow.no.map apply
   let no := if c.preflight then some (no.elim state (merge state)) else no
   (yes.map (success,·)).toList ++ (no.map (refusal,·)).toList
 
+/-- One resolved site per PC, shared by propagation and both projections. -/
+private inductive Dispatch where
+  | plain
+  | call (worker : Call) (yes no : Nat)
+  | join (site : Parallel.Site) (left right : Call)
+  deriving Inhabited
+
 private structure Program where
   q : CheckedProc
   addresses : Addresses
-  calls : Std.HashMap Nat Call
-  joins : Std.HashMap Nat Parallel.Site
+  dispatch : Array Dispatch
 
 private def Program.next (p : Program) (pc : Nat) (state : State) : List (Nat × State) := Id.run do
-  match p.q.code[pc]! with
-  | .ret .. | .fault => return []
-  | .jump i => return [(i,state)]
-  | .step .joinStart .. =>
-    let some site := p.joins[pc]? | unreachable!
+  match p.dispatch[pc]! with
+  | .join site left right =>
     let mut entries := [(site.unstarted,state)]
-    for (x,middle) in (p.calls.get! site.leftPC).exits p.addresses state site.leftPC true false do
-      for (y,result) in (p.calls.get! site.rightYes).exits p.addresses middle site.rightYes true false do
+    for (x,middle) in left.exits p.addresses state true false do
+      for (y,result) in right.exits p.addresses middle true false do
         entries := (site.continuation x y, result) :: entries
     return entries
-  | .step (.call ..) y n =>
-    return (p.calls.get! pc).exits p.addresses state pc y n
-  | .step op y n =>
-    return (y,transfer p.addresses state op) :: (if op.canTakeFailure then [(n,state)] else [])
+  | .call c y n => return c.exits p.addresses state y n
+  | .plain => match p.q.code[pc]! with
+    | .ret .. | .fault => return []
+    | .jump i => return [(i,state)]
+    | .step op y n =>
+      return (y,transfer p.addresses state op) :: (if op.canTakeFailure then [(n,state)] else [])
 
 /-- Meet at every control-flow merge. A path whose origin changes is no
     longer evidence for an allowed effect or for releasing a known lock. -/
 private partial def Program.states (p : Program) : Array (Option State) := Id.run do
   let mut seen := Array.replicate p.q.code.size none
   let mut pending := [(0,entry p.q.decl)]
-  while !pending.isEmpty do
-    let (pc,state) := pending.head!
-    pending := pending.tail!
-    let old := seen[pc]!
-    if old == some state then continue
-    let current := old.elim state (merge · state)
-    if old == some current then continue
+  repeat
+    let (pc,state) :: rest := pending | break
+    pending := rest
+    let mut current := state
+    if let some old := seen[pc]! then
+      if old == state then continue
+      current := merge old state
+      if old == current then continue
     seen := seen.set! pc (some current)
     pending := p.next pc current ++ pending
   return seen
@@ -171,49 +181,59 @@ private def compact (nodes : Array Node) : Array Node := Id.run do
         pc := dst
   return body.map (Node.rename id fun pc => entry[pc]!)
 
-private def Program.sites (p : Program) (pc : Nat) : List Nat :=
-  if let some j := p.joins[pc]? then [j.leftPC,j.rightYes]
-  else if p.calls.contains pc then [pc] else []
+private def Call.events (c : Call) (values : State) :=
+  c.flow.effects.map (Event.actual values c.pc)
 
-private def Call.events (c : Call) (values : State) (site : Nat) :=
-  c.flow.effects.map (Event.actual values site)
+private structure Projection where
+  nodes : Array Node
+  shared : Std.HashMap (ProcInstance × List Event) Nat := {}
 
 /-- Repeated calls that observe the same handles share one protocol.
     A fresh identity retains the site, so separate opens never coalesce. -/
+private def Projection.enter (out : Projection) (c : Call) (args : State) : Nat × Projection :=
+  let key := (c.target, (c.events args).filter (·.wait != .immediate))
+  let start := out.nodes.size
+  let (known,shared) := out.shared.getThenInsertIfNew? key start
+  match known with
+  | some i => (i,⟨out.nodes,shared⟩)
+  | none => (start,⟨out.nodes ++ c.flow.program args c.pc start,shared⟩)
+
 private def Program.project (p : Program) (states : Array (Option State)) : Array Node := Id.run do
   let code := p.q.code
-  let mut nodes := Array.replicate code.size (Node.next [])
-  let mut shared : Std.HashMap (ProcInstance × List Event) Nat := {}
+  let mut out : Projection := {nodes := Array.replicate code.size (.next [])}
   for h : pc in [:code.size] do
     let some values := states[pc]! | continue
-    let s := p.joins[pc]?
-    let mut entries := #[]
-    for i in p.sites pc do
-      let c := p.calls.get! i
-      if s.isNone && c.flow.waits.isEmpty then continue
-      let args := c.arguments p.addresses values
-      let key := (c.target, (c.events args i).filter (·.wait != .immediate))
-      if let some index := shared[key]? then
-        entries := entries.push index
-      else
-        entries := entries.push nodes.size
-        shared := shared.insert key nodes.size
-        nodes := nodes ++ c.flow.program args i nodes.size
-    if let some j := s then
-      nodes := nodes.set! pc (.join entries[0]! entries[1]! [j.both,j.leftOnly,j.rightOnly,j.neither,j.unstarted])
-    else match code[pc] with
-    | .step (.call ..) y n =>
-      let c := p.calls.get! pc
-      if let some i := entries[0]? then
-        let node := Node.call i y n
-        if c.preflight then nodes := (nodes.set! pc (.next [n,nodes.size])).push node
-        else nodes := nodes.set! pc node
-      else
+    let enter (s : Projection) (c : Call) := s.enter c (c.arguments p.addresses values)
+    let put (s : Projection) (n : Node) := {s with nodes := s.nodes.set! pc n}
+    match p.dispatch[pc]! with
+    | .join j left right =>
+      let (l,first) := enter out left
+      let (r,both) := enter first right
+      out := put both (.join l r [j.both,j.leftOnly,j.rightOnly,j.neither,j.unstarted])
+    | .call c y n =>
+      if c.flow.waits.isEmpty then
         let edges := c.flow.edges y n ++ if c.preflight then [n] else []
-        nodes := nodes.set! pc (.next edges.eraseDups)
-    | .ret ok => nodes := nodes.set! pc (.ret ok)
-    | ins => nodes := nodes.set! pc (.next ins.successors.eraseDups)
-  return compact nodes
+        out := put out (.next edges.eraseDups)
+      else
+        let (i,s) := enter out c
+        let call := Node.call i y n
+        if c.preflight then
+          out := {s with nodes := (s.nodes.set! pc (.next [n,s.nodes.size])).push call}
+        else out := put s call
+    | .plain => match code[pc] with
+      | .ret ok => out := put out (.ret ok)
+      | ins => out := put out (.next ins.successors.eraseDups)
+  return compact out.nodes
+
+private def Program.events (p : Program) (pc : Nat) (values : State) : List Event :=
+  let worker (c : Call) := if c.flow.effects.isEmpty then [] else c.events (c.arguments p.addresses values)
+  match p.dispatch[pc]! with
+  | .call c .. => worker c
+  -- Summarization prepends events, so visit the right worker first.
+  | .join _ left right => worker right ++ worker left
+  | .plain => match p.q.code[pc]!.nonblockingEffect? with
+    | some (label,i) => [Event.mk label (atPath (getPlace p.addresses values i) []) .immediate .unknown ""]
+    | none => []
 
 private def Program.summarize (p : Program) (ordered : Bool) : Flow := Id.run do
   let states := p.states
@@ -226,19 +246,12 @@ private def Program.summarize (p : Program) (ordered : Bool) : Flow := Id.run do
       let after := output p.q.decl values ok
       flow := if ok then {flow with yes := addExit flow.yes after}
         else {flow with no := addExit flow.no after}
-    let mut events := []
-    if let some (label,i) := code[pc].nonblockingEffect? then
-      events := [Event.mk label (atPath (getPlace p.addresses values i) []) .immediate .unknown ""]
-    for i in p.sites pc do
-      let c := p.calls.get! i
-      unless c.flow.effects.isEmpty do
-        events := c.events (c.arguments p.addresses values) i ++ events
-    for e in events do
+    for e in p.events pc values do
       unless observed.contains e do
         observed := observed.insert e
         flow := {flow with effects := e :: flow.effects}
-  if !ordered || flow.effects.all (·.wait == .immediate) || flow.effects.any (·.wait == .unknown) then return flow
-  return {flow with waits := p.project states}
+  if ordered && flow.needsOrder then return {flow with waits := p.project states}
+  return flow
 
 structure Context where
   program : Checked
@@ -269,8 +282,7 @@ private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInst
   let build := do
     if let some (.linked w) := d.nativeLeaf then
       if let some f := w.resourceFlow then
-        if ordered && f.waits.isEmpty && !f.effects.all (·.wait == .immediate) &&
-            !f.effects.any (·.wait == .unknown) then
+        if ordered && f.waits.isEmpty && f.needsOrder then
           throw s!"opaque worker '{d.sourceName}' lacks its ordered interactions"
         return f
       if w.isolated then return unknown d w.readOnly
@@ -282,18 +294,25 @@ private partial def analyze (ordered : Bool) (ctx : Context) (request : ProcInst
         return (flow,ctx.procs[name]!.decl.args.length)
       return ← liftM (provider ordered q inst.types callback)
     if d.capabilities.used then throw s!"unknown protocol effects of '{d.sourceName}'"
-    let mut calls := {}
-    let mut joins := {}
-    for (ins,pc) in ← liftM q.reachable do
-      match ins with
+    let live := (← liftM q.bodyFlow).live
+    let mut sites := Array.replicate q.code.size Dispatch.plain
+    let mut joins := []
+    for h : pc in [:live.size] do
+      unless live[pc] do continue
+      match q.code[pc]! with
       | .step .choice .. | .step (.protocol _) .. => throw s!"unknown protocol effects of '{d.sourceName}'"
-      | .step (.call name types args windows) .. =>
+      | .step (.call name types args windows) y n =>
         let target := ProcInstance.ofCall name types bindings
         let next ← analyze ordered ctx target
-        calls := calls.insert pc (Call.mk target next args !windows.isEmpty)
-      | .step .joinStart .. => joins := joins.insert pc (← liftM (Parallel.site q pc))
+        sites := sites.set! pc (.call ⟨pc,target,next,args,!windows.isEmpty⟩ y n)
+      | .step .joinStart .. => joins := (← liftM (Parallel.site q pc)) :: joins
       | _ => pure ()
-    return Program.summarize ⟨q,Slot.addresses d.slots.toArray,calls,joins⟩ ordered
+    -- Resolve callees in source order before linking the checked worker pairs.
+    for j in joins do
+      let .call left .. := sites[j.leftPC]! | unreachable!
+      let .call right .. := sites[j.rightYes]! | unreachable!
+      sites := sites.set! j.gate (.join j left right)
+    return Program.summarize ⟨q,Slot.addresses d.slots.toArray,sites⟩ ordered
   try
     let f ← build
     modify fun memo => memo.insert inst (.inferred f)
