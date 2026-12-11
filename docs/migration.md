@@ -49,7 +49,9 @@ select the imported type of the same name.
 
 For `fn count(n) -> word = n` under `places: word`, `success[0].name`
 changes from `"word"` to `""`. Use `-> word:word` to preserve that
-name for forwarding. To force a type when `T` also names a place, write `-> :T`.
+name for forwarding. Use the old result’s **actual type**. Under
+`places: u16`, write `-> word:u16`. To force a type when `T` also
+names a place, write `-> :T`.
 
 With the old [bit writer](../core/std/bit_packer.vive)
 header, the checker reports an unnamed `bytes` result at `return next` and
@@ -114,7 +116,7 @@ integer widths, `view src:bytes`, `edit dst:bytes` and `view data:words`.
 `word` and `u64` have equal bounds but are distinct types.
 
 Keep existing public domains. Even `domain Word = word;` declares a
-distinct type. A declared type shadows its exact spelling. With
+distinct type. A domain shadows its exact spelling. With
 `domain Word = 0..7;`, `Word(n)` checks 0–7 while `word(n)` uses the
 full unsigned range. A local helper named `u8` takes precedence over
 the built-in conversion.
@@ -684,6 +686,10 @@ Use `fma(a, b, c)` when you want the product and sum rounded once.
 Keep `a * b + c` when separate roundings matter. In a floating context
 `static(7 / 2)` gives 3.5. In `f32(7 / 2)` the integer division gives 3
 before the conversion.
+
+In a logical procedure with `x:u8` and `k:word`, `x >>% k` uses
+`k` modulo 8. Keep `x >>% u8(k)?` if counts above 255 should refuse.
+For `k = 256`, the shorter form returns `x`.
 
 Keep digits together in an array count. Write `u8[12]` for twelve
 bytes or `u8[1+2]` for three. In a value expression, `[1 2]` constructs
