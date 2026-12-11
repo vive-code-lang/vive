@@ -449,19 +449,24 @@ it. Use `move row` to transfer an existing local.
 
 ### Return one value
 
-Write the result type after a parenthesized input list.
+Write `-> word` or `-> Point` to return one unnamed value.
 
 ```vive
 struct Point x y:word
-fn point(x y:word): Point = .(..)
+fn point x y:word -> Point = .(..)
 fn origin(): Point = point(0, 0)?
 ```
 
-With bare inputs, write `fn point x y:word -> :Point = .(..)`.
-Both forms leave the result unnamed. `-> Point` names a place called
-`Point`. Use `=>` for a result of the module’s default place type. A framed call supplies the destination
-by position after the inputs. Keep the name when callers use it to
-forward a result.
+A single builtin type, capitalized name or compound type such as
+`&Point@src` works after `->`. A declared place wins if it has the
+same name. Use `-> :T` to force a type, including a lowercase alias.
+With parenthesized inputs, `): T` also works. Use `=>` for the default
+place type. A framed call supplies an unnamed destination by position.
+
+Use `-> count:word` to name a result that callers can forward. Under
+`places: word`, `-> count` is enough. If an older procedure used
+`-> bytes` to name a word count, write `-> bytes:word` to keep its
+name and type.
 
 `vive signature` leaves the result unnamed. In its call examples
 it chooses a fresh destination, even when an input is named `result`.
@@ -488,7 +493,7 @@ private fn quarter x =>
   y = half(x)?
   half(y)?
 
-private fn first samples:view<u32> -> :u32
+private fn first samples:view<u32> -> u32
   samples[0]
 
 fn half_first samples:view<u32> =>
