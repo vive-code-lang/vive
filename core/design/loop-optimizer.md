@@ -31,17 +31,19 @@ If an expected schedule is missing, find the first stage that lacks the fact you
 | Question | Where to look |
 | --- | --- |
 | Did Core recognize the loop? | [Discovery](../Vive/Core/Optimize/Loops/Info.lean) builds a forest using dominance and checked edges. Inspect the header, latches, children, entry and exit arguments, and `irreducible`. Refusal and call preflight can introduce additional exits. |
-| What can vary between iterations? | [Recurrences](../Vive/Core/Optimize/Loops/Facts.lean) identify the initial value, stride and trip test. [Entry spans](../Vive/Core/Optimize/Loops/EntrySpan.lean) combine guards on original paths with extent and difference facts. [Call summaries](../Vive/Core/Optimize/Loops/AccessSummary.lean) project a callee's accesses into the caller. |
+| What can vary between iterations? | [Recurrence analysis](../Vive/Core/Optimize/Loops/Facts.lean) records the initial value, stride and trip test in the [region summary](../Vive/Core/Optimize/Loops/Summary.lean). [Entry spans](../Vive/Core/Optimize/Loops/EntrySpan.lean) combine guards on original paths with extent and difference facts. [Call summaries](../Vive/Core/Optimize/Loops/AccessSummary.lean) project a callee's accesses into the caller. |
 | Was there a candidate? | [Planning](../Vive/Core/Optimize/Loops/Plan.lean) constructs [typed recipes](../Vive/Core/Optimize/Loops/Implementation.lean) for the checked worker. Match `entry` and `members` to the original instruction positions. Read the specific `recipe` and `guards`. |
 | Why did another candidate win? | [Selection](../Vive/Core/Optimize/Loops/Select.lean) compares nonoverlapping regions. An outer loop competes with the combined score of disjoint inner loops. `unavailable` means the worker cannot use the offer, `cost` means its score fails the goal, `budget` means its own growth exceeds the budget, and `overlap` labels an eligible offer left out of the final selection. The [cost model](../Vive/Core/Optimize/Loops/Offers.lean) estimates setup, savings and growth. |
-| What does the caller execute? | [Worker planning](../Vive/Core/Optimize/Workers.lean) supplies the same recipe to inspection and C emission. Rust bindings call these workers. Check the continuation for a failed entry guard, a partial group or a refused operation. The [checked interpreter](../README.md) executes the admitted graph for comparison. |
+| What does the caller execute? | [Worker planning](../Vive/Core/Optimize/Workers.lean) passes the same [selected frames](../Vive/Core/Optimize/Workers/Frame.lean) to inspection and C emission. Rust bindings call these workers. Check the continuation for a failed entry guard, a partial group or a refused operation. The [checked interpreter](../README.md) executes the admitted graph for comparison. |
 | When do lane writes become visible? | Follow [batch selection](../Vive/Core/Native/LaneSchedule.lean) into the [group driver](../Vive/Core/Native/LoopLanes/Group.lean). For a staged group, [output emission](../Vive/Core/Native/LoopLanes/Output.lean) fills a temporary per lap. The driver publishes those fields and register results only after validation. |
 
 For a lane candidate, [traversal](../Vive/Core/Optimize/Loops/Lanes/Traversal.lean)
 follows one iteration from the checked header and records its
 [terms, tests and stores](../Vive/Core/Optimize/Loops/Lanes/Terms.lean).
 The [planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) decides which
-updates can run as a group. [Separation analysis](../Vive/Core/Optimize/Loops/Lanes/Separation.lean)
+updates can run as a group. When a helper branches on an invariant
+input, [helper selection](../Vive/Core/Optimize/Loops/Lanes.lean) can
+offer a plan for each tested literal. [Separation analysis](../Vive/Core/Optimize/Loops/Lanes/Separation.lean)
 determines when overlapping byte streams need a runtime check.
 
 Folding a constant branch can expose a scalar initialized on every
@@ -234,11 +236,14 @@ It also stops when subtraction leaves a negative constant and no loop
 hints can alter it. This avoids walking back through the same earlier
 reads for each field.
 
-A successful search keeps the tightest bound shared by all the
-incoming edges. Later demands on the same linear expression reuse
-that bound. The search also remembers failed questions. In a cyclic
-procedure, new proofs clear the failed root questions because a search
-around a loop can depend on a provisional assumption.
+Suppose two paths check for at least 8 and 16 bytes before they
+join. A one-byte read at offset zero leaves at least seven bytes
+to spare on both paths. The solver proposes the stronger eight-byte
+bound and checks it on every incoming edge. Later reads can reuse
+that fact while the extent stays unchanged. Offset 8 still needs
+a check. In a cyclic procedure, new proofs clear failed root
+questions because a search around a loop can depend on a provisional
+assumption.
 
 [The exclusion proof](../../proofs/lean/ViveProofs/Optimization/Elision.lean)
 shows that neither shortcut rules out a bound the verifier could justify
@@ -254,14 +259,16 @@ justifies subtracting a rule from a required inequality.
 [Inspect the proof](../tools/optimizer.md#explain-a-missing-bounds-check)
 or [measure compilation](../bench/optimizer/README.md).
 
-Successive loops may ask the same question about an earlier input.
-Consider the prefix ending at instruction `i`. If every predecessor
-of every instruction in that prefix is strictly before `i`, a
-backward search at `i` cannot return to `i` or reach a later site.
-At such a boundary the planner can remember a failed search for a word,
-an extent and a relation between the two. It keeps at most one exact
-question of each kind and forgets the answers when earlier facts
-change. Only the validator can authorize removing a check.
+Successive fields can require increasingly strong bounds on the same
+cursor. The search records the largest instruction number it visits,
+including failed alternatives. When it cannot prove a bound at site
+`i`, it can reuse that miss if all the predecessors it visited were
+strictly before `i` and that prefix had no provisional facts. The
+planner keeps at most one failed demand per site for an index, one
+for an extent and one for a relation between the two. A later
+demand with the same terms and a smaller constant requires a stronger
+bound, so the planner can decline it too. New evidence takes priority,
+and changes to an earlier prefix invalidate the saved misses.
 
 The [loop entry analysis](../Vive/Core/Optimize/Loops/EntrySpan.lean)
 first walks backward from each unresolved loop entry. It groups questions
@@ -553,6 +560,11 @@ negated inputs. When ordinal zero takes the first input directly, the
 seed for that sum is twice the first input. Other starting ordinals
 retain the incoming carry.
 
+[The modular carry proof](../Vive/Core/Optimize/Loops/Lanes/PrefixProof.lean)
+uses the width of the decoded integer cell. It covers every integer layout.
+[The planner](../Vive/Core/Optimize/Loops/Lanes/Scan.lean) looks for this
+schedule on contiguous `u8`, `u16le`, `u32le` and `u64le` streams.
+
 A common XOR bias on the operands of a comparison orders the keys.
 For example, flipping the sign bit puts signed integers in unsigned
 order. The minimum or maximum scan compares these biased keys, then
@@ -678,6 +690,18 @@ visit to that same instruction. A successful call can therefore assign
 both sides afresh. For a fitted loop that splits a wide word into
 narrower fields, the planner can use this evidence to scatter the
 fields into separate rows without testing each pair before the loop.
+
+[Affine planning](../Vive/Core/Optimize/Loops/Affine/Projection.lean)
+starts from the SSA bindings at the loop header. It uses the same
+[invariant values](../Vive/Core/Optimize/Loops/Summary.lean) as recurrence
+analysis. A mode or a sibling loop can reuse the set of scalar slots
+written by a loop. For a selected path, the planner also tracks which
+scalars are read before their first write. An instruction that reads
+and replaces the same slot still needs its incoming value.
+
+The planner shares the backing table across pairs of views and
+consecutive candidates that request the same slots in the same order.
+Each candidate checks separation at its own entry.
 
 For a dynamic split, the best scalar alternative may already express
 each unresolved access as a complete cell at the loop counter. The
@@ -853,7 +877,7 @@ may still accept key 33 and refuse key 34. Its original body determines
 what happens on a miss. The planner extends the bounds it already has
 when another table call adds terms. The [bounds proofs](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean)
 show that resuming from an unchanged prefix gives the same bounds, and
-that a bounded lookup returns the supplied row. The [package tests](../tests/integration/packages/check.py)
+that a bounded lookup returns the supplied row. The [package tests](../tests/integration/packages/native_tables.py)
 exercise a table edit and the writes before a refusal.
 
 If a helper adds two samples, the map can call it with the same
@@ -1185,6 +1209,14 @@ The [loop policy](../Vive/Core/Optimize/Loops/Policy.lean) lists the offer kinds
 | `version`, `strip`, `affine` | [Clone under stronger bounds](../Vive/Core/Optimize/Versions/Plan.lean), fit an inclusive strided read, or reorder a nest after checking its dependencies. |
 | `counterCycle`, `countShifts`, `linearFold`, `record` | Summarize a counter exit, shift count, linear byte transition, or words observable on record validation and refusal. |
 
+The [finite FMA planner](../Vive/Core/Optimize/FiniteFma.lean)
+decodes each shared eight-lane helper once. The first matching call
+sets the caller's two input views and loop bound. Only calls with
+those same inputs and bound can use the specialization, and only if
+the corresponding worker keeps its finite variant. The
+[protected-buffer comparison](../bench/optimizer/finite-fma/README.md)
+exercises the optimized and fallback paths.
+
 For a packed-byte map, the [identity arm](../Vive/Core/Optimize/Loops/Elements/Plan.lean)
 bypasses the mapper when the input and output have equal widths and the
 mapper preserves the sample. An arm can require a zero context or disjoint
@@ -1304,6 +1336,20 @@ a refusal. [`clip_whole`](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean)
 proves that the capacity tests cover the requested group. The planner
 checks read/write separation independently.
 
+The [instruction counts](../Vive/Core/Optimize/Loops/Work.lean) used
+for code growth charge at least one unit per site for both loops and
+specialized calls. The estimate of execution work omits moves and
+jumps. Each site contributes to its innermost loop, then each child
+loop adds its total to its parent. Offers for one worker share this table
+from the first query onward.
+
+The [selector](../Vive/Core/Optimize/Loops/Select.lean) prices each
+offer once per worker variant. Size and speed use the same growth
+budget and [quotes](../Vive/Core/Optimize/Loops/Cost.lean) to choose
+disjoint regions. The renderer reads the quoted minimum trip count
+for the [selected offer](../Vive/Core/Optimize/Loops/Selection.lean)
+or its fallback. A known trip count needs no guard.
+
 The [cost model](../Vive/Core/Optimize/Loops/Pricing.lean) counts
 the work of a partial group according to the schedule. A direct map
 can save a bounds check per remaining element. A short bulk copy can
@@ -1324,7 +1370,9 @@ second equation for the index **at the multiplication**. For a checked
 sum, it checks both the sum and the tested addend **at the comparison**.
 The [approved plan](../Vive/Core/Optimize/Loops/Ordered/Plan.lean) carries
 these [recurrences](../Vive/Core/Optimize/Elision/Stream/Certificate.lean)
-and the entry facts that justify each merged window.
+and the entry facts that justify each merged window. The planner
+checks the margins for all fields in one search. If it cannot prove
+one of them, it tests each field’s own endpoints instead.
 The renderer reads the [scratch and transfer plan](../Vive/Core/Optimize/Loops/Ordered/Body.lean)
 and [arithmetic and field guards](../Vive/Core/Optimize/Loops/Ordered/Guards.lean)
 without importing the searches that select them.

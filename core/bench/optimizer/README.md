@@ -83,6 +83,18 @@ the number of loops tests whether later accesses repeat the earlier
 searches for bounds, joins and effects. Compare CPU growth and peak
 memory for the full C export. The case is opt-in.
 
+To vary the number of fields in a single loop, run
+
+```sh
+python3 bench/optimizer/scaling/run.py --cases ordered-fields --sizes 16 64 256
+```
+
+Each lap writes successive bytes and advances a cursor by the record
+width. A successful store cannot prove that the next byte exists.
+The planner can check one window for the entire run while retaining
+the scalar path for short views. The timing covers the full C export,
+including the failed scalar searches and the window proof.
+
 For a mix of required and redundant checks on two independent views, run
 
 ```sh

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Indexed
 import Vive.Core.ByteInputs
-import Vive.Core.ScalarInputs.Plan
+import Vive.Core.ScalarInputs.Rules
 import Vive.Core.Optimize.CallIndex
 
 namespace Vive.Core.InputPlan

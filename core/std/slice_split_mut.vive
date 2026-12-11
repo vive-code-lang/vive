@@ -1,18 +1,16 @@
 import slice_chunks_mut.vive
 
-method split_mut_separator<P,T> in policy:P item:ref<T> yes?:word ok = yes err =
+method split_mut_separator<P,T>(policy:P item:ref<T> yes?:word) ok = yes err =
 
 private record MutableSplitEnds
 private record MutableSplitLimit
-private record MutableSplitBounds first:word end:word left:word reverse:word inclusive:word capped:word
+private record MutableSplitBounds first end left reverse inclusive capped:word
 resource SliceSplitMut<P,T,D> data:buffer<T> policy:P bounds:MutableSplitBounds
 
 places: word
 
-places policy:P
-places iter:SliceSplitMut<P,T,D>
-places visitor:V
-places data:buffer<T>
+places policy:P iter:SliceSplitMut<P,T,D>
+places visitor:V data:buffer<T>
 
 private fn split_mut_open<P,T,D> take data take policy, limit reverse inclusive capped -> iter ! data policy
   let bounds:MutableSplitBounds

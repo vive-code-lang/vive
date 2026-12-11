@@ -11,7 +11,7 @@ namespace ViveProofs.Packages.Instances
 open Vive.Core
 
 /-- The two keys in Surface's provider index only prune impossible matches.
-    Bare variables leave the whole list eligible. -/
+    A bare type parameter remains eligible for every receiver. -/
 theorem receiver_index (pattern receiver : Ty) (bindings : List (String × Ty))
     (ok : pattern.receiverBindings? receiver = some bindings) :
     (TypeGrowth.isGround pattern → pattern = receiver) ∧

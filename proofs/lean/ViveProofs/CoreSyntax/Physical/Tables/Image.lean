@@ -16,7 +16,7 @@ def Encoded (w : WordWidth) (ln : Line) (ns : List UInt64) :=
   Offsets.Values w ln ns ∧ ns.length ≤ maxCount
 
 def Image (d : Declaration) (w : WordWidth) (rows : List (List UInt64)) :=
-  ∃ n, d.words = ["table",n,spelling w] ∧ Each (Encoded w) d.body.toList rows
+  ∃ n s, d.words = ["table",n,s] ∧ Spells s w ∧ Each (Encoded w) d.body.toList rows
 
 private def entry (name : String) (w : WordWidth) (ln : Line) : Result (List UInt64) := do
   let ws ← WordTable.decodeRow name w {location := ln.location,content := ln.content}
@@ -40,11 +40,11 @@ theorem parse_iff : Vive.Compiler.Correspondence.Iteration.Row.parse d = .ok (w,
       obtain ⟨wd,width,more⟩ := bind_iff.mp h
       obtain ⟨groups,read,last⟩ := bind_iff.mp more
       cases last
-      exact ⟨_,(width_iff.mp width) ▸ eq,entries.mp read⟩
+      exact ⟨_,_,eq,width_iff.mp width,entries.mp read⟩
     · cases h
-  · rintro ⟨n,e,decoded⟩
+  · rintro ⟨n,s,e,label,decoded⟩
     rw [e]
-    exact bind_iff.mpr ⟨w,width_iff.mpr rfl,bind_iff.mpr ⟨xs,entries.mpr decoded,rfl⟩⟩
+    exact bind_iff.mpr ⟨w,width_iff.mpr label,bind_iff.mpr ⟨xs,entries.mpr decoded,rfl⟩⟩
 
 theorem image_iff : image d = .ok t ↔ ∃ rows, Image d t.width rows ∧ t.words = rows.flatten.toArray := by
   unfold image

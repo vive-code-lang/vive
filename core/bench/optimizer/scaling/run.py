@@ -95,6 +95,24 @@ def loop_maps(n, work):
     return ["export", source, "sweep", "vive_sweep"]
 
 
+def ordered_fields(n, work):
+    """Write N successive fields per lap through one advancing cursor."""
+    stores = "".join(f"  add pos cursor {i}\n  bytes.store dst pos {i % 256} ?\n" for i in range(n))
+    source = work / "fields.vive"
+    source.write_text(f"""proc store_fields in dst:mutbytes count:word ok = err =
+  locals i:word cursor:word pos:word
+  set i 0
+  set cursor 0
+head: lt i count else done
+{stores}  add cursor cursor {n}
+  add i i 1
+  jump head
+done: return ok
+end
+""")
+    return ["export", source, "store_fields", "vive_store_fields"]
+
+
 def borrowed_rows(n, work):
     """Keep N byte views live while a generic worker selects one palette entry."""
     source = work / "image.vive"
@@ -112,11 +130,16 @@ fn lookup image:&Image keys:u32[{n}] width x y:word colors:slice<u32> -> color:u
     return ["export", source, "lookup", "vive_pixel"]
 
 
+OPTIONAL = {
+    "loop-maps": loop_maps,
+    "ordered-fields": ordered_fields,
+    "borrowed-rows": borrowed_rows,
+}
+
+
 def generate(kind, n, work):
-    if kind == "borrowed-rows":
-        return borrowed_rows(n, work)
-    if kind == "loop-maps":
-        return loop_maps(n, work)
+    if kind in OPTIONAL:
+        return OPTIONAL[kind](n, work)
     if kind == "update-fields":
         return update_fields(n, work)
     if kind in INDEPENDENT:
@@ -168,7 +191,7 @@ def measure(cmd, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compiler", action="append", type=Path, help="nativeC binary; repeat to compare")
-    parser.add_argument("--cases", nargs="+", choices=[*GENERATED, "loop-maps", "borrowed-rows", *ORDINARY], default=[*GENERATED, *ORDINARY])
+    parser.add_argument("--cases", nargs="+", choices=[*GENERATED, *OPTIONAL, *ORDINARY], default=[*GENERATED, *ORDINARY])
     parser.add_argument("--sizes", nargs="+", type=int)
     parser.add_argument("--samples", type=int, default=3)
     parser.add_argument("--cpu", type=int, help="pin all compiler runs to this logical CPU")

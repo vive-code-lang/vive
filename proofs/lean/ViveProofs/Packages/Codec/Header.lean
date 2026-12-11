@@ -8,6 +8,8 @@ namespace ViveProofs.Packages.Codec
 open Lean (fromJson? toJson Json)
 open Vive.Source
 
+variant_codec SlotMode
+payload_codec SlotMode
 record_codec Formal
 variant_codec Field
 record_codec Exit

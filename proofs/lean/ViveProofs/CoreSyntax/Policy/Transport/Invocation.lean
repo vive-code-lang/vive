@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.CallTyping.Arguments
 import ViveProofs.CoreSyntax.Policy.Transport.Record
 import ViveProofs.CoreSyntax.Policy.Transport.Arguments.Index
 import ViveProofs.Diagnostics.SourceRows.Origin
+import Vive.Core.Result.Lists
 
 /-! The resolver binds one actual for each selected input. It emits
     the invocation after the preparation rows for those actuals, at
@@ -18,16 +20,6 @@ theorem literal {b : Builder} (run : b.literal d site token = .ok pair) : stream
     | obtain ⟨_,_,run⟩ := Result.bind_ok run
     | split at run
     | contradiction
-
-private theorem count {f : α → Result β} {xs : List α} (ok : xs.mapM f = .ok ys) : ys.length = xs.length := by
-  induction xs generalizing ys with
-  | nil => cases Except.ok.inj ok; rfl
-  | cons x xs ih =>
-    rw [List.mapM_cons] at ok
-    obtain ⟨_,_,rest⟩ := Result.bind_ok ok
-    obtain ⟨_,tail,done⟩ := Result.bind_ok rest
-    cases Except.ok.inj done
-    simp [ih tail]
 
 theorem Extends.line (b : Builder) (line) : Extends (stream b) (stream (b.addLine line)) :=
   ((stream b).appending b.before).trans (((stream b).append b.before).pushing line)
@@ -87,11 +79,11 @@ theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata o
         obtain ⟨⟨places,n⟩,hit,read⟩ := Result.bind_ok read
         cases Except.ok.inj read
         simp only [Std.HashSet.contains_ofList] at hit
-        exact ⟨_,some (Arguments.restored t n),rfl,literal used,rfl,.place prior used hit⟩)
+        exact ⟨_,some (n ++ (splitActual token).2),rfl,literal used,rfl,.place prior used hit⟩)
   have width : names.size = inputs.length := by simpa [arity] using Arguments.width staged
   obtain ⟨operands,read,rest⟩ := Result.bind_ok rest
   simp only [Frames.scope_eq] at read
-  have os : operands.length = inputs.length := by simpa [width] using count read
+  have os : operands.length = inputs.length := by simpa [width] using Result.mapM_length read
   obtain ⟨inferred,types,rest⟩ := Result.bind_ok rest
   rw [callTypes_direct] at types
   obtain ⟨⟨actuals,middle,loans,drops,targets⟩,places,rest⟩ := Result.bind_ok rest

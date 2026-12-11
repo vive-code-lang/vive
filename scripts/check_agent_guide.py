@@ -5,13 +5,12 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "docs/agent-guide.md"
-CORE = ROOT / "core/.lake/build/bin/vive"
-SURFACE = ROOT / "surface/vive"
-PACKAGE = ROOT / "vive"
+VIVE = ROOT / "vive"
 U = 2**64 - 1
 
 # None means refusal. Calculate answers from the example's contract.
@@ -20,6 +19,8 @@ CASES = [
     ("meter", "settle", [4, 6], [4, 2]),
     ("sizes", "pages", [U, 2], 2**63),
     ("sizes", "pages", [0, 0], None),
+    ("sizes", "fits", [U, 0, U], 1),
+    ("sizes", "fits", [U, 1, U], 0),
     ("sizes", "next_index", [255], 256),
     ("sizes", "next_byte", [255], 0),
     ("sizes", "change", [0, 61], None),
@@ -139,12 +140,10 @@ def extract(text, directory):
             file.write(body)
 
 
-def observe(file, entry, inputs, value, native):
-    args = [str(file), entry]
-    if not native:
-        args += ["--emit", "reference"]
-    args += ["--", *map(str, inputs)]
-    output = subprocess.check_output([CORE, "opt", "probe" if native else "inspect", *args])
+def observe(file, entry, inputs, value, native, driver=(VIVE,)):
+    args = ["opt", "probe", file, entry, "--"] if native else ["run", file, entry]
+    args += list(map(str, inputs))
+    output = subprocess.check_output([*driver, *args])
     result = json.loads(output)
     if native:
         if not result["match"]:
@@ -155,7 +154,18 @@ def observe(file, entry, inputs, value, native):
         raise ValueError(f"{args}: expected {expected}, received {result}")
 
 
-def check(directory, native):
+def check(directory, native, installed=False):
+    if installed:
+        import vive
+
+        driver = (sys.executable, "-I", "-m", "vive")
+        runtime = vive.runtime
+        version = subprocess.check_output([*driver, "--version"], text=True).strip()
+        print(f"Using installed Vive {version}", flush=True)
+    else:
+        driver = (VIVE,)
+        runtime = ROOT / "core/runtime"
+
     def run(*args, status=0):
         proc = subprocess.run(list(map(str, args)), cwd=directory, stdout=subprocess.PIPE)
         if proc.returncode != status:
@@ -167,9 +177,9 @@ def check(directory, native):
             raise SystemExit(f"{case} returned {actual!r}, expected {expected!r}")
 
     for file in sorted(directory.glob("*.vive")):
-        run(CORE, "check", file.name)
+        run(*driver, "check", file.name)
     for name, entry, inputs, value in CASES:
-        observe(directory / (name + ".vive"), entry, inputs, value, native)
+        observe(directory / (name + ".vive"), entry, inputs, value, native, driver)
 
     # A refused measure hides both coordinates. Inspect the edited region.
     client = directory / "region_client.vive"
@@ -179,16 +189,19 @@ fn retained(dx dy:word) -> x y:word
   if try translate(edit r, dx, dy) fail
   return r.x, r.y
 """)
-    observe(client, "retained", [7, U], [1, 2], native)
+    observe(client, "retained", [7, U], [1, 2], native, driver)
 
     for index in (0, 1):
-        refused = run(CORE, "run", "mailbox.vive", "exchange", 2, 3, "--deny-allocation", index)
+        refused = run(*driver, "run", "mailbox.vive", "exchange", 2, 3, "--deny-allocation", index)
         expect("mailbox allocation refusal", json.loads(refused), {"status": "err", "result": None})
 
-    def value(name, entry, inputs, expected, *args):
-        output = run(SURFACE, "run", name + ".vive", "--entry", entry,
-                     "--inputs", json.dumps(inputs), *args, status=int(expected is None))
+    def value(name, entry, inputs, expected, *args, edits=None):
+        values = [v if isinstance(v, str) else json.dumps(v) for v in inputs]
+        output = run(*driver, "run", name + ".vive", "--entry", entry,
+                     "--inputs", *values, *args, status=int(expected is None))
         result = {"status": "trap"} if expected is None else {"status": "ok", "value": expected}
+        if edits is not None:
+            result["mutableBytes"] = edits
         expect((name, inputs), json.loads(output), result)
 
     value("squares", "squares", [10], 385)
@@ -197,40 +210,43 @@ fn retained(dx dy:word) -> x y:word
     value("fractions", "display", [20, 3], 7)
     value("choices", "distance", [9, 1], 0)
     value("choices", "distance", [1, 9], 8)
+    value("wire", "pair", ["hex:1234", 0], {"tag": "Ok", "payload": [4660]})
+    value("wire", "pair", ["hex:12", 0], {"tag": "Err", "payload": [1]})
+    value("wire", "flip", ["hex:01fe"], 2, edits=[[254, 1]])
     value("ledger/use", "adjusted", [7], 14)
     permit = directory / "permit/client.vive"
     permit.with_name("replace.vive").write_text(permit.read_text().replace("using keep", "using replace"))
     for n, abort, keep, replace in [(0, True, 1, 1), (1, False, 0, 0), (2, False, 2, 2), (2, True, 3, 2)]:
         for file, result in [("client", keep), ("replace", replace)]:
             value("permit/" + file, "report", [n, abort], result, "--core-library", "permit/provider.vive")
-    run(SURFACE, "emit-core-export", "wire.vive", "--entry", "pair", "--output", "pair_core.vive")
-    run(CORE, "check", "pair_core.vive")
+    run(*driver, "emit-core-export", "wire.vive", "--entry", "pair", "-o", "pair_core.vive")
+    run(*driver, "check", "pair_core.vive")
 
-    run(PACKAGE, "package", "pack", "data", "-o", "data.vpkg")
+    run(*driver, "package", "pack", "data", "-o", "data.vpkg")
     (directory / "data").rename(directory / "unavailable")
     for index, value in [(0, [U, 1]), (1, [U, 0]), (2, None)]:
-        output = run(PACKAGE, "package", "run", "cache", "--entry", "visit", "--inputs", index)
+        output = run(*driver, "run", "cache", "--entry", "visit", "--inputs", index)
         expect(("cache.visit", index), json.loads(output),
                {"status": "err" if value is None else "ok", "result": value})
 
-    run(PACKAGE, "test", "demo")
-    run(PACKAGE, "run", "demo", "--bin", "scores", status=16)
-    run(PACKAGE, "test", "foreign")
+    run(*driver, "test", "demo")
+    run(*driver, "run", "demo", "--bin", "scores", status=16)
+    run(*driver, "test", "foreign")
     for divisor, value in [(0, 9), (1, 9), (4, 4)]:
-        output = run(PACKAGE, "package", "run", "ratio", "--entry", "rate.bounded",
+        output = run(*driver, "run", "ratio", "--entry", "rate.bounded",
                      "--inputs", 17, divisor, 9)
         expect(("rate.bounded", divisor), json.loads(output), {"status": "ok", "result": value})
     data = bytes(range(256)) * 9
     (directory / "sample").write_bytes(data)
-    expect("show", run(PACKAGE, "run", "show", "--", "sample"), data)
+    expect("show", run(*driver, "run", "show", "--", "sample"), data)
     run("show/.vive-build/show", "missing", status=1)
-    run(PACKAGE, "package", "build", "levels", "--kind", "static",
+    run(*driver, "package", "build", "levels", "--kind", "static",
         "-o", "levels/liblevels.a", "--header", "levels/levels.h")
     callers = [(os.getenv("CC", "cc"), "c11", "check.c")]
-    if native:
+    if native or installed:
         callers.append((os.getenv("CXX", "c++"), "c++20", "read.cpp"))
     for compiler, standard, source in callers:
-        run(compiler, "-std=" + standard, "-I", ROOT / "core/runtime", "levels/" + source,
+        run(compiler, "-std=" + standard, "-I", runtime, "levels/" + source,
             "levels/liblevels.a", "-pthread", "-lm", "-o", "levels/check")
         run("levels/check")
     print("Vive agent guide examples passed.")
@@ -269,6 +285,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--guide", type=Path, default=GUIDE, help="another revision of the guide")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--installed", action="store_true", help="use this Python’s installed wheel and run the C++20 caller")
     mode.add_argument("--native", action="store_true", help="also compare native C results and run the C++20 caller")
     mode.add_argument("--tokens", action="store_true", help="count tokens instead of running examples")
     mode.add_argument("--compare-tokens", type=Path, metavar="BASE", help="show how section sizes changed from BASE")
@@ -286,7 +303,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix="vive-guide-") as tmp:
             directory = Path(tmp)
             extract(text, directory)
-            check(directory, args.native)
+            check(directory, args.native, args.installed)
 
 
 if __name__ == "__main__":

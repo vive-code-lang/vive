@@ -11,13 +11,18 @@ inductive Mode where
   | control (providerBytes : Bool)
   deriving Inhabited, BEq
 
+private def ModuleFacts.view? (u : ModuleFacts) (p : ParamDecl) : Option ViewKind := do
+  let some (.named n) := p.type | none
+  if u.declared.contains n.text then none
+  Intrinsic.view? n.text
+
 private def control (g : Graph) (providerBytes : Bool) : Except String Unit := do
   if !providerBytes then
     if let some (u,s) := g.site? (·.facts.subscript) then
       u.fail s "S_SYNTAX" "unexpected '[' outside the view profile"
   for u in g.units do
     for f in u.functions do
-      if let some p := (u.roots "Bytes" f).find? (·.mode == .edit) then
+      if let some p := f.fn.params.find? (fun p => p.mode == .edit && u.view? p == some .bytes) then
         u.fail p.name.toSite "S_VIEW" "mutable bytes require the normal Source profile"
   if let some (u,s) := g.site? (·.facts.count) then
     u.fail s "S_UNSUPPORTED" "count iteration requires the normal checked Source profile"
@@ -31,7 +36,8 @@ private def control (g : Graph) (providerBytes : Bool) : Except String Unit := d
         if p.type.any (· matches .host _) then
           u.fail p.name.toSite "S_UNSUPPORTED" "host type references require the normal checked Source profile"
         let some (.named n) := p.type | continue
-        if !u.declared.contains n.text && (n.text == "Words" || ((linked || !providerBytes) && n.text == "Bytes")) then
+        let kind := u.view? p
+        if kind == some .words || ((linked || !providerBytes) && kind == some .bytes) then
           if !linked && p.mode != .value then u.fail p.name.toSite "S_RESOURCE" "access modes require an opaque owner input"
           u.fail n.toSite "S_TYPE" s!"unknown type {n.text}"
       for (name,at_,literalEnds) in f.facts.windowCalls do

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Core
+import Vive.Surface.Package.FramedText
 import Vive.Surface.Package.Materialize
 import Vive.Surface.Package.Manifest
 import Vive.Surface.Provider.Model
@@ -12,28 +13,6 @@ import Vive.Surface.Frame.Module
 
 namespace Vive.Surface.Package
 open Lean
-
-/-- Keep the expanded headers and lexical names. Imported and private
-    table declarations distinguish indexed calls from view loads. -/
-structure FramedText where
-  text : String
-  headers : Std.HashMap Nat Frame.Logical.Header
-  names : Source.FileNames
-  tables : Frame.Tables
-  owner? : Option Names := none
-  expansion : Option Frame.Expansion := none
-  bodyInputs? : Option (Source.FrameInterface × Source.FrameSource) := none
-
-def FramedText.sites (s : FramedText) : Array Frame.RowOrigin :=
-  (s.expansion.map (·.sites)).getD #[]
-
-def FramedText.ofFile (src : String) (prepared : Source.FrameSource)
-    (scope : Source.FileNames) (imports : Frame.Tables) (owner? : Option Names := none) : FramedText :=
-  let tables := imports.insertMany prepared.scope.tables.toList
-  let types := owner?.elim scope.types fun ctx => scope.types.insertMany ctx.typeNames
-  let types := types.insertMany prepared.localNames.types
-  ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, {scope with types},
-    tables.insertMany prepared.privateTables.toList,owner?,prepared.expansion,none⟩
 
 abbrev Templates := List (String × Frame.DeclarationFamily)
 
@@ -66,10 +45,10 @@ def Prepared.frameDirectory (p : Prepared) (peers : Frame.Callables) : FrameDire
   let find? := fun target => signatures[target]? <|> peers.find? target
   let providers := Thunk.mk fun _ => Id.run do
     let mut providers : Std.HashMap String (List (String × String)) := {}
-    for (key,group) in peers.members do
-      if let .provider method := key then
-        for (symbol,origin) in group.names do
-          providers := providers.insert symbol ((method,origin) :: providers.getD symbol [])
+    for (method,group) in peers.members.providers do
+      for entry in group.names do
+        let prior := providers.getD entry.name []
+        providers := providers.insert entry.name ((method,entry.origin) :: prior)
     return providers
   ⟨find?, providers⟩
 

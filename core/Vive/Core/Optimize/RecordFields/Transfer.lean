@@ -2,6 +2,9 @@ import Vive.Core.IR.Program
 
 namespace Vive.Core.RecordFields
 
+/-- Each selected nominal root owns an ordered list of disjoint locals. -/
+abbrev Mapping := Std.HashMap Nat (List Nat)
+
 /-- While a checked input record is open, its local fields can occupy the
     caller's original storage. A closing pack must restore the same order. -/
 structure Plan where

@@ -11,16 +11,11 @@ fn set_init<K> ?set:BTreeSet<K> reserve -> set
   init set.map reserve?
   return
 
-places cursor:BTreeSetAlgebra<K>@a&b
-places cur:BTreeSetCursor<K>
-places iter:BTreeSetIter<K>@set
-places range:BTreeSetRange<K>@set
-places query:K
-places side:SetAlgebraSide<K>@set
-places scan:SetRetain<K>
-places visit:SetRetainVisit<K>
-places a b other:ref<BTreeSet<K>>
-places set:BTreeSet<K>
+places cursor:BTreeSetAlgebra<K>@a&b cur:BTreeSetCursor<K>
+places iter:BTreeSetIter<K>@set range:BTreeSetRange<K>@set
+places query:K side:SetAlgebraSide<K>@set
+places scan:SetRetain<K> visit:SetRetainVisit<K>
+places a b other:ref<BTreeSet<K>> set:BTreeSet<K>
 signature Reader edit set:&BTreeSet<K>
 places key:ref<K>@set
 
@@ -416,7 +411,7 @@ fn btree_set_into_drop<K>(take iter:BTreeSetIntoIter<K>)
 # Each side carries the exact map-field position of its own set. The pair
 # retains both views after exhaustion until the caller releases it.
 private record SetAlgebraSide<K> anchored BTreeSet<K> via map inner:BTreeReadCursor<K,word>
-private record BTreeSetAlgebra<K> paired left right left:SetAlgebraSide<K> right:SetAlgebraSide<K> mode:word n:word m:word
+private record BTreeSetAlgebra<K> paired left right left:SetAlgebraSide<K> right:SetAlgebraSide<K> mode n m:word
 
 namespace set
 

@@ -18,6 +18,14 @@ def _dep(path: Path) -> str:
             .replace(" ", "\\ ").replace(":", "\\:"))
 
 
+def _watch(path: Path) -> Path:
+    # A missing local override becomes visible when its first absent
+    # component appears. A depfile can watch the containing directory.
+    while not path.exists():
+        path = path.parent
+    return path
+
+
 def _cmake(name: str, paths: list[str]) -> str:
     entries = "".join(f'  "${{CMAKE_CURRENT_LIST_DIR}}/{path}"\n' for path in paths)
     return f"set({name}\n{entries})\n"
@@ -38,7 +46,8 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
     wheel = distribution("vive-compiler")
     licenses = wheel.locate_file(f"vive_compiler-{wheel.version}.dist-info/licenses")
     tools = vive.runtime.parent / "tools"
-    inputs = [Path(__file__), Path(vive.__file__), vive.compiler, tools / "native_build_inputs.py"]
+    inputs = [Path(__file__), Path(vive.__file__), vive.compiler,
+              tools / "__init__.py", tools / "native_build_inputs.py"]
     if symbols:
         with tempfile.TemporaryDirectory() as tmp:
             generated = Path(tmp)
@@ -80,7 +89,7 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
     # build node only once when imports also name it through a relative path.
     dependencies = sorted({Path(os.path.abspath(p)) for p in inputs})
     if depfile is not None:
-        deps = " ".join(map(_dep, dependencies))
+        deps = " ".join(map(_dep, sorted({_watch(path) for path in dependencies})))
         publish_if_changed(depfile, f"{_dep(fragment)}: {deps}\n".encode())
     if timings is not None:
         elapsed = dict(wall_seconds=time.perf_counter() - start, cpu_seconds=sum(os.times()[:4]) - cpu,

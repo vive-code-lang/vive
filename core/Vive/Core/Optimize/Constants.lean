@@ -203,7 +203,7 @@ def Plan.materialize (plan : Plan q) (inputs : InputPlan) : CheckedProc := Id.ru
     if let some ins := savedPair before before[pc] then
       changed := true
       code := code.set! pc ins
-  if let some coalesced := SSA.coalesce q code then
+  if let some coalesced := SSA.coalesce q.decl code then
     return q.withCode coalesced (inputs.getD · [])
   return if changed then q.withCode code (inputs.getD · []) else q
 
@@ -248,10 +248,10 @@ private theorem saved (ok : savedPair code op = some ins) : ¬Explicit ins := by
 
 private theorem emitted (q : CheckedProc) (inputs : String → List Nat) (flag : Bool)
     (old : SourcePC q.code code) :
-    SourcePC q.code (match SSA.coalesce q code with
+    SourcePC q.code (match SSA.coalesce q.decl code with
       | some new_ => q.withCode new_ inputs
       | _ => if flag then q.withCode code inputs else q).code := by
-  cases h : SSA.coalesce q code
+  cases h : SSA.coalesce q.decl code
   · cases flag
     · exact .refl _
     · exact old.trans (.allocated ..)

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Package.Reexports
 import Vive.Surface.Package.Manifest.Declarations
+import Vive.Source.Module
 
 /-! Acquire files in manifest order. Each successful read supplies
     its canonical path and text to the same declaration collector. -/
@@ -12,6 +14,9 @@ structure ModuleSpec where
   core : Option (List String) := none
   surface : Option (List String) := none
   deriving FromJson
+
+def ModuleSpec.owner (spec : ModuleSpec) (identity : String) : Interface :=
+  {package := identity,name := spec.name,path := "vive.toml"}
 
 namespace Manifest
 
@@ -27,7 +32,7 @@ structure PhysicalFiles where
   text : Std.HashMap String (String × String)
   headers : Std.HashMap String Frame.Callables
 
-def physicalFiles (read : String → IO (String × String)) (specs : List ModuleSpec)
+def physicalFiles (identity : String) (read : String → IO (String × String)) (specs : List ModuleSpec)
     (choices : Source.Implementations) (templates : Frame.DeclarationFamilies := {}) (deps : Scope := {}) : IO PhysicalFiles := do
   let mut text := {}
   let mut sources := []
@@ -36,7 +41,8 @@ def physicalFiles (read : String → IO (String × String)) (specs : List Module
       let src ← read disk
       text := text.insert disk src
       sources := src :: sources
-  let modules := deps.names.fold (fun seen n _ => seen.insert n) (Std.HashSet.ofList (specs.map (·.name)))
+  let locals := specs.flatMap fun spec => [spec.name,(spec.owner identity).qualifiedName]
+  let modules := deps.names.fold (fun seen n _ => seen.insert n) (Std.HashSet.ofList locals)
   return ⟨text,← Source.declarationHeaders sources choices templates modules⟩
 
 structure Files where
@@ -83,7 +89,7 @@ def checked : Result α → m α
   | .error msg => throw (IO.userError msg)
 
 def readInterface (reader : Access m) (spec : ModuleSpec) (files : Files) : m Draft := do
-  let owner : Interface := {package := reader.identity,name := spec.name,path := "vive.toml"}
+  let owner := spec.owner reader.identity
   let some file := spec.interface | return ⟨owner,files⟩
   let (path,text) ← reader.read file
   return ⟨← checked (signature owner file text),files.path reader.root file path⟩
@@ -120,7 +126,7 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
   let root ← IO.FS.realPath root
   let dep ← Manifest.checked (Manifest.dependencies external)
   let read := Manifest.readFile overlay root identity
-  let physical ← Manifest.physicalFiles read specs choices templates dep
+  let physical ← Manifest.physicalFiles identity read specs choices templates dep
   Manifest.load ⟨root,identity,read,physical⟩ ordinary specs dep
 
 end Vive.Surface.Package

@@ -27,7 +27,7 @@ def fileCodes (files : Files) (path : String) :=
 /-- A textual source inventory needs no additional premise on imported rows. -/
 theorem text_books {f : Files} (frames : f.frames.isEmpty) (modules : f.surfaceModules.isEmpty)
     (path : String) : Lines.Projection.Books (fileCodes f path) := by
-  have bind_ : f.bindFileNames = .ok f := by simp [Files.bindFileNames,frames,pure,Except.pure]
+  have bind_ : f.bindFileNames = .ok f := by simp [Files.bindFileNames,frames,modules,pure,Except.pure]
   unfold fileCodes
   rw [bind_]
   change Lines.Projection.Books (f.declarationCodes {} path)

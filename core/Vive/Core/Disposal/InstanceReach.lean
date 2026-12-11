@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Disposal.Issued
+import Vive.Core.Result.Lists
 
 namespace Vive.Core.ProcInstance
 
@@ -41,6 +42,7 @@ theorem Checked.methodInstances_exact {p : Checked}
 
 namespace Disposal
 open AdmissionInstances
+open TypeBindings (substTuple)
 
 /-- Ordinary acceptance prepares every reached instance whenever its method table requires specialization. -/
 theorem checked_prepared_path {program : Program} {raw : Checked}
@@ -82,7 +84,7 @@ theorem checked_default_path {program : Program} {raw : Checked}
 theorem reached_default_disposal {program : Program} {raw : Checked}
     (accepted : check program = .ok raw) (row : raw.methods.lookup callee = some implementations)
     (hasDefault : implementations.hasDefault = true)
-    (miss : implementations.targets.lookup (actualTypes bindings types) = none)
+    (miss : implementations.targets.lookup (substTuple types bindings) = none)
     (path : raw.MethodPath (ProcInstance.ofCall callee types bindings))
     (typed : (ProcInstance.ofCall callee types bindings).types.isEmpty = false) :
     ∃ sources instances safe visits origins,
@@ -120,7 +122,7 @@ theorem reached_call_dispatch {p : Checked} (enumerated : p.methodInstances = .o
       cases actual
     | ok cs =>
       simpa only [Checked.methodCallees,body,sites,result,Bind.bind,Except.bind,Except.mapError] using actual
-  obtain ⟨child,found,dispatch⟩ := Requirements.mapM_member (by simpa [Checked.selectCallees,active] using selected :
+  obtain ⟨child,found,dispatch⟩ := Result.mapM_keeps (by simpa [Checked.selectCallees,active] using selected :
     requests.mapM p.selectMethod = .ok children) member
   cases bounds : p.checkMethodBounds request target with
   | error e => simp [Checked.selectMethod,choice,bounds,Bind.bind,Except.bind] at dispatch
@@ -136,12 +138,12 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
     (accepted : check program = .ok raw) (path : raw.MethodPath parent)
     (parentBody : raw.findProc? parent.name = some caller)
     (sites : caller.calleesAt parent.types = .ok requests)
-    (member : (⟨callee,actualTypes bindings types⟩ : ProcInstance) ∈ requests)
+    (member : ProcInstance.ofCall callee types bindings ∈ requests)
     (row : raw.methods.lookup callee = some implementations)
-    (miss : implementations.targets.lookup (actualTypes bindings types) = none)
-    (receiver : implementations.receiverTarget? (actualTypes bindings types) = some target)
-    (forwarded : (actualTypes bindings types).tail.isEmpty = false) :
-    let request : ProcInstance := ⟨callee,actualTypes bindings types⟩
+    (miss : implementations.targets.lookup (substTuple types bindings) = none)
+    (receiver : implementations.receiverTarget? (substTuple types bindings) = some target)
+    (forwarded : (substTuple types bindings).tail.isEmpty = false) :
+    let request := ProcInstance.ofCall callee types bindings
     let impl : ProcInstance := ⟨target,request.types.tail⟩
     ∃ sources instances safe visits origins symbol,
       raw.selectMethod request = .ok impl ∧ raw.checkMethodBounds request impl = .ok () ∧
@@ -159,7 +161,7 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
             copy.filterMapReachable (Analysis.select safe faulty) = .ok sites → chosen ∈ sites →
             copy.decl.slots[i]!.ty ∈ Analysis.localTypes copy chosen →
             ¬ OwnsResource raw.records (slot.ty.subst (proc.decl.params.zip impl.types)) := by
-  dsimp only
+  intro request impl
   have registered : (callee,implementations) ∈ raw.methods := by
     obtain ⟨before,after,listed,_⟩ := List.lookup_eq_some_iff.mp row
     rw [listed]
@@ -168,7 +170,7 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
     cases table : implementations.receivers with
     | cons => rfl
     | nil =>
-      cases fallback : implementations.hasDefault <;> cases head : (actualTypes bindings types).head? <;>
+      cases fallback : implementations.hasDefault <;> cases head : (substTuple types bindings).head? <;>
         simp [ProcedureBindings.receiverTarget?,fallback,head,table,List.lookup] at receiver
   have active : raw.methods.isEmpty = false := by
     cases listed : raw.methods with
@@ -177,29 +179,25 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
   have enabled : raw.methods.preparesInstances = true :=
     List.any_eq_true.mpr ⟨(callee,implementations),registered,by simp [available]⟩
   obtain ⟨sources,instances,safe,visits,origins,image,enumerated,prepared,_⟩ := checked_prepared_path accepted enabled path
-  have choice : raw.methods.select ⟨callee,actualTypes bindings types⟩ = .ok ⟨target,(actualTypes bindings types).tail⟩ := by
-    simp [MethodTable.select,ProcedureBindings.choose,row,miss,receiver,pure] <;> rfl
+  have choice : raw.methods.select request = .ok impl := by
+    simp [request,impl,ProcInstance.ofCall,MethodTable.select,ProcedureBindings.choose,row,miss,receiver,pure,Except.pure]
   obtain ⟨dispatch,bounds,called⟩ := reached_call_dispatch enumerated active path parentBody sites member choice
   obtain ⟨symbol,alias⟩ := enumerated_instance_named (p := raw) called forwarded
   obtain ⟨_,rewrite⟩ := receiver_call (named := .ofList (nameInstances raw instances))
     (args := args) (windows := windows) (yes := yes) (no := no) row miss receiver alias
   refine ⟨sources,instances,safe,visits,origins,symbol,dispatch,bounds,enumerated,called,image,prepared,rewrite,?_⟩
   intro proc original source
-  have covered : ((⟨target,(actualTypes bindings types).tail⟩ : ProcInstance),symbol) ∈ nameInstances raw instances := by
-    obtain ⟨before,after,listed,_⟩ := List.lookup_eq_some_iff.mp alias
-    rw [listed]
-    simp
+  have covered := alias_member alias
   obtain ⟨declared,records⟩ := prepared_instance prepared covered source
   refine ⟨prepared_alias_lookup prepared covered source,?_⟩
   intro i slot whereSlot faulty sites chosen restrictions scan selected obligation
   have excluded := image.local_no_owned_resource restrictions declared scan selected obligation
   have fields := instantiate_slot (dispatch := dispatchFor raw (nameInstances raw instances))
-    (inst := (⟨target,(actualTypes bindings types).tail⟩ : ProcInstance)) (symbol := symbol) whereSlot
-  cases located : (instantiate (dispatchFor raw (nameInstances raw instances)) proc
-      ⟨target,(actualTypes bindings types).tail⟩ symbol).decl.slots[i]? with
+    (inst := impl) (symbol := symbol) whereSlot
+  cases located : (instantiate (dispatchFor raw (nameInstances raw instances)) proc impl symbol).decl.slots[i]? with
   | none => simp [located] at fields
   | some actual =>
-    have same : actual.ty = slot.ty.subst (proc.decl.params.zip (actualTypes bindings types).tail) :=
+    have same : actual.ty = slot.ty.subst (proc.decl.params.zip impl.types) :=
       Option.some.inj (by simpa only [located,Option.map_some] using fields)
     rwa [records,List.getElem!_of_getElem? located,same] at excluded
 

@@ -1,4 +1,5 @@
 import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Elision
 import Vive.Core.Optimize.Loops.EntrySpan
@@ -32,6 +33,50 @@ private def frame (owner : Bool) : Proc :=
   let some c := variants[0]? | return false
   let some w := c.fit.windows[0]? | return false
   return w.fixed + w.rate * 64 == 128
+
+-- Each lap reads two adjacent fields, starting one byte into the view.
+-- A gate short by one byte covers the first field but misses the last.
+#guard Id.run do
+  let code := #[
+    step 0 (.set 6 (.lit 0)), step 1 (.set 7 (.lit 1)), .step (.cmp .lt (.reg 6) (.reg 2)) 3 9,
+    .step (.byteLoad 8 0 (.reg 7) .u16le) 4 10, step 4 (.bin .add 9 (.reg 7) (.lit 2)),
+    .step (.byteLoad 1 0 (.reg 9) .u16le) 6 10, step 6 (.bin .add 7 (.reg 7) (.lit 4)),
+    step 7 (.bin .add 6 (.reg 6) (.lit 1)), .jump 2, .ret true, .ret false]
+  let p := CheckedProc.ofCode (frame false) code
+  let r := (discover p).regions[0]!
+  let trip : Trip := ⟨2,6,1,0,.reg 2,.less,3,9,false,.exact⟩
+  let spans : Array Span := #[⟨3,0,2,.reg 7,1,0,4⟩,⟨5,0,2,.reg 7,1,2,4⟩]
+  let propose := fun fixed => ({trip,spans,fit := {windows := #[⟨0,fixed,4⟩]}} : Ordered.Counted).approve? p r
+  let some full := propose 1 | return false
+  let some short := propose 0 | return false
+  return full.fit.windows.size == 1 && short.fit.windows.isEmpty && short.fit.separate == spans
+
+-- A failed search at the cursor also leaves the wider read checked.
+-- Its success edge then proves a narrower read at the same address.
+#guard Id.run do
+  let code := #[step 0 (.set 6 (.lit 0)), .step (.cmp .lt (.reg 6) (.reg 2)) 2 7,
+    .step (.byteLoad 8 0 (.reg 6) .u16le) 3 8, .step (.byteLoad 8 0 (.reg 6) .u64le) 4 8,
+    .step (.byteLoad 8 0 (.reg 6) .u32le) 5 8, step 5 (.bin .add 6 (.reg 6) (.lit 8)),
+    .jump 1, .ret true, .ret false]
+  let p := CheckedProc.ofCode (frame false) code
+  let pcs := #[2,3,4]
+  return [pcs,pcs.reverse].all fun order =>
+    let sites := Optimizer.Elision.selectSites p .opaque {} {} order
+    pcs.map sites.pcs.contains == #[false,false,true]
+
+-- The two incoming checks agree on eight bytes. The first access
+-- can carry that fact forward, but byte eight still needs its check.
+#guard Id.run do
+  let code := #[step 0 (.len 6 0), .step (.cmp .eq (.reg 1) (.lit 0)) 2 3,
+    .step (.cmp .le (.lit 8) (.reg 6)) 4 12, .step (.cmp .le (.lit 16) (.reg 6)) 4 12,
+    step 4 (.set 7 (.lit 0)), .step (.cmp .lt (.reg 7) (.reg 2)) 6 11,
+    .step (.byteLoad 8 0 (.lit 0) .u8) 7 12, .step (.byteLoad 8 0 (.lit 7) .u8) 8 12,
+    .step (.byteLoad 8 0 (.lit 8) .u8) 9 12, step 9 (.bin .add 7 (.reg 7) (.lit 1)),
+    .jump 5, .ret true, .ret false]
+  let p := CheckedProc.ofCode (frame false) code
+  let pcs := #[6,7,8]
+  let sites := Optimizer.Elision.selectSites p .opaque {} {} pcs
+  return pcs.map sites.pcs.contains == #[true,true,false]
 
 -- The two preheaders check different initial offsets. Each overwrites its
 -- length word with the exact subtraction before initializing the loop phi.

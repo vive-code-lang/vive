@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Access
 import ViveProofs.CoreSyntax.StorageOp.Args
-import ViveProofs.CoreSyntax.StorageOp.WordOp.Meaning
 
 /-! Owned structural operations require a key type. Borrowed
     comparison uses the order property, which also admits types
@@ -38,6 +37,6 @@ def Meaning (rs : List Record) (s : OperandScope) (ws : List String) (op : Op) :
   | ["value.hash",dst,a] => Args.two (fun i j => Operation.hash j i) (Value rs s a) (Typed s dst .word) op
   | ["value.eq",a,b] => ∃ i, Value rs s a i ∧ Args.one (Operation.equal i) (Typed s b (s.slot i).ty) op
   | ["value.cmp",dst,a,b] => Ordered rs s dst a b op
-  | _ => WordOp.Meaning rs s ws op
+  | _ => False
 
 end ViveProofs.CoreSyntax.StorageOp.Key

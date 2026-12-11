@@ -1,15 +1,12 @@
-import owned_vector.vive
-import compaction.vive
+imports owned_vector compaction
 
 resource SliceFill<T> cursor:compact<T> left:word
 resource SliceFillVisit<T> cursor:compact<T> left:word
 
 places: word
 
-places scan:SliceFill<T>
-places edit:SliceFillClone<T>
-places item:T
-places vec:Vector<T>
+places scan:SliceFill<T> edit:SliceFillClone<T>
+places item:T vec:Vector<T>
 
 # There is no open hole between visits. Closing keeps the untouched suffix.
 namespace slice_fill

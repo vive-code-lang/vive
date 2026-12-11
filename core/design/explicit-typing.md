@@ -124,6 +124,13 @@ plan. A client with explicit structural, alias and fault contracts can use
    `certified_minimal` shows that every such assignment with the same plan
    includes the inferred faults, permissions and shared inputs.
 
+In the [shared call example](../spec/examples/shared-call-owner.vive),
+`consume` drops `item` on success and returns it on refusal. At `joined`
+the checker reports that `item` is live on one path and vacant on another.
+The caller promises exactly the same exits as `consume`. Replace its body
+with `call consume item gate ?` followed by `return ok`. Now refusal
+returns `item` to the caller and success has nothing left to drop.
+
 ## Starting without admission masks
 
 In the [`changedMask` regression](../tests/unit/CoreTyping.lean), a procedure
@@ -197,10 +204,23 @@ The compiler [checks declarations](../Vive/Core/Check/Declarations.lean)
 before resolving procedure bodies. A declared slot, a
 [temporary slot introduced by a call](../Vive/Core/Check/WorkingSlots.lean)
 and a type used in a layout query pass the same
-[slot type check](../Vive/Core/Check/SlotType.lean). A typed view, for example,
-requires both a [storable element type](../Vive/Core/Typing/Type.lean) and
-a C object layout for that element. [Loan checking](../Vive/Core/Loans.lean)
+[slot type check](../Vive/Core/Check/SlotType.lean). A typed view requires
+a storable element type and a C object layout for that element.
+[`validType_iff` and `validTy_iff`](../Vive/Core/Typing/Type.lean) equate
+the recursive type check with `Typing.Formed` for a supplied record lookup
+and for the program's record table. [Loan checking](../Vive/Core/Loans.lean)
 tracks the backing place separately.
+
+When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
+remembers the field types it has already checked for each permission.
+`Box<word>` and `Box<owner>` are distinct specializations.
+[`Derivations.add_correct`](../Vive/Core/Check/DerivationsProof.lean)
+equates each decision with a fresh structural check and shows why the
+updated set is safe to reuse in the same record scope. On refusal, the
+diagnostic names the first type that lacks the permission. For example,
+if `Box<T>` stores a `T` and derives `copy`, a record containing a
+`Box<owner>` cannot derive `copy`. The diagnostic identifies `owner`.
+Remove `copy` from the outer record and move or borrow that record.
 
 The typing reader starts at the resolved graph, assuming its layouts, primitive semantics,
 host and imported contracts, and concrete body selection. Open type
@@ -219,3 +239,14 @@ share its name index. For example, `slice.read` selects the
 destination, slice and index and decodes the byte layout.
 [`resolve_iff`](../../proofs/lean/ViveProofs/CoreSyntax/StorageOp/Resolver/Complete.lean)
 relates successful resolution to the specified operation on those slots.
+
+When the lexical scope matches the graph environment,
+[`Matched.bytes`](../Vive/Core/Check/OperandTypes/Bytes.lean) proves the
+slot bounds and operand types of that result. For other ordinary
+instructions, [`Matched.ordinary`](../Vive/Core/Check/OperandTypes/Ordinary.lean)
+selects the proof for the corresponding reader. Elaboration can also
+introduce [loan and synchronization commands](../Vive/Core/Check/Resolve/Generated.lean)
+whose opcodes contain spaces. Loan endings, bank commands and library
+protocols need a successful flow step.
+[`Resolved.check`](../Vive/Core/Check/OperandTypes/Reached.lean) combines
+that step with the bounds established during resolution.

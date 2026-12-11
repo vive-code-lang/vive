@@ -6,7 +6,7 @@ import Vive.Core.DebugInfo
 import Vive.Core.Native.Frames
 import Vive.Core.Native.SignedLanes.Widths
 import Vive.Core.CallEnvironment
-import Vive.Core.CallEffects
+import Vive.Core.CallEffects.Sources
 import Vive.Core.Optimize.CallPlacement
 import Vive.Core.Optimize.ContextCalls.Index
 
@@ -125,8 +125,8 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
       | .step (.scalar _ op) .. => if op.arithmetic then hasArithmetic := true
       | _ => pure ()
     if hasArithmetic && !fpEnvironment then
-      fpEnvironment := (← proc.reachable).any fun
-        | (.step (.scalar _ op) .., _) => op.arithmetic
+      fpEnvironment ← proc.anyReachable fun
+        | .step (.scalar _ op) .. => op.arithmetic
         | _ => false
   if !widths.contains .u32 &&
       optimized.procedures.any (fun worker => worker.loops.offers.any fun o => match o.implementation with
@@ -138,7 +138,7 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
   let faulty ← graph.faultingProcs
   let frames := Frames.lower optimized inputs faulty observe freshBanks reportBanks
   let interacting ← if graph.procs.any (fun q => q.decl.body.any (·.totalFork)) then
-      pure (← graph.callRestrictions [] .isolated).blocked
+      pure (Std.HashSet.ofList (← graph.excludedProcs .isolated))
     else pure {}
   let runStores ← intervalStores graph root layout
   -- A host checks reachable arithmetic. A linked worker inherits its ABI

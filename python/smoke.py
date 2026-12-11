@@ -179,7 +179,8 @@ def exercise(work):
     shutil.copyfile(FIXTURES / "typed_modules/std_map.vive", src)
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
     stage_native(work, package, src)
-    check_std_import(work)
+    check_standalone(work)
+    check_std_import(work / "example project")
     channel_layouts(work)
     check_replacements(work)
     retype_export(work)
@@ -188,7 +189,25 @@ def exercise(work):
     print("Mixed package, warm cache, borrowed bytes, C++ ownership, staged build, installed map and IEEE rows passed.")
 
 
+def check_standalone(work):
+    source = work / "choice.vive"
+    source.write_text("""module choice;
+domain Count = 0..100;
+pub choose(first: Bool, x: Count, y: Count) -> Count {
+    if first { return x; }
+    return y;
+}
+""")
+    cli = [sys.executable, "-I", "-m", "vive"]
+    call = [source, "--entry", "choose", "--inputs", "false", "34", "52"]
+    assert json.loads(subprocess.check_output([*cli, "run", *call]))["value"] == 52
+    program = work / "choice"
+    subprocess.run([*cli, "build", *call, "-o", program], check=True)
+    assert json.loads(subprocess.check_output([program]))["rows"][0]["word"] == 52
+
+
 def check_std_import(work):
+    work.mkdir()
     draft = work / "translate.vive"
     draft.write_text("import std/byte_translate.vive\nfn convert(edit dst:mutbytes, src table:bytes)\n  byte_lookup_rows(\n")
 
@@ -199,10 +218,18 @@ def check_std_import(work):
 
     fold = signature("std/fold.vive", "ViewFold", "templates")
     assert fold["calls"][0]["form"] == "instantiate"
+    assert signature("std.search", "lower")["parameters"][0]["type"] == "Words"
+    assert signature("std/search.vive", "lower_bound")["parameters"][0]["type"] == "span"
     info = signature(draft, "byte_lookup_rows")
     assert signature("std/byte_translate.vive", "byte_lookup_rows")["calls"] == info["calls"]
     assert info["scope"] == "imported"
     assert info["calls"][0]["text"] == "byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)"
+
+    values = work / "values.vive"
+    values.write_text("module values; import std.order as o; import std.bytes as b; "
+                      "pub greatest(view x:Bytes,view y:Bytes)->b.Count {return o.max(b.compare(x,y),b.Count(1));}")
+    assert signature(values, "greatest")["success"][0]["type"] == "std.bytes.Count"
+    subprocess.run([sys.executable, "-I", "-m", "vive", "check", values], cwd=work, check=True)
 
     draft.write_text("""import std/byte_translate.vive
 places: word
@@ -225,7 +252,14 @@ fn decode src table:bytes shape:&Grid edit dst:mutbytes
     path.write_text("import std/bit_unpack.vive\nfn main -> value:word\n  return bits_expand_msb8(128)\n")
 
     def run():
-        return json.loads(subprocess.check_output([sys.executable, "-I", "-m", "vive", "run", path]))
+        cli = [sys.executable, "-I", "-m", "vive"]
+        reference = json.loads(subprocess.check_output([*cli, "run", path]))
+        direct = [*cli, "run", "std/bit_unpack.vive", "bits_expand_msb8", "128"]
+        assert json.loads(subprocess.check_output(direct, cwd=work)) == reference
+        binary = work / "bitmap"
+        subprocess.run([*cli, "build", path, "-o", binary], check=True)
+        assert json.loads(subprocess.check_output([binary]))["rows"][0]["word"] == reference["result"]
+        return reference
 
     assert run() == {"status": "ok", "result": 1}
     override = work / "std" / "bit_unpack.vive"
@@ -435,11 +469,13 @@ int main(int argc, char**) {
     uint64_t result;
     if (!vive_lookup(7, &result) || result != 15 || result != levels[7]) return 4;
     uint8_t input[4] = {};
-    if (!linked(input, &result) || result != unsigned(argc - 1)) return 1;
+    const bool edited = argc > 1;
+    if (!linked(input, &result) || result != edited) return 1;
     namespace v = vive::borrowed;
-    if (v::get_if<v::vive_packet_accept>(input, 0) != unsigned(argc - 1)) return 1;
+    if (v::get_if<v::vive_packet_accept>(input, 0) != edited) return 1;
     uint8_t row[4 * 33] = {0, 128, 129, 63}, out[2 * 33];
-    if (!vive_convert(out, sizeof out, row, sizeof row) || out[0] != 130 || out[1] != 63) return 2;
+    const int first = argc > 2 ? 129 : 130;
+    if (!vive_convert(out, sizeof out, row, sizeof row) || out[0] != first || out[1] != 63) return 2;
     alignas(uint64_t) uint8_t records[32] = {0, 171};
     if (!vive_edit(records, sizeof records, 0, 1, &result) || result != 19 || records[1] != 171) return 3;
     return !(vive_index(91, &result) && result == 91);
@@ -509,6 +545,15 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
     changed, = (k for k in initial if updated[k] != initial[k])
     assert Path((build / "policy_units").read_text()) == bundle / "packet" / changed
     assert "vive_packet_accept(" in Path((build / "accept_units").read_text()).read_text()
+
+    # Adding a local module changes rounding to truncation for the first value.
+    override = work / "std/bfloat16.vive"
+    override.parent.mkdir(exist_ok=True)
+    override.write_text("module std.bfloat16;\n"
+                        "pub fn narrow_row(edit dst:mutbytes, src:bytes) { dst[0]=src[2]; dst[1]=src[3]; }\n")
+    run(build, "edited", "truncate")
+    override.unlink()
+    run(build, "edited")
 
     bundle = bundle.rename(work / "native sources")
     configure(work / "offline")

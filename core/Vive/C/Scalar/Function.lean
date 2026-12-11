@@ -60,44 +60,32 @@ inductive PointerForm where
   | valueOnly | restricted | ordinary
   deriving DecidableEq
 
-def variable? (form : PointerForm) : Tokens → Option (Variable × Tokens)
+/-- Restricted declarations allow an optional qualifier after the star. -/
+def pointer : PointerForm → Tokens → Bool × Tokens
+  | .restricted, .symbol "*" :: .name "restrict" :: rest
+  | .restricted, .symbol "*" :: .name "VV_RESTRICT" :: rest => (true,rest)
+  | .restricted, .symbol "*" :: rest | .ordinary, .symbol "*" :: rest => (true,rest)
+  | _, ts => (false,ts)
+
+def declarator (form : PointerForm) : TokenReader (String × Bool) := fun ts => do
+  let (ptr,rest) := pointer form ts
+  let .name id :: rest := rest | none
+  guard (Lexer.identifier id)
+  return ((id,ptr),rest)
+
+def variable? (form : PointerForm) : TokenReader Variable
   | .name ty :: rest => do
     let t ← CType.parse? ty
-    let (pointer, tail) := match form, rest with
-      | .restricted, .symbol "*" :: .name "restrict" :: tail
-      | .restricted, .symbol "*" :: .name "VV_RESTRICT" :: tail => (true, tail)
-      | .restricted, .symbol "*" :: tail | .ordinary, .symbol "*" :: tail => (true, tail)
-      | _, _ => (false, rest)
-    let .name id :: tail := tail | none
-    guard (Lexer.identifier id)
-    return (⟨t, id, pointer⟩, tail)
+    let ((id,ptr),tail) ← declarator form rest
+    return (⟨t,id,ptr⟩,tail)
   | _ => none
 
-def parametersWith (read : Tokens → Option (α × Tokens)) (ts : Tokens) : Option (List α × Tokens) :=
-  go (.length ts) ts
-where
-  go : Fuel → Tokens → Option (List α × Tokens)
-    | .done, _ => none
-    | .more next, ts => do
-      let (param, rest) ← read ts
-      match rest with
-      | .symbol ")" :: tail => return ([param], tail)
-      | .symbol "," :: tail =>
-        let (params, tail) ← go (next ()) tail
-        return (param :: params, tail)
-      | _ => none
-
-/-- Calls can have an empty argument list. Function definitions spell it `void`. -/
-def argumentsWith (read : Tokens → Option (α × Tokens)) : Tokens → Option (List α × Tokens)
-  | .symbol ")" :: rest => some ([],rest)
-  | ts => parametersWith read ts
-
 /-- Parse the name and parameters after the storage class. -/
-def functionHeadWith {α : Type} (read : Tokens → Option (α × Tokens)) : Tokens → Option (String × List α × Tokens)
+def functionHeadWith {α : Type} (read : TokenReader α) : Tokens → Option (String × List α × Tokens)
   | .name id :: .symbol "(" :: rest => do
     guard (Lexer.identifier id)
     if let .name "void" :: .symbol ")" :: tail := rest then return (id, [], tail)
-    let (params, tail) ← parametersWith read rest
+    let (params, tail) ← TokenReader.parameters read rest
     return (id, params, tail)
   | _ => none
 
@@ -107,16 +95,12 @@ def boolSignature (form : PointerForm) : Tokens → Option (String × List Varia
   | .name "bool" :: rest => functionHead form rest
   | _ => none
 
-private def locals : Nat → Tokens → List Variable × Tokens
-  | 0, ts => ([], ts)
-  | n+1, ts =>
-    match variable? .valueOnly ts with
-    | some (v, .symbol ";" :: tail) =>
-      let (decls, tail) := locals n tail
-      (v :: decls, tail)
-    | _ => ([], ts)
+/-- Read uninitialized locals up to the first other statement. -/
+def localDeclsWith (binding : TokenReader α) := TokenReader.many fun ts => do
+  let (v,.symbol ";" :: rest) ← binding ts | none
+  return (v,rest)
 
-def localDecls (ts : Tokens) := locals ts.length ts
+def localDecls := localDeclsWith (variable? .valueOnly)
 
 end Parser
 end Vive.C.Scalar

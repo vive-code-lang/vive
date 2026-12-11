@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Block
-import Vive.Surface.Frame.Family.Named
 
 /-! A static table owns literal rows shared by declaration and statement
     selectors. Its archived header carries spellings, including symbolic

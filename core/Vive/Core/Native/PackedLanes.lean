@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.PackedLanes.Expressions
 import Vive.Core.Native.LaneSchedule
-import Vive.Core.Native.Scalar
+import Vive.Core.Native.Floating
 import Vive.Core.CByteIO
 
 namespace Vive.Core.Native.PackedLanes

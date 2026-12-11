@@ -42,9 +42,8 @@ theorem returned (got : (a.target.driver ticks).worker cfg a.body.input n = some
     schedule producing the same decoded service answer. -/
 theorem reference (got : a.target.Permits cfg r) :
     ∃ ticks s held banks w,
-      Schedule.run c.graph.declineAssembly cfg (policy cfg)
-        (Wrapper.initial c.graph.declineAssembly a.source.root a.source.grants).1
-        (Wrapper.initial c.graph.declineAssembly a.source.root a.source.grants).2 ticks = .ok (.returned s held banks,w) ∧
+      Schedule.run c.graph.declineAssembly cfg (policy cfg) a.source.start.1 a.source.start.2 ticks =
+        .ok (.returned s held banks,w) ∧
       Wrapper.expected model.observe (Launch.encode a.source.root (Scheduler.report s held banks w)) = .ok r := by
   obtain ⟨ts,s,h,b,w,hit,report⟩ := a.refines got
   exact ⟨ts,s,h,b,w,hit,by simpa [Source.answer,a.mode] using report⟩

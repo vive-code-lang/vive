@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.RangeBounds
+import Vive.Core.Range.Search
 import Vive.Core.Optimize.BytePredicates
 
 namespace Vive.Core.Range
@@ -46,20 +47,26 @@ private def repeatedReads (proc : CheckedProc) : Array Nat := Id.run do
     if (scan.byteRun? (loops.get.atHeader? pc)).isSome then covered := covered.push src.load
   return covered
 
+private def candidates (accesses tests : List (Nat × Nat)) : List Rule := Id.run do
+  let mut found := #[]
+  for (s,i) in accesses do
+    for (j,n) in tests do
+      if i == j && s != i && s != n then
+        found := found.push (Rule.mk s i n)
+        if found.size == Search.limit then return found.toList
+  return found.toList
+
 /-- Match actual memory uses with comparisons of the same cursor. The forward
     solver independently checks both edges at every PC, including backedges.
     An entry guard is useful only when it removes a check the ungated proof kept. -/
 def select (proc : CheckedProc) : Plan proc := Id.run do
-  if proc.code.size > 96 || proc.decl.slots.length > 32 then return {}
+  unless Search.eligible proc do return {}
   let sites := accessSites proc.code
   if sites.isEmpty then return {}
-  let code := proc.code.toList
   let accesses := (sites.map Prod.fst).eraseDups
-  let tests := (code.filterMap indexLimit?).eraseDups
-  let rules := (accesses.flatMap fun (s,i) =>
-    tests.filterMap fun (j,n) => if i == j && s != i && s != n then some (Rule.mk s i n) else none).take 8
+  let rules := candidates accesses (Search.pairs proc.code indexLimit?)
   if rules.isEmpty then return {}
-  let lengths := code.filterMap fun
+  let lengths := proc.code.filterMap fun
     | .step (.len limit storage) .. => some (storage,limit)
     | _ => none
   let gates := ((rules.filter (usableGate proc.decl)).map fun r => (r.storage,r.limit)).eraseDups

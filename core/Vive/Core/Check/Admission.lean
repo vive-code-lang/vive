@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements.Uses
+import Vive.Core.IR.TypeTraversal
 import Vive.Core.CallFrame.Model
 
 namespace Vive.Core.Admission
@@ -47,8 +48,7 @@ private partial def nominal (records : Std.HashMap String Record) (seen : Reache
     let seen := r.fields.foldl (fun acc f => nominal records acc f.ty) seen
     return r.anchor.elim seen (nominal records seen)
   | .host (.record n) | .host (.slice (.record n)) => nominal records seen (.named n [])
-  | .view _ t | .array _ t | .arrayPrefix _ t | .destinations t | .destination t | .cell t | .buf t | .compact t | .ref t | .slice t | .slots t => nominal records seen t
-  | _ => seen
+  | t => t.inner?.elim seen (nominal records seen)
 
 def recordTerms (records : Std.HashMap String Record) (types : List Ty) :=
   (types.foldl (nominal records) {}).records

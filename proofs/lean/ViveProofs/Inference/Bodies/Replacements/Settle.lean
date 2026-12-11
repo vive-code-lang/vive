@@ -76,9 +76,9 @@ private theorem selected {q : Snapshot old} (h : Input allowed q) (m : Satisfied
 
 private theorem settle {q : Snapshot old} (h : Input allowed q) (m : Satisfied q σ) (xs : List Edge)
     (hits : xs ⊆ deferredEdges q) : Batch allowed q (settleReplacements xs q).2 σ := by
-  let accept := PrivateInputs.scalarPair q.types (PrivateInputs.replacementTypes q.forest xs)
+  let accept := PrivateInputs.valuePair q.types (PrivateInputs.replacementTypes q.forest xs)
   have r := selected h m xs hits accept
-  change Batch allowed q ((if xs.any (PrivateInputs.touchesScalar q.types q.forest) then picks accept xs else pure ()) q).2 σ
+  change Batch allowed q ((if xs.any (PrivateInputs.touchesValue q.types q.forest) then picks accept xs else pure ()) q).2 σ
   split
   · exact r
   · exact .refl h m

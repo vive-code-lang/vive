@@ -6,6 +6,7 @@
    need only the descriptors and loan adapters in vive_abi.h. */
 #include "vive_abi.h"
 #include "vive_words.h"
+#include "vive_ranges.h"
 #include "vive_views.h"
 #include "vive_buffers.h"
 #include "vive_slots.h"

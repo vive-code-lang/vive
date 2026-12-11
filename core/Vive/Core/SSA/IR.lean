@@ -154,14 +154,20 @@ structure Graph extends Body where
   flow_eq : flow.get = ProcFlow.ofCode frame
   joins_eq : joins.get = Parameter.Index.build sites.size parameters
 
-def Graph.ofSites (sites : Array Site) (heads : Array Nat) (params : Array Parameter)
+/-- Keep an existing allocation when lowering these sites provably gives
+    the same frame. Both graph constructors share the deferred indices. -/
+abbrev Graph.allocated (sites : Array Site) (frame : Array Core.Instr)
+    (lowered : frame = sites.map Site.lower) (heads : Array Nat) (params : Array Parameter)
     (values : Values) (calls : Signatures) (fixedInputs : Array Bool := #[]) : Graph :=
-  let frame := sites.map Site.lower
   let size := sites.size
   { sites, heads, parameters := params, values, calls, fixedInputs
-    frame, frame_eq := rfl
+    frame, frame_eq := lowered
     flow := Thunk.mk fun _ => ProcFlow.ofCode frame, flow_eq := rfl
     joins := Thunk.mk fun _ => Parameter.Index.build size params, joins_eq := rfl }
+
+def Graph.ofSites (sites : Array Site) (heads : Array Nat) (params : Array Parameter)
+    (values : Values) (calls : Signatures) (fixedInputs : Array Bool := #[]) : Graph :=
+  Graph.allocated sites (sites.map Site.lower) rfl heads params values calls fixedInputs
 
 /-- Block parameters in reverse construction order. -/
 def Graph.parametersAt (g : Graph) (pc : Nat) : List Parameter :=

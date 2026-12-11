@@ -9,54 +9,18 @@ open Vive.Core Check
 
 open ExclusiveSlices
 
-private def Rows (d : Proc) (xs : Array Line) : Prop :=
-  (xs.toList.all fun row => multiple row.words) ∧
-  xs.toList.map Line.location = List.replicate xs.size d.location
-
-private theorem Rows.append (a : Rows d xs) (b : Rows d ys) : Rows d (xs ++ ys) := by
-  simp [Rows, a.1, a.2, b.1, b.2, List.replicate_append_replicate]
-
-private theorem Rows.drops (test : Slot → Bool) (args : List Slot) :
-    Rows d (args.filterMap fun s => if test s then
-      some ({location := d.location, content := .text ["drop",s.name]} : Line) else none).toArray := by
-  simp [Rows, List.all_eq_true, List.eq_replicate_iff, List.mem_filterMap]
-  constructor
-  · intro x _
-    cases test x <;> rfl
-  · rintro _ _ _ _ _ rfl rfl
-    rfl
-
-private theorem Rows.push (h : Rows d rows) (a : Rows d #[line]) : Rows d (rows.push line) := by
-  rw [Array.push_eq_append_singleton]
-  exact h.append a
-
-private theorem Rows.maybe (c : Bool) (r : Rows d xs) : Rows d (if c then #[] else xs) := by
-  split <;> first | exact r | exact ⟨rfl,rfl⟩
-
-private theorem Rows.close (c : Bool) {a a' : String} {b b' : List (String × Nat)}
-    (r : Rows d xs) (s : Rows d ys) :
-    Rows d (if c then (a,b,xs) else (a',b',ys ++ xs)).2.2 := by
-  split <;> first | exact r | exact s.append r
-
-private theorem attached {q d : Proc} (site : q.location = d.location) (rows : Rows d q.body) :
-    Attached d q := .fixed site rows.1 (by unfold flat; rw [site]; exact rows.2)
+theorem attached_wrapper (w : Wrapper) (d : Proc) : Attached d (w.install d) := by
+  have rows : ∀ row ∈ w.code.lines d, multiple row.words ∧ row.location = d.location := by
+    intro row mem
+    simp only [AdapterBody.lines,Array.mem_toArray,List.mem_append,List.mem_map,List.mem_cons] at mem
+    rcases mem with ⟨_,_,rfl⟩ | rfl | ⟨_,_,rfl⟩ <;> exact ⟨rfl,rfl⟩
+  refine ⟨⟨List.all_eq_true.mpr ?_,fun row hit => (rows row hit).2⟩,rfl⟩
+  exact fun row hit => (rows row (by simpa [Wrapper.install] using hit)).1
 
 private theorem worker (ok : editWorker n spelling sym d kind = .ok pair) : Attached d pair.1 := by
-  simp only [editWorker,pure_bind] at ok
-  split at ok <;> try contradiction
-  rcases selected ok with ok | ok <;> try contradiction
-  rcases selected ok with ok | ok <;> try contradiction
-  cases kind <;> cases Except.ok.inj ok <;> refine attached ?_ ?_ <;> try rfl
-  all_goals
-    change Rows d ((_ ++ _) : Array Line)
-    apply Rows.append
-    · first
-      | apply Rows.append
-        · first | exact ⟨rfl,rfl⟩ | apply Rows.append <;> exact ⟨rfl,rfl⟩
-        · first | exact ⟨rfl,rfl⟩ | apply Rows.maybe; exact ⟨rfl,rfl⟩
-      | exact ⟨rfl,rfl⟩
-    · try apply Rows.close
-      all_goals first | exact ⟨rfl,rfl⟩ | exact (Rows.drops _ _).push ⟨rfl,rfl⟩
+  obtain ⟨v,r⟩ := pair
+  obtain ⟨_,_,_,_,rfl⟩ := edit_installed ok
+  exact attached_wrapper _ _
 
 def Resident (scope : ProcedureScope) (q : Proc) :=
   ∃ origin name d, scope.resolve origin name = .ok d ∧ Attached d q

@@ -3,7 +3,7 @@ import ViveProofs.Parser.Family.Composed.Directive
 import ViveProofs.Parser.Family.Assembly.Stage
 import ViveProofs.Parser.Family.Composed.Block
 import ViveProofs.Parser.Family.Projection.Rows
-import ViveProofs.Parser.Family.Output.Source
+import ViveProofs.Parser.Family.Output.Refusal
 import ViveProofs.Parser.Family.Composed.Binding
 
 /-! A composed template alternates between copying its body for
@@ -33,7 +33,7 @@ structure Rules where
 def physical (body : FamilyBody) (i : Nat) : ExpandedRow := ⟨body.rows[i]!,{number:=i+1}⟩
 
 def Action (w : Writer) (body : FamilyBody) (env : ScopeMap) (i : Nat)
-    (prev : Option Bool) (d : Option (Nat × Vive.Surface.Frame.FamilyAssembly.Directive)) :=
+    (prev : Option Bool) (d : Option (Nat × Vive.Surface.Frame.FamilyDirective.Action)) :=
   (Directive.Starts (margin body w.mask i) "static" ∧
     Projection.Choice w.codes w.path body.rows (physical body i) env prev d) ∨
   (¬Directive.Starts (margin body w.mask i) "static" ∧ d = none)

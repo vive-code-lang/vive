@@ -55,7 +55,7 @@ theorem Required.authored (h : Required m row d payload) {text : String}
   exact (source_iff (Text.Document.indexed _) ..).mp src.2.1
 
 theorem Required.typed (h : Required m row d payload) :
-    ∃ fn b w f, let t := Templates.plan m.path d fn b
+    ∃ fn b w f, let t := Templates.plan {} m.path d fn b
       Contract d fn b ∧ SelfContained m.path d fn b ∧ Opened m.path payload.unit t w t.rigid ∧
       Solved w t.rigid f payload.requirements ∧ f.decl = w.decl ∧ Templates.PublishedTypes t t.rigid f := by
   obtain ⟨_,_,_,src⟩ := h.source

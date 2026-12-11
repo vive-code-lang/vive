@@ -3,6 +3,7 @@ import Vive.Core.Instantiation.Selection
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Requirements.Uses
 import Vive.Core.TypeBindings
+import Vive.Core.IR.TypeTraversal
 
 /-! Project the duties of a public generic after substituting the types supplied
     by its forwarding calls. Concrete admission still selects the actual body. -/
@@ -10,32 +11,50 @@ namespace Vive.Core.Declarations
 
 open Requirements (Use Table)
 
+/-- Spellings that resolve to the given procedure in the requesting module. -/
+structure LocalNames where
+  origin : String
+  names : Std.HashMap String String
+
 structure RequirementView where
   methods : MethodTable
   rows : Table
   procedures : Std.HashMap String Proc
   records : List Record
-  origin : Option String
+  caller : Option LocalNames
 
-private partial def RequirementView.visibleType (v : RequirementView) : Ty → Bool
-  | .named name args =>
-    !(v.records.find? (·.name == name)).any (fun r => r.isPrivate && v.origin != some r.origin) &&
-      args.all v.visibleType
-  | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t | .slots t | .compact t | .ref t | .slice t => v.visibleType t
-  | _ => true
+private def RequirementView.visibleType (v : RequirementView) (t : Ty) : Bool :=
+  !t.anyTerm fun
+    | .named n _ => (v.records.find? (·.name == n)).any (fun r => r.isPrivate && !v.caller.any (·.origin == r.origin))
+    | _ => false
 
 private def RequirementView.visible (v : RequirementView) (app : ProcInstance) : Bool :=
-  v.procedures[app.name]?.any (fun p => !p.isPrivate || v.origin == some p.origin) &&
-    app.types.all v.visibleType
+  let callable := match v.caller with
+    | some local_ => local_.names.contains app.name
+    | none => v.procedures[app.name]?.any (!·.isPrivate)
+  callable && app.types.all v.visibleType
 
 private def forward (site duty : Use) (bindings : List (String × Ty)) : Use :=
   {site with goal := duty.goal.subst bindings
              selectedBody := duty.selectedBody.map (·.subst bindings)}
 
+private noncomputable def remaining (v : RequirementView) (path : List String) :=
+  v.procedures.keys.filter (!path.contains ·)
+
+private theorem forward_lt (v : RequirementView) (fresh : ¬path.contains name)
+    (hit : v.procedures[name]? = some impl) :
+    (remaining v (name :: path)).length < (remaining v path).length := by
+  have sub : remaining v (name :: path) = (remaining v path).filter (· != name) := by
+    simp only [remaining,List.filter_filter,List.contains_cons,Bool.not_or,bne]
+  rw [sub,List.length_filter_lt_length_iff_exists]
+  refine ⟨name,?_,by simp⟩
+  simpa [remaining,Std.HashMap.mem_keys,Std.HashMap.mem_iff_contains,
+        Std.HashMap.contains_eq_isSome_getElem?,hit] using fresh
+
 /-- Visit each receiver application once per public declaration. Seeing the same
     implementation again with different arguments can require further concrete
     specialization. Its public caller is the name the client can actually check. -/
-private partial def RequirementView.expand (v : RequirementView) (root : ProcInstance)
+private def RequirementView.expand (v : RequirementView) (root : ProcInstance)
     (path : List String) (u : Use) : StateM (Std.HashSet ProcInstance) (List Use) := do
   let deferred := fun app => [{u with selectedBody := some app}]
   if u.selectedBody.isSome then return [u]
@@ -47,38 +66,40 @@ private partial def RequirementView.expand (v : RequirementView) (root : ProcIns
   | .bytePlain _ | .workerSafe _ | .isolated _ | .restricted .. | .sharedBank .. => return [u]
   | .disposeOnFault app ty =>
     return (Requirements.guardedResidents v.records ty).map fun t => {u with goal := .disposeOnFault app t}
-  | .binding name types =>
-    let app := ProcInstance.mk name types
-    if let some choices := v.methods.lookup name then
-      match choices.choose types ProcedureBindings.fixedReceiver? with
+  | .binding app =>
+    if let some choices := v.methods.lookup app.name then
+      match choices.choose app.types ProcedureBindings.fixedReceiver? with
       | .exact _ => return []
       | .forward inst =>
         if (← get).contains inst then return []
-        if path.contains inst.name then return deferred root
-        let some impl := v.procedures[inst.name]? | return deferred app
-        modify (·.insert inst)
-        let bindings := impl.params.zip inst.types
-        let duties := (v.rows[inst.name]?.getD []).reverse
-        return (← duties.mapM fun duty => v.expand root (inst.name :: path) (forward u duty bindings)).flatten
-      | .missing => if (choices.receiverTarget? types).isSome then return deferred app
+        if _fresh : path.contains inst.name then return deferred root
+        else match _found : v.procedures[inst.name]? with
+          | none => return deferred app
+          | some impl =>
+            modify (·.insert inst)
+            let bindings := impl.params.zip inst.types
+            let duties := (v.rows[inst.name]?.getD []).reverse
+            return (← duties.mapM fun duty => v.expand root (inst.name :: path) (forward u duty bindings)).flatten
+      | .missing => if (choices.receiverTarget? app.types).isSome then return deferred app
       | .original => pure ()
     return [u]
+termination_by (remaining v path).length
+decreasing_by exact forward_lt v _fresh _found
 
 private def RequirementView.publish (v : RequirementView) (root : ProcInstance) (u : Use) : Use :=
   let accessible := match u.selectedBody with
     | some app => v.visible app
     | none => match u.goal with
       | .property _ ty | .bytePlain ty => v.visibleType ty
-      | .binding name ts => v.visible ⟨name, ts⟩
-      | .workerSafe app | .isolated app | .restricted app _ | .sharedBank app _ => v.visible app
+      | .binding app | .workerSafe app | .isolated app | .restricted app _ | .sharedBank app _ => v.visible app
       | .disposeOnFault app ty => v.visible app && v.visibleType ty
   if accessible then u else {u with selectedBody := some root}
 
-def RequirementView.forProcedure (v : RequirementView) (name : String) (d : Proc) : List Use := Id.run do
+private def RequirementView.duties (v : RequirementView) (d : Proc) : List Use := Id.run do
   let uses := (v.rows[d.name]?.getD []).reverse
   -- The inference graph has already reduced ordinary type properties.
   if uses.all (fun u => u.selectedBody.isNone && u.goal matches .property ..) then return uses
-  let root := ProcInstance.mk name (d.params.map Ty.var)
+  let root := ProcInstance.mk d.name (d.params.map Ty.var)
   let expanded := ((uses.mapM (v.expand root [])).run' {}).flatten
   let drops := expanded.filterMap fun u => match u.selectedBody, u.goal with
     | none, .property .dispose t => some t | _, _ => none
@@ -91,5 +112,11 @@ def RequirementView.forProcedure (v : RequirementView) (name : String) (d : Proc
     | none, .disposeOnFault app t => if drops.contains t || safe.contains app then none else some (v.publish root u)
     | _, _ => some (v.publish root u)
   return (rows.foldl Use.insertReported []).reverse
+
+def RequirementView.forProcedure (v : RequirementView) (d : Proc) : List Use :=
+  let row := v.duties d
+  match v.caller with
+  | none => row
+  | some local_ => row.map (·.rename fun n => local_.names[n]?.getD n)
 
 end Vive.Core.Declarations

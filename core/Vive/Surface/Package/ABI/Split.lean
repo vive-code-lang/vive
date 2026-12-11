@@ -35,7 +35,7 @@ structure Both where
   homes : Std.HashMap String Home := {}
 
 def allocate (r : ResultSlots) (preferred carrier : String) : ResultSlots × Lane :=
-  let (slots,name) := r.slots.add ⟨preferred,some carrier,false,false,none⟩
+  let (slots,name) := r.slots.add ⟨preferred,some carrier,false,.place,none⟩
   ({r with slots,outputs := r.outputs.push name},⟨name,r.slots.formals.size⟩)
 
 /-- A previous exit's home is available when its nominal type agrees

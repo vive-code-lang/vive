@@ -125,7 +125,7 @@ def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln :
     let (width,count) ← match config with
       | [count] => pure (none,count)
       | [storage,count] => do pure (some (← tableWidth storage),count)
-      | _ => throw "expected 'tabulate [u8|u16|u32|u64] count'"
+      | _ => throw "expected 'tabulate [u8|u16|u32|u64|word] count'"
     let some n := count.toNat? | throw s!"expected a decimal table count, got '{count}'"
     return { p with tabulate := some { count := n, width, sourceName := p.name, location := ln.location } }
   | "locals" :: _ => throw "locals must precede instructions and labels"
@@ -176,7 +176,7 @@ def declare (resolve : Resolve) (r : Reader) (loc : String) (words : List String
   let mut names := r.names
   let mut locals := r.locals
   for s in extra do
-    if names.contains s.name then throw s!"{loc}: duplicate slot name"
+    if names.contains s.name then throw s!"{loc}: duplicate slot name '{s.name}'"
     names := names.insert s.name
     locals := locals.push s
   return {r with names, locals}

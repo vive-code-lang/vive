@@ -10,7 +10,7 @@ import ViveProofs.Parser.Frames.Directives
     variant arms and unnamed payloads numbered within their own arm. -/
 namespace ViveProofs.Parser.Frames.Nominals
 open Vive.Surface (Cursor Token)
-open Vive.Surface.Frame hiding name Declaration
+open Vive.Surface.Frame hiding Declaration
 open Vive.Source (Declaration)
 open Operands (Operand operand_iff)
 open Declarations (Series manyWhile_iff)

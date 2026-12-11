@@ -39,12 +39,8 @@ theorem entering (us : Units) (env : TypeEnv) : erase (initial us env) = (groups
   rw [←List.filterMap_eq_map']
   exact extracts (plan := announce) (select := fun u => some (group u)) (fun s u => extracts announces u.2.declarations s) us env
 
-theorem prepares (ok : Elaboration.Environment.prepare e u = .ok out) : erase out = fill (erase e) (group u) := by
-  rcases u with ⟨path,m⟩
-  obtain ⟨mid,left,right⟩ := bind_ok ok
-  rw [reads (op := Elaboration.Environment.register path) (fun _ _ _ => registers) right,
-    reads (op := Elaboration.Environment.admitFrame path) (fun _ _ _ => framed) left]
-  rfl
+theorem prepares (ok : Elaboration.Environment.prepare e u = .ok out) : erase out = fill (erase e) (group u) :=
+  reads (op := Elaboration.Environment.register u.1) (fun _ _ _ => registers) ok
 
 theorem loaded {us : Units} (ok : us.foldlM Elaboration.Environment.prepare (initial us env) = .ok out) :
     erase out = populate env (groups us) := by

@@ -77,19 +77,29 @@ theorem row_position (b : Binders) (picked : row ∈ (b.family rows).rows.toList
   · obtain ⟨i,live,eq⟩ := Array.getElem_of_mem (Array.mem_toList_iff.mp picked)
     exact ⟨i,live,eq.symm⟩
 
+def LoopHead (joined splice : Bool) (s : Cursor) (b : Binders) (t : Cursor) :=
+  (token s).text = "static" ∧ (token (advance s)).text = (if splice then "expand" else "for") ∧
+    ∃ u, Head joined (advance (advance s)) b u ∧ (token u).text = "in" ∧ advance u = t
+
+theorem loopHead_iff : Reads (Frame.Family.loopHead joined splice) s b t ↔ LoopHead joined splice s b t := by
+  simp [Frame.Family.loopHead,head_iff,LoopHead,and_assoc,exists_and_left]
+  intro _ _
+  constructor
+  · rintro ⟨_,u,head,mark,next_,rfl⟩; exact ⟨u,head,mark,next_⟩
+  · rintro ⟨u,head,mark,next_⟩; exact ⟨b,u,head,mark,next_,rfl⟩
+
 def Header (scope : Option Frame.Family.Scope) (s : Cursor) (f : Frame.Family) (t : Cursor) (splice := false) :=
   (token s).text = "static" ∧ (token (advance s)).text = (if splice then "expand" else "for") ∧
     ∃ b v rows, Head scope.isSome (advance (advance s)) b v ∧ (token v).text = "in" ∧
       SelectRows scope b.tuple b.fields.size (advance v) rows t ∧ f = b.family rows
 
 theorem header_iff : Reads (Frame.familyHeader scope splice) s f t ↔ Header scope s f t splice := by
-  simp only [Frame.familyHeader,reads_bind,reads_expect,head_iff,selectRows_iff,
-    reads_pure,Header,and_assoc,exists_and_left,exists_eq_left']
+  simp only [Frame.familyHeader,reads_bind,loopHead_iff,selectRows_iff,reads_pure,Header,LoopHead]
   constructor
-  · rintro ⟨start,loop,_,_,b,v,h,foreach,_,rows,u,table,rfl,rfl⟩
-    exact ⟨start,loop,b,v,h,foreach,rows,table,rfl⟩
-  · rintro ⟨start,loop,b,v,h,foreach,rows,table,rfl⟩
-    exact ⟨start,loop,(),(),b,v,h,foreach,(),rows,t,table,rfl,rfl⟩
+  · rintro ⟨b,_,⟨start,loop,v,h,mark,rfl⟩,rows,_,table,rfl,rfl⟩
+    exact ⟨start,loop,b,v,rows,h,mark,table,rfl⟩
+  · rintro ⟨start,loop,b,v,rows,h,mark,table,rfl⟩
+    exact ⟨b,_,⟨start,loop,v,h,mark,rfl⟩,rows,t,table,rfl,rfl⟩
 
 theorem Header.names (h : Header scope s f t splice) : (f.names.toList.filter (· != "_")).Nodup ∧ 0 < f.names.size := by
   obtain ⟨_,_,_,_,_,head,_,_,rfl⟩ := h

@@ -240,7 +240,7 @@ fn short_edge text view val width key reverse -> index
   sample = read_short_word(.., start, count)?
   left = sample >> (extra << 3)
   shift = 8 - width << 3
-  right = sample & (0xffffffffffffffff >> shift)
+  right = sample & (word.max >> shift)
   select.nz near reverse right left
   if near == key
     select.nz offset reverse extra 0

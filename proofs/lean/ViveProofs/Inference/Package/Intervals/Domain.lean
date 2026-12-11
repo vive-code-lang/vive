@@ -81,7 +81,7 @@ theorem domains (ok : w.decl.value = .function w.function) (legal : Legal d) :
 end Trace
 
 def Produced (path : String) (src : ParsedModule) (decl : Decl) (r : NumericRequirements) (t : TypedBody) :=
-  ∃ fn b w f row q z sites out, let scheme := plan path decl fn b
+  ∃ fn b w f row q z sites out, let scheme := plan {} path decl fn b
     Contract decl fn b ∧ SelfContained path decl fn b ∧ Opened path src scheme w scheme.rigid ∧
       Trace w scheme.rigid f r row q z sites out ∧ PublishedTypes scheme scheme.rigid f ∧
       t = typedBody scheme.rigid f row q z

@@ -48,14 +48,14 @@ def wordTemporary (ts : Tokens) : Option (CType × Place × Tokens) := do
   let (.load (.outer p), .symbol "}" :: .symbol ")" :: tail) ← operand {} ts | none
   return (carrier,p,tail)
 
-def callHeadWith {α : Type} (read : Tokens → Option (α × Tokens)) : Tokens → Option (String × List α × Tokens)
+def callHeadWith {α : Type} (read : TokenReader α) : Tokens → Option (String × List α × Tokens)
   | .name symbol :: .symbol "(" :: ts => do
     guard (Lexer.identifier symbol)
-    let (args,rest) ← argumentsWith read ts
+    let (args,rest) ← TokenReader.arguments read ts
     return (symbol,args,rest)
   | _ => none
 
-def invocationWith {α : Type} (read : Tokens → Option (α × Tokens)) : Tokens → Option (Invocation α × Tokens)
+def invocationWith {α : Type} (read : TokenReader α) : Tokens → Option (Invocation α × Tokens)
   | .name "if" :: .symbol "(" :: ts => do
     let (sym,args,.symbol ")" :: rest) ← callHeadWith read ts | none
     let (yes,rest) ← jump rest

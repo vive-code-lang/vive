@@ -25,7 +25,7 @@ def Declarations.labels (d : Declarations) (g : Checked) (named : Selection.Name
   let originals := Lexical.Services.originals named
   let names := g.procs.map fun q =>
     let n := q.decl.name
-    (n,d.symbol q.decl.origin (originals n))
+    (n,d.symbol q.decl.origin (originals.get n))
   let index : Vive.Compiler.Package.WorkerIndex := {names := Std.HashMap.ofList names}
   let deployed := Std.HashMap.ofList (names.map Prod.swap)
   ⟨index.rename g,fun k => deployed.getD k k⟩

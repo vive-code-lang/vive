@@ -7,7 +7,7 @@ import ViveProofs.Scheduling.Lexical.Host.Layout.Retained
 namespace ViveProofs.Scheduling.Lexical.Host.Guards
 
 open Vive.Core
-open Vive.Compiler.Opt (ProbeABI)
+open Vive.Compiler (HostCall)
 open Vive.Compiler.Package (WordContract)
 open Vive.Compiler.Correspondence.Lexical
 open ViveProofs.Scheduling.Admission (Origin)
@@ -56,11 +56,11 @@ private theorem original : (Origin.program src).find name = some c.body.check.le
     c.body.check.lexical.entry.body
   simpa only [same] using read
 
-def rejected (ranges : List WordContract) (abi : ProbeABI) :=
+def rejected (ranges : List WordContract) (abi : HostCall) :=
   ranges.any (!·.accepts (abi.arguments.toArray.map (·.word?)))
 
 include c in
-theorem rejected_eq (prep : ProbeABI.prepare p name values_ = .ok abi) :
+theorem rejected_eq (prep : HostCall.prepare p name values_ = .ok abi) :
     rejected ranges abi = !permits src name (inputs abi) := by
   have eq := validates_iff c.guards (prepared c.selected prep)
   rw [scalars] at eq

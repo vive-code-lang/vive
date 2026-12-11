@@ -5,18 +5,9 @@ import ViveProofs.Grammar.Keywords
 import ViveProofs.Grammar.Shapes
 
 /-! The logical update uses a place as its destination and an operator from the
-    update table. The source-level grammar and production table can
-    be checked together on any edition of the EBNF. -/
+    numeric precedence classes. Check both against any EBNF edition. -/
 namespace ViveProofs.Parser.Layout.Emission
 open Vive.Surface
-open Vive.Surface.Frame.Logical.Layout.Line (updates)
-
-theorem updates_iff (word : String) : word ∈ updates ↔ 5 ≤ priority word := by
-  constructor
-  · exact (show ∀ w ∈ updates, 5 ≤ priority w by decide +kernel) word
-  · intro high
-    have member := priority_mem (name:=word) (by omega)
-    exact (show ∀ p ∈ precedences, 5 ≤ p.2 → p.1 ∈ updates by decide +kernel) (word,priority word) member high
 
 namespace Update
 open Grammar (Rules Rule Derives DeclaredWords)
@@ -82,10 +73,10 @@ theorem Declared.compound (h : Declared g) (raw : Compound ts) (head : vocabular
 /-- A separator at a distinct source position is never removed by an update. -/
 theorem written_comma (mark : ts[1]!.text = ",")
     (distinct : ts[1]!.line ≠ ts[2]!.line ∨ ts[1]!.column ≠ ts[2]!.column) :
-    Frame.Logical.Layout.Line.update ts = ts := by
-  have eq : operatorIndex ts = 1 := by rcases distinct with d|d <;> simp [operatorIndex,d]
+    Frame.Logical.Layout.Line.tableUpdate ts = ts := by
+  have none : ¬operatorSeparator ts := by rcases distinct with d|d <;> simp [operatorSeparator,mark,d]
   apply Array.toList_inj.mp
-  simp [updated,ordinary,eq,Compound,mark,updates]
+  simp [updated,ordinary,none]
 
 theorem Declared.prefix_iff (h : Declared g) (dest op eq : Token) (tail : List Token) :
     Compound (dest :: op :: eq :: tail).toArray ↔ Derives g vocabulary (ref "numeric-op") [op] ∧ eq.text = "=" := by
