@@ -35,7 +35,7 @@ theorem parameter_count : (callableInfo m n params t bs es).parameters.length = 
 
 theorem parameter_at {i : Nat} (hit : params[i]? = some p) (typed : p.type = some t) :
     (callableInfo m n params result bs es).parameters[i]? = some (parameter p t) := by
-  simp [callableInfo, Id.run, hit, typed, parameter, SignatureParameter.declared, SignatureParameter.value]
+  simp [callableInfo, Id.run, hit, typed, parameter, SignatureParameter.declared, SignatureParameter.declaredWith, SignatureParameter.value]
   cases p.mode <;> rfl
 
 /-- The complete key list for a compact package signature. -/

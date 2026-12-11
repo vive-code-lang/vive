@@ -5,8 +5,28 @@ import Vive.Surface.Driver.Origins
 import Vive.Surface.Authoring.Graph
 import Vive.Surface.Program
 
-namespace Vive.Surface.Driver.FrameRequest
+namespace Vive.Surface.Driver
 open Lean _root_.System
+
+/-- The lexical traversal classifies a braced module using the tokens it parses. -/
+inductive FileInput where
+  | raw (source : String)
+  | modules (graph : ModuleGraph)
+
+def FileInput.text : FileInput → String
+  | .raw text => text
+  | .modules graph => graph.modules[0]!.source
+
+def FileInput.read (path : FilePath) (opts : Program.LoadOptions) (supplied : Option String) : IO FileInput := do
+  let text? ← match supplied with
+    | some text => pure (some text)
+    | none => try pure (String.fromUTF8? (← Source.readRegularFile path)) catch _ => pure none
+  if let some text := text? then
+    if !Preamble.present text && Source.isPhysicalSource text then return .raw text
+  let standalone := (opts.features.getObjValAs? Bool "isolated_failure_scopes").toOption.getD false
+  return .modules (← ModuleGraph.load path supplied opts.files standalone (if supplied.isNone then text? else none))
+
+namespace FrameRequest
 
 structure Input where
   name : String
@@ -17,15 +37,20 @@ structure Input where
   physical : Thunk Source.Module
 
 /-- Capture physical file imports through the same loader as Core and package clients. -/
-def capture (path : FilePath) (text : String) (r : Json) : IO (Source.Files × Option Surface.Frontend) := do
+def capture (path : FilePath) (source : FileInput) (r : Json) : IO (Source.Files × Option Surface.Frontend) := do
   let entry ← ModuleGraph.overlayPath ((← IO.currentDir) / path)
   let dir := entry.parent.getD "."
-  let mut supplied := [(entry.toString,text)]
+  let mut supplied := [(entry.toString,source.text)]
   if let some obj := field? r "files" then
     for (name,value) in (← IO.ofExcept obj.getObj?).fold (fun xs k v => (k,v)::xs) [] do
       let actual ← ModuleGraph.overlayPath (dir / name)
       unless actual == entry do supplied := (actual.toString, ← IO.ofExcept value.getStr?) :: supplied
-  let snap ← Source.Snapshot.capture [entry] supplied {}
+  let initial ← match source with
+    | .raw _ => pure ({} : Source.Snapshot)
+    | .modules graph => do
+      let (_,frame,values?) ← IO.ofExcept (Source.frameGraph graph)
+      pure (Source.Snapshot.withFrame {} entry.toString graph frame values?)
+  let snap ← Source.Snapshot.capture [entry] supplied {} initial
   return (← IO.ofExcept snap.toFiles.bindFrameImports,snap.entryValues?)
 
 /-- The physical reader has no logical argument modes for inferring loans.
@@ -44,13 +69,13 @@ private def physicalModule (root : Source.Module) (procs : List Core.Proc) : Sou
     return {d with header := {d.header with content := .text words}}
   {root with declarations}
 
-def load (path : FilePath) (text : String) (r : Json) : IO Input := do
-  let (files,values?) ← capture path text r
+def load (path : FilePath) (source : FileInput) (r : Json) : IO Input := do
+  let (files,values?) ← capture path source r
   let modules ← IO.ofExcept files.modules
   let program := (← IO.ofExcept (Frontend.declarations modules)).program
   let checked ← IO.ofExcept (Core.check program)
   let some root := modules.head? | throw (IO.userError "missing frame module")
-  return ⟨Frame.moduleName path.toString text,root,files,values?,checked,
+  return ⟨Frame.moduleName path.toString source.text,root,files,values?,checked,
     Thunk.mk (fun _ => physicalModule root program.procs)⟩
 
 /-- Use the loader's saved edges. Resolving a symlink again here could
@@ -85,4 +110,5 @@ def Input.sources (i : Input) : Authoring.CapturedSources := Id.run do
         lookups := lookups.insert (logical,target) ⟨name,!Source.FileImport.isPath dep.name,none⟩
   return ⟨⟨label,links⟩,Std.HashMap.ofList i.files.sourceTexts,toJson i.root.imports,lookups⟩
 
-end Vive.Surface.Driver.FrameRequest
+end FrameRequest
+end Vive.Surface.Driver

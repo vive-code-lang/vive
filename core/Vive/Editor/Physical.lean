@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Surface
+import Vive.Surface.Driver.AuthoredFrames
 import Vive.Source.Comments
 import Vive.Surface.Driver.FrameSignature
 import Vive.Compiler.Load
@@ -152,11 +153,12 @@ def Document.frameSymbol (doc : Document) (name : String) (ts : Token × Token)
     (sig : Surface.Driver.SignatureInfo) : Symbol :=
   {doc.symbolAt name ts .function "" with target := sig.name}.signature sig
 
-def Index.headers (idx : Index) (docs : Std.HashMap String Document) : Index := Id.run do
+def Index.headers (idx : Index) (docs : Std.HashMap String Document)
+    (members : List (String × Surface.Frame.Callable)) : Index := Id.run do
   let mut idx := idx
-  for (target,c) in idx.calls.toList do
+  for (target,c) in members do
     let some doc := docs[c.origin.file.getD "<source>"]? | continue
-    let sig := Surface.Driver.frameSignatureInfo idx.calls target c
+    let sig := Surface.Driver.frameSignatureInfo idx.calls target c idx.typeNames
     let name := doc.frameName target c
     let point := (Surface.Site.atPosition sig.line sig.column).token ""
     let ts := (doc.findProcedure name sig.line sig.column).getD (point,point)
@@ -269,7 +271,8 @@ def physical (doc : Document) (files : Std.HashMap String String)
   let locals := if graph.isSome && values.isNone then frameModules doc input docs else #[]
   let idx : Index := {doc,locals,files := Std.HashMap.ofList (input.sourcePaths.toList.map fun path => (path,path))}
   let calls ← IO.ofExcept (input.callScope doc.path)
-  let idx := {idx with calls}.headers docs
+  let authored := Surface.Driver.AuthoredFrames.ofFiles input values doc.path calls
+  let idx := {idx with calls, typeNames := (Surface.Driver.sourceTypeNames calls).bindings}.headers docs authored.entries
   let idx := values.elim idx idx.frameValues
   let units ← match input.modules with
     | .error e => return {idx with error := some e}
