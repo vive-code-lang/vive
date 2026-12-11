@@ -98,7 +98,8 @@ def setup (p : Program) (d : Proc) (code : Array Instr) (slots : Array Slot)
   let mayRefuse := d.mayRefuse withoutErr.contains
   let vacancies := VacantSuffix.analyze code plan mayRefuse
   { code, slots, materialize
-    scope := ⟨p,d,(slots[·]!),LoanLiveness.bindingSites p d code⟩
+    scope := { program := p, decl := d, slot := (slots[·]!)
+               bindingSites := LoanLiveness.bindingSites p d code }
     places := Places.ofSlots slots
     returnedWindows := namedWindows slots
     loanStates := slots.any fun slot => !slot.ty.isScalar
