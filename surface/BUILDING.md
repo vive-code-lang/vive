@@ -230,7 +230,7 @@ over `Words` and the Core procedure over a `span`, respectively.
 ./vive signature std/search.vive --entry lower_bound
 ```
 
-`check`, `run` and `export` use the same lookup. For example, the
+`check`, `core-api`, `run` and `export` use the same lookup. For example, the
 bundled `bits_expand_msb8` returns `1` when only the high bit is set.
 
 <!-- vive:run -->
