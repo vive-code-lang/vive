@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Token
+import Vive.Surface.Frame.CodeNames.Pool
 import Vive.Source.Syntax
 
 /-! Code families, their imported rows and scoped member lookup. -/
@@ -24,6 +25,11 @@ structure CodeGroup where
   attributes : Option CodeGroup.Attributes := none
   byValue : Thunk {m // m = CodeGroup.namesByValue members} :=
     Thunk.mk fun _ => ⟨CodeGroup.namesByValue members,rfl⟩
+  namePool : Thunk {p // p = NameIndex.pack members} :=
+    Thunk.mk fun _ => ⟨NameIndex.pack members,rfl⟩
+
+/-- Indexed reads of one family share their keys, offsets and name bytes. -/
+def CodeGroup.spellings (g : CodeGroup) : NameIndex × BytePool := g.namePool.get.val
 
 instance : Inhabited CodeGroup := ⟨{family := "", byName := {}, members := #[]}⟩
 
