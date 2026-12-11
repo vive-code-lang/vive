@@ -4,7 +4,7 @@ import Vive.Core.Reference.Machine
 namespace Vive.Core.LiteralBranches
 open Reference Reference.Machine
 
-private theorem Hop.exec_steps (edge : Hop proc pc dst) (s : Slots) :
+private theorem jump_steps (edge : CheckedProc.DirectOrJump proc pc dst) (s : Slots) :
     ∃ steps, steps ≤ 1 ∧ ∀ fuel, exec program policy (steps+fuel) ⟨proc,pc,s⟩ stack m =
       exec program policy fuel ⟨proc,dst,s⟩ stack m := by
   cases edge with
@@ -34,7 +34,7 @@ theorem Arm.exec_steps (arm : Arm proc pc) (s : Slots) :
   have write : runOp policy s m (.set arm.dst (.lit arm.value)) = .ok ⟨true,t,m⟩ := rfl
   have go : advance program policy ⟨proc,pc,s⟩ stack m = .ok (.next ⟨proc,next,t⟩ stack m) := by
     simp [advance,source,write,bind,pure,Except.bind,Except.pure]
-  obtain ⟨n,bound,hop⟩ := edge.exec_steps (program := program) (policy := policy) (stack := stack) (m := m) t
+  obtain ⟨n,bound,hop⟩ := jump_steps edge (program := program) (policy := policy) (stack := stack) (m := m) t
   refine ⟨1+n,by omega,by omega,?_⟩
   intro fuel
   rw [Nat.add_assoc,Nat.add_comm 1 (n+fuel)]
