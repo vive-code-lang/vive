@@ -319,7 +319,7 @@ frame-statement = logical-statement | frame-exit | frame-conditional | frame-gua
 frame-guard = "guard", logical-values, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
 (* After "private" alone the name begins with an identifier outside the declaration keywords. *)
 logical-introducer = [ "private" | "policy" ], "fn" | "private" ;
-logical-procedure = logical-introducer, frame-word, [ "cold" ], [ "open", "in", frame-word ], [ progress ],
+logical-procedure = ( logical-introducer | "pub", "fn" ), frame-word, [ "cold" ], [ "open", "in", frame-word ], [ progress ],
                     [ "[", arithmetic-mode, "]" ],
                     ( ( logical-signature | logical-frame-states | ":", CORE-NAME ),
                       ( "=", logical-body-results, NEWLINE | logical-body )

@@ -1921,6 +1921,7 @@ kernel short return, durability or general native refinement.</p>
 </section><section class="chapter"><h2 id="visibility-and-named-frames">Visibility and named frames</h2>
 <p><a id="vc-012"></a></p>
 <h3 id="vc-012-public-contracts-are-closed"><span class="rule-id"><a href="#vc-012">VC-012</a> · <a href="../../surface/spec/SPEC.html#vc-012" aria-label="Surface rule VC-012">Surface rule</a></span>Public contracts are closed</h3>
+<p>An indented logical procedure introduced by <code>fn</code> or <code>pub fn</code> publishes the same Core declaration. In an ordinary braced module, <code>pub fn</code> publishes that declaration and <code>fn</code> keeps it local.</p>
 <p>A public declaration tells a caller what to supply and which places it will recover. The defining module controls access to private fields, while the linked checker resolves the implementations used by the call. Read <a href="#package-contracts">package contracts</a> to pin a public promise and <a href="#declaration-queries">declaration queries</a> to inspect the resolved slots, origins and requirements.</p>
 <h4 id="package-contracts">Package contracts</h4>
 <p>In a mixed package, a physical file can import a local module by its short or package-qualified name. The loader resolves a declared package module before looking for a file. Within one scope, file and package imports that bind different paths to the same qualifier MUST be rejected. <a href="../../surface/spec/SPEC.html#s-module-023">Surface module lookup</a></p>

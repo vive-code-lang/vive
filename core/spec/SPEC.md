@@ -2218,6 +2218,8 @@ In the capacity-one Lean model, erasing ghost phase tags commutes with each queu
 <a id="vc-012"></a>
 ### VC-012 - Public contracts are closed
 
+An indented logical procedure introduced by `fn` or `pub fn` publishes the same Core declaration. In an ordinary braced module, `pub fn` publishes that declaration and `fn` keeps it local.
+
 A public declaration tells a caller what to supply and which places it will recover. The defining module controls access to private fields, while the linked checker resolves the implementations used by the call. Read [package contracts](#package-contracts) to pin a public promise and [declaration queries](#declaration-queries) to inspect the resolved slots, origins and requirements.
 
 #### Package contracts

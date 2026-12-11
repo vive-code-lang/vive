@@ -35,6 +35,7 @@ def value_imports(work):
         (work / f'{name}.vive').write_text(f"""module {name};
 domain Word = 0..18446744073709551615;
 pub value(x:Word) -> Word {{ return x +% {increment}; }}
+hidden(x:Word) -> Word {{ return x; }}
 """)
     (work / 'bridge.vive').write_text('imports alpha\n')
     app = work / 'caller.vive'
@@ -51,6 +52,15 @@ fn mixed(x:word) -> answer:word = value(x)? +% left.value(x)? *% 10 +% right.val
     app.write_text('import std.utf8 as u\n'
                    'fn valid(x:word) -> result:word = u.valid("é")? +% x\n')
     run_native_and_reference(work, app, 'valid', [(4, 5)])
+
+    for alias, provider in [('left', 'alpha'), ('right', 'beta')]:
+        app.write_text(f"""import alpha as left
+import beta as right
+fn mixed(x:word) -> word = {alias}.hidden(x)?
+""")
+        refused = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+        assert refused.returncode == 1 and f"'{alias}.hidden' is private" in refused.stderr, refused.stderr
+        assert f"{provider}.vive:" in refused.stderr, refused.stderr
 
 
 def imported_marker_names(work):

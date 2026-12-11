@@ -90,7 +90,8 @@ def shortHead (s : Substring) :=
 def privateHead (s : Substring) := RowHead.begins s ["private","fn"] || shortHead s
 
 def functionHead (s : Substring) :=
-  RowHead.begins s ["fn"] || privateHead s || RowHead.begins s ["policy","fn"]
+  RowHead.begins s ["fn"] || privateHead s ||
+    RowHead.begins s ["pub","fn"] || RowHead.begins s ["policy","fn"]
 
 def logicalHead (s : Substring) :=
   functionHead s || [["extern"],["pub","extern"],assemblyWords].any (RowHead.begins s)
