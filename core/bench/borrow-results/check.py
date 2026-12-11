@@ -55,7 +55,7 @@ def rejected(tmp):
         'owned': ('proc bad in a:owner out?:ref<word>@a ok a out err a', 'fault', 'must be an incoming reference'),
         'incoming': ('proc bad in a:ref<word> out:ref<word>@a ok a out err a out', 'fault', 'vacant borrowed result'),
         'local_annotation': ('proc bad in a:ref<word> ok a err a', 'locals r:ref<word>@a\n  fault',
-                             'only borrowed results'),
+                             'a local borrow source requires a scoped record'),
         'drop_view': ('proc bad in vec:Vector<word> i:word ok = err =',
                       'locals view:ref<Vector<word>> item:ref<word> x:word\n  ref.local view vec\n'
                       '  call vector_get<word> view i item else no\n  drop view\n  ref.word x item\n  fault\nno:\n  fault',

@@ -79,7 +79,7 @@ theorem enter_source (fetch : b.Source) (valid : b.Valid claims) :
     have plain := b.callee.plain
     simp [Typing.body] at plain
     simp [plain.1]
-  simp [Machine.advance, site fetch, operation, SlotTransfer.prepare, Machine.findProc, src, local_, parked, Frame, Flow.frameAt,
+  simp [Machine.advance, site fetch, operation, prepare_empty, Machine.findProc, src, local_, parked, Frame, Flow.frameAt,
     initialSlots, Machine.frame, arguments, pure, Except.pure, bind, Except.bind]
 
 theorem push (parent : Active img b.caller initial b.pc s store) (prev : Stack img b.caller initial stack parents n)

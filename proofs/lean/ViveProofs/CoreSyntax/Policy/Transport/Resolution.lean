@@ -1,35 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Policy.Transport.Placement
+import ViveProofs.CoreSyntax.Policy.Transport.Preparation
 import ViveProofs.CoreSyntax.Refusal.Body
 
 /-! The recorded preparation plan fixes the operation selected at
-    the original PC. A refusal suffix may Refusal.rewrite its source
+    the original PC. A refusal suffix may rewrite the source
     words while preserving every annotation on that line. -/
 namespace ViveProofs.CoreSyntax.Policy.Transport
 open Vive.Core
 open Diagnostics.Sites (Path)
-
-def metadata (line : Line) := {line with content := .text []}
-
-open Vive.Source (Invocation)
-
-def sent (from_ : Invocation) (operands : Option (List String)) (cleanup : Bool) : Invocation :=
-  {from_ with binding := {from_.binding with operands},edge := if cleanup then from_.edge.insertOnSuccess else from_.edge}
-
-/-- Operand preparation can replace actuals and insert a success
-    cleanup. The request keeps its target and grant selectors. -/
-structure Written (source row : Line) (edge : Check.Continuation) : Prop where
-  notes : metadata row = metadata source
-  payload : ∃ request actuals cleanup, source.content.call? = .ok (some request) ∧
-    row.content = .invoke (sent request actuals cleanup) ∧ edge = (sent request actuals cleanup).edge
-
-structure Prepared (b : Check.Elaboration.Body) (pc : Nat) (src : Line) (op : Op) (edge : Check.Continuation) : Prop where
-  written : ∃ line, b.decl.body[pc]? = some line ∧ Written src line edge
-  plan : b.callAt pc = some (op,edge)
-
-theorem Prepared.row (h : Prepared b pc src op edge) : ∃ line, b.decl.body[pc]? = some line ∧ metadata line = metadata src := by
-  obtain ⟨ln,hit,proof⟩ := h.written
-  exact ⟨ln,hit,proof.notes⟩
 
 private theorem note (x : Line) : metadata (Refusal.rewrite x) = metadata x := by
   unfold Refusal.rewrite; split <;> rfl
@@ -61,11 +40,12 @@ theorem Prepared.decoded (h : Prepared s.prepared pc ln op edge) :
   exact ⟨line,keep.trans same,hit,y,n,code⟩
 
 theorem Prepared.allocated (h : Prepared s.prepared pc ln (.call name ts args ws) edge) (f : o.Frame q s.candidate) :
-    ∃ i line windows, metadata line = metadata ln ∧ Passage s pc i line (.call name ts args ws) ∧
-      StepAt q.decl q.code i line (.call name ts args windows) := by
+    ∃ i line, ∃ reads : ReadMap, metadata line = metadata ln ∧ Passage s pc i line (.call name ts args ws) ∧
+      reads.Typed q.decl.slots.toArray ∧ StepAt q.decl q.code i line (.call name ts args (ws.map reads.window)) := by
   obtain ⟨line,keep,ready⟩ := h.decoded
   obtain ⟨i,path⟩ := step s ready
-  obtain ⟨windows,at_⟩ := path.call f
-  exact ⟨i,line,windows,keep,path,at_⟩
+  obtain ⟨reads,typed,made⟩ := path.emitted f
+  rw [ReadMap.call] at made
+  exact ⟨i,line,reads,keep,path,typed,made⟩
 
 end ViveProofs.CoreSyntax.Policy.Transport

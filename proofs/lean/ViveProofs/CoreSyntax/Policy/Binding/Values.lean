@@ -3,6 +3,7 @@ import Vive.Core.ValueInputs.Origin
 import Vive.Core.Check.Inputs
 import Vive.Core.Result.Lists
 import ViveProofs.CoreSyntax.Policy.Binding.Relation
+import ViveProofs.Diagnostics.SourceRows.Origin
 
 /-! Staging replaces a leading directive by output moves at
     successful exits. By-value bindings prepend input copies.

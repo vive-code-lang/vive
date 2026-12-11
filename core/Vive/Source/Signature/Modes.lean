@@ -5,16 +5,22 @@ import Vive.Source.Signature.Types
 namespace Vive.Source
 
 def SlotMode.marker? (word : String) : Option SlotMode :=
-  if word == "val" then some .value else if word == "read" then some .read else none
+  if word == "val" then some .value
+  else if word == "read" then some .read
+  else if word == "edit" then some .edit
+  else none
 
 def SlotMode.words (mode : SlotMode) (slot : String) : List String :=
   match mode with
   | .place => [slot]
   | .read => ["read",slot]
+  | .edit => ["edit",slot]
   | .value => ["val",slot]
 
-def Signature.hasReads (s : Signature) := s.entry.any fun
-  | .slot f => f.mode == .read
+def SlotMode.explicitAccess (mode : SlotMode) := mode == .read || mode == .edit
+
+def Signature.hasAccessModes (s : Signature) := s.entry.any fun
+  | .slot f => f.mode.explicitAccess
   | _ => false
 
 end Vive.Source

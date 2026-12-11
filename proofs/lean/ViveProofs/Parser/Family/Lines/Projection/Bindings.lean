@@ -124,14 +124,37 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
     | unsigned w => exact operand valid ⟨name_,.unsigned w⟩ got
     | floating p => exact operand valid ⟨name_,.floating p⟩ got
 
-theorem byName (h : ByName { codes, collection } pair n s rows t) (books : Books codes) (positive : 0 < n) :
+private theorem contextual (scope : Vive.Surface.Frame.Family.Scope) (bounds : Environment scope.rowBindings.get)
+    (clean : ∀ vs ∈ rows.toList, Written vs.toList) :
+    ∀ vs ∈ (scope.contextualRows key rows).toList, Written vs.toList := by
+  unfold Vive.Surface.Frame.Family.Scope.contextualRows
+  dsimp only
+  split
+  · split
+    · exact clean
+    rw [Array.toList_map]
+    intro vs mem
+    obtain ⟨raw,from_,rfl⟩ := List.mem_map.mp mem
+    rw [Array.toList_map]
+    intro x hx
+    obtain ⟨v,has,rfl⟩ := List.mem_map.mp hx
+    rw [Std.HashMap.getD_eq_getD_getElem?]
+    cases hit : scope.rowBindings.get[v]? with
+    | none => exact clean raw from_ v has
+    | some x => exact bounds _ _ hit
+  · exact clean
+
+theorem byName (h : ByName { codes, collection, rowBindings := .pure env } pair n s rows t)
+    (books : Books codes) (positive : 0 < n) (bounds : Environment env) :
     ∀ vs ∈ rows.toList, Written vs.toList := by
-  obtain ⟨_,_,_,bound⟩ := h
+  obtain ⟨_,_,_,raw,bound,rfl⟩ := h
+  refine contextual _ ?_ ?_
+  · exact bounds
   dsimp only [ResolvedRows] at bound
   split at bound
   · obtain ⟨ts,_,scan,lit,_⟩ := bound
     exact literal lit positive (stream (scanned_iff.mp scan))
-  obtain ⟨_,⟨g,found,read⟩ | ⟨_,_,absurd,_⟩⟩ | lit := bound
+  obtain ⟨_,⟨g,found,read⟩ | ⟨_,_,_,absurd,_⟩⟩ | lit := bound
   case inr => exact fun _ v => (lit.checked v).2
   rotate_left
   · cases absurd

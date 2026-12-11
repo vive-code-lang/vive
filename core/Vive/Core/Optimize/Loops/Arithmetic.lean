@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Optimize.Loops.Facts
-import Vive.Core.SSA.WordFacts
+import Vive.Core.SSA.WordFacts.Context
 import Vive.Core.Optimize.Loops.Ordered.Guards
 
 namespace Vive.Core.Loops.Arithmetic
@@ -154,7 +155,7 @@ private def fitted? (p : CheckedProc) (r : Region) (units : Std.HashMap SSA.Valu
 
 /-- Use fitted addresses before asking for a bound on a recurrence. -/
 def select (defs : Definitions p) (r : Region) (spans : Array Span) : Plan := Id.run do
-  let units := Thunk.mk fun _ => sources p r spans
+  let units := deferredIndex fun _ => sources p r spans
   let mut out : Plan := {}
   let mut memo : Memo := {}
   let mut growths : Std.HashMap SSA.Value (Option Growth) := {}

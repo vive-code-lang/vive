@@ -1,5 +1,3 @@
-import Std
-
 namespace Vive.Core.Compaction
 
 /-- The index is a proposition about the length. Lean erases it from each

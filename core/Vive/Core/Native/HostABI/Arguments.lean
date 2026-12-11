@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
+import Vive.Core.IR.ExitMasks
 import Vive.Core.Native.HostABI.Interface
 import Vive.Core.Native.HostABI.Publication
 import Vive.Core.Native.HostABI.Snapshot
@@ -13,9 +15,9 @@ private def checkLenders (records : List Record) (d : Proc) (byValue : Bool)
     (owned : Std.HashSet Ty) : Result (Std.HashSet Nat) := do
   let loans := d.args.filter fun s => !s.live && s.ty.isLoan
   if loans.isEmpty then return {}
-  let live := Std.HashSet.ofList d.yes
-  let lenders := Std.HashMap.ofList <| d.args.zipIdx.filterMap fun (s,i) =>
-    if s.live && live.contains s.name then some (s.name, (s,i)) else none
+  let lenders := d.withExitMask true d.args.length fun live =>
+    Std.HashMap.ofList <| Analysis.Indexed.filterMap d.args fun i s =>
+      if s.live && live s.name then some (s.name, (s,i)) else none
   let mut windows : Std.HashSet Nat := {}
   for s in loans do
     if byValue || isState s.ty || s.ty == .slice .bytes then

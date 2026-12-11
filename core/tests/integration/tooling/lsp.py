@@ -146,6 +146,18 @@ def session(work):
     rate = "fn probe(x) => rate(x, fee: 5)?"
     open_file("rates", "defaults word wrapping\nfn rate(x, base fee=2) => x + base + fee\n" + rate)
     ask(36, "signatureHelp", "rates", 2, rate.index("5"))
+    qualified = "fn probe ..left:Pair ..right:Pair => score(.., right.y: 5)?"
+    frame = "  score(seed 2 3, right.y: 4, value: result, code: why)?"
+    bundle = "fn bundle ..a:Pair ..b:Pair => score(..a, ..b, y: 6, 5)?"
+    open_file("groups", "defaults word wrapping\nsignature Pair x y\n"
+              "fn score(..left:Pair, ..right:Pair, fee=3) -> value ! code\n"
+              "  if !left.x fail 9\n  return left.x + right.y + fee\n"
+              f"{qualified}\nfn propagate seed -> result\n{frame}\n{bundle}\n")
+    ask(86, "signatureHelp", "groups", 5, qualified.index("5"))
+    ask(87, "signatureHelp", "groups", 7, frame.index("why"))
+    ask(88, "signatureHelp", "groups", 8, bundle.index("6"))
+    ask(89, "signatureHelp", "groups", 8, bundle.index("5"))
+    ask(90, "signatureHelp", "groups", 7, frame.index("3"))
     open_file("owner", "private record State open in sibling.vive read count:word held:word\n")
     for n, file in [(31, "sibling"), (32, "reader")]:
         open_file(file, "imports owner\nfn size(item:&State) -> n:word\n  return item.count\n")
@@ -168,14 +180,15 @@ def session(work):
     open_file("helper", "module helper; pub keep(x:Bool)->Bool !{spawn} {return x;}\n"
               "pub record Pair { n:word; }\n"
               "pub fn first(item:ref<Pair>) -> y:word = item.n;\n")
-    open_file("mixed", "module mixed; import helper as h;\n"
+    open_file("mixed", "module mixed; import helper as h; import helper as longer;\n"
               "pub run(x:Bool)->Bool !{spawn} {return h.keep(x);}\n"
-              "pub fn copy(item:ref<h.Pair>) -> y:word = h.first(item)?;\n")
+              "pub fn copy(item:ref<longer.Pair>) -> y:word = h.first(item)?;\n")
     call = len("pub run(x:Bool)->Bool !{spawn} {return ")
     ask(37, "signatureHelp", "mixed", 1, call + len("h.keep("))
     ask(38, "definition", "mixed", 1, call + 3)
     ask(39, "completion", "mixed", 1, call)
-    ask(47, "signatureHelp", "mixed", 2, len("pub fn copy(item:ref<h.Pair>) -> y:word = h.first("))
+    ask(47, "signatureHelp", "mixed", 2, len("pub fn copy(item:ref<longer.Pair>) -> y:word = h.first("))
+    ask(50, "definition", "mixed", 2, len("pub fn copy(item:ref<longer."))
     open_file("compact", "module compact;\n"
               "pub prefer[T](x:T,y:T)->T {return x;}\n"
               "pub present(view data:Bytes)->Bool {return true;}\n")
@@ -192,7 +205,8 @@ def session(work):
     start = len("module helper; pub ")
     assert values[38] == {**doc("helper"), "range": {"start": at(0, start), "end": at(0, start + 4)}}
     helpers = [s["label"] for s in values[39] if "keep" in s["label"] or "surface_link" in s["label"]]
-    assert helpers == ["h.keep"], helpers
+    assert sorted(helpers) == ["h.keep", "longer.keep"], helpers
+    assert values[50] == {**doc("helper"), "range": {"start": at(1, 11), "end": at(1, 15)}}
     assert values[47]["signatures"][0]["parameters"][0]["label"] == "item: ref<h.Pair>", values[47]
     assert values[48]["contents"]["value"] == "prefer[T](x: T, y: T) -> T"
     assert values[49]["contents"]["value"] == "present(view data: Bytes) -> Bool"
@@ -242,6 +256,11 @@ def session(work):
         inputs = values[id]["signatures"][0]["parameters"]
         assert len(inputs) == 3 and inputs[0]["label"].startswith("edit acc"), inputs
     assert values[36]["activeParameter"] == 2, values[36]
+    assert values[86]["activeParameter"] == 3, values[86]
+    assert values[87]["activeParameter"] == 6, values[87]
+    assert values[87]["signatures"][0]["label"].count("right.y") == 3, values[87]
+    active = [values[n]["activeParameter"] for n in (88, 89, 90)]
+    assert active == [3, 4, 2], active
     assert values[30]["contents"]["value"] == values[27]["signatures"][0]["label"]
     assert values[29]["activeParameter"] == 2 and len(values[29]["signatures"][0]["parameters"]) == 4
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]

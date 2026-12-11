@@ -329,6 +329,15 @@ to read `{"status":"ok","value":true}`. This form takes [typed inputs](../../sur
 and uses the public declaration to decode results and split exits. To run
 a packed copy, include the reachable bodies with `pack --body '*'`.
 Both `run` forms accept the same qualified names in the archive.
+If a checked body is missing, Reference names the procedure, its
+origin and the `--body` selection to use in the declaring package.
+For a private worker, use the full ID from the diagnostic or from
+`package calls`, including any source filename.
+
+The [command proof](../../proofs/lean/ViveProofs/Packages/Codec/Text/Pipeline.lean)
+covers both forms. Given the same request and byte payloads, reading certified
+images of the admitted package and its dependencies preserves the reply,
+including a logical call’s diagnostics. File reads and writes remain external.
 
 `calls` starts at `packet.valid` and finds `packet.read`. Use the IDs in
 `roots` and each node’s `calls` to look up `nodes[id]`. Its `sourceName`
@@ -363,6 +372,13 @@ In a value body, a local record or view can share an import alias.
 After `import lib as p;`, `p := p.Pair(n,2);` constructs a local pair.
 In `p.next(p.a)`, the argument reads the pair’s field and the call
 selects `next` from `lib`.
+
+In a `[[module]].surface` file, a signature or local annotation can
+name a public type from a registered module. For example, `x:digits.N` and
+`copy:digits.N := x;` in the body name the same type. An import alias
+takes precedence over a registry name. If a local annotation cannot be
+resolved, `S_TYPE` points to that annotation. Add `import digits;` to make
+calls such as `digits.next(copy)` available.
 
 In a physical file, `import` and `implements` can also be members of a code family. The package loader leaves those rows intact and ignores declarations inside multiline Surface comments.
 
@@ -1307,12 +1323,13 @@ each hot caller.
 A call such as `convert(1, x)?` may need just one branch of a
 shared worker. A word operation on two literals, such as `16 >> 3`,
 also supplies a known input on its successful exit. After planning
-loops, Vive groups calls by their known inputs. If each group takes
-one forward success path, preserves its inputs and returns one
-fresh scalar, the planner counts the remaining word operations and
-guards. A guard may branch directly to refusal. A group reduced to
-copies or literals costs one step. All groups together must fit the
-unit’s budget.
+loops, Vive [groups calls](../Vive/Core/Optimize/ContextCalls/Groups.lean)
+by their known inputs. If each group takes one forward success path,
+preserves its inputs and returns one fresh scalar, the
+[import planner](../Vive/Core/Optimize/ContextCalls/Price.lean)
+counts the remaining word operations and guards. A guard may branch
+directly to refusal. A group reduced to copies or literals costs one
+step. All groups together must fit the unit’s budget.
 
 For instance, `bits_spread_lanes(x 5)?` can become part of a loop
 over packed words even when another caller supplies a variable width.
@@ -1723,7 +1740,7 @@ The public parameters and results still follow the C layout rules. Inline calls
 retain alignment and overlap checks. A typed entry checks how many
 complete elements fit from the given address before multiplying the
 count by the element size. An empty view may have a null address.
-The [range proof](../Vive/Core/ByteRanges/AddressWord.lean)
+The [`elements_open_iff` proof](../Vive/Core/ByteRanges/AddressWord/Extent.lean)
 relates this count limit to opening the exact byte range. On a flat
 target with equal address and count widths and null at zero, unsigned
 `0 - address` counts bytes through the last address. It gives null
@@ -3957,6 +3974,11 @@ shows that every source field pair uses the object form.
 | Target-specific objects | Link an opaque worker for the matching target configuration. Its native call retains the write-back, status and cleanup protocol. |
 | Optional summaries | Reuse facts about memory and effect-free exits. `--no-summaries` omits these facts. With no applicable summary the caller keeps its own checks. |
 
+If `pack` cannot include an explicitly named body, it fails without
+replacing the archive. Use `./vive package signature ROOT` to list
+public names. A dependency archive must already include any body you
+want to republish.
+
 A host entry can use a summary to skip a call that would do nothing.
 For example, a disposer might return immediately when its handle is zero.
 The [compiler](../Vive/Core/Optimize/EarlySuccess.lean) looks for an entry
@@ -4229,8 +4251,8 @@ checker builds each group of 64 bits once and skips empty groups in a
 wide frame. Later changes update just the relevant group. The
 [occupancy proof](../Vive/Core/Check/Flow/Presence.lean)
 relates both operations to the state of each slot. When
-a mask needs more than 64 bits, the writer stores just the words that
-changed since the preceding instruction. [The decoder restores every
+a mask needs more than 64 bits, the [image writer](../Vive/Compiler/Package/Image.lean)
+stores just the words that changed since the preceding instruction. [The decoder restores every
 mask](../Vive/Compiler/Package/MaskDeltas.lean). Existing archives with
 full masks remain readable. To share a checked body with an older
 compiler that cannot read `xor64`, pack it with that compiler. Native

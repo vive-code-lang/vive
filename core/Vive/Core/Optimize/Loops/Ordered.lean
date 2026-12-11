@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Optimize.Loops.Arithmetic
 import Vive.Core.Optimize.Loops.Motion
 import Vive.Core.Optimize.Loops.Bulk
@@ -64,7 +65,7 @@ def Counted.validates (c : Counted) (defs : Definitions p) (r : Region) : Bool :
   let f := defs.facts r c.guards
   unless f.trip == some c.trip do return false
   let spans := Std.HashMap.ofList (f.accesses.toList.map fun s => (s.pc,s))
-  let derived := Thunk.mk fun _ => Std.HashMap.ofList
+  let derived := deferredIndex fun _ => Std.HashMap.ofList
     ((Arithmetic.translated p r f c.trip).toList.map fun t => (t.pc,t))
   let bases := if c.fit.windows.isEmpty then #[] else defs.entryBases r c.trip.limit c.spans
   for s in c.spans, i in [:c.spans.size] do

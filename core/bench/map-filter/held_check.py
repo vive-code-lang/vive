@@ -20,7 +20,7 @@ def run(*args,data=None):
 
 
 def model(n,mode,refill,deny):
-    attempts=0;events=[];cap=8
+    attempts=0;events=[];cap=0
     def allocate(tag=None):
         nonlocal attempts
         pos=attempts;attempts+=1
@@ -29,12 +29,11 @@ def model(n,mode,refill,deny):
         return True
     def outcome(ok):
         return int(ok),sum(tag+1 for _,_,tag in events) if ok else 0,attempts,sorted(events)
-    if not allocate():return outcome(False)
     for i in range(n):
         if not allocate(i):return outcome(False)
         if i==cap-cap//4:
             if not allocate():return outcome(False)
-            cap*=2
+            cap=max(8,2*cap)
     if not n or not mode:return outcome(True)
     if mode==2 and not allocate(47):return outcome(True)
     if refill and allocate(32):
@@ -83,10 +82,11 @@ negatives={
   return ok
 end"""),
     "hold-key":("live","""proc bad in visit:HashMapFilterVisit<word,word> ok - err -
-  locals root:ref<HashMapFilterVisit<word,word>> key:ref<word> scan:HashMapFilter<word,word> actual:word
+  locals root:ref<HashMapFilterVisit<word,word>> key:ref<word> scan:HashMapFilter<word,word> actual:word seen:word
   ref.local root visit
   call map_filter_key<word,word> root key else failed
   call map_filter_take<word,word> visit scan actual else failed
+  ref.word seen key
   fault
 failed:
   fault

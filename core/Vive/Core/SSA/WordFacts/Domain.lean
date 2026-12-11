@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Program
+import Vive.BitCount
 import Vive.Core.IR.Comparison
-import Vive.Core.ByteLayout
 
+/-! Inclusive bounds and known zero and one bits for a word. These
+    transfers apply to operands from any representation. -/
 namespace Vive.Core.SSA.WordFacts
+open IR (Bin Cmp)
 
 abbrev Mask := UInt64
 def all : Mask := 0xffffffffffffffff
@@ -89,52 +91,5 @@ def narrow (base other : Known) : IR.WordRelation → Known
 
 def compare? (c : Cmp) (a b : Known) : Option Bool :=
   c.onIntervals a.low a.high b.low b.high
-
-structure Context where
-  p : CheckedProc
-  formals : Array (Option UInt64)
-  params : Std.HashMap SSA.Value SSA.Parameter
-  incoming : Thunk (Array (Option Edge))
-
-abbrev Cache := Std.HashMap SSA.Value Known
-
-abbrev Predicate := IR.WordRelation × UInt64
-
-@[inline] def predicate (relation : IR.WordRelation) (v : Value) (a b : Word) : Option Predicate :=
-  match a,b with
-  | .use x,.literal k => if x == v then some (relation,k) else none
-  | .literal k,.use x => if x == v then some (relation.flip,k) else none
-  | _,_ => none
-
-@[inline] def edgePredicate (p : CheckedProc) (edge : Edge) (value : Value) : Option Predicate := do
-  let .from pc exit := edge | none
-  let .step (.cmp cmp a b) .. := p.graph.sites[pc]!.instruction | none
-  predicate (cmp.edge (exit == .success)) value a b
-
-@[inline] def Known.when (base : Known) (test : Option Predicate) : Known :=
-  match test with
-  | some (relation,n) => base.refine relation n
-  | none => base
-
-/-- Only the selected edge carries this predicate. Cache definitions before
-    refinement so a sibling edge never inherits it. -/
-def onEdge (p : CheckedProc) (edge : Edge) (value : Value) (base : Known) : Known :=
-  base.when (edgePredicate p edge value)
-
-/-- A comparison entering a straight-line block also constrains any
-    forwarded value on the way out. A definition in that block is a fresh
-    dynamic value, even if a backedge compared its previous instance. -/
-@[inline] def siteEdge? (c : Context) (pc : Nat) (v : Value) : Option Edge := do
-  let head := c.p.graph.heads[pc]!
-  match v with
-  | .param defPC _ | .result defPC .. => if c.p.graph.heads[defPC]! == head then none else pure ()
-  | _ => pure ()
-  c.incoming.get[head]!
-
-@[inline] def sitePredicate (c : Context) (pc : Nat) (v : Value) : Option Predicate := do
-  edgePredicate c.p (← siteEdge? c pc v) v
-
-def atSite (c : Context) (pc : Nat) (v : Value) (base : Known) : Known :=
-  base.when (sitePredicate c pc v)
 
 end Vive.Core.SSA.WordFacts

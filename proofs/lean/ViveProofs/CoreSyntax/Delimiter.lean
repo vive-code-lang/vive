@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! A clause ends immediately before the first token that fails its
     predicate, or at the end of the token list. -/

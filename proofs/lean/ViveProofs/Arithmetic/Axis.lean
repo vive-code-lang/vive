@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.HashSet.Lemmas
 import Vive.Compiler.Correspondence.SignedWord.Representation
 
 /-! Enclose an axis of fixed-width byte rows in an allocation.

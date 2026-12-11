@@ -175,12 +175,12 @@ theorem Watch.delegated {k : Watch rs} (before : k.keeps parent slots)
   have found := occupiedCells.full read
   have room : i < xs.length := (prepare_size prepared) ▸ (Array.getElem?_eq_some_iff.mp found).1
   have param := getElem?_pos xs i room
-  obtain ⟨outer,value,region,lo,hi⟩ := prepare_byte_view prepared param found
+  obtain ⟨outer,value,part⟩ := prepare_byte_view prepared param found
   obtain ⟨grant,stride⟩ := via (xs[i],i) (List.mem_zipIdx_iff_getElem?.mpr param) editable
   apply (before _ _ value).1 grant pos
   dsimp only at stride
   rw [stride]
-  exact Objects.narrowed region lo hi address
+  exact Objects.narrowed part address
 
 theorem callRights {pc : Nat} (ok : permissions p names) (here : Registered p names f)
     (site : f.code[pc]? = some (.step (.call name ts xs ws) y n))

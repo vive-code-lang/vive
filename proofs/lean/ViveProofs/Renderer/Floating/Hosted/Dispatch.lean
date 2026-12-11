@@ -32,7 +32,7 @@ variable {p : Checked} {u : Vive.C.TranslationUnit} {f : Member p u} {r : Reques
 variable {pc : Nat} {s : Slots} {store : Store}
 
 abbrev Response (site : Site f r) (host : Environment p σ) (s : Slots) :=
-  host.serve site.leaf.native (actuals s r.args)
+  host.serve site.leaf.native (gatherArgs s r.args)
 
 abbrev sourceReturn (f : Member p u) (r : Request) (s : Slots) (out : Effect) :=
   Group.Frame f (resume r out.ok) (restored s r.args out.slots)
@@ -46,18 +46,18 @@ theorem source_step (site : Site f r) (fetch : f.request pc = some r) :
   · intro step
     cases step with
     | ordinary done =>
-      simp [Machine.advance,hit,SlotTransfer.prepare,found,site.leaf.declared,bind,Except.bind,throw] at done
+      simp [Machine.advance,hit,prepare_empty,found,site.leaf.declared,bind,Except.bind,throw] at done
     | foreign step =>
       cases step with
       | dispatch ins ready selected native called =>
         cases Option.some.inj (hit.symm.trans ins)
         cases Except.ok.inj (found.symm.trans selected)
         cases Option.some.inj (site.leaf.declared.symm.trans native)
-        rw [SlotTransfer.prepare] at ready
+        rw [prepare_empty] at ready
         cases ready
         exact ⟨_,called,rfl⟩
   · rintro ⟨out,called,rfl⟩
-    exact .foreign (.dispatch (parents := []) hit SlotTransfer.prepare found site.leaf.declared called)
+    exact .foreign (.dispatch (parents := []) hit (prepare_empty ..) found site.leaf.declared called)
 
 def request (site : Site f r) (store : Store) (stack : List Vive.C.Floating.Program.Saved) : Pending :=
   ⟨f.worker,stack,store,r.site,site.leaf.handler⟩

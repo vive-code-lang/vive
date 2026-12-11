@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! A worklist whose visitor can transform the accumulated state, send
     further inputs, or reject the current input. The receiver of a

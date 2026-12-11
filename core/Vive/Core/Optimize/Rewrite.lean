@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Optimize.Access
 import Vive.Core.Optimize.PredicateBranches
 import Vive.Core.Optimize.Options
@@ -26,7 +27,7 @@ def RewriteStage.parse? : String → Option RewriteStage
 def lowerAccesses (q : CheckedProc) (inputs : InputPlan) (effects : EffectPlan) : CheckedProc := Id.run do
   let some flow := q.graph.flow.get.toOption | return q
   if flow.calls.isEmpty then return q
-  let arms := Thunk.mk fun _ => Parallel.workerCalls q
+  let arms := deferredIndex fun _ => Parallel.workerCalls q
   let mut code := q.code
   let mut changed := false
   for h : pc in [:q.code.size] do

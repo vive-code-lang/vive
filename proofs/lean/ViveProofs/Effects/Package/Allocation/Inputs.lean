@@ -24,7 +24,7 @@ def inputSize (e : TypeEnv) (p : Param) := Layout.carrierCount e p.1.1.2
 def params (ty : FunctionType) := ty.params.zipIdx.zip ty.modes
 
 theorem argument_lanes (e ty loans a v) : ∃ carrier,
-    let g := a.slots.group (inputName v) carrier (inputSize e v) true (v.2 == .value)
+    let g := a.slots.group (inputName v) carrier (inputSize e v) true (Vive.Surface.Package.Plan.inputMode v.2 carrier)
     (argument e ty loans a v).slots = g.1 ∧ (argument e ty loans a v).groups = a.groups.push g.2 := by
   obtain ⟨⟨⟨n,t⟩,i⟩,mode⟩ := v
   let origin := (loans.find? (·.residentInput == i)).map (fun loan => ty.params[loan.parentInput]!.1)
