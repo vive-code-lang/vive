@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.CodeNames
 import Vive.Surface.Frame.Expressions.Evaluator
 
 /-! Read windows, indexed values, packed bytes and projected fields. -/

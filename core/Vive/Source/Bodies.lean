@@ -3,6 +3,7 @@ import Vive.Source.NumericTables
 import Vive.Source.LocalNames
 import Vive.Source.Blocks
 import Vive.Source.FileNames
+import Vive.Surface.Frame.CodeColumns
 import Vive.Surface.Frame.ColumnTypes
 import Vive.Surface.Framed
 import Vive.Surface.Frame.Logical

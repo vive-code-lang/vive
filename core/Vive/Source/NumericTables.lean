@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Headers.Rows
-import Vive.Surface.Frame.CodeColumns
+import Vive.Surface.Frame.CodeColumns.Cells
 
 /-! Dense numeric data lowers to ordinary literal lookup procedures.
     Floating cells use the same rounding and result type as code columns. -/
