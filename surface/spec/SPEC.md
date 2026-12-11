@@ -600,7 +600,10 @@ families. For example, given `types Lane: *` and `codes LanePhase = Done`,
 `Phase::Done` selects `LanePhase::Done`. Selecting the same family by both
 names in one `codes:` list is a duplicate. The selected name applies to
 qualified members, name and mask queries, length expressions, patterns
-and static iteration within the procedure. If a record and a code family
+and static iteration within the procedure. In a declaration template
+or generated table, put the `types` selection before its first use.
+The projection reads the local code families declared so far and the
+visible imported families. If a record and a code family
 both match a short name in a static loop, choose one explicitly or use
 its full name. Column schemas and literal array dimensions use the
 declared family name.
@@ -2492,7 +2495,7 @@ The [pin example](../../core/tests/integration/allocators/pins.vive)
 installs a cleanup after each successful acquisition. If the second
 acquisition fails, the first pin is released.
 
-A row can supply a floating literal such as `1.25` or a dotted place such as `arg.stamp`. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. [Row binding](../../core/Vive/Surface/Frame/Family/Binding.lean)
+A row can supply a floating literal such as `1.25` or a dotted place such as `arg.stamp`. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. A qualified member and its projection, such as `Span::Last.stop` or `Span::Last.mask`, form one cell or template argument. [Row binding](../../core/Vive/Surface/Frame/Family/Binding.lean)
 
 Static substitution accepts a symbolic cell or wildcard
 for a bare member in `row.field` or `Code::field`. Other cells leave
@@ -3020,7 +3023,7 @@ static-family-cell = family-constant | infix-op ;
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
 family-symbol = ( code-name | family-name ), { ".", ( IDENT | family-name ) },
-                ( ":", ":", ( code-name | family-name | "*" )
+                ( ":", ":", ( code-name | family-name | "*" ), { ".", ( IDENT | family-name ) }
                 | { "[", [ "@" ], ( code-name | code-number ), "]", { ".", ( IDENT | family-name ) } } ) ;
 family-constant = family-symbol | relative-code | INT | FLOAT | BYTE-STRING ;
 value-program = "module", path, ";", { import-decl }, { declaration } ;

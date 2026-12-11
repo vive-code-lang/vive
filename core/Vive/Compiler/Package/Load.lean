@@ -120,8 +120,9 @@ private def loadPhysical (r : SourceRequest) (deps : List Unit) (overlay : Optio
           tables := tables.insert column kind
   let imported := shapes
   let captured ← Source.captureRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
+  let declarationCodes := {codes with nominal? := fun key => if dependencies.knowsType key then some key else none}
   let files ← IO.ofExcept (captured.bindFrameImports none dependencies symbol
-    (fun path => (logical[path]?).elim {} (·.2.typeNames)) codes templates retainReaderTypes)
+    (fun path => (logical[path]?).elim {} (·.2.typeNames)) declarationCodes templates retainReaderTypes)
   for (_,p) in prepared.frames do
     for d in p.unit.declarations do shapes ← IO.ofExcept (Source.Headers.importShape shapes d)
   let mut associated := files.publicCalls.associated

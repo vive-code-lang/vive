@@ -88,6 +88,23 @@ instantiate Read(3, 8)
 """, [])
         assert observe(fn) == (2, 255, 65544)
 
+    def test_qualified_column_cells(self):
+        fn = self.export("""codes Span columns stop:word
+  First 2
+  Last 6
+static table Bounds
+  Span::First.stop, Span::Last.stop
+family Total last
+  fn caller -> sum limit mask:word
+    acc := 0
+    static for bound in Bounds
+      static n := bound
+      acc +%= n
+    return acc, last, Span::Last.mask
+instantiate Total(Span::Last.stop)
+""", [])
+        assert observe(fn) == (8, 6, 2)
+
     def test_computed_static_bounds(self):
         fn = self.export("""codes Level = A B C
 static for i in Level::B..Level.len
@@ -109,16 +126,23 @@ fn caller -> count pairValue total:word
         assert observe(fn) == (3, 23, 17)
 
     def test_imported_static_length(self):
-        (self.work / "labels.vive").write_text("codes Level = First=8 Last=3\n")
-        fn = self.export("""import labels.vive
+        labels = self.work / "labels.vive"
+        labels.write_text("codes DeviceLevel = First=8 Last=3\n")
+        source = """import labels.vive
+types Device: *
 static codes Summary =
   static count := Level.len
   Members=count
 fn caller -> size first total:word
   static n := if 1 then Level.len else Missing.len
   return n, Level::First, Summary::Members
-""", [])
-        assert observe(fn) == (2, 8, 2)
+"""
+        for names in ("*", "Level"):
+            assert observe(self.export(source.replace("Device: *", "Device: " + names), [])) == (2, 8, 2)
+        labels.write_text(labels.read_text() + "struct OtherLevel value:word\n")
+        prefix = source.partition("fn caller")[0].replace("types Device", "types Other: *\ntypes Device")
+        self.source.write_text(prefix + "fn caller -> n:word = Summary::Members\n")
+        self.assert_rejected([NATIVE, "export", self.source, "caller", "probe"], "ambiguous short name 'Level'")
 
     def test_nested_static_rows(self):
         fn = self.export("""static codes Level =

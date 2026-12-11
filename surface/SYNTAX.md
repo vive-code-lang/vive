@@ -2222,9 +2222,11 @@ refers to `LanePacket`. A declared `Packet` or a generic parameter
 named `Packet` has priority. If two families provide a `Packet`,
 choose one with `types Lane: Packet` or use the full name.
 
-The same prefix selects code families in a logical body. With
+The same prefix selects code families in a logical body and in
+declaration templates that follow the selection. With
 `codes LanePhase = Queued=4 Done=9` and `types Lane: *`,
 write `Phase::Done`, `match value as Phase` or `codes: Phase::*`.
+A later `static codes` block can use `Phase.len` and `Phase::Done`.
 If two opened prefixes supply `Phase`, the diagnostic gives both names.
 Use `LanePhase` or select `types Lane: Phase` explicitly. [Package example](../core/tests/integration/packages/scoped_imports.py)
 
@@ -2430,7 +2432,8 @@ For a cell named `value`, an enclosing `static value := 3` supplies 3
 whether you visit the table in a block or use it for call arguments.
 If a fragment takes `value` as a parameter, the same cell uses
 the argument supplied to that invocation. A cell such as `item.x`
-can read a field of a record passed as `item`.
+can read a field of a record passed as `item`. Use `Span::Last.stop`
+as a cell or template argument to read the `stop` column of `Last`.
 
 An outer row can select the table or code family for an inner loop.
 For example, if `static for mode sizes in Modes` binds `sizes` to
