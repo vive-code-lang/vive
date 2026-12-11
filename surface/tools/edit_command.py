@@ -15,7 +15,7 @@ from surface.tools import edit, resource_edit
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(prog='vive edit', description=__doc__)
     parser.add_argument('command', choices=('inspect', 'apply'))
     parser.add_argument('source', type=Path)
     parser.add_argument('--entry', required=True)

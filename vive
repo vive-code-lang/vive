@@ -60,14 +60,18 @@ def main(argv):
 
     route, args = dispatch(argv, checkout=True)
     if route == "help":
-        print(USAGE)
-        print("""
+        print(USAGE + """
+
 Checkout commands
   context FILE --entry NAME [--expand NAME] [--dependencies] [--format structured|source|auto]
   build-lib | emit-core-exports | core-api | edit | request | serve
   opt | coverage | lsp
   docs | numeric | experiment | verify""")
         return
+    if route == "host":
+        sys.path.insert(0, str(ROOT))
+        from surface.tools.driver_host import main as host_main
+        return host_main(args)
     if route == "package":
         sys.path.insert(0, str(ROOT / "core/tools/packages"))
         from build import main as package_main
