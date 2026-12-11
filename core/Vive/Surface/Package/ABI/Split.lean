@@ -57,7 +57,8 @@ def outputLane (current : Std.HashMap String Ty) (owner carrier : String) (ty : 
 def reserveOutput (env : TypeEnv) (current : Std.HashMap String Ty) (plan : Both) (name : String) (ty : Ty) :
     Both × Output :=
   let carrier := Layout.carrier env ty
-  let (next,lanes) := (Array.range (Layout.carrierCount env ty)).foldl (outputLane current name carrier ty) (plan,#[])
+  let (next,lanes) := Analysis.Indexed.foldlRange (Layout.carrierCount env ty) (plan,#[])
+    (outputLane current name carrier ty)
   let output := Output.mk ty lanes
   ({next with assigned := next.assigned.insert name output},output)
 
