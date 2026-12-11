@@ -51,11 +51,11 @@ def qualified_sum(tmp):
             'Pick(_) => 0; Fresh(x) => x + r.Fresh(x); };')
     client.write_text(body)
     cache = tmp/'choices-cache'
-    assert command('run', p, cache, '--entry', 'client.run', '--inputs', '7')['result'] == 8
+    assert invoke(p, cache, 'run', '--entry', 'client.run', '--inputs', '7')['result'] == 8
     for spelling, reason in [('remote.Pick.Fresh', 'not imported'), ('r.Pick', 'unknown function'),
                              ('r.Pick.Missing', 'unknown alternative r.Pick.Missing')]:
         client.write_text(body.replace('r.Pick.Fresh', spelling))
-        command('check', p, cache, error=reason)
+        invoke(p, cache, 'check', error=reason)
 
 
 def package_recursion(tmp):
@@ -201,10 +201,10 @@ def signed_domain_calls(tmp):
     header = 'import units as m\nfn send(x:word) -> word\n'
     high = 2**64 - 8
     body.write_text(header + '  return m.id(x)?\n')
-    command('check', p, tmp / 'cache', error=f'0..7 or {high}..word.max')
+    invoke(p, tmp / 'cache', 'check', error=f'0..7 or {high}..word.max')
     body.write_text(header + '  if x >= 0xffff_ffff_ffff_fff8 return m.id(x)?\n  guard x <= 7\n  return m.id(x)?\n')
     for x in (7, 8, high - 1, high):
-        result = command('run', p, tmp / 'cache', '--entry', 'reader.send', '--inputs', str(x))
+        result = invoke(p, tmp / 'cache', 'run', '--entry', 'reader.send', '--inputs', str(x))
         ok = x in (7, high)
         assert result['status'] == ('ok' if ok else 'err') and result['result'] == (x if ok else None)
 
