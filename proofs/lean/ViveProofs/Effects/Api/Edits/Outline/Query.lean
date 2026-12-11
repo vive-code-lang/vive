@@ -46,7 +46,6 @@ theorem graph_root {g : ModuleGraph} (loc : g.modules[0]? = some unit) :
     Json.field? (graphJson g) "root" = some (outline unit.parsed) := by
   obtain ⟨b,e⟩ := Array.getElem?_eq_some_iff.mp loc
   unfold graphJson
-  dsimp only [Id.run,pure]
   rw [Json.get,getElem!_pos g.modules 0 b,e]
   rfl
 

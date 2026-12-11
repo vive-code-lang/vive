@@ -3,6 +3,7 @@ import Vive.Surface.Authoring.Graph
 import Vive.Surface.Authoring.Sites
 import Vive.Surface.Ownership.Reports
 import Vive.Surface.Authoring.Context
+import Vive.Surface.Driver.FrameInput
 import Vive.Surface.Driver.Interface
 import Vive.Surface.Program
 
@@ -59,6 +60,28 @@ private def selectContext (p : Program) (obj : Json) : Except String Json := do
   if full then answer := answer.setObjVal! "source_context" fullFacts
   return answer
 
+private def context (prog : Program) (obj : Json) : IO Json := do
+  match selectContext prog obj with
+  | .ok value => return value
+  | .error err =>
+    if err.startsWith "E_ENTRY: " then return Json.mkObj [("selection_error",toJson (err.drop 9))]
+    throw <| IO.userError err
+
+/-- The file list and the selected bodies must describe the same admission.
+    For mixed modules, check physical declarations before projecting value bodies. -/
+private def snapshotContext (path : String) (obj : Json) (options : Program.LoadOptions) : IO Json := do
+  let text ← Driver.stringField obj "source"
+  let (prog,files) ← if Source.isPhysicalSource text then do
+    let input ← Driver.FrameRequest.load path text obj
+    let files ← input.sources
+    let graph ← IO.ofExcept <| ModuleGraph.restore files.capture files.texts
+    pure (← Program.ofGraph graph options, files)
+  else do
+    let prog ← Program.loadWith path options
+    pure (prog, CapturedSources.ofGraph prog.graph)
+  let value ← context prog obj
+  return (value.setObjVal! "files" files.filesJson).setObjVal! "imports" files.imports
+
 /-- File revisions and publication belong to the editor; admission and source locations use the shared frontend. -/
 def request (operation : String) (obj : Json) : IO Json := do
   if operation == "authoring-operations" then
@@ -76,6 +99,7 @@ def request (operation : String) (obj : Json) : IO Json := do
     profile := Driver.string? obj "profile"
     providerOptions := (Driver.field? obj "providerOptions").getD .null
     features := (Driver.field? obj "features").getD .null }
+  if enabled obj "snapshot" then return ← snapshotContext path obj options
   let prog ← if let some topology := Driver.field? obj "capture" then do
     let captured ← IO.ofExcept <| fromJson? topology
     Program.ofGraph (← IO.ofExcept <| ModuleGraph.restore captured options.files) options
@@ -87,10 +111,6 @@ def request (operation : String) (obj : Json) : IO Json := do
       if unit.label == org.label then names := names.insert org.name n
     return sites unit prog.checked prog.ownership names (Driver.string? obj "entry")
       ((Driver.string? obj "sourceName").getD unit.label)
-  match selectContext prog obj with
-  | .ok value => return value
-  | .error err =>
-    if err.startsWith "E_ENTRY: " then return Json.mkObj [("selection_error",toJson (err.drop 9))]
-    throw <| IO.userError err
+  context prog obj
 
 end Vive.Surface.Authoring
