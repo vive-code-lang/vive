@@ -78,7 +78,8 @@ private def reply (selected : Except String Json) : IO Json := do
 
 /-- The file list and the selected bodies must describe the same admission.
     For mixed modules, check physical declarations before projecting value bodies. -/
-private def snapshotContext (path : String) (obj : Json) (options : Program.LoadOptions) : IO Json := do
+private def snapshotContext (path : String) (obj : Json) (options : Program.LoadOptions)
+    (session? : Option Provider.Session) : IO Json := do
   let text ← Driver.stringField obj "source"
   let q ← IO.ofExcept (query obj)
   let (answer,files) ← if Source.isPhysicalSource text then do
@@ -89,16 +90,16 @@ private def snapshotContext (path : String) (obj : Json) (options : Program.Load
       pure (frameContext input scope files q,files)
     else
       let graph ← IO.ofExcept <| ModuleGraph.restore files.capture files.texts
-      pure (selectContext (← Program.ofGraph graph options) obj q,files)
+      pure (selectContext (← Program.ofGraph graph options session?) obj q,files)
   else do
-    let prog ← Program.loadWith path options
+    let prog ← Program.loadWith path options (session? := session?)
     pure (selectContext prog obj q, CapturedSources.ofGraph prog.graph)
   let value ← reply answer
   let lib ← ModuleGraph.libraries
   return (value.setObjVal! "files" (files.filesJson lib)).setObjVal! "imports" files.imports
 
 /-- File revisions and publication belong to the editor; admission and source locations use the shared frontend. -/
-def request (operation : String) (obj : Json) : IO Json := do
+def request (operation : String) (obj : Json) (session? : Option Provider.Session := none) : IO Json := do
   if operation == "authoring-operations" then
     let provider ← IO.ofExcept <| Provider.Catalog.ofJson (← IO.ofExcept <| obj.getObjVal? "providerInterface")
     for name in (← IO.ofExcept <| obj.getObjValAs? (Array String) "entries") do
@@ -107,11 +108,11 @@ def request (operation : String) (obj : Json) : IO Json := do
   if operation != "authoring-context" && operation != "authoring-sites" then return ← parseRequest operation obj
   let path ← Driver.stringField obj "path"
   let options ← IO.ofExcept (Driver.moduleOptions obj)
-  if enabled obj "snapshot" then return ← snapshotContext path obj options
+  if enabled obj "snapshot" then return ← snapshotContext path obj options session?
   let prog ← if let some topology := Driver.field? obj "capture" then do
     let captured ← IO.ofExcept <| fromJson? topology
-    Program.ofGraph (← IO.ofExcept <| ModuleGraph.restore captured options.files) options
-  else Program.loadWith path options
+    Program.ofGraph (← IO.ofExcept <| ModuleGraph.restore captured options.files) options session?
+  else Program.loadWith path options (session? := session?)
   if operation == "authoring-sites" then
     let unit := prog.graph.modules[0]!
     let mut names := {}

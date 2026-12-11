@@ -129,7 +129,8 @@ private def providerReply [ToJson α] (file : FilePath) : Except String α → I
   | .ok value => pure (toJson value)
   | .error why => throw <| IO.userError (Provider.rejection file why).compress
 
-def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
+def handle (r : Json) (authoring : String → Json → IO Json)
+    (session? : Option Provider.Session := none) : IO Json := do
   let op ← stringField r "operation"
   if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
   if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
@@ -173,7 +174,7 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
     if op == "signature" then
       return ← mixedSignatures path text r
     return ← FrameRequest.handle path text op r
-  let p ← Program.ofGraph graph opts
+  let p ← Program.ofGraph graph opts session?
   if op == "signature" then return ← IO.ofExcept <| scalarSignatures p (string? r "entry")
   let api := interface p opts
   let entry := (string? r "entry").getD "main"
