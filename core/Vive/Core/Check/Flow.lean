@@ -260,9 +260,11 @@ open Analysis.Worklist
     terminal visits immediately. Order retained joins by reverse
     postorder, delaying headers so arrivals in a loop can merge
     before the next iteration. -/
-def priority (c : Config) (e : Edge) : Nat :=
-  if !retains c e.1 || (c.code[e.1]! matches .ret _ | .fault) then 0
-  else c.order.get[e.1]?.getD e.1 + 1
+@[macro_inline] def Config.rank (c : Config) (pc : Nat) (ins : Instr) : Nat :=
+  if !retains c pc || (ins matches .ret _ | .fault) then 0
+  else c.order.get[pc]?.getD pc + 1
+
+def priority (c : Config) (e : Edge) : Nat := c.rank e.1 c.code[e.1]!
 
 def expand (c : Config) (summary : Summary α) : Ordered.Expand Edge (Tables α) :=
   fun (pc,incoming) (seen,snapshots) => do
@@ -278,7 +280,12 @@ def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr : Std.H
   let slots := d.slots.toArray
   let c := setup p d code slots withoutErr plan materialize
   let entry ← slots.mapM (entrySlot d · ⟨c.scope.names.resolve,rfl⟩)
-  Ordered.run (priority c) (initial c entry) (empty code.size) (expand c summary)
+  -- Admission repeatedly compares join ranks. Full snapshots retain even
+  -- straight-line sites, so leave their graph order lazy until a comparison.
+  let rank := if materialize then priority c else
+    let ranks := c.code.mapIdx c.rank
+    fun e : Edge => ranks[e.1]?.getD (priority c e)
+  Ordered.run rank (initial c entry) (empty code.size) (expand c summary)
 
 end Check.Flow
 

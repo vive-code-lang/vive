@@ -32,7 +32,7 @@ private theorem Prompt.terminal (ok : Prompt c (head::tail)) (transient : ¬Save
 
 private theorem priority_stop (h : targets c e.1 = []) : priority c e = 0 := by
   cases h' : c.code[e.1]! with
-  | ret | fault => simp [priority,h']
+  | ret | fault => simp [priority,Config.rank,h']
   | jump => simp [targets,enabled,h'] at h
   | step op _ _ => by_cases q : c.possible e.1 op <;> simp [targets,enabled,h',q] at h
 
@@ -48,7 +48,7 @@ private theorem Prompt.first (ok : Saved c (xs ++ ys)) : Prompt c (arrange c (a:
   by_cases keep : retains c a.1
   · have all : Saved c ((a::xs) ++ ys) := List.forall_mem_cons.mpr ⟨keep,ok⟩
     exact all.arranged.prompt
-  rw [arrange_head (by simp [priority,keep])]
+  rw [arrange_head (by simp [priority,Config.rank,keep])]
   exact .immediate ok.arranged
 
 private theorem Prompt.issue (route : Routes c) (src : Reaches c pc) (q : Prompt c ((pc,recv)::rest))
@@ -73,7 +73,7 @@ private theorem Prompt.issue (route : Routes c) (src : Reaches c pc) (q : Prompt
       by_cases h : retains c second.1
       · exact Prompt.first (List.forall_mem_cons.mpr ⟨h,retained⟩)
       have done := route.delayed src steps h
-      rw [arrange_head (priority_stop done),arrange_head (by simp [priority,h])]
+      rw [arrange_head (priority_stop done),arrange_head (by simp [priority,Config.rank,h])]
       exact .delayed done retained
 
 structure Scheduled (c : Config) (seed : Payload) (q : List Edge) (s : Arrivals) : Prop where
