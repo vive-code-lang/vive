@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Info
-import Vive.Core.Optimize.Loops.Lanes.Body
+import Vive.Core.Optimize.Loops.Lanes.Traversal
 
 /-! A group of independent folds. The sample coordinate advances once per
     backedge. Each vector lane keeps one stream's carried scalar for the

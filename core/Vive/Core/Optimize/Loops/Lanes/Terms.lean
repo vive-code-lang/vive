@@ -24,6 +24,10 @@ def Value.literal? : Value → Option UInt64
   | .literal k => some k
   | _ => none
 
+/-- Match a known operand on either side of a commutative operation. -/
+@[inline] def Value.other? (known left right : Value) : Option Value :=
+  if left == known then some right else if right == known then some left else none
+
 /-- The strict distance guard is sufficient for all three supported source
 tests, including an equality-terminated or inclusive loop. -/
 theorem group_progress {start stop width lane : Nat}

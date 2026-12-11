@@ -166,4 +166,79 @@ def Plan.conversionPreflight? (plan : Plan p) (used : Array Bool)
     plan.floatPreflight? true used writes <|> plan.floatPreflight? false used writes
   else plan.floatPreflight? false used writes
 
+private inductive Demand where
+  | dead
+  | operand
+  | stored (view : Nat)
+  deriving Inhabited
+
+/-- Position of the last potentially refusing conversion with respect
+    to the first observable floating operation in one lap. -/
+inductive ConversionCheck where
+  | none
+  | beforeEffects
+  | afterEffects
+  deriving BEq
+
+structure FloatingEffects where
+  check : ConversionCheck := .none
+  observe : Array Nat := #[]
+  observeView : Option Nat := none
+
+def FloatingEffects.mayRefuse (effects : FloatingEffects) := effects.check != .none
+
+def FloatingEffects.staged (effects : FloatingEffects) : Bool :=
+  effects.mayRefuse || !effects.observe.isEmpty
+
+/-- Demand survives a mask that drops no bits, or a selection that preserves
+    every number and rewrites only the representation of NaN. The latter
+    has to examine this very arithmetic result to choose its output. -/
+private def Plan.visibleOperand? (plan : Plan p) (node : Term) : Option Value := do
+  if let .binary .band a (.literal mask) := node then
+    guard ((mask &&& (mask + 1)) == 0 && plan.wordCap a ≤ mask.toNat)
+    return a
+  -- If the differing bits are all above the value's range, undoing
+  -- either XOR mask recovers every significant bit of that value.
+  if let .binary .xor v (.term i) := node then
+    if let some (.select _ (.literal a) (.literal b)) := plan.body.terms[i]? then
+      let bits := SSA.WordFacts.through (StoredWord.ceiling (plan.wordCap v))
+      if ((a ^^^ b) &&& bits) == 0 then return v
+  let choice ← plan.body.maskedChoice? node
+  guard (choice.other == .term choice.term)
+  let .scalar op ← plan.body.terms[choice.term]? | none
+  let fmt ← op.arithmeticPrecision?
+  guard (changesOnlyNaNs fmt choice.mask.toNat choice.limit.toNat choice.replacement.toNat)
+  return .term choice.term
+
+/-- A final store or an input to another status-changing operation is
+    consumed each lap. A word expression may discard bits or select the
+    other arm. A final register writeback observes only the last lap. -/
+def Plan.floatingEffects (plan : Plan p) : FloatingEffects := Id.run do
+  let body := plan.body
+  unless body.terms.any Term.changesFPStatus do return {}
+  let mut effects : FloatingEffects := {}
+  let mut used := Array.replicate body.terms.size Demand.dead
+  -- A single independent stream keeps each iteration's writes live until
+  -- publication. In a record, skip fields that later writes might cover.
+  if let #[store] := body.stores then
+    if store.window.independentWrites then
+      let mut first := store.window.last.endOffset
+      for (span,value) in store.fields.toList.reverse do
+        if span.endOffset ≤ first then used := Value.markTerm (.stored span.view) used value
+        first := min first span.offset
+  for n in [:body.terms.size] do
+    let i := body.terms.size - 1 - n
+    let node := body.terms[i]!
+    if node.changesFPStatus then
+      if effects.mayRefuse then effects := {effects with check := .afterEffects}
+      else if plan.checkConversion node then effects := {effects with check := .beforeEffects}
+      match used[i]! with
+      | .dead => effects := {effects with observe := effects.observe.push i}
+      | .stored view => effects := {effects with observeView := some view}
+      | .operand => pure ()
+      used := node.operands.foldl (Value.markTerm .operand) used
+    else if !(used[i]! matches .dead) then
+      if let some v := plan.visibleOperand? node then used := Value.markTerm used[i]! used v
+  return effects
+
 end Vive.Core.Loops.Lanes

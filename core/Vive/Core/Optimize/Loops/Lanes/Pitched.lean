@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Lanes.Body
+import Vive.Core.Optimize.Loops.Lanes.Separation
 
 namespace Vive.Core.Loops.Lanes
 
@@ -48,7 +48,7 @@ private def Lap.coordinates? (lap : Lap) (row : Nat) (s : Span) : Option (Arg ×
     if v == Value.input row then return .lit 1
     let .term k := v | none
     let .binary .mul x y ← lap.body.terms[k]? | none
-    if x == .input row then y.arg? else if y == .input row then x.arg? else none
+    (← (Value.input row).other? x y).arg?
   let .word base ← s.base | none
   guard (base.scale == 1 && base.divisor == 1)
   let v ← lap.read (.reg base.axis)
