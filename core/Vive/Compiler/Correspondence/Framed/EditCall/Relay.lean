@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.IndexedSyntax
 
-/-! Indexed logical edits forward fields and windows of one resident.
+/-! Indexed logical edits forward fields and windows of selected rows.
     Derive the worker's parameters from the original argument positions. -/
 namespace Vive.Compiler.Correspondence.Framed.EditCall
 open Surface (Expr Token)
@@ -54,21 +54,12 @@ def paths (args : Arguments) :=
   (residents args).filterMap fun (slot,e) =>
     (path? e).map (slot.formal,·)
 
-structure Child where
-  fields : List String
-  row : String
-  element : String
-
-def Child.index (c : Child) := c.row ++ "_index"
-
 structure Relay where
   written : Token
   target : String
   callee : Surface.Frame.Callable
   inputs : Arguments
-  row : String
-  element : String
-  children : List Child := []
+  layout : Surface.Frame.ResidentFrame
 
 /-- The first indexed input fixes the receiver and saved coordinate for this call. -/
 def Relay.at (r : Relay) (root pos : String) : Prop :=
@@ -88,10 +79,6 @@ def selections (args : Arguments) :=
   (residents args).filterMap fun (slot,e) =>
     (operand? args.expanded e).map (slot.formal,·)
 
-def Relay.kept (r : Relay) :=
-  let chosen := selections r.inputs
-  r.callee.frame.formals.filter fun f => (chosen.lookup f.name).isNone
-
 def windows (args : Arguments) (c : Surface.Frame.Callable) : Surface.Frame.ResidentWindows :=
   let chosen := selections args
   args.inputs.foldl (fun w x =>
@@ -100,24 +87,6 @@ def windows (args : Arguments) (c : Surface.Frame.Callable) : Surface.Frame.Resi
       | some (a,n) => w.add c x.formal a.saved n.saved
       | none => w) {}
 
-def Relay.cuts (r : Relay) := windows r.inputs r.callee
-
-def Relay.arguments (r : Relay) :=
-  let cuts := r.cuts
-  let chosen := selections r.inputs
-  r.callee.frame.formals.map fun f =>
-    match chosen.lookup f.name with
-    | none => f.name
-    | some path => cuts.address f.name (".".intercalate (r.row :: path.parent.selectors.getLast!))
-
-/-- At each enclosing row the index of its child follows the
-    arguments already forwarded by that child. -/
-def Relay.indices (r : Relay) := r.children.reverse.map Child.index
-
-def Relay.signature (r : Relay) : Source.Signature :=
-  let keep := r.kept.map fun f => {f with type := f.type <|> r.callee.frame.resultType f.name}
-  let inputs := EditorSource.formal (r.row,r.element) :: keep ++
-    ((r.cuts.operands.map Prod.fst) ++ r.indices).map fun n => EditorSource.formal (n,"word")
-  {entry := inputs.map Source.Field.slot, ok := r.callee.editorExit inputs, err := r.callee.editorExit inputs false}
+def Relay.signature (r : Relay) := r.layout.signature r.callee
 
 end Vive.Compiler.Correspondence.Framed.EditCall

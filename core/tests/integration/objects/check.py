@@ -23,9 +23,10 @@ def main():
         export(SOURCE, root, ['reset', 'exchange_key', 'make', 'sample', 'stamp_row', 'lookup', 'fill_prefix', 'mark', 'roundtrip',
                               'reserve', 'copied_array', 'images', 'exchange_image', 'packet_page', 'row_patterns', 'descriptor_geometry'])
         storage = HERE / 'storage.vive'
-        report, = json.loads(subprocess.check_output([VIVE, 'coverage', storage, 'loan_items']))['exports']
-        proof = report['proofs']['sourceFramed']
-        assert proof['status'] == 'proved', proof['firstUnsupported']
+        for source, entry in ((storage, 'loan_items'), (SOURCE, 'images'), (SOURCE, 'exchange_image')):
+            report, = json.loads(subprocess.check_output([VIVE, 'coverage', source, entry]))['exports']
+            proof = report['proofs']['sourceFramed']
+            assert proof['status'] == 'proved', proof['firstUnsupported']
         cases = [('blank_samples', [0], 17), ('blank_samples', [1], 0), ('mixed_samples', [71], 71),
                  ('repeat_sample', [0, 0], 0), ('repeat_sample', [7, 0], 0),
                  ('loan_items', [1, 1, 1], 110), ('loan_items', [1, 1, 0], 10),

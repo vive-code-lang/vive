@@ -421,6 +421,15 @@ It follows the same bounds, saved index and replacement through the
 on both exits. A call such as `append(edit row.values, &row.count)?`
 selects both fields of the same row in its handler.
 
+A call can also edit rows in different stores. In
+[`images`](../tests/integration/objects/packets.vive),
+`pair(edit a[0].left, edit b[index].right, ..)` captures two indices.
+When paths share a parent, as in `exchange_image`, the caller saves the
+parent index once. The compiler and reader use the same
+[editor argument layout](../Vive/Surface/Frame/ResidentRows.lean).
+`sourceFramed` independently follows the index evaluations and checks
+each selected editor’s arguments and both exits.
+
 In `lane[i] = move i`, the index is saved before the move vacates `i`.
 The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
 the saved value through the move. This lets `sourceFramed` check a store

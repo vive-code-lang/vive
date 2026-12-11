@@ -389,6 +389,48 @@ def Input.resident? (x : Input) (others : List Expr := []) : Read (Option EditCa
     if (← w.array?).isSome then return none
   return some path
 
+/-- Reuse a saved index only for the same store within the same parent.
+    An unrelated branch of the path gets its own evaluation and snapshot. -/
+private def captureRows (scope : PlaceScope) (previous : Array Surface.Frame.ResidentRow)
+    (f : Source.Formal) (arg : Input) (path : PlacePath) (owner : String) (saved : Windows.Saved) :
+    Read (Array Surface.Frame.ResidentRow × Array String × Windows.Saved) := do
+  request owner .edit
+  let reads := arg.window?.elim arg.indexReads (·.indexReads)
+  let coordinates := path.coordinates
+  let mut rows := previous
+  let mut indices := #[]
+  let mut parent? := none
+  let mut pathFields := []
+  let mut held := saved
+  for pos in coordinates, fields in path.selectors, depth in [:coordinates.length] do
+    let store := if parent?.isNone then owner else ".".intercalate pathFields
+    let coordinate := match pos with
+      | .name key => some (scope.names.place key.text)
+      | .literal _ n => some (toString n)
+      | _ => none
+    if let some i := rows.findIdx? (fun row => row.parent? == parent? && row.store == store) then
+      unless coordinate.isSome && rows[i]!.coordinate == coordinate do throw "different resident indices"
+      parent? := some i
+      indices := indices.push rows[i]!.index
+    else
+      let ty ← match parent? with
+        | none => pure ((← typeOf owner).getD "")
+        | some i => liftM (scope.shapes.project rows[i]!.elem pathFields)
+      let some elem := (← read).calls.residentType? ty | throw "missing resident type"
+      let some action := reads[depth]? | throw "missing resident coordinate"
+      let place ← action
+      let index ← temporary
+      let start := (← get).program.commands.size
+      effect pos.site "set" [index,place]
+      held := {held with reads := held.reads.push {place,saved := index,start}}
+      rows := rows.push {parent?,store,ty,coordinate,index,elem}
+      parent? := some (rows.size - 1)
+      indices := indices.push index
+    pathFields := fields
+  let some last := parent? | throw "missing indexed resident"
+  rows := rows.modify last fun row => {row with paths := (f.name,pathFields) :: row.paths}
+  return (rows,indices,held)
+
 def promoteInteger (site : Surface.Site) (src ty : String) (domain : Core.IntDomain) : Read String := do
   let dst ← temporary ty
   integerInto site (some domain) dst src
@@ -430,8 +472,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let mut held : Windows.Saved := {}
     let mut actual := #[]
     let mut views : Surface.Frame.Callables.ViewReads := {}
-    let mut resident := none
-    let mut indices := #[]
+    let mut residents := #[]
     let outer := (← get).scope.rescue.closing
     let mut owners := #[]
     for (f, arg) in fields.zip args, e in original do
@@ -441,26 +482,10 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         if let some selection ← arg.resident? original then
           let path := selection.parent
           let owner ← name path.receiver
-          let selectors := path.coordinates.map fun pos => match pos with
-            | .name key => some (scope.names.place key.text)
-            | .literal _ n => some (toString n)
-            | _ => none
-          let row := (owner,path.selectors.dropLast,selectors)
           let first ← checkpoint arg.term.site
-          if let some previous := resident then
-            unless previous == row && selectors.all Option.isSome do throw "different resident selections"
-          else
-            request owner .edit
-            let reads := arg.window?.elim arg.indexReads (·.indexReads)
-            unless reads.size == path.coordinates.length do throw "missing resident coordinate"
-            for pos in path.coordinates, action in reads do
-              let index ← action
-              let saved ← temporary
-              let start := (← get).program.commands.size
-              effect pos.site "set" [saved,index]
-              held := {held with reads := held.reads.push {place := index,saved,start}}
-              indices := indices.push saved
-            resident := some row
+          let (rows,indices,next) ← captureRows scope residents f arg path owner held
+          residents := rows
+          held := next
           let mut grant? := none
           if let some w := arg.window? then
             let (grant,next) ← residentBounds w path owner indices (pending > 0) held
@@ -515,7 +540,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       have forwarded : Forward argumentName written inferred authored := selected.2.2.map
       have read := congrArg (Except.map (List.map Input.term)) selected.2.1
       have suppliedEq := congrArg (List.map Input.term) selected.1.symm
-      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,indices.toList.tail,dispatch?⟩,⟨suppliedEq,read,rfl⟩,rfl⟩
+      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents,dispatch?⟩,⟨suppliedEq,read,rfl⟩,rfl⟩
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)
