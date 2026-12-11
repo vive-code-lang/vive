@@ -43,6 +43,30 @@ def privateBanks (world : World) (args : Array System.Row) (n : Nat) :=
   (args ++ ((List.range n).map (fun i => System.Row.empty (world.nextBank+i))).toArray,
    {world with nextBank := world.nextBank+n})
 
+/-- Append banks directly to the argument vector. A procedure without locals
+    reuses its argument banks and allocation counter. -/
+private def allocatePrivate (w : World) (args : Array System.Row) (n : Nat) :=
+  if n = 0 then (args, w)
+  else (n.fold (fun i _ banks => banks.push (System.Row.empty (w.nextBank + i))) args,
+    { w with nextBank := w.nextBank + n })
+
+@[csimp] private theorem privateBanks_eq_allocate : privateBanks = allocatePrivate := by
+  funext w args n
+  have extended (k : Nat) :
+      k.fold (fun i _ (banks : Array System.Row) => banks.push (System.Row.empty (w.nextBank + i))) args =
+        args ++ ((List.range k).map (fun i => System.Row.empty (w.nextBank + i))).toArray := by
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      rw [Nat.fold_succ,ih,List.range_succ]
+      apply Array.toList_inj.mp
+      simp
+  unfold allocatePrivate
+  split
+  · subst n
+    simp [privateBanks]
+  · rw [extended,privateBanks]
+
 def epoch (row : System.Row) := match row.val with
   | .owner age _ => age
   | _ => 0
