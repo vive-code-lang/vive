@@ -2,103 +2,17 @@
 import Vive.Analysis.Membership
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Check.ByteMap
-import Vive.Core.Check.Parameters
+import Vive.Core.Check.Records
 import Vive.Core.Check.WorkingSlots
 import Vive.Core.Check.Derivations
 import Vive.Core.StorageProvider
 import Vive.Core.Foreign
 import Vive.Core.Foreign.Storage
-import Vive.Core.Check.DeclarationOrder
 
 /-! Check record layouts and procedure declarations before resolving instruction bodies. -/
 namespace Vive.Core
 
 open Check
-
-def Check.checkCaseAnchor (p : Program) (r : Record) (t : Ty) : Result Unit := do
-  if !r.cases.isEmpty then
-    if let some roots := t.scopedRoots? p.records then
-      let .single root := roots | throw "a stored position needs each of its exact roots"
-      unless some root == r.anchor do throw "a stored position must share the variant's exact root type"
-
-private def completeType : Ty → Result Unit
-  | .arrayPrefix .. => throw "an array prefix must be a local slot"
-  | _ => pure ()
-
-def Check.checkField (p : Program) (find : String → Result Record) (r : Record) (f : Field) : Result Unit := do
-  completeType f.ty
-  let role := r.pairedFields.any (fun (a,b) => f.name == a || f.name == b)
-  let position := r.anchorField.isSome || role || r.sameRootField p.records f
-  if r.isHostView then
-    match f.ty with
-    | .word | .boolean => pure ()
-    | .host kind => checkHostKind p kind
-    | _ => throw "host fields must refer to declared records, supported slices or scalars"
-  else if r.anchor.isSome then
-    match f.ty with
-    | .bytes => pure ()
-    | .ref t | .slice t => validType find r.params false t
-    | t => do
-      checkCaseAnchor p r t
-      validType find r.params (position || !r.cases.isEmpty) t
-  else validType find r.params position f.ty
-
-private def checkAttributes (find : String → Result Record) (r : Record) : Result Unit := do
-  if r.isHostView && !r.params.isEmpty then throw "a host record has no type parameters"
-  if r.isHostOwned && (r.isResource || !r.fields.isEmpty || !r.params.isEmpty) then
-    throw s!"opaque host type '{r.name}' cannot have fields, parameters or a resource declaration"
-  if let some root := r.anchor then
-    unless r.isPrivate && !r.isResource && !r.isHostOwned do throw "an anchored record must be private"
-    match root with
-    | .slice elem => validType find r.params false elem
-    | .bytes | .mutbytes | .packedBytes .. => pure ()
-    | _ => validType find r.params false root
-
-def Check.checkProjections (p : Program) (r : Record) : Result Unit := do
-  if r.anchorField.isSome then
-    let [inner] := r.fields | throw "a scoped projection requires one nested position"
-    unless r.readableFields.isEmpty do throw "a nested position cannot be exposed as a borrowed field"
-    let some (_, field) := r.rootProjection? p.records | throw "unknown or private scoped projection"
-    unless inner.ty.scopeRoot? p.records == some field.ty do
-      throw "nested position must be scoped to the declared field type"
-  if r.pairedFields.isSome then
-    unless r.isPrivate && !r.isResource && r.anchor.isNone && r.readableFields.isEmpty do
-      throw "a paired position must be private with unexposed fields"
-    unless (r.pairRoots? p.records (r.params.map Ty.var)).isSome do
-      throw "a paired record requires two distinct fields with single scoped roots"
-    unless r.cases.isEmpty do throw "only an ordinary record can pair position fields"
-
-/-- The case table partitions the flattened fields into named payloads. -/
-def Check.checkCases (r : Record) : Result Unit := do
-  if r.cases.isEmpty then return
-  Identifier.distinct "case" (r.cases.map Prod.fst) (fun n => s!"{r.name}.{n}")
-  let total := (r.cases.map Prod.snd).sum
-  unless total == r.fields.length do
-    throw s!"variant '{r.name}' declares {total} payload fields but contains {r.fields.length}"
-
-def Check.checkRecord (p : Program) (find : String → Result Record) (r : Record) : Result Unit := do
-  if reservedTypeName r.name then throw s!"reserved record name '{r.name}'"
-  checkParams r.params
-  checkAttributes find r
-  Identifier.distinct "field" (r.fields.map (·.name)) (fun n => s!"{r.name}.{n}")
-  checkProjections p r
-  checkCases r
-  r.fields.forM fun f => atSource (f.location.getD s!"{r.name}.{f.name}") (checkField p find r f)
-
-def Check.indexedRecord (names : String → Option Record) (n : String) : Result Record :=
-  (names n).elim (.error s!"unknown record '{n}'") .ok
-
-def Check.checkRecords (p : Program) : Result (List Record) := do
-  let index ← Analysis.NameIndex.checked "record name" Record.name p.records
-  let names := index.get
-  p.records.forM (checkRecord p (indexedRecord names))
-  orderRecords p.records names
-
-theorem Check.checkRecords_perm (checked : checkRecords p = .ok sorted) : sorted.Perm p.records := by
-  unfold checkRecords at checked
-  obtain ⟨_, _, checked⟩ := Result.bind_ok checked
-  obtain ⟨_, _, sorted⟩ := Result.bind_ok checked
-  exact orderRecords_perm sorted
 
 /-- Every declared callback names an available target with its full tuple
     of type arguments. Foreign drivers also require the scoped C ABI. -/
@@ -215,10 +129,9 @@ def Check.checkDisposalWorker (p : Program) (r : Record) (concreteImage : Bool) 
       disposalWorker r (← findProc p target)
 
 def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do
-  let records ← checkRecords p
-  -- Ordering permutes distinct records. The slot checker uses this source scope.
-  let index := RecordIndex.prepare p.records
-  let mut objects := ObjectShape.Admissions.start index
+  let scope ← checkRecords p
+  let records := scope.ordered
+  let mut objects := ObjectShape.Admissions.start (Thunk.pure scope.index)
   let mut derived : Derivations := {}
   for r in records do
     checkDisposer r
@@ -237,7 +150,7 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
         throw s!"'{r.name}': repr C requires a public ordinary product"
       objects ← objects.require (.named r.name (r.params.map Ty.var))
     for use in r.derives do
-      derived ← (derived.add index.get use (.named r.name (r.params.map Ty.var))).mapError
+      derived ← (derived.add scope.index use (.named r.name (r.params.map Ty.var))).mapError
         fun ty => s!"'{r.name}' cannot derive {use.spelling} because '{ty}' lacks that permission"
   let declarations := localBodies.getD p.procs
   if let some instances := ObjectShape.instances? records then
@@ -249,14 +162,16 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
   declarations.forM fun d => checkLocal p concreteImage d layouts
   return records
 
-/-- Declaration checking can reorder nominal types for dependency resolution.
-    Every resulting record, including its flags and fields, came from the input. -/
-theorem Check.declaration_records (checked : Check.checkDeclarations p locals concrete = .ok rs) : rs.Perm p.records := by
-  unfold Check.checkDeclarations at checked
-  obtain ⟨ordered, sort, checked⟩ := Result.bind_ok checked
+theorem Check.records_checked (checked : checkDeclarations p locals concrete = .ok rs) : CheckedRecords p rs := by
+  unfold checkDeclarations at checked
+  obtain ⟨scope, _, checked⟩ := Result.bind_ok checked
   repeat' first
     | obtain ⟨_, _, checked⟩ := Result.bind_ok checked
     | split at checked
-  all_goals cases checked; exact checkRecords_perm sort
+  all_goals cases checked; exact scope.checked
+
+/-- Every resulting declaration, including its flags and fields, came from the input. -/
+theorem Check.declaration_records (checked : checkDeclarations p locals concrete = .ok rs) : rs.Perm p.records :=
+  (records_checked checked).perm
 
 end Vive.Core

@@ -226,11 +226,10 @@ theorem given_owner (ok : Foreign.checkProfile d rs = .ok ())
 
 theorem declared (decl : Check.checkDeclarations p locals mode = .ok rs) : Interfaces rs := by
   have layouts := Inline.declarations decl
-  obtain ⟨ordered,_,rest⟩ := bind_ok decl
-  obtain ⟨_,validated,rest⟩ := bind_ok rest
-  have eq_ : ordered = rs := by
-    repeat' first | split at rest | obtain ⟨_,_,rest⟩ := bind_ok rest
-    all_goals cases rest; rfl
+  have order := (Check.records_checked decl).order
+  obtain ⟨⟨ordered,_,checked⟩,_,rest⟩ := bind_ok decl
+  obtain ⟨_,validated,_⟩ := bind_ok rest
+  have eq_ : ordered = rs := Except.ok.inj (checked.order.symm.trans order)
   rw [←eq_] at layouts ⊢
   apply each (p:=Methods ordered) validated
   intro r _ _ step
