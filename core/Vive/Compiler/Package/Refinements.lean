@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.ABI
 import Vive.ControlFlow.Reachable
 import Vive.Core.SSA.WordFacts
 import Vive.Core.StoredWordPlan
@@ -76,10 +75,10 @@ def query (own : Option CallContract) (n : Nat) (contracts : Contracts) : Instr 
   | _ => none
 
 def enforce (q : CheckedProc) (ctx : SSA.WordFacts.Context) (caps : Thunk (StoredWord.Plan q))
-    (contracts : Contracts) (pc : Nat) (c : CallContract) (edge : String) (actuals : List Nat)
+    (contracts : Contracts) (pc : Nat) (c : CallContract) (edge : String) (actuals : Array Nat)
     (cache : SSA.WordFacts.Cache) (r : WordContract) : Result SSA.WordFacts.Cache := do
   if r.when != edge then return cache
-  let (valid,next) := (prove q ctx caps contracts pc actuals.toArray r).run cache
+  let (valid,next) := (prove q ctx caps contracts pc actuals r).run cache
   if valid then return next
   throw s!"{q.decl.body[pc]!.location}: {c.site}: cannot establish {edge} word {r.slot} in {r.low}..{r.high}; use a checked conversion"
 
@@ -87,7 +86,7 @@ def checkAt (q : CheckedProc) (ctx : SSA.WordFacts.Context) (caps : Thunk (Store
     (contracts : Contracts) (own : Option CallContract) (pc : Nat) (cache : SSA.WordFacts.Cache) : Result SSA.WordFacts.Cache :=
   match query own q.decl.args.length contracts q.code[pc]! with
   | none => .ok cache
-  | some (c,edge,actuals) => c.ranges.foldlM (enforce q ctx caps contracts pc c edge actuals) cache
+  | some (c,edge,actuals) => c.ranges.foldlM (enforce q ctx caps contracts pc c edge actuals.toArray) cache
 
 end Refinement
 
@@ -103,12 +102,8 @@ def checkSplit (q : CheckedProc) (c : CallContract) (ctx : SSA.WordFacts.Context
 
 /-- An unchecked Core producer or consumer must establish the declared domain.
     Optional cross-package optimization summaries supply no admission authority. -/
-def checkRefinements (q : CheckedProc) (contracts : Std.HashMap String CallContract)
-    (authoredCore : Bool) (parallel : Bool) : Result Unit := do
+def checkRefinements (q : CheckedProc) (contracts : Refinement.Contracts) : Result Unit := do
   let own := contracts[q.decl.name]?
-  if let some c := own then
-    if parallel && !c.spawn then throw s!"{q.decl.location}: {c.site} requires a spawn effect"
-  unless authoredCore do return
   let ctx := SSA.WordFacts.contextOf q #[]
   let caps := Thunk.mk fun _ => StoredWord.analyze q true
   let mut cache : SSA.WordFacts.Cache := {}
