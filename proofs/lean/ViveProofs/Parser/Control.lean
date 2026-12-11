@@ -11,11 +11,11 @@ inductive Alternative (p : Parts) (s : Cursor) : Array Stmt → Cursor → Prop
   | none (end_ : (token s).text ≠ "else") : Alternative p s #[] s
   | next (kw : (token s).text = "else") (cond : (token (advance s)).text = "if")
       (read : p.stmt (advance s) x t) : Alternative p s #[x] t
-  | braced (kw : (token s).text = "else") (cond : (token (advance s)).text ≠ "if")
-      (read : p.body (advance s) xs t) : Alternative p s xs t
+  | branch (kw : (token s).text = "else") (cond : (token (advance s)).text ≠ "if")
+      (read : p.branch (advance s) xs t) : Alternative p s xs t
 
 def Conditional (p : Parts) (s : Cursor) (cmd : Stmt) (t : Cursor) :=
-  ∃ cond u, p.value (advance s) cond u ∧ ∃ yes v, p.body u yes v ∧
+  ∃ cond u, p.value (advance s) cond u ∧ ∃ yes v, p.branch u yes v ∧
     ∃ no, Alternative p v no t ∧ cmd = .branch cond yes no
 
 def While (p : Parts) (s : Cursor) (cmd : Stmt) (t : Cursor) :=
@@ -78,12 +78,12 @@ theorem Change.alternative (f : Change p q lo hi) : Lifts (Alternative p) (Alter
   cases h with
   | none stop => exact .known .refl (.none stop)
   | next kw cond h => exact ((f.stmt h).before .advance).map (.next kw cond)
-  | braced kw cond h => exact ((f.body h).before .advance).map (.braced kw cond)
+  | branch kw cond h => exact ((f.branch h).before .advance).map (.branch kw cond)
 
 theorem Change.conditional (f : Change p q (advance lo) hi) :
     Lifts (Conditional p) (Conditional q) lo hi := by
   rintro s x t ⟨cond,u,val,yes,v,first,no,second,eq⟩
-  exact ((f.value val).seq ((f.body first).seq (f.alternative second) And.intro)
+  exact ((f.value val).seq ((f.branch first).seq (f.alternative second) And.intro)
     fun a ⟨b,c⟩ => ⟨cond,u,a,yes,v,b,no,c,eq⟩).lead
 
 theorem Change.command (f : Change p q (advance lo) hi) : Lifts (Command p) (Command q) lo hi := by
@@ -121,17 +121,17 @@ private theorem readAlt : Alternative current s ys t ↔
     ((token s).text ≠ "else" ∧ ys = #[] ∧ t = s) ∨
     ((token s).text = "else" ∧
       (((token (advance s)).text = "if" ∧ ∃ stmt, Reads statement (advance s) stmt t ∧ ys = #[stmt]) ∨
-       ((token (advance s)).text ≠ "if" ∧ Reads block (advance s) ys t))) := by
+       ((token (advance s)).text ≠ "if" ∧ current.branch (advance s) ys t))) := by
   constructor
   · intro h
     cases h with
     | none stop => exact .inl ⟨stop,rfl,rfl⟩
     | next kw cond h => exact .inr ⟨kw,.inl ⟨cond,_,h,rfl⟩⟩
-    | braced kw cond h => exact .inr ⟨kw,.inr ⟨cond,h⟩⟩
+    | branch kw cond h => exact .inr ⟨kw,.inr ⟨cond,h⟩⟩
   · rintro (⟨stop,rfl,rfl⟩ | ⟨kw,⟨cond,_,h,rfl⟩ | ⟨cond,h⟩⟩)
     · exact .none stop
     · exact .next kw cond h
-    · exact .braced kw cond h
+    · exact .branch kw cond h
 
 private theorem fail_read : ¬ Reads (liftM (failAt path site code msg : Except String α)) (s : Cursor) x t := by
   intro h; cases h
@@ -145,7 +145,7 @@ theorem command_iff : Reads (statementFrom (token s)) s x t ↔ Command current 
   all_goals try solve | apply namedUpdate_iff; simp_all [heads]
   all_goals rename_i kw; rw [statementFrom.eq_def,kw]
   all_goals simp only [reads_bind,reads_discard,reads_take,reads_peek,reads_get,reads_ite,
-    reads_identifier,reads_expect,reads_pure,reads_error,fail_read,accept_bind,
+    reads_identifier,reads_expect,reads_pure,reads_error,reads_branch,fail_read,accept_bind,
     and_assoc,exists_and_left,exists_eq_left']
   all_goals try simp only [Conditional,readAlt]
   all_goals simp [Conditional,While,Count,TaskScope,Acquiring,Capture,readAlt,current,and_assoc,exists_and_left]
