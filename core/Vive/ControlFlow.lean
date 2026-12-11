@@ -133,21 +133,4 @@ def immediateDominators (edges predecessors : Array (List Nat)) (root : Nat) : A
     result := result.set! vertex[i]! vertex[idom[i]!]!
   return result
 
-/-- Immediate postdominators in the acyclic reachable projection. A synthetic
-    exit joins every terminal block and keeps original procedure numbering. -/
-def acyclicJoins? (edges : Array (List Nat)) : Option (Array Nat) := do
-  let layout ← reversePostorder? edges
-  let exit := edges.size
-  let mut back := Array.replicate (exit+1) []
-  let mut forward := edges.push []
-  for pc in layout.order do
-    let targets := edges[pc]!
-    guard (targets.all fun dst => layout.position pc < layout.position dst)
-    if targets.isEmpty then
-      back := back.modify exit (pc :: ·)
-      forward := forward.set! pc [exit]
-    else
-      for dst in targets do back := back.modify dst (pc :: ·)
-  let parents := immediateDominators back forward exit
-  return (parents.extract 0 exit).map (min exit)
 end Vive.ControlFlow

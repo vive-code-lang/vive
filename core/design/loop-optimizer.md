@@ -67,6 +67,14 @@ It tests each successor against the loop’s rank interval. All arms of
 a candidate share the checked frame, entry edge and branch joins.
 Traversal follows one iteration from the checked header and records its
 [terms, tests and stores](../Vive/Core/Optimize/Loops/Lanes/Terms.lean).
+
+When an unresolved branch needs a join, [the search](../Vive/ControlFlow/Joins.lean)
+visits successors first. Their nearest common ancestor in the
+postdominator tree is the first block all projected paths must reach.
+A reachable cycle prevents this match. Paths with separate returns meet
+at a synthetic exit. [Byte folds](../Vive/Core/Optimize/LinearByteFold/Transition.lean)
+use the same search and check each path to the proposed join.
+
 The [planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) decides which
 updates can run as a group. When a helper branches on an invariant
 input, [helper selection](../Vive/Core/Optimize/Loops/Lanes.lean) can
