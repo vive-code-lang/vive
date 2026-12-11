@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.TypeGrowth
 import Vive.Source.StorageOps
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Operands
+import Vive.Surface.Syntax.Cursor
 
 /-! Select a method and receiver through the caller’s imports and type aliases. -/
 namespace Vive.Surface.Frame.Callables
