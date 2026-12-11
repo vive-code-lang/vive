@@ -7,7 +7,21 @@ import Vive.JsonInput.Tree
 namespace Vive.Compiler.Package.TreeCodec
 open Lean
 
-def object (name : String) (fields : List (String × Json)) := Json.mkObj [(name,Json.mkObj fields)]
+@[noinline] private def singleton (key : String) (value : Json) : Json :=
+  .obj (RBNode.insert compare .leaf key value)
+
+/-- A derived writer wraps each payload in a singleton object. Skip the
+    temporary list and pair when the writer supplies just one field. -/
+@[inline] private def writeObject : List (String × Json) → Json
+  | [(key,value)] => singleton key value
+  | fields => Json.mkObj fields
+
+@[scoped csimp] private theorem writeObject_eq : Json.mkObj = writeObject := by
+  funext fields
+  unfold writeObject
+  split <;> rfl
+
+def object (name : String) (fields : List (String × Json)) := singleton name (Json.mkObj fields)
 
 export Vive.JsonInput (Part)
 
@@ -40,6 +54,20 @@ def Reader.read (r : Reader α) (j : Json) : Except String α :=
   match r.decode j with
   | some t => .ok t
   | none => .error "no inductive constructor matched"
+
+/-- A missing field is decoded as null. Share one lookup across field
+    types and skip constructing an error that would be discarded. -/
+@[noinline, nospecialize] private def readField (j : Json) (α : Type u) [FromJson α] (key : String) :=
+  fromJson? (α := α) ((inline (JsonInput.member j key)).elim .null (·.val))
+
+@[scoped csimp] private theorem readField_eq : @Json.getObjValAs? = @readField := by
+  funext j α inst key
+  cases j <;> try rfl
+  rename_i tree
+  unfold readField inline JsonInput.member
+  split <;> rename_i h <;>
+    change tree.find compare key = _ at h <;>
+    simp only [Json.getObjValAs?,Json.getObjValD,Json.getObjVal?,h] <;> rfl
 
 /-- Derived readers try constructors in order. Inlining the choice avoids
     allocating a continuation and lets the compiler discard unused errors. -/
