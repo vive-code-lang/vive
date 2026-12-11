@@ -17,14 +17,28 @@ def callArguments (indices : List Nat) (formals : List Slot) (bindings : List (S
   List.zipWith (fun i (formal : Slot) => (i, formal.ty.subst bindings)) indices formals
 
 def Check.multiplicities (indices : List Nat) : Std.HashMap Nat Nat :=
-  indices.foldr (fun i table => table.insert i (table.getD i 0 + 1)) {}
+  indices.foldl (fun table i => table.alter i fun n => some (n.getD 0 + 1)) {}
 
+@[inline] def checkCallArg (d : Proc) (indices : List Nat) (i : Nat) (formal : Ty)
+    (read : Ordinals d := .direct d) : Result Unit :=
+  if formal.requiresUniqueActual && indices.count i > 1 then .error "duplicate slot in call"
+  else checkCallType d i formal read
+
+/-- Shareable formals need no counts. Count a single exclusive actual directly.
+    If several need unique slots, index the full call once and check the rest in order. -/
 def checkCallArgs (d : Proc) (indices : List Nat) (args : List (Nat × Ty))
     (read : Ordinals d := .direct d) : Result Unit :=
-  let counts := multiplicities indices
-  args.forM fun (i,formal) =>
-    if formal.requiresUniqueActual && counts.getD i 0 > 1 then .error "duplicate slot in call"
-    else checkCallType d i formal read
+  match args with
+  | [] => pure ()
+  | (i,formal) :: rest =>
+    if formal.requiresUniqueActual && rest.any (·.2.requiresUniqueActual) then
+      let counts := multiplicities indices
+      args.forM fun (j,ty) =>
+        if ty.requiresUniqueActual && counts.getD j 0 > 1 then .error "duplicate slot in call"
+        else checkCallType d j ty read
+    else do
+      checkCallArg d indices i formal read
+      checkCallArgs d indices rest read
 
 private def WindowActual.spelling (d : Proc) (a : WindowActual) : String :=
   let name := d.slots[a.slot]!.name
