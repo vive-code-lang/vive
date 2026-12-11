@@ -385,6 +385,15 @@ refused:
             self.assertEqual({r['source'] for r in mapping},{'entry.vive','units.vive'})
             self.assertTrue(any(r['source']=='units.vive' and r['line']==11 for r in mapping))
 
+    def test_diagnostic_like_filename_preserves_the_authored_token(self):
+        for path in ('S_NAME.vive', 'demo:3:4: S_bad.vive'):
+            with self.subTest(path=path):
+                with self.assertRaises(Diagnostic) as caught:
+                    request('check', path=path, source='module demo;\npub f() -> Bool => typo;')
+                problem = caught.exception
+                self.assertEqual((problem.code, problem.token.source, problem.token.line, problem.token.text),
+                                 ('S_NAME', path, 2, 'typo'))
+
     def test_nested_paths_and_symlink_escape(self):
         with tempfile.TemporaryDirectory() as directory:
             parent=Path(directory);root=parent/'project';root.mkdir()
