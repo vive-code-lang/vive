@@ -6,13 +6,18 @@ import Vive.Core.IR.ControlFlow
 
 namespace Vive.Core.SSA
 
+/-- A window can refuse before entering the callee. -/
+abbrev preflight? : IR.Instruction (Operation α β) → Option Nat
+  | .step (.call _ _ _ (_ :: _)) _ no => some no
+  | _ => none
+
 /-- A failed window preflight and a refused callee carry different SSA values,
     even when their continuations share a block. -/
 @[inline] def successors (ins : Core.Instr) : List (Nat × Exit) :=
   let ordinary := ins.edges .success fun _ ok => if ok then .success else .refusal
-  match ins with
-  | .step (.call _ _ _ (_ :: _)) _ no => ordinary ++ [(no, .preflight)]
-  | _ => ordinary
+  match preflight? ins with
+  | some no => ordinary ++ [(no,.preflight)]
+  | none => ordinary
 
 /-- A place has stable identity under borrowing, moves and fault cleanup. -/
 structure Place where
