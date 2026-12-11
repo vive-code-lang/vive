@@ -6309,6 +6309,9 @@ lenders. Given `signature Loan data:ref<word>` and
 `fn(..Pair) => &left.data` or put `return &left.data` in a block
 after `fn(..Pair) =>`. If the method takes `..Pair`, its inherited
 input names include the same qualified paths in both body forms.
+An input group of the method shadows the enclosing group of the same name.
+For example, the method can borrow `left.box.data` while its caller uses
+`left.box` as a word.
 [Renamed inputs and result loan](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 #### Inspecting a checked declaration

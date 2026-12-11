@@ -3841,6 +3841,9 @@ You can also splice a signature in the list. If `Pair` supplies
 `left.data` and `right.data`, write `fn(..Pair) => &left.data`.
 If the method already takes `..Pair`, you can omit the input list
 and use `left.data` in either an expression or a block.
+An input group of the method shadows the enclosing group of the same name.
+For example, the method can borrow `left.box.data` while its caller uses
+`left.box` as a word.
 Without a body, `value:word := fn` reads an ordinary place named `fn`.
 Private names follow the usual place rules. For example, `clz hi n`
 can introduce a word, and `each [hi mid]` can read both private places.

@@ -171,35 +171,33 @@ def member? (groups : Source.InputGroups) (ts : Array Token) (i : Nat) (key : St
   else none
 termination_by ts.size - i
 
-/-- A local header is read in its enclosing signature table. Its paths start
-    in the body and end at the matching brace or return to its indentation.
-    Leave the header itself (including any inline body) to the local reader. -/
-private def nestedScopes (path : String) (h : Header) (braced : Bool)
-    (ts : Array Token) : Array Source.InputGroups := Id.run do
-  let mut result := Array.mkEmpty ts.size
-  let mut stack : List (Nat × Source.InputGroups) := []
+/-- Keep a local procedure intact until its input types and inherited
+    groups are known. Its own reader handles any procedures nested in it. -/
+private def outerScope (braced : Bool) (ts : Array Token) : Array Bool := Id.run do
+  let mut visible := Array.mkEmpty ts.size
   let mut level := 0
   let mut body := 0
+  let mut outer : Option Nat := none
   for i in [:ts.size] do
     let token := ts[i]!
     if braced then
       if token.text == "{" then level := level + 1
       else if token.text == "}" then level := level - 1
     else if i == 0 || !Calls.sameLine ts i (i-1) then level := token.column
-    if i < body then
-      result := result.push {}
+    if i < body || outer.any (· < level) then
+      visible := visible.push false
       continue
-    stack := stack.dropWhile (·.1 >= level)
-    let visible := stack.head?.map Prod.snd |>.getD h.inputGroups
+    outer := none
     if token.text == "fn" && i > 0 && ["=",":=","move"].contains ts[i-1]!.text then
-      body := if braced then Calls.through ts.size (fun j => !["{",";","<eof>"].contains ts[j]!.text) (i+1)
+      let boundary := if braced then Calls.through ts.size (fun j => !["{",";","<eof>"].contains ts[j]!.text) (i+1)
               else (Layout.scan ts token.line false (i+1) false).1
-      let params := ts.extract (i+1) body
-      if !visible.widths.isEmpty || params[0]?.any (·.text == ":") || params.any (·.text == "..") then
-        if let .ok local_ := provisionalHeader path h.headers token params then
-          stack := (level,local_.visibleInputs visible) :: stack
-    result := result.push visible
-  return result
+      let follows := ts[boundary]?.any fun t =>
+        if braced then t.text == "{" else t.text != "<eof>" && level < t.column
+      if Layout.Line.functionBody (ts.extract i boundary) 0 follows then
+        body := boundary
+        outer := some level
+    visible := visible.push true
+  return visible
 
 /-- The last body token is the parser's end marker. -/
 def write (path : String) (scopes : Nat → Source.InputGroups) (ts : Array Token) (i : Nat)
@@ -226,11 +224,10 @@ termination_by ts.size - i
 decreasing_by all_goals omega
 
 def bind (path : String) (h : Header) (ts : Array Token) (braced := false) :=
-  if ts.isEmpty then .ok ts
-  else if (!h.headers.signatures.isEmpty || h.headers.defaults.groups.inherited?.isSome) && ts.any (·.text == "fn") then
-    let scopes := nestedScopes path h braced ts
-    write path (fun i => scopes[i]!) ts 0 (Array.mkEmpty ts.size)
-  else if h.inputGroups.widths.isEmpty then .ok ts
+  if ts.isEmpty || h.inputGroups.widths.isEmpty then .ok ts
+  else if ts.any (·.text == "fn") then
+    let visible := outerScope braced ts
+    write path (fun i => if visible[i]! then h.inputGroups else {}) ts 0 (Array.mkEmpty ts.size)
   else write path (fun _ => h.inputGroups) ts 0 (Array.mkEmpty ts.size)
 
 end InputGroup
