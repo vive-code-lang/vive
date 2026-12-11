@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Framed.Publications
 namespace Vive.Compiler.Correspondence.Framed
 open Core Reference
 open Frame.Order.Serial (Stack Entry Visit Joint)
-open Region.Reference (Span)
+open Core.Reference.Machine (Span)
 
 namespace Repeat
 

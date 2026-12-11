@@ -13,11 +13,13 @@ open Provider.Replay (Request)
 open Adapter (site Binding World)
 variable {e : World I W V} {s : Service σ}
 
-theorem Trail.raised (a : Trail p policy f ks m g ps n)
+theorem raised_before (a : Machine.Span p policy steps (.next f ks m) (.next g ps n))
     (r : Raised s p policy g ps n h stop mem k) : Raised s p policy f ks m h stop mem k := by
-  induction a with
-  | here => exact r
-  | step one _ ih => exact .before (.ordinary one) (ih r)
+  induction steps generalizing f ks m with
+  | zero => cases a; exact r
+  | succ _ ih =>
+    obtain ⟨_,_,_,edge,rest⟩ := a.uncons
+    exact .before (.ordinary edge) (ih rest)
 
 def Call.issued (a : Call e p q point symbol ins) (x : I) : Request p (site e q a.pc a.pre.out x) where
   name := a.name
@@ -46,9 +48,9 @@ theorem Exchange.raised (t : Exchange e p q symbol args ins replies tag result)
   have crash : Raised s p (e x).policy (site e q t.visit.call.pc t.visit.call.pre.out x) [] ((e x).memory 0)
       h (.fault why) (disposed req [] n) k := .here req sent
   rw [dispose_] at crash
-  have pre := t.visit.call.pre.trail x
+  obtain ⟨_,pre⟩ := t.visit.call.pre.span x
   rw [t.visit.memory_] at pre
-  have before := pre.raised crash
+  have before := raised_before pre crash
   have eq : (Point.first q args).at q (e x) = Machine.frame q ((e x).slots args) := by
     simp [Point.first,Point.at,(e x).enter _ t.vacant,Machine.frame]
   rw [←eq]
