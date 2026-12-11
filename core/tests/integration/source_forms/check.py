@@ -68,6 +68,11 @@ def main():
         for packed, expected in [(773, {"status": "ok", "result": 15}), (0, {"status": "err", "result": None})]:
             actual = subprocess.check_output([VIVE, "run", path, "area", str(packed)], text=True)
             assert json.loads(actual) == expected, actual
+        braced = "pub fn echo(x:word) -> :word {\n  return x;\n}\n"
+        reject(path, braced, "module name;")
+        path.write_text("module dimensions;\n" + braced)
+        actual = subprocess.check_output([VIVE, "run", path, "echo", "7"])
+        assert json.loads(actual) == {"status": "ok", "result": 7}
         reject(path, "places ? x:word\nfn f(take x) -> x\n  return\n", "expected a place name")
         reject(path, "places: word\nfn f()\n  let a b = =\n  return\n", "expected an identifier, found '='")
         reject(path, DIMS.replace("locals w h:word", "locals w\n  locals h:word"), "explicitly typed physical caller place")
