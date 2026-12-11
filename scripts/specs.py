@@ -1,31 +1,22 @@
 #!/usr/bin/env python3
 """Maintain the paired Vive references and check named Core conformance fixtures."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 import html
-from html.parser import HTMLParser
 import json
 import os
-import platform
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
 from urllib.parse import unquote, urlsplit, urlunsplit
 
+from documentation import Page, check_html_links
 from spec_grammar import Grammar
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / 'docs/spec'
 LAYERS = ('surface', 'core')
-
-
-def git_base():
-    git = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True, capture_output=True)
-    return git.stdout.strip() if git.returncode == 0 else None
 
 
 def read_json(path):
@@ -186,22 +177,6 @@ class Edition:
 </body></html>\n'''
 
 
-class References(HTMLParser):
-    def __init__(self, text):
-        super().__init__()
-        self.ids = []
-        self.links = []
-        self.feed(text)
-
-    def handle_starttag(self, tag, attrs):
-        values = dict(attrs)
-        if 'id' in values:
-            self.ids.append(values['id'])
-        for field in ('href', 'src'):
-            if values.get(field):
-                self.links.append(values[field])
-
-
 def check(*, readers_only=False, write=False):
     edition = Edition()
     manifest, lock, features = edition.manifest, edition.lock, edition.features
@@ -247,9 +222,8 @@ def check(*, readers_only=False, write=False):
             pass
         else:
             raise AssertionError('grammar probe accepted a malformed source control')
-    pages = {layer: References(rendered[layer]) for layer in LAYERS}
-    references = {ROOT / layer / 'spec/SPEC.html': set(page.ids) for layer, page in pages.items()}
-    for layer, page in pages.items():
+    pages = {}
+    for layer in LAYERS:
         base = ROOT / layer / 'spec'
         expected = edition.markdown[layer]
         assert (base / 'SPEC.md').read_text() == expected, f'{layer}: stale generated Markdown appendices; run --write'
@@ -258,21 +232,14 @@ def check(*, readers_only=False, write=False):
         assert len(found) == len(ids) and {s.upper() for s in found} == ids, f'{layer}: missing/duplicate contract rules'
         for anchor in found:
             assert f'<a id="{anchor}"></a>\n### {anchor.upper()} - ' in expected, f'{layer}: {anchor} must lead to its own heading'
-        assert len(page.ids) == len(references[base / 'SPEC.html']), f'{layer}: duplicate HTML IDs'
-        for url in dict.fromkeys(page.links):
-            parsed = urlsplit(unquote(url))
-            if parsed.scheme or parsed.netloc:
-                continue
-            target = (base / parsed.path).resolve() if parsed.path else base / 'SPEC.html'
-            assert target.is_relative_to(ROOT) and target.exists(), (layer, url)
-            if parsed.fragment and target.suffix == '.html':
-                if target not in references:
-                    references[target] = set(References(target.read_text()).ids)
-                assert parsed.fragment in references[target], (layer, url)
+        page = Page(rendered[layer])
+        pages[base / 'SPEC.html'] = page
+        assert all(count <= 1 for count in page.ids.values()), f'{layer}: duplicate HTML IDs'
         for source in re.findall(r'```vive\n([\s\S]*?)\n```', expected):
             if source.startswith('module '):
                 grammar.accepts(source)
         assert '/home/' not in expected and '.local/' not in expected, 'private machine context in public spec'
+    check_html_links(ROOT, pages)
     resources = edition.markdown['surface']
     assert set(re.findall(r'\| (RP-\d+) ', resources)) == {f'RP-{n:02}' for n in range(1, 25)}, 'resource coverage lost'
     for fixture in manifest['fixtures']:
@@ -289,237 +256,6 @@ def check(*, readers_only=False, write=False):
     print(f'Source lock: {len(lock["files"])} paths at {lock["reviewed_commit"]}; '
           'this check does not update the review or run conformance cases.')
     return {'contracts': len(ids), 'features': len(features), 'resource_profiles': 24, 'reviewed_sources': len(lock['files']), 'surface_syntax_probe': syntax, 'surface_semantics_and_lowering': manifest['automatic_surface_lowering']}
-
-
-def check_owning_fixture(fixture, binary, run):
-    with tempfile.TemporaryDirectory(prefix='vive-owning-spec-') as temporary:
-        temporary = Path(temporary)
-        metadata = temporary / 'host-metadata.txt'
-        metadata.write_text('')
-        output = temporary / 'generated'
-        status = 1 if fixture['kind'] == 'negative' else 0
-        run([binary, ROOT / fixture['path'], ROOT / fixture['api'], metadata, output], status, fixture.get('diagnostic'))
-        if status:
-            assert not output.exists(), 'refused export published partial artifacts'
-
-
-def conformance(lake=None):
-    manifest = read_json(SHARED / 'compatibility.json')
-    core = ROOT / 'core'
-    binaries = {name: core / '.lake/build/bin' / name for name in ('vive', 'nativeC', 'nativeOwn')}
-    env = os.environ.copy()
-    if lake:
-        lake = str(Path(lake).resolve())
-        env['PATH'] = str(Path(lake).parent) + os.pathsep + env.get('PATH', '')
-    command = [lake or shutil.which('lake') or 'lake', 'build', *binaries, 'declarations']
-    lean_version = subprocess.check_output([command[0], 'env', 'lean', '--version'], cwd=core, env=env, text=True).strip()
-    expected_lean = (core / 'lean-toolchain').read_text().strip().split(':v')[-1]
-    assert f'version {expected_lean},' in lean_version, 'Core conformance must use its pinned Lean toolchain'
-    subprocess.run(command, cwd=core, env=env, check=True, timeout=1200, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    compiler = os.environ.get('CC') or shutil.which('cc') or shutil.which('clang')
-    rustc = shutil.which('rustc')
-    assert compiler and rustc, 'native conformance needs a C compiler and rustc; no skipped pass'
-    env['CC'] = compiler
-
-    def run(args, expected=0, diagnostic=None):
-        command_env = env
-        if args[0] == sys.executable:
-            # Each declared Python fixture may import helpers beside its runner.
-            paths = [str(Path(args[1]).parent), *filter(None, env.get('PYTHONPATH', '').split(os.pathsep))]
-            command_env = {**env, 'PYTHONPATH': os.pathsep.join(paths)}
-        p = subprocess.run([str(a) for a in args], cwd=core, env=command_env, capture_output=True, text=True, timeout=90)
-        assert p.returncode == expected, f'expected {expected}: {args}\n{p.stdout[-1000:]}\n{p.stderr[-2000:]}'
-        if diagnostic:
-            assert diagnostic in p.stderr, p.stderr
-        return p.stdout
-
-    def check_fixture(fixture):
-        path = relative(ROOT / fixture['path'], core)
-        status = 1 if fixture['kind'] == 'negative' else 0
-        if fixture['profile'] == 'rust-host':
-            out = run([(core / 'tools/rust_host.py'), 'export', path, fixture['procedure']], status, fixture.get('diagnostic'))
-            if status:
-                assert not out, 'refused Rust export produced code'
-        elif fixture['profile'] == 'c-host':
-            out = run([binaries['nativeC'], 'export', path, fixture['procedure'], fixture['symbol'],
-                       *fixture.get('options', [])], status, fixture.get('diagnostic'))
-            if status:
-                assert not out, 'refused C export produced code'
-        elif fixture['profile'] == 'owning-rust-host':
-            check_owning_fixture(fixture, binaries['nativeOwn'], run)
-        else:
-            run([binaries['vive'], fixture['check'], path], status, fixture.get('diagnostic'))
-            if fixture.get('run'):
-                data = json.loads(run([binaries['vive'], 'run', path]))
-                assert data['status'] == 'ok', fixture['id']
-                if 'expected_word' in fixture:
-                    assert [row['word'] for row in data['rows'] if row['word'] is not None] == [fixture['expected_word']], fixture['id']
-                if 'expected_result' in fixture:
-                    assert data['result'] == fixture['expected_result'], fixture['id']
-                if 'expected_saved' in fixture:
-                    assert [n for row in data['rows'] for n in row['saved']] == fixture['expected_saved'], fixture['id']
-        return {'id': fixture['id'], 'profile': fixture['profile'], 'outcome': 'passed', 'expected': fixture['kind']}
-
-    native_storage = [f for f in manifest['fixtures']
-                      if f['profile'] == 'storage' and f['check'] == 'check-exe' and f.get('run')]
-    with tempfile.TemporaryDirectory(prefix='vive-spec-') as temporary, ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
-        temporary = Path(temporary)
-        cursor_output = (temporary / 'cursor-vacancy').resolve()
-        python = sys.executable
-        probes = {
-            'borrowed_rust_reference': [python, core / 'bench/optimizer/byte-equality/rust_check.py'],
-            'storage_boundary_cases': [python, core / 'spec/storage/replay.py', ROOT],
-            'named_host_results': [python, core / 'bench/host-results/check.py'],
-            'local_export_packaging': [python, core / 'bench/foreign/local_exports.py'],
-            'native_assembly': [python, core / 'tests/integration/native_assembly/check.py'],
-            'slice_positions': [python, core / 'bench/scoped-records/slice-anchor/check.py'],
-            'packed_byte_reads': [python, core / 'bench/byte-views/packed.py'],
-            'packed_byte_writes': [python, core / 'bench/byte-views/packed-write.py'],
-            'signed_word_operations': [python, core / 'bench/signed-words/check.py'],
-            'ordinary_refusal_propagation': [python, core / 'tests/integration/source_forms/propagate.py'],
-            'storage_growth': [python, core / 'bench/storage-growth/check.py'],
-            'compaction': [python, core / 'bench/vector-compact/check.py', '--sanitize'],
-            'cursor_vacancies': [python, core / 'bench/cursor-vacancy/check.py', '--sanitize', '--out', cursor_output],
-            'byte_windows_reference': [lake or 'lake', 'env', 'lean', '--run',
-                                       'bench/byte-windows/Reference.lean', core / 'tests/fixtures/media/png.vive'],
-            'byte_windows_native': [python, core / 'bench/byte-windows/native.py', '--sanitize'],
-            'resident_key_reads': [python, core / 'bench/ordered/check_resident_key.py', '--sanitize'],
-            'call_bounds': [python, core / 'bench/optimizer/call-bounds/check.py', '--compiler', binaries['nativeC']],
-            'reverse_byte_maps': [python, core / 'bench/byte-map/reverse.py'],
-            'immutable_word_fallback': [python, core / 'bench/optimizer/value-ranges/check_interleave.py',
-                                        '--compiler', binaries['nativeC']],
-        }
-        probe_outputs = pool.map(run, probes.values())
-        runtime = temporary / 'runtime.o'
-        cc = [compiler, '-std=c11', '-O2', '-pthread', '-Iruntime']
-        run([*cc, '-c', 'runtime/runtime.c', '-o', runtime])
-
-        def check_storage(fixture):
-            with tempfile.TemporaryDirectory(dir=temporary) as work:
-                c = Path(work) / 'example.c'
-                c.write_text(run([binaries['nativeC'], ROOT / fixture['path']]))
-                exe = Path(work) / 'example'
-                run([*cc, c, runtime, '-lm', '-o', exe])
-                assert run([exe]).strip() == str(fixture['expected_result']), fixture['id']
-                return Path(fixture['path']).stem
-
-        storage_results = pool.map(check_storage, native_storage)
-        fixture_results = pool.map(check_fixture, manifest['fixtures'])
-        template = (core / 'spec/examples/sum.vive').read_text()
-        oracle_cases = []
-        for n in [*range(21), 21, 2**64-1]:
-            source = temporary / 'sum.vive'
-            source.write_text(template.replace('set n 20', f'set n {n}'))
-            data = json.loads(run([binaries['vive'], 'run', source]))
-            assert data['status'] == ('ok' if n <= 20 else 'err'), n
-            if n <= 20:
-                words = [row['word'] for row in data['rows'] if row['word'] is not None]
-                assert words == [n*(n+1)//2], (n, words)
-            oracle_cases.append(n)
-        host = run([(core / 'tools/rust_host.py'), 'export', 'spec/examples/host.vive', 'read_point'])
-        rust = temporary / 'host.rs'
-        rust.write_text(host + '\nstruct Point { value: u64 }\nstruct Binding;\nimpl Host for Binding { type Point = Point; fn point_value<\'call>(p: &\'call Point) -> u64 { p.value } }\nfn main() { for n in [0, 1, 42, u64::MAX] { let p=Point{value:n}; assert_eq!(evaluate::<Binding>(&p),(true,n)); } }\n')
-        exe = temporary / 'host'
-        run([core / 'tools/rust_host.py', 'rustc', '--edition=2021', '-O', rust, '-o', exe])
-        run([exe])
-        borrowed = run([(core / 'tools/rust_host.py'), 'export', 'spec/examples/borrowed-fields.vive', 'field_pair'])
-        rust.write_text(borrowed + '''
-fn main() {
-    let bytes = [0xaa, 1, 2, 0x80, 0xfe, 0xff, 0x7f];
-    assert_eq!(evaluate(&bytes, 1), Some((0x010280feff7f, 0x7ffffe800201)));
-    assert_eq!(evaluate(&bytes[..6], 1), None);
-    assert_eq!(evaluate(&bytes, u64::MAX), None);
-}
-''')
-        run([core / 'tools/rust_host.py', 'rustc', '--edition=2021', '-O', rust, '-o', exe])
-        run([exe])
-        foreign_client = core / 'examples/resource/read-cursors.vive'
-        foreign_provider = core / 'examples/resource/cursor.vive'
-        foreign_export = [binaries['nativeC'], 'export', foreign_client, 'walk_pair', 'vive_walk_pair']
-        for flags in ([], ['--trust-foreign-module', foreign_client]):
-            assert not run(foreign_export + flags, 1, 'requires host trust for declaring module')
-        foreign_c = temporary / 'foreign.c'
-        foreign_c.write_text(run(foreign_export + ['--trust-foreign-module', foreign_provider]))
-        run([compiler, '-std=c11', '-O2', '-Iruntime', '-c', foreign_c, '-o', temporary / 'foreign.o'])
-        mixed_source = core / 'bench/foreign/writebacks.vive'
-        output_roots = ['ordinary_outputs', 'recorded_outputs']
-        entries = [name for root in output_roots for name in (root, 'vive_' + root)]
-        run([binaries['nativeC'], 'export-many', mixed_source, temporary, *entries,
-             '--trust-foreign-module', mixed_source])
-        units = [temporary / ('vive_' + root + '.c') for root in output_roots]
-        mixed_exe = temporary / 'mixed-outputs'
-        run([compiler, '-std=c11', '-O2', '-Iruntime', '-I', temporary, *units,
-             core / 'bench/foreign/writebacks.c', '-o', mixed_exe])
-        run([mixed_exe])
-        run([binaries['nativeC'], 'reference', foreign_client, 'walk_pair', 0, 2, 1, 2], 1,
-            'reference execution does not support trusted foreign leaf')
-        versions = {'lean': lean_version, **{name: subprocess.check_output([path, '--version'], text=True).splitlines()[0] for name, path in [('c', compiler), ('rust', rustc)]}}
-        results = list(fixture_results)
-        examples = list(storage_results)
-        outputs = {key: value.strip() for key, value in zip(probes, probe_outputs)}
-        word_inputs = outputs.pop('immutable_word_fallback')
-        outputs['cursor_vacancies'] = outputs['cursor_vacancies'].removesuffix(f'; artifacts: {cursor_output}')
-    report = {'schema_version': 1, 'edition': manifest['edition'], 'contract_revision': manifest['contract_revision'], 'passed': True,
-              'git_base': git_base(),
-              'reviewed_core_revision': manifest['core_reviewed_commit'],
-              'fixture_paths': [fixture['path'] for fixture in manifest['fixtures']],
-              'fixtures': results, 'bounded_sum_oracle_inputs': oracle_cases,
-              'native_storage_examples': examples,
-              'native_rust_host_inputs': ['0', '1', '42', 'u64::MAX'], 'toolchains': versions,
-              'borrowed_rust_fields': 'both six-byte orders, declaration-order tuple, short slice and maximal offset',
-              **outputs,
-              'storage_boundary_cases': {'scalar': 1, 'maps': 15, 'reborrows': 2, 'native_host_admission': 4},
-              'named_host_results': 'reference and native: result order, refusal/fault publication, result/view aliases and empty ranges',
-              'signed_word_operations': 'native and forced unsigned comparisons, 240 reference cases and invalid-width rejection',
-              'ordinary_refusal_propagation': 'four reference/native outcomes, allocation/disposal counts and four source-located rejection controls',
-              'foreign_admission': 'default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected',
-              'foreign_output_selection': 'native mixed true/false provider outcomes preserve original formal positions and publish the selected outputs',
-              'immutable_word_fallback': word_inputs,
-              'limitations': ['Hand-authored Core counterpart in this harness; automatic scalar Surface conformance has a separate report.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Unique explicit frame layouts do not establish nominal custody or terminal-action enforcement.', 'Traversal Plan API is not exercised by this harness; general foreign provider behavior is not established.']}
-    output = Path(os.environ.get("VIVE_SPEC_RESULTS", SHARED / "results")) / "conformance.json"
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, indent=2) + '\n')
-    print(f'Core checks pass: {len(results)} positive/rejection fixtures, {len(oracle_cases)} bounded oracle inputs, {len(native_storage)} native storage programs and four native Rust-host inputs. Surface scalar integration has a separate report.')
-    return report
-
-
-def cpu_conformance(destination, lake):
-    """Run the maintained CPU clients at this revision and retain their actual exit codes."""
-    manifest = read_json(SHARED / 'compatibility.json')
-    core = ROOT / 'core'
-    tools = ['vive', 'nativeC', 'surfaceCompiler', 'packageCore', 'declarations', 'viveLsp']
-    env = os.environ.copy()
-    if lake:
-        lake = str(Path(lake).resolve())
-        env['PATH'] = str(Path(lake).parent) + os.pathsep + env.get('PATH', '')
-    subprocess.run([lake or 'lake', 'build', *tools], cwd=core, env=env, check=True)
-    report = dict(edition=manifest['edition'], contract_revision=manifest['contract_revision'],
-                  git_base=git_base(),
-                  reviewed_core_revision=manifest['core_reviewed_commit'],
-                  platform=platform.platform(), cases=[])
-    commands = {'lean': [lake or 'lake', 'env', 'lean', '--version'],
-                'cc': [env.get('CC', 'cc'), '--version'], 'rust': ['rustc', '--version']}
-    report['toolchains'] = {k: subprocess.check_output(cmd, cwd=core, env=env, text=True).splitlines()[0]
-                            for k, cmd in commands.items()}
-    def run_client(case):
-        path = case['path']
-        command = [sys.executable, path]
-        if case.get('unittest'):
-            command = [sys.executable, '-m', 'unittest', path[:-3].replace('/', '.')]
-        proc = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True)
-        print(f"{case['id']} exited {proc.returncode}", flush=True)
-        return dict(id=case['id'], command=command, status=proc.returncode,
-                    stdout=proc.stdout, stderr=proc.stderr)
-
-    if (ROOT/'revision').is_file():
-        report['archive_revision'] = (ROOT/'revision').read_text().strip()
-    with ThreadPoolExecutor() as workers:
-        report['cases'] = list(workers.map(run_client, manifest['cpu_conformance']))
-    failed = [case['id'] for case in report['cases'] if case['status']]
-    report['passed'] = not failed
-    destination.write_text(json.dumps(report, indent=2)+'\n')
-    if failed:
-        raise ValueError(f"CPU conformance failed for {', '.join(failed)}. See {destination}")
 
 
 def main():
@@ -556,10 +292,13 @@ def main():
         print('Recorded explicit interface review. Rebuild both specs and run checks.')
     if args.check or args.write or args.conformance or args.readers or not (args.refresh_lock or args.cpu_conformance):
         check(readers_only=args.readers, write=args.write)
-    if args.conformance:
-        conformance(args.lake)
-    if args.cpu_conformance:
-        cpu_conformance(args.cpu_conformance, args.lake)
+    if args.conformance or args.cpu_conformance:
+        from spec_conformance import conformance, cpu_conformance
+        manifest = read_json(SHARED / 'compatibility.json')
+        if args.conformance:
+            conformance(manifest, args.lake)
+        if args.cpu_conformance:
+            cpu_conformance(manifest, args.cpu_conformance, args.lake)
 
 
 if __name__ == '__main__':

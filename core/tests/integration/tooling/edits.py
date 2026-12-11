@@ -15,10 +15,10 @@ def case(name, args, result):
     return dict(entry=name, inputs=args, expect=dict(status=status, result=result))
 
 
-def rejected(path, code, *plans):
+def rejected(path, code, *plans, **options):
     before = {p: p.read_bytes() for p in path.parent.rglob('*.vive')}
     try:
-        batch.apply(path, *plans)
+        batch.apply(path, *plans, **options)
     except batch.Rejected as e:
         assert code == e.code, (e.code, e.details)
         assert all(p.read_bytes() == data for p, data in before.items())
@@ -42,7 +42,8 @@ def scalar(directory):
     assert failure['diagnostic']['source'].endswith('helper.vive')
     helper.write_text(helper.read_text().replace('return step(x)', 'return x'))
     plan['checks'] = [case('go', [3], 6)]
-    failure = rejected(root, 'E_REFERENCE', plan)
+    failure = rejected(root, 'E_REFERENCE', plan, coverage=False)
+    assert failure['proofs'] is None
     assert failure['tests']['reference'][0]['actual']['result'] == 5
     plan['checks'] = [case('go', [3], 5)]
     first, second = [{k: change} for k, change in plan['edits'].items()]
@@ -74,6 +75,10 @@ def movement(directory):
     b.write_text('fn less(val x:word) -> y:word = x - 1\n')
     (directory/'c.vive').write_text('import a.vive\nimport b.vive\nfn go() -> y:word = plus(0xffffffffffffffff)?\n')
     snapshot = batch.inspect(manifest, ['plus', 'less'])
+    checks = dict(edits={}, checks=[case('plus', [2**64-2], 2**64-1)])
+    current = batch.apply(manifest, snapshot, checks, preview=True)
+    assert current['tests']['reference'][0]['actual']['result'] == str(2**64-1)
+    assert not current['files']
     moves = dict(edits={'a.vive::plus': {'move_to': 'b.vive'}, 'b.vive::less': {'move_to': 'a.vive'}},
                  checks=[case('go', [], 0), case('less', [0], None)])
     rejected(manifest, 'E_ARGUMENT', moves)

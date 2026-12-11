@@ -79,6 +79,13 @@ Name the observation in the report. A retained-corpus check exercises its valida
 
 Run the commands in this table from the checkout root. `./dev check calls source host` builds the combined prerequisites once and runs the independent clients concurrently. Choose any combination of Core and standard-library suites listed by `./dev check --help`. The [suite runner](../core/tests/run.py) lists the precise build targets and clients. Use `lake build CoreUnits` in `core/` for all compile-time unit assertions.
 
+To narrow a run, pass one or more test paths after `--test` or filter the paths with `--match` and a substring or quoted glob. The runner builds only the selected checks’ prerequisites and supplies each client’s arguments. This example compares the C loop guards with Lean’s trip counts and span checks.
+
+<!-- vive:run -->
+```sh
+./dev check loops --test core/tests/integration/ordered_loops/Guards.lean
+```
+
 | What changed | Command | What to inspect |
 | --- | --- | --- |
 | Focused Surface behavior | `./dev check surface --test component.test_byte_forwarding` | List unittest names or test files to share a build. Unit tests alone need only the frontend and Python's standard library. [Surface tests](../surface/TESTING.md) |
@@ -86,7 +93,7 @@ Run the commands in this table from the checkout root. `./dev check calls source
 | Surface output consumed by Core or Rust | `make test-surface-core` or `make test-surface-exports` | [Cross-layer runners](../surface/tests/cross_layer/) exercise fresh generated code. The callable export tests need rustc. |
 | Core source, packages or editor | `./dev check source packages tooling` | [Source forms](../core/tests/integration/source_forms/README.md), [mixed packages](../core/tests/integration/packages/) and [editor fixtures](../core/tests/integration/tooling/) exercise the selected consumer. |
 | Linked calls and host storage | `./dev check calls host differential` | Check argument transfer, both exits and observable memory. The [differential suite](../core/tests/integration/differential/README.md) compares Reference and native executions. |
-| Word SSA, byte bounds or loops | `./dev check words bounds loops` | [Lean units](../core/tests/unit/) check local transfer rules. Integration cases exercise the selected worker and its behavior. Use `./dev check optimizer` separately for optimizer tooling. |
+| Word SSA, byte bounds, loops or optimizer tooling | `./dev check words bounds loops optimizer` | [Lean units](../core/tests/unit/) check local transfer rules. Integration cases exercise the selected worker and its behavior. |
 | Lean specification or compiler proof | `make proof` or `./dev check formal` | The first builds the specification, audits its axioms and checks the source examples. The second includes those checks, the [Core audit](../core/Audit.lean) and the correspondence fixtures. |
 | Storage or collections | `./dev check stdlib` | [Library clients](../core/std/tests/) observe mutation, growth, refusal and cleanup. For rebuilding an embedded source, use `make test-core-build-inputs`. |
 | Python distribution | Follow the [wheel guide](../python/README.md) | The [installed-wheel smoke test](../python/smoke.py) exercises the compiler and a native caller outside the source package. |

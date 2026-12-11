@@ -55,6 +55,7 @@ CORE_SUITES = {
     'bounds': ['core-byte-unit', 'core-byte-integration'],
     'words': ['core-word-unit'],
     'loops': ['core-loops'],
+    'optimizer': ['core-optimizer'],
     'calls': ['core-linked-calls'],
     'source': ['core-source-forms'],
     'host': ['core-host-integration'],
@@ -70,11 +71,11 @@ def main():
     build.add_argument('targets', nargs='*', help='Lake targets or repo-relative compiler, unit and proof .lean paths')
     build.add_argument('--changed', action='store_true', help='include edited Vive, unit and ViveProofs modules')
     check = commands.add_parser('check', help='run a focused development suite')
-    check.add_argument('layer', choices=[*CORE_SUITES, 'surface', 'optimizer'])
+    check.add_argument('layer', choices=[*CORE_SUITES, 'surface'])
     check.add_argument('more', nargs='*', metavar='LAYER', help='additional Core or stdlib suites sharing this build')
-    check.add_argument('--match', help='run only Surface unittest names matching this pattern')
+    check.add_argument('--match', help='match a substring or glob in test paths or Surface unittest names')
     check.add_argument('--test', nargs='+', action='extend', default=[], metavar='TARGET',
-                       help='run Surface unittest names or test files together')
+                       help='select test files from the checkout root or Surface unittest names')
     for name, description in [('opt', 'build the optimizer CLI and forward its arguments'),
                               ('inspect', 'show state and try calls at a Core source line or PC'),
                               ('coverage', 'report checks, proofs and native trust per Core procedure')]:
@@ -198,25 +199,16 @@ def run_command(args, parser, resolved, tools):
                                          cwd=ROOT, text=True).strip()
         python = next((str(p) for p in (ROOT/'.venv/bin/python', Path(common).parent/'.venv/bin/python')
                        if p.is_file()), sys.executable)
-        if args.test and args.layer != 'surface':
-            parser.error('--test selects a Surface unittest')
-        if args.match and args.layer != 'surface':
-            parser.error('--match filters Surface unittest names')
         layers = [args.layer, *args.more]
         if all(layer in CORE_SUITES for layer in layers):
             suites = [suite for layer in layers for suite in CORE_SUITES[layer]]
-            run([python, CORE/'tests/run.py', *suites])
+            tests = ['--test', *args.test] if args.test else []
+            match = ['--match', args.match] if args.match else []
+            run([python, CORE/'tests/run.py', *suites, *tests, *match])
             return
         if args.more:
             parser.error('combinable layers are ' + ', '.join(CORE_SUITES))
-        if args.layer == 'surface':
-            check_surface(args, run, env, resolved, python)
-            return
-        if args.layer == 'optimizer':
-            run([resolved, 'build', 'vive', 'nativeC', 'packageCore'], CORE)
-            run([resolved, 'env', 'lean', '--run', 'tests/integration/checked_optimizer/Decisions.lean',
-                 'tests/integration/checked_optimizer/accesses.vive'], CORE)
-            run([python, CORE/'tests/integration/optimizer_tools.py'])
+        check_surface(args, run, env, resolved, python)
         return
     targets = [] if args.command == 'signature' else ['vive']
     if args.command == 'signature' or (args.command == 'probe' and args.surface):
