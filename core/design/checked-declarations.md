@@ -746,6 +746,11 @@ unverified layer. The reader proves that resuming preserves
 the result and selector budget of a fresh search for each configuration.
 A rejected history therefore leaves the schedule verdict intact.
 
+A live pthread lease records its owner and the lifetime IDs of the cells
+it borrows. For a nested owner, [`Child.origin`](../Vive/C/Service/Body/Scheduling/Threads/Owners.lean)
+identifies the parallel scope whose right arm contains the child. That
+scope’s path is strictly shorter, so the ownership graph has no cycle.
+
 If every state in a nonempty frontier also appears among its productive successors, the
 [checker](../Vive/C/Service/Body/Scheduling/Checker.lean) proves that no
 search depth can settle every order. A spinning worker remains active
