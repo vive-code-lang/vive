@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Closure.Environment
 import Vive.Surface.Frame.Declaration
-import Vive.Surface.Frame.Operations
+import Vive.Surface.Frame.PlaceBinding
 
 /-! Resolve the header and enclosing places of a lexical closure before
     the lowerer or the source reader visits its body. -/

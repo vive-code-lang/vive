@@ -6,6 +6,11 @@ import Vive.Surface.Frame.PackedLayout
     indexed storage and packed views. -/
 namespace Vive.Surface.Frame
 
+/-- Collection traversal has a stable counter even if the body edits
+    its named ordinal. Use that counter as the captured place index. -/
+def PlaceBinding.element (root : Token) (fields : List String) (item : Token) : PlaceBinding :=
+  {target := root, path := ".".intercalate (root.text :: fields), names := .alias item, items := [(.name item,[])]}
+
 def Callables.residentType? (calls : Callables) (ty : String) : Option String := do
   match ← calls.storageType? ty with
   | .array _ elem | .buf elem | .slots elem | .cell elem | .view true elem | .named "mutslice" [elem] =>
