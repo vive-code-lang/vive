@@ -559,9 +559,7 @@ def update(recipes, compile_plan, changed, stats, inline, *, located=False):
     for result in results:
         for name, boundary in result["facts"]:
             key = unit_key(project, name)
-            value = encode(boundary)
-            if store.get("plan-facts", key) != value:
-                store.save("plan-facts", key, value)
+            store.save_if_changed("plan-facts", key, encode(boundary))
         uses = dict(result["uses"])
         for unit in result["units"]:
             name = unit["symbol"]
