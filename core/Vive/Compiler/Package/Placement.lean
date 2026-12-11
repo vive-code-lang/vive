@@ -191,6 +191,9 @@ def describe (workers : Workers) (editors : Std.HashMap String ResidentCall) (fl
 def hostOnly (closed : Bool) (exports : List Export) (archive : Std.HashSet String) :=
   closed || ((exports.all fun e => e.host || e.localBodies) && archive.isEmpty)
 
+abbrev LinkConfig.hostOnly (config : LinkConfig) (exports : List Export) :=
+  Package.hostOnly config.closed exports config.archive
+
 def bankSeeds (nodes : List (String × Node)) (external : Std.HashSet String) :=
   nodes.filterMap fun (n, node) =>
     if node.saves || (node.carriesBanks && external.contains n) then some n else none
@@ -359,33 +362,32 @@ def Placement.framesFor (l : Placement) (n : String) : List BoundEntry :=
   else frames
 
 def Placement.prepare (program : Checked) (exports : List Export) (trusted : List String)
-    (summaries : Std.HashMap String CallSummary) (objects : Std.HashMap String (List String))
-    (archive : Std.HashSet String) (closed : Bool) (selection : Option Selection)
-    (separate : Std.HashSet String) (shareRows : Bool := true) : Result Placement := do
-  let workers ← Workers.prepare program (rootsFor selection exports) trusted archive
-  let mask := Selection.mask selection
+    (config : LinkConfig) : Result Placement := do
+  let workers ← Workers.prepare program (rootsFor config.selection exports) trusted config.archive
+  let mask := Selection.mask config.selection
   workers.checkHosts exports mask
+  let options := config.recipes
   let g := workers.graph
   let byName := workers.byName
   let inputs := InputPlan.analyze g
   let effects := EffectPlan.build g inputs {
-    lookup := fun n k => (summaries[n]?).getD (CallSummary.unknown k)
+    lookup := fun n k => (options.summaries[n]?).getD (CallSummary.unknown k)
     isCallback := (HostView.ABI.direct none).isCallback }
   let policies ← g.callPolicies []
   let flags := environment g
   let grants ← originGrants g
-  let standalone := hostOnly closed exports archive
+  let standalone := config.hostOnly exports
   let residents := Std.HashMap.ofList g.residentEdits
   let deps := Package.dependencies residents
-  let head := workers.headerEntries deps exports separate
-  let images := workers.rowImages (standalone && shareRows) deps
+  let head := workers.headerEntries deps exports options.separate
+  let images := workers.rowImages (standalone && options.inlineCalls) deps
   let nodes := g.procs.map fun q =>
-    (q.decl.name, describe workers residents flags closed standalone q head (images[q.decl.name]?.any (·.complete)))
-  let convention ← Convention.prepare workers flags standalone nodes objects selection head
+    (q.decl.name, describe workers residents flags config.closed standalone q head (images[q.decl.name]?.any (·.complete)))
+  let convention ← Convention.prepare workers flags standalone nodes config.objects config.selection head
   let bankWrites ← BankEffects.byteBankWrites g byName convention.banked
   let abis : WorkerABIs g := {byName, inputs, flags, grants, policies, banked := convention.banked, bankWrites}
   let headers := workers.headerWorkers residents exports
-  let entries := candidates workers convention deps exports objects closed selection headers
+  let entries := candidates workers convention deps exports config.objects config.closed config.selection headers
   let facts := WorkerFacts.build g fun n =>
     boundary g.records byName[n]! (fun _ => abis.entry n n) (flags.getD n 0) (effects.published n n) (head.scalar n) images[n]?
   -- An incremental request can name hosts outside the selected graph.
@@ -396,7 +398,7 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   let prices := Std.HashMap.ofList (nodes.map fun (n,node) => (n,node.price))
   -- A sliced plan sees only some callers. Reuse the complete link's
   -- counts until a change to its call graph forces a global replan.
-  let single : List String := match selection with
+  let single : List String := match config.selection with
     | some slice => slice.singleUses
     | none => if !convention.hostOnly then [] else
       let counts := hostCounts (exports.map workers.exportRoot ++ nodes.flatMap (·.2.calls))
@@ -404,7 +406,7 @@ def Placement.prepare (program : Checked) (exports : List Export) (trusted : Lis
   -- Compute the eligible set once if any root needs to import bodies.
   let localCopies := Thunk.mk fun _ => boundaries.filter fun n =>
     (prices.getD n none).isSome && !convention.banked n
-  return { workers, convention, closed, editors := residents, retained := inputs, mask, facts, boundaries, images, prices
+  return { workers, convention, closed := config.closed, editors := residents, retained := inputs, mask, facts, boundaries, images, prices
            localRoots := .ofList localRoots, headerWorkers := .ofList headers, localCopies, singleUses := {names := single}, boundEntries
            entries := entries.filter (wanted mask), nodes }
 

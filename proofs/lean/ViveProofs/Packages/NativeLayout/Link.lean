@@ -29,7 +29,7 @@ theorem linked (src : Catalogs us) (done : link us = .ok p) : Profile p.records 
   exact Covered.profile (by rw [files.order];exact src) files.distinct
 
 theorem placement (src : Profile p.records)
-    (built : Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l) :
+    (built : Placement.prepare p exports trusted config = .ok l) :
     Profile l.workers.graph.records := by
   obtain ⟨_,_,origin⟩ := (Layout.derived built).sources
   rw [origin.renamed]

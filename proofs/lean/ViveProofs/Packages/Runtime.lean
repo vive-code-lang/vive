@@ -148,11 +148,11 @@ theorem component : BankRoots.Observed (Layout.describeNodes w closed true heade
     (fun _ => Objects.nativeReferences_exact) (fun _ _ => calls_iff)
 
 variable {l : Placement} {out : LinkPlan} {exports : List Export} {archive : Names} {objects : Links}
-  (h : Plans.Certificate p exports trusted o objects archive closed none out l ws hs)
+  (h : Plans.Certificate p exports trusted ⟨o,objects,archive,closed,none⟩ out l ws hs)
 include h
 
 theorem banks : n ∈ out.bankRoots ↔ hostOnly closed exports archive ∧ Observes l.workers objects closed n := by
-  rw [h.banks,BankRoots.Required,h.units.nodes,h.layout.nodes]
+  rw [h.banks,BankRoots.Required,LinkConfig.hostOnly,h.units.nodes,h.layout.nodes]
   cases hostOnly closed exports archive <;> simp [component]
 
 def Required (w : Workers) (objects : Links) (closed standalone : Bool) (n : String) :=

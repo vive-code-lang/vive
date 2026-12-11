@@ -28,15 +28,7 @@ private def recordsIndexed (layout : Placement) (roots : List Ty) : Result (List
   rw [l.types.property]
   simp only [bind_assoc, pure_bind]
 
-structure RecipeOptions where
-  summaries : Std.HashMap String CallSummary
-  optimize : Bool
-  debugDirs? : Option (List (String × String))
-  separate : Std.HashSet String := {}
-
 abbrev RecipeOptions.external (o : RecipeOptions) := externalWorker o.separate
-
-def RecipeOptions.inlineCalls (options : RecipeOptions) := options.optimize && options.debugDirs?.isNone
 
 /-- How the unit reads a dependency. A boundary resolves to the linked
     signature. An opened definition may also import callees into its body. -/
@@ -469,25 +461,12 @@ private def cleanupRoots (p : Checked) (roots : List String) : Result (List Expo
     return {name, symbol := StorageProvider.symbol d}
 
 def plan (program : Checked) (exports : List Export) (trusted : List String)
-    (summaries : Std.HashMap String CallSummary := {}) (optimize := true)
-    (objects : Std.HashMap String (List String) := {}) (archiveWorkers : Std.HashSet String := {})
-    (debugDirs? : Option (List (String × String)) := none) (closed := false)
-    (selection : Option Selection := none) (separate : Std.HashSet String := {}) : Result LinkPlan := do
-  let options : RecipeOptions := ⟨summaries,optimize,debugDirs?,separate⟩
-  let layout ← Placement.prepare program exports trusted summaries objects archiveWorkers closed selection separate options.inlineCalls
-  layout.link exports options
-
-def LinkRequest.options (r : LinkRequest) (units : List Unit) : RecipeOptions :=
-  let effects := (units.flatMap (·.members)).filterMap fun m => m.effects.map (m.abi.symbol,·)
-  let directories := if r.debugInfo == some true then some (r.sourceDirs.getD []) else none
-  ⟨.ofList effects,r.optimize,directories,.ofList (r.separate.getD [])⟩
-
-def LinkRequest.closed (r : LinkRequest) := r.executable == some true && r.optimize
+    (config : LinkConfig := {}) : Result LinkPlan := do
+  let layout ← Placement.prepare program exports trusted config
+  layout.link exports config.recipes
 
 abbrev LinkRequest.planLinked (r : LinkRequest) (program : Checked) (units : List Unit) : Result LinkPlan :=
-  let options := r.options units
-  plan program r.exports r.trusted options.summaries options.optimize (.ofList r.objectCalls)
-    (.ofList r.archiveWorkers) options.debugDirs? r.closed r.selection options.separate
+  plan program r.exports r.trusted (r.config units)
 
 /-- Plan over the decoded units in the driver's package order. -/
 def LinkRequest.compile (r : LinkRequest) (units : List Unit) : Result LinkPlan := do
