@@ -3,7 +3,7 @@ import Vive.Core.SSA.IR
 
 namespace Vive.Core.SSA
 
-def Graph.edgeArguments (g : Graph) (edge : Edge) : List (Value × Value) := Id.run do
+private def Graph.edgeParameters (g : Graph) (edge : Edge) : List Parameter := Id.run do
   let dst ← match edge with
     | .entry => pure 0
     | .from pc exit =>
@@ -13,7 +13,23 @@ def Graph.edgeArguments (g : Graph) (edge : Edge) : List (Value × Value) := Id.
   let params := g.parametersAt[dst]?.getD []
   if let first :: _ := params then
     if !first.edges.contains edge then return []
-  return params.map fun p => (p.value,p.onEdge edge)
+  return params
+
+def Graph.edgeArguments (g : Graph) (edge : Edge) : List (Value × Value) :=
+  (g.edgeParameters edge).map fun p => (p.value,p.onEdge edge)
+
+/-- Read one parameter without materializing the simultaneous assignment. -/
+def Graph.edgeArgument? (g : Graph) (edge : Edge) (key : Value) : Option Value :=
+  ((g.edgeParameters edge).find? fun p => key == p.value).map (·.onEdge edge)
+
+theorem Graph.edgeArgument_eq_lookup (g : Graph) (edge : Edge) (key : Value) :
+    g.edgeArgument? edge key = (g.edgeArguments edge).lookup key := by
+  unfold edgeArgument? edgeArguments
+  induction g.edgeParameters edge with
+  | nil => rfl
+  | cons p tail ih =>
+    simp only [List.find?_cons,List.map_cons,List.lookup_cons]
+    cases key == p.value <;> first | rfl | exact ih
 
 abbrev Environment := Std.HashMap Value UInt64
 
