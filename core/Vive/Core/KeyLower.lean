@@ -21,10 +21,11 @@ def KeyLower.ConcreteImage.prune (image : KeyLower.ConcreteImage) (checked : Che
   return {checked with procs}
 
 def KeyLower.lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
-    (keepConcrete : Bool) (otherRoots : List String := []) : Result (Checked × List (ProcInstance × String)) := do
-  let requests ← KeyLower.requests p all
+    (keepConcrete : Bool) (otherRoots : List String := []) (lookup : SourceLookup p := .indexed p) :
+    Result (Checked × List (ProcInstance × String)) := do
+  let requests ← KeyLower.requests p all lookup
   if keepConcrete && p.methods.isEmpty && requests.isEmpty && all.all (·.types.isEmpty) then return (p, [])
-  let image ← KeyLower.ConcreteImage.build p entry all requests
+  let image ← KeyLower.ConcreteImage.build p entry all requests lookup
   let named := image.named
   let keyName := image.keyName
   let checked ← image.recheck
@@ -51,11 +52,11 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
   return (← KeyLower.lowerInstances p entry (← concreteInstances p entry) keepConcrete).1
 
 /-- Reuse every selected source body or specialize and check the whole link. -/
-def KeyLower.selectInstances (p : Checked) (find : String → Result CheckedProc)
+def KeyLower.selectInstances (p : Checked) (lookup : SourceLookup p)
     (reuse : CheckedProc → Bool) (all : List ProcInstance) (entry : String) (others : List String := []) :
     Result (Checked × List (ProcInstance × String)) := do
-  if let some graph ← sourceGraphWith p find reuse all then return (graph,[])
-  lowerInstances p entry all false others
+  if let some graph ← sourceGraphWith p lookup.val reuse all then return (graph,[])
+  lowerInstances p entry all false others lookup
 
 /-- Check the source once. A closed graph of ordinary concrete procedures
     keeps its lexical identities, checked slots, PCs and unwind lists when
@@ -63,26 +64,46 @@ def KeyLower.selectInstances (p : Checked) (find : String → Result CheckedProc
 def Checked.reachableNamed (p : Checked) (entry : String) : Result (Checked × List (ProcInstance × String)) := do
   let reader := p.instanceReader
   let all ← KeyLower.discover reader.procedure reader.instancesFrom entry
-  KeyLower.selectInstances p reader.procedure (KeyLower.reusableBody p) all entry
+  KeyLower.selectInstances p ⟨reader.procedure,rfl⟩ (KeyLower.reusableBody p) all entry
 
 structure RootReader where
   select : String → Result (Checked × List (ProcInstance × String))
 
+structure RootReader.Body where
+  proc : CheckedProc
+  reuse : Thunk Bool
+  callees : Thunk (Result (List ProcInstance))
+
+def RootReader.cache (p : Checked) (q : CheckedProc) : Body :=
+  ⟨q, Thunk.mk fun _ => KeyLower.reusableBody p q,
+      Thunk.mk fun _ => do p.selectCallees (← q.calleesAt [])⟩
+
+def RootReader.bodies (p : Checked) : Std.HashMap String Body :=
+  p.procs.foldr (fun q m => m.insert q.decl.name (cache p q)) {}
+
+theorem RootReader.bodies_eq (p : Checked) (n : String) :
+    (bodies p)[n]? = (p.findProc? n).map (cache p) := by
+  rw [Checked.findProc?_eq,bodies]
+  induction p.procs with
+  | nil => simp
+  | cons q qs ih =>
+    by_cases h : q.decl.name = n <;> simp [Std.HashMap.getElem?_insert,h,ih]
+
 /-- All roots of a batch share source-body decisions and the lexical index.
     A parameterized callee still resolves its own substitution and dispatch. -/
 def Checked.rootReader (p : Checked) : RootReader :=
-  let bodies := p.procs.foldr (fun q m => m.insert q.decl.name
-      (q, Thunk.mk fun _ => KeyLower.reusableBody p q,
-       Thunk.mk fun _ => do p.selectCallees (← q.calleesAt [])))
-    ({} : Std.HashMap String (CheckedProc × Thunk Bool × Thunk (Result (List ProcInstance))))
+  let bodies := RootReader.bodies p
   let find := fun (n : String) => bodies[n]?.elim (.error s!"unknown procedure '{n}'") .ok
-  let pick := fun n => (find n).map Prod.fst
-  let reuse := fun (q : CheckedProc) => bodies[q.decl.name]?.any (·.2.1.get)
+  let pick : KeyLower.SourceLookup p := ⟨fun n => (find n).map (·.proc), by
+    funext n
+    simp only [find,bodies,RootReader.bodies_eq,Checked.procedure]
+    cases p.findProc? n <;> rfl⟩
+  let reuse := fun (q : CheckedProc) => bodies[q.decl.name]?.any (·.reuse.get)
   let visit := fun roots => ProcInstance.reachableFromRoots roots fun inst => do
-    let (q,_,callee) ← find inst.name
-    if inst.types.isEmpty then callee.get else p.selectCallees (← q.calleesAt inst.types)
+    let body ← find inst.name
+    if inst.types.isEmpty then body.callees.get else p.selectCallees (← body.proc.calleesAt inst.types)
   ⟨fun entry => do
-    let all ← KeyLower.discover pick visit entry
+    let all ← KeyLower.discover pick.val visit entry
     KeyLower.selectInstances p pick reuse all entry⟩
 
 def Checked.prepareRoots (p : Checked) : String → Result (Checked × List (ProcInstance × String)) := p.rootReader.select
@@ -95,7 +116,7 @@ def Checked.specializeRoots (p : Checked) (roots : List String) : Result (Checke
     let d ← reader.procedure name
     unless d.decl.params.isEmpty do throw s!"'{name}' requires concrete type arguments"
   let all ← reader.instancesFrom (roots.map fun n => ⟨n,[]⟩)
-  KeyLower.selectInstances p reader.procedure (KeyLower.reusableBody p) all entry rest
+  KeyLower.selectInstances p ⟨reader.procedure,rfl⟩ (KeyLower.reusableBody p) all entry rest
 
 /-- A source graph keeps its own names. Specialization assigns private symbols
     and keeps the source instances available to diagnostic clients. -/

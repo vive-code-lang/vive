@@ -4,6 +4,15 @@ import Vive.Core.Keys.Kind
 /-! Discover concrete instances and determine when their checked source bodies can be reused. -/
 namespace Vive.Core.KeyLower
 
+/-- Discovery, key selection and cloning can share any index that returns
+    this checked program's first occurrence of each name. -/
+abbrev SourceLookup (p : Checked) := {find : String → Result CheckedProc // find = p.procedure}
+
+abbrev SourceLookup.indexed (p : Checked) : SourceLookup p := ⟨p.instanceReader.procedure,rfl⟩
+
+theorem SourceLookup.eq_indexed (lookup : SourceLookup p) : lookup = .indexed p :=
+  Subtype.ext lookup.property
+
 /-- Ordinary and batched selection require the same concrete entry. -/
 @[inline] def discover (find : String → Result CheckedProc)
     (visit : List ProcInstance → Result (List ProcInstance)) (entry : String) : Result (List ProcInstance) := do
@@ -11,7 +20,7 @@ namespace Vive.Core.KeyLower
   unless root.decl.params.isEmpty do throw "execution requires a concrete entry procedure"
   visit [⟨entry,[]⟩]
 
-def concreteInstances (p : Checked) (entry : String) :=
+@[inline] def concreteInstances (p : Checked) (entry : String) :=
   let reader := p.instanceReader
   discover reader.procedure reader.instancesFrom entry
 

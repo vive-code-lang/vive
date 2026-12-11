@@ -6,15 +6,6 @@ import Vive.Core.KeyLower.Reuse
 namespace ViveProofs.Surface.RootSelection
 open Vive.Core KeyLower
 
-private theorem lookup (f : CheckedProc → α) (p : Checked) (n : String) :
-    (p.procs.foldr (fun q (m : Std.HashMap String α) => m.insert q.decl.name (f q)) {})[n]? =
-      (p.findProc? n).map f := by
-  rw [Checked.findProc?_eq]
-  induction p.procs with
-  | nil => simp
-  | cons q qs ih =>
-    by_cases h : q.decl.name = n <;> simp [Std.HashMap.getElem?_insert, h, ih]
-
 private theorem reuse_congr (p : Checked) (u v : CheckedProc → Bool)
     (agree : ∀ n q, p.procedure n = .ok q → u q = v q) (all : List ProcInstance) :
     sourceGraphWith p p.procedure u all = sourceGraphWith p p.procedure v all := by
@@ -70,7 +61,8 @@ theorem cached_eq (p : Checked) : p.prepareRoots = p.reachableNamed := by
   funext root
   unfold Checked.prepareRoots Checked.rootReader Checked.reachableNamed discover selectInstances
   dsimp only
-  simp only [lookup, cached_bind, Thunk.get, callee, ← instances, map_bind, bind_pure, cached_reuse]
+  simp only [SourceLookup.eq_indexed, RootReader.bodies_eq, cached_bind, RootReader.cache, Thunk.get,
+    callee, ← instances, map_bind, bind_pure, cached_reuse]
 
 /-- The shared batch reader has the same selection function. -/
 theorem reader_eq (p : Checked) : p.rootReader = ⟨p.reachableNamed⟩ :=

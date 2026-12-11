@@ -27,13 +27,13 @@ def markPrivate (names : _root_.Std.HashSet String) (d : Proc) :=
 abbrev ConcreteImage.named (image : ConcreteImage) := image.symbols.entries
 
 def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
-    (requests : List (Keys.Kind × Ty)) : Result ConcreteImage := do
+    (requests : List (Keys.Kind × Ty)) (lookup : SourceLookup p := .indexed p) : Result ConcreteImage := do
   let stem := freshPrefix entry ++ "proc_"
   let nameAt := fun (index : Nat) => stem ++ toString index
   let named := all.mapIdx fun index inst =>
     (inst, if inst == ⟨entry, []⟩ then entry else nameAt index)
   let keyName := keySymbol entry
-  let plan := ClonePlan.build p named keyName
+  let plan := ClonePlan.build p named keyName lookup
   let procs ← named.mapM fun (inst, symbol) => clone plan nameAt inst symbol
   let derived ← Keys.generate p.records requests keyName (helperSymbol entry)
   let privateNames := procs.foldl markPrivate {}
