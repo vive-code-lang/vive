@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.ActiveStep
 import ViveProofs.Concurrency.Confluence.Machine
 
 /-! Instructions admitted by the confluence proof and the fork they
@@ -30,25 +31,18 @@ def fork (p : Checked) (policy : RunPolicy) (a : Thread) (no : Nat) : Result Job
 theorem started {a : Activation} (atPC : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart y n))
     (ran : Scheduler.active p cfg policy a w = .ok (t,v)) :
     fork p policy (thread a) n = .ok (job t) ∧ v.memory = w.memory := by
-  simp only [Scheduler.active,Interleaving.hit atPC] at ran
-  simp only [fork,thread]
-  split at ran
-  · rename_i denied
-    rw [if_pos denied]
-    cases ran
-    exact ⟨rfl,rfl⟩
-  · rename_i permit
-    rw [if_neg permit]
-    obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-    obtain ⟨site,gate,rest⟩ := Result.bind_ok ran
-    obtain ⟨l,left,rest⟩ := Result.bind_ok rest
-    obtain ⟨r,right,rest⟩ := Result.bind_ok rest
-    obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok rest
-    cases done
-    change child p a.frame.slots site.left = .ok l at left
-    change child p a.frame.slots site.right = .ok r at right
-    simp only [gate,left,right,bind,Except.bind]
-    exact ⟨rfl,rfl⟩
+  cases Interleaving.launch_step (Interleaving.hit atPC) ran with
+  | denied off =>
+    refine ⟨?_,rfl⟩
+    unfold Interleaving.launches at off
+    simp only [fork,thread,←Bool.not_or,off,Bool.not_false,↓reduceIte]
+    rfl
+  | started allowed site left right _ =>
+    refine ⟨?_,rfl⟩
+    unfold Interleaving.launches at allowed
+    simp only [fork,thread,←Bool.not_or,allowed,Bool.not_true,Bool.false_eq_true,if_false,
+      site,child,left,right,bind,Except.bind]
+    rfl
 
 theorem alternatives (ok : instruction i) :
     basic i ∨ (∃ y n, i = .step .choice y n) ∨ (∃ y n, i = .step .joinStart y n) := by
