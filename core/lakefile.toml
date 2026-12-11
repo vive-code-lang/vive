@@ -114,6 +114,10 @@ name = "vive"
 root = "FrontendMain"
 
 [[lean_exe]]
+name = "viveEdit"
+root = "EditMain"
+
+[[lean_exe]]
 name = "viveCoverage"
 root = "CoverageMain"
 

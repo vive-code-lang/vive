@@ -261,6 +261,7 @@ before the result widens to a word.
 ```sh
 ./dev coverage examples/durable-kv/service --entries
 ./dev coverage examples/durable-kv/service service.main
+./dev coverage examples/durable-kv/service server.vive::workers --waits
 ./dev coverage core/std/tasks.vive --typing
 ./dev coverage core/std --recursive --typing --report /tmp/vive-types.jsonl
 ./dev coverage core/std/tests/sync/results.vive outcomes --waits
@@ -270,7 +271,7 @@ before the result widens to a word.
 | --- | --- |
 | `FILE` | Full reports for public declarations defined in the entry file. |
 | `PROJECT` or `--entries` | Compact inventory of locally defined concrete bodies, including private helpers. Use a named query to expand a row. |
-| `FILE PROCEDURE` or `PROJECT MODULE.MEMBER` | One entry with its selected bodies, including imported workers. Projects accept an unambiguous procedure name. |
+| `FILE PROCEDURE` or `PROJECT MEMBER` | One entry with its selected bodies, including imported workers. In a project, use the inventory's `procedure` or `sourceName`, a unique short name, or `path.vive::name` relative to the root manifest. Ambiguous names list the available choices. |
 | `--typing` | One typing decision for the linked declarations, including open generics. Read `typing.status`. |
 | `DIRECTORY --recursive` | Tracked `.vive` files as independent inputs. With `--typing`, one declaration decision per file. `--report PATH` saves one JSON line per file including failures. Query projects separately when a file needs package context. |
 | `FILE PROCEDURE --waits` or `PROJECT MEMBER --waits` | Interaction progress for the named concrete entry. |
