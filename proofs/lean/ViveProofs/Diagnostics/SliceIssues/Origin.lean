@@ -2,7 +2,7 @@
 import ViveProofs.Diagnostics.SliceIssues.Groups
 import ViveProofs.Diagnostics.Signatures.Providers
 import ViveProofs.Diagnostics.Signatures.Expansion
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 
 /-! Attach every rejected adapter request to its original signature, operation or binding. -/
 namespace ViveProofs.Diagnostics.SliceIssues

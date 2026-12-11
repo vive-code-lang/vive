@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Compiler.Service
 import Vive.Compiler.HostCall.Command
@@ -19,7 +18,7 @@ def Service.flags? (p : Core.Checked) (args : List String) : Option (List String
   have no : ("--observe" == "main") = false := by decide
   simp [flags?,no]
 
-def reference (p : Core.Checked) (args : List String) : Frontend.Result String := do
+def reference (p : Core.Checked) (args : List String) : Core.Result String := do
   if let some flags := Service.flags? p args then
     let options ← Vive.Runtime.Service.RunOptions.parse {} flags
     return ← Service.run (← p.reachable "main") options
