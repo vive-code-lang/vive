@@ -3198,18 +3198,19 @@ required-output = logical-output, "," | output-names, ":", plain-frame-word ;
 logical-output = output-names, [ ":", plain-frame-word ] ;
 output-names = [ "?" ], place-path, { place-path } ;
 logical-refusal = "!", logical-error, { [ "," ], logical-error } ;
-logical-input = logical-group | "&", CORE-NAME | [ "edit" | "take" | "val" ], opened-input ;
+logical-mode = "view" | "edit" | "take" | "val" ;
+logical-input = logical-group | "&", CORE-NAME | [ logical-mode ], opened-input ;
 opened-input = place-selection, [ ":", frame-word ] ;
 selected-place = CORE-NAME, place-selector ;
 place-selector = "(", ( ".." | CORE-NAME, { CORE-NAME } ), ")" ;
 opened-place = "..", CORE-NAME | selected-place ;
-named-input = logical-input | [ "edit" | "take" | "val" ], "..", CORE-NAME
+named-input = logical-input | [ logical-mode ], "..", CORE-NAME
             | "..", CORE-NAME, ":", CORE-NAME ;
 logical-error = place-path, { place-path }, [ ":", frame-word ] ;
 logical-frame-states = "(", frame-states, ")", [ "->", frame-states ], [ "!", frame-states ] ;
 frame-states = frame-state, { ",", frame-state } ;
 frame-state = "%", CORE-NAME, [ ".", CORE-NAME ] ;
-logical-group = [ "edit" | "take" | "val" | "?" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
+logical-group = [ logical-mode | "?" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ] ;
 logical-statements = { logical-line | logical-control } ;
 (* Packed stores resolve the width (u16, u24, u32, u48 or u64) after
    family substitution. The order, index and value are expressions. *)

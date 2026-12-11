@@ -145,6 +145,12 @@ to the module fingerprint. Typed groups expand to individual slots.</p>
 <p>Physical declarations use Core's existing carrier types, ownership and requirement inference. Word expressions and structured control in a physical body lower to ordinary Core operations. The declared frame can carry several borrowed inputs, multiple results, or no value result. The caller still has to satisfy Core's aliasing, liveness and capability rules at each operation. Target-specific instructions and foreign calls retain their existing provider, target and trust boundaries. <a href="#vc-001">VC-001</a> · <a href="#vc-006">VC-006</a> · <a href="#vc-013">VC-013</a></p>
 <h3 id="declare-inputs-and-the-two-exits">Declare inputs and the two exits</h3>
 <p>A physical module can define an indented logical procedure using <code>fn</code>. A parameter group gives several places one type and mode. An ordinary input retains its place on both exits. <code>edit</code> allows an in-place update, <code>val</code> requests value transport and <code>take</code> consumes the place on success. The ordered list after <code>-&gt;</code> names the values returned on success. An output declared there is vacant on entry. A previously declared <code>take</code> parameter may also be returned.</p>
+<p>A leading <code>view</code> in a logical input group requests ordinary read access
+for each place. This also overrides a mode inherited from <code>signature edit:</code>.
+The type stays the same. For example, <code>view g:Group</code> and <code>g:Group</code> each
+declare one input. <code>view:Group</code> names a place, and <code>g view x:Group</code>
+names three. To declare two inputs named <code>view</code> and <code>g</code> in that order,
+write <code>view:Group, g:Group</code>.</p>
 <p>In parenthesized inputs, <code>=integer</code> gives every name in the group
 the same default. The group must hold ordinary or <code>val</code> integers
 and the literal must fit every resolved type. Transparent aliases
@@ -480,9 +486,13 @@ definition. Package implementations use their package binding environment.</p>
 identifier <code>Packet</code>, look up <code>LanePacket</code> in the same visible type scope
 as an explicit selection. Existing types, explicit local bindings and
 generic parameters take precedence. The short name MUST identify one
-canonical target across the open families. For example, with visible
-<code>LanePacket</code> and <code>SignalPacket</code>, use a full name or select <code>Packet</code>
-explicitly. Each qualified spelling retains its ordinary binding.</p>
+canonical target across the open families. With <code>LanePacket</code> and
+<code>SignalPacket</code> both visible, a local annotation such as <code>Packet[2]</code>
+or a constructor such as <code>Packet(x)</code> reports the competing names.
+Write the full type name or select <code>types Lane: Packet</code>. An ordinary
+procedure named <code>Packet</code> keeps its priority in a call. In <code>Maybe.Some(x)</code>,
+the same family rule applies to <code>Maybe</code>. Each qualified spelling retains
+its ordinary binding.</p>
 <p>A <code>types</code> selection can also name a visible code family. In a logical
 procedure and its file or procedure <code>codes:</code> selection, resolve an exact
 family first, then use the file's selected types and prefixes. A wildcard
@@ -2767,18 +2777,19 @@ required-output = logical-output, &quot;,&quot; | output-names, &quot;:&quot;, p
 logical-output = output-names, [ &quot;:&quot;, plain-frame-word ] ;
 output-names = [ &quot;?&quot; ], place-path, { place-path } ;
 logical-refusal = &quot;!&quot;, logical-error, { [ &quot;,&quot; ], logical-error } ;
-logical-input = logical-group | &quot;&amp;&quot;, CORE-NAME | [ &quot;edit&quot; | &quot;take&quot; | &quot;val&quot; ], opened-input ;
+logical-mode = &quot;view&quot; | &quot;edit&quot; | &quot;take&quot; | &quot;val&quot; ;
+logical-input = logical-group | &quot;&amp;&quot;, CORE-NAME | [ logical-mode ], opened-input ;
 opened-input = place-selection, [ &quot;:&quot;, frame-word ] ;
 selected-place = CORE-NAME, place-selector ;
 place-selector = &quot;(&quot;, ( &quot;..&quot; | CORE-NAME, { CORE-NAME } ), &quot;)&quot; ;
 opened-place = &quot;..&quot;, CORE-NAME | selected-place ;
-named-input = logical-input | [ &quot;edit&quot; | &quot;take&quot; | &quot;val&quot; ], &quot;..&quot;, CORE-NAME
+named-input = logical-input | [ logical-mode ], &quot;..&quot;, CORE-NAME
             | &quot;..&quot;, CORE-NAME, &quot;:&quot;, CORE-NAME ;
 logical-error = place-path, { place-path }, [ &quot;:&quot;, frame-word ] ;
 logical-frame-states = &quot;(&quot;, frame-states, &quot;)&quot;, [ &quot;-&gt;&quot;, frame-states ], [ &quot;!&quot;, frame-states ] ;
 frame-states = frame-state, { &quot;,&quot;, frame-state } ;
 frame-state = &quot;%&quot;, CORE-NAME, [ &quot;.&quot;, CORE-NAME ] ;
-logical-group = [ &quot;edit&quot; | &quot;take&quot; | &quot;val&quot; | &quot;?&quot; ], CORE-NAME, { CORE-NAME }, [ &quot;:&quot;, frame-word ] ;
+logical-group = [ logical-mode | &quot;?&quot; ], CORE-NAME, { CORE-NAME }, [ &quot;:&quot;, frame-word ] ;
 logical-statements = { logical-line | logical-control } ;
 (* Packed stores resolve the width (u16, u24, u32, u48 or u64) after
    family substitution. The order, index and value are expressions. *)
@@ -7608,6 +7619,9 @@ fn checked_amount(val detail:Detail) -&gt; amount:word ! amount
   guard detail.ready
 </code></pre>
 <p>In the caller, <code>row = group.rows[index]</code> yields a borrowed <code>Row</code>. An index outside <code>group.rows.len</code> takes the current refusal continuation. <code>row.label == needle</code> compares complete byte strings, including embedded zeros. <code>amount = checked_amount(row.detail)?</code> passes the borrowed detail to the helper. Both exits publish <code>amount</code> because the assignment precedes the guard and the signature includes <code>amount</code> on both sides of <code>!</code>. The <code>ready</code> field selects the exit. <a href="../../core/tests/integration/checked_optimizer/member_fields.vive">Declarations</a> · <a href="../../core/tests/integration/checked_optimizer/members.vive">Caller</a></p>
+<p>Binding <code>rows := group.rows</code> and then <code>saved := rows</code> copies the borrowed
+descriptor. Both names refer to the same backing and are subject to the
+same callback invalidation. <a href="../../core/tests/integration/checked_optimizer/host_callbacks.vive">Copied slice</a></p>
 <p>The application supplies C member paths at export time. Each selection uses its receiver's public schema. A provider that might replace the underlying rows invalidates a projected <code>row</code> on both exits. Repeating <code>group.rows[index]</code> uses the current backing and checks the new length. A binding may promise that a particular provider preserves its mapped storage. In nested selections, evaluate the receiver before its index. If selection fails, release intermediate handles in reverse order and unwind the duties still live after evaluating the index. Captures stay inside the call. <a href="../../core/spec/SPEC.html#mapped-c-records">C mappings and lifetimes</a> · <a href="../../core/spec/SPEC.html#native-export-metadata">Native interface report</a> · <a href="../tests/host-fields/slices/two-index.vive">Nested selection</a></p>
 <h3 id="borrow-a-native-allocation">Borrow a native allocation</h3>
 <p>In the module defining a private noncopyable record, declare
