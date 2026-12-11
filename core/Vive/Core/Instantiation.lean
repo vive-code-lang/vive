@@ -1,7 +1,6 @@
 import Vive.Core.Instantiation.Diagnostic
 import Vive.Core.Instantiation.Reader
-import Vive.Core.TypeBindings
-import Vive.Core.TypeGrowth
+import Vive.Core.TypeGrowth.Calls
 
 /-! Admit concrete method calls and reject unbounded specialization. -/
 namespace Vive.Core
@@ -29,33 +28,5 @@ def Checked.methodInstances (p : Checked) (visitOrdinary := p.needsLogicalInstan
     if q.decl.params.isEmpty then some (ProcInstance.mk q.decl.name []) else none
   let reader := p.instanceReader
   ProcInstance.reachableFromRoots roots (fun inst => p.methodCallees inst reader.find?)
-
-/-- Parameter constraints from direct and late-bound call sites, in diagnostic order. -/
-def Checked.nativeEdges (p : Checked) : Result (List TypeGrowth.Edge) := do
-  let reader := p.instanceReader
-  let receivers := p.methods.filter fun (_, row) => !row.receivers.isEmpty || !row.families.isEmpty
-  let mut edges := []
-  for caller in p.procs do
-    for (name, types) in ← caller.callSites do
-      let callee ← reader.procedure name
-      edges := TypeGrowth.add edges caller.decl.name name callee.decl.params types
-      if let some row := receivers.lookup name then
-        if let some source := types.head? then
-          unless (row.targets.lookup types).isSome do
-            for (name,family) in row.families do
-              let args := match source with
-                | .named n args => if n == name then args else []
-                | .var _ => List.replicate family.params.length source
-                | _ => []
-              let impl ← reader.procedure family.target
-              edges := TypeGrowth.add edges caller.decl.name family.target impl.decl.params args
-            for (policy, target) in row.receivers do
-              if let some fixed := source.receiverBindings? policy then
-                let impl ← reader.procedure target
-                edges := TypeGrowth.add edges caller.decl.name target impl.decl.params (types.tail.map (·.subst fixed))
-  return edges
-
-def finiteNativeInstantiations (p : Checked) : Result Unit := do
-  TypeGrowth.check (← p.nativeEdges)
 
 end Vive.Core
