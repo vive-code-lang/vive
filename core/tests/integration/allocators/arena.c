@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+#include "vive_buffers.h"
 #include "vive_inspect.providers.h"
 #include "vive_inspect.abi.h"
 #include "vive_hidden.abi.h"
