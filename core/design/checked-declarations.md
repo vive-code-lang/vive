@@ -1169,7 +1169,9 @@ to identify a host view. Missing metadata from an older query is unknown.
 The marker describes the schema. Construction, lifetime, execution and
 field access still follow Core admission rules. Even a public host schema
 with `constructible: true` cannot be packed or stored as a borrowed value.
-Core rejects `private host` declarations.
+Core rejects `private host` declarations. In an indented file, write
+`host Row id:word`. In an ordinary braced module, write
+`pub host Row { id:word; }` because unmarked declarations are private.
 
 `resource` classifies a declaration. An ordinary record with
 `resource: false` can contain a live cursor that requires explicit cleanup.
