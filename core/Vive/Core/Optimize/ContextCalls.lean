@@ -156,7 +156,7 @@ private def branchGroups (q : CheckedProc) (rows : List (Site × Arguments)) (sh
     if selected.length == count then none else some (site,selected))
 
 private def propagate (q : CheckedProc) (inputs : InputPlan) (args : Arguments) :=
-  let seed : SSA.Environment := Std.HashMap.ofList (args.map fun (i,n) => (SSA.Value.input i,n))
+  let seed : SSA.Environment := args.foldl (fun env (i,n) => env.insert (.input i) n) {}
   Optimizer.WordPropagation.analyze q inputs seed
 
 private def residual? (q : CheckedProc) (inputs : InputPlan) (group : Group) (original : Nat)

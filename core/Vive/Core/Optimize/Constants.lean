@@ -14,20 +14,6 @@ open Vive.Analysis
 
 private abbrev Facts := SSA.Environment
 
-private instance : BEq Facts where
-  beq a b := Id.run do
-    if a.size != b.size then return false
-    if a.isEmpty then return true
-    for (v,n) in a do
-      unless b[v]? == some n do return false
-    return true
-
-/-- Share the smaller environment until an incoming edge disagrees. -/
-private def meet (a b : Facts) : Facts :=
-  let (small,large) := if a.size ≤ b.size then (a,b) else (b,a)
-  if small.isEmpty then small else
-    small.fold (fun out v n => if large[v]? == some n then out else out.erase v) small
-
 /-- For a stable word field, track equality facts under the first read
     of its path. Stability accounts for aliases and effects at the boundary.
     A rebinding, loop parameter or fresh loan has a different SSA identity. -/
@@ -115,25 +101,25 @@ private def rewrite (g : Context) (pc : Nat) (facts : Facts) (ins : Instr) : Ins
   | _,_ => pure ()
   return (.step op yes no,changed)
 
-private def bindResult (site : SSA.Site) (out : Facts) (pc slot : Nat) (n : UInt64) : Facts :=
-  let v := SSA.Value.result pc slot true
-  if site.results.contains v then out.insert v n else out
+private def knownResult (ins : Instr) (slot : Nat) : Option UInt64 :=
+  match ins with
+  | .step (.set d (.lit n)) .. => if d == slot then some n else none
+  | .step (.divmod q r (.lit a) (.lit b)) .. =>
+    if b == 0 then none
+    else if r == slot then some (a % b)
+    else if q == slot then some (a / b) else none
+  | _ => none
 
 private def transfer (g : Context) (pc : Nat) (s : Facts) (original : Instr)
     (rewritten : Instr) (exit : SSA.Exit) : Facts := Id.run do
   if exit == .preflight then return s
   let ok := exit == .success
   let mut out := s
-  let site := g.graph.sites[pc]!
-  for v in site.results do
-    if let .result _ _ side := v then
-      if side == ok then out := out.erase v
+  for v in g.graph.sites[pc]!.results do
+    let .result origin slot side := v | continue
+    if side == ok then
+      out := out.assign v (if ok && origin == pc then knownResult rewritten slot else none)
   if ok then
-    match rewritten with
-    | .step (.set d (.lit n)) .. => out := bindResult site out pc d n
-    | .step (.divmod q r (.lit a) (.lit b)) .. =>
-      if b != 0 then out := bindResult site (bindResult site out pc q (a / b)) pc r (a % b)
-    | _ => pure ()
     if let .step (.cmp .eq a b) .. := original then
       for (src,other) in [(a,b),(b,a)] do
         if let .reg i := src then
@@ -182,7 +168,7 @@ structure Plan (q : CheckedProc) where
 def analyze (q : CheckedProc) (inputs : InputPlan) (entry : SSA.Environment := {})
     (stable? : Option (Nat → Bool) := none) : Option (Plan q) :=
   let c := Context.make q inputs stable?
-  (forward q.code.size (c.enter 0 .entry entry) meet (successors q c)).map (Plan.mk c)
+  (forward q.code.size (c.enter 0 .entry entry) SSA.Environment.meet (successors q c)).map (Plan.mk c)
 
 def Plan.valueAt (plan : Plan q) (pc : Nat) (a : Arg) : Arg :=
   (plan.states[pc]?.join).elim a fun f => read plan.context pc f a
