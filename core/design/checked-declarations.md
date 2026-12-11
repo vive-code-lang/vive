@@ -582,7 +582,11 @@ the same successor state.
 The [launch option reader](../Vive/Compiler/Service/Worker/Schedules/Options.lean)
 shares native turns across launches until a quiet worker needs a Reference
 response. It proves that resuming at that layer preserves the result and
-selector budget of a fresh search for each configuration.
+selector budget of a fresh search for each configuration. If every state
+in a nonempty frontier also appears among its productive successors, the
+[checker](../Vive/C/Service/Body/Scheduling/Checker.lean) proves that no
+search depth can settle every order. A spinning worker remains active
+for the deadlock check.
 
 To check **which shared input supplies a returned window**, run the
 [Lean example](../../proofs/lean/checks/SharedResult.lean) after `make proof`.
