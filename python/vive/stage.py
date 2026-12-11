@@ -68,7 +68,7 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
         start, cpu = time.perf_counter(), sum(os.times()[:4])
     licenses = vive._licenses()
     tools = vive.runtime.parent / "tools"
-    inputs = [Path(__file__), Path(vive.__file__), vive.compiler,
+    inputs = [Path(__file__), Path(vive.__file__), vive.compiler, vive._ROOT / "version",
               tools / "__init__.py", tools / "native_build_inputs.py"]
     if symbols:
         with tempfile.TemporaryDirectory() as tmp:

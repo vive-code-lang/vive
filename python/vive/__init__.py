@@ -11,10 +11,12 @@ stdlib = _ROOT / "std"
 cmake = _ROOT / "Vive.cmake"
 
 
+def _version():
+    return (_ROOT / "version").read_text().strip()
+
+
 def _licenses():
-    from importlib.metadata import distribution
-    wheel = distribution("vive-compiler")
-    return wheel.locate_file(f"vive_compiler-{wheel.version}.dist-info/licenses")
+    return _ROOT.parent / f"vive_compiler-{_version()}.dist-info/licenses"
 
 
 def _package(*args):

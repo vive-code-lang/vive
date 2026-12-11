@@ -1,5 +1,6 @@
 """Run with the installed wheel's Python, using -I and any working directory."""
 import ctypes as C
+from importlib.metadata import version
 import json
 import os
 from pathlib import Path
@@ -482,13 +483,20 @@ fn run callback
 
 def stage_native(work, package, trial, src):
     bundle = work / "staged"
+    stage_env = dict(os.environ, CC="/missing", XDG_CACHE_HOME=str(work))
 
     def stage(name, source, *args):
         subprocess.run([sys.executable, "-I", "-m", "vive.stage", source, bundle / name,
-                        *args, "--depfile", work / (name + ".d")], check=True,
-                       env=dict(os.environ, CC="/missing", XDG_CACHE_HOME=str(work)))
+                        *args, "--depfile", work / (name + ".d")], check=True, env=stage_env)
 
-    stage("map", src, "run=vive_index")
+    # A different wheel's metadata can appear earlier on Python's search path.
+    other = work / "other/vive_compiler-0.dist-info"
+    other.mkdir(parents=True)
+    (other / "METADATA").write_text("Name: vive-compiler\nVersion: 0\n")
+    reported = subprocess.check_output([sys.executable, "-m", "vive", "--version"], cwd=other.parent, text=True)
+    assert reported.strip() == version("vive-compiler")
+    subprocess.run([sys.executable, "-m", "vive.stage", src, bundle / "map", "run=vive_index",
+                    "--depfile", work / "map.d"], cwd=other.parent, check=True, env=stage_env)
     assert "std/map.vive" in (work / "map.d").read_text()
     stage("objects", FIXTURES / "object_views/access.vive", "nested_edit=vive_edit")
     rows = work / "rows.vive"
