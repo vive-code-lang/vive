@@ -51,15 +51,13 @@ private theorem empty {xs : WordSlots} (no : xs.all Option.isNone) : ¬Ready p x
   rw [←Array.all_toList,List.all_eq_true] at no
   cases no _ m
 
-private def finish (xs : WordSlots) := xs.toList.zipIdx.filterMap fun (needs,i) => needs.map (i,·)
-
-private theorem listed (xs : WordSlots) : Offers (finish xs) p i ↔ Ready p xs i := by
-  unfold Offers finish Ready
-  simp [List.mem_filterMap,Prod.exists,List.mk_mem_zipIdx_iff_getElem?,Option.map_eq_some]
+private theorem listed (xs : WordSlots) : Offers (Vive.Analysis.Indexed.entries xs id) p i ↔ Ready p xs i := by
+  unfold Offers Ready
+  simp only [Vive.Analysis.Indexed.mem_entries,id_eq,exists_eq_right]
 
 theorem offers (q : CheckedProc) : Offers (wordRules q) p i ↔ Kind.word.accepts q p i := by
   change Offers (if (ScalarInputs.initial q).all Option.isNone then [] else
-    finish (q.code.foldl wordStep (ScalarInputs.initial q))) p i ↔ _
+    Vive.Analysis.Indexed.entries (q.code.foldl wordStep (ScalarInputs.initial q)) id) p i ↔ _
   rw [Kind.accepts,←initial]
   split
   · rename_i no
