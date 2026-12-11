@@ -257,23 +257,31 @@ private def directCall (path : String) (tokens : Array Token) : Except String (T
 private def constraints (path : String) (spans : Comments.Spans) (hs : Array Header) (names : Std.HashSet String)
     (byName : Std.HashMap String Nat) (byLine : Std.HashMap Nat Nat)
     (active : Std.HashSet Nat) : Except String (Array Equality) := do
-  let mut codes := false
+  let mut family : Option Catalog := none
   let mut helper : Option Nat := none
   let mut caller := false
   let mut known : Std.HashMap String Ty := {}
   let mut out := #[]
   for (text,line) in spans do
-    let member := codes
-    codes := codeRegion codes text.toSubstring
-    if member then continue
+    let row := text.toSubstring
+    if let some form := family then
+      let layout := form.schema?.isSome
+      if !codeBoundary layout row then continue
+      family := none
+      -- Consume an explicit end. A dedent starts the next declaration.
+      if !layout then continue
+    if let some form := catalogAt? row then
+      if !form.isInline then family := some form
+      helper := none
+      continue
     let words := Source.tokens text
     if words.isEmpty then continue
     let raw := if ["private","policy","pub"].contains words.head! then words.drop 1 else words
-    let fileGroup := fileGroupDirective text.toSubstring
+    let fileGroup := fileGroupDirective row
     if top text && (fileGroup || ["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·)) then
       let ts ← lexFrame path text line
       failAt path ts[0]!.toSite "S_UNSUPPORTED" "private type inference requires local call metadata without imports or foreign declarations"
-    if top text && Bodies.functionHead text.toSubstring then
+    if top text && Bodies.functionHead row then
       helper := byLine[line]?
       caller := false
       known := {}
