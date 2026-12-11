@@ -2,7 +2,7 @@
 import Vive.Core.Typing.Frame
 import Vive.Core.Typing.Permissions
 import Vive.Core.Typing.Aliases
-import Vive.Core.CallEffects
+import Vive.Core.CallEffects.Faults
 import Vive.Core.VacantSuffix
 import Vive.Core.Typing.Grants
 

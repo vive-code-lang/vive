@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallEffects
+import Vive.Core.CallEffects.Closure
 
 /-! Open method effects distinguish fixed exclusions from choices
     that may change when supplied with concrete type arguments. -/
