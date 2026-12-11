@@ -19,12 +19,14 @@ structure Snapshot extends Files where
   entryValues? : Option Surface.Frontend := none
 
 def Snapshot.resolve (input : Snapshot) (choices : Implementations)
-    (requested : System.FilePath) (site : Option String) (bundled : Option System.FilePath := none) :
+    (requested : System.FilePath) (site : Option String) (bundled : Option Surface.ModuleGraph.ResolvedFile := none) :
     IO (Snapshot × System.FilePath) := do
-  let physical ← bundled.elim (readAt requested site (Surface.ModuleGraph.overlayPath requested)) pure
+  let physical ← bundled.elim (readAt requested site (Surface.ModuleGraph.overlayPath requested))
+    (fun file => pure (System.FilePath.mk file.path))
   let selected := (choices[physical.toString]?).elim physical System.FilePath.mk
   if requested == selected then return (input, selected)
-  return ({input with aliases := input.aliases.push (requested.toString,selected.toString)}, selected)
+  let aliases := input.aliases.push (requested.toString,selected.toString)
+  return ({input with aliases := bundled.elim aliases (fun file => file.record aliases selected.toString)}, selected)
 
 /-- The library label and requested path before any bundled fallback.
     Dotted names resolve from the module root, paths from beside the caller. -/
@@ -47,7 +49,8 @@ def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String Strin
 
 def Snapshot.withImports (s : Snapshot) (path : String) (graph : Surface.ModuleGraph) : Snapshot :=
   let docs := graph.modules.foldl (fun docs u => docs.insert u.path u.source) s.lexicalTexts 1
-  {s with lexicalTexts := docs,surfaceCaptures := s.surfaceCaptures.insert path graph.capture}
+  {s with lexicalTexts := docs,surfaceCaptures := s.surfaceCaptures.insert path graph.capture,
+          aliases := s.aliases ++ graph.libraryAliases}
 
 structure ImportContext where
   site : Option String := none

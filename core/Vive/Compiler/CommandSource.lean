@@ -10,17 +10,10 @@ structure CommandSource where
 
 def CommandSource.capture (file : System.FilePath) (choices : Source.Implementations := {}) :
     IO CommandSource := do
-  let path ← Surface.ModuleGraph.entryPath file
+  let resolved ← Surface.ModuleGraph.resolveEntry file
+  let path := System.FilePath.mk resolved.path
   let files ← Source.load path (choices := choices)
-  if path == file then return ⟨path,files⟩
-  let dir ← IO.currentDir
-  let label := Surface.ModuleGraph.entryLabel file.toString
-  -- A newly created local file can shadow the bundled entry on the next build.
-  let selected := files.texts.head!.1
-  let aliases := files.aliases.push ((dir / file).toString, selected)
-  let aliases := if label == file.toString || label == path.toString then aliases
-    else aliases.push ((dir / label).toString, selected)
-  return ⟨path,{files with aliases}⟩
+  return ⟨path,{files with aliases := resolved.record files.aliases files.texts.head!.1}⟩
 
 def CommandSource.load (file : System.FilePath) (choices : Source.Implementations := {}) :
     IO Core.Checked := do
