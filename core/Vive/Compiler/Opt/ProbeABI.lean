@@ -10,11 +10,26 @@ private def nibble (c : Char) : Result Nat := do
   if 'a' ≤ c && c ≤ 'f' then return c.toNat - 'a'.toNat + 10
   throw "expected a hexadecimal byte"
 
-private def bytes (chars : List Char) : Result (List UInt8) := go chars [] where
-  go : List Char → List UInt8 → Result (List UInt8)
-    | [], acc => pure acc.reverse
-    | hi :: lo :: rest, acc => do go rest (((← nibble hi)*16 + (← nibble lo)).toUInt8 :: acc)
-    | [_], _ => throw "hex input needs two digits per byte"
+private def bytes (text : String) : Result ByteArray := do
+  let mut result := ByteArray.emptyWithCapacity (text.utf8ByteSize / 2)
+  let mut pos := text.mkIterator
+  while pos.hasNext do
+    let low := pos.next
+    unless low.hasNext do throw "hex input needs two digits per byte"
+    result := result.push (((← nibble pos.curr)*16 + (← nibble low.curr)).toUInt8)
+    pos := low.next
+  return result
+
+private def span (text : String) : Result (Array UInt64) := do
+  if text.isEmpty then return #[]
+  let mut words := #[]
+  let mut start := 0
+  repeat
+    let stop := text.nextUntil (· == ',') start
+    words := words.push (← Reference.parseWordInput (text.extract start stop))
+    if text.atEnd stop then break
+    start := text.next stop
+  return words
 
 /-- The values shared by Reference and a generated C probe. -/
 inductive ProbeValue where
@@ -49,13 +64,11 @@ def ProbeArgument.prepare (s : Slot) (text : String) : Result ProbeArgument := d
   match s.ty with
   | .bytes | .mutbytes | .packedBytes .. =>
     unless text.startsWith "hex:" do throw s!"{s.name} expects hex: followed by byte pairs"
-    let data := ByteArray.mk (← bytes (text.drop 4).toList).toArray
+    let data ← bytes (text.drop 4)
     return ⟨s.name,.bytes data s.ty.isExclusiveView⟩
   | .span =>
     unless text.startsWith "span:" do throw s!"{s.name} expects span: followed by comma-separated words"
-    let payload := text.drop 5
-    let ws ← if payload.isEmpty then pure [] else (payload.splitOn ",").mapM Reference.parseWordInput
-    return ⟨s.name,.span ws.toArray⟩
+    return ⟨s.name,.span (← span (text.drop 5))⟩
   | _ => throw s!"{s.name}: use an external oracle for {s.ty.spelling} inputs"
 
 structure ProbeABI where
@@ -162,7 +175,7 @@ def ProbeABI.native (abi : ProbeABI) (output : String) : Result (ProbeObservatio
   let some ns := clock.toNat? | throw "invalid native clock"
   let words ← (rest.take abi.outputs.size).mapM Reference.parseWordInput
   let regions ← (rest.drop abi.outputs.size).mapM fun text => do
-    return (← bytes text.toList).toArray.map UInt8.toNat
+    return (← bytes text).data.map UInt8.toNat
   return (⟨status == "1",abi.integers (status == "1") words.toArray,regions.toArray⟩,ns)
 
 end Vive.Compiler.Opt
