@@ -6,7 +6,7 @@ import posixpath
 import unittest
 from unittest.mock import patch
 
-from surface.tests.ordering_fixture import provider_interface
+from surface.tests.fixtures.ordering import provider_interface
 
 e = import_module('surface.tests.host-ordering.algorithm.ablation.main_evidence')
 FROZEN = e.contracts()
