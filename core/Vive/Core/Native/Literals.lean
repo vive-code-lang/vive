@@ -1,16 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Octal.Literal
 import Vive.Core.Native.CSignatures
 import Vive.Core.Native.Operands
 
 /-! Emit literal storage shared by checked instructions, loops and linked workers. -/
 namespace Vive.Core.Native
-
-/-- A C string has static storage duration. Three octal digits per byte
-    keep arbitrary data independent of source encoding and adjacent digits. -/
-private def byteString (data : Array UInt8) : String :=
-  "\"" ++ String.mk (data.toList.flatMap fun b =>
-    let n := b.toNat
-    ['\\', (n / 64).digitChar, (n / 8 % 8).digitChar, (n % 8).digitChar]) ++ "\""
 
 def Emitter.byteLiteralDecl (e : Emitter) (i : Nat) (literal : ByteLiteral) : String :=
   match literal.linked with
@@ -18,7 +12,7 @@ def Emitter.byteLiteralDecl (e : Emitter) (i : Nat) (literal : ByteLiteral) : St
     s!"  extern const uint8_t {symbol}[{extent}];\n" ++
       "  vv_bytes " ++ e.place i ++ " = { " ++ symbol ++ ", sizeof " ++ symbol ++ " };"
   | none =>
-    "  vv_bytes " ++ e.place i ++ " = { (const uint8_t *)" ++ byteString literal.data ++
+    "  vv_bytes " ++ e.place i ++ " = { (const uint8_t *)" ++ C.Octal.literal literal.data ++
       ", " ++ toString literal.data.size ++ " };"
 
 /-- Group literals into lines. Only 64-bit entries need an unsigned suffix. -/
