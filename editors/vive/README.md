@@ -138,7 +138,7 @@ Count UTF-16 units from the start of the line. For example, `🍋` occupies two 
 
 ## Other consumers
 
-Highlighting works without the server. For example, `fn peek: Read = x` highlights `peek` as a function with a shared signature. In a [mixed file](../../core/spec/SPEC.md#file-authored-procedures), expressions inside `surface { ... }` use Surface highlighting. Core highlighting resumes after the closing brace. Use the server for name resolution and type errors.
+Highlighting works without the server. For example, `fn peek: Read = x` highlights `peek` as a function with a shared signature. In `imports` and `providers` groups, a quoted path such as `"bytes #1.vive"` keeps the comment marker inside the string. In a [mixed file](../../core/spec/SPEC.md#file-authored-procedures), expressions inside `surface { ... }` use Surface highlighting. Core highlighting resumes after the closing brace. Use the server for name resolution and type errors.
 
 Register the [grammar](syntaxes/vive.tmLanguage.json) as `source.vive` for `.vive` files in a TextMate-compatible host. The grammar assigns scopes and the theme assigns colors. With Shiki installed, run this ES module from the repository root to print highlighted HTML.
 
