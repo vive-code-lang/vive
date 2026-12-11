@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import shlex
 import shutil
 import subprocess
 import sys
@@ -64,6 +65,10 @@ def probe_commands(lake, cursor_output):
     }
 
 
+def expect(fixture, field, observed, expected):
+    assert observed == expected, f"{fixture['id']} observed {observed!r} for {field} (expected {expected!r})"
+
+
 class CoreChecks:
     """Share the compiler environment and runtime object across fixture runs."""
 
@@ -79,10 +84,13 @@ class CoreChecks:
             # Each declared Python fixture may import helpers beside its runner.
             paths = [str(Path(args[1]).parent), *filter(None, self.env.get('PYTHONPATH', '').split(os.pathsep))]
             command_env = {**self.env, 'PYTHONPATH': os.pathsep.join(paths)}
-        p = subprocess.run([str(arg) for arg in args], cwd=CORE, env=command_env, capture_output=True, text=True, timeout=90)
-        assert p.returncode == expected, f'expected {expected}: {args}\n{p.stdout[-1000:]}\n{p.stderr[-2000:]}'
+        command = [str(arg) for arg in args]
+        p = subprocess.run(command, cwd=CORE, env=command_env, capture_output=True, text=True, timeout=90)
+        assert p.returncode == expected, (
+            f'{shlex.join(command)} exited {p.returncode}, expected {expected}\n{p.stdout[-1000:]}\n{p.stderr[-2000:]}'
+        )
         if diagnostic:
-            assert diagnostic in p.stderr, p.stderr
+            assert diagnostic in p.stderr, f'{shlex.join(command)} did not report {diagnostic!r}\n{p.stderr}'
         return p.stdout
 
     def check_owning_fixture(self, fixture, status):
@@ -94,7 +102,7 @@ class CoreChecks:
             self.run([BIN / 'nativeOwn', ROOT / fixture['path'], ROOT / fixture['api'], metadata, output],
                      status, fixture.get('diagnostic'))
             if status:
-                assert not output.exists(), 'refused export published partial artifacts'
+                assert not output.exists(), f"{fixture['id']} published artifacts after refusal"
 
     def check_fixture(self, fixture):
         path = os.path.relpath(ROOT / fixture['path'], CORE)
@@ -102,25 +110,27 @@ class CoreChecks:
         if fixture['profile'] == 'rust-host':
             out = self.run([RUST_HOST, 'export', path, fixture['procedure']], status, fixture.get('diagnostic'))
             if status:
-                assert not out, 'refused Rust export produced code'
+                assert not out, f"{fixture['id']} emitted Rust after refusal"
         elif fixture['profile'] == 'c-host':
             out = self.run([BIN / 'nativeC', 'export', path, fixture['procedure'], fixture['symbol'],
                             *fixture.get('options', [])], status, fixture.get('diagnostic'))
             if status:
-                assert not out, 'refused C export produced code'
+                assert not out, f"{fixture['id']} emitted C after refusal"
         elif fixture['profile'] == 'owning-rust-host':
             self.check_owning_fixture(fixture, status)
         else:
             self.run([BIN / 'vive', fixture['check'], path], status, fixture.get('diagnostic'))
             if fixture.get('run'):
                 data = json.loads(self.run([BIN / 'vive', 'run', path]))
-                assert data['status'] == 'ok', fixture['id']
+                expect(fixture, 'Reference status', data['status'], 'ok')
                 if 'expected_word' in fixture:
-                    assert [row['word'] for row in data['rows'] if row['word'] is not None] == [fixture['expected_word']], fixture['id']
+                    words = [row['word'] for row in data['rows'] if row['word'] is not None]
+                    expect(fixture, 'Reference words', words, [fixture['expected_word']])
                 if 'expected_result' in fixture:
-                    assert data['result'] == fixture['expected_result'], fixture['id']
+                    expect(fixture, 'Reference result', data['result'], fixture['expected_result'])
                 if 'expected_saved' in fixture:
-                    assert [n for row in data['rows'] for n in row['saved']] == fixture['expected_saved'], fixture['id']
+                    saved = [n for row in data['rows'] for n in row['saved']]
+                    expect(fixture, 'Reference saved values', saved, fixture['expected_saved'])
         return {'id': fixture['id'], 'profile': fixture['profile'], 'outcome': 'passed', 'expected': fixture['kind']}
 
     def check_storage(self, fixture):
@@ -129,7 +139,7 @@ class CoreChecks:
             c.write_text(self.run([BIN / 'nativeC', ROOT / fixture['path']]))
             exe = Path(work) / 'example'
             self.run([*self.cc, c, self.runtime, '-lm', '-o', exe])
-            assert self.run([exe]).strip() == str(fixture['expected_result']), fixture['id']
+            expect(fixture, 'native output', self.run([exe]).strip(), str(fixture['expected_result']))
             return Path(fixture['path']).stem
 
     def submit_fixtures(self, pool, storage, fixtures):

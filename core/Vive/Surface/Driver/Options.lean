@@ -4,7 +4,7 @@ import Vive.Surface.Driver.Wire
 namespace Vive.Surface.Driver
 open Lean
 
-def usage := "surface/vive (check|api|signature|core-api|emit-core|emit-core-export|emit-core-unit|emit-core-exports|run|build|build-lib|edit) FILE [--entry NAME] [--calls inline|shared|auto] [--inputs VALUE... | --inputs JSON_ARRAY] [-o PATH | --output PATH] [--map FILE] [--core-library FILE]"
+def usage := "surface/vive (check|api|signature|core-api|emit-core|emit-core-export|emit-core-unit|emit-core-exports|run|build|build-lib|edit|context) FILE [--entry NAME] [--calls inline|shared|auto] [--inputs VALUE... | --inputs JSON_ARRAY] [-o PATH | --output PATH] [--map FILE] [--core-library FILE]"
 
 structure Options where
   operation : String
