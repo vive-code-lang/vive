@@ -109,6 +109,10 @@ can differ. A host schema error points to the parameter’s `host` type,
 including when one of its fields needs a missing record.
 [Provider binding rules](spec/SPEC.md#s-library-002)
 
+If two providers return the same owning sum as a stored Core variant,
+both must use the same variant. The diagnostic at the second prototype
+shows both Core names.
+
 For file-backed providers, the Surface request server reads the sources and
 resolves imports on each check. It can reuse the last checked declarations
 when the roots, file contents and import targets agree. It checks the client

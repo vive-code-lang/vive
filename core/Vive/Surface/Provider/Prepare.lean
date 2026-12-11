@@ -65,6 +65,7 @@ def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : Type
   let schemas ← hostSchemas c env decls sources[0]!
   let env := {env with hosts := schemas, pendingRoots := duties.roots
                        ownerTypes := owners.fold (init := env.ownerTypes) fun m n t => m.insert n t.spelling}
+  let mut carriers := env.ownerTypes
   let mut plans := residents.fold (init := duties.plans) fun found name plan => found.insert name plan
   for (path,m) in sources do
     for d in m.declarations do
@@ -77,19 +78,19 @@ def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : Type
         if sig.params.any (fun (_,t) => special t) || (env.alternatives sig.result).any (fun (_,ts) => ts.any special) then
           failAt path d.name.toSite "S_LIBRARY" "explicit instance resources require explicit operation targets"
       let plan ← located path d.name (bindSignature c env owners d fn sig)
-      if sources.size > 1 && plan.stored.isSome && plan.formals.any (fun f => f.entry && !f.ok && !f.err && !f.ty.isScalar) then
-        unless localVariant m env d sig do
-          failAt path d.name.toSite "S_LIBRARY" "a consuming variant provider requires same-module owner contracts of matching visibility"
+      if let some v := plan.stored then
+        if sources.size > 1 && plan.formals.any (fun f => f.entry && !f.ok && !f.err && !f.ty.isScalar) then
+          unless localVariant m env d sig do
+            failAt path d.name.toSite "S_LIBRARY" "a consuming variant provider requires same-module owner contracts of matching visibility"
+        if v.arms.any (fun (_,fields) => fields.any (!·.isScalar)) then
+          let result := sig.result.spelling
+          let carrier := v.ty.spelling
+          if let some prior := carriers[result]? then
+            unless prior == carrier do
+              failAt path d.name.toSite "S_LIBRARY"
+                s!"'{result}' already uses Core variant '{prior}'. '{plan.callee}' returns '{carrier}'. Use the same variant for both providers."
+          carriers := carriers.insert result carrier
       plans := plans.insert d.name.text plan
-  let mut carriers := env.ownerTypes
-  for (name,p) in plans do
-    if let some v := p.stored then
-      if v.arms.any (fun (_,fields) => fields.any (!·.isScalar)) then
-        if let some sig := env.signatures[name]? then
-          if let some existing := carriers[sig.result.spelling]? then
-            unless existing == v.ty.spelling do
-              throw s!"S_LIBRARY: incompatible stored variants for '{sig.result.spelling}'"
-          carriers := carriers.insert sig.result.spelling v.ty.spelling
   let env := Ownership.reserveCarriers {env with ownerTypes := carriers} (Std.HashSet.ofList (c.nominals.keys ++ c.procedures.keys))
   return (env,plans)
 
