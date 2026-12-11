@@ -175,6 +175,11 @@ out=$(mktemp -d)
 
 The binary prints Core's observation. Its first row holds the result word, 210. The Surface `run` command decodes that row into the `value` field. Use `emit-core` with the same `--entry` and `--inputs` to inspect the program before native compilation. For a command-line application with runtime arguments, use the [package driver](../core/design/packages.md#build-and-run-an-application). The [key-value server](../examples/durable-kv/README.md) includes a manifest, client and shutdown instructions.
 
+Add `--debug` to step through the original files and imported calls. It
+selects `-O0`. Use `--debug-info` to keep the selected `--opt` level
+and include source locations. The compiler may fold an entire call
+with constant inputs. See [native debugging](../core/design/debugging.md#step-through-an-imported-call).
+
 ## Build a callable Linux library
 
 `build-lib` compiles a public function with arguments supplied by its caller. This Linux example builds a library and links a C client against its generated header. The client calls the same function with two different inputs.

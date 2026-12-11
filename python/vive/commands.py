@@ -11,7 +11,7 @@ USAGE = """Usage: vive COMMAND ...
   surface run PROJECT --entry MODULE.NAME --inputs VALUE...
                                      Call a public function or framed procedure
   run PROJECT [--bin NAME] [-- ARGS...]
-  build FILE -o PATH [--entry NAME] [--inputs VALUE...]
+  build FILE -o PATH [--entry NAME] [--inputs VALUE...] [--debug | --debug-info]
   build PROJECT | test PROJECT | lock PROJECT | deps PROJECT
   package --help                     All package commands and options
 

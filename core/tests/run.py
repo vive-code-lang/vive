@@ -166,7 +166,7 @@ SUITES = {
         python('tooling/inspection.py', 'vive', 'viveCoverage'),
         python('tooling/edits.py', 'viveEdit', 'viveCoverage'),
         python('tooling/holes.py', 'viveLsp', 'vive', 'nativeC'),
-        python('tooling/debug.py', 'nativeC'),
+        python('tooling/debug.py', 'nativeC', 'surfaceCompiler'),
         python('tooling/package_debug.py', 'packageCore'),
         python('tooling/lsp.py', 'viveLsp'), python('tooling/project_lsp.py', 'viveLsp'),
     ],

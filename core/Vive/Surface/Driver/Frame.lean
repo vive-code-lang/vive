@@ -283,7 +283,7 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped
     let p ← IO.ofExcept <| product i dir (← callEntry r) none (some (requestInputs r))
     if op == "emit-core" then return productJson p mapped
     let checked ← checkExecutableProduct p (Std.HashMap.ofList i.files.texts)
-    let out ← buildCore checked (← stringField r "output") ((string? r "opt").getD "2")
+    let out ← buildCore checked r
     return executionJson r p out
   | _ => throw <| IO.userError s!"{path}:1:1: S_UNSUPPORTED: {op} does not apply to a frame module"
 
