@@ -4418,6 +4418,9 @@ checked index as <code>row := rows[i]</code>. An invalid index propagates failur
 before the bounds or later arguments run. The shared window uses the
 ordinary fit and refusal rules for <code>row[..n]</code>. Reading its length or
 indexing a byte checks the window first.</p>
+<p>A quoted byte literal has the same read-only properties and window bounds
+as a <code>bytes</code> place. Its <code>.len</code> counts decoded bytes and its <code>.stride</code> is 1.
+For example, <code>"é.\0".len</code> is 4 and <code>"é.\0"[2..]</code> selects the last two bytes.</p>
 <p>A conditional can provide the shared receiver of a window. In
 <code>(if use then data[start..] else rows[i])[..n]</code>, only the selected
 arm runs. It must succeed before <code>n</code> is evaluated. Both arms supply

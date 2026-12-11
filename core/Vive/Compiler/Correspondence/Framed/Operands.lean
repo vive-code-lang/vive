@@ -429,6 +429,8 @@ def load (site : Site) (base : Expr) (index : Read String) (target : Option Stri
 
 def projection (e : Expr) (target : Option String) : Read String := do
   let .field base f := e | throw "expected a field access"
+  if let some n ← liftM (Surface.Frame.byteLiteralProperty? base f.text) then
+    return ← put f.toSite target (toString n)
   if let some (.index src site (.literal _ offset)) ← fixedLocation? e then
     return ← load site src (pure (toString offset)) target
   let site := f.toSite

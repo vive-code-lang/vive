@@ -2201,6 +2201,8 @@ See the [signed samples and byte flags](../core/tests/integration/packages/recor
 Use `==` or `!=` on two byte ranges, including quoted byte literals.
 For example, `guard data[..4] == "RIFF"` checks a four-byte prefix.
 It refuses if the window is too short or any byte differs.
+To measure a literal or take its suffix, count decoded bytes.
+`"é.\0".len` is 4, and `"é.\0"[2..]` selects the dot and the zero byte.
 
 You can also compare typed integer windows. For example,
 use one function for different element widths.

@@ -4719,6 +4719,10 @@ before the bounds or later arguments run. The shared window uses the
 ordinary fit and refusal rules for `row[..n]`. Reading its length or
 indexing a byte checks the window first.
 
+A quoted byte literal has the same read-only properties and window bounds
+as a `bytes` place. Its `.len` counts decoded bytes and its `.stride` is 1.
+For example, `"é.\0".len` is 4 and `"é.\0"[2..]` selects the last two bytes.
+
 A conditional can provide the shared receiver of a window. In
 `(if use then data[start..] else rows[i])[..n]`, only the selected
 arm runs. It must succeed before `n` is evaluated. Both arms supply
