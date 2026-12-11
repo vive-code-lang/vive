@@ -241,7 +241,7 @@ implementation = "impl", type, "for", type, "{", { function }, "}" ;
 block = "{", { statement }, "}" ;
 statement = host-capture | failure-binding | outcome-binding | record-binding | binding | assignment | return | conditional | loop | count-iteration | iteration | match | scope
           | "break", ";" | "continue", ";" | "unsafe", block | expression, ";" ;
-outcome-binding = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], ":=", expression, "else", block ;
+outcome-binding = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], ":=", expression, "else", branch-body ;
 record-binding = "(", pattern-binding, ",", [ pattern-binding, { ",", pattern-binding }, [ "," ] ], ")", ":=", expression, ";" ;
 failure-binding = "using", ( "keep" | "replace" ), IDENT, ":=", expression, ";" ;
 binding = [ "using" ], IDENT, [ ":", type ], ":=", expression, ";" ;
@@ -255,12 +255,13 @@ matched-result = "match", expression, "{", returned-arm, { returned-arm }, "}", 
 returned-arm = pattern, "=>", expression, ";" ;
 match-value = "match", expression, "{", match-value-arm, { match-value-arm }, "}" ;
 match-value-arm = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], "=>", expression, ";" ;
-conditional = "if", expression, block, [ "else", ( block | conditional ) ] ;
+branch-body = block | return ;
+conditional = "if", expression, branch-body, [ "else", ( branch-body | conditional ) ] ;
 loop = "while", expression, block ;
 count-iteration = "for", IDENT, "in", [ "0" ], "..", expression, block ;
 iteration = [ "parallel" ], "for", [ mode ], IDENT, [ ",", IDENT ], "in", expression, block ;
 match = "match", expression, "{", arm, { arm }, "}" ;
-arm = pattern, "=>", ( block | return ) ;
+arm = pattern, "=>", branch-body ;
 pattern = "_" | INT | "true" | "false" | path, [ "(", pattern-binding, { ",", pattern-binding }, ")" ] ;
 pattern-binding = IDENT | "_" ;
 scope = "scope", IDENT, block ;

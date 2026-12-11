@@ -2478,7 +2478,7 @@ implementation = &quot;impl&quot;, type, &quot;for&quot;, type, &quot;{&quot;, {
 block = &quot;{&quot;, { statement }, &quot;}&quot; ;
 statement = host-capture | failure-binding | outcome-binding | record-binding | binding | assignment | return | conditional | loop | count-iteration | iteration | match | scope
           | &quot;break&quot;, &quot;;&quot; | &quot;continue&quot;, &quot;;&quot; | &quot;unsafe&quot;, block | expression, &quot;;&quot; ;
-outcome-binding = IDENT, [ &quot;(&quot;, pattern-binding, { &quot;,&quot;, pattern-binding }, &quot;)&quot; ], &quot;:=&quot;, expression, &quot;else&quot;, block ;
+outcome-binding = IDENT, [ &quot;(&quot;, pattern-binding, { &quot;,&quot;, pattern-binding }, &quot;)&quot; ], &quot;:=&quot;, expression, &quot;else&quot;, branch-body ;
 record-binding = &quot;(&quot;, pattern-binding, &quot;,&quot;, [ pattern-binding, { &quot;,&quot;, pattern-binding }, [ &quot;,&quot; ] ], &quot;)&quot;, &quot;:=&quot;, expression, &quot;;&quot; ;
 failure-binding = &quot;using&quot;, ( &quot;keep&quot; | &quot;replace&quot; ), IDENT, &quot;:=&quot;, expression, &quot;;&quot; ;
 binding = [ &quot;using&quot; ], IDENT, [ &quot;:&quot;, type ], &quot;:=&quot;, expression, &quot;;&quot; ;
@@ -2492,12 +2492,13 @@ matched-result = &quot;match&quot;, expression, &quot;{&quot;, returned-arm, { r
 returned-arm = pattern, &quot;=&gt;&quot;, expression, &quot;;&quot; ;
 match-value = &quot;match&quot;, expression, &quot;{&quot;, match-value-arm, { match-value-arm }, &quot;}&quot; ;
 match-value-arm = IDENT, [ &quot;(&quot;, pattern-binding, { &quot;,&quot;, pattern-binding }, &quot;)&quot; ], &quot;=&gt;&quot;, expression, &quot;;&quot; ;
-conditional = &quot;if&quot;, expression, block, [ &quot;else&quot;, ( block | conditional ) ] ;
+branch-body = block | return ;
+conditional = &quot;if&quot;, expression, branch-body, [ &quot;else&quot;, ( branch-body | conditional ) ] ;
 loop = &quot;while&quot;, expression, block ;
 count-iteration = &quot;for&quot;, IDENT, &quot;in&quot;, [ &quot;0&quot; ], &quot;..&quot;, expression, block ;
 iteration = [ &quot;parallel&quot; ], &quot;for&quot;, [ mode ], IDENT, [ &quot;,&quot;, IDENT ], &quot;in&quot;, expression, block ;
 match = &quot;match&quot;, expression, &quot;{&quot;, arm, { arm }, &quot;}&quot; ;
-arm = pattern, &quot;=&gt;&quot;, ( block | return ) ;
+arm = pattern, &quot;=&gt;&quot;, branch-body ;
 pattern = &quot;_&quot; | INT | &quot;true&quot; | &quot;false&quot; | path, [ &quot;(&quot;, pattern-binding, { &quot;,&quot;, pattern-binding }, &quot;)&quot; ] ;
 pattern-binding = IDENT | &quot;_&quot; ;
 scope = &quot;scope&quot;, IDENT, block ;
@@ -3834,7 +3835,7 @@ arguments with commas.</p>
 <a id="s-outcome-006"></a>
 <a id="s-outcome-007"></a>
 <strong>S-OUTCOME-001 through S-OUTCOME-007 - Closed alternatives and refutable patterns.</strong> A nominal <code>sum</code> declares distinct cases in order and must contain at least one case. Each case declares an ordered payload, which may be empty. The expected type determines which constructor a name denotes. A helper's name must differ from every alternative of its own result type. A qualified call selects its declared target. Construction evaluates payloads in source order. A trap in any payload prevents publication of the result.</p>
-<p>Copying a sum preserves its tag and payload independently of later assignments. A <code>match</code> evaluates its operand once and handles each alternative exactly once, in any order. A pattern binds exactly as many fields as the case declares, and the bindings are local to the arm. Use <code>_</code> to ignore a copyable field. A refutable binding such as <code>Ok(n) := helper() else { return Err(0); }</code> makes <code>n</code> available to the continuation on success. The other path must return or transfer control to an enclosing loop.</p>
+<p>Copying a sum preserves its tag and payload independently of later assignments. A <code>match</code> evaluates its operand once and handles each alternative exactly once, in any order. A pattern binds exactly as many fields as the case declares, and the bindings are local to the arm. Use <code>_</code> to ignore a copyable field. A refutable binding such as <code>Ok(n) := helper() else return Err(0);</code> makes <code>n</code> available to the continuation on success. The other path must return or transfer control to an enclosing loop. In a value function, an <code>if</code> or <code>else</code> branch, a match arm and the <code>else</code> of a refutable binding can each use a single explicit return. Its semicolon closes the return, and its scope is the same as a block containing that return.</p>
 <p>At a value-function export, the tag is the zero-based declaration index. Storage following the tag has room for the widest payload. A sum of nullary cases occupies just the tag. The caller supplies valid active leaves and zero inactive padding. The wrapper stages the output in the same nominal layout. Public inputs require explicit contracts. A private input can use exact <a href="#s-infer-002">monomorphic inference</a>. <a href="../tests/structured/README.md">Alternative examples</a></p>
 <p><a href="https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-outcome-001">Earlier outcome rules and evidence</a></p>
 <p><a id="s-outcome-008"></a>
