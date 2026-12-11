@@ -120,6 +120,17 @@ fn observe_limits n:word -> word
     assert refused.returncode and b"conflicting failure type for 'count'" in refused.stderr
 
 
+def input_defaults(work):
+    source = work / 'stride.vive'
+    source.write_text("""signature Input x:word step:word=7
+private fn span ..Input stride:word=2 -> key:word, at width:word = 0, x +% stride, step
+fn measure x:word -> word
+  code start size = span(x)?
+  return code +% start +% size
+""")
+    run_cases(source, 'measure', work, [(0, 9), (2**64 - 1, 8)])
+
+
 def mixed_calls(work):
     path = work/'mixed.vive'
     path.write_text("""module mixed;
@@ -480,6 +491,7 @@ def main():
         declared_properties(work)
         emitted_result(work)
         refusal_groups(work)
+        input_defaults(work)
         imported_split(work)
         embedded_markers(work)
         generated_exchange(work)

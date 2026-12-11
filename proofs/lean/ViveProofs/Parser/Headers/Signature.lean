@@ -16,7 +16,7 @@ def parametersOf (ts : Array Token) := ts.extract 2 (ts.size-1)
 def template (ts : Array Token) :=
   #[(label ts).toSite.token "fn",label ts] ++ parametersOf ts ++ #[ts.back!]
 
-def containsBody (ts : Array Token) := (Vive.Surface.Frame.Logical.bodyMarker? (parametersOf ts)).isSome
+def containsBody (ts : Array Token) := (Vive.Surface.Frame.Logical.bodyMarker? ts).isSome
 
 def Template (path : String) (defaults : PlaceTypes) (ts : Array Token) (out : String × Array Token) :=
   validName (label ts).text ∧ ¬ containsBody ts ∧ ∃ norm : Array Token, Direct.Normal (template ts) norm.toList ∧
@@ -44,7 +44,7 @@ private theorem template_iff :
   simp only [←Direct.normalize_iff,exists_eq_left']
   unfold containsBody template label parametersOf Vive.Surface.Frame.Logical.hasBodyMarker
   by_cases valid : validName (ts[1]?.getD ts.back!).text
-  · by_cases body : (Vive.Surface.Frame.Logical.bodyMarker? (ts.extract 2 (ts.size-1))).isSome
+  · by_cases body : (Vive.Surface.Frame.Logical.bodyMarker? ts).isSome
     · simp only [valid,body,↓reduceIte,true_and,not_true,false_and]
       simp [Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
     · simp only [valid,body,Bool.false_eq_true,↓reduceIte,true_and,not_false_eq_true,pure_bind]

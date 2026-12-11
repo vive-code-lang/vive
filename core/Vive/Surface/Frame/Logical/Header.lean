@@ -11,7 +11,7 @@ def signatureHeader (path : String) (ts : Array Token) : Except String (Array To
   unless Surface.validName name.text do
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
   let signature := ts.extract 2 (ts.size-1)
-  if hasBodyMarker signature then failAt path name.toSite "S_SIGNATURE" "signature cannot have a body"
+  if hasBodyMarker ts then failAt path name.toSite "S_SIGNATURE" "signature cannot have a body"
   return signaturePlaces (#[name.toSite.token "fn",name] ++ signature ++ #[ts.back!])
 
 def checkSignature (path : String) (ts : Array Token) (defaults : PlaceTypes) : Except String (String × Array Token) := do

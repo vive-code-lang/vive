@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.RecordSyntax
 import Vive.Source.HeaderKinds
 import Vive.Surface.Frame.Logical.Normalize
 import Vive.Surface.Syntax.Lists
@@ -215,20 +214,6 @@ def explicitHeader (tokens : Array Token) :=
   if implicitHeader tokens then
     #[tokens[0]!,tokens[0]!.toSite.token "fn"] ++ tokens.extract 1 tokens.size
   else tokens
-
-/-- A private callable can opt in to the same single-sibling scope as a
-    private product. The filename here may contain a contiguous hyphen. -/
-def siblingAt? (tokens : Array Token) (i : Nat) : Option (String × Nat) := do
-  guard (tokens[i]?.any (·.text == "open") && tokens[i+1]?.any (·.text == "in"))
-  let mut file := ""
-  for k in [i+2:tokens.size] do
-    let t := tokens[k]!
-    if k > i+2 then
-      let prev := tokens[k-1]!
-      guard (prev.line == t.line && prev.column+prev.text.length == t.column)
-    file := file ++ t.text
-    if Source.peerFilename file then return (file,k+1)
-  none
 
 def readPeer (path : String) (tokens : Array Token) : Except String (Array Token × Option String) := do
   let i := argumentStart tokens

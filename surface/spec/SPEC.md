@@ -304,6 +304,12 @@ a required byte and both words default to one. Use a comma to end a
 group of untyped names or before a borrowed role such as `&row`.
 Commas inside type arguments keep their usual meaning.
 
+Direct lists use the same signed integer defaults. In
+`fn add x:word step:word=1 -> word = x +% step`, the first `=`
+supplies the optional input and the second starts the body. A default
+also works at the end of a named input signature and before `=>` or
+`!`. See the [bitmap operations](../../core/std/bitmap.vive).
+
 `places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `fn seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
 
 In `places left right:word ready:bool`, the annotation closes the group of
@@ -2616,7 +2622,7 @@ family-member = logical-procedure | logical-provider | "arithmetic", arithmetic-
                     | "places", ( ":", frame-word | typed-groups ), NEWLINE
                     | signature-declaration, NEWLINE ;
 signature-declaration = "signature", ( [ "edit" ], ":", typed-role, { [ "," ], typed-role }
-                                  | place-name, ( logical-signature | grouped-signature ) ) ;
+                                  | place-name, logical-signature ) ;
 typed-role = typed-names | place-selection, ":", frame-word ;
 typed-groups = typed-names, { [ "," ], typed-names } ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
@@ -2806,7 +2812,7 @@ frame-guard = "guard", logical-values, [ "else", CORE-NAME | "->", CORE-NAME, ",
 logical-introducer = [ "private" | "policy" ], "fn" | "private" ;
 logical-procedure = logical-introducer, frame-word, [ "cold" ], [ "open", "in", frame-word ], [ progress ],
                     [ "[", arithmetic-mode, "]" ],
-                    ( ( logical-signature | grouped-signature | logical-frame-states | ":", CORE-NAME ),
+                    ( ( logical-signature | logical-frame-states | ":", CORE-NAME ),
                       ( "=", logical-body-results, NEWLINE | logical-body )
                     | [ procedure-inputs ], "=>", ( logical-value, NEWLINE | logical-body ) ) ;
 assignment-destination = destination-names | frame-place, { ",", frame-place } ;
@@ -2832,22 +2838,20 @@ code-imports = code-import, { [ "," ], code-import } ;
 code-import = code-name, [ ":", ":", "*" ] ;
 (* A typed header precedes the Core target sections and their closing end. *)
 assembly-header = "private", "asm", "fn", ( CORE-NAME | family-name ),
-                  ( logical-signature | grouped-signature | ":", CORE-NAME ) ;
+                  ( logical-signature | ":", CORE-NAME ) ;
 logical-provider = provider-binding, [ provider-effect ], NEWLINE | region-binding, NEWLINE ;
 region-binding = [ "pub" ], "extern", "region", frame-word, logical-signature,
                  "=", ( CORE-NAME, [ CORE-NAME ] | ( "edit" | "initialize" ), "via", frame-word ) ;
 provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
-                   ( logical-signature | grouped-signature | ":", CORE-NAME ), "=", provider-target ;
+                   ( logical-signature | ":", CORE-NAME ), "=", provider-target ;
 (* A complete type, selection, splice or default ends an input group.
    Inside parentheses, use a comma before &role or to end an untyped group. *)
-logical-signature = ( "(", [ logical-input, { [ "," ], logical-input } ], ")"
-                    | logical-input, { [ "," ], logical-input } ), [ logical-exits ]
-                    | logical-exits ;
 input-defaults = default-group, { [ "," ], default-group } ;
 default-group = [ "val" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ], "=", signed-integer ;
-parenthesized-inputs = "(", ( [ named-input, { [ "," ], named-input }, [ [ "," ], input-defaults ] ] | input-defaults ), ")" ;
-procedure-inputs = parenthesized-inputs | named-input, { [ "," ], named-input } ;
-grouped-signature = procedure-inputs, [ logical-exits ]
+input-list = named-input, { [ "," ], named-input }, [ [ "," ], input-defaults ] | input-defaults ;
+parenthesized-inputs = "(", [ input-list ], ")" ;
+procedure-inputs = parenthesized-inputs | input-list ;
+logical-signature = procedure-inputs, [ logical-exits ] | logical-exits
                   | parenthesized-inputs, ":", frame-word, [ logical-refusal ] ;
 (* A single bare name denotes a declared place first, then a builtin
    or capitalized type, otherwise a named output. A leading colon forces a type. *)
@@ -3088,7 +3092,7 @@ logical-type-decl = indented-interface | indented-impl | indented-dynamic | inde
                   | "type", place-name, "=", place-type, NEWLINE ;
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
                    | region-binding, ";" | braced-impl | signature-declaration, ";" ;
-braced-signature = logical-signature | grouped-signature | ":", CORE-NAME ;
+braced-signature = logical-signature | ":", CORE-NAME ;
 braced-function = logical-introducer, place-name, [ progress ], braced-signature, ( frame-block | "=", logical-value, ";" ) ;
 braced-type = [ "mobile" ], record-header,
               [ permissions ], "{", { record-field, ";" }, "}"

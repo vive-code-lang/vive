@@ -136,6 +136,10 @@ is required. Both words default to one. A type, default, field selection
 or signature splice ends an input group. Keep a comma to end an untyped
 group or before `&role`. See the [integer decoder](../core/std/leb128_read.vive).
 
+Without parentheses, write `fn add x:word step:word=1 -> word = x +% step`.
+`add(5)?` returns 6. The [bitmap operations](../core/std/bitmap.vive)
+declare an optional input before `=>`.
+
 The same defaults work in C bindings. With
 `extern c add(x:word step:word=1) -> word = add_step`, `add(x)?`
 passes both `x` and one to `add_step`. See the
