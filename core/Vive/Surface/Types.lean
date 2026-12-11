@@ -164,7 +164,7 @@ def TypeEnv.width (e : TypeEnv) (ty : Ty) : Nat :=
 
 inductive CallTarget where
   | procedure (name : String)
-  | convert (type : Ty)
+  | convert
   | lanes
   | record (type : Ty)
   | alternative (type : Ty) (ordinal : Nat)
@@ -175,6 +175,10 @@ structure ExprInfo where
   constant : Option Int := none
   call : Option CallTarget := none
   deriving Inhabited, Repr
+
+/-- Explicit calls and checked projections convert to their solved site type. -/
+def ExprInfo.conversion? (info : ExprInfo) : Option Ty :=
+  if info.call matches some .convert then some info.type else none
 
 abbrev SiteMap (α : Type) := Std.HashMap (Nat × Nat) α
 

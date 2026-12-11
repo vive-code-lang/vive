@@ -86,7 +86,7 @@ mutual
     | .call _ args =>
       let c ← get
       let values ← args.mapM foldExpr
-      if let some (.convert _) := c.exprs[e.site.key]?.bind (·.call) then
+      if let some .convert := c.exprs[e.site.key]?.bind (·.call) then
         return ← finish e (values[0]?.join) true
       return none
     | .field r _ | .propagate _ r | .awaitTask _ r => discard <| foldExpr r; return none

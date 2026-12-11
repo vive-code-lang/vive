@@ -128,18 +128,18 @@ mutual
           return {operand := r}
         | some (.record t) => return ← Aggregate.recordValue value t args
         | some (.alternative t tag) => return ← Aggregate.alternativeValue value t tag args
-        | some (.convert target) =>
+        | some .convert =>
           let arg := args[0]!
           if let some v ← viewRead? value arg then
-            return ← convertWord arg.site .rawWord target v
+            return ← convertWord arg.site .rawWord i.type v
           let v ← typed arg.site (← value arg) .word
-          return ← convertWord n.toSite ((← typeOf? arg).getD .rawWord) target v
+          return ← convertWord n.toSite ((← typeOf? arg).getD .rawWord) i.type v
         | some (.procedure name) => return ← invokeProcedure value n name args dest
         | none => pure ()
       invokeProcedure value n n.text args dest
     | .field .. | .index .. =>
       let v ← projection value e
-      if let some (.convert target) := info.bind (·.call) then
+      if let some target := info.bind ExprInfo.conversion? then
         return ← convertWord e.site .rawWord target v
       return v
     | .propagate tok arg =>

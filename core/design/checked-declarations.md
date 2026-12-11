@@ -333,7 +333,8 @@ and run options, a proved entry has matching live workers, saved calls, grants,
 memory and release records. Hosted runs require corresponding launch decisions
 and provider replies, including waits. The [built-in runner](../Vive/Compiler/Correspondence/Scheduling/Execute.lean)
 agrees at every fuel budget. The comparison erases PCs and fault location text.
-For a converted byte extent followed by a scope, `sourceTaskWindows` reads
+A mutable scope can use either `end := Count(data.len);` or
+`end:Count := data.len;` for its checked extent. `sourceTaskWindows` reads
 the unsigned domains, endpoints and worker identities from the checked
 Surface declaration. It follows the selected caller symbolically and checks
 every nested partition and fork. The Reference scheduler returns false at

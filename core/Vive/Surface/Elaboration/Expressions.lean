@@ -100,7 +100,7 @@ def projected (e : Expr) (expected : Option Var) (v : Var) : Solve Var := do
     if let some dest := expected then
       if let some target ← typeOf dest then
         if ((← get).env.domain target).isSome then
-          return ← note e.site dest (some (.convert target))
+          return ← note e.site dest (some .convert)
     if let .field root field := e then
       if field.text == "len" then
         if let some (v,_) := (← get).exprs[root.site.key]? then
