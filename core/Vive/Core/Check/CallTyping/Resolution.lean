@@ -28,7 +28,7 @@ structure Checks (p : Program) (d f : Proc) (ts : List Ty) (xs : List Actual) : 
   frame : ∀ a ∈ xs.zip f.args, Frame d f (f.params.zip ts) a
   access : Access d f ts xs
 
-inductive Destination (p : Program) (methods : MethodTable) (requested : Proc) (types : List Ty) : Proc → List Ty → Prop
+inductive Destination (p : Program) (methods : MethodLookup) (requested : Proc) (types : List Ty) : Proc → List Ty → Prop
   | direct (ordinary : requested.floatFamily = false) (choice : specialization methods requested types = .ok none) :
       Destination p methods requested types requested types
   | concrete (choice : specialization methods requested types = .ok (some f.name))

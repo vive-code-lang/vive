@@ -1,3 +1,4 @@
+import Vive.Core.Instantiation.Selection
 import Vive.Core.TypeBindings
 import Vive.Source.Call
 import Vive.Core.ValueInputs
@@ -112,7 +113,7 @@ def Check.argumentBindings (callee : Proc) (d : Caller) (actuals : List (Option 
     result contributes no type evidence. Defer the operand list and reads
     when the header already determines the types. -/
 @[macro_inline] def Check.callTypes (callee : Proc) (d : Caller) (spelled : List Ty)
-    (actuals : List (Option (Nat × Option CallWindow))) (methods : MethodTable := []) : Result (List Ty) := do
+    (actuals : List (Option (Nat × Option CallWindow))) (methods : MethodLookup := MethodTable.direct []) : Result (List Ty) := do
   if callee.params.isEmpty || !spelled.isEmpty then return spelled
   let bindings ← argumentBindings callee d actuals
   if callee.interfaceMember.isSome then
@@ -128,14 +129,14 @@ def Check.argumentBindings (callee : Proc) (d : Caller) (actuals : List (Option 
 
 /-- Find the concrete declaration selected by a fixed binding or a
     float-family application. Other calls keep their lexical header. -/
-def Check.specialization (methods : MethodTable) (d : Proc) (types : List Ty) : Result (Option String) := do
+def Check.specialization (methods : MethodLookup) (d : Proc) (types : List Ty) : Result (Option String) := do
   if d.floatFamily then
     let [Ty.fp precision] := types | throw s!"'{d.name}' requires one concrete f32 or f64 argument"
     return some (d.floatInstanceName precision)
   if d.isMethod || !d.params.isEmpty then return methods.target? d.name types
   return none
 
-def Check.callTarget (p : Program) (methods : MethodTable) (d : Proc) (types : List Ty) : Result (Proc × List Ty) := do
+def Check.callTarget (p : Program) (methods : MethodLookup) (d : Proc) (types : List Ty) : Result (Proc × List Ty) := do
   let some name ← specialization methods d types | return (d,types)
   let target ← findProc p name
   unless target.params.isEmpty do throw s!"'{name}' expects {target.params.length} type arguments"
@@ -165,7 +166,7 @@ def Check.checkFrameArgs (d : Caller) (requested target : Proc) (bindings : List
     checkFrameArgs d requested target bindings more fs
   | _, _ => throw s!"'{target.name}' expects {target.args.length} arguments"
 
-def Check.resolveCall (p : Program) (methods : MethodTable) (d : Caller) (requested : Proc) (types : List Ty)
+def Check.resolveCall (p : Program) (methods : MethodLookup) (d : Caller) (requested : Proc) (types : List Ty)
     (actuals : List (Nat × Option CallWindow)) : Result Op := do
   unless requested.params.length == types.length do throw s!"'{requested.name}' expects {requested.params.length} type arguments"
   types.forM (validTy p d.params false)
