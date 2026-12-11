@@ -77,9 +77,9 @@ such as `..left:Point`, type `left.` to see its members. Hover over
 For a method on a place or array element, `meters[i].read(step)` links to
 the procedure the compiler selected, even when an alias has its own
 method. In a project this includes private procedures visible in the
-current file. Signature help shows the receiver and highlights
-the parameter for `step`. **Find All References** includes calls through
-the receiver.
+current file. Signature help shows the receiver and highlights the
+parameter for `step`. In `if try`, it also tracks destinations after
+omitted inputs. **Find All References** includes calls through the receiver.
 
 ## Typed holes
 

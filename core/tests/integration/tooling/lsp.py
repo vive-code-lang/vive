@@ -149,7 +149,7 @@ def session(work):
     qualified = "fn probe ..left:Pair ..right:Pair => score(.., right.y: 5)?"
     frame = "  score(seed 2 3, right.y: 4, value: result, code: why)?"
     bundle = "fn bundle ..a:Pair ..b:Pair => score(..a, ..b, y: 6, 5)?"
-    method = "  if try task.item.n(value: v, code: why)"
+    method = "  if try task.item.n(v, why)"
     open_file("groups", "defaults word wrapping\nsignature Pair x y\n"
               "fn score(..left:Pair, ..right:Pair, fee=3) -> value ! code\n"
               "  if !left.x fail 9\n  return left.x + right.y + fee\n"

@@ -3,6 +3,7 @@ import Vive.Editor.Index
 import Vive.Surface.Driver.FrameSignature
 import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.CallRole
+import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Driver.ScalarSignature
 
@@ -73,6 +74,17 @@ private def Document.argumentSites? (d : Document) (p : Position) (site : OpenCa
 private def ArgumentSites.labels (a : ArgumentSites) : List String :=
   a.args.toList.filterMap fun (_,arg) => (Surface.Frame.namedArgument? arg).map (·.1.text)
 
+/-- Tested methods bind destinations at the end of the written arguments.
+    Omitted live defaults do not shift these positions. -/
+private def ArgumentSites.destination? (a : ArgumentSites) (c : Surface.Frame.Callable) (p : Position) :
+    Option String := do
+  let (inputs,outputs) ← (c.testedInputs (a.args.map Prod.snd)).toOption
+  let places := a.args.extract inputs.size a.args.size
+  for (start,arg) in places.reverse, (key,_) in outputs.reverse do
+    if start ≤ p then
+      return ((Surface.Frame.namedArgument? arg).map (·.1.text)).getD key
+  none
+
 private def Index.inputGroupsAt (i : Index) (p : Position) : Source.InputGroups := Id.run do
   for (name,s) in i.globals do
     unless s.kind == .function && contains s.range p && s.location.any (·.uri == i.doc.uri) do continue
@@ -124,7 +136,9 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
       let written := if receiver then c.inputs.drop 1 ++ fields.filter (!·.live) else fields
       active := (sites.bind (·.parameter? checked p site written c.frame.logical)).getD active
       if receiver then
-        let index := written[active]?.bind fun f => fields.findIdx? (·.name == f.name)
+        let destination := if physical then sites.bind (·.destination? c p) else none
+        let place := destination <|> written[active]?.map (·.name)
+        let index := place.bind fun key => fields.findIdx? (·.name == key)
         active := index.getD (active + 1)
   let params := s.parameters.map fun item => Json.mkObj [("label",toJson item)]
   let sig := Json.mkObj [("label",toJson s.detail),("parameters",toJson params)]
