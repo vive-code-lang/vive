@@ -26,7 +26,7 @@ def nameFields : Compile Unit := do
 
 private def localType : Compile (Option String) := do
   unless ← accept ":" do return none
-  let raw ← wordsUntil [",",";","="]
+  let raw ← wordsUntil [",",";","=",":="]
   return some ((← get).calls.nominals.annotation raw)
 
 /-- The initializer sees the enclosing bindings and can fill the vacant slot. -/
@@ -53,9 +53,8 @@ private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := 
   let ty ← if annotation.isNone && s.logical.isSome then bindingType e else pure (annotation.getD "")
   initialValue n ty e
 
-def localPlaces : Compile Unit := do
-  let compact := Logical.Layout.insertedBefore (← peek) (← peekAt 1)
-  expect "let"
+def localPlaces (compact := false) : Compile Unit := do
+  unless compact do expect "let"
   if (← get).logical.isSome && (← accept "..") then
     let target ← name
     expect ";"
@@ -66,10 +65,9 @@ def localPlaces : Compile Unit := do
   repeat
     let mut names := #[← name]
     discard <| accept "?"
-    if (← get).logical.isSome then
-      while ![":",",",";","="].contains (← peek).text do names := names.push (← name)
+    while ![":",",",";","="].contains (← peek).text do names := names.push (← name)
     let ty ← localType
-    if ← accept "=" then
+    if ← accept (if compact then ":=" else "=") then
       let first := names[0]!
       initializedPlace first ty
       for n in names[1:] do
@@ -79,7 +77,9 @@ def localPlaces : Compile Unit := do
       let context := (← get).placeTypes
       for n in names do discard <| declare n ((ty <|> context.lookup n.text).getD "")
     if !(← accept ",") then break
-    if compact then problem (← peek) "a typed binding takes one initializer. Use 'a b := x, y' for separate values"
+    if compact then
+      let groups := if (← get).logical.isSome then "a b := x, y" else "let a:T = x, b:T = y"
+      problem (← peek) s!"a typed binding takes one initializer. Use '{groups}' for separate values"
   expect ";"
 
 /-- A returned scalar is copied; a move explicitly consumes its origin. Stage
@@ -247,7 +247,7 @@ def assignLocals (first : Token) : Compile Unit := do
   let declaration ← accept ":="
   unless declaration do expect "="
   let mut targets := #[first]
-  if !declaration && (← get).logical.isSome then
+  if !declaration then
     while placeName (← peek).text && (← peekAt 1).text == "=" do
       targets := targets.push (← name)
       expect "="
@@ -266,7 +266,7 @@ def assignLocals (first : Token) : Compile Unit := do
     targets := targets.reverse
     let existing ← targets.findSomeM? fun n => nameType n.text
     let ty ← existing.elim (bindingType e) pure
-    let destinations ← targets.mapM fun n => bindLocal n ty
+    let destinations ← targets.mapM fun n => if logical then bindLocal n ty else writablePlace n
     let simple := e matches .name _ | .literal .. | .boolean ..
     let value ← if ty == "word" && simple then expressionValue e else do
       let staged ← freshSlot ty
@@ -288,7 +288,7 @@ def assignOpened? : Compile Bool := do
 def scopedPlace : Compile Token := do
   let place ← name
   if let some ty ← localType then
-    expect "="
+    unless ← accept ":=" do expect "="
     initializedPlace place (some ty)
     expect ";"
   else if ["=",":="].contains (← peek).text then assignLocals place

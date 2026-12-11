@@ -823,8 +823,8 @@ unread. The <a href="../../core/tests/integration/tooling/SurfacePrograms.lean">
 follows the same bound evaluation, index and read on both exits.</p>
 <p>An advancing field write also captures the cursor before it evaluates the value. If <code>pos</code> is 1, <code>write lane[edit pos] u8(tick(edit pos)?)</code> writes byte 1 at offset 1, then advances the saved cursor to 2. The edit inside <code>tick</code> precedes the write. <a href="../../core/tests/integration/source_forms/logical_calls/scalars.py">Native case</a></p>
 <h3 id="update-places-and-branch-on-a-condition">Update places and branch on a condition</h3>
-<p>Assignment to a fresh name introduces a procedure-local place. A word expression gives it type <code>word</code>. A call result gives it the type from the resolved signature. An explicit <code>let</code> introduces a lexical binding. Its initializer sees the surrounding names. For example, in a nested scope, <code>let x:word = tick(edit x)?</code> edits the outer <code>x</code> before binding the returned value to the inner <code>x</code>.</p>
-<p>A tuple assignment evaluates its right-hand sides before publishing its destinations. Chained assignment, such as <code>left = right = step(x)?</code>, evaluates its expression once. On success it copies the same value to each place from right to left. The rightmost typed destination supplies the type for new places. If all names are new, the expression supplies the type. On refusal the chain performs no writes. Edits the callee made to explicit arguments remain visible. A bound fallible call such as <code>first, second = pair(x)?</code> publishes a declared error output into the corresponding caller destination before propagating refusal. <code>return</code> and <code>fail</code> select the physical continuation. On a value return the named outputs receive the supplied values. A fallible assignment may use <code>or return value</code> to recover locally.</p>
+<p>In a logical procedure, assignment to a fresh name introduces a procedure-local place. A word expression gives it type <code>word</code>. A call result gives it the type from the resolved signature. An explicit <code>let</code> introduces a lexical binding. Its initializer sees the surrounding names. For example, in a nested scope, <code>let x:word = tick(edit x)?</code> edits the outer <code>x</code> before binding the returned value to the inner <code>x</code>.</p>
+<p>A tuple assignment evaluates its right-hand sides before publishing its destinations. Chained assignment, such as <code>left = right = step(x)?</code>, evaluates its expression once. On success it copies the same value to each place from right to left. In a logical procedure, the rightmost typed destination supplies the type for new places. If all names are new, the expression supplies the type. A physical procedure declares its destinations before the chain. On refusal the chain performs no writes. Edits the callee made to explicit arguments remain visible. A bound fallible call such as <code>first, second = pair(x)?</code> publishes a declared error output into the corresponding caller destination before propagating refusal. <code>return</code> and <code>fail</code> select the physical continuation. On a value return the named outputs receive the supplied values. A fallible assignment may use <code>or return value</code> to recover locally.</p>
 <p>A comma-separated assignment can mix local names and nested record fields.
 In <code>limits.low, limits.high = ..source</code>, the last field names select
 <code>source.low</code> and <code>source.high</code>. A <code>:=</code> binding introduces new names.
@@ -892,7 +892,7 @@ The same groups work in explicit returns on either exit, as in
 <code>return 1 row.low row.high</code> and <code>fail start stop, length - start</code>.
 If the first destination is a statement keyword, use commas throughout
 its list, as in <code>read, write = flags(x)?</code>.</p>
-<p>For one local in a logical procedure, <code>x:T := expression</code> supplies
+<p>For one local in a logical or physical procedure, <code>x:T := expression</code> supplies
 the same type and lexical scope as <code>let x:T = expression</code>. The
 initializer can read an outer <code>x</code>. End a label's line at the colon
 before a fresh binding. On one line, <code>label: x := value</code> binds a
@@ -2481,7 +2481,7 @@ frame-part = CORE-NAME | family-name | computed-word | INT | BYTE-STRING | FLOAT
            | &quot;[&quot;, &quot;]&quot; | &quot;[&quot;, frame-word, { &quot;,&quot;, frame-word }, &quot;]&quot; | &quot;[&quot;, frame-window, &quot;]&quot; ;
 frame-type-arguments = &quot;&lt;&quot;, frame-word, { &quot;,&quot;, frame-word }, &quot;&gt;&quot; ;
 frame-block = &quot;{&quot;, { frame-statement }, &quot;}&quot; ;
-frame-statement = logical-statement | frame-local | frame-exit | frame-conditional | frame-guard | &quot;while&quot;, logical-value, frame-block
+frame-statement = logical-statement | frame-exit | frame-conditional | frame-guard | &quot;while&quot;, logical-value, frame-block
                 | &quot;goto&quot;, CORE-NAME, &quot;;&quot; | CORE-NAME, &quot;:&quot; | frame-block
                 | CORE-NAME, &quot;:=&quot;, logical-value, &quot;;&quot; | frame-operation ;
 frame-guard = &quot;guard&quot;, logical-values, [ &quot;else&quot;, CORE-NAME | &quot;-&gt;&quot;, CORE-NAME, &quot;,&quot;, CORE-NAME ], &quot;;&quot; ;
@@ -2716,8 +2716,6 @@ logical-label = code-number | CORE-NAME ;
 place-bindings = &quot;(&quot;, case-fields, &quot;)&quot; ;
 logical-arm = ( CORE-NAME, place-bindings | logical-label, { &quot;|&quot;, logical-label } | BYTE-STRING, { &quot;|&quot;, BYTE-STRING } | &quot;_&quot; ), &quot;=&gt;&quot;,
               ( logical-line | logical-body-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
-frame-local = &quot;let&quot;, frame-local-place, { &quot;,&quot;, frame-local-place }, &quot;;&quot; ;
-frame-local-place = CORE-NAME, [ &quot;?&quot; ], [ &quot;:&quot;, frame-word ], [ &quot;=&quot;, logical-value ] ;
 frame-conditional = &quot;if&quot;, logical-condition, frame-block, [ &quot;else&quot;, ( frame-block | frame-conditional ) ] ;
 frame-exit = &quot;return&quot;, ( &quot;ok&quot; | &quot;err&quot; ), [ &quot;(&quot;, [ frame-output, { &quot;,&quot;, frame-output } ], &quot;)&quot; ], &quot;;&quot; ;
 frame-output = [ CORE-NAME, &quot;=&quot; ], ( logical-value | &quot;move&quot;, &quot;(&quot;, CORE-NAME, &quot;)&quot; ) ;

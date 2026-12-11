@@ -723,6 +723,7 @@ same thing. Put a jump label on its own line before a fresh binding.
 To start several locals with the same value, group their names before
 the type. `left right:u8 := sample(edit pos)?` calls `sample` once and
 copies its result. You can also write `let left right:u8 = sample(edit pos)?`.
+In a physical `proc`, end a local declaration with `;`.
 To update both later, write `left = right = sample(edit pos)?`. If the
 call refuses, both places keep their old values. Edits to `pos` still
 take effect. A value shared this way must permit copying.

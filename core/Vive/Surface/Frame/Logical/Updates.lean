@@ -2,7 +2,6 @@
 import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Operands
-import Vive.Surface.Frame.TypePolicy
 
 /-! Normalize bindings and field updates before the typed statement
     reader and its independent correspondence reader. Each operand keeps
@@ -155,21 +154,25 @@ private def unitUpdate (ts : Array Token) (i : Nat) : Bool :=
   (op.text == "+" || op.text == "-") && ts[i+1]?.any (fun t =>
     t.text == op.text && t.line == op.line && t.column == op.endColumn) && ts[i+2]?.any (·.text == ";")
 
-private def freshBinding? (ts : Array Token) (i : Nat) : Option Nat := do
+/-- A group ending in `:T :=` initializes each new name from one value.
+    A leading statement keyword such as `using` has its own reader. -/
+def typedBinding (c : Cursor) : Bool :=
+  let next := c.pos+1
+  let stop := Calls.through c.tokens.size (fun j => placeName c.tokens[j]!.text) next
+  (typedInitializer? c.tokens (stop-1)).isSome &&
+    (stop == next || !Calls.reserved.contains c.tokens[c.pos]!.text)
+
+/-- Only a closure head needs spelling as `let` before reading its block. -/
+private def closureBinding? (ts : Array Token) (i : Nat) : Option Nat := do
   guard (atHead ts i)
-  if Layout.Line.word ts (i+1) ":=" && Layout.Line.functionBody ts (i+2) then return i+1
-  let head := ts[i]!.text
-  if head == "using" then return ← typedInitializer? ts (Layout.Line.usingName ts i)
-  if Layout.Line.word ts (i+1) ":" then return ← typedInitializer? ts i
-  guard (placeName head && !Calls.reserved.contains head)
-  let stop := Calls.through ts.size (fun j => placeName ts[j]!.text) (i+1)
-  typedInitializer? ts (stop-1)
+  let eq ← if Layout.Line.word ts (i+1) ":=" then some (i+1) else typedInitializer? ts i
+  guard (Layout.Line.functionBody ts (eq+1))
+  return eq
 
 def scan (path : String) (ts : Array Token) (i copied : Nat) (out : Array Token) : Except String (Array Token) :=
   if i < ts.size then
-    if let some eq := freshBinding? ts i then
-      let acc := out ++ ts.extract copied i
-      let acc := if ts[i]!.text == "using" then acc else acc.push (ts[i]!.toSite.token "let")
+    if let some eq := closureBinding? ts i then
+      let acc := (out ++ ts.extract copied i).push (ts[i]!.toSite.token "let")
       let acc := (acc ++ ts.extract i eq).push ((tokenAt ts eq).toSite.token "=")
       scan path ts (max (i+1) (eq+1)) (eq+1) acc
     else if ts[i]!.text == "." && ts[i+1]?.any (·.text == "=") then

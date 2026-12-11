@@ -179,7 +179,8 @@ mutual
     let next := (← peekAt 1).text
     let logical := (← get).logical
     let form ← if next == "." then dottedStore else pure .other
-    if next == ":" then
+    if Logical.Updates.typedBinding (← get).cursor then localPlaces true
+    else if next == ":" then
       let n ← name; expect ":"
       let s ← get
       let aliases := s.projections.toList ++ s.bindings.toList.filter (fun (source,place) => source != place && !source.startsWith "#")

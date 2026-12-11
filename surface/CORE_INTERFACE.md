@@ -42,6 +42,10 @@ Run `./vive check FILE` on Surface or Core source, or `./vive check PROJECT` on 
 
 A logical header [builds its typed frame](../core/Vive/Surface/Frame/Logical/Schema.lean) directly. For example, `fn status n:word -> err:word = n` returns a word on success. The [physical header](../core/Vive/Source/Signature/Render.lean) says `ok = err:word err =` so the result name and the refusal delimiter are distinct.
 
+Physical and logical procedures share [local declarations](spec/SPEC.md#update-places-and-branch-on-a-condition).
+In a braced body, `a b:u8 := 0;` initializes two bytes, and `let a b:u8;`
+declares them vacant. End a jump label's line at the colon before a fresh binding.
+
 In a physical body, each expression in `return ok(…)` or `return err(…)`
 uses its destination's type. In [the two-byte example](../core/tests/integration/source_forms/frame_places.vive),
 `return ok(a = b, b = u8(n)?);` copies the old `b` into `a` only

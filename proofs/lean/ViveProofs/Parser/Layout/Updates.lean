@@ -50,7 +50,7 @@ private theorem scanned (made : scan path ts i copied out = .ok result)
       simpa only [getElem!_pos ts i live] using h.item live
     split at made
     · apply scanned made h
-      split <;> simp [prior,-Array.toList_extract,h.extract,here,anchored h (by omega)]
+      simp [prior,-Array.toList_extract,h.extract,here,anchored h (by omega)]
     · split at made
       · dsimp only at made
         split at made
