@@ -684,7 +684,7 @@ An address with a reverse stride may wrap on purpose. Reaching a valid
 cell that way cannot justify dropping a checked multiplication.
 The compiler collects the tightest bound for each cursor when a
 lane first needs one. Later terms share that table.
-[`Body.upperBounds_eq`](../Vive/Core/Optimize/Loops/Lanes/Expression.lean)
+[`Body.upperBounds_eq`](../Vive/Core/Optimize/Loops/Lanes/Terms.lean)
 shows that each term gets the same bound as scanning every fitted span.
 
 The final lane can leave a pure binary word result for the scalar suffix.

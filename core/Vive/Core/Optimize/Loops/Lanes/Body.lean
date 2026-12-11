@@ -10,40 +10,6 @@ import Vive.Core.SSA.WordFacts.Definitions
 
 namespace Vive.Core.Loops.Lanes
 
-/-- The first live read of a record and the columns used in each byte order. -/
-structure RecordReads where
-  first : Nat
-  little : Nat := 0
-  big : Nat := 0
-
-def RecordReads.complete (reads : RecordReads) (stream : RecordStream) : Bool :=
-  reads.little ||| reads.big == (1 <<< stream.fields) - 1
-
-def Body.recordReads (body : Body) (used : Array Bool) : Std.HashMap RecordStream RecordReads := Id.run do
-  let mut fields : Std.HashMap RecordStream RecordReads := {}
-  for h : i in [:body.terms.size] do
-    unless used[i]! do continue
-    let .read src := body.terms[i] | continue
-    let some (stream,col) := src.field? | continue
-    let seen := fields.getD stream {first := i}
-    let bit := 1 <<< col
-    fields := fields.insert stream (if src.layout.bigEndian then
-      {seen with big := seen.big ||| bit} else {seen with little := seen.little ||| bit})
-  return fields
-
-/-- A reverse transfer clips from its first wrapped address. Only the
-    other spans guarantee that the mathematical address fits. -/
-def Body.fittedSpans (body : Body) : List Span :=
-  body.requiredSpans.filter (!·.descending)
-
-/-- Try the bounds shared with ordinary lanes before using a prefix. -/
-def Body.fittedMap (body : Body) (bounds : Thunk StoredWord.Bounds) : Bool :=
-  !body.stores.isEmpty && !body.readsAfterStore &&
-    (body.tests.all (·.fittedMap body bounds.get) ||
-      let spans := body.fittedSpans
-      let fitted := body.upperBounds spans
-      body.tests.all fun t => t.fittedMap body fitted || t.fittedCells body spans)
-
 /-- An operand that a complete lap can bind at its entry. -/
 inductive ConditionInput where
   | word (value : Arg)
@@ -170,27 +136,6 @@ private def Body.storedPrefix? (body : Body) (cursors : Array Nat)
   guard (valid terms false stored && small stored)
   guard (body.tests.all fun t => valid terms true t.left && t.acceptsUpper (upper t.left))
   return ⟨site,r.slot,r.op,src,dst,.extrema r.value stored⟩
-
-private def markTerm (demand : α) (used : Array α) : Value → Array α
-  | .term i => used.set! i demand
-  | _ => used
-
-/-- Close roots over their operands and floating effects. A substituted
-    term, such as a packed carry, supplies a value without its operands. -/
-def Body.liveTerms (body : Body) (roots : List Value) (observeFP := true) (substitute : Option Nat := none) : Array Bool := Id.run do
-  let mut used := roots.foldl (markTerm true) (Array.replicate body.terms.size false)
-  -- In a full lap, arithmetic can set flags even when its result is dead.
-  -- During preflight, only the operands of the tests are live.
-  for n in [:used.size] do
-    let i := used.size - 1 - n
-    if observeFP && body.terms[i]!.changesFPStatus then used := used.set! i true
-    if used[i]! && substitute != some i then
-      used := body.terms[i]!.operands.foldl (markTerm true) used
-  return used
-
-private def Test.ordinalZero (t : Test) (i : Nat) : Bool :=
-  t.cmp == .eq && ((t.left == .input i && t.right == .literal 0) ||
-    (t.right == .input i && t.left == .literal 0))
 
 /-- A common XOR bias orders the carried word and the input. The
     comparison can select their source words or decode its selected key. -/
@@ -511,11 +456,6 @@ private def prefixCursor? (unitCursors : Array Nat) (relation : IR.WordRelation)
   guard (unitCursors.contains i)
   match relation with
   | .less | .atMost | .different => return (i,limit)
-  | _ => none
-
-def Value.arg? : Value → Option Arg
-  | .input i => some (.reg i)
-  | .literal n => some (.lit n)
   | _ => none
 
 private def ConditionInput.ofValue? (body : Body) (v : Value) : Option ConditionInput := do
@@ -1509,7 +1449,7 @@ def Plan.floatingEffects (plan : Plan p) : FloatingEffects := Id.run do
     if store.window.independentWrites then
       let mut first := store.window.last.endOffset
       for (span,value) in store.fields.toList.reverse do
-        if span.endOffset ≤ first then used := markTerm (.stored span.view) used value
+        if span.endOffset ≤ first then used := Value.markTerm (.stored span.view) used value
         first := min first span.offset
   for n in [:body.terms.size] do
     let i := body.terms.size - 1 - n
@@ -1521,9 +1461,9 @@ def Plan.floatingEffects (plan : Plan p) : FloatingEffects := Id.run do
       | .dead => effects := {effects with observe := effects.observe.push i}
       | .stored view => effects := {effects with observeView := some view}
       | .operand => pure ()
-      used := node.operands.foldl (markTerm .operand) used
+      used := node.operands.foldl (Value.markTerm .operand) used
     else if !(used[i]! matches .dead) then
-      if let some v := plan.visibleOperand? node then used := markTerm used[i]! used v
+      if let some v := plan.visibleOperand? node then used := Value.markTerm used[i]! used v
   return effects
 
 /-- Only emit DAG nodes that feed a guard, observable output or a reduction.
