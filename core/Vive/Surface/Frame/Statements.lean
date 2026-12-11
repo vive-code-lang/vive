@@ -83,36 +83,6 @@ private def recoveryHandler (site : Site) (body : Compile Unit) : Compile Unit :
   mark site after
   installRecovery handler
 
-private def hasOneResult (c : Callable) :=
-  if let some m := c.frame.logical then m.success.length == 1 else c.successResults.length == 1
-
-private def builtinValue (shapes : RecordShapes) (calls : Callables) (target : String) :=
-  extremum target || wordConstructor target || (constructorType? shapes calls target none).isSome ||
-  (Id.run (shapes.numericConstructor? (pure ∘ calls.contains) target)).isSome ||
-  (shapes.bitConstructor? calls target).isSome
-
-/-- Classify a statement by the resolved signature. A complete physical
-    call keeps all of its operands. A final expression can fill one
-    anonymous result through the same evaluation as a written return. -/
-@[specialize] def callRole? [Monad m] (cursor : Cursor) (shapes : RecordShapes) (calls : Callables)
-    (last? : Option Nat) (lookup : String → m (Option Callable)) (receiver : Token → m (Option Callable)) :
-    m (Option CallRole) := do
-  let ts := cursor.tokens
-  let head := ts[cursor.pos]!
-  let mut target := head.text
-  let mut i := cursor.pos+1
-  while i+1 < ts.size && ts[i]!.text == "." do
-    target := target ++ "." ++ ts[i+1]!.text
-    i := i+2
-  unless i+1 < ts.size && ["(","<"].contains ts[i]!.text do return none
-  let terminal := last?.any (Logical.Terminal.valueRow ts cursor.pos)
-  if let some c ← lookup target then return some (argumentRole cursor c (terminal && hasOneResult c))
-  if i > cursor.pos+1 && Logical.Calls.writtenArguments ts[i]! ts[i+1]! then
-    if let some c ← receiver {head with text := target} then
-      return some (if terminal && hasOneResult c then .result else .expression)
-  if terminal && builtinValue shapes calls target then return some .result
-  return none
-
 private def procedureStatement? (head : Token) : Compile Bool := do
   let s ← get
   let last? := if s.logical.any (·.success == [anonymousResult]) then Logical.Terminal.outerStop? s.cursor.tokens else none

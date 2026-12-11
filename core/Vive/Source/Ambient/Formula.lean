@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Declarations
-import Vive.Surface.Syntax.Lists
+import Vive.Surface.Syntax
 import Vive.IEEE
 
 /-! Parse positional floating formulas and convert supported

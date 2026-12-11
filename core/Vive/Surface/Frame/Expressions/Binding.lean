@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.CallScope.Arguments
+import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.Expressions.Place
 import Vive.Surface.Frame.Expressions.Constructor
 import Vive.Surface.Frame.CodeNames
@@ -239,7 +241,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
   | .unary op arg =>
     if op.text == "&" then
       if projecting && (producer? arg).isSome then
-        return "ref<" ++ ((← bindingType arg).splitOn "@").head! ++ ">"
+        return "ref<" ++ unanchored (← bindingType arg) ++ ">"
       if let some path ← borrowedPath? op arg then return "ref<" ++ path.ty ++ ">"
       return ← (← resolvePlace op arg).borrowType op
     if op.text == "move" then return (← transfer op arg).2.2

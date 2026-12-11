@@ -82,15 +82,15 @@ class _Queries:
             raise RuntimeError('Core declaration query returned malformed JSON') from error
 
 
-def read_projection(source, *, within=False, lake=None, engine='interpreted', script=None,
-                    dependency='Vive.Core.Declarations', projection='interface', batch=None):
-    """Read fresh Core facts using the dependencies of this projection."""
+def read_projection(source, *, within=False, lake=None, engine='interpreted',
+                    projection='interface', batch=None):
+    """Run Core's declaration command after refreshing the selected engine."""
     if engine not in ('interpreted', 'compiled'):
         raise ValueError('Core declaration engine must be interpreted or compiled')
     if projection not in ('interface', 'snapshot', 'sources'):
         raise ValueError('Core query projection must be interface, snapshot or sources')
-    if projection != 'interface' and (within or script is not None):
-        raise ValueError('source projections require the public Core query route')
+    if projection != 'interface' and within:
+        raise ValueError('--within requires the interface projection')
     source = Path(source).resolve(strict=True)
     executable = lake or os.environ.get('LAKE') or shutil.which('lake')
     resolved = shutil.which(str(executable)) if executable else None
@@ -98,22 +98,17 @@ def read_projection(source, *, within=False, lake=None, engine='interpreted', sc
         raise RuntimeError('Core declaration query requires pinned Lake; use --lake or LAKE')
     # Keep a Lake shim's basename: resolving an elan symlink invokes elan itself.
     executable = Path(resolved).absolute()
-    if script is not None and (within or engine != 'interpreted'):
-        raise ValueError('a source query script requires the ordinary interpreted route')
-    script = Path(script) if script is not None else CORE / 'tools/declarations.lean'
-    if not script.is_file():
-        raise RuntimeError('Core checked declaration query is unavailable in this checkout')
-    arguments = [executable, 'env', 'lean', '--run', script]
-    flag = '--within' if within else '--'+projection if projection != 'interface' else None
-    if flag:
-        arguments += ['--', flag]
-    arguments.append(source)
     if engine == 'compiled':
         dependency = 'declarations'
         arguments = [CORE / '.lake/build/bin/declarations']
-        if flag:
-            arguments.append(flag)
-        arguments.append(source)
+    else:
+        dependency = 'Vive.Core.Declarations'
+        arguments = [executable, 'env', 'lean', '--run', CORE / 'tools/declarations.lean', '--']
+    if within:
+        arguments.append('--within')
+    elif projection != 'interface':
+        arguments.append('--' + projection)
+    arguments.append(source)
     if batch is not None:
         return batch.read(executable, dependency, arguments, source)
     with query_batch() as queries:

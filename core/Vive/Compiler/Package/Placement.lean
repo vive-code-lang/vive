@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Workers
 import Vive.Core.TableDomain
-import Vive.Compiler.Package.Admission
+import Vive.Compiler.Package.Imports
 import Vive.Compiler.Package.Refinements
 import Vive.Core.Native
+import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Optimize.ImportBody
 import Vive.Compiler.Package.LoopBodies
 import Vive.Compiler.Package.Objects

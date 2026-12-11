@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Conditions
 import Vive.Surface.Frame.Expressions.Lower
 import Vive.Surface.Frame.Logical.Traversal
 
@@ -7,30 +8,6 @@ import Vive.Surface.Frame.Logical.Traversal
 namespace Vive.Surface.Frame
 
 open Expressions
-
-/-- A tested method keeps the caller's named places on both exits. -/
-def Callable.testedInputs (c : Callable) (xs : Array Expr) : Except String (Array Expr × List (String × String)) := do
-  let mut args := xs
-  let mut outputs := []
-  for f in c.frame.formals.reverse do
-    if f.live then continue
-    let some (.name n) := args.back? | throw "supply a name for each vacant method argument"
-    if n.text == ".." then
-      if f.name == anonymousResult then throw "supply the anonymous result positionally"
-      outputs := (f.name,f.name) :: outputs
-    else
-      args := args.pop
-      outputs := (f.name,n.text) :: outputs
-  return (args,outputs)
-
-def testedMethod? (cursor : Cursor) : Option (Token × Array Expr × Cursor) := do
-  let sel ← cursor.tokens[cursor.pos+1]?
-  guard (sel.text == "." || sel.text == "[")
-  let root := cursor.tokens[cursor.pos]!.text
-  guard (cursor.hasPlace root || cursor.fieldNames.contains root)
-  let .ok (.call t args) next := valueExpression 1 cursor | none
-  guard (t.text.contains '.')
-  return (t,args,next)
 
 private def receiverBranch? (yes no : String) : Compile Bool := do
   let some (t,args,next) := testedMethod? (← get).cursor | return false
@@ -55,12 +32,6 @@ def condition (yes no : String) : Compile Unit := do
         let (site,words) ← operationHead callOperands
         return ← emitBranch site words accepted refused
   evaluator.branch (← syntaxP valueExpression) yes no
-
-/-- Use a guard's named continuation as the short-circuit destination. -/
-def compoundGuard : Expr → Bool
-  | .unary op e => op.text == "!" && compoundGuard e
-  | .binary op .. => op.text == "&&" || op.text == "||"
-  | _ => false
 
 private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := do
   if let ["else",no] := refusal then
@@ -153,11 +124,6 @@ private def loopBody (stop next : String) (block : Compile Unit) : Compile Unit 
   modify fun s => {s with loopTargets := (stop,next,s.mark) :: outer}
   block
   modify fun s => {s with loopTargets := outer}
-
-/-- Collection traversal has a stable counter even if the body edits
-    its named ordinal. Use that counter as the captured place index. -/
-def PlaceBinding.element (root : Token) (fields : List String) (item : Token) : PlaceBinding :=
-  {target := root, path := ".".intercalate (root.text :: fields), names := .alias item, items := [(.name item,[])]}
 
 private structure Traversal where
   start : Expr

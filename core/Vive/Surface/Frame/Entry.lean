@@ -2,6 +2,7 @@
 import Vive.Source.Procedure
 import Vive.Surface.Frame.Declaration
 import Vive.Surface.Frame.Interface.Declaration
+import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Nominal
 
 /-! A braced place declaration contributes Core entries and, for a

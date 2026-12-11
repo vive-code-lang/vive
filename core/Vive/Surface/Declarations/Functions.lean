@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Declarations.Headers
+import Vive.Surface.Syntax
 
 namespace Vive.Surface.Parser
 open scoped Pass.Recursion
