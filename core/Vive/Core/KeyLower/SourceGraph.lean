@@ -4,10 +4,16 @@ import Vive.Core.Keys.Kind
 /-! Discover concrete instances and determine when their checked source bodies can be reused. -/
 namespace Vive.Core.KeyLower
 
-def concreteInstances (p : Checked) (entry : String) : Result (List ProcInstance) := do
-  let root ← p.procedure entry
+/-- Ordinary and batched selection require the same concrete entry. -/
+@[inline] def discover (find : String → Result CheckedProc)
+    (visit : List ProcInstance → Result (List ProcInstance)) (entry : String) : Result (List ProcInstance) := do
+  let root ← find entry
   unless root.decl.params.isEmpty do throw "execution requires a concrete entry procedure"
-  p.reachableInstances entry
+  visit [⟨entry,[]⟩]
+
+def concreteInstances (p : Checked) (entry : String) :=
+  let reader := p.instanceReader
+  discover reader.procedure reader.instancesFrom entry
 
 @[inline] def keyOperand? : Instr → Option (Keys.Kind × Nat)
   | .step (.hashRef _ key) .. => some (.hashRef, key)
@@ -38,7 +44,7 @@ def sourceGraphWith (p : Checked) (find : String → Result CheckedProc)
     unless ← proc.allReachable do return none
   return some {p with procs}
 
-def sourceGraph? (p : Checked) := sourceGraphWith p p.procedure (reusableBody p)
+def sourceGraph? (p : Checked) := sourceGraphWith p p.instanceReader.procedure (reusableBody p)
 
 
 end Vive.Core.KeyLower

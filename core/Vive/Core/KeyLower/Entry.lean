@@ -121,7 +121,7 @@ private theorem build_target (built : ConcreteImage.build p root all wanted = .o
 
 private theorem concrete_root (ok : concreteInstances p root = .ok all) (found : p.procedure root = .ok q) :
     q.decl.params = [] ∧ (⟨root,[]⟩ : ProcInstance) ∈ all := by
-  simp only [concreteInstances,found] at ok
+  simp only [concreteInstances,discover,Checked.instanceReader,found] at ok
   obtain ⟨_,first,ok⟩ := bind_ok ok
   cases Except.ok.inj first
   split at ok

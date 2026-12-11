@@ -62,10 +62,7 @@ private theorem instances (p : Checked) (roots : List ProcInstance) :
   dsimp only
   congr 1
   funext inst
-  have idx := lookup id p inst.name
-  change p.proceduresByName[inst.name]? = _ at idx
-  simp only [Option.map_id] at idx
-  rw [idx, Checked.procedure]
+  rw [Checked.proceduresByName_eq, Checked.procedure]
   cases p.findProc? inst.name <;> rfl
 
 private theorem callee (p : Checked) (q : CheckedProc) (ts : List Ty) :
@@ -78,14 +75,9 @@ private theorem callee (p : Checked) (q : CheckedProc) (ts : List Ty) :
     This includes generic callees and the fallback through rechecking. -/
 theorem cached_eq (p : Checked) : p.prepareRoots = p.reachableNamed := by
   funext root
-  unfold Checked.prepareRoots Checked.rootReader Checked.reachableNamed
+  unfold Checked.prepareRoots Checked.rootReader Checked.reachableNamed discover selectInstances
   dsimp only
   simp only [lookup, cached_bind, Thunk.get, callee, ← instances, map_bind, bind_pure, cached_reuse]
-  unfold concreteInstances Checked.reachableInstances sourceGraph?
-  rw [bind_assoc]
-  congr 1
-  funext q
-  split <;> rfl
 
 /-- The shared batch reader has the same selection function. -/
 theorem reader_eq (p : Checked) : p.rootReader = ⟨p.reachableNamed⟩ :=
@@ -95,7 +87,7 @@ theorem reader_eq (p : Checked) : p.rootReader = ⟨p.reachableNamed⟩ :=
     graph and instance names. The linker's generic-root error names the export. -/
 theorem singleton_eq (p : Checked) (name : String) :
     (p.specializeRoots [name]).toOption = (p.reachableNamed name).toOption := by
-  unfold Checked.specializeRoots Checked.reachableNamed concreteInstances Checked.reachableInstances
+  unfold Checked.specializeRoots Checked.reachableNamed discover selectInstances
   dsimp only
   simp only [List.forIn_cons, List.forIn_nil, List.map_cons, List.map_nil]
   cases p.procedure name with

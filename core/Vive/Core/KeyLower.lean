@@ -6,7 +6,7 @@ import Vive.Core.KeyLower.Requests
     procedure bodies with the same instruction and ownership rules as source. -/
 namespace Vive.Core
 
-open KeyLower (keyOperand? concreteInstances sourceGraph?)
+open KeyLower (concreteInstances)
 
 /-- Keep the workers reached after deriving key operations. Restore the
     lexical visibility of their source declarations. -/
@@ -50,13 +50,20 @@ def KeyLower.lowerInstances (p : Checked) (entry : String) (all : List ProcInsta
 def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Checked := do
   return (← KeyLower.lowerInstances p entry (← concreteInstances p entry) keepConcrete).1
 
+/-- Reuse every selected source body or specialize and check the whole link. -/
+def KeyLower.selectInstances (p : Checked) (find : String → Result CheckedProc)
+    (reuse : CheckedProc → Bool) (all : List ProcInstance) (entry : String) (others : List String := []) :
+    Result (Checked × List (ProcInstance × String)) := do
+  if let some graph ← sourceGraphWith p find reuse all then return (graph,[])
+  lowerInstances p entry all false others
+
 /-- Check the source once. A closed graph of ordinary concrete procedures
     keeps its lexical identities, checked slots, PCs and unwind lists when
     every instruction survives specialization. Discovery orders its workers. -/
 def Checked.reachableNamed (p : Checked) (entry : String) : Result (Checked × List (ProcInstance × String)) := do
-  let all ← concreteInstances p entry
-  if let some graph ← sourceGraph? p all then return (graph, [])
-  KeyLower.lowerInstances p entry all false
+  let reader := p.instanceReader
+  let all ← KeyLower.discover reader.procedure reader.instancesFrom entry
+  KeyLower.selectInstances p reader.procedure (KeyLower.reusableBody p) all entry
 
 structure RootReader where
   select : String → Result (Checked × List (ProcInstance × String))
@@ -69,15 +76,14 @@ def Checked.rootReader (p : Checked) : RootReader :=
        Thunk.mk fun _ => do p.selectCallees (← q.calleesAt [])))
     ({} : Std.HashMap String (CheckedProc × Thunk Bool × Thunk (Result (List ProcInstance))))
   let find := fun (n : String) => bodies[n]?.elim (.error s!"unknown procedure '{n}'") .ok
+  let pick := fun n => (find n).map Prod.fst
+  let reuse := fun (q : CheckedProc) => bodies[q.decl.name]?.any (·.2.1.get)
+  let visit := fun roots => ProcInstance.reachableFromRoots roots fun inst => do
+    let (q,_,callee) ← find inst.name
+    if inst.types.isEmpty then callee.get else p.selectCallees (← q.calleesAt inst.types)
   ⟨fun entry => do
-    let root ← find entry
-    unless root.1.decl.params.isEmpty do throw "execution requires a concrete entry procedure"
-    let all ← ProcInstance.reachableFromRoots [⟨entry,[]⟩] fun inst => do
-      let (q,_,callee) ← find inst.name
-      if inst.types.isEmpty then callee.get else p.selectCallees (← q.calleesAt inst.types)
-    if let some graph ← KeyLower.sourceGraphWith p (fun n => (find n).map Prod.fst)
-        (fun q => bodies[q.decl.name]?.any (·.2.1.get)) all then return (graph,[])
-    KeyLower.lowerInstances p entry all false⟩
+    let all ← KeyLower.discover pick visit entry
+    KeyLower.selectInstances p pick reuse all entry⟩
 
 def Checked.prepareRoots (p : Checked) : String → Result (Checked × List (ProcInstance × String)) := p.rootReader.select
 
@@ -89,8 +95,7 @@ def Checked.specializeRoots (p : Checked) (roots : List String) : Result (Checke
     let d ← reader.procedure name
     unless d.decl.params.isEmpty do throw s!"'{name}' requires concrete type arguments"
   let all ← reader.instancesFrom (roots.map fun n => ⟨n,[]⟩)
-  if let some graph ← KeyLower.sourceGraphWith p reader.procedure (KeyLower.reusableBody p) all then return (graph,[])
-  KeyLower.lowerInstances p entry all false rest
+  KeyLower.selectInstances p reader.procedure (KeyLower.reusableBody p) all entry rest
 
 /-- A source graph keeps its own names. Specialization assigns private symbols
     and keeps the source instances available to diagnostic clients. -/
