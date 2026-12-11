@@ -71,7 +71,7 @@ structure Certificate (catalog : Catalog) (graph : Checked) (named : Selection.N
   typed : Typing.WellTyped graph root notes
 
 def certifyProgram (catalog : Catalog) (graph : Checked) (named : Selection.Names) (root : String)
-    (typed : Except Typing.Failure {n // Typing.WellTyped graph root n} := Typing.certify graph root) :
+    (typed : Certification.Result {n // Typing.WellTyped graph root n} := Typing.certify graph root) :
     Result (Certificate catalog graph named root) :=
   match selected : graph.findProc? root with
   | none => .error s!"missing selected worker '{root}'"

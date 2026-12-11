@@ -132,7 +132,7 @@ private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
 private def hostDeclaration (p : Checked) (l : Layout) (t : Ty) : Result String := do
   let l := {l with namePrefix := "vv_", separate := true}
   if l.isPublicObject t then return ← objectDeclaration p l t true
-  return "#include \"vive_core.h\"\n" ++ (← headerProduct p l t)
+  return HostABI.hostInclude ++ "\n" ++ (← headerProduct p l t)
 
 def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
     Result (List Declaration × List String) := do

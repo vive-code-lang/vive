@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.SlotEffects
 import Vive.Core.Check.Flow.Lending
 
 /-! A slice opened over the declared register bounds receives a

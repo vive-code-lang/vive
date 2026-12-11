@@ -1,13 +1,37 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Types
 
-namespace Vive.Surface.Ownership
+namespace Vive.Surface
+
+/-- Layouts count all owners in a product and the most owners in any one
+    alternative. A value is linear when at least one path can carry an owner. -/
+def TypeEnv.isLinear (types : TypeEnv) (ty : Ty) : Bool :=
+  types.ownerCount ty != 0
+
+def TypeEnv.isPending (types : TypeEnv) : Ty → Bool
+  | .named n => types.resources[n]? == some none
+  | _ => false
+
+def TypeEnv.finalizer? (types : TypeEnv) : Ty → Option String
+  | .named n => types.resources.getD n none
+  | _ => none
+
+namespace Ownership
 
 /-- A scoped failure can keep its primary error or replace it with a terminal's error.
     Explicitly consuming an owner removes its obligation under either policy. -/
 inductive FailurePolicy where
   | keep | replace
   deriving Inhabited, Repr, BEq
+
+def FailurePolicy.ofString? : String → Option FailurePolicy
+  | "keep" => some .keep
+  | "replace" => some .replace
+  | _ => none
+
+def FailurePolicy.spelling : FailurePolicy → String
+  | .keep => "keep"
+  | .replace => "replace"
 
 /-- A call operand is identified within its checked function, independently of
     authored binding names and generated source-site ordinals. -/
@@ -43,49 +67,12 @@ instance : BEq Duty where
   beq a b := a.identity == b.identity && a.ty == b.ty &&
     a.retained == b.retained && a.policy == b.policy
 
-structure Model where
-  types : TypeEnv
-  products : Std.HashSet String := {}
-  -- Variant payloads can refer to products, but stores never recursively contain
-  -- themselves; only the selected alternative supplies the live duty.
-  ownedSums : Std.HashSet String := {}
-  finalizers : Std.HashMap String String := {}
-  deriving Inhabited
-
-def Model.linear (model : Model) : Ty → Bool
-  | .named n => model.types.resources.contains n || model.products.contains n || model.ownedSums.contains n
-  | .result good bad => model.linear good || model.linear bad
-  | _ => false
-
-def Model.pending (model : Model) (ty : Ty) : Bool := match ty with
-  | .named n => model.types.resources[n]? == some none
-  | _ => false
-
-def Model.fields (model : Model) (ty : Ty) := model.types.fields ty
-
-def Model.construct (model : Model) (name : String) : Option Ty :=
-  if model.products.contains name then some (.named name) else none
-
-def Model.infer (env : TypeEnv) : Model := Id.run do
-  let mut products := {}
-  let mut sums := {}
-  let mut finalizers := {}
-  for (n,finalizer) in env.resources.toList do
-    if let some f := finalizer then finalizers := finalizers.insert n f
-  for (n,fields) in env.records.toList do
-    if env.ownerCount (.named n) > 0 || fields.any (fun f => env.isResource f.2) then products := products.insert n
-  for (n,arms) in env.sums.toList do
-    if env.ownerCount (.named n) > 0 || arms.any (fun a => a.2.any env.isResource) then
-      sums := sums.insert n
-  return { types := env, products, ownedSums := sums, finalizers }
-
 /-- Pending roles do not have a synchronous finalizer, so they cannot
     become fields in generated storage. Raw provider roles are checked by
     the operation and resident adapters. -/
 private def unfinalized (types : TypeEnv) : Ty → Bool
   | .result ok err => unfinalized types ok || unfinalized types err
-  | .named n => types.resources[n]? == some none
-  | _ => false
+  | ty => types.isPending ty
 
 def checkOutcomes (path : String) (m : ParsedModule) (types : TypeEnv) : Except String Unit := do
   for d in m.declarations do
@@ -160,28 +147,6 @@ def reserveCarriers (env : TypeEnv) (reserved : Std.HashSet String) : TypeEnv :=
     used := used.insert name
   return {env with privateCarriers := names}
 
-/-- Derive resource shape from the declarations themselves, so incomplete inferred
-    signatures do not hide owner uses before the typed front end is available. -/
-def declarationTypes (m : ParsedModule) : TypeEnv := Id.run do
-  let mut env : TypeEnv := {}
-  for d in m.declarations do
-    match d.value with
-    | .domain lo hi => env := {env with domains := env.domains.insert d.name.text ⟨lo,hi⟩}
-    | .resource close => env := {env with resources := env.resources.insert d.name.text (close.map (·.text))}
-    | _ => pure ()
-  for d in m.declarations do
-    match d.value with
-    | .record fields =>
-      env := {env with records := env.records.insert d.name.text (fields.map fun (n,t) => (n.text,env.resolve t))}
-    | .sum arms =>
-      env := {env with sums := env.sums.insert d.name.text (arms.map fun (n,ts) => (n.text,ts.map env.resolve))}
-    | .function f =>
-      let params := f.params.map fun p => (p.name.text,(p.type.map env.resolve).getD (.named ""))
-      let ty := (f.result.map env.resolve).getD (.named "")
-      env := {env with signatures := env.signatures.insert d.name.text {params, result := ty, modes := f.params.map (·.mode)}}
-    | _ => pure ()
-  return env
-
 structure FailureExit where
   -- The innermost terminal runs first. A retained parameter must survive a trap.
   cleanup : Array Duty
@@ -199,10 +164,8 @@ structure FunctionPlan where
   profileViolation : Option Site := none
   deriving Inhabited
 
-structure Plan where
-  model : Model
-  functions : Std.HashMap String FunctionPlan := {}
-  deriving Inhabited
+/-- Key plans by the same resolved name used for signatures and calls. -/
+abbrev Plans := Std.HashMap String FunctionPlan
 
 def sameState (a b : List Duty) := a == b
 
@@ -210,4 +173,5 @@ def sameState (a b : List Duty) := a == b
 def cleanupOrder (live : List Duty) : Array Duty :=
   (live.filter fun o => !o.retained).toArray
 
-end Vive.Surface.Ownership
+end Ownership
+end Vive.Surface

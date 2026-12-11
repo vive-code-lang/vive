@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Lanes.Proof
+import Vive.Core.Optimize.Loops.Lanes.WordProof
 
 namespace Vive.Core.Loops.Lanes.PackedWord
 

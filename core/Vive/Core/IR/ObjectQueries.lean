@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Lookup
 import Vive.Core.IR.StoredTypes
+import Vive.Core.TypeGrowth.Variables
 import Vive.Analysis.NameIndex
 
 /-! Compute properties of C objects without constructing the expanded field

@@ -1,6 +1,6 @@
 # Bounded occupied-slot search
 
-`slots.find dst cells start limit` returns the first occupied slot at or after `start` and strictly below both `limit` and the storage capacity. It returns the original `limit` when the interval has no occupied slot. It reads an owner or a shared view without borrowing or moving an element. The destination may also hold either input bound. An element access still goes through `slots.borrow`. [Reference semantics and first-hit theorem](../../Vive/Core/IndexedBuffer.lean) · [Native helper](../../runtime/vive_core.h)
+`slots.find dst cells start limit` returns the first occupied slot at or after `start` and strictly below both `limit` and the storage capacity. It returns the original `limit` when the interval has no occupied slot. It reads an owner or a shared view without borrowing or moving an element. The destination may also hold either input bound. An element access still goes through `slots.borrow`. [Reference semantics and first-hit theorem](../../Vive/Core/IndexedBuffer.lean) · [Native helper](../../runtime/vive_views.h)
 
 The native exporter reserves `vv_slots_find` and rejects a trusted provider of that exact name before emitting C. Other `vv_` provider names follow normal foreign-symbol checks.
 

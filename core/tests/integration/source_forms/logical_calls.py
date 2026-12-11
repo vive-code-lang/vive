@@ -965,8 +965,10 @@ fragment Install dst
       dst = dst +% seed +% amount
     ..body
 fragment Twice dst amount
-  plus dst amount
+  plus(dst, amount)
   expand plus dst amount
+fragment Finish
+  return result, left, right
 private step dst amount
   guard amount != 0
 
@@ -983,19 +985,19 @@ fn caller val n -> final used good
     result += 1
   left := 1
   right := 1
-  expand nested left right n
-  Install left
+  nested(left, right, n)
+  Install(left)
     plus right n
     Twice right n
   plus right n
   let Twice = fn(a b:word) /* This binding shadows
                               the earlier fragment. */
     result = result +% a +% b
-  Twice left right
+  Twice(left, right)
   Rows [3 9, 4 1, 4 2] (key, increment)
     if key == n
       result += increment
-  return result, left, right
+  Finish()
 """
     fn = export(work, source, [WORD])
     assert observe(fn, 4) == (58, 19, 9)
@@ -1229,8 +1231,8 @@ signature Make(Plan): Plan ! reason:word
 private make: Make
   if !Plan fail 27
   .(Plan)
-private empty(): Plan = .(0)
-private named(value) -> Plan = value
+private empty() -> Plan = .(0)
+private named(value) -> Plan:word = value
 fn caller n -> count echoed why
   if try make(n, plan, reason)
     return plan.count, named(n)?, 0
@@ -1242,7 +1244,9 @@ fn caller n -> count echoed why
     assert observe(fn, 8) == (8, 8, 0)
     assert observe(fn, 0) == (0, 0, 27)
     original = work / "original.vive"
-    original.write_text(source.replace("): Plan", ") -> :Plan"))
+    original.write_text(source.replace("): Plan", ") -> :Plan")
+                        .replace("empty() -> Plan", "empty(): Plan")
+                        .replace("named(value) -> Plan:word", "named(value, ?Plan) -> Plan"))
     unit = subprocess.check_output([CORE / ".lake/build/bin/nativeC", "export", original, "caller", "vive_caller"])
     assert unit == (work / "caller.c").read_bytes()
 
@@ -1250,7 +1254,7 @@ fn caller n -> count echoed why
 def check_anonymous_results(work):
     source = """places: u32
 signature Input result
-signature Classify ..Input -> :word ! code:word
+signature Classify ..Input -> word ! code:word
 private fn keep ..Input => result
 private fn echo result =>
   return keep(..)?
@@ -3357,8 +3361,10 @@ private fn tick(edit x) -> v
 fn caller(val x) -> a b c
   outer, inner = 0, 0
   if x
-    let x:word = tick(edit x)?
+    x:word := tick(edit x)?
     if x
+      goto next
+      next:
       x := x + 2
       inner = x
     outer = x
@@ -4616,7 +4622,7 @@ fn caller(left right:bytes, n index side) -> first last size
     returned = work / "returned"
     returned.mkdir()
     fn = export(returned, """places: word
-private fn pair(data:bytes, side) -> :bytes@data
+private fn pair(data:bytes, side) -> bytes@data
   if side then return data[1,2]
   return data[..2]
 private fn prefix(data:bytes, side) -> :bytes@data

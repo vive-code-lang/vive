@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Flow
+import Vive.Core.Check.Continuation
 import ViveProofs.CoreSyntax.Delimiter
 
 /-! Expansion of a final standalone question mark. A common ordinary

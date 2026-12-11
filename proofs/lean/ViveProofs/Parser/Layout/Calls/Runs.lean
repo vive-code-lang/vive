@@ -121,7 +121,7 @@ theorem Candidate.positive (c : Candidate ts i limit j) : i < j := by
 
 structure Names (ts : Array Token) (i limit stop : Nat) : Prop where
   first : Symbol ts i
-  ordinary : ts[i]!.text ∉ reserved
+  ordinary : ts[i]!.text ∉ Frame.Logical.Calls.reserved
   names : Run limit (namePart ts) i stop
   multiple : i+1 < stop
   before : stop < limit

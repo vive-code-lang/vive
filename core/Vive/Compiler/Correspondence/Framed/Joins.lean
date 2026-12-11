@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Primitives
+import Vive.Surface.Frame.Operations
 
 /-! Each parallel arm captures its scalar inputs before launch. Joined
     refusal still passes through the ordinary source handler. A named

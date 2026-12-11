@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """EBNF/reference-example syntax probe. This does not type-check or lower Surface."""
-from collections import defaultdict, deque
+from collections import defaultdict
 import ast
 import re
 
@@ -99,6 +99,30 @@ def layout(tokens):
         words.append(('NEWLINE', ''))
     words.extend(('DEDENT', '') for level in levels[1:])
     return words
+
+
+def terminals(words, position):
+    """Map each terminal matching this token to the position after it."""
+    kind, value = words[position]
+    end = position + 1
+    matches = {kind: end, ('literal', value): end}
+    if value == '>' and end < len(words) and words[end] == ('shift-tail', '>'):
+        matches['literal', '>>'] = end + 1
+    if kind == 'quoted':
+        matches['STRING'] = matches['BYTE-STRING'] = end
+    if kind not in ('NEWLINE', 'INDENT', 'DEDENT') and value not in (';', '(', ')', '[', ']', '{', '}'):
+        matches['FRAGMENT-TOKEN'] = end
+    if re.fullmatch(r'[A-Za-z_][A-Za-z_0-9-]*', value) and value != 'derive':
+        matches['GROUP-TAIL'] = end
+        if value not in GROUP_PREFIXES:
+            matches['GROUP-NAME'] = end
+    if re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', value):
+        matches['CORE-NAME'] = end
+        if value not in C_BASE_EXCLUDED:
+            matches['C-BASE'] = end
+    elif value.startswith('`'):
+        matches['CORE-NAME'] = end
+    return matches
 
 
 class Grammar:
@@ -212,56 +236,47 @@ class Grammar:
         head = [t[2][1] for t in tokens[:2]]
         braced = head[:1] == ['module'] or head == ['frame', 'module']
         words = [t for _, _, t in tokens] if braced else layout(tokens)
-        charts = [set() for _ in range(len(words) + 1)]
-        start = ('@start', ('program',), 0, 0)
-        charts[0].add(start)
+        queues = [[] for _ in range(len(words) + 1)]
+        queues[0].append(('@start', ('program',), 0, 0))
+        waiting = []
         processed = 0
-        for position, chart in enumerate(charts):
-            pending = deque(chart)
-
-            def add(state):
-                if state not in chart:
-                    chart.add(state)
-                    pending.append(state)
+        for position, pending in enumerate(queues):
+            # Only parents waiting for a nonterminal outlive their chart.
+            chart = set()
+            parents = defaultdict(list)
+            waiting.append(parents)
+            if not pending:
+                continue
+            furthest = position
+            matches = terminals(words, position) if position < len(words) else {}
 
             while pending:
-                lhs, rhs, dot, origin = pending.popleft()
+                state = pending.pop()
+                if state in chart:
+                    continue
+                chart.add(state)
                 processed += 1
                 if processed > 1_000_000:
                     raise ValueError('spec grammar probe exceeded its state budget')
+                lhs, rhs, dot, origin = state
                 if dot == len(rhs):
-                    for parent, body, cursor, at in tuple(charts[origin]):
-                        if cursor < len(body) and body[cursor] == lhs:
-                            add((parent, body, cursor + 1, at))
+                    if origin < position:
+                        pending.extend(waiting[origin].get(lhs, ()))
                     continue
                 symbol = rhs[dot]
-                if isinstance(symbol, str) and symbol in self.rules:
-                    for body in self.rules[symbol]:
-                        add((symbol, body, 0, position))
+                if symbol in self.rules:
+                    if symbol not in parents:
+                        for body in self.rules[symbol]:
+                            pending.append((symbol, body, 0, position))
+                    continuation = (lhs, rhs, dot + 1, origin)
+                    parents[symbol].append(continuation)
+                    # Complete empty productions here, even if the parent
+                    # appeared after the empty production finished.
                     if symbol in self.nullable:
-                        add((lhs, rhs, dot + 1, origin))
-                elif position < len(words):
-                    kind, value = words[position]
-                    if symbol == ('literal', '>>') and value == '>' and words[position+1:position+2] == [('shift-tail', '>')]:
-                        charts[position + 2].add((lhs, rhs, dot + 1, origin))
-                    if kind == 'quoted' and symbol in ('STRING', 'BYTE-STRING'):
-                        matches = True
-                    elif symbol == 'FRAGMENT-TOKEN':
-                        matches = kind not in ('NEWLINE', 'INDENT', 'DEDENT') and value not in (';', '(', ')', '[', ']', '{', '}')
-                    elif symbol in ('GROUP-NAME', 'GROUP-TAIL'):
-                        matches = (re.fullmatch(r'[A-Za-z_][A-Za-z_0-9-]*', value) and value != 'derive'
-                                   and (symbol == 'GROUP-TAIL' or value not in GROUP_PREFIXES))
-                    elif symbol == 'CORE-NAME':
-                        matches = value.startswith('`') or re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', value)
-                    elif symbol == 'C-BASE':
-                        matches = re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', value) and value not in C_BASE_EXCLUDED
-                    else:
-                        matches = kind == symbol if isinstance(symbol, str) else value == symbol[1]
-                    if matches:
-                        charts[position + 1].add((lhs, rhs, dot + 1, origin))
-        accepted = ('@start', ('program',), 1, 0) in charts[-1]
-        if not accepted:
-            furthest = max(i for i, chart in enumerate(charts) if chart)
+                        pending.append(continuation)
+                elif symbol in matches:
+                    queues[matches[symbol]].append((lhs, rhs, dot + 1, origin))
+        if ('@start', ('program',), 1, 0) not in chart:
             near = words[furthest:furthest+4]
             raise ValueError(f'Surface candidate syntax rejected near token {furthest}: {near}')
         return {'tokens': len(words), 'states': processed}

@@ -7,7 +7,7 @@ import ViveProofs.Inference.Package.Archive.Rows
 
 namespace ViveProofs.Inference.Package.Archive
 
-open Vive.Surface Vive.Surface.Elaboration
+open Vive.Surface
 
 open Vive.Surface.Package (Interface SourceScheme schemeRow)
 open Json.Carries (append_when insert_when set_when)

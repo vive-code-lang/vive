@@ -1,9 +1,79 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Syntax
+import Vive.Surface.Syntax.Cursor
 
-/-! Stateful list readers shared by declarations and operation clauses. -/
-namespace Vive.Surface.Parser
+/-! Delimited lists, blocks and patterns shared by declarations and bodies. -/
+namespace Vive.Surface
+
 open scoped Pass.Recursion
+
+def Parser.patternPayloads : Parse (Array Token) := do
+  unless ← accept "(" do return #[]
+  if (← peek).text == ")" then syntaxError (← peek) "nullary patterns use the bare alternative name, without parentheses"
+  let mut names := #[← identifier]
+  while ← accept "," do names := names.push (← identifier)
+  expect ")"
+  return names
+
+def Parser.closeBlock (opening : Token) : Parse Bool := do
+  let t ← peek
+  if ["<eof>","module","import","pub","domain","resource"].contains t.text ||
+      (t.text == "core" && (← peekAt 1).text == "{") then
+    let where_ := if t.text == "<eof>" then "end of input" else "'" ++ t.text ++ "'"
+    syntaxError t s!"expected '}}' before {where_} (block opened at {opening.line}:{opening.column})"
+  accept "}"
+
+/-- Read the items of a braced block, keeping the opening location
+    for errors at a missing close. -/
+@[inline] def Parser.braces (item : Parse α) : Parse (Array α) := do
+  let opening ← peek
+  expect "{"
+  let mut items := #[]
+  while !(← Parser.closeBlock opening) do items := items.push (← item)
+  return items
+
+/-- All three match forms have the same nonempty arm list and pattern
+    headers. Statement and value forms interpret their bodies separately. -/
+@[inline] def Parser.matchArms (body : Token → Array Token → Token → Parse α) : Parse (Array α) := do
+  let opening ← peek
+  let arms ← Parser.braces do
+    let tag ← identifier
+    let names ← Parser.patternPayloads
+    let arrow ← peek
+    expect "=>"
+    body tag names arrow
+  if arms.isEmpty then syntaxError opening "match requires at least one arm"
+  return arms
+
+open Lean.Order in
+@[partial_fixpoint_monotone] theorem Parser.braces_mono {γ α : Type} [PartialOrder γ]
+    (item : γ → Parse α) (hf : monotone item) : monotone (fun k => Parser.braces (item k)) := by
+  unfold Parser.braces
+  repeat' first | assumption | apply monotone_const | monotonicity
+
+open Lean.Order in
+@[partial_fixpoint_monotone] theorem Parser.matchArms_mono {γ α : Type} [PartialOrder γ]
+    (body : γ → Token → Array Token → Token → Parse α) (hf : monotone body) :
+    monotone (fun k => Parser.matchArms (body k)) := by
+  unfold Parser.matchArms
+  repeat' first | assumption | apply monotone_const | monotonicity
+  exact fun a b h => hf a b h _ _ _
+
+@[inline] def Parser.arguments (read : Parse α) : Parse (Array α) := do
+  if ← accept ")" then return #[]
+  let mut args := #[]
+  repeat
+    args := args.push (← read)
+    unless ← accept "," do break
+  expect ")"
+  return args
+
+open Lean.Order in
+@[partial_fixpoint_monotone] theorem Parser.arguments_mono {γ : Type} [PartialOrder γ]
+    (read : γ → Parse Expr) (hf : monotone read) : monotone (fun k => Parser.arguments (read k)) := by
+  unfold Parser.arguments
+  repeat' first | assumption | apply monotone_const | monotonicity
+
+namespace Parser
 
 def duplicate (t : Token) (what : String) : Parse α :=
   parseError t "S_DUPLICATE" what
@@ -60,4 +130,6 @@ open Lean.Order in
   repeat' first | assumption | apply monotone_const | monotonicity
   exact fun a b le => h a b le _
 
-end Vive.Surface.Parser
+end Parser
+
+end Vive.Surface

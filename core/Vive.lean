@@ -58,6 +58,7 @@ import Vive.Standard
 import Vive.SystemCounters
 import Vive.Channels.Examples
 import Vive.ViewOrder
+import Vive.NativeViews.Proof
 import Vive.ActivationExamples
 import Vive.Socket
 import Vive.Model.Service
