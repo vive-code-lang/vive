@@ -224,6 +224,12 @@ the <code>std.modules</code> selector <code>"std.utf8"</code> admits the named v
 and its required Core provider. The selector <code>"utf8"</code> admits the
 physical Core file. The selections combine across dependencies and
 a provider shared by both forms is loaded once.</p>
+<p>In a standalone braced module with both value functions and place
+procedures, provider selection also applies to the value bodies.
+Snapshot replay uses the same captured provider files.</p>
+<p>When a Core file imports a value module, its matching namespace
+directories belong to the import path. For example, <code>util.a</code> in
+<code>util/a.vive</code> imports <code>util.b</code> from <code>util/b.vive</code>.</p>
 <p>The loader’s <a href="../Vive/Source/Reachable.lean">file traversal</a> includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. <a href="../../proofs/lean/ViveProofs/Imports/Closure.lean">Reachability</a> · <a href="../../proofs/lean/ViveProofs/Imports/Cost.lean">Work bound</a></p>
 <p>In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. Importing two files from a
@@ -241,7 +247,7 @@ definition. Package implementations use their package binding environment.</p>
 <p>A <a href="../../surface/spec/SPEC.html#s-frame-003">code family</a> assigns word values to names, starting at zero and incrementing unless a member supplies an explicit value. In an indented logical body, <code>Color::Blue</code> supplies its assigned value as a word literal. A file or body can select <code>codes: Color</code> and use <code>::Blue</code> for that literal. When it selects several families, the member must be unambiguous after static substitution. Each importing module can use the authored rows to generate its own workers. An optional C macro, with a conventional or explicit name, exposes the same members and values in the generated package header. Choose the integer carrier for a field independently. <a href="../design/packages.md#share-integer-codes-with-a-c-or-c-caller">Code families in packages</a></p>
 <p>An indexed Surface selection supplies its position as a decimal literal in each generated declaration or statement. For <code>static for i, name in Color</code>, the first member gives <code>i</code> the value 0. A reference to <code>Color::name</code> supplies that member’s assigned code. The Core checker sees both substituted values.</p>
 <p>In an indented or braced logical procedure, <code>n +%= step</code> reads <code>n</code>, adds <code>step</code> with wrapping arithmetic and writes the result to the same place. A static row can substitute an infix operator. Core checks the resulting expression or update under the same operand types, arithmetic policy and refusal rules as the written operator.</p>
-<p>A logical <code>nameof(Color, tag)</code> uses an immutable byte literal and a checked window. For equally spaced tags, <a href="../../proofs/lean/ViveProofs/Codes.lean">the index</a> is the distance from the first tag divided by the spacing. A nonzero remainder or an out-of-range index takes the refusal path. The spelling offsets use the smallest of 1, 2, 4 or 8 bytes that can hold the end of the literal. Irregular tags use a sorted word table and word offsets. Only used spellings require storage. The existing byte-view lifetime and refusal rules apply.</p>
+<p>A logical <code>nameof(Color, tag)</code> uses an immutable byte literal and a checked window. For equally spaced tags, <a href="../../proofs/lean/ViveProofs/Codes/Spelling/Rows.lean#L38">the index</a> is the distance from the first tag divided by the spacing. A nonzero remainder or an out-of-range index takes the refusal path. The spelling offsets use the smallest of 1, 2, 4 or 8 bytes that can hold the end of the literal. Irregular tags use a sorted word table and word offsets. Only used spellings require storage. The existing byte-view lifetime and refusal rules apply.</p>
 <p>A fixed array dimension uses <a href="../../surface/spec/SPEC.html#s-frame-003">constant arithmetic over member values and family sizes</a>. It resolves to an integer before type checking. The length must be positive. The resulting type and ABI are identical to those of the corresponding literal length.</p>
 <p>With a column schema, each tag identifies a dense row. A family annotation such as <code>event:u8&lt;Event&gt;</code> resolves each bare member to its word value before emission. A <code>u16&lt;Event.mask&gt;</code> column uses that value as a bit position and accepts <code>0</code> for the empty mask. An unsigned attribute generates a table of its declared width. The backing numeric worker for <code>Family.column[row]</code> or <code>Family::Member.column</code> is <code>Family_column</code>. A named member keeps its family even if a local place shares the worker’s name. A floating attribute generates a word table of directly rounded bits in <code>u32</code> for binary32 or <code>u64</code> for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. <a href="../../surface/spec/SPEC.html#attach-columns-to-a-code-family">Attribute schema and example</a> · <a href="../../proofs/lean/ViveProofs/CodeColumns/Projection.lean">Emitted tables</a></p>
 <p>A <code>word</code> is an unsigned 64-bit scalar. The System profile also tracks vacant slots and ownership of modeled allocations. <code>add</code>, <code>sub</code> and <code>mul</code> wrap modulo <code>2^64</code>. <code>lt</code> and <code>le</code> compare unsigned values. <code>and</code>, <code>or</code> and <code>xor</code> operate bitwise. <code>shl</code> and <code>shr</code> reduce the count modulo 64. <code>ctz 0</code> gives 64. Rust hosts represent words with <code>u64</code>. A Surface domain that can refuse overflow needs a guard or a proof that the result fits. For division, signed operations and floating point, see <a href="#vc-007">typed storage</a>.</p>
@@ -1018,8 +1024,10 @@ argument.</p>
   A trailing comma is optional. <code>()</code> is an empty entry.</li>
 <li><code>(read x y:word, out?:word)</code> requires both live inputs to pass
   the same readonly check as ordinary logical inputs. Core verifies
-  scalar effects on both exits, including calls. Non-scalar places
-  retain their resource and view rules.</li>
+  scalar effects on both exits, including calls. A method's installed
+  implementations must declare each promised read position. Core checks
+  their bodies after substitution. Non-scalar places retain their
+  resource and view rules.</li>
 <li><code>(edit state:State)</code> binds a live input for updates to the
   caller's place. Native exports pass an edited inline object by
   address and require it to stay live on both exits. They reject
@@ -1053,7 +1061,7 @@ end
 </code></pre>
 <p>Use an explicit failure label when a refusal needs cleanup, recovery or another result. The <a href="../tests/integration/source_forms/README.md">executable propagation fixture</a> covers retained and consumed owners, rejected exits and fault unwinding.</p>
 <h4 id="records-and-recursive-storage">Records and recursive storage</h4>
-<p><a href="../../surface/spec/SPEC.html#open-records-and-borrow-their-fields">Surface constructor ranges</a> lower to the same explicit field operands of <code>pack</code> or <code>inject</code>. For a generic record, Surface supplies the same specialized slot type whether the arguments came from the constructor, the destination or the fields. Core checks every operand against its specialized field. For a fixed array, Surface <code>[a, b]</code> and <code>.(a, b)</code> lower to the same ordered <code>pack</code> of the two elements. If the bracket list supplies the type, the Core slot still declares the element type and length. A local <code>bytes[]</code> list lowers to <code>slice.table</code> with a borrowed descriptor for each row.</p>
+<p><a href="../../surface/spec/SPEC.html#open-records-and-borrow-their-fields">Surface constructor ranges</a> lower to the same explicit field operands of <code>pack</code> or <code>inject</code>. A qualified variant case selects the same tag for <code>inject</code> as a bare case with a declared destination. For a generic record or variant, Surface supplies the same specialized slot type whether the arguments came from the constructor, the destination or the fields. Numeric literals take the inferred field type. Core checks every operand against its specialized field. For a fixed array, Surface <code>[a, b]</code> and <code>.(a, b)</code> lower to the same ordered <code>pack</code> of the two elements. If the bracket list supplies the type, the Core slot still declares the element type and length. A local <code>bytes[]</code> list, with a declared or inferred type, lowers to <code>slice.table</code> with a borrowed descriptor for each row.</p>
 <p>Surface groups of edited or moved places expand to separate ordered inputs.
 In a storage namespace the full instruction name has priority over a
 free procedure on a receiver. For example, <code>buffer.init(data, n)?</code>
@@ -1111,6 +1119,9 @@ prefix is present. The resource still requires explicit settlement. <a href="../
 <p>The reachable field types must also have finitely many specializations. Recursive declarations can forward or permute their parameters or choose a concrete type. A parameter that returns to itself under a new type constructor on each trip around a cycle is rejected. Removing a child from an occupied slot transfers its existing ownership. A refused take preserves the parent, and dropping a disposable parent releases each remaining live descendant with its ordinary field and element disposal rules. A resource in any reachable field retains its explicit settlement duty. <a href="examples/recursive-stored-record.vive">Stored child example</a> · <a href="examples/recursive-expanding-record.vive">Expanding type rejection</a></p>
 <p>Native disposal visits live elements of recursive stores in their ordinary reverse order. The generated traversal allocates no memory and uses stack space bounded by the concrete type layout, independently of the number of live descendants. A registered host destructor receives its original element address. <a href="../bench/owned-vector/recursive.vive">Iterative construction and disposal</a></p>
 <h4 id="cells-and-arrays">Cells and arrays</h4>
+<p>In a Surface frame call, <code>keep&lt;u8[4]&gt;(row)?</code> supplies the same Core
+type argument as <code>keep&lt;array&lt;u8,4&gt;&gt;(row)?</code>. The usual element,
+length and loan rules apply to either spelling.</p>
 <p><code>cell&lt;T&gt;</code> owns exactly one initialized value at a stable address. <code>cell.new dst item ?</code> allocates storage and moves the item into it. Allocation refusal leaves the item live and the destination vacant. <code>cell.borrow view src ?</code> lends a shared reference rooted in the cell or its incoming shared reference. <code>cell.take src dst</code> consumes the cell, moves out its value and frees the storage. A live loan prevents taking or dropping the cell. A cell cannot be copied or forgotten. Disposal and worker transfer require the corresponding permission on <code>T</code>.</p>
 <p><code>cell.borrow view src index ?</code> accepts only index zero. <code>buffer.from_cell dst src</code> transfers the allocation to a buffer of length and capacity one. <code>cell.from_buffer dst src ?</code> transfers a buffer with exactly that length and capacity into a cell. On refusal the buffer remains live and the destination vacant. On success each conversion consumes its source and keeps the address, the item and the allocator. The source must have no outstanding loans. A buffer can subsequently grow, which may move its storage.</p>
 <p><code>array&lt;T,N&gt;</code> holds a positive constant number of initialized elements inline. Pack and unpack transfer the elements in order. An array can lend one element or a bounded slice, exchange a resident with another live place, or fill every position by copying one value. Indexing an array, buffer or slice reads a copy. Assignment through exclusive access requires permission to forget the displaced resident. Copying, forgetting, disposing and transferring an array to a worker each require the corresponding permission on its elements.</p>
@@ -1954,10 +1965,10 @@ kernel short return, durability or general native refinement.</p>
 <h4 id="package-contracts">Package contracts</h4>
 <p>In a mixed package, a physical file can import a local module by its short or package-qualified name. The loader resolves a declared package module before looking for a file. Among dependencies, an exact package-qualified name takes precedence over a colliding short module name. An import MUST select one provider at that priority. Within one scope, file and package imports that bind different paths to the same qualifier MUST be rejected. In a value body, a local record or view can share an import alias. Qualified calls use the import and field expressions use the local value. A public nominal in a manifest value module can use a registered module name in signatures and local annotations without importing calls. <a href="../../surface/spec/SPEC.html#s-module-023">Surface module lookup</a></p>
 <p>A package can set <code>contract = "api.json"</code> under <code>[package]</code> to pin selected public promises. A replacement MUST preserve the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. <a href="../design/packages.md#pin-a-public-promise">Package contracts</a> cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.</p>
-<p>Self-contained numeric package bodies are checked with a rigid numeric binder at definition and reload. <code>numeric</code> records the signedness and endpoint constraints that specialization requires. A new body may weaken those requirements. Closed instances still check the nominal type, carrier, interval and Core graph. <a href="../../surface/design/package-numeric-schemes.md">Numeric domain requirements</a></p>
+<p>Self-contained numeric package bodies are checked with a rigid numeric binder at definition and reload. <code>numeric</code> records the signedness, bounds and fixed-width requirements for specialization. A new body may weaken those requirements. Closed instances still check the nominal type, carrier, interval and Core graph. <a href="../../surface/design/package-numeric-schemes.md">Numeric domain requirements</a></p>
 <p>Linking checks the complete union of record declarations in their published order before installing worker bodies. The declarations must form valid layouts in that union. In particular, inline fields must be acyclic across the selected package editions. <a href="../../proofs/lean/ViveProofs/Packages/NativeLayout/Validated.lean">Final record catalogue</a></p>
 <p>A worker may publish that an index fits a particular view and width on success or refusal. Its caller can reuse the fact only on the matching edge while the index and extent remain valid. The <a href="../design/loop-optimizer.md#when-a-check-can-disappear">optimizer</a> checks proposed removals against the transformed access. A missing optional summary or invalid proof leaves the ordinary check available. Such summaries give no typing authority.</p>
-<p>An expression reads scalar operands in source order. A later edit or move cannot change an earlier operand, including a call argument or a store index. A call can omit ordinary refusal only if every possible implementation permits it. A replaceable default alone cannot justify the omission.</p>
+<p>An expression reads scalar operands in source order. A numeric literal can occupy a specialized input slot whose type Surface inferred from a later expression. When a <code>u16</code> result and a literal add with <code>+%</code> in that domain, an inferred local receives the <code>u16</code> sum. A declared <code>word</code> local receives the widened sum. A later edit or move cannot change an earlier operand, including a call argument or a store index. A call can omit ordinary refusal only if every possible implementation permits it. A replaceable default alone cannot justify the omission.</p>
 <p>Header inference unfolds local and imported aliases with the same substitution rules as final type checking. A generic result can therefore name a public alias such as <code>Index&lt;T&gt;</code> for a map of records. Inference preserves the underlying nominal identities and origins. The caller of a lookup can release a temporary text query while the returned field still borrows the collection.</p>
 <p>Local type declarations and explicit specializations in physical procedures use the same defining identities as logical procedures, including across imports. In a value-compatible frame with input <code>x</code> and fresh word output <code>y</code>, the exits <code>ok(x,y) err(x)</code> retain <code>x</code> just as <code>ok(=,y) err(=)</code> does.</p>
 <h4 id="named-frames-and-private-representations">Named frames and private representations</h4>
@@ -2432,7 +2443,7 @@ have an empty list, so inspect the status. <code>RunReport.word</code> returns
 <code>some w</code> for exactly one reported word and <code>none</code> for an empty list or
 multiple results. Before execution, <code>runWords</code> requires a declaration
 with word formals and exactly one initially vacant result that is live on
-success. The positional CLI accepts integer and Boolean results in
+success. The positional CLI accepts integer, Boolean and floating results in
 declaration order. Every vacant formal must be live on success.
 On refusal the CLI publishes no results, even if a vacant formal
 is live on both exits.
@@ -4124,7 +4135,7 @@ have different options and observation formats.</p>
 </tr>
 <tr>
 <td><a href="../Vive/Compiler/HostCall/Command.lean">Positional</a></td>
-<td>Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status, decoded integer results on success and any edited byte regions.</td>
+<td>Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status, scalar results on success and any edited byte regions.</td>
 <td><code>--fuel N</code> sets the instruction budget, <code>--max-elements N</code> sets the allocation budget and <code>--deny-allocation N</code> refuses allocation attempt <code>N</code>, starting at zero.</td>
 </tr>
 </tbody>
@@ -4132,8 +4143,10 @@ have different options and observation formats.</p>
 <p>For a positional call, pass the procedure name followed by its live
 arguments in declaration order. Use decimal integers, <code>true</code> or <code>false</code>
 for Booleans, <code>hex:0123</code> for a byte view and <code>span:10,20</code> for a
-read-only word span. <code>hex:</code> and
-<code>span:</code> denote empty views. The driver checks integer domains. Fuel exhaustion reports a tool error. A
+read-only word span. <code>hex:</code> and <code>span:</code> denote empty views. The driver
+checks integer domains. An <code>f32</code> or <code>f64</code> input accepts a decimal
+rounded once at the declared precision or <code>bits:WORD</code> with an
+unsigned decimal or hexadecimal bit pattern of that width. Fuel exhaustion reports a tool error. A
 budget-based allocation refusal follows the procedure's ordinary failure
 edge. Native code uses the platform allocator. The reference service
 policy selects one schedule from those allowed by the formal model.</p>
@@ -4157,6 +4170,8 @@ loan checking. <a href="../../surface/README.md">Signature query</a></p>
 <p>The Core <code>declarations</code> command writes the checked interface to standard output and exits 0 on success. Source parse or type rejection exits 65 and reports its diagnostic on standard error. File or import I/O failure exits 1, and invalid command usage exits 2. A failed query yields no interface. <a href="../design/checked-declarations.md">Declaration command</a></p>
 <p>A positional call with one result returns <code>{"status":"ok","result":N}</code>
 on success. Boolean <code>false</code> publishes 0 and <code>true</code> publishes 1.
+An <code>f32</code> or <code>f64</code> publishes its complete IEEE encoding as an unsigned
+integer, including the sign of zero and any NaN payload.
 With zero or several results, <code>result</code> is an array in declaration order.
 Ordinary refusal returns <code>{"status":"err","result":null}</code>.
 On either exit <code>mutableBytes</code> contains one byte array per editable

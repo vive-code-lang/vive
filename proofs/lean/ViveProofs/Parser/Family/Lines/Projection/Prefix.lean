@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Codes.Rows
 import ViveProofs.Parser.Family.Lines.Projection.Columns
-import ViveProofs.Parser.Family.Projection.Expansion
+import Vive.Surface.Frame.Family.Projection
 import Vive.Core.Result.Lists
 
 /-! Projected books accumulate declarations from the previous

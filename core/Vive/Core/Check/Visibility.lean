@@ -281,7 +281,7 @@ theorem call_callee (prepared : prepareCall p scope methods d visible b line pc 
   obtain ⟨target,args,edge⟩ := call
   obtain ⟨⟨name,types⟩,spelled,rest⟩ := Result.bind_ok prepared
   obtain ⟨callee,found,_⟩ := Result.bind_ok rest
-  refine ⟨name,callee,?_,found⟩
+  refine ⟨name,callee,?_,Result.of_mapError found⟩
   cases h : line.resolvedCall with
   | none =>
     simp only [readTarget,h] at spelled

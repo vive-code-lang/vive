@@ -25,7 +25,7 @@ theorem Linked.executed (l : Linked source p q) (given : Supply l x oracle load)
   obtain ⟨ok,slots,eq⟩ := outcome.returned
   rw [eq] at outcome
   rw [←outcome.size] at eq
-  exact ⟨ok,slots,SharedCell.reveal eq,outcome⟩
+  exact ⟨ok,slots,Dialogue.reveal eq,outcome⟩
 
 theorem Report.tokens (h : Report work x base clones flag stop m last) (old : live x base clones flag) :
     (∀ key_, Cancellation.count last.tokens key_ = Cancellation.count base.tokens key_) ∧

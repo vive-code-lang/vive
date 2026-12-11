@@ -12,7 +12,7 @@ open Scalar.WordExpressions (wordBinary small)
 open Counted (operand constant)
 
 structure Width where
-  op : Core.Bin
+  op : Core.IR.Bin
   place : Place
   i : Nat
   dst : Nat

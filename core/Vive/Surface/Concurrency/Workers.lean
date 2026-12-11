@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Unseen
-import Vive.Surface.Types
+import Vive.Surface.CheckedIndex
 
 /-! The frontier carries the first referring source location for diagnostics.
     Identity includes the worker's access mode. Admission visits callees
@@ -12,11 +12,11 @@ abbrev TaskCall := String × Site × String × Bool
 namespace WorkerGraph
 
 abbrev Key := String × Bool
-abbrev Index := Std.HashMap String CheckedFunction
+abbrev Index := FunctionIndex
 abbrev Seen := Std.HashSet Key
 abbrev Check := TaskCall → CheckedFunction → Except String Unit
 
-def index (m : CheckedModule) : Index := m.functions.foldl (fun lookup f => lookup.insert f.decl.name.text f) {}
+def index (m : CheckedModule) : Index := checkedIndex m.functions
 
 def key (c : TaskCall) : Key := (c.1,c.2.2.2)
 

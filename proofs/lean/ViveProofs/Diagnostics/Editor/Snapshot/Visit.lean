@@ -13,21 +13,38 @@ open Lean.Order
 open scoped Vive.Analysis.IOOrder
 open _root_.System (FilePath)
 
+def FromGraph (g : Vive.Surface.ModuleGraph) (f : Vive.Surface.Frontend) :=
+  ∃ provider file frame, frameGraph g provider = .ok (file,frame,some f)
+
+/-- Only the first visit may supply value contracts. When the caller
+    supplied a graph, those contracts come from admitting that graph. -/
+def Entry (s : Snapshot) (v : Option Vive.Surface.Frontend) :=
+  v = s.entryValues? ∨ s.texts.isEmpty ∧
+    ∀ g f, s.entryGraph? = some g → v = some f → FromGraph g f
+
+theorem Entry.kept (h : Entry s v) (present : has s.texts key) : v = s.entryValues? := by
+  rcases h with same | ⟨empty,_⟩
+  · exact same
+  simp [has,List.isEmpty_iff.mp empty] at present
+
 structure After (tab : Table) (prior : Snapshot) (key : String) (out : Snapshot) : Prop where
   valid : Recorded tab out
   extends_ : Extends prior out
   present : has out.texts key
+  entry : Entry prior out.entryValues?
 
 theorem After.added (valid : Recorded tab prior) (missing : ¬prior.seen.contains key) (value : Reading tab key text)
-    (parsed : Update (add prior key text) next) : After tab prior key next := by
-  refine ⟨(valid.new missing value).copy parsed.1,(Extends.add ..).trans parsed.2,?_⟩
+    (parsed : Update (add prior key text) next) (same : next.entryValues? = prior.entryValues?) :
+    After tab prior key next := by
+  refine ⟨(valid.new missing value).copy parsed.1,(Extends.add ..).trans parsed.2,?_,.inl same⟩
   rw [parsed.1.2]
   exact List.mem_cons_self
 
 theorem After.descend (parent : After tab prior name state) (same : Update state t)
-    (child : After tab t dep final_) : After tab prior name final_ := by
+    (child : After tab t dep final_) (entry : t.entryValues? = state.entryValues?) : After tab prior name final_ := by
   have kept := same.2.trans child.extends_
-  exact ⟨child.valid,parent.extends_.trans kept,kept.keep parent.present⟩
+  have values := child.entry.kept (same.2.keep parent.present)
+  exact ⟨child.valid,parent.extends_.trans kept,kept.keep parent.present,by rw [values,entry]; exact parent.entry⟩
 
 def Law (tab : Table) (key : String) (s : Snapshot) (action : IO Snapshot) :=
   ∀ initial out finish, Returned action initial out finish → Recorded tab s → After tab s key out
@@ -54,37 +71,59 @@ private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun
   split at run
   · rename_i already
     cases (given.mp run).1
-    exact ⟨valid,.refl _,(valid.index _).mp already⟩
+    exact ⟨valid,.refl _,(valid.index _).mp already,.inl rfl⟩
   rename_i missing
   obtain ⟨text,_,fetch,run⟩ := then_.mp run
   obtain ⟨⟨initial,imports,values⟩,_,parse,run⟩ := then_.mp run
-  obtain ⟨updated,preamble⟩ := parsed parse List.mem_cons_self
-  have base : After tab prior path.toString initial := .added valid missing ⟨_,_,_,fetch⟩ updated
+  obtain ⟨updated,unchanged,selection⟩ := parsed parse List.mem_cons_self
+  have base : After tab prior path.toString initial := .added valid missing ⟨_,_,_,fetch⟩ updated unchanged
   obtain ⟨out,_,steps,run⟩ := then_.mp run
   have deps : After tab initial path.toString out := by
     rw [←Array.forIn_toList] at steps
-    refine loop steps (After tab initial path.toString) ⟨base.valid,.refl _,base.present⟩ ?_
+    refine loop steps (After tab initial path.toString) ⟨base.valid,.refl _,base.present,.inl rfl⟩ ?_
     intro dep state a move b prev step
     obtain ⟨selector,_,_,step⟩ := then_.mp step
     obtain ⟨⟨parent,child⟩,_,sel,step⟩ := then_.mp step
     obtain ⟨next,_,call,done⟩ := then_.mp step
     cases (given.mp done).1
-    have same := resolved sel
-    exact prev.descend (same.edge _) (ih _ _ _ _ _ _ call (prev.valid.copy same.1))
+    obtain ⟨same,entry,_⟩ := resolved sel
+    exact prev.descend (same.edge _) (ih _ _ _ _ _ _ call (prev.valid.copy same.1)) entry
   have moved := base.extends_.trans deps.extends_
+  have kept : Entry prior out.entryValues? := .inl ((deps.entry.kept base.present).trans unchanged)
   cases values with
   | none =>
     cases (given.mp run).1
-    exact ⟨deps.valid,moved,deps.present⟩
+    exact ⟨deps.valid,moved,deps.present,kept⟩
   | some graph =>
-    obtain ⟨m,_,_,done⟩ := then_.mp run
-    cases (given.mp done).1
     obtain ⟨_,more⟩ := deps.extends_.added
     have mem : (path.toString,text) ∈ out.texts := by
       rw [more,updated.1.2]
       exact List.mem_append_right _ List.mem_cons_self
-    have final_ := Update.linked (s := out) ⟨text,mem,preamble rfl⟩ m
-    exact ⟨deps.valid.copy final_.1,moved.trans final_.2,deps.present⟩
+    obtain ⟨preamble,seed⟩ := selection graph rfl
+    have final_ : Update out z ∧ Entry prior z.entryValues? := by
+      simp only [proceed] at run
+      split at run
+      · obtain ⟨m,_,_,done⟩ := then_.mp run
+        cases (given.mp done).1
+        exact ⟨Update.linked ⟨text,mem,preamble⟩ m,kept⟩
+      · obtain ⟨⟨_,m,front⟩,loaded,done⟩ := Returned.before.mp run
+        cases (given.mp done).1
+        refine ⟨Update.framed ⟨text,mem,preamble⟩ m _,?_⟩
+        change Entry prior (if prior.texts.isEmpty then front else out.entryValues?)
+        split
+        · rename_i first
+          right
+          refine ⟨first,?_⟩
+          intro g f choice hit
+          change prior.entryGraph? = none ∨ prior.entryGraph? = some graph at seed
+          rw [choice] at seed
+          rcases seed with bad | eq
+          · cases bad
+          cases Option.some.inj eq
+          obtain ⟨provider,_,read⟩ := Result.bind_ok loaded
+          exact ⟨provider,_,_,by simpa [hit] using read⟩
+        · exact kept
+    exact ⟨deps.valid.copy final_.1.1,moved.trans final_.1.2,final_.1.1.2.symm ▸ deps.present,final_.2⟩
 
 theorem visit (run : Returned (Snapshot.visit path s tab choices site) u z v) (before : Recorded tab s) :
     After tab s path.toString z := visits tab choices path s site u z v run before

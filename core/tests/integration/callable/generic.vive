@@ -26,7 +26,7 @@ fn invoke_once<F,T>(take callback:F) -> result:T {
 }
 
 pub fn round_trip<T>(take input:T) -> result:T {
-    let forward:Once<T> = fn { return move input; };
+    forward:Once<T> := fn => move input;
     return invoke_once(move forward)?;
 }
 

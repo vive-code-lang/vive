@@ -26,7 +26,6 @@ theorem Matched.keyOp (m : Matched d g) :
     Ensures (Typing.HasOperands g) (resolveKeyOp p d words) := by
   opcodeCases resolveKeyOp
   case fallback => exact ensures_throw _
-  all_goals try simp +decide only [if_true,if_false]
   all_goals operandsOf m
   all_goals try simp_all only [beq_iff_eq]
   all_goals directOperands
@@ -37,7 +36,6 @@ theorem Matched.references (m : Matched d g) (origin : d.decl.layoutSite = g.cal
   opcodeCases resolveReferenceOp
   case fallback => exact m.keyOp
   case borrow_place | read_place | ref_local | ref_field | ref_u8 | ref_word =>
-    try simp +decide only [if_true,if_false]
     operandsOf m
       (FieldProjection.field => apply through (field lookup origin); rintro ⟨_,_⟩ _)
       (FieldProjection.resolve => apply through (Matched.route m lookup origin); rintro ⟨_,_⟩ h; specialize h (by assumption))

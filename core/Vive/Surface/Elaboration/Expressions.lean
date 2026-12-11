@@ -26,6 +26,10 @@ private def rootName : Expr → Option Token
   | .field e _ | .index e _ _ => rootName e
   | _ => none
 
+/-- The owner of a bound is a type only if no lexical value shadows it. -/
+def endpointType? (q : Problem) (root : Expr) (selector : Token) : Option Ty :=
+  q.env.endpoint? q.locals.contains q.binder? root selector
+
 def hostPath (e : Expr) : Solve (Option {p : Host.Path // Host.SmallerIndices e p}) := do
   let q ← get
   if q.env.hosts.isEmpty then return none
@@ -165,6 +169,10 @@ mutual
     match _shape : e with
     | .name t => note e.site (← lookup t).var
     | .field root member =>
+      -- An explicit numeric conversion reads the original typed operand.
+      if let some ty := endpointType? (← get) root member then
+        let v ← note root.site (← fresh (some ty))
+        return ← note e.site v
       let base ← place root
       let ty ← known root.site base "record projection requires an exact input contract; add an annotation"
       let members := env.fields ty
@@ -311,7 +319,15 @@ mutual
     | .binary t a b => binaryExpr t a b
     | .call t args =>
       Calls.generate t args expected (fun a _mem context => expression a context) (fun a _mem => place a)
-    | .field root member => projected e expected (← place (.field root member))
+    | .field root member =>
+      match endpointType? (← get) root member with
+      | some ty =>
+        discard <| note root.site (← fresh (some ty))
+        let v ← match expected with | some v => pure v | none => fresh
+        modify fun q => {q with defaults := q.defaults.push (q.path,e.site,v,ty)}
+        require (.numeric e.site v)
+        note e.site v
+      | none => projected e expected (← place (.field root member))
     | .index root s pos => projected e expected (← place (.index root s pos))
     | .matchValue keyword value arms => matchExpr keyword value arms expected
     | .window _ s .. => atSite s "S_VIEW" "windows are call-local view arguments"

@@ -164,12 +164,18 @@ can queue a newer success before the older one arrives. To keep both inputs
 at that join, the [predecessor pass](../Vive/Core/Check/Flow/Targets.lean)
 counts the success target twice whenever the refusal can continue.
 
-The priority of a retained input starts with the instruction’s position
-in reverse postorder.
-A loop header gets a priority just after the last instruction with a
-backedge to it. This lets pending arrivals at a join inside the loop
-merge before another pass around the loop. If two paths are invalid,
-the first diagnostic follows this visit order.
+The [priority pass](../Vive/ControlFlow/Priority.lean) visits instructions
+in reverse postorder. At position `i` it writes priority `i` for the
+instruction and `i + 1` for each successor. The writes never decrease
+a priority. A loop header therefore ranks just after its last backedge,
+letting pending arrivals at a join inside the loop merge before the next
+iteration. If two paths are invalid, the first diagnostic follows this order.
+
+The checker and optimizer share a [depth-first walk](../Vive/ControlFlow/Forest.lean).
+[`Forest.order_spec`](../Vive/ControlFlow/Forest/Traversal.lean) proves that
+the entry comes first, vertices occur once and every successor is present.
+Only clients that need to translate between instruction numbers and positions
+build the [inverse index](../Vive/ControlFlow/Layout.lean).
 
 [The merge](../Vive/Core/Check/Join.lean) stops immediately when both
 paths share one immutable frame. For distinct frames it starts merging
@@ -233,6 +239,9 @@ tracks the backing place separately. The [lender lookup](../Vive/Core/Check/Lend
 selects the first matching argument in declaration order. Loan checks
 read that argument's type and lifetime. Method comparisons use its
 position so the two procedures can name their arguments differently.
+[Linked frame comparisons](../Vive/Compiler/Correspondence/Link/Frame.lean)
+use the same lookup over the arguments followed by the locals, preserving
+the declared order of each loan’s roots.
 
 When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
 remembers the field types it has already checked for each permission.

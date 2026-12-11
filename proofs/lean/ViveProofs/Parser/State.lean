@@ -43,7 +43,7 @@ theorem advances_recordCall (name : Token) : Advances (Vive.Surface.Parser.recor
   · exact Advances.pure _
 
 theorem advances_operandLabel : Advances Vive.Surface.Parser.operandLabel := by
-  unfold Vive.Surface.Parser.operandLabel Vive.Surface.Parser.fieldLabel referenceFields
+  unfold Vive.Surface.Parser.operandLabel dottedFields Vive.Surface.Parser.fieldLabel
   cursor_motion
 
 theorem advances_located (head st) : Advances (Vive.Surface.Parser.locatedStatement head st) := by
@@ -96,7 +96,7 @@ theorem forward : Forward := by
     | ⟨expr, op, member, post, arg, atom, block, stmt, from_⟩ =>
       ⟨expr, op, member, post, atom, arg, block, stmt, from_⟩
   all_goals intros
-  all_goals try simp only [Vive.Surface.Parser.assignmentOp, Vive.Surface.Parser.windowPrefix?,
+  all_goals try simp only [Vive.Surface.Parser.replacement, Vive.Surface.Parser.assignmentOp, Vive.Surface.Parser.windowPrefix?,
     Vive.Surface.Parser.projectedArgument, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
   all_goals try parser_motion []
   all_goals intros; split <;> parser_motion []

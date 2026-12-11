@@ -5,7 +5,8 @@ import Vive.Compiler.Correspondence.Framed.PairCall.Check
     the remaining worker inputs at a paired grant. -/
 namespace Vive.Compiler.Correspondence.Framed.PairCall
 open Core Reference
-open EditCall (Roles operand)
+open EditCall (Roles)
+open CallOperands (operand)
 open SlicePair (Input)
 
 def prefix_ (r : Roles) (x : Input) := if r.child then

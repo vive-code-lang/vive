@@ -85,7 +85,7 @@ def checkTarget (names : Thunk (RecordIndex records)) (b : MethodBinding) (m des
   unless sameFrame m bindings dest do
     throw (frameMismatch m bindings dest)
 
-def checkInterface (b : MethodBinding) (m dest : Proc) (current : ProcedureBindings) : Result Unit := do
+def checkInterface (b : MethodBinding) (current : ProcedureBindings) : Result Unit := do
   let family := !b.params.isEmpty
   if b.openArity != 0 then throw "an interface implementation must fix its associated types"
   let constructor := receiverName? b.types
@@ -93,8 +93,6 @@ def checkInterface (b : MethodBinding) (m dest : Proc) (current : ProcedureBindi
   if provided.isSome || current.targets.any (fun x =>
       if family then receiverName? x.1 == constructor else x.1.head? == b.types.head?) then
     throw s!"duplicate implementation of '{b.method}' for '{b.types.head!.spelling}'"
-  unless m.requiredReadOnly.all dest.requiredReadOnly.contains do
-    throw s!"'{b.target}' requires stronger access than '{b.method}'"
 
 /-- A source binding installs one concrete tuple, open receiver or
     generic family in the selected procedure's row. -/
@@ -124,10 +122,16 @@ def singleBinding (b : MethodBinding) (dest : Proc) (receiver? : Option Ty)
     throw s!"duplicate binding for '{b.method}<{String.intercalate "," (b.types.map Ty.spelling)}>'"
   return .tuple b.types dest.name
 
+def checkAccess (b : MethodBinding) (m dest : Proc) : Result Unit :=
+  if (m.isMethod || m.interfaceMember.isSome) && !m.requiredReadOnly.all dest.requiredReadOnly.contains then
+    .error s!"'{b.target}' requires stronger access than '{b.method}'"
+  else .ok ()
+
 def selectBinding (b : MethodBinding) (m dest : Proc) (receiver? : Option Ty)
     (current : ProcedureBindings) : Result Binding := do
+  checkAccess b m dest
   if m.interfaceMember.isSome then
-    checkInterface b m dest current
+    checkInterface b current
     if !b.params.isEmpty then return ← familyBinding b dest
   singleBinding b dest receiver? current
 

@@ -47,7 +47,7 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : Typing.Che
     (units := products input graph q.decl.name) : Option Value := do
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone)
-  if let some r := objectExport? graph q units.external units.request then return r
+  if let some r := objectExport? graph q units then return r
   if let some r := aggregateExport? graph q units.lowering units.external then return r
   let width := d.args.countP (!·.live)
   if width != 1 && d.args.all (fun a => a.ty == .word) then

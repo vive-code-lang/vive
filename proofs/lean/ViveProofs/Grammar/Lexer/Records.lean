@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.Lexer.Place
 
-/-! Evidence for interpreting a shared scalar field as a value.
-    The local record name must occur in a type or constructor position
-    before the end of a value declaration. -/
+/-! Evidence for a value layout. A local declaration can refer to
+    the record, or one of its fields can name a local value type.
+    Type, expression and payload positions determine which names count. -/
 namespace ViveProofs.Grammar.Lexer
 open Vive.Surface (Token)
-open Vive.Surface.Frame (recordNames sumTags usesRecord recordHead hasValueTypes)
+open Vive.Surface.Frame (TypeSite DataNames dataNames sumTags knownTags? inferredBinding usesType recordHead hasValueTypes)
 
 def CandidateRecord (ts : Array Token) (i : Nat) :=
   spelling ts i = "record" ∧ RecordHead ts i (hasValueTypes ts) CoreType
@@ -18,8 +18,16 @@ private theorem record_test (ts : Array Token) (i : Nat) :
   by_cases record : spelling ts i = "record" <;>
     simp [recordHead,CandidateRecord,RecordHead,RecordMarkers,fields_iff _ _ reserved_iff,look,record]
 
-def RecordLabel (ts : Array Token) (name : String) (start := 0) :=
-  ∃ j, start ≤ j ∧ j+1 < ts.size ∧ CandidateRecord ts j ∧ spelling ts (j+1) = name
+def DeclaredValue (ts : Array Token) (i : Nat) :=
+  ¬CandidateRecord ts i ∧ ¬CoreType (spelling ts (i+1)) ∧
+    (spelling ts i ∈ ["record","domain"] ∨ (spelling ts i = "sum" ∧
+      Vive.Surface.validName (spelling ts (i+1)) ∧ spelling ts (i+2) = "{"))
+
+def Label (ts : Array Token) (kind : Nat → Prop) (start : Nat) (name : String) :=
+  ∃ j, start ≤ j ∧ j+1 < ts.size ∧ kind j ∧ spelling ts (j+1) = name
+
+def RecordLabel (ts : Array Token) := Label ts (CandidateRecord ts) 0
+def ValueLabel (ts : Array Token) := Label ts (DeclaredValue ts) 0
 
 private theorem suffix_step (size i : Nat) (hit : Nat → Prop) :
     (∃ j, i ≤ j ∧ j+1 < size ∧ hit j) ↔
@@ -34,29 +42,54 @@ private theorem suffix_step (size i : Nat) (hit : Nat → Prop) :
     · exact ⟨i,by omega,inside,hit⟩
     · exact ⟨j,by omega,live,hit⟩
 
-private theorem label_step (ts : Array Token) (name : String) (i : Nat) :
-    RecordLabel ts name i ↔ i+1 < ts.size ∧
-      ((CandidateRecord ts i ∧ spelling ts (i+1) = name) ∨ RecordLabel ts name (i+1)) :=
+private theorem label_step (ts : Array Token) (kind : Nat → Prop) (i : Nat) (name : String) :
+    Label ts kind i name ↔ i+1 < ts.size ∧
+      ((kind i ∧ spelling ts (i+1) = name) ∨ Label ts kind (i+1) name) :=
   suffix_step ts.size i _
 
-private theorem labels (ts : Array Token) (i : Nat) (seen : Std.HashSet String) (name : String) :
-    (recordNames ts (hasValueTypes ts) i seen).contains name ↔ seen.contains name ∨ RecordLabel ts name i := by
-  rw [recordNames,label_step]
+private theorem value_test (no : ¬CandidateRecord ts i) :
+    ((spelling ts i == "record" || spelling ts i == "domain" ||
+      (Vive.Surface.startsSum (spelling ts i) (spelling ts (i+1)) && ts[i+2]?.any (·.text == "{"))) &&
+      !Vive.Core.reservedTypeName (spelling ts (i+1))) ↔ DeclaredValue ts i := by
+  have brace : ts[i+2]?.any (·.text == "{") ↔ spelling ts (i+2) = "{" := by
+    unfold spelling
+    cases ts[i+2]? <;> simp
+  simp only [DeclaredValue,Vive.Surface.startsSum,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,
+    Bool.not_eq_true',←Bool.not_eq_true,reserved_iff,brace]
+  simp [no,and_comm,and_assoc,or_assoc]
+
+private theorem labels (ts : Array Token) (i : Nat) (seen : DataNames) (name : String) :
+    let out := dataNames ts (hasValueTypes ts) i seen
+    (out.records.contains name ↔ seen.records.contains name ∨ Label ts (CandidateRecord ts) i name) ∧
+    (out.values.contains name ↔ seen.values.contains name ∨ Label ts (DeclaredValue ts) i name) := by
+  rw [dataNames, label_step ts (CandidateRecord ts), label_step ts (DeclaredValue ts)]
   split
   · rename_i inside
-    rw [labels ts (i+1)]
     have first : i < ts.size := by omega
     rw [←spelling_at first,←spelling_at inside]
-    by_cases here : CandidateRecord ts i
-    · rw [if_pos ((record_test ts i).mpr here)]
-      simp [inside,here,Std.HashSet.contains_insert,or_assoc,or_left_comm]
-    · rw [if_neg (mt (record_test ts i).mp here)]
-      simp [inside,here]
+    dsimp only
+    by_cases record : CandidateRecord ts i
+    · have value : ¬DeclaredValue ts i := fun h => h.1 record
+      rw [if_pos ((record_test ts i).mpr record)]
+      simp only [(labels ts (i+1) _ name).1, (labels ts (i+1) _ name).2]
+      simp [inside,record,value,Std.HashSet.contains_insert,or_assoc,or_left_comm]
+    · rw [if_neg (mt (record_test ts i).mp record)]
+      by_cases value : DeclaredValue ts i
+      · rw [if_pos ((value_test record).mpr value)]
+        simp only [(labels ts (i+1) _ name).1, (labels ts (i+1) _ name).2]
+        simp [inside,record,value,Std.HashSet.contains_insert,or_assoc,or_left_comm]
+      · rw [if_neg (mt (value_test record).mp value)]
+        simpa [inside,record,value] using labels ts (i+1) seen name
   · simp [*]
 termination_by ts.size - i
 
-theorem recordNames_iff : (recordNames ts (hasValueTypes ts)).contains name ↔ RecordLabel ts name := by
-  simpa using labels ts 0 {} name
+theorem recordNames_iff (name : String) :
+    (dataNames ts (hasValueTypes ts)).records.contains name ↔ RecordLabel ts name := by
+  simpa [RecordLabel] using (labels ts 0 {} name).1
+
+theorem valueNames_iff (name : String) :
+    (dataNames ts (hasValueTypes ts)).values.contains name ↔ ValueLabel ts name := by
+  simpa [ValueLabel] using (labels ts 0 {} name).2
 
 def tagDepth (ts : Array Token) : Nat → Nat
   | 0 => 0
@@ -100,26 +133,46 @@ def OutcomeTag (ts : Array Token) (n : String) := n ∈ ["Ok","Err"] ∨ TagLabe
 theorem sumTags_iff : (sumTags ts).contains name ↔ OutcomeTag ts name := by
   simpa [OutcomeTag,tagDepth,Std.HashSet.contains_insert,eq_comm (b := name)] using tags ts 0 {"Ok","Err"} name
 
-def TypeOrConstructor (ts : Array Token) (payload : Bool) (i depth : Nat) : Prop :=
+def Imported (ts : Array Token) := ∃ j, ∃ h : j < ts.size, ts[j].text = "import"
+
+def PlainCall (ts : Array Token) (i : Nat) :=
+  (spelling ts (i-1) = ":=" ∧ spelling ts (i-3) ∈ ["{",";","}"]) ∨
+    (¬Imported ts ∧ ¬OutcomeTag ts (spelling ts i))
+
+private theorem knownTags_iff :
+    (knownTags? ts).any (fun labels => !labels.contains name) ↔
+      ¬Imported ts ∧ ¬OutcomeTag ts name := by
+  unfold knownTags?
+  have imports : ts.any (·.text == "import") ↔ Imported ts := by
+    simp only [Array.any_eq_true,beq_iff_eq,Imported]
+  split
+  · rename_i h
+    simp [imports.mp h]
+  · rename_i h
+    simp only [Option.any_some,Bool.not_eq_true',←Bool.not_eq_true,sumTags_iff,
+      mt imports.mpr h,not_false_eq_true,true_and]
+
+def TypeOrConstructor (ts : Array Token) (site : TypeSite) (i depth : Nat) : Prop :=
   let prev := spelling ts (i-1)
   let next := spelling ts (i+1)
-  (payload = true ∨ next ≠ "(" ∨ ¬OutcomeTag ts (spelling ts i)) ∧
-    prev ≠ "." ∧ next ≠ "." ∧ (if payload then depth > 1 else prev ∈ [":","->"] ∨ next = "(" ∨
-    (prev = "[" ∧ spelling ts (i-2) = "Result") ∨ (prev = "," ∧ next = "]"))
+  (next ≠ "(" ∨ site ≠ .function ∨ PlainCall ts i) ∧
+    prev ≠ "." ∧ next ≠ "." ∧ (if site = .payload then depth > 1 else
+      prev ∈ [":","->"] ∨ (site = .function ∧ next = "(") ∨
+      (prev = "[" ∧ spelling ts (i-2) = "Result") ∨ (prev = "," ∧ next = "]"))
 
 def nextDepth (word : String) (d : Nat) :=
   if word ∈ ["{","("] then d+1 else if word ∈ ["}",")"] then d-1 else d
 
-inductive RecordUse (ts : Array Token) (payload : Bool) : Nat → Nat → Prop
-  | here (live : i+1 < ts.size) (ref : TypeOrConstructor ts payload i depth)
-      (decl : RecordLabel ts (spelling ts i)) : RecordUse ts payload i depth
+inductive TypeUse (ts : Array Token) (label : String → Prop) (site : TypeSite) : Nat → Nat → Prop
+  | here (live : i+1 < ts.size) (ref : TypeOrConstructor ts site i depth)
+      (decl : label (spelling ts i)) : TypeUse ts label site i depth
   | later (live : i+1 < ts.size) (open_ : nextDepth (spelling ts i) depth = 0 → spelling ts i ∉ [";","}"])
-      (use : RecordUse ts payload (i+1) (nextDepth (spelling ts i) depth)) : RecordUse ts payload i depth
+      (use : TypeUse ts label site (i+1) (nextDepth (spelling ts i) depth)) : TypeUse ts label site i depth
 
-private theorem use_step : RecordUse ts payload i depth ↔ i+1 < ts.size ∧
-    ((TypeOrConstructor ts payload i depth ∧ RecordLabel ts (spelling ts i)) ∨
+private theorem use_step : TypeUse ts label site i depth ↔ i+1 < ts.size ∧
+    ((TypeOrConstructor ts site i depth ∧ label (spelling ts i)) ∨
       ((nextDepth (spelling ts i) depth = 0 → spelling ts i ∉ [";","}"]) ∧
-        RecordUse ts payload (i+1) (nextDepth (spelling ts i) depth))) := by
+        TypeUse ts label site (i+1) (nextDepth (spelling ts i) depth))) := by
   constructor
   · intro h
     cases h with
@@ -129,16 +182,20 @@ private theorem use_step : RecordUse ts payload i depth ↔ i+1 < ts.size ∧
     · exact .here a b c
     · exact .later a b c
 
-theorem usesRecord_iff (ts : Array Token) (payload : Bool) (i depth : Nat) :
-    usesRecord ts (recordNames ts (hasValueTypes ts)) (Thunk.mk fun _ => sumTags ts) payload i depth ↔ RecordUse ts payload i depth := by
-  rw [usesRecord,use_step]
+theorem usesType_iff (ts : Array Token) (names : Std.HashSet String) (match_ : ∀ n, names.contains n ↔ label n)
+    (site : TypeSite) (i depth : Nat) :
+    usesType ts names (Thunk.mk fun _ => knownTags? ts) site i depth ↔
+      TypeUse ts label site i depth := by
+  rw [usesType,use_step]
   split
   · rename_i inside
     have first : i < ts.size := by omega
     simp only [inside,true_and,←spelling_at first,←spelling_at inside,←spelling_bang,
       Bool.and_eq_true,Bool.or_eq_true,Bool.not_eq_true',←Bool.not_eq_true,bne_iff_ne,beq_iff_eq,
-      Thunk.get,sumTags_iff,recordNames_iff,usesRecord_iff ts payload (i+1)]
-    cases payload <;> simp [TypeOrConstructor,nextDepth,and_assoc,or_assoc] <;> simp only [and_comm,and_left_comm,and_assoc]
+      Thunk.get,knownTags_iff,match_,usesType_iff ts names match_ site (i+1)]
+    cases site <;>
+      simp [TypeOrConstructor,PlainCall,inferredBinding,←spelling_bang,nextDepth,and_assoc,or_assoc] <;>
+      simp only [and_comm,and_left_comm,and_assoc]
   · simp [*]
 termination_by ts.size - i
 

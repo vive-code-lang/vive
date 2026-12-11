@@ -26,6 +26,17 @@ def inferredViewResource (env : TypeEnv) (ty : Ty) : Bool := Id.run do
       | .result good bad => env.isScalar good && env.isScalar bad
       | _ => false)
 
+/-- A direct relay of an owning result needs its own return contract.
+    Check the declared producer before a caller tries to match its result.
+    A bare outcome tag can instead construct a copyable alternative. -/
+private def owningRelay (env : TypeEnv) (body : FunctionBody) : Bool := Id.run do
+  let .statements #[.ret _ (some (.call target _))] := body | return false
+  unless env.signatures[target.text]?.any (fun f => env.isLinear f.result) do return false
+  let tag := target.tagName
+  for (_, arms) in env.sums do
+    if arms.any (·.1 == tag) then return false
+  return tag != "Ok" && tag != "Err"
+
 /-- Check visibility before a private owning product can be treated as an
     external ABI. Source calls establish transfers from the resolved modes. -/
 def admit (env : TypeEnv) (units : Array (String × ParsedModule)) (publicNames : Std.HashSet String := {}) : Except String Unit := do
@@ -36,6 +47,9 @@ def admit (env : TypeEnv) (units : Array (String × ParsedModule)) (publicNames 
     for d in m.declarations do
       match d.value with
       | .function f =>
+        if f.result.isNone && !env.signatures.contains d.name.text && owningRelay env f.body then
+          let site := (f.bodySpan.map (·.1) |>.getD d.name).toSite
+          failAt path site "S_UNSUPPORTED" "an explicit return contract is required"
         let types := (f.params.filterMap (·.type) ++ f.result.toArray).map env.resolve
         let isPublic := d.isPublic || publicNames.contains d.name.text
         if !(f.body matches .statements _) && types.any (fun t => env.hasRecord t && env.ownerCount t > 0) then

@@ -2,6 +2,7 @@
 import Vive.Analysis.Indexed
 import Vive.Core.Check.Live
 import Vive.Core.Check.LoanNames
+import Vive.Core.IR.ExitMasks
 import Vive.Core.Loans.Homes
 import Vive.Core.Requirements.Structural
 
@@ -27,11 +28,11 @@ theorem Check.requireState_iff : requireState d s i want = .ok () ↔ s[i]!.pres
     return .loan loan
   return .live
 
-def Check.checkReturnOrigin (d : Proc) (s : Live) (ok : Bool) (i : Nat) (arg : Slot)
+@[inline] def Check.checkReturnOrigin (d : Proc) (s : Live) (i : Nat) (arg : Slot) (want : Bool)
     (records : List Record) (names : LoanNames d := {}) : Result Unit := do
   if let some named := arg.origins then
     let expected ← names.resolve named
-    if d.liveOnExit ok arg && s[i]! != .loan expected then
+    if want && s[i]! != .loan expected then
       let homes := WindowHomes.ofSlots (slotAt d) records
       if arg.ty.isWindow && homes.accepts arg.ty.isWindow s expected.roots i then
         for j in s[i]!.parents do
@@ -54,9 +55,9 @@ structure Check.ReturnPlan where
 /-- The expected state of each formal is the same at every use of
     an exit. Only prepare an exit when the checker reaches it. -/
 def Check.returnPlan (d : Proc) : ReturnPlan :=
+  -- Each formal can be queried on both ordinary exits.
   let states := fun ok => Thunk.mk fun _ =>
-    let names := d.exitNames ok
-    d.args.map fun a => (a,names.contains a.name)
+    d.withExitMask ok (2 * d.args.length) fun kept => d.args.map fun a => (a,kept a.name)
   ⟨returnLocals d,states true,states false⟩
 
 def Check.ReturnPlan.formals (plan : ReturnPlan) (ok : Bool) :=
@@ -64,7 +65,6 @@ def Check.ReturnPlan.formals (plan : ReturnPlan) (ok : Bool) :=
 
 theorem Check.returnPlan_formals (d : Proc) (ok : Bool) :
     (returnPlan d).formals ok = d.args.map fun a => (a,d.liveOnExit ok a) := by
-  simp only [returnPlan,ReturnPlan.formals,Proc.exitNames_contains]
   cases ok <;> rfl
 
 def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) (records : List Record := [])
@@ -72,7 +72,7 @@ def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) (records : List Record :
   let mut i := 0
   for (arg,want) in plan.val.formals ok do
     requireState d s i want
-    checkReturnOrigin d s ok i arg records names
+    checkReturnOrigin d s i arg want records names
     i := i + 1
   for j in plan.val.locals do requireState d s (i+j) false
 

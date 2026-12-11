@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.SystemViewCheck
 import Vive.Core.Check.Positions
+import Vive.Core.IR.ExitMasks
 import Vive.Core.Check.Operands
 import Vive.Core.ValueInputs
 import Vive.Core.Check.ChildLoans
@@ -293,24 +294,23 @@ def transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live)
     let callee ← findProc p name
     let bindings := args.zip callee.args
     let roots : CallRoots callee args := {}
-    let success := callee.exitNames true
-    let refusal := callee.exitNames false
-    let mut yes := s
-    let mut no := s
-    for (actual, formal) in bindings do
-      requireState d s actual formal.live
-      mutableLoans scope pc s bindings actual formal
-      if let some named := formal.origins then
-        let held ← callLoan scope s available callee args actual formal named roots
-        yes := if success.contains formal.name then yes.set! actual held else mark yes actual false
-        no := if refusal.contains formal.name then no.set! actual held else mark no actual false
-      else if !formal.ty.isBorrowed then
-        if callee.args.head?.any (·.name == formal.name) then
-          availableIn actual (ChildLoans.callWindows? d callee args)
-        else available actual
-        yes := mark yes actual (success.contains formal.name)
-        no := mark no actual (refusal.contains formal.name)
-    return (yes, no)
+    callee.withExitMasks (2 * callee.args.length) fun success refusal => do
+      let mut yes := s
+      let mut no := s
+      for (actual, formal) in bindings do
+        requireState d s actual formal.live
+        mutableLoans scope pc s bindings actual formal
+        if let some named := formal.origins then
+          let held ← callLoan scope s available callee args actual formal named roots
+          yes := if success formal.name then yes.set! actual held else mark yes actual false
+          no := if refusal formal.name then no.set! actual held else mark no actual false
+        else if !formal.ty.isBorrowed then
+          if callee.args.head?.any (·.name == formal.name) then
+            availableIn actual (ChildLoans.callWindows? d callee args)
+          else available actual
+          yes := mark yes actual (success formal.name)
+          no := mark no actual (refusal formal.name)
+      return (yes, no)
 
 def effect (p : Program) (d : Proc) (s : Live) (op : Op) :=
   transfer {program := p, decl := d, slot := slotAt d} 0 (SlotState.hasLoan s) s op

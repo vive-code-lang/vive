@@ -19,7 +19,7 @@ theorem coordinate (start : Boundary rows) (copy : text.toList = rows ++ prefix_
   rw [List.append_assoc] at copy
   have suf : Suffix text (width rows) (prefix_ ++ rest) := ⟨rows,String.ext copy,rfl⟩
   have head := lineStart start copy
-  simp only [Document.pos,(doc ..).2,Nat.add_sub_cancel,atLine head]
+  simp only [pos_eq,(doc ..).2,Nat.add_sub_cancel,atLine head]
   exact congrArg (Lean.Lsp.Position.mk _) (offset prefix_ suf)
 
 namespace Spelling

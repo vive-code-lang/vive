@@ -22,7 +22,7 @@ inductive Supplies (b : MethodBinding) (dest : Proc) : Binding → Prop where
       (shape : b.types = .named n (b.params.map Ty.var) :: ts) :
       Supplies b dest (.family n ⟨b.params,ts,dest.name⟩)
 
-def ReadOnly (m dest : Proc) := m.interfaceMember.isSome → m.requiredReadOnly ⊆ dest.requiredReadOnly
+def ReadOnly (m dest : Proc) := (m.isMethod || m.interfaceMember.isSome) → m.requiredReadOnly ⊆ dest.requiredReadOnly
 
 private theorem single (simple : b.params = []) (args : OpenArguments b m receiver)
     (hit : singleBinding b dest receiver current = .ok result) : Supplies b dest result := by
@@ -51,29 +51,18 @@ private theorem family (generic : b.params ≠ []) (zero : b.openArity = 0)
   cases hit
   exact .family generic zero (by rw [shape,eq_of_beq labels])
 
-private theorem skipped {cond : Prop} [Decidable cond] {rest : Result α} {msg : String}
-    (ok : (if cond then .error msg else rest) = .ok result) : rest = .ok result := by
-  split at ok
-  · cases ok
-  · exact ok
-
-private theorem checked (hit : checkInterface b m dest current = .ok ()) :
-    m.requiredReadOnly ⊆ dest.requiredReadOnly := by
-  have ok := skipped (skipped hit)
-  simp only [pure_bind] at ok
-  split at ok
-  case isFalse => cases ok
-  rename_i access
-  intro k use_
-  simpa using List.all_eq_true.mp access k use_
-
 theorem installed (hit : selectBinding b m dest receiver current = .ok result)
     (args : OpenArguments b m receiver) (allows : b.params ≠ [] → m.interfaceMember ≠ none ∧ b.openArity = 0) :
     ReadOnly m dest ∧ Supplies b dest result := by
   unfold selectBinding at hit
+  obtain ⟨_,allowed,hit⟩ := Result.bind_ok hit
+  refine ⟨?_,?_⟩
+  · intro method k used
+    have access : m.requiredReadOnly.all dest.requiredReadOnly.contains := by
+      cases eq : m.requiredReadOnly.all dest.requiredReadOnly.contains <;> simp_all [checkAccess]
+    simpa using List.all_eq_true.mp access k used
   split at hit
-  · obtain ⟨_,ok,rest⟩ := Result.bind_ok hit
-    refine ⟨fun _ => checked ok,?_⟩
+  · obtain ⟨_,_,rest⟩ := Result.bind_ok hit
     by_cases simple : b.params = []
     · simp only [simple,List.isEmpty_nil,Bool.not_true,Bool.false_eq_true,if_false,pure_bind] at rest
       exact single simple args rest
@@ -85,6 +74,6 @@ theorem installed (hit : selectBinding b m dest receiver current = .ok result)
       by_cases h : b.params = []
       · exact h
       exact (public_ (Option.isSome_iff_ne_none.mpr (allows h).1)).elim
-    exact ⟨fun h => (public_ h).elim,single simple args hit⟩
+    exact single simple args hit
 
 end ViveProofs.Packages.Resolution

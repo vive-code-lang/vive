@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.ControlFlow
+import Vive.ControlFlow.Priority
 import Vive.Core.Loans.Rebase
 import Vive.Core.Check.Flow.Masks
 import Vive.Core.Check.Flow.Targets
@@ -64,7 +64,7 @@ structure Config where
   possible : Nat → Op → Bool
   order : Thunk (Array Nat) := Thunk.mk fun _ =>
     let edges := code.map Instr.successors
-    (ControlFlow.reversePostorder? edges).elim #[] (·.afterPredecessors)
+    (ControlFlow.priorities? edges).getD #[]
   returnPlan : {plan : ReturnPlan // plan = Check.returnPlan scope.decl} := ⟨_,rfl⟩
   lenders : {names : Std.HashSet String //
     names = WindowOrigins.lenders (fun i => (scope.slot i).origins) returnedWindows} := ⟨_,rfl⟩

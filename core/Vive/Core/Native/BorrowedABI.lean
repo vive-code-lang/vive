@@ -18,6 +18,7 @@ private def tuple (items : List String) : String := match items with
 
 private def rustType : Ty → String
   | .integer d => d.rep.spelling
+  | .fp p => p.hostRep.spelling
   | .octet => "u8"
   | .boolean => "bool"
   | .host h => Rust.ty h

@@ -23,7 +23,7 @@ def collectBody (p : Pipeline) (layouts : Std.HashMap String ProcedureLayout)
 
 def nominalUnits (p : Pipeline) : Declarations := Id.run do
   let types := p.checked.types
-  let nominals := Ownership.declarations types
+  let nominals := Ownership.declarations p.checked
   if nominals.isEmpty then return {}
   -- A private product or variant must live with its constructors. The
   -- first file of a package need not be the file introducing that type.

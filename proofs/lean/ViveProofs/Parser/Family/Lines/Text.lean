@@ -1,15 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Comments.Rows
 import ViveProofs.Text.Join
+import ViveProofs.Text.Trim
 import ViveProofs.Wire.Decimal
 import ViveProofs.Grammar.Identifier
-import Vive.Surface.Frame.Family.Render
+import Vive.Surface.Frame.Origins
 
 /-! A single physical source row excludes LF. Substitutions,
     marked assembly and generated lookup columns must preserve
     this property for row-indexed origins to follow the joined text. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
+open Vive.Surface.Frame (ExpandedRow)
 namespace Lines
 
 def Single (s : String) := '\n' ∉ s.toList
@@ -23,6 +23,18 @@ instance (s : String) : Decidable (Single s) := inferInstanceAs (Decidable ('\n'
 theorem Single.append (a : Single x) (b : Single y) : Single (x ++ y) := by
   change '\n' ∉ x.toList ++ y.toList
   exact fun h => (List.mem_append.mp h).elim a b
+
+theorem Single.drop (ok : Single s) (n : Nat) : Single (s.drop n) := by
+  change '\n' ∉ (s.drop n).data
+  rw [Text.drop_eq]
+  exact fun m => ok (List.mem_of_mem_drop m)
+
+theorem Single.takeWhile (ok : Single s) (p) : Single (s.takeWhile p) := by
+  rw [Text.takeWhile]
+  intro m
+  apply ok
+  rw [←List.takeWhile_append_dropWhile (l:=s.toList) (p:=p)]
+  exact List.mem_append_left _ m
 
 theorem Written.join (h : Written xs) (clean : Single sep) : Single (String.intercalate sep xs) := by
   induction xs with
@@ -52,10 +64,6 @@ theorem OutputRows.written (h : OutputRows xs) : Written (xs.map ExpandedRow.tex
   intro _ mem
   obtain ⟨r,at_,rfl⟩ := List.mem_map.mp mem
   exact h r at_
-
-theorem resolved (h : CoreSyntax.Comments.Input src lines) : Written lines.toList := by
-  obtain ⟨_,_,_,_,fields⟩ := h
-  exact fields.clean
 
 theorem number (n : Nat) : Single (toString n) := by
   intro c; have digit := (Wire.Numeral.rendered n).digits _ c

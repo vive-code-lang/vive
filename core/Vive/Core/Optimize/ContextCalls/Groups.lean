@@ -102,13 +102,15 @@ def uniform? (rows : List (Site × Arguments)) : Option (Group × Bool) := do
 /-- Sites run from the latest call to the earliest. The first encounter
     with a tuple fixes its priority when two residuals have equal gains. -/
 def groups (rows : List (Site × Arguments)) : List Group := Id.run do
-  let mut groups : Std.HashMap Arguments Group := {}
-  let mut order := #[]
+  let mut index : Std.HashMap Arguments Nat := {}
+  let mut result : Array Group := #[]
   for (site,args) in rows do
-    let old := groups[args]?
-    if old.isNone then order := order.push args
-    groups := groups.insert args ⟨args,site :: (old.map (·.sites)).getD [],(old.map (·.count)).getD 0 + 1⟩
-  return order.toList.filterMap groups.get?
+    let (prior,next) := index.getThenInsertIfNew? args result.size
+    index := next
+    if let some i := prior then
+      result := result.modify i fun g => {g with sites := site :: g.sites, count := g.count + 1}
+    else result := result.push ⟨args,[site],1⟩
+  return result.toList
 
 /-- If there are too many tuples to trial, keep the shared inputs and the
     ones that can immediately resolve a branch in the worker. Calls

@@ -293,6 +293,8 @@ codes Tags
 namespace alpha
 end
 fn plain(x:word) -> y:word = value(x)?
+private fn word_read(x:word) -> y:word = x
+fn observe(x:word) -> y:word = x.read()?
 """
     (project / "names.vive").write_text(names)
     col = names.splitlines()[3].index("value(")
@@ -310,6 +312,7 @@ fn plain(x:word) -> y:word = value(x)?
         ask(10, "references", "names", 2, 9, context={"includeDeclaration": False}),
         ask(11, "definition", "names", 3, col + len("value(")),
         ask(12, "definition", "names", 18, names.splitlines()[18].index("value(")),
+        ask(14, "definition", "names", 20, names.splitlines()[20].index("read(")),
         message("shutdown", id=13), message("exit"),
     ]
     for values in both_modes(stream):
@@ -328,6 +331,7 @@ fn plain(x:word) -> y:word = value(x)?
         assert [r["range"]["start"] for r in values[10]] == [at(2, names.splitlines()[2].rindex("value"))]
         assert values[11]["range"]["start"] == at(3, names.splitlines()[3].index("value:"))
         assert values[12]["range"]["start"] == at(0, 3), values[12]
+        assert values[14]["range"]["start"] == at(19, len("private fn ")), values[14]
 
     # A retained shared reference can pass through a range. A loan of
     # a copy must stay distinct from borrowing the original field.

@@ -65,7 +65,7 @@ scoped macro "resolve" extra:term,* : tactic =>
     $[$extra:term],*)
 
 theorem After.referenceFields (term : EndMarker base.tokens) (n : String) : After base (Vive.Surface.referenceFields n) := by
-  unfold Vive.Surface.referenceFields
+  unfold Vive.Surface.referenceFields Vive.Surface.dottedFields
   resolve After.repeatedEnd
 
 theorem After.reference (term : Terminal base.tokens) : After base Vive.Surface.reference := by

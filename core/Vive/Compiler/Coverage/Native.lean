@@ -284,7 +284,7 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
       let pair := comparisons graph l.graph (Optimization.choices l) root checks links
       [("optimizedGraph",pair.1),("selectedExecution",pair.2),
         ("nativeTransfers",transfers l root),("nativeBounds",bounds l root report),
-        ("renderedWorker",cursor.worker.getD (renderedWorker graph l root))] ++
+        ("renderedWorker",cursor.worker.getD (renderedWorker graph l root product))] ++
         (ownerDefaults l).toList.map ("nativeOwnerDefaults", ·) ++
         (cursorInstructions l).toList.map ("nativeCompaction", ·) ++
         cursor.finish.toList.map ("renderedCompaction", ·) ++

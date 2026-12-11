@@ -9,7 +9,7 @@ import Vive.Core.Optimize.EffectPlan
 import Vive.Core.Optimize.EarlySuccess
 import Vive.Core.Optimize.ExactAccess
 import Vive.Core.Optimize.LoanSplit
-import Vive.ControlFlow
+import Vive.ControlFlow.Forest
 
 namespace Vive.Core
 

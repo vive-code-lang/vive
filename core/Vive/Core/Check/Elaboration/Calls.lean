@@ -92,18 +92,18 @@ private def elementForm? (src dst : Ty) (w : Option CallWindow) (records : List 
 
 /-- Bind literals and field places before reading any ordinal. This lets
     inference process all operands in one shared frame. -/
-@[inline] def bindNames (records : List Record) (d : Proc) (visible : OperandScope) (callee : Proc) (line : Line)
+@[inline] def bindNames (records : List Record) (frames : Frames visible d) (callee : Proc) (line : Line)
     (b : Builder) (tokens : List String) : Result (Builder × Array (Option String)) := do
   let values := Std.HashSet.ofList callee.valueInputs
   let mut bound : Builder × Array (Option String) := (b,#[])
   for (token,formal) in tokens.zip callee.args do
-    if token == "_" && !visible.contains "_" then
+    if token == "_" && !frames.scope.contains "_" then
       bound := (bound.1,bound.2.push none)
     else
       let (base,window) := splitActual token
       let (state,root) ← bound.1.literal d line base
       let (places,place) ← PlaceOperands.actual records d line state.toBuilder root (some formal)
-        (values.contains formal.name)
+        (values.contains formal.name) frames.declared
       bound := ({state with toBuilder := places},bound.2.push (some (place ++ window)))
   return bound
 
@@ -200,12 +200,12 @@ def materializeArgs (records : List Record) (callee : Proc) (name : String) (typ
       | none => args.drops
 
 /-- Name and window lookup uses only the indexed slots. -/
-@[inline] def Frames.actual (f : Frames visible) (b : Builder) :=
+@[inline] def Frames.actual (f : Frames visible d) (b : Builder) :=
   let scope := if b.slots.size == b.originalArity then f.scope
                else OperandScope.fromNames visible b.slots b.positions
   scope.callActual
 
-@[inline] def Frames.operands (frames : Frames visible) (b : Builder) (boundNames : Array (Option String)) :
+@[inline] def Frames.operands (frames : Frames visible d) (b : Builder) (boundNames : Array (Option String)) :
     Result (List Operand) :=
   let actual := frames.actual b
   boundNames.toList.zipIdx.mapM fun (word,pos) => do
@@ -213,14 +213,21 @@ def materializeArgs (records : List Record) (callee : Proc) (name : String) (typ
     let (i,w) ← actual n pos
     return .place n i w
 
+/-- A mixed module can supply an inferred procedure after parsing the
+    caller. Suggest a local case only after final procedure resolution. -/
+private def calleeIssue (p : Program) (scope : ProcedureScope) (d : Proc) (name reason : String) :=
+  if !scope.names.contains name && p.records.any (fun r => r.origin == d.origin && r.cases.any (·.1 == name)) then
+    s!"{reason}. To construct this case, annotate the destination with its variant type"
+  else reason
+
 def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
     (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
-    (matchResults : Std.HashSet String) (frames : Frames visible := .ofProc visible) : Result Builder := do
+    (matchResults : Std.HashSet String) (frames : Frames visible d := .ofProc visible d) : Result Builder := do
   let ⟨spec,source,edge⟩ := invocation
   let (name,spelled) ← readTarget d.params line spec
-  let callee ← scope.resolveCall d.layoutSite name
+  let callee ← (scope.resolveCall d.layoutSite name).mapError (calleeIssue p scope d name)
   let tokens ← source.bind name (ValueInputs.bindings d) callee.args.length
-  let (b,boundNames) ← bindNames p.records d frames.scope callee line b tokens
+  let (b,boundNames) ← bindNames p.records frames callee line b tokens
   let operands ← frames.operands b boundNames
   let types ← callTypes callee (frames.read b) spelled (operands.map Operand.actual?) methods
   let args ← materializeArgs p.records callee name types line pc edge b operands

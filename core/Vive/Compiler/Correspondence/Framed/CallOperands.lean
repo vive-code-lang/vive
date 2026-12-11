@@ -1,19 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.EditCall.Roles
+import Vive.Compiler.Correspondence.Homes
 import Vive.Compiler.Correspondence.Framed.EditCall.Literals
 import Vive.Core.Reference.FrameOccupancy.Facts
 
 /-! A named actual occupies its own slot, which will receive the
     corresponding reply. A literal occupies a register carrying
     its exact value at the dispatch. -/
-namespace Vive.Compiler.Correspondence.Framed.EditCall
+namespace Vive.Compiler.Correspondence.Framed.CallOperands
 open Core Reference
 
 def operand (s : Slots) : Arg → Option Reference.Value
   | .lit n => some (.word n)
   | .reg i => s[i]!
-
-def Roles.values (r : Roles) (s : Slots) := (r.arguments.map (operand s)).toArray
 
 def agrees (literal_ : Nat → UInt64 → Bool) (i : Nat) : Arg → Bool
   | .lit n => literal_ i n
@@ -31,7 +29,7 @@ private theorem literal (h : readArg s (.reg i) = .ok n) : s[i]! = some (.word n
   exact FrameOccupancy.Composition.source_slot live
 
 def available (g : Checked) (q : CheckedProc) (pc i : Nat) (n : UInt64) :=
-  Frame.Homes.sameWord (Frame.Homes.known q pc) (.reg i) (.lit n) || Literals.hoisted g q pc i n
+  Frame.Homes.sameWord (Frame.Homes.known q pc) (.reg i) (.lit n) || EditCall.Literals.hoisted g q pc i n
 
 def Holds (literal_ : Nat → UInt64 → Bool) (s : Slots) := ∀ i n, literal_ i n → s[i]! = some (.word n)
 
@@ -40,9 +38,9 @@ theorem available_holds (width : start.size = q.decl.slots.length) (visit : Fram
   intro i n ok
   cases Bool.or_eq_true_iff.mp ok with
   | inl h => exact literal (Frame.Homes.same_read h (Frame.Homes.knowledge width visit.visit))
-  | inr h => exact Literals.hoisted_value h width visit
+  | inr h => exact EditCall.Literals.hoisted_value h width visit
 
-private theorem same (h : agrees facts i a) (known : Holds facts s) : s[i]! = operand s a := by
+theorem agrees_value (h : agrees facts i a) (known : Holds facts s) : s[i]! = operand s a := by
   cases a with
   | reg j => have e : i = j := eq_of_beq h; cases e; rfl
   | lit n => exact known _ _ h
@@ -56,7 +54,7 @@ theorem values (ok : supplied facts actual want = true) (known : Holds facts s) 
     | nil => contradiction
     | cons a xs =>
       obtain ⟨head,tail_⟩ := Bool.and_eq_true_iff.mp ok
-      rw [List.map_cons,List.map_cons,same head known,ih tail_]
+      rw [List.map_cons,List.map_cons,agrees_value head known,ih tail_]
 
 theorem position {j i : Nat} (ok : supplied facts actual want = true) (held : want[j]? = some (.reg i)) : actual[j]? = some i := by
   induction actual generalizing want j with
@@ -70,4 +68,4 @@ theorem position {j i : Nat} (ok : supplied facts actual want = true) (held : wa
       | zero => cases held; exact congrArg some (eq_of_beq head)
       | succ j => exact ih tail_ held
 
-end Vive.Compiler.Correspondence.Framed.EditCall
+end Vive.Compiler.Correspondence.Framed.CallOperands

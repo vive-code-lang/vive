@@ -118,7 +118,7 @@ theorem fieldLoop_iff (add : α → Token → α) : Reads (loop (fieldStep add) 
 theorem referenceFields_iff : Reads (referenceFields name) s value t ↔ ∃ xs, Fields s xs t ∧ spelling name xs = value := by
   let add := fun (s : String) (t : Token) => s ++ "." ++ t.text
   have eq : referenceFields name = loop (fieldStep add) name := by
-    unfold referenceFields fieldStep
+    unfold referenceFields dottedFields fieldStep
     simp only [pure_bind,bind_pure]
     rfl
   rw [eq,fieldLoop_iff]

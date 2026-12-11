@@ -69,22 +69,28 @@ def copyWithin (live : Array α) (first stop dest : Nat) : Option (Array α) :=
     some (splice live dest (dest + (stop - first)) (live.extract first stop))
   else none
 
-/-- The source must be occupied. Only new target positions need vacancies. -/
+/-- The source is occupied. Any part of the target outside it is vacant. -/
 def admitsMove (cells : Array (Option α)) (first stop dest : Nat) : Bool :=
   let count := stop - first
   if first ≤ stop ∧ stop ≤ cells.size ∧ dest ≤ cells.size ∧ count ≤ cells.size - dest then
-    (List.range count).all fun i =>
-      cells[first + i]!.isSome &&
-        (decide (first ≤ dest + i ∧ dest + i < stop) || cells[dest + i]!.isNone)
+    cells.all Option.isSome first stop &&
+      if dest < first then cells.all Option.isNone dest (min first (dest + count))
+      else cells.all Option.isNone (max dest stop) (dest + count)
   else false
+
+/-- Exchange from the far end when the target starts above the source. -/
+def Move.walk (back : Bool) (first dest count : Nat) (cells : Array α) : Array α :=
+  match count with
+  | 0 => cells
+  | n+1 =>
+    if back then Move.walk back first dest n (cells.swapIfInBounds (first+n) (dest+n))
+    else Move.walk back (first+1) (dest+1) n (cells.swapIfInBounds first dest)
 
 /-- Move an occupied run into its new position in the same sparse backing.
     Overlap reuses the original values; only newly covered slots must be vacant. -/
 def moveWithin (cells : Array (Option α)) (first stop dest : Nat) : Option (Array (Option α)) :=
   if admitsMove cells first stop dest then
-    let positions := List.range (stop - first)
-    let order := if first < dest then positions.reverse else positions
-    some (order.foldl (fun live i => live.swapIfInBounds (first + i) (dest + i)) cells)
+    some (Move.walk (first < dest) first dest (stop - first) cells)
   else none
 
 /-- Copy the original scalar range when the complete tail fits. -/
