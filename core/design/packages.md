@@ -3928,6 +3928,11 @@ shows that every source field pair uses the object form.
 | Target-specific objects | Link an opaque worker for the matching target configuration. Its native call retains the write-back, status and cleanup protocol. |
 | Optional summaries | Reuse facts about memory and effect-free exits. `--no-summaries` omits these facts. With no applicable summary the caller keeps its own checks. |
 
+If `pack` cannot include an explicitly named body, it fails without
+replacing the archive. Use `./vive package signature ROOT` to list
+public names. A dependency archive must already include any body you
+want to republish.
+
 A host entry can use a summary to skip a call that would do nothing.
 For example, a disposer might return immediately when its handle is zero.
 The [compiler](../Vive/Core/Optimize/EarlySuccess.lean) looks for an entry

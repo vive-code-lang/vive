@@ -356,6 +356,8 @@ class PackageSignatures(unittest.TestCase):
                 'pub id(x:other.N)->other.N {return x;} pub pick = other.id();')
             self.invoke(folder, 'pack', owner, '-o', folder / 'owner.vpkg',
                         '--body', 'source.id', '--body', 'relay.pick')
+            # Both modules export id. An incomplete request must leave the first archive usable.
+            self.invoke(folder, 'pack', owner, '-o', folder / 'owner.vpkg', '--body', 'id', expected=1)
             for member, local, original, dep in (
                 ('id', 'source', 'owner.source', 'path="../owner"'),
                 ('pick', 'owner.source', 'source', 'artifact="../owner.vpkg"'),
