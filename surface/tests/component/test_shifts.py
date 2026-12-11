@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from surface.tools.native_frontend import request
 from surface.tests.native import Diagnostic, Provider, check, declarations, export, load
 from surface.tests.component.test_helper_windows import checked as checked_bytes
 
@@ -43,6 +44,37 @@ class Shifts(unittest.TestCase):
                     self.assertTrue(all(1<=r['core_line']<=len(core.splitlines()) for r in mapping))
                     if entry in ['left','small_left']:self.assertIn('shl ',core);self.assertIn('shr ',core)
                     if entry in ['right','positive_right']:self.assertIn('shr ',core)
+
+    def test_masked_shifts_agree_on_folded_and_runtime_values(self):
+        program = check("""module masked;
+            pub domain Word = 0..18446744073709551615;
+            pub domain Count = 0..127;
+            shift(x,k)->Word { return x <<% k; }
+            pub left(x:Word,k:Count)->Word { return shift(x,k); }
+            pub right(x:Word,k:Count)->Word { return x >>% k; }
+            pub folded()->Word { return 9223372036854775812 <<% 66; }
+        """)
+        for entry, inputs, expected in [
+            ('left', ['9223372036854775812', 66], 16),
+            ('folded', [], 16),
+            ('right', [16, 66], 4),
+        ]:
+            with self.subTest(entry=entry):
+                result = request('run', **program.fields, entry=entry, inputs=inputs)
+                self.assertEqual(result['observation'], {'status': 'ok', 'value': expected})
+        with self.assertRaises(Diagnostic) as caught:
+            check('module narrow; pub domain N=0..255; pub f(x:N)->N { return x <<% 1; }')
+        self.assertEqual(caught.exception.code, 'S_TYPE')
+
+    def test_mask_keeps_the_count_domain_check_before_shifting(self):
+        program = check("""module mask_range;
+            pub domain W = 0..18446744073709551615;
+            pub domain K = 1..127;
+            pub shifted(x:W,b:K)->W { return x >> (b & 63); }
+        """)
+        for count, expected in [(64, {'status': 'trap'}), (65, {'status': 'ok', 'value': 4})]:
+            result = request('run', **program.fields, entry='shifted', inputs=[8, count])
+            self.assertEqual(result['observation'], expected)
 
     def test_frozen_count_inference_constant_and_nominal_refusals(self):
         for row in self.cases['refused']:

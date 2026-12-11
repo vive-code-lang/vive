@@ -57,7 +57,7 @@ record WireStep<Tag,Element,Tail>
 record WireChoice<L,R>
 mobile resource WireSender<P> id:word
 mobile resource WireReceiver<P> id:word
-mobile resource WireOffered<L,R> id:word right:word
+mobile resource WireOffered<L,R> id right:word
 
 namespace
 

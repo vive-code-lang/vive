@@ -54,6 +54,13 @@ def primitiveKeeps (i : Nat) (op : Op) : Bool :=
   | some changed => !changed.contains i
   | none => SlotUse.disjoint i op
 
+/-- Batch the per-slot rule. Without a write summary, discard every
+    explicit operand, or the whole frame if its effects are implicit. -/
+@[inline] def clobbers (ok : Bool) (op : Op) : Option (List Nat) :=
+  match written ok op with
+  | some changed => some changed
+  | none => if op.implicitFrame then none else some (SlotUse.fold op [] fun xs _ i => i :: xs)
+
 def permits (formals : List Formal) (i : Nat) : Instr → Bool
   | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>
       a != i || (formals.contains (name,j) && !windows.any (·.position == j))

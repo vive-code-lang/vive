@@ -117,7 +117,7 @@ def check(bins):
 
         # Only the cached prefix must fit u8. The ordinary fallback at index 2
         # still returns the full u64 from the public literal declaration.
-        lib.write_text(f"table values u64\n  7 0 {MAX}\nend\n")
+        lib.write_text(f"table values word\n  7 0 {MAX}\nend\n")
         src.write_text("import data.vive\n" + """
 private proc mixed in x:word ok = err =
   tabulate u8 2

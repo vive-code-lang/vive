@@ -1,16 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Transition.Objects
 import Vive.Core.Reference.HostTable
 import Vive.Core.Reference.FrameOccupancy.Dense
 import Vive.Core.Reference.FrameOccupancy.Projection
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
-
-private def received (rs : List Record) (row : Facts) (d : Nat) (ty : Ty) (refusal : Bool) :=
-  let result := Fact.store (layout rs ty)
-  if disposable rs row[d]! && disposable rs result then
-    some (Edges.mk (row.set! d result) (if refusal then some row else none))
-  else none
 
 @[simp] theorem received_some : (received rs row d ty refusal).isSome =
     (disposable rs row[d]! && disposable rs (Fact.store (layout rs ty))) := by
@@ -35,21 +30,6 @@ theorem Shaped.table [Resources] {rows : List Nat} (read : rows.mapM (liveAt s) 
   intro v hit
   obtain ⟨i,mem,at_⟩ := Result.mapM_produced read (by simpa using hit)
   exact typed i mem v at_
-
-def host (rs : List Record) (row : Facts) : Op → Option Edges
-  | .host (.field d i _ _ j) => do
-    let some (.reference t) := row[i]!.kind | none
-    let .product ts := layout rs t | none
-    let ty ← ts[j]?
-    received rs row d ty false
-  | .host (.get d i _) => do
-    let some (.slice t) := row[i]!.kind | none
-    received rs row d t true
-  | .host (.shareBytes d _) => received rs row d .bytes false
-  | .host (.table d _ rows) =>
-    if ∀ i ∈ rows, row[i]!.kind = some .bytes then received rs row d (.slice .bytes) false else none
-  | .host (.textEq ..) => some ⟨row,some row⟩
-  | _ => none
 
 theorem shared_image (made : sharedOctets value = .ok image) :
     ∃ data : ByteArray, image = ⟨.immutable data.data,0,data.size⟩ := by

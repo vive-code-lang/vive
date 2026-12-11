@@ -57,19 +57,34 @@ private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun
     exact ⟨valid,.refl _,(valid.index _).mp already⟩
   rename_i missing
   obtain ⟨text,_,fetch,run⟩ := then_.mp run
-  obtain ⟨⟨initial,imports⟩,_,parse,run⟩ := then_.mp run
-  have base : After tab prior path.toString initial := .added valid missing ⟨_,_,_,fetch⟩ (parsed parse List.mem_cons_self)
+  obtain ⟨⟨initial,imports,values⟩,_,parse,run⟩ := then_.mp run
+  obtain ⟨updated,preamble⟩ := parsed parse List.mem_cons_self
+  have base : After tab prior path.toString initial := .added valid missing ⟨_,_,_,fetch⟩ updated
   obtain ⟨out,_,steps,run⟩ := then_.mp run
-  cases (given.mp run).1
-  rw [←Array.forIn_toList] at steps
-  refine loop steps _ base ?_
-  intro dep state a move b prev step
-  obtain ⟨selector,_,_,step⟩ := then_.mp step
-  obtain ⟨⟨parent,child⟩,_,sel,step⟩ := then_.mp step
-  obtain ⟨next,_,call,done⟩ := then_.mp step
-  cases (given.mp done).1
-  have same := resolved sel
-  exact prev.descend (same.edge _) (ih _ _ _ _ _ _ call (prev.valid.copy same.1))
+  have deps : After tab initial path.toString out := by
+    rw [←Array.forIn_toList] at steps
+    refine loop steps (After tab initial path.toString) ⟨base.valid,.refl _,base.present⟩ ?_
+    intro dep state a move b prev step
+    obtain ⟨selector,_,_,step⟩ := then_.mp step
+    obtain ⟨⟨parent,child⟩,_,sel,step⟩ := then_.mp step
+    obtain ⟨next,_,call,done⟩ := then_.mp step
+    cases (given.mp done).1
+    have same := resolved sel
+    exact prev.descend (same.edge _) (ih _ _ _ _ _ _ call (prev.valid.copy same.1))
+  have moved := base.extends_.trans deps.extends_
+  cases values with
+  | none =>
+    cases (given.mp run).1
+    exact ⟨deps.valid,moved,deps.present⟩
+  | some graph =>
+    obtain ⟨m,_,_,done⟩ := then_.mp run
+    cases (given.mp done).1
+    obtain ⟨_,more⟩ := deps.extends_.added
+    have mem : (path.toString,text) ∈ out.texts := by
+      rw [more,updated.1.2]
+      exact List.mem_append_right _ List.mem_cons_self
+    have final_ := Update.linked (s := out) ⟨text,mem,preamble rfl⟩ m
+    exact ⟨deps.valid.copy final_.1,moved.trans final_.2,deps.present⟩
 
 theorem visit (run : Returned (Snapshot.visit path s tab choices site) u z v) (before : Recorded tab s) :
     After tab s path.toString z := visits tab choices path s site u z v run before

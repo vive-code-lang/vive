@@ -17,10 +17,11 @@ open Grammar.Lexer (SingleLine)
 def key (ids : Project.PrivateNames) (d : Declaration) (id : String) :=
   if d.isPrivate then ids[(d.header.file.getD "",d.sourceName?.getD id)]? else some id
 
-def name (d : Declaration) (id : String) := Project.short (d.sourceName?.getD id)
+def frameInfo (d : Declaration) (id : String) (c : Callable) :=
+  Vive.Surface.Driver.frameSignatureInfo {} (Project.short (d.sourceName?.getD id)) c
 
-def header (doc : Document) (ts : Token × Token) (n : String) (c : Callable) : Symbol :=
-  (doc.symbolAt n ts .function "").signature (Vive.Surface.Driver.frameSignatureInfo {} n c)
+def name (doc : Document) (d : Declaration) (id : String) (c : Callable) :=
+  doc.frameName (Project.short (d.sourceName?.getD id)) c
 
 set_option genInjectivity false in
 structure Entry (ids : Project.PrivateNames) (doc : Document) (d : Declaration) (p : Procedure) (k : String) (s : Symbol) where
@@ -29,8 +30,8 @@ structure Entry (ids : Project.PrivateNames) (doc : Document) (d : Declaration) 
   checked : Callable.ofProcedure d.header p = .ok (ident,signature)
   identity : key ids d ident = some k
   site : Token × Token
-  location : doc.findProcedure (name d ident) d.header.number d.header.column = some site
-  result : s = header doc site (name d ident) signature
+  location : doc.findProcedure (name doc d ident signature) d.header.number d.header.column = some site
+  result : s = doc.frameSymbol (name doc d ident signature) site (frameInfo d ident signature)
 
 theorem procedure_iff : Project.procedureSymbol ids doc d p = some (k,s) ↔ Nonempty (Entry ids doc d p k s) := by
   unfold Project.procedureSymbol
@@ -43,7 +44,7 @@ theorem procedure_iff : Project.procedureSymbol ids doc d p = some (k,s) ↔ Non
       rw [c] at h
       change (key ids d ident).bind _ = some (k,s) at h
       obtain ⟨label,label_,h⟩ := Option.bind_eq_some.mp h
-      change (doc.findProcedure (name d ident) d.header.number d.header.column).bind _ = some (k,s) at h
+      change (doc.findProcedure (name doc d ident sig) d.header.number d.header.column).bind _ = some (k,s) at h
       obtain ⟨token,hit,res⟩ := Option.bind_eq_some.mp h
       obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj res)
       exact ⟨⟨_,_,c,label_,token,hit,rfl⟩⟩
@@ -51,16 +52,20 @@ theorem procedure_iff : Project.procedureSymbol ids doc d p = some (k,s) ↔ Non
     rw [checked]
     change (key ids d id_).bind _ = _
     rw [k_]
-    change (doc.findProcedure (name d id_) d.header.number d.header.column).bind _ = _
+    change (doc.findProcedure (name doc d id_ sig) d.header.number d.header.column).bind _ = _
     rw [found]
     rfl
+
+theorem Entry.callName (e : Entry ids doc d p k s) :
+    s.target = Project.short (d.sourceName?.getD e.ident) :=
+  (congrArg Symbol.target e.result).trans rfl
 
 theorem Entry.target (e : Entry ids doc d p k s) : s.location = some (doc.atSpan e.site) :=
   (congrArg Symbol.location e.result).trans rfl
 
 theorem Entry.spelled (e : Entry ids doc d p k s) (ready : doc = Document.parse doc.path doc.map.source)
-    (positive : 0 < d.header.number) (one : SingleLine (name d e.ident).toList) :
-    Navigation.Headers.Written doc.path doc.map.source d.header.number d.header.column (name d e.ident) e.site ∧
+    (positive : 0 < d.header.number) (one : SingleLine (name doc d e.ident e.signature).toList) :
+    Navigation.Headers.Written doc.path doc.map.source d.header.number d.header.column (name doc d e.ident e.signature) e.site ∧
       ∃ first_ : Position.Spelling doc.map.source e.site.1, ∃ last_ : Position.Spelling doc.map.source e.site.2,
         s.location = some ⟨doc.uri,⟨first_.area.start,last_.area.end⟩⟩ := by
   have loc := e.location

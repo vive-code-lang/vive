@@ -72,10 +72,10 @@ theorem hidden_iff (text : String) : (hidden text).contains n ↔ Masked text n 
   have has := opener_iff text
   unfold hidden Vive.Source.Comments.inspect Masked
   by_cases open_ : mayOpenBlock text 0 text.utf8ByteSize
-  · rw [if_pos open_,←Array.foldl_toList]
+  · rw [if_pos open_]
     obtain ⟨rows,stop,doc⟩ := Document.exists text
     have all := File.Stream.authored doc (Suffix.start text)
-    rw [doc.all,accumulated all]
+    rw [doc.trace.foldl_eq,accumulated all]
     simp only [has.mp open_,true_and]
     constructor
     · rintro (hit | seen)

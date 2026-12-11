@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Template.Reader
-import Vive.Surface.Frame.Family.Named
+import Vive.Surface.Frame.Family.Arguments
 import ViveProofs.Parser.Family.Row
 
 /-! A template takes a scalar cell or an ordered table of scalar and

@@ -2,7 +2,7 @@
 
 Start at the [documentation map](docs/README.md) for reader guides and the [repository map](docs/repository-architecture.md) for source and test ownership. Read any contributor instructions in the directory you’re changing. If present, `.local/LOCAL_AGENTS.md` points to machine-local setup.
 
-Vive is an experimental programming language for coding agents. Surface lowers supported source forms into checked Core procedures. The root driver also runs an independent [numeric research control](docs/numeric-control.md) on standalone files. Feature-equivalent DefraDB with smaller complete deployments and competitive performance is an acceptance goal. For application changes, use the [DefraDB, vivempeg and SQLite repositories](docs/ports.md). Each project maintains its own sources, tests and guides.
+Vive is an experimental programming language for coding agents. Surface lowers supported source forms into checked Core procedures. Use `./vive` for source files and packages. `./vive numeric` runs the independent [numeric research control](docs/numeric-control.md). Feature-equivalent DefraDB with smaller complete deployments and competitive performance is an acceptance goal. For application changes, use the [DefraDB, vivempeg and SQLite repositories](docs/ports.md). Each project maintains its own sources, tests and guides.
 
 ## Keep the manual current
 

@@ -3,7 +3,7 @@ import ViveProofs.Parser.Declarations.Signatures
 import ViveProofs.Parser.Declarations.BodyRules
 
 /-! Endings for ordinary functions. The header can precede a provider
-binding, a bare signature or a statement block. A block retains both
+binding, a bare signature or a value body. Each body retains both
 boundary tokens. -/
 namespace ViveProofs.Parser.Declarations
 
@@ -24,7 +24,7 @@ inductive Definition (forms : BodyRules) (f : FunctionDecl) (s : Cursor) : Funct
       Definition forms f s {f with body := .provider n args} (advance t)
   | terminator (semi : (token s).text = ";") : Definition forms f s f (advance s)
   | statements (no : (token s).text ≠ "=") (nonempty : (token s).text ≠ ";")
-      (body : forms.block s stmts t) :
+      (body : forms.definition s stmts t) :
       Definition forms f s {f with body := .statements stmts, bodySpan := some (token s,t.tokens[t.pos-1]!)} t
 
 theorem providerArgs_iff : Reads providerArgs s args t ↔ ProviderArgs s args t := by
@@ -58,16 +58,19 @@ theorem ProviderArgs.span (h : ProviderArgs s args t) : Span s t := by
 
 /-- The result needed from the statement reader on the token stream of
 this cursor, including its mutable occurrence metadata. -/
-def Blocks (g : Rules) (base : Cursor) : Prop :=
-  ∀ {s stmts t}, Span base s → Reads block s stmts t → Span s t ∧ Syntax g (ref "block") s t
+structure Blocks (g : Rules) (base : Cursor) : Prop where
+  braced : ∀ {s stmts t}, Span base s → Reads block s stmts t → Syntax g (ref "block") s t
+  definition : ∀ {s stmts t}, Span base s → Reads Vive.Surface.Parser.valueBody s stmts t →
+    Syntax g (ref "block") s t ∨ Syntax g (ref "expression-body") s t
 
-theorem Blocks.at_ (ok : Blocks g s) (h : Span s t) : Blocks g t := fun span read => ok (h.trans span) read
+theorem Blocks.at_ (ok : Blocks g s) (h : Span s t) : Blocks g t :=
+  ⟨fun span read => ok.braced (h.trans span) read,fun span read => ok.definition (h.trans span) read⟩
 
 theorem Definition.span (h : Definition parserBodies f s out t) : Span s t := by
   cases h with
   | provider _ n args => exact ((Span.advance.trans n.span).trans args.span).trans .advance
   | terminator => exact .advance
-  | statements _ _ read => exact readBlock_framed read
+  | statements _ _ read => exact readDefinitionBody_framed read
 
 private def argsShape := optional (literal "[" ⋅ itemsShape (.token "IDENT") ⋅ literal "]")
 private def coreShape := literal "=" ⋅ Rule.token "IDENT" ⋅ argsShape ⋅ literal ";"
@@ -80,12 +83,15 @@ private theorem ProviderArgs.syntax (h : ProviderArgs s args t) (plain : PlainNa
     have ids := body.syntax (g := g) (fun a => a.span) (fun a => a.syntax) plain.advance
     exact ((Syntax.literal op).seq (ids.seq (Syntax.literal cl))).present
 
-def endings := [ref "block",literal ";",ref "core-binding"]
+def endings := [ref "block",ref "expression-body",literal ";",ref "core-binding"]
 
 theorem Definition.syntax (h : Definition parserBodies f s out t) (blocks : Blocks g s)
     (rules : Supplies g bindingShapes) (plain : PlainNames s) : ∃ r ∈ endings, Syntax g r s t := by
   cases h with
-  | statements _ _ read => exact ⟨_,by simp [endings],(blocks .refl read).2⟩
+  | statements _ _ read =>
+    rcases blocks.definition .refl read with braced|concise
+    · exact ⟨_,by simp [endings],braced⟩
+    · exact ⟨_,by simp [endings],concise⟩
   | terminator semi => exact ⟨_,by simp [endings],Syntax.literal semi⟩
   | provider eq n args semi =>
     have role := args.syntax (g := g) (plain.advance.span n.span)

@@ -36,7 +36,13 @@ class PrivateScalarReturns(unittest.TestCase):
             for row in [*fences['rows'], fences['retained_local_lexical_fence']['frozen_row']]:
                 with self.subTest(case=row['id']):
                     path = Path(directory) / (row['id'] + '.vive')
-                    load(path, source=row['control'])
+                    control = load(path, source=row['control'])
+                    if row['id'] == 'record-result-stays-explicit':
+                        # The original scalar-only profile refused this closed constructor.
+                        inferred = load(path, source=row['candidate'])
+                        self.assertEqual(inferred.functions['make']['result'], 'Pair')
+                        self.assertEqual(export(inferred, 'run')[0], export(control, 'run')[0])
+                        continue
                     with self.assertRaises(Diagnostic) as caught:
                         load(path, source=row['candidate'])
                     expected = adoption['corrected_expected'] if row['id'] == adoption['original_fence'] else row['expected_code']

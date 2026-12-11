@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.Callbacks.Borrowed
 import Vive.Compiler.Rendered.Callbacks.Lines
-import Vive.Compiler.ProofReport
+import Vive.Compiler.ProofReport.Claims
+import Vive.Core.Declarations.Linked
 
 /-! Check the enclosing client and callback workers in the selected C unit. The ordinary query uses the emitted worker bodies and describes the required external service. A consumer supplying the host C definition can discharge that premise with the corresponding public certificate. -/
 namespace Vive.Compiler.Coverage

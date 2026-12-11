@@ -283,20 +283,14 @@ class RecordOutcomes(unittest.TestCase):
 
 
 
-    def test_reviewed_informed_assignment_refuses_before_entry_inference(self):
+    def test_closed_result_replacement_infers_a_private_parameter(self):
         baseline = fixture(self.case('P01-result-explicit'), self.cases)
         altered = dict(baseline)
         altered['source.vive'] += (
             '\nassignment_only(value)->Wide { value = make(0,true); return 0; }\n')
-        with self.assertRaises(Diagnostic) as caught:
-            with self.checked(altered):
-                pass
-        # Post-review adoption: the established Result assignment guard rejects
-        # the unknown target earlier; it does not learn a new entry contract.
-        self.assertEqual(caught.exception.code, 'S_TYPE')
-        self.assertEqual(caught.exception.message, 'cannot assign a Result to a scalar binding')
-        # The existing inferred pass has real call/return anchors, so its
-        # parameter reassignment and saved outcome snapshot remain valid.
+        with self.checked(altered) as checked:
+            self.assertEqual(type_name(checked.functions['assignment_only']['parameters'][0][1]),
+                             'Result[Pair,Code]')
         with self.checked(fixture(self.case('P02-result-inferred-input'), self.cases)) as checked:
             self.assertEqual(type_name(checked.functions['pass']['parameters'][0][1]),
                              'Result[Pair,Code]')

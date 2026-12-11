@@ -96,12 +96,13 @@ theorem Tracks.record (h : Tracks ts xs s) (num : Numbered s.names) (c : Occurre
     by_cases same : c.key = k
     · subst k
       cases Option.some.inj (val.symm.trans hit)
-      have previous := get_of_hit (h.origin _ _ hit)
-      simp only [Instances.record, metadata_updated, previous, location, Std.HashMap.getElem?_insert_self]
+      have previous := h.origin _ _ hit
+      simp only [Instances.record, metadata_updated, previous, location, Std.HashMap.getElem?_modify_self]
+      rfl
     · have ne : c.worker ≠ n := fun eq => same (num.unique _ _ _ (eq ▸ hit) val)
-      simp [Instances.record, Std.HashMap.getElem?_insert, ne, h.origin _ _ val, metadata_retained ts xs c same]
+      simp [Instances.record, Std.HashMap.getElem?_modify, ne, h.origin _ _ val, metadata_retained ts xs c same]
   intro n o found
-  simp only [Instances.record, Std.HashMap.getElem?_insert, beq_iff_eq] at found
+  simp only [Instances.record, Std.HashMap.getElem?_modify, beq_iff_eq] at found
   split at found
   · subst n
     exact ⟨_, hit⟩

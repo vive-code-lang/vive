@@ -6,7 +6,7 @@ import Vive.Compiler.Coverage.Program
 namespace Vive.Compiler.Coverage
 open Core JsonOutput ProofReport
 
-private theorem status (r : TypeProof graph name) :
+private theorem status (r : Typing.CheckResult graph name) :
     field? (typingReport graph name r) "status" =
       some (.string (if r.isOk then "proved" else "unsupported")) := by
   cases r <;> rfl

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from functools import cache
 import json
 
-from manifest import encode
+from .manifest import encode
 
 
 def unit_key(project, symbol):
@@ -28,6 +28,40 @@ class Recipe:
     def load(row, term):
         header, records, bodies = row
         return Recipe(header, list(map(term, records)), list(map(term, bodies)))
+
+
+class Reads:
+    """Validate a plan against the exact definitions it read on the preceding link."""
+
+    def __init__(self, store, key, base, bodies, located, debug):
+        self.store, self.key, self.base = store, key, base
+        self.bodies, self.debug = bodies, debug
+        # Loop profiles and bounds remarks need physical sites but share a
+        # non-debug link plan with ordinary builds.
+        self.sites = located and not debug
+        prior = store.json("plan-reads", key, {})
+        self.versions = prior.get("versions")
+        observed = prior.get("sites") if self.sites else self.versions
+        self.valid = False
+        self.changed = None
+        if prior.get("base") == base and observed is not None:
+            changed = {name for name, v in observed.items() if self.version(name, located) != v}
+            self.valid = not changed
+            if changed <= bodies.keys():
+                self.changed = changed
+
+    def version(self, name, located):
+        body = self.bodies.get(name)
+        if body and located:
+            return [*body, self.store.expected("body", encode([body[0], name]))]
+        return body
+
+    def save(self, names):
+        self.versions = {n: self.version(n, self.debug) for n in names}
+        receipt = dict(base=self.base, versions=self.versions)
+        if self.sites:
+            receipt["sites"] = {n: self.version(n, True) for n in names}
+        self.store.save("plan-reads", self.key, encode(receipt))
 
 
 class Recipes:
@@ -172,7 +206,7 @@ def fp_companions(units, linked, pack):
         return {name for name, unit in units.items() if unit["fpWorker"]}
     pending = [n for unit in units.values() if unit["strict"] for n in unit["fpCalls"]]
     # An installed object can call either entry of a local worker.
-    pending.extend(n for _, _, obj in linked.values() for n in obj["calls"])
+    pending.extend(n for worker in linked.values() for n in worker.calls)
     protected = set()
     while pending:
         name = pending.pop()
@@ -340,7 +374,7 @@ def linked_plan(link, installed, *, pack):
             include(owners[name])
         elif name not in linked:
             linked[name] = installed[name]
-            pending.extend(installed[name][2]["calls"])
+            pending.extend(installed[name].calls)
     return [unit for unit in plan if unit["symbol"] in live], linked
 
 
@@ -525,9 +559,7 @@ def update(recipes, compile_plan, changed, stats, inline, *, located=False):
     for result in results:
         for name, boundary in result["facts"]:
             key = unit_key(project, name)
-            value = encode(boundary)
-            if store.get("plan-facts", key) != value:
-                store.save("plan-facts", key, value)
+            store.save_if_changed("plan-facts", key, encode(boundary))
         uses = dict(result["uses"])
         for unit in result["units"]:
             name = unit["symbol"]

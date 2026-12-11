@@ -52,7 +52,7 @@ inductive Foreign (words : List String) : ForeignBinding → Prop where
   | provider (head : ForeignHead mode name (annotations callback effect abi ++ body) words target)
       (split : Separated callback) (frame : Frame body sig) : Foreign words ⟨⟨name,sig,false⟩, target, mode, callback, effect, abi⟩
   | region (head : words = ["foreign","trusted","nounwind","noescape","proc",name,"region",address,extent] ++ callbackWords cb ++ body)
-      (clean : Separated cb) (frame : Frame body sig) : Foreign words ⟨⟨name,sig,false⟩,.region address extent,.noescape,cb,none,none⟩
+      (clean : Separated cb) (frame : Frame body sig) : Foreign words ⟨⟨name,sig,false⟩,.region (.ofFields address extent),.noescape,cb,none,none⟩
 
 open ForeignBinding (readMode readTarget readCallback readEffect readABI)
 

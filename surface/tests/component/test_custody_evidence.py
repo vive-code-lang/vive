@@ -9,7 +9,6 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parents[2]
@@ -208,7 +207,7 @@ def cases(base, candidate):
             self.assertEqual(calls[0],self.text.encode())
             self.assertTrue(calls[1].startswith(b'vive-provider-bound-edit-v1\0'))
             self.assertEqual(calls[2:],[expected['source'][0][2],*[r[1] for r in expected['provider']],expected['interface'][0]])
-            self.assertEqual(base.custody_provider.revision.call_count,2)
+            self.assertEqual(base.provider_snapshot.revision.call_count,2)
             pending = [evidence]
             while pending:
                 value = pending.pop()
@@ -241,7 +240,7 @@ def load_tests(loader, tests, pattern):
     from surface.tests.component import test_custody_inspection as base
     from surface.tools import custody_inspection
     cls = cases(base, custody_inspection)
-    return unittest.TestSuite(cls(name) for name in NAMES)
+    return loader.suiteClass(cls(name) for name in loader.getTestCaseNames(cls) if name in NAMES)
 
 
 def main():

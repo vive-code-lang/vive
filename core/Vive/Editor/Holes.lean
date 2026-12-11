@@ -16,7 +16,7 @@ private def headSite (d : Source.Declaration) :=
     ordinary navigation. An unrelated private helper is never a candidate. -/
 private def spellings (p : Edits.Program) (doc : Document) (idx? : Option Index) : Result (Std.HashMap (String × Nat × String) String) := do
   let mut names := {}
-  if let some files := p.files? then
+  if let .file _ files := p.admission then
     let scope ← files.callScope doc.path
     for (n,c) in scope.toList do
       if let some path := c.modulePath then
@@ -116,20 +116,35 @@ private def report (input : Edits.Program) (doc : Document) (holes : Array Hole)
     rows := rows ++ rs
   return rows
 
-/-- One overlay and one admission per request. No candidate is installed
-    into an executable or into the editor's current program. -/
+/-- Both the CLI and completion use the same admitted overlay. -/
+private def checkDraft (doc : Document) (texts : Std.HashMap String String) (project : Option Project)
+    (draft : Draft) : IO (Array Json) := do
+  let input ← Edits.load ⟨doc.path,(project.map (·.packages)).getD #[],
+    (texts.insert doc.path draft.source).toList⟩
+  let some (_,checked) := input.docs.toList.find? (·.2.path == doc.path)
+    | throw (IO.userError "file is outside the selected program")
+  if draft.remaining.isEmpty then return #[]
+  IO.ofExcept (report input checked draft.remaining)
+
 def query (doc : Document) (texts : Std.HashMap String String) (project : Option Project)
     (fills : List (String × String)) : IO Json := do
   let holes ← IO.ofExcept (discover doc)
   let draft ← IO.ofExcept (overlay doc holes fills)
-  let input ← Edits.load ⟨doc.path,(project.map (·.packages)).getD #[],
-    (texts.insert doc.path draft.source).toList⟩
-  unless input.docs.toList.any (·.2.path == doc.path) do throw (IO.userError "file is outside the selected program")
+  let rows ← checkDraft doc texts project draft
   let complete := draft.remaining.isEmpty
-  let rows ← if complete then pure #[] else
-    IO.ofExcept (report input (Document.parse doc.path draft.source) draft.remaining)
   return Json.mkObj [("status",toJson (if complete then "complete" else "incomplete")),
     ("admitted",toJson complete),("holes",toJson rows),("edits",toJson draft.edits)]
+
+def completion (doc : Document) (texts : Std.HashMap String String) (project : Option Project)
+    (holes : Array Hole) (h : Hole) : IO Json := do
+  let draft ← IO.ofExcept (overlay doc holes [])
+  let rows ← checkDraft doc texts project draft
+  let row := (rows.find? (fun j => Surface.Driver.string? j "name" == some h.name)).get!
+  let options ← IO.ofExcept (row.getObjValAs? (Array Json) "completions")
+  return .arr <| options.map fun item =>
+    let text := (Surface.Driver.string? item "text").get!
+    let edit : Lean.Lsp.TextEdit := {range := h.range,newText := text}
+    Json.mkObj [("label",toJson text),("textEdit",toJson edit)]
 
 private structure Options where
   project : Array String := #[]
