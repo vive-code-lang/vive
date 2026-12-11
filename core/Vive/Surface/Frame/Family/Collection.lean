@@ -54,7 +54,8 @@ def targets (row : String) : Array String := Id.run do
   let first := if head == "let" then start+1 else start
   let stop := Logical.Calls.through ts.size (fun i =>
     Identifier.valid (word i) || Family.joinedName (word i) || word i == ",") first
-  unless ["=",":="].contains (word stop) || (head == "let" && [":","?",";","<eof>"].contains (word stop)) do
+  unless ["=",":="].contains (word stop) || (head == "let" && [":","?",";","<eof>"].contains (word stop)) ||
+      (Logical.typedInitializer? ts (stop-1)).isSome do
     return #[]
   let mut names := (ts.extract first stop).map Token.text
   if word stop == "=" && head != "let" then

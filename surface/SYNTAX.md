@@ -598,6 +598,13 @@ For a single local, use `x := expression` to infer its type or
 initializes a floating-point local. `let weight:f64 = 16` does the
 same thing. Put a jump label on its own line before a fresh binding.
 
+To start several locals with the same value, group their names before
+the type. `left right:u8 := sample(edit pos)?` calls `sample` once and
+copies its result. You can also write `let left right:u8 = sample(edit pos)?`.
+To update both later, write `left = right = sample(edit pos)?`. If the
+call refuses, both places keep their old values. Edits to `pos` still
+take effect. A value shared this way must permit copying.
+
 Use `:=` to introduce several locals with different types in one scope.
 A single call can supply all the results. Initializers can still use the
 surrounding names. For example, `x := step(x)?` inside a nested block
@@ -3235,8 +3242,8 @@ a caller's `..body` block also keep their original meaning. Inside
 `instructions`, a supplied block can use `static if`, `static for` and
 `static let`. An assembly fragment can select its `..body` at most once.
 
-The wildcard picks up bare `=` and `:=` targets, typed `name:T :=`
-bindings, `let` names, initialized
+The wildcard picks up bare `=` and `:=` targets, every name in a
+typed binding such as `a b:T := value`, the first group in a `let`, initialized
 `using` names, explicit `place name = root` aliases, loop binders and
 `static let` names. To keep an output available by its usual name, add
 a parameter such as `out=out`. A place only written by a call needs an
