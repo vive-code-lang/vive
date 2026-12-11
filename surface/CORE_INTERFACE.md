@@ -108,7 +108,7 @@ At offset 1 only three bytes remain. The policy handles `Short` and successfully
 {"status":"ok","result":0}
 ```
 
-The paired implementation test also selects a Core policy for the same interface and checks both callers against the same cases. [Paired test](../core/tests/integration/packages/mixed_check.py) · [mixed package guide](../core/design/packages.md#mix-surface-and-core-procedures)
+The paired implementation test also selects a Core policy for the same interface and checks both callers against the same cases. [Paired test](../core/tests/integration/packages/interop_policies.py) · [mixed package guide](../core/design/packages.md#mix-surface-and-core-procedures)
 
 ### Repair a provider prototype
 
