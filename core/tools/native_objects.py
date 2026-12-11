@@ -1,4 +1,4 @@
-"""Incremental C object and archive builds within a locked consumer build."""
+"""Incremental native build steps within a locked consumer build."""
 from contextlib import nullcontext
 import os
 from pathlib import Path
@@ -55,6 +55,14 @@ def compile_object(source, output, cc, flags=(), *, lookup=stamp):
         return [cc, *flags, "-MD", "-MF", f"{obj}.d", "-MT", "object", "-c", source, "-o", obj]
 
     return _build(output, command, lambda obj: read_dependencies(Path(f"{obj}.d")), lookup)
+
+
+def build_rust_tool(source, output, rustc):
+    """Compile a build-time executable for the host and track its Rust sources."""
+    def command(binary):
+        return [rustc, "--edition=2021", source, f"--emit=dep-info={binary}.d,link", "-o", binary]
+
+    return _build(output, command, lambda binary: read_dependencies(Path(f"{binary}.d")))
 
 
 def build_client(output, command, *, cwd):
