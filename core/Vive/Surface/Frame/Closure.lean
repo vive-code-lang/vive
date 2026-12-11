@@ -242,19 +242,17 @@ private def body (run : Compile Forward) (h : Logical.Header) (tokens : Array To
   return (compiled,used,forward)
 
 def signature (sig : Source.Signature) (captures : List Capture) (env : Option Environment) : Source.Signature :=
-  let fields := captures.map fun x => Source.Field.slot {name := x.name,type := some x.ty,live := true}
+  let fields := captures.map fun x => Source.Field.slot {
+    name := x.name, type := some x.ty, live := true, mode := if x.mode == .read then .read else .place }
   let exit := fun (e : Source.Exit) (ok : Bool) =>
     let keep := env.any fun ctx => ctx.retains (if ok then ctx.call.frame.ok else ctx.call.frame.err)
     let retained := (captures.filter fun x => keep || x.mode != .take).map (·.name)
     if e.inheritEntry && retained.length == fields.length then e
     else ⟨false,e.tokens sig.entry ++ retained⟩
-  let readonly := captures.zipIdx.filterMap fun (x,i) =>
-    if x.mode == .read then some (sig.formals.length+i) else none
   let logical := sig.logical.map fun m => {m with
     edits := m.edits ++ (captures.filter (·.mode == .edit)).map (·.name)
     consumed := m.consumed ++ (captures.filter (·.mode == .take)).map (·.name)}
-  {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false,
-            requiredReadOnly := sig.requiredReadOnly ++ readonly, logical}
+  {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false, logical}
 
 private def localName (cursor : Cursor) (name : String) : Cursor :=
   -- The expression reader accepts a fragment's internal spelling only
@@ -287,12 +285,10 @@ private def lexical (t : Token) (target : String) (c : Callable) (captures : Lis
 def atAddress (site : Source.Line) (driver target : String) (f : Source.Signature) : Source.Declaration := Id.run do
   let .slot item :: rest := f.entry | panic! "missing resident parameter"
   let logical := f.logical.map fun c => {c with edits := c.edits.erase item.name}
-  let entry := .slot {item with type := some "word"} :: rest
+  let entry := .slot {item with type := some "word", mode := .read} :: rest
   let rename := fun (part : String) => if part.startsWith (item.name ++ ":") then item.name else part
   let fixExit := fun (e : Source.Exit) => {e with fields := e.fields.map rename}
-  let frame := {f with
-    entry, logical, requiredReadOnly := 0 :: f.requiredReadOnly,
-    ok := fixExit f.ok, err := fixExit f.err}
+  let frame := {f with entry, logical, ok := fixExit f.ok, err := fixExit f.err}
   let d := Source.Declaration.worker site driver frame #[]
   let words := ["private","foreign","trusted","nounwind","noescape","proc",driver,
                 "region","edit","-","via",target] ++ d.header.words.drop 3

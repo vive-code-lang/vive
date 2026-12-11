@@ -143,7 +143,7 @@ def main():
             ('old-client-archive','check','keep',1,'client signature lacks logical readonly admission metadata'),
             ('valid-Lean-reader','declarations','keep',0,None),
             ('old-Core-Lean-reader','declarations','keep',1,'requiredReadOnly'),
-            ('old-Source-Lean-reader','declarations','keep',1,'requiredReadOnly')]
+            ('old-Source-Lean-reader','declarations','keep',1,'Source.Signature.entry')]
         commands = {}
         for label,action,_version,_exit,_expected in phases:
             if action == 'pack':
@@ -234,7 +234,8 @@ def main():
                 require(len(relay)==1 and relay[0]['signature']['name']!='relay','private caller obligation/name binding differs')
                 frames=[d['procedure']['frame'] for h in headers for module in h['headers'] for d in module['declarations']
                         if d.get('procedure') and d['procedure']['name']=='relay']
-                require(len(frames)==1 and frames[0]['requiredReadOnly']==[0],'Source frame request did not survive package capture')
+                require(len(frames)==1 and [f['slot']['formal']['mode'] for f in frames[0]['entry']]==['read'],
+                        'Source slot request did not survive package capture')
                 bodies=[r['value'] for r in captured if r['kind']=='body' and r['value']['decl']['name']==relay[0]['signature']['name']]
                 require(len(bodies)==1 and bodies[0]['decl']['requiredReadOnly']==[0],'checked body lost request')
             if label=='pack-provider':
@@ -260,8 +261,7 @@ def main():
                 mutate_archive(out/'old-client-archive.vpkg',selected)
                 missing_source=copy.deepcopy(image)
                 frames=[d['procedure']['frame'] for module in missing_source['headers'] for d in module['declarations'] if d.get('procedure')]
-                require(frames and 'requiredReadOnly' in frames[0],'Source image frame unavailable')
-                del frames[0]['requiredReadOnly']
+                del frames[0]['entry'][0]['slot']['formal']['mode']
                 old_source.write_text(json.dumps(missing_source));old_source_paths.write_text(json.dumps([str(old_source)]))
                 captured_inputs.update({path:digest(path) for path in [archive,out/'old-member-archive.vpkg',out/'old-client-archive.vpkg',
                     unit,unit_paths,old_unit,old_paths,old_source,old_source_paths]})

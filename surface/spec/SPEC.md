@@ -360,11 +360,12 @@ the existing conservative certificate. Unknown or unproved effects do not gain
 readonly permission. A `val` input retains its independent local-copy rule.
 Explicit Core `proc` and physical named-frame contracts retain their semantics.
 
-The frontend carries requested readonly positions to Core admission; those
-requests MUST NOT count as evidence. Concrete generic instances, including programs without a method table, and
-imported worker permissions use the existing checked scalar-effect boundary. Older
-compiled images without the mandatory metadata require rebuilding. Genuine
-logical writers must declare `edit`; this changes no physical argument layout.
+Each source slot records its access mode. Core numbers readonly requests
+after expanding the frame. Requests MUST NOT count as evidence. Concrete
+generic instances, including programs without a method table, and imported
+worker permissions use the checked scalar-effect boundary. Rebuild compiled
+images without source slot modes. Logical writers must declare `edit`.
+The physical argument layout stays the same.
 [Independent effect controls](../tests/readonly-effects/CONTRACT.md)
 
 ### Infer private word parameters from their callers

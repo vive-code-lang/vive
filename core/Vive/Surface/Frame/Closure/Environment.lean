@@ -48,9 +48,8 @@ def header (e : Environment) (site : Source.Line) (name : String) : Logical.Head
   let m := f.logical.get!
   let logical := {m with edits := rest m.edits, consumed := rest m.consumed, success := rest m.success, failure := rest m.failure}
   let formals := f.formals.filter (·.name != self)
-  let readonly := formals.zipIdx.filterMap fun (a,i) => if e.call.mode a == .read then some i else none
   let frame : Source.Signature := {
-    entry := formals.map Source.Field.slot, requiredReadOnly := readonly, logical := some logical
+    entry := formals.map Source.Field.slot, logical := some logical
     ok := {f.ok with fields := rest f.ok.fields}
     err := {f.err with fields := rest f.err.fields}}
   let param := fun (a : Source.Formal) =>
