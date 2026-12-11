@@ -53,7 +53,7 @@ inductive FrameStack (source : Program) (p : Checked) (policy : RunPolicy)
       (transfer : Ownership.Capture p.records child.decl slots xs actual parents)
       (here : Activation source p policy actual ⟨child, dst, values⟩) :
       FrameStack source p policy root args actual ⟨child, dst, values⟩
-        (⟨⟨proc, pc, moveArgs slots xs⟩, xs, parents, yes, no⟩ :: stack)
+        (Machine.Frame.save ⟨proc,pc,slots⟩ xs parents yes no :: stack)
 
 theorem FrameStack.active {root : CheckedProc} (stacked : FrameStack source p policy root args incoming f ks) :
     Activation source p policy incoming f := by

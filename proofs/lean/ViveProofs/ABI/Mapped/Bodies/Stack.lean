@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import Vive.Core.Native.MappedC.Bodies.Group
 import ViveProofs.ABI.Mapped.Bodies.Local
 import ViveProofs.ABI.Mapped.Bodies.Retention
@@ -14,7 +15,7 @@ open Body (Cells Space Invocation)
 variable {extra : Extension} {u : Inventory} {top : Key} {g : Group u top extra} {space : Space} {mem : Memory}
 
 def continuation (src : Context) (pc : Nat) (s : Slots) (xs : List Nat) (y n : Nat) : Continuation :=
-  ⟨⟨src.proc,pc,moveArgs s xs⟩,xs,[],y,n⟩
+  Machine.Frame.save ⟨src.proc,pc,s⟩ xs [] y n
 
 inductive Stack (g : Group u top extra) (space : Space) (mem : Memory) (policy : RunPolicy) :
     Context → Cells → List Continuation → List Body.Saved → Prop where
@@ -99,7 +100,7 @@ theorem matched_internal (valid : Valid u g.keys w extra) (site : w.proc.code[pc
     obtain ⟨ready,room,slots⟩ := entered link.1 held
     let childFrame := frame child.proc (gatherArgs s xs)
     refine ⟨.next childFrame (continuation w pc s xs y n :: ks) mem,?_,?_⟩
-    · simp [advance,site,prepare_empty,resolved,internal,childFrame,continuation,bind,Except.bind,pure,Except.pure]
+    · exact advance_call site (prepare_empty ..) resolved (by simp [internal])
     · simp only [Body.step,read,Body.enter,dst,form,ready,true_and,↓reduceIte,dest.start]
       exact .running dest dest.accepts.1 room (.enter room) (slots.restrict dest.accepts.2)
         (.push valid size held link site read path (.refl _ _) parents)

@@ -69,7 +69,7 @@ inductive Reference.SavedPath (p : Checked) (policy : RunPolicy) (root : Checked
       (prepared : prepareCall s args windows = .ok (some (values,parents)))
       (found : p.procs.find? (·.decl.name == name) = some callee) :
       SavedPath p policy root initial callee (entrySlots callee values)
-        (⟨⟨proc,pc,moveArgs s args⟩,args,parents,yes,no⟩ :: stack)
+        (Machine.Frame.save ⟨proc,pc,s⟩ args parents yes no :: stack)
 
 def Reference.Current (p : Checked) (policy : RunPolicy) (root : CheckedProc) (initial : Slots)
     (f : Frame) (stack : List Continuation) :=

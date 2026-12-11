@@ -64,7 +64,7 @@ theorem restored_slot {s returned : Slots} (arg : args[j]? = some i) (last : i �
 namespace Machine
 
 def windowReturn (caller : Frame) (args : List Nat) (position : Nat) (parent : ByteView) (yes no : Nat) : Continuation :=
-  ⟨{caller with slots := moveArgs caller.slots args},args,[(position,parent)],yes,no⟩
+  caller.save args [(position,parent)] yes no
 
 /-- The parent and every other operand come from the pre-call frame.
     A rejected projection takes the negative edge in that same frame. -/

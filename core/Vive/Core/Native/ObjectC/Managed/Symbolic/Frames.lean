@@ -19,7 +19,7 @@ structure Caller where
 def frame (e : Env) (f : Frame) : Machine.Frame := ⟨f.proc,f.pc,slots e f.values⟩
 
 def caller (e : Env) (k : Caller) : Machine.Continuation :=
-  ⟨{frame e k.old with slots := moveArgs (slots e k.old.values) k.args},k.args,[],k.yes,k.no⟩
+  (frame e k.old).save k.args [] k.yes k.no
 
 def enter (proc : CheckedProc) (s : Template) : Option Frame :=
   if proc.decl.locals.all (·.byteSource.isNone) then some ⟨proc,0,s.enter proc.decl.locals.length⟩ else none

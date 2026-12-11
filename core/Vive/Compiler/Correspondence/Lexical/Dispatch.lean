@@ -85,7 +85,7 @@ theorem outcome_of_published (seen : s.Valid v slots w.proc.decl.slots.length)
     (lends : Borrowed.returned args returned)
     (can : d.profile.exits (d.profile.encoding.flag value)) (got : d.profile.encoding.present d.profile.arity d.profile.result value returned) :
     d.outcome v value x (Region.Reference.answerTo
-      (Region.Reference.saved ⟨w.proc,pc,slots⟩ (d.inputs++d.outputs) parents d.yes d.no)
+      (Machine.Frame.save ⟨w.proc,pc,slots⟩ (d.inputs++d.outputs) parents d.yes d.no)
       (.returned (d.profile.encoding.flag value) returned) x) := by
   obtain ⟨r,hit,mode,flag⟩ := Encoding.reply got d.tags
   have out : d.profile.encoding.exposed d.inputs.length d.outputs.length value returned := by rw [d.places,d.width]; exact got.1

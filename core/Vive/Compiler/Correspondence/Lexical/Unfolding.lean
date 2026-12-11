@@ -16,11 +16,11 @@ theorem enter (site : f.proc.code[f.pc]? = some (.step (.call name types args wi
       Activated p policy oracle calls (Machine.frame q values) w.1 w.2 stop z.1 z.2)
     (signal : focus.location (.next f [] w.1,w.2) ↔ ∃ i,
       SmallStep.Detects (activation p policy oracle calls) focus.location i (.next (Machine.frame q values) [] w.1,w.2))
-    (h : Across (activation p policy oracle calls) meaning permit focus (saved f args parents yes no :: ks) c a
+    (h : Across (activation p policy oracle calls) meaning permit focus (f.save args parents yes no :: ks) c a
       (.next (Machine.frame q values) [] w.1,w.2) post (cost-count ks 1)) :
     Across (activation p policy oracle calls) meaning permit focus ks c a (.next f [] w.1,w.2) post cost := by
   let m := activation p policy oracle calls
-  let k := saved f args parents yes no
+  let k := f.save args parents yes no
   let begin_ := (Machine.Next.next f [] w.1,w.2)
   let start := (Machine.Next.next (Machine.frame q values) [] w.1,w.2)
   have return_ {n y} (r : route m (k::ks) n start y) : route m ks (count ks 1+n) begin_ y := by
