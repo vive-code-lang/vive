@@ -245,7 +245,19 @@ must satisfy the input-only rules below. Its declared modes, types
 and order are preserved. <code>left</code> names a group of places, so it
 cannot be used as a single value or reused as an input or result
 name. A qualified input like <code>left.x</code> can itself have fields.
-Nested signature groups retain their full paths. In a borrow annotation,
+Nested signature groups retain their full paths. Use those paths as
+labels in a named suffix or after a range. Given <code>signature Point x y</code>
+and <code>fn score ..left:Point ..right:Point =&gt; left.x +% right.y</code>,
+<code>score(a, b, right.x: c, right.y: d)?</code> supplies the four inputs in
+order. A same-named group in the caller affects the operand expression
+only. The label identifies the callee's member. After a source group,
+<code>score(..first, ..second, right.x: c)?</code> and
+<code>score(..first, ..second, x: c)?</code> both replace the first member of
+the second group. After several source groups expand, any omitted
+trailing inputs or record fields must have declared defaults. A
+same-named local does not replace those defaults.
+<a href="../../core/tests/integration/source_forms/frame_places.py">Qualified inputs</a></p>
+<p>In a borrow annotation,
 a source name resolves within the nearest enclosing group that declares
 it, then in procedure scope. If <code>..left:Row</code> and <code>..right:Row</code> each
 include <code>cursor:Position@data</code>, each cursor belongs to its own group's
@@ -394,8 +406,9 @@ keep their distinct qualification cohorts. The scalar accessors expose the helpe
 loads <code>bounds.vive</code> and <code>detail/rows.vive</code> relative to the importing
 file. A group accepts sibling names and relative paths, each with an
 optional <code>.vive</code> suffix. It has the same visibility and order as the
-individual file imports. <code>imports channel</code> loads <code>channel.vive</code>.
-Use <code>import</code> for a protocol or module alias. Write file groups outside
+individual file imports. A single path containing a slash also accepts
+the optional suffix. Both <code>import ./channel</code> and <code>imports channel</code>
+load <code>channel.vive</code>. The bare <code>import channel</code> selects the protocol. Write file groups outside
 templates. A physical file path can use double quotes and JSON string
 escapes in line-based or braced source. For example, write
 <code>import "my files/rows.vive"</code> on its own line, or end the same import
@@ -2563,7 +2576,7 @@ frame-arguments = &quot;(&quot;, [ frame-argument, { &quot;,&quot;, frame-argume
 (* In a logical procedure, name trailing operands in declaration order
    or override positions immediately after a forwarded range.
    A skipped input needs a declared default or a forwarded place. *)
-frame-argument = [ CORE-NAME, &quot;:&quot; ], ( frame-operand | logical-value ) | &quot;..&quot; | &quot;group&quot;, frame-arguments ;
+frame-argument = [ place-path, &quot;:&quot; ], ( frame-operand | logical-value ) | &quot;..&quot; | &quot;group&quot;, frame-arguments ;
 frame-operand = [ &quot;edit&quot; | &quot;move&quot; | &quot;take&quot; | &quot;&amp;&quot; ], frame-word
               | [ &quot;edit&quot; ], frame-word, &quot;[&quot;, frame-window, &quot;]&quot;
               | [ &quot;edit&quot; | &quot;&amp;&quot; ], frame-word, &quot;[&quot;, logical-value, &quot;]&quot;, { &quot;.&quot;, CORE-NAME } ;
@@ -2716,11 +2729,11 @@ column-test = ( &quot;all&quot; | &quot;any&quot; ), finite-column, [ &quot;.&qu
 positional-cell = family-constant, { &quot;.&quot;, ( IDENT | family-name ) } ;
 result-cell = positional-cell | &quot;..&quot;, ( field-literal | place-path ) ;
 result-group = result-cell, result-cell, { result-cell } ;
-argument-cell = [ CORE-NAME, &quot;:&quot; ], positional-cell | argument-range ;
+argument-cell = [ place-path, &quot;:&quot; ], positional-cell | argument-range ;
 argument-group = argument-cell, argument-cell, { argument-cell } ;
 (* Named operands occur in declaration order. With a range they immediately
    follow it. Without one they form a suffix in a logical call or constructor. *)
-frame-value-argument = [ CORE-NAME, &quot;:&quot; ], logical-value | argument-range
+frame-value-argument = [ place-path, &quot;:&quot; ], logical-value | argument-range
                      | ( &quot;edit&quot; | &quot;move&quot; ), frame-place, { frame-place }
                      | argument-group ;
 argument-range = &quot;..&quot;, [ field-literal | place-path, [ &quot;..&quot; ] ] ;

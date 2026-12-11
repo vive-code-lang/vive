@@ -225,7 +225,7 @@ def check_std_import(work):
     fold = signature("std/fold.vive", "ViewFold", "templates")
     assert fold["calls"][0]["form"] == "instantiate"
     assert signature("std.search", "lower")["parameters"][0]["type"] == "Words"
-    assert signature("std/search.vive", "lower_bound")["parameters"][0]["type"] == "span"
+    assert signature("std/search", "lower_bound")["parameters"][0]["type"] == "span"
     info = signature(draft, "byte_lookup_rows")
     assert signature("std/byte_translate.vive", "byte_lookup_rows")["calls"] == info["calls"]
     assert info["scope"] == "imported"

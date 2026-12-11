@@ -260,7 +260,7 @@ over `Words` and the Core procedure over a `span`, respectively.
 <!-- vive:run -->
 ```sh
 ./vive signature std.search --entry lower
-./vive signature std/search.vive --entry lower_bound
+./vive signature std/search --entry lower_bound
 ```
 
 `check`, `core-api`, `run` and the export commands use the same lookup.

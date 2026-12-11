@@ -474,8 +474,9 @@ In line-based source, `imports bounds detail/rows` at the left margin
 loads `bounds.vive` and `detail/rows.vive` relative to the importing
 file. A group accepts sibling names and relative paths, each with an
 optional `.vive` suffix. It has the same visibility and order as the
-individual file imports. `imports channel` loads `channel.vive`.
-Use `import` for a protocol or module alias. Write file groups outside
+individual file imports. A single path containing a slash also accepts
+the optional suffix. Both `import ./channel` and `imports channel`
+load `channel.vive`. The bare `import channel` selects the protocol. Write file groups outside
 templates. A physical file path can use double quotes and JSON string
 escapes in line-based or braced source. For example, write
 `import "my files/rows.vive"` on its own line, or end the same import
@@ -2987,7 +2988,7 @@ frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
 (* In a logical procedure, name trailing operands in declaration order
    or override positions immediately after a forwarded range.
    A skipped input needs a declared default or a forwarded place. *)
-frame-argument = [ CORE-NAME, ":" ], ( frame-operand | logical-value ) | ".." | "group", frame-arguments ;
+frame-argument = [ place-path, ":" ], ( frame-operand | logical-value ) | ".." | "group", frame-arguments ;
 frame-operand = [ "edit" | "move" | "take" | "&" ], frame-word
               | [ "edit" ], frame-word, "[", frame-window, "]"
               | [ "edit" | "&" ], frame-word, "[", logical-value, "]", { ".", CORE-NAME } ;
@@ -3140,11 +3141,11 @@ column-test = ( "all" | "any" ), finite-column, [ ".", finite-name, [ "(", ")", 
 positional-cell = family-constant, { ".", ( IDENT | family-name ) } ;
 result-cell = positional-cell | "..", ( field-literal | place-path ) ;
 result-group = result-cell, result-cell, { result-cell } ;
-argument-cell = [ CORE-NAME, ":" ], positional-cell | argument-range ;
+argument-cell = [ place-path, ":" ], positional-cell | argument-range ;
 argument-group = argument-cell, argument-cell, { argument-cell } ;
 (* Named operands occur in declaration order. With a range they immediately
    follow it. Without one they form a suffix in a logical call or constructor. *)
-frame-value-argument = [ CORE-NAME, ":" ], logical-value | argument-range
+frame-value-argument = [ place-path, ":" ], logical-value | argument-range
                      | ( "edit" | "move" ), frame-place, { frame-place }
                      | argument-group ;
 argument-range = "..", [ field-literal | place-path, [ ".." ] ] ;

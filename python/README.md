@@ -120,7 +120,7 @@ default group width. [Try it on a row](../core/std/README.md#reduce-a-view-to-on
 Use the dotted name for a [value module](../surface/std/README.md).
 `vive signature std.search --entry lower` shows a `Words` input,
 a `Value` key and an `Index` result. The Core query
-`vive signature std/search.vive --entry lower_bound` shows a `span`
+`vive signature std/search --entry lower_bound` shows a `span`
 and its physical exits. Both queries first look for `std/search.vive`
 in the working directory. Use the same spelling with `check`, `run`
 and `export`. For example, `vive run std/bit_unpack.vive bits_expand_msb8 128`
