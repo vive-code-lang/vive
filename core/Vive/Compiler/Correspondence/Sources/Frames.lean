@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Catalog
 import Vive.Compiler.Correspondence.FrameReader
-import Vive.Surface.Package.Sources
+import Vive.Surface.Package.FramedText
+import Vive.Surface.Frame.Pending
 import Vive.Source.Comments
 
 /-! Locate an authored frame or a generated helper in the retained
