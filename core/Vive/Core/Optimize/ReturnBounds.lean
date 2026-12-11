@@ -87,9 +87,8 @@ def Certificate.carriedPairs (c : Certificate p calls inputs) (yes no : List Nat
 def Proofs.returned (proof : Proofs p calls inputs) (ok : Bool) (pairs : List Fact) : Row :=
   let pcs := exits p ok
   if pcs.isEmpty then [] else pairs.filterMap fun f => do
-    guard (f.atExit p.decl ok)
     let fits := fun width => pcs.all fun pc => proof.atPC pc {f with width}
-    guard (fits 1)
+    guard (fits 1 && f.atExit p.decl ok)
     let width := ([8,6,4,3,2].find? fits).getD 1
     return {f with width}
 
