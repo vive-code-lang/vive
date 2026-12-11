@@ -102,7 +102,7 @@ private theorem cleanup (ran : Scheduler.runBank cfg a w .cleanup y n = .ok (nex
   obtain ⟨width,values,effects⟩ := sweep a.frame.proc.decl _ loop (by
     intro item s t change
     simp only [pure_bind] at change
-    unfold Provider.clearing
+    unfold Provider.clearing ValueInputs.clearedSlot?
     split at change
     · rename_i retained
       simp only [retained,Bool.not_true,Bool.false_and,Bool.false_eq_true,if_false]

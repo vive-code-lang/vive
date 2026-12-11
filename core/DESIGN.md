@@ -52,6 +52,8 @@ At block `^5`, the line `%buffer.5 = phi(^1.err %buffer.0.ok, ^2.err %buffer.1.o
 
 When a slot is read at a join, the [SSA builder](Vive/Core/SSA/Renaming.lean) installs a provisional name before following backedges. It ignores that name when comparing the inputs. If the remaining definitions agree and no recursive lookup used a parameter of this block, the builder returns the common name directly. Otherwise it records the inputs as a [block parameter](Vive/Core/SSA/Names.lean). The first such parameter records the edge order for all parameters at this join. [Substitution](Vive/Core/SSA/Substitution.lean) resolves equivalent names, including earlier uses of a provisional name. On entry to the block, [all parameter assignments](Vive/Core/SSA/Arguments.lean) read from the same predecessor state.
 
+For the `cleanup` instruction, SSA and the Reference provider share a [list of word and owner slots](Vive/Core/ValueInputs.lean). It excludes retained inputs. [`cleanup_iff`](../proofs/lean/ViveProofs/Optimization/Naming/Action.lean) proves that the list contains exactly the in-range slots marked for cleanup by the typing transition.
+
 ## Concurrency and resource identity
 
 The view example partitions *access* to one allocation. [`relay.vive`](examples/relay.vive) partitions *ownership* between workers. The sender gets the transmit grant and a word. The receiver gets the receive grant and a buffer. After both workers return, the parent loads the word from the returned buffer and releases it. In [`double-release.vive`](examples/double-release.vive), the child releases the allocation itself. The parent’s attempted release is rejected because its slot is vacant on the return edge.
