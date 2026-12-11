@@ -5,6 +5,13 @@ import Vive.Core.Reference.Interleaving.History
 import Vive.Core.Reference.Interleaving.HostControl
 
 namespace Vive.Core.Reference.BankLifetime
+
+theorem Fits.arity {p : Checked} {q : CheckedProc} (h : Fits p q name ids) (selected : Machine.findProc p name = .ok callee) :
+    ids.length = callee.decl.args.length := by
+  have width := h.2
+  rw [Interleaving.Hosted.found selected] at width
+  exact Option.some.inj width.symm
+
 namespace Linked
 
 open Scheduler (Task Activation Saved World)
@@ -20,11 +27,8 @@ theorem Body.at (h : Body p q rule) (site : q.code[i]? = some ins) : allows p q 
   obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp site
   exact h.2 ⟨i,inside⟩
 
-theorem Invocation.arity (h : Invocation p q name ids) (selected : Machine.findProc p name = .ok callee) :
-    ids.length = callee.decl.args.length := by
-  have width := h.2
-  rw [Interleaving.Hosted.found selected] at width
-  exact Option.some.inj width.symm
+theorem Invocation.passable (h : Invocation p q name ids) : Passable q.decl.slots.length ids :=
+  ⟨h.1, h.2.1⟩
 
 def Edges (q : CheckedProc) (y n : Nat) := y < q.code.size ∧ n < q.code.size
 

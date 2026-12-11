@@ -4,15 +4,16 @@ import Vive.Certification.Traversal
 import Vive.Core.IR.Display
 import Vive.Core.Reference.Interleaving.Instructions
 import Vive.Core.Reference.BankLifetime.Rules
+import Vive.Identifier.Distinct
 
 /-! The linked bank reader checks control flow, call positions and
     origins. Its evidence is consumed by the scheduler proofs. -/
 namespace Vive.Core.Reference.BankLifetime.Linked
 open Interleaving.Schedule (bounds)
+attribute [local instance] decideDistinct
 
 def Invocation (p : Checked) (caller : CheckedProc) (name : String) (ids : List Nat) :=
-  Passable caller.decl.slots.length ids ∧
-    (p.findProc? name).map (fun q => q.decl.args.length) = some ids.length
+  ids.Nodup ∧ Fits p caller name ids
 
 instance (p caller name ids) : Decidable (Invocation p caller name ids) := by unfold Invocation; infer_instance
 

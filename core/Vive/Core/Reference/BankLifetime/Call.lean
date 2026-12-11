@@ -20,8 +20,8 @@ theorem Active.call (all : Covered p rule) (h : Active p need a rule)
   | @entered _ _ child _ _ prepared found _ _ =>
     have code := all.found (Interleaving.Hosted.found found)
     have invoke := h.code.calls site
-    have arity := invoke.arity found
-    have allowed : Passable a.banks.size ids := by rw [h.size]; exact invoke.1
+    have arity := invoke.2.arity found
+    have allowed : Passable a.banks.size ids := by rw [h.size]; exact invoke.passable
     constructor
     · apply Tree.live
       refine ⟨code,?_,fun h => h,.saved h.code h.size edge allowed.1 rfl ?_ h.stack⟩

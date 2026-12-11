@@ -57,11 +57,12 @@ private theorem imported (typed : Inputs p.records q.decl args) (space : args.si
     change args[i]! = some (.owner id cells) at live
     have out_ : i ∉ vacancies q := by
       intro member
-      have listed := (Bool.and_eq_true_iff.mp (List.mem_filter.mp member).2).1
-      cases slot : q.decl.args[i]? <;> simp [slot] at listed
-      rename_i arg
-      have incoming := typed.present i arg slot
-      rw [←CallInventory.value_eq_join,live,listed.1] at incoming
+      obtain ⟨⟨arg, j⟩, slot, chosen⟩ := List.mem_filterMap.mp member
+      simp at chosen
+      obtain ⟨⟨⟨vacant, _⟩, _⟩, at_⟩ := chosen
+      subst j
+      have incoming := typed.present i arg (List.mk_mem_zipIdx_iff_getElem?.mp slot)
+      rw [←CallInventory.value_eq_join, live, vacant] at incoming
       contradiction
     simp [mark,out_,epoch]
 

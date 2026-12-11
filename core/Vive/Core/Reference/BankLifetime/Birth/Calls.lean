@@ -14,12 +14,6 @@ theorem requested_eq (at_ : Machine.findProc p name = .ok q) : requested p name 
   unfold requested
   rw [Interleaving.Hosted.found at_]; rfl
 
-theorem Fits.arity (h : Fits p q name ids) (selected : Machine.findProc p name = .ok callee) :
-    ids.length = callee.decl.args.length := by
-  have width := h.2
-  rw [Interleaving.Hosted.found selected] at width
-  exact Option.some.inj width.symm
-
 theorem Body.workers {pc : Nat} (ok : Body p q) (site : q.code[pc]? = some (.step .joinStart y n))
     (found : Parallel.site q pc = .ok fork) :
     Worker p q pc fork ∧ Fits p q fork.left.name fork.left.slots ∧ Fits p q fork.right.name fork.right.slots ∧
