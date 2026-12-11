@@ -4,6 +4,8 @@ A `vive.toml` manifest tells Vive which sources to check together and which proc
 
 Run the commands below from the repository root with Python 3.11+, the [pinned Core toolchain](../README.md#try-it) and Clang for native builds. Build the package compiler once with `./dev build packageCore`. The [Python wheel](../../python/README.md) also provides the package driver without a Lean installation.
 
+While editing the compiler, use `./dev package` to build `packageCore` before each invocation. Package paths are relative to your working directory. Lake writes to standard error, so you can pipe a query such as `./dev package interface core/tests/integration/packages/wire` directly into a JSON reader.
+
 ## Build and run an application
 
 Create a temporary project with a program and a test. The program parses a decimal string using the `ascii` library. Its test calls the same procedure and checks the result. The [integration test](../tests/integration/packages/native_applications.py) exercises both targets after a source edit.
