@@ -93,10 +93,6 @@ def rowEnvironments (ts : Array Token) (outer : Substitution.Bindings) : Array S
     scopes := scopes.push env
   return scopes
 
-/-- A bare member of a fragment can also be the name of a static
-    binder. Its inaccessible identity alone may bind the member. -/
-def privateMember (t : Token) := t.role matches .member _
-
 /-- A logical code qualifier can be two colon tokens or one deferred
     relative selector. A range delimiter is a single `..` token. -/
 def memberSite (ts : Array Token) (i : Nat) :=
@@ -131,29 +127,5 @@ def bindRow (names values : Array String) (removed : Nat) (template : Array Toke
           (memberBinding? env t.text).getD t.text
         else bindName env t.text
       {t with column,text}
-
-/-- A selected place is still one cell during nested row binding. Once
-    expansion finishes, restore its selector delimiters for expression
-    parsing. The cell grammar allows names and integers inside indices. -/
-private def selectorWords (text : String) : List String :=
-  let name := fun c => c != '[' && c != ']' && c != '.' && c != ':'
-  (text.toList.splitBy fun a b => name a && name b).map String.mk
-
-/-- Each part carries the position of the substituted name. Give the
-    last part its width to preserve adjacency to the next token. -/
-def selectorParts (t : Token) : List Token :=
-  if Family.pathCell t.text then
-    let words := selectorWords t.text
-    let count := words.length
-    words.mapIdx fun i text => {t with text, width := if i+1 == count then t.width else 0}
-  else if privateMember t then [{t with role := .ordinary}]
-  else [t]
-
-def selectPaths (ts : Array Token) : Array Token :=
-  if ts.any (fun t => privateMember t || Family.pathCell t.text) then
-    match ts.back? with
-    | none => ts
-    | some marker => (ts.pop.toList.flatMap selectorParts).toArray.push marker
-  else ts
 
 end Vive.Surface.Frame

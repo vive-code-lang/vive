@@ -60,6 +60,22 @@ fn caller(n:word) -> x y total:word
 """, [WORD])
         assert observe(fn, 5) == (7, 5, 260)
 
+    def test_selected_static_properties(self):
+        fn = self.export("""codes Color = White=4 Black=1
+static codes Meta =
+  static for label prop in [High u8.max, Count Color.len]
+    static value := prop
+    label=value
+fn caller -> count limit total:word
+  sum := 0
+  static for prop in [Color.len u16.max]
+    static n := prop
+    static if prop > 1
+      sum +%= n
+  return Meta::Count, Meta::High, sum
+""", [])
+        assert observe(fn) == (2, 255, 65537)
+
     def test_imported_static_length(self):
         (self.work / "labels.vive").write_text("codes Level = First=8 Last=3\n")
         fn = self.export("""import labels.vive
