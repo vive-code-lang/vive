@@ -1,5 +1,6 @@
 import Vive.Source.LayoutQuery
 import Vive.Identifier.Fresh
+import Vive.Core.Check.Continuation
 import Vive.Core.Check.Ordinals
 import Vive.Core.Instantiation.Names
 import Vive.Core.KeyLower.SourceGraph
@@ -49,7 +50,7 @@ private def continuation (op : Op) (yes no : Nat) : Check.Continuation :=
     add a scheduler tick before its target. -/
 @[noinline] def primitiveWords (line : Line) (op : Op) (yes no : Nat)
     (following : List (Instr × Nat)) : List String :=
-  let raw := line.words.takeWhile (fun w => w != "->" && w != "else")
+  let raw := Check.Continuation.operationWords line.words
   let falls := following.head?.map Prod.snd == some yes
   if op.mayFail || !falls then raw ++ (continuation op yes no).words else raw
 
