@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.BitMask.Pack
 
+/-! Reference operations on dense and sparse resident arrays. Their search,
+    growth and permutation proofs are in Vive.Core.IndexedBuffer. -/
 namespace Vive.Core.IndexedBuffer
 
 /-- Search an index interval from either end without materializing the positions. -/
@@ -10,35 +12,9 @@ namespace Vive.Core.IndexedBuffer
     let i := if reverse then start+n else start
     if used i then some i else findIndex? used reverse (if reverse then start else start+1) n
 
-theorem findIndex?_eq (used : Nat → Bool) (reverse : Bool) (start count : Nat) :
-    findIndex? used reverse start count =
-      (if reverse then (List.range' start count).reverse else List.range' start count).find? used := by
-  induction count generalizing start with
-  | zero => cases reverse <;> rfl
-  | succ n ih =>
-    cases reverse
-    · cases h : used start <;> simp [findIndex?,List.range'_succ,ih,h]
-    · cases h : used (start+n) <;> simp [findIndex?,List.range'_concat,ih,h]
-
 /-- Return the first occupied slot in [start, limit), or limit if none exists. -/
 def findOccupied (cells : Array (Option α)) (start limit : Nat) : Nat :=
   (findIndex? (fun i => cells[i]?.join.isSome) false start (min limit cells.size - start)).getD limit
-
-theorem findOccupied_spec (cells : Array (Option α)) (start limit : Nat) :
-    let i := findOccupied cells start limit
-    (i = limit ∨ (start ≤ i ∧ i < min limit cells.size ∧ cells[i]?.join.isSome)) ∧
-    ∀ j, start ≤ j → j < min i cells.size → cells[j]?.join.isSome = false := by
-  simp only [findOccupied,findIndex?_eq,Bool.false_eq_true,↓reduceIte]
-  cases found : (List.range' start (min limit cells.size - start)).find? (fun k => cells[k]?.join.isSome) with
-  | none =>
-    simp only [Option.getD_none]
-    have gap := List.find?_range'_eq_none.mp found
-    exact ⟨Or.inl trivial, fun j lo hi => by simpa using gap j lo (by omega)⟩
-  | some i =>
-    simp only [Option.getD_some]
-    obtain ⟨used,inside,gap⟩ := List.find?_range'_eq_some.mp found
-    rw [List.mem_range'_1] at inside
-    exact ⟨Or.inr ⟨inside.1,by omega,used⟩, fun j lo hi => by simpa using gap j lo (by omega)⟩
 
 /-- A word of occupancy bits, padded with zeros beyond the end of the storage. -/
 def occupiedMask (cells : Array (Option α)) (start : Nat) : UInt64 :=
@@ -48,14 +24,6 @@ def occupiedMask (cells : Array (Option α)) (start : Nat) : UInt64 :=
     word owner and occupied sparse slots keep their original contents. -/
 def extend (cells : Array α) (n : Nat) (empty : α) : Array α :=
   cells ++ Array.replicate (n - cells.size) empty
-
-theorem extend_old (cells : Array α) (empty : α) (h : i < cells.size) :
-    (extend cells n empty)[i]? = cells[i]? := by
-  simp [extend, Array.getElem?_append, h]
-
-theorem extend_new (cells : Array α) (empty : α) (lo : cells.size ≤ i) (hi : i < n) :
-    (extend cells n empty)[i]? = some empty := by
-  simp [extend, Array.getElem?_append, Nat.not_lt_of_le lo, Array.getElem?_replicate, (show i - cells.size < n - cells.size by omega)]
 
 /-- An indexed exchange returns the original element and moves the incoming
     element into that position of the initialized prefix. -/
@@ -103,7 +71,8 @@ def copyWithin (live : Array α) (first stop dest : Nat) : Option (Array α) :=
     some (live.extract 0 dest ++ live.extract first stop ++ live.extract (dest+(stop-first)) live.size)
   else none
 
-private def admitsMove (cells : Array (Option α)) (first stop dest : Nat) : Bool :=
+/-- The source must be occupied. Only new target positions need vacancies. -/
+def admitsMove (cells : Array (Option α)) (first stop dest : Nat) : Bool :=
   let count := stop - first
   if first ≤ stop ∧ stop ≤ cells.size ∧ dest ≤ cells.size ∧ count ≤ cells.size - dest then
     (List.range count).all fun i =>
@@ -119,22 +88,6 @@ def moveWithin (cells : Array (Option α)) (first stop dest : Nat) : Option (Arr
     let order := if first < dest then positions.reverse else positions
     some (order.foldl (fun live i => live.swapIfInBounds (first + i) (dest + i)) cells)
   else none
-
-/-- A live source and vacant newly covered cells guarantee the transfer succeeds. -/
-theorem moveWithin_admitted {cells : Array (Option α)} {first stop dest : Nat}
-    (bounds : first ≤ stop ∧ stop ≤ cells.size ∧ dest ≤ cells.size ∧ stop - first ≤ cells.size - dest)
-    (source : ∀ i, i < stop - first → cells[first + i]!.isSome = true)
-    (space : ∀ i, i < stop - first →
-      (first ≤ dest + i ∧ dest + i < stop) ∨ cells[dest + i]!.isNone = true) :
-    (moveWithin cells first stop dest).isSome = true := by
-  have admitted : admitsMove cells first stop dest = true := by
-    simp only [admitsMove, if_pos bounds, List.all_eq_true]
-    intro i inRange
-    have within := List.mem_range.mp inRange
-    rcases space i within with overlap | vacant
-    · simp [source i within, overlap]
-    · simp [source i within, vacant]
-  simp [moveWithin, admitted]
 
 /-- Copy the original scalar range when the complete tail fits. -/
 def extendWithin (live : Array α) (cap first stop : Nat) : Option (Array α) :=
