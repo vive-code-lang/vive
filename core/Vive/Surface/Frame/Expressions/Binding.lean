@@ -31,7 +31,7 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
   if let some method := t.indexedMethod? then
     let some place := args[0]? | return none
     let some path ← indexedPath? place | return none
-    let some target ← calls.methodTarget? path.ty method true findCall observe | return none
+    let some target ← calls.methodTarget? (← get).cursor.path t.toSite path.ty method true findCall observe | return none
     let token := {t with text := target}
     return (← lookupCall token).map fun c =>
       let mode := calls.receiverMode c path.ty

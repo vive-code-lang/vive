@@ -51,13 +51,13 @@ private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Op
   if let some method := t.indexedMethod? then
     let some place := first | return none
     let some path ← selected? place | return none
-    let some target ← ctx.calls.methodTarget? path.ty method true findCall | return none
+    let some target ← ctx.calls.methodTarget? ctx.origin t.toSite path.ty method true findCall | return none
     let some c ← liftM (ctx.calls.lookup target) | return none
     let choice := resolved ctx (← get) t target c
     return some {choice with indexedMode := ctx.calls.receiverMode c path.ty}
   let indexedType := fun place => do return (← selected? place).map (·.ty)
   let symbols := (← syntaxContext).values?
-  let cursor : Surface.Cursor := {path := "",tokens := #[],fieldNames := (← get).scope.fieldNames,values? := symbols}
+  let cursor : Surface.Cursor := {path := ctx.origin,tokens := #[],fieldNames := (← get).scope.fieldNames,values? := symbols}
   let some (receiver,target) ← ctx.calls.receiverTarget? t cursor nameType indexedType findCall | return none
   let s ← get
   let signature ← liftM (ctx.calls.lookup target)

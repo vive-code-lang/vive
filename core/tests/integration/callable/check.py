@@ -63,6 +63,8 @@ def implementations(work):
         assert json.loads(report)["effects"]["deadlockFree"] is promised, worker
     generic = HERE / "generic.vive"
     compare(work, generic, "exercise", [((0,), 0), ((42,), 42)])
+    reject(work, generic.read_text().replace("Once.take_value(move callback)", "callback.take_value()"),
+           "pass the receiver first with 'move'")
     reject(work, generic.read_text().replace("type Item = T;", "type Item = word;"),
            "slot 2 'value' has type ref<U>, expected ref<word>")
     reject(work, """
@@ -103,6 +105,12 @@ def main(work):
 
     (work / "accumulate.vive").write_text((CORE / "std/accumulate.vive").read_text())
     source = SOURCE.read_text().replace("../../../std/accumulate.vive", "accumulate.vive")
+    receiver = source.replace("Accumulate.push(edit state,", "state.push(")
+    reject(work, receiver, "calls Accumulate: push")
+    selected = work / "selected.vive"
+    selected.write_text("calls Accumulate: push\n" + receiver)
+    result = subprocess.check_output([BIN / "vive", "run", selected, "static_fold", "17", "25"])
+    assert json.loads(result)["result"] == 42
     reject(work, source.replace("  current = get_total", ""), "missing implementation")
     reject(work, source.replace("type Item = word", "type Item = bool", 1),
            "'Accumulate.push' (slot 2 'item' has type word, expected bool)")

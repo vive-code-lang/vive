@@ -9,6 +9,32 @@ import Vive.Surface.Syntax.Cursor
 /-! Select a method and receiver through the caller’s imports and type aliases. -/
 namespace Vive.Surface.Frame.Callables
 
+@[inline] private def memberProcedure? (s : Callables) (protocol method : String)
+    (alias : InterfaceAlias) : Option (String × Callable) := do
+  let name := alias.qualifier ++ "_" ++ method
+  let c ← s.find? name
+  let id ← c.frame.member
+  guard (id.protocol == protocol && id.name == method)
+  return (name,c)
+
+/-- An unconstrained parameter has no implementation to select. Only
+    suggest interface names that the caller can actually resolve. -/
+private def unboundMember? (s : Callables) (param method : String) : Option String := do
+  let methods := s.memberNames fun members => members.protocols.toList.flatMap fun (protocol,aliases) =>
+    aliases.filterMap fun alias => do
+      let (_,c) ← s.memberProcedure? protocol method alias
+      return (alias.qualifier,c)
+  let (name,c) ← methods.head?
+  let reason := s!"method '{method}' on type parameter '{param}' needs an interface"
+  unless methods.all (·.1 == name) do
+    let names := (methods.map fun (n,_) => n ++ "." ++ method).eraseDups.mergeSort (· ≤ ·)
+    return s!"{reason}. Pass the receiver first to one of {String.intercalate ", " names}."
+  let mode := c.mode (← c.frame.formals.find? (·.live))
+  if mode == .take then
+    return s!"{reason}. Call '{name}.{method}' and pass the receiver first with 'move'."
+  let marker := if mode == .edit then " with 'edit'" else ""
+  return s!"{reason}. Pass the receiver first{marker} to '{name}.{method}'. In an indented file, you can select 'calls {name}: {method}'."
+
 /-- Look up a method among the receiver's implementations, through the
     caller's imports. Aliases of the same declaration count once. -/
 def boundMember? (s : Callables) (ty method : String) (receiver : Core.Ty) : Except String (Option String) := do
@@ -19,12 +45,9 @@ def boundMember? (s : Callables) (ty method : String) (receiver : Core.Ty) : Exc
   for r in keys do
     for protocol in s.associated.protocols.getD r {} do
       for member in s.interfaceNames protocol do
-        let n := member.qualifier ++ "_" ++ method
-        let some c := s.find? n | continue
-        let some id := c.frame.member | continue
-        if id.name != method || id.protocol != protocol then continue
+        let some (n,c) := s.memberProcedure? protocol method member | continue
         unless s.associated.entries.contains (c.memberKey r) ||
-            (s.package.isNone && s.associated.entries.contains (.group id.protocol r)) do continue
+            (s.package.isNone && s.associated.entries.contains (.group protocol r)) do continue
         let key := c.memberKey exact
         if let some (other,prior) := found then
           if other != key then
@@ -145,7 +168,7 @@ private def providerTarget? (s : Callables) (receiver : Core.Ty) (stem : String)
 
 /-- Try type-specific methods before the free procedure in the caller's scope. -/
 def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
-    (ty method : String) (allowFree : Bool) (findCall : String → m (Option String))
+    (path : String) (site : Site) (ty method : String) (allowFree : Bool) (findCall : String → m (Option String))
     (observe : Core.Ty → String → m Unit := fun _ _ => pure ()) : m (Option String) := do
   if ty == "mutbytes" && method == "write" then return none
   let spelling := unanchored ty
@@ -154,11 +177,15 @@ def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   if let some target ← select written then return some target
   let stem := Source.Targets.name method
   let applied := fun n => if stem == method then n else s.nominals.call (n ++ method.drop stem.length)
+  let member (result : Except String (Option String)) : m (Option String) :=
+    match result with
+    | .ok name => pure (name.map applied)
+    | .error why => liftM (failAt path site "S_CALL" why)
   let scope := s.typeScope
   let storage := scope.resolve s.parameters spelling
   if let .ok type := storage then
     observe type.referent stem
-    if let some target ← liftM (s.boundMember? ty stem type.referent) then return some (applied target)
+    if let some target ← member (s.boundMember? ty stem type.referent) then return some target
   if s.aliasScope.isSome && written.any (fun n => (scope.alias? n).isSome) then
     let expanded ← liftM storage
     let heads ← liftM (receiverHeads expanded.spelling)
@@ -167,7 +194,10 @@ def methodTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
   unless allowFree do return none
   if let some target ← findCall method then return some target
   let .ok receiver := storage | return none
-  return (← liftM (s.providerTarget? receiver.referent stem)).map applied
+  if let some target ← member (s.providerTarget? receiver.referent stem) then return some target
+  if let .var param := receiver.referent then
+    if let some why := s.unboundMember? param stem then return ← member (.error why)
+  return none
 
 def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     (t : Token) (cursor : Cursor) (typeOf : String → m (Option String))
@@ -191,7 +221,7 @@ def receiverTarget? [Monad m] [MonadLiftT (Except String) m] (s : Callables)
     if named.isNone && ((fieldPath place).1 matches .index ..) then indexedType place else pure named
     | return none
   let allowFree := !s.package.any (·.qualifier root) && !physicalName root stem
-  let some target ← s.methodTarget? ty method allowFree findCall observe | return none
+  let some target ← s.methodTarget? cursor.path t.toSite ty method allowFree findCall observe | return none
   return some (⟨place,ty⟩,target)
 
 end Vive.Surface.Frame.Callables
