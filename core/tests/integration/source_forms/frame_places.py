@@ -68,11 +68,25 @@ fn named seed -> out
     return reason
   read(doubled, value: result, code: reason)?
   return result
+
+struct Meter value:word
+private fn Meter_read(edit meter:Meter, n, step=2) -> value ! code
+  meter.value += n
+  if !n fail 9
+  return meter.value * step
+fn measured n -> out
+  meter := Meter(10)
+  if !try meter.read(n, value: first, code: reason)
+    return reason
+  if try meter.read(.., step: 3, value: second)
+    return first + second
+  return code
 """)
-    run_cases(path, 'named', work, [(0, 9), (4, 16)])
-    report = subprocess.check_output([BIN/'vive', 'coverage', path, 'named'])
-    proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
-    assert proof['status'] == 'proved', proof['firstUnsupported']
+    for name, success in [('named', 16), ('measured', 82)]:
+        run_cases(path, name, work, [(0, 9), (4, success)])
+        report = subprocess.check_output([BIN/'vive', 'coverage', path, name])
+        proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
+        assert proof['status'] == 'proved', proof['firstUnsupported']
 
 
 def imported_split(work):

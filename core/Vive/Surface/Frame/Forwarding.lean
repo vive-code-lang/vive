@@ -58,41 +58,6 @@ def namedRange (site : Token) (args : List α) (fields : List β)
       positional := positional.push arg
   expandRangeM site positional.toList fields isRange fun gap omitted => fill gap omitted labels.toList
 
-/-- Append operands in formal order. A matching override takes the place of
-    the default, so its supply action is skipped. -/
-@[specialize] def selectOverrides [Monad m] (key : β → String) (supply : β → String → m α)
-    (extra : Token → m (Array α)) : List β → List (Token × α) → Array α → m (Array α)
-  | [], [], out => pure out
-  | [], (label,_)::_, _ => extra label
-  | f::fs, labels, out =>
-    let k := key f
-    let named := match labels with
-      | (label,value)::more => if label.text == k then some (value,more) else none
-      | [] => none
-    if let some (value,more) := named then
-      selectOverrides key supply extra fs more (out.push value)
-    else do
-      let value ← supply f k
-      selectOverrides key supply extra fs labels (out.push value)
-
-/-- Without a range, names form a suffix. Each omitted position needs
-    a default from the declaration. A physical frame has no defaults. -/
-def namedSuffix (kind : String) (fields : List β) (key : β → String) (args : List α)
-    (named : α → Option (Token × α)) (default? : String → Option α) : Except String (List α) := do
-  let (front, rest) := args.span fun a => (named a).isNone
-  let labels ← rest.mapM fun a => do
-    let some pair := named a | throw "a positional operand follows a named operand"
-    return pair
-  let unordered := fun (name : String) => s!"'{name}': supply unique names in declaration order"
-  let supply := fun (_ : β) (name : String) => do
-    if let some value := default? name then return value
-    if labels.any (·.1.text == name) then throw (unordered name)
-    throw s!"missing required {kind} '{name}'"
-  let extra := fun (label : Token) =>
-    if fields.any (fun f => key f == label.text) then .error (unordered label.text)
-    else .error s!"unknown {kind} '{label.text}'"
-  return (← selectOverrides key supply extra (fields.drop front.length) labels front.toArray).toList
-
 def placeOverrides (omitted : List β) (overrides : List (Token × α))
     (key : β → String) (supply : β → Compile α) : Compile (List α) := do
   let extra := fun (label : Token) =>

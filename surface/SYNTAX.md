@@ -466,7 +466,9 @@ order. You can rename an output on either exit the same way.
 When you supply the entire frame, you can omit `..` and name the
 trailing places. For `fn read(x:word) -> value:word ! code:word`,
 `if try read(x, value: n, code: reason)` binds `n` on success and
-`reason` on refusal.
+`reason` on refusal. A tested method such as
+`if try meter.read(x, value: n, code: reason)` also accepts these labels.
+Its inputs use the usual method defaults.
 
 Use `if !try` when you want to handle refusal next to the call.
 For example, `if !try invoke advance(..) return 0` takes the early

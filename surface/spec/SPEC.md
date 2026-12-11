@@ -823,7 +823,16 @@ its trailing operands. Supply every input and destination, even if a
 logical input has a default. The names must be unique and in declaration
 order. For `fn read(x:word) -> value:word ! code:word`,
 `if try read(x, value: n, code: reason)` binds the same frame as
-`if try read(x, n, reason)`. [Both exits](../../core/tests/integration/source_forms/frame_places.py)
+`if try read(x, n, reason)`.
+
+A tested receiver call binds its live inputs as a logical call, including
+declared defaults. Supply the vacant places after those inputs. You can
+name a suffix of these places or forward them with `..`. For a method
+with inputs `n, step=2` and exits `-> value ! code`,
+`if try meter.read(n, value: first, code: reason)` uses step 2.
+`if try meter.read(.., step: 3, value: second)` uses the visible `n`
+and binds `second` on success or `code` on refusal.
+[Both exits](../../core/tests/integration/source_forms/frame_places.py)
 
 In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, `select.eq tag mode 0 cold hot` has the same operands as `select.eq(tag, mode, 0, cold, hot)`. `select.nz tag mode hot cold` expresses the same eager selection with the nonzero arm first. The whitespace rule also applies to `invoke send header .. written ?`. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.
 
