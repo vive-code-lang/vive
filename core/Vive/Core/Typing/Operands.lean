@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Identifier.Distinct
 import Vive.Core.Typing.Objects
 import Vive.Core.TypeBindings
 import Vive.Core.Check.Operands
@@ -12,6 +13,8 @@ import Vive.SystemViewCheck
     field paths and branch targets are the ones consumed by Reference and native
     lowering. No rule parses an opcode string or invokes the source resolver. -/
 namespace Vive.Core.Typing
+
+attribute [local instance] decideDistinct
 
 /-- Require a particular entry to exist, without comparing whole procedure bodies. -/
 def Found (o : Option α) (P : α → Prop) : Prop := ∃ a, o = some a ∧ P a

@@ -7,6 +7,8 @@ import Vive.Core.Typing.Rules
     bound on the number of times an instruction can execute. -/
 namespace Vive.Core.Typing
 
+attribute [local instance] decideDistinct
+
 export Certification (Failure)
 
 private abbrev Verdict := Except Failure Unit

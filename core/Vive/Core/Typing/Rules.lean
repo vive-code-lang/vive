@@ -72,7 +72,11 @@ def Signature (g : Env) : Prop :=
       ∀ root ∈ s.roots, ∃ t ∈ d.args, t.name = root ∧ t.live ∧ root ∈ d.yes ∧ root ∈ d.no
     else (s.byteSource.isSome = s.live ∧ (∀ src ∈ s.byteSource.toList, src.admitted d.args ∧ s.ty.isByteView))
 
-instance : Decidable (Signature g) := by unfold Signature; infer_instance
+attribute [local instance] decideDistinct
+
+instance : Decidable (Signature g) := by
+  unfold Signature
+  repeat' first | exact decideIndexed g.slots _ | refine @instDecidableAnd _ _ inferInstance ?_
 
 def Boundary (g : Env) (notes : Notes) : Prop :=
   Signature g ∧ (∀ use ∈ declaredUses g, use ∈ notes.permissions) ∧
