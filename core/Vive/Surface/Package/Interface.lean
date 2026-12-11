@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals.Hex
 import Vive.Identifier.Qualified
+import Vive.Surface.Intrinsic
 import Vive.Source.Visibility
 import Vive.Surface.Elaboration.Numeric
 import Vive.Surface.Frame.TypeNames
@@ -151,7 +152,7 @@ def Scope.type (s : Scope) (m : Interface) (name : String) : Result (Interface Ã
 /-- The declaring module may provide a nominal with a view type's
     ordinary spelling. An exact origin selects the original context. -/
 def Interface.builtin (m : Interface) (label : String) :=
-  label == "Bool" || (["Word","Bytes","Words"].contains label && !m.types.contains label)
+  (Intrinsic.lookup? label m.types.contains).isSome
 
 def Scope.builtin? (s : Scope) (m : Interface) (name : String) : Option (Interface Ã— String) := do
   if m.builtin name then return (m,name)

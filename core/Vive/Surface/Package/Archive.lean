@@ -17,6 +17,7 @@ def Interface.readRequired (m : Interface) (row : Json) : Result Interface := do
   let d ← schemeHeader m.path unit
   unless d.name.text == (← row.getObjValAs? String "name") do
     throw "package scheme name disagrees with its definition"
+  m.bindScheme d
   m.collect unit m.path true source
 
 def Interface.fromApi (j : Json) : Result Interface := do

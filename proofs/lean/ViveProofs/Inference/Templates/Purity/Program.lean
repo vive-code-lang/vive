@@ -31,8 +31,8 @@ def ValidModule (ts : Table) (pub : Visible) (out : CheckedModule) :=
   Pure out.types out.functions (Helpers out.types ts pub)
 
 def Generated (src : Array Input) (env : TypeEnv) (ext pub : Visible) (fs : Array CheckedFunction) :=
-  ∃ checker ids z, prepare (workList src) env ext (schemes src) = .ok checker ∧
-    Reads (solveGroup src (workList src) (schemes src) pub) checker.problem (fs,ids) z
+  ∃ checker ids z, prepare (workList src) env ext (schemes env src) = .ok checker ∧
+    Reads (solveGroup src (workList src) (schemes env src) pub) checker.problem (fs,ids) z
 
 def Assembled (env : TypeEnv) (out : CheckedModule) :=
   out = {assemble env out.functions with numericSchemes := out.numericSchemes}
@@ -43,7 +43,7 @@ def Assembled (env : TypeEnv) (out : CheckedModule) :=
 theorem checkPrepared_iff (src : Array Input) (env : TypeEnv) (ext pub : Visible) (out : CheckedModule) :
     checkPrepared src env ext pub = .ok out ↔
       Lexical.WellFormed src env pub ∧ Generated src env ext pub out.functions ∧ Assembled env out ∧
-        ValidModule (schemes src) pub out ∧ Exports out.types (schemes src) pub out.numericSchemes := by
+        ValidModule (schemes env src) pub out ∧ Exports out.types (schemes env src) pub out.numericSchemes := by
   unfold checkPrepared
   constructor
   · intro ok
@@ -76,17 +76,17 @@ theorem checkPrepared_iff (src : Array Input) (env : TypeEnv) (ext pub : Visible
     apply bind_ok.mpr; exact ⟨out.numericSchemes,(exported_iff ..).mpr rows,pure_ok.mpr shape.symm⟩
 
 theorem checkPrepared_valid (ok : checkPrepared src env ext pub = .ok out) :
-    ValidModule (schemes src) pub out := ((checkPrepared_iff ..).mp ok).2.2.2.1
+    ValidModule (schemes env src) pub out := ((checkPrepared_iff ..).mp ok).2.2.2.1
 
 theorem checkProgram_valid (ok : checkProgram src imports = .ok out) :
-    ValidModule (schemes src) {} out := by
-  obtain ⟨_,_,h⟩ := bind_ok.mp ok
-  exact checkPrepared_valid h
+    ∃ env, environment src imports = .ok env ∧ ValidModule (schemes env src) {} out := by
+  obtain ⟨env,read,h⟩ := bind_ok.mp ok
+  exact ⟨env,read,checkPrepared_valid h⟩
 
 theorem accepts (src : Array Input) (env : TypeEnv) (ext pub : Visible) (fs : Array CheckedFunction) :
     (∃ out, checkPrepared src env ext pub = .ok out ∧ out.functions = fs) ↔
       Lexical.WellFormed src env pub ∧ Generated src env ext pub fs ∧
-        ValidModule (schemes src) pub (assemble env fs) := by
+        ValidModule (schemes env src) pub (assemble env fs) := by
   constructor
   · rintro ⟨out,ok,rfl⟩
     obtain ⟨legal,generated,shape,valid,_⟩ := (checkPrepared_iff ..).mp ok
