@@ -136,11 +136,16 @@ class Graph(CapturedFiles):
         self.inferred_providers = tuple(map(Path, snapshot.get('inferredProviders', ())))
         self.root = Module.from_outline(self.entry, proposed, snapshot['root'])
 
+    def authoring_request(self, operation, entry, library=None, **fields):
+        # The module reader restores a capture by physical path, including installed libraries.
+        return request(operation, path=str(self.entry), capture=self.capture, entry=entry,
+                       files={str(path): text for path, text in self._sources.items()},
+                       **self.options, **_provider(library), **fields)
+
     def selection(self, entry, library=None, *, expand=(), dependencies=False,
                   include_context=False, full_source=False):
-        result = request('authoring-context', path=str(self.entry), capture=self.capture,
-                       files={str(path): text for path, text in self._sources.items()}, entry=entry,
-                       expand=list(expand), dependencies=dependencies, context=include_context,
-                       full_source=full_source, **self.options, **_provider(library))
+        result = self.authoring_request('authoring-context', entry, library, expand=list(expand),
+                                        dependencies=dependencies, context=include_context,
+                                        full_source=full_source)
         self.require_current()
         return result
