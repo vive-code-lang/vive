@@ -113,7 +113,7 @@ SUITES = {
         *package_clients('mixed_check.py', 'interop_*.py'),
         python('packages/framed_files.py', 'nativeC', 'surfaceCompiler', 'vive',
                replay=INTEGRATION / 'packages/mixed_check.py'),
-        python('packages/mixed_oracle.py', 'packageCore'),
+        *package_clients('mixed_oracle.py', 'oracle_*.py'),
         python(ROOT / 'surface/tests/package-interop/task-projection/check.py', 'packageCore'),
         lean('packages/Effects.lean'),
     ],
