@@ -322,6 +322,11 @@ bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
 
+In `lane[i] = move i`, the index is saved before the move vacates `i`.
+The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
+the saved value through the move. This lets `sourceFramed` check a store
+that uses the destination of the move for both the index and the value.
+
 For a signed conversion such as `f32(i32.from_bits(x))`, `sourceFramed`
 checks the operations that recover the unsigned magnitude, round it once
 with `fp.of_word`, then restore the sign. This order also handles the

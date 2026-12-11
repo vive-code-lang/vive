@@ -3413,6 +3413,7 @@ fn caller(edit lane:mutbytes, val n) -> x y end
     result = observe(fn, data, len(data), 1)
     assert result == (2, 4, 6), result
     assert list(data) == [5, 1, 2, 2, 4], list(data)
+    check_framed(work)
 
 
 def check_framed(work):
