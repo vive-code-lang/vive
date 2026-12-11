@@ -17,7 +17,7 @@ abbrev Faults := Std.HashSet String
 private def table (p : Checked) (faults : Faults) (q : CheckedProc) :=
   (Typing.Authority.infer p q faults).val
 
-private def failure (p : Checked) (faults : Faults) (q : CheckedProc) : Typing.Failure :=
+private def failure (p : Checked) (faults : Faults) (q : CheckedProc) : Certification.Failure :=
   if q.decl.nativeLeaf.isSome && q.decl.capabilities.used then
     ⟨q.decl.name, none, "native declaration receives or returns a protocol grant"⟩
   else
@@ -33,7 +33,7 @@ private theorem accepts (p : Checked) (faults : Faults) :
     first p faults = none ↔ ∀ q ∈ p.procs, Typing.Protocols p q (table p faults q) faults := by
   simp [first, List.find?_eq_none]
 
-def certifyWith (p : Checked) (faults : Faults) : Except Typing.Failure (Plan p) :=
+def certifyWith (p : Checked) (faults : Faults) : Certification.Result (Plan p) :=
   match h : first p faults with
   | some q => .error (failure p faults q)
   | none => .ok ⟨table p faults,faults,(accepts p faults).mp h⟩
@@ -65,16 +65,16 @@ private theorem inferWith (good : Plan p) :
   unfold certifyWith
   split <;> first | exact ⟨_,rfl⟩ | simp_all
 
-private def faultFailure (plan : Plan p) : Typing.Failure :=
+private def faultFailure (plan : Plan p) : Certification.Failure :=
   let reason := "cannot propagate the declared fault set through this grant"
   (p.procs.findSome? fun q =>
     let grants := plan.atProc q
     let bad := (List.range q.code.size).find? fun i =>
       grants[i]?.isSome && !decide (FaultRule plan.faulty q i q.code[i]!)
-    bad.map fun i => Typing.Failure.mk q.decl.name (some i) reason).getD ⟨"",none,reason⟩
+    bad.map fun i => Certification.Failure.mk q.decl.name (some i) reason).getD ⟨"",none,reason⟩
 
 def certifyUnwindWith (p : Checked) (faults : Faults) :
-    Except Typing.Failure {plan : Plan p // FaultAware plan} := do
+    Certification.Result {plan : Plan p // FaultAware plan} := do
   let plan ← certifyWith p faults
   if h : FaultAware plan then return ⟨plan,h⟩
   else throw (faultFailure plan)
@@ -104,8 +104,8 @@ theorem certifyUnwindWith_iff :
 
 /-- Check the compiler-issued fault classification against all reachable
     grant contexts. The same full set is used for parked-frame checks. -/
-def certifyUnwind (p : Checked) : Except Typing.Failure {plan : Plan p // FaultAware plan} := do
-  let faults ← p.faultingProcs.mapError (Typing.Failure.mk "" none)
+def certifyUnwind (p : Checked) : Certification.Result {plan : Plan p // FaultAware plan} := do
+  let faults ← p.faultingProcs.mapError (Certification.Failure.mk "" none)
   certifyUnwindWith p (.ofList faults)
 
 theorem certifyUnwind_iff : (certifyUnwind p).isOk ↔

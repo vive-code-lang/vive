@@ -2,7 +2,6 @@
 import Vive.Core.Reference.ByteOrigin.Provider
 
 namespace Vive.Core.Reference.ByteOrigin
-open FrameOccupancy.Composition (Failure)
 
 private def reason [Measure] (p : Checked) (q : CheckedProc) (row : Row) : Instr → String
   | .ret _ => "a returned byte descriptor has an unresolved argument origin"
@@ -13,7 +12,7 @@ private def reason [Measure] (p : Checked) (q : CheckedProc) (row : Row) : Instr
       | none => "unresolved transfer of byte descriptors through this instruction"
   | _ => "unresolved transfer of byte descriptors on this edge"
 
-def certify [Measure] (p : Checked) : Except Failure (PLift (Plan p)) := do
+def certify [Measure] (p : Checked) : Certification.Result (PLift (Plan p)) := do
   let loans ← OctetLifetime.certify p
   if proof : Covers p then return ⟨⟨proof,loans.down⟩⟩
   for q in p.procs do
@@ -27,6 +26,6 @@ def certify [Measure] (p : Checked) : Except Failure (PLift (Plan p)) := do
 
 abbrev PhysicalPlan (p : Checked) := @Plan Measure.bytes p
 
-def certifyPhysical (p : Checked) : Except Failure (PLift (PhysicalPlan p)) := @certify Measure.bytes p
+def certifyPhysical (p : Checked) : Certification.Result (PLift (PhysicalPlan p)) := @certify Measure.bytes p
 
 end Vive.Core.Reference.ByteOrigin

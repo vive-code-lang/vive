@@ -11,7 +11,7 @@ import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Execution
     is a transition and may be repeated for arbitrarily many ticks. -/
 namespace Vive.Core.Reference.Interleaving.Runnable
 
-open FrameOccupancy.Composition (Inputs Failure)
+open FrameOccupancy.Composition (Inputs)
 open Ownership (Asset)
 open Ownership.Arena (pending)
 
@@ -33,7 +33,7 @@ structure Certificate (src : Program) (p : Checked) (q : CheckedProc) (names : L
   fresh : q.decl.capabilities.entry.model = (grants q).entry
 
 def certify (src : Program) (p : Checked) (name : String) (q : CheckedProc) (names : List String)
-    (resolved : p.findProc? name = some q) (auth : Authority.Plan p) : Except Failure (Certificate src p q names) := do
+    (resolved : p.findProc? name = some q) (auth : Authority.Plan p) : Certification.Result (Certificate src p q names) := do
   let operands ← check src p names
   if fresh : q.decl.capabilities.entry.model == (grants q).entry then
     return ⟨operands.down,auth,member resolved,eq_of_beq fresh⟩
