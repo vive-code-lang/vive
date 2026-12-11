@@ -1,0 +1,43 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Instantiation.Callees
+import Vive.Analysis.Reachable.Fold
+
+/-! Traverse the concrete call graph of a checked program. -/
+namespace Vive.Core
+
+abbrev ProcInstance.reachableFromRoots := @Analysis.Reachable.reachableFromRoots ProcInstance _ _ _
+
+def ProcInstance.reachableFrom (root : ProcInstance) (callees : ProcInstance → Result (List ProcInstance)) :=
+  ProcInstance.reachableFromRoots [root] callees
+
+/-- Specialization and optimization visit the same concrete call instances.
+    Each traversal indexes its own checked revision once. -/
+def Checked.instancesFrom (p : Checked) (roots : List ProcInstance) : Result (List ProcInstance) :=
+  let byName := p.proceduresByName
+  ProcInstance.reachableFromRoots roots (p.indexedCallees byName)
+
+def Checked.reachableInstances (p : Checked) (entry : String) : Result (List ProcInstance) :=
+  p.instancesFrom [⟨entry,[]⟩]
+
+/-- Reuse the traversal's first-match index for optional and required lookups. -/
+structure InstanceReader where
+  find? : String → Option CheckedProc
+  procedure : String → Result CheckedProc
+  instancesFrom : List ProcInstance → Result (List ProcInstance)
+
+abbrev Checked.instanceReader (p : Checked) : InstanceReader :=
+  ⟨p.findProc?, p.procedure, p.instancesFrom⟩
+
+@[inline] private def indexedReader (p : Checked) : InstanceReader :=
+  let index := p.proceduresByName
+  let find := fun name => index[name]?
+  { find? := find
+    procedure := fun name => (find name).elim (.error s!"unknown procedure '{name}'") .ok
+    instancesFrom := fun roots => ProcInstance.reachableFromRoots roots (p.indexedCallees index) }
+
+@[csimp] private theorem instanceReader_eq : Checked.instanceReader = indexedReader := by
+  funext p
+  simp only [Checked.instanceReader,indexedReader,Checked.proceduresByName_eq]
+  rfl
+
+end Vive.Core
