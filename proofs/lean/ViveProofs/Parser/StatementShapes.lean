@@ -22,6 +22,7 @@ def braced := literal "{" ⋅ many (ref "statement") ⋅ literal "}"
 def rhs := value ⋅ semi
 def init := literal ":=" ⋅ rhs
 def assign := ref "place" ⋅ literal "=" ⋅ rhs
+def compound := ident ⋅ optional ValueShapes.field ⋅ ref "numeric-op" ⋅ literal "=" ⋅ rhs
 def bind := ident ⋅ optional (literal ":" ⋅ ref "type") ⋅ init
 def pattern := ref "path" ⋅ optional ValueShapes.binders
 def outcome := ValueShapes.header ⋅ literal ":=" ⋅ value ⋅ literal "else" ⋅ block
@@ -49,7 +50,7 @@ end StatementShapes
 open StatementShapes in
 def statementShapes : Rules := expressionShapes ++ kinds.map (fun k => ("statement",ref k)) ++ [
   ("block",braced), ("place",ident), ("place",ident ⋅ ValueShapes.field), ("place",ident ⋅ ValueShapes.index),
-  ("assignment",assign), ("binding",StatementShapes.bind), ("outcome-binding",outcome), ("record-binding",unpack),
+  ("assignment",assign), ("assignment",compound), ("binding",StatementShapes.bind), ("outcome-binding",outcome), ("record-binding",unpack),
   ("host-capture",capture), ("failure-binding",failure), ("return",ret), ("return",ref "returned-match"),
   ("returned-match",returned), ("match",matched), ("path",ident), ("pattern",pattern), ("arm",arm),
   ("returned-arm",returnedArm), ("conditional",conditional), ("loop",loop), ("count-iteration",count),

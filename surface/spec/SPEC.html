@@ -2322,7 +2322,8 @@ record-binding = &quot;(&quot;, pattern-binding, &quot;,&quot;, [ pattern-bindin
 failure-binding = &quot;using&quot;, ( &quot;keep&quot; | &quot;replace&quot; ), IDENT, &quot;:=&quot;, expression, &quot;;&quot; ;
 binding = [ &quot;using&quot; ], IDENT, [ &quot;:&quot;, type ], &quot;:=&quot;, expression, &quot;;&quot; ;
 host-capture = &quot;view&quot;, IDENT, &quot;:=&quot;, expression, &quot;;&quot; ;
-assignment = place, &quot;=&quot;, expression, &quot;;&quot; ;
+assignment = place, &quot;=&quot;, expression, &quot;;&quot;
+           | IDENT, [ &quot;.&quot;, IDENT ], numeric-op, &quot;=&quot;, expression, &quot;;&quot; ;
 place = IDENT, { &quot;.&quot;, IDENT | &quot;[&quot;, expression, &quot;]&quot; } ;
 return = &quot;return&quot;, [ expression ], &quot;;&quot; | returned-match ;
 returned-match = &quot;return&quot;, &quot;match&quot;, expression, &quot;{&quot;, returned-arm, { returned-arm }, &quot;}&quot;, &quot;;&quot; ;
@@ -2883,6 +2884,15 @@ the applicable capture or resource cleanup path. For instance,
 <code>(n + 1) - 1</code> traps at the upper bound of <code>n</code> even though the final
 mathematical value would equal <code>n</code>. Multiplication by zero and later
 conversions also preserve earlier failures. <a href="../../core/Vive/Surface/Elaboration/Constants.lean">Constant evaluation</a></p>
+<p>A numeric local, parameter or <a href="#s-record-009">single record field</a> can be
+updated in place with any <code>numeric-op</code> followed by <code>=</code>. In
+<code>balance -= price + fee;</code>, compute <code>balance - (price + fee)</code> under the
+ordinary domain checks, then assign the result to <code>balance</code>. The previous
+value and the complete right-hand expression are each read once, in that
+order. For <code>row.bits &lt;&lt;%= count;</code>, the masked shift uses the field's
+full unsigned domain and the count's independent numeric domain. Indexed
+byte stores retain their <a href="#s-library-020">separate syntax and checks</a>.
+<a href="../tests/component/test_record_field_replacement.py">Update cases</a></p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
 <tr>
@@ -3491,7 +3501,7 @@ domain Total = 0..6;
 pub sum_before(n: Count) -&gt; Total {
     total := 0;
     for i in ..n {
-        total = total + Total(i);
+        total += Total(i);
     }
     return total;
 }

@@ -80,6 +80,11 @@ Keep `n = 0` and change `mode` to 1. The helper still returns `Err(0)`. This tim
 {"status":"trap"}
 ```
 
+Write `total += amount;` for `total = total + amount;`. A single numeric
+record field can also be updated. For example, `row.total -= price + fee;`
+subtracts the sum of `price` and `fee`. Read the previous value once and
+publish the replacement only after all the checks succeed.
+
 A typed destination can supply the domain for a byte or word read. Here
 `at` checks the index and returns the selected byte only if it fits `Digit`.
 

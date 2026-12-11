@@ -2704,7 +2704,8 @@ record-binding = "(", pattern-binding, ",", [ pattern-binding, { ",", pattern-bi
 failure-binding = "using", ( "keep" | "replace" ), IDENT, ":=", expression, ";" ;
 binding = [ "using" ], IDENT, [ ":", type ], ":=", expression, ";" ;
 host-capture = "view", IDENT, ":=", expression, ";" ;
-assignment = place, "=", expression, ";" ;
+assignment = place, "=", expression, ";"
+           | IDENT, [ ".", IDENT ], numeric-op, "=", expression, ";" ;
 place = IDENT, { ".", IDENT | "[", expression, "]" } ;
 return = "return", [ expression ], ";" | returned-match ;
 returned-match = "return", "match", expression, "{", returned-arm, { returned-arm }, "}", ";" ;
@@ -3272,6 +3273,16 @@ the applicable capture or resource cleanup path. For instance,
 mathematical value would equal `n`. Multiplication by zero and later
 conversions also preserve earlier failures. [Constant evaluation](../../core/Vive/Surface/Elaboration/Constants.lean)
 
+A numeric local, parameter or [single record field](#s-record-009) can be
+updated in place with any `numeric-op` followed by `=`. In
+`balance -= price + fee;`, compute `balance - (price + fee)` under the
+ordinary domain checks, then assign the result to `balance`. The previous
+value and the complete right-hand expression are each read once, in that
+order. For `row.bits <<%= count;`, the masked shift uses the field's
+full unsigned domain and the count's independent numeric domain. Indexed
+byte stores retain their [separate syntax and checks](#s-library-020).
+[Update cases](../tests/component/test_record_field_replacement.py)
+
 | Operation | Nonnegative domain | Domain with negative values |
 | --- | --- | --- |
 | Addition | The low word of the sum must be at least the left operand. A smaller word indicates carry. | The signed sum must fit −2⁶³ through 2⁶³ − 1. |
@@ -3813,7 +3824,7 @@ domain Total = 0..6;
 pub sum_before(n: Count) -> Total {
     total := 0;
     for i in ..n {
-        total = total + Total(i);
+        total += Total(i);
     }
     return total;
 }
