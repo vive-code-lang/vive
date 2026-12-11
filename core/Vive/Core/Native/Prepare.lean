@@ -9,11 +9,6 @@ import Vive.HostView.Invalidation
 
 namespace Vive.Core.Native
 
-def CallBoundary.context (boundary : CallBoundary)
-    (imported : String → Nat → CallSummary) (abi : HostView.ABI) : EffectContext :=
-  { lookup := imported, isCallback := abi.isCallback,
-    admittedFields := if abi matches .callbacks then false else boundary.admitsByteLoans }
-
 def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Bool)
     (freshBanks := true) (boundary : CallBoundary := .bare) (hostLayout : Option Layout := none) (inputs : Option InputPlan := none)
     (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (separate := false)

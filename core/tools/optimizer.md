@@ -156,7 +156,9 @@ the reachable graph and builds a local plan only for the selected worker.
 agrees with selecting the worker from the full Core plan given the same
 graph, root, policy, pass options and effect context.
 
-For `guards`, `boundsAvailableInProduction` identifies a certificate already available to native lowering. Inspection can compute additional bounds on demand. For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
+The `guards` stage uses the host export's loan rules. A probe reads the worker plan that produced its C. `boundsAvailableInProduction` says whether native lowering already had a word bounds certificate. If it did not, inspection can compute one for the selected comparisons. For example, in [`observe_field`](../tests/integration/checked_optimizer/hosts.vive), constant propagation can reuse a record field across a disjoint byte store. Disabling `constants` makes the store need the bounds table.
+
+For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
 
 For an indexed read, the loop report gives the table prefix the keys
 can reach. Byte views use bytes. Typed arrays, buffers and slices use

@@ -21,6 +21,11 @@ inductive CallBoundary where
 
 def CallBoundary.admitsByteLoans (boundary : CallBoundary) := !(boundary matches .bare)
 
+def CallBoundary.context (boundary : CallBoundary)
+    (imported : String → Nat → CallSummary) (abi : HostView.ABI) : EffectContext :=
+  { lookup := imported, isCallback := abi.isCallback,
+    admittedFields := if abi matches .callbacks then false else boundary.admitsByteLoans }
+
 /-- The checked program, worker ABI and runtime requirements of one C translation unit. -/
 structure Module where
   effects : EffectPlan

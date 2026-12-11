@@ -7,9 +7,9 @@ import Vive.Core.Native
 namespace Vive.Compiler.Opt
 open Core Lean
 
-def Root.cExport (entry : Root) (r : Request) : Result C.Export := do
+def Root.cExport (entry : Root) (r : Request) (finish : Native.Lowering → C.Export → α) : Result α := do
   let (graph,_) ← entry.concrete.get
-  renderSpecialized graph entry.name "vive_probe" r.trusted .external (policy := r.policy) (options := r.options)
+  renderSpecialized graph entry.name "vive_probe" r.trusted .external finish (policy := r.policy) (options := r.options)
 
 private def checkedProcess (cmd : String) (args : Array String) : IO String := do
   let p ← IO.Process.output {cmd,args}
@@ -30,11 +30,21 @@ private def observe (p : Checked) (r : Request) : ExceptT String IO ReferencePro
   let difference := r.expected.bind fun j => abi.expectedDifference j observed
   return ⟨abi, observed, difference.map (ProbeFailure.mk "reference"), elapsed⟩
 
-private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Request) :
-    IO (Json × Option ProbeFailure) := do
+structure ProbeRun where
+  report : Json
+  failure : Option ProbeFailure
+  worker : Option Optimizer.Procedure
+
+private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Request)
+    (guards := false) : IO ProbeRun := do
   let abi := ref.abi
   let start ← IO.monoNanosNow
-  let unit ← IO.ofExcept (entry.cExport r)
+  let name ← if guards && r.worker.isSome then
+    (·.worker) <$> IO.ofExcept (entry.select r.worker)
+    else pure entry.name
+  let (unit,worker) ← IO.ofExcept <| entry.cExport r fun lowering unit =>
+    let chosen := if guards then lowering.workerFrames.find? (·.proc.decl.name == name) else none
+    (unit,chosen.map (·.toProcedure))
   let code := unit.code
   let exportTime ← IO.monoNanosNow
   if let some path := r.saveC then IO.FS.writeFile path code
@@ -66,12 +76,12 @@ private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Reques
       ("referenceNs",toJson ref.ns),("coreExportNs",toJson (exportTime-start)),
       ("cCompileAndLinkNs",toJson (beginRun-beginCC)),("nativeCallNs",callNs),("nativeProcessNs",toJson (endRun-beginRun))]
     let report := if let some j := r.expected then report.setObjVal! "expected" j else report
-    return (report,failure)
+    return ⟨report,failure,worker⟩
 
 /-- Exercise the public host ABI, including the refusal output sentinel. -/
-def Root.probe (entry : Root) (r : Request) : IO (Json × Option ProbeFailure) := do
+def Root.probe (entry : Root) (r : Request) : IO ProbeRun := do
   let ref ← IO.ofExcept (← (observe entry.program r).run)
-  ref.run entry r
+  ref.run entry r (r.stage == "guards")
 
 private def ProbeFailure.sameSymptom (a b : ProbeFailure) : Bool :=
   let x := a.difference
@@ -86,7 +96,7 @@ def Root.reproduce? (entry : Root) (r : Request) (previous : Option ProbeFailure
   let .ok ref ← (observe entry.program r).run | return none
   if let some want := previous then
     unless ref.failure.elim (want.stage == "native") want.sameSymptom do return none
-  let (_, failure) ← ref.run entry r
+  let failure := (← ref.run entry r).failure
   return failure.filter fun actual => previous.all (·.sameSymptom actual)
 
 end Vive.Compiler.Opt

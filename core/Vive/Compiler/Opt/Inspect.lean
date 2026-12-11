@@ -1,6 +1,6 @@
 import Vive.Compiler.Opt.Request
 import Vive.Core.Optimize.Pipeline
-import Vive.HostView.ABI
+import Vive.Core.Native.Module
 import Vive.Compiler.Opt.Input
 import Vive.Compiler.Opt.Evidence
 import Vive.Compiler.Opt.Frontier
@@ -63,11 +63,13 @@ private def wordGuards (w : Procedure) (pcs : Option (List Nat)) := Id.run do
       ("left",operand x),("right",operand y),("decision",toJson (w.wordDecision? pc cmp x y))]
   return Json.mkObj [("boundsAvailableInProduction",toJson w.storedWords.isSome),("guards",toJson rows)]
 
-private def context : EffectContext := {isCallback := (HostView.ABI.direct none).isCallback}
+private def context (boundary : Native.CallBoundary) : EffectContext :=
+  boundary.context (fun _ => CallSummary.unknown) (.direct none)
 
-private def Selection.plan (s : Selection) (r : Request) (trace : Bool) : Result Procedure := do
+private def Selection.plan (s : Selection) (r : Request) (trace : Bool)
+    (boundary : Native.CallBoundary := .bare) : Result Procedure := do
   let options := {r.options with observeBounds := if trace then some s.worker else none}
-  let some w ← Optimizer.runWorker? s.graph s.root s.worker r.policy options context
+  let some w ← Optimizer.runWorker? s.graph s.root s.worker r.policy options (context boundary)
     | throw s!"unknown reachable worker '{s.worker}'"
   return w
 
@@ -80,15 +82,10 @@ def Root.boundDecisions (entry : Root) (r : Request) : Result (List BoundDecisio
   let slot := SSA.slotName w.proc.decl.slots.toArray
   return sites.map fun (_,q) => decision w slot q
 
-private def Selection.guards (s : Selection) (r : Request) : Result (CheckedProc × Option (List Nat) × Json) := do
-  let w ← s.plan r false
-  let pcs ← selected w.proc r.site
-  return (w.proc,pcs,wordGuards w pcs)
-
-/-- Mapped probes use the same guard decisions without formatting SSA. -/
-def Root.guardDecisions (entry : Root) (r : Request) : Result Json := do
-  let (_,_,solver) ← (← entry.select r.worker).guards r
-  return solver
+/-- Both the emitted worker and direct inspection use the same site projection. -/
+def guardDecisions (w : Procedure) (site : Option String) : Result (Option (List Nat) × Json) := do
+  let pcs ← selected w.proc site
+  return (pcs,wordGuards w pcs)
 
 def Selection.inspect (s : Selection) (r : Request) : Result Report := do
   let base := s.report r.stage
@@ -96,15 +93,16 @@ def Selection.inspect (s : Selection) (r : Request) : Result Report := do
     if stage == .input then return ← s.input r.site r.json
     let input ← s.graph.procedure s.worker
     let retained := Optimizer.retainedInputs s.graph
-    let p ← rewriteThrough input retained (EffectPlan.build s.graph retained context) r.options stage
+    let p ← rewriteThrough input retained (EffectPlan.build s.graph retained (context .bare)) r.options stage
     return base p (← selected p r.site)
   if r.stage == "calls" then
-    let plan ← throughCalls s.graph s.root true r.options context
+    let plan ← throughCalls s.graph s.root true r.options (context .bare)
     let p ← plan.called.graph.procedure s.worker
     return base p (← selected p r.site)
   if r.stage == "guards" then
-    let (p,pcs,solver) ← s.guards r
-    return {base p pcs with solver}
+    let w ← s.plan r false .host
+    let (pcs,solver) ← guardDecisions w r.site
+    return {base w.proc pcs with solver}
   let w ← s.plan r true
   let some t := w.inspection | throw "missing optimizer inspection"
   if r.stage == "frontier" then
