@@ -3,8 +3,27 @@
 from contextlib import contextmanager
 import json
 from pathlib import Path
+import re
 import tarfile
 from tempfile import TemporaryDirectory
+
+
+def path_labels(work):
+    """Abbreviate the same temporary root in paths and generated worker identities."""
+    root = str(work)
+    # Vive.Identifier.component prefixes the escaped spelling with its length.
+    escaped = ''.join(c if c.isascii() and c.isalnum() else f'_{ord(c):x}_' for c in root)
+    component = re.compile(r'([0-9]+)_' + escaped + '_2f_')
+    marker = '_24_CENSUS'
+
+    def relabel(match):
+        return f'{int(match[1]) - len(escaped) + len(marker)}_{marker}_2f_'
+
+    def labels(text):
+        text = text.replace(root, '$CENSUS')
+        return component.sub(relabel, text) if escaped in text else text
+
+    return labels
 
 
 def save(work, path):

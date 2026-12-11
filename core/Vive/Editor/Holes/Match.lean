@@ -237,7 +237,14 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
     | .exit ok => do
       let some frame := logical | throw "return payload requires a logical procedure"
       pure (if ok then frame.success else frame.failure)
-    | .assign n _ => pure [(bindings.lookup n).getD n]
+    | .assign n _ =>
+      if let some slot := bindings.lookup n then pure [slot]
+      else
+        let parts := n.splitOn "."
+        let root := (bindings.lookup parts.head!).getD parts.head!
+        pure [parts.tail!.foldl (fun place field =>
+          let key := place ++ "." ++ field
+          (bindings.lookup key).getD key) root]
     | _ => pure []
   let dests ← names.mapM (Check.slotIndex body)
   let exit? := if let .exit ok := kind then some ok else none

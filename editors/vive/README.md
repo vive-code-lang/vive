@@ -129,11 +129,11 @@ vive holes "$draft/route.vive" --fill send 'move x' --fill keep x
 
 Each command starts from the saved draft and tries all its fills together in memory. Apply the edits to the source to build it. Both complete and incomplete queries exit 0. A rejected fill exits 2 with the compiler's `reason` on stderr.
 
-For a standalone value or mixed module, add `--core-library FILE` to select its Core provider. For a package file, add `--project DIR` and any `--feature NAME` arguments. In the editor, completions and `vive/holes` use the session’s source context, including unsaved provider edits.
+For a standalone value or mixed module, add `--core-library FILE` to select its Core provider. For a package file, add `--project DIR` and any `--feature NAME` arguments. If a feature adds a source file, the caller still needs any required import to see its procedures in the suggestions. In the editor, completions and `vive/holes` use the session’s source context, including unsaved provider edits.
 
 Give each hole a unique name within its file. A bare `??` gets its one-based line and column as a name, such as `3:12`. In Surface value expressions, use a marker where the solver can infer a type.
 
-In a logical `fn`, replace an entire `return` or `fail` payload, the right-hand side of an assignment to a known place or the expression after the header’s `=` or `=>`. For example, `module scores; pub fn score(n:word) -> word => ??body;` offers `n` for the body. A marker can also replace a whole frame statement. For a new local, write `x:i16 := ??seed` or `let x:i16 = ??seed` to give the hole its expected type. The initializer can still read an outer `x`.
+In a logical `fn`, replace an entire `return` or `fail` payload, the right-hand side of an assignment to a known place (including a field such as `row.box.count = ??n`) or the expression after the header’s `=` or `=>`. For example, `module scores; pub fn score(n:word) -> word => ??body;` offers `n` for the body. A marker can also replace a whole frame statement. For a new local, write `x:i16 := ??seed` or `let x:i16 = ??seed` to give the hole its expected type. The initializer can still read an outer `x`.
 
 Read `expected` for the type and any required loan origins. Surface values expose visible bindings and numeric bounds. For frames, inspect `owners`, `heldGrants`, `requirements` and `places` to see which resources and bindings are in scope. Each slot lists `typePermissions` and whether it must be live on success (`requiredLive.ok`) or refusal (`requiredLive.err`). The [call inspection guide](../../core/design/checked-declarations.md#inspect-a-call) explains these fields.
 

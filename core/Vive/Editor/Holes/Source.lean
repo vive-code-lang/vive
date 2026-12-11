@@ -115,8 +115,16 @@ private def Marker.mask (m : Marker) (doc : Document) (tokens : Array Token) (br
           (if braced then "; " else newline) ++ suspension
         pure (.assign target.text (some before),first,last,text)
       else
-        let target := tokens[i-2]!
-        pure (.assign target.text none,target,last,suspension)
+        let mut start := i-2
+        while start ≥ head+2 && tokens[start-1]!.text == "." do start := start-2
+        let first := tokens[start]!
+        let target := String.join ((tokens.extract start (i-1)).toList.map (·.text))
+        -- A field may first open here. Keep its operand after the
+        -- self-jump so Core allocates the partition without consuming it.
+        let text := if start == i-2 then suspension else
+          let newline := if braced then "; " else "\n" ++ String.mk (List.replicate (first.column-1) ' ')
+          suspension ++ newline ++ "drop(" ++ target ++ ")"
+        pure (.assign target none,first,last,text)
     else if !same || ["{",";","}"].contains prior.text then
       pure (.statement,a,last,suspension)
     else throw s!"{name}: select a return, fail, assignment, or whole statement"

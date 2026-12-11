@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 
-from .census_archive import observations
+from .census_archive import observations, path_labels
 
 
 def candidates(base, selected):
@@ -31,6 +31,7 @@ def discover(base, source, prepared, exe, selected, compiler, env):
     previous, providers, pending = candidates(base, selected)
     data = prepared / 'discovery'
     data.mkdir()
+    labels = path_labels(source.parent)
 
     def write(key, value):
         file = data / f'{key}.json'
@@ -39,7 +40,7 @@ def discover(base, source, prepared, exe, selected, compiler, env):
 
     def call(clients, options):
         rows = subprocess.check_output([exe, clients, *options], cwd=source, env=env, text=True)
-        return rows.replace(str(source.parent), '$CENSUS').removesuffix('\n').split('\n') if rows else []
+        return labels(rows).removesuffix('\n').split('\n') if rows else []
 
     checked = call(write('pending', pending), ['preflight'])
     capture = dict(zip(pending, map(json.loads, checked), strict=True))
