@@ -1785,7 +1785,15 @@ For a nonzero initial cursor a merged field can cross bit 63. Rotating
 each piece keeps the original positions across that boundary. The
 [field proofs](../Vive/Core/Optimize/Loops/Lanes/PackedWordProof.lean)
 establish the single-field shift and each doubling, including the merge
-with an arbitrary accumulator. The [native check](../tests/integration/loop_qualification/packed_word.py)
+with an arbitrary accumulator. The [packed-field fixture](../tests/integration/loop_qualification/packed_word.vive)
+uses static rows to vary the field width, origin and update. To inspect
+one generated procedure, run this command in `core/`.
+
+```sh
+lake exe vive loops tests/integration/loop_qualification/packed_word.vive sum_u16le_shifted --json
+```
+
+The [native check](../tests/integration/loop_qualification/packed_word.py)
 exercises shifted starts, unaligned views and partial writes.
 
 ### Reading a lane schedule

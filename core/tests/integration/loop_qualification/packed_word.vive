@@ -1,0 +1,26 @@
+defaults word wrapping
+
+static for layout width bits in [u8 1 8, u16le 2 16, u32le 4 32]
+  static for suffix displaced in [direct 0, shifted 1]
+    static for name op in [or |, xor ^, sum +]
+      fn {name}_{layout}_{suffix} data:bytes origin first stop seed =>
+        acc = seed
+        last = 0
+        for i in first..stop
+          static if displaced
+            last = data.{layout}[origin + width * i] << (bits * i)
+          static else
+            last = data.{layout}[width * i] << (bits * i)
+          acc op= last
+        acc ^ last
+
+    fn store_{layout}_{suffix} edit data:mutbytes origin first stop seed =>
+      acc = seed
+      last = 0
+      for i in first..stop
+        last = seed.bits[bits * i, bits]
+        static if displaced
+          data.{layout}[origin + width * i] = last
+        static else
+          data.{layout}[width * i] = last
+      acc ^ last
