@@ -1,3 +1,4 @@
+import Vive.Analysis.LoopGuard
 import Vive.Analysis.LoopRegion
 import Vive.Model.Optimization.Reach
 import Vive.Analysis.Copy
@@ -9,27 +10,10 @@ open Vive.Model.Optimization
 
 open Language System
 
-/-- A hot iteration executes the original comparison and tests the same index
-    against each participating owner's current length. -/
-structure Guard where
-  index : Nat
-  limit : Arg
-  owners : List Nat
-
 def Guard.typed (g : Guard) (ctx : Ctx) :=
   (Vive.Core.IR.Arg.reg g.index).typed ctx && g.limit.typed ctx && g.owners.all (fun s => ctx[s]? == some .owner)
 
-def Guard.passes (g : Guard) (i n : Word) (length : Nat → Nat) :=
-  decide (i < n) && g.owners.all (fun s => decide (i.toNat < length s))
-
 def Guard.facts (g : Guard) : Bounds.Facts := g.owners.map fun s => .access s (.reg g.index)
-
-/-- When the cursor is strictly below the stop, the comparison outcome
-    depends only on its operation and operand order. -/
-def prefixArm (cmp : Cmp) (reversed : Bool) : Bool :=
-  match cmp with | .eq => false | .lt | .le => !reversed
-
-def ordered (reversed : Bool) (a b : α) := if reversed then (b,a) else (a,b)
 
 theorem Guard.enter {g : Guard} (cmp : Cmp) (reversed : Bool) (index : (Vive.Core.IR.Arg.reg g.index).eval x = some i) (limit : g.limit.eval x = some n)
     (passed : g.passes i n (Cursor.extent x) = true) :

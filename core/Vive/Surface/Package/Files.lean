@@ -42,7 +42,7 @@ structure SourceIndex where
   types : TypeEnv
   layouts : Std.HashMap String ProcedureLayout := {}
   providers : Provider.Plans := {}
-  ownership : Array Ownership.Plan := #[]
+  ownership : Ownership.Plans := {}
   deriving Inhabited
 
 def Inputs.localSources (inputs : Inputs) := inputs.units.filter (·.parsed.isSome)

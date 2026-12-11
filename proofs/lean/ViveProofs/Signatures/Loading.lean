@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Interface
+import Vive.Surface.Package.Archive
 import Vive.Core.Result
 
 /-! The package header reader visits ordinary members, required

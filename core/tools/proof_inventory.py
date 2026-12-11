@@ -9,11 +9,11 @@ from pathlib import Path
 import subprocess
 
 CORE = Path(__file__).resolve().parents[1]
-VIVE = CORE / '.lake/build/bin/vive'
+READER = CORE / '.lake/build/bin/viveCoverage'
 
 
 def survey(file, mode):
-    run = subprocess.run([VIVE, 'coverage', file, mode], capture_output=True, text=True)
+    run = subprocess.run([READER, file, mode], capture_output=True, text=True)
     if run.returncode:
         return {'file': str(file), 'exit': run.returncode, 'error': run.stderr.strip()}
     return {'file': str(file), 'exit': 0, **json.loads(run.stdout)}

@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Framed.CallResults
 import Vive.Compiler.Correspondence.Framed.Copies
 import Vive.Compiler.Correspondence.Framed.Constructors
 import Vive.Compiler.Correspondence.Framed.Membership
+import Vive.Surface.Frame.CallRole
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Token Site Comparison)

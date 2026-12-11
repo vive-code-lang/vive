@@ -33,7 +33,7 @@ variable (c : Command t units name ranges)
 
 private theorem result :
     evaluate t name args n = some output ↔
-      ∃ abi, ProbeABI.prepare c.input {root := name,inputs := args} = .ok abi ∧
+      ∃ abi, ProbeABI.prepare c.input name args = .ok abi ∧
         Lexical.Host.Guards.interpret c.source name abi n = some output := by
   rw [c.prepared]
   simp only [evaluate,parse,c.read,bind,Except.bind,Except.toOption,Option.some_bind]

@@ -257,6 +257,6 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     [Field codecs](Views/Services/RoundTrip.lean) prove both
     round trips through consecutive public function calls on the
     resulting host heap, even across different publication modes.
-    The [replay](../../checks/ViewC.lean) obtains the reader and
+    The [replay](../../checks/ViewServices.lean) obtains the reader and
     writer certificates for std.be and both profiles of std.le
     in both publication modes. -/

@@ -1,4 +1,5 @@
-import Vive.Core.IR.Program
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.ByteLayout
 
 /-! Byte layout names, shifts and representable buffer extents. -/
 namespace Vive.Core

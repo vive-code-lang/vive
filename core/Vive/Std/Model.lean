@@ -1,3 +1,4 @@
+import Vive.Std.Rules
 import Vive.Frame
 import Vive.LinkProgram
 import Vive.AtomicLibrary
@@ -9,16 +10,10 @@ namespace Vive.Standard
 
 open Language
 
-abbrev Ctx := LinkProgram.Ctx × Option AtomicLibrary.Ty × Option ProtocolLibrary.Ty
-abbrev Op := Sum LinkProgram.Op (Sum AtomicLibrary.Op ProtocolLibrary.Op)
-abbrev Cut := LinkProgram.Cut × Frame.Cut Unit × Frame.Cut Unit
 abbrev Local := LinkProgram.Local × Option AtomicLibrary.Local × Option ProtocolLibrary.Local
 abbrev Event := LinkProgram.Event × Nat × ProtocolLibrary.Event
 abbrev Shared (bits : Nat) := LinkProgram.Shared × Publish.Raw bits × ProtocolLibrary.Global
 abbrev Territory := (List Nat × Channel.Rights) × Option Unit × Option Bool
-
-def rules : Rules Ctx Op Cut := Link.rules LinkProgram.rules
-  (Link.rules (Frame.rules AtomicLibrary.rules) (Frame.rules ProtocolLibrary.rules))
 
 def runtime (cap : Nat) (ticket : Publish.Ticket bits) : Runtime Local Op Cut Event (Shared bits) :=
   Link.runtime (LinkProgram.runtime cap) (Link.runtime (Frame.runtime (AtomicLibrary.runtime ticket))

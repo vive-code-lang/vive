@@ -1,0 +1,45 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Program
+import Vive.Surface.Authoring.Graph
+import Vive.Surface.Driver.Interface
+
+namespace Vive.Surface.Driver
+open Lean _root_.System
+
+/-- Decode the same source and provider overlays for admission and authoring. -/
+def moduleOptions (obj : Json) : Except String Program.LoadOptions := do
+  return {
+    provider := (string? obj "provider").map FilePath.mk
+    providerInterface := field? obj "providerInterface"
+    source := string? obj "source"
+    files := ← Authoring.fileOverrides obj
+    features := (field? obj "features").getD .null
+    providerOptions := (field? obj "providerOptions").getD .null
+    profile := string? obj "profile"
+  }
+
+def interface (p : Program) (opts : Program.LoadOptions) : Interface := Id.run do
+  let root := p.graph.modules[0]!.parsed
+  let single := p.graph.modules.size == 1
+  let mut names := {}
+  for d in root.declarations do
+    unless Resolve.isType d.value do continue
+    let qualified := root.name.text ++ "." ++ d.name.text
+    let name := if p.linked.origins.contains qualified then qualified else d.name.text
+    let standalone := match d.value with
+      | .domain .. => true
+      | .sum .. => !(p.checked.types.alternatives (.named name)).any fun (_,ts) => ts.any p.checked.types.isRecord
+      | _ => false
+    if d.isPublic || (single && standalone) then names := names.insert name
+  return {
+    moduleName := root.name.text
+    root
+    checked := p.checked
+    publicNames := p.linked.publicNames
+    publicTypes := names
+    provider := p.provider
+    internalBytes := opts.profile == some "scalar-0/internal-byte-views" ||
+      (opts.profile == some "control" && (opts.providerOptions.getObjValAs? Bool "experimentalByteViews").toOption.getD false)
+  }
+
+end Vive.Surface.Driver

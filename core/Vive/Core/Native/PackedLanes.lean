@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.PackedTranspose
-import Vive.Core.Optimize.Loops.Lanes.Conversion
+import Vive.Core.Native.LaneSchedule
 import Vive.Core.Optimize.Loops.Lanes.Render
 import Vive.Core.Optimize.Loops.Lanes.Prefix
 import Vive.Core.Native.LaneAccess
-import Vive.Core.Native.SignedLanes
+import Vive.Core.Native.SignedLanes.Widths
 import Vive.Core.Native.Scalar
 import Vive.C.Word
 import Vive.IEEE.Truncation
@@ -278,16 +277,6 @@ private def streamType? (s : Span) : Option String := do
 
 private def extent (lanes : Nat) :=
   if lanes == PackedTranspose.recordLanes then "VV_IEEE_LANES" else toString lanes
-
-/-- When even half the record exceeds a natural batch, work in squares.
-    Otherwise leave the compiler a full group to vectorize. -/
-def mapLanes (plan : Plan p) : Nat := Id.run do
-  let batch := Thunk.mk fun _ => plan.naturalBatch
-  for read in plan.body.reads do
-    if !read.contiguous then
-      if let some (stream,_) := read.field? then
-        if stream.fields > 2 * batch.get then return PackedTranspose.tileLanes
-  return PackedTranspose.recordLanes
 
 private def reg (first stage field : Nat) := s!"record{first}_{stage}_{field}"
 

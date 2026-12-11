@@ -17,15 +17,9 @@ instance : LawfulBEq Edge where
     cases a <;> simp! [BEq.beq,instBEqEdge]
     exact beq_self_eq_true _
 
-/-- The common incoming definition, ignoring a parameter's own backedges. -/
-def Value.commonIncoming? (self : Value) (values : List Value) : Option Value := do
-  let first ← values.find? (· != self)
-  guard <| values.all fun v => v == self || v == first
-  return first
-
-/-- Read each normalized input at most once, stopping when two nonself
-    values differ. The parameter already stores its distinct inputs. -/
-@[specialize] def Value.commonBy? (self : Value) (norm : Value → Value) : List Value → Option Value
+/-- Find a common input across raw edges or normalized values. Ignore
+    the parameter's own backedges and stop at the first disagreement. -/
+@[specialize] def Value.commonBy? (self : Value) (norm : α → Value) : List α → Option Value
   | [] => none
   | x :: xs =>
     let v := norm x

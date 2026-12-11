@@ -16,6 +16,7 @@ import Vive.Core.Optimize.LoanSplitProof
 import Vive.Core.Optimize.Loops.SplitHistoryProof
 import Vive.Core.Optimize.Loops.AccessSummaryProof
 import Vive.Core.Optimize.Loops.BulkProof
+import Vive.Core.Optimize.Loops.StreamFoldProof
 import Vive.Core.Optimize.Loops.Lanes.Bounds
 import Vive.Core.Optimize.Loops.Lanes.FrontierProof
 import Vive.Core.Optimize.Loops.Lanes.Prefix
@@ -28,6 +29,8 @@ import Vive.Core.Optimize.LoadRuns
 import Vive.Core.FixedGroups.PreflightBounds
 import Vive.Core.CountedAccessBounds
 import Vive.Core.FieldSlice
+import Vive.Core.Optimize.ShiftRunsProof
+import Vive.Core.Optimize.ExchangeRunsProof
 import Vive.Core.EqualFieldBounds
 import Vive.Core.TableScanBounds
 import Vive.Core.CounterCycleBounds
@@ -56,7 +59,7 @@ import Vive.Core.ByteRanges.Sorted
 import Vive.Core.FloatFamilyProof
 import Vive.Core.Optimize.MaskedRotateProof
 import Vive.Core.StridePhaseBounds
-import Vive.Core.Optimize.BytePredicates
+import Vive.Core.Optimize.ByteScanProof
 import Vive.Core.Optimize.PackedPredicate.Range
 import Vive.Core.Optimize.StructuredLoop
 import Vive.Core.RecordReplayBounds
