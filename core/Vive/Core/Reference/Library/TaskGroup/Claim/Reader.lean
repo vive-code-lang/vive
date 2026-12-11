@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Primitive
 import Vive.Core.Reference.Library.TaskGroup.Claim.Point
 
 /-! Follow the selected claim routine with symbolic queue, view

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Placement
-import Vive.Core.Reference.Primitive
+import Vive.Core.Reference.State
 
 /-! A word map denotes its occupied key/value pairs. The public lookup scans
     those pairs independently of the placement hash or probe order. The

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Primitive
+import Vive.Core.Reference.State
 
 /-! Immutable regions carry their contents with the view. A valid stored
     region reads and writes the corresponding external array. -/

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Primitive
+import Vive.Core.Reference.State
 
 /-! The byte windows handed to a synchronous line callback.
     The cursor advances over ordinary bytes, emits the

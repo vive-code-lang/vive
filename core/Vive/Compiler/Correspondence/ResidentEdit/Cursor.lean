@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Primitive
 import Vive.Compiler.Correspondence.ResidentEdit.Dense
 
 /-! Preflight holds a cursor with one resident selected. After the

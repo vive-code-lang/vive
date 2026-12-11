@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Primitive
 import Vive.Core.Reference.Library.Transfer.Law
 
 /-! The shared-cell source clients use a one-element buffer. Interpret

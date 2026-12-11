@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Primitive
+import Vive.Core.Reference.Primitive.Eval
 
 /-! A checked read observes a storage value and an index. Reproducing
 both operands in another frame gives the same refusal or result, which

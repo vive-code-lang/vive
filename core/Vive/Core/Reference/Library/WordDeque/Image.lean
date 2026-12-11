@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Primitive
+import Vive.Core.Reference.State
 
 /-! Sparse storage is determined by the capacity, occupied count
     and the word, if any, at each physical position. Values beyond

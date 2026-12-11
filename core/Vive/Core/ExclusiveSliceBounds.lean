@@ -1,3 +1,4 @@
+import Vive.Core.Reference.Primitive
 import Vive.Memory
 import Vive.Core.IndexedBuffer
 import Vive.Core.Compaction

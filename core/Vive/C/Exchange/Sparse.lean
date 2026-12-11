@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Exchange.Dense
-import Vive.Core.Reference.Primitive
+import Vive.Core.Reference.State
 
 /-! Sparse exchange works on a single field of an occupied product.
 The membership byte controls whether the typed cell is accessed.

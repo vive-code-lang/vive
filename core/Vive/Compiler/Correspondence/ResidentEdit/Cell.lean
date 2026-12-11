@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Primitive
 import Vive.Compiler.Correspondence.ResidentEdit.Frame
 
 /-! A cell admits only index zero. The buffer keeps capacity one while
