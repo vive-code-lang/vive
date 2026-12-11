@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.ListCounts
 import Vive.Surface.Package.Interface
 
 /-! The logical archive orders the distinct scheme names by their
@@ -36,21 +37,9 @@ theorem sorted (m : Interface) : (names m).Pairwise (· ≤ ·) := by
   simpa only [names,before,decide_eq_true_eq] using
     List.sorted_mergeSort trans_ total (m.schemes.toList.map Prod.fst)
 
-private theorem count {xs : List String} (unique_ : xs.Nodup) (key : String) :
-    xs.count key = if key ∈ xs then 1 else 0 := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih =>
-    obtain ⟨no,nd⟩ := List.nodup_cons.mp unique_
-    by_cases eq : key = x
-    · subst key; simp [ih nd,no]
-    · simp [List.count_cons,eq,Ne.symm eq,ih nd]
-
 theorem same_names (m n : Interface) (keys : ∀ k, k ∈ m.schemes ↔ k ∈ n.schemes) : names m = names n := by
-  have perm : (names m).Perm (names n) := by
-    apply List.perm_iff_count.mpr
-    intro k
-    simp only [count (unique _),names_iff,keys]
+  have perm := Vive.Analysis.ListCounts.perm_of_mem (unique m) (unique n)
+    (fun k => by simp only [names_iff, keys])
   exact perm.eq_of_sorted (fun _ _ _ _ => String.le_antisymm) (sorted m) (sorted n)
 
 theorem stored {m : Interface} {n : String} (hit : m.schemes[n]? = some t) : m.schemes[n]! = t := by

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.ListCounts
 import Vive.Compiler.Correspondence.Checkpoints
 
 /-! Isolate the current evaluation of an operand sequence. Within it
@@ -50,20 +51,9 @@ theorem Segment.order (run : Segment p q policy initial base i s log seen) :
 theorem Segment.once (run : Segment p q policy initial base i s log seen) : (i :: seen.map Prod.fst).Nodup :=
   List.Pairwise.imp (fun h => Nat.ne_of_gt h) run.order
 
-private theorem counted {k : Nat} {xs : List Nat} (distinct : xs.Nodup) (used : k ∈ xs) : xs.count k = 1 := by
-  induction xs with
-  | nil => contradiction
-  | cons x xs ih =>
-    obtain ⟨fresh,uniq⟩ := List.nodup_cons.mp distinct
-    by_cases same : x = k
-    · subst x
-      simp [List.count_eq_zero_of_not_mem fresh]
-    · have member := (List.mem_cons.mp used).resolve_left (Ne.symm same)
-      simpa [List.count_cons,same] using ih uniq member
-
 theorem Segment.count (run : Segment p q policy initial base i s log seen)
     (member : (k,v) ∈ (i,Visit.mk s log)::seen) : (i :: seen.map Prod.fst).count k = 1 :=
-  counted run.once (List.mem_map_of_mem (f := Prod.fst) member)
+  Analysis.ListCounts.count_one run.once (List.mem_map_of_mem (f := Prod.fst) member)
 
 abbrev Within (base stop i : Nat) := base ≤ i ∧ i ≤ stop
 abbrev Progress (base stop i j : Nat) := base < j → j ≤ stop → base ≤ i ∧ i < j
