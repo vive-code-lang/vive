@@ -159,7 +159,7 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
       declarations.flatMap (fun d => d.slots.map (·.ty))
     for t in ← instances roots do
       objects ← (objects.require t).mapError fun e => s!"{t.spelling}: {e}"
-  let types := scope.slotChecks objects
+  let types : SlotChecks p.records := ⟨scope.index,objects.validator⟩
   declarations.forM fun d => checkLocal p concreteImage d types
   return records
 

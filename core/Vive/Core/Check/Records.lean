@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.DeclarationOrder
 import Vive.Core.Check.Parameters
-import Vive.Core.Check.SlotType
+import Vive.Core.Check.Type
+import Vive.Core.IR.RecordIndex
+import Vive.Core.Result.Location
 import Vive.Core.Result.Attach
 import Vive.Core.ScopedRecords
 
@@ -106,10 +108,6 @@ structure RecordScope (source : List Record) where
   ordered : List Record
   index : RecordIndex source
   checked : CheckedRecords source ordered
-
-/-- Share both readers across the procedure declarations in this scope. -/
-def RecordScope.slotChecks (scope : RecordScope source) (objects : ObjectShape.Admissions source) : SlotChecks source :=
-  ⟨scope.index,objects.validator⟩
 
 def checkRecords (source : List Record) : Result (RecordScope source) := do
   let table ← Result.attach (Analysis.NameIndex.checked "record name" Record.name source)

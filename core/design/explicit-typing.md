@@ -225,7 +225,8 @@ use the same [name index](../Vive/Analysis/NameIndex.lean). Building it
 reports a repeated name. `NameIndex.checked_iff` proves that it accepts
 exactly the lists with distinct names and finds the same declaration as a
 search in source order. The [record checker](../Vive/Core/Check/Records.lean)
-uses the index for anchored fields, paired positions and projections.
+takes just the record list and uses the index for anchored fields, paired
+positions and projections.
 For a refused `paired` declaration, the diagnostic identifies repeated,
 missing or ineligible fields. A `via` mismatch reports the anchor type
 expected for the nested position. The same index serves derived permissions,

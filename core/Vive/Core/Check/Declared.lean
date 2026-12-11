@@ -9,9 +9,6 @@ namespace Vive.Core.Check
 
 open Result
 
-theorem atSource_ok (hit : atSource loc run = .ok x) : run = .ok x := by
-  cases run <;> first | contradiction | exact hit
-
 theorem forM_ok {xs : List α} {validate : α → Result Unit}
     (done : xs.forM validate = .ok ()) (hit : x ∈ xs) : validate x = .ok () := by
   induction xs with
@@ -32,7 +29,7 @@ theorem declaration_local (done : checkDeclarations p locals concrete = .ok rs) 
     | split at done
   all_goals
     have checked := forM_ok (x := d) ok hit
-    rwa [SlotChecks.eq_direct (RecordScope.slotChecks _ _)] at checked
+    rwa [SlotChecks.eq_direct (SlotChecks.mk _ _)] at checked
 
 theorem declaration_no_call_loan (done : checkDeclarations p locals false = .ok rs) (hit : d ∈ locals.getD p.procs) :
     ∀ l ∈ d.body, l.callLoanAction = false := by
