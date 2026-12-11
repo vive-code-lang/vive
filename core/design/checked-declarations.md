@@ -322,6 +322,14 @@ bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
 
+An exclusive child such as `right` in a `split.call` has a shared
+backing owner and its own start and count. For `right[i].count += n`,
+`sourceFramed` checks the [view used to read the row](../Vive/Compiler/Correspondence/Framed/Indexed/Residents/Origin.lean).
+It follows the same bounds, saved index and replacement through the
+[bounded editor](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Child.lean)
+on both exits. A call such as `append(edit row.values, &row.count)?`
+selects both fields of the same row in its handler.
+
 In `lane[i] = move i`, the index is saved before the move vacates `i`.
 The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
 the saved value through the move. This lets `sourceFramed` check a store

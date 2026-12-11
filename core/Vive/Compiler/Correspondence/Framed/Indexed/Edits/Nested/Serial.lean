@@ -23,7 +23,7 @@ theorem Body.Properties.serial_nested {f : Machine.Frame} {b : Body s ctx g f.pr
   obtain ⟨entry,before,issued,events,i,saved,now⟩ := b.ordered.joint_prefix width prefix_
   refine ⟨i,entry,before,issued,events,saved,now,?_⟩
   intro w member composite key
-  obtain ⟨a,ready,_,_,check⟩ := claims.stores prog program w member
+  obtain ⟨a,ready,_,_,check,_⟩ := claims.stores prog program w member
   obtain ⟨d,place⟩ := check composite
   cases Except.ok.inj (key.symm.trans ready.2.2.1)
   let at_ := Visit.mk f.pc f.slots events current host

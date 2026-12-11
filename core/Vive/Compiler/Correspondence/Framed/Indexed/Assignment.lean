@@ -28,4 +28,14 @@ theorem Body.Properties.assignment_at {b : Body src ctx graph q} (checked : b.Pr
   subst i
   exact good.staged size past
 
+/-- The child adapter receives the named window and the operands
+    of this store. Its row editor is checked against the same path. -/
+theorem Body.Properties.child_assignment {b : Body src ctx graph q} (checked : b.Properties)
+    (plan : readProgram src q.decl.origin = .ok prog) (mem : w ∈ prog.stores.toList)
+    (child : w.kind = "mutslice") :
+    ∃ a, Indexed.Prepared w (Frame.Expansion.source b) q a ∧
+      Indexed.Edits.Child.Valid w (Frame.Expansion.source b) q a := by
+  obtain ⟨a,ready,_,_,_,bounded⟩ := checked.stores prog plan w mem
+  exact ⟨a,ready,bounded child⟩
+
 end Vive.Compiler.Correspondence.Framed
