@@ -105,7 +105,7 @@ Each Vive request takes a `textDocument` with the open file's `uri` and current 
 
 | Request | Additional parameters | Result |
 | --- | --- | --- |
-| `vive/holes` | Optional `fills` object mapping names to replacement strings | The same hole report as the CLI, with proposed edits and ranges relative to the original buffer. Standard completion at a hole offers replacements for its marker. |
+| `vive/holes` | Optional `fills` object mapping names to replacement strings | The same hole report as the CLI, with proposed edits and ranges relative to the original buffer. Standard completion checks the same draft and computes suggestions only for the marker at the cursor. |
 | `vive/inspect` | `entry` plus either `position` for a whole source line or `pc` for a zero-based Core instruction. Optional `trials` array of replacement lines. Set `shorten` to `true` to [simplify call arguments or integer conversions](../../core/design/checked-declarations.md). | Checked state at the selected site and an independent result for each trial. Project sessions recheck affected packages. |
 | `vive/checkBodyEdit` | `entry` and `text` containing a complete Surface body including braces | A versioned workspace edit if the proposed body passes the check. For on-disk revisions, use the [body editor](../../surface/EDITING.md). |
 
