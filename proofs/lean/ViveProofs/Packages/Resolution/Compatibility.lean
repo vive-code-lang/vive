@@ -42,10 +42,10 @@ private theorem yields {xs : List α} {step : α → β → Result (ForInStep β
 
 private def Offers (P : α → β → Prop) (xs : List (α × β)) := ∀ k v, (k,v) ∈ xs → P k v
 
-private theorem records [BEq α] [LawfulBEq α] [BEq β] [LawfulBEq β] {P : α → β → Prop}
+private theorem records [BEq α] [Hashable α] [LawfulBEq α] [BEq β] [LawfulBEq β] {P : α → β → Prop}
     (unique : Functional P) (a : Offers P old) (b : Offers P added) (n : String) :
     ∃ next, mergeTargets n old added = .ok next ∧ Offers P next := by
-  unfold mergeTargets
+  unfold mergeTargets foldTargets
   simp only [bind_pure]
   refine yields a ?_
   rintro ⟨key,val⟩ mem prev ok
