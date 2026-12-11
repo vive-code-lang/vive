@@ -121,10 +121,10 @@ private def append (site : Site) (content : Source.Instruction) : Compile Unit :
   modify fun s => {s with newlyDeclared := [], lines := s.lines.push ⟨site.line,content,s.file,site.column⟩}
 
 def emitCall (site : Site) (target : String) (args : List String) (edge : Core.Check.Continuation) : Compile Unit := do
-  let mut next := edge
+  let mut continuation := edge
   if edge matches .propagate then
-    if let some label ← failureTarget then next := .otherwise label
-  append site (.invoke ⟨target,Source.Call.parse args,next⟩)
+    if let some label ← failureTarget then continuation := .otherwise label
+  append site (.invoke ⟨target,Source.Call.parse args,continuation⟩)
 
 def emit (site : Site) (words : List String) : Compile Unit := do
   if words.getLast? == some "?" then
