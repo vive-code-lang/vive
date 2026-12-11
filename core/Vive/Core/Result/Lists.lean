@@ -64,6 +64,12 @@ theorem foldlM_inv {xs : List α} {step : σ → α → Result σ}
     obtain ⟨_,first,last⟩ := bind_ok done
     exact ih last (moved x List.mem_cons_self _ _ start first) (fun y h => moved y (List.mem_cons_of_mem _ h))
 
+theorem foldlM_array_inv {xs : Array α} {step : σ → α → Result σ}
+    (done : xs.foldlM step initial = .ok result) (P : σ → Prop) (start : P initial)
+    (moved : ∀ x ∈ xs, ∀ a b, P a → step a x = .ok b → P b) : P result := by
+  rw [←Array.foldlM_toList] at done
+  exact foldlM_inv done P start fun x mem => moved x (Array.mem_toList_iff.mp mem)
+
 theorem forIn'_inv {xs : List α} {step : (a : α) → a ∈ xs → σ → Result (ForInStep σ)}
     (done : forIn' xs initial step = .ok result) (P : σ → Prop) (start : P initial)
     (moved : ∀ x mem a b, P a → step x mem a = .ok b → match b with | .done c | .yield c => P c) :
