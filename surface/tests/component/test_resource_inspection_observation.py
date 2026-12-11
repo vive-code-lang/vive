@@ -155,7 +155,7 @@ class ResourceInspectionObservation(unittest.TestCase):
                 resource_edit._finish_inspection(observation, lake='selected-lake',
                                                 recheck='sources', core_query='compiled')
         self.assertIs(caught.exception, failure)
-        provider.assert_called_once_with(lake='selected-lake', mode='sources', engine='compiled')
+        provider.assert_called_once_with(lake='selected-lake', mode='sources', engine='compiled', batch=None)
         source.assert_not_called()
 
     def test_late_provider_and_source_changes_emit_no_partial_inspection(self):
