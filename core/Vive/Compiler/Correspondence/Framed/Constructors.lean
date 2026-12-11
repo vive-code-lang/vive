@@ -70,12 +70,10 @@ def recordItems (site : Site) (args : List Input) (ty : String) (record : Surfac
     let target := Surface.Frame.constructorCall? defaults
     let args ← liftM (Input.constructorOperands site defaults fields args)
     let args ← liftM (Input.grouped (inputGroups ctx) target args fields (·.1) (fun _ _ => "") (visibleInput s))
-    let args ← if let some gap := args.find? (fun x => x.spelling == "..") then do
+    if let some gap := args.find? (fun x => x.spelling == "..") then
       let field ← liftM <| Input.inferred s.scope.fieldNames (sourceFields ctx s) args gap.term.site target (visibleInput s)
       liftM (forwarded (Input.positional args) (fields.map fun f => field f.1 (fun _ => "") true) Input.spelling)
-      else pure args
-    unless fields.length = args.length do throw "wrong number of constructor fields"
-    pure args
+    else pure args
   record.prepare ty (fieldHints ctx s) expand
 
 def construct (site : Site) (key : String) (args : List Input)

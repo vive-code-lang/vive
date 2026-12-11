@@ -795,7 +795,8 @@ an existing destination keeps its type. A fresh destination is a
 
 When building a record, use `..` for fields with matching local
 names. Append a scalar literal to supply the same literal to those
-fields. For example, these constructors use the declared field order.
+fields. Positional operands follow declaration order. If you supply
+too few fields, the diagnostic names the first missing field.
 
 ```vive
 record Sample<T> tag:word low high:T scale:u8 derive copy forget

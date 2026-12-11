@@ -70,10 +70,8 @@ def recordItems (hint : Expr → Compile String) (t : Token) (args : Array Expr)
     let args ← match constructorOperands t.toSite defaults fields args.toList id (fun _ e => e) id with
       | .ok xs => pure xs
       | .error msg => problem t msg
-    let args ← if args.any rangeArgument then expandArguments t args fields (·.1) (target := target)
-      else pure args
-    unless args.length == fields.length do problem t "wrong number of record fields"
-    pure args
+    if args.any rangeArgument then expandArguments t args fields (·.1) (target := target)
+    else pure args
   letI := fieldLift t
   record.prepare ty (fieldHints ctx hint) expand
 

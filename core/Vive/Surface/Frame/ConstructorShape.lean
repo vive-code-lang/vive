@@ -125,6 +125,13 @@ private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Ex
       | throw s!"cannot infer '{p}' for '{c.name}'. Declare the result type or supply type arguments"
     return t
 
+private def NamedConstructor.fieldCountError (c : NamedConstructor) (fields : List (String × String))
+    (supplied : Nat) : String :=
+  let name := c.name ++ (c.tag.map ("." ++ ·)).getD ""
+  let unit := if fields.length == 1 then "field" else "fields"
+  let missing := (fields[supplied]?.map fun f => s!". Missing '{f.1}'").getD ""
+  s!"'{name}' expects {fields.length} {unit}, found {supplied}{missing}"
+
 /-- Expand by declared field name before specializing the field types.
     Neither specialization nor inference evaluates a field or its index. -/
 @[inline] def NamedConstructor.prepare {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
@@ -133,6 +140,8 @@ private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Ex
     m (String × List (α × String)) := do
   let fields ← liftM <| c.shape.fields c.name c.tag
   let values ← expand fields c.shape.constructorDefaults
+  unless values.length == fields.length do
+    liftM (.error (c.fieldCountError fields values.length) : Except String Unit)
   let (ty,args) ← if c.needsInference then do
     let args ← c.infer hints fields values
     pure ((Core.Ty.named c.name args).spelling,args.map Core.Ty.spelling)

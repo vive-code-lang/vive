@@ -123,7 +123,8 @@ fn caller(n:word) -> value a b:word
 
         bad = self.work / "bad.vive"
         for case, reason in [("Empty()", "cannot infer 'T' for 'Maybe'"),
-                             ("Missing()", "unknown Maybe alternative 'Missing'")]:
+                             ("Missing()", "unknown Maybe alternative 'Missing'"),
+                             ("Some()", "'Maybe.Some' expects 1 field, found 0. Missing 'value'")]:
             bad.write_text(source.replace("Maybe.Empty<u8>()", "Maybe." + case))
             self.assert_rejected([VIVE, "check", bad], reason)
 
