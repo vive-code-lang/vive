@@ -403,7 +403,10 @@ From the repository root, query one named [deque operation](../std/owned_deque.v
 ```
 
 Open `exports[0]`. Its `graph` is `declaration` because `deque_front<T>`
-is generic. Its `bodies` are `deque_front`, `deque_get` and `deque_wrap`.
+is generic. The `bodies` array lists `deque_front`, `deque_get` and an
+instance of the private helper `deque_wrap`. The helper’s generated
+suffix starts with `@` and can differ between queries.
+
 `checked` lists ordinary compiler checks. In `proofs`, `typing.status`
 and `dequeRead.status` are `proved`. The latter identifies the element
 returned by a successful read and its refusal conditions under the stated
@@ -464,8 +467,8 @@ before the result widens to a word.
 | `FILE PROCEDURE --waits` or `PROJECT MEMBER --waits` | Interaction progress for the named concrete entry. |
 | `FILE PROCEDURE --without PASS` | Check the selected public C export. Repeat `--without PASS` to disable more passes. The report lists the symbol, disabled passes and applicable `renderedExport`, `renderedViews` or `renderedHost` claims. |
 
-For a loop whose optimized C is outside the reader’s vocabulary, check
-the scalar export with the same flags you use to emit it.
+If the reader cannot validate an optimized loop, try its scalar body.
+Use the same options for coverage and C emission.
 
 ```sh
 file=core/tests/integration/typed_lanes/maps.vive
@@ -473,9 +476,11 @@ file=core/tests/integration/typed_lanes/maps.vive
 core/.lake/build/bin/nativeC export "$file" payload_width vive_entry --without loop-lowering
 ```
 
-This checks the default external ABI and symbol `vive_entry` with the
-listed passes disabled. Run the ordinary query for the source and graph
-claims and the default export.
+The report names the export in `symbol` and the disabled passes in
+`without`. Since `payload_width` takes byte views, look for
+`exports[0].proofs.renderedViews.status`. Its verdict is `proved` for
+this request. Omit `--without loop-lowering` to check the default
+export and read the source and graph claims.
 
 Use `--core-library PROVIDER` with a standalone Surface client to select
 its Core provider. A mixed module retains those provider paths when it
