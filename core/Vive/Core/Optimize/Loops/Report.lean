@@ -147,8 +147,9 @@ private def LaneOutput.json (o : LaneOutput) (slot : Nat → String) :=
      ("separation",encode (o.rules.map fun (s,rule) =>
        object (streamFields slot s ++ [("layout",encode s.layout.spelling)] ++ ruleFields rule)))])
 
-private def laneWindow (slot : Nat → String) (s : Lanes.Span) (width : Nat) :=
-  s!"{slot s.view}[{s.indexExpr (argName slot) (some "lane")}, {width} byte(s)]"
+def laneWindow (slot : Nat → String) (s : Lanes.Span) (width := s.layout.bytes)
+    (arg := argName slot) :=
+  s!"{slot s.view}[{s.indexExpr arg (some "lane")}, {width} byte(s)]"
 
 def LaneOutput.guards (o : LaneOutput) (slot : Nat → String) : List String :=
   let w := o.stores.window
@@ -307,9 +308,10 @@ def affineText (a : Affine.Assessment) : String :=
   s!"  affine ^{a.header}: " ++ String.intercalate ", " (([proved,reason] ++ fusion.toList).filter (!·.isEmpty))
 
 def json (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts : Nat → Facts p) (s : Selection p stored)
-    (describe : Offer p stored → Recipe) : JsonOutput.Value := Id.run do
+    (describe : Array Slot → Offer p stored → Recipe) : JsonOutput.Value := Id.run do
   let slots := p.decl.slots.toArray
-  let slot := fun i => (slots[i]?).elim (toString i) (·.name)
+  let slot := SSA.slotName slots
+  let describe := describe slots
   let regions := info.regions.map fun r =>
     let f := facts r.header
     object [
@@ -327,9 +329,10 @@ private def pcList (pcs : Array Nat) : String :=
   String.intercalate ", " (pcs.toList.map fun pc => s!"^{pc}")
 
 def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts : Nat → Facts p) (s : Selection p stored)
-    (describe : Offer p stored → Recipe) : String := Id.run do
+    (describe : Array Slot → Offer p stored → Recipe) : String := Id.run do
   let slots := p.decl.slots.toArray
-  let slot := fun i => (slots[i]?).elim (toString i) (·.name)
+  let slot := SSA.slotName slots
+  let describe := describe slots
   let mut lines := #[s!"proc {p.decl.name} ({info.regions.size} natural loops)"]
   for r in info.regions do
     let f := facts r.header

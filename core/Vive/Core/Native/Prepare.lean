@@ -35,4 +35,9 @@ def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Boo
     module.faulty module.admittedFP
   return {toModule := {module with rowImage?}, workerFrames := frames}
 
+def Lowering.protocolOps (l : Lowering) : List Vive.Std.Operation :=
+  l.graph.procs.flatMap fun proc => proc.code.toList.filterMap fun
+    | .step (.protocol op) .. => some op
+    | _ => none
+
 end Vive.Core.Native

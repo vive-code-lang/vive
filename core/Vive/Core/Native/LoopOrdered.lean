@@ -4,7 +4,7 @@ import Vive.Core.Optimize.Loops.Ordered.Plan
 import Vive.Core.Native.ByteAccess
 import Vive.Core.Native.Instructions
 import Vive.Core.Native.Debug
-import Vive.Core.Native.LoopLanes
+import Vive.Core.Native.LaneSchedule
 
 namespace Vive.Core.Native.LoopOrdered
 
