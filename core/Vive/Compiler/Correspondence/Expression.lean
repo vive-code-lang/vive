@@ -4,7 +4,7 @@ import Vive.Compiler.Correspondence.Sound
 import Vive.Compiler.Correspondence.Link
 import Vive.Surface.Lanes
 import Vive.Surface.Lowering.Emit
-import Vive.Surface.Frame.Family
+import Vive.Surface.Frame.Origins
 
 /-! A second interpretation of resolved Surface expressions. It reads the
     syntax tree, never the lowering plan or the expression constant cache. -/

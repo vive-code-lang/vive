@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Substitution.Columns
-import Vive.Surface.Frame.Family
+import Vive.Surface.Frame.Family.Render
 
 /-! VC-018. Instantiating a declaration family or a nested statement
     fragment emits a row with a sparse location map. Identify the

@@ -9,7 +9,7 @@ import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Logical.Updates
 import Vive.Surface.Frame.Logical.ColumnTest
 import Vive.Surface.Frame.Logical.AssignmentRules
-import Vive.Surface.Frame.Family
+import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Codes
 
 namespace Vive.Surface.Frame.Logical
