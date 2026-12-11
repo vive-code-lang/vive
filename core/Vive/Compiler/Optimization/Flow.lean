@@ -44,6 +44,20 @@ theorem scheduled (obs : Provider.Observed d op s ok t) (survived : survives pla
   case cleared => contradiction
   all_goals apply Range.set_other; simpa [survives,ne_comm] using survived
 
+/-- A known comparison contributes one edge. Otherwise keep both
+    transfers, even if their destinations coincide. -/
+@[inline] def branches (yes no : Nat) (prediction : Option Bool) (step : Bool → α) :=
+  let edge := fun ok => (if ok then yes else no, step ok)
+  match prediction with
+  | some ok => [edge ok]
+  | none => [edge true,edge false]
+
+theorem mem_branches {step : Bool → α} (possible : ∀ b, prediction = some b → ok = b) :
+    ((if ok then yes else no), step ok) ∈ branches yes no prediction step := by
+  cases prediction with
+  | none => cases ok <;> simp [branches]
+  | some b => simp [branches,possible b rfl]
+
 def Valid (holds : α → Slots → Prop) (q : CheckedProc) (fs : α) (s : Slots) :=
   s.size = q.decl.slots.length ∧ holds fs s
 
