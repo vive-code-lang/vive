@@ -5,10 +5,14 @@ import Vive.Analysis.Reachable.Fold
 namespace Vive.Surface.Authoring
 open Lean
 
+structure FrameDescription where
+  row : Json
+  family? : Option (String × Thunk Json) := none
+
 /-- Keep frame rendering behind the same selection boundary as value bodies. -/
 structure FrameMember where
   calls : Array String
-  render : Bool → Except String Json
+  render : Bool → Except String FrameDescription
 
 structure CheckedFrames where
   members : Std.HashMap String FrameMember

@@ -268,13 +268,6 @@ def window? (s : Callables) (parent : String) (edit : Bool) (dest : Option Strin
 def fullWindow (arg : Expr) : Expr :=
   .window arg arg.site (.literalAt arg.site 0) (.name (arg.site.token ".."))
 
-/-- A complete stored row in a byte table is a shared window. -/
-def byteRow (e : Expr) (ty : Option Core.Ty) : Expr :=
-  match ty.map Core.Ty.referent with
-  | some (.cell item) => if octetSequence item then fullWindow (.index e e.site (.literalAt e.site 0)) else e
-  | some item => if octetSequence item then fullWindow e else e
-  | none => e
-
 /-- The selected descriptor has one common opening after either arm.
     An argument keeps this loan while later operands run. -/
 def selectedWindow? (e : Expr) : Option Expr :=

@@ -83,6 +83,6 @@ theorem Valid.lends (v : Occurrence r p d policy initial name) (check : Valid p 
     simp only [UInt64.toNat_one,narrows,Option.map_some,arguments]
     rfl
   · rw [arguments,windowArgs_other logical apart,word_slot argument]
-  · exact (reply.parent target ordinary (by simp) argAt).trans (view_slot original)
+  · exact (reply.parent target ordinary (by simp) argAt).trans (readByteView_iff.mp original)
 
 end Vive.Compiler.Correspondence.Iteration.Cells

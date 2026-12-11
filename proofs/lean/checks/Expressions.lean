@@ -1,12 +1,26 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Expressions.Classification
 import Lean
+import Vive.Core.SSA.Physical
 import ViveProofs.Expressions.Document
 import ViveProofs.Expressions.Hosted
 import ViveProofs.Expressions.Components
 import ViveProofs.Expressions.Packages.Execution
 import ViveProofs.Expressions.Resources
 import ViveProofs.Expressions.Results
+
+-- An adapter can call the same worker several times before its last helper.
+open Vive.Core in
+run_cmd
+  let worker (name : String) (targets : List String) : CheckedProc :=
+    let calls : List Instr := targets.zipIdx.map fun (t,i) => .step (.call t [] [] []) (i+1) (i+1)
+    { decl := { (default : Proc) with name }, graph := SSA.physical (calls.toArray.push (.ret true)) }
+  let p : Checked := { records := [], procs := [worker "start" ["relay"],
+    worker "relay" ["one","one","one","two"], worker "one" [], worker "two" []] }
+  let verify : Vive.Compiler.Correspondence.Lexical.Verifier (fun _ => (none : Option Unit)) := {
+    read := fun _ => .error "unused", size := 3, calls := fun k => if k == "start" then ["one","two"] else [] }
+  unless verify.tail p id "start" == ["one","two"] do
+    throwError "repeated calls in an adapter hid a lexical dependency"
 
 open Vive.Compiler.Correspondence.Lexical
 open ViveProofs.Expressions

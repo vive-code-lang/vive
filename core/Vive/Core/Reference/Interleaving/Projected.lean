@@ -20,12 +20,12 @@ theorem writes_inside (prepare : prepareCall slots xs ws = .ok (some (given,pare
   rw [CallInventory.value_eq_join] at live
   have seen : given[j]? = some (some (.byteView v)) := by cases cell : given[j]? <;> simp_all
   have bound : j < xs.length := (prepare_size prepare) ▸ (Array.getElem?_eq_some_iff.mp seen).1
-  obtain ⟨parent,atSlot,same,lo,hi⟩ := prepare_byte_view prepare (getElem?_pos xs j bound) seen
+  obtain ⟨parent,atSlot,part⟩ := prepare_byte_view prepare (getElem?_pos xs j bound) seen
   obtain ⟨root,w,atPos,binding,inRoot,mutable⟩ := fit.origin atSlot
   have edit := (windows.2.2.2 ⟨j,bound⟩ (inputs_mutable right)).1
   have grant := (allowed ⟨_,atPos⟩ edit (by simp [binding,Shape.origin?])).1
   have writable : w = true := by cases w <;> simp_all [Shape.writable]
-  exact ⟨root,parent,mutable.trans writable,inRoot,covers.inside same lo hi whereAt⟩
+  exact ⟨root,parent,mutable.trans writable,inRoot,covers.inside part whereAt⟩
 
 /-- A straight-line caller delegates to a complete certified graph.
     The caller may map the child's two answers onto either return. -/

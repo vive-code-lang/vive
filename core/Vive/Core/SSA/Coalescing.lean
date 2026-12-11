@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.ExitMasks
 import Vive.Core.IR.Operands
 import Vive.ControlFlow.Reachable
 import Vive.Analysis.Links
@@ -39,9 +39,7 @@ private def demanded (decl : Proc) (code : Array Core.Instr) := Id.run do
     | .ret ok =>
       if exits.contains ok then continue
       exits := ok :: exits
-      let names := decl.exitNames ok
-      for (arg,i) in decl.args.zipIdx do
-        if names.contains arg.name then roots := i :: roots
+      roots := (decl.exitSlots ok).reverseAux roots
     | .step (.set dst (.reg src)) .. => sources := sources.modify dst (src :: ·)
     | .step (.set _ (.lit _)) .. => pure ()
     | .step op .. =>

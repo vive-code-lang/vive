@@ -74,7 +74,8 @@ private theorem groups (link : Syntax g) (h : Header.TypedEntry mode ws fs)
     have lead : Accepts g groupMode [w] := by
       cases key
       · exact .present (.left (literal_iff.mpr rfl))
-      · exact .present (.right (literal_iff.mpr rfl))
+      · exact .present (.right (.left (literal_iff.mpr rfl)))
+      · exact .present (.right (.right (literal_iff.mpr rfl)))
     exact ⟨_,(Blocks.plain [w]).append spell,Pending.finish p link lead⟩
   | share _ name _ ih =>
     obtain ⟨_,rest⟩ := List.forall_mem_cons.mp ok

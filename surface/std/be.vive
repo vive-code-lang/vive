@@ -6,11 +6,11 @@ domain Byte = u8;
 
 pub read(view input:Bytes,width:Width)->Result[Word,Error] {
     end := Word(width);
-    if Word(input.len) < end { return Err(Error(0)); }
+    if input.len < end { return Err(Error(0)); }
     value:Word := 0;
     i:Word := 0;
     while i < end {
-        value = (value << 8) | Word(input[i]);
+        value = (value << 8) | input[i];
         i += 1;
     }
     return Ok(value);
@@ -18,7 +18,7 @@ pub read(view input:Bytes,width:Width)->Result[Word,Error] {
 
 pub write(edit output:Bytes,width:Width,value:Word)->Result[Width,Error] {
     end := Word(width);
-    if Word(output.len) < end { return Err(Error(0)); }
+    if output.len < end { return Err(Error(0)); }
     if width < 8 {
         if (value >> (8*end)) != 0 { return Err(Error(1)); }
     }

@@ -136,11 +136,14 @@ private def body : Read Wrapper := do
   return ⟨environment,channel,arguments,extent,initial,call,failure,
     if positive then .positive else .nonzero,disclosure,cleanup,if zero then .zero else .status⟩
 
-def wrapperAt (text : String) (profile : Profile) : Except String Wrapper := do
-  let some lines := profile.preprocess text | throw "cannot preprocess service main"
+def wrapperLines (selected : Option Lines) : Except String Wrapper := do
+  let some lines := selected | throw "cannot preprocess service main"
   let (p,left) ← body.run lines
   unless left.isEmpty do throw "unexpected tokens after service main"
   return p
+
+def wrapperAt (text : String) (profile : Profile) : Except String Wrapper :=
+  wrapperLines (profile.preprocess text)
 
 def wrapper (text : String) (observe : Bool) := wrapperAt text {observe}
 

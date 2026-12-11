@@ -59,4 +59,14 @@ theorem Tables.intrinsic (ts : Tables s) (coh : Coherent s) (src : Known s m)
     exact kind
   exact (ts.incompatible coh src req ref).elim
 
+/-- For a nominal name, a local annotation and an ordinary value
+    parameter select the same type or report the same lookup error. -/
+theorem annotation_signature (ctx : Vive.Surface.Package.Names) (parameters : Array Token) (t : Token)
+    (ordinary : ctx.owner.builtin t.text = false) (local_ : t.text.startsWith "host " = false)
+    (atom : TypeRef.resultNames? t.text = none) :
+    ((ctx.rewrite parameters).annotation t).map TypeRef.named =
+      ctx.scopedRef parameters (.named t) := by
+  simp [Names.rewrite,NameRewrite.localType,Names.scopedRef,TypeRef.mapNamesM,ordinary,local_,atom,Except.map]
+  rfl
+
 end ViveProofs.Effects.Package.Types

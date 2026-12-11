@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Number
 import Vive.Surface.Operations.Headers
 import ViveProofs.Parser.Declarations.Claims
 import ViveProofs.Parser.Declarations.Names
@@ -65,11 +66,8 @@ theorem role_iff : Reads roleBinding s val t ↔ Role s val t := by
   exact ⟨fun ⟨_,_,f,sep,_,v,eq⟩ => eq ▸ .binding f sep v,
     fun h => by cases h with | binding f sep v => exact ⟨_,_,f,sep,_,v,rfl⟩⟩
 
-private theorem reads_number : Reads (Vive.Surface.number x) s n t ↔ Integer x.text n ∧ s = t :=
-  finish_iff.symm.trans (Grammar.Lexical.number_iff ..)
-
 theorem word_iff : Reads (word code) s w t ↔ Word s w t := by
-  simp [word,reads_number,reads_ite,and_assoc,exists_and_left]
+  simp [word,integer_read,reads_ite,and_assoc,exists_and_left]
   constructor
   · rintro ⟨digit,n,int_,fits,rfl,rfl⟩
     exact .bounded digit int_ (by omega)

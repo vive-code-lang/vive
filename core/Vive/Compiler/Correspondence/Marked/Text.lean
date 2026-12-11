@@ -31,14 +31,7 @@ theorem comparedText (ran : runOp policy slots m (.host (.textEq x y)) = .ok out
   split at read <;> try contradiction
   rename_i bytesB atB
   cases read
-  exact ⟨by simp [equalText,contents,view_slot first,view_slot second,atA,atB],rfl,rfl⟩
-
-private theorem readView {s : Slots} {i : Nat} (seen : s[i]! = some (.byteView view)) : readByteView s i = .ok view := by
-  by_cases live : i < s.size
-  · rw [getElem!_pos s i live] at seen
-    simp [readByteView,liveAt,live,seen,pure,Except.pure,bind,Except.bind]
-  · rw [getElem!_neg s i live] at seen
-    contradiction
+  exact ⟨by simp [equalText,contents,readByteView_iff.mp first,readByteView_iff.mp second,atA,atB],rfl,rfl⟩
 
 private theorem loaded {s : Slots} {i : Nat} (hit : contents m s[i]! = some bytes) :
     ∃ (view : ByteView) (source : ByteArray), readByteView s i = .ok view ∧ m.regions[view.region]? = some source ∧
@@ -47,7 +40,7 @@ private theorem loaded {s : Slots} {i : Nat} (hit : contents m s[i]! = some byte
   split at hit <;> try contradiction
   rename_i view eq
   obtain ⟨source,found,same⟩ := Option.map_eq_some'.mp hit
-  exact ⟨view,source,readView eq,found,same⟩
+  exact ⟨view,source,readByteView_iff.mpr eq,found,same⟩
 
 theorem compareTextRun {s : Slots} {x y : Nat} (same : equalText m s[x]! s[y]! = some bit) :
     runOp policy s m (.host (.textEq x y)) = .ok ⟨bit,s,m⟩ := by

@@ -48,16 +48,9 @@ private theorem match_exec (p : Checked) (d : CheckedProc) (body : d.code = matc
     | [] => .ok (.returned (gen == received) (matchingSlots gen received),mem)
     | k :: tail => Machine.exec p policy fuel ⟨k.caller.proc, if gen == received then k.yes else k.no,
         restoreArgs k.caller.slots k.args (restoreParents k.parents (matchingSlots gen received))⟩ tail mem := by
-  rcases d with ⟨⟨decl,⟨ssa,code,allocation⟩⟩,unwind,occupied⟩
-  change code = matched at body
-  subst body
-  by_cases same : gen = received
-  · subst received
-    cases stack <;> simp [Machine.exec,Machine.advance,CheckedProc.code,matched,runOp,matchingSlots,readArg,liveAt,
-       Vive.Core.IR.Cmp.eval,bind,Except.bind,pure,Except.pure] <;> rfl
-  · have h : (gen == received) = false := beq_eq_false_iff_ne.mpr same
-    cases stack <;> simp [Machine.exec,Machine.advance,CheckedProc.code,matched,runOp,matchingSlots,readArg,liveAt,
-       Vive.Core.IR.Cmp.eval,h,bind,Except.bind,pure,Except.pure] <;> rfl
+  cases stack <;> cases same : (gen == received) <;>
+    simp [Machine.exec, Machine.advance, body, matched, runOp, matchingSlots, readArg, liveAt,
+      Vive.Core.IR.Cmp.eval, same, bind, Except.bind, pure, Except.pure] <;> rfl
 
 /-- The actual library comparison preserves the affine generation and chooses the
 correct exit for every pair of words and arbitrary memory and allocation policy. -/
@@ -70,7 +63,7 @@ theorem receipt_generation (p : Checked) (d : CheckedProc) (body : d.code = matc
 structure ReceiptMatcher (p : Checked) where
   proc : CheckedProc
   found : p.findProc? "matches" = some proc
-  internal : proc.decl.foreignSymbol = none
+  internal : proc.decl.nativeLeaf = none
   locals : VacantLocals proc 1
   compares : proc.code = matched
 
@@ -78,8 +71,8 @@ def receiptMatcher? (p : Checked) : Option (ReceiptMatcher p) :=
   match h : p.findProc? "matches" with
   | some d => do
     let ⟨body⟩ ← matchWitness d
-    if closed : d.decl.foreignSymbol = none ∧ VacantLocals d 1 then
-      return ⟨d,h,closed.1,closed.2,body⟩
+    if closed : d.decl.nativeLeaf.isNone ∧ VacantLocals d 1 then
+      return ⟨d,h,Option.isNone_iff_eq_none.mp closed.1,closed.2,body⟩
     else none
   | none => none
 
@@ -114,11 +107,8 @@ theorem recycle_generation (p : Checked) (d : CheckedProc) (body : d.code = rene
     (policy : RunPolicy) (mem : Memory) (view : Value) (g : UInt64) :
     Machine.exec p policy 7 ⟨d,0,renewIn view g⟩ [] mem =
     .ok (.returned (decide (g < 18446744073709551615)) (renewOut view g), mem) := by
-  rcases d with ⟨⟨decl,⟨ssa,code,allocation⟩⟩,unwind,occupied⟩
-  change code = renewed at body
-  subst body
   by_cases room : g < 18446744073709551615 <;>
-    simp [Machine.exec,Machine.advance,CheckedProc.code,renewed,runOp,renewIn,renewOut,token,readArg,liveAt,
+    simp [Machine.exec,Machine.advance,body,renewed,runOp,renewIn,renewOut,token,readArg,liveAt,
        Vive.Core.IR.Cmp.eval,Vive.Core.IR.Bin.eval,room,bind,Except.bind,pure,Except.pure] <;> rfl
 
 /-- Map each public receipt procedure to the type of operation it consumes
@@ -135,13 +125,11 @@ private def agrees (p : Checked) (entry : String) (before : Reactor.Waiting) (pa
   let some event := Reactor.handle before packet | return false
   let t := f.decl
   let receipt := Ty.named "Receipt" [.named (if Reactor.kind packet == .target then "Target" else "Ack") []]
-  let takes := t.args.filter fun a => a.ty == stateTy (some before) && a.loanFrom == some "slot"
-  let gives := t.args.filter fun a => a.ty == stateTy event.remaining && a.loanFrom == some "slot"
-  let notices := t.args.filter fun a => a.ty == receipt && a.loanFrom == some "slot"
+  let fromSlot := fun ty => t.args.filter fun a => a.ty == ty && a.exactRoot? == some "slot"
+  let [arg] := fromSlot (stateTy (some before)) | return false
+  let [result] := fromSlot (stateTy event.remaining) | return false
+  let [notice] := fromSlot receipt | return false
   let backing := t.args.filter fun a => a.ty == .buf .word
-  let [arg] := takes | return false
-  let [result] := gives | return false
-  let [notice] := notices | return false
   return !t.isPrivate && arg.live && !t.liveOnExit true arg && t.liveOnExit false arg &&
     !result.live && t.liveOnExit true result && !t.liveOnExit false result &&
     notice.live && !t.liveOnExit true notice && !t.liveOnExit false notice &&

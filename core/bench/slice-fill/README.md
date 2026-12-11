@@ -6,4 +6,11 @@ On the `e6af1622` compiler, Rust agreed with 291 word cases and 1,305 owner case
 
 At 65,536 words, filling the full range took 28,696 instructions in Vive, 28,705 in Clang++, and 28,708 in Rust. Generating fresh owners took 10,158,270, 11,862,193 and 11,337,908 respectively. Reusing an existing owner's allocation took 1,835,339, 393,572 and 590,164. The Vive owner client checks a cancellation count and selects a clone strategy at runtime. The native comparison programs specialize the strategy and measure successfully completed fills. These are instruction counts inside the fill operation. [All counts](results/native-fill.tsv)
 
-From `core/`, use `lake env lean bench/slice-fill/Fill.lean` after building Core to check the transfer proofs. The [original native comparison](check.py) inserts an observer into generated C. At `6110b25923` the observer encounters `vv_buffer` before its declaration and fails at C compilation. For the captured fill counts use the table above. To exercise the related operation of visiting and replacing an individual initialized element, use the [resident visitor checks](../slice-edit/README.md).
+From a built `core/` checkout, check the transfer proofs, then run the [native comparison](check.py).
+
+```sh
+lake env lean bench/slice-fill/Fill.lean
+python3 bench/slice-fill/check.py . "$(mktemp -d)/fill"
+```
+
+The comparison requires Rust 1.88.0 and a C compiler with address and undefined-behavior sanitizers. Set `RUSTC` and `CC` to select them. It compares the original workers with a second build that records the backing and each payload before and after the fill. For visiting and replacing a single element, see the [resident visitor checks](../slice-edit/README.md).

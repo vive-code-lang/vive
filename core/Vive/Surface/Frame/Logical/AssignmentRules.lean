@@ -94,7 +94,7 @@ decreasing_by omega
 def foldedHead? (ts : Array Token) (i last : Nat) : Option Nat := do
   let arrow ← Terminal.delimiter? ts i last
   let eq ← Terminal.delimiter? ts i arrow "="
-  guard (!(ts[i]!.text == "let" && Layout.Line.functionBinding ts eq))
+  guard (!(["let","using"].contains ts[i]!.text && Layout.Line.functionBinding ts eq))
   return eq
 
 def headerEnd (line : Array Token) : Nat :=

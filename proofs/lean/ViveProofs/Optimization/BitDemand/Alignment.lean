@@ -24,7 +24,7 @@ theorem supports_all {row : Row} (ok : supports row d) (i : Nat) : Within (d i) 
   by_cases h : i < row.size
   · exact ok i (List.mem_range.mpr h)
   · have eq : row[i]? = none := Array.getElem?_eq_none (by omega)
-    rw [Row.need,eq]; exact Within.total
+    simp only [Row.need,eq,Option.getD_none]; exact Within.total
 
 theorem ValueBits.restrict (h : ValueBits m a b) (sub : Within n m) : ValueBits n a b := by
   induction h with
@@ -98,7 +98,7 @@ theorem right (h : Aligned (union d e) s t) : Aligned e s t := h.restrict (fun _
 theorem retains (h : Aligned (update d i m) s t) : Aligned d s t := by
   apply h.restrict
   intro j
-  unfold update
+  simp only [update]
   split <;> first | exact Within.right | exact Within.refl
 
 theorem observed (h : Aligned (update d i m) s t) : CellBits m s[i]?.join t[i]?.join := by

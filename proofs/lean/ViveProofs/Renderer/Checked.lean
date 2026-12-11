@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Compute
-import ViveProofs.Compiler
+import ViveProofs.Compiler.Plan
 
 /-!
 # Checked-integer statements in emitted C

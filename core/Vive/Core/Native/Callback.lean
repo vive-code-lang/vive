@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.HostEntry
+import Vive.Core.IR.ExitMasks
 import Vive.Core.Native.CSignatures
 import Vive.Core.Native.Emitter
 
@@ -21,7 +21,7 @@ structure CallbackAdapter where
     named inputs of the driver. A fault is sticky because the worker may have
     unwound that receiver. C cannot turn a fault into an ordinary return. -/
 private def Emitter.callbackBody (e : Emitter) (target stem : String) (context : Nat → String)
-    (d : Proc) (success refusal : Slot → Bool) : CallbackAdapter := Id.run do
+    (d : Proc) (success refusal : String → Bool) : CallbackAdapter := Id.run do
   let inputs := Std.HashSet.ofList (e.inputs.getD target [])
   let fault := e.faulty.contains target
   let banks := e.frames.banked target
@@ -79,8 +79,8 @@ private def Emitter.callbackBody (e : Emitter) (target stem : String) (context :
     if !s.live then
       setup := setup.push ("  " ++ ty ++ " " ++ name ++ ";")
       args := args.push ("&" ++ name)
-      let yes := success s
-      let no := refusal s
+      let yes := success s.name
+      let no := refusal s.name
       if yes || no then
         let guard_ := if yes && no then "" else if yes then "if (status) " else "if (!status) "
         after := after.push ("  " ++ guard_ ++ "*" ++ arg ++ " = " ++ name ++ ";")
@@ -108,8 +108,7 @@ private def Emitter.callbackBody (e : Emitter) (target stem : String) (context :
 def Emitter.callbackAdapter (e : Emitter) (target stem : String) (context : Nat → String) : CallbackAdapter :=
   let d := (e.graph.proceduresByName.get! target).decl
   let outputs := d.args.countP (!·.live)
-  d.withHostExit true outputs fun success =>
-  d.withHostExit false outputs fun refusal =>
+  d.withExitMasks outputs fun success refusal =>
     e.callbackBody target stem context d success refusal
 
 end Vive.Core.Native

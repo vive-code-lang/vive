@@ -11,6 +11,12 @@ stdlib = _ROOT / "std"
 cmake = _ROOT / "Vive.cmake"
 
 
+def _licenses():
+    from importlib.metadata import distribution
+    wheel = distribution("vive-compiler")
+    return wheel.locate_file(f"vive_compiler-{wheel.version}.dist-info/licenses")
+
+
 def _package(*args):
     # Keep the package driver's private modules and overrides out of the caller.
     return ([sys.executable, "-I", _ROOT / "tools/packages/build.py", *args],

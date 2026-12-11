@@ -4,6 +4,7 @@ import Vive.Core.Check.Capabilities
 import Vive.Core.Check.Flow
 import Vive.Core.Declarations.Encoding
 import Vive.Core.Declarations.Linked
+import Vive.Core.IR.ExitMasks
 import Vive.Core.Instantiation
 import Vive.Core.Requirements.Sites
 import Vive.Core.ScalarInputs
@@ -63,12 +64,10 @@ private def frame (records : List Record) (d : Proc) (states : Check.Live) : Lis
   let slots := d.slots.toArray
   let name := fun i : Nat => slots[i]!.name
   let argCount := d.args.length
-  let ok := d.exitNames true
-  let err := d.exitNames false
   let mut held := Array.replicate slots.size ([] : List String)
   for i in [:states.size] do
     for parent in states[i]!.parents do held := held.modify parent (name i :: ·)
-  return states.toList.mapIdx fun i s =>
+  return d.withExitMasks argCount fun ok err => states.toList.mapIdx fun i s =>
     let slot := slots[i]!
     let state := match s with
       | .vacant => "vacant" | .maybeScalar => "maybe" | .partitioned .. => "partitioned" | _ => "live"
@@ -79,8 +78,8 @@ private def frame (records : List Record) (d : Proc) (states : Check.Live) : Lis
       | .child root first => object [("kind", encode "child"), ("parents", encode [name root]), ("first", encode (name first))]
       | .partitioned roots _ => object [("kind", encode "partitioned"), ("parents", encode (roots.map name))]
       | _ => .null
-    let requiresLive := fun (mask : Std.HashSet String) =>
-      if i < argCount then encode (mask.contains slot.name)
+    let requiresLive := fun (mask : String → Bool) =>
+      if i < argCount then encode (mask slot.name)
       else if slot.canForget || slot.byteSource.isSome then .null else encode false
     let permission := fun (k : Requirements.Property) => (k.name,encode (k.parameters records slot.ty))
     let place := slot.placeHome.map fun (parent,field) =>
@@ -97,16 +96,14 @@ def callInfo (p : Checked) (e : Effects) (target : CheckedProc) (types : List Ty
   let d := target.decl
   let pairs := d.args.zip actuals
   let actualName := fun n => ((pairs.find? (·.1.name == n)).map Prod.snd).getD n
-  let ok := d.exitNames true
-  let err := d.exitNames false
-  let mapping := pairs.mapIdx fun i (formal,actual) =>
+  let mapping := d.withExitMasks pairs.length fun ok err => pairs.mapIdx fun i (formal,actual) =>
     let from_ := declaredOrigin formal actualName
     let readOnly := if formal.live && formal.ty.isScalar then
       some (ScalarInputs.acceptsReadOnly p target i) else none
     object [("formal",encode formal.name),("actual",encode actual),("origin",encode from_),
       ("scalarReadOnly",encode readOnly),
-      ("entry",encode formal.live),("ok",encode (ok.contains formal.name)),
-      ("err",encode (err.contains formal.name))]
+      ("entry",encode formal.live),("ok",encode (ok formal.name)),
+      ("err",encode (err formal.name))]
   [("procedure",encode d.name),("types",encode (types.map Ty.spelling)),
    ("bindings",encode mapping),("effects",e.report target types)]
 

@@ -72,6 +72,15 @@ distinct type. A declared type shadows its exact spelling. With
 full unsigned range. A local helper named `u8` takes precedence over
 the built-in conversion.
 
+An inferred read can use the domain of a later result. Keep a narrower
+check such as `Wide(Digit(input[i]))` if every item must fit `Digit`.
+The shorter `Wide(input[i])` checks only `Wide`.
+
+If `Octet` is a named unsigned domain with bounds 0–255, `~x` still
+flips 64 bits before checking those bounds. To flip eight bits of an
+`x:Octet`, use `Octet(~u8(x))`. The built-in `u8` and the nominal
+`Octet` have equal bounds but different complement widths.
+
 ### Put a jump label on a separate line
 
 In a logical procedure, `retry: x := n + 1` now declares a local named
@@ -85,6 +94,9 @@ fn next(n:word): word
   x := n + 1
   return x
 ```
+
+The same ambiguity occurs in a braced `proc`. End the label at
+`retry:` and start `x := n + 1;` on the next line.
 
 ### Check names in braced variant cases
 
@@ -113,11 +125,33 @@ import high as b
 fn get(): word = b.read()?
 ```
 
+### Disambiguate dependency paths
+
+Local declarations take precedence. Among dependencies, `import alpha.x`
+selects module `x` of package `alpha` even if package `beta` has a
+module named `alpha.x`. Select the latter with `import beta.alpha.x as other`.
+
+If two transitive dependencies export `provider.m`, the last loaded
+version could win in draft 490. An ambiguous import now reports both
+origins. Use one provider version or rename the colliding module.
+For a dotted package or module name, the diagnostic can suggest
+an unambiguous shorter path. An alias after `as` renames the import
+after resolution and cannot select a provider.
+
 ### Check qualified column reads
 
 `Shape::Red.count` reads the `count` column declared by `codes Shape`.
 Draft 490 could read a local array called `Shape_count` instead. If you
 intend to index that local array, write `Shape_count[Shape::Red]`.
+
+### Keep unsigned bit patterns explicit
+
+Without a typed destination or peer, a logical expression such as
+`delta := -2` now infers `i64`. The test `-1 < 0` is true even in
+wrapping arithmetic. When two integer literals share that signed type,
+both must fit `i64`. If an old wrapping program used `-1` as an
+unsigned mask, write `word.max`. For an unsigned local, declare
+the type of its destination.
 
 ### Keep declarations outside code lists
 
@@ -219,6 +253,11 @@ in `mutableBytes`. See [worked calls](../core/bench/host-results/README.md#compa
 
 ### Read the status and the value
 
+For a braced value function, use `--entry NAME --inputs VALUE...`
+to preserve Surface types. For example, this form passes `false`
+and reads a JSON Boolean. The positional form sees the lowered
+Core frame, which can represent the same input as the word 0.
+
 A typed call can return a record or a tagged value. A returned `Err`
 is a value on a successful call. A trap exits 1 without a value.
 For edited byte inputs, inspect `mutableBytes` even after a trap.
@@ -231,6 +270,11 @@ installed version, remove an unmodified local copy and its redundant
 `--core-library` flag. An explicit provider replaces the entire inferred
 selection. Keep customized modules and providers together.
 
+For a project with a public value function, use
+`./vive surface run PROJECT --entry module.name --inputs VALUE...`
+to pass typed values and read `value`. Existing `./vive run PROJECT`
+commands keep the package result format.
+
 For a value entry use `./vive signature std.search --entry lower`.
 For the physical provider use `./vive signature std/search.vive --entry lower_bound`.
 Their types, access modes and callable names differ.
@@ -240,6 +284,15 @@ Their types, access modes and callable names differ.
 Run `./vive api FILE` before refreshing a stored fingerprint. The
 entry slots and both exits of public physical methods now contribute
 to the fingerprint even when the source and layout are unchanged.
+
+A signature query now shows type spellings usable from the caller.
+For example, after `import units as u;`, the same type can appear as
+`u.Volume` instead of `units.Volume`. Compare the declaring module
+and the type before treating a changed name as a changed interface.
+
+If a script reads a generic method binding in `./vive package interface DIR`,
+read `binding.call.name` and `binding.call.types`. These fields replace
+`binding.method` and `binding.types`.
 
 ### Rebuild compiled package dependencies
 
@@ -276,9 +329,12 @@ The following forms preserve the meaning of the examples on the left.
 | Declare a full-width code column | `cost:u64` | `cost:word` |
 | Read a code column | `Op_cost[i]` | `Op.cost[i]` unless a local shadows `Op` |
 | Build a fixed array | `let v:u8[2] = .(3 7)` | `v:u8[2] := [3 7]` |
+| Infer a fixed word array | `let v:word[3] = .(3 5 7)` | `v := [3 5 7]` |
 | Bind a variant’s declared fields | `Shift(first, last) => ...` | `Shift(..) => ...` |
 | Update a value field | `row.total = row.total - (a + b);` | `row.total -= a + b;` |
 | Group value parameters | `f(x:N, y:N)` | `f(x y:N)`. Calls still use commas. |
+| Group value fields | `record Pair { low:N; high:N; }` | `record Pair { low high:N; }` |
+| Infer a private value helper | `square(n:Count) -> Total { ... }` | `square(n) { ... }` when its uses fix both types |
 | Return a value | `pub twice(x:N) -> N { return x+x; }` | `pub twice(x:N) -> N => x+x;` |
 | Declare a nominal domain | `domain Word = 0..18446744073709551615;` | `domain Word = word;` |
 | Type each Core slot | `proc f in x:word y:word out?:word` | `proc f(x y out?:word)` |
@@ -289,8 +345,14 @@ a type and `val` apply to the whole group, but `?` applies to one slot.
 **`in x y:word` leaves x vacant. `(x y:word)` makes both inputs live.**
 Keep `in` for entries with untyped slots, frame references or grants.
 
+A plain `fn` stays public in an indented file. You can also write
+`pub fn`. Braced modules still require `pub` on exported names.
+
 `imports channel` loads a file. Keep `import channel` for the protocol.
 Keep singular `import` for a module alias.
+
+Quote a file path containing spaces, parentheses or a comment marker,
+for example `imports helper "my files/rows.vive"`.
 
 A logical procedure can `return src[..cut], src[cut..]` to lend two
 windows. On implicit refusal, the return releases any earlier loans it
@@ -328,8 +390,9 @@ VIVE
 {"status":"ok","result":[38,48],"value":[38,48]}
 ```
 
-A full frame call still supplies every place in order. You can name
-the trailing arguments. Given `fn read(x:word) -> value:word ! code:word`,
+A positional physical call still supplies every place in order. For
+a logical call with named destinations, skipped live inputs use
+declared defaults. Use `..` to prefer matching locals. Given `fn read(x:word) -> value:word ! code:word`,
 use `if try read(x, value: n, code: why)` to bind `n` on success and
 `why` on refusal.
 

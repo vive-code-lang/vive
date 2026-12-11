@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! A grammar production reads the current answers at other sites before
 returning its own candidates. Each query is finite, even when a production

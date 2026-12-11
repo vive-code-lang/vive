@@ -44,17 +44,17 @@ private theorem upper {w : UInt64} (high : ¬w < 0x8000000000000000) :
 private def body : Array Instr := #[
   .step (.cmp .lt (.reg 0) (.lit 0x8000000000000000)) 1 3,
   .step (.scalar 1 (.ofWord .binary64 (.reg 0))) 2 2, .ret true,
-  .step (.bin .sub 2 (.lit 0) (.reg 0)) 4 4,
-  .step (.scalar 3 (.ofWord .binary64 (.reg 2))) 5 5,
-  .step (.scalar 1 (.neg .binary64 3)) 6 6, .ret true]
+  .step (.bin .sub 3 (.lit 0) (.reg 0)) 4 4,
+  .step (.scalar 2 (.ofWord .binary64 (.reg 3))) 5 5,
+  .step (.scalar 1 (.neg .binary64 2)) 6 6, .ret true]
 
 private def matchesBody (d : CheckedProc) : Option (PLift (d.code = body)) :=
   match found : d.code.toList with
   | [.step (.cmp .lt (.reg 0) (.lit 0x8000000000000000)) 1 3,
      .step (.scalar 1 (.ofWord .binary64 (.reg 0))) 2 2, .ret true,
-     .step (.bin .sub 2 (.lit 0) (.reg 0)) 4 4,
-     .step (.scalar 3 (.ofWord .binary64 (.reg 2))) 5 5,
-     .step (.scalar 1 (.neg .binary64 3)) 6 6, .ret true] =>
+     .step (.bin .sub 3 (.lit 0) (.reg 0)) 4 4,
+     .step (.scalar 2 (.ofWord .binary64 (.reg 3))) 5 5,
+     .step (.scalar 1 (.neg .binary64 2)) 6 6, .ret true] =>
     some ⟨by apply Array.toList_inj.mp; rw [found]; rfl⟩
   | _ => none
 
@@ -69,20 +69,17 @@ private def output (w : UInt64) : Slots :=
   let scratch : Option Value := if w < 0x8000000000000000 then none else some (.word (0-w))
   let fp : Option Value :=
     if w < 0x8000000000000000 then none else some (.fp .binary64 (IEEE.ofWord .binary64 (0-w)))
-  #[some (.word w),some (.fp .binary64 (rounded w)),scratch,fp]
+  #[some (.word w),some (.fp .binary64 (rounded w)),fp,scratch]
 
 /-- The checked procedure returns the rounded signed integer and the original
     input for every word, preserving arbitrary memory and allocation policy. -/
 theorem execution (p : Checked) (d : CheckedProc) (h : d.code = body)
     (policy : RunPolicy) (mem : Memory) (w : UInt64) :
     Machine.exec p policy 5 ⟨d,0,input w⟩ [] mem = .ok (.returned true (output w),mem) := by
-  rcases d with ⟨⟨decl,⟨ssa,code,allocation⟩⟩,unwind,occupied⟩
-  change code = body at h
-  subst h
   by_cases lt : w < 0x8000000000000000
-  · simp [Machine.exec,Machine.advance,CheckedProc.code,body,runOp,scalarResult,input,output,readArg,liveAt,
+  · simp [Machine.exec,Machine.advance,h,body,runOp,scalarResult,input,output,readArg,readFloat,liveAt,
       Vive.Core.IR.Cmp.eval,Vive.Core.IR.Bin.eval,lt,lower lt,bind,Except.bind,pure,Except.pure]
-  · simp [Machine.exec,Machine.advance,CheckedProc.code,body,runOp,scalarResult,input,output,readArg,liveAt,
+  · simp [Machine.exec,Machine.advance,h,body,runOp,scalarResult,input,output,readArg,readFloat,liveAt,
       Vive.Core.IR.Cmp.eval,Vive.Core.IR.Bin.eval,lt,upper lt,bind,Except.bind,pure,Except.pure] <;> rfl
 
 theorem zero_bits : rounded 0 = BitVec.ofNat 64 0 := by rfl

@@ -43,41 +43,22 @@ theorem phantom_fields (t : Ty) : phantomDecl.fieldsAt [t] = [field "marker" .wo
   simp [Record.fieldsAt,phantomDecl,field,Ty.subst]
 
 private theorem phantom_disposer (t : Ty) : (.named "Phantom" [t] : Ty).dropParams records = some [] := by
-  have found : records.find? (·.name == "Phantom") = some phantomDecl := rfl
-  have ordinary : phantomDecl.isResource = false := rfl
-  have visible : phantomDecl.isHostOwned = false := rfl
   let root := Ty.named "Phantom" [t]
+  have fields : Ty.dropStep records root = some (.fields [field "marker" .word]) := by
+    change some (ParamStep.fields (phantomDecl.fieldsAt [t])) = _
+    rw [phantom_fields]
   let go := ParamStep.children (Ty.dropStep records)
-  have first : go root = .ok [.word] := by
-    simp [go,root,ParamStep.children,Ty.dropStep,found,ordinary,visible,phantom_fields,field]
+  have first : go root = .ok [.word] := by simp [go, ParamStep.children, fields, field]
   have leaf : go .word = .ok [] := rfl
-  have finite := (Analysis.Reachable.admits_iff_finite_solution (roots := [root]) (callees := go)).2
-    (show ∃ allowed : List Ty, (∀ r ∈ [root], r ∈ allowed) ∧
-      ∀ v ∈ allowed, ∃ cs, go v = .ok cs ∧ ∀ c ∈ cs, c ∈ allowed from by
-        refine ⟨[root,.word],by simp,?_⟩
-        intro v hv
-        simp only [List.mem_cons,List.not_mem_nil,or_false] at hv
-        rcases hv with rfl | rfl
-        · exact ⟨_,first,by simp⟩
-        · exact ⟨_,leaf,by simp⟩)
-  obtain ⟨nodes,ran⟩ := finite
-  have possible : ∀ v, Analysis.Reachable.Reach [root] go v → v = root ∨ v = .word := by
-    intro v visit
-    induction visit with
-    | root member => exact .inl (List.mem_singleton.mp member)
-    | step _ edge mem ih =>
-      rcases ih with rfl | rfl
-      · rw [first] at edge; cases edge; exact .inr (List.mem_singleton.mp mem)
-      · rw [leaf] at edge; cases edge; contradiction
-  have empty : nodes.flatMap (ParamStep.parameters (Ty.dropStep records)) = [] := by
-    apply List.flatMap_eq_nil_iff.mpr
-    intro v mem
-    rcases possible v (((Analysis.Reachable.reachableFromRoots_exact ran).2.1 v).1 mem) with rfl | rfl
-    · simp [root,ParamStep.parameters,Ty.dropStep,found,ordinary,visible]
-    · rfl
-  change Analysis.Reachable.reachableFromRoots [Ty.named "Phantom" [t]] (ParamStep.children (Ty.dropStep records)) = .ok nodes at ran
-  simp [Ty.dropParams,Ty.collectParams,Ty.dropStep,found,ordinary,visible,ran,empty,Except.toOption,phantom_fields,List.eraseDups,List.eraseDups.loop]
-
+  have visited : Analysis.Reachable.reachableFromRoots [root] go = .ok [root,.word] :=
+    Analysis.Reachable.result_of_scan (.visit rfl first (.visit (by simp [root]) leaf .finish))
+  change Ty.collectParams (Ty.dropStep records) root = some []
+  unfold Ty.collectParams
+  rw [ParamStep.collected, fields]
+  dsimp only [go] at visited
+  rw [visited]
+  simp [ParamStep.parameters, fields, Except.toOption]
+  rfl
 
 theorem phantom_ticket_disposer : (.named "Phantom" [ticket] : Ty).dropParams records = some [] :=
   phantom_disposer ticket

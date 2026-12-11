@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Policy.Transport.Line
+import ViveProofs.Diagnostics.SourceRows.Origin
 
 /-! A match emits a direct invocation followed by its case tests.
     Ordinary source rows between matches stay in order with their
