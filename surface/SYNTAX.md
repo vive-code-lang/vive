@@ -2792,7 +2792,9 @@ calls. For example, `sizeof<u8[4]>()` returns 4, and
 `keep<u8[4]>(row)?` passes a four-byte row to a generic procedure.
 With a receiver, `row.first<u8[4],word>(n)?` supplies the same
 arguments as `first<u8[4],word>(row,n)?`.
-Use a type alias for a count that needs parentheses.
+In frame source, counts in aliases and fields can use parentheses.
+Keep the expression together. For example, declare
+`type Row = u8[(Width.len+1)*2]` and write `sizeof<Row>()`.
 
 For a borrowed host schema, write `host Group rows:Row[]` or indent the
 typed fields below `host Group`. In a braced module, use

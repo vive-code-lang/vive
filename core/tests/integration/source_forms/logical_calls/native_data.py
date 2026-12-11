@@ -81,6 +81,16 @@ fn caller(n:word):word = sizeof<b.Row>() +% sizeof<array<u8,1_6>>() +% n
         assert observe(fn, 1)[0] == 49
         self.check_framed()
 
+    def test_grouped_dimensions(self):
+        fn = self.export("""codes Width = First Last
+type Row = u16[(Width.len+3)*2]
+struct Grid
+  cells:Row[(Width.len+1)*2]
+fn caller(n:word):word = sizeof<Grid>() +% n
+""", [WORD])
+        assert observe(fn, 1)[0] == 121
+        self.check_framed()
+
     def test_trailing_dimensions(self):
         fn = self.export("""places: word
 codes Lane
