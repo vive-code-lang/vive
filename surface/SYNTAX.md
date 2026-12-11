@@ -2369,7 +2369,8 @@ For a cell named `value`, an enclosing `static value := 3` supplies 3
 whether you visit the table in a block or use it for call arguments.
 If a fragment takes `value` as a parameter, the same cell uses
 the argument supplied to that invocation. A cell such as `item.x`
-can read a field of a record passed as `item`.
+can read a field of a record passed as `item`. Use `Span::Last.stop`
+as a cell or template argument to read the `stop` column of `Last`.
 
 An outer row can select the table or code family for an inner loop.
 For example, if `static for mode sizes in Modes` binds `sizes` to
