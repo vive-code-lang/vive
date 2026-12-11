@@ -13,7 +13,7 @@ library's control.
 import std/small_buffer.vive
 struct Interval start width:word
 
-fn finish() -> :word
+fn finish() -> word
   using rows:SmallBuffer<Interval> = ..0
   rows.small_push_reserved(Interval(5 8))?
   expand EditSmall cells rows
