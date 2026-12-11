@@ -140,12 +140,13 @@ static codes Summary =
   static count := Level.len
   static for label in Counts
     label=count
-fn caller -> size first total:word
+type Samples = u16[Level.len]
+fn caller -> size total width:word
   static n := if 1 then Level.len else Missing.len
-  return n, Level::First, Summary::Members
+  return n, Summary::Members, sizeof<Samples>() +% sizeof<u8[Level::First]>()
 """
         for names in ("*", "Level"):
-            assert observe(self.export(source.replace("Device: *", "Device: " + names), [])) == (2, 8, 2)
+            assert observe(self.export(source.replace("Device: *", "Device: " + names), [])) == (2, 2, 12)
         labels.write_text(labels.read_text() + "static for name in [Level]\n  struct Other{name} value:word\n")
         prefix = source.partition("fn caller")[0].replace("types Device", "types Other: *\ntypes Device")
         self.source.write_text(prefix + "fn caller -> n:word = Summary::Members\n")

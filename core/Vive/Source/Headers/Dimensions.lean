@@ -45,12 +45,14 @@ structure Dimensions where
   localCases : Array HeaderRow := #[]
   groups : Array HeaderRow := #[]
   generates : Bool := false
+  types : Frame.TypeNames := {}
 
 /-- Pass the comment mask into the scan so compiled readers share its thunk across rows. -/
 private def scan (src : String) (requests : Bool)
     (expanded : Option (Unit → Option Dimensions) := none)
     (hidden := Thunk.mk fun _ => Comments.hidden src) : Dimensions := Id.run do
   let mut replacement := expanded
+  let mut selects := false
   let mut info : Dimensions := {}
   let mut cursor : Cursor := {}
   let mut section_ := Rows.Section.declarations
@@ -74,6 +76,7 @@ private def scan (src : String) (requests : Bool)
         if RowHead.begins r.slice ["private"] then info := {info with localCases := info.localCases.push r}
         else info := {info with groups := info.groups.push r}
     if !requests then continue
+    if header && !selects then selects := owner || RowHead.begins r.slice ["types"]
     if let some read := replacement then
       if Frame.FamilyDirective.applies r.slice ||
           Frame.FamilyDirective.selection r.slice || Frame.FamilyDirective.invokes r.slice then
@@ -88,6 +91,8 @@ private def scan (src : String) (requests : Bool)
     let .ok ts := lexFrame "" r.slice.toString r.number | continue
     for (i,stop) in dimensionUses ts do
       info := {info with counts := info.counts.push (ts.extract i stop)}
+  if selects && !info.counts.isEmpty then
+    if let .ok scope := LocalNames.read none src hidden.get {} then info := {info with types := scope.types}
   if info.owned.start == 0 then return info
   let attach := fun (r : HeaderRow) => {r with owned := info.owned}
   return {info with groups := info.groups.map attach, localCases := info.localCases.map attach}

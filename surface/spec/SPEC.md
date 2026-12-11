@@ -611,7 +611,8 @@ or generated table, put the `types` selection before its first use.
 The projection reads the local code families declared so far and the
 visible imported families. If a record and a code family
 both match a short name in a static loop, choose one explicitly or use
-its full name. Column schemas and literal array dimensions use the
+its full name. An array count can use either spelling, as in
+`u8[Phase.len]` or `u8[LanePhase.len]`. Column schemas use the
 declared family name.
 
 A file may declare one `namespace types Lane`. Each subsequent `struct`,

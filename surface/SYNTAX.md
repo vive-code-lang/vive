@@ -2246,8 +2246,9 @@ declaration templates that follow the selection. With
 `codes LanePhase = Queued=4 Done=9` and `types Lane: *`,
 write `Phase::Done`, `match value as Phase` or `codes: Phase::*`.
 A later `static codes` block can use `Phase.len` and `Phase::Done`.
-If two opened prefixes supply `Phase`, the diagnostic gives both names.
-Use `LanePhase` or select `types Lane: Phase` explicitly. [Package example](../core/tests/integration/packages/scoped_imports.py)
+A type such as `u8[Phase.len]` reserves one byte per member.
+If two opened prefixes supply `Phase`, use `LanePhase` or select
+`types Lane: Phase` explicitly. [Package example](../core/tests/integration/packages/scoped_imports.py)
 
 ### Declare types under one public prefix
 

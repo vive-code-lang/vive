@@ -62,9 +62,7 @@ structure NominalScope where
 
 def Files.nominalScope (files : Files) (sources : List ExpandedSource)
     (scopes : List (String × ImportPaths)) : NominalScope :=
-  let index := Thunk.mk fun _ => files.nominalIndex sources ExpandedSource.file
-    (fun input => input.expansion?.elim input.source (·.source))
-  ⟨index,.ofList scopes⟩
+  ⟨files.expandedNominals sources,.ofList scopes⟩
 
 def Files.headerTypes (files : Files) (scope : NominalScope) (seed : Surface.Frame.Callables)
     (types : String → Surface.Frame.TypeNames) (dimensions : Std.HashMap String Surface.Frame.TypeNames)
@@ -96,10 +94,10 @@ def Files.planHeaders (files : Files) (available : FamilyMap) (callers : List St
   let families := fun file => files.importedFamilies available file templates published
   let imported := fun file => files.declarationCodes codes file index
   let sources := files.expansions families imported
-  let dimensions := files.dimensions sources codes
   let edges := files.dependencies
   let scopes := callers.map fun file => (file, importsFor edges file)
   let scope := files.nominalScope sources scopes
+  let dimensions := files.dimensions sources codes scope.index
   let nominalTypes := files.headerTypes scope seed types dimensions
   let bindings ← files.headerScopes sources nominalTypes templates publicImports
   return {publicImports,published,templates := families,codes := imported,sources,

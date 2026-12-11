@@ -123,6 +123,10 @@ structure ExpandedSource where
 
 def ExpandedSource.expansion? (s : ExpandedSource) := s.expansion.get.toOption.join
 
+def Files.expandedNominals (files : Files) (sources : List ExpandedSource) : Thunk NominalIndex :=
+  Thunk.mk fun _ => files.nominalIndex sources ExpandedSource.file
+    (fun input => input.expansion?.elim input.source (·.source))
+
 /-- Share each physical input's expansion between the dimension and header passes. -/
 def Files.expansions (files : Files) (templates : String → Surface.Frame.TemplateScope)
     (imported : String → Surface.Frame.Codes) : List ExpandedSource :=
@@ -134,7 +138,8 @@ def Files.expansions (files : Files) (templates : String → Surface.Frame.Templ
 /-- Index only the code families named as dimensions. Ordinary signatures
     can then use the same lexical type bindings as imported constructors. -/
 def Files.dimensions (files : Files) (sources : List ExpandedSource)
-    (external : Surface.Frame.Codes := {}) : Std.HashMap String Surface.Frame.TypeNames := Id.run do
+    (external : Surface.Frame.Codes := {}) (nominals := files.expandedNominals sources) :
+    Std.HashMap String Surface.Frame.TypeNames := Id.run do
   let mut providers := #[]
   let mut requests := #[]
   let mut families : Std.HashSet String := {}
@@ -143,8 +148,11 @@ def Files.dimensions (files : Files) (sources : List ExpandedSource)
     if !dims.groups.isEmpty || (files.declaredModule? input.file).isSome then
       providers := providers.push (input,dims.groups)
     if dims.counts.isEmpty then continue
-    for ts in dims.counts do
-      families := Surface.Frame.Dimension.families ts families (fun n => dims.owned.names.getD n n)
+    let requested := dims.counts.foldl (fun names ts => Surface.Frame.Dimension.families ts names) {}
+    for n in requested do
+      families := families.insert n
+      if let some key := dims.types.bindings[n]? then families := families.insert key
+      else for stem in dims.types.prefixes do families := families.insert (stem ++ n)
     requests := requests.push (input.file,dims)
   if requests.isEmpty then return {}
   let mut index : DeclarationIndex := {}
@@ -161,7 +169,8 @@ def Files.dimensions (files : Files) (sources : List ExpandedSource)
     let own := codeHeaders file dims.localCases families.contains
     let lookup := fun n => imported.group? n <|> external.group? n
     let raw := {own with indirect := some lookup}
-    let codes := raw.inOwner dims.owned.names
+    let provider? := fun n => external.nominal? n <|> nominals.get.lookup? paths.contains n
+    let codes := Surface.Frame.Logical.CodeScope.withTypes (raw.inOwner dims.owned.names) {dims.types with provider?}
     let names := dims.counts.foldl (Surface.Frame.Dimension.bind codes) {}
     result := result.insert file names
   return result
