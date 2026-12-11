@@ -103,7 +103,7 @@ private theorem keys (m : Matched d g) (lookup : SameLookup p.records g.records)
         | (apply through (allowed lookup .order (by decide)); intro _ _))
       (Check.refElem => apply through m.refElem; intro _ _)
     all_goals repeat' readStep
-    all_goals first | exact True.intro | (simp_all [Immediate,m.ty,Ty.referent,Requirements.Valid,Typing.Duty.property])
+    all_goals first | exact True.intro | (dsimp only [Immediate]; simp_all [m.ty,Ty.referent,Requirements.Valid,Typing.Duty.property])
 
 private theorem storage_measure (kind : StorageMeasure) : Immediate g (kind.op d s) := by
   cases kind <;> exact True.intro
@@ -118,7 +118,8 @@ private theorem normal_ (m : Matched d g) (lookup : SameLookup p.records g.recor
   case bytes_equal | slice_equal | slice_eq_words =>
     readSteps (OperandScope.typed => apply through m.checkedTyped; rintro _ ⟨_,_⟩)
     all_goals try simp only [m.ty] at *
-    all_goals simp_all [Immediate,show (Ty.slice .word).isIntegerSlice = true from rfl]
+    all_goals dsimp only [Immediate]
+    all_goals simp_all [show (Ty.slice .word).isIntegerSlice = true from rfl]
   case dup | borrow_place | read_place | ref_u8 | ref_word | array_fill =>
     readSteps
       (OperandScope.typed => apply through m.checkedTyped; rintro _ ⟨_,_⟩)
@@ -129,7 +130,7 @@ private theorem normal_ (m : Matched d g) (lookup : SameLookup p.records g.recor
       | exact True.intro
       | exact storage_measure _
       | (apply immediate_place; first | assumption | (simp_all <;> rfl))
-      | (simp_all [Immediate,Requirements.Valid,Typing.Duty.property])
+      | (dsimp only [Immediate]; simp_all [Requirements.Valid,Typing.Duty.property])
   all_goals sources
 
 theorem Matched.immediate (m : Matched d g) (lookup : SameLookup p.records g.records) :
