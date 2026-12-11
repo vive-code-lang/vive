@@ -442,6 +442,10 @@ from the operands. This also applies to a `proc` with an embedded
 `surface frame` body. The `workers.framed` count includes both bodies
 when the entry reaches both binary32 and binary64 implementations.
 
+In [`next_step`](../tests/integration/integers/kernels.vive),
+`guard step` accepts a negative `i16`. `sourceFramed` checks the
+signed comparison with zero and the refusal when they are equal.
+
 For a signed conversion such as `f32(i32.from_bits(x))`, `sourceFramed`
 checks the operations that recover the unsigned magnitude, round it once
 with `fp.of_word`, then restore the sign. This order also handles the
