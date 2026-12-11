@@ -172,6 +172,16 @@ class ContextFormats(unittest.TestCase):
         expected = path.read_text().split('instantiate BitCount', 1)[0]
         self.assertEqual(family['declaration'], expected[expected.index('family BitCount'):])
 
+    def test_generated_workers_keep_multiline_static_rows(self):
+        table = ('static for op amount in [\n  add_one 1,\n  add_two 2\n]\n'
+                 '  fn op x -> y\n    return x +% amount\n')
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_files(Path(folder), {'entry.vive': 'places: word\n' + table + 'fn id x -> y = x\n'})
+            result = context.inspect(path, 'add_one', expand=['add_two'])
+        key, = result['families']
+        self.assertEqual({row['family'] for row in result['functions'].values()}, {key})
+        self.assertEqual(result['families'][key]['declaration'], table)
+
     def test_frame_nominals_use_caller_aliases_and_keep_the_lender(self):
         path = ROOT/'core/tests/integration/typed_modules/reader.vive'
         signature, = request('signature', path=path, entry='db.read_hit')['signatures']

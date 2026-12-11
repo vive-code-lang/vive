@@ -292,6 +292,9 @@ key points to the original source in `families`. For example, the two
 
 The shared declaration is unexpanded. Use `--format source` to read the
 `instantiate` lines that supply the different masks and shifts.
+For `static for`, the key uses the file and header line. The declaration
+includes the selection and its body. Try
+`./vive context std/ambient_f32.vive --entry ambient_f32_add`.
 
 In a [mixed module](../core/tests/integration/typed_modules/mixed.vive),
 `--dependencies` follows calls in both directions. Here the logical `test`

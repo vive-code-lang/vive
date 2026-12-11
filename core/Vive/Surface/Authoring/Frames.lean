@@ -10,11 +10,36 @@ open Lean Driver.FrameRequest
 
 private abbrev Ranges := Std.HashMap (Nat × Nat) Definition
 
+/-- Zero-based lines, with an exclusive stop. A static table's header
+    can occupy several lines before its first generated declaration. -/
+private structure FamilyRange where
+  header : Nat
+  first : Nat
+  stop : Nat
+  name? : Option String := none
+
+private def familyRanges (path src : String) : Except String (Array FamilyRange) := do
+  let input := Source.Comments.templateRows src
+  let lines := input.1
+  let hidden := Source.Comments.templateMask input
+  let mut out := #[]
+  if lines.any (fun l => Frame.FamilyDirective.defines l.toSubstring) then
+    for (name,f) in ← Frame.Collection.run path lines hidden do
+      if f.statements || f.assembly then continue
+      let first := f.firstLine-1
+      out := out.push ⟨first-1,first,first+f.body.size,some name⟩
+  for (line,i) in lines.zipIdx do
+    if hidden.contains (i+1) || line.front.isWhitespace || !Frame.FamilyDirective.selection line.toSubstring then continue
+    let (_,first) ← Frame.StaticBlock.header path lines i
+    let body ← Frame.FamilyBody.read path lines first
+    out := out.push ⟨i,first,body.stop,none⟩
+  return out
+
 private structure FrameDocument where
   text : Document
   ranges : Ranges
   values : Thunk (Except String Ranges) := Thunk.pure (.ok {})
-  families : Thunk (Except String Frame.DeclarationFamilies) := Thunk.pure (.ok {})
+  families : Thunk (Except String (Array FamilyRange)) := Thunk.pure (.ok #[])
 
 private def FrameDocument.range? (doc : FrameDocument) (site : Nat × Nat) : Except String (Option Definition) := do
   if let some r := doc.ranges[site]? then return some r
@@ -26,8 +51,7 @@ private def frameDocument (path src : String) : Except String FrameDocument := d
   for t in ← lexFrame path src 1 do
     unless t.text == "<eof>" do rows := rows.modify (t.line-1) (·.push t)
   unless Preamble.present src do
-    let families := Thunk.mk fun _ =>
-      if Source.Rows.any src Frame.FamilyDirective.defines then Frame.declarationFamilies path src else .ok {}
+    let families := Thunk.mk fun _ => familyRanges path src
     return {text := doc,ranges := doc.lineRanges rows,families}
   -- A frame-only caller can import lowered value functions. Their
   -- original headers and bodies come from the value parser.
@@ -43,16 +67,16 @@ private def frameDocument (path src : String) : Except String FrameDocument := d
     unexpanded definition even when several workers select that template. -/
 private def FrameDocument.family? (doc : FrameDocument) (source : String) (line : Nat) :
     Except String (Option (String × Thunk Json)) := do
-  for (name,f) in ← doc.families.get do
-    if f.statements || f.assembly || line < f.firstLine || line ≥ f.firstLine + f.body.size then continue
-    let declaration := Thunk.mk fun _ =>
-      let header := f.firstLine - 1
-      let start := doc.text.starts[header-1]!
-      let stop := doc.text.starts[header + f.body.size]?.getD doc.text.text.length
-      Json.mkObj [("name",toJson name),("source",toJson source),("line",toJson header),
-        ("declaration",toJson (doc.text.extractCharacters start stop))]
-    return some (source ++ "::" ++ name,declaration)
-  return none
+  let some f := (← doc.families.get).find? (fun span => span.first < line && line ≤ span.stop) | return none
+  let header := f.header + 1
+  let key := f.name?.elim (source ++ ":" ++ toString header) (source ++ "::" ++ ·)
+  let declaration := Thunk.mk fun _ =>
+    let start := doc.text.starts[f.header]!
+    let stop := doc.text.starts[f.stop]?.getD doc.text.text.length
+    let label := f.name?.elim ("kind",toJson "static for") (fun name => ("name",toJson name))
+    Json.mkObj [label,("source",toJson source),("line",toJson header),
+      ("declaration",toJson (doc.text.extractCharacters start stop))]
+  return some (key,declaration)
 
 private structure FrameSources where
   types : Frame.TypeNames
