@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Flow
+import Vive.Core.DeferredIndex
 import Vive.Core.ReferenceFacts
 import Vive.Core.RangeReference
 import Vive.Core.Reference.Provider.History
@@ -291,6 +292,14 @@ def infer (q : CheckedProc) := Analysis.forward q.code.size [] both (transfer q)
 def known (q : CheckedProc) : Nat → Facts :=
   let result := infer q
   fun pc => (result.bind fun table => table[pc]?.join).getD []
+
+/-- Keep one alias table per worker. Each site still receives precisely
+    the facts justified by the unprepared reader. -/
+abbrev Reader (q : CheckedProc) := {get : Nat → Facts // get = known q}
+
+def reader (q : CheckedProc) : Reader q :=
+  let table := deferredIndex fun _ => infer q
+  ⟨fun pc => (table.get.bind fun rows => rows[pc]?.join).getD [],rfl⟩
 
 theorem knowledge (arity : start.size = q.decl.slots.length)
     (reach : Analysis.Visit (RawStep q policy) start pc slots) :

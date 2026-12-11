@@ -53,7 +53,7 @@ def Applies (r : Receiver) (p : Frame.Order.Program) (q : CheckedProc) (a : Assi
 
 private def probe (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) (a : Assignment)
     (first : Index) (rest : List Index) (r : Receiver) (pc : Nat) : Result (PLift (Applies r p q a first rest pc)) := do
-  let found ← checkCode p.graph.records q a.item r.leaf r.target r.ty r.shape pc r.root first.value.saved (keys first rest saved)
+  let found ← checkCode p.graph.records q table.pcs.homes a.item r.leaf r.target r.ty r.shape pc r.root first.value.saved (keys first rest saved)
   if readable : Usable a p.graph q table.states pc r.root then return ⟨found.down,table.flow ▸ readable⟩
   else throw s!"a view store operand is unavailable at {pc}"
 

@@ -90,37 +90,36 @@ private def verify (s : Program) (q : CheckedProc) (i pc : Nat) (facts : Homes.F
     throw (bad ())
   | _,_ => throw (bad ())
 
-private def fromTable (s : Program) (q : CheckedProc)
-    (table : Option (Array (Option Homes.Facts))) (h : table = Homes.infer q)
+private def fromRows (s : Program) (q : CheckedProc) (homes : Homes.Reader q)
     (pair : Nat × Nat) : Result (List (Nat × Nat)) :=
-  let facts := (table.bind fun rows => rows[pair.2]?.join).getD []
-  (verify s q pair.1 pair.2 facts (by unfold facts Homes.known; rw [h])).map Subtype.val
+  (verify s q pair.1 pair.2 (homes.val pair.2) (congrFun homes.property _)).map Subtype.val
 
-def edges (s : Program) (q : CheckedProc) := fromTable s q (Homes.infer q) rfl
+def edges (s : Program) (q : CheckedProc) := fromRows s q (Homes.reader q)
 
-/-- Compute the dataflow table once before traversing the reachable pairs. -/
-@[noinline] private def traverse (s : Program) (q : CheckedProc)
-    (table : Option (Array (Option Homes.Facts))) (h : table = Homes.infer q) :=
-  reachableFromRoots [(0,0)] (fromTable s q table h)
+@[noinline] private def traverse (s : Program) (q : CheckedProc) (homes : Homes.Reader q) :=
+  reachableFromRoots [(0,0)] (fromRows s q homes)
 
 abbrev Reached (s : Program) (q : CheckedProc) (i pc : Nat) :=
   Reach [(0,0)] (edges s q) (i,pc)
 
-abbrev Positions (s : Program) (q : CheckedProc) :=
-  {xs : List (Nat × Nat) // ∀ i pc, (i,pc) ∈ xs ↔ Reached s q i pc}
+structure Positions (s : Program) (q : CheckedProc) where
+  homes : Homes.Reader q
+  val : List (Nat × Nat)
+  property : ∀ i pc, (i,pc) ∈ val ↔ Reached s q i pc
 
-/-- Enumerate the physical positions of each lexical instruction in
-    the alignment, including dispatch and edge-local transfers. -/
+/-- Retain the facts that aligned these physical positions with the
+    lexical instructions, including inserted transfers. -/
 def positions (s : Program) (q : CheckedProc) : Result (Positions s q) :=
-  match scan : traverse s q (Homes.infer q) rfl with
+  let homes := Homes.reader q
+  match scan : traverse s q homes with
   | .error e => .error e
-  | .ok all => .ok ⟨all,fun i pc => (reachableFromRoots_exact scan).2.1 (i,pc)⟩
+  | .ok all => .ok ⟨homes,all,fun i pc => (reachableFromRoots_exact scan).2.1 (i,pc)⟩
 
 def Valid (s : Program) (q : CheckedProc) :=
   ∀ i pc, Reached s q i pc → ∃ next, Relation s q i pc next ∧ ∀ x ∈ next, Reached s q x.1 x.2
 
 def certify (s : Program) (q : CheckedProc) : Result (PLift (Valid s q)) :=
-  match scan : traverse s q (Homes.infer q) rfl with
+  match scan : traverse s q (Homes.reader q) with
   | .error e => .error e
   | .ok all => .ok ⟨by
     intro i pc h

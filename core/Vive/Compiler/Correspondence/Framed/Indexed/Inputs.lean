@@ -23,6 +23,11 @@ structure Sites (p : Frame.Order.Program) (q : CheckedProc) where
 def sites (p : Frame.Order.Program) (q : CheckedProc) : Result (Sites p q) := do
   return ⟨←Frame.Order.positions p q, states p.graph q,rfl⟩
 
+def Sites.homes (sites : Sites p q) := sites.pcs.homes.val
+
+theorem Sites.known (sites : Sites p q) (pc : Nat) : sites.homes pc = Frame.Homes.known q pc :=
+  congrFun sites.pcs.homes.property pc
+
 private def verify (index : Nat) (claim : Nat → Prop) (get : ∀ i, Result (PLift (claim i))) :
     (sites : List (Nat × Nat)) → Result (PLift (∀ pc, (index,pc) ∈ sites → claim pc))
   | [] => .ok ⟨by simp⟩

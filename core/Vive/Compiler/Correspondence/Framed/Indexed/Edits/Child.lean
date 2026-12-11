@@ -52,14 +52,14 @@ private def dispatch (w : Store) (sites : Sites p q) (a : Assignment)
   match at_ : q.code[pc]? with
   | some (.step (.call name [] args []) yes no) => do
     let coords := (args.drop 3).take a.indices.length
-    if h : args = arguments window coords a.item ∧ Supplied (Frame.Homes.known q pc) coords a ∧
+    if h : args = arguments window coords a.item ∧ Supplied (sites.homes pc) coords a ∧
         (accept,yes) ∈ sites.pcs.val ∧ (refuse,no) ∈ sites.pcs.val then
       match found : p.graph.findProc? name with
       | some adapter =>
         let some sel := ResidentEdit.selected? p.graph adapter | throw "missing resident adapter"
         if bounded : sel.kind = .child then
           let edited ← Workers.editor (editor w) p.graph sel.proof.call.handler
-          return ⟨⟨name,coords,yes,no,by rwa [h.1] at at_,h.2.1,
+          return ⟨⟨name,coords,yes,no,by rwa [h.1] at at_,sites.known pc ▸ h.2.1,
             (sites.pcs.property ..).mp h.2.2.1,(sites.pcs.property ..).mp h.2.2.2,adapter,found,sel,bounded,edited.down⟩⟩
         else throw "expected a bounded child adapter"
       | none => throw "missing child adapter"
