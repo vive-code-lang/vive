@@ -67,7 +67,7 @@ def main(argv=None):
     parser.add_argument('--core-library', type=Path)
     parser.add_argument('--lake')
     parser.add_argument('--core-query', choices=('interpreted', 'compiled'),
-                        help='select the checked declaration engine; default: interpreted')
+                        help='use an external declaration query instead of the running compiler')
     args = parser.parse_args(argv)
     try:
         if args.lake and not args.core_library:
@@ -76,8 +76,10 @@ def main(argv=None):
             raise EditError('E_ARGUMENT', '--core-query requires --core-library')
         library = None
         if args.core_library:
-            library = core_interface.ProviderSource(args.core_library, core_interface.query(args.core_library, lake=args.lake,
-                                                          engine=args.core_query or 'interpreted'))
+            engine = core_interface.provider_engine(args.core_query, args.lake)
+            interface = None if engine == 'surface' else core_interface.query(
+                args.core_library, lake=args.lake, engine=engine)
+            library = core_interface.ProviderSource(args.core_library, interface)
         result = inspect(args.source, args.entry, args.expand, library, args.dependencies, args.format)
         print(serialized(result))
         return 0

@@ -70,6 +70,16 @@ class NativeLibraryPublication(unittest.TestCase):
             self.assertEqual(list(output.iterdir()),[output/'other-writer'])
             self.assertEqual((output/'other-writer').read_bytes(),b'keep')
 
+    def test_pending_link_cleanup_cannot_retract_a_completed_bundle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, plan = self.project(root)
+            output = root / 'bundle'
+            with patch.object(Path, 'unlink', side_effect=OSError('cleanup denied')):
+                native_library.publish(plan, output, {'payload': source}, {'status': 'ready'})
+            self.assertEqual(json.loads((output / 'manifest.json').read_text()), {'status': 'ready'})
+            self.assertEqual((output / 'payload').read_bytes(), source.read_bytes())
+
     def test_invalid_core_symbol_refuses_before_tools(self):
         args=SimpleNamespace(output=Path('/uncreated-bundle'),inputs='[]',core_library=None,
             source_map=None,entries=None,export_name='citrus')

@@ -13,53 +13,32 @@ from surface.tools.native_library_group import Selection
 
 
 def publish(plan, output, files, manifest, *, freshness=None):
-    """Create a new bundle; a no-replace manifest link marks completion."""
-    export_groups.fresh(plan)
-    if freshness:
-        freshness()
-    output.mkdir()
-    owned = []
-    try:
+    with export_groups.publication(plan, output, manifest, recheck=freshness) as create:
         for name, source in files.items():
-            target = output / name
-            with target.open('xb') as destination:
-                owned.append(target)
-                with source.open('rb') as incoming:
-                    shutil.copyfileobj(incoming, destination)
-            target.chmod(0o644)
-        pending = output / '.manifest.pending'
-        with pending.open('x') as destination:
-            owned.append(pending)
-            json.dump(manifest, destination, indent=2)
-            destination.write('\n')
-        export_groups.fresh(plan)
-        if freshness:
-            freshness()
-        os.link(pending, output / 'manifest.json')
-        owned.append(output / 'manifest.json')
-        pending.unlink()
-    except BaseException:
-        for path in reversed(owned):
-            path.unlink(missing_ok=True)
-        try:
-            output.rmdir()
-        except OSError:
-            pass  # Never remove another writer's unknown files.
-        raise
+            with source.open('rb') as incoming, create(name) as destination:
+                shutil.copyfileobj(incoming, destination)
+                os.fchmod(destination.fileno(), 0o644)
 
 
-def prepare_provider(args, stage, selection):
-    """Bind original inputs, then check and emit only an immutable staged tree."""
-    from surface.tools.core_interface import query_batch
+def prepare(args, stage, selection):
+    """Select providers from the captured source and stage both trees together."""
+    from surface.tools.core_interface import provider_engine, query_batch
     from surface.tools.provider_stage import stage_provider
     from surface.tools.edit import EditError
-    engine = args.core_query or 'interpreted'
-    with query_batch() as queries:
-        provider = stage_provider(args.core_library, stage / 'provider', lake=args.lake, engine=engine, batch=queries)
-    original = selection.prepare(args.source, args.calls, library=provider.original, output_dir=stage)
+    graph = export_groups.read_graph(args.source)
+    roots = (args.core_library,) if args.core_library else graph.inferred_providers
+    if not roots:
+        plan = selection.prepare(graph, args.calls)
+        return plan, plan, None, None
+    lake = args.lake
+    engine = provider_engine(args.core_query, lake)
+    with query_batch(engine=engine) as queries:
+        provider = stage_provider(roots[0], stage / 'provider', additional=roots[1:],
+                                  lake=lake, engine=engine, batch=queries)
+    original = selection.prepare(graph, args.calls, library=provider.original, output_dir=stage)
     source_root = stage / 'source'
     source_root.mkdir()
-    sources = original['graph'].source_files()
+    sources = graph.source_files()
     for name, text in sources.items():
         relative = Path(name)
         if relative.is_absolute() or '..' in relative.parts:
@@ -67,28 +46,28 @@ def prepare_provider(args, stage, selection):
         target = source_root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
-    entry = source_root / original['graph'].entry.name
+    entry = source_root / graph.entry.name
     staged = selection.prepare(entry, args.calls, library=provider.staged, output_dir=stage)
     if (original['bindings'] != staged['bindings'] or
             [(item['entry'], item['api']) for item in original['manifest']['entries']] !=
             [(item['entry'], item['api']) for item in staged['manifest']['entries']]):
         raise ValueError('provider relocation changed admitted call plans or public Source contracts')
 
-    def fresh():
-        export_groups.fresh(original)
-        export_groups.fresh(staged)
+    def recheck():
+        # Reload both provider trees at publication to catch retargeted imports.
+        # The publisher checks the original Surface graph last.
         try:
-            with query_batch() as queries:
-                for captured in (provider.original, provider.staged):
-                    captured.require_current(lake=args.lake, mode='sources', engine=engine, batch=queries)
+            with query_batch(engine=engine) as queries:
+                for captured in (provider.staged, provider.original):
+                    captured.require_current(lake=lake, mode='sources', engine=engine, batch=queries)
         except EditError as error:
             raise export_groups.ExportGroupError('S_STALE', 'Core provider snapshot changed during build') from error
+        export_groups.fresh(staged)
 
-    fresh()
     provenance = dict(provider_revision=provider.original.revision,
         provider_files=len(provider.mapping), source_files=len(sources),
         inputs='Frozen Source and Core closures; staged authority and exact admitted call plans rechecked')
-    return original, staged, provenance, fresh
+    return original, staged, provenance, recheck
 
 
 def emit(plan, selection, exports):
@@ -125,11 +104,7 @@ def build(args):
         raise RuntimeError('C compiler unavailable')
     with tempfile.TemporaryDirectory(prefix='vive-native-library-') as directory:
         stage = Path(directory)
-        provenance, freshness = None, None
-        if args.core_library:
-            plan, emitted, provenance, freshness = prepare_provider(args, stage, selection)
-        else:
-            plan = emitted = selection.prepare(args.source, args.calls)
+        plan, emitted, provenance, freshness = prepare(args, stage, selection)
         exports = stage / 'exports'
         files, description = emit(emitted, selection, exports)
         library = stage / 'libvive.so'
