@@ -89,6 +89,22 @@ theorem first (xs : List (String × Nat)) (t : Table) (key : String) :
       cases hit : t[key]? <;> simp [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,hit]
     · simp [h, beq_eq_false_iff_ne.mpr (Ne.symm h)]
 
+private theorem lookup (xs : List String) (i : Nat) (w : String) :
+    (xs.zipIdx i).lookup w = (xs.findIdx? (· == w)).map (i + ·) := by
+  induction xs generalizing i with
+  | nil => simp
+  | cons x xs ih =>
+    rw [List.zipIdx_cons,List.lookup,ih,List.findIdx?_cons]
+    by_cases h : x = w
+    · simp [h]
+    · cases xs.findIdx? (· == w) <;> simp [beq_eq_false_iff_ne.mpr h, beq_eq_false_iff_ne.mpr (Ne.symm h)] <;> omega
+
+/-- The indexed and direct readers select the same first declaration. -/
+theorem index_eq (d : Proc) (name : String) :
+    requireSlot name (build d.slots.toArray)[name]? = slotIndex d name := by
+  rw [build,first,slotIndex_names,lookup]
+  simp
+
 end SlotNames
 
 abbrev SlotNames (slots : Array Slot) := {t : SlotNames.Table // t = SlotNames.build slots}

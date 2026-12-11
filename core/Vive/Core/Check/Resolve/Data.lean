@@ -3,7 +3,7 @@ import Vive.Core.Check.Resolve.Keys
 import Vive.HostView.Resolve
 import Vive.Core.Check.Parameters
 
-/-! Resolve host values, product and variant transfers, and synthesized loan operations. -/
+/-! Resolve host values, products and variants. -/
 namespace Vive.Core.Check
 
 def fieldsFor (p : Program) (d : OperandScope) (record : Nat) (names : List String) : Result (List Nat) := do
@@ -50,23 +50,6 @@ def resolveDataOp (p : Program) (d : OperandScope) (words : List String) : Resul
   let w := d.word
   let dst := fun n => d.typed n .word
   match words with
-  | [op@"lend octets", view, src] | [op@"return octets", view, src] =>
-    let root ← i src
-    let dst ← i view
-    unless (d.slot root).ty.lendsOctets (d.slot dst).ty do throw "incompatible octet loan"
-    if op == "lend octets" && (d.slot root).ty.sharesOctets (d.slot dst).ty then
-      return .host (.shareBytes dst root)
-    return if op == "lend octets" then .lendOctets dst root else .returnOctets dst root ((d.slot dst).ty == .mutbytes)
-  | "end loans" :: loans => return .endLoans (← loans.mapM i)
-  | [op@"lend elements", view, src] | [op@"return elements", view, src] =>
-    let root ← i src
-    let dst ← i view
-    let ty := (d.slot dst).ty
-    if op == "lend elements" && (d.slot root).ty.sharesOctets ty then
-      return .host (.shareBytes dst root)
-    let some (count,elem) := (d.slot root).ty.elementLoan? ty p.records | throw "incompatible element loan"
-    return .object (if op == "lend elements" then .lend dst root count elem
-      else .restore root dst count elem ty.isExclusiveView)
   | ["clear", src] => return .clear (← i src)
   | ["dup", out, src] =>
     let source ← i src
@@ -91,7 +74,6 @@ def resolveDataOp (p : Program) (d : OperandScope) (words : List String) : Resul
   | ["bool-set", out, value] =>
     unless value == "true" || value == "false" do throw "expected bool literal"
     return .scalar (← d.typed out .boolean) (.boolSet (value == "true"))
-  | ["parallel dispatch"] => return .joinStart
   | ["move", a, b] =>
     let src ← i a; let target ← i b
     if src == target then throw "a move needs distinct slots"
