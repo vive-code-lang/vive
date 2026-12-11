@@ -4187,9 +4187,10 @@ When checking a package resolves generic calls, the compiler uses the
 same concrete call graph to publish worker permissions and effects.
 An original procedure keeps its SSA graph if dispatch preserves the
 target and frame of every call in its body.
-Assigning link names to concrete workers changes only the targets of
-calls. This [relabeling](../Vive/Compiler/Package/Workers.lean) preserves
-every allocated operand and reuses the values and block parameters.
+[Worker selection](../Vive/Compiler/Package/Specialization.lean) checks
+the authorized origins and assigns link names.
+[Relabeling](../Vive/Compiler/Package/Workers.lean) changes the call targets
+in the checked code and preserves every allocated operand, value and block parameter.
 Refreshing an interface from an archive can reconstruct this graph from
 the checked declarations. [The selection proof](../../proofs/lean/ViveProofs/Packages/Selection.lean)
 shows that both routes select the same procedures.
@@ -4213,8 +4214,9 @@ reuse its key workers without loading unrelated exports to recover
 their names. A host that needs no shared disposer or saved stack can
 keep a single-callee body even when an edit adds work after the call.
 The staging report counts the workers visited across plans
-in `plan_workers`. After [placing the workers](../Vive/Compiler/Package/Placement.lean),
-Lean builds an ordered list of [native recipes](../Vive/Compiler/Package/Recipes.lean).
+in `plan_workers`. The [link planner](../Vive/Compiler/Package/Link.lean)
+uses the same configuration to [place workers](../Vive/Compiler/Package/Placement.lean)
+and build an ordered list of [native recipes](../Vive/Compiler/Package/Recipes.lean).
 The [link plan](../Vive/Compiler/Package/Plan.lean) records the inputs to each
 object. The [plan writer](../Vive/Compiler/Package/PlanFile.lean) sends the recipes
 and a shared table of record and worker definitions to the driver. Two workers with the
