@@ -933,9 +933,17 @@ variant Token = End | Letter byte:u8
 
 fn letter(n:word): Token
   return Letter(n)?
+
+fn code(take token:Token): word
+  match token
+    End => return 256
+    Letter(..) => return word(byte)
 ```
 
 `letter(255)` produces `Letter(255)`. `letter(256)` refuses.
+In a match, `Letter(..)` binds `byte` by its declared name for this arm.
+For a larger case, `Data(first, .., last)` renames the two ends and
+keeps the declared names in between.
 
 ### Borrow or copy record fields
 

@@ -2673,11 +2673,11 @@ region-edit = &quot;edit&quot;, &quot;region&quot;, &quot;&lt;&quot;, plain-fram
               ( CORE-NAME | opened-place ), [ &quot;-&gt;&quot;, ( &quot;..&quot; | named-outputs ) ], ( &quot;?&quot; | &quot;else&quot;, CORE-NAME ) ;
 logical-opening = &quot;with&quot;, ( &quot;edit&quot; | &quot;move&quot; ), place-path, [ &quot;as&quot;, ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, &quot;..&quot;, { CORE-NAME } ;
-logical-case-bindings = CORE-NAME, &quot;(&quot;, [ CORE-NAME, { &quot;,&quot;, CORE-NAME }
-                                       | { CORE-NAME, &quot;,&quot; }, &quot;..&quot;, { &quot;,&quot;, CORE-NAME } ], &quot;)&quot;, &quot;?&quot; ;
+case-fields = CORE-NAME, { &quot;,&quot;, CORE-NAME } | { CORE-NAME, &quot;,&quot; }, &quot;..&quot;, { &quot;,&quot;, CORE-NAME } ;
+logical-case-bindings = CORE-NAME, &quot;(&quot;, [ case-fields ], &quot;)&quot;, &quot;?&quot; ;
 (* A bare name in a family template denotes a parameter whose actual supplies the label. *)
 logical-label = code-number | CORE-NAME ;
-place-bindings = &quot;(&quot;, CORE-NAME, { &quot;,&quot;, CORE-NAME }, &quot;)&quot; ;
+place-bindings = &quot;(&quot;, case-fields, &quot;)&quot; ;
 logical-arm = ( CORE-NAME, place-bindings | logical-label, { &quot;|&quot;, logical-label } | BYTE-STRING, { &quot;|&quot;, BYTE-STRING } | &quot;_&quot; ), &quot;=&gt;&quot;,
               ( logical-line | logical-body-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = &quot;let&quot;, frame-local-place, { &quot;,&quot;, frame-local-place }, &quot;;&quot; ;
@@ -4699,6 +4699,11 @@ match event {
 }
 </code></pre>
 <p>A match must cover every case exactly once. Matching through a shared reference lends the selected fields. An anchored field inherits the variant's view. Only the defining module can construct an anchored alternative or open an anchored record's private representation. Callers can inspect a public variant's cases. The store's <code>search</code> procedure returns <code>Search&lt;T&gt;@map</code>, so the <code>Found</code> payload depends on the same map view as the search result. <a href="../../core/tests/integration/typed_modules/store.vive">Anchored search and lookup</a></p>
+<p>In a typed procedure, <code>Tag(..)</code> binds the case's fields by their declared
+names. One <code>..</code> can also fill the positions between explicit names, as
+in <code>Tag(first, .., last)</code>. These bindings are local to the arm and follow
+the same transfer or loan rules as an explicit list. A case with no
+fields uses the bare tag.</p>
 <p>In an indented logical procedure, <code>static for</code> can produce match
 arms. Written and generated arms form one ordered list. Each arm
 binds its own payload names. A variant match must cover the entire

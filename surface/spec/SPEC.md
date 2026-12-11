@@ -3070,11 +3070,11 @@ region-edit = "edit", "region", "<", plain-frame-word, ">", "[", logical-value, 
               ( CORE-NAME | opened-place ), [ "->", ( ".." | named-outputs ) ], ( "?" | "else", CORE-NAME ) ;
 logical-opening = "with", ( "edit" | "move" ), place-path, [ "as", ( logical-field-bindings | logical-case-bindings ) ] ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
-logical-case-bindings = CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME }
-                                       | { CORE-NAME, "," }, "..", { ",", CORE-NAME } ], ")", "?" ;
+case-fields = CORE-NAME, { ",", CORE-NAME } | { CORE-NAME, "," }, "..", { ",", CORE-NAME } ;
+logical-case-bindings = CORE-NAME, "(", [ case-fields ], ")", "?" ;
 (* A bare name in a family template denotes a parameter whose actual supplies the label. *)
 logical-label = code-number | CORE-NAME ;
-place-bindings = "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
+place-bindings = "(", case-fields, ")" ;
 logical-arm = ( CORE-NAME, place-bindings | logical-label, { "|", logical-label } | BYTE-STRING, { "|", BYTE-STRING } | "_" ), "=>",
               ( logical-line | logical-body-results, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
@@ -5005,6 +5005,12 @@ match event {
 ```
 
 A match must cover every case exactly once. Matching through a shared reference lends the selected fields. An anchored field inherits the variant's view. Only the defining module can construct an anchored alternative or open an anchored record's private representation. Callers can inspect a public variant's cases. The store's `search` procedure returns `Search<T>@map`, so the `Found` payload depends on the same map view as the search result. [Anchored search and lookup](../../core/tests/integration/typed_modules/store.vive)
+
+In a typed procedure, `Tag(..)` binds the case's fields by their declared
+names. One `..` can also fill the positions between explicit names, as
+in `Tag(first, .., last)`. These bindings are local to the arm and follow
+the same transfer or loan rules as an explicit list. A case with no
+fields uses the bare tag.
 
 In an indented logical procedure, `static for` can produce match
 arms. Written and generated arms form one ordered list. Each arm
