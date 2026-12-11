@@ -3,7 +3,7 @@ import Vive.Surface.IntegerOp
 import Vive.Surface.Elaboration.Application
 import Vive.Surface.Ownership.Shape
 import Vive.Core.ByteLayout
-import Vive.Surface.Host
+import Vive.Surface.Host.Path
 import Vive.Surface.Host.Indices
 
 namespace Vive.Surface.Elaboration
