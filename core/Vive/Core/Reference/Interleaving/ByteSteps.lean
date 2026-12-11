@@ -62,8 +62,7 @@ private theorem at_window (ran : runOp policy s m (.openWindow win) = .ok out) :
   split at done <;> cases done
   · rename_i child found _
     cases first <;> try contradiction
-    obtain ⟨region,lower,upper⟩ := ByteView.window_within found
-    exact .inr ⟨v,child,viewAt read,rfl,fun _ _ hit => covers.inside region lower upper hit⟩
+    exact .inr ⟨v,child,viewAt read,rfl,fun _ _ hit => covers.inside (ByteView.window_within found) hit⟩
   · exact .inl rfl
 
 private theorem Watch.update {p : Checked} {k : Watch p.records} (prior : k.keeps q s) (target : Nat)

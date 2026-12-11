@@ -113,8 +113,15 @@ structure Codes where
   inheritedRows? : String → Option NamedRows := fun _ => none
   direct : Std.HashMap String CodeGroup := {}
   indirect : Option (String → Option CodeGroup) := none
+  ambiguity? : String → Option String := fun _ => none
   observe? : Option (String → Std.HashSet String → Std.HashSet String) := none
   deriving Inhabited
+
+def Codes.unknownFamily (codes : Codes) (name : String) (member? : Option String := none) :=
+  match codes.ambiguity? name, member? with
+  | some reason, _ => reason
+  | none, some member => s!"unknown code '{name}::{member}'"
+  | none, none => s!"unknown code family '{name}'"
 
 def Codes.qualified? (name : String) : Option (String × String) := do
   guard (name.contains ':')

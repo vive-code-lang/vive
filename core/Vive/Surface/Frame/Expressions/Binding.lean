@@ -66,9 +66,7 @@ def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
   if !(form matches .positional) && !callee.logical then
     problem t "named or forwarded expression inputs require a logical signature"
   let args ← match form with
-    | .positional =>
-      if args.size < inputs.length then pure (args ++ (callee.defaultInputs t.toSite args.size).toArray)
-      else pure args
+    | .positional => pure args
     | .named =>
       match callee.namedInputs t.toSite inputs args.toList id (fun _ e => e) id with
       | .ok xs => pure xs.toArray
@@ -78,6 +76,8 @@ def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
       let mode := s.calls.forwardedMode callee (fun n => s.types[s.path n]?)
       let expanded ← expandArguments t args.toList inputs (·.name) mode (·.byValue) callee.frame.logical
       pure expanded.toArray
+  -- Several source groups can cover just the required prefix.
+  let args := if args.size < inputs.length then args ++ (callee.defaultInputs t.toSite args.size).toArray else args
   unless inputs.length == args.size do
     if let some values := callee.frame.logical.bind (·.defaults?) then
       problem t s!"{t.text} expects {inputs.length - values.length} to {inputs.length} inputs"

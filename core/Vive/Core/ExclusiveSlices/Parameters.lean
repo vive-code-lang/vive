@@ -89,7 +89,7 @@ private theorem group_all (done : lowerProc records scope ids edits n pairs boun
     rw [inputs.shape]
     refine ⟨rfl,by rfl,?_⟩
     intro k _
-    cases k <;> rfl
+    rcases k with (op | op) <;> cases op <;> rfl
 
 /-- A worker replacing an authored entry takes the same type parameters. -/
 theorem worker_params (run : lowerProc records scope ids edits n pairs bound d = .ok group) :

@@ -51,7 +51,7 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       unless next.val.text == "if" do throw "unexpected conditional alternative"
       return ⟨some [choice test], after.rest⟩
     | "while", test => after.insert (.loop site test body)
-    | "let", _ | "edit", _ => after.insert (.letFn head body)
+    | "let", _ | "edit", _ | "using", _ => after.insert (.letFn head body)
     | "match", subject => after.insert (.dispatch site subject (flattenArms body []))
     | "case", pattern =>
       unless pattern.getLast?.any (·.val.text == "=>") do throw "expected case arrow"
@@ -100,7 +100,7 @@ private def valueFunction? (words : Phrase) : Option Flow := do
 private def statement (words : Phrase) : Flow :=
   match words with
   | a :: b :: rest =>
-    if a.val.text == "let" || [":",":="].contains b.val.text then (valueFunction? words).getD (.atom words)
+    if ["let","using"].contains a.val.text || [":",":="].contains b.val.text then (valueFunction? words).getD (.atom words)
     else if a.val.text == "on" && b.val.text == "fail" then recovery a.val.toSite rest else .atom words
   | _ => .atom words
 
@@ -189,8 +189,13 @@ def interpret (flow : List Flow) (outer := false) : Read Unit :=
   | head :: rest => do
     match head with
     | .letFn header body =>
-      let ctx ← defineLocal header (assigning body (interpret body))
-      return ← withReader (fun _ => ctx) (interpret rest outer)
+      let owned := header.head?.any (·.val.text == "using") &&
+        !header[1]?.any (fun t => [":",":="].contains t.val.text)
+      let key := if owned then Surface.Frame.Logical.Layout.Line.usingName header.tokens.toArray 0 else 0
+      let ctx ← defineLocal (header.drop key) (assigning body (interpret body))
+      return ← withReader (fun _ => ctx) do
+        if owned then atom (header.take (key+1))
+        interpret rest outer
     | .atom [] => pure ()
     | .atom words => atom words (outer && rest.isEmpty)
     | .label token =>

@@ -1,5 +1,3 @@
-import Std
-
 namespace Vive
 
 /-- Count zeros from either end of a 64-bit word. Zero has 64 zero bits. -/

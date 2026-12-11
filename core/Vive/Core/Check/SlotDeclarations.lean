@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.NameIndex
+import Vive.Core.Check.LenderNames
 import Vive.Core.IR.ExitMasks
 import Vive.Core.Result.Lists
 import Vive.Core.ScopedRecords
@@ -79,7 +79,7 @@ def Check.checkPositions (p : Program) (d : Proc) (slots : List Slot) : Result U
 def Check.checkFormalLoans (p : Program) (d : Proc) : Result Unit :=
   let width := d.args.countP (·.ty.isBorrowed)
   d.withExitMasks width fun yes no =>
-  Analysis.NameIndex.withFirst width (·.name) d.args fun lender => do
+  d.withLenders width fun lender => do
     for a in d.args do
       if let some origins := a.origins then
         if (a.ty.scopedRoots? p.records).isSome then continue

@@ -14,8 +14,8 @@ private theorem present_iff (ts : Array Token) : ts.any (·.text == "static") �
 
 private theorem run_iff (ts out : Array Token) :
     expand codes path ts = .ok out ↔ Expansion codes path ts out := by
-  have prior : Earlier codes path ts.size := by
-    intro input result shorter
+  have prior : Earlier path ts.size := by
+    intro _ input result shorter
     exact run_iff input result
   rw [start]
   by_cases active : HasStatic ts

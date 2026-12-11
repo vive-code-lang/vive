@@ -1,3 +1,4 @@
+import Std.Data.HashSet.Lemmas
 import Vive.Model.Optimization.Access
 import Vive.Model.Optimization.LiveBlocks
 import Vive.Model.Optimization.SavedWords

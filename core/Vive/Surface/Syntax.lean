@@ -177,9 +177,8 @@ mutual
   partial_fixpoint
 
   def Parser.argument (logical : Bool) : Parse Expr := do
-    if logical && (← peekAt 1).text == ":" then
-      let label ← Parser.fieldLabel
-      let colon ← take
+    if logical && (← get).hasOperandLabel then
+      let (label,colon) ← Parser.operandLabel
       return .binary colon (.name label) (← expression)
     unless logical && (← peek).text == ".." do return ← expression
     let gap ← take

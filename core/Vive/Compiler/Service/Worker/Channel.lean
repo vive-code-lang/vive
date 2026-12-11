@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Scheduling.Messages.Report
 import Vive.Compiler.Service.Worker.Schedules.Inspect
-import Vive.Compiler.Service.Launch
 
 /-!
 # FIFO observations of the emitted worker in each native profile
@@ -19,9 +18,10 @@ open Runtime.Service (RunOptions)
 abbrev Certificate (defs : Definitions) (main : C.Service.Wrapper) :=
   Schedules.Inspected defs main (Messages.monitor defs)
 
-def collect (defs : Definitions) (main : C.Service.Wrapper) : Option (PLift (Certificate defs main)) := do
-  guard (main.channel.isSome || Messages.uses defs)
-  Schedules.inspect defs main (Messages.monitor defs) Worker.fuel
+def inspection (defs : Definitions) (main : C.Service.Wrapper) :
+    Schedules.Inspection defs main (Option (PLift (Certificate defs main))) :=
+  if main.channel.isSome || Messages.uses defs then .request (Messages.monitor defs) id
+  else .ready none
 
 variable {defs : Definitions} {main : C.Service.Wrapper}
 

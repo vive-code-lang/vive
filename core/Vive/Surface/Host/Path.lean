@@ -4,15 +4,6 @@ import Vive.Surface.Types.Basic
 
 namespace Vive.Surface.Host
 
-def storage : Ty → Option String
-  | .host n => some n
-  | .hostSlice (.host n) => some ("slice." ++ n)
-  | .hostSlice .text => some "slice.str"
-  | .text => some "str"
-  | .rawWord => some "word"
-  | .named "Bool" => some "bool"
-  | _ => none
-
 inductive Step where
   | field (site : Site) (record member : String) (ty : Ty)
   | index (site : Site) (position : Expr) (ty : Ty)

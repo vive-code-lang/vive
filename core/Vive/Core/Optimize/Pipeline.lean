@@ -54,6 +54,7 @@ structure Context (graph : Checked) (inputs : InputPlan) where
   words : WordNarrow.Summaries
   arities : Reference.ArityIndex
   procedures : Thunk (Std.HashMap String CheckedProc)
+  caseDecisions : CheckedProc → Array (Option Bool)
   counts : SlotRestore.FieldCounts
   wordInputs : Loops.Inputs
   demands : Std.HashMap String BitDemand.Plan
@@ -73,6 +74,7 @@ def context (graph : Checked) (root : String) (inputs : InputPlan) (effects : Ef
     words := WordNarrow.summaries graph,
     arities := Reference.incomingArities graph,
     procedures := Thunk.mk fun _ => graph.proceduresByName,
+    caseDecisions := if options.variants then Variants.decisions graph.records else fun _ => #[],
     counts := SlotRestore.fieldCounts graph.records }
 
 def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : Procedure := Id.run do
@@ -120,7 +122,7 @@ def Context.plan (ctx : Context graph inputs) (worker : Worker graph inputs) : P
     toWorker := w, wordDecisions, wordGuards := options.wordGuards, deriveFolds := options.deriveFolds, loopLowering := options.loopLowering,
     inspection := if options.observeBounds == some p.decl.name then
       some ⟨gaps,worker.base.frames,worker.base.sites.get.observed⟩ else none,
-    caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand,
+    caseDecisions := ctx.caseDecisions p, bitDemand,
     freshOwners := Initialization.select ctx.procedures p, elisions, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else {},
     lowCandidates := low, lowWords := .ofList storage, storedWords,
     callContext := ctx.choices[p.decl.name]?,

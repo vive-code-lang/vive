@@ -253,9 +253,6 @@ private theorem Fit.clear (h : Fit o a s) (xs : List Nat) : Fit o (cleared a xs)
   | nil => exact h
   | cons i xs ih => exact ih (h.put i (shape := .empty) rfl)
 
-private theorem live (h : s[i]! = some v) : liveAt s i = .ok v := by
-  simp only [liveAt,← CallInventory.value_eq_join,h]
-
 theorem Fit.word (h : Fit o a s) (valid : word a x) : ∃ v, readArg s x = .ok v := by
   cases x with
   | lit v => exact ⟨v,rfl⟩
@@ -265,7 +262,7 @@ theorem Fit.word (h : Fit o a s) (valid : word a x) : ∃ v, readArg s x = .ok v
     obtain ⟨v,found,typed⟩ := ok
     cases v <;> try contradiction
     rename_i n
-    exact ⟨n,by simp [readArg,live found,bind,Except.bind,pure,Except.pure]⟩
+    exact ⟨n,by simp [readArg,liveAt_iff.mpr found,bind,Except.bind,pure,Except.pure]⟩
 
 private theorem Fit.fields {xs : List Nat} (h : Fit o a s) (valid : xs.mapM (fun (i : Nat) => a[i]!.scalar?) = some ks) :
     ∃ vs, xs.mapM (liveAt s) = .ok vs ∧ Values ks vs := by
@@ -278,7 +275,7 @@ private theorem Fit.fields {xs : List Nat} (h : Fit o a s) (valid : xs.mapM (fun
     assumption
   rw [held] at value
   obtain ⟨x,seen,typed⟩ := value
-  exact ⟨x,live seen,typed⟩
+  exact ⟨x,liveAt_iff.mpr seen,typed⟩
 
 /-- Straight-line caller instructions before a first dispatch. Refusable
     conversions keep the unmodified frame on their early exit. -/
@@ -332,7 +329,7 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     have cell := h.slot i
     rw [kind] at cell
     obtain ⟨v,hv,_⟩ := cell
-    exact .inl ⟨_,by simp [runOp,readLength,live hv,bind,Except.bind,pure,Except.pure] <;> rfl,
+    exact .inl ⟨_,by simp [runOp,readLength,liveAt_iff.mpr hv,bind,Except.bind,pure,Except.pure] <;> rfl,
       h.put _ ⟨.word v.length.toUInt64,rfl,True.intro⟩⟩
   | @octet x d arg =>
     obtain ⟨w,hw⟩ := h.word arg
@@ -346,12 +343,12 @@ theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     have item := h.slot i
     rw [found] at item
     obtain ⟨x,held,ok⟩ := item
-    exact .inl ⟨_,by simp [runOp,scalarResult,live held,bind,Except.bind,pure,Except.pure] <;> rfl,h.put _ ⟨x,rfl,ok⟩⟩
+    exact .inl ⟨_,by simp [runOp,scalarResult,liveAt_iff.mpr held,bind,Except.bind,pure,Except.pure] <;> rfl,h.put _ ⟨x,rfl,ok⟩⟩
   | @borrow i _ _ found =>
     have item := h.slot i
     rw [found] at item
     obtain ⟨x,held,ok⟩ := item
-    exact .inl ⟨_,by simp [runOp,target (live held),bind,Except.bind,pure,Except.pure] <;> rfl,h.put _ ⟨x,rfl,ok⟩⟩
+    exact .inl ⟨_,by simp [runOp,target (liveAt_iff.mpr held),bind,Except.bind,pure,Except.pure] <;> rfl,h.put _ ⟨x,rfl,ok⟩⟩
   | pack valid =>
     obtain ⟨vs,read,typed⟩ := h.fields valid
     exact .inl ⟨_,by simp [runOp,read,bind,Except.bind,pure,Except.pure] <;> rfl,(h.clear _).put _ ⟨.record vs,rfl,typed⟩⟩

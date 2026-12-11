@@ -4,9 +4,9 @@ interface Read
 
 fragment ReadBack dst src local ..
   saved:word := src
-  task:Read := fn
+  using task:Read := fn
+    guard saved
     return saved
-  using task
   dst = task.get()?
 
 fn capture(n:word) -> result:word

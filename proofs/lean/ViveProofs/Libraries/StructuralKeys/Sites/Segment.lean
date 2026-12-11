@@ -39,20 +39,17 @@ theorem under (run_ : exec p pol fuel f stack m = .ok (.returned ok slots,after)
       cases rest
       exact .cons wrapped .nil
 
-abbrev gather := SlotTransfer.actuals
-
 /-- All intermediate calls of a key worker stay inside the segment.
     There is no external action between the call and its selected exit. -/
 theorem invoke (site : q.code[pc]? = some (.step (.call name [] args []) yes no))
     (hit : p.findProc? name = some callee) (local_ : callee.decl.nativeLeaf = none)
-    (worker : Returns p pol n (frame callee (gather s args)) m ok fields m) (covers : args.length ≤ fields.size)
+    (worker : Returns p pol n (frame callee (gatherArgs s args)) m ok fields m) (covers : args.length ≤ fields.size)
     (stack : List Continuation) :
     Segment p pol ⟨q,pc,s⟩ stack m ⟨q,if ok then yes else no,restoreArgs (moveArgs s args) args fields⟩ stack m := by
   let saved : Continuation := ⟨⟨q,pc,moveArgs s args⟩,args,[],yes,no⟩
-  have first : advance p pol ⟨q,pc,s⟩ stack m = .ok (.next (frame callee (gather s args)) (saved :: stack) m) := by
+  have first : advance p pol ⟨q,pc,s⟩ stack m = .ok (.next (frame callee (gatherArgs s args)) (saved :: stack) m) := by
     have found : findProc p name = .ok callee := by rw [findProc,hit]
-    have ready : prepareCall s args [] = .ok (some (gather s args,[])) := rfl
-    simp only [advance,site,ready,found,local_,Option.isSome_none,Bool.false_eq_true,↓reduceIte,bind,Except.bind,pure,Except.pure]
+    simp only [advance,site,prepare_empty,found,local_,Option.isSome_none,Bool.false_eq_true,↓reduceIte,bind,Except.bind,pure,Except.pure]
     rfl
   obtain ⟨out,ran,pref⟩ := worker
   have done := under ran saved stack

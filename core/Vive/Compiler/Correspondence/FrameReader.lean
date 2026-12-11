@@ -32,10 +32,10 @@ private def readBody (s : Source) (origin : String) : Result Surface.Frame.Obser
     | throw s!"missing closure worker '{name}'"
   return labelled adapter
 
-def readScript (s : Source) (input : Checked) (name origin : String) : Result Script := do
+def readScript (s : Source) (input : Checked) (name origin : String)
+    (scope : LinkedScope input := ⟨_,rfl⟩) : Result Script := do
   let body ← readBody s origin
   let o := body.expressions
-  scriptFrom s input name origin body.locals body.lines o.calculations body.matchGuards o.reads o.predicates
-    (← s.resolveCounts o.counts)
+  scriptFrom s input name origin body.locals body.lines {o with counts := ← s.resolveCounts o.counts} body.matchGuards scope
 
 end Vive.Compiler.Correspondence.Frame

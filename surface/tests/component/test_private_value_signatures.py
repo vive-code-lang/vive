@@ -38,6 +38,33 @@ class PrivateValueSignatures(unittest.TestCase):
                 actual = request('run', **model.fields, entry='run', inputs=inputs, calls=mode)
                 self.assertEqual(actual['observation'], expected)
 
+    def test_typed_edit_and_view_preserve_mutation_and_trap(self):
+        model = check('''module typed_access; pub domain Digit=0..9;
+            second(view data:bytes) => data[1];
+            put(edit data:bytes,n) { data[0] = n; return second(data); }
+            pub run(edit data:bytes,n:Digit) -> Digit => put(data,n);
+        ''', source_profile='readonly-bytes')
+        for mode in ('inline', 'shared'):
+            for data, expected in [('hex:0802', {'status': 'ok', 'value': 2, 'mutableBytes': [[3, 2]]}),
+                                   ('hex:08', {'status': 'trap', 'mutableBytes': [[3]]}),
+                                   ('hex:08ff', {'status': 'trap', 'mutableBytes': [[3, 255]]})]:
+                actual = request('run', **model.fields, entry='run', inputs=[data, 3], calls=mode)
+                self.assertEqual(actual['observation'], expected)
+
+    def test_inferred_result_keeps_the_duty_to_consume_a_taken_owner(self):
+        source = '''module taking; import std.vector as v;
+            consume(take xs:v.Vector) { gone := v.release(xs); return true; }
+            pub run() -> Bool {
+                match v.init(1) { Ok(xs) => { return consume(xs); } Err(_) => { return false; } }
+            }
+        '''
+        model = check(source)
+        self.assertEqual(request('run', **model.fields, entry='run', inputs=[])['observation'],
+                         {'status': 'ok', 'value': True})
+        with self.assertRaises(Diagnostic) as caught:
+            check(source.replace('gone := v.release(xs);', ''))
+        self.assertEqual(caught.exception.code, 'S_RESOURCE')
+
     def test_identical_layouts_do_not_unify_at_call_sites(self):
         with self.assertRaises(Diagnostic) as caught:
             check('''module nominal; pub domain N=0..9;

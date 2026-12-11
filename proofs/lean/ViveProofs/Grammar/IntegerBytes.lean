@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Syntax
+import Vive.Surface.Lexer.ASCII
 
 /-! Normalize the implementation's byte comparisons and ASCII case folding
     to mathematical digit values in the S-LEX-001 integer rule. -/

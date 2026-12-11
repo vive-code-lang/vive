@@ -1,17 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Codes.Lookup.Worker
 import ViveProofs.Codes.Lookup.Origin
-import ViveProofs.Text.UTF8
 import ViveProofs.Surface.Frontend
 
 namespace ViveProofs.Codes.Lookup
 
 open Vive.Core Reference
-
-theorem bytes_inj {x y : String} (same : bytes x = bytes y) : x = y := by
-  have array : x.toUTF8.data = y.toUTF8.data := Array.toList_inj.mp same
-  have full : x.toUTF8 = y.toUTF8 := congrArg ByteArray.mk array
-  simpa using congrArg String.fromUTF8? full
 
 /-- A lookup family and its selected implementation in one captured file closure. -/
 structure Certificate (files : Vive.Source.Files) (root : String) extends Surface.Translation files root where

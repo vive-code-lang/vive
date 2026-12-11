@@ -17,7 +17,7 @@ theorem inferredFrom_closed (lookup : Bodies) (needs : List Formal) :
     apply List.all_eq_true.mpr
     intro k member
     simp at member
-  simp only [inferFrom]
+  simp only [inferFrom,discoveryIndex_eq]
   split
   · exact empty
   · exact (Scheduling.initial (lookup:=lookup) (distinct lookup needs)).closed
@@ -31,7 +31,7 @@ theorem inferFrom_eq (lookup : Bodies) (needs : List Formal) :
       let claims := work.flatMap exits
       let plan := Std.HashSet.ofList claims
       solve lookup (parents lookup work) plan claims plan := by
-  simp only [inferFrom]
+  simp only [inferFrom,discoveryIndex_eq]
   split
   · rfl
   exact (settled (Scheduling.initial (lookup:=lookup) (distinct lookup needs)).closed).symm

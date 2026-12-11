@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import struct
 import subprocess
+import sys
 import tempfile
 
 
@@ -12,6 +13,9 @@ CORE = Path(__file__).resolve().parents[2]
 SOURCE = Path(__file__).with_name("ordered_loops") / "transfers.vive"
 U64 = ct.c_uint64
 MASK = (1 << 64) - 1
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.byte_frames import Frame, check_native, check_reference
 
 
 def load(work, bin_dir):
@@ -142,13 +146,8 @@ def check_fill(image):
 
 
 def check_append(image, work, lake):
-    append = image.vive_test_append_window
-    append.argtypes = [ct.c_void_p, ct.c_size_t, ct.c_void_p, ct.c_size_t,
-                       U64, U64, U64, ct.POINTER(U64)]
-    append.restype = ct.c_bool
     src = bytes([3, 251, 17, 0, 129, 8, 64, 255])
     initial = bytes([0xcd] * 12)
-    encoded = lambda b: ",".join(map(str, b)) or "-"
     rows = []
     for start, stop, capacity in ((0, 0, 1), (0, 1, 2), (2, 7, 6), (0, 8, 12),
                                   (2, 7, 3), (0, 9, 12), (7, 9, 2), (MASK, MASK, 1)):
@@ -164,15 +163,9 @@ def check_append(image, work, lake):
             at += 1
         expected = copied + initial[len(copied):]
         answer = (((at << 8) + len(copied)) * 4 + code) & MASK
-        buf, result = ct.create_string_buffer(initial), U64()
-        assert append(src, len(src), buf, len(initial), start, stop, capacity, ct.byref(result))
-        assert (buf.raw[:-1], result.value) == (expected, answer), (start, stop, capacity)
-        rows.append(f"append_window {encoded(src)} {encoded(initial)} {start},{stop},{capacity} "
-                    f"1/{answer} {encoded(expected)}")
-    records = work / "append-frames.txt"
-    records.write_text("\n".join(rows) + "\n")
-    subprocess.run([lake, "env", "lean", "--run", SOURCE.parents[1] / "ByteFrames.lean",
-                    SOURCE, records], cwd=CORE, check=True)
+        rows.append(Frame("append_window", (src,), initial, (start, stop, capacity), True, bytes(expected), answer))
+    check_native(image, "vive_test_", rows)
+    check_reference(SOURCE, rows, work / "append-frames.txt", CORE, lake)
     return len(rows)
 
 

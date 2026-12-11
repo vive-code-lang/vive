@@ -1,5 +1,3 @@
-import Std
-
 /-!
 A closure-converted expression fragment. A thunk names the expression it captures
 and a path to execute on that value when called. Region numbers and the capture

@@ -7,15 +7,6 @@ import ViveProofs.CoreSyntax.StorageOp.Deferred
 namespace ViveProofs.CoreSyntax.StorageOp.Key
 
 theorem tagged (h : Meaning rs s ws op) : ∃ k args, ws = k::args ∧ k ∈ keyTags := by
-  rcases ws with _ | ⟨k,args⟩
-  · cases h
-  refine ⟨k,args,rfl,?_⟩
-  revert h
-  delta Meaning
-  delta Meaning.match_1
-  dsimp only
-  repeat' (apply Cases.branch <;> intro c <;> try subst k)
-  all_goals intro h
-  all_goals first | decide | exact False.elim h
+  prove_tagged Meaning with h on ws
 
 end ViveProofs.CoreSyntax.StorageOp.Key

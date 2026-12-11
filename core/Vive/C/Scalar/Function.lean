@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Execution
 import Vive.C.Scalar.TokenReader
+import Vive.Source.Rows
 
 /-! Shared syntax of scalar function definitions. The attribute grammar
     admits the compiler's target clone and inlining annotations. The
@@ -25,33 +26,45 @@ inductive Attribute where
   | inline_
   deriving DecidableEq
 
-/-- Recognized directives for a conditional function annotation. -/
-def Lexer.attribute? (condition annotation : String) : Option Attribute := do
-  match annotation with
-  | "__attribute__((target_clones(VIVE_TARGET_CLONES, \"default\")))" =>
-    guard (condition == "#if " ++ clones)
-    return .clone
-  | "__attribute__((always_inline))" =>
-    let opt := "#if " ++ inlineCondition
-    guard (condition == opt || condition == opt ++ " && " ++ clones)
-    return .inline_
-  | _ => none
+private def Attribute.annotation : Attribute → String
+  | .clone => "__attribute__((target_clones(VIVE_TARGET_CLONES, \"default\")))"
+  | .inline_ => "__attribute__((always_inline))"
 
+private def Attribute.admits (attr : Attribute) (condition : String) : Bool :=
+  match attr with
+  | .clone => condition == "#if " ++ clones
+  | .inline_ =>
+    let opt := "#if " ++ inlineCondition
+    condition == opt || condition == opt ++ " && " ++ clones
+
+/-- Recognized directives for a conditional function annotation. -/
+def Lexer.attribute? (condition annotation : String) : Option Attribute :=
+  [Attribute.clone,.inline_].find? fun attr => attr.annotation == annotation && attr.admits condition
+
+private def unroll := "#pragma clang loop unroll(enable)"
 private def unrollHint :=
-  "\n#if defined(__clang__) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n#pragma clang loop unroll(enable)\n#endif\nfor (;;) {"
+  "\n#if defined(__clang__) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n" ++ unroll ++ "\n#endif\nfor (;;) {"
 
 /-- Read the source of one function. The conditional group may decorate
     the declaration or give an unrolling hint for an infinite loop. -/
-def Lexer.functionSource (source : String) : Option String :=
-  let source := if source.contains '#' then source.trimLeft.replace unrollHint "\nfor (;;) {" else source
-  match source.splitOn "\n" with
-  | condition :: attr@"__attribute__((target_clones(VIVE_TARGET_CLONES, \"default\")))" :: "#endif" :: rest => do
-    guard (attribute? condition attr == some .clone)
-    some (String.intercalate "\n" rest)
-  | "static inline" :: condition :: attr@"__attribute__((always_inline))" :: "#endif" :: rest => do
-    guard (attribute? condition attr == some .inline_)
-    some ("static inline\n" ++ String.intercalate "\n" rest)
-  | _ => some source
+def Lexer.functionSource (source : String) : Option String := do
+  unless source.contains '#' do return source
+  let source := source.trimLeft
+  let source :=
+    if Source.Rows.any source (· == unroll.toSubstring) then source.replace unrollHint "\nfor (;;) {" else source
+  let first := Source.Rows.Cursor.row {} source
+  let second := first.after.row source
+  let third := second.after.row source
+  let body := fun (last : Source.Rows.Row) => source.extract ⟨last.after.byte⟩ source.endPos
+  if second.slice == Attribute.clone.annotation.toSubstring && third.slice == "#endif".toSubstring then
+    guard (Attribute.clone.admits first.slice.toString)
+    return body third
+  if first.slice == "static inline".toSubstring && third.slice == Attribute.inline_.annotation.toSubstring then
+    let last := third.after.row source
+    if last.slice == "#endif".toSubstring then
+      guard (Attribute.inline_.admits second.slice.toString)
+      return "static inline\n" ++ body last
+  return source
 
 def Lexer.functionTokens (source : String) : Option Tokens := (functionSource source).bind tokenize
 

@@ -56,8 +56,9 @@ The ordinary Core client stores either a mandatory Linux file or an owning heap 
 
 The stock compiler refuses a possibly faulting call while the mandatory choice remains hidden. It also refuses the call when the matched file remains live. Its ordinary library choice is itself a mandatory resource, even when both payload types happen to have disposers. Conditional disposal of a hidden inline sum remains a design result.
 
-Run the unwind receiver from the same `core/` directory. It also accepts `--sanitizer-cc gcc`.
+The [recursive disposal proof](Nested.lean) follows a ticket stored in a child node. It also checks that an unused type parameter adds no disposal obligation. Run it and the unwind receiver from the same `core/` directory. The receiver accepts `--sanitizer-cc gcc`.
 
 ```sh
+lake env lean bench/resource/escaping-choice/Nested.lean
 python3 bench/resource/escaping-choice/unwind_check.py . /tmp/vive-choice-unwind
 ```

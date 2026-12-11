@@ -1,0 +1,157 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean.Data.Json
+import Vive.Core.IR.ExitMasks
+import Vive.Core.IR.Program
+import Vive.Core.Syntax.CallResults
+import Vive.Core.ValueInputs
+import Vive.Source.LineLexer
+
+/-! Read and write editable blocks against the frame issued by the checker. -/
+namespace Vive.Compiler.Opt
+open Core Lean
+
+structure Block where
+  instruction : String
+  success : Option Nat := none
+  refusal : Option Nat := none
+  sourceLine : Option Nat := none
+  template : Option Nat := none
+  deriving FromJson, ToJson, Inhabited, BEq
+
+structure FrameSlot where
+  name : String
+  type : String
+  entry : Bool
+  success : Bool
+  refusal : Bool
+  origins : List String
+  pairedFrom : Option (String × String) := none
+  deriving FromJson, ToJson, Inhabited, BEq
+
+structure Frame where
+  name : String
+  slots : List FrameSlot
+  blocks : Array Block
+  deriving FromJson, ToJson, Inhabited
+
+/-- Keep the public slot order. A compiler-issued name with spaces gets an
+    unambiguous, single-token alias for editing. -/
+private def slotsOf (d : Proc) : List FrameSlot := Id.run do
+  let slots := d.slots
+  let mut prefix_ := "%"
+  while slots.any (fun s => s.name.startsWith prefix_) do prefix_ := prefix_ ++ "%"
+  let width := d.args.length
+  return d.withExitMasks width fun yes no =>
+    slots.zipIdx.map fun (s,i) =>
+      let name := if s.name.contains ' ' then prefix_ ++ toString i else s.name
+      let formal := i < width
+      ⟨name,s.ty.spelling,formal && s.live,formal && yes s.name,formal && no s.name,s.roots,s.productRoots?⟩
+
+private abbrev Names := Std.HashMap String String
+
+private def printNames (d : Proc) (slots : List FrameSlot) : Names :=
+  .ofList ((ValueInputs.workingNames d).zip (slots.map (·.name)))
+
+/-- Use the resolved callee even for calls written with a generic or local
+    name. Keep operands as tokens so an unchanged template can restore
+    internal words that cannot be recovered from the displayed text. -/
+private def issuedWords (line : Line) (op : Op) (names : Names) : List String :=
+  let target := match op with
+    | .call name .. => some name
+    | _ => none
+  let words := line.words.takeWhile fun w => !["->","else","?"].contains w
+  let spell := fun w => names.getD w w
+  match target, words with
+  | some name, _ :: _ :: args =>
+    let verb := line.effectLimit.elim (if line.isolatedCall then "call.isolated" else "call") Effects.callSpelling
+    verb :: name :: args.map spell
+  | _, head :: args => head :: args.map spell
+  | _, [] => []
+
+private def blockOf (p : CheckedProc) (names : Names) (pc : Nat) (ins : Instr) : Block :=
+  let line := p.decl.body[pc]!
+  let loc := (line.location.splitOn ":").getLast?.bind String.toNat?
+  match ins with
+  | .ret ok => ⟨if ok then "return ok" else "return err",none,none,loc,some pc⟩
+  | .jump dst => ⟨"jump",some dst,none,loc,some pc⟩
+  | .fault => ⟨"fault",none,none,loc,some pc⟩
+  | .step op yes no =>
+    let text := String.intercalate " " (issuedWords line op names)
+    ⟨text,some yes,if op.mayFail then some no else none,loc,some pc⟩
+
+def Frame.ofProc (p : CheckedProc) : Frame :=
+  let slots := slotsOf p.decl
+  ⟨p.decl.name,slots,p.code.mapIdx (blockOf p (printNames p.decl slots))⟩
+
+private def wordsOf (text : String) : Result (List String) := do
+  let rows := ((text.splitOn "\n").map Source.instructionTokens).filter (!·.isEmpty)
+  let [words] := rows | throw "expected one instruction"
+  return words
+
+private def readLine (p : Proc) (names : Names) (location : String) (words : List String) : Result Line := do
+  let verb :: args := words | throw "missing instruction"
+  let actual := fun w => names.getD w w
+  match Source.CallMode.parse? verb with
+  | none | some .tail => return {location, content := verb :: args.map actual}
+  | some mode =>
+    let callee :: rest := args | throw "call requires a named target"
+    let effectLimit ← if mode matches .permit _ then some <$> Core.Syntax.limitFor p verb rest else pure none
+    return {location, content := "call" :: callee :: rest.map actual,
+            isolatedCall := mode matches .isolated, effectLimit}
+
+private def label (n : Nat) := s!"ir{n}"
+
+private def Block.lines (b : Block) (name : String) (pc : Nat) (line : Line) : Result (List Line) := do
+  let words := line.words
+  if ["return","fault"].contains (words.headD "") && (b.success.isSome || b.refusal.isSome) then
+    throw s!"{name} [{pc}]: terminal instruction has a successor"
+  if words == ["jump"] && (b.success.isNone || b.refusal.isSome) then
+    throw s!"{name} [{pc}]: jump needs one successor"
+  match b.success,b.refusal with
+  | some yes, some no => return [{line with content := words ++ ["->",label yes,label no]}]
+  | some yes, none =>
+    let jump : Line := {location := line.location, content := ["jump",label yes]}
+    if words == ["jump"] then return [jump]
+    return if yes == pc+1 then [line] else [line,jump]
+  | none, none =>
+    if [["return","ok"],["return","err"],["fault"]].contains words then return [line]
+    throw s!"{name} [{pc}]: missing successor"
+  | none, some _ => throw "refusal requires a success edge"
+
+def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
+  unless p.decl.byteMap.isNone && p.decl.childWindows.isEmpty && p.decl.nativeLeaf.isNone && p.decl.body.all (fun l => l.grantCut.isNone && !l.totalFork) do
+    throw s!"{f.name}: edit this compiler-issued frame through its linked declaration"
+  let print := printNames p.decl original.slots
+  let read := Std.HashMap.ofList ((original.slots.map (·.name)).zip (p.decl.slots.map (·.name)))
+  let mut body := #[]
+  let mut labels := []
+  for h : pc in [:f.blocks.size] do
+    let b := f.blocks[pc]
+    labels := (label pc,body.size) :: labels
+    for dst in b.success.toList ++ b.refusal.toList do
+      unless dst < f.blocks.size do throw s!"{f.name} [{pc}]: edge outside the procedure"
+    let (location,words) ← match b.template with
+      | none => pure (s!"{f.name}:{pc}", ← wordsOf b.instruction)
+      | some i => do
+        let some template := original.blocks[i]? | throw s!"{f.name} [{pc}]: unknown instruction template"
+        unless b.sourceLine == template.sourceLine do throw s!"{f.name} [{pc}]: template source line differs"
+        let old := p.decl.body[i]!
+        let words ← match b.instruction == template.instruction, p.code[i]! with
+          | true, .step op .. => pure (issuedWords old op print)
+          | _, _ => wordsOf b.instruction
+        pure (old.location, words)
+    let line ← readLine p.decl read location words
+    for item in ← b.lines f.name pc line do body := body.push item
+  return {p.decl with body,labels := labels.reverse,valueInputs := [],stagedResults := []}
+
+private def FrameSlot.agrees (issued saved : FrameSlot) : Bool :=
+  if issued == saved then true else
+    -- Earlier snapshots recorded the first field role. The embedded, checked
+    -- declaration supplies the complete association when reading that layout.
+    issued.pairedFrom.any fun (left,_) =>
+      saved == {issued with origins := [left], pairedFrom := none}
+
+def Frame.matchesLayout (issued saved : Frame) : Bool :=
+  issued.slots.length == saved.slots.length && (issued.slots.zip saved.slots).all fun (a,b) => a.agrees b
+
+end Vive.Compiler.Opt

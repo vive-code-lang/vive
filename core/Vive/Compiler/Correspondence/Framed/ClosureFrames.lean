@@ -42,7 +42,7 @@ theorem CapturePlan.ordered (p : CapturePlan) :
     cases h : uses.modes[c.name]? <;> simp [h, provenance, ih]
 
 def captureFormal (x : Capture) : Source.Formal :=
-  {name := x.name, type := some x.ty, live := true, mode := if x.mode == .read then .read else .place}
+  {name := x.name, type := some x.ty, live := true, mode := if x.mode == .read then .read else if x.mode == .edit then .edit else .place}
 
 def captureFields (xs : List Capture) : List Source.Field :=
   xs.map fun x => .slot (captureFormal x)
@@ -68,7 +68,7 @@ theorem signature_fields (sig : Source.Signature) (xs : List Capture) (env : Opt
   congr 1
   funext pair
   obtain ⟨x,i⟩ := pair
-  cases h : x.mode == .read <;> simp [Function.comp_def,captureFormal,h]
+  cases h : x.mode == .read <;> cases e : x.mode == .edit <;> simp [Function.comp_def,captureFormal,h,e]
 
 def exitAt (sig : Source.Signature) (ok : Bool) := if ok then sig.ok else sig.err
 
@@ -87,7 +87,6 @@ theorem signature_exit (sig : Source.Signature) (xs : List Capture) (env : Optio
 theorem signature_modes (sig : Source.Signature) (xs : List Capture) (env : Option Receiver) :
     (Surface.Frame.Closure.signature sig xs env).logical =
       sig.logical.map fun l => {l with
-        edits := l.edits ++ (xs.filter (·.mode == .edit)).map (·.name)
         consumed := l.consumed ++ (xs.filter (·.mode == .take)).map (·.name)} := rfl
 
 inductive FrameOrigin where

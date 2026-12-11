@@ -79,6 +79,25 @@ def referenceFields (root : String) : Parse String := do
   while ← accept "." do name := name ++ "." ++ (← identifier).text
   return name
 
+/-- A qualified argument label is a path ending in a colon. Stop at
+    the first token that cannot continue the path without consuming it. -/
+def operandLabelAt (ts : Array Token) (pos : Nat) : Bool := Id.run do
+  for i in [pos+1:ts.size:2] do
+    match ts[i]!.text with
+    | "." => continue
+    | ":" => return !ts[i+1]?.any (·.text == ":")
+    | _ => return false
+  return false
+
+def Cursor.hasOperandLabel (s : Cursor) := operandLabelAt s.tokens s.pos
+
+def Parser.operandLabel : Parse (Token × Token) := do
+  let root ← fieldLabel
+  let key ← referenceFields root.text
+  let colon ← peek
+  expect ":"
+  return ({root with text := key},colon)
+
 def reference : Parse Token := do
   let start ← identifier
   return {start with text := ← referenceFields start.text}
