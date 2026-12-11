@@ -34,13 +34,15 @@ private structure Index where
 
 private def declare (ix : Index) (env : Env) (t : Token) (mode : Option String := none)
     (ty : Option Ty := none) : StateM SiteState Env := do
-  if t.text == "_" then return env
   let s ← get
   let nativeType := ty <|> ix.checked.bindings[t.toSite.key]?
   let ref := Json.mkObj [("function",ix.fn),("ordinal",toJson s.bindings.size),("name_span",headSpan t),
                           ("name",toJson t.text),("type",toJson (nativeType.map Ty.spelling)),("mode",toJson mode)]
   set {s with refs := s.refs.insert t.toSite.key ref, bindings := s.bindings.push ref}
   return env.insert t.text ref
+
+private def declareFields (ix : Index) (env : Env) (names : Array Token) : StateM SiteState Env :=
+  names.foldlM (fun scope n => if n.text == "_" then pure scope else declare ix scope n) env
 
 private def liveAt (ix : Index) (s : Site) (state : SiteState) : Option (Array (Json × Ownership.Duty)) := do
   let some plan := ix.plan | return #[]
@@ -52,9 +54,7 @@ private partial def indexExpr (ix : Index) (e : Expr) (outer : Env) : StateM Sit
   | .matchValue _ value arms =>
     indexExpr ix value outer
     for (_,names,_,arm) in arms do
-      let mut inner := outer
-      for name in names do inner ← declare ix inner name
-      indexExpr ix arm inner
+      indexExpr ix arm (← declareFields ix outer names)
   | .call name args =>
     if ix.targets.contains name.text then
       modify fun s => {s with callScopes := s.callScopes.insert name.text outer}
@@ -120,10 +120,10 @@ private partial def indexBlock (ix : Index) (block : Array Stmt) (outer : Env) (
     let (ref,owners) ← noteStatement ix env loop indexType st
     match st with
     | .bind t .. | .usingOwner _ t _ | .capture t _ => env ← declare ix env t
-    | .unpack _ ts _ => for t in ts do env ← declare ix env t
+    | .unpack _ ts _ => env ← declareFields ix env ts
     | .patternBind _ ts _ failure =>
       discard <| indexBlock ix failure env loop indexType
-      for t in ts do env ← declare ix env t
+      env ← declareFields ix env ts
     | .branch _ yes no =>
       discard <| indexBlock ix yes env loop indexType
       discard <| indexBlock ix no env loop indexType
@@ -134,8 +134,7 @@ private partial def indexBlock (ix : Index) (block : Array Stmt) (outer : Env) (
       discard <| indexBlock ix body env (Json.mkObj [("site",ref),("kind","while"),("entry_requires",toJson owners)]) none
     | .matchValue _ _ arms =>
       for (_,params,body) in arms do
-        let mut inner := env
-        for p in params do inner ← declare ix inner p
+        let inner ← declareFields ix env params
         discard <| indexBlock ix body inner loop indexType
     | .taskScope _ body => discard <| indexBlock ix body env loop indexType
     | _ => pure ()

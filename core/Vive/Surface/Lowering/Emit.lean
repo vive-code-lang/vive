@@ -88,7 +88,7 @@ structure Context where
       have no standalone Surface binding. Other callers use their physical layouts. -/
   procedureNames : Option (Std.HashSet String) := none
   /-- Checked per-call owning actuals, keyed by source call site. -/
-  ownerOperands : SiteMap (Array (Option Ownership.OperandTemp)) := {}
+  ownerOperands : Ownership.OperandTemps := {}
   hasOwners : Bool := false
   hasHosts : Bool := false
   failure : Option String := none
@@ -104,11 +104,20 @@ def Context.physicalNames (c : Context) : Std.HashSet String := Id.run do
   for (n,_) in c.peers do names := names.insert n
   return names
 
-structure Cleanup where
-  ownerFailure : Option String := none
-  ownerParent : List (String × Option String) := []
-  ownerScopes : Array (String × Ty × Bool) := #[]
+/-- Close this place on a trap. A marked owner also supplies its nominal
+    type and finalizer policy for ordinary error propagation. -/
+structure OwnerCleanup where
+  home : String
+  trap : String
+  onError : Option (Ty × Ownership.FailurePolicy) := none
   deriving Inhabited, BEq
+
+/-- Branches snapshot the physical cleanup stack, innermost owner first. -/
+structure Cleanup where
+  owners : List OwnerCleanup := []
+  deriving Inhabited, BEq
+
+def Cleanup.hasScopes (c : Cleanup) := c.owners.any (·.onError.isSome)
 
 structure Build extends Cleanup where
   observed : Option Frame.Observed := none
@@ -182,7 +191,8 @@ def mark (s : Site) (label : String) := emit s [label++":"]
 def jump (s : Site) (label : String) := emit s ["jump",label]
 
 def ownerRefusal : Emit String := do
-  if let some label := (← read).failure <|> (← get).ownerFailure then return label
+  if let some label := (← read).failure then return label
+  if let some owner := (← get).owners.head? then return owner.trap
   modify fun b => {b with refusalUsed := true}
   return "_refused"
 
