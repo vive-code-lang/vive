@@ -311,7 +311,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       after ← transfer c ls after formals modes args operands target
       if c.produces.contains t.text && !c.types.residentProducers.contains t.text then
         remember c t.toSite after sig.result helperWithLive
-    else if (resolution matches some (.convert _)) || (resolution.isNone && c.types.converts t) then
+    else if (resolution matches some .convert) || (resolution.isNone && c.types.converts t) then
       checkedArithmetic c t after
     else if payload.any c.types.isLinear then
       after ← transfer c ls after payload modes args operands
