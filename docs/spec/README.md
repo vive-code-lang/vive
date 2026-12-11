@@ -76,7 +76,7 @@ For a Surface change, run the [affected Surface tests](../../surface/TESTING.md)
 
 ### Check the browser readers
 
-Start `./vive docs --port 8787` from the repository root. In a second shell with Node, Playwright and Chromium available, run the browser matrix against the running site. Keep the site in place until the check exits.
+Run this check in a Git checkout because the browser report records the current revision. Start `./vive docs --port 8787` from the repository root. In a second shell with Node, Playwright and Chromium available, run the browser matrix against the running site. Keep the site in place until the check exits.
 
 ```sh
 export VIVE_SPEC_RESULTS=$(mktemp -d)
