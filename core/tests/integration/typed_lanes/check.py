@@ -1,7 +1,6 @@
 """Compare fused, split and refusing pixel maps with the checked interpreter and stock pixels."""
 import argparse
 import ctypes as ct
-from dataclasses import dataclass
 from itertools import accumulate
 import os
 import platform
@@ -15,17 +14,7 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 sys.path.insert(0, str(CORE.parent))
 from benchmarks.cases.ports.ffmpeg.video.sobel_rows.source import write_source
-
-
-@dataclass
-class Frame:
-    name: str
-    reads: tuple[bytes, ...]
-    dst: bytes
-    words: tuple[int, ...]
-    ok: bool
-    after: bytes
-    result: int | None = None
+from core.tests.integration.byte_frames import Frame, check_native, check_reference
 
 
 def sobel_frames():
@@ -1034,34 +1023,9 @@ def run(source, cases, work, binary, lake, cc, flags=()):
     if "lookup_fixed" in names:
         check_typed_tables(image)
 
-    def encode(values):
-        return ",".join(map(str, values)) or "-"
-
-    records = []
-    with_output = {f.name for f in cases if f.result is not None}
-    for f in cases:
-        returns_word = f.name in with_output
-        call = getattr(image, "vive_test_" + f.name)
-        call.argtypes = [ct.c_void_p, ct.c_size_t] * (len(f.reads) + 1) + [ct.c_uint64] * len(f.words)
-        if returns_word:
-            call.argtypes += [ct.POINTER(ct.c_uint64)]
-        call.restype = ct.c_bool
-        inputs = (*f.reads, f.dst)
-        buffers = [ct.create_string_buffer(b"\xa9" + data + b"\xef") for data in inputs]
-        views = [arg for data, buf in zip(inputs, buffers) for arg in (ct.byref(buf, 1) if data else None, len(data))]
-        word = ct.c_uint64(0xfeed)
-        ok = call(*views, *f.words, *([ct.byref(word)] if returns_word else []))
-        assert ok == f.ok and word.value == (0xfeed if f.result is None else f.result), (f.name, f.words)
-        for buf, expected in zip(buffers, (*f.reads, f.after)):
-            assert buf.raw == b"\xa9" + expected + b"\xef\0", (f.name, f.words)
-        status = str(int(f.ok)) if f.result is None else f"1/{f.result}"
-        records.append(" ".join((f.name, "/".join(map(encode, f.reads)) or "_", encode(f.dst),
-                                 encode(f.words) if f.words else "_", status, encode(f.after))))
-    data = work / (source.stem + ".frames")
-    data.write_text("\n".join(records) + "\n")
+    check_native(image, "vive_test_", cases, left=b"\xa9", right=b"\xef", null_empty=True)
     if not flags:
-        subprocess.run([lake, "env", "lean", "--run", HERE.parent / "ByteFrames.lean", source, data],
-                       cwd=CORE, check=True)
+        check_reference(source, cases, work / (source.stem + ".frames"), CORE, lake)
     if "lookup_scale" in names:
         # A destination inside a complete table would change later lookups.
         table = ct.create_string_buffer(bytes(range(128)))

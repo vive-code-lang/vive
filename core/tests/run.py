@@ -84,7 +84,7 @@ CORRESPONDENCE = [
     lean('tooling/Correspondence.lean'), compiled('tooling/SurfacePrograms.lean', 'surfacePrograms'),
     lean('tooling/Linking.lean'), lean('tooling/NativeTransfers.lean'),
 ]
-BYTE_FRAMES = imports('ByteFrames.lean')
+BYTE_FRAMES = 'byteFrames'
 FIXED_READS = imports(CORE / 'bench/optimizer/fixed-byte-bounds/Reference.lean')
 DECISIONS = lean('checked_optimizer/Decisions.lean', 'tests/integration/checked_optimizer/accesses.vive')
 
@@ -214,6 +214,8 @@ def run_client(check):
     start = time.monotonic()
     with tempfile.TemporaryDirectory(prefix='vive-check-') as scratch:
         env = {'VIVE_RUST_LIB_DIR': scratch, **os.environ}
+        if BYTE_FRAMES in check.targets:
+            env['VIVE_TEST_BYTE_FRAMES'] = str(CORE / '.lake/build/bin' / BYTE_FRAMES)
         proc = subprocess.run(check.command, cwd=check.cwd, env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     return check.path.relative_to(ROOT), time.monotonic() - start, proc
