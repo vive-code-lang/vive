@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.HostCall
+import Vive.Compiler.HostCall.Command
 import Vive.Compiler.Load
 
 open Vive.Core
@@ -65,8 +65,9 @@ private def positionalCalls (program : Checked) : IO Unit := do
     try
       let (entry,next) ← prepare program entries name
       entries := next
-      let call ← IO.ofExcept (Vive.Compiler.HostCall.prepare program name inputs)
-      let report ← IO.ofExcept (entry.runObserved (call.arguments.map (·.input)))
+      let run ← IO.ofExcept (Vive.Compiler.HostCall.parseRunArgs inputs)
+      let call ← IO.ofExcept (Vive.Compiler.HostCall.prepare program name run.positionals)
+      let report ← IO.ofExcept (entry.runObserved (call.arguments.map (·.input)) run.fuel run.policy)
       let views := call.arguments.filter (fun arg => arg.byteRegion.isSome)
       unless report.2.size == views.length do
         throw (IO.userError s!"expected {views.length} byte regions, got {report.2.size}")

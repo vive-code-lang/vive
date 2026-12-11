@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from itertools import zip_longest
 import json
 import os
-from pathlib import Path
 import subprocess
 
 
@@ -34,7 +33,7 @@ class Frame:
 
 def reader(lake="lake"):
     executable = os.environ.get("VIVE_TEST_REFERENCE_CASES")
-    return [executable] if executable else [lake, "env", "lean", "--run", Path(__file__).with_name("ReferenceCases.lean")]
+    return [executable] if executable else [lake, "-q", "exe", "referenceCases"]
 
 
 def positional_calls(source, calls):

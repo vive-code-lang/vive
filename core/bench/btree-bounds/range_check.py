@@ -2,14 +2,13 @@
 import argparse
 from collections import deque
 import itertools
-import json
 import os
 from pathlib import Path
 import random
 import subprocess
 import tempfile
 
-from check import CORE, HERE, NATIVE, MASK, build, keys
+from check import Call, check_calls, CORE, HERE, NATIVE, MASK, build, keys
 
 
 def fold(h, key, set_range):
@@ -118,21 +117,28 @@ def check(sanitize,directional,set_range):
         wants = [oracle(c,set_range) for c in cs]
         native = outputs(compile_range(tmp,sanitize,False,entry),[(*c,-1) for c in cs])
         rust = outputs(rs,cs)
-        empty_invalid = 0;ref_count = 0
+        empty_invalid = 0
+        calls = []
+        faults = 0
         for i,(c,(kind,h),v,r) in enumerate(zip(cs,wants,native,rust,strict=True)):
             assert v==f'{int(kind=="ok")} {h}',(c,v,(kind,h))
             assert r==(f'ok {h}' if kind=='ok' else kind),(c,r,kind,h)
             if not keys(c[0],c[2]) and c[5]&3==3 and (c[3]>c[4] or (c[3]==c[4] and c[5]&12==12)):
                 empty_invalid += 1
             if i%113==0:
-                ref=subprocess.run([NATIVE,'reference',HERE/'bounds.vive',entry,*map(str,c),'--fuel','2000000'],text=True,capture_output=True)
-                if kind=='fault':assert ref.returncode and 'fault in procedure' in ref.stderr
-                else:assert ref.returncode==0 and json.loads(ref.stdout)==dict(status='ok' if kind=='ok' else 'err',result=h if kind=='ok' else None),(c,ref.stdout,ref.stderr)
-                ref_count+=1
+                args = (*c, '--fuel', 2_000_000)
+                if kind == 'fault':
+                    ref = subprocess.run([NATIVE, 'reference', HERE/'bounds.vive', entry, *map(str, args)],
+                                         text=True, capture_output=True)
+                    assert ref.returncode and 'fault in procedure' in ref.stderr, (c, ref.stderr)
+                    faults += 1
+                else:
+                    calls.append(Call(entry, args, h if kind == 'ok' else None))
+        check_calls(HERE / 'bounds.vive', calls, CORE)
         traces=trace_histories(tmp,sanitize,directional,entry,set_range)
         kind='BTreeSet' if set_range else 'BTreeMap'
         print(f'{len(cs)} complete range histories matched sorted keys and Rust {kind}, including {empty_invalid} '
-              f'otherwise-invalid bounds on empty trees; {ref_count} Reference; {traces} resource, refusal and retry traces')
+              f'otherwise-invalid bounds on empty trees; {len(calls) + faults} Reference; {traces} resource, refusal and retry traces')
 
 
 if __name__=='__main__':

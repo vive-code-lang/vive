@@ -1,10 +1,10 @@
 """Compare lazy ordered-set algebra with stock Rust and tagged sorted residents."""
 import argparse
 import itertools
-import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -12,6 +12,9 @@ CORE = HERE.parents[1]
 SRC = HERE/'algebra.vive'
 NATIVE = CORE/'.lake/build/bin/nativeC'
 MAX = (1<<64)-1
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls
 
 
 def result_keys(case):
@@ -68,14 +71,13 @@ def check(tmp, flags):
            itertools.product(range(4),(0,1,2,3,4,7),(0,1,2,7,255))]
     actual=outputs(native,[(*case,-1) for case in cases])
     stock=outputs(rust,cases)
-    references=0
+    calls = []
     for i,(case,observed,control) in enumerate(zip(cases,actual,stock,strict=True)):
         want=expected(case)
         assert observed==f'1 {want}' and int(control)==want,(case,observed,control,want,result_keys(case))
         if i%121==0:
-            val=json.loads(sp.check_output([NATIVE,'reference',SRC,'algebra',*map(str,case)]))
-            assert val==dict(status='ok',result=want),(case,val)
-            references+=1
+            calls.append(Call('algebra', case, want))
+    check_calls(SRC, calls, CORE)
     # Deny each traversal allocation, including a refusal opening the second
     # side. A single retry must release the first partial position and succeed.
     traces=0
@@ -106,7 +108,7 @@ def check(tmp, flags):
                     assert retry.split()[:2]==['1',str(want)]
                     assert normal.split()[3:]==retry.split()[3:]==orig_events
                 traces+=2
-    return len(cases),references,traces
+    return len(cases), len(calls), traces
 
 
 if __name__=='__main__':
