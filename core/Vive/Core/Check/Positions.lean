@@ -27,7 +27,7 @@ def Check.newValue (d : Proc) (slot : Nat → Slot) (s : Live) (i : Nat) : Resul
 def Check.borrowState (scope : TransferScope) (s : Live) (dst src : Nat) (field : Option Nat := none)
     (otherSources : List Nat := []) : Result SlotState := do
   let d := scope.decl
-  let slot := slotAt d dst
+  let slot := scope.slot dst
   let some declared := slot.origins | return .fromOrigins src otherSources field
   let origins ← declaredLoan d declared
   let homes := WindowHomes.ofSlots scope.slot scope.program.records
