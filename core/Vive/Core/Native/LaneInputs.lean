@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Lanes.Body
+import Vive.Core.Native.LaneAccess
 import Vive.IEEE.Truncation
 
 /-! Operand captures and conversion guards shared by scalar and packed groups. -/
@@ -21,6 +21,11 @@ structure LaneFrame (p : CheckedProc) where
   admittedByteLoans : Bool
 
 def LaneFrame.base (frame : LaneFrame p) (i : Nat) := frame.place i ++ ".data"
+
+def LaneFrame.extent (frame : LaneFrame p) (i : Nat) := s!"(uint64_t){frame.place i}.len"
+
+def LaneFrame.separationTests (frame : LaneFrame p) (count := "lane_count") :=
+  frame.plan.cSeparationTests count frame.place frame.arg frame.admittedByteLoans
 
 /-- Advance all stream cursors by the number of committed laps. -/
 def LaneFrame.advance (frame : LaneFrame p) (lines : Array String) (count : String)
