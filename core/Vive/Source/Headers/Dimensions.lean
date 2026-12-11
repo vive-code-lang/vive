@@ -45,13 +45,14 @@ structure Dimensions where
   localCases : Array HeaderRow := #[]
   groups : Array HeaderRow := #[]
 
+/-- Pass the comment mask into the scan so compiled readers share its thunk across rows. -/
 private def scan (src : String) (requests : Bool)
-    (expanded : Option (Unit → Option Dimensions) := none) : Dimensions := Id.run do
+    (expanded : Option (Unit → Option Dimensions) := none)
+    (hidden := Thunk.mk fun _ => Comments.hidden src) : Dimensions := Id.run do
   let mut replacement := expanded
   let mut info : Dimensions := {}
   let mut cursor : Cursor := {}
   let mut section_ := Rows.Section.declarations
-  let hidden := Thunk.mk fun _ => Comments.hidden src
   while live : cursor.byte < src.utf8ByteSize do
     let r : HeaderRow := ⟨cursor.row src,Nat.le_of_lt live,rfl,{}⟩
     cursor := r.toRow.after
