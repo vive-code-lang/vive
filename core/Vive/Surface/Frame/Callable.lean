@@ -62,13 +62,6 @@ def Associations.combine (a more : Associations) : Associations :=
 
 def Associations.isEmpty (a : Associations) := a.entries.isEmpty
 
-/-- A method or interface name may be qualified by a package alias. Only
-    the type arguments follow Core's nominal application grammar. -/
-def qualifiedApplication (target : String) : Except String (String × List String) := do
-  let name := (target.splitOn "<").head!
-  let (_,args) ← Core.typeApplication ("call" ++ target.drop name.length)
-  return (name,args)
-
 def defaultLiteral (site : Site) (n : Int) :=
   let e := Expr.literal (site.token (toString n.natAbs)) n.natAbs
   if n < 0 then Expr.unary (site.token "-") e else e
@@ -187,11 +180,7 @@ def editorExit (c : Callable) (inputs : List Source.Formal) (ok := true) : Sourc
 
 def specialize (c : Callable) (args : List String) : Except String Callable := do
   unless args.length == c.typeParams.length do throw "wrong number of call type arguments"
-  let bindings := c.typeParams.zip args
-  let typeOf := fun (ty : String) => do
-    let parts := ty.splitOn "@"
-    let actual ← specializeType bindings parts.head!
-    pure (String.intercalate "@" (actual :: parts.tail!))
+  let typeOf := specializeAnnotation (c.typeParams.zip args)
   let entry ← c.frame.entry.mapM fun
     | .slot f => do pure (Source.Field.slot {f with type := ← f.type.mapM typeOf})
     | other => pure other
@@ -233,8 +222,8 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
   let mut bindings := []
   for (formal,actual) in evidence do
     let some declared := formal.type <|> c.frame.resultType formal.name | continue
-    let .ok f := scope.resolve c.typeParams (declared.splitOn "@").head! | continue
-    let .ok a := scope.resolve params (actual.splitOn "@").head! | continue
+    let .ok f := scope.resolve c.typeParams (unanchored declared) | continue
+    let .ok a := scope.resolve params (unanchored actual) | continue
     -- A nominal spelling may denote an array or buffer that lends its elements.
     if let (.view .., .named n _, some aliases) := (f,a.referent,unresolved) then
       if ((← aliases.get).alias? n).isSome then continue
@@ -248,15 +237,5 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
   return {resolved with typeParams := c.typeParams.filter (fun n => (bindings.lookup n).isNone)}
 
 end Callable
-
-/-- Rename sources without changing alternatives or simultaneous loans. -/
-def mapAnchors (spelling : String) (root : String → String) : String := Id.run do
-  let [head,roots] := spelling.splitOn "@" | return spelling
-  let mapped := (roots.splitOn "&").map fun group => String.intercalate "|" ((group.splitOn "|").map root)
-  return head ++ "@" ++ String.intercalate "&" mapped
-
-/-- A forwarded place can be a field of the borrowing root. -/
-def reanchor (spelling : String) (actual : String → String) : String :=
-  mapAnchors spelling fun n => ((actual n).splitOn ".").head!
 
 end Vive.Surface.Frame

@@ -3,6 +3,7 @@ import Vive.Core.Aliases
 import Vive.Core.Syntax.Alternatives
 import Vive.IEEE
 import Vive.Source.Syntax
+import Vive.Surface.Frame.TypeAnnotation
 import Vive.Surface.Syntax
 
 namespace Vive.Surface.Frame
@@ -140,13 +141,6 @@ def RecordShapes.importOpaque (shapes : RecordShapes) (raw : String) (members : 
   let visible := if readable.isEmpty then VisibleFields.hidden else .readable (.ofList readable)
   let types := payloadTypes ((fieldList members.productFields).getD [])
   return shapes.insert name {parameters,anchored,visible,forget,duplicate,payloadTypes := types}
-
-partial def specializeType (bindings : List (String × String)) (ty : String) : Except String String := do
-  if (Core.decimalInt? ty).isSome then return ty
-  if let some actual := bindings.lookup ty then return actual
-  let (name,args) ← Core.typeApplication ty
-  if args.isEmpty then return ty
-  return name ++ "<" ++ String.intercalate "," (← args.mapM (specializeType bindings)) ++ ">"
 
 private def RecordShape.bindings (shape : RecordShape) (name : String) (args : List String) :
     Except String (List (String × String)) := do
@@ -470,7 +464,7 @@ private def RecordShapes.indexedApp? (shapes : RecordShapes) (app : String × Li
 /-- A typed index yields a copied resident. A shared reference inherits
     the indexed representation of its target. -/
 def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String × String) :=
-  (shapes.application ((ty.splitOn "@").head!)).toOption.bind shapes.indexedApp?
+  (shapes.application (unanchored ty)).toOption.bind shapes.indexedApp?
 
 private def RecordShapes.addFields (shapes : RecordShapes) (words : List String) (constructorDefaults : List (String × Int)) : RecordShapes := Id.run do
   let (_,_,words) := Source.recordModifiers words
@@ -524,7 +518,7 @@ def RecordShapes.hostField? (shapes : RecordShapes) (ty field : String) : Option
 
 private def RecordShapes.applied (shapes : RecordShapes) (ty : String) (throughRef := false) :
     Except String (String × RecordShape × List (String × String)) := do
-  let app ← shapes.application ((ty.splitOn "@").head!)
+  let app ← shapes.application (unanchored ty)
   let (name,args) ← if throughRef then shapes.dereference app else pure app
   let some shape := shapes.lookup? name | throw s!"unknown record '{name}'"
   return (name,shape,← shape.bindings name args)
@@ -602,7 +596,7 @@ def RecordShapes.zeroShape (shapes : RecordShapes) (ty : String)
     operand. Flatten in declaration order so one mismatch skips the rest. -/
 def RecordShapes.comparisonLeaves (shapes : RecordShapes) (ty : String) (isProduct : String → Bool) :
     Except String (List (List String × String)) :=
-  shapes.foldLayout "comparison" (ty.splitOn "@").head! (fun t => if isProduct t then none else some [([],t)])
+  shapes.foldLayout "comparison" (unanchored ty) (fun t => if isProduct t then none else some [([],t)])
     fun ty name args shape inside => do
       if let ("ref",[target]) := (name,args) then return ← inside target
       let some fields := shape.bind RecordShape.product | throw s!"comparison needs visible product fields for '{ty}'"
@@ -613,7 +607,7 @@ def RecordShapes.comparisonLeaves (shapes : RecordShapes) (ty : String) (isProdu
       return paths.toList
 
 def RecordShapes.referent? (shapes : RecordShapes) (ty : String) : Option RecordShape := do
-  let app ← (shapes.application ((ty.splitOn "@").head!)).toOption
+  let app ← (shapes.application (unanchored ty)).toOption
   shapes.lookup? (← (shapes.dereference app).toOption).1
 
 def RecordShapes.selected? (shapes : RecordShapes) (ty field : String) : Option String := do
@@ -663,7 +657,7 @@ def RecordShapes.residentField? (shapes : RecordShapes) (ty : String) (path : Li
     else .error msg
 
 def RecordShapes.variant? (shapes : RecordShapes) (ty : String) : Option (String × Bool) := do
-  let app ← (shapes.application ((ty.splitOn "@").head!)).toOption
+  let app ← (shapes.application (unanchored ty)).toOption
   let shared := app.1 == "ref"
   let value := if shared then app.2.head! else ty
   let shape ← shapes.lookup? (← (shapes.dereference app).toOption).1
