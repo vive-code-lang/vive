@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Authoring.Graph
+import Vive.Surface.Driver.FrameInput
 import ViveProofs.Diagnostics.Editor.Lexical.Loaded
 import ViveProofs.Effects.Api.Edits.Outline.Cut
 import ViveProofs.Effects.Api.Edits.Outline.Listed
@@ -49,17 +49,18 @@ theorem graph_root {g : ModuleGraph} (loc : g.modules[0]? = some unit) :
   rw [Json.get,getElem!_pos g.modules 0 b,e]
   rfl
 
-theorem graph_request (run : Returned (parseRequest "authoring-graph" obj) start result stop)
-    (source : Driver.string? obj "source" = some text) :
+/-- A lexical graph read from supplied source reports spans in that exact text.
+    The driver returns a separate outline for physical roots. -/
+theorem graph_request
+    (read_ : Returned (Driver.FileInput.read path opts (some text)) start (.modules g) stop) :
     ∃ label file m frame root, readGraphUnit label text file = .ok (m,frame) ∧
-      Json.field? result "root" = some root ∧ Spans root text m := by
-  obtain ⟨path,_,run⟩ := before.mp run
-  obtain ⟨files,_,run⟩ := before.mp run
-  obtain ⟨g,_,loaded,run⟩ := then_.mp run
-  obtain ⟨lib,_,_,run⟩ := then_.mp run
-  cases (given.mp run).1
-  change Returned (ModuleGraph.load path (Driver.string? obj "source") files) _ g _ at loaded
-  rw [source] at loaded
+      Json.field? (graphJson g lib) "root" = some root ∧ Spans root text m := by
+  unfold Driver.FileInput.read at read_
+  simp only [Diagnostics.Editor.Returned.proceed] at read_
+  split at read_
+  · cases (given.mp read_).1
+  obtain ⟨graph,_,loaded,done⟩ := then_.mp read_
+  cases (given.mp done).1
   obtain ⟨input⟩ := Diagnostics.Editor.Lexical.loaded loaded
   obtain ⟨unit,loc,_,written,_⟩ := input.first
   obtain ⟨event⟩ := input.closure.sources _ (Array.mem_of_getElem? loc)
