@@ -43,7 +43,7 @@ def Boundary (g : Env) (notes : Notes) : Prop :=
   ∀ cb ∈ g.caller.callback.toList, Found (g.callee cb.1) fun target =>
     cb.2.length = target.params.length ∧ (cb.1 ∈ notes.faulty → g.caller.name ∈ notes.faulty)
 
-instance : Decidable (Boundary g n) := by unfold Boundary; infer_instance
+instance [Decidable (Signature g)] : Decidable (Boundary g n) := by unfold Boundary; infer_instance
 
 def needs (g : Env) (notes : Notes) (q : CheckedProc) (pc : Nat) (ins : Instr) : List Permit :=
   let localUses := match ins with
