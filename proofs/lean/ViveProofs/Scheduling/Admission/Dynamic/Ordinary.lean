@@ -24,10 +24,9 @@ theorem resolve {p : Checked} (free : name ≠ symbol p) :
 variable {p : Checked} {f : Frame}
 
 theorem named (mem : f.proc ∈ p.procs) : (map p).Resolves p (graph p) f.proc.code[f.pc]? := by
-  unfold Relabel.Resolves
-  split
-  · exact resolve (reserved mem (by assumption))
-  · trivial
+  apply Relabel.Resolves.of_call
+  intro _ _ _ _ _ _ hit
+  exact resolve (reserved mem hit)
 
 theorem unchanged (h : request f = false) :
     (worker p f.proc).code[f.pc]? = f.proc.code[f.pc]? := by

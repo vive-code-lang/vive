@@ -56,9 +56,9 @@ private theorem enabled (ds : Mask) (kept : ds.rejects a.frame.proc a.frame.pc =
   have here := Interleaving.hit hit
   have after_ : (ds.proc a.frame.proc).code[a.frame.pc]? = some (.step .joinStart y n) := by rw [code,kept]; exact hit
   have now := Interleaving.hit after_
-  simp only [Scheduler.active,leaf,frame,now,here,declaration,ds.site_eq _ _ kept,same]
+  simp only [Scheduler.active,leaf,Relabel.leaf,Relabel.frame,relabel,now,here,declaration,ds.site_eq _ _ kept,same]
   split
-  · simp [pair,leaf,frame,kept,Except.map,pure,Except.pure]
+  · rfl
   · simp only [bind,Except.bind,pure,Except.pure,resolve,Machine.frame]
     cases Parallel.site a.frame.proc a.frame.pc with
     | error => rfl
@@ -66,9 +66,7 @@ private theorem enabled (ds : Mask) (kept : ds.rejects a.frame.proc a.frame.pc =
       cases l : Machine.findProc p site.left.name <;> simp only [l,Except.map] <;> try rfl
       cases r : Machine.findProc p site.right.name <;> simp only [r] <;> try rfl
       simp only [Capabilities.forkCut,declaration,entrySlots_eq]
-      split
-      · rfl
-      · simp [pair,leaf,frame,kept,stack]
+      split <;> rfl
 
 private theorem disabled (ds : Mask) (mask : ds.rejects a.frame.proc a.frame.pc)
     (hit : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart y n))
@@ -78,8 +76,9 @@ private theorem disabled (ds : Mask) (mask : ds.rejects a.frame.proc a.frame.pc)
   have after_ : (ds.proc a.frame.proc).code[a.frame.pc]? = some (.step denyOp y n) := by
     simp [code,mask,hit,suppress]
   have now := Interleaving.hit after_
-  simp [Scheduler.active,frame,leaf,before,now,after_,denyOp,off,Scheduler.advanceFrame,Machine.advance,
-    runOp,readArg,IR.Cmp.eval,bind,Except.bind,pure,Except.pure,Except.map,pair]
+  simp [Scheduler.active,leaf,Relabel.leaf,Relabel.frame,relabel,before,now,after_,denyOp,off,Scheduler.advanceFrame,Machine.advance,
+    runOp,readArg,IR.Cmp.eval,bind,Except.bind,pure,Except.pure,Except.map]
+  rfl
 
 theorem fork (ds : Mask) (hit : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart y n))
     (fits : ds.matchesVote policy a choice) :
