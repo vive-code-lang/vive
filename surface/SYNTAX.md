@@ -539,6 +539,11 @@ success or `reason` on refusal. With `if try read(x, .., value: n, code: reason)
 a visible `scale` takes precedence over 2. The same defaults and labels
 work in a tested method such as `if try meter.read(x, value: n, code: reason)`.
 
+For `fn process(take msg:Packet) -> msg ! msg`, both exits give the
+owner back. Test the call with `if try process(move msg)`. In the
+callee, `return msg` and `return move msg` both keep the original
+slot live. Use `fail msg` or `fail move msg` on refusal.
+
 Pass scalar literals directly to typed inputs. For a procedure that
 takes `tag:u8`, `scale:f32` and `ready:bool` and returns a single
 value, write `if try decode(0xff, 2.5, true, result)`.

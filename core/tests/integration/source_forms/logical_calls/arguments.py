@@ -30,6 +30,25 @@ fn caller(val n:word) -> saved key result:word
         assert observe(fn, 2) == (17, 2, 19)
         self.check_framed()
 
+    def test_return_taken_owner(self):
+        fn = self.export("""resource Packet id:word
+private fn process(take msg:Packet) -> msg ! msg
+  msg.id +%= 1
+  if msg.id == 1 fail move msg
+  return move msg
+fn caller(n:word) -> sent accepted result:word
+  current:Packet := Packet(n)
+  if try process(move current)
+    accepted = 1
+  else
+    accepted = 0
+  unpack current result
+  return n, accepted, result
+""", [WORD])
+        assert observe(fn, 0) == (0, 0, 1)
+        assert observe(fn, 17) == (17, 1, 18)
+        self.check_framed()
+
     def test_widened_frame(self):
         fn = self.export("""places: word
 struct Row tag:u8

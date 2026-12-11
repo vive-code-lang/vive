@@ -628,7 +628,11 @@ destination gets the corresponding result type. A definition of
 Authorizing the foreign provider requires a grant for its declaring
 module. <a href="https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/h26x/hevc_cbs_sei/state.vive">HEVC bindings</a></p>
 <p>Refusal selects the places listed after <code>!</code>. A taken input named there
-remains at the supplied place. When a fresh output is live on both
+remains at the supplied place. For a single result in the same slot,
+<code>return move msg</code> and <code>fail move msg</code> give the owner back without a
+physical move. For example, <code>fn process(take msg:Packet) -&gt; msg ! msg</code>
+can edit <code>msg</code> and return it on either exit. The selected place must
+still be live. When a fresh output is live on both
 exits, the bound destination receives its refusal value before
 propagation. For example, <code>first, second = pair(x)?</code> publishes both
 destinations on refusal if <code>pair</code> declares <code>-&gt; low high ! low high</code>.
