@@ -65,8 +65,8 @@ private def tableImports (program : Program) (dep : Unit) : Result (List String)
   if !program.procs.any (·.tabulate.isSome) && !dep.members.any (·.signature.tabulate.isSome) then return []
   let own ← ProcedureScope.bind program.procs true
   let scope ← own.addImports (dep.members.map (·.signature))
-  let local_ := Std.HashMap.ofList (own.procs.map fun d => (d.name,d))
-  let external := Std.HashMap.ofList (dep.members.map fun m => (m.signature.name,m))
+  let local_ := Analysis.toMap own.procs fun d => (d.name,d)
+  let external := Analysis.toMap dep.members fun m => (m.signature.name,m)
   let tables := scope.procs.filter (·.tabulate.isSome)
   let reached ← Analysis.Reachable.reachableFromRoots (tables.map (·.name)) fun n => do
     if let some m := external[n]? then return m.calls
@@ -105,7 +105,7 @@ def LoadedSources.admit (loaded : LoadedSources) (r : SourceRequest) (deps : Lis
   let origins := Std.HashMap.ofList (infos.flatMap fun input =>
     input.functions.map fun name => (name, r.identity ++ "/" ++ input.origin))
   let hidden := Std.HashSet.ofList (infos.flatMap (·.privateMembers))
-  let contracts := Std.HashMap.ofList (rules.map fun c => (c.name,c))
+  let contracts := Analysis.toMap rules fun c => (c.name,c)
   let surface := Std.HashSet.ofList (infos.flatMap fun o => if o.authoredSurface then o.functions else [])
   let refine := refineMember surface contracts
   let check := fun dep source headers => admitDeclared r.identity ⟨old,r.memoRecords⟩ origins hidden refine

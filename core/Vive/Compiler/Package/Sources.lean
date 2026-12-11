@@ -30,7 +30,7 @@ structure SourceRequest where
 
 def declarations (units : List Unit) : Result Declarations.Interface := do
   let checked ← link units
-  let rows := Std.HashMap.ofList ((units.flatMap (·.members)).map fun m => (m.signature.name,m.requirements))
+  let rows := Member.requirementsByName (units.flatMap (·.members))
   return Declarations.ofChecked checked rows
 
 private structure PhysicalSources where

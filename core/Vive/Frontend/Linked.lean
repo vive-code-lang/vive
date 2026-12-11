@@ -106,7 +106,7 @@ private def callablePeers (files : List Inputs) : Result (Std.HashSet (String ×
         let target := Source.peerPath f.path peer
         requests := requests.insert target ((f.path,peer) :: requests.getD target [])
   if requests.isEmpty then return {}
-  let deps := Std.HashMap.ofList (files.map fun f => (f.path,f.dependencies))
+  let deps := Analysis.toMap files fun f => (f.path,f.dependencies)
   return requests.fold (fun peers target batch =>
     let visible := Source.importsFor deps target
     batch.foldl (fun peers request => if visible.contains request.1 then peers.insert request else peers) peers) {}
@@ -166,7 +166,7 @@ def checkFieldDefaults (modules : List Vive.Source.Module) (records : List Recor
         | d.header.problem "expected a record with defaults"
       let some record := byName.get[name.takeWhile (· != '<')]?
         | d.header.problem s!"unknown record '{name}'"
-      let fields := Std.HashMap.ofList (record.fields.map fun f => (f.name,f.ty))
+      let fields := Analysis.toMap record.fields fun f => (f.name,f.ty)
       if let some (k,n) := defaults.find? (fun (k,n) => !Header.integerDefaultFits fields[k]? n) then
         d.header.problem s!"default {n} for '{k}' requires an integer field in range"
 
