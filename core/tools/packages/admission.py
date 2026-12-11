@@ -5,176 +5,13 @@ import os
 from pathlib import Path
 import time
 
-from . import dependencies, distribution
+from . import contracts, dependencies, distribution
 from .cache import file_stamps, files_current, stamp
 from .compiler import write
-from .images import Images, SavedFrames, admission_bodies
+from .images import Images, SavedFrames
 from .manifest import SDK_ROOT, closure, encode
 
-
-def published_edits(image, compiler, path):
-    """Use the typed interface layout when a Core implementation chose its own slot names."""
-    modules = list(image.get("logical", {}).values())
-    if not any(mode == "edit" for module in modules for f in module["functions"] for _, mode, _ in f["params"]):
-        return {}
-    compiler("edit-positions", write(path, modules), path)
-    return dict(json.loads(path.read_bytes()))
-
-
-def bind_edits(member, client, positions):
-    names = set(client.get("logicalCall", {}).get("edits", ()))
-    if not names and not positions:
-        return
-    edited = {i for i, arg in enumerate(member["signature"]["args"]) if arg["name"] in names}
-    edited.update(positions)
-    declarations = [member["signature"], client]
-    if member["body"] is not None:
-        declarations.append(member["body"]["decl"])
-    for declaration in declarations:
-        for i in edited:
-            arg = declaration["args"][i]
-            arg["binding"] = {"edit": {"source": arg["name"]}}
-
-
-def contracts(image, *, published=None):
-    index = {}
-    # A mode or result-order edit can change a caller's lowering without
-    # changing the provider's checked physical frame.
-    frames = {}
-    providers = {}
-    selected_fields = {}
-    field_defaults = {}
-    vocabulary = []
-    for module in image["headers"]:
-        for d in module["declarations"]:
-            words = d["header"]["words"]
-            if defaults := d.get("fieldDefaults"):
-                name = words[words.index("record") + 1].partition("<")[0]
-                field_defaults[name] = defaults
-            proc = d.get("procedure")
-            if proc:
-                if words[0] != "private":
-                    name = proc["name"].partition("<")[0]
-                    frames[name] = proc["frame"]
-                    if method := proc["frame"].get("providerMethod"):
-                        providers.setdefault(method, set()).add("proc/" + name)
-            elif words[0] == "record" and "(" in words:
-                # The checked layout keeps only stored fields. Clients also
-                # observe the selections in the canonical source header.
-                selected_fields[words[1].partition("<")[0]] = words[2:]
-            elif words[0] not in ("import", "record", "resource", "variant"):
-                vocabulary.append([module["file"], words, [line["words"] for line in d["body"]]])
-    for m in image["members"]:
-        if "isolated" not in m["abi"] or "byteBankWrites" not in m["abi"]:
-            raise ValueError("package lacks worker isolation and bank permissions; rebuild it with the current compiler")
-        if "resourceFlow" not in m["abi"]:
-            raise ValueError("package lacks resource effects and wait information. Rebuild with the current compiler")
-        if "clobbersFP" not in m["abi"]:
-            raise ValueError("package lacks floating-point control effects. Rebuild it with the current compiler")
-        s = dict(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]))
-        if any("requiredReadOnly" not in sig for sig in (m["signature"], s)):
-            raise ValueError("package lacks logical readonly admission metadata. Rebuild it with the current compiler")
-        frame = frames.get(s["name"], {})
-        if logical := frame.get("logical"):
-            s["logicalCall"] = logical
-        if published is not None:
-            bind_edits(m, s, published.get(s["name"], ()))
-        for field in ("body", "labels", "locals", "location", "cold"):
-            s.pop(field, None)
-        s["args"] = [dict(a, location=None) for a in s["args"]]
-        obligations = [[u["goal"], u.get("selectedBody")] for u in m["requirements"]]
-        # A specialization may reach a private opaque helper whose safety
-        # differs from the aggregate facts of the public generic.
-        kind = "impl/" if s["isPrivate"] else "proc/"
-        index[kind + s["name"]] = [s, m["withoutRefusal"], m["mayFault"], m["workerSafe"],
-                                     m["abi"]["readOnly"], obligations, m["abi"]["isolated"], m["abi"]["byteBankWrites"],
-                                     m["abi"]["resourceFlow"], m["abi"]["grants"]]
-    for r in image["records"]:
-        name = r["name"]
-        if name in selected_fields:
-            r = dict(r, selectionHeader=selected_fields[name])
-        if name in field_defaults:
-            r = dict(r, fieldDefaults=field_defaults[name])
-        index["type/" + name] = r
-    for method, candidates in providers.items():
-        if public := sorted(candidates & index.keys()):
-            index["provider/" + method] = public
-    for name, template in image.get("templates") or ():
-        index["template/" + name] = template
-    index["vocabulary"] = vocabulary + image["slices"]
-    index["bindings"] = image["methods"]
-    for name, module in image.get("logical", {}).items():
-        index["module/" + name] = module
-    return index
-
-
-def public_contracts(index, providers):
-    """Project the package API without exposing private dispatch symbols."""
-    declarations = {key: value[0] for provider in providers for key, value in provider.items()
-                    if key.startswith(("proc/", "impl/"))}
-    visible = {key: value for key, value in index.items() if not key.startswith("impl/")}
-    bindings = []
-    for name, row in index["bindings"]:
-        method = declarations.get("proc/" + name)
-        if method is None:
-            continue
-        targets = [[types, target if "proc/" + target in declarations else None]
-                   for types, target in row["targets"]]
-        entry = dict(hasDefault=row["hasDefault"], targets=targets)
-        if row["families"]:
-            entry["families"] = [
-                dict(receiver=n, params=f["params"], associated=f["associated"])
-                for n, f in row["families"]
-            ]
-        receivers = []
-        for receiver, target in row.get("receivers", ()):
-            body = declarations.get("impl/" + target) or declarations["proc/" + target]
-            params = list(zip(method["params"][1:], body["params"]))
-            bounds = {k: [param for param, impl in params if impl in body[k]]
-                      for k in ("keyParams", "orderParams")}
-            receivers.append(dict(receiver=receiver, **bounds))
-        if receivers:
-            entry["methodReceiverBindings"] = receivers
-        bindings.append([name, entry])
-    return dict(visible, bindings=bindings)
-
-
-def native_facts(image):
-    return {m["signature"]["name"]: [m["abi"],m["effects"]] for m in image["members"]}
-
-
-def declaration_versions(index, old, revision):
-    """Track what expansion, native layout and source diagnostics can each observe."""
-    def declarations(api):
-        return {k for k in api if not k.startswith(("proc/", "impl/", "provider/"))}
-
-    def fields(record):
-        if record and not (record["isPrivate"] or record["isResource"] or record["cases"]):
-            return [f["name"] for f in record["fields"]]
-
-    def layout(record):
-        return dict(record, selectionHeader=None, fieldDefaults=None, fields=[dict(f, location=None) for f in record["fields"]])
-
-    prior = old.get("index", {})
-    static = old.get("static_version", 0)
-    located = old.get("structure_version", 0)
-    native = old.get("layout_version", located)
-    for key in declarations(index) | declarations(prior):
-        before, after = prior.get(key), index.get(key)
-        if before == after:
-            continue
-        if key.startswith("template/"):
-            # Expanded procedures and types carry their own revisions.
-            static = revision
-            continue
-        located = revision
-        if key.startswith("type/"):
-            if fields(before) != fields(after):
-                static = revision
-            if before and after and layout(before) == layout(after):
-                continue
-        native = revision
-    return dict(static_version=static, structure_version=located, layout_version=native)
+INDEX_SOURCES = (__file__, contracts.__file__, dependencies.__file__)
 
 
 def source_aliases(files, root=None):
@@ -235,8 +72,7 @@ def installed_wheel(store, binary, wheel):
     """Share the release identity while each observed installation stays unchanged."""
     if wheel is None:
         return None
-    files = file_stamps([binary, __file__, dependencies.__file__,
-                         *(SDK_ROOT / "runtime").glob("*.[ch]")])
+    files = file_stamps([binary, *INDEX_SOURCES, *(SDK_ROOT / "runtime").glob("*.[ch]")])
     root = str(SDK_ROOT)
     saved = store.json("sdk-files", root)
     if saved is not None:
@@ -332,9 +168,164 @@ class CheckedPackages:
         self.body_versions.update((name, [package.key, v]) for name, v in row["versions"].items())
 
 
+def attach_metadata(image, source):
+    """Carry public names and table reads through both admission and refresh."""
+    for key in ("dataReads", "templates"):
+        if value := source.get(key):
+            image[key] = value
+    if logical := source.get("logical"):
+        image.update(logical=logical, clientSignatures=source.get("clientSignatures", {}),
+                     entryRanges=source.get("entryRanges", {}), entryNames=source["entryNames"])
+
+
+class PackageReader:
+    """Read one package against the declarations its dependencies published."""
+
+    def __init__(self, project, visibility, ordinal, compiler, compiler_id):
+        self.project, self.visibility = project, visibility
+        self.images = project.images
+        self.store = self.images.store
+        self.package = project.packages[ordinal]
+        self.scope = visibility.scopes[self.package.key]
+        self.compiler, self.compiler_id = compiler, compiler_id
+
+    def path(self, stage):
+        return self.images.work / f"{self.scope.ordinal}.{stage}"
+
+    def lookup(self, key):
+        return self.visibility.lookup(self.scope, key)
+
+    def archive(self, old, index_stamp):
+        pkg = self.package
+        files = file_stamps([pkg.path])
+        if old.get("files") == files and old.get("index_stamp") == index_stamp:
+            return old
+        _, image = distribution.read(pkg.path)
+        revision = old.get("revision", 0) + 1
+        state = contracts.archive_revisions(image, revision, self.compiler, self.path("edits"))
+        state.update(files=files, index_stamp=index_stamp)
+        self.store.save("admission", pkg.key, encode(state))
+        self.images.put(pkg, image)
+        return state
+
+    def source(self, old, inputs):
+        pkg = self.package
+        manifest = str(pkg.path)
+        current, moved = False, None
+        if self.compiler_id == old.get("compiler") and inputs == old["inputs"]:
+            if manifest == old["manifest"]:
+                current = sources_current(pkg, old)
+            elif old.get("local_files") and not self.project.located:
+                moved = moved_files(Path(old["manifest"]).parent, pkg.path.parent, old["files"])
+                if moved is not None:
+                    old.update(manifest=manifest, files=moved, aliases={})
+                    current = True
+        uses, observed = old.get("uses", {}), old.get("native_uses", {})
+        same_admission = current and all(self.lookup(k) == v for k, v in uses.items())
+        if same_admission and all(self.lookup("native/" + n) == v for n, v in observed.items()):
+            if moved is not None and self.store.seed_status != "read":
+                self.store.save("admission", pkg.key, encode(old))
+            return old, {}
+
+        queries = uses.keys() | {"native/" + n for n in observed}
+        deps = self.visibility.imports(self.scope, queries)
+        if same_admission:
+            image = self.refresh(deps)
+            state = dict(old, native_uses={n: self.lookup("native/" + n) for n in observed})
+            report = {"refreshed_packages": [pkg.identity]}
+        else:
+            image, state, report = self.check(old, deps, queries)
+            state.update(compiler=self.compiler_id, manifest=manifest, inputs=inputs)
+        state.update(contracts.source_revisions(image, old, report.get("checked", ())))
+        self.store.save("admission", pkg.key, encode(state))
+        return state, report
+
+    def refresh(self, deps):
+        """Update imported native facts without asking Core to recheck the source."""
+        paths = [self.images.admission_path(self.package, full=True),
+                 *[self.images.admission_path(d) for d in deps]]
+        dest = self.path("refreshed")
+        self.compiler("refresh", write(self.path("refresh-request"), paths), dest)
+        image = json.loads(dest.read_bytes())
+        attach_metadata(image, self.images.header(self.package))
+        self.images.put(self.package, image)
+        return image
+
+    def request(self, deps, previous, dest, full):
+        # An imported table can need definitions that no caller reads.
+        # Ask after expanding the current declarations.
+        tables = set()
+
+        def supply(names):
+            tables.update(self.images.call_index(deps).reachable(names))
+            return [dict(m, body=self.store.json("body", key))
+                    for dep in deps for m, key in self.images.members(dep, names=tables) if key]
+
+        req = source_request(self.package, deps, self.project, full=full)
+        req.update(previous)
+        path = write(self.path("request"), req)
+        if deps and not full:
+            self.compiler("admit", path, dest, supply)
+        else:
+            self.compiler("admit", path, dest)
+        return json.loads(dest.read_bytes()), tables
+
+    def check(self, old, deps, queries):
+        """Expand the imported declarations until Core's observations are covered."""
+        pkg = self.package
+        frames = SavedFrames(self.store, pkg.key, old.get("compiler") == self.compiler_id)
+        previous = frames.restore(self.path("previous"))
+        dest = self.path("admitted")
+        full = False
+        while True:
+            start = time.time_ns()
+            try:
+                result, tables = self.request(deps, previous, dest, full)
+            except ValueError:
+                if full or not deps:
+                    raise
+                queries.update(dependencies.import_hints(pkg))
+                selected = self.visibility.imports(self.scope, queries)
+                if len(selected) > len(deps):
+                    deps = selected
+                else:
+                    complete = closure(pkg)
+                    # A tabulated initializer can require checked bodies.
+                    full = len(complete) == len(deps)
+                    deps = complete
+                continue
+            edges = dependencies.import_edges(result)
+            uses, observed = dependencies.observations(result, self.lookup, edges, full, tables)
+            for dep in deps:
+                key = "static/" + dep.identity
+                if version := self.lookup(key):
+                    uses[key] = version
+            # Builtins and short module names can resolve differently when
+            # another scoped provider supplies a queried spelling.
+            if missing := uses.keys() - queries:
+                queries.update(missing)
+                selected = self.visibility.imports(self.scope, queries)
+                if len(selected) > len(deps):
+                    deps = selected
+                    continue
+            files = file_stamps(result["files"])
+            if all(st[4] <= start for st in files.values()):
+                break
+
+        image = result["image"]
+        attach_metadata(image, result)
+        cached = set(result.get("cachedBodies", ()))
+        frames.save(dest, image["members"], result["memoRecords"], cached)
+        self.images.put(pkg, image, cached_bodies=cached)
+        state = dict(files=files, aliases=source_aliases(files, pkg.path.parent), local_files=result.get("localFiles", False),
+                     edges=edges, uses=uses, native_uses=observed)
+        report = dict(checked=result["checked"], reused=result["reused"], admitted_packages=[pkg.identity])
+        return image, state, report
+
+
 def admit(packages, compiler, compiler_id, store, work, stats, *, located=False, wheel=None):
     images = Images(store, work)
-    index_stamp = wheel or [stamp(__file__), stamp(dependencies.__file__)]
+    index_stamp = wheel or [stamp(path) for path in INDEX_SOURCES]
     project = CheckedPackages(packages, images, located)
     if not packages:
         return project
@@ -348,164 +339,12 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
     visibility = dependencies.Visibility(packages)
 
     def admit_one(pair):
-        idx, p = pair
-        checked, reused, admitted, refreshed = [], [], [], []
-        if p.binary:
-            old = store.json("admission", p.key, {})
-            files = file_stamps([p.path])
-            if old.get("files") != files or old.get("index_stamp") != index_stamp:
-                _, image = distribution.read(p.path)
-                index = contracts(image, published=published_edits(image, compiler, work / f"edits-{idx}.json"))
-                revision = old.get("revision", 0) + 1
-                old = dict(files=files, index_stamp=index_stamp, index=index, native=native_facts(image),
-                           opened={n: revision for n in admission_bodies(image)}, revision=revision)
-                store.save("admission", p.key, encode(old))
-                images.put(p, image)
-            return checked, reused, admitted, refreshed, old
-        old = store.json("admission", p.key, {})
-        manifest = str(p.path)
-        inputs = sources[idx]
-        same_inputs = False
-        moved = None
-        local_files = old.get("local_files", False)
-        if compiler_id == old.get("compiler") and inputs == old["inputs"]:
-            if manifest == old["manifest"]:
-                same_inputs = sources_current(p, old)
-            elif local_files and not located:
-                moved = moved_files(Path(old["manifest"]).parent, p.path.parent, old["files"])
-                if moved is not None:
-                    old.update(manifest=manifest, files=moved, aliases={})
-                    same_inputs = True
-        scope = visibility.scopes[p.key]
-
-        def lookup(key):
-            return visibility.lookup(scope, key)
-
-        uses = old.get("uses", {})
-        observed = old.get("native_uses", {})
-        same_admission = same_inputs and all(lookup(k) == v for k, v in uses.items())
-        same_native = same_admission and all(lookup("native/" + n) == v for n, v in observed.items())
-        edges = old.get("edges", ())
-        opened = old.get("opened", {})
-        if same_native:
-            updated = old
-            if moved is not None and store.seed_status != "read":
-                store.save("admission", p.key, encode(updated))
-        else:
-            queries = uses.keys() | {"native/" + n for n in observed}
-            deps = visibility.imports(scope, queries)
-            if same_admission:
-                cached_bodies = ()
-                paths = [images.admission_path(p, full=True), *[images.admission_path(d) for d in deps]]
-                dest = work / f"{idx}.refreshed"
-                compiler("refresh", write(work / f"{idx}.refresh-request", paths), dest)
-                image = json.loads(dest.read_bytes())
-                if data_reads := images.header(p).get("dataReads"):
-                    image["dataReads"] = data_reads
-                if templates := images.header(p).get("templates"):
-                    image["templates"] = templates
-                if logical := images.header(p).get("logical"):
-                    image["logical"] = logical
-                    image["clientSignatures"] = images.header(p).get("clientSignatures", {})
-                    image["entryRanges"] = images.header(p).get("entryRanges", {})
-                    image["entryNames"] = images.header(p)["entryNames"]
-                files, uses = old["files"], old["uses"]
-                observed = {n: lookup("native/" + n) for n in observed}
-                refreshed = [p.identity]
-            else:
-                frames = SavedFrames(store, p.key, old.get("compiler") == compiler_id)
-                previous = frames.restore(work / f"{idx}.previous")
-                dest = work / f"{idx}.admitted"
-
-                def check(full):
-                    # An imported table can need definitions that no caller
-                    # reads. Ask after expanding the current declarations.
-                    tables = set()
-
-                    def supply(names):
-                        tables.update(images.call_index(deps).reachable(names))
-                        return [dict(m, body=store.json("body", key))
-                                for dep in deps for m, key in images.members(dep, names=tables) if key]
-
-                    req = source_request(p, deps, project, full=full)
-                    req.update(previous)
-                    path = write(work / f"{idx}.request", req)
-                    if deps and not full:
-                        compiler("admit", path, dest, supply)
-                    else:
-                        compiler("admit", path, dest)
-                    return json.loads(dest.read_bytes()), tables
-
-                full = False
-                while True:
-                    start = time.time_ns()
-                    try:
-                        result, tables = check(full)
-                    except ValueError:
-                        if full or not deps:
-                            raise
-                        queries.update(dependencies.import_hints(p))
-                        selected = visibility.imports(scope, queries)
-                        if len(selected) > len(deps):
-                            deps = selected
-                        else:
-                            complete = closure(p)
-                            # A tabulated initializer can require checked bodies.
-                            full = len(complete) == len(deps)
-                            deps = complete
-                        continue
-                    edges = dependencies.import_edges(result)
-                    uses, observed = dependencies.observations(result, lookup, edges, full, tables)
-                    for dep in deps:
-                        key = "static/" + dep.identity
-                        if version := lookup(key):
-                            uses[key] = version
-                    # Builtins and short module names can resolve differently
-                    # when another scoped provider supplies a queried spelling.
-                    missing = uses.keys() - queries
-                    if missing:
-                        queries.update(missing)
-                        selected = visibility.imports(scope, queries)
-                        if len(selected) > len(deps):
-                            deps = selected
-                            continue
-                    files = file_stamps(result["files"])
-                    if all(st[4] <= start for st in files.values()):
-                        break
-                local_files = result.get("localFiles", False)
-                checked, reused, admitted = result["checked"], result["reused"], [p.identity]
-                image = result["image"]
-                if data_reads := result.get("dataReads"):
-                    image["dataReads"] = data_reads
-                if templates := result["templates"]:
-                    image["templates"] = templates
-                cached_bodies = set(result.get("cachedBodies", ()))
-                if result["logical"]:
-                    image["logical"] = result["logical"]
-                    image["clientSignatures"] = result["clientSignatures"]
-                    image["entryRanges"] = result["entryRanges"]
-                    image["entryNames"] = result["entryNames"]
-                frames.save(dest, image["members"], result["memoRecords"], cached_bodies)
-            revision = old.get("revision", 0) + 1
-            images.put(p, image, cached_bodies=cached_bodies)
-            index = contracts(image)
-            old_versions = old.get("versions", {})
-            changed_procs = set(checked)
-            # A changed callee can alter a caller's inferred requirements or
-            # effects even when its own occupancy proof was reused.
-            summaries = {m["signature"]["name"]: [m["abi"], m["effects"], m["requirements"]]
-                         for m in image["members"]}
-            old_summaries = old.get("summaries", {})
-            versions = {n: revision if n in changed_procs or old_summaries.get(n) != v else old_versions[n]
-                        for n, v in summaries.items()}
-            opened = {n: revision if n in changed_procs else opened.get(n, revision) for n in admission_bodies(image)}
-            updated = dict(compiler=compiler_id, manifest=manifest, inputs=inputs, files=files,
-                           aliases=source_aliases(files, p.path.parent), local_files=local_files,
-                           opened=opened, index=index,
-                           versions=versions, summaries=summaries, uses=uses, native_uses=observed,
-                           edges=edges, revision=revision, **declaration_versions(index, old, revision))
-            store.save("admission", p.key, encode(updated))
-        return checked, reused, admitted, refreshed, updated
+        idx, pkg = pair
+        reader = PackageReader(project, visibility, idx, compiler, compiler_id)
+        old = store.json("admission", pkg.key, {})
+        if pkg.binary:
+            return reader.archive(old, index_stamp), {}
+        return reader.source(old, sources[idx])
 
     # Package dependencies determine admission order. Slots within a level
     # are independent. Publish in declaration order so a shared definition
@@ -518,12 +357,10 @@ def admit(packages, compiler, compiler_id, store, work, stats, *, located=False,
     with ThreadPoolExecutor() as pool:
         for batch in levels.values():
             results = map(admit_one, batch) if len(batch) == 1 else pool.map(admit_one, batch)
-            for (idx, package), (checked, reused, admitted, refreshed, state) in zip(batch, list(results)):
+            for (idx, package), (state, report) in zip(batch, list(results)):
                 project.record(idx, package, state)
                 visibility.publish(idx, state)
-                stats["checked"].extend(checked)
-                stats["reused"].extend(reused)
-                stats["admitted_packages"].extend(admitted)
-                stats["refreshed_packages"].extend(refreshed)
+                for field, values in report.items():
+                    stats[field].extend(values)
     store.save("admission-graph", graph_key, encode(dict(inputs=inputs, receipts=project.receipts)))
     return project

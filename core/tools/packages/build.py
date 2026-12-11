@@ -16,9 +16,10 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     __package__ = "tools.packages"
 
-from .admission import admit, installed_wheel, public_contracts, source_request, wheel_identity
+from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
+from .contracts import public_contracts
 from .manifest import SDK_ROOT, exported_member, lock, manifest_path, resolve
 from .regions import Regions
 
