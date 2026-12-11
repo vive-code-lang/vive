@@ -237,8 +237,9 @@ An ordinary bounds check can disappear if the compiler proves that the unsigned 
 
 [Bit demand](../Vive/Core/Optimize/BitDemand.lean) traces the bits the
 caller uses back through SSA values. The [mask rules](../Vive/Core/Optimize/BitDemand/Masks.lean)
-choose a smaller one-, two- or four-byte load only if that window
-covers the needed bits and lies inside the original read. The
+track the first and last byte containing any of those bits. A shorter
+one-, two- or four-byte load must cover the whole interval and fit
+inside the original read. The
 [read plan](../Vive/Core/Optimize/BitDemand/Plan.lean) gives the renderer
 the original layout, physical layout, byte offset and result shift.
 
