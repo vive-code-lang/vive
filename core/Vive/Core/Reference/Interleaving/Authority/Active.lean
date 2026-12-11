@@ -18,9 +18,9 @@ private theorem fork {a : Activation} {w : World}
     (point : Point plan id w.protocols d a.frame.proc a.frame.pc a.held cursor)
     (valid : (model id).world w.protocols)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart yes no))
-    (ran : Scheduler.active p cfg policy a w = .ok (task,v)) :
+    (move : LaunchStep p policy a w no (task,v)) :
     Steady plan id base q w.protocols task v.protocols cursor := by
-  cases launch_step (hit site) ran with
+  cases move with
   | denied off =>
     exact ⟨.active stack (point.unstarted site (Bool.or_eq_false_iff.mp off).2),rfl⟩
   | started _ found ls rs assigned =>
@@ -60,32 +60,34 @@ theorem Ready.active_step {a : Activation} {w : World}
   · simp only [action,site]
     exact (absent stack point site ran).move valid
   rename_i ins
-  have raw := ran
-  simp only [Scheduler.active,hit site] at raw
-  split at raw
-  · simp only [action,site]
-    cases Hosted.bank_step raw with
+  have located {i : Instr} (here : a.frame.proc.code[a.frame.pc]! = i) :
+      a.frame.proc.code[a.frame.pc]? = some i := by
+    rw [hit site] at here
+    rw [site,here]
+  cases Interleaving.active_step ran with
+  | bank atPC step =>
+    have site := located atPC
+    simp only [action,site]
+    cases Hosted.bank_step step with
     | advance act _ _ =>
       exact Steady.move ⟨.active stack (point.next site rfl (bank_edge act)),rfl⟩ valid
-  · exact point.protocol stack valid site raw
-  · simp only [action,site]
-    cases raw
+  | protocol atPC step => exact point.protocol stack valid (located atPC) step
+  | choice atPC =>
+    have site := located atPC
+    simp only [action,site]
     exact Steady.move ⟨.active stack (point.next site rfl (.inr rfl)),rfl⟩ valid
-  · simp only [action,site]
-    exact (fork stack point valid site ran).move valid
-  · rename_i noProt _ noFork
-    have inside : serial ins := by
-      unfold serial
-      split
-      · exact (noFork _ _ rfl).elim
-      · exact (noProt _ _ _ rfl).elim
-      · rfl
-    have clear : action cfg a = none := by
-      unfold action; rw [site]; split
-      · rename_i eq
-        exact (noProt _ _ _ (Option.some.inj eq)).elim
-      · rfl
-    rw [clear]
-    exact (advance stack point valid site inside raw).move valid
+  | fork atPC step =>
+    have site := located atPC
+    simp only [action,site]
+    exact (fork stack point valid site step).move valid
+  | frame step plain =>
+    rw [hit site] at plain
+    have facts : serial ins ∧ action cfg a = none := by
+      unfold action
+      rw [site]
+      cases ins <;> try exact ⟨rfl,rfl⟩
+      case step op _ _ => cases op <;> first | contradiction | exact ⟨rfl,rfl⟩
+    rw [facts.2]
+    exact (advance stack point valid site facts.1 step).move valid
 
 end Vive.Core.Reference.Interleaving.Authority

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.ActiveStep
+import Vive.Core.Reference.Interleaving.Launch
 import ViveProofs.Concurrency.Confluence.Machine
 
 /-! Instructions admitted by the confluence proof and the fork they

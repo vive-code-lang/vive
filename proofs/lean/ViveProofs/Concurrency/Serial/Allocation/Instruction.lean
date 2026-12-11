@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.ActiveStep
+import Vive.Core.Reference.Interleaving.Launch
 import ViveProofs.Concurrency.Serial.Allocation.Entry
 
 /-! Track bank freshness through actual calls, forks and saved
