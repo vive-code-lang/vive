@@ -31,6 +31,11 @@ def add (ys : Terms) (factor : Int) : Terms → Terms
   | (.size _,k) => k < 0
   | _ => false
 
+/-- Each term reads one physical home, even when it observes the size. -/
+def untouched (writes : List Nat) : Terms → Bool
+  | [] => true
+  | (x,_) :: xs => !writes.contains x.slot && untouched writes xs
+
 end Terms
 
 structure Form where
@@ -76,7 +81,7 @@ def obvious (f : Form) :=
   f.offset ≥ 0 && (f.terms.all (fun t => 0 ≤ t.2) ||
     (f.offset ≥ 2^64-1 && (lower f.terms).any fun n => f.offset + n ≥ 0))
 
-def untouched (f : Form) (writes : List Nat) := f.terms.all fun (x,_) => !writes.contains x.slot
+def untouched (f : Form) (writes : List Nat) := Terms.untouched writes f.terms
 
 end Form
 end Vive.Core.Optimizer.Elision
