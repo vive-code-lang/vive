@@ -9,6 +9,7 @@ import Vive.Core.KeyLower
 import Vive.Core.Effects.Control
 import Vive.Compiler.Coverage.Execution
 import Vive.Compiler.Coverage.Native
+import Vive.Compiler.Coverage.NativeTrust
 import Vive.Compiler.Coverage.Service
 import Vive.Compiler.Coverage.GrantedViews
 import Vive.Compiler.Coverage.Views
