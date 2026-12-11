@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Allocation.Operands
 import Vive.Core.Check.Origin
+import Vive.Core.SSA.Allocation
 
 /-! The physical frame stores the same opcode with type-preserving
     read renaming. Local literal interning keeps those types intact. -/
@@ -33,7 +34,13 @@ theorem Origin.Frame.typed_reads {o : Origin} (f : o.Frame q b) (pc : Nat) :
   rw [CheckedProc.code,f.constructed]
   exact SSA.build_typed_reads _ _ _ _ pc
 
+theorem Origin.Frame.reads {o : Origin} (f : o.Frame q b) (pc : Nat) :
+    ∃ r : ReadMap, q.code[pc]? = b.code[pc]?.map r.instruction := by
+  obtain ⟨r,_,same⟩ := f.typed_reads pc
+  exact ⟨r,same⟩
+
 end Vive.Core.Admission
+
 namespace Vive.Core
 open Typing
 

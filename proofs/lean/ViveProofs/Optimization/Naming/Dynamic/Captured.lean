@@ -2,7 +2,7 @@
 import ViveProofs.Optimization.Naming.Dynamic.Normalize
 import ViveProofs.Optimization.Naming.Dynamic.Ordinary
 import ViveProofs.Optimization.Naming.Dynamic.Join
-import Vive.Core.SSA.Build
+import Vive.Core.SSA.Allocation
 
 /-! The final physical read maps preserve every interpreted named cell on each graph visit. -/
 namespace ViveProofs.Optimization.Naming.Dynamic

@@ -123,11 +123,6 @@ theorem Origin.Produces.frame {o : Origin} (accepted : o.Produces p concrete exc
   rw [leaf,method,← masks]
   exact flow
 
-theorem Origin.Frame.reads {o : Origin} (f : o.Frame q b) (pc : Nat) :
-    ∃ r : ReadMap, q.code[pc]? = b.code[pc]?.map r.instruction := by
-  rw [CheckedProc.code,f.graph]
-  exact SSA.build_reads _ _ _ _ pc
-
 end Vive.Core.Admission
 
 namespace Vive.Core
