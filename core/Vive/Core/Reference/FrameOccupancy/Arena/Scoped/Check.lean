@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Arena.OperandRules
 import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Pools
 
 namespace Vive.Core.Reference.Ownership.Arena.Scoped
-open FrameOccupancy.Composition (Facts Rows factsAt)
+open FrameOccupancy.Composition (Facts)
 open Linear (Kind Present role registers arguments outside)
 open Interleaving
 
@@ -76,12 +77,17 @@ def safe (p : Checked) (q : CheckedProc) (i : Nat) (row : Facts) : Instr → Boo
   | .step op .. => decide (SafeOp p q.decl row op) && (if op matches .joinStart then forked q i row else true)
   | _ => true
 
-def Accepted (p : Checked) (q : CheckedProc) (rows : Rows) :=
-  Linear.Local p.records q.decl ∧ ∀ pc : Fin q.code.size, connected p q q.code[pc] ∧
-    ((FrameOccupancy.Composition.state rows pc).size = (FrameOccupancy.Composition.state rows 0).size →
-      safe p q pc (factsAt p.records q.decl rows pc) q.code[pc])
+private abbrev operands (p : Checked) : OperandRules p where
+  connected := fun q _ => connected p q
+  safe := safe p
+  routeGap _ := "call does not route the arena and its declared ticket parents"
+  operandGap _
+    | .step (.destination (.finish ..)) .. => "another view or ticket may refer to the recovering arena"
+    | .step (.destination _) .. => "arena, view or ticket has an unproved parent or occupancy"
+    | .step (.call ..) .. | .step .joinStart .. => "a capture may leave a loan without its parent"
+    | _ => "operation may replace a scoped arena operand"
 
-instance : Decidable (Accepted p q rows) := by unfold Accepted; infer_instance
+abbrev Accepted (p : Checked) := (operands p).Accepted
 
 structure Certificate (c : Arena.Certificate src p entry) : Type where
   control : Hosted.Control p c.names
@@ -89,43 +95,10 @@ structure Certificate (c : Arena.Certificate src p entry) : Type where
     ∃ rows, Check.flowStates src q.decl q.code p.withoutErr (CallFrame.infer p) = .ok rows ∧ Accepted p q rows
   leaf : ∀ q, Hosted.Registered p c.names q → q.decl.nativeLeaf.isSome → registers q.decl = []
 
-private def refusal (p : Checked) (q : CheckedProc) (rows : Rows) : String := Id.run do
-  if !decide (Linear.Local p.records q.decl) then return "a local arena operand may survive return"
-  for pc in [:q.code.size] do
-    let ins : Instr := q.code[pc]!
-    if !connected p q ins then return s!"{pc}: call does not route the arena and its declared ticket parents"
-    let row := factsAt p.records q.decl rows pc
-    if (FrameOccupancy.Composition.state rows pc).size != (FrameOccupancy.Composition.state rows 0).size ||
-        safe p q pc row ins then continue
-    let reason : String := match (ins : Instr) with
-      | .step (.destination (.finish ..)) .. => "another view or ticket may refer to the recovering arena"
-      | .step (.destination _) .. => "arena, view or ticket has an unproved parent or occupancy"
-      | .step (.call ..) .. | .step .joinStart .. => "a capture may leave a loan without its parent"
-      | _ => "operation may replace a scoped arena operand"
-    return s!"{pc}: {reason}"
-  return "unverified arena flow"
-
-private def checkProc (src : Program) (p : Checked) (total : Std.HashSet String)
-    (plan : CallFrame.Plan) (q : CheckedProc) :
-    Result (PLift ((q.decl.nativeLeaf.isNone → ∃ rows, Check.flowStates src q.decl q.code total plan = .ok rows ∧
-      Accepted p q rows) ∧ (q.decl.nativeLeaf.isSome → registers q.decl = []))) := do
-  if local_ : q.decl.nativeLeaf.isNone then
-    match read : Check.flowStates src q.decl q.code total plan with
-    | .error why => throw why
-    | .ok rows =>
-      if valid : Accepted p q rows then
-        return ⟨⟨fun _ => ⟨_,rfl,valid⟩,by simp_all⟩⟩
-      throw s!"{q.decl.name}:{refusal p q rows}"
-  else if empty : registers q.decl = [] then return ⟨fun bad => (local_ bad).elim,fun _ => empty⟩
-  else throw s!"{q.decl.name}: provider takes an arena operand"
-
 def certify (c : Arena.Certificate src p entry) : Result (Certificate c) := do
   if valid : Hosted.Control p c.names then
-    let all ← Certification.all (checkProc src p p.withoutErr (CallFrame.infer p)) p.procs
-    have member (q) (hit : Hosted.Registered p c.names q) : q ∈ p.procs := by
-      obtain ⟨_,_,found⟩ := hit
-      exact List.mem_of_find?_eq_some (Checked.findProc?_eq _ _ ▸ found)
-    return ⟨valid,fun q h => (all.down _ (member q h)).1,fun q h => (all.down _ (member q h)).2⟩
+    let all ← (operands p).check src c.names
+    return ⟨valid,fun q h => (all.down q h).1,fun q h => (all.down q h).2⟩
   throw s!"{entry}: unsupported worker control flow or provider declaration"
 
 end Vive.Core.Reference.Ownership.Arena.Scoped

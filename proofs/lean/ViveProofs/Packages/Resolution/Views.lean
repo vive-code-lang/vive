@@ -4,6 +4,7 @@ import ViveProofs.Packages.Resolution.Types
 import ViveProofs.Typing.Allocation
 import Vive.Core.Disposal.Issued
 import Vive.Core.Requirements.Inference
+import Vive.Core.Result.Lists
 
 /-! Relate the generic worker in a deployed instance to the numbered
     procedure that the compiler checked in its admission graph. -/
@@ -103,7 +104,7 @@ theorem prepared_view (unique : (p.procs.map (·.decl.name)).Nodup)
     rw [choices]
     exact List.mem_append_left _ (List.mem_map_of_mem (findDecl?_member known).1)
   refine ⟨Requirements.on_generic orig params,instantiate d q i n,?_,.specialized ..⟩
-  obtain ⟨pair,mem,hit⟩ := Requirements.mapM_member views key
+  obtain ⟨pair,mem,hit⟩ := Result.mapM_keeps views key
   rw [choices,List.unzip_fst]
   exact List.mem_append_right _ (List.mem_map.mpr ⟨_,mem,emitted_view unique known hit⟩)
 

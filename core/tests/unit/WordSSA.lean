@@ -115,6 +115,20 @@ private def callWindow : Bool := Id.run do
   return different.resolve (p 1) == p 0 && equal[p 1]? == some x &&
     equal[result]? == some x && equal[p 2]? == some x
 
+-- Resolving a stored result changes which value is common. Merge columns
+-- with the same incoming values only when their exceptional edges agree.
+#guard Id.run do
+  let edges : List SSA.Edge := [.from 4 .success, .from 4 .refusal, .from 4 .preflight]
+  let p := SSA.Value.param 5
+  let column := fun i vs => SSA.Parameter.pack (p i) edges 3 (edges.zip vs)
+  let x := SSA.Value.input 0
+  let y := SSA.Value.input 1
+  let result := SSA.Value.result 4 0 false
+  let seed := ({} : SSA.Substitution).insert result x
+  let rows := #[column 0 [x,result,y], column 1 [x,x,y], column 2 [x,y,x]]
+  let aliases := SSA.Substitution.simplify seed rows
+  return aliases.resolve (p 1) == p 0 && aliases.resolve (p 2) == p 2
+
 -- Each call rejoins at the next instruction. The intervening calls
 -- leave the other slots alone even if this call took its refusal edge.
 private def rejoinedCalls : Bool := Id.run do

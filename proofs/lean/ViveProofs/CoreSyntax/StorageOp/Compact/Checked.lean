@@ -14,10 +14,17 @@ private theorem input_iff : Buffer.Target s src i ∧ (s.slot i).ty = .buf elem 
     SystemOp.Typed s src (.buf elem) i :=
   ⟨fun ⟨⟨_,t⟩,eq⟩ => ⟨t.1,eq⟩,fun h => ⟨⟨_,h⟩,h.2⟩⟩
 
-theorem checked_iff (h : Active bufferOps k) :
-    resolveOp p s (k::args) = .ok op ↔ Meaning s (k::args) op := by
-  inline_cases Meaning via Meaning.match_1 with h on k
-  all_goals try exact length_iff (p := p)
+private theorem selected_iff (no : ¬Deferred k) :
+    Check.resolveCompactOp rs s (k::args) = .ok op ↔ Meaning s (k::args) op := by
+  conv => lhs; lhs; expose_reader
+  delta Meaning Meaning.match_1
+  dsimp only
+  have refused := Deferred.storage_refused (rs:=rs) (s:=s) (args:=args) (op:=op) no
+  generalize Check.resolveStorageOp rs s (k::args) = fallback at refused ⊢
+  repeat' (apply Cases.tag <;> intro c <;> try subst k)
+  all_goals repeat' (apply Cases.args <;> try (intro hd rest))
+  all_goals try exact refused
+  all_goals try exact length_iff (rs := rs)
   all_goals try simp only [show ("compact.next" == "compact.keep") = false by decide,
     show ("compact.next_back" == "compact.keep") = false by decide,
     show ("compact.next" == "compact.next_back") = false by decide,
@@ -25,6 +32,12 @@ theorem checked_iff (h : Active bufferOps k) :
   all_goals simp only [bind_iff,typed_iff,word_iff,ref_iff,elem_iff,Buffer.elem_iff,Buffer.slot_iff,
     Open,Visit,Args.one,Args.two,pure,Except.pure,Except.ok.injEq,exists_and_right,exists_and_left,exists_eq_left]
   all_goals simp only [←exists_and_left,←and_assoc,input_iff,SystemOp.Typed,SystemOp.Place]
+
+theorem checked_iff (h : Active bufferOps k) :
+    resolveOp p s (k::args) = .ok op ↔ Meaning s (k::args) op := by
+  rw [h.ordinary]
+  simp only [Check.resolveOrdinaryOp,List.headD_cons,h.group (by simp [sections,moreOps]),bufferOps]
+  exact selected_iff h.excluded
 
 theorem tagged (h : Meaning s ws op) : Tagged bufferOps ws := by
   prove_tagged Meaning via Meaning.match_1 with h on ws

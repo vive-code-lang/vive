@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Resolve.Keys
 import Vive.Core.Check.BufferOps
 import Vive.Core.FieldProjection
 import Vive.Core.SourceScope
@@ -26,7 +27,7 @@ def viewStride? (rs : List Record) : Ty → Option (Result Nat)
   | .bytes | .mutbytes => some (.ok 1)
   | _ => none
 
-def resolveReferenceOp (next : OpReader) (p : Program) (d : OperandScope) (words : List String) : Result Op := do
+def resolveReferenceOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   let i := d.index
   let w := d.word
   let dst := fun n => d.typed n .word
@@ -75,6 +76,6 @@ def resolveReferenceOp (next : OpReader) (p : Program) (d : OperandScope) (words
     return .cellTake (← d.typed a (.cell (d.slot item).ty)) item
   | ["cell.borrow", a, b] => cellBorrow a b (.lit 0)
   | ["cell.borrow", a, b, x] => cellBorrow a b (← w x)
-  | _ => next p d words
+  | _ => resolveKeyOp p d words
 
 end Vive.Core.Check

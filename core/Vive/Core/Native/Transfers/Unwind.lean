@@ -2,7 +2,7 @@
 import Vive.Core.Native.Instructions.Calls
 import Vive.Core.Typing.Rules
 import Vive.Core.Reference.CallCustody
-import Vive.Core.Requirements.Closure
+import Vive.Core.Result.Lists
 
 namespace Vive.Core.Native
 namespace Transfers
@@ -67,7 +67,7 @@ theorem faultLabel {e : Emitter} (table : e.cleanups code = .ok plans) (built : 
       simp only [CheckedProc.unwindAt,hit,Option.getD_some]
       exact Except.ok.inj fetch
     · contradiction
-  obtain ⟨exit_,member,emit⟩ := Requirements.mapM_member built
+  obtain ⟨exit_,member,emit⟩ := Result.mapM_keeps built
     ((List.mem_zipIdx_iff_getElem? (x := (route,plans.idxOf route))).mpr (numbered called))
   obtain ⟨drops,rendered,marker⟩ := Result.bind_ok emit
   refine ⟨"F" ++ toString (plans.idxOf route),drops,?_,shape ▸ rendered,?_⟩

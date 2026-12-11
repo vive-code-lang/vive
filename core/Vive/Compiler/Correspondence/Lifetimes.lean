@@ -8,12 +8,6 @@ namespace Vive.Compiler.Correspondence.Frame
 
 open Core Reference Order
 
-structure Lifetime where
-  source : Arg
-  saved : Arg
-  start : Nat
-  stop : Nat
-
 namespace Lifetime
 variable {initial : Slots}
 
@@ -91,19 +85,9 @@ theorem copied (h : Performs g dec policy s op sample ok t)
 
 abbrev during (r : Lifetime) (i : Nat) := r.start < i ∧ i ≤ r.stop
 
-/-- Reading a projected value directly or issuing a reference to it. -/
-inductive Access where
-  | field
-  | loan
-  deriving DecidableEq, Repr
-
 def Access.supply (a : Access) (v : Value) := match a with
   | .field => v
   | .loan => .reference v
-
-inductive Mode where
-  | value
-  | selected (kind : Access) (path : Core.PlacePath)
 
 def Mode.load (mode : Mode) (s : Slots) (src : Arg) : Result Value :=
   match mode,src with

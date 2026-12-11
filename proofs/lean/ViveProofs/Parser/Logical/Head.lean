@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Initial
+import ViveProofs.Parser.Logical.Bracket
 
 /-! Primary forms in a logical frame. A conditional value lowers to
     the `if word` call with three arguments. A quoted token retains
@@ -22,6 +23,7 @@ def Head (child : ExprRule) (body : BlockRule) (word : String) (s : Cursor) (e :
       e = .unary (token s) (.literal (token (advance s)) 0) ∧ t = advance (advance s)
   | "if" => Choose child s e t
   | "match" => False
+  | "[" => Bracket child s e t
   | "!" | "-" | "~" | "await" | "spawn" | "true" | "false" | "(" => Initial child body word s e t
   | _ => if (token s).text.startsWith "\"" then e = .name (token s) ∧ t = advance s
     else if (token s).isDecimal then e = .name (token s) ∧ t = advance s
@@ -48,6 +50,7 @@ theorem head_lifts (f : Substitution child other body body' lo hi) (word) :
     exact .known (Span.advance.trans .advance) ⟨zero,eq,rfl⟩
   · exact choose_lifts f.full h
   · contradiction
+  · exact bracket_lifts f.full h
   all_goals try solve | exact f.initial _ h
   by_cases quoted : (token s).text.startsWith "\"" = true
   · simp only [quoted,↓reduceIte] at h ⊢
@@ -75,6 +78,7 @@ theorem head_iff : Reads (primary (token s) true word) s e t ↔ Head ReadExpr (
   unfold Head
   split
   · exact Applications.contextual_iff
+  all_goals try exact bracket_iff
   all_goals try solve
     | rw [primary]
       simp [Choose,Initial,reads_bind,reads_discard,ReadExpr,and_assoc,exists_and_left,eq_comm] <;>

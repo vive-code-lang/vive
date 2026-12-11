@@ -3,6 +3,7 @@ import Vive.Core.Instantiation.Selection
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Requirements.Uses
 import Vive.Core.TypeBindings
+import Vive.Core.IR.TypeTraversal
 
 /-! Project the duties of a public generic after substituting the types supplied
     by its forwarding calls. Concrete admission still selects the actual body. -/
@@ -17,12 +18,10 @@ structure RequirementView where
   records : List Record
   origin : Option String
 
-private partial def RequirementView.visibleType (v : RequirementView) : Ty → Bool
-  | .named name args =>
-    !(v.records.find? (·.name == name)).any (fun r => r.isPrivate && v.origin != some r.origin) &&
-      args.all v.visibleType
-  | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t | .slots t | .compact t | .ref t | .slice t => v.visibleType t
-  | _ => true
+private def RequirementView.visibleType (v : RequirementView) (t : Ty) : Bool :=
+  !t.anyTerm fun
+    | .named n _ => (v.records.find? (·.name == n)).any (fun r => r.isPrivate && v.origin != some r.origin)
+    | _ => false
 
 private def RequirementView.visible (v : RequirementView) (app : ProcInstance) : Bool :=
   v.procedures[app.name]?.any (fun p => !p.isPrivate || v.origin == some p.origin) &&

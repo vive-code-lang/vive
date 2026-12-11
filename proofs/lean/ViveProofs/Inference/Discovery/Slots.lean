@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Elaboration.PrivateInputs
 import ViveProofs.Inference.Discovery.Views
 
 /-! A resource type discovered by an ordinary call can be installed
@@ -111,16 +112,12 @@ theorem resource_slots (q : Problem) (ds : Array Decl) (i : Var) :
   rw [slots_fold, members _ (fun d => DeclaresView q d i) _ _ (fun s d => collect_iff q s d i)]
   simp [ViewInput]
 
-def Copyable (env : TypeEnv) (t : Ty) :=
-  Ownership.coreType? env t = none ∧ env.hasResident t = false ∧
-    (env.isRecord t = true ∨ env.isOutcome t = true ∨ env.isScalar t = true)
-
 def Permits (q : Problem) (ds : Array Decl) (i : Var) (t : Ty) :=
   Copyable q.env t ∨ (ViewInput q ds i ∧ Retained q.env t)
 
 theorem eligible_iff (q : Problem) (ds : Array Decl) (i : Var) (t : Ty) :
     eligible q.env (resourceSlots q ds) i t = true ↔ Permits q ds i t := by
-  simp only [eligible, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true', Option.isNone_iff_eq_none,
-    ← Std.HashSet.mem_iff_contains, resource_slots, inferred_resource, Permits, Copyable, and_assoc, or_assoc]
+  simp only [eligible, Bool.or_eq_true, Bool.and_eq_true, inferred_value,
+    ← Std.HashSet.mem_iff_contains, resource_slots, inferred_resource, Permits]
 
 end ViveProofs.Inference.Discovery

@@ -1,3 +1,4 @@
+import Vive.Certification.Traversal
 import Vive.Core.StoredWordPlan
 import Vive.Core.LowWordPlan
 
@@ -44,6 +45,11 @@ def permitted (mask : Mask) (bounds : StoredWord.Plan p) (pc : Nat) : Arg × Nee
 def valid (mask : Mask) (bounds : StoredWord.Plan p) (pc : Nat) : Instr → Bool
   | .step op .. => (reads op).any fun uses => uses.all (permitted mask bounds pc)
   | _ => true
+
+/-- Check the same width choices at every instruction, whether proposed
+    by the optimizer or recovered from a rendered worker. -/
+abbrev ValidMask (mask : Mask) (bounds : StoredWord.Plan p) : Prop :=
+  Certification.Every p.code fun pc ins => valid mask bounds pc ins
 
 private structure Graph where
   wide : Mask
@@ -104,12 +110,12 @@ def localMask (p : CheckedProc) (wide : Mask) : Mask :=
 structure Certificate (p : CheckedProc) (bounds : StoredWord.Plan p) where
   mask : Mask
   privateLocals : ∃ wide, mask = localMask p wide
-  checked : (List.range p.code.size).all (fun pc => valid mask bounds pc p.code[pc]!) = true
+  checked : ValidMask mask bounds
 
 def analyze (p : CheckedProc) (bounds : StoredWord.Plan p) : Option (Certificate p bounds) := do
   let wide ← proposal p bounds
   let mask := localMask p wide
-  if proof : (List.range p.code.size).all (fun pc => valid mask bounds pc p.code[pc]!) = true then
+  if proof : ValidMask mask bounds then
     some ⟨mask,⟨wide,rfl⟩,proof⟩
   else none
 

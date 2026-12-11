@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Language.Check
+import Vive.Language.Program
 
 /-! Compose independent families of rules with a product, or park a
 whole capability on one side of a cut. The runtime uses the same splits and joins. -/

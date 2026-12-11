@@ -2,6 +2,7 @@
 import Vive.Core.SSA.Build
 import Vive.Core.AdmissionInstances
 import Vive.Core.Disposal.Specialization
+import Vive.Core.Result.Lists
 
 namespace Vive.Core.AdmissionInstances
 
@@ -107,7 +108,7 @@ theorem prepared_instance {p safe : Checked} {sources origins : List Proc}
       Except.ok.injEq,Prod.mk.injEq] at result
     obtain ⟨same,_,_⟩ := result
     subst safe
-    obtain ⟨pair,member,checked⟩ := Requirements.mapM_member built requested
+    obtain ⟨pair,member,checked⟩ := Result.mapM_keeps built requested
     have eq : pair = (instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol,original) := by
       simpa [view,bodyIndex,Analysis.NameIndex.first,source,pure,Except.pure] using checked.symm
     subst pair

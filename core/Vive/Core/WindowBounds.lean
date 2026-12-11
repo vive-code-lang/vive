@@ -1,4 +1,5 @@
 import Vive.Core.WindowTransfer
+import Vive.Core.Range.Search
 import Vive.Analysis.Flow.Graph
 import Vive.Analysis.Flow.Solver
 
@@ -81,19 +82,19 @@ private def guardCount (size : Nat) : Instr → Bool
   | _ => false
 
 private def candidate (proc : CheckedProc) (supportedCode : proc.code.all supported = true) (half size : Nat) : Option (Plan proc) := do
-  let code := proc.code.toList
+  let code := proc.code
   code.findSome? fun ins => do
     let (probe,base) ← addBase half ins
     let span ← code.findSome? fun stmt => do
       let .step (.load _ s (.reg i)) .. := stmt | none
       guard (i == probe && (proc.decl.slots[s]?).any (·.ty == .span))
       return s
-    let (_,header) ← code.zipIdx.find? fun (ins,_) => guardCount size ins
+    let header ← code.findIdx? (guardCount size)
     let p : Config := ⟨span,base,size,probe,header,proc.decl.slots.length⟩
     match hit : solve p (p.graph proc) with
     | some table =>
       let plan : Plan proc := ⟨p,supportedCode,rfl,table,hit⟩
-      guard (code.zipIdx.any fun (stmt,pc) => match stmt with
+      guard (Range.Search.anySite code fun pc stmt => match stmt with
         | .step (.load _ s idx) .. => plan.admits pc s idx | _ => false)
       return plan
     | none => none
@@ -102,8 +103,8 @@ private def candidate (proc : CheckedProc) (supportedCode : proc.code.all suppor
     before building any proof tables. Register names and lexical adjacency
     play no role in the proof. -/
 def select (proc : CheckedProc) : Option (Plan proc) := do
-  guard (proc.code.size ≤ 96 && proc.decl.slots.length ≤ 32)
-  proc.code.toList.findSome? fun stmt => do
+  guard (Range.Search.eligible proc)
+  proc.code.findSome? fun stmt => do
     let .step (.bin .shr half (.reg size) (.lit 1)) .. := stmt | none
     if supportedCode : proc.code.all supported = true then candidate proc supportedCode half size else none
 

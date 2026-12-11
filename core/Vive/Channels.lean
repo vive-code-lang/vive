@@ -170,9 +170,7 @@ theorem checked_pool (p : Language.Program Ty Op Cut) (cap origin : Nat)
   refine ⟨m,g,ran,world.1,world.2,fun e he => retired_unresolved world.1 he, ?_⟩
   intro b x done
   have fit : Fits root (.owned {}) x g := by simpa [exits,pick] using ret b x done
-  have tx : g.ends.tx = false := fit.2.link .tx rfl
-  have rx : g.ends.rx = false := fit.2.link .rx rfl
-  have endsClosed : g.ends = {} := by cases h : g.ends; simp_all
+  have endsClosed : g.ends = {} := fit.2.ends
   refine ⟨endsClosed, ?_⟩
   intro q mem
   obtain ⟨valid,align⟩ := world.1.current q mem

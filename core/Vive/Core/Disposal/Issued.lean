@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Disposal.SourceAdmission
+import Vive.Core.Result.Lists
 
 namespace Vive.Core.Disposal
 open AdmissionInstances
@@ -218,7 +219,7 @@ theorem prepared_alias_lookup {p safe : Checked} {sources origins : List Proc}
       Except.ok.injEq,Prod.mk.injEq] at prepared
     obtain ⟨same,_,_⟩ := prepared
     subst safe
-    obtain ⟨pair,member,ok⟩ := Requirements.mapM_member built requested
+    obtain ⟨pair,member,ok⟩ := Result.mapM_keeps built requested
     have equals : (instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol,original) = pair := by
       simpa [view,bodyIndex,Analysis.NameIndex.first,source,pure,Except.pure] using ok
     subst pair

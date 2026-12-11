@@ -3,7 +3,6 @@ import Vive.Source.TypeGroups
 import Vive.Source.Word
 import Vive.Source.Comments.Spans
 import Vive.Surface.Frame.Logical
-import Vive.Surface.Frame.Operations
 import Vive.Surface.Elaboration.Solver
 import Vive.Core.IR.Word
 
@@ -121,8 +120,11 @@ private def headers (path : String) (spans : Comments.Spans) (groups : Frame.Inp
   let mut names := {}
   let mut ambiguous := {}
   let mut scope : Frame.HeaderScope := {defaults := {groups}}
+  let mut section_ := Rows.Section.declarations
   for (text,line) in spans do
-    unless top text do continue
+    let (next,header) := section_.advance text.toSubstring
+    section_ := next
+    unless header do continue
     let words := Source.tokens text
     if words.isEmpty then continue
     let raw := if ["private","policy"].contains words.head! then words.drop 1 else words
@@ -174,10 +176,8 @@ private def primitive (path : String) (tokens : Array Token) (start : Nat)
     failAt path token.toSite "S_UNSUPPORTED" "inferred private helpers cannot call authored procedures"
   unless (Core.IR.Bin.common? head).isSome do
     failAt path token.toSite "S_UNSUPPORTED" "unsupported callee in an inferred private helper"
-  let empty : Signature := {entry := [],ok := ⟨true,[]⟩,err := ⟨true,[]⟩}
-  let ((_,words),_) ← Pass.finish Frame.operationHead
-    {cursor := {path,tokens,pos := start},signature := empty,file := some path}
-  unless words.length == 4 && words.head? == some head do
+  let (args,_) ← Pass.finish Frame.parseArguments {path,tokens,pos := start+1}
+  unless args.length == 3 do
     failAt path token.toSite "S_UNSUPPORTED" "expected a direct scalar word primitive"
 
 private def callFree (path text : String) (line : Nat) (names : Std.HashSet String) : Except String Unit := do
@@ -257,21 +257,31 @@ private def directCall (path : String) (tokens : Array Token) : Except String (T
 private def constraints (path : String) (spans : Comments.Spans) (hs : Array Header) (names : Std.HashSet String)
     (byName : Std.HashMap String Nat) (byLine : Std.HashMap Nat Nat)
     (active : Std.HashSet Nat) : Except String (Array Equality) := do
-  let mut codes := false
+  let mut family : Option Catalog := none
   let mut helper : Option Nat := none
   let mut caller := false
   let mut known : Std.HashMap String Ty := {}
   let mut out := #[]
   for (text,line) in spans do
+    let row := text.toSubstring
+    if let some form := family then
+      let layout := form.schema?.isSome
+      if !codeBoundary layout row then continue
+      family := none
+      -- Consume an explicit end. A dedent starts the next declaration.
+      if !layout then continue
+    if let some form := catalogAt? row then
+      if !form.isInline then family := some form
+      helper := none
+      continue
     let words := Source.tokens text
     if words.isEmpty then continue
     let raw := if ["private","policy","pub"].contains words.head! then words.drop 1 else words
-    let fileGroup := !codes && fileGroupDirective text.toSubstring
-    codes := codeRegion codes text.toSubstring
+    let fileGroup := fileGroupDirective row
     if top text && (fileGroup || ["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·)) then
       let ts ← lexFrame path text line
       failAt path ts[0]!.toSite "S_UNSUPPORTED" "private type inference requires local call metadata without imports or foreign declarations"
-    if top text && Bodies.functionHead text.toSubstring then
+    if top text && Bodies.functionHead row then
       helper := byLine[line]?
       caller := false
       known := {}

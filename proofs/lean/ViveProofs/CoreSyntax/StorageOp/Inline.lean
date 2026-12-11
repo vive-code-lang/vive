@@ -18,9 +18,12 @@ macro "select_cases " spec:ident " via " cases:ident " with " hyp:ident " on " k
      delta $cases
      dsimp only
      repeat' first
-       | rw [dif_neg (Cases.avoids $hyp (by decide))]
        | (apply Cases.tag <;> intro c <;> try subst $k)
+       | rw [dif_neg (Cases.avoids $hyp (by decide))]
      all_goals repeat' (apply Cases.args <;> try (intro hd rest))))
+
+theorem malformed_iff : Vive.Core.Check.malformedInstruction ws = .ok op ↔ False :=
+  iff_false_intro (by intro h; cases h)
 
 macro "inline_cases " spec:ident " via " cases:ident " with " hyp:ident " on " k:ident : tactic =>
   `(tactic|
@@ -28,7 +31,8 @@ macro "inline_cases " spec:ident " via " cases:ident " with " hyp:ident " on " k
      simp only [Vive.Core.Check.resolveOrdinaryOp, List.headD_cons, Active.group $hyp (by simp [sections, moreOps]),
        wordOps, dataOps, byteOps, arrayOps, referenceOps, bufferOps]
      select_cases $spec via $cases with $hyp on $k
-     all_goals try rw [Active.refused $hyp]))
+     all_goals try simp only [Deferred.key_refused (Active.excluded $hyp),
+       Deferred.word_refused (Active.excluded $hyp), malformed_iff]))
 
 macro "opcode_cases " spec:ident " via " cases:ident " on " k:ident : tactic =>
   `(tactic|

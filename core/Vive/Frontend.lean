@@ -3,7 +3,7 @@ import Vive.Frontend.Body
 import Vive.Frontend.Bindings
 import Vive.Frontend.Inputs
 import Vive.Frontend.Layouts
-import Vive.Source.Module
+import Vive.Source.Module.Reader
 import Vive.Frontend.Nominal
 import Vive.Frontend.Provider
 import Vive.Core.Aliases

@@ -17,7 +17,7 @@ OPS = ('eq', 'lt', 'le', 'min_number', 'max_number')
 def static_scope(work):
     native = CORE/'.lake/build/bin/nativeC'
     src = work/'scope.vive'
-    for expr in ('x + 1.0', 'read()?', '1.0 % 2.0', '1 + 2.0'):
+    for expr in ('x + 1.0', 'read()?', '1.0 % 2.0', '0x1 + 2.0'):
         src.write_text(f'fn read() -> v:f64 = 0.0\nfn use(x:f64) -> v:f64 = static({expr})\n')
         p = subprocess.run([native, 'export', src, 'use', 'vive_use'], capture_output=True)
         assert p.returncode and b'static expects decimal literals' in p.stderr, p.stderr
@@ -25,7 +25,7 @@ def static_scope(work):
         src.write_text(f'fn use() -> v:f32 = {expr}\n')
         p = subprocess.run([native, 'export', src, 'use', 'vive_use'], capture_output=True)
         assert p.returncode != 0 and b'expected' in p.stderr, p.stderr
-    for name in ('static', 'f32'):
+    for name in ('static', 'f32', 'sqrt', 'fma'):
         src.write_text(f'fn {name}(x:word) -> n:word = x + 1\nfn shadow() -> n:word = {name}(2)?\n')
         assert json.loads(subprocess.check_output([native, 'reference', src, 'shadow']))['result'] == 3
 
@@ -45,6 +45,7 @@ def literals(work):
         (32, "1.000000059604644775390625", 0x3f800000),
         (32, "1.00000005960464477539062500001", 0x3f800001),
         (32, "7.01e-46", 1),
+        (32, "18014399583223809", 0x5a800001),
         (64, "9.6", 0x4023333333333333),
         (64, "5E-324", 1),
         (64, "-0.0", 1 << 63),
@@ -61,6 +62,15 @@ fn convert raw:word -> wide direct twice literal:word
   z := f32(x)
   k := f32(18014399583223809)
   return x.bits, y.bits, z.bits, k.bits
+
+private fn replace(edit x:f32) -> value:f32
+  x = 4
+  return 7
+
+fn composed(a b c:f32) -> fused separate root:word
+  sum := a * b + c
+  let x:f32 = 3
+  return fma(a, b, c).bits, sum.bits, sqrt(fma(x, replace(edit x)?, x)).bits
 
 private fn identity<T>(item:T) -> value:T
   return item
@@ -799,6 +809,11 @@ fn compact_asymmetric bits -> code
         assert [v.value for v in values] == [
             0x5a800001, 0x40200000, 0x40000000, 0xc031000000000000, 1 << 63, 0x7f800000, 3
         ]
+        lib.vive_composed.argtypes = [C.c_uint32] * 3 + [C.POINTER(C.c_uint64)] * 3
+        lib.vive_composed.restype = C.c_bool
+        assert lib.vive_composed(0x3f800400, 0x3f7ff800, 0xbf800000, *(C.byref(x) for x in values[:3]))
+        # Reading 3 before the edit and 4 afterward gives sqrt(3 * 7 + 4).
+        assert [v.value for v in values[:3]] == [0xb2800000, 0, 0x40a00000]
         values = values[:4]
         lib.vive_convert.argtypes = [C.c_uint64] + [C.POINTER(C.c_uint64)] * len(values)
         lib.vive_convert.restype = C.c_bool

@@ -2,7 +2,7 @@ import utf8_search.vive
 
 # Hay is the unconsumed view. A fresh empty separator matches its edge;
 # later empty separators advance by one scalar. State 2 is fused.
-private record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str width:word key:word reverse:word kind:word remaining:word state:word pending:word
+private record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str width key reverse kind remaining state pending:word
 
 places: word
 

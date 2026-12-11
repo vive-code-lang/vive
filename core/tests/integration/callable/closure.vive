@@ -2,7 +2,7 @@ module closure;
 
 pub fn sum(seed:word, n:word) -> result:word {
     let count:word = seed;
-    let add = fn(x:word) -> value:word {
+    add := fn(x:word) -> value:word {
         count = count +% x;
         return count;
     };

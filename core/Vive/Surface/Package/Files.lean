@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Interface
-import Vive.Surface.Frame.Module
-import Vive.Surface.Pipeline
+import Vive.Surface.Frame.Callable
+import Vive.Surface.Frame.Pending
+import Vive.Surface.Pipeline.Model
+import Vive.Surface.Lowering.Emit
 
 namespace Vive.Surface.Package
 
@@ -42,7 +44,7 @@ structure SourceIndex where
   types : TypeEnv
   layouts : Std.HashMap String ProcedureLayout := {}
   providers : Provider.Plans := {}
-  ownership : Array Ownership.Plan := #[]
+  ownership : Ownership.Plans := {}
   deriving Inhabited
 
 def Inputs.localSources (inputs : Inputs) := inputs.units.filter (·.parsed.isSome)

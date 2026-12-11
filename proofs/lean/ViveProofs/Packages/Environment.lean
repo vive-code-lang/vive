@@ -3,7 +3,7 @@ import ViveProofs.Packages.Dependencies
 import Vive.Compiler.Package.ABI
 import Vive.Core.Check.Declared
 import Vive.Core.Instantiation.ReachProof
-import Vive.Core.Requirements.Closure
+import Vive.Core.Result.Lists
 
 /-! A native worker's calling convention includes its local requirements
     and those inherited along call paths. A driver that supplies default
@@ -119,7 +119,7 @@ theorem lent_controls (checked : CallEnvironment.checkCallbacks p instances = .o
     contradiction
   simp only [pure_bind] at checked
   obtain ⟨all,read,done⟩ := Result.bind_ok checked
-  obtain ⟨_,listed,same⟩ := Requirements.mapM_member read driver
+  obtain ⟨_,listed,same⟩ := Result.mapM_keeps read driver
   cases Except.ok.inj (same.symm.trans edge)
   obtain ⟨visits,ran,rest⟩ := Result.bind_ok done
   obtain ⟨order,found,_,names⟩ := Vive.Analysis.Reachable.foldFromRoots_order ran

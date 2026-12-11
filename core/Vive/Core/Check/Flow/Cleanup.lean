@@ -47,7 +47,7 @@ theorem success (align : Aligned c.decl g) (width : s.size = c.decl.slots.length
   rintro ⟨slot,i⟩ mem row act hit
   simp only [align slot i (List.mem_zipIdx_iff_getElem?.mp mem)] at hit
   by_cases clean : cleanSlot g i
-  · simp only [clean,if_true] at hit ⊢
+  · simp only [clean,if_true,requireAvailable] at hit ⊢
     split at hit
     · contradiction
     exact ⟨(Except.ok.inj hit).symm,fun _ => Bool.eq_false_iff.mpr (by assumption)⟩

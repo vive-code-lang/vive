@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Flow
-import Vive.Compiler.Correspondence.Framed.RangeTransport
 import Vive.Compiler.Correspondence.Iteration.Reader
 
 namespace Vive.Compiler.Correspondence.Framed

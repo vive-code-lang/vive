@@ -35,8 +35,9 @@ class Diagnostic(Exception):
 class Frontend:
     """One ordered JSON-lines stream per process. Each request supplies its own inputs."""
 
-    def __init__(self):
+    def __init__(self, *, env=None):
         self.process = None
+        self.env = env
         self.pid = os.getpid()
         self.lock = Lock()
 
@@ -59,7 +60,7 @@ class Frontend:
         data = json.dumps(dict(operation=operation, **fields), ensure_ascii=False, default=os.fspath)
         with self.lock:
             if self.process is None:
-                self.process = subprocess.Popen([str(BINARY), 'serve'], stdin=subprocess.PIPE,
+                self.process = subprocess.Popen([str(BINARY), 'serve'], env=self.env, stdin=subprocess.PIPE,
                                                 stdout=subprocess.PIPE, text=True, encoding='utf-8')
             try:
                 self.process.stdin.write(data + '\n')
