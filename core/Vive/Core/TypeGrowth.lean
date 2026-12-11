@@ -1,5 +1,5 @@
 import Vive.ControlFlow
-import Vive.Core.IR.Declarations
+import Vive.Core.TypeGrowth.Variables
 
 /-! Check whether a type variable can return to itself beneath another
     constructor. Procedure calls and record fields share this criterion. -/
@@ -10,15 +10,6 @@ structure Edge where
   src : Vertex
   dst : Vertex
   grows : Bool
-
-def variables (t : Ty) (wrapped := false) : List (String × Bool) :=
-  match t with
-  | .var n => [(n, wrapped)]
-  | .view _ e | .array _ e | .arrayPrefix _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => variables e true
-  | .named _ args => args.flatMap (fun a => variables a true)
-  | _ => []
-
-def isGround (t : Ty) : Bool := (variables t).isEmpty
 
 /-- An argument contributes a growing edge only when it wraps a caller variable. -/
 def add (edges : List Edge) (caller callee : String) (params : List String) (args : List Ty) : List Edge := Id.run do
