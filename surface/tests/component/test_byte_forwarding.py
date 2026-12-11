@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 from surface.tests.native import Diagnostic, Provider, export, load
 from surface.tools.core_interface import ProviderSource
-from surface.tests.component.test_helper_windows import interface
+from surface.tests.fixtures.byte_views import readonly_interface as interface
 from surface.tools import context,edit
 ROOT=Path(__file__).resolve().parents[3];HERE=ROOT/'surface/tests/libraries/borrowed-bytes/forwarding'
 

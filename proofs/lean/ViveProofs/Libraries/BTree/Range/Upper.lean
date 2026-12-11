@@ -61,8 +61,8 @@ theorem worker {v : Arena} {a : Bound v} {x : Interval} (g : Layout p q v.projec
     refine At.write (g.body.site 0) (i+2) 1 (by cases a <;> rfl) ?_
     refine At.call g.target (g.body.site 1)
       (fun b => (b.set (i+1) (out.map Tape.value)).set (i+3) (stored v 1 x.hi out)) ran
-      (by cases a <;> rfl) (by cases a <;> apply Nat.le_refl)
-      (restore_pair (by cases a <;> simp [i,index,slots]) (by cases a <;> simp [i,index,slots]) (by cases a <;> rfl)) ?_
+      (by cases a <;> rfl)
+      (restore_pair (by cases a <;> rfl) (by cases a <;> simp [i,index,slots]) (by cases a <;> simp [i,index,slots])) ?_
     cases out with
     | none =>
       refine drop (g.body.site 4) t (by cases a <;> rfl) ?_
@@ -71,8 +71,8 @@ theorem worker {v : Arena} {a : Bound v} {x : Interval} (g : Layout p q v.projec
       let s := Paths.mk t w
       obtain ⟨_,assembled⟩ := Join.worker (m:=mem) (pol:=pol) g.merge first_.next.bound second.next.bound s
       refine At.call g.join_ (g.body.site 2) (fun b => ((b.set 1 none).set (i+1) none).set i (some (image v x s)))
-        assembled (by cases a <;> rfl) (by exact Nat.le_refl 6)
-        (Resident.restore_three (by simp) (by simp [i]) (by simp [i]) (by cases a <;> rfl)) ?_
+        assembled (by cases a <;> rfl)
+        (Resident.restore_three (by cases a <;> rfl) (by simp) (by simp [i]) (by simp [i])) ?_
       exact At.finish (g.body.site 3) (args a x none (some s)) (by cases a <;> rfl) ⟨some s,rfl,rfl,done_ first_ second⟩
   obtain ⟨cost,_,_,_,run_,out,rfl,rfl,spec⟩ := proof
   exact ⟨cost,out,_,run_,spec⟩

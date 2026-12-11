@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ValueInputs.Origin
 import ViveProofs.Typing.Producer.Protocol.Callback.Headers
-import Vive.Core.SourceScope.Visibility
-import Vive.Core.Check.Declared.HomeSlices
+import Vive.Core.Check.Inputs
+import Vive.Core.ExclusiveSlices.Generation
+import Vive.Core.Check.ProviderOrigin
 
 /-! Provider headers through source expansion, parallel wrappers and lowered slice workers. -/
 namespace ViveProofs.Typing.Producer.Protocol
@@ -41,42 +43,24 @@ private theorem modified (ok : claim.Holds d) (leaf : d.nativeLeaf = none) (targ
   contradiction
 
 private theorem staged (done : StagedResults.expand d = .ok r) (ok : claim.Holds d) : claim.Holds r := by
-  by_cases ext : d.nativeLeaf.isSome || d.isMethod
-  · simp only [StagedResults.expand,pure_bind,ext,↓reduceIte] at done
-    repeat' first | split at done | contradiction
-    all_goals cases done; exact ok
-  have local_ : d.nativeLeaf = none ∧ d.isMethod = false := by simpa using ext
-  simp only [StagedResults.expand,pure_bind] at done
-  repeat' first | split at done | contradiction | obtain ⟨_,_,done⟩ := bind_ok done
-  all_goals cases done; try exact ok
-  refine worker ok local_.1 ?_ ?_ ?_ ?_ <;> first | rfl | exact local_.2
+  cases StagedResults.origin done with
+  | unchanged => exact ok
+  | staged leaf method _ => exact worker ok leaf rfl rfl rfl method
 
 private theorem copied (done : ValueInputs.copyInputs d names = .ok r) (ok : claim.Holds d) (leaf : d.nativeLeaf = none) :
     claim.Holds r := by
-  obtain ⟨⟨copies,_⟩,loop,done⟩ := bind_ok done
-  cases done
+  obtain ⟨sources,_,live,rfl⟩ := ValueInputs.copy_origin done
   refine modified ok leaf ?_ ?_ ?_ ?_ ?_ <;> try rfl
   intro args locals
   refine ⟨args,List.forall_mem_append.mpr ⟨locals,?_⟩⟩
-  apply forIn_inv loop (fun st => Clear st.1.toList) (by simp [Clear])
-  intro n _ old _ prev run
-  split at run <;> try contradiction
-  rename_i arg found
-  split at run <;> try contradiction
-  cases run
-  simp only [Array.push_toList]
-  exact List.forall_mem_append.mpr ⟨prev,List.forall_mem_singleton.mpr (args arg (List.mem_of_find?_eq_some found))⟩
+  exact List.forall_mem_map.mpr fun s mem => args s (live s mem).member
 
 private theorem value (done : ValueInputs.expand d = .ok r) (ok : claim.Holds d) : claim.Holds r := by
-  obtain ⟨s,first,done⟩ := bind_ok done
-  have prior := staged first ok
-  simp only [pure_bind] at done
-  split at done
-  · cases done; exact prior
-  split at done <;> try contradiction
-  rename_i absent
-  split at done <;> try contradiction
-  exact copied done prior (by simpa using absent)
+  obtain ⟨_,stage,more⟩ := ValueInputs.expansion done
+  have first := staged stage ok
+  rcases more with ⟨_,rfl⟩|⟨leaf,run⟩
+  · exact first
+  · exact copied run first leaf
 
 private theorem reused (done : ValueInputs.recheck d = .ok r) (ok : claim.Holds d) : claim.Holds r := by
   unfold ValueInputs.recheck at done
@@ -108,23 +92,8 @@ theorem installed (input : claim.Inputs ds) (h : ProcedureScope.bind ds stable =
   exact input d member
 
 private theorem edit (done : editWorker n sourceName name d kind = .ok (v,r)) (plain : claim.Holds d) : claim.Holds v := by
-  simp only [editWorker,pure_bind] at done
-  split at done <;> try contradiction
-  split at done <;> try contradiction
-  split at done <;> try contradiction
-  rename_i local_ _
-  have h : d.nativeLeaf = none ∧ d.isMethod = false := by
-    simp at local_
-    exact local_.1
-  cases kind <;> cases done <;> refine worker plain h.1 ?_ ?_ ?_ ?_ <;> first | rfl | exact h.2
-
-private theorem pair (used : Bool) (l r : Proc) (a : claim.Holds l) (b : claim.Holds r) :
-    claim.Inputs (if used then [l,r] else []) := by
-  cases used <;> simp [Claim.Inputs,a,b]
-
-private theorem pass {c : Prop} [Decidable c] {next : Result α}
-    (done : (if c then Except.error reason else next) = .ok v) : next = .ok v := by
-  split at done <;> first | contradiction | exact done
+  obtain ⟨_,_,_,leaf,rfl⟩ := edit_installed done
+  exact worker plain leaf rfl rfl rfl rfl
 
 @[simp] private theorem clear_nil : Clear [] := by simp [Clear]
 @[simp] private theorem clear_tail : Clear (s::ss) ↔ s.derivedForget = none ∧ Clear ss := List.forall_mem_cons
@@ -135,78 +104,33 @@ private theorem pass {c : Prop} [Decidable c] {next : Result α}
   | nil => simp
   | cons a xs ih => simp [ih]
 
+private theorem child (plain : claim.Holds d) (leaf : d.nativeLeaf = none) (f : ChildFrame) (n rows) :
+    claim.Holds (f.worker d n rows) := by
+  refine modified plain leaf rfl rfl rfl rfl ?_
+  intro args locals
+  simp [ChildFrame.worker,ChildFrame.head,liveSlot,args.drop,locals]
+
+private theorem bounds (inputs : BoundInputs w v) (plain : claim.Holds w) (leaf : w.nativeLeaf = none) :
+    claim.Holds v := by
+  cases inputs with
+  | same => exact plain
+  | copied run => exact copied run plain leaf
+
 private theorem group_plain (run : lowerProc records scope ids edits n pairs bound d = .ok group)
     (plain : claim.Holds d) : claim.Inputs group.members := by
-  simp only [lowerProc,pure_bind] at run
-  obtain ⟨_,_,run⟩ := bind_ok (pass run)
-  split at run
-  · obtain ⟨_,_,run⟩ := bind_ok run
-    cases run
-    exact List.forall_mem_singleton.mpr plain
-  split at run <;> try contradiction
-  rename_i absent
-  have leaf : d.nativeLeaf = none := by simpa using absent
-  split at run <;> try contradiction
-  obtain ⟨_,_,run⟩ := bind_ok run
-  obtain ⟨_,_,run⟩ := bind_ok run
-  split at run <;> try contradiction
-  obtain ⟨_,_,run⟩ := bind_ok run
-  obtain ⟨w,hdr,run⟩ := bind_ok run
-  have first : claim.Holds w := by
-    split at hdr
-    · refine copied (of_mapError hdr) ?_ leaf
-      refine modified plain leaf ?_ ?_ ?_ ?_ ?_ <;> try rfl
-      intro args locals
-      simp [args.drop,locals] <;> repeat' first | rfl | constructor | intro
-    · cases hdr
-      refine modified plain leaf ?_ ?_ ?_ ?_ ?_ <;> try rfl
-      intro args locals
-      simp [args.drop,locals] <;> repeat' first | rfl | constructor | intro
-  obtain ⟨_,_,run⟩ := bind_ok run
-  split at run
-  · cases run
-    exact List.forall_mem_singleton.mpr first
-  split at run <;> cases run
-  all_goals
-    simp only [Claim.Inputs,Group.members,List.forall_mem_cons]
-    refine ⟨first,?_,?_⟩
-    · refine worker plain leaf ?_ ?_ ?_ ?_ <;> rfl
-    first | refine ⟨by refine worker plain leaf ?_ ?_ ?_ ?_ <;> rfl,?_⟩ | skip
-    refine pair _ _ _ ?_ ?_ <;> refine worker plain leaf ?_ ?_ ?_ ?_ <;> rfl
+  cases group_origin run with
+  | ordinary _ _ => exact List.forall_mem_singleton.mpr plain
+  | child f layout _ inputs =>
+    have leaf := layout.leaf
+    have kept := bounds inputs (child plain leaf f n _) leaf
+    simp only [Claim.Inputs,Group.members,List.forall_mem_cons,List.forall_mem_map]
+    exact ⟨kept,fun _ _ => worker plain leaf rfl rfl rfl rfl⟩
 
 theorem slices (done : lower p [] [] "" = .ok (q,ws,a,rs)) (input : claim.Inputs p.procs) : claim.Inputs q.procs := by
-  simp only [lower,pure_bind] at done
-  split at done
-  · obtain ⟨base,bind_,done⟩ := bind_ok done
-    obtain ⟨scope,empty,done⟩ := bind_ok done
-    have := Except.ok.inj (show Except.ok base = .ok scope from empty)
-    subst scope
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨⟨_,edits⟩,added,done⟩ := bind_ok done
-    obtain ⟨_,_,done⟩ := bind_ok done
-    obtain ⟨groups,run,done⟩ := bind_ok done
-    have workers : claim.Inputs (groups.flatMap Group.members) := by
-      intro d inside
-      obtain ⟨g,mem,hit⟩ := List.mem_flatMap.mp inside
-      obtain ⟨_,source,made⟩ := mapM_produced run mem
-      exact group_plain made (input _ source) d hit
-    have editors : claim.Inputs (edits.map Prod.fst) := by
-      intro d inside
-      obtain ⟨⟨v,r⟩,mem,rfl⟩ := List.mem_map.mp inside
-      obtain ⟨_,_,_,_,_,selected,made⟩ := editTargets_produced added _ mem
-      obtain ⟨_,selected⟩ := ProcedureScope.resolveCall_origin selected
-      exact edit made (installed input bind_ _ ((ProcedureScope.bind_lexical bind_).resolves selected))
-    cases done
-    simp only [show "".isEmpty = true from rfl,↓reduceIte,Claim.Inputs,List.forall_mem_append,List.forall_mem_cons]
-    refine ⟨optionalHead _ _ _ (ordinary rfl rfl rfl rfl) ?_,workers⟩
-    simp only [List.forall_mem_cons,List.forall_mem_append]
-    refine ⟨(ordinary rfl rfl rfl rfl),?_,editors⟩
-    split
-    · simp only [List.mem_singleton,forall_eq]
-      exact (ordinary rfl rfl rfl rfl)
-    · simp
-  · cases done
-    exact input
+  refine generation done input ?_ (fun bind_ inside run => edit run (installed input bind_ _ inside))
+    (fun mem run => group_plain run (input _ mem))
+  intro d made
+  exact ordinary made.leaf made.method made.callback (by rw [made.mode]; rfl)
 
 end Claim
 

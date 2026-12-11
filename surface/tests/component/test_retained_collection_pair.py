@@ -4,8 +4,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.native import Diagnostic, load
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/collections/retained-pair'
@@ -19,18 +19,7 @@ def edited(base, edits):
     return base
 
 
-class RetainedCollectionPair(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
-    def admit_core(self, checked, directory, label):
-        for mode in ('inline', 'shared'):
-            core, mapping = export(checked, 'run', calls=mode)
-            self.assertTrue(mapping)
-            target = directory / (label + '-' + mode + '.vive')
-            target.write_text(core)
-            self.core_admits(target)
-
+class RetainedCollectionPair(CoreTestCase):
     def test_statement_and_direct_calls_preserve_selected_API_and_Core(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
@@ -41,8 +30,8 @@ class RetainedCollectionPair(unittest.TestCase):
             self.assertEqual(api['functions']['run']['parameters'],
                 [['n', 'Count'], ['m', 'Count'], ['spare', 'Count'], ['guard', 'Bool']])
             self.assertEqual(candidate.api('run'), api)
-            self.admit_core(control, directory, 'control')
-            self.admit_core(candidate, directory, 'candidate')
+            self.check_exports(control, directory, 'control')
+            self.check_exports(candidate, directory, 'candidate')
 
     def test_actual_alias_modes_nominals_and_exact_formal_mapping(self):
         fences = json.loads((PACKET / 'FENCES.json').read_text())
@@ -64,7 +53,7 @@ class RetainedCollectionPair(unittest.TestCase):
             for row in fences['positive_controls']:
                 path = directory / (row['id'] + '.vive')
                 checked = load(path, provider, source=edited(base, row['edits']))
-                self.admit_core(checked, directory, row['id'])
+                self.check_exports(checked, directory, row['id'])
 
 
 if __name__ == '__main__':

@@ -19,8 +19,8 @@ include a ready in
 private theorem sample (s : Bank) :
     PC g pol 9 m ((prepared w xs s).set 7 none) (result w xs m) := by
   obtain ⟨_,_,_,_,ran,decision,rfl,rfl,rfl,tag⟩ := Candidate.run g a ready
-  refine At.call g.candidate (g.body.site 9) (·.set 7 (decision.map Value.word)) ran rfl (by exact Nat.le_refl 6)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.candidate (g.body.site 9) (·.set 7 (decision.map Value.word)) ran rfl
+    (restore_set rfl) ?_
   cases decision with
   | none => exact refused g rfl ready .same tag
   | some flag =>
@@ -38,7 +38,7 @@ private theorem direction (s : Bank) : PC g pol 2 m (start w xs s) (result w xs 
   refine openSlice (g.body.site 2) ready rfl rfl rfl ?_
   obtain ⟨_,_,_,_,ran,way,rfl,rfl,rfl,trend⟩ := Direction.run g a ready
   refine At.call g.direction (g.body.site 3) (·.set 5 (way.bind (word ∘ IndexedSort.Direction.code)))
-    ran rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+    ran rfl (restore_set rfl) ?_
   cases way with
   | none =>
     refine dropSlice (g.body.site 23) w xs rfl ?_
@@ -69,8 +69,8 @@ theorem byOrder :
       Result w xs ys 0 w.n ok := by
   have h : Produces p pol (Machine.frame q (w.childArgs xs)) m (result w xs m) := by
     refine Produces.start g.body (n := 13) (s := w.child xs Bank.empty) ?_ rfl
-    refine At.write (g.body.site 0) 12 1 rfl ?_
-    refine At.write (g.body.site 1) 8 w.n.toUInt64 rfl ?_
+    refine At.set (g.body.site 0) 1 rfl ?_
+    refine At.set (g.body.site 1) w.n.toUInt64 rfl ?_
     exact At.rebase (direction g a ready) rfl
   obtain ⟨fuel,ok,_,_,ran,ys,rfl,rfl,done⟩ := h
   exact ⟨fuel,ok,ys,ran,done⟩

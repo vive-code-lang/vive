@@ -93,7 +93,7 @@ private theorem branch {b : Bool} {x y : Result Unit} (h : (if b then x else y) 
       (b ∧ x = .ok u) ∨ y = .ok u := by split at h <;> simp_all
 
 /-- Disposal is checked in the declaring catalog. Only the layout transfers to other catalogs. -/
-theorem admitted (ok : Check.methodSlot p rs member ty mode = .ok u) :
+theorem admitted (ok : Check.methodSlot find rs ty mode = .ok u) :
     (StoreHandle ty mode ∧ (ty.referent.dropParams rs).isSome) ∨
       ByteRange ty ∨ Foreign.sharedInterface rs ty ∨
       OwnerCarrier ty mode (fun t => Foreign.privateCarrier? rs (ty,mode) = some t ∧
@@ -140,7 +140,7 @@ private theorem scoped_param (ok : Foreign.checkProfile d rs = .ok ())
   simp only [Foreign.checkProfile,borrows,ordinary,table,Bool.not_true,Bool.and_false,
     Bool.false_eq_true,↓reduceIte,pure_bind] at ok
   split at ok <;> try contradiction
-  exact Check.forM_ok ok arg
+  exact Result.forM_ok ok arg
 
 /-- A private reader input stays live on both exits and transfers no ownership. -/
 theorem reader_input (ok : Foreign.checkProfile d rs = .ok ())
@@ -184,19 +184,19 @@ theorem taken_owner (ok : Foreign.checkProfile d rs = .ok ())
   have vacant : d.liveOnExit outcome s = false := by cases outcome <;> assumption
   exact ⟨live,vacant,by simp [Typing.capture,vacant]⟩
 
-private theorem unscoped (checked : Check.methodSlot p rs member ty mode = .ok ())
-    (plain : ty.isBorrowed = false) : ty.scopedRoots? p.records = none := by
+private theorem unscoped (checked : Check.methodSlot (findDecl? source Record.name) rs ty mode = .ok ())
+    (plain : ty.isBorrowed = false) : ty.scopedRoots? source = none := by
   obtain ⟨direct,obj,bytes,rows⟩ : ty.referent = ty ∧ referent ty = ty ∧ ty.isByteView = false ∧ (ty == .slice .bytes) = false := by
     cases ty <;> first | contradiction | exact ⟨rfl,rfl,rfl,rfl⟩
   apply Typing.Formed.unscoped (ps:=[])
-  apply (Check.validTy_iff p).mp
+  apply (Check.validType_iff ..).mp
   simp only [Check.methodSlot,direct,bytes,rows,Bool.and_false,Bool.false_eq_true,↓reduceIte,pure_bind] at checked
   rcases branch checked with ⟨_,checked⟩|checked
   · obtain ⟨_,ok,_⟩ := bind_ok checked
     exact ok
   repeat' replace checked := (branch checked).resolve_left (by rintro ⟨_,bad⟩; cases bad)
   obtain ⟨_,ok,_⟩ := bind_ok checked
-  change Check.validTy p [] false (referent ty) = .ok () at ok
+  change Check.validType (findDecl? source Record.name) [] false (referent ty) = .ok () at ok
   rwa [obj] at ok
 
 /-- A direct owner result has no receiver loan. Its checked place is
@@ -204,8 +204,8 @@ private theorem unscoped (checked : Check.methodSlot p rs member ty mode = .ok (
 theorem given_owner (ok : Foreign.checkProfile d rs = .ok ())
     (table : d.nativeLeaf = some (.indirect member)) (borrows : d.foreignMode.borrowsBytes)
     (arg : s ∈ d.args.drop 1) (given : Foreign.givesOwner rs (s.ty,s.methodMode))
-    (checked : Check.methodSlot p rs member s.ty s.methodMode = .ok ())
-    (formal : Typing.InputLaw p.records d s) (outcome : Bool) :
+    (checked : Check.methodSlot (findDecl? source Record.name) rs s.ty s.methodMode = .ok ())
+    (formal : Typing.InputLaw source d s) (outcome : Bool) :
     s.origins = none ∧ s.live = false ∧ d.liveOnExit outcome s = outcome ∧
       Typing.capture g d args i s outcome = some (if outcome then .live else .vacant) := by
   obtain ⟨output,plain⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp given).1
@@ -226,11 +226,10 @@ theorem given_owner (ok : Foreign.checkProfile d rs = .ok ())
 
 theorem declared (decl : Check.checkDeclarations p locals mode = .ok rs) : Interfaces rs := by
   have layouts := Inline.declarations decl
-  obtain ⟨ordered,_,rest⟩ := bind_ok decl
-  obtain ⟨_,validated,rest⟩ := bind_ok rest
-  have eq_ : ordered = rs := by
-    repeat' first | split at rest | obtain ⟨_,_,rest⟩ := bind_ok rest
-    all_goals cases rest; rfl
+  have order := (Check.records_checked decl).order
+  obtain ⟨⟨ordered,_,checked⟩,_,rest⟩ := bind_ok decl
+  obtain ⟨_,validated,_⟩ := bind_ok rest
+  have eq_ : ordered = rs := Except.ok.inj (checked.order.symm.trans order)
   rw [←eq_] at layouts ⊢
   apply each (p:=Methods ordered) validated
   intro r _ _ step
@@ -246,23 +245,12 @@ theorem declared (decl : Check.checkDeclarations p locals mode = .ok rs) : Inter
   obtain ⟨_,_,step⟩ := bind_ok step
   cases e : r.allocator <;> simp only [e] at step
   all_goals first
-    | obtain ⟨_,_,step⟩ := bind_ok step
+    | obtain ⟨_,read,step⟩ := bind_ok step
     | split at step <;> try contradiction
-      obtain ⟨_,_,step⟩ := bind_ok step
+      obtain ⟨_,read,step⟩ := bind_ok step
   all_goals
-    obtain ⟨_,read,_⟩ := bind_ok step
-    apply each (p:=Member ordered) read
-    rintro ⟨name,slots⟩ _ _ step
-    dsimp only at step
-    split at step <;> try contradiction
-    obtain ⟨_,read,step⟩ := bind_ok step
-    cases step
-    refine ⟨⟨_,rfl⟩,?_⟩
-    apply each (p:=fun x : Ty × MethodMode => Boundary ordered x.1 x.2) read
-    rintro ⟨ty,slotMode⟩ _ _ step
-    obtain ⟨_,checked,step⟩ := bind_ok step
-    cases step
-    refine ⟨⟨_,rfl⟩,?_⟩
+    rintro method hm slot hs
+    have checked := Check.method_checked read hm hs
     rcases admitted checked with store | bytes | shared | ⟨e,how,_,owner,_⟩ | object
     · exact .inl store.1
     · exact .inr (.inl bytes)

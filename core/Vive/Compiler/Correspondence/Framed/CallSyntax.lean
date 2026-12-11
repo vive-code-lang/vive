@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Compiler.Correspondence.Framed.Names
-import Vive.Compiler.Correspondence.Lifetimes
+import Vive.Compiler.Correspondence.Script
+import Vive.Surface.Frame.ResidentRows
 
 /-! Logical calls supply the live formals in order. The two literal
     lists either agree directly or are joined by place forwarding. -/
@@ -163,7 +164,7 @@ structure Arguments where
   scope : PlaceScope
   observations : Observes scope expanded inputs
   onRefusal : Option (List Surface.Frame.Close)
-  residentIndices : List String := []
+  residents : Array Surface.Frame.ResidentRow := #[]
   dispatch? : Option String := none
 
 /-- A logical invocation samples each value in source order. A complete

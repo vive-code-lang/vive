@@ -10,7 +10,9 @@ From the repository root, use the [Core toolchain](../../README.md#try-it) and a
 make test-stdlib-collections PYTHON=python3
 ```
 
-The driver builds the native exporter and compares vector, deque, map and set operations with independent Python expectations. For a change to an owning collection, follow it with a client that checks the lifetime of the affected element. For example, truncation should release the removed suffix in order and leave the backing available for refill. From `core/`, after `lake build vive nativeC`, run the [truncation probe](../vector-truncate/README.md) with Rust 1.88.0 and a C compiler with address and undefined-behavior sanitizers.
+The driver builds the native exporter and compares vector, deque, map and set operations with independent Python expectations. To run only the [map and set traces](../../std/tests/collections/tables.py), use `./dev check stdlib --match collections/tables.py`. You can also select [vectors and deques](../../std/tests/collections/sequences.py), [capacity constructors](../../std/tests/collections/capacity.py) or [bit and storage operations](../../std/tests/collections/primitives.py) by path.
+
+For a change to an owning collection, follow it with a client that checks the lifetime of the affected element. For example, truncation should release the removed suffix in order and leave the backing available for refill. From `core/`, after `lake build vive nativeC`, run the [truncation probe](../vector-truncate/README.md) with Rust 1.88.0 and a C compiler with address and undefined-behavior sanitizers.
 
 ```sh
 export CC="$(command -v gcc)"
@@ -18,9 +20,15 @@ export RUSTC="$(rustup which --toolchain 1.88.0 rustc)"
 python3 bench/vector-truncate/check.py --sanitize
 ```
 
-The summary reports stock Rust histories, native allocation and drop histories, Reference runs, and rejected clients. A mismatch in a rejected client concerns what the compiler admits. A mismatch in the allocation trace concerns what the generated program did after admission. Keep the failing case and the first differing event when reporting either.
+The summary reports stock Rust histories, native allocation and drop histories, Reference runs, and rejected clients. For each truncation history, the [shared runner](../../tests/integration/reference_cases.py) checks the native allocation attempts and releases against the probe’s oracle. It sends the same inputs and refusal index to Reference and checks the status and digest. Lake builds the reader on demand. The reader loads the program once and starts each call with fresh memory.
+
+A mismatch in a rejected client concerns what the compiler admits. A mismatch in the allocation trace concerns what the generated program did after admission. Keep the failing case and the first differing event when reporting either.
 
 Some probes take two directories. The **issuer** is the `core/` checkout supplying the built compiler, Lean libraries and runtime. The **output** is a new directory the probe will create. For a same-revision comparison, run from `core/` with `"$PWD"` as the issuer. Use `lake env` for probes that invoke Lean so their imports include the project dependencies. Keep `CC` set to the absolute compiler path to select its sanitizer runtime. Each local guide shows the argument order.
+
+The [deque reserve](../deque-exact/README.md), [resize](../sequence-resize/README.md), [vector extension](../vector-extend-within/README.md), [mutable map](../map-mut/README.md) and [sparse move](../sparse-run/README.md) probes run `lake exe referenceCases` in the issuer. You can run them directly with Python. For each source they save a `reference.tsv` containing the scalar inputs, expected result and expected bytes in order. The [reader](../../tests/integration/ReferenceCases.lean) starts each call with a fresh view filled with `0xff` and checks owner release. The [Python client](../host_oracle.py) compares the result and all the bytes, including those the procedure left untouched.
+
+Some probes also compare allocation counts. For example, the [UTF-8 range checker](../utf8-view/check.py) expects one allocation attempt for a valid nonempty input, including when the allocator refuses it. The [scalar extension checker](../scalar-extend/check.py) expects zero owners. In a Python [test call](../../tests/integration/reference_cases.py), set `attempts` or `owners` to the exact count you expect. Every call checks that the program released its owners and held elements.
 
 ## Measure a change
 

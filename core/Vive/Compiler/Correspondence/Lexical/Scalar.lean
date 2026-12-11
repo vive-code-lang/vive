@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Lanes.Syntax
 import Vive.Surface.Lanes
+import Vive.Surface.IntegerOp
 import Vive.Compiler.Correspondence.Lexical.Joining
 import Vive.Compiler.Correspondence.Lexical.Propagation
 import Vive.Compiler.Correspondence.Lexical.Pattern
@@ -206,6 +208,37 @@ private def actuals (name : String) (args : Array (Option Scalar × Option Loan)
 def scalarDomain (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (s : Surface.Site) : Result Domain := do
   Domain.read types (← typeOf fn s)
 
+private def checkedRead (types : Surface.TypeEnv) (fn : Surface.CheckedFunction)
+    (site : Surface.Site) (raw : Scalar) : Result Scalar := do
+  let some ty := (fn.exprs[site.key]?).bind Surface.ExprInfo.conversion? | return raw
+  return .cast false (← Domain.read types ty) raw
+
+/-- Keep the low data bits and restore the sign of a signed integer. -/
+def Scalar.lowBits (rep : Core.IntRep) (x : Scalar) : Scalar :=
+  if rep.width == .u64 then x
+  else if rep.signed then .wordOp (.ashr rep.width) x (.lit 0)
+  else .wordOp .band x (.lit rep.upper.toNat.toUInt64)
+
+def Scalar.maskedCount (rep : Core.IntRep) (k : Scalar) : Scalar :=
+  if rep.width == .u64 then k
+  else .wordOp .band k (.lit (rep.bits-1).toUInt64)
+
+/-- Signed and narrow data use their own width. The unsigned word already
+    has wrapping operators in the ordinary word interpretation. -/
+def Scalar.fixedWrap? (rep : Core.IntRep) (op : Surface.IntegerOp)
+    (lhs rhs : Scalar) : Option Scalar := do
+  if !op.wraps || (!rep.signed && rep.width == .u64) then none
+  let reduce := Scalar.lowBits rep
+  match op with
+  | .wrapAdd => return reduce (.wordOp .add lhs rhs)
+  | .wrapSub => return reduce (.wordOp .sub lhs rhs)
+  | .wrapMul => return reduce (.wordOp .mul lhs rhs)
+  | .wrapShiftL => return reduce (.wordOp .shl lhs (Scalar.maskedCount rep rhs))
+  | .wrapShiftR =>
+    if rep.signed then return .wordOp (.ashr rep.width) lhs rhs
+    return .wordOp .shr (reduce lhs) (Scalar.maskedCount rep rhs)
+  | _ => none
+
 def Pattern.choose (p : Pattern) (yes no : Scalar) : Scalar :=
   let x := Scalar.var .subject
   let tag := Scalar.project ⟨0,.atom .word⟩ x
@@ -227,8 +260,10 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     let value ← read types fn arg
     if op.text == "!" then return .choose value (.lit 0) (.lit 1)
     if op.text == "~" then
-      let d ← scalarDomain types fn op.toSite
-      return .restrict d (.binary "^" value (.lit (-1)) d.signed)
+      let ty ← typeOf fn op.toSite
+      let d ← Domain.read types ty
+      let mask := Surface.wordMask (types.integerRep? ty)
+      return .restrict d (.binary "^" value (.lit mask) d.signed)
     if op.text == "-" then
       let d ← scalarDomain types fn op.toSite
       if d.signed then
@@ -239,13 +274,19 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     throw s!"unsupported unary operator '{op.text}'"
   | .binary op a b =>
     let lhs ← read types fn a
-    let rhs ← read types fn b
+    let mut rhs ← read types fn b
     if op.text == "&&" then return .choose lhs rhs (.lit 0)
     if op.text == "||" then return .choose lhs (.lit 1) rhs
     if let some r := relation op.text then
       let d ← scalarDomain types fn a.site
       return .compare r lhs rhs d.signed
-    let d ← scalarDomain types fn op.toSite
+    let ty ← typeOf fn op.toSite
+    let d ← Domain.read types ty
+    if let some rep := types.integerRep? ty then
+      if let some operator := Surface.IntegerOp.parse? op.text then
+        if let some value := Scalar.fixedWrap? rep operator lhs rhs then return .restrict d value
+        if (operator matches .shiftL | .shiftR) && rep.bits < 64 then
+          rhs := .restrict (.atom ⟨0,(rep.bits-1).toUInt64,false⟩) rhs
     return .restrict d (.binary op.text lhs rhs d.signed)
   | .propagate _ arg =>
     let t ← typeOf fn arg.site
@@ -255,16 +296,18 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
   | .window base _ first stop =>
     let some name := viewName? fn base | throw "expected a window on an incoming view"
     return .window name (← read types fn first) (← read types fn stop)
-  | .index root _ pos =>
+  | .index root site pos =>
     let index ← read types fn pos
-    if let some n := viewName? fn root then return .invoke (.access n .element) [index]
+    if let some n := viewName? fn root then
+      return ← checkedRead types fn site (.invoke (.access n .element) [index])
     if let .field base l := root then
       if let some n := viewName? fn base then
-        return .invoke (.access n (.packed (← Core.ByteLayout.parse l.text))) [index]
+        return ← checkedRead types fn site (.invoke (.access n (.packed (← Core.ByteLayout.parse l.text))) [index])
     throw "expected a view projection"
   | .field root name =>
     if name.text = "len" then
-      if let some n := viewName? fn root then return .invoke (.access n .length) []
+      if let some n := viewName? fn root then
+        return ← checkedRead types fn name.toSite (.invoke (.access n .length) [])
     let p ← Projection.field types (← typeOf fn root.site) name.text
     return .project p (← read types fn root)
   | .matchValue t scrutinee arms =>
@@ -284,10 +327,10 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
         | .lit bits => Core.IR.LaneWidth.ofBits? bits.toNat
         | _ => none
       return .wordOp (.lanes intrinsic lanes.width) lanes.left lanes.right
-    | some (.convert ty) =>
+    | some .convert =>
       if arity : args.size = 1 then
         let d ← scalarDomain types fn args[0].site
-        return .cast d.signed (← Domain.read types ty) (← read types fn args[0])
+        return .cast d.signed (← scalarDomain types fn op.toSite) (← read types fn args[0])
       throw "conversion requires one operand"
     | some (.procedure n) =>
       let operands ← args.mapM fun arg => do

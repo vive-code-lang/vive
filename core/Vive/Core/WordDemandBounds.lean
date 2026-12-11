@@ -1,8 +1,7 @@
 import Vive.Core.WordDemand
 import Vive.Core.StoredWordBounds
 import Vive.Core.LowWordBounds
-import Vive.Core.FieldSlice
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.CopyBytes.Access
 
 namespace Vive.Core.WordDemand
 open Reference
@@ -33,11 +32,8 @@ theorem reads_of_valid (h : valid mask bounds pc (.step op yes no)) :
   | some uses => exact ⟨uses,rfl,List.all_eq_true.mp (by simpa [chosen] using h)⟩
 
 theorem Certificate.reads_at (c : Certificate p bounds) (atPC : p.code[pc]? = some (.step op yes no)) :
-    ∃ uses, reads op = some uses ∧ ∀ use ∈ uses, permitted c.mask bounds pc use = true := by
-  obtain ⟨h,eq⟩ := Array.getElem?_eq_some_iff.mp atPC
-  have ok := List.all_eq_true.mp c.checked pc (List.mem_range.mpr h)
-  apply reads_of_valid
-  simpa [getElem!_pos p.code pc h,eq] using ok
+    ∃ uses, reads op = some uses ∧ ∀ use ∈ uses, permitted c.mask bounds pc use = true :=
+  reads_of_valid (c.checked atPC)
 
 private theorem normalized {x : UInt64} (fit : x.toNat < 2^32) : x.toUInt32.toUInt64 = x := by
   apply UInt64.toNat_inj.mp
@@ -76,15 +72,8 @@ theorem project_read (mask : Mask) (read : readArg s a = .ok x) :
   cases a with
   | lit k => simpa [readArg,operand] using read
   | reg i =>
-    cases h : s[i]? with
-    | none => simp [readArg,liveAt,h,bind,Except.bind,throw,MonadExceptOf.throw] at read
-    | some v =>
-      cases v with
-      | none => simp [readArg,liveAt,h,bind,Except.bind,throw,MonadExceptOf.throw] at read
-      | some v =>
-        cases v <;> simp [readArg,liveAt,h,bind,pure,Except.bind,Except.pure,throw,MonadExceptOf.throw] at read
-        subst x
-        simp [project,projectCell,readArg,liveAt,h,operand,bind,pure,Except.bind,Except.pure]
+    apply readArg_reg_iff.mpr
+    simp [project,projectCell,operand,readArg_reg_iff.mp read]
 
 theorem project_set (mask : Mask) (s : Slots) (i : Nat) (v : Option Value) :
     project mask (s.set! i v) = (project mask s).set! i (projectCell mask i v) := by
@@ -232,13 +221,10 @@ private theorem project_live (mask : Mask) (read : liveAt s i = .ok v)
 
 private theorem project_length (mask : Mask) (read : readLength s src = .ok n) :
     readLength (project mask s) src = .ok n := by
-  cases hit : s[src]? with
-  | none => simp [readLength,liveAt,hit,bind,Except.bind,throw,MonadExceptOf.throw] at read
-  | some val =>
-    cases val with
-    | none => simp [readLength,liveAt,hit,bind,Except.bind,throw,MonadExceptOf.throw] at read
-    | some v =>
-      cases v <;> simp [project,projectCell,readLength,liveAt,hit,bind,pure,Except.bind,Except.pure,throw,MonadExceptOf.throw] at read ⊢ <;> exact read
+  obtain ⟨v,live,sized⟩ := Result.bind_ok read
+  have fixed : projectCell mask src (some v) = some v := by
+    cases v <;> first | rfl | contradiction
+  exact (readLength_congr ((project_live mask live fixed).trans live.symm)).trans read
 
 /-- A successful primitive interpreter step on narrowed locals has the same
     edge, memory and projected output frame. This includes primitive refusal. -/
@@ -334,17 +320,18 @@ theorem step_of_reads {bounds : StoredWord.Plan p} {mask : Mask}
       by simp [runOp,project_length mask read,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ rfl⟩
   case byteLoad dst src idx layout =>
     obtain ⟨v,get,more⟩ := Result.bind_ok run
-    obtain ⟨off,read,done⟩ := Result.bind_ok more
+    obtain ⟨off,read,_⟩ := Result.bind_ok more
     have eq : [(idx,Need.full)] = uses := by simpa [reads] using found
     subst uses
     have arg := project_read mask read
     rw [operand_on_visit bounds (need := .full) reach read (ok _ (by simp)) trivial] at arg
-    dsimp only at done
-    split at done <;> rename_i edge <;> cases done
-    · exact ⟨⟨false,project mask s,mem⟩,
-        by simp [runOp,project_view mask get,arg,edge,bind,pure,Except.bind,Except.pure],rfl,rfl,project_twice ..⟩
-    · exact ⟨⟨true,(project mask s).set! dst (some (.word (v.wordAt mem off.toNat layout))),mem⟩,
-        by simp [runOp,project_view mask get,arg,edge,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ rfl⟩
+    rw [EqualFields.checked_load get read] at run
+    cases run
+    refine ⟨_,EqualFields.checked_load (project_view mask get) arg,rfl,rfl,?_⟩
+    dsimp only
+    split
+    · exact updated _ _ _ rfl
+    · exact project_twice ..
   case octetLoad dst src idx layout =>
     obtain ⟨view,get,more⟩ := Result.bind_ok run
     cases view <;> try cases more
@@ -397,24 +384,9 @@ theorem step_of_reads {bounds : StoredWord.Plan p} {mask : Mask}
     have ra := project_read mask read
     rw [operand_on_visit bounds (need := .full) reach index (ok _ (by simp)) trivial] at ri
     rw [operand_on_visit bounds (need := .full) reach read (ok _ (by simp)) trivial] at ra
-    by_cases external : v.external
-    case neg =>
-      rw [RepeatedStores.refused_immutable get index read external] at run
-      cases run
-      exact ⟨_,RepeatedStores.refused_immutable (project_view mask get) ri ra external,rfl,rfl,project_twice ..⟩
-    by_cases inside : off.toNat + layout.bytes ≤ v.length ∧ x ≤ layout.maxValue
-    · rw [RepeatedStores.run_store_field get index read inside.1 inside.2 external] at run
-      cases run
-      exact ⟨_,RepeatedStores.run_store_field (project_view mask get) ri ra inside.1 inside.2 external,
-        rfl,rfl,project_twice ..⟩
-    · have bad : v.length < off.toNat + layout.bytes ∨ layout.maxValue < x := by
-        by_cases room : off.toNat + layout.bytes ≤ v.length
-        · exact Or.inr (UInt64.lt_iff_toNat_lt.mpr (Nat.lt_of_not_ge fun fit =>
-            inside ⟨room,UInt64.le_iff_toNat_le.mpr fit⟩))
-        · exact Or.inl (Nat.lt_of_not_ge room)
-      rw [FieldSlice.store_refusal get index read bad] at run
-      cases run
-      exact ⟨_,FieldSlice.store_refusal (project_view mask get) ri ra bad,rfl,rfl,project_twice ..⟩
+    rw [RepeatedStores.checked_store get index read] at run
+    cases run
+    exact ⟨_,RepeatedStores.checked_store (project_view mask get) ri ra,rfl,rfl,project_twice ..⟩
 
 theorem Certificate.step_on_visit (c : Certificate p bounds)
     (reach : Analysis.Visit (RawStep p policy) start pc s)
@@ -454,26 +426,14 @@ theorem Certificate.reference_step (c : Certificate p bounds)
 
 theorem Certificate.formal (c : Certificate p bounds) (formal : i < p.decl.args.length) :
     narrow c.mask i = false := by
-  obtain ⟨wide,equal⟩ := c.privateLocals
-  simp [narrow,equal,localMask,Array.getElem?_append_left,formal]
+  obtain ⟨pick,equal⟩ := c.privateLocals
+  rw [equal,localMask_formal formal]
 
-theorem Certificate.selected_word (c : Certificate p bounds) (chosen : i ∈ c.locals) :
-    p.decl.args.length ≤ i ∧ (p.decl.locals[i-p.decl.args.length]?).any (·.ty == .word) = true := by
+theorem Certificate.selected_word (c : Certificate p bounds) (chosen : i ∈ c.locals) : LocalWord p i := by
   obtain ⟨_,mark⟩ := List.mem_filter.mp chosen
-  have outside : p.decl.args.length ≤ i := Nat.le_of_not_gt fun smaller => by
-    rw [c.formal smaller] at mark
-    contradiction
-  obtain ⟨wide,equal⟩ := c.privateLocals
-  refine ⟨outside,?_⟩
-  have idx : (Array.replicate p.decl.args.length false).size ≤ i := by simpa using outside
-  simp only [narrow,equal,localMask] at mark
-  rw [Array.getElem?_append_right idx] at mark
-  simp only [Array.size_replicate,Array.getElem?_mapIdx,List.getElem?_toArray] at mark
-  cases hit : p.decl.locals[i-p.decl.args.length]? with
-  | none => simp [hit] at mark
-  | some slot =>
-    rw [hit] at mark
-    exact (Bool.and_eq_true_iff.mp mark).1
+  obtain ⟨pick,equal⟩ := c.privateLocals
+  rw [equal,narrow_localMask] at mark
+  exact mark.1
 
 theorem Certificate.returned_arg (c : Certificate p bounds) (formal : i < p.decl.args.length) :
     (project c.mask s)[i]? = s[i]? := by

@@ -16,12 +16,12 @@ inductive Frames (c : Worker p q) (policy : RunPolicy) (args : Slots) (base : Sc
       (path : History p policy caller start pc slots) (state : Realizes args row slots)
       (site : caller.code[pc]? = some (.step (.call name ts xs []) y n))
       (found : Machine.findProc p name = .ok callee)
-      (partition : Conserves parent.input (pick row xs ++ vacate row xs))
-      (ret : ∀ r ∈ c.replies.getD (parent.child name callee (pick row xs)) [],
+      (partition : Conserves parent.input (gatherArgs row xs ++ vacate row xs))
+      (ret : ∀ r ∈ c.replies.getD (parent.child name callee (gatherArgs row xs)) [],
         (Point.mk parent pc row).resume xs y n r ∈ c.points) :
-      Frames c policy args base f input (parent.child name callee (pick row xs)) callee
-        (entrySlots callee ((xs.map fun i => slots[i]!).toArray))
-        (⟨⟨caller,pc,moveArgs slots xs⟩,xs,[],y,n⟩ :: stack)
+      Frames c policy args base f input (parent.child name callee (gatherArgs row xs)) callee
+        (entrySlots callee (gatherArgs slots xs))
+        (Machine.Frame.save ⟨caller,pc,slots⟩ xs [] y n :: stack)
         (⟨plainCut,noGrants,banks,xs,tail⟩ :: saved)
 
 theorem Frames.found {c : Worker p q} (stack : Frames c policy args base f input k current start ks ss) :

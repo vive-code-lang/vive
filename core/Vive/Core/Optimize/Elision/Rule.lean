@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Elision.Form
-import Vive.Core.Optimize.Inputs
+import Vive.Core.IR.Comparison
 
 namespace Vive.Core.Optimizer.Elision
 
@@ -12,39 +12,14 @@ structure Rule where
   needs : Form := .literal 0
   deriving Inhabited
 
-def Rule.valid (r : Rule) (s t : Values) :=
-  0 ≤ r.needs.eval s → 0 ≤ r.after.eval t + r.before.eval s
-
 /-- Remove a positive multiple of a known inequality from the demand.
     The remaining terms must all denote unchanged homes. -/
 def Rule.reduce (r : Rule) (g : Form) (writes : List Nat) (k : Nat) : Option (List Form) :=
   let rest := g.plus r.after (-(k:Int))
-  if rest.untouched writes then
+  if rest.Untouched writes then
     let need := rest.plus r.before (-(k:Int))
     some (if r.needs.obvious then [need] else [need,r.needs])
   else none
-
-theorem Rule.reduce_sound (r : Rule) (eq : ∀ x : Variable, x.slot ∉ writes → t x = s x)
-    (bound : Form.Ranges s) (valid : r.valid s t) (hit : r.reduce g writes k = some required)
-    (previous : ∀ f ∈ required, 0 ≤ f.eval s) : 0 ≤ g.eval t := by
-  unfold reduce at hit
-  dsimp only at hit
-  split at hit <;> try contradiction
-  rename_i kept
-  let rest := g.plus r.after (-(k:Int))
-  have same : rest.eval t = rest.eval s := Form.frame eq kept
-  have both : 0 ≤ (rest.plus r.before (-(k:Int))).eval s ∧ 0 ≤ r.needs.eval s := by
-    split at hit
-    · rename_i yes
-      cases hit
-      exact ⟨previous _ (by simp [rest]),Form.obvious_sound bound yes⟩
-    · cases hit
-      exact ⟨previous _ (by simp [rest]),previous _ (by simp)⟩
-  have scaled := Int.mul_nonneg (show 0 ≤ (k : Int) by omega) (valid both.2)
-  have reduced := both.1
-  rw [Form.eval_plus,← same] at reduced
-  simp only [rest,Form.eval_plus,Int.neg_mul,Int.mul_add] at reduced scaled
-  omega
 
 namespace Rule
 
@@ -77,13 +52,14 @@ def order (x y : Arg) (gap : Nat) : Rule :=
 
 def strict (x y : Arg) : Rule := {order x y 1 with needs := (order x y 0).before}
 
-def compare (x y : Arg) : Cmp → Bool → List Rule
-  | .lt, true => [order x y 1]
-  | .lt, false => [order y x 0]
-  | .le, true => [order x y 0]
-  | .le, false => [order y x 1]
-  | .eq, true => [order x y 0,order y x 0]
-  | .eq, false => [strict x y, strict y x]
+def compare (x y : Arg) (fn : Cmp) (ok : Bool) : List Rule :=
+  match fn.edge ok with
+  | .less => [order x y 1]
+  | .atLeast => [order y x 0]
+  | .atMost => [order x y 0]
+  | .greater => [order y x 1]
+  | .equal => [order x y 0,order y x 0]
+  | .different => [strict x y,strict y x]
 
 def instruction (slots : Nat) (op : Op) (ok : Bool) : List Rule :=
   match op with
@@ -101,6 +77,21 @@ def instruction (slots : Nat) (op : Op) (ok : Bool) : List Rule :=
   | .byteStore v i _ l | .octetLoad _ v i l =>
     if ok then [{before := .within v i l.bytes}] else []
   | _ => []
+
+/-- A stride suggested by the loop scheduler affects which combination
+    is tried. Every multiplier must still work on the original edge. -/
+def factors (r : Rule) (g : Form) (hints : List Nat) : List Nat :=
+  let basis := if r.after.terms.isEmpty then r.before else r.after
+  let cancel := basis.terms.filterMap fun (x,k) =>
+    let n := (g.coeff x / k).toNat
+    if n == 0 then none else some n
+  -- To show y ≥ c from x ≥ d with d ≥ c, ask for
+  -- y - x ≥ c - d. The two lower bounds need not share a variable.
+  let transfer := match g.terms,r.before.terms with
+    | [(_,a)],[(_,b)] => r.after.terms.isEmpty && a == b && a > 0 &&
+        g.offset < 0 && r.before.offset ≤ g.offset
+    | _,_ => false
+  (cancel ++ (if transfer then 1 :: hints else hints)).eraseDups
 
 end Rule
 end Vive.Core.Optimizer.Elision

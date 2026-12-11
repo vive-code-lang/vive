@@ -17,11 +17,11 @@ theorem Live.resumed (prior : Live p policy a.proc b.proc pc s t ls rs)
     (right : b.proc.code[pc]? = some (.step (.call name ty xs []) y n))
     (visible : ∀ i ∈ xs, (positions p a.proc b.proc pc).visible i)
     (marks : Covered (positions p a.proc b.proc pc) (positions p a.proc b.proc) y n) (same : keys lo = keys ro) (outputs : Visibility.PrefixEqual xs.length out peer) :
-    Live p policy a.proc b.proc (if ok then y else n) (Banks.returned s xs out) (Banks.returned t xs peer)
-      (Banks.reassign ls xs lo) (Banks.reassign rs xs ro) :=
+    Live p policy a.proc b.proc (if ok then y else n) (SlotTransfer.restored s xs out) (SlotTransfer.restored t xs peer)
+      (restoreArgs ls xs lo) (restoreArgs rs xs ro) :=
   ⟨prior.past.resumed left,prior.here.taken right rfl ok,
     ((prior.agree.move xs).restore visible outputs).widen (marks.taken ok),
-    Banks.reassign_size.trans prior.width,Banks.reassign_keys prior.banks same⟩
+    (restoreArgs_size ls xs lo).trans prior.width,Banks.reassign_keys prior.banks same⟩
 
 theorem returning (path : Chain p policy names total a b) (live : Live p policy a.proc b.proc pc s t ls rs)
     (left : a.proc.code[pc]? = some (.ret ok)) (right : b.proc.code[pc]? = some (.ret ok))
@@ -54,7 +54,7 @@ theorem calling (path : Chain p policy names total a b) (live : Live p policy a.
   have local_ : worker.after.decl.nativeLeaf = none := layout.2.2.1.symm.trans worker.local_
   have grant : Capabilities.callCut a.proc pc worker.before.decl = Capabilities.callCut b.proc pc worker.after.decl := by
     simp only [Capabilities.callCut,metadata_eq,cut,layout.1.2.2.2.1]
-  have extent : (Banks.actuals s xs).size = worker.before.decl.args.length := by simp [Banks.actuals,len]
+  have extent : (gatherArgs s xs).size = worker.before.decl.args.length := by simp [len]
   have tags := Tags.callFrame path.member extent left worker.source
   unfold Moves
   rw [Banks.call_tick left worker.source worker.local_,Banks.call_tick right worker.target local_]
@@ -65,6 +65,6 @@ theorem calling (path : Chain p policy names total a b) (live : Live p policy a.
     obtain ⟨_,_⟩ := h
     apply Paired.next (path.push live left right visible marks worker.member worker.body len)
     refine ⟨Prior.begin_ extent tags,.entry,rfl,?_,Banks.private_keys (Banks.child_keys live.banks)⟩
-    simp [Scheduler.privateBanks,Banks.child_size,Proc.slots,Context.call,len]
+    simp [Scheduler.privateBanks,Proc.slots,Context.call,len]
 
 end Vive.Compiler.Optimization.Scheduled

@@ -3,11 +3,13 @@ from itertools import product
 import json
 import os
 from pathlib import Path
-import struct
 import subprocess
 import sys
 
 here = Path(__file__).resolve().parent
+sys.path.insert(0, str(here.parents[3]))
+from core.bench.host_oracle import check_history, packed_words, scalar_copy
+
 issuer, out = map(Path, sys.argv[1:])
 out.mkdir()
 bins = issuer / ".lake/build/bin"
@@ -26,9 +28,6 @@ def run(argv, tape=None):
 
 def tape(rows):
     return "".join(" ".join(map(str, row)) + "\n" for row in rows)
-
-def packed(values):
-    return b"".join(struct.pack("<Q", value) for value in values)
 
 summary = {}
 for kind, bits in patterns.items():
@@ -58,12 +57,13 @@ for kind, bits in patterns.items():
             cases.append((n, cap, m, first, count, *dest, *backing))
             expected.append((code, *result, *backing))
             if n in (0, 4) and m in (0, 6) and first in (0, 1, m, maximum) and count in (0, 1, m):
-                image = packed(result) + bytes([255]) * ((cap-len(result))*8) + packed(backing)
-                refs.append((n, cap, m, first, count, code, *packed(dest+backing), *image))
+                image = packed_words(result).ljust(8 * cap, b"\xff") + packed_words(backing)
+                refs.append(scalar_copy("append_case", (n, cap, m, first, count), code,
+                                        packed_words(dest + backing), image))
     normal = run([path / "release"], tape(cases))
     assert normal == tape(expected) and run([path / "fatal"], tape(cases)) == normal
-    (path / "reference.tsv").write_text(tape(refs))
-    ref = run(["lean", "--run", here / "Reference.lean", src, path / "reference.tsv"]).strip()
+    matched = check_history(issuer, src, path, refs)
+    ref = f"{matched} exact source/destination images"
     summary[kind] = dict(cases=len(cases), capacity_refused=outcomes[0], copied=outcomes[1],
                          invalid_view=outcomes[2], reference=ref, checked=checked)
     print(kind, summary[kind], flush=True)

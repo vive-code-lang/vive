@@ -6,8 +6,8 @@ import ViveProofs.Parser.Declarations.Parameters
 
 /-! Function signatures. Public and package-interface contracts require
 an explicit result. A private ordinary function can omit the result
-contract before its block. A numeric template has exactly one binder,
-typed value parameters and an explicit result. -/
+contract before a block or a concise body. A numeric template has one
+binder, typed value parameters and an explicit result. -/
 namespace ViveProofs.Parser.Declarations
 
 open Vive.Surface (Cursor Token TypeRef FunctionDecl ParamMode ModuleRole ParamDecl ExitDecl)
@@ -27,22 +27,23 @@ instance : LawfulBEq ParamMode where
 inductive Binders (role : ModuleRole) (s : Cursor) : Array Token → Cursor → Prop
   | absent (no : (token s).text ≠ "[") : Binders role s #[] s
   | single (op : (token s).text = "[") (source : role ≠ .interface)
-      (name : Name (advance s) n u) (cl : (token u).text = "]") :
+      (name : LocatedName (advance s) n u) (cl : (token u).text = "]") :
       Binders role s #[n] (advance u)
 
 def CanInfer (public_ : Bool) (role : ModuleRole) (bs : Array Token) (ps : Array ParamDecl) :=
-  public_ = false ∧ role ≠ .interface ∧ bs = #[] ∧ ∀ p ∈ ps, p.mode = .value
+  public_ = false ∧ role ≠ .interface ∧ bs = #[] ∧ ∀ p ∈ ps, p.mode = .value ∨ p.mode = .view ∨ p.type ≠ none
 
 inductive ResultContract (pub : Bool) (role : ModuleRole) (bs : Array Token) (ps : Array ParamDecl)
     (s : Cursor) : Option TypeRef → Cursor → Prop
-  | inferred (infer_ : CanInfer pub role bs ps) (block_ : (token s).text = "{") :
+  | inferred (infer_ : CanInfer pub role bs ps) (body : (token s).text = "{" ∨ (token s).text = "=>") :
       ResultContract pub role bs ps s none s
   | explicit (arrow : (token s).text = "->") (ty : TypeForm (advance s) a t) :
       ResultContract pub role bs ps s (some a) t
 
 def TemplateOK (bs : Array Token) (ps : Array ParamDecl) (res : Option TypeRef) (s : Cursor) : Prop :=
   ∀ b, bs[0]? = some b → (∀ p ∈ ps, p.mode = .value ∧ p.type ≠ none) ∧
-    (∃ v, res = some (.named v) ∧ (v.text = b.text ∨ v.text = "Bool")) ∧ (token s).text = "{"
+    (∃ v, res = some (.named v) ∧ (v.text = b.text ∨ v.text = "Bool" ∨ v.text = "bool")) ∧
+    ((token s).text = "{" ∨ (token s).text = "=>")
 
 inductive PackageExits (role : ModuleRole) (s : Cursor) : Array ExitDecl → Cursor → Prop
   | source (src : role ≠ .interface) : PackageExits role s #[] s
@@ -53,13 +54,13 @@ def EffectOK (role : ModuleRole) (effects : Option (Array Token)) (s : Cursor) :
 
 inductive Signature (pub : Bool) (role : ModuleRole) (bs : Array Token) (s : Cursor) :
     FunctionDecl → Cursor → Prop
-  | declared (params : Parens (Parameter pub) s ps.toList u)
+  | declared (params : Parameters pub s ps u)
       (result : ResultContract pub role bs ps u res v) (template_ : TemplateOK bs ps res v)
       (effects : Effects v eff w) (exits : PackageExits role w xs t) (valid : EffectOK role eff t) :
       Signature pub role bs s {typeParameters := bs, params := ps, result := res, effects := eff, exits := xs} t
 
 theorem binders_iff : Reads (typeParameters role) s bs t ↔ Binders role s bs t := by
-  simp [typeParameters, name_iff, -reads_identifier, reads_ite, and_assoc, exists_and_left]
+  simp [typeParameters, locatedName_iff, -reads_identifier, reads_ite, and_assoc, exists_and_left]
   constructor
   · rintro (⟨no,rfl,rfl⟩ | ⟨op,src,n,u,name,cl,rfl,rfl⟩)
     · exact .absent no
@@ -70,24 +71,30 @@ theorem binders_iff : Reads (typeParameters role) s bs t ↔ Binders role s bs t
     | single op src name cl => exact .inr ⟨op,src,_,_,name,cl,rfl,rfl⟩
 
 theorem result_iff : Reads (resultContract pub role bs ps) s res t ↔ ResultContract pub role bs ps s res t := by
-  simp [resultContract,typeRef_iff,reads_ite,-Array.all_eq_true,Array.all_eq_true_iff_forall_mem,and_assoc,exists_and_left]
+  have eligible : ps.find? (!·.permitsInferredReturn) = none ↔ ∀ p ∈ ps, p.mode = .value ∨ p.mode = .view ∨ p.type ≠ none := by
+    simp [Array.find?_eq_none]
+    simp [ParamDecl.permitsInferredReturn, or_assoc, Option.isSome_iff_ne_none]
+  simp [resultContract,Vive.Surface.Parser.opensBody,typeRef_iff,reads_ite,and_assoc,exists_and_left]
   constructor
-  · rintro (⟨_,priv,src,empty,values,start,rfl,rfl⟩ | ⟨arrow,ty,ct,rfl⟩)
-    · exact .inferred ⟨priv,src,empty,values⟩ start
+  · rintro (⟨_,priv,src,empty,start,h⟩ | ⟨arrow,ty,ct,rfl⟩)
+    · cases slot : ps.find? (!·.permitsInferredReturn) <;> simp [slot] at h
+      obtain ⟨rfl,rfl⟩ := h
+      exact .inferred ⟨priv,src,empty,eligible.mp slot⟩ start
     · exact .explicit arrow ct
   · intro h
     cases h with
     | inferred infer_ start =>
       obtain ⟨priv,src,empty,values⟩ := infer_
-      exact .inl ⟨by simp [start],priv,src,empty,values,start,rfl,rfl⟩
+      refine .inl ⟨by rcases start with h|h <;> simp [h],priv,src,empty,start,?_⟩
+      simp [eligible.mpr values]
     | explicit arrow ty => exact .inr ⟨arrow,_,ty,rfl⟩
 
 private theorem result_name {res : Option TypeRef} {b : Token} :
-    (match res with | some (.named v) => (v.text == b.text || v.text == "Bool") | _ => false) = true ↔
-      ∃ v, res = some (.named v) ∧ (v.text = b.text ∨ v.text = "Bool") := by
+    (match res with | some (.named v) => (v.text == b.text || Vive.Surface.Intrinsic.boolean v.text) | _ => false) = true ↔
+      ∃ v, res = some (.named v) ∧ (v.text = b.text ∨ v.text = "Bool" ∨ v.text = "bool") := by
   cases res with
   | none => simp
-  | some ty => cases ty <;> simp
+  | some ty => cases ty <;> simp [Vive.Surface.Intrinsic.boolean]
 
 theorem checkTemplate_iff {v : Unit} : Reads (checkTemplate bs ps res) s v t ↔ TemplateOK bs ps res s ∧ s = t := by
   cases v
@@ -97,7 +104,7 @@ theorem checkTemplate_iff {v : Unit} : Reads (checkTemplate bs ps res) s v t ↔
   simp only [TemplateOK, ← good]
   unfold bad at *
   cases binder : bs[0]? <;> cases inputs : ps.find? (fun p => p.mode != .value || p.type.isNone) <;>
-    simp [checkTemplate,binder,inputs,reads_ite,and_assoc,exists_and_left]
+    simp [checkTemplate,Vive.Surface.Parser.opensBody,binder,inputs,reads_ite,and_assoc,exists_and_left]
   intro _ _
   exact result_name
 
@@ -132,7 +139,7 @@ theorem PackageExits.span (h : PackageExits role s xs t) : Span s t := by
 
 theorem Signature.span (h : Signature pub role bs s fn t) : Span s t := by
   obtain ⟨ps,res,_,eff,exits,_⟩ := h
-  exact (((ps.span (fun p => p.span)).trans res.span).trans eff.span).trans exits.span
+  exact ((ps.span.trans res.span).trans eff.span).trans exits.span
 
 theorem Signature.result_required (h : Signature pub role bs s fn t)
     (required : pub = true ∨ role = .interface ∨ bs ≠ #[]) : fn.result ≠ none := by
@@ -185,7 +192,7 @@ theorem Signature.syntax (h : Signature pub role bs s fn t) (noExits : role ≠ 
     (ok : Supplies g signatureShapes) (plain : PlainNames s) : Syntax g valueSignatureShape s t := by
   obtain ⟨_,params,types,results,effects,_⟩ := signature_rules ok
   obtain ⟨ps,res,_,eff,exits,_⟩ := h
-  have here := plain.span (ps.span (fun p => p.span))
+  have here := plain.span ps.span
   cases exits with
   | package => contradiction
   | source =>
@@ -196,7 +203,7 @@ theorem Signature.package (h : Signature pub .interface bs s fn t)
   obtain ⟨_,params,types,results,effects,exitRules⟩ := signature_rules ok
   have required := h.result_required (.inr (.inl rfl))
   obtain ⟨ps,res,_,eff,exits,_⟩ := h
-  have here := plain.span (ps.span (fun p => p.span))
+  have here := plain.span ps.span
   cases exits with
   | source => contradiction
   | package _ read =>

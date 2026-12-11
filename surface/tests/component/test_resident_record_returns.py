@@ -3,31 +3,17 @@ from contextlib import contextmanager
 from pathlib import Path
 import shutil
 import tempfile
-import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import ProviderTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/resources/resident-record-returns'
 CORE = ROOT/'core/std/vector_transfer.vive'
 
 
-class ResidentRecordReturns(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
-    @classmethod
-    def setUpClass(cls):
-        temporary = tempfile.TemporaryDirectory(prefix='vive-resident-record-tests-')
-        cls.addClassCleanup(temporary.cleanup)
-        cls.directory = Path(temporary.name)
-        cls._provider = None
-
-    def setUp(self):
-        if type(self)._provider is None:
-            type(self)._provider = self.provider(CORE, self.directory)
-        self.library = type(self)._provider
+class ResidentRecordReturns(ProviderTestCase):
+    provider_path = CORE
 
     @contextmanager
     def tree(self, treatment):
@@ -43,14 +29,6 @@ class ResidentRecordReturns(unittest.TestCase):
             load(root/'application.vive', self.library)
         self.assertEqual(caught.exception.code, code)
         self.assertIn(message, caught.exception.message)
-
-    def core_modes(self, checked, label):
-        for mode in ('inline', 'shared'):
-            core, mapping = export(checked, 'run', calls=mode)
-            self.assertTrue(mapping)
-            target = self.directory/(label+'-'+mode+'.vive')
-            target.write_text(core)
-            self.core_admits(target)
 
     def test_direct_flat_nested_records_keep_exact_APIs_and_actual_Core(self):
         expected = None
@@ -74,7 +52,7 @@ class ResidentRecordReturns(unittest.TestCase):
                 checked = load(root/'application.vive', self.library)
                 if expected is None: expected = checked.api('run')
                 else: self.assertEqual(checked.api('run'), expected)
-                self.core_modes(checked, treatment)
+                self.check_exports(checked, self.directory, treatment)
         copied = load(PACKET/'control/std/vector.vive', self.library)
         candidate = load(PACKET/'candidate/std/vector.vive', self.library)
         self.assertEqual(candidate.api(), copied.api())

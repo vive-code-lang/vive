@@ -1,17 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.ActiveStep
+import Vive.Core.Reference.Scheduler.FrameStep
 import Vive.Core.Reference.Interleaving.Receipts
 import Vive.Core.Reference.Interleaving.Protocol
 
 namespace Vive.Core.Reference.Interleaving.Hosted
 open Scheduler (Activation Task World)
 open FrameOccupancy
-
-private theorem allocation {d : Proc} (seen : Scheduler.allocation? d ins = some (i,n,issue)) :
-    ∃ op y, ins = .step op y n ∧ Provider.canRefuse op = true := by
-  unfold Scheduler.allocation? at seen
-  split at seen <;> try contradiction
-  all_goals try split at seen
-  all_goals cases seen <;> exact ⟨_,_,rfl,rfl⟩
 
 private def Preserved (p : Checked) (names : List String) (policy : RunPolicy) (a : Activation) (next : Task) :=
   ∀ {source q args}, Began source p names q args → Current p policy q args a.frame a.stack →
@@ -50,34 +45,24 @@ private theorem observed {a : Activation} (site : a.frame.proc.code[a.frame.pc]?
 private theorem ordinary_step {a : Activation} (site : a.frame.proc.code[a.frame.pc]? = some op)
     (ordinary : ordinary op = true) (ran : Scheduler.active p cfg policy a w = .ok (after,v)) :
     Preserved p names policy a after ∧ Action p policy w.memory (.active a) after v.memory := by
-  unfold Scheduler.active at ran
-  dsimp only at ran
-  rw [hit site] at ran
-  split at ran <;> try contradiction
-  unfold Scheduler.advanceFrame at ran
-  dsimp only at ran
-  rw [hit site] at ran
-  cases get : Scheduler.allocation? a.frame.proc.decl op <;> simp only [get] at ran
-  case' some pair =>
-    obtain ⟨i,n,issue⟩ := pair
-    obtain ⟨act,y,rfl,eligible⟩ := allocation get
-    split at ran
-    · cases ran
-      exact ⟨denied site eligible,.denied site eligible⟩
-  all_goals
-    obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-    obtain ⟨next,step,observe⟩ := Result.bind_ok ran
-    cases next with
-    | stop stop mem =>
-      cases observe
-      cases stop with
-      | fault => exact (noFault site ordinary step).elim
-      | returned => exact ⟨fun input before => .done input (machine before step),.stop step⟩
-    | next f stack mem =>
-      simp only [bind,Except.bind,pure,Except.pure] at observe
-      repeat' first
-        | cases observe; exact ⟨fun input before => .active input (machine before step),.advance step⟩
-        | split at observe <;> try contradiction
+  have moved : Scheduler.advanceFrame p cfg policy a w = .ok (after,v) := by
+    cases active_step ran with
+    | frame step => exact step
+    | bank loc _ | protocol loc _ | choice loc | fork loc _ =>
+      rw [hit site] at loc
+      cases loc
+      contradiction
+  cases v
+  cases Scheduler.frame_step moved with
+  | denied get =>
+    rw [hit site] at get
+    obtain ⟨_,_,rfl,eligible⟩ := Scheduler.allocation_refusal get
+    exact ⟨denied site eligible,.denied site eligible⟩
+  | @stop result _ step =>
+    cases result with
+    | fault => exact (noFault site ordinary step).elim
+    | returned => exact ⟨fun input before => .done input (machine before step),.stop step⟩
+  | next step => exact ⟨fun input before => .active input (machine before step),.advance step⟩
 
 /-- Identify the actual transition of a worker at an ordinary instruction. -/
 theorem ordinary_action {a : Activation} (site : a.frame.proc.code[a.frame.pc]? = some op) (plain : ordinary op)
@@ -87,25 +72,9 @@ theorem ordinary_action {a : Activation} (site : a.frame.proc.code[a.frame.pc]? 
 private theorem fork_step {a : Activation} (safe : Control p names mode)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart yes no))
     (ran : Scheduler.active p cfg policy a w = .ok (after,v)) : Preserved p names policy a after ∧ Action p policy w.memory (.active a) after v.memory := by
-  by_cases allowed : launches policy a = true
-  rotate_left
-  · have deny : (!policy.admitParallel && !a.frame.proc.decl.body[a.frame.pc]!.totalFork) = true := by
-      simpa [launches,← Bool.not_or] using allowed
-    simp [Scheduler.active,hit site,deny,pure,Except.pure] at ran
-    obtain ⟨rfl,rfl⟩ := ran
-    exact ⟨denied site rfl,.denied site rfl⟩
-  · have start : (!policy.admitParallel && !a.frame.proc.decl.body[a.frame.pc]!.totalFork) = false := by
-      simpa [launches,← Bool.not_or] using allowed
-    simp only [Scheduler.active,hit site,start,Bool.false_eq_true,if_false] at ran
-    obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-    obtain ⟨fork,ok,more⟩ := Result.bind_ok ran
-    obtain ⟨left,takeL,more⟩ := Result.bind_ok more
-    obtain ⟨right,takeR,more⟩ := Result.bind_ok more
-    obtain ⟨lp,foundL,putL⟩ := Result.bind_ok takeL
-    obtain ⟨rp,foundR,putR⟩ := Result.bind_ok takeR
-    cases putL; cases putR
-    obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok more
-    cases done
+  cases launch_step (hit site) ran with
+  | denied _ => exact ⟨denied site rfl,.denied site rfl⟩
+  | started allowed ok foundL foundR _ =>
     refine ⟨?_,.launch ok foundL foundR⟩
     intro _ _ _ input before
     obtain ⟨l,r⟩ := input.dispatch safe before ok foundL foundR

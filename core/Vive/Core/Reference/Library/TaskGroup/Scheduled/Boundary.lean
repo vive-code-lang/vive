@@ -21,13 +21,13 @@ def again (p : Checked) (q : CheckedProc) : Dialogue.Scheduled.Ending Mark :=
         log = .fill pool index v :: rest ∧ run driver p policy q (Lane.front values) rest tag slots
 
 private def done {s : Cells} (here : q.code[pc]? = some (.ret true)) : At observe p q pc s (again p q) where
-  route := .done true (s.toList.take 3).toArray
+  route := .done true (s.extract 0 3)
   covers := by
     intro _ d e _ _ _ _ except expected path
     obtain ⟨rfl,rfl,rfl⟩ := path.finished here
     apply Dialogue.Scheduled.Exception.normal
     refine ⟨[],[],true,_,rfl,expected,rfl,rfl,?_⟩
-    simp [Prefix,Dialogue.site,Adapter.site,Env.slots,Adapter.Env.slots]
+    exact e.publicSlots s 3
 
 private theorem jump (h : Lane.Starts q pc) (tail : Eval observe d p policy ⟨q,pc,xs⟩ ys tag out) :
     Eval observe d p policy ⟨q,0,xs⟩ ys tag out := by
@@ -48,7 +48,7 @@ private def fill (here : q.code[pc]? = some (.step (.destination (.fill v i j)) 
     · obtain ⟨a,b,c⟩ := Lane.fillPacket (s := s) e v i j
       rw [a,b,c]; exact sel
     · obtain ⟨a,b,c⟩ := Lane.reads sel
-      simp [observe,instruction,Interleaving.CallTree.portable,a,b,c]
+      dsimp only [observe,instruction]; rw [a,b,c]; rfl
     · apply jump back
       change Eval _ _ _ _ ⟨q,y,((e.slots s).set! i none).set! j none⟩ xs tag out at rest
       rw [Lane.frameRestored (v := v) e vacant shape] at rest

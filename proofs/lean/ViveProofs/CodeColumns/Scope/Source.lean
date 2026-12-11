@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CodeColumns.Scope.Projection
 import Vive.Source.Headers
+import Vive.Source.Bodies
 
 namespace ViveProofs.CodeColumns
 

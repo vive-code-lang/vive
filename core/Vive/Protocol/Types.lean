@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! The channel, publication and settlement vocabulary shared by the compiler and protocol models. -/
 
@@ -13,6 +12,15 @@ inductive Value where
   | word (n : UInt64)
   | bit (b : Bool)
   deriving DecidableEq, Repr
+
+def Value.kind : Value → Kind
+  | .word _ => .word
+  | .bit _ => .bit
+
+def Value.bits : Value → UInt64
+  | .word n => n
+  | .bit false => 0
+  | .bit true => 1
 
 end Vive.Protocol
 

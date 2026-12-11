@@ -1,43 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.FrameSource
 import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
-import Vive.Source.Bodies
-import Vive.Surface.Frame.Dimensions
+import Vive.Source.Headers.Dimensions
+import Vive.Source.NumericTables
+import Vive.Surface.Frame.CallScope.Methods
+import Vive.Surface.Frame.CodeColumns
+import Vive.Surface.Frame.Family.LiteralTable
+import Vive.Surface.Frame.Interface
+import Vive.Surface.Frame.Nominal
 import Vive.Surface.Frame.VariantCodes
 
 /-! Bind a module's declarations in source order before elaborating
     bodies. The lexical scope changes at each header. The body pass
     uses two caches keyed by the original header line number. -/
-namespace Vive.Source
-
-/-- Public declarations in this file and the scope for names imported here.
-    Keep them separate so local declarations take effect in source order. -/
-structure InputTemplates where
-  own : Surface.Frame.DeclarationFamilies := {}
-  imports : Surface.Frame.TemplateScope := {}
-
-def InputTemplates.lookup (s : InputTemplates) : Surface.Frame.InputLookup := fun name =>
-  if name.startsWith ".." then ((s.own[name]?).bind (·.inputs?)).map Except.ok else
-  let key := Surface.Frame.Logical.publicKey name
-  match s.imports.lookup? key with
-  | some row => some <| row.inputs?.elim (.error s!"unresolved signature '{name}' from '{row.file}'") .ok
-  | none =>
-    match s.imports.published.providers key with
-    | a :: b :: _ => some (.error s!"ambiguous signature '{name}' from '{a.file}' and '{b.file}'")
-    | _ => none
-
-def InputTemplates.reader (s : InputTemplates) : Surface.Frame.InputScope := {inherited? := some s.lookup}
-
-/-- Lexical names available before a file's first header. -/
-structure HeaderBindings where
-  types : Surface.Frame.TypeNames := {}
-  inputs? : Option InputTemplates := none
-  deriving Inhabited
-
-instance : Coe Surface.Frame.TypeNames HeaderBindings := ⟨fun types => {types}⟩
-
-end Vive.Source
-
 namespace Vive.Source.Headers
 open Bodies (logicalHead isPlaceDeclaration isNamespace namespacePrefix)
 open Surface hiding Cursor
@@ -130,7 +106,7 @@ def productHead (row : Substring) : Bool := Id.run do
   if RowHead.begins r ["variant"] || RowHead.begins r ["sealed","variant"] then
     let words := lineTokens r
     return words.any Frame.TypeNames.hasNotation || (words.dropWhile (· != "derive")).contains "zero"
-  unless RowHead.begins r ["record"] || RowHead.begins r ["resource"] do return false
+  unless RowHead.begins r ["record"] || RowHead.begins r ["resource"] || RowHead.begins r ["host"] do return false
   let _ :: _ :: tail := lineTokens r | return false
   if tail.any (fun w => w.contains '=' || Frame.TypeNames.hasNotation w) then return true
   let members := recordMembers tail
@@ -179,7 +155,7 @@ private def structFields (line : Line) (codes : Frame.Codes) (words : List Strin
 def indentedProduct (file : Option String) (text : String) (first : Nat) (defaultType : Option String)
     (codes : Frame.Codes := {}) : Except String Declaration := do
   let start := ({number := first - 1} : Cursor).row text
-  let header : Line := ⟨first,lineTokens start.slice,file,1⟩
+  let header : Line := ⟨first,nominalTokens start.slice,file,1⟩
   let (_,_,head) := recordModifiers header.words
   let complete (line : Line) (words : List String) := do
     if head.head? == some "struct" then
@@ -190,7 +166,7 @@ def indentedProduct (file : Option String) (text : String) (first : Nat) (defaul
   let (fields,traits) ← Rows.foldM text (fun r (state : Array String × List String) => do
     if let some n := Surface.Lexer.noteRows? r.slice then
       return (state,r.after.extent (Bodies.afterNote r n))
-    let words := lineTokens r.slice
+    let words := nominalTokens r.slice
     let word :: _ := words | return (state,{})
     let line : Line := ⟨r.number,words,file,1⟩
     unless state.2.isEmpty do line.problem "derive must end the product"
@@ -253,96 +229,6 @@ def Context.indented (ctx : Context) (s : Scope) (text : String) (first : Nat) :
     shapes ← importShape shapes d
   return ({s with calls,shapes},ds)
 
-/-- Each pair brackets one symbolic count, excluding the closing bracket. -/
-def dimensionUses (ts : Array Token) (suffixEnd := ts.size) : Array (Nat × Nat) := Id.run do
-  let mut arrays := []
-  let mut uses := #[]
-  for i in [:ts.size] do
-    match ts[i]!.text with
-    | "<" => arrays := (ts[i-1]!.text == "array") :: arrays
-    | ">" => arrays := arrays.drop 1
-    | ">>" => arrays := arrays.drop 2
-    | "," | "[" =>
-      let suffix := ts[i]!.text == "["
-      if (if suffix then i >= suffixEnd else arrays.head? != some true) then continue
-      if let some stop := Frame.Dimension.stop? ts (i+1) suffix then
-        uses := uses.push (i+1,stop)
-    | _ => pure ()
-  return uses
-
-/-- Indexed headers keep their physical source interval even when
-    a catalog supplies its first row of fields on the header. -/
-structure HeaderRow extends Row where
-  within : slice.startPos.byteIdx ≤ slice.str.utf8ByteSize
-  ends : slice.stopPos.byteIdx = lineEnd slice.str slice.startPos.byteIdx
-  owned : LocalNames.OwnedTypes := {}
-
-def HeaderRow.qualify (r : HeaderRow) := r.owned.name r.number
-
-instance : Inhabited HeaderRow := ⟨⟨Cursor.row {} "",Nat.le_refl _,rfl,{}⟩⟩
-
-structure Dimensions where
-  owned : LocalNames.OwnedTypes := {}
-  counts : Array (Array Token) := #[]
-  localCases : Array HeaderRow := #[]
-  groups : Array HeaderRow := #[]
-
-private def scan (src : String) (requests : Bool)
-    (expanded : Option (Unit → Option Dimensions) := none) : Dimensions := Id.run do
-  let mut replacement := expanded
-  let mut info : Dimensions := {}
-  let mut cursor : Cursor := {}
-  let mut body := false
-  let hidden := Thunk.mk fun _ => Comments.hidden src
-  while live : cursor.byte < src.utf8ByteSize do
-    let r : HeaderRow := ⟨cursor.row src,Nat.le_of_lt live,rfl,{}⟩
-    cursor := r.toRow.after
-    let inside := procedureRow body r.slice
-    if inside != body && !hidden.get.contains r.number then body := inside
-    if !r.slice.front.isWhitespace then
-      if (LocalNames.typeNamespace? r.slice).isSome then
-        info := {info with owned := LocalNames.owned src hidden.get}
-      if !body && (RowHead.begins r.slice ["codes"] || staticTable r.slice || staticCodes r.slice || Frame.ColumnTypes.starts r.slice) then
-        info := {info with groups := info.groups.push r}
-      if Frame.variantHead r.slice then
-        if RowHead.begins r.slice ["private"] then info := {info with localCases := info.localCases.push r}
-        else info := {info with groups := info.groups.push r}
-    if !requests then continue
-    if let some read := replacement then
-      if Frame.FamilyDirective.applies r.slice ||
-          Frame.FamilyDirective.selection r.slice || Frame.FamilyDirective.invokes r.slice then
-        if let some dims := read () then return dims
-        replacement := none
-    let text := r.slice.dropWhile fun c => c != '<' && c != '['
-    if text.isEmpty then continue
-    -- Skip rows without the delimiters in order before asking the lexer.
-    let slot := (text.dropWhile (· != '<')).dropWhile (· != ',')
-    let mark := fun (s : Substring) => s.dropWhile (fun c => !":.+-*/%(".contains c)
-    unless (mark slot).contains '>' || (mark (text.dropWhile (· != '['))).contains ']' do continue
-    let .ok ts := lexFrame "" r.slice.toString r.number | continue
-    for (i,stop) in dimensionUses ts do
-      info := {info with counts := info.counts.push (ts.extract i stop)}
-  if info.owned.start == 0 then return info
-  let attach := fun (r : HeaderRow) => {r with owned := info.owned}
-  return {info with groups := info.groups.map attach, localCases := info.localCases.map attach}
-
-/-- Once a directive selects the expanded source, its rows replace the entire input. -/
-def dimensions (src : String) (expanded : Unit → Option String) :=
-  scan src true (some fun _ => (expanded ()).map (fun text => scan text true))
-
-def groups (src : String) := (scan src false).groups
-
-def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token := Id.run do
-  let mut out := #[]
-  let mut start := 0
-  -- An index in an inline expression uses its lexical values.
-  let headerEnd := (Frame.Logical.bodyMarker? ts (results := true)).getD ts.size
-  for (i,stop) in dimensionUses ts headerEnd do
-    let some value := env.bindings[Frame.Dimension.key (ts.extract i stop)]? | continue
-    out := (out ++ ts.extract start i).push {ts[i]! with text := value}
-    start := stop
-  return if start == 0 then ts else out ++ ts.extract start ts.size
-
 def Context.tokens (ctx : Context) (r : Row) : Except String (Array Token) := do
   let ts ← lexFrame ctx.path r.slice.toString r.number
   return if ctx.types.isEmpty then ts else dimensionTokens ctx.types ts
@@ -366,8 +252,17 @@ def assemblyHeader (ts : Array Token) (h : Frame.Logical.Header) : Except String
 def assemblyPrefix (ts : Array Token) :=
   ts[0]?.any (·.text == "private") && ts[1]?.any (·.text == "asm")
 
+/-- Braced modules consume the opening delimiter before reading a signature.
+    Braces after the inline body marker can enclose a static expression. -/
+def checkLineHeader (path : String) (tokens : Array Token) : Except String Unit := do
+  let some i := tokens.findIdx? (·.text == "{") | return ()
+  if (Frame.Logical.bodyMarker? tokens true).any (· < i) then return ()
+  failAt path tokens[i]!.toSite "S_SYNTAX"
+    "a braced procedure needs a module header. Start the file with 'module name;' or indent the body without braces or semicolons."
+
 def Context.header (ctx : Context) (s : Scope) (r : Row) (overlays : Overlays) := do
   let tokens ← ctx.tokens r
+  checkLineHeader ctx.path tokens
   let assembly := assemblyPrefix tokens
   let input := if assembly then tokens.eraseIdx! 1 else tokens
   let h ← Frame.Logical.parseTokens ctx.path ctx.file input s.signatures

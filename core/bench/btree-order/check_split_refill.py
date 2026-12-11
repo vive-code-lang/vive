@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess as sp
 import sys
 
-from recover_check import BIN, CORE, HERE, native
+from recover_check import BIN, CORE, HERE, Call, check_calls, native
 
 out = Path(sys.argv[1])
 out.mkdir()
@@ -24,10 +24,12 @@ rows = native(out/'trace',[(*c,-1) for c in cases])
 (out/'rust.tsv').write_text('\n'.join(stock)+'\n')
 (out/'native.tsv').write_text('\n'.join(rows)+'\n')
 calls = {}
+digests = {}
 for c,expected,row in zip(cases,stock,rows,strict=True):
     ok,digest,attempts = map(int,row.split())
     assert ok == 1 and digest == int(expected), (c,expected,row)
     calls[c] = attempts
+    digests[c] = int(expected)
 deltas = []
 for n,q in dict.fromkeys(c[:2] for c in cases):
     base = calls[n,q,0,0]
@@ -45,15 +47,11 @@ with (out/'denials.tsv').open('w') as journal:
     for c,row in zip(denials,failed,strict=True):
         print(*c,row,sep='\t',file=journal)
         ok,digest,_ = map(int,row.split())
-        assert (ok,digest) == ((1,int(stock[cases.index(c[:4])])) if c[4] == calls[c[:4]] else (0,0)), (c,row)
-refs = []
-for c in cases[::5]:
-    for d in (-1,calls[c]-1,calls[c]):
-        flags = [] if d < 0 else ['--deny-allocation',str(d)]
-        value = json.loads(sp.check_output([BIN/'nativeC','reference',source,'split_refill',*map(str,c),*flags]))
-        ok = d < 0 or d == calls[c]
-        assert value == dict(status='ok' if ok else 'err',result=int(stock[cases.index(c)]) if ok else None), (c,d,value)
-        refs.append(dict(case=c,deny=d,result=value))
+        assert (ok,digest) == ((1,digests[c[:4]]) if c[4] == calls[c[:4]] else (0,0)), (c,row)
+samples = [Call('split_refill', c, digests[c] if d < 0 or d == calls[c] else None, deny=d)
+           for c in cases[::5] for d in (-1, calls[c]-1, calls[c])]
+observed = check_calls(source, samples, CORE)
+refs = [dict(case=c.args, deny=c.deny, result=row) for c, row in zip(samples, observed)]
 (out/'reference.json').write_text(json.dumps(refs)+'\n')
 result = dict(cases=len(cases),denial_histories=len(denials),references=len(refs),deltas=deltas)
 (out/'qualification.json').write_text(json.dumps(result,indent=2)+'\n')

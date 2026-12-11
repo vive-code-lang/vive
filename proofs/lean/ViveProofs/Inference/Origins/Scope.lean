@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration.Solver
-import ViveProofs.Effects.Generation.Flow
+import Std.Data.TreeMap.Lemmas
+import Vive.Surface.Elaboration.Problem
+import ViveProofs.Effects.Generation.Relations
 
 /-! The visible local declarations and the allowed source bindings stored by elaboration. -/
 namespace ViveProofs.Inference.Origins
@@ -48,10 +49,10 @@ theorem insert {k : Key} (prev : accounted r tab) (token_ : r k tok) : accounted
 theorem bind_locals {q z : Problem} (known : visible q bs) (l : Local)
     (put : z.locals = q.locals.insert l.token.text l) : visible z (l.token :: bs) := by
   intro name
-  rw [put,Std.HashMap.getElem?_insert]
+  rw [put,Std.TreeMap.getElem?_insert]
   by_cases e : l.token.text = name
   · simp [nearest,e]
-  · simp only [beq_iff_eq,e,↓reduceIte]
+  · simp only [Std.compare_eq_iff_eq,e,↓reduceIte]
     simpa [nearest,e] using known name
 
 def Flow (r : Origin) (start stop : Scope) (q z : Problem) := Agrees r start q → Agrees r stop z

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.Slot
+import Vive.Core.HostEntry.Carrier
 import Vive.Identifier
 import Vive.Core.Native.Mask
 
@@ -14,7 +15,7 @@ structure Lane where
   name : String
 
 def Lane.carrier (lane : Lane) : Ty :=
-  if lane.formal.ty == .boolean then .word else lane.formal.ty
+  lane.formal.ty.hostResultCarrier
 
 structure Publication where
   resultType : Option String

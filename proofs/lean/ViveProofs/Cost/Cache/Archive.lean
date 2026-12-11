@@ -44,10 +44,12 @@ def Job.check (j : Job) (cache : Archive) (f : Refine) := j.batch.check j.bound.
 
 theorem binds (p env identity saved f) :
     bindBodies p false env (some (packageMemo identity saved f)) =
-      bindBodies p false env (some (packageMemo identity {} plain)) := rfl
+      bindBodies p false env (some (packageMemo identity {} plain)) := by
+  simp only [bindBodies,lowerSlices,packageMemo,Option.map,Option.isSome]
 
 theorem binding (ok : Request.prepare r = .ok j) (prev f) :
     bindBodies j.program false j.env (some (j.memo prev f)) = .ok j.bound := by
+  rw [Job.memo,binds]
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
   obtain ⟨⟨_,_⟩,_,ok⟩ := Result.bind_ok ok
   obtain ⟨_,_,ok⟩ := Result.bind_ok ok
@@ -89,6 +91,7 @@ theorem written (done : Request.produce r prev f = .ok product) :
     rw [bound]; rfl
   obtain ⟨_,_,more⟩ := Result.bind_ok done
   obtain ⟨_,_,done⟩ := Result.bind_ok more
+  simp only [Vive.Compiler.Package.publicationRows_eq] at done
   cases done
   refine ⟨j,s.rows,ready,values,?_⟩
   intro pair mem

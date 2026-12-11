@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.MappedC.Bodies.Local
 import Vive.Core.Native.MappedC.Bodies.Calls
-import Vive.Core.Native.ScalarC.Workers
+import Vive.Certification.Traversal
 
 /-!
 # A closed group of mapped workers
@@ -116,7 +116,7 @@ structure Valid (u : Inventory) (keys : List Key) (w : Context) (extra : Extensi
 def validate (u : Inventory) (keys : List Key) (w : Context) (extra : Extension := .closed)
     (reader : extra.Reader := extra.empty) : Result (PLift (Valid u keys w extra)) := do
   if h : w.layout u.schema ∧ w.proc.decl.nativeLeaf.isNone ∧ w.worker.entry = C.label 0 ∧ w.next 0 (inputs w.proc) then
-    let table ← ScalarC.Workers.each (fun i => checkPair u keys w i extra reader) w.labels
+    let table ← Certification.all (fun i => checkPair u keys w i extra reader) w.labels
     return ⟨⟨h.1,h.2.1,h.2.2.1,h.2.2.2,fun i inside => table.down i (Context.considered inside)⟩⟩
   else throw s!"{w.proc.decl.name}: unsupported C worker signature or entry"
 
@@ -158,7 +158,7 @@ def group (u : Inventory) (key : Key) (extra : Extension := .closed)
   | some root =>
     let members := u.keys key
     if has : key ∈ members then
-      let checked ← ScalarC.Workers.each (check u members extra reader) members
+      let checked ← Certification.all (check u members extra reader) members
       return ⟨members,root,hit,has,checked.down⟩
     else throw "missing root in the selected C worker group"
 

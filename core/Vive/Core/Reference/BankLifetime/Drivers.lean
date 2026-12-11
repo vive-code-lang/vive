@@ -35,31 +35,13 @@ private theorem reply (plan : Inspected p rule P World.nextBank (Scheduler.activ
   | returned site prepared resolved native delivered =>
     rename_i ps _ _ _
     have held := ok _ _ (Interleaving.Hosted.found resolved) (by simp [native]) _ _ _ _ _ delivered
-    have args := (picked prepared).recover (held.trans (parents ps _)) (ready.code.calls site).1.1
+    have args := (picked prepared).recover (held.trans (parents ps _)) (ready.code.calls site).1
     exact ⟨.live (ready.here rfl ((ready.code.edges site).1.within _) rfl rfl rfl),
       (Table.Flow.frame args.evolution).left _⟩
 
 theorem activity_of_select (ran : Interleaving.Hosted.select driver p cfg policy launch a (w,host) = .ok (t,z,after)) :
-    ∃ used, Activity driver p cfg used a w host t z after := by
-  have ordinary (ran : Interleaving.Hosted.advance driver p cfg policy a (w,host) = .ok (t,z,after)) :
-      ∃ used, Activity driver p cfg used a w host t z after := by
-    unfold Interleaving.Hosted.advance Except.map at ran
-    split at ran <;> try contradiction
-    rename_i val _
-    have event := val.property
-    rw [Except.ok.inj ran] at event
-    exact ⟨policy,event⟩
-  unfold Interleaving.Hosted.select at ran
-  split at ran
-  · split at ran
-    · unfold Except.map at ran
-      split at ran <;> try contradiction
-      rename_i pair took
-      obtain ⟨_,_⟩ := pair
-      cases ran
-      exact ⟨_,.ordinary took⟩
-    · exact ordinary ran
-  · exact ordinary ran
+    ∃ used, Activity driver p cfg used a w host t z after :=
+  (Interleaving.Hosted.select_step ran).activity
 
 theorem selectWhen (plan : ∀ policy, Inspected p rule P World.nextBank (Scheduler.active p cfg policy)) (ok : Compatible p driver) :
     Inspected p rule P (fun h : World × σ => h.1.nextBank) (Interleaving.Hosted.select driver p cfg policy launch) := by

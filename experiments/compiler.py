@@ -1,7 +1,6 @@
 """Isolated typed arithmetic frontend and Clang bridge; not the full proposed language."""
 import ctypes
 import functools
-import json
 import re
 import shutil
 import subprocess
@@ -27,9 +26,11 @@ BUILTINS = {'wrapping_add': dict(params=[('left', 'i64'), ('right', 'i64')], res
 
 class Program(list):
     """Function sequence with optional source-domain and closed-interface metadata."""
-    def __init__(self,functions=(),domains=None):
+    def __init__(self, domains, functions=()):
         super().__init__(functions)
-        self.domains=domains or {}
+        self.domains = domains
+        self.manifest = None
+        self.public_exports = None
 
 
 class Parser:
@@ -91,7 +92,7 @@ class Parser:
         return sign*int(token)
 
     def program(self):
-        functions = Program(domains=self.domains)
+        functions = Program(self.domains)
         if self.peek() == 'module':
             self.pop(); self.name()
             while self.peek() == '.':
@@ -127,7 +128,6 @@ class Parser:
             functions.append(dict(name=name, params=params, result=result, body=self.block(),public=public))
         if not functions:
             self.fail('Expected at least one function')
-        functions.domains=self.domains
         return functions
 
     def block(self):
@@ -202,9 +202,6 @@ class Parser:
 
 
 def check(functions):
-    if getattr(functions,'domains',None):
-        from domain_frontend import infer_and_lower
-        return check(infer_and_lower(functions))
     signatures = dict(BUILTINS)
     for function in functions:
         name = function['name']
@@ -324,12 +321,16 @@ static bl_i64 bl_rem(bl_i64 a, bl_i64 b) { if (!b || (a==BL_MIN && b==-1)) __bui
 
 
 def emit(functions, exports=None):
-    counter = [0]
+    exported = set(exports or ())
+    helpers = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem'}
+    counter = 0
 
     def ordered(values, finish):
+        nonlocal counter
         names, declarations = [], []
         for value in values:
-            name = f'bl_tmp_{counter[0]}'; counter[0] += 1
+            name = f'bl_tmp_{counter}'
+            counter += 1
             names.append(name); declarations.append(f'__auto_type {name} = {value};')
         return '({ ' + ' '.join(declarations) + ' ' + finish(names) + '; })'
 
@@ -344,7 +345,6 @@ def emit(functions, exports=None):
         if kind == 'unary':
             return '((bl_bool)!' + expr(node[2]) + ')' if node[1] == '!' else 'bl_sub(0,' + expr(node[2]) + ')'
         operator, left, right = node[1], expr(node[2]), expr(node[3])
-        helpers = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem'}
         if operator in helpers:
             return ordered([left, right], lambda args: f'bl_{helpers[operator]}({args[0]},{args[1]})')
         if operator in ('&&', '||'):
@@ -371,117 +371,161 @@ def emit(functions, exports=None):
     def signature(function):
         result = 'bl_i64' if function['result'] == 'i64' else 'bl_bool'
         args = ', '.join(('bl_i64' if t == 'i64' else 'bl_bool') + ' v_' + n for n, t in function['params']) or 'void'
-        visibility = '__attribute__((visibility("default"))) ' if exports is not None and function['name'] in exports else ''
-        storage='static ' if function.get('internal') else ''
+        visibility = '__attribute__((visibility("default"))) ' if function['name'] in exported else ''
+        storage = 'static ' if function.get('internal') else ''
         return f'{storage}{visibility}{result} bl_fn_{function["name"]}({args})'
 
-    lines = [PRELUDE] + [signature(f) + ';' for f in functions]
+    declarations, definitions = [PRELUDE], []
     for function in functions:
-        lines.append(signature(function) + ' {'); lines.extend(body(function['body'])); lines.append('}')
-    return '\n'.join(lines) + '\n'
+        head = signature(function)
+        declarations.append(head + ';')
+        definitions.append(head + ' {')
+        definitions.extend(body(function['body']))
+        definitions.append('}')
+    return '\n'.join(declarations + definitions) + '\n'
 
 
 def compile_source(source):
-    return check(Parser(source).program())
+    functions = Parser(source).program()
+    if functions.domains:
+        from domain_frontend import infer_and_lower
+        functions = infer_and_lower(functions)
+    return check(functions)
 
 
-@functools.lru_cache(maxsize=1)
+@functools.cache
+def rust_sysroot(rustc):
+    return Path(subprocess.check_output([rustc, '--print', 'sysroot'], text=True).strip())
+
+
+def rust_linker(name):
+    rustc = shutil.which('rustc')
+    if rustc:
+        paths = rust_sysroot(rustc).glob(f'lib/rustlib/*/bin/{name}')
+        return next(map(str, paths), None)
+
+
+@functools.cache
 def elf_linker():
-    found=shutil.which('ld.lld')
-    if found:return found
-    if shutil.which('rustc'):
-        sysroot=Path(subprocess.check_output(['rustc','--print','sysroot'],text=True).strip())
-        found=list(sysroot.glob('lib/rustlib/*/bin/gcc-ld/ld.lld'))
-        if found:return str(found[0])
-    return None
+    return shutil.which('ld.lld') or rust_linker('gcc-ld/ld.lld')
 
 
 def native_link_flags():
-    flags=['-Wl,--gc-sections','-Wl,--build-id=none','-Wl,-z,relro,-z,now']
-    linker=elf_linker()
-    if linker:flags.append('-fuse-ld='+linker)
+    flags = ['-Wl,--gc-sections', '-Wl,--build-id=none', '-Wl,-z,relro,-z,now']
+    linker = elf_linker()
+    if linker:
+        flags.append('-fuse-ld=' + linker)
     return flags
 
 
+def wasm_link_flags(output, exports):
+    flags = ['--target=wasm32', '-nostdlib', '-Wl,--no-entry']
+    linker = shutil.which('wasm-ld')
+    if not linker and (lld := rust_linker('rust-lld')):
+        linker = output.parent.resolve() / 'toolchain/wasm-ld'
+        linker.parent.mkdir(exist_ok=True)
+        if not linker.exists():
+            linker.symlink_to(lld)
+    if linker:
+        # Keep the symlink name. LLD selects its driver from the executable name.
+        flags.append(f'-fuse-ld={Path(linker).absolute()}')
+    return flags + ['-Wl,--export=bl_fn_' + name for name in exports]
+
+
+def compile_artifact(clang, source, output, flags, levels):
+    attempts = {}
+    for level in levels:
+        path = output if len(levels) == 1 else output.with_name(f'{output.stem}.opt{level[2:]}{output.suffix}')
+        command = [clang, '-std=gnu11', '-fno-strict-aliasing', '-fno-fast-math',
+                   '-ffunction-sections', '-fdata-sections', level, *flags, str(source), '-o', str(path)]
+        started = time.perf_counter()
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode:
+            raise Diagnostic('T002', result.stderr.strip())
+        attempts[path] = dict(optimization=level, bytes=path.stat().st_size,
+                              seconds=time.perf_counter() - started, command=command)
+
+    # Insertion order breaks ties in favor of the first level.
+    winner = min(attempts, key=lambda path: attempts[path]['bytes'])
+    if winner != output:
+        staged = output.with_name(output.name + '.staged')
+        shutil.copy2(winner, staged)
+        staged.replace(output)
+    return attempts[winner], list(attempts.values())
+
+
+def default_output(source, target):
+    suffix = '.wasm' if target == 'wasm' else '.so'
+    return Path('experiments/out') / (source.stem + suffix)
+
+
 def build(source_path, target='native', profile='size', output=None, exports=None, unwind_tables='keep'):
-    source_path = Path(source_path)
-    functions = compile_source(source_path.read_text())
-    if exports is None and hasattr(functions,'public_exports'):exports=functions.public_exports
+    source = Path(source_path)
+    return build_program(compile_source(source.read_text()), target, profile,
+                         output or default_output(source, target), exports, unwind_tables)
+
+
+def build_program(functions, target, profile, output, exports=None, unwind_tables='keep'):
+    """Compile the same checked program whose entry and contracts the caller inspected."""
+    if exports is None:
+        exports = functions.public_exports
     if exports is not None:
-        exports=sorted(set(exports))
-        missing=set(exports)-{f['name'] for f in functions if not f.get('internal')}
-        if missing:raise Diagnostic('T004','Unknown export: '+', '.join(sorted(missing)))
+        requested = set(exports)
+        missing = requested - {f['name'] for f in functions if not f.get('internal')}
+        if missing:
+            raise Diagnostic('T004', 'Unknown export: ' + ', '.join(sorted(missing)))
+        exports = sorted(requested)
+    names = exports if exports is not None else [f['name'] for f in functions]
     clang = shutil.which('clang')
     if not clang:
         raise Diagnostic('T001', 'Clang is required for the feasibility bridge')
-    output = Path(output) if output else Path('experiments/out') / (source_path.stem + ('.wasm' if target == 'wasm' else '.so'))
+    output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    c_path = output.with_suffix('.c'); c_path.write_text(emit(functions,exports))
-    flags = {'dev': ['-O0', '-g'], 'size': ['-Oz', '-Wl,--strip-all'], 'speed': ['-O3', '-Wl,--strip-all']}[profile]
-    command = [clang, '-std=gnu11', '-fno-strict-aliasing', '-fno-fast-math', '-ffunction-sections', '-fdata-sections'] + flags
-    if exports is not None:command+=['-fvisibility=hidden']
+    c_path = output.with_suffix('.c')
+    c_path.write_text(emit(functions, exports))
+
+    levels = {'dev': ('-O0',), 'speed': ('-O3',),
+              'size': ('-O3', '-Os', '-Oz') if target == 'native' else ('-Oz',)}[profile]
+    flags = ['-g' if profile == 'dev' else '-Wl,--strip-all']
+    if exports is not None:
+        flags.append('-fvisibility=hidden')
     if target == 'wasm':
-        command += ['--target=wasm32', '-nostdlib', '-Wl,--no-entry']
-        if not shutil.which('wasm-ld') and shutil.which('rustc'):
-            sysroot = subprocess.check_output(['rustc', '--print', 'sysroot'], text=True).strip()
-            candidates = list(Path(sysroot).glob('lib/rustlib/*/bin/rust-lld'))
-            if candidates:
-                linker = output.parent.resolve() / 'toolchain/wasm-ld'
-                linker.parent.mkdir(exist_ok=True)
-                if not linker.exists():
-                    linker.symlink_to(candidates[0])
-                command += ['-fuse-ld=' + str(linker)]
-        command += ['-Wl,--export=bl_fn_' + name for name in (exports if exports is not None else [f['name'] for f in functions])]
+        flags += wasm_link_flags(output, names)
+        linker_policy = 'wasm'
+        unwind_tables = 'not-applicable'
     else:
-        command += ['-shared', '-fPIC', '-nostdlib'] + native_link_flags()
-        command += ['-funwind-tables','-fasynchronous-unwind-tables'] if unwind_tables=='keep' else ['-fno-unwind-tables','-fno-asynchronous-unwind-tables']
-    command += [str(c_path), '-o', str(output)]
-    attempts=[]
-    if target=='native' and profile=='size':
-        # Release-only bounded search; parse and check once. Do not assume Oz
-        # produces the smallest linked artifact. At equal bytes prefer O3/Os.
-        candidates=[]
-        for optimization in ('-O3','-Os','-Oz'):
-            candidate=output.with_name(output.stem+'.opt'+optimization[2:]+output.suffix)
-            invocation=[optimization if arg=='-Oz' else arg for arg in command]
-            invocation[-1]=str(candidate)
-            started=time.perf_counter();result=subprocess.run(invocation,capture_output=True,text=True)
-            if result.returncode:raise Diagnostic('T002',result.stderr.strip())
-            attempts.append(dict(optimization=optimization,bytes=candidate.stat().st_size,
-                                 seconds=time.perf_counter()-started,command=invocation))
-            candidates.append(candidate)
-        selected=min(range(len(candidates)),key=lambda i:(attempts[i]['bytes'],i))
-        staged=output.with_name(output.name+'.staged')
-        shutil.copy2(candidates[selected],staged);staged.replace(output)
-        command=attempts[selected]['command']
-    else:
-        started=time.perf_counter();result=subprocess.run(command,capture_output=True,text=True)
-        if result.returncode:raise Diagnostic('T002',result.stderr.strip())
-        attempts.append(dict(optimization=next(arg for arg in command if arg.startswith('-O')),
-                             bytes=output.stat().st_size,seconds=time.perf_counter()-started,command=command))
-    return dict(artifact=str(output), bytes=output.stat().st_size, target=target, profile=profile, command=command,
-                implementation='numeric-domain-subset-v1' if hasattr(functions,'manifest') else 'arithmetic-feasibility-subset-v2', generated_c=str(c_path),
-                exports=exports if exports is not None else [f['name'] for f in functions],
-                backend_attempts=attempts,selection='smallest linked bytes; equal-size preference O3, Os, Oz' if target=='native' and profile=='size' else 'fixed optimization level',
-                unwind_tables=unwind_tables if target=='native' else 'not-applicable',
-                linker_policy='lld' if target=='native' and elf_linker() else ('system' if target=='native' else 'wasm'))
+        flags += ['-shared', '-fPIC', '-nostdlib'] + native_link_flags()
+        flags += (['-funwind-tables', '-fasynchronous-unwind-tables'] if unwind_tables == 'keep'
+                  else ['-fno-unwind-tables', '-fno-asynchronous-unwind-tables'])
+        linker_policy = 'lld' if elf_linker() else 'system'
+
+    winner, attempts = compile_artifact(clang, c_path, output, flags, levels)
+    selection = ('smallest linked bytes; equal-size preference O3, Os, Oz' if len(levels) > 1
+                 else 'fixed optimization level')
+    implementation = 'numeric-domain-subset-v1' if functions.domains else 'arithmetic-feasibility-subset-v2'
+    return dict(artifact=str(output), bytes=winner['bytes'], target=target, profile=profile,
+                command=winner['command'], implementation=implementation, generated_c=str(c_path),
+                exports=names, backend_attempts=attempts, selection=selection,
+                unwind_tables=unwind_tables, linker_policy=linker_policy)
 
 
 def run(source_path, value=10, entry='kernel', profile='size'):
-    functions = compile_source(Path(source_path).read_text())
+    source = Path(source_path)
+    functions = compile_source(source.read_text())
     function = next((f for f in functions if f['name'] == entry), None)
     if not function or [t for _, t in function['params']] != ['i64'] or function['result'] != 'i64':
         raise Diagnostic('T003', 'Run requires an entry with one i64 parameter and i64 result')
-    if hasattr(functions,'public_exports') and entry not in functions.public_exports:
-        raise Diagnostic('T003','Run requires a public entry in the numeric-domain subset')
+    if functions.domains and not function.get('public'):
+        raise Diagnostic('T003', 'Run requires a public entry in the numeric-domain subset')
     if value < -9223372036854775808 or value > 9223372036854775807:
         raise Diagnostic('E0107', 'Run input exceeds i64')
-    if function.get('parameter_contracts'):
-        contract=function['parameter_contracts'][0]
-        if contract in getattr(functions,'source_domains',{}):
-            low,high=functions.source_domains[contract]
-            if not low<=value<=high:raise Diagnostic('E0304',f'Input {value} is outside {contract} [{low}, {high}]')
-    result = build(source_path, profile=profile)
+    if functions.domains:
+        contract = function['parameter_contracts'][0]
+        if contract in functions.domains:
+            low, high = functions.domains[contract]
+            if not low <= value <= high:
+                raise Diagnostic('E0304', f'Input {value} is outside {contract} [{low}, {high}]')
+    result = build_program(functions, 'native', profile, default_output(source, 'native'))
     library = ctypes.CDLL(str(Path(result['artifact']).resolve()))
     callable_fn = getattr(library, 'bl_fn_' + entry)
     callable_fn.argtypes = [ctypes.c_longlong]; callable_fn.restype = ctypes.c_longlong

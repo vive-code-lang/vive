@@ -9,11 +9,6 @@ open Interleaving.Hosted (SameSlots)
 open Provider (Invocations Boundary)
 variable {p : Checked} {q handler : CheckedProc} {oracle inner : Provider.Oracle σ} {args last : Slots}
 
-/-- A callback receiver either keeps its loan identity throughout
-    the invocation or holds a value free of byte descriptors. -/
-def receiver (p : Checked) (q : CheckedProc) := q.decl.callback.isNone || q.decl.args[0]?.any fun s =>
-  Provider.loan s || (detached p.records (layout p.records s.ty) && !Schedule.descriptor q 0)
-
 private theorem outside (input : Inputs p.records q.decl last) (slot : q.decl.args[0]? = some s)
     (shape : detached p.records (layout p.records s.ty)) (read : Present last[0]! v) : False := by
   obtain ⟨x, seen, contains⟩ := read
@@ -73,8 +68,6 @@ theorem Plan.callback [Measure] (plan : Plan p) (resolved : p.findProc? name = s
     · simpa only [CallInventory.value_eq_join, equal] using seen
     · exact (absent v seen).elim
 
-def receivers (p : Checked) := p.procs.all (receiver p)
-
 /-- Discharge the complete serial reply obligation from actual
     invocations of typed handlers in their own provider environment.
     The receiver criterion can be checked on the selected graph. -/
@@ -102,7 +95,7 @@ def BorrowedTail (driver tail : Slots) (a b : Nat → Nat := fun _ => 1) :=
 private theorem sameReceiver [Measure] (cb : Provider.Callback p q.decl handler) :
     stride p q 0 = stride p handler 0 := by
   obtain ⟨_, _, parent, current, ty, _⟩ := Foreign.callback_context cb.checked
-  simp only [List.zip_nil_right, Disposal.subst_empty] at ty
+  simp only [List.zip_nil_right, Ty.subst_empty] at ty
   simp only [stride, Hosted.width, formalSlot current, formalSlot parent, ty]
 
 theorem Backing.delegate (init : Backing p args m a) (tail : BorrowedTail args offered a b) (receiver : a 0 = b 0) :

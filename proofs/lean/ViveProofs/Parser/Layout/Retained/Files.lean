@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Sources.Files
 import ViveProofs.Parser.Layout.Retained.Pending
 
 /-! Logical sources returned by the whole-program file catalog are
@@ -49,7 +50,7 @@ theorem Payload.logical (claim : Payload snap file proc s) (logical : Logical s)
   · exact yes
   · simp [Logical,physical.physical] at logical
 
-theorem payload (h : directSource schemas env file target snap resolve = .ok (some (.framed worker)))
+theorem payload (h : directSource (LogicalSource.prepare schemas env file snap) target resolve = .ok (some (.framed worker)))
     (same : bare worker = bare s) : Payload snap file target.name s := by
   rcases direct_origin h with h | h
   · exact .inl (h.atWorker same)
@@ -65,9 +66,19 @@ def FileEntry (read : SnapshotReader) (files : Vive.Source.Files) (file proc : S
 abbrev FileBody := FileEntry FromText
 abbrev FileFrame := FileEntry Payload
 
+theorem document_source {prepare : String → α → β} (found : (indexDocuments inputs prepare)[file]? = some doc) :
+    ∃ text, inputs.lookup file = some text ∧ (file,text) ∈ inputs ∧ doc.get = prepare file text := by
+  rw [indexDocuments,Vive.Analysis.Associations.lookup_indexBy] at found
+  obtain ⟨⟨path,text⟩,hit,rfl⟩ := Option.map_eq_some'.mp found
+  have same : path = file := by simpa using List.find?_some hit
+  subst path
+  refine ⟨text,?_,List.mem_of_find?_eq_some hit,rfl⟩
+  rw [← Vive.Analysis.Associations.lookup_table]
+  exact (Vive.Analysis.Associations.lookup_indexBy Prod.fst Prod.snd inputs file).trans (by rw [hit]; rfl)
+
 theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ (Synthetic s ∨ ∃ proc, Requested n s proc ∧ FileFrame files q.decl.origin proc s) := by
-  unfold fileCatalog at ok
+  unfold fileCatalog FileSource.catalog at ok
   obtain ⟨q,member,rfl,cell⟩ := catalog_origin ok
   dsimp only at cell
   obtain ⟨provider,_,cell⟩ := bind_ok cell
@@ -78,33 +89,40 @@ theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))
   · cases cell
   obtain ⟨_,_,cell⟩ := bind_ok cell
   obtain ⟨slices,_,cell⟩ := bind_ok cell
-  rcases projection_origin cell with synthetic | ⟨proc,resolve,worker,name,same,body⟩
+  rcases projection_origin cell with synthetic | ⟨proc,lookup,worker,name,same,origin,body⟩
   · exact ⟨q,member,rfl,.inl synthetic⟩
   refine ⟨q,member,rfl,.inr ⟨proc.name,name,?_⟩⟩
+  rw [←origin]
   split at body
   · obtain ⟨_,_,body⟩ := bind_ok body
     split at body <;> cases body
   obtain ⟨_,_,body⟩ := bind_ok body
   split at body
-  · rename_i unit prepared
-    obtain ⟨env,_,body⟩ := bind_ok body
+  · rename_i doc found
+    obtain ⟨unit,_,mem,made⟩ := document_source found
+    rw [made] at body
+    dsimp only at body
+    obtain ⟨reader,mapped,body⟩ := bind_ok body
+    unfold Except.map at mapped
+    split at mapped <;> cases mapped
     obtain ⟨authored,hit,body⟩ := bind_ok body
     cases authored with
     | some a =>
       cases body
-      exact .inr ⟨unit,prepared,(registered hit).atWorker same⟩
+      exact .inr ⟨unit,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp mem,(registered hit).atWorker same⟩
     | none =>
       obtain ⟨_,_,body⟩ := bind_ok body
-      split at body
-      · obtain ⟨_,_,body⟩ := bind_ok body
-        split at body <;> cases body
-      · cases body
+      obtain ⟨_,_,body⟩ := bind_ok body
+      split at body <;> cases body
   obtain ⟨_,_,body⟩ := bind_ok body
   split at body
-  · rename_i text retained
-    split at body
-    · cases body
-    obtain ⟨_,_,body⟩ := bind_ok body
+  · rename_i doc found
+    obtain ⟨entry,lookup,prepared⟩ := Option.bind_eq_some.mp found
+    obtain ⟨text,retained,_,made⟩ := document_source lookup
+    rw [made] at prepared
+    split at prepared
+    · cases prepared
+    cases prepared
     exact .inl ⟨text,retained,payload body same⟩
   · cases body
 

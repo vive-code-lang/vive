@@ -201,14 +201,9 @@ private def Original (p : Program) (hs : List Proc) (es : List SliceInterface) (
 
 private theorem original (done : ExclusiveSlices.lower p hs es name retain = .ok (q,ws,authored,rs)) :
     Original p hs es q authored := by
-  simp only [ExclusiveSlices.lower,pure_bind] at done
-  split at done
-  · obtain ⟨_,first,done⟩ := bind_ok done
-    obtain ⟨_,attach,done⟩ := bind_ok done
-    repeat' obtain ⟨_,_,done⟩ := bind_ok done
-    cases Except.ok.inj done
-    exact ⟨_,first,attach⟩
-  · cases done; rfl
+  cases ExclusiveSlices.emission done with
+  | unchanged => rfl
+  | expanded _ _ first attach => exact ⟨_,first,attach⟩
 
 variable {p : Program} {deps : Imports} {bound : BoundBodies} {concrete : Bool} {memo : Option Memo}
 
@@ -277,21 +272,21 @@ def Spelling (line : Line) (call : Vive.Source.Invocation) (name : String) :=
 
 theorem call_callee (prepared : prepareCall p scope methods d visible b line pc call results = .ok out) :
     ∃ name callee, Spelling line call name ∧ scope.resolveCall d.layoutSite name = .ok callee := by
+  unfold prepareCall at prepared
   obtain ⟨target,args,edge⟩ := call
+  obtain ⟨⟨name,types⟩,spelled,rest⟩ := Result.bind_ok prepared
+  obtain ⟨callee,found,_⟩ := Result.bind_ok rest
+  refine ⟨name,callee,?_,Result.of_mapError found⟩
   cases h : line.resolvedCall with
   | none =>
-    simp only [prepareCall,h,pure_bind] at prepared
-    obtain ⟨⟨name,spellings⟩,raw,prepared⟩ := Result.bind_ok prepared
-    obtain ⟨_,_,prepared⟩ := Result.bind_ok prepared
-    obtain ⟨q,resolved,_⟩ := Result.bind_ok prepared
-    refine ⟨name,q,?_,resolved⟩
+    simp only [readTarget,h] at spelled
+    obtain ⟨⟨_,spellings⟩,raw,spelled⟩ := Result.bind_ok spelled
+    obtain ⟨_,_,spelled⟩ := Result.bind_ok spelled
+    cases Except.ok.inj spelled
     simp only [Spelling,h]
     exact ⟨spellings,raw⟩
   | some ts =>
-    cases ts <;> simp only [prepareCall,h,pure_bind] at prepared
-    all_goals
-      obtain ⟨q,resolved,_⟩ := Result.bind_ok prepared
-      exact ⟨_,q,by simp [Spelling,h],resolved⟩
+    cases ts <;> simp only [readTarget,h] at spelled <;> cases Except.ok.inj spelled <;> simp [Spelling,h]
 
 end Vive.Core.Check.Elaboration
 

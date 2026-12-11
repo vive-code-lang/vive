@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family
+import ViveProofs.Parser.Family.Fragment.Blocks
 import ViveProofs.Parser.Family.Fragment.Placement
 import ViveProofs.Parser.Family.Pass.Determinism
+import ViveProofs.Parser.Family.Pass.Refusal
 
 /-! Whole-file expansion combines a unique declaration pass
     with a unique series of fragment trees. The returned text
@@ -9,7 +11,7 @@ import ViveProofs.Parser.Family.Pass.Determinism
 namespace ViveProofs.Parser.Family
 open Vive.Surface.Frame (ExpandedRow TemplateScope expandFamilies)
 open Vive.Surface.Frame.FamilyPass (Prepared prepare)
-open Vive.Surface.Frame.FamilyFragment (execute finish)
+open Vive.Surface.Frame.FamilyFragment (finish)
 open Fragment (Tree Roots leaves packed)
 open Vive.Core.Result (bind_ok)
 
@@ -73,8 +75,8 @@ theorem stages_iff : expandFamilies path src deps codes = .ok out ↔
   · intro h
     obtain ⟨p,pre,end_⟩ := bind_ok h
     have first := Pass.prepare_iff.mp pre
-    obtain ⟨_,execute_,_⟩ := bind_ok end_
-    obtain ⟨ts,roots,_⟩ := (Fragment.read_iff first).mp execute_
+    obtain ⟨_,collected,_⟩ := bind_ok end_
+    obtain ⟨ts,roots,_⟩ := (Fragment.read_iff first).mp collected
     have t : Trace path src deps p ts codes := ⟨first,roots⟩
     exact ⟨p,ts,t,t.run.symm.trans h⟩
   · rintro ⟨_,_,t,done⟩; exact t.run.trans done

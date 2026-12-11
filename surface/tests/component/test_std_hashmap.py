@@ -5,11 +5,10 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-import unittest
 
-from benchmarks.build import lake_for
+from scripts.lean_tools import lake_for
 from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import ProviderTestCase, collection_rows
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/stdlib/hashmap'
@@ -23,21 +22,8 @@ CAPACITY = ROOT/'surface/tests/stdlib/hashmap-capacity'
 CLEARING = ROOT/'surface/tests/stdlib/hashmap-clearing'
 
 
-class StandardHashmap(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
-    @classmethod
-    def setUpClass(cls):
-        temporary = tempfile.TemporaryDirectory(prefix='vive-hashmap-tests-')
-        cls.addClassCleanup(temporary.cleanup)
-        cls.directory = Path(temporary.name)
-        cls._provider = None
-
-    def setUp(self):
-        if type(self)._provider is None:
-            type(self)._provider = self.provider(CORE, self.directory)
-        self.library = type(self)._provider
+class StandardHashmap(ProviderTestCase):
+    provider_path = CORE
 
     def test_direct_and_wire_Core_properties_discharge_without_erasing_other_authority(self):
         snapshot = self.directory/'actual-interface.json'
@@ -115,8 +101,6 @@ class StandardHashmap(unittest.TestCase):
         # The recorded keys no longer collide. These four start at bucket 7
         # of 8 under Fibonacci placement, so removal must shift across zero.
         cases.append({'inputs': [8, 21, 55, 144], 'deny_allocation': -1, 'words': [0, 10, 0, 2]})
-        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
-        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
         expected = [{'status':'returned', 'words':case['words'], 'allocation_attempts':1,
                      'elements_held':0, 'fault':None} for case in cases]
         with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
@@ -133,11 +117,7 @@ class StandardHashmap(unittest.TestCase):
                     target = self.directory/('remove-'+mode+'.vive')
                     target.write_text(core)
                     self.core_admits(target)
-                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
-                        'env', 'lean', '--run', reference, target, *arguments],
-                        capture_output=True, text=True, timeout=120)
-                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
+                    self.assertEqual(collection_rows(target, cases), expected)
 
     def test_upsert_replaces_in_place_and_keeps_insert_only_duplicates(self):
         module = load(LIBRARY, self.library)
@@ -158,22 +138,9 @@ class StandardHashmap(unittest.TestCase):
             export(module, 'upsert')
         self.assertEqual(caught.exception.code, 'S_ENTRY')
         cases = json.loads((UPSERT/'CASES.json').read_text())
-        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
-        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
         expected = [{'status':'returned', 'words':case['words'], 'allocation_attempts':attempt,
                      'elements_held':0, 'fault':None}
                     for case, attempt in zip(cases, (1,1,1,1,2,1))]
-        def interpreter_stack():
-            # The interpreted Core checker (prepareBindings/checkBindings under
-            # lean --run) recurses with procedure length: the inline export of
-            # this client overflows the default 8 MiB stack during
-            # Vive.Compiler.load; 16 MiB suffices and the compiled vive check
-            # admits the same file at 8 MiB. The Lean reference only, not the
-            # native path. Preserve the inherited hard limit.
-            import resource
-            soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
-            ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
-            resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
         with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
             root = Path(temporary)
             (root/'std').mkdir()
@@ -188,11 +155,7 @@ class StandardHashmap(unittest.TestCase):
                     target = self.directory/('upsert-'+mode+'.vive')
                     target.write_text(core)
                     self.core_admits(target)
-                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
-                        'env', 'lean', '--run', reference, target, *arguments],
-                        capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
-                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
+                    self.assertEqual(collection_rows(target, cases), expected)
 
     def test_membership_queries_separate_hits_from_misses(self):
         module = load(LIBRARY, self.library)
@@ -236,8 +199,6 @@ class StandardHashmap(unittest.TestCase):
         historical = json.loads((MEMBERSHIP/'CASES.json').read_text())
         fibonacci = json.loads((MEMBERSHIP/'FIBONACCI-CASES.json').read_text())
         cases = historical + fibonacci
-        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
-        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
         expected = [{'status':'returned', 'words':case['words'], 'allocation_attempts':attempt,
                      'elements_held':0, 'fault':None}
                     for case, attempt in zip(cases, (1,1,1,1,1,2) + (1,)*len(fibonacci), strict=True)]
@@ -256,11 +217,7 @@ class StandardHashmap(unittest.TestCase):
                     target = self.directory/('membership-'+mode+'.vive')
                     target.write_text(core)
                     self.core_admits(target)
-                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
-                        'env', 'lean', '--run', reference, target, *arguments],
-                        capture_output=True, text=True, timeout=120)
-                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
+                    self.assertEqual(collection_rows(target, cases), expected)
 
 
     def test_capacity_verbs_retain_contents_across_rehash_and_refusal(self):
@@ -296,18 +253,9 @@ class StandardHashmap(unittest.TestCase):
                 export(module, name)
             self.assertEqual(caught.exception.code, 'S_ENTRY')
         cases = json.loads((CAPACITY/'CASES.json').read_text())
-        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
-        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
         expected = [{'status':'returned', 'words':case['words'], 'allocation_attempts':attempt,
                      'elements_held':0, 'fault':None}
                     for case, attempt in zip(cases, (2,1,3,3,1,1))]
-        def interpreter_stack():
-            # Same interpreted-checker recursion headroom as the membership
-            # client; preserve the inherited hard limit.
-            import resource
-            soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
-            ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
-            resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
         with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
             root = Path(temporary)
             (root/'std').mkdir()
@@ -324,11 +272,7 @@ class StandardHashmap(unittest.TestCase):
                     target = self.directory/('capacity-'+mode+'.vive')
                     target.write_text(core)
                     self.core_admits(target)
-                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
-                        'env', 'lean', '--run', reference, target, *arguments],
-                        capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
-                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
+                    self.assertEqual(collection_rows(target, cases), expected)
 
 
     def test_clear_drains_contents_and_keeps_the_backing_reusable(self):
@@ -349,18 +293,9 @@ class StandardHashmap(unittest.TestCase):
             export(module, 'clear')
         self.assertEqual(caught.exception.code, 'S_ENTRY')
         cases = json.loads((CLEARING/'CASES.json').read_text())
-        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
-        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
         expected = [{'status':'returned', 'words':case['words'], 'allocation_attempts':attempt,
                      'elements_held':0, 'fault':None}
                     for case, attempt in zip(cases, (1,2,1,1,1))]
-        def interpreter_stack():
-            # Same interpreted-checker recursion headroom as the sibling
-            # clients; preserve the inherited hard limit.
-            import resource
-            soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
-            ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
-            resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
         with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
             root = Path(temporary)
             (root/'std').mkdir()
@@ -375,11 +310,7 @@ class StandardHashmap(unittest.TestCase):
                     target = self.directory/('clearing-'+mode+'.vive')
                     target.write_text(core)
                     self.core_admits(target)
-                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
-                        'env', 'lean', '--run', reference, target, *arguments],
-                        capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
-                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
+                    self.assertEqual(collection_rows(target, cases), expected)
 
 
     def test_entry_procedures_return_the_stored_pair_through_both_adapters(self):
@@ -413,15 +344,8 @@ class StandardHashmap(unittest.TestCase):
                 export(module, name)
             self.assertEqual(caught.exception.code, 'S_ENTRY')
         cases = json.loads((ENTRIES/'CASES.json').read_text())
-        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
-        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
         rows = [{'status':'returned', 'words':case['words'], 'allocation_attempts':1,
                  'elements_held':0, 'fault':None} for case in cases]
-        def interpreter_stack():
-            import resource
-            soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
-            ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
-            resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
         with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
             root = Path(temporary)
             (root/'std').mkdir()
@@ -438,11 +362,7 @@ class StandardHashmap(unittest.TestCase):
                     target = self.directory/('entries-'+mode+'.vive')
                     target.write_text(core)
                     self.core_admits(target)
-                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
-                        'env', 'lean', '--run', reference, target, *arguments],
-                        capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
-                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], rows)
+                    self.assertEqual(collection_rows(target, cases), rows)
 
 
     def test_current_collision_cases_reach_a_wrapped_probe_chain(self):
@@ -462,12 +382,9 @@ class StandardHashmap(unittest.TestCase):
             with probe.open('a') as source:
                 source.write('\n' + (ENTRIES/'placement.vive').read_text())
             self.core_admits(probe)
-            reference = ROOT/'surface/tests/collections/vector/Reference.lean'
-            result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
-                'env', 'lean', '--run', reference, probe, f'{first},{second},{third}/-1', '12,17,27/-1'],
-                capture_output=True, text=True, timeout=120)
-            self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-            placed, historical = map(json.loads, result.stdout.splitlines())
+            placed, historical = collection_rows(probe, [
+                {'inputs': [first, second, third]}, {'inputs': [12, 17, 27]},
+            ])
             self.assertEqual(placed, {
                 'status':'returned', 'words':[first,7,second,7,third,7],
                 'allocation_attempts':1, 'elements_held':0, 'fault':None,

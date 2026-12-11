@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable
 import ViveProofs.Exports.Origins
 
 /-! Host storage authority follows concrete storage, including storage
@@ -9,10 +10,8 @@ open Vive.Core Vive.Analysis.Reachable
 abbrev Providers := List (Record × StorageProvider)
 
 /-- Resolve a nominal type's representation through the record index. -/
-def fields (rs : List Record) := Std.HashMap.ofList (rs.map fun r => (r.name,r))
-
 def children (rs : List Record) : Ty → Result (List Ty)
-  | .named n args => return ((fields rs)[n]?).toList.flatMap fun r => (r.fieldsAt args).map (·.ty)
+  | .named n args => return ((Record.byName rs)[n]?).toList.flatMap fun r => (r.fieldsAt args).map (·.ty)
   | .array _ e | .arrayPrefix _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e
   | .slice e | .view _ e => return [e]
   | _ => return []
@@ -24,7 +23,7 @@ def Owns (rs : List Record) (roots : List Ty) (r : Record) (a : StorageProvider)
   r ∈ rs ∧ a ∈ StorageProvider.ofRecord r ∧
     ∃ t, Stored rs roots t ∧ StorageProvider.site t = some (StorageProvider.key r.name a)
 
-theorem stored_iff (run : Ty.storedTypes (fields rs) roots = .ok ts) : t ∈ ts ↔ Stored rs roots t := by
+theorem stored_iff (run : Ty.storedTypes (Record.byName rs) roots = .ok ts) : t ∈ ts ↔ Stored rs roots t := by
   have h : reachableFromRoots roots (children rs) = .ok ts := run
   exact (reachableFromRoots_exact h).2.1 t
 
@@ -111,7 +110,7 @@ def slots (q : CheckedProc) := q.decl.slots.map (·.ty)
 private theorem definition (rs : List Record) (roots : List Ty) :
     let providers := rs.filter StorageProvider.has
     required rs roots = if providers.isEmpty then .ok []
-      else do return StorageProvider.select providers (← Ty.storedTypes (fields rs) roots) := by
+      else do return StorageProvider.select providers (← Ty.storedTypes (Record.byName rs) roots) := by
   unfold required StorageProvider.required?
   dsimp only
   cases (rs.filter StorageProvider.has).isEmpty <;> rfl
@@ -125,7 +124,7 @@ private theorem smaller (sub : small ⊆ large) (h : required rs large = .ok xs)
     change reachableFromRoots large (children rs) = .ok ts at hit
     obtain ⟨allowed,covered,close⟩ := admits_iff_finite_solution.mp ⟨ts,hit⟩
     obtain ⟨ys,used⟩ := admits_iff_finite_solution.mpr ⟨allowed,fun t m => covered t (sub m),close⟩
-    change Ty.storedTypes (fields rs) small = .ok ys at used
+    change Ty.storedTypes (Record.byName rs) small = .ok ys at used
     rw [used]
     exact ⟨_,rfl⟩
   · exact ⟨[],rfl⟩

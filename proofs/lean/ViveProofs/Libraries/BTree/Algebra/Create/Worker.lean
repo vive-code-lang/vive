@@ -27,8 +27,8 @@ private theorem activate (g : Layout p q key) (pl : Mode) (ready : At p pol q 11
   refine test (g.body.site 3) (merged pl) (by cases pl <;> (first | rfl | rename_i f;cases f <;> rfl)) ?_
   by_cases both : merged pl
   · simp only [both,↓reduceIte]
-    refine At.write (g.body.site 4) 9 (number pl.leftOn) (by cases pl <;> first | rfl | contradiction) ?_
-    refine At.write (g.body.site 5) 10 (number pl.rightOn) (by cases pl <;> first | rfl | contradiction) (At.jump (g.body.site 6) ?_)
+    refine At.set (g.body.site 4) (number pl.leftOn) (by cases pl <;> first | rfl | contradiction) ?_
+    refine At.set (g.body.site 5) (number pl.rightOn) (by cases pl <;> first | rfl | contradiction) (At.jump (g.body.site 6) ?_)
     exact ready
   simp only [Bool.eq_false_iff.mpr both,Bool.false_eq_true,↓reduceIte]
   refine At.write (g.body.site 7) 10 (number pl.rightOn) (by cases pl <;> (first | rfl | contradiction | rename_i f;cases f <;> rfl)) ?_
@@ -50,9 +50,9 @@ theorem worker (t : Trees) (k : Kind) (g : Layout p q t.a.projection) :
   obtain ⟨_,plan,c,h⟩ := Strategy.worker (m:=m) (pol:=pol) t g.planJob k
   have proof : Produces p pol (Machine.frame q (args t k none)) m (post t k pol m) := by
     refine Produces.start g.body (n:=11) (s:=base t k) ?_ rfl
-    refine At.call g.size (g.body.site 0) (·.set 7 (reg t.a.n)) a rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
-    refine At.call g.size (g.body.site 1) (·.set 8 (reg t.b.n)) b rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
-    refine At.call g.plan (g.body.site 2) (·.put 6 plan.word) c rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+    refine At.call g.size (g.body.site 0) (·.set 7 (reg t.a.n)) a rfl (restore_set rfl) ?_
+    refine At.call g.size (g.body.site 1) (·.set 8 (reg t.b.n)) b rfl (restore_set rfl) ?_
+    refine At.call g.plan (g.body.site 2) (·.put 6 plan.word) c rfl (restore_set rfl) ?_
     exact activate g plan (grants t k g plan h)
   obtain ⟨n,_,_,mem,ran,out,rfl,rfl,h⟩ := proof
   exact ⟨n,out,mem,ran,h⟩
@@ -74,10 +74,10 @@ theorem worker (t : Trees) (k : Kind) (g : Layout p q k t.a.projection) :
     ∃ cost out mem, Returns p pol cost (Machine.frame q (args t none)) m out.isSome (args t out) mem ∧ result t k pol m out mem := by
   obtain ⟨_,out,mem,run_,resp⟩ := Create.worker (pol:=pol) (m:=m) t k g.inner
   have proof : ∃ n, Returns p pol n (Machine.frame q (args t none)) m out.isSome (args t out) mem := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=4) (s:=(Bank.empty.set 0 (Shared.loan t.a)).set 1 (Shared.loan t.b)) ?_ rfl
-    refine At.write (g.body.site 0) 3 k.number rfl ?_
-    refine At.call g.target (g.body.site 1) (·.set 2 (out.map (State.value t))) run_ rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+    refine At.set (g.body.site 0) k.number rfl ?_
+    refine At.call g.target (g.body.site 1) (·.set 2 (out.map (State.value t))) run_ rfl (restore_set rfl) ?_
     cases out with
     | none => exact At.finish (g.body.site 3) (args t none) rfl ⟨rfl,rfl,rfl⟩
     | some c => exact At.finish (g.body.site 2) (args t (some c)) rfl ⟨rfl,rfl,rfl⟩

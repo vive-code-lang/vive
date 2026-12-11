@@ -60,11 +60,11 @@ private theorem project {v : Arena} {flags : Flags} {rank : Option Nat} (g : Lay
       (args v needle flags (member v.toStore rank)) m := by
   let i := out flags.isSome
   let s := slots v needle flags none
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=i+3) (s:=s) ?_ (by cases flags <;> rfl)
   refine At.borrow (g.body.site 0) v.object (by cases flags <;> rfl) ?_
   refine At.call g.pair_ (g.body.site 1) (·.set (i+1) (binding v.toStore rank)) run_ (by cases flags <;> rfl)
-    (by cases flags <;> apply Nat.le_refl) (restore_set (by cases flags <;> simp [actuals,out,i]) (by cases flags <;> rfl)) ?_
+    (restore_set (by cases flags <;> rfl) (by cases flags <;> simp [actuals,out,i])) ?_
   cases rank with
   | none =>
     refine At.advance (g.body.site 5) (ok:=true) (t:=s) (after:=m) (by cases flags <;> rfl) ?_

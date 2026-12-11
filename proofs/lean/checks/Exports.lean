@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Compiler.Load
+import Vive.C.RuntimeHeader
 import ViveProofs.Exports
 import ViveProofs.Renderer.Hosted
 import ViveProofs.Renderer.Ordered.Runtime
@@ -263,7 +265,7 @@ end"
 
 open Vive.C.Scalar.Foreign in
 run_cmd
-  let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  let header ← Vive.C.RuntimeHeader.read "../../core/runtime"
   unless (Vive.C.Scalar.Ordered.Runtime.inspect? header).isSome do throwError "unresolved trip helper"
   let files : Vive.Source.Files := {texts := [("stride.vive",stride)]}
   let t ← IO.ofExcept (Surface.certify files "mix")

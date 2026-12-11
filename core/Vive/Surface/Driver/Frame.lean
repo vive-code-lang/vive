@@ -1,176 +1,297 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Module
-import Vive.Surface.Program
+import Vive.Surface.Driver.FrameInput
+import Vive.Surface.Driver.Module
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Fingerprint
-import Vive.Compiler.Opt.ProbeABI
+import Vive.Surface.Driver.Values
+import Vive.Surface.Frame.CodeColumns.Source
+import Vive.Surface.Frame.Interface.Declaration
+import Vive.Compiler.HostCall
 import Vive.Source.Targets
+import Vive.SourceSlots.Names
 
 namespace Vive.Surface.Driver.FrameRequest
 open Lean _root_.System
 
-structure Input where
-  name : String
-  root : Source.Module
-  files : Source.Files
-  checked : Core.Checked
-
-/-- Capture physical file imports through the same loader as Core and package clients. -/
-def capture (path : FilePath) (text : String) (r : Json) : IO Source.Files := do
-  let entry ← ModuleGraph.overlayPath ((← IO.currentDir) / path)
-  let dir := entry.parent.getD "."
-  let mut supplied := [(entry.toString,text)]
-  if let some obj := field? r "files" then
-    for (name,value) in (← IO.ofExcept obj.getObj?).fold (fun xs k v => (k,v)::xs) [] do
-      let actual ← ModuleGraph.overlayPath (dir / name)
-      unless actual == entry do supplied := (actual.toString, ← IO.ofExcept value.getStr?) :: supplied
-  Source.load entry supplied
-
 def parse (path : FilePath) (text : String) (r : Json) : IO Json := do
-  let files ← capture path text r
+  let (files,_) ← capture path (.raw text) r
   let (origin,source) :: _ := files.texts | throw (IO.userError "missing frame module")
   let m ← IO.ofExcept (files.moduleAt origin source)
-  let name ← IO.ofExcept (Frame.moduleName path.toString text)
+  let name := Frame.moduleName path.toString text
   return json [("profile","frame"),("module",name),("declarations",.arr <| m.declarations.map fun d =>
     json [("words",toJson d.header.words),("body",toJson (d.body.map (·.words)))])]
 
-private def load (path : FilePath) (text : String) (r : Json) : IO Input := do
-  let files ← capture path text r
-  let modules ← IO.ofExcept files.modules
-  let checked ← IO.ofExcept (Compiler.check modules)
-  let some root := modules.head? | throw (IO.userError "missing frame module")
-  return ⟨← IO.ofExcept (Frame.moduleName path.toString text),root,files,checked⟩
-
-private def entryDecl (i : Input) (name : String) : Except String Source.Declaration := do
-  let some d := i.root.declarations.find? (·.procedure.any (·.name == name)) |
-    failAt (i.root.file.getD "<source>") (Site.atPosition 1 1) "S_ENTRY" s!"unknown frame entry {name}"
+private def publicPosition (m : Source.Module) (name : String) (pos? : Option Nat) : Except String Nat := do
+  let some pos := pos? |
+    failAt (m.file.getD "<source>") (Site.atPosition 1 1) "S_ENTRY" s!"unknown frame entry {name}"
+  let d := m.declarations[pos]!
   if d.isPrivate then
-    failAt (i.root.file.getD "<source>") (Site.atPosition d.header.number d.header.column) "S_VISIBILITY" s!"private procedure {name} is not a host entry"
-  return d
+    failAt (m.file.getD "<source>") (Site.atPosition d.header.number d.header.column) "S_VISIBILITY" s!"private procedure {name} is not a host entry"
+  return pos
+
+private def position? (m : Source.Module) (name : String) :=
+  m.declarations.findIdx? (·.procedure.any (·.name == name))
+
+private def positions (m : Source.Module) : Std.HashMap String Nat := Id.run do
+  let mut index : Std.HashMap String Nat := {}
+  for d in m.declarations, pos in [:m.declarations.size] do
+    if let some p := d.procedure then index := index.insertIfNew p.name pos
+  return index
+
+private def entryDecl (m : Source.Module) (name : String) : Except String Source.Declaration := do
+  let pos ← publicPosition m name (position? m name)
+  return m.declarations[pos]!
+
+private def frameApi (i : Input) (ds : Array Source.Declaration) : Json :=
+  let contract := json [("profile","frame"),("module",i.name),
+    ("functions",.arr (ds.map fun d => json [("name",d.procedure.get!.name),("frame",toJson d.frameWords)]))]
+  contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))
 
 private def api (i : Input) (name : Option String) : Except String Json := do
   let ds ← match name with
-    | some n => pure #[← entryDecl i n]
+    | some n => pure #[← entryDecl i.root n]
     | none => pure (i.root.declarations.filter fun d => !d.isPrivate && d.procedure.isSome)
-  let contract := json [("profile","frame"),("module",i.name),
-    ("functions",.arr (ds.map fun d => json [("name",d.procedure.get!.name),("frame",toJson d.frameWords)]))]
-  return contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))
+  return frameApi i ds
 
-private def emitted (p : Export.Product) := json [
-  ("core",p.text),("core_entry",p.entry),("mappings",.arr p.mapping)]
+private def entryInput (d : Source.Declaration) : Except String α → Except String α :=
+  inputResult (d.header.file.getD "<source>") (Site.atPosition d.header.number d.header.column)
 
-private def inputText (val : Json) : String := val.getStr?.toOption.getD val.compress
+/-- Mixed modules retain the authored types of public value entries. -/
+private def Input.valueEntry? (i : Input) (name : String) : Except String (Option (TypeEnv × CheckedFunction)) := do
+  let some p := i.values? | return none
+  unless p.linked.publicNames.contains name do return none
+  return some (p.checked.types, ← (interface {toFrontend := p} {}).hostEntry name)
 
-private def forward (target : Source.Declaration) (alias : String) : Source.Declaration :=
+private def Physical.publishes (m : Physical) (name : String) :=
+  (m.locals[name]?).any (!·.isPrivate)
+
+/-- Reserve the bare linker name. Header bounds belong on the new
+    declaration, while the tail target takes only the type parameters. -/
+private def Physical.forward (m : Physical) (target : Source.Declaration) (alias : String) (qualifier := "") :
+    Except String Source.Declaration := do
   let proc := target.procedure.get!
-  { header := {target.header with content := ["proc", alias] ++ target.frameWords}
-    body := #[{target.header with content := ["tail", proc.name]}]
-    procedure := some {proc with name := alias} }
+  let original ← Core.declaredProc proc.name
+  let name ← (SourceSlots.identifier (Source.Targets.name alias)).mapError ("--export-name: " ++ ·)
+  let symbol := name ++ proc.name.drop original.name.length
+  unless alias == name || alias == symbol do
+    throw s!"--export-name must keep the type parameters of {proc.name}. Use {name}."
+  -- Importing a named module moves its own public symbols into its namespace.
+  let reexport := !qualifier.isEmpty && symbol == proc.name
+  let qualified := !qualifier.isEmpty && name.startsWith qualifier && m.publishes (name.drop qualifier.length)
+  if qualified || (!reexport && m.occupied name) then
+    failAt (m.root.file.getD "<source>") (Site.atPosition target.header.number target.header.column)
+      "S_DUPLICATE" s!"export name {name} is already in the module or its public imports"
+  return {
+    header := {target.header with content := ["proc", symbol] ++ target.frameWords}
+    body := #[{target.header with content := ["tail",Frame.Interface.applied (qualifier ++ original.name) original.params]}]
+    procedure := some {proc with name := symbol} }
 
-/-- Aliases use an ordinary tail call with the exact source frame. For a
-    relocated output, imports continue to resolve to the same physical files. -/
+private def selectedProviders (i : Input) (out : FilePath) : Array Source.Declaration :=
+  if i.providers.isEmpty then #[] else
+    let paths := i.providers.map fun (path : String) => Program.relativeImport path out
+    #[{header := ⟨1,"providers" :: paths,i.root.file,1⟩}]
+
+private structure Imports where
+  providers : Array Source.Declaration
+  path : String
+
+private def Input.imports (i : Input) (out : FilePath) : Imports :=
+  ⟨selectedProviders i out, Program.relativeImport (FilePath.mk i.root.file.get!) out⟩
+
+/-- Builtin protocol imports are file-local. A forwarding file needs
+    the libraries named by the selected frame's three authority states. -/
+private def Physical.dependencies (m : Physical) (imports : Imports) (d : Source.Declaration) :
+    Array Source.Declaration := Id.run do
+  let dep := fun path => ({header := {d.header with content := ["import",path]}} : Source.Declaration)
+  let mut ds := imports.providers.push (dep imports.path)
+  let p := m.locals[Source.Targets.name d.procedure.get!.name]!
+  let c := p.capabilities
+  if c.used then
+    let edges := [c.entry,c.yes,c.no]
+    for lib in p.imports do
+      let needed := match lib with
+        | .channel => edges.any fun g => g.ends.tx || g.ends.rx
+        | .publication => edges.any (·.publication.isSome)
+        | .transaction => edges.any (·.transaction.isSome)
+      if needed then ds := ds.push (dep lib.name)
+  return ds
+
+private def Input.qualifier (i : Input) :=
+  let owner := i.files.frames[i.root.file.get!]?.bind (·.sourceModule)
+  owner.elim "" Source.FileNames.modulePrefix
+
+private def Input.exposesMain (i : Input) :=
+  let physical := i.physical.get
+  physical.retainSource && i.qualifier.isEmpty && physical.publishes "main"
+
+/-- Re-admission needs both the selected file and any explicit qualifier
+    that gave its public procedures their module identity. -/
+private def relocated (i : Input) (out : FilePath) : Array Source.Declaration := Id.run do
+  let (file,src) := i.files.texts.head!
+  let mut ds := i.physical.get.root.declarations
+  let imports := ds.zipIdx.filter fun (d,_) => (Source.FileImport.parse? d.header.number d.words).isSome
+  for (d,index) in imports, (dep,path) in i.files.importsAt file src do
+    let alias := dep.alias.elim [] fun name => ["as",name]
+    let directive := if dep.kind == .provider then "providers" else "import"
+    let header := {d.header with content := [directive,Program.relativeImport path out] ++ alias}
+    ds := ds.set! index {d with header}
+  return selectedProviders i out ++ ds
+
+/-- Loading source columns rounds decimal cells, decodes bytes and creates
+    lookup tables. Keep the compiled declarations for in-memory admission
+    and print the source cells for the file reader. -/
+private def render (i : Input) (entry : String) (ds : Array Source.Declaration) : Except String Export.Product := do
+  let hasColumns := fun d => (Frame.CodeColumns.schema? d).isSome
+  unless ds.any hasColumns do return Export.render entry ds
+  let path := i.files.texts.head!.1
+  let scope ← match i.files.declaredModule? path with
+    | some m => Source.FrameInterface.ofModule m
+    | none => pure i.files.preparedFrames[path]!.localScope
+  let mut generated : Std.HashSet String := {}
+  let mut written := #[]
+  for d in ds do
+    if hasColumns d then
+      let family := d.words[1]!
+      let some attrs := (scope.codes.group? family).bind (·.attributes)
+        | d.header.problem s!"missing source columns for '{family}'"
+      written := written.push {d with body := attrs.declaration.body}
+      for (name,_) in ← Frame.CodeColumns.tables d do generated := generated.insert name
+    else
+      if let "table" :: name :: _ := d.words then
+        if generated.contains name then continue
+      written := written.push d
+  return {Export.render entry written with declarations := ds}
+
+/-- Keep the local main callable under a fresh name, including its type parameters. -/
+private def renameMain (declarations : Array Source.Declaration) (inner : String) :
+    Except String (Array Source.Declaration) := do
+  let rename := fun (n : String) =>
+    if Source.Targets.name n == "main" then inner ++ n.drop "main".length else n
+  let rewrite := fun (line : Source.Line) =>
+    {line with content := Id.run <| Source.Targets.mapInstruction line.content (pure ∘ rename)}
+  declarations.mapM fun d => do
+    let d ← d.mapCallback (pure ∘ rename)
+    let d := {d with header := rewrite d.header, body := d.body.map rewrite}
+    let some p := d.procedure | return d
+    let name := rename p.name
+    return if name == p.name then d else d.renameProcedure name
+
+private def Input.aliased (i : Input) (declarations : Array Source.Declaration)
+    (root : Source.Declaration) (alias qualifier : String) : Except String Export.Product := do
+  let name := root.procedure.get!.name
+  if alias == name && qualifier.isEmpty then return ← render i name declarations
+  let worker ← i.physical.get.forward root alias qualifier
+  render i worker.procedure.get!.name (declarations.push worker)
+
+/-- Copy portable frames and rebase their imports. Keep the original
+    module as a dependency when admission relies on its defining context. -/
 private def product (i : Input) (out : FilePath) (name : String) (alias : Option String)
-    (bound : Option (Array UInt64) := none) : Except String Export.Product := do
-  let root ← entryDecl i name
-  let alias := alias.getD name
-  if alias != name && i.root.declarations.any (·.procedure.any (·.name == alias)) then
-    failAt (i.root.file.getD "<source>") (Site.atPosition root.header.number 1) "S_DUPLICATE" s!"export name {alias} is already in the module"
-  let original := FilePath.mk (i.root.file.getD "")
-  if let some args := bound then
-    let hasMain := i.root.declarations.any (·.procedure.any (·.name == "main"))
-    let mut inner := "_frame_main"
-    while i.root.declarations.any (·.procedure.any (·.name == inner)) do inner := inner ++ "_"
-    let target := if name == "main" then inner else name
-    let mut ds := #[]
-    for d in i.root.declarations do
-      let rewrite := fun (ln : Source.Line) => do
-        let content ← Source.Targets.mapInstruction ln.content fun n => pure (if n == "main" then inner else n)
-        pure {ln with content}
-      let mut d := d
-      if hasMain then
-        d := {d with body := ← d.body.mapM rewrite, header := ← rewrite d.header}
-        if d.procedure.any (·.name == "main") then
-          d := d.renameProcedure inner
-      if let ["import",dep] := d.header.words then
-        if dep.endsWith ".vive" || dep.contains '/' then d := {d with header := {d.header with content := ["import",Program.relativeImport (original.parent.getD "." / dep) out]}}
-      ds := ds.push d
-    return Export.render "main" (ds.push (← Export.wordMain target root args))
-  let mut ds := i.root.declarations.map fun d =>
-    match d.header.words with
-    | ["import",dep] => if !(dep.endsWith ".vive" || dep.contains '/') then d else {d with header := {d.header with content := ["import",Program.relativeImport (original.parent.getD "." / dep) out]}}
-    | _ => d
-  if alias != name then
-    ds := ds.push (forward root alias)
-  return Export.render alias ds
+    (bound : Option (Except String (Array Json)) := none) : Except String Export.Product := do
+  let physical := i.physical.get
+  let root ← entryDecl physical.root name
+  let linked := physical.retainSource
+  let qualifier := if linked then i.qualifier else ""
+  let declarations := if linked then physical.dependencies (i.imports out) root else relocated i out
+  if let some values := bound then
+    let values ← entryInput root values
+    let args ← match ← i.valueEntry? name with
+      | some (types,fn) => boundWords types fn values
+      | none => entryInput root <| values.mapM fun a => Compiler.HostCall.decodeWord (frameInputText a)
+    if i.exposesMain then
+      throw "The fixed-input caller needs its own 'main'. Rename this file's public 'main' or declare it in a typed module."
+    let inner ← Export.boundName physical.imported physical.occupied "_frame_main"
+    let target := if !linked && name == "main" then inner else qualifier ++ name
+    let ds ← if !linked && physical.locals.contains "main" then renameMain declarations inner else pure declarations
+    let main ← Export.wordMain target root args physical.locals[name]?
+    return ← render i "main" (ds.push main)
+  i.aliased declarations root (alias.getD name) qualifier
 
-/-- Physical file imports share the same captured paths as recursive Core loading. -/
 private def graph (i : Input) : IO Json := do
-  let root := _root_.System.FilePath.mk i.root.file.get!
-  let dir := root.parent.getD "."
-  let mut files := #[]
-  let texts := Std.HashMap.ofList i.files.sourceTexts
-  let mut links := #[(root.fileName.getD "",root.toString)]
-  for (path,_) in i.files.texts do
-    if let some m := i.files.declaredModule? path then
-      for d in m.declarations do
-        if let ["import",dep] := d.words then
-          if dep.endsWith ".vive" || dep.contains '/' then
-            let logical := (FilePath.mk path).parent.getD "." / dep
-            let target ← ModuleGraph.overlayPath logical
-            links := links.push (Program.relativeImport logical dir,target.toString)
-  for (path,text) in i.files.sourceTexts do
-    if !links.any (fun (_,p) => p == path) then links := links.push (Program.relativeImport path dir,path)
-  for (logical,physical) in links do
-    files := files.push (json [("logical",logical),("path",physical),("source",texts.get! physical)])
+  let sources := i.sources
+  let libraries ← ModuleGraph.libraries
   let functions := i.root.declarations.filterMap fun d => d.procedure.map fun p =>
     json [("name",json [("text",p.name),("line",toJson d.header.number),("column",toJson d.header.column)]),
           ("public",toJson (!d.isPrivate)),("body",.null)]
-  let outline := json [("module",i.name),("functions",.arr functions),("imports",toJson i.root.imports)]
-  return json [("root",outline),("files",.arr files),("limits",json []),
-               ("capture",toJson (⟨root.fileName.getD "",links⟩ : ModuleCapture))]
+  let outline := json [("module",i.name),("functions",.arr functions),("imports",sources.imports)]
+  let (path,src) := i.files.texts.head!
+  let roots := if i.providers.isEmpty && i.files.surfaceCaptures.contains path then
+    i.files.providerRoots path (i.files.importsAt path src).size else []
+  return json [("profile","frame"),("root",outline),("files",sources.filesJson libraries),("limits",json []),
+               ("inferredProviders",toJson roots),("capture",toJson sources.capture)]
 
-private def directory (r : Json) : IO FilePath := do
-  ModuleGraph.overlayPath ((← IO.currentDir) / (string? r "outputDir").getD ".")
+private def Input.reference (i : Input) (entry : String) (r : Json) : Except String Json := do
+  let decl ← entryDecl i.root entry
+  let args ← entryInput decl (requestInputs r)
+  if let some (types,fn) ← i.valueEntry? entry then
+    let target := ValueEntry.ofFunction fn
+    return ← target.run types i.checked entry (← target.bind types args)
+  let abi ← entryInput decl (Compiler.HostCall.prepare i.checked entry (args.toList.map frameInputText))
+  return frameObservation (← abi.reference i.checked entry)
 
-def handle (path : String) (text : String) (op : String) (r : Json) : IO Json := do
-  let i ← load path text r
-  let entry := (string? r "entry").getD "main"
-  let args := (r.getObjValAs? (Array Json) "inputs").toOption.getD #[]
+/-- Physical projection preserves declaration positions. Each bundle worker
+    forwards the physical frame and describes its authored counterpart. -/
+private def groupEntries (i : Input) (out : FilePath) (entries : Array String)
+    (bundled mapped : Bool) : Except String (Array Json) := do
+  let some first := entries[0]? | return #[]
+  let index := if entries.size == 1 then none else some (positions i.root)
+  let select := fun n => publicPosition i.root n <| match index with
+    | none => position? i.root n
+    | some index => index[n]?
+  let describe := fun (row : Json) (n : String) (pos : Nat) =>
+    row.mergeObj (json [("entry",n),("api",frameApi i #[i.root.declarations[pos]!])])
+  let physical := i.physical.get
+  unless bundled || physical.retainSource do
+    -- Separate exports select different entries in the same relocated module.
+    let doc := productJson (← product i out first none) mapped
+    return ← entries.mapM fun n => do
+      return describe (doc.setObjVal! "core_entry" (toJson n)) n (← select n)
+  let imports := i.imports out
+  let qualifier := if bundled then "" else i.qualifier
+  entries.mapIdxM fun idx n => do
+    let pos ← select n
+    let d := physical.root.declarations[pos]!
+    let declarations := physical.dependencies imports d
+    let p ← if bundled then do
+        let worker ← physical.forward d s!"bundle_entry_{idx}"
+        pure (Export.render worker.procedure.get!.name (declarations.push worker))
+      else i.aliased declarations d n qualifier
+    return describe (productJson p mapped) n pos
+
+def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped : Bool) : IO Json := do
+  let i ← load path source r
   match op with
   | "authoring-graph" => graph i
   | "export-group" =>
     let entries ← IO.ofExcept <| r.getObjValAs? (Array String) "entries"
     let bundled := (r.getObjValAs? Bool "bundle").toOption.getD false
-    let out ← directory r
-    let rows ← entries.mapIdxM fun idx n => do
-      let alias := if bundled then some s!"bundle_entry_{idx}" else none
-      let p ← IO.ofExcept <| if let some target := alias then do
-        let d ← entryDecl i n
-        let relative := if (field? r "outputDir").isSome then Program.relativeImport (FilePath.mk i.root.file.get!) out else i.root.file.get!
-        let dep : Source.Declaration := {header := {d.header with content := ["import",relative]}}
-        if i.root.declarations.any (·.procedure.any (·.name == target)) then
-          failAt path (Site.atPosition d.header.number 1) "S_DUPLICATE" s!"bundle symbol {target} already exists"
-        pure (Export.render target #[dep,forward d target])
-      else product i out n none
-      return (emitted p).mergeObj (json [("entry",n),("api",← IO.ofExcept (api i (some n)))])
+    let out ← outputDir r
+    let rows ← IO.ofExcept <| groupEntries i out entries bundled mapped
     return json [("entries",.arr rows),("bindings",json []),("profile","frame"),("core_admission","checked")]
   | "check" => return json [("status","checked"),("profile","frame"),("core_admission","checked"),
       ("functions",toJson (i.root.declarations.filter (·.procedure.isSome)).size)]
   | "api" | "inspect" => IO.ofExcept (api i (string? r "entry"))
   | "run" =>
-    discard <| IO.ofExcept <| entryDecl i entry
-    let abi ← IO.ofExcept <| Compiler.Opt.ProbeABI.prepare i.checked {root := entry,inputs := args.toList.map inputText}
-    let result ← IO.ofExcept <| abi.reference i.checked entry
-    return json [("observation",result.setObjVal! "value" ((field? result "result").getD .null))]
+    let entry ← callEntry r
+    let result ← IO.ofExcept <| i.reference entry r
+    if field? r "observationOnly" == some (.bool false) then
+      let p ← IO.ofExcept <| product i (← outputDir r) entry none
+      return executionJson r p result
+    return json [("observation",result)]
   | "emit-core-export" | "emit-core-unit" =>
-    return emitted (← IO.ofExcept <| product i (← directory r) entry (string? r "exportName"))
+    return productJson (← IO.ofExcept <| product i (← outputDir r) (← callEntry r) (string? r "exportName")) mapped
   | "emit-core" | "build" =>
-    let words ← IO.ofExcept <| args.mapM fun a => Core.Reference.parseWordInput (inputText a)
-    if op == "emit-core" then return emitted (← IO.ofExcept <| product i (← directory r) entry none (some words))
-    return ← IO.FS.withTempDir fun tmp => do
-      let p ← IO.ofExcept <| product i tmp entry none (some words)
-      let out ← buildCoreIn tmp p.text (← stringField r "output") ((string? r "opt").getD "2")
-      return (emitted p).setObjVal! "observation" out
+    let dir ← if op == "emit-core" then outputDir r else IO.currentDir
+    let entry ← callEntry r
+    let inputs := requestInputs r
+    -- A service can have several result slots or none. Its own executable
+    -- frame carries those rows and the original protocol grants.
+    let direct := entry == "main" && inputs.toOption.any (·.isEmpty) &&
+      (i.exposesMain || Compiler.Service.selected i.checked) && (Compiler.checkExecutable i.checked).isOk
+    let p ← IO.ofExcept <| product i dir entry none (if direct then none else some inputs)
+    if op == "emit-core" then return productJson p mapped
+    let checked ← if direct then pure i.checked else checkExecutableProduct p (Std.HashMap.ofList i.files.sourceTexts)
+    let out ← buildCore checked r (if direct then "frame" else "scalar-0")
+    return executionJson r p out
   | _ => throw <| IO.userError s!"{path}:1:1: S_UNSUPPORTED: {op} does not apply to a frame module"
 
 end Vive.Surface.Driver.FrameRequest

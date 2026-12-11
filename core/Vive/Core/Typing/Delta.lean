@@ -28,6 +28,17 @@ theorem changes_roles (op : Op) (w : Nat → SlotState) (t : SlotState) :
   intro arg x y eq
   cases arg <;> exact eq
 
+theorem write_edit (h : (.write,i) ∈ (operands op).1) : (i,.live) ∈ changes op (fun _ => .live) .vacant := by
+  rw [changes_roles]
+  exact List.mem_filterMap.mpr ⟨_,h,rfl⟩
+
+theorem take_edit (h : (.take,i) ∈ (operands op).1) : (i,.maybeScalar) ∈ changes op (fun _ => .live) .maybeScalar := by
+  rw [changes_roles]
+  exact List.mem_filterMap.mpr ⟨_,h,rfl⟩
+
+theorem single_write {i j : Nat} (hit : (i,SlotState.live) ∈ [(j,SlotState.live)]) : i = j :=
+  (Prod.mk.inj (List.mem_singleton.mp hit)).1
+
 def edits (op : Op) := !(op matches .call .. | .returnOctets .. | .object (.restore ..) | .bank .cleanup)
 
 theorem updates_roles (regular : edits op) :
@@ -124,6 +135,8 @@ macro "delta_facts" loc:(Lean.Parser.Tactic.location)? : tactic => `(tactic|
 @[simp] theorem changes_caseOf :
     changes (.caseOf a n xs loan) w t = group xs w ++ if loan then [] else [(a,t)] := by
   cases loan <;> delta_facts
+
+theorem changes_get : changes (.host (.get d a i)) w t = [(d,w d)] := rfl
 
 @[simp] theorem changes_table : changes (.host (.table d h rows)) w t = [(d,w d)] := by delta_facts
 

@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Declaration
-import Vive.Surface.Frame.CallScope
-import Vive.Surface.Elaboration
+import Vive.Surface.Syntax
+import Vive.Surface.Frame.CallScope.Index
+import Vive.Surface.Elaboration.Bodies
 import Vive.Surface.Body
 import Vive.Surface.Export.Sharing
 import Vive.Surface.Concurrency.Admission
@@ -60,7 +61,7 @@ def mapFramedValues (path : String) (decls : Array Source.Declaration)
     (bodies : Array (Nat × Option String × Nat × String)) (imports : Frame.Callables)
     (use : Nat → TypeEnv → CheckedFunction → ProcedureLayout → Std.HashMap String ProcedureLayout → Except String α) :
     Except String (Array α) := do
-  let mut env : TypeEnv := {domains := ({} : Std.HashMap String NumericDomain).insert "Word" ⟨0,wordMax⟩}
+  let mut env : TypeEnv := {domains := ({} : Std.HashMap String NumericDomain).insert "Word" (.interval 0 wordMax)}
   let mut layouts : Std.HashMap String ProcedureLayout := {}
   let mut pending := #[]
   let mut headers := #[]

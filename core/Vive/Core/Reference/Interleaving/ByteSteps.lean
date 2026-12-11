@@ -62,8 +62,7 @@ private theorem at_window (ran : runOp policy s m (.openWindow win) = .ok out) :
   split at done <;> cases done
   · rename_i child found _
     cases first <;> try contradiction
-    obtain ⟨region,lower,upper⟩ := ByteView.window_within found
-    exact .inr ⟨v,child,viewAt read,rfl,fun _ _ hit => covers.inside region lower upper hit⟩
+    exact .inr ⟨v,child,viewAt read,rfl,fun _ _ hit => covers.inside (ByteView.window_within found) hit⟩
   · exact .inl rfl
 
 private theorem Watch.update {p : Checked} {k : Watch p.records} (prior : k.keeps q s) (target : Nat)
@@ -101,7 +100,7 @@ private theorem Watch.window {p : Checked} {k : Watch p.records} (was : k.keeps 
 private theorem Watch.release {k : Watch rs} (was : k.keeps q s) (ids : List Nat) :
     k.keeps q (moveArgs s ids) := by
   intro j v live
-  rw [Ownership.move_at] at live
+  rw [moveArgs_value] at live
   split at live <;> first | contradiction | exact was j v live
 
 private theorem Watch.primitive {p : Checked} {k : Watch p.records} (was : k.keeps q s) (valid : Interleaving.valid m k.view)
@@ -217,7 +216,7 @@ theorem Watch.provider {p : Checked} {k : Watch p.records} {r : Request p a} (re
 theorem SameSlots.entry (size : args.size = q.decl.args.length) : SameSlots q args (entrySlots q args) := by
   intro i known
   by_cases valid : i < args.size
-  · rw [entrySlots,Array.getElem?_append_left valid]
+  · rw [entrySlots_arg valid]
   rw [size] at valid
   simp [Schedule.descriptor,List.getElem?_eq_none (Nat.le_of_not_gt valid)] at known
 

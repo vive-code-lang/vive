@@ -33,7 +33,7 @@ private mobile record PendingBody<T> dispose via pin_drop read handle:word
 extern region measure_pin<T>(shape:&buffer<T>) -> size alignment:word = layout
 
 fn reserve_body_with_tail<T>(size alignment:word) -> pending:PendingBody<T>, tail:word
-  using shape:buffer<T> = ..0
+  using shape:buffer<T> := ..0
   payload natural = measure_pin<T>(&shape)?
   width = max(alignment natural)
   prefix = PinField.len * sizeof<word>()

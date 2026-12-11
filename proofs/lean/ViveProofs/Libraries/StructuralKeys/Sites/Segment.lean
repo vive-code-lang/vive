@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Segment
+import Vive.Core.Reference.Library.Span
 import Vive.Core.Reference.Provider.Caller
 import ViveProofs.Libraries.StructuralKeys.Capture
 import ViveProofs.Surface
@@ -8,7 +9,7 @@ namespace ViveProofs.Libraries.StructuralKeys
 
 open Vive.Core Reference Library IndexedSort
 
-open Machine ParallelReturn
+open Machine
 open Vive.Compiler.Correspondence Alignment
 open Vive.Compiler.Optimization (Segment)
 
@@ -23,42 +24,25 @@ theorem continues (s : Segment p pol f stack mem g tail after) :
   | nil => rfl
   | cons step _ ih => exact (Provider.Execution.after step).trans ih
 
-theorem under (run_ : exec p pol fuel f stack m = .ok (.returned ok slots,after))
-    (saved : Continuation) (tail : List Continuation) :
-    Segment p pol f (stack ++ saved :: tail) m (resumeCaller saved ok slots) tail after := by
-  induction fuel generalizing f stack m with
-  | zero => contradiction
+private theorem ofSpan (path : Span p pol n (.next f stack m) (.next g tail after)) :
+    Segment p pol f stack m g tail after := by
+  induction n generalizing f stack m with
+  | zero => cases path; exact .nil
   | succ n ih =>
-    obtain ⟨next,step,rest⟩ := Result.bind_ok run_
-    have wrapped : advance p pol f (stack ++ saved :: tail) m = .ok (withCaller saved tail next) := by
-      rw [advance_with_caller,step]
-      rfl
-    cases next with
-    | next g ks t => exact .cons wrapped (ih rest)
-    | stop stop t =>
-      cases rest
-      exact .cons wrapped .nil
-
-abbrev gather := SlotTransfer.actuals
+    obtain ⟨_,_,_,step,rest⟩ := path.uncons
+    exact .cons step (ih rest)
 
 /-- All intermediate calls of a key worker stay inside the segment.
     There is no external action between the call and its selected exit. -/
 theorem invoke (site : q.code[pc]? = some (.step (.call name [] args []) yes no))
     (hit : p.findProc? name = some callee) (local_ : callee.decl.nativeLeaf = none)
-    (worker : Returns p pol n (frame callee (gather s args)) m ok fields m) (covers : args.length ≤ fields.size)
+    (worker : Returns p pol n (frame callee (gatherArgs s args)) m ok fields m) (covers : args.length ≤ fields.size)
     (stack : List Continuation) :
     Segment p pol ⟨q,pc,s⟩ stack m ⟨q,if ok then yes else no,restoreArgs (moveArgs s args) args fields⟩ stack m := by
-  let saved : Continuation := ⟨⟨q,pc,moveArgs s args⟩,args,[],yes,no⟩
-  have first : advance p pol ⟨q,pc,s⟩ stack m = .ok (.next (frame callee (gather s args)) (saved :: stack) m) := by
-    have found : findProc p name = .ok callee := by rw [findProc,hit]
-    have ready : prepareCall s args [] = .ok (some (gather s args,[])) := rfl
-    simp only [advance,site,ready,found,local_,Option.isSome_none,Bool.false_eq_true,↓reduceIte,bind,Except.bind,pure,Except.pure]
-    rfl
-  obtain ⟨out,ran,pref⟩ := worker
-  have done := under ran saved stack
-  change Segment p pol _ (saved :: stack) m ⟨q,_,restoreArgs (moveArgs s args) args out⟩ stack m at done
-  rw [pref.restore covers] at done
-  exact .cons first done
+  have found : findProc p name = .ok callee := by rw [findProc,hit]
+  obtain ⟨_,_,path⟩ := Span.call (f := ⟨q,pc,s⟩) (ks := stack) site (prepare_empty ..)
+    found (by simp [local_]) worker (fun _ pref => pref.restore covers)
+  exact ofSpan path
 
 def initial (f : Frame) : List Continuation → CheckedProc
   | [] => f.proc
@@ -104,7 +88,7 @@ theorem append_stack (steps : Segment p pol f ks m g ls t) (extra : List Continu
   | cons x xs =>
     induction steps with
     | nil => exact .nil
-    | cons step _ ih => exact .cons (by rw [ParallelReturn.advance_with_caller,step]; rfl) ih
+    | cons step _ ih => exact .cons (by rw [Machine.advance_stack,step]; rfl) ih
 
 private theorem ordinary (step : Provider.Step p pol Provider.closed f ks m () next ()) :
     advance p pol f ks m = .ok next := by

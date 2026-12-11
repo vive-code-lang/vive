@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import ViveProofs.Concurrency.Communication.Service.Needs
 import Vive.Compiler.Service.Trace
 
@@ -22,8 +23,8 @@ private def normal (out : Result Stock) : Result (PLift (Ordinary out)) :=
 
 def witness (p : Checked) (n : Nat) (t : Task) (w : World) :
     Result (PLift (∀ cfg, Ordinary (Schedule.run p cfg (policy cfg) t w (List.range n)))) := do
-  let cases := trace p 0 n t w {} (fun s x _ known => Profiles.single s x known) []
-  let done ← Ownership.Arena.each (P := fun x => Ordinary x.2) (fun x => normal x.2) cases.values
+  let cases := trace Profiles.collect p 0 n t w {} (fun s x _ known => Profiles.single s x known) []
+  let done ← Vive.Certification.all (P := fun x => Ordinary x.2) (fun x => normal x.2) cases.values
   return ⟨fun cfg => by
     obtain ⟨x,mem,eq⟩ := cases.complete cfg
     have ready := done.down x mem

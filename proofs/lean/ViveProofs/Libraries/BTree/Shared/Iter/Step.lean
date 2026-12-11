@@ -39,17 +39,17 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
   let val := pair v x b
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (args v x s b none)) m (useful x) (args v y out b val) m := by
     let init := ((Bank.empty.set 0 (ref v.object)).set 1 (some (Iter.image v x s))).put 2 (dir b)
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=7) (s:=init) ?_ rfl
     refine Records.unpack (g.body.site 0) [Range.image v x s,.word x.length.toUInt64] rfl ?_
-    refine At.write (g.body.site 1) 4 (dir b) rfl ?_
+    refine At.set (g.body.site 1) (dir b) rfl ?_
     refine At.call g.target (g.body.site 2) (fun t => (t.set 5 (some u)).set 3 val) run_ rfl
-      (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     by_cases live : x.live
     · simp only [useful,live,decide_true,↓reduceIte]
       have pos : 1 ≤ x.length := by unfold Interval.live Interval.length at *; omega
       have minus : x.length.toUInt64-1 = y.length.toUInt64 := by rw [Interval.length_next]; exact Library.word_sub pos
-      refine At.compute (g.body.site 3) 6 minus rfl ?_
+      refine At.bin (g.body.site 3) minus rfl ?_
       refine Records.pack (g.body.site 4) [u,.word y.length.toUInt64] rfl ?_
       exact At.finish (g.body.site 5) (args v y out b val) rfl ⟨rfl,rfl,rfl⟩
     · simp only [useful,live,decide_false,Bool.false_eq_true,↓reduceIte]

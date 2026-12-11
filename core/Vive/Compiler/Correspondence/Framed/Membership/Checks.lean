@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
+import Vive.Core.Result.Attach
 import Vive.Compiler.Correspondence.Framed.Membership.Patterns
 import Vive.Compiler.Correspondence.Framed.Captured
 
@@ -10,7 +12,7 @@ open Frame.Order (Actual Reached Continuation Crosses)
 
 def Style.resolve (script : Frame.Script) : Style String String → Result (Style Arg Nat)
   | .bytes layout => do
-    let scope := Check.OperandScope.ofProc (ValueInputs.bodyScope script.frame)
+    let scope := script.operands.get.val
     let layout ← layout.mapM fun b => do
       return Bitmap.mk b.count (← b.payload?.mapM scope.index) (← scope.index b.bit) b.jump
     return .bytes layout
@@ -33,14 +35,14 @@ structure Reading (site : Site) (script : Frame.Script) where
   miss : Capture.lookup script site.no = .ok no
 
 def Site.read (site : Site) (script : Frame.Script) : Result (Reading site script) := do
-  let style ← Capture.checked (site.style.resolve script)
+  let style ← Result.attach (site.style.resolve script)
   match parse : written site.token style.val with
   | none => throw "membership syntax"
   | some pat =>
-    let x ← Capture.checked (Capture.operand script site.subject)
-    let at_ ← Capture.checked (Capture.lookup script site.first)
-    let yes ← Capture.checked (Capture.lookup script site.yes)
-    let no ← Capture.checked (Capture.lookup script site.no)
+    let x ← Result.attach (Capture.operand script site.subject)
+    let at_ ← Result.attach (Capture.lookup script site.first)
+    let yes ← Result.attach (Capture.lookup script site.yes)
+    let no ← Result.attach (Capture.lookup script site.no)
     return ⟨x.val,style.val,pat,at_.val,yes.val,no.val,parse,x.property,style.property,at_.property,yes.property,no.property⟩
 
 def Reading.answer (r : Reading site script) (s : Slots) := do
@@ -74,11 +76,7 @@ def Site.certify (site : Site) (p : Frame.Order.Program) (q : CheckedProc) : Res
     if ok : reading.Valid p q then return ⟨reading,got,ok⟩
     else throw s!"membership at {site.token.site.line} differs from its declared set"
 
-def all (p : Frame.Order.Program) (q : CheckedProc) : (xs : List Site) → Result (PLift (∀ x ∈ xs, x.Correct p q))
-  | [] => .ok ⟨by simp⟩
-  | x::xs => do
-    let head ← x.certify p q
-    let tail ← all p q xs
-    return ⟨List.forall_mem_cons.mpr ⟨head.down,tail.down⟩⟩
+def all (p : Frame.Order.Program) (q : CheckedProc) : (xs : List Site) → Result (PLift (∀ x ∈ xs, x.Correct p q)) :=
+  Certification.all fun x => x.certify p q
 
 end Vive.Compiler.Correspondence.Framed.Collection

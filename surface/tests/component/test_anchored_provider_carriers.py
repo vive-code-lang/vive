@@ -1,16 +1,13 @@
 """Acquisitions of one Surface role must agree on the checked Core carrier."""
-import json
 from pathlib import Path
 import shutil
-import subprocess
 from tempfile import TemporaryDirectory
-import unittest
 
-from surface.tests.native import Diagnostic, Provider, load
+from surface.tests.fixtures.core import CoreTestCase
+from surface.tests.native import Diagnostic, load
 
 
 ROOT = Path(__file__).resolve().parents[3]
-TOOLS = ROOT / 'core/.lake/build/bin'
 PRODUCERS = '''
 namespace
 
@@ -38,7 +35,7 @@ pub release(take deq:Deque)->Result[Done,Done] = deque_drop[word];
 ACQUIRE = 'pub {name}(view deq:Deque)->Result[Iter,Done] = {target}[word];\n'
 
 
-class AnchoredProviderCarriers(unittest.TestCase):
+class AnchoredProviderCarriers(CoreTestCase):
     def test_checked_producers_for_one_role_share_the_exact_carrier(self):
         with TemporaryDirectory(prefix='vive-anchored-carriers-') as temporary:
             root = Path(temporary)
@@ -46,14 +43,7 @@ class AnchoredProviderCarriers(unittest.TestCase):
             shutil.copytree(ROOT / 'core/std', stdlib)
             source = stdlib / 'owned_deque.vive'
             source.write_text(source.read_text() + '\n' + PRODUCERS)
-            admission = subprocess.run([TOOLS / 'vive', 'check', source],
-                                       capture_output=True, text=True, timeout=30)
-            self.assertEqual(admission.returncode, 0, admission.stdout + admission.stderr)
-            snapshot = subprocess.run([TOOLS / 'declarations', '--snapshot', source],
-                                      capture_output=True, text=True, timeout=30)
-            self.assertEqual(snapshot.returncode, 0, snapshot.stdout + snapshot.stderr)
-            provider = Provider.for_source(source, json.loads(snapshot.stdout)['interface'],
-                                           output_directory=root)
+            provider = self.provider(source, root)
             first = ACQUIRE.format(name='first', target='deque_iter')
             same = ACQUIRE.format(name='other', target='deque_iter')
             alternative = ACQUIRE.format(name='other', target='deque_alternate_iter')

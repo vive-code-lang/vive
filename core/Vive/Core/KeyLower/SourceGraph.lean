@@ -1,13 +1,28 @@
-import Vive.Core.Instantiation
+import Vive.Core.Instantiation.Reader
 import Vive.Core.Keys.Kind
 
 /-! Discover concrete instances and determine when their checked source bodies can be reused. -/
 namespace Vive.Core.KeyLower
 
-def concreteInstances (p : Checked) (entry : String) : Result (List ProcInstance) := do
-  let root ← p.procedure entry
+/-- Discovery, key selection and cloning can share any index that returns
+    this checked program's first occurrence of each name. -/
+abbrev SourceLookup (p : Checked) := {find : String → Result CheckedProc // find = p.procedure}
+
+abbrev SourceLookup.indexed (p : Checked) : SourceLookup p := ⟨p.instanceReader.procedure,rfl⟩
+
+theorem SourceLookup.eq_indexed (lookup : SourceLookup p) : lookup = .indexed p :=
+  Subtype.ext lookup.property
+
+/-- Ordinary and batched selection require the same concrete entry. -/
+@[inline] def discover (find : String → Result CheckedProc)
+    (visit : List ProcInstance → Result (List ProcInstance)) (entry : String) : Result (List ProcInstance) := do
+  let root ← find entry
   unless root.decl.params.isEmpty do throw "execution requires a concrete entry procedure"
-  p.reachableInstances entry
+  visit [⟨entry,[]⟩]
+
+@[inline] def concreteInstances (p : Checked) (entry : String) :=
+  let reader := p.instanceReader
+  discover reader.procedure reader.instancesFrom entry
 
 @[inline] def keyOperand? : Instr → Option (Keys.Kind × Nat)
   | .step (.hashRef _ key) .. => some (.hashRef, key)
@@ -25,20 +40,22 @@ def reusableBody (p : Checked) (proc : CheckedProc) : Bool :=
       | .step (.call n ..) .. => (p.methods.lookup n).isSome
       | _ => false
 
+/-- Stop at the first specialized instance or lookup error. Only after
+    selecting all bodies in discovery order do we inspect their control flow. -/
+def sourceBodies (find : String → Result CheckedProc) (reuse : CheckedProc → Bool) :
+    List ProcInstance → List CheckedProc → Result (Option (List CheckedProc))
+  | [],rev => .ok (some rev.reverse)
+  | inst :: rest,rev => if !inst.types.isEmpty then .ok none else do
+    let proc ← find inst.name
+    if reuse proc then sourceBodies find reuse rest (proc :: rev) else .ok none
+
 def sourceGraphWith (p : Checked) (find : String → Result CheckedProc)
     (reuse : CheckedProc → Bool) (all : List ProcInstance) : Result (Option Checked) := do
-  let mut reversed := []
-  for inst in all do
-    if !inst.types.isEmpty then return none
-    let proc ← find inst.name
-    unless reuse proc do return none
-    reversed := proc :: reversed
-  let procs := reversed.reverse
-  for proc in procs do
-    unless ← proc.allReachable do return none
-  return some {p with procs}
+  let some procs ← sourceBodies find reuse all [] | return none
+  if ← procs.allM CheckedProc.allReachable then return some {p with procs}
+  return none
 
-def sourceGraph? (p : Checked) := sourceGraphWith p p.procedure (reusableBody p)
+def sourceGraph? (p : Checked) := sourceGraphWith p p.instanceReader.procedure (reusableBody p)
 
 
 end Vive.Core.KeyLower

@@ -78,13 +78,12 @@ private theorem group_run (step : Group → α → Group) (one : ∀ s x, One s 
   obtain ⟨p,q⟩ := collected step one xs (s,#[]) (Added.refl s)
   exact ⟨p,by simpa using q⟩
 
-theorem group (s : Slots) (hint carrier width live copy) : Sized s (s.group hint carrier width live copy) width := by
-  let step := fun g i => addLane g hint carrier live copy i
+theorem group (s : Slots) (hint carrier width live mode) : Sized s (s.group hint carrier width live mode) width := by
+  let step := fun g i => addLane g hint carrier live mode i
   have one (g i) : One g (step g i) := ⟨_,added _ _ _,rfl⟩
-  have result := group_run step one (Array.range width).toList s
-  unfold Slots.group
-  rw [←Array.foldl_toList]
-  simpa only [Array.length_toList,Array.size_range] using result
+  have result := group_run step one (List.range width) s
+  rw [Slots.group,Vive.Analysis.Indexed.foldlRange_list]
+  simpa only [List.length_range] using result
 
 theorem result (s : Slots) (carriers : Array String) : Sized s (s.result carriers) carriers.size := by
   have one (g i) : One g (resultLane g i) := ⟨_,added _ _ _,rfl⟩

@@ -37,3 +37,7 @@ def main (args : List String) : IO Unit := do
   run graph "stored" [.record "Point" [.word 41]] (some 41)
   run graph "observe_status" [.word 0] (some 7)
   run graph "observe_status" [.word 8] (some 17)
+  let quote := HostInput.record "Quote" [.slice [.text "small",.text "large"],.word 12]
+  run graph "price" [quote,.word 1,.text "large"] (some 12)
+  run graph "price" [quote,.word 0,.text "large"] none
+  run graph "price" [quote,.word 2,.text "large"] none

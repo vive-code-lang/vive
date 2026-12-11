@@ -1,4 +1,5 @@
-import Vive.Core.Native.HostABI
+import Vive.Core.Native.HostABI.Interface
+import Vive.Core.Native.Object
 
 namespace Vive.Core.Native.RustBindings
 open HostABI

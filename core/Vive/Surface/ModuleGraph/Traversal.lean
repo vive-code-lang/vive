@@ -1,37 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.ModuleGraph.Data
 import Vive.Surface.Declarations
 import Vive.Analysis.ResultOrder
-import Lean.Data.Json.FromToJson
 
-namespace Vive.Surface
+namespace Vive.Surface.ModuleGraph
 open _root_.System
-
-/-- A document has a physical origin for linking and a root-relative label for diagnostics. -/
-structure UnitSource where
-  path : String
-  label : String
-  source : String
-  parsed : ParsedModule
-  deriving Inhabited
-
-/-- A saved logical-to-physical mapping keeps symbolic links reproducible after the source tree moves. -/
-structure ModuleCapture where
-  entry : String
-  logicalFiles : Array (String × String)
-  deriving Inhabited, Lean.FromJson, Lean.ToJson
-
-structure ModuleGraph where
-  root : String
-  modules : Array UnitSource
-  logicalFiles : Array (String × String)
-  /-- Physical files actually read, independent of any proposed text overlay. -/
-  disk : Std.HashMap String String := {}
-  requested : Option FilePath := none
-  /-- Rich units retain their unlowered bodies until lexical names are bound. -/
-  frames : Std.HashMap String Frame.Pending := {}
-  deriving Inhabited
-
-namespace ModuleGraph
 
 namespace Traversal
 
@@ -50,6 +23,7 @@ structure ReadState where
   frames : Std.HashMap String Frame.Pending := {}
   units : Array UnitSource := #[]
   fileNames : Array (String × String) := #[]
+  libraryAliases : Array (String × String) := #[]
   byPath : Std.HashMap String Nat := {}
   byName : Std.HashSet String := {}
   active : Std.HashSet String := {}
@@ -57,7 +31,7 @@ structure ReadState where
   deriving Inhabited
 
 structure Reader (m : Type → Type) where
-  resolve : String → Site → String → m String
+  resolve : String → Site → String → m ResolvedFile
   read : String → Site → String → String → m Document
   standalone : Bool := false
 
@@ -65,7 +39,8 @@ def initial (entry : String) : ReadState :=
   {pending := [.openFile entry entry (Site.atPosition 1 1) none]}
 
 def ReadState.graph (s : ReadState) : ModuleGraph :=
-  {root := s.units[0]!.parsed.name.text, modules := s.units, logicalFiles := s.fileNames, disk := s.disk, frames := s.frames}
+  {root := s.units[0]!.parsed.name.text, modules := s.units, logicalFiles := s.fileNames,
+   disk := s.disk, frames := s.frames, libraryAliases := s.libraryAliases}
 
 def refError (fromFile : String) (site : Site) (message : String) :=
   s!"{fromFile}:{site.line}:{site.column}: S_IMPORT: {message}"
@@ -86,8 +61,10 @@ def children (label : String) (imports : Array ImportDecl) : Except String (List
     opens := child label dep :: opens
   return opens.reverse
 
-def ReadState.track (s : ReadState) (label actual : String) (pending : List Step) : ReadState :=
-  {s with pending, fileNames := s.fileNames.push (label,actual)}
+def ReadState.track (s : ReadState) (label actual : String) (pending : List Step)
+    (redirects : List String := []) : ReadState :=
+  {s with pending, fileNames := s.fileNames.push (label,actual),
+          libraryAliases := ResolvedFile.record ⟨actual,redirects⟩ s.libraryAliases}
 
 def ReadState.complete (s : ReadState) (path : String) (pending : List Step) : ReadState :=
   {s with pending, active := s.active.erase path}
@@ -123,9 +100,9 @@ def advance [Monad m] [MonadExceptOf String m] (input : Reader m) (s : ReadState
   | [] => return .done s
   | .closeFile path :: pending => return .yield (s.complete path pending)
   | .openFile label fromFile site expected :: pending =>
-    let actual ← input.resolve fromFile site label
+    let ⟨actual,redirects⟩ ← input.resolve fromFile site label
     if s.active.contains actual then throwThe String (refError fromFile site "cyclic module imports are not supported")
-    let next := s.track label actual pending
+    let next := s.track label actual pending redirects
     if let some i := s.byPath[actual]? then
       if expected.any (· != s.units[i]!.parsed.name.text) then
         throwThe String (refError fromFile site "import path and declared module name disagree")
@@ -156,7 +133,7 @@ def captured (c : ModuleCapture) (documents : Std.HashMap String String) : Reade
   let labels := Std.HashMap.ofList c.logicalFiles.toList
   let resolve := fun atFile site label => do
     let some physical := labels[label]? | failAt atFile site "S_IMPORT" s!"missing captured logical file {label}"
-    return physical
+    return {path := physical : ResolvedFile}
   let read := fun atFile site label actual => do
     let some source := documents[actual]? | failAt atFile site "S_IMPORT" s!"missing captured source for {label}"
     return ⟨source,none⟩
@@ -164,5 +141,9 @@ def captured (c : ModuleCapture) (documents : Std.HashMap String String) : Reade
 
 end Traversal
 
-end ModuleGraph
-end Vive.Surface
+open scoped Traversal in
+/-- Replay the same graph and admission rules using the canonical inputs captured on the host. -/
+def restore (c : ModuleCapture) (documents : Std.HashMap String String) : Except String ModuleGraph :=
+  Traversal.collect (Traversal.captured c documents) c.entry
+
+end Vive.Surface.ModuleGraph

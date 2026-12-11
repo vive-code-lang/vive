@@ -13,7 +13,7 @@ open Discovery (Language)
 
 theorem turn (forms : ReadsForms lang ds) (init : Inside (Ordinary lang.calls.env) lang ctx)
     (todo : work.todo = i::rest) : Inside (Ordinary lang.calls.env) lang (PrivateInputs.advance ds ctx work i rest todo) := by
-  let start := Discovery.Watching.start ctx work i rest todo
+  let start := PrivateInputs.startScan ctx work i rest todo
   have h : Inside (Ordinary lang.calls.env) lang start := ⟨init.types,init.language⟩
   exact finish_scan (visit forms i start h)
 

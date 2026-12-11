@@ -21,18 +21,18 @@ theorem worker (g : Layout p q) (size : n < UInt64.size) :
   let s := base n Bank.empty
   have proof : Produces p pol (Machine.frame q (args n none)) m (answer pol m n) := by
     refine Produces.start g.body (n:=12) (s:=s) ?_ ?_
-    · refine At.write (g.body.site 0) 11 n.toUInt64 rfl ?_
-      refine At.write (g.body.site 1) 5 0 rfl (At.write (g.body.site 2) 6 0 rfl (At.write (g.body.site 3) 7 0 rfl ?_))
+    · refine At.set (g.body.site 0) n.toUInt64 rfl ?_
+      refine At.set (g.body.site 1) 0 rfl (At.set (g.body.site 2) 0 rfl (At.set (g.body.site 3) 0 rfl ?_))
       refine testZero (g.body.site 4) size rfl ?_ ?_
       · intro h; subst n; exact At.rebase (acquire g size (by decide)) rfl
       · intro nz
         obtain ⟨_,words⟩ := Words.worker (p:=p) (pol:=pol) (m:=m) g.counter size 0
         refine At.call g.size (g.body.site 5) (·.set 7 (reg (Words.value n))) words rfl
-          (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+          (restore_set rfl) ?_
         by_cases fit : Words.fits n
         · have eq : Words.value n = Words.words n := by simp [Words.value,Words.words,fit,nz]
           rw [decide_eq_true fit,eq]
-          refine At.write (g.body.site 6) 6 20 rfl (At.write (g.body.site 7) 5 40 rfl ?_)
+          refine At.set (g.body.site 6) 20 rfl (At.set (g.body.site 7) 40 rfl ?_)
           have done_ := acquire (m:=m) (pol:=pol) g size fit
           simp only [header,active,decide_eq_true nz,root,top,↓reduceIte] at done_
           exact At.rebase done_ rfl

@@ -1,167 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link
-import Vive.Compiler.Package.Admission
-import Vive.Core.KeyLower
-import Vive.Core.SSA.Physical
-import Vive.Core.TypeLayout
+import Vive.Compiler.Correspondence.Physical
+import Vive.Compiler.Correspondence.Selection.Instruction
+import Vive.Core.SSA.Builder
 
-/-! Interpret calls from the admitted definitions and policy rows. The
-    comparison never takes a body or an implementation choice from the
-    linked output. Only its list of concrete worker names is a proposal. -/
+/-! Certify an exact link of selected workers and interpret their
+    execution with the admitted definitions and concrete call targets. -/
 namespace Vive.Compiler.Correspondence.Selection
 open Core Reference
 
-abbrev Names := List (ProcInstance × String)
-
-def instanceOf (named : Names) (symbol : String) : Option ProcInstance :=
-  if named.isEmpty then some ⟨symbol,[]⟩
-  else (named.find? (·.2 == symbol)).map Prod.fst
-
-def symbolOf (named : Names) (i : ProcInstance) : Option String :=
-  if named.isEmpty then if i.types.isEmpty then some i.name else none
-  else named.lookup i
-
-structure Inputs where
-  definition : String → Option Package.Body
-  bindings : MethodTable
-  records : List Record
-  external : String → Option Package.Member := fun _ => none
-
-def standalone (input : Checked) : Inputs :=
-  {definition := fun n => (input.findProc? n).map Package.Body.pack,
-   bindings := input.methods, records := input.records}
-
-/-- The admitted member and body must describe the same call, including
-    each formal's entry/exit occupancy and exact or alternative parents. -/
-abbrev SameContract (signature body : Proc) :=
-  signature.name = body.name ∧ signature.params = body.params ∧
-  signature.args.length = body.args.length ∧
-  (Link.places signature).take signature.args.length = (Link.places body).take body.args.length ∧
-  signature.requiredReadOnly = body.requiredReadOnly ∧ signature.capabilities = body.capabilities ∧
-  signature.nativeLeaf = body.nativeLeaf ∧ Link.SameBoundary id signature body
-
-private def definition (m : Package.Member) (name : String) : Option Package.Body := do
-  let body ← m.body
-  if m.signature.name = name ∧ SameContract m.signature body.decl then some body else none
-
-/-- Inspect the original archive members, before coalescing or rechecking a
-    specialized worker. An opaque signature is never evidence for a body. -/
-def packages (units : List Package.Unit) : Inputs :=
-  let body := fun name => units.findSome? fun u => u.members.findSome? (definition · name)
-  let external := fun name => units.findSome? fun u =>
-    u.members.find? (fun m => m.signature.name == name && m.body.isNone)
-  ⟨body,units.flatMap (·.methods),(units.flatMap (·.records)).eraseDups,external⟩
-
-theorem package_member (read : (packages units).definition name = some raw) :
-    ∃ u ∈ units, ∃ m ∈ u.members, m.signature.name = name ∧
-      m.body = some raw ∧ SameContract m.signature raw.decl := by
-  obtain ⟨u,included,member⟩ := List.exists_of_findSome?_eq_some read
-  obtain ⟨m,owner,h⟩ := List.exists_of_findSome?_eq_some member
-  cases body : m.body <;> simp only [definition,body,bind,Option.bind,reduceCtorEq] at h
-  split at h
-  · rename_i agrees
-    cases h
-    exact ⟨u,included,m,owner,agrees.1,body,agrees.2⟩
-  · contradiction
-
-/-- Apply priority across all contributing units. In particular an exact
-    binding from a dependency wins over a local default. -/
-def choose (rows : MethodTable) (requested : ProcInstance) : Option ProcInstance :=
-  let bs := rows.filterMap fun (n,row) => if n == requested.name then some row else none
-  if bs.isEmpty then some requested else
-  let exact := bs.findSome? fun b => b.targets.lookup requested.types
-  let receiver := bs.findSome? fun b => b.receiverTarget? requested.types
-  let family := bs.findSome? fun b => b.familyTarget? requested.types
-  exact.map (fun n => ⟨n,[]⟩) <|> receiver.map (fun n => ⟨n,requested.types.tail⟩) <|>
-    (if bs.any (·.hasDefault) then some requested else family.map fun (n,ts) => ⟨n,ts⟩)
-
-def target (src : Inputs) (linked : Checked) (named : Names) (requested : ProcInstance) : Option String := do
-  let choice ← choose src.bindings requested
-  let actual ← (linked.selectMethod requested).toOption
-  guard (actual == choice)
-  let sym ← symbolOf named choice
-  guard (instanceOf named sym == some choice)
-  return sym
-
-theorem target_selected (h : target src linked named request = some symbol) :
-    ∃ i, choose src.bindings request = some i ∧ linked.selectMethod request = .ok i ∧
-      symbolOf named i = some symbol ∧ instanceOf named symbol = some i := by
-  unfold target at h
-  cases request_ : choose src.bindings request <;> simp [request_,bind,Option.bind] at h
-  rename_i choice
-  cases checked : linked.selectMethod request <;> simp [checked,Except.toOption] at h
-  rename_i actual
-  by_cases same : actual = choice
-  · subst actual
-    cases assigned : symbolOf named choice <;> simp [guard,assigned,Option.bind] at h
-    rename_i dest
-    by_cases roundtrip : instanceOf named dest = some choice
-    · simp [guard,roundtrip,Option.bind] at h
-      subst dest
-      exact ⟨choice,rfl,rfl,assigned,roundtrip⟩
-    · simp [guard,roundtrip,Option.bind] at h
-  · simp [guard,same,Option.bind] at h
-
-/-- Reconstruct the geometry of a typed view from the admitted element
-    and nominal record definitions. Only substitution can change it. -/
-def specializedObject (src : Inputs) (d : Proc) (args : List (String × Ty))
-    (op : ObjectOp Nat Arg) : Option (ObjectOp Nat Arg) := do
-  if let .view dst parent pos count _ := op then
-    if args.isEmpty then return op
-    let opening ← (ObjectShape.opening src.records
-      ((Check.slotAt d parent).ty.subst args) ((Check.slotAt d dst).ty.subst args)).toOption
-    return .view dst parent pos count opening
-  if let .project dst parent index pr := op then
-    let .view _ outer := (Check.slotAt d parent).ty | none
-    let geometry ← match (Check.slotAt d dst).ty with
-      | .view _ elem => (ObjectShape.projection src.records (outer.subst args) (elem.subst args) pr.path).toOption
-      | .bytes | .mutbytes => (ObjectShape.selectWindow src.records (outer.subst args) none pr.path).toOption
-      | _ => none
-    return .project dst parent index geometry
-  let place ← match op with
-    | .read _ v .. | .write v .. => pure v
-    | _ => return op
-  let .view _ elem := (Check.slotAt d place).ty | none
-  let ty := elem.subst args
-  if ty == elem then return op
-  let shape ← (ObjectShape.ofType src.records ty).toOption
-  match op with
-  | .read dst v i _ => return .read dst v i shape
-  | .write v i s _ => return .write v i s shape
-  | _ => return op
-
-/-- View strides and explicit layout queries have become word assignments.
-    Match their source operands and the original literal before substituting. -/
-def specializedLiteral (src : Inputs) (d : Proc) (args : List (String × Ty))
-    (pc dst : Nat) (old : UInt64) : Option UInt64 := do
-  if args.isEmpty then return old
-  let some line := d.body[pc]? | return old
-  match line.words with
-  | "read.place" :: out :: view :: "stride" :: edge =>
-    guard (Check.Continuation.parse edge).isOk
-    let scope := Check.OperandScope.ofProc d
-    guard ((← (scope.typed out .word).toOption) == dst)
-    let ty := (scope.slot (← (scope.index view).toOption)).ty
-    let .view _ elem := ty | do
-      guard ((Check.viewStride? src.records ty).bind Except.toOption == some old.toNat)
-      return old
-    let formal ← (ObjectShape.layoutOf src.records elem).toOption
-    guard (formal.size == old.toNat)
-    let actual ← (ObjectShape.layoutOf src.records (elem.subst args)).toOption
-    let size := actual.size
-    guard (size < UInt64.size)
-    return size.toUInt64
-  | op :: out :: spelling :: edge =>
-    let some query := Source.LayoutQuery.fromOp? op | return old
-    let some [t] := line.resolvedCall | none
-    guard (TypeExpr.read spelling).isOk
-    guard (Check.Continuation.parse edge).isOk
-    let scope := Check.OperandScope.ofProc d
-    guard ((← (scope.typed out .word).toOption) == dst)
-    guard ((← (TypeLayout.measure src.records t query).toOption) == old)
-    (TypeLayout.measure src.records (t.subst args) query).toOption
-  | _ => return old
-
+/-- A changed word literal comes from the same typed stride or layout
+    query before and after substitution. -/
 theorem specializedLiteral_changed (made : specializedLiteral src d args pc dst old = some value)
     (changed : old ≠ value) :
     let scope := Check.OperandScope.ofProc d
@@ -221,63 +70,54 @@ theorem specializedLiteral_changed (made : specializedLiteral src d args pc dst 
 theorem specializedLiteral_result
     (made : specializedLiteral src d (d.params.zip types) pc dst old = some value) (changed : old ≠ value) :
     SSA.Builder.literalValue (SSA.Builder.deferredLiteral d) pc dst old = .result pc dst true := by
-  have params : d.params.isEmpty = false := by
-    cases empty : d.params with
-    | nil => simp [specializedLiteral,empty,changed] at made
-    | cons => rfl
   obtain ⟨row,_,_,found,_,_,stride | layout⟩ := specializedLiteral_changed made changed
   · obtain ⟨_,_,_,_,_,_,words,_⟩ := stride
-    simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,params,found,words]
+    simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,found,words]
   · obtain ⟨query,_,_,words,_⟩ := layout
-    cases query <;> simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,params,found,words,Source.LayoutQuery.op]
-
-def instruction (src : Inputs) (linked : Checked) (named : Names)
-    (d : Proc) (args : List (String × Ty)) (pc : Nat) : Instr → Option Instr
-  | .step (.call n ts xs ws) y z =>
-    (target src linked named (.ofCall n ts args)).map fun sym => .step (.call sym [] xs ws) y z
-  | ins@(.step (.scalar dst (.copy s)) y z) =>
-    let ty := (Check.slotAt d s).ty
-    if ty != .word && ty.subst args == .word then some (.step (.set dst (.reg s)) y z)
-    else some ins
-  | .step (.object op) y z =>
-    (specializedObject src d args op).map fun resolved => .step (.object resolved) y z
-  | .step (.set dst (.lit value)) y z =>
-    (specializedLiteral src d args pc dst value).map fun size => .step (.set dst (.lit size)) y z
-  | ins => some ins
-
-def decl (d : Proc) (inst : ProcInstance) (symbol : String) : Proc :=
-  let slot := fun (s : Slot) => {s with ty := s.ty.subst (d.params.zip inst.types)}
-  { d with name := symbol, params := [], args := d.args.map slot, locals := d.locals.map slot }
-
-/-- Represent already resolved instructions without asking the SSA builder
-    to optimize them again. The certifier checks the resulting frame too. -/
-def physical (d : Proc) (code : Array Instr) (cleanup : Cleanup)
-    (occupancy : Array Occupancy) : CheckedProc :=
-  {decl := d, graph := SSA.physical code, cleanup, occupancy}
+    cases query <;> simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,found,words,
+      Source.LayoutQuery.op,Source.LayoutQuery.fromOp?]
 
 def prepare (src : Inputs) (linked : Checked) (named : Names) (symbol : String) : Option CheckedProc := do
   let inst ← instanceOf named symbol
   let d ← src.definition inst.name
-  let mapped := d.code.mapIdx (instruction src linked named d.decl (d.decl.params.zip inst.types))
-  let worker := physical (decl d.decl inst symbol) (mapped.map (·.getD .fault))
-    (.explicit d.unwind) (d.occupied.map Occupancy.narrow)
-  if d.decl.name = inst.name ∧ d.decl.params.length = inst.types.length ∧ worker.code.map some = mapped
-    then some worker else none
+  guard (d.decl.name == inst.name && d.decl.params.length == inst.types.length)
+  let code ← d.code.mapIdxM (instruction src linked named d.decl (d.decl.params.zip inst.types))
+  return physical (decl d.decl inst symbol) code (.explicit d.unwind) (d.occupied.map Occupancy.narrow)
+
+/-- A successful traversal records the resolution at every original PC.
+    The identity traversal retains the individual optional results. -/
+private theorem mapIdxM_some {f : Nat → α → Option β} {xs : Array α} {ys : Array β}
+    (ran : xs.mapIdxM f = some ys) : ys.map some = xs.mapIdx f := by
+  have go {rest : List α} {acc : Array β} {out : List β}
+      (hit : List.mapIdxM.go f rest acc = some out) :
+      out.map some = List.mapIdxM.go (m:=Id) f rest (acc.map some) := by
+    induction rest generalizing acc with
+    | nil => simpa [List.mapIdxM.go] using congrArg (List.map some) (Option.some.inj hit).symm
+    | cons x tail ih =>
+      obtain ⟨v,found,next⟩ := Option.bind_eq_some.mp hit
+      rw [ih next]
+      simp [List.mapIdxM.go,found]
+  have list : xs.toList.mapIdxM f = some ys.toList := by rw [←Array.toList_mapIdxM,ran];rfl
+  have eq := go (acc:=#[]) list
+  apply Array.toList_inj.mp
+  have idMap := Array.toList_mapIdxM (xs:=xs) (m:=Id) (f:=f)
+  change (xs.mapIdx f).toList = List.mapIdxM.go (m:=Id) f xs.toList #[] at idMap
+  rw [idMap]
+  simpa using eq
 
 private theorem prepared (h : prepare src linked named symbol = some worker) :
     ∃ i raw, instanceOf named symbol = some i ∧ src.definition i.name = some raw ∧
       worker.decl = decl raw.decl i symbol ∧
       worker.code.map some = raw.code.mapIdx (instruction src linked named raw.decl (raw.decl.params.zip i.types)) := by
   unfold prepare at h
-  cases request : instanceOf named symbol <;> simp only [request,bind,Option.bind,reduceCtorEq] at h
-  rename_i i
-  cases body : src.definition i.name <;> simp only [body,reduceCtorEq] at h
-  rename_i raw
-  split at h
-  · rename_i agrees
-    cases h
-    exact ⟨i,raw,rfl,body,rfl,agrees.2.2⟩
-  · contradiction
+  obtain ⟨i,request,h⟩ := Option.bind_eq_some.mp h
+  obtain ⟨raw,body,h⟩ := Option.bind_eq_some.mp h
+  obtain ⟨_,_,h⟩ := Option.bind_eq_some.mp h
+  obtain ⟨code,mapped,out⟩ := Option.bind_eq_some.mp h
+  cases Option.some.inj out
+  refine ⟨i,raw,request,body,rfl,?_⟩
+  rw [physical_code]
+  exact mapIdxM_some mapped
 
 def program (src : Inputs) (linked : Checked) (named : Names) (symbols : List String) : Checked :=
   {records := linked.records, procs := symbols.filterMap (prepare src linked named)}

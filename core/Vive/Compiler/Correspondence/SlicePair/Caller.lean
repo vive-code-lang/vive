@@ -13,7 +13,7 @@ theorem Selected.invocation {name : String} (w : Selected k n p q)
     (found : p.findProc? name = some q) (ordinary : q.decl.nativeLeaf = none) :
     Provider.Execution p x.policy oracle f stack x.mem host result mem final ↔
       ∃ reply mid observed, Behavior p w.handler x k n oracle host reply mid observed ∧
-        Provider.Continues p x.policy oracle (Provider.save f args [] yes no) stack reply mid observed result mem final :=
+        Provider.Continues p x.policy oracle (f.save args [] yes no) stack reply mid observed result mem final :=
   PublicInvocation.invoke (w.correct oracle x host) site prep found ordinary
 
 theorem Request.acceptable {pair : Pair} {r : Request} (inside : pair.separated p) (edges : r.intervals p pair) :

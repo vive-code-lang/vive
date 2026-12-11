@@ -116,7 +116,7 @@ def check(compiler, file, count):
 def joins(area, shape, n, rounds, compiler):
     # Each procedure XORs the integers from 1 through min(key, n).
     lines = ['proc fold in key:word total?:word ok = total err =']
-    locals_count = {'diamonds': n, 'ladder': 0, 'dispatch': n + 1}[shape]
+    locals_count = {'diamonds': n, 'ladder': 0, 'dispatch': n + 1, 'guards': n}[shape]
     if locals_count:
         lines.append('  locals ' + ' '.join(f'x{i}:word' for i in range(locals_count)))
     lines.append('  set total 0')
@@ -124,6 +124,11 @@ def joins(area, shape, n, rounds, compiler):
         for i in range(n):
             lines += [f'  lt {i} key else next{i}',
                       f'  set x{i} {i+1}', f'  xor total total x{i}', f'next{i}:']
+    elif shape == 'guards':
+        lines.extend(f'  set x{i} {i+1}' for i in range(n))
+        for i in range(n):
+            lines += [f'  lt {i} key else done', f'  xor total total x{i}']
+        lines.append('done:')
     elif shape == 'dispatch':
         lines += ['  set x0 0', 'loop:', '  lt x0 key else done']
         for i in range(1, n + 1):
@@ -145,6 +150,97 @@ def joins(area, shape, n, rounds, compiler):
                 check=[measure(action) for _ in range(rounds)])
 
 
+def joined_lenders(width, reverse):
+    args = ' '.join(f'a{i}:ref<Box>' for i in range(width))
+    rows = ['record Box value:word',
+            f'proc choose in side:word {args} result?:word ok = result err =',
+            '  locals selected:ref<word>']
+    indices = range(width)
+    for i in reversed(indices) if reverse else indices:
+        rows += [f'  eq side {i} else next{i}', f'  ref.field selected a{i} value',
+                 '  jump read', f'next{i}:']
+    rows += ['  return err', 'read:', '  ref.word result selected', '  drop selected',
+             '  return ok', 'end']
+    return '\n'.join(rows) + '\n'
+
+
+def loan_sources(width, shape):
+    if shape == 'joined':
+        return width + 1, width, {'forward': joined_lenders(width, False),
+                                  'reverse': joined_lenders(width, True)}
+    words = [f'x{i}:word' for i in range(width - 1)]
+    records = 'record Box item:word\n'
+    if shape == 'nested':
+        records += 'record Shelf box:Box\nrecord Store shelf:Shelf\n'
+        lender, source = 'view:ref<Store>', 'box'
+        setup = ('  locals x:word shelf:ref<Shelf> box:ref<Box>\n'
+                 '  ref.field shelf view shelf\n  ref.field box shelf box\n')
+    else:
+        lender, source = 'view:ref<Box>', 'view'
+        setup = '  locals x:word\n'
+    projection = f'  ref.field held {source} item\n'
+    read = projection + '  ref.word x held\n  xor total total x\n  drop held\n'
+    if shape == 'guarded':
+        setup = ''.join(f'  lt 0 x{i} ?\n' for i in range(width - 1))
+        repeats = 0
+    else:
+        repeats = width
+    body = setup + '  set total 0\n' + read * repeats + projection + '  return ok\nend\n'
+    sources = {}
+    for position, args in [('first', [lender, *words]), ('last', [*words, lender])]:
+        header = f"proc fold in {' '.join(args)} held?:ref<word>@view total?:word ok = held total err =\n"
+        sources[position] = records + header + body
+    return width, repeats + 1, sources
+
+
+def paired_checks(area, rounds, compiler, sources, prefix, count):
+    area.mkdir(parents=True, exist_ok=True)
+    files = {}
+    for kind, text in sources.items():
+        path = area / f'{prefix}-{kind}.vive'
+        path.write_text(text)
+        check(compiler, path, count)
+        files[kind] = path
+    times = {kind: [] for kind in files}
+    for i in range(rounds):
+        for kind in reversed(files) if i % 2 else files:
+            times[kind].append(measure(lambda: check(compiler, files[kind], count)))
+    return times
+
+
+def loans(area, width, rounds, compiler, shape):
+    inputs, projections, sources = loan_sources(width, shape)
+    times = paired_checks(area, rounds, compiler, sources, 'loan', 1)
+    return dict(shape=shape, inputs=inputs, projections=projections, check=times)
+
+
+def field_calls(area, width, rounds, compiler):
+    fields = ' '.join(f'f{i}' for i in range(width))
+    inputs = ' '.join(f'x{i}:word' for i in range(width))
+    callee = f"""proc sum_ends in {inputs} out?:word ok = out err =
+  add out x0 x{width-1}
+  return ok
+end
+"""
+    siblings = ' '.join(f'row.f{i}' for i in range(width))
+    roots = ' '.join(f'x{i}' for i in range(width))
+    sources = {
+        'siblings': f"""record Row {fields}:word
+{callee}proc caller in row:Row out?:word ok = out err =
+  call sum_ends {siblings} out ?
+  return ok
+end
+""",
+        'roots': f"""record Pair first second:word
+{callee}proc caller in pair:Pair {inputs} out?:word ok = out err =
+  add pair.first pair.first 1
+  call sum_ends {roots} out ?
+  return ok
+end
+"""}
+    return dict(inputs=width, check=paired_checks(area, rounds, compiler, sources, 'call', 2))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--work', required=True, type=Path)
@@ -153,10 +249,13 @@ def main():
     p.add_argument('--compiler', type=Path, default=ROOT/'core/.lake/build/bin/vive')
     p.add_argument('--rounds', type=int, default=5)
     cases = p.add_mutually_exclusive_group()
-    cases.add_argument('--records', action='store_true', help='visit every field of a plain and generic product')
+    cases.add_argument('--records', choices=['read', 'call'], nargs='?', const='read',
+                       help='visit each field or pass all fields in a single call')
     cases.add_argument('--body-only',action='store_true',help='vary operations inside one procedure')
-    cases.add_argument('--flow', choices=['diamonds', 'ladder', 'dispatch'],
+    cases.add_argument('--flow', choices=['diamonds', 'ladder', 'dispatch', 'guards'],
                        help='check a procedure with many branch joins')
+    cases.add_argument('--loans', choices=['direct', 'nested', 'guarded', 'joined'], nargs='?', const='direct',
+                       help='compare lender positions or the order of branches that share a result')
     a = p.parse_args()
     compiler = a.compiler.resolve()
     native = compiler.with_name('nativeC')
@@ -166,8 +265,13 @@ def main():
         a.output.write_text(json.dumps(dict(host=platform.platform(), rows=rows), indent=2)+'\n')
         return
     a.sizes = a.sizes or [16, 32, 64, 128, 256, 512, 1024]
-    if a.records:
-        rows = [records(a.work/str(n), n, a.rounds, compiler, native) for n in a.sizes]
+    if a.records or a.loans:
+        if a.loans:
+            rows = [loans(a.work/str(n), n, a.rounds, compiler, a.loans) for n in a.sizes]
+        elif a.records == 'call':
+            rows = [field_calls(a.work/str(n), n, a.rounds, compiler) for n in a.sizes]
+        else:
+            rows = [records(a.work/str(n), n, a.rounds, compiler, native) for n in a.sizes]
         a.output.write_text(json.dumps(dict(host=platform.platform(), rows=rows), indent=2)+'\n')
         return
     if a.body_only:

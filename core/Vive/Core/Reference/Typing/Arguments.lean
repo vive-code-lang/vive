@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Typing.Rules
+import Vive.Core.Typing.Signature
 import Vive.Core.Reference.Typing.Frame
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.FrameProof
 
 /-! Relate the public parameters and the lexical locals of an actual
     activation to its entry and return contexts in declarative typing. -/
@@ -101,9 +101,8 @@ private theorem initial_local (literals : Literals q.decl) (input : Inputs p.rec
     (sig : Signature (env p q.decl plan)) (hit : q.decl.locals[j]? = some slot) :
     Payload p.records slot.ty slot.live (entrySlots q args)[q.decl.args.length + j]! := by
   obtain ⟨live, valid⟩ := local_source sig hit
-  rw [CallInventory.value_eq_join, entrySlots, Array.getElem?_append_right (by rw [input.arity]; omega),
-    input.arity, Nat.add_sub_cancel_left, Array.getElem?_map, List.getElem?_toArray, hit]
-  change Payload p.records slot.ty slot.live ((slot.byteSource.bind (initialView args)).map Value.byteView)
+  have declared : q.decl.locals[q.decl.args.length+j-args.size]? = some slot := by simpa [input.arity,Nat.add_sub_cancel_left] using hit
+  rw [entrySlots_local_value (by rw [input.arity]; omega) declared,initialLocal]
   rw [← live]
   cases source : slot.byteSource with
   | none => exact .vacant
@@ -118,8 +117,7 @@ private theorem initial_slot (literals : Literals q.decl) (input : Inputs p.reco
     Payload p.records slot.ty slot.live (entrySlots q args)[i]! := by
   by_cases parameter : i < q.decl.args.length
   · rw [Proc.slots, List.getElem?_append_left parameter] at hit
-    rw [CallInventory.value_eq_join, entrySlots, Array.getElem?_append_left (by rwa [input.arity]),
-      ← CallInventory.value_eq_join]
+    rw [entrySlots_value (by rwa [input.arity])]
     exact input_parameters input _ _ hit
   · have after : q.decl.args.length ≤ i := by omega
     rw [Proc.slots, List.getElem?_append_right after] at hit

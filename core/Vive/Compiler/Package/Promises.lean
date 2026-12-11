@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Admission
+import Vive.Compiler.Package.Image
 import Vive.Compiler.Package.Promises.Frame
-import Vive.Surface.Package.Interface
+import Vive.Core.Requirements.Predicate
+import Vive.Surface.Package.Archive
 import Vive.Surface.SyntaxJson
 
 /-! Export commitments refer to admission facts. Locations, private locals,
@@ -34,7 +35,10 @@ def unique (items : List Json) : Json :=
   .arr ((Std.TreeMap.ofList (items.map fun x => (x.compress,x))).toList.map Prod.snd).toArray
 
 def requirement (u : Core.Requirements.Use) : Json :=
-  let pred := toJson u.goal
+  let pred := match u.goal with
+    | .binding call =>
+        Json.mkObj [("binding",Json.mkObj [("method",toJson call.name),("types",toJson call.types)])]
+    | goal => toJson goal
   u.selectedBody.elim pred (fun app => Json.mkObj [("goal",pred),("when",toJson app)])
 
 def needs (m : Member) : List Json :=
@@ -70,13 +74,19 @@ def schemeOffer (scheme : Surface.Package.SourceScheme) : Json :=
 
 def publicName (d : Core.Proc) := if d.linkageOrigin.isSome then d.sourceName else d.name
 
+/-- A saved contract includes permissions that physical occupancy cannot distinguish. -/
+def logicalShape? (frame : Source.Signature) : Option Json := do
+  let layout ← frame.logical
+  let edits := (frame.formals.filter (·.mode == .edit)).map (·.name)
+  return (toJson layout).setObjVal! "edits" (toJson edits)
+
 def headerShapes (u : Compiler.Package.Unit) : Std.HashMap String Json := Id.run do
   let mut shapes := {}
   for module in u.headers do
     for header in module.declarations do
       let some proc := header.procedure | continue
-      let some layout := proc.frame.logical | continue
-      shapes := shapes.insert (Source.Targets.name proc.name) (toJson layout)
+      let some shape := logicalShape? proc.frame | continue
+      shapes := shapes.insert (Source.Targets.name proc.name) shape
   return shapes
 
 structure Catalog where

@@ -1,16 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Pipeline
 import Vive.Core.Native.Emitter
+import Vive.Core.Optimize.Workers
 import Vive.Core.Native.DescriptorPlacement
 import Vive.Core.Optimize.Inputs
 import Vive.Core.CLayout
 import Vive.HostView.Invalidation
 
 namespace Vive.Core.Native
-
-def CallBoundary.context (boundary : CallBoundary)
-    (imported : String → Nat → CallSummary) (abi : HostView.ABI) : EffectContext :=
-  { lookup := imported, isCallback := abi.isCallback,
-    admittedFields := if abi matches .callbacks then false else boundary.admitsByteLoans }
 
 def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Bool)
     (freshBanks := true) (boundary : CallBoundary := .bare) (hostLayout : Option Layout := none) (inputs : Option InputPlan := none)
@@ -33,5 +30,13 @@ def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Boo
   let frames := Optimizer.Workers.frames graph optimized.procedures module.inputs module.frames.banked
     module.faulty module.admittedFP
   return {toModule := {module with rowImage?}, workerFrames := frames}
+
+def Lowering.worker? (l : Lowering) (name : String) : Option Optimizer.Procedure :=
+  (l.workerFrames.find? (·.proc.decl.name == name)).map (·.toProcedure)
+
+def Lowering.protocolOps (l : Lowering) : List Vive.Std.Operation :=
+  l.graph.procs.flatMap fun proc => proc.code.toList.filterMap fun
+    | .step (.protocol op) .. => some op
+    | _ => none
 
 end Vive.Core.Native

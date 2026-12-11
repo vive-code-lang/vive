@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Prepared.Call
 import ViveProofs.CoreSyntax.StorageOp.Prepared.Working
-import Vive.Core.Check.Declared.HomeCalls
+import Vive.Core.Result.Lists
 
 /-! The ordered body pass inherits the lexical inventory of the
     working scope and preserves it through every prepared line. -/
@@ -33,14 +33,14 @@ theorem line (fields : FieldsNamed p.records) (start : Allocated b)
 
 theorem lines (fields : FieldsNamed p.records) (src : Scope (ValueInputs.bodyScope d))
     (hit : prepareLines p scope methods d results = .ok (b,index)) : Allocated b := by
-  unfold prepareLines foldLines at hit
+  simp only [prepareLines,Frames.ofBody_eq,foldLines] at hit
   simp only [Std.Range.forIn'_eq_forIn'_range',bind_pure] at hit
-  apply Check.Homes.visit hit (fun st => Allocated st.1) src
+  apply Result.forIn'_inv hit (fun st => Allocated st.1) src
   intro pos _ st _ ready step
   obtain ⟨_,run,step⟩ := bind_ok step
   obtain ⟨_,ok,run⟩ := bind_ok run
   cases Except.ok.inj step
   cases Except.ok.inj run
-  exact ⟨_,rfl,line fields ready (of_mapError ok)⟩
+  exact line fields ready (of_mapError ok)
 
 end ViveProofs.CoreSyntax.StorageOp.Prepared

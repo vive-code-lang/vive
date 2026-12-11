@@ -1,7 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification
 import Vive.Core.Reference.Interleaving.Primitive
+import Vive.Core.Reference.Machine
 import Vive.Analysis.Reachable
 import Vive.Core.Check.Capabilities
+import Vive.Core.Requirements.Structural
+import Vive.Std.Runtime
 
 namespace Vive.Core.Reference.Interleaving
 
@@ -68,18 +72,18 @@ structure Point where
 def Scope.start (k : Scope) (q : CheckedProc) : Point := ⟨k,0,withLocals q k.input⟩
 
 def Point.child (a : Point) (f : CheckedProc) (name : String) (xs : List Nat) :=
-  a.scope.child name f (pick a.row xs)
+  a.scope.child name f (gatherArgs a.row xs)
 
 def Point.next (a : Point) (yes no : Nat) (ok : Bool) (row : Row) : Point :=
   ⟨a.scope,if ok then yes else no,row⟩
 
 def Point.resume (a : Point) (xs : List Nat) (yes no : Nat) (res : Bool × Row) :=
-  a.next yes no res.1 (install (vacate a.row xs) xs res.2)
+  a.next yes no res.1 (restoreArgs (vacate a.row xs) xs res.2)
 
 def Point.park (a : Point) (fork : Parallel.Site) := vacate a.row (fork.left.slots ++ fork.right.slots)
 
 def Point.join (a : Point) (fork : Parallel.Site) (left right : Bool × Row) : Point :=
-  let row := install (install (a.park fork) fork.left.slots left.2) fork.right.slots right.2
+  let row := restoreArgs (restoreArgs (a.park fork) fork.left.slots left.2) fork.right.slots right.2
   ⟨a.scope,fork.continuation left.1 right.1,row⟩
 
 abbrev Replies := Std.HashMap Scope Edges
@@ -121,7 +125,7 @@ structure Fork (p : Checked) (f : CheckedProc) (a : Point) where
   right : Body p site.right.name
   cut : Capabilities.forkCut f site left.proc.decl right.proc.decl = plainCut
   partition : Conserves a.scope.input
-    (pick a.row site.left.slots ++ pick a.row site.right.slots ++ a.park site)
+    (gatherArgs a.row site.left.slots ++ gatherArgs a.row site.right.slots ++ a.park site)
 
 def Fork.l (f : Fork p q a) := a.child f.left.proc f.site.left.name f.site.left.slots
 def Fork.r (f : Fork p q a) := a.child f.right.proc f.site.right.name f.site.right.slots
@@ -133,7 +137,7 @@ private def fork? (p : Checked) (q : CheckedProc) (a : Point) : Option (Fork p q
     let l ← body p s.left.name
     let r ← body p s.right.name
     if ok : serialGate q.decl.body[a.pc]!.totalFork s.leftPC s.unstarted ∧ Capabilities.forkCut q s l.proc.decl r.proc.decl = plainCut ∧
-        Conserves a.scope.input (pick a.row s.left.slots ++ pick a.row s.right.slots ++ a.park s) then
+        Conserves a.scope.input (gatherArgs a.row s.left.slots ++ gatherArgs a.row s.right.slots ++ a.park s) then
       return ⟨s,hit,ok.1,l,r,ok.2.1,ok.2.2⟩
     none
 
@@ -143,7 +147,7 @@ inductive At (p : Checked) (f : CheckedProc) (replies : Replies) (a : Point) : I
       At p f replies a (.step op y n) (edges.filterMap fun (ok,row) =>
         if ok || op.canTakeFailure then some (a.next y n ok row) else none)
   | call (callee : Body p name) (cut : Capabilities.callCut f a.pc callee.proc.decl = plainCut)
-      (partition : Conserves a.scope.input (pick a.row xs ++ vacate a.row xs)) :
+      (partition : Conserves a.scope.input (gatherArgs a.row xs ++ vacate a.row xs)) :
       At p f replies a (.step (.call name types xs []) y n) (a.calls replies callee.proc name xs y n)
   | fork (gate : Fork p f a) :
       At p f replies a (.step .joinStart y n) (a.fork replies gate.site gate.left.proc gate.right.proc)
@@ -155,7 +159,7 @@ private def analyze (p : Checked) (q : CheckedProc) (replies : Replies) (a : Poi
   | .step (.call name _ xs []) .. => do
     let callee ← body p name
     if ok : Capabilities.callCut q a.pc callee.proc.decl = plainCut ∧
-        Conserves a.scope.input (pick a.row xs ++ vacate a.row xs) then
+        Conserves a.scope.input (gatherArgs a.row xs ++ vacate a.row xs) then
       return ⟨_,.call callee ok.1 ok.2⟩
     none
   | .step .joinStart .. => (fork? p q a).map fun f => ⟨_,.fork f⟩
@@ -216,7 +220,7 @@ theorem Worker.reply (c : Worker p q) (member : i ∈ c.points)
     (ok,i.row) ∈ c.replies.getD i.scope [] :=
   c.complete i member ok (by simp [result?,proc,Except.toOption,ret])
 
-abbrev Failure := FrameOccupancy.Composition.Failure
+abbrev Failure := Certification.Failure
 
 private def boundary (ins : Option Instr) : String :=
   match ins with

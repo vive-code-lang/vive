@@ -36,7 +36,13 @@ class PrivateScalarReturns(unittest.TestCase):
             for row in [*fences['rows'], fences['retained_local_lexical_fence']['frozen_row']]:
                 with self.subTest(case=row['id']):
                     path = Path(directory) / (row['id'] + '.vive')
-                    load(path, source=row['control'])
+                    control = load(path, source=row['control'])
+                    if row['id'] == 'record-result-stays-explicit':
+                        # The original scalar-only profile refused this closed constructor.
+                        inferred = load(path, source=row['candidate'])
+                        self.assertEqual(inferred.functions['make']['result'], 'Pair')
+                        self.assertEqual(export(inferred, 'run')[0], export(control, 'run')[0])
+                        continue
                     with self.assertRaises(Diagnostic) as caught:
                         load(path, source=row['candidate'])
                     expected = adoption['corrected_expected'] if row['id'] == adoption['original_fence'] else row['expected_code']
@@ -75,12 +81,13 @@ class PrivateScalarReturns(unittest.TestCase):
             self.assertEqual(apis[0], apis[1])
             self.assertEqual(apis[1], apis[2])
 
-    def test_omitted_results_do_not_change_access_mode_refusals(self):
-        for mode, ty in [('view', 'Bytes'), ('edit', 'Bytes'), ('take', 'Owner')]:
+    def test_omitted_results_require_types_on_edit_and_take_parameters(self):
+        for mode in ('edit', 'take'):
             with self.subTest(mode=mode), self.assertRaises(Diagnostic) as caught:
-                parse('module explicit_modes; helper(' + mode + ' value:' + ty +
-                      ') { return value; }')
+                parse(f'module explicit_modes; helper({mode} input) => true;')
             self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+            self.assertEqual(caught.exception.token.text, 'input')
+            self.assertIn('type of input', caught.exception.message)
 
     def test_omitted_result_does_not_infer_a_default_or_skip_a_bad_branch(self):
         prefix = 'module boundaries; pub domain N=0..9; domain Other=0..9; '

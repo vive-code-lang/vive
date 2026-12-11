@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.DefinitionIndex
 import Vive.C.Scalar.Invocation
-import Vive.Core.Native.ScalarC
+import Vive.Core.Native.ScalarC.Image
+import Vive.Core.Typing.Rules
 import Vive.Core.Optimize.ResultTables
 import Vive.Core.Native.Transfers.Retention
 
@@ -109,7 +110,7 @@ private def references (b : Bridge p texts) : References b :=
       funext arg
       cases eq : arg.pointer <;> simp [Function.comp_apply,cell,places,eq]⟩
 
-private def preparedRoute (refs : References b) : Decidable (Route b notes claims i j) := by
+private def preparedRoute (refs : References b) [DecidablePred (· ∈ claims)] : Decidable (Route b notes claims i j) := by
   unfold Route
   split
   · unfold Binding
@@ -117,7 +118,7 @@ private def preparedRoute (refs : References b) : Decidable (Route b notes claim
     infer_instance
   · infer_instance
 
-private def allRoutes (refs : References b) : Decidable (∀ pair ∈ b.args.zipIdx, b.Route notes claims pair.1 pair.2) :=
+private def allRoutes (refs : References b) [DecidablePred (· ∈ claims)] : Decidable (∀ pair ∈ b.args.zipIdx, b.Route notes claims pair.1 pair.2) :=
   letI (i j : Nat) : Decidable (b.Route notes claims i j) := preparedRoute refs
   inferInstance
 
@@ -136,14 +137,15 @@ abbrev Exit (b : Bridge p texts) (notes : Typing.Notes) (types : List Ty) (ok : 
     (ok = false → Typing.refuses (Typing.env p b.caller.proc.decl notes.plan) b.pc (info notes b.caller.proc b.pc)
       (.call b.callee.key.1 types b.args [])) ∧ b.Provided notes ok
 
-instance (b : Bridge p texts) : Decidable (b.Exit notes types ok) := by unfold Exit; infer_instance
+instance (b : Bridge p texts) [DecidablePred (· ∈ b.caller.pcs)] : Decidable (b.Exit notes types ok) := by unfold Exit; infer_instance
 
 abbrev Valid (b : Bridge p texts) (notes : Typing.Notes) (claims : List Transfers.Formal) (types : List Ty) :=
   b.site.symbol = b.callee.key.2 ∧ b.site.separate b.caller.worker.address ∧
   b.args.length = b.callee.worker.params.length ∧ b.site.args.length = b.args.length ∧
   (∀ pair ∈ b.args.zipIdx, b.Route notes claims pair.1 pair.2) ∧ b.Exit notes types true ∧ b.Exit notes types false
 
-instance validate (b : Bridge p texts) (notes claims types) : Decidable (b.Valid notes claims types) := by
+instance validate (b : Bridge p texts) (notes claims types)
+    [DecidablePred (· ∈ b.caller.pcs)] [DecidablePred (· ∈ claims)] : Decidable (b.Valid notes claims types) := by
   letI : Decidable (∀ pair ∈ b.args.zipIdx, b.Route notes claims pair.1 pair.2) := allRoutes (references b)
   unfold Valid
   infer_instance

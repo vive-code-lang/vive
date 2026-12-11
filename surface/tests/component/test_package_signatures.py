@@ -1,19 +1,22 @@
 """Package callable headers reuse checked definitions without returning their bodies."""
 import copy
 import json
-import os
-from pathlib import Path
 import shutil
 import subprocess
-import tempfile
 import unittest
 from zipfile import ZIP_DEFLATED, ZipFile
 
-ROOT = Path(__file__).resolve().parents[3]
+if __name__ == "__main__":
+    from pathlib import Path
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from surface.tests.fixtures.packages import ROOT, PackageCase, workspace
+
 PACKET = ROOT / 'surface/tests/queries/package-signatures'
 
 
-class PackageSignatures(unittest.TestCase):
+class PackageSignatures(PackageCase):
     def projection(self, request, folder, expected=0):
         source, output = folder / 'request.json', folder / 'report.json'
         source.write_text(json.dumps(request))
@@ -23,17 +26,73 @@ class PackageSignatures(unittest.TestCase):
         self.assertEqual(run.returncode, expected, run.stdout + run.stderr)
         return json.loads(output.read_text()) if expected == 0 else run.stderr
 
-    def invoke(self, folder, action, package, *extra, expected=0):
-        run = subprocess.run([ROOT / 'vive', 'package', action, package, '--cache', folder / 'cache',
-            '--cc', '/usr/bin/cc', *extra], env=dict(os.environ,
-                VIVE_PACKAGE_CORE=str(ROOT / 'core/.lake/build/bin/packageCore')),
-            capture_output=True, text=True, timeout=120)
-        self.assertEqual(run.returncode, expected, run.stdout + run.stderr)
-        return json.loads(run.stdout) if expected == 0 else run.stderr
+    def test_selecting_a_published_fragment_keeps_its_namesake_procedure(self):
+        with workspace() as root:
+            (root/'vive.toml').write_text('[package]\nname="steps"\nversion="1"\ntemplates=["unit.vive"]\n')
+            (root/'unit.vive').write_text('fragment step n:word\n  n += 1\nfn step x:word -> y:word = x\n')
+            archive = root/'steps.vpkg'
+            self.invoke(root, 'pack', root, '-o', archive)
+            report = self.invoke(root, 'signature', archive, '--entry', 'step')
+            for section in ('templates', 'signatures'):
+                self.assertEqual([row['name'] for row in report[section]], ['step'])
+
+    def test_public_physical_and_logical_entries_survive_pack(self):
+        with workspace() as folder:
+            source = shutil.copytree(ROOT / 'core/tests/integration/packages/mixed', folder / 'packet')
+            rows = self.invoke(folder, 'signature', source)['signatures']
+            self.assertEqual([r['name'] for r in rows], ['packet.accept', 'packet.valid'])
+            physical, logical = rows
+            self.assertEqual(physical['declaration']['file'], 'packets@1/client.vive')
+            self.assertEqual(physical['frame']['err'], ['input:bytes', 'index:word'])
+            self.assertEqual(logical['declaration'], {'file': 'packets@1/policy.vive', 'line': 2, 'column': 12})
+            valid = self.invoke(folder, 'contract', source, '--entry', 'packet.valid')
+            archive = folder / 'packet.vpkg'
+            self.invoke(folder, 'pack', source, '-o', archive)
+            shutil.rmtree(source)
+            report = self.invoke(folder, 'signature', archive, '--entry', 'packet.accept')
+            self.assertEqual(report['signatures'], [physical])
+            report = self.invoke(folder, 'signature', archive, '--entry', 'packet.valid')
+            self.assertEqual(report['signatures'], [logical])
+            self.assertEqual(self.invoke(folder, 'contract', archive, '--entry', 'packet.valid'),
+                             valid)
+            missing = self.invoke(folder, 'run', archive, '--entry', 'packet.valid',
+                                  '--inputs', 'hex:01', '0', expected=1)
+            self.assertIn("--body 'packet.valid'", missing)
+
+    def test_mixed_archive_keeps_public_names_and_private_body_selectors(self):
+        with workspace() as folder:
+            (folder / 'vive.toml').write_text('[package]\nname="mix"\nversion="1"\nsources=["lib.vive"]\n'
+                '[[module]]\nname="tags"\nsurface=["tags.vive"]\n[exports]\na="vive_a"\nb="vive_b"\n')
+            (folder / 'tags.vive').write_text('module tags; pub a(n:word) -> word => n;')
+            (folder / 'lib.vive').write_text('private record Scratch item:word derive zero\n'
+                'private fn bump(n:word): word = n + 1\n'
+                'fn a(n:word): word = bump(n)?\nfn b(n:word): word = bump(n)?\n')
+            worker, = self.invoke(folder, 'calls', folder, '--entry', 'a')['nodes']['a']['calls']
+            rows = self.invoke(folder, 'signature', folder)['signatures']
+            self.assertEqual([row['name'] for row in rows], ['a', 'b', 'tags.a'])
+            archive = folder / 'mix.vpkg'
+            pack = ('pack', folder, '-o', archive, '--body', 'a')
+            run = ('run', archive, '--entry', 'a', '--inputs', '5')
+            self.invoke(folder, *pack)
+            self.assertIn(worker, self.invoke(folder, *run, expected=1))
+            self.invoke(folder, *pack, '--body', worker)
+            self.assertEqual(self.invoke(folder, *run)['result'], 6)
+            (folder / 'lib.vive').unlink()
+            (folder / 'tags.vive').unlink()
+            for row in rows:
+                self.assertEqual(self.invoke(folder, 'signature', archive, '--entry', row['name'])['signatures'], [row])
+
+    def test_package_frames_show_local_and_imported_nominals_with_their_anchors(self):
+        with workspace() as folder:
+            index = ROOT / 'examples/durable-kv/index'
+            # The second query reads the imported type from the admitted package cache.
+            for entry, receiver in [('index.erase', 'Index'), ('index.get', 'ref<Index>')]:
+                row, = self.invoke(folder, 'signature', index, '--entry', entry)['signatures']
+                self.assertEqual([p['type'] for p in row['parameters']], [receiver, 'bytes', 'wire.Utf8Key@packet'])
+                self.assertIn(f'data:{receiver}', row['frame']['ok'])
 
     def test_physical_lanes_share_a_namespace_with_parameters_and_split_outputs(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             (folder/'vive.toml').write_text('[package]\nname="slots"\nversion="1"\n'
                 '[[module]]\nname="sample"\ninterface="api.vive"\nsurface=["impl.vive"]\n')
             (folder/'api.vive').write_text(
@@ -50,8 +109,7 @@ class PackageSignatures(unittest.TestCase):
             self.assertEqual(result['result'], 5)
 
     def test_shared_exit_lanes_refine_their_actual_core_positions(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             (folder/'vive.toml').write_text('[package]\nname="slots"\nversion="1"\n'
                 '[[module]]\nname="sample"\ninterface="api.vive"\ncore=["body.vive"]\n')
             (folder/'api.vive').write_text(
@@ -64,15 +122,17 @@ class PackageSignatures(unittest.TestCase):
                     '  set left 1\n  set shared 2\n  set extra 0\n  return ok\n'
                     'no:\n  set shared 4\n  set last {}\n  return err\nend\n')
             (folder/'body.vive').write_text(body.format(7))
-            self.invoke(folder, 'check', folder)
+            for flag,tag,payload in [('true','Good',[{'fst':1,'snd':2},0]),
+                                     ('false','Bad',[{'fst':4,'snd':7}])]:
+                out = self.invoke(folder, 'run', folder, '--surface', '--entry', 'sample.read', '--inputs', flag)
+                self.assertEqual(out, dict(status='ok', value=dict(tag=tag, payload=payload)))
             (folder/'body.vive').write_text(body.format(42))
             self.assertIn('cannot establish err word', self.invoke(folder, 'check', folder, expected=1))
 
     def test_frozen_reports_selection_private_finalizers_and_Core_only_scope(self):
         request = json.loads((PACKET / 'HEADER.json').read_text())
         expected = json.loads((PACKET / 'EXPECTED.json').read_text())
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             self.assertEqual(self.projection(request, folder), expected)
             for row in expected['signatures']:
                 selected = dict(request, entry=row['name'])
@@ -92,15 +152,34 @@ class PackageSignatures(unittest.TestCase):
     def test_checked_effect_bounds_are_present_without_changing_pure_reports(self):
         request = json.loads((PACKET / 'HEADER_EFFECTS.json').read_text())
         expected = json.loads((PACKET / 'EXPECTED_EFFECTS.json').read_text())
-        with tempfile.TemporaryDirectory() as temporary:
-            self.assertEqual(self.projection(request, Path(temporary)), expected)
+        with workspace() as folder:
+            self.assertEqual(self.projection(request, folder), expected)
             row = next(x for x in expected['signatures'] if x['name'] == 'extrema.choose')
-            self.assertEqual(self.projection(dict(request, entry='extrema.choose'), Path(temporary)),
+            self.assertEqual(self.projection(dict(request, entry='extrema.choose'), folder),
                              {'signatures': [row]})
 
+    def test_dotted_frame_suggests_a_call_through_the_default_import_alias(self):
+        with workspace() as folder:
+            manifest = folder / 'vive.toml'
+            source = folder / 'lib.vive'
+            manifest.write_text('[package]\nname="tools"\nversion="1"\n'
+                                '[[module]]\nname="bits.lanes"\nsurface=["lib.vive"]\n')
+            source.write_text('module bits.lanes; pub fn advance(x:word) -> y:word { y = x + 1; }')
+            entry = 'bits.lanes.advance'
+            row, = self.invoke(folder, 'signature', folder, '--entry', entry)['signatures']
+            archive = folder / 'tools.vpkg'
+            self.invoke(folder, 'pack', folder, '--body', entry, '-o', archive)
+            manifest.write_text('[package]\nname="client"\nversion="1"\n'
+                                '[dependencies]\ntools={artifact="tools.vpkg"}\n'
+                                '[[module]]\nname="caller"\nsurface=["lib.vive"]\n')
+            binding = next(call['text'] for call in row['calls'] if call['form'] == 'binding')
+            source.write_text('module caller; import bits.lanes;\n'
+                              f'pub fn one(x:word) -> y:word {{ {binding}; }}')
+            self.assertEqual(self.invoke(folder, 'signature', archive, '--entry', entry)['signatures'], [row])
+            self.assertEqual(self.invoke(folder, 'run', folder, '--entry', 'caller.one', '--inputs', '40')['result'], 41)
+
     def test_dotted_local_module_keeps_its_forwarded_grant_in_both_manifest_orders(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             pkg = folder / 'pkg'
             pkg.mkdir()
             (pkg / 'owner.a.vive').write_text('module owner.a; pub id(x:Bool)->Bool !{spawn} { return x; }')
@@ -118,8 +197,7 @@ class PackageSignatures(unittest.TestCase):
                     self.assertEqual(result['result'], 1)
 
     def test_imported_template_paths_avoid_local_source_files(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             dep = folder / 'dep'
             dep.mkdir()
             (dep / 'vive.toml').write_text('[package]\nname="dep"\nversion="1"\n'
@@ -137,8 +215,7 @@ class PackageSignatures(unittest.TestCase):
             self.assertEqual(result['result'], 7)
 
     def test_file_private_body_shadows_public_physical_worker(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             (folder / 'vive.toml').write_text('[package]\nname="app"\nversion="1"\n'
                 '[[module]]\nname="mixed"\nsurface=["source.vive"]\ncore=["physical.vive"]\n')
             (folder / 'physical.vive').write_text('proc h in input:word output?:word ok input output err input\n'
@@ -152,8 +229,7 @@ class PackageSignatures(unittest.TestCase):
                 self.assertEqual(result['result'], expected)
 
     def test_file_local_helper_and_dependency_member_have_distinct_symbols(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             dep = folder / 'dep'
             dep.mkdir()
             (dep / 'vive.toml').write_text('[package]\nname="app"\nversion="1/relay"\n'
@@ -168,8 +244,7 @@ class PackageSignatures(unittest.TestCase):
                 self.assertEqual(result['result'], value)
 
     def test_repeated_forwarding_preserves_a_colliding_nominal_owner(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             pkg = folder / 'pkg'
             pkg.mkdir()
             modules = {
@@ -190,8 +265,7 @@ class PackageSignatures(unittest.TestCase):
             self.assertEqual(run['result'], 5)
 
     def test_forwarded_builtin_views_survive_local_nominal_names(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             pkg = folder / 'pkg'
             pkg.mkdir()
             names = ('lib', 'relay', 'next')
@@ -205,8 +279,7 @@ class PackageSignatures(unittest.TestCase):
             self.assertEqual(rows['lib.use']['parameters'], rows['next.again']['parameters'])
 
     def test_import_alias_selects_its_owner_when_named_after_the_calling_module(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             pkg = folder / 'pkg'
             pkg.mkdir()
             (pkg / 'vive.toml').write_text(
@@ -224,8 +297,7 @@ class PackageSignatures(unittest.TestCase):
             self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
 
     def test_shared_prototype_checks_the_body_without_rebinding_its_inputs(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             pkg = folder / 'pkg'
             pkg.mkdir()
             (pkg / 'api.vive').write_text('module lib; pub domain N = 0..7; pub domain Other = 0..7; '
@@ -244,8 +316,7 @@ class PackageSignatures(unittest.TestCase):
                     self.assertIn('S_SIGNATURE', self.invoke(folder, 'check', pkg, expected=1))
 
     def test_shared_grant_survives_a_separately_typed_implementation(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             pkg = folder / 'pkg'
             pkg.mkdir()
             (pkg / 'vive.toml').write_text(
@@ -275,8 +346,7 @@ class PackageSignatures(unittest.TestCase):
             self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
 
     def test_alias_chain_inherits_the_nearest_shared_grant(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             pkg = folder / 'pkg'
             pkg.mkdir()
             (pkg / 'vive.toml').write_text(
@@ -302,8 +372,7 @@ class PackageSignatures(unittest.TestCase):
             self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
 
     def test_named_forwarding_uses_the_shared_parameter_positions(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             pkg = folder / 'pkg'
             pkg.mkdir()
             (pkg / 'vive.toml').write_text(
@@ -317,8 +386,7 @@ class PackageSignatures(unittest.TestCase):
             self.assertEqual(result['result'], 3)
 
     def test_imported_signatures_keep_their_types_when_the_consumer_shadows_a_module(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             owner, app = folder / 'owner', folder / 'app'
             owner.mkdir()
             app.mkdir()
@@ -328,7 +396,10 @@ class PackageSignatures(unittest.TestCase):
             (owner / 'source.vive').write_text('module source; pub domain N=0..7; pub id(x:N)->N {return x;}')
             (owner / 'relay.vive').write_text('module relay; import source as other; '
                 'pub id(x:other.N)->other.N {return x;} pub pick = other.id();')
-            self.invoke(folder, 'pack', owner, '-o', folder / 'owner.vpkg', '--body', '*')
+            self.invoke(folder, 'pack', owner, '-o', folder / 'owner.vpkg',
+                        '--body', 'source.id', '--body', 'relay.pick')
+            # Both modules export id. An incomplete request must leave the first archive usable.
+            self.invoke(folder, 'pack', owner, '-o', folder / 'owner.vpkg', '--body', 'id', expected=1)
             for member, local, original, dep in (
                 ('id', 'source', 'owner.source', 'path="../owner"'),
                 ('pick', 'owner.source', 'source', 'artifact="../owner.vpkg"'),
@@ -346,8 +417,7 @@ class PackageSignatures(unittest.TestCase):
                     self.assertIn('S_TYPE', self.invoke(folder, 'check', app, expected=1))
 
     def test_paired_implementation_supplies_the_declared_nominal_contract(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             pkg = folder / 'pkg'
             pkg.mkdir()
             (pkg / 'vive.toml').write_text(
@@ -375,18 +445,23 @@ class PackageSignatures(unittest.TestCase):
     def test_Source_reports_declared_and_private_inferred_requirements(self):
         cases = json.loads((PACKET / 'EFFECT_CASES.json').read_text())['source']
         original = (PACKET / cases['file']).read_text()
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / 'effects.vive'
+        with workspace() as folder:
+            path = folder / 'effects.vive'
             path.write_text(original)
             result = subprocess.run([ROOT / 'surface/vive', 'signature', path],
                 capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            rows = {x['name']: x for x in json.loads(result.stdout)['signatures']}
-            for name, expected in cases['rows'].items():
-                if 'effects' in expected:
-                    self.assertEqual(rows[name]['effects'], expected['effects'])
-                else:
-                    self.assertNotIn('effects', rows[name])
+            signatures = {x['name']: x for x in json.loads(result.stdout)['signatures']}
+            context = subprocess.run([ROOT / 'surface/vive', 'context', path, '--entry', 'run',
+                                      '--expand', 'leaf', '--expand', 'pure', '--expand', 'empty'],
+                                     capture_output=True, text=True, timeout=60)
+            self.assertEqual(context.returncode, 0, context.stderr)
+            for rows in (signatures, json.loads(context.stdout)['functions']):
+                for name, expected in cases['rows'].items():
+                    if 'effects' in expected:
+                        self.assertEqual(rows[name]['effects'], expected['effects'])
+                    else:
+                        self.assertNotIn('effects', rows[name])
             for name in ('pure', 'empty'):
                 api = subprocess.run([ROOT / 'surface/vive', 'api', path, '--entry', name],
                     capture_output=True, text=True, timeout=60)
@@ -403,8 +478,7 @@ class PackageSignatures(unittest.TestCase):
 
     def test_required_definitions_are_validated_before_selecting_an_ordinary_row(self):
         original = json.loads((PACKET / 'HEADER.json').read_text())
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        with workspace() as folder:
             for mutation in ('origin', 'name', 'source', 'missing', 'key'):
                 with self.subTest(mutation=mutation):
                     request = copy.deepcopy(original)
@@ -421,8 +495,9 @@ class PackageSignatures(unittest.TestCase):
 
     def test_source_and_root_artifact_queries_match_after_source_removal(self):
         expected = json.loads((PACKET / 'EXPECTED.json').read_text())
-        with tempfile.TemporaryDirectory() as temporary:
-            folder = Path(temporary)
+        # The full image also retains the header of the concrete implementation.
+        expected['signatures'][0]['declaration'] = {'file': 'scheme_library@1/source.vive', 'line': 7, 'column': 5}
+        with workspace() as folder:
             library = folder / 'library'
             library.mkdir()
             source = library / 'source.vive'

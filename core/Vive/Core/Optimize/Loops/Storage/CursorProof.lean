@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Storage
+import Vive.Analysis.Flow
+import Vive.Core.ReferenceFacts
+import Vive.Core.Optimize.Loops.Storage.Reference
+import Vive.Core.Optimize.Loops.Storage.Cursor
 import Vive.Core.ScalarForwarding
 
 namespace Vive.Core.Loops.Storage.Cursor
@@ -158,32 +161,43 @@ private theorem issued {a : Storage schema} (g : a.gate) (v : Valid a len fs s)
     (raw : runOp policy s m op = .ok out) (fit : i < len) (claim : issue schema fs op out.ok = some (i,role)) :
     a.has out.slots i role := by
   have bound := Nat.lt_of_lt_of_le fit v.1
-  unfold issue at claim
-  split at claim <;> try contradiction
-  · split at claim <;> try contradiction
+  cases op <;> try exact Option.noConfusion claim
+  case borrow _ _ path =>
+    rcases path with ⟨_ | _, _ | ⟨_,_ | _⟩⟩ <;> try exact Option.noConfusion claim
+    dsimp only [issue] at claim
+    split at claim <;> try contradiction
     rename_i root
     obtain ⟨k,picked,same⟩ := Option.map_eq_some'.mp claim
     cases same
     exact borrowed v root fit picked raw
-  · split at claim <;> try contradiction
-    rename_i check
-    obtain ⟨root,eq⟩ := Bool.and_eq_true_iff.mp check
-    cases beq_iff_eq.mp eq; cases claim
-    exact projected (projectField (v.2 _ _ (of_decide_eq_true root)) a.maskAt) bound raw
-  · split at claim <;> try contradiction
-    rename_i mask
-    cases claim
-    apply projected _ bound raw
-    have view := v.2 _ _ (of_decide_eq_true mask)
-    change ((liveAt s _ >>= _) >>= _) = _
-    rw [view]; rfl
-  · obtain ⟨k,picked,same⟩ := Option.map_eq_some'.mp claim
+  case scalar _ instr =>
+    cases instr <;> try exact Option.noConfusion claim
+    rename_i source path
+    rcases path with ⟨_ | _, _ | ⟨_,_ | _⟩⟩ <;> try exact Option.noConfusion claim
+    all_goals dsimp only [issue] at claim
+    · split at claim <;> try contradiction
+      rename_i mask
+      cases claim
+      apply projected _ bound raw
+      have view := v.2 _ _ (of_decide_eq_true mask)
+      change ((liveAt s _ >>= _) >>= _) = _
+      rw [view]; rfl
+    · split at claim <;> try contradiction
+      rename_i check
+      obtain ⟨root,eq⟩ := Bool.and_eq_true_iff.mp check
+      cases beq_iff_eq.mp eq; cases claim
+      exact projected (projectField (v.2 _ _ (of_decide_eq_true root)) a.maskAt) bound raw
+  case bin =>
+    dsimp only [issue] at claim
+    obtain ⟨k,picked,same⟩ := Option.map_eq_some'.mp claim
     cases same
     obtain ⟨l,left,more⟩ := Result.bind_ok raw
     obtain ⟨r,right,done⟩ := Result.bind_ok more
     cases done
     exact ⟨_,assigned bound _,evaluated g v picked left right⟩
-  · rename_i d view arg success
+  case load d view arg =>
+    cases success : out.ok <;> rw [success] at claim <;> try exact Option.noConfusion claim
+    dsimp only [issue] at claim
     split at claim <;> try contradiction
     rename_i check
     cases claim
@@ -194,20 +208,28 @@ private theorem issued {a : Storage schema} (g : a.gate) (v : Valid a len fs s)
     rw [Directory.read_exact (Array.getElem?_eq_getElem room) read store] at raw
     cases raw
     exact ⟨_,assigned bound _,idx.toNat,inside,Array.getElem?_eq_getElem room⟩
-  case h_6 | h_7 =>
-    rename_i failed
-    split at claim <;> try contradiction
-    rename_i check
-    cases claim
-    obtain ⟨zero,link⟩ := Bool.and_eq_true_iff.mp check
-    cases beq_iff_eq.mp zero
-    obtain ⟨w,read,hit⟩ := v.2 _ _ (of_decide_eq_true link)
-    have lit : readArg s (.lit 0) = .ok 0 := rfl
-    simp [runOp,read,lit,bind,pure,Except.bind,Except.pure] at raw
-    cases raw
-    have ne : w ≠ 0 := by intro e; simp [IR.Cmp.eval,e] at failed
-    exact ⟨w,read,hit,Nat.pos_of_ne_zero (fun e => ne (UInt64.toNat_inj.mp e))⟩
-  · rename_i d view idx success
+  case cmp fn x y =>
+    cases fn <;> try exact Option.noConfusion claim
+    cases failed : out.ok <;> rw [failed] at claim <;> try exact Option.noConfusion claim
+    all_goals cases x <;> cases y <;> try exact Option.noConfusion claim
+    all_goals
+      dsimp only [issue] at claim
+      split at claim <;> try contradiction
+      rename_i check
+      cases claim
+      obtain ⟨zero,link⟩ := Bool.and_eq_true_iff.mp check
+      cases beq_iff_eq.mp zero
+      obtain ⟨w,read,hit⟩ := v.2 _ _ (of_decide_eq_true link)
+      have lit : readArg s (.lit 0) = .ok 0 := rfl
+      simp [runOp,read,lit,bind,pure,Except.bind,Except.pure] at raw
+      cases raw
+      have ne : w ≠ 0 := by intro e; simp [IR.Cmp.eval,e] at failed
+      exact ⟨w,read,hit,Nat.pos_of_ne_zero (fun e => ne (UInt64.toNat_inj.mp e))⟩
+  case borrowCell d view arg =>
+    cases arg <;> try exact Option.noConfusion claim
+    rename_i idx
+    cases success : out.ok <;> rw [success] at claim <;> try exact Option.noConfusion claim
+    dsimp only [issue] at claim
     split at claim <;> try contradiction
     rename_i check
     cases claim
@@ -282,7 +304,7 @@ theorem on_path {q : Probe} {a : Storage q.schema} (g : a.gate)
   refine ⟨held_.1,?_⟩
   intro i k used
   rw [← beq_iff_eq.mp eq] at used
-  exact held_.2 i k (List.contains_iff_mem.mp (List.mem_filter.mp used).2)
+  exact held_.2 i k (Analysis.FactRules.mem_right used)
 
 theorem read_at {q : Probe} {a : Storage q.schema} (cert : checked p q links)
     (g : a.gate) (shape : p.decl.slots.length ≤ start.size) (root : a.has start q.root .root)
@@ -294,9 +316,10 @@ theorem read_at {q : Probe} {a : Storage q.schema} (cert : checked p q links)
   | none => simp [checked,found] at cert
   | some rows =>
     obtain ⟨fs,hit,fit⟩ := on_path g shape root path found
-    simp only [checked,found,Option.any_some,Bool.and_eq_true,hit,site,reads] at cert
-    obtain ⟨k,read,within⟩ := fit.arg cert.1.2
-    exact ⟨k,read,fit.2 _ _ (of_decide_eq_true cert.1.1),within⟩
+    simp only [checked,found,Option.any_some,Bool.and_eq_true,hit,site] at cert
+    obtain ⟨words_,cursor⟩ := Bool.and_eq_true_iff.mp cert.1
+    obtain ⟨k,read,within⟩ := fit.arg cursor
+    exact ⟨k,read,fit.2 _ _ (of_decide_eq_true words_),within⟩
 
 theorem borrow_at {q : Probe} {a : Storage q.schema} (cert : checked p q true)
     (g : a.gate) (shape : p.decl.slots.length ≤ start.size) (root : a.has start q.root .root)
@@ -308,8 +331,9 @@ theorem borrow_at {q : Probe} {a : Storage q.schema} (cert : checked p q true)
   | none => simp [checked,found] at cert
   | some rows =>
     obtain ⟨fs,hit,fit⟩ := on_path g shape root path found
-    simp only [checked,found,Option.any_some,Bool.and_eq_true,Bool.not_true,Bool.false_or,hit,site,borrows] at cert
-    obtain ⟨k,read,link,source,valid,rfl⟩ := fit.arg cert.2.2
-    exact ⟨link,read,fit.2 _ _ (of_decide_eq_true cert.2.1),source,valid⟩
+    simp only [checked,found,Option.any_some,Bool.and_eq_true,Bool.not_true,Bool.false_or,hit,site] at cert
+    obtain ⟨cells,index⟩ := Bool.and_eq_true_iff.mp cert.2
+    obtain ⟨k,read,link,source,valid,rfl⟩ := fit.arg index
+    exact ⟨link,read,fit.2 _ _ (of_decide_eq_true cells),source,valid⟩
 
 end Vive.Core.Loops.Storage.Cursor

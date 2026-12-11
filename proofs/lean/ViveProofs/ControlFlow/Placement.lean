@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.PlaceOperands.Lower
 import ViveProofs.ControlFlow.Spans
 
 /-! Place lowering inserts a linear run before a whole-product operation

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.MethodBindings
 
 namespace Vive.Core
 
@@ -76,7 +76,7 @@ def Ty.receiverBindings? (source receiver : Ty) : Option (List (String × Ty)) :
 def ProcedureBindings.mayOverride (b : ProcedureBindings) (types : List Ty) : Bool :=
   b.targets.any fun (exact, _) =>
     let fixed := collectMany [] types exact
-    fixed.toOption.any fun bs => types.map (·.subst bs) == exact
+    fixed.toOption.any fun bs => TypeBindings.substTuple types bs == exact
 
 /-- A receiver body is determined before specialization only when no exact tuple
     can take precedence over it. -/

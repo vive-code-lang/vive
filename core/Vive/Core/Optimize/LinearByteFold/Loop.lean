@@ -1,3 +1,4 @@
+import Vive.Analysis.Indexed.Array
 import Vive.Core.SlotUse
 import Vive.Core.Optimize.LinearByteFold.Recipe
 
@@ -62,7 +63,7 @@ def find? (p : CheckedProc) (head : Nat) : Option Loop := do
   -- Scratch occurs only in this sequence. Require the exit suffix to be closed
   -- so an alternate backedge cannot enter halfway through the recurrence.
   let scratch := [first,mix,mask,lookup,shift,combine]
-  let isolated := p.code.toList.zipIdx.all fun (ins,pc) =>
+  let isolated := Analysis.Indexed.allArray p.code fun pc ins =>
     let silent := match ins with
       | .step op .. => scratchSlots.all (fun slot => SlotUse.disjoint slot op)
       | _ => true

@@ -106,9 +106,10 @@ private def alternative (hd : String) (rows : List String) (i : Nat) :=
   rows[i]?.any fun other => depth hd == depth other && words false other == ["static","else"]
 
 private def localName? (path heading : String) : Option String := do
-  guard ((words false heading).take 2 == ["static","let"])
+  guard ((words false heading).head? == some "static")
   let tokens ← (lexFrame path heading 1).toOption
-  let (key,_) ← (Pass.finish Frame.StaticWord.binder {path,tokens,pos := 2}).toOption
+  guard (Frame.FamilyDirective.operation tokens 0 == "let")
+  let (key,_) ← (Frame.StaticWord.binder path tokens 0).toOption
   return key
 
 /-- An else belongs to the predicate and an end belongs to the leaf.

@@ -1,59 +1,25 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Masks.Graph
 import Vive.Core.Check.Flow
+import Vive.Core.Check.Flow.Owners
+import Vive.Core.Check.Flow.Presence
 
-/-! Reconstruct masks using the same owner order as admission. The proof
-    reader can use arbitrary-precision packed bits for even the largest
-    frame. Agreement concerns the queried bits, independent of encoding. -/
+/-! Pack inferred states using the same slot order and indexed words as
+    admission. Agreement concerns the queried bits, independent of encoding. -/
 namespace Vive.Core.Typing.Masks
 
-private def bits (test : SlotState → Bool) (cells : List SlotState) : Nat :=
-  cells.foldr (fun s n => 2*n + (test s).toNat) 0
-
-private theorem bit (xs : List SlotState) (f : SlotState → Bool) (i : Nat) :
-    (bits f xs).testBit i = xs[i]?.any f := by
-  induction xs generalizing i with
-  | nil => simp [bits]
-  | cons s rest ih =>
-    change (2 * bits f rest + (f s).toNat).testBit i = _
-    cases i with
-    | zero => cases h : f s <;> simp [h,Nat.add_mod]
-    | succ i =>
-      have div : (2 * bits f rest + (f s).toNat) / 2 = bits f rest := by cases f s <;> simp <;> omega
-      simpa only [Nat.testBit_succ,div,List.getElem?_cons_succ] using ih i
-
-private def mask (test : SlotState → Bool) (row : Option Point) :=
-  Occupancy.narrow (bits test ((row.map (·.frame)).getD #[]).toList)
-
-private def onUnwind (s : SlotState) := occupied s || (s matches .partitioned _ true)
+private def mask (partitions : Bool) : Option Point → Occupancy
+  | none => .narrow 0
+  | some row => Check.Flow.occupancyOf row.frame partitions
 
 def infer (frames : Frames) (d : Proc) : Rows :=
   let t := frames.getD d.name #[]
-  (t.map (mask occupied),.masks (Check.ownerOrder d d.slots.toArray) (t.map (mask onUnwind)))
-
-private theorem order_nodup (d : Proc) : (Check.ownerOrder d d.slots.toArray).Nodup := by
-  let f := fun (p : Slot × Nat) => if p.1.ty.owns then some p.2 else none
-  have sub : ∀ xs : List (Slot × Nat), (xs.filterMap f).Sublist (xs.map Prod.snd) := by
-    intro xs; induction xs with
-    | nil => trivial
-    | cons x xs ih =>
-      by_cases owns : x.1.ty.owns
-      · simpa [f,owns] using ih.cons₂ x.2
-      simpa [f,owns] using ih.cons x.2
-  have order : (d.slots.zipIdx.reverse.filterMap f).Nodup := by
-    apply (sub _).nodup
-    rw [List.map_reverse,List.zipIdx_map_snd]
-    exact (List.reverse_perm _).nodup_iff.mpr (List.nodup_range' 1)
-  unfold Check.ownerOrder; dsimp only
-  split
-  · exact (List.mergeSort_perm _ _).nodup_iff.mpr order
-  · exact order
+  (t.map (mask false),.masks (Check.ownerOrder d d.slots.toArray) (t.map (mask true)))
 
 private theorem order_mem (d : Proc) (i : Nat) : i ∈ Check.ownerOrder d d.slots.toArray ↔
     i < d.slots.length ∧ (d.slots[i]?.getD default).ty.owns := by
-  unfold Check.ownerOrder
-  dsimp only; split <;> simp [List.mem_filterMap,List.mem_zipIdx_iff_getElem?]
-  all_goals by_cases h : i < d.slots.length <;> simp [h, getElem?_neg]
+  rw [Check.ownerOrder_mem]
+  by_cases h : i < d.slots.length <;> simp [h,getElem?_neg]
 
 private theorem row {n : Notes} (hit : n.point name pc = some s) :
     (n.frames.getD name #[])[pc]? = some (some s) := by
@@ -68,30 +34,29 @@ theorem records {n : Notes} (present : n.point q.decl.name pc = some s) (scope :
     Recorded (env p q.decl n.plan) (put (infer n.frames) q) pc s := by
   let over := put (infer n.frames) q
   let order := Check.ownerOrder q.decl q.decl.slots.toArray
-  have occ : over.occupancy[pc]? = some (mask occupied (some s)) := by
+  have occ : over.occupancy[pc]? = some (mask false (some s)) := by
     simp only [over,put,infer,Array.getElem?_map,row present,Option.map_some']
-  have cleanup : over.unwindAt pc = order.filter (mask onUnwind (some s)).contains := by
+  have cleanup : over.unwindAt pc = order.filter (mask true (some s)).contains := by
     simp only [over,CheckedProc.unwindAt,CheckedProc.unwindAt?,put,infer,Cleanup.at?_masks,
       Array.getElem?_map,row present,Option.map_some',Option.getD_some,order]
   have size : s.frame.size = q.decl.slots.length := by simpa [env] using scope.1
   change Recorded _ over _ _
   refine ⟨by simp [occ],scope.1,?_,?_,?_⟩
-  · rw [cleanup]; exact List.filter_sublist.nodup (order_nodup _)
+  · rw [cleanup]; exact List.filter_sublist.nodup (Check.ownerOrder_distinct _ _)
   · intro i hi
     rw [cleanup] at hi
     rw [size]
     exact ((order_mem _ _).mp (List.mem_filter.mp hi).1).1
   rintro ⟨held,i⟩ hit
   have atPC := List.mem_zipIdx_iff_getElem?.mp hit
-  have mark (test) : (mask test (some s)).contains i = test held := by
-    change (bits test s.frame.toList).testBit i = _
-    dsimp only at atPC
-    simp only [bit,atPC,Option.any_some]
+  have mark (partitions) : (mask partitions (some s)).contains i = Check.Flow.bit partitions held := by
+    have cell : s.frame[i]? = some held := by simpa using atPC
+    simpa [mask,getElem!_def,cell] using Check.Flow.occupancyOf_agrees s.frame partitions i
   have hi : i < q.decl.slots.length := by simpa [size] using List.snd_lt_of_mem_zipIdx hit
-  refine ⟨fun k hk => ?_,by simp [CheckedProc.occupiedAt,occ,mark],?_⟩
+  refine ⟨fun k hk => ?_,by simp [CheckedProc.occupiedAt,occ,mark,Check.Flow.occupied],?_⟩
   · rw [scope.1]
     exact scope.2 held (List.fst_mem_of_mem_zipIdx hit) k hk
-  simp [cleanup,order,order_mem,mark,onUnwind,env,Env.ty,Env.slot,hi]
+  simp [cleanup,order,order_mem,mark,Check.Flow.resource,env,Env.ty,Env.slot,hi]
   intro _; rfl
 
 /-- Reconstruction leaves calls and required fault disposal unchanged. -/

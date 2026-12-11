@@ -11,7 +11,7 @@ def Same (q r : CheckedProc) := q.decl = r.decl ∧ q.code = r.code
 theorem Same.rules (h : Same q r) (kind : Kind) : kind.rules q = kind.rules r := by
   cases kind
   · simp only [Kind.rules,ByteInputs.rules,ByteInputs.inputAt,h.1,h.2]
-  · simp only [Kind.rules,ScalarInputs.wordRules,ScalarInputs.initial,ScalarInputs.allowedSlots_eq]
+  · simp only [Kind.rules,ScalarInputs.wordRules,ScalarInputs.initial,ScalarInputs.withAllowedSlots_eq]
     simp only [ScalarInputs.eligible,h.1,h.2]
 
 theorem Same.receive (h : Same q r) : receive q xs = receive r xs := by simp only [Inputs.receive,refs,h.1]

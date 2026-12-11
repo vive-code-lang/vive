@@ -27,10 +27,11 @@ def probe (x : Source p) (y : Native) (xs : Samples) (how : Starts) (cfg : RunOp
 
 def profiles (x : Source p) (y : Native) (xs : Samples) (how : Starts := true) : Profiles {} (probe x y xs how) [] :=
   sample (x.read xs.budget how) (x.inspect xs.budget how) xs.routes {} (fun scope values _ sampled =>
-    Schedules.examineWith how y.defs y.main (y.goal values how) xs.budget y.profile.granularity scope fun t n sub checked =>
+    let read := Schedules.profiled (defs := y.defs) y.profile (y.accepts values) how
+    Schedules.examineWith how y.defs y.main read xs.budget y.profile.granularity scope fun t n sub checked =>
       Profiles.single t (values,n) (fun cfg ok => by
         have eq : x.observed xs cfg how = values := sampled cfg (sub cfg ok)
-        simp only [probe,eq,Native.cost,checked cfg ok])) []
+        simp only [probe,eq,Native.cost,Native.goal,checked cfg ok])) []
 
 structure Inclusion (x : Source p) (y : Native) (xs : Samples) (how : Starts := true) where
   explored : Profiles {} (probe x y xs how) []
@@ -56,14 +57,19 @@ structure Certificate (c : Product p trusted opts) (model : Backend := backend c
   samples : Samples
   evidence : Inclusion source (native model body profile) samples how
 
-def certify (c : Product p trusted opts) (samples : Samples) (model : Backend := backend c.unit)
-    (profile : Profile := .fine) (how : Starts := true) : Result (Certificate c model profile how) := do
-  let image ← Wrapper.read c.unit c.workers model.observe
+def check {c : Product p trusted opts} {model : Backend}
+    (image : Wrapper.Image c.unit c.workers model.observe) (samples : Samples)
+    (profile : Profile) (how : Starts) : Result (Certificate c model profile how) := do
   match h : Service.entry c.graph.declineAssembly with
   | .error msg => throw msg
   | .ok (root,grants) =>
     let src : Source c.graph := ⟨root,grants,h,model.observe⟩
     let incl ← includeAll src (native model image.body profile) samples how
     return ⟨image,src,rfl,samples,incl⟩
+
+def certify (c : Product p trusted opts) (samples : Samples) (model : Backend := backend c.unit)
+    (profile : Profile := .fine) (how : Starts := true) : Result (Certificate c model profile how) := do
+  let image ← Wrapper.read c.unit c.workers model.observe
+  check image samples profile how
 
 end Vive.Compiler.Service.Worker.Outcomes

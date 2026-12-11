@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Lists
 import ViveProofs.Renderer.Objects.Providers
 import ViveProofs.Renderer.Objects.Names.Callable
 import Vive.Core.Native.ProviderSymbols
@@ -37,10 +38,6 @@ abbrev Row := String × Provider
 def Coherent (rows : List Row) := ∀ x ∈ rows, ∀ y ∈ rows, x.1 = y.1 → x = y
 def Allowed (rule : String → Provider → Result Unit) (rows : List Row) := ∀ x ∈ rows, rule x.1 x.2 = .ok ()
 
-private theorem live {xs : List Row} (hit : xs.lookup n = some ty) : (n,ty) ∈ xs := by
-  obtain ⟨l,r,rfl,_⟩ := List.lookup_eq_some_iff.mp hit
-  simp
-
 private theorem fresh {xs : List Row} (hit : xs.lookup n = none) (ok : (xs.map Prod.fst).Nodup) :
     (((n,p)::xs).map Prod.fst).Nodup := by
   refine List.nodup_cons.mpr ⟨?_,ok⟩
@@ -57,19 +54,33 @@ private theorem Catalog.original (checked : Catalog rule items actual) (same : �
     Catalog rule source actual :=
   ⟨fun x => (checked.members x).trans (same x),checked.distinct,checked.allowed⟩
 
-private theorem scan {seen : List Row} (valid : Allowed rule seen) (unique : (seen.map Prod.fst).Nodup)
-    (ok : Provider.collect rule rows seen = .ok ps) : Catalog rule (seen ++ rows) ps := by
-  induction rows generalizing seen with
+private def Indexed (names : Std.HashMap String Provider) (rows : List Row) :=
+  ∀ key, names[key]? = rows.lookup key
+
+private theorem Indexed.empty : Indexed {} [] := by simp [Indexed,List.lookup]
+
+private theorem Indexed.insert (index : Indexed names seen) (n : String) (p : Provider) :
+    Indexed (names.insert n p) ((n,p)::seen) := by
+  intro key
+  rw [Std.HashMap.getElem?_insert, List.lookup, index key]
+  by_cases h : key = n
+  · simp [h]
+  · simp [h, Ne.symm h, beq_eq_false_iff_ne.mpr h]
+
+private theorem scan {seen : List Row} (index : Indexed names seen)
+    (valid : Allowed rule seen) (unique : (seen.map Prod.fst).Nodup)
+    (ok : Provider.collect.go rule category rows seen names = .ok ps) : Catalog rule (seen ++ rows) ps := by
+  induction rows generalizing seen names with
   | nil =>
     cases ok
     exact ⟨by simp,by simpa using ((List.reverse_perm _).nodup_iff.mpr unique),by simpa [Allowed] using valid⟩
   | cons item rows ih =>
     obtain ⟨n,p⟩ := item
-    rw [Provider.collect] at ok
-    obtain ⟨_,pass,ok⟩ := Result.bind_ok ok
+    rw [Provider.collect.go, index n] at ok
     cases found : seen.lookup n <;> rw [found] at ok
-    · have allowed : Allowed rule ((n,p)::seen) := List.forall_mem_cons.mpr ⟨pass,valid⟩
-      apply (ih allowed (fresh found unique) ok).original
+    · obtain ⟨_,pass,ok⟩ := Result.bind_ok ok
+      have allowed : Allowed rule ((n,p)::seen) := List.forall_mem_cons.mpr ⟨pass,valid⟩
+      apply (ih (index.insert n p) allowed (fresh found unique) ok).original
       intro x
       simp only [List.mem_append,List.mem_cons]
       simp only [or_assoc,or_left_comm,or_comm]
@@ -79,9 +90,9 @@ private theorem scan {seen : List Row} (valid : Allowed rule seen) (unique : (se
       · rename_i h
         have e : other = p := eq_of_beq h
         subst other
-        apply (ih valid unique ok).original
+        apply (ih index valid unique ok).original
         intro x
-        have prior := live found
+        have prior := Lists.lookup_mem found
         simp only [List.mem_append,List.mem_cons]
         constructor
         · rintro (h|h)
@@ -91,10 +102,11 @@ private theorem scan {seen : List Row} (valid : Allowed rule seen) (unique : (se
           · exact Or.inl h
           · exact Or.inl prior
           · exact Or.inr h
-      · cases ok
+      · obtain ⟨_,_,err⟩ := Result.bind_ok ok
+        cases err
 
-theorem issued (ok : Provider.collect rule items [] = .ok ps) : Catalog rule items ps :=
-  scan (by simp [Allowed]) (by simp) ok
+theorem issued (ok : Provider.collect rule items category = .ok ps) : Catalog rule items ps :=
+  scan Indexed.empty (by simp [Allowed]) (by simp) ok
 
 private theorem functional {ps : List Row} (nd : (ps.map Prod.fst).Nodup) : Coherent ps := by
   induction ps with
@@ -112,40 +124,50 @@ theorem Catalog.compatible (c : Catalog rule items actual) : Allowed rule items 
   ⟨fun x hx => c.allowed x ((c.members x).mpr hx),fun x hx y hy eq =>
     functional c.distinct x ((c.members x).mpr hx) y ((c.members y).mpr hy) eq⟩
 
-private theorem complete {rows seen : List Row} (fits : Allowed rule all) (same : Coherent all)
-    (inrows : rows ⊆ all) (inseen : seen ⊆ all) : ∃ ps, Provider.collect rule rows seen = .ok ps := by
-  induction rows generalizing seen with
+private theorem complete {rows seen : List Row} (index : Indexed names seen)
+    (fits : Allowed rule all) (same : Coherent all) (inrows : rows ⊆ all) (inseen : seen ⊆ all) :
+    ∃ ps, Provider.collect.go rule category rows seen names = .ok ps := by
+  induction rows generalizing seen names with
   | nil => exact ⟨_,rfl⟩
   | cons item rows ih =>
     obtain ⟨n,p⟩ := item
     have hit := inrows (List.mem_cons_self ..)
     have pass : rule n p = .ok () := fits _ hit
     have tail : rows ⊆ all := fun _ h => inrows (List.mem_cons_of_mem _ h)
-    simp only [Provider.collect,pass]
+    simp only [Provider.collect.go,index n,pass]
     cases found : seen.lookup n with
     | none =>
-      apply ih tail
+      apply ih (index.insert n p) tail
       intro x hx
       rcases List.mem_cons.mp hx with rfl|h
       · exact hit
       · exact inseen h
     | some q =>
-      have eq : q = p := congrArg Prod.snd (same (n,q) (inseen (live found)) (n,p) hit rfl)
+      have eq : q = p := congrArg Prod.snd (same (n,q) (inseen (Lists.lookup_mem found)) (n,p) hit rfl)
       subst q
       simp only [beq_self_eq_true,↓reduceIte,pure_bind]
-      exact ih tail inseen
+      exact ih index tail inseen
 
-theorem succeeds : (∃ ps, Provider.collect rule items [] = .ok ps) ↔ Allowed rule items ∧ Coherent items :=
-  ⟨fun ⟨_,ok⟩ => (issued ok).compatible,fun ⟨a,b⟩ => complete a b (fun _ h => h) (by simp)⟩
+theorem succeeds : (∃ ps, Provider.collect rule items category = .ok ps) ↔ Allowed rule items ∧ Coherent items :=
+  ⟨fun ⟨_,ok⟩ => (issued ok).compatible,fun ⟨a,b⟩ => complete Indexed.empty a b (fun _ h => h) (by simp)⟩
 
-theorem checked (h : checkForeignSymbols l sym = .ok ps) :
-    ∃ calls, providerCalls l.graph = .ok calls ∧ Catalog (l.providerRule sym) (calls ++ l.layout.storageProviders) ps := by
+private theorem check_eq (l : Lowering) (sym : String) (runtime : Bool) :
+    checkForeignSymbols l sym runtime = (providerCalls l.graph >>= fun calls =>
+      Provider.collect (l.providerRule sym runtime).check (calls ++ l.layout.storageProviders)) := by
+  unfold checkForeignSymbols
+  congr 1
+  funext calls
+  cases calls ++ l.layout.storageProviders <;> rfl
+
+theorem checked (h : checkForeignSymbols l sym runtime = .ok ps) :
+    ∃ calls, providerCalls l.graph = .ok calls ∧ Catalog (l.providerRule sym runtime).check (calls ++ l.layout.storageProviders) ps := by
+  rw [check_eq] at h
   obtain ⟨cs,listed,ok⟩ := Result.bind_ok h
   exact ⟨cs,listed,issued ok⟩
 
-theorem available {l : Lowering} (h : l.providerRule sym name shape = .ok ()) :
+theorem available {l : Lowering} (h : (l.providerRule sym runtime).check name shape = .ok ()) :
     name ≠ sym ∧ name ∉ l.layout.typeNames := by
-  unfold Lowering.providerRule at h
+  unfold ProviderRule.check Lowering.providerRule at h
   dsimp only at h
   split at h
   · cases h
@@ -157,21 +179,22 @@ theorem available {l : Lowering} (h : l.providerRule sym name shape = .ok ()) :
   · cases h
   split at h
   · cases h
-  rename_i _ denied _ _ occupied
+  split at h
+  · cases h
+  rename_i _ denied _ _ _ occupied
   constructor
   · intro eq
     apply denied
     unfold Checked.entryIndex
     split <;> simp [Checked.unitEntries,eq,Std.HashSet.contains_ofList]
   · intro mem
-    have found : (Std.HashSet.ofList l.layout.typeNames).contains name = true := by
-      rw [Std.HashSet.contains_ofList,List.contains_iff_mem]
-      exact mem
+    have found : l.layout.typeIndex.contains name = true := by
+      simpa [Layout.typeIndex, Layout.typeIndex.runtime, Layout.typeNames, Std.HashSet.contains_ofList] using mem
     exact occupied found
 
-theorem checked_iff (l : Lowering) (sym : String) :
-    (∃ ps, checkForeignSymbols l sym = .ok ps) ↔
-    ∃ calls, providerCalls l.graph = .ok calls ∧ Allowed (l.providerRule sym) (calls ++ l.layout.storageProviders) ∧
+theorem checked_iff (l : Lowering) (sym : String) (runtime : Bool) :
+    (∃ ps, checkForeignSymbols l sym runtime = .ok ps) ↔
+    ∃ calls, providerCalls l.graph = .ok calls ∧ Allowed (l.providerRule sym runtime).check (calls ++ l.layout.storageProviders) ∧
       Coherent (calls ++ l.layout.storageProviders) := by
   constructor
   · rintro ⟨_,hit⟩
@@ -179,9 +202,9 @@ theorem checked_iff (l : Lowering) (sym : String) :
     exact ⟨calls,raw,table.compatible⟩
   · rintro ⟨_,raw,valid⟩
     obtain ⟨ps,h⟩ := succeeds.mpr valid
-    exact ⟨ps,by rw [checkForeignSymbols,raw]; exact h⟩
+    exact ⟨ps,by rw [check_eq,raw]; exact h⟩
 
-theorem selected_type (h : checkForeignSymbols l sym = .ok ps) (provider : (name,p) ∈ ps)
+theorem selected_type (h : checkForeignSymbols l sym runtime = .ok ps) (provider : (name,p) ∈ ps)
     (decl : t ∈ l.layout.types) : name ≠ l.layout.ctype t := by
   obtain ⟨_,_,c⟩ := checked h
   intro e
@@ -191,7 +214,7 @@ theorem selected_type (h : checkForeignSymbols l sym = .ok ps) (provider : (name
     contract. The issued prototypes are unique by name and clear of type names. -/
 theorem callable (ok : Native.prepareCallable g proc sym nested value policy options workspace binding host = .ok entry) :
     ∃ calls, providerCalls entry.lowering.graph = .ok calls ∧
-      Catalog (entry.lowering.providerRule sym) (calls ++ entry.lowering.layout.storageProviders) entry.providers ∧
+      Catalog (entry.lowering.providerRule sym entry.runtime).check (calls ++ entry.lowering.layout.storageProviders) entry.providers ∧
       ∀ row ∈ entry.providers, row.1 ≠ sym ∧ row.1 ∉ entry.lowering.layout.typeNames := by
   obtain ⟨calls,listed,c⟩ := checked (Names.callable ok).2
   exact ⟨calls,listed,c,fun x hx => available (c.allowed x hx)⟩

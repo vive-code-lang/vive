@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Attach
 import Vive.Compiler.Service.Compare
 import Vive.Compiler.Reference
 import Vive.Compiler.Native
@@ -16,15 +17,11 @@ open Vive.Core
 open Vive.Runtime.Service (RunOptions)
 variable {p : Checked} {trusted : List String} {opts : Optimizer.Options}
 
-private def result (r : Result α) : Result {x : α // r = .ok x} :=
-  match r with | .error why => .error why | .ok x => .ok ⟨x,rfl⟩
-
 theorem preparation (made : prepare graph trusted opts = .ok s) :
     Vive.Compiler.Service.entry graph = .ok (s.root,s.grants) ∧
     Native.Lowering.prepare graph "main" "vv_" true (options := opts) (reportBanks := true) = .ok s.lowering := by
   unfold prepare at made
   obtain ⟨⟨q,g⟩,found,made⟩ := Result.bind_ok made
-  obtain ⟨_,_,made⟩ := Result.bind_ok made
   obtain ⟨_,_,made⟩ := Result.bind_ok made
   obtain ⟨l,issued,made⟩ := Result.bind_ok made
   cases made
@@ -42,10 +39,10 @@ structure Product (p : Checked) (trusted : List String) (opts : Optimizer.Option
   reports : Same graph workers.lowering.graph
 
 def product (p : Checked) (trusted : List String := []) (options : Optimizer.Options := {}) : Result (Product p trusted options) := do
-  let q ← result (p.entry "main")
-  let g ← result (p.reachable "main")
-  let s ← result (prepare g.val trusted options)
-  let unit ← result s.val.render
+  let q ← Result.attach (p.entry "main")
+  let g ← Result.attach (p.reachable "main")
+  let s ← Result.attach (prepare g.val trusted options)
+  let unit ← Result.attach s.val.render
   let profiles := samples g.val s.val.lowering.graph
   let same ← (assess profiles).mapError Difference.message
   return ⟨⟨q.val,q.property⟩,g.val,g.property,s.val,s.property,unit.val,unit.property,profiles,same.down⟩

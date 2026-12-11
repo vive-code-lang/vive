@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.StructuralKeys.Reader.Relations
 import ViveProofs.Libraries.BTree.Memory
 
 namespace ViveProofs.Libraries.BTree
@@ -42,13 +43,13 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (valid : v.projection.R
   have proof : ∃ fuel, Returns p pol fuel (Machine.frame q (args v needle a old order)) m true
       (args v needle a (v.slot i).toUInt64 rank) m := by
     let s := (((((Bank.empty.set 0 (some v.table)).set 1 (some v.entries)).set 2 (ref needle)).set 3 (reg a)).put 4 old).put 5 order
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=8) (s:=s) ?_ rfl
     refine v.load (g.body.site 0) hit.inside hit.equal rfl rfl ?_
     refine v.toStore.borrow (g.body.site 1) hit.rank (.inr rfl) rfl ?_
     refine At.borrow (g.body.site 2) (v.key i) rfl ?_
-    refine At.write (g.body.site 3) 5 1 rfl ?_
-    refine At.call g.cmp (g.body.site 4) (·.put 5 rank) cmp rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    refine At.set (g.body.site 3) 1 rfl ?_
+    refine At.call g.cmp (g.body.site 4) (·.put 5 rank) cmp rfl (restore_set rfl) ?_
     refine At.clear (g.body.site 8) 7 rfl ?_
     refine Resident.dropRef (g.body.site 5) (v.pair i) rfl ?_
     exact At.finish (g.body.site 6) (args v needle a (v.slot i).toUInt64 rank) rfl ⟨rfl,rfl,rfl⟩

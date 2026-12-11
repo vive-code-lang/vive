@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.SlotEffects
 import Vive.Core.Check.Flow.Edits
 
 /-! Source transfers with a list of fields or loans. Each step preserves
@@ -22,13 +23,10 @@ theorem cleanup : Ensures (Both c (.bank .cleanup) s) (transfer c pc held s (.ba
   apply unchanged
   simp only [bind_pure]
   apply loop Edited.refl
-  rintro ⟨slot,i⟩ _ row ok
-  simp only
-  split
-  · apply with_result
-    intro _ _
-    exact out (ok.mark rfl false)
-  exact out ok
+  intro i _ row ok
+  apply with_result
+  intro _ _
+  exact out (ok.mark rfl false)
 
 local macro "progress" : tactic => `(tactic|
   repeat' first

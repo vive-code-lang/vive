@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow.Access
 import Vive.Core.Typing.Anchors
-import Vive.Core.Typing.Positions.Effects
 import Vive.Core.Check.Names
+import Vive.Core.Loans.Shared
 
 /-! Exclusive view writes require immediate source availability.
     Storable values and the members of an opened product or variant
@@ -75,22 +75,19 @@ private theorem slot_type (sig : Signature g) (i : Nat) : SlotType g.records g.c
   simp only [Env.ty,Env.slot,getElem?_neg g.slots i hi,Option.getD_none]
   first | exact Formed.integer | exact Formed.word | exact Formed.boolean
 
-private theorem one {i j : Nat} (pick : (i,SlotState.live) ∈ [(j,SlotState.live)]) : i = j :=
-  (Prod.mk.inj (List.mem_singleton.mp pick)).1
-
 private theorem selected {i root : Nat} {xs : List Nat} {loan : Bool}
     (pick : (i,SlotState.live) ∈ group xs (fun _ => .live) ++ if loan then [] else [(root,.vacant)]) : i ∈ xs := by
   cases loan <;> simpa [group] using pick
 
 private theorem octets {ty : Ty} (lends : ty.lendsOctets t) (edit : t.isExclusiveView) : t = Ty.mutbytes := by
-  unfold Ty.lendsOctets at lends
-  split at lends <;> first | contradiction | rfl
+  rcases Ty.octet_view lends with ⟨rfl,_⟩ | ⟨mutable_,_⟩
+  · contradiction
+  exact mutable_
 
 private theorem window {t : Ty} (bytes : t.isByteView) (edit : t.isExclusiveView) : t.byteCarrier = Ty.mutbytes := by
   cases t <;> first | contradiction | rfl | skip
   case packedBytes w f => cases w <;> first | contradiction | rfl
 
-set_option maxHeartbeats 0 in
 theorem guarded_of_opening (types : Shape g op) (schema : (op matches .unpack .. | .caseOf ..) →
     (∀ i, g.roots i = none) ∨ Signature g ∧ ∀ r ∈ g.records, Nominal g.records r) :
     Guarded g op := by
@@ -106,7 +103,8 @@ theorem guarded_of_opening (types : Shape g op) (schema : (op matches .unpack ..
   case' borrow _ _ path => obtain ⟨flag,_⟩ := path; cases flag
   case unpack a ids =>
     rcases schema rfl with none_ | ⟨sig,nominals⟩
-    · simp [writeRoots,none_] at origin
+    · dsimp only [writeRoots] at origin
+      simp [none_] at origin
     rw [changes_unpack] at dest
     have member : i ∈ ids := selected (loan:=false) (root:=a) dest
     have plain := fields nominals (slot_type sig a) types.2 (List.mem_map_of_mem (f:=g.ty) member)
@@ -117,17 +115,19 @@ theorem guarded_of_opening (types : Shape g op) (schema : (op matches .unpack ..
     have member : i ∈ ids := selected dest
     have declared (own : loan = false) : (∀ r ∈ g.records, Nominal g.records r) ∧ SlotType g.records g.caller.params (g.ty a) := by
       rcases schema rfl with none_ | ⟨sig,nominals⟩
-      · simp [writeRoots,none_,own] at origin
+      · subst loan
+        dsimp only [writeRoots] at origin
+        simp [none_] at origin
       exact ⟨nominals,slot_type sig a⟩
     have plain := payload declared types.2 (List.mem_map_of_mem (f:=g.ty) member)
     rw [plain] at edit
     contradiction
   all_goals try contradiction
-  all_goals simp only [writeRoots,loanSource] at origin
+  all_goals dsimp only [writeRoots,loanSource] at origin
   all_goals try contradiction
   case' openWindow => rw [changes_window] at dest
   case' host.table => rw [Typing.changes_table] at dest
-  all_goals have eq := one dest
+  all_goals have eq := single_write dest
   all_goals subst i
   case host.shareBytes d h =>
     have read := (WindowHomes.sharesOctets_read (source:=g.ty h) (target:=g.ty d) types).2
@@ -136,9 +136,9 @@ theorem guarded_of_opening (types : Shape g op) (schema : (op matches .unpack ..
   case host.get => split at origin <;> first | contradiction | rename_i typ; rw [eq_of_beq typ] at edit; contradiction
   all_goals have eq := Option.some.inj origin
   all_goals subst src
-  case object.lend | object.view | object.project => simp [guard,edit]; rfl
-  case lendOctets => simp [guard,octets types edit,Ty.byteCarrier]; rfl
-  case openWindow => simp [guard,window types.2.1 edit]; rfl
+  case object.lend | object.view | object.project => dsimp only [guard]; rw [if_pos edit]; rfl
+  case lendOctets => dsimp only [guard]; simp [octets types edit,Ty.byteCarrier]; rfl
+  case openWindow => dsimp only [guard]; simp [window types.2.1 edit]; rfl
   case destination.claim =>
     have slot := types.1
     split at slot <;> try contradiction

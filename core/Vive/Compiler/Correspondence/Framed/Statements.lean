@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.ByteTable
 import Vive.Compiler.Correspondence.Framed.Sequences
 import Vive.Compiler.Correspondence.Framed.Branches
 import Vive.Compiler.Correspondence.Framed.Returns
 import Vive.Compiler.Correspondence.Framed.Owners
+import Vive.Surface.Frame.CallRole
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)
@@ -55,13 +57,25 @@ private def physical (site : Site) (ok : Bool) (items : List Output) : Read Unit
       effect site "move" [src, temp]
       return Publication.mk dst temp true
     | .scalar e =>
-      let temp ← temporary
+      let ty := ((← typeOf dst) <|> sig.resultType dst).getD "word"
+      let temp ← temporary ty
       let src ← valueInto e temp
-      return Publication.mk dst src false
+      return Publication.mk dst src (ty != "word")
   publish site saved
   finish site ok
 
-private def initialValue (key ty : String) (e : Expr) : Read Unit := do
+private def initialValue (token : Surface.Token) (ty : String) (e : Expr) : Read Unit := do
+  let key := token.text
+  if let some items := Surface.Frame.ByteTable.initializer? (← read).calls ty e then
+    let rows ← items.mapM fun e => do
+      let some row := Surface.Frame.ByteTable.rowValue? e (← declaredType? e) | word e
+      valueInto row (← temporary (← initialType "bytes" row))
+    let home ← temporary
+    effect token.toSite "set" [home,toString rows.length]
+    let dst ← localStorage key ty
+    effect token.toSite "slice.table" ([dst,home] ++ rows)
+    nameLocal key dst false
+    return
   let dst ← localStorage key (← initialType ty e)
   discard <| valueInto e dst
   nameLocal key dst false
@@ -71,22 +85,11 @@ private def localPlace (x : Local) : Read Unit := do
   let ty := x.ty?.map ctx.calls.nominals.annotation <|> ctx.source.defaults.lookup x.token.text
   match x.initial with
   | none => discard <| introduce x.token.text (ty.getD "word")
-  | some (.list items) =>
-    let some ty := ty.filter (ctx.calls.storageType? · == some (.slice .bytes))
-      | throw "expected a local byte descriptor table"
-    let rows ← items.mapM fun e => do
-      let e := Surface.Frame.Callables.byteRow e (← declaredType? e)
-      if e matches .name .. then word e else valueInto e (← temporary (← initialType "bytes" e))
-    let home ← temporary
-    effect x.token.toSite "set" [home,toString rows.length]
-    let dst ← localStorage x.token.text ty
-    effect x.token.toSite "slice.table" ([dst,home] ++ rows)
-    nameLocal x.token.text dst false
-  | some (.value input) =>
+  | some input =>
     let e ← resultOperand input
     if ctx.source.body.logical.isSome && x.ty?.isNone && !ctx.source.defaults.named.contains x.token.text then
       if ← applyCall? e (some [.binding x.token.text true]) then return
-    initialValue x.token.text (← ty.elim (valueType e) pure) e
+    initialValue x.token (← ty.elim (valueType e) pure) e
 
 private def declareAlias (seen : Surface.Frame.PlaceIndices) (b : Surface.Frame.PlaceBinding) : Read Surface.Frame.PlaceIndices := do
   let ctx ← read
@@ -143,12 +146,13 @@ private def write (site : Site) (origin : WrittenStore) : Read Unit := do
   match target with
   | .index (.call t #[order]) _ offset =>
     if origin.update.isSome then throw "packed order is not an update place"
+    let (src,fmt) ← orderedField t
     let endian ← hold order (← wordInput order) (mayWrite offset || mayWrite e)
-    let fmt := Surface.Frame.PackedLayout.access? (.call t #[order])
-    let (i, v) ← packedPair offset e (fmt.bind (·.precision))
+    let (i,v) ← packedPair offset e fmt.precision
     consumes [endian]
-    packed site t.text endian.saved fun base fmt =>
-      effect site "bytes.write" [base, i, fmt, v] .propagate
+    withPackedSource src true fun base op =>
+      packedOrder site fmt endian.saved fun layout =>
+        effect site op [base,i,layout,v] .propagate
   | .index base at_ offset =>
     let (base, width) ← byteAccess base
     let (base,close) ← match base with
@@ -216,10 +220,14 @@ private def tuple (names : List Surface.Token) (fresh : Bool) (es : List Expr) :
       effect n.toSite "clear" [src]
 
 private def chain (names : List Surface.Token) (v : Expr) : Read Unit := do
-  let slots ← names.reverse.mapM (fun n => ensure n.text "word")
+  let names := names.reverse
+  let existing ← names.findSomeM? fun n => nameType n.text
+  let ty ← existing.elim (valueType v) pure
+  let slots ← names.mapM fun n => ensure n.text ty
   let simple := v matches .name _ | .literal .. | .boolean ..
-  let rhs ← if simple then word v else do valueInto v (← temporary)
-  for (n, dst) in names.reverse.zip slots do effect n.toSite "set" [dst, rhs]
+  let rhs ← if ty == "word" && simple then word v else do valueInto v (← temporary ty)
+  for (n, dst) in names.zip slots do effect n.toSite (if ty == "word" then "set" else "dup") [dst, rhs]
+  if ty != "word" then effect v.site "clear" [rhs]
 
 private def assign (token : Surface.Token) (fresh : Bool) (e : Expr) : Read Unit := do
   let e ← resultOperand e
@@ -227,7 +235,7 @@ private def assign (token : Surface.Token) (fresh : Bool) (e : Expr) : Read Unit
     if ← applyCall? e (some [.binding token.text fresh]) then return
   let declared ← if fresh then pure none else nameType token.text
   let ty ← match declared with | some t => pure t | none => valueType e
-  if fresh then initialValue token.text ty e
+  if fresh then initialValue token ty e
   else discard <| valueInto e (← ensure token.text ty)
 
 def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (words : Phrase)
@@ -255,7 +263,7 @@ def Statement.act (stmt : Statement) (site : Site) (parser : SyntaxContext) (wor
   | .usingPlace item failureOnly fresh =>
     let token := item.token
     if item.ty?.isSome then localPlace item
-    else if let some (.value e) := item.initial then Framed.assign token fresh e
+    else if let some e := item.initial then Framed.assign token fresh e
     let owner ← name token.text
     if failureOnly then handler site (effect token.toSite "drop" [owner])
     else register token.toSite ["drop",owner]
@@ -293,8 +301,8 @@ private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (
   let some sig := c.calls.find? (Source.Targets.name target) | do
     let first :: dot :: _ := words | return none
     unless dot.val.text == "." do return none
-    let opening :: next :: _ := words.drop (2 * (op.target.splitOn ".").length - 1) | return none
-    unless Surface.Frame.Logical.Calls.writtenArguments opening.val next.val do return none
+    let i := 2 * ((Source.Targets.name op.target).splitOn ".").length - 1
+    unless Surface.Frame.writtenReceiverArguments words.tokens.toArray i do return none
     unless (← callee? (first.val.toSite.token op.target)).isSome do return none
     return some (← liftM (words.read ctx Surface.Frame.valueExpression))
   match Surface.Frame.argumentRole (words.cursor ctx) sig false with

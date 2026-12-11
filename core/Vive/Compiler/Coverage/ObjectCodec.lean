@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
-import Vive.Core.Reference.ObjectCodec
+import Vive.Compiler.Coverage.StorageChecks
+import Vive.Core.Reference.ObjectCodec.Check
+import Vive.Core.Check.Capabilities
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
@@ -25,23 +27,22 @@ private def claims (supplied projected : Bool) (via : List String) :=
   let assumptions := if supplied then inputs ++ ["Provider replies satisfy the typed publication and byte-region contract"] else inputs
   (if supplied then conditional else proved) proofs facts assumptions
 
-private def encoding (graph : Checked) (root : String) (checks : EntryChecks graph root) : JsonOutput.Value :=
-  match Reference.ObjectCodec.certify graph with
+private def encoding (checks : EntryChecks graph root) (storage : StorageChecks graph) : JsonOutput.Value :=
+  match storage.views.get.bind (fun views => Reference.ObjectCodec.withViews graph views.down) with
   | .error e => unsupported graph e.procedure e.pc e.reason
   | .ok _ =>
     let projected := graph.procs.any (fun q => q.code.any (· matches .step (.object (.project ..)) ..))
     let supplied := graph.procs.any (·.decl.nativeLeaf.isSome)
     if let some (.ok tree) := checks.tree then
-      let route := match tree with | .ordinary _ => "ordinary" | .unwind _ => "unwind"
-      claims supplied projected ["Vive.Core.Reference.ByteOrigin.Plan." ++ route, "Vive.Core.Reference.ObjectCodec.Plan.worker"]
+      claims supplied projected ["Vive.Core.Reference.ByteOrigin.Plan." ++ tree.route, "Vive.Core.Reference.ObjectCodec.Plan.worker"]
     else if !graph.procs.any Capabilities.usesSchedule && (checks.frame.isOk || checks.hosted.any Except.isOk) then
       claims supplied projected []
     else if let some (.error e) := checks.tree then unsupported graph e.procedure e.pc e.reason
     else unsupported graph root none "missing typed frame certificate for object storage"
 
-def objectEncoding (graph : Checked) (root : String) (checks : EntryChecks graph root) :=
+def objectEncoding (checks : EntryChecks graph root) (storage : StorageChecks graph) :=
   if graph.procs.any (fun q => q.code.any Reference.ObjectCodec.encoded) then
-    [("objectEncoding", encoding graph root checks)]
+    [("objectEncoding", encoding checks storage)]
   else []
 
 end Vive.Compiler.Coverage

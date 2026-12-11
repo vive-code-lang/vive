@@ -166,6 +166,42 @@ end"
   | .error reason => (reason.splitOn "'p' has a live read span or reference").length > 1
   | .ok _ => false
 
+-- Both views retain the same backing. Only b prevents editing second.
+private def childOverlap := "proc edit_children in first:mutslice<word> second:mutslice<word> ok = err =
+  locals a:slice<word> b:slice<word>
+  slice.view a first ?
+  slice.view b second ?
+  slice.swap second 0 1 ?
+  drop b
+  drop a
+  return ok
+end"
+
+#guard match Vive.Compiler.fromSource childOverlap with
+  | .error reason => (reason.splitOn "'second' has a live read span or reference. Finish using 'b'").length > 1
+  | .ok _ => false
+
+-- Authored slots can already occupy several successive worker namespaces.
+private def shiftedChild := "proc shifted in part:mutslice<word> vive_exclusive_0_root:word result?:word ok = result err =
+  locals vive_exclusive_1_first:word
+  slice.len vive_exclusive_1_first part
+  add result vive_exclusive_1_first vive_exclusive_0_root
+  return ok
+end"
+
+#guard (Vive.Compiler.fromSource shiftedChild).isOk
+
+-- A propagated refusal checks the source procedure's exit at the failing label.
+private def childRefusal := "proc guarded in part:mutslice<word> held:owner ok part held err part
+test: eq 0 1 ?
+  return ok
+end"
+
+#guard match Vive.Compiler.fromSource childRefusal with
+  | .error reason =>
+    (reason.splitOn "'held' must be vacant when '?' returns err from procedure 'guarded' (guarded/test:").length > 1
+  | .ok _ => false
+
 -- Reified field slots can have different names for one address.
 -- A loan through either name protects the same storage.
 private def sharedField (source : String) : Result Checked := do
@@ -567,3 +603,12 @@ private def privatePositions : Result Bool := do
     !(Admission.prepareBindings {procs := [proc]} true {} none {}).isOk
 
 #guard privatePositions.toOption == some true
+
+/-- A copy permission for one specialization cannot justify another. -/
+private def boxes := "record Box<T> item:T derive copy
+record Numbers item:Box<word> derive copy"
+
+#guard (Vive.Compiler.fromSource boxes).isOk
+#guard match Vive.Compiler.fromSource (boxes ++ "\nrecord Owners item:Box<owner> derive copy") with
+  | .error why => (why.splitOn "cannot derive copy because 'owner'").length > 1
+  | .ok _ => false

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Lanes.Expression
+import Vive.Core.DeferredIndex
+import Vive.Core.Optimize.Loops.Lanes.Terms
+import Vive.Core.IR.Comparison
 
 namespace Vive.Core.Loops.Lanes
 
@@ -43,6 +45,22 @@ def Test.addends? (test : Test) (body : Body) : Option (Value × Value) := do
   guard (lower == x || lower == y)
   return (x,y)
 
+/-- A typed cell subscript checks that the high word of
+    (origin + cursor) × width is zero before reading the low address. -/
+def Test.cellProduct? (t : Test) (body : Body) : Option (Nat × Nat × UInt64) := do
+  let ⟨.eq,.term high,.literal 0,true⟩ := t | none
+  let .binary .mulHi (.term sum) (.literal k) ← body.terms[high]? | none
+  let .binary .add (.input a) (.input b) ← body.terms[sum]? | none
+  return (a,b,k)
+
+def Span.matchesProduct (s : Span) (test : Nat × Nat × UInt64) : Bool :=
+  let (a,b,k) := test
+  s.scale == k.toNat && s.divisor == 1 &&
+    ((s.base == some (.cell a k) && s.cursor == b) || (s.base == some (.cell b k) && s.cursor == a))
+
+def Test.fittedProduct (t : Test) (body : Body) (spans : List Span) : Bool :=
+  (t.cellProduct? body).any fun product => spans.any (·.matchesProduct product)
+
 /-- The admitted address also bounds the addition that forms the
     cell index, before the checked multiply to convert it to bytes. -/
 def Test.fittedCells (test : Test) (body : Body) (spans : List Span) : Bool :=
@@ -71,6 +89,49 @@ def Body.addressSum (body : Body) (x y : Value) (spans : List Span) : Bool :=
 def Test.fittedMap (test : Test) (body : Body) (bounds : StoredWord.Bounds) : Bool :=
   test.fitted bounds || (test.addends? body).any fun (x,y) =>
     StoredWord.argBound bounds (x.boundArg bounds) + StoredWord.argBound bounds (y.boundArg bounds) < UInt64.size
+
+/-- A reverse transfer clips from its first wrapped address. Only the
+    other spans guarantee that the mathematical address fits. -/
+def Body.fittedSpans (body : Body) : List Span :=
+  body.requiredSpans.filter (!·.descending)
+
+/-- Upper bounds rely on these forward spans fitting the clipped prefix. -/
+structure ClippedBounds where
+  spans : List Span
+  upper : StoredWord.Bounds
+
+def Body.clippedBounds (body : Body) : Thunk ClippedBounds :=
+  deferredIndex fun _ =>
+    let spans := body.fittedSpans
+    ⟨spans,body.upperBounds spans⟩
+
+/-- A fitted map can publish the entire clipped prefix. Other schedules
+    check the remaining predicates before committing a group. -/
+inductive MapChecks where
+  | fitted
+  | checked (pending : Thunk (Array Test))
+
+@[inline] def MapChecks.isFitted : MapChecks → Bool
+  | .fitted => true
+  | .checked _ => false
+
+@[inline] def MapChecks.pending : MapChecks → Array Test
+  | .fitted => #[]
+  | .checked tests => tests.get
+
+/-- Width selection, entry fitting and emission ask about the same tests.
+    Solve clipped bounds at most once and retain the residual predicates. -/
+def Body.mapChecks (body : Body) (bounds : Thunk StoredWord.Bounds) : MapChecks :=
+  let clipped := body.clippedBounds
+  if !body.stores.isEmpty && !body.readsAfterStore &&
+      (body.tests.all (·.fittedMap body bounds.get) ||
+        body.tests.all fun t => t.fittedMap body clipped.get.upper || t.fittedCells body clipped.get.spans)
+  then .fitted
+  else .checked (Thunk.mk fun _ => body.tests.filter fun t =>
+    !(t.fittedMap body bounds.get || t.fittedMap body clipped.get.upper))
+
+def Body.fittedMap (body : Body) (bounds : Thunk StoredWord.Bounds) : Bool :=
+  (body.mapChecks bounds).isFitted
 
 private def Test.fittedTransfer (test : Test) (body : Body) (bounds : StoredWord.Bounds)
     (t : Transfer) (counter : Nat) : Bool :=

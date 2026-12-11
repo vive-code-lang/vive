@@ -50,12 +50,12 @@ theorem Check.scopeNames (ok : checkWorkingNames d = .ok ()) (public_ : (names d
   simp only [checkWorkingNames,none,↓reduceIte,pure_bind,ValueInputs.workingNames_eq] at ok
   by_cases valid : ValueInputs.validStaging d = true <;> simp only [valid,↓reduceIte] at ok <;> try contradiction
   obtain ⟨_,distinct,ok⟩ := Result.bind_ok ok
-  refine ⟨valid,(unique_iff _).mp distinct,fun s mem n root => ?_⟩
+  refine ⟨valid,Identifier.distinct_iff.mp distinct,fun s mem n root => ?_⟩
   have m : n ∈ d.slots.flatMap Slot.roots := List.mem_flatMap.mpr ⟨s,mem,root⟩
   split at ok
   · rename_i empty
     simp [List.isEmpty_iff.mp empty] at m
-  have checked := forM_ok ok m
+  have checked := Result.forM_ok ok m
   split at checked
   · rename_i h
     simpa [names] using h
@@ -86,7 +86,7 @@ private theorem extended (ok : checkIssued p e xs = .ok ()) (initial : Valid d)
   simp only [pure_bind] at ok
   obtain ⟨_,distinct,ok⟩ := Result.bind_ok ok
   obtain ⟨_,working,_⟩ := Result.bind_ok ok
-  refine ⟨working,(unique_iff _).mp distinct,?_⟩
+  refine ⟨working,Identifier.distinct_iff.mp distinct,?_⟩
   change ExitScope (Admission.contract e)
   rw [head]
   exact initial.2.2

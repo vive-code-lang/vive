@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Unique
+import Vive.Compiler.CommandSource
 import Vive.Compiler.Native
 import Vive.Compiler.Options
 
@@ -50,7 +52,7 @@ structure ExportGroup where
 def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : List String) (withInterface := false)
     (binding : Option Core.Native.BorrowedABI.Request := none) : IO ExportGroup := do
   let options ← readExportOptions flags
-  let input ← Source.load path (choices := options.modules)
+  let ⟨root,input⟩ ← CommandSource.capture path options.modules
   let graph ← IO.ofExcept (fromFiles input)
   let entries ← IO.ofExcept (selection.resolve input.texts.head!.1 graph)
   let symbols := entries.map Prod.snd
@@ -62,20 +64,28 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
   if let some file ← IO.getEnv "VIVE_LOOP_PROFILE" then
     sources := sources.push (← absoluteInputPath file)
   let authored := input.surfaceModules.map fun _ m => m.authoredNames
-  return ⟨entries, emit, ← absoluteInputPath path, sources, true, authored⟩
+  return ⟨entries, emit, ← absoluteInputPath root.toString, sources, true, authored⟩
 
 /-- Retain just the interface after a translation unit reaches its provisional file. -/
 structure ExportNames where
   symbol : String
   providers : List (String × Core.Native.Provider)
+  frameRuntime : Bool
   usesIeeeRuntime : Bool
-  metadata : Option Lean.Json
-  providerObjects : List String := []
+  metadata : Option Lean.Json := none
+  providerObjects : List String
+
+def ExportNames.ofExport (u : C.Export) : ExportNames where
+  symbol := u.symbol
+  providers := u.providers
+  frameRuntime := u.runtime
+  usesIeeeRuntime := u.usesIeeeRuntime
+  providerObjects := u.providerObjects
 
 open Lean (Json toJson) in
 def ExportGroup.describe (group : ExportGroup) (proc : String) (u : C.Export)
     (placement : C.Placement) (files : List String := []) : ExportNames := Id.run do
-  let names : ExportNames := ⟨u.symbol, u.providers, u.usesIeeeRuntime, none, u.providerObjects⟩
+  let names := ExportNames.ofExport u
   if !group.withInterface then return names
   let (mode, requested) := match placement with
     | .external => ("external", false)
@@ -96,12 +106,7 @@ def ExportGroup.describe (group : ExportGroup) (proc : String) (u : C.Export)
 open Lean (Json toJson) in
 def writeInterface (path : Option String) (inputs : Array String) (units : List ExportNames) : IO Unit := do
   let some path := path | return
-  let mut seen : Std.HashSet String := {}
-  let mut sources := #[]
-  for input in inputs do
-    unless seen.contains input do
-      seen := seen.insert input
-      sources := sources.push input
+  let sources := Analysis.unique inputs.toList
   let metadata := Json.mkObj [
     ("sources", toJson sources), ("exports", toJson (units.filterMap (·.metadata)))]
   IO.FS.writeFile path (metadata.compress ++ "\n")

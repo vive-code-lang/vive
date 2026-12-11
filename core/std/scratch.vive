@@ -3,8 +3,8 @@ imports vector_filled
 
 # Lend exactly length zeroed rows for the duration of the body.
 fragment WithScratch rows Item capacity length:word local fixed heap small large
-  let fixed:Item[capacity] = ..0
+  fixed:Item[capacity] := ..0
   using heap := vector_filled(if length > capacity then length else 0, fixed[0])?
     small large := edit each [fixed heap][..]
-    let rows:mutview<Item> = if length <= capacity then small[0, length] else large[..]
+    rows:mutview<Item> := if length <= capacity then small[0, length] else large[..]
     ..body

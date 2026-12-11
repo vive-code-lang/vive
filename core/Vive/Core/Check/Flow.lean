@@ -1,13 +1,15 @@
-import Vive.ControlFlow
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.ControlFlow.Priority
 import Vive.Core.Loans.Rebase
-import Vive.Analysis.Unseen
+import Vive.Core.Check.Flow.Windows
 import Vive.Core.Check.Flow.Masks
+import Vive.Core.Check.Flow.Targets
 import Vive.Analysis.OrderedWorklist
 import Vive.Core.Check.Refusals
 import Vive.Core.Requirements.Structural
 import Vive.Core.Check.Join
-import Vive.Core.Check.LoanLiveness
-import Vive.Core.IR.Operands
+import Vive.Core.Check.SlotEffects
+import Vive.Core.Check.LoanLiveness.Bindings
 import Vive.Core.SourceScope
 import Vive.Core.VacantSuffix
 
@@ -15,39 +17,6 @@ import Vive.Core.VacantSuffix
 namespace Vive.Core
 
 open Check
-
-/-- A propagation marker occupies the complete continuation. A call
-    retains its parsed edge separately from its operand names. -/
-def Check.propagationSuffix : Vive.Source.Instruction → Bool
-  | .invoke call => (call.edge matches .propagate)
-  | .supplied call => call.suffix == ["?"]
-  | .text words => words.dropWhile (fun w => !["->","else","?"].contains w) == ["?"]
-
-/-- An operation can use a refusal suffix. Direct control instructions
-    carry their complete set of operands, including any named targets. -/
-def Check.refusalRequest (line : Line) :=
-  match line.words with
-  | "return" :: _ | "fault" :: _ | "jump" :: _ | "branch" :: _ => false
-  | _ => propagationSuffix line.content
-
-/-- A standalone final `?` branches to an ordinary refusal. Share one return
-    block, including an existing source `return err` when one is present. -/
-def Check.expandRefusals (d : Proc) : Proc := Id.run do
-  let some first := d.body.find? refusalRequest | return d
-  let target := d.body.findIdx? (·.words == ["return", "err"])
-  let body := d.body.map fun line => if refusalRequest line then
-    { line with content := line.words.dropLast ++ ["else", refusalLabel] } else line
-  return { d with
-    labels := (refusalLabel, target.getD d.body.size) :: d.labels
-    body := if target.isSome then body else body.push { location := first.location, content := ["return", "err"] } }
-
-@[inline] def Check.entrySlot (d : Proc) (slot : Slot) : Result SlotState := do
-  if !slot.live then return .vacant
-  if let some origins := slot.origins then
-    let loan ← (declaredLoan d origins).mapError fun e =>
-      s!"{slot.location.getD d.location}: {e} (initial loan of '{slot.name}' in procedure '{d.sourceName}')"
-    return .loan loan
-  return .live
 
 namespace Check.Flow
 
@@ -84,19 +53,6 @@ abbrev Edge := Nat × Payload
 abbrev Tables (α : Type) := Array (Option Live) × Array (Option α)
 abbrev Summary (α : Type) := Nat → Live → Occupancy → Occupancy → α
 
-def countTargets (code : Array Instr) (counts : Array Nat) (ins : Instr) :=
-  let targets := ins.successors
-  let out := targets.foldl (fun rows dst => rows.modify dst (·+1)) counts
-  -- A back edge on the refusal path can queue a newer success
-  -- before the old one is visited, even with just one predecessor.
-  match targets with
-  | [yes,no] => if code[no]? matches some (.jump _) | some (.step ..) then out.modify yes (·+1) else out
-  | _ => out
-
-def predecessors (code : Array Instr) :=
-  let counts := code.foldl (countTargets code) (Array.replicate code.size 0)
-  if code.isEmpty then counts else counts.modify 0 (·+1)
-
 structure Config where
   code : Array Instr
   slots : Array Slot
@@ -109,7 +65,7 @@ structure Config where
   possible : Nat → Op → Bool
   order : Thunk (Array Nat) := Thunk.mk fun _ =>
     let edges := code.map Instr.successors
-    (ControlFlow.reversePostorder? edges).elim #[] (·.afterPredecessors)
+    (ControlFlow.priorities? edges).getD #[]
   returnPlan : {plan : ReturnPlan // plan = Check.returnPlan scope.decl} := ⟨_,rfl⟩
   lenders : {names : Std.HashSet String //
     names = WindowOrigins.lenders (fun i => (scope.slot i).origins) returnedWindows} := ⟨_,rfl⟩
@@ -117,33 +73,13 @@ structure Config where
 theorem Config.returnPlan_eq (c : Config) : c.returnPlan = ⟨_,rfl⟩ :=
   Subtype.ext c.returnPlan.property
 
-/-- Collect the marked descriptors once, without building a list of the
-    other frame slots. -/
-def namedWindows (slots : Array Slot) := go slots.size []
-where
-  go : Nat → List Nat → List Nat
-    | 0, acc => acc
-    | i+1, acc =>
-      let s := slots[i]!
-      go i (if s.ty.isWindow && s.origins.isSome then i :: acc else acc)
-
-theorem namedWindows_eq (slots : Array Slot) : namedWindows slots =
-    (List.range slots.size).filter (fun i => slots[i]!.ty.isWindow && slots[i]!.origins.isSome) := by
-  have aux (n acc) : namedWindows.go slots n acc =
-      (List.range n).filter (fun i => slots[i]!.ty.isWindow && slots[i]!.origins.isSome) ++ acc := by
-    induction n generalizing acc with
-    | zero => rfl
-    | succ i ih =>
-      rw [namedWindows.go,ih,List.range_succ,List.filter_append,List.append_assoc]
-      cases h : slots[i]!.ty.isWindow && slots[i]!.origins.isSome <;> simp [h]
-  simpa only [namedWindows,List.append_nil] using aux slots.size []
-
 def setup (p : Program) (d : Proc) (code : Array Instr) (slots : Array Slot)
     (withoutErr : Std.HashSet String) (plan : CallFrame.Plan) (materialize : Bool) : Config :=
   let mayRefuse := d.mayRefuse withoutErr.contains
   let vacancies := VacantSuffix.analyze code plan mayRefuse
   { code, slots, materialize
-    scope := ⟨p,d,(slots[·]!),LoanLiveness.bindingSites p d code⟩
+    scope := { program := p, decl := d, slot := (slots[·]!)
+               bindingSites := LoanLiveness.bindingSites p d code }
     places := Places.ofSlots slots
     returnedWindows := namedWindows slots
     loanStates := slots.any fun slot => !slot.ty.isScalar
@@ -189,12 +125,6 @@ theorem promote_width (c : Config) (ins : Instr) (input : Payload) :
     · rfl
   · rfl
 
-/-- In-place partitions keep the same storage. Check reads of their fields,
-    including words used as register operands. -/
-def inspectionInputs (op : Op) := op.foldOperands [] (fun xs role i => match role with
-  | .read | .update | .address | .actual => i :: xs
-  | _ => xs) (fun xs w => match w with | .reg i => i :: xs | .lit _ => xs)
-
 @[inline] def checkAnchors (c : Config) (pc : Nat) (s : Live) (op : Op) : Result Unit := do
   if c.returnedWindows.isEmpty then return
   if let some i := WindowOrigins.retained? (fun i => (c.scope.slot i).name)
@@ -236,9 +166,10 @@ def outcomes (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) :
     preserves this order where their priorities agree. -/
 def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (List Edge) := do
   let d := c.scope.decl
+  let finish := fun live ok => checkReturn d live ok c.scope.program.records c.returnPlan c.scope.names
   match c.code[pc]! with
   | .ret ok =>
-    d.atInstruction pc (checkReturn d input.live ok c.scope.program.records c.returnPlan)
+    d.atInstruction pc (finish input.live ok)
     return rest
   | .fault => return rest
   | .jump dst => return (dst,input) :: rest
@@ -248,8 +179,8 @@ def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (
     if c.possible pc op then
       -- Report an illegal propagated exit at its operation.
       if d.body[pc]!.words.getLast? == some refusalLabel && (c.code[no]? matches some (.ret false)) then
-        d.atInstruction pc ((checkReturn d onNo false c.scope.program.records c.returnPlan).mapError fun e =>
-          s!"{e} when '?' returns err from procedure '{d.name}'")
+        d.atInstruction pc ((finish onNo false).mapError fun e =>
+          s!"{e} when '?' returns err from procedure '{d.sourceName}'")
       return (no,child c input op onNo) :: work
     return work
 
@@ -329,14 +260,11 @@ open Analysis.Worklist
     terminal visits immediately. Order retained joins by reverse
     postorder, delaying headers so arrivals in a loop can merge
     before the next iteration. -/
-def priority (c : Config) (e : Edge) : Nat :=
-  if !retains c e.1 || (c.code[e.1]! matches .ret _ | .fault) then 0
-  else c.order.get[e.1]?.getD e.1 + 1
+@[macro_inline] def Config.rank (c : Config) (pc : Nat) (ins : Instr) : Nat :=
+  if !retains c pc || (ins matches .ret _ | .fault) then 0
+  else c.order.get[pc]?.getD pc + 1
 
-abbrev arrange (c : Config) := Ordered.prepend (priority c)
-
-theorem arrange_perm (c : Config) (xs ys : List Edge) : (arrange c xs ys).Perm (xs ++ ys) :=
-  Ordered.prepend_perm ..
+def priority (c : Config) (e : Edge) : Nat := c.rank e.1 c.code[e.1]!
 
 def expand (c : Config) (summary : Summary α) : Ordered.Expand Edge (Tables α) :=
   fun (pc,incoming) (seen,snapshots) => do
@@ -347,54 +275,17 @@ def expand (c : Config) (summary : Summary α) : Ordered.Expand Edge (Tables α)
     let more ← emit c pc current []
     return (more,seen,rows)
 
-def visit (c : Config) (summary : Summary α) :=
-  Ordered.visit (priority c) (expand c summary)
-
-/-- A successful visit either leaves the tables untouched or emits
-    successors of the promoted state. The input table records the
-    join before retirement and the observation records it afterwards. -/
-theorem visit_iff (c : Config) (summary : Summary α) (pc : Nat) (incoming : Payload) (rest : List Edge)
-    (seen : Array (Option Live)) (snapshots : Array (Option α)) (pending : List Edge) (out : Tables α) :
-    visit c summary (pc,incoming) rest (seen,snapshots) = .ok (pending,out) ↔
-      (enter c pc seen[pc]! incoming = .ok none ∧ rest = pending ∧ (seen,snapshots) = out) ∨
-      ∃ joined, enter c pc seen[pc]! incoming = .ok (some joined) ∧
-        let current := promote c c.code[pc]! joined
-        (∃ more, emit c pc current [] = .ok more ∧ arrange c more rest = pending) ∧
-          (if retains c pc then seen.set! pc (some joined.live) else seen,
-            snapshots.set! pc (some (summary pc current.live current.occupancy current.cleanup))) = out := by
-  unfold visit Ordered.visit expand
-  cases h : enter c pc seen[pc]! incoming with
-  | error _ => simp [h,bind,Except.bind]
-  | ok value =>
-    cases value with
-    | none => simp [Ordered.prepend,h,bind,Except.bind,pure,Except.pure]
-    | some joined =>
-      cases e : emit c pc (promote c c.code[pc]! joined) [] <;>
-        simp [arrange,h,e,bind,Except.bind,pure,Except.pure]
-
 def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr : Std.HashSet String)
     (plan : CallFrame.Plan) (summary : Summary α) (materialize : Bool) : Result (Tables α) := do
   let slots := d.slots.toArray
-  let entry ← slots.mapM (entrySlot d)
   let c := setup p d code slots withoutErr plan materialize
-  Ordered.run (priority c) (initial c entry) (empty code.size) (expand c summary)
-
-theorem dispatch_eq (c : Config) (summary : Summary α) (first) (state) :
-    Ordered.run (priority c) first state (expand c summary) =
-    Analysis.Worklist.run [first] state (visit c summary) := Ordered.run_eq _
-
-/-- A successful source pass gives the exact initial inputs and a
-    derivation of every popped edge, in order. Both the memoized
-    inputs and the snapshots are those returned by the visitor. -/
-theorem walkStates_iff :
-    walkStates p d code quiet plan summary materialize = .ok out ↔
-    let slots := d.slots.toArray
-    let c := setup p d code slots quiet plan materialize
-    ∃ entry history, slots.mapM (entrySlot d) = .ok entry ∧
-      Analysis.Worklist.Run (visit c summary) [initial c entry] (empty code.size) history (.ok out) := by
-  unfold walkStates
-  cases h : d.slots.toArray.mapM (entrySlot d) <;>
-    simp [h,bind,Except.bind,dispatch_eq,Analysis.Worklist.accepts_iff]
+  let entry ← slots.mapM (entrySlot d · ⟨c.scope.names.resolve,rfl⟩)
+  -- Admission repeatedly compares join ranks. Full snapshots retain even
+  -- straight-line sites, so leave their graph order lazy until a comparison.
+  let rank := if materialize then priority c else
+    let ranks := c.code.mapIdx c.rank
+    fun e : Edge => ranks[e.1]?.getD (priority c e)
+  Ordered.run rank (initial c entry) (empty code.size) (expand c summary)
 
 end Check.Flow
 
@@ -407,14 +298,5 @@ def Check.flow (p : Program) (d : Proc) (code : Array Instr)
   let capture := Flow.capture d.args.length code (Flow.conditions d)
   let (_,snapshot) ← Flow.walkStates p d code withoutErr plan capture false
   return Flow.report d snapshot
-
-/-- Recover the exact worklist result whose summaries supply the output masks. -/
-theorem Check.flow_iff :
-    flow p d code quiet plan = .ok report ↔
-      ∃ rows, Flow.walkStates p d code quiet plan (Flow.capture d.args.length code (Flow.conditions d)) false =
-        .ok rows ∧ Flow.report d rows.2 = report := by
-  unfold flow
-  cases eq : Flow.walkStates p d code quiet plan (Flow.capture d.args.length code (Flow.conditions d)) false <;>
-    simp [eq,bind,Except.bind,pure,Except.pure]
 
 end Vive.Core

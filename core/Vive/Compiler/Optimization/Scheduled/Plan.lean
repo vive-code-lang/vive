@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
+import Vive.Core.Instantiation.ReachProof
 import Vive.Compiler.Optimization.Scheduled.Visibility
 import Vive.Compiler.Optimization.Scheduled.Replay.Rule
 import Vive.Compiler.Optimization.Banks.Allocation
@@ -74,12 +76,11 @@ def update (d : Proc) (m : Hidden) : Op → Hidden
 def positions (p : Checked) (a b : CheckedProc) : Positions :=
   Flow.row (differences a b (readings p a) (update b.decl))
 
-abbrev Here (b : CheckedProc) (pc : Nat) := ∃ full, Banks.Visits {} b pc full
+abbrev Here (b : CheckedProc) := ProcFlow.Visited b.code
 
-theorem Here.entry : Here b 0 := ⟨_,.entry⟩
-theorem Here.next {next : Nat} (prior : Here b pc) (site : b.code[pc]? = some ins) (edge : next ∈ ins.successors) : Here b next := by
-  obtain ⟨_,v⟩ := prior
-  exact ⟨_,v.next site edge (Banks.allDirect rfl)⟩
+theorem Here.entry : Here b 0 := ProcFlow.Visited.entry
+theorem Here.next {next : Nat} (prior : Here b pc) (site : b.code[pc]? = some ins) (edge : next ∈ ins.successors) :
+    Here b next := .edge prior site edge
 
 abbrev Action (p : Checked) (names : Names) (a b : CheckedProc) (pc : Nat) (next : Positions) (facts : Point) (i j : Instr) :=
   Rule names a b pc next facts i j ∨ (names.replay = true ∧ Replay.Change p names a b pc (next pc) i j)
@@ -114,18 +115,17 @@ structure Body (p : Checked) (names : Names) (a b : CheckedProc) : Prop where
 
 def checkBody (p : Checked) (names : Names) (a b : CheckedProc) : Option (PLift (Body p names a b)) :=
   if layout : Header a b then
-    match found : Banks.solve {} b with
-    | some table =>
+    match found : b.reachableMask with
+    | .ok live =>
       let facts := validated p names a
       let masks := positions p a b
-      if valid : ∀ i : Fin table.size, table[i.val].isSome → node p facts masks names a b i.val then
+      if valid : Certification.Every live (fun pc here => here → node p facts masks names a b pc) then
         some ⟨layout,by
-          rintro pc ⟨_,seen⟩
-          obtain ⟨_,hit,_⟩ := seen.facts found
-          obtain ⟨idx,val⟩ := Array.getElem?_eq_some_iff.mp (Option.join_eq_some.mp hit)
-          exact checked (valid ⟨pc,idx⟩ (by simp [val]))⟩
+          intro pc seen
+          have hit := ((CheckedProc.reachableMask_exact found).2 pc).mpr seen
+          exact checked (valid hit rfl)⟩
       else none
-    | none => none
+    | .error _ => none
   else none
 
 end Vive.Compiler.Optimization.Scheduled

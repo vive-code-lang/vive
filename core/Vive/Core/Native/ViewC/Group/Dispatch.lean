@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Group.Routing
+import Vive.Core.Native.WorkerIndex
 
 /-! Match each C length comparison with the declared live source
     slots. A guarded copy is checked with exactly the conditions
@@ -53,21 +54,20 @@ inductive Dispatches (all : List (Member p texts)) (f : Member p texts) : Prop w
   | guarded {t : C.Views.Tail} (found : f.forward = some t) (g : Member p texts) (mem : g ∈ all) (name : g.key.2 = t.target)
       (plain : g.forward = none) (ok : Interface f g) (test : Conditions f.proc.decl f.worker.params t.condition g.gates)
 
-def dispatches (all : List (Member p texts)) (f : Member p texts) : Result (PLift (Dispatches all f)) :=
+def dispatches {all : List (Member p texts)} (callees : WorkerIndex Member.version all) (f : Member p texts) : Result (PLift (Dispatches all f)) :=
   match h : f.forward with
   | none => .ok ⟨.plain h⟩
   | some tail => do
     let some ⟨gates,test⟩ := conditions f.proc.decl f.worker.params tail.condition | throw s!"{f.key.1}: unrecognized entry condition"
-    match seen : all.find? (·.version == ((f.key.1,tail.target),gates)) with
+    match callees.lookup ((f.key.1,tail.target),gates) with
     | none => throw s!"{f.key.1}: missing alternate {tail.target}"
-    | some g =>
-      have key : g.version = ((f.key.1,tail.target),gates) := by simpa using List.find?_some seen
+    | some ⟨g,known,key⟩ =>
       have source : g.key.1 = f.key.1 := congrArg (·.1.1) key
       have target : g.key.2 = tail.target := congrArg (·.1.2) key
       have names : g.gates = gates := congrArg Prod.snd key
       have proc : g.proc = f.proc := Option.some.inj (g.found.symm.trans (by rw [source,f.found]))
       if ok : g.forward.isNone ∧ g.worker.params = f.worker.params ∧ g.worker.vars = f.worker.vars then
-        return ⟨.guarded h g (List.mem_of_find?_eq_some seen) target (Option.isNone_iff_eq_none.mp ok.1)
+        return ⟨.guarded h g known target (Option.isNone_iff_eq_none.mp ok.1)
           ⟨proc,ok.2.1,ok.2.2⟩ (names.symm ▸ test)⟩
       throw s!"{f.key.1}: incompatible alternate {tail.target}"
 

@@ -14,7 +14,7 @@ variable {p : Checked} {r : Reads} {q : CheckedProc} {root : String}
 
 theorem Aligned.formal (same : Aligned (public decl) s t) (live : i < decl.args.length) : s[i]! = t[i]! := by
   have cell := same.get i
-  rw [public,if_pos live] at cell
+  simp only [public,if_pos live] at cell
   exact cell.equal
 
 theorem published (equal : Aligned (public decl) s t) :

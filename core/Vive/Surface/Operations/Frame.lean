@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Operations.Syntax
+import Vive.Surface.Operations.Tree
 import Lean.Data.Json
 
 namespace Vive.Surface.Operations
@@ -61,6 +61,8 @@ structure OutputLine where
   origin : Token
   deriving Repr, Inhabited
 
+def unitName (entry : String) := "surface_" ++ entry
+
 structure Unit where
   name : Token
   source : String
@@ -73,12 +75,6 @@ structure Unit where
   signatures : Resolve
   deriving Inhabited
 
-def Unit.emit (u : Unit) (importPath : String) : String × Array Json :=
-  let rows := u.lines.mapIdx fun i l =>
-    Json.mkObj ([("core_line",toJson (i+3)),("line",toJson l.origin.line),("column",toJson l.origin.column)] ++
-      (if u.source.isEmpty then [] else [("source",toJson u.source)]))
-  ("import " ++ importPath ++ "\n\n" ++ String.intercalate "\n" (u.lines.map (·.text)).toList ++ "\n",rows)
-
 structure Units where
   profile : String
   members : Array Unit
@@ -88,9 +84,6 @@ def Units.member (u : Units) (name : String) : Except String Unit :=
   match u.members.find? (·.name.text == name) with
   | some body => pure body
   | none => failAt (u.members[0]?.map (·.source) |>.getD "") (Site.atPosition 1 1) "S_OPERATION" s!"no private operation unit {name}"
-
-def Units.emit (u : Units) (name importPath : String) : Except String (String × Array Json) := do
-  return (← u.member name).emit importPath
 
 def Units.contract (u : Units) (name : String) : Except String Json := do
   let body ← u.member name

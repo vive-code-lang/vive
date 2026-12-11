@@ -24,12 +24,12 @@ theorem Aligned.insert (p : Aligned text prepared) (h : CursorAt text stop) :
   · cases stop; cases pos; cases hit; exact h
   · exact p _ _ _ hit
 
-private theorem selected (h : directive ps r owner flag = some (.interface stop ds)) :
+private theorem selected (h : directive headers ps r owner flag = some (.interface stop ds)) :
     ps[r.number]? = some (stop.number,⟨stop.byte⟩,ds) := by
   unfold directive at h
   cases owner <;> simp only [Id.run,pure_bind] at h
-  all_goals repeat' first | contradiction | split at h
-  all_goals cases h <;> assumption
+  all_goals repeat' first | split at h | cases h
+  all_goals assumption
 
 /-- Each content row in the indented prefix contributes one pipe member,
     with its original number, to the current assembly declaration. -/
@@ -59,20 +59,17 @@ private theorem stop (h : CursorAt text c) (body) :
     · exact h
   · exact h
 termination_by text.utf8ByteSize-c.byte
-decreasing_by
-  have := Vive.Source.Rows.lineEnd_ge text c.byte
-  simp only [Cursor.row,Row.after]
-  omega
+decreasing_by exact c.progress ‹_›
 
 theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (at_ : CursorAt text r.after)
     (h : Event text ctx r s t skip) : CursorAt text (r.after.advance skip) := by
   unfold Event at h
-  cases route : directive ctx.interfaces r s.blocks.current ctx.surfaceNotes with
+  cases route : directive ctx.headers ctx.interfaces r s.blocks.current ctx.surfaceNotes with
   | none => rw [route] at h; rwa [h.2.1,no_advance]
   | some k =>
     rw [route] at h
     cases k with
-    | arithmetic | namespace_ | places | fileGroup =>
+    | arithmetic | namespace_ | places | fileGroup | quotedImport =>
       obtain ⟨_,_,_,rfl⟩ := h; rwa [no_advance]
     | note n =>
       rw [h.2]
@@ -85,7 +82,7 @@ theorem Event.resume (p : Aligned text ctx.interfaces) (pos : Authored text r) (
       have target := p _ stop ds (selected route)
       rw [h.2]
       exact at_.advance_to target
-    | logical =>
+    | logical _ =>
       change LogicalStep text ctx r s t skip at h
       unfold LogicalStep at h
       dsimp only at h

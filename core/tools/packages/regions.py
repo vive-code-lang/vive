@@ -2,19 +2,18 @@
 from graphlib import TopologicalSorter, CycleError
 import json
 
-from compiler import execute, write
-from manifest import closure, encode, exported_member
-import distribution
+from .compiler import write
+from .manifest import closure, encode, exported_member
 
 
 class Regions:
-    def __init__(self, packages, images, bodies, structure, store, work, compiler, compiler_id, stats):
-        self.store, self.work = store, work
+    def __init__(self, project, session):
+        self.store, self.work = session.store, session.work
         self.declarations, self.versions = {}, {}
         self.owner_tables = {}
         # Resolution orders dependencies before importers. Each producer sees
         # only its own declarations and dependencies, including method choices.
-        for pkg in packages:
+        for pkg in project.packages:
             if not pkg.data:
                 continue
             if overlap := pkg.data.keys() & self.declarations.keys():
@@ -24,30 +23,32 @@ class Regions:
                 self.archive(pkg)
             else:
                 scope = [*closure(pkg), pkg]
-                base = [compiler_id, {p.key: structure[p.key] for p in scope}]
-                self.generate(scope, images, bodies, base, compiler, stats)
+                base = [session.identity, {p.key: project.structure[p.key] for p in scope}]
+                self.generate(scope, project.images, project.body_versions, base, session.compiler, session.stats)
             for name in pkg.data:
-                self.versions[name] = store.expected("data", name)
+                self.versions[name] = self.store.expected("data", name)
 
     def publish(self, name, key, payload, declarations=None):
         size = self.declarations[name]["size"]
         if len(payload) != size:
             raise ValueError(f"data.{name}: expected {size} bytes, got {len(payload)}")
         changed = payload != self.store.get("data", name)
-        if changed or (declarations and key != self.store.json("data-inputs", name)):
+        inputs_changed = self.store.save_if_changed("data-inputs", name, encode(key))
+        if changed or (declarations and inputs_changed):
             source = definition(name, payload)
             if declarations:
                 source += declarations()
             if changed or source != self.store.get("data-c", name):
                 self.store.save("data", name, payload)
                 self.store.save("data-c", name, source)
-        self.store.save("data-inputs", name, encode(key))
 
     def archive(self, pkg):
+        from .distribution import payloads
+
         key = {"archive": [pkg.key, self.store.expected("header", pkg.key)]}
-        for name in pkg.data:
-            if self.store.json("data-inputs", name) != key:
-                self.publish(name, key, distribution.data_bytes(pkg.path, name))
+        changed = {name: "data/" + name for name in pkg.data if self.store.json("data-inputs", name) != key}
+        for name, payload in payloads(pkg.path, changed):
+            self.publish(name, key, payload)
 
     def signatures(self, name, units):
         """Publish the C prototypes and let the target compiler lay out opaque owners."""
@@ -159,17 +160,16 @@ class Regions:
                 lines.append(f"extern const size_t {name}[{count}][3];")
         return "\n".join([*lines, '#ifdef __cplusplus', '}', '#endif', '']).encode()
 
-    def objects(self, cc, flags, config, stats):
+    def objects(self, tools, stats):
         for i, (name, revision) in enumerate(self.versions.items()):
-            key = encode([name, config])
+            key = encode([name, tools.config])
             obj = self.work / f"data{i}.o"
             if self.store.json("data-version", key) == revision:
                 obj.write_bytes(self.store.get("data-object", key))
             else:
                 source = obj.with_suffix(".c")
                 source.write_text(self.store.get("data-c", name))
-                with source.open("rb") as stream:
-                    execute([cc, *flags, "-c", "-x", "c", "-", "-o", obj], stdin=stream)
+                tools.compile(obj)
                 self.store.save("data-object", key, obj.read_bytes())
                 self.store.save("data-version", key, encode(revision))
                 stats["objects"].append(name)

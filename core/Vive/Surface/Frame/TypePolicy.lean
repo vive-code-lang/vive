@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.Operands.Words
+import Vive.Surface.Lexer
 import Vive.Surface.Frame.TypeNames
 
 /-! Parse the type and arithmetic policy in a file-local defaults row.
@@ -13,7 +14,7 @@ def PlaceTypes.lookup (p : PlaceTypes) (name : String) := p.named[name]? <|> p.d
 namespace Logical
 
 def typeWord (stop : List String) : Parse String :=
-  TypeNames.expandNotation <$> parseWord stop
+  TypeNames.expandNotation <$> typeOperand (parseWord stop)
 
 def arithmeticPolicy : Parse Source.ArithmeticMode := do
   let token ← Surface.take

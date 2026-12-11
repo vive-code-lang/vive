@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.Build
+import Vive.Core.SSA.Allocation
 import Vive.Core.IR.Retract
 import Std.Data.TreeMap.Lemmas
 
@@ -17,19 +17,37 @@ private def inputHome (v : Value) (i : Nat) : Bool :=
   | _ => true
 
 private def uniqueHome (row : Row) (v : Value) (i : Nat) :=
-  v != .vacant && inputHome v i && row.toList.all fun pair => pair.2 != v || i == pair.1
+  v != .vacant && inputHome v i && row.all fun j stored => stored != v || i == j
 
-private theorem unique (h : uniqueHome row ((valueIn fixed row j).getD .vacant) i) : i = j := by
-  unfold valueIn at h
+/-- A successful tree scan covers the entry at every occupied home. -/
+private theorem all_at {row : Row} {test : Nat → Value → Bool}
+    (ok : row.all test) (hit : row[j]? = some v) : test j v := by
+  change Std.DTreeMap.Const.get? row.inner j = some v at hit
+  rw [Std.DTreeMap.Const.get?_eq_get?] at hit
+  have member := Std.DTreeMap.mem_toList_iff_get?_eq_some.mpr hit
+  unfold Std.TreeMap.all Std.DTreeMap.all at ok
+  rw [Std.DTreeMap.forIn_eq_forIn_toList] at ok
+  generalize row.inner.toList = xs at member ok
+  induction xs with
+  | nil => contradiction
+  | cons pair xs ih =>
+    obtain ⟨i,x⟩ := pair
+    rw [List.forIn_cons] at ok
+    cases pass : test i x <;> simp [pass,Id.run] at ok
+    rcases List.mem_cons.mp member with here | there
+    · cases here; exact pass
+    · exact ih there ok
+
+private theorem unique (h : uniqueHome row (keyAt fixed row j) i) : i = j := by
+  unfold keyAt valueIn at h
   split at h
   · simp only [Option.getD_some,uniqueHome,Bool.and_eq_true,inputHome,beq_iff_eq] at h
     exact h.1.2
   cases at_ : row[j]? with
   | none => simp [uniqueHome,at_] at h
   | some v =>
-    simp only [uniqueHome,at_,Option.getD_some,Bool.and_eq_true,List.all_eq_true] at h
-    have same := h.2 _ (Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr at_)
-    simpa using same
+    simp only [uniqueHome,at_,Option.getD_some,Bool.and_eq_true] at h
+    simpa using all_at h.2 at_
 
 private def slot (site : Site) (allow : Nat → Bool) (role : IR.Role) (b : Binding) : Option Nat :=
   let dst := site.lowerBinding role b
@@ -77,7 +95,7 @@ private theorem moved (h : dst i = i ∨ permit (dst i)) : dst i = move permit d
 private def project (site : Site) (s : IR.Role → Nat → Binding) (fixed : Array Bool) (row : Row) (live : Naming)
     (a b : Nat → Bool) : ReadMap :=
   ⟨move a (fun i => site.lowerBinding .read (s .read i)),
-    move b (fun i => if live i ((valueIn fixed row i).getD .vacant) then site.homeOf ((valueIn fixed row i).getD .vacant) else i)⟩
+    move b (fun i => if live i (keyAt fixed row i) then site.homeOf (keyAt fixed row i) else i)⟩
 
 private theorem mapped_slot {s : IR.Role → Nat → Binding} (home : ∀ role i, (s role i).home = i)
     (ok : slot site a role (s role i) = some j) : j = (project site s fixed row live a b).operand role i := by
@@ -96,12 +114,12 @@ private theorem mapped_word {s : IR.Role → Nat → Binding} (ok : word site ro
   cases x with
   | lit v => rfl
   | reg i =>
-    cases h : live i ((valueIn fixed row i).getD .vacant)
+    cases h : live i (keyAt fixed row i)
     · simp [bindWord,Site.lowerWord,project,ReadMap.argument,move,h]
     simp only [bindWord,h,if_true,word] at ok
     split at ok <;> try contradiction
     rename_i valid
-    let dst := fun j => site.homeOf ((valueIn fixed row j).getD .vacant)
+    let dst := fun j => site.homeOf (keyAt fixed row j)
     have ready : dst i = i ∨ b (dst i) := (Bool.or_eq_true_iff.mp valid).imp_left unique
     simpa [bindWord,Site.lowerWord,project,ReadMap.argument,move,h,dst] using congrArg (fun k => (.reg k : Arg)) (moved ready)
 
@@ -130,8 +148,8 @@ theorem Lands.identity (h : Lands (fun _ => false) f) : f = id :=
 theorem Encodes.step (enc : Encodes g code) (keep : original g pc)
     (hit : code[pc]? = some (.step op y n)) : g.frame[pc]? = some (.step op y n) := by
   obtain ⟨r,slots,words,found⟩ := enc.projection keep hit
-  have a : r.operand = fun _ i => i := by funext role i; cases role <;> simp [ReadMap.operand,slots.identity]
+  have a : r.operand = fun _ => id := by funext role i; cases role <;> simp [ReadMap.operand,slots.identity]
   have b : r.argument = id := by funext v; cases v <;> simp [ReadMap.argument,words.identity]
-  rwa [ReadMap.operation,a,b,Operation.map_id] at found
+  rwa [ReadMap.operation,a,b,Operation.mapOperands_identity] at found
 
 end Vive.Core.SSA

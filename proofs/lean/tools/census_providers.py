@@ -5,16 +5,16 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import tarfile
+
+from .census_archive import observations, path_labels
 
 
 def candidates(base, selected):
     providers = []
     rejected = []
     admitted = set()
-    with tarfile.open(base) as tar:
-        revision = json.load(tar.extractfile('meta.json'))['compilerRevision']
-        for row in map(json.loads, tar.extractfile('results.jsonl')):
+    with observations(base, 'meta.json') as (meta, rows):
+        for row in rows:
             job = row['input']
             path = job['path']
             if job['kind'] == 'file':
@@ -23,14 +23,15 @@ def candidates(base, selected):
                     rejected.append(path)
             if 'local' in row and job['kind'] != 'forwarding':
                 admitted.add(path)
-    return revision, providers, [c for c in rejected if c not in admitted]
+    return meta['compilerRevision'], providers, [c for c in rejected if c not in admitted]
 
 
-def discover(base, source, prepared, exe, selected, compiler):
+def discover(base, source, prepared, exe, selected, compiler, env):
     """Query every candidate pair, then return the admitted pairs for proof checking."""
     previous, providers, pending = candidates(base, selected)
     data = prepared / 'discovery'
     data.mkdir()
+    labels = path_labels(source.parent)
 
     def write(key, value):
         file = data / f'{key}.json'
@@ -38,8 +39,8 @@ def discover(base, source, prepared, exe, selected, compiler):
         return file
 
     def call(clients, options):
-        rows = subprocess.check_output([exe, clients, *options], cwd=source, text=True)
-        return rows.replace(str(source.parent), '$CENSUS').removesuffix('\n').split('\n') if rows else []
+        rows = subprocess.check_output([exe, clients, *options], cwd=source, env=env, text=True)
+        return labels(rows).removesuffix('\n').split('\n') if rows else []
 
     checked = call(write('pending', pending), ['preflight'])
     capture = dict(zip(pending, map(json.loads, checked), strict=True))
@@ -78,9 +79,9 @@ def discover(base, source, prepared, exe, selected, compiler):
 
 def imports(previous, source):
     """Query each loaded client module directly with its original provider."""
-    with tarfile.open(previous) as t:
-        queried = {(j['path'], j.get('provider')) for j in json.load(t.extractfile('cohort.json'))}
-        for row in map(json.loads, t.extractfile('results.jsonl')):
+    with observations(previous, 'cohort.json') as (cohort, rows):
+        queried = {(j['path'], j.get('provider')) for j in cohort}
+        for row in rows:
             job = row['input']
             provider = job.get('provider')
             for label, physical in row.get('supplied', {}).get('client', {}).items():

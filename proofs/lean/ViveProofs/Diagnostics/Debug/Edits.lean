@@ -72,22 +72,37 @@ theorem lowered (q : CheckedProc) (inputs : InputPlan) (eff : EffectPlan) :
   dsimp only
   repeat' first | exact .refl _ | exact .step | split
 
+private theorem refused (ran : refuseDead? code flow = some out) : SourcePC code out := by
+  unfold refuseDead? at ran
+  dsimp only [Id.run,bind,pure,Id.instMonad] at ran
+  split at ran <;> try contradiction
+  simp only [Std.Range.forIn'_eq_forIn'_range'] at ran
+  generalize scan : forIn' (m := Id) (_ : List Nat) _ _ = state at ran
+  have kept := SourcePC.gathered MProd.snd scan (by
+    rintro i h ⟨flag,body⟩
+    dsimp only
+    repeat' first | exact .refl _ | exact .refused | split)
+  split at ran <;> try contradiction
+  cases Option.some.inj ran
+  exact kept
+
+theorem prunedCode (ran : pruneCode code = .ok out) : SourcePC code out := by
+  obtain ⟨flow,_,ran⟩ := Result.bind_ok ran
+  cases Except.ok.inj ran
+  cases h : refuseDead? code flow
+  · exact .refl _
+  · exact refused h
+
 theorem pruned (ran : prune q = .ok out) : SourcePC q.code out.code := by
   unfold prune at ran
   split at ran
   · cases ran; exact .refl _
-  simp only [pure_bind,Std.Range.forIn'_eq_forIn'_range'] at ran
-  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-  obtain ⟨⟨changed,code⟩,scan,ran⟩ := Result.bind_ok ran
-  have kept := SourceRows.loop' (fun s : State => SourcePC q.code s.snd) scan (.refl _) (by
-    rintro i h ⟨b,rows⟩ old
-    dsimp only
-    repeat' first
-      | rw [Result.ensures_pure]; exact old.trans .refused
-      | rw [Result.ensures_pure]; exact old
-      | split)
+  simp only [pure_bind] at ran
+  obtain ⟨flow,_,ran⟩ := Result.bind_ok ran
   cases Except.ok.inj ran
-  exact installed q _ _ kept
+  cases h : refuseDead? q.code flow
+  · exact .refl _
+  · exact (refused h).trans (.allocated ..)
 
 theorem accesses (ran : simplifyAccesses q inputs eff = .ok out) : SourcePC q.code out.code := by
   unfold simplifyAccesses at ran
@@ -101,7 +116,11 @@ theorem accesses (ran : simplifyAccesses q inputs eff = .ok out) : SourcePC q.co
         | rw [Result.ensures_pure]; exact prior
         | rw [Result.ensures_pure]; exact prior.trans .step
         | split)
-    exact (installed q _ _ kept).trans (pruned done)
+    split at done
+    · obtain ⟨_,pruning,done⟩ := Result.bind_ok done
+      cases Except.ok.inj done
+      exact (kept.trans (prunedCode pruning)).trans (.allocated ..)
+    · exact pruned done
   · exact pruned ran
 
 private theorem cellInstall (code : Array Instr) (plans : List FixedScalars.Plan) :

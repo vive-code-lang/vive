@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Callback.Syntax
+import Vive.C.Scalar.Header.Tokens
+import Vive.C.Scalar.Function
 
 /-! Read the actual worker and host signatures. A host declaration has one function pointer followed by its private context. Both sides stage their final result through a word pointer. -/
 namespace Vive.C.Callback
@@ -7,7 +9,7 @@ namespace Vive.C.Callback
 open Scalar (Tokens)
 namespace Parser
 
-abbrev Read := StateT Tokens Option
+abbrev Read := Scalar.TokenReader
 
 def expect (frag : String) : Read Unit := fun ts => do
   return ((),← Scalar.Header.consume frag ts)
@@ -27,23 +29,22 @@ def name : Read String := do
   return id
 
 /-- The closing parenthesis is consumed. -/
-def list (read : Read α) : Read (List α) := fun ts =>
-  Scalar.Parser.parametersWith read ts.length ts
+def list (read : Read α) : Read (List α) := Scalar.TokenReader.parameters read
 
 def complete (p : Read α) (ts : Tokens) : Option α := do
   let (v,[]) ← p.run ts | none
   return v
 
-def typeName : Read FormalType := do
+private def formalType (form : Scalar.Parser.PointerForm) : Read FormalType := do
   let immutable ← accept "const"
   let base ← word
-  let pointer ← accept "*"
+  let pointer ← modifyGet (Scalar.Parser.pointer form)
   return {base,immutable,pointer}
 
+def typeName := formalType .ordinary
+
 def formal (restricted : Bool) : Read Formal := do
-  let ty ← typeName
-  if restricted && ty.pointer then
-    unless ← accept "VV_RESTRICT" do discard <| accept "restrict"
+  let ty ← formalType (if restricted then .restricted else .ordinary)
   return ⟨ty,← name⟩
 
 def ends (xs : List α) : Option (α × List α × α) := do
@@ -76,20 +77,17 @@ private def rawList : Read (List FormalType) := do
   guard (self == contextType && result == stageType)
   return args
 
-def prototype (symbol : String) : Read Prototype := do
-  expect ("extern bool " ++ symbol ++ "(bool (*)(")
+private def callbackFormals : Read Prototype := do
+  expect "bool (*)("
   let callback ← rawList
   expect ","
   let inputs ← rawList
-  expect ";"
   return {callback,inputs}
 
 end Parser
 
-def declaration (texts : List String) (symbol : String) : Option Prototype :=
-  texts.findSome? fun text => (text.splitOn "\n").findSome? fun line => do
-    guard (line.startsWith "extern bool ")
-    Parser.complete (Parser.prototype symbol) (← Scalar.Lexer.tokenize line)
+def declaration (texts : List String) (symbol : String) : Option Prototype := do
+  Scalar.Parser.findPrototype texts (← Scalar.Lexer.tokenize symbol) Parser.callbackFormals
 
 def worker (defs : List String) (name : String) : Option Signature :=
   defs.findSome? fun s => (Parser.worker s).filter (·.name == name)

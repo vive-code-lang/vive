@@ -7,8 +7,6 @@ import ViveProofs.Packages.Plans
 namespace ViveProofs.Packages.Authority
 open Vive.Core Vive.Compiler.Package
 
-variable {separate : Std.HashSet String}
-
 def Necessary (p : Checked) (grant : String) := ∃ q ∈ p.procs, Grants.Direct p q grant
 
 private theorem provider_grants (q : CheckedProc) (grants : List String)
@@ -83,11 +81,11 @@ theorem workers (ran : Workers.prepare p roots trusted archive = .ok w) :
   obtain ⟨g,_,basis⟩ := NativeWorkers.basis ran
   have needs n : Necessary w.graph n ↔ Necessary g n := by rw [basis.renamed,renamed]
   simp only [needs,←authorized_iff basis.authorized]
-  obtain ⟨f,n⟩ := (Exports.authorized_iff _ _).mp basis.authorized
+  have n := (Exports.authorized_iff _ _).mp basis.authorized
   have same (ok : Exports.Authorized g trust) : Workers.prepare p roots trust archive = .ok w := by
-    obtain ⟨fx,nx⟩ := (Exports.authorized_iff _ _).mp ok
+    have nx := (Exports.authorized_iff _ _).mp ok
     calc
-      _ = Workers.prepare p roots trusted archive := by simp only [Workers.prepare,basis.selected,f,fx,n,nx,bind,Except.bind]
+      _ = Workers.prepare p roots trusted archive := by simp only [Workers.prepare,basis.selected,n,nx,bind,Except.bind]
       _ = .ok w := ran
   constructor
   · intro ok
@@ -110,9 +108,9 @@ private theorem continues {u : Result α} {f : α → Result β}
     rw [(ok _).mpr ⟨rfl,allow⟩]
     exact ran
 
-theorem placement (ready : Workers.prepare p (rootsFor selection es) trusted archive = .ok w)
-    (ran : Placement.prepare p es trusted sums objs archive closed selection separate shareRows = .ok l) :
-    Placement.prepare p es trust sums objs archive closed selection separate shareRows = .ok k ↔
+theorem placement {config : LinkConfig} (ready : Workers.prepare p (rootsFor config.selection es) trusted config.archive = .ok w)
+    (ran : Placement.prepare p es trusted config = .ok l) :
+    Placement.prepare p es trust config = .ok k ↔
       k = l ∧ ∀ n, Necessary w.graph n → n ∈ trust := by
   unfold Placement.prepare at ran ⊢
   rw [ready] at ran
@@ -120,9 +118,9 @@ theorem placement (ready : Workers.prepare p (rootsFor selection es) trusted arc
 
 /-- The least authority of a successful link is attached to exactly its
     materialized graph. Trust can be reduced, reordered or duplicated. -/
-theorem planned (ran : plan p es trusted sums opt objs archive debug closed selection separate = .ok out) :
-    ∃ w, Workers.prepare p (rootsFor selection es) trusted archive = .ok w ∧ ∀ trust other,
-      plan p es trust sums opt objs archive debug closed selection separate = .ok other ↔
+theorem planned {config : LinkConfig} (ran : plan p es trusted config = .ok out) :
+    ∃ w, Workers.prepare p (rootsFor config.selection es) trusted config.archive = .ok w ∧ ∀ trust other,
+      plan p es trust config = .ok other ↔
         other = out ∧ ∀ n, Necessary w.graph n → n ∈ trust := by
   obtain ⟨l,left,more⟩ := Result.bind_ok ran
   obtain ⟨w,ready,_⟩ := Result.bind_ok left

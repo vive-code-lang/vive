@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Fault.Tree
 import Vive.Core.Reference.Interleaving.Execute
+import Vive.Core.Reference.Scheduler
 
 /-!
 VC-018. A terminal scheduler fault has a witness at an earlier visit.
@@ -86,9 +87,8 @@ theorem hosted {driver : Hosted.Driver σ} (found : p.findProc? name = some q)
     and runs consecutively. Its raising visit precedes the final return. -/
 def Origin (p : Checked) (q : CheckedProc) (args : Slots) (grants : Vive.Runtime.Service.Grants)
     (cfg : Vive.Runtime.Service.RunOptions) (policy : RunPolicy) (limit : Nat) (m : Memory) (msg : String) :=
-  let (banks,w) := Scheduler.privateBanks {protocols := grants.shared,memory := m}
-    (Vive.System.initial args.size).toArray q.decl.locals.length
-  ∃ count ≤ limit, Occurred p (Schedule.run p cfg policy) World.memory (begin q args (grants.initial 17) banks)
+  let (t,w) := Scheduler.boot q args grants m 17
+  ∃ count ≤ limit, Occurred p (Schedule.run p cfg policy) World.memory t
     w (List.range count) msg
 
 theorem execute (found : p.findProc? name = some q)

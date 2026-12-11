@@ -1,17 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Affine.Form
-import Vive.Core.LowWordPlan
+import Vive.C.Scalar.WordExpressions
+import Vive.Core.LowWord.Rules
 
 /-! An ordinary label can compute only the low word if it stores
     to a 32-bit destination or applies a 32-bit mask. A point
     action in the affine body may use full-width arithmetic. -/
 namespace Vive.C.Views.Affine
 open Scalar (Place Expr)
-open Core.Native.ScalarC.Workers (wordBinary small)
+open Scalar.WordExpressions (wordBinary small)
 open Counted (operand constant)
 
 structure Width where
-  op : Core.Bin
+  op : Core.IR.Bin
   place : Place
   i : Nat
   dst : Nat

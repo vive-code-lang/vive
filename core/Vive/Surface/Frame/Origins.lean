@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Syntax
+import Vive.Surface.Frame.LocatedMessage
 import Vive.Surface.Frame.Family.Private
 
 namespace Vive.Surface.Frame
@@ -16,11 +17,16 @@ def Replacement.original (edit : Replacement) (offset : Nat) : Nat :=
   else if offset < edit.start + edit.inserted then edit.start
   else offset - edit.inserted + edit.removed
 
-/-- A forwarded expression can contain a private place and a literal
-    member with the same spelling. Keep the member name at its offset. -/
+/-- A member uses the authored spelling. Before a colon, the parser
+    chooses between a private declaration and a callee's label. -/
+inductive LocalUse where
+  | place
+  | member (name : String)
+  | label (name : String)
+
 structure LocalMark where
   width : Nat
-  member? : Option String := none
+  use : LocalUse := .place
 
 abbrev LocalMarks := List (Nat × LocalMark)
 
@@ -31,6 +37,7 @@ structure LocalKey where
   declared : Bool := false
 
 abbrev LocalKeys := Std.HashMap String LocalKey
+abbrev Substitution.Bindings := Std.HashMap String String
 
 /-- An interpolation first tries the braced key, then the bare name. -/
 def LocalKeys.find? (keys : LocalKeys) (key : String) : Option LocalKey :=
@@ -50,12 +57,26 @@ structure RowOrigin where
   file : Option String := none
   changes : List Replacement := []
   fragment : Option LocalRow := none
-  caller : Std.HashMap String String := {}
+  caller : Substitution.Bindings := {}
   privateRoots : PrivateRoots := .pure {}
   deriving Inhabited
 
 def RowOrigin.column (origin : RowOrigin) (col : Nat) :=
   origin.changes.foldl (fun offset edit => edit.original offset) (col - 1) + 1
+
+/-- A single colon marks a name. A code qualifier or initializer
+    marker belongs to the surrounding expression. -/
+def Substitution.labelAt (s : String) (i : String.Pos) : Bool :=
+  if _h : i.byteIdx < s.utf8ByteSize then
+    let c := s.get i
+    if c == ':' then
+      let next := s.get (s.next i)
+      !(next == ':') && !(next == '=')
+    else if c.isWhitespace then labelAt s (s.next i)
+    else false
+  else false
+termination_by s.utf8ByteSize-i.byteIdx
+decreasing_by exact Nat.sub_lt_sub_left _h (s.lt_next i)
 
 /-- A member follows a single dot or paired colons. A double dot
     introduces a range or forwarded inputs. -/
@@ -72,9 +93,12 @@ decreasing_by exact s.prev_lt_of_pos i _h
 /-- Only the declaring fragment can tag a bare private selector.
     A passed field expression keeps a tag it already acquired. -/
 def LocalRow.annotate (scope : LocalRow) (suffix key : String) (declared : Bool) (mark : LocalMark) : LocalMark :=
-  if declared && key.front != '{' && suffix.get ⟨key.utf8ByteSize⟩ != '{' &&
-      selected scope.source ⟨scope.source.utf8ByteSize - suffix.utf8ByteSize⟩
-    then {mark with member? := some key} else mark
+  if !declared || key.front == '{' || suffix.get ⟨key.utf8ByteSize⟩ == '{' then mark
+  else if selected scope.source ⟨scope.source.utf8ByteSize - suffix.utf8ByteSize⟩ then
+    {mark with use := .member key}
+  else if Substitution.labelAt suffix ⟨key.utf8ByteSize⟩ then
+    {mark with use := .label key}
+  else mark
 
 /-- The replacement identifies the exact width of the registered private
     root. A lexical word may continue into an adjacent literal suffix. -/
@@ -131,54 +155,6 @@ def Expansion.locate (e : Expansion) (line : Vive.Source.Line) : Vive.Source.Lin
     {line with file := site.file <|> line.file, number := site.number, column := site.column line.column}
 
 namespace LocatedMessage
-
-/-- Forms emitted by the Surface parser, the Core checker and the
-    Core declaration reader respectively. -/
-inductive Address where
-  | token (column : Nat)
-  | row
-  | declaration
-
-def render (file : Option String) (line : Nat) (at_ : Address) (text : String) :=
-  let path := file.getD "<source>"
-  match at_ with
-  | .token col => s!"{path}:{line}:{col}: {text}"
-  | .row => s!"{path}:{line}: {text}"
-  | .declaration => ((file.map (· ++ ": ")).getD "") ++ s!"line {line}: {text}"
-
-/-- Consume a decimal field up to its separator. In particular, a
-    colon in the path or in the reason stays in its original field. -/
-def digits : Nat → List Char → Option (Nat × List Char)
-  | n, ':' :: rest => some (n,rest)
-  | n, ch :: rest =>
-    if ch.isDigit then digits (10*n + (ch.toNat - '0'.toNat)) rest else none
-  | _, [] => none
-
-def number (input : List Char) : Option (Nat × List Char) := do
-  guard (input.head?.any Char.isDigit)
-  digits 0 input
-
-def coordinates (input : List Char) : Option (Nat × Address × String) := do
-  let (n,rest) ← number input
-  if let ' ' :: text := rest then return (n,.row,text.asString)
-  let (col,' ' :: text) ← number rest | none
-  return (n,.token col,text.asString)
-
-def declaration (input : List Char) : Option (Nat × Address × String) := do
-  let 'l' :: 'i' :: 'n' :: 'e' :: ' ' :: rest := input | none
-  let (n,' ' :: text) ← number rest | none
-  return (n,.declaration,text.asString)
-
-def read (file : Option String) (message : String) : Option (Nat × Address × String) :=
-  let path := (file.getD "<source>").toList
-  let input := message.toList
-  if input.take path.length == path then
-    match input.drop path.length with
-    | ':' :: ' ' :: rest => declaration rest
-    | ':' :: rest => coordinates rest
-    | _ => none
-  else if file.isNone then declaration input
-  else none
 
 def Address.locate (site : RowOrigin) : Address → Address
   | .token col => .token (site.column col)

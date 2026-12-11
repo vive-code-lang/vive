@@ -1,81 +1,20 @@
-import Vive.Core.Native.ProviderSymbols
+import Vive.Core.Foreign.Origins
+import Vive.Core.Native.Callable
 import Vive.Core.Native.Provenance
 import Vive.C.TranslationUnit
 import Vive.Core.KeyLower
-import Vive.Core.CLayout
-import Vive.Core.Native.BorrowedABI
-import Vive.Core.Optimize.Inputs
-import Vive.Core.Native.Lowering
-import Vive.Std.Native
+import Vive.Core.Native.HostOwning.Worker
 
 /-! Prepare checked roots, validate export symbols and assemble C units. -/
 namespace Vive.Core
-namespace Native
 
-/-- Shared checked worker emission for the separately admitted owning profile.
-    The wrapper supplies its distinct entry-status protocol. -/
-def Lowering.owningUnit (l : Lowering) (symbol wrapper : String) : Result String := do
-  let p := l.graph
-  Capabilities.checkCallable p
-  unless l.faulty.isEmpty do throw "owning worker rejects reachable Fault"
-  if p.procs.any Parallel.hasGate then throw "owning export requires host cancellation custody for parallel workers"
-  if !l.layout.allocators.isEmpty || p.procs.any (·.decl.nativeLeaf.isSome) then throw "owning worker rejects foreign leaves"
-  if l.entryFP then throw "owning worker rejects reachable floating arithmetic requiring environment admission"
-  discard <| checkForeignSymbols l symbol
-  let header := (if l.frames.runtime then ["#include \"vive_frame.h\""] else []) ++ ["#include \"own_layout.h\""]
-  return String.intercalate "\n\n" (header ++ l.wordHelpers ++ (← l.definitions) ++ [wrapper])
-
-end Native
-
-/-- A length-delimited symbol makes private names distinct even for roots with a common prefix. -/
-def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{symbol}_"
-
-/-- Worker plans and the admitted host ABI of a callable C export. -/
-structure Native.Callable where
-  lowering : Native.Lowering
-  wrapper : Native.HostABI.Wrapper
-  providers : List (String × Native.Provider)
-  includes : List String
-  runtime : Bool
-  fuseResultAdapter : Bool
-
-/-- Prepare workers for the specialized program after checking its foreign grants. -/
-def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValue : Bool)
-    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Request := none)
-    (cBinding : Option HostView.C.Binding := none) : Result Native.Callable := do
-  let decl ← Native.lookupProc p proc
-  let namePrefix := if embedded then embeddedPrefix symbol else "vv_"
-  let viewABI ← match binding, cBinding with
-    | some _, some _ => throw "C host projections and Rust host bindings require separate exports"
-    | some _, none => pure HostView.ABI.callbacks
-    | none, c => pure (.direct c)
-  let copied := binding.isNone && decl.decl.args.head?.any (fun s => s.live && s.ty == .owner)
-  let l ← Native.Lowering.prepare p proc namePrefix copied (boundary := .host) (policy := policy) (options := options) (viewABI := viewABI)
-  if copied then
-    let libs := Vive.Std.Native.link ⟨0, {}, false, false⟩ l.protocolOps
-    unless libs.linked.isEmpty do throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
-  Capabilities.checkCallable l.graph
-  let providers ← Native.checkForeignSymbols l symbol
-  let concurrent := Native.Mask.required p
-  let wrapper ← match binding with
-    | some b => Native.BorrowedABI.render l.toModule decl symbol b concurrent
-    | none => Native.HostABI.exportWrapper l.toModule decl symbol concurrent embedded byValue workspace
-  let header := if embedded then [] else [Native.exportHeader l.fpEnvironment]
-  let runtime := copied || l.frames.runtime
-  let header := (if runtime then ["#include \"vive_frame.h\""] else []) ++ header
-  let header := if concurrent then header ++ ["#include <pthread.h>"] else header
-  let results := decl.decl.args.countP fun s => !s.live && s.ty.isScalar &&
-    (decl.decl.liveOnExit true s || decl.decl.liveOnExit false s)
-  let fuse := results > 1 && !l.frames.banked proc
-  return ⟨l,wrapper,providers,header,runtime,fuse⟩
-
-private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
-    (placement : C.Placement) (tables : PreparedTables := .empty)
+/-- Render an already selected concrete closure. Each export checks its
+    grants and presents the emitted unit with the lowering that produced it. -/
+def renderSpecialized (p : Checked) (proc symbol : String) (trustedModules : List String)
+    (placement : C.Placement) (finish : Native.Lowering → C.Export → α) (tables : PreparedTables := .empty)
     (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false)
     (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Request := none)
-    (cBinding : Option HostView.C.Binding := none)
-    (describe : Native.Lowering → List C.Worker := fun _ => []) : Result C.Export := do
-  checkForeignOrigins p trustedModules
+    (cBinding : Option HostView.C.Binding := none) : Result α := do
   checkNativeOrigins p trustedModules
   let (embedded, inlineRequested) := match placement with
     | .external => (false, false)
@@ -87,19 +26,21 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
     if entry.fuseResultAdapter || inlineRequested then some ⟨proc, .always⟩
     else if !embedded && binding.isNone then some ⟨proc, .host⟩ else none
   let workers ← entry.lowering.render inlineRoot tables prepared [entry.wrapper.code] entry.wrapper.snapshots
-  let foreigns := if embedded then [] else entry.providers.map fun (name, shape) => Native.foreignPrototype name shape
+  let foreigns := if embedded then [] else Native.foreignPrototypes entry.providers
   let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns}
   let providerObjects ← Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers
-  return { providerObjects, toInterface := entry.wrapper.toInterface, symbol, unit, workers := describe entry.lowering,
-           requiresUnsafe := !entry.lowering.layout.allocators.isEmpty || p.procs.any (·.decl.nativeLeaf.isSome),
-           providers := entry.providers, runtime := entry.runtime, fpEnvironment := entry.lowering.entryFP,
-           usesIeeeRuntime := entry.lowering.usesIeeeRuntime }
+  return finish entry.lowering {
+    providerObjects, toInterface := entry.wrapper.toInterface, symbol, unit, workers := [],
+    requiresUnsafe := !entry.lowering.layout.allocators.isEmpty || p.procs.any (·.decl.nativeLeaf.isSome),
+    providers := entry.providers, runtime := entry.runtime, fpEnvironment := entry.lowering.entryFP,
+    usesIeeeRuntime := entry.lowering.usesIeeeRuntime }
 
 /-- Render one checked root with its own foreign grants. Embedded roots give their
     wrapper internal linkage and qualify all file-scope private identifiers. -/
 def renderExport (p : Checked) (proc symbol : String) (trustedModules : List String)
     (placement : C.Placement) (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) : Result C.Export := do
-  renderSpecialized (← lowerKeys p proc) proc symbol trustedModules placement (policy := policy) (options := options)
+  renderSpecialized (← lowerKeys p proc) proc symbol trustedModules placement (fun _ unit => unit)
+    (policy := policy) (options := options)
 
 /-- Check a source once and retain that origin for its subsequent exports. -/
 def prepareExports (p : Checked) (trusted : List String) (shareTables := false) (valueRoots : List String := [])
@@ -112,7 +53,8 @@ def prepareExports (p : Checked) (trusted : List String) (shareTables := false) 
   return fun proc symbol placement => do
     let (graph,named) ← program.select proc
     let describe := if withInterface then Native.workerProvenance originals named graph else fun _ => []
-    renderSpecialized graph proc symbol trusted placement tables prepared.find? (valueRoots.contains symbol) policy options (workspaceRoots.contains symbol) binding cBinding describe
+    renderSpecialized graph proc symbol trusted placement (fun l unit => {unit with workers := describe l})
+      tables prepared.find? (valueRoots.contains symbol) policy options (workspaceRoots.contains symbol) binding cBinding
 
 def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
   return (← renderExport p proc symbol trustedModules .external).code
@@ -125,16 +67,11 @@ theorem renderExport_foreign_origin {p specialized : Checked} {proc symbol : Str
     (emitted : renderExport p proc symbol trusted placement = .ok unit) {leaf : CheckedProc}
     (reachable : leaf ∈ specialized.procs) {name : String} (binding : leaf.decl.foreignSymbol = some name) :
     leaf.decl.origin ∈ trusted := by
-  cases grant : checkForeignOrigins specialized trusted with
-  | error message =>
-    unfold renderExport at emitted
-    rw [lowered] at emitted
-    change (checkForeignOrigins specialized trusted >>= _) = .ok unit at emitted
-    rw [grant] at emitted
-    cases emitted
-  | ok value =>
-    cases value
-    exact (checkForeignOrigins_iff specialized trusted).mp grant leaf reachable name binding
+  unfold renderExport at emitted
+  rw [lowered] at emitted
+  change (checkNativeOrigins specialized trusted >>= _) = .ok unit at emitted
+  obtain ⟨_, grant, _⟩ := Result.bind_ok emitted
+  exact (checkForeignOrigins_iff _ _).mp (checkNativeOrigins_foreign grant) leaf reachable name binding
 
 theorem emitExport_foreign_origin {p specialized : Checked} {proc symbol code : String}
     {trusted : List String} (lowered : lowerKeys p proc = .ok specialized)

@@ -66,7 +66,7 @@ theorem worker (g : Layout p q) (v : Arena) (r : UInt64) (k : Nat) (s : Tape) (r
         | some i => simp [handleAt,h_,handle] at zero_
       obtain ⟨_,make⟩ := Empty.worker (m:=m) (pol:=pol) g.empty_ v
       let val := some (image v 0 v.n (Empty.fresh_ m))
-      refine At.call g.nil_ (g.body.site 7) (·.set 2 val) make rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+      refine At.call g.nil_ (g.body.site 7) (·.set 2 val) make rfl (restore_set rfl) ?_
       refine At.advance (g.body.site 8) (ok:=true) (t:=a.set 2 val) rfl ?_
       refine At.finish (g.body.site 9) (args v r k s val) rfl ⟨some (Empty.fresh_ m),rfl,?_,?_⟩
       · simp [result,copyDir,copyCut,empty_,val]
@@ -81,15 +81,15 @@ theorem worker (g : Layout p q) (v : Arena) (r : UInt64) (k : Nat) (s : Tape) (r
       have post : Spec v r k s pol m out mem := by
         simp [Spec,copyDir,copyCut,demand,live_]
         exact ⟨ok.available ready,ok⟩
-      refine At.call g.side (g.body.site 2) (·.set 3 (out.map Tape.value)) copy rfl (by exact Nat.le_refl 2)
-        (restore_set (by simp) rfl) ?_
+      refine At.call g.side (g.body.site 2) (·.set 3 (out.map Tape.value)) copy rfl
+        (restore_set rfl) ?_
       cases out with
       | none =>
         refine At.advance (g.body.site 10) (ok:=true) (t:=a) rfl ?_
         exact At.finish (g.body.site 11) (args v r k s none) rfl ⟨none,rfl,rfl,post⟩
       | some t =>
         let val := some (image v r k t)
-        refine At.write (g.body.site 3) 7 (handleAt v r k).toUInt64 rfl (At.write (g.body.site 4) 8 r rfl ?_)
+        refine At.set (g.body.site 3) (handleAt v r k).toUInt64 rfl (At.set (g.body.site 4) r rfl ?_)
         refine At.advance (g.body.site 5) (ok:=true) (t:=b.set 2 val) (after:=mem) rfl (At.jump (g.body.site 6) ?_)
         refine At.advance (g.body.site 8) (ok:=true) (t:=a.set 2 val) (after:=mem) rfl ?_
         refine At.finish (g.body.site 9) (args v r k s val) rfl ⟨some t,rfl,?_,post⟩

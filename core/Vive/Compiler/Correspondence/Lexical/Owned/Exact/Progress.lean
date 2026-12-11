@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Rank
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Visit
 
@@ -16,7 +17,7 @@ open Core Reference Marked
 namespace Progress
 
 private def backward (q : CheckedProc) (pc : Nat) :=
-  q.code.zipIdx.any fun (instr,i) => i > pc && match instr with
+  Analysis.Indexed.anyArray q.code fun i instr => i > pc && match instr with
     | .jump dst => dst == pc
     | .step _ y n => y == pc || n == pc
     | _ => false

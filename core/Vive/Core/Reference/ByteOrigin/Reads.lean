@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ByteOrigin.Schedule
-import Vive.Core.EqualFieldBounds
+import Vive.Core.CopyBytes.Access
 
 namespace Vive.Core.Reference.ByteOrigin
 open Interleaving
@@ -23,7 +23,7 @@ theorem addressed (backed : valid m v) (fit : index+size ≤ v.length) : Address
 
 theorem Reads.sources (proof : Reads f m) (site : f.proc.code[f.pc]? = some (.step op y n))
     (slot : i ∈ uses op) (read : readByteView f.slots i = .ok v) : valid m v :=
-  proof site i slot v (Present.here (readView read))
+  proof site i slot v (Present.here (readByteView_iff.mp read))
 
 theorem Reads.load (proof : Reads f m) (site : f.proc.code[f.pc]? = some (.step (.byteLoad dst src j order) y n))
     (descriptor : readByteView f.slots src = .ok v) (index : readArg f.slots j = .ok addr)

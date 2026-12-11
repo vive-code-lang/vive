@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Machine.Object
+import Vive.Core.Native.ObjectC.Machine.Rules
 import Vive.Core.Difference.Reference
 import Vive.Core.Reference.Library.Bytes.Access.Model
-import Vive.Core.Native.BoundsProof
 
 namespace ViveProofs.Renderer.Objects
 open Vive Core Reference Native ObjectC.Machine

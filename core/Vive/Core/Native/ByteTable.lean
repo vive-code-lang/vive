@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.IR.Program
 import Vive.Core.SSA.ArrayLength
 import Vive.Core.SSA.Substitution
@@ -40,11 +41,18 @@ private def joined (p : CheckedProc) (slots : Array Slot) (count : SSA.Value →
       if let some k := count v then lengths := lengths.insert v k
   return lengths.simplify params
 
-private def lengths (p : CheckedProc) (calls : Thunk SSA.Substitution) : SSA.Value → Option SSA.Value :=
-  let slots := Thunk.mk fun _ => p.decl.slots.toArray
-  let count := count? p.graph slots calls
-  let joins := Thunk.mk fun _ => joined p slots.get count
-  fun v => if v matches .param .. then (joins.get[v]?).filter fixed else count v
+/-- Every row in a worker shares the same slot and join indexes. -/
+private structure Lengths where
+  direct : SSA.Value → Option SSA.Value
+  joins : Thunk SSA.Substitution
+
+private def lengths (p : CheckedProc) (calls : Thunk SSA.Substitution) : Lengths :=
+  let slots := p.decl.indexedSlots
+  let direct := count? p.graph slots calls
+  ⟨direct,deferredIndex fun _ => joined p slots.get direct⟩
+
+private def Lengths.at? (width : Lengths) (v : SSA.Value) :=
+  if v matches .param .. then (width.joins.get[v]?).filter fixed else width.direct v
 
 private abbrev Widths := Std.HashMap Nat UInt64
 
@@ -61,7 +69,7 @@ private def returned (p : CheckedProc) : Widths := Id.run do
     let mut row : Widths := {}
     for u in site.returns do
       unless fresh slots[u.home]! do continue
-      let some (.literal n) := width u.value | continue
+      let some (.literal n) := width.at? u.value | continue
       if common.all (fun known => known[u.home]? == some n) then row := row.insert u.home n
     if row.isEmpty then return {}
     common := some row
@@ -111,7 +119,7 @@ def plan (p : CheckedProc) (find? : String → Option CheckedProc) : Std.HashMap
     if op.implicitFrame then return {}
     match op with
     | .host (.table dst _ rows) =>
-      unless uniform (fun row => (p.graph.valueAt? pc row).bind width) rows do sizes := sizes.erase dst
+      unless uniform (fun row => (p.graph.valueAt? pc row).bind width.at?) rows do sizes := sizes.erase dst
     | .host (.get dst ..) | .len dst _ => sizes := sizes.erase dst
     | .endLoans .. | .drop .. | .clear .. => pure ()
     | _ => sizes := op.foldOperands sizes (fun c _ i => c.erase i) (fun c _ => c)

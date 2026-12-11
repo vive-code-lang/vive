@@ -75,7 +75,7 @@ theorem namedProgram_iff (done : Coverage.report p (some name) origin evidence =
 
 /-- A source-program verdict for an admitted file reconstructs its actual
     source translation, including the selected original and compiled graph. -/
-theorem ReportsProgram.file (proved : ReportsProgram p (.standalone (some files)) root)
+theorem ReportsProgram.file (proved : ReportsProgram p (.standalone (some (.of files))) root)
     (loaded : fromFiles files configure = .ok p) :
     ∃ t, Surface.certify files root configure = .ok t := by
   obtain ⟨s,_,_⟩ := proved
@@ -96,12 +96,16 @@ theorem ReportsProgram.package (proved : ReportsProgram p (.package units source
     cases Except.ok.inj (h.symm.trans linked)
     rw [ok]; rfl
 
-private theorem checked_file (loaded : fromFiles files configure = .ok p) :
+private theorem checked_program (loaded : Vive.Compiler.check modules configure = .ok p) :
     ∃ source, Vive.Core.check source = .ok p := by
-  obtain ⟨_,_,loaded⟩ := Result.bind_ok loaded
   obtain ⟨_,_,loaded⟩ := Result.bind_ok loaded
   obtain ⟨source,_,loaded⟩ := Result.bind_ok loaded
   exact ⟨source,loaded⟩
+
+private theorem checked_file (loaded : fromFiles files configure = .ok p) :
+    ∃ source, Vive.Core.check source = .ok p := by
+  obtain ⟨_,_,checked⟩ := Result.bind_ok loaded
+  exact checked_program checked
 
 private theorem inventory_local {i : Nat} (accepted : Vive.Core.check source = .ok p)
     (at_ : (Coverage.inventoryEntries p owned)[i]? = some q) :
@@ -133,7 +137,7 @@ theorem ReportsProgram.iff_select (checked : Vive.Core.check source = .ok p)
     from the captured files. It is proved exactly when their source
     translation reader succeeds for the procedure at ordinal i. -/
 theorem fileProgram_iff (loaded : fromFiles files configure = .ok p)
-    (done : Coverage.inventory p owned (.standalone (some files)) = .ok output)
+    (done : Coverage.inventory p owned (.standalone (some (.of files))) = .ok output)
     (at_ : (Coverage.inventoryEntries p owned)[i]? = some q) :
     Coverage.programVerdict? output i = some (.string "proved") ↔
       (Surface.certify files q.decl.name configure).isOk := by
@@ -175,22 +179,6 @@ theorem ReportsProgram.capture (s : Supplied.Snapshot o) (compiled : s.compile =
   let t : Supplied.Translation s root := ⟨input,compiled,catalog,keep,v⟩
   exact ⟨t,t.replay⟩
 
-private theorem checked_provider {supplier : Coverage.ProviderSource}
-    (given : supplier.bind graph = .ok input) : ∃ raw, Vive.Core.check raw = .ok input.program := by
-  simp only [Coverage.ProviderSource.bind,pure_bind] at given
-  split at given
-  · obtain ⟨_,_,given⟩ := Result.bind_ok given
-    split at given
-    all_goals
-      obtain ⟨_,_,given⟩ := Result.bind_ok given
-      obtain ⟨p,ok,given⟩ := Result.bind_ok given
-      obtain ⟨_,_,given⟩ := Result.bind_ok given
-      cases given
-      obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-      obtain ⟨x,_,ok⟩ := Result.bind_ok ok
-      exact ⟨x,ok⟩
-  · contradiction
-
 private theorem checked_capture (s : Supplied.Snapshot o) (run : s.compile = .ok input) :
     ∃ raw, Vive.Core.check raw = .ok input.program := by
   cases o with
@@ -201,7 +189,8 @@ private theorem checked_capture (s : Supplied.Snapshot o) (run : s.compile = .ok
     rw [Supplied.Snapshot.compile] at run
     obtain ⟨_,_,run⟩ := Result.bind_ok run
     obtain ⟨_,_,run⟩ := Result.bind_ok run
-    exact checked_provider run
+    obtain ⟨link⟩ := Coverage.ProviderSource.binding run
+    exact checked_program link.checked
 
 /-- Every actual supplied-client or source-only capture reports exactly
     the verdict of its translation reader on each inventory entry. -/

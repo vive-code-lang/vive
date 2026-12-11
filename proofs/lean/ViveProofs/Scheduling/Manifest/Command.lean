@@ -5,7 +5,7 @@ import ViveProofs.Scheduling.Lexical.Host.Guards.Command
 namespace ViveProofs.Scheduling.Manifest
 open Vive.Core Reference
 
-open Vive.Compiler.Opt (ProbeABI)
+open Vive.Compiler (HostCall)
 open ViveProofs.Expressions.Packages (Text)
 open Vive.Compiler.Package (WordContract referenceProgram invokeReference)
 open ViveProofs.HostEntry.Budget (Exact exhausted)
@@ -25,7 +25,7 @@ def command (t : Text) (units : List Vive.Compiler.Package.Unit) (name : String)
     and evaluate under its declared nominal domains. -/
 def evaluate (t : Text) (name : String) (args : List String) (fuel : Nat) : Option Lean.Json := do
   let m ← t.read.toOption
-  let abi ← (codec m name >>= fun s => s.bind name args).toOption
+  let abi ← (codec m name >>= fun s => s.bind args).toOption
   Lexical.Host.Guards.interpret m name abi fuel
 
 namespace Command
@@ -33,13 +33,13 @@ variable (c : Command t units name ranges)
 
 private theorem result :
     evaluate t name args n = some output ↔
-      ∃ abi, ProbeABI.prepare c.input {root := name,inputs := args} = .ok abi ∧
+      ∃ abi, HostCall.prepare c.input name args = .ok abi ∧
         Lexical.Host.Guards.interpret c.source name abi n = some output := by
   rw [c.prepared]
   simp only [evaluate,parse,c.read,bind,Except.bind,Except.toOption,Option.some_bind]
   cases codec c.source name with
   | error => simp
-  | ok fmt => cases h : fmt.bind name args <;> simp [h]
+  | ok fmt => cases h : fmt.bind args <;> simp [h]
 
 include c in
 theorem cost (source : evaluate t name args n = some output) :

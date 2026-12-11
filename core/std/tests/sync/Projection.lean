@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.RuntimeHeader
 import Vive.Compiler.Load
 import Vive.Core.Destination.Steps
 import Vive.Core.KeyLower
-import Vive.Compiler.Coverage.ProviderUnit
+import Vive.Compiler.Coverage.Products
 import Vive.C.Sync.Workers.Link
 import Vive.Compiler.Rendered.Callbacks.Binding
 import Vive.C.Sync.Source.Comparison
@@ -17,7 +18,7 @@ private def selected (program : Checked) (name : String) : IO Unit := do
   let p := (← IO.ofExcept (program.reachable name)).declineAssembly
   let some q := p.findProc? name | throw (IO.userError s!"missing {name}")
   let some role := Role.named name | throw (IO.userError name)
-  let (m,u,_) ← IO.ofExcept (providerUnit p name (products program p name))
+  let (m,u,_) ← IO.ofExcept (products program p name).providerUnit
   unless (connect p q u (m.symbol name) role).isSome do throw (IO.userError s!"invalid source or C worker at {name}")
 
 open Vive.C.Sync in
@@ -62,7 +63,7 @@ private def synchronization : IO Unit := do
   let worker ← IO.ofExcept (Vive.Compiler.Rendered.Callbacks.produce req lock "after_error")
   let some r := Lock.Typed.reference worker.program "after_error" | throw (IO.userError "missing shared edit caller")
   unless (Lock.Typed.select r.found Lock.delta).isSome do throw (IO.userError "expected the shared edit and recovery in the selected source graph")
-  let header ← IO.FS.readFile "runtime/vive_core.h"
+  let header ← Vive.C.RuntimeHeader.read "runtime"
   unless (Lock.install header text).isSome && decide (Lock.Image worker.output.unit req.symbol (worker.module_.symbol "after_error") Lock.delta) do
     throw (IO.userError "the shared lock caller or its carrier is outside the proved edit and recovery path")
   IO.println "The atomic word and cancellation wrappers agree with their emitted C workers and parsed provider effects."

@@ -1,7 +1,8 @@
-import Vive.Memory
+import Vive.Core.Reference.Primitive
+import Vive.Memory.Spans
 import Vive.Core.IndexedBuffer
 import Vive.Core.Compaction
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.Primitive.Eval
 import Vive.Core.Span
 
 namespace Vive.Core.ExclusiveSlices
@@ -161,6 +162,7 @@ theorem reverse_child_residents (before middle after : List α) :
     IndexedBuffer.reverseRange (before ++ middle ++ after).toArray before.length middle.length =
       some ((before ++ middle.reverse ++ after).toArray) := by
   have fits : before.length + middle.length ≤ (before ++ middle ++ after).toArray.size := by simp
-  simp [IndexedBuffer.reverseRange, fits, List.append_assoc, List.take_left, List.drop_left]
+  rw [IndexedBuffer.reverseRange_ok fits]
+  simp [List.append_assoc]
 
 end Vive.Core.ExclusiveSlices

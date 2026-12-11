@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Flow.PlainGroups
+import Vive.Core.Check.Flow.Writes
+import Vive.Core.Check.Flow.RecordLookup
 import Vive.Core.Check.Flow.Lending
-import Vive.Core.Check.Flow.Access
+import Vive.Core.Typing.Delta.Plain
 
 /-! Initial states written by a successful primitive. A borrowed
     result may publish a declared root or retain its immediate
@@ -18,7 +19,7 @@ def borrowed (g : Env) (dst : Nat) (src : Roots) :=
 
 theorem issuance (p : Parents c g) (ok : borrowState c s dst src field others = .ok v) :
     v = borrowed g dst (.choices src others field) := by
-  simp only [borrowState,←p.slots] at ok
+  simp only [borrowState] at ok
   cases eq : (c.slot dst).origins <;> simp only [eq] at ok
   · rw [borrowed,p.none_ _ eq]
     exact (Except.ok.inj ok).symm
@@ -44,22 +45,9 @@ instance : Decidable (Writes g op) := by unfold Writes; infer_instance
 def run (g : Env) (s : Live) (op : Op) :=
   if Typing.restoresOctets op then s else applyChanges s (changes op (creates g op) .vacant)
 
-private theorem unchanged {success : Result Live} (h : Ensures (· = v) success) :
-    Ensures (· = (v,s)) (do return (←success,s)) := by
-  exact Edits.through h (fun _ eq => Edits.out (congrArg (·,s) eq))
-
-private theorem both (s : Live) (i j : Nat) (v : SlotState) :
-    (s.setIfInBounds i v).setIfInBounds j v = (s.setIfInBounds j v).setIfInBounds i v := by
-  by_cases ne : i = j
-  · rw [ne]
-  exact Array.setIfInBounds_comm _ _ ne
-
-private theorem hostChanges : changes (.host (.get d a i)) w t = [(d,w d)] := rfl
-
 private theorem moved : changes (.move src dst) (creates g (.move src dst)) .vacant =
     [(dst,(g.roots dst).elim .live .loan),(src,.vacant)] := rfl
 
-set_option maxHeartbeats 0 in
 theorem produced (p : Parents c g) (fixed : Edits.repeated op = false) (apart : Typing.Plain.Apart op)
     (child : noChild c.decl op) :
     Ensures (· = (run g s op,s)) (transfer c pc blocked s op) := by
@@ -69,17 +57,19 @@ theorem produced (p : Parents c g) (fixed : Edits.repeated op = false) (apart : 
   case' borrow _ _ path => obtain ⟨edit,_⟩ := path; cases edit
   all_goals try contradiction
   all_goals dsimp only [transfer]
-  all_goals try apply unchanged
-  all_goals simp only [ensures_bind,ensures_pure,pure_bind]
+  all_goals try apply Edits.unchanged_result
+  all_goals repeat' apply Edits.after_check
+  all_goals try simp only [ensures_bind,ensures_pure,pure_bind]
   all_goals intros
+  case cellTake.h => exact Array.setIfInBounds_comm _ _ apart
+  case divmod.h | destination.fill.h => exact Edits.set_same_comm _ _ _ _
   all_goals try rfl
-  all_goals try exact Array.setIfInBounds_comm _ _ apart
-  all_goals try exact both _ _ _ _
-  all_goals simp only [run,Typing.restoresOctets,Bool.false_eq_true,↓reduceIte,creates,loanSource,
-    HostView.Operation.destination,hostChanges,Typing.changes_table,Typing.changes_fromWords,Typing.changes_scalar,Typing.changes_window]
-  case' openSlice.h => simp only [noChild] at child; simp only [child]
-  case' host.get.h => rw [p.ty]
-  case' move.h src dst _ _ _ _ =>
+  all_goals dsimp only [run,Typing.restoresOctets,creates,loanSource,HostView.Operation.destination]
+  all_goals try simp only [Bool.false_eq_true,↓reduceIte,Typing.changes_get,Typing.changes_table,
+    Typing.changes_fromWords,Typing.changes_scalar,Typing.changes_window]
+  case' openSlice.h => dsimp only [noChild] at child; simp only [child]
+  case' host.get.h => rw [p.ty]; dsimp only [creates,loanSource]
+  case' move.h src dst =>
     rw [moved]
     cases eq : (c.slot dst).origins
     · rw [p.none_ _ eq]
@@ -103,15 +93,17 @@ theorem computes (p : Parents c g) (one : direct op) (apart : Typing.Plain.Apart
     Ensures (· = (run g s op,s)) (transfer c pc blocked s op) := by
   rcases Bool.or_eq_true_iff.mp one with fixed | done_
   · exact produced p (by simpa using fixed) apart child
-  split at done_ <;> try contradiction
+  cases op <;> try contradiction
   dsimp only [transfer]
   simp only [bind_assoc,pure_bind,ensures_bind,ensures_pure,fill_mark]
   intros
-  simp [run,Typing.restoresOctets,Typing.group_apply]
+  dsimp only [run,Typing.restoresOctets]
+  simp [Typing.group_apply]
 
 theorem direct_local (one : direct op) : Typing.Plain.localOp op := by
-  unfold Typing.Plain.localOp
-  split <;> first | contradiction | rfl
+  cases op
+  case' bank a => cases a
+  all_goals first | rfl | contradiction
 
 theorem result (one : direct op) (same : Writes g op) : Typing.result g s op true = run g s op := by
   unfold run

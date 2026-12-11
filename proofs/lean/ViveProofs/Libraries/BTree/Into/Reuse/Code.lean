@@ -37,7 +37,7 @@ def args (v : Arena) (s : Cursor) (x : Interval) := #[some (value v s x),none]
 def out (v : Arena) (s : Cursor) := #[none,some (image v s)]
 def result (v : Arena) (s : Cursor) (x : Interval) := if x.live then args v s x else out v s
 abbrev PC (p : Checked) (q : CheckedProc) (pol : RunPolicy) (v : Arena) (s : Cursor) (m : Memory) (pc : Nat) (t : Bank) :=
-  At p pol q 14 pc m t (StructuralKeys.Owned.output true (out v s) m)
+  At p pol q 14 pc m t (Post.exact true (out v s) m)
 
 def storage (s : Cursor) (xs : Indices) (root : Nat) (u : Bank) :=
   let init := ((u.set 0 none).set 1 none).set 2 xs.slot
@@ -46,8 +46,8 @@ def ready (v : Arena) (s : Cursor) (u : Bank) :=
   (storage s (nodes v) (Vacancy.root (active v)) u).put 10 (Vacancy.top (active v))
 
 theorem pack (body : Body q code 12) (t : Bank) : PC p q pol v s m 10 (ready v s t) := by
-  refine At.write (body.site 10) 11 0 rfl (At.write (body.site 11) 12 0 rfl ?_)
-  refine At.write (body.site 12) 13 0 rfl ?_
+  refine At.set (body.site 10) 0 rfl (At.set (body.site 11) 0 rfl ?_)
+  refine At.set (body.site 12) 0 rfl ?_
   refine Records.pack (body.site 13) (fields v s) rfl ?_
   exact At.finish (body.site 14) (out v s) rfl ⟨rfl,rfl,rfl⟩
 
@@ -56,7 +56,7 @@ theorem prepare (body : Body q code 12) (fits : v.root < UInt64.size) (enough : 
   have k := pack (p:=p) (pol:=pol) (v:=v) (s:=s) (m:=m) body
   refine testZero (body.site 3) fits rfl ?_ ?_
   · intro nil_
-    refine At.write (body.site 9) 10 0 rfl ?_
+    refine At.set (body.site 9) 0 rfl ?_
     simp [ready,active,nodes,nil_,Vacancy.top,Vacancy.root] at k
     rw [nil_]
     exact k u
@@ -64,7 +64,7 @@ theorem prepare (body : Body q code 12) (fits : v.root < UInt64.size) (enough : 
     have cap := enough live_
     refine Indices.store (body.site 4) v.nodes (i:=20) (j:=0) rfl rfl rfl (by omega) (by decide) ?_
     refine Indices.store (body.site 5) (v.nodes.write 20 0) (i:=30) (j:=0) rfl rfl rfl (by rw [Indices.size_write]; omega) (by decide) ?_
-    refine At.write (body.site 6) 5 20 rfl (At.write (body.site 7) 10 40 rfl (At.jump (body.site 8) ?_))
+    refine At.set (body.site 6) 20 rfl (At.set (body.site 7) 40 rfl (At.jump (body.site 8) ?_))
     simp only [ready,active,nodes,if_neg live_,decide_eq_true live_,Vacancy.top,Vacancy.root,↓reduceIte] at k
     exact At.rebase k rfl
 

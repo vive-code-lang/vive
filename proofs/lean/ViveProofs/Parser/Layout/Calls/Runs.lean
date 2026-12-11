@@ -6,7 +6,7 @@ import ViveProofs.Parser.Layout.Template.Parts
     detection. The same judgment locates the next row, the end of
     a permit list, and the end of an attached callee or operand. -/
 namespace ViveProofs.Parser.Layout.Calls
-open Vive.Surface
+open Vive.Surface hiding take
 open Vive.Surface.Frame.Logical.Calls
 
 structure Run (limit : Nat) (accept : Nat → Bool) (i j : Nat) : Prop where
@@ -121,7 +121,8 @@ theorem Candidate.positive (c : Candidate ts i limit j) : i < j := by
 
 structure Names (ts : Array Token) (i limit stop : Nat) : Prop where
   first : Symbol ts i
-  ordinary : ts[i]!.text ∉ reserved
+  ordinary : ts[i]!.text ∉ Frame.Logical.Calls.reserved
+  separate : (Frame.Logical.viewInitializer? ts i).isSome = false
   names : Run limit (namePart ts) i stop
   multiple : i+1 < stop
   before : stop < limit
@@ -131,11 +132,11 @@ theorem destination_iff (fit : i ≤ limit) : destinationEnd? ts i limit = some 
   simp only [destinationEnd?,guarded,Option.pure_def,Option.some.injEq,Bool.and_eq_true,
     symbol_iff,Bool.not_eq_true',List.contains_iff_mem,decide_eq_true_eq]
   constructor
-  · rintro ⟨⟨first,ordinary⟩,⟨⟨multiple,before⟩,marker⟩,rfl⟩
-    exact ⟨first,by simpa using ordinary,(through_iff fit).mp rfl,multiple,before,marker⟩
-  · rintro ⟨first,ordinary,run,multiple,before,marker⟩
+  · rintro ⟨⟨first,ordinary⟩,separate,⟨⟨multiple,before⟩,marker⟩,rfl⟩
+    exact ⟨first,by simpa using ordinary,separate,(through_iff fit).mp rfl,multiple,before,marker⟩
+  · rintro ⟨first,ordinary,separate,run,multiple,before,marker⟩
     rw [(through_iff fit).mpr run]
-    exact ⟨⟨first,by simpa using ordinary⟩,⟨⟨multiple,before⟩,marker⟩,rfl⟩
+    exact ⟨⟨first,by simpa using ordinary⟩,separate,⟨⟨multiple,before⟩,marker⟩,rfl⟩
 
 inductive ListHead (ts : Array Token) (i limit : Nat) : Group → Prop where
   | names (names : Names ts i limit stop) : ListHead ts i limit ⟨i,stop,false⟩

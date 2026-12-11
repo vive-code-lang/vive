@@ -63,7 +63,7 @@ variable {r : Input}
 private theorem end_ (site : q.code[pc]? = some (.step (.set 3 (.lit (bit b))) next next))
     (success : q.code[next]? = some (.ret true)) (claim : b=true ↔ P) (s : Bank) :
     At_ p q r pc (bank r s) P := by
-  refine At.write site 3 (bit b) rfl ?_
+  refine At.set site (bit b) rfl ?_
   exact At.finish success (args r (word (bit b))) rfl ⟨b,rfl,rfl,rfl,claim⟩
 private theorem more (eq : (lhs r j).toUInt64 = (rhs r j).toUInt64) : same r j = same r (j+1) := by
   have one : lhs r j = rhs r j := by simpa using congrArg UInt64.toUInt8 eq
@@ -79,19 +79,19 @@ private theorem fetch (site : q.code[pc]? = some (.step (.byteLoad dst src t .u8
     (desc : readByteView (packed n s) src=.ok v) (offset : readArg (packed n s) t=.ok j.toUInt64)
     (next : At p pol q n yes m (s.put dst (Bytes.byte m v j).toUInt64) P) : At p pol q n pc m s P := by
   refine At.write site dst _ ?_ next
-  rw [Bytes.load length pos desc offset,IndexedSort.Keys.packed_set]
+  rw [Bytes.load length pos desc offset,IndexedSort.packed_set]
 private theorem scan (b : Body q code 10) (fit : fits r) (j : Nat) (ok : j≤r.pattern.length) (s : Bank) :
     At_ p q r 12 (state r j s) (same r j) := by
   refine At.lt (b.site 12) (Nat.lt_of_le_of_lt ok r.width) r.width rfl rfl ?_ ?_
   · intro curr
-    refine At.write (b.site 13) 9 j.toUInt64 rfl ?_
-    refine At.compute (b.site 14) 12 (UInt64.ofNat_add r.offset j).symm rfl ?_
+    refine At.set (b.site 13) j.toUInt64 rfl ?_
+    refine At.bin (b.site 14) (UInt64.ofNat_add r.offset j).symm rfl ?_
     have inside : r.offset+j < r.view.length := by unfold fits at fit; omega
     refine fetch (b.site 15) r.length inside rfl rfl ?_
     refine fetch (b.site 16) r.width curr rfl rfl ?_
     refine StructuralKeys.Owner.cmp (b.site 17) (lhs r j).toUInt64 (rhs r j).toUInt64 rfl ?_ ?_
     · intro eq
-      refine At.compute (b.site 20) 10 (UInt64.ofNat_add j 1).symm rfl ?_
+      refine At.bin (b.site 20) (UInt64.ofNat_add j 1).symm rfl ?_
       refine At.jump (b.site 21) ?_
       rw [more eq]
       exact At.rebase (scan b fit (j+1) curr) rfl
@@ -114,7 +114,7 @@ theorem matches_ (b : Body q code 10) (r : Input) : (spec r).run p q := by
   intro rest
   refine At.write (b.site 4) 5 r.pattern.length.toUInt64 rfl ?_
   refine At.write (b.site 5) 6 r.view.length.toUInt64 rfl ?_
-  refine At.compute (b.site 6) 7 (UInt64.ofNat_sub (Nat.le_of_not_gt rest)).symm rfl ?_
+  refine At.bin (b.site 6) (UInt64.ofNat_sub (Nat.le_of_not_gt rest)).symm rfl ?_
   have room := Nat.lt_of_le_of_lt (Nat.sub_le r.view.length r.offset) r.length
   refine At.lt (b.site 7) room r.width rfl rfl ?_ ?_
   · intro over
@@ -123,7 +123,7 @@ theorem matches_ (b : Body q code 10) (r : Input) : (spec r).run p q := by
   intro ok
   have fit : fits r := by unfold fits; omega
   refine At.write (b.site 10) 8 r.pattern.length.toUInt64 rfl ?_
-  refine At.write (b.site 11) 10 0 rfl ?_
+  refine At.set (b.site 11) 0 rfl ?_
   simp only [found,fit,true_and]
   exact At.rebase (scan b fit 0 (Nat.zero_le _)) rfl
 end ByteFields.Match

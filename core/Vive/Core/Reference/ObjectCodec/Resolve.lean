@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.FieldLookup.Proof
+import Vive.Core.IR.Object.Selection
 import Vive.Core.Reference.ObjectCodec.Declarations
 
 namespace Vive.Core.Reference.ObjectCodec
@@ -96,7 +98,10 @@ private theorem resolvedWindow (made : ObjectShape.selectWindow rs from_ elem la
     split at step <;> try contradiction
     rename_i record found
     split at step <;> try contradiction
-    rename_i i index
+    rename_i i child selected
+    rw [Record.fieldType?_eq] at selected
+    obtain ⟨_,index,eq⟩ := Option.map_eq_some'.mp selected
+    cases eq
     split at step <;> try contradiction
     rename_i a items _
     cases step

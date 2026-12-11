@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Typing.Loans.Formals
 import Vive.Core.Reference.Typing.Collections
 import Vive.Core.Reference.Typing.Dense
+import Vive.Core.IR.Object.Proof
 
 /-! Typing excludes any replacement, move or disposal of a live borrowed formal. -/
 namespace Vive.Core.Reference.Typed.Loans
@@ -35,11 +36,11 @@ theorem consuming (sig : Signature g)
   case' host h | object h | destination h => cases h
   case' returnOctets _ _ edit | object.restore _ _ _ _ edit => cases edit
   all_goals
+    dsimp only [mutates] at hit
     operand_facts at hit
-    try simp [mutates,Option.mapM,StateT.run_bind,StateT.run_pure,recordArg_run] at hit
+    try simp [Option.mapM,StateT.run_bind,StateT.run_pure,recordArg_run] at hit
   all_goals
-    operand_facts at bounds
-    simp only [Shape,Object,Destination] at shape
+    dsimp only [Shape,Object,Destination] at shape
     try subst i
   case pack | inject => exact .inl hit
   case drop => exact .inl rfl
@@ -73,6 +74,7 @@ theorem consuming (sig : Signature g)
   all_goals try solve
     | rw [shape] at loan; contradiction
     | split at shape <;> first | contradiction | rename_i eq; rw [eq] at loan; contradiction
+  all_goals operand_facts at bounds
   case' destination.fill =>
     replace shape := shape.2
     replace bounds := bounds.2.1
@@ -98,13 +100,14 @@ theorem captures (sig : Signature g) (nom : ∀ r ∈ g.records, Nominal g.recor
   · exact found
   have bounds := types.2.1
   have shape := types.1
-  unfold Transfers at transfer
-  split at transfer <;> try contradiction
-  all_goals subst i; simp only [Shape] at shape
-  · rw [loan_borrowed loan] at shape; simp at shape
-  · rw [fields_own shape.2] at loan; contradiction
-  · rw [payload_owns shape.2] at loan; contradiction
-  · operand_facts at bounds
+  cases op <;> try exact False.elim transfer
+  case' caseOf _ _ _ borrowed => cases borrowed <;> try exact False.elim transfer
+  all_goals dsimp only [Transfers] at transfer; subst i; dsimp only [Shape] at shape
+  case move => rw [loan_borrowed loan] at shape; simp at shape
+  case unpack => rw [fields_own shape.2] at loan; contradiction
+  case caseOf => rw [payload_owns shape.2] at loan; contradiction
+  case exchangeField =>
+    operand_facts at bounds
     rw [exchange_field sig nom bounds.2 types.1] at loan
     contradiction
 
@@ -116,8 +119,8 @@ private theorem no_action (sig : Signature g) (nom : ∀ r ∈ g.records, Nomina
   have used := captures sig nom loan types ran hit
   have bounds := types.2.1
   have shape := types.1
-  cases op <;> try contradiction
-  all_goals operand_facts at bounds; simp only [Captures] at used; try subst i
+  cases op <;> try exact used
+  all_goals operand_facts at bounds; dsimp only [Captures] at used; try subst i
   case pack =>
     exact unconsumed sig nom bounds.2 (.inl shape.2) reads.2.2.2.1 loan orig used
   case inject =>
@@ -139,7 +142,7 @@ theorem Input.avoids (given : Input g i) (sig : Signature g) (nom : ∀ r ∈ g.
   case update => exact no_action sig nom given orig types reads ran (.inr ⟨port,change⟩)
   case clear =>
     rcases permission with ends | ⟨forget,_⟩
-    · cases op <;> try contradiction
+    · cases op <;> try exact Bool.false_ne_true ends
       operand_facts at port
       have late := (types.1 i (by simpa using port)).1
       have early := given.formal
@@ -147,9 +150,9 @@ theorem Input.avoids (given : Input g i) (sig : Signature g) (nom : ∀ r ∈ g.
     · rw [given.retain] at forget; contradiction
   case write =>
     by_cases back : restoresOctets op
-    · cases op <;> try contradiction
+    · cases op <;> try exact Bool.false_ne_true back
       · rename_i obj
-        cases obj <;> try contradiction
+        cases obj <;> try exact Bool.false_ne_true back
         rename_i edit
         cases edit <;> operand_facts at port
         subst i

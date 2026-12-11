@@ -10,15 +10,22 @@ Run commands from the repository root with Python 3.11+ and the pinned Core tool
 ./dev check surface --test component.test_module_edits --match private_dependency
 ```
 
-`--test` takes a dotted module, class or method relative to `surface/tests/`. Omit `--match` to run the whole selected target. A `unit.` target builds only `surfaceCompiler`. Other targets also refresh the Core tools that read declarations, check programs and generate native code. The driver prepares `.research-cache/dev/surface/` with the pinned tokenizer. A named target that reads release assets needs its group restored first. [Driver](../dev) · [Restore evidence](../docs/artifacts/README.md#restore-evidence)
+`--test` accepts a group (`unit`, `component` or `retained_evidence`), a dotted module, class or method name relative to `surface/tests/`, or a path to a test group or file. List several targets to share a build. Use `--match` with a substring or quoted glob to narrow the selection.
 
-To search all discovered names, use `./dev check surface --match private_dependency`. This form restores the `research` group before discovery. To run the full discovered suite, use `./dev check surface`. The full runner distributes suites across POSIX worker processes and reports tests run and skipped. Check the count so you know the selection exercised your case. Native replay scripts have their own entry points. [Discovery runner](../scripts/surface_tests.py) · [Cross-layer runners](tests/cross_layer/README.md)
+```sh
+./dev check surface --test unit.test_parser surface/tests/unit/test_declarations.py
+./dev check surface --test unit --match unfinished
+```
+
+The second command finds one parser test without loading component or evidence fixtures. Unit targets need only `surfaceCompiler` and Python's standard library. Other runs also build the Core tools and install the [authoring requirements](authoring/requirements.txt) in `.research-cache/dev/surface/` on first use or when the requirements change. Delete this directory to recreate the environment.
+
+Omit `--test` to search all groups, or use `./dev check surface` to run everything. Discovery outside `unit` restores the `research` group. For individual targets that read release assets, [restore the inputs](../docs/artifacts/README.md#restore-evidence) first. The [runner](../scripts/surface_tests.py) distributes discovered modules across POSIX workers, keeps named tests together and exits unsuccessfully for an empty selection. [Native replays](tests/cross_layer/README.md) have their own entry points.
 
 <a id="full-flow-execution-contract"></a>
 
 ## Test layers
 
-The Make targets build the Surface compiler with `lake` on `PATH`. They default to `.venv/bin/python`. After the focused command above, you can pass `PYTHON=.research-cache/dev/surface/bin/python` to reuse its prepared environment. The component and evidence targets restore `research` automatically. [Make recipes](../Makefile)
+The Make targets build the Surface compiler with `lake` on `PATH`. They default to `.venv/bin/python`. After running a component test through `./dev`, you can pass `PYTHON=.research-cache/dev/surface/bin/python` to reuse its environment. The component and evidence targets restore `research` automatically. [Make recipes](../Makefile)
 
 | What needs checking? | Target | What to observe |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
-import Vive.Core.Reference.OctetLifetime
+import Vive.Compiler.Coverage.StorageChecks
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport Reference.OctetLifetime
@@ -24,17 +24,16 @@ private def accepted (external_ temporary shared : Bool) (tree : String) : JsonO
     ["Typed provider replies satisfy the declared publication and byte-edit contract, preserving incoming descriptors and region extents"] else [])
   (if external_ then conditional else proved) (proofs.map ("Vive.Core.Reference.OctetLifetime." ++ ·)) facts assumptions
 
-private def status (graph : Checked) (root : String) (checks : EntryChecks graph root) (temporary shared : Bool) : JsonOutput.Value :=
-  match Reference.OctetLifetime.certify graph, checks.tree with
+private def status (checks : EntryChecks graph root) (storage : StorageChecks graph) (temporary shared : Bool) : JsonOutput.Value :=
+  match storage.loans.get, checks.tree with
   | .ok _, some (.ok t) =>
-    let via := match t with | .ordinary _ => "ordinary" | .unwind _ => "unwind"
-    accepted (graph.procs.any (·.decl.nativeLeaf.isSome)) temporary shared via
+    accepted (graph.procs.any (·.decl.nativeLeaf.isSome)) temporary shared t.route
   | .error e, _ | _, some (.error e) => unsupported graph e.procedure e.pc e.reason
   | _, _ => unsupported graph root none "missing typed frame proof for octet storage"
 
-def octetLoans (graph : Checked) (root : String) (checks : EntryChecks graph root) :=
+def octetLoans (checks : EntryChecks graph root) (storage : StorageChecks graph) :=
   let temporary := graph.procs.any Reference.OctetLifetime.uses
   let shared := graph.procs.any fun q => q.code.any fun ins => ins matches .step (.host (.shareBytes ..)) ..
-  if temporary || shared then [("octetLoans",status graph root checks temporary shared)] else []
+  if temporary || shared then [("octetLoans",status checks storage temporary shared)] else []
 
 end Vive.Compiler.Coverage

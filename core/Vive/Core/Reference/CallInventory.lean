@@ -1,5 +1,8 @@
-import Vive.Core.Reference.CallCustody
-import Vive.Core.Reference.ReleaseProof
+import Vive.Core.ReferenceFacts
+import Vive.Analysis.ListCounts
+import Vive.Core.Reference.InstructionStep
+import Vive.Core.Reference.Preparation
+import Vive.Core.Reference.Destruction.Inventory
 
 /-! Where the owning inventory of each caller slot goes when a procedure is entered. -/
 namespace Vive.Core.Reference.CallInventory
@@ -19,10 +22,6 @@ structure Partition (select : Inventory → Prop) (before entered saved : Slots)
 private theorem joined {x : Option (Option Value)} : x.join = some v ↔ x = some (some v) := by
   cases x <;> simp
 
-theorem value_eq_join (s : Slots) (i : Nat) : s[i]! = s[i]?.join := by
-  rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
-  cases s[i]? <;> rfl
-
 private theorem whole_of_selected {select : Inventory → Prop} (account : Holds v t)
     (selected : select t) (empty : ¬select {}) :
     ∀ view, v ≠ .byteView view := by
@@ -36,12 +35,12 @@ private theorem entered_iff {v : Value} {j : Nat} (prepared : prepareCall s args
   constructor
   · intro live
     by_cases formal : j < actual.size
-    · rw [entrySlots, Array.getElem?_append_left formal] at live
+    · rw [entrySlots_arg formal] at live
       exact prepare_whole_source prepared whole live
     · obtain ⟨view, same⟩ := entry_local_byte callee actual j (Nat.le_of_not_gt formal) live
       exact False.elim (whole view same)
   · rintro ⟨i, index, source⟩
-    exact (CallCustody.entered_slot prepared (List.mem_zipIdx_iff_getElem?.mpr index) source whole).1
+    exact (prepare_whole prepared index source whole).1
 
 /-- A real successful call partitions the complete current frame, leaves older
     callers in place, and changes no memory. Initial byte literals and projected
@@ -53,8 +52,8 @@ theorem step (program : Checked) (policy : RunPolicy) (f : Machine.Frame)
     (resolved : Machine.findProc program name = .ok callee) (ordinary : callee.decl.nativeLeaf.isSome = false) :
     ∃ next saved, Machine.advance program policy f stack mem = .ok (.next next (saved :: stack) mem) ∧
       Partition select f.slots next.slots saved.caller.slots args := by
-  refine ⟨Machine.frame callee actual, ⟨{ f with slots := moveArgs f.slots args }, args, parents, yes, no⟩, ?_, ?_⟩
-  · simp [Machine.advance, site, prepared, resolved, ordinary, bind, Except.bind, pure, Except.pure]
+  refine ⟨Machine.frame callee actual, f.save args parents yes no, ?_, ?_⟩
+  · exact Machine.advance_call site prepared resolved ordinary
   · constructor
     · intro j
       change Carries select (entrySlots callee actual) j ↔ _
@@ -70,7 +69,7 @@ theorem step (program : Checked) (policy : RunPolicy) (f : Machine.Frame)
     · intro k
       change Carries select (moveArgs f.slots args) k ↔ _
       unfold Carries
-      rw [CallCustody.saved_slot]
+      rw [moveArgs_join]
       by_cases passed : k ∈ args <;> simp [passed]
 
 /-- An inventory selected in exactly one caller slot has exactly one callee
@@ -83,7 +82,7 @@ theorem Partition.moved (parts : Partition select before entered saved args)
     rw [parts.callee]
     constructor
     · rintro ⟨n, arg, carrying⟩
-      exact CallCustody.unique_position once ((single n).mp carrying ▸ arg) position
+      exact Analysis.ListCounts.unique_position once ((single n).mp carrying ▸ arg) position
     · rintro rfl
       exact ⟨i, position, (single i).mpr rfl⟩
   · intro k carrying

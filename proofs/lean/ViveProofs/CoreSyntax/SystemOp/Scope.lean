@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.OperandTypes
-import ViveProofs.CoreSyntax.Decode.Words
+import Vive.Core.Check.Operands
+import ViveProofs.CoreSyntax.Header.Clauses
 import ViveProofs.CoreSyntax.Physical.Word
 import ViveProofs.CoreSyntax.Argument
 
@@ -9,26 +9,15 @@ import ViveProofs.CoreSyntax.Argument
     a checked literal or a named word in that list. -/
 namespace ViveProofs.CoreSyntax.SystemOp
 open Vive.Core
-open Check (OperandScope resolveOp)
-
-private theorem lookup (xs : List String) (i : Nat) (w : String) :
-    (xs.zipIdx i).lookup w = (xs.findIdx? (· == w)).map (i + ·) := by
-  induction xs generalizing i with
-  | nil => simp
-  | cons x xs ih =>
-    rw [List.zipIdx_cons,List.lookup,ih,List.findIdx?_cons]
-    by_cases h : x = w
-    · simp [h]
-    · cases xs.findIdx? (· == w) <;> simp [beq_eq_false_iff_ne.mpr h, beq_eq_false_iff_ne.mpr (Ne.symm h)] <;> omega
+open Check (OperandScope)
 
 def names (d : Proc) := d.slots.map (·.name)
 
 theorem index (d : Proc) (w : String) :
     (OperandScope.ofProc d).index w = Vive.Frontend.nameIndex "slot" w (names d) := by
-  rw [OperandScope.index_lookup,lookup]
+  rw [OperandScope.index_eq,Check.slotIndex_names]
   unfold names Vive.Frontend.nameIndex
-  cases (d.slots.map (·.name)).findIdx? (· == w) <;> simp [pure,Except.pure]
-  rfl
+  cases (d.slots.map (·.name)).findIdx? (· == w) <;> rfl
 
 def Place (s : OperandScope) (name : String) (i : Nat) := s.index name = .ok i
 

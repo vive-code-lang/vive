@@ -1,14 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Mapping.Method
-import Vive.Core.Native.ScalarC.Words
-import Vive.Core.SSA.WordFacts.Definitions
+import Vive.C.Scalar.WordExpressions
+import Vive.Core.SSA.WordFacts.Domain
 
 /-! Recognize scalar word expressions in a packed kernel. Constants
     and initialized slots supply the operands. Return the exact
     expression represented by the recipe for validation. -/
 namespace Vive.C.Views.Mapping.Facts
 open Scalar (Expr Place)
-open Core.Native.ScalarC.Workers (wordBinary)
+open Scalar.WordExpressions (wordBinary)
 open Core.SSA.WordFacts (Known)
 
 inductive Input where
@@ -25,10 +25,10 @@ def Input.read : Expr → Option Input
   | _ => none
 
 inductive Operation where
-  | full (op : Core.Bin)
+  | full (op : Core.IR.Bin)
   | lowMask
 
-def Operation.bin : Operation → Core.Bin
+def Operation.bin : Operation → Core.IR.Bin
   | .full f => f
   | .lowMask => .band
 
@@ -50,7 +50,7 @@ def Formula.term : Formula → Expr
   | .read x => x.term
   | .binary op x y => op.term x.term y.term
 
-private def operation : Scalar.Binary → Option Core.Bin
+private def operation : Scalar.Binary → Option Core.IR.Bin
   | .add => some .add | .sub => some .sub | .mul => some .mul
   | .band => some .band | .bor => some .bor | .xor => some .xor
   | _ => none

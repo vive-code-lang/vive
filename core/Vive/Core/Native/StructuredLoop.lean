@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Native.Instructions
 import Vive.Core.Native.Debug
 import Vive.Core.Optimize.StructuredLoop.Plan
-import Vive.Core.Optimize.CountedAccess
+import Vive.Core.Optimize.CountedAccess.Plan
 
-open Vive.C (Statement)
+open Vive.C (Statement label go)
 
 namespace Vive.Core.Native
 open Instructions
@@ -19,7 +20,7 @@ private def Emitter.copyLap (e : Emitter) (cleanups : List (List Nat)) (mode : O
   let rows := counted.bind (·.rows)
   let narrow := Std.HashSet.ofList (rows.toList.flatMap (·.narrow))
   let tests := Std.HashSet.ofList (rows.toList.flatMap (·.tests))
-  let products := Thunk.mk fun _ => counted.elim #[] (·.fittedProducts)
+  let products := deferredIndex fun _ => counted.elim #[] (·.fittedProducts)
   let windows := Std.HashSet.ofList (counted.toList.flatMap fun c => c.windows.map (·.pc))
   let steps ← loop.pcs.mapIdxM fun ordinal pc => do
     let stmt ← match e.proc.code[pc]! with

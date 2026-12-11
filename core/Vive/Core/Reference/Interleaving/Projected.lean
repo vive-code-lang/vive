@@ -20,12 +20,12 @@ theorem writes_inside (prepare : prepareCall slots xs ws = .ok (some (given,pare
   rw [CallInventory.value_eq_join] at live
   have seen : given[j]? = some (some (.byteView v)) := by cases cell : given[j]? <;> simp_all
   have bound : j < xs.length := (prepare_size prepare) ▸ (Array.getElem?_eq_some_iff.mp seen).1
-  obtain ⟨parent,atSlot,same,lo,hi⟩ := prepare_byte_view prepare (getElem?_pos xs j bound) seen
+  obtain ⟨parent,atSlot,part⟩ := prepare_byte_view prepare (getElem?_pos xs j bound) seen
   obtain ⟨root,w,atPos,binding,inRoot,mutable⟩ := fit.origin atSlot
   have edit := (windows.2.2.2 ⟨j,bound⟩ (inputs_mutable right)).1
   have grant := (allowed ⟨_,atPos⟩ edit (by simp [binding,Shape.origin?])).1
   have writable : w = true := by cases w <;> simp_all [Shape.writable]
-  exact ⟨root,parent,mutable.trans writable,inRoot,covers.inside same lo hi whereAt⟩
+  exact ⟨root,parent,mutable.trans writable,inRoot,covers.inside part whereAt⟩
 
 /-- A straight-line caller delegates to a complete certified graph.
     The caller may map the child's two answers onto either return. -/
@@ -121,7 +121,7 @@ private theorem Position.step {q : CheckedProc} (ready : Origin.valid ⟨q.decl,
       · exact ⟨_,w,rejectedCall site refused,.refl,.resume (.windowRefused prior site refused) no⟩
       obtain ⟨inner,v,ran,same⟩ := enterCall (cfg := cfg) (policy := policy) (w := w)
         (stack := []) (banks := banks) (saved := []) site take child.found child.body.ordinary cut
-      let k : Context := ⟨⟨⟨q,pc,moveArgs slots xs⟩,xs,parents,y,n⟩,banks,q.decl.body[pc]!.tailCall⟩
+      let k : Context := ⟨Machine.Frame.save ⟨q,pc,slots⟩ xs parents y n,banks,q.decl.body[pc]!.tailCall⟩
       have start := Execution.initial (policy := policy) (banks := inner)
         (show Execution.Prepared child given w.memory from ⟨shape.receives input,safe.1,safe.2⟩)
       unfold Execution.start at start
@@ -199,7 +199,7 @@ theorem execute {c : Certificate p name} (ready : Arguments p c.proc.decl args m
       Confined (authorized ⟨c.proc.decl,args⟩) m out.memory := by
   have observed := Schedule.executed ran
   let g := Runtime.Service.Grants.ofEntry c.proc.decl.capabilities.entry.model
-  let boot := Scheduler.privateBanks {protocols := g.shared,memory := m} (System.initial args.size).toArray c.proc.decl.locals.length
+  let boot := Scheduler.rootBanks c.proc args g m
   change ∃ ticks last w, Schedule.run p cfg policy (Execution.start c.proc args boot.1) boot.2 ticks =
     .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory at observed
   obtain ⟨ticks,last,w,done,same⟩ := observed
@@ -211,6 +211,6 @@ theorem execute {c : Certificate p name} (ready : Arguments p c.proc.decl args m
   refine ⟨tag,slots,exit,auth,FrameOccupancy.Composition.atReturn frame resolved typed path stop,?_,same ▸ limited⟩
   intro i original
   have bound : i.val < args.size := typed.arity.symm ▸ i.isLt
-  rw [Schedule.descriptor_kept stable (List.mem_of_find?_eq_some found) original path,entrySlots,Array.getElem?_append_left bound]
+  rw [Schedule.descriptor_kept stable (List.mem_of_find?_eq_some found) original path,entrySlots_arg bound]
 
 end Vive.Core.Reference.Interleaving.Projected

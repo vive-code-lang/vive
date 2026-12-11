@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ReferenceFacts
+import Vive.Core.Reference.SlotRelation
 import Vive.Core.Reference.Interleaving.Memory
 import Vive.Core.Reference.Interleaving.Values
-import Vive.Core.Reference.FrameOccupancy.Composition
 
 namespace Vive.Core.Reference.Interleaving
 
@@ -68,24 +69,32 @@ private def fieldKind (records : List Record) : Ty → List Nat → Option Scala
   | _, _ => none
 
 private def projected (q : CheckedProc) : List (List Nat) :=
-  (q.code.toList.filterMap fun
+  (q.code.filterMap fun
     | .step (.scalar _ (.project _ ⟨true,fields⟩)) .. => some fields
-    | _ => none).eraseDups
+    | _ => none).toList.eraseDups
 
-def kind (records : List Record) (paths : List (List Nat)) (ty : Ty) (i : Nat) : Cell :=
+private def singleField (records : List Record) : Ty → Bool
+  | .array n _ => n == 1
+  | .named name _ => (records.find? (·.name == name)).any fun r =>
+    !r.isHostOwned && !r.isHostView && r.cases.isEmpty && (r.fields matches [_])
+  | _ => false
+
+def kind (records : List Record) (paths : Thunk (List (List Nat))) (ty : Ty) (i : Nat) : Cell :=
   if let some t := Scalar.ofType ty then .scalar t else
-  let fields t := paths.filterMap fun path => (fieldKind records t path.reverse).map (path,·)
+  let fields t := paths.get.filterMap fun path => (fieldKind records t path.reverse).map (path,·)
   match ty with
   | .bytes => .bytes i false
   | .mutbytes => .bytes i true
   | .span | .owner => .words i
   | .ref t => .reference i (fields t)
   | .slice t => .slice i (fields t)
-  | _ => if FrameOccupancy.Composition.productSize records ty == some 1 then .boxed i else .owned i
+  | _ => if singleField records ty then .boxed i else .owned i
 
 def inputs (p : Checked) (q : CheckedProc) : Row :=
-  let paths := if q.code.any (· matches .step (.call ..) .. | .step .joinStart ..) then
-    ((q :: p.procs).flatMap projected).eraseDups else projected q
+  -- Only live references and slices need projection paths. Share their scan.
+  let paths := Thunk.mk fun _ =>
+    if q.code.any (· matches .step (.call ..) .. | .step .joinStart ..) then
+      ((q :: p.procs).flatMap projected).eraseDups else projected q
   q.decl.args.zipIdx.toArray.map fun (s,i) => if s.live then kind p.records paths s.ty i else .empty
 
 theorem inputs_borrowed (i : Fin q.decl.args.length) (borrowed : q.decl.args[i].ty.isBorrowed = true) :
@@ -110,7 +119,7 @@ theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true) :
   rw [getElem!_pos q.decl.slots i (by simp [Proc.slots];omega)]
   simp only [Proc.slots,List.getElem_append_left arg]
   split at grant <;> try contradiction
-  have fromKind {paths : List (List Nat)} {ty : Ty} (w : kind p.records paths ty i = .bytes i true) :
+  have fromKind {paths : Thunk (List (List Nat))} {ty : Ty} (w : kind p.records paths ty i = .bytes i true) :
       (ty == .mutbytes) = true := by
     cases ty <;> simp [kind,Scalar.ofType] at w ⊢ <;> split at w <;> cases w
   exact fromKind grant
@@ -146,9 +155,8 @@ theorem Cell.occupation {cell : Cell} (h : cell.holds args v) : v.isSome = cell.
   case boxed => obtain ⟨_,hv,rfl⟩ := h; simp [hv]
   case payload => obtain ⟨_,_,rfl⟩ := h; rfl
 
-structure Realizes (args : Slots) (row : Row) (s : Slots) : Prop where
-  size : row.size = s.size
-  slot : ∀ i : Nat, row[i]!.holds args s[i]!
+abbrev Realizes (args : Slots) (row : Row) (s : Slots) :=
+  SlotRelation (fun c v => Cell.holds args v c) row s
 
 private theorem kind_token (seen : (kind records paths ty i).holds args (some x))
     (linear : ∀ k : Scalar, ¬k.accepts x) : (kind records paths ty i).token = some i := by
@@ -180,13 +188,8 @@ theorem Realizes.incoming (ready : Realizes args (inputs p q) args)
   · contradiction
 
 theorem Realizes.put (h : Realizes args a s) (i : Nat) (value : cell.holds args v) :
-    Realizes args (a.set! i cell) (s.set! i v) := by
-  refine ⟨by simp [Array.set!_eq_setIfInBounds,h.size], fun j => ?_⟩
-  have old := h.slot j
-  simp only [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,
-    Array.getElem?_setIfInBounds,h.size] at old ⊢
-  split <;> try exact old
-  split <;> first | exact value | rfl
+    Realizes args (a.set! i cell) (s.set! i v) :=
+  SlotRelation.put h i value
 
 /-- Compiler-generated shared byte copies point at their original input.
     Creating a copy never duplicates the input's linear token. -/
@@ -205,76 +208,39 @@ def withLocals (q : CheckedProc) (row : Row) := row ++ q.decl.locals.toArray.map
 
 theorem Realizes.enter (h : Realizes args a s) (valid : knownLocals q a) :
     Realizes args (withLocals q a) (entrySlots q s) := by
-  unfold withLocals entrySlots
-  refine ⟨by simp [h.size], fun i => ?_⟩
-  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_append,h.size]
-  split
-  · simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using h.slot i
-  simp only [Array.getElem?_map,List.getElem?_toArray]
-  cases found : q.decl.locals[i-s.size]? with
+  apply SlotRelation.enter h q (initializedCell a)
+  intro value declared
+  have legal := List.all_eq_true.mp valid value declared
+  unfold initializedCell initialLocal
+  cases chosen : value.byteSource with
   | none => rfl
-  | some value =>
-    change (initializedCell a value).holds args ((value.byteSource.bind (initialView s)).map Value.byteView)
-    have legal := List.all_eq_true.mp valid value (List.mem_of_getElem? found)
-    unfold initializedCell
-    cases chosen : value.byteSource with
-    | none => rfl
-    | some source =>
-      cases source with
-      | literal _ => simp_all
-      | input j =>
-        have shape := h.slot j
-        cases ty : a[j]! <;> simp [chosen,ty,Cell.shared?] at legal ⊢
-        case bytes k write =>
-          cases write <;> try contradiction
-          rw [ty] at shape
-          obtain ⟨v,hv,original⟩ := shape
-          simp only [Cell.shared?,initialView,← CallInventory.value_eq_join,original,hv,Option.map_some]
-          exact ⟨v,hv,hv.symm⟩
-        case alias =>
-          rw [ty] at shape
-          obtain ⟨v,hv,original⟩ := shape
-          simp only [initialView,← CallInventory.value_eq_join,original,hv,Option.map_some]
-          exact ⟨v,hv,hv.symm⟩
+  | some source =>
+    cases source with
+    | literal _ => simp_all
+    | input j =>
+      have shape := h.slot j
+      cases ty : a[j]! <;> simp [chosen,ty,Cell.shared?] at legal ⊢
+      case bytes k write =>
+        cases write <;> try contradiction
+        rw [ty] at shape
+        obtain ⟨v,hv,original⟩ := shape
+        simp only [Cell.shared?,initialView,← CallInventory.value_eq_join,original,hv,Option.map_some]
+        exact ⟨v,hv,hv.symm⟩
+      case alias =>
+        rw [ty] at shape
+        obtain ⟨v,hv,original⟩ := shape
+        simp only [initialView,← CallInventory.value_eq_join,original,hv,Option.map_some]
+        exact ⟨v,hv,hv.symm⟩
 
-theorem Realizes.append (h : Realizes args a s) (k : Realizes args b t) :
-    Realizes args (a ++ b) (s ++ t) := by
-  refine ⟨by simp [h.size,k.size], fun i => ?_⟩
-  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_append,h.size]
-  split
-  · simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using h.slot i
-  · simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using k.slot (i-s.size)
-
-def pick (a : Row) (xs : List Nat) : Row := (xs.map fun i => a[i]!).toArray
-
-theorem Realizes.pick (h : Realizes args a s) (xs : List Nat) :
-    Realizes args (pick a xs) ((xs.map (fun i => s[i]!)).toArray) := by
-  refine ⟨by simp [Interleaving.pick], fun j => ?_⟩
-  simp only [Interleaving.pick,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,List.getElem?_toArray,List.getElem?_map]
-  cases xs[j]? with
-  | none => rfl
-  | some i => simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using h.slot i
+theorem Realizes.gather (h : Realizes args a s) (xs : List Nat) :
+    Realizes args (gatherArgs a xs) (gatherArgs s xs) :=
+  SlotRelation.gather h xs
 
 def vacate (a : Row) (xs : List Nat) := xs.foldl (fun row i => row.set! i .empty) a
 
 theorem Realizes.vacate (h : Realizes args a s) (xs : List Nat) :
-    Realizes args (vacate a xs) (moveArgs s xs) := by
-  induction xs generalizing a s with
-  | nil => exact h
-  | cons i xs ih => exact ih (h.put i (cell := .empty) rfl)
-
-def install (parked : Row) (xs : List Nat) (row : Row) :=
-  xs.zipIdx.foldl (fun s (i,j) => s.set! i row[j]!) parked
-
-theorem Realizes.install (h : Realizes args a s) (xs : List Nat) (k : Realizes args b t) :
-    Realizes args (install a xs b) (restoreArgs s xs t) := by
-  unfold Interleaving.install restoreArgs
-  generalize xs.zipIdx = writes
-  induction writes generalizing a s with
-  | nil => exact h
-  | cons pair rest ih =>
-    obtain ⟨i,j⟩ := pair
-    exact ih (h.put i (k.slot j))
+    Realizes args (vacate a xs) (moveArgs s xs) :=
+  SlotRelation.clear h xs Cell.empty none rfl
 
 def reads (args : Slots) (r : ByteRegion) (i : Nat) : Prop :=
   ∃ (pos : Nat) (v : ByteView), args[pos]! = some (.byteView v) ∧ covers v r i

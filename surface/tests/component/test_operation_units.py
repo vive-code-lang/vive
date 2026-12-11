@@ -5,7 +5,7 @@ import unittest
 
 from surface.tests.native import Provider
 from surface.tests.native import Diagnostic, check as check_source, export
-from surface.tests.native import load
+from surface.tests.native import load, request
 from surface.tests.fixtures.operations import emit_unit, operation_contract
 from surface.tools.context import describe
 
@@ -51,6 +51,16 @@ class OperationUnits(unittest.TestCase):
                 export(checked, 'retire')
             self.assertEqual(caught.exception.code, 'S_ENTRY')
 
+    def test_emitted_name_selects_the_private_core_signature(self):
+        for source, entry in ((HERE/'candidate.vive', 'retire'),
+                              (HERE.parent/'split/forwarding-candidate.vive', 'finish')):
+            with self.subTest(entry=entry), tempfile.TemporaryDirectory() as directory:
+                unit = request('emit-core-unit', path=source, entry=entry, provider=PROVIDER, outputDir=directory)
+                core = Path(directory)/'unit.vive'
+                core.write_text(unit['core'])
+                signature, = request('signature', path=core, entry=unit['core_entry'])['signatures']
+                self.assertFalse(signature['public'])
+
     def test_parameter_order_and_source_names_do_not_choose_the_anchor(self):
         source = SOURCE.replace('view slot:Slot, take ready:Ready', 'take ready:Ready, view slot:Slot')
         source = source.replace('close_ready(slot,ready)', 'close_ready(ready,slot)')
@@ -71,10 +81,27 @@ class OperationUnits(unittest.TestCase):
             self.refused(SOURCE.replace('return close_ready(slot,ready);', body), 'S_RESOURCE', fragment)
 
     def test_real_trap_before_consumption_is_rejected_but_after_is_admitted(self):
-        for expr in ('n+1', 'n-0', 'n*1', 'Done(n)'):
+        for expr in ('n+1', 'n-0', 'n*1', 'n/n', 'n%n', 'Done(n)'):
             body = f'n:Done:=0; n={expr}; return close_ready(slot,ready);'
             self.refused(SOURCE.replace('return close_ready(slot,ready);', body), 'S_RESOURCE', 'modeled trap')
         check((HERE/'candidate-trap.vive').read_text())
+
+    def test_terminal_operand_settles_the_duty_before_its_operator(self):
+        for expr in ('n + close_ready(slot,ready)?', 'Done(close_ready(slot,ready)?)'):
+            body = f'n:Done:=0; value:Done:={expr}; return Ok(value);'
+            emit_unit(check(SOURCE.replace('return close_ready(slot,ready);', body)), 'retire')
+
+    def test_pending_duty_rejects_a_guarded_bit_operation_at_its_source(self):
+        body = 'n:Bits:=0; n=~n; return close_ready(slot,ready);'
+        source = SOURCE.replace('module retire;', 'module retire; domain Bits=0..10;')
+        source = source.replace('return close_ready(slot,ready);', body)
+        with self.assertRaises(Diagnostic) as caught:
+            emit_unit(check(source), 'retire')
+        self.assertEqual(caught.exception.code, 'S_RESOURCE')
+        at = caught.exception.token
+        self.assertEqual(source.splitlines()[at.line-1][at.column-1], '~')
+        emit_unit(check(source.replace('0..10', '0..18446744073709551615')), 'retire')
+        self.refused(source.replace('0..10', '-10..10').replace('~n', '-n'), 'S_RESOURCE', 'modeled trap')
 
     def test_literal_source_refusals(self):
         import json
@@ -177,10 +204,12 @@ class OperationUnits(unittest.TestCase):
             self.assertEqual(caught.exception.code, 'S_VISIBILITY')
 
     def test_unknown_unit_entries_fail_structurally(self):
-        for entry in ('missing', 'close_ready', None):
-            with self.subTest(entry=entry), self.assertRaises(Diagnostic) as caught:
-                emit_unit(check(), entry)
-            self.assertEqual(caught.exception.code, 'S_OPERATION')
+        unit = check()
+        for entry, code in (('missing', 'S_OPERATION'), ('close_ready', 'S_OPERATION'), (None, 'S_ENTRY')):
+            with self.subTest(entry=entry):
+                with self.assertRaises(Diagnostic) as caught:
+                    emit_unit(unit, entry)
+                self.assertEqual(caught.exception.code, code)
 
     def test_unit_name_cannot_capture_a_public_provider_or_host_entry(self):
         for name in ('retire', 'export'):

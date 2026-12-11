@@ -1,15 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.StaticWord
+import ViveProofs.Parser.Layout.Static.Mask
+import ViveProofs.Grammar.ByteLiterals
 import ViveProofs.Parser.Infix
-import ViveProofs.Parser.Total.Result
-import ViveProofs.CoreSyntax.Types.Expression
-import ViveProofs.Parser.Layout.Rendering
 
 /-! A selected operand must be a word. Boolean operators may omit the
     right operand. Ordinary binary arithmetic uses the unsigned rules. -/
 namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
-open Frame.StaticWord (checked eval)
+open Frame.StaticWord (checked eval callOperand applyCall)
 
 def Fits (n : Int) := 0 ≤ n ∧ n < UInt64.size
 
@@ -41,6 +39,83 @@ private theorem member_iff : Frame.StaticWord.endpoint? e = some v ↔ Member e 
     next => contradiction
   · rintro ⟨owner,key,root,fields,k,rfl,names,kind,made⟩
     simp [Frame.StaticWord.endpoint?,names,kind,made]
+
+/-- A literal has one-byte stride. Its length counts decoded bytes,
+    including raw hexadecimal escapes and multibyte UTF-8 characters. -/
+def ByteProperty (base : Expr) (key : String) (n : Nat) :=
+  ∃ t bytes, base = .name t ∧ t.text.front = '"' ∧ (key = "len" ∨ key = "stride") ∧
+    Grammar.ByteLiterals.Literal t.text bytes ∧ n = if key = "len" then bytes.length else 1
+
+theorem byteProperty_iff : Frame.byteLiteralProperty? base key = .ok (some n) ↔ ByteProperty base key n := by
+  constructor
+  · intro h
+    unfold Frame.byteLiteralProperty? at h
+    split at h
+    · rename_i t
+      by_cases prop : t.text.front = '"' ∧ (key = "len" ∨ key = "stride")
+      · simp only [Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq,if_pos prop,pure_bind] at h
+        obtain ⟨bs,read,eq⟩ := Vive.Core.Result.bind_ok h
+        refine ⟨t,_,rfl,prop.1,prop.2,Grammar.ByteLiterals.decode_iff.mp read,?_⟩
+        simpa using (Option.some.inj (Except.ok.inj eq)).symm
+      · simp [prop,pure,Except.pure] at h
+    · cases h
+  · rintro ⟨t,bytes,rfl,quote,key_,lit,rfl⟩
+    have read := (Grammar.ByteLiterals.decode_iff (bytes:=bytes.toArray)).mpr lit
+    simp [Frame.byteLiteralProperty?,quote,key_,read,pure,Except.pure,bind,Except.bind]
+
+def ConstantProperty (e : Expr) (v : Int) :=
+  Member e v ∨ (¬ ∃ m, Member e m) ∧
+    ∃ owner key n, e = .field owner key ∧ ByteProperty owner key.text n ∧ Int.ofNat n = v
+
+private theorem constantProperty_iff : Frame.StaticWord.constantProperty e = .ok v ↔ ConstantProperty e v := by
+  unfold Frame.StaticWord.constantProperty ConstantProperty
+  simp only [←member_iff,←byteProperty_iff]
+  cases hit : Frame.StaticWord.endpoint? e
+  · simp [pure_bind]
+    constructor
+    · intro h
+      split at h
+      · rename_i owner key
+        obtain ⟨result,got,h⟩ := Vive.Core.Result.bind_ok h
+        cases result with
+        | none => contradiction
+        | some n => exact ⟨owner,key,rfl,n,got,Except.ok.inj h⟩
+      · contradiction
+    · rintro ⟨owner,key,rfl,n,got,rfl⟩
+      simp [got,bind,Except.bind,pure,Except.pure]
+  · simp [pure,Except.pure]
+
+def LengthName (e : Expr) (name : String) :=
+  ∃ t key, e = .field (.name t) key ∧ key.text = "len" ∧ Vive.Identifier.valid t.text ∧ t.text = name
+
+private theorem lengthName_iff : Frame.StaticWord.lengthName? e = some name ↔ LengthName e name := by
+  constructor
+  · intro h
+    unfold Frame.StaticWord.lengthName? at h
+    split at h <;> try contradiction
+    rename_i t key
+    split at h <;> try contradiction
+    rename_i test
+    simp only [Bool.and_eq_true,beq_iff_eq] at test
+    exact ⟨t,key,rfl,test.1,test.2,Option.some.inj h⟩
+  · rintro ⟨t,key,rfl,mark,valid,rfl⟩
+    simp [Frame.StaticWord.lengthName?,mark,valid]
+
+def Property (books : Frame.DeclarationFamily.BookSource) (e : Expr) (v : Int) :=
+  (∃ name codes group, LengthName e name ∧ books.get = .ok codes ∧ codes.group? name = some group ∧
+    Int.ofNat group.members.size = v) ∨
+  (¬ ∃ name, LengthName e name) ∧ ConstantProperty e v
+
+private theorem property_iff : Frame.StaticWord.property books e = .ok v ↔ Property books e v := by
+  unfold Frame.StaticWord.property Property
+  simp only [←lengthName_iff]
+  cases Frame.StaticWord.lengthName? e with
+  | none => simp [constantProperty_iff]
+  | some name =>
+    cases books.get with
+    | error => simp [bind,Except.bind]
+    | ok codes =>
+      cases found : codes.group? name <;> simp [found,bind,Except.bind,pure,Except.pure]
 
 open CoreSyntax.Types (Each each_iff)
 open Frame.StaticWord (applyWord includes)
@@ -86,28 +161,30 @@ private theorem applied_iff {read : Fin n → Except String Int} {child : Fin n 
     cases includes op.text xs <;> simp [failAt,pure,Except.pure]
 
 private theorem smaller {args : Array Expr} {i : Nat} {h : i < args.size} :
-    sizeOf (args[i]'h) < sizeOf (Expr.call t args) := by
+    sizeOf (callOperand t (args[i]'h)) < sizeOf (Expr.call t args) := by
   have sm := Array.sizeOf_lt_of_mem (Array.getElem_mem (xs:=args) h)
-  exact Nat.lt_of_lt_of_le sm (by simp)
+  exact Nat.lt_of_le_of_lt (Frame.StaticWord.operand_size ..) (Nat.lt_of_lt_of_le sm (by simp))
 
-def Evaluates (path : String) : Expr → Int → Prop
+def Evaluates (books : Frame.DeclarationFamily.BookSource) (path : String) : Expr → Int → Prop
   | .literal _ n,v => Fits n ∧ (n:Int) = v
   | .boolean _ b,v => (if b then 1 else 0) = v
-  | .unary op e,v => ∃ x, Evaluates path e x ∧
+  | .unary op e,v => ∃ x, Evaluates books path e x ∧
       if op.text = "!" then (if x = 0 then 1 else 0) = v
       else if op.text = "~" then (UInt64.size : Int) - 1 - x = v
       else op.text = "-" ∧ Fits (-x) ∧ -x = v
-  | .binary op lhs rhs,v => ∃ x, Evaluates path lhs x ∧
+  | .binary op lhs rhs,v => ∃ x, Evaluates books path lhs x ∧
       if op.text = "&&" ∧ x = 0 then 0 = v
       else if op.text = "||" ∧ x ≠ 0 then 1 = v
-      else ∃ y, Evaluates path rhs y ∧ IntegerConstant.evaluate path op x y false = .ok v ∧ Fits v
-  | .call op args,v => Applied op args.size (fun i z => Evaluates path args[i.val] z) v
-  | e,v => Member e v ∧ Fits v
+      else ∃ y, Evaluates books path rhs y ∧ IntegerConstant.evaluate path op x y false = .ok v ∧ Fits v
+  | .call op args,v =>
+    let child := fun (i : Fin args.size) z => Evaluates books path (callOperand op args[i.val]) z
+    if op.text = "maskof" then Mask.Value books args child v else Applied op args.size child v
+  | e,v => Property books e v ∧ Fits v
 termination_by e _ => sizeOf e
 decreasing_by all_goals first | decreasing_tactic | exact smaller
 
-theorem eval_iff : eval path e = .ok v ↔ Evaluates path e v := by
-  induction e using Frame.StaticWord.eval.induct generalizing v with
+theorem eval_iff : eval books path e = .ok v ↔ Evaluates books path e v := by
+  induction e using Frame.StaticWord.eval.induct books generalizing v with
   | case1 => rw [eval,Evaluates]; exact checked_iff
   | case2 => simp only [eval,Evaluates,pure,Except.pure,Except.ok.injEq]
   | case3 op e ih =>
@@ -133,16 +210,19 @@ theorem eval_iff : eval path e = .ok v ↔ Evaluates path e v := by
       simp only [checked_iff,failAt,reduceCtorEq,Except.ok.injEq,false_and]
     constructor <;> rintro ⟨a,b⟩ <;> subst v <;> simp_all
   | case5 op args ih =>
-    rw [eval, Evaluates]
-    exact applied_iff ih
+    rw [eval,Evaluates]
+    simp only [applyCall,beq_iff_eq]
+    split
+    · exact Mask.value_iff ih
+    · exact applied_iff ih
   | case6 e a b c d f n hit =>
-    rw [Frame.StaticWord.eval.eq_6 _ _ a b c d f,Evaluates.eq_6 _ _ _ a b c d f,←member_iff,hit]
+    rw [Frame.StaticWord.eval.eq_6 _ _ _ a b c d f,Evaluates.eq_6 _ _ _ _ a b c d f,←property_iff,hit]
     by_cases same : n = v <;> simp [checked_iff,same]
-  | case7 e a b c d f hit =>
-    rw [Frame.StaticWord.eval.eq_6 _ _ a b c d f,Evaluates.eq_6 _ _ _ a b c d f,←member_iff,hit]
+  | case7 e a b c d f msg hit =>
+    rw [Frame.StaticWord.eval.eq_6 _ _ _ a b c d f,Evaluates.eq_6 _ _ _ _ a b c d f,←property_iff,hit]
     simp [failAt]
 
-theorem Evaluates.fits (h : Evaluates path e v) : Fits v := by
+theorem Evaluates.fits (h : Evaluates books path e v) : Fits v := by
   have zero : Fits 0 := by unfold Fits; decide
   have one : Fits 1 := by unfold Fits; decide
   unfold Evaluates at h
@@ -164,6 +244,9 @@ theorem Evaluates.fits (h : Evaluates path e v) : Fits v := by
     · exact h ▸ one
     exact h.choose_spec.2.2
   · rename_i op args
+    dsimp only at h
+    split at h
+    · exact h.fits
     unfold Applied at h
     split at h
     · obtain ⟨x,_,arm⟩ := h
@@ -196,8 +279,8 @@ private theorem checkResult (path site n) : Result path (checked path site n) :=
   · trivial
   · exact Result.syntaxError _ _
 
-theorem evalResult (path e) : Result path (eval path e) := by
-  induction e using Frame.StaticWord.eval.induct with
+theorem evalResult (books path e) : Result path (eval books path e) := by
+  induction e using Frame.StaticWord.eval.induct books with
   | case1 => simp only [eval,checkResult]
   | case2 => rw [eval]; trivial
   | case3 _ _ arg =>
@@ -224,12 +307,16 @@ theorem evalResult (path e) : Result path (eval path e) := by
     intro y _
     dsimp only
     split <;> first | exact checkResult .. | exact Result.syntaxError _ _
-  | case5 _ _ ih => rw [eval]; exact appliedResult ih
+  | case5 _ _ ih =>
+    rw [eval,applyCall]
+    split
+    · exact Mask.result ih
+    · exact appliedResult ih
   | case6 e a b c d f _ hit =>
-    rw [Frame.StaticWord.eval.eq_6 _ _ a b c d f,hit]
+    rw [Frame.StaticWord.eval.eq_6 _ _ _ a b c d f,hit]
     exact checkResult ..
-  | case7 e a b c d f hit =>
-    rw [Frame.StaticWord.eval.eq_6 _ _ a b c d f,hit]
+  | case7 e a b c d f msg hit =>
+    rw [Frame.StaticWord.eval.eq_6 _ _ _ a b c d f,hit]
     exact Result.syntaxError _ _
 
 end ViveProofs.Parser.Layout.Static

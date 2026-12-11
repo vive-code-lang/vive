@@ -2,6 +2,7 @@ import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Core.Optimize.Access
 import Vive.Core.Optimize.Constants
+import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Optimize.Loops.Ordered
 
 open Vive.Core
@@ -18,8 +19,7 @@ private def reversedLayout (p : CheckedProc) : CheckedProc := Id.run do
 private def selected (g : Checked) (p : CheckedProc) :=
   (Loops.discover p).regions.findSome? fun r => Loops.Ordered.elements? g p r.header
 
-def main (args : List String) : IO Unit := do
-  let [path] := args | throw (IO.userError "expected PCM packet source")
+def LoopPlanCases.orderedMaps (path : String) : IO Unit := do
   let g ← IO.ofExcept (lowerKeys (← Vive.Compiler.load path) "pcm_packet")
   let inputs := InputPlan.analyze g
   let effects := EffectPlan.build g inputs

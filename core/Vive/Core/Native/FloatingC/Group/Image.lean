@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.Native.FloatingC.Group.Members
+import Vive.Core.Native.WorkerIndex
 
 /-!
 # A closed set of typed mixed workers in one C unit
@@ -22,27 +24,20 @@ variable {p : Checked} {u : C.TranslationUnit}
 abbrev Connects (members : List (Member p u)) (claims : List Transfers.Formal) (f : Member p u) (pc : Nat) :=
   ∀ r, f.request pc = some r → ∃ g ∈ members, (Bridge.mk f pc r g).Valid claims
 
-private def connect (members : List (Member p u)) (claims : List Transfers.Formal) (f : Member p u)
-    (pc : Nat) : Result (PLift (Connects members claims f pc)) := do
+private def connect {members : List (Member p u)} (callees : WorkerIndex Member.key members)
+    (claims : List Transfers.Formal) (f : Member p u) (pc : Nat) : Result (PLift (Connects members claims f pc)) := do
   match h : f.request pc with
   | none => return ⟨by simp [Connects, h]⟩
   | some site =>
-    let some ⟨g, mem⟩ := members.attach.find? (·.val.key == site.key)
+    let some ⟨g,mem,key⟩ := callees.lookup site.key
       | throw s!"{f.key.1} PC {pc}: missing target {site.name}"
+    letI : Decidable (g.key = site.key) := isTrue key
     if valid : (Bridge.mk f pc site g).Valid claims then
       return ⟨by
         intro r same
         cases Option.some.inj (h.symm.trans same)
         exact ⟨g, mem, valid⟩⟩
     else throw s!"{f.key.1} PC {pc}: unsupported call route to {site.name}"
-
-def all {ok : α → Prop} (inspect : ∀ x, Result (PLift (ok x))) :
-    (xs : List α) → Result (PLift (∀ x ∈ xs, ok x))
-  | [] => .ok ⟨by simp⟩
-  | a :: rest => do
-    let h ← inspect a
-    let t ← all inspect rest
-    return ⟨List.forall_mem_cons.mpr ⟨h.down,t.down⟩⟩
 
 abbrev Links (p : Checked) (u : C.TranslationUnit) :=
   List (Member p u) → List Transfers.Formal → Member p u → Nat → Prop
@@ -57,14 +52,22 @@ structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) 
   retains : Transfers.Retention p (Member.seeds members)
   calls : ∀ f ∈ members, ∀ i ∈ f.pcs, links members retains.claims f i
 
-def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Result (Image p name symbol unit) := do
-  let ms ← Member.gather p unit (name,symbol)
-  match hit : ms.find? (·.key == (name,symbol)) with
-  | none => throw "missing root in the mixed C group"
-  | some first =>
-    let r ← Transfers.Retention.inspect p (Member.seeds ms)
-    let cs ← all (fun f => all (connect ms r.claims f) f.pcs) ms
-    return ⟨ms, first, List.mem_of_find?_eq_some hit, by simpa using List.find?_some hit, r, cs.down⟩
+/-- Both ordinary and hosted groups validate the same reached members,
+    argument retention and root. The call reader supplies the link rule. -/
+def inspectMembers {links : Links p u} (ms : List (Member p u)) (name symbol missing : String)
+    (check : WorkerIndex Member.key ms → (claims : List Transfers.Formal) →
+      (f : Member p u) → (pc : Nat) → Result (PLift (links ms claims f pc))) :
+    Result (Image p name symbol u links) := do
+  let callees := WorkerIndex.prepare Member.key ms
+  let some ⟨root,first,key⟩ := callees.lookup (name,symbol) | throw missing
+  let retained ← Transfers.Retention.inspect p (Member.seeds ms)
+  let calls ← Certification.all (fun f => Certification.all (check callees retained.claims f) f.pcs) ms
+  return ⟨ms,root,first,key,retained,calls.down⟩
+
+def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit)
+    (bodies : Member.Index unit.definitions := .prepare _ unit.definitions) : Result (Image p name symbol unit) := do
+  let ms ← Member.gather p unit (name,symbol) (index := bodies)
+  inspectMembers ms name symbol "missing root in the mixed C group" connect
 
 namespace Image
 variable {links : Links p u}

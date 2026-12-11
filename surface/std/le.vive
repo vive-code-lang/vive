@@ -1,29 +1,27 @@
 module std.le;
 pub domain Width = 1..8;
-pub domain Word = 0..18446744073709551615;
+pub domain Word = word;
 pub domain Error = 0..1;
-domain Byte = 0..255;
+domain Byte = u8;
 
 pub read(view input:Bytes,width:Width)->Result[Word,Error] {
     end := Word(width);
-    if Word(input.len) < end { return Err(Error(0)); }
-    value:Word := 0;
+    if input.len < end return Err(0);
+    value := 0;
     for i in 0..end {
-        value = value | (Word(input[i]) << (8*i));
+        value |= input[i] << (8*i);
     }
     return Ok(value);
 }
 
 pub write(edit output:Bytes,width:Width,value:Word)->Result[Width,Error] {
     end := Word(width);
-    if Word(output.len) < end { return Err(Error(0)); }
-    if width < 8 {
-        if (value >> (8*end)) != 0 { return Err(Error(1)); }
-    }
+    if output.len < end return Err(0);
+    if width < 8 && (value >> (8*end)) != 0 return Err(1);
     remaining := value;
     for i in 0..end {
         output[i] = Byte(remaining & 255);
-        remaining = remaining >> 8;
+        remaining >>= 8;
     }
     return Ok(width);
 }

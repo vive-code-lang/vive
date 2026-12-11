@@ -9,6 +9,7 @@ structure Subscript where
   kind : String
   element : String
   fields : List String
+  content : Surface.Frame.ElementKind
 
 structure Selected where
   path : PlacePath
@@ -20,6 +21,7 @@ abbrev Selected.Follows (s : Selected) (p : PlacePath) := s.steps.toList.map Sub
 
 private def PlacePath.bind : (p : PlacePath) → Read (Option {s // Selected.Follows s p})
   | .root key fields => do
+    if key.isColumn then return none
     let place := ".".intercalate (key.text :: fields.reverse.map Token.text)
     let root ← name place
     let some ty ← typeOf root | return none
@@ -27,10 +29,11 @@ private def PlacePath.bind : (p : PlacePath) → Read (Option {s // Selected.Fol
   | .index p site idx fields => do
     let some ⟨base,known⟩ ← p.bind | return none
     let shapes := (← read).source.environment.shapes
-    let some (kind, elem) := shapes.indexed? base.ty | return none
+    let some (kind, elem) := (← read).calls.indexedElement? shapes base.ty | return none
     let names := fields.reverse.map Token.text
     let some ty ← liftM (shapes.residentField? elem names (← read).calls.byteProperty) | return none
-    return some ⟨{base with path := .index p site idx fields,steps := base.steps.push ⟨kind,elem,names⟩,ty},by
+    let content := (← read).calls.elementKind kind elem
+    return some ⟨{base with path := .index p site idx fields,steps := base.steps.push ⟨kind,elem,names,content⟩,ty},by
       unfold Selected.Follows at *
       simp [selectors,names,known.1]⟩
 

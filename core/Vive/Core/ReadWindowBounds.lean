@@ -36,8 +36,7 @@ theorem untouched_step (source : proc.code[pc]? = some (.step op yes no))
   | op actual executed =>
     rw [source] at actual
     cases actual
-    obtain ⟨changed,known,outside⟩ := WordInputs.untouched_on_edge kept _
-    exact Range.reference_writes executed known slot outside
+    exact Range.preservesSlot_sound executed kept
   | call actual _ returned =>
     rw [source] at actual
     cases actual

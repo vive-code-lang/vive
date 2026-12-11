@@ -1,0 +1,117 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.Operands.Words
+import Vive.Source.LayoutQuery
+import Vive.Core.IR.Lanes.Syntax
+import Vive.Core.IR.ResourceEffect
+
+/-! Call prefixes and primitive destination types shared by the source readers. -/
+namespace Vive.Surface.Frame
+
+/-- A field passed as a whole input has its own formal position. Strip
+    that actual's prefix before checking any deeper projection. -/
+def permitActual (args : List String) (item : String) : Except String Core.Effects.Permit := do
+  if let [label,path] := item.splitOn "@" then
+    for (actual,i) in args.zipIdx do
+      if actual.contains '.' && (path == actual || path.startsWith (actual ++ ".")) then
+        return ← Core.Effects.parsePermit args (label ++ "@" ++ toString i ++ path.drop actual.length)
+  Core.Effects.parsePermit args item
+
+/-- An unmarked target can be either a visible procedure or a primitive. -/
+inductive CallPrefix where
+  | infer
+  | invoke
+  | isolated
+  | permit (items : List String)
+
+/-- A procedure called `isolated` or `permit` is still an ordinary
+    target when immediately followed by its operands. -/
+def CallPrefix.parse (worker := false) : Parse CallPrefix := do
+  let first := (← Surface.peek).text
+  if !worker && first == "permit" && (← Surface.peekAt 1).text == "[" then
+    discard Surface.take
+    Surface.expect "["
+    let items ← if (← Surface.peek).text == "]" then pure [] else (·.splitOn ",") <$> parseWord ["]"]
+    Surface.expect "]"
+    discard <| Surface.accept "invoke"
+    return .permit items
+  if !worker && first == "isolated" && placeName (← Surface.peekAt 1).text then
+    discard Surface.take
+    discard <| Surface.accept "invoke"
+    return .isolated
+  return if ← Surface.accept "invoke" then .invoke else .infer
+
+structure CallHead where
+  start : Token
+  policy : CallPrefix
+  target : String
+
+def CallHead.read (worker := false) : Parse CallHead := do
+  return ⟨← Surface.peek, ← CallPrefix.parse worker, ← declaredWord ["("]⟩
+
+def CallPrefix.opcode (policy : CallPrefix) (args : List String) : Except String String := do
+  match policy with
+  | .permit items => return Core.Effects.callSpelling (← items.mapM (permitActual args))
+  | .isolated => return "call.isolated"
+  | .invoke | .infer => return "call"
+
+/-- A joined operand may start with a private root and still name a field
+    or index. Only the complete simple name can introduce a slot. -/
+def simpleDestination (dst : String) : Bool :=
+  Identifier.valid dst || (privateName dst &&
+    (dst.toSubstring.drop privateStem.length).all (fun c => c.isAlphanum || c == '_'))
+
+/-- Number of implicit word destinations in the logical operation spelling. -/
+def wordResults : String → Nat
+  | "divmod" => 2
+  | "set" | "shl" | "shr" | "clz" | "ctz" | "sext" | "sar" | "mulhi"
+  | "bytes.load" | "bytes.read" | "span.load"
+  | "view.len" | "array.len" | "bytes.len" | "span.len" | "slots.len" | "buffer.len" | "slice.len" | "owner.len"
+  | "slots.capacity" | "buffer.capacity" | "slice.equal" => 1
+  | op => if (Source.LayoutQuery.fromOp? op).isSome || op.startsWith "select." || (Core.IR.LaneOp.parse? op).isSome then 1 else 0
+
+/-- A fresh destination receives the shape selected by the operation.
+    The checked operation still establishes permission and loan origin. -/
+inductive ResultShape where
+  | range | slice | copy | item | loan | cell | buffer | payload (tag : String)
+
+def ResultShape.operands? (op : String) (args : List String) : Option (ResultShape × List String × String) :=
+  match op, args with
+  | "view.open", [dst,src,_,_] => some (.range,[dst],src)
+  | "slice.open", [dst,src,_,_] => some (.slice,[dst],src)
+  | "dup", [dst,src] => some (.copy,[dst],src)
+  | "cell.from_buffer", [dst,src] => some (.cell,[dst],src)
+  | "buffer.from_cell", [dst,src] => some (.buffer,[dst],src)
+  | "slots.take", [src,_,dst] | "buffer.take", [src,dst] | "cell.take", [src,dst] => some (.item,[dst],src)
+  | "slots.borrow", [dst,src,_] | "buffer.borrow", [dst,src,_]
+  | "cell.borrow", [dst,src,_] | "cell.borrow", [dst,src] => some (.loan,[dst],src)
+  | "case", src :: tag :: dst :: rest => some (.payload tag,dst :: rest,src)
+  | _, _ => none
+
+def ResultShape.types? (shape : ResultShape) (calls : Callables) (records : RecordShapes)
+    (parent : Option String) : Option (List String) := do
+  let spelling ← parent
+  let ty ← calls.storageType? spelling
+  match shape with
+  | .range =>
+    guard (ty matches .view ..)
+    return [unanchored spelling]
+  | .slice => return [(Core.Ty.slice (← ty.sliceElement?)).spelling]
+  | .copy => return [ty.referent.spelling]
+  | .cell =>
+    let .buf elem := ty | none
+    return [(Core.Ty.cell elem).spelling]
+  | .buffer =>
+    let .cell elem := ty | none
+    return [(Core.Ty.buf elem).spelling]
+  | .item | .loan =>
+    let elem ← match ty.referent with
+      | .buf e | .slots e | .cell e => some e
+      | _ => none
+    return [(if shape matches .loan then .ref elem else elem : Core.Ty).spelling]
+  | .payload tag =>
+    let (value, shared) ← records.variant? spelling
+    let fields ← (records.fields value (some tag)).toOption
+    return fields.map fun (_,t) => records.caseType value shared t
+
+end Vive.Surface.Frame

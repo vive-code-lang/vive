@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration.Solver
-import ViveProofs.Effects.Generation.Flow
+import Vive.Surface.Elaboration.Problem
+import ViveProofs.Parser.Pass
 
 namespace ViveProofs.Effects.Generation
 

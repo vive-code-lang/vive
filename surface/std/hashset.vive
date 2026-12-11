@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 module std.hashset;
-pub domain Count = 0..18446744073709551615;
-pub domain Key = 0..18446744073709551615;
-pub domain Value = 0..18446744073709551615;
+pub domain Count = word;
+pub domain Key = word;
+pub domain Value = word;
 pub domain Found = 0..1;
 pub domain Inserted = 0..1;
-pub domain Done = 0..0;
-pub domain Empty = 0..0;
-pub domain Refused = 0..0;
+pub domain Done = 0;
+pub domain Empty = 0;
+pub domain Refused = 0;
 pub resource Set using release;
 
 pub init(reserve:Count)->Result[Set,Refused] = set_init[word];

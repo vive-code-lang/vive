@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Substitution
-import Vive.Core.Typing.Permissions
+import Vive.Core.Typing.Duties
 import Vive.Core.Requirements.StructuralProof
 import Vive.Core.Reference.FrameOccupancy.Inventory
 import Vive.Core.Reference.Typing.Frame
@@ -76,13 +76,16 @@ private theorem nominal {r : Record} (found : findDecl? rs Record.name n = some 
   split
   · exact covers
   · intro ts member t hit
-    obtain ⟨tag,_,rfl⟩ := List.mem_map.mp member
+    obtain ⟨i,at_⟩ := List.getElem?_of_mem member
+    rw [Record.payloadTypes_at] at at_
+    obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp at_
     exact covers t (part hit)
 
 /-- With all parameter requirements discharged, a value permitting
     duplication or forgetting contains zero owner assets. -/
 theorem inert_permission (h : Ty.useParams rs use t = some []) (unshared : (use == .share) = false) : Inert rs t := by
-  simp only [Ty.useParams,Ty.useFields,unshared,Bool.false_eq_true,↓reduceIte] at h
+  simp only [Ty.useParams,ValueUse.step,unshared,Bool.false_eq_true,↓reduceIte] at h
+  unfold ParamStep.value at h
   apply closed h
   intro ty P ok empty elems
   cases ty <;> try contradiction

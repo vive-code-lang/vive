@@ -7,8 +7,9 @@ from pathlib import Path
 import subprocess
 from threading import Lock
 
-ROOT = Path(__file__).resolve().parents[2]
-BINARY = ROOT / 'core/.lake/build/bin/surfaceCompiler'
+from .native_driver import COMPILER, CORE, INSTALLED
+
+BINARY = COMPILER if INSTALLED else CORE / '.lake/build/bin/surfaceCompiler'
 
 
 @dataclass(frozen=True)
@@ -35,8 +36,9 @@ class Diagnostic(Exception):
 class Frontend:
     """One ordered JSON-lines stream per process. Each request supplies its own inputs."""
 
-    def __init__(self):
+    def __init__(self, *, env=None):
         self.process = None
+        self.env = env
         self.pid = os.getpid()
         self.lock = Lock()
 
@@ -59,7 +61,8 @@ class Frontend:
         data = json.dumps(dict(operation=operation, **fields), ensure_ascii=False, default=os.fspath)
         with self.lock:
             if self.process is None:
-                self.process = subprocess.Popen([str(BINARY), 'serve'], stdin=subprocess.PIPE,
+                args = [str(BINARY), 'surface', 'serve'] if INSTALLED else [str(BINARY), 'serve']
+                self.process = subprocess.Popen(args, env=self.env, stdin=subprocess.PIPE,
                                                 stdout=subprocess.PIPE, text=True, encoding='utf-8')
             try:
                 self.process.stdin.write(data + '\n')
@@ -84,3 +87,11 @@ class Frontend:
 _default = Frontend()
 atexit.register(_default.close)
 request = _default.request
+
+
+def entry_path(source, directory):
+    """Resolve a command spelling in its caller's project, including bundled entries."""
+    path = directory / source
+    if str(source).startswith(('std.', 'std/')) and not path.is_file():
+        return Path(request('entry-path', path=source, directory=directory))
+    return path

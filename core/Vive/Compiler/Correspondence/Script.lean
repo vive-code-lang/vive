@@ -1,0 +1,136 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Associations
+import Vive.Core.Check.Operands
+import Vive.Core.Check.PlaceOperands.Plan
+import Vive.Core.DeferredIndex
+import Vive.Core.SourceScope
+import Vive.Core.ValueInputs
+import Vive.Source.Syntax
+import Vive.Surface.Frame.Observations
+
+/-! A resolved lexical script keeps named continuations and records
+    operand reads, predicates and counts before physical placement. -/
+namespace Vive.Compiler.Correspondence.Frame
+open Core
+
+structure WordUse where
+  operator : String
+  wrapping : Bool
+  left : Arg
+  right : Arg
+  result : Nat
+  start : Nat
+  stop : Nat
+  refusal : Option Nat
+  framed : Bool := true
+  deriving Inhabited
+
+structure ReadUse where
+  place : Nat
+  saved : Nat
+  start : Nat
+  stop : Nat
+  deriving Inhabited
+
+structure Lifetime where
+  source : Arg
+  saved : Arg
+  start : Nat
+  stop : Nat
+
+namespace Lifetime
+
+/-- Reading a projected value directly or issuing a reference to it. -/
+inductive Access where
+  | field
+  | loan
+  deriving DecidableEq, Repr
+
+inductive Mode where
+  | value
+  | selected (kind : Access) (path : Core.PlacePath)
+
+end Lifetime
+
+abbrev Route := Surface.Frame.BooleanContext Nat
+
+/-- Lexical short circuit. An unneeded operand is skipped. -/
+def destination : Route → Bool → Nat
+  | .result yes no, value => if value then yes else no
+  | .negate outer, value => destination outer (!value)
+  | .both rhs outer, value => if value then rhs else destination outer false
+  | .either rhs outer, value => if value then destination outer true else rhs
+
+structure Predicate where
+  operator : String
+  negate : Bool
+  left : Arg
+  right : Arg
+  site : Nat
+  alternatives : Route
+  destination : Option Nat
+  deriving Inhabited
+
+/-- Named continuations express fallthrough, refusal or a jump to a label.
+    The action has resolved operands, but has no physical successor PC. -/
+inductive Statement where
+  | halt (ok : Bool)
+  | fault
+  | jump (label : String)
+  | effect (op : Op) (edge : Check.Continuation)
+  deriving Inhabited
+
+structure Script where
+  frame : Proc
+  forms : Array Statement
+  products : Check.PlaceOperands.Plan
+  scope : ProcedureScope
+  calculations : List WordUse
+  reads : List ReadUse := []
+  loans : List ReadUse := []
+  predicates : List Predicate := []
+  counts : List Surface.Frame.CountLoop := []
+  literals : Std.HashMap String Vive.Source.Declaration := {}
+  /-- Lexical exclusive children in the order of their lowered bounds. -/
+  children : List String := []
+  /-- First matching label, shared by edge, loop and lexical marker checks. -/
+  labels : {index // index = Analysis.Associations.ofList frame.labels} := ⟨_,rfl⟩
+  /-- Staged arguments have distinct body and publication layouts. -/
+  operands : Thunk {s // s = Check.OperandScope.ofProc (ValueInputs.bodyScope frame)} :=
+    deferredIndex fun _ => ⟨_,rfl⟩
+  publicSlots : Thunk {s // s = Check.OperandScope.ofProc frame} :=
+    deferredIndex fun _ => ⟨_,rfl⟩
+
+def Script.childBounds? (s : Script) (d : Proc) (name : String) : Option ChildWindow := do
+  d.childWindows[← s.children.idxOf? name]?
+
+/-- Bind symbolic edges once for the whole command stream. The first
+    declaration of a label and the first refusal retain their priority. -/
+structure Script.Reader where
+  frame : Proc
+  forms : Array Statement
+  labels : Analysis.Associations String Nat
+  refusal : Thunk (Option Nat)
+
+def Script.reader (s : Script) : Script.Reader :=
+  ⟨s.frame, s.forms, s.labels.val, deferredIndex fun _ => s.forms.findIdx? (· matches .halt false)⟩
+
+def Script.Reader.next (r : Script.Reader) (i : Nat) (ok : Bool) (edge : Check.Continuation) : Option Nat :=
+  match edge with
+  | .next => some (i+1)
+  | .propagate => if ok then some (i+1) else r.refusal.get
+  | .otherwise label => if ok then some (i+1) else r.labels.lookup label
+  | .target label => r.labels.lookup label
+  | .branch yes no => r.labels.lookup (if ok then yes else no)
+
+def Script.Reader.fetch (r : Script.Reader) (i : Nat) : Option Instr := do
+  match ← r.forms[i]? with
+  | .halt ok => return .ret ok
+  | .fault => return .fault
+  | .jump dest => return .jump (← r.labels.lookup dest)
+  | .effect op edge => return .step op (← r.next i true edge) (← r.next i false edge)
+
+abbrev Script.next (s : Script) := s.reader.next
+abbrev Script.fetch (s : Script) := s.reader.fetch
+
+end Vive.Compiler.Correspondence.Frame

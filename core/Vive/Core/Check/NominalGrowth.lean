@@ -29,15 +29,20 @@ theorem named (m : .named n ts ∈ terms t) : n ∈ recordDeps t := by
 termination_by sizeOf t
 decreasing_by exact Typing.Nominals.smaller h
 
-abbrev Records := Std.HashMap String Record
+abbrev Records := String → Option Record
 
-private def own (ns : Records) (caller : String) (es : List Edge) : Ty → List Edge
-  | .named n args => TypeGrowth.add es caller n ((ns[n]?.map Record.params).getD []) args
-  | _ => es
+private def own (ns : Records) (caller : String) :=
+  Typing.Nominals.onNamed fun es n args => TypeGrowth.add es caller n (((ns n).map Record.params).getD []) args
 
-private theorem parts_eq (ns caller es t) :
-    fieldInstances ns caller es t = (parts t).foldl (fieldInstances ns caller) (own ns caller es t) := by
-  cases t <;> simp [fieldInstances,parts,own]
+private theorem instances (ns caller es t) :
+    fieldInstances ns caller es t = (terms t).foldl (own ns caller) es :=
+  Typing.Nominals.foldNamed_eq _ _ _
+
+private theorem retained (ns caller) (t : Ty) (es) : es ⊆ own ns caller es t := by
+  unfold own Typing.Nominals.onNamed
+  split
+  · exact TypeGrowth.retains _ _ _ _ _
+  · exact fun _ h => h
 
 private theorem accumulate {f : List Edge → α → List Edge} {xs : List α}
     (step : ∀ x ∈ xs, ∀ es, es ⊆ f es x) (seed) : seed ⊆ xs.foldl f seed := by
@@ -55,27 +60,14 @@ private theorem cover {f : List Edge → α → List Edge} {xs : List α}
   | tail _ _ ih => exact ih (List.forall_mem_cons.mp step).2 _
 
 private theorem keeps (ns caller) (t : Ty) (es) : es ⊆ fieldInstances ns caller es t := by
-  rw [parts_eq]
-  have step (c) (h : c ∈ parts t) := keeps ns caller c
-  have more := accumulate step (own ns caller es t)
-  intro e mem
-  apply more
-  unfold own
-  split
-  · exact TypeGrowth.retains _ _ _ _ _ mem
-  · exact mem
-termination_by sizeOf t
-decreasing_by exact Typing.Nominals.smaller h
+  rw [instances]
+  exact accumulate (fun u _ => retained ns caller u) es
 
 theorem supplies (ns caller) (site : .named n args ∈ terms t) (es) :
-    TypeGrowth.Supplies (fieldInstances ns caller es t) caller n ((ns[n]?.map Record.params).getD []) args := by
+    TypeGrowth.Supplies (fieldInstances ns caller es t) caller n (((ns n).map Record.params).getD []) args := by
   intro e h
-  rw [parts_eq]
-  rcases mem_terms.mp site with rfl | ⟨c,hc,inside⟩
-  · exact accumulate (fun x _ => keeps ns caller x) _ (TypeGrowth.supplies _ _ _ _ _ h)
-  exact cover (fun x _ => keeps ns caller x) hc (fun prev => supplies ns caller inside prev h) _
-termination_by sizeOf t
-decreasing_by exact Typing.Nominals.smaller hc
+  rw [instances]
+  exact cover (fun u _ => retained ns caller u) site (fun _ => TypeGrowth.supplies _ _ _ _ _ h) es
 
 def edges (rs : List Record) (ns : Records) := rs.foldl (fun acc r =>
   r.fields.foldl (fun acc f => fieldInstances ns r.name acc f.ty) acc) []
@@ -84,7 +76,7 @@ private theorem swap {xs : List α} {ys : List β} (mem : (x,y) ∈ xs.zip ys) :
   induction xs generalizing ys <;> cases ys <;> simp_all
   rcases mem with ⟨rfl,rfl⟩ | later <;> simp_all
 
-def Named (rs : List Record) (ns : Records) := ∀ n, ns[n]? = findDecl? rs Record.name n
+def Named (rs : List Record) (ns : Records) := ∀ n, ns n = findDecl? rs Record.name n
 
 theorem covered (names : Named rs ns) : Typing.Nominals.dependencies rs ⊆ edges rs ns := by
   intro e m
@@ -150,7 +142,7 @@ theorem ordered (unique : (rs.map Record.name).Nodup) (names : Named rs ns)
     rw [h] at ok
     obtain ⟨_,_,hit⟩ := Result.bind_ok ok
     obtain ⟨_,accept,_⟩ := Result.bind_ok hit
-    exact ⟨_,recursive names accept⟩
+    exact ⟨_,recursive names (TypeGrowth.checked accept)⟩
 
 theorem perm (ok : Ranked xs r) (unique : (xs.map Record.name).Nodup) (same : xs.Perm ys) : Ranked ys r := by
   intro e h
@@ -164,17 +156,13 @@ theorem perm (ok : Ranked xs r) (unique : (xs.map Record.name).Nodup) (same : xs
 
 end NominalGrowth
 
-theorem records_ranked (ok : checkRecords p = .ok sorted) :
-    ∃ r, Typing.Nominals.Ranked p.records r ∧ Typing.Nominals.Ranked sorted r := by
-  have unique := records_distinct ok
-  obtain ⟨_,_,rest⟩ := Result.bind_ok ok
-  obtain ⟨_,_,order_⟩ := Result.bind_ok rest
-  obtain ⟨r,ranked⟩ := NominalGrowth.ordered unique (indexed_findDecl? unique) order_
-  exact ⟨r,ranked,NominalGrowth.perm ranked unique (orderRecords_perm order_).symm⟩
+theorem CheckedRecords.ranked (scope : CheckedRecords source sorted) :
+    ∃ r, Typing.Nominals.Ranked source r ∧ Typing.Nominals.Ranked sorted r := by
+  obtain ⟨r,ranked⟩ := NominalGrowth.ordered scope.distinct (fun _ => rfl) scope.order
+  exact ⟨r,ranked,NominalGrowth.perm ranked scope.distinct scope.perm.symm⟩
 
-theorem records_admitted (ok : checkDeclarations p locals recheck = .ok rs) : Typing.Nominals.Admitted rs := by
-  obtain ⟨_,checked⟩ := records_checked ok
-  obtain ⟨r,ranked,_⟩ := records_ranked checked
-  exact (NominalGrowth.perm ranked (records_distinct checked) (declaration_records ok).symm).admitted
+theorem CheckedRecords.admitted (scope : CheckedRecords source rs) : Typing.Nominals.Admitted rs := by
+  obtain ⟨_,_,ranked⟩ := scope.ranked
+  exact ranked.admitted
 
 end Vive.Core.Check

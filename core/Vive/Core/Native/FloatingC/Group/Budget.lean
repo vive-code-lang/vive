@@ -38,20 +38,45 @@ def child (weights : Weights) (f : Member p u) (pc : Nat) :=
 def charge (weights : Weights) (f : Member p u) (pc : Nat) :=
   1 + child weights f pc + future weights f pc
 
-private def sweep (members : List (Member p u)) (weights : Weights) : Weights :=
-  members.foldr (fun f w =>
-    (List.range f.proc.code.size).foldr (fun pc table => table.insert (f.key,pc) (charge table f pc)) w) weights
+-- Compare old costs only until the first change. The rest of that
+-- sweep can then write the proposed costs without another lookup.
+private def update (f : Member p u) (pc : Nat) (state : Weights × Bool) :=
+  let (table,changed) := state
+  let steps := charge table f pc
+  if changed || steps != remaining table f pc then (table.insert (f.key,pc) steps,true) else state
+
+private def sweep (members : List (Member p u)) (weights : Weights) : Weights × Bool :=
+  members.foldr (fun f w => (List.range f.proc.code.size).foldr (update f) w) (weights,false)
+
+-- A round that changed no entry has reached the fixed point.
+private def propose (members : List (Member p u)) : Nat → Weights → Weights
+  | 0, table => table
+  | rounds+1, table =>
+    let (next,changed) := sweep members table
+    if changed then propose members rounds next else next
 
 variable {links : Links p u}
 
 def Image.weights (c : Image p n sym u links) : Weights :=
-  c.members.foldl (fun table _ => sweep c.members table) {}
+  propose c.members c.members.length {}
 
 def Image.budget (c : Image p n sym u links) := remaining c.weights c.root 0
 
-abbrev Image.Forward (c : Image p n sym u links) :=
+abbrev Weights.Covers (table : Weights) (members : List (Member p u)) :=
+  ∀ f ∈ members, ∀ pc ∈ f.pcs, charge table f pc ≤ remaining table f pc
+
+-- Take the proposal before traversing the members, so each PC checks
+-- the same table instead of repeating the sweeps for the whole group.
+instance (table : Weights) (members : List (Member p u)) : Decidable (table.Covers members) := by
+  unfold Weights.Covers
+  infer_instance
+
+abbrev Image.Forward (c : Image p n sym u links) := c.weights.Covers c.members
+
+/-- Recover the root's bound from the table that passed the check. -/
+def Image.budget? (c : Image p n sym u links) : Option {steps : Nat // c.Forward ∧ steps = c.budget} :=
   let table := c.weights
-  ∀ f ∈ c.members, ∀ pc ∈ f.pcs, charge table f pc ≤ remaining table f pc
+  if checked : table.Covers c.members then some ⟨remaining table c.root 0, checked, rfl⟩ else none
 
 theorem continuation (weights : Weights) {f : Member p u} (fetch : f.proc.code[i]? = some ins) (edge : j ∈ Instr.successors ins) :
     remaining weights f j ≤ future weights f i := by

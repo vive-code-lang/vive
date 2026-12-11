@@ -1,5 +1,4 @@
-import owned_vector.vive
-import compaction.vive
+imports owned_vector compaction
 
 # The scan owns the backing. Only the selected interval can supply a visit.
 resource VectorRetain<T> cursor:compact<T> left:word
@@ -7,10 +6,8 @@ resource VectorRetainVisit<T> cursor:compact<T> left:word
 
 places: word
 
-places item:T
-places vec:Vector<T>
-places scan:VectorRetain<T>
-places visit:VectorRetainVisit<T>
+places item:T vec:Vector<T>
+places scan:VectorRetain<T> visit:VectorRetainVisit<T>
 
 namespace vector
 
@@ -53,7 +50,7 @@ fn visit<T> take scan -> visit, item ! scan
     pack visit ..
 
 # Only a successful compact.next produces a visit, so its keep has a vacancy.
-fn refill<T> take visit take item -> scan ! scan
+fn refill<T> take visit item -> scan ! scan
   unpack visit ..
   refill:
   compact.keep cursor item else refill

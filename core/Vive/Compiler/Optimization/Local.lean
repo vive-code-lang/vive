@@ -68,6 +68,16 @@ theorem performed (site : f.proc.code[f.pc]? = some i) (action : ordinary i) :
     dsimp only [perform]
     cases runOp policy f.slots mem op <;> rfl
 
+theorem perform_successor (ran : perform j policy t mem = .ok out) : out.pc ∈ j.successors := by
+  cases j with
+  | ret _ | fault => cases ran
+  | jump _ => cases ran; simp [Instr.successors,Instr.edges]
+  | step op y n =>
+    dsimp only [perform] at ran
+    cases raw : runOp policy t mem op <;> rw [raw] at ran
+    · contradiction
+    · cases ran; exact runOp_successor raw
+
 /-- Each reached continuation may have a different set of live temporaries. -/
 abbrev Positions := Nat → Hidden
 
@@ -76,20 +86,29 @@ def Covers (positions : Positions) (changed : Hidden) (i : Instr) :=
 
 instance (positions changed i) : Decidable (Covers positions changed i) := by unfold Covers; infer_instance
 
-inductive Together (positions : Positions) : Result After → Result After → Prop where
-  | error : Together positions (.error msg) (.error other)
-  | done (slots : Agree (positions pc) a b) : Together positions (.ok ⟨pc,a,m⟩) (.ok ⟨pc,b,m⟩)
+/-- Describe how two frames agree at a reached label. -/
+abbrev Relation := Nat → Slots → Slots → Prop
 
-theorem Together.result (both : Together positions (.ok post) rhs) :
-    ∃ target, rhs = .ok ⟨post.pc,target,post.mem⟩ ∧ Agree (positions post.pc) post.slots target := by
+abbrev visible (positions : Positions) : Relation := fun pc => Agree (positions pc)
+
+inductive Paired (relation : Relation) : Result After → Result After → Prop where
+  | error : Paired relation (.error msg) (.error other)
+  | done (slots : relation pc a b) : Paired relation (.ok ⟨pc,a,m⟩) (.ok ⟨pc,b,m⟩)
+
+abbrev Together (positions : Positions) := Paired (visible positions)
+
+theorem Paired.result (both : Paired relation (.ok post) rhs) :
+    ∃ target, rhs = .ok ⟨post.pc,target,post.mem⟩ ∧ relation post.pc post.slots target := by
   cases both
   exact ⟨_,rfl,by assumption⟩
 
-structure Local (m : Hidden) (next : Positions) (shape : Point) (before after : Instr) : Prop where
+structure Action (here : Slots → Slots → Prop) (next : Relation) (shape : Point) (before after : Instr) : Prop where
   left : ordinary before
   right : ordinary after
-  step : ∀ {s t mem policy}, Holds shape s → Agree m s t →
-    Together next (perform before policy s mem) (perform after policy t mem)
+  step : ∀ {s t mem policy}, Holds shape s → here s t →
+    Paired next (perform before policy s mem) (perform after policy t mem)
+
+abbrev Local (m : Hidden) (next : Positions) := Action (Agree m) (visible next)
 
 theorem Local.jump (arrives : m.covered (next dst)) : Local m next shape (.jump dst) (.jump dst) :=
   ⟨rfl,rfl,fun _ eq => .done (eq.widen arrives)⟩

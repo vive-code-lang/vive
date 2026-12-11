@@ -52,8 +52,9 @@ inductive Command
   | member (source : String)
 
 def command (raw physical : String) : Command :=
-  let text := if Vive.Surface.Frame.FamilyDirective.control raw.toSubstring.trimLeft ||
-      Vive.Surface.Frame.FamilyDirective.invokes raw.toSubstring then raw.trimLeft else physical.trimLeft
+  let directive := Vive.Surface.Frame.FamilyDirective.control? raw.toSubstring.trimLeft
+  let text := if directive.isSome || Vive.Surface.Frame.FamilyDirective.invokes raw.toSubstring
+              then raw.trimLeft else physical.trimLeft
   if Vive.Source.AssemblyText.header raw.toSubstring then .instructions text
   else match words true text with
     | "static"::"for"::_ => .loop text
@@ -61,7 +62,7 @@ def command (raw physical : String) : Command :=
     | ["static","else"] => .alternative
     | "static"::"let"::_ => .local_ text
     | "expand"::_ => .call text
-    | _ => if bodyMarker text then .local_ text else .member text
+    | _ => if directive == some "let" || bodyMarker text then .local_ text else .member text
 
 def Syntax (sg cg : Rules) (path : String) : Command → Prop
   | .instructions s => s = "" ∨ ((words true s).head? = some "clobber" ∧ Member cg s)

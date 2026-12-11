@@ -1,6 +1,6 @@
 # Clone into an existing vector interval
 
-From a built `core/` checkout, run `python3 bench/clone-from-slice/check.py "$PWD" /tmp/vive-clone-slice`; add `--borrowed` for the borrowed-input fixture. The output directory holds generated products.
+From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run `python3 bench/clone-from-slice/check.py "$PWD" /tmp/vive-clone-slice`. Add `--borrowed` for the borrowed-input fixture. The output directory holds generated products.
 
 `slice_clone_from<T>` takes a borrowed source slice and an owned destination vector. It validates the destination interval and checks equal lengths before replacing an element. Each visit lends the source item and transfers the original destination item. A provider can update and return that item, including its existing allocation, or settle it and return a replacement. A completed step writes back to the same position. Finishing early leaves every unvisited destination unchanged. The source remains borrowed throughout.
 
@@ -30,7 +30,9 @@ The following counts cover one clone into an existing destination, with construc
 
 ## Clone directly into a mutable child
 
-`slice_clone_from_by<P,T>` checks equal lengths before calling the provider. It lends each source item and gives the provider the original destination slot. The provider can reuse an allocation or replace it. On refusal, the slot still contains the item returned by the provider. A source in separate storage works with both whole and interior destinations. The checker rejects an overlapping loan. On compiler `8cb65a78`, it also rejects cloning from one split child into its disjoint sibling. [Implementation](../../std/slice_clone_by.vive) · [Overlapping receiver](borrowed-overlap.vive)
+`slice_clone_from_by<P,T>` checks equal lengths before calling the provider. It lends each source item and gives the provider the original destination slot. The provider can reuse an allocation or replace it. On refusal, the slot still contains the item returned by the provider. A source in separate storage works with both whole and interior destinations. [Implementation](../../std/slice_clone_by.vive)
+
+In the [overlapping receiver](borrowed-overlap.vive), `slice.view src right ?` borrows the right child. Cloning into `right` while reading `src` is rejected. The diagnostic names `right` and shows where `src` was bound. Change the destination to `left` to copy into the disjoint sibling. The older compiler `8cb65a78` also rejected that disjoint copy.
 
 Source `24cfc718` produced the same nine complete case, result and Reference tapes through both interfaces, including 14,837 original releases. Using the mutable child reduced instructions on each of the nine nonempty cases. The empty word case tied. The two empty boxed cases rose from 27 to 31 instructions. Each benchmark preflights the full destination digest with Rust and Clang++. [Replay with `--borrowed`](check.py) · [Instruction measurements with `--borrowed --instructions`](perf.py)
 

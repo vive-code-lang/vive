@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Lexical.Domain
 import ViveProofs.Concurrency.Serial
-import ViveProofs.Expressions.Views
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 
 namespace ViveProofs.Scheduling.Lexical
 open Vive.Core Reference
@@ -17,12 +16,12 @@ open Vive.Runtime.Service (RunOptions)
     the graph selected for this invocation. -/
 structure Certificate (program : Vive.Compiler.Correspondence.Lexical.Borrowed.Program) (graph : Checked) (name target : String) (denials : Denials := []) (nominal := false) (layout := Encoding.packet) where
   lexical : Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate program graph name target denials false nominal layout
-  parallel : Interference.Certificate (Vive.Compiler.Inspect.declarations graph) graph target
+  parallel : Interference.Certificate graph.declarations graph target
   replay : Serial.replayable graph
 
 def connect (c : Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate p g name target denials false nominal layout) :
     Result (Certificate p g name target denials nominal layout) := do
-  let parallel ← Interference.certify (Vive.Compiler.Inspect.declarations g) g target
+  let parallel ← Interference.certify g.declarations g target
   if ok : Serial.replayable g then return ⟨c,parallel,ok⟩
   throw "the selected workers lack a serial replay proof"
 

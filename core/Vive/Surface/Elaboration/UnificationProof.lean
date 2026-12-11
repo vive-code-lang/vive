@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.HashMap.Lemmas
 import Vive.Surface.Elaboration.Unification
 
 /-! A solution assigns a Surface type to each variable. An equation means
@@ -108,6 +109,17 @@ theorem raise_types (f : Forest) (i j : Var) :
   split
   · next h => rw [h.1]
   · rfl
+
+theorem link_types (f : Forest) (i j : Var) (h : Fixed f.nodes j) (k : Var) :
+    (cell (f.link i j h).nodes k).type = (cell f.nodes k).type := redirect_type f.nodes i j k
+
+theorem join_types (f : Forest) (i j : Var) (a : Fixed f.nodes i) (b : Fixed f.nodes j) (k : Var) :
+    (cell (f.join i j a b).1.nodes k).type = (cell f.nodes k).type := by
+  unfold Forest.join
+  dsimp only
+  split
+  · rw [link_types,raise_types]
+  · split <;> rw [link_types]
 
 private theorem raise_preserves (f : Forest) (i : Var) : Preserves f (f.raise i) :=
   preserves_of_paths _ _ (size_put ..) (raise_paths f i) (raise_types f i)

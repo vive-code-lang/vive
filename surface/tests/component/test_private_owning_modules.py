@@ -1,19 +1,17 @@
 """Independent module privacy/custody controls; runtime is a separate gate."""
 from contextlib import contextmanager
 from copy import deepcopy
-import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
 
+from surface.tests.fixtures.sources import load_fixture
+from surface.tests.fixtures.writer import UNCERTAINTY, writer_interface
 from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.component.test_consuming_variant_source import HERE, interface
 from surface.tools import context
 
 PACKET = Path(__file__).resolve().parents[1]/'modules/private-owning-variants'
-spec = importlib.util.spec_from_file_location('private_owning_sources', PACKET/'sources.py')
-sources = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sources)
+sources = load_fixture('private_owning_sources', PACKET / 'sources.py')
 
 
 class PrivateOwningModules(unittest.TestCase):
@@ -22,7 +20,7 @@ class PrivateOwningModules(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             entry = sources.materialize(root, **changes)
-            provider = Provider.for_source(HERE/'provider.vive', interface() if data is None else data)
+            provider = Provider.for_source(UNCERTAINTY/'provider.vive', writer_interface() if data is None else data)
             yield load(entry, provider), root, provider
 
     def refuse(self, codes, **changes):
@@ -132,7 +130,7 @@ flush_outcome(take owner:w.Dirty)->w.WriteState;
         self.refuse('S_LIBRARY', worker=public)
 
     def test_identical_physical_carrier_does_not_import_a_different_owner_policy(self):
-        data = interface()
+        data = writer_interface()
         alternate = deepcopy(next(p for p in data['procedures'] if p['name'] == 'discard_dirty'))
         alternate['name'] = 'other_discard'
         data['procedures'].append(alternate)

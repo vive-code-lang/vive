@@ -1,30 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.BitDemand.Masks
 import Vive.Core.SSA.WordFacts
 
+/-! Propagate demands back through SSA values and project the result
+    onto the checked procedure's comparison and load sites. -/
 namespace Vive.Core.BitDemand
 open SSA.WordFacts
-
-abbrev Mask := UInt64
-private def all : Mask := 0xffffffffffffffff
-
-def shifts (op : Bin) (need : Mask) (amount : Known) : Mask := Id.run do
-  if amount.low == amount.high then
-    return if op matches .shl then need >>> (amount.low % 64) else need <<< (amount.low % 64)
-  let (lo,hi) := if amount.high < 64 then (amount.low.toNat,amount.high.toNat) else (0,63)
-  let mut used : Mask := 0
-  for i in [lo:hi+1] do
-    used := used ||| (if op matches .shl then need >>> i.toUInt64 else need <<< i.toUInt64)
-  return used
-
-/-- Required operand bits for the currently observed result bits. -/
-@[inline] def operands [Monad m] (facts : α → m Known) (f : Bin) (a b : α) (need : Mask) : m (Mask × Mask) :=
-  match f with
-  | .band => do pure (need &&& ~~~(← facts b).zeros, need &&& ~~~(← facts a).zeros)
-  | .bor => do pure (need &&& ~~~(← facts b).ones, need &&& ~~~(← facts a).ones)
-  | .xor => pure (need,need)
-  | .shl | .shr => do pure (shifts f need (← facts b),63)
-  | .add | .sub | .mul => pure (through need,through need)
-  | _ => pure (all,all)
 
 structure Demand where
   masks : Std.HashMap SSA.Value Mask := {}
@@ -74,6 +55,12 @@ def seed (p : CheckedProc) (inputs : Inputs) (exitMask : Exits) : Demand := Id.r
     | _ => d := d.observe op
   return d
 
+/-- Only SSA uses receive masks. When a join can lie on a cycle, keep
+    the query order because the first visit seeds the cycle's cached bounds. -/
+@[inline] def operandFacts (c : Context) (target source : SSA.Word) : StateM Cache Known :=
+  if target matches .use .. || c.mayCycle.get
+    then wordFacts c source else pure {}
+
 @[inline] def propagate (c : Context) (v : SSA.Value) (d : Demand) : StateM Cache Demand := do
   let need := d.masks.get! v
   match v with
@@ -91,7 +78,7 @@ def seed (p : CheckedProc) (inputs : Inputs) (exitMask : Exits) : Demand := Id.r
       | some yes => return d.word (if yes then x else y) need
       | none => return (d.word x need).word y need
     | .bin f _ a b =>
-      let (ma,mb) ← operands (wordFacts c) f a b need
+      let (ma,mb) ← operands (operandFacts c) f a b need
       return (d.word a ma).word b mb
     | _ => return d
   | _ => return d
@@ -106,63 +93,6 @@ partial_fixpoint
 
 def solve (c : Context) (inputs : Inputs) (exits : Exits) : StateM Cache Demand :=
   drain c (seed c.p inputs exits)
-
-/-- Every physical read lives inside the logical access whose success or refusal
-    Core observes. Both backends take the checked extent from this record. -/
-structure Footprint where
-  logical : ByteLayout
-  layout : ByteLayout
-  offset : Nat
-  shift : Nat
-  within : offset + layout.bytes ≤ logical.bytes
-  deriving Repr
-
-def Footprint.full (logical : ByteLayout) : Footprint :=
-  ⟨logical,logical,0,0,by simp⟩
-
-instance : Inhabited Footprint := ⟨.full .u8⟩
-
-theorem Footprint.fits (f : Footprint) {index extent : Nat} (admitted : index + f.logical.bytes ≤ extent) :
-    index + f.offset + f.layout.bytes ≤ extent := by
-  have := f.within
-  omega
-
-def window? (logical : ByteLayout) (need : Mask) : Option Footprint := do
-  let bytes := (List.range logical.bytes).filter fun i => (need >>> (i*8).toUInt64) &&& 255 != 0
-  let first ← bytes.head?
-  let last ← bytes.getLast?
-  -- Narrow to a single native integer load. Reading a three-byte prefix
-  -- of a four-byte field would split that load and its vector lanes.
-  let layouts := if logical.bigEndian then [.u8,.u16be,.u32be] else [.u8,.u16le,.u32le]
-  let smaller : {l : ByteLayout // l.bytes < logical.bytes} ← (layouts : List ByteLayout).findSome? fun l =>
-    if h : last-first+1 ≤ l.bytes ∧ l.bytes < logical.bytes then some ⟨l,h.2⟩ else none
-  let low := min first (logical.bytes-smaller.val.bytes)
-  have room : low ≤ logical.bytes - smaller.val.bytes := Nat.min_le_right _ _
-  have := smaller.property
-  let offset := if logical.bigEndian then logical.bytes-low-smaller.val.bytes else low
-  return ⟨logical,smaller.val,offset,low*8,by dsimp [offset]; split <;> omega⟩
-
-structure Plan where
-  decisions : Std.HashMap Nat Bool := {}
-  windows : Std.HashMap Nat Footprint := {}
-  deriving Inhabited
-
-
-def Plan.read (p : Plan) (pc : Nat) (logical : ByteLayout) : Footprint :=
-  match p.windows[pc]? with
-  | some f => if f.logical = logical then f else .full logical
-  | none => .full logical
-
-theorem Plan.read_logical (p : Plan) (pc : Nat) (logical : ByteLayout) :
-    (p.read pc logical).logical = logical := by
-  unfold read
-  split
-  · split <;> first | assumption | rfl
-  · rfl
-
-theorem Plan.read_within (p : Plan) (pc : Nat) (logical : ByteLayout) :
-    (p.read pc logical).offset + (p.read pc logical).layout.bytes ≤ logical.bytes := by
-  simpa only [read_logical] using (p.read pc logical).within
 
 def hasWide (p : CheckedProc) := p.code.any fun
   | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. => l.bytes > 1

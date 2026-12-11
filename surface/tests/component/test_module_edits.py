@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from surface.tests.native import load
 from surface.tools.authored_source import Graph
-from surface.tools import context, edit
+from surface.tools import context, edit, typed_draft
 
 HERE = Path(__file__).resolve().parents[1] / 'modules'
 CASES = {case['id']: case for case in json.loads((HERE/'edit-cases.json').read_text())['cases']}
@@ -81,6 +81,22 @@ class ModuleEdits(unittest.TestCase):
         self.assertEqual(caught.exception.code, case['expected'])
         self.assertEqual(self.path.read_bytes(), self.original)
         self.assertEqual(list(self.root.glob('.*.edit-*')), [])
+
+    def test_draft_uses_bundled_byte_library_and_its_provider(self):
+        shutil.copyfile(HERE.parent/'stdlib/bytes/client.vive', self.path)
+        inspected = edit.inspect(self.path, 'window_reverse')
+        draft = typed_draft.preview(self.path, 'window_reverse', 9, 3, expected=inspected['revision'])
+        self.assertEqual(draft['focus']['original'], 'b.reverse(input[first..last])')
+
+    def test_draft_splices_a_conditional_expression_body(self):
+        self.path.write_text('module main;\npub pick(x:Word) -> Word => if x > 0 then x else 1 /* tail */;')
+        location = (self.path, 'pick', 2, 26)
+        draft = typed_draft.preview(*location)
+        self.assertEqual(draft['focus']['original'], 'if x > 0 then x else 1')
+        candidate = typed_draft.splice(*location, 'x + 2', expected=draft['revision'])
+        self.assertEqual(candidate['body'], '=> x + 2 /* tail */;')
+        edit.apply(self.path, 'pick', draft['revision'], candidate['body'])
+        self.assertEqual(typed_draft.preview(*location)['focus']['original'], 'x + 2')
 
     def test_context_expansion_reads_the_actual_dependency_body(self):
         case = CASES['context-expansion-uses-actual-dependency-file']

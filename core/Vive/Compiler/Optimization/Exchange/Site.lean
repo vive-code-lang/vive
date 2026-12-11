@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Entries
 import Vive.C.Exchange.Plan
 import Vive.Compiler.Optimization.Compaction.Emission
 import Vive.C.Resources.Registry
-import Vive.Compiler.Rendered
+import Vive.Compiler.Rendered.Emitted
 
 /-! The statement expected at a selected transfer site uses the
 actual worker's slot homes, word expressions and element type. -/
@@ -55,7 +56,7 @@ def Site.read : Instr → Option Site
   | .step op yes no => (Request.read op).map (⟨·,yes,no⟩)
   | _ => none
 
-def sites (q : CheckedProc) := q.code.toList.zipIdx.filterMap fun (i,pc) => (Site.read i).map (pc,·)
+def sites (q : CheckedProc) := Analysis.Indexed.entries q.code Site.read
 
 def arg := Compaction.position
 def place (e : Emitter) (slot : Nat) := C.Scalar.Parser.parsePlace (e.place slot)

@@ -102,7 +102,8 @@ theorem Step.advance (step : Step ts i j edit) (live : i+1 < ts.size) :
 theorem named_source (word : ts[i]!.text = "static")
     (name : ts[afterBinderAt ts i+1]?.map Token.text ≠ some "[") (row : Line ts i j) :
     Step ts i j none := by
-  have raw : tested? ts i = none := by simp [tested?,word,guard]
+  have noTest : testHead? ts i = none := by simp [testHead?,word,guard]
+  have raw : tested? ts i = none := by simp [tested?,noTest]
   refine .plain (fun t => name t.source) (.ordinary row (by simp [raw])) ?_
   intro ins call
   have first := call.first
@@ -111,11 +112,11 @@ theorem named_source (word : ts[i]!.text = "static")
   cases first with
   | names names =>
     have ordinary := names.ordinary
-    simp [word,reserved] at ordinary
+    simp [word,Frame.Logical.Calls.reserved] at ordinary
   | call _ candidate =>
     obtain ⟨h,target,valid,_⟩ := candidate.lead
     have same : h = i := by simpa [Callee,permission,word] using target
-    simp [Target,same,word,reservedHead,reserved] at valid
+    simp [Target,same,word,reservedHead,Frame.Logical.Calls.reserved] at valid
 
 theorem named_family (word : ts[i]!.text = "static") (one : ts[i+2]?.map Token.text ≠ some "(")
     (mark : ts[i+3]!.text = "in") (name : ts[i+4]?.map Token.text ≠ some "[") (row : Line ts i j) :

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Dependents.Closure
 import Vive.Core.Typing.Contracts
 
 namespace Vive.Core.Typing.Faults
@@ -25,13 +26,14 @@ private theorem initial : (∀ e ∈ start g, Implies s e) ↔
 
 private theorem instruction : (∀ e ∈ site g n q pc ins, Implies s e) ↔
     ((ins.faultArgsWith (fun name _ => s.contains name)).isSome → g.caller.name ∈ s) := by
-  unfold site
-  split
-  · simp [Implies,Instr.faultArgsWith]
-  · unfold Instr.faultArgsWith
-    split <;> simp_all [Implies]
-    rename_i contra
-    exact (contra _ _ _ _ _ _ rfl rfl rfl rfl rfl rfl).elim
+  have local_ (hit : Bool) :
+      (∀ e ∈ if hit then [(g.caller.name,none)] else [], Implies s e) ↔ (hit → g.caller.name ∈ s) := by
+    cases hit <;> simp [Implies]
+  specialize local_ (ins.faultArgsWith (fun _ _ => false)).isSome
+  cases ins
+  case' step op _ _ => cases op
+  case step.call => dsimp only [site,Instr.faultArgsWith]; simp [Implies]
+  all_goals exact local_
 
 private def seeds (xs : List Cause) := xs.filterMap fun (n,d) => if d.isNone then some n else none
 private def edges (xs : List Cause) := xs.filterMap fun (n,d) => d.map (n,·)
@@ -53,7 +55,7 @@ private def Closed (p : Checked) (n : Notes) (s : Set) :=
 private def Subset (a b : Set) := ∀ n ∈ a, n ∈ b
 
 private def solve (causes : List Cause) : Except Failure Set :=
-  ((dependents (edges causes) (seeds causes)).mapError (Failure.mk "" none)).map Std.HashSet.ofList
+  ((dependents (edges causes) (seeds causes)).mapError (Certification.Failure.mk "" none)).map Std.HashSet.ofList
 
 def collect (p : Checked) (n : Notes) := solve (Contracts.roots p n start site)
 
@@ -68,16 +70,8 @@ private theorem smallest (h : ∀ e ∈ cs, Implies faults e) :
     intro x
     simp [s,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
   refine ⟨s,by simp only [solve,done]; rfl,implies_iff.mpr ⟨?_,?_⟩,?_⟩
-  · intro x seed
-    apply (incl x).mpr
-    apply Decidable.byContradiction
-    intro miss
-    exact (unaffected_calls done miss).1 seed
-  · intro a b edge mem
-    apply (incl a).mpr
-    apply Decidable.byContradiction
-    intro miss
-    exact (unaffected_calls done miss).2 _ edge ((incl b).mp mem)
+  · exact fun x seed => (incl x).mpr ((dependents_closed done).1 seed)
+  · exact fun a b edge mem => (incl a).mpr ((dependents_closed done).2 a b edge ((incl b).mp mem))
   · exact fun x hx => Std.HashSet.mem_toList.mp (sub ((incl x).mp hx))
 
 private theorem least (h : Closed p n faults) :
@@ -164,33 +158,40 @@ private theorem faults_of_typed (typed : WellTyped p root n) : Closed p n n.faul
   cases Option.some.inj (hit.symm.trans fetch)
   exact permit.2.1
 
+/-- Blocking more calls preserves the actuals transferred by every
+    instruction that already faulted. -/
+private theorem transfer_mono {ins : Instr} {first next : String → List Ty → Bool}
+    (sub : ∀ name ts, first name ts → next name ts)
+    (args : ins.faultArgsWith first = some xs) : ins.faultArgsWith next = some xs := by
+  cases ins
+  case' step op _ _ => cases op
+  case step.call _ _ name ts _ _ =>
+    dsimp only [Instr.faultArgsWith] at args ⊢
+    split at args <;> try contradiction
+    rw [if_pos (sub name ts (by assumption))]
+    exact args
+  all_goals exact args
+
 private theorem fewer_args {ins : Instr} (sub : Subset src dst)
     (args : ins.faultArgsWith (fun name _ => src.contains name) = some xs) :
-    ins.faultArgsWith (fun name _ => dst.contains name) = some xs := by
-  unfold Instr.faultArgsWith
-  split <;> try assumption
-  · rename_i name ts args' ws y z
-    simp only [Instr.faultArgsWith] at args
-    have yes : name ∈ src := by simpa [Std.HashSet.mem_iff_contains] using congrArg Option.isSome args
-    simpa [Std.HashSet.mem_iff_contains.mp yes,Std.HashSet.mem_iff_contains.mp (sub _ yes)] using args
-  rename_i a b c d e
-  rw [Instr.faultArgsWith.eq_6 _ _ a b c d e] at args
-  exact args
+    ins.faultArgsWith (fun name _ => dst.contains name) = some xs :=
+  transfer_mono (fun name _ yes => Std.HashSet.mem_iff_contains.mp (sub name (Std.HashSet.mem_iff_contains.mpr yes))) args
 
 private theorem fewer_needs (sub : Subset src n.faulty) :
     needs g {n with faulty := src} q pc ins ⊆ needs g n q pc ins := by
-  simp only [needs]
+  dsimp only [needs]
   cases opts : ins.faultArgsWith (fun name _ => src.contains name) with
   | none => cases ins.faultArgsWith (fun name _ => n.faulty.contains name) <;> simp
   | some xs => simp [fewer_args sub opts]
 
 private theorem fewer_grants (sub : Subset src dst) (ok : Authorized p q pc held dst g ins) :
     Authorized p q pc held src g ins := by
-  unfold Authorized at *
-  split <;> try assumption
-  · obtain ⟨target,found,split,valid,frame,guard_,more⟩ := ok
+  cases ins
+  case' step op _ _ => cases op
+  case step.call =>
+    obtain ⟨target,found,split,valid,frame,guard_,more⟩ := ok
     exact ⟨target,found,split,valid,frame,fun h => guard_ (sub _ h),more⟩
-  split at ok <;> simp_all
+  all_goals exact ok
 
 theorem narrower_grants (sub : ∀ x ∈ src, x ∈ dst) (valid : Protocols p q held dst) : Protocols p q held src := by
   obtain ⟨leaf,entry,sites⟩ := valid

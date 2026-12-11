@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Running
 
 /-!
@@ -35,21 +36,17 @@ private def incoming (dst : List Nat) (src tag from_ : Nat) : Instr → Prop
 private instance : Decidable (incoming d s t i op) := by unfold incoming; split <;> infer_instance
 
 def Rejected (q : CheckedProc) (pc slot tag : Nat) :=
-  0 ∉ zone q pc slot tag ∧ ∀ j ∈ List.range q.code.size, incoming (zone q pc slot tag) slot tag j q.code[j]!
+  let dst := zone q pc slot tag
+  0 ∉ dst ∧ Certification.Every q.code (incoming dst slot tag)
 
 instance (q : CheckedProc) (pc slot tag : Nat) : Decidable (Rejected q pc slot tag) := by
   unfold Rejected
   infer_instance
 
-private theorem Rejected.entered (h : Rejected q dst src tag) {i : Nat} (site : q.code[i]? = some instr) :
-    incoming (zone q dst src tag) src tag i instr := by
-  obtain ⟨inside,read⟩ := Array.getElem?_eq_some_iff.mp site
-  simpa [getElem!_pos q.code i inside,read] using h.2 i (List.mem_range.mpr inside)
-
 private theorem Rejected.tested (h : Rejected q dst src tag) {i : Nat} {b : Bool}
     (site : q.code[i]? = some (.step op y z)) (eq : (if b then y else z) ∈ zone q dst src tag) :
     b = false ∧ excludes (zone q dst src tag) src tag i op := by
-  have edge := h.entered site
+  have edge := h.2 site
   cases b
   · exact ⟨rfl,edge.2 eq⟩
   · exact (edge.1 eq).elim
@@ -84,12 +81,12 @@ private theorem Rejected.avoided (proof : Rejected q dst src tag) (path : Marked
     (hit : pc ∈ zone q dst src tag) : ∀ payload, variantAt s src false ≠ .ok (tag,payload) := by
   induction path with
   | start => exact (proof.1 hit).elim
-  | jump _ fetch _ => exact (proof.entered fetch hit).elim
+  | jump _ fetch _ => exact (proof.2 fetch hit).elim
   | op _ fetch raw ih =>
     obtain ⟨no,from_⟩ := proof.tested fetch hit
     exact failed from_ raw no ih
   | denied _ fetch _ _ =>
-    have impossible := (proof.entered fetch).2 hit
+    have impossible := (proof.2 fetch).2 hit
     contradiction
   | call _ fetch _ _ _ _ _ | native _ fetch _ _ _ _ _ =>
     have impossible := (proof.tested fetch hit).2

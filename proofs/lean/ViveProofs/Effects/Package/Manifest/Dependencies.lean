@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Manifest
+import Vive.Surface.Package.Manifest.Declarations
 import ViveProofs.Effects.Package.Locals
 
 /-! The initial scope consists of successfully decoded external

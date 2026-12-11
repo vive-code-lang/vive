@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.Hosted
 import Vive.Core.Reference.Interleaving.Unwind
 import Vive.Core.Reference.Interleaving.Separation
 
@@ -189,7 +190,7 @@ theorem execute (c : Unwind source p name) (typed : Composition.Inputs p.records
       Balance (fun a => a.frame args) m (Ownership.remaining (.stop out.stop out.memory)) out.memory := by
   have observed := Schedule.executed ran
   let g := Runtime.Service.Grants.ofEntry c.proc.decl.capabilities.entry.model
-  let boot := Scheduler.privateBanks {protocols := g.shared,memory := m} (System.initial args.size).toArray c.proc.decl.locals.length
+  let boot := Scheduler.rootBanks c.proc args g m
   change ∃ ticks last w, Schedule.run p cfg policy (Execution.start c.proc args boot.1) boot.2 ticks =
     .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory at observed
   obtain ⟨_,_,_,done,equal⟩ := observed

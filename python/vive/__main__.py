@@ -1,36 +1,39 @@
 """Command-line interface for the installed compiler."""
 import os
-from pathlib import Path
 import sys
 
-from . import _package, compiler
+from . import _ROOT, _package, _version, compiler
+from .commands import USAGE, dispatch
 
 
 def main():
     args = sys.argv[1:]
     if args == ["--version"]:
-        from importlib.metadata import version
-        print(version("vive-compiler"))
+        print(_version())
         return
-    if not args or args[0] in ("--help", "-h"):
-        print("vive check FILE | run FILE | export FILE PROCEDURE SYMBOL | export-many ...\n"
-              "vive signature FILE_OR_PROJECT [--entry NAME]\n"
-              "vive inspect FILE PROCEDURE (PC | line:N) [--shorten] [--try LINE]...\n"
-              "vive loops FILE PROCEDURE [--proc INSTANCE] [--json]\n"
-              "vive package --help | build PROJECT | test PROJECT | run PROJECT")
+    route, args = dispatch(args)
+    if route == "help":
+        print(USAGE)
         return
-    cmd = args[0]
-    project = cmd in ("build", "test", "lock", "deps", "package")
-    if cmd in ("check", "run", "signature"):
-        path = Path(args[1]) if len(args) > 1 and not args[1].startswith("-") else Path(".")
-        project = path.is_dir() or path.suffix in (".toml", ".vpkg")
-    if project:
-        command, env = _package(*(args[1:] if cmd == "package" else args))
-        os.execve(command[0], command, env)
-    if cmd == "run":
-        args[0] = "reference"
+    if route == "package":
+        if not sys.flags.isolated:
+            command, env = _package(*args)
+            os.execve(command[0], command, env)
+        from .tools.packages.build import main as package_main
+        return package_main(args, compiler_path=compiler)
+    if route == "host":
+        if not sys.flags.isolated:
+            script = _ROOT / "surface/tools/driver_host.py"
+            os.execv(sys.executable, [sys.executable, "-I", script, *args])
+        sys.path.insert(0, str(_ROOT))
+        from surface.tools.driver_host import main as host_main
+        return host_main(args)
+    if route == "lsp":
+        os.environ["VIVE_EDITOR_PYTHON"] = sys.executable
+    if route in ("surface", "lsp"):
+        args = [route, *args]
     os.execv(compiler, [compiler, *args])
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

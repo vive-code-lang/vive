@@ -72,72 +72,21 @@ structure Summary (env : World I W V) (p : Checked) (f : I → Machine.Frame) (s
     Returns p e.policy (cost.bound e.units) (f x) (e.memory start) ok (e.slots out) (e.memory final)
   preflight : guardOnly = true → ∀ x, Preflight (env x).policy (f x) ((env x).memory start)
 
-namespace Summary
-variable {env : World I W V} {q : CheckedProc} {s : Template W V}
+variable {e : World I W V} {p : Checked} {f : I → Machine.Frame}
 
-def ret {ok : Bool} (here : q.code[pc]? = some (.ret ok)) :
-    Summary env p (site env q pc s) m :=
-  ⟨ok,s,m,⟨1,0⟩,true,fun x => by
-    dsimp only
-    rw [Cost.bound,Nat.zero_mul,Nat.add_zero]; exact ⟨_,Library.ret here,by simp [Prefix]⟩,
-    fun _ _ => .ret here⟩
+/-- An exact return on visible fields, with the full path cost. -/
+structure Completion (e : World I W V) (p : Checked) (f : I → Machine.Frame) (start : Nat)
+    (ok : Bool) (out : Template W V) (after : Nat) where
+  cost : Cost
+  runs : ∀ x, Returns p (e x).policy (cost.bound (e x).units) (f x) ((e x).memory start)
+    ok ((e x).slots out) ((e x).memory after)
 
-def jump (here : q.code[pc]? = some (.jump j)) (rest : Summary env p (site env q j s) m) :
-    Summary env p (site env q pc s) m where
-  ok := rest.ok
-  out := rest.out
-  final := rest.final
-  cost := rest.cost.next
-  guardOnly := rest.guardOnly
-  preflight := fun h x => .jump here (rest.preflight h x)
-  returns := by
-    intro x
-    obtain ⟨slots,h,values⟩ := rest.returns x
-    dsimp only
-    rw [Cost.next_bound]
-    exact ⟨slots,(Library.jump here).trans h,values⟩
+@[nospecialize] def Summary.finish? [DecidableEq W] [DecidableEq V] (path : Summary e p f start) (ok : Bool)
+    (out : Template W V) (m := 0) : Option (Completion e p f start ok out m) :=
+  if h : path.ok = ok ∧ path.final = m ∧ Prefix out path.out then
+    some ⟨path.cost,fun x => by
+      obtain ⟨slots,ran,full⟩ := path.returns x
+      exact ⟨slots,by rwa [h.1,h.2.1] at ran,(e x).truncate h.2.2 full⟩⟩
+  else none
 
-def step (here : q.code[pc]? = some (.step op y n)) (effect : Effect env op s m)
-    (rest : Summary env p (site env q (if effect.ok then y else n) effect.out) effect.final) :
-    Summary env p (site env q pc s) m where
-  ok := rest.ok
-  out := rest.out
-  final := rest.final
-  cost := rest.cost.next
-  guardOnly := guardOp op && rest.guardOnly
-  preflight := fun h x =>
-    .step here (Bool.and_eq_true_iff.mp h).1 (effect.sound x) (rest.preflight (Bool.and_eq_true_iff.mp h).2 x)
-  returns := by
-    intro x
-    obtain ⟨slots,h,values⟩ := rest.returns x
-    dsimp only
-    rw [Cost.next_bound]
-    exact ⟨slots,(Library.step here (effect.sound x)).trans h,values⟩
-
-def call (here : q.code[pc]? = some (.step (.call name types args windows) y n))
-    (found : findProc p name = .ok callee) (plain : callee.decl.nativeLeaf.isSome = false)
-    (b : Binding env s args windows)
-    (worker : Summary env p (entry env callee b.passed) m) (covers : args.length ≤ worker.out.size)
-    (rest : Summary env p (site env q (if worker.ok then y else n) (b.resumed worker.out)) worker.final) :
-    Summary env p (site env q pc s) m where
-  ok := rest.ok
-  out := rest.out
-  final := rest.final
-  cost := worker.cost.call rest.cost
-  guardOnly := false
-  preflight := by intro h; contradiction
-  returns := fun x => by
-    dsimp only
-    rw [Cost.call_bound]
-    exact invoke here (b.prepare x) found plain (worker.returns x)
-      (b.resume x worker.out covers) (rest.returns x)
-
-def enter (vacant : VacantLocals q count) (body : Summary env p (site env q 0 (s.enter count)) m) :
-    Summary env p (entry env q s) m := by
-  have eq : site env q 0 (s.enter count) = entry env q s := by
-    funext x
-    simp [site,entry,Env.enter _ _ vacant,frame]
-  exact eq ▸ body
-
-end Summary
 end Vive.Core.Reference.Library.Adapter

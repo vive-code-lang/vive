@@ -1,5 +1,7 @@
+import Vive.ControlFlow.Joins
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Loops.Info
+import Vive.Core.Optimize.Loops.Work
 
 open Vive.Core Vive.Core.Loops
 
@@ -21,7 +23,9 @@ private def nested (order : Array Nat) : Bool := Id.run do
   let intervals := info.regions.all fun r => (Array.range code.size).all fun pc =>
     let atPC := info.ranks[pc]!
     (r.first ≤ atPC && atPC < r.stop) == r.members.contains pc
-  return inner.header == pos 2 && inner.members == member #[2,3,4,5] &&
+  let work := Work.regions p info.directOwners (info.regions.map (·.parent))
+  return work.map (·.branches) == #[2,3] &&
+    inner.header == pos 2 && inner.members == member #[2,3,4,5] &&
     inner.latches == member #[4,5] && inner.parent == some (pos 1) &&
     outer.children == #[pos 2] && outer.members == member #[1,2,3,4,5,6,7] &&
     intervals && info.membersAt (pos 3) == inner.members &&
@@ -43,6 +47,12 @@ private def irreducible := discover <| CheckedProc.ofCode default
 private def dag := discover <| CheckedProc.ofCode default
   #[.jump 3, .ret true, .jump 2, .jump 1]
 #guard dag.regions.isEmpty && dag.irreducible.isEmpty
+
+-- Both paths join at 7 before the common tail. Block 9 is unreachable.
+#guard Vive.ControlFlow.acyclicJoins? #[[4,5],[6],[3],[7],[1],[2],[7],[8],[],[9]] 0 ==
+  some #[7,6,3,7,1,2,7,8,10,10]
+#guard Vive.ControlFlow.acyclicJoins? #[[0],[2,3],[],[4],[]] 1 == some #[5,5,5,4,5]
+#guard (Vive.ControlFlow.acyclicJoins? #[[1],[2,0],[]] 0).isNone
 
 private def refusedCall : Bool := Id.run do
   let args : List Slot := [{name := "data", ty := .bytes, live := true},

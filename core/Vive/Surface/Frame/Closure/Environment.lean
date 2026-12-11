@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Interface
+import Vive.Surface.Frame.Emit
 
 /-! An implementing closure owns a nominal environment. Library callers see
     the usual static method contract. Its worker exposes the fields to the
@@ -12,6 +13,21 @@ structure Capture where
   ty : String
   mode : CallMode
   deriving Inhabited
+
+private def captureName (i : Nat) (used : String → Bool) : String := Id.run do
+  let mut n := "_capture" ++ toString i
+  while used n do n := n ++ "_"
+  return n
+
+/-- A fragment's private lexical spelling can be a worker parameter, but
+    a nominal environment needs identifier-shaped field names. Preserve
+    the public captures and give each private one its own ordinal. -/
+def receiverFields (captures : List Capture) : List Capture :=
+  if !captures.any (privateName ·.name) then captures
+  else
+    let used := Std.HashSet.ofList (captures.map Capture.name)
+    captures.zipIdx.map fun (c,i) =>
+      if privateName c.name then {c with name := captureName i used.contains} else c
 
 structure Environment where
   constructor : String
@@ -39,26 +55,50 @@ def resolve (site : Source.Line) (spec stem : String) (params : List String) : C
 def retains (e : Environment) (exit_ : Source.Exit) :=
   exit_.inheritEntry || exit_.fields.contains e.call.inputs.head!.name
 
-/-- A contextual closure inherits all inputs and exits except the receiver.
-    It sees that place through the captured fields instead. -/
-def header (e : Environment) (site : Source.Line) (name : String) : Logical.Header :=
+private def outputs (e : Environment) :=
+  let self := e.call.inputs.head!.name
+  e.call.successResults.filter (·.name != self)
+
+/-- The adapter passes inputs in declaration order. Bind their types and
+    the result's lenders under the worker's own parameter names. -/
+def expressionScope (e : Environment) (scope : HeaderScope) (names : List String) : HeaderScope := Id.run do
+  let [out] := e.outputs | return scope
+  if out.live then return scope
+  let inputs := e.call.inputs.tail!.zip names
+  let aliases := Std.HashMap.ofList (inputs.map fun (input,n) => (input.name,n))
+  let bind := fun ty => mapAnchors ty (fun n => aliases.getD n n)
+  let mut named := scope.defaults.named.insert anonymousResult (bind out.type.get!)
+  for (input,n) in inputs do named := named.insertIfNew n (bind input.type.get!)
+  return {scope with defaults := {scope.defaults with named}}
+
+/-- A contextual closure inherits the method's inputs and exits except for
+    the receiver. With `=>`, a single fresh result is anonymous, so its
+    method name cannot hide a capture. A returned input keeps its name. -/
+def header (e : Environment) (site : Source.Line) (name : String)
+    (expression? : Option (Array Token) := none) : Logical.Header :=
   let f := e.call.frame
   let self := e.call.inputs.head!.name
-  let rest := fun (xs : List String) => xs.filter (· != self)
+  let outputs := e.outputs
+  let key := match outputs with
+    | [out] => if expression?.isSome && !out.live then
+        fun n => if n == out.name then anonymousResult else n
+      else id
+    | _ => id
+  let rest := fun (xs : List String) => xs.filterMap fun n => if n == self then none else some (key n)
   let m := f.logical.get!
-  let logical := {m with edits := rest m.edits, consumed := rest m.consumed, success := rest m.success, failure := rest m.failure}
+  let logical := {m with consumed := rest m.consumed, success := rest m.success, failure := rest m.failure}
   let formals := f.formals.filter (·.name != self)
-  let readonly := formals.zipIdx.filterMap fun (a,i) => if e.call.mode a == .read then some i else none
   let frame : Source.Signature := {
-    entry := formals.map Source.Field.slot, requiredReadOnly := readonly, logical := some logical
+    entry := formals.map fun a => .slot {a with name := key a.name}
+    logical := some logical
     ok := {f.ok with fields := rest f.ok.fields}
     err := {f.err with fields := rest f.err.fields}}
   let param := fun (a : Source.Formal) =>
-    ({name := a.name, ty := a.type.get!, mode := (e.call.mode a).parameter} : Logical.Parameter)
+    ({name := key a.name, ty := a.type.get!, mode := (e.call.mode a).parameter} : Logical.Parameter)
   {declaration := Source.Declaration.worker site name frame #[]
    inputs := e.call.inputs.tail!.map param
-   outputs := ((e.call.successResults.filter (·.name != self)).map param)
-   failure := logical.failure, expression := #[]}
+   outputs := outputs.map param
+   failure := logical.failure, expression := expression?.getD #[]}
 
 /-- The adapter lends fields for a reusable call and opens a consuming
     environment exactly once. Refusal may restore it if the method says so. -/
@@ -74,12 +114,7 @@ private def adapter (e : Environment) (site : Source.Line) (target : String) (ca
     let fields := captures.map fun c => self.name ++ "." ++ c.name
     body := #[emit (["call",target] ++ args ++ fields ++ ["?"]),emit ["return","ok"]]
   else
-    let mut slots := #[]
-    for (_,i) in captures.zipIdx do
-      let mut n := "_capture" ++ toString i
-      while n == self.name || args.contains n do n := n ++ "_"
-      slots := slots.push n
-    let fields := slots.toList
+    let fields := captures.zipIdx.map fun (_,i) => captureName i (fun n => n == self.name || args.contains n)
     unless fields.isEmpty do
       body := body.push <| emit ("locals" :: fields.zipWith (fun n c => n ++ ":" ++ c.ty) captures)
     body := body.push (emit (["unpack",self.name] ++ fields))
@@ -108,8 +143,9 @@ def construct (e : Environment) (t : Token) (site : Source.Line) (target : Strin
       emit t.toSite ["dup",copy,c.actual]
       pure copy
     fields := fields.push field
-  let record := ["private","mobile","record",e.receiver] ++ captures.map fun c => c.name ++ ":" ++ c.ty
-  let adapter := e.adapter site target captures
+  let stored := receiverFields captures
+  let record := ["private","mobile","record",e.receiver] ++ stored.map fun c => c.name ++ ":" ++ c.ty
+  let adapter := e.adapter site target stored
   let bind := Interface.binding site e.method e.arguments adapter.procedure.get!.name
   let key := e.call.memberKey e.constructor
   modify fun s => {s with
@@ -120,4 +156,17 @@ def construct (e : Environment) (t : Token) (site : Source.Line) (target : Strin
   emit t.toSite (["pack",place] ++ fields.toList)
 
 end Environment
+
+def signature (sig : Source.Signature) (captures : List Capture) (env : Option Environment) : Source.Signature :=
+  let fields := captures.map fun x => Source.Field.slot {
+    name := x.name, type := some x.ty, live := true, mode := if x.mode == .read then .read else if x.mode == .edit then .edit else .place }
+  let exit := fun (e : Source.Exit) (ok : Bool) =>
+    let keep := env.any fun ctx => ctx.retains (if ok then ctx.call.frame.ok else ctx.call.frame.err)
+    let retained := (captures.filter fun x => keep || x.mode != .take).map (·.name)
+    if e.inheritEntry && retained.length == fields.length then e
+    else ⟨false,e.tokens sig.entry ++ retained⟩
+  let logical := sig.logical.map fun m => {m with
+    consumed := m.consumed ++ (captures.filter (·.mode == .take)).map (·.name)}
+  {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false, logical}
+
 end Vive.Surface.Frame.Closure

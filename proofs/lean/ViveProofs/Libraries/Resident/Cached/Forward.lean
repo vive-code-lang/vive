@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.Resident.Reader
 import ViveProofs.Libraries.Resident.Cached.Header
 
 namespace ViveProofs.Libraries.Resident.Cached
@@ -41,7 +42,7 @@ theorem correct (g : Layout rs p q) (w : Window) (proj : KeySpec) (good : Sound 
   have out : Produces p pol (Machine.frame q (w.childArgs w.initial)) m
       (Worker.result w (g.child.hooks proj settle good) false pol m) := by
     refine Produces.start g.body (n:=4) (s:=w.child w.initial Bank.empty) ?_ rfl
-    refine At.call g.target_ (g.body.site 0) (·.set 0 (w.root ys)) ran rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+    refine At.call g.target_ (g.body.site 0) (·.set 0 (w.root ys)) ran rfl (restore_set rfl) ?_
     cases ok with
     | true => exact At.finish (g.body.site 1) (w.childArgs ys) rfl ⟨_,rfl,post⟩
     | false => exact At.finish (g.body.site 2) (w.childArgs ys) rfl ⟨_,rfl,post⟩

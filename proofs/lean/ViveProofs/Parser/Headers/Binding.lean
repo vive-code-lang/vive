@@ -2,9 +2,9 @@
 import Vive.Surface.Frame.Logical.Provider
 import ViveProofs.Parser.Headers.Arithmetic
 import ViveProofs.Parser.Operands.Reader
-import ViveProofs.Parser.Declarations.Lists
+import ViveProofs.Parser.Lists.Syntax
 
-/-! The first equals sign introduces a symbol or an address. An optional C
+/-! The first outer equals sign introduces a symbol or an address. An optional C
     signature precedes the callback and effect clauses. -/
 namespace ViveProofs.Parser.Headers.External
 open Vive.Surface (Token Cursor)
@@ -52,12 +52,12 @@ theorem input_iff : Reads cInput s word t ↔ Input s word t := by
   repeat' (split <;> simp_all [-not_or])
 
 private theorem parens : Reads (Vive.Surface.Parser.parens cInput) s args t ↔
-    Declarations.Parens Input s args.toList t := by
-  rw [Declarations.parens_iff]
+    Parens Input s args.toList t := by
+  rw [parens_iff]
   exact ⟨fun h => h.map (fun _ _ _ => input_iff.mp),fun h => h.map (fun _ _ _ => input_iff.mpr)⟩
 
 def Hints (s : Cursor) (args : Array String) (t : Cursor) :=
-  if (token s).text = "(" then Declarations.Parens Input s args.toList t else #[] = args ∧ s = t
+  if (token s).text = "(" then Parens Input s args.toList t else #[] = args ∧ s = t
 
 def FunctionHint (mode : String) (s : Cursor) (hint : String) (t : Cursor) :=
   if mode = "nullable" ∨ mode = "nonnull" then
@@ -122,13 +122,13 @@ inductive Callback (s : Cursor) : List String → Cursor → Prop
   | named (kw : (token s).text = "via") (cb : Operand ["(","effect","nowait","<eof>"] (advance s) n t)
       (no : (token t).text ≠ "(") : Callback s ["via",n] t
   | bound (kw : (token s).text = "via") (cb : Operand ["(","effect","nowait","<eof>"] (advance s) n u)
-      (args : Declarations.Parens Capture u names t) (some_ : names ≠ []) :
+      (args : Parens Capture u names t) (some_ : names ≠ []) :
       Callback s ["via",n,"bind",String.intercalate "," names] t
 
 theorem callback_iff : Reads callback s words t ↔ Callback s words t := by
   have captured := capture_iff
   simp at captured
-  simp [callback,accept_bind,reads_ite,Operands.operand_iff,Declarations.parens_iff,captured,
+  simp [callback,accept_bind,reads_ite,Operands.operand_iff,parens_iff,captured,
     and_assoc,exists_and_left]
   constructor
   · rintro (⟨no,rfl,rfl⟩ | ⟨kw,_,_,cb,rest⟩)
@@ -191,11 +191,13 @@ theorem target_iff : Reads providerTarget s words t ↔ Target s words t := by
       abi_iff,callback_iff,effect_iff,and_assoc,exists_and_left]
   split <;> simp_all [readName_iff,abi_iff,callback_iff,effect_iff,reads_ite,and_assoc,exists_and_left]
 
-def Assignment (ts : Array Token) (i : Nat) :=
-  ∃ here : i < ts.size, ts[i].text = "=" ∧ ∀ j (prior : j < i), (ts[j]'(Nat.lt_trans prior here)).text ≠ "="
+open Vive.Surface.Frame.Logical (assignment? bareInputs)
 
-theorem assignment_iff : ts.findIdx? (fun (t : Token) => t.text == "=") = some i ↔ Assignment ts i := by
-  simp only [Array.findIdx?_eq_some_iff_getElem,Assignment,beq_iff_eq]
+def Assignment (ts : Array Token) (i : Nat) :=
+  Direct.FirstMarker ts false (bareInputs ts) 0 0 i ∧ ts[i]!.text = "="
+
+theorem assignment_iff : assignment? ts = some i ↔ Assignment ts i := by
+  simp [assignment?,Assignment,←Direct.bodyMarker_iff]
 
 def Binding (ts : Array Token) (i : Nat) (n : Token) :=
   Assignment ts i ∧ ts[i+1]? = some n ∧ Name n.text false

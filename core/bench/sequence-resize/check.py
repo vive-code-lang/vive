@@ -3,7 +3,6 @@ from itertools import product
 from pathlib import Path
 import json
 import os
-import struct
 import subprocess
 import sys
 
@@ -11,6 +10,9 @@ from client import fixture
 
 here=Path(__file__).resolve().parent
 core=here.parents[1]
+sys.path.insert(0, str(here.parents[2]))
+from core.bench.host_oracle import check_word_images
+
 issuer,out=map(Path,sys.argv[1:])
 out.mkdir()
 maximum=(1<<64)-1
@@ -86,24 +88,25 @@ for kind in ("vector","deque"):
     native=run([d/"release"],tape(normal));(d/"normal.tsv").write_text(native)
     assert run([d/"sanitized"],tape(normal))==native
     denied=[];releases=orders=panics=seed_moves=0
-    with (d/"reference.tsv").open("w") as refs:
-        for c,line,stock in zip(cases,native.splitlines(),oracle.splitlines(),strict=True):
-            n,cap,pivot,target,stop,method=c
-            result,tags,events,count=verify(c,-1,line)
-            prefix,drops=stock.split("|");exp,*items=map(int,prefix.split());dropped=list(map(int,drops.split()))
-            assert result==exp and tags==items and sorted(events)==sorted(dropped),(c,line,stock)
-            orders+=events!=dropped;releases+=len(events)
-            panics+=(result&7)==2
-            seed_moves+=method==0 and target>n and (result&7)==1
-            if n in (1,7,17) and cap==capacity(n) and pivot in (0,n//2) and stop==0 and target in (0,n+1,n+4,2*n+1):
-                denied.extend((*c,i) for i in range(count))
-            if n in (0,4,7) and cap==capacity(n) and pivot in (0,n//2) and target in (0,n,n+1,n+4) and stop in (0,2):
-                print(*c,result,*b"".join(struct.pack("<Q",id) for id in tags),file=refs)
+    refs = []
+    for c,line,stock in zip(cases,native.splitlines(),oracle.splitlines(),strict=True):
+        n,cap,pivot,target,stop,method=c
+        result,tags,events,count=verify(c,-1,line)
+        prefix,drops=stock.split("|");exp,*items=map(int,prefix.split());dropped=list(map(int,drops.split()))
+        assert result==exp and tags==items and sorted(events)==sorted(dropped),(c,line,stock)
+        orders+=events!=dropped;releases+=len(events)
+        panics+=(result&7)==2
+        seed_moves+=method==0 and target>n and (result&7)==1
+        if n in (1,7,17) and cap==capacity(n) and pivot in (0,n//2) and stop==0 and target in (0,n+1,n+4,2*n+1):
+            denied.extend((*c,i) for i in range(count))
+        if n in (0,4,7) and cap==capacity(n) and pivot in (0,n//2) and target in (0,n,n+1,n+4) and stop in (0,2):
+            refs.append((c, result, tags))
     bad=run([d/"sanitized"],tape(denied));(d/"denied.tsv").write_text(bad)
     assert run([d/"release"],tape(denied))==bad
     for case,line in zip(denied,bad.splitlines(),strict=True):
         _,_,events,_=verify(case[:-1],case[-1],line);releases+=len(events)
-    ref=run(["lean","--run",here/"Reference.lean",src,d/"reference.tsv"]).strip()
+    count = check_word_images(issuer, src, "resize_trace", d, refs, fuel=1_000_000)
+    ref = f"{count} exact Reference sequences and balanced owner histories"
     results[kind]=dict(checked=checked,normal=len(cases),denied=len(denied),actual_rust_clone_or_generator_panics=panics,
                        final_original_seed=seed_moves,release_order_differences=orders,releases=releases,reference=ref)
     print(kind,results[kind],flush=True)

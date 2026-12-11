@@ -1,38 +1,28 @@
 """Iteration-local acquisition admission; independent runtime traces stay separate."""
 from contextlib import contextmanager
-import importlib.util
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.fixtures.core import CoreTestCase, provider_interface
+from surface.tests.fixtures.sources import load_fixture
+from surface.tests.native import Diagnostic, Provider, load
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/resources/iteration-local-owners'
 LEGACY = ROOT/'surface/tests/resources/count-iteration'
-spec = importlib.util.spec_from_file_location('iteration_owner_sources', PACKET/'sources.py')
-sources = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sources)
+sources = load_fixture('iteration_owner_sources', PACKET / 'sources.py')
 NEGATIVES = json.loads((PACKET/'NEGATIVES.json').read_text())
 
 
-class IterationLocalOwners(unittest.TestCase):
-    @staticmethod
-    def interface(path):
-        result = subprocess.run([ROOT/'core/.lake/build/bin/declarations','--snapshot',path],
-                                capture_output=True,text=True,timeout=120)
-        if result.returncode:
-            raise RuntimeError('declarations actual exit '+str(result.returncode)+'\n'+result.stdout+result.stderr)
-        return json.loads(result.stdout)['interface']
-
+class IterationLocalOwners(CoreTestCase):
     @classmethod
     def setUpClass(cls):
-        cls.provider = PACKET/'provider-native.vive'
-        cls.projection = cls.interface(cls.provider)
+        cls.provider_path = PACKET/'provider-native.vive'
+        cls.projection = provider_interface(cls.provider_path)
         cls.legacy_provider = LEGACY/'preserved/provider.vive'
-        cls.legacy_projection = cls.interface(cls.legacy_provider)
+        cls.legacy_projection = provider_interface(cls.legacy_provider)
 
     @contextmanager
     def checked(self, source, *, legacy=False):
@@ -40,20 +30,9 @@ class IterationLocalOwners(unittest.TestCase):
             graph = Path(directory)
             entry = graph/'source.vive'
             entry.write_text(source)
-            provider = Provider.for_source(self.legacy_provider if legacy else self.provider,
+            provider = Provider.for_source(self.legacy_provider if legacy else self.provider_path,
                 self.legacy_projection if legacy else self.projection, output_directory=graph)
             yield load(entry,provider,source=source),graph
-
-    def core_admits(self, checked, graph, label):
-        for calls in ('inline','shared'):
-            with self.subTest(calls=calls):
-                core,mappings = export(checked,'run',calls=calls)
-                self.assertTrue(mappings)
-                target = graph/(label+'-'+calls+'.vive')
-                target.write_text(core)
-                result = subprocess.run([ROOT/'core/.lake/build/bin/vive','check',target],
-                                        capture_output=True,text=True,timeout=120)
-                self.assertEqual(result.returncode,0,'Core actual exit '+str(result.returncode)+'\n'+result.stdout+result.stderr)
 
     def test_unrolled_count_and_while_keep_scalar_api_and_checked_core(self):
         apis = []
@@ -66,7 +45,7 @@ class IterationLocalOwners(unittest.TestCase):
                 self.assertNotIn('access',api['functions']['run'])
                 self.assertEqual(checked.functions['read_reader']['access'],{'reader':'edit'})
                 self.assertEqual(checked.functions['close_reader']['access'],{'reader':'take'})
-                self.core_admits(checked,graph,treatment)
+                self.check_exports(checked,graph,treatment)
         self.assertEqual(apis[0],apis[1])
         self.assertEqual(apis[0],apis[2])
         # No emitted-label/count checks stand in for selected cleanup or latch
@@ -93,7 +72,7 @@ class IterationLocalOwners(unittest.TestCase):
 
     def test_nested_loop_acquisitions_lower_with_their_own_back_edges(self):
         with self.checked((PACKET/'nested-body.vive').read_text()) as (checked, graph):
-            self.core_admits(checked, graph, 'nested')
+            self.check_exports(checked, graph, 'nested')
 
 if __name__ == '__main__':
     unittest.main()

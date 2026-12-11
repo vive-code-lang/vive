@@ -24,13 +24,13 @@ def Cause.text (d : Proc) : Cause → String
   | .anchor _ name => s!"cannot end a named lender of live window '{name}'"
   | .window _ name note => s!"'{name}' has a live mutable window{note}"
   | .preflight e => "window preflight and call refusal: " ++ e
-  | .propagated e => s!"{e} when '?' returns err from procedure '{d.name}'"
+  | .propagated e => s!"{e} when '?' returns err from procedure '{d.sourceName}'"
 
 def label (d : Proc) (pc : Nat) := (d.labels.find? (·.2 == pc)).map (·.1) |>.getD (toString pc)
 
 def render (d : Proc) (pc : Nat) (text : String) :=
   let line := d.body[pc]!
-  s!"{line.location}: {text} ({d.name}/{label d pc}: {String.intercalate " " line.words})"
+  s!"{line.location}: {text} ({d.sourceName}/{label d pc}: {String.intercalate " " line.words})"
 
 def display (d : Proc) (pc : Nat) (issue : Cause) := render d pc (issue.text d)
 

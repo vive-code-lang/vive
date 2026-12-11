@@ -23,7 +23,7 @@ private theorem remove_ (v : Arena) (c : Cursor) (ok : Residents v.toStore x c.c
   have slot := v.toStore.slot_fit (ok.rank mem)
   refine At.advance site (ok:=true) ?_ next_
   simp [runOp,held,at_,UInt64.toNat_ofNat_of_lt' slot,ok.live_ mem,Interval.length_next,
-    bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 theorem consume (g : Layout p q) (ok : Consuming v s x) (active : x.live)
     (t : Tape) (ready : (zone v b).Ready t ((x.next b).cut b)) (ch : (zone v b).Changed (s.side b) t)
@@ -36,10 +36,10 @@ theorem consume (g : Layout p q) (ok : Consuming v s x) (active : x.live)
   refine remove_ (b:=b) v s ok.items member (g.body.site 10) rfl rfl ?_
   cases b
   · refine At.zero (g.body.site 11) 0 rfl (fun _ => ?_) (fun bad => (bad rfl).elim)
-    refine At.write (g.body.site 12) 9 t.used.toUInt64 rfl (At.jump (g.body.site 13) ?_)
+    refine At.set (g.body.site 12) t.used.toUInt64 rfl (At.jump (g.body.site 13) ?_)
     exact At.rebase close_ rfl
   · refine At.zero (g.body.site 11) 1 rfl (fun _ => (by contradiction)) (fun _ => ?_)
-    refine At.write (g.body.site 14) 10 t.used.toUInt64 rfl ?_
+    refine At.set (g.body.site 14) t.used.toUInt64 rfl ?_
     exact At.rebase close_ rfl
 
 end Step

@@ -19,16 +19,16 @@ theorem grants (t : Trees) (k : Kind) (g : Layout p q t.a.projection) (plan : Mo
   let l := plan.leftOn
   let r := plan.rightOn
   obtain ⟨_,a,mid,left_,got⟩ := Side.Open.worker (m:=m) (pol:=pol) g.initJob t.left l
-  refine At.call g.init (g.body.site 11) (·.set 4 (a.map (piece t.a l))) left_ rfl (by exact Nat.le_refl 3)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.init (g.body.site 11) (·.set 4 (a.map (piece t.a l))) left_ rfl
+    (restore_set rfl) ?_
   cases a with
   | none =>
     exact At.finish (g.body.site 16) (args t k none) rfl
       ⟨none,rfl,rfl,plan,h,.noFront (Range.rejected got),by simp⟩
   | some a =>
     obtain ⟨_,b,last,right_,ok⟩ := Side.Open.worker (m:=mid) (pol:=pol) g.initJob t.right r
-    refine At.call g.init (g.body.site 12) (·.set 5 (b.map (piece t.b r))) right_ rfl (by exact Nat.le_refl 3)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.init (g.body.site 12) (·.set 5 (b.map (piece t.b r))) right_ rfl
+      (restore_set rfl) ?_
     cases b with
     | none =>
       refine undo (g.body.site 15) t.a (Side.Open.at_ t.a l) a rfl ?_

@@ -1,0 +1,67 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Encoding
+import Vive.Core.TypeConstructors
+import Vive.JsonInput.Tree
+
+/-! The checked declaration interface and its structured types in Lean JSON. -/
+namespace Vive.Core.Declarations
+
+private def asJson : JsonOutput.Value → Lean.Json
+  | .null => .null
+  | .boolean b => .bool b
+  | .number n => Lean.toJson n
+  | .string s => .str s
+  | .array xs => .arr (xs.map asJson).toArray
+  | .object xs => Lean.Json.mkObj (xs.map fun f => (f.1, asJson f.2))
+decreasing_by
+  · decreasing_tactic
+  · have := List.sizeOf_lt_of_mem ‹f ∈ xs›
+    cases f
+    simp at this ⊢
+    omega
+
+private def fromOutput [JsonOutput.Encode α] (x : α) := asJson (JsonOutput.encode x)
+
+instance : Lean.ToJson JsonOutput.Value := ⟨asJson⟩
+instance : Lean.ToJson Formal := ⟨fromOutput⟩
+instance : Lean.ToJson Procedure := ⟨fromOutput⟩
+instance : Lean.ToJson ReadableField := ⟨fromOutput⟩
+instance : Lean.ToJson Nominal := ⟨fromOutput⟩
+instance : Lean.ToJson Interface := ⟨fromOutput⟩
+
+private def readType (j : Lean.Json) (read : JsonInput.Part j → Result Ty) : Result Ty := do
+  let k ← j.getObjValAs? String "kind"
+  let child := fun _ : Unit => do
+    let some e := JsonInput.member j "element" | throw s!"missing element type of '{k}'"
+    read e
+  if let some t := TypeExpr.builtinAtom k then return t
+  match k with
+  | "host-record" => return .host (.record (← j.getObjValAs? String "name"))
+  -- The interface records the physical slice kind explicitly.
+  | "slice" => return .slice (← child ())
+  | "host-slice" =>
+    let .host (.slice e) := Ty.sharedSlice (← child ()) | throw "invalid checked host slice element"
+    return .host (.slice e)
+  | "parameter" => return .var (← j.getObjValAs? String "name")
+  | "nominal" =>
+    let name ← j.getObjValAs? String "name"
+    let some args := JsonInput.member j "arguments" | throw s!"missing type arguments of '{name}'"
+    return .named name (← args.mapArray read (.error "expected an array of nominal type arguments"))
+  | "array" => return .array (← j.getObjValAs? Nat "count") (← child ())
+  | "arrayPrefix" => return .arrayPrefix (← j.getObjValAs? Nat "count") (← child ())
+  | _ =>
+    if let some make := TypeExpr.builtinUnary k then return make (← child ())
+    if k.endsWith ">" then
+      if let [kind,payload] := (k.dropRight 1).splitOn "<" then
+        if kind == "range" then return .ofIntDomain (← IntDomain.parseRange (payload.splitOn ","))
+        if kind == "bytes" || kind == "mutbytes" then
+          if let some format := PackedFormat.parse? payload then
+            return .packedBytes (kind == "mutbytes") format
+    throw s!"unknown checked Core kind '{k}'"
+
+/-- Read a projected Core type without erasing its storage layout or access mode. -/
+def typeOfJson (j : Lean.Json) : Result Ty := readType j fun child => typeOfJson child.val
+termination_by sizeOf j
+decreasing_by exact child.property
+
+end Vive.Core.Declarations

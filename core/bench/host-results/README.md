@@ -57,8 +57,37 @@ Link the generated C and include the Rust file to call `vive_three::call(seed)`.
 
 In the reference interpreter, `runHostObserved` exposes the results as
 `RunReport.outputs`, a list of name/value pairs. The list is empty after
-refusal or fault. The one-word CLI and `RunReport.word` retain their scalar
-interface. `ByteRanges.export_results_iff` connects the wrapper's range checks
+refusal or fault. `RunReport.word` extracts a single result. From the
+checkout root, try the [positional CLI](../../spec/SPEC.md#vc-013).
+It also accepts `main` with live inputs. For example, save
+`fn main(src:bytes): word = src.len` in `count.vive` and run
+`./vive run count.vive main hex:aa55` to get `"result":2`.
+A [service entry](../../spec/SPEC.md#reference-execution-options)
+reports physical `rows`.
+
+<!-- vive:run -->
+```sh
+./vive run core/bench/host-results/results.vive three 7
+```
+
+```json
+{"status":"ok","result":[7,8,9]}
+```
+
+On refusal, `result` is null. A completed byte store still appears in
+`mutableBytes`. Here `copy_pair` copies the first byte and refuses
+when the second byte is absent.
+
+<!-- vive:run -->
+```sh
+./vive run core/bench/host-results/results.vive copy_pair hex:aa hex:0000
+```
+
+```json
+{"status":"err","result":null,"mutableBytes":[[170,0]]}
+```
+
+`ByteRanges.export_results_iff` connects the wrapper's range checks
 to the modeled compatible loans. Host allocation lifetime and C compilation
 remain outside that model.
 

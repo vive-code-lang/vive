@@ -79,8 +79,7 @@ theorem spelling_type (coh : Coherent s) (local_ : Known s here) (reply : Known 
   · unfold Known at reply
     rw [same,local_] at reply
     cases Option.some.inj reply
-    have one : d.name.text.splitOn "." = [d.name.text] := (Text.splitOn_one _ '.').mpr ⟨rfl,plain⟩
-    simp [spelling,TypeLookup,qualified,one,localType,found]
+    simp [spelling,TypeLookup,qualified,Text.unqualified plain,localType,found]
   unfold spelling TypeLookup
   simp only [same,↓reduceIte,joined plain]
   refine ⟨owner,(binding_iff coh).mp (retained_owner coh reply),?_⟩
@@ -101,12 +100,12 @@ inductive Rebased (s : Scope) (here owner : Interface) : TypeRef → TypeRef →
 
 theorem reexported_iff (ok : Coherent s) : reexported s m from_ t = .ok out ↔ Rebased s m from_ t out := by
   constructor
-  · cases t <;> simp only [reexported,bind_ok,reference_iff ok,pure_ok]
+  · cases t <;> simp only [reexported,TypeRef.mapNamesM,bind_ok,reference_iff ok,pure_ok]
     case named => rintro ⟨_,ref,rfl⟩; exact .named ref
     case host => rintro rfl; exact .host
     case result => rintro ⟨_,one,_,two,rfl⟩; exact .result one two
   · intro h
-    cases h <;> simp only [reexported,bind_ok,reference_iff ok,pure_ok]
+    cases h <;> simp only [reexported,TypeRef.mapNamesM,bind_ok,reference_iff ok,pure_ok]
     case named ref => exact ⟨_,ref,rfl⟩
     case result a b => exact ⟨_,a,_,b,rfl⟩
 

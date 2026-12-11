@@ -1,4 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Frame.Contract
+import Vive.Core.FieldProjection
+import Vive.Core.KeyLower.Symbols
+import Vive.Surface.Frame.Parser
 import Vive.Compiler.Correspondence.Framed.Boundaries
 import Vive.Compiler.Correspondence.Framed.ClosureFrames
 import Vive.Compiler.Correspondence.Framed.IndexedSyntax
@@ -9,6 +13,7 @@ import Vive.Compiler.Correspondence.Framed.RangeSyntax
 import Vive.Compiler.Correspondence.Framed.Repeat.Syntax
 import Vive.Compiler.Correspondence.Framed.PairCall.Syntax
 import Vive.Compiler.Correspondence.Framed.ReturnSyntax
+import Vive.Surface.Frame.CodeNames.Data
 
 /-! Interpret a framed body as named actions and symbolic continuations.
     Lexical references are resolved before physical slot placement. The
@@ -30,6 +35,10 @@ inductive Command where
 def Command.instruction : Command → Source.Instruction
   | .label name => .text [name ++ ":"]
   | .goto name => .text ["jump", name]
+  | .effect "read.place" (dst :: src :: fields) edge =>
+    .text (Core.FieldProjection.words dst src fields ++ edge.words)
+  | .effect "borrow.place" (dst :: src :: fields) edge =>
+    .text (Core.FieldProjection.words dst src fields (borrow := true) ++ edge.words)
   | .effect operator args edge => Source.Instruction.ofWords (operator :: args ++ edge.words)
   | .finish ok => .text ["return", if ok then "ok" else "err"]
 
@@ -58,15 +67,6 @@ structure Program where
 
 def Program.lines (p : Program) (file : String) : Array Source.Line :=
   p.commands.map fun (site, c) => ⟨site.line, c.instruction, some file, site.column⟩
-
-/-- Core resolves the primitive operands, indexed fields, call grants
-    and frame layouts of the interpreted actions in the ordinary way. -/
-def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name origin : String) : Result Frame.Script := do
-  let s := {s with signature := p.origin.signature s.signature}
-  let counts ← s.resolveCounts (p.ranges.map RangeSite.count)
-  let script ← Frame.scriptFrom s input name origin (p.locals.map fun (n, ty) => n ++ ":" ++ ty) (p.lines origin)
-    p.calculations {} p.reads p.predicates counts
-  return {script with loans := ← outstanding script p.calls}
 
 /-- Names occurring in the enclosing block or its live and vacant
     formals. Quoted names are compared by their decoded spelling. -/
@@ -214,13 +214,6 @@ def Scope.bindPlace (s : Scope) (key : String) (target : Surface.NamedPlace) : S
   let bindings := fixed.insert key target.spelling
   {s with names := {s.names with bindings}, declared := s.declared.insert key,
           fieldNames := s.fieldNames.insert key target}
-
-/-- Both readers keep the same physical receiver, including an empty field path. -/
-theorem Scope.bindPlace_agrees (scope : Scope) (frame : Surface.Frame.State)
-    (env : scope.names = Framed.names frame) (syntax_ : scope.fieldNames = frame.cursor.fieldNames) :
-    (scope.bindPlace key target).names = Framed.names (frame.bindPlace key target) ∧
-    (scope.bindPlace key target).fieldNames = (frame.bindPlace key target).cursor.fieldNames := by
-  simp only [Scope.bindPlace, env, syntax_, Framed.names, Surface.Frame.State.bindPlace, and_self]
 
 def localStorage (key ty : String) : Read String := do
   let env ← get
@@ -402,14 +395,10 @@ def scopedBody (body : Read Unit) : Read Unit := nested do
 
 def resolveTarget (ctx : Context) (spelling : String) : String := Id.run do
   if ctx.localCalls.contains spelling then return spelling
-  let named := ctx.calls.nominals.call spelling
-  if let some target := ctx.calls.localTarget? named then return target
-  if let some member := ctx.calls.memberTarget? named then return member
-  if let some l := ctx.source.body.logical then
-    let stem := (named.splitOn "<").head!
-    if !(stem.startsWith l.qualifier) && ctx.calls.lexical (l.qualifier ++ stem) then
-      return l.qualifier ++ named
-  return ((ctx.calls.prefixTarget ctx.source.environment.shapes ctx.source.signature named).toOption.map Prod.fst).getD named
+  let qualifier := (ctx.source.body.logical.map (·.qualifier)).getD ""
+  let .ok target := ctx.calls.resolveTarget ctx.source.environment.shapes ctx.source.signature qualifier spelling
+    | return ctx.calls.nominals.call spelling
+  return target.name
 
 def syntaxContext : Read SyntaxContext := do
   let c ← read
@@ -418,6 +407,7 @@ def syntaxContext : Read SyntaxContext := do
   let values := c.source.environment.shapes.withSelections c.calls values s.types s.scope.names.bindings s.scope.fieldNames
   return ⟨values,c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared,
     s.scope.fieldNames, c.source.body.logical, c.source.environment.shapes.scalarEndpoint? c.calls,
+    c.source.environment.codes.isTable c.source.environment.tables,
     fun n => (c.calls.lookup (resolveTarget c n)).toOption.join,
     c.calls.bufferWindows c.source.environment.shapes
       (fun n => c.source.environment.shapes.placeType? s.types (s.scope.names.place n))⟩

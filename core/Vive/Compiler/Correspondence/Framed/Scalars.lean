@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Operands
+import Vive.IEEE
+import Vive.IEEE.Decimal
 
 /-! Typed scalar operators resolve against the declared or inferred
     places. Fixed-integer operations carry the failure behavior of the
@@ -19,31 +21,33 @@ def floatPlace? (x : String) : Read (Option String) := do
   floatName? ty
 
 private def floatOp : String → Option (String × IEEE.Binary)
-  | "+" => some ("fp.add",.add) | "-" => some ("fp.sub",.sub)
-  | "*" => some ("fp.mul",.mul) | "/" => some ("fp.div",.div)
+  | "+" => some ("add",.add) | "-" => some ("sub",.sub)
+  | "*" => some ("mul",.mul) | "/" => some ("div",.div)
   | _ => none
 
 /-- A closed expression rounds each literal and each operation at the
-    destination precision. No branch reads a place or invokes a call. -/
-private def decimalBits (p : IEEE.Precision) (atom : Bool) : Expr → Option (IEEE.Raw p)
-  | .name n | .literal n _ => if n.isDecimal || (atom && n.isBase10) then some (IEEE.ofDecimal p n.text) else none
-  | .unary t x => if t.text == "-" then (decimalBits p atom x).map (IEEE.negate p) else none
+    destination precision without reading a place or invoking a procedure. -/
+private def decimalBits (ctx : Context) (p : IEEE.Precision) : Expr → Option (IEEE.Raw p)
+  | .name n | .literal n _ => if n.isBase10 then some (IEEE.ofDecimal p n.text) else none
+  | .unary t x => if t.text == "-" then (decimalBits ctx p x).map (IEEE.negate p) else none
   | .binary t x y => do
     let (_,op) ← floatOp t.text
-    return op.apply p (← decimalBits p false x) (← decimalBits p false y)
+    return op.apply p (← decimalBits ctx p x) (← decimalBits ctx p y)
+  | .call t ⟨args⟩ => do
+    let op ← floatIntrinsic? ctx (resolveTarget ctx t.text)
+    match op, args with
+    | .sqrt, [x] => return IEEE.sqrt p (← decimalBits ctx p x)
+    | .fma, [a,b,c] => return IEEE.fma p (← decimalBits ctx p a) (← decimalBits ctx p b) (← decimalBits ctx p c)
+    | _,_ => none
   | _ => none
 
-def decimal (site : Site) (e : Expr) (dst : Option String) (atom := false) : Read String := do
+def decimal (site : Site) (e : Expr) (dst : Option String) : Read String := do
   let slot ← result dst "f64"
   let some precision := (← typeOf slot).bind (← read).source.environment.shapes.floatPrecision?
     | throw "decimal requires a floating place"
-  let some bits := decimalBits precision atom e | throw "expected a closed decimal expression"
+  let some bits := decimalBits (← read) precision e | throw "expected a closed decimal expression"
   effect site "fp.from_bits" [slot, toString bits.toNat]
   return slot
-
-def negative? : Expr → Option String
-  | .unary sign (.literal _ n) => if sign.text == "-" then some ("-" ++ toString n) else none
-  | _ => none
 
 private def intOp (wrapping : Bool) : String → Option String
   | "+" => some (if wrapping then "int.wrap_add" else "int.add")
@@ -71,6 +75,10 @@ def ambient (site : Site) (ty op : String) (args : List String) (out : String) (
   publishValue site tmp dest
   return dest
 
+def floatArithmetic (site : Site) (ty op : String) (args : List String) (dst : Option String) : Read String := do
+  if (← get).scope.ambient then return ← ambient site ty op args ty dst
+  typed site dst ty ("fp." ++ op) args
+
 def integerOperands (site : Site) (a b : String) : Read (String × String) := do
   let shapes := (← read).source.environment.shapes
   shapes.integerOperands a b (← typeOf a) (← typeOf b) fun src ty domain => do
@@ -83,13 +91,23 @@ def calculate (t : Token) (a b : String) (dst : Option String) (test := false)
   let (b,a) ← if Surface.Frame.commonArithmetic t.text then integerOperands t.toSite b a else pure (b,a)
   if let some ty ← floatPlace? a then
     let some (op,_) := floatOp t.text | throw s!"unknown floating operator '{t.text}'"
-    if (← get).scope.ambient then return ← ambient t.toSite ty (op.drop 3) [a,b] ty dst
-    return ← typed t.toSite dst ty op [a, b]
-  if let some ty := (← fixedPlace? a) <|> (← fixedPlace? b) <|> (← fixedDestination? dst) then
+    return ← floatArithmetic t.toSite ty op [a,b] dst
+  let types := (← read).source.environment.shapes
+  let left ← typeOf a
+  let right ← typeOf b
+  let operand := types.fixedOperation? t.text left right
+  if let some ty := operand <|> (← fixedDestination? dst) then
     let wrapping := (← read).source.body.logical.any (·.arithmetic == .wrapping)
     let some op := intOp wrapping t.text | throw s!"unknown integer operator '{t.text}'"
-    return ← receiveNumber t.toSite ty dst expected fun slot =>
-      discard <| typed t.toSite (some slot) ty op [a, b]
+    let checked := (Core.IntFn.parse? op).any (·.checked)
+    let compute := fun out x y => effect t.toSite op [out,x,y] (if checked then .propagate else .next)
+    return ← receiveNumber t.toSite ty dst expected fun slot => do
+      if (Surface.IntegerOp.shift? t.text).isSome then
+        let shift := if types.isWord ty then fun out x y => do
+          discard <| arithmetic t x y (some out) false
+        else compute
+        types.shift checked ty left right slot a b (fun label => temporary label) (integerInto t.toSite) shift
+      else compute slot a b
   arithmetic t a b dst test
 
 def minus (t : Token) (a : String) (dst expected : Option String) : Read String := do
@@ -111,7 +129,7 @@ private def leafOperands (site : Site) (cmp : Comparison) (a b : String) : Read 
     if let some ty ← floatPlace? a then return ("eq",← ambient site ty operator [l,r] "word" none,"1")
   if operator == "eq" then
     if let some ty ← typeOf a then
-      if ty == "str" then return ("str-eq", a, b)
+      if (← read).calls.hostType? ty == some .text then return ("str-eq", a, b)
       let shape := (← read).calls.comparableSequence?
       if let some left := shape ty then
         let some right := (← typeOf b).bind shape | throw "expected a second sequence"

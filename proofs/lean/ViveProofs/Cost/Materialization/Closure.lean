@@ -31,25 +31,24 @@ abbrev Row := Proc × List String
 def emit (lib : Program) (rs : List Record) (name : Naming) (h : String → String) (req : Request) :=
   Keys.derive lib rs req.1 req.2 name h
 
-private abbrev State (lib : Program) := MProd (List Proc) (List (Template lib))
-
-private def Adds (f : Request → Result Row) (item : Request) (s : State lib) (out : ForInStep (State lib)) :=
-  ∃ d cs ts, f item = .ok (d,cs) ∧ includeHelpers lib s.2 cs = .ok ts ∧ out = .yield ⟨d::s.1,ts⟩
-
-private theorem accumulated {step : Request → State lib → Result (ForInStep (State lib))}
-    (run : forIn (xs : List Request) init step = .ok last)
-    (each : ∀ item a b, step item a = .ok b → Adds f item a b) :
-    ∃ emitted, xs.mapM f = .ok emitted ∧ last.1 = (emitted.map Prod.fst).reverse ++ init.1 ∧
-      Scan (calls lib) (emitted.flatMap Prod.snd) (names init.2) (names last.2).reverse := by
-  induction xs generalizing init with
-  | nil => cases Except.ok.inj run; exact ⟨[],rfl,rfl,.finish⟩
-  | cons a xs ih =>
-    rw [List.forIn_cons] at run
-    obtain ⟨_,hit,run⟩ := Result.bind_ok run
-    obtain ⟨d,cs,seen,one,inc,rfl⟩ := each _ _ _ hit
-    obtain ⟨ys,more,out,rest⟩ := ih run
-    refine ⟨(d,cs)::ys,by simp [List.mapM_cons,one,more,bind,Except.bind,pure,Except.pure],by simpa using out,?_⟩
-    exact append (inspected inc) (by simpa using rest)
+private theorem accumulated (xs : List Request) (rev : List Proc) (seen : List (Template lib))
+    (run : generateWorkers lib rs name sym xs rev seen = .ok out) :
+    ∃ emitted, ∃ notes : List (Template lib), xs.mapM (emit lib rs name sym) = .ok emitted ∧
+      Scan (calls lib) (emitted.flatMap Prod.snd) (names seen) (names notes).reverse ∧
+      out = rev.reverse ++ emitted.map Prod.fst ++ notes.map (fun d => helper sym d.val) := by
+  induction xs generalizing rev seen with
+  | nil =>
+    cases run
+    exact ⟨[],seen,rfl,.finish,by simp [List.reverseAux_eq,helper]⟩
+  | cons x xs ih =>
+    obtain ⟨k,t⟩ := x
+    obtain ⟨⟨d,cs⟩,one,run⟩ := Result.bind_ok run
+    obtain ⟨_,inc,run⟩ := Result.bind_ok run
+    obtain ⟨ys,notes,more,rest,last⟩ := ih _ _ run
+    refine ⟨(d,cs)::ys,notes,?_,?_,by simpa using last⟩
+    · change emit lib rs name sym (k,t) = .ok (d,cs) at one
+      simp [List.mapM_cons,one,more,bind,Except.bind,pure,Except.pure]
+    · exact append (inspected inc) (by simpa using rest)
 
 structure Emission (lib : Program) (rs : List Record) (req : List Request) (name : Naming) (sym : String → String)
     (out : List Proc) where
@@ -70,16 +69,8 @@ theorem emits (read : input.get = .ok lib) (result : generateFrom input records 
   simp only [pure_bind,read] at result
   obtain ⟨_,hit,result⟩ := Result.bind_ok result
   cases Except.ok.inj hit
-  obtain ⟨⟨ds,ts⟩,run,eq⟩ := Result.bind_ok result
-  obtain ⟨ys,ok,arr,seen⟩ := accumulated (f:=emit lib records name sym) run (by
-    rintro ⟨k,t⟩ ⟨items,includes⟩ ack step_
-    obtain ⟨⟨d,uses⟩,recipe,step_⟩ := Result.bind_ok step_
-    obtain ⟨helpers,all,step_⟩ := Result.bind_ok step_
-    exact ⟨d,uses,helpers,recipe,all,(Except.ok.inj step_).symm⟩)
-  refine ⟨⟨ys,ts,ok,result_of_scan seen,?_⟩⟩
-  cases eq
-  change ds = _ ++ [] at arr
-  simp [arr,helper]
+  obtain ⟨ys,notes,ok,seen,last⟩ := accumulated req [] [] result
+  exact ⟨⟨ys,notes,ok,result_of_scan seen,last⟩⟩
 
 variable (r : Emission lib records req name sym out)
 

@@ -1,4 +1,5 @@
 import Vive.Compiler.Load
+import Vive.Compiler.Optimization.Banks.Plan
 import Vive.Compiler.Optimization.Lowering
 import Vive.Core.KeyLower
 import Vive.Core.Optimize.ImportBody
@@ -16,10 +17,16 @@ open Vive.Core
 private def bounds (source : Checked) (name : String) : Result (List Bool) := do
   elisions (← lowerKeys source name) name
 
+private def certified (graph : Checked) (name : String) : IO Unit := do
+  let target ← IO.ofExcept (Vive.Compiler.Optimization.beforeLayout graph name)
+  let choices := Vive.Compiler.Optimization.selectedChoices target
+  if let .error gap := Vive.Compiler.Optimization.inspectGraph graph target.graph name (picks := choices) then
+    throw (IO.userError s!"{name} failed at {gap.procedure} {gap.pc} ({gap.reason})")
+
 private def projections (path : System.FilePath) : IO Unit := do
   let source ← Vive.Compiler.load path
   for (name,wanted) in [("shared",1),("adjacent",2),("delegated",2),("mutable",0),("escaped",0),("observed",0),
-                        ("sibling",0),("joined",0),("fields",0)] do
+                        ("shared_twice",1),("observed_after_read",0),("sibling",0),("joined",0),("fields",0)] do
     let graph ← IO.ofExcept (lowerKeys source name)
     let q ← IO.ofExcept (graph.procedure name)
     let kept := Optimizer.retainedInputs graph
@@ -28,24 +35,93 @@ private def projections (path : System.FilePath) : IO Unit := do
       | (.step (.borrow _ a _) .., .step (.borrow _ b _) ..) => a != b
       | _ => false
     unless redirected == wanted do throw (IO.userError s!"redirected {redirected} snapshot loans in {name}")
+    if redirected > 0 then certified graph name
 
-  -- The loop overwrites the comparison temporary. Both call exits see its
-  -- new value through current.x and retain the established value of fixed.x.
+  -- Host admission separates fixed from current. The loop overwrites the
+  -- comparison temporary, but fixed.x stays constant on both call exits.
   let name := "repeated_field"
   let graph ← IO.ofExcept (lowerKeys source name)
-  let compiled ← IO.ofExcept (Optimizer.run graph name)
+  let compiled ← IO.ofExcept (Vive.Compiler.Optimization.beforeLayout graph name)
   let q ← IO.ofExcept (compiled.graph.procedure name)
   let reads := q.code.toList.countP (· matches .step (.scalar _ (.project 0 ⟨true,[0]⟩)) ..)
   unless reads == 1 do throw (IO.userError "reloaded the selected field after the call")
   let .ok _ := Vive.Compiler.Optimization.inspectGraph graph compiled.graph name
     | throw (IO.userError "unproved field equality after replacing the comparison temporary")
 
-private def predicates (source : Checked) : IO Unit := do
-  let name := "writable_width"
-  let graph ← IO.ofExcept <| lowerKeys source name
+open Vive.Compiler.Optimization in
+private def arrayTaps (path : System.FilePath) : IO Unit := do
+  let name := "paired_taps"
+  let graph ← IO.ofExcept (lowerKeys (← Vive.Compiler.load path) name)
+  let target ← IO.ofExcept (beforeLayout graph name)
+  let p ← IO.ofExcept (graph.procedure name)
+  let q ← IO.ofExcept (target.graph.procedure name)
+  let inspect := fun (proc : CheckedProc) =>
+    inspectGraph graph {target.graph with procs := [proc]} name (picks := selectedChoices target)
+  let .ok _ := inspect q | throw (IO.userError "unproved scalar taps across the loop")
+  -- Swap the scale cells. Both destinations are still initialized before the loop.
+  let writes := p.code.toList.zipIdx.filterMap fun (i,pc) =>
+    match i,q.code[pc]! with
+    | .step (.exchange ..) ..,.step (.scalar d (.copy src)) y n => some (pc,d,src,y,n)
+    | _,_ => none
+  let (first,x,a,y,n) :: (second,z,b,v,w) :: _ := writes
+    | throw (IO.userError "missing scalar replacements for the scale array")
+  let bad := (q.code.set! first (.step (.scalar z (.copy a)) y n)).set! second (.step (.scalar x (.copy b)) v w)
+  if let .ok _ := inspect (q.withCode bad) then throw (IO.userError "accepted swapped array cells")
+
+  let aliases ← IO.ofExcept (Vive.Compiler.fromSource "private fn next_value(x:f32) -> :f32 = x + 1.0
+fn copied_sample(x:f32) -> :f32
+  let cells:f32[3] = ..0
+  cells[0] = x
+  cells[1] = next_value(x)?
+  return cells[0] + cells[1] + cells[2] + cells[0]
+
+fn copied_word(x n:word) -> :word
+  let cells:word[3] = ..0
+  cells[0] = x
+  cells[2] = x
+  for i in ..n
+    cells[1] = cells[1] +% x
+  return cells[1] +% cells[0] +% cells[0]")
+  for root in ["copied_sample","copied_word"] do
+    certified (← IO.ofExcept (lowerKeys aliases root)) root
+
+open Vive.Compiler.Optimization in
+private def collections (dir : System.FilePath) : IO Unit := do
+  for file in ["vector.vive","map.vive"] do
+    let src ← Vive.Compiler.load (dir / file)
+    let g ← IO.ofExcept (lowerKeys src "main")
+    let out ← IO.ofExcept (beforeLayout g "main")
+    let accepted := fun q => (Banks.inspect g q "main" (selectedChoices out)).isSome
+    unless accepted out.graph do throw (IO.userError s!"unproved scheduled allocation in {file}")
+    let bigger := out.graph.procs.map fun p => p.withCode (p.code.map fun
+      | .step (.alloc d (.lit count)) y n => .step (.alloc d (.lit (count + 1))) y n
+      | i => i)
+    if accepted {out.graph with procs := bigger} then
+      throw (IO.userError s!"accepted a different allocation size in {file}")
+
+private def importCalls (graph : Checked) (name : String) : Checked :=
   let sources := Optimizer.ImportBody.Sources.build graph (Std.HashMap.ofList <| graph.procs.map fun q => (q.decl.name,q))
   let procs := graph.procs.map fun q => if q.decl.name == name then (Optimizer.ImportBody.atCalls sources q).1 else q
-  let imported := {graph with procs}
+  {graph with procs}
+
+private def predicates (source : Checked) : IO Unit := do
+  let sizes ← IO.ofExcept (Vive.Compiler.fromSource "private fn power(size:word)
+  mask = size -% 1
+  guard size, !(size & mask)
+fn sizes()
+  power(4)?
+  if try power(3) fail")
+  certified (← IO.ofExcept (lowerKeys sizes "sizes")) "sizes"
+  let pair := "paired_headers"
+  let g ← IO.ofExcept <| lowerKeys source pair
+  let q ← IO.ofExcept <| (importCalls g pair).procedure pair
+  let remaining := q.code.toList.filterMap fun
+    | .step (.call _ _ (view :: _) _) .. => some (Check.slotAt q.decl view).name
+    | _ => none
+  unless remaining == ["b"] do throw (IO.userError "only the first header read has a proved extent")
+  let name := "writable_width"
+  let graph ← IO.ofExcept <| lowerKeys source name
+  let imported := importCalls graph name
   let compiled ← IO.ofExcept (Optimizer.run imported name)
   let .ok _ := Vive.Compiler.Optimization.inspectGraph imported compiled.graph name
     | throw (IO.userError "unproved branch after a writable length query")
@@ -60,14 +136,17 @@ private def predicates (source : Checked) : IO Unit := do
     let .ok _ := Vive.Compiler.Optimization.inspectGraph graph compiled.graph name
       | throw (IO.userError s!"unproved branch after literal choice in {name}")
 
-def main (args : List String) : IO Unit := do
-  let [path] := args | throw (IO.userError "expected a Core fixture")
+def BoundsTests.decisions (path : String) : IO Unit := do
   projections ((System.FilePath.mk path).withFileName "snapshots.vive")
+  arrayTaps ((System.FilePath.mk path).withFileName "../typed_lanes/maps.vive")
+  collections ((System.FilePath.mk path).withFileName "../../../bench/collections")
   let source ← Vive.Compiler.load path
   predicates source
+  for name in ["reloaded_copy", "stored_zero", "retained_refusal"] do
+    certified (← IO.ofExcept (lowerKeys source name)) name
   for (name,wanted) in [("kept",[true]), ("retained",[true]), ("changed",[false]), ("joined",[false,false]),
                         ("ordered_reads",[true,false]), ("interval_reads",[false,true]),
-                        ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("record_margin",[false,true]),
+                        ("widths",[false,true,true,false]), ("owner_reads",[false,true]), ("move_reads",[false,false]), ("record_margin",[false,true]),
                         ("record_field",[true,true,true]), ("record_copy_join",[true]), ("record_mixed_join",[false]), ("copied_call",[false,false]), ("chained_field",[true]), ("reused_extent",[true]), ("repainted",[true,true]), ("register_guard",[true]), ("weakening_loop",[false]),
                         ("read_field",[true]), ("read_sized",[true]), ("rebound_window",[true,false])] do
     let decisions ← IO.ofExcept (bounds source name)
@@ -170,3 +249,28 @@ def main (args : List String) : IO Unit := do
   unless !cuts.proveGap 0 (.word 0) .zero 4 && cuts.proveGap 1 (.word 0) .zero 4 &&
       cuts.proveGap 2 (.word 0) .zero 8 && !cuts.proveGap 2 (.word 0) .zero 9 do
     throw (IO.userError "inconsistent batched bounds")
+
+  -- The projection for x alone fills before it reaches y. The other
+  -- projection keeps y and can establish 4 ≤ y < x at the same site.
+  let guards := String.join (names.map fun n => s!"le {n} x ?\n")
+  let g ← IO.ofExcept (Vive.Compiler.fromSource
+    s!"proc overlap in x:word y:word {formals} ok = err =\nle 4 y ?\nlt y x ?\n{guards}return ok\nend")
+  let p ← IO.ofExcept (g.procedure "overlap")
+  let some pc := p.code.findIdx? (· matches .ret true) | throw (IO.userError "missing overlap return")
+  let plan := GapPlan.analyze p #[⟨pc,.word 0,.zero,1⟩,⟨pc,.word 0,.word 1,1⟩]
+  unless plan.proveGap pc (.word 0) .zero 5 && !plan.proveGap pc (.word 0) .zero 6 do
+    throw (IO.userError "lost the stronger bound from an overlapping slice")
+
+  -- A later guard can establish a width absent from every initial site.
+  -- Without one, the implicit zero-width bound still holds.
+  for size in [0,1,8] do
+    let g ← IO.ofExcept (Vive.Compiler.fromSource
+      s!"proc late in src:bytes {formals} ok = err =\nlocals n:word\nbytes.len n src\nle {size} n ?\nreturn ok\nend")
+    let p ← IO.ofExcept (g.procedure "late")
+    let uses := (Array.range names.length).map fun i => GapPlan.Demand.indexed 0 0 (.reg (i+1)) 1
+    -- Refuting a wide request at this site must still allow a narrower replay.
+    let uses := if size == 1 then uses.push (.indexed 2 0 (.lit 0) 2) else uses
+    let plan := GapPlan.analyze p uses
+    let after := plan.atSites #[.indexed 2 0 (.lit 0) 1]
+    unless after.proveGap 2 (.extent 0) .zero size && !after.proveGap 2 (.extent 0) .zero (size+1) do
+      throw (IO.userError s!"wrong extent after guarding {size} bytes")

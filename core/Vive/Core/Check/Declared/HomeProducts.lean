@@ -15,6 +15,7 @@ structure Cell where
 abbrev cell (s : Slot) : Cell := ⟨s.ty,s.placeHome,s.brand⟩
 abbrev Frame := List Cell
 abbrev frame (slots : Array Slot) := slots.toList.map cell
+abbrev cells (d : Proc) := d.slots.map cell
 
 structure Agrees (rs : List Record) (origin : LayoutSite) (xs : Frame) (g : Env) : Prop where
   records : findDecl? rs Record.name = g.record

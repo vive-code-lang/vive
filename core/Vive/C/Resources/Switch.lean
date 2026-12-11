@@ -25,14 +25,13 @@ structure Arm where
 def callField (ts : Tokens) : Option (FieldCall × Tokens) := do
   let (invoke,rest) ← Destructors.call ts
   let ⟨.field (.deref (.name p)) label,true⟩ := invoke.arg | none
-  let i ← (label.drop 1).toNat?
-  guard (memberName i = label)
+  let i ← memberIndex? label
   return (⟨p,i,invoke.target⟩,rest)
 
 private def branches : Nat → Tokens → Option (List Arm × Tokens)
   | _, .symbol "}" :: tail => some ([],tail)
   | n+1, .name "case" :: .number tag :: .symbol ":" :: ts => do
-    let (calls,ts) := Destructors.actions callField ts.length ts
+    let (calls,ts) := Scalar.TokenReader.many callField ts
     let ts ← consume "break;" ts
     let (rest,tail) ← branches n ts
     return (⟨tag,calls⟩ :: rest,tail)

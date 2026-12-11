@@ -14,7 +14,7 @@ def read (catalog : Catalog) (named : Selection.Names) (n : String) : Result (Op
   let some i := Selection.instanceOf named n | return none
   let some authored ← catalog i.name | return none
   match authored with
-  | .framed s => return some (.framed {s with inst := i.types})
+  | .framed s => return some (.framed (s.specialize i.types))
   | .value s => return some (.value (s.concrete named))
 
 inductive Basis (context : Selection.Context) (graph : Checked) (chosen actual : CheckedProc) :
@@ -39,9 +39,10 @@ structure Member (catalog : Catalog) (v : Selection.Validation src linked graph 
   ranges : Iteration.Summary v.context graph actual authored
 
 private def worker (catalog : Catalog) (v : Selection.Validation src linked graph named root)
-    (name : String) : Result (Member catalog v) := do
-  match before : v.meaning.findProc? name, after : graph.findProc? name with
-  | some chosen,some actual =>
+    (original : Link.Workers v.meaning) (checked : Link.Workers graph)
+    (bindings : Thunk (Frame.Bindings linked graph)) (name : String) : Result (Member catalog v) := do
+  match original.find name, checked.find name with
+  | ⟨some chosen,before⟩,⟨some actual,after⟩ =>
     have sourceName := (v.origin before).1
     have checkedName : actual.decl.name = name := by
       rw [Checked.findProc?_eq] at after
@@ -52,11 +53,11 @@ private def worker (catalog : Catalog) (v : Selection.Validation src linked grap
       return ⟨chosen,chosen,actual,none,by rwa [sourceName],by rwa [sourceName],by rwa [sourceName],.original,
         .ok ⟨0,rfl⟩⟩
     | .ok (some (.value e)) =>
-      let t ← Values.translate e v.context graph actual
+      let t ← Values.translate e v.context graph actual bindings.get
       have h := t.checked.name.trans checkedName
       return ⟨t.checked.proc,chosen,actual,_,by rwa [h],by rwa [h],by rwa [h],.value t,Iteration.brace t⟩
     | .ok (some (.framed s)) =>
-      let t ← Frame.translate s v.context graph actual
+      let t ← Frame.translate s v.context graph actual bindings.get
       have h := t.name.trans checkedName
       return ⟨t.proc,chosen,actual,_,by rwa [h],by rwa [h],by rwa [h],.framed t,Iteration.framed t⟩
   | _,_ => throw s!"missing selected worker '{name}'"
@@ -70,8 +71,12 @@ structure Certificate (catalog : Catalog) (v : Selection.Validation src linked g
 
 def certify (catalog : Catalog) (v : Selection.Validation src linked graph named root) :
     Result (Certificate catalog v) := do
+  let bindings := deferredIndex fun _ => ({} : Frame.Bindings linked graph)
+  let width := graph.procs.length
+  let original := Link.workers v.meaning width
+  let checked := Link.workers graph width
   let members ← graph.procs.mapM fun q =>
-    (worker catalog v q.decl.name).mapError fun e => s!"{q.decl.sourceName}: {e}"
+    (worker catalog v original checked bindings q.decl.name).mapError fun e => s!"{q.decl.sourceName}: {e}"
   let meaning := {v.meaning with procs := members.map (·.proc)}
   return ⟨members,meaning,rfl, ←Alignment.certify meaning graph root, ←Alignment.certify graph meaning root⟩
 
@@ -98,7 +103,7 @@ theorem member (in_ : name ∈ cert.forward.names) :
 theorem framed (in_ : name ∈ cert.forward.names) (origin : Selection.instanceOf named name = some i)
     (source : catalog i.name = .ok (some (.framed s))) :
     ∃ q, graph.findProc? name = some q ∧
-      ∃ t : Frame.Translation {s with inst := i.types} v.context graph q,
+      ∃ t : Frame.Translation (s.specialize i.types) v.context graph q,
         cert.meaning.findProc? name = some t.proc := by
   obtain ⟨r,_,key,hit,_,_⟩ := cert.member in_
   have authored := r.source

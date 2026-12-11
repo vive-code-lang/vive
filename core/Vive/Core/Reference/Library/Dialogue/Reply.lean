@@ -29,7 +29,7 @@ def Layout.holds (layout : Layout) (args out : Slots) :=
 
 def Output.template (args : Cells) (i : Nat) : Output → Cell
   | .vacant => .vacant
-  | .keep j => shift args[j]!
+  | .keep j => args[j]!
   | .word => wordAt 0 i
   | .value => itemAt 0 i
 
@@ -46,20 +46,34 @@ def Replies.on (spec : Replies) (ok : Bool) := if ok then spec.yes else spec.no
 def Replies.covers (spec : Replies) (len : Nat) := spec.yes.size = len ∧ spec.no.size = len
 instance : Decidable (Replies.covers spec n) := by unfold Replies.covers; infer_instance
 
+/-- Both replies refer to the same caller and actuals, shifted once to
+    make room for the arriving values at level zero. -/
+structure ReplyFrame where
+  caller : Cells
+  positions : List Nat
+  inputs : Cells
+
+def ReplyFrame.prepare (s : Cells) (args : List Nat) : ReplyFrame :=
+  let caller : Cells := shifted s
+  ⟨caller,args,caller.gather args⟩
+
+def ReplyFrame.receive (f : ReplyFrame) (layout : Layout) : Cells :=
+  f.caller.restore f.positions (layout.template f.inputs)
+
 def Layout.restore (layout : Layout) (s : Cells) (args : List Nat) : Cells :=
-  Template.restore (shifted s) args (layout.template (s.gather args))
+  (ReplyFrame.prepare s args).receive layout
 
 private theorem fill {s : Cells} {k : Output} {e : Env} {out : Slots}
-    (h : k.matches (e.slots s) out[i]!) :
+    (h : k.matches ((e.bind out m).slots s) out[i]!) :
     (world (e.bind out m)).value (k.template s i) = out[i]! := by
   cases k with
   | vacant => exact h.symm
-  | keep j => rw [Output.template,carry,← Adapter.Env.read]; exact h.symm
+  | keep j => rw [Output.template,← Adapter.Env.read]; exact h.symm
   | word => obtain ⟨w,hw⟩ := h; exact (answer_word hw).trans hw.symm
   | value => obtain ⟨v,hv⟩ := h; exact (answer_item hv).trans hv.symm
 
 theorem Layout.read {s : Cells} {layout : Layout} {e : Env}
-    (h : layout.holds (e.slots s) out) (i : Nat) (bound : i < layout.size) :
+    (h : layout.holds ((e.bind out m).slots s) out) (i : Nat) (bound : i < layout.size) :
     out[i]! = ((e.bind out m).slots (layout.template s))[i]! := by
   rw [Adapter.Env.read]
   have hi : i < (layout.template s).size := by simp [template,bound]
@@ -70,6 +84,10 @@ theorem Layout.read {s : Cells} {layout : Layout} {e : Env}
 theorem Layout.restored {args : List Nat} {s : Cells} {layout : Layout} {e : Env}
     (size : layout.size = args.length) (h : layout.holds (e.slots (s.gather args)) out) :
     (e.bind out m).slots (layout.restore s args) = restoreArgs (moveArgs (e.slots s) args) args out := by
+  have inputs : (e.bind out m).slots (Template.gather (shifted s) args) = e.slots (s.gather args) := by
+    simp only [Env.slots, Adapter.Env.args]
+    rw [show (world (e.bind out m)).slots (shifted s) = (world e).slots s from e.shifted s]
+  rw [←inputs] at h
   apply Eq.trans (b := restoreArgs (moveArgs ((e.bind out m).slots (shifted s)) args) args out)
   · exact Adapter.Env.restore_slots (world (e.bind out m)) _ _ _ (fun k inside => read h k (size ▸ inside))
   · rw [Env.shifted]

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.MemberNames
 import Vive.C.Destructors
 
 /-! Typed projections within an element. A path names the same
@@ -11,7 +12,7 @@ inductive Selector where
   deriving DecidableEq,Repr
 
 def Selector.render : Selector → String
-  | .field i => "f" ++ toString i
+  | .field i => memberName i
   | .item i => "data[" ++ toString i ++ "]"
 
 abbrev Path := List Selector
@@ -22,13 +23,10 @@ private def select : Scalar.Tokens → Option (Selector × Scalar.Tokens)
   | .symbol "." :: .name "data" :: .symbol "[" :: .number num :: .symbol "]" :: ts =>
     some (.item num,ts)
   | .symbol "." :: .name id :: ts => do
-    let n ← (id.drop 1).toNat?
-    let key := Selector.field n
-    guard (key.render = id)
-    return (key,ts)
+    return (.field (← memberIndex? id),ts)
   | _ => none
 
-def Path.read (ts : Scalar.Tokens) := Destructors.actions select ts.length ts
+def Path.read (ts : Scalar.Tokens) := Scalar.TokenReader.many select ts
 
 def Selector.ordinal : Selector → Nat
   | .field n | .item n => n

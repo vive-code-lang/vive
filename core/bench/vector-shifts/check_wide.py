@@ -1,16 +1,14 @@
 """Check both allocations of each moved record on every build-refusal schedule."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 
-from measure import HERE, digest
-
-CORE = HERE.parents[1]
-NATIVE = CORE / '.lake/build/bin/nativeC'
+from check import CORE, HERE, NATIVE
+from core.tests.integration.reference_cases import check_owner_calls
+from measure import digest
 
 
 def oracle(kind, n, mode, denied):
@@ -69,21 +67,8 @@ def main(sanitize):
             exe = tmp / kind
             subprocess.run([os.getenv('CC', 'cc'), '-O2', *flags, '-I', CORE/'runtime',
                             '-I', tmp, HERE/'wide_audit.c', '-o', exe], check=True)
-            inputs = ''.join(f'{n} {mode} {deny}\n' for n, mode, deny in cases)
-            rows = subprocess.check_output([exe], input=inputs, text=True).splitlines()
-            for args, row in zip(cases, rows, strict=True):
-                ok, h, calls, events = oracle(kind, *args)
-                fields = row.split()
-                assert list(map(int, fields[:3])) == [ok, h, calls], (kind, args, row)
-                actual = [tuple(map(int, f.split(','))) for f in fields[3:]]
-                assert actual == events, (kind, args, actual, events)
-                n, mode, deny = args
-                if n == 5 and mode == 1:
-                    denied = ['--deny-allocation', str(deny)] if deny >= 0 else []
-                    ref = json.loads(subprocess.check_output(
-                        [NATIVE, 'reference', source, f'{kind}_run', str(n), str(mode), *denied]))
-                    assert ref == {'status': 'ok' if ok else 'err', 'result': h if ok else None}
-                    reference += 1
+            reference += check_owner_calls(CORE, source, f"{kind}_run", exe, cases,
+                                           lambda args, deny: oracle(kind, *args, deny))
     print(f'{2*len(cases)} dual-owner allocation histories and {reference} reference cases passed')
 
 

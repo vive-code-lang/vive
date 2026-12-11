@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Region
+import ViveProofs.Parser.Layout.Separators
 import ViveProofs.Parser.Layout.Calls.Preservation
 
 /-! An ordered group emits ordinary conditional stores in source
@@ -114,23 +115,6 @@ private theorem written_sites (h : Emission.Emitted line deep e) (src : Sites p 
   have site := src.item (i:=0) ne
   cases eq : e.ending <;> simp only [eq,Emission.Anchored] at anchor <;> simp [Emission.write,eq,anchor,text,site]
 
-private theorem writtenMarks (src : Sites p out.toList) (here : p t.toSite) :
-    Sites p (Frame.Logical.Arguments.write t marks out).toList := by
-  induction marks generalizing out with
-  | nil => simp [Frame.Logical.Arguments.write,src,here]
-  | cons k ks ih =>
-    rw [Frame.Logical.Arguments.write]
-    exact ih (by simp [src,here])
-
-private theorem markedSites (src : Sites p out.toList) (items : Sites p rest) :
-    Sites p (Frame.Logical.Arguments.expand ts rest i out s outer).toList := by
-  induction rest generalizing out i s outer with
-  | nil => exact src
-  | cons t rest ih =>
-    rw [Frame.Logical.Arguments.expand]
-    obtain ⟨h,others⟩ := Sites.cons.mp items
-    exact ih (writtenMarks src h) others
-
 private theorem operandSites (src : Sites p ts.toList) (a : Frame.Logical.Terminal.Arm last) (bound : last ≤ ts.size) :
     Sites p (operands ts a).toList := by
   let at_ := ts[a.arrow]!.toSite
@@ -138,11 +122,14 @@ private theorem operandSites (src : Sites p ts.toList) (a : Frame.Logical.Termin
   let scope := Frame.Logical.Arguments.beginning (.results at_.line) raw 0
   have arrow := src.item (i:=a.arrow) (by have := a.inside; omega)
   have payload : Sites p raw.toList := by simpa [raw,at_,arrow] using src.extract (a.arrow+1) last
-  have all := markedSites (ts:=raw) (i:=0) (s:=scope) (outer:=[]) (out:=#[]) (by simp) payload
+  have all := Separators.expanded raw scope
   unfold operands
   dsimp only
   rw [Array.toList_pop]
-  exact fun t mem => all _ ((List.dropLast_sublist _).subset mem)
+  intro t mem
+  rcases all.member ((List.dropLast_sublist _).subset mem) with original | ⟨source,hit,_,_,rfl⟩
+  · exact payload _ original
+  · exact payload source hit
 
 private theorem body_sites {a : Frame.Logical.Terminal.Arm last} (h : body path ts braced dst a = .ok stored)
     (bound : last ≤ ts.size) (fit : 0 < dst.size) (orig : Sites p dst.toList) (src : Sites p ts.toList) : Sites p stored.toList := by
@@ -154,9 +141,8 @@ private theorem body_sites {a : Frame.Logical.Terminal.Arm last} (h : body path 
     have z := operandSites src a bound
     exact written_sites (Emission.emit_iff.mp emit) (by simp [orig,z]) (by simp; omega)
   · cases h
-    rw [Array.toList_append,Emission.updated,Sites.append]
-    have raw := src.extract (a.arrow+1) last
-    exact ⟨Emission.ordinary_sites (by rw [Array.toList_append]; exact Sites.append.mpr ⟨orig,raw⟩),src.extract _ _⟩
+    rw [Array.toList_append,Sites.append]
+    exact ⟨orig,src.extract _ _⟩
 
 private theorem endRow_bound (braced : Bool) (live : i < ts.size) : endRow ts braced i ≤ ts.size := by
   unfold endRow

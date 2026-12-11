@@ -9,7 +9,7 @@ namespace ViveProofs.Parser.Operations
 open Vive.Surface (Token Cursor)
 open Vive.Surface.Operations (Input Action Form)
 open Vive.Surface.Operations.Reader (Arms incomingList alternatives declaration classification nestedAction)
-open Declarations (Visibility Name)
+open Declarations (Visibility)
 
 abbrev Parsed := Vive.Surface.Operations.Syntax
 
@@ -34,7 +34,7 @@ inductive Kind : Bool → Option (Array Action) → Option (Array Action) → Fo
   | tree (nested : Structured yes ∨ Structured no) : Kind false yes no .tree
 
 inductive Declaration (s : Cursor) : Parsed → Cursor → Prop
-  | declared (vis : Visibility s public_ u) (name : Name u n v) (params : IncomingList v lexical extra w)
+  | declared (vis : Visibility s public_ u) (name : LocatedName u n v) (params : IncomingList v lexical extra w)
       (eq : (token w).text = "=") (target : Path (advance w) provider x)
       (values : BoundWords x args y) (branches : Alternatives lexical y (yes,no) t) (kind : Kind lexical yes no form) :
       Declaration s ⟨n,provider,args,extra,yes,no,form⟩ t
@@ -88,7 +88,7 @@ theorem kind_iff : classification lexical yes no = form ↔ Kind lexical yes no 
 theorem declaration_iff : Reads declaration s op t ↔
     ∃ last, Declaration s op last ∧ (token last).text = "<eof>" ∧ advance last = t := by
   simp only [declaration,reads_bind,reads_expect,reads_discard,reads_pure,Declarations.visibility_iff,
-    Declarations.name_iff,reference_iff,alternatives_iff,incomingList_iff,literals_iff,
+    locatedName_iff,reference_iff,alternatives_iff,incomingList_iff,literals_iff,
     and_assoc,exists_and_left,exists_eq_left',Prod.exists]
   constructor
   · rintro ⟨_,u,⟨pub,vis⟩,n,v,name,lex,extra,w,args,eq,_,provider,x,target,lits,y,values,yes,no,z,arms,eof,rfl,_,rfl⟩

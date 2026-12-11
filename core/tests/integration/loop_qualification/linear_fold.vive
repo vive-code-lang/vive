@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Reflected bit recurrences and near misses for the linear byte fold.
+import ../../../../benchmarks/studies/surface/crc32/bit_steps.vive
+defaults word wrapping
+type Octets = bytes<u8>
+codes Form = Packed Reverse Wide Short Observe Refuse Nonlinear
+
+family Fold name form input=bytes polynomial=0xedb88320
+  fn {name} data:input val seed:word =>
+    static if form != Form::Wide
+      seed &= 0xffffffff
+    bit = 0
+    for byte in data
+      static if form == Form::Refuse
+        if byte == 54 fail
+      static if form == Form::Reverse
+        seed = byte ^ seed
+      static else
+        seed ^= byte
+      static if form == Form::Short
+        count = 7
+      static else
+        count = 8
+      repeat
+        bit = seed & 1
+        seed >>= 1
+        if bit
+          static if form == Form::Nonlinear
+            seed += polynomial
+          static else
+            seed ^= polynomial
+        count -= 1
+      until !count
+    static if form == Form::Observe
+      return bit
+    static else
+      return seed
+
+instantiate Fold packed Form::Packed Octets
+instantiate Fold castagnoli Form::Reverse bytes 0x82f63b78
+instantiate Fold feedback16 Form::Reverse bytes 0xa6bc
+instantiate Fold wide Form::Wide
+instantiate Fold short Form::Short
+instantiate Fold live Form::Observe
+instantiate Fold refusal Form::Refuse
+instantiate Fold nonlinear Form::Nonlinear

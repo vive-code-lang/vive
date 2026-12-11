@@ -66,7 +66,7 @@ def localWindowCall? (site : Surface.Site) (tokens : Phrase) (op : Operation) (e
   let calls := (← read).calls
   unless formals.any (localWindow calls) && formals.all (·.live) do return false
   let inputs ← callee.writtenInputs (terms.toList.map term)
-  let (_,expanded) ← liftM (callee.arguments inputs)
+  let expanded := (← liftM (callee.arguments inputs)).actuals
   unless (formals.zip expanded).any (fun (f,x) => x.window?.isSome && localWindow calls f) do return false
   issueFrame callee site inputs edge
   return true
@@ -78,7 +78,7 @@ private def receiverBranch? (ctx : SyntaxContext) (tokens : Phrase) (edge : Core
   if c.receiver.isNone && t.indexedMethod?.isNone then return false
   let (xs,outputs) ← liftM (c.signature.testedInputs args)
   let inputs ← c.writtenInputs (xs.toList.map term)
-  let (_,expanded) ← liftM (c.arguments inputs)
+  let expanded := (← liftM (c.arguments inputs)).actuals
   if ← expanded.anyM residentOperand then
     discard <| c.resident inputs none none (some edge) (some outputs)
   else issueFrame c t.toSite inputs edge outputs
@@ -139,6 +139,10 @@ private def test (e : Expr) (target : Option String) : Read Unit := do
   if !negated || target.isSome then
     if ← literalGuard? arg fail negated then return
   let x ← wordInput e
+  if (← typeOf x).any (← read).source.environment.shapes.signedInteger then
+    let (_,zero,_) ← operands e.site ⟨.eq,false,false⟩ x "0"
+    predicate "!=" x "0" (.branch none (some fail))
+    return ← effect e.site "eq" [zero,"0"] (.otherwise fail)
   predicate ">" x "0" (.branch none (some fail))
   effect e.site "lt" ["0", x] (.otherwise fail)
 

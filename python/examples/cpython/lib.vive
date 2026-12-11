@@ -18,7 +18,7 @@ fn release_pair first last
 fn round_after_release(first last bits) =>
   release_pair(first last)?
   x := f64.from_bits(bits)?
-  let sum:f64 = x + 1.1102230246251565e-16
+  sum:f64 := x + 1.1102230246251565e-16
   sum.bits
 
 fn assemble tuple count attempts callback arg =>
@@ -28,8 +28,8 @@ fn assemble tuple count attempts callback arg =>
   return py_detach(row.finish()?)?
 
 fn extend tuple count =>
-  let sample:i64[3] = .(-4000, -4000, 29)
-  let flags:u8[2] = .(0 7)
+  sample:i64[3] := .(-4000, -4000, 29)
+  flags:u8[2] := .(0 7)
   using row := py_begin(count tuple)?
   if !try row.extend(sample[..]) return py_detach(row.finish()?)?
   row.extend_bools(flags[..])?
@@ -76,7 +76,7 @@ fn stack_site cause callback =>
   row.retain(previous.function)?
   return py_detach(row.finish()?)?
 
-private fn acquire kind source -> :PyBytesView
+private fn acquire kind source -> PyBytesView
   if kind == 0 return py_view_utf8(source)?
   if kind == 1 return py_view_bytes(source)?
   if kind == 2 return py_copy_bytearray(source)?
@@ -103,7 +103,7 @@ fn recover source =>
   return py_detach(move owner)?
 
 # The tag domain may have large gaps and a different order than the tuple.
-codes Position = First=300 Other=1 Last=18446744073709551615
+codes Position = First=300 Other=1 Last=word.max
 codes Alias columns wire:u16 label:bytes
   Right 300 echo
   Left 300 echo

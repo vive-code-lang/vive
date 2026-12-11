@@ -9,7 +9,7 @@ import Vive.Compiler.Correspondence.Framed.Publications
 namespace Vive.Compiler.Correspondence.Framed
 open Core Reference FrameOccupancy
 open Frame.Order.Serial (Stack Entry Visit Joint)
-open Region.Reference (Span)
+open Core.Reference.Machine (Span)
 namespace EditCall
 variable {p : Frame.Order.Program} {policy : RunPolicy} {oracle : Provider.Oracle σ}
 
@@ -39,7 +39,7 @@ structure Arrival (p : Frame.Order.Program) (policy : RunPolicy) (oracle : Provi
   behavior : ∀ (well : input.owner.Well) result mem final,
     Provider.Execution p.graph policy oracle (frameOf entry.proc start) ks start.mem start.host result mem final ↔
       ∃ reply mid observed, call.selected.proof.behavior input kind well oracle at_.host reply mid observed ∧
-        Provider.Continues p.graph policy oracle (Provider.save (frameOf entry.proc at_) call.args [] call.yes call.no) ks reply mid observed result mem final
+        Provider.Continues p.graph policy oracle ((frameOf entry.proc at_).save call.args [] call.yes call.no) ks reply mid observed result mem final
 
 variable {entry root : Entry σ} {current : Visit σ}
 

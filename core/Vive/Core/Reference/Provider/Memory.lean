@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.Provider.ABI
 import Vive.Core.Reference.Interleaving.Memory
+import Vive.Core.Reference.Preparation
 
 /-! A provider can write arbitrary fields inside its scoped mutable inputs.
     This is a contract on host behavior, not a claim about arbitrary C. -/
@@ -51,8 +53,8 @@ theorem confined_window (prepared : prepareCall s args windows = .ok (some (actu
     cases found : actual[j]? <;> simp_all
   have bound := (Array.getElem?_eq_some_iff.mp live).1
   rw [prepare_size prepared] at bound
-  obtain ⟨parent,read,same,lower,upper⟩ := prepare_byte_view prepared (getElem?_pos args j bound) live
-  exact ⟨j,_,slot,parent,decl,ty,getElem?_pos args j bound,read,covers.inside same lower upper hit⟩
+  obtain ⟨parent,read,part⟩ := prepare_byte_view prepared (getElem?_pos args j bound) live
+  exact ⟨j,_,slot,parent,decl,ty,getElem?_pos args j bound,read,covers.inside part hit⟩
 
 /-- The noncallback C boundary. An oracle must supply typed published
     fields and restrict its edits to the prepared mutable bytes. State

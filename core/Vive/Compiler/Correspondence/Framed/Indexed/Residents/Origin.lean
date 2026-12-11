@@ -14,7 +14,15 @@ local instance found {α : Type} [DecidableEq α] (r : Result α) (x : α) : Dec
 abbrev PointsTo (p : Frame.Order.Program) (root : Nat) (fields : List String) (src : Nat) (path : Core.PlacePath) :=
   (src = root ∧ FieldLoan.inputPath p root fields = .ok path) ∨ FieldLoan.locate p root fields = .ok (src,path)
 
+/-- Exclusive children are represented by their common owner in slot zero
+    and one pair of bounds per authored name. -/
+def openChild (dst : Nat) (window : ChildWindow) : Op :=
+  .openSlice dst 0 (.reg window.first) (.reg window.count)
+
 inductive Origin (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (first : Nat) : Nat → Prop
+  | child (named : p.script.childBounds? q.decl x.receiver = some window)
+      (opened : Operations.Held p q lo first dst (openChild dst window) (fun n => decide (n ≤ lo ∨ first < n))) :
+      Origin x p q first dst
   | direct (named : Capture.operand p.script x.receiver = .ok (.reg src)) : Origin x p q first src
   | field (place : x.receiver.splitOn "." = key :: fields) (named : Capture.operand p.script key = .ok (.reg root))
       (start : Capture.lookup p.script x.first = .ok entry) (layout : PointsTo p root fields src path)
@@ -36,6 +44,13 @@ def origin (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (table : Site
   | _ =>
     match slot : Capture.operand p.script x.receiver with
     | .ok (.reg root) => .ok ⟨root,.direct slot⟩
-    | _ => .error "missing resident receiver"
+    | _ =>
+      match named : p.script.childBounds? q.decl x.receiver with
+      | none => .error "missing resident receiver"
+      | some window => do
+        let lo := first - 1
+        let some (.step (.openSlice dst ..) ..) := p.read lo | throw "missing exclusive child view"
+        let opened ← Operations.hold p q table lo first dst (openChild dst window) (fun n => decide (n ≤ lo ∨ first < n))
+        return ⟨dst,.child named opened.down⟩
 
 end Vive.Compiler.Correspondence.Framed.Indexed.Residents

@@ -1,30 +1,25 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Service
+import Vive.Compiler.Entry
+import Vive.Compiler.Service.Prepared
 import Vive.Core.Native
 
 namespace Vive.Compiler.Service
 
-/-- The public entry and grants used by the wrapper, and the exact
-workers selected for rendering. -/
-structure Prepared where
-  root : Core.CheckedProc
-  grants : Runtime.Service.Grants
-  lowering : Core.Native.Lowering
-
 def prepare (graph : Core.Checked) (trusted : List String := []) (options : Core.Optimizer.Options := {}) : Frontend.Result Prepared := do
   let (root,grants) ← entry graph
-  Core.checkForeignOrigins graph trusted
   Core.checkNativeOrigins graph trusted
   let l ← Core.Native.Lowering.prepare graph "main" "vv_" true (options := options) (reportBanks := true)
   return ⟨root,grants,l⟩
 
 def Prepared.render (request : Prepared) : Frontend.Result C.TranslationUnit := do
   let ⟨root,grants,l⟩ := request
+  let providers ← Core.Native.checkForeignSymbols l "main" true
   let libs := Std.Native.link grants l.protocolOps
   let args := root.decl.args.zipIdx
   let count := args.length
-  let mask := fun ok => if args.isEmpty then "0" else String.intercalate ", " (args.map fun (s,_) =>
-    if root.decl.liveOnExit ok s then "1" else "0")
+  let mask := fun ok => if args.isEmpty then "0" else
+    root.decl.withHostExit ok count fun live =>
+      String.intercalate ", " (args.map fun (s,_) => if live s then "1" else "0")
   let bankArgs := if args.isEmpty then "NULL" else "(struct vive_row *[]){" ++ String.intercalate ", " (args.map fun (_,i) => s!"&rows[{i}]") ++ "}"
   let arguments := String.intercalate ", " ((if l.frames.banked "main" then [bankArgs] else []) ++ args.map fun (_,i) => s!"&slot{i}")
   let function := l.toModule.symbol "main"
@@ -50,7 +45,7 @@ def Prepared.render (request : Prepared) : Frontend.Result C.TranslationUnit := 
     libs.linked.map (fun lib => s!"#include \"{lib.name}.h\"") ++
     ["#include \"vive_service.h\"", Core.Native.exportHeader l.fpEnvironment]
   let unit ← l.render (wrappers := [String.intercalate "\n" main])
-  return {unit with declarations := includes ++ unit.declarations}
+  return {unit with declarations := includes ++ unit.declarations ++ Core.Native.foreignPrototypes providers}
 
 def executable (graph : Core.Checked) (trusted : List String := []) (options : Core.Optimizer.Options := {}) : Frontend.Result C.TranslationUnit := do
   (← prepare graph trusted options).render

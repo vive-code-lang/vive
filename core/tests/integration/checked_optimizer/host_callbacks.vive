@@ -52,3 +52,26 @@ proc cached in val group:Group val key:word result?:word ok = result err =
 refused:
   return err
 end
+
+private proc count_before_touch in val key:word val rows:slice.Row n?:word ok = n err =
+  len n rows
+  call touch key -> done done
+done:
+  return ok
+end
+
+# The helper reads before the callback. Its caller still needs a fresh projection.
+proc cached_change in val group:Group val key:word result?:word ok = result err =
+  locals rows:slice.Row before:word
+  field rows group Group.rows
+  call count_before_touch key rows before ?
+  len result rows
+  sub result result before
+  return ok
+end
+
+fn copied_rows(val group:Group, val key:word) -> result:word
+  view items := group.rows
+  rows:Row[] := items
+  invoke touch(key)?
+  return rows.len

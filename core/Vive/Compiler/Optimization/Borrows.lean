@@ -72,7 +72,8 @@ private theorem observedStorage (known : Holds facts s) (rep : Core.Borrows.obse
     obtain ⟨j,atRoot,result⟩ := Option.bind_eq_some.mp rep
     cases result
     obtain ⟨v,ref,base,tag⟩ := shared known atRoot
-    simp only [runOp,readLength,readBuffer,readIndexed,readWords,ref,base,bind,Except.bind]
+    dsimp only [runOp,readLength,readBuffer,readIndexed,readWords]
+    rw [ref,base]
     cases v <;> first | rfl | contradiction
 
 private def projected (facts : Point) : Op → Op

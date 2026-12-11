@@ -68,7 +68,7 @@ def select (records : List Record) (types : List Ty) : List (Record × StoragePr
 def required? (records : List Record) : Option (List Ty → Result (List (Record × StorageProvider))) := do
   let providers := records.filter has
   guard (!providers.isEmpty)
-  let byName := Std.HashMap.ofList (records.map fun r => (r.name, r))
+  let byName := Record.byName records
   return fun roots => return select providers (← Ty.storedTypes byName roots)
 
 end StorageProvider

@@ -38,11 +38,9 @@ def covers (xs : Phases) (i : Nat) : Instr → Prop
 instance : Decidable (xs.covers i ins) := by cases ins <;> unfold covers <;> infer_instance
 
 abbrev Safe (xs : Phases) (p : Program) :=
-  ∀ i ∈ List.range p.schedule.code.size, xs.covers i p.schedule.code[i]!
+  Certification.Every p.schedule.code xs.covers
 
 abbrev Valid (xs : Phases) (p : Program) := xs.Ordered ∧ (xs.start = xs.stop ∨ xs.Safe p)
-
-instance : Decidable (xs.Valid p) := by unfold Valid; infer_instance
 
 private theorem Keeps.progress (ok : xs.Keeps i j) : Progress xs.start xs.stop i j :=
   fun a b => ⟨(ok a b).1,(ok a b).2.1⟩
@@ -51,14 +49,12 @@ private theorem Valid.covers (ok : Valid xs p) (hit : p.read i = some ins) : xs.
   rcases ok.2 with same|safe
   · have jump j : xs.Keeps i j := by intro a b; omega
     cases ins <;> first | exact jump _ | exact ⟨jump _,jump _⟩ | trivial
-  · obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp hit
-    simpa only [getElem!_pos p.schedule.code i bound,eq] using safe i (List.mem_range.mpr bound)
+  · exact safe hit
 
 theorem Valid.increasing (ok : Valid xs p) : Increasing p xs.start xs.stop := by
-  intro i mem
-  have h := List.mem_range.mp mem
-  have covered := ok.covers (i:=i) (ins:=p.schedule.code[i]!) (by rw [getElem!_pos p.schedule.code i h]; exact Array.getElem?_eq_getElem h)
-  cases curr : p.schedule.code[i]! <;> rw [curr] at covered
+  intro i ins hit
+  have covered := ok.covers hit
+  cases ins
   case jump => exact Keeps.progress covered
   case step => exact ⟨covered.1.progress,covered.2.progress⟩
   all_goals trivial

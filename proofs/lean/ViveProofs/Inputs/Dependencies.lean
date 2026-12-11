@@ -30,14 +30,8 @@ private theorem words (q : CheckedProc) : Functional (ScalarInputs.wordRules q) 
   split
   · simp [Functional]
   intro i vs ts a b
-  let xs := (q.code.foldl ScalarInputs.wordStep (ScalarInputs.initial q)).toList
-  have hit {us : List Edge} (m : (i,us) ∈ xs.zipIdx.filterMap (fun (item,j) => item.map (j,·))) :
-      xs[i]? = some (some us) := by
-    obtain ⟨⟨item,j⟩,incl,read⟩ := List.mem_filterMap.mp m
-    obtain ⟨rs,rfl,eq⟩ := Option.map_eq_some.mp read
-    cases eq
-    exact List.mk_mem_zipIdx_iff_getElem?.mp incl
-  exact Option.some.inj (Option.some.inj ((hit a).symm.trans (hit b)))
+  simp only [Vive.Analysis.Indexed.mem_entries,id_eq,exists_eq_right] at a b
+  exact Option.some.inj (Option.some.inj (a.symm.trans b))
 
 theorem Kind.functional (k : Kind) : Functional (k.rules q) := by
   cases k with

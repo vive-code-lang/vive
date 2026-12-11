@@ -1,49 +1,101 @@
-import Vive.Compiler.Opt.ProbeABI
-import Vive.Compiler.Reference
+import Vive.Compiler.Opt.ProbeCaller
+import Vive.Compiler.Opt.ProbeResult
+import Vive.Compiler.Opt.Request
+import Vive.Compiler.Opt.Selection
+import Vive.Core.Native
 
 namespace Vive.Compiler.Opt
 open Core Lean
+
+def Root.cExport (entry : Root) (r : Request) (finish : Native.Lowering → C.Export → α) : Result α := do
+  let (graph,_) ← entry.concrete.get
+  renderSpecialized graph entry.name "vive_probe" r.trusted .external finish (policy := r.policy) (options := r.options)
 
 private def checkedProcess (cmd : String) (args : Array String) : IO String := do
   let p ← IO.Process.output {cmd,args}
   unless p.exitCode == 0 do throw (IO.userError s!"{cmd} exited {p.exitCode}: {p.stderr}")
   return p.stdout
 
-/-- Exercise the public host ABI, including the refusal output sentinel. -/
-def probe (p : Checked) (r : Request) : IO (Json × Option ProbeFailure) := do
-  let abi ← IO.ofExcept (ProbeABI.prepare p r)
+private structure ReferenceProbe where
+  abi : HostCall
+  observed : HostCall.Observation
+  failure : Option ProbeFailure
+  ns : Nat
+
+private def observe (p : Checked) (r : Request) : ExceptT String IO ReferenceProbe := do
+  let abi ← liftExcept (HostCall.prepare p r.root r.inputs)
   let start ← IO.monoNanosNow
-  let reference ← IO.ofExcept (abi.observeReference p r.root)
-  let refTime ← IO.monoNanosNow
-  let unit ← IO.ofExcept (cSource p r)
+  let observed ← liftExcept (abi.observeReference p r.root)
+  let elapsed := (← IO.monoNanosNow) - start
+  let difference := r.expected.bind fun j => abi.expectedDifference j observed
+  return ⟨abi, observed, difference.map (ProbeFailure.mk "reference"), elapsed⟩
+
+structure ProbeRun where
+  report : Json
+  failure : Option ProbeFailure
+  worker : Option Optimizer.Procedure
+
+private def ReferenceProbe.run (ref : ReferenceProbe) (entry : Root) (r : Request)
+    (guards := false) : IO ProbeRun := do
+  let abi := ref.abi
+  let start ← IO.monoNanosNow
+  let name ← if guards && r.worker.isSome then
+    (·.worker) <$> IO.ofExcept (entry.select r.worker)
+    else pure entry.name
+  let (unit,worker) ← IO.ofExcept <| entry.cExport r fun lowering unit =>
+    (unit,if guards then lowering.worker? name else none)
+  let code := unit.code
   let exportTime ← IO.monoNanosNow
-  if let some path := r.saveC then IO.FS.writeFile path unit
+  if let some path := r.saveC then IO.FS.writeFile path code
   let cc := (← IO.getEnv "CC").getD "clang"
   let runtime := r.runtime.getD ((← IO.appPath).parent.getD "." / "../../../runtime").toString
   IO.FS.withTempDir fun dir => do
     let c := dir / "worker.c"
     let caller := dir / "caller.c"
     let exe := dir / "probe"
-    IO.FS.writeFile c unit
+    IO.FS.writeFile c code
     IO.FS.writeFile caller abi.caller
+    let sources := #[c.toString,caller.toString]
+    let sources := if unit.runtime then sources.push (System.FilePath.mk runtime / "runtime.c").toString else sources
     let beginCC ← IO.monoNanosNow
-    discard <| checkedProcess cc #["-std=c11","-O3","-I",runtime,c.toString,caller.toString,"-o",exe.toString,"-lm","-pthread"]
+    discard <| checkedProcess cc (#["-std=c11","-O3","-I",runtime] ++ sources ++ #["-o",exe.toString,"-lm","-pthread"])
     let beginRun ← IO.monoNanosNow
     let execution ← IO.Process.output {cmd := exe.toString}
     let endRun ← IO.monoNanosNow
     let (native,callNs,nativeDifference) ← if execution.exitCode == 0 then do
       let (value,ns) ← IO.ofExcept (abi.native execution.stdout)
-      pure (toJson value,toJson ns,abi.firstDifference reference value)
+      pure (toJson value,toJson ns,abi.firstDifference ref.observed value)
     else do
       let code := toJson execution.exitCode.toNat
       let value := Json.mkObj [("status",toJson "native-exit"),("exit",code),("diagnostic",toJson execution.stderr)]
       pure (value,Json.null,some ⟨[toJson "exit"],"native-exit",toJson 0,code⟩)
-    let refDifference := r.expected.bind fun j => abi.expectedDifference j reference
-    let failure := refDifference.map (ProbeFailure.mk "reference") <|> nativeDifference.map (ProbeFailure.mk "native")
-    let report := Json.mkObj [("reference",toJson reference),("native",native),("match",toJson nativeDifference.isNone),
+    let failure := ref.failure <|> nativeDifference.map (ProbeFailure.mk "native")
+    let report := Json.mkObj [("reference",toJson ref.observed),("native",native),("match",toJson nativeDifference.isNone),
       ("firstMismatch",toJson (failure.map (·.stage))),("firstDifference",toJson (failure.map (·.difference))),
-      ("referenceNs",toJson (refTime-start)),("coreExportNs",toJson (exportTime-refTime)),
+      ("referenceNs",toJson ref.ns),("coreExportNs",toJson (exportTime-start)),
       ("cCompileAndLinkNs",toJson (beginRun-beginCC)),("nativeCallNs",callNs),("nativeProcessNs",toJson (endRun-beginRun))]
     let report := if let some j := r.expected then report.setObjVal! "expected" j else report
-    return (report,failure)
+    return ⟨report,failure,worker⟩
+
+/-- Exercise the public host ABI, including the refusal output sentinel. -/
+def Root.probe (entry : Root) (r : Request) : IO ProbeRun := do
+  let ref ← IO.ofExcept (← (observe entry.program r).run)
+  ref.run entry r (r.stage == "guards")
+
+private def ProbeFailure.sameSymptom (a b : ProbeFailure) : Bool :=
+  let x := a.difference
+  let y := b.difference
+  a.stage == b.stage && x.path == y.path && x.kind == y.kind &&
+    (x.kind != "native-exit" || x.actual == y.actual) &&
+    (x.kind != "status" || x.expected == y.expected)
+
+/-- A reference discrepancy is always first. If it rules out the saved
+    symptom, the candidate needs no native build. -/
+def Root.reproduce? (entry : Root) (r : Request) (previous : Option ProbeFailure) : IO (Option ProbeFailure) := do
+  let .ok ref ← (observe entry.program r).run | return none
+  if let some want := previous then
+    unless ref.failure.elim (want.stage == "native") want.sameSymptom do return none
+  let failure := (← ref.run entry r).failure
+  return failure.filter fun actual => previous.all (·.sameSymptom actual)
+
 end Vive.Compiler.Opt

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.Authored.Rule
+import ViveProofs.Libraries.Authored.Certificate
 import Vive.Core.Reference.Library.Call
 
 /-! The client selects the root of its original admitted program.
@@ -10,7 +10,6 @@ open Vive.Core
 
 namespace Client
 variable {lib : Inventory files}
-local instance : DecidableEq ProcInstance := fun a b => decidable_of_iff ((a == b) = true) beq_iff_eq
 structure Root (input : Checked) (name : String) where
   graph : Checked
   names : List (ProcInstance × String)

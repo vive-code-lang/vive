@@ -1,16 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Selection.Roots
+import ViveProofs.Packages.Replay.Concrete
 import ViveProofs.Packages.Codec.Provider
 import Vive.Compiler.Package.Reference
-import Vive.Core.Reference.WordEntry
+import Vive.Compiler.HostCall.Command
 
 namespace ViveProofs.Packages.Codec.Select
 open Vive.Core
 open KeyLower
 
 open Reference
-open Vive.Compiler.Package (runReference invokeReference referenceProgram bindByteData BytePayloads)
-open Vive.Compiler.Opt (ProbeABI)
+open Vive.Compiler.Package (runPrepared runReference invokeReference referenceProgram bindByteData BytePayloads)
+open Vive.Compiler (HostCall)
+open Vive.Compiler.HostCall (runEntry)
 
 theorem entry (p : Checked) (n : String) : (graph p).entry n = (p.entry n).map worker := by
   unfold Checked.entry; rw [declarations]; cases p.findProc? n <;> rfl
@@ -27,17 +29,21 @@ theorem words (tokens : Headers p) (n : String) :
   simp only [runWordsObserved,Execution.lookup,then_map,observed tokens]
   rfl
 
-theorem run_entry (tokens : Headers p) (flags : List String) : runEntry (graph p) flags = runEntry p flags := by
-  simp only [runEntry,entry,then_map,observed tokens]
+theorem abi (p : Checked) (root : String) (inputs : List String) :
+    HostCall.prepare (graph p) root inputs = HostCall.prepare p root inputs := by
+  simp only [HostCall.prepare,HostCall.prepareWith,entry,then_map]
   rfl
 
-theorem abi (p : Checked) (input : Vive.Compiler.Opt.Request) : ProbeABI.prepare (graph p) input = ProbeABI.prepare p input := by
-  simp only [ProbeABI.prepare,entry,then_map]
-  rfl
+theorem run_entry (tokens : Headers p) (flags : List String) : runEntry (graph p) flags = runEntry p flags := by
+  simp only [runEntry,abi,HostCall.observeReference,observed tokens]
+
+theorem prepared (tokens : Headers p) (n : String) (call : HostCall) :
+    runPrepared (graph p) n call ranges fuel = runPrepared p n call ranges fuel := by
+  simp only [runPrepared,HostCall.reference,HostCall.observeReference,observed tokens]
 
 theorem run_ref (tokens : Headers p) (n : String) :
     runReference (graph p) n inputs ranges fuel = runReference p n inputs ranges fuel := by
-  simp only [runReference,abi,ProbeABI.reference,ProbeABI.observeReference,observed tokens]
+  simp only [runReference,abi,prepared tokens]
 
 private theorem first_missing (us : List Image) :
     (((us.map image).flatMap (·.members)).find? (·.body.isNone)) = ((us.flatMap (·.members)).find? (·.body.isNone)).map member := by

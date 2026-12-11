@@ -14,6 +14,29 @@ inductive Issuer (i : Nat) : Op → Prop
   | alloc : Issuer i (.alloc i n)
   | words : Issuer i (.fromWords i words)
 
+/-- Issuing a receipt is conditional on both admission and the post-operation slot. -/
+inductive IssueStep (cfg : Vive.Runtime.Service.RunOptions) (policy : RunPolicy) (a : Activation)
+    (w : World) (i : Nat) (op : Op) (y n : Nat) : Scheduler.Task × World → Prop
+  | denied (blocked : Scheduler.allocationDenied cfg a i true = true) :
+      IssueStep cfg policy a w i op y n (.active (continued a n a.frame.slots),w)
+  | applied (out : Effect) (allowed : Scheduler.allocationDenied cfg a i true = false)
+      (raw : runOp policy a.frame.slots w.memory op = .ok out) :
+      IssueStep cfg policy a w i op y n
+        (let receipt := Scheduler.issueOwner a.banks i w.allocations out.slots[i]!
+         (.active (continued a (if out.ok then y else n) out.slots receipt.1),
+          {w with memory := out.mem, allocations := receipt.2}))
+
+theorem Issuer.step (kind : Issuer i op) (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
+    (ran : Scheduler.active p cfg policy a w = .ok result_) : IssueStep cfg policy a w i op y n result_ := by
+  have plain : ∀ name ts args windows, op ≠ .call name ts args windows := by
+    cases kind <;> simp
+  cases blocked : Scheduler.allocationDenied cfg a i true <;>
+    cases raw : runOp policy a.frame.slots w.memory op <;> cases kind <;>
+    simp only [Scheduler.active,hit site,Scheduler.advanceFrame,Scheduler.allocation?,blocked,
+      Bool.false_eq_true,↓reduceIte,Machine.advance_primitive site plain,raw,bind,Except.bind,pure,Except.pure] at ran
+  all_goals cases ran
+  all_goals first | exact .denied blocked | exact .applied _ blocked raw
+
 private theorem newToken {s : Slots} (raw : newOwner policy s m i n make = .ok out)
     (vacant : s[i]! = none) (issued : out.slots[i]! = some (.owner token xs)) :
     token = m.owners ∧ out.mem.owners = token + 1 := by
@@ -53,26 +76,15 @@ theorem Issuer.issued (issuer : Issuer i op)
     (bank : a.banks[i]? = some row) (vacant : a.frame.slots[i]! = none)
     (ran : Scheduler.active p cfg policy a w = .ok (.active b,z))
     (made : b.frame.slots[i]! = some (.owner token xs)) : Issued row i token b w z := by
-  have at_ := hit site
-  have index := (Array.getElem?_eq_some_iff.mp bank).1
-  cases raw : runOp policy a.frame.slots w.memory op with
-  | error msg =>
-    cases issuer <;> simp [Scheduler.active,Scheduler.advanceFrame,at_,Machine.advance,site,raw,bind,Except.bind] at ran
-    all_goals split at ran <;> cases ran <;> simp [vacant] at made
-  | ok out =>
-    have source (h : out.slots[i]! = some (.owner token xs)) := issuer.created raw vacant h
-    cases issuer <;> simp [Scheduler.active,Scheduler.advanceFrame,at_,Machine.advance,site,raw,
-      bind,Except.bind,pure,Except.pure,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,bank] at ran
-    all_goals
-      split at ran
-      · cases ran
-        simp [vacant] at made
-      · have issued : out.slots[i]! = some (.owner token xs) := by
-          split at ran <;> cases ran <;> exact made
-        obtain ⟨fresh,count⟩ := source issued
-        simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] at issued
-        rw [issued] at ran
-        cases ran
-        exact ⟨fresh,count,by omega,by simp,by simp [index]⟩
+  cases issuer.step site ran with
+  | denied => simp [continued,vacant] at made
+  | applied out allowed raw =>
+    change out.slots[i]! = some (.owner token xs) at made
+    obtain ⟨fresh,count⟩ := issuer.created raw vacant made
+    have index := (Array.getElem?_eq_some_iff.mp bank).1
+    have at_ : a.banks[i]! = row := by simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,bank]
+    simp [Scheduler.allocationDenied,Scheduler.deniesAllocation,at_] at allowed
+    refine ⟨fresh,count,by omega,?_,?_⟩ <;>
+      simp [continued,Scheduler.issueOwner,Scheduler.issuedRow,made,at_,index]
 
 end Vive.Core.Reference.BankLifetime

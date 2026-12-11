@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Traversal
+import Vive.Core.Native.WorkerBlocks
 import Vive.Core.Typing.Traversal
 import ViveProofs.Renderer.Words.Demand.Step
 import ViveProofs.Renderer.Words.Demand.Product

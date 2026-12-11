@@ -34,13 +34,12 @@ private theorem operation (a : Nat) (xs : List Instr) :
 
 theorem supplies (closed : Bool) (q : CheckedProc) : saves closed q ↔ Supplies closed q := by
   unfold saves Supplies
-  have used : q.code.any (stores q.decl.args.length) ↔ ∃ op y n,
-      IR.Instruction.step op y n ∈ q.code.toList ∧ BankEffects.needsBank q.decl.args.length false false op := by
-    rw [←Array.any_toList,operation]
-  rw [←used]
+  rw [←operation,Array.any_toList]
+  simp only [Bool.or_eq_true,Bool.and_eq_true,Bool.not_eq_true',List.any_eq_true,beq_iff_eq,or_assoc]
+  refine or_congr ?_ Iff.rfl
   cases q.decl.nativeLeaf with
-  | none => simp [stores]; rfl
-  | some leaf => cases leaf <;> simp [stores,or_assoc] <;> rfl
+  | none => simp
+  | some leaf => cases leaf <;> simp
 
 def Saves (g : Checked) (closed : Bool) (n : String) := ∃ q ∈ g.procs, q.decl.name = n ∧ Supplies closed q
 
@@ -66,7 +65,7 @@ theorem packed_dependencies (q : CheckedProc) (rs : Std.HashMap String ResidentC
     split
     · rfl
     · exact q.graph.flow_eq
-  simp only [Body.dependencies, Body.pack, dependencies, calls, CheckedProc.callSites, eq]
+  simp only [Body.dependencies, Body.pack, Vive.Compiler.Package.SavedFrame.body, dependencies, calls, CheckedProc.callSites, eq]
   cases q.decl.bodyFlow q.code <;> rfl
 
 theorem child (h : Layout.Derived l p es trust summary objects archive closed selection) :
@@ -148,11 +147,11 @@ theorem component : BankRoots.Observed (Layout.describeNodes w closed true heade
     (fun _ => Objects.nativeReferences_exact) (fun _ _ => calls_iff)
 
 variable {l : Placement} {out : LinkPlan} {exports : List Export} {archive : Names} {objects : Links}
-  (h : Plans.Certificate p exports trusted o objects archive closed none out l ws hs)
+  (h : Plans.Certificate p exports trusted ⟨o,objects,archive,closed,none⟩ out l ws hs)
 include h
 
 theorem banks : n ∈ out.bankRoots ↔ hostOnly closed exports archive ∧ Observes l.workers objects closed n := by
-  rw [h.banks,BankRoots.Required,h.units.nodes,h.layout.nodes]
+  rw [h.banks,BankRoots.Required,LinkConfig.hostOnly,h.units.nodes,h.layout.nodes]
   cases hostOnly closed exports archive <;> simp [component]
 
 def Required (w : Workers) (objects : Links) (closed standalone : Bool) (n : String) :=

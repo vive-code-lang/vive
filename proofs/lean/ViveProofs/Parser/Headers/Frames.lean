@@ -12,7 +12,7 @@ import ViveProofs.Parser.Frames.Procedure
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Token Cursor)
 open Vive.Surface.Frame (PlaceTypes anonymousResult)
-open Vive.Surface.Frame.Logical (Header Ports Schema sourceDeclaration stateClause stateHeader expressionTail portHeader)
+open Vive.Surface.Frame.Logical (bodyMarkers Header Parameter Ports Schema sourceDeclaration stateClause stateHeader expressionTail portHeader)
 open Vive.Source (Signature)
 open CoreSyntax.Header (signature_iff)
 open Frames (lift_iff)
@@ -60,14 +60,14 @@ inductive Tail (s : Cursor) : Array Token → Cursor → Prop
 
 theorem tail_iff : Reads expressionTail s expr t ↔ Tail s expr t := by
   by_cases op : (token s).text = "=" ∨ (token s).text = "=>"
-  · simp [expressionTail,op,and_assoc,exists_and_left]
+  · simp [expressionTail,bodyMarkers,op,and_assoc,exists_and_left]
     constructor
     · rintro ⟨rfl,rfl⟩; exact .expression op
     · intro h
       cases h with
       | end_ eof => simp [eof] at op
       | expression _ => exact ⟨rfl,rfl⟩
-  · simp [expressionTail,op,and_assoc,exists_and_left]
+  · simp [expressionTail,bodyMarkers,op,and_assoc,exists_and_left]
     constructor
     · rintro ⟨eof,rfl,rfl⟩; exact .end_ eof
     · intro h
@@ -79,32 +79,42 @@ theorem Tail.span (h : Tail s expr t) : Span s t := by cases h <;> exact .advanc
 
 def assembly (file : Option String) (site : Token) (vis : List String) (name : String) (cold : Bool)
     (d : PlaceTypes) (ps : Ports) (frame : Signature) (expr : Array Token) : Header :=
-  let schema := ps.schema d
-  {declaration := sourceDeclaration file site vis name cold schema.words (schema.enrich frame),
+  let frame := (ps.schema d).enrich frame
+  {declaration := sourceDeclaration file site vis name cold frame.render frame,
    inputs := ps.declared.filter (·.mode != "out"), outputs := ps.outputs,
    failure := ps.failure.map Prod.fst, expression := expr}
 
-/-- An anonymous result extends only the success exit. All authored
-    parameter and refusal places have the ordinary physical grammar. -/
-def PortFrame (s : Schema) (frame : Signature) :=
-  match s.added with
-  | [] => CoreSyntax.Header.Frame s.words frame
-  | p :: rest =>
-    if p.name = anonymousResult then
-      ∃ sig, CoreSyntax.Header.Frame ({s with added := rest, outputs := []} : Schema).words sig ∧
-        {sig with
-          entry := sig.entry.insertIdx s.declared.length (.slot {name := p.name, type := some (s.annotation p), live := false}),
-          ok := {sig.ok with fields := sig.ok.fields ++ [p.name]}} = frame
-    else CoreSyntax.Header.Frame s.words frame
+/-- Named places use the physical slot rule, including its marker for
+    inferred storage. An anonymous result always has a declared type. -/
+def portField (s : Schema) (p : Parameter) (vacant : Bool) : Vive.Source.Field :=
+  let mode := if !vacant && p.mode.isEmpty then Vive.Source.SlotMode.read
+    else if p.mode == "val" then .value else if p.mode == "edit" then .edit else .place
+  if p.name = anonymousResult then
+    .slot ⟨p.name, some (s.annotation p), !vacant, mode, none⟩
+  else CoreSyntax.Header.typed p.name (s.annotation p) vacant mode
 
-theorem portFrame_iff : Schema.frame s s.words = .ok f ↔ PortFrame s f := by
-  cases h : s.added with
-  | nil => simp [Schema.frame,PortFrame,h,signature_iff]
-  | cons p rest =>
-    by_cases a : p.name = anonymousResult
-    · simp only [Schema.frame,PortFrame,h,a,beq_iff_eq,↓reduceIte,
-        CoreSyntax.Header.bind_iff,signature_iff,pure,Except.pure,Except.ok.injEq]
-    · simp [Schema.frame,PortFrame,h,a,signature_iff]
+theorem slot_typed : s.slot p vacant = portField s p vacant := by
+  by_cases anon : p.name = anonymousResult <;>
+    by_cases inferred : s.annotation p = "vacant" <;>
+    simp [Schema.slot,portField,CoreSyntax.Header.typed,anon,inferred]
+
+/-- The typed entry includes every new output as vacant. Retained inputs
+    precede the ordered results of each exit when a take prevents inheritance. -/
+def PortFrame (s : Schema) (frame : Signature) :=
+  let formals := s.declared.map fun p => portField s p (p.mode == "out")
+  let destinations := s.added.map (portField s · true)
+  let exit := fun xs => if s.taken.isEmpty then Vive.Source.Exit.mk true xs
+    else ⟨false, (s.inputs.filter (·.mode != "take")).map Parameter.name ++ xs⟩
+  frame = {entry := formals ++ destinations, ok := exit (s.outputs.map Parameter.name), err := exit s.failure}
+
+theorem portFrame_iff : Schema.frame s = f ↔ PortFrame s f := by
+  have empty : (!s.inputs.any (·.mode == "take")) = s.taken.isEmpty := by
+    unfold Schema.taken
+    induction s.inputs with
+    | nil => rfl
+    | cons p ps ih =>
+      by_cases marked : p.mode = "take" <;> simp [marked,ih]
+  cases h : s.taken.isEmpty <;> simp [Schema.frame,PortFrame,empty,h,slot_typed,eq_comm]
 
 inductive Individual (file : Option String) (site : Token) (vis : List String) (name : String) (cold : Bool)
     (defaults : PlaceTypes) (s : Cursor) : Header → Cursor → Prop
@@ -114,13 +124,14 @@ inductive Individual (file : Option String) (site : Token) (vis : List String) (
 
 theorem individual_iff : Reads (portHeader file site vis name cold defaults) s h t ↔
     Individual file site vis name cold defaults s h t := by
-  simp only [portHeader,Schema.header,reads_bind,declared_iff,validate_iff,reads_pure,lift_iff,portFrame_iff,tail_iff,
+  simp only [portHeader,Schema.header,reads_bind,declared_iff,validate_iff,reads_pure,tail_iff,
     and_assoc,exists_and_left,exists_eq_left']
   constructor
-  · rintro ⟨_,_,ps,legal,_,_,sig,_,_,expr,rfl,rfl⟩
-    exact .declared ps legal sig expr
+  · rintro ⟨_,_,ps,legal,_,_,_,expr,rfl,rfl⟩
+    exact .declared ps legal (portFrame_iff.mp rfl) expr
   · rintro ⟨ps,legal,sig,expr⟩
-    exact ⟨_,_,ps,legal,(),_,sig,_,_,expr,rfl,rfl⟩
+    cases portFrame_iff.mpr sig
+    exact ⟨_,_,ps,legal,(),_,_,expr,rfl,rfl⟩
 
 theorem Individual.span (h : Individual file site vis name cold defaults s x t) : Span s t := by
   cases h with | declared ps _ _ expr => exact ps.span.trans expr.span
@@ -131,6 +142,7 @@ theorem Individual.call (h : Individual file site vis name cold defaults s x t) 
       ∃ q, x.declaration.procedure = some q ∧ q.name = name ∧ q.cold = cold ∧
         q.frame.logical = some (contract ps) ∧ (∀ i, i ∈ q.frame.requiredReadOnly ↔ ReadOnly ps f i) := by
   obtain ⟨input,legal,sig,tail⟩ := h
-  exact ⟨_,_,_,input,legal,sig,tail,_,rfl,rfl,rfl,logical_contract _ _ _,fun _ => readOnly_iff _ _ _⟩
+  cases portFrame_iff.mpr sig
+  exact ⟨_,_,_,input,legal,sig,tail,_,rfl,rfl,rfl,logical_contract _ _ _,fun _ => readOnly_iff _ _ legal⟩
 
 end ViveProofs.Parser.Headers

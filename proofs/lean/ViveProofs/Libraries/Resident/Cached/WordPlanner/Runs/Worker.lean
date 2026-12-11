@@ -21,9 +21,9 @@ private theorem advance (k : Nat) (low : first < k) (lt : k < v.n) (back : Bool)
     PC p pol q v m first 9 (step v first k back s) := by
   have room := Nat.lt_of_le_of_lt (show k+1 ≤ v.n from lt) v.limit
   have width : min (first+2) v.n ≤ k+1 := by omega
-  refine At.write (g.body.site 9) 5 (words v k) rfl ?_
-  refine At.drop (g.body.site 10) (words v k) rfl rfl ?_
-  refine At.compute (g.body.site 11) 3 (inc k) rfl ?_
+  refine At.set (g.body.site 9) (words v k) rfl ?_
+  refine At.drop (g.body.site 10) (words v k) rfl ?_
+  refine At.bin (g.body.site 11) (inc k) rfl ?_
   refine At.lt (g.body.site 12) room v.limit rfl rfl ?_ ?_
   · intro active
     refine g.keyAt.call key (g.body.site 13) (init:=none) active rfl rfl ?_
@@ -46,7 +46,7 @@ private theorem start (lt : first+1 < v.n) (s : Bank) : PC p pol q v m first 7 (
   refine At.lt (g.body.site 7) y.toNat_lt x.toNat_lt (by change Except.ok y = _; simp) (by change Except.ok x = _; simp) ?_ ?_
   · intro rev
     have relation : Next v (first+1) true := ⟨key.le.mpr (Nat.le_of_lt rev),fun le => Nat.not_le.mpr rev (key.le.mp le)⟩
-    refine At.write (g.body.site 8) 4 1 rfl ?_
+    refine At.set (g.body.site 8) 1 rfl ?_
     exact At.rebase (advance g key _ (by omega) lt _ ((one true).next relation)) rfl
   · intro fwd
     have relation : Next v (first+1) false := key.le.mpr (Nat.le_of_not_gt fwd)
@@ -58,10 +58,10 @@ theorem worker (low : first < v.n) :
   have ran : Produces p pol (Machine.frame q (args v first none none)) m (answer v m first) := by
     let s := ((Bank.empty.set 0 v.slot).set 1 (reg first)).set 2 (reg v.n)
     refine Produces.start g.body (n:=9) (s:=s) ?_ rfl
-    refine At.write (g.body.site 0) 7 first.toUInt64 rfl ?_
-    refine At.write (g.body.site 1) 8 v.n.toUInt64 rfl ?_
-    refine At.compute (g.body.site 2) 3 (inc first) rfl ?_
-    refine At.write (g.body.site 3) 4 0 rfl ?_
+    refine At.set (g.body.site 0) first.toUInt64 rfl ?_
+    refine At.set (g.body.site 1) v.n.toUInt64 rfl ?_
+    refine At.bin (g.body.site 2) (inc first) rfl ?_
+    refine At.set (g.body.site 3) 0 rfl ?_
     have fit := Nat.lt_of_le_of_lt (show first+1 ≤ v.n from low) v.limit
     refine At.lt (g.body.site 4) fit v.limit rfl rfl ?_ ?_
     · intro pair

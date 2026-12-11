@@ -58,7 +58,7 @@ private def test : Result Unit := do
   unless v.start == 1 && v.length == 0 && w.start == v.start do throw "empty window changed parent address"
   unless (← prepareCall (input 4) args ws).isNone do throw "accepted an oversized prefix"
 
-def main : IO Unit := do
+def ProgramTests.transfers : IO Unit := do
   IO.ofExcept test
   -- Both callers pass a shared vector through a capacity read and
   -- later reuse the original descriptor to access owned elements.

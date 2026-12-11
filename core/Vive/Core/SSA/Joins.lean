@@ -1,10 +1,39 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.IR
+import Vive.Core.SSA.Names
+import Std.Data.HashSet.Basic
+import Std.Data.HashMap.AdditionalOperations
 
 /-! The SSA builder shares a predecessor list among a block's
     parameters. Its cached edge order and arity describe exactly the
     input rows stored when it creates each parameter. -/
 namespace Vive.Core.SSA.Parameter
+
+def pack (value : Value) (edges : List Edge) (arity : Nat) (incoming : List (Edge × Value)) : Parameter := Id.run do
+  -- Two-way joins carry their two words directly. They need no dictionary
+  -- or incidence index, including when both edges carry the same definition.
+  if arity ≤ 2 then return ⟨value,edges,arity,.vacant,{},incoming.map Prod.snd⟩
+  let mut common := Value.vacant
+  let mut votes := 0
+  for (_,v) in incoming do
+    if votes == 0 then common := v
+    votes := if v == common then votes+1 else votes-1
+  let mut overrides := {}
+  let mut seen : Std.HashSet Value := {}
+  let mut inputs := []
+  for (edge,v) in incoming do
+    if v != common then overrides := overrides.insert edge v
+    unless seen.contains v do
+      seen := seen.insert v
+      inputs := v :: inputs
+  return ⟨value,edges,arity,common,overrides,inputs.reverse⟩
+
+def rename (p : Parameter) (norm : Value → Value) : Parameter :=
+  let common := norm p.common
+  let overrides := if p.overrides.isEmpty then p.overrides else
+    p.overrides.filterMap fun _ raw =>
+      let v := norm raw
+      if v == common then none else some v
+  {p with common, inputs := p.inputs.map norm, overrides}
 
 def Describes (valid : Edge → Value → Prop) (rows : List (Edge × Value)) :=
   ∀ e v, (e,v) ∈ rows → valid e v

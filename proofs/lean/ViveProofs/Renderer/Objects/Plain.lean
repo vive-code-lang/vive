@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Machine.Object
+import Vive.Core.Native.ObjectC.Machine.Rules
 import ViveProofs.Renderer.Views.Comparison
 import ViveProofs.Renderer.Words.Algebra
 

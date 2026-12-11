@@ -1,12 +1,9 @@
-import iter_steps.vive
-import owned_vector.vive
+imports iter_steps owned_vector
 
 # The half-open interval belongs to this particular shared vector view.
-private record VectorIter<T> anchored Vector<T> front:word back:word
+private record VectorIter<T> anchored Vector<T> front back:word
 
-places iter:VectorIter<T>@vec
-places item:ref<T>@vec
-places vec:ref<Vector<T>>
+places iter:VectorIter<T>@vec item:ref<T>@vec vec:ref<Vector<T>>
 
 fn vector_iter<T> edit vec -> iter
   first = 0
@@ -22,7 +19,7 @@ fn vector_iter_clone<T> vec edit iter -> copy:VectorIter<T>@vec
     lo, hi = first, end
     pack copy lo hi
 
-private fn vector_iter_step<T> edit vec edit iter, reverse:word -> item
+private fn vector_iter_step<T> edit vec iter, reverse:word -> item
   with edit iter as first end
     guard first < end
     index = end -% 1

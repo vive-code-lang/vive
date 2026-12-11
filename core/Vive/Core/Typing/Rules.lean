@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Operands
 import Vive.Core.Typing.Frame
+import Vive.Core.Typing.Signature
 import Vive.Core.Typing.Permissions
 import Vive.Core.Typing.Aliases
-import Vive.Core.CallEffects
+import Vive.Core.CallEffects.Faults
 import Vive.Core.VacantSuffix
 import Vive.Core.Typing.Grants
 
@@ -10,10 +12,9 @@ import Vive.Core.Typing.Grants
     declaration, the incoming context and the continuation chosen by each
     possible outcome. Cycles use the same rule as any other edge. -/
 namespace Vive.Core.Typing
+open Analysis (indexedMembers decideMembers)
 
--- Compare immutable frames directly and use the slot equality for shared loan origins.
-local instance : DecidableEq Frame := fun a b =>
-  withPtrEqDecEq a b fun _ => decidable_of_iff (a == b) beq_iff_eq
+attribute [local instance] equalFrame decideDistinct
 
 structure Point where
   frame : Frame
@@ -35,45 +36,6 @@ def Notes.point (notes : Notes) (name : String) (pc : Nat) :=
 def Notes.active (notes : Notes) (name : String) (pc : Nat) :=
   (notes.point name pc).isSome
 
-def body (q : CheckedProc) := q.decl.nativeLeaf.isNone && !q.decl.isMethod
-
-private def anchor (g : Env) (root : String) (ty : Ty) :=
-  (g.caller.slots.find? (·.name == root)).any fun s => s.ty == ty.anchorView
-
-def lends (target parent : Ty) :=
-  if target.isTypedView then parent == target || parent.byteCarrier == .mutbytes || (!target.isExclusiveView && parent.byteCarrier == .bytes)
-  else if target.isByteView then target.acceptsByteOrigin parent
-  else parent matches .ref _ | .slice _
-
-def RootsMatch (g : Env) (s : Slot) : Prop :=
-  match s.ty.scopedRoots? g.records with
-  | some (.pair a b) => Found s.productRoots? fun ns => anchor g ns.1 a ∧ anchor g ns.2 b
-  | some (.single t) => Found s.exactRoot? fun n => anchor g n t
-  | none => s.origins.isSome → s.ty.isLoan ∧ !s.live ∧ s.productRoots?.isNone ∧
-      (((s.name ∈ g.caller.yes ∨ s.name ∈ g.caller.no) ∧
-        ∀ n ∈ s.roots, Found (g.caller.args.find? (·.name == n)) fun parent =>
-          lends s.ty parent.ty ∨ g.caller.regionLender g.records s parent) ∨
-       s.localWindow g.caller.args g.caller.locals)
-
-instance : Decidable (RootsMatch g s) := by unfold RootsMatch; split <;> infer_instance
-
-def Signature (g : Env) : Prop :=
-  let d := g.caller
-  let args := d.args.map (·.name)
-  d.params.Nodup ∧ (g.slots.toList.map (·.name)).Nodup ∧
-  (d.keyParams ++ d.orderParams).Nodup ∧ (∀ n ∈ d.keyParams ++ d.orderParams, n ∈ d.params) ∧
-  d.yes.Nodup ∧ d.no.Nodup ∧ (∀ name ∈ d.yes ++ d.no, name ∈ args) ∧
-  ∀ a ∈ g.slots.toList.zipIdx, let s := a.1
-    SlotType g.records d.params s.ty ∧ RootsMatch g s ∧
-    (∀ parent ∈ s.placeHome.toList, parent.1 < a.2 ∧
-      g.project parent.1 ⟨false,[parent.2]⟩ == some s.ty) ∧
-    if a.2 < d.args.length then
-      (s.ty.isBorrowed ∧ s.origins.isNone → s.live ∧ s.name ∈ d.yes ∧ s.name ∈ d.no) ∧
-      ∀ root ∈ s.roots, ∃ t ∈ d.args, t.name = root ∧ t.live ∧ root ∈ d.yes ∧ root ∈ d.no
-    else (s.byteSource.isSome = s.live ∧ (∀ src ∈ s.byteSource.toList, src.admitted d.args ∧ s.ty.isByteView))
-
-instance : Decidable (Signature g) := by unfold Signature; infer_instance
-
 def Boundary (g : Env) (notes : Notes) : Prop :=
   Signature g ∧ (∀ use ∈ declaredUses g, use ∈ notes.permissions) ∧
   (∀ i ∈ g.caller.requiredReadOnly, Found g.caller.args[i]? fun s =>
@@ -82,7 +44,7 @@ def Boundary (g : Env) (notes : Notes) : Prop :=
   ∀ cb ∈ g.caller.callback.toList, Found (g.callee cb.1) fun target =>
     cb.2.length = target.params.length ∧ (cb.1 ∈ notes.faulty → g.caller.name ∈ notes.faulty)
 
-instance : Decidable (Boundary g n) := by unfold Boundary; infer_instance
+instance [Decidable (Signature g)] : Decidable (Boundary g n) := by unfold Boundary; infer_instance
 
 def needs (g : Env) (notes : Notes) (q : CheckedProc) (pc : Nat) (ins : Instr) : List Permit :=
   let localUses := match ins with
@@ -117,11 +79,27 @@ def Recorded (g : Env) (q : CheckedProc) (pc : Nat) (s : Point) : Prop :=
     q.occupiedAt pc i = occupied held ∧
     (i ∈ q.unwindAt pc ↔ (g.ty i).owns ∧ (occupied held ∨ (held matches .partitioned _ true)))
 
+/-- Check fixed parent indices without allocating singleton or pair lists. -/
+private def decideParents (n : Nat) (held : SlotState) :
+    Decidable (∀ parent ∈ held.parents, parent < n) := by
+  cases held
+  case' loan roots => cases roots
+  all_goals
+    simp only [SlotState.parents,LoanOrigin.roots,List.forall_mem_cons,
+      List.not_mem_nil,false_implies,implies_true,and_true]
+    infer_instance
+
 instance : Decidable (Recorded g q pc s) := by
+  letI := decideParents s.frame.size
   unfold Recorded CheckedProc.occupiedAt
   generalize q.unwindAt pc = unwind
   generalize q.occupancy[pc]? = mask
-  repeat' first | exact decideIndexed s.frame _ | refine @instDecidableAnd _ _ inferInstance ?_
+  cases unwind
+  case' nil => simp only [List.nodup_nil,List.not_mem_nil,false_iff,false_implies,implies_true,true_and]
+  case' cons i rest =>
+    let owners := indexedMembers (i :: rest).length (i :: rest)
+    letI := decideMembers owners
+  all_goals repeat' first | exact decideIndexed s.frame _ | refine @instDecidableAnd _ _ inferInstance ?_
 
 def advance (g : Env) (s : Point) (op : Op) (ok : Bool) : Point :=
   ⟨result g (retire g s.frame op) op ok, (VacantSuffix.effect s.vacancy ok op g.plan).join⟩

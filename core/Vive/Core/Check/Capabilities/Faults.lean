@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
+import Vive.Core.CallEffects.Closure
 import Vive.Core.CallEffects.Policy
 import Vive.Core.Typing.Faults
 
@@ -18,16 +20,16 @@ private theorem needs_visit {ins : Instr} (h : (ins.faultArgsWith policy).isSome
 
 def visible (q : CheckedProc) :=
   let flow := (ProcFlow.ofCode q.code).toOption
-  (!q.decl.callback.isSome || !body q) && q.code.toList.zipIdx.all fun (ins,pc) =>
+  (!q.decl.callback.isSome || !body q) && Analysis.Indexed.allArray q.code fun pc ins =>
     !relevant ins || (body q && flow.any (fun f => f.live[pc]?.getD false) &&
       (!q.excludesExplicitFault || !(ins matches .fault)))
 
 private theorem local_iff : body q ↔ q.LocalBody := by
   simp [body,CheckedProc.LocalBody]
 
-private theorem observes (ok : visible q) (site : (ins,pc) ∈ q.code.toList.zipIdx) (need : relevant ins) :
+private theorem observes (ok : visible q) (read : q.code[pc]? = some ins) (need : relevant ins) :
     q.LocalBody ∧ ProcFlow.Visited q.code pc ∧ (ins = .fault → q.excludesExplicitFault = false) := by
-  have all := List.all_eq_true.mp (Bool.and_eq_true_iff.mp ok).2 _ site
+  have all := Analysis.Indexed.allArray_at (Bool.and_eq_true_iff.mp ok).2 read
   simp only [need,Bool.not_true,Bool.false_or,Bool.and_eq_true] at all
   obtain ⟨⟨local_,reached⟩,safe⟩ := all
   refine ⟨local_iff.mp local_,?_,?_⟩
@@ -61,29 +63,13 @@ private theorem covers {p : Checked} {c : CallRestrictions} (h : c.Closed .noFau
   intro ins inside fault
   obtain ⟨pc,hi,fetch⟩ := Array.mem_iff_getElem.mp (Array.mem_toList_iff.mp inside)
   have read : q.code[pc]? = some ins := by simp [hi,fetch]
-  have site : (ins,pc) ∈ q.code.toList.zipIdx := List.mem_zipIdx_iff_getElem?.mpr (by simpa using read)
-  obtain ⟨local_,seen,actual⟩ := observes vis site (needs_visit fault)
-  have law := CallPolicy.allows_site local_ seen read ok
-  cases ins with
-  | fault =>
-    have no := actual rfl
-    change q.excludesExplicitFault = true at law
-    rw [no] at law
-    contradiction
-  | ret _ | jump _ => contradiction
-  | step op y n =>
-    cases op with
-    | call name ts args ws =>
-      have used : q.Invokes name ts := .inl ⟨local_,pc,args,ws,y,n,seen,read⟩
-      have no := allowed used
-      simp [Instr.faultArgsWith,←Std.HashSet.mem_iff_contains,no] at fault
-    | _ =>
-      try contradiction
-      all_goals simp [CallPolicy.allowed,Instr.faultArgs,Instr.faultArgsWith] at law fault
-      all_goals contradiction
+  obtain ⟨local_,seen,actual⟩ := observes vis read (needs_visit fault)
+  obtain ⟨_,_,invoked,excluded⟩ := CallPolicy.faulting_callee ok local_ seen read actual fault
+  exact (allowed invoked (Std.HashSet.mem_iff_contains.mpr excluded)).elim
 
 theorem covers_visible {p : Checked} (ran : p.faultingProcs = .ok names) (mem : q ∈ p.procs) (vis : visible q) :
     Covers (.ofList names) q := by
+  rw [Checked.faultingProcs_eq] at ran
   obtain ⟨r,issued,reported⟩ := Result.bind_ok ran
   cases Except.ok.inj reported
   obtain ⟨set,all⟩ := Checked.restrictions_closed issued

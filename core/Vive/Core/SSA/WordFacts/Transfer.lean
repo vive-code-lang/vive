@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.WordFacts.Bitwise
 import Vive.Core.SSA.WordFacts.Shift
-import Vive.Core.StoredWordBounds
+import Vive.Core.IR.Comparison.Proof
 
 /-! Soundness of the native SSA transfers for arbitrary input facts.
     The word in the Reference semantics must satisfy both the
@@ -9,7 +9,7 @@ import Vive.Core.StoredWordBounds
 namespace Vive.Core.SSA.WordFacts
 variable {a b : Known} {x y : UInt64}
 
-theorem binary (p : Matches a x) (q : Matches b y) (op : Bin) : Matches (binKnown op a b) (op.eval x y) := by
+theorem binary (p : Matches a x) (q : Matches b y) (op : IR.Bin) : Matches (binKnown op a b) (op.eval x y) := by
   unfold binKnown
   split
   · rename_i both_

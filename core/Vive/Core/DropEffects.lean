@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Tables
 import Vive.Analysis.Worklist
 import Vive.Core.CallEffects.Storage
 import Vive.Core.StorageProvider
@@ -32,7 +33,7 @@ decreasing_by
     Recursive stores converge without expanding type applications. -/
 def index (records : List Record) : Option (Ty → Bool) :=
   if !records.any (fun r => r.disposer.any StorageProvider.clobbersFP) then none else
-  let decls := Std.HashMap.ofList (records.map fun r => (r.name,r))
+  let decls := Record.byName records
   let users := (CallPolicy.Storage.edges records).foldl (init := ({} : Std.HashMap String (List String)))
     fun back (r,n) => back.alter n fun xs => some (r :: xs.getD [])
   let visit : Analysis.Worklist.Visitor String Rows := fun n pending rows =>
@@ -42,7 +43,7 @@ def index (records : List Record) : Option (Ty → Bool) :=
       if old.testBit 0 || r.disposer.any StorageProvider.clobbersFP then old ||| 1
       else if r.isResource || r.isHostOwned then old
       else
-        let indices := Std.HashMap.ofList r.params.zipIdx
+        let indices := Analysis.Indexed.positions r.params id
         let formal := fun k => 1 <<< (indices[k]! + 1)
         r.fields.foldl (fun mask f => mask ||| project rows formal f.ty) old
     if next == old then .ok (pending,rows)

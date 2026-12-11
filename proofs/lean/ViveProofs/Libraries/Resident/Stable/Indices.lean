@@ -56,7 +56,7 @@ theorem load (site : q.code[pc]? = some (.step (.load dst owner pos) y z))
     (read : readArg (packed n s) pos = .ok i.toUInt64) (low : i < xs.size) (fit : i < UInt64.size)
     (next : At p pol q n y m (Bank.set s dst (reg (xs.map i))) P) : At p pol q n pc m s P := by
   refine At.write site dst _ ?_ next
-  rw [loadIndex source read low fit,Keys.packed_set]
+  rw [loadIndex source read low fit,packed_set]
 
 theorem store (site : q.code[pc]? = some (.step (.store owner pos item) y z))
     (xs : Indices) (source : liveAt (packed n s) owner = .ok (.owner xs.id_ xs.table))
@@ -64,7 +64,7 @@ theorem store (site : q.code[pc]? = some (.step (.store owner pos item) y z))
     (low : i < xs.size) (fit : i < UInt64.size)
     (next : At p pol q n y m (Bank.set s owner (xs.write i j).slot) P) : At p pol q n pc m s P := by
   refine At.advance site (ok := true) ?_ next
-  rw [storeIndex source read val low fit,Keys.packed_set]
+  rw [storeIndex source read val low fit,packed_set]
   rfl
 
 end Indices

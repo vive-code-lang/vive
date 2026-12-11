@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Header
+import ViveProofs.Parser.Family.Endpoint
 import ViveProofs.Parser.Terminal
 
 /-! A parser ending in an ordinary delimiter has a live next
@@ -41,19 +42,34 @@ theorem Series.closing (h : Series r sep s xs t) : ∃ u, sep u false t := by
 
 def ClosedAt (t : Cursor) := ∃ word, Closing word t ∧ word ≠ "<eof>"
 
+private theorem numericClosed (h : NumericBound scope s n) : ClosedAt (advance s) := by
+  refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
+  intro bad
+  have invalid : Vive.Identifier.valid "<eof>" = false := by decide +kernel
+  have no : "<eof>".front.isDigit = false := by decide +kernel
+  cases scope <;> simp [NumericBound,bad,invalid,no] at h
+
+private theorem boundClosed (h : RangeBound scope s n) : ClosedAt (afterBound scope s) := by
+  cases scope with
+  | none => exact numericClosed h
+  | some env =>
+    cases k : Frame.Family.Range.extra? s.tokens s.pos with
+    | none =>
+      have num : NumericBound (some env) s n := by simpa [RangeBound,k] using h
+      simpa [afterBound,Frame.Family.rangeWidth,k,advance] using numericClosed num
+    | some extra =>
+      obtain ⟨t,hit,plain⟩ := extra_end k
+      let last := {s with pos:=s.pos+extra}
+      refine ⟨t.text,⟨last,?_,?_⟩,plain⟩
+      · simp [last,token,hit]
+      · simp [advance,last,afterBound,Frame.Family.rangeWidth,k,Nat.add_assoc]
+
 theorem Header.ends (h : Header scope s f t)
     (plain : scope.isSome → s.hasPlace "<eof>" = false := by simp) : ClosedAt t := by
   obtain ⟨_,_,_,v,_,head,_,tb,_⟩ := h
   rcases tb with count | ⟨_,lit | ⟨_,rfl,_,named,rfl,_⟩⟩
-  · obtain ⟨_,_,n,digit,high,_,rfl⟩ := count
-    refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
-    intro bad
-    rw [bad] at digit
-    have invalid : Vive.Identifier.valid "<eof>" = false := by decide +kernel
-    have same : limitText scope "<eof>" = "<eof>" := by cases scope <;> simp [limitText,invalid]
-    rw [same] at digit
-    have no : "<eof>".front.isDigit = false := by decide +kernel
-    rw [no] at digit; contradiction
+  · obtain ⟨_,_,_,_,_,high,rfl,_⟩ := count
+    exact boundClosed high
   · refine ⟨"]",?_,by decide⟩
     have values := lit.2
     split at values
@@ -64,8 +80,7 @@ theorem Header.ends (h : Header scope s f t)
   · refine ⟨_,⟨_,rfl,rfl⟩,?_⟩
     intro bad
     have same := (Span.advance.trans .advance).trans (head.span.1.trans .advance)
-    have no : validName "<eof>" = false := by decide +kernel
-    simp [Named,bad,no,same.names,plain rfl] at named
+    simp [bad,same.names,plain rfl] at named
 
 def Whole {α} (syntax_ : Reading α) (path : String) (ts : Array Token) (value : α) :=
   ∃ t, syntax_ {path,tokens:=ts} value t ∧ t.pos+1=ts.size

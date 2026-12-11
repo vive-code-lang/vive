@@ -7,7 +7,7 @@ Use these collections for unsigned 64-bit keys and values in a Core procedure. E
 From the repository root, after [building Core](../README.md#try-it), run the [vector example](../examples/collections.vive).
 
 ```sh
-core/.lake/build/bin/vive run core/examples/collections.vive
+./vive run core/examples/collections.vive
 ```
 
 Look for `"status":"ok"` in the JSON. The example starts with a vacant frame, initializes a vector, then pushes 41 and 73. `vec_pop` removes 73 and writes it to `value`. The procedure checks `value` and releases the vector before returning. This is why the result reports the exit status even though the caller has no live word to inspect.
@@ -21,7 +21,7 @@ Look for `"status":"ok"` in the JSON. The example starts with a vacant frame, in
 
 ## Choose an import
 
-Import a file relative to the calling source, as in `import ../std/vector.vive` from `core/examples/`. The interpreter and native compiler link each file once and check both exits of every call.
+Use `imports std/vector` in a standalone file. The checked-in example uses the relative path `import ../std/vector.vive`. In a package, [select the module in the manifest](README.md#add-a-module-to-a-program). The interpreter and native compiler link each file once and check both exits of every call.
 
 | Import and frame | Public operations | Inputs and results |
 | --- | --- | --- |

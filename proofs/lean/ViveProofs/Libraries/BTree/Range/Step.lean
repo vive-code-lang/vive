@@ -9,15 +9,14 @@ namespace Range
 
 open Traversal
 
-theorem restore_four (a : i ∈ args) (b : j ∈ args) (c : k ∈ args) (d : l ∈ args)
-    (received : (args.map fun t => (packed n ((((Bank.set s i v).set j w).set k x).set l y))[t]!).toArray = out) :
-    restoreArgs (moveArgs (packed n s) args) args out = packed n ((((Bank.set s i v).set j w).set k x).set l y) :=
+theorem restore_four {out : Slots} {args : List Nat} {i j k l n : Nat} {s : Bank} {v w x y : Option Value}
+    (received : gatherArgs (packed n ((((Bank.set s i v).set j w).set k x).set l y)) args = out)
+    (a : i ∈ args := by simp) (b : j ∈ args := by simp) (c : k ∈ args := by simp)
+    (d : l ∈ args := by simp) :
+    Restoration (packed n s) args out (packed n ((((Bank.set s i v).set j w).set k x).set l y)) :=
   restore_bank received fun p miss => by
-    have one : i ≠ p := fun e => miss (e ▸ a)
-    have two : j ≠ p := fun e => miss (e ▸ b)
-    have three : k ≠ p := fun e => miss (e ▸ c)
-    have four : l ≠ p := fun e => miss (e ▸ d)
-    simp [Bank.set,one,two,three,four]
+    simp only [Bank.set_away a miss,Bank.set_away b miss,Bank.set_away c miss,
+      Bank.set_away d miss]
 
 abbrev pair (v : Arena) (x : Interval) (b : Bool) := binding v.toStore (x.pick b)
 abbrev useful (x : Interval) := decide x.live
@@ -72,14 +71,14 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
     rw [←ticket_eq h] at got
     obtain ⟨_,out,step,held,changed⟩ := Shift.worker (m:=m) (pol:=pol) g.shift ok h b
     have ran : ∃ cost, Returns p pol cost (Machine.frame q (args v x s b none)) m true (args v y out b val) m := by
-      apply StructuralKeys.Owned.returns
+      apply Produces.returns
       refine Produces.start g.body (n:=9) (s:=start) ?_ rfl
       refine At.advance (g.body.site 0) (ok:=true) (t:=open_) (after:=m) rfl ?_
       refine testZero (g.body.site 1) (ticket_fits ok.upper false) rfl (fun z => (nz z).elim) (fun _ => ?_)
       refine At.write (g.body.site 2) 8 t.toUInt64 (by cases b <;> rfl) ?_
-      refine At.call g.get (g.body.site 3) (·.set 3 val) got rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
-      refine At.call g.step (g.body.site 4) (slots v y out) step rfl (by exact Nat.le_refl 6)
-        (restore_four (by simp) (by simp) (by simp) (by simp) rfl) ?_
+      refine At.call g.get (g.body.site 3) (·.set 3 val) got rfl (restore_set rfl) ?_
+      refine At.call g.step (g.body.site 4) (slots v y out) step rfl
+        (restore_four rfl) ?_
       let final_ := ((init.set 1 (some (image v y out))).set 3 val).set 8 (reg t)
       refine At.advance (g.body.site 5) (ok:=true) (t:=final_) (after:=m) rfl ?_
       exact At.finish (g.body.site 6) (args v y out b val) rfl ⟨rfl,rfl,rfl⟩
@@ -88,7 +87,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) (b : Bool) :
     simpa [useful,h,pair,Interval.pick,binding,val,ref] using run_
   · have zero_ : (ticket v x false).toUInt64 = 0 := by simp [ticket,Interval.pick,h]
     have ran : ∃ cost, Returns p pol cost (Machine.frame q (args v x s b none)) m false (args v x s b none) m := by
-      apply StructuralKeys.Owned.returns
+      apply Produces.returns
       refine Produces.start g.body (n:=9) (s:=start) ?_ rfl
       refine At.advance (g.body.site 0) (ok:=true) (t:=open_) (after:=m) rfl ?_
       refine At.zero (g.body.site 1) _ rfl (fun _ => ?_) (fun no => (no zero_).elim)

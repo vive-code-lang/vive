@@ -20,7 +20,7 @@ For example, a new package build option belongs beside the command in the packag
 - **Start with the reader’s task.** In a tutorial, take one program from source to an observable result and explain a choice the reader can change. In a procedure, give the working directory, prerequisites, commands and expected result in execution order. Identify commands that open a server, write files or need a separate toolchain. Show how to stop a long-running example.
 - **Use the names readers see.** Use the same terms as the source, API and diagnostics. Define an unfamiliar term through the example that needs it. Name the component that does the work. A heading such as “Build a shared library” helps someone find the command again.
 - **Make the contract concrete.** In a reference, state what inputs are accepted, what the operation does and what the caller receives. For a borrowed or owned value, name who can use it after success and after refusal. For a compiler explanation, trace a small input through the relevant stages and link the implementation or independent test.
-- **Name the scope where it matters.** Specify the driver, source form and target. For instance, `./surface/vive run` takes a Surface module, while `./vive run` on a standalone file selects the numeric control. Use present tense for behavior a reader can exercise. Identify proposed work, finite test results and modeled guarantees precisely. A timing needs a workload, a baseline, units and a link to the run.
+- **Name the scope where it matters.** Specify the driver, source form and target. For instance, `./vive check FILE` checks a lowered program through Core. `./vive surface check FILE` reports the source profile and whether it included Core admission. Use present tense for behavior a reader can exercise. Identify proposed work, finite test results and modeled guarantees precisely. A timing needs a workload, a baseline, units and a link to the run.
 - **Give each fact one home.** Keep a full procedure beside the tool or module it describes. Link it from the nearest guide, using a relative path and a label that names the task. Add a route from the documentation map when introducing a new subject. Prefer a link to a checked-in source example for longer programs. Keep commonly linked headings and stable rule IDs addressable when reorganizing a page.
 - **Replace superseded advice.** Rewrite the affected paragraph so it describes the current checkout. Keep a plan focused on open decisions and a checkpoint focused on what the next contributor should do. Link a dated record or an exact Git revision for the history. Preserve original inputs, outputs, failures and attribution in the record. Cite a restored file by its published release or pinned Git URL from the [artifact catalog](artifacts/catalog.json) so the link works in a clean checkout. Edit the source of generated pages and regenerate through the owning tool.
 
@@ -97,6 +97,11 @@ python3 scripts/check_agent_guide.py
 ```text
 Vive agent guide examples passed.
 ```
+
+To test a [wheel](../python/README.md) in an isolated Python environment, run
+`python -I scripts/check_agent_guide.py --installed` with that environment's
+interpreter. This checks the guide calls through the wheel's Reference and
+package commands and compiles both the C and C++20 callers with its runtime.
 
 To inspect the files, pass `--extract` and a new directory. Pass `--native`
 to compare native C with Reference and run the C++20 caller. The latter
@@ -213,11 +218,23 @@ correctness on arbitrary programs. For a formal comparison use the
 
 From the repository root, run `make setup` for the documentation dependencies. `make docs-check` checks local files, images and heading fragments across the maintained guides. It also checks that both generated language references match their sources. The site and the checker discover Markdown guides throughout the repository, including component guides that a reader finds through search. Link a new guide from its parent so someone can browse to it as well. [Guide discovery](../scripts/documentation.py) · [Specification checks](spec/README.md#normal-commands)
 
+While editing, run `.venv/bin/python scripts/check_docs.py docs/first-program.md`
+to check links from that page, including fragments on other pages. Pass more
+filenames to check them together. After renaming a page or heading, run
+`make docs-check` to catch broken links from other guides.
+
 ### Run the examples
 
 `make docs-examples` builds the tools and runs the marked examples. Run the full set in a Git checkout with a Unix shell, the [pinned Lean toolchain](../core/README.md#try-it), C and C++ build tools (`cc`, `clang`, `clang++`, `ar`) and `rustc` 1.82 or later. The benchmark example reads the Git revision, and the server example uses a loopback connection. To run just one page, install its prerequisites, run `./dev build`, then use `.venv/bin/python scripts/check_doc_examples.py docs/first-program.md`. For an unmarked procedure, run the affected commands in order from the stated directory and inspect the result against the text. Verify steps that require a clean directory or an installed wheel in that environment.
 
 For a small, repeatable shell example, put `<!-- vive:run -->` immediately before a fenced `sh` block. Follow it with a fenced `json` or `text` block containing the expected standard output. The [first run in the README](../README.md#run-a-program) shows the rendered pair. The runner starts each block in a fresh shell at the repository root, in page order. Blocks on a page share a temporary directory through `$TMPDIR`. For a command that demonstrates a failure, give the expected exit status in the marker, such as `<!-- vive:run exit=1 -->`. Derive expected values from the example’s semantics, and review changes to them alongside the code.
+
+For a complete standalone program, put `<!-- vive:check -->` immediately
+before a fenced `vive` block. The runner copies the published code into
+a temporary file and calls `./vive check` on it. Include imports and
+type defaults, as in [this collection example](../core/std/map.md#copy-or-borrow-a-value).
+To check the result of calling a procedure, use a shell example with
+`./vive run` and the expected output.
 
 ### Check the local site
 

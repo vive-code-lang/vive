@@ -1,19 +1,17 @@
 """Independent public owning-contract expectations; execution has its own gate."""
 from contextlib import contextmanager
 from copy import deepcopy
-import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
 
+from surface.tests.fixtures.sources import load_fixture
+from surface.tests.fixtures.writer import UNCERTAINTY, writer_interface
 from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.component.test_consuming_variant_source import HERE, interface
 from surface.tools import context
 
 PACKET = Path(__file__).resolve().parents[1]/'modules/public-owning-contracts'
-spec = importlib.util.spec_from_file_location('public_owning_sources', PACKET/'sources.py')
-sources = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sources)
+sources = load_fixture('public_owning_sources', PACKET / 'sources.py')
 
 
 class PublicOwningContracts(unittest.TestCase):
@@ -22,7 +20,7 @@ class PublicOwningContracts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             sources.materialize(root, **changes)
-            provider = Provider.for_source(HERE/'provider.vive', interface() if data is None else data)
+            provider = Provider.for_source(UNCERTAINTY/'provider.vive', writer_interface() if data is None else data)
             yield load(root/entry, provider), root, provider
 
     def refuse(self, codes, **changes):
@@ -115,7 +113,7 @@ class PublicOwningContracts(unittest.TestCase):
                 self.assertIn('client.vive', {row.get('source') for row in mapping})
 
     def test_zero_input_imported_sum_factory_cannot_rebind_owning_authority(self):
-        data = interface()
+        data = writer_interface()
         factory = deepcopy(next(p for p in data['procedures'] if p['name'] == 'flush_outcome'))
         factory['name'] = 'make_state'
         factory['formals'] = factory['formals'][1:]
@@ -191,7 +189,7 @@ steal(take owner:w.Clean)->Result[w.DoneValue,w.Code] { return w.drop_clean(owne
                 self.refuse(code, contract=contract+'\npub record Metadata { code:Code; }\n')
 
     def test_same_physical_owner_from_another_policy_module_is_not_local_payload(self):
-        data=interface()
+        data=writer_interface()
         other=deepcopy(next(p for p in data['procedures'] if p['name']=='discard_dirty'))
         other['name']='other_discard'
         data['procedures'].append(other)

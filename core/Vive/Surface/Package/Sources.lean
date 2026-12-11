@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Core
+import Vive.Surface.Package.Prepared
 import Vive.Surface.Package.Materialize
-import Vive.Surface.Package.Manifest
 import Vive.Surface.Provider.Model
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Package.CheckedSources
@@ -12,48 +11,6 @@ import Vive.Surface.Frame.Module
 
 namespace Vive.Surface.Package
 open Lean
-
-/-- Keep the expanded headers and lexical names. Imported and private
-    table declarations distinguish indexed calls from view loads. -/
-structure FramedText where
-  text : String
-  headers : Std.HashMap Nat Frame.Logical.Header
-  names : Source.FileNames
-  tables : Frame.Tables
-  owner? : Option Names := none
-  expansion : Option Frame.Expansion := none
-  bodyInputs? : Option (Source.FrameInterface × Source.FrameSource) := none
-
-def FramedText.sites (s : FramedText) : Array Frame.RowOrigin :=
-  (s.expansion.map (·.sites)).getD #[]
-
-def FramedText.ofFile (src : String) (prepared : Source.FrameSource)
-    (scope : Source.FileNames) (imports : Frame.Tables) (owner? : Option Names := none) : FramedText :=
-  let tables := imports.insertMany prepared.scope.tables.toList
-  let types := owner?.elim scope.types fun ctx => scope.types.insertMany ctx.typeNames
-  let types := types.insertMany prepared.localNames.types
-  ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, {scope with types},
-    tables.insertMany prepared.privateTables.toList,owner?,prepared.expansion,none⟩
-
-abbrev Templates := List (String × Frame.DeclarationFamily)
-
-structure Prepared where
-  localAliases : Array Source.LocalNames.Alias := #[]
-  templates : Templates := []
-  direct : Std.HashMap String FramedText := {}
-  lexical : Std.HashMap String Source.FrameInterface := {}
-  index? : Option SourceIndex := none
-  scope : Scope := {}
-  infos : Array SourceInfo := #[]
-  coreText : Array (String × String) := #[]
-  frames : Std.HashMap String Frame.Pending := {}
-  signatures : Std.HashMap String Frame.Callable := {}
-  privateNames : Std.HashMap String (Std.HashMap String String) := {}
-  compiled : Std.HashMap String Source.Module := {}
-  logical : Json := Json.mkObj []
-  uses : List String := []
-  rules : List Vive.Compiler.Package.CallContract := []
-  paths : Array String := #[]
 
 structure FrameDirectory where
   find? : String → Option Frame.Callable
@@ -66,10 +23,10 @@ def Prepared.frameDirectory (p : Prepared) (peers : Frame.Callables) : FrameDire
   let find? := fun target => signatures[target]? <|> peers.find? target
   let providers := Thunk.mk fun _ => Id.run do
     let mut providers : Std.HashMap String (List (String × String)) := {}
-    for (key,group) in peers.members do
-      if let .provider method := key then
-        for (symbol,origin) in group.names do
-          providers := providers.insert symbol ((method,origin) :: providers.getD symbol [])
+    for (method,entries) in peers.members.providers do
+      for entry in entries do
+        let prior := providers.getD entry.name []
+        providers := providers.insert entry.name ((method,entry.origin) :: prior)
     return providers
   ⟨find?, providers⟩
 
@@ -97,7 +54,8 @@ def FrameDirectory.frameScope (directory : FrameDirectory) (ctx : Names) (calls 
         names := add names owner (alias ++ ".")
     return names
   let qualifier := fun n => n == ctx.owner.name || ctx.owner.imports.contains n
-  {calls with package := some ⟨resolve,hidden,members,qualifier,symbol?⟩, nominals := ctx.typeNames}
+  {calls with package := some ⟨resolve,hidden,members,qualifier,symbol?⟩,
+              nominals := calls.nominals.insertMany ctx.typeNames}
 
 /-- The original typed declarations before frame materialization and value lowering. -/
 structure LocalDeclarations where

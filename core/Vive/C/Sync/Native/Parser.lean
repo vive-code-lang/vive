@@ -11,7 +11,7 @@ open Scalar (Tokens)
 open Mapped.Body (Vars)
 
 def vars (fields : List Callback.Formal) : Vars :=
-  fields.zipIdx.map fun (v,i) =>
+  fields.mapIdx fun i v =>
     let ty := if v.ty.base == "uint64_t" then Mapped.Body.CType.word else .object v.ty.base
     ⟨i,v.name,ty,v.ty.pointer⟩
 
@@ -25,27 +25,30 @@ private def arm (frame : Callback.Workers.Frame) (a : Service.Body.Arm) : Option
   guard (a.start == .direct && a.call.rows == .none)
   return ⟨a.call.symbol,←a.call.args.mapM (capture frame)⟩
 
-def fork (layout : Layout) (ts : List Trampoline) (fields : List Callback.Formal) (input : Tokens) : Option (Block × Tokens) := do
-  let (site,rest) ← forkBlock ts (vars fields) input
+def fork (ts : List Trampoline) (fields : Vars) (frame : Callback.Workers.Frame) (input : Tokens) :
+    Option (Block × Tokens) := do
+  let (site,rest) ← forkBlock ts fields input
   let .fork f := site.last | none
   let .conditional declined := f.mode | none
   guard (!f.channel && f.pending == 0)
-  let frame ← Callback.Workers.allocate layout 0 fields
   let l ← arm frame f.left
   let r ← arm frame f.right
   guard (Callback.Workers.separate (l.args ++ r.args))
   return (.fork ⟨l,r,declined,f.both,f.leftOnly,f.rightOnly,f.neither⟩,rest)
 
-private def parallel (l : Layout) (read : List Callback.Formal → Tokens → Option (Block × Tokens)) (text : String) : Option Code := do
+private def parallel (l : Layout) (extend : Callback.Workers.Parser.Extension) (text : String) : Option Code := do
   guard (text.startsWith "typedef struct {")
   let parts ← (text.splitOn "\n\n").mapM Scalar.Lexer.functionTokens
   let tokens := parts.flatten
-  let (helpers,body) ← trampolines tokens.length tokens
-  Callback.Workers.Parser.fromTokens l body (fun vs input => fork l helpers vs input <|> read vs input)
+  let (helpers,body) ← trampolines tokens
+  Callback.Workers.Parser.fromTokens l body fun vs frame =>
+    let launch := fork helpers (vars vs) frame
+    some <| match extend vs frame with
+      | none => launch
+      | some read => fun input => launch input <|> read input
 
-def parseWith (l : Layout) (decls : List String) (read : List Callback.Formal → Tokens → Option (Block × Tokens)) (text : String) :=
-  ((Scalar.Lexer.functionTokens text).bind fun ts => Callback.Workers.Parser.fromTokens l ts read) <|>
-    Callback.Workers.parseAdapter decls text <|> parallel l read text
+def parseWith (l : Layout) (decls : List String) (extend : Callback.Workers.Parser.Extension) (text : String) :=
+  Callback.Workers.workerOrAdapter l extend (Callback.Workers.wordAdapter decls) text <|> parallel l extend text
 
 def parse (l : Layout) (decls : List String) (text : String) := parseWith l decls (fun _ _ => none) text
 

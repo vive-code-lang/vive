@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Postorder
-import Vive.Core.Check.Operands
+import Vive.Core.Check.Ordinals
 import Vive.Core.KeyLower.SourceGraph
 
 /-! Discover the concrete structural-key workers needed by reachable
@@ -21,8 +21,9 @@ def dependencies (records : List Record) (key : Key) : Result (List Key) := do
     return fields.map fun f => (kind,f.ty)
   | _ => throw s!"unresolved key type '{t.spelling}'"
 
-def argument (proc : CheckedProc) (bindings : List (String × Ty)) (kind : Keys.Kind) (slot : Nat) : Result Key := do
-  let ty := (Check.slotAt proc.decl slot).ty.subst bindings
+def argument (proc : CheckedProc) (bindings : List (String × Ty)) (kind : Keys.Kind) (slot : Nat)
+    (read : Check.Ordinals proc.decl := .direct proc.decl) : Result Key := do
+  let ty := (read.val slot).ty.subst bindings
   if kind.isBorrowedOp then
     let .ref t := ty | throw "expected a borrowed key"
     return (kind,t)
@@ -36,12 +37,14 @@ structure Roots where
 
 abbrev Operand := Keys.Kind × Nat
 
-def collect (proc : CheckedProc) (bindings : List (String × Ty)) : List Operand → List Key → Roots
-  | [], keys => { keys }
-  | (kind,slot) :: rest, keys =>
-    match argument proc bindings kind slot with
+def collect (proc : CheckedProc) (bindings : List (String × Ty)) (sites : List Operand) (keys : List Key)
+    (read : Check.Ordinals proc.decl := .direct proc.decl) : Roots :=
+  match sites with
+  | [] => { keys }
+  | (kind,slot) :: rest =>
+    match argument proc bindings kind slot read with
     | .error err => { keys, error? := some err }
-    | .ok key => collect proc bindings rest (key::keys)
+    | .ok key => collect proc bindings rest (key::keys) read
 
 @[inline] def operands (proc : CheckedProc) : Result (List Operand) :=
   proc.filterMapReachable fun ins _ => keyOperand? ins
@@ -50,18 +53,26 @@ def collect (proc : CheckedProc) (bindings : List (String × Ty)) : List Operand
   if proc.code.any (fun ins => (keyOperand? ins).isSome) then
     match operands proc with
     | .error err => { keys, error? := some err }
-    | .ok sites => collect proc (proc.decl.params.zip args) sites keys
+    | .ok sites =>
+      let read : Check.Ordinals proc.decl :=
+        if sites.tail.isEmpty then .direct proc.decl else .shared proc.decl
+      collect proc (proc.decl.params.zip args) sites keys read
   else { keys }
 
-def gather (p : Checked) : List ProcInstance → List Key → Roots
-  | [], keys => { keys }
-  | i :: rest, keys =>
-    match p.procedure i.name with
-    | .error err => { keys, error? := some err }
-    | .ok proc =>
-      match body proc i.types keys with
-      | ⟨more,none⟩ => gather p rest more
-      | failed => failed
+/-- Share the source procedure index across all concrete key requests. -/
+def gather (p : Checked) (all : List ProcInstance) (keys : List Key)
+    (lookup : SourceLookup p := .indexed p) : Roots :=
+  visit lookup.val all keys
+where
+  visit (find : String → Result CheckedProc) : List ProcInstance → List Key → Roots
+    | [], keys => { keys }
+    | i :: rest, keys =>
+      match find i.name with
+      | .error err => { keys, error? := some err }
+      | .ok proc =>
+        match body proc i.types keys with
+        | ⟨more,none⟩ => visit find rest more
+        | failed => failed
 
 def finish (roots : Roots) (found : List Key) : Result (List Key) :=
   match roots.error? with
@@ -79,7 +90,8 @@ end Vive.Core.KeyLower.Requests
 namespace Vive.Core.KeyLower
 
 /-- Dependency order of the concrete structural key workers. -/
-def requests (p : Checked) (all : List ProcInstance) : Result (List (Keys.Kind × Ty)) :=
-  Requests.resolve p.records (Requests.gather p all [])
+def requests (p : Checked) (all : List ProcInstance)
+    (lookup : SourceLookup p := .indexed p) : Result (List (Keys.Kind × Ty)) :=
+  Requests.resolve p.records (Requests.gather p all [] lookup)
 
 end Vive.Core.KeyLower

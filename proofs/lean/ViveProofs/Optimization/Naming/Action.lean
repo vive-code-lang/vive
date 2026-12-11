@@ -10,18 +10,22 @@ open Vive.Core SSA SSA.Builder
 open Vive.Core.Typing
 open ViveProofs.Typing.Producer.Allocated (slots)
 
+/-- SSA and the typing transition clear exactly the same slots. -/
+theorem cleanup_iff (d : Proc) (i : Nat) :
+    i ∈ (Builder.cleanup d).get ↔ i < d.slots.length ∧ cleanSlot (env p d plan) i := by
+  change i ∈ ValueInputs.cleanup d ↔ _
+  rw [ValueInputs.mem_cleanup]
+  by_cases h : i < d.slots.length
+  · simp only [h, true_and, cleanSlot, Env.ty, Env.slot, env, List.getElem?_toArray,
+      getElem?_pos d.slots i h, Option.any_some, Option.getD_some]
+  · simp [h, getElem?_neg d.slots i h]
+
 theorem Untouched.cleanup (safe : Untouched d calls retained pc (.step (.bank .cleanup) y n) i)
     (hi : i < d.slots.length) : ¬ cleanSlot (env p d plan) i := by
   intro yes
   apply safe.1 (.value .vacant)
   change (i,Definition.value Value.vacant) ∈ ((Builder.cleanup d).get.map (fun k => (k,Definition.value Value.vacant)))
-  apply List.mem_map_of_mem
-  simp only [Builder.cleanup,List.toList_toArray]
-  apply List.mem_filterMap.mpr
-  refine ⟨(d.slots[i],i),List.mem_zipIdx_iff_getElem?.mpr (by simp [hi]),?_⟩
-  simp only [cleanSlot,Env.ty,Env.slot,env,List.getElem?_toArray,getElem?_pos d.slots i hi,Option.getD_some] at yes
-  rw [Bool.and_comm] at yes
-  simp only [yes,if_true]
+  exact List.mem_map_of_mem ((cleanup_iff d i).mpr ⟨hi,yes⟩)
 
 def Bound (calls : Signatures) (g : Env) :=
   ∀ n q, g.callee n = some q → calls.get! n = signature q ∧ Retained q
@@ -44,7 +48,7 @@ theorem Untouched.capture (safe : Untouched d calls (fun _ => []) pc (.step (.ca
   obtain ⟨states,keeps⟩ := bound _ _ callee
   have shared : s.sharedReferenceInput := by
     rw [states] at src
-    simpa [signature,getElem!_def,size.2,r] using src
+    simpa [getElem!_def,←Array.getElem?_toList,signature_toList,size.2,r] using src
   obtain ⟨loan,roots⟩ := borrowed shared
   have live := keeps.exit (r ▸ List.getElem_mem size.2) loan roots ok
   simp [Vive.Core.Typing.capture,live,formalRoots,origins,roots,loan]

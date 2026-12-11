@@ -50,7 +50,7 @@ private theorem Indexed.scope (h : Indexed i) :
   split at hit
   · change (env.codes.direct[k]? <|> (do
       let (file,v) ← i.origins[k]?
-      guard (paths.get.contains file)
+      guard (paths.contains file)
       return v)) = some g at hit
     rcases choice hit with pick | read
     · exact local_ pick
@@ -63,7 +63,27 @@ private theorem Indexed.scope (h : Indexed i) :
     exact local_ (by simpa using hit)
 
 private def Projected (ps : Projections) :=
-  ∀ (name : String) file source, ps.groups[name]? = some (file,source) → Books source.get
+  ∀ (name : String) source, ps.groups[name]? = some source ∨ source ∈ ps.generated → Books source.2.get
+
+private theorem Projected.insert (old : Projected ps) (ok : Books provider.2.get) :
+    Projected (ps.insert key provider) := by
+  intro name source hit
+  cases key with
+  | table _ => exact old name source hit
+  | generated =>
+    simp only [Projections.insert,List.mem_cons] at hit
+    rcases hit with found | rfl | found
+    · exact old name source (.inl found)
+    · exact ok
+    · exact old name source (.inr found)
+  | codes _ =>
+    simp only [Projections.insert,Std.TreeMap.getElem?_insert] at hit
+    rcases hit with found | found
+    · split at found
+      · cases Option.some.inj found
+        exact ok
+      · exact old name source (.inl found)
+    · exact old name source (.inr found)
 
 private def Routed (scopes : ProjectionScopes) := ∀ file, Projected (scopes.getD file {})
 
@@ -92,21 +112,13 @@ private theorem projected (f : Files) :
   · refine ⟨saved,?_⟩
     apply List.foldlRecOn (motive := Projected)
     · exact ok.2
-    intro table keep key _ name owner source hit
-    cases key with
-    | table _ => exact keep name owner source hit
-    | codes key =>
-      simp only [Projections.insert] at hit
-      rw [Std.TreeMap.getElem?_insert] at hit
-      split at hit
-      · cases Option.some.inj hit
-        change Books (Vive.Source.projectedCodes _ _ _ _)
-        unfold Vive.Source.projectedCodes
-        split
-        · exact codeHeaders_books
-        · exact init
-      · exact keep name owner source hit
-
+    intro table keep key _
+    apply keep.insert
+    change Books (Vive.Source.projectedCodes _ _ _ _)
+    unfold Vive.Source.projectedCodes
+    split
+    · exact codeHeaders_books
+    · exact init
 
 theorem declarationCodes {files : Files}
     (parsed : ∀ file m, files.declaredModule? file = some m →
@@ -128,8 +140,12 @@ theorem declarationCodes {files : Files}
   · exact indexed.1.scope k g direct_
   rcases choice indirect with imported | fallback
   · exact external_ k g imported
-  · obtain ⟨⟨owner,rows⟩,found,allowed⟩ := Option.bind_eq_some.mp fallback
-    obtain ⟨_,_,pick⟩ := Option.bind_eq_some.mp allowed
-    exact indexed.2 path k owner rows found k g pick
+  · unfold Projections.lookup? Vive.Source.Projection.select? at fallback
+    obtain ⟨⟨owner,rows⟩,found,pick⟩ := List.exists_of_findSome?_eq_some fallback
+    simp only [List.mem_append,Option.mem_toList] at found
+    dsimp only at pick
+    split at pick
+    · exact indexed.2 path k (owner,rows) found k g pick
+    · contradiction
 
 end ViveProofs.Parser.Family.Lines.Projection

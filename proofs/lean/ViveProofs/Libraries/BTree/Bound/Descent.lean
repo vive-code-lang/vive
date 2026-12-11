@@ -36,7 +36,7 @@ theorem endNode (t : Node v a l h) (marker : t.child 0 = 0)
   have eq := stop i low
   obtain ⟨left,right⟩ := match_
   rw [show t.left i = k by omega,show t.right i = k by omega] at saved
-  refine At.compute (g.body.site 29) 15 (add a 10) rfl ?_
+  refine At.bin (g.body.site 29) (add a 10) rfl ?_
   refine v.load (g.body.site 30) (t.links (i:=0) (Nat.zero_le _)) marker rfl rfl ?_
   refine At.zero (g.body.site 31) 0 rfl (fun _ => ?_) (by simp)
   exact At.rebase (useSaved g saved) rfl
@@ -47,10 +47,10 @@ theorem follow (t : Node v a l h) (active : ∀ i, i ≤ t.count → t.child i �
   intro i low match_ c saved s
   have first := Nat.zero_le t.count
   have fits (j : Nat) : t.child j < UInt64.size := v.nodes.sized _
-  refine At.compute (g.body.site 29) 15 (add a 10) rfl ?_
+  refine At.bin (g.body.site 29) (add a 10) rfl ?_
   refine v.load (g.body.site 30) (t.links first) (show v.cell (a+10) = t.child 0 from rfl) rfl rfl ?_
   refine testZero (g.body.site 31) (fits 0) rfl (fun h => (active 0 first h).elim) (fun _ => ?_)
-  refine At.compute (g.body.site 32) 15 (add (a+10) i) rfl ?_
+  refine At.bin (g.body.site 32) (add (a+10) i) rfl ?_
   refine v.load (g.body.site 33) (t.links low) (show v.cell _ = t.child i from rfl) rfl rfl ?_
   refine testZero (g.body.site 34) (fits i) rfl (fun h => (active i low h).elim) (fun _ => ?_)
   exact At.rebase (next _ low match_.1 match_.2 c saved) rfl
@@ -63,7 +63,7 @@ theorem choose {t : Node v a l h} (down : Descend p pol q m x k t) (low : i ≤ 
   · intro fwd
     refine At.lt (g.body.site 24) fit size rfl rfl ?_ ?_
     · intro yes
-      refine At.compute (g.body.site 25) 11 (add (a+1) i) rfl (At.jump (g.body.site 26) ?_)
+      refine At.bin (g.body.site 25) (add (a+1) i) rfl (At.jump (g.body.site 26) ?_)
       exact At.rebase (down _ low match_ _ (t.forward fwd yes)) rfl
     · intro no
       exact down _ low match_ _ (t.past fwd no saved) s
@@ -73,7 +73,7 @@ theorem choose {t : Node v a l h} (down : Descend p pol q m x k t) (low : i ≤ 
       subst i
       exact down _ low match_ _ (t.first rev saved) s
     · intro nz
-      refine At.compute (g.body.site 28) 11 (add a i) rfl ?_
+      refine At.bin (g.body.site 28) (add a i) rfl ?_
       exact At.rebase (down _ low match_ _ (t.backward rev (by omega) low)) rfl
 
 end Bound

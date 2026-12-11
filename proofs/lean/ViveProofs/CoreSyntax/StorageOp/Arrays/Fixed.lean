@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Resolve.Arrays
 import ViveProofs.CoreSyntax.StorageOp.Arrays.Sequence
 import ViveProofs.CoreSyntax.StorageOp.Guards
 
@@ -6,7 +7,7 @@ import ViveProofs.CoreSyntax.StorageOp.Guards
     exchanging an item require the owned array descriptor. -/
 namespace ViveProofs.CoreSyntax.StorageOp.Arrays
 open Vive.Core
-open Check (resolveOrdinaryOp)
+open Check (resolveArrayOp)
 open SystemOp (typed_iff word_iff)
 open Header (bind_iff)
 
@@ -15,7 +16,7 @@ private theorem array (t : Ty) (err : String) (next : Nat → Ty → Result Op) 
       ∃ n elem, t = Ty.array n elem ∧ next n elem = .ok op := by
   cases t <;> simp [and_assoc]
 
-theorem fill_iff : resolveOrdinaryOp p s ["array.fill",a,b] = .ok op ↔ Fill p.records s a b op := by
+theorem fill_iff : resolveArrayOp p s ["array.fill",a,b] = .ok op ↔ Fill p.records s a b op := by
   constructor
   · intro h
     obtain ⟨i,d,more⟩ := bind_iff.mp h
@@ -28,7 +29,7 @@ theorem fill_iff : resolveOrdinaryOp p s ["array.fill",a,b] = .ok op ↔ Fill p.
     rw [ty]
     exact bind_iff.mpr ⟨(),admits_iff.mpr dup,bind_iff.mpr ⟨j,typed_iff.mpr v,rfl⟩⟩
 
-theorem get_iff : resolveOrdinaryOp p s ["array.get",a,b,idx] = .ok op ↔ Get s a b idx op := by
+theorem get_iff : resolveArrayOp p s ["array.get",a,b,idx] = .ok op ↔ Get s a b idx op := by
   constructor
   · intro h
     obtain ⟨j,v,more⟩ := bind_iff.mp h
@@ -41,7 +42,7 @@ theorem get_iff : resolveOrdinaryOp p s ["array.get",a,b,idx] = .ok op ↔ Get s
     rw [ty]
     exact bind_iff.mpr ⟨i,ref_iff.mpr d,bind_iff.mpr ⟨x,word_iff.mpr pos,rfl⟩⟩
 
-theorem exchange_iff : resolveOrdinaryOp p s ["array.exchange",a,idx,b] = .ok op ↔ Exchange s a idx b op := by
+theorem exchange_iff : resolveArrayOp p s ["array.exchange",a,idx,b] = .ok op ↔ Exchange s a idx b op := by
   constructor
   · intro h
     obtain ⟨i,d,more⟩ := bind_iff.mp h

@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Attach
 import Vive.Compiler.ValueABI
 import Vive.Compiler.ValueABI.Results.Sources
-import Vive.Compiler.Load
-import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Sources.Files
 import Vive.Core.Native
 import ViveProofs.ABI.Tuple.Publication
 
@@ -54,18 +54,13 @@ def Prepared.adapter {r : Request} (p : Prepared types fn input r) :=
 
 abbrev Certificate (s : Expression.Source) := Prepared s.types s.fn
 
-def get (action : Result α) : Result {x // action = .ok x} :=
-  match action with
-  | .ok x => .ok ⟨x, rfl⟩
-  | .error e => .error e
-
 def prepare (types : Vive.Surface.TypeEnv) (fn : Vive.Surface.CheckedFunction) (input : Checked)
     (r : Request) : Result (Prepared types fn input r) := do
-  let ⟨layout, described⟩ ← get (ValueABI.signature types fn)
-  let ⟨(graph, names), selected⟩ ← get (r.select input)
-  let ⟨proc, refFound⟩ ← get (Native.lookupProc graph r.name)
-  let ⟨callable, prepared⟩ ← get (r.prepare graph)
-  let ⟨worker, workerFound⟩ ← get (Native.lookupProc callable.lowering.graph r.name)
+  let ⟨layout, described⟩ ← Result.attach (ValueABI.signature types fn)
+  let ⟨(graph, names), selected⟩ ← Result.attach (r.select input)
+  let ⟨proc, refFound⟩ ← Result.attach (Native.lookupProc graph r.name)
+  let ⟨callable, prepared⟩ ← Result.attach (r.prepare graph)
+  let ⟨worker, workerFound⟩ ← Result.attach (Native.lookupProc callable.lowering.graph r.name)
   let validation ← (ValueABI.check layout proc worker).mapError ValueABI.Failure.explain
   return ⟨layout,described,graph,⟨names, selected⟩,proc,refFound,callable,prepared,worker,workerFound,validation⟩
 
@@ -80,8 +75,9 @@ structure File (files : Vive.Source.Files) (r : Request) where
   certificate : Certificate body input r
 
 def certify (files : Vive.Source.Files) (r : Request) : Result (File files r) := do
-  let ⟨input, loaded⟩ ← get (Vive.Compiler.fromFiles files)
-  match member : fileCatalog files input r.name with
+  let src := FileSource.of files
+  let ⟨input,loaded⟩ ← Result.attach src.check
+  match member : src.catalog input r.name with
   | .ok (some (.value body)) =>
     return ⟨input,loaded,body,member, ← check body input r⟩
   | .error e => throw e

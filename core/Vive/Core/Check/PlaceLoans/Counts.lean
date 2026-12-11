@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.PlaceState
+import Vive.Core.Check.PlaceLoans
 import Std.Data.HashMap.Lemmas
 
 /-! The sparse tables store multiplicities at slot numbers and
@@ -24,7 +24,7 @@ def labels (ps : Option Places) (slot : Slot) (mode : Region) (p : Nat) : List N
   | .subtree => ps.elim [] (fun s => s.path p)
 
 theorem change_table (loans : PlaceLoans) (places : Option Places) (slot : Slot) (parent : Nat) (add : Bool) (ex : Region) :
-    (loans.change places slot parent add).table ex = adjustAll (loans.table ex) (labels places slot ex parent) add := by
+    (loans.change places slot.ty.isExclusiveView parent add).table ex = adjustAll (loans.table ex) (labels places slot ex parent) add := by
   cases places <;> cases ex <;> try rfl
   all_goals rename_i flag; cases flag <;> try rfl
   all_goals simp only [change,table,labels]; split <;> rfl
@@ -53,9 +53,6 @@ private theorem adjust_count {m : Std.HashMap Nat Nat} (found : m[key]? = stored
   · simp [Std.HashMap.getElem?_erase,same,found,inc]
   simp [Std.HashMap.getElem?_insert,same,found,inc]
 
-def changeMany (loans : PlaceLoans) (places : Option Places) (slot : Slot) (parents : List Nat) (add : Bool) :=
-  parents.foldl (fun t p => t.change places slot p add) loans
-
 private theorem adjusted (keys : List Nat) (seen : m[key]? = stored n) :
     (adjustAll m keys add)[key]? = stored (inc n (keys.count key) add) := by
   induction keys generalizing m n with
@@ -78,13 +75,11 @@ theorem many_count (parents : List Nat) (found : (loans.table ex)[key]? = stored
   induction parents generalizing n loans with
   | nil => simpa [changeMany,weight,inc] using found
   | cons p ps ih =>
-    have next : ((loans.change places slot p add).table ex)[key]? = stored (inc n ((labels places slot ex p).count key) add) := by
+    have next : ((loans.change places slot.ty.isExclusiveView p add).table ex)[key]? = stored (inc n ((labels places slot ex p).count key) add) := by
       rw [change_table,adjusted _ found]
-    change ((changeMany (loans.change places slot p add) places slot ps add).table ex)[key]? = _
+    change ((changeMany (loans.change places slot.ty.isExclusiveView p add) places slot ps add).table ex)[key]? = _
     rw [ih next,weight_cons]
     cases add <;> simp [inc,Nat.add_assoc,Nat.sub_sub]
-
-abbrev Contents := Nat → SlotState
 
 def mass (places : Option Places) (slots : Array Slot) (read : Contents) (exclusive : Region) (key : Nat) : Nat → Nat
   | 0 => 0
@@ -184,10 +179,8 @@ theorem Indexed.exclusive (h : Indexed loans places slots state) :
     cases hit : v.ty.isExclusiveView <;> simp [labels,hit]
   simpa only [table,property] using h.member (ex:=.slot true) (key:=key)
 
-theorem retained (s : SlotState) : s.retains key ↔ key ∈ s.parents := by
-  cases s <;> simp [SlotState.retains,SlotState.parents]
-  rename_i roots
-  cases roots <;> simp [LoanOrigin.contains,LoanOrigin.roots,or_assoc]
+theorem retained (s : SlotState) : s.retains key ↔ key ∈ s.parents :=
+  (SlotState.mem_parents s).symm
 
 /-- The cached lookup gives the same answer as the full scan. -/
 theorem Indexed.scan (h : Indexed loans places slots state) : loans.roots.contains key = SlotState.hasLoan state key := by

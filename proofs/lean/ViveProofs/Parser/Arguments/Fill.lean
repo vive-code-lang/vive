@@ -2,7 +2,7 @@
 import ViveProofs.Parser.Infix
 import ViveProofs.Parser.Region
 import ViveProofs.Parser.Path
-import ViveProofs.Grammar.Integer
+import ViveProofs.Parser.Number
 import ViveProofs.Text.Prefix
 
 /-! A logical range names a source, repeats a literal or forwards
@@ -36,13 +36,27 @@ theorem rangeSource_iff : Reads Parser.rangeSource s e t ↔ RangeSource s e t :
   simp only [reads_bind,reads_take,reads_get,fieldLoop_iff,and_assoc,exists_and_left,exists_eq_left']
   rfl
 
+/-- An attached name after a separate marker starts another group.
+    Otherwise the second marker finishes the current range. -/
+def Fallback (s : Cursor) : Prop :=
+  let marker := token s
+  let prev := s.tokens[s.pos-1]!
+  marker.text = ".." ∧ ((prev.line = marker.line ∧ marker.column ≤ prev.endColumn) ∨
+    ∀ n, s.tokens[s.pos+1]? = some n →
+      n.line ≠ marker.line ∨ n.column ≠ marker.endColumn ∨ ¬Vive.Identifier.valid n.text)
+
+theorem fallback_iff (s : Cursor) : Parser.hasFallback s (token s) ↔ Fallback s := by
+  simp only [Parser.hasFallback,Fallback]
+  cases s.tokens[s.pos+1]? <;> simp [or_assoc]
+
 def ProjectedArgument (gap : Token) (s : Cursor) (e : Expr) (t : Cursor) :=
   ∃ source u, RangeSource s source u ∧
-    (((token u).text = ".." ∧ .binary gap source (.name (token u)) = e ∧ advance u = t) ∨
-     ((token u).text ≠ ".." ∧ .field source gap = e ∧ u = t))
+    ((Fallback u ∧ .binary gap source (.name (token u)) = e ∧ advance u = t) ∨
+     (¬Fallback u ∧ .field source gap = e ∧ u = t))
 
 theorem projectedArgument_iff : Reads (Parser.projectedArgument gap) s e t ↔ ProjectedArgument gap s e t := by
-  simp only [Parser.projectedArgument, ProjectedArgument, reads_bind, rangeSource_iff, reads_peek, reads_ite,
+  simp only [Parser.projectedArgument, ProjectedArgument, reads_bind, rangeSource_iff, reads_get, reads_peek, reads_ite,
+    fallback_iff,
     reads_take, reads_pure, and_assoc, exists_and_left, exists_eq_left', beq_iff_eq, true_and, exists_const]
 
 inductive Remaining (s : Cursor) : Expr → Cursor → Prop
@@ -82,11 +96,9 @@ private theorem numeric (d : (token s).text.front.isDigit) :
       rw [←eq]; rfl
     rw [same] at d
     contradiction
-  have num (u v t) : Reads (number (token s)) u v t ↔ Integer (token s).text v ∧ u = t :=
-    finish_iff.symm.trans (Grammar.Lexical.number_iff ..)
   rw [primary] <;> try solve | intro h; rw [h] at d; contradiction
   cases dec : (token s).isDecimal <;>
-    simp [d,unquoted,num,eq_comm,and_assoc,exists_and_left] <;> simp [and_comm,and_left_comm,and_assoc]
+    simp [d,unquoted,integer_read,eq_comm,and_assoc,exists_and_left] <;> simp [and_comm,and_left_comm,and_assoc]
 
 private def permitted (negative : Bool) (s : Cursor) :=
   (token s).text.front.isDigit || (!negative && ((token s).text == "true" || (token s).text == "false"))
@@ -128,21 +140,87 @@ private theorem excludes_source (h : permitted neg s) : ¬ projected s := by
   · simp [projected,yes]
   · simp [projected,no]
 
-theorem fieldLabel_iff : Reads Parser.fieldLabel s x t ↔
-    Vive.Identifier.valid (token s).text ∧ token s = x ∧ advance s = t := by
+theorem fieldLabel_iff (spelling : Token → Token) : Reads (Parser.fieldLabel spelling) s x t ↔
+    Vive.Identifier.valid (spelling (token s)).text ∧ spelling (token s) = x ∧ advance s = t := by
   simp [Parser.fieldLabel,reads_bind,reads_take,reads_ite,reads_pure,reads_syntaxError,and_assoc]
 
+/-- Labels describe the callee. Every component uses field-name
+    authority without consulting the caller's visible places. -/
+def LabelField (name : String) (s : Cursor) (out : ForInStep String) (t : Cursor) :=
+  if (token s).text = "." then
+    Vive.Identifier.valid (token (advance s)).text ∧
+      advance (advance s) = t ∧ .yield (name ++ "." ++ (token (advance s)).text) = out
+  else .done name = out ∧ s = t
+
+private theorem LabelField.span (h : LabelField name s out t) : Span s t := by
+  unfold LabelField at h
+  split at h
+  · rw [← h.2.1]; exact Span.advance.trans .advance
+  · rw [← h.2]; exact .refl
+
+private def labelStep (name : String) : Parse (ForInStep String) := do
+  if ← accept "." then return .yield (name ++ "." ++ (← Parser.fieldLabel).text)
+  return .done name
+
+private theorem labelStep_iff : Reads (labelStep name) s out t ↔ LabelField name s out t := by
+  rw [labelStep,accept_bind]
+  by_cases dot : (token s).text = "." <;>
+    simp [LabelField,reads_bind,fieldLabel_iff,dot,and_assoc,exists_and_left]
+
+private theorem labelFields_iff : Reads (dottedFields Parser.fieldLabel name) s text t ↔
+    Steps LabelField name s text t := by
+  have eq : dottedFields Parser.fieldLabel name = Pass.Recursion.loop labelStep name := by
+    unfold dottedFields labelStep
+    simp only [pure_bind,bind_pure]
+    rfl
+  rw [eq,loop_iff]
+  exact Steps.congr (fun _ _ _ _ => labelStep_iff)
+
+theorem operandName_self (t : Token) (plain : ¬Vive.Identifier.privateName t.text) :
+    t.operandName = t := by
+  cases role : t.role <;> simp [Token.operandName,role,plain]
+
+def OperandLabel (s : Cursor) (key : Token × Token) (t : Cursor) :=
+  ∃ text u, Vive.Identifier.valid (token s).operandName.text ∧ Steps LabelField (token s).operandName.text (advance s) text u ∧
+    (token u).text = ":" ∧ key = ({(token s).operandName with text},token u) ∧ t = advance u
+
+theorem OperandLabel.span (h : OperandLabel s key t) : Span s t := by
+  obtain ⟨_,_,_,fields,_,_,rfl⟩ := h
+  have moved := fields.invariant (fun _ q => Span s q) .advance fun _ _ _ _ first step => first.trans step.span
+  exact moved.trans .advance
+
+theorem operandLabel_iff : Reads Parser.operandLabel s key t ↔ OperandLabel s key t := by
+  simp only [Parser.operandLabel,reads_bind,fieldLabel_iff,labelFields_iff,reads_peek,reads_expect,
+    reads_pure,and_assoc,exists_and_left,exists_eq_left']
+  unfold OperandLabel
+  constructor
+  · rintro ⟨valid,_,_,fields,colon,rfl,_,rfl⟩
+    exact ⟨_,_,valid,fields,colon,rfl,rfl⟩
+  · rintro ⟨_,_,valid,fields,colon,rfl,rfl⟩
+    exact ⟨valid,_,_,fields,colon,rfl,(),rfl⟩
+
+def ActualValue (logical : Bool) (child : ExprRule) : ExprRule := fun m s e t =>
+  if logical && s.separatedMode s.pos then
+    ∃ value, child m (advance (advance s)) value t ∧ e = .unary (token s) value
+  else child m s e t
+
+private theorem actualValue_iff : Reads (Parser.actualValue mode expression) s e t ↔ ActualValue mode ReadExpr 1 s e t := by
+  simp only [Parser.actualValue,ActualValue,reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left']
+  split
+  · simp only [reads_bind,reads_take,reads_discard,reads_pure,ReadExpr,and_assoc,exists_and_left,exists_eq_left']
+    simp only [←and_assoc,exists_eq_right',eq_comm,exists_const]
+  · simp [ReadExpr]
+
 def CallActual (logical : Bool) (child : ExprRule) : ExprRule := fun m s e t =>
-  if logical && (token s 1).text == ":" then
-    Vive.Identifier.valid (token s).text ∧ ∃ value, child m (advance (advance s)) value t ∧
-      e = .binary (token (advance s)) (.name (token s)) value
-  else if logical && (token s).text == ".." then Remaining s e t else child m s e t
+  if logical && s.hasOperandLabel then
+    ∃ key u, OperandLabel s key u ∧ ∃ value, ActualValue logical child m u value t ∧ e = .binary key.2 (.name key.1) value
+  else if logical && (token s).text == ".." then Remaining s e t else ActualValue logical child m s e t
 
 theorem argument_iff : Reads (Parser.argument mode) s e t ↔ CallActual mode ReadExpr 1 s e t := by
   rw [Parser.argument]
-  simp only [CallActual,reads_bind,reads_peekAt,and_assoc,exists_and_left,exists_eq_left']
+  simp only [CallActual,reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left']
   split
-  · simp only [reads_bind,fieldLabel_iff,reads_take,reads_pure,ReadExpr,and_assoc,exists_and_left,exists_eq_left']
+  · simp only [reads_bind,operandLabel_iff,reads_pure,actualValue_iff,and_assoc,exists_and_left,exists_eq_left']
     simp only [←and_assoc,exists_eq_right',eq_comm]
   simp only [pure_bind,reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
   split
@@ -179,6 +257,6 @@ theorem argument_iff : Reads (Parser.argument mode) s e t ↔ CallActual mode Re
       | neg minus value =>
         obtain ⟨valid,read⟩ := fill_iff.mpr ⟨value,rfl⟩
         exact .inr ⟨by simp [minus],.inr ⟨by rw [minus]; decide,.inl ⟨minus,valid,_,_,read,rfl,rfl⟩⟩⟩
-  · simp [ReadExpr]
+  · simp [actualValue_iff]
 
 end ViveProofs.Parser

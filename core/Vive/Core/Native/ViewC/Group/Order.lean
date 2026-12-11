@@ -13,6 +13,7 @@ import Vive.Core.Native.ViewC.Group.Preheader
 import Vive.Core.Native.ViewC.Group.Relocate
 import Vive.C.Views.Counted.Shape
 import Vive.Core.Native.ViewC.Rules
+import Vive.C.Views.Tiling.Run
 
 /-! The loop dispatch computes a trip estimate from the same two
     operands that the source reads at the head of the loop. -/
@@ -55,38 +56,40 @@ inductive Choice (root : String) (f : Member p texts) (pc : Nat) : Instr → C.V
 
   | prefixScan (check : Native.ViewC.Prefix.Ready f pc t) : Choice root f pc ins (.prefixScan t) ⟨t.fallback,t.fallback⟩
 
-def choice? (root : String) (f : Member p texts) (pc : Nat) (ins : Instr) (b : C.Views.Block) : Option {t // Choice root f pc ins b t} :=
-  match ins,b with
-  | _,.seeking t => do return ⟨_,.seeking (← Native.ViewC.Seeking.check f pc t)⟩
-  | _,.spanCopy t => do return ⟨_,.spanCopy (← Native.ViewC.SpanCopy.check f pc t)⟩
-  | _,.prefixScan t => do return ⟨_,.prefixScan (← Native.ViewC.Prefix.check f pc t)⟩
-  | _,.lanes t => do return ⟨_,.lanes (← Native.ViewC.Lanes.check f pc t)⟩
-  | .step (.cmp .lt (.reg i) (.reg j)) ..,.scan t => do
+def choice? (f : Member p texts) (words : Incoming p root f.proc) (pc : Nat) (ins : Instr) (b : C.Views.Block) :
+    Option {t // Choice root f pc ins b t} :=
+  -- The C block selects the rule. Only some rules constrain the source instruction.
+  match b,ins with
+  | .seeking t,_ => do return ⟨_,.seeking (← Native.ViewC.Seeking.check f pc t)⟩
+  | .spanCopy t,_ => do return ⟨_,.spanCopy (← Native.ViewC.SpanCopy.check f pc t)⟩
+  | .prefixScan t,_ => do return ⟨_,.prefixScan (← Native.ViewC.Prefix.check f pc t)⟩
+  | .lanes t,_ => do return ⟨_,.lanes (← Native.ViewC.Lanes.check f pc t)⟩
+  | .scan t,.step (.cmp .lt (.reg i) (.reg j)) .. => do
     return ⟨_,.scan (← scanCheck? f root t i j)⟩
-  | .step (.cmp .lt (.reg i) (.reg j)) ..,.copying t => do
+  | .copying t,.step (.cmp .lt (.reg i) (.reg j)) .. => do
     return ⟨_,.copying (← copyCheck? f t i j)⟩
-  | _,.rectangle t => do return ⟨_,.rectangle (← rectangleCheck? f pc t)⟩
-  | _,.affine t => do return ⟨_,.affine (← affineCheck? root f pc t)⟩
-  | .step (.cmp .lt (.reg i) (.reg j)) ..,.mapping t => do
+  | .rectangle t,_ => do return ⟨_,.rectangle (← rectangleCheck? f pc t)⟩
+  | .affine t,_ => do return ⟨_,.affine (← affineCheck? f words pc t)⟩
+  | .mapping t,.step (.cmp .lt (.reg i) (.reg j)) .. => do
     return ⟨_,.mapping (← mapCheck? f t i j)⟩
-  | .step (.cmp .lt (.reg i) j) ..,.fill t => do
+  | .fill t,.step (.cmp .lt (.reg i) j) .. => do
     return ⟨_,.paint (← paintCheck? f t i j)⟩
-  | _,.preheader g => do return ⟨_,.preheader (← Preheader.ready? f pc g.toGuard).down⟩
-  | ins,.gate t => if h : ready f.worker.vars ins t.count then some ⟨_,.gate h⟩ else none
-  | .step (.cmp .lt (.reg i) (.reg j)) ..,.counted t => if h : t.shape f.worker i j then some ⟨_,.loop h⟩ else none
-  | .step (.cmp .lt (.reg i) (.reg j)) ..,.tiled s => do
+  | .preheader g,_ => do return ⟨_,.preheader (← Preheader.ready? f pc g.toGuard).down⟩
+  | .gate t,ins => if h : ready f.worker.vars ins t.count then some ⟨_,.gate h⟩ else none
+  | .counted t,.step (.cmp .lt (.reg i) (.reg j)) .. => if h : t.shape f.worker i j then some ⟨_,.loop h⟩ else none
+  | .tiled s,.step (.cmp .lt (.reg i) (.reg j)) .. => do
     if h : s.shape f.worker.vars ∧ s.loop.shape f.worker i j then
       let view ← accessible? f s.limits
       return ⟨_,.tile s h.1 h.2 view.down⟩
     none
-  | .step (.cmp .lt (.reg i) (.reg j)) ..,.bounded d => do
+  | .bounded d,.step (.cmp .lt (.reg i) (.reg j)) .. => do
     let ok ← boundedCheck? f d i j
     return ⟨_,.bounded ok⟩
-  | .step (.cmp .eq (.reg i) _) ..,.memmove plan => do
+  | .memmove plan,.step (.cmp .eq (.reg i) _) .. => do
     return ⟨_,.memmove (← fullCopy? f plan i)⟩
-  | .step (.cmp .eq (.reg i) _) ..,.relocate plan => do
+  | .relocate plan,.step (.cmp .eq (.reg i) _) .. => do
     return ⟨_,.relocate (← relocation? f plan i)⟩
-  | .step (.cmp op a (.reg j)) y n,.capacity c => do
+  | .capacity c,.step (.cmp op a (.reg j)) y n => do
     if h : ready f.worker.vars (.step (.cmp op a (.reg j)) y n) c.trip.count then
       let ok ← capacityCheck? f c j
       return ⟨_,.capacity h ok⟩

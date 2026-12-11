@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Transition.Values
 import Vive.Core.Reference.FrameOccupancy.Storage
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
@@ -14,18 +15,6 @@ theorem Shaped.field {i : Nat} (product : Shaped rs (.product ts) (.record vs))
     have member := List.getElem_mem (l := ts.zip vs) (show i < (ts.zip vs).length by simp [← width,ti])
     rw [List.getElem_zip] at member
     exact each _ _ member
-
-def selectFields (rs : List Record) : Layout → List Nat → Option Layout
-  | shape, [] => some shape
-  | .product ts, i::rest => ts[i]?.bind fun t => selectFields rs (layout rs t) rest
-  | _, _ => none
-
-def selected (rs : List Record) (a : Fact) (path : PlacePath) : Option Layout := do
-  let k ← a.kind
-  if path.indirect then
-    let .reference t := k | none
-    selectFields rs (layout rs t) path.fieldsRev.reverse
-  else selectFields rs k path.fieldsRev.reverse
 
 /-- A path admitted by the layout reader projects a concrete value of
     the selected layout. Product arity supplies each physical index. -/
@@ -63,16 +52,6 @@ theorem Matches.selected (seen : Matches rs args a s) (valid : selected rs a[i]!
   obtain ⟨_, got, shape⟩ := seen.projects valid
   cases Except.ok.inj (got.symm.trans read)
   exact shape
-
-def elements (t : Ty) : Layout → Bool
-  | .product ts => ts.all (· == t)
-  | .buffer elem | .indexed elem | .cell elem | .slice elem | .cursor elem => elem == t
-  | _ => false
-
-def residentOf (rs : List Record) (a : Fact) (t : Ty) : Bool :=
-  a.kind.any fun k => match k with
-    | .reference u => elements t (layout rs u)
-    | _ => elements t k
 
 private theorem elements_sound (typed : Shaped rs shape value) (uniform : elements t shape)
     (read : resident value i = some v) : Shaped rs (layout rs t) v := by

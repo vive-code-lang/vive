@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Dominance
 import Vive.Core.Reference.Provider.Execution
+import Vive.Core.Difference.Plan
 import Vive.Core.Difference.Reference
 
 /-! The selected graph can forward an operand through a copy. Recover
@@ -112,8 +113,7 @@ private def demand (pc high : Nat) : Arg → GapPlan.Demand
   | .lit w => ⟨pc,.word high,.zero,w.toNat⟩
 
 structure Knowledge (q : CheckedProc) where
-  copies : Option (Array (Option Frame.Homes.Facts))
-  known : copies = Frame.Homes.infer q
+  copies : Frame.Homes.Reader q
   order : GapPlan.Plan q
   comparisons : Dominance.Plan q
 
@@ -121,7 +121,7 @@ def Knowledge.infer (q : CheckedProc) : Knowledge q :=
   let inputs := (Array.range q.code.size).filterMap fun pc => do
     let (hi,lo) ← subtraction q pc
     return demand pc hi lo
-  ⟨Frame.Homes.infer q,rfl,GapPlan.analyze q inputs,Dominance.infer q⟩
+  ⟨Frame.Homes.reader q,GapPlan.analyze q inputs,Dominance.infer q⟩
 
 private def ordered (order : GapPlan.Plan q) (pc : Nat) (s : State) : State :=
   match subtraction q pc with
@@ -157,7 +157,7 @@ private theorem ordered_valid (order : GapPlan.Plan q) (path : Analysis.Visit (R
   exact hv.assume (underflow order path ok (Bank.read hv.bank l) (Bank.read hv.bank r))
 
 def State.known (hints : Knowledge q) (pc : Nat) (s : State) :=
-  let aliases := (hints.copies.bind (fun table => table[pc]?.join)).getD []
+  let aliases := hints.copies.val pc
   hints.comparisons.use pc (ordered hints.order pc (copies (copies s aliases) aliases.reverse))
 
 theorem Reached.known (seen : Reached p policy q (.next ⟨q,pc,slots⟩ [] m)) (hints : Knowledge q)
@@ -165,8 +165,7 @@ theorem Reached.known (seen : Reached p policy q (.next ⟨q,pc,slots⟩ [] m)) 
     (s.known hints pc).Valid v slots q.decl.slots.length := by
   obtain ⟨_,size,path⟩ := seen.visit
   have copy := Frame.Homes.knowledge size path
-  unfold Frame.Homes.known at copy
-  rw [←hints.known] at copy
+  rw [←hints.copies.property] at copy
   apply hints.comparisons.established path
   apply ordered_valid _ path
   exact copies_valid (copies_valid hv copy) (fun eq h => copy eq (List.mem_reverse.mp h))

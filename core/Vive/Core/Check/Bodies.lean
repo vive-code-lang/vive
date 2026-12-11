@@ -2,14 +2,16 @@
 import Vive.Core.Requirements.Structural
 import Vive.Core.SSA.Build
 import Vive.Core.Check.Admission
+import Vive.Core.Check.Continuation
 import Vive.Core.Check.Dispatch
 import Vive.Core.Check.Flow
 import Vive.Core.Check.LoanLiveness
-import Vive.Core.Check.PlaceOperands
+import Vive.Core.Check.PlaceOperands.Lower
 import Vive.Core.Check.MatchCalls
 import Vive.Core.Check.Resolve
 import Vive.Core.Check.Elaboration
 import Vive.Core.Methods
+import Vive.Core.Instantiation.MethodIndex
 
 /-! Resolve each body once. Collect the available callee exits before
     reporting bodies in declaration order. Optional package reuse operates
@@ -43,7 +45,7 @@ def resolution (p : Program) (scope : ProcedureScope) (prepared : Elaboration.Bo
   let input := ValueInputs.bodyScope decl
   let projected := input.locals.any (FieldProjection.isActual ·.name)
   let operands := Check.OperandScope.ofProc input
-  let labels := input.labels.foldr (fun (name,pc) table => table.insert name pc) ({} : Std.HashMap String Nat)
+  let labels := Analysis.Associations.table input.labels
   ⟨p,scope,prepared,decl,input,projected,operands,labels⟩
 
 def Resolution.readOnly? (r : Resolution) (line : Line) (ins : Instr) : Option String := do
@@ -64,14 +66,14 @@ def Resolution.instruction (r : Resolution) (pc : Nat) (line : Line) : Result In
 def Resolution.code (r : Resolution) : Result (Array Instr) :=
   Elaboration.foldLines r.decl.body #[] fun code pc line => return code.push (← r.instruction pc line)
 
-abbrev withOperands (p : Program) (bodyCalls : ProcedureScope) (methods : MethodTable) (d : Proc)
+abbrev withOperands (p : Program) (bodyCalls : ProcedureScope) (methods : MethodLookup) (d : Proc)
     (finish : Elaboration.Body → Result α) : Result α := do
   let d ← Check.dispatch bodyCalls d
   let (d, matchResults) ← matchCalls p.records bodyCalls d
   let prepared ← Elaboration.prepare p bodyCalls methods d matchResults
   finish prepared
 
-def preparedBody (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) :
+def preparedBody (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc) :
     Result (Proc ⊕ Elaboration.Body) :=
   if d.nativeLeaf.isSome || d.isMethod then pure (.inl d)
   else withOperands p scope methods d fun b => pure (.inr b)
@@ -283,7 +285,7 @@ abbrev resolveBodies (p : Program) (locals : List Proc) (scope : ProcedureScope)
 private def batchBodies (p : Program) (locals : List Proc) (scope : ProcedureScope)
     (methods : MethodTable) (imports : Imports) :=
   let permissions := TypeQuery.nominals p.records (Ty.useParams p.records .forget)
-  let prepared := locals.map (preparedBody p scope methods)
+  let prepared := locals.map (preparedBody p scope (methods.index locals.length).read)
   let closed := forwarding methods (quietNames methods imports []) prepared
   let needs := requested closed prepared
   let resolved := prepared.map fun result => result >>= finishBody p ⟨scope,closed⟩ methods permissions
@@ -304,12 +306,12 @@ def prepareBodies (p : Program) (locals : List Proc) (scope : ProcedureScope)
   let callees := Std.HashMap.ofList (p.procs.map fun q => (q.name,q))
   let (withoutErr,resolved) := resolveBodies p locals scope methods imports
   let resolved := resolved.map fun result => result.map (Body.elaborate callees withoutErr)
-  let records := Thunk.mk fun _ => Std.HashMap.ofList (p.records.map fun r => (r.name,r))
+  let records := Thunk.mk fun _ => Record.byName p.records
   ⟨p,callees,withoutErr,SSA.signatures p.procs,resolved,Thunk.mk fun _ => callPlan methods resolved,records⟩
 
 /-- Every inferred shared continuation belongs to a whole-frame
     operation whose actual target admits no ordinary refusal. -/
-theorem propagated_quiet (here : d ∈ locals) (made : preparedBody p scope ms d = .ok (.inr b))
+theorem propagated_quiet {ms : MethodTable} (here : d ∈ locals) (made : preparedBody p scope ms d = .ok (.inr b))
     (route : (localCalls p locals scope ms imports).closed.contains b.decl.name)
     (call : b.callAt pc = some (op,.propagate)) :
     quietCall (prepareBodies p locals scope ms imports).withoutErr op := by
@@ -389,7 +391,7 @@ private def concurrent {α β : Type} (xs : List α)
     these larger frames in parallel and leave small ones on the caller. -/
 private def wideFrame : Result Body → Bool
   | .error _ => false
-  | .ok b => b.decl.args.length + b.decl.locals.length > 64
+  | .ok b => b.decl.slotCount > 64
 
 def Bodies.check (c : Bodies) (locals : List Proc) (memo : Option Memo) (excluded : Std.HashSet String) :
     Result (List CheckedProc × List Row) := do

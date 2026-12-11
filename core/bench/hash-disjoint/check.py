@@ -7,10 +7,14 @@ import os
 from pathlib import Path
 import random
 import subprocess
+import sys
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[1]
 UNLIMITED = 1_000_000
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import check_history, word_view
+from core.tests.integration.reference_cases import Call
 
 
 def run(argv, rows=()):
@@ -108,6 +112,12 @@ def checked_rejections(issuer):
     return result
 
 
+def map_call(n, order, width, code, mode, denied, ok, *words):
+    dst, image = word_view(words, 4 + width + n)
+    return Call("disjoint_image", (n, order, width, code, mode, dst), len(words) if ok else None,
+                after=image, fuel=3_000_000, deny=-1 if denied == UNLIMITED else denied)
+
+
 def qualify(out, issuer):
     out.mkdir()
     binaries, version = compile_products(out, issuer)
@@ -165,8 +175,8 @@ def qualify(out, issuer):
                 print(*case, denied, ok, *image, file=tape)
                 if n <= 4 and not order and mode in (0, 3, 5) and keys == (3, 1, 0, 15):
                     reference.append((*case, denied, ok, *image))
-    (out / "reference.tsv").write_text("".join(" ".join(map(str,row)) + "\n" for row in reference))
-    counts["reference"] = run(["lean", "--run", HERE / "Reference.lean", HERE / "receiver.vive", out / "reference.tsv"]).strip()
+    count = check_history(issuer, HERE / "receiver.vive", out, ((r, map_call(*r)) for r in reference))
+    counts["reference"] = f"{count} complete disjoint map frames"
     counts["rejections"] = checked_rejections(issuer)
     counts.update(source=run(["git", "-C", CORE, "rev-parse", "HEAD"]).strip(),
                   issuer=run(["git", "-C", issuer, "rev-parse", "HEAD"]).strip(), rust=version)

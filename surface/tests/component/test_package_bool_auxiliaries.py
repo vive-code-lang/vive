@@ -1,30 +1,21 @@
 """Fixed Bool auxiliaries reuse numeric template checking across artifacts."""
 import json
-import os
-from pathlib import Path
 import shutil
-import subprocess
-import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[3]
+if __name__ == "__main__":
+    from pathlib import Path
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from surface.tests.fixtures.packages import ROOT, PackageCase, workspace
+
 PACKET = ROOT / 'surface/tests/inference/package-bool-auxiliaries'
 
 
-class PackageBoolAuxiliaries(unittest.TestCase):
-    def invoke(self, root, action, package, *extra, expected=0):
-        result = subprocess.run([ROOT / 'vive', 'package', action, package,
-            '--cache', root / 'cache', '--cc', '/usr/bin/cc', *extra],
-            env=dict(os.environ, VIVE_PACKAGE_CORE=str(ROOT / 'core/.lake/build/bin/packageCore')),
-            capture_output=True, text=True, timeout=120)
-        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
-        return json.loads(result.stdout) if expected == 0 else result.stderr
-
+class PackageBoolAuxiliaries(PackageCase):
     def test_zero_demand_Bool_header_and_source_absent_exact_clients(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            for name in ('library', 'client_count', 'client_byte'):
-                shutil.copytree(PACKET / name, root / name)
+        with workspace(PACKET, 'library', 'client_count', 'client_byte') as root:
             self.invoke(root, 'check', root / 'library')
             signature = self.invoke(root, 'signature', root / 'library', '--entry', 'extrema.extreme')
             row, = signature['signatures']
@@ -41,9 +32,7 @@ class PackageBoolAuxiliaries(unittest.TestCase):
                         'result': case['words'][0] if case['outer'] else None})
 
     def test_old_Bool_exclusion_is_adopted_but_other_closed_contracts_stay_refused(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            shutil.copytree(PACKET / 'library', root / 'library')
+        with workspace(PACKET, 'library') as root:
             source = root / 'library/source.vive'
             old = ROOT / 'surface/tests/inference/package-numeric-schemes/controls/non-all-T.vive'
             source.write_bytes(old.read_bytes())
@@ -54,10 +43,7 @@ class PackageBoolAuxiliaries(unittest.TestCase):
                     self.invoke(root, 'check', source.parent, expected=1)
 
     def test_lexical_Bool_binder_retains_numeric_priority(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            for name in ('library', 'client_count'):
-                shutil.copytree(PACKET / name, root / name)
+        with workspace(PACKET, 'library', 'client_count') as root:
             (root / 'library/source.vive').write_text('module extrema;\n'
                 'pub extreme[Bool](a:Bool,b:Bool,prefer_max:Bool)->Bool { return a; }\n')
             self.invoke(root, 'pack', root / 'library', '--no-summaries',
@@ -75,10 +61,7 @@ class PackageBoolAuxiliaries(unittest.TestCase):
             self.assertIn('S_TYPE', self.invoke(root, 'check', client.parent, expected=1))
 
     def test_Bool_cannot_select_numeric_identity_or_merge_equal_ranges(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            for name in ('library', 'client_count'):
-                shutil.copytree(PACKET / name, root / name)
+        with workspace(PACKET, 'library', 'client_count') as root:
             self.invoke(root, 'pack', root / 'library', '--no-summaries', '-o', root / 'bool-scheme-library.vpkg')
             self.invoke(root, 'check', root / 'client_count')
             for name in ('numeric-for-bool', 'bool-for-numeric', 'equal-range-nominals'):

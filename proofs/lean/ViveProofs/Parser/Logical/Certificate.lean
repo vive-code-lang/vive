@@ -20,7 +20,7 @@ def schema (g : Rules) : Except String (PLift (Schema g)) := do
   return ⟨⟨forms.down,args.down⟩⟩
 
 private def acceptable (s : Cursor) (t : Token) : Bool :=
-  (!(validName t.text || s.hasPlace t.text) || vocabulary.token "CORE-NAME" t) &&
+  (!s.acceptsName t.text || vocabulary.token "CORE-NAME" t) &&
   (!t.text.startsWith "\"" || vocabulary.token "BYTE-STRING" t) &&
   (t.text != "spawn" || s.hasPlace t.text)
 
@@ -33,8 +33,7 @@ private theorem acceptable_cases (h : acceptable s t) :
   constructor
   · intro id
     rcases name with no | ok
-    · unfold Named at id
-      simp_all
+    · simp [acceptsName_iff.mpr id] at no
     · exact ok
   constructor
   · intro q

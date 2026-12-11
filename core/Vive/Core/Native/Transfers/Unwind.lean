@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.Instructions
+import Vive.Core.Native.Instructions.Calls
 import Vive.Core.Typing.Rules
-import Vive.Core.Reference.CallCustody
-import Vive.Core.Requirements.Closure
+import Vive.Core.Reference.CallFrame
+import Vive.Analysis.ListCounts
+import Vive.Core.Result.Lists
 
 namespace Vive.Core.Native
 namespace Transfers
@@ -41,15 +42,6 @@ private theorem collected {e : Emitter} {code : List (Instr × Nat)}
       exact ⟨route,retain _ known,h⟩
     · exact others _ later _ needs
 
-private theorem numbered {plans : List (List Nat)} (h : route ∈ plans) : plans[plans.idxOf route]? = some route := by
-  induction plans with
-  | nil => cases h
-  | cons x tail ih =>
-    by_cases eq : x = route
-    · simp [eq]
-    · have diff : (x == route) = false := by simpa using eq
-      simpa [List.idxOf_cons,diff] using ih ((List.mem_cons.mp h).resolve_left (Ne.symm eq))
-
 /-- The emitted jump targets a real exit. Its statements release exactly
     the unpassed positions in the order supplied by the checker. -/
 theorem faultLabel {e : Emitter} (table : e.cleanups code = .ok plans) (built : e.faultExits plans = .ok exits)
@@ -67,8 +59,8 @@ theorem faultLabel {e : Emitter} (table : e.cleanups code = .ok plans) (built : 
       simp only [CheckedProc.unwindAt,hit,Option.getD_some]
       exact Except.ok.inj fetch
     · contradiction
-  obtain ⟨exit_,member,emit⟩ := Requirements.mapM_member built
-    ((List.mem_zipIdx_iff_getElem? (x := (route,plans.idxOf route))).mpr (numbered called))
+  obtain ⟨exit_,member,emit⟩ := Result.mapM_keeps built
+    ((List.mem_zipIdx_iff_getElem? (x := (route,plans.idxOf route))).mpr (Analysis.ListCounts.at_index called))
   obtain ⟨drops,rendered,marker⟩ := Result.bind_ok emit
   refine ⟨"F" ++ toString (plans.idxOf route),drops,?_,shape ▸ rendered,?_⟩
   · simp [Emitter.faultJump,fetch,bind,Except.bind,pure,Except.pure]
@@ -86,7 +78,7 @@ theorem faultOwners (recorded : Typing.Recorded g q pc state) (passed : List Nat
   refine ⟨List.filter_sublist.nodup recorded.2.2.1,?_,?_⟩
   · intro i kept
     have outside : i ∉ passed := by simpa using (List.mem_filter.mp kept).2
-    rw [CallCustody.saved_slot,if_neg outside]
+    rw [moveArgs_join,if_neg outside]
   · rintro ⟨held,i⟩ known
     have h := (recorded.2.2.2.2 _ known).2.2
     simpa only [List.mem_filter,Bool.not_eq_true',List.contains_iff_mem,Bool.eq_false_iff,ne_eq,

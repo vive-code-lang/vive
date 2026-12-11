@@ -15,6 +15,11 @@ inductive Delayed (m : Network C) : Cursor C → Cursor C → Prop
       (walk : Reach [a] (quiet m) b) (now : m.head b = .silent (j::rest)) :
       Delayed m (.run a) (.run b)
 
+theorem Delayed.same_event (h : Delayed m u v) : m.event? u = m.event? v := by
+  cases h with
+  | same => rfl
+  | path start _ now => simp [Network.event?,start,now]
+
 abbrev Matched (m : Network C) := Related (Delayed m)
 
 structure Tracks (m : Network C) (front actual : World C) : Prop where
@@ -164,7 +169,7 @@ private theorem closes (h : certify m = .ok ()) (reached : Visited m u) (mem : (
 
 private theorem exposes (ok : frontier m start = .ok xs) (walk : Reach [start] (quiet m) b) :
     (∃ j js, m.head b = .silent (j::js)) ∨ Cursor.run b ∈ xs := by
-  obtain ⟨reached,p,_⟩ := Result.bind_ok ok
+  obtain ⟨reached,p,_⟩ := frontier_order ok
   obtain ⟨_,paths,closed⟩ := reachableFromRoots_exact p
   obtain ⟨ys,taken,_⟩ := closed b ((paths b).2 walk)
   cases h : m.head b with
@@ -296,7 +301,7 @@ private theorem raw_enabled (picked : w.actors.lookup who = some c)
       | nil =>
         simp only [advance,val] at go
         obtain ⟨_,walk,_⟩ := Result.bind_ok go
-        obtain ⟨_,visit,_⟩ := Result.bind_ok walk
+        obtain ⟨_,visit,_⟩ := frontier_order walk
         obtain ⟨_,exact_,closed⟩ := reachableFromRoots_exact visit
         obtain ⟨_,taken,_⟩ := closed pc ((exact_ _).mpr (.root List.mem_cons_self))
         simp [quiet,val] at taken
@@ -342,13 +347,13 @@ theorem History.classified (accepted : certify m = .ok ()) (history : History m 
 omit [DecidableEq C] [Hashable C] in
 private theorem matched_orders (h : Matched m xs ys) (r : Resources) :
     orderEdges m ⟨xs,r⟩ = orderEdges m ⟨ys,r⟩ := by
+  by_cases empty : r.held.isEmpty
+  · simp [orderEdges,empty]
   induction h with
   | nil => rfl
   | cons delay rest ih =>
-    simp only [orderEdges,List.flatMap_cons] at *
-    cases delay with
-    | same => rw [ih]
-    | path start _ now => simp only [start,now,ih]
+    simp only [orderEdges,if_neg empty,List.flatMap_cons] at *
+    rw [delay.same_event,ih]
 
 /-- Silent scheduling cannot change the dependencies of actors waiting
     for a lock. One rank works across the entire small-step execution. -/

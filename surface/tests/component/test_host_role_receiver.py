@@ -8,9 +8,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from surface.tests.fixtures.ordering import provider_interface
+from surface.tests.fixtures.receipts import revision_reader
+
 e = import_module('surface.tests.host-ordering.algorithm.role_evidence')
 runner = import_module('surface.tests.host-ordering.algorithm.run_roles')
-provider_fixture = import_module('surface.tests.component.test_host_algorithm_receiver')
 PLAN, WRAPPERS, OLD = e.contracts()
 REVISION, BUILD = '1' * 40, '2' * 40
 TOOLS = dict(python='/test/python', lake='/test/lake', rustc='/test/rustc', target='x86_64-unknown-linux-gnu')
@@ -30,14 +32,8 @@ end
 
 
 def interface(item=None):
-    result = provider_fixture.interface()
-    if item is not None:
-        roles, _, _ = e.a.observer._roles(item['wrapper'])
-        formals = [dict(name=n, ty={'kind': 'word'} if k == 'word' else {'kind': 'host-record', 'name': k},
-                        entry=True, ok=True, err=True, valueInput=k != 'word', loanFrom=None) for n, k in roles]
-        formals += [dict(name=n, ty={'kind': 'word'}, entry=False, ok=True, err=False, loanFrom=None) for n in ('tag', 'payload')]
-        result['procedures'].append(dict(name='surface_export', params=[], keyParams=[], orderParams=[], formals=formals))
-    return result
+    roles = e.a.observer._roles(item['wrapper'])[0] if item is not None else None
+    return provider_interface(OLD['host_schema'], roles)
 
 
 def context():
@@ -100,12 +96,7 @@ def transcript():
     return data
 
 
-def synthetic_git(*argv):
-    if argv[:2] == ('rev-parse', '--verify') and argv[2].removesuffix('^{commit}') in (REVISION, BUILD):
-        return argv[2].removesuffix('^{commit}') + '\n'
-    if argv == ('diff', BUILD, REVISION, '--', 'core'): return ''
-    if argv[0] == 'rev-parse' and argv[1].startswith(REVISION + ':'): return OBJECTS[argv[1].split(':', 1)[1]] + '\n'
-    raise ValueError('unexpected synthetic Git request')
+synthetic_git = revision_reader(REVISION, BUILD, OBJECTS)
 
 
 class HostRoleReceiverTests(unittest.TestCase):

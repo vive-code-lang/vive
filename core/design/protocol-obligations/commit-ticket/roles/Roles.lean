@@ -1,4 +1,4 @@
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.CallTyping.Arguments
 
 namespace NominalKey
 open Vive.Core
@@ -9,7 +9,7 @@ theorem refuseDifferentRole {p : Proc} {indices : List Nat} {formals : List (Nat
     {i : Nat} {actual expected : String} {actualParams expectedParams : List Ty}
     (positions : formals.map Prod.fst = indices) (formal : (i, .named expected expectedParams) ∈ formals)
     (slot : p.slots[i]!.ty = .named actual actualParams) (different : actual ≠ expected) :
-    checkCallArgs p indices formals ≠ .ok () := by
+    checkCallArgs (.ofProc p) indices formals ≠ .ok () := by
   intro accepted
   have typed := (checkCallArgs_named positions accepted formal).1
   rw [slot] at typed

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Frontend
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Resolved.ResultOrigins
 import ViveProofs.Typing.Producer.Protocol.Callback.Authored
@@ -60,7 +61,7 @@ theorem same (eq : d.nativeLeaf = q.nativeLeaf) (h : claim.absent q) : claim.abs
   cases claim <;> simpa [absent,Proc.isRegion,Proc.foreignSymbol,eq] using h
 
 theorem required (m : ProviderTarget d.nativeLeaf) : ¬claim.absent d := by
-  rcases m with ⟨n,h|h⟩ | ⟨a,b,h⟩ <;> cases claim <;> simp [absent,Proc.isRegion,Proc.foreignSymbol,h]
+  rcases m with ⟨n,h|h⟩ | ⟨op,h⟩ <;> cases claim <;> simp [absent,Proc.isRegion,Proc.foreignSymbol,h]
 
 theorem known (cb : claim.closed d) (meta : Authored d) : claim.Holds d := by cases claim <;> assumption
 

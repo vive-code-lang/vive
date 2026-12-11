@@ -10,7 +10,8 @@ namespace Requested
 open Core Core.Reference
 open Region.Reference (World Local activation actual)
 open Region (Walk)
-open Region.Reference (step withStack ended depth stacked)
+open Region.Reference (step withStack ended depth)
+open Vive.Core.Reference.Machine (stacked)
 variable {σ : Type} {oracle : Provider.Oracle σ} {watch : Watcher σ}
 
 def current (p : Checked) (policy : RunPolicy) (watch : Watcher σ) : Region.Reference.State σ → Prop

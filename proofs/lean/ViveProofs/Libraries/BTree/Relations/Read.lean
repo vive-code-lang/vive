@@ -35,10 +35,10 @@ theorem worker (g : Layout p q) (ok : Prepared v 0 s i) (active : i < v.n) :
   let u := path v (i+1) t
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (Cursor.args v 0 i s none)) m true
       (Cursor.args v 0 (i+1) t (ref (v.key i))) m := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=4) (s:=Cursor.state v 0 i s) ?_ rfl
     refine At.call g.target (g.body.site 0) (fun b => (b.set 1 (some u)).set 3 (ref (v.pair i))) run_ rfl
-      (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     refine At.borrow (g.body.site 1) (v.key i) rfl ?_
     refine At.clear (g.body.site 4) 3 rfl ?_
     exact At.finish (g.body.site 2) (Cursor.args v 0 (i+1) t (ref (v.key i))) rfl ⟨rfl,rfl,rfl⟩

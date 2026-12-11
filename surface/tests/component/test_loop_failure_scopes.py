@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, Provider, load
-from surface.tests.component.test_failure_scope_experiment import exports, probe
+from surface.tests.fixtures.failure_scopes import exports, probe
 
 HERE = Path(__file__).parents[1] / 'resources/failure-scope/loops'
 BASE = HERE.parents[1] / 'loops'

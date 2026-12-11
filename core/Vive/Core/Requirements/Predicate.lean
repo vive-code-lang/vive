@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Declarations
+import Vive.Core.Requirements.Types
 import Vive.Core.Requirements.Structural
 import Vive.Core.IR.Operation
 import Vive.Core.IR.ObjectQueries
@@ -6,27 +8,12 @@ import Vive.Core.IR.ObjectQueries
 /-! A type operation reduces to obligations on the parameters it actually observes. -/
 namespace Vive.Core.Requirements
 
-inductive Property where
-  | dispose | mobile | sharedElement | key | order | duplicate | forget | cObject | integer
-  deriving BEq, DecidableEq, Inhabited, Repr, Hashable
-
 /-- Appending fills vacancies. Overwriting an initialized range also forgets
     its previous elements, even if the source and destination overlap. -/
 def bulkUses : Op → Option (Nat × List Property)
   | .copyWithin dst .. | .copyFromSlice dst .. => some (dst,[.duplicate,.forget])
   | .extendWithin dst .. | .appendSlice dst .. => some (dst,[.duplicate])
   | _ => none
-
-def Property.name : Property → String
-  | .duplicate => "copy"
-  | .forget => "forget"
-  | .dispose => "dispose"
-  | .mobile => "mobile"
-  | .sharedElement => "sharedElement"
-  | .key => "key"
-  | .order => "ord"
-  | .cObject => "cObject"
-  | .integer => "integer"
 
 private def keyParams (records : List Record) (ordered : Bool) (ty : Ty) : Option (List String) :=
   ty.collectParams fun
@@ -79,40 +66,9 @@ def bounds (d : Proc) : List (Property × String) :=
 def checkArguments (rs : List Record) (d : Proc) (bindings : List (String × Ty)) : Result Unit :=
   (bounds d).forM fun (k,n) => k.check rs ((Ty.var n).subst bindings)
 
-/-- A named application with its remaining type arguments in the caller's scope. -/
-structure Application where
-  name : String
-  types : List Ty
-  deriving DecidableEq, Inhabited, Repr, Hashable
-
-def Application.subst (a : Application) (bindings : List (String × Ty)) : Application :=
-  {a with types := a.types.map (·.subst bindings)}
-
-inductive Predicate where
-  | property (kind : Property) (type : Ty)
-  | binding (method : String) (types : List Ty)
-  | workerSafe (call : Application)
-  | isolated (call : Application)
-  | restricted (call : Application) (policy : Effects.Policy)
-  | sharedBank (call : Application) (position : Nat)
-  | disposeOnFault (call : Application) (type : Ty)
-  /-- Padding depends on the full substituted layout, including sibling fields. -/
-  | bytePlain (type : Ty)
-  deriving DecidableEq, Inhabited, Repr, Hashable
-
 /-- A mandatory resident keeps the fault condition itself. A structurally
     disposable resident needs the condition only on its disposable parameters. -/
 def guardedResidents (records : List Record) (t : Ty) : List Ty :=
   (Property.dispose.parameters records t).elim [t] (·.map Ty.var)
-
-def Predicate.subst (bindings : List (String × Ty)) : Predicate → Predicate
-  | .property kind type => .property kind (type.subst bindings)
-  | .bytePlain ty => .bytePlain (ty.subst bindings)
-  | .binding name types => .binding name (types.map (·.subst bindings))
-  | .workerSafe call => .workerSafe (call.subst bindings)
-  | .isolated call => .isolated (call.subst bindings)
-  | .restricted call policy => .restricted (call.subst bindings) policy
-  | .sharedBank call i => .sharedBank (call.subst bindings) i
-  | .disposeOnFault call ty => .disposeOnFault (call.subst bindings) (ty.subst bindings)
 
 end Vive.Core.Requirements

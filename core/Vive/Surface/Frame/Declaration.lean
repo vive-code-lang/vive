@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Operands
+import Vive.Source.Signature.ResultTypes
+import Vive.Source.Signature
+import Vive.Surface.Frame.Operands.Words
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax.Lists
 import Vive.Surface.Types
@@ -47,20 +49,36 @@ def valueFunction? (frame : Source.Signature) : Option FunctionType := do
     modes := modes.push mode
   return {params,modes,result := .named "Word"}
 
-/-- A by-value marker precedes one compound field. A field named
-    `val` keeps its own spelling before a type, vacancy, or delimiter. -/
-def formalWords : Parse (List String) := do
-  let t ← Surface.peek
+def formalName (t : Token) := Identifier.valid (symbolText t) true
+
+def formalSlot : Parse String := do
+  let name := symbolText (← Surface.take)
+  return if ← Surface.accept "?" then name ++ "?" else name
+
+/-- A second name starts a typed group. Otherwise the whole operand
+    can be a single place, a frame reference or a capability. -/
+def formalSlots : Parse (List String) := do
+  let first ← Surface.peek
   let next ← Surface.peekAt 1
-  if t.text == "val" && !(["?",":",",",")"].contains next.text) then
-    discard Surface.take
-    return ["val",← parseWord [",",")"]]
-  return [← parseWord [",",")"]]
+  let second ← if next.text == "?" then Surface.peekAt 2 else pure next
+  unless formalName first && formalName second do return [← typeOperand (parseWord [",",")"])]
+  let names ← Parser.manyWhile formalName formalSlot
+  Surface.expect ":"
+  let ty ← typeOperand (parseWord [",",")"])
+  return names.toList.map (fun name => name ++ ":" ++ ty)
 
-def readFormals : Parse (List String) := do
+/-- A field named after a marker keeps its own spelling when the
+    next token gives it a type, vacancy or delimiter. -/
+def formalMode? (word next : String) : Option Source.SlotMode :=
+  if ["?",":",",",")"].contains next then none else Source.SlotMode.marker? word
+
+def formalWords : Parse (List (Source.SlotMode × String)) := do
+  let mode := formalMode? (← Surface.peek).text (← Surface.peekAt 1).text
+  if mode.isSome then discard Surface.take
+  return (← formalSlots).map (mode.getD .place, ·)
+
+def readFormals : Parse (List (Source.SlotMode × String)) := do
   return (← Surface.Parser.parens formalWords).toList.flatten
-
-private def clause (words : List String) := if words.isEmpty then ["-"] else words
 
 open scoped Pass.Recursion in
 def bracedBody (name : String) : Parse (Array Token) := do
@@ -85,7 +103,8 @@ def parseDeclaration (path : String) (file : Option String) : Parse Declaration 
   let yes ← parseArguments
   Surface.expect "err"
   let no ← parseArguments
-  let words := ["in"] ++ clause args ++ ["ok"] ++ clause yes ++ ["err"] ++ clause no
+  let inputs := args.flatMap fun (mode,slot) => mode.words slot
+  let words := Source.Signature.words inputs yes no (args.any (·.1.explicitAccess))
   let words := words.map (TypeNames.mapSlot TypeNames.expandNotation)
   let frame ← liftM <| (Source.Signature.parse words).mapError fun e => s!"{path}:{site.line}:{site.column}: S_SIGNATURE: {name}: {e}"
   let body ← bracedBody name

@@ -1,11 +1,9 @@
 import Vive.Core.KeyLower
-import Vive.Core.Reference.Machine
+import Vive.Core.Reference.Machine.Execution
+import Vive.Core.TableReader
 
 /-! Execute checked table initializers for native emission. -/
 namespace Vive.Core
-
-/-- Read an initializer from the concrete source module used for this export. -/
-abbrev TableReader := String → TableSpec → Result (Array UInt64)
 
 open Reference Reference.Machine
 
@@ -111,8 +109,7 @@ def PreparedTables.forExports (source : Checked) (shared : Bool) : PreparedTable
       entries := entries.insert key (some values)
   return ⟨entries,none⟩
 
-def PreparedTables.words (tables : PreparedTables) (p : Checked) (name : String) (spec : TableSpec) :
-    Result (Array UInt64) := do
+def PreparedTables.words (tables : PreparedTables) (p : Checked) : TableReader := fun name spec => do
   if let some (some values) := tables.entries[(spec.location, spec.sourceName)]? then
     if let some result := values.get then return ← result
   -- Calls and explicit faults can name the caller's actual specialization.

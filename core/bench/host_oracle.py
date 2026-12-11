@@ -1,5 +1,8 @@
 """Run an independent Rust oracle against generated C and replay saved inputs in Core."""
+import json
 import os
+import re
+import struct
 import subprocess
 
 
@@ -32,7 +35,73 @@ def rust_profiles(output, oracle, sources, includes, cc, rustc):
     return profiles
 
 
+def worker_symbol(issuer, source, entry, callee):
+    """Find a uniquely specialized C worker by its source procedure."""
+    # nativeC numbers C workers in the same plan order as the instance report.
+    vive = issuer / ".lake/build/bin/vive"
+    report = subprocess.check_output([vive, "loops", source, entry, "--proc", callee, "--json"])
+    instances = json.loads(report)["sourceInstances"]
+    worker, = (f"vv_p_{i}" for i, item in enumerate(instances) if item["source"] == callee)
+    return worker
+
+
+def observed_export(issuer, source, entry, symbol, callee, observer, *, args="a0", resolver=None):
+    """Return pristine C and a copy that observes the original arguments at callee entry."""
+    native = issuer / ".lake/build/bin/nativeC"
+    original = subprocess.check_output([native, "export", source, entry, symbol], text=True)
+    if resolver is None:
+        worker = worker_symbol(issuer, source, entry, callee)
+    else:
+        worker = run_lean(issuer, resolver, source, entry, callee)
+    signature = rf"(\b{worker}\([^()\n]+\) \{{)"
+    observed, count = re.subn(signature, rf"\1\n  {observer}({args});", original)
+    assert count == 1, (entry, callee, worker)
+    return original, observed
+
+
 def run_lean(issuer, driver, *inputs):
     """Run the driver with the selected Core build on Lean's module path."""
     command = [os.environ.get("LAKE", "lake"), "-d", issuer, "env", "lean", "--run", driver, *inputs]
     return subprocess.check_output(command, text=True).strip()
+
+
+def check_history(issuer, source, out, samples, *, filename="reference.tsv"):
+    """Save each oracle row with its original fields and run the corresponding host calls."""
+    from core.tests.integration.reference_cases import check_calls
+
+    calls = []
+    with (out / filename).open("w") as tape:
+        for row, call in samples:
+            print(*row, file=tape)
+            calls.append(call)
+    return len(check_calls(source.resolve(), calls, issuer))
+
+
+def packed_words(words):
+    return struct.pack(f"<{len(words)}Q", *words)
+
+
+def word_view(words, slots):
+    """Prepare an all-ones view and its expected little-endian contents, including untouched bytes."""
+    size = 8 * slots
+    return "hex:" + "ff" * size, packed_words(words).ljust(size, b"\xff")
+
+
+def scalar_copy(entry, args, result, source, after):
+    """Replay a byte-for-byte scalar copy without creating an owner."""
+    from core.tests.integration.reference_cases import Call
+
+    inputs = ("hex:" + source.hex(), "hex:" + "ff" * len(after), *args)
+    call = Call(entry, inputs, result, after=after, fuel=100_000, owners=0)
+    return (*args, result, *source, *after), call
+
+
+def check_word_images(issuer, source, entry, out, samples, *, fuel):
+    """Record the scalar arguments, result and complete byte image for each call."""
+    from core.tests.integration.reference_cases import Call
+
+    def records():
+        for args, result, words in samples:
+            dst, image = word_view(words, len(words))
+            yield (*args, result, *image), Call(entry, (dst, *args), result, after=image, fuel=fuel)
+    return check_history(issuer, source, out, records())

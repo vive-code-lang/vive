@@ -29,10 +29,10 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (x : Lookup v) (valid :
     ∃ fuel, Returns p pol fuel (Machine.frame q (GetPair.args v x.needle none)) m x.rank.isSome
       (GetPair.args v x.needle (value x)) m := by
   obtain ⟨_,ran⟩ := GetPair.worker (m:=m) (pol:=pol) g.read x valid
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=4) (s:=GetPair.slots x none Bank.empty) ?_ rfl
   refine At.call g.target_ (g.body.site 0) (·.set 3 (binding v.toStore x.rank)) ran rfl
-    (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    (restore_set rfl) ?_
   unfold value
   cases x.rank with
   | none => exact At.finish (g.body.site 4) (GetPair.args v x.needle none) rfl ⟨rfl,rfl,rfl⟩

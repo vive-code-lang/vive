@@ -1,10 +1,9 @@
-import iter_steps.vive
-import swap.vive
+imports iter_steps swap
 
 # Handles are one plus the element slot. Zero denotes either end. Each
 # allocated slot has two link words, previous then next. A vacant slot uses
 # its next word to chain the free list; live handles never leave the module.
-private record LinkedList<T> entries:slots<T> links:owner first:word last:word top:word free:word
+private record LinkedList<T> entries:slots<T> links:owner first last top free:word
 
 places: word
 
@@ -12,7 +11,7 @@ arithmetic wrapping
 
 fn list_init<T> ?list:LinkedList<T> capacity -> list
   let entries:slots<T>, links:owner
-  guard capacity <= 9223372036854775807
+  guard capacity <= i64.max
   words = capacity + capacity
   owner.new links words ?
   using on fail links
@@ -20,15 +19,9 @@ fn list_init<T> ?list:LinkedList<T> capacity -> list
   free = top = last = first = 0
   pack list ..
 
-places list:LinkedList<T>
-places cur:ListCursor<T>
-places scan:ListExtractIf<T>
-places iter:ListIterMut<T>
-places held:ListIterMutVisit<T>
-places visit:ListVisit<T>
-places item:T
-places links:owner
-places entries:slots<T>
+places list:LinkedList<T> cur:ListCursor<T> scan:ListExtractIf<T>
+places iter:ListIterMut<T> held:ListIterMutVisit<T> visit:ListVisit<T>
+places item:T links:owner entries:slots<T>
 
 fn list_len<T>(list:ref<LinkedList<T>>) -> count = list.entries.len
 
@@ -49,11 +42,11 @@ fn list_release_empty<T> take list ! list
 
 namespace list
 
-private fn storage<T> edit entries edit links, capacity
+private fn storage<T> edit entries links, capacity
   cap = entries.capacity
   guard capacity > cap else done
   grow:
-  guard capacity <= 9223372036854775807
+  guard capacity <= i64.max
   if cap <= 4611686018427387903
     next = max(cap + cap, 4, capacity)
     goto allocate
@@ -69,7 +62,7 @@ fn reserve<T>(edit list, capacity)
     storage .. ?
 
 # Join adjacent handles, updating the head or tail when a neighbor is absent.
-private fn connect edit links edit first last, left right
+private fn connect edit links first last, left right
   if left then links[(left - 1 << 1) + 1] = right
   else first = right
   if right then links[right - 1 << 1] = left
@@ -78,7 +71,7 @@ private fn connect edit links edit first last, left right
 private fn neighbor edit links, node direction edit other
   other = links[(node - 1 << 1) + direction]?
 
-private fn insert_between<T> edit entries edit links edit first last top free, left right take item ! item
+private fn insert_between<T> edit entries links first last top free, left right take item ! item
   next_free = 0
   if free == 0
     if top >= entries.capacity
@@ -109,13 +102,13 @@ arithmetic checked
 static for kind value _ in SequenceEnds
   fn list_push_{kind}<T> edit list take item ! item
     front = value
-    invoke list_push_end list item front ?
+    list_push_end .. ?
 
 # Unlink a live node and thread its handle into the free chain. The caller
 # transfers the element separately when it is still in the arena.
 namespace list
 
-private fn unlink edit links edit first last, free node edit right
+private fn unlink edit links first last, free node edit right
   guard node != 0
   at = (node -% 1) <<% 1
   left = links[at]?
@@ -124,7 +117,7 @@ private fn unlink edit links edit first last, free node edit right
   connect .. ?
   links[at] = free
 
-private fn extract<T> edit entries edit links edit first last free, node edit right -> item
+private fn extract<T> edit entries links first last free, node edit right -> item
   unlink .. ?
   index = node -% 1
   slots.take entries index item ?
@@ -226,7 +219,7 @@ fn cursor_open<T> take cur -> visit, item ! cur
     pack list ..
     fail
 
-fn visit_close<T> take visit take item -> cur ! visit item
+fn visit_close<T> take visit item -> cur ! visit item
   let entries, links, first last top free
   with move visit as ..
     unpack list ..
@@ -252,7 +245,7 @@ fn extract_next<T> take scan -> visit, item ! scan
   with move scan as cur
     cursor_open .. ?
 
-fn extract_keep<T> take visit take item -> scan ! visit item
+fn extract_keep<T> take visit item -> scan ! visit item
   let entries, links, first last top free, cur
   with move visit as ..
     unpack list ..
@@ -378,7 +371,7 @@ fn list_contains<K:key> edit list:LinkedList<K> edit query:K -> found
     fail
 
 fn list_len_ref<T>(list:ref<LinkedList<T>>) -> len
-  return list_len<T>(list)?
+  return list_len(list)?
 
 fn list_is_empty<T>(list:ref<LinkedList<T>>) -> empty
   list_len_ref list count?
@@ -410,7 +403,7 @@ fn cursor_current<T>(edit cur:ref<ListCursor<T>>) -> item:ref<T>
   fail
 
 # A shared walk follows list links even when freed arena slots have been reused.
-private record ListIter<T> anchored LinkedList<T> front:word back:word left:word
+private record ListIter<T> anchored LinkedList<T> front back left:word
 
 fn iter<T>(edit list:ref<LinkedList<T>>) -> iter:ListIter<T>@list
   let field:ref<word>, front back
@@ -438,7 +431,7 @@ private fn iter_step<T> edit list:ref<LinkedList<T>> edit iter:ListIter<T>@list 
     links = &list.links
     if try ref.load(neighbor, links, at)
       read_node .. else empty
-      left -= 1
+      left--
       select.nz front reverse front neighbor
       select.nz back reverse neighbor back
       return
@@ -453,8 +446,8 @@ static for step reverse in IterSteps
 
 # The two ends share a remaining count. Each visit holds the list until the
 # caller fills the vacated slot, so mixed ends cannot yield a value twice.
-resource ListIterMut<T> list:LinkedList<T> front:word back:word left:word
-resource ListIterMutVisit<T> visit:ListVisit<T> front:word back:word left:word
+resource ListIterMut<T> list:LinkedList<T> front back left:word
+resource ListIterMutVisit<T> visit:ListVisit<T> front back left:word
 
 fn list_iter_mut<T> take list -> iter ! list
   unpack list ..
@@ -481,7 +474,7 @@ private fn list_iter_mut_step<T> take iter, reverse -> held, item ! iter
       pack visit ..
       select.nz front reverse front neighbor
       select.nz back reverse neighbor back
-      left -= 1
+      left--
       pack held ..
       return
       missing:
@@ -494,7 +487,7 @@ static for step reverse in IterSteps
 
 namespace list_iter_mut
 
-fn put<T> take held take item -> iter ! held item
+fn put<T> take held item -> iter ! held item
   let cur list node
   with move held as ..
     list_visit_close .. ?

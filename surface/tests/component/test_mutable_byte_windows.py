@@ -12,7 +12,7 @@ from surface.tools.native_frontend import BINARY
 
 from surface.tests.native import Diagnostic, Provider, export, load
 from surface.tools import context
-from surface.tests.component.test_mutable_bytes import interface
+from surface.tests.fixtures.byte_views import mutable_interface as interface
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT / 'surface/tests/libraries/mutable-bytes/windows'

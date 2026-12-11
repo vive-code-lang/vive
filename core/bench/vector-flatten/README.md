@@ -22,5 +22,5 @@ Callgrind counted the conversion plus reading the flat length and capacity, with
 The observer records each live allocation before and after converting the rows to one vector. From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run the probe.
 
 ```sh
-lake env python3 bench/vector-flatten/check.py "$PWD" "$(mktemp -d)/vector-flatten"
+python3 bench/vector-flatten/check.py "$PWD" "$(mktemp -d)/vector-flatten"
 ```

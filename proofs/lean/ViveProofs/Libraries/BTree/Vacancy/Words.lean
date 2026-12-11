@@ -47,20 +47,20 @@ def args (cap initial : Nat) := #[reg cap,reg initial]
 
 theorem worker (body : Body q code 1) (width : cap < UInt64.size) (i : Nat) :
     ∃ cost, Returns p pol cost (Machine.frame q (args cap i)) m (decide (fits cap)) (args cap (value cap)) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start body (n:=3) (s:=(Bank.empty.set 0 (reg cap)).set 1 (reg i)) ?_ rfl
-  refine At.compute (body.site 0) 2 (show cap.toUInt64 >>> 2 = (cap/4).toUInt64 from shifted width 2 (by decide)) rfl ?_
-  refine At.compute (body.site 1) 1 (add (cap/4) 3) rfl ?_
+  refine At.bin (body.site 0) (show cap.toUInt64 >>> 2 = (cap/4).toUInt64 from shifted width 2 (by decide)) rfl ?_
+  refine At.bin (body.site 1) (add (cap/4) 3) rfl ?_
   refine Resident.testLE (body.site 2) (bound width) (show maximum < UInt64.size by decide) rfl rfl ?_ ?_
   · intro h
     have ok : fits cap := h
-    refine At.compute (body.site 3) 1 (show (regions cap).toUInt64 * 20 = (regions cap * 20).toUInt64 by simp) rfl ?_
+    refine At.bin (body.site 3) (show (regions cap).toUInt64 * 20 = (regions cap * 20).toUInt64 by simp) rfl ?_
     refine At.finish (body.site 4) (args cap (regions cap*20)) rfl ?_
-    simp [StructuralKeys.Owned.output,value,ok]
+    simp [Post.exact,value,ok]
   · intro h
     have no : ¬fits cap := Nat.not_le.mpr h
     refine At.finish (body.site 5) (args cap (regions cap)) rfl ?_
-    simp [StructuralKeys.Owned.output,value,no]
+    simp [Post.exact,value,no]
 
 end Words
 

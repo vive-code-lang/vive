@@ -2,19 +2,38 @@
 
 To stop at a `.vive` line, build from the original sources with debug information and open the resulting executable in LLDB or GDB. For a library, open the host that loads it and keep the matching library and symbols. The [imported-call example](#step-through-an-imported-call) shows the stack you should see across two modules.
 
-| Investigation | Package flag | What the build preserves |
+| Investigation | Build flag | What the build preserves |
 | --- | --- | --- |
-| Step through a procedure | `--debug` | Development profile, named workers and `-g -O0`. Vive skips optional passes and keeps workers out of line. |
+| Step through a procedure | `--debug` | Named workers and `-g -O0`. Vive skips optional passes and keeps workers out of line. |
 | Profile a release build | `--debug-info` | The selected optimization level, named workers and source locations. Clang can record inline calls in DWARF. |
 | Locate invalid memory access or undefined behavior | `--sanitize address,undefined` | Debug information and instrumentation in compiled units. Clang needs the sanitizer runtimes for the target. |
 
-Add the flag to `./vive build DIR` or `./vive test DIR` from the repository root. Each option keeps frame pointers and disables optional sibling calls. On macOS keep the matching `.dSYM` alongside the binary. On Linux retain the unstripped image or its separate debug file. For a static archive preserve debug information at the final link. See [package targets](packages.md#build-and-run-an-application) for selecting a specific program or test.
+Use `--debug` or `--debug-info` with `./vive build FILE`, `./vive build DIR` or `./vive test DIR`. Packages also support `--sanitize`. In an installed wheel, use `vive` in place of `./vive`. Each option keeps frame pointers and disables optional sibling calls. On macOS keep the matching `.dSYM` alongside the binary. On Linux retain the unstripped image or its separate debug file. For a static archive preserve debug information at the final link. See [package targets](packages.md#build-and-run-an-application) for selecting a specific program or test.
 
 ## Step through an imported call
 
 The [Core entry](../tests/integration/tooling/entry.vive) calls the [Surface calculation](../tests/integration/tooling/middle.vive), which calls [`increment`](../tests/integration/tooling/arithmetic.vive). At line 4 of `arithmetic.vive`, the test input is the largest unsigned 64-bit word. Adding 7 with `+%` wraps to 6.
 
-From the repository root, build `nativeC` with `./dev build nativeC` and run the fixture. It uses Clang with its UBSan runtime and LLDB or GDB. The GDB path uses GNU `addr2line` to resolve inline frames. If the linker reports a missing `libclang_rt.ubsan_standalone` archive, install the runtime matching your Clang version. On Ubuntu 24.04 with Clang 18, the package is `libclang-rt-18-dev`.
+Build the fixed-input program directly from the checkout root.
+
+<!-- vive:run -->
+```sh
+work=$(mktemp -d)
+CC=clang ./vive build core/tests/integration/tooling/entry.vive --entry compute \
+  --inputs 18446744073709551615 --debug -o "$work/calc" >/dev/null
+"$work/calc"
+```
+
+```json
+{"status":"ok","rows":[{"bank":0,"next":0,"word":6,"receipts":[],"saved":[]}]}
+```
+
+Open `"$work/calc"` using the [debugger commands below](#compile-generated-c-directly).
+With `--debug-info` the optimizer can replace this fixed calculation with
+the constant 6. Use a caller with runtime inputs to profile the addition.
+
+To run the debugger fixture, build `nativeC` and `surfaceCompiler` with
+`./dev build nativeC surfaceCompiler`. It uses Clang with its UBSan runtime and LLDB or GDB. The GDB path uses GNU `addr2line` to resolve inline frames. If the linker reports a missing `libclang_rt.ubsan_standalone` archive, install the runtime matching your Clang version. On Ubuntu 24.04 with Clang 18, the package is `libclang-rt-18-dev`.
 
 ```sh
 python3 core/tests/integration/tooling/debug.py --run
@@ -28,7 +47,7 @@ For an interactive session, build the same entry and a small host from the repos
 
 ```sh
 work=$(mktemp -d)
-core/.lake/build/bin/nativeC export core/tests/integration/tooling/entry.vive compute vive_calc --debug > "$work/calc.c"
+./vive export core/tests/integration/tooling/entry.vive compute vive_calc --debug > "$work/calc.c"
 cat > "$work/host.c" <<'C'
 #include <stdbool.h>
 #include <stdint.h>

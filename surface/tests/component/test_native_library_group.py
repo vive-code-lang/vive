@@ -8,7 +8,9 @@ from unittest.mock import patch
 
 from surface.tests.native import Diagnostic
 from surface.tools import cli
-from surface.tools import export_groups, native_library, native_library_group
+from surface.tools import export_groups, native_library
+from surface.tools.native_library_group import Selection
+from surface.tools.native_frontend import request
 
 HERE = Path(__file__).resolve().parents[1] / 'build/library-group'
 
@@ -20,10 +22,15 @@ def args(**changes):
     return SimpleNamespace(**values)
 
 
+def prepare(options):
+    selection = Selection.from_args(options)
+    return selection.prepare(options.source, options.calls), selection.symbols
+
+
 class NativeLibraryGroup(unittest.TestCase):
     def test_mixed_entries_keep_each_public_contract_and_selection_order(self):
         for calls in ('inline', 'shared'):
-            plan, symbols = native_library_group.prepare(args(calls=calls))
+            plan, symbols = prepare(args(calls=calls))
             self.assertEqual(symbols, ['vive_increase', 'vive_flip', 'vive_choose', 'vive_at'])
             entries = plan['manifest']['entries']
             self.assertEqual([entry['core_entry'] for entry in entries],
@@ -33,13 +40,27 @@ class NativeLibraryGroup(unittest.TestCase):
             self.assertEqual(len(plan['files']['exports.vive'].splitlines()), 4)
             export_groups.fresh(plan)
 
+    def test_single_frame_imports_resolve_from_the_build_directory(self):
+        path = HERE.parents[3] / 'core/tests/integration/tooling/entry.vive'
+        options = args(source=path, entries=None, entry='compute')
+        with tempfile.TemporaryDirectory() as directory:
+            stage = Path(directory)
+            _, plan, _, _ = native_library.prepare(options, stage, Selection.from_args(options))
+            entry, = plan['manifest']['entries']
+            run = request('run', path=stage / entry['core'], source=plan['files'][entry['core']],
+                          entry=entry['core_entry'], inputs=[5])
+            self.assertEqual(run['observation']['result'], 12)
+
     def test_invalid_unknown_private_and_excess_selections_never_reach_tools(self):
         for selection in ([], ['increase'] * 2, ['increase', '../at'],
                           ['increase', 'missing'], ['increase', 'hidden'],
                           [f'name{i}' for i in range(9)]):
-            with self.subTest(selection=selection), patch.object(native_library_group, 'command') as command:
+            with self.subTest(selection=selection), tempfile.TemporaryDirectory() as directory, \
+                    patch.object(native_library.sys, 'platform', 'linux'), \
+                    patch.object(native_library, 'command') as command:
                 with self.assertRaises((export_groups.ExportGroupError, Diagnostic)):
-                    native_library_group.prepare(args(entries=selection))
+                    native_library.build(args(entries=selection, inputs='[]', source_map=None,
+                                              output=Path(directory) / 'bundle'))
                 command.assert_not_called()
 
     def test_case_colliding_headers_are_refused(self):
@@ -48,7 +69,7 @@ class NativeLibraryGroup(unittest.TestCase):
             source.write_text('module case; domain N=0..1; '
                               'pub read(n:N)->N{return n;} pub Read(n:N)->N{return n;}')
             with self.assertRaisesRegex(export_groups.ExportGroupError, 'ignoring case'):
-                native_library_group.prepare(args(source=source, entries=['read', 'Read']))
+                prepare(args(source=source, entries=['read', 'Read']))
 
     def test_group_selection_does_not_expose_dependency_private_helper(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -58,13 +79,12 @@ class NativeLibraryGroup(unittest.TestCase):
             source.write_text((HERE / 'modules/entry.vive').read_text()
                               + 'pub leak(n:v.N)->v.R{return v.helper(n);}')
             with self.assertRaises(Diagnostic):
-                native_library_group.prepare(args(source=source, entries=['square', 'advance']))
+                prepare(args(source=source, entries=['square', 'advance']))
 
-    def test_group_flag_conflicts_and_provider_fence(self):
-        for change in (dict(entry='increase'), dict(export_name='vive_custom'),
-                       dict(core_library=Path('provider.vive'))):
+    def test_group_flag_conflicts(self):
+        for change in (dict(entry='increase'), dict(export_name='vive_custom')):
             with self.subTest(change=change), self.assertRaises(ValueError):
-                native_library_group.prepare(args(**change))
+                prepare(args(**change))
 
     def test_group_flag_rejected_on_other_commands(self):
         for name in ('check', 'api', 'core-api', 'run', 'emit-core-export'):

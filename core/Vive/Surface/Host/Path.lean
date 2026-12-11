@@ -1,17 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Syntax
-import Vive.Surface.Types.Basic
+import Vive.Surface.Syntax.Tree
+import Vive.Surface.Host.Fields
 
 namespace Vive.Surface.Host
-
-def storage : Ty → Option String
-  | .host n => some n
-  | .hostSlice (.host n) => some ("slice." ++ n)
-  | .hostSlice .text => some "slice.str"
-  | .text => some "str"
-  | .rawWord => some "word"
-  | .named "Bool" => some "bool"
-  | _ => none
 
 inductive Step where
   | field (site : Site) (record member : String) (ty : Ty)
@@ -29,7 +20,7 @@ structure Path where
 def resolveWith (lookupField : String → String → Except String Ty) (locals : String → Option Ty) (expr : Expr) : Except String (Option Path) := do
   let rec walk : Expr → Except String (Option Path)
     | .name t => do
-      let some ty := locals t.text | return none
+      let some ty := if t.isColumn then none else locals t.text | return none
       match ty with
       | .host _ | .hostSlice _ => return some ⟨t,ty,#[],ty⟩
       | _ => return none
@@ -49,5 +40,8 @@ def resolveWith (lookupField : String → String → Except String Ty) (locals :
       return some {p with type := elem, steps := p.steps.push (.index site i elem)}
     | _ => return none
   walk expr
+
+def resolve (env : FieldIndex) (locals : String → Option Ty) (expr : Expr) : Except String (Option Path) :=
+  resolveWith env.member locals expr
 
 end Vive.Surface.Host

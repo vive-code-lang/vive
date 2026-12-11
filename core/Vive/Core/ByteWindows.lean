@@ -1,5 +1,5 @@
 import Vive.Core.ByteCalls
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.Operands
 import Vive.Core.Span
 
 namespace Vive.Core.ByteRanges.Window
@@ -131,7 +131,7 @@ theorem empty_whole {w : CallWindow} {slots : Slots} {n off : UInt64} (parent wh
     reborrow one parent. The descriptor bounds are the emitter's existing
     preflight conditions, checked before either callee can access the bytes. -/
 theorem checked_siblings {d : Proc} {args : List WindowActual} {a b : WindowActual}
-    (ok : checkWindowArgs d args = .ok ()) (pair : List.Sublist [a,b] args) (same : a.slot = b.slot)
+    (ok : checkWindowArgs (.ofProc d) args = .ok ()) (pair : List.Sublist [a,b] args) (same : a.slot = b.slot)
     (atA : a.window = some wa) (atB : b.window = some wb)
     (ra : readArg slots wa.start = .ok ai) (rn : readArg slots wa.count = .ok an)
     (rb : readArg slots wb.start = .ok bi) (rm : readArg slots wb.count = .ok bn)

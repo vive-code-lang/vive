@@ -17,13 +17,6 @@ def Exact (p : Checked) (q : CheckedProc) (w : Window) (fallible : Bool) :=
     Returns p pol fuel (Machine.frame q (callback w.policy x y none)) m r.isSome (callback w.policy x y r) m ∧
       Reply w x y r ∧ (r = none → fallible = true)
 
-theorem natural (a : Natural.CheckedOrder p q projection)
-    (allowed : w.allowed = projection.Ready) (ordered : w.order = projection.order) : Exact p q w fallible := by
-  intro pol m x y hx hy
-  rw [allowed] at hx hy
-  obtain ⟨n,r,done,answer⟩ := a.exact (policy := w.policy) (pol := pol) (m := m) hx hy
-  exact ⟨n,some r,done,by unfold Reply; rw [ordered]; exact answer,by simp⟩
-
 abbrev Arguments := Window → Storage → Nat → Nat → Option UInt64 → Slots
 
 def Compares (args : Arguments) (p : Checked) (q : CheckedProc) (w : Window) :=

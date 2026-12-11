@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-method EmptyValue<T> in value?:T ok value err -
+method EmptyValue<T>(value?:T) ok value err -
 
 # Grant generic callers the type's checked empty constructor.
 family EmptyValue Item
@@ -8,4 +8,4 @@ family EmptyValue Item
 
 # Declare a fresh local with the type’s checked zero initializer.
 fragment Zero value Type
-  let value:Type = ..0
+  value:Type := ..0

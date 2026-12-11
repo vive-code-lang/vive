@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Tables
 import Vive.Core.Typing.Nominals
-import Vive.Core.CallEffects
+import Vive.Core.Dependents.Closure
 
 /-! A growing parameter edge is legal only when its target cannot reach
     its source. Components containing only bare forwarding are legal. -/
@@ -32,12 +33,9 @@ theorem reaches (es : List Edge) (target : Vertex) :
   refine ⟨xs,done,fun v => ⟨fun mem => of_decide_eq_true (List.mem_filter.mp (sub mem)).2,?_⟩⟩
   intro h
   induction h with
-  | refl =>
-    apply Decidable.byContradiction; intro miss
-    exact (unaffected_calls done miss).1 List.mem_cons_self
+  | refl => exact (dependents_closed done).1 List.mem_cons_self
   | link he _ ih =>
-    apply Decidable.byContradiction; intro miss
-    exact (unaffected_calls done miss).2 _ (List.mem_map_of_mem he) (ih seeds edges done sub)
+    exact (dependents_closed done).2 _ _ (List.mem_map_of_mem he) (ih seeds edges done sub)
 
 private theorem path_rank (ok : Ranked rs rank) (path : Path (dependencies rs) u v) : rank u ≤ rank v := by
   induction path with
@@ -52,7 +50,7 @@ theorem Ranked.admitted (ok : Ranked rs rank) : Admitted rs := by
   omega
 
 private def order (rs : List Record) : Vertex → Nat :=
-  let indices := Std.HashMap.ofList ((rs.reverse.zipIdx).map fun (r,i) => (r.name,i))
+  let indices := Analysis.Indexed.positions rs.reverse Record.name
   fun v => indices.getD v.1 0
 
 /-- Acyclic declarations usually arrive in dependency order. Check that

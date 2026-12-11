@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Signature
+import Vive.Source.Signature.Render
 import Vive.Surface.Frame.Logical.Schema
-import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.Codes.Data
 
 /-! Assemble a logical procedure from its declared frame states or
     individually typed places. -/
@@ -43,25 +45,24 @@ def stateHeader (file : Option String) (site : Token) (vis : List String) (n : S
           inputs := [], outputs := [], failure := [], expression := #[]}
 
 def expressionTail : Parse (Array Token) := do
-  if ["=", "=>"].contains (← Surface.peek).text then
+  if bodyMarkers.contains (← Surface.peek).text then
     discard Surface.take
     let c ← get
     return c.tokens.extract c.pos (c.tokens.size-1)
   Surface.expect "<eof>"
   return #[]
 
-@[inline] def Schema.header (schema : Schema) (file : Option String) (site : Token) (vis : List String) (n : String)
-    (cold : Bool) (build : List String → Except String Source.Signature) : Parse Header := do
+def Schema.header (schema : Schema) (file : Option String) (site : Token) (vis : List String) (n : String)
+    (cold : Bool) : Parse Header := do
   schema.validate site
-  let words := schema.words
-  let frame := schema.enrich (← liftM <| build words)
-  return {declaration := sourceDeclaration file site vis n cold words frame,
+  let frame := schema.enrich schema.frame
+  return {declaration := sourceDeclaration file site vis n cold frame.render frame,
           inputs := schema.inputs, outputs := schema.outputs, failure := schema.failure, expression := ← expressionTail}
 
 def portHeader (file : Option String) (site : Token) (vis : List String) (n : String)
     (cold : Bool) (defaults : PlaceTypes) : Parse Header := do
   let schema := (← readPorts defaults).schema defaults
-  schema.header file site vis n cold schema.frame
+  schema.header file site vis n cold
 
 def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse Header := do
   let site ← Surface.peek

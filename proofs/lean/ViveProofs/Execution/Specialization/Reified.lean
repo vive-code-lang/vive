@@ -10,14 +10,6 @@ open Diagnostics.Specialization (raw ResultRows)
 open Vive.Source (Instruction)
 variable {w : String → Prop}
 
-theorem Ground.suffix (h : Ground w ws) (tail : rest.headD "" ∉ heads) : Ground w (ws ++ rest) := by
-  cases ws
-  · exact Ground.plain tail
-  intro known
-  obtain ⟨dst,a,b,xs,eq,part⟩ := h known
-  rw [eq]
-  exact ⟨_,_,_,_,rfl,part⟩
-
 def Ordered (w : String → Prop) (d : Proc) (bs : List (String × Ty)) (ins : Instr) :=
   ∀ {i left right y n}, ins = .step (.compareKeys i left right) y n → (slotAt d left).ty.subst bs = .word → w (slotAt d left).name
 
@@ -41,8 +33,8 @@ private theorem order (h : w left) : Commands w ([.text ["value.cmp",dst,left,ri
   exact ⟨Ground.order h,Ground.plain (by simp [heads]),fun _ h => h.elim⟩
 
 private theorem command (ok : RetainsText ins → Ground w (raw line)) (cmp : Ordered w d bindings_ ins) :
-    Ensures (Commands w) (reifyInstruction p called label d bindings_ locals line ins rest) := by
-  unfold reifyInstruction
+    Ensures (Commands w) (reifyInstruction plan d bindings_ locals line ins rest) := by
+  unfold reifyInstruction primitiveWords
   dsimp only []
   split
   all_goals try solve | apply (ensures_pure _).mpr; exact fixed rfl
@@ -70,14 +62,14 @@ private theorem command (ok : RetainsText ins → Ground w (raw line)) (cmp : Or
     | intro _
 
 theorem reified (ok : RetainsText ins → Ground w (raw line)) (cmp : Ordered w d bindings_ ins)
-    (run : reifyInstruction p called label d bindings_ locals line ins rest = .ok (commands,extra))
+    (run : reifyInstruction plan d bindings_ locals line ins rest = .ok (commands,extra))
     (mem : item ∈ Diagnostics.Clone.segment bindings_ line commands extra) : Ground w item.words := by
   obtain left|right := List.mem_append.mp mem
   · obtain ⟨_,_,rfl⟩ := List.mem_map.mp left
     apply Ground.plain
     simp [Diagnostics.Clone.snapshot,Line.words,Instruction.words,heads]
   obtain ⟨i,hi,rfl⟩ := List.mem_map.mp right
-  have issued := command (locals:=locals) (rest:=rest) (p:=p) (called:=called) (label:=label) ok cmp
+  have issued := command (locals:=locals) (rest:=rest) (plan:=plan) ok cmp
   unfold Ensures at issued
   exact issued _ run _ hi
 

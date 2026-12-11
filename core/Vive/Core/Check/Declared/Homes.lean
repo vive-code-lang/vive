@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Elaboration.Place
-import Vive.Core.Check.Declared.Representation
+import Vive.Core.Check.Elaboration.Builder
 import Vive.Core.Check.Declared.HomeProducts
 
 /-! An opened product supplies a type and physical home for each
@@ -17,31 +17,6 @@ def read (rs : List Record) (origin : LayoutSite) (slots : Frame) (parent : Nat 
 def Valid (rs : List Record) (origin : LayoutSite) (slots : Frame) :=
   ∀ (i : Nat) c, slots[i]? = some c → ∀ parent, c.2 = some parent →
     parent.1 < i ∧ read rs origin slots parent = some c.1
-
-private theorem step (g : Env) (i j : Nat) :
-    read g.records g.caller.layoutSite (frame g.slots) (i,j) = g.project i ⟨false,[j]⟩ := by
-  simp only [read,frame,List.getElem?_map,Array.getElem?_toList,Env.project]
-  cases g.slots[i]? with
-  | none => rfl
-  | some s =>
-    change g.projectField s.ty j = _
-    simp [bind,Option.bind]
-    cases g.projectField s.ty j <;> rfl
-
-theorem valid_iff (g : Env) : Valid g.records g.caller.layoutSite (frame g.slots) ↔ Signature.Homes g := by
-  constructor
-  · rintro valid ⟨s,i⟩ mem ⟨p,j⟩ loan
-    have got := List.mem_zipIdx_iff_getElem?.mp mem
-    have pos := valid i (cell s) (by simp [frame,got]) (p,j) (by simpa using loan)
-    rw [step] at pos
-    exact ⟨pos.1,beq_iff_eq.mpr pos.2⟩
-  intro homes i c got parent h
-  simp only [frame,List.getElem?_map] at got
-  obtain ⟨s,mem,rfl⟩ := Option.map_eq_some.mp got
-  obtain ⟨p,j⟩ := parent
-  have pos := homes (s,i) (List.mem_zipIdx_iff_getElem?.mpr mem) (p,j) (by simpa using h)
-  rw [step]
-  exact ⟨pos.1,eq_of_beq pos.2⟩
 
 theorem valid_plain {xs : Frame} (all : ∀ c ∈ xs, c.2 = none) : Valid rs origin xs := by
   intro i c mem _ some_
@@ -107,9 +82,9 @@ private theorem Appends.opened {children : List Slot} {n : String} {args : List 
     Appends records origin (frame slots) (frame (slots ++ children.toArray)) plan
       (plan.append ⟨root,List.range' slots.size (r.fieldsAt args).length⟩ fresh) := by
   refine ⟨base.pref,base.keeps,fun compatible valid p mem => ?_⟩
-  obtain prior | now := List.mem_append.mp mem
+  obtain prior | now := Array.mem_push.mp mem
   · exact valid _ prior
-  cases List.mem_singleton.mp now
+  cases now
   simp only [frame,Array.toList_append,List.map_append,List.toList_toArray] at compatible
   have item : (frame slots)[root]?.map Cell.ty = some (.named n args) := by
     simpa [frame,List.getElem?_map,Function.comp_def] using parent
@@ -151,96 +126,43 @@ theorem expose {b out : PlaceOperands.Builder} (ok : b.expose rs d root = .ok (o
   exact ⟨by simpa using bound,project parent found opened (List.mem_zipIdx_iff_getElem?.mp field_)⟩
 
 theorem place {b out : PlaceOperands.Builder} (ok : b.place rs d root fields = .ok (out,i)) :
-    Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
-  induction fields generalizing b root with
-  | nil => cases Except.ok.inj ok; exact .refl _
-  | cons n fs ih =>
-    rw [PlaceOperands.Builder.place,List.foldlM_cons] at ok
-    obtain ⟨⟨next,k⟩,done,rest⟩ := bind_ok ok
-    obtain ⟨⟨_,_⟩,_,done⟩ := bind_ok done
-    obtain ⟨⟨worker,idx⟩,added,done⟩ := bind_ok done
-    cases Except.ok.inj done
-    exact (expose added).trans (ih rest)
-
-private theorem fieldActual (ok : PlaceOperands.fieldActual rs d line b n formal byValue = .ok (out,k)) :
-    Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
-  simp only [PlaceOperands.fieldActual,pure_bind] at ok
-  repeat' first
-    | cases Except.ok.inj ok; exact .refl _
-    | cases Except.ok.inj ok; exact Appends.push _ _ rfl
-    | obtain ⟨⟨_,_⟩,added,done⟩ := bind_ok ok; cases Except.ok.inj done; exact place added
-    | split at ok
-    | obtain ⟨_,_,ok⟩ := bind_ok ok
-    | contradiction
+    Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan :=
+  PlaceOperands.Builder.place_preserves ok
+    (fun next => Appends rs d.layoutSite (frame b.slots) (frame next.slots) b.plan next.plan)
+    (.refl _) (fun prior hit => prior.trans (expose hit))
 
 theorem actual (ok : PlaceOperands.actual rs d line b n formal byValue = .ok (out,k)) :
     Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
-  simp only [PlaceOperands.actual,pure_bind] at ok
-  repeat' first
-    | exact fieldActual ok
-    | cases Except.ok.inj ok; exact Appends.push _ _ rfl
-    | split at ok
-
-private theorem bindNames {cmd : String} {args : List (String × Nat)} {state : PlaceOperands.Builder × List String}
-    (ok : args.foldlM (init := state) (fun (b,ns) (n,i) => do
-      let (next,name) ← PlaceOperands.actual rs d line b n none ((cmd == "set" || cmd == "dup") && i == 1)
-      return (next,name :: ns)) = .ok out) :
-    Appends rs d.layoutSite (frame state.1.slots) (frame out.1.slots) state.1.plan out.1.plan := by
-  induction args generalizing state with
-  | nil => cases Except.ok.inj ok; exact .refl _
-  | cons n fs ih =>
-    rw [List.foldlM_cons] at ok
-    obtain ⟨⟨next,_⟩,done,rest⟩ := bind_ok ok
-    obtain ⟨⟨worker,idx⟩,added,done⟩ := bind_ok done
-    cases Except.ok.inj done
-    exact (actual added).trans (ih rest)
-
-set_option maxHeartbeats 800000 in
-private theorem resolvePlaces (ok : PlaceOperands.resolvePlaces rs d line b = .ok (out,k)) :
-    Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
-  unfold PlaceOperands.resolvePlaces at ok
-  repeat' first
-    | (cases Except.ok.inj ok
-       first
-       | exact .refl _
-       | exact place work
-       | exact bindNames work)
-    | obtain ⟨_,work,ok⟩ := Result.bind_ok ok
-    | simp only [pure_bind] at ok
-    | split at ok
-    | contradiction
+  cases PlaceOperands.actual_cases ok with
+  | same => exact .refl _
+  | place hit => exact place hit
+  | project | borrow => exact Appends.push _ _ rfl
 
 theorem operation (ok : PlaceOperands.operation rs d line b = .ok (out,k)) :
     Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
   obtain ⟨_,_,placed,opened⟩ := PlaceOperands.operation_cases ok
-  have prior := resolvePlaces placed
+  have prior := (PlaceOperands.resolvePlaces_cases placed).preserves
+    (fun next => Appends rs d.layoutSite (frame b.slots) (frame next.slots) b.plan next.plan)
+    (.refl _) (fun h => place h) (fun prev h => prev.trans (actual h))
   cases opened
   · exact prior
   · exact prior.trans (.push _ _ rfl)
 
 open Elaboration
 
-private theorem fresh_literal (sz : (ByteLiterals.bind pool data loc).2.size ≠ pool.size) :
-    (ByteLiterals.bind pool data loc).2.back!.placeHome = none := by
-  unfold ByteLiterals.bind at *
-  split <;> rename_i h
-  · rw [h] at sz; contradiction
-  · simp only [Array.back!_push]
-
 theorem literal {b out : Builder} (ok : b.literal d line token = .ok (out,name)) :
     Appends rs d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
   simp only [Builder.literal,pure_bind] at ok
   split at ok
   · obtain ⟨v,_,ok⟩ := bind_ok ok
-    generalize eq : ByteLiterals.bind b.byteLiterals v line.location = pair at ok
+    generalize eq : b.byteLiterals.bind v line.location = pair at ok
     obtain ⟨k,pool⟩ := pair
     split at ok
     · cases Except.ok.inj ok; exact .refl _
     rename_i added
-    have here := fresh_literal (pool := b.byteLiterals) (data := v) (loc := line.location) (by simpa [eq] using added)
-    rw [eq] at here
+    have desc := ByteLiterals.Locals.fresh eq (by simpa using added)
     cases Except.ok.inj ok
-    exact .push _ _ here
+    exact .push _ _ (by rw [desc]; rfl)
   obtain ⟨v,_,ok⟩ := bind_ok ok
   cases v with
   | none => cases ok; exact .refl _

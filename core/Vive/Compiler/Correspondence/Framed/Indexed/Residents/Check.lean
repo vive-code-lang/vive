@@ -23,17 +23,17 @@ structure Located (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (r : R
 def Query.Valid (x : Query) (p : Frame.Order.Program) (q : CheckedProc) := ∃ r, Located x p q r
 
 def locatePath (x : Query) (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) : Result {r // Located x p q r} := do
-  let ⟨args,labels⟩ ← x.positions p q
+  let ⟨args,labels⟩ ← x.positions table.checks
   let start ← origin x p q table args.first.value.ready
   let ty := (FieldLoan.owner (Views.kind q start.val)).2
   let copy ← traverse p q table args.stop args.leaf ty start.val args.first args.rest
   let hit ← Operations.check p q table args.stop (copy.val.op args.dst)
   return ⟨⟨args,start.val,ty,copy.val⟩,labels,start.property,rfl,copy.property,hit.down⟩
 
-def all (p : Frame.Order.Program) (q : CheckedProc) (table : Thunk (Result (Sites p q))) :
+def all (table : Sites p q) :
     (xs : List Query) → Result (PLift (∀ x ∈ xs, x.Valid p q)) :=
   verifyPaths (Query.Valid · p q) fun x => do
-    let r ← locatePath x p q (← table.get)
+    let r ← locatePath x p q table
     return ⟨r.val,r.property⟩
 
 end Vive.Compiler.Correspondence.Framed.Indexed.Residents

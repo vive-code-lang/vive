@@ -4,6 +4,15 @@ import Vive.Core.IR.ControlFlow
 
 namespace Vive.Core.SlotUse
 
+/-- Visit every explicit slot in operand order, including registers read
+    as words. Scheduler and bank effects may reach other slots. -/
+@[inline] def fold (op : Op) (init : α) (slot : α → IR.Role → Nat → α) : α :=
+  op.foldOperands init slot fun xs a =>
+    match a with | .reg i => slot xs .read i | .lit _ => xs
+
+def count (op : Op) (counts : Array Nat) :=
+  fold op counts fun ns _ i => ns.modify i (· + 1)
+
 def argUses (i : Nat) : Arg → Bool
   | .reg j => i == j
   | .lit _ => false
@@ -18,12 +27,12 @@ def disjoint (slot : Nat) : Op → Bool
   | op => !op.implicitFrame && op.foldOperands true (fun apart _ i => apart && i != slot)
       (fun apart a => apart && !argUses slot a)
 
-private def bit (i : Nat) : Nat := 1 <<< i
+open BitMask (bit)
 
 /-- Scalar values observed before replacement, including on refused calls.
     Loans and non-word lifetimes are never summarized as redundant scratch. -/
 def liveBefore (p : CheckedProc) (readFits : Nat → Bool) : Array Nat := Id.run do
-  let allSlots := (1 <<< p.decl.slots.length) - 1
+  let allSlots := BitMask.full p.decl.slotCount
   let reads := p.code.map fun ins => match ins with
     | .ret ok => p.decl.args.zipIdx.foldl (fun mask (s,i) =>
         if p.decl.liveOnExit ok s then mask ||| bit i else mask) 0
@@ -40,7 +49,7 @@ def liveBefore (p : CheckedProc) (readFits : Nat → Bool) : Array Nat := Id.run
     let after := (SSA.successors p.code[pc]!).foldl (fun m (dst,edge) =>
       let xs := live[dst]!
       if edge == .refusal && readFits pc && (p.code[pc]! matches .step (.byteLoad ..) ..) then m
-      else m ||| (if edge == .success then xs ^^^ (xs &&& mustWrite[pc]!) else xs)) 0
+      else m ||| (if edge == .success then BitMask.without xs mustWrite[pc]! else xs)) 0
     return reads[pc]! ||| after
 
 end Vive.Core.SlotUse

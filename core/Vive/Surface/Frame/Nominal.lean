@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Projection
+import Vive.Surface.Frame.Scalar
 import Vive.Surface.Frame.Data
+import Vive.Surface.Frame.Dimensions
 import Vive.Surface.Frame.Logical.Parameters
+import Vive.Source.TypeGroups
 
 /-! Braced nominal declarations enter the Core nominal table with
     their representation, storage, disposal and mobility annotations. -/
@@ -58,8 +60,19 @@ def derives : Parse (List String) := do
   if ← Surface.accept "derive" then return "derive" :: (← manyWhile (·.text != "{") deriveName).toList
   return []
 
+def adjacentNames (t next : Token) : Bool :=
+  Identifier.valid t.text true && Identifier.valid next.text true
+
+/-- A comma ends a field group. A type on its own denotes an anonymous field. -/
+def payloadGroup : Parse (List String) := do
+  let names ← Parser.takePrefix adjacentNames
+  let field ← typeOperand (parseWord [",",")"])
+  unless names.isEmpty || field.contains ':' do
+    syntaxError (← Surface.peek) "expected a shared payload type after ':' or a comma between types"
+  return Source.sharedTypes (names.toList.map (·.text) ++ [field])
+
 def payloads : Parse (List String) := do
-  if (← Surface.peek).text == "(" then return ← parseArguments
+  if (← Surface.peek).text == "(" then return (← Parser.parens payloadGroup).toList.flatten
   return []
 
 def fields (xs : List String) : List String :=
@@ -81,9 +94,9 @@ def selectedPrefix : Parse (List String) := do
 def member : Parse (List String) := do
   let leading ← Parser.takePrefix fun t next =>
     (Source.RecordMembers.isMarker t.text && next.text != ":" && next.text != "(") ||
-    (Identifier.valid t.text true && Identifier.valid next.text true)
+    adjacentNames t next
   let selectors ← selectedPrefix
-  let field ← parseWord [";","}"]
+  let field ← typeOperand (parseWord [";","}"])
   unless field.contains ':' do syntaxError (← Surface.peek) "expected a type before the field terminator"
   let words := leading.toList.map (·.text) ++ selectors ++ [field]
   unless (Source.RecordMembers.expand [] [] (Source.RecordMembers.selections words).1).isSome do
@@ -108,7 +121,7 @@ def members (kind : String) : Parse (List String) := do
 
 def alias (name : String) : Parse (List String) := do
   Surface.expect "="
-  let target ← parseWord [";"]
+  let target ← typeOperand (parseWord [";"])
   Surface.expect ";"
   return ["type",name,"=",target]
 
@@ -141,23 +154,20 @@ private def integerLiteral? (val : String) : Option Int := do
   let n ← number.value? (if neg then val.drop 1 else val)
   return if neg then -(n : Int) else n
 
+private def fieldDefault? (val : String) : Option Int :=
+  integerLiteral? val <|> integerMember? val
+
 private def initializer (header : Source.Line) (field : String) : Except String (Option (String × Int)) := do
   if !field.contains '=' then return none
   let [member,value] := field.splitOn "=" | header.problem "invalid integer field default"
   unless member.contains ':' do header.problem "a field default needs a type"
-  let some n := integerLiteral? value | header.problem "invalid integer field default"
+  let some n := fieldDefault? value | header.problem "invalid integer field default"
   return some (member.takeWhile (· != ':'),n)
 
 def emptyMarker (s : String) := s == "zero" || s.startsWith "zero("
 
-private def emptyLiteral? (val : String) : Option Int := do
-  if let [ty,key] := val.splitOn "." then
-    let .integer n ← scalarMember? Core.TypeExpr.builtinAtom ty.trim (← NumericMember.named? key.trim) | none
-    return n
-  integerLiteral? val
-
-/-- Preserve the ordinary constructor's field defaults. Named literals here
-    belong only to the empty value issued by the private type. -/
+/-- Named initializers here belong only to the private empty value.
+    Ordinary constructors retain their declared field defaults. -/
 private def readEmpty (header : Source.Line) (derives : List String) :
     Except String (Option (List (String × Int)) × List String) := do
   let (before, rest) := derives.span (!emptyMarker ·)
@@ -175,7 +185,7 @@ private def readEmpty (header : Source.Line) (derives : List String) :
     let [k,v] := t.splitOn ":" | header.problem "expected name: literal in derive zero"
     let k := k.trim
     unless Identifier.valid k true do header.problem "expected a field name in derive zero"
-    let some n := emptyLiteral? v.trim | header.problem "expected an integer literal in derive zero"
+    let some n := fieldDefault? v.trim | header.problem "expected an integer literal in derive zero"
     return (k,n)
   return (some values, rest after)
 
@@ -203,9 +213,12 @@ def declaration (header : Source.Line) (words : List String) : Except String Sou
           emptyValue? := empty.map (raw, ·)}
 
 def parse (file : Option String) (modifier : List String) : Parse Source.Declaration := do
+  let start := (← get).pos
   let kind ← Surface.take
   let name ← parseWord nameStops
   let words ← definition kind.text name modifier
-  liftM (declaration (declarationLine file kind []) words)
+  let d ← liftM (declaration (declarationLine file kind []) words)
+  let end_ ← get
+  return (Dimension.constants (end_.tokens.extract start end_.pos)).declaration d
 
 end Vive.Surface.Frame.Nominal

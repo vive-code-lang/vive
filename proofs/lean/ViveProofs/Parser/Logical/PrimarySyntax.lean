@@ -34,6 +34,24 @@ private theorem boolean (forms : Supplies g shapes)
     Span s (advance s) ∧ Prefix g s (advance s) :=
   ⟨.advance,.atom forms ((lit kw text).grant include_)⟩
 
+private theorem bracket_items (read : Children g body child) (forms : Supplies g shapes)
+    (scope : Scope g body s) (h : Steps (BracketItem child) xs s ys t) :
+    Span s t ∧ ∃ u, AngleSyntax g (.many element) s u ∧ AngleSyntax g (.literal "]") u t := by
+  induction h with
+  | done step =>
+    cases step with
+    | close end_ => exact ⟨.advance,_,.none,.literal end_⟩
+  | more step tail ih =>
+    cases step with
+    | comma _ _ value comma =>
+      obtain ⟨a,item⟩ := read.full forms scope value
+      obtain ⟨b,_,items,close⟩ := ih (scope.next a).advance
+      exact ⟨(a.trans .advance).trans b,_,(item.seq (AngleSyntax.literal comma).present).more items,close⟩
+    | plain _ _ value _ =>
+      obtain ⟨a,item⟩ := read.full forms scope value
+      obtain ⟨b,_,items,close⟩ := ih (scope.next a)
+      exact ⟨a.trans b,_,(item.seq .absent).more items,close⟩
+
 theorem head_syntax (read : Children g body child) (forms : Supplies g shapes) (scope : Scope g body s)
     (h : Head child body (keyword s) s e t) : Span s t ∧ Prefix g s t := by
   unfold Head at h
@@ -51,6 +69,11 @@ theorem head_syntax (read : Children g body child) (forms : Supplies g shapes) (
   · rename_i kw
     exact choose_syntax read forms scope kw h
   · contradiction
+  · rename_i kw
+    obtain ⟨_,items,_⟩ := h
+    obtain ⟨span,_,values,close⟩ := bracket_items read forms scope.advance items
+    have form : AngleSyntax g bracket s t := (lit kw (by decide)).seq (values.seq close)
+    exact ⟨Span.advance.trans span,.start (form.grant (forms.get _ bracket (by simp [shapes])))⟩
   all_goals rename_i kw
   all_goals try simp only [kw,Initial] at h
   all_goals try solve

@@ -22,25 +22,137 @@ Read `profiles[].plan.offers` for the requested worker.
 | `laneOutput.offset`, `width` and `scale` | The first touched byte is 1 and the last is 5, so the writes span five bytes including the gap. Successive records start eight bytes apart. |
 | `guards` | The call needs all eight bytes of each window, including byte 7. The grouped path tests that the windows fit and that every lane can commit. If a test fails, scalar execution resumes at the original loop header for the uncommitted group. |
 
-Two [regression inputs](../tests/integration/typed_lanes/check.py) show why the write order and window size both matter. For source bytes `1..33` and `reject = 19`, records 1–18 complete. Record 19 contains `00 13` at offsets 4–5 and still has its original byte at offset 1. With a 167-byte destination and no matching marker, 20 records fit. The last seven bytes could hold both fields, but the call refuses before writing either field because the window is short.
+Two [regression inputs](../tests/integration/typed_lanes/map_windows.py) show why the write order and window size both matter. For source bytes `1..33` and `reject = 19`, records 1–18 complete. Record 19 contains `00 13` at offsets 4–5 and still has its original byte at offset 1. With a 167-byte destination and no matching marker, 20 records fit. The last seven bytes could hold both fields, but the call refuses before writing either field because the window is short.
 
 ## From a checked graph to a schedule
 
-If an expected schedule is missing, find the first stage that lacks the fact you need. Each worker's `plan.regions` describes the original loops. Its `plan.offers` describes proposed replacements. A selected offer can still take a scalar path on a particular input.
+If an expected schedule is missing, find the first stage that lacks the fact you need. Each [worker schedule](../Vive/Core/Optimize/Loops/Schedule.lean) retains the original loops in `plan.regions` and proposed replacements in `plan.offers`. A selected offer can still take a scalar path on a particular input.
 
 | Question | Where to look |
 | --- | --- |
 | Did Core recognize the loop? | [Discovery](../Vive/Core/Optimize/Loops/Info.lean) builds a forest using dominance and checked edges. Inspect the header, latches, children, entry and exit arguments, and `irreducible`. Refusal and call preflight can introduce additional exits. |
-| What can vary between iterations? | [Recurrences](../Vive/Core/Optimize/Loops/Facts.lean) identify the initial value, stride and trip test. [Entry spans](../Vive/Core/Optimize/Loops/EntrySpan.lean) combine guards on original paths with extent and difference facts. [Call summaries](../Vive/Core/Optimize/Loops/AccessSummary.lean) project a callee's accesses into the caller. |
+| What can vary between iterations? | [Recurrence analysis](../Vive/Core/Optimize/Loops/Facts.lean) records the initial value, stride and trip test in the [region summary](../Vive/Core/Optimize/Loops/Summary.lean). [Entry spans](../Vive/Core/Optimize/Loops/EntrySpan.lean) combine guards on original paths with extent and difference facts. [Call summaries](../Vive/Core/Optimize/Loops/AccessSummary.lean) project a callee's accesses into the caller. |
 | Was there a candidate? | [Planning](../Vive/Core/Optimize/Loops/Plan.lean) constructs [typed recipes](../Vive/Core/Optimize/Loops/Implementation.lean) for the checked worker. Match `entry` and `members` to the original instruction positions. Read the specific `recipe` and `guards`. |
-| Why did another candidate win? | [Selection](../Vive/Core/Optimize/Loops/Select.lean) compares nonoverlapping regions. An outer loop competes with the combined score of disjoint inner loops. `unavailable` means the worker cannot use the offer, `cost` means its score fails the goal, `budget` means its own growth exceeds the budget, and `overlap` labels an eligible offer left out of the final selection. Setup, savings and growth are estimates. |
-| What does the caller execute? | [Worker planning](../Vive/Core/Optimize/Workers.lean) supplies the same recipe to inspection and C emission. Rust bindings call these workers. Check the continuation for a failed entry guard, a partial group or a refused operation. The [checked interpreter](../README.md) executes the admitted graph for comparison. |
+| Why did another candidate win? | [Selection](../Vive/Core/Optimize/Loops/Select.lean) compares nonoverlapping regions. An outer loop competes with the combined score of disjoint inner loops. `unavailable` means the worker cannot use the offer, `cost` means its score fails the goal, `budget` means its own growth exceeds the budget, and `overlap` labels an eligible offer left out of the final selection. The [cost model](../Vive/Core/Optimize/Loops/Offers.lean) estimates setup, savings and growth. |
+| What does the caller execute? | [Worker planning](../Vive/Core/Optimize/Workers.lean) passes the same [selected frames](../Vive/Core/Optimize/Workers/Frame.lean) to inspection and C emission. Rust bindings call these workers. Check the continuation for a failed entry guard, a partial group or a refused operation. The [checked interpreter](../README.md) executes the admitted graph for comparison. |
+| When do lane writes become visible? | Follow [batch selection](../Vive/Core/Native/LaneSchedule.lean) into the [group driver](../Vive/Core/Native/LoopLanes/Group.lean). For a staged group, [output emission](../Vive/Core/Native/LoopLanes/Output.lean) fills a temporary per lap. The driver publishes those fields and register results only after validation. |
 
-At a loop header the planner uses the checked frame and scalar SSA
-definitions. Folding a constant branch can expose a scalar initialized
-on every remaining path. When that result still occupies its own slot,
-the [lane planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) can
-reuse it. A join with different incoming values keeps its own selector.
+A helper can assume a minimum view length only when its
+[incoming extent certificate](../Vive/Core/Optimize/Loops/Incoming/Certificate.lean)
+accounts for every call to that helper in the selected export. For a window, the
+minimum applies to the passed count. The length of the parent alone
+cannot justify the helper's read. In the other direction, a callee can
+establish that an index fits a view on one exit. The
+[return bounds certificate](../Vive/Core/Optimize/ReturnBounds/Certificate.lean)
+tracks that relation through later instructions in the caller.
+
+A promise must hold at every return of the same kind. With only carried
+promises, [inference](../Vive/Core/Optimize/ReturnBounds.lean) can take the
+candidate view and index pairs from the first return of each kind. It
+checks every proposed width at all returns of that kind.
+
+Without a promise from a call or byte search, inference tries two fixed
+frames. One has empty views. In the other, argument indices
+equal the view extent. A path to a return of each kind under these frames
+[rules out a positive local bound](../Vive/Core/Optimize/ReturnBoundsProof.lean),
+so the compiler stops before pairing view arguments with words and
+searching for gaps. The paths need to satisfy only the
+[abstract arithmetic premises](../Vive/Core/Difference/CertificateProof.lean).
+An actual execution may take different branches.
+
+[Natural loop discovery](../Vive/ControlFlow/Loops.lean) scans edges
+that point backward in reverse postorder. A target that dominates the
+source is a loop header. Subtree sizes give each dominator a contiguous
+interval, so one containment test decides whether an edge is a backedge.
+
+Each natural loop and its children occupy a contiguous interval of
+instruction ranks, even if the source places a body before its header.
+All regions of the worker share one array mapping instructions to ranks.
+[Discovery](../Vive/Core/Optimize/Loops/Info.lean) records SSA arguments
+on entries, backedges and exits. An edge between blocks of the same
+innermost loop needs this record only when it reaches the header.
+[Loop facts](../Vive/Core/Optimize/Loops/Facts.lean) use that interval
+to find memory accesses and comparisons already resolved in the worker.
+The [binary search](../Vive/Analysis/PartitionPoint.lean) finds the first
+rank at or beyond each endpoint. Reports still show original instruction
+numbers.
+
+When a guard or a resolved comparison restricts a loop, the planner
+records the remaining outcomes at each reached instruction. A join
+checks both the outcome and its destination, even when success and
+refusal have the same destination. While following SSA definitions,
+the planner marks an unfinished expression as unknown so a cyclic
+dependency cannot supply a value.
+
+To classify a trip as exact, the planner checks that only its test can
+exit, that the body has no child loop, and that every instruction is
+a jump or an admitted scalar operation. The [postorder traversal](../Vive/Analysis/Postorder.lean)
+starts from all members and omits edges leaving the region or returning
+to its header. A [proof](../Vive/Core/Optimize/Loops/LapOrderProof.lean)
+shows that every remaining edge strictly decreases rank, so a two-entry
+cycle inside one lap rules out an exact trip. This graph property alone
+does not establish a finite count for a wrapping counter.
+
+When following an entry condition back through a join, the planner
+[looks up](../Vive/Core/SSA/Arguments.lean) just the parameters used
+by the condition. Each lookup equals the corresponding entry in
+the simultaneous transfer.
+
+[Analysis](../Vive/Core/Optimize/Loops/Plan.lean) keeps the original
+access sites and effects before applying resolved comparisons for
+selection. A proof ties this index to the checked worker, its regions
+and effect plan. Ordered validation reconstructs loop facts from that
+index and the candidate’s guards. It does not inherit the scheduler’s
+branch decisions. Original and translated spans both keep instruction
+order, so the validator can [look up each claimed span](../Vive/Core/Optimize/Loops/Facts.lean)
+by program counter. It computes translated spans once, on the first
+claim absent from the original list.
+
+Loop facts, entry checks and schedule validation share a slot array
+for each worker. Lane, channel and affine candidates use it during
+selection. A helper selector index is tied to the worker that owns
+its input slots.
+The [indexed frame](../Vive/Core/SlotTable.lean) carries a proof that
+the array lists exactly the slots from the checked declaration. The
+[proof for omitted lane tests](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+uses that equality when applying bounds from the loop header.
+The [affine checker](../Vive/Core/Optimize/Loops/Affine/Point.lean)
+uses it to recover the exact frame size. During selection, a strip
+and adjacent fusions can share a leaf projection with no fixed inputs.
+Validation reconstructs the addresses of each proposed schedule from
+the original instructions.
+
+Lane maps and [stream folds](../Vive/Core/Optimize/Loops/StreamFold.lean)
+use the same [traversal](../Vive/Core/Optimize/Loops/Lanes/Traversal.lean).
+It tests each successor against the loop’s rank interval. All arms of
+a candidate share the checked frame, entry edge and branch joins.
+Traversal follows one iteration from the checked header and records its
+[terms, tests and stores](../Vive/Core/Optimize/Loops/Lanes/Terms.lean).
+A cursor keeps the current instruction, branch status and visit
+count. The walker updates the symbolic frame independently until it
+needs to save both for a split. A comparison saves the state at its
+success successor. A helper saves the state at the call so the matching
+arm can replay it with the same inputs. Both walkers record tests
+with the operands they already resolved.
+
+When an unresolved branch needs a join, [the search](../Vive/ControlFlow/Joins.lean)
+visits successors first. Their nearest common ancestor in the
+postdominator tree is the first block all projected paths must reach.
+A reachable cycle prevents this match. Paths with separate returns meet
+at a synthetic exit. [Byte folds](../Vive/Core/Optimize/LinearByteFold/Transition.lean)
+start the same search at the inner loop header and check each path
+to the proposed join.
+
+The [planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) decides which
+updates can run as a group. When a helper branches on an invariant
+input, [helper selection](../Vive/Core/Optimize/Loops/Lanes.lean) can
+offer a plan for each tested literal. [Separation analysis](../Vive/Core/Optimize/Loops/Lanes/Separation.lean)
+determines when overlapping byte streams need a runtime check.
+
+Folding a constant branch can expose a scalar initialized on every
+remaining path. When that SSA result still occupies its own slot at
+the header, traversal can reuse it. A join with different incoming
+values keeps its own selector.
 Compare the two [field extractions](../tests/integration/typed_lanes/words.vive).
 
 An equality test on a word field can establish a constant for later reads
@@ -81,6 +193,13 @@ The borrow must refer to the original slice and ordinal at that
 instruction. A short input or destination takes the checked loop,
 which writes each complete difference before the first refused access.
 [Source](../tests/integration/ordered_loops/transfers.vive) · [Cases](../tests/integration/ordered_loops.py)
+
+From the repository root, run `./dev check loops --test core/tests/integration/ordered_loops.py`.
+The test replays the same copies, fills, appends, counted reads and strided
+operations in Reference and C. It checks partial writes on refusal and
+guards the native buffers. Additional native calls exercise typed slices
+such as `signed_zip`, a destination followed by a source, and multiple
+writable views.
 
 ### Fixed scalar arrays
 
@@ -133,7 +252,9 @@ A loop that skips identical bytes can test several at once. The
 [predicate planner](../Vive/Core/Optimize/BytePredicates.lean) keeps
 three exits distinct. A mismatch leaves the cursor on the first byte
 that differed. A short view preserves the last byte read. An empty
-range loads nothing. The [byte search library](../std/byte_search.vive)
+range loads nothing. The [scan proofs](../Vive/Core/Optimize/ByteScanProof.lean)
+show how the scalar traversal resumes after a matching prefix and how
+a packed mask tests each byte. The [byte search library](../std/byte_search.vive)
 uses this for `byte_trim_start`. Sparse storage looks for a nonzero
 occupancy byte, starting at an absolute index. Both searches use
 the first differing bit in memory order to locate the byte.
@@ -141,7 +262,7 @@ When a mismatch stays in the loop, another test can still accept it.
 For example, after a space test, a whitespace scan can accept a tab.
 In that case the compiler keeps the original predicate traversal.
 Before creating a second worker
-with a length check at entry, the [range planner](../Vive/Core/RangeBounds.lean)
+with a length check at entry, the [range planner](../Vive/Core/Range/Select.lean)
 looks for a check it can remove. The scan already checks its own
 window. Only other accesses can justify the extra worker.
 
@@ -187,30 +308,78 @@ with live cursor, byte offset, raw field and masked value.
 
 ### When a check can disappear
 
-An ordinary bounds check can disappear if the compiler proves that the unsigned index plus the full logical width fits the current descriptor on every path to the access. The [validator](../Vive/Core/Optimize/Elision.lean) checks the proposed removal after call specialization. The [native selector](../Vive/Core/Native/GuardedAccess.lean) matches the storage kind, view, index and width of the emitted operation to the validated site. A byte store may also need a value check.
+An ordinary bounds check can disappear if the compiler proves that the unsigned index plus the full logical width fits the current descriptor on every path to the access. The [validator](../Vive/Core/Optimize/Elision.lean) checks the proposal after call specialization and records its reason in the [bounds table](../Vive/Core/Optimize/Elision/Table.lean). The [native selector](../Vive/Core/Native/GuardedAccess.lean) matches the storage kind, view, index and width of the emitted operation to the validated site. A byte store may also need a value check.
 
-[Bit demand](../Vive/Core/Optimize/BitDemand.lean) can keep just the
-part of a field the caller uses. It chooses a smaller one-, two- or
-four-byte load only if that window covers the needed bits and lies
-inside the original read. For example, masking a four-byte field with
+[Bit demand](../Vive/Core/Optimize/BitDemand.lean) traces the bits the
+caller uses back through SSA values. The [mask rules](../Vive/Core/Optimize/BitDemand/Masks.lean)
+track the first and last byte containing any of those bits. A shorter
+one-, two- or four-byte load must cover the whole interval and fit
+inside the original read. The
+[read plan](../Vive/Core/Optimize/BitDemand/Plan.lean) gives the renderer
+the original layout, physical layout, byte offset and result shift.
+The [selection proof](../../proofs/lean/ViveProofs/Renderer/ByteAccess/Demand/Selection.lean)
+checks coverage and byte order using word arithmetic. The
+[load proof](../../proofs/lean/ViveProofs/Renderer/ByteAccess/Demand.lean)
+applies those facts to a backed byte view.
+
+For `x & 255`, the planner uses the literal's zero bits to restrict the
+mask on `x`. It can skip looking up `x` to refine the mask on the
+literal because only SSA uses receive masks. If the worker has a join
+and a backward branch target, it keeps the query order. The first
+query in a cycle seeds the cache with provisional word bounds.
+
+A shift reverses the observed bits through each possible count. When
+all 64 counts are possible, a left shift needs every bit down from the
+highest observed bit. A right shift needs every bit up from the lowest.
+The [shift proof](../../proofs/lean/ViveProofs/Optimization/BitDemand/Shifts.lean)
+shows these masks equal the union over all counts, including an empty mask.
+
+The [independent audit](../Vive/Core/Optimize/BitDemand/Audit.lean)
+uses the [backward worklist](../Vive/Analysis/Backward.lean) to propagate
+slot demands within each worker. If a worker needs more input bits,
+the audit revisits its callers. If a caller needs more bits on a
+success or refusal edge, the audit revisits that callee. It combines
+entry masks for formals that use the same caller slot and keeps the
+two exit masks separate. Once the masks stabilize, the audit checks
+every site's demands and selected window against the table. It uses
+the [indexed range check](../Vive/Core/Typing/Indexed.lean) to visit
+slots and bytes without allocating their index lists.
+
+For example, masking a four-byte field with
 `0x00ff00ff` leaves the load intact so the native compiler can combine
 adjacent lanes. [join_tags](../tests/integration/checked_optimizer/accesses.vive)
 uses just the high halves of two fields to write a four-byte field.
-The renderer can keep these reads contiguous when their signed steps
-match, each advances by a full field and both feed a store of the
-same little-endian layout (2, 4 or 8 bytes). The check still requires
-the full logical width.
+The [read width analysis](../Vive/Core/Optimize/Loops/ReadWidths.lean)
+looks up each span or derives its step from the counted column when
+the starting address is unknown. The renderer can keep these reads
+contiguous when their signed steps match, each advances by a full
+field and both feed a store of the same little-endian layout (2, 4
+or 8 bytes). The check still requires the full logical width.
 A packed three-byte field never requires a fourth byte.
 
 For ordinary loads and stores, the solver starts at each final access.
-It constructs predecessor rules as needed. Suppose `src[j]` succeeded.
-That tells us the view contains at least one byte. It gives no upper
-bound on an independent index `i`. The search tries a small input, its
-neighbor and a large input for `i`. The neighboring trial helps when
-wrapping sends the largest input back to a small index. The solver
-propagates all three values through binary operations with one varying
-input and stores their results once per instruction. For `(base +% i) *% 2`
-it can hold `base` fixed. For `i +% i` both operands move together.
+It indexes the control-flow edges first. Two exits of an assignment can
+share a predecessor when the destination, write set and rules are identical.
+The search computes the frame effects and arithmetic rules when it first
+visits the edge. It tries each reduction until one succeeds. If none
+succeeds and the edge leaves the goal unchanged, it tries the goal itself.
+[The traversal proof](../Vive/Core/Optimize/Elision/Alternatives.lean)
+shows this has the same result as visiting the full list in order, even
+when a failed attempt changes the search state. For an access proved by
+this search, `vive opt inspect FILE ROOT --at PC` follows the first
+alternative that the recorded facts justify on each incoming edge.
+When a source selector matches several accesses, their traces reuse
+the same instruction effects.
+
+Suppose `src[j]` succeeded. That tells us the view contains at least
+one byte. It gives no upper bound on an independent index `i`. The [input trials](../Vive/Core/Optimize/Elision/Trials.lean)
+use a small value for `i`, its neighbor and a large value. The neighbor helps when
+wrapping sends the largest input back to a small index. A trial against a
+view's extent applies only at an indexed access to that view. On the first
+applicable query, the solver propagates all three values through binary
+operations with one varying input and stores the results once per
+instruction. For `(base +% i) *% 2` it can hold `base` fixed. For `i +% i`
+both operands move together.
 
 If a trial would exceed the available extent, the search can stop and
 retain the check. Comparisons restrict which inputs can vary. When a
@@ -225,29 +394,61 @@ It also stops when subtraction leaves a negative constant and no loop
 hints can alter it. This avoids walking back through the same earlier
 reads for each field.
 
-A successful search keeps the tightest bound shared by all the
-incoming edges. Later demands on the same linear expression reuse
-that bound. The search also remembers failed questions. In a cyclic
-procedure, new proofs clear the failed root questions because a search
-around a loop can depend on a provisional assumption.
+Suppose two paths check for at least 8 and 16 bytes before they
+join. A one-byte read at offset zero leaves at least seven bytes
+to spare on both paths. The solver proposes the stronger eight-byte
+bound and checks it on every incoming edge. Later reads can reuse
+that fact while the extent stays unchanged. For inequalities of the form
+`terms + offset ≥ 0`, a smaller offset gives a stronger bound on the
+same terms. [`Row.entails_iff`](../Vive/Core/Optimize/Elision/Certificate.lean)
+states exactly when a row justifies a demand. Offset 8 still needs
+a check. Before the first possible loop header, every predecessor has
+a smaller instruction number. The search records a fact there only
+after checking its predecessors. Inside a cycle, a search can depend
+on a provisional fact, so new proofs clear failed root questions.
 
 [The exclusion proof](../../proofs/lean/ViveProofs/Optimization/Elision.lean)
 shows that neither shortcut rules out a bound the verifier could justify
 at a reachable instruction. That result covers the two structural tests
 above. Sampling and search order can still miss a proof. To remove a check,
 the validator must still establish every required fact on every incoming
-edge in the [checked frame](../Vive/Core/Optimize/Elision/Flow.lean).
+edge. The [search](../Vive/Core/Optimize/Elision/Flow.lean) proposes a table of inequalities.
+The [checker](../Vive/Core/Optimize/Elision/Certificate.lean) tests the table against
+the [address effects](../Vive/Core/Optimize/Elision/Address.lean) and
+[instruction rules](../Vive/Core/Optimize/Elision/Rule.lean).
+At a call, a slot can appear in more than one argument position. The
+[call index proof](../Vive/Core/Optimize/CallIndexProof.lean) shows that
+the write list keeps each occurrence in a position the callee may replace.
+Workers with ordinary indexed accesses share an
+[address plan](../Vive/Core/Optimize/Elision.lean). It groups positions
+[by callee](../Vive/Analysis/NameIndex/Group.lean). When an actual may
+change, the first query follows that callee's forwarding edges and checks
+address preservation on success and refusal. Later queries reuse the
+result. `Frames.claim_eq` shows that each requested claim agrees with a
+single solve over all requests.
+[`AddressPlan.callWrites_eq`](../Vive/Core/Optimize/ElisionProof.lean)
+proves that each call in an indexed worker has the same ordered write
+list under the shared plan as under that worker's individual plan.
+The [reduction proof](../Vive/Core/Optimize/Elision/RuleProof.lean)
+justifies subtracting a rule from a required inequality.
+
+If none of the slots observed by a [form](../Vive/Core/Optimize/Elision/Form.lean)
+can change, its value stays the same across the edge. The
+[frame and reduction proofs](../Vive/Core/Optimize/Elision/RuleProof.lean)
+justify this step and the subtraction of an instruction rule from an inequality.
 [Inspect the proof](../tools/optimizer.md#explain-a-missing-bounds-check)
 or [measure compilation](../bench/optimizer/README.md).
 
-Successive loops may ask the same question about an earlier input.
-Consider the prefix ending at instruction `i`. If every predecessor
-of every instruction in that prefix is strictly before `i`, a
-backward search at `i` cannot return to `i` or reach a later site.
-At such a boundary the planner can remember a failed search for a word,
-an extent and a relation between the two. It keeps at most one exact
-question of each kind and forgets the answers when earlier facts
-change. Only the validator can authorize removing a check.
+Successive fields can require increasingly strong bounds on the same
+cursor. The search records the largest instruction number it visits,
+including failed alternatives. When it cannot prove a bound at site
+`i`, it can reuse that miss if all the predecessors it visited were
+strictly before `i` and that prefix had no provisional facts. The
+planner keeps at most one failed demand per site for an index, one
+for an extent and one for a relation between the two. A later
+demand with the same terms and a smaller constant requires a stronger
+bound, so the planner can decline it too. New evidence takes priority,
+and changes to an earlier prefix invalidate the saved misses.
 
 The [loop entry analysis](../Vive/Core/Optimize/Loops/EntrySpan.lean)
 first walks backward from each unresolved loop entry. It groups questions
@@ -256,6 +457,8 @@ can share one [difference solver](../Vive/Core/Difference/Plan.lean) replay.
 It retains answers at the requested instructions and releases the solver's
 intermediate states. Each loop still needs a proof at every incoming edge.
 
+The [entry arithmetic proofs](../Vive/Core/Optimize/Loops/EntrySpanProof.lean)
+cover exact subtraction, field bounds and the separation of row starts.
 A counted loop reading a field of `width` bytes at `i * stride` needs
 the last active field to fit. When `count ≤ source.len / stride` and
 `width ≤ stride`, every `i < count` satisfies
@@ -283,8 +486,8 @@ test and the second copy of the lap.
 
 | Access | What establishes its bound |
 | --- | --- |
-| Ordinary or specialized worker | The [worker proof](../Vive/Core/Native/BoundsProof.lean) follows retained inputs through selection. [Incoming extents](../Vive/Core/Optimize/Loops/IncomingProof.lean) account for repeated arguments and subviews. [Direct calls](../Vive/Core/Native/CallBoundsProof.lean) establish specialized conditions from the caller's frame. [Provider inspection](../Vive/Core/Native/Bounds.lean) lists [per-exit promises](../Vive/Core/Optimize/ReturnBoundsProof.lean), including any the linked provider must uphold. |
-| Guarded copy or shared scalar body | The [guarded proof](../Vive/Core/Native/GuardedBounds.lean) follows the tested extent and actual path. Outside edges to a shared body must refresh its guard. A [helper](../Vive/Core/Optimize/Elision/StreamCalls.lean) may write the payload if the descriptor survives on continuing edges. For ordered streams the wrapping cursor must match the source index on every iteration. |
+| Ordinary or specialized worker | The [worker proof](../Vive/Core/Native/BoundsProof.lean) follows [retained inputs](../Vive/Core/Optimize/ReturnBounds/Frame.lean) through selection. [Incoming extents](../Vive/Core/Optimize/Loops/IncomingProof.lean) account for repeated arguments and subviews. [Direct calls](../Vive/Core/Native/CallBoundsProof.lean) establish specialized conditions from the caller's frame. [Provider inspection](../Vive/Core/Native/Bounds.lean) lists [per-exit promises](../Vive/Core/Optimize/ReturnBoundsProof.lean), including any the linked provider must uphold. |
+| Guarded copy or shared scalar body | The [guarded proof](../Vive/Core/Native/GuardedBounds.lean) follows the tested extent and actual path. Outside edges to a shared body must refresh its guard. A [helper](../Vive/Core/Optimize/Elision/StreamCalls.lean) may write the payload if the descriptor survives on continuing edges. If the same slot goes to two parameters, both must preserve it on that exit. A window at either position prevents this exemption. For ordered streams the wrapping cursor must match the source index on every iteration. |
 | Affine nest or packed transpose | The [point checker](../Vive/Core/Optimize/Loops/Affine/Point.lean) and renderer share the instruction and counter order. The [proof](../Vive/Core/Optimize/Loops/Affine/PointProof.lean) covers packed transfers and scalar fringes inside the tested rectangle. |
 | Rows in byte views | The [row planner](../Vive/Core/Optimize/Loops/Lanes/Pitched.lean) recognizes each stream's fixed origin and signed pitch. The preflight fits the complete rows in each view. Overlapping views need equal pitches and compatible windows in the first row. For ordinary and paired cells, [the bounds proofs](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean) establish capacity and same-row separation from the tested windows. They rely on the planner recognizing the source addresses and the native code carrying out the test. The native compiler chooses how many cells to group and interleave. The loop retains row order. A short or conflicting window falls back to the original checked path and preserves earlier writes. |
 | Hash directory | The [geometry check](../Vive/Core/Native/StorageBounds.lean) proves directory reads fit. A [successful cell borrow](../Vive/Core/Optimize/Loops/Storage/CarryProof.lean) can justify reading the next link ahead of a comparison. The linked cell itself keeps capacity and occupancy checks because publication analysis has limited information about prior mutations. |
@@ -306,11 +509,25 @@ To decide whether to run this analysis, the planner scans the procedure
 once in reverse. Each loop header can then find a multiplication of its
 cursor or a load indexed by a different word without revisiting its body.
 
-[Word facts](../Vive/Core/SSA/WordFacts.lean) recover overflow tests from SSA definitions. An unsigned sum is checked against an operand, and a product is checked for a zero high half. A successful integer cast to `word` preserves the source type’s upper bound. For example, the product of two `i32` values successfully cast to `word` has a zero high half. If a cast refuses, the destination keeps its earlier value. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
+[Word facts](../Vive/Core/SSA/WordFacts.lean) combine the
+[interval and bit-mask rules](../Vive/Core/SSA/WordFacts/Domain.lean)
+with [predicates and overflow tests](../Vive/Core/SSA/WordFacts/Context.lean)
+from the checked SSA graph. Queries use the graph's shared parameter
+index when they reach a join. The entry block has an unconditional
+incoming path, so a query there cannot assume a comparison on a
+backedge and needs no guard index. Other blocks inherit a predicate
+only from a single comparison edge. A failed window preflight and
+a refusal by the callee reach the same target. Either rules out a
+unique comparison there.
 
-`SSA.WordFacts.Matches` gives one meaning to the two inclusive bounds and the masks of known zero and one bits. `through_at` shows that the mask used for an upper endpoint contains bit `i` exactly when `2^i` fits beneath that endpoint. For matching inputs, `binary` covers every word operator, `divmod` bounds both results on success and `comparison` proves each decided branch has the same truth value in Reference. `refine_` shows the taken edge preserves the meaning of the refined operand. These are local transfer laws. Applying them at a particular instruction requires facts for its incoming values. [Mask](../Vive/Core/SSA/WordFacts/Mask.lean) · [Transfer proofs](../Vive/Core/SSA/WordFacts/Transfer.lean)
+An unsigned sum is checked against an operand, and a product is checked for a zero high half. A successful integer cast to `word` preserves the source type’s upper bound. For example, the product of two `i32` values successfully cast to `word` has a zero high half. If a cast refuses, the destination keeps its earlier value. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
 
-The translation validator can establish these incoming facts from the checked program. `Optimization.Intervals.onVisit` starts from the worker’s proved constant parameters and follows the selected edges. At a join it keeps facts shared by both paths. Calls carry facts for slots whose values the corresponding return preserves. In a loop, it widens differing bounds and checks the resulting table against every edge. `Intervals.folded` derives the original comparison’s result at that point, so the optimizer certificate can justify the single emitted successor. [Reached states](../Vive/Compiler/Optimization/Intervals/History.lean) · [Branch rule](../Vive/Compiler/Optimization/Intervals.lean)
+The forward word analysis and the [backward bit-demand proof](../../proofs/lean/ViveProofs/Optimization/BitDemand/Operands.lean)
+both use `SSA.WordFacts.Matches` for inclusive bounds and masks of known zero and one bits.
+`through_iff` shows that an observed bit and all lower bits are in the carry mask.
+`through_at` shows that the mask used for an upper endpoint contains bit `i` exactly when `2^i` fits beneath that endpoint. For matching inputs, `binary` covers every word operator, `divmod` bounds both results on success and `comparison` proves each decided branch has the same truth value in Reference. `refine_` shows the taken edge preserves the meaning of the refined operand. These are local transfer laws. Applying them at a particular instruction requires facts for its incoming values. [Mask](../Vive/Core/SSA/WordFacts/Mask.lean) · [Transfer proofs](../Vive/Core/SSA/WordFacts/Transfer.lean)
+
+The translation validator can establish these incoming facts from the checked program. `Optimization.Intervals.onVisit` derives bounds at a visited instruction from the worker’s proved constant parameters and a path whose steps preserve the number of slots. At a join it keeps facts shared by both paths. Calls carry facts for slots whose values the corresponding return preserves. In a loop, it widens differing bounds and checks the resulting table against every edge. `Intervals.folded` derives the original comparison’s result at that point, so the optimizer certificate can justify the single emitted successor. [Reached states](../Vive/Compiler/Optimization/Intervals/History.lean) · [Branch rule](../Vive/Compiler/Optimization/Intervals.lean)
 
 `Intervals.Program.decided` follows the whole call graph without an incoming parameter assumption. It computes the bounds at each helper entry from the actual operands of every reached caller, including recursive calls, windows and sibling launches. A second closed forward solution carries those bounds through the helper. Under the selected provider contract, a decision from that solution is true of the two words read at the actual comparison. [Call arguments](../Vive/Compiler/Optimization/Intervals/Arguments.lean) · [Interprocedural proof](../Vive/Compiler/Optimization/Intervals/Program.lean)
 
@@ -330,6 +547,16 @@ The lookup replaces decisions with a bound, a row read, an optional hole test an
 A partial table has a membership test and a fallback. The planner
 keeps the window to four rows per key. Zero marks a hole. Offsetting a
 real zero payload can widen the row.
+
+For a literal table, the [lookup reader](../Vive/Core/Optimize/TableScans/Lookup.lean)
+checks the load and both returns. The [Reference proof](../Vive/Core/Optimize/TableScans/Execution.lean)
+shows that the worker returns in two steps. It replaces the key with the
+selected word on success and leaves the key in place on refusal.
+When the caller's SSA graph gives a literal key, the same reader can
+replace the call with a literal assignment or a jump to the refusal edge.
+[Table.constantRead](../Vive/Compiler/Correspondence/Iteration/Lookup.lean)
+shows that the replacement preserves the outcome and frame when that
+literal agrees with the live key.
 
 A local literal table or a packed result table can omit its array when
 every row equals `first + step * index` modulo 2⁶⁴. The
@@ -407,7 +634,7 @@ source order. If the read layouts differ, the caller can pick the
 loop once and check the span required by that arm.
 
 With just 67 bytes for 17 four-byte reads, the caller falls back to
-the checked loop. It [writes 16 words before refusing](../tests/integration/typed_lanes/check.py).
+the checked loop. It [writes 16 words before refusing](../tests/integration/typed_lanes/map_masks.py).
 `alternating_width` changes the flag after each write, so it tests
 the flag on each iteration.
 
@@ -464,14 +691,14 @@ The compiler can do the comparison in a narrow lane of `w` bits
 when `x < 2^w` and `first + 4*limit ≤ 2^w`. An underflow still
 reaches the ceiling in that lane. This lets the loop cap the
 difference at `4*limit` before shifting. Other uses of the same
-subtraction keep its full value. The [proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+subtraction keep its full value. The [proof](../Vive/Core/Optimize/Loops/Lanes/WordProof.lean)
 covers any constant shift and bounded per-lane origins and limits.
 
 ### Save every running minimum or maximum
 
 In [`running_peak`](../tests/integration/typed_lanes/words.vive),
 each output depends on the largest key seen so far. The
-[prefix planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) accepts
+[prefix planner](../Vive/Core/Optimize/Loops/Lanes/Scan.lean) accepts
 one 32-bit stream of keys, one minimum or maximum and one output
 stream. The key can use typed unsigned comparisons, shifts, bit
 operations and wrapping arithmetic. A single loop can choose the
@@ -488,7 +715,7 @@ The [implementation](../Vive/Core/Native/PrefixLanes.lean) tests
 four groups together. If no key improves the previous result, it
 fills them with that result. Otherwise each lane combines values at
 distances 1, 2, 4 and so on. The last winner seeds the next group.
-The [prefix proofs](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+The [prefix proofs](../Vive/Core/Optimize/Loops/Lanes/PrefixProof.lean)
 show that both paths produce every result of the ordered fold.
 The native compiler chooses how to implement the shuffles.
 Overlapping streams, wide inputs and the tail use the checked loop.
@@ -514,7 +741,7 @@ Each vector writes before the next one reads. If a write could change
 a later input in the **same vector**, the loop uses scalar order.
 It also uses scalar order for a short tail, a mask that does not
 fit the cell or an oversized OR or XOR seed. Wider cells need a
-little-endian host for the shuffle path. The [Lean proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+little-endian host for the shuffle path. The [Lean proof](../Vive/Core/Optimize/Loops/Lanes/PrefixProof.lean)
 covers the prefix arithmetic. The C compiler implements the shuffles.
 
 ### Save a running sum, difference, product or ordered key
@@ -529,6 +756,11 @@ negated inputs. When ordinal zero takes the first input directly, the
 seed for that sum is twice the first input. Other starting ordinals
 retain the incoming carry.
 
+[The modular carry proof](../Vive/Core/Optimize/Loops/Lanes/PrefixProof.lean)
+uses the width of the decoded integer cell. It covers every integer layout.
+[The planner](../Vive/Core/Optimize/Loops/Lanes/Scan.lean) looks for this
+schedule on contiguous `u8`, `u16le`, `u32le` and `u64le` streams.
+
 A common XOR bias on the operands of a comparison orders the keys.
 For example, flipping the sign bit puts signed integers in unsigned
 order. The minimum or maximum scan compares these biased keys, then
@@ -538,7 +770,7 @@ and the initial key fit the cell.
 Both forms use the bitwise scan's grouping, overlap test and checked
 tail. For 32-bit products each group contains sixteen scalar updates
 in source order. The
-[arithmetic proofs](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+[arithmetic proofs](../Vive/Core/Optimize/Loops/Lanes/PrefixProof.lean)
 relate the low bits of the [source recurrences](../tests/integration/typed_lanes/words.vive)
 to the output of the shuffle network. The C reader also follows a terminal,
 in-place byte scan such as these [running differences](../../proofs/lean/checks/ViewC.lean).
@@ -582,7 +814,7 @@ the same modular carry proof to this stream. For a fixed addend or
 XOR mask, the worker can reverse one update to find a seed just
 before the first input. One operand now works for the entire tile.
 An even number of identical XOR updates restores the incoming carry.
-The [seed and carry proofs](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+The [seed and carry proofs](../Vive/Core/Optimize/Loops/Lanes/PrefixProof.lean)
 also apply when the result narrows to the width of the stored cells.
 
 ### Store a running predicate
@@ -600,7 +832,7 @@ The planner checks the result bound and the widths of all comparison
 operands and shifts. All of the scan's loads, overlap conditions,
 stores and tail use the input cell width. The
 [examples](../tests/integration/typed_lanes/words.vive) cover signed
-ordering and toggling. The [proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+ordering and toggling. The [proof](../Vive/Core/Optimize/Loops/Lanes/PrefixProof.lean)
 shows that every prefix, including its outgoing carry, equals the
 sequential updates. If the planner admits the rule and the scalar
 lane evaluations succeed at the sampled states, the
@@ -655,6 +887,36 @@ both sides afresh. For a fitted loop that splits a wide word into
 narrower fields, the planner can use this evidence to scatter the
 fields into separate rows without testing each pair before the loop.
 
+[Affine planning](../Vive/Core/Optimize/Loops/Affine/Projection.lean)
+starts from the SSA bindings at the loop header. It uses the same
+[invariant values](../Vive/Core/Optimize/Loops/Summary.lean) as recurrence
+analysis. A mode or a sibling loop can reuse the set of scalar slots
+written by a loop. For a selected path, the planner also tracks which
+scalars are read before their first write. An instruction that reads
+and replaces the same slot still needs its incoming value.
+
+[Backing analysis](../Vive/Core/Optimize/Loops/Backing.lean)
+reads the same indexed declaration as the effect checks. The planner
+shares its result across pairs of views and consecutive candidates
+that request the same slots in the same order.
+Each candidate checks separation at its own entry. For a proposed change
+of order, the [schedule](../Vive/Core/Optimize/Loops/Affine/Schedule.lean)
+constructs an integer conflict system for each pair of accesses to the
+same view that includes a write. The
+[solver](../Vive/Core/Optimize/Loops/Affine/Solver.lean) must prove each
+system empty. It first eliminates coordinates in source order. If that
+fails, it starts again from the same integer inequalities and chooses
+the coordinate with the fewest pairs of positive and negative
+coefficients. A one-sided coordinate needs no combinations. If both
+attempts fail, the report gives the first refusal. The renderer consumes
+the plan without importing the elimination algorithm.
+
+The [point checker](../Vive/Core/Optimize/Loops/Affine/Point.lean)
+builds each stage’s instruction sequence once. It collects the changed
+slots, then replays the sequence to check that every address has a
+matching guard. It treats calls as opaque. Under that rule, the
+[success footprint covers both exits](../Vive/Core/Optimize/Loops/Affine/PointFrame.lean).
+
 For a dynamic split, the best scalar alternative may already express
 each unresolved access as a complete cell at the loop counter. The
 backend then clips the count to the shortest such view and retains
@@ -678,17 +940,17 @@ most 255. The output index needs a different argument. Within the
 prefix that fits, its scaled address fits in a word. Both products
 therefore have a zero high word. The planner checks this once per
 loop. It uses the second bound only while the output fits. The
-[proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean) names the
+[proof](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean) names the
 physical addresses it assumes are representable.
 An address with a reverse stride may wrap on purpose. Reaching a valid
 cell that way cannot justify dropping a checked multiplication.
 The compiler collects the tightest bound for each cursor when a
 lane first needs one. Later terms share that table.
-[`Body.upperBounds_eq`](../Vive/Core/Optimize/Loops/Lanes/Expression.lean)
+[`Body.upperBounds_eq`](../Vive/Core/Optimize/Loops/Lanes/Terms.lean)
 shows that each term gets the same bound as scanning every fitted span.
 
 The final lane can leave a pure binary word result for the scalar suffix.
-If the packed emitter lacks the operation, [`Body.fitted_zero`](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+If the packed emitter lacks the operation, [`Body.fitted_zero`](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean)
 allows it to use a literal when the fitted upper bound is zero. For direct
 floating arithmetic with equal strides, the packed group can publish this
 zero along with its final result. The new groups replay nonfinite arithmetic
@@ -708,7 +970,7 @@ only when needed. [Both forms of the guard](../Vive/C/Objects/Loops.lean)
 take the same edge for every 64-bit index and length.
 
 A helper that returns a value no wider than 32 bits can pass that
-bound back through another helper. The [width analysis](../Vive/Core/WordNarrow.lean)
+bound back through another helper. The [width analysis](../Vive/Core/WordNarrow/Plan.lean)
 checks both exits and each argument position separately. When two
 arguments refer to one slot, both positions must preserve the bound.
 A summary can use proofs from callees later in the checked graph.
@@ -740,12 +1002,16 @@ To check the scalar export, run
 `vive coverage FILE ENTRY --without loop-lowering`. The size profile
 also keeps the original branches.
 
-The [word bounds table](../Vive/Core/StoredWord/Frame.lean)
+The [word bounds table](../Vive/Core/StoredWord/Frame/Model.lean)
 shares unchanged slot ranges between instructions. When a word
-changes, the solver copies the path to one small block. A sole
-forward predecessor replaces its earlier contribution. At a join
-the solver skips equal ranges, including shared arrays of bounds.
-If any predecessor lacks a bound for a slot, so does the join.
+changes, the solver copies the path to one small block. If the
+[transfer](../Vive/Core/StoredWord/Transfer.lean) learns a bound for
+that slot, it writes the new bound directly. Other written slots
+lose their bounds. A sole forward predecessor replaces its earlier
+contribution. At a join the solver skips equal ranges, including
+shared arrays of bounds.
+The [merge proof](../Vive/Core/StoredWord/Frame.lean) shows that
+a slot keeps a bound only if both incoming paths supply one.
 Operations that can refuse contribute both exits.
 
 On a backward edge the solver widens a known upper bound only if
@@ -771,8 +1037,12 @@ cursor, so the store keeps its range check. The
 uses the typed header frame and the program's input-retention facts.
 
 A [signed lane](../Vive/Core/Native/SignedLanes.lean) can keep the low
-32 bits of a sign-extended word. The generated C explicitly narrows
-it on assignment and restores the sign on a full-word read.
+32 bits of a sign-extended word. The generated C narrows it on assignment
+and restores the sign on a full-word read. The [width analysis](../Vive/Core/Optimize/Loops/Lanes/Widths.lean)
+uses each term’s unsigned bound to compute its signed range. It traces
+[tests, reductions, register outputs and stores](../Vive/Core/Optimize/Loops/Lanes/Terms.lean)
+back to their operands. A store of at most four bytes needs only the low
+32 bits. Another use of the same value may still need all 64 bits.
 
 To size a comparison and its selected result, the emitter carries bounds
 of fixed words through the lane expressions. In `shift_fields`, one loop reads a
@@ -813,7 +1083,7 @@ compiler can check that bound directly. A slice or buffer uses its live
 length. If the table might overlap a write, the plan checks for overlap
 before the first group. On failure it runs the original loop, preserving
 earlier writes and the first refusal. The checked
-[`Inputs.cell_trace`](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+[`Inputs.cell_trace`](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean)
 relates one successful lookup to borrowing the cell, reading its value
 and ending the loan.
 
@@ -823,16 +1093,18 @@ key always fits, each lane reads that immutable array directly. For example,
 `(x & 31) + 3` fits in a table of 35 rows. With 33 rows the procedure
 may still accept key 33 and refuse key 34. Its original body determines
 what happens on a miss. The planner extends the bounds it already has
-when another table call adds terms. The [bounds proofs](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+when another table call adds terms. The [bounds proofs](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean)
 show that resuming from an unchanged prefix gives the same bounds, and
-that a bounded lookup returns the supplied row. The [package tests](../tests/integration/packages/check.py)
+that a bounded lookup returns the supplied row. The [package tests](../tests/integration/packages/native_tables.py)
 exercise a table edit and the writes before a refusal.
 
 If a helper adds two samples, the map can call it with the same
 sample twice. Call admission checks that both parameters preserve
 the value. Each imported byte view still needs its own slot.
 
-The planner tests each condition separately. In
+A lane plan shares its [clipped bounds and remaining tests](../Vive/Core/Optimize/Loops/Lanes/Transfer.lean)
+between entry fitting and native emission. Each unresolved test must pass before
+the group commits. In
 [`sum_u64le`](../tests/integration/typed_lanes/maps.vive), all three
 cell indices fit the current group, but adding two words can still
 overflow. The group checks the sum. If it overflows, the original
@@ -876,7 +1148,7 @@ compute a partial result as narrow as its inputs. It combines the
 partial with the full initial word after a nonempty group. An empty
 loop keeps that word. If each iteration sets at most one bit at a
 distinct position, OR packs the flags and AND gives zero after two
-iterations. The [fold proofs](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+iterations. The [fold proofs](../Vive/Core/Optimize/Loops/Lanes/WordProof.lean)
 cover the initial word, partial width and distinct positions.
 
 [Packing eight flags](../tests/integration/typed_lanes/maps.vive)
@@ -886,12 +1158,12 @@ only a complete mask starting at bit zero. If the loop starts later
 or the input ends early, the ordered loop handles those bits.
 
 For a complete mask spanning two or four 16-byte vectors, the
-[native runtime](../runtime/vive_core.h) can sum adjacent pairs of
+[native runtime](../runtime/vive_words.h) can sum adjacent pairs of
 weighted bytes when the C compiler exposes that vector operation.
 Three rounds leave one byte per eight flags. Smaller masks use the
 compiler's Boolean vector conversion or pack eight flags at a time.
 Both preserve the bit order of the scalar loop. Define `VV_LANES_PORTABLE` for a
-[comparison without vector extensions](../tests/integration/typed_lanes/check.py).
+[comparison without vector extensions](../tests/integration/typed_lanes/words.py).
 
 [The mixed reduction](../tests/integration/typed_lanes/maps.vive)
 also records the smallest and largest unsigned values. The planner
@@ -904,8 +1176,11 @@ A refused access preserves the contributions of earlier elements.
 
 If the loop computes just one extremum and its accesses are already
 covered, the planner keeps the scalar loop when it can use the
-same width. The [proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
-covers comparison order, ties and the initial value.
+same width. The [lane evaluator](../Vive/Core/Optimize/Loops/Lanes/Evaluation.lean)
+models the selected value and prepares the field writes.
+The [selection proof](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+covers comparison order and ties. The [fold proof](../Vive/Core/Optimize/Loops/Lanes/WordProof.lean)
+accounts for the initial value.
 Floating-point and signed comparisons have different ordering rules.
 
 For a plain AND or OR of loaded fields, a single check can already
@@ -917,7 +1192,7 @@ field. It keeps the original loop for full words and for fields that
 need padding or a gather. The planner and emitter use the same width. See
 [`collect_bits`](../tests/integration/typed_lanes/maps.vive).
 
-A [lane map](../Vive/Core/Optimize/Loops/Lanes/Body.lean) can select a
+A [lane map](../Vive/Core/Optimize/Loops/Lanes/Traversal.lean) can select a
 different input stream according to a condition that is fixed for the
 whole loop. For example, in a byte map with `if mode < 7 then value ^=
 extra[i]`, one arm needs the extra view and the other can process an
@@ -936,7 +1211,7 @@ selected address and length on entry and fits one integer map. An unused
 input may be empty. For a rectangle of rows, the selected views can have
 independent pitches when their storage is disjoint. A shared pitch lets
 the planner test the first row for identical cells or disjoint windows.
-[Span.sameStride_pointwise](../Vive/Core/Optimize/Loops/Lanes/Access.lean)
+[Span.sameStride_pointwise](../Vive/Core/Optimize/Loops/Lanes/SpanProof.lean)
 shows that matching first addresses and contiguous strides give matching
 cells at every step, even across views.
 Shifting the output into a later input cell preserves the ordered path,
@@ -950,7 +1225,7 @@ planner can use a known loop bound or test the length of the fitted
 prefix. It clips both columns at the farther endpoint because they
 share a cursor and stride. On a longer run an earlier write can supply
 a later read, so the loop keeps the original order.
-[`Span.plane_separation`](../Vive/Core/Optimize/Loops/Lanes/Access.lean)
+[`Span.plane_separation`](../Vive/Core/Optimize/Loops/Lanes/SpanProof.lean)
 covers this distance rule. For integer maps that split wide cells, the
 planner gives the vectorizer an independence hint only after proving
 all the input and output pairs independent across iterations.
@@ -1001,7 +1276,7 @@ most negative integer and when another output is already live.
 For a 64-bit input, rounding first to binary64 can change the binary32
 result. The [runtime](../runtime/ieee_lanes.h) uses a direct packed
 conversion where available and a scalar conversion for wide values
-elsewhere. [Boundary cases](../tests/integration/typed_lanes/check.py)
+elsewhere. [Boundary cases](../tests/integration/typed_lanes/map_arithmetic.py)
 
 For an unsigned 16-bit value, `min(x ((0 -% x) & 65535))` computes
 the magnitude of the signed interpretation. The native loop uses this
@@ -1011,7 +1286,7 @@ the conversion to the signed type is in range. Widening before negation
 preserves the magnitude 32768 at the 16-bit signed endpoint. For a
 wider input the minimum can differ, as with 257 and an 8-bit mask,
 where the result is 255. See `carrier_magnitude` in
-[`Bounds.lean`](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean) and
+[`TermBounds.lean`](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean) and
 [`magnitude16`](../tests/integration/typed_lanes/maps.vive).
 
 The fixed conversion `f32(i32.from_bits(bits))` rounds the signed
@@ -1034,7 +1309,7 @@ and [`signed_pair`](../tests/integration/typed_lanes/maps.vive).
 Shifting an unsigned word right and then left by the same literal
 distance clears its low bits. The planner uses a mask so the C
 compiler can see which bits of the preceding expression survive.
-[`clearLowBits`](../Vive/Core/Optimize/Loops/Lanes/Proof.lean)
+[`clearLowBits`](../Vive/Core/Optimize/Loops/Lanes/WordProof.lean)
 proves the identity for every word and distance.
 
 A 64-bit input to `f32` can use a 32-bit conversion if the range proof
@@ -1079,8 +1354,10 @@ the same output byte even if the full sum wraps. The
 operations up to the mask. A wide intermediate shared inside
 the loop keeps the entire chain at its original width. A right shift needs a
 separate range proof because it can move high bits into the result.
-[Word identities](../Vive/Core/LowWordBounds.lean) justify truncating
-modular arithmetic. Overflow tests still observe the original words.
+The [word identities](../Vive/Core/LowWordBounds.lean) justify truncating
+modular arithmetic. The [bitwise width rule](../Vive/Core/LowWord/Bitwise.lean)
+requires one operand to fit for AND, and both operands for OR and XOR.
+Overflow tests still observe the original words.
 
 For a typed `u32` counter, `i +%= 1` already defines which bits
 survive. The [C emitter](../Vive/Core/Native/Integer.lean) evaluates
@@ -1106,7 +1383,7 @@ read, so the scalar loop handles that overlap. Both paths restore the
 last successful value before a short read or write refuses.
 
 For a map that writes directly to fields of one width, the
-[emitter](../Vive/Core/Native/LoopLanes.lean) works back from
+[operand renderer](../Vive/Core/Native/LoopLanes/Bindings.lean) works back from
 full-width expressions. Suppose a rounding operation adds one
 bit from a 32-bit field to another 32-bit value. Keeping the masked
 bit in a 32-bit temporary avoids packing bytes and widening them
@@ -1115,7 +1392,25 @@ computed in 32 bits. A wide destination alone does not force narrow
 arithmetic or comparisons into wider lanes. The checked values and
 the order of writes stay the same.
 
-Read `facts.effects.during` for everything observed during an iteration, including a callback followed by a fault. Read `facts.effects.continuing` to decide what the next iteration can reuse. If a helper shrinks a buffer only on refusal and refusal exits the loop, the successful continuation still has its original length. If refusal rejoins the loop, the next access needs a new bound. The first ordering `barrier` identifies the operation that constrains motion. [Region effects](../Vive/Core/Optimize/Loops/Effects.lean) · [Call effects](../Vive/Core/Optimize/EffectSummary.lean) · [Host projections](../Vive/HostView/ABI.lean)
+In the JSON report, `facts.effects.during` includes everything observed
+during an iteration, including a callback followed by a fault.
+`facts.effects.continuing` tells you what the next iteration can reuse.
+If a helper shrinks a buffer only on refusal and refusal exits the loop,
+the successful continuation still has its original length. If refusal
+rejoins the loop, the next access needs a new bound. The first ordering
+`barrier` identifies the operation that constrains motion. A call that
+might never return can be a barrier even when its footprint is empty.
+[Region effects](../Vive/Core/Optimize/Loops/Effects.lean) ·
+[Host projections](../Vive/HostView/ABI.lean)
+
+In Lean, [build the effect plan](../Vive/Core/Optimize/EffectSummary.lean)
+once for the checked graph. Pass it to `Loops.Definitions.build p effects info`
+and reuse `defs.facts` across the regions in `info`. A pass that reads
+[call effects](../Vive/Core/Optimize/EffectPlan.lean) can import
+`Vive.Core.Optimize.EffectPlan` without loading the analyses that infer
+[published summaries](../Vive/Core/Optimize/CallSummary.lean).
+Use `EffectPlan.standalone p` only when examining a procedure in isolation.
+It has no contracts for other workers.
 
 - In the [direct RGB converter](https://github.com/vive-code-lang/vive/blob/b48c52d1534eb903101668aa93a3b3ebf72ef4a5/ports/ffmpeg/swscale/direct_rgb.vive), a helper writes individual fields of a pixel. The [lane planner](../Vive/Core/Optimize/Loops/Lanes/Body.lean) projects the stores into caller coordinates, checks the complete [window](../Vive/Core/Optimize/Loops/Lanes/Access.lean), and uses the stride to establish independent writes. Subsampled reads such as `u[x / 2]` reuse a chroma sample across a pair of pixels. The [access proof](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean) covers clipped groups under the planned descriptor and cursor assumptions. Clang selects the machine vector width.
 - In [`paired_mask`](../tests/integration/typed_lanes/words.vive), a single byte view holds an interleaved source, a contiguous mask and the output. When each iteration reads the first of two little-endian 16- or 32-bit fields, the lane plan can read the pair and retain its low field. This plan has two input streams. Wider loads can shorten the native vectors for additional contiguous inputs. The report shows the wider read. The grouped prefix stops before a short pair or an overlapping output. The original loop can still read an unpaired final field and preserves writes up to the first refusal.
@@ -1125,17 +1420,37 @@ Read `facts.effects.during` for everything observed during an iteration, includi
 
 ## Which schedules share an implementation
 
-Look up an offer's `kind` in the [recipe definitions](../Vive/Core/Optimize/Loops/Implementation.lean). Related schedules reuse analyses while making different demands on the same source loop.
+The [loop policy](../Vive/Core/Optimize/Loops/Policy.lean) lists the offer kinds used in reports and saved profiles. The [recipe definitions](../Vive/Core/Optimize/Loops/Implementation.lean) map each schedule to its `kind`.
 
 | Report names | Why the alternatives differ |
 | --- | --- |
-| `structured`, `short`, `counted` | Copy a [successful lap](../Vive/Core/Optimize/Loops/Lap.lean) with its failure edges. Peeling and fitted accesses also require a unit advance and stable limit. |
+| `structured`, `short`, `counted` | Copy a [successful lap](../Vive/Core/Optimize/Loops/Lap.lean) with its failure edges. Peeling and [fitted accesses](../Vive/Core/Optimize/CountedAccess/Plan.lean) also require a unit advance and stable limit. |
 | `ordered`, `span` | An [ordered copy](../Vive/Core/Optimize/Loops/Ordered.lean) can move invariant work or replace a whole transfer. A shared body uses an entry flag at the original accesses. |
 | `predicate`, `byteRun`, `equalFields` | [Scan a prefix](../Vive/Core/Optimize/ByteScan.lean) while preserving the rejection edge and cursor position. Paired-field equality also reads a second view. |
 | `copy`, `move`, `repeatStore` | Preserve a bounded copy's partial prefix, prove the direction of an overlapping move, or prove a repeated value fits its layout. |
 | `lanes`, `channels`, `finiteFma` | Group independent operations, carry state between samples of each channel, or use a guarded FMA worker. |
-| `version`, `strip`, `affine` | Clone under stronger bounds, fit an inclusive strided read, or reorder a nest after checking its dependencies. |
+| `version`, `strip`, `affine` | [Clone under stronger bounds](../Vive/Core/Optimize/Versions/Plan.lean), fit an inclusive strided read, or reorder a nest after checking its dependencies. |
 | `counterCycle`, `countShifts`, `linearFold`, `record` | Summarize a counter exit, shift count, linear byte transition, or words observable on record validation and refusal. |
+
+The [cursor proof](../Vive/Core/Optimize/Loops/LapProof.lean) uses
+`Advance.atEdge` to describe every outcome leading to the next site
+on a copied lap. A refused byte load leaves its destination unchanged.
+If success reaches the same site, the destination may hold the loaded
+byte, so the planner cannot count on it staying unchanged.
+
+The [finite FMA planner](../Vive/Core/Optimize/FiniteFma.lean)
+decodes each shared eight-lane helper once. The first matching call
+sets the caller's two input views and loop bound. Only calls with
+those same inputs and bound can use the specialization, and only if
+the corresponding worker keeps its finite variant. The
+[protected-buffer comparison](../bench/optimizer/finite-fma/README.md)
+exercises the optimized and fallback paths.
+
+For a packed-byte map, the [identity arm](../Vive/Core/Optimize/Loops/Elements/Plan.lean)
+bypasses the mapper when the input and output have equal widths and the
+mapper preserves the sample. An arm can require a zero context or disjoint
+windows. A map from `u16le` to `u16be` still changes byte order on this
+arm. A map from `u8` to `u16be` uses the ordinary element conversion.
 
 A [carried exchange](../Vive/Core/Optimize/ExchangeRuns.lean) moves one value through
 consecutive initialized cells of a buffer or fixed array. Each exchange puts the
@@ -1223,12 +1538,21 @@ handles any wrapping addition, failed access or overlap in order.
 [overflow proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean),
 [shifted float rows](../tests/integration/ambient_f32/rows.vive)
 
-When a unit-step loop indexes its view by its counter, the access on
-lap `k` uses index `first + k < stop`. The coalesced guard for four-byte
-cells uses `stop <= len(view) / 4` even when the first cell seeds a
+A loop that tests `i < stop` before each lap and increments `i` by one
+visits `i = first + k` on lap `k`. The [trip and span proofs](../Vive/Core/Optimize/Loops/IterationProof.lean)
+bound these visits even when a side exit ends the loop early. For a
+view of four-byte cells indexed by `i`, the coalesced guard uses `stop <= len(view) / 4` even when the first cell seeds a
 reduction and the loop starts at cell one. A view of exactly `stop`
-cells then reaches the fitted loop. The bound also covers a field
-offset within each cell. [Absolute counter proof](../Vive/Core/Optimize/Loops/Ordered.lean)
+cells then reaches the fitted loop. The [absolute counter proof](../Vive/Core/Optimize/Elision/OrderedProof.lean)
+also covers a field offset within each cell.
+
+When an earlier read contributes to an index, the [row planner](../Vive/Core/Optimize/IndexedRows.lean)
+checks the stability of each distinct entry guard. It shares the
+[loop invariant lookup](../Vive/Core/Optimize/Loops/Invariants.lean)
+with the window and field planners. An inconclusive lookup falls back
+to the original loop edges. The [arithmetic proof](../Vive/Core/Optimize/IndexedRows/Proof.lean)
+covers wrapping word operations. The [edge checker](../Vive/Core/Optimize/Elision/Rows.lean)
+validates each comparison and read bound the plan would omit.
 
 An integer map can start at any index and visit consecutive cells of
 different widths. If each stream uses the same index, take the smallest
@@ -1249,6 +1573,20 @@ a refusal. [`clip_whole`](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean)
 proves that the capacity tests cover the requested group. The planner
 checks read/write separation independently.
 
+The [instruction counts](../Vive/Core/Optimize/Loops/Work.lean) used
+for code growth charge at least one unit per site for both loops and
+specialized calls. The estimate of execution work omits moves and
+jumps. Each site contributes to its innermost loop, then each child
+loop adds its total to its parent. Offers for one worker share this table
+from the first query onward.
+
+The [selector](../Vive/Core/Optimize/Loops/Select.lean) prices each
+offer once per worker variant. Size and speed use the same growth
+budget and [quotes](../Vive/Core/Optimize/Loops/Cost.lean) to choose
+disjoint regions. The renderer reads the quoted minimum trip count
+for the [selected offer](../Vive/Core/Optimize/Loops/Selection.lean)
+or its fallback. A known trip count needs no guard.
+
 The [cost model](../Vive/Core/Optimize/Loops/Pricing.lean) counts
 the work of a partial group according to the schedule. A direct map
 can save a bounds check per remaining element. A short bulk copy can
@@ -1267,6 +1605,19 @@ multiplying a 64-bit index by two discards its top bit. The
 [stream validator](../Vive/Core/Optimize/Elision/Stream.lean) checks a
 second equation for the index **at the multiplication**. For a checked
 sum, it checks both the sum and the tested addend **at the comparison**.
+The [approved plan](../Vive/Core/Optimize/Loops/Ordered/Plan.lean) carries
+these [recurrences](../Vive/Core/Optimize/Elision/Stream/Certificate.lean)
+and the entry facts that justify each merged window. Predecessor lists
+and equations use the original instruction numbers even when the loop
+body is noncontiguous. On each internal edge admitted by the guards,
+the table supplies a predecessor equation for every fact required at
+the next instruction. Success and refusal share one recurrence check
+when their target, write set and assignment are identical.
+The planner checks the margins for all fields in one search. If any
+margin remains unproved, it tests each field’s endpoints.
+The renderer reads the [scratch and transfer plan](../Vive/Core/Optimize/Loops/Ordered/Body.lean)
+and [arithmetic and field guards](../Vive/Core/Optimize/Loops/Ordered/Guards.lean)
+without importing the searches that select them.
 On each admitted lap, [`Approved.fitted_arithmetic`](../Vive/Core/Optimize/Elision/OrderedProof.lean)
 proves that the high word is zero (`highZero`) or that the sum is at
 least the base term (`aboveBase`) or the lap term (`aboveLap`). Every
@@ -1334,8 +1685,10 @@ value through an argument or if another final value cannot be recovered.
 successful byte borrow attached to its allocation. A nested window adds
 its start to its parent’s offset. A row selected by a signed pitch
 keeps its width, but its offset can vary. This matters when rows
-overlap. The generated code checks separation unless the known ranges
-or the caller’s loans already establish it.
+overlap. The [separation query](../Vive/Core/Optimize/Loops/Backing/Descriptor.lean)
+uses the known ranges and the caller’s loans. The table retains the
+slot types used by the analysis, with a proof that they match the
+checked declaration. Unresolved byte views need a runtime check.
 
 For a counted byte append, the compiler first checks capacity and separation from
 the source. It can skip the separation test for a fresh allocation.
@@ -1464,7 +1817,15 @@ For a nonzero initial cursor a merged field can cross bit 63. Rotating
 each piece keeps the original positions across that boundary. The
 [field proofs](../Vive/Core/Optimize/Loops/Lanes/PackedWordProof.lean)
 establish the single-field shift and each doubling, including the merge
-with an arbitrary accumulator. The [native check](../tests/integration/loop_qualification/packed_word.py)
+with an arbitrary accumulator. The [packed-field fixture](../tests/integration/loop_qualification/packed_word.vive)
+uses static rows to vary the field width, origin and update. To inspect
+one generated procedure, run this command in `core/`.
+
+```sh
+lake exe vive loops tests/integration/loop_qualification/packed_word.vive sum_u16le_shifted --json
+```
+
+The [native check](../tests/integration/loop_qualification/packed_word.py)
 exercises shifted starts, unaligned views and partial writes.
 
 ### Reading a lane schedule
@@ -1489,7 +1850,7 @@ the temporary buffer. On success the worker writes them in source order,
 leaving gaps untouched. On refusal it replays the group from its first
 iteration so earlier writes remain visible.
 
-For a shift, the compiler uses the [bound at the loop header](../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean)
+For a shift, the compiler uses the [bound at the loop header](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 if the operand stays fixed. The same slot can supply a 32-bit value to
 one loop and a full word to another. A moving cursor needs a bound that
 covers its value in each lane.
@@ -1501,7 +1862,7 @@ also orders it against stores. Clang uses constrained arithmetic and
 hides constant operands that could fold under the wrong rounding mode.
 An outlined ambient expression executes in its caller's controls.
 
-A fitted group [captures](../Vive/Core/Native/PackedLanes.lean) its
+A fitted group [captures](../Vive/Core/Native/LaneInputs.lean) its
 scalar inputs and view bases before the lane loop. A fresh zero supplied
 by the [runtime](../runtime/ieee.h) distinguishes its evaluation from
 an earlier one across a provider call. It also prevents an identity
@@ -1597,7 +1958,7 @@ in all four rounding modes. One row writes a zero quotient over a
 later divisor in the same bank. Its first refusing division must raise
 divide-by-zero and stop before the following 0/0.
 [Packed emitter](../Vive/Core/Native/PackedLanes.lean),
-[C emitter](../Vive/Core/Native/LoopLanes.lean),
+[scalar group emitter](../Vive/Core/Native/LoopLanes/Group.lean),
 [boundary test](../tests/integration/ambient_f32/wide.c)
 
 After an operation that uses the caller's floating-point controls, a
@@ -1624,7 +1985,7 @@ nonzero starting index uses the usual clipped prefix.
 
 In `tagged_rows` the loop starts at zero. Reading the tags after the
 two rows proves both extents. Each start is a multiple of 68, so distinct
-rows cannot overlap. The [entry proof](../Vive/Core/Optimize/Loops/EntrySpan.lean)
+rows cannot overlap. The [entry analysis](../Vive/Core/Optimize/Loops/EntrySpan.lean)
 uses facts from successful accesses on every incoming path. It checks
 that neither the ordinal multiplication nor the tag offset can wrap.
 For `tagged_sum`, two inputs feed a third row. The planner checks
@@ -1692,7 +2053,8 @@ all packs and tests the resulting word once. A NaN in any sum replays
 the original counted loop before publishing results, preserving scalar
 payload selection. The schedule
 requires masked exceptions and the ordinary floating-point controls.
-[Matcher and lane order](../Vive/Core/Optimize/Loops/StreamFold.lean),
+[Matcher](../Vive/Core/Optimize/Loops/StreamFold.lean),
+[lane order](../Vive/Core/Optimize/Loops/StreamFoldProof.lean),
 [scheduled updates](../Vive/Core/Native/StreamFold.lean),
 [five-stream example](../tests/integration/typed_lanes/maps.vive)
 
@@ -1706,8 +2068,8 @@ all-zero blocks, then resumes at the first 64-bit word with a set bit.
 Every skipped add is +0 + +0 under the admitted floating-point controls.
 A negative zero or any NaN enters the ordered updates, and a scalar
 replay starts from the original index and seeds.
-[Zero-prefix proof](../Vive/Core/Optimize/Loops/StreamFold.lean),
-[seeded cases](../tests/integration/typed_lanes/check.py)
+[Zero-prefix proof](../Vive/Core/Optimize/Loops/StreamFoldProof.lean),
+[seeded cases](../tests/integration/typed_lanes/map_arithmetic.py)
 
 Each stream may start at its own constant byte offset, including
 overlapping windows of one input. The largest offset in each view and
@@ -1735,7 +2097,7 @@ column stays the same for either sign of pitch. The last two register
 groups can overlap within a row because they compute the same result and
 flags on the duplicate cells.
 
-The [planner](../Vive/Core/Optimize/Loops/Plan.lean) starts at a selected
+The [column planner](../Vive/Core/Optimize/Loops/Columns.lean) starts at a selected
 copy and looks for the update inside the following row loop. The update
 can use checked arithmetic. If a row fits, the sum of its byte offset and
 the scaled column index fits too. The [address proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
@@ -1744,10 +2106,10 @@ final NaN selection, each loop keeps its own schedule so the arithmetic
 can preserve observable payloads.
 
 [Shape and window](../Vive/Core/Optimize/Loops/Lanes/Pitched.lean),
-[lane order](../Vive/Core/Optimize/Loops/StreamFold.lean),
+[lane order](../Vive/Core/Optimize/Loops/StreamFoldProof.lean),
 [masked NaN proof](../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean),
 [register groups](../Vive/Core/Native/RepeatedLanes.lean),
-[reversed and short rows](../tests/integration/typed_lanes/check.py)
+[reversed and short rows](../tests/integration/typed_lanes/map_arithmetic.py)
 
 ## What additional loop structure buys
 
@@ -1777,9 +2139,68 @@ From `core/`, check the selection and the observable behavior separately. The fi
 
 ```sh
 python3 tests/integration/loop_report.py
-python3 tests/integration/typed_lanes/check.py
+python3 tests/integration/typed_lanes/map_windows.py
 ```
 
-For a new schedule, update its [report case](../tests/integration/loop_report.py) and add a [behavioral case](../tests/integration/typed_lanes/check.py) that would distinguish a wrong continuation from the source execution. Use the [optimizer workflow](../tools/optimizer.md) to isolate a pass, compare emitted C or reduce a failure.
+When adding an offer kind, give it a public spelling and register it in
+the [profile reader](../Vive/Core/Optimize/Loops/Policy.lean).
+For each offer, the [native backend](../Vive/Compiler/LoopReport/Recipes.lean)
+fills in a [report recipe](../Vive/Core/Optimize/Loops/Report/Recipe.lean)
+with the label, guards and lane outputs. The
+[text and JSON renderers](../Vive/Core/Optimize/Loops/Report.lean)
+combine that description with the selection and the region facts.
+
+For a new schedule, update its [report case](../tests/integration/loop_report.py). Choose an input where resuming at the wrong iteration would change a result or a byte in memory. Add it to the [word](../tests/integration/typed_lanes/words.py), [Sobel](../tests/integration/typed_lanes/sobel.py) or appropriate map client below.
+
+From the repository root, `./dev check loops --test core/tests/integration/typed_lanes/check.py` runs all six clients. Replace `check.py` with [`maps.py`](../tests/integration/typed_lanes/maps.py) for all four map clients or with a single filename to check just that behavior.
+
+| Behavior | Map client |
+| --- | --- |
+| Ordered reductions, counts and numeric conversions | [map_arithmetic.py](../tests/integration/typed_lanes/map_arithmetic.py) |
+| Floating-point flags, table lookups and loan overlap | [map_effects.py](../tests/integration/typed_lanes/map_effects.py) |
+| Predicates, masks and conditional writes | [map_masks.py](../tests/integration/typed_lanes/map_masks.py) |
+| Cell windows, record stores and planar rows | [map_windows.py](../tests/integration/typed_lanes/map_windows.py) |
+
+To check plan selection and execution on the modeled machine, run
+`./dev check loops --test core/tests/integration/loop_plans/Replay.lean`.
+The driver builds one [Lean executable](../tests/integration/loop_plans/Replay.lean)
+and runs six clients. Pass a single client path, such as
+`core/tests/integration/loop_plans/Reference.lean`, to isolate its cases.
+To supply a different packet, multiview or affine fixture, run
+`lake exe loopPlans maps FILE`, `lake exe loopPlans reference FILE` or
+`lake exe loopPlans affine FILE` in `core/`. The fixture must still
+satisfy the selected client’s expectations.
+
+To check [linear byte folds](../tests/integration/loop_qualification/linear_fold.vive),
+run `./dev check loops --test core/tests/integration/loop_qualification/linear_fold.py`.
+For the benchmark and eight variants, the client inspects each selected
+plan and compares Reference and C with an independent bit-at-a-time calculation.
+The variants include shorter recurrences, a live bit, a byte-dependent refusal
+and nonlinear feedback, all of which must retain scalar execution.
+
+For [affine transfers](../tests/integration/loop_affine/check.py), run
+`./dev check loops --test core/tests/integration/loop_affine/check.py`.
+The client compares Reference and C with independent byte images,
+including the prefix written before a short read or store. It checks
+overlapping views through the C entry and the ordered reductions
+through Rust. The [permutations](../tests/integration/loop_affine/words.vive)
+share one loop body. Inspect the tiled transfer with
+`vive loops core/tests/integration/loop_affine/words.vive permute`
+or use `permute_last` to observe the final word.
+
+For [channel scans](../tests/integration/channel_recurrences/rows.vive),
+run `./dev check loops --test core/tests/integration/channel_recurrences/check.py`.
+The client checks all linked workers for channel scheduling. It compares
+Reference and C with an independent scan in lane order, including the
+writes before a refused step and reads from a neighbouring channel.
+
+For loop-invariant code motion and induction-variable strength reduction,
+run `./dev check loops --test core/tests/integration/loop_plans/motion.py`.
+The same executable [checks both motion plans](../tests/integration/loop_plans/MotionRows.lean)
+and supplies the observed status, cursor and result for each Reference
+call. A [Rust caller](../tests/integration/loop_plans/motion.rs) checks
+the generated C and Rust workers against those observations.
+
+Use the [optimizer workflow](../tools/optimizer.md) to isolate a pass, compare emitted C or reduce a failure.
 
 Measure the cost that matters to the change. The [range-planning harness](../../benchmarks/studies/core/range_planning/README.md) separates discovery, analysis, selection, rendering and complete Core export. Clang or rustc compilation has its own clock. The [native suite](../../benchmarks/README.md) measures execution of generated code. For original measurements and controls, see [loop unification](../../benchmarks/results/2026-11-03-unified-loops/README.md) and [typed maps and transfers](../../benchmarks/results/2026-11-03-typed-loop-bodies/README.md).

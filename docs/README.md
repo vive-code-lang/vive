@@ -2,6 +2,8 @@
 
 [Write your first program](first-program.md). Run a Surface function, replace its loop with a formula and see how the range of an intermediate value affects the result. If you already have a program, [choose the command for your source file or package](../surface/BUILDING.md#choose-the-entry-point).
 
+Upgrading from draft 490? [Migrate your source and build commands](migration.md).
+
 ## Write a program
 
 [**Writing Vive**](agent-guide.md) is a standalone reference for coding agents and offline reading. It includes complete programs and shows what callers keep on each exit. Give the agent the raw Markdown followed by the task. On the manual site, choose **Read source**. If a tool truncates the text, load consecutive sections through **Maintain this file**.
@@ -43,3 +45,7 @@ Use the [research index](research/README.md) for proposals and their evidence, t
 ## Read offline
 
 From the repository root, run `make setup` after cloning or updating the [documentation dependencies](../requirements.txt). Run `./vive docs` and open [localhost:8787](http://localhost:8787). Press Ctrl+C to stop the server. To write the static reader to `site/`, use `./vive docs --build-only`.
+
+In **Search docs**, type a rule ID such as `VC-013` to open that rule in
+either specification. Search for a heading such as **Check what the reader
+sees** to jump to that section of a guide.

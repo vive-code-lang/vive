@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Syntax
+import Vive.Surface.Syntax.Cursor
 import ViveProofs.Parser.Pass
 
 /-! The parser consumes located tokens from one array. The next position
@@ -61,14 +61,25 @@ theorem accept_bind (f : Bool → Parse α) :
   rw [reads_bind]
   simp
 
-/-- Contextual place names and declared procedures can shadow keywords. -/
-def Named (s : Cursor) (n : String) : Prop := validName n ∨ s.hasPlace n
+/-- Logical fields and fresh places use the physical identifier alphabet.
+    A declared name may also carry a private expansion marker. -/
+def Named (s : Cursor) (n : String) : Prop :=
+  (if s.logicalFrame then Vive.Identifier.valid n else validName n) ∨ s.hasPlace n
+
+theorem acceptsName_iff : s.acceptsName n ↔ Named s n := by
+  simp [Cursor.acceptsName,Named]
+
+@[simp] theorem named_eof : Named s "<eof>" ↔ s.hasPlace "<eof>" := by
+  have invalid : Vive.Identifier.valid "<eof>" = false := by decide +kernel
+  simp [Named,validName,invalid]
 
 @[simp] theorem reads_identifier : Reads identifier s n t ↔
     token s = n ∧ Named s n.text ∧ advance s = t := by
   unfold identifier
   simp only [reads_bind, reads_take, reads_get, and_assoc, exists_and_left, exists_eq_left']
-  by_cases eq : token s = n <;> split <;> simp_all [Named, advance, Cursor.hasPlace]
+  have same : (advance s).acceptsName (token s).text = s.acceptsName (token s).text := rfl
+  rw [same, ← acceptsName_iff]
+  by_cases eq : token s = n <;> split <;> simp_all
 
 /-- The fields a read-only view of the input fixes. The mutable fields
     collect positions, calls, statement heads and uses of opened members. -/
@@ -94,6 +105,34 @@ theorem logical (h : Span s t) : t.logicalFrame = s.logicalFrame := by
   have e := congrArg Cursor.logicalFrame h.same
   exact e
 theorem names (h : Span s t) : t.hasPlace n = s.hasPlace n := congrArg (·.hasPlace n) h.same
+theorem named (h : Span s t) : Named t n ↔ Named s n := by simp [Named,h.names,h.logical]
 end Span
+
+/-- A numeral ends at a type delimiter or operator, or at the end of the span. -/
+def WholeNumbers (ts : Array Token) (first stop : Nat) : Prop :=
+  ∀ i, first ≤ i → i+1 < stop → ts[i]!.text.front.isDigit →
+    ¬(ts[i+1]!.text.front.isAlphanum ∨ ts[i+1]!.text.front = '_')
+
+theorem splitNumber_iff (ts : Array Token) (first stop : Nat) :
+    Parser.splitNumber? ts first stop = none ↔ WholeNumbers ts first stop := by
+  rw [Parser.splitNumber?]
+  split
+  · rename_i more
+    dsimp only
+    split
+    · rename_i bad
+      simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at bad
+      exact iff_of_false (by simp) (fun ok => ok first (by omega) more bad.1 bad.2)
+    · rename_i safe
+      simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at safe
+      rw [splitNumber_iff ts (first+1) stop]
+      constructor
+      · intro tail i lower upper digit joined
+        by_cases head : i = first
+        · subst i; exact safe ⟨digit,joined⟩
+        · exact tail i (by omega) upper digit joined
+      · exact fun all i left right => all i (by omega) right
+  · exact iff_of_true rfl (fun _ _ _ => by omega)
+termination_by stop - first
 
 end ViveProofs.Parser

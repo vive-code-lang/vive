@@ -51,7 +51,7 @@ private theorem scan (body : Body q code 4) (left : Position xs i as) (right : P
     refine At.write (body.site 10) 6 ys.size.toUInt64 rfl ?_
     refine At.write (body.site 11) 2 tag ?_ ?_
     · by_cases eq : i.toUInt64 = ys.size.toUInt64 <;> simp [tag,runOp,IR.Cmp.eval,readArg,liveAt,bind,Except.bind,
-        pure,Except.pure,state,Bank.put,Bank.set,eq,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+        pure,Except.pure,state,Bank.put,Bank.set,eq,packed_set,-Array.set!_eq_setIfInBounds]
     exact At.finish (body.site 12) (pair _ _ tag) rfl ⟨tag,rfl,rfl,rfl,finish right rfit⟩
   | cons a as ih =>
     refine load (body.site 1) rfl rfl (left.bound lfit) left ?_
@@ -59,14 +59,14 @@ private theorem scan (body : Body q code 4) (left : Position xs i as) (right : P
     | nil =>
       refine eof (body.site 2) rfl rfl (right.bound rfit) right ?_
       have rank : Rank lex (a::as) [] 2 := by constructor <;> simp [lex,precedes]
-      refine At.write (body.site 3) 2 2 rfl ?_
+      refine At.set (body.site 3) 2 rfl ?_
       exact At.finish (body.site 4) (pair _ _ 2) rfl ⟨2,rfl,rfl,rfl,rank⟩
     | cons b bs =>
       refine load (body.site 2) rfl rfl (right.bound rfit) right ?_
       refine cmp (body.site 5) a b rfl ?_ ?_
       · intro eq
         subst b
-        refine At.compute (body.site 8) 5 (increment i) rfl ?_
+        refine At.bin (body.site 8) (increment i) rfl ?_
         refine At.jump (body.site 9) ?_
         have run_ := ih left.next right.next
         apply At.weaken (At.rebase run_ rfl)
@@ -76,7 +76,7 @@ private theorem scan (body : Body q code 4) (left : Position xs i as) (right : P
         let tag := Words.rank a b
         refine At.compute (body.site 6) 2 (select a b ne) ?_ ?_
         · by_cases lt : a < b <;> simp [runOp,IR.Cmp.eval,readArg,liveAt,bind,Except.bind,pure,Except.pure,
-            Bank.put,Bank.set,lt,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+            Bank.put,Bank.set,lt,packed_set,-Array.set!_eq_setIfInBounds]
         exact At.finish (body.site 7) (pair _ _ tag) rfl ⟨tag,rfl,rfl,rfl,Rank.head ne⟩
 
 theorem fromInitial (body : Body q code 4) (initial : UInt64) : RelatedFrom initial .order p q .owner := by
@@ -85,7 +85,7 @@ theorem fromInitial (body : Body q code 4) (initial : UInt64) : RelatedFrom init
   let y := Value.owner v ys
   have out : Produces p pol (Machine.frame q (pair x y initial)) m (post x y xs.toList ys.toList m) := by
     refine Produces.start body (s := Words.bank x y initial) (n := 7) ?_ rfl
-    refine At.write (body.site 0) 5 0 rfl ?_
+    refine At.set (body.site 0) 0 rfl ?_
     exact At.rebase (scan body (.start xs) (.start ys) lfit rfit) rfl
   obtain ⟨fuel,_,_,_,ran,r,rfl,rfl,rfl,rank⟩ := out
   exact ⟨fuel,r,ran,IndexedSort.Rank.on rank⟩

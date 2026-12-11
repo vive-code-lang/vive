@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallEffects
-import Vive.Core.Requirements.Graph
+import Vive.Core.CallEffects.Faults
+import Vive.Core.CallEffects.Restrictions
+import Vive.Core.Check.BankEffects
+import Vive.Core.Requirements.Predicate
+import Vive.Core.Requirements.Uses
 
 namespace Vive.Core.Requirements
 
@@ -10,7 +13,7 @@ structure Site where
   instruction : Instr
   transferred : Option (List Nat)
   bindings : Option (List (String × Ty)) := none
-  conditional : Option (Application × List Nat) := none
+  conditional : Option (ProcInstance × List Nat) := none
 
 private def keyInstruction : Op → Bool
   | .hash .. | .equal .. | .compareKeys .. | .hashRef .. | .relateRefs .. => true
@@ -49,7 +52,14 @@ def Site.call (q : CheckedProc) (s : Site) : Option (String × Call) := do
   guard (!bindings.isEmpty)
   return (name, ⟨q.decl.name, q.decl.body[s.pc]!.location, bindings⟩)
 
-private def Site.operation? (q : CheckedProc) (p : Checked) (s : Site) : Option Use := do
+/-- A static method without a default needs a binding at an ordinary
+    call site and at a foreign driver's callback. -/
+@[inline] def bindingUse? (method? : String → Option ProcedureBindings)
+    (location name : String) (types : List Ty) : Option Use :=
+  if (method? name).any (!·.hasDefault) then some ⟨.binding ⟨name,types⟩, location, .call name, none⟩
+  else none
+
+private def Site.operation? (q : CheckedProc) (method? : String → Option ProcedureBindings) (s : Site) : Option Use := do
   let .step op .. := s.instruction | none
   let loc := q.decl.body[s.pc]!.location
   let ty := fun i => q.decl.slots[i]!.ty
@@ -72,16 +82,14 @@ private def Site.operation? (q : CheckedProc) (p : Checked) (s : Site) : Option 
     return property .integer t "slice.equal"
   | .relateRefs .equal _ i _ => return property .key (referent i) "ref.eq"
   | .relateRefs .compare _ i _ => return property .order (referent i) "ref.cmp"
-  | .call name args .. =>
-    guard ((p.methods.lookup name).any (!·.hasDefault))
-    return ⟨.binding name args, loc, .call name, none⟩
+  | .call name args .. => bindingUse? method? loc name args
   | _ => none
 
 def Site.dispose (q : CheckedProc) (s : Site) (t : Ty) : Use :=
   ⟨.property .dispose t, q.decl.body[s.pc]!.location,
    if s.instruction matches .step (.drop _) .. then .direct "drop" else .direct "fault unwind", none⟩
 
-def Site.guarded (q : CheckedProc) (s : Site) (app : Application) (t : Ty) : Use :=
+def Site.guarded (q : CheckedProc) (s : Site) (app : ProcInstance) (t : Ty) : Use :=
   ⟨.disposeOnFault app t, q.decl.body[s.pc]!.location, .direct "fault unwind", none⟩
 
 private def Site.sharedBanks (q : CheckedProc) (p : Checked) (s : Site) : List Use := Id.run do
@@ -94,7 +102,7 @@ private def Site.sharedBanks (q : CheckedProc) (p : Checked) (s : Site) : List U
       some ⟨.sharedBank ⟨name,types⟩ j, q.decl.body[s.pc]!.location, .direct s!"repeated byte slot '{slot.name}'", none⟩
     else none
 
-def Site.uses (q : CheckedProc) (p : Checked) (s : Site) : List Use :=
+def Site.uses (q : CheckedProc) (p : Checked) (s : Site) (method? := fun n => p.methods.lookup n) : List Use :=
   let bulk : Option (List Use) := (do
     let .step op .. := s.instruction | none
     let (dst,uses) ← bulkUses op
@@ -102,7 +110,7 @@ def Site.uses (q : CheckedProc) (p : Checked) (s : Site) : List Use :=
     return uses.map fun k => ⟨.property k elem, q.decl.body[s.pc]!.location, .direct "buffer element copy", none⟩)
   let guarded := s.conditional.toList.flatMap fun (app, passed) =>
     (s.held q passed).map (s.guarded q app)
-  let direct := match s.operation? q p with
+  let direct := match s.operation? q method? with
     | some use@⟨.bytePlain elem, loc, _, _⟩ =>
       if q.decl.body[s.pc]!.words.head? == some "view.int_bytes" then
         [⟨.property .integer elem, loc, .direct "view.int_bytes", none⟩, use]

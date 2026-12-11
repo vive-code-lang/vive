@@ -45,24 +45,24 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (x : Needle v) (ok : Va
   obtain ⟨_,b,a,i,hit,ran,res⟩ := Find.worker (m:=m) (pol:=pol) g.findJob x ok
   rw [←res.happens]
   let u := (Bank.empty.set 0 (some v.object)).set 1 (some x.needle)
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   have initial := Traversal.initialSlots (n:=3) (args x none) u rfl (by
     intro j h; simp [u,Bank.set,Bank.empty,show 0≠j by omega,show 1≠j by omega]) 12
   refine Produces.start g.body (n:=15) (s:=u) ?_ initial
   refine Records.unpack (g.body.site 0) (Replace.original v) rfl ?_
-  refine At.write (g.body.site 1) 12 0 rfl ?_
-  refine At.write (g.body.site 2) 13 0 rfl ?_
-  refine At.write (g.body.site 3) 14 0 rfl ?_
+  refine At.set (g.body.site 1) 0 rfl ?_
+  refine At.set (g.body.site 2) 0 rfl ?_
+  refine At.set (g.body.site 3) 0 rfl ?_
   refine At.borrow (g.body.site 4) x.needle rfl ?_
   refine At.call g.find (g.body.site 5) (fun s => ((s.set 12 (reg a)).set 13 (reg i)).put 14 hit) ran rfl
-    (by exact Nat.le_refl 7) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+    (Resident.restore_three rfl) ?_
   cases b
   · refine At.clear (g.body.site 12) 3 rfl ?_
-    refine At.write (g.body.site 8) 2 0 rfl ?_
+    refine At.set (g.body.site 8) 0 rfl ?_
     refine Records.pack (g.body.site 9) (Replace.original v) rfl ?_
     exact At.finish (g.body.site 10) (args x (word 0)) rfl ⟨rfl,rfl,rfl⟩
   · refine At.clear (g.body.site 11) 3 rfl ?_
-    refine At.write (g.body.site 6) 2 1 rfl (At.jump (g.body.site 7) ?_)
+    refine At.set (g.body.site 6) 1 rfl (At.jump (g.body.site 7) ?_)
     refine Records.pack (g.body.site 9) (Replace.original v) rfl ?_
     exact At.finish (g.body.site 10) (args x (word 1)) rfl ⟨rfl,rfl,rfl⟩
 
@@ -91,10 +91,10 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (x : Needle v) (ok : Va
     ∃ n, Returns p pol n (Machine.frame q (args x none)) m true (args x (word (tag x.rank.isSome))) m := by
   obtain ⟨_,run_⟩ := Has.worker (pol:=pol) (m:=m) g.containsJob x ok
   let ans := word (tag x.rank.isSome)
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=4) (s:=(Bank.empty.set 0 (some (.record [v.object]))).set 1 (some x.needle)) ?_ rfl
   refine Records.unpack (g.body.site 0) [v.object] rfl ?_
-  refine At.call g.contains (g.body.site 1) (·.set 2 ans) run_ rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+  refine At.call g.contains (g.body.site 1) (·.set 2 ans) run_ rfl (restore_set rfl) ?_
   refine Records.pack (g.body.site 2) [v.object] rfl ?_
   exact At.finish (g.body.site 3) (args x ans) rfl ⟨rfl,rfl,rfl⟩
 

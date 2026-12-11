@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Mapped.Worker.Products
+import Vive.C.Scalar.Expressions
+import Vive.C.Scalar.Function
+import Vive.C.Mapped.Worker.Syntax
+import Vive.C.Mapped.Worker.Typedefs
 
 namespace Vive.C.Mapped.Body.Parser
 open Scalar (Tokens)
@@ -30,26 +33,14 @@ def declaration (param : Bool) (ts : Tokens) (types : Products := {}) : Option (
   let (ty,rest) ← match param,ts with
     | false,.name "uint32_t" :: rest => some (.lowWord,rest)
     | _,_ => typeName types ts
-  let (ptr,rest) := match rest with
-    | .symbol "*" :: .name "restrict" :: tail | .symbol "*" :: .name "VV_RESTRICT" :: tail => (true,tail)
-    | .symbol "*" :: tail => (true,tail)
-    | tail => (false,tail)
-  let .name id :: rest := rest | none
-  guard ((param || !ptr) && Scalar.Lexer.identifier id)
+  let ((id,ptr),rest) ← Scalar.Parser.declarator (if param then .restricted else .valueOnly) rest
   return (⟨0,id,ty,ptr⟩,rest)
 
 def localSlot (name : String) := if name.startsWith "s" then (name.drop 1).toNat? else none
 
-private def locals (types : Products) : Nat → Tokens → Vars × Tokens
-  | 0,ts => ([],ts)
-  | n+1,ts => match declaration false ts types with
-    | some (x,.symbol ";" :: rest) =>
-      match localSlot x.name with
-      | some slot =>
-        let (vs,rest) := locals types n rest
-        ({x with slot} :: vs,rest)
-      | none => ([],ts)
-    | _ => ([],ts)
+private def localVar (types : Products) : Scalar.TokenReader Variable := fun ts => do
+  let (v,rest) ← declaration false ts types
+  return ({v with slot := ← localSlot v.name},rest)
 
 private def signature (types : Products) : Tokens → Option (String × Vars × Tokens)
   | .name "bool" :: ts => do
@@ -58,7 +49,7 @@ private def signature (types : Products) : Tokens → Option (String × Vars × 
   | _ => none
 
 def declarations (types : Products) : Scalar.Parser.Declarations Variable :=
-  ⟨signature types,fun ts => locals types ts.length ts,Variable.name⟩
+  ⟨signature types,Scalar.Parser.localDeclsWith (localVar types),Variable.name⟩
 
 def place (ts : Tokens) : Option (Scalar.Place × Tokens) := do
   let (.outer p,rest) ← Scalar.Parser.object {} ts | none

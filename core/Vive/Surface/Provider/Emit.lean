@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Provider
-import Vive.Surface.Host
+import Vive.Surface.Provider.Plans
+import Vive.Surface.Host.Path
+import Vive.Surface.Host.Types
 import Vive.Surface.Lowering.Numeric
+import Vive.Surface.Lowering.Views
 
 namespace Vive.Surface.Lowering
 
@@ -92,12 +94,7 @@ def borrowArgument (eval : Expr → Emit Value) (e : Expr) (carrier : Core.Ty) :
   let original := (← findVar t).name
   let start ← snapshotWord eval first
   let past ← snapshotWord eval stop
-  let n ← slot
-  let len ← slot
-  emit s ["le",start,past,"else",← refusal]
-  emit s [if carrier == .span then "span.len" else "bytes.len",n,original]
-  emit s ["le",past,n,"else",← refusal]
-  emit s ["sub",len,past,start]
+  let len ← windowCount s (carrier == .span) original start past
   let child ← localSlot ("?:" ++ carrier.spelling)
   return (child,some ⟨if carrier == .span then "span.open" else "bytes.window", child,original,start,len⟩)
 
@@ -167,8 +164,7 @@ private def emitCall (eval : Expr → Emit Value) (s : Site) (args : Array Expr)
     writeWords s logical (#[toString ordinal] ++ words)
     for (f,i) in plan.formals.zipIdx do
       if f.ty != .word then continue
-      let live := if success then f.ok else f.err
-      if live then emit s ["drop",homes[i]!]
+      if Provider.liveOn f success then emit s ["drop",homes[i]!]
       if !f.entry then continue
       emit s ["set",homes[i]!,"0"]
     guardFields s arms[ordinal]!.2 (logical.extract 1 logical.size)

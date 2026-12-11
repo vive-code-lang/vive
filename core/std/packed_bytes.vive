@@ -159,7 +159,7 @@ fn copy_range edit dest:PackedBytes edit source:&PackedBytes val at start count
     # Both partial last words have zero padding. Copy that entire
     # word when the two ranges end at their aligned storage limits.
     if left && !(from & 7) && limit == source.size && at + count == capacity
-      words += 1
+      words++
       left = 0
     read_slot write_slot = from >> 3, to >> 3
     shift = (from & 7) * 8
@@ -195,7 +195,7 @@ fn ascii_end edit key, start limit -> next
     if bits
       clz position bits
       return min(limit, 8 * slot + (position >> 3))
-    slot += 1
+    slot++
   return limit
 
 fn starts_with(edit key prefix:&PackedBytes) -> found
@@ -221,7 +221,7 @@ fn bytes_hash src -> hash
   expand FoldWord state n
   expand SplitMix64 state hash shifted
 
-fn eq_bytes edit key edit src -> equal
+fn eq_bytes edit key src -> equal
   store := &key.data
   if key.size != src.len return 0
   expand PackedWords src MatchPackedWord store

@@ -1,5 +1,5 @@
 """Lossless receipts checked against frozen literals, not compiler answers."""
-from copy import deepcopy
+from surface.tests.retained_evidence.receipts import ReceiptFormat, write_receipts
 import json
 from pathlib import Path
 import re
@@ -18,55 +18,17 @@ COMPATIBILITY=[('ok0-err0-separate-err-first','manual'),
     ('ok3-err0-separate-ok-first','lazy-shared-run'),
     ('ok2-err2-shared-ok-first','ordinary-inline-run')]
 
-
-def expand(data):
-    if 'format' not in data:return deepcopy(data)
-    result=deepcopy(data);assert result.pop('format')=='word-arity-matrix-receipts-v1'
-    pools=result.pop('receipt_pools')
-    for section,names in FIELDS.items():
-        for row in result[section]:
-            for name in names:
-                if name+'_receipt' in row:
-                    index=row.pop(name+'_receipt');assert type(index) is int and 0<=index<len(pools[name])
-                    row[name]=deepcopy(pools[name][index])
-    return result
+receipts = ReceiptFormat('word-arity-matrix-receipts-v1', FIELDS)
+expand = receipts.expand
 
 
 def archive(data):
     validate(data)
-    result=deepcopy(data);result['format']='word-arity-matrix-receipts-v1'
-    result['receipt_pools']=pools={name:[] for names in FIELDS.values() for name in names}
-    keys={name:{} for name in pools}
-    for section,names in FIELDS.items():
-        for row in result[section]:
-            for name in names:
-                if name in row:
-                    value=row.pop(name);key=json.dumps(value,sort_keys=True,separators=(',',':'))
-                    if key not in keys[name]:keys[name][key]=len(pools[name]);pools[name].append(value)
-                    row[name+'_receipt']=keys[name][key]
-    assert expand(result)==data
-    return result
+    return receipts.archive(data)
 
 
-def write_archive(path,data):
-    """Standard JSON with one receipt/pool value per line, preserving content."""
-    encoded=archive(data);lines=['{']
-    for index,(name,value) in enumerate(encoded.items()):
-        prefix='  '+json.dumps(name)+': '
-        if isinstance(value,list):
-            lines.append(prefix+'[')
-            lines.extend('    '+json.dumps(row,separators=(',',':'))+(',' if i+1<len(value) else '') for i,row in enumerate(value))
-            lines.append('  ]'+(',' if index+1<len(encoded) else ''))
-        elif name=='receipt_pools':
-            lines.append(prefix+'{')
-            for j,(key,pool) in enumerate(value.items()):
-                lines.append('    '+json.dumps(key)+': [')
-                lines.extend('      '+json.dumps(row,separators=(',',':'))+(',' if i+1<len(pool) else '') for i,row in enumerate(pool))
-                lines.append('    ]'+(',' if j+1<len(value) else ''))
-            lines.append('  }'+(',' if index+1<len(encoded) else ''))
-        else:lines.append(prefix+json.dumps(value)+(',' if index+1<len(encoded) else ''))
-    lines.append('}');path.write_text('\n'.join(lines)+'\n')
-    assert expand(json.loads(path.read_text()))==data
+def write_archive(path, data):
+    write_receipts(path, archive(data))
 
 
 def answer(case):
@@ -76,7 +38,7 @@ def answer(case):
 def validate(data):
     from importlib import import_module
     factory=import_module('surface.tests.libraries.multi-output.arities.sources')
-    data=expand(data)
+    data = receipts.view(data)
     assert data['status']=='passed' and data['route']=='internal-word-arity-matrix-v1'
     assert data['source_dirty'] is False and data['normal_admission'] is False and data['oracle_freeze']=='fc514362'
     for name in ('source_revision','core_tools_built_from'):assert re.fullmatch('[0-9a-f]{40}',data[name])
@@ -146,9 +108,10 @@ def validate(data):
         assert row['source']==factory.source(family) and row['status']=='experimental-structured-word-emission'
         assert row['public_admission'] is False and row['inputs']==3 and row['outputs']==subject['width']
         assert row['storage']==subject['storage'] and row['mappings']
+        lines = row['source'].splitlines()
         for mapping in row['mappings']:
-            assert 0<mapping['line']<=len(row['source'].splitlines())
-            assert 0<mapping['column']<=len(row['source'].splitlines()[mapping['line']-1])
+            assert 0 < mapping['line'] <= len(lines)
+            assert 0 < mapping['column'] <= len(lines[mapping['line'] - 1])
         api=row['api'];entry=row['entry'];assert api['profile']=='scalar-0' and api['module']=='word_arity_candidate'
         assert api['functions']=={entry:dict(parameters=[['seed','Seed'],['mode','Mode'],['corrupt','Corrupt']],result='Answer' if entry=='run' else 'Seed')}
         assert re.fullmatch('[0-9a-f]{64}',api['fingerprint'])

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Syntax
+import Vive.Surface.Syntax.Cursor
 import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Logical.ColumnTest
 
@@ -30,12 +30,13 @@ def value (ts : Array Token) (i stop : Nat) (clause := false) (call := false) : 
   let first := ts[i]!.text
   let j := pathEnd ts (i+1) stop
   let receiver := j > i+1 && Calls.adjacent ts (i+1)
+  let staticCall := first == "static" && ts[i+1]?.any (·.text == "(")
   if !clause && (first == "stop" || Calls.callee ts i stop != i ||
-      (Calls.reserved.contains first && !receiver)) then return false
+      (Calls.reserved.contains first && !receiver && !staticCall)) then return false
   if statementTokens ts i stop then return false
   if clause && first == "try" then return true
   if first == "." then return ts[i+1]!.text == "("
-  if ["(","!","~","-","::"].contains first then return true
+  if ["(","[","!","~","-","::"].contains first then return true
   if !(Calls.atom ts i) then return first == ":" && ts[i+1]!.text == ":"
   if j >= stop then return j == stop
   let op := ts[j]!.text

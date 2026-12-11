@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Composition.Reader
+import Vive.Core.Declarations.Linked
 import Vive.Compiler.Correspondence.Alignment
 import Vive.Compiler.Optimization.Reader
 
@@ -43,27 +45,40 @@ theorem Exact.run (cert : Exact p q root)
 
 inductive Certificate (p q : Checked) (root : String) (mode : Assumptions := .frame) where
   | exact (aligned : Exact p q root)
-  | projected (checked : Evidence ⟨Inspect.declarations p, mode⟩ p q root)
+  | projected (checked : Evidence ⟨p.declarations, mode⟩ p q root)
 
 open FrameOccupancy
 
 abbrev Frames (p : Checked) (root : String) :=
-  Except Failure (Composition.Certificate (Inspect.declarations p) p root true)
+  Except Failure (Composition.Certificate p.declarations p root true)
 
 def projectWith (p q : Checked) (root : String) (frames : Thunk (Frames p root)) (choices : List Worker) (mode : Assumptions) :
     Except Failure (Certificate p q root mode) := do
-  let workers ← checkProjection ⟨Inspect.declarations p,mode⟩ p q root choices
+  let workers ← checkProjection ⟨p.declarations,mode⟩ p q root choices
   if h : mode = .unrestricted then
     if widths : Widths p then return .projected ⟨workers,.widths h widths⟩
     throw ⟨root,none,"cannot establish the width of a called frame"⟩
   else return .projected ⟨workers,.frames h (← frames.get)⟩
 
 def validate (p q : Checked) (root : String)
-    (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied (Inspect.declarations p) p root)
+    (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied p.declarations p root)
     (choices : List Worker := []) (mode : Assumptions := .frame) :
     Except Failure (Certificate p q root mode) := do
   if let .ok aligned := align p q root then return .exact aligned
   projectWith p q root frames choices mode
+
+def providerFree (p : Checked) := p.procs.all (·.decl.nativeLeaf.isNone)
+
+/-- Find the weakest reply contract under which this graph validates. -/
+def inspectGraph (p q : Checked) (root : String)
+    (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied p.declarations p root)
+    (picks : List Worker := []) :
+    Except Failure ((mode : Assumptions) × Certificate p q root mode) := do
+  if let .ok aligned := align p q root then return ⟨.frame,.exact aligned⟩
+  let modes := if providerFree p then [Assumptions.frame,.unrestricted] else [.unrestricted,.frame]
+  for mode in modes do
+    if let .ok cert := projectWith p q root frames picks mode then return ⟨mode,cert⟩
+  return ⟨.byValue,← projectWith p q root frames picks .byValue⟩
 
 /-- Alignment requires the same foreign replies. A projection can also
 rely on the selected reply contract to justify a deleted read or a substitution. -/
@@ -81,8 +96,6 @@ theorem Certificate.requires_of (cert : Certificate p q root mode) (entry : p.fi
   cases cert with
   | exact _ => trivial
   | projected _ => exact ⟨fun _ found => by cases Option.some.inj (found.symm.trans entry); exact inputs,supply⟩
-
-def providerFree (p : Checked) := p.procs.all (·.decl.nativeLeaf.isNone)
 
 theorem supplies (local_ : providerFree p) : Provider.Supplies p oracle contract := by
   intro name proc leaf resolved native

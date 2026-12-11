@@ -67,29 +67,40 @@ theorem entire_iff (h : ofCode code = .ok flow) : flow.allReachable ↔ Entire c
   · intro all pc valid
     exact (Array.getElem?_eq_some_iff.mp ((bits pc).mpr ((all pc).mpr (width ▸ valid)))).2
 
+private theorem foldLive_eq (code : Array Instr) (live : Array Bool) (init : α) (step : α → Instr → Nat → α) :
+    foldLive code live init step =
+      (List.range live.size).foldl (fun acc n => if live[n]! then step acc code[n]! n else acc) init := by
+  let update := fun (n : Nat) (acc : α) => if live[n]! then step acc code[n]! n else acc
+  simp [foldLive,Std.Range.forIn'_eq_forIn'_range',Id.run]
+  apply Eq.trans (b := forIn' (m := Id) (List.range live.size) init (fun n _ xs => ForInStep.yield (update n xs)))
+  · apply List.forIn'_congr List.range_eq_range'.symm rfl
+    intro n valid xs
+    dsimp only [update]
+    have bound := List.mem_range.mp valid
+    rw [getElem!_pos live n bound]
+    cases h : live[n] <;> simp [h]
+  · rw [List.forIn'_yield_eq_foldl,List.foldl_attach (f := fun xs n => update n xs)]
+
 theorem selectLive_eq (code : Array Instr) (live : Array Bool) (select : Instr → Nat → Option α) :
     selectLive code live select = (List.range live.size).filterMap (fun n => if live[n]! then select code[n]! n else none) := by
-  let selected := fun n : Nat => if live[n]! then select code[n]! n else none
-  let add := fun (n : Nat) (xs : List α) => match selected n with
-    | some v => v :: xs
-    | none => xs
-  have eq : selectLive code live select = ((List.range live.size).foldl (fun xs n => add n xs) []).reverse := by
-    simp [selectLive,Std.Range.forIn'_eq_forIn'_range',Id.run]
-    apply Eq.trans (b := forIn' (m := Id) (List.range live.size) [] (fun n _ xs => ForInStep.yield (add n xs)))
-    · apply List.forIn'_congr List.range_eq_range'.symm rfl
-      intro n valid xs
-      have bound := List.mem_range.mp valid
-      dsimp [add,selected]
-      rw [getElem!_pos live n bound]
-      cases h : live[n] <;> cases value : select code[n]! n <;> simp [h,value]
-    · rw [List.forIn'_yield_eq_foldl, List.foldl_attach (f := fun xs n => add n xs)]
-  rw [eq]
-  have same (ns : List Nat) : ns.foldl (fun xs n => add n xs) [] = (ns.filterMap selected).reverse := by
-    apply Eq.trans (b := (ns.filterMap selected).foldl (fun xs n => n :: xs) [])
-    · rw [List.foldl_filterMap]
-      congr 1
-    · rw [List.foldl_eq_foldr_reverse]; simp
-  rw [same,List.reverse_reverse]
+  unfold selectLive
+  rw [foldLive_eq]
+  let f := fun n : Nat => if live[n]! then select code[n]! n else none
+  change _ = (List.range live.size).filterMap f
+  apply Eq.trans (b := (((List.range live.size).filterMap f).foldl (fun rows row => row :: rows) []).reverse)
+  · rw [List.foldl_filterMap]
+    congr 2
+    funext rows n
+    cases h : live[n]! <;> cases value : select code[n]! n <;> simp [f,h,value]
+  · simp
+
+theorem foldLive_rows (code : Array Instr) (live : Array Bool) (init : α) (step : α → Instr → Nat → α) :
+    foldLive code live init step =
+      (selectLive code live fun ins pc => some (ins,pc)).foldl (fun xs pair => step xs pair.1 pair.2) init := by
+  rw [foldLive_eq,selectLive_eq,List.foldl_filterMap]
+  congr 1
+  funext rows n
+  cases live[n]! <;> rfl
 
 /-- The selection sees exactly the marked instructions of the actual
     frame, including their program counters. -/
@@ -137,9 +148,57 @@ theorem calls_iff (h : ofCode code = .ok flow) : (n,ts) ∈ flow.calls ↔ Direc
   · rintro ⟨pc,args,ws,y,n,seen,fetch⟩
     exact ⟨pc,_,seen,fetch,rfl⟩
 
+theorem firstLive_eq (code : Array Instr) (live : Array Bool) (select : Instr → Nat → Option α) :
+    firstLive code live select = (selectLive code live select).head? := by
+  rw [selectLive_eq,List.head?_filterMap]
+  let pick := fun n : Nat => if live[n]! then select code[n]! n else none
+  let step := fun (n : Nat) (old : Option α) => match pick n with
+    | some v => ForInStep.done (some v)
+    | none => ForInStep.yield old
+  simp [firstLive,Std.Range.forIn'_eq_forIn'_range',Id.run]
+  apply Eq.trans (b := forIn' (m := Id) (List.range live.size) none fun n _ => step n)
+  · apply List.forIn'_congr List.range_eq_range'.symm rfl
+    intro n valid old
+    have bound := List.mem_range.mp valid
+    dsimp [step,pick]
+    rw [getElem!_pos live n bound]
+    cases h : live[n] <;> cases value : select code[n]! n <;> simp [h,value]
+  have walk (ns : List Nat) :
+      forIn' (m := Id) ns none (fun n _ => step n) = ns.findSome? pick := by
+    induction ns with
+    | nil => rfl
+    | cons n ns ih =>
+      rw [List.forIn'_cons,List.findSome?_cons]
+      cases e : pick n <;> simp [step,e]
+      simpa [step] using ih
+  exact walk _
+
 end Vive.Core.ProcFlow
 
 namespace Vive.Core.CheckedProc
+
+theorem foldReachable_eq (q : CheckedProc) (init : α) (step : α → Instr → Nat → α) :
+    q.foldReachable init step = (do return (← q.reachable).foldl (fun acc row => step acc row.1 row.2) init) := by
+  simp only [foldReachable,reachable,filterMapReachable,bind_assoc,pure_bind,ProcFlow.foldLive_rows]
+
+theorem firstReachable?_eq (q : CheckedProc) (select : Instr → Nat → Option α) :
+    q.firstReachable? select = (do return (← q.filterMapReachable select).head?) := by
+  simp only [firstReachable?,filterMapReachable,bind_assoc,pure_bind,ProcFlow.firstLive_eq]
+
+theorem anyReachable_eq (q : CheckedProc) (test : Instr → Bool) :
+    q.anyReachable test = (do return (← q.reachable).any (fun x => test x.1)) := by
+  unfold anyReachable reachable
+  rw [firstReachable?_eq]
+  unfold filterMapReachable
+  cases q.bodyFlow
+  · rfl
+  rename_i f
+  simp only [bind,Except.bind,pure,Except.pure,Except.ok.injEq,ProcFlow.selectLive_eq,List.head?_filterMap]
+  generalize List.range f.live.size = ids
+  induction ids with
+  | nil => rfl
+  | cons i rest ih => cases active : f.live[i]! <;> cases hit : test q.code[i]! <;> simp [active,hit,ih]
+
 variable {q : CheckedProc}
 
 def LocalBody (q : CheckedProc) := q.decl.nativeLeaf = none ∧ q.decl.isMethod = false

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.WorkerExecution
+import Vive.Core.Reference.InstructionStep
 import ViveProofs.Renderer.Floating.Flow.Division
 import ViveProofs.Renderer.Floating.Flow.Tables
 import ViveProofs.Renderer.Floating.Flow.Cells
@@ -21,7 +21,7 @@ namespace ViveProofs.Renderer.Floating.Flow
 open Vive.Core Native Reference Reference.Machine
 open Vive.C.Scalar (Status Store)
 open Vive.C.Floating (Worker Platform)
-open FloatingC.Flow (Image Issued)
+open FloatingC.Flow (Image)
 open Arithmetic (AtPhysicalFrame)
 open Arithmetic.Floating (Prediction Completion successor reachable_floating)
 open Arithmetic.Floating.Sequence (Choose)
@@ -72,7 +72,7 @@ private theorem extend_move (run : Machine.advance p policy f [] m = .ok (.next 
   cases stack with
   | nil => exact run
   | cons parent rest =>
-    have more := ParallelReturn.advance_with_caller p policy f [] m parent rest
+    have more := Machine.advance_stack p policy f [] m (parent :: rest)
     rw [run] at more
     exact more
 
@@ -242,7 +242,7 @@ private theorem projected (plan : FloatingC.Flow.Projection.Plan c.proc c.worker
   obtain ⟨⟨start,visit⟩,obj⟩ := here.cells.low plan
   obtain ⟨_,_,fetch,target,rule,covered⟩ := plan.points pc here.listed
   change c.worker.fetch _ = some _ at target
-  let mask := FloatingC.Flow.Projection.mask c.proc c.places
+  let mask := ScalarC.Low.mask c.proc c.places
   have apart := separate (q:=c.proc) (indexed c.definition)
   have carry {k : Nat} {next final ins}
       (fetch : c.proc.code[pc]? = some ins) (edge : k ∈ Instr.successors ins)

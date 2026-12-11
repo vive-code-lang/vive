@@ -1,4 +1,4 @@
-import Vive.Source.Signature
+import Vive.Source.Signature.Types
 import Vive.Core.LayoutFamilies
 import Vive.Core.LiteralTable
 import Vive.Source.Ambient
@@ -9,8 +9,10 @@ namespace Vive.Core.Syntax
 
 open Vive.SourceSlots (identifier)
 
-def expectedDeclaration : String :=
-  "expected an import, type, record, resource, procedure, method, binding, table or map declaration"
+def expectedDeclaration : List String → String
+  | "private" :: "host" :: _ =>
+    "A borrowed host schema must be public. Write 'pub host' in a module or 'host' in an indented file."
+  | _ => "expected an import, type, record, resource, procedure, method, binding, table or map declaration"
 
 structure RawProc where
   peer? : Option String := none

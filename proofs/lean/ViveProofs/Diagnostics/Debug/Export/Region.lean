@@ -9,7 +9,7 @@ open Vive.Core
 namespace Region
 
 def Closed (q : CheckedProc) (site : Parallel.Site) :=
-  ¬site.inside 0 ∧ ∀ x ∈ q.code.toList.zipIdx, ¬Parallel.Site.forbidden site x
+  ¬site.inside 0 ∧ ∀ (pc : Nat) (ins : Instr), q.code[pc]? = some ins → ¬site.forbidden pc ins
 
 private theorem empty {a b c : Nat} (no : ¬[a,b,c].contains 0) : ¬(0 == a || 0 == b || 0 == c) := by
   simp [or_assoc] at no ⊢
@@ -32,7 +32,8 @@ theorem closed (admitted : Parallel.site q pc = .ok s) : Closed q s := by
   rename_i _ scan
   cases ok
   refine ⟨empty noentry,?_⟩
-  simpa [Parallel.outside] using scan
+  intro pc ins read blocked
+  exact scan ((Parallel.outside_iff _ _).mpr ⟨pc,ins,read,blocked⟩)
 
 private theorem edge {ins : Instr} (next : dst ∈ ins.successors) : (dst,()) ∈ ins.mapEdges () (fun _ _ => ()) := by
   cases ins <;> simp [Instr.successors,Instr.edges,Instr.mapEdges] at *
@@ -41,8 +42,7 @@ private theorem edge {ins : Instr} (next : dst ∈ ins.successors) : (dst,()) �
 
 theorem Closed.incoming {pc : Nat} (c : Closed q s) (into : s.inside dst) (from_ : q.code[pc]? = some ins)
     (next : (dst,()) ∈ ins.mapEdges () (fun _ _ => ())) : pc = s.gate ∨ pc = s.leftPC := by
-  have pair : (q.code.toList.zipIdx)[pc]? = some (ins,pc) := by simp [List.getElem?_zipIdx,from_]
-  have allowed := c.2 _ (List.mem_of_getElem? pair)
+  have allowed := c.2 pc ins from_
   have enters : (ins.mapEdges () (fun _ _ => ())).any (fun edge => s.inside edge.1) :=
     List.any_eq_true.mpr ⟨(dst,()),next,into⟩
   by_cases gate : pc = s.gate

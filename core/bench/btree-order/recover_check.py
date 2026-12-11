@@ -1,10 +1,10 @@
 """Check occupied-key recovery, vacant cancellation/insertion and physical settlement."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE=Path(__file__).resolve().parent
@@ -12,6 +12,9 @@ CORE=HERE.parents[1]
 BIN=CORE/'.lake/build/bin'
 MASK=(1<<64)-1
 SOURCE=HERE/'keys.vive'
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls
 
 
 def history(n,queries):
@@ -54,9 +57,9 @@ def expected(n,q,mode,shape):
     return history(n,[(q,mode)])
 
 
-def native(exe,cases):
+def native(exe, cases, *args):
     raw=''.join(' '.join(map(str,case))+'\n' for case in cases)
-    return sp.check_output([exe],input=raw,text=True).splitlines()
+    return sp.check_output([exe,*args],input=raw,text=True).splitlines()
 
 
 def main():
@@ -79,13 +82,12 @@ def main():
         rs=sp.check_output([tmp/'rust','recover'],input=raw,text=True).splitlines()
         one=sp.check_output([tmp/'rust','entry'],input=raw,text=True).splitlines()
         assert one==rs
-        refs=0
+        refs = []
         for i,(case,got,rust) in enumerate(zip(cases,c,rs,strict=True)):
             want,_=expected(*case)
             assert got==f'1 {want}' and int(rust)==want,(case,got,rust,want)
             if i%73==0:
-                ref=json.loads(sp.check_output([BIN/'nativeC','reference',SOURCE,'recovered_entry',*map(str,case),'--fuel','5000000']))
-                assert ref==dict(status='ok',result=want);refs+=1
+                refs.append(Call('recovered_entry', case, want, fuel=5_000_000))
         trials=0;rescued=0;rejected=0
         for n in (0,4,5,9,16):
             for q,mode,shape in product(sorted({n//2,n+2}),(0,1,3),(0,3)):
@@ -109,12 +111,11 @@ def main():
                     else:
                         assert ok=='0' and digest=='0';rejected+=1
                     if deny in (0,attempts-1) and n in (0,4,9):
-                        ref=json.loads(sp.check_output([BIN/'nativeC','reference',SOURCE,'recovered_entry',
-                                         *map(str,case),'--deny-allocation',str(deny)]))
-                        assert ref==dict(status='ok' if ok=='1' else 'err',result=int(digest) if ok=='1' else None)
-                        refs+=1
+                        result = int(digest) if ok == '1' else None
+                        refs.append(Call('recovered_entry', case, result, deny=deny))
                 trials+=len(rows)
         assert rescued and rejected
+        check_calls(SOURCE, refs, CORE)
         bad=tmp/'unsettled.vive'
         bad.write_text(f'import {os.path.relpath(SOURCE,tmp)}\n'+
             'proc bad in map:BTreeMap<Scheduled,word> key:Scheduled ok - err -\n'
@@ -124,7 +125,7 @@ def main():
         res=sp.run([BIN/'vive','check',bad],capture_output=True,text=True)
         assert res.returncode and "no implicit disposer" in res.stdout+res.stderr and ":5:" in res.stdout+res.stderr,(res.stdout,res.stderr)
 
-    print(f'{len(cases)} native/Rust/sorted recovery histories, {refs} Reference, {trials} allocator histories including {rescued} restored inserts and {rejected} refusals')
+    print(f'{len(cases)} native/Rust/sorted recovery histories, {len(refs)} Reference, {trials} allocator histories including {rescued} restored inserts and {rejected} refusals')
 
 
 if __name__=='__main__':

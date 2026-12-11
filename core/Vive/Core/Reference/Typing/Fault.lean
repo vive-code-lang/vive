@@ -22,7 +22,7 @@ private theorem caller (typed : WellTyped p root n) (atPC : Reached p root n q p
     (fetch : q.code[pc]? = some (.step (.call name ts xs ws) y z))
     (callee : p.findProc? name = some child) (marked : child.decl.name ∈ n.faulty) : q.decl.name ∈ n.faulty := by
   rw [name_of callee,Std.HashSet.mem_iff_contains] at marked
-  exact direct typed atPC fetch (by simp [Instr.faultArgsWith,marked])
+  exact direct typed atPC fetch (by dsimp only [Instr.faultArgsWith]; simp [marked])
 
 theorem propagation (typed : WellTyped p root n) (atPC : Reached p root n q pc)
     (flag : q.decl.name ∈ n.faulty) : root ∈ n.faulty := by

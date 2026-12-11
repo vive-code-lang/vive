@@ -14,33 +14,19 @@ def Issuable (d : Proc) := d.floatFamily = false ∧ (d.nativeLeaf.isSome ∨ Gr
 def Batch (ds : List Proc) := ∀ d ∈ ds, Issuable d
 
 private theorem unstaged (ok : Issuable d) (run : StagedResults.expand d = .ok out) : out = d := by
-  unfold StagedResults.expand at run
-  split at run <;> try exact (Except.ok.inj run).symm
-  rename_i directive first
-  by_cases kw : directive.words == ["stage","results"]
-  case neg =>
-    simp only [kw,↓reduceIte] at run
-    exact (Except.ok.inj run).symm
-  simp only [kw,↓reduceIte,pure_bind] at run
-  rcases ok.2 with native|ordinary
-  · simp only [native,Bool.true_or,↓reduceIte,pure_bind] at run
-    contradiction
-  have words := ordinary directive (Array.mem_of_getElem? first)
-  rw [eq_of_beq kw] at words
-  simp [Ground,heads] at words
+  cases StagedResults.origin run with
+  | unchanged => rfl
+  | staged checked _ first =>
+    rcases ok.2 with native|ordinary
+    · simp [checked] at native
+    obtain ⟨row,hit,words⟩ := Option.map_eq_some'.mp first
+    change row.words = ["stage","results"] at words
+    have valid := ordinary row (Array.mem_of_getElem? hit)
+    rw [words] at valid
+    simp [Ground,heads] at valid
 
 theorem copied (ok : Issuable d) (run : copyInputs d keys = .ok out) : Issuable out := by
-  obtain ⟨⟨copies,init⟩,loop,done⟩ := bind_ok run
-  have intro_ := forIn_inv loop (fun v => ∀ r ∈ v.2, Fresh r) (by simp) (by
-    rintro name _ ⟨ls,lines⟩ _ before step
-    split at step <;> try contradiction
-    split at step <;> try contradiction
-    cases step
-    intro l mem
-    rcases Array.mem_push.mp mem with hit|rfl
-    · exact before _ hit
-    · simp [Fresh,Line.words,Vive.Source.Instruction.words,heads])
-  cases done
+  obtain ⟨_,_,_,rfl⟩ := copy_origin run
   refine ⟨ok.1,?_⟩
   rcases ok.2 with native|ordinary
   · exact .inl native
@@ -50,21 +36,19 @@ theorem copied (ok : Issuable d) (run : copyInputs d keys = .ok out) : Issuable 
     exact fun _ mem => List.mem_append_left _ mem
   intro l mem
   rcases Array.mem_append.mp mem with new|old
-  · exact .inr (intro_ _ new)
+  · obtain ⟨_,_,rfl⟩ := List.mem_map.mp (Array.mem_toArray.mp new)
+    exact .inr (by simp [entryCopy,Fresh,Line.words,Vive.Source.Instruction.words,heads])
   · exact .inl old
 
 theorem recheckInputs (ok : Issuable d) (run : ValueInputs.recheck d = .ok out) : Issuable out := by
   unfold ValueInputs.recheck at run
   split at run
   · rw [unstaged ok run]; exact ok
-  obtain ⟨_,first,run⟩ := bind_ok run
+  obtain ⟨_,first,more⟩ := ValueInputs.expansion run
   cases unstaged ok first
-  repeat' first
-    | exact copied ok run
-    | cases Except.ok.inj run; exact ok
-    | simp only [pure_bind] at run
-    | split at run
-    | contradiction
+  rcases more with ⟨_,rfl⟩|⟨_,copy⟩
+  · exact ok
+  · exact copied ok copy
 
 private theorem ordinary_map (spec : MapSpec) (d : Proc) :
     Issuable {(spec.elaborate d.name d.origin d.location d.isPrivate) with sourceName := d.sourceName} := by
@@ -78,7 +62,7 @@ private theorem ordinary_map (spec : MapSpec) (d : Proc) :
   exact disjoint _ (map_opcodes spec d.name d.origin d.location d.isPrivate mem)
 
 theorem expanded (flags : d.floatFamily = false ∧ Draft d) (run : Admission.expandInput true d = .ok e) : Issuable e := by
-  simp only [Admission.expandInput,↓reduceIte,flags.1,Bool.false_eq_true] at run
+  simp only [Admission.expandInput,Admission.initialFrame,↓reduceIte,flags.1,Bool.false_eq_true] at run
   cases h : d.byteMap <;> rw [h] at run
   · apply recheckInputs _ (of_mapError run)
     exact ⟨flags.1,flags.2.imp_right (fun v => v.resolve_left (by simp [h]))⟩

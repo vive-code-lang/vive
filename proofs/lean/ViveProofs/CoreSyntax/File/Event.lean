@@ -27,7 +27,7 @@ def LogicalStep (text : String) (ctx : Context) (r : Row) (s t : State) (skip : 
   else Logical.Lowered ctx s text r t skip
 
 def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent) : Prop :=
-  match directive ctx.interfaces r s.blocks.current ctx.surfaceNotes with
+  match directive ctx.headers ctx.interfaces r s.blocks.current ctx.surfaceNotes with
   | none => PhysicalStep ctx r s t ∧ skip = {} ∧ ctx.requirePlain r.number r.number = .ok ()
   | some (.surface d) => ∃ src, Text.Suffix text r.after.byte src ∧ Embedded.EmbeddedStep ctx r src s d t skip
   | some (.instructions d) =>
@@ -38,13 +38,17 @@ def Event (text : String) (ctx : Context) (r : Row) (s t : State) (skip : Extent
       let (stop,body) := Vive.Source.AssemblyText.read roles text (Vive.Source.AssemblyText.width r.slice) ctx.file r.after start
       Vive.Source.Bodies.instructionSelector? r = none ∧ body.size ≠ start.size ∧
         t = {s with blocks.current := some {d with body}} ∧ skip = r.after.extent stop
-  | some .logical => LogicalStep text ctx r s t skip
+  | some (.logical _) => LogicalStep text ctx r s t skip
   | some (.interface stop ds) => ds.foldlM (ctx.elaborate r) s = .ok t ∧ skip = r.after.extent stop
   | some (.note n) => t = s ∧ skip = r.after.extent (Vive.Source.Bodies.afterNote r n)
   | some .fileGroup =>
     ∃ deps, (¬ctx.sites[r.number-1]?.any (fun site => !site.changes.isEmpty) ∧
-      Import.Group r.number (Vive.Source.lineTokens r.slice) deps) ∧
+      Import.WrittenGroup r.number (Vive.Source.lineTokens r.slice) deps) ∧
       s.append (deps.toArray.map fun d => {header := ⟨d.line,["import",d.name],ctx.file,1⟩}) = t ∧ skip = {}
+  | some .quotedImport =>
+    ∃ ws, (ctx.requirePlain r.number r.number = .ok () ∧
+      Vive.Source.PathLiteral.read (Vive.Source.lineTokens r.slice) = .ok ws) ∧
+      s.append #[{header := ⟨r.number,ws,ctx.file,1⟩}] = t ∧ skip = {}
   | some .metadata => t = s ∧ skip = {}
   | some .arithmetic =>
     ∃ mode, Vive.Surface.Frame.arithmeticMode? r.slice = some mode ∧ {s with arithmetic := mode} = t ∧ skip = {}
@@ -67,7 +71,7 @@ private theorem physical_eq (at_ : Authored text r) (ctx : Context) (s t : State
     exact ⟨ws,b,lex,run,eq⟩
 
 private theorem logical_eq (auth : Authored text r) (ctx : Context) :
-    ctx.logical r s = .ok (t,skip) ↔ LogicalStep text ctx r s t skip := by
+    ctx.logical r s (Logical.headerAt ctx r) = .ok (t,skip) ↔ LogicalStep text ctx r s t skip := by
   unfold LogicalStep
   dsimp only
   split
@@ -86,7 +90,7 @@ private theorem logical_eq (auth : Authored text r) (ctx : Context) :
 theorem event_iff (auth : Authored text r) (ctx : Context) :
     ctx.step r s = .ok (t,skip) ↔ Event text ctx r s t skip := by
   simp only [Context.step,Event]
-  cases directive ctx.interfaces r s.blocks.current ctx.surfaceNotes with
+  cases route : directive ctx.headers ctx.interfaces r s.blocks.current ctx.surfaceNotes with
   | none =>
     cases raw : ctx.requirePlain r.number r.number with
     | error _ => simp [raw,bind,Except.bind]
@@ -109,9 +113,15 @@ theorem event_iff (auth : Authored text r) (ctx : Context) :
           simp only [reduceCtorEq,Vive.Surface.failAt,bind,Except.bind,true_and,false_and]
         by_cases eq : body.size = (roles.start ctx.file r.number d.body).size <;> simp [eq,Vive.Surface.failAt,bind,Except.bind,pure,Except.pure]
         exact and_congr eq_comm eq_comm
-    | logical => exact logical_eq auth ctx
+    | logical head =>
+      rw [← Logical.header_selected route]
+      exact logical_eq auth ctx
     | arithmetic =>
       cases Vive.Surface.Frame.arithmeticMode? r.slice <;> simp [Vive.Surface.failAt,pure,Except.pure,eq_comm]
+    | quotedImport =>
+      cases ctx.requirePlain r.number r.number <;>
+        cases Vive.Source.PathLiteral.read (Vive.Source.lineTokens r.slice) <;>
+        simp [Vive.Surface.failAt,bind,Except.bind,pure,Except.pure,eq_comm]
     | fileGroup =>
       by_cases generated : ctx.sites[r.number-1]?.any (fun site => !site.changes.isEmpty)
       · simp [generated,Vive.Surface.failAt,bind,Except.bind]

@@ -309,6 +309,9 @@ def foreignPrototype (symbol : String) (provider : Provider) : String :=
   let key := providerKey symbol provider
   recordDefinitions symbol provider.params ++ s!"#ifndef {key}\n#define {key}\n{prototype symbol provider}\n#endif"
 
+def foreignPrototypes (providers : List (String × Provider)) : List String :=
+  providers.map fun (name, shape) => foreignPrototype name shape
+
 def foreignTypeCheck (symbol : String) (provider : Provider) : String :=
   match provider.signature symbol with
   | none => prototype symbol provider
@@ -319,7 +322,9 @@ def foreignTypeCheck (symbol : String) (provider : Provider) : String :=
 def HostABI.cLinkage (decls : String) : String :=
   "#ifdef __cplusplus\nextern \"C\" {\n#endif\n" ++ decls ++ "\n#ifdef __cplusplus\n}\n#endif\n"
 
-def HostABI.resultIncludes := "#ifndef VV_HOST_TYPES\n#define VV_HOST_TYPES\n" ++
+def HostABI.resultGuard := "VV_HOST_TYPES"
+
+def HostABI.resultIncludes := s!"#ifndef {HostABI.resultGuard}\n#define {HostABI.resultGuard}\n" ++
   "#ifndef __cplusplus\n#include <assert.h>\n#include <stdalign.h>\n#include <stdbool.h>\n#endif\n" ++
   "#include <stddef.h>\n#include <stdint.h>\n#endif\n"
 
@@ -330,9 +335,9 @@ def providerHeaderStart (symbol : String) : String :=
     parameter additionally needs the Core runtime descriptor. -/
 def providerDeclarations (providers : List (String × Provider)) : String :=
   let buffers := providers.any fun (_,provider) => provider.params.any fun p => p == .bufferIn || p == .bufferOut
-  let includes := if buffers then "#include \"vive_core.h\"\n" else ""
+  let includes := if buffers then HostABI.hostInclude ++ "\n" else ""
   if providers.isEmpty then "" else
-    includes ++ HostABI.cLinkage (String.intercalate "\n" (providers.map fun (name,params) => foreignPrototype name params))
+    includes ++ HostABI.cLinkage (String.intercalate "\n" (foreignPrototypes providers))
 
 def providerHeader? (symbol : String) (providers : List (String × Provider))
     (objects : List String := []) : Option String := do

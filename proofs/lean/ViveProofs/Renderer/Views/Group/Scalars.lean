@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ViewC.Group.Image
 import ViveProofs.Renderer.Views.Group.Expressions
+import ViveProofs.Renderer.WordHelpers
 
 /-! A typed activation supplies every operand of the C formula,
     including both branches of an eager value selection. Word
@@ -19,10 +21,6 @@ theorem helper {cfg : Fields p root} {im : Image p root sym unit cfg extraRule} 
   apply (im.helpers f mem).find
   rw [eq,WordHelpers.references_iff]
   exact uses
-
-private theorem stored {i : Nat} (bound : i < s.size) (n : UInt64) :
-    readArg (s.set! i (some (.word n))) (.reg i) = .ok n := by
-  simp [readArg,liveAt,Array.set!_eq_setIfInBounds,bound,bind,pure,Except.bind,Except.pure]
 
 private theorem fitting {plan : ScalarC.Workers.Bounds q} (correct : Accurate rows p policy q start) (permits : storableWith rows plan vars pc i)
     (trace : StagedPath p policy q start pc s) (hit : readArg s (.reg i) = .ok n) : C.Views.Fits vars i n := by
@@ -65,24 +63,6 @@ theorem scalarAtom (h : ScalarRule projection rows q pc vars (.step op y n) b) :
     rw [←w.same]
     cases w.formula <;> rfl
 
-private theorem inputs (form : Formula) :
-    (Core.Typing.operands (form.source dst)).2 = form.args.reverse.flatMap Typed.registers := by
-  cases form with
-  | word x | zeros _ x => cases x <;> rfl
-  | binary _ x y => cases x <;> cases y <;> rfl
-  | select _ x y a b => cases x <;> cases y <;> cases a <;> cases b <;> rfl
-
-theorem formulaReadable (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q init pc s)
-    (form : Formula) (site : q.code[pc]? = some (.step (form.source dst) y n)) : Words.Readable s form := by
-  obtain ⟨types,req⟩ := Typed.local_operands typed here.position.reached site
-  have args := Typed.wordArgs types req (by cases form <;> rfl)
-  rw [Typed.WordArgs,inputs] at args
-  have held := (here.physical.retire (form.source dst)).forget.facts (args := #[])
-  intro x mem
-  apply held.word
-  apply Typed.word_registers.mp
-  exact fun j hj => args j (List.mem_flatMap.mpr ⟨x,List.mem_reverse.mpr mem,hj⟩)
-
 def FitsWrite (vars : C.Views.Vars) (c : C.Views.Slots) : C.Views.Block → Prop
   | .assign target e _ => ∀ (v : UInt64) i, C.Views.value (C.Views.lookup vars c) e = some v →
       C.Views.number? vars target = some i → C.Views.Fits vars i v
@@ -121,7 +101,7 @@ theorem scalarStores (correct : Accurate rows p policy q start) (typed : Core.Ty
   | copied plan perm bind_ value_ =>
     obtain ⟨x,read,eq⟩ := Result.bind_ok ran
     cases eq
-    have fit := fitting correct perm (history.op site ran) (stored (state.inside (number_bound bind_)) x)
+    have fit := fitting correct perm (history.op site ran) (readArg_set_word_self (state.inside (number_bound bind_)) x)
     obtain ⟨_,term,_⟩ := present state norm value_ read
     exact ⟨assignedWithin state bind_ fit (converted term),exactWrite bind_ (converted term) fit⟩
   | @moved yes dst target src val no plan perm bind_ value_ ty =>
@@ -132,14 +112,14 @@ theorem scalarStores (correct : Accurate rows p policy q start) (typed : Core.Ty
     simp [runOp,live,bind,Except.bind,pure,Except.pure] at ran
     cases ran
     have cleared := state.clear src
-    have fit := fitting correct perm trace (stored (cleared.inside (number_bound bind_)) x)
+    have fit := fitting correct perm trace (readArg_set_word_self (cleared.inside (number_bound bind_)) x)
     obtain ⟨_,term,_⟩ := present state norm value_ read
     exact ⟨assignedWithin cleared bind_ fit (converted term),exactWrite bind_ (converted term) fit⟩
   | assigned w plan permits expr bind_ =>
     obtain ⟨dst,form,rfl⟩ := w
     obtain ⟨n,got⟩ := Words.formula_reads_of (formulaReadable typed here form site)
     have written := Words.formula_run (policy := policy) (m := m) (dst := dst) got
-    have fit := fitting correct permits (history.op site written) (stored (state.inside (number_bound bind_)) n)
+    have fit := fitting correct permits (history.op site written) (readArg_set_word_self (state.inside (number_bound bind_)) n)
     obtain ⟨v,read,eq,full⟩ := computedWithin state norm (fun plan => plan.upper_on_visit seen) expr got
     rw [written] at ran
     cases ran

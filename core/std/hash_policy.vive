@@ -15,15 +15,12 @@ policy fn equal<P,K>(policy:ref<P>, edit left right:ref<K>)
   guard equal == 1
 
 private record PolicyCell<K,V> hash:word key:K value:V
-private record PolicyMap<K,V,P> cells:slots<PolicyCell<K,V>> meta:owner mask:word top:word free:word policy:P
+private record PolicyMap<K,V,P> cells:slots<PolicyCell<K,V>> meta:owner mask top free:word policy:P
 private record SetMember
 private record PolicySet<K,P> map:PolicyMap<K,SetMember,P>
 
-places key:K
-places builder:P
-places map:PolicyMap<K,V,P>
-places set:PolicySet<K,P>
-places query:ref<K>
+places key:K builder:P
+places map:PolicyMap<K,V,P> set:PolicySet<K,P> query:ref<K>
 signature ReadMap edit map:&PolicyMap<K,V,P>
 signature ReadSet edit set:&PolicySet<K,P>
 
@@ -165,7 +162,7 @@ fn map_try_insert<K,V,P> edit map take key take value:V ! key, value, duplicate:
     chained_capacity_grow cap growth else refused
     rehash .. cap else refused
   i = top
-  top = top +% 1
+  top +%= 1
   at = mask +% 1 +% i
   put:
   pred = hash & mask
@@ -196,7 +193,7 @@ fn map_get_key_value<K,V,P> ..ReadMap edit query -> key:ref<K>@map, value:ref<V>
   key = &cell.key
   value = &cell.value
 
-fn map_take_entry<K,V,P> edit map edit query -> key, value:V
+fn map_take_entry<K,V,P> edit map query -> key, value:V
   let hash pred i mask top next tag, resident:ref<PolicyCell<K,V>>, cells:slots<PolicyCell<K,V>>, meta:owner, builder, cell:PolicyCell<K,V>
   state = &map
   digest state query hash else missing
@@ -257,7 +254,7 @@ fn set_get<K,P> ..ReadSet edit query -> key:ref<K>@set
   map = &set.map
   map_get_key_value .. marker ?
 
-fn set_take<K,P> edit set edit query -> key
+fn set_take<K,P> edit set query -> key
   let member:SetMember
   with edit set as ..
     map_take_entry .. member ?

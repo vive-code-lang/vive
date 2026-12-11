@@ -22,13 +22,20 @@ def run(*args):
 
 
 REJECTED = {
-    "inline_recursive_layout": ("cyclic record layout", """
+    "inline_recursive_layout": ("cyclic record layout through Invalid.child -> Invalid", """
         record Inline<T> item:T
         record Invalid child:Inline<Invalid>
         proc bad in - ok - err -
           return ok
         end"""),
-    "expanding_indirection": ("unbounded type specialization", """
+    "mutual_inline_layout": ("cyclic record layout through Right.payload -> Left.next -> Right", """
+        record Wrapper item:Right
+        record Left next:Right
+        record Right payload:Left
+        proc bad in - ok - err -
+          return ok
+        end"""),
+    "expanding_indirection": ("First.T grows through Second.T in field 'First.peers'", """
         record First<T> peers:slots<Second<buffer<T>>>
         record Second<T> peers:slots<First<T>>
         proc bad in - ok - err -
@@ -46,7 +53,7 @@ REJECTED = {
         proc bad in x:SelectWord<MisspelledRecord> ok x err x
           return ok
         end"""),
-    "duplicate_field": ("duplicate slot in record transfer", """
+    "duplicate_field": ("duplicate slot in record transfer: 'source'", """
         proc bad in source:owner out?:Pair ok out err -
           pack out source source
           return ok

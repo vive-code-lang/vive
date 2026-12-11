@@ -99,11 +99,11 @@ theorem unsigned_fits (t : CType) (unsigned : t.signed = false) {n : Nat} (lt : 
   have bound := Int.ofNat_lt.mpr lt
   rw [Int.natCast_pow] at bound
   change (n : Int) < 2^t.bits at bound
-  simp only [CType.Fits, CType.lower, CType.upper, unsigned, Bool.false_eq_true, if_false]
+  simp [CType.Fits, CType.lower, CType.upper, unsigned]
   omega
 
 theorem pattern_of_lt (t : CType) {n : Nat} (lt : n < 2^t.bits) : t.pattern n = n := by
-  unfold CType.pattern
+  unfold CType.pattern IntegerBounds.pow2
   rw [show (2 : Int)^t.bits = ↑(2^t.bits : Nat) from (Int.natCast_pow 2 _).symm]
   exact Nat.mod_eq_of_lt lt
 

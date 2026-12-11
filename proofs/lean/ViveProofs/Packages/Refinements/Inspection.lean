@@ -37,8 +37,8 @@ private theorem all {h : σ → Prop} {p : α → Prop} {f : σ → α → Resul
     obtain ⟨last,many⟩ := ih valid rest
     exact ⟨last,by simpa only [List.forall_mem_cons] using And.intro one many⟩
 
-private theorem range_ {q : CheckedProc} (valid : Accurate (context q) cache)
-    (done : Refinement.enforce q (context q) (caps q) rules pc c edge ids cache r = .ok out) :
+private theorem range_ {q : CheckedProc} {ids : List Nat} (valid : Accurate (context q) cache)
+    (done : Refinement.enforce q (context q) (caps q) rules pc c edge ids.toArray cache r = .ok out) :
     Accurate (context q) out ∧ (r.when = edge → Passed q rules pc ids r) := by
   unfold Refinement.enforce at done
   by_cases test : r.when != edge
@@ -64,7 +64,7 @@ private theorem action_ {q : CheckedProc} (valid : Accurate (context q) cache)
   unfold action Refinement.checkAt at done
   change (match obligations q rules q.code[pc]! with
     | none => Except.ok cache
-    | some (c,edge,ids) => c.ranges.foldlM (Refinement.enforce q (context q) (caps q) rules pc c edge ids) cache) = .ok out at done
+    | some (c,edge,ids) => c.ranges.foldlM (Refinement.enforce q (context q) (caps q) rules pc c edge ids.toArray) cache) = .ok out at done
   cases src : obligations q rules q.code[pc]! with
   | none =>
     rw [src] at done
@@ -74,7 +74,7 @@ private theorem action_ {q : CheckedProc} (valid : Accurate (context q) cache)
     obtain ⟨c,edge,ids⟩ := t
     simp only [src] at done
     obtain ⟨last,ok⟩ := all (p := fun r => r.when = edge → Passed q rules pc ids r)
-      (f := Refinement.enforce q (context q) (caps q) rules pc c edge ids) (fun _ _ _ => range_) valid done
+      (f := Refinement.enforce q (context q) (caps q) rules pc c edge ids.toArray) (fun _ _ _ => range_) valid done
     refine ⟨last,fun _ _ _ _ at_ hit => ?_⟩
     rw [←replace_ at_,src] at hit
     cases hit
@@ -88,26 +88,15 @@ private theorem steps (f : Nat → σ → Result σ) (init : σ) (n : Nat) :
   simp only [Std.Range.size,Nat.sub_zero,Nat.add_sub_cancel,Nat.div_one,←List.range_eq_range']
   simp
 
-private theorem ran {q : CheckedProc} (check : checkRefinements q rules true parallel = .ok ()) :
+private theorem ran {q : CheckedProc} (check : checkRefinements q rules = .ok ()) :
     ∃ final, (List.range q.code.size).foldlM (fun cache pc => action q rules pc cache) {} = .ok final := by
-  unfold checkRefinements at check
-  dsimp only at check
-  let pass := forIn [:q.code.size] ({} : Cache) fun pc state => do
-    let cache ← action q rules pc state
-    pure (ForInStep.yield cache)
-  have ok : (pass >>= fun _ => pure ()) = .ok () := by
-    split at check
-    · split at check
-      · contradiction
-      · exact check
-    · exact check
-  obtain ⟨final,hit,_⟩ := Result.bind_ok ok
+  obtain ⟨final,hit,_⟩ := Result.bind_ok check
   rw [←steps]
   exact ⟨final,hit⟩
 
 /-- Every declared entry and return query in the actual instruction
 table used a sound cache and passed the range proof. -/
-theorem inspected {q : CheckedProc} (check : checkRefinements q rules true parallel = .ok ()) : Property q rules pc := by
+theorem inspected {q : CheckedProc} (check : checkRefinements q rules = .ok ()) : Property q rules pc := by
   intro ins c edge ids atPC
   obtain ⟨_,walk⟩ := ran check
   obtain ⟨_,valid⟩ := all (f := fun cache pc => action q rules pc cache) (p := Property q rules) (fun _ _ _ => action_) .empty walk

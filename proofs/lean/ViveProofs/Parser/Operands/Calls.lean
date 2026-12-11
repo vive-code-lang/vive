@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Operands
 import ViveProofs.Grammar.Identifier
+import ViveProofs.Parser.Arguments.Fill
 import ViveProofs.Parser.Operands.Groups
 import ViveProofs.Parser.Operands.Reader
 import ViveProofs.Parser.Suffix
@@ -89,8 +91,11 @@ inductive Place (name : Relation String) (expr : ExprRule) : Relation Frame.Call
       Place name expr s (.window n i len) (advance w)
 
 def Computed (expr : ExprRule) (s : Cursor) (e : Expr) (t : Cursor) :=
-  s.logicalFrame ∧ (token s 1).text ∉ [",",")"] ∧ expr 1 s e t ∧
-  (token t).text ∈ [",",")"] ∧ Frame.compoundOperand e
+  let group := (token s).text == ".." && Frame.placeName (token s 1).text
+  s.logicalFrame ∧ (token s 1).text ∉ [",",")"] ∧
+    (if group then CallActual true expr 1 s e t else expr 1 s e t) ∧
+    (token t).text ∈ [",",")"] ∧
+    (Frame.compoundOperand e || (Frame.operandRange? e matches some (.fields ..)))
 
 def Call (name : Relation String) (expr : ExprRule) (s : Cursor) (x : Frame.CallOperand) (t : Cursor) :=
   (∃ e, Computed expr s e t ∧ x = .resident e) ∨
@@ -145,7 +150,7 @@ private theorem place_using (root : ReadsRoot read rule) :
 
 private theorem computed_iff :
     Reads Frame.computedOperand? s (some e) t ↔ Computed ReadExpr s e t := by
-  simp [Frame.computedOperand?,Computed,reads_ite,and_assoc,ReadExpr]; grind
+  simp [Frame.computedOperand?,Computed,reads_ite,and_assoc,argument_iff,ReadExpr]; grind
 
 theorem call_using (root : ReadsRoot read rule) :
     Reads (Frame.parseCallOperand read) s x t ↔ Call rule ReadExpr s x t := by
@@ -161,6 +166,7 @@ theorem call_iff : Reads Frame.parseCallOperand s x t ↔ CallRule s x t :=
 /-- A mode token is separate from the operand only before an identifier.
     In particular, a bare place can still be named `edit`, `move` or `take`. -/
 def Marked (rule : Relation String) (s : Cursor) (x : Option Token × Frame.CallOperand) (t : Cursor) :=
+  if s.separatedMode s.pos then Call rule ReadExpr (advance (advance s)) x.2 t ∧ some (token s) = x.1 else
   let marked := (token s).text ∈ ["edit","move","take"] ∧
     (Grammar.Lexical.Name (token s 1).text false ∨ Frame.privateName (token s 1).text)
   (marked ∧ Call rule ReadExpr (advance s) x.2 t ∧ some (token s) = x.1) ∨
@@ -169,8 +175,9 @@ def Marked (rule : Relation String) (s : Cursor) (x : Option Token × Frame.Call
 theorem marked_using (root : ReadsRoot read rule) :
     Reads (Frame.parseMarkedOperand read) s x t ↔ Marked rule s x t := by
   cases x
-  simp [Frame.parseMarkedOperand,Frame.placeName,Marked,reads_ite,Grammar.Lexical.name_iff,call_using root,
-    and_assoc,exists_and_left]
+  by_cases gap : s.separatedMode s.pos <;>
+    simp [Frame.parseMarkedOperand,Frame.placeName,Marked,gap,reads_ite,reads_discard,Grammar.Lexical.name_iff,
+      call_using root,and_assoc,exists_and_left]
 
 abbrev MarkedCall := Marked (Operand ["[",",",")"])
 
@@ -178,17 +185,19 @@ theorem marked_iff : Reads Frame.parseMarkedOperand s x t ↔ MarkedCall s x t :
   marked_using operand_iff
 
 def Actual (rule : Relation String) (s : Cursor) (x : Frame.FrameActual) (t : Cursor) :=
-  if s.logicalFrame && (token s 1).text == ":" then
-    Vive.Identifier.valid (token s).text ∧ x.label? = some (token s) ∧ Marked rule (advance (advance s)) (x.mode?,x.value) t
+  if s.logicalFrame && s.hasOperandLabel then
+    ∃ key u, OperandLabel s key u ∧ x.label? = some key.1 ∧ Marked rule u (x.mode?,x.value) t
   else x.label? = none ∧ Marked rule s (x.mode?,x.value) t
 
 theorem actual_using (root : ReadsRoot read rule) :
     Reads (Frame.frameActual read) s x t ↔ Actual rule s x t := by
   cases x
   unfold Frame.frameActual Actual
-  by_cases logical : s.logicalFrame = true <;> by_cases label : (token s 1).text = ":" <;>
-    simp [logical,label,reads_ite,fieldLabel_iff,marked_using root,Prod.exists,and_assoc,exists_and_left]
-  all_goals try intro _
+  by_cases logical : s.logicalFrame = true <;> by_cases label : s.hasOperandLabel = true <;>
+    simp [logical,label,reads_ite,operandLabel_iff,marked_using root,Prod.exists,and_assoc,exists_and_left]
+  · constructor
+    · rintro ⟨_,_,_,key,_,_,arg,rfl,rfl,at_⟩; exact ⟨_,_,_,key,at_.symm,arg⟩
+    · rintro ⟨_,_,_,key,at_,arg⟩; exact ⟨_,_,_,key,_,_,arg,rfl,rfl,at_.symm⟩
   all_goals
     constructor
     · rintro ⟨_,_,arg,rfl,rfl,at_⟩; exact ⟨at_.symm,arg⟩

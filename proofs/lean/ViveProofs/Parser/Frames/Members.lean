@@ -14,7 +14,7 @@ namespace ViveProofs.Parser.Frames.Interfaces
 open Vive.Surface (Parse Cursor Token)
 open Vive.Surface.Frame hiding name Declaration
 open Vive.Source (Declaration)
-open Declarations (Series name_iff manyWhile_iff)
+open Declarations (Series manyWhile_iff)
 
 def Separator (commas : Bool) (s t : Cursor) :=
   ((token s).text = "}" ∧ s = t) ∨
@@ -68,8 +68,9 @@ def inHeader (t _ : Token) := ![";","}","<eof>"].contains t.text
 
 def Method (scope : HeaderScope) (file : Option String) (shared : Array Token) (s : Cursor) (d : Declaration) (t : Cursor) :=
   ∃ tail : Array Token, TokenPrefix inHeader (if (token s).text = "fn" then advance s else s) tail.toList t ∧
-    ∃ h, Headers.Tokens t.path file (#[(token s).toSite.token "fn"] ++ tail.push ((token t).toSite.token "<eof>")) scope.signatures scope.defaults "" h shared ∧
-      Vive.Identifier.valid h.declaration.procedure.get!.name ∧ h.expression.isEmpty ∧ ¬ Logical.hasBodyMarker tail ∧
+    let tokens := #[(token s).toSite.token "fn"] ++ tail.push ((token t).toSite.token "<eof>")
+    ∃ h, Headers.Tokens t.path file tokens scope.signatures scope.defaults "" h shared ∧
+      Vive.Identifier.valid h.declaration.procedure.get!.name ∧ h.expression.isEmpty ∧ ¬ Logical.hasBodyMarker tokens ∧
       h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) ∧ h.declaration = d
 
 theorem method_iff : Reads (Interface.memberHeader scope file shared) s d t ↔ Method scope file shared s d t := by
@@ -96,13 +97,13 @@ theorem Method.checked (read : Method scope file shared s d t) :
   exact ⟨_,present,by simpa [present] using valid,location⟩
 
 inductive Member (scope : HeaderScope) (file : Option String) (shared : Array Token) (s : Cursor) : Interface.Member → Cursor → Prop
-  | associated (kw : (token s).text = "type") (id : Declarations.Name (advance s) n t) :
+  | associated (kw : (token s).text = "type") (id : LocatedName (advance s) n t) :
       Member scope file shared s (.inl n.text) t
   | method (kw : (token s).text ≠ "type") (head : Method scope file shared s d t) : Member scope file shared s (.inr d) t
 
 theorem member_iff : Reads (Interface.member scope file shared) s x t ↔ Member scope file shared s x t := by
   rw [Interface.member,accept_bind]
-  simp only [Bool.false_eq_true,↓reduceIte,pure_bind,reads_bind,name_iff,method_iff,reads_pure,and_assoc]
+  simp only [Bool.false_eq_true,↓reduceIte,pure_bind,reads_bind,locatedName_iff,method_iff,reads_pure,and_assoc]
   constructor
   · rintro (⟨kw,_,_,id,rfl,rfl⟩ | ⟨kw,_,_,m,rfl,rfl⟩)
     · exact .associated kw id
@@ -146,12 +147,12 @@ theorem Common.span (h : Common scope name s shared t) : Span s t := by
   · obtain ⟨_,read,_⟩ := h; exact read.span
 
 def Protocol (scope : HeaderScope) (file : Option String) (vis : List String) (s : Cursor) (ds : Array Declaration) (t : Cursor) :=
-  ∃ n u, Declarations.Name s n u ∧ ∃ shared v, Common scope n u shared v ∧ ∃ rows, Group false (Member scope file shared) v rows t ∧
+  ∃ n u, LocatedName s n u ∧ ∃ shared v, Common scope n u shared v ∧ ∃ rows, Group false (Member scope file shared) v rows t ∧
     siblings rows.toList ≠ [] ∧ (Interface.associated rows.toList ++ siblings rows.toList).Nodup ∧
     ds.toList = (Interface.methods rows.toList).map (Interface.method vis n.text (Interface.associated rows.toList) (siblings rows.toList) scope.defaults.inlineOpen)
 
 theorem protocol_iff : Reads (Interface.protocol scope file vis) s ds t ↔ Protocol scope file vis s ds t := by
-  simp only [Interface.protocol,reads_bind,name_iff,common_iff,braced_iff member_iff]
+  simp only [Interface.protocol,reads_bind,locatedName_iff,common_iff,braced_iff member_iff]
   simp [Protocol,siblings,reads_ite,CoreSyntax.allDistinct_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨_,_,n,_,_,common,_,_,rows,has,unique,rfl,rfl⟩

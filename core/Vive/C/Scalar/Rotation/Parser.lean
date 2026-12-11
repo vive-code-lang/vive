@@ -68,8 +68,7 @@ private def lane (w : WordWidth) (left : Bool) (tokens : Tokens) : Option (Lane 
   let ts ← startDecl (ty w) 7 tokens
   if let .name name :: .symbol "(" :: rest := ts then
     if name == builtin w left then
-      let (v,.symbol "," :: rest) ← expression (scope 8) rest | none
-      let (k,.symbol ")" :: .symbol ";" :: tail) ← expression (scope 8) rest | none
+      let ((v,k),.symbol ";" :: tail) ← TokenReader.argumentPair (expression (scope 8)) rest | none
       return (.builtin left v k,tail)
   let (v,.symbol ";" :: tail) ← expression (scope 8) ts | none
   return (.scalar v,tail)
@@ -86,7 +85,7 @@ def finish (w : WordWidth) (left : Bool) (ts : Tokens) : Option (Finish × Place
 
 def body (w : WordWidth) (left : Bool) (ts : Tokens) : Option (Body × Tokens) := do
   let (setup,ts) ← prelude ts
-  let (rows,ts) := Scalar.Parser.actions (scope 5) 4 ts
+  let (rows,ts) := Scalar.Parser.actions (scope 5) (.count 4) ts
   let (end_,dest,ts) ← finish w left ts
   let (label_,.symbol "}" :: .symbol "}" :: rest) ← jump ts | none
   return (⟨setup,rows,end_,dest,label_⟩,rest)

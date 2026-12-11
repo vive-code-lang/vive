@@ -1,8 +1,34 @@
-"""Store package headers, checked frames and optional bodies independently."""
+"""Store module interfaces, physical headers, checked frames and bodies independently."""
 from collections import Counter
 from threading import Lock
 
-from manifest import encode
+from .manifest import encode
+
+# Compiler.Package.Unit. Module interfaces and templates travel alongside it.
+UNIT_FIELDS = ("headers", "slices", "records", "members", "methods", "residents")
+
+
+def physical_unit(header):
+    return {field: value for field, value in header.items() if field in UNIT_FIELDS}
+
+
+def code_declarations(image):
+    return (d for file in image["headers"] for d in file["declarations"]
+            if d["header"]["words"][:1] == ["codes"])
+
+
+def code_rows(body):
+    """Yield names, ordinals and typed values from a checked codes declaration."""
+    head = body[0]["words"]
+    if head[0] == "columns" and any(":" in field for field in head[1:]):
+        types = [field.split(":")[1] for field in head[1:]]
+        for n, row in enumerate(body[1:]):
+            name, *values = row["words"]
+            yield name, n, zip(types, values, strict=True)
+    else:
+        for i, member in enumerate(name for row in body for name in row["words"]):
+            name, _, ordinal = member.partition("=")
+            yield name, int(ordinal) if ordinal else i, ()
 
 
 def method_targets(bindings):
@@ -120,22 +146,47 @@ class Images:
             head["hasBody"] = body is not None or m["signature"]["name"] in cached_bodies
             if body is not None:
                 key = encode([pkg.key, m["signature"]["name"]])
-                value = encode(body)
-                if self.store.get("body", key) != value:
-                    self.store.save("body", key, value)
+                self.store.save_if_changed("body", key, encode(body))
             members.append(head)
         header = dict(image, members=members)
+        logical = header.pop("logical", {})
         self.store.save("header", pkg.key, encode(header))
+        self.store.save("logical", pkg.key, encode(logical))
         with self.lock:
-            self.units[pkg.key] = header
+            self.units[pkg.key] = dict(image, members=members)
             self.paths.pop(pkg.key, None)
 
     def header(self, pkg):
         if pkg.key not in self.units:
-            self.units[pkg.key] = self.store.json("header", pkg.key)
+            header = self.store.json("header", pkg.key)
+            if logical := self.store.json("logical", pkg.key):
+                header["logical"] = logical
+            self.units[pkg.key] = header
         return self.units[pkg.key]
 
+    def native_catalog(self, pkg):
+        """Read worker origins and public code tables without loading a warm header."""
+        def collect():
+            header = self.header(pkg)
+            signatures = (m["signature"] for m in header["members"])
+            return dict(origins=[(d["name"], d["origin"], d["sourceName"] or d["name"]) for d in signatures],
+                        codes=[d for d in code_declarations(header) if len(d["header"]["words"]) == 4])
+
+        return self.store.derive("native-catalog", pkg.key, "header", collect)
+
+    def logical_interfaces(self, packages):
+        """Read imported names without decoding every dependency's physical workers."""
+        modules = {}
+        for pkg in packages:
+            header = self.units.get(pkg.key)
+            modules.update(header.get("logical", {}) if header is not None else self.store.json("logical", pkg.key))
+        return modules
+
+    def encoded_body(self, key):
+        return self.store.get("body", key)
+
     def members(self, pkg, names=None, required=None):
+        """Yield declarations and the keys of any selected checked bodies."""
         for m in self.header(pkg)["members"]:
             name = m["signature"]["name"]
             if names is not None and name not in names:
@@ -144,19 +195,11 @@ class Images:
             keep = item.pop("hasBody") and (required is None or name in required)
             yield item, encode([pkg.key, name]) if keep else None
 
-    def unit(self, pkg):
-        members = [dict(m, body=self.store.json("body", key) if key else None)
-                   for m, key in self.members(pkg)]
-        return dict(self.header(pkg), members=members)
-
     def write_unit(self, path, pkg, *, names=None, required=None, shared_files=None):
         """Stream cached bodies in their original JSON encoding to Core."""
-        header = dict(self.header(pkg))
+        header = physical_unit(self.header(pkg))
         rows = list(self.members(pkg, names, required))
         del header["members"]
-        if required is not None or names is not None:
-            for key in ("logical", "clientSignatures", "entryRanges", "entryNames", "dataReads"):
-                header.pop(key, None)
         if shared_files is not None:
             header["headers"] = [h for h in header["headers"] if (h.get("file") or "") in shared_files]
             if not rows and not any(header.values()):
@@ -167,7 +210,7 @@ class Images:
                 if i:
                     out.write(",")
                 out.write('{"body":')
-                out.write(self.store.get("body", key) if key else "null")
+                out.write(self.encoded_body(key) if key else "null")
                 out.write("," + encode(member)[1:])
             out.write("]," + encode(header)[1:])
         return True
@@ -182,6 +225,16 @@ class Images:
                 self.write_unit(path, pkg, required=required)
                 paths[full] = str(path)
             return paths[full]
+
+    def contract_query(self, pkg, entry):
+        header = self.header(pkg)
+        image = physical_unit(header)
+        # Source members have passed admission. Let Core decode every archive
+        # member so it can diagnose missing metadata before selecting a name.
+        if entry is not None and not pkg.binary:
+            image["members"] = [m for m in image["members"]
+                                if entry in (m["signature"]["name"], m["signature"]["sourceName"])]
+        return dict(image=image, logical=header.get("logical", {}), entry=entry)
 
     def call_index(self, packages):
         return CallIndex(self.header(pkg) for pkg in packages)

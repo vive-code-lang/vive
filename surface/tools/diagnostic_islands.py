@@ -9,6 +9,7 @@ import sys
 from typing import NamedTuple
 
 from surface.tools import edit, native_frontend
+from surface.tools.authored_source import SourceLines
 
 
 class _Call(NamedTuple):
@@ -93,11 +94,7 @@ def profile(tree, source, *, single_call=False):
             return data['name']['text']
         return None
 
-    lines = edit.SourceLines(source).starts
-
-    def offset(token):
-        return lines[token['line'] - 1] + token['column'] - 1
-
+    lines = SourceLines(source)
     functions = []
     previous_end = 0
     for row in decls:
@@ -117,11 +114,11 @@ def profile(tree, source, *, single_call=False):
                 statements[0]['kind'] == 'ret' and statements[0]['value'] is not None,
                 'functions must contain one scalar return with no local dependencies')
         statement = statements[0]
-        first, last = row['span']
-        start, close = offset(first), offset(last)
-        require(last['text'] == '}' and previous_end <= start < close and source[close] == '}' and
-                source.startswith(first['text'], start), 'invalid authored function extent')
-        previous_end = close + 1
+        first, last = (native_frontend.Site(**token) for token in row['span'])
+        start, end = lines.offsets((first, last))
+        require(last.text == '}' and previous_end <= start < end - 1 and source[end - 1] == '}' and
+                source.startswith(first.text, start), 'invalid authored function extent')
+        previous_end = end
         unshadowed = function_names - set(params)
         callees = unshadowed - {name} if single_call else set()
         sites, call = expression_sites(statement['value'], unshadowed, callees, params)

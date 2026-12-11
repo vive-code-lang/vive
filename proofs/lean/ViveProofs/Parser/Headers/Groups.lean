@@ -7,7 +7,7 @@ import ViveProofs.Wire.Decimal
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Parse peek accept)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Parameter HeaderPart parameterGroup parameters inputNames parameterSequence afterReceiver symbol)
+open Vive.Surface.Frame.Logical (Parameter HeaderPart parameterGroup parameters inputMode inputNames parameterSequence afterReceiver symbol)
 open scoped Vive.Surface.Pass.Recursion
 
 abbrev Roots := Option (Std.HashSet String)
@@ -138,63 +138,26 @@ def permitted : HeaderPart → String → Prop
   | .inputs,m => m ∈ ["","out","edit","take","val"]
   | _,m => m = ""
 
-theorem mode.allowed (h : mode part s m t) : permitted part m := by
+theorem mode.allowed (h : mode part s m t) :
+    permitted part (inputMode part defaults m ty name) := by
   cases part with
-  | places | roles | results | suffix => exact h.1
+  | places | roles | results | suffix => simp [permitted,inputMode,h.1]
   | inputs =>
+    by_cases shared : m = "view"
+    · simp [permitted,inputMode,shared]
+    simp only [inputMode,beq_iff_eq,shared,↓reduceIte]
+    split
+    · simp [permitted]
     simp only [mode] at h
     split at h
     · simp [permitted,h.1]
     · rcases h with ⟨active,rfl,_⟩ | ⟨_,rfl,_⟩
-      · simp [permitted,active.2]
+      · have marker := active.2
+        simp [permitted,shared] at marker ⊢
+        exact Or.inr (Or.inr marker)
       · simp [permitted]
 
-theorem Names.valid (h : Names stop s names t) : ∀ n ∈ names, Grammar.Lexical.Name n true := by
-  have tail {u t xs} (h : Declarations.Series (further stop) Symbol u xs t) :
-      ∀ n ∈ xs, Grammar.Lexical.Name n true := by
-    induction h with
-    | stop => simp
-    | next _ field _ ih => exact List.forall_mem_cons.mpr ⟨field.2.1,ih⟩
-  cases h with | group name others => exact List.forall_mem_cons.mpr ⟨name.2.1,tail others⟩
-
-private theorem permitting (h : permitted part m) :
-    permitted part (Vive.Surface.Frame.Logical.inputMode part defaults m ty name) := by
-  cases part <;> simp [Vive.Surface.Frame.Logical.inputMode,permitted] at * <;> first | assumption | split <;> simp_all
-
 open Grammar.Lexical (Name Subsequent Initial)
-
-private def Valid (part : HeaderPart) (x : Parameter) :=
-  (Name x.name true ∧ permitted part x.mode) ∧ ∀ n ∈ x.inputPath, Name n true
-
-private theorem Typed.unqualified (h : Typed part defaults m ann ns ps) :
-    ∀ x ∈ ps, x.inputPath = [] := by
-  induction h <;> simp_all
-
-private theorem Group.fields (h : Group stop part defaults s ps t) :
-    ∀ x ∈ ps, Valid part x := by
-  rcases h with ⟨⟨rfl,_⟩,fields,_,rfl,_⟩ | ⟨_,h⟩
-  · intro x mem
-    have valid := List.all_eq_true.mp fields.property x mem
-    simpa [Parameter.validInput,Valid,permitted,Grammar.Lexical.name_iff] using valid
-  rcases h with ⟨⟨rfl,_⟩,_,⟨_,_,name,_,_,rfl⟩,rfl⟩ | ⟨_,h⟩
-  · exact List.forall_mem_singleton.mpr ⟨⟨name.2.1,by simp [permitted]⟩,by simp⟩
-  obtain ⟨_,_,m,⟨_,group⟩ | ⟨_,group⟩⟩ := h
-  · obtain ⟨_,⟨_,_,_,_,n,_,_,_,_,rfl⟩,rfl⟩ := group
-    exact List.forall_mem_singleton.mpr ⟨⟨n.valid,permitting m.allowed⟩,by simp⟩
-  · obtain ⟨_,_,ns,_,_,xs,_,types,defaults⟩ := group
-    have valid : ∀ x ∈ xs, Valid part x := by
-      intro x mem
-      refine ⟨⟨ns.valid _ (types.names ▸ List.mem_map.mpr ⟨x,mem,rfl⟩),?_⟩,by simp [types.unqualified x mem]⟩
-      rw [(types.fields x mem).1]
-      exact permitting m.allowed
-    rcases defaults with ⟨_,rfl,_⟩ | ⟨_,_,_,_,rfl⟩
-    · exact valid
-    · intro x mem
-      obtain ⟨y,inGroup,rfl⟩ := List.mem_map.mp mem
-      exact valid y inGroup
-
-theorem Group.valid (h : Group stop part defaults s ps t) :
-    ∀ x ∈ ps, Name x.name true ∧ permitted part x.mode := fun x m => (h.fields x m).1
 
 private theorem qualifiedName (path : List String) (good : ∀ n ∈ path, Name n true) :
     Name (Parameter.slotName path) true := by
@@ -219,6 +182,58 @@ private theorem qualifiedName (path : List String) (good : ∀ n ∈ path, Name 
       exact .inr (.inl (by simpa only [Char.isDigit,Bool.and_eq_true,decide_eq_true_eq] using h))
     · exact .inl (.inr (.inr (List.mem_singleton.mp mark)))
     · exact Classical.byContradiction fun bad => (good n member).excludes bad field
+
+private theorem seriesNames (seq : Declarations.Series more r s ns t)
+    (valid : ∀ {u n v}, r u n v → Name n true) : ∀ n ∈ ns, Name n true := by
+  induction seq with
+  | stop => simp
+  | next _ field _ ih => exact List.forall_mem_cons.mpr ⟨valid field,ih⟩
+
+theorem FieldName.valid (h : FieldName part s n t) : Name n true := by
+  have member {k} (h : ExitName k s n t) : Name n true := by
+    unfold ExitName at h
+    split at h
+    · obtain ⟨_,⟨root,fields⟩,same,_⟩ := h
+      rw [same]
+      exact qualifiedName _ (List.forall_mem_cons.mpr ⟨root.2.1,seriesNames fields (fun x => x.2.1)⟩)
+    · exact h.2.1
+  cases part <;> first | exact member h | exact h.2.1
+
+theorem Names.valid (h : Names stop part s names t) : ∀ n ∈ names, Name n true := by
+  cases h with | group x rest => exact List.forall_mem_cons.mpr ⟨x.valid,seriesNames rest FieldName.valid⟩
+
+private def Valid (part : HeaderPart) (x : Parameter) :=
+  (Name x.name true ∧ permitted part x.mode) ∧ ∀ n ∈ x.inputPath, Name n true
+
+private theorem Typed.unqualified (h : Typed part defaults m ann ns ps) :
+    ∀ x ∈ ps, x.inputPath = [] := by
+  induction h <;> simp_all
+
+private theorem Group.fields (h : Group stop part defaults s ps t) :
+    ∀ x ∈ ps, Valid part x := by
+  rcases h with ⟨⟨rfl,_⟩,fields,_,rfl,_⟩ | ⟨_,h⟩
+  · intro x mem
+    have valid := List.all_eq_true.mp fields.property x mem
+    simpa [Parameter.validInput,Valid,permitted,Grammar.Lexical.name_iff] using valid
+  rcases h with ⟨⟨rfl,_⟩,_,⟨_,_,name,_,_,rfl⟩,rfl⟩ | ⟨_,h⟩
+  · exact List.forall_mem_singleton.mpr ⟨⟨name.2.1,by simp [permitted]⟩,by simp⟩
+  obtain ⟨_,_,m,⟨_,group⟩ | ⟨_,group⟩⟩ := h
+  · obtain ⟨_,⟨_,_,_,_,n,_,_,_,_,rfl⟩,rfl⟩ := group
+    exact List.forall_mem_singleton.mpr ⟨⟨n.valid,m.allowed⟩,by simp⟩
+  · obtain ⟨_,_,ns,_,_,xs,_,types,defaults⟩ := group
+    have valid : ∀ x ∈ xs, Valid part x := by
+      intro x mem
+      refine ⟨⟨ns.valid _ (types.names ▸ List.mem_map.mpr ⟨x,mem,rfl⟩),?_⟩,by simp [types.unqualified x mem]⟩
+      rw [(types.fields x mem).1]
+      exact m.allowed
+    rcases defaults with ⟨_,rfl,_⟩ | ⟨_,_,_,_,rfl⟩
+    · exact valid
+    · intro x mem
+      obtain ⟨y,inGroup,rfl⟩ := List.mem_map.mp mem
+      exact valid y inGroup
+
+theorem Group.valid (h : Group stop part defaults s ps t) :
+    ∀ x ∈ ps, Name x.name true ∧ permitted part x.mode := fun x m => (h.fields x m).1
 
 private theorem qualifyGroup_valid {ps : List Parameter} (name : Name root true) (fields : ∀ p ∈ ps, Valid part p) :
     ∀ x ∈ ps.map (Parameter.qualified root), Valid part x := by

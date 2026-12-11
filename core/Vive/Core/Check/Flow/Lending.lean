@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Positions
 import Vive.Core.Check.NamedRoots
 import Vive.Core.Typing.Delta.Inputs
 
@@ -49,7 +50,7 @@ structure Parents (c : TransferScope) (g : Env) : Prop where
     declared roots, following descriptors through the incoming frame. -/
 theorem Parents.sources (parent : Parents c g) (out : borrowState c s i first field rest = .ok v) :
     Typing.From g s i (.choices first rest field) := by
-  simp only [borrowState,←parent.slots,parent.homes,parent.ty] at out
+  simp only [borrowState,parent.homes,parent.ty] at out
   cases orig : (c.slot i).origins <;> simp only [orig] at out
   · simp [Typing.From,parent.none_ _ orig]
   obtain ⟨rs,read,out⟩ := bind_ok out
@@ -77,7 +78,7 @@ theorem loan_eq {a b : Roots} (same : (a == b) = true) : a = b := by
 
 theorem Parents.borrow (h : Parents c g) (out : borrowState c s i first none rest = .ok v) :
     v = issued g i (.choices first rest none) := by
-  simp only [borrowState,←h.slots] at out
+  simp only [borrowState] at out
   cases eq : (c.slot i).origins <;> simp only [eq] at out
   · cases Except.ok.inj out
     simp [issued,h.none_ _ eq,SlotState.fromOrigins]

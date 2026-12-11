@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Destination.Registers
 import Vive.Core.Destination.Reference
 import Vive.Core.RangeReference
 
@@ -6,15 +7,6 @@ import Vive.Core.RangeReference
     projection follows both registers through real whole-argument calls. -/
 namespace Vive.Core.Destination.Worker
 open Reference
-
-structure Registers where
-  view : Nat
-  ticket : Nat
-
-def Registers.acts (r : Registers) (held : Bool) : DestinationOp Nat Arg → Bool
-  | .claim d v _ => !held && d == r.ticket && v == r.view
-  | .fill v d _ | .cancel v d => held && d == r.ticket && v == r.view
-  | _ => false
 
 /-- Primitive operations with a checked memory-preservation lemma. -/
 def localOp : Op → Bool
@@ -33,17 +25,6 @@ theorem local_memory (small : localOp op = true) (ran : runOp policy s m op = .o
       | trivial
   unfold Result.Ensures at h
   exact h out ran
-
-def Registers.kept (r : Registers) (op : Op) :=
-  Range.preservesSlot r.view op && Range.preservesSlot r.ticket op
-
-/-- Position in the actual parameter list, accounting for the interpreter's
-    ordered return writes. -/
-def boundTo (args : List Nat) (actual formal : Nat) :=
-  args[formal]? == some actual && !(args.drop (formal+1)).contains actual
-
-def Registers.binds (caller callee : Registers) (args : List Nat) :=
-  boundTo args caller.view callee.view && boundTo args caller.ticket callee.ticket
 
 structure Cursor where
   frame : Machine.Frame
@@ -102,14 +83,9 @@ private theorem output (h : boundTo args i j = true) (inside : i < (saved : Slot
   rw [parts] at last
   simpa [List.length_take,Nat.min_eq_left (Nat.le_of_lt bound),formal,getElem!_pos returned j formal] using last
 
-private theorem unmodified (raw : runOp policy s mem op = .ok out)
-    (kept : Range.preservesSlot i op = true) : out.slots[i]? = s[i]? := by
-  obtain ⟨_,known,miss⟩ := Range.preservesSlot_on_edge kept out.ok
-  exact Range.reference_writes raw known _ miss
-
 /-- The whole-call frame used by the Reference interpreter. -/
 abbrev enter (f : Cursor) (q : CheckedProc) (r : Registers) (args : List Nat) : Cursor :=
-  ⟨Machine.frame q ((args.map fun i => f.frame.slots[i]!).toArray),r⟩
+  ⟨Machine.frame q (gatherArgs f.frame.slots args),r⟩
 
 abbrev resume (f : Cursor) (args : List Nat) (s : Slots) (pc : Nat) :=
   f.next pc (restoreArgs (moveArgs f.frame.slots args) args s)
@@ -143,7 +119,7 @@ theorem Transport.carries (step : Transport f g) (h : Valid id f) (edge : g.held
   | jump _ => rfl
   | op _ _ kept ran =>
     obtain ⟨a,b⟩ := Bool.and_eq_true_iff.mp kept
-    first | exact unmodified ran a | exact unmodified ran b
+    first | exact Range.preservesSlot_sound ran a | exact Range.preservesSlot_sound ran b
   | call _ kept _ _ =>
     simp [Registers.kept, List.contains_iff_mem] at kept
     first | exact Range.call_other _ _ _ _ kept.1 | exact Range.call_other _ _ _ _ kept.2
@@ -182,6 +158,6 @@ theorem Valid.step (h : Valid id f) (present : (m : Memory).arenas[id]? = some c
   have origin : liveAt f.frame.slots f.regs.view = .ok (.reference (.opaque "destinations" id)) := by
     simp [liveAt,h.view]
   obtain ⟨_,_,_,next,_⟩ := projects site origin present ran
-  exact ⟨site,origin, (unmodified ran kept).trans h.view,edge.symm ▸ next⟩
+  exact ⟨site,origin, (Range.preservesSlot_sound ran kept).trans h.view,edge.symm ▸ next⟩
 
 end Vive.Core.Destination.Worker

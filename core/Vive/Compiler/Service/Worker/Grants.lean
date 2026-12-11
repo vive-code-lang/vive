@@ -11,13 +11,14 @@ private theorem declined (q : CheckedProc) :
 
 theorem entryWithGrants (found : entry graph = .ok (root,g)) :
     entry graph.declineAssembly = .ok (root.declineAssembly,g) := by
-  unfold entry Reference.Machine.findProc at *
+  unfold entry Checked.procedure at *
   rw [Checked.declined_find]
   cases site : graph.findProc? "main" with
   | none => rw [site] at found; cases found
   | some q =>
     obtain ⟨privacy,args,caps,outputs⟩ := declined q
-    simp only [site,Option.map,bind,Except.bind,pure,Except.pure,privacy,args,caps,outputs] at found ⊢
+    simp only [site,Option.map,Option.elim,bind,Except.bind,pure,Except.pure,
+      Proc.withHostExit_eq,privacy,args,caps,outputs] at found ⊢
     split at found <;> try contradiction
     rename_i p1
     split at found <;> try contradiction

@@ -31,7 +31,7 @@ theorem Item.unique (load : ModuleGraph.restore c docs = .ok g) (a : Item g k x)
   have distinct := (Parser.Capture.restore_provenance load).namesUnique
   have proc := (Link.restored_names load mem).unique distinct mem found frm
   obtain ⟨owner,decl⟩ := proc v seen q has q.name (by simp [Link.symbols,val]) (k₂.trans k₁.symm)
-  have id_ := Link.unique_key (fun z : UnitSource => z.parsed.name.text) _ distinct (Array.mem_toList.mpr seen) (Array.mem_toList.mpr mem) owner
+  have id_ := Link.unique_array_key distinct seen mem owner
   cases id_
   cases decl
   cases DeclValue.function.inj (frm.symm.trans val)

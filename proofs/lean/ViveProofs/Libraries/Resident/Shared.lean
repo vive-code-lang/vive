@@ -19,7 +19,7 @@ theorem dropRef (site : q.code[pc]? = some (.step (.drop i) y z)) (v : Value)
     (source : liveAt (packed n s) i = .ok (.reference v))
     (next : At p pol q n y m (Bank.set s i none) P) : At p pol q n pc m s P := by
   refine At.clear site i ?_ next
-  simp [runOp,source,release,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  simp [runOp,source,release,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 theorem borrow (site : q.code[pc]? = some (.step (.borrowCell dst src idx) y z))
     (valid : Window.Valid w xs) (bound : i < w.n) (view_ : liveAt (packed n s) src = .ok (.slice xs w.start w.stop))
@@ -27,7 +27,7 @@ theorem borrow (site : q.code[pc]? = some (.step (.borrowCell dst src idx) y z))
     (next : At p pol q n y m (Bank.set s dst (ref (w.read xs i))) P) : At p pol q n pc m s P := by
   refine At.advance site (ok := true) ?_ next
   simp [runOp,view_,number,Window.load valid bound,UInt64.toNat_ofNat_of_lt' (Nat.lt_trans bound w.sized),
-    bind,pure,Except.bind,Except.pure,ref,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    bind,pure,Except.bind,Except.pure,ref,packed_set,-Array.set!_eq_setIfInBounds]
 
 namespace Shared
 
@@ -71,14 +71,14 @@ theorem Layout.reply (g : Layout p q) {w : Window} (valid : w.Valid xs) (a : i <
     ∃ n, Returns p pol n (Machine.frame q (w.sharedArgs xs i j none)) m r.isSome (w.sharedArgs xs i j r) m := by
   let x := w.read xs i
   let y := w.read xs j
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   let body := g.body
   refine Produces.start body (n := 10) (s := w.sharedBank xs i j) ?_ rfl
-  refine At.write (body.site 0) 8 i.toUInt64 rfl ?_
-  refine At.write (body.site 1) 9 j.toUInt64 rfl ?_
+  refine At.set (body.site 0) i.toUInt64 rfl ?_
+  refine At.set (body.site 1) j.toUInt64 rfl ?_
   refine borrow (body.site 2) valid a rfl rfl ?_
   refine borrow (body.site 3) valid b rfl rfl ?_
-  refine At.call g.cmp (body.site 4) (·.set 7 (tag r)) ran rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+  refine At.call g.cmp (body.site 4) (·.set 7 (tag r)) ran rfl (restore_set rfl) ?_
   cases r with
   | none =>
     rw [permit rfl]
@@ -89,7 +89,7 @@ theorem Layout.reply (g : Layout p q) {w : Window} (valid : w.Valid xs) (a : i <
     refine dropRef (body.site 5) y rfl ?_
     refine dropRef (body.site 6) x rfl ?_
     refine At.call g.decode (body.site 7) (fun s => (s.set 7 none).put 4 r) (Natural.decode g.decoder r)
-      rfl (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_
+      rfl (restore_pair rfl) ?_
     exact At.finish (body.site 8) (w.sharedArgs xs i j (some r)) rfl ⟨rfl,rfl,rfl⟩
 
 theorem Layout.compares (g : Layout p q) (worker_ : Callable p g.cmp.proc w g.fallible) : Compares p q w := by

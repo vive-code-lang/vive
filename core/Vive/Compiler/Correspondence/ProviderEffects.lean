@@ -27,7 +27,7 @@ inductive Stack (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
       (site : src.proc.code[pc]? = some (.step (.call name types args ws) y n))
       (ready : prepareCall slots args ws = .ok (some (input,parents)))
       (found : Machine.findProc p name = .ok worker) (body : worker.decl.nativeLeaf = none) :
-      Stack p policy oracle root ⟨worker,input,m,h⟩ (Provider.save ⟨src.proc,pc,slots⟩ args parents y n :: ks)
+      Stack p policy oracle root ⟨worker,input,m,h⟩ (Machine.Frame.save ⟨src.proc,pc,slots⟩ args parents y n :: ks)
 
 def Current (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) (root : Entry σ)
     (frame : Machine.Frame) (ks : List Machine.Continuation) (m : Memory) (h : σ) :=
@@ -154,7 +154,7 @@ theorem Valid.effects (valid : Valid s q) (width : args.size = q.decl.args.lengt
     ∃ pc i events, q.code[pc]? = some (.ret ok) ∧ Reached s q i pc ∧ s.script.forms[i]? = some (.halt ok) ∧
       Projected s q policy (entrySlots q args) i slots events ∧ Effects s.graph policy oracle events m h mem host := by
   obtain ⟨pc,events,exit_,actual,chain⟩ := execution_iff.mp run
-  obtain ⟨i,here,path⟩ := valid.project (by simp [entrySlots,Proc.slots,width]) actual
+  obtain ⟨i,here,path⟩ := valid.project (entrySlots_width width) actual
   exact ⟨pc,i,events,exit_,here,valid.exit here exit_,path,chain⟩
 
 end Vive.Compiler.Correspondence.Frame.Order

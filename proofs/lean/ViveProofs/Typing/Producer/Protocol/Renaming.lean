@@ -31,35 +31,19 @@ theorem Renamed.gate (map_ : Renamed f q r) (hit : q.code[pc]? = some (.step .jo
   rw [eq,hit]; rfl
 
 private theorem forbidden (f : Renaming) (view : ReadMap) (ins : Instr) (s : Site) (pc : Nat) :
-    s.forbidden ((view.instruction ∘ label f) ins,pc) = s.forbidden (ins,pc) := by
+    s.forbidden pc ((view.instruction ∘ label f) ins) = s.forbidden pc ins := by
   cases ins <;> try rfl
   rename_i op _ _
   cases op <;> rfl
 
-private def Outside (q : CheckedProc) (s : Site) := ∃ (pc : Nat) (ins : Instr), q.code[pc]? = some ins ∧ s.forbidden (ins,pc)
-
-private theorem outside_iff (q : CheckedProc) (s : Site) : outside q s ↔ Outside q s := by
-  unfold outside
-  rw [List.any_eq_true]
-  constructor
-  · rintro ⟨⟨ins,pc⟩,mem,use_⟩
-    exact ⟨pc,ins,by simpa using List.mem_zipIdx_iff_getElem?.mp mem,use_⟩
-  rintro ⟨pc,ins,mem,use_⟩
-  exact ⟨(ins,pc),List.mem_zipIdx_iff_getElem?.mpr (by simpa using mem),use_⟩
-
 theorem Renamed.outside (map_ : Renamed f q r) (s : Site) : Parallel.outside r s = Parallel.outside q s := by
-  have agree : Parallel.outside r s ↔ Parallel.outside q s := by
-    rw [outside_iff,outside_iff]
-    constructor
-    · rintro ⟨pc,ins,yes,taken⟩
-      obtain ⟨view,eq⟩ := map_.at_ pc
-      rw [eq] at yes
-      obtain ⟨op,hit,rfl⟩ := Option.map_eq_some'.mp yes
-      exact ⟨pc,op,hit,(forbidden f view op s pc) ▸ taken⟩
-    rintro ⟨pc,ins,yes,taken⟩
-    obtain ⟨view,eq⟩ := map_.at_ pc
-    exact ⟨pc,(view.instruction ∘ label f) ins,by rw [eq,yes]; rfl,by rw [forbidden]; exact taken⟩
-  cases a : Parallel.outside r s <;> cases b : Parallel.outside q s <;> simp_all
+  apply Parallel.outside_congr
+  intro pc
+  obtain ⟨view,eq⟩ := map_.at_ pc
+  rw [eq]
+  cases q.code[pc]? with
+  | none => rfl
+  | some ins => exact forbidden f view ins s pc
 
 private abbrev Whole := String × List Ty × List Nat × Nat × Nat
 

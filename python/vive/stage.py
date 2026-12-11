@@ -1,21 +1,42 @@
 """Stage generated C, its runtime and a relocatable CMake source list."""
 import argparse
-from importlib.metadata import distribution
 import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 
 import vive
 
-from .tools.native_build_inputs import publish_if_changed
+from .tools.native_build_inputs import publish_if_changed, watched_inputs
 
 
 def _dep(path: Path) -> str:
     return (str(path).replace("$", "$$").replace("#", "\\#")
             .replace(" ", "\\ ").replace(":", "\\:"))
+
+
+def _source_inputs(paths):
+    """Timestamp-based builds follow symlinks. Watch each link for replacement too."""
+    pending = list(map(Path, paths))
+    yield from pending
+    seen = set()
+    while pending:
+        path = pending.pop()
+        if path in seen:
+            continue
+        seen.add(path)
+        pending.append(path.parent)
+        if path.is_symlink():
+            # A relative target's ".." follows directory links first.
+            # Walk the spelling too, so each intermediate link stays watched.
+            parent = Path(os.path.realpath(path.parent))
+            yield parent
+            target = parent / path.readlink()
+            yield Path(os.path.realpath(target))
+            pending.append(target)
 
 
 def _cmake(name: str, paths: list[str]) -> str:
@@ -30,33 +51,65 @@ def _literal(value: str) -> str:
     return f"[{fence}[{value}]{fence}]"
 
 
+def _source_list(report):
+    units = report["units"]
+    parts = [_cmake("VIVE_SOURCES", units),
+             _cmake("VIVE_RUNTIME_SOURCES", ["runtime/" + name for name in report["runtime"]]),
+             _cmake("VIVE_INCLUDE_DIRS", [".", "runtime"])]
+    for unit in units:
+        fields = []
+        if origin := report["origins"].get(unit):
+            fields.extend([("PACKAGE", origin["package"]), ("ORIGIN", origin["path"]),
+                           ("PROCEDURE", origin["procedure"])])
+        if unit in report["unit_exports"]:
+            fields.append(("EXPORTS", ";".join(report["unit_exports"][unit])))
+        if fields:
+            properties = "".join(f"\n  VIVE_{key} {_literal(value)}" for key, value in fields)
+            parts.append(f'set_source_files_properties("${{CMAKE_CURRENT_LIST_DIR}}/{unit}" PROPERTIES{properties})\n')
+    return "".join(parts).encode()
+
+
+def _emit_file(source, output, symbols):
+    with tempfile.TemporaryDirectory() as tmp:
+        generated = Path(tmp)
+        report = vive.export(source, symbols, generated)
+        for path in generated.iterdir():
+            publish_if_changed(output / path.name, path.read_bytes())
+    exports = {entry["symbol"] + ".c": [entry["symbol"]] for entry in report["exports"]}
+    runtime = ["runtime.c"] if any(entry["runtime"] for entry in report["exports"]) else []
+    return dict(sources=report["sources"], units=list(exports), runtime=runtime, origins={}, unit_exports=exports)
+
+
+def _emit_isolated(project, output, *, cache_key, reuse_from, seed_from):
+    from .tools.packages.build import main as package_main
+
+    options = vive._cache_options(None, cache_key, reuse_from, seed_from)
+    args = ["emit", str(project), "-o", str(output), *map(str, options)]
+    report = {}
+    status = package_main(args, compiler_path=vive.compiler, report=report.update)
+    if status:
+        raise SystemExit(status)
+    return report
+
+
 def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | None = None,
           *, timings: Path | None = None, cache_key: str | None = None,
-          reuse_from: Path | None = None, seed_from: Path | None = None) -> list[Path]:
+          reuse_from: Path | None = None, seed_from: Path | None = None,
+          emit=vive.export_package) -> list[Path]:
     if timings is not None:
         start, cpu = time.perf_counter(), sum(os.times()[:4])
-    wheel = distribution("vive-compiler")
-    licenses = wheel.locate_file(f"vive_compiler-{wheel.version}.dist-info/licenses")
+    licenses = vive._licenses()
     tools = vive.runtime.parent / "tools"
-    inputs = [Path(__file__), Path(vive.__file__), vive.compiler, tools / "native_build_inputs.py"]
+    inputs = [Path(__file__), Path(vive.__file__), vive.compiler, vive._ROOT / "version",
+              tools / "__init__.py", tools / "native_build_inputs.py"]
     if symbols:
-        with tempfile.TemporaryDirectory() as tmp:
-            generated = Path(tmp)
-            report = vive.export(source, symbols, generated)
-            exports = {entry["symbol"] + ".c": [entry["symbol"]] for entry in report["exports"]}
-            units = list(exports)
-            runtime = ["runtime.c"] if any(entry["runtime"] for entry in report["exports"]) else []
-            for path in generated.iterdir():
-                publish_if_changed(output / path.name, path.read_bytes())
+        report = _emit_file(source, output, symbols)
     else:
-        report = vive.export_package(source, output, cache_key=cache_key,
-                                     reuse_from=reuse_from, seed_from=seed_from)
-        units, runtime = report["units"], report["runtime"]
-        exports = report["unit_exports"]
+        report = emit(source, output, cache_key=cache_key, reuse_from=reuse_from, seed_from=seed_from)
         inputs.extend((tools / "packages").glob("*.py"))
-    inputs.extend(map(Path, report["sources"]))
+    inputs.extend(_source_inputs(report["sources"]))
 
-    for path in [*vive.runtime.glob("*.h"), *(vive.runtime / name for name in runtime)]:
+    for path in [*vive.runtime.glob("*.h"), *(vive.runtime / name for name in report["runtime"])]:
         inputs.append(path)
         publish_if_changed(output / "runtime" / path.name, path.read_bytes())
     for name in ("LICENSE", "NOTICE"):
@@ -64,27 +117,16 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
         publish_if_changed(output / name, (licenses / name).read_bytes())
 
     fragment = output / "sources.cmake"
-    cmake = (_cmake("VIVE_SOURCES", units)
-             + _cmake("VIVE_RUNTIME_SOURCES", ["runtime/" + name for name in runtime])
-             + _cmake("VIVE_INCLUDE_DIRS", [".", "runtime"]))
-    if not symbols:
-        for unit, origin in sorted(report["origins"].items()):
-            cmake += (f'set_source_files_properties("${{CMAKE_CURRENT_LIST_DIR}}/{unit}" PROPERTIES\n'
-                      f'  VIVE_PACKAGE {_literal(origin["package"])} VIVE_ORIGIN {_literal(origin["path"])}\n'
-                      f'  VIVE_PROCEDURE {_literal(origin["procedure"])})\n')
-    for unit, names in sorted(exports.items()):
-        cmake += (f'set_source_files_properties("${{CMAKE_CURRENT_LIST_DIR}}/{unit}" PROPERTIES\n'
-                  f'  VIVE_EXPORTS {_literal(";".join(names))})\n')
-    publish_if_changed(fragment, cmake.encode())
+    publish_if_changed(fragment, _source_list(report))
     # Ninja collapses ".." lexically. Keep symlink spellings, but list each
     # build node only once when imports also name it through a relative path.
     dependencies = sorted({Path(os.path.abspath(p)) for p in inputs})
     if depfile is not None:
-        deps = " ".join(map(_dep, dependencies))
+        deps = " ".join(map(_dep, watched_inputs(dependencies)))
         publish_if_changed(depfile, f"{_dep(fragment)}: {deps}\n".encode())
     if timings is not None:
         elapsed = dict(wall_seconds=time.perf_counter() - start, cpu_seconds=sum(os.times()[:4]) - cpu,
-                       units=len(units))
+                       units=len(report["units"]))
         if not symbols:
             for key in ("seed_status", "seed_seconds", "cache_entry", "data_seconds"):
                 if key in report:
@@ -119,13 +161,14 @@ def main() -> None:
         if not proc or not symbol or proc in symbols:
             parser.error(f"expected a unique PROC=SYMBOL, got {pair!r}")
         symbols[proc] = symbol
-    if args.source.suffix == ".vive" and not symbols:
+    if not symbols and args.source.suffix == ".vive" and not args.source.is_dir():
         parser.error("a source file requires at least one PROC=SYMBOL")
     if symbols and (args.cache_key is not None or args.reuse_from or args.seed_from):
         parser.error("--cache-key, --reuse-from and --seed-from require a package")
     try:
         inputs = stage(args.source, args.output, symbols, args.depfile, timings=args.timings,
-                       cache_key=args.cache_key, reuse_from=args.reuse_from, seed_from=args.seed_from)
+                       cache_key=args.cache_key, reuse_from=args.reuse_from, seed_from=args.seed_from,
+                       emit=_emit_isolated if sys.flags.isolated else vive.export_package)
     except subprocess.CalledProcessError as err:
         parser.exit(err.returncode, err.stderr)
     if args.print_inputs:

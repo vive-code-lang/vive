@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Editor.Surface
-import Vive.Surface.Driver.FrameSignature
+import Vive.Surface.Driver.AuthoredFrames
+import Vive.Source.Comments
 import Vive.Compiler.Load
 import Vive.Core.DebugInfo
 
@@ -9,48 +11,128 @@ namespace Vive.Editor
 open Lean.Lsp (Position Range)
 open Surface (Token)
 
+private abbrev Spellings := Std.HashMap String (Token × Bool)
+
+/-- An explicitly typed place can be named after a type that already
+    occurred, as in `fn size(n:word) -> word:word`. -/
+private def remember (names : Spellings) (t : Token) (typed : Bool) : Spellings :=
+  match names[t.text]? with
+  | some (_,explicit) => if typed && !explicit then names.insert t.text (t,typed) else names
+  | none => names.insert t.text (t,typed)
+
+private abbrev LabelLookup := String → Option (Symbol × Source.Formal)
+
+/-- In `value: value`, the label selects the callee's formal. The
+    second name can declare a fresh destination in the caller. -/
+private def Index.labelScope? (i : Index) (bounds : Range) (paren : Token) : Option LabelLookup := do
+  let site ← i.doc.openCall (i.doc.stop paren)
+  guard (contains bounds (i.doc.start site.callee))
+  let (name,sym) ← i.resolveCall? site.callee site.name
+  let c ← i.calls.find? (sym.callKey site.name name)
+  let labels := Surface.Frame.inputLabels c.frame.logical
+  let fields := c.frame.formals
+  return fun key => do
+    let f ← fields.find? fun f => Surface.Frame.inputLabel labels f.name == key
+    let location := sym.formalSites.get[key.takeWhile (· != '.')]?
+    let detail := f.type.elim key fun ty => key ++ ": " ++ Surface.Frame.TypeNames.resolve i.typeNames ty
+    return ({name := key,kind := .variable,location,presentation := .pure {detail}},f)
+
+/-- A module qualifier and a record slot can share a name. Bind the
+    qualifier at a call and the stored field at a projection. -/
+private def Index.qualifiedSlot? (i : Index) (p : Core.Proc) (owner member : Token) : Option Binding := do
+  let name := owner.text ++ "." ++ member.text
+  let target ← i.globals[name]?
+  let slot ← p.slots.find? (·.name == owner.text)
+  let alias ← i.visible? (i.doc.start owner) owner.text
+  guard (alias.kind == .module)
+  if target.kind == .function && !i.doc.isCallee member then
+    let fields ← i.fields[recordName slot.ty]?
+    let field ← fields[member.text]?
+    let field := i.memberView (some slot.ty) field
+    return ⟨{field with name},i.doc.span (member,member)⟩
+  return ⟨alias,i.doc.span (owner,owner)⟩
+
 /-- Frames have procedure-local places. The line-oriented and braced
     frontends both retain the declaration site and spellings of slots. -/
-def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range) : Index := Id.run do
+def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
+    (labelsAt : Token → Option LabelLookup) : Index := Id.run do
   let doc := index.doc
-  let mut first : Std.HashMap String Token := {}
-  for line in [bounds.start.line:bounds.end.line+1] do
-    for t in doc.row (line+1) do
-      if contains bounds (doc.start t) && !first.contains t.text then first := first.insert t.text t
+  let mut names : Spellings := {}
+  let mut sites : Array Binding := #[]
+  let mut parens : List (Thunk (Option LabelLookup)) := []
+  let start := doc.map.site (Document.offset doc.map bounds.start)
+  let stop := doc.map.site (Document.offset doc.map bounds.end)
+  -- Labels and their values can span lines inside a call.
+  let tokens := (doc.rows.extract (start.line-1) stop.line).flatten
+  for j in [:tokens.size] do
+    let t := tokens[j]!
+    let line := t.line
+    if line == start.line && t.column < start.column then continue
+    if line == stop.line && t.column ≥ stop.column then break
+    let typed := tokens[j+1]?.any (·.text == ":")
+    if t.text == "(" then
+      unless line == start.line && t.column == start.column do
+        parens := (Thunk.mk fun _ => labelsAt t) :: parens
+    else if t.text == ")" then parens := parens.drop 1
+    else if t.text == "." && j > 0 && j + 1 < tokens.size then
+      if let some binding := index.qualifiedSlot? p tokens[j-1]! tokens[j+1]! then
+        sites := sites.push binding
+    else if typed then
+      if let some labels := parens.head?.bind (·.get) then
+        let stop := doc.stop t
+        let (name,start) := if j > 0 && tokens[j-1]!.text == "." then doc.before stop else (t.text,doc.start t)
+        if let some (label,formal) := labels name then
+          sites := sites.push ⟨label,⟨start,stop⟩⟩
+          if let some actual := tokens[j+2]? then
+            if !formal.live && p.locals.any (·.name == actual.text) then
+              names := remember names actual true
+          continue
+    names := remember names t typed
+  let first := fun key => names[key]?.map Prod.fst
+  let labels := Surface.Frame.inputLabels ((index.calls.find? p.sourceName).bind (·.frame.logical))
   let mut idx := index
-  for s in p.slots do
+  for s in Core.ExclusiveSlices.namedChildren p ++ p.slots do
+    let name := Surface.Frame.inputLabel labels s.name
+    -- A splice declares each of its places at the qualifier.
+    let key := if name == s.name then name else name.takeWhile (· != '.')
+    let initial := first key
     let named := s.location.bind fun loc => do
       let (_,line) ← Core.sourceLine? loc
-      let t ← doc.findName s.name line 1
+      -- The first full spelling often sits on the declared line. Only
+      -- fragmented names or a different declaration site need a scan.
+      if let some (t,explicit) := names[key]? then
+        if explicit || t.line == line then return t
+      let t ← doc.findName key line 1
       guard (contains bounds (doc.start t))
       return t
-    let some t := named <|> first[s.name]? | continue
-    let sym := doc.symbol t .variable (s.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
-    idx := idx.bind {sym with typeName := recordName s.ty} bounds
+    let some t := named <|> initial | continue
+    let sym := doc.symbolAt name (t,t) .variable (name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
+    idx := idx.bind (sym.withPlace s.ty) bounds
   for n in p.params do
-    if let some t := first[n]? then idx := idx.bind (doc.symbol t .typeParameter n) bounds
+    if let some t := first n then idx := idx.bind (doc.symbol t .typeParameter n) bounds
   for (label,_) in p.labels do
-    let some t := first[label]? | continue
+    let some t := first label | continue
     let labels := doc.rows.extract bounds.start.line (bounds.end.line+1)
     let decl := labels.findSome? fun row => do
       let head ← row[0]?
       guard (head.text == label && (row[1]?).any (·.text == ":"))
       return head
     idx := idx.bind (doc.symbol (decl.getD t) .constant (label ++ ":")) bounds
-  return idx
+  return {idx with locals := idx.locals ++ sites}
 
-private def fieldTokens (doc : Document) (name : Token) : Std.HashMap String Token := Id.run do
+private def fieldTokens (doc : Document) (name : Token) : Spellings := Id.run do
   let mut targets := {}
   let mut braced := false
   let indent := (doc.row name.line)[0]?.elim 0 (·.column)
   for l in [name.line:doc.rows.size+1] do
     let row := doc.row l
     if !braced && l > name.line && row[0]?.any (·.column ≤ indent) then break
-    for t in row do
+    for j in [:row.size] do
+      let t := row[j]!
       if l == name.line && t.column ≤ name.column then continue
       if t.text == "{" then braced := true
       if t.text == "}" then return targets
-      if !targets.contains t.text then targets := targets.insert t.text t
+      targets := remember targets t (row[j+1]?.any (·.text == ":"))
   return targets
 
 private def packedDetail (key : String) (f : Core.PackedField) : String :=
@@ -75,15 +157,75 @@ private def packetSymbols (doc : Document) (name : Token) (entries : Core.Packed
   let tokens := fieldTokens doc name
   let mut fields := {}
   for (key,f) in entries do
-    let some t := tokens[key]? | continue
+    let some (t,_) := tokens[key]? | continue
     let detail := packedDetail (name.text ++ "." ++ key) f
     fields := fields.insert key (doc.symbol t .field detail)
   return fields
 
+/-- A lowered receiver call retains the source column and the selected
+    target. Storage types alone cannot recover an alias-specific method. -/
+def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Position × Symbol) := do
+  let .ok (some call) := line.content.call? | none
+  let tokens := idx.doc.row line.number
+  let pos ← tokens.findIdx? (·.column == line.column)
+  -- An indexed receiver locates its call at the member after the dot.
+  let suffix := pos > 0 && tokens[pos-1]!.text == "."
+  guard (suffix || tokens[pos+1]?.any (·.text == "."))
+  let (name,next) ← (Surface.reference.finish {path := idx.doc.path,tokens,pos}).toOption
+  guard (tokens[next.pos]?.any fun t => t.text == "(" || t.text == "<")
+  let member ← tokens[next.pos-1]?
+  let point := idx.doc.start member
+  let spelling := if suffix then (idx.doc.before (idx.doc.stop member)).1 else name.text
+  guard ((idx.callee? point spelling).isNone)
+  let key := Source.Targets.name call.target
+  let sym ← idx.callee? point key
+  return (point,{sym with name := key})
+
+/-- Attach method sites after the file's private headers are visible. -/
+def Index.methodUses (idx : Index) (units : List Source.Module) (origin : String) : Index := Id.run do
+  let mut methodSites := idx.methodSites
+  for unit in units do
+    for d in unit.declarations do
+      unless d.procedure.isSome && d.header.file == some origin do continue
+      for line in d.body do
+        if let some (point,sym) := idx.methodUse? line then methodSites := methodSites.insert point sym
+  return {idx with methodSites}
+
+/-- A package may already have this definition under its declared name.
+    Present its types in the caller's scope without changing the link. -/
+private def presentType (symbols : Symbols) (name : String) (s : Symbol) : Symbols :=
+  match symbols[name]? with
+  | none => symbols.insert name s
+  | some old => if old.location == s.location then symbols.insert name {old with presentation := s.presentation} else symbols
+
+private def Index.declaredFields (i : Index) (doc : Document) (name : String) (members : Symbols) :=
+  let locals := if doc.path != i.doc.path then i.locals else
+    members.fold (fun bs key field =>
+      if (i.visible? field.range.start key).isSome then bs.push ⟨field,field.range⟩ else bs) i.locals
+  {i with fields := i.fields.insert name members,locals}
+
+/-- Field visibility belongs to the checked record. The provider supplies
+    source locations only when it ships the declaration. -/
+private def Index.recordFields (idx : Index) (r : Core.Record) (origin : String)
+    (symbol : String → String → Option Symbol) : Symbols := Id.run do
+  let mut fields := {}
+  for f in r.fields do
+    unless r.canReadFieldAt ⟨origin,some origin⟩ f.name do continue
+    let detail := f.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames f.ty.spelling
+    let some s := symbol f.name detail | continue
+    fields := fields.insert f.name (s.withPlace f.ty)
+  return fields
+
+def Index.archiveTypes (idx : Index) (types : List Core.Record) (origin : String) : Index :=
+  let symbol := fun name detail => some {name,kind := .field,presentation := .pure {detail} : Symbol}
+  let fields := types.foldl (init := idx.fields) fun tab r =>
+    tab.insertIfNew r.name (idx.recordFields r origin symbol)
+  {idx with fields,properties := ⟨types ++ idx.properties.records,origin⟩}
+
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
-  let mut idx := index
-  let records := Std.HashMap.ofList (types.map fun r => (r.name,r))
+  let mut idx : Index := {index with properties := ⟨types ++ index.properties.records,origin⟩}
+  let records := Core.Record.byName types
   for unit in units do
     for d in unit.declarations do
       let (_,_,words) := Source.recordModifiers d.header.words
@@ -92,51 +234,150 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       let some doc := docs[d.header.file.getD ""]? | continue
       let name := Source.Targets.name n
       let visible := idx.typeNames.getD name name
-      let sourceName := (visible.splitOn ".").getLast!
-      let layout := if kind == "type" && visible == sourceName && idx.calls.nominals.getD visible visible == name
+      let sourceName := Identifier.short visible
+      let inScope := idx.calls.nominals.getD visible visible == name
+      let layout := if kind == "type" && visible == sourceName && inScope
         then idx.calls.byteSelection? .bytes visible else none
       if let some (.member f) := layout then
         let some ts := aliasSite? doc d.header | continue
         let s := doc.symbolAt visible ts .struct (String.intercalate " " d.header.words)
-        unless idx.globals.contains visible do idx := idx.add visible s
-        idx := idx.addLayout visible {s with kind := .field, detail := packedDetail visible f, typeName := "bytes"}
+        if inScope then idx := {idx with globals := presentType idx.globals visible s}
+        idx := idx.addLayout visible {s with kind := .field, presentation := .pure {detail := packedDetail visible f}, typeName := "bytes"}
         continue
       let some t := doc.findName sourceName d.header.number d.header.column | continue
       if let "type" :: _ :: "packed" :: cells := words then
         let .ok (id,entries) := Core.packedDeclaration n cells | continue
         let label := String.intercalate " " ("packed" :: visible :: cells)
         let s := {doc.symbol t .struct label with typeName := id.val}
-        unless idx.globals.contains visible do idx := idx.add visible s
-        let members := packetSymbols doc t entries
-        let locals := if doc.path != index.doc.path then idx.locals else
-          members.fold (fun bs _ field => bs.push ⟨field,field.range⟩) idx.locals
-        idx := {idx with fields := idx.fields.insert id.val members,locals}
+        if inScope then idx := {idx with globals := presentType idx.globals visible s}
+        idx := idx.declaredFields doc id.val (packetSymbols doc t entries)
         if let some (.layout (some (.packet selected))) := layout then
           if selected == id then idx := idx.addLayout visible s
         continue
-      unless idx.globals.contains visible do
-        let s := doc.symbol t .struct (String.intercalate " " d.header.words)
-        idx := idx.add visible s
+      if inScope then
+        let shown := Surface.Frame.TypeNames.declaration idx.typeNames d
+        let s := doc.symbol t .struct (String.intercalate " " shown.header.words)
+        idx := {idx with globals := presentType idx.globals visible s}
       let some r := records[name]? | continue
       let tokens := fieldTokens doc t
-      let mut fields := {}
-      for f in r.fields do
-        unless r.canReadFieldAt ⟨origin,some origin⟩ f.name do continue
-        let some t := tokens[f.name]? | continue
-        let sym := doc.symbol t .field (f.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames f.ty.spelling)
-        fields := fields.insert f.name {sym with typeName := recordName f.ty}
-      idx := {idx with fields := idx.fields.insert name fields}
+      let fields := idx.recordFields r origin fun key detail =>
+        (tokens[key]?).map fun (t,_) => doc.symbol t .field detail
+      idx := idx.declaredFields doc name fields
+  -- Display one spelling in signatures while indexing every visible import.
+  let globals := idx.calls.nominals.bindings.fold (init := idx.globals) fun globals alias key =>
+    let preferred := idx.typeNames.getD key key
+    if preferred == alias then globals else
+      match idx.globals[preferred]? with
+      | some symbol => presentType globals alias symbol
+      | none => globals
+  return {idx with globals}
+
+/-- Read an authored header before namespace and static expansion. The
+    compiler's template reader keeps interpolated names as one word. -/
+def Document.frameName (doc : Document) (target : String) (call : Surface.Frame.Callable) : String := Id.run do
+  let row := doc.row call.origin.number
+  let row := if row[0]?.any (·.text == "pub") then row.extract 1 row.size else row
+  let row := if Source.Headers.assemblyPrefix row then row.eraseIdx! 1 else Surface.Frame.Logical.explicitHeader row
+  if row[0]?.any (·.text == "extern") then
+    let words := Surface.Frame.rowTemplate row
+    -- Provider modifiers are optional. Their reader expects a concrete
+    -- identifier immediately after the last modifier.
+    let modes := words.map fun t => if t.text.contains '{' then {t with text := target} else t
+    let i := if words[1]?.any (·.text == "c") then (Surface.Frame.Logical.providerMode modes).1 else 2
+    if let some t := words[i]? then return t.text
+  let i := Surface.Frame.Logical.nameIndex row
+  if row[i-1]?.any (fun t => t.text == "fn" || t.text == "ambient") && row[i]?.any (·.column ≥ call.origin.column) then
+    let (stop,t) := Surface.Frame.Template.entry row i
+    unless row[stop]?.any (·.text == ".") do return t.text
+  return (call.frame.member.map (·.name)).getD target
+
+private def Document.formalSites (doc : Document) (after : Token) : Std.HashMap String Lean.Lsp.Location := Id.run do
+  let braced := Surface.Preamble.present doc.map.source
+  let header := Id.run do
+    let mut tokens := #[]
+    for line in [after.line:doc.rows.size+1] do
+      for t in doc.row line do
+        if line == after.line && t.column ≤ after.column then
+          if t.text == ";" || t.text == "}" then tokens := #[]
+          else tokens := tokens.push t
+        else
+          if t.text == "{" || t.text == ";" then return tokens
+          tokens := tokens.push t
+      unless braced do break
+    return tokens
+  let stop := (Surface.Frame.Logical.bodyMarker? header true).getD header.size
+  let mut sites : Spellings := {}
+  for i in [:stop] do
+    let t := header[i]!
+    if t.line == after.line && t.column ≤ after.column then continue
+    if Identifier.valid t.text then sites := remember sites t (header[i+1]?.any (·.text == ":"))
+  return sites.map fun _ (t,_) => doc.atToken t
+
+def Document.frameSymbol (doc : Document) (name : String) (ts : Token × Token)
+    (target : String) (sig : Thunk Surface.Driver.SignatureInfo) : Symbol :=
+  {doc.symbolAt name ts .function "" with target,formalSites := doc.formalSites ts.2}.signature sig
+
+def Index.headers (idx : Index) (docs : Std.HashMap String Document) (names : Source.FileNames)
+    (members : List (String × Surface.Frame.Callable)) : Index := Id.run do
+  let calls := idx.calls
+  let types := idx.typeNames
+  let mut idx := idx
+  for (target,c) in members do
+    let some doc := docs[c.origin.file.getD "<source>"]? | continue
+    -- Keep imported spellings for lookup and the provider's member for
+    -- reference identity. Generated members can share an authored name.
+    let key := match Identifier.qualified target with
+      | some (alias,member) => if names.imports.contains alias then member else target
+      | none => target
+    let name := doc.frameName key c
+    let loc := c.origin
+    let point := (Surface.Site.atPosition loc.number loc.column).token ""
+    let ts := (doc.findProcedure name loc.number loc.column).getD (point,point)
+    idx := idx.add target (doc.frameSymbol name ts key (Surface.Driver.frameSignatureInfo calls target c types))
   return idx
 
-def Index.headers (idx : Index) (docs : Std.HashMap String Document)
-    (sigs : Array Surface.Driver.SignatureInfo) := Id.run do
-  let mut idx := idx
-  for s in sigs do
-    let some doc := docs[s.file]? | continue
-    let point := (Surface.Site.atPosition s.line s.column).token ""
-    let ts := (doc.findProcedure s.name s.line s.column).getD (point,point)
-    idx := idx.add s.name ((doc.symbolAt s.name ts .function "").signature s)
-  return idx
+/-- Retain only changes of procedure namespace. A bare directive closes the
+    preceding one, while a type namespace leaves procedure names alone. -/
+private def Document.namespaces (doc : Document) : Array (Nat × String) :=
+  let source := doc.map.source
+  let collect (changes : Array (Nat × String)) (row : Source.Rows.Row) :=
+    if !Source.Bodies.isNamespace row.slice then changes else
+    match Source.Bodies.namespacePrefix doc.path row.number row.slice with
+    | .ok qualifier => changes.push (row.number,qualifier)
+    | .error _ => changes
+  Source.Rows.foldHeaders source (Source.Comments.hidden source) collect #[]
+
+/-- Index a family's possible short spellings. The caller's compiler
+    scope decides which of them an ordinary body can use. -/
+private def Index.family (idx : Index) (qualifier : String) : Array (String × Symbol) :=
+  idx.globals.fold (init := #[]) fun names key s =>
+    if s.kind != .function then names
+    else if let some suffix := key.dropPrefix? qualifier then
+      names.push (key,{s with name := suffix.toString})
+    else names
+
+private def Index.callBindings (idx : Index) : Array Binding := Id.run do
+  let mut aliases := #[]
+  let file := idx.doc.fileScope
+  let calls := idx.calls
+  -- A wildcard supplies an unambiguous name absent from the current scope.
+  for group in calls.localTargets.prefixes do
+    for (key,s) in idx.family group do
+      if idx.globals.contains s.name then continue
+      let .ok (selected,_) := calls.prefixTarget {} default s.name | continue
+      if selected == key then aliases := aliases.push ⟨s,file⟩
+  let mut stop := file.end
+  for (line,qualifier) in idx.doc.namespaces.reverse do
+    let start : Position := ⟨line-1,0⟩
+    unless qualifier.isEmpty do
+      for (key,s) in idx.family qualifier do
+        if !s.name.startsWith qualifier && calls.lexical key then
+          aliases := aliases.push ⟨s,⟨start,stop⟩⟩
+    stop := start
+  -- Explicit selections take precedence over a namespace abbreviation.
+  for (name,key) in calls.localTargets.selected do
+    if let some s := idx.globals[key]? then aliases := aliases.push ⟨{s with name},file⟩
+  return aliases
 
 def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do
   let doc := index.doc
@@ -144,28 +385,75 @@ def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do
     let s ← index.globals[p.sourceName]?
     guard (s.location.any (·.uri == doc.uri))
     return (p,s)
-  let mut idx := index
-  let mut stop := doc.map.utf8PosToLspPos doc.map.source.endPos
+  let headers := {index with locals := index.callBindings ++ index.locals}
+  let mut idx := headers
+  let eof := doc.map.position doc.map.source.endPos
+  let mut bounds : Range := ⟨eof,eof⟩
   for (p,s) in own.mergeSort (fun a b => b.2.range.start < a.2.range.start) do
-    let bounds := {s.range with «end» := stop}
+    -- Instances of one generated declaration share the whole body.
+    bounds := if s.range.start == bounds.start then bounds else ⟨s.range.start,bounds.start⟩
     unless idx.bodies.contains p.sourceName do
-      idx := (idx.add p.sourceName {s with range := bounds}).frameSlots p bounds
-    stop := s.range.start
+      -- A slot may repeat the procedure name. Its scope and declaration
+      -- search both begin after the authored name.
+      let slots : Range := ⟨s.location.get!.range.end,bounds.end⟩
+      idx := (idx.add p.sourceName {s with range := bounds}).frameSlots p slots (headers.labelScope? slots)
   return idx
 
+/-- A frame-only implementation has no retained value declarations.
+    Read its name and imports from the document's located tokens. -/
+def Document.frameHeader? (doc : Document) : Option (Surface.Token × Array Surface.ImportDecl) :=
+  let read : Surface.Parse (Surface.Token × Array Surface.ImportDecl) := do
+    discard (Surface.accept "frame")
+    Surface.expect "module"
+    let name ← Surface.reference
+    Surface.expect ";"
+    let (imports,_) ← Surface.Parser.readImports none true
+    return (name,imports)
+  let eof := doc.map.site doc.map.source.endPos
+  let tokens := doc.rows.flatten.push (eof.token "<eof>")
+  (read.finish {path := doc.path,tokens}).toOption.map Prod.fst
+
+def Document.coreImports (doc : Document) (imports : Array Source.FileImport) : Array Surface.ImportDecl :=
+  imports.filterMap fun entry => do
+    let alias ← entry.alias
+    let path ← doc.findName entry.name entry.line 1
+    let qualifier := (doc.findName alias entry.line (path.column+path.text.length)).getD {path with text := alias}
+    return ⟨path,qualifier⟩
+
+def Index.importSites (idx : Index) (entries : Array Surface.ImportDecl) : Array Binding :=
+  entries.foldl (init := idx.locals) fun bindings entry =>
+    match idx.locals.findRev? (fun b => b.symbol.kind == .module && b.symbol.name == entry.alias.text) with
+    | some b => bindings.push ⟨{b.symbol with name := entry.path.text},idx.doc.span (entry.path,entry.path)⟩
+    | none => bindings
+
+/-- Flat Core and frame-only modules delegate their named imports to
+    the file loader. Follow its resolved paths when binding qualifiers. -/
+def fileModules (doc : Document) (edges : Array (Source.FileImport × String))
+    (document? : String → Option Document) (braced : Bool) : Array Binding := Id.run do
+  let mut idx : Index := {doc}
+  let header := if braced then doc.frameHeader? else none
+  if let some (name,_) := header then idx := idx.bind (doc.moduleSymbol name) (doc.span (name,name))
+  for (entry,path) in edges do
+    let some alias := entry.alias | continue
+    let some other := document? path | continue
+    let some (name,_) := other.frameHeader? | continue
+    idx := idx.qualifier alias (some (other.moduleSymbol name))
+  let imports := (header.map Prod.snd).getD (doc.coreImports (edges.map Prod.fst))
+  return idx.importSites imports
+
 def physical (doc : Document) (files : Std.HashMap String String)
-    (graph : Option Surface.ModuleGraph := none) : IO Index := do
-  let (frames,values) ← if let some graph := graph then do
-    let (_,places,values) ← IO.ofExcept (Source.frameGraph graph)
-    pure (Std.HashMap.ofList [(doc.path,places)],values)
-    else pure ({},none)
-  let input ← Source.loadRoots [doc.path] files.toList (frames := frames)
+    (graph : Option Surface.ModuleGraph := none) (library? : Option _root_.System.FilePath := none) : IO Index := do
+  let providers ← Surface.ModuleGraph.providerPaths library?.toList files
+  let (input,values) ← Source.loadEntry doc.path files.toList graph providers
   let docs := Std.HashMap.ofList (input.sourceTexts.map fun (path,src) =>
     (path,if path == doc.path then doc else Document.parse path src))
-  let idx : Index := {doc, files := Std.HashMap.ofList (input.sourcePaths.toList.map fun path => (path,path))}
+  let names := input.names.getD doc.path {}
+  let locals := if (graph.isSome || !names.imports.isEmpty) && values.isNone then
+    fileModules doc (input.importsAt doc.path doc.map.source) (fun path => docs[path]?) graph.isSome else #[]
+  let idx : Index := {doc,locals,files := Analysis.toMapArray input.sourcePaths fun path => (path,path)}
   let calls ← IO.ofExcept (input.callScope doc.path)
-  let infos := calls.toList.toArray.map fun (name,c) => Surface.Driver.frameSignatureInfo calls name c
-  let idx := {idx with calls}.headers docs infos
+  let authored := Surface.Driver.AuthoredFrames.ofFiles input values doc.path calls
+  let idx := {idx with calls, typeNames := (Surface.Driver.fileTypeNames input calls).bindings}.headers docs names authored.entries
   let idx := values.elim idx idx.frameValues
   let units ← match input.modules with
     | .error e => return {idx with error := some e}
@@ -174,7 +462,7 @@ def physical (doc : Document) (files : Std.HashMap String String)
   match declarations with
   | .error e => return {idx with error := some e}
   | .ok decls =>
-    let idx := idx.frameTypes docs units decls.program.records doc.path
+    let idx := (idx.frameTypes docs units decls.program.records doc.path).methodUses units doc.path
     match Core.check decls.program with
     | .error e => return {idx.frames decls.program.procs with error := some e}
     | .ok checked => return idx.frames (checked.procs.map (·.decl))

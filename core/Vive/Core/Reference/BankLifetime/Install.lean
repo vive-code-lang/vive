@@ -2,8 +2,7 @@
 import Vive.Core.Reference.BankLifetime.Direct
 
 namespace Vive.Core.Reference.BankLifetime
-open Scheduler (Activation World Task)
-open Interleaving (hit)
+open Scheduler (Activation World)
 
 variable {ss us : Slots} {rs : Array System.Row} {i : Nat} {a : Activation} {w : World}
 
@@ -23,12 +22,11 @@ theorem Issuer.others (kind : Issuer i op) (raw : runOp policy ss m op = .ok out
   rcases writes with h|⟨_,h⟩ <;> rw [h]
   exact Ownership.set_other _ _ ne
 
-private theorem issued (others : ∀ (j : Nat), i ≠ j → us[j]! = ss[j]!) (defaultRow : System.Row) :
-    let row := rs[i]?.getD defaultRow
-    Evolution ss rs us (rs.set! i {row with next := row.next+1,val := .owner row.next #[]}) := by
+private theorem issued (others : ∀ (j : Nat), i ≠ j → us[j]! = ss[j]!) :
+    Evolution ss rs us (rs.set! i (Scheduler.issuedRow rs[i]!)) := by
   apply Evolution.change others
   intro r at_
-  simp only [at_,Option.getD_some]
+  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,at_,Option.getD_some]
   exact ⟨rfl,Nat.le_succ _,fun _ _ _ => .inr ⟨Nat.le_refl _,Nat.lt_succ_self _⟩⟩
 
 private theorem refused (others : ∀ (j : Nat), i ≠ j → us[j]! = ss[j]!)
@@ -42,29 +40,13 @@ private theorem refused (others : ∀ (j : Nat), i ≠ j → us[j]! = ss[j]!)
 
 theorem step_issue (kind : Issuer i op) (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) : Advances a w y n t z := by
-  cases raw : runOp policy a.frame.slots w.memory op with
-  | error msg =>
-    cases kind <;> simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,raw,bind,Except.bind] at ran
-    all_goals split at ran <;> cases ran; exact .stays false rfl
-  | ok out =>
+  cases kind.step site ran with
+  | denied => exact .stays false rfl
+  | applied out _ raw =>
+    refine .next (branch out.ok) rfl rfl rfl (by simp [continued]) rfl ?_
     have rest := kind.others raw
-    have made := issued (rs := a.banks) rest (System.Row.empty 0)
-    have refused' := refused (rs := a.banks) rest
-    cases kind <;> simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,raw,
-      bind,Except.bind,pure,Except.pure] at ran
-    all_goals
-      split at ran
-      · cases ran; exact .stays false rfl
-      · split at ran
-        · cases ran
-          refine .next (branch out.ok) rfl rfl rfl (by simp) rfl ?_
-          simp only [Later,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
-          exact made
-        · cases ran
-          refine .next (branch out.ok) rfl rfl rfl rfl rfl ?_
-          apply refused'
-          intro id xs held
-          rename_i no
-          exact no id xs held
+    rcases Scheduler.issueOwner_rows a.banks i w.allocations out.slots[i]! with made | ⟨same,no⟩
+    · rw [made]; exact issued rest
+    · rw [same]; exact refused rest no
 
 end Vive.Core.Reference.BankLifetime

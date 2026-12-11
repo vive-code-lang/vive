@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Ebnf.Ordinary.Items
+import ViveProofs.CoreSyntax.Ebnf.Ordinary.Typed
 import ViveProofs.CoreSyntax.Ebnf.ProcedureLine
 import ViveProofs.CoreSyntax.Ebnf.Frame
 import ViveProofs.CoreSyntax.Body.Label
@@ -59,12 +59,12 @@ theorem Syntax.body (s : Syntax g) (lines : ∀ ws ∈ rows, BodyRow g ws) : Wri
 theorem Syntax.clauses (s : Syntax g) (header : (c : Segments).Forms sig) (allowed : Admissible sig)
     (tail_ : Written g block rest) : Written g args (c.words ++ rest) := by
   obtain ⟨_,_,_,items,yes,no,rfl⟩ := header
-  have a := s.inputs items allowed.1
+  have a := s.entry items allowed.1
   have b := s.outputs yes allowed.2.1
   have d := s.outputs no allowed.2.2
   unfold args Segments.words
   simp only [List.append_assoc,List.cons_append]
-  exact (Written.lit "in").seq (a.seq ((Written.lit "ok").seq (b.seq ((Written.lit "err").seq (d.seq tail_)))))
+  exact a.seq ((Written.lit "ok").seq (b.seq ((Written.lit "err").seq (d.seq tail_))))
 
 theorem Syntax.derives (s : Syntax g) (p : ProcedureLine) (valid : Name p.name) (spec : p.args.Forms sig)
     (ok : Admissible sig) (lines : ∀ ws ∈ rows, BodyRow g ws) :

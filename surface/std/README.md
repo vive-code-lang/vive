@@ -1,6 +1,8 @@
 # Surface standard modules
 
-Use these value modules for calculations on numeric domains, borrowed `Bytes` and `Words`, and collections of unsigned 64-bit words. In a standalone Surface program, `import std.order as o;` loads `std/order.vive` under the entry file’s directory. Copy the module you need there. For a package, the `std = { modules = [...] }` dependency selects the installed library in `core/std`. That library includes generic collections, typed text, tasks and OS operations. [Package imports](../../core/design/packages.md) · [Typed library index](../../core/std/README.md)
+The checkout and wheel include value modules for numeric domains, borrowed `Bytes` and `Words`, and collections of unsigned 64-bit words. In a standalone file, `import std.order as o;` uses the bundled module unless the project supplies `std/order.vive` under the entry file’s directory.
+
+In a [package Surface unit](../../core/design/packages.md#select-standard-value-modules), keep the import and add `std = { modules = ["std.order"] }` under `[dependencies]` in `vive.toml`. The dotted name selects the value module and any required provider. For the [Core library](../../core/std/README.md), select a name such as `"utf8"` or `"native/crc32"` and call its public procedures directly.
 
 ## Import a value module
 
@@ -10,22 +12,42 @@ After [building the compiler](../README.md#start-here), run the client from the 
 
 <!-- vive:run -->
 ```sh
-project=$(mktemp -d)
-mkdir "$project/std"
-cp surface/std/order.vive "$project/std/"
-cp surface/tests/stdlib/order/client.vive "$project/client.vive"
-./surface/vive run "$project/client.vive" --entry run_max --inputs '[3,8]'
+./surface/vive run surface/tests/stdlib/order/client.vive --entry run_max --inputs '[3,8]'
 ```
 
 ```json
 {"value":8,"status":"ok"}
 ```
 
-To try a different module, copy its source into the same `std/` directory and change the import in your client. Include the repository’s [license and notices](../../docs/licensing.md) when redistributing the sources.
+Run `vive signature std.order --entry max` to see the generic signature, or query the client with `--entry o.max` for its local spelling. To try a different module, change the import in your client. A local copy must declare the same module name. Include the repository’s [license and notices](../../docs/licensing.md) when redistributing the sources.
+
+A standalone line-based procedure can import the same value modules by name. This procedure returns the sum of the words in `src`.
+
+```vive
+import std.words
+fn sum(src:span) -> result:word = words.total(src)?
+```
+
+The last part of a module name is its qualifier. Write `import std.search as s` to use `s.lower`, or `import std.search` to use `search.lower`. Use a file path such as `import std/search` to call Core procedures directly. The suffix `.vive` is optional on paths containing a slash.
+
+A braced module can use the same import in a value function and call it from a place procedure. The qualifier selects the public member even when a private Core provider uses the same name. Here `count` adds one for valid UTF-8.
+
+```vive
+module checked;
+import std.utf8;
+valid(view text:Bytes) -> Bool => utf8.valid(text);
+pub fn count(n:word) -> total:word { total = n +% valid("é")?; }
+```
+
+A factory that imports `std.vector as v` can forward `v.init(n)` as `Result[v.Vector,v.Refused]`. The caller can match the result immediately or store it for a later match. On success, the caller owns the vector.
+
+When `std.vector` comes from a package dependency, only the provider can construct that exact result. To return your own `Ok(vec)` or `Err(0)`, declare `pub domain Error = 0..0;` and give the factory the result type `Result[v.Vector,Error]`.
 
 ## Choose a module and provider
 
-Some modules declare procedures implemented by a Core source file called a *provider*. Pass the file in the last column to `--core-library` when checking, inspecting or compiling the client. The checker resolves every declaration in an imported module, even when the entry calls just one function. A dash means the module supplies all its own definitions.
+Some modules declare procedures implemented by a Core source file called a *provider*. A bundled value module selects the provider in the last column. If you import several modules, the compiler checks their providers together. Use `vive check FILE` to check the linked program, or `vive api FILE` to inspect the public Surface contract. A dash means the module supplies all its own definitions.
+
+A project copy of a value module does not select a provider by name. Use `--core-library FILE` to choose a provider explicitly. This replaces the entire inferred selection. The file and its imports must supply every required procedure, even if your entry calls just one. In a line-based file, write `providers local/utf8` before the declarations to select `local/utf8.vive`. An export that still imports a value module uses this directive to preserve your explicit choice. If two import paths share a value module, use the same providers on both paths or select them once in the common caller.
 
 | Task | Surface module | Core provider |
 | --- | --- | --- |
@@ -53,17 +75,13 @@ The [byte client](../tests/stdlib/bytes/client.vive) calls `b.reverse(input[firs
 <!-- vive:run -->
 ```sh
 project=$(mktemp -d)
-mkdir "$project/std"
-cp surface/std/bytes.vive "$project/std/"
-cp surface/tests/stdlib/bytes/client.vive "$project/byte_client.vive"
-provider=core/std/byte_order.vive
-./surface/vive api "$project/byte_client.vive" --core-library "$provider" --entry window_reverse
-./surface/vive emit-core-export "$project/byte_client.vive" --core-library "$provider" \
-  --entry window_reverse --output "$project/reverse.vive"
+client=surface/tests/stdlib/bytes/client.vive
+./surface/vive api "$client" --entry window_reverse
+./surface/vive emit-core-export "$client" --entry window_reverse --output "$project/reverse.vive"
 core/.lake/build/bin/vive check "$project/reverse.vive"
 ```
 
-The API describes the `edit` parameter. Core checks the emitted procedures and their imports. To call the result from C, follow the [native export guide](../BUILDING.md#export-runtime-inputs). If Surface reports `S_LIBRARY` for a missing prototype, check the provider against the table. In this example `std.bytes` declares the comparison procedures in `byte_order.vive`, so the provider is required even for `window_reverse`.
+The API describes the `edit` parameter. The emitted file imports the checked `byte_order.vive` provider relative to the output directory. Core checks the procedures and their imports. To call the result from C, follow the [native export guide](../BUILDING.md#export-runtime-inputs).
 
 ## Compare values and process borrowed inputs
 
@@ -80,7 +98,9 @@ Windows are half-open. `input[first..last]` starts at `first` and ends just befo
 
 ## Manage an owned collection
 
-Match the result of `init`. Its `Ok` arm gives you the owner. A `view` lets a procedure read it, an `edit` lets the procedure change it, and a `take` transfers it. Each branch that owns a collection must pass it on or consume it with `release`. Check the payload on each arm when transferring ownership. For example, `deque.drain` returns a drain on success and the original deque on refusal. [Composing resource calls](../BUILDING.md#compose-resource-and-value-modules)
+Receive the owner with `match` or a binding such as `Ok(vec) := v.init(4) else return InitRefused();`. A `view` lets a procedure read the collection, an `edit` lets it make changes, and a `take` transfers ownership. Check what each arm owns. For example, `deque.drain` returns a drain on success and the original deque on refusal. [Composing resource calls](../BUILDING.md#compose-resource-and-value-modules)
+
+Each branch must transfer or release every collection it owns. The [vector client](../../examples/stdlib/vector.vive) releases one vector with `_ := v.release(vec);`. Suppose you acquire `left` and then try to acquire `right`. If the second `init` refuses, release `left` before returning. To release both vectors, work in reverse order with `right_done := v.release(right);` then `left_done := v.release(left);`. In a braced value function, `_ :=` binds a local, so using it twice in the same scope gives `S_DUPLICATE`.
 
 ### Owned word vectors
 

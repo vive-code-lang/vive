@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Scheduler
+import Vive.Core.Reference.Scheduler.Execution
 import Vive.Core.Reference.Provider.Scheduled
 import Vive.Core.Reference.FrameOccupancy.Allocation
 import Vive.SystemView
@@ -54,8 +54,6 @@ inductive BankStep (op : IR.Bank) (a : Activation) (w : World) (yes no : Nat) : 
       BankStep op a w yes no (.active {a with frame := {a.frame with pc := if ok then yes else no,slots},banks})
         {w with memory}
 
-private abbrev Rows := MProd (Array System.Row) (MProd Memory Slots)
-
 private theorem execution_width {op : IR.Bank} (ran : System.exec op.model (Scheduler.physical slots banks) env = some (ok,rows)) :
     rows.toArray.size = banks.size := by
   cases op <;> simp only [IR.BankOp.model,System.exec,Option.bind_eq_bind,Option.bind_eq_some,Option.pure_def] at ran
@@ -63,61 +61,64 @@ private theorem execution_width {op : IR.Bank} (ran : System.exec op.model (Sche
   case' restore | views => obtain ⟨_,_,ran⟩ := ran
   case' copy => obtain ⟨_,_,_,_,_,_,_,_,_,_,ran⟩ := ran
   all_goals repeat' split at ran
-  all_goals cases ran <;> simp [Scheduler.physical,System.putWord]
+  all_goals cases ran <;> simp [System.putWord]
 
-private theorem sweep (d : Proc) (rows : List (Slot × Nat))
-    {update : Slot × Nat → Rows → Result (ForInStep Rows)}
-    (ran : forIn rows before update = .ok after)
-    (one : ∀ pair s tick, update pair s = .ok tick →
-      ∃ t, tick = .yield t ∧ t.fst.size = s.fst.size ∧ match Provider.clearing d pair with
-        | none => t.snd = s.snd
-        | some i => t.snd.snd = s.snd.snd.set! i none ∧
-          t.snd.fst = s.snd.snd[i]!.elim s.snd.fst (fun v => release v s.snd.fst)) :
-    after.fst.size = before.fst.size ∧ after.snd.snd = moveArgs before.snd.snd (rows.filterMap (Provider.clearing d)) ∧
-      Clears before.snd.snd before.snd.fst after.snd.snd after.snd.fst := by
-  induction rows generalizing before with
-  | nil => cases ran; exact ⟨rfl,rfl,.done⟩
-  | cons pair rows ih =>
-    rw [List.forIn_cons] at ran
-    obtain ⟨_,act,next⟩ := Result.bind_ok ran
-    obtain ⟨mid,rfl,size,kept⟩ := one _ _ _ act
-    obtain ⟨width,result,rest⟩ := ih next
-    refine ⟨width.trans size,?_⟩
-    cases what : Provider.clearing d pair <;> simp only [List.filterMap_cons,what] at kept ⊢
-    · rw [kept] at result rest
-      exact ⟨result,rest⟩
-    · rename_i i
-      rw [kept.1] at result rest
-      refine ⟨result,?_⟩
-      rw [kept.2] at rest
-      cases was : before.snd.snd[i]! <;> rw [was] at rest
-      · exact .vacant was rest
-      · exact .release was rest
+open Scheduler (Sweep restoreRow)
+open ValueInputs (BankSlot bankSlot)
+
+private theorem Clears.pop (rest : Clears (s.set! i none) (releaseSlot s[i]! m) t n) :
+    Clears s m t n := by
+  cases was : s[i]! <;> rw [was] at rest
+  · exact .vacant was rest
+  · exact .release was rest
+
+/-- The slot and resource effects do not depend on how restored banks are represented. -/
+theorem sweep_releases (d : Proc) (restore : α → Nat → α) (xs : List (Slot × Nat)) (s : Sweep α) :
+    let out := (xs.map (bankSlot d)).foldl (Sweep.step restore) s
+    out.slots = moveArgs s.slots (xs.filterMap (Provider.clearing d)) ∧
+      Clears s.slots s.memory out.slots out.memory := by
+  induction xs generalizing s with
+  | nil => exact ⟨rfl, .done⟩
+  | cons item xs ih =>
+    simp only [List.map_cons, List.foldl_cons, List.filterMap_cons]
+    obtain ⟨values, rest⟩ := ih (Sweep.step restore s (bankSlot d item))
+    constructor
+    · rw [values]
+      cases held : ValueInputs.retained d item.2 <;> cases kind : ValueInputs.bankType item.1.ty <;>
+        simp [Sweep.step, bankSlot, Provider.clearing, ValueInputs.BankSlot.clear?, ValueInputs.clears, held, kind, moveArgs]
+    · cases held : ValueInputs.retained d item.2 <;> cases kind : ValueInputs.bankType item.1.ty <;>
+        simp only [Sweep.step, bankSlot, held, kind, Bool.false_eq_true, ↓reduceIte] at rest ⊢ <;>
+        first | exact rest | exact rest.pop
+
+theorem step_rows (restore : α → Nat → α) (s : Sweep α) (slot : BankSlot) :
+    (Sweep.step restore s slot).rows = if slot.held then restore s.rows slot.index else s.rows := by
+  rcases slot with ⟨i, ty, held⟩
+  simp only [Sweep.step]
+  cases held <;> cases ValueInputs.bankType ty <;> rfl
+
+theorem step_size (old : Array System.Row) (s : Sweep (Array System.Row)) (slot : BankSlot) :
+    (Sweep.step (restoreRow old) s slot).rows.size = s.rows.size := by
+  rw [step_rows]
+  split <;> simp [restoreRow, Array.set!_eq_setIfInBounds]
 
 private theorem cleanup (ran : Scheduler.runBank cfg a w .cleanup y n = .ok (next,v)) :
     BankStep .cleanup a w y n next v := by
-  simp only [Scheduler.runBank,IR.BankOp.model,System.exec,Option.pure_def,if_true] at ran
-  obtain ⟨endState,loop,done⟩ := Result.bind_ok ran
-  cases done
-  obtain ⟨width,values,effects⟩ := sweep a.frame.proc.decl _ loop (by
-    intro item s t change
-    simp only [pure_bind] at change
-    unfold Provider.clearing
-    split at change
-    · rename_i retained
-      simp only [retained,Bool.not_true,Bool.false_and,Bool.false_eq_true,if_false]
-      cases change; exact ⟨_,rfl,by simp [Array.set!_eq_setIfInBounds],rfl⟩
-    rename_i unbound
-    split at change
-    · rename_i eligible
-      simp only [Bool.eq_false_iff.mpr unbound,eligible,Bool.not_false,Bool.true_and,if_true]
-      cases old : s.snd.snd[item.2]! <;> simp only [old] at change <;> cases change <;> exact ⟨_,rfl,rfl,rfl,rfl⟩
-    · rename_i other
-      simp only [Bool.eq_false_iff.mpr other,Bool.and_false,Bool.false_eq_true,if_false]
-      cases change; exact ⟨_,rfl,rfl,rfl⟩)
-  have event : Provider.Observed a.frame.proc.decl (.bank .cleanup) a.frame.slots true endState.snd.snd := by
-    rw [values]; exact .cleared
-  exact .advance event (.cleanup effects) (by simp [Scoped]) (by simpa [Scheduler.physical] using width)
+  simp only [Scheduler.runBank, IR.BankOp.model, System.exec, Option.pure_def, if_true] at ran
+  cases ran
+  let d := a.frame.proc.decl
+  let rows := ((Scheduler.physical a.frame.slots a.banks).map System.Row.kill).toArray
+  let out := Scheduler.sweep d a.banks rows w.memory a.frame.slots
+  have width : out.rows.size = a.banks.size := by
+    unfold out Scheduler.sweep ValueInputs.foldBanks
+    apply (ValueInputs.bankLayout d).foldlRecOn (motive := fun (s : Sweep (Array System.Row)) => s.rows.size = a.banks.size)
+    · simp [rows]
+    · exact fun s h slot _ => (step_size a.banks s slot).trans h
+  obtain ⟨values, effects⟩ := sweep_releases d (restoreRow a.banks) d.slots.zipIdx ⟨rows,w.memory,a.frame.slots⟩
+  have slots : out.slots = moveArgs a.frame.slots (Provider.cleanup d) := values
+  have event : Provider.Observed d (.bank .cleanup) a.frame.slots true out.slots := by
+    rw [slots]
+    exact .cleared
+  exact .advance event (.cleanup effects) (by simp [Scoped]) width
 
 private theorem copy_owner {dst src row : System.Row} (h : dst.copy? src d s n = some row) :
     ∃ old e new, dst.val = .owner e old ∧ row.val = .owner e new ∧ new.size = old.size := by
@@ -127,8 +128,8 @@ private theorem copy_owner {dst src row : System.Row} (h : dst.copy? src d s n =
 
 theorem physical_owner {i : Nat} (slot : slots[i]! = some (.owner token xs))
     (atIndex : (Scheduler.physical slots banks)[i]? = some row) : ∃ e, row.val = .owner e xs := by
-  obtain ⟨inside,rfl⟩ := List.getElem?_eq_some_iff.mp atIndex
-  simp only [Scheduler.physical,List.getElem_map,List.getElem_zipIdx,Nat.zero_add,slot]
+  rw [Scheduler.physical_at,slot] at atIndex
+  obtain ⟨_,_,rfl⟩ := Option.map_eq_some.mp atIndex
   exact ⟨_,rfl⟩
 
 private theorem installed {i : Nat} {states : System.State} {new : System.Row}

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.CallExecution
 import Vive.Core.Reference.Library.WordMap.Remove.Conformance
 
 /-! A pair-returning binding hands off exactly the original map and a
@@ -33,7 +34,7 @@ theorem invocation (c : Transport p q b) {t : Table} (v : t.Valid) (k : UInt64) 
         run p policy q m (unused+extra) (returned b (t.get k).isSome) (resume t k b) := by
   obtain ⟨out,run_,keep⟩ := c.provider.executes t v k policy m
   let caller : Machine.Frame := ⟨q,pc b,ready t k b⟩
-  obtain ⟨n,lt,done⟩ := ParallelReturn.prepared_call_exec caller c.binding.call (prepared t k b)
+  obtain ⟨n,lt,done⟩ := Machine.prepared_call_exec caller c.binding.call (prepared t k b)
     c.binding.target.found c.binding.target.ordinary run_ []
   refine ⟨n,lt,fun extra => ?_⟩
   have enough : (slots b).length ≤ (providerResult t k b).size := by cases b <;> simp [slots,providerResult]
@@ -41,7 +42,7 @@ theorem invocation (c : Transport p q b) {t : Table} (v : t.Valid) (k : UInt64) 
     keep.restore enough
   rw [c.binding.setup]
   have call := done extra
-  rw [restored] at call
+  simp only [Frame.save, Continuation.resume, caller, restored] at call
   exact call
 
 def cleaned (t : Table) (k : UInt64) := ((resume t k true).set! 6 none).set! 5 none

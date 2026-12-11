@@ -12,19 +12,18 @@ the only other possible interruption is absence of an oracle reply.
 namespace Vive.Core.Reference.Provider
 
 open Machine
-open ParallelReturn (resumeCaller withCaller unwind)
 
 variable {p : Checked} {policy : RunPolicy} {oracle : Oracle σ}
 
 private theorem resumes (run : Execution p policy oracle f ks m h result b c) (eq : result = .returned ok slots)
-    (rest : Interrupted p policy oracle (resumeCaller saved ok slots) tail b c cause n k) :
+    (rest : Interrupted p policy oracle (saved.resume ok slots) tail b c cause n k) :
     Interrupted p policy oracle f (ks ++ saved :: tail) m h cause n k := by
   induction run with
-  | stop first => cases eq; exact .next (first.under saved tail) rest
-  | next first _ ih => exact .next (first.under saved tail) (ih eq rest)
+  | stop first => cases eq; exact .next (first.under (saved :: tail)) rest
+  | next first _ ih => exact .next (first.under (saved :: tail)) (ih eq rest)
 
 theorem Interrupted.resumed (run : Execution p policy oracle f ks m h (.returned ok slots) b c)
-    (rest : Interrupted p policy oracle (resumeCaller saved ok slots) tail b c cause n k) :
+    (rest : Interrupted p policy oracle (saved.resume ok slots) tail b c cause n k) :
     Interrupted p policy oracle f (ks ++ saved :: tail) m h cause n k :=
   resumes run rfl rest
 

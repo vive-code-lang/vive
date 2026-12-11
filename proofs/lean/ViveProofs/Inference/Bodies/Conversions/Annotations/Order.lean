@@ -11,7 +11,6 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 open Occurrences.Rows (Rules SameReports)
 open Headers (Schema)
 open Finalization (plan Monomorphic)
-open Checking (Scalars)
 open Replacements (AnnotatedViews)
 
 variable {ws vs : Array Work} {s : Schema}
@@ -38,7 +37,7 @@ theorem agrees (perm : ws.toList.Perm vs.toList) (left : ResultFor s ws ext a) (
     Rules.permutes perm (congrArg Rules.Chosen reg.symm) left.reports right.reports⟩
 
 theorem permutes (first : Profile src env) (other : Monomorphic units)
-    (scalar : Scalars env) (views : AnnotatedViews (workList src)) (perm : (workList src).toList.Perm (workList units).toList)
+    (views : AnnotatedViews (workList src)) (perm : (workList src).toList.Perm (workList units).toList)
     (ok : checkPrepared src env ext pub = .ok out) :
     ∃ m, checkPrepared units env ext pub = .ok m ∧ SameReports out m := by
   have eq := Permutation.mem perm
@@ -47,7 +46,7 @@ theorem permutes (first : Profile src env) (other : Monomorphic units)
   have view_ : AnnotatedViews (workList units) := fun w hit => views w ((eq w).mpr hit)
   have left := verified first ok
   rw [schema] at left
-  obtain ⟨m,ready⟩ := (prepare_iff (pub := pub) form_ scalar view_).mpr (accepted_same perm left.accepted)
+  obtain ⟨m,ready⟩ := (prepare_iff (pub := pub) form_ view_).mpr (accepted_same perm left.accepted)
   exact ⟨m,ready,agrees perm left (verified form_ ready)⟩
 
 end ViveProofs.Inference.Bodies.Conversions.Annotations

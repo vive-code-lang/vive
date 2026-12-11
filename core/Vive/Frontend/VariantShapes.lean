@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Nominals
+import Vive.Core.Typing.Records
 import Vive.Frontend.RecordForms
 
 /-! Each source variant arm contributes a fresh tag and exactly the
@@ -45,7 +45,7 @@ theorem RecordSource.readArms_distinct (h : RecordSource.readArms resolve raw to
   obtain ⟨_,rfl,ok,_⟩ := gather h
   exact ok
 
-theorem RecordSource.case_shape (ok : RecordSource.declaration resolve raw = .ok r) : Check.CaseShape r := by
+theorem RecordSource.case_shape (ok : RecordSource.declaration resolve raw = .ok r) : Typing.CaseShape r := by
   unfold RecordSource.declaration at ok
   split at ok
   · unfold RecordSource.vtable at ok
@@ -68,16 +68,16 @@ theorem RecordSource.case_shape (ok : RecordSource.declaration resolve raw = .ok
       cases ok
       exact .inl rfl
 
-theorem RecordSource.Issued.shape (hit : RecordSource.Issued r) : Check.CaseShape r := by
+theorem RecordSource.Issued.shape (hit : RecordSource.Issued r) : Typing.CaseShape r := by
   obtain ⟨_,_,_,_,_,built⟩ := hit
   exact RecordSource.case_shape built
 
 theorem declarations_shape (hit : declarations modules = .ok decls) :
-    ∀ r ∈ decls.program.records, Check.CaseShape r :=
+    ∀ r ∈ decls.program.records, Typing.CaseShape r :=
   fun r h => (declarations_issued hit r h).shape
 
 theorem package_shape (hit : packageDeclarations modules imports = .ok (decls,headers)) :
-    ∀ r ∈ decls.program.records, Check.CaseShape r :=
+    ∀ r ∈ decls.program.records, Typing.CaseShape r :=
   fun r h => (package_issued hit r h).shape
 
 end Vive.Frontend

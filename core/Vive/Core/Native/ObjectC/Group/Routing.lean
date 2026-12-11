@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.C.Objects.Group.Program
-import Vive.Core.Native.ObjectC.Machine.Image
 import Vive.Core.Native.ObjectC.Machine.Declarations
 import Vive.Core.Native.ObjectC.Group.Protection
 import Vive.Core.Native.ObjectC.Partition.Plan
+import Vive.Core.Typing.Rules
 
 namespace Vive.Core.Native.ObjectC.Group
 open Machine (Scope)
@@ -38,15 +39,14 @@ def member (p : Checked) (u : C.TranslationUnit) (table : C.Objects.Machine.Inde
   | _,_ => throw s!"missing worker {key.1} ({key.2})"
 
 def Member.children (f : Member p u) :=
-  f.proc.code.toList.zipIdx.filterMap fun (ins,pc) => do
+  Analysis.Indexed.filterMapArray f.proc.code fun pc ins => do
     let .step (.call name ..) .. := ins | none
     let .call site _ ← C.Objects.Group.lookup f.worker (C.label pc) | none
     return (name,site.symbol)
 
-def members (p : Checked) (u : C.TranslationUnit) (root : Key) := do
+def members (p : Checked) (u : C.TranslationUnit) (root : Key) :=
   let get := member p u (C.Objects.Machine.Index.prepare u)
-  let keys ← reachableFromRoots [root] (fun k => (get k).map Member.children)
-  keys.mapM get
+  collectFromRoots [root] get (·.map Member.children) (·.toOption.toList)
 
 /-- A descriptor can reach a typed opening in a nested call. The
     common requirement is the alignment of each opened element. -/
@@ -69,15 +69,16 @@ def tests (ctx : Scope) (a : Argument) :=
 def availableWindow (ctx : Scope) (a : Argument) :=
   a.window.all (fun (w,_) => ctx.kind a.slot == .view 1 && (literal ctx a.slot w).isSome)
 
+def accepts (src dst : Scope) (args : List Slot) (j : Nat) (a : Argument) :=
+  src.kind a.slot = dst.kind j ∧ a.slot < src.vars.length ∧
+    availableWindow src a ∧ (a.writes = false → (args[j]?).any (·.live))
+
+instance : Decidable (accepts src dst args j a) := by unfold accepts; infer_instance
+
 variable {p : Checked} {u : C.TranslationUnit}
 variable (caller callee : Member p u) (required : Machine.Requirements)
 
-def fits (j : Nat) (a : Argument) :=
-  (caller.scope required).kind a.slot = (callee.scope required).kind j ∧
-    a.slot < caller.worker.worker.vars.length ∧
-    availableWindow (caller.scope required) a ∧ (a.writes = false → (callee.proc.decl.args[j]?).any (·.live))
-
-instance : Decidable (fits caller callee required j a) := by unfold fits; infer_instance
+abbrev fits := accepts (caller.scope required) (callee.scope required) callee.proc.decl.args
 
 def demands (callee : Member p u) (xs : List Nat) (plan : List Argument) :=
   (Transfers.demands xs plan).map (callee.key.1,·)
@@ -102,14 +103,17 @@ structure Edge (site : Invocation) (xs : List Nat) (ws : List CallWindow) (yes n
 def edge (site : Invocation) (xs : List Nat) (ws : List CallWindow) (y n : Nat) : Result (Edge caller callee required site xs ws y n) := do
   if h : site.symbol = callee.key.2 ∧ site.yes = C.label y ∧ site.no = C.label n ∧ xs.length = callee.proc.decl.args.length ∧
       (callee.worker.signed → caller.worker.signed) then
-    let values := callee.worker.worker.params.zipIdx.filterMap fun (v,i) => if v.pointer && C.Objects.Group.restores v then none else some i
+    let values := Analysis.Indexed.filterMap callee.worker.worker.params fun i v =>
+      if v.pointer && C.Objects.Group.restores v then none else some i
     match made : arguments (Transfers.sourceType caller.proc) caller.callViews values callee.proc.decl.args xs ws with
     | .error why => throw why
     | .ok plan =>
       let arity := h.2.2.2.1
-      if routed : site.refusal = C.label n ∧ site.tests = plan.flatMap (tests (caller.scope required)) ∧
-           C.Objects.Group.routes caller.worker.worker.vars callee.worker.worker.params site = some (plan.map (route (caller.scope required))) ∧
-          ∀ pair ∈ plan.zipIdx, fits caller callee required pair.2 pair.1 then
+      let src := caller.scope required
+      let dst := callee.scope required
+      if routed : site.refusal = C.label n ∧ site.tests = plan.flatMap (tests src) ∧
+          C.Objects.Group.routes src.vars callee.worker.worker.params site = some (plan.map (route src)) ∧
+          ∀ pair ∈ plan.zipIdx, accepts src dst callee.proc.decl.args pair.2 pair.1 then
         match cert : reachableFromRoots (demands callee xs plan) (Transfers.children p) with
         | .error why => throw why
         | .ok claims => return ⟨h.1,h.2.1,h.2.2.1,routed.1,plan,routed.2.1,

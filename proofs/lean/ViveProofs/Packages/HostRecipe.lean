@@ -2,6 +2,7 @@
 import ViveProofs.Packages.Placement
 import ViveProofs.Packages.WorkerRecipe
 import Vive.Analysis.Postorder.Closure
+import Vive.Core.Reference.Primitive
 
 /-! VC-013/017. A host wrapper preserves the requested external name and
     entry bounds. An inline C header contains eligible definitions and explicit
@@ -10,10 +11,10 @@ namespace ViveProofs.Packages.HostRecipe
 open Vive.Core Vive.Compiler.Package Vive.Analysis.Reachable
 
 /-- Empty initialization succeeds without spending a request, under any memory policy. -/
-theorem empty_store (op : Op) (h : Native.Instructions.emptyStore? op = some i) :
+theorem empty_store (op : Op) (h : ZeroConstruction.emptyStore? op = some i) :
     Reference.runOp cfg slots m op = .ok ⟨true,slots.set! i
       (some (if op matches .init .. then .buffer 0 #[] else .indexed 0 #[])), m⟩ := by
-  unfold Native.Instructions.emptyStore? at h
+  unfold ZeroConstruction.emptyStore? at h
   split at h <;> cases h <;> rfl
 
 def procedure (l : Placement) (n : String) := l.workers.byName[n]!
@@ -52,7 +53,7 @@ def Needed (l : Placement) (entry : Export) := Reach [root l entry] (callsTo l e
 
 def Local (leaf : Option NativeLeaf) :=
   leaf = none ∨ (∃ op, leaf = some (.ambient op)) ∨ (∃ variants, leaf = some (.assembly variants)) ∨
-    (∃ address extent, leaf = some (.region address extent)) ∨
+    (∃ op, leaf = some (.region op)) ∨
     (∃ member, leaf = some (.indirect member)) ∨ ∃ symbol, leaf = some (.external symbol)
 
 def Provider (l : Placement) (entry : Export) (n : String) :=
@@ -118,7 +119,7 @@ private theorem read_iff (n : String) (b : Body) : read l entry n = .ok b ↔ El
       | some leaf => cases leaf <;> simp [src,h,Body.headerWorker]
     · exact local_iff _
   have fields : src.headerStores ∧ slots = .ok () ↔ Values l entry n := by
-    simp only [slots,visits,slot_iff,Values,src]
+    simp only [slots,Result.forM_ok_iff,slot_iff,Values,src]
   have state : stateless ↔ saves l.closed q = false ∧ (l.convention.flags.getD n 0 &&& 12 == 0) := by
     simp only [stateless,Bool.and_eq_true,Bool.not_eq_true']
   change (if allowed then

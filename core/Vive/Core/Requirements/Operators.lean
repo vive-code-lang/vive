@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements.Obligations
 import Vive.Core.Instantiation.ReachProof
+import Vive.Core.Result.Lists
+import Vive.Core.Typing.PermissionCases
 
 /-! Every structural duty at a feasible ordinary instruction is
     validated by its source use or by a forwarded declared bound. -/
@@ -27,7 +29,7 @@ namespace Inference
 variable (r : Inference p instances seeds table)
 
 theorem sites (q_ : q ∈ p.procs) : ∃ b ∈ r.bodies, ∃ sites, prep r.ctx q = .ok b ∧ q.filterMapReachable (at_ r.ctx) = .ok sites := by
-  obtain ⟨b,h,prep_⟩ := mapM_member r.prepared q_
+  obtain ⟨b,h,prep_⟩ := Result.mapM_keeps r.prepared q_
   obtain ⟨_,scan,_⟩ := Result.bind_ok prep_
   exact ⟨b,h,_,prep_,scan⟩
 
@@ -62,9 +64,8 @@ private theorem equalSlice {ctx : Context} {q : CheckedProc} (src : q.decl.slots
 
 theorem emits {ctx : Context} {q : CheckedProc} (use_ : d ∈ Typing.usedBy (Typing.env ctx.program q.decl plan) op) :
     (∃ n ts args windows, op = .call n ts args windows) ∨ Emits ctx q pc (.step op yes no) d := by
-  unfold Typing.usedBy at use_
-  split at use_
-  all_goals first | contradiction | exact .inl ⟨_,_,_,_,rfl⟩ | skip
+  dutyCases op at use_
+  case call => exact .inl ⟨_,_,_,_,rfl⟩
   all_goals simp only [List.mem_singleton,operand] at use_
   all_goals first | (subst d; exact .inr ⟨_,_,rfl,List.mem_cons_self,rfl⟩) | skip
   all_goals split at use_ <;> try contradiction
@@ -85,9 +86,8 @@ theorem Inference.declared (r : Inference p instances seeds table) (proc : q ∈
   let u : Use := ⟨.property k (.var x),q.decl.location,.direct "declared bound",none⟩
   have item : u ∈ Requirements.declared q.decl := List.mem_map_of_mem bound
   have direct : u ∈ initialUses r.ctx q := by
-    unfold initialUses
-    split <;> (try split) <;> simp_all
-  obtain ⟨b,hb,ok⟩ := mapM_member r.prepared proc
+    simp [initialUses,item]
+  obtain ⟨b,hb,ok⟩ := Result.mapM_keeps r.prepared proc
   obtain ⟨fs,yes,mem⟩ := prepared_all (ctx := r.ctx) ok (u := u) (by simp [localUses,direct])
   obtain ⟨ps,some_,all⟩ := property_reduced (kind := k) (ty := .var x) rfl yes (fun f h => r.least.2.1.root _ hb f (mem h))
   rw [Property.parameter] at some_
@@ -134,7 +134,8 @@ theorem Inference.operation (r : Inference p instances seeds table) (proc : q �
     (live : ProcFlow.Visited q.code pc) (read_ : q.code[pc]? = some (.step op yes no))
     (uses : d ∈ Typing.usedBy (Typing.env p q.decl plan) op) : Valid p.records d.1 d.2 := by
   rcases emits (ctx := r.ctx) uses with ⟨n,ts,args,w,rfl⟩ | ⟨s,u,selected_,present,eq⟩
-  · cases found : p.findProc? n <;> simp only [Typing.usedBy,Typing.env,found,Option.map,Option.toList,List.flatMap_nil,List.flatMap_singleton] at uses
+  · dsimp only [Typing.usedBy,Typing.env] at uses
+    cases found : p.findProc? n <;> simp only [found,Option.map,Option.toList,List.flatMap_nil,List.flatMap_singleton] at uses
     · contradiction
     rcases List.mem_append.mp uses with m | m
     all_goals obtain ⟨x,hx,rfl⟩ := List.mem_map.mp m
@@ -148,16 +149,18 @@ private theorem onFault {ins : Instr} (ok : Covers ctx caller blocked ins)
     (fault : ins.faultArgsWith blocked = some passed) :
     ∃ s, at_ ctx ins pc = some s ∧ s.pc = pc ∧
       (s.transferred = some passed ∨ ∃ a, settles ctx caller a ∧ s.conditional = some (a,passed)) := by
-  unfold Instr.faultArgsWith at fault
-  split at fault <;> try contradiction
-  all_goals first | exact ⟨_,rfl,rfl,.inl fault⟩ | skip
-  rename_i n ts args w yes no
-  split at fault <;> try contradiction
-  rename_i active
-  have effect := ok n ts args w yes no rfl active
-  cases Option.some.inj fault
-  refine ⟨_,rfl,rfl,?_⟩
-  cases h : ctx.faults.callEffect n ts <;> simp_all [at_,select,settles] <;> decide
+  cases ins <;> try contradiction
+  case' step op _ _ => cases op <;> try contradiction
+  case step.call yes no n ts args w =>
+    dsimp only [Instr.faultArgsWith] at fault
+    split at fault <;> try contradiction
+    rename_i active
+    have effect := ok n ts args w yes no rfl active
+    cases Option.some.inj fault
+    refine ⟨_,rfl,rfl,?_⟩
+    dsimp only [at_,select]
+    cases h : ctx.faults.callEffect n ts <;> simp_all [settles] <;> decide
+  all_goals exact ⟨_,rfl,rfl,.inl fault⟩
 
 theorem Inference.release (r : Inference p instances seeds table) (proc : q ∈ p.procs) (seen : q.LocalBody)
     (live : ProcFlow.Visited q.code pc) (read_ : q.code[pc]? = some ins)

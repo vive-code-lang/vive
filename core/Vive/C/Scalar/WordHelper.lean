@@ -1,16 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Lexer
+import Vive.C.Scalar.Packed.Symbol
 import Vive.C.Scalar.SignedShift
 
 /-! Word helpers declared in the worker's translation unit. -/
 namespace Vive.C.Scalar.WordHelper
-open Core.IR (WordWidth LaneOp LaneWidth)
 
-inductive Kind where
-  | shift (w : WordWidth)
-  | packed (op : LaneOp) (w : LaneWidth)
-  deriving DecidableEq, Repr
-
+/-- Both helper families end in the decimal bit width. -/
 def Kind.parse? (name : String) : Option Kind := do
+  guard name.back.isDigit
   if let some w := SignedShift.width? name then return .shift w
   let (op,w) ← Packed.parse? name
   return .packed op w
@@ -18,8 +16,6 @@ def Kind.parse? (name : String) : Option Kind := do
 def Kind.call : Kind → Expr → Expr → Expr
   | .shift w => SignedShift.call w
   | .packed op w => .wordLanes op w
-
-abbrev Key := String × Kind
 
 /-- Retain the full identifier, including the translation-unit prefix.
     Each distinct helper body only needs to be linked once per worker. -/

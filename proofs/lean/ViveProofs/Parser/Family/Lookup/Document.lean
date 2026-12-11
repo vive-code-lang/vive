@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Lookup
-import ViveProofs.Codes.Lookup.Origin
+import ViveProofs.Codes.Lookup.Document
 import ViveProofs.CodeColumns.Scope.Members
 
 /-! Relate the source block consumed by the compiler to the retained
@@ -11,7 +10,6 @@ open Vive
 open Vive.Surface.Frame.CodeLookup
 open Vive.Surface.Frame (ColumnTypes)
 open Vive.Core.Result (bind_ok)
-open Grammar.Lexical (Name)
 namespace Lookup
 
 private def line? (path : String) (p : String × Nat) : Option Source.Line := do
@@ -123,18 +121,34 @@ theorem catalog_filled (orig : ∀ row ∈ body.toList, row.words ≠ [])
     · simpa using filled
     · exact orig _ mem
 
+private theorem member_filled (r : Source.Line) (h : r.words ≠ []) :
+    (Source.Headers.memberRow r).words ≠ [] := by
+  unfold Source.Headers.memberRow
+  split
+  · change r.words.foldr Source.Headers.assignmentWord [] ≠ []
+    cases names : r.words with
+    | nil => exact (h names).elim
+    | cons x xs =>
+      simp only [List.foldr_cons]
+      cases xs.foldr Source.Headers.assignmentWord [] <;> simp [Source.Headers.assignmentWord]
+      split <;> simp
+  · exact h
+
 private theorem selected_filled (orig : ∀ layout row, row ∈ (body layout).toList → row.words ≠ [])
     (hit : row ∈ (vocabulary path pos words body).toList) : row.words ≠ [] := by
   unfold vocabulary at hit
+  have mapped b : ∀ r ∈ ((body b).map Source.Headers.memberRow).toList, r.words ≠ [] := by
+    simp only [Array.toList_map,List.forall_mem_map]
+    exact fun r m => member_filled r (orig b r m)
   cases e : Source.catalog words with
-  | block => rw [e] at hit; exact orig false _ hit
+  | block => rw [e] at hit; exact mapped false _ hit
   | row opts first rest =>
     simp [e,Source.Headers.catalogDeclaration] at hit
     subst row
-    exact List.cons_ne_nil _ _
+    exact member_filled _ (List.cons_ne_nil _ _)
   | layout opts schema =>
     rw [e] at hit
-    exact catalog_filled (orig true) hit
+    exact catalog_filled (mapped true) hit
 
 theorem block_filled (hit : row ∈ (block path lines pos types).body.toList) : row.words ≠ [] :=
   complete_filled (fun _ mem => capture_filled (fun _ h => selected_filled (fun _ _ r => rows_filled r) h) mem) hit

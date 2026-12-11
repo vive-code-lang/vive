@@ -13,7 +13,7 @@ open Vive.Compiler.Package (Member)
 structure Own (doc : Document) (img : PackageImage) (p : Proc) (n : String) (s : Symbol) : Prop where
   hidden : p.isPrivate
   owner : ∃ source, img.docs[p.origin]? = some source ∧ source.path = doc.path
-  ident : Project.short p.sourceName = n
+  ident : Vive.Identifier.short p.sourceName = n
   catalog : img.symbols[p.name]? = some s
 
 theorem owns_iff : Project.ownsProcedure doc img p ↔ ∃ source, img.docs[p.origin]? = some source ∧ source.path = doc.path := by

@@ -8,7 +8,7 @@ open Lean (fromJson? toJson)
 open Vive.Core
 open scoped Vive.Compiler.Package.WordCodec
 
-open Vive.Compiler.Package (Member Body)
+open Vive.Compiler.Package (Member Body SavedFrame)
 open Compiler.ByteLiterals
 
 def worker (q : CheckedProc) : CheckedProc := {q with decl := procedure q.decl}
@@ -25,7 +25,7 @@ theorem build_same (d : Proc) (code : Array Instr) (calls : SSA.Signatures) (ret
     cases d.body[pc]? <;> rfl) _ _ _
 
 theorem open_body (b : Body) (calls : SSA.Signatures) : (body b).open calls = worker (b.open calls) := by
-  simp only [body,Body.open,worker,CheckedProc.ofCode,CheckedProc.ofFrame,build_same]
+  simp only [body,Body.open,SavedFrame.open,worker,CheckedProc.ofCode,CheckedProc.ofFrame,build_same]
 
 theorem open_member (m : Member) (sigs : SSA.Signatures) : Loaded.opened sigs (member m) = worker (Loaded.opened sigs m) := by
   unfold Loaded.opened

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.CallTyping.Access
 import Vive.Core.Check.Frames
 import Vive.Core.Typing.Aliases
 
@@ -16,6 +17,14 @@ theorem ValueInputs.body_type (d : Proc) (i : Nat) :
   cases a : (bodyScope d).slots[i]? <;> cases b : d.slots[i]? <;> simp [a,b,getElem!_def] at item ⊢; exact item
 
 namespace Typing
+
+theorem repeated_call (entry : key ∈ repeated (.step (.call name ts args ws) y z)) :
+    ∃ i j, ¬args.Nodup ∧ (i,j) ∈ args.zipIdx ∧ 1 < args.count i ∧ key = (name,j) := by
+  simp only [repeated] at entry
+  split at entry <;> try contradiction
+  obtain ⟨⟨i,j⟩,pos,eq⟩ := List.mem_filterMap.mp entry
+  simp [repeatedSlots] at eq
+  exact ⟨i,j,by assumption,pos,eq.1,eq.2.symm⟩
 
 private theorem places (arity : args.length = q.args.length) :
     (actuals q ts args windows).map (·.slot) = args := by

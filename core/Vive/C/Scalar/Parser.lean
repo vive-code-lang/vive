@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.TokenReader
 import Vive.C.Scalar.Tables
 
 /-!
@@ -13,8 +14,8 @@ consumes the complete token sequence.
 namespace Vive.C.Scalar.Parser
 
 def declarations (scope : Scope) (types : List CType) : Tokens → Option (Scope × List CType × Tokens)
-  | .name name :: .name id :: .symbol ";" :: rest => do
-    let some ty := CType.parse? name | return (scope,types,.name name :: .name id :: .symbol ";" :: rest)
+  | ts@(.name name :: .name id :: .symbol ";" :: rest) => do
+    let some ty := CType.parse? name | return (scope,types,ts)
     guard (Lexer.identifier id && !scope.contains id)
     declarations {scope with names := id :: scope.names} (ty :: types) rest
   | ts => some (scope,types,ts)
@@ -23,8 +24,8 @@ def declarations (scope : Scope) (types : List CType) : Tokens → Option (Scope
     reading its initializer. Later declarators can refer to earlier
     values. Appending the local preserves all earlier references. -/
 private def declarators (ty : CType) (scope : Scope) (types : List CType) :
-    Nat → Tokens → Option (Scope × List CType × List Action × Tokens)
-  | n+1, .name id :: .symbol "=" :: ts => do
+    Fuel → Tokens → Option (Scope × List CType × List Action × Tokens)
+  | .more next, .name id :: .symbol "=" :: ts => do
     guard (Lexer.identifier id && !scope.contains id)
     let i := types.length
     let types := types ++ [ty]
@@ -34,7 +35,7 @@ private def declarators (ty : CType) (scope : Scope) (types : List CType) :
     match ts with
     | .symbol ";" :: rest => return (scope,types,[action],rest)
     | .symbol "," :: rest =>
-      let (scope,types,more,rest) ← declarators ty scope types n rest
+      let (scope,types,more,rest) ← declarators ty scope types (next ()) rest
       return (scope,types,action :: more,rest)
     | _ => none
   | _, _ => none
@@ -43,18 +44,18 @@ private def declarators (ty : CType) (scope : Scope) (types : List CType) :
     Subsequent field projections extract their bits from this snapshot. -/
 private def productLocal (scope : Scope) (types : List CType) (ts : Tokens) :
     Option (Scope × List CType × List Action × Tokens) := do
-  let .name id :: .symbol "=" :: .name "vv_word_product" :: .symbol "(" :: rest := ts | none
+  let .name id :: start := ts | none
+  let rest ← Tokens.dropPrefix? start [.symbol "=", .name "vv_word_product", .symbol "("]
   guard (Lexer.identifier id && !scope.contains id)
   let scope := {scope with names := scope.names ++ [id], product := some id}
-  let (x,.symbol "," :: tail) ← expression scope rest | none
-  let (y,.symbol ")" :: .symbol ";" :: ts) ← expression scope tail | none
+  let ((x,y),.symbol ";" :: ts) ← TokenReader.argumentPair (expression scope) rest | none
   return (scope,types ++ [.uwide],[.initializeConst types.length (WordProduct.full x y)],ts)
 
 def constants (scope : Scope) (types : List CType) :
     Tokens → Option (Scope × List CType × List Action × Tokens)
   | .name "const" :: .name "vv_product_words" :: ts => productLocal scope types ts
   | .name "const" :: .name t :: ts => do
-    declarators (← CType.parse? t) scope types ts.length ts
+    declarators (← CType.parse? t) scope types (.length ts) ts
   | ts => some (scope,types,[],ts)
 
 def builtin? : String → Option Builtin
@@ -83,26 +84,21 @@ def branch (scope : Scope) (ts : Tokens) : Option (Action × Tokens) := do
 
 def action (scope : Scope) : Tokens → Option (Action × Tokens)
   | .name "if" :: .symbol "(" :: ts => branch scope ts
-  | ts => do
+  | ts => assign ts
+where
+  assign : TokenReader Action := fun ts => do
     let (dst,.symbol "=" :: rest) ← object scope ts | none
     let (rhs,.symbol ";" :: rest) ← expression scope rest | none
     return (.assign dst rhs,rest)
 
-def actions (scope : Scope) : Nat → Tokens → List Action × Tokens
-  | 0,ts => ([],ts)
-  | n+1,ts =>
-    match action scope ts with
-    | none => ([],ts)
-    | some (s,rest) =>
-      let (body,rest) := actions scope n rest
-      (s :: body,rest)
+abbrev actions (scope : Scope) := TokenReader.collect (action scope)
 
 def fragment : Tokens → Option (Fragment × Tokens)
   | .symbol "{" :: ts => do
     let (scope,ts) ← staticTable ts
     let (scope,types,rest) ← declarations scope [] ts
     let (scope,types,inits,rest) ← constants scope types rest
-    let (body,rest) := actions scope rest.length rest
+    let (body,rest) := actions scope (.length rest) rest
     let body := inits ++ body
     if let .symbol "}" :: tail := rest then
       let (label,rest) ← jump tail
@@ -110,7 +106,7 @@ def fragment : Tokens → Option (Fragment × Tokens)
     let (label,.symbol "}" :: rest) ← jump rest | none
     return (⟨types,body,label⟩,rest)
   | ts => do
-    let (body,rest) := actions {} ts.length ts
+    let (body,rest) := actions {} (.length ts) ts
     let (label,rest) ← jump rest
     return (⟨[],body,label⟩,rest)
 
@@ -119,10 +115,3 @@ def parseFragment (text : String) : Option Fragment := do
   return f
 
 end Vive.C.Scalar.Parser
-
-namespace Vive.C.Scalar
-
-def execText (text : String) (addr : Address) (store : Store) : Option Exit := do
-  (← Parser.parseFragment text).exec addr store
-
-end Vive.C.Scalar

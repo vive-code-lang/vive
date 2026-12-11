@@ -2,7 +2,7 @@
 import Vive.Core.Reference.ByteOrigin.Position
 
 namespace Vive.Core.Reference.ByteOrigin
-open OctetLifetime (Counts Inventory resident resume active)
+open OctetLifetime (Counts Inventory resident active)
 open OctetLifetime.Counts (add empty empty_add assoc)
 open Machine (Frame Continuation)
 open Interleaving.Hosted (SameSlots)
@@ -15,7 +15,7 @@ def Summary (p : Checked) (q : CheckedProc) (args out : Slots) := SameSlots q ar
 def stack (p : Checked) (outside : Counts) (post : Slots → Prop) : List Continuation → Counts → Bool → Slots → Prop
   | [],held,_,out => held = empty ∧ post out
   | k :: ks,held,tag,out =>
-    let f := resume k tag out
+    let f := k.resume tag out
     ∃ args hidden, Position p args (add hidden outside) f ∧ held = add (resident f) hidden ∧
       ∀ tag out, SameSlots f.proc f.slots out → Returned p f.proc args out → stack p outside post ks hidden tag out
 
@@ -67,7 +67,7 @@ theorem State.leave (h : State p outside post f ks held) (typed : Typed p f) (si
 theorem Context.rejoin (h : Context p outside post args f ks held) (typed : Typed p f)
     (site : f.proc.code[f.pc]? = some (.step (.call name ts ids ws) y n)) (found : Machine.findProc p name = .ok child)
     (prep : prepareCall f.slots ids ws = .ok (some (actual,parents))) (returned : Summary p child actual out) (tag : Bool) :
-    State p outside post (resume ⟨{f with slots := moveArgs f.slots ids},ids,parents,y,n⟩ tag out) ks held := by
+    State p outside post ((f.save ids parents y n).resume tag out) ks held := by
   obtain ⟨_,pos,_⟩ := h.position
   obtain ⟨edge,keep⟩ := OctetLifetime.steady (op := .call name ts ids ws) rfl (pos.loans.body.edge site tag)
   exact h.keep (by simp [restoreArgs_size,moveArgs_size]) edge (OctetLifetime.receive keep found prep returned.1)
@@ -76,7 +76,7 @@ theorem Context.rejoin (h : Context p outside post args f ks held) (typed : Type
 theorem Context.enter (h : Context p outside post args f ks held) (plan : Plan p) (typed : Typed p f)
     (site : f.proc.code[f.pc]? = some (.step (.call name ts ids ws) y n))
     (found : Machine.findProc p name = .ok child) (prep : prepareCall f.slots ids ws = .ok (some (actual,parents))) :
-    State p outside post (Machine.frame child actual) (⟨{f with slots := moveArgs f.slots ids},ids,parents,y,n⟩ :: ks) held := by
+    State p outside post (Machine.frame child actual) (f.save ids parents y n :: ks) held := by
   obtain ⟨_,pos,_⟩ := h.position
   have childInput := h.prepare typed (pos.body.arguments site) (pos.body.align site found) prep
   exact .begin plan (Interleaving.Hosted.found found) ((prepare_size prep).trans (pos.loans.body.arity site found)) childInput

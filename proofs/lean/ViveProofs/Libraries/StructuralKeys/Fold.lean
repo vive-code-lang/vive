@@ -16,13 +16,12 @@ abbrev Hashing (p : Checked) (q : CheckedProc) (k : Plan) := Transform p q k (fu
 
 namespace Fold
 
-def post (x : Value) (after : UInt64) (m : Memory) : Post := fun ok fields t =>
-  ok = true ∧ fields = single x after ∧ t = m
+def post (x : Value) (after : UInt64) (m : Memory) : Post :=
+  Post.exact true (single x after) m
 
 theorem runs (out : Produces p pol (Machine.frame q (single x r)) m (post x v m)) :
-    ∃ fuel, Returns p pol fuel (Machine.frame q (single x r)) m true (single x v) m := by
-  obtain ⟨fuel,_,_,_,ran,rfl,rfl,rfl⟩ := out
-  exact ⟨fuel,ran⟩
+    ∃ fuel, Returns p pol fuel (Machine.frame q (single x r)) m true (single x v) m :=
+  Produces.returns out
 
 def bank (x : Value) (state : UInt64) : Bank := (Bank.empty.set 0 (ref x)).put 1 state
 
@@ -49,7 +48,7 @@ theorem binary (site : q.code[pc]? = some (.step (.bin op dst left right) yes no
     (x y : UInt64) (a : readArg (packed n s) left = .ok x) (b : readArg (packed n s) right = .ok y)
     (next : At p pol q n yes m (Bank.put s dst (op.eval x y)) P) : At p pol q n pc m s P := by
   refine At.write site dst (op.eval x y) ?_ next
-  simp [runOp,a,b,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  simp [runOp,a,b,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 private theorem updated (x y : UInt64) : IR.Bin.mul.eval (IR.Bin.xor.eval x y) factor = update x y := by
   unfold IR.Bin.eval update
@@ -83,8 +82,8 @@ instance [DecidableEq Instr] : Decidable (Sites q name loan i pc cleanup refused
 private def borrowed (x : Value) (r : UInt64) (i loan : Nat) := (bank x r).set loan (ref (Keys.Field x i))
 
 private theorem send (bound : 2 ≤ loan) (room : loan < n+2) (x : Value) (r : UInt64) (i : Nat) :
-    ([loan,1].map fun j => (packed (n+2) (borrowed x r i loan))[j]!).toArray = single (Keys.Field x i) r := by
-  simp only [List.map_cons,List.map_nil,Keys.packed_at room,Keys.packed_at (show 1 < n+2 by omega)]
+    gatherArgs (packed (n+2) (borrowed x r i loan)) [loan,1] = single (Keys.Field x i) r := by
+  simp only [gatherArgs,List.map_cons,List.map_nil,packed_at room,packed_at (show 1 < n+2 by omega)]
   simp [borrowed,Bank.set,show loan ≠ 1 by omega,bank,Bank.put,single]
 
 private theorem changed (bound : 2 ≤ loan) (x : Value) (r t : UInt64) (i : Nat) :
@@ -125,11 +124,11 @@ theorem Cursor.cons (t : Target p) (sites : Sites q t.name loan i pc cleanup ref
   have new := send bound room x mid i
   rw [←changed bound x state mid] at new
   refine At.call t sites.2.1 (·.put 1 mid) ran (send bound room x state i)
-    (by exact Nat.le_refl 2) (restore_set (by simp) new) ?_
+    (restore_set new) ?_
   change At p pol q (n+2) cleanup m ((borrowed x state i loan).put 1 mid) P
   rw [changed bound]
   refine At.clear sites.2.2 loan ?_ ?_
-  · simp [runOp,pure,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  · simp [runOp,pure,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   rw [clear bound]
   exact more pol m x val.2.2 mid
 

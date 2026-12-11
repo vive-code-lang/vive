@@ -1,12 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Admission
+import Vive.Compiler.Package.Memo
 import Vive.JsonInput
+import Vive.Source.Rows
 
 /-! Two lines per checked frame. Admission decodes the frame and
     source metadata from the first and compares the second directly
     against the current input key. -/
-namespace Vive.Compiler.Package.MemoFile
+namespace Vive.Compiler.Package
 open Lean Core
+
+deriving instance ToJson for MemberReads
+deriving instance ToJson for AdmissionReport
+
+namespace MemoFile
 
 abbrev Header := String × SavedFrame × Option Json
 abbrev Entry := String × Previous
@@ -109,4 +115,5 @@ def publish (output : String) (result : Product) (encoded : Encoded) (incrementa
     let (members,cached) ← writeRows h (.ofList result.reused) encoded incremental result.cache result.image.members #[] #[]
     return response result.toAdmissionReport incremental members.toList cached
 
-end Vive.Compiler.Package.MemoFile
+end MemoFile
+end Vive.Compiler.Package

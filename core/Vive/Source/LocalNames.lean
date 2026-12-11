@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Rows
 import Vive.Source.Comments
-import Vive.Surface.Syntax
+import Vive.Surface.Token
 import Vive.Surface.Frame.TypeNames
 
 /-! File-local spellings for nominal types and procedures. Both groups
@@ -76,8 +76,7 @@ def parse (site : Line) : Except String (List Alias) :=
     else site.problem "expected private type Short = Name"
   | _ => site.problem "expected types Prefix: Name ..., calls prefix: name ... or private type Short = Name"
 
-private def nominal? (row : Rows.Row) : Option String :=
-  let line : Line := ⟨row.number,lineTokens row.slice,none,1⟩
+def nominal? (line : Line) : Option String :=
   match (recordModifiers line.words).2.2 with
   | "packed" :: name :: _ | "struct" :: name :: _ => some (name.splitOn "<").head!
   | _ => TypeNames.declared? {header := line}
@@ -89,7 +88,8 @@ def nameCodes (published : String → String) (header : Line) : Line :=
     if key == name then header else {header with content := .text ("codes" :: key :: tail)}
   | _ => header
 
-private structure Inventory where
+structure Inventory where
+  stem : String := ""
   directives : Array Rows.Row := #[]
   nominal : Array String := #[]
   members : Array (String × String) := #[]
@@ -98,41 +98,24 @@ private structure Inventory where
 private def Inventory.owned (i : Inventory) : OwnedTypes :=
   ⟨i.start, Std.HashMap.ofList i.members.toList⟩
 
-/-- The provider index and the local selections use the same declaration heads. -/
-private def inventory (src : String) (hidden : Std.HashSet Nat) : Inventory := Id.run do
-  let mut cursor : Rows.Cursor := {}
-  let mut stem := ""
-  let mut found : Inventory := {}
-  let mut inCodes := false
-  let mut inBody := false
-  while cursor.byte < src.utf8ByteSize do
-    let row := cursor.row src
-    cursor := row.after
-    if hidden.contains row.number then continue
-    if inCodes then
-      inCodes := !codeEnd row.slice
-      continue
-    let inside := procedureRow inBody row.slice
-    if inside || inBody then
-      inBody := inside
-      continue
-    unless Rows.topLevel row.slice do continue
-    inCodes := codeGroup row.slice
-    if starts row.slice then
-      found := {found with directives := found.directives.push row}
-      if let some key := typeNamespace? row.slice then
-        stem := key
-        found := {found with start := row.number}
-    else if let some name := nominal? row then
-      let target := if stem.isEmpty then name else stem ++ name
-      found := {found with nominal := found.nominal.push target}
-      if !stem.isEmpty then found := {found with members := found.members.push (name,target)}
-    else if !stem.isEmpty && (RowHead.begins row.slice ["codes"] || staticCodes row.slice) then
-      let name := (lineTokens row.slice)[if staticCodes row.slice then 2 else 1]!
-      found := {found with members := found.members.push (name,stem ++ name)}
+private def Inventory.add (found : Inventory) (row : Rows.Row) : Inventory := Id.run do
+  if starts row.slice then
+    let found := {found with directives := found.directives.push row}
+    if let some stem := typeNamespace? row.slice then return {found with stem, start := row.number}
+    return found
+  if let some name := nominal? ⟨row.number,lineTokens row.slice,none,1⟩ then
+    let target := found.stem ++ name
+    let found := {found with nominal := found.nominal.push target}
+    if found.stem.isEmpty then return found
+    return {found with members := found.members.push (name,target)}
+  if !found.stem.isEmpty && (RowHead.begins row.slice ["codes"] || staticCodes row.slice) then
+    let name := (lineTokens row.slice)[if staticCodes row.slice then 2 else 1]!
+    return {found with members := found.members.push (name,found.stem ++ name)}
   return found
 
-def declared (src : String) (hidden : Std.HashSet Nat) := (inventory src hidden).nominal
+/-- The provider index and the local selections use the same declaration heads. -/
+def inventory (src : String) (hidden : Std.HashSet Nat) :=
+  Rows.foldHeaders src hidden Inventory.add {}
 
 def owned (src : String) (hidden : Std.HashSet Nat) := (inventory src hidden).owned
 
@@ -150,6 +133,14 @@ private def Inventory.aliases (i : Inventory) (file : Option String) : Except St
   if let some site := ownerSite then
     for (n,key) in i.members do selected := selected.push ⟨.nominal,n,key,site⟩
   return selected
+
+/-- Names chosen in this file take precedence over imported shorthand.
+    Only actual declarations contribute exact names to another file. -/
+def Inventory.lexicalTypes (i : Inventory) (file : String) : Except String (Std.HashSet String) := do
+  let mut names := Std.HashSet.ofArray i.nominal
+  for a in ← i.aliases (some file) do
+    if a.kind == .nominal && a.name != "*" then names := names.insert a.name
+  return names
 
 /-- Resolve the whole file once before canonicalizing any declaration.
     Names on a later declaration participate in collision checks. -/

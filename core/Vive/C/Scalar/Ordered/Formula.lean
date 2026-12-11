@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Ordered.Count
-import Vive.C.Scalar.Execution
+import Vive.Core.IR.Comparison
+import Vive.C.Scalar.Syntax
 
 /-! A pretest with a positive stride and zero phase admits the first
 failing lap, if its position still fits in an unsigned word. -/

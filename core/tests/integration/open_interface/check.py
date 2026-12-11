@@ -24,7 +24,8 @@ def package_host(work):
     provider, consumer = work / "contract", work / "client"
     provider.mkdir()
     consumer.mkdir()
-    (provider / "decoder.vive").write_text(VIEW.read_text())
+    view = provider / "decoder.vive"
+    source = VIEW.read_text()
     (provider / "vive.toml").write_text("""[package]
 name = "contract"
 version = "1"
@@ -32,8 +33,11 @@ version = "1"
 name = "decoder"
 surface = ["decoder.vive"]
 """)
-    subprocess.run([*cmd, "pack", provider, "--cache", work / "cache", "-o", work / "decoder.vpkg"],
-                   stdout=subprocess.DEVNULL, check=True)
+    pack = [*cmd, "pack", provider, "--cache", work / "cache", "-o", work / "decoder.vpkg"]
+    view.write_text(source.replace("{ value:word; }", "{ value:bool; }"))
+    reject(pack, "'contract@1/decoder.Decoder.accumulate' (contract@1/decoder.Counter): open edits require")
+    view.write_text(source)
+    subprocess.run(pack, stdout=subprocess.DEVNULL, check=True)
     src = HOST.read_text().replace('"decoder.vive"', "decoder as d").replace("Decoder", "d.Decoder")
     (consumer / "host.vive").write_text(src.replace("measure(", "d.measure("))
     (consumer / "vive.toml").write_text("""[package]
@@ -66,6 +70,16 @@ def main(work):
     table = [NATIVE, "export-vtable", PLUGIN, "Decoder"]
     subprocess.run([*table, "Scale", "vive_scale", work], check=True)
     reject([*table, "word", "vive_other", work], "no implementation")
+
+    # A provider called by one method shares the table aliases and all bridges.
+    (work / "decoder.vive").write_bytes(VIEW.read_bytes())
+    source = work / "provider.vive"
+    for name in ("vive_scale_type", "vive_scale_impl0_bridge", "VV_PLUGIN_vive_scale", "VV_HOST_TYPES"):
+        raw = f"private foreign trusted nounwind proc raw c {name} in x:word y?:word ok x y err x"
+        source.write_text(PLUGIN.read_text().replace("private fn multiply", raw + "\nprivate fn multiply")
+                          .replace("= s.factor * n", "= raw(n)?"))
+        reject([NATIVE, "export-vtable", source, "Decoder", "Scale", "vive_scale", work / "bad",
+                "--trust-foreign-module", source], f"'{name}' conflicts with a local export")
 
     plugin = work / "scale.so"
     client = work / "runner"
@@ -108,7 +122,7 @@ fn run(port:ref<Port>, data:bytes) -> sent:bytes@data
     for text, reason in [
         ("dynamic Port\n  ready(num:word)\n", "bad.vive:2:3: S_SYNTAX: the first method input must be Self or ref<Self>"),
         (src.replace("self:ref<Self>", "edit self:Self"), "shared ref<Self>"),
-        (src.replace("n:word", "edit n:word"), "'active': open edits require"),
+        (src.replace("n:word", "edit n:word"), "'Decoder.active' (word): open edits require"),
         (src.replace("n:word) -> ready:bool", "take data:buffer<Value>) ! data"), "both exits"),
         (src.replace("input:bytes) -> weight:Value", "input:ref<Value>) -> weight:ref<Value>@input"), "borrow the receiver"),
         (src + "pub fn fake(d:Decoder) {}", "borrowed interface receiver"),

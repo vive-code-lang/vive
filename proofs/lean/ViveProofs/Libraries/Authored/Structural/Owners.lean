@@ -34,7 +34,7 @@ def compare (t : Target p) (child : Body t.proc Owner.Compare.code 4) (body : Bo
   refine Produces.start body (s:=b) (n:=5) ?_ rfl
   refine At.borrow (body.site 0) x rfl ?_
   refine At.borrow (body.site 1) y rfl ?_
-  refine At.call t (body.site 2) (·.put 2 v) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+  refine At.call t (body.site 2) (·.put 2 v) ran rfl (restore_set rfl) ?_
   refine At.endLoans (body.site 4) rfl ?_
   exact At.finish (body.site 3) (pair false x y v) rfl ⟨v,rfl,rfl,rfl,ans⟩⟩
 
@@ -46,7 +46,7 @@ def merge (t : Target p) (child : Body t.proc Owner.Fold.code 3) (body : Body q 
   obtain ⟨_,ran⟩ := Owner.Fold.folding (p:=p) child r.policy r.mem x r.live r.state
   refine Produces.start body (s:=(Bank.empty.set 0 (some x)).put 1 r.state) (n:=3) ?_ rfl
   refine At.borrow (body.site 0) x rfl ?_
-  refine At.call t (body.site 1) (·.put 1 v) ran rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+  refine At.call t (body.site 1) (·.put 1 v) ran rfl (restore_set rfl) ?_
   refine At.clear (body.site 3) 2 rfl ?_
   exact At.finish (body.site 2) (unary false x v) rfl ⟨rfl,rfl,rfl⟩⟩
 

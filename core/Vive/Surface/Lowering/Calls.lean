@@ -43,7 +43,7 @@ def invoke (site : Site) (layout : ProcedureLayout) (actuals : Array String)
     jump site (← refusal)
     mark site yes
     close
-  if dest.isNone && (kind == .word || kind == .boolean || kind == .composite) then
+  if dest.isNone && kind.isWordValue then
     let values ← outputs.mapM fun output => do
       let home ← slot
       moveTo site home output
@@ -57,7 +57,7 @@ def invoke (site : Site) (layout : ProcedureLayout) (actuals : Array String)
 def returnPlaces? (callee : Token) : Emit (Option (Array String)) := do
   let c ← read
   let some other := c.links[callee.text]? | return none
-  if c.layout.exits.isSome || other.exits.isSome || (← get).ownerFailure.isSome ||
+  if c.layout.exits.isSome || other.exits.isSome || !(← get).owners.isEmpty ||
       !(← get).hostCaptures.isEmpty then return none
   if c.layout.outputs.size != other.outputs.size then return none
   let retained := c.layout.frame.formals.any fun f => f.live && c.layout.outputs.contains f.name
@@ -79,17 +79,21 @@ def publish (site : Site) (v : Value) : Emit Unit := do
   for d in outputs, src in v.operands do moveTo site d src carrier
   emit site ["return","ok"]
 
+/-- An immutable alias reuses the physical operand and its arithmetic facts.
+    A mutable binding retains only the upper bound of its carrier. -/
 def bindResult (name : Token) (v : Value) : Emit Unit := do
-  let mutableBinding := (← read).assigned.contains name.text
+  let ctx ← read
+  let mutableBinding := ctx.assigned.contains name.text
   let mutableHomes := (← get).mutableHomes
   let homeOf := fun operand => do
     if !mutableBinding && !mutableHomes.contains operand then return operand
     let home ← slot
     moveTo name.toSite home operand
     return home
-  let ty := (← read).fn.bind fun f => f.bindings[name.toSite.key]?
+  let ty := ctx.fn.bind fun f => f.bindings[name.toSite.key]?
   let home ← homeOf v.operand
   let tail ← v.tail.mapM homeOf
-  bind name {name := home, tail, kind := v.kind, type := ty, upper := if mutableBinding then limit else v.upper}
+  let upper := if mutableBinding then (wordMask (ty.bind ctx.types.integerRep?)).toNat else v.upper
+  bind name {name := home, tail, kind := v.kind, type := ty, upper}
 
 end Vive.Surface.Lowering

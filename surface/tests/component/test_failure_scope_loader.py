@@ -3,10 +3,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, load
+from surface.tests.native import Diagnostic, load, request
 from surface.tools import context
 from surface.tools.authored_source import Graph
-from surface.tests.component.test_failure_scope_experiment import HERE, PROVIDER, exports, library, probe
+from surface.tests.fixtures.failure_scopes import HERE, PROVIDER, exports, library, probe
 
 
 class FailureScopeLoader(unittest.TestCase):
@@ -14,6 +14,42 @@ class FailureScopeLoader(unittest.TestCase):
         path=Path(directory)/'client.vive'
         path.write_text(source if source is not None else (HERE/'client.vive.in').read_text())
         return path
+
+    def test_keep_validates_a_distinct_finalizer_error(self):
+        source = """module terminal;
+        domain Number = 0..10;
+        domain Code = 0..3;
+        domain Cleanup = 7..9;
+        resource Box using close;
+        open(n:Number) -> Result[Box,Code] = make_box;
+        close(take box:Box) -> Result[Code,Cleanup] = close_box;
+        pub run(n:Number) -> Result[Code,Code] {
+            using keep box := open(n);
+            return Err(3);
+        }"""
+        with tempfile.TemporaryDirectory() as directory:
+            provider = Path(directory) / "provider.vive"
+            provider.write_text("""resource Box number:word
+fn make_box(val n:word) -> box:Box ! code:word
+  return Box(n)
+fn close_box(take box:Box) -> done:word ! code:word
+  unpack box n
+  fail n
+""")
+            options = dict(path=self.write(directory, source), provider=provider)
+            valid = request("run", **options, entry="run", inputs=[8])
+            self.assertEqual(valid["observation"], {"status": "ok", "value": {"tag": "Err", "payload": [3]}})
+            invalid = request("run", **options, entry="run", inputs=[10])
+            self.assertEqual(invalid["observation"], {"status": "trap"})
+            for edit, remedy in (
+                (source.replace("using keep", "using replace"), "using keep"),
+                (source.replace("Result[Box,Code]", "Result[Box,Cleanup]"), "match"),
+            ):
+                with self.assertRaises(Diagnostic) as caught:
+                    request("check", **options, source=edit)
+                self.assertEqual(caught.exception.code, "S_SCOPE")
+                for detail in ("Cleanup", "Code", remedy):
+                    self.assertIn(detail, caught.exception.message)
 
     def test_standalone_loader_retains_api_and_both_checked_lowerings(self):
         import importlib

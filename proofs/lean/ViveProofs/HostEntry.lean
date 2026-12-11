@@ -44,7 +44,7 @@ private theorem checkedSignature {d : Proc} (checked : d.hostEntryResults (byteS
     intro s hit
     have ok := valid.2 s hit
     simp only [Ty.isMemoryView, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at ok
-    cases kind : s.ty <;> simp [kind, Ty.intDomain?, Ty.isByteView, Ty.isHostBorrow] at ok
+    cases kind : s.ty <;> simp [kind, Ty.isScalar, Ty.isByteView, Ty.isHostBorrow] at ok
     all_goals try rfl
     case integer d =>
       simp only [FrameOccupancy.Composition.layout, FrameOccupancy.Composition.Layout.integer]
@@ -167,7 +167,7 @@ theorem reported (make : prepareHostEntry p name = .ok entry) :
   generalize graph : entry.program = graph' at prep
   generalize decl : entry.proc = proc at prep
   obtain ⟨⟨g, lower, rfl⟩, closed, hit, caps, results⟩ := prep
-  simp only [prepareHostEntry, lower, closed, Machine.findProc, hit, caps, results,
+  simp only [prepareHostEntry, Proc.withHostExit_eq, lower, closed, Machine.findProc, hit, caps, results,
     bind, Except.bind, pure, Except.pure] at make
   cases make
   simp only [Vive.Core.HostEntry.report]

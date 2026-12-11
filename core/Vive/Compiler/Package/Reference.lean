@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Admission
-import Vive.Compiler.Package.Refinements
-import Vive.Compiler.Opt.ProbeABI
+import Vive.Compiler.Package.Imports
+import Vive.Compiler.Package.Codec.Declaration
+import Vive.Compiler.Package.WordContract
+import Vive.Compiler.HostCall
 
 namespace Vive.Compiler.Package
 open Core Lean
@@ -20,12 +21,15 @@ def entryRanges (clients : List (String × Json)) (rules : List CallContract) : 
 
 /-- Package inputs arrive as raw carriers. The logical interface
     supplies the entry ranges before the worker is invoked. -/
-def runReference (p : Checked) (root : String) (inputs : List String) (ranges : List WordContract)
-    (fuel := 100000) : Result Lean.Json := do
-  let abi ← Opt.ProbeABI.prepare p {root,inputs}
+def runPrepared (p : Checked) (root : String) (abi : HostCall) (ranges : List WordContract)
+    (fuel : Nat) : Result Lean.Json := do
   let words := abi.arguments.toArray.map (·.word?)
   if ranges.any (!·.accepts words) then return abi.refused
   abi.reference p root fuel
+
+def runReference (p : Checked) (root : String) (inputs : List String) (ranges : List WordContract)
+    (fuel := 100000) : Result Lean.Json := do
+  runPrepared p root (← HostCall.prepare p root inputs) ranges fuel
 
 abbrev BytePayloads := Std.HashMap String (Array UInt8)
 
@@ -52,7 +56,11 @@ where
 
 def referenceProgram (units : List Unit) (bytes : BytePayloads := {}) : Result Checked := do
   if let some m := (units.flatMap (·.members)).find? (·.body.isNone) then
-    throw s!"Reference requires a checked body for {m.signature.name}"
+    let d := m.signature
+    let selector := if d.isPrivate then d.name else d.sourceName
+    let quoted := selector.replace "'" "'\\''"
+    throw <| s!"Reference requires a checked body for {d.sourceName} ({d.origin}). " ++
+      s!"Repack the declaring package with --body '{quoted}' and include the bodies it calls."
   bindByteData (← link units) bytes
 
 def invokeReference (units : List Unit) (root : String) (inputs : List String) (ranges : List WordContract)

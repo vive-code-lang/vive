@@ -1,15 +1,14 @@
-import vector_into_iter.vive
-import vector_transfer.vive
+imports vector_into_iter vector_transfer
 
 # The removed interval always fits in one drain. A larger donor can hold all
 # displaced owners. An empty donor or a suffix needs only the original drain.
-resource VectorSplice<T> removed:VectorDrain<T> other:Vector<T> cut:word install:word
+resource VectorSplice<T> removed:VectorDrain<T> other:Vector<T> cut install:word
 
 places: word
 
 namespace vector
 
-fn splice<T> take vec:Vector<T> val first val stop take replacement:Vector<T> -> splice:VectorSplice<T> ! vec, replacement
+fn splice<T> take vec:Vector<T> val first stop take replacement:Vector<T> -> splice:VectorSplice<T> ! vec, replacement
   let length, removed, added, growth, index, end, cut, mode, donor:compact<T>, item:T, drain:VectorDrain<T>
   length = vec.len
   guard first <= stop, stop <= length
@@ -39,7 +38,7 @@ fn splice<T> take vec:Vector<T> val first val stop take replacement:Vector<T> ->
   buffer.exchange vec index item else put
   keep:
   compact.keep donor item else keep
-  index = index +% 1
+  index +%= 1
   goto overlap
   extras:
   compact.next donor item else seal
@@ -49,7 +48,7 @@ fn splice<T> take vec:Vector<T> val first val stop take replacement:Vector<T> ->
   compact.close replacement donor else seal
   end = vec.len
   rotate:
-  invoke vector_rotate vec stop length end else rotate
+  vector_rotate vec stop length end else rotate
   drain:
   cut = 0
   drain replacement cut removed drain else drain
@@ -87,7 +86,7 @@ fn splice_finish_empty<T> take splice -> vec:Vector<T> ! splice
     append vec other else append
     end = vec.len
     rotate:
-    invoke vector_rotate vec cut middle end else rotate
+    vector_rotate vec cut middle end else rotate
     release:
     buffer.release_empty other else release
 

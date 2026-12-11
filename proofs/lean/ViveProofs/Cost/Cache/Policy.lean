@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Flow
+import Vive.Core.Check.Flow.Walk
 
 /-! The source worklist observes refusal and sparse-preservation facts
     through a vector of enabled refusal edges. This vector is local to
@@ -65,7 +65,7 @@ theorem walk (eq : choices d code old a = choices d code new b) :
     funext entry
     simp only [initial,c,t,setup]
   unfold c t at same seed
-  simp only [walkStates,dispatch_eq,same,seed]
+  simp only [walkStates_run,same,seed]
 
 theorem flow (eq : choices d code old a = choices d code new b) :
     Check.flow p d code old a = Check.flow p d code new b := by

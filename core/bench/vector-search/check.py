@@ -2,10 +2,10 @@
 import argparse
 from bisect import bisect_left,bisect_right
 import itertools
-import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 HERE=Path(__file__).resolve().parent
@@ -13,6 +13,9 @@ CORE=HERE.parents[1]
 BINS=CORE/'.lake/build/bin'
 SOURCE=HERE/'probe.vive'
 MAX=2**64-1
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import check_owner_calls
 
 
 def cases():
@@ -24,7 +27,8 @@ def cases():
         yield 7,a,b,q,m,deny
 
 
-def expected(n,a,b,q,mode,denied):
+def expected(case, denied):
+    n, a, b, q, mode = case
     sequence=[2*(i//3) for i in range(n)]
     # Every nonempty vector obtains its backing first. An independent query
     # is created after all resident keys even if the requested bounds fail.
@@ -54,20 +58,7 @@ def main(sanitize):
         exe=tmp/'probe'
         subprocess.run([os.environ.get('CC','cc'),'-O2','-std=c11',*flags,'-I',CORE/'runtime','-I',tmp,
                         HERE/'audit.c','-o',exe],check=True)
-        inputs=''.join(' '.join(map(str,case))+'\n' for case in runs)
-        rows=subprocess.check_output([exe],input=inputs,text=True).splitlines()
-        reference=0
-        for i,(args,row) in enumerate(zip(runs,rows,strict=True)):
-            ok,h,calls,events=expected(*args)
-            observed,digest,attempts,*tokens=row.split()
-            actual=[tuple(map(int,t.split(','))) for t in tokens]
-            assert (int(observed),int(digest),int(attempts),actual)==(ok,h,calls,events),(args,row,events)
-            if i%283==0 or (args[0]==7 and args[1:3]==(3,6) and args[3]==3 and args[-1] in (-1,3,9)):
-                denial=['--deny-allocation',str(args[-1])] if args[-1]>=0 else []
-                value=json.loads(subprocess.check_output([BINS/'nativeC','reference',SOURCE,'probe',
-                                                         *map(str,args[:-1]),*denial]))
-                assert value=={'status':'ok' if ok else 'err','result':h if ok else None},(args,value)
-                reference+=1
+        reference = check_owner_calls(CORE, SOURCE, "probe", exe, runs, expected)
     print(f'{len(runs)} bounds, alias and allocation histories match bisection and original owners; '
           f'{reference} reference cases passed')
 

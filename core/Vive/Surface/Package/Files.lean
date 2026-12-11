@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Interface
-import Vive.Surface.Frame.Module
-import Vive.Surface.Pipeline
+import Vive.Surface.Frame.Callable
+import Vive.Surface.Frame.Pending
+import Vive.Surface.Pipeline.Model
+import Vive.Surface.Lowering.Emit
 
 namespace Vive.Surface.Package
 
@@ -42,15 +44,22 @@ structure SourceIndex where
   types : TypeEnv
   layouts : Std.HashMap String ProcedureLayout := {}
   providers : Provider.Plans := {}
-  ownership : Array Ownership.Plan := #[]
+  ownership : Ownership.Plans := {}
   deriving Inhabited
 
 def Inputs.localSources (inputs : Inputs) := inputs.units.filter (·.parsed.isSome)
 
-/-- Emitted declarations are loaded by local file path. An imported
-    scheme's logical unit has no disk entry in the consumer. -/
-def localPath? (files : Array InputFile) (authored : String) : Option String :=
-  if files.any (·.disk == authored) then some authored else files[0]?.map (·.disk)
+/-- Local bodies keep their file. An imported scheme has no disk
+    entry in the consumer and uses the first local file in manifest order. -/
+structure SourcePaths where
+  first : Option String
+  localFiles : Std.HashSet String
+
+def SourcePaths.ofFiles (files : Array InputFile) : SourcePaths :=
+  ⟨files[0]?.map (·.disk),files.foldl (fun seen f => seen.insert f.disk) (.emptyWithCapacity files.size)⟩
+
+def SourcePaths.path? (r : SourcePaths) (authored : String) : Option String :=
+  if r.localFiles.contains authored then some authored else r.first
 
 structure CompiledFiles where
   signatures : Std.HashMap String Frame.Callable := {}
@@ -63,12 +72,12 @@ def annotate (names : Std.HashMap String String) (sealed : Std.HashSet String) (
     if sealed.contains n then {d with header := {d.header with content := "sealed" :: "variant" :: n :: args}} else d
   | _ => d
 
-def CompiledFiles.place (files : Array InputFile) (wrappers : Pipeline.Declarations)
+def CompiledFiles.place (files : SourcePaths) (wrappers : Pipeline.Declarations)
     (names : Std.HashMap String String) (sealed : Std.HashSet String)
     (result : CompiledFiles) (row : String × Array Source.Declaration) : Result CompiledFiles := do
   let ds := row.2 ++ wrappers.getD row.1 #[]
   if ds.isEmpty then return result
-  let some path := localPath? files row.1 | throw "a demanded package scheme requires a local Source consumer"
+  let some path := files.path? row.1 | throw "a demanded package scheme requires a local Source consumer"
   let ds := ds.map (annotate names sealed)
   let mut signatures := result.signatures
   for d in ds do
@@ -79,7 +88,7 @@ def CompiledFiles.place (files : Array InputFile) (wrappers : Pipeline.Declarati
   let previous := (result.compiled[path]?).map (·.declarations) |>.getD #[]
   return ⟨signatures,result.compiled.insert path ⟨some path,previous ++ ds,[]⟩⟩
 
-def CompiledFiles.collect (files : Array InputFile) (wrappers : Pipeline.Declarations)
+def CompiledFiles.collect (files : SourcePaths) (wrappers : Pipeline.Declarations)
     (names : Std.HashMap String String) (sealed : Std.HashSet String)
     (signatures : Std.HashMap String Frame.Callable) (rows : Array (String × Array Source.Declaration)) :
     Result CompiledFiles :=

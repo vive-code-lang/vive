@@ -13,15 +13,9 @@ end Vive.Core.IR
 
 namespace Vive.Core
 
-/-- Index caller slots with multiple formal positions on first use. -/
-def repeatedSlots (args : List Nat) : Nat → Bool :=
-  let index := Thunk.mk fun _ => Id.run do
-    let mut seen : Std.HashSet Nat := {}
-    let mut duplicates : Std.HashSet Nat := {}
-    for i in args do
-      if seen.contains i then duplicates := duplicates.insert i else seen := seen.insert i
-    return duplicates
-  fun i => index.get.contains i
+/-- Does more than one formal refer to this caller slot? -/
+def repeatedSlots (args : List Nat) (slot : Nat) : Bool :=
+  args.count slot > 1
 
 @[specialize inst] def ScalarOp.traverse [inst : Monad m] (s : S → m T) (w : A → m B) :
     ScalarOp S A → m (ScalarOp T B)
@@ -174,7 +168,8 @@ def repeatedSlots (args : List Nat) : Nat → Bool :=
     let ranges ← windows.mapM fun v => do return ⟨v.position, ← w v.start, ← w v.count⟩
     return .call name types actuals ranges
 
-@[inline] def Operation.mapOperands (s : IR.Role → S → T) (w : A → B) (op : Operation S A) :
+/-- Share the pure instruction dispatch across SSA and optimizer renamings. -/
+@[noinline] def Operation.mapOperands (s : IR.Role → S → T) (w : A → B) (op : Operation S A) :
     Operation T B := Id.run (op.traverse (m := Id) s w)
 
 /-- These operations can reach frame slots outside the explicit operand list. -/

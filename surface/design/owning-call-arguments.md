@@ -21,7 +21,7 @@ The explicit-binding control names all three arguments before calling `ordered`.
 
 ## How lowering tracks an unnamed value
 
-The checker identifies an owning temporary by its call site and operand position. Lowering registers the returned place for cleanup as soon as evaluation succeeds. At the outer invocation it removes the transferred places from the caller's cleanup stack. When the temporary contains a stored alternative, cleanup follows the active arm. Its scalar payload may undergo domain validation later, when a match opens it. [Ownership checker](../../core/Vive/Surface/Ownership/Check.lean) · [Lowering](../../core/Vive/Surface/Ownership/Lower.lean) · [Stored payload checks](../../docs/research/stored-payload-guard-correction.md)
+The checker identifies an owning temporary by its call site and operand position. Lowering registers the returned place for cleanup as soon as evaluation succeeds. At the outer invocation it removes the transferred places from the caller's cleanup stack. When the temporary contains a stored alternative, cleanup follows the active arm. When a match opens a stored alternative or a provider returns directly to an arm, both routes supply [typed fields and their Core places](../../core/Vive/Surface/Ownership/Physical.lean). Lowering registers every owner before checking any scalar payload that could trap. [Ownership checker](../../core/Vive/Surface/Ownership/Check.lean) · [Lowering](../../core/Vive/Surface/Ownership/Lower.lean) · [Stored payload checks](../../docs/research/stored-payload-guard-correction.md)
 
 ## Development implementation checkpoint
 

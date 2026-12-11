@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Interface.Declaration
+import Vive.Surface.Frame.CallScope.Index
 
 /-! An interface introduces ordinary logical methods. Their first parameter
     selects an implementation and the remaining parameters name its associated
@@ -39,15 +40,16 @@ def contract (calls : Callables) (site : Source.Line) (name : String) : Except S
     return (member,c)
   return ⟨first.typeParams.tail!,methods⟩
 
-/-- Index package associations by defining procedure, independent of the
-    local alias used by an implementation or one of its clients. -/
-def index (calls : Callables) (entries : Associations) (shared : Associations) : Except String Associations := do
+/-- Associate each member with its defining module. These are storage and
+    dispatch hints. Elaboration checks the contract at the implementation site. -/
+def index (resolve : String → Option Callable) (entries shared : Associations) : Associations := Id.run do
   let mut shared := shared
   for (key,types) in entries.entries do
-    if let .group name receiver := key then
-      let c ← contract calls default name
-      for (_,method) in c.methods do
-        shared := shared.insert (method.memberKey receiver) types
+    let .group name receiver := key | continue
+    let some first := resolve name | continue
+    let id := first.frame.member.get!
+    for member in id.siblings do
+      shared := shared.insert (.method first.modulePath id.protocol member receiver) types
   return shared
 
 def binding (site : Source.Line) (method : String) (types : List String) (target : String) :

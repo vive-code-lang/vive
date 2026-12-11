@@ -6,7 +6,7 @@ import Vive.Core.Reference.Provider.Invocation
     In the latter case the callee has identical inputs. Resuming it
     restores the proof in its caller, including on a refusal. -/
 namespace Vive.Compiler.Optimization.OwnerDefaults
-open Core Reference Machine ParallelReturn
+open Core Reference Machine
 
 inductive Fits (g : Checked) : List Caller → List Continuation → Prop
   | root : Fits g [] rest
@@ -17,8 +17,8 @@ inductive Aligned (g : Checked) : Frame → List Continuation → Frame → List
   | same : Aligned g f ks f ks
   | here (selected : g.findProc? name = some proc) (fits : Fits g cs ks)
       (diff : Changes g name pc cs s t) : Aligned g ⟨proc,pc,s⟩ ks ⟨proc,pc,t⟩ ks
-  | parked (exit : ∀ ok out, Aligned g (resumeCaller left ok out) ks (resumeCaller right ok out) ks)
-      (release : ∀ m, unwind (left :: ks) m = unwind (right :: ks) m) :
+  | parked (exit : ∀ ok out, Aligned g (left.resume ok out) ks (right.resume ok out) ks)
+      (release : ∀ m, Machine.unwindStack (left :: ks) m = Machine.unwindStack (right :: ks) m) :
       Aligned g f (inner ++ left :: ks) f (inner ++ right :: ks)
 
   | chain (left : Aligned g f ks a bs) (right : Aligned g a bs t ts) : Aligned g f ks t ts
@@ -59,34 +59,25 @@ theorem Together.flip (ab : Together (Matching g) a b) : Together (Matching g) b
   | ok h => exact .ok h.flip
 
 theorem Matching.parked
-    (exit : ∀ ok out, Aligned g (resumeCaller left ok out) ks (resumeCaller right ok out) ks)
-    (release : ∀ m, unwind (left :: ks) m = unwind (right :: ks) m) (x : Next) :
-    Matching g (withCaller left ks x) (withCaller right ks x) := by
+    (exit : ∀ ok out, Aligned g (left.resume ok out) ks (right.resume ok out) ks)
+    (release : ∀ m, Machine.unwindStack (left :: ks) m = Machine.unwindStack (right :: ks) m) (x : Next) :
+    Matching g (Machine.stacked (left :: ks) x) (Machine.stacked (right :: ks) x) := by
   cases x with
   | next => exact .next (.parked exit release)
   | stop out mem =>
     cases out with
     | returned => exact .next (exit _ _)
-    | fault => simp only [withCaller,release]; exact .stop
-
-private theorem unwind_head (k : Continuation) (ks : List Continuation) (mem : Memory) :
-    unwind (k :: ks) mem = unwind ks (k.caller.slots.foldr Visibility.dispose mem) := by
-  simp only [unwind,Destruction.unwindValues,List.map_cons,List.flatMap_cons,List.foldl_append,List.foldl_reverse,
-    List.foldr_filterMap,id_eq]
-  rw [← Array.foldr_toList]
-  congr 2
-  funext v m
-  cases v <;> rfl
+    | fault => simp only [Machine.stacked,release]; exact .stop
 
 variable {p : Site} {d : Patch} {q : CheckedProc}
 
 theorem parked (selected : g.findProc? p.name = some q) (fits : Fits g p.stack ks)
     (ok : d.Permitted g (.pass [p.goto y,p.goto n])) (visible : ∀ i ∈ args, p.visible i) :
-    Aligned g f (Provider.save ⟨q,p.pc,s⟩ args parents y n :: ks)
-      f (Provider.save ⟨q,p.pc,d.slots p.owner s⟩ args parents y n :: ks) := by
+    Aligned g f (Machine.Frame.save ⟨q,p.pc,s⟩ args parents y n :: ks)
+      f (Machine.Frame.save ⟨q,p.pc,d.slots p.owner s⟩ args parents y n :: ks) := by
   apply Aligned.parked (inner := [])
   · intro b out
-    simp only [resumeCaller,Provider.save]
+    simp only [Machine.Continuation.resume,Machine.Frame.save]
     apply Aligned.here selected fits
     rw [show moveArgs (d.slots p.owner s) args = d.slots p.owner (moveArgs s args) from Visibility.move.symm]
     rw [show restoreArgs (d.slots p.owner (moveArgs s args)) args (restoreParents parents out) =
@@ -94,18 +85,8 @@ theorem parked (selected : g.findProc? p.name = some q) (fits : Fits g p.stack k
         (Visibility.restore visible (fun _ _ => rfl)).symm]
     exact .patch (ok.yesNo b)
   · intro m
-    rw [unwind_head,unwind_head]
-    simp only [Provider.save]
+    simp only [Machine.unwindStack,List.foldl_cons,Machine.Frame.save]
     rw [show moveArgs (d.slots p.owner s) args = d.slots p.owner (moveArgs s args) from Visibility.move.symm,d.unwind]
-
-private theorem positioned (args : List Nat) (h : i ∈ args) : args[args.idxOf i]? = some i := by
-  induction args with
-  | nil => contradiction
-  | cons n xs ih =>
-    by_cases eq : n = i
-    · simp [eq]
-    · rw [List.idxOf_cons,show (n == i) = false by simp [eq]]
-      exact ih ((List.mem_cons.mp h).resolve_left (Ne.symm eq))
 
 inductive CallPath (g : Checked) (p : Site) (d : Patch)
     (name : String) (ts : List Ty) (args : List Nat) (y n : Nat) : List CallWindow → Prop
@@ -149,7 +130,7 @@ theorem callPath (hit : operation g d.before.size p (.call name ts args ws) y n 
   · rename_i passing
     obtain ⟨dest,entered,rfl⟩ := Option.map_eq_some'.mp hit
     obtain ⟨target,found,ordinary,one,rfl⟩ := child_spec entered
-    apply CallPath.sent found ordinary one (positioned args (List.contains_iff_mem.mp passing))
+    apply CallPath.sent found ordinary one (Analysis.ListCounts.at_index (List.contains_iff_mem.mp passing))
     · apply ok.pass; cases ws <;> simp
     · intro nonempty; apply ok.pass; cases ws <;> first | contradiction | simp
   · exact fallback _ hit

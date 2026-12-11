@@ -1,115 +1,165 @@
-import Vive.Core.Difference.Plan
-import Vive.Core.Optimize.Elision.Flow
+import Vive.Core.Difference.Certificate
+import Vive.Core.Optimize.Elision.Alternatives
 import Vive.Core.StoredWordPlan
-import Lean.Data.Json
+import Vive.Compiler.Opt.Report
 
 namespace Vive.Compiler.Opt
 open Core Lean Analysis.Difference
 
-def endpoint (p : CheckedProc) : Value → String
+private def endpoint (slot : Nat → String) : Value → String
   | .zero => "0"
-  | .word i => (p.decl.slots[i]?).elim (toString i) (·.name)
-  | .version i stamp => s!"{(p.decl.slots[i]?).elim (toString i) (·.name)}@{stamp}"
+  | .word i => slot i
+  | .version i stamp => s!"{slot i}@{stamp}"
   | .result i => s!"result({i})"
-  | .extent i => "extent(" ++ (p.decl.slots[i]?).elim (toString i) (·.name) ++ ")"
+  | .extent i => "extent(" ++ slot i ++ ")"
 
-private def relation (p : CheckedProc) (e : Gap) :=
-  s!"{endpoint p e.low} + {e.width} <= {endpoint p e.high}"
+def relation (slot : Nat → String) (e : Gap) :=
+  s!"{endpoint slot e.low} + {e.width} <= {endpoint slot e.high}"
 
-private def transition (p : CheckedProc) (src dst : Nat) (kind claim : String) : Json :=
+private def supporting (f : Facts) (low high : Value) : List Gap :=
+  let intermediate := f.gaps.filter (·.high == high)
+  intermediate ++ f.gaps.filter fun e =>
+    e.low == low && intermediate.any (fun next => next.low == e.high)
+
+private def transition (p : CheckedProc) (src dst : Nat) (kind claim : String) : Transition :=
   let edge := match p.code[src]! with
     | .step _ yes no => if yes == no then "shared" else if yes == dst then "success" else "refusal"
     | _ => "jump"
   let line := p.decl.body[src]!
-  Json.mkObj [("pc",toJson src),("next",toJson dst),("edge",toJson edge),
-    ("effect",toJson kind),("relation",toJson claim),("location",toJson line.location),
-    ("source",toJson (String.intercalate " " line.words))]
+  ⟨src,dst,edge,kind,claim,line.location,String.intercalate " " line.words⟩
 
 open Optimizer.Elision in
-private def inequality (p : CheckedProc) (g : Form) : String :=
+private def inequality (slot : Nat → String) (g : Form) : String :=
   let side := fun (sign : Int) => Id.run do
     let mut parts := #[]
     for (x,k) in g.terms do
       if k * sign ≤ 0 then continue
-      let name := endpoint p (match x with | .word i => .word i | .size i => .extent i)
+      let name := endpoint slot (match x with | .word i => .word i | .size i => .extent i)
       parts := parts.push (if k.natAbs == 1 then name else s!"{k.natAbs} * {name}")
     if g.offset * sign > 0 then parts := parts.push (toString g.offset.natAbs)
     return if parts.isEmpty then "0" else String.intercalate " + " parts.toList
   side (-1) ++ " <= " ++ side 1
 
 open Optimizer.Elision in
+structure AccessGraph where
+  private mk ::
+  predecessors : Array (List Nat)
+  private proc : CheckedProc
+  private frames : Frames
+  private outgoing : Option (Thunk (Array (List (Nat × Thunk Edge))))
+
+open Optimizer.Elision in
+/-- Keep feasible predecessors in report order. For several selected
+    accesses, index the exit labels on the first scalar proof. -/
+def AccessGraph.prepare (p : CheckedProc) (frames : Frames) (shared : Bool) : AccessGraph := Id.run do
+  let mut preds := Array.replicate p.code.size []
+  for h : i in [:p.code.size] do
+    for dst in p.code[i].successors do preds := preds.modify dst (i :: ·)
+  let outgoing := if shared then
+    some (Thunk.mk fun _ => p.code.map (searchEdges p.decl.slots.length frames))
+    else none
+  return ⟨preds,p,frames,outgoing⟩
+
+open Optimizer.Elision in
 /-- Follow the validated premises of the selected access, including those
     on other incoming edges. Skip steps that just carry the same fact. -/
-def accessEvidence (p : CheckedProc) (frames : Frames) (rows : Rows)
-    (preds : Array (List Nat)) (pc : Nat) (access : Optimizer.Access) : List Json := Id.run do
+def AccessGraph.evidence (paths : AccessGraph) (slot : Nat → String) (rows : Rows)
+    (pc : Nat) (access : Optimizer.Access) : List Transition := Id.run do
   let mut result := #[]
   let mut seen : Std.HashSet (Nat × Form) := {}
   let mut pending := [(pc,Form.fits access)]
+  let p := paths.proc
+  let outgoing := paths.outgoing.map (·.get)
   let count := p.decl.slots.length
   while !pending.isEmpty do
     let (dst,need) :: rest := pending | break
     pending := rest
     if need.obvious then continue
-    let some goal := (rows.getD dst []).find? (fun g => Row.entails [g] need) | continue
+    let some goal := (rows.getD dst []).find? (·.subsumes need) | continue
     if seen.contains (dst,goal) then continue
     seen := seen.insert (dst,goal)
-    for src in preds[dst]!.eraseDups do
+    for src in paths.predecessors[dst]!.eraseDups do
       let mut reported := false
-      for (next,e) in edges count frames p.code[src]! do
+      let row := rows.getD src []
+      let exits := match outgoing with
+        | some table => table[src]!
+        | none => searchEdges count paths.frames p.code[src]!
+      for (next,e) in exits do
         if next != dst then continue
-        let some proof := (e.alternatives goal []).find? (·.all (rows.getD src []).entails) | continue
+        let some proof := e.get.findSome? goal (Option.guard fun needs => needs.all row.entails)
+          | continue
         if !reported && proof != [goal] then
           reported := true
-          result := result.push (transition p src dst "established" (inequality p goal))
+          result := result.push (transition p src dst "established" (inequality slot goal))
         for g in proof do pending := (src,g) :: pending
   return result.toList
 
+structure GapDetails where
+  facts : List String := []
+  history : List Transition := []
+  groups : List CertifiedGroup := []
+
+private abbrev Incoming := Array (List (Nat × GapPlan.EdgeTransfer))
+
+private def predecessors (p : CheckedProc) (cert : GapPlan.Certificate p) : Incoming := Id.run do
+  let graph := cert.basis.project p
+  let mut incoming := Array.replicate graph.size []
+  for h : src in [:graph.size] do
+    for (dst,t) in graph[src] do incoming := incoming.modify dst ((src,t) :: ·)
+  return incoming
+
 /-- Walk the certified incoming states. Report where a transfer establishes
     or loses the selected relation, and where a join weakens it. -/
-def evidence (p : CheckedProc) (plan : GapPlan.Plan p) (q : GapPlan.Demand) : List Json × List Json := Id.run do
+private def explain (p : CheckedProc) (slot : Nat → String) (cert : GapPlan.Certificate p)
+    (incoming : Incoming) (q : GapPlan.Demand) (history : Bool) (report : GapDetails) : GapDetails := Id.run do
+  let name := GapPlan.atNames (cert.basis.atPC q.pc)
+  let (low,high) := (name q.low,name q.high)
+  let atUse := (cert.states.atPC q.pc).getD {}
+  let claims := supporting atUse low high
+  let facts := claims.map (relation slot) ++ report.facts
+  unless history do return {report with facts}
   let mut result := #[]
-  let mut groups := #[]
-  for cert in plan.certificatesFor q.high q.low do
-    unless cert.basis.tracks q.high && cert.basis.tracks q.low do continue
-    let graph := cert.basis.project p
-    let mut incoming := Array.replicate graph.size []
-    for h : src in [:graph.size] do
-      for (dst,t) in graph[src] do incoming := incoming.modify dst ((src,t) :: ·)
-    let low := GapPlan.atNames (cert.basis.atPC q.pc) q.low
-    let high := GapPlan.atNames (cert.basis.atPC q.pc) q.high
-    let atUse := (cert.states.atPC q.pc).getD {}
-    let incomingBounds := incoming[q.pc]!.filterMap fun (src,t) => do
-      let before ← (cert.states.atPC src)
-      return Json.mkObj [("from",toJson src),("gap",toJson ((t.apply before).bound low high))]
-    groups := groups.push (Json.mkObj [("words",toJson cert.basis.words.size),
-      ("extents",toJson cert.basis.extents.size),("gap",toJson (atUse.bound low high)),
-      ("incoming",toJson incomingBounds)])
-    let intermediate := atUse.gaps.filter fun e => e.high == high
-    let supporting := intermediate ++ atUse.gaps.filter fun e =>
-      e.low == low && intermediate.any (fun next => next.low == e.high)
-    for goal in (⟨low,high,q.width⟩ :: supporting).eraseDups do
-      let fit := fun (g : Gap) (f : Facts) => (f.bound g.low g.high).any (g.width ≤ ·)
-      let mut pending := [(q.pc,goal.low,goal.high)]
-      let mut visited : Std.HashSet (Nat × Value × Value) := {}
-      while !pending.isEmpty do
-        let item@(pc,lo,hi) :: rest := pending | break
-        pending := rest
-        if visited.contains item then continue
-        visited := visited.insert item
-        let current := {goal with low := lo, high := hi}
-        let joined := (cert.states.atPC pc)
-        for (src,t) in incoming[pc]! do
-          let some before := (cert.states.atPC src) | continue
-          let after := t.apply before
-          let previous := {goal with low := t.source lo, high := t.source hi}
-          let change := if fit previous before != fit current after then
-              some (if fit current after then "established" else "invalidated")
-            else if fit current after && !(joined.any (fit current)) then some "weakened at join"
-            else none
-          if let some kind := change then
-            result := result.push (transition p src pc kind (relation p current))
-          else pending := (src,previous.low,previous.high) :: pending
-  return (result.toList.eraseDups,groups.toList)
+  let incomingBounds := incoming[q.pc]!.filterMap fun (src,t) => do
+    let before ← (cert.states.atPC src)
+    return IncomingBound.mk src ((t.apply before).bound low high)
+  let group := CertifiedGroup.mk cert.basis.words.size cert.basis.extents.size
+    (atUse.bound low high) incomingBounds
+  for goal in (⟨low,high,q.width⟩ :: claims).eraseDups do
+    let fit := fun (g : Gap) (f : Facts) => (f.bound g.low g.high).any (g.width ≤ ·)
+    let mut pending := [(q.pc,goal.low,goal.high)]
+    let mut visited : Std.HashSet (Nat × Value × Value) := {}
+    while !pending.isEmpty do
+      let item@(pc,lo,hi) :: rest := pending | break
+      pending := rest
+      if visited.contains item then continue
+      visited := visited.insert item
+      let current := {goal with low := lo, high := hi}
+      let joined := (cert.states.atPC pc)
+      for (src,t) in incoming[pc]! do
+        let some before := (cert.states.atPC src) | continue
+        let after := t.apply before
+        let previous := {goal with low := t.source lo, high := t.source hi}
+        let fits := fit current after
+        let change := if fit previous before != fits then
+            some (if fits then "established" else "invalidated")
+          else if fits && !(joined.any (fit current)) then some "weakened at join"
+          else none
+        if let some kind := change then
+          result := result.push (transition p src pc kind (relation slot current))
+        else pending := (src,previous.low,previous.high) :: pending
+  return ⟨facts,result.toList ++ report.history,group :: report.groups⟩
+
+/-- Walk each certificate once for all selected instructions. Prepending
+    replayed groups preserves the same order as a single-site report. -/
+def gapDetails (p : CheckedProc) (slot : Nat → String) (plan : GapPlan.Plan p)
+    (uses : Array GapPlan.Demand) (history : Nat → Bool) : Std.HashMap Nat GapDetails :=
+  let add := fun (rows : Std.HashMap Nat GapDetails) (selected : Array GapPlan.Demand) (cert : GapPlan.Certificate p) =>
+    let wants := fun (q : GapPlan.Demand) => history q.pc && cert.basis.tracks q.high && cert.basis.tracks q.low
+    let edges := if selected.any wants then predecessors p cert else #[]
+    selected.foldl (fun rows q => rows.alter q.pc fun previous =>
+      some (explain p slot cert edges q (wants q) (previous.getD {}))) rows
+  let replayed := plan.additional.elim {} (fun r => r.fold uses {} add)
+  plan.certificates.foldr (fun c rows => add rows uses c) replayed
 
 /-- Inspection only. Walk backwards while the selected bound already held;
     report the incoming operations that first established it on each path. -/

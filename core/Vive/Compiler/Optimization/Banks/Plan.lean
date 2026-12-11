@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Calls
+import Vive.Certification.Traversal
+import Vive.Core.Optimize.Calls.Facts
 import Vive.Core.Reference.BankLifetime.Direct
 import Vive.Compiler.Correspondence.Scheduling.Plan
 import Vive.Compiler.Correspondence.Homes
@@ -39,7 +40,10 @@ def Kept (facts : Frame.Homes.Facts) (k : Nat) (x : Arg) (next : Nat) (out : Ins
   | .step (.bank (.save bank y)) yes _ => bank = k ∧ Frame.Homes.sameWord facts x y = true ∧ yes = next
   | _ => False
 
-instance : Decidable (Kept facts k x n out) := by unfold Kept; split <;> infer_instance
+-- Expand both save tests at the call site. Equal operands need no alias table.
+@[macro_inline] instance : Decidable (Kept facts k x n out) := by
+  unfold Kept Frame.Homes.sameWord
+  split <;> infer_instance
 
 def chooseLiteral (facts : Frame.Homes.Facts) (f : Cmp) (x y : Arg) (ok no : Nat) :=
   match Frame.Homes.original facts x,Frame.Homes.original facts y with
@@ -52,13 +56,26 @@ def Pair (a : CheckedProc) (facts : Frame.Homes.Facts) (k : Nat) (x : Arg) (next
     dst < a.decl.slots.length ∧ bank = k ∧ dst' = dst ∧ Frame.Homes.sameWord facts x x' = true ∧ yes = to_
   | _,_ => False
 
-instance : Decidable (Pair a facts k x n out) := by unfold Pair; split <;> infer_instance
+@[macro_inline] instance : Decidable (Pair a facts k x n out) := by
+  unfold Pair Frame.Homes.sameWord
+  split <;> infer_instance
+
+def Allocation (facts : Frame.Homes.Facts) (d : Nat) (count : Arg) (y n : Nat) : Instr → Prop
+  | .step (.alloc k size) yes no => k = d ∧ yes = y ∧ no = n ∧ Frame.Homes.sameWord facts count size
+  | _ => False
+
+@[macro_inline] instance : Decidable (Allocation facts d count y n after) := by
+  unfold Allocation Frame.Homes.sameWord
+  split <;> infer_instance
 
 def Rule (env : Methods) (a b : CheckedProc) (pc : Nat) (full : Mask) (before after : Instr) : Prop :=
   match before with
-  | .ret _ | .jump _ | .step .choice .. | .step (.alloc ..) .. | .step (.fromWords ..) .. | .step (.move ..) .. => before = after
+  | .ret _ | .jump _ | .step .choice .. => before = after
+  | .step (.alloc d size) y n => Allocation (aliases b pc) d size y n after
+  | .step (.fromWords ..) .. | .step (.move ..) .. => before = after
   | .step (.reserve d _) .. => before = after ∧ (a.decl.slots[d]!.ty == Ty.owner) ∧ (b.decl.slots[d]!.ty == Ty.owner)
-  | .step (.bank .cleanup) .. => before = after ∧ Scheduling.bankLayout a.decl = Scheduling.bankLayout b.decl
+  | .step (.bank (.copy d _ src ..)) .. => before = after ∧ d < a.decl.slots.length ∧ src < a.decl.slots.length
+  | .step (.bank .cleanup) .. => before = after ∧ ValueInputs.bankLayout a.decl = ValueInputs.bankLayout b.decl
   | .step (.bank (.save k x)) y _ => k < a.decl.slots.length ∧ ((env.fixed = false ∧ Pair a (aliases b pc) k x y after) ∨ Kept (aliases b pc) k x y after)
   | .step (.bank (.restore d k)) _ n =>
     d < a.decl.slots.length ∧ k < a.decl.slots.length ∧ ((k ∉ full ∧ after = .jump n) ∨ before = after)
@@ -67,7 +84,12 @@ def Rule (env : Methods) (a b : CheckedProc) (pc : Nat) (full : Mask) (before af
   | .step op .. => scalar op = true ∧ (before = after ∨ revised (knowledge env b pc) before after)
   | _ => False
 
-instance : Decidable (Rule env a b pc full i j) := by unfold Rule; split <;> infer_instance
+private def checkRule (read : Frame.Homes.Reader b) : Decidable (Rule env a b pc full i j) := by
+  unfold Rule aliases
+  rw [←read.property]
+  split <;> infer_instance
+
+instance : Decidable (Rule env a b pc full i j) := checkRule (Frame.Homes.reader b)
 
 structure Scope where
   methods : Methods
@@ -135,14 +157,19 @@ instance : Decidable (Fork env a b pc full i j) := by
 abbrev Point (scope : Scope) (a b : CheckedProc) (pc : Nat) (full : Mask) (i j : Instr) :=
   (Rule scope.methods a b pc full i j ∨ Invocation scope a b pc full i j ∨ Fork scope.methods a b pc full i j) ∧ Post scope b full j
 
-def accepts (scope : Scope) (a b : CheckedProc) (pc : Nat) (full : Mask) :=
+private def acceptsWith (scope : Scope) (a b : CheckedProc) (read : Frame.Homes.Reader b) (pc : Nat) (full : Mask) :=
   match a.code[pc]?,b.code[pc]? with
-  | some i,some j => decide (Point scope a b pc full i j)
+  | some i,some j =>
+    letI : Decidable (Rule scope.methods a b pc full i j) := checkRule read
+    decide (Point scope a b pc full i j)
   | _,_ => false
+
+def accepts (scope : Scope) (a b : CheckedProc) :=
+  acceptsWith scope a b (Frame.Homes.reader b)
 
 theorem accepted (ok : accepts scope a b pc full) :
     ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Point scope a b pc full i j := by
-  unfold accepts at ok
+  unfold accepts acceptsWith at ok
   split at ok
   · rename_i i j x y
     exact ⟨i,j,x,y,of_decide_eq_true ok⟩
@@ -188,19 +215,19 @@ private theorem Point.narrow (ok : Point scope a b pc full i j) (h : Covers full
 
 private theorem narrower (ok : accepts scope a b pc full) (h : Covers full held) : accepts scope a b pc held := by
   obtain ⟨_,_,l,r,rule⟩ := accepted ok
-  simp only [accepts,l,r,decide_eq_true_eq]
+  simp only [accepts,acceptsWith,l,r,decide_eq_true_eq]
   exact rule.narrow h
 
 def checkBody (a b : CheckedProc) (scope : Scope) : Option (PLift (Body a b scope)) :=
   if layout : Link.SameFrame a.decl b.decl then
     match found : solve scope.methods b with
     | some table =>
-      if points : ∀ i : Fin table.size, table[i.val].all (accepts scope a b i.val) then
+      let read := Frame.Homes.reader b
+      if points : Certification.Every table (fun pc full => full.all (acceptsWith scope a b read pc)) then
         some ⟨layout,by
           intro pc held seen
           obtain ⟨full,hit,h⟩ := seen.facts found
-          obtain ⟨idx,val⟩ := Array.getElem?_eq_some_iff.mp (Option.join_eq_some.mp hit)
-          exact narrower (by simpa [val] using points ⟨pc,idx⟩) h⟩
+          exact narrower (points (Option.join_eq_some.mp hit)) h⟩
       else none
     | none => none
   else none
@@ -215,11 +242,11 @@ structure Callee (p q : Checked) (methods : Methods) (method : String × Nat) wh
   accepted : Body before after ⟨methods,true⟩
 
 private def checkCallee (p q : Checked) (methods : Methods) (method : String × Nat) :
-    Option (Callee p q methods method) :=
+    Option (PLift (Nonempty (Callee p q methods method))) :=
   match left : p.findProc? (methods.worker method.1).source, right : q.findProc? method.1 with
   | some a,some b =>
     if h : (a.decl.nativeLeaf = none ∧ b.decl.nativeLeaf = none) ∧ a.decl.args.length = method.2 then
-      (checkBody a b ⟨methods,true⟩).map fun body => ⟨a,b,left,right,h.1,h.2,body.down⟩
+      (checkBody a b ⟨methods,true⟩).map fun body => ⟨⟨a,b,left,right,h.1,h.2,body.down⟩⟩
     else none
   | _,_ => none
 
@@ -235,13 +262,33 @@ structure Certificate (p q : Checked) (name : String) where
   accepted : Body before after ⟨methods,false⟩
   linked : Linked p q methods
 
+/-- A linked worker's return obligation also suffices at the root.
+    A worker specialized from another procedure cannot supply that proof. -/
+private theorem Linked.entry (linked : Linked p q methods) (left : p.findProc? name = some a) (right : q.findProc? name = some b)
+    (listed : ∃ m ∈ methods.signatures, m.1 = name) (same : (methods.worker name).source = name) :
+    Body a b ⟨methods,false⟩ := by
+  obtain ⟨m,mem,key⟩ := listed
+  obtain ⟨w⟩ := linked m mem
+  have x := w.source
+  have y := w.target
+  rw [key,same,left] at x
+  rw [key,right] at y
+  have h := w.accepted
+  rw [←Option.some.inj x,←Option.some.inj y] at h
+  refine ⟨h.layout,fun pc full seen => ?_⟩
+  obtain ⟨i,j,l,r,step,_⟩ := accepted (h.all pc full seen)
+  simp only [accepts,acceptsWith,l,r,decide_eq_true_eq]
+  exact ⟨step,by simp [Post]⟩
+
 private def checkGraph (p q : Checked) (name : String) (methods : Methods) : Option (Certificate p q name) :=
   match left : p.findProc? name, right : q.findProc? name with
   | some a,some b => do
-    let body ← checkBody a b ⟨methods,false⟩
     if empty : (methods.worker b.decl.name).seed = [] then
-      if h : ∀ m ∈ methods.signatures, (checkCallee p q methods m).isSome then
-        return ⟨a,b,left,right,methods,empty,body.down,fun m hm => ⟨(checkCallee p q methods m).get (h m hm)⟩⟩
+      let linked : PLift (Linked p q methods) ← Certification.all (checkCallee p q methods) methods.signatures
+      let body ← if root : (∃ m ∈ methods.signatures, m.1 = name) ∧ (methods.worker name).source = name then
+          some ⟨linked.down.entry left right root.1 root.2⟩
+        else checkBody a b ⟨methods,false⟩
+      return ⟨a,b,left,right,methods,empty,body.down,linked.down⟩
     none
   | _,_ => none
 
@@ -250,13 +297,10 @@ private def signatures (q : Checked) := q.procs.map fun f => (f.decl.name,f.decl
 /-- Read the native optimizer's bank-alias closure. The checker
 re-establishes the proposed marks at entry, transfer and return. -/
 def proposed (q : Checked) (root : String) : Methods :=
-  let indices := Std.HashMap.ofList (q.procs.zipIdx.map fun (proc,i) => (proc.decl.name,i))
-  let plan := Optimizer.savedSlots q indices root true
-  let masks := Std.HashMap.ofList (q.procs.zipIdx.map fun (proc,i) =>
-    (proc.decl.name,(List.range proc.decl.slots.length).filter (plan.mayHold i)))
-  let hints := Optimizer.silentReturns q
-  { signatures := signatures q, mark := fun name => masks.getD name [], fixed := q.procs.any Parallel.hasGate,
-    mayReturn := fun n => Optimization.allowed hints q n [] }
+  let facts := Optimizer.Calls.analyze q root true
+  let masks := facts.masks q
+  { signatures := signatures q, mark := fun name => masks.getD name [], fixed := facts.joined,
+    mayReturn := fun n => Optimization.allowed facts.silent q n [] }
 
 def inspect (p q : Checked) (name : String) (choices : List Worker := []) : Option (Certificate p q name) :=
   checkGraph p q name {} <|> checkGraph p q name {signatures := signatures q} <|>

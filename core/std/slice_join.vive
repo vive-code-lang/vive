@@ -2,15 +2,13 @@ import slice.vive
 
 # Both states keep the source slice live until the destination is returned.
 # A pending slot accepts exactly one caller-provided clone of the borrowed item.
-private record SliceConcat<T> anchored slice<Vector<T>> dest:Vector<T> row:word index:word remaining:word
-private record SliceConcatSlot<T> anchored slice<Vector<T>> dest:Vector<T> row:word index:word remaining:word
+private record SliceConcat<T> anchored slice<Vector<T>> dest:Vector<T> row index remaining:word
+private record SliceConcatSlot<T> anchored slice<Vector<T>> dest:Vector<T> row index remaining:word
 
 places: word
 
-places scan:SliceConcat<T>@rows
-places slot:SliceConcatSlot<T>@rows
-places sep:slice<T>
-places rows:slice<Vector<T>>
+places scan:SliceConcat<T>@rows slot:SliceConcatSlot<T>@rows
+places sep:slice<T> rows:slice<Vector<T>>
 
 private fn joined_length<T> edit rows, gap -> size
   let vec:ref<Vector<T>>
@@ -131,12 +129,12 @@ fn join_words(edit rows:slice<Vector<word>>, edit sep:slice<word>) -> dest:Vecto
 
 # The paired state keeps both original descriptors live, including an empty
 # separator. A borrowed item can come from either root.
-private record JoinRows<T> anchored slice<Vector<T>> row:word index:word
+private record JoinRows<T> anchored slice<Vector<T>> row index:word
 private record JoinSeparator<T> anchored slice<T> index:word
-private record SliceJoin<T> paired rows gap rows:JoinRows<T> gap:JoinSeparator<T> dest:Vector<T> remaining:word in_gap:word
-private record SliceJoinSlot<T> paired rows gap rows:JoinRows<T> gap:JoinSeparator<T> dest:Vector<T> remaining:word in_gap:word
+private record SliceJoin<T> paired rows gap rows:JoinRows<T> gap:JoinSeparator<T> dest:Vector<T> remaining in_gap:word
+private record SliceJoinSlot<T> paired rows gap rows:JoinRows<T> gap:JoinSeparator<T> dest:Vector<T> remaining in_gap:word
 
-fn join<T> edit rows edit sep -> scan:SliceJoin<T>@rows&sep
+fn join<T> edit rows sep -> scan:SliceJoin<T>@rows&sep
   let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, dest:Vector<T>
   gap = sep.len
   joined_length .. remaining ?
@@ -148,7 +146,7 @@ fn join<T> edit rows edit sep -> scan:SliceJoin<T>@rows&sep
 
 namespace slice_join
 
-fn next<T> edit rows edit sep take scan:SliceJoin<T>@rows&sep -> slot:SliceJoinSlot<T>@rows&sep, item:ref<T>@rows|sep ! scan
+fn next<T> edit rows sep take scan:SliceJoin<T>@rows&sep -> slot:SliceJoinSlot<T>@rows&sep, item:ref<T>@rows|sep ! scan
   let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, row, inner:ref<Vector<T>>
   with move scan as left right ..
     unpack left ..

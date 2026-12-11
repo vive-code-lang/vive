@@ -1,44 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.BankLifetime.Reader
 import Vive.Core.Reference.BankLifetime.Tree
 import Vive.Core.Reference.Interleaving.History
 import Vive.Core.Reference.Interleaving.HostControl
 
 namespace Vive.Core.Reference.BankLifetime
+
+theorem Fits.arity {p : Checked} {q : CheckedProc} (h : Fits p q name ids) (selected : Machine.findProc p name = .ok callee) :
+    ids.length = callee.decl.args.length := by
+  have width := h.2
+  rw [Interleaving.Hosted.found selected] at width
+  exact Option.some.inj width.symm
+
 namespace Linked
 
 open Scheduler (Task Activation Saved World)
 open Machine (Continuation)
 open Interleaving.Schedule (bounds)
-
-def Invocation (p : Checked) (caller : CheckedProc) (name : String) (ids : List Nat) :=
-  Passable caller.decl.slots.length ids ∧
-    (p.findProc? name).map (fun q => q.decl.args.length) = some ids.length
-
-instance (p caller name ids) : Decidable (Invocation p caller name ids) := by unfold Invocation; infer_instance
-
-abbrev Classifier := CheckedProc → Op → Bool
-def defaultRule : Classifier := fun q => direct q.decl q.decl.slots.length
-
-def accepts (p : Checked) (q : CheckedProc) (op : Op) (rule : Classifier := defaultRule) : Bool :=
-  match op with
-  | .joinStart => true
-  | .call name _ ids _ => decide (Invocation p q name ids)
-  | op => rule q op
-
-def allows (p : Checked) (q : CheckedProc) (ins : Instr) (rule : Classifier := defaultRule) :=
-  bounds q.code.size ins && match ins with
-    | .step op .. => accepts p q op rule
-    | _ => true
-
-def Body (p : Checked) (q : CheckedProc) (rule : Classifier := defaultRule) : Prop :=
-  (q.code.size > 0 ∨ q.decl.nativeLeaf.isSome) ∧ ∀ pc : Fin q.code.size, allows p q q.code[pc.val] rule = true
-
-instance (p q rule) : Decidable (Body p q rule) := by unfold Body; infer_instance
-
-/-- The finite program only transfers direct word-array owners through
-    calls, joins, moves and the accepted bank operations. -/
-def Covered (p : Checked) (rule : Classifier := defaultRule) := ∀ q ∈ p.procs, Body p q rule
-instance (p rule) : Decidable (Covered p rule) := by unfold Covered; infer_instance
 
 variable {rule : Classifier} {i : Nat} {args : Slots} {p : Checked} {q : CheckedProc} {a b : Activation}
 
@@ -49,11 +27,8 @@ theorem Body.at (h : Body p q rule) (site : q.code[i]? = some ins) : allows p q 
   obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp site
   exact h.2 ⟨i,inside⟩
 
-theorem Invocation.arity (h : Invocation p q name ids) (selected : Machine.findProc p name = .ok callee) :
-    ids.length = callee.decl.args.length := by
-  have width := h.2
-  rw [Interleaving.Hosted.found selected] at width
-  exact Option.some.inj width.symm
+theorem Invocation.passable (h : Invocation p q name ids) : Passable q.decl.slots.length ids :=
+  ⟨h.1, h.2.1⟩
 
 def Edges (q : CheckedProc) (y n : Nat) := y < q.code.size ∧ n < q.code.size
 
@@ -121,8 +96,8 @@ theorem Covered.start (h : Covered p rule) (selected : p.findProc? name = some q
     Admitted p args.size (.active (BankLifetime.start base q args grants)) rule := by
   have proc := h.found selected
   refine .live ⟨proc,?_,fun h => h,.root ?_⟩
-  · simp [width,arity,Proc.slots,start,Machine.frame,Scheduler.privateBanks,System.initial]
-  · simp [Scheduler.privateBanks,System.initial]
+  · simp [width,arity,Proc.slots,start,Machine.frame]
+  · simp
 
 end Linked
 

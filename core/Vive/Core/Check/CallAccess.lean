@@ -1,4 +1,5 @@
-import Vive.Core.ScopedRecords
+import Vive.Core.IR.Declarations
+import Vive.Core.IR.Operation
 
 /-! Call permissions for whole slots and projected byte windows. -/
 namespace Vive.Core
@@ -19,16 +20,6 @@ def Ty.sharedView? : Ty → Option Ty
 
 def Ty.reborrowsAs (actual formal : Ty) : Bool :=
   actual.sharedView?.any (· == formal)
-
-theorem Ty.sharedView_cases (h : Ty.sharedView? actual = some formal) :
-    (∃ fmt, actual = Ty.bytesOf true fmt ∧ formal = Ty.bytesOf false fmt) ∨
-    ∃ t, actual = .view true t ∧ formal = .view false t := by
-  unfold Ty.sharedView? at h
-  split at h
-  · exact .inl ⟨none, rfl, (Option.some.inj h).symm⟩
-  · exact .inl ⟨some _, rfl, (Option.some.inj h).symm⟩
-  · exact .inr ⟨_, rfl, (Option.some.inj h).symm⟩
-  · cases h
 
 /-- A shared formal may borrow a matching exclusive view. -/
 def Ty.acceptsCallArg (formal actual : Ty) : Bool :=
@@ -80,38 +71,20 @@ abbrev Slot.sharedWindow (s : Slot) (args : List Slot) (localRef : String → Bo
 def Slot.localWindow (s : Slot) (args locals : List Slot) : Bool :=
   s.sharedWindow args fun n => locals.any fun a => a.name == n && (a.ty matches .ref _)
 
-theorem Ty.acceptsCallArg_iff (formal actual : Ty) :
-    formal.acceptsCallArg actual = true ↔ actual = formal ∨ actual.sharedView? = some formal := by
-  unfold Ty.acceptsCallArg Ty.reborrowsAs
-  cases actual.sharedView? <;> simp
-
-theorem Ty.byteView_actual (parent : Ty.isByteView dst) (ok : Ty.acceptsCallArg dst t) : t.isByteView := by
-  rcases (Ty.acceptsCallArg_iff _ _).mp ok with rfl | shared
-  · exact parent
-  rcases Ty.sharedView_cases shared with ⟨fmt,rfl,_⟩ | ⟨_,_,rfl⟩
-  · cases fmt <;> rfl
-  · contradiction
-
-theorem Ty.byteWindow_parent (ok : Ty.acceptsByteWindow dst t) : t.isByteView :=
-  (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ok).1).1
-
 /-- A product can retain an allocation through its fields. Inline C objects
     and scoped positions can lend temporary storage that ends with the frame. -/
-def Ty.isWindowOwner (ty : Ty) (records : List Record) : Bool :=
+@[specialize] def Ty.isWindowOwner (ty : Ty) (find : String → Option Record) : Bool :=
   match ty with
-  | .named name _ => (findDecl? records Record.name name).any fun r =>
+  | .named name _ => (find name).any fun r =>
       !r.reprC && !r.isScoped && !r.derives.contains .duplicate && r.cases.isEmpty && r.vtable.isEmpty
   | _ => false
 
 /-- Region providers create windows. Checked workers can return a window
     derived from the same retained edit, including through a product field. -/
-def Proc.regionLender (d : Proc) (records : List Record) (view owner : Slot) : Bool :=
+def Proc.regionLender (d : Proc) (find : String → Option Record) (view owner : Slot) : Bool :=
   view.ty.isWindow && view.exactRoot? == some owner.name && decide (owner.methodMode = .edit) &&
     (if d.isRegion then view.ty.isExclusiveView && (owner.ty matches .named ..)
-     else owner.ty.isWindowOwner records)
-
-theorem Proc.regionLender_window {d : Proc} (h : d.regionLender records view owner) : view.ty.isWindow :=
-  (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp h).1).1).1
+     else owner.ty.isWindowOwner find)
 
 /-- Repeated scalar positions also require a read-only body in ScalarInputs.checkCalls. -/
 def Ty.requiresUniqueActual : Ty → Bool

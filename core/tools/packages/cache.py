@@ -5,13 +5,11 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
-import sys
 import threading
 import time
 
-from manifest import encode
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from native_build_inputs import file_stamps, publish, stamp
+from ..native_build_inputs import file_stamps, files_current, publish, stamp
+from .manifest import encode
 
 
 class CacheRace(Exception):
@@ -25,10 +23,13 @@ def exclusive(path):
         yield
 
 
+def metadata_key(value):
+    return sha256(encode(value).encode()).hexdigest()
+
+
 def namespace(directory, manifest, compiler, name=None):
     # A (package identity, key) pair cannot collide with a manifest path.
-    identity = encode([name if name is not None else str(manifest), str(compiler)])
-    return directory / sha256(identity.encode()).hexdigest()
+    return directory / metadata_key([name if name is not None else str(manifest), str(compiler)])
 
 
 SCHEMA = ("CREATE TABLE IF NOT EXISTS artifacts "
@@ -98,9 +99,10 @@ class Store:
         self.producer = None
         self.waited = None
         self.db, self.seed_status = open_store(project, self.writer, source, trial)
-        self.pending = sqlite3.connect("", check_same_thread=False)
-        self.pending.execute("CREATE TABLE writes (kind TEXT,key TEXT,value BLOB,PRIMARY KEY(kind,key))")
+        self.snapshot_version = self.db.execute("PRAGMA data_version").fetchone()[0]
+        self.pending = None
         self.reads = {}
+        self.writes = set()
         self.lock = threading.Lock()
 
     def emitter(self, compiler):
@@ -123,12 +125,12 @@ class Store:
         return invoke
 
     def get(self, kind, key, default=None):
+        name = (kind, key)
         with self.lock:
-            pending = self.pending.execute("SELECT value FROM writes WHERE kind=? AND key=?", (kind,key)).fetchone()
-            if pending is not None:
-                return pending[0]
-            row = self.db.execute("SELECT generation,value FROM artifacts WHERE kind=? AND key=?", (kind,key)).fetchone()
-            self.reads[kind,key] = 0 if row is None else row[0]
+            if name in self.writes:
+                return self.pending.execute("SELECT value FROM writes WHERE kind=? AND key=?", name).fetchone()[0]
+            row = self.db.execute("SELECT generation,value FROM artifacts WHERE kind=? AND key=?", name).fetchone()
+            self.reads[name] = 0 if row is None else row[0]
             return default if row is None else row[1]
 
     def json(self, kind, key, default=None):
@@ -136,22 +138,57 @@ class Store:
         return default if raw is None else json.loads(raw)
 
     def save(self, kind, key, value):
+        name = (kind, key)
         with self.lock:
-            if (kind,key) not in self.reads:
-                self.reads[kind,key] = self.generation(kind,key)
-            self.pending.execute("INSERT OR REPLACE INTO writes VALUES (?,?,?)", (kind,key,value))
+            self._observe(name)
+            if self.pending is None:
+                db = sqlite3.connect("", check_same_thread=False)
+                db.execute("CREATE TABLE writes (kind TEXT,key TEXT,value BLOB,PRIMARY KEY(kind,key))")
+                self.pending = db
+            self.pending.execute("INSERT OR REPLACE INTO writes VALUES (?,?,?)", (kind, key, value))
+            self.writes.add(name)
+
+    def save_if_changed(self, kind, key, value):
+        if value == self.get(kind, key):
+            return False
+        self.save(kind, key, value)
+        return True
 
     def generation(self, kind, key):
         row = self.db.execute("SELECT generation FROM artifacts WHERE kind=? AND key=?", (kind,key)).fetchone()
         return 0 if row is None else row[0]
 
+    def _observe(self, name):
+        if name not in self.reads:
+            self.reads[name] = self.generation(*name)
+        return self.reads[name]
+
+    def expected(self, kind, key):
+        """A plan can depend on a generation without loading its payload."""
+        name = (kind, key)
+        with self.lock:
+            return self._observe(name) + (name in self.writes)
+
+    def derive(self, kind, key, source, compute):
+        """Memoize a projection of one artifact at its current generation."""
+        generation = self.expected(source, key)
+        saved = self.json(kind, key)
+        if saved and saved[0] == generation:
+            return saved[1]
+        value = compute()
+        self.save(kind, key, encode([generation, value]))
+        return value
+
     def commit(self):
         self.db.commit()
-        if not self.pending.total_changes:
+        if self.pending is None:
             return
         with exclusive(self.writer):
             self.db.execute("BEGIN IMMEDIATE")
-            if any(self.generation(*key) != gen for key, gen in self.reads.items()):
+            # Compare on the same connection after acquiring the SQLite writer.
+            # Only a competing commit can have changed a generation we read.
+            version = self.db.execute("PRAGMA data_version").fetchone()[0]
+            if version != self.snapshot_version and any(self.generation(*key) != gen for key, gen in self.reads.items()):
                 self.db.rollback()
                 raise CacheRace()
             for kind,key,value in self.pending.execute("SELECT kind,key,value FROM writes"):
@@ -159,22 +196,20 @@ class Store:
                                 (kind,key,self.reads[kind,key]+1,value))
             self.db.commit()
 
-    def expected(self, kind, key):
-        written = self.pending.execute("SELECT 1 FROM writes WHERE kind=? AND key=?", (kind,key)).fetchone()
-        return self.generation(kind,key) + int(written is not None)
-
     def _publish_product(self, kind, key, generation, path):
         # An unchanged artifact costs one stat. Restore a deleted or replaced
         # output from the same committed generation as its companion.
         marker = str(path.absolute())
         row = self.db.execute("SELECT value FROM artifacts WHERE kind='output' AND key=?", (marker,)).fetchone()
-        saved = json.loads(row[0]) if row else None
-        if saved and path.is_file() and saved == [kind, key, generation, stamp(path)]:
-            return path.stat().st_size
+        identity = [kind, key, generation]
+        if row:
+            *saved, product_stamp = json.loads(row[0])
+            if saved == identity and files_current({marker: product_stamp}):
+                return product_stamp[2]
         payload, = self.db.execute("SELECT value FROM artifacts WHERE kind=? AND key=?", (kind, key)).fetchone()
         publish(path, payload, executable=kind == "executable")
         self.db.execute("INSERT OR REPLACE INTO artifacts VALUES ('output',?,?,?)",
-                        (marker, self.generation("output", marker) + 1, encode([kind, key, generation, stamp(path)])))
+                        (marker, self.generation("output", marker) + 1, encode([*identity, stamp(path)])))
         return len(payload)
 
     def publish_trial(self, key, outputs):
@@ -201,7 +236,8 @@ class Store:
 
     def close(self):
         self.db.close()
-        self.pending.close()
+        if self.pending is not None:
+            self.pending.close()
         if self.producer is not None:
             self.producer.close()
 

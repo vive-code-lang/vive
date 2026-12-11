@@ -1,9 +1,8 @@
 # Each call receives the resident that already occupies the selected slot.
 # It returns that slot's value and the visitor state on either ordinary exit.
-method edit_mut_item<P,T> in state:P item:T ok = err =
+method edit_mut_item<P,T>(state:P item:T) ok = err =
 
-places state:P
-places child:mutslice<T>
+places state:P child:mutslice<T>
 
 private fn edit_resident<P,T> edit item:T edit state
   edit_mut_item(..)?
@@ -13,23 +12,23 @@ namespace slice
 fn get_mut<P,T> edit child val index:word edit state
   edit.call edit_resident child index state ?
 
-fn first_mut<P,T> edit child edit state
+fn first_mut<P,T> edit child state
   get_mut(.., index: 0)?
 
-fn last_mut<P,T> edit child edit state
+fn last_mut<P,T> edit child state
   n = child.len
   guard n
   get_mut(.., index: n -% 1)?
 
 # Stop at the first refusal. The failing resident has already been restored.
-fn iter_mut<P,T> edit child edit state
+fn iter_mut<P,T> edit child state
   n = child.len
   index = 0
   while index < n
     edit.call edit_resident child index state ?
     index +%= 1
 
-fn iter_mut_rev<P,T> edit child edit state
+fn iter_mut_rev<P,T> edit child state
   index = child.len
   while index
     index -%= 1

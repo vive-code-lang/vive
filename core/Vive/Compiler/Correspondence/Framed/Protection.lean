@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Framed.Grants.Check
 import Vive.Compiler.Correspondence.Framed.Reassembly
 
@@ -20,7 +21,7 @@ private def protect (s : PlaceScope) (p : Frame.Order.Program) (q : CheckedProc)
   | none => return ⟨by simp [Protected,path_]⟩
   | some (_,[]) => return ⟨by simp [Protected,path_]⟩
   | some (place,k::ks) =>
-    match pos : Capture.operand p.script place with
+    match pos : ownerSlot p.script place with
     | .ok (.reg index) =>
       let parts := FieldLoan.trail p index (k::ks)
       let sub := Residence.Place.storage index parts parts.length
@@ -34,23 +35,15 @@ private def protect (s : PlaceScope) (p : Frame.Order.Program) (q : CheckedProc)
         exact ok.down⟩
     | _ => throw s!"unresolved edited field in '{place}'"
 
-private def every (s : PlaceScope) (p : Frame.Order.Program) (q : CheckedProc) :
-    (xs : List Surface.Expr) → Result (PLift (∀ x ∈ xs, Protected s p q x))
-  | [] => .ok ⟨by simp⟩
-  | x::xs => do
-    let head ← protect s p q x
-    let tail_ ← every s p q xs
-    return ⟨List.forall_mem_cons.mpr ⟨head.down,tail_.down⟩⟩
-
 def Complete (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :=
   Valid plan inv p q ∧ (∀ e ∈ plan.arguments.expanded, Protected plan.arguments.scope p q e) ∧
   Grants.All plan inv p q
 
-def check (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (q : CheckedProc) :
+def check (plan : InvocationPlan) (inv : Invocation) (sites : Indexed.Sites p q) :
     Result (PLift (Complete plan inv p q)) :=
   if valid : Valid plan inv p q then do
-    let ready ← every plan.arguments.scope p q plan.arguments.expanded
-    let grants ← Grants.check plan inv p q
+    let ready ← Certification.all (protect plan.arguments.scope p q) plan.arguments.expanded
+    let grants ← Grants.check plan inv sites
     return ⟨valid,ready.down,grants.down⟩
   else .error "changed an edited or moved place in the invocation"
 

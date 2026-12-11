@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallEffects.Permissions
 import Vive.Core.Requirements.Graph
 import Vive.Core.Requirements.Sites
 import Vive.Core.Parallel
@@ -24,13 +25,9 @@ def checkInstances (p : Checked) (instances : List ProcInstance) : Result Unit :
 def initialUses (ctx : Context) (q : CheckedProc) : List Use :=
   let forgets := q.implicitForgets.map fun (pc,ty) =>
     ⟨.property .forget ty, q.decl.body[pc]!.location, .direct "discarded value", none⟩
-  let uses := declared q.decl ++ forgets
-  match q.decl.callback with
-  | some (name,types) =>
-    if (ctx.program.methods.lookup name).any (!·.hasDefault) then
-      ⟨.binding name types,q.decl.location,.call name,none⟩ :: uses
-    else uses
-  | none => uses
+  let callback := q.decl.callback.bind fun (name,types) =>
+    bindingUse? ctx.method? q.decl.location name types
+  callback.toList ++ (declared q.decl ++ forgets)
 
 private def residentUses (d : Proc) (ty : Ty) : List Use :=
   [.mobile,.dispose].map fun k => ⟨.property k ty, d.location, .direct "initialize", none⟩
@@ -41,7 +38,7 @@ private def callbackUses (ctx : Context) (d : Proc) : Result (List Use) := do
   let some (name,types) := d.callback | return []
   let target := ctx.procs[name]!.decl
   let subst := target.params.zip types
-  if let some (.region "construct" "-") := d.nativeLeaf then
+  if let some (.region .construct) := d.nativeLeaf then
     return residentUses d (target.args[1]!.ty.subst subst)
   if d.isRegion then
     let unwind := ctx.isConcrete d.name && ctx.faults.callEffect name types != .safe
@@ -62,7 +59,7 @@ private def callbackUses (ctx : Context) (d : Proc) : Result (List Use) := do
 /-- A generic layout constant has already become a word in the graph.
     Its lexical type still determines which parameters must admit C objects. -/
 private def objectQueries (d : Proc) : List Use :=
-  if let some (.region "initialize" "-") := d.nativeLeaf then
+  if let some (.region .initialize) := d.nativeLeaf then
     residentUses d d.args[1]!.ty
   else if d.params.isEmpty then [] else Array.toList <| d.body.filterMap fun row => do
     let some [t] := row.resolvedCall | none
@@ -97,15 +94,24 @@ def prepare (ctx : Context) (choose : Instr → Nat → Option Site)
   let sites ← q.filterMapReachable choose
   let parallel ← ctx.workers.elim (pure []) fun _ => Parallel.requirements ctx.program q
   let objects ← objectUses ctx q sites
-  let uses := initialUses ctx q ++ parallel ++ sites.flatMap (Site.uses q ctx.program) ++ objects
+  let direct := sites.flatMap fun site => site.uses q ctx.program ctx.method?
+  let uses := initialUses ctx q ++ parallel ++ direct ++ objects
   let facts ← uses.mapM (reduce ctx q.decl.name)
   return ⟨facts.flatten,callbackCalls ctx q ++ sites.filterMap (Site.call q)⟩
 
 def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q || q.decl.foreignMode == .transport || q.decl.deadlockFree ||
   q.decl.body.any (fun line => line.isolatedCall || line.effectLimit.isSome)
 
-def workerRestrictions (p : Checked) (instances : List ProcInstance) (seeds : List Fact) : Result (Option CallRestrictions) :=
-  if hasWorkers p || seeds.any (fun f => f.use.goal matches .workerSafe _ | .isolated _ | .restricted ..) then some <$> p.callRestrictions instances .concurrent else pure none
+def needsWorkers (p : Checked) (seeds : List Fact) : Bool :=
+  hasWorkers p || seeds.any (fun f => f.use.goal matches .workerSafe _ | .isolated _ | .restricted ..)
+
+def Context.forInference (p : Checked) (instances : List ProcInstance) (seeds : List Fact) : Result Context :=
+  if needsWorkers p seeds then
+    p.withCallPolicies instances fun faults workers isolation =>
+      .ok { Context.ofProgram p faults (some workers) with isolation }
+  else do
+    let faults ← p.callRestrictions instances .noFault
+    return Context.ofProgram p faults none
 
 -- Intrinsic destinations require settlement even in a monomorphic program
 -- with no declared resources. Generic nominal arguments can own them too.
@@ -138,10 +144,8 @@ def hasDestinations (p : Checked) :=
 
 def infer (p : Checked) (instances : List ProcInstance) (seeds : List Fact := []) : Result Table :=
   if needsInference p then do
-    let faults ← p.callRestrictions instances .noFault
-    let workers ← workerRestrictions p instances seeds
-    let ctx := Context.ofProgram p faults workers
-    let nodes ← p.procs.mapM (prepare ctx (select ctx.procs faults))
+    let ctx ← Context.forInference p instances seeds
+    let nodes ← p.procs.mapM (prepare ctx (select ctx.procs ctx.faults))
     (Graph.seeded nodes seeds).solve ctx
   else pure {}
 

@@ -5,7 +5,6 @@ import Vive.Core.SourceScope.Visibility
 import Vive.Core.Check.Visibility
 import Vive.Core.Check.Names
 import Vive.Core.Check.ProcedureNames
-import Vive.Core.Disposal.Specialization
 import Vive.Core.KeyLower.Reuse
 import Vive.Analysis.Reachable
 import Vive.Core.Check.ChildParameters
@@ -43,7 +42,7 @@ private structure CloneShape (name : String) (source d : Proc) : Prop where
   types : argumentTypes d = argumentTypes source
   layout : declaredPorts d = declaredPorts source
 
-private theorem clone_shape (run : clone p names fallback ⟨root,[]⟩ root key = .ok d)
+private theorem clone_shape (run : clone (.build p names key) fallback ⟨root,[]⟩ root = .ok d)
     (found : p.procedure root = .ok q) (leaf : q.decl.nativeLeaf = none) (empty : q.decl.params = []) :
     CloneShape root q.decl d := by
   unfold clone at run
@@ -61,8 +60,8 @@ private theorem clone_shape (run : clone p names fallback ⟨root,[]⟩ root key
   obtain ⟨_,_,run⟩ := bind_ok run
   cases run
   refine ⟨rfl,rfl,rfl,?_,?_⟩
-  · simp [argumentTypes,empty,List.map_map,Function.comp_def,Disposal.subst_empty]
-  simp [declaredPorts,ports,port,empty,List.map_map,Function.comp_def,Disposal.subst_empty]
+  · simp [argumentTypes,empty,List.map_map,Function.comp_def,Ty.subst_empty]
+  simp [declaredPorts,ports,port,empty,List.map_map,Function.comp_def,Ty.subst_empty]
 
 private theorem expand_after (shape : CloneShape root source d) (plain : (ExclusiveSlices.children source).isEmpty) :
     WillPublish root (declaredPorts source) true { d with isPrivate := false } := by
@@ -99,20 +98,12 @@ private theorem published (ds : List Proc) (d : Proc) (mem : d ∈ ds) (leaf : d
     · rw [← h]
   · simp [marked ds {} d h leaf (.inr mem)]
 
-private theorem assigned_root (all : List ProcInstance) (name : Nat → String) (root : String)
-    (member : (⟨root,[]⟩ : ProcInstance) ∈ all) :
-    ((⟨root,[]⟩ : ProcInstance),root) ∈ all.mapIdx fun k i => (i,if i == ⟨root,[]⟩ then root else name k) := by
-  obtain ⟨n,h,eq⟩ := List.mem_iff_getElem.mp member
-  apply List.mem_iff_getElem.mpr
-  refine ⟨n,by simpa,?_⟩
-  simp [eq]
-
 private theorem build_target (built : ConcreteImage.build p root all wanted = .ok image)
     (exists_ : (⟨root,[]⟩ : ProcInstance) ∈ all) (found : p.procedure root = .ok q)
     (local_ : q.decl.nativeLeaf = none) (mono : q.decl.params = []) (plain : (ExclusiveSlices.children q.decl).isEmpty) :
     ∃ d ∈ image.program.procs, WillPublish root (declaredPorts q.decl) true d := by
   obtain ⟨workers,each,rest⟩ := bind_ok built
-  obtain ⟨d,mem,made⟩ := mapM_keeps each (assigned_root all _ _ exists_)
+  obtain ⟨d,mem,made⟩ := mapM_keeps each (workerNames_root exists_)
   have shape := clone_shape made found local_ mono
   obtain ⟨helpers,_,done⟩ := bind_ok rest
   cases done
@@ -121,7 +112,7 @@ private theorem build_target (built : ConcreteImage.build p root all wanted = .o
 
 private theorem concrete_root (ok : concreteInstances p root = .ok all) (found : p.procedure root = .ok q) :
     q.decl.params = [] ∧ (⟨root,[]⟩ : ProcInstance) ∈ all := by
-  simp only [concreteInstances,found] at ok
+  simp only [concreteInstances,discover,Checked.instanceReader,found] at ok
   obtain ⟨_,first,ok⟩ := bind_ok ok
   cases Except.ok.inj first
   split at ok

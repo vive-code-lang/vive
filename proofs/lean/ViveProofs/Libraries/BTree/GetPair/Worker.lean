@@ -18,12 +18,12 @@ private theorem header (down : Descend p pol q m x t) : Route p pol q m x a l h 
   intro part s
   have width : t.count < UInt64.size := Nat.lt_of_le_of_lt t.width (by decide)
   refine v.load (g.body.site 6) t.base t.header rfl rfl ?_
-  refine At.write (g.body.site 7) 9 0 rfl ?_
+  refine At.set (g.body.site 7) 0 rfl ?_
   refine testZero (g.body.site 8) width rfl ?_ ?_
   · intro zero
-    exact At.rebase (down _ (Nat.zero_le _) (x.emptyNode part zero)) rfl
+    exact down _ (Nat.zero_le _) (x.emptyNode part zero) s
   · intro nz
-    exact At.rebase (last g down nz part) rfl
+    exact last g down nz part s
 
 private theorem route {depth : Nat} (tree : Tree v a l h depth) : Route p pol q m x a l h := by
   induction tree with
@@ -38,14 +38,14 @@ private theorem entry (valid : Valid v) (s : Bank) : PC p pol q m x 6 (start x v
 
 theorem worker (x : Lookup v) (valid : Valid v) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (args v x.needle none)) m x.rank.isSome (args v x.needle (binding v.toStore x.rank)) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=13) (s:=slots x none Bank.empty) ?_ rfl
   refine At.borrow (g.body.site 0) v.table rfl ?_
   refine At.borrow (g.body.site 1) v.entries rfl ?_
   refine At.borrow (g.body.site 2) (.word v.root.toUInt64) rfl ?_
   refine At.write (g.body.site 3) 6 v.root.toUInt64 rfl ?_
   refine dropRef (g.body.site 4) (.word v.root.toUInt64) rfl ?_
-  refine At.write (g.body.site 5) 8 0 rfl ?_
+  refine At.set (g.body.site 5) 0 rfl ?_
   exact At.rebase (entry g valid) rfl
 
 theorem correct (needle : Value) (ready : v.projection.Ready needle) (valid : Valid v) :

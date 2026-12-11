@@ -84,7 +84,7 @@ end Values
 
 def modes : List Mode := [word,result]
 def args (x : W) : Slots W V := [.word x,.vacant]
-def returned (x : W) (v : Option W) : Return W V := ⟨.ofBool v.isSome,[.word x,Workers.stage v]⟩
+def returned (x : W) (v : Option W) : Return W V := ⟨.ofBool v.isSome,[.word x,.stage v]⟩
 
 abbrev specification (c : Config) (ok : Bool) (k : PathKind) := (symbol c ok).events k
 abbrev expected (c : Config) (ok : Bool) (k : PathKind) : Return Term Nat := returned param ((symbol c ok).answer k)

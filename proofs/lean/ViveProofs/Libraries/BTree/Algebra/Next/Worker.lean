@@ -71,7 +71,7 @@ theorem done (t : Trees) (g : Layout p q pr) (a b : Arm) :
     ∃ cost, Returns p pol cost (Machine.frame q (args t c none)) m false (args t c none) m := by
   let d := State.mk .done a b
   let src := ((Bank.empty.set 0 (Shared.loan t.a)).set 1 (Shared.loan t.b)).set 2 (some (d.value t))
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=10) (s:=src) ?_ rfl
   refine Records.unpack (g.body.site 0) (fields t d) rfl ?_
   refine test (g.body.site 1) false rfl ?_
@@ -79,7 +79,7 @@ theorem done (t : Trees) (g : Layout p q pr) (a b : Arm) :
   refine test (g.body.site 6) false rfl ?_
   refine test (g.body.site 9) false rfl ?_
   refine test (g.body.site 12) true rfl ?_
-  refine At.write (g.body.site 27) 6 7 rfl ?_
+  refine At.set (g.body.site 27) 7 rfl ?_
   refine Records.pack (g.body.site 28) (fields t d) rfl ?_
   exact At.finish (g.body.site 29) (args t d none) rfl ⟨rfl,rfl,rfl⟩
 

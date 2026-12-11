@@ -57,6 +57,58 @@ proc owner_reads in data:owner index:word marker:word out?:word ok = out err =
   return ok
 end
 
+# Moving the other owner preserves the observed word. Swapping it into
+# data invalidates the observation and can make the last read refuse.
+proc move_reads in data:owner other:owner i:word first:word second:word swapped:word ok = err =
+  locals held:owner
+  load first data i ?
+  move other held
+  load second data i else restore
+  move data other
+  move held data
+  load swapped data i ?
+  return ok
+restore:
+  move held other
+  return err
+end
+
+proc reloaded_copy in data:owner out?:word ok = out err =
+  locals seen:word saved:word
+  load seen data 0 ?
+  set saved seen
+  store data 1 seen ?
+  load seen data 1 ?
+  add out saved seen
+  return ok
+end
+
+proc stored_zero in data:owner out?:word ok = out err =
+  locals word:word reloaded:word
+  load word data 0 ?
+  xor word word word
+  store data 1 word ?
+  set word 7
+  load reloaded data 1 ?
+  add out reloaded word
+  return ok
+end
+
+proc retained_refusal in data:owner out?:word ok = out err =
+  locals first:word copy:word
+  load first data 0 ?
+  store data 1 first ?
+  load copy data 1 ?
+  sub copy first copy
+  store data 1 copy ?
+  set copy 27
+  load out data 1 else missing
+  return ok
+missing:
+  set out copy
+  return ok
+end
+
 proc banked in input:word out?:word ok = out err =
   locals saved:word
   save saved input
@@ -620,5 +672,16 @@ proc supplied_choice in x:word y:word out?:word ok = out err =
 low: set out x
   return ok
 high: set out y
+  return ok
+end
+
+private proc paired_headers in a:bytes b:bytes index:word out?:word ok = out err =
+  locals size:word zero:word first:word second:word
+  bytes.len size a
+  le 8 size ?
+  set zero 0
+  call header_word a zero first ?
+  call header_word b index second ?
+  add out first second
   return ok
 end

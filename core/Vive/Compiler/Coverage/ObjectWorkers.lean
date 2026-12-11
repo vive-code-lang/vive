@@ -4,7 +4,7 @@ import Vive.Core.Native.ObjectC.Machine.Literals
 import Vive.Compiler.Rendered.BufferFactories
 import Vive.Compiler.Rendered.ObjectArguments
 import Vive.Compiler.Rendered.ObjectStorage.Indexed
-import Vive.Compiler.ProofReport
+import Vive.Compiler.ProofReport.Claims
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
@@ -13,6 +13,17 @@ open JsonOutput (Value encode)
 inductive ObjectProfile where
   | plain | motion | copy
   deriving BEq
+
+/-- Try both relations against the same parsed baseline. If neither
+    applies, report the first mismatch from the ordinary motion check. -/
+def ObjectProfile.compare (check : ∀ {rel}, Rendered.ObjectProfiles.Reader rel → ObjectProfile → Result Value) :
+    Result Value :=
+  match check Rendered.ObjectProfiles.readMotion .motion with
+  | .ok report => .ok report
+  | .error why =>
+    match check Rendered.ObjectCopies.read .copy with
+    | .ok report => .ok report
+    | .error _ => .error why
 
 def copyMethods (names : List String) :=
   (names ++ ["header","linked_gate","linked_prefix","linked_fill"]).map ("ViveProofs.Renderer.Objects.Bulk." ++ ·)
@@ -140,11 +151,12 @@ def indexReport (family : Rendered.ObjectStorage.Indexed.Family p root u sym) (p
 
 def hasSlice (s : Core.CheckedProc) := s.decl.args.any (fun a => a.ty matches .slice ..)
 
-def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String) : Option Value := do
+def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String)
+    (product : Thunk (Result (Rendered.Emitted l))) : Option Value := do
   let objects := Native.ObjectC.applicable g
   let initialized := (g.findProc? root).any (·.decl.locals.any (·.byteLiteral.isSome))
   guard (objects || initialized)
-  let emitted ← (Rendered.Emitted.read l).toOption
+  let emitted ← product.get.toOption
   if initialized && !C.Preprocessor.Projection.sensitive emitted.unit then
     if let some im := Native.ObjectC.Machine.Literals.inspect g root (l.toModule.symbol root) emitted.unit then
       return counted (proved ["ViveProofs.Renderer.Objects.Literals.worker", "ViveProofs.Renderer.Objects.Outcome.defined"]
@@ -161,10 +173,11 @@ def renderedObjectWorker? (g : Checked) (l : Native.Lowering) (root : String) : 
     if let .ok cert := Rendered.ObjectStorage.Indexed.inspect g root emitted.unit (l.toModule.symbol root) then
       return indexReport cert false
   if C.Preprocessor.Projection.sensitive emitted.unit then
-    if let .ok cert := Rendered.ObjectProfiles.inspect g l root emitted.unit then
-      return workerReport cert.baseline .motion
-    let cert ← (Rendered.ObjectCopies.inspect g l root emitted.unit).toOption
-    return workerReport cert.baseline .copy
+    let t ← (Rendered.ObjectProfiles.prepare g l root emitted.unit).toOption
+    let report ← (ObjectProfile.compare fun read mode => do
+      let cert ← t.inspect read
+      return workerReport cert.baseline mode).toOption
+    return report
   if (g.findProc? root).any hasSlice && (Rendered.ObjectInputs.inspect g l root emitted.unit).isOk then
     return incomingReport false
   if (Rendered.BufferFactories.inspect g root (l.toModule.symbol root) emitted.unit).isSome then

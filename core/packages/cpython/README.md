@@ -47,6 +47,14 @@ package build cache. Use `cache=` to choose its location and `cc=`,
 that imports the result. The result needs neither a C++ compiler nor Vive
 at import time.
 
+Repeat the build with the same output path to skip compiling the Python
+adapter and linking the extension when their inputs are unchanged.
+Vive keeps the archive, generated header and link dependencies in
+`.vive/` beside the extension. You can delete that directory between
+builds or leave it behind when shipping the module. If the tools report
+an incomplete list of inputs, Vive relinks on every build. This can happen
+if you pass extra C sources or verbose linker flags in `ldflags`.
+
 The [extension example](../../../python/examples/cpython/extension.vive)
 defines the module, a callable box and a label in Surface.
 The [manifest](../../../python/examples/cpython/vive.toml) exports their
@@ -121,7 +129,23 @@ target_compile_features(objects PRIVATE c_std_11)
 
 ### Migrate an existing module
 
-To move functions first, compile `module.h` with `-DVIVE_PY_ATTACH`.
+To move just the example’s functions into an existing module, copy its
+[manifest](../../../python/examples/cpython/vive.toml) to `functions.toml`
+in the same directory. Replace the whole `[[exports]]` section with
+the functions and callbacks.
+
+```toml
+[[exports]]
+procedures = "PyFunctions::* PyCallbacks::*"
+```
+
+Run `python -m vive.stage python/examples/cpython/functions.toml staged`.
+Add the staged workers and `module.h` to your host build as above and
+compile `module.h` with `-DVIVE_PY_ATTACH`. The full example also exports
+workers that require Vive’s class and global registries. Attachment omits
+those registries, so linking all the original workers can leave
+`vive_cpython_project` and `vive_cpython_global` undefined.
+
 Call `int vive_cpython_register_objects(PyObject *module)` in the existing
 initializer. Use C linkage in C++. A negative return propagates a Python
 exception. This mode installs just `PyFunctions` using
@@ -223,7 +247,7 @@ assert read(key="count") == 7
 
 ## Expose a typed function
 
-For a function with one result, list the Python parameter names in the
+For a logical `fn` with one result, list the Python parameter names in the
 worker's argument order. Add the generated entry to `PyFunctions`.
 Here the signature supplies all three conversion types.
 
@@ -245,12 +269,36 @@ run in parameter order and preserve exceptions from Python callbacks.
 | `bool` | Python truth value | `bool` |
 | `f64` | Python double conversion | `float` |
 
-For a custom value type `T`, bind `py_read<T>` to a procedure that
-accepts a borrowed word handle and returns `T`. Bind `py_box<T>` to a
-procedure that accepts `T` and returns an owned `PyRef`. Only the
-directions used by the signature need bindings. You can also call
-`py_read<u16>(handle)?` or `py_box(value)?` in an ordinary method.
-Worker refusal without a pending Python exception raises `RuntimeError`.
+For a braced value function, `PyFunction` sees the lowered Core frame.
+For example, a module imported as `num` can declare
+`pub lower(x y:i16) -> i16 => if x < y then x else y;`.
+Its frame uses unsigned words. Registering `num.lower` directly would
+reject a negative Python integer. Give the Python adapter a logical
+procedure with the intended types.
+
+```vive
+fn lower(x y:i16) -> i16 = i16.from_bits(num.lower(x.bits, y.bits)?)
+codes CompareArgs = x y
+instantiate PyFunction py_lower lower CompareArgs
+```
+
+Register `py_lower` as `lower` in `PyFunctions`. With this adapter
+`lower(-1, 0)` returns `-1` and `lower(32768, 0)` raises `OverflowError`.
+
+For a custom type `T`, declare conversions in the
+[module that defines `T`](../../spec/SPEC.md#static-procedure-bindings).
+Bind `py_read<T>` to a procedure that accepts a borrowed word handle
+and returns `T`. Bind `py_box<T>` to a procedure that accepts `T` and
+returns an owned `PyRef`. Only the directions used by the signature
+need bindings.
+
+To supply a new conversion for an imported input type, wrap it in a
+local record such as `mobile record Grid pixels:PyNDArray<f32>` and
+bind `py_read<Grid>`. A type alias keeps the original type’s identity.
+
+You can also call `py_read<u16>(handle)?` or `py_box(value)?` in an
+ordinary method. Worker refusal without a pending Python exception
+raises `RuntimeError`.
 
 ## Bind arguments before conversion
 
@@ -403,6 +451,7 @@ returns a Python string with its runtime type name. `py_exception_traceback(valu
 retains the current traceback of an exception. Use `py_traceback_innermost(trace)`
 to retain its innermost recorded frame, then `py_caller_frame(frame)` for each
 caller. An absent traceback or caller has an empty `PyRef` with handle zero.
+This includes exceptions whose `__traceback__` was set to `None`.
 
 `py_frame_location(frame)` retains the code object and captures the frame's
 current `line`. Its `filename` and `function` are borrowed Python strings.
@@ -598,7 +647,7 @@ a full row refuses the next item. A failed conversion retains its Python
 exception. The slice is borrowed only for the call.
 
 ```vive
-fn signed_tuple values:i64[] -> :PyRef
+fn signed_tuple values:i64[] -> PyRef
   using row := py_begin(values.len 1)?
   row.extend(values)?
   row.finish()?
@@ -629,7 +678,7 @@ are sparse or out of order. It returns a new `PyRef` to the declared spelling.
 codes Side = Right=32 Left=8
 instantiate PyFieldNames Side make_names side_name
 
-fn labels tags:bytes -> :PyRef
+fn labels tags:bytes -> PyRef
   using names := make_names()?
   using row := py_begin(tags.len 1)?
   for tag in tags

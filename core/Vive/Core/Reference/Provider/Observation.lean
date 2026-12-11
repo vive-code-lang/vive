@@ -46,9 +46,7 @@ private theorem read_name (prepared : prepareCall caller xs ws = .ok (some (actu
     (whole : Whole xs ws j) :
     denote caller fresh (Effects.atPath (names xs)[j]! []) = actual[j]! := by
   have arg := getElem?_pos xs j whole.1
-  have hit := (prepare_plain prepared whole.2).1
-  rw [named arg,denote,CallInventory.value_eq_join actual,hit]
-  simp [List.getElem?_toArray,List.getElem?_map,whole.1]
+  rw [named arg,denote,prepare_value prepared whole.2 arg]
 
 /-- Re-index the production effect projection through the caller's
     register list. Windows on other formals cannot change which handle

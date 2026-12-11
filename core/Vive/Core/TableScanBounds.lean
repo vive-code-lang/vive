@@ -1,12 +1,10 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.TableScans.Execution
 import Vive.Core.Optimize.TableScans
-import Vive.Core.Reference.Machine
 
 namespace Vive.Core.TableScans
 open Reference Reference.Machine
 
-/-- A qualified literal accessor executes its checked lookup and returns in two
-    machine steps. The original continuation receives the unchanged memory and
-    the original word on refusal, or the selected table word on success. -/
 theorem Accessor.exec_lookup (a : Accessor proc) (read : readArg slots (.reg 0) = .ok index)
     (stack : List Continuation) :
     exec program policy (fuel+2) ⟨proc,0,slots⟩ stack mem =
@@ -15,16 +13,31 @@ theorem Accessor.exec_lookup (a : Accessor proc) (read : readArg slots (.reg 0) 
       match stack with
       | [] => .ok (.returned value.isSome after,mem)
       | k :: rest =>
-        exec program policy fuel
-          ⟨k.caller.proc, (if value.isSome then k.yes else k.no),
-            restoreArgs k.caller.slots k.args (restoreParents k.parents after)⟩ rest mem := by
-  cases found : a.table.words[index.toNat]? with
-  | none =>
-    cases stack <;>
-      simp [exec,advance,a.load,a.miss,runOp,read,found,bind,pure,Except.bind,Except.pure]
-  | some w =>
-    cases stack <;>
-      simp [exec,advance,a.load,a.hit,runOp,read,found,bind,pure,Except.bind,Except.pure]
+        exec program policy fuel (k.resume value.isSome after) rest mem := by
+  exact a.toLookup.exec_lookup read stack
+
+theorem Plan.terminal_preserves (plan : Plan) (h : plan.terminal p observed = true) (visible : slot ∈ observed) :
+    slot ∉ plan.written := by
+  intro written
+  simp [Plan.terminal,List.all_eq_true] at h
+  have keeps := h.1 slot visible
+  simp [List.contains_iff_mem,written] at keeps
+
+/-- Byte-by-byte acceptance for the two suffixes at the current cursors. -/
+def prefixMatches : List UInt8 → List UInt8 → Nat → Bool
+  | _, _, 0 => true
+  | x::xs, y::ys, n+1 => x == y && prefixMatches xs ys n
+  | _, _, _+1 => false
+
+theorem prefixMatches_iff (xs ys : List UInt8) (n : Nat) :
+    prefixMatches xs ys n = true ↔ n ≤ xs.length ∧ n ≤ ys.length ∧ xs.take n = ys.take n := by
+  induction n generalizing xs ys with
+  | zero => simp [prefixMatches]
+  | succ n ih =>
+    cases xs <;> cases ys <;> simp [prefixMatches,ih,Nat.succ_le_succ_iff]
+    constructor
+    · rintro ⟨a,b,c,d⟩; exact ⟨b,c,a,d⟩
+    · rintro ⟨a,b,c,d⟩; exact ⟨c,a,b,d⟩
 
 /-- The last loaded byte, and every earlier one, can be restored from the
     matched table range when the optimized branch reaches its original exit. -/

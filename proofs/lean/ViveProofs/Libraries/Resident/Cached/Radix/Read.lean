@@ -54,10 +54,10 @@ def args (v : KeySort.Rows) (i : Nat) (k : Option Value) := #[v.slot,reg i,k]
 
 theorem worker {v : KeySort.Rows} (b : Body q code 3) (h : IsWord v) (low : i < v.n) (init : Option Value) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (args v i init)) m true (args v i (word (words v i))) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   let s := ((Bank.empty.set 0 v.slot).set 1 (reg i)).set 2 init
   refine Produces.start b (n:=6) (s:=s) ?_ rfl
-  refine At.write (b.site 0) 5 i.toUInt64 rfl ?_
+  refine At.set (b.site 0) i.toUInt64 rfl ?_
   refine KeySort.Rows.borrow (b.site 1) v low rfl rfl ?_
   refine Keys.take (b.site 2) (v.ready i low).1 rfl ?_
   rw [h.read low]
@@ -82,7 +82,7 @@ theorem Source.call {v : KeySort.Rows} (g : Source p) (h : IsWord v)
       args v index_ (word (words v index_)))
     (more : At p pol q n y m (Bank.put s k (words v index_)) P) : At p pol q n pc m s P := by
   obtain ⟨_,run_⟩ := worker g.body h low init
-  exact At.call g.callee site (·.put k (words v index_)) run_ passed (by exact Nat.le_refl 3) (restore_set (by simp) received) more
+  exact At.call g.callee site (·.put k (words v index_)) run_ passed (restore_set received) more
 
 end Read
 

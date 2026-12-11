@@ -35,12 +35,12 @@ private theorem supplied_some : supplied caller ((f,some (i,w)) :: rest) =
     (f.ty,(Check.slotAt caller i).ty) :: supplied caller rest := by
   simp [supplied]
 
-private theorem plus : evidence ((p,t)::pairs) = trace p t ++ evidence pairs := by simp [evidence,traces]
+private theorem plus : evidence ((p,t)::pairs) = trace p t ++ evidence pairs := rfl
 
 private theorem checked (rows : List Pair) :
     rows.foldlM (check name caller) seed = (read seed (evidence (supplied caller rows))).mapError (issue name) := by
   induction rows generalizing seed with
-  | nil => simp [evidence,supplied,traces,Except.mapError,pure,Except.pure]
+  | nil => rfl
   | cons x rows ih =>
     rcases x with ⟨formal,v⟩
     cases v with
@@ -54,7 +54,7 @@ private theorem checked (rows : List Pair) :
       | error triple => rcases triple with ⟨n,a,b⟩; rfl
 
 /-- Exact receiver entries take precedence over a nominal family. -/
-def preferred? (worker : Proc) (methods : MethodTable) (env : Env) : Option (List Ty) := do
+def preferred? (worker : Proc) (methods : MethodLookup) (env : Env) : Option (List Ty) := do
   guard worker.interfaceMember.isSome
   let receiver ← env.lookup "Self"
   let table ← methods.lookup worker.name
@@ -63,22 +63,22 @@ def preferred? (worker : Proc) (methods : MethodTable) (env : Env) : Option (Lis
   let family ← table.families.lookup n
   return receiver :: family.types args
 
-def choose (worker : Proc) (methods : MethodTable) (env : Env) :=
-  (preferred? worker methods env).elim (Check.inferredCallTypes worker.name worker.params env) Except.ok
+def choose (worker : Proc) (methods : MethodLookup) (env : Env) :=
+  (preferred? worker methods env).elim (Check.inferredCallTypes worker.sourceName worker.params env) Except.ok
 
-def result (worker : Proc) (methods : MethodTable) (es : List Event) :=
-  ((read [] es).mapError (issue worker.name)).bind (choose worker methods)
+def result (worker : Proc) (methods : MethodLookup) (es : List Event) :=
+  ((read [] es).mapError (issue worker.sourceName)).bind (choose worker methods)
 
 private theorem next {action : Result α} {left right : α → Result β} (same : ∀ x, left x = right x) :
     (action >>= left) = action.bind right := by rw [funext same]; rfl
 
 theorem reader (worker caller : Proc) (spelled args methods) :
-    Check.callTypes worker caller spelled args methods =
+    Check.callTypes worker (.ofProc caller) spelled args methods =
       if worker.params.isEmpty || !spelled.isEmpty then .ok spelled else
         result worker methods (observations worker caller args) := by
   unfold result observations
   rw [←checked]
-  simp only [Check.callTypes,pure_bind]
+  simp only [Check.callTypes,Check.argumentBindings,pure_bind]
   by_cases h : worker.params.isEmpty || !spelled.isEmpty
   · rw [if_pos h,if_pos h]; rfl
   rw [if_neg h,if_neg h]
@@ -162,7 +162,7 @@ theorem inferred (represent : Represents es env) :
       cases ts <;> cases r : Check.inferredCallTypes worker ns env <;>
         simp [Assigned,same,←ih,r,bind,Except.bind,pure,Except.pure]
 
-def Selected (worker : Proc) (methods : MethodTable) (es : List Event) (ts : List Ty) :=
+def Selected (worker : Proc) (methods : MethodLookup) (es : List Event) (ts : List Ty) :=
   ∃ env, Represents es env ∧
     (preferred? worker methods env = some ts ∨ preferred? worker methods env = none ∧ Assigned es worker.params ts)
 
@@ -190,7 +190,7 @@ theorem result_iff : result worker methods es = .ok ts ↔ Selected worker metho
 
 /-- A declarative description of all type argument choices made by
     the actual call elaborator, including interface dispatch. -/
-theorem call_iff : Check.callTypes worker caller spelled args methods = .ok ts ↔
+theorem call_iff : Check.callTypes worker (.ofProc caller) spelled args methods = .ok ts ↔
     if worker.params.isEmpty || !spelled.isEmpty then ts = spelled else
       Selected worker methods (observations worker caller args) ts := by
   rw [reader]
@@ -201,16 +201,16 @@ theorem call_iff : Check.callTypes worker caller spelled args methods = .ok ts �
 /-- For an ordinary unannotated generic, every parameter has a
     consistent witness among the supplied operands, in formal order. -/
 theorem ordinary_iff {worker : Proc} (normal : worker.interfaceMember = none) (generic : worker.params ≠ []) :
-    Check.callTypes worker caller [] args methods = .ok ts ↔
+    Check.callTypes worker (.ofProc caller) [] args methods = .ok ts ↔
       Consistent (observations worker caller args) ∧ Assigned (observations worker caller args) worker.params ts := by
   have no (bs : Env) : preferred? worker methods bs = none := by simp [preferred?,normal,guard]
   rw [call_iff,consistent_iff]
   simp [generic,Selected,no,exists_and_right]
 
-/-- An unannotated generic reports the first inconsistent request
-    before consulting the method table. -/
+/-- An unannotated generic reports the source name and first inconsistent
+    request before consulting the method table. -/
 theorem conflict {worker : Proc} (generic : worker.params ≠ []) (bad : ConflictAt [] (observations worker caller args) n a b) :
-    Check.callTypes worker caller [] args methods = .error (diagnostic worker.name n a b) := by
+    Check.callTypes worker (.ofProc caller) [] args methods = .error (diagnostic worker.sourceName n a b) := by
   simp [reader,generic,result,first_conflict.mpr bad,issue,Except.mapError,Except.bind]
 
 /-- Binding work in the argument reader before selecting a tuple. -/

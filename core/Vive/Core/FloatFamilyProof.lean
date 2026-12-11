@@ -1,4 +1,5 @@
-import Vive.Core.Check.Parameters
+import Vive.Core.Check.FloatFamily
+import Vive.Core.Result.Lists
 
 /-! Selection of the two concrete procedures checked for a private float family. -/
 namespace Vive.Core.FloatFamilies
@@ -76,42 +77,10 @@ private theorem lineSpecification (params : List String) (t : String) (w : IEEE.
                 Functor.map, Except.map, Bind.bind, Except.bind, Pure.pure, Except.pure, Except.mapError]
         · simp [Line.words, he, lineAtWidth, sourceArguments, prepareLine, specializeLine, h]
 
-private theorem listMapM_success (f : α → Result β) (xs : List α) (ys : List β)
-    (h : xs.mapM f = .ok ys) : xs.map f = ys.map Except.ok := by
-  induction xs generalizing ys with
-  | nil =>
-    have empty : (Except.ok ([] : List β) : Result (List β)) = .ok ys := by
-      simpa only [List.mapM_nil] using h
-    cases empty
-    rfl
-  | cons x xs ih =>
-    cases hx : f x with
-    | error e => simp [List.mapM_cons, hx, Bind.bind, Except.bind] at h
-    | ok y =>
-      cases hr : xs.mapM f with
-      | error e => simp [List.mapM_cons, hx, hr, Bind.bind, Except.bind] at h
-      | ok rest =>
-        have eq : y :: rest = ys := by
-          simpa [List.mapM_cons, hx, hr, Bind.bind, Except.bind, Pure.pure, Except.pure] using h
-        subst ys
-        simp [hx, ih rest hr]
-
-private theorem arrayMapM_success (f : α → Result β) (xs : Array α) (ys : Array β)
-    (h : xs.mapM f = .ok ys) : xs.toList.map f = ys.toList.map Except.ok := by
-  rcases xs with ⟨xs⟩
-  rcases ys with ⟨ys⟩
-  rw [List.mapM_toArray] at h
-  cases hx : xs.mapM f with
-  | error e => simp [hx, Functor.map, Except.map] at h
-  | ok result =>
-    have equal : result = ys := by simpa [hx, Functor.map, Except.map] using h
-    subst ys
-    exact listMapM_success f xs result hx
-
 private theorem mappedBody (params : List String) (t : String) (w : IEEE.Precision) (input prepared : Array Line)
     (h : input.mapM (prepareLine params) = .ok prepared) :
     input.toList.map (lineAtWidth params t w) = (prepared.map (specializeLine t w)).toList.map Except.ok := by
-  have each := arrayMapM_success (prepareLine params) input prepared h
+  have each := Result.mapM_ok_iff.mp (Result.mapM_list h)
   have lifted := congrArg (List.map (Functor.map (specializeLine t w))) each
   have spec : lineAtWidth params t w = fun l => specializeLine t w <$> prepareLine params l :=
     funext (lineSpecification params t w)

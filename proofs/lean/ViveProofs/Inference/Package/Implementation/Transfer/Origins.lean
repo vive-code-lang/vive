@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Package.Implementation.Transfer.Terms
 import ViveProofs.Inference.Package.Implementation.Labels
-import ViveProofs.Effects.Link.Graph
+import ViveProofs.Effects.Link.Distinct
 
 /-! The serialized parent map uses the parameter's source
     label as its key. Distinct labels make each recorded loan

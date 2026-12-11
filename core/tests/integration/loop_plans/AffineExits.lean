@@ -1,3 +1,5 @@
+import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.Loops.Facts
 import Vive.Compiler.Load
 import Vive.Core.Optimize.Loops.Affine
 import Vive.Core.Reference.Machine
@@ -32,9 +34,11 @@ private def check (rows cols : Nat) (priorColumn postTest : Bool) : IO Unit := d
   let graph ← IO.ofExcept (Vive.Compiler.fromSource (program rows cols priorColumn postTest))
   let p ← IO.ofExcept (graph.entry "permute")
   let info := Loops.discover p
-  let facts := info.regions.map (Loops.facts p)
   let effects := EffectPlan.build graph (InputPlan.analyze graph)
-  let plans := Loops.Affine.select graph p info facts effects
+  let defs := Loops.Definitions.build p effects info
+  let facts := info.regions.map defs.facts
+  let projection : Loops.Affine.Projector p := ⟨effects,defs.slotTable⟩
+  let plans := projection.select info facts
   let reordered := plans.any fun plan => plan.kind == .interchange || plan.kind == .tile
   unless reordered == (rows > 0 && cols > 0 && !priorColumn) do
     throw (IO.userError s!"incorrect reorder eligibility: rows={rows} cols={cols} prior={priorColumn}")
@@ -52,7 +56,7 @@ private def check (rows cols : Nat) (priorColumn postTest : Bool) : IO Unit := d
   unless result == expected && (← IO.ofExcept (readArg slots (.reg 1))) == finalCol.toUInt64 do
     throw (IO.userError "incorrect source memory or final inner counter")
 
-def main : IO Unit := do
+def LoopPlanCases.affineExits : IO Unit := do
   check 4 4 false false
   check 4 4 true false
   check 0 4 false false

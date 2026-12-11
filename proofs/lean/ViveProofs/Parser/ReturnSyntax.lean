@@ -27,13 +27,9 @@ private theorem patterned {body : ArmBody α} (forms : Supplies g statementShape
 
 private theorem branches (c : Children g p) (forms : Supplies g statementShapes) :
     Produces g (ValueShapes.arms "arm") (Arms (BranchBody p)) := by
-  have body (tag names arrow) : Produces g (.alt block (ref "return")) (BranchBody p tag names arrow) := by
-    rintro s x t plain (⟨_,_,v,_⟩ | ⟨kw,_,v,_⟩)
-    · obtain ⟨span,tree⟩ := c.body plain v
-      exact ⟨span,tree.left⟩
-    · obtain ⟨span,tree⟩ := c.cmd plain v
-      simp [Tagged,production,kw] at tree
-      exact ⟨span,tree.right⟩
+  have body (tag names arrow) : Produces g branchBody (BranchBody p tag names arrow) := by
+    rintro s x t plain ⟨_,v,_⟩
+    exact c.branch forms plain v
   apply ValueShapes.arms_syntax
   intro s x t plain h
   obtain ⟨span,tree⟩ := patterned forms body plain h
@@ -60,6 +56,16 @@ theorem match_syntax (c : Children g p) (forms : Supplies g statementShapes) (pl
   exact ⟨(Span.advance.trans a).trans b,ordinary forms (k := "match") (by simp [kinds])
     (form.grant (forms _ matched (by simp [statementShapes])))⟩
 
+private theorem matched_result (c : Children g p) (forms : Supplies g statementShapes) (plain : PlainNames s)
+    (kw : (token s).text = "match") (node : Matched p (ReturnedBody p) s cmd u) (end_ : (token u).text = ";") :
+    Span s (advance u) ∧ Syntax g (ref "matched-result") s (advance u) := by
+  obtain ⟨_,_,_,subject,body,_⟩ := node
+  obtain ⟨a,v⟩ := c.expr plain.advance subject
+  obtain ⟨b,arms⟩ := returns c forms (plain.advance.span a) body
+  have form := (Syntax.literal kw).seq (v.seq (arms.seq (Syntax.literal end_)))
+  exact ⟨((Span.advance.trans a).trans b).trans .advance,
+    form.grant (forms _ matchedResult (by simp [statementShapes]))⟩
+
 theorem return_syntax (c : Children g p) (forms : Supplies g statementShapes) (plain : PlainNames s)
     (kw : (token s).text = "return") (h : Return p s x t) : Span s t ∧ Syntax g (ref "return") s t := by
   have start := Syntax.literal (g := g) kw
@@ -67,17 +73,24 @@ theorem return_syntax (c : Children g p) (forms : Supplies g statementShapes) (p
   | bare end_ =>
     have form : Syntax g ret s _ := start.seq (Syntax.absent.seq (Syntax.literal end_))
     exact ⟨Span.advance.trans .advance, form.grant (forms _ ret (by simp [statementShapes]))⟩
-  | value _ expr end_ =>
-    obtain ⟨span,tree⟩ := c.expr plain.advance expr
-    have form := start.seq (tree.present.seq (Syntax.literal end_))
-    exact ⟨(Span.advance.trans span).trans .advance,form.grant (forms _ ret (by simp [statementShapes]))⟩
-  | matched match_ node end_ =>
-    obtain ⟨_,_,_,subject,body,_⟩ := node
-    obtain ⟨a,v⟩ := c.expr plain.advance.advance subject
-    obtain ⟨b,arms⟩ := returns c forms (plain.advance.advance.span a) body
-    have form := start.seq ((Syntax.literal match_).seq (v.seq (arms.seq (Syntax.literal end_))))
-    have tree := form.grant (forms "returned-match" returned (by simp [statementShapes]))
-    exact ⟨(((Span.advance.trans .advance).trans a).trans b).trans .advance,
-      tree.grant (forms _ _ (by simp [statementShapes]))⟩
+  | result _ result =>
+    cases result with
+    | value _ expr end_ =>
+      obtain ⟨span,tree⟩ := c.expr plain.advance expr
+      have form := start.seq (tree.present.seq (Syntax.literal end_))
+      exact ⟨(Span.advance.trans span).trans .advance,form.grant (forms _ ret (by simp [statementShapes]))⟩
+    | matched kw node end_ =>
+      obtain ⟨span,tree⟩ := matched_result c forms plain.advance kw node end_
+      have form := (start.seq tree).grant (forms "returned-match" returned (by simp [statementShapes]))
+      exact ⟨Span.advance.trans span,form.grant (forms _ _ (by simp [statementShapes]))⟩
+
+theorem concise_syntax (c : Children g p) (forms : Supplies g statementShapes) (plain : PlainNames s)
+    (kw : (token s).text = "=>") (result : Returned p (token s) (advance s) x t) :
+    Syntax g (ref "expression-body") s t := by
+  apply Syntax.grant _ (forms "expression-body" expressionBody (by simp [statementShapes]))
+  apply Syntax.seq (Syntax.literal kw)
+  cases result with
+  | value _ expr end_ => exact (c.terminated plain.advance expr end_).2.left
+  | matched match_ node end_ => exact (matched_result c forms plain.advance match_ node end_).2.right
 
 end ViveProofs.Parser.StatementShapes

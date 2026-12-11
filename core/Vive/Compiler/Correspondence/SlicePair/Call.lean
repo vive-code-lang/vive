@@ -10,11 +10,11 @@ open Core Reference Library
 open PublicInvocation (publicStop published)
 variable {ret : Slots} {k : Kind} {n : Nat} {q : CheckedProc} {w : Worker k n p q} {x : Input} {oracle : Provider.Oracle σ}
 
-def Grant.saved (t : Grant w x) := Provider.save t.frame t.site.args [] t.site.yes t.site.no
+def Grant.saved (t : Grant w x) := t.frame.save t.site.args [] t.site.yes t.site.no
 def Grant.prepared (t : Grant w x) := prepareCall t.frame.slots t.site.args []
 
 theorem Grant.ready (t : Grant w x) : t.prepared = .ok (some (x.dispatch k n,[])) := by
-  change Except.ok (some ((t.site.args.map (fun i => ((world n ⟨x,empty⟩).slots t.slots)[i]!)).toArray,[])) = _
+  change Except.ok (some (gatherArgs ((world n ⟨x,empty⟩).slots t.slots) t.site.args,[])) = _
   rw [←Adapter.Env.args,t.site.supply,Given.dispatch]
 
 theorem Grant.invokes (t : Grant w x) :
@@ -31,11 +31,11 @@ theorem Grant.invokes (t : Grant w x) :
 def Grant.output (t : Grant w x) (y : Answer) := (world n ⟨x,y⟩).slots (t.slots.restore t.site.args (k.call n true))
 
 theorem Grant.prefix_ (t : Grant w x) (y : Answer) : Prefix (y.out x k n) (t.output y) := by
-  have h := t.site.reply.project (n:=n) ⟨x,y⟩
+  have h := (world n ⟨x,y⟩).prefix t.site.reply
   rwa [Given.out] at h
 
 theorem Grant.restore (t : Grant w x) (y : Answer) (agrees : Prefix (y.reply x k n) ret) :
-    (ParallelReturn.resumeCaller t.saved tag ret).slots = t.output y := by
+    (t.saved.resume tag ret).slots = t.output y := by
   have same : Prefix ((world n ⟨x,y⟩).slots (k.call n true)) ret := by rw [Given.reply]; exact agrees
   have eq := (world n ⟨x,y⟩).restore t.slots (k.call n true) t.site.args t.site.width same
   have got := congrArg Machine.Frame.slots (t.agrees y)
@@ -46,7 +46,7 @@ theorem Grant.restore (t : Grant w x) (y : Answer) (agrees : Prefix (y.reply x k
 theorem Grant.returns (t : Grant w x) (y : Answer) (same : Prefix (y.reply x k n) ret) :
     Provider.Continues p x.policy oracle t.saved [] (.returned tag ret) m host out after final ↔
       out = .returned tag (t.output y) ∧ after = m ∧ final = host := by
-  let f := ParallelReturn.resumeCaller t.saved tag ret
+  let f := t.saved.resume tag ret
   have end_ : f.proc.code[f.pc]? = some (.ret tag) := by
     cases tag
     · exact t.site.refused
@@ -64,12 +64,13 @@ private theorem dispose (vs : List Reference.Value) (m : Memory) (plain : ∀ v 
     rw [List.foldl_cons,plain v (.head _)]
     exact ih (fun x h => plain x (.tail _ h))
 
-theorem Grant.fault (t : Grant w x) (m : Memory) : ParallelReturn.unwind [t.saved] m = m := by
+theorem Grant.fault (t : Grant w x) (m : Memory) : Machine.unwindStack [t.saved] m = m := by
   let e := world n ⟨x,empty⟩
+  rw [Destruction.unwind_in_order]
   apply dispose
   intro v present
   have mem : v ∈ (moveArgs t.frame.slots t.site.args).toList.filterMap id := by
-    simpa [Destruction.unwindValues,Grant.saved,Provider.save] using present
+    simpa [Destruction.unwindValues,Grant.saved,Machine.Frame.save] using present
   change v ∈ (moveArgs (e.slots t.slots) t.site.args).toList.filterMap id at mem
   rw [←Adapter.Env.clear] at mem
   obtain ⟨_,a,eq⟩ := List.mem_filterMap.mp mem

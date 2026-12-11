@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ObjectCodec.Bits
-import Vive.Core.Reference.Primitive
+import Vive.Core.Reference.Views
 
 namespace Vive.Core.Reference.ObjectCodec
 /-- The packed word of a single object scalar. -/
@@ -67,14 +67,9 @@ theorem read_scalar (ty : Ty) (data : ByteArray) (off : Nat) :
   simp [collect, Std.Range.forIn_eq_forIn_range', gather, word, place, decode, List.range_eq_range', List.forIn_yield_eq_foldl]
   cases ty <;> rfl
 
-inductive Carrier : Value → UInt64 → Prop
-  | word : Carrier (.word w) w
-  | octet : Carrier (.octet b) b.toUInt64
-  | fp : Carrier (.fp p bits) bits.toNat.toUInt64
-
 theorem write_scalar (ty : Ty) (data : ByteArray) (off : Nat) (holds : Carrier v raw) :
     writeObject (.scalar ty) data off v = spread raw data off (ObjectShape.scalar ty).layout.size := by
-  cases holds <;> rw [writeObject.eq_def] <;> simp [Std.Range.forIn_eq_forIn_range', spread, lane, List.range_eq_range', Id.run, bind, pure, List.forIn_yield_eq_foldl]
+  cases holds <;> rw [writeObject.eq_def] <;> simp [Std.Range.forIn_eq_forIn_range', raw?, spread, lane, List.range_eq_range', Id.run, bind, pure, List.forIn_yield_eq_foldl]
 
 theorem spread_size (raw : UInt64) (data : ByteArray) (off n : Nat) : (spread raw data off n).size = data.size := by
   unfold spread

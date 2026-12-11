@@ -23,7 +23,7 @@ private def expand : Tokens → Tokens
 private def expression := Scalar.Parser.expression {}
 
 private def check (ts : Tokens) : Option (Scalar.Expr × Tokens) := do
-  let (e,ts) ← expression (← consume "if (" ts)
+  let (e,ts) ← (consume "if (" ts).bind expression
   return (e,← consume ") return false;" ts)
 
 private def test (ts : Tokens) : Option (Scalar.Expr × Tokens) := do
@@ -42,18 +42,22 @@ private def call (ts : Tokens) : Option (Request × Tokens) := do
   let (s,.symbol ")" :: ts) ← expression ts | none
   return (⟨← flavor name,n,s⟩,ts)
 
+private def publishedLength (ts : Tokens) : Option Scalar.Expr := do
+  let (length,ts) ← (consume "*out = (vv_owner){.data = data, .len =" ts).bind expression
+  complete "}; return true; }" ts
+  return length
+
 private def formals := "vv_owner *out, uint64_t words"
 
 def allocate (header : String) : Option Acquire := do
   let raw ← functionTokens header "vv_owner_allocate" (formals ++ ", bool overwritten")
   let (limit,ts) ← check (expand raw)
-  let (nonempty,ts) ← test (← consume "uint64_t *data =" ts)
-  let (use_,ts) ← test (← consume "(uint64_t*) vv_allocation_result(" ts)
+  let (nonempty,ts) ← (consume "uint64_t *data =" ts).bind test
+  let (use_,ts) ← (consume "(uint64_t*) vv_allocation_result(" ts).bind test
   let (yes,.symbol ":" :: ts) ← call ts | none
   let (no,ts) ← call ts
-  let (bad,ts) ← check (← consume ") : NULL;" ts)
-  let (length,ts) ← expression (← consume "*out = (vv_owner){.data = data, .len =" ts)
-  complete "}; return true; }" ts
+  let (bad,ts) ← (consume ") : NULL;" ts).bind check
+  let length ← publishedLength ts
   return ⟨limit,nonempty,use_,yes,no,bad,length⟩
 
 private def wrapper (header name : String) : Option Bool := do
@@ -64,13 +68,9 @@ private def wrapper (header name : String) : Option Bool := do
 
 private def profile (observe : Bool) (line : String) := if line == "#ifdef VV_OBSERVE_OWNERS" then some observe else none
 
-private def layout (observe : Bool) (header : String) : Option Unit := do
-  let tag := "typedef struct vv_owner {"
-  let lines := (header.splitOn "\n").dropWhile (· != tag)
-  let (block,_::_) := lines.span (· != "} vv_owner;") | none
-  let text ← Scalar.Header.preprocessing (profile observe) [] [] block
+private def layout (observe : Bool) (header : String) : Option Unit :=
   let extra := if observe then "bool issued; uint64_t bank, epoch;" else ""
-  complete (tag ++ "uint64_t *data; size_t len;" ++ extra) (← Scalar.Lexer.tokenize text)
+  Scalar.Header.structLayout header "vv_owner" ("uint64_t *data; size_t len;" ++ extra) (profile observe)
 
 private def receipt (observe : Bool) (header : String) : Option Unit := do
   let ts ← functionTokens header "vv_owner_receipt" "vv_owner *owner" "void" (profile observe)
@@ -97,13 +97,12 @@ def index (header : String) : Option Scalar.Expr := do
 
 def supply (header : String) : Option Supply := do
   let ts ← functionTokens header "vv_owner_from" "vv_owner *out, const uint64_t *words, size_t count"
-  let (nonempty,ts) ← expression (← consume "uint64_t *data = NULL; if (" (expand ts))
-  let (limit,ts) ← check (← consume "){" ts)
-  let (bytes,ts) ← expression (← consume "uint64_t bytes =" ts)
-  let (failed,ts) ← check (← consume "; data = (uint64_t *)vv_allocation_result(vv_payload_alloc(bytes));" ts)
+  let (nonempty,ts) ← (consume "uint64_t *data = NULL; if (" (expand ts)).bind expression
+  let (limit,ts) ← (consume "){" ts).bind check
+  let (bytes,ts) ← (consume "uint64_t bytes =" ts).bind expression
+  let (failed,ts) ← (consume "; data = (uint64_t *)vv_allocation_result(vv_payload_alloc(bytes));" ts).bind check
   let ts ← consume "vv_copy_disjoint_elements(data,words,count,sizeof *words); }" ts
-  let (length,ts) ← expression (← consume "*out = (vv_owner){.data = data, .len =" ts)
-  complete "}; return true; }" ts
+  let length ← publishedLength ts
   return ⟨nonempty,limit,bytes,failed,length⟩
 
 def library (observe : Bool) (header : String) : Option Library := do

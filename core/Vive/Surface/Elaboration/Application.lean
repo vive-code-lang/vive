@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Elaboration.Bindings
 import Vive.Surface.Elaboration.Calls
 import Vive.Surface.Lanes
 
@@ -76,22 +77,23 @@ def reserve (call : Token) (arg : Expr) (roots : Roots) (type? : Option Ty) : So
 @[specialize] def generate (t : Token) (args : Array Expr) (expected : Option Var)
     (value : (a : Expr) → a ∈ args → Option Var → Solve Var)
     (place : (a : Expr) → a ∈ args → Solve Var) : Solve Var := do
-  let q ← get
+  -- Retaining the whole problem across recursive calls copies its growing site maps.
+  let {env,binder?,templates,signatures,tags,functionName,path,..} ← get
+  let scope : Calls.Scope := ⟨env,binder?,templates,signatures⟩
   let ty? ← match expected with | some v => typeOf v | none => pure none
-  let scope : Calls.Scope := ⟨q.env,q.binder?,q.templates,q.signatures⟩
   match (scope.select ty? t).val with
   | .alternative result i =>
-    let fields := (q.env.alternatives result)[i]!.2
-    if args.size != fields.size then atSite t.toSite "S_ARITY" s!"{t.text} expects {fields.size} payloads"
+    let fields := (env.alternatives result)[i]!.2
+    if args.size != fields.size then atSite t.toSite "S_ARITY" s!"{t.tagName} expects {fields.size} payloads"
     for _mem : a in args, f in fields do
       if let .call nested _ := a then
-        if let some callee := q.signatures[nested.text]? then
-          if (← typeOf callee.result).any q.env.isOutcome && !q.env.isOutcome f then
+        if let some callee := signatures[nested.text]? then
+          if (← typeOf callee.result).any env.isOutcome && !env.isOutcome f then
             atSite a.site "S_UNSUPPORTED" "outcome calls require a direct match, binding, return or propagation"
       discard <| value a _mem (some (← fresh (some f))); stored a
     return ← note t.toSite (← fresh (some result)) (some (.alternative result i))
   | .record ty =>
-    let fields := q.env.fields ty
+    let fields := env.fields ty
     if fields.size != args.size then atSite t.toSite "S_ARITY" s!"{t.text} expects {fields.size} fields"
     for _mem : a in args, (_,field) in fields do
       discard <| value a _mem (some (← fresh (some field))); stored a
@@ -106,14 +108,12 @@ def reserve (call : Token) (arg : Expr) (roots : Roots) (type? : Option Ty) : So
       if source.any (· matches .view _) then atSite a.site "S_VIEW" "an incoming view is available only as a view call argument"
       if source.isNone then modify fun st => {st with defaults := st.defaults.push (st.path,t.toSite,v,ty)}
       unless source == some .rawWord do require (.numeric a.site v)
-      return ← note t.toSite (← fresh (some ty)) (some (.convert ty))
+      return ← note t.toSite (← fresh (some ty)) (some .convert)
     else atSite t.toSite "S_ARITY" "domain conversion expects one argument"
   | .template template =>
-    if template.arity != args.size then
-      atSite t.toSite "S_ARITY" s!"{t.text} expects {template.arity} arguments"
-    if template.parameterTypes.size != template.arity then
-      atSite t.toSite "S_UNSUPPORTED" "numeric template parameter plan is incomplete"
-    if q.functionName.isEmpty then
+    if args.size != template.parameterTypes.size then
+      atSite t.toSite "S_ARITY" s!"{t.text} expects {template.parameterTypes.size} arguments"
+    if functionName.isEmpty then
       atSite t.toSite "S_UNSUPPORTED" "numeric template call requires an enclosing checked function"
     -- Only binder actuals and a binder-valued result share this numeric cell.
     -- A fixed Bool result cannot choose the numeric specialization from context.
@@ -122,26 +122,23 @@ def reserve (call : Token) (arg : Expr) (roots : Roots) (type? : Option Ty) : So
     for _mem : a in args, closed in template.parameterTypes do
       let formal ← Calls.slot @fresh v closed
       argument a formal .value (value a _mem (some formal)) (place a _mem)
-    let request : TemplateCall := {
-      template := t
-      functionName := q.functionName
-      path := q.path
-      site := t.toSite
-      «variable» := v}
+    let request : TemplateCall := {template := t, functionName, path, site := t.toSite, «variable» := v}
     modify fun st => {st with templateCalls := st.templateCalls.push request, calls := st.calls.insert t.text}
     let result ← Calls.slot @fresh v template.resultType
     return <- note t.toSite result (some (.procedure t.text))
   | .unknown =>
     if let some op := Lanes.parse? t then
-      liftM <| Lanes.validate q.path t op args
+      liftM <| Lanes.validate path t op args
       let v ← fresh
-      require (.wrapping t.toSite v)
+      require (.fullWord t.toSite v)
       for _mem : a in args do discard <| value a _mem (some v)
       return ← note t.toSite v (some .lanes)
-    if q.tags.contains t.tagName then
+    if tags.contains t.tagName then
       if ty?.isNone then atSite t.toSite "S_INFERENCE" "constructor requires a closed outcome context"
-      if ty?.any q.env.isOutcome then atSite t.toSite "S_TYPE" s!"{t.tagName} is not an alternative of the expected outcome"
-    atSite t.toSite "S_NAME" s!"unknown function {t.text}"
+      if ty?.any env.isOutcome then atSite t.toSite "S_TYPE" s!"{t.tagName} is not an alternative of the expected outcome"
+    if let some (owner,_) := qualifiedSum? t then
+      if env.sums.contains owner then atSite t.toSite "S_NAME" s!"unknown alternative {t.tagName}"
+    atSite t.toSite "S_NAME" s!"unknown function {t.tagName}"
   | .procedure f => procedure t args f value place
 
 end Vive.Surface.Elaboration.Calls

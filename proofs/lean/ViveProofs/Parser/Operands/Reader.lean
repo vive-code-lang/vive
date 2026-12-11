@@ -38,7 +38,7 @@ private theorem bail (t : Token) (why : String) (f : β → Parse α) :
 private theorem reader (stops : List String) : ∃ step finish, Reader stops step finish := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   rotate_left 2
-  · rw [Frame.parseWord]
+  · rw [Frame.parseWord,Frame.collectWord]
     simp only [forIn_eq]
     exact rfl
   · intro stack vals s
@@ -246,5 +246,21 @@ theorem progress (ok : Reads (Frame.parseWord stops) s text t) : Span s t ∧ s.
   exact ⟨⟨rfl,Nat.le_add_right ..⟩,Nat.lt_add_of_pos_right size,rfl⟩
 
 theorem Operand.span (h : Operand stops s x t) : Span s t := (progress h.reads).1
+
+def TypeOperand (stops : List String) (s : Cursor) (text : String) (t : Cursor) :=
+  Operand stops s text t ∧ WholeNumbers t.tokens s.pos t.pos
+
+theorem typeOperand_iff : Reads (Frame.typeOperand (Frame.parseWord stops)) s text t ↔ TypeOperand stops s text t := by
+  unfold Frame.typeOperand TypeOperand Vive.Surface.Parser.checkNumerals
+  simp [operand_iff,and_assoc]
+  constructor
+  · rintro ⟨value,u,read,returned⟩
+    cases split : Vive.Surface.Parser.splitNumber? u.tokens s.pos u.pos <;> simp [split] at returned
+    obtain ⟨rfl,rfl⟩ := returned
+    exact ⟨read,(splitNumber_iff ..).mp split⟩
+  · rintro ⟨read,whole⟩
+    exact ⟨text,t,read,by simp [(splitNumber_iff ..).mpr whole]⟩
+
+theorem TypeOperand.span (h : TypeOperand stops s text t) : Span s t := h.1.span
 
 end ViveProofs.Parser.Operands

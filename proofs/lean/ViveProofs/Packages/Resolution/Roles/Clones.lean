@@ -14,7 +14,7 @@ def Declared (p : Program) := ∀ d ∈ p.procs, Concrete d
 
 /-- Both programmatic and lexical clones copy their provider and
     method roles from the selected procedure. -/
-theorem clone (run : KeyLower.clone p named nameAt inst symbol keyName = .ok q) :
+theorem clone (run : KeyLower.clone (.build p named keyName) nameAt inst symbol = .ok q) :
     ∃ s ∈ p.procs, p.procedure inst.name = .ok s ∧
       q.isMethod = s.decl.isMethod ∧ q.nativeLeaf = s.decl.nativeLeaf ∧ q.floatFamily = s.decl.floatFamily := by
   unfold KeyLower.clone at run
@@ -31,7 +31,7 @@ theorem clone (run : KeyLower.clone p named nameAt inst symbol keyName = .ok q) 
   obtain ⟨_,_,run⟩ := bind_ok run
   cases run;exact ⟨rfl,rfl,rfl⟩
 
-private theorem copied (src : CheckedForms p) (run : KeyLower.clone p named nameAt inst symbol keyName = .ok q) : Concrete q := by
+private theorem copied (src : CheckedForms p) (run : KeyLower.clone (.build p named keyName) nameAt inst symbol = .ok q) : Concrete q := by
   obtain ⟨d,m,_,kind,leaf,fam⟩ := clone run
   unfold Concrete Separate;rw [kind,leaf,fam];exact src d m
 
@@ -40,18 +40,7 @@ private theorem block : Separate (Keys.fromBlocks name src args locals outs part
 private theorem template (lib : ∀ d ∈ source.procs, Separate d)
     (made : Diagnostics.KeySources.Derived source rs name rename req q) : Separate q := by
   cases made with
-  | owned kind part t _ =>
-    unfold Keys.owned
-    dsimp only [Id.run,bind,pure,Id.instMonad]
-    repeat' first | exact block | split
-  | integer kind domain =>
-    unfold Keys.integerTraversal
-    dsimp only [Id.run,bind,pure,Id.instMonad]
-    repeat' first | exact block | split
-  | record kind sym ts found =>
-    unfold Keys.recordTraversal
-    dsimp only [Id.run,bind,pure,Id.instMonad]
-    repeat' first | exact block | split
+  | owned | integer | record => exact block
   | template _ _ h =>
     have flag := lib _ (List.mem_of_find?_eq_some h)
     unfold worker

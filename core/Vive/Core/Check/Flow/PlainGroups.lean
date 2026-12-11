@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Effects
 import Vive.Core.Check.Flow.Plain
 import Vive.Core.Check.Flow.RecordLookup
 
@@ -36,7 +37,8 @@ private theorem collect {purpose : α → β → Result (ForInStep β)} {apply_ 
   exact h _ ran
 
 local macro "outputs" : tactic => `(tactic|
-  simp [run,Typing.restoresOctets,creates,Typing.loanSource,Id.run,pure,bind,Typing.apply_tail,Typing.group_apply])
+  (dsimp only [run,Typing.restoresOctets,creates,Typing.loanSource];
+   simp [Id.run,pure,bind,Typing.apply_tail,Typing.group_apply]))
 
 theorem Unbound.ending :
     Ensures (· = (run c.decl (fun i => (c.slot i).ty) s (.endLoans ids),s)) (Check.transfer c pc held s (.endLoans ids)) := by
@@ -47,7 +49,7 @@ theorem Unbound.ending :
 
 theorem Unbound.inject (h : Unbound c) :
     Ensures (· = (run c.decl (fun i => (c.slot i).ty) s (.inject d n ids),s)) (Check.transfer c pc held s (.inject d n ids)) := by
-  simp only [Check.transfer,Check.moveFields,Slot.exactRoot?,h.local_,Option.bind,bind_assoc,pure_bind,ensures_bind,ensures_pure,fill_mark]
+  simp only [Check.transfer,Check.moveFields,Slot.exactRoot?,h,Option.bind,bind_assoc,pure_bind,ensures_bind,ensures_pure,fill_mark]
   intros
   outputs
   exact clears_first _ _ _
@@ -55,7 +57,7 @@ theorem Unbound.inject (h : Unbound c) :
 theorem Unbound.pack (h : Unbound c) :
     Ensures (· = (run c.decl (fun i => (c.slot i).ty) s (.pack d ids),s)) (Check.transfer c pc held s (.pack d ids)) := by
   by_cases ip : partition c.slot d ids <;>
-    simp only [Check.transfer,Check.moveFields,h.local_,ip,↓reduceIte,bind_assoc,pure_bind,ensures_bind,ensures_pure,fill_mark] <;>
+    simp only [Check.transfer,Check.moveFields,h,ip,↓reduceIte,bind_assoc,pure_bind,ensures_bind,ensures_pure,fill_mark] <;>
     intros <;> rename_i row ran
   all_goals repeat' first | obtain ⟨_,_,ran⟩ := bind_ok ran | split at ran | contradiction
   all_goals cases Except.ok.inj ran; outputs; exact clears_first _ _ _
@@ -69,7 +71,7 @@ theorem Unbound.inspect (h : Unbound c) :
 
 theorem Unbound.consume (h : Unbound c) (apart : a ∉ ids) :
     Ensures (· = (run c.decl (fun i => (c.slot i).ty) s (.caseOf a n ids false),s)) (Check.transfer c pc held s (.caseOf a n ids false)) := by
-  simp only [Check.transfer,Slot.exactRoot?,h.local_,Option.bind,bind_assoc,pure_bind,ensures_bind,ensures_pure]
+  simp only [Check.transfer,Slot.exactRoot?,h,Option.bind,bind_assoc,pure_bind,ensures_bind,ensures_pure]
   intros
   rename_i row ran
   have eq : row = ids.foldl (fun x i => mark x i true) (mark s a false) := by
@@ -86,7 +88,7 @@ theorem Unbound.unpack (h : Unbound c) (link : Products c g) (apart : a ∉ ids)
   have eq := link.payload (s := s) a ids
   unfold Ensures at eq
   cases ip : partition c.slot a ids <;> rw [ip] at eq
-  all_goals simp only [Check.transfer,openPositions,h.local_,ip,↓reduceIte,Bool.false_eq_true,bind_assoc,pure_bind,ensures_bind,ensures_pure]
+  all_goals simp only [Check.transfer,openPositions,h,ip,↓reduceIte,Bool.false_eq_true,bind_assoc,pure_bind,ensures_bind,ensures_pure]
   all_goals intros; rename_i row ran; rw [eq row ran]; outputs; exact group_comm (.inl apart)
 
 theorem Unbound.produces (h : Unbound c) (link : Products c g) (apart : Apart op) (local_ : localOp op) :
@@ -94,15 +96,17 @@ theorem Unbound.produces (h : Unbound c) (link : Products c g) (apart : Apart op
   by_cases fixed : Edits.repeated op = false
   · rw [Typing.takeState_vacant (fun a ids eq => by subst op; contradiction)]
     exact simple h fixed apart
-  unfold Edits.repeated at fixed
-  split at fixed <;> try contradiction
-  · exact Unbound.ending
-  · exact h.inject
-  · rename_i a n ids loan
-    cases loan
-    · exact h.consume apart
-    exact h.inspect
-  · exact h.pack
-  · exact h.unpack link apart
+  case neg =>
+    cases op
+    case' bank b => cases b
+    all_goals try contradiction
+    case endLoans => exact Unbound.ending
+    case inject => exact h.inject
+    case caseOf a n ids loan =>
+      cases loan
+      · exact h.consume apart
+      · exact h.inspect
+    case pack => exact h.pack
+    case unpack => exact h.unpack link apart
 
 end Vive.Core.Check.Flow.Plain

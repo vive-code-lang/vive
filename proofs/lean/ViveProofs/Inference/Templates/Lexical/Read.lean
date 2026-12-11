@@ -51,9 +51,12 @@ theorem term_iff (path binder : String) (r z : Tokens) (e : Expr) :
     simp only [first, out]
     sequence_two
   | case8 =>
+    rw [readExpr,bound_read]
+    exact ⟨fun ⟨head,eq⟩ => eq ▸ .bound head, fun h => by cases h; exact ⟨by assumption,rfl⟩⟩
+  | case9 =>
     constructor
     · intro h
-      rw [Elaboration.Templates.readExpr.eq_8] at h <;> first | assumption | cases h
+      rw [Elaboration.Templates.readExpr.eq_9] at h <;> first | assumption | cases h
     · intro h; cases h <;> simp_all
 
 theorem step_iff (path binder : String) (r z : Tokens) (st : Stmt) :
@@ -86,7 +89,7 @@ theorem body_iff (path binder : String) (xs : Array Stmt) (r z : Tokens) :
 
 def dependencies (env : TypeEnv) (declared : String → Bool) (tokens : Tokens) :=
   tokens.filterMap fun t =>
-    if (env.domain (env.asType t.text)).isNone && (Elaboration.Templates.lane? env declared t).isNone then some t.text else none
+    if !env.converts t && (Elaboration.Templates.lane? env declared t).isNone then some t.text else none
 
 def References (env : TypeEnv) (declared : String → Bool) (t : NumericTemplate) (calls : Array String) :=
   ∃ fn stmts tokens, t.decl.value = .function fn ∧ fn.body = .statements stmts ∧

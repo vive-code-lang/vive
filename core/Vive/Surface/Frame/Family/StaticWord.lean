@@ -1,9 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Named
+import Vive.Surface.Frame.CodeColumns.Cells
+import Vive.Surface.Frame.CodeNames.Mask
+import Vive.Surface.Frame.Family.Directive
+import Vive.Surface.Frame.Family.Paths
+import Vive.Surface.Frame.Family.Declarations
 import Vive.Surface.Frame.Logical.CodeScope
+import Vive.Surface.Frame.Logical.Inputs
 import Vive.Surface.Frame.Logical.Rows
-import Vive.Surface.Frame.Operands
-import Vive.Surface.Frame.Projection
+import Vive.Surface.Frame.Operands.Paths
+import Vive.Surface.Frame.Scalar
 import Vive.Surface.IntegerConstant
 
 /-! Check an unsigned constant after applying the enclosing row bindings.
@@ -27,6 +32,25 @@ def endpoint? (e : Expr) : Option Int := do
   let .integer n ← scalarMember? Core.TypeExpr.builtinAtom ty (← NumericMember.named? key.text) | none
   return n
 
+/-- Literal metadata is constant in both static and runtime expressions. -/
+def constantProperty (e : Expr) : Core.Result Int := do
+  if let some n := endpoint? e then return n
+  if let .field owner key := e then
+    if let some n ← byteLiteralProperty? owner key.text then return .ofNat n
+  throw "expected a constant word expression"
+
+/-- A bare family name can refer to an imported declaration. Defer
+    loading its members until the expression selects this operand. -/
+def lengthName? : Expr → Option String
+  | .field (.name t) key => if key.text == "len" && Identifier.valid t.text then some t.text else none
+  | _ => none
+
+def property (books : DeclarationFamily.BookSource) (e : Expr) : Core.Result Int := do
+  let some name := lengthName? e | constantProperty e
+  let codes ← books.get
+  let some group := codes.group? name | throw (codes.unknownFamily name)
+  return .ofNat group.members.size
+
 def includes (op : String) : List Int → Option Bool
   | [] => none
   | x :: rest =>
@@ -47,39 +71,83 @@ def applyWord (path : String) (op : Token) (n : Nat) (arg : Fin n → Except Str
     let some included := includes op.text xs | failAt path op.toSite "S_SYNTAX" "expected a constant word expression"
     return if included then 1 else 0
 
-def eval (path : String) : Expr → Except String Int
+/-- Evaluate the value of a conditional member without evaluating the
+    lexical member name as an expression. -/
+def callOperand (op : Token) (e : Expr) : Expr :=
+  if op.text == "maskof" then (namedArgument? e).elim e Prod.snd else e
+
+theorem operand_size (op : Token) (e : Expr) : sizeOf (callOperand op e) ≤ sizeOf e := by
+  unfold callOperand
+  split
+  · unfold namedArgument?
+    split
+    · split <;> simp <;> omega
+    · simp
+  · exact Nat.le_refl _
+
+def memberMask (path family : String) (op : Token) (group : CodeGroup)
+    (item : Expr) (value : Unit → Except String Int) : Except String Nat := do
+  let some (key,test) := CodeMask.member? item | failAt path op.toSite "S_SYNTAX" "expected a member name in maskof"
+  let bit ← Logical.CodeScope.atPath path ((group.value family key.text true).mapError (key.toSite,·))
+  if test.isSome then
+    if (← value ()) == 0 then return 0
+  return bit
+
+def applyMask (books : DeclarationFamily.BookSource) (path : String) (op : Token) (args : Array Expr)
+    (arg : Fin args.size → Except String Int) : Except String Int := do
+  let some book := args[0]?.bind Expr.bareName? | failAt path op.toSite "S_SYNTAX" "maskof expects a code family"
+  let codes ← Logical.CodeScope.atPath path (books.get.mapError (book.toSite,·))
+  let some group := codes.group? book.text | failAt path book.toSite "S_SYNTAX" (codes.unknownFamily book.text)
+  let bits ← if args.size == 1 then
+    Logical.CodeScope.atPath path ((CodeMask.whole group book.text).mapError (book.toSite,·))
+  else
+    (List.finRange args.size).tail.foldlM (fun mask i => do
+      return mask ||| (← memberMask path book.text op group args[i.val] (fun _ => arg i))) 0
+  return .ofNat bits
+
+def applyCall (books : DeclarationFamily.BookSource) (path : String) (op : Token) (args : Array Expr)
+    (arg : Fin args.size → Except String Int) : Except String Int :=
+  if op.text == "maskof" then applyMask books path op args arg
+  else applyWord path op args.size arg
+
+def eval (books : DeclarationFamily.BookSource) (path : String) : Expr → Except String Int
   | .literal t n => checked path t.toSite n
   | .boolean _ b => pure (if b then 1 else 0)
   | .unary op x => do
-    let n ← eval path x
+    let n ← eval books path x
     if op.text == "!" then return if n == 0 then 1 else 0
     if op.text == "~" then return (UInt64.size : Int) - 1 - n
     if op.text == "-" then checked path op.toSite (-n)
     else failAt path op.toSite "S_SYNTAX" "expected a constant word operator"
   | .binary op lhs rhs => do
-    let x ← eval path lhs
+    let x ← eval books path lhs
     if op.text == "&&" && x == 0 then return 0
     if op.text == "||" && x != 0 then return 1
-    let y ← eval path rhs
+    let y ← eval books path rhs
     let .ok n := IntegerConstant.evaluate path op x y false
       | failAt path op.toSite "S_SYNTAX" s!"invalid static word operation: {x} {op.text} {y}"
     checked path op.toSite n
-  | .call op args => applyWord path op args.size (fun i => eval path args[i.val])
-  | e => match endpoint? e with
-    | some n => checked path e.site n
-    | none => failAt path e.site "S_SYNTAX" "expected a constant word expression"
+  | .call op args => applyCall books path op args (fun i => eval books path (callOperand op args[i.val]))
+  | e => match property books e with
+    | .ok n => checked path e.site n
+    | .error msg => failAt path e.site "S_SYNTAX" msg
 termination_by e => sizeOf e
 decreasing_by
   all_goals first
     | decreasing_tactic
-    | (have small := Array.sizeOf_lt_of_mem (Array.getElem_mem (xs:=args) i.isLt); simp at small ⊢; omega)
+    | exact Nat.lt_of_le_of_lt (operand_size ..) (Nat.lt_of_lt_of_le
+        (Array.sizeOf_lt_of_mem (Array.getElem_mem (xs:=args) i.isLt)) (by simp))
+
+/-- Only a mask call can contain positional columns in a static word. -/
+def arguments (ts : Array Token) :=
+  if ts.any (·.text == "maskof") then Logical.markedInputs ts else ts
 
 /-- Read the same expression grammar used for a logical procedure. -/
-def value (path : String) (tokens : Array Token) (site : Site) : Except String Int := do
+def value (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) : Except String Int := do
   let eof := (tokens.back?.map Token.toSite).getD site
   let (e,_) ← Pass.finish (expression <* expect "<eof>")
-    {path,tokens := tokens.push (eof.token "<eof>"), logicalFrame := true}
-  eval path e
+    {path,tokens := (arguments tokens).push (eof.token "<eof>"), logicalFrame := true}
+  eval books path e
 
 def column (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : Except String String := do
   let some attrs := group.attributes | throw s!"missing column '{table}'"
@@ -97,16 +165,18 @@ def prepare (path : String) (ts : Array Token) (site : Site) : Except String (Ar
   else .ok ts
 
 /-- Resolve names with the same reader as a runtime expression.
-    Only qualified reads require the enclosing vocabulary. -/
+    Qualified reads and selected family lengths use the enclosing vocabulary. -/
 def named (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
     Except String Int := do
-  let ts ← prepare path ts site
-  unless ts.any (·.text.contains ':') do return ← value path ts site
+  let ts ← prepare path (selectOperands ts) site
+  unless ts.any (·.text.contains ':') do return ← value books path ts site
   let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
   let words ← codes.resolveWith path ts (some (column codes))
-  value path words site
+  value books path words site
 
-def binder := Family.parameter true <* expect "="
+def binder (path : String) (ts : Array Token) (i : Nat) :=
+  let (pos,marker) := FamilyDirective.bindingHead ts i
+  Pass.finish (Family.parameter true <* expect marker) {path,tokens:=ts,pos}
 
 def lineEnd (tokens : Array Token) (line i : Nat) :=
   (Logical.Rows.scan tokens line false i false (fun j => tokens[j]!.text != "<eof>")).1
@@ -115,7 +185,7 @@ def atLine (books : DeclarationFamily.BookSource) (path : String) (tokens : Arra
   let stop := lineEnd tokens site.line start
   return (← named books path (tokens.extract start stop) site,stop)
 
-/-- Only a whole initializer can bind a spelling instead of a word. -/
+/-- A whole `nameof` initializer supplies a code member's spelling. -/
 def nameOf? (ts : Array Token) : Option (Token × Nat) := do
   guard (ts[0]?.any (·.text == "nameof") && ts[1]?.any (·.text == "(") && ts.back?.any (·.text == ")"))
   let family ← ts[2]?
@@ -124,18 +194,28 @@ def nameOf? (ts : Array Token) : Option (Token × Nat) := do
   guard (comma || !Template.adjacent ts 2)
   return (family,if comma then 4 else 3)
 
-def initializer (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
+def computed (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
     Except String String := do
   let some (family,start) := nameOf? ts | return toString (← named books path ts site)
   let n ← named books path (ts.extract start (ts.size-1)) site
   let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
-  let some g := codes.group? family.text | failAt path family.toSite "S_SYNTAX" s!"unknown code family '{family.text}'"
+  let some g := codes.group? family.text | failAt path family.toSite "S_SYNTAX" (codes.unknownFamily family.text)
   let some spelling := g.spelling? (toString n)
     | failAt path family.toSite "S_SYNTAX" s!"no member of '{family.text}' has value {n}"
   return spelling
 
+/-- Preserve the token spelling, including escapes, at every substituted
+    use. An unused binding still checks the literal. -/
+def initializer (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
+    Except String String :=
+  if ts.size == 1 && ts[0]!.text.startsWith "\"" then
+    match Core.ByteLiterals.decode ts[0]!.text with
+    | .ok _ => .ok ts[0]!.text
+    | .error msg => failAt path ts[0]!.toSite "S_SYNTAX" msg
+  else computed books path ts site
+
 def read (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (i : Nat) : Except String (String × String × Nat) := do
-  let (key,c) ← Pass.finish binder {path,tokens,pos := i+2}
+  let (key,c) ← binder path tokens i
   let stop := lineEnd tokens tokens[i]!.line c.pos
   let val ← initializer books path (tokens.extract c.pos stop) tokens[i]!.toSite
   return (key,val,stop)

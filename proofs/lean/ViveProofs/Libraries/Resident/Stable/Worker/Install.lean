@@ -41,8 +41,8 @@ theorem install (order : Run (Merge.ordering w) a.map 0 w.n) (s : Bank) :
     ⟨fromPlan order post,.planned rev,enough,after,by simp⟩
   refine Scratch.drop (g.body.site 22) b rfl ?_
   refine dropSlice (g.body.site 23) w w.initial rfl ?_
-  refine At.call g.apply_ (g.body.site 24) (fun t => (t.set 0 (w.root ys)).set 9 z.slot) ran rfl (by exact Nat.le_refl 5)
-    (restore_pair (by simp) (by simp) rfl) ?_
+  refine At.call g.apply_ (g.body.site 24) (fun t => (t.set 0 (w.root ys)).set 9 z.slot) ran rfl
+    (restore_pair rfl) ?_
   refine Scratch.drop (g.body.site 25) z rfl ?_
   exact done final_ (g.body.site 26) rfl
 

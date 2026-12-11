@@ -1,66 +1,84 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Editor.Navigation.Scope
 
-/-! Lookup first checks the whole visible name and then follows the component fields through record types. -/
+/-! A complete visible name wins. For each remaining component, a stored field
+    wins over the qualified name visible at that prefix. -/
 namespace ViveProofs.Diagnostics.Editor
 open Vive.Core
 
 namespace Navigation
 open Vive.Editor
 
-inductive Projection (idx : Index) : Symbol → List String → Symbol → Prop
-  | self : Projection idx s [] s
-  | field (type : idx.fields[s.typeName]? = some record_) (member : record_[name]? = some n)
-      (more : Projection idx n props result) : Projection idx s (name :: props) result
+/-- Specialization preserves the original field's reference identity. -/
+theorem field_site (idx : Index) (receiver : Option Vive.Core.Ty) (field : Symbol) :
+    (idx.memberView receiver field).location = field.location ∧
+    (idx.memberView receiver field).target = field.target := by
+  unfold Index.memberView
+  dsimp only
+  split <;> exact ⟨rfl,rfl⟩
 
-private def field (idx : Index) (key : String) (s : Symbol) : Option (ForInStep Symbol) := do
-  let n ← (← idx.fields[s.typeName]?)[key]?
-  return .yield n
+def stored (idx : Index) (owner : Option Symbol) (key : String) : Option Symbol := do
+  let s ← owner
+  let field ← (← idx.fields[s.typeName]?)[key]?
+  return idx.memberView s.placeType? field
 
-private theorem chain (idx : Index) (keys : List String) (s : Symbol) :
-    forIn keys s (field idx) = some t ↔ Projection idx s keys t := by
-  induction keys generalizing s with
+inductive Projection (idx : Index) (visible : SymbolLookup) : String → Option Symbol → List String → Symbol → Prop
+  | self : Projection idx visible path (some s) [] s
+  | field (type : idx.fields[s.typeName]? = some record_) (member : record_[key]? = some n)
+      (more : Projection idx visible (path ++ "." ++ key) (some (idx.memberView s.placeType? n)) rest result) :
+      Projection idx visible path (some s) (key :: rest) result
+  | lexical (missing : stored idx owner key = none)
+      (more : Projection idx visible (path ++ "." ++ key) (visible (path ++ "." ++ key)) rest result) :
+      Projection idx visible path owner (key :: rest) result
+
+private abbrev Place := MProd (Option Symbol) String
+
+private def step (idx : Index) (env : SymbolLookup) (key : String) (cursor : Place) : Option (ForInStep Place) :=
+  let path := cursor.snd ++ "." ++ key
+  some (.yield ⟨stored idx cursor.fst key <|> env path, path⟩)
+
+private theorem chain (idx : Index) (env : SymbolLookup) (keys : List String) (path : String) (owner : Option Symbol) :
+    (forIn keys ⟨owner,path⟩ (step idx env)).bind (·.fst) = some t ↔ Projection idx env path owner keys t := by
+  induction keys generalizing path owner with
   | nil =>
-    constructor
-    · intro eq;cases Option.some.inj eq;exact .self
-    · intro path;cases path;rfl
+    change owner = some t ↔ _
+    exact ⟨fun h => by subst owner; exact .self, fun h => by cases h; rfl⟩
   | cons key keys ih =>
     rw [List.forIn_cons]
+    let next := path ++ "." ++ key
+    change (forIn keys ⟨stored idx owner key <|> env next,next⟩ (step idx env)).bind (·.fst) = some t ↔ _
+    rw [ih]
     constructor
-    · intro hit
-      obtain ⟨move,lookup,rest⟩ := Option.bind_eq_some.mp hit
-      unfold field at lookup
-      obtain ⟨record_,ty,lookup⟩ := Option.bind_eq_some.mp lookup
-      obtain ⟨n,member,lookup⟩ := Option.bind_eq_some.mp lookup
-      cases Option.some.inj lookup
-      exact .field ty member ((ih _).mp rest)
-    · intro path
-      cases path with
-      | field ty member more =>
-        have h := (ih _).mpr more
-        simpa [field,ty,member] using h
+    · intro more
+      cases hit : stored idx owner key with
+      | none => exact .lexical hit (by simpa [hit] using more)
+      | some n =>
+        rw [hit] at more
+        obtain ⟨s,rfl,lookup⟩ := Option.bind_eq_some.mp hit
+        obtain ⟨record_,ty,found⟩ := Option.bind_eq_some.mp lookup
+        obtain ⟨field,member,view⟩ := Option.bind_eq_some.mp found
+        cases Option.some.inj view
+        exact .field ty member more
+    · intro h
+      cases h with
+      | field ty member more => simpa [stored,ty,member] using more
+      | lexical missing more => simpa [missing] using more
 
-def Member (i : Index) (visible : Symbols) (name : String) (s : Symbol) :=
-  visible[name]? = some s ∨ (visible[name]? = none ∧ ∃ base fields root, name.splitOn "." = base :: fields ∧
-    visible[base]? = some root ∧ Projection i root fields s)
+def Member (i : Index) (visible : SymbolLookup) (name : String) (s : Symbol) :=
+  visible name = some s ∨ (visible name = none ∧ ∃ base fields, name.splitOn "." = base :: fields ∧
+    Projection i visible base (visible base) fields s)
 
-theorem member_iff (i : Index) (env : Symbols) : i.lookup? env key = some s ↔ Member i env key s := by
+theorem member_iff (i : Index) (env : SymbolLookup) : i.lookup? env key = some s ↔ Member i env key s := by
   unfold Index.lookup? Member
-  cases hit : env[key]? with
+  cases hit : env key with
   | some local_ => simp
   | none =>
     cases split_ : key.splitOn "." with
     | nil => simp
     | cons first xs =>
-      cases root : env[first]? with
-      | none => simp [root,and_assoc,exists_and_left]
-      | some sym =>
-        simp only [root,pure_bind,bind_pure]
-        change forIn xs sym (field i) = some s ↔ _
-        rw [chain]
-        simp [root,and_assoc,exists_and_left]
-
+      change (forIn xs ⟨env first,first⟩ (step i env)).bind (·.fst) = some s ↔ _
+      rw [chain]
+      simp [and_assoc,exists_and_left]
 
 end Navigation
-
 end ViveProofs.Diagnostics.Editor

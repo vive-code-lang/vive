@@ -35,16 +35,16 @@ private theorem advance (inside : pos ≤ last) (r : UInt64) (choice : seen = 0 
     PC g pol 10 m ((state w xs last prior pos seen b).put 11 r) (result w xs m) := by
   let body := g.candidate_
   have size := w.sized
-  refine At.drop (body.site 10) r rfl rfl ?_
+  refine At.drop (body.site 10) r rfl ?_
   refine testEq (body.site 11) (i := pos) (j := last) rfl rfl (by omega) (by omega) ?_ ?_
   · intro _
-    refine At.write (body.site 17) 5 seen rfl ?_
+    refine At.set (body.site 17) seen rfl ?_
     exact At.finish (body.site 18) (args w xs (some seen)) rfl ⟨some seen,rfl,rfl,rfl,choice⟩
   · intro ne
-    refine At.write (body.site 12) 8 pos.toUInt64 rfl ?_
-    refine At.compute (body.site 13) 12 (Library.word_sub inside) rfl ?_
+    refine At.set (body.site 12) pos.toUInt64 rfl ?_
+    refine At.bin (body.site 13) (Library.word_sub inside) rfl ?_
     refine selectMin (body.site 14) (left := last-pos) (right := last/8) (by omega) (by omega) rfl rfl ?_
-    refine At.compute (body.site 15) 9 (add pos (distance last pos)) rfl (At.jump (body.site 16) ?_)
+    refine At.bin (body.site 15) (add pos (distance last pos)) rfl (At.jump (body.site 16) ?_)
     exact At.rebase (next (by omega)) rfl
 
 include accepts live limit in
@@ -56,7 +56,7 @@ private theorem sample (hasStride : 8 ≤ last) {prior pos : Nat} (order : prior
   · intro r _
     refine At.zero (body.site 8) r rfl ?_ ?_
     · intro _
-      refine At.write (body.site 19) 5 0 rfl ?_
+      refine At.set (body.site 19) 0 rfl ?_
       exact At.finish (body.site 20) (args w xs (some 0)) rfl ⟨some 0,rfl,rfl,rfl,.inl rfl⟩
     · intro _
       have tick (v : UInt64) (flag : v = 0 ∨ v = 1) : ∀ s,
@@ -65,7 +65,7 @@ private theorem sample (hasStride : 8 ≤ last) {prior pos : Nat} (order : prior
         refine advance g limit inside r flag s ?_
         intro lt bank
         exact sample hasStride (prior := pos) (pos := pos+distance last pos) (by omega) (by unfold distance; omega) v flag bank
-      refine At.selectEq (body.site 9) r 1 seen rfl rfl rfl (fun _ => rfl) ?_ ?_
+      refine At.selectEq (body.site 9) r 1 seen rfl rfl rfl ?_ ?_
       · intro _; exact At.rebase (tick 1 (.inr rfl)) rfl
       · intro _; exact At.rebase (tick seen choice) rfl
   · intro deny
@@ -78,21 +78,21 @@ theorem run : Produces p pol (Machine.frame g.candidate.proc (args w xs none)) m
   let body := g.candidate_
   refine beginWorker body (s := entry w xs Bank.empty) (n := 14) ?_
     (by simp only [args,Window.childArgs,Window.args,Array.toList_append]; rfl)
-  refine At.write (body.site 0) 13 w.n.toUInt64 rfl ?_
+  refine At.set (body.site 0) w.n.toUInt64 rfl ?_
   refine testLE (body.site 1) (i := 32) (j := w.n) (by decide) w.sized rfl rfl ?_ ?_
   · intro large
     let last := w.n-1
     let step := last/8
     have size := w.sized
-    refine At.compute (body.site 2) 6 (Library.word_sub (a := w.n) (b := 1) (by omega)) rfl ?_
-    refine At.compute (body.site 3) 7 (shifted (j := last) (by omega) 3 (by decide)) rfl ?_
-    refine At.write (body.site 4) 8 0 rfl ?_
-    refine At.write (body.site 5) 9 step.toUInt64 rfl ?_
-    refine At.write (body.site 6) 10 0 rfl ?_
+    refine At.bin (body.site 2) (Library.word_sub (a := w.n) (b := 1) (by omega)) rfl ?_
+    refine At.bin (body.site 3) (shifted (j := last) (by omega) 3 (by decide)) rfl ?_
+    refine At.set (body.site 4) 0 rfl ?_
+    refine At.set (body.site 5) step.toUInt64 rfl ?_
+    refine At.set (body.site 6) 0 rfl ?_
     exact At.rebase (sample g accepts live (prior := 0) (pos := step) (last := last)
       (by omega) (by omega) (Nat.zero_le _) (by omega) 0 (.inl rfl)) rfl
   · intro _
-    refine At.write (body.site 19) 5 0 rfl ?_
+    refine At.set (body.site 19) 0 rfl ?_
     exact At.finish (body.site 20) (args w xs (some 0)) rfl ⟨some 0,rfl,rfl,rfl,.inl rfl⟩
 
 end Unstable.Candidate

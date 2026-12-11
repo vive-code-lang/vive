@@ -3,13 +3,10 @@ from contextlib import contextmanager
 import json
 from pathlib import Path
 import shutil
-import subprocess
 import tempfile
-import unittest
 
-from benchmarks.build import lake_for
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import ProviderTestCase, collection_rows
 from surface.tests.component import test_std_vector_resident_find as resident_find
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -19,21 +16,8 @@ LIBRARY = ROOT/'surface/std/vector.vive'
 CORE = ROOT/'core/std/vector_transfer.vive'
 
 
-class StandardVectorBooleanQueries(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
-    @classmethod
-    def setUpClass(cls):
-        temporary = tempfile.TemporaryDirectory(prefix='vive-vector-bool-tests-')
-        cls.addClassCleanup(temporary.cleanup)
-        cls.directory = Path(temporary.name)
-        cls._provider = None
-
-    def setUp(self):
-        if type(self)._provider is None:
-            type(self)._provider = self.provider(CORE, self.directory)
-        self.library = type(self)._provider
+class StandardVectorBooleanQueries(ProviderTestCase):
+    provider_path = CORE
 
     @contextmanager
     def tree(self, treatment):
@@ -163,14 +147,6 @@ class StandardVectorBooleanQueries(unittest.TestCase):
                         target = self.directory/('bool-refusal-'+row['id']+'-'+mode+'.vive')
                         target.write_text(core)
                         self.core_admits(target)
-                        case = ','.join(map(str, row['inputs']))+'/-1'
-                        result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
-                            'env', 'lean', '--run', ROOT/supplemental['reference'], target, case],
-                            capture_output=True, text=True, timeout=120)
-                        self.assertEqual(result.returncode, 0,
-                                         f'actual Reference exit {result.returncode}\n{result.stdout}{result.stderr}')
-                        lines = result.stdout.splitlines()
-                        self.assertEqual(len(lines), 1, result.stdout+result.stderr)
-                        self.assertEqual(json.loads(lines[0]), row['reference_expected'])
+                        self.assertEqual(collection_rows(target, [row]), [row['reference_expected']])
                         observed += 1
         self.assertEqual(observed, 8)

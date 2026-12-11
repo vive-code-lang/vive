@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Iteration.Contents
-import Vive.Compiler.Correspondence.Sources
+import Vive.Certification.Traversal
+import Vive.Compiler.Correspondence.Iteration.Check
+import Vive.Compiler.Correspondence.Catalog
+import Vive.Compiler.Correspondence.Values
 
 namespace Vive.Compiler.Correspondence.Iteration
 open Core Reference Frame Frame.Order
@@ -13,8 +15,8 @@ private def literal (s : Script) (name : String) : Result Literal := do
 /-- Locate a loop in the typed command schedule, before symbol relocation
     or SSA. The original binder token remains in the script. -/
 def resolve (s : Script) (loop : Surface.Frame.CountLoop) : Result Range := do
-  let operands := Check.OperandScope.ofProc (ValueInputs.bodyScope s.frame)
-  let label := fun n => (s.frame.labels.lookup n).elim (throw s!"unknown loop label '{n}'") pure
+  let operands := s.operands.get.val
+  let label := fun n => (s.labels.val.lookup n).elim (throw s!"unknown loop label '{n}'") pure
   let item : Option Item ← loop.item.mapM fun
     | .index dst => do return Surface.Frame.RangeItem.index (← operands.index dst)
     | .byte dst src => do return .byte (← operands.index dst) (← operands.index src)
@@ -34,16 +36,14 @@ def CheckedRange (s : Order.Program) (width : Nat) (loop : Surface.Frame.CountLo
   ∃ r, resolve s.script loop = .ok r ∧ Valid r s width
 
 private def all (s : Order.Program) (width : Nat) :
-    (xs : List Surface.Frame.CountLoop) → Result (PLift (∀ loop ∈ xs, CheckedRange s width loop))
-  | [] => .ok ⟨by simp⟩
-  | loop::xs => do
+    (xs : List Surface.Frame.CountLoop) → Result (PLift (∀ loop ∈ xs, CheckedRange s width loop)) :=
+  Certification.all fun loop => do
     let at_ := fun e => s!"line {loop.binder.line}, column {loop.binder.column}, '{loop.binder.text}': {e}"
     match h : resolve s.script loop with
     | .error e => throw (at_ e)
     | .ok r =>
       let valid ← (certify r s width).mapError at_
-      let more ← all s width xs
-      return ⟨List.forall_mem_cons.mpr ⟨⟨r,h,valid.down⟩,more.down⟩⟩
+      return ⟨r,h,valid.down⟩
 
 def CheckedBody (t : Expansion commands ctx graph q) (count : Nat) : Prop :=
   count = t.script.counts.length ∧ ∀ loop ∈ t.script.counts, CheckedRange t.source q.decl.slots.length loop

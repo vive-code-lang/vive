@@ -32,12 +32,12 @@ theorem budget (width : i < UInt64.size) :
     obtain ⟨fuel,_,_,_,ran,rfl,rfl,rfl⟩ := h
     exact ⟨fuel,ran⟩
   refine Produces.start g.credit_ (s := Bank.empty.set 0 (reg i)) (n := 7) ?_ rfl
-  refine At.write (g.credit_.site 0) 6 i.toUInt64 rfl ?_
-  refine At.call g.scale (g.credit_.site 1) (·.put 2 4) (scale g) rfl (by exact Nat.le_refl 1) rfl ?_
+  refine At.set (g.credit_.site 0) i.toUInt64 rfl ?_
+  refine At.call g.scale (g.credit_.site 1) (·.put 2 4) (scale g) rfl (restore_set rfl) ?_
   refine At.write (g.credit_.site 2) 3 16 rfl ?_
   refine At.write (g.credit_.site 3) 4 8 rfl ?_
-  refine At.compute (g.credit_.site 4) 5 (shiftedFour width) rfl ?_
-  refine At.compute (g.credit_.site 5) 1 (add 8 (i/16)) rfl ?_
+  refine At.bin (g.credit_.site 4) (shiftedFour width) rfl ?_
+  refine At.bin (g.credit_.site 5) (add 8 (i/16)) rfl ?_
   exact At.finish (g.credit_.site 6) (args i (reg (credit i))) rfl ⟨rfl,rfl,rfl⟩
 
 theorem threshold (width : i < UInt64.size) :
@@ -47,8 +47,8 @@ theorem threshold (width : i < UInt64.size) :
     obtain ⟨fuel,_,_,_,ran,rfl,rfl,rfl⟩ := h
     exact ⟨fuel,ran⟩
   refine Produces.start g.leaf_ (s := Bank.empty.set 0 (reg i)) (n := 4) ?_ rfl
-  refine At.write (g.leaf_.site 0) 3 i.toUInt64 rfl ?_
-  refine At.call g.scale (g.leaf_.site 1) (·.put 1 4) (scale g) rfl (by exact Nat.le_refl 1) rfl ?_
+  refine At.set (g.leaf_.site 0) i.toUInt64 rfl ?_
+  refine At.call g.scale (g.leaf_.site 1) (·.put 1 4) (scale g) rfl (restore_set rfl) ?_
   refine At.write (g.leaf_.site 2) 2 16 rfl ?_
   refine At.branch (g.leaf_.site 3) (i ≤ 16) ?_ ?_ ?_
   · rw [←Library.cmp_le width (b := 16) (by decide)]; rfl
@@ -115,7 +115,7 @@ include range in
 private theorem advance (next : Next g pol v testing i) (ready : v.ready m) (budget : used < UInt64.size)
     (fits : ∀ k, k+1 = j → v.order.le (v.read m k) (v.read m j)) (b : Bank) :
     PC g pol 31 m (state v testing i used b) (result g.h v testing i j used m) := by
-  refine At.compute (g.insertion.site 31) 6 (v.after i) rfl (At.jump (g.insertion.site 32) ?_)
+  refine At.bin (g.insertion.site 31) (v.after i) rfl (At.jump (g.insertion.site 32) ?_)
   apply At.weaken (At.rebase (next m used ready budget) rfl)
   rintro tag out t ⟨st,total,ok,fields,valid,allow,pass⟩
   exact ⟨st,total,ok,fields,valid,allow,.advance range fits pass⟩
@@ -135,13 +135,13 @@ private theorem interchange (ready : v.ready m) (pos : k+1 ≤ i) (budget : char
     cases testing
     · simp [flag,charge]
     · exact inc used
-  refine At.compute (g.insertion.site 26) 5 count rfl ?_
+  refine At.bin (g.insertion.site 26) count rfl ?_
   have left : k+1 < v.n := by omega
   have right : k < v.n := by omega
   refine At.store (v.window g.h) (g.insertion.site 27) (value := prior) rfl rfl rfl (a.index left) a.sized a.external ?_
   refine At.store (v.window g.h) (g.insertion.site 28) (value := key) rfl rfl rfl (a.index right) a.sized a.external ?_
   obtain ⟨valid,same,kept⟩ := a.writePair ready left right hx hy
-  refine At.write (g.insertion.site 29) 12 (v.pos k).toUInt64 rfl (At.jump (g.insertion.site 30) ?_)
+  refine At.set (g.insertion.site 29) (v.pos k).toUInt64 rfl (At.jump (g.insertion.site 30) ?_)
   apply At.weaken (At.rebase (more _ valid budget kept) rfl)
   rintro ok out last ⟨status,total,tag,fields,live,permit,pass⟩
   rw [same] at pass
@@ -164,7 +164,7 @@ private theorem shift (ready : v.ready m) (pos : k+1 ≤ i) (budget : used < UIn
   refine At.branch (g.insertion.site 23) (allowance g.h.shape.plain i ≤ used) ?_ ?_ ?_
   · rw [←Library.cmp_le bound budget]; rfl
   · intro halt
-    refine At.write (g.insertion.site 24) 4 0 rfl ?_
+    refine At.set (g.insertion.site 24) 0 rfl ?_
     exact At.finish (g.insertion.site 25) (args v true (word 0)) rfl
       ⟨.stopped,used,rfl,rfl,ready,by simp,.stopped rfl range earlier halt⟩
   · intro can
@@ -180,16 +180,16 @@ private theorem inner (next : Next g pol v testing i) {j used : Nat} {m : Memory
     cases j with
     | zero => omega
     | succ k =>
-      refine At.compute (g.insertion.site 14) 13 (v.prior k) rfl ?_
+      refine At.bin (g.insertion.site 14) (v.prior k) rfl ?_
       have left : k < v.n := by omega
       refine At.load (v.window g.h) (g.insertion.site 15) rfl rfl (fun _ => rfl) (a.index left) a.sized ?_ ?_
       · intro prior hy
         refine At.borrow (g.insertion.site 16) key rfl ?_
         refine At.borrow (g.insertion.site 17) prior rfl ?_
-        refine At.write (g.insertion.site 18) 17 1 rfl ?_
+        refine At.set (g.insertion.site 18) 1 rfl ?_
         obtain ⟨fuel,r,ran,compare⟩ := a.compareKeys hx hy
-        refine At.call g.h.reference (g.insertion.site 19) (·.put 17 r) ran rfl (by exact Nat.le_refl 3)
-          (restore_set (by simp) rfl) ?_
+        refine At.call g.h.reference (g.insertion.site 19) (·.put 17 r) ran rfl
+          (restore_set rfl) ?_
         refine At.endLoans (g.insertion.site 36) rfl ?_
         refine At.zero (g.insertion.site 20) r rfl ?_ ?_
         · intro earlier
@@ -212,22 +212,22 @@ private theorem inner (next : Next g pol v testing i) {j used : Nat} {m : Memory
 include range in
 private theorem grant (more : ∀ b, PC g pol 13 m (inserting g.h v testing i i used key b) P) (b : Bank) :
     PC g pol 4 m (loaded v testing i used key b) P := by
-  refine At.compute (g.insertion.site 4) 8 (v.distance i) rfl ?_
+  refine At.bin (g.insertion.site 4) (v.distance i) rfl ?_
   by_cases plain : g.h.shape.plain = true
   · refine At.write (g.insertion.site 5) 9 1 (by rw [plain]; rfl) ?_
     refine At.test (g.insertion.site 6) false rfl ?_
     have sum : i.toUInt64 + 1 = (allowance g.h.shape.plain i).toUInt64 := by rw [allowance,if_pos plain,inc]
-    refine At.compute (g.insertion.site 7) 10 sum rfl (At.jump (g.insertion.site 8) ?_)
-    refine At.write (g.insertion.site 12) 12 (v.pos i).toUInt64 rfl ?_
+    refine At.bin (g.insertion.site 7) sum rfl (At.jump (g.insertion.site 8) ?_)
+    refine At.set (g.insertion.site 12) (v.pos i).toUInt64 rfl ?_
     exact At.rebase more rfl
   · refine At.write (g.insertion.site 5) 9 0 (by rw [if_neg plain]; rfl) ?_
     refine At.test (g.insertion.site 6) true rfl ?_
     obtain ⟨fuel,ran⟩ := Credit.run (m := m) (pol := pol) g (Nat.lt_trans range v.sized)
     refine At.clear (g.insertion.site 9) 11 rfl ?_
-    refine At.call g.h.credit (g.insertion.site 10) (·.set 11 (reg (credit i))) ran rfl (by exact Nat.le_refl 2)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.h.credit (g.insertion.site 10) (·.set 11 (reg (credit i))) ran rfl
+      (restore_set rfl) ?_
     refine At.write (g.insertion.site 11) 10 (allowance g.h.shape.plain i).toUInt64 (by rw [allowance,if_neg plain]; rfl) ?_
-    refine At.write (g.insertion.site 12) 12 (v.pos i).toUInt64 rfl ?_
+    refine At.set (g.insertion.site 12) (v.pos i).toUInt64 rfl ?_
     exact At.rebase more rfl
 
 include a in
@@ -246,7 +246,7 @@ private theorem loop {i : Nat} (fit : v.pos i < UInt64.size) (m : Memory) (used 
         ⟨.refused,used,rfl,rfl,ready,fun _ => a.refuse ready inside bad,.refused inside⟩
   · intro high
     unfold View.pos at high
-    refine At.write (g.insertion.site 33) 4 1 rfl ?_
+    refine At.set (g.insertion.site 33) 1 rfl ?_
     exact At.finish (g.insertion.site 34) (args v testing (word 1)) rfl
       ⟨.complete,used,rfl,rfl,ready,by simp,.done (by omega)⟩
 termination_by v.n-i
@@ -256,8 +256,8 @@ include a in
 theorem run (safe : v.pos 1 < UInt64.size) (ready : v.ready m) :
     Produces p pol (Machine.frame g.h.insertion.proc (args v testing none)) m (result g.h v testing 1 1 0 m) := by
   refine Produces.start g.insertion (n := 18) (s := entry v testing Bank.empty) ?_ rfl
-  refine At.write (g.insertion.site 0) 5 0 rfl ?_
-  refine At.compute (g.insertion.site 1) 6 (v.after 0) rfl ?_
+  refine At.set (g.insertion.site 0) 0 rfl ?_
+  refine At.bin (g.insertion.site 1) (v.after 0) rfl ?_
   exact At.rebase (loop g a (i := 1) safe m 0 ready (by decide)) rfl
 
 end Repair

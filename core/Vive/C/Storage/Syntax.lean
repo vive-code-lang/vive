@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Operators
 import Vive.C.Storage.Layout
 
 /-! C expressions that can designate stored objects, members and

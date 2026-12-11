@@ -25,25 +25,6 @@ theorem Ordered.item {i : Nat} (order : Ordered lib rs name h xs ys) (hit : ys[i
     | zero => cases hit; exact ⟨_,rfl,one⟩
     | succ i => exact ih hit
 
-private abbrev State (lib : Program) := MProd (List Proc) (List (Template lib))
-
-private def Produced {lib} (rs : List Record) (name : Naming) (helper : String → String)
-    (x : Request) (before : State lib) (out : ForInStep (State lib)) :=
-  ∃ d notes, Derived lib rs name helper x d ∧ out = .yield ⟨d :: before.1,notes⟩
-
-private theorem scan {step : Request → State lib → Result (ForInStep (State lib))}
-    (run : forIn (xs : List Request) init step = .ok out)
-    (each : ∀ x v y, step x v = .ok y → Produced rs name h x v y) :
-    ∃ made, Ordered lib rs name h xs made ∧ out.1 = made.reverse ++ init.1 := by
-  induction xs generalizing init with
-  | nil => cases Except.ok.inj run; exact ⟨[],.nil,rfl⟩
-  | cons x xs ih =>
-    rw [List.forIn_cons] at run
-    obtain ⟨_,one,rest⟩ := Result.bind_ok run
-    obtain ⟨d,notes,from_,rfl⟩ := each _ _ _ one
-    obtain ⟨later,order,eq⟩ := ih rest
-    exact ⟨d :: later,.cons from_ order,by simpa using eq⟩
-
 def Built (lib : Program) (rs : List Record) (req : List Request) (name : Naming) (symbols : String → String)
     (out : List Proc) :=
   ∃ made : List Proc, ∃ notes : List (Template lib), Ordered lib rs name symbols req made ∧
@@ -66,6 +47,21 @@ theorem derived (read : Keys.derive lib records k t name h = .ok (d,needed)) : D
     | split at read
     | contradiction
 
+private theorem ordered (xs : List Request) (rev : List Proc) (seen : List (Template lib))
+    (run : generateWorkers lib rs name sym xs rev seen = .ok out) :
+    ∃ made, ∃ notes : List (Template lib), Ordered lib rs name sym xs made ∧
+      out = rev.reverse ++ made ++ notes.map (fun d => helper sym d.val) := by
+  induction xs generalizing rev seen with
+  | nil =>
+    cases run
+    exact ⟨[],seen,.nil,by simp [List.reverseAux_eq,helper]⟩
+  | cons x xs ih =>
+    obtain ⟨k,t⟩ := x
+    obtain ⟨⟨d,demands⟩,recipe,run⟩ := Result.bind_ok run
+    obtain ⟨_,_,run⟩ := Result.bind_ok run
+    obtain ⟨made,notes,order,last⟩ := ih _ _ run
+    exact ⟨d::made,notes,.cons (derived recipe) order,by simpa using last⟩
+
 theorem fromLibrary (run : generateFrom input records req name symbols = .ok out) :
     (req = [] ∧ out = []) ∨ ∃ lib, input.get = .ok lib ∧ Built lib records req name symbols out := by
   unfold generateFrom at run
@@ -76,18 +72,7 @@ theorem fromLibrary (run : generateFrom input records req name symbols = .ok out
   right
   simp only [pure_bind] at run
   obtain ⟨lib,read,run⟩ := Result.bind_ok run
-  obtain ⟨⟨methods,notes⟩,walk,done⟩ := Result.bind_ok run
-  have order := scan (rs := records) (name := name) (h := symbols) walk (by
-    rintro ⟨k,ty⟩ ⟨prior,helpers⟩ y one
-    obtain ⟨⟨d,_⟩,recipe,one⟩ := Result.bind_ok one
-    obtain ⟨_,_,one⟩ := Result.bind_ok one
-    cases Except.ok.inj one
-    exact ⟨_,_,derived recipe,rfl⟩)
-  obtain ⟨made,exact_,eq⟩ := order
-  refine ⟨lib,read,made,notes,exact_,?_⟩
-  cases Except.ok.inj done
-  change methods = made.reverse ++ [] at eq
-  rw [eq]
-  simp [helper]
+  obtain ⟨made,notes,order,last⟩ := ordered req [] [] run
+  exact ⟨lib,read,made,notes,order,last⟩
 
 end ViveProofs.Diagnostics.KeySources

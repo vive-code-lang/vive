@@ -20,7 +20,7 @@ theorem independent (h : Expression p x y) : Independent x ↔ Independent y := 
   induction x using Independent.induct generalizing y with
   | case1 => cases h; simp [Independent]
   | case2 _ _ ih => cases h with | unary e => simpa [Independent] using ih e
-  | case3 _ _ ih => cases h with | field _ e => simpa [Independent] using ih e
+  | case3 _ _ ih => cases h with | field e _ => simpa [Independent] using ih e
   | case4 _ _ ih => cases h with | propagate e => simpa [Independent] using ih e
   | case5 _ _ _ ia ib =>
     cases h with | binary a b => simpa [Independent] using and_congr (ia a) (ib b)

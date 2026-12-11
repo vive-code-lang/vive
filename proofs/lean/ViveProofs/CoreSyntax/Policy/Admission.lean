@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.ProcedureNames
-import Vive.Compiler.Load
+import Vive.Compiler.Check
 import ViveProofs.CoreSyntax.Policy.Retarget
 import ViveProofs.CoreSyntax.Policy.Inference
 
@@ -10,18 +10,18 @@ import ViveProofs.CoreSyntax.Policy.Inference
     discharges the requirement during this check. -/
 namespace ViveProofs.CoreSyntax.Policy
 open Vive.Core (Checked CheckedProc ProcInstance Line)
-open Vive.Core.Requirements (Application Inference Table Context)
+open Vive.Core.Requirements (Inference Table Context)
 open Vive.Core.Effects (Permit)
 open Inventory (Limited)
 
-structure Review (p : Checked) (q : CheckedProc) (pc : Nat) (ln : Line) (a : Application) (ps : List Permit) where
+structure Review (p : Checked) (q : CheckedProc) (pc : Nat) (ln : Line) (a : ProcInstance) (ps : List Permit) where
   site : Limited q pc ln a ps
   safety : Checked
   visits : List ProcInstance
   scope : ∃ unit, unit.checked = p ∧ Vive.Core.Admission.Safety unit safety visits
   caller : CheckedProc
   lookup : safety.findProc? caller.decl.name = some caller
-  app : Application
+  app : ProcInstance
   selected : Selection p q pc a caller app
   placed : Limited caller pc ln app ps
   table : Table
@@ -50,13 +50,13 @@ theorem Review.concrete (r : Review p q pc ln a ps) (mono : q.decl.params = []) 
 theorem Review.specialized (r : Review p q pc ln a ps) (mono : r.app.types = []) :
     Discharged r.trace.ctx r.app ps := r.reviewed.monomorphic mono
 
-def Resources (ctx : Context) (a : Application) (ps : List Permit) :=
+def Resources (ctx : Context) (a : ProcInstance) (ps : List Permit) :=
   ∃ w iso target, ctx.workers = some w ∧ worker w a ∧ ctx.isolation.get = .ok iso ∧
-    ctx.program.selectMethod (instanceOf a) = .ok target ∧
+    ctx.program.selectMethod a = .ok target ∧
     let c := analysis ctx iso
     let slots := parameters c target
     (∀ p ∈ ps, ∃ bound, Resolved ctx.program.records slots p bound) ∧
-      (Safe c target ∨ ∃ flow, Vive.Core.Effects.infer c (instanceOf a) false = .ok flow ∧
+      (Safe c target ∨ ∃ flow, Vive.Core.Effects.infer c a false = .ok flow ∧
         ∀ e ∈ flow.effects, Covered ctx.program.records slots ps e)
 
 theorem Discharged.resources (d : Discharged ctx app ps) : Resources ctx app ps := by

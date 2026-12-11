@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Resolve.Opcode
 import ViveProofs.CoreSyntax.StorageOp.Integer.Resolution
 import ViveProofs.CoreSyntax.StorageOp.Integer.Opcode
 import ViveProofs.CoreSyntax.StorageOp.Fixed
@@ -12,7 +13,8 @@ open Check (resolveOp)
 
 theorem checked_iff (fn : IntFn) : resolveOp p s (spelling fn::out::args) = .ok op ↔
     Meaning s fn out args op := by
-  simp only [resolveOp,parse_iff.mpr (rfl : spelling fn = spelling fn),bind_pure,resolve_iff]
+  have group : Vive.Source.StorageOp.group? (spelling fn) = some .integer := by cases fn <;> rfl
+  simp only [resolveOp,List.headD_cons,group,parse_iff.mpr (rfl : spelling fn = spelling fn),bind_pure,resolve_iff]
 
 private theorem roles (fn : IntFn) : Fixed integerOps (spelling fn)
     (if fn.unary then [.place,.integer] else [.place,.integer,.integer]) := by

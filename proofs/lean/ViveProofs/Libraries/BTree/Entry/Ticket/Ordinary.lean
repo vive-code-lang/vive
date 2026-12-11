@@ -35,20 +35,20 @@ theorem worker {v : Arena} (g : Layout p q v.projection) (x : Needle v) (ok : Va
     ∃ n pos, Returns p pol n (Machine.frame q (args x)) m pos.hit (result x false pos) (after_ x pos m) ∧ pos.valid x := by
   obtain ⟨_,pos,ran,valid⟩ := recover (pol:=pol) (m:=m) g.lookupJob x ok
   have proof : ∃ n, Returns p pol n (Machine.frame q (args x)) m pos.hit (result x false pos) (after_ x pos m) := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     let u := (Bank.empty.set 0 (some v.object)).set 1 (some x.needle)
     refine Produces.start g.body (n:=5) (s:=u) ?_ rfl
     cases pos with
     | occupied i =>
       let dst := result x false (.occupied i)
       refine At.call g.lookup (g.body.site 0) (fun z => ((z.set 0 none).set 2 (some (occupied v i))).set 3 (some (v.value i))) ran rfl
-        (by exact Nat.le_refl 5) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+        (Resident.restore_three rfl) ?_
       refine Into.dispose (g.body.site 1) x.needle rfl ?_
       exact At.finish (g.body.site 2) dst rfl ⟨rfl,rfl,rfl⟩
     | vacant a j =>
       let dst := result x false (.vacant a j)
       refine At.call g.lookup (g.body.site 0) (fun z => ((z.set 0 none).set 1 none).set 4 (some (vacant x a j))) ran rfl
-        (by exact Nat.le_refl 5) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+        (Resident.restore_three rfl) ?_
       exact At.finish (g.body.site 3) dst rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨n,h⟩ := proof
   exact ⟨n,pos,h,valid⟩

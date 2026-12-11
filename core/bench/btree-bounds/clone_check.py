@@ -1,13 +1,12 @@
 """Fork forward, reverse and bounded map cursors and advance them independently."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
 import tempfile
 
-from check import CORE, HERE, MASK, keys
+from check import Call, check_calls, CORE, HERE, MASK, keys
 from range_check import fold
 
 
@@ -25,7 +24,7 @@ def check(tmp,sanitize):
     inputs=''.join(' '.join(map(str,c))+'\n' for c in cases)
     observed=sp.check_output([tmp/'cursor'],input=''.join(' '.join(map(str,(*c,-1)))+'\n' for c in cases),text=True).splitlines()
     rust=sp.check_output([tmp/'stock','clone'],input=inputs,text=True).splitlines()
-    refs=0
+    calls = []
     for i,(c,out,stock) in enumerate(zip(cases,observed,rust,strict=True)):
         n,_,prune,b,_,flags,reverse,prefix,_=c
         seq=keys(n,prune)
@@ -36,9 +35,9 @@ def check(tmp,sanitize):
         for key in seq[prefix:]:h=fold(h,key,False)
         assert out==f'1 {h}' and stock==f'ok {h}',(c,out,stock,h)
         if i%547==0:
-            ref=json.loads(sp.check_output([native,'reference',src,'direction_clone',*map(str,c),'--fuel','8000000']))
-            assert ref==dict(status='ok',result=h);refs+=1
-    print(f'{len(cases)} independent map cursor histories, {refs} Reference')
+            calls.append(Call('direction_clone', c, h, fuel=8_000_000))
+    check_calls(src, calls, CORE)
+    print(f'{len(cases)} independent map cursor histories, {len(calls)} Reference')
 
 
 if __name__=='__main__':

@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-from support import products, run, tape
+from support import check_retain, products, run, tape
 
 here = Path(__file__).resolve().parent
 issuer, out = map(Path, sys.argv[1:3])
@@ -95,8 +95,7 @@ for idx,(case,stop,created,(native,stock)) in enumerate(zip(denials,stops,maps,e
     types[category]=types.get(category,0)+1
     if idx%8==0 or category=="cursor":
         references.append((kind,*case,stop[0],0,*image))
-(out/"reference.tsv").write_text(tape(references))
-reference=run(["lean","--run",here/"Reference.lean",src,out/"reference.tsv"]).strip()
+reference = check_retain(issuer, src, out, references)
 
 library=os.path.relpath(here.parents[1]/"std/btree_set.vive",out)
 loan_probe=f"""import {library}

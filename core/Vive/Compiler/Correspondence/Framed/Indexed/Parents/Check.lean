@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Framed.Indexed.Parents.Plan
 
 /-! A lookup either addresses a named place or consumes an
@@ -43,35 +44,26 @@ private def checkInput (pool : List Producer) (p : Frame.Order.Program) (q : Che
     let root ← named x p q table l
     return ⟨by simpa only [Available,prev,↓reduceIte] using root.down⟩
 
-private def check (pool : List Producer) (p : Frame.Order.Program) (q : CheckedProc) (table : Thunk (Result (Sites p q))) :
+private def check (pool : List Producer) (p : Frame.Order.Program) (q : CheckedProc) (table : Sites p q) :
     (z : Producer) → Result (PLift (z.valid pool p q))
   | .cell x => do
-    let l ← Cells.layout x p q
-    let input ← checkInput pool p q (← table.get) x l.val
-    return ⟨fun r h => l.property.unique h ▸ input.down⟩
+    let l ← Cells.layout x table.checks
+    let input ← checkInput pool p q table x l.val
+    return ⟨fun _ h => l.property.unique h ▸ input.down⟩
   | .field x => do
-    let t ← table.get
-    let f ← locateField x p q t
-    let m ← resolve pool p q t pool.length x.input x.owner
-    let kept ← supply m.val p q t f.val.copy.src f.val.pc f.val.pc
+    let f ← locateField x p q table
+    let m ← resolve pool p q table pool.length x.input x.owner
+    let kept ← supply m.val p q table f.val.copy.src f.val.pc f.val.pc
     return ⟨f.val,m.val,f.property,m.property,kept.down⟩
   | .view _ | .resident _ => .ok ⟨True.intro⟩
 
 def CheckedInputs (prog : Framed.Program) (p : Frame.Order.Program) (q : CheckedProc) :=
   ∀ x ∈ producers prog, x.valid (producers prog) p q
 
-private def verify (pool : List Producer) (p : Frame.Order.Program) (q : CheckedProc) (table : Thunk (Result (Sites p q))) :
-    (xs : List Producer) → Result (PLift (∀ x ∈ xs, x.valid pool p q))
-  | [] => .ok ⟨by simp⟩
-  | x::xs => do
-    let valid ← (check pool p q table x).mapError fun e => s!"{x.output}: {e}"
-    let rest ← verify pool p q table xs
-    return ⟨List.forall_mem_cons.mpr ⟨valid.down,rest.down⟩⟩
-
-def all (prog : Framed.Program) (p : Frame.Order.Program) (q : CheckedProc) (table : Thunk (Result (Sites p q))) :
+def all (prog : Framed.Program) (table : Sites p q) :
     Result (PLift (CheckedInputs prog p q)) :=
   let pool := producers prog
-  verify pool p q table pool
+  Certification.all (xs := pool) fun x => (check pool p q table x).mapError fun e => s!"{x.output}: {e}"
 
 theorem CheckedInputs.cell (h : CheckedInputs prog p q) (mem : x ∈ prog.lookups.toList) (input : Cells.Prepared x p q l) :
     Available (producers prog) p q x l :=

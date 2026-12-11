@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Resolve.Data
 import Vive.Core.Check.Nominals
 import Vive.Core.Check.OperandTypes.Members
 import Vive.Core.Result.Lists
@@ -13,10 +13,8 @@ open Result
 
 variable {p : Program} {d : OperandScope} {g : Env} {i : Nat} {ids : List Nat}
 
-private theorem layout (records : SameLookup p.records g.records) (read : findRecord p n = .ok r) : g.record n = some r := by
-  unfold findRecord at read
-  rw [records] at read
-  cases got : g.record n <;> simp_all [Env.record]
+private theorem layout (records : SameLookup p.records g.records) (read : findRecord p n = .ok r) : g.record n = some r :=
+  (congrFun records n).symm.trans (findRecord_iff.mp read)
 
 private theorem indexed_list {xs : List α} {read : α → Result Nat} {kind : α → β} {key : Nat → β} {width : Nat}
     (aligned : ∀ x i, read x = .ok i → i < width ∧ key i = kind x) (done : xs.mapM read = .ok ids) :
@@ -60,7 +58,7 @@ theorem Matched.fields (m : Matched d g) (rs : SameLookup p.records g.records) (
     obtain ⟨_,uniq,resolved⟩ := bind_ok resolved
     cases Except.ok.inj resolved
     obtain ⟨types,indices⟩ := indexed_list (key:=g.ty) (kind:=fun _ => elem) (fun _ _ h => m.typed h) members
-    refine ⟨(unique_iff _).mp uniq,?_,List.forall_mem_cons.mpr ⟨bound,indices⟩⟩
+    refine ⟨Identifier.distinct_iff.mp uniq,?_,List.forall_mem_cons.mpr ⟨bound,indices⟩⟩
     rw [←m.ty,eq,←types]
     rw [←eq_of_beq size]
     simp only [Env.fields]
@@ -83,7 +81,7 @@ theorem Matched.fields (m : Matched d g) (rs : SameLookup p.records g.records) (
     obtain ⟨_,has,done⟩ := bind_ok checked
     cases Except.ok.inj done
     exact ⟨⟨_,rfl⟩,m.expected has⟩
-  refine ⟨(unique_iff _).mp uniq,?_,List.forall_mem_cons.mpr ⟨bound,indices⟩⟩
+  refine ⟨Identifier.distinct_iff.mp uniq,?_,List.forall_mem_cons.mpr ⟨bound,indices⟩⟩
   rw [home] at visible
   rw [←m.ty,eq,←member_types _ _ width all]
   simp [guard,Env.fields,layout rs found,List.isEmpty_iff.mp ordinary,visible]
@@ -138,7 +136,7 @@ theorem Matched.variant (m : Matched d g) (rs : SameLookup p.records g.records) 
   obtain ⟨types,indices⟩ := indexed_list (key:=g.ty) (kind:=fun pair : (Field × Nat) × String => expected pair.1) (fun _ _ h => m.typed h) inputs
   rw [map_left (Nat.le_of_eq (eq_of_beq size).symm) expected] at types
   have position : Members g (g.payload t tag opening borrowed) root ids := by
-    refine ⟨(unique_iff _).mp uniq,?_,List.forall_mem_cons.mpr ⟨m.bound index,indices⟩⟩
+    refine ⟨Identifier.distinct_iff.mp uniq,?_,List.forall_mem_cons.mpr ⟨m.bound index,indices⟩⟩
     exact (payload eq (layout rs found) tag_ visible).trans (congrArg some types)
   cases Except.ok.inj resolved
   cases opening

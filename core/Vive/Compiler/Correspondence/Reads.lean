@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ReferenceFacts
+import Vive.Core.Reference.Primitive.Frame
 import Vive.Core.Reference.Provider.Scheduled
-import Vive.Core.IR.Operands
+import Vive.Core.IR.Operands.Laws
 
 /-! Reuse the SSA operand traversal for scalar reads. Storage positions,
     ownership changes and scheduled effects retain their exact identities. -/
@@ -119,7 +121,7 @@ theorem run_mapScalars (same : ∀ i, liveAt s (f i) = liveAt s i) :
   · simp only [runOp,passed,scalar_values same]
   · simp only [runOp,objectOp,same]
   · simp only [runOp,readArg,same]
-  · simp only [runOp,readLength,same]
+  · simp only [runOp,readLength_congr (same _)]
   · simp only [runOp,readBuffer,same]
   · rw [host_field_same (same _)]
   · rw [host_get_same (same _) rfl]

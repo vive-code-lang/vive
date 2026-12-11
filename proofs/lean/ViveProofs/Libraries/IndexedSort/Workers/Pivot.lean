@@ -44,7 +44,7 @@ include a ready high in
 private theorem check (left : i < v.n) (right : j < v.n) (pair : Pair x y i j)
     (le : v.order.le (v.read m i) (v.read m j)) (r : UInt64) (s : Bank) :
     PC g pol 10 m (choose v x y z i j r s) (result v x y z m) := by
-  refine At.drop (g.pivot.site 10) r rfl rfl ?_
+  refine At.drop (g.pivot.site 10) r rfl ?_
   refine a.compare (g.pivot.site 11) ready right high rfl (fun _ => rfl) ?_ ?_
   rotate_left
   · intro denied
@@ -53,10 +53,10 @@ private theorem check (left : i < v.n) (right : j < v.n) (pair : Pair x y i j)
   refine At.eq (g.pivot.site 12) rank rfl ?_ ?_
   · intro upper
     have higher := cmp.upper upper
-    refine At.drop (g.pivot.site 15) rank rfl rfl ?_
+    refine At.drop (g.pivot.site 15) rank rfl ?_
     refine a.compare (g.pivot.site 16) ready left high rfl (fun _ => rfl) ?_ ?_
     · intro cmp_ rel
-      refine At.selectEq (g.pivot.site 17) cmp_ (v.pos i).toUInt64 (v.pos z).toUInt64 rfl rfl rfl (fun _ => rfl) ?_ ?_
+      refine At.selectEq (g.pivot.site 17) cmp_ (v.pos i).toUInt64 (v.pos z).toUInt64 rfl rfl rfl ?_ ?_
       · intro gt
         exact At.finish (g.pivot.site 18) (args v x y z (some i)) rfl
           ⟨some i,rfl,rfl,rfl,.low pair ⟨rel.upper gt,le⟩⟩
@@ -66,7 +66,7 @@ private theorem check (left : i < v.n) (right : j < v.n) (pair : Pair x y i j)
     · intro denied
       exact At.finish (g.pivot.site 19) (args v x y z none) rfl ⟨none,rfl,rfl,rfl,denied⟩
   · intro low
-    refine At.write (g.pivot.site 13) 4 (v.pos j).toUInt64 rfl ?_
+    refine At.set (g.pivot.site 13) (v.pos j).toUInt64 rfl ?_
     exact At.finish (g.pivot.site 14) (args v x y z (some j)) rfl
       ⟨some j,rfl,rfl,rfl,.high pair ⟨le,cmp.left low⟩⟩
 
@@ -74,19 +74,19 @@ include a ready high in
 theorem run (left : x < v.n) (right : y < v.n) :
     Produces p pol (Machine.frame g.h.pivot.proc (args v x y z none)) m (result v x y z m) := by
   refine Produces.start g.pivot (s := entry v x y z Bank.empty) (n := 11) ?_ rfl
-  refine At.write (g.pivot.site 0) 8 (v.pos x).toUInt64 rfl ?_
-  refine At.write (g.pivot.site 1) 9 (v.pos y).toUInt64 rfl ?_
-  refine At.write (g.pivot.site 2) 10 (v.pos z).toUInt64 rfl ?_
+  refine At.set (g.pivot.site 0) (v.pos x).toUInt64 rfl ?_
+  refine At.set (g.pivot.site 1) (v.pos y).toUInt64 rfl ?_
+  refine At.set (g.pivot.site 2) (v.pos z).toUInt64 rfl ?_
   refine a.compare (g.pivot.site 3) ready left right rfl (fun _ => rfl) ?_ ?_
   · intro rank cmp
     refine At.eq (g.pivot.site 4) rank rfl ?_ ?_
     · intro gt
-      refine At.write (g.pivot.site 8) 6 (v.pos y).toUInt64 rfl ?_
-      refine At.write (g.pivot.site 9) 7 (v.pos x).toUInt64 rfl ?_
+      refine At.set (g.pivot.site 8) (v.pos y).toUInt64 rfl ?_
+      refine At.set (g.pivot.site 9) (v.pos x).toUInt64 rfl ?_
       exact At.rebase (check g a ready high right left (.inr ⟨rfl,rfl⟩) (cmp.upper gt) rank) rfl
     · intro low
-      refine At.write (g.pivot.site 5) 6 (v.pos x).toUInt64 rfl ?_
-      refine At.write (g.pivot.site 6) 7 (v.pos y).toUInt64 rfl (At.jump (g.pivot.site 7) ?_)
+      refine At.set (g.pivot.site 5) (v.pos x).toUInt64 rfl ?_
+      refine At.set (g.pivot.site 6) (v.pos y).toUInt64 rfl (At.jump (g.pivot.site 7) ?_)
       exact At.rebase (check g a ready high left right (.inl ⟨rfl,rfl⟩) (cmp.left low) rank) rfl
   · intro denied
     exact At.finish (g.pivot.site 19) (args v x y z none) rfl ⟨none,rfl,rfl,rfl,denied⟩

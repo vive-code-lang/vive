@@ -1,11 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration.Solver
+import Vive.Surface.CheckedIndex
+import Vive.Surface.Elaboration.Numeric
 import Vive.Surface.Elaboration.CallClosure
 import Vive.Surface.Lanes
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Resolve.Rewrite
 
 namespace Vive.Surface.Elaboration.Templates
+
+/-- Dotted bounds are scalar reads and introduce no procedure reference. -/
+def boundRead (path : String) (field : Token) (valid : Bool) (value : α) : Except String α :=
+  if valid then .ok value else
+    failAt path field.toSite "S_UNSUPPORTED" "numeric templates require pure scalar expressions. A bound needs a visible integer domain"
 
 /-- Read admissible scalar syntax in lexical order. A conversion to
     the binder contributes only the references in its arguments. -/
@@ -20,6 +26,7 @@ def readExpr (path binder : String) (calls : Array Token) (e : Expr) : Except St
   | .matchValue _ value arms =>
     let calls ← readExpr path binder calls value
     arms.foldlM (fun calls row => readExpr path binder calls row.2.2.2) calls
+  | .field owner field => boundRead path field (endpointHead? owner field).isSome calls
   | _ => failAt path e.site "S_UNSUPPORTED" "numeric templates require pure scalar expressions"
 termination_by sizeOf e
 decreasing_by
@@ -56,7 +63,7 @@ def calls (env : TypeEnv) (template : NumericTemplate) (declared : String → Bo
   let .function {body := .statements body,..} := template.decl.value
     | failAt template.path template.binder.toSite "S_UNSUPPORTED" "numeric templates require an ordinary Source body"
   return (← body.foldlM (readStmt template.path template.binder.text) #[]).filterMap fun t =>
-    if (env.domain (env.asType t.text)).isNone && (lane? env declared t).isNone then some t.text else none
+    if !env.converts t && (lane? env declared t).isNone then some t.text else none
 
 def annotation (env : TypeEnv) (path binder : String) (t : Token) : Except String Unit := do
   if t.text == binder then return
@@ -70,7 +77,7 @@ abbrev Names := Std.HashSet String
 
 def checkHead (env : TypeEnv) (definitions : Definitions) (path binder : String)
     (t : Token) (args : Array Expr) : Except String Unit := do
-  if t.text == binder || (env.domain (env.asType t.text)).isSome then
+  if t.text == binder || env.converts t then
     unless args.size == 1 do failAt path t.toSite "S_ARITY" "domain conversion expects one argument"
   else if let some op := lane? env definitions.contains t then
     Lanes.validate path t op args
@@ -115,6 +122,8 @@ mutual
     | .matchValue _ value arms =>
       scopedExpression env definitions path binder locals value
       for row in arms do scopedArm env definitions path binder locals row
+    | .field owner field =>
+      boundRead path field (env.endpoint? locals.contains (some (.named binder)) owner field).isSome ()
     | _ => failAt path e.site "S_UNSUPPORTED" "numeric templates require pure scalar expressions"
   termination_by sizeOf e
 
@@ -177,7 +186,7 @@ def resultType (env : TypeEnv) (path : String) (binder : Token) (result : Option
   match result with
   | some (.named name) =>
     if name.text == binder.text then pure none
-    else if name.text == "Bool" && !env.declared name.text then pure (some (.named "Bool"))
+    else if Intrinsic.boolean name.text && !env.declared name.text then pure (some (.named "Bool"))
     else failAt path name.toSite "S_UNSUPPORTED" "numeric template result must be its type parameter or intrinsic Bool"
   | _ => failAt path binder.toSite "S_UNSUPPORTED" "numeric template result must be its type parameter or intrinsic Bool"
 
@@ -194,7 +203,7 @@ def inputType (env : TypeEnv) (path : String) (binder : Token) (publicNames : St
     failAt path p.name.toSite "S_UNSUPPORTED" "numeric template auxiliary parameters require closed scalar contracts"
   if exported then
     if let .named name := closed then
-      unless (name == "Bool" && !env.declared name) || publicNames.contains name do
+      if env.declared name && !publicNames.contains name then
         failAt path p.name.toSite "S_VISIBILITY" s!"public signature exposes private type {name}"
   return some closed
 
@@ -211,7 +220,7 @@ def header (env : TypeEnv) (publicNames : Std.HashSet String) (path : String) (d
     failAt path binder.toSite "S_UNSUPPORTED" "numeric templates require one numeric binder and explicit value contracts"
   let resultType ← resultType env path binder fn.result
   let parameterTypes ← fn.params.mapM (inputType env path binder publicNames (publicNames.contains decl.name.text))
-  return some {path,decl,binder,arity := fn.params.size,parameterTypes,resultType}
+  return some {path,decl,binder,parameterTypes,resultType}
 
 def register (env : TypeEnv) (publicNames : Std.HashSet String) (path : String)
     (table : Std.HashMap String NumericTemplate) (decl : Decl) : Except String (Std.HashMap String NumericTemplate) := do
@@ -251,16 +260,17 @@ def collect (sources : Array (String × ParsedModule)) (env : TypeEnv)
   return templates
 
 def substitute (binder : String) (argument : Ty) (t : Token) : Token :=
-  if t.text == binder then {t with text := argument.spelling,role := .ordinary} else t
+  if t.text == binder then {t with text := argument.spelling,role := .numeric} else t
 
-def typeRef (binder : String) (argument : Ty) : TypeRef → TypeRef
-  | .named n => .named (substitute binder argument n)
-  | .result a b => .result (substitute binder argument a) (substitute binder argument b)
-  | t => t
+def typeRef (binder : String) (argument : Ty) (ref : TypeRef) : TypeRef :=
+  ref.mapNamesM (m := Id) (substitute binder argument)
 
 def rewrite (binder : String) (argument : Ty) : NameRewrite := {
   call := fun t => pure (substitute binder argument t)
   annotation := fun t => pure (substitute binder argument t)
+  selector := fun owner field => pure <|
+    if (endpointHead? owner field).any (fun (name,label) => label.isNone && name.text == binder)
+    then .endpoint argument.spelling else field.role
 }
 
 /-- A closed instance preserves authored sites; only lexical type references change. -/
@@ -314,9 +324,6 @@ def checkedStep (env : TypeEnv) (index : CallClosure.Index CheckedFunction) (con
     inspectChecked env context valueAllowed parameterAllowed f
     let next ← f.calls.foldlM (enqueueChecked index context f) pending
     return (next,roots)
-
-def checkedIndex (functions : Array CheckedFunction) : CallClosure.Index CheckedFunction :=
-  functions.foldl (fun a f => a.insert f.decl.name.text f) {}
 
 /-- Pure Source closure. Numeric callers retain independent scalar parameter
     and scalar/Result value defaults. Other checked callers supply their admitted

@@ -46,20 +46,20 @@ theorem Loop.invoke (go : Loop g pol v d) (ready : v.ready m) (band : Band v lo 
     Produces p pol (Machine.frame g.h.quick.proc (args v call)) m (result v call lo hi m) := by
   let call : Call := ⟨lo,hi,d⟩
   refine Produces.start g.quick (s := entry v call Bank.empty) (n := 17) ?_ rfl
-  refine At.write (g.quick.site 0) 16 0 rfl ?_
-  refine At.write (g.quick.site 1) 13 (v.pos lo).toUInt64 rfl ?_
-  refine At.write (g.quick.site 2) 14 (v.pos hi).toUInt64 rfl ?_
-  refine At.write (g.quick.site 3) 15 d.toUInt64 rfl ?_
-  refine At.write (g.quick.site 4) 7 (v.pos lo).toUInt64 rfl ?_
-  refine At.write (g.quick.site 5) 8 (v.pos hi).toUInt64 rfl ?_
-  refine At.write (g.quick.site 6) 9 d.toUInt64 rfl ?_
+  refine At.set (g.quick.site 0) 0 rfl ?_
+  refine At.set (g.quick.site 1) (v.pos lo).toUInt64 rfl ?_
+  refine At.set (g.quick.site 2) (v.pos hi).toUInt64 rfl ?_
+  refine At.set (g.quick.site 3) d.toUInt64 rfl ?_
+  refine At.set (g.quick.site 4) (v.pos lo).toUInt64 rfl ?_
+  refine At.set (g.quick.site 5) (v.pos hi).toUInt64 rfl ?_
+  refine At.set (g.quick.site 6) d.toUInt64 rfl ?_
   exact At.rebase (go call lo hi m ready band safe) rfl
 
 include go in
 theorem resume (ready : v.ready m) (band : Band v lo hi) (safe : v.pos (lo+1) < UInt64.size) (b : Bank) :
     PC g pol 22 m (sides v c d lo l r hi b) (result v c lo hi m) := by
-  refine At.drop (g.quick.site 22) (v.pos l).toUInt64 rfl rfl ?_
-  refine At.drop (g.quick.site 23) (v.pos r).toUInt64 rfl rfl (At.jump (g.quick.site 24) ?_)
+  refine At.drop (g.quick.site 22) (v.pos l).toUInt64 rfl ?_
+  refine At.drop (g.quick.site 23) (v.pos r).toUInt64 rfl (At.jump (g.quick.site 24) ?_)
   exact At.rebase (go _ _ _ _ ready band safe) rfl
 
 theorem refused (g : Kernel p q) (ready : v.ready t) (deny : v.mayRefuse) (edits : Edits lo hi (v.read m) (v.read t))
@@ -76,8 +76,8 @@ theorem leaf (g : Kernel p q) (a : Access p pol g.h v) (ready : v.ready m) (band
     (safe : v.pos (lo+1) < UInt64.size) (b : Bank) :
     PC g pol 25 m (state v c d lo hi b) (result v c lo hi m) := by
   obtain ⟨fuel,st,t,ran,live,allow,inserted⟩ := g.insertRange a band ready safe false
-  refine At.call g.h.insertion (g.quick.site 25) (·.set 6 st.signal) ran rfl (by exact Nat.le_refl 5)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.h.insertion (g.quick.site 25) (·.set 6 st.signal) ran rfl
+    (restore_set rfl) ?_
   cases st with
   | refused => exact refused g live (allow rfl) inserted.edits rfl
   | stopped => have := inserted.stopped rfl; contradiction
@@ -112,7 +112,7 @@ private theorem leftFirstTail (ready : v.ready t) (initial : ResultRange v.order
   have mid := s.middle
   have high := s.stop
   have band : Band v r hi := ⟨by omega,by omega⟩
-  refine At.write (g.quick.site 17) 7 (v.pos r).toUInt64 rfl ?_
+  refine At.set (g.quick.site 17) (v.pos r).toUInt64 rfl ?_
   refine At.jump (g.quick.site 18) ?_
   apply At.weaken (At.rebase (resume (l := l) (r := r) go ready band safe) rfl)
   rintro ok out u ⟨same,live,allow,done⟩
@@ -147,7 +147,7 @@ private theorem rightFirstTail (ready : v.ready t) (initial : ResultRange v.orde
   have mid := s.middle
   have high := s.stop
   have band : Band v lo l := ⟨by omega,by omega⟩
-  refine At.write (g.quick.site 21) 8 (v.pos l).toUInt64 rfl ?_
+  refine At.set (g.quick.site 21) (v.pos l).toUInt64 rfl ?_
   apply At.weaken (At.rebase (resume (l := l) (r := r) go ready band safe) rfl)
   rintro ok out u ⟨same,live,allow,done⟩
   exact ⟨same,live,allow,s.rightFirst initial done⟩
@@ -181,8 +181,8 @@ theorem choose (ready : v.ready m) (safe : v.pos (lo+1) < UInt64.size) (b : Bank
   have low := s.start
   have mid := s.middle
   have high := s.stop
-  refine At.compute (g.quick.site 12) 11 (v.span low) rfl ?_
-  refine At.compute (g.quick.site 13) 12 (v.span high) rfl ?_
+  refine At.bin (g.quick.site 12) (v.span low) rfl ?_
+  refine At.bin (g.quick.site 13) (v.span high) rfl ?_
   refine At.lt (g.quick.site 14) (i := l-lo) (j := hi-r) (by omega) (by omega) rfl rfl ?_ ?_
   · intro h
     exact leftFirst go s valid ready safe (by omega) b
@@ -201,8 +201,8 @@ private theorem divide (go : Loop g pol v d) (ready : v.ready m) (band : Band v 
     PC g pol 11 m (state v c d lo hi b) (result v c lo hi m) := by
   obtain ⟨fuel,_,_,t,ran,pivot,_,bounds,rfl,rfl,live,edits,split⟩ := Partition.run g a ready band.limit nonempty
   let update (s : Bank) := (s.set 4 (bounds.bind fun lr => reg (v.pos lr.1))).set 5 (bounds.bind fun lr => reg (v.pos lr.2))
-  refine At.call g.h.partition (g.quick.site 11) update ran rfl (by exact Nat.le_refl 5)
-    (restore_pair (by simp) (by simp) rfl) ?_
+  refine At.call g.h.partition (g.quick.site 11) update ran rfl
+    (restore_pair rfl) ?_
   cases bounds with
   | none => exact refused g live split edits rfl
   | some pair =>
@@ -213,11 +213,11 @@ include a in
 private theorem start (ready : v.ready m) (band : Band v lo hi) (safe : v.pos (lo+1) < UInt64.size)
     (budget : ∀ b, lo < hi → PC g pol 9 m (state v c d lo hi b) (result v c lo hi m)) (b : Bank) :
     PC g pol 7 m (state v c d lo hi b) (result v c lo hi m) := by
-  refine At.compute (g.quick.site 7) 10 (v.span band.order) rfl ?_
+  refine At.bin (g.quick.site 7) (v.span band.order) rfl ?_
   have bound := v.sized
   have hi_ := band.limit
   obtain ⟨fuel,ran⟩ := Credit.small (pol := pol) (m := m) (i := hi-lo) g (by omega)
-  refine At.call g.h.leaf (g.quick.site 8) id ran rfl (by exact Nat.le_refl 1) (restore_keep rfl) ?_
+  refine At.call g.h.leaf (g.quick.site 8) id ran rfl (restore_keep rfl) ?_
   by_cases size : hi-lo ≤ 16
   · rw [decide_eq_true size,if_pos rfl]
     exact At.rebase (leaf g a ready band safe) rfl
@@ -245,7 +245,7 @@ theorem loop (limit : d < UInt64.size) : Loop g pol v d := by
       rw [UInt64.toNat_ofNat_of_lt' limit] at e
       contradiction
     · intro _
-      refine At.compute (g.quick.site 10) 9 (dec d) rfl ?_
+      refine At.bin (g.quick.site 10) (dec d) rfl ?_
       exact At.rebase (divide g a (ih (by omega)) ready band nonempty safe) rfl
 
 include a in

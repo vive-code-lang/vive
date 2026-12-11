@@ -10,19 +10,25 @@ namespace Vive.C.Service.Body.Parser
 open Scalar (Tokens)
 
 private def quoted : List String → Option Tokens
-  | [code] => tokenize code
+  | [code] => Scalar.Lexer.tokenize code
   | code::raw::args => do
-    let xs ← tokenize code
+    let xs ← Scalar.Lexer.tokenize code
     let field := "\"" ++ raw ++ "\""
     guard (raw.toNat?.any (toString · == raw) || (octets field).isSome)
     return xs ++ [.symbol field] ++ (← quoted args)
   | _ => none
 
-def original (profile : Vive.C.Service.Profile) (text : String) : Option String := do
+def sourceLines (text : String) : Option (List String) := do
   let hint := "#if defined(__clang__) && __has_attribute(musttail)\n__attribute__((musttail))\n#endif"
   let src ← Scalar.Lexer.functionSource (text.replace hint "")
-  let lines ← profile.preprocess src
+  Preprocessor.sourceLines src
+
+def fromLines (profile : Profile) (src : Option (List String)) : Option String := do
+  let lines ← profile.preprocessLines (← src)
   return String.intercalate "\n" lines
+
+def original (profile : Profile) (text : String) : Option String :=
+  fromLines profile (sourceLines text)
 
 def tokens (raw : String) := quoted (raw.splitOn "\"")
 
@@ -36,5 +42,21 @@ structure Selection where
 
 def select (u : C.TranslationUnit) (profile : Vive.C.Service.Profile) : Selection :=
   ⟨profile.observe,u.declarations.filterMap (original profile),u.definitions.filterMap (original profile)⟩
+
+/-- Share source-line preparation while selecting the original declarations
+    and definitions separately under each profile. -/
+structure Selection.Reader (u : C.TranslationUnit) where
+  read : Profile → Selection
+  same : ∀ p, read p = select u p
+
+def Selection.prepare (u : C.TranslationUnit) : Selection.Reader u :=
+  let declarations := u.declarations.map sourceLines
+  let definitions := u.definitions.map sourceLines
+  let read (p : Profile) : Selection :=
+    ⟨p.observe,declarations.filterMap (fromLines p),definitions.filterMap (fromLines p)⟩
+  ⟨read,fun p => by
+    dsimp only [read,declarations,definitions,select]
+    rw [List.filterMap_map,List.filterMap_map]
+    rfl⟩
 
 end Vive.C.Service.Body.Parser

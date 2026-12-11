@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Lists
 import ViveProofs.Effects.Environment.Declarations.Tables
 
 /-! An incoming callable survives declaration registration at every
@@ -6,7 +7,7 @@ import ViveProofs.Effects.Environment.Declarations.Tables
     environment construction update nominal and layout metadata. -/
 namespace ViveProofs.Effects.Environment
 open Vive.Surface
-open Vive.Core.Result (bind_ok)
+open Vive.Core.Result (bind_ok foldlM_array_inv)
 open Std (HashMap)
 
 abbrev Units := Array (String × ParsedModule)
@@ -23,11 +24,6 @@ def External (units : Units) (n : String) := ∀ row ∈ units, ∀ d ∈ row.2.
 theorem declare (env : TypeEnv) (d : Decl) : (Elaboration.Environment.declare env d).signatures = env.signatures := by
   unfold Elaboration.Environment.declare
   split <;> rfl
-
-theorem frame (pass : Elaboration.Environment.admitFrame path env d = .ok out) : out.signatures = env.signatures := by
-  unfold Elaboration.Environment.admitFrame at pass
-  dsimp only at pass
-  repeat' first | (cases Except.ok.inj pass; rfl) | contradiction | obtain ⟨_,_,pass⟩ := bind_ok pass | split at pass
 
 theorem register_unlisted (ok : Elaboration.Environment.register path env d = .ok out) (free : Unlisted n d) :
     out.signatures[n]? = env.signatures[n]? := by
@@ -57,23 +53,13 @@ private theorem folded {f : α → β → α} {read : α → γ} (all_ : ∀ q x
   | cons x xs ih => rw [List.foldl_cons,ih,all_]
 
 private theorem fold {f : α → β → Except String α} {read : α → γ} {xs : Array β}
-    (ok : xs.foldlM f q = .ok t) (same : ∀ x ∈ xs, ∀ a b, f a x = .ok b → read b = read a) : read t = read q := by
-  rw [←Array.foldlM_toList] at ok
-  simp only [←Array.mem_toList] at same
-  generalize xs.toList = ys at ok same
-  induction ys generalizing q with
-  | nil => cases ok; rfl
-  | cons x xs ih =>
-    obtain ⟨_,one,more⟩ := bind_ok ok
-    exact (ih more (fun v h => same v (.tail _ h))).trans (same x (.head _) _ _ one)
+    (ok : xs.foldlM f q = .ok t) (same : ∀ x ∈ xs, ∀ a b, f a x = .ok b → read b = read a) : read t = read q :=
+  foldlM_array_inv ok (fun a => read a = read q) rfl fun x mem a b prior next =>
+    (same x mem a b next).trans prior
 
 theorem prepare_unlisted (ok : Elaboration.Environment.prepare env row = .ok out)
     (clear : ∀ d ∈ row.2.declarations, Unlisted k d) : out.signatures[k]? = env.signatures[k]? := by
-  obtain ⟨path,u⟩ := row
-  obtain ⟨mid,in_,rest⟩ := bind_ok ok
-  have before : mid.signatures = env.signatures := fold (read := TypeEnv.signatures) in_ (fun _ _ _ _ => frame)
-  rw [←before]
-  exact fold (read := fun e : TypeEnv => e.signatures[k]?) rest (fun _ h _ _ pass => register_unlisted pass (clear _ h))
+  exact fold (read := fun e : TypeEnv => e.signatures[k]?) ok (fun _ h _ _ pass => register_unlisted pass (clear _ h))
 
 theorem prepare (ok : Elaboration.Environment.prepare env row = .ok out)
     (clear : ∀ d ∈ row.2.declarations, Free k d) : out.signatures[k]? = env.signatures[k]? :=

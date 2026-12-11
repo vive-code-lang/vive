@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Logical.Layout.Line
 import Vive.Surface.Frame.Logical.Rows
+import Vive.Surface.Frame.Operands.Words
 
 /-! Delimit whitespace-separated names and operands of a logical statement before
     expanding static rows. Selectors, windows and generic arguments
@@ -83,7 +84,7 @@ def attached (ts : Array Token) (i : Nat) :=
   (adjacent ts i || !sameLine ts (i-1) i) && match ts[i]!.text with
     | "{" => Template.hole ts i
     | "}" => i ≥ 2 && Template.hole ts (i-2)
-    | text => !["?","->",";"].contains text
+    | text => !["?","->",";",":="].contains text
 
 def symbol (ts : Array Token) (i : Nat) := placeName ts[i]!.text || Template.hole ts i
 
@@ -109,7 +110,7 @@ def recordUpdate (ts : Array Token) (start limit : Nat) : Bool := Id.run do
   return false
 
 def reservedHead (ts : Array Token) (start limit : Nat) :=
-  reserved.contains ts[start]!.text || recordUpdate ts start limit ||
+  reserved.contains ts[start]!.text || (viewInitializer? ts start).isSome || recordUpdate ts start limit ||
     (ts[start]!.text == "edit" && placeName ts[start+1]!.text && (ts.extract start limit).any (·.text == "as"))
 
 def first? (ts : Array Token) (start limit : Nat) : Option Nat := do
@@ -150,6 +151,7 @@ def namePart (ts : Array Token) (i : Nat) :=
 /-- Keep the original statement when its first name is a keyword. -/
 def destinationEnd? (ts : Array Token) (start limit : Nat) : Option Nat := do
   guard (symbol ts start && !reserved.contains ts[start]!.text)
+  guard (!(viewInitializer? ts start).isSome)
   let stop := through limit (namePart ts) start
   guard (start+1 < stop && stop < limit && ["=",":="].contains ts[stop]!.text)
   return stop
@@ -162,15 +164,19 @@ structure Insert extends Group where
   stop : Nat
   args : Array Token
 
-/-- A tested call can use the same space-delimited frame as a statement.
-    A written parenthesized call needs no insertion in the condition. -/
-def tested? (ts : Array Token) (i : Nat) : Option Nat := do
+/-- Find the operation in an outcome test before reading its operands. -/
+def testHead? (ts : Array Token) (i : Nat) : Option Nat := do
   let head := if ts[i]!.text == "else" then i+1 else i
   guard (["if","while","until"].contains ts[head]!.text)
   let marker := if ts[head+1]!.text == "!" then head+2 else head+1
   guard (ts[marker]!.text == "try")
   let op := marker+1
   guard (op < ts.size && ts[op]!.text != "in")
+  return op
+
+/-- A written parenthesized test needs no inserted delimiters. -/
+def tested? (ts : Array Token) (i : Nat) : Option Nat := do
+  let op ← testHead? ts i
   let first ← first? ts op ts.size
   guard (sameLine ts i first && atom ts first)
   return op

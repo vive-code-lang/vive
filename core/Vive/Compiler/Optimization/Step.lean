@@ -17,15 +17,19 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
     (at_ : Active source p workers n f ks g ls) (ready : Ready source p workers n f ks ls policy m) :
     Steps source p workers n policy (Machine.advance p policy f ks m) (Machine.advance q policy g ls m) := by
   cases at_ with
-  | @pair params a b pc s t _ _ body local_ reached agree saved =>
-    obtain ⟨i,j,l,r,rule⟩ := body.sites local_ pc reached
+  | @pair params a b pc s t _ _ body local_ reached paired saved =>
+    have agree := body.agrees paired
+    obtain ⟨possible,along⟩ := ready _ saved
+    obtain ⟨i,j,l,r,rule⟩ := body.sites local_ pc reached possible
     let f := Frame.mk a pc s
     let g := Frame.mk b pc t
+    generalize kind : body.relation = rel at rule paired
+    have related {pc s t} (h : rel pc s t) : body.relation pc s t := kind.symm ▸ h
     cases rule with
     | fault =>
       simp only [Machine.advance,l,r,pure,Except.pure]
-      change Steps source p workers n policy (.ok (.stop _ (ks.foldl unwind (s.foldr dispose m))))
-        (.ok (.stop _ (ls.foldl unwind (t.foldr dispose m))))
+      change Steps source p workers n policy (.ok (.stop _ (Machine.unwindStack ks (releaseSlots s m))))
+        (.ok (.stop _ (Machine.unwindStack ls (releaseSlots t m))))
       rw [agree.unwind,saved.unwind_eq]
       exact .ok (.done rfl)
     | ret ok accept =>
@@ -34,7 +38,7 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
       have pub := agree.public_ (count := a.decl.args.length) (by simpa using params)
       exact .ok (saved.resume_eq (exits_at bit l) pub agree.size)
     | local_ step =>
-      have both := step.step (policy := policy) (mem := m) (ready _ saved .nil) agree
+      have both := step.step (policy := policy) (mem := m) (along .nil) paired
       rw [performed (f := f) l step.left,performed (f := g) r step.right]
       dsimp only [f,g]
       generalize lhs : perform i policy s m = x at both ⊢
@@ -43,13 +47,13 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
       | error => exact .error
       | done slots =>
         have visited := reached.performed r rhs
-        exact .ok (.next (.pair body local_ visited slots saved))
+        exact .ok (.next (.pair body local_ visited (related slots) saved))
     | converged fork =>
-      obtain ⟨_,_,step,rest,visible⟩ := fork.run l (ready _ saved) agree
+      obtain ⟨_,_,step,rest,visible⟩ := fork.run l along agree
       rw [step,performed (f := g) r rfl]
-      exact .ok (.later rest (.pair body local_ (reached.jump r) visible saved))
+      exact .ok (.later rest (.pair body local_ (reached.jump r) (related visible) saved))
     | @expanded i j plan safe reads matched =>
-      have known := (ready _ saved .nil)
+      have known := along .nil
       obtain ⟨_,slots⟩ := known.typed
       obtain ⟨out,ran⟩ := slots.runs (policy := policy) (mem := m) reads
       obtain ⟨entered,stack,_,actual,open_,path,replay⟩ := plan.replay (stack := ks) l slots.size.symm known ran
@@ -59,14 +63,14 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
       have both := matched.step (policy := policy) (mem := m) known agree
       rw [done] at both
       obtain ⟨_,target,frames⟩ := both.result
-      obtain ⟨yes,no⟩ := safe
-      have frames := replay.agree (by dsimp only [post]; split <;> assumption) known frames
+      have taken := perform_successor target
+      have frames := replay.agree (safe post.pc taken) known frames
       rw [open_, performed (f := g) r matched.right, target]
-      exact .ok (.later path (.pair body local_ (reached.performed r target) frames saved))
-    | @call ts xs w from_ into transfer =>
+      exact .ok (.later path (.pair body local_ (reached.performed r target) (related frames) saved))
+    | @call ts xs _ w from_ into transfer resume =>
       obtain ⟨c,d,src,dst,⟨callee⟩⟩ := table w transfer.member
       have len := arity_eq transfer.count src
-      have same := transfer.inputs (ready _ saved .nil) agree
+      have same := transfer.inputs (along .nil) agree
       simp only [Arm.ins] at l r
       simp only [Machine.advance,l,r,findProc,src,dst,same]
       cases prepared : prepareCall s xs from_.ws with
@@ -77,7 +81,8 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
           have legal := allows_preflight (p := p) (name := w.source) prepared
           have route : from_.no = into.no := transfer.route false legal
           rw [route]
-          exact .ok (.next (.pair body local_ (reached.branch l r legal) (agree.widen (transfer.next false)) saved))
+          have kept := resume paired (fun _ _ => rfl) (fun _ _ => rfl) (agree.widen (transfer.next false))
+          exact .ok (.next (.pair body local_ (reached.branch l r legal) (related kept) saved))
         | some values =>
           obtain ⟨inputs,parents⟩ := values
           by_cases foreign : c.decl.nativeLeaf.isSome
@@ -90,16 +95,17 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
             refine .cons body local_ (agree.move _) transfer.actual ?_ (passing l transfer.input) saved
             intro ok can
             have allowed := allows_return (ws := from_.ws) src can
-            exact ⟨transfer.route ok allowed,reached.branch l r allowed,transfer.next ok⟩
+            exact ⟨transfer.route ok allowed,reached.branch l r allowed,fun h =>
+              related (resume.restored paired (h.widen (transfer.next ok)))⟩
 
 private theorem external_of (found : findProc p name = .ok c) (provider : c.decl.nativeLeaf = some leaf) :
     external p name := by
   simp [external,Provider.resolved found,provider]
 
 private theorem Rule.called {instr : Instr} (site : instr = .step (.call name ts args ws) y z)
-    (rp : Rule permit p proc workers m positions views pc i j) (one : (i = instr ∧ external p name) ∨ j = instr) :
+    (rp : Rule permit p proc workers positions views pc rel i j) (one : (i = instr ∧ external p name) ∨ j = instr) :
     ∃ (w : Worker) (src dst : Arm), i = src.ins w.source ts args ∧ j = dst.ins w.name ts args ∧
-      Invocation p workers m positions (views pc) w src dst ts args := by
+      Resumes positions rel pc args dst ∧ Invocation p workers (positions pc) positions (views pc) w src dst ts args := by
   subst instr
   cases rp with
   | local_ same =>
@@ -112,8 +118,8 @@ private theorem Rule.called {instr : Instr} (site : instr = .step (.call name ts
       have no : external p name = false := plan.internal
       simp only [no,Bool.false_eq_true] at foreign
     · have := step.right; contradiction
-  | call w src dst valid =>
-    rcases one with ⟨hit,_⟩|hit <;> simp only [Arm.ins] at hit <;> cases hit <;> exact ⟨w,src,dst,rfl,rfl,valid⟩
+  | call w src dst valid resume =>
+    rcases one with ⟨hit,_⟩|hit <;> simp only [Arm.ins] at hit <;> cases hit <;> exact ⟨w,src,dst,rfl,rfl,resume,valid⟩
   | converged _ | ret _ _ | fault => rcases one with ⟨h,_⟩|h <;> cases h
 
 private theorem Active.invocation (table : ∀ w ∈ workers, Covered source p q workers w)
@@ -129,21 +135,23 @@ private theorem Active.invocation (table : ∀ w ∈ workers, Covered source p q
         (Provider.resume f args parents from_.yes from_.no out) ks
         (Provider.resume g args parents into.yes into.no out) ls := by
   cases active with
-  | @pair params a b pc s t _ _ body local_ reached agree saved =>
-    obtain ⟨i,j,l,r,rule⟩ := body.sites local_ pc reached
+  | @pair params a b pc s t _ _ body local_ reached paired saved =>
+    have agree := body.agrees paired
+    obtain ⟨possible,along⟩ := ready _ saved
+    obtain ⟨i,j,l,r,rule⟩ := body.sites local_ pc reached possible
     simp only [l,r,Option.some.injEq] at hit
-    obtain ⟨w,src,dst,rfl,rfl,valid⟩ := rule.called rfl hit
+    obtain ⟨w,src,dst,rfl,rfl,restore,valid⟩ := rule.called rfl hit
     obtain ⟨c,d,left,right,⟨callee⟩⟩ := table w valid.member
-    refine ⟨w,src,dst,c,d,l,r,(valid.inputs (ready _ saved .nil) agree).symm,by simp only [findProc,left],
+    refine ⟨w,src,dst,c,d,l,r,(valid.inputs (along .nil) agree).symm,by simp only [findProc,left],
       by simp only [findProc,right],callee.leaf,?_⟩
     intro parents out native
     have can := allows_native (ok := out.ok) (ws := src.ws) left native
     have go := valid.route out.ok can
     dsimp only [Arm.dest] at go
-    dsimp only [Provider.resume]
+    dsimp only [Provider.resume,Machine.Frame.save,Machine.Continuation.resume]
     rw [go]
     exact .pair body local_ (reached.branch l r can)
-      (((agree.move _).restore valid.actual (fun _ _ => rfl)).widen (valid.next _)) saved
+      (restore.restored paired (((agree.move _).restore valid.actual (fun _ _ => rfl)).widen (valid.next _))) saved
 
 variable (table : ∀ name ∈ workers, Covered source p q workers name)
   (active : Active source p workers n f ks g ls) (ready : Ready source p workers n f ks ls policy m)

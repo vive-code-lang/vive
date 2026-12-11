@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Composition.Sound
 import Vive.Compiler.Optimization.Graph
 import Vive.Core.Optimize.Elision.Provider
 
@@ -57,7 +58,7 @@ include base left inputs
 theorem Basis.arity
     (saved : Provider.SavedPath p policy (source.mode.grant p) a (entrySlots a args) proc start ks) :
     start.size = proc.decl.slots.length := by
-  have size : (entrySlots a args).size = a.decl.slots.length := by simp [entrySlots,Proc.slots,inputs.arity]
+  have size : (entrySlots a args).size = a.decl.slots.length := entrySlots_width inputs.arity
   cases base with
   | widths _ sizes =>
     have root := List.mem_of_find?_eq_some (by simpa only [Checked.findProc?_eq] using left)

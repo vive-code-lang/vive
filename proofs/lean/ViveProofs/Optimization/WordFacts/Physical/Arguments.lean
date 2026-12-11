@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Optimization.WordFacts.Physical.Execution
 import Vive.Core.Optimize.Elision.Provider
-import Vive.Core.Reference.Provider.Frame
+import Vive.Core.Range.Restoration
 
 namespace ViveProofs.Optimization.WordFacts.Physical
 open Vive.Core SSA SSA.WordFacts
@@ -13,43 +13,28 @@ abbrev usingFormals (args : Seeds) (q : CheckedProc) := contextOf q (args q.decl
 
 theorem entry_value {q : CheckedProc} (actual : prepareCall s args windows = .ok (some (a,parents)))
     (enters : Has (entrySlots q a) j x) : ∃ i, args[j]? = some i ∧ Has s i x := by
-  rw [has_iff,entrySlots] at enters
+  rw [has_iff] at enters
   have within : j < a.size := by
     by_cases at_ : j < a.size
     · exact at_
     exact (entry_local_not_word q a j (Nat.le_of_not_gt at_) x enters).elim
-  rw [Array.getElem?_append_left within] at enters
+  rw [entrySlots_arg within] at enters
   obtain ⟨i,passed,cell⟩ := prepare_whole_source actual (by simp) enters
   refine ⟨i,passed,has_iff.mpr ?_⟩
-  rw [slot_eq_join] at cell
+  rw [CallInventory.value_eq_join] at cell
   cases hit : s[i]? <;> simp [hit] at cell
   rw [cell]
 
-private theorem fromParent {j : Nat} (h : Has (restoreParents parents slots) j w) : Has slots j w := by
-  induction parents generalizing slots with
-  | nil => exact h
-  | cons pair ps ih =>
-    obtain ⟨i,view⟩ := pair
-    have prev : (slots.set! i (some (.byteView view)))[j]? = some (some (.word w)) :=
-      has_iff.mp (ih h)
-    by_cases eq : i = j
-    · subst i
-      have bound : j < slots.size := by simpa using (Array.getElem?_eq_some_iff.mp prev).1
-      simp [bound] at prev
-    · exact has_iff.mpr (by simpa [Array.set!_eq_setIfInBounds,eq] using prev)
-
 /-- On restoration the last formal mapped to a home supplies its value.
 A window parent overwrites that value only with a byte view. -/
-theorem received (q : CheckedProc) (pos : args[j]? = some i) (last : i ∉ args.drop (j+1))
+theorem received (pos : args[j]? = some i) (last : i ∉ args.drop (j+1))
     (value : Has (restoreArgs (moveArgs s args) args (restoreParents parents slots)) i w) : Has slots j w := by
   rw [has_iff] at value
   have bound : i < s.size := by simpa [restoreArgs_size,moveArgs_size] using (Array.getElem?_eq_some_iff.mp value).1
-  have got := Provider.resume_at ⟨q,0,s⟩ args parents 0 0 ⟨true,slots,{}⟩ pos last bound
-  simp only [Provider.resume,value,Option.some.injEq,slot_eq_join] at got
-  apply fromParent (parents := parents)
-  rw [has_iff]
-  cases hit : (restoreParents parents slots)[j]? <;> simp [hit] at got
-  rw [←got]
+  rw [Range.restore_moved,Range.restore_at ⟨pos,last⟩ bound,Option.some.injEq,CallInventory.value_eq_join] at value
+  apply has_iff.mpr
+  apply restore_whole_source (parents := parents) (by simp)
+  cases hit : (restoreParents parents slots)[j]? <;> simp_all
 
 def exactAt (c : Context) (pc i : Nat) (n : UInt64) :=
   let f := (slotAt c pc i).run' {}

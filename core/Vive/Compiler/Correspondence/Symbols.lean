@@ -1,16 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Expression.Actions
 import Vive.Compiler.Correspondence.Run
 
 /-! Source inputs and earlier expression results are numbered in evaluation
 order. Tracking their positions avoids expanding shared subexpressions. -/
 namespace Vive.Compiler.Correspondence
 open Core Reference
-
-inductive Symbol where
-  | vacant
-  | word (w : UInt64)
-  | value (event position : Nat)
-  deriving Inhabited, DecidableEq
 
 abbrev Shape := Array Symbol
 abbrev Env := Array Slots
@@ -109,16 +104,28 @@ theorem Models.restore (h : Models env shape slots) (args : List Nat) (row : Slo
       exact fun h => ih (h.put (k := i) (sym := .value env.size j) (by simp [Symbol.get]))
   exact restored _ ((moved _ h).push row)
 
+/-- Initially each slot is the value at its own position in the first row. -/
+def Shape.inputs (size : Nat) : Shape :=
+  Array.ofFn fun i : Fin size => .value 0 i
+
+theorem Models.identity (s : Slots) : Models #[s] (Shape.inputs s.size) s := by
+  refine ⟨by simp [Shape.inputs],fun i => ?_⟩
+  by_cases h : i < s.size
+  · simp [Shape.inputs,Symbol.get,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,h]
+  · have absent : s[i]? = none := Array.getElem?_eq_none (Nat.le_of_not_gt h)
+    simp [Shape.inputs,Array.getElem?_ofFn,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,h,absent]
+    rfl
+
 /-- Live inputs precede a fresh result and vacant temporaries. -/
 def Shape.initial (inputs locals : Nat) : Shape :=
-  (Array.range inputs).map (.value 0) ++ Array.replicate (locals + 1) .vacant
+  Shape.inputs inputs ++ Array.replicate (locals + 1) .vacant
 
 theorem Models.entry (vacant : VacantLocals proc locals)
     (count : args.size = inputs+1) (fresh : args[inputs]? = some none) :
     Models #[args] (Shape.initial inputs locals) (entrySlots proc args) := by
   rw [entry_vacant_locals vacant]
-  refine ⟨by simp [Shape.initial,count]; omega, fun i => ?_⟩
-  simp only [Shape.initial,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
+  refine ⟨by simp [Shape.initial,Shape.inputs,count]; omega, fun i => ?_⟩
+  simp only [Shape.initial,Shape.inputs,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
   by_cases arg : i < inputs
   · rw [Array.getElem?_append_left (by simp [arg]),Array.getElem?_append_left (by omega)]
     simp [arg,Symbol.get,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]

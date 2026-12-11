@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.TreeMap.Lemmas
 import ViveProofs.Parser.Pass
 import Vive.Surface.Elaboration.Expressions
 
@@ -7,10 +8,6 @@ open Vive.Surface Vive.Surface.Elaboration ViveProofs.Parser
 
 @[simp] theorem modified (x : Unit) (s t : Problem) (f : Problem → Problem) :
     Reads (modify f) s x t ↔ f s = t := by cases x; exact reads_modify f
-
-@[simp] private theorem assigned (x : Unit) (s t r : Problem) : Reads (set r) s x t ↔ t = r := by
-  cases x
-  simp [eq_comm]
 
 @[simp] theorem atSite_failed {s t : Problem} {v : α} : ¬ Reads (atSite site code reason) s v t := by
   intro ok
@@ -38,7 +35,7 @@ theorem await_iff : Reads (awaitObservation name) s v t ↔
   | some l =>
     simp [h,reads_ite,atSite_failed,and_assoc]
     intro _ _ _
-    rw [eq_comm (a := l.var),and_comm]
+    simp [eq_comm,and_comm]
 
 /-- No other observation is consumed. A second read requires a new
     launch of that lexical name. -/

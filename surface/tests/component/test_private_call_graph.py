@@ -14,6 +14,107 @@ class PrivateCallGraph(unittest.TestCase):
         return subprocess.run([ROOT/'core/.lake/build/bin/vive', 'check', path],
                               text=True, capture_output=True, timeout=120)
 
+    def test_generic_helper_reports_the_untyped_place(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'echo.vive'
+            path.write_text('private fn echo<T>(x:T) -> payload = x\n')
+            result = self.check(path)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("missing type for 'payload'", result.stderr)
+
+    def test_take_requires_a_type_even_if_an_earlier_word_can_be_inferred(self):
+        result = self.check(PACKET / 'refused/custody-type-hole.vive')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('custody parameter', result.stderr)
+
+    def test_omitted_default_supplies_no_type_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'limit.vive'
+            text = """private fn limit(x:word floor:word=0 ceiling:word=8)
+  guard floor <= x
+  guard x <= ceiling
+private fn relay(x)
+  limit(x)?
+"""
+            path.write_text(text)
+            accepted = self.check(path)
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+            inferred = text.replace('ceiling:word', 'ceiling')
+            path.write_text(inferred)
+            refused = self.check(path)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn('unresolved private type hole', refused.stderr)
+            path.write_text(inferred + """pub signature Pair(x bound:word)
+signature Inputs(..limits:Pair)
+private fn supply: Inputs
+  limit(limits.x, ceiling:limits.bound)?
+""")
+            grounded = self.check(path)
+            self.assertEqual(grounded.returncode, 0, grounded.stderr)
+
+    def test_flow_typed_results_keep_their_own_types(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'helpers.vive'
+            path.write_text("""private fn within(n limit)
+  guard n <= limit
+private fn identity(within:word cap:word=7) -> result:vacant
+  within within cap ? // within(within, cap)?
+  return within
+private fn independent(within:word) -> value:vacant
+  return within +% 1
+fn probe x:word -> word = independent(x)?
+""")
+            observed = subprocess.check_output([ROOT/'core/.lake/build/bin/vive', 'run', path, 'probe', '41'])
+            self.assertEqual(json.loads(observed)['result'], 42)
+
+    def test_logical_caller_grounds_an_outcome_test(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'bounded.vive'
+            body = """signature Bounds(n:word)
+private fn within(value, floor:word=1, limit=255)
+  guard floor <= value
+  guard value <= limit
+private fn next(value) -> word
+  return value +% 1
+pub fn probe(..arg:Bounds) -> word
+  if !try within arg.n limit:arg.n
+    return 22
+  return next(arg.n)?
+"""
+            path.write_text(body)
+            for n, expected in [(0, 22), (301, 302)]:
+                observed = subprocess.check_output([ROOT/'core/.lake/build/bin/vive', 'run', path, 'probe', str(n)])
+                self.assertEqual(json.loads(observed)['result'], expected)
+            path.write_text(body.replace('n:word', 'n:u8'))
+            self.assertNotEqual(self.check(path).returncode, 0)
+
+    def test_nested_place_cannot_supply_a_formals_type(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'shadow.vive'
+            body = """private fn valid(value)
+  guard value < 128
+pub fn probe(n:word) -> word
+  if n
+    let n:u8 = 7
+    valid(n)?
+  return n
+"""
+            path.write_text(body)
+            self.assertNotEqual(self.check(path).returncode, 0)
+            path.write_text(body.replace('fn valid(value)', 'fn valid(value:word)'))
+            self.assertEqual(self.check(path).returncode, 0)
+            for binder in ('let n:u8 = 7', 'n side := 7 9'):
+                private = body.replace('pub fn probe', 'private fn relay').replace('let n:u8 = 7', binder)
+                path.write_text(private)
+                self.assertNotEqual(self.check(path).returncode, 0)
+                path.write_text(private.replace('    valid(n)?', '    guard n == 7\n  valid(n)?'))
+                self.assertEqual(self.check(path).returncode, 0)
+            loop = body.replace('pub fn probe', 'private fn relay').replace('if n\n    let n:u8 = 7', 'for n in 0..2')
+            path.write_text(loop)
+            self.assertNotEqual(self.check(path).returncode, 0)
+            path.write_text(loop.replace('    valid(n)?', '    guard n < 2\n  valid(n)?'))
+            self.assertEqual(self.check(path).returncode, 0)
+
     def test_explicit_default_and_holes_admit_same_seven_procedures(self):
         for name in ('explicit.vive', 'default.vive', 'type-holes.vive'):
             with self.subTest(lane=name):
@@ -81,10 +182,10 @@ class PrivateCallGraph(unittest.TestCase):
             path.write_text('''private fn lower(edit n)
   if n
     n -%= 1
-    again(edit n)?
+    again(n:edit n)?
 
 private fn again(edit n)
-  lower(edit n)?
+  lower edit n ?
 
 proc run in val n:word result?:word ok = result err =
   locals value:word

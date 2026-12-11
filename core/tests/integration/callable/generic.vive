@@ -26,7 +26,7 @@ fn invoke_once<F,T>(take callback:F) -> result:T {
 }
 
 pub fn round_trip<T>(take input:T) -> result:T {
-    let forward:Once<T> = fn { return move input; };
+    forward:Once<T> := fn => move input;
     return invoke_once(move forward)?;
 }
 
@@ -37,7 +37,7 @@ pub fn exercise(seed:word) -> result:word {
     let returned:Job = round_trip(move job)?;
     let id:word;
     with move returned { id = returned.id; }
-    let c:Cell<word> = Cell(id);
+    let c = Cell(id);
     on fail { drop(c); fail; }
     let view = Read.item(&c)?;
     ref.word(result, view);

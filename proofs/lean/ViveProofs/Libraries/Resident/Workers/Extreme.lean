@@ -69,8 +69,8 @@ private theorem advance (good : Extreme edge w.order (w.read xs) i best) (low : 
   refine borrow (body.site 6) live previous rfl rfl ?_
   obtain ⟨_,r,ran,answer⟩ := cmp pol m x y (live.members i low) (live.members best previous)
   obtain ⟨answer,permit⟩ := allowedReply answer
-  refine At.call layout.cmp (body.site 7) (·.set 7 (tag r)) ran rfl (by exact Nat.le_refl 4)
-    (restore_set (by simp) rfl) ?_
+  refine At.call layout.cmp (body.site 7) (·.set 7 (tag r)) ran rfl
+    (restore_set rfl) ?_
   cases r with
   | none =>
     rw [permit rfl]
@@ -81,10 +81,10 @@ private theorem advance (good : Extreme edge w.order (w.read xs) i best) (low : 
     refine dropRef (body.site 8) y rfl ?_
     refine dropRef (body.site 9) x rfl ?_
     refine At.call layout.decode (body.site 10) (fun s => (s.set 7 none).put 8 r) (Natural.decode layout.decoder r)
-      rfl (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_
+      rfl (restore_pair rfl) ?_
     refine choose (body.site 11) (x := r) (v := edge.wanted) (i := i) (j := best) rfl rfl rfl rfl ?_
-    refine At.drop (body.site 12) r rfl rfl ?_
-    refine At.compute (body.site 13) 10 (inc i) rfl ?_
+    refine At.drop (body.site 12) r rfl ?_
+    refine At.bin (body.site 13) (inc i) rfl ?_
     refine At.jump (body.site 14) ?_
     exact At.rebase (next _ (good.step answer)) rfl
 
@@ -99,7 +99,7 @@ private theorem scan (good : Extreme edge w.order (w.read xs) i best) (end_ : i 
     exact fun k established s => scan established lt s
   · intro ge
     have last : i = w.n := by omega
-    refine At.write (body.site 15) 4 best.toUInt64 rfl ?_
+    refine At.set (body.site 15) best.toUInt64 rfl ?_
     exact At.finish (body.site 16) (args w xs edge (some best)) rfl ⟨some best,rfl,rfl,rfl,by rw [last] at good; exact good⟩
 termination_by w.n-i
 
@@ -110,10 +110,10 @@ theorem run (nonempty : 0 < w.n) :
   have out : Produces p pol (Machine.frame q (args w xs edge none)) m (post w xs edge m) := by
     let body := layout.body
     refine Produces.start body (n := 13) (s := entry w xs edge Bank.empty) ?_ rfl
-    refine At.write (body.site 0) 11 w.n.toUInt64 rfl ?_
-    refine At.write (body.site 1) 12 edge.wanted rfl ?_
-    refine At.write (body.site 2) 9 0 rfl ?_
-    refine At.write (body.site 3) 10 1 rfl ?_
+    refine At.set (body.site 0) w.n.toUInt64 rfl ?_
+    refine At.set (body.site 1) edge.wanted rfl ?_
+    refine At.set (body.site 2) 0 rfl ?_
+    refine At.set (body.site 3) 1 rfl ?_
     exact At.rebase (scan layout cmp live edge Extreme.start nonempty) rfl
   obtain ⟨fuel,_,_,_,ran,r,rfl,rfl,rfl,established⟩ := out
   exact ⟨fuel,r,ran,established⟩

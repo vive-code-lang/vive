@@ -79,19 +79,19 @@ def follow (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (t : T
 theorem read (t : Trees) (g : Layout p q t.a.projection) (ok : Prepared t.a 0 a i) (go : follow p pol q m t w i a) (s : Bank) :
     At p pol q 10 1 m (pos t w i a s) (post t w i a m) := by
   obtain ⟨_,peek⟩ := Side.Key.peek (pol:=pol) (m:=m) g.peekJob ok
-  refine At.call g.peek (g.body.site 1) (·.set 6 (Side.key t.a i)) peek rfl (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+  refine At.call g.peek (g.body.site 1) (·.set 6 (Side.key t.a i)) peek rfl (restore_set rfl) ?_
   by_cases live : i < t.a.n
   · simp only [Side.key,Relations.Read.forward live,Option.isSome_some,↓reduceIte]
     obtain ⟨_,hit,ran,h⟩ := find (m:=m) (pol:=pol) t g.findJob live
-    refine At.call g.find (g.body.site 2) (·.set 7 (member t.b.toStore hit)) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    refine At.call g.find (g.body.site 2) (·.set 7 (member t.b.toStore hit)) ran rfl (restore_set rfl) ?_
     cases hit with
     | none =>
       refine At.clear (g.body.site 13) 6 rfl ?_
-      refine At.write (g.body.site 5) 9 0 rfl ?_
+      refine At.set (g.body.site 5) 0 rfl ?_
       exact At.rebase (go false h live) rfl
     | some j =>
       refine At.advance (g.body.site 12) (ok:=true) (t:=pos t w i a s) (after:=m) rfl ?_
-      refine At.write (g.body.site 3) 9 1 rfl (At.jump (g.body.site 4) ?_)
+      refine At.set (g.body.site 3) 1 rfl (At.jump (g.body.site 4) ?_)
       exact go true h live s
   · simp only [Side.key,visit,live,↓reduceIte,Option.isSome_none,Bool.false_eq_true]
     exact At.finish (g.body.site 11) (args t w i a none) rfl ⟨i,a,none,rfl,rfl,rfl,ok,.refl _,endSeek (by omega),rfl⟩

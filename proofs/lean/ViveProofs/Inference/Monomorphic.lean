@@ -122,7 +122,7 @@ private theorem ordinary_success {action : Solve Var} (generated : Defines varia
 theorem Defines.close_ground {action : Solve Var} (generated : Defines variableRead q ctx spec (action q))
     (init : FreshBody q) :
     Returns ((action >>= readType site) q) t ↔ PrincipalType (Alternatives q ctx) spec q.env t := by
-  have legal : Legal ⟨0,0⟩ := by constructor <;> decide
+  have legal : Legal (.interval 0 0) := by constructor <;> decide
   rw [← ordinary_success generated init legal,
     generated.close init.noChecks init.noHints (init.noRequirements.symm ▸ normalized_empty) legal]
   simp [Permitted, init.noBinder, init.noRequirements, empty_accepts legal, closed_permit, PrincipalType]
@@ -135,10 +135,10 @@ theorem constraints_hinted (valid : Valid q.store) (pure_ : q.binder? = none)
     Returns (solveConstraints q) () ↔
       (∃ σ, m σ) ∧ ∃ ds, (∀ use ∈ ds, Demand.permitted q.env use) ∧
         ∀ σ, m σ → demands σ q.constraints.toList = ds := by
-  have legal : Legal ⟨0,0⟩ := by constructor <;> decide
+  have legal : Legal (.interval 0 0) := by constructor <;> decide
   have close := solveConstraints_iff q (represents_model valid) allocated
     (unused.symm ▸ normalized_empty) legal
-  have key : (∃ z, solveConstraints q = .ok () z ∧ z.needs.accepts ⟨0,0⟩) ↔ Returns (solveConstraints q) () := by
+  have key : (∃ z, solveConstraints q = .ok () z ∧ z.needs.accepts (.interval 0 0)) ↔ Returns (solveConstraints q) () := by
     constructor
     · exact fun ⟨z, hit, _⟩ => ⟨z, hit⟩
     rintro ⟨z, hit⟩

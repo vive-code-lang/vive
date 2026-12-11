@@ -1,26 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.Layouts
 import Vive.Core.Reference.FrameOccupancy.Backing
 import Vive.Core.Reference.FrameOccupancy.Facts
 
 namespace Vive.Core.Reference.Interleaving.Objects
 open FrameOccupancy.Composition
-
-/-- Check the layout actually stored in the instruction, including the
-    extent of each product member and the arity of nested arrays. -/
-def fits (rs : List Record) (shape : ObjectShape) (ty : Layout) : Bool :=
-  match shape, ty with
-  | .scalar t,k => layout rs t == k
-  | .array _ elem,.product ts =>
-    ts.length * elem.layout.size ≤ shape.layout.size && ts.all (fun t => fits rs elem (layout rs t))
-  | .product _ fields,.product ts =>
-    ((fields.attach.zip shape.layout.offsets).zip ts).all fun ((field,off),t) =>
-      off + field.val.layout.size ≤ shape.layout.size && fits rs field.val (layout rs t)
-  | _,_ => false
-termination_by sizeOf shape
-decreasing_by
-  · simp; omega
-  · have := List.sizeOf_lt_of_mem field.property
-    simp; omega
 
 private theorem fold (xs : List α) (data : ByteArray) (f : ByteArray → α → ByteArray) (i : Nat)
     (same : ∀ x ∈ xs, ∀ a, (f a x).data[i]? = a.data[i]?) : (xs.foldl f data).data[i]? = data.data[i]? := by
@@ -130,21 +114,11 @@ theorem outside {obj : ObjectShape} (typed : Shaped rs ty item) (size : fits rs 
     (writeObject obj data off item).data[pos]? = data.data[pos]? :=
   untouched typed size data off pos (fun hit => by have := hit.inside; omega)
 
-def scale (v : ByteView) (width : Nat) := {v with length := v.length * width}
-
-@[simp] theorem bytes (v : ByteView) : scale v 1 = v := by simp [scale]
-
-theorem narrowed {width : Nat} (region : v.region = outer.region) (lo : outer.start ≤ v.start)
-    (hi : v.start + v.length ≤ outer.start + outer.length) (address : covers (scale v width) r pos) :
+theorem narrowed {width : Nat} (part : ByteOrigin.Within outer v) (address : covers (scale v width) r pos) :
     covers (scale outer width) r pos := by
-  simp only [covers,scale] at address ⊢
-  refine ⟨region.symm.trans address.1,by omega,?_⟩
-  cases width
-  · simp at address; omega
-  · rename_i count
-    have full := Nat.mul_le_mul_right count (show v.length ≤ outer.length by omega)
-    simp only [Nat.mul_succ] at address ⊢
-    omega
+  cases width with
+  | zero => simp [covers,scale] at address; omega
+  | succ n => exact covers.inside (scaled part _ _ (Nat.succ_pos n) (Nat.le_refl _)) address
 
 theorem refused_immutable (view : readByteView s dst = .ok v)
     (read : readArg s index = .ok i) (immutable : ¬v.external) :
@@ -243,7 +217,7 @@ theorem opened {opening : ObjectShape.Opening} (raw : runOp policy s mem (.objec
       ∀ r i, covers (scale v opening.childStride) r i → covers (scale p opening.parentStride) r i := by
   rcases openedRange raw with same | ⟨p,v,view,write,region,lower,upper⟩
   · exact .inl same
-  · exact .inr ⟨p,v,view,write,fun _ _ hit => covers.inside (x := scale v opening.childStride) region lower upper hit⟩
+  · exact .inr ⟨p,v,view,write,fun _ _ hit => covers.inside (x := scale v opening.childStride) ⟨region,lower,upper⟩ hit⟩
 
 theorem projectedRange (raw : runOp policy s mem (.object (.project dst src index pr)) = .ok out)
     (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
@@ -266,6 +240,6 @@ theorem projected (raw : runOp policy s mem (.object (.project dst src index pr)
       ∀ r i, covers (scale v pr.layout.size) r i → covers (scale p pr.parent.layout.size) r i := by
   rcases projectedRange raw room with same | ⟨p,v,view,write,region,lower,upper⟩
   · exact .inl same
-  · exact .inr ⟨p,v,view,write,fun _ _ hit => covers.inside (x := scale v pr.layout.size) region lower upper hit⟩
+  · exact .inr ⟨p,v,view,write,fun _ _ hit => covers.inside (x := scale v pr.layout.size) ⟨region,lower,upper⟩ hit⟩
 
 end Vive.Core.Reference.Interleaving.Objects

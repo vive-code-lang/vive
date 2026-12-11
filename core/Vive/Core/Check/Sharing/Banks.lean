@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.CallTyping.Access
 import Vive.Core.Check.Sharing.BankRead
 import Vive.Core.Check.Sharing.BankPlan
 import Vive.Core.Check.Names
-import Vive.Core.Disposal.Specialization
 
 /-! A single bank of byte descriptors can be shared when every
     forwarding path preserves that bank at the active sites. -/

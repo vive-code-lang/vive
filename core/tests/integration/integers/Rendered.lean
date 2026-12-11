@@ -1,6 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
+import Vive.C.Scalar.Header.Counters
+import Vive.C.Scalar.Header.Product
 import Vive.C.Scalar.Shared.Program
+import Vive.C.Scalar.Interpret
+import Vive.C.Scalar.Worker
 import Vive.Compiler.Optimization.WordDecisions
 import Vive.Compiler.Rendered.Groups
 import Vive.Core.Native.ScalarC
@@ -83,7 +87,7 @@ private def divisionCase : IO Unit := do
   let .undefined := run wrong 0 0 0 | throw (IO.userError "expected undefined division")
 
 private def selectionCase : IO Unit := do
-  let header ← IO.FS.readFile "runtime/vive_core.h"
+  let header ← IO.FS.readFile "runtime/vive_words.h"
   let (_,w,workerText) ← readImage "bench/deque-range/resident/workload.vive" "bounds"
   for p in [Header.Profile.mk false false false,⟨true,false,false⟩,⟨true,true,true⟩] do
     let some linked := Header.Selection.inspect p header | throw (IO.userError "failed to inspect the runtime helpers")
@@ -117,7 +121,7 @@ private def literalCase : IO Unit := do
   if (ScalarC.Workers.certify q parsed).isOk then throw (IO.userError "validated an altered selection mask")
 
 private def productCase : IO Unit := do
-  let header ← IO.FS.readFile "runtime/vive_core.h"
+  let header ← IO.FS.readFile "runtime/vive_words.h"
   let (_,w,text) ← readImage "std/owned_hash_map.vive" "hm_word_home"
   let maxWord : Int := 2^64-1
   let .returned true out := runWorker text w.address w.blocks.length (w.storage [maxWord-1,maxWord])
@@ -297,7 +301,7 @@ private def groupCase : IO Unit := do
   unless (out 0).bind Cell.contents == some 0 do throw (IO.userError "lost the recursively updated object")
 
 private def countCase : IO Unit := do
-  let header ← IO.FS.readFile "runtime/vive_core.h"
+  let header ← IO.FS.readFile "runtime/vive_words.h"
   let (proc,w,text) ← readImage "std/word_byte_lanes.vive" "word_byte_matching_lane"
   for profile in [Header.Counters.Profile.mk false false, ⟨true,true⟩] do
     let some calls := Header.Counters.inspect profile header | throw (IO.userError "failed to inspect count helpers")

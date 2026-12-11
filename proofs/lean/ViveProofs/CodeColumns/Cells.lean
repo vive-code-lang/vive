@@ -1,17 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CodeColumns
+import Vive.Surface.Frame.CodeColumns.Cells
 import ViveProofs.Codes.Header
 import ViveProofs.Grammar.ByteCells
-import ViveProofs.Text.Hex
+import ViveProofs.Text.Hex.Literal
 import ViveProofs.Text.Natural
 
 namespace ViveProofs.CodeColumns
+open Vive.Surface (decimalBits?)
 open Vive.Surface.Frame
 open Vive.Surface.Frame.CodeColumns
 open Vive.Core.Result (bind_ok)
 
-/-- A numeric attribute is a visible ordinal, a checked bit selected
-    from a visible family, its empty mask, or a physical word literal. -/
+/-- A numeric attribute is a visible ordinal, a checked family bit or
+    empty mask, a word literal, or a nonnegative scalar member. -/
 def Value (codes : Codes) (raw : String) (n : Nat) : Prop :=
   match CodeLabel.joined? raw with
   | some key =>
@@ -19,13 +20,14 @@ def Value (codes : Codes) (raw : String) (n : Nat) : Prop :=
       ∃ i, Codes.lookup codes key.family key.member = some i ∧ i < 64 ∧ n = 1 <<< i
     else Codes.lookup codes key.family key.member = some n
   | none => if raw.endsWith "::[]" then (codes.group? (raw.dropRight 4)).isSome ∧ n = 0
-    else ∃ w, Vive.Core.wordLiteral? raw = .ok (some w) ∧ w.toNat = n
+    else ViveProofs.Codes.NaturalConstant raw n
 
 private theorem lookup_eq : Codes.lookup codes family member =
     (codes.group? family).bind (·.byName[member]?) := rfl
 
 private theorem resolve_iff : resolveNumber codes raw = .ok n ↔ Value codes raw n := by
   unfold resolveNumber Value
+  simp only [← ViveProofs.Codes.constant_iff]
   cases CodeLabel.joined? raw with
   | some key =>
     simp only [lookup_eq]
@@ -42,9 +44,12 @@ private theorem resolve_iff : resolveNumber codes raw = .ok n ↔ Value codes ra
   | none =>
     by_cases empty : raw.endsWith "::[]" = true
     · cases h : codes.group? (raw.dropRight 4) <;> simp [h,empty,bind,Except.bind,pure,Except.pure,eq_comm,throw]
-    · cases read : Vive.Core.wordLiteral? raw with
+    · cases read : integerConstant? raw with
       | error err => simp [empty,read,bind,Except.bind,pure,Except.pure]
-      | ok value => cases value <;> simp [empty,read,bind,Except.bind,pure,Except.pure]
+      | ok value =>
+        cases value with
+        | none => simp [empty,read,bind,Except.bind,pure,Except.pure,throw]
+        | some val => cases val <;> simp [empty,read,bind,Except.bind,pure,Except.pure,throw]; omega
 
 theorem number_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) (w : Vive.Core.IR.WordWidth) :
     cell codes site ⟨name,.unsigned w⟩ raw = .ok text ↔
@@ -70,7 +75,7 @@ theorem bytes_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) :
       have pass := (Grammar.ByteCells.decode_iff (bytes := data.toArray)).mpr h
       rw [read] at pass; contradiction
   | ok bytes =>
-    simp only [Except.mapError,bind,Except.bind,pure,Except.pure,Text.Hex.encoded,Except.ok.injEq]
+    simp only [Except.mapError,bind,Except.bind,pure,Except.pure,Text.Hex.appended,String.empty_append,Except.ok.injEq]
     constructor
     · intro eq
       exact ⟨_,Grammar.ByteCells.decode_iff.mp read,eq.symm⟩
@@ -86,6 +91,42 @@ theorem bytes_roundtrip (ok : cell codes site ⟨name,.bytes⟩ raw = .ok text) 
   obtain ⟨data,literal,rfl⟩ := (bytes_iff ..).mp ok
   rw [(Grammar.ByteCells.decode_iff (bytes := data.toArray)).mpr literal,Text.Hex.roundtrip]
   rfl
+
+def escapeDigit (pair : String × Bool) (c : Char) :=
+  ((if pair.2 then pair.1 ++ "\\x" else pair.1).push c,!pair.2)
+
+theorem token_fold (hex : String) :
+    byteToken hex = (hex.toList.foldl escapeDigit ("\"",true)).1.push '"' := by
+  change (hex.foldl escapeDigit ("\"",true)).1.push '"' = _
+  rw [String.foldl,(Text.Suffix.start hex).foldl (i:=0)]
+
+private theorem escaped_digits (data : List UInt8) (acc : String) :
+    (data.flatMap Text.Hex.digits).foldl escapeDigit (acc,true) =
+      (String.mk (acc.toList ++ data.flatMap Text.Hex.escaped),true) := by
+  induction data generalizing acc with
+  | nil => simp
+  | cons b tail ih =>
+    have next : (Text.Hex.digits b).foldl escapeDigit (acc,true) =
+        (String.mk (acc.toList ++ Text.Hex.escaped b),true) := by
+      simp [Text.Hex.digits,Text.Hex.escaped,escapeDigit,String.push]
+    rw [List.flatMap_cons,List.foldl_append,next,ih]
+    simp [List.append_assoc]
+
+/-- Reading the generated token yields the original bytes, even when
+    they include zeros, quotes or invalid UTF-8 sequences. -/
+theorem byte_token (data : List UInt8) :
+    Vive.Core.ByteLiterals.decode (byteToken (Text.Hex.encode data)) = .ok data.toArray := by
+  apply Grammar.ByteLiterals.decode_iff.mpr
+  refine ⟨_,?_,Text.Hex.literal_body data⟩
+  rw [token_fold]
+  change (((data.flatMap Text.Hex.digits).foldl escapeDigit ("\"",true)).1.push '"').toList = _
+  rw [escaped_digits]
+  rfl
+
+/-- Concatenation in a column splice preserves cell and byte order. -/
+theorem joined_bytes (parts : List (List UInt8)) :
+    Vive.Core.ByteLiterals.decode (byteToken (String.join (parts.map Text.Hex.encode))) = .ok parts.flatten.toArray := by
+  rw [Text.Hex.joined,byte_token]
 
 open Vive
 

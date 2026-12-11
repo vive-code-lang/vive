@@ -81,15 +81,22 @@ theorem bindings (h : Head false s b t) (plain : PlainNames s) (tail : NoOpening
   · obtain ⟨_,_,idx,comma,_,rfl⟩ := index
     exact param idx p (rest.head (by simp [comma]))
 
+private theorem bound (h : RangeBound none s n) : (token s).text ≠ "[" := by
+  intro bad
+  have digit : (token s).text.front.isDigit = true := h.1
+  have no : "[".front.isDigit = false := by decide +kernel
+  rw [bad,no] at digit
+  contradiction
+
 theorem count (h : Counted n s rows t) (tail : NoOpening t) : NoOpening s := by
-  obtain ⟨dots,_,n,digit,high,_,rfl⟩ := h
-  have safe : (token (advance s)).text ≠ "[" := by
-    intro bad
-    change (token (advance s)).text.front.isDigit = true at digit
-    rw [bad] at digit
-    have no : "[".front.isDigit = false := by decide +kernel
-    rw [no] at digit; contradiction
-  exact (tail.head safe).head (by simp [dots])
+  obtain ⟨_,_,dots,_,lo,hi,rfl,_⟩ := h
+  have last := tail.head (bound hi)
+  unfold RangeStart at lo
+  split at lo
+  · rw [←lo.2] at last; exact last.head (by simp_all)
+  · rw [←lo.2.2] at last
+    have mark : (token (afterBound none s)).text = ".." := lo.1.1
+    exact (last.head (by simp [mark])).head (bound lo.2.1)
 
 theorem excludes (h : NoOpening {path,tokens:=ts}) : ¬ Grammar.Layout.Spaced ts.toList.dropLast := by
   intro geo

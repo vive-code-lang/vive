@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Parser.Bytes
-import Vive.C.Scalar.Worker
+import Vive.C.Scalar.Function
 
 /-!
 Recognize the actual stack-local row initializer, pointer vector,
@@ -11,8 +11,6 @@ namespace Vive.C.Service.Body.Parser
 
 open Mapped.Body (Variable Vars)
 open Scalar (Tokens Token)
-
-open Scalar.Parser (Declarations)
 
 structure Head where
   name : String
@@ -50,30 +48,21 @@ private def localVariable : Parse (Variable × Option (Array UInt8)) := fun ts =
   let (data,rest) ← byteInitializer ts
   return ((v,some data),rest)
 
-def locals : Nat → Tokens → Vars × List (Nat × Array UInt8) × Tokens
-  | 0,ts => ([],[],ts)
-  | fuel+1,ts =>
+def locals : Fuel → Tokens → Vars × List (Nat × Array UInt8) × Tokens
+  | .done,ts => ([],[],ts)
+  | .more next,ts =>
     match localVariable ts with
     | none => ([],[],ts)
     | some ((v,init),tail) =>
-      let (vs,literals,rest) := locals fuel tail
+      let (vs,literals,rest) := locals (next ()) tail
       let data := init.elim literals fun xs => (v.slot,xs)::literals
       (v::vs,data,rest)
 
-def decls : Declarations Variable :=
-  { Mapped.Body.Parser.declarations {} with
-    locals := fun ts =>
-      let (vs,_,rest) := locals ts.length ts
-      (vs,rest)
-    signature := fun ts => do
-      let (h,tail) ← signature ts
-      return (h.name,h.params,tail) }
-
-
 private def matchesHeader (w : Function) (h : Head) : Bool :=
-  h.banked && w.banked && h.signed == w.signed && h.params == w.proc.params
+  h.banked && h.signed == w.signed && h.params == w.proc.params
 
 def forwarding (w : Function) (ts : Tokens) : Option Function := do
+  guard w.banked
   let (h,.symbol "{" :: ts) ← header ts | none
   let symbol ← if h.reserved then reservedName? h.name else some h.name
   guard (matchesHeader w h && symbol ++ "_body" == w.symbol)

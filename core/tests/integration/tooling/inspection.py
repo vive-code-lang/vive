@@ -1,4 +1,5 @@
 """Query admitted frames and proof boundaries on real library calls."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,61 @@ def inspect(file, procedure, statement, *trials):
                  *(arg for trial in trials for arg in ("--try", trial)))
 
 
+def package_selectors(root):
+    manifest = '[package]\nname = "checks"\nversion = "1"\n'
+    for module in ("first", "second"):
+        manifest += f'[[module]]\nname = "{module}"\nsurface = ["{module}.vive"]\n'
+        (root / f"{module}.vive").write_text(
+            f"module {module}; pub domain Num = 0..9;\n"
+            "adjust(n: Num) -> Num { return n; }\n"
+            f"pub {module}_call(n: Num) -> Num {{ return adjust(n); }}\n")
+    (root / "vive.toml").write_text(manifest)
+    result = subprocess.run([VIVE, "coverage", root, "adjust"], text=True, capture_output=True)
+    assert result.returncode == 1 and "ambiguous" in result.stderr, result
+    for file in ("first.vive", "second.vive"):
+        selector = file + "::adjust"
+        assert selector in result.stderr, result
+        row, = query("coverage", root, selector)["exports"]
+        assert row["location"].endswith(file + ":2"), row
+        assert query("coverage", root, row["procedure"])["exports"] == [row]
+    assert query("coverage", root, "first_call") == query("coverage", root, "first.first_call")
+
+
+def sibling_layout(root):
+    root.mkdir()
+    (root / "vive.toml").write_text('[package]\nname = "layout"\nversion = "1"\nsources = ["read.vive"]\n')
+    (root / "row.vive").write_text("private record Row open in read.vive value:word\n")
+    (root / "read.vive").write_text(
+        "imports row\nfamily Readers\n  fn first(item:&Row) -> n:word = item.value\n"
+        "instantiate Readers\nfn twice(item:&Row) -> n:word = first(item)? +% item.value\n")
+    row, = query("coverage", root, "twice")["exports"]
+    assert row["proofs"]["sourceProgram"]["status"] == "proved", row
+
+
+def policy_loan(path):
+    default = """places: word
+policy fn digest<T>(key:T) -> result
+  result = 1
+"""
+    binding = """private fn reject(key:word) -> result
+  guard key > 2
+  result = 7
+bind digest<word> reject
+"""
+    caller = """fn go(val value, seed) -> result
+  let peer:ref<word>
+  ref.local peer value
+  if try digest(seed, result)
+    return
+  ref.word result peer
+"""
+    for override, expected in (("", 1), (binding, 4)):
+        path.write_text(default + override + caller)
+        assert query("run", path, "go", "4", "2")["result"] == expected
+        row, = query("coverage", path, "go")["exports"]
+        assert row["proofs"]["sourceProgram"]["status"] == "proved", row
+
+
 def provider_clients():
     fixtures = CORE.parent / "surface/tests"
     protocol = CORE / "bench/resource/owned-read/protocol.vive"
@@ -34,6 +90,12 @@ def provider_clients():
         assert claims["selectedLink"]["status"] == claims["sourceProgram"]["status"] == "proved", row
         if entry != "finish":
             assert claims["sourceTyping"]["status"] == "proved", row
+
+    for entry in ("keep", "replace"):
+        row, = query("coverage", fixtures / "records/field-scopes/source.vive", entry,
+                     "--core-library", CORE / "std/owned_vector.vive")["exports"]
+        for claim in ("markedAcquisition", "markedCleanup", "renderedExport"):
+            assert row["proofs"][claim]["status"] == "proved", row
 
     with tempfile.TemporaryDirectory() as tmp:
         client, provider = (Path(tmp) / f"{n}.vive" for n in ("client", "provider"))
@@ -88,6 +150,11 @@ def forward_inputs():
     loan = query("inspect", path, "copy", "line:13", "--shorten", "--try", "return joined(..src)?")
     trial, = loan["trials"]
     assert trial["admitted"] and not trial["sameBody"] and "shorter" not in loan
+    for name in ("copy", "sampled_word", "shared_first"):
+        entry, = query("coverage", path, name)["exports"]
+        proof = entry["proofs"]["sourceFramed"]
+        assert proof["status"] == "proved", proof["firstUnsupported"]
+    assert query("run", path, "sampled_word", "3")["result"] == 7
     read = query("inspect", path, "length", "line:23", "--shorten")
     assert read["shorter"]["trial"]["line"].strip() == "size = row.count"
     fill = query("inspect", path, "reset", "line:25", "--shorten")
@@ -108,7 +175,93 @@ def forward_inputs():
     assert copied["shorter"]["trial"]["line"].strip() == "count = ..row"
 
 
+def compact_bindings(root):
+    path = root / "plus.vive"
+
+    def expect(entry, line, spelling):
+        edit = query("inspect", path, entry, f"line:{line}", "--shorten")["shorter"]
+        assert edit["trial"]["sameBody"] and edit["trial"]["line"].strip() == spelling
+
+    path.write_text("""places: word
+struct Row count:u8
+fn plus(row:Row, offset:word) -> size
+  let count:word = row.count
+  let extra:word = offset
+  extra = extra +% 1
+  count += 1
+  extra = extra *% 31 + offset
+  return count + extra
+fn inline(row:Row, offset:word) => plus(row, offset)?
+""")
+    expect("plus", 4, "count:word := row.count")
+    expect("plus", 5, "extra := offset")
+    expect("plus", 6, "extra +%= 1")
+    expect("plus", 7, "count++")
+    expect("inline", 10, "fn inline(row:Row, offset:word) => plus(..)?")
+    assert "shorter" not in query("inspect", path, "plus", "line:8", "--shorten")
+    path.write_text("""module steps;
+pub fn step(edit n:word) {
+  n -= 1;
+}
+domain Count = 0..99;
+pub odd(n:Count) -> Count { x:Count := n;
+x = x + n;
+x += 1;
+return x;
+}
+pub accumulate(n:Count) -> Count {
+  x := 0;
+  for i in 0..n { x = x + i; }
+  if n > 3 { x = x - 1; }
+  return x;
+}
+""")
+    expect("step", 3, "n--;")
+    expect("odd", 6, "pub odd(n:Count) -> Count { x := n;")
+    expect("odd", 7, "x += n;")
+    expect("odd", 8, "x++;")
+    expect("accumulate", 13, "for i in 0..n { x += i; }")
+    expect("accumulate", 14, "if n > 3 { x--; }")
+
+
+def conditional_values(root):
+    path = root / "sizes.vive"
+    path.write_text("""module sizes;
+import std.vector as v;
+pub size(view xs:v.Vector, empty:bool) -> v.Count {
+  Ok(n) := v.len(xs) else return 0;
+  x := if empty then 0 else n;
+  return x;
+}
+pub first(view src:bytes) -> word {
+  x := if word(src.len) == 0 then 7 else word(src[0]);
+  return x;
+}
+""")
+    for name in ("size", "first"):
+        row, = query("coverage", path, name)["exports"]
+        proof = row["proofs"]["sourceLexical"]
+        assert proof["status"] == "proved" and proof["direction"] == "equivalence", proof
+
+
 def check():
+    with tempfile.TemporaryDirectory() as directory:
+        package_selectors(Path(directory))
+        sibling_layout(Path(directory) / "layout")
+        policy_loan(Path(directory) / "fallback.vive")
+        compact_bindings(Path(directory))
+        conditional_values(Path(directory))
+    # Both files instantiate DequeScope. Only the root's private wrap is visible.
+    file = "std/owned_deque.vive"
+    wrap, = query("coverage", file, "deque_wrap")["exports"]
+    assert query("inspect", file, "deque_wrap", "0")["procedure"] == wrap["procedure"]
+    assert query("coverage", file, wrap["procedure"])["exports"] == [wrap]
+    assert query("coverage", "std.owned_deque", "deque_wrap", "--waits") == query("coverage", file, "deque_wrap", "--waits")
+    # Lexical imports share a Core origin but retain their defining module.
+    file = CORE.parent / "surface/tests/modules/fixtures/left.vive"
+    for tool, flag in (("coverage", "--waits"), ("inspect", "0")):
+        hidden = subprocess.run([VIVE, tool, file, "narrow", flag], capture_output=True)
+        assert hidden.returncode == 1 and b"narrow" in hidden.stderr, hidden
     scalar = query("coverage", "tests/integration/typed_lanes/maps.vive",
                    "payload_width", "--without", "loop-lowering")
     row, = scalar["exports"]
@@ -116,9 +269,17 @@ def check():
     view = row["proofs"]["renderedViews"]
     assert view["status"] == "proved" and view["counts"]["workers"] == 2, view
 
-    forward_inputs()
-    library_protocols()
-    provider_clients()
+    groups = (package_entries, stranded_join, transaction_service, scoped_frames, joined_workers,
+              isolation, library_protocols, owned_collections, provider_clients, foreign_trust,
+              forward_inputs, deque_trials, reexported_coverage)
+    with ThreadPoolExecutor() as pool:
+        jobs = [pool.submit(group) for group in groups]
+        for job in jobs:
+            job.result()
+    print("Deque call trials, loan origins, transaction state, per-entry proofs and foreign trust passed")
+
+
+def deque_trials():
     reads = "bench/sequence-reads/deque_reads.vive"
     point = inspect(reads, "deque_reads_run", "call deque_back<owner> view last else broken",
                     "call deque_front<owner> view last else broken",
@@ -135,6 +296,8 @@ def check():
     assert not no["admitted"] and "Finish using 'view'" in no["reason"]
     assert query("inspect", reads, "deque_reads_run", str(site["pc"]))["sites"] == [site]
 
+
+def transaction_service():
     service = "examples/service.vive"
     point = inspect(service, "receiver", "transaction.reconcile -> finish_applied abandon_attempt",
                     "transaction.submit -> finish_applied abandon_attempt")
@@ -168,7 +331,10 @@ fn enclosing() -> n
         assert row["proofs"]["scheduledReturn"]["status"] == "proved", row
     assert "Vive.Model.Scheduler.executable_safe" in main["proofs"]["scheduler"]["theorems"]
     assert main["proofs"]["referenceFrame"]["status"] == "proved"
+    assert main["proofs"]["scheduledOwnership"]["status"] == "proved", main["proofs"]["scheduledOwnership"]
 
+
+def joined_workers():
     jobs = {row["procedure"]: row["proofs"] for row in query("coverage", "std/tests/sync/results.vive")["exports"]}
     for name in ("outcomes", "sum_byte", "sum_point"):
         assert jobs[name]["typing"]["status"] == jobs[name]["selectedLink"]["status"] == "proved", jobs[name]
@@ -176,7 +342,6 @@ fn enclosing() -> n
         assert jobs[name]["interleaving"]["status"] == "proved", jobs[name]
         assert jobs[name]["dispatchEntry"]["status"] == "proved", jobs[name]
         assert jobs[name]["scheduledReturn"]["status"] == "proved", jobs[name]
-    assert main["proofs"]["scheduledOwnership"]["status"] == "proved", main["proofs"]["scheduledOwnership"]
     for entry in query("coverage", "bench/concurrency/joined-bytes/fill.vive")["exports"]:
         assert all(entry["proofs"][key]["status"] == "proved"
                    for key in ("referenceFrame", "interleaving", "dispatchEntry", "scheduledReturn")), entry
@@ -189,11 +354,19 @@ fn enclosing() -> n
     assert nested["proofs"]["workerService"]["status"] == "proved"
     supplied = native["proofs"]["workerService"]
     assert supplied["status"] == "conditional" and supplied["service"]["providers"] == ["zero"]
+
+
+def stranded_join():
     rows = query("coverage", "design/protocol-obligations/fifo-progress/stranded-join.vive", "--entries")["exports"]
     stranded = next(row for row in rows if row["procedure"] == "main")
+    observed = stranded["proofs"]["serviceWorker"]
+    assert observed["status"] == "proved" and 0 < observed["pendingProfiles"] < observed["launchProfiles"], observed
     blocked = stranded["proofs"]["workerService"]
     assert blocked["status"] == "refuted" and blocked["service"]["stockTurns"] == 9
     assert [w["procedure"] for w in blocked["service"]["blockedWorkers"]] == ["receive"]
+
+
+def scoped_frames():
     for source, entry in (("place_values/values.vive", "nested_loan"), ("typed_modules/consumer.vive", "exercise")):
         scoped, = query("coverage", "tests/integration/" + source, entry)["exports"]
         assert all(scoped["proofs"][k]["status"] == "proved" for k in ("referenceFrame", "byteAuthority")), scoped
@@ -212,6 +385,8 @@ fn enclosing() -> n
     lane, = query("coverage", "std/tasks.vive", "task_lane")["exports"]
     assert lane["proofs"]["destinationWorker"]["status"] == "proved", lane
 
+
+def isolation():
     # The selected add worker has an unrelated method registration in its module.
     add, = query("coverage", "std/tests/sync/lock.vive", "add")["exports"]
     assert add["proofs"]["isolation"]["status"] == "proved"
@@ -229,11 +404,12 @@ fn enclosing() -> n
         ("dispatch", "external"), ("external", "read_value")
     ]
 
+
+def package_entries():
     # The server's private recursive worker has an internal package name.
     # Query it as a root, including the generic store clients it dispatches.
     def package_proofs(package, name):
-        args = [VIVE.with_name("viveLsp"), "--coverage", CORE.parent / "examples" / package, name]
-        entry, = json.loads(subprocess.check_output(args))["exports"]
+        entry, = query("coverage", CORE.parent / "examples" / package, name)["exports"]
         return entry["proofs"]
 
     workers = package_proofs("durable-kv/service", "workers")
@@ -247,6 +423,8 @@ fn enclosing() -> n
     assert game["sourceContract"]["status"] == "proved", game["sourceContract"]
     assert game["providerABI"]["status"] == "conditional", game["providerABI"]
 
+
+def owned_collections():
     # The interpreted hash calls follow their key setup in newly allocated PCs.
     collection, = query("coverage", "examples/owned-collections.vive", "main")["exports"]
     service = collection["proofs"]["serviceExecution"]
@@ -258,6 +436,9 @@ fn enclosing() -> n
     assert front["proofs"]["scheduler"]["status"] == "unsupported"
     assert library["deque_pop_front"]["proofs"]["referenceFrame"]["status"] == "proved"
     assert library["deque_push_front"]["proofs"]["referenceFrame"]["status"] == "proved"
+
+
+def foreign_trust():
     window, = query("coverage", "bench/foreign/readonly-view/views.vive", "window")["exports"]
     gap = window["proofs"]["referenceFrame"]["firstUnsupported"]
     assert gap["procedure"] == "read" and gap["pc"] is None
@@ -277,7 +458,6 @@ fn enclosing() -> n
         grant.write_text(f"HostValue {grant} shrink_provider::Value 64 64 vive_drop_shrink_value")
         bad = subprocess.run([VIVE, *args], cwd=CORE, capture_output=True, text=True)
         assert bad.returncode == 1 and "declaring module" in bad.stderr, bad
-    print("Deque call trials, loan origins, transaction state, per-entry proofs and foreign trust passed")
 
 
 def reexported_coverage():
@@ -291,11 +471,12 @@ def reexported_coverage():
         row, = query("coverage", facade)["exports"]
         assert row["procedure"] == "visible"
         assert query("coverage", facade, "visible")["exports"] == [row]
+        assert query("coverage", facade, "visible", "--waits") == query("coverage", root / "leaf.vive", "visible", "--waits")
         for hidden in ("secret", "internal"):
-            result = subprocess.run([VIVE, "coverage", facade, hidden], capture_output=True)
-            assert result.returncode == 1 and hidden.encode() in result.stderr, result
+            for flags in ([], ["--waits"]):
+                result = subprocess.run([VIVE, "coverage", facade, hidden, *flags], capture_output=True)
+                assert result.returncode == 1 and hidden.encode() in result.stderr, result
 
 
 if __name__ == "__main__":
-    reexported_coverage()
     check()

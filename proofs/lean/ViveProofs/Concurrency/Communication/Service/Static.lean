@@ -2,7 +2,7 @@
 import ViveProofs.Concurrency.Communication.Service.Witness
 import ViveProofs.Concurrency.Communication.Service.Stock
 import ViveProofs.Concurrency.Interference.Full
-import Vive.Compiler.Inspect
+import Vive.Core.Declarations.Linked
 
 /-! A frame-local arm permits the full-state theorem even if
     recursive calls revisit a procedure. A symbolic stock run
@@ -15,20 +15,20 @@ open Vive.Runtime.Service (RunOptions)
 open Interference (Source)
 open Interference.Full (Connection)
 open Runnable (grants)
+open Vive.Compiler.Service.Worker (fuel)
 open Waiting.Network (entry_inputs)
 
 private theorem independent (made : Vive.Compiler.Service.entry p.declineAssembly = .ok (q,grants q))
     (conn : Interference.Full.Connection ((input p.declineAssembly q).source cfg))
-    (done : Ordinary (((input p.declineAssembly q).source cfg).run (List.range 100000))) :
+    (done : Ordinary (((input p.declineAssembly q).source cfg).run (List.range fuel))) :
     ∃ report, Agreement p q cfg report := by
   obtain ⟨ok,slots,h,b,w,first⟩ := done
   let out := Scheduler.report (.returned ok slots) h b w
   let value := text q out ok slots
-  have stock : Scheduler.execute p.declineAssembly q (args q) (grants q) cfg (policy cfg) 100000 (memory p.declineAssembly) = .ok out :=
+  have stock : Scheduler.execute p.declineAssembly q (args q) (grants q) cfg (policy cfg) fuel (memory p.declineAssembly) = .ok out :=
     Schedule.executed_iff.mpr ⟨_,_,_,_,first,rfl⟩
   refine ⟨value,?_,?_,?_⟩
-  · unfold args policy memory at stock
-    simp only [Vive.Compiler.Service.run,made,stock,bind,Except.bind]
+  · simp only [Vive.Compiler.Service.run,Vive.Compiler.Service.runWith,made,stock,bind,Except.bind]
     rfl
   · intro _ _ _ _ _ other
     obtain ⟨lower,upper⟩ := conn.result first other
@@ -36,17 +36,17 @@ private theorem independent (made : Vive.Compiler.Service.entry p.declineAssembl
     rfl
   · intro turn _
     have lower := (conn.result first first).1 rfl
-    have answer := conn.run first (ys := (List.range 100000).map turn) (by simpa only [List.length_map] using lower)
-    exact ⟨100000,_,_,_,_,answer,rfl⟩
+    have answer := conn.run first (ys := (List.range fuel).map turn) (by simpa only [List.length_map] using lower)
+    exact ⟨fuel,_,_,_,_,answer,rfl⟩
 
 def Statement (p : Checked) (q : CheckedProc) := ∀ cfg, ∃ report, Agreement p q cfg report
 
 private def localPlan (p : Checked) (q : CheckedProc) (ready : Vive.Compiler.Service.entry p.declineAssembly = .ok (q,grants q)) :
     Result (PLift (Statement p q)) := do
   let graph := p.declineAssembly
-  let c ← Interference.Full.certify (Vive.Compiler.Inspect.declarations graph) graph "main"
+  let c ← Interference.Full.certify graph.declarations graph "main"
   let start := Runnable.boot q (args q) (memory graph)
-  let seen ← witness graph 100000 start.1 start.2
+  let seen ← witness graph fuel start.1 start.2
   have same := Option.some.inj ((Authority.entry_spec ready).root.symm.trans c.scope.resolved)
   return ⟨by
     intro cfg
@@ -58,9 +58,9 @@ private def localPlan (p : Checked) (q : CheckedProc) (ready : Vive.Compiler.Ser
 private def communication (p : Checked) (q : CheckedProc) (ready : Vive.Compiler.Service.entry p.declineAssembly = .ok (q,grants q)) :
     Result (PLift (Statement p q)) := do
   let graph := p.declineAssembly
-  let r ← Communication.plan (Vive.Compiler.Inspect.declarations graph) graph "main"
+  let r ← Communication.plan graph.declarations graph "main"
   let some b := r.network.budget? | throw "unable to bound the service control graph"
-  if enough : b.fuel ≤ 100000 then
+  if enough : b.fuel ≤ fuel then
     have root := Option.some.inj ((Authority.entry_spec ready).root.symm.trans r.scope.resolved)
     let checked ← check r b (root ▸ (entry_inputs ready).2)
     return ⟨by

@@ -19,7 +19,7 @@ theorem start (codes path ts) :
 private def record (codes : Frame.Family.Scope) (path : String) (p : Pattern) (acc : Expanded) (row : Array String × Nat) :
     Except String Expanded := do
   let bound := bindRow p.names row.1 p.shift (rowTemplate p.source)
-  let nested ← expandWithQueries codes path (bound.push p.marker)
+  let nested ← expandWithQueries (codes.withRow p.names row.1) path (bound.push p.marker)
   let tokens := enclose acc.tokens p.anchor p.splice nested.tokens (p.outer codes) row.2
   return ({acc with tokens} : Expanded).merge nested.queries
 
@@ -27,7 +27,7 @@ private theorem record_tokens (codes path p acc row) :
     Expanded.tokens <$> record codes path p acc row = copy codes path p acc.tokens row := by
   unfold copy expand record
   dsimp only
-  cases expandWithQueries codes path ((bindRow p.names row.1 p.shift (rowTemplate p.source)).push p.marker) <;> rfl
+  cases expandWithQueries (codes.withRow p.names row.1) path ((bindRow p.names row.1 p.shift (rowTemplate p.source)).push p.marker) <;> rfl
 
 private theorem many (codes path p) (rows : List (Array String × Nat)) (acc : Expanded) :
     Expanded.tokens <$> rows.foldlM (record codes path p) acc = rows.foldlM (copy codes path p) acc.tokens := by
@@ -73,7 +73,7 @@ def resume (codes : Frame.Family.Scope) (path : String) (ts : Array Token) (i : 
     walk codes path ts body.stop (scope i levels) next
 
 private def ordinary (ts : Array Token) (i : Nat) :=
-  ts[i]!.text != "static" || !(["for","expand","if","let"].contains ts[i+1]!.text || Frame.Logical.Static.alternative ts i)
+  ts[i]!.text != "static" || !(["for","expand","if","let"].contains (Frame.FamilyDirective.operation ts i) || Frame.Logical.Static.alternative ts i)
 
 private theorem ordinary_iff : ordinary ts i ↔ ¬At ts i := by
   by_cases key : ts[i]!.text = "static" <;>
@@ -82,7 +82,9 @@ private theorem ordinary_iff : ordinary ts i ↔ ¬At ts i := by
 private theorem unpack (codes path ts i levels acc) :
     walk codes path ts i levels acc =
       if ts.size ≤ i+1 then .ok (acc.push ts.back!)
-      else if ordinary ts i then walk codes path ts (rowEnd ts i) (scope i levels) (acc ++ copiedRow ts i levels)
+      else if ordinary ts i then (do
+        let row ← Frame.Logical.Static.Elements.row codes path (copiedRow ts i levels)
+        walk codes path ts (rowEnd ts i) (scope i levels) (acc ++ row.tokens))
       else (do
         let (kind,first) ← Frame.Logical.Static.read codes path ts i
         let body ← area path ts i first
@@ -91,7 +93,11 @@ private theorem unpack (codes path ts i levels acc) :
   rw [Vive.Surface.Frame.Logical.Static.walkWithQueries.eq_1]
   simp only [pure_bind]
   split <;> try rfl
-  split <;> try rfl
+  split
+  · rw [project_bind]
+    congr 1
+    funext row
+    exact follow (.ok row) (fun part => walkWithQueries codes path ts (rowEnd ts i) (scope i levels) (acc ++ part))
   rw [project_bind]
   congr 1
   funext pair
@@ -121,7 +127,9 @@ theorem finish (stop : ts.size ≤ i+1) :
     walk codes path ts i levels acc = .ok (acc.push ts.back!) := by rw [unpack,if_pos stop]
 
 theorem plain (live : i+1 < ts.size) (no : ¬At ts i) :
-    walk codes path ts i levels acc = walk codes path ts (rowEnd ts i) (scope i levels) (acc ++ copiedRow ts i levels) := by
+    walk codes path ts i levels acc = (do
+      let row ← Frame.Logical.Static.Elements.row codes path (copiedRow ts i levels)
+      walk codes path ts (rowEnd ts i) (scope i levels) (acc ++ row.tokens)) := by
   rw [unpack,if_neg (Nat.not_le.mpr live),if_pos (ordinary_iff.mpr no)]
 
 theorem command (live : i+1 < ts.size) (at_ : At ts i) :

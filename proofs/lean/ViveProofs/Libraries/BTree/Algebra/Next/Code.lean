@@ -63,13 +63,8 @@ structure Layout (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) whe
   skipJob : Side.Skip.Layout p skip.proc
   takeJob : Side.Take.Layout p take.proc
 
-def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
-  let merge ← target p q 2
-  let probe ← target p q 5
-  let first ← target p q 14
-  let last ← target p q 16
-  let skip ← target p q 18
-  let take ← target p q 23
+private def inspectTargets (q : CheckedProc) (key : StructuralKeys.Plan)
+    (merge probe first last skip take : Target p) : Option (Layout p q key) := do
   let body ← body? q (code merge.name probe.name first.name last.name skip.name take.name) 6
   return ⟨merge,probe,first,last,skip,take,body.down,
     ← Stream.inspect p merge.proc key,
@@ -78,6 +73,15 @@ def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option
     ← Edge.Set.inspect p last.proc true,
     ← Side.Skip.inspect p skip.proc,
     ← Side.Take.inspect p take.proc⟩
+
+def inspect (p : Checked) (q : CheckedProc) (key : StructuralKeys.Plan) : Option (Layout p q key) := do
+  let merge ← target p q 2
+  let probe ← target p q 5
+  let first ← target p q 14
+  let last ← target p q 16
+  let skip ← target p q 18
+  let take ← target p q 23
+  inspectTargets q key merge probe first last skip take
 
 abbrev args (t : Trees) (c : State) (o : Option Origin) := Algebra.args t c (Algebra.output t o)
 
@@ -101,7 +105,7 @@ theorem finish {t : Trees} {c : State} (g : Layout p q pr) (d : State) (out : Op
     At p pol q 10 (if out.isSome then 25 else 27) m (bank t d out s) (post t c m) := by
   cases out with
   | none =>
-    refine At.write (g.body.site 27) 6 7 rfl ?_
+    refine At.set (g.body.site 27) 7 rfl ?_
     refine Records.pack (g.body.site 28) (fields t (stopped d)) rfl ?_
     exact At.finish (g.body.site 29) (args t (stopped d) none) rfl
       ⟨stopped d,none,rfl,rfl,rfl,Good.done ok.ca ok.cb,same,effect,fun _ => rfl⟩
@@ -110,16 +114,14 @@ theorem finish {t : Trees} {c : State} (g : Layout p q pr) (d : State) (out : Op
     exact At.finish (g.body.site 26) (args t d (some v)) rfl
       ⟨d,some v,rfl,rfl,rfl,ok,same,effect,by simp⟩
 
-theorem restore_five (a : i ∈ args_) (b : j ∈ args_) (c : k ∈ args_) (d : l ∈ args_) (e : n ∈ args_)
-    (received : (args_.map fun t => (packed width_ (((((Bank.set s i v).set j w).set k x).set l y).set n z))[t]!).toArray = out) :
-    restoreArgs (moveArgs (packed width_ s) args_) args_ out = packed width_ (((((Bank.set s i v).set j w).set k x).set l y).set n z) :=
+theorem restore_five {out : Slots} {args_ : List Nat} {i j k l n width_ : Nat} {s : Bank} {v w x y z : Option Value}
+    (received : gatherArgs (packed width_ (((((Bank.set s i v).set j w).set k x).set l y).set n z)) args_ = out)
+    (a : i ∈ args_ := by simp) (b : j ∈ args_ := by simp) (c : k ∈ args_ := by simp)
+    (d : l ∈ args_ := by simp) (e : n ∈ args_ := by simp) :
+    Restoration (packed width_ s) args_ out (packed width_ (((((Bank.set s i v).set j w).set k x).set l y).set n z)) :=
   restore_bank received fun p miss => by
-    have one : i ≠ p := fun e => miss (e ▸ a)
-    have two : j ≠ p := fun e => miss (e ▸ b)
-    have three : k ≠ p := fun e => miss (e ▸ c)
-    have four : l ≠ p := fun e => miss (e ▸ d)
-    have five : n ≠ p := fun eq => miss (eq ▸ e)
-    simp [Bank.set,one,two,three,four,five]
+    simp only [Bank.set_away a miss,Bank.set_away b miss,Bank.set_away c miss,
+      Bank.set_away d miss,Bank.set_away e miss]
 
 def pair (t : Trees) (k : Kind) (i j : Nat) (a b : Tape) := State.mk (.merge k) (active t.a i a) (active t.b j b)
 
@@ -131,7 +133,7 @@ theorem merge (t : Trees) (g : Layout p q t.a.projection) (k : Kind) (ha : Prepa
   refine At.call g.merge (g.body.site 2) (fun z =>
       let sides := (z.set 4 (Side.own t.a l u)).set 5 (Side.own t.b r v)
       ((sides.set 7 (reg next.a.n)).set 8 (reg next.b.n)).set 3 (Algebra.output t out)) ran rfl
-    (by exact Nat.le_refl 8) (restore_five (by simp) (by simp) (by simp) (by simp) (by simp) rfl) ?_
+    (restore_five rfl) ?_
   exact At.rebase (finish (c:=pair t k i j a b) g next out ready ⟨same,other⟩ effect) rfl
 
 end Next

@@ -1,3 +1,4 @@
+import Vive.Model.Reduction
 import Vive.Channels
 
 /-! Two producers borrow one sender while a third task receives. Slot indices
@@ -6,6 +7,7 @@ queued in another. -/
 namespace Vive.Channels.Examples
 
 open Language
+open scoped Vive.Model
 open Channel (Rights)
 
 private abbrev Proc := Language.Proc Ty Op Cut
@@ -87,9 +89,6 @@ private def finish := finishSend ++ [rx {}, rx {}, manage {}, manage {}, root, r
 private def runRelay (turns : List (Turn Event)) :=
   run (runtime 1) (erase relay) (.active 0 0 start) (Pool.blank 17) turns
 
-set_option maxRecDepth 10000
-set_option maxHeartbeats 600000
-
 /-- The pool grows while the outer sibling is still suspended with an empty
     territory. The program does not contain the bound. -/
 theorem grows_in_worker (n : Nat) :
@@ -110,7 +109,8 @@ private def readBoth := [rx {}, rx {index := 0}, rx {}]
     Reading slot 0 next returns the first word. -/
 theorem reads_in_reverse (a b : UInt64) :
     lastReceived (runRelay (sent a b ++ [rx {}])) = some (.word b) ∧
-    lastReceived (runRelay (sent a b ++ readBoth)) = some (.word a) := ⟨rfl, rfl⟩
+    lastReceived (runRelay (sent a b ++ readBoth)) = some (.word a) := by
+  constructor <;> kernel_rfl
 
 private structure Report where
   ok : Bool
@@ -125,24 +125,13 @@ private def report (out : Option (Machine Local Cut × Pool)) : Option Report :=
 
 theorem two_slots (a b : UInt64) :
     report (runRelay (sent a b ++ readBoth ++ finish)) =
-      some ⟨true, {}, [[.word a], [], [.word b]], [[], [], []]⟩ := rfl
+      some ⟨true, {}, [[.word a], [], [.word b]], [[], [], []]⟩ := by
+  kernel_rfl
 
 /-- When both producers choose slot 2 its one cell is shared. Scheduling the
     second producer again before a receive leaves the entire machine unchanged. -/
 private def sameSlot (a b : UInt64) := waitForSecond ++
   [first {index := 2}, second {index := 2}, first {word := a}, second {word := b}, first {}]
-
-private def runImage := run (runtime 1) (erase relay)
-
-private theorem run_append (m : Machine Local Cut) (p : Pool) (xs ys : List (Turn Event)) :
-    runImage m p (xs ++ ys) = (runImage m p xs).bind fun (t, q) => runImage t q ys := by
-  induction xs generalizing m p with
-  | nil => rfl
-  | cons e xs ih =>
-    simp only [List.cons_append, runImage, run]
-    cases h : step (runtime 1) (erase relay) e m p with
-    | none => rfl
-    | some pair => obtain ⟨t,q⟩ := pair; exact ih t q
 
 private def atTwo (owned : Rights) (word : UInt64) : Local :=
   {channel := {owned}, key := some ⟨17, 0, 2⟩, word}
@@ -158,15 +147,13 @@ private def oneQueued (a : UInt64) : Pool :=
   {(Pool.blank 17) with queues := #[{}, {}, ({} : Channel.Queue).push (.word a)]}
 
 private theorem filled (a b : UInt64) :
-    runRelay (sameSlot a b) = some (filling a b, oneQueued a) := rfl
+    runRelay (sameSlot a b) = some (filling a b, oneQueued a) := by kernel_rfl
 
 theorem second_send_waits (a b : UInt64) :
     runRelay (sameSlot a b ++ [second {}]) = runRelay (sameSlot a b) := by
-  change runImage _ _ (_ ++ _) = runRelay _
-  rw [run_append]
-  change (runRelay (sameSlot a b)).bind _ = runRelay _
+  -- A concrete waiting state avoids comparing two long reductions.
   rw [filled]
-  rfl
+  kernel_rfl
 
 /-- Even a different environment word on retry cannot change the payload read
     before the second producer blocked. -/
@@ -174,12 +161,7 @@ theorem shared_slot_fifo (a b retry : UInt64) :
     report (runRelay (sameSlot a b ++ [second {}, rx {}, second {word := retry},
       rx {index := 2}, rx {}] ++ finish)) =
       some ⟨true, {}, [[], [], [.word a, .word b]], [[], [], []]⟩ := by
-  rw [List.append_assoc]
-  change report (runImage _ _ (_ ++ _)) = _
-  rw [run_append]
-  change report ((runRelay (sameSlot a b)).bind _) = _
-  rw [filled]
-  rfl
+  kernel_rfl
 
 /-- The second producer selects an absent slot. Once the senders join and
     close, the waiting receiver returns an error and closes the pool, discarding
@@ -188,13 +170,15 @@ theorem missing_slot (a b : UInt64) :
     report (runRelay (waitForSecond ++ [first {index := 0}, second {index := 3},
       first {word := a}, second {word := b}, first {}, second {}] ++ finishSend ++
       [rx {}, rx {}, rx {}, manage {}, manage {}, root, root])) =
-      some ⟨false, {}, [[], [], []], [[.word a], [], []]⟩ := rfl
+      some ⟨false, {}, [[], [], []], [[.word a], [], []]⟩ := by
+  kernel_rfl
 
 /-- Failed I/O on the receiver consumes neither committed word. Its error exit
     closes the pool and accounts for both pending packets. -/
 theorem failed_receive (a b : UInt64) :
     report (runRelay (sent a b ++ [rx {ioOK := false}] ++ finish)) =
-      some ⟨false, {}, [[], [], []], [[.word a], [], [.word b]]⟩ := rfl
+      some ⟨false, {}, [[], [], []], [[.word a], [], [.word b]]⟩ := by
+  kernel_rfl
 
 /-- The retained key once addressed a real FIFO. After renewal its send must
     take the failure arm. A fresh selection of the same numeric slot can send
@@ -222,7 +206,8 @@ private def recycled (a v b : UInt64) :=
 theorem revoke_and_reuse (a v b : UInt64) :
     report (recycled a v b) = some ⟨true, {}, [[.word b]], [[]]⟩ ∧
     (recycled a v b).map (fun (_, p) => p.retired.map fun (key, q) => (key, q.discarded)) =
-      some [(⟨17, 0, 0⟩, [.word a])] := ⟨rfl, rfl⟩
+      some [(⟨17, 0, 0⟩, [.word a])] := by
+  constructor <;> kernel_rfl
 
 private def sendUsing (p : Pool) (k : Key) (v : UInt64) : Option (Bool × Pool) := do
   let .next ok _ out ← (runtime 1).prim (.send true) {start with key := some k, word := v} p {}

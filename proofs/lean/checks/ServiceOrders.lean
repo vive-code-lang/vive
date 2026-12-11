@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Source.Module
+import Vive.C.RuntimeHeader
 import Vive.Compiler.Service.Worker.Schedules
 import Vive.C.Service.Runtime
 import ViveProofs.Concurrency.Communication.Service
@@ -9,11 +11,12 @@ import ViveProofs.Concurrency.Communication.Service
     each fixed by its configuration. In the second program sending
     and retiring the receiver race for the same FIFO. -/
 open Vive.Core
+open Vive.Compiler.Service.Worker (fuel)
 open ViveProofs.Concurrency.Communication.Service
 
-private def race := "import channel
+private def raceAfter (setup : String) := "import channel
 proc main in packet @tx @rx ok packet:word err packet:word
-  set packet 7
+" ++ setup ++ "
   fork offer cancel with packet @tx -> offered closed
 offered:
   return ok
@@ -33,6 +36,26 @@ proc cancel in @rx ok - err -
   channel.close-rx
   return ok
 end"
+
+private def race := raceAfter "  set packet 7"
+
+-- The first allocation rules out global failure. Reaching the race
+-- would then require two distinct denials during one launch.
+private def guarded := raceAfter "  locals a:owner b:owner c:owner
+  set packet 7
+  owner.from a 1 else done
+  drop a
+  owner.from b 2 else alternate
+  drop b
+  jump done
+alternate:
+  owner.from c 3 else impossible
+  drop c
+done:
+  channel.close-tx
+  channel.close-rx
+  return ok
+impossible:"
 
 private def left := List.replicate 10 0
 private def right := List.replicate 10 1
@@ -124,7 +147,7 @@ run_cmd
   let publication ← IO.FS.readFile "../../core/runtime/publication.h"
   let header ← IO.FS.readFile "../../core/runtime/runtime.h"
   let body ← IO.FS.readFile "../../core/runtime/runtime.c"
-  let owners ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  let owners ← Vive.C.RuntimeHeader.read "../../core/runtime"
   discard <| IO.ofExcept (Vive.C.Service.Runtime.Receipts.certify ⟨⟨header,body⟩,owners⟩)
   for mode in [false,true] do
     discard <| IO.ofExcept (Vive.C.Service.Runtime.certify ⟨channel,publication⟩ mode)
@@ -143,6 +166,12 @@ run_cmd
   let recursive ← Vive.Source.load "../../core/bench/optimizer/scratch/fixtures/nested.vive"
   discard <| IO.ofExcept (certifyFiles recursive)
   discard <| IO.ofExcept witness
+  let closed ← IO.ofExcept (certify (← IO.ofExcept (Vive.Compiler.fromSource guarded)))
+  -- Global allocation failure closes both ends without a channel transfer.
+  -- Neither the denial key nor the I/O response can affect this path.
+  let rows := (Vive.Compiler.Service.Launch.observations closed.graph).values
+  unless (rows.filter (fun row => !row.1.allocation)).length == 1 do
+    throwError "split a launch on an unused denial or I/O option"
   native files
   native recursive
   -- This blocking fork exits on creation failure. A single refusal
@@ -154,6 +183,14 @@ run_cmd
   let run := fun n => Vive.C.Service.Body.Scheduling.Starting.run defs {} ok.body (fun i => (i,false)) n
   unless (run ok.budget).any Vive.C.Service.Body.Scheduling.Failure.halted do
     throwError "mandatory pthread failure did not end the process"
+  -- The same refusal violates a goal that excludes fatal exits.
+  -- The independent order and its bound still hold.
+  let noExit : Vive.C.Service.Body.Scheduling.Monitor :=
+    {finish := fun s => !Vive.C.Service.Body.Scheduling.Failure.halted s}
+  let (shared,history) := Vive.Compiler.Service.Worker.Schedules.inspect (c := c)
+    (model := Vive.Compiler.Service.Worker.backend c.unit) ok.toImage (.request noExit id)
+  unless history.isNone && (← IO.ofExcept shared).budget == ok.budget do
+    throwError "a rejected history changed the independent order certificate"
   native (← Vive.Source.load "../../core/tests/integration/linked_calls/private-banks.vive")
   discard <| IO.ofExcept NativeBankOrder.witness
 
@@ -162,9 +199,12 @@ run_cmd
   let read := fun path (choose : Starting.Decisions) => do
     let p ← IO.ofExcept (Vive.Compiler.fromFiles (← Vive.Source.load path))
     let c ← IO.ofExcept (Vive.Compiler.Service.product p)
-    let cert ← IO.ofExcept (Vive.Compiler.Service.Worker.Threads.certify c)
+    let main ← IO.ofExcept (Vive.Compiler.Service.Wrapper.read c.unit c.workers true)
     let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
-    let some run := Threads.read defs {} cert.body.input choose 120 | throwError "missing pthread trace"
+    let texts := (Vive.C.Service.Body.Parser.select c.unit {}).definitions
+    unless ((Vive.Compiler.Service.Worker.Threads.inspection defs main.body texts).run fuel).isSome do
+      throwError "missing pthread lifecycle certificate"
+    let some run := Threads.read defs {} main.body.input choose 120 | throwError "missing pthread trace"
     return run
   let all := fun i => (i,true)
   -- The caller refuses and the child succeeds. Their common scope
@@ -190,10 +230,12 @@ run_cmd
   let pub ← IO.FS.readFile "../../core/runtime/publication.h"
   let p ← IO.ofExcept (Vive.Compiler.fromSource race)
   let c ← IO.ofExcept (Vive.Compiler.Service.product p)
-  let proof ← IO.ofExcept (Vive.Compiler.Service.Worker.Channel.certify c)
+  let main ← IO.ofExcept (Vive.Compiler.Service.Wrapper.read c.unit c.workers true)
   let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
+  unless ((Vive.Compiler.Service.Worker.Channel.inspection defs main.body).run fuel).isSome do
+    throwError "missing FIFO history certificate"
   for (lane,values) in [(0,[7]),(1,[])] do
-    let some s := Starting.run defs {} proof.body (fun _ => (lane,true)) 20 | throwError "channel race failed"
+    let some s := Starting.run defs {} main.body (fun _ => (lane,true)) 20 | throwError "channel race failed"
     let r := Vive.C.Service.Runtime.Format.channel ⟨ch,pub⟩ (Messages.view s.2)
     unless r == some ⟨values,[],values⟩ do throwError "unexpected raw FIFO receipt"
 
@@ -203,9 +245,12 @@ run_cmd
   let src ← Vive.Source.load "../../core/examples/defradb/transaction-pending-cancel.vive"
   let p ← IO.ofExcept (Vive.Compiler.fromFiles src)
   let c ← IO.ofExcept (Vive.Compiler.Service.product p)
-  let proof ← IO.ofExcept (Vive.Compiler.Service.Worker.Transaction.certify c)
-  let drive := Vive.Compiler.Service.Worker.orderAt .effect id (Vive.Compiler.Service.Worker.backend c.unit).defs
-  let response ← IO.ofExcept (Vive.Compiler.Service.Worker.target drive proof.body {ack := false,cancel := true} 40)
+  let main ← IO.ofExcept (Vive.Compiler.Service.Wrapper.read c.unit c.workers true)
+  let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
+  unless ((Vive.Compiler.Service.Worker.Transaction.inspection defs main.body).run fuel).isSome do
+    throwError "missing transaction history certificate"
+  let drive := Vive.Compiler.Service.Worker.orderAt .effect id defs
+  let response ← IO.ofExcept (Vive.Compiler.Service.Worker.target drive main.body {ack := false,cancel := true} 40)
   let some r := response.bind (·.report) | throwError "missing transaction report"
   unless !r.ok && r.transaction == some ⟨1,[(17,"finish")]⟩ do
     throwError "lost acknowledgement erased a delivered application"

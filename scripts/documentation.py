@@ -1,5 +1,6 @@
 """Find the manual and its historical sources in a checkout or source archive."""
 
+from collections import Counter
 from functools import cache
 from html.parser import HTMLParser
 import os
@@ -77,7 +78,6 @@ def documentation_sources(files=None):
 
 def maintained_guides(sources=None):
     """Include component manuals that readers find through search."""
-    read_page.cache_clear()
     sources = documentation_sources() if sources is None else sources
     return [path for path in sources if is_guide(path)]
 
@@ -104,20 +104,26 @@ def document_parser():
     )
 
 
-class Page(HTMLParser):
-    def __init__(self, content, toc=""):
+def render_markdown(source):
+    parser = document_parser()
+    return parser.convert(source.read_text(encoding="utf-8")), parser.toc
+
+
+class PageLinks(HTMLParser):
+    def __init__(self, content):
         super().__init__()
-        self.content = content
-        self.toc = toc
-        self.ids = set()
+        self.ids = Counter()
         self.links = []
         self.feed(content)
         self.close()
 
     def handle_starttag(self, tag, attrs):
         for key, value in attrs:
-            if key == "id" or (tag == "a" and key == "name"):
-                self.ids.add(value)
+            if key == "id":
+                self.ids[value] += 1
+            elif tag == "a" and key == "name":
+                # Named anchors resolve fragments without declaring an ID.
+                self.ids.setdefault(value, 0)
             if key in ("href", "src", "poster"):
                 self.links.append(value)
             if key == "srcset":
@@ -125,14 +131,19 @@ class Page(HTMLParser):
                     candidate.split()[0] for candidate in value.split(",") if candidate.strip()
                 )
 
+    @classmethod
+    def read(cls, path):
+        if path.suffix == ".md":
+            content, _ = render_markdown(path)
+        else:
+            content = path.read_text(encoding="utf-8")
+        return cls(content)
 
-@cache
-def read_page(path):
-    text = path.read_text(encoding="utf-8")
-    if path.suffix == ".md":
-        parser = document_parser()
-        return Page(parser.convert(text), parser.toc)
-    return Page(text)
+    def local_urls(self):
+        for link in self.links:
+            url = urlsplit(link)
+            if not url.netloc and not url.scheme:
+                yield link, unquote(url.path), unquote(url.fragment)
 
 
 def source_target(source, path):
@@ -146,10 +157,27 @@ def source_target(source, path):
     return target
 
 
-def local_links(source):
-    for link in read_page(source).links:
-        url = urlsplit(link)
-        if url.netloc or url.scheme:
-            continue
-        target = source_target(source, unquote(url.path))
-        yield link, target, unquote(url.fragment)
+def check_html_links(root, pages):
+    """Check generated pages against their shared tree and return the link count."""
+    root = root.resolve()
+
+    @cache
+    def resolve(base, path):
+        target = (base / path).resolve()
+        if target.is_relative_to(root) and (target in pages or target.exists()):
+            return target
+
+    ids = {path: page.ids for path, page in pages.items()}
+    count = 0
+    for source, page in pages.items():
+        folder = source.parent
+        for link, path, fragment in page.local_urls():
+            base = root if path.startswith("/") else folder
+            target = resolve(base, path.lstrip("/") if path else source.name)
+            assert target is not None, (source, link)
+            if fragment and target.suffix == ".html":
+                if target not in ids:
+                    ids[target] = PageLinks.read(target).ids
+                assert fragment in ids[target], (source, link)
+            count += 1
+    return count

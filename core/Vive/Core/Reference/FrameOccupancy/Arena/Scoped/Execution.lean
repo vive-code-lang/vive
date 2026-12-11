@@ -2,6 +2,7 @@
 import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Serial
 import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Action
 import Vive.Core.Reference.Interleaving.Lifetime
+import Vive.Core.Reference.Scheduler
 
 namespace Vive.Core.Reference.Ownership.Arena.Scoped
 open Machine Interleaving
@@ -100,7 +101,7 @@ theorem Certificate.execute (law : Certificate c) (typed : Inputs p.records c.ro
       cfg policy fuel m = .ok out) : Completed p c.root args outside tags m out.stop out.memory := by
   have observed := Schedule.executed ran
   let g := Runtime.Service.Grants.ofEntry c.root.decl.capabilities.entry.model
-  let boot := Scheduler.privateBanks {protocols := g.shared,memory := m} (System.initial args.size).toArray c.root.decl.locals.length
+  let boot := Scheduler.rootBanks c.root args g m
   change ∃ ticks last w, Schedule.run p cfg policy (Execution.start c.root args boot.1) boot.2 ticks =
     .ok (.returned out.stop out.held last,w) ∧ w.memory = out.memory at observed
   obtain ⟨_,_,_,done,equal⟩ := observed

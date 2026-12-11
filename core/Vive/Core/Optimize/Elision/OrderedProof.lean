@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Elision.StreamProof
 import Vive.Core.Optimize.Elision.SpanGuard
-import Vive.Core.Optimize.Loops.Ordered
+import Vive.Core.Optimize.Loops.Ordered.Plan
 
 namespace Vive.Core.Loops.Ordered
 open Optimizer Optimizer.Elision Reference
@@ -18,6 +18,41 @@ private theorem Window.limit {w : Window} (gate : w.passes n size) : w.fixed + w
       rw [Nat.mul_comm] at this
       omega
 
+/-- The same external-entry guard covers every lap, including a prefix that
+    exits early. Word arithmetic can wrap only outside this fitted range. -/
+theorem Window.covers (w : Window) {start slope step width limit lap extent : Nat} (inside : lap < limit)
+    (fixed : start + width - step ≤ w.fixed) (rate : slope + step ≤ w.rate)
+    (fits : w.fixed ≤ extent ∧ (w.rate = 0 ∨ limit ≤ (extent-w.fixed)/w.rate)) :
+    start + slope*limit + step*lap + width ≤ extent := by
+  have upper := w.limit fits
+  have next := Nat.mul_le_mul_left step (show lap + 1 ≤ limit by omega)
+  have slopes := Nat.mul_le_mul_right limit rate
+  simp only [Nat.add_mul] at slopes
+  simp only [Nat.mul_add,Nat.mul_one] at next
+  omega
+
+/-- A span based on the counter visits the absolute sample at the
+    header, so its first expression needs just the field offset. -/
+theorem Window.covers_counter (w : Window) {first lap step offset width limit extent : Nat}
+    (inside : first + lap < limit) (fixed : offset + width - step ≤ w.fixed) (rate : step ≤ w.rate)
+    (fits : w.fixed ≤ extent ∧ (w.rate = 0 ∨ limit ≤ (extent-w.fixed)/w.rate)) :
+    step * first + offset + step * lap + width ≤ extent := by
+  have h := w.covers (start := offset) (slope := 0) (width := width) (step := step) inside fixed (by simpa using rate) fits
+  simp only [Nat.mul_add,Nat.zero_mul,Nat.add_zero] at h
+  omega
+
+/-- Clipping the limit never moves the origin of a counter cell. -/
+theorem counterCell_bound (s : Span) {counter first lap stop extent : Nat}
+    (cell : counterCell counter s) (active : lap < stop - first)
+    (fits : stop ≤ extent / s.width) :
+    0 ≤ s.index first lap ∧ s.index first lap + s.width ≤ (extent : Int) := by
+  obtain ⟨_,_,scale,step,offset⟩ := of_decide_eq_true cell
+  have bound := Window.covers_counter ⟨s.view,0,s.width⟩ (first := first)
+    (lap := lap) (step := s.width) (width := s.width) (offset := 0) (limit := stop)
+    (extent := extent) (by omega) (by simp) (by simp) ⟨by simp, Or.inr fits⟩
+  simp only [Span.index,step,scale,offset,← Int.natCast_mul]
+  omega
+
 theorem Window.fitted (w : Window) (verified : w.protects p r t span)
     (shape : p.decl.slots.length ≤ init.size) (start : Entered p r.header (members r) policy init)
     (control : readArg init (.reg t.counter) = .ok x) (stop : readArg init t.limit = .ok z)
@@ -25,10 +60,9 @@ theorem Window.fitted (w : Window) (verified : w.protects p r t span)
     (gate : w.passes z.toNat (Incoming.length init w.view))
     (counted : t.count? x.toNat z.toNat = some count) (inside : j < count) :
     0 ≤ span.index b.toNat j ∧ span.index b.toNat j + span.width ≤ (Incoming.length init span.view : Int) := by
-  obtain ⟨eligible,entry⟩ := Bool.and_eq_true_iff.mp verified
-  obtain ⟨post,phase,step_,rel,view,scale,rate,offset⟩ := of_decide_eq_true eligible
-  obtain ⟨proof,_⟩ := Option.isSome_iff_exists.mp entry
-  have slack := proof.down.holds shape start (w.margin t span) (by simp)
+  obtain ⟨eligible,entry⟩ := verified
+  obtain ⟨⟨post,phase,step_,rel⟩,view,scale,rate,offset⟩ := of_decide_eq_true eligible
+  have slack := entry.holds shape start (w.margin t span) (by simp)
   simp only [margin,Form.eval_plus,Form.eval_term,Form.eval_literal,values,operand base,operand stop,
     Range.seen control,Int.neg_mul,Int.sub_mul] at slack
   rw [t.unit_count post phase step_ rel x.toNat_lt z.toNat_lt] at counted
@@ -58,13 +92,12 @@ theorem Approved.endpoint (c : Approved p r) (member : span ∈ c.spans.toList)
     (counted : c.trip.count? x.toNat z.toNat = some count) (gate : c.fit.passes init z.toNat count)
     (visited : j < count) :
     0 ≤ span.index b.toNat j ∧ span.index b.toNat j + span.width ≤ (Incoming.length init span.view : Int) := by
-  rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp c.coverage _ member) with own | merged
-  · obtain ⟨size,tests⟩ := gate.2 _ (of_decide_eq_true own) _ base
+  rcases c.coverage _ member with own | ⟨w,used,verified⟩
+  · obtain ⟨size,tests⟩ := gate.2 _ own _ base
     have params := List.all_eq_true.mp (Bool.and_eq_true_iff.mp c.literals).2 _ member
     have offset := of_decide_eq_true (Bool.and_eq_true_iff.mp params).2
     exact span.covers (span.division_guard offset size tests) visited
-  · obtain ⟨w,used,verified⟩ := List.any_eq_true.mp merged
-    exact w.fitted verified shape start control stop base (gate.1 _ used) counted visited
+  · exact w.fitted verified shape start control stop base (gate.1 _ used) counted visited
 
 /-- At each admitted lap the fitted translation bounds both summands and
     their product by any factor up to the address unit. The operand bounds
@@ -149,14 +182,14 @@ theorem Approved.fitted_arithmetic (c : Approved p r) (selected : c.arithmetic.f
   have used : (pc,q) ∈ c.arithmetic.facts.toList :=
     Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr Std.HashMap.getElem?_eq_some_getElem
   obtain ⟨_,ready,⟨sched⟩⟩ := c.projection.active (.inr (List.ne_nil_of_mem used)) shape start passed control
-  obtain ⟨away,record⟩ := Bool.and_eq_true_iff.mp (List.all_eq_true.mp sched.factors _ used)
-  have visited := sched.visits shape ready control stop counted path (by simpa using away)
-  simp only [Array.toArray_toList,Stream.Fitted.at?,site] at record
+  obtain ⟨away,es,issued,record⟩ := sched.factors _ used
+  have visited := sched.visits shape ready control stop counted path away
+  simp only [Array.toArray_toList,Stream.Fitted.at?,site] at issued
   cases hit : c.spans[q.field]? with
-  | none => simp [hit] at record
+  | none => simp [hit] at issued
   | some span =>
-    simp only [hit,bind,Option.bind] at record
-    split at record <;> try contradiction
+    simp only [hit,bind,Option.bind] at issued
+    split at issued <;> try contradiction
     rename_i supported
     let scale := span.scale.toNat / q.unit
     let step := span.step.toNat / q.unit
@@ -169,16 +202,18 @@ theorem Approved.fitted_arithmetic (c : Approved p r) (selected : c.arithmetic.f
         visited size supported.1 supported.2.1 supported.2.2.1 supported.2.2.2 (lhs:=lhs) (rhs:=rhs)
         (by simp [lhs,scale,Nat.mod_le]) (by simp [rhs,step,Nat.mod_le]) bound
     have read {arg x a b} (value : readArg s arg = .ok x)
-        (eq : Stream.unscaled arg span.base a b ∈ sched.trace.rows.getD pc []) :=
+        (eq : Stream.unscaled arg span.base a b ∈ sched.trace.rows.at pc) :=
       readUnscaled base value ((sched.trace.facts shape ready path).2 _ eq)
-    unfold Stream.Fitted.terms? at record
-    split at record <;> try contradiction
+    unfold Stream.Fitted.terms? at issued
+    split at issued <;> try contradiction
     · rename_i d a b kind
       intro l v left right
       cases input : q.input? a b with
-      | none => simp [input] at record
+      | none => simp [input] at issued
       | some arg =>
-        simp [input] at record
+        simp [input] at issued
+        subst es
+        simp at record
         obtain ⟨x,k,value,bound,order⟩ := productOperand q input left right
         have sum : x = lhs + rhs := read value record
         have high := (both k bound).2.2.2
@@ -186,12 +221,14 @@ theorem Approved.fitted_arithmetic (c : Approved p r) (selected : c.arithmetic.f
         · rw [sum]; exact high.1
         · rw [sum]; exact high.2
     · intro l v left right
+      cases issued
       simp at record
       have lo : l = lhs := by simpa [lhs,scale] using read left record.1
       have sum : v = lhs + rhs := read right record.2
       rw [lo,sum]
       exact (both 0 (by simp)).2.1
     · intro l v left right
+      cases issued
       simp at record
       have lo : l = rhs := by simpa [rhs,step] using read left record.1
       have sum : v = lhs + rhs := read right record.2
@@ -219,12 +256,10 @@ theorem Approved.access (c : Approved p r) (member : span ∈ c.spans.toList)
 theorem Approved.distance (c : Approved p r) (member : s ∈ c.spans.toList)
     (merged : c.fit.separate.isEmpty) (x y : UInt64) :
     c.trip.count? x.toNat y.toNat = some (y.toNat - x.toNat) := by
-  rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp c.coverage _ member) with own | compact
-  · have hit := of_decide_eq_true own
-    simp [Array.isEmpty] at merged
-    simp [merged] at hit
-  · obtain ⟨w,_,verified⟩ := List.any_eq_true.mp compact
-    obtain ⟨post,phase,step_,rel,_⟩ := of_decide_eq_true (Bool.and_eq_true_iff.mp verified).1
+  rcases c.coverage _ member with own | ⟨w,_,verified⟩
+  · simp [Array.isEmpty] at merged
+    simp [merged] at own
+  · obtain ⟨⟨post,phase,step_,rel⟩,_⟩ := of_decide_eq_true verified.1
     exact c.trip.unit_count post phase step_ rel x.toNat_lt y.toNat_lt
 
 /-- The count may omit a last lap with a live scalar result. For a

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.BitDemand.Calls
+import Vive.Core.IR.Program
+import Vive.Core.Optimize.BitDemand.Masks
+import Vive.Core.Typing.Indexed
 
 /-! A bit-demand certificate indexed by raw Core program counters
     and mutable slots. A caller needs the callee's entry bits and the
@@ -7,17 +9,22 @@ import Vive.Core.Optimize.BitDemand.Calls
     publishes the bits required after the corresponding restoration. -/
 namespace Vive.Core.BitDemand.Flow
 
-abbrev Need := Nat → UInt64
+/-- A slot query captures the common facts for one instruction or call. -/
+@[ext] structure Need where
+  bits : Nat → UInt64
+
+instance : CoeFun Need (fun _ => Nat → UInt64) := ⟨Need.bits⟩
+
 abbrev Row := Array UInt64
 abbrev full : UInt64 := 0xffffffffffffffff
-def total : Need := fun _ => full
-def empty : Need := fun _ => 0
-def Row.need (r : Row) : Need := fun i => r[i]?.getD full
+def total : Need := ⟨fun _ => full⟩
+def empty : Need := ⟨fun _ => 0⟩
+def Row.need (r : Row) : Need := ⟨fun i => r[i]?.getD full⟩
 
-def union (a b : Need) : Need := fun i => a i ||| b i
+def union (a b : Need) : Need := ⟨fun i => a i ||| b i⟩
 
-def keep (d : Need) (dst : Nat) : Need := fun i => if i = dst then 0 else d i
-def update (d : Need) (src : Nat) (bits : UInt64) : Need := fun i => if i = src then bits ||| d i else d i
+def keep (d : Need) (dst : Nat) : Need := ⟨fun i => if i = dst then 0 else d i⟩
+def update (d : Need) (src : Nat) (bits : UInt64) : Need := ⟨fun i => if i = src then bits ||| d i else d i⟩
 def read (d : Need) (arg : Arg) (bits : UInt64) := match arg with
   | .reg i => update d i bits
   | .lit _ => d
@@ -26,7 +33,7 @@ def known : Arg → SSA.WordFacts.Known
   | .lit n => SSA.WordFacts.literal n
   | .reg _ => {}
 
-def inputs (f : Bin) (x y : Arg) (mask : UInt64) := Id.run (operands (pure ∘ known) f x y mask)
+def inputs (f : Bin) (x y : Arg) (mask : UInt64) := Id.run (operands (fun _ a => pure (known a)) f x y mask)
 
 def uses (yes no : Need) : Op → Need
   | .endLoans _ => yes
@@ -44,15 +51,26 @@ def uses (yes no : Need) : Op → Need
   | .scalar dst (.project src ⟨true,[]⟩) | .borrow dst src ⟨false,[]⟩ => update (keep yes dst) src (yes dst)
   | _ => total
 
-def parked (args : List Nat) (d : Need) : Need := fun i => if i ∈ args then 0 else d i
+/-- Several formals can observe the same caller slot. -/
+def receive (entry : Need) (passed : Std.HashMap Nat UInt64) (pair : Nat × Nat) :=
+  let (actual, formal) := pair
+  passed.alter actual fun prior => some (entry formal ||| prior.getD 0)
+
+/-- Transferred slots carry entry demands. Locals kept by the caller carry
+    the union of the demands on its two continuations. -/
+def Need.withInputs (rest : Need) (passed : Std.HashMap Nat UInt64) : Need :=
+  ⟨fun i => match passed[i]? with | some bits => bits | none => rest i⟩
 
 def passing (args : List Nat) (entry rest : Need) : Need :=
-  args.zipIdx.foldl (fun d (i,j) => update d i (entry j)) rest
+  rest.withInputs (args.zipIdx.foldl (receive entry) {})
 
 def returning (args : List Nat) (need_ : Need) : Need :=
-  fun i => (args[i]?).elim 0 need_
+  let actuals := args.toArray
+  ⟨fun i => actuals[i]?.elim 0 need_⟩
 
-def public (decl : Proc) : Need := fun i => if i < decl.args.length then full else 0
+def public (decl : Proc) : Need :=
+  let arity := decl.args.length
+  ⟨fun i => if i < arity then full else 0⟩
 
 structure Points where
   labels : Array Row := #[]
@@ -68,19 +86,19 @@ structure Table where
 
 instance : CoeFun Table (fun _ => String → Points) := ⟨fun t name => t.procedures.getD name {}⟩
 
-def required (t : Table) (name : String) (ins : Instr) : Need :=
-  let d := fun pc => Row.need ((t name).atPC pc)
+def Points.required (points : Points) (t : Table) (ins : Instr) : Need :=
+  let d := fun pc => Row.need (points.atPC pc)
   match ins with
   | .fault => empty
-  | .ret ok => Row.need ((t name).after ok)
+  | .ret ok => Row.need (points.after ok)
   | .jump pc => d pc
   | .step (.call callee _ args []) yes no =>
-    passing args (Row.need ((t callee).atPC 0)) (parked args (union (d yes) (d no)))
+    passing args (Row.need ((t callee).atPC 0)) (union (d yes) (d no))
   | .step op yes no => uses (d yes) (d no) op
 
-abbrev Reads := String → Nat → ByteLayout → Footprint
+abbrev required (t : Table) (name : String) := (t name).required t
 
-deriving instance DecidableEq for Footprint
+abbrev Reads := String → Nat → ByteLayout → Footprint
 
 abbrev whole : Reads := fun _ _ => Footprint.full
 
@@ -97,13 +115,20 @@ abbrev original (pick : Reads) (name : String) (pc : Nat) (ins : Instr) :=
 
 def selected (plans : Std.HashMap String Plan) : Reads := fun name => (plans.getD name {}).read
 
-abbrev fits (l : ByteLayout) (mask : UInt64) (f : Footprint) :=
+def fits (l : ByteLayout) (mask : UInt64) (f : Footprint) :=
   let low := f.shift/8
   f.logical = l ∧ low + f.layout.bytes ≤ l.bytes ∧ (f.layout = .u8 ∨ f.layout.bigEndian = l.bigEndian) ∧
     f.shift = 8*low ∧ f.offset = (if l.bigEndian then l.bytes-low-f.layout.bytes else low) ∧
     ∀ i ∈ List.range l.bytes, (mask >>> (8*i).toUInt64).toUInt8 ≠ 0 → low ≤ i ∧ i < low+f.layout.bytes
 
-abbrev supports (r : Row) (d : Need) := ∀ i ∈ List.range r.size, d i &&& r.need i = d i
+instance : Decidable (fits l mask f) := by
+  unfold fits
+  repeat' first | exact Typing.decideRange _ _ | refine @instDecidableAnd _ _ inferInstance ?_
+
+/-- Construct the demand once before checking all slots. Expanding this
+    predicate in each caller would rebuild a call's index at every slot. -/
+def supports (r : Row) (d : Need) := ∀ i ∈ List.range r.size, d i &&& r.need i = d i
+instance : Decidable (supports r d) := Typing.decideRange r.size _
 
 def effects (r : Reads) (t : Table) (name : String) (pc : Nat) : Instr → Prop
   | .step (.byteLoad dst _ _ l) y _ | .step (.octetLoad dst _ _ l) y _ =>

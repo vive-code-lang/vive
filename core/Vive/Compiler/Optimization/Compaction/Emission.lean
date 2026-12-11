@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Entries
+import Vive.C.Statement.Render
 import Vive.Compiler.Optimization.Compaction.Source
 import Vive.C.Compaction.Parser
 import Vive.Core.Native.Instructions
@@ -69,7 +71,7 @@ def agreed (e : Emitter) (row : Nat × Site) :=
 end Site
 
 def sites (p : CheckedProc) : List (Nat × Site) :=
-  p.code.toList.zipIdx.filterMap fun (ins,pc) => (Site.ofInstr ins).map (pc,·)
+  Analysis.Indexed.entries p.code Site.ofInstr
 
 structure Issue where
   worker : String

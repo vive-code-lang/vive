@@ -1,5 +1,6 @@
 import Vive.Core.FieldProjection
 import Vive.Core.Check.BankEffects
+import Vive.Core.DeferredIndex
 import Vive.Core.SourceScope
 import Vive.Core.ScalarInputs.Uses
 import Vive.Core.ScalarInputs.WordActual
@@ -79,9 +80,9 @@ private def collectWrites (size : Nat) (changed : Std.HashSet Nat) : Instr → O
 /-- Share the ordinary preservation test across declared inputs. A known
     footprint covers both edges. Forwarded or possibly modified parameters
     still go through their original checks. -/
-private def localWrites (p : Checked) (q : CheckedProc) (size : Nat) : Option (Std.HashSet Nat) :=
+private def localWrites (ctx : Forwarding p) (q : CheckedProc) (size : Nat) : Option (Std.HashSet Nat) :=
   if !q.decl.requiredReadOnly.tail.isEmpty && q.decl.nativeLeaf.isNone && !q.decl.isMethod &&
-      (specializations p q.decl.name).isEmpty then
+      (ctx.specializations q.decl.name).isEmpty then
     q.code.foldlM (collectWrites size) {}
   else none
 
@@ -114,7 +115,7 @@ private def requestedInput {p : Checked} (ctx : Forwarding p) (cache : Requests 
 
 @[simp] private theorem requestedInput_eq (cache : Requests p) q share i :
     requestedInput (.indexed p) cache q q.decl.args.toArray share
-      (localWrites p q q.decl.args.length) i = acceptsReadOnly p q i (.indexed p) := by
+      (localWrites (.indexed p) q q.decl.args.length) i = acceptsReadOnly p q i (.indexed p) := by
   unfold requestedInput
   rw [←List.size_toArray]
   rw [requested_eq]
@@ -139,22 +140,52 @@ private def requestedInput {p : Checked} (ctx : Forwarding p) (cache : Requests 
     simp [Id.run,acceptsReadOnly,Option.isNone_iff_eq_none.mp leaf,yes]
   · exact yes
 
-/-- Ordinary logical scalar inputs retain their entry values on both exits.
-    Explicit Core procedures carry no requests. Non-scalars keep their existing
-    resource/view rules; abstract parameters are checked again in concrete views. -/
+/-- A batch of inspections shares procedure lookup and forwarding evidence. -/
+structure Reader (p : Checked) where
+  context : { ctx : Forwarding p // ctx = .indexed p } := ⟨_,rfl⟩
+  cache : Requests p := ⟨_,rfl⟩
+
+/-- The shared reader computes exactly the ordinary scalar permissions. -/
+abbrev Reader.withInputs {p : Checked} (_reader : Reader p) (q : CheckedProc) (use : (Nat → Bool) → α) : α :=
+  use (fun i => acceptsReadOnly p q i (.indexed p))
+
+/-- A retained word certificate can answer every query. Compute the local
+    write footprint only if the caller asks for an individual permission. -/
+private def preparedInputs {p : Checked} (reader : Reader p) (q : CheckedProc) (use : (Nat → Bool) → α) : α :=
+  let facts := deferredIndex fun _ =>
+    let args := q.decl.args.toArray
+    let share := deferredIndex fun _ =>
+      let inputs := q.decl.args.zipIdx.filter fun (a,_) => a.live && a.ty.isScalar
+      sharedCalls q inputs Prod.snd
+    (args,share,localWrites reader.context.val q args.size)
+  use fun i =>
+    let (args,share,writes) := facts.get
+    requestedInput reader.context.val reader.cache q args share writes i
+
+@[csimp] private theorem withInputs_eq : @Reader.withInputs = @preparedInputs := by
+  funext α p reader q use
+  unfold Reader.withInputs preparedInputs
+  simp only [deferredIndex,Thunk.get,List.size_toArray,reader.context.property]
+  congr 1
+  funext i
+  exact (requestedInput_eq _ _ _ _).symm
+
+/-- Ordinary logical inputs and explicit physical reads request the same
+    scalar effect check. Non-scalars retain their resource and view rules.
+    Abstract parameters are checked again in concrete views. -/
 def checkRequiredReadOnly (program : Checked) (cache : Requests program := ⟨_,rfl⟩) : Result Unit := do
   let ctx := Forwarding.indexed program
   for proc in program.procs do
     let args := proc.decl.args.toArray
-    let writes := localWrites program proc args.size
+    let writes := localWrites ctx proc args.size
     let share := deferredIndex fun _ => sharedCalls proc proc.decl.requiredReadOnly id
     for i in proc.decl.requiredReadOnly do
       let some input := args[i]? |
-        throw s!"{proc.decl.location}: invalid logical readonly input position {i}"
+        throw s!"{proc.decl.location}: invalid readonly input position {i}"
       unless input.live do
-        throw s!"{proc.decl.location}: logical readonly input '{input.name}' must be live"
+        throw s!"{proc.decl.location}: readonly input '{input.name}' must be live"
       if input.ty.isScalar && !requestedInput ctx cache proc args share writes i then
-        throw s!"{input.location.getD proc.decl.location}: logical input '{input.name}' requires edit. {writeOrigin ctx proc i} Declare 'edit {input.name}' to update it or 'val {input.name}' to work on a copy."
+        throw s!"{input.location.getD proc.decl.location}: input '{input.name}' requires edit. {writeOrigin ctx proc i} Declare 'edit {input.name}' to update the caller's place or 'val {input.name}' to work on a copy."
 
 def requireReadOnly {p : Checked} (ctx : Forwarding p) (cache : Requests p)
     (target : CheckedProc) (share : Bool) (position : Nat) (actual : String) : Result Unit :=
@@ -185,10 +216,9 @@ def checkCalls (program : Checked) (sources : List Proc) (cache : Requests progr
   let tables := deferredIndex fun _ => BankEffects.index byName.get
   let mut shared : Std.HashSet BankEffects.Formal := {}
   let mut verified : Std.HashSet Formal := {}
-  let slotCount := fun (decl : Proc) => decl.args.length + decl.locals.length
   for (caller, source) in program.procs.zip sources do
-    let firstLiteral := slotCount source
-    let calls := candidateCalls caller (slotCount caller.decl) firstLiteral
+    let firstLiteral := source.slotCount
+    let calls := candidateCalls caller caller.decl.slotCount firstLiteral
     if calls.isEmpty then continue
     let slots := (ValueInputs.bodyScope caller.decl).slots.toArray
     for (pc, inst, args) in calls do

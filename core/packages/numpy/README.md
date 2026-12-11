@@ -24,7 +24,8 @@ places: word
 
 fn inspect value callback -> count writable
   using array := numpy_exact<u32>(value)?
-  using reply := py_call(callback array.owner.handle)?
+  reply := py_call(callback array.owner.handle)?
+  drop reply
   address count writable = array.layout()?
 ```
 
@@ -37,7 +38,8 @@ integers and `f32` and `f64`. The borrowed Python handle is
 | --- | --- |
 | `numpy_exact<T>(value)?` | Requires a C-contiguous ndarray with an equivalent native dtype. It shares the payload and can create a base-class view of a subclass. A mismatch refuses without a Python exception. |
 | `numpy_convert<T>(value)?` | Uses NumPy’s ordinary conversion to the requested dtype and C layout. It may allocate or call Python. |
-| `numpy_convert<T>(value 1 0)?` | Permits unsafe casts and accepts strided arrays. The two options are force-casting and requiring C layout, respectively. |
+| `numpy_convert<T>(value, contiguous: 0)?` | Accepts strided arrays and keeps the default safe casting rule. |
+| `numpy_convert<T>(value, force: 1)?` | Permits unsafe casts and keeps the default C layout. Supply both options in declaration order with `force: 1, contiguous: 0`. |
 | `numpy_empty<T>(count)?` | Allocates an uninitialized one-dimensional array. Fill it before publishing. |
 | `array.ndim()?` | Returns the current number of dimensions. |
 | `array.backing()?` | Rechecks the dtype. Returns the borrowed base (or zero), address, element count and whether the array is contiguous in C or Fortran order. |
@@ -46,7 +48,10 @@ integers and `f32` and `f64`. The borrowed Python handle is
 
 An array reference keeps the Python object alive. It does not prevent
 changes to the array’s flags, dtype, shape or allocation. Resolve the
-layout after conversions and callbacks. Before granting a
+layout after conversions, callbacks and disposal of their results.
+Here `drop reply` releases the callback result before the layout check.
+Releasing the last reference can run Python code that changes the array.
+Before granting a
 [native region](../../design/packages.md), the provider must check write
 permission and separation of conflicting ranges, enforce any alignment
 required by the consumer and keep the storage stable throughout use.
@@ -100,5 +105,13 @@ and inherits write permission from an array base. Other bases default
 to writable. NumPy can collapse a chain of array bases to the original
 owner. A null data pointer requests new storage without attaching a base.
 
-Run [the optional smoke test](../../../python/numpy_smoke.py) with the
-installed SDK, NumPy and the development headers for that interpreter.
+The [optional smoke test](../../../python/numpy_smoke.py) loads the library
+with `ctypes.PyDLL` so the [Python bindings](../../../python/README.md#build-a-library)
+hold the GIL and propagate Python exceptions. After `numpy_detach`,
+`take_array` acquires a Python reference before releasing the one
+transferred by Vive. Run the example from the checkout root with the
+installed SDK, NumPy and matching Python development headers.
+
+```sh
+python -I python/numpy_smoke.py
+```

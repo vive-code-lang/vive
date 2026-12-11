@@ -65,11 +65,11 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
   obtain ⟨_,front,mid,get,low⟩ := Start.worker (m:=m) (pol:=pol) g.sideJob v 0 tree
   have proof : Produces p pol (Machine.frame q (args v none)) m (post v pol m (needed v z)) := by
     refine Produces.start g.body (n:=10) (s:=init) ?_ rfl
-    refine At.write (g.body.site 0) 8 0 rfl ?_
-    refine At.write (g.body.site 1) 9 1 rfl ?_
+    refine At.set (g.body.site 0) 0 rfl ?_
+    refine At.set (g.body.site 1) 1 rfl ?_
     refine At.borrow (g.body.site 2) v.object rfl ?_
     refine At.call g.side (g.body.site 3) (fun u => (u.set 2 (front.map Tape.value)).set 4 (stored v 0 0 front)) get rfl
-      (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     cases front with
     | none =>
       refine At.clear (g.body.site 10) 7 rfl ?_
@@ -77,7 +77,7 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
     | some s =>
       obtain ⟨_,back,mem,run_,high⟩ := Start.worker (m:=mid) (pol:=pol) g.sideJob v 1 tree
       refine At.call g.side (g.body.site 4) (fun u => (u.set 3 (back.map Tape.value)).set 5 (stored v 1 v.n back)) run_ rfl
-        (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+        (restore_pair rfl) ?_
       cases back with
       | none =>
         refine At.clear (g.body.site 12) 7 rfl ?_
@@ -95,7 +95,7 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
         refine At.clear (g.body.site 11) 7 rfl ?_
         refine Records.pack (g.body.site 5) [s.value,t.value,.word a.toUInt64,.word b.toUInt64] rfl ?_
         refine At.call g.attach (g.body.site 6) (fun u => ((u.set 0 none).set 6 none).set 1 (some new)) attach rfl
-          (by exact Nat.le_refl 3) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+          (Resident.restore_three rfl) ?_
         refine At.finish (g.body.site 7) #[none,some new] rfl ⟨some pair,rfl,?_,done_ low high⟩
         unfold new; rw [shape]; rfl
   obtain ⟨cost,_,_,_,run_,out,rfl,rfl,post⟩ := proof

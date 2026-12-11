@@ -3,8 +3,8 @@
 from collections import Counter, defaultdict
 from pathlib import Path
 import json
-import sys
-import tarfile
+
+from .census_archive import observations
 
 
 CAPTURED = {
@@ -149,12 +149,7 @@ def context(req):
     return key
 
 
-def claim(status, assumptions=(), evidence=()):
-    # Share the long strings repeated for every application of a theorem.
-    return (status, tuple(map(sys.intern, assumptions)), tuple(map(sys.intern, evidence)))
-
-
-def verdicts(entry, client_reader):
+def verdicts(entry, client_reader, claim):
     spec = entry['specification']
     premises = [spec.get('storage', ''), *spec.get('providers', ())]
     claims = dict(specification=claim(spec['status'], premises, (client_reader, spec.get('error', ''))))
@@ -174,16 +169,14 @@ def verdicts(entry, client_reader):
     return claims
 
 
-def snapshot(path):
+def snapshot(path, claim):
     contexts = {}
     syntax = {}
     modules = {}
     captures = {key: {} for key in ('composition', *CAPTURED)}
     entries = {}
-    with tarfile.open(path) as archive:
-        meta = json.load(archive.extractfile('meta.json'))
-        for line in archive.extractfile('results.jsonl'):
-            row = json.loads(line)
+    with observations(path, 'meta.json') as (meta, rows):
+        for row in rows:
             ctx = context(row['input'])
             typing = row['declarationTyping']['typing']['status'] if 'local' in row else None
             contexts[ctx] = (state(row), typing)
@@ -202,7 +195,7 @@ def snapshot(path):
             reader = row.get('supplied', {}).get('reader', direct)
             for entry in row.get('local', []):
                 if 'specification' in entry:
-                    entries[(*ctx, entry['procedure'])] = verdicts(entry, reader)
+                    entries[(*ctx, entry['procedure'])] = verdicts(entry, reader, claim)
     return meta, contexts, entries, syntax, modules, captures
 
 
@@ -212,8 +205,15 @@ def differences(before, after):
 
 
 def compare(before, after):
-    a, contexts, entries, syntax, modules, captures = snapshot(before)
-    b, other, candidates, other_syntax, other_modules, other_captures = snapshot(after)
+    # Share repeated theorem observations across both runs for this comparison.
+    claims = {}
+
+    def claim(status, assumptions=(), evidence=()):
+        record = status, tuple(assumptions), tuple(evidence)
+        return claims.setdefault(record, record)
+
+    a, contexts, entries, syntax, modules, captures = snapshot(before, claim)
+    b, other, candidates, other_syntax, other_modules, other_captures = snapshot(after, claim)
     common = entries.keys() & candidates.keys()
     changes = defaultdict(list)
     details = defaultdict(Counter)
@@ -258,8 +258,8 @@ def source_paths(archives):
     certified = set()
     steps = []
     for archive in archives:
-        with tarfile.open(archive) as stream:
-            for row in map(json.loads, stream.extractfile('results.jsonl')):
+        with observations(archive) as (_, rows):
+            for row in rows:
                 job = row['input']
                 kind = job['kind']
                 path = Path(job['source'] if kind == 'fixture' else job['path'])
@@ -272,7 +272,9 @@ def source_paths(archives):
                 for d in row['local']:
                     if kind == 'package':
                         # Package locations use the manifest's module label and relative path.
-                        filename = d['location'].split(':', 1)[0].split('/', 1)[1]
+                        filename = d['location'].partition(':')[0].partition('/')[2]
+                        if not filename:  # Generated sites like <mutslice.exchange> have no file.
+                            continue
                         origin = path.parent / filename
                     else:
                         origin = path

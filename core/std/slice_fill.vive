@@ -1,15 +1,12 @@
-import owned_vector.vive
-import compaction.vive
+imports owned_vector compaction
 
 resource SliceFill<T> cursor:compact<T> left:word
 resource SliceFillVisit<T> cursor:compact<T> left:word
 
 places: word
 
-places scan:SliceFill<T>
-places edit:SliceFillClone<T>
-places item:T
-places vec:Vector<T>
+places scan:SliceFill<T> edit:SliceFillClone<T>
+places item:T vec:Vector<T>
 
 # There is no open hole between visits. Closing keeps the untouched suffix.
 namespace slice_fill
@@ -39,7 +36,7 @@ fn put<T> take visit:SliceFillVisit<T> take item -> scan ! visit item
     pack scan ..
 
 # The producer supplies the replacement before the old element leaves its slot.
-fn replace<T> edit scan edit item
+fn replace<T> edit scan item
   let visit:SliceFillVisit<T>, old:T
   visit .. old ?
   put:
@@ -85,7 +82,7 @@ fn seed<T>(edit visit:ref<SliceFillCloneVisit<T>>) -> seed:ref<T> = &visit.seed
 fn clone_put<T> take visit:SliceFillCloneVisit<T> take old:T -> edit ! visit, old
   let current:SliceFillVisit<T>, scan, seed:T
   with move visit as current ..
-    invoke put current old scan ?
+    put current old scan ?
     pack edit ..
 
 fn cancel<T>(take edit) -> vec, seed:T ! vec, seed

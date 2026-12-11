@@ -9,7 +9,7 @@ From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The runners 
 ```sh
 export CC=gcc RUSTC=rustc
 out=$(mktemp -d)
-lake env python3 bench/slice-bound-sort/check_words.py --issuer "$PWD" --out "$out/words"
+python3 bench/slice-bound-sort/check_words.py --issuer "$PWD" --out "$out/words"
 ```
 
 At `8a754a95`, 3,264 owning Rust/Vive histories include 648 comparator refusals and 704 invalid cuts. Across 112,256 observations of original allocations, the receiver found no lost owner or allocation during the sort. On 86 refusals the selected child had already changed order. The Reference machine ran 128 of these histories. The word receiver at `f3043df7` covered 1,380 histories, including 100 with 65,536 elements, and 160 Reference histories. The checker rejected an escaping view and a write while the read view was live. [Owning comparison](check_owners.py) · [Word comparison](check_words.py) · [Rejected callers](rejected)
@@ -26,7 +26,7 @@ The following medians cover sorting only on one Intel Xeon Platinum 8573C core. 
 | Full-width permutation | 2.968–3.006 ms | 0.975–0.977 ms |
 | Adjacent swaps every 32 positions | 1.458–1.461 ms | 0.684–0.699 ms |
 
-Run `check_words.py`, `check_owners.py` or `check_host.py` with `--issuer <built-core> --out <new-directory>`. Set `CC` to a sanitizer-capable Clang and `RUSTC` to Rust 1.88. Use the issuer's Lean library for the Reference checks.
+Run `check_words.py`, `check_owners.py` or `check_host.py` with `--issuer <built-core> --out <new-directory>`. The word and owner probes select the issuer's compiled `referenceCases` reader. Use `check_owners.py --stable` for the stable sort. Its `reference-fallback.tsv` lists the denied allocation attempt before the status and digest. Reference checks that this zero-based attempt was the last one made by the sort.
 
 ## Declared element order
 
@@ -81,6 +81,12 @@ The table counts Callgrind instructions during the generated owning call, in mil
 ## Cached key sorting
 
 `slice_sort_by_cached_key<P,T,K>` borrows each selected resident once to project its key. It skips projection for empty and singleton children. A sorted run needs no permutation and a strictly descending run can be reversed. For mixed keys, the stable permutation is computed from the cache and applied directly to the original child. Either a failed projection or a refused scratch allocation preserves the original order. [Checked API](../../std/slice_stable_by.vive) · [Stable key permutation](../../std/stable_sort.vive)
+
+The child determines the element type `T` and the policy determines `P`.
+Neither slot determines the projected key type `K`, so give the generic
+sorter all three type arguments. For word keys, call
+`slice_sort_by_cached_word_key(..)?` with places named `child` and `policy`.
+That wrapper supplies `word` and infers both other types.
 
 `slice_sort_by_cached_key_with_settlement<P,T,K>` supports a projected key with a mandatory disposal duty. Both outcomes of the policy’s settlement method consume its key. Vive settles every acquired key before applying the permutation. If settlement declines, it still settles the remaining keys and returns the original residents in their original order. The implicit-disposal path rejects the same mandatory key during checking and native export. [Owning receiver](owners.vive) · [Rejected implicit disposal](cached-key-rejection.vive)
 

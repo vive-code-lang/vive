@@ -20,8 +20,18 @@ def main(project):
         text = text or (project / (name + ".vive")).read_text()
         return message("textDocument/didOpen", {"textDocument": {**doc(name), "languageId": "vive", "text": text, "version": version}})
 
-    def ask(id, request, file, line, column):
-        return message("textDocument/" + request, {"textDocument": doc(file), "position": at(line, column)}, id)
+    def ask(id, request, file, line, column, **options):
+        return message("textDocument/" + request, {"textDocument": doc(file), "position": at(line, column), **options}, id)
+
+    def session(stream, *args):
+        proc = subprocess.run([SERVER, *args], input=b"".join(stream), capture_output=True, check=True)
+        responses = list(replies(BytesIO(proc.stdout)))
+        assert not any(m.get("params", {}).get("diagnostics") for m in responses), responses
+        return {m["id"]: m["result"] for m in responses if "id" in m}
+
+    def both_modes(stream):
+        yield session(stream)
+        yield session(stream, "--project", project)
 
     reader = (project / "reader.vive").read_text()
     stream = [
@@ -29,6 +39,7 @@ def main(project):
         open_file("client"), open_file("policy"),
         ask(2, "definition", "client", 1, 15),
         ask(3, "definition", "policy", 2, 12),
+        ask(10, "definition", "client", 1, 7),
         ask(4, "signatureHelp", "policy", 2, 22),
         ask(5, "hover", "policy", 3, 34),
         message("vive/checkBodyEdit", {
@@ -50,6 +61,7 @@ def main(project):
     values = {m["id"]: m["result"] for m in messages if "id" in m}
     assert values[2]["uri"] == doc("policy")["uri"] and values[2]["range"]["start"] == at(1, 11), values[2]
     assert values[3]["uri"] == doc("reader")["uri"] and values[3]["range"]["start"] == at(0, 11), values[3]
+    assert values[10] == {**doc("interface"), "range": {"start": at(0, 7), "end": at(0, 13)}}, values[10]
     assert "Read" in values[4]["signatures"][0]["label"] and values[4]["activeParameter"] == 1, values[4]
     assert "Word" in values[5]["contents"]["value"] and "mixed_" not in values[5]["contents"]["value"], values[5]
     assert values[6]["documentChanges"][0]["edits"][0]["newText"] == "{ return false; }"
@@ -132,6 +144,80 @@ def main(project):
     assert physical["uri"] == doc(core)["uri"] and physical["version"] == 19, physical
     assert "missing" in physical["diagnostics"][0]["message"], physical
 
+    # Module qualifiers and their members follow the same source aliases
+    # in a package and when the importer is checked on its own.
+    modules = ["arithmetic", "middle"]
+    for name in modules:
+        shutil.copy(HERE / f"{name}.vive", project)
+    manifest.write_text('[package]\nname = "aliases"\nversion = "1"\n' + "".join(
+        f'[[module]]\nname = "{name}"\nsurface = ["{name}.vive"]\n' for name in modules))
+    with (project / "middle.vive").open("a") as src:
+        src.write("pub a(x:Bool) -> Bool { return x; }\npub use_a(x:Bool) -> Bool { return a(x); }\n")
+    stream = [
+        message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
+        ask(2, "references", "arithmetic", 0, 7, context={"includeDeclaration": False}),
+        ask(3, "definition", "middle", 3, 11),
+        ask(4, "definition", "middle", 6, 35),
+        message("shutdown", id=5), message("exit"),
+    ]
+    for values in both_modes(stream):
+        assert [r["range"]["start"] for r in values[2]] == [at(1, 7), at(1, 21), at(2, 16), at(2, 27), at(3, 9)]
+        assert values[3]["uri"] == doc("arithmetic")["uri"] and values[3]["range"]["start"] == at(2, 4)
+        assert values[4]["uri"] == doc("middle")["uri"] and values[4]["range"]["start"] == at(5, 4)
+
+    # Labels name the provider's places even when a destination repeats
+    # the label or an earlier type annotation.
+    exits = ") -> value:word ! word:word {"
+    call = "  if try a.read(x:x, value:value, word:\n    word) {"
+    (project / "arithmetic.vive").write_text("module arithmetic;\npub fn read(\n  x:word\n"
+        f"{exits}\n  if !x {{ fail 9; }}\n  return x;\n}}\n")
+    (project / "middle.vive").write_text("module middle;\nimport arithmetic as a;\npub fn use(x:word) -> word {\n"
+        f"{call}\n    return value;\n  }}\n  return word;\n}}\n")
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
+        ask(2, "definition", "middle", 3, call.index("x:")),
+        ask(3, "definition", "middle", 3, call.index("word:")),
+        ask(4, "definition", "middle", 7, len("  return ")),
+        ask(5, "references", "arithmetic", 3, exits.index("value"), context={"includeDeclaration": False}),
+        ask(6, "references", "middle", 5, len("    return "), context={"includeDeclaration": False}),
+        message("shutdown", id=7), message("exit"),
+    ]):
+        for n, file, start in [(2, "arithmetic", at(2, 2)), (3, "arithmetic", at(3, exits.index("word:"))),
+                               (4, "middle", at(4, 4))]:
+            assert values[n]["uri"] == doc(file)["uri"] and values[n]["range"]["start"] == start, values[n]
+        assert [r["range"]["start"] for r in values[5]] == [at(3, call.index("value"))], values[5]
+        assert [r["range"]["start"] for r in values[6]] == [at(5, len("    return "))], values[6]
+
+    # With only frame procedures, the compiler retains no value module.
+    (project / "arithmetic.vive").write_text("module arithmetic;\npub fn increment(x:word) -> y:word { return x +% 1; }\n")
+    (project / "middle.vive").write_text("module middle;\nimport arithmetic as a;\n"
+                                       "pub fn calculate(x:word) -> y:word {\n  return a.increment(x)?;\n}\n")
+
+    def check_imports(sites):
+        stream = [
+            message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
+            ask(2, "references", "arithmetic", 0, 7, context={"includeDeclaration": False}),
+            ask(3, "references", "arithmetic", 1, 7, context={"includeDeclaration": False}),
+            message("shutdown", id=4), message("exit"),
+        ]
+        for values in both_modes(stream):
+            assert [r["range"]["start"] for r in values[2]] == sites, values[2]
+            assert [r["range"]["start"] for r in values[3]] == [sites[-1]], values[3]
+
+    check_imports([at(1, 7), at(1, 21), at(3, 9)])
+    manifest.write_text(manifest.read_text().replace('surface = ["middle.vive"]', 'core = ["middle.vive"]'))
+    (project / "middle.vive").write_text("""import arithmetic as a
+proc a in x:word out?:word ok = out err =
+  set out 5
+  return ok
+end
+proc calculate in x:word out?:word ok = out err =
+  call a.increment x out ?
+  return ok
+end
+""")
+    check_imports([at(0, 7), at(0, 21), at(6, 7)])
+
     # File-private helpers also take precedence after another file
     # publishes a procedure with the same spelling.
     (project / "vive.toml").write_text("""[package]
@@ -147,8 +233,8 @@ surface = ["logical.vive"]
   set out {value}
   return ok
 end
-proc {name} in arg:word out?:word ok = out err =
-  call h arg out ?
+proc {name} in h:word out?:word ok = out err =
+  call h h out ?
   return ok
 end
 """
@@ -170,13 +256,14 @@ end
         }),
         ask(5, "definition", "left", 5, 7),
         ask(6, "definition", "right", 5, 7),
-        message("shutdown", id=7), message("exit"),
+        ask(7, "definition", "left", 5, 9),
+        message("shutdown", id=8), message("exit"),
     ]
     proc = subprocess.run([SERVER, "--project", project], input=b"".join(stream), capture_output=True)
     assert proc.returncode == 0, proc.stderr
     values = {m["id"]: m["result"] for m in replies(BytesIO(proc.stdout)) if "id" in m}
     for id, name, line, column in [(2, "left", 0, 13), (3, "right", 0, 13), (4, "logical", 1, 0),
-                                   (5, "left", 0, 13), (6, "right", 0, 5)]:
+                                   (5, "left", 0, 13), (6, "right", 0, 5), (7, "left", 4, 13)]:
         expected_range = {"start": at(line, column), "end": at(line, column + 1)}
         assert values[id] == {"uri": doc(name)["uri"], "range": expected_range}, values[id]
 
@@ -207,21 +294,223 @@ pub proc score(val x:word, out?:word) ok(=,out) err(=) { return ok(out = adjust(
         ask(3, "definition", "braces", 6, calls.index("proc(")),
         message("shutdown", id=4), message("exit"),
     ]
-    for args in [[SERVER], [SERVER, "--project", project]]:
-        proc = subprocess.run(args, input=b"".join(stream), capture_output=True)
-        assert proc.returncode == 0, proc.stderr
-        responses = list(replies(BytesIO(proc.stdout)))
-        assert not any(m.get("params", {}).get("diagnostics") for m in responses), responses
-        values = {m["id"]: m["result"] for m in responses if "id" in m}
+    for values in both_modes(stream):
         for id, start, end in [(2, at(3, 7), at(4, 8)), (3, at(5, 9), at(5, 13))]:
             assert values[id] == {"uri": doc("braces")["uri"], "range": {"start": start, "end": end}}, values[id]
+
+    # Short procedure names shadow the enclosing file only in their namespace.
+    manifest.write_text('[package]\nname = "names"\nversion = "1"\nsources = ["names.vive"]\n')
+    names = """fn value(x:word) -> y:word = x
+namespace alpha
+fn value(value:word) -> y:word = value
+fn one(value:word) -> y:word = value(value)?
+namespace
+fn two(x:word) -> y:word = alpha_value(x)?
+fn three(x:word) -> y:word = value(x)?
+namespace numbers
+static for i in [1, 2]
+  fn pick{i}(x:word) -> y:word = x
+fn probe(x:word) -> y:word = pick1(pick2(x)?)?
+namespace
+calls numbers: pick2
+calls alpha: *
+fn last(x:word) -> y:word = pick2(one(x)?)?
+codes Tags
+namespace alpha
+end
+fn plain(x:word) -> y:word = value(x)?
+private fn word_read(x:word) -> y:word = x
+fn observe(x:word) -> y:word = x.read()?
+"""
+    (project / "names.vive").write_text(names)
+    col = names.splitlines()[3].index("value(")
+    first = names.splitlines()[10].index("pick1")
+    stream = [
+        message("initialize", {"capabilities": {}}, 1), open_file("names"),
+        ask(2, "definition", "names", 3, col),
+        ask(3, "references", "names", 2, 3, context={"includeDeclaration": False}),
+        ask(4, "signatureHelp", "names", 3, col + len("value(")),
+        ask(5, "documentSymbol", "names", 0, 0),
+        ask(6, "definition", "names", 10, first),
+        ask(7, "references", "names", 10, first, context={"includeDeclaration": False}),
+        ask(8, "definition", "names", 14, names.splitlines()[14].index("pick2")),
+        ask(9, "definition", "names", 14, names.splitlines()[14].index("one(")),
+        ask(10, "references", "names", 2, 9, context={"includeDeclaration": False}),
+        ask(11, "definition", "names", 3, col + len("value(")),
+        ask(12, "definition", "names", 18, names.splitlines()[18].index("value(")),
+        ask(14, "definition", "names", 20, names.splitlines()[20].index("read(")),
+        message("shutdown", id=13), message("exit"),
+    ]
+    for values in both_modes(stream):
+        declared = {"start": at(2, 3), "end": at(2, 8)}
+        assert values[2] == {**doc("names"), "range": declared}, values[2]
+        assert [r["range"]["start"] for r in values[3]] == [
+            at(3, col), at(5, names.splitlines()[5].index("alpha_value"))], values[3]
+        assert "alpha_value" in values[4]["signatures"][0]["label"], values[4]
+        outline = {s["name"]: s for s in values[5]}
+        assert outline["alpha_value"]["selectionRange"] == declared
+        assert outline["numbers_pick1"]["range"] == outline["numbers_pick2"]["range"]
+        assert values[6]["range"] == {"start": at(9, 5), "end": at(9, 12)}, values[6]
+        assert [r["range"]["start"] for r in values[7]] == [at(10, first)], values[7]
+        assert values[8] == values[6], values[8]
+        assert values[9]["range"]["start"] == at(3, 3), values[9]
+        assert [r["range"]["start"] for r in values[10]] == [at(2, names.splitlines()[2].rindex("value"))]
+        assert values[11]["range"]["start"] == at(3, names.splitlines()[3].index("value:"))
+        assert values[12]["range"]["start"] == at(0, 3), values[12]
+        assert values[14]["range"]["start"] == at(19, len("private fn ")), values[14]
+
+    # Header discovery for a manifest root must see its unsaved imports.
+    manifest.write_text('[package]\nname="buffers"\nversion="1"\n'
+                        '[[module]]\nname="app"\ncore=["caller.vive"]\n')
+    (project / "caller.vive").write_text("fn use(x:word) -> word = x\n")
+    use = "fn use(x:word) -> word = plus(x)?"
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1),
+        open_file("fresh", "fn plus(x:word) -> word = x +% 17\n"),
+        open_file("caller", "imports fresh\n" + use + "\n"),
+        ask(2, "definition", "caller", 1, use.index("plus")),
+        message("shutdown", id=3), message("exit"),
+    ]):
+        assert values[2]["uri"] == doc("fresh")["uri"], values[2]
+
+    # File imports can offer the same spelling. Only the open import
+    # supplies the short name, even in a raw procedure with no fn body.
+    cell = "pub record Cell<T> { value:T; other:T; count:word; word:T; }"
+    (project / "west.vive").write_text(f"module west;\npub fn value(x:word) -> word = x;\n{cell}\n")
+    (project / "point.vive").write_text("module point; pub struct Item { n:word; }\n")
+    (project / "east.vive").write_text("module east; import point as p;\n"
+                                       "pub record Cell { item:p.Item; }\npub fn value(y:word) -> word = y;\n")
+    source = ("imports west\nimport east as d\nproc pick in d:d.Cell x:word a?:word b?:word ok = a b err =\n"
+              "  call value x a ?\n  call d.value a b ?\n  return ok\nend\n")
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("west"), open_file("caller", source),
+        ask(2, "references", "west", 1, 7, context={"includeDeclaration": False}),
+        ask(3, "definition", "caller", 4, 7), ask(4, "definition", "caller", 4, 9),
+        ask(5, "hover", "caller", 2, 17), ask(6, "hover", "caller", 4, 9),
+        message("shutdown", id=7), message("exit"),
+    ]):
+        assert [(r["uri"], r["range"]["start"]) for r in values[2]] == [(doc("caller")["uri"], at(3, 7))]
+        assert values[3]["uri"] == values[4]["uri"] == doc("east")["uri"]
+        assert values[3]["range"]["start"] == at(0, 7) and values[4]["range"]["start"] == at(2, 7)
+        assert values[5]["contents"]["value"] == "record d.Cell item:point.Item", values[5]
+        assert values[6]["contents"]["value"] == "d.value(y: word) -> word", values[6]
+
+    # The same dotted spelling can name both the callee and its argument.
+    call = "fn pick(d:&d.Cell<word>) -> word = d.value(d.value +% d.other +% d.word)?"
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("west"),
+        open_file("caller", "import west as d\n" + call + "\n"),
+        ask(2, "references", "west", 1, 7, context={"includeDeclaration": False}),
+        ask(3, "definition", "caller", 1, call.rindex("d.value")),
+        ask(4, "hover", "caller", 1, call.rindex("value")),
+        ask(5, "references", "west", 2, 21, context={"includeDeclaration": False}),
+        ask(6, "references", "west", 2, 30, context={"includeDeclaration": False}),
+        ask(7, "definition", "caller", 1, call.rindex("word")),
+        message("shutdown", id=8), message("exit"),
+    ]):
+        for i, start in [(2, call.index("d.value")), (5, call.rindex("d.value")), (6, call.index("d.other"))]:
+            assert [(r["uri"], r["range"]["start"]) for r in values[i]] == [(doc("caller")["uri"], at(1, start))]
+        assert values[3]["range"]["start"] == at(1, 8) and values[3]["uri"] == doc("caller")["uri"]
+        assert values[4]["contents"]["value"] == "value: word", values[4]
+        assert values[7]["range"]["start"] == at(2, cell.index("word:")), values[7]
+
+    # Three nominal Rows, two aliases and one type known only through a field.
+    local = "fn add(a:Row, b:source.Row) -> word = a.x +% b.item.x;"
+    caller = "pub fn sum(c:Row, d:q.Row) -> word = add(c,d)? +% source.last(d.item,d.item)?;"
+    nested = "pub fn read(box:&q.Wrap<q.Row>) -> word = box.body.item.x;"
+    files = {
+        "leaf": "pub struct Row { x:word; }\npub fn x(n:word) -> word = n;",
+        "box": "import leaf as l;\npub record Row { item:l.Row; }\npub fn last(a b:l.Row) -> word = b.x;\n"
+               "pub record Wrap<T> { body:T; }",
+        "main": f"import box as source; import box as q;\npub record Row {{ x:word; }}\n{local}\n{caller}\n{nested}",
+    }
+    for name, body in files.items():
+        (project / (name + ".vive")).write_text(f"module {name};\n{body}\n")
+    manifest.write_text('[package]\nname="rows"\nversion="1"\n' + "".join(
+        f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n' for name in files))
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("main"),
+        ask(2, "hover", "main", 4, caller.index("add")),
+        ask(3, "hover", "main", 3, local.index(".Row") + 1),
+        ask(4, "signatureHelp", "main", 4, caller.rindex("d.item")),
+        ask(5, "definition", "main", 3, local.rindex("x")),
+        ask(6, "completion", "main", 4, caller.index("add")),
+        ask(7, "hover", "main", 5, nested.index(".body") + 1),
+        ask(8, "completion", "main", 5, nested.index(".body") + 1),
+        ask(9, "definition", "main", 5, nested.rindex("x")),
+        message("shutdown", id=10), message("exit"),
+    ]):
+        assert values[2]["contents"]["value"] == "add(a: Row, b: q.Row) -> word", values[2]
+        assert values[3]["contents"]["value"] == "record q.Row item:leaf.Row", values[3]
+        assert values[4]["signatures"][0]["label"] == "source.last(a: leaf.Row, b: leaf.Row) -> word", values[4]
+        assert values[5]["uri"] == doc("leaf")["uri"], values[5]
+        labels = {v["label"] for v in values[6]}
+        assert {"source.Row", "q.Row"} <= labels and "leaf.Row" not in labels, labels
+        assert values[7]["contents"]["value"] == "body: q.Row", values[7]
+        assert [(v["label"], v["detail"]) for v in values[8]] == [("box.body", "body: q.Row")], values[8]
+        assert values[9] == values[5], values[9]
+
+    # Packing the transitive provider removes its links while preserving
+    # hover and completion for the fields the caller can still read.
+    leaf = project / "leaf"
+    leaf.mkdir()
+    (project / "leaf.vive").rename(leaf / "leaf.vive")
+    unit = '[[module]]\nname="leaf"\nsurface=["leaf.vive"]\n'
+    (leaf / "vive.toml").write_text('[package]\nname="leaf"\nversion="1"\n' + unit)
+    subprocess.run([HERE.parents[3] / "vive", "package", "pack", leaf, "--cache", leaf / "cache",
+                    "-o", project / "leaf.vpkg"], check=True, stdout=subprocess.DEVNULL)
+    manifest.write_text(manifest.read_text().replace(unit, '[dependencies]\nleaf="leaf.vpkg"\n'))
+    values = session([
+        message("initialize", {"capabilities": {}}, 1), open_file("main"),
+        ask(2, "hover", "main", 5, nested.rindex("x")),
+        ask(3, "completion", "main", 5, nested.rindex("x")),
+        ask(4, "definition", "main", 5, nested.rindex("x")),
+        message("shutdown", id=5), message("exit"),
+    ], "--project", project)
+    assert values[2]["contents"]["value"] == "x: word" and values[4] is None, values
+    assert [v["label"] for v in values[3]] == ["box.body.item.x"], values[3]
+
+    # A packed qualifier has a name but no source site, even when the
+    # caller also uses that name for a parameter.
+    call = "pub fn read(l:&l.Row) -> word = l.x(l.x)?;"
+    values = session([
+        message("initialize", {"capabilities": {}}, 1),
+        open_file("main", "module main; import leaf as l;\n" + call + "\n"),
+        ask(2, "definition", "main", 1, call.index("l.x")),
+        ask(3, "hover", "main", 1, call.rindex("x")),
+        ask(4, "hover", "main", 1, call.index("l.x")),
+        message("shutdown", id=5), message("exit"),
+    ], "--project", project)
+    assert values[2] is None and values[4]["contents"]["value"] == "module leaf", values
+    assert values[3]["contents"]["value"] == "x: word", values
+
+    # Lowering replaces the child inputs with one owner and two bounds each.
+    manifest.write_text('[package]\nname="cuts"\nversion="1"\nsources=["cuts.vive"]\n')
+    public = "fn choose(edit left right:mutslice<word>) -> count:word = right.len"
+    private = "private fn more(edit child:mutslice<word>, extra:word) -> count:word = extra +% child.len"
+    (project / "cuts.vive").write_text(public + "\n" + private + "\n")
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("cuts"),
+        ask(2, "definition", "cuts", 0, public.rindex("right")),
+        ask(3, "completion", "cuts", 0, public.index(".len") + 1),
+        ask(4, "hover", "cuts", 1, private.rindex("child")),
+        ask(5, "definition", "cuts", 1, private.rindex("extra")),
+        message("shutdown", id=6), message("exit"),
+    ]):
+        assert values[2]["range"]["start"] == at(0, public.index("right")), values[2]
+        assert {s["label"] for s in values[3]} == {"right.len"}, values[3]
+        assert values[4]["contents"]["value"] == "child: mutslice<word>", values[4]
+        assert values[5]["range"]["start"] == at(1, private.index("extra")), values[5]
 
     # A retained shared reference can pass through a range. A loan of
     # a copy must stay distinct from borrowing the original field.
     manifest.write_text('[package]\nname = "places"\nversion = "1"\nsources = ["forward.vive"]\n')
-    shutil.copy(HERE / "forward.vive", project)
+    source = (HERE / "forward.vive").read_text()
+    source += "fn inline_copy(src:&Pair) -> result:word = joined(src.first, src.second)?\n"
+    inline = len(source.splitlines())
+    (project / "forward.vive").write_text(source)
     stream = [message("initialize", {"capabilities": {}}, 1), message("initialized", {}), open_file("forward")]
-    for entry, line in [("copy", 13), ("relay", 15)]:
+    for entry, line in [("copy", 13), ("relay", 15), ("inline_copy", inline)]:
         stream.append(message("vive/inspect", {
             "textDocument": {**doc("forward"), "version": 1}, "entry": entry, "position": at(line - 1, 2),
             "shorten": True,
@@ -229,7 +518,7 @@ pub proc score(val x:word, out?:word) ok(=,out) err(=) { return ok(out = adjust(
     stream += [message("shutdown", id=2), message("exit")]
     proc = subprocess.run([SERVER, "--project", project], input=b"".join(stream), capture_output=True, check=True)
     values = {m["id"]: m["result"] for m in replies(BytesIO(proc.stdout)) if "id" in m}
-    assert "shorter" not in values[13]
+    assert "shorter" not in values[13] and "shorter" not in values[inline]
     assert values[15]["shorter"]["trial"]["line"].strip() == "return joined(..)?"
 
     print("Mixed project LSP signatures, cross-file definitions and overlay diagnostics passed")

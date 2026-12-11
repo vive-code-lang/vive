@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Composition.Contract
 import Vive.Compiler.Optimization.Tags
 import Vive.Core.Optimize.Elision.Provider
 
@@ -45,31 +46,32 @@ private theorem formal_tag (typed : Inputs records d args) (slot : d.args[i]? = 
   left; exact ⟨_,val⟩
 
 def seed (p : Checked) (q : CheckedProc) : Table :=
-  let public_ := !called p q
+  let args := if called p q then [] else
+    Analysis.Indexed.filterMap q.decl.args fun i a => (formal p.records a).map (i,·)
   let n := q.decl.args.length
-  (List.range q.decl.slots.length).filterMap fun i =>
-    if i < n then
-      if public_ then (q.decl.args[i]?.bind (formal p.records)).map (i,·) else none
-    else if q.decl.locals[i-n]?.all (·.byteSource.isNone) then some (i,false) else none
+  args ++ Analysis.Indexed.filterMap q.decl.locals fun i a =>
+    if a.byteSource.isNone then some (n+i,false) else none
 
 private theorem seed_held (width : args.size = q.decl.args.length)
     (inputs : called p q = false → Inputs p.records q.decl args) : Held (seed p q) (entrySlots q args) := by
   intro tag member
-  obtain ⟨i,_,hit⟩ := List.mem_filterMap.mp member
-  split at hit
-  · rename_i inside
-    split at hit <;> try contradiction
+  rcases List.mem_append.mp member with arg | local_
+  · split at arg <;> try contradiction
     rename_i public_
-    obtain ⟨b,get_,rfl⟩ := Option.map_eq_some.mp hit
-    obtain ⟨slot,found,tag⟩ := Option.bind_eq_some.mp get_
-    simpa [means,entrySlots,Array.getElem?_append_left (show i < args.size by omega)]
+    obtain ⟨⟨slot,i⟩,position,hit⟩ := List.mem_filterMap.mp arg
+    obtain ⟨b,tag,rfl⟩ := Option.map_eq_some.mp hit
+    have found := List.mem_zipIdx_iff_getElem?.mp position
+    have inside := (List.getElem?_eq_some_iff.mp found).1
+    simpa [means,entrySlots_arg (show i < args.size by omega)]
       using formal_tag (inputs (by simpa using public_)) found tag
-  · rename_i local_
+  · obtain ⟨⟨slot,i⟩,position,hit⟩ := List.mem_filterMap.mp local_
+    dsimp only at hit
     split at hit <;> try contradiction
     rename_i vacant
     cases hit
     right
-    exact ⟨rfl,entry_vacant (by omega) (width ▸ vacant)⟩
+    refine ⟨rfl,entry_vacant (by omega) ?_⟩
+    simpa [width,Nat.add_sub_cancel_left,List.mem_zipIdx_iff_getElem?.mp position] using vacant
 
 theorem publicFrame (typed : Inputs p.records q.decl args) : Held (seed p q) (entrySlots q args) :=
   seed_held typed.arity (fun _ => typed)

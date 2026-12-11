@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.ProofReport
-import Vive.Compiler.Inspect
+import Vive.Compiler.ProofReport.Claims
+import Vive.Core.Declarations.Linked
+import Vive.Core.DeferredIndex
 import Vive.Core.Reference.Library.Protocols
 import Vive.C.Sync.Cancel.History
 import Vive.C.Sync.Joined.Public
@@ -91,7 +92,7 @@ private def shared (p : Checked) (q : CheckedProc) (called : List String) : Deta
     let claims := ["The blocking lock extracts the resident payload. The selected editor receives this value and the context, then the blocking unlock stores the edited value under the original identity",
       "On both editor exits the share keeps its original handle. The caller receives the context and status actually returned by the editor"]
     let supplied := sharedSupply
-    if (Reference.Library.SharedCell.Edit.verify? (Inspect.declarations p) linked).isSome then
+    if (Reference.Library.SharedCell.Edit.verify? p.declarations linked).isSome then
       ⟨targets,[ns ++ "Verified.returns",ns ++ "Verified.recorded",ns ++ "Verified.editor_iff",ns ++ "Verified.update","Vive.C.Sync.Runtime.Installed.edit"],
        claims ++ ["The editor runs as an ordinary isolated Reference call and determines the final Reference memory. All other bank entries retain their contents. The raw transcript consists exactly of lock refusals and one acquisition, then unlock refusals and one release"],
        supplied ++ ["The caller's context and the actual resident payload satisfy the editor's declared input layout"]⟩
@@ -153,8 +154,13 @@ private def created : Details :=
      "Provider refusal recovers the original item. Success transfers the buffer to a fresh key, returning a root and share with that identity",
      "The entire Reference memory effect is one allocation attempt and, on successful creation, one retained element"],sharedSupply⟩
 
-private def taskPair (p : Checked) (q : CheckedProc) : Result Details := do
-  let some c := Reference.Library.TaskPair.pair? p q
+open Reference.Library
+
+private abbrev CheckedPair (p : Checked) (q : CheckedProc) :=
+  (pair : TaskPair.Pair p q) × Option (TaskPair.Cooperative.Linked pair)
+
+private def taskPair (pair : Option (CheckedPair p q)) : Result Details := do
+  let some ⟨c,cooperative⟩ := pair
     | throw "the pair needs checked token clone and release wrappers, disjoint worker calls, and matching success/error layouts in both attempts"
   let ns := "Vive.Core.Reference.Library.TaskPair."
   let targets := [c.share.proc,c.release.proc,c.left.proc,c.right.proc,c.left.run_.method.proc,c.right.run_.method.proc]
@@ -164,7 +170,7 @@ private def taskPair (p : Checked) (q : CheckedProc) : Result Details := do
      "A completed fork calls each selected task with its own job and the shared token, then publishes each callback’s exact tagged result. A failing task signals the token it returns",
      "The parent releases the token returned by the right task and returns the left task’s token. The journal records the selected interleaving of both attempts"],
     ["The native atomic wrappers publish their declared ABI replies. Each completed callback consumes its job and returns a cancellation handle with its selected success or error value"]⟩
-  let some linked := Reference.Library.TaskPair.Cooperative.link? c | return basic
+  let some linked := cooperative | return basic
   let means := ["Linked.executed","Primary.run","Closure.run","Poll.ran","Checks.trigger"]
   return {basic with
     theorems := basic.theorems ++ means.map (ns ++ "Cooperative." ++ ·)
@@ -261,8 +267,65 @@ private def checksum (s : Reference.Library.TaskGroup.Checksum.Plan src p q) : D
      "Every return restores the caller’s provider store and held capacity. Success requires a nonzero worker count. A nonempty success consumes three allocation attempts and one arena identity, and an empty success consumes neither. Failure returns the original inputs after at most three allocation attempts"],
     ["The reached shared-cell and atomic operations obey the group’s raw ABI, storage and publication contracts, and suspensions preserve the provider store. Preservation of prior arena entries requires a fresh arena identity"]⟩
 
-private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
-  let some l := Reference.Library.TaskGroup.Group.link? (Inspect.declarations p) p q
+open Reference.Library.TaskGroup
+
+private abbrev CheckedGroup (src : Program) (p : Checked) (q : CheckedProc) :=
+  (l : Group.Linked src p q) × Option (Scheduled.Public.Plan l)
+
+private structure Binding (src : Program) (p : Checked) where
+  proc : CheckedProc
+  group : Thunk (Option (CheckedGroup src p proc))
+  pair : Thunk (Option (CheckedPair p proc))
+
+private def binding (src : Program) (p : Checked) (q : CheckedProc) : Binding src p where
+  proc := q
+  group := deferredIndex fun _ =>
+    (Group.link? src p q).map fun l => ⟨l, Scheduled.Public.plan? l⟩
+  pair := deferredIndex fun _ =>
+    (TaskPair.pair? p q).map fun c => ⟨c, TaskPair.Cooperative.link? c⟩
+
+private def complete? {β : α → Type} (make : (a : α) → β a → γ)
+    (checked : Option ((a : α) × Option (β a))) : Option γ := do
+  let ⟨base,extra⟩ ← checked
+  return make base (←extra)
+
+/-- A client and the task's own row share the check of the exact resolved body. -/
+private def resolve? {κ : CheckedProc → Type} (bindings : List (Binding src p))
+    (order : bindings.map Binding.proc = p.procs) (read : (b : Binding src p) → Option (κ b.proc))
+    (m : Dialogue.Method p dst) : Option (κ m.proc) :=
+  match h : findDecl? bindings (·.proc.decl.name) m.name with
+  | none => none
+  | some b =>
+    have same : b.proc = m.proc := by
+      have found := m.found
+      rw [Reference.Machine.findProc, Checked.findProc?, ← order, findDecl?_eq, List.find?_map] at found
+      rw [findDecl?_eq] at h
+      simp only [Function.comp_def, h] at found
+      exact Except.ok.inj found
+    same ▸ read b
+
+private def taskClient? (bindings : List (Binding src p)) (order : bindings.map Binding.proc = p.procs)
+    (q : CheckedProc) (calls : Dialogue.Callees) : Option Details :=
+  let group : Caller src p q := ⟨calls, resolve? bindings order fun b =>
+    complete? Scheduled.Public.Certificate.mk b.group.get⟩
+  if let some s := Aggregate.select? src p q group then some (nativeTask p "aggregate" (aggregate s))
+  else if let some s := Checksum.select? src p q group then some (nativeTask p "checksum" (checksum s))
+  else
+    let pair : TaskPair.Client.Caller p q := ⟨calls, resolve? bindings order fun b =>
+      complete? TaskPair.Cooperative.Certificate.mk b.pair.get⟩
+    (TaskPair.Client.select? p q pair).map pairClient
+
+private def client? (bindings : List (Binding src p)) (order : bindings.map Binding.proc = p.procs)
+    (q : CheckedProc) : Option Details :=
+  let calls := Dialogue.callees p q
+  if let some s := Reference.Library.BorrowedCallback.select? .weigh src p q calls then some (borrowed s)
+  else if let some s := Reference.Library.BorrowedCallback.select? .read src p q calls then some (borrowed s)
+  else if let some s := Reference.Library.VisitLines.Cancel.select? src p q calls then some (lineCancel s)
+  else if let some s := Reference.Library.VisitLines.Score.select? src p q calls then some (lineScore s)
+  else taskClient? bindings order q calls
+
+private def taskGroup (p : Checked) (group : Option (CheckedGroup src p q)) : Result Details := do
+  let some ⟨l,hosted⟩ := group
     | throw "the group needs the checked allocation, dispatch and recovery paths, matching cell types and an isolated ordinary task with a certified exit layout and no destination operations"
   let ns := "Vive.Core.Reference.Library.TaskGroup."
   let methods := [l.query.proc,l.create.proc,l.workers.proc,l.dispatch.method.proc,l.dispatch.lane.method.proc,l.recover.proc]
@@ -279,7 +342,7 @@ private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
     ["The job count is representable as a word and each job satisfies the selected task’s input layout. The caller supplies a live cancellation token with bits zero or one",
      "Shared and atomic providers stage their declared ABI replies, honor their typed cell, reference count and atomic flag transitions, and preserve the other stores. Creation starts with one share on a fresh cell. Arena restoration assumes a fresh allocation identity",
      "Capacity accounting requires funding the input frame. Identity uniqueness requires an initially valid ownership inventory"]⟩
-  if let some plan := Reference.Library.TaskGroup.Scheduled.Public.plan? l then
+  if let some plan := hosted then
     let scheduled := ["Public.Plan.output","Public.Report.success","Public.Report.storage","Public.Report.arenas",
       "Team.settles","Settlement.order","Settlement.after_signal","Public.Contract.service",
       "Public.Report.refines","Public.Partition.cancelled","Public.Complete.store","Public.Complete.value"]
@@ -293,8 +356,8 @@ private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
       assumptions := serial.assumptions ++ [
         "The hosted contract concerns only reached requests. Each suspension preserves the projection of shared cells, counts and cancellation tokens"] }
     let info := nativeTask p "group" info
-    if let some c := Reference.Library.TaskGroup.Repeated.link? ⟨l,plan⟩ then return repeated c.task info
-    if let some c := Reference.Library.TaskGroup.Preserving.link? ⟨l,plan⟩ then return preserving c.task info
+    if let some c := Repeated.link? ⟨l,plan⟩ then return repeated c.task info
+    if let some c := Preserving.link? ⟨l,plan⟩ then return preserving c.task info
     return info
   return serial
 
@@ -306,22 +369,20 @@ private def body (row : CheckedProc × Result Details) : Value :=
   | .error reason => object (fields ++ [("status",encode "unsupported"),("reason",encode reason)])
 
 def libraryProtocolReports (p : Checked) : List (String × Value) :=
-  let src := Inspect.declarations p
-  let rows := p.procs.filterMap fun q =>
-    if q.decl.sourceName == "task_group" then some (q,taskGroup p q)
-    else if q.decl.sourceName == "task_pair" then some (q,taskPair p q)
+  let src := p.declarations
+  let bindings := p.procs.map (binding src p)
+  have order : bindings.map Binding.proc = p.procs := by
+    simp [bindings, Function.comp_def, binding]
+  let rows := bindings.filterMap fun b =>
+    let q := b.proc
+    if q.decl.sourceName == "task_group" then some (q,taskGroup p b.group.get)
+    else if q.decl.sourceName == "task_pair" then some (q,taskPair b.pair.get)
     else if let some s := C.Sync.Joined.certify? p q then some (q,.ok (handshake s))
     else if let some op := C.Sync.Atomic.all.find? (C.Sync.Atomic.Public.name · == q.decl.sourceName) then
       let outcome := if (C.Sync.Atomic.Public.select op p q).isSome then .ok (atomic op)
         else .error "the atomic wrapper needs the declared raw symbol and matching public and provider slots on both exits"
       some (q,outcome)
-    else if let some s := Reference.Library.BorrowedCallback.select? .weigh src p q then some (q,.ok (borrowed s))
-    else if let some s := Reference.Library.BorrowedCallback.select? .read src p q then some (q,.ok (borrowed s))
-    else if let some s := Reference.Library.VisitLines.Cancel.select? src p q then some (q,.ok (lineCancel s))
-    else if let some s := Reference.Library.VisitLines.Score.select? src p q then some (q,.ok (lineScore s))
-    else if let some s := Reference.Library.TaskGroup.Aggregate.select? src p q then some (q,.ok (nativeTask p "aggregate" (aggregate s)))
-    else if let some s := Reference.Library.TaskGroup.Checksum.select? src p q then some (q,.ok (nativeTask p "checksum" (checksum s)))
-    else if let some client := Reference.Library.TaskPair.Client.select? p q then some (q,.ok (pairClient client))
+    else if let some info := client? bindings order q then some (q,.ok info)
     else if let some outcome := Reference.Library.SharedCell.Creation.assess p q then some (q,outcome.map fun _ => created)
     else if let some outcome := Reference.Library.SharedCell.assess p q then some (q,outcome.map transfers)
     else (Reference.Library.Protocols.assess p q).map fun outcome => (q,outcome.map (details p))

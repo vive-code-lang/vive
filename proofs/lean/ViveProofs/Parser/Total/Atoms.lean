@@ -23,10 +23,19 @@ private theorem After.rangeSource (term : Terminal base.tokens) : After base Viv
 private theorem After.argument (term : Terminal base.tokens) (reads : Readers base) (flag) : After base (Vive.Surface.Parser.argument flag) := by
   have e := reads.value 1 (by decide)
   rw [Vive.Surface.Parser.argument]
-  apply After.bind _ _ (After.peekAt 1)
+  unfold Vive.Surface.Parser.actualValue
+  apply After.bind _ _ After.get
   intro _
   split
-  · unfold Vive.Surface.Parser.fieldLabel; resolve e
+  · have tail : ∀ n, After base (Vive.Surface.dottedFields Vive.Surface.Parser.fieldLabel n) := by
+      intro n
+      unfold Vive.Surface.dottedFields Vive.Surface.Parser.fieldLabel
+      resolve After.repeatedEnd, term.last
+    have label : After base (Vive.Surface.Parser.fieldLabel Vive.Surface.Token.operandName) := by
+      unfold Vive.Surface.Parser.fieldLabel
+      resolve term.last
+    unfold Vive.Surface.Parser.operandLabel
+    resolve label, tail, e
   apply After.bind _ _ After.peek
   intro start
   split
@@ -54,6 +63,32 @@ private theorem After.argument (term : Terminal base.tokens) (reads : Readers ba
         exact (After.syntaxError tok _ s hs).bind (fun _ _ read => by simp at read)
   · resolve e
 
+private theorem After.brackets (term : Terminal base.tokens) (val : After (Parser.advance base) (expression 1)) :
+    After base (Vive.Surface.Parser.brackets expression) := by
+  have inside : Terminal (Parser.advance base).tokens := term
+  unfold Vive.Surface.Parser.brackets
+  apply After.consumed _ _ After.take Consumes.take
+  intro opening
+  apply After.bind
+  · apply After.repeated
+    · intro xs
+      resolve val
+    · intro xs s a t term run
+      rcases (accept_bind ..).mp run with ⟨_,read⟩ | ⟨_,read⟩
+      · cases read
+      simp only [Bool.not_false,↓reduceIte,reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left'] at read
+      by_cases end_ : (token s).text = "<eof>"
+      · simp [end_, reads_bind] at read
+      · simp [end_, reads_bind, and_assoc,exists_and_left] at read
+        obtain ⟨e,u,step,comma,_⟩ := read
+        apply term.smaller end_
+        have span := consumes_expression 1 _ _ _ step
+        rcases comma with ⟨_,rfl⟩ | ⟨_,rfl⟩
+        · exact span
+        · exact span.trans .advance
+    · exact inside
+  · intro items; exact After.pure _
+
 theorem After.primary (term : Terminal base.tokens) (reads : Readers (Parser.advance base))
     (tok flag word) : After base (Vive.Surface.Parser.primary tok flag word) := by
   have inside : Terminal (Parser.advance base).tokens := term
@@ -61,9 +96,9 @@ theorem After.primary (term : Terminal base.tokens) (reads : Readers (Parser.adv
   have x := reads.value 12 (by decide)
   have b := reads.body
   rw [Vive.Surface.Parser.primary.eq_def]
-  unfold Vive.Surface.Parser.arguments
+  unfold Vive.Surface.Parser.arguments Vive.Surface.Parser.commaList
   split
-  all_goals try solve | resolve leading, After.arms, After.argument, forward.argument
+  all_goals try solve | resolve leading, After.arms, After.argument, forward.argument, After.brackets
   split
   · resolve After.number
   split
@@ -106,7 +141,7 @@ theorem After.postfix (term : Terminal base.tokens) (reads : Readers base)
     (logical value) : After base (Vive.Surface.Parser.postfix logical value) := by
   have val := reads.value 1 (by decide)
   rw [Vive.Surface.Parser.postfix]
-  unfold Vive.Surface.Parser.windowPrefix? Vive.Surface.Parser.selectMember Vive.Surface.Parser.arguments
+  unfold Vive.Surface.Parser.windowPrefix? Vive.Surface.Parser.selectMember Vive.Surface.Parser.arguments Vive.Surface.Parser.commaList
   resolve Option.forall, and_self, Shortens.select, Consumes.first, After.application, After.recordCall, After.argument, forward.argument, advances_recordCall, advances_application
 
 end ViveProofs.Parser.Total

@@ -2,8 +2,8 @@ import owned_deque.vive
 
 # The two run lengths stay fixed while this pair owns the ring. An open
 # visit holds both the unique empty slot and the duty to refill it.
-resource DequeMutSlices<T> deq:Deque<T> first:word second:word
-resource DequeMutSliceVisit<T> entry:DequeEntry<T> first:word second:word
+resource DequeMutSlices<T> deq:Deque<T> first second:word
+resource DequeMutSliceVisit<T> entry:DequeEntry<T> first second:word
 
 places: word
 
@@ -30,7 +30,7 @@ fn mut_slices_lengths<T>(edit pair:ref<DequeMutSlices<T>>) -> first second
   static for item in [first, second]
     item = pair.item
 
-private fn mut_slice_open<T> take pair val side val index -> held:DequeMutSliceVisit<T>, item:T ! pair
+private fn mut_slice_open<T> take pair val side index -> held:DequeMutSliceVisit<T>, item:T ! pair
   let pos, entry:DequeEntry<T>
   unpack pair ..
   if side == 0

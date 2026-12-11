@@ -4,12 +4,8 @@ places: word
 
 # Nonnegative binary64 values have the same order as their unsigned bit patterns.
 private fn inside(cr ci:f64) -> pixel
-  let zr zi real2 imag2 norm limit:f64
-  fp.of_word limit 4
-  fp.of_word zr 0
-  zi = zr
-  real2 = zr
-  imag2 = zr
+  let zr zi real2 imag2:f64 = 0
+  limit := 4.0
   for iteration in 0..50
     zi = (zr + zr) * zi + ci
     zr = real2 - imag2 + cr
@@ -20,16 +16,14 @@ private fn inside(cr ci:f64) -> pixel
   return 1
 
 private fn draw(edit row:mutbytes, y, n)
-  let width one offset at cr ci:f64
-  fp.of_word width n
-  fp.of_word one 1
-  offset = one + one / (one + one)
-  fp.of_word at y
-  ci = (at + at) / width - one
+  let cr:f64
+  width := f64(n)
+  at := f64(y)
+  ci := (at + at) / width - 1
   bits = 0
   for x in 0..n
-    fp.of_word at x
-    cr = (at + at) / width - offset
+    at = f64(x)
+    cr = (at + at) / width - 1.5
     bit = inside(cr,ci)?
     bits = (bits << 1) | bit
     if (x & 7) == 7
@@ -46,9 +40,7 @@ fn mandelbrot(edit out:Stream, n)
   print_number(edit out, n)?
   write(edit out, "\n")?
   stride = (n + 7) / 8
-  invoke byte_buffer_zeroed stride row ?
-  on fail drop(row)
+  using row := byte_buffer_zeroed(stride)?
   for y in 0..n
     invoke draw row y n ?
     write(edit out, row)?
-  drop row

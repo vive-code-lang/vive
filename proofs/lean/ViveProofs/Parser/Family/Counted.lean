@@ -1,53 +1,123 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Number
 import ViveProofs.Parser.Family.Table
+import ViveProofs.Parser.Layout.Static.Binding
 
-/-! A literal count selects one scalar row for every ordinal below it. -/
+/-! A static range selects one scalar row per integer in a half-open interval. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface
 
-def limitText (scope : Option Frame.Family.Scope) (name : String) :=
-  (scope.map fun env => if Vive.Identifier.valid name then env.collection name else name).getD name
+def NumericBound (scope : Option Frame.Family.Scope) (s : Cursor) (n : Nat) :=
+  let name := (token s).text
+  let text := (scope.map fun env => if Vive.Identifier.valid name then env.collection name else name).getD name
+  text.front.isDigit ∧ Grammar.Lexical.Integer text n
+
+def EvaluatedBound (codes : Frame.Codes) (s : Cursor) (size n : Nat) :=
+  let site := s.tokens[s.pos]!.toSite
+  let words := (s.tokens.extract s.pos (s.pos+size)).push (site.token "<eof>")
+  ∃ v stop, Layout.Static.LineValue (.pure (.ok codes)) s.path words site 0 v stop ∧ v.toNat = n
+
+private theorem evaluated_iff :
+    Frame.Family.Range.value codes s size = .ok n ↔ EvaluatedBound codes s size n := by
+  simp [Frame.Family.Range.value,EvaluatedBound,Layout.bind_result,Prod.exists,
+    Layout.Static.atLine_iff,pure,Except.pure]
+
+def RangeBound (scope : Option Frame.Family.Scope) (s : Cursor) (n : Nat) :=
+  match scope with
+  | none => NumericBound none s n
+  | some env =>
+    match Frame.Family.Range.extra? s.tokens s.pos with
+    | none => NumericBound scope s n
+    | some extra => EvaluatedBound env.codes s (extra+1) n
+
+def afterBound (scope : Option Frame.Family.Scope) (s : Cursor) :=
+  {s with pos := s.pos+Frame.Family.rangeWidth scope s}
+
+private theorem afterBound_span (scope) (s : Cursor) :
+    Span s (afterBound scope s) ∧ s.pos < (afterBound scope s).pos := by
+  have yes : s.pos < (afterBound scope s).pos := by
+    simp [afterBound,Frame.Family.rangeWidth]
+    split <;> omega
+  exact ⟨⟨rfl,Nat.le_of_lt yes⟩,yes⟩
+
+def ExplicitRange (s : Cursor) (scope : Option Frame.Family.Scope := none) :=
+  let dots := token s (Frame.Family.rangeWidth scope s)
+  dots.text = ".." ∧ (token s).line = dots.line
+
+def RangeStart (scope : Option Frame.Family.Scope) (s : Cursor) (lo : Nat) (dots : Cursor) :=
+  if (token s).text = ".." then 0 = lo ∧ s = dots
+  else ExplicitRange s scope ∧ RangeBound scope s lo ∧ afterBound scope s = dots
 
 def Counted (arity : Nat) (s : Cursor) (rows : Array (Array String)) (t : Cursor)
     (scope : Option Frame.Family.Scope := none) :=
-  let text := limitText scope (token (advance s)).text
-  (token s).text = ".." ∧ arity = 1 ∧ ∃ n, text.front.isDigit ∧ Grammar.Lexical.Integer text n ∧
-    rows = Frame.Family.indicesTo n ∧ t = advance (advance s)
+  arity = 1 ∧ ∃ lo dots hi, RangeStart scope s lo dots ∧ RangeBound scope (advance dots) hi ∧
+    afterBound scope (advance dots) = t ∧ Frame.Family.rangeRows lo hi = rows
 
-theorem ordinal_at (n i : Nat) :
-    (Frame.Family.indicesTo n)[i]? = if i < n then some #[toString i] else none := by
-  unfold Frame.Family.indicesTo
-  split <;> simp_all
+theorem ordinal_at (lo hi i : Nat) :
+    (Frame.Family.rangeRows lo hi)[i]? = if i < hi-lo then some #[toString (lo+i)] else none := by
+  simp [Frame.Family.rangeRows,Array.getElem?_ofFn]
 
 def SelectRows (scope : Option Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
-  Counted arity s rows t scope ∨ (token s).text ≠ ".." ∧ Table scope tuple arity s rows t
+  Counted arity s rows t scope ∨ ((token s).text ≠ ".." ∧ ¬ExplicitRange s scope) ∧ Table scope tuple arity s rows t
 
-private theorem readNumber : Reads (number x) s n t ↔ Grammar.Lexical.Integer x.text n ∧ s = t :=
-  finish_iff.symm.trans (Grammar.Lexical.number_iff ..)
+private theorem numericBound_iff :
+    Reads (Frame.Family.numericBound scope part) s n t ↔ NumericBound scope s n ∧ advance s = t := by
+  simp [Frame.Family.numericBound,NumericBound,reads_ite,integer_read,and_assoc,exists_and_left]
+
+private theorem rangeBound_iff :
+    Reads (Frame.Family.rangeBound scope part) s n t ↔ RangeBound scope s n ∧ afterBound scope s = t := by
+  cases scope with
+  | none => simpa [Frame.Family.rangeBound,RangeBound,afterBound,Frame.Family.rangeWidth,advance] using
+      (numericBound_iff (scope:=none) (s:=s) (part:=part) (n:=n) (t:=t))
+  | some env =>
+    simp only [Frame.Family.rangeBound,RangeBound,afterBound,Frame.Family.rangeWidth,
+      Option.isSome_some,if_true,reads_bind,reads_get,and_assoc,exists_and_left,exists_eq_left,exists_eq_left']
+    cases extra : Frame.Family.Range.extra? s.tokens s.pos
+    · simp [extra,numericBound_iff,advance]
+    · rename_i width
+      simp only [←evaluated_iff,extra,Option.getD_some]
+      cases result : Frame.Family.Range.value env.codes s (width+1) with
+      | ok v =>
+        change (EStateM.Result.ok v _ = .ok n t) ↔ _
+        simp
+      | error m =>
+        change (EStateM.Result.error m _ = .ok n t) ↔ _
+        simp
+
+private theorem explicit_iff :
+    Frame.Family.explicitRange (token s) (token s (Frame.Family.rangeWidth scope s)) ↔ ExplicitRange s scope := by
+  simp [Frame.Family.explicitRange,ExplicitRange]
 
 theorem selectRows_iff :
     Reads (Frame.Family.selection scope tuple n) s rows t ↔ SelectRows scope tuple n s rows t := by
-  by_cases dots : (token s).text = ".."
-  · by_cases one : n = 1
-    · by_cases digit : (limitText scope (token (advance s)).text).front.isDigit
-      all_goals unfold limitText at digit
-      · simp [Frame.Family.selection,SelectRows,Counted,limitText,readNumber,dots,one,digit,and_assoc,exists_and_left]
-        constructor <;> rintro ⟨k,h,a,b⟩ <;> exact ⟨k,h,b.symm,a.symm⟩
-      · simp [Frame.Family.selection,SelectRows,Counted,limitText,dots,one,digit,and_assoc,exists_and_left]
-    · simp [Frame.Family.selection,SelectRows,Counted,limitText,dots,one,and_assoc,exists_and_left]
-  · simp [Frame.Family.selection,SelectRows,Counted,limitText,table_iff,dots,and_assoc,exists_and_left]
+  by_cases fromZero : (token s).text = ".."
+  · simp [Frame.Family.selection,SelectRows,Counted,RangeStart,fromZero,rangeBound_iff,reads_ite,and_assoc,exists_and_left]
+  · cases start : Frame.Family.explicitRange (token s) (token s (Frame.Family.rangeWidth scope s))
+    all_goals simp [Frame.Family.selection,SelectRows,Counted,RangeStart,fromZero,←explicit_iff,start,
+      rangeBound_iff,reads_ite,table_iff,and_left_comm,and_assoc,exists_and_left]
+    intro _
+    constructor
+    · rintro ⟨lo,h,hi,k,stop,eq⟩; exact ⟨lo,h,_,hi,k,rfl,stop,eq⟩
+    · rintro ⟨lo,h,_,hi,k,rfl,stop,eq⟩; exact ⟨lo,h,hi,k,stop,eq⟩
 
 theorem SelectRows.span (h : SelectRows scope tuple n s rows t) (positive : 0 < n) : Span s t ∧ s.pos < t.pos := by
-  rcases h with ⟨_,_,_,_,_,_,rfl⟩ | ⟨_,lit⟩
-  · exact ⟨Span.advance.trans .advance,by simp [advance]; omega⟩
+  rcases h with ⟨_,_,dots,_,lo,_,rfl,_⟩ | ⟨_,lit⟩
+  · have before : Span s dots := by
+      unfold RangeStart at lo
+      split at lo
+      · rw [← lo.2]; exact .refl
+      · rw [← lo.2.2]; exact (afterBound_span ..).1
+    have next := before.trans .advance
+    have end_ := afterBound_span scope (advance dots)
+    exact ⟨next.trans end_.1,Nat.lt_of_le_of_lt next.forward end_.2⟩
   · exact lit.span positive
 
 theorem SelectRows.width (h : SelectRows scope tuple n s rows t) (positive : 0 < n)
     (present : xs ∈ rows.toList) : xs.size = n := by
-  rcases h with ⟨_,rfl,_,_,_,rfl,_⟩ | ⟨_,lit⟩
-  · simp only [Frame.Family.indicesTo,Array.toList_map,List.mem_map] at present
-    obtain ⟨_,_,rfl⟩ := present
+  rcases h with ⟨rfl,_,_,_,_,_,_,rfl⟩ | ⟨_,lit⟩
+  · simp only [Frame.Family.rangeRows,Array.toList_ofFn,List.mem_ofFn] at present
+    obtain ⟨_,rfl⟩ := present
     simp
   · exact lit.width positive present
 

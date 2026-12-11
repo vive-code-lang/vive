@@ -131,18 +131,26 @@ private theorem possible (raw : runOp policy s mem op = .ok out) (take : outcome
     cases take
     exact (runOp_outcome raw).resolve_right (by assumption)
 
+/-- Partial substitutions can add a register copy or an equality on
+    the success edge. An unfolded binary operation adds neither. -/
+private def addsBinding : Op → Op → Bool
+  | .set d a, .set e b => d != e || a != b
+  | .cmp .eq a b, .cmp .eq x y => a != x || b != y
+  | .set .., _ | .cmp .eq .., _ => true
+  | _, _ => false
+
 /-- Remember the original register as well as a propagated literal.
 At a loop join the equality of two registers can persist while the
 literal inferred from the first incoming edge changes. -/
 private def supplement (size : Nat) (facts : Homes.Facts) (more folded : Op) (ok : Bool) (saved : Homes.Facts) :=
-  if more == folded then saved else remember size facts more ok saved
+  if addsBinding more folded then remember size facts more ok saved else saved
 
 private theorem supplemented (valid : Homes.Holds facts s) (raw : runOp policy s m op = .ok out) (saved : Homes.Holds kept out.slots) :
     Homes.Holds (supplement s.size facts op folded out.ok kept) out.slots := by
   unfold supplement
   split
-  · exact saved
   · exact remembered valid raw saved
+  · exact saved
 
 private def second (size : Nat) (facts : Homes.Facts) (op folded : Op) (ok : Bool) (saved : Homes.Facts) :=
   match op with
@@ -164,83 +172,106 @@ private theorem second_kept (valid : Homes.Holds facts s) (raw : runOp policy s 
     exact supplemented valid (reduce_raw left) (supplemented valid (reduce_raw right) saved)
   all_goals first | exact saved | exact supplemented valid raw saved
 
+/-- A single row lets a store use a proved word and a later load
+    refine word equalities. Each component retains its own meaning. -/
 structure State where
   words : Homes.Facts
   fields : FieldWords.Facts
+  cells : Cells.Facts
   deriving DecidableEq
 
 instance : BEq State := instBEqOfDecidableEq
-instance : EmptyCollection State := ⟨⟨[],[]⟩⟩
+instance : EmptyCollection State := ⟨⟨[],[],[]⟩⟩
 
-def Holds (state : State) (s : Slots) := Homes.Holds state.words s ∧ FieldWords.Holds state.fields s
+structure Holds (state : State) (s : Slots) : Prop where
+  words : Homes.Holds state.words s
+  fields : FieldWords.Holds state.fields s
+  cells : Cells.Holds state.cells s
 
 private def meet (old out : State) : State :=
-  ⟨Homes.intersect old.words out.words, old.fields.filter out.fields.contains⟩
+  ⟨Homes.intersect old.words out.words,
+    Analysis.FactRules.join old.fields out.fields, Analysis.FactRules.join old.cells out.cells⟩
 
 private theorem merged (same : meet old out == old) (valid : Holds out s) : Holds old s := by
   have eq := eq_of_beq same
-  constructor
-  · exact Homes.intersected (beq_iff_eq.mpr (congrArg State.words eq)) valid.1
-  · intro x hit
-    have kept : x ∈ old.fields.filter out.fields.contains := by
-      change x ∈ (meet old out).fields
-      rw [eq]
-      exact hit
-    exact valid.2 x (List.contains_iff_mem.mp (List.mem_filter.mp kept).2)
+  exact ⟨Homes.intersected (beq_iff_eq.mpr (congrArg State.words eq)) valid.words,
+    Analysis.FactRules.joined (beq_iff_eq.mpr (congrArg State.fields eq)) valid.fields,
+    Analysis.FactRules.joined (beq_iff_eq.mpr (congrArg State.cells eq)) valid.cells⟩
 
 private def carry (live : Nat → Bool) (state : State) : State :=
-  ⟨Homes.filter live state.words, FieldWords.keep live state.fields⟩
+  ⟨Homes.filter live state.words, FieldWords.keep live state.fields, Cells.keep live state.cells⟩
 
 private theorem carried (prior : Holds state s) (test : ∀ i, live i = true → t[i]? = s[i]?) :
     Holds (carry live state) t :=
-  ⟨Homes.kept prior.1 test, FieldWords.kept prior.2 test⟩
+  ⟨Homes.kept prior.words test, FieldWords.kept prior.fields test, Cells.kept prior.cells test⟩
 
-private def fold (loans : Thunk Loans.Facts) (cells : Thunk Cells.Facts) (state : State) (op : Op) :=
+private def fold (loans : Thunk Loans.Facts) (state : State) (op : Op) :=
   let projection := FieldWords.rewrite (Thunk.pure state.fields) loans op
-  reduce (substitute (Homes.original state.words) (Cells.rewrite cells (Thunk.pure state.words) (Loans.toCopy loans projection)))
+  let direct := Loans.toCopy loans projection
+  let forwarded := Cells.rewrite (Thunk.pure state.cells) (Thunk.pure state.words) direct
+  reduce (substitute (Homes.original state.words) forwarded)
+
+/-- A folded load or arithmetic operation can write the same word back
+    to its carrier. Equalities involving that carrier still hold. -/
+private def selfCopy : Op → Bool
+  | .set d (.reg src) => d == src
+  | _ => false
+
+private theorem selfCopy_slots (raw : runOp policy s m op = .ok out) (same : selfCopy op) :
+    out.slots = s := by
+  unfold selfCopy at same
+  split at same <;> try contradiction
+  rename_i dst src h
+  cases eq_of_beq same
+  obtain ⟨v,read,step⟩ := Result.bind_ok raw
+  cases Except.ok.inj step
+  obtain ⟨inside,value⟩ := Array.getElem?_eq_some_iff.mp (readArg_reg_iff.mp read)
+  simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,inside,←value]
 
 private def update (eligible : Bool) (loans : Thunk Loans.Facts) (plan : Thunk CallFrame.Plan) (size : Nat)
     (state : State) (op folded : Op) (ok : Bool) : State :=
-  let saved := carry (survives plan op ok) state
-  let words := remember size state.words folded ok (second size state.words op folded ok saved.words)
-  ⟨words, FieldWords.refineWords eligible loans words saved.fields op ok⟩
+  if selfCopy folded then state else
+    let saved := carry (survives plan op ok) state
+    let words := remember size state.words folded ok (second size state.words op folded ok saved.words)
+    ⟨words, FieldWords.refineWords eligible loans words saved.fields op ok,
+      Cells.observe size state.words saved.cells op ok⟩
 
-private def outgoing (eligible : Bool) (loans : Thunk Loans.Facts) (cells : Thunk Cells.Facts) (plan : Thunk CallFrame.Plan)
+private def outgoing (eligible : Bool) (loans : Thunk Loans.Facts) (plan : Thunk CallFrame.Plan)
     (size : Nat) (facts : State) (op : Op) (y n : Nat) :=
-  let folded := fold loans cells facts op
-  let edge := fun ok => (if ok then y else n, update eligible loans plan size facts op folded ok)
-  match outcome folded with
-  | some ok => [edge ok]
-  | none => [edge true,edge false]
+  let folded := fold loans facts op
+  Flow.branches y n (outcome folded) (update eligible loans plan size facts op folded)
 
-def advance (eligible : Bool) (loans : Loans.Table) (table : Cells.Table) (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) (facts : State) : List (Nat × State) :=
-  match q.code[pc]? with
+def advance (eligible : Bool) (loans : Loans.Table) (plan : Thunk CallFrame.Plan) (code : Array Instr)
+    (width pc : Nat) (facts : State) : List (Nat × State) :=
+  match code[pc]? with
   | some (.jump j) => [(j,facts)]
-  | some (.step op y n) => outgoing eligible (Loans.atPC loans pc) (Cells.atPC table pc) plan q.decl.slots.length facts op y n
+  | some (.step op y n) => outgoing eligible (Loans.atPC loans pc) plan width facts op y n
   | _ => []
 
-private theorem transition (places : Loans.Holds (Loans.atPC loans pc).get s) (cache : Cells.Holds (Cells.atPC table pc).get s) (valid : Flow.Valid Holds q facts s) (edge : CallFrame.SizedStep plan.get q policy pc s j t) :
-    ∃ f, (j,f) ∈ advance eligible loans table plan q pc facts ∧ Flow.Valid Holds q f t := by
+private theorem transition (places : Loans.Holds (Loans.atPC loans pc).get s) (valid : Flow.Valid Holds q facts s) (edge : CallFrame.SizedStep plan.get q policy pc s j t) :
+    ∃ f, (j,f) ∈ advance eligible loans plan q.code q.decl.slotCount pc facts ∧ Flow.Valid Holds q f t := by
   have arity := edge.2.trans valid.1
   cases edge.1 with
   | jump site => exact ⟨facts,by simp [advance,site],valid⟩
   | @op _ m op out y n site raw =>
     let point := Loans.atPC loans pc
-    let folded := fold point (Cells.atPC table pc) facts op
-    have field := (FieldWords.rewritten (fields := Thunk.pure facts.fields) valid.2.2 places).trans raw
+    let folded := fold point facts op
+    have field := (FieldWords.rewritten (fields := Thunk.pure facts.fields) valid.2.fields places).trans raw
     have direct := (Loans.toCopy_eq places).trans field
-    have forwarded := (Cells.matchesAccess (aliases := Thunk.pure facts.words) cache valid.2.1).trans direct
-    have reduced := reduce_raw ((substituted valid.2.1).trans forwarded)
-    have saved := carried valid.2 (fun _ survived => keeps (plan := plan) raw survived)
-    have words := remembered valid.2.1 reduced (second_kept (folded := folded) valid.2.1 raw saved.1)
-    refine ⟨update eligible point plan s.size facts op folded out.ok,?_,arity,words,FieldWords.refined places raw words saved.2⟩
-    simp only [advance,site,outgoing,←valid.1,point,folded]
-    cases h : outcome (fold (Loans.atPC loans pc) (Cells.atPC table pc) facts op) with
-    | none => cases out.ok <;> simp
-    | some ok =>
-      have e := possible reduced h
-      subst ok
-      exact List.mem_cons_self
+    have forwarded := (Cells.matchesAccess (cells := Thunk.pure facts.cells) (aliases := Thunk.pure facts.words)
+      valid.2.cells valid.2.words).trans direct
+    have reduced := reduce_raw ((substituted valid.2.words).trans forwarded)
+    have next : Holds (update eligible point plan s.size facts op folded out.ok) out.slots := by
+      unfold update
+      split
+      · rw [selfCopy_slots reduced (by assumption)]
+        exact valid.2
+      · have saved := carried valid.2 (fun _ survived => keeps (plan := plan) raw survived)
+        have words := remembered valid.2.words reduced (second_kept (folded := folded) valid.2.words raw saved.words)
+        exact ⟨words,FieldWords.refined places raw words saved.fields,Cells.observed raw valid.2.words saved.cells⟩
+    refine ⟨_,?_,arity,next⟩
+    simp only [advance,site,outgoing,←Proc.slots_length,←valid.1,point,folded]
+    exact Flow.mem_branches fun _ h => possible reduced h
   | @denied op _ _ y site may =>
     refine ⟨carry (survives plan op false) facts,?_,arity,carried valid.2 (fun _ _ => rfl)⟩
     simp only [advance,site]
@@ -260,9 +291,9 @@ private theorem transition (places : Loans.Holds (Loans.atPC loans pc).get s) (c
     · exact List.mem_cons_self
 
 def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : Homes.Facts := [])
-    (table : Cells.Table := Cells.table plan q) (loans : Loans.Table := Loans.table plan q) :=
+    (loans : Loans.Table := Loans.table plan q) :=
   let eligible := q.decl.args.any Slot.sharedReferenceInput
-  Analysis.forward q.code.size ⟨seed,[]⟩ meet (advance eligible loans table plan q)
+  Analysis.forward q.code.size ⟨seed,[],[]⟩ meet (advance eligible loans plan q.code q.decl.slotCount)
 
 def stateAt (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : Homes.Facts) (pc : Nat) :=
   Flow.row (infer plan q seed) pc
@@ -270,16 +301,19 @@ def stateAt (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : Homes.Facts)
 def aliases (plan : Thunk CallFrame.Plan) (q : CheckedProc) (seed : Homes.Facts) (pc : Nat) :=
   (stateAt plan q seed pc).words
 
+private theorem seeded (initial : Homes.Holds seed s) : Holds ⟨seed,[],[]⟩ s :=
+  ⟨initial,by simp [FieldWords.Holds],by simp [Cells.Holds,Flow.Holds]⟩
+
 theorem onVisitState (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) start pc slots)
     (arity : start.size = q.decl.slots.length) (initial : Homes.Holds seed start) :
-    Holds (stateAt plan q seed pc) slots :=
-  Flow.onVisit (fun s => by change Holds ⟨[],[]⟩ s; simp [Holds,Homes.Holds,FieldWords.Holds]) merged
-    (fun prior valid step => transition (Loans.onVisit prior arity) (Cells.onVisit prior arity) valid step)
-    path arity ⟨initial,by simp [FieldWords.Holds]⟩
+    Flow.mayVisit (infer plan q seed) pc ∧ Holds (stateAt plan q seed pc) slots :=
+  Flow.onVisit (fun _ => seeded (seed := []) (by simp [Homes.Holds])) merged
+    (fun prior valid step => transition (Loans.onVisit prior arity) valid step)
+    path arity (seeded initial)
 
 theorem onVisit (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) start pc slots)
     (arity : start.size = q.decl.slots.length) (initial : Homes.Holds seed start) :
     Homes.Holds (aliases plan q seed pc) slots :=
-  (onVisitState path arity initial).1
+  (onVisitState path arity initial).2.words
 
 end Vive.Compiler.Optimization.WordFlow

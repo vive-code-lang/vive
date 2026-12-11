@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Flow.Solver
+import Vive.Analysis.FrameJoin.Agreement
 import Vive.Core.Optimize.SlotRestore.Projection
 
 namespace Vive.Core.SlotRestore
@@ -15,21 +17,15 @@ def Vacancy.captured (table : Nat) (idx : Arg) (out fields : Nat) : Vacancy :=
 def Vacancy.resident (v : Vacancy) (out j : Nat) :=
   v.origins[j]?.join == some (Holder.part out j)
 
-def shared (a b : Option Holder) := if a == b then a else none
-
 def join (a b : Option Vacancy) : Option Vacancy := do
   let x ← a
   let y ← b
   guard (x.table == y.table && x.index == y.index)
-  return {x with origins := x.origins.zipWith shared y.origins}
-
-def stableIndex (idx : Arg) (op : Op) (ok : Bool) : Bool :=
-  match idx with | .lit _ => true | .reg i => CallFrame.keeps {} i ok op
+  return {x with origins := Analysis.FrameJoin.agree x.origins y.origins}
 
 def kept? (op : Op) (ok : Bool) (v : Option Vacancy) : Option Vacancy := do
   let s ← v
-  guard (stableIndex s.index op ok)
-  let table ← s.table.after? op ok
+  let table ← s.table.indexedAfter? s.index op ok
   return {s with table, origins := project op ok s.origins}
 
 def next (width : Nat → Nat) (op : Op) (ok : Bool) (v : Option Vacancy) : Option Vacancy :=
@@ -39,15 +35,8 @@ def next (width : Nat → Nat) (op : Op) (ok : Bool) (v : Option Vacancy) : Opti
     | _ => kept? op ok v
   else kept? op ok v
 
-def refuses (op : Op) := CallFrame.canRefuse op || op matches .call ..
-
-def edges (q : CheckedProc) (width : Nat → Nat) (pc : Nat) (v : Option Vacancy) : List (Nat × Option Vacancy) :=
-  match q.code[pc]? with
-  | some (.jump dst) => [(dst,v)]
-  | some (.step op y n) =>
-    let pass := (y,next width op true v)
-    if refuses op then [pass, (n,next width op false v)] else [pass]
-  | _ => []
+def edges (q : CheckedProc) (width : Nat → Nat) (pc : Nat) (v : Option Vacancy) :=
+  CallFrame.outcomes q.code[pc]? v fun op ok => next width op ok v
 
 def choose (ins : Instr) (before : Option Vacancy) : Option Vacancy :=
   match ins with
@@ -76,7 +65,7 @@ def fieldCounts (records : List Record) : FieldCounts := Thunk.mk fun _ =>
 
 def plan (p : CheckedProc) (counts : FieldCounts) : Thunk (Array (Option Vacancy)) :=
   Thunk.mk fun _ =>
-    let slots := Thunk.mk fun _ => p.decl.slots.toArray
+    let slots := p.decl.indexedSlots
     sites p fun i => match slots.get[i]!.ty with
       | .named name _ => counts.get.getD name 0
       | _ => 0

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.RecordIndex
 import Vive.Core.IR.StoredTypes
-import Vive.Analysis.NameIndex
+import Vive.Core.TypeGrowth.Variables
 
 /-! Compute properties of C objects without constructing the expanded field
     tree. Each compiled query uses the same fold and keeps its structural
@@ -144,22 +145,16 @@ private abbrev Answer (query : Result α) := {v : Result α // v = query}
 private abbrev Memo (f : Fold α) (rs : List Record) :=
   Std.DHashMap Ty (fun key => Answer (f.query rs key))
 
-private abbrev Directory (rs : List Record) :=
-  {get : String → Option Record // ∀ n, get n = rs.find? (·.name == n)}
-
-@[noinline] private def directory (rs : List Record) : Thunk (Directory rs) :=
-  Thunk.mk fun _ => ⟨(Analysis.NameIndex.first Record.name rs).get, fun _ => rfl⟩
-
 /-- A flat record needs one lookup. Build the name index on the first nested product. -/
-private def locate (rs : List Record) (dir : Thunk (Directory rs)) (nested : Bool) : Directory rs :=
-  if nested then dir.get else ⟨findDecl? rs Record.name, findDecl?_eq rs Record.name⟩
+private def locate (rs : List Record) (dir : Thunk (RecordIndex rs)) (nested : Bool) : RecordIndex rs :=
+  if nested then dir.get else .direct rs
 
 private instance (q : Result α) : Inhabited (Answer q) := ⟨⟨q,rfl⟩⟩
 
 mutual
 
 /-- A restricted field still requires checking every remaining layout. -/
-private partial def visitFields (f : Fold α) (rs : List Record) (dir : Thunk (Directory rs)) (seen : α) :
+private partial def visitFields (f : Fold α) (rs : List Record) (dir : Thunk (RecordIndex rs)) (seen : α) :
     (fs : List Field) → Memo f rs → Answer (f.fields rs seen fs) × Memo f rs
   | [], table => (⟨.ok (f.rest seen []),rfl⟩,table)
   | x::fs, table =>
@@ -178,7 +173,7 @@ private partial def visitFields (f : Fold α) (rs : List Record) (dir : Thunk (D
 
 /-- Repeated fields share one answer per specialization. The root is queried
     once and need not enter the cache. -/
-private partial def visit (f : Fold α) (rs : List Record) (dir : Thunk (Directory rs))
+private partial def visit (f : Fold α) (rs : List Record) (dir : Thunk (RecordIndex rs))
     (nested : Bool) (t : Ty) (table : Memo f rs) :
     Answer (f.query rs t) × Memo f rs :=
   match t with
@@ -204,9 +199,9 @@ private partial def visit (f : Fold α) (rs : List Record) (dir : Thunk (Directo
 end
 
 @[inline] private def solved (f : Fold α) (rs : List Record) (t : Ty)
-    (dir : Option (Thunk (Directory rs)) := none) : Answer (f.query rs t) :=
+    (dir : Option (Thunk (RecordIndex rs)) := none) : Answer (f.query rs t) :=
   if ok : t.isScalar then ⟨.ok (f.read (.scalar t)),(scalarValue f rs ok).symm⟩
-  else (visit f rs (dir.getD (directory rs)) false t {}).1
+  else (visit f rs (dir.getD (RecordIndex.prepare rs)) false t {}).1
 
 private def cached (rs : List Record) (t : Ty) := (solved validity rs t).val
 private def cachedNames (rs : List Record) (t : Ty) := (solved names rs t).val.toOption
@@ -230,7 +225,7 @@ private def cachedBytes (rs : List Record) (t : Ty) : Result (Layout × Bool) :=
   funext rs t
   exact (solved validity rs t).property.symm
 
-private theorem solved_names (rs : List Record) (t : Ty) (dir : Option (Thunk (Directory rs))) :
+private theorem solved_names (rs : List Record) (t : Ty) (dir : Option (Thunk (RecordIndex rs))) :
     (solved names rs t dir).val.toOption = parametersOf rs t := by
   simp only [(solved names rs t dir).property, Fold.query, parametersOf]
   cases ofType rs t <;> rfl
@@ -240,7 +235,7 @@ private theorem solved_names (rs : List Record) (t : Ty) (dir : Option (Thunk (D
 
 /-- All object constraints in a scope can share the same lazy declaration index. -/
 def parameterQuery (rs : List Record) : {get : Ty → Option (List String) // get = parametersOf rs} :=
-  let dir := some (directory rs)
+  let dir := some (RecordIndex.prepare rs)
   ⟨fun t => (solved names rs t dir).val.toOption,funext fun t => solved_names rs t dir⟩
 
 /-- Validate an object without retaining its expanded field tree. -/
@@ -257,10 +252,10 @@ private def validateOnly (rs : List Record) (t : Ty) : Result Unit := discard (a
     all declarations and concrete field types in this scope are checked. -/
 structure Admissions (rs : List Record) where
   private mk ::
-  private names : Thunk (Directory rs)
+  private names : Thunk (RecordIndex rs)
   private seen : Memo validity rs
 
-def Admissions.start (rs : List Record) : Admissions rs := ⟨directory rs, {}⟩
+def Admissions.start (index : Thunk (RecordIndex rs)) : Admissions rs := ⟨index, {}⟩
 
 def Admissions.require (c : Admissions rs) (t : Ty) : Result (Admissions rs) :=
   let (a,seen) := visit validity rs c.names true t c.seen
@@ -274,6 +269,11 @@ theorem Admissions.require_eq (c : Admissions rs) (t : Ty) :
   subst answer
   dsimp only [validate, Fold.query]
   cases ofType rs t <;> rfl
+
+/-- Keep the table for batch slot checks when it contains product layouts. -/
+def Admissions.validator (c : Admissions rs) : {check : Ty → Result Unit // check = validate rs} :=
+  if c.seen.isEmpty then ⟨validate rs,rfl⟩
+  else ⟨fun t => discard (c.require t), funext c.require_eq⟩
 
 /-- Hosts can access a resident directly only with a valid, unrestricted C shape. -/
 def plainElement (rs : List Record) (t : Ty) : Bool :=

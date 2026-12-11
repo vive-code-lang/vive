@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.BufferOps
+import Vive.Core.Result.Lists
 import ViveProofs.CoreSyntax.StorageOp.Buffer.Resolution
 
 /-! Bulk transfers require duplication of each copied element.
@@ -20,15 +21,6 @@ def Bulk (records : List Record) (scope : OperandScope) : Op → Prop
   | .extendWithin dst .. | .appendSlice dst .. => Permitted records scope dst [.duplicate]
   | _ => True
 
-private theorem all_iff (xs : List α) (f : α → Result Unit) : xs.forM f = .ok () ↔ ∀ x ∈ xs, f x = .ok () := by
-  induction xs with
-  | nil => simp [pure,Except.pure]
-  | cons x xs ih =>
-    change forM (x::xs) f = .ok () ↔ _
-    change forM xs f = .ok () ↔ _ at ih
-    rw [List.forM_cons]
-    cases e : f x <;> simp [e,bind,Except.bind,ih]
-
 private theorem unique (p : Unit → Prop) : (∃ x, p x) ↔ p () := ⟨fun ⟨_,h⟩ => h,fun h => ⟨_,h⟩⟩
 
 theorem bulk_iff (r : List Record) (s : OperandScope) (input : Op) :
@@ -42,6 +34,6 @@ theorem bulk_iff (r : List Record) (s : OperandScope) (input : Op) :
   rw [needs]
   rcases bulkUses input with _ | ⟨dst,uses⟩
   all_goals simp only [bind_iff,elem_iff,Permitted,pure,Except.pure,Except.ok.injEq,exists_and_right,true_and]
-  all_goals simp only [unique,all_iff,←and_assoc,exists_and_right]
+  all_goals simp only [unique,Result.forM_ok_iff,←and_assoc,exists_and_right]
 
 end ViveProofs.CoreSyntax.StorageOp.Buffer

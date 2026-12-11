@@ -21,12 +21,12 @@ private theorem choose (a : i < mid) (b : j < hi) (rank : Rank w.order (w.read w
     PC p pol q 11 m ((loaded w src dst lo mid hi i j k s).put 7 r) (result w src dst lo mid hi m) := by
   refine At.eq (g.body.site 11) r rfl ?_ ?_
   · intro reverse_
-    refine At.drop (g.body.site 14) r rfl rfl (At.jump (g.body.site 15) ?_)
+    refine At.drop (g.body.site 14) r rfl (At.jump (g.body.site 15) ?_)
     have le : (ordering w).le (src.map j) (src.map i) :=
       ⟨rank.right.mp (by rw [reverse_]; decide),fun h => ((rank.left.mpr h) reverse_).elim⟩
     exact At.rebase (right g h fits here more b (fun _ => le)) rfl
   · intro forward
-    refine At.drop (g.body.site 12) r rfl rfl (At.jump (g.body.site 13) ?_)
+    refine At.drop (g.body.site 12) r rfl (At.jump (g.body.site 13) ?_)
     have le := h.pair.tie_left ⟨here.i_low,a⟩ ⟨here.j_low,b⟩ (rank.left.mp forward)
     exact At.rebase (left g h fits here more a (fun _ => le)) rfl
 
@@ -40,8 +40,8 @@ theorem both (cmp : Compares Window.sharedArgs p g.cmp.proc w)
   obtain ⟨fuel,r,ran,post⟩ := cmp pol m w.initial h.valid _ _ (Nat.lt_of_lt_of_le u h.below) (Nat.lt_of_lt_of_le v h.below)
   refine Indices.load (g.body.site 8) src rfl rfl (Nat.lt_of_lt_of_le below h.input) (Nat.lt_trans below h.sized) ?_
   refine Indices.load (g.body.site 9) src rfl rfl (Nat.lt_of_lt_of_le b h.input) (Nat.lt_trans b h.sized) ?_
-  refine At.call g.cmp (g.body.site 10) (·.set 7 (r.map Value.word)) ran rfl (by exact Nat.le_refl 5)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.cmp (g.body.site 10) (·.set 7 (r.map Value.word)) ran rfl
+    (restore_set rfl) ?_
   cases r with
   | some x => exact choose g h fits here more a b post s
   | none =>

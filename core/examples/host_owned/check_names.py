@@ -14,7 +14,9 @@ with tempfile.TemporaryDirectory() as temp:
     out = Path(temp)/'bundle'
     metadata = Path(temp)/'metadata'
     metadata.write_text('')
-    subprocess.run([compiler, here/'names.vive', here/'names.api', metadata, out], check=True)
+    source = Path(temp)/'main.vive'
+    source.write_text(f"import {os.path.relpath(here/'names.vive', temp)}\nmethod unused<T>(x:T) ok = err =\n")
+    subprocess.run([compiler, source, here/'names.api', metadata, out], check=True)
     manifest = json.loads((out/'manifest.json').read_text())
     library = Path(temp)/'methods.so'
     units = sorted(p for p in out.glob('*.c') if p.name != 'geometry.c')
@@ -40,13 +42,38 @@ with tempfile.TemporaryDirectory() as temp:
     if expected:
         raise AssertionError(f'missing methods: {list(expected)}')
 
-    source = here/'owners.vive'
+    branch, api = Path(temp)/'branch.vive', Path(temp)/'branch.api'
+    branch.write_text('opaque HostValue\nproc coin in box:owner item:HostValue ok = err =\n'
+                      '  branch yes no\nyes:\n  return ok\nno:\n  return err\nend\n')
+    api.write_text('type Box coin box\ntype Item coin item\nmethod Box coin coin box\n')
+    collisions = [(here/'owners.vive', here/'owners.api', symbol)
+                  for symbol in ('vive_host_Queue_new', 'vive_typed_Queue_new', 'vive_host_drop_Queue', 'main')]
+    collisions.append((branch, api, 'vive_init_private_at'))
     word = ctypes.c_uint64
+    geometry = f'{ctypes.sizeof(word)} {ctypes.alignment(word)}'
     refused = Path(temp)/'refused'
-    for symbol in ['vive_host_Queue_new', 'vive_typed_Queue_new', 'vive_host_drop_Queue']:
-        metadata.write_text(f'HostValue {source} ::std::primitive::u64 '
-                            f'{ctypes.sizeof(word)} {ctypes.alignment(word)} {symbol}\n')
-        run = subprocess.run([compiler, source, here/'owners.api', metadata, refused],
+    for source, config, symbol in collisions:
+        metadata.write_text(f'HostValue {source} ::std::primitive::u64 {geometry} {symbol}\n')
+        run = subprocess.run([compiler, source, config, metadata, refused],
                              capture_output=True, text=True)
         if run.returncode != 1 or symbol not in run.stderr or refused.exists():
             raise AssertionError((symbol, run.returncode, run.stderr))
+
+    # Two names for one worker can request different receivers. Only the
+    # shared receiver authorizes queue_front's returned loan.
+    source = here/'owners.vive'
+    metadata.write_text(f'HostValue {source} ::std::primitive::u64 {geometry} drop_item\n')
+    api.write_text((here/'owners.api').read_text() + 'method Queue alias queue_front -\n')
+    run = subprocess.run([compiler, source, api, metadata, refused], capture_output=True, text=True)
+    assert run.returncode == 1 and 'returned loan requires a shared receiver' in run.stderr, run.stderr
+    assert not refused.exists()
+
+    # A generic relay causes specialization to rename its concrete callees.
+    source = Path(temp)/'foreign.vive'
+    source.write_text('private foreign trusted nounwind proc provider c foreign_word in n:word ok = err =\n'
+                      'private proc relay<T> in x:T n:word ok = err =\n  call provider n ?\n  return ok\nend\n'
+                      'proc act in box:owner n:word ok = err =\n  call relay<owner> box n ?\n  return ok\nend\n')
+    api.write_text('type Box act box\nmethod Box act act box\n')
+    metadata.write_text('')
+    run = subprocess.run([compiler, source, api, metadata, refused], capture_output=True, text=True)
+    assert run.returncode == 1 and "foreign leaf 'provider'" in run.stderr, run.stderr

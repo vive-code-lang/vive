@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.RecordSyntax
-import Vive.Core.Syntax.Variants
+import Vive.Core.Syntax.Alternatives
 import Vive.Frontend.Header
 import Vive.Frontend.Inputs
 
@@ -8,7 +8,7 @@ import Vive.Frontend.Inputs
 namespace Vive.Frontend
 open Vive.Core
 open Vive.SourceSlots (identifier)
-open Header (Resolve slot distinct)
+open Header (Resolve slot)
 
 def RecordSource.typeName (name : String) : Result String := do
   let name ← identifier name
@@ -117,7 +117,7 @@ abbrev isMarker := Vive.Source.RecordMembers.isMarker
 
 def readFields (resolve : Resolve) (r : RecordSource) (tokens : List String) : Result (List Field × List String) := do
   let (fields,readable) ← gather tokens [] #[] #[]
-  distinct "record field" (fields.map (·.name))
+  Identifier.distinct "record field" (fields.map (·.name))
   return (fields,readable)
 where
   gather : List String → List String → Array Field → Array String → Result (List Field × List String)
@@ -148,13 +148,12 @@ def readArm (resolve : Resolve) (r : RecordSource) (tags : Std.HashSet String) (
   let arm ← identifier arm
   if tags.contains arm then throw s!"duplicate case '{arm}'"
   let slots ← payload.mapM (slot resolve r.params r.location)
-  distinct "payload field" (slots.map (·.name))
+  Identifier.distinct "payload field" (slots.map (·.name))
   unless slots.all (fun f => f.live && f.origins.isNone) do throw "a variant payload must be initialized"
   return (arm,slots)
 
 def readArms (resolve : Resolve) (r : RecordSource) (tokens : List String) : Result (List Arm) :=
-  let tokens := if tokens.head? == some "=" then tokens.drop 1 else tokens
-  gather (Syntax.Variants.alternatives tokens) {} []
+  gather (Syntax.Variants.declaredArms tokens) {} []
 where
   gather : List (List String) → Std.HashSet String → List Arm → Result (List Arm)
     | [], _, rev => pure rev.reverse
@@ -201,7 +200,7 @@ def checkSelectors (r : RecordSource) (parent : Record) (products : ProductIndex
   let (all,named) := (Vive.Source.recordMembers r.fields).selectors.partition (·.1 == "*")
   let children ← all.flatMapM fun (_,child) => do
     return (← selectedProduct products parent child).fields.map (·.name)
-  distinct "record field" (parent.fields.map (·.name) ++ named.map (·.1) ++ children)
+  Identifier.distinct "record field" (parent.fields.map (·.name) ++ named.map (·.1) ++ children)
   for (name,child) in named do
     let value ← selectedProduct products parent child
     unless value.fields.any (·.name == name) do throw s!"'{value.name}' has no field '{name}'"

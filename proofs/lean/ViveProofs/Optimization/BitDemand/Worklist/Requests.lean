@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.BitDemand
 import ViveProofs.Optimization.BitDemand.Bits
 import ViveProofs.Optimization.WordFacts.Replay
 
@@ -8,7 +9,7 @@ open SSA.WordFacts (Context Cache known wordFacts compare?)
 open Vive.Core.BitDemand (Mask Demand propagate)
 
 open WordFacts (Replays wordFacts_replays)
-open Vive.Core.BitDemand (operands)
+open Vive.Core.BitDemand (operandFacts operands)
 
 abbrev Request := SSA.Value × Mask
 
@@ -32,7 +33,7 @@ def needs (c : Context) (need : Mask) : Operation Binding Word → StateM Cache 
       | none => value x need ++ value y need
     return value a all ++ value b all ++ used
   | .bin f _ a b => do
-    let (ma,mb) ← operands (wordFacts c) f a b need
+    let (ma,mb) ← operands (operandFacts c) f a b need
     return value a ma ++ value b mb
   | _ => pure []
 
@@ -44,9 +45,12 @@ def requests (c : Context) (v : SSA.Value) (need : Mask) : StateM Cache (List Re
   | _ => pure []
 
 theorem operands_replay (c : Context) (f : Bin) (a b : Word) (need : Mask) :
-    Replays (operands (wordFacts c) f a b need) := by
+    Replays (operands (operandFacts c) f a b need) := by
+  have replay (dst src) : Replays (operandFacts c dst src) := by
+    unfold operandFacts
+    repeat' first | exact wordFacts_replays _ _ | exact .pure_ | split
   unfold operands
-  cases f <;> repeat first | exact .pure_ | apply (wordFacts_replays _ _).next_; intro _
+  cases f <;> repeat first | exact .pure_ | apply (replay _ _).next_; intro _
 
 theorem needs_replay (c : Context) (need : Mask) (op : Operation Binding Word) :
     Replays (needs c need op) := by

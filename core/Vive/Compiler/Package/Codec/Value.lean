@@ -2,12 +2,13 @@
 import Vive.Compiler.Package.Codec.Type
 import Vive.Compiler.Package.Codec.Width
 import Vive.Core.IR.Object
+import Vive.IEEE.Formula
 import Vive.Memory.Syntax
 
 /-! Structured package codecs for recursive native metadata and memory instructions. -/
 namespace Vive
 open Lean
-open scoped Compiler.Package.WordCodec
+open scoped Compiler.Package.TreeCodec Compiler.Package.WordCodec
 deriving instance ToJson, FromJson for IEEE.Binary
 deriving instance ToJson, FromJson for IEEE.Comparison
 deriving instance ToJson, FromJson for IEEE.Logical

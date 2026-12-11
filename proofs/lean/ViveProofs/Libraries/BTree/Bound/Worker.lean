@@ -31,9 +31,9 @@ include down in
 private theorem header : Route p pol q m x k a l h := by
   intro lower upper c known s
   refine v.load (g.body.site 7) t.base t.header rfl rfl ?_
-  refine At.compute (g.body.site 8) 13 (inc a) rfl ?_
-  refine At.write (g.body.site 9) 14 0 rfl ?_
-  exact At.rebase (scan g cut down upper known 0 (Nat.zero_le _) lower) rfl
+  refine At.bin (g.body.site 8) (inc a) rfl ?_
+  refine At.set (g.body.site 9) 0 rfl ?_
+  exact scan g cut down upper known 0 (Nat.zero_le _) lower s
 
 private theorem route {depth : Nat} (tree : Tree v a l h depth) : Route p pol q m x k a l h := by
   induction tree with
@@ -52,15 +52,15 @@ private theorem entry (valid : Valid v) (s : Bank) : PC p pol q m x k 7 (start x
 
 theorem worker (valid : Valid v) :
     ∃ fuel, Returns p pol fuel (Machine.frame q (args x none)) m (x.answer k).isSome (args x (out x k)) m := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=16) (s:=slots x none Bank.empty) ?_ rfl
   refine At.borrow (g.body.site 0) v.table rfl ?_
   refine At.borrow (g.body.site 1) v.entries rfl ?_
   refine At.borrow (g.body.site 2) (.word v.root.toUInt64) rfl ?_
   refine At.write (g.body.site 3) 8 v.root.toUInt64 rfl ?_
   refine dropRef (g.body.site 4) (.word v.root.toUInt64) rfl ?_
-  refine At.write (g.body.site 5) 11 0 rfl ?_
-  refine At.write (g.body.site 6) 12 0 rfl ?_
+  refine At.set (g.body.site 5) 0 rfl ?_
+  refine At.set (g.body.site 6) 0 rfl ?_
   exact At.rebase (entry g cut valid) rfl
 
 omit cut in

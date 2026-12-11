@@ -1,12 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Flow
 import Vive.Core.Optimize.ElementCheck
-import Vive.Core.Optimize.SlotRestoreProof
+import Vive.Core.Optimize.SlotRestore.Location
+import Vive.Core.ReferenceHistory
 import Vive.Core.Reference.FrameOccupancy.Facts
 
 namespace Vive.Core.ElementCheck
 open Reference
 open Reference.FrameOccupancy.Composition (resident resident_effect)
-open SlotRestore (Holder Located Unchanged Relocation unchangedWord following)
+open SlotRestore (Holder Located Unchanged Relocation)
 
 private theorem indexed (read : readIndexed s table = .ok (count,cells)) :
     ∃ root, liveAt s table = .ok root ∧ ∀ i, resident root i = cells[i]?.join := by
@@ -51,10 +53,7 @@ private theorem decision (raw : runOp policy s m op = .ok out) (query : lookup? 
 private def measure (root : Value) := readLength #[some root] 0
 
 private theorem measuring (hit : liveAt s table = .ok root) :
-    readLength s table = measure root := by
-  unfold measure readLength
-  rw [hit]
-  rfl
+    readLength s table = measure root := readLength_congr hit
 
 private def Reflects (root : Value) (pos : UInt64) : Claim → Prop
   | .tested ok => (resident root pos.toNat).isSome = ok
@@ -157,16 +156,41 @@ private theorem derived (old : Known facts out.slots) (raw : runOp policy s m op
     obtain ⟨size,measured,narrow⟩ := value n word
     exact ⟨size,measured,Nat.lt_of_lt_of_le lt (by rw [narrow]; exact Nat.mod_le size _)⟩
 
+private theorem carried (known : SlotRestore.overwrites? op ok = some writes) :
+    carry op ok = Option.guard (survives writes ·) := by
+  funext f
+  obtain ⟨table,idx,claim⟩ := f
+  have kept := SlotRestore.keeps_overwrites known
+  have after_ := (SlotRestore.holder_overwrites known table).2
+  by_cases changed : table.slot ∈ writes <;> cases idx <;>
+    simp [carry,Holder.indexedAfter?,SlotRestore.stableIndex,IR.Arg.onRegister,
+      Option.guard,survives,kept,after_,changed]
+  all_goals split <;> simp_all
+
+theorem carryAll_eq (op : Op) (ok : Bool) (facts : List Fact) :
+    carryAll op ok facts = facts.filterMap (carry op ok) := by
+  unfold carryAll
+  split
+  · simp_all
+  split
+  · have all : survives [] = fun _ => true := by
+      funext f
+      unfold survives
+      cases f.index <;> rfl
+    simp [carried (by assumption : SlotRestore.overwrites? op ok = some []),all]
+  · rw [carried (by assumption),List.filterMap_eq_filter]
+  · rfl
+
 private theorem moved (old : Known facts s) (keep : Unchanged op ok s t) (move : Relocation op s t) :
-    Known (facts.filterMap (carry op ok)) t := by
+    Known (carryAll op ok facts) t := by
+  rw [carryAll_eq]
   intro f mem
   obtain ⟨prev,at_,hit⟩ := List.mem_filterMap.mp mem
-  obtain ⟨_,stable,rest⟩ := Option.bind_eq_some.mp hit
-  obtain ⟨loc,there,eq⟩ := Option.bind_eq_some.mp rest
-  have h : SlotRestore.stableIndex prev.index op ok := by simpa [guard] using stable
+  obtain ⟨_,there,eq⟩ := Option.bind_eq_some.mp hit
   cases eq
   obtain ⟨root,read,result⟩ := old prev at_
-  exact ⟨root,following there read keep move,fun i pos => result i ((unchangedWord h keep).symm.trans pos)⟩
+  obtain ⟨placed,key⟩ := SlotRestore.indexed_after there read keep move
+  exact ⟨root,placed,fun i pos => result i (key.symm.trans pos)⟩
 
 private theorem retained (old : Known facts s) (raw : runOp policy s m op = .ok out) :
     Known (next used op out.ok facts) out.slots := by
@@ -195,35 +219,22 @@ private theorem foreign (old : Known facts s) (kind : external op) (keep : Uncha
     unfold Holder.relocated? at place
     split at place <;> contradiction)
 
-private theorem joined (agreed : intersect a b == a) (seen : Known b s) : Known a s := by
-  intro f mem
-  rw [← beq_iff_eq.mp agreed] at mem
-  exact seen f (List.contains_iff_mem.mp (List.mem_filter.mp mem).2)
-
-private theorem sent {q : CheckedProc} {pc : Nat}
-    (here : q.code[pc]? = some (.step op y n)) (possible : ok = true ∨ SlotRestore.refuses op)
-    (valid : Known (next used op ok facts) t) :
-    ∃ w, ((if ok then y else n),w) ∈ edges q used pc facts ∧ Known w t := by
-  refine ⟨_,?_,valid⟩
-  cases ok <;> simp_all [edges]
-  split <;> simp
-
 private theorem travelled (old : Known facts s) (ran : RawStep q policy i s j t) :
     ∃ w, (j,w) ∈ edges q used i facts ∧ Known w t := by
   cases ran with
-  | jump at_ => exact ⟨facts,by simp [edges,at_],old⟩
+  | jump at_ => exact ⟨facts,by simp [edges,CallFrame.outcomes,at_],old⟩
   | op at_ raw =>
-    exact sent at_ ((CallFrame.ordinary raw).imp_right fun r => by simp [SlotRestore.refuses,r]) (retained old raw)
+    exact CallFrame.sent at_ (CallFrame.ordinary raw) (retained old raw)
   | denied at_ why =>
-    exact sent (ok := false) at_ (.inr (by simp [SlotRestore.refuses,CallFrame.denied why]))
+    exact CallFrame.sent (ok := false) at_ (.inr (CallFrame.denied why))
       (foreign old (by cases why <;> rfl) (fun _ _ => rfl))
   | windowRefused at_ =>
-    exact sent (ok := false) at_ (.inr rfl) (foreign old rfl (fun _ _ => rfl))
+    exact CallFrame.sent (ok := false) at_ (.inr rfl) (foreign old rfl (fun _ _ => rfl))
   | scheduled at_ event =>
-    exact sent at_ ((CallFrame.scheduled event).imp_right fun r => by simp [SlotRestore.refuses,r])
+    exact CallFrame.sent at_ (CallFrame.scheduled event)
       (foreign old (by cases event <;> rfl) (fun _ h => CallFrame.scheduled_frame event h))
   | call at_ ok _ =>
-    exact sent (ok := ok) at_ (.inr rfl) (foreign old rfl SlotRestore.returns)
+    exact CallFrame.sent (ok := ok) at_ (.inr rfl) (foreign old rfl SlotRestore.returns)
 
 private theorem answer (known : Known facts s) (hit : ask dense facts op = some reason)
     (q : lookup? op = some (table,idx)) (pos : readArg s idx = .ok i) (read : liveAt s table = .ok root) :
@@ -250,7 +261,7 @@ private theorem reached (seen : Analysis.Visit (RawStep p policy) start i s)
   split at site <;> try simp at site
   rename_i facts solved
   obtain ⟨v,found,valid⟩ := Analysis.facts_on_visit (meaning := Known) solved (by intro _ mem; contradiction)
-    joined travelled seen
+    Analysis.FactRules.joined travelled seen
   simp only [Array.getElem?_mapIdx,here] at site
   change facts[i]?.join.bind (ask (demand p).dense · op) = some reason at site
   change facts[i]?.join = some v at found
@@ -307,7 +318,8 @@ private theorem measured_cell (raw : runOp policy s m (.borrowCell dst table idx
   obtain ⟨_,_,next⟩ := Result.bind_ok raw
   obtain ⟨_,source,done⟩ := Result.bind_ok next
   cases Except.ok.inj (source.symm.trans read)
-  simp only [readLength,read,bind,Except.bind,pure,Except.pure] at measured
+  unfold readLength at measured
+  rw [read] at measured
   dsimp only at done
   split at done <;> try contradiction
   all_goals cases measured

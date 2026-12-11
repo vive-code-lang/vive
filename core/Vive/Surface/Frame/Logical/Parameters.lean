@@ -1,34 +1,73 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Normalize
-import Vive.Surface.Declarations.Headers
+import Vive.Surface.Syntax.Lists
 
 /-! Place names, parameter groups and named frame states of logical
     signatures. The default table supplies omitted type annotations. -/
 namespace Vive.Surface.Frame.Logical
 open Parser (manyWhile commaList)
 
-def symbol : Parse String := do
+@[inline] def placeToken : Parse Token := do
   let t ← Surface.take
   unless Identifier.valid t.text (allowHyphen := true) do Surface.syntaxError t "expected a place name"
-  return t.text
+  return t
+
+def symbol : Parse String := do return (← placeToken).text
+
+abbrev PlaceTable := Std.HashMap String Parameter
+
+def Parameter.slotName (path : List String) : String :=
+  let part := fun (s : String) => "_" ++ toString s.length ++ "_" ++ s
+  "vvarg" ++ String.join (path.map part)
+
+/-- A written place with the same spelling as an internal name cannot
+    serve as a group member. Require its declaration to carry the path. -/
+def PlaceTable.member? (known : PlaceTable) (path : List String) : Option String :=
+  let name := Parameter.slotName path
+  if known[name]?.any (·.inputPath == path) then some name else none
 
 inductive HeaderPart where
-  | places | roles | inputs | results | suffix
+  | places | roles | inputs
+  | results (known : PlaceTable)
+  | suffix (known : PlaceTable)
+
+/-- Only an exit inherits a place introduced by the current input list. -/
+def HeaderPart.declaredType? (part : HeaderPart) (name : String) : Option String :=
+  match part with
+  | .results known | .suffix known => known[name]?.map Parameter.ty
+  | _ => none
 
 def parameterMode : HeaderPart → Parse String
   | .places | .roles => pure ""
-  | .results | .suffix => do discard <| Surface.accept "?"; return ""
+  | .results _ | .suffix _ => do discard <| Surface.accept "?"; return ""
   | .inputs => do
     if ← Surface.accept "?" then return "out"
     let next := (← Surface.peekAt 1).text
-    if (Identifier.valid next || next == "..") && ["edit","take","val"].contains (← Surface.peek).text then
+    if (Identifier.valid next || next == "..") && ["edit","take","val","view"].contains (← Surface.peek).text then
       return (← Surface.take).text
     return ""
 
-def parameterNames (stop : List String) : Parse (List String) := do
-  let first ← symbol
-  let rest ← manyWhile (fun t => !(":" :: "," :: stop).contains t.text) symbol
+@[specialize] def parameterNamesWith (stop : List String) (read : Parse α) : Parse (List α) := do
+  let first ← read
+  let rest ← manyWhile (fun t => !(":" :: "," :: stop).contains t.text) read
   return first :: rest.toList
+
+def memberPath : Parse (List String) := do
+  let root ← symbol
+  let fields ← manyWhile (·.text == ".") (Surface.take *> symbol)
+  return root :: fields.toList
+
+def exitName (known : PlaceTable) : Parse String := do
+  if (← Surface.peekAt 1).text != "." then return ← symbol
+  let t ← Surface.peek
+  let path ← memberPath
+  let some name := known.member? path |
+    Surface.syntaxError t s!"unknown input group member '{String.intercalate "." path}'"
+  return name
+
+def parameterNames (stop : List String) : HeaderPart → Parse (List String)
+  | .results known | .suffix known => parameterNamesWith stop (exitName known)
+  | _ => parameterNamesWith stop symbol
 
 def annotation (stop : List String) : Parse (Option String) := do
   if ← Surface.accept ":" then return some (← typeWord ("," :: stop))
@@ -37,19 +76,20 @@ def annotation (stop : List String) : Parse (Option String) := do
 /-- A role carries its input mode when both its type and mode come
     from the declaration. A written type supplies a fresh role. -/
 def inputMode (part : HeaderPart) (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : String) :=
-  if (part matches .inputs) && mode.isEmpty && ty.isNone && defaults.editInputs.contains n then "edit" else mode
+  if mode == "view" then ""
+  else if (part matches .inputs) && mode.isEmpty && ty.isNone && defaults.editInputs.contains n then "edit" else mode
 
 def inheritedOpening (part : HeaderPart) (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : String) :=
   if (part matches .inputs) && ty.isNone && mode != "out" then defaults.inputOpenings[n]? else none
 
 def parameter (part : HeaderPart) (defaults : PlaceTypes) (mode : String) (ty : Option String) (n : String) : Parse Parameter := do
-  let some t := ty <|> defaults.lookup n | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
+  let some t := ty <|> part.declaredType? n <|> defaults.lookup n | Surface.syntaxError (← Surface.peek) s!"missing type for '{n}'"
   let opening? := inheritedOpening part defaults mode ty n
   return {name := n, ty := t, mode := inputMode part defaults mode ty n, opening?}
 
 def openingFields : Parse (List String) := do
   if ← Surface.accept ".." then return []
-  parameterNames [")"]
+  parameterNames [")"] .inputs
 
 def directFields : Parse (Array Token) :=
   manyWhile (·.text == ".") (Surface.take *> parseName)
@@ -129,13 +169,16 @@ def Parameter.acceptsDefault (p : Parameter) := p.mode.isEmpty || p.mode == "val
     The first group is always required. A tuple expression after the
     equals sign is the ordinary inline body. -/
 def resultInitializer (s : Cursor) :=
-  (Direct.afterDefault? s.tokens s.pos).any (["<eof>","!","="].contains ·)
+  (Direct.afterDefault? s.tokens s.pos).any (("!" :: headerEnd).contains ·)
+
+@[inline] def integerDefault? : Parse (Option (Token × Int)) := do
+  unless ← Surface.accept "=" do return none
+  let site ← Surface.peek
+  return some (site,← Parser.declaredInteger)
 
 def readDefault (part : HeaderPart) (ps : List Parameter) : Parse (List Parameter) := do
-  unless (part matches .inputs) || ((part matches .suffix) && resultInitializer (← get)) do return ps
-  unless ← Surface.accept "=" do return ps
-  let site ← Surface.peek
-  let v ← Parser.signedNumber
+  unless (part matches .inputs) || ((part matches .suffix _) && resultInitializer (← get)) do return ps
+  let some (site,v) ← integerDefault? | return ps
   unless ps.all Parameter.acceptsDefault do
     Surface.syntaxError site s!"default {v} requires ordinary inputs"
   return ps.map fun p => {p with defaultValue? := some v}
@@ -150,7 +193,7 @@ def receiverTypes (part : HeaderPart) (defaults : PlaceTypes) (names : List Stri
 
 def namesGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (mode : String) : Parse (List Parameter) := do
   let stop := if part matches .inputs then "=" :: stop else stop
-  let names ← parameterNames stop
+  let names ← parameterNames stop part
   let ty ← annotation stop
   let defaults := receiverTypes part defaults names
   readDefault part (← names.mapM (parameter part defaults mode ty))
@@ -182,10 +225,6 @@ def capturedGroup (scope : InputScope) : Parse (List Parameter) := do
 def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
   if (part matches .inputs) && (← Surface.peek).text == "<captured>" then capturedGroup defaults.groups
   else ordinaryGroup stop part defaults
-
-def Parameter.slotName (path : List String) : String :=
-  let part := fun (s : String) => "_" ++ toString s.length ++ "_" ++ s
-  "vvarg" ++ String.join (path.map part)
 
 def Parameter.qualified (group : String) (p : Parameter) : Parameter :=
   let path := group :: (if p.inputPath.isEmpty then [p.name] else p.inputPath)

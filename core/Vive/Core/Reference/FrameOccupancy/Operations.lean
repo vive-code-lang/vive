@@ -1,4 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Transition
+import Vive.Core.Reference.Primitive.Frame
+import Vive.Core.Check.SlotNames
 import Vive.Core.Reference.FrameOccupancy.Backing
 import Vive.Core.Reference.FrameOccupancy.Sparse
 import Vive.Core.Reference.FrameOccupancy.Octets
@@ -13,28 +16,6 @@ import Vive.Core.Reference.FrameOccupancy.Variants
 /-! Reference values and physical slot facts across ordinary calls. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Check
-
-def simple (d : Proc) (a : Facts) : Op → Option Edges
-  | .divmod q r _ d => some ⟨(a.set! q (.data .word)).set! r (.data .word),
-      match d with | .lit n => if n == 0 then some a else none | _ => some a⟩
-  | .releaseEmpty src => some ⟨a.set! src .vacant,some a⟩
-  | .openWindow w => some ⟨a.set! w.dst .bytes,some a⟩
-  | .alloc dst _ | .fromWords dst _ | .store dst .. => some ⟨a.set! dst (.data .owner),some a⟩
-  | .move src dst => some { yes := (a.set! src .vacant).set! dst a[src]! }
-  | .drop i | .clear i => some { yes := a.set! i .vacant }
-  | .cmp .. | .boolEq .. | .shas .. | .joinStart | .choice | .byteStore .. => some ⟨a,some a⟩
-  | .bank bank => some <| match bank with
-    | .save .. => ⟨a,none⟩
-    | .restore dst _ => ⟨a.set! dst (.data .word),some a⟩
-    | .views i _ | .copy i .. => ⟨a.set! i (.data .owner),some a⟩
-    | .cleanup => ⟨clear a (Provider.cleanup d),none⟩
-  | .protocol op => some ⟨match op with | .recvWord _ i => a.set! i (.data .word) | _ => a,some a⟩
-  | .load dst .. | .byteLoad dst .. | .octetLoad dst .. | .octetFind dst .. | .lookup dst _ => some ⟨a.set! dst (.data .word),some a⟩
-  | .equalViews dst .. | .sfind dst .. | .smask dst .. | .countZeros _ dst _ | .set dst _ | .bin _ dst .. | .select _ dst .. | .len dst _ | .capacity dst _ | .slen dst _ | .scap dst _ =>
-    some { yes := a.set! dst (.data .word) }
-  | .lendOctets dst _ => some {yes := a.set! dst .bytes}
-  | .endLoans xs => some { yes := clear a xs }
-  | _ => none
 
 /-- The typed source of an ordinary byte window and the index of a
     newly materialized loan belong to the ordinary region domain. -/
@@ -119,7 +100,7 @@ theorem simple_sound [Resources] (seen : Matches records args a s)
     · rename_i child narrowed
       obtain ⟨_,_,formed⟩ := Option.bind_eq_some.mp narrowed
       refine seen.put dst ⟨_,rfl,?_⟩
-      rw [(ByteView.window_within formed).1]
+      rw [(ByteView.window_within formed).region]
       exact permits.window _ v rfl held
     · exact ⟨_,rfl,seen⟩
   case releaseEmpty src =>
@@ -199,14 +180,6 @@ theorem simple_sound [Resources] (seen : Matches records args a s)
     obtain ⟨v,_,done⟩ := Result.bind_ok ran
     first | cases done; exact seen.put _ (Fact.stored .word) | obtain ⟨_,_⟩ := v; cases done; exact seen.put _ (Fact.stored .word)
 
-
-def transfers (rs : List Record) (a : Facts) (typed : Nat → Layout) (op : Op) : Option Edges :=
-  dense rs a typed op <|> slices rs a typed op <|> copies rs a op <|> variants rs a op <|> compact rs a op <|> host rs a op <|> objects rs a typed op
-
-def primitive (rs : List Record) (d : Proc) (a : Facts) (op : Op) : Option Edges :=
-  let typed := fun i => layout rs (Check.slotAt d i).ty
-  simple d a op <|> projection rs a typed op <|> aggregate rs a typed op <|> storage rs a typed op <|> sparse rs a op <|> octets a op <|> growth a op <|> transfers rs a typed op
-
 theorem chose {x y : Option Edges} (found : (x <|> y) = some item) :
     x = some item ∨ y = some item := by
   cases x <;> simp_all
@@ -231,7 +204,7 @@ theorem transfers_sound (seen : Matches records args a s)
 theorem unpack_size (seen : Matches records args a s)
     (known : primitive records d a (.unpack src ids) = some edges)
     (held : liveAt s src = .ok (.record vs)) : ids.length = vs.length := by
-  simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth,transfers,dense,slices,copies,variants,compact,host,objects] at known
+  dsimp only [primitive,aggregate] at known
   split at known <;> try contradiction
   rename_i ts ty
   split at known <;> try contradiction

@@ -1,8 +1,24 @@
 import os
 from pathlib import Path
 import subprocess
+import sys
 
 here = Path(__file__).resolve().parent
+sys.path.insert(0, str(here.parents[2]))
+from core.bench.host_oracle import check_history, word_view
+from core.tests.integration.reference_cases import Call
+
+
+def check_retain(issuer, source, out, rows):
+    def call(kind, n, order, mask, halt, denied, ok, *events):
+        entry = ("map_case", "set_case", "held_case", "held_set_case")[kind]
+        dst, after = word_view(events, 4 * n + 4)
+        return Call(entry, (dst, n, order, mask, halt), len(events) if ok else None,
+                    after=after, fuel=2_000_000, deny=-1 if denied == 999 else denied)
+
+    count = check_history(issuer, source, out, ((row, call(*row)) for row in rows))
+    return f"{count} complete ordered retain traces"
+
 
 def run(argv, inp=None):
     p = subprocess.run(argv, input=inp, text=True, capture_output=True)

@@ -67,6 +67,7 @@ theorem producer {r : Request} {c : Contents} (fixed_ : Memo.Frozen c)
     rw [bound]; rfl
   obtain ⟨describe,ok,rest⟩ := Result.bind_ok done
   obtain ⟨_,_,finished⟩ := Result.bind_ok rest
+  simp only [Vive.Compiler.Package.publicationRows_eq] at finished
   let print := publishRow describe r.hidden s.requirements
   have frames : product.cache = s.rows.map (cacheEntry saved) := by cases finished; rfl
   have bodies : product.image.members = s.rows.map print := by cases finished; rfl

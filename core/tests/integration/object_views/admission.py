@@ -1,0 +1,153 @@
+"""Check disjoint borrows, incompatible layouts and mutable view lifetimes."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+from check import PACKED, VIVE
+
+
+def loans(check):
+    fields = """record Row repr C x:array<u32,2> y:array<u32,2> derive copy forget
+private fn update(edit a:mutview<u32>, edit b:mutview<u32>)
+  a[0] = 3
+  b[0] = 4
+fn both(edit row:Row)
+  update(edit row.x, edit row.y)?
+"""
+    mixed = fields.replace('a:mutview<u32>', 'a:mutview<array<u32,2>>').replace(
+        'a[0] = 3', 'let child:mutview<u32>\n  view.project child a 0 ?\n  child[0] = 3')
+    escape = """proc borrow in data:mutbytes child?:bytes@data ok = child err =
+  bytes.window child data 0 1 ?
+  return ok
+end
+fn length(edit data:mutbytes) -> n:word
+  let child:bytes
+  invoke borrow data child ?
+  return child.len
+"""
+    window = '''private fn change(edit view:mutbytes)
+  view[0] = 9
+fn caller(edit data:mutbytes)
+  change(edit data[0,1])?
+'''
+    ambiguous = """record T repr C n:word derive copy forget
+fn borrow<R>(data:bytes) -> rows:view<R>@data
+  view.open rows data 0 1 ?
+fn count<T>(rows:view<T>) -> n:word = rows.len
+fn run(data:bytes) -> n:word = count(borrow(data)?)?
+"""
+    slice_loan = """fn count(data:view<word>) -> n:word = data.len
+fn caller(data:slice<word>) -> n:word = count(data)?
+"""
+    forward = """type Item<T> = Row<T>
+record Row<T> repr C amount:T derive copy forget
+fn increment(edit rows:mutview<Item<word>>, i:word) -> value:word
+  rows[i].amount += 1
+  return rows[i].amount
+"""
+    carrier = ("type Items = Writable<Item<word>>\ntype Writable<T> = mutview<T>\n"
+               + forward.replace("mutview<Item<word>>", "Items"))
+    packed = PACKED.read_text()
+    for text, accepted in ((fields, True), (escape, True), (window, True), (forward, True), (carrier, True),
+                           (packed, True), (packed.replace('2,2', '1,2'), False),
+                           (packed.replace('3..5', '2..4'), False),
+                           (slice_loan.replace('view<', 'mutview<'), False),
+                           (slice_loan.replace('<word>', '<bool>'), False),
+                           (ambiguous, False), (ambiguous.replace("count(borrow", "count<T>(borrow"), True),
+                           (window.replace('edit data[', 'data['), False),
+                           (window.replace('0,1', '0..1'), True),
+                           (fields.replace('row.y', 'row.x'), False),
+                           (mixed, True), (mixed.replace('row.y', 'row.x'), False),
+                           (fields.replace('edit row:Row', 'row:ref<Row>'), False),
+                           (fields.replace('y:array<u32', 'y:array<u16'), False),
+                           (escape.replace('edit data:mutbytes', 'edit data:array<u8,2>'), False)):
+        check(text, accepted)
+
+
+def layouts(check):
+    def reject(text, *messages):
+        check(text, False, *messages)
+
+    reject("""fn use<T>(data:bytes<u16le>, x:T) -> n:word = data[0]
+fn test(data:bytes<u16be>) -> n:word = use(data[..1], 0)?
+""", 'bytes<u16le>', 'bytes<u16be>')
+    reject("""private record Position anchored mutbytes<u16le> index:word
+fn skip(edit data:mutbytes<u16le>, pos:Position@data)
+  clear(edit data)?
+fn clear(edit data:mutbytes<u16le>)
+  data[0] = 0
+""", 'live record position')
+    reject("""fn overwrite(rows:view<u32>)
+  let child:mutview<u32>
+  view.open child rows 0 1 ?
+  child[0] = 9
+""", 'mutable parent')
+    reject("""private fn copy_first(src:view<u32>, dst:mutview<u32>)
+  dst[0] = src[0]
+fn overlap(rows:mutview<u32>)
+  copy_first(rows, rows)?
+""", 'duplicate slot')
+    for fields in ('flag:bool', 'value:range<0,7>', 'tag:u8 value:u32'):
+        reject(f"""record Row repr C {fields} derive copy forget
+fn raw(edit rows:mutview<Row>)
+  let dst:mutbytes
+  view.project dst rows 0 ?
+  dst[0] = 9
+""", 'unrestricted fields and no padding')
+    # Both integers admit every bit pattern. Their combination can still have padding.
+    pair = """imports std/byte_views
+record Pair<T> repr C first:T second:u32 derive copy forget
+fn raw<T>(rows:view<Pair<T>>) -> data:bytes@rows
+  return view_bytes(rows)?
+fn size(rows:view<Pair<u32>>) -> n:word
+  data := raw(rows)?
+  return data.len
+"""
+    check(pair, True)
+    reject(pair.replace('Pair<u32>', 'Pair<u8>'), 'unrestricted fields and no padding')
+    reject('''proc region in data:mutbytes out?:view<u32>@data ok = out err =
+  view.open out data 0 1 ?
+  return ok
+end
+
+fn modify(data:mutbytes) -> out:u32
+  let bank:mutview<u32>
+  invoke region data bank ?
+  return bank[0]
+''', 'exact descriptor type')
+    reject('''proc invalid in data:mutbytes out?:u32 ok = out err =
+  locals view:mutview<u32> child:mutview<u32> n:word
+  view.open view data 0 1 ?
+  view.project child view 0 ?
+  bytes.load n data 0 ?
+  view.read out child 0 ?
+  return ok
+end
+''', 'live mutable window')
+    for left, right in [('view<f64>', 'view<f64>'), ('view<Padded>', 'view<Padded>'),
+                        ('view<range<-1,1>>', 'view<range<-1,1>>'), ('view<u16>', 'view<i16>'),
+                        ('i8[]', 'bytes'), ('bytes', 'u16[2]'), ('mutbytes', 'view<Padded>')]:
+        reject('record Padded repr C a:u8 b:word derive copy forget\n'
+               f'fn different(a:{left}, b:{right}) -> result:word = a != b\n', 'same unrestricted integer type')
+    for elem, reason in [('f64', 'not an integer'), ('range<-1,1>', 'unrestricted fields')]:
+        reject('fn different<T>(a b:view<T>) -> result:word = a != b\n'
+               f'fn test(a b:view<{elem}>) -> result:word = different(a,b)?\n', reason)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        probe = Path(tmp) / 'views.vive'
+
+        def check(text, accepted, *messages):
+            probe.write_text(text)
+            proc = subprocess.run([VIVE, 'check', probe], capture_output=True, text=True)
+            assert proc.returncode == (0 if accepted else 1), (text, proc.stderr)
+            for message in messages:
+                assert message in proc.stderr, (text, message, proc.stderr)
+
+        loans(check)
+        layouts(check)
+
+
+if __name__ == '__main__':
+    main()

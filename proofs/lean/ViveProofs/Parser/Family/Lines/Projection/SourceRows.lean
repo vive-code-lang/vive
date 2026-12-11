@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Projection.Prefix
 import ViveProofs.CoreSyntax.Headers.Codes
-import Vive.Source.Module
+import Vive.Source.Module.Collections
 
 /-! Even a deferred code declaration read directly from a byte cursor
     supplies only words from individual physical lines. -/
@@ -53,7 +53,7 @@ theorem codeBody_rows (input : Raw d.body) (read : codeBody text c d layout = .o
   · rename_i inside
     let row := c.row text
     let ws := lineTokens row.slice
-    change (if CoreSyntax.Headers.closing layout row ws then .ok ((if layout then c else row.after),d) else
+    change (if Vive.Source.codeBoundary layout row.slice then .ok ((if layout then c else row.after),d) else
       codeBody text row.after (CoreSyntax.Headers.codeLine d row ws) layout) = .ok (stop,result) at read
     split at read
     · cases read; exact input
@@ -74,10 +74,7 @@ theorem codeBody_rows (input : Raw d.body) (read : codeBody text c d layout = .o
     · cases read; exact input
     · cases read
 termination_by text.utf8ByteSize - c.byte
-decreasing_by
-  have := Vive.Source.Rows.lineEnd_ge text c.byte
-  simp only [row,Vive.Source.Rows.Cursor.row,Vive.Source.Rows.Row.after]
-  omega
+decreasing_by exact c.progress ‹_›
 
 private theorem header_words (row : Vive.Source.Headers.HeaderRow) : Written (lineTokens row.slice) := by
   obtain ⟨bound,ts,h,eq⟩ := (CoreSyntax.physicalLine_iff row.within).mp

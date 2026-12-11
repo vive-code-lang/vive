@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.AccessSummary
-import Vive.Core.StoredWordBounds
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.IR.Comparison.Proof
+import Vive.Core.StoredWord.Scalar.Proof
+import Vive.Core.CopyBytes.Access
+import Vive.Core.Reference.Machine
 
 namespace Vive.Core.Loops.AccessSummary
 open Reference
@@ -224,7 +226,7 @@ theorem load_at_checked_index {idx : Index} (view : readByteView s slot = .ok sr
     runOp policy s mem (.byteLoad dst slot a layout) = .ok ⟨true,
       s.set! dst (some (.word (src.wordAt mem (idx.start inputs) layout))),mem⟩ := by
   have logical := idx.value_fits inputs fits small
-  simp [runOp,view,address,logical,Nat.not_lt.mpr fits,bind,Except.bind,pure,Except.pure]
+  rw [EqualFields.run_field view address (logical ▸ fits),logical]
 
 /-- A checked store followed by the callee's successful return produces the
     precise original bytes and live-outs in the reference machine. This is

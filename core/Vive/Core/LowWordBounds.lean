@@ -1,8 +1,28 @@
 import Vive.Core.LowWordPlan
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.Primitive.Eval
+import Vive.Core.ReferenceFacts
 
 namespace Vive.Core.LowWord
 open Reference
+
+theorem selected_word {p : CheckedProc} (hit : i ∈ select p) : LocalWord p i := by
+  unfold select at hit
+  split at hit
+  · exact of_decide_eq_true (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp (List.mem_filter.mp hit).2).1).1
+  · contradiction
+
+theorem selected_local {p : CheckedProc} (hit : i ∈ select p) : p.decl.args.length ≤ i :=
+  (selected_word hit).1
+
+theorem selected_at {p : CheckedProc} {pc yes no : Nat} (hit : i ∈ select p)
+    (atPC : p.code[pc]? = some (.step op yes no)) :
+    permits i op = true := by
+  unfold select at hit
+  split at hit
+  · obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
+    have all := (Bool.and_eq_true_iff.mp (List.mem_filter.mp hit).2).2
+    simpa [same,accepts] using Array.all_eq_true.mp all pc bound
+  · contradiction
 
 variable {x y u v mask : UInt64} {narrow : Bool} {f : Bin} {width : WordWidth}
 
@@ -172,13 +192,9 @@ private theorem Frame.read (h : Frame i s t) (read : readArg s a = .ok x) :
     subst x; exact ⟨w,rfl,rfl,rfl⟩
   | reg j =>
     rcases (h.cell j).cases_words with eq | ⟨lhs,rhs,loc,low,before,after⟩
-    ·
-      have same : readArg t (.reg j) = readArg s (.reg j) := by simp only [readArg,liveAt,eq]
-      exact ⟨x,same.trans read,exact_agrees rfl⟩
-    · have sx : readArg s (.reg j) = .ok lhs := by simp [readArg,liveAt,before,bind,pure,Except.bind,Except.pure]
-      have tx : readArg t (.reg j) = .ok rhs := by simp [readArg,liveAt,after,bind,pure,Except.bind,Except.pure]
-      cases sx.symm.trans read
-      exact ⟨rhs,tx,by simpa [Operand,agrees,loc] using low⟩
+    · exact ⟨x,(readArg_reg_congr eq.symm).trans read,exact_agrees rfl⟩
+    · cases (readArg_reg_iff.mpr before).symm.trans read
+      exact ⟨rhs,readArg_reg_iff.mpr after,by simpa [Operand,agrees,loc] using low⟩
 
 /-- Every actual instruction in a selected procedure takes the same edge and
     preserves the entire memory when this local holds a low-word representative. -/
@@ -213,7 +229,7 @@ theorem reference_step {p : CheckedProc} {pc yes no : Nat} (hit : i ∈ select p
   case len d src =>
     obtain ⟨n,len,done⟩ := Result.bind_ok run; cases done
     have away : src ≠ i := Ne.symm (by simpa [permits] using permit)
-    have same : readLength t src = readLength s src := by simp only [readLength,liveAt,frame.other away]
+    have same : readLength t src = readLength s src := readLength_frame (frame.other away).symm
     exact ⟨⟨true,t.set! d (some (.word n.toUInt64)),mem⟩,by simp [runOp,same,len,bind,pure,Except.bind,Except.pure],
       rfl,rfl,frame.write (exact_agrees rfl)⟩
   case byteLoad d src index layout =>

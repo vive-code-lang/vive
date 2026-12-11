@@ -1,5 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallEffects
+import Vive.Analysis.Indexed
+import Vive.Core.Dependents
+import Vive.Core.IR.BodyFlow
+import Vive.Core.Instantiation.Selection
+import Vive.Core.TypeBindings
 
 /-! Byte windows can be disjoint while sharing one auxiliary bank. -/
 namespace Vive.Core.BankEffects
@@ -44,11 +48,13 @@ def initial (arity : Nat) (imports : List Nat) : Slots :=
   let (i,j) := arg
   if i < arity then rows.modify i (·.map ((to_,j) :: ·)) else rows
 
-def observe (body : Array Line) (arity : Nat) (rows : Slots) (site : Instr × Nat) : Slots :=
+@[inline] def observe (body : Array Line) (arity : Nat) (rows : Slots) (site : Instr × Nat) : Slots :=
   let (ins,pc) := site
   let rows := (writes arity ins).foldl (localWrite body arity pc) rows
   match ins with
-  | .step (.call name types args _) .. => args.zipIdx.foldl (pass arity ⟨name,types⟩) rows
+  | .step (.call name types args _) .. =>
+    let target := ProcInstance.mk name types
+    Analysis.Indexed.foldl args rows fun out pos arg => pass arity target out (arg,pos)
   | _ => rows
 
 /-- Index the first local write or the forwarded positions of each formal. -/
@@ -57,7 +63,7 @@ def uses (proc : CheckedProc) : Uses := do
   if proc.decl.isMethod then
     return Array.replicate arity (.error "The worker implementation is unresolved.")
   let rows := initial arity (inherited proc)
-  return (← proc.reachable).foldl (observe proc.decl.body arity) rows
+  proc.foldReachable rows fun out ins pc => observe proc.decl.body arity out (ins,pc)
 
 /-- Each body is indexed once on first demand, across all type tuples. -/
 def index (procs : Std.HashMap String CheckedProc) : Index :=
@@ -71,9 +77,10 @@ def needsSelection (p : Checked) (caller : Proc) (types : List Ty) : Bool :=
 def conditional (methods : MethodTable) (key : Formal) : Bool := Id.run do
   let (inst,_) := key
   let some choices := methods.lookup inst.name | return false
-  if (choices.targets.lookup inst.types).isSome then return false
-  return choices.mayOverride inst.types || (!choices.hasDefault &&
-    (choices.receiverTarget? inst.types).isNone && (choices.familyTarget? inst.types).isNone)
+  return match choices.choose inst.types ProcedureBindings.receiverTarget? with
+    | .exact _ => false
+    | .missing => true
+    | .forward _ | .original => choices.mayOverride inst.types
 
 /-- Select the implementation after substituting the caller's types. -/
 def forwarding (methods : MethodTable) (tables : Index) : Formal → Result (List Formal)
@@ -83,7 +90,7 @@ def forwarding (methods : MethodTable) (tables : Index) : Formal → Result (Lis
     let rows ← table.get
     let children ← rows[i]!.mapError fun why => s!"'{inst.name}.{proc.decl.args[i]!.name}'. {why}"
     let bindings := proc.decl.params.zip inst.types
-    return children.map fun (child,j) => (ProcInstance.ofCall child.name child.types bindings,j)
+    return children.map fun (child,j) => (child.subst bindings,j)
 
 /-- Stop at previously checked formals or at choices awaiting substitution.
     Any definite write along the remaining paths still refuses the call. -/
@@ -94,7 +101,7 @@ def shared (methods : MethodTable) (tables : Index) (key : Formal) (stop : Forma
 
 def demand (p : Checked) (banked : String → Bool) :=
   p.procs.flatMap fun q =>
-    if !banked q.decl.name then [] else q.decl.args.zipIdx.filterMap fun (s,i) =>
+    if !banked q.decl.name then [] else Analysis.Indexed.filterMap q.decl.args fun i s =>
       if s.ty.isByteView then some (ProcInstance.mk q.decl.name (q.decl.params.map Ty.var),i) else none
 
 /-- A missing forwarding row requires exclusive use of its bank. -/

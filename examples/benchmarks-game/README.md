@@ -18,7 +18,7 @@ From the repository root, run `./dev build` with Python 3.11+, Clang and the pin
 -0.169087605
 ```
 
-The manifest maps `n-body` to `n_body_main`, which parses the step count and opens the output stream. In the simulation, `energy(&bodies)` borrows the buffer to read it and `advance(edit bodies,dt)` updates its records in place. [Manifest](vive.toml) · [Entry points](main.vive) · [Simulation](n-body.vive)
+The [manifest](vive.toml) maps `n-body` to [`n_body_main`](main.vive), which parses the step count and opens the output stream. In the [simulation](n-body.vive), `x y z vx vy vz mass:f64` gives all seven fields of a planet the same type. Each decimal coordinate, velocity and mass rounds to binary64 at compile time. `energy(&bodies)` borrows the buffer to read it and `advance(edit bodies,dt)` updates its records in place.
 
 ## Pipe FASTA through a second program
 
@@ -40,15 +40,23 @@ The study uses the sample and full inputs below. Give numeric sizes after `--` a
 | Program | What to look for in the source | Sample | Full | Game rules |
 |---|---|---:|---:|---|
 | [binary-trees](binary-trees.vive) | Walk a recursive variant by reference, then drop the tree and its boxed children. | 10 | 21 | [Trees][binarytrees] |
-| [fannkuch-redux](fannkuch-redux.vive) | Borrow a permutation as a slice and count prefix reversals in a scratch buffer. | 7 | 12 | [Permutations][fannkuchredux] |
+| [fannkuch-redux](fannkuch-redux.vive) | Hold the first entry in a word. Each flip swaps the ends of a prefix and reverses its middle in a scratch buffer. | 7 | 12 | [Permutations][fannkuchredux] |
 | [fasta](fasta.vive) | Select random bases by comparing each seeded draw with cumulative probabilities. | 1,000 | 25,000,000 | [Generator][fasta] |
-| [k-nucleotide](k-nucleotide.vive) | Pack overlapping sequences into word keys and merge counts in a hash map. | `fasta 1000` | `fasta 25000000` | [Frequencies][knucleotide] |
+| [k-nucleotide](k-nucleotide.vive) | Pack each `bases[at,k]` slice into a word and merge counts across reading frames in a hash map. | `fasta 1000` | `fasta 25000000` | [Frequencies][knucleotide] |
 | [mandelbrot](mandelbrot.vive) | Iterate complex points in binary64 and pack pixels into bytes, one row at a time. | 200 | 16,000 | [Image][mandelbrot] |
 | [n-body](n-body.vive) | Load the planets from binary64 constants and update the velocity of each pair. | 1,000 | 50,000,000 | [Orbits][nbody] |
 | [pidigits](pidigits.vive) | Compute π using a growing buffer of integer limbs and emit each digit when two estimates agree. | 30 | 10,000 | [Digits][pidigits] |
 | [regex-redux](regex-redux.vive) | Count nine patterns and apply five ordered replacements with a [byte matcher](byte-regex.vive). | `fasta 1000` | `fasta 5000000` | [Regexes][regexredux] |
 | [reverse-complement](reverse-complement.vive) | Preserve each header, reverse and complement its sequence, then wrap lines at 60 bases. | `fasta 1000` | `fasta 25000000` | [Sequences][revcomp] |
-| [spectral-norm](spectral-norm.vive) | Generate two matrix-vector products with `static for` and run the power method. | 100 | 5,500 | [Norm][spectralnorm] |
+| [spectral-norm](spectral-norm.vive) | Generate row and column products with `static for`. Each step updates the denominator of a matrix entry by integer addition. | 100 | 5,500 | [Norm][spectralnorm] |
+
+In `regex-redux`, `static for` generates one call per pattern, in order. In `n-body`, `static for axis in [x y z]` updates each coordinate with its matching velocity. For the first axis, `a.axis += dt*a.v{axis}` becomes `a.x += dt*a.vx`.
+
+In `spectral-norm`, `static expand` puts three `using` bindings in the enclosing scope. Each [`vector_filled(n,1.0)`](../../core/std/owned-vector.md#start-with-a-repeated-value) call allocates and initializes a vector. The vectors stay live through the power method and are released on exit. If an allocation fails, earlier bindings are released automatically.
+
+The input reader and regex matcher append byte ranges with `dst.extend_bytes(src)?`. Use that method in code that called the example’s former `append_bytes(edit dst,src)?` helper.
+
+In `reverse-complement`, `i--` moves back one input byte and `used++` advances the output position. In `fannkuch-redux`, `best .= max(f)` updates the running maximum. It means `best = max(best, f)`.
 
 ## Verify and time
 

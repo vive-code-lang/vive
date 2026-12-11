@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Core.Native.Lowering
 

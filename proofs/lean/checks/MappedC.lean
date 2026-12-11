@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import Lean
+import Vive.C.RuntimeHeader
 import Vive.Compiler.Load
 import ViveProofs.ABI.Aggregates
 import ViveProofs.ABI.Aggregates.Public
@@ -50,7 +52,7 @@ run_cmd
     let supplied := fun flag => (Host.witness? host backing (heap 1 8192 4112) (logical flag)).isSome
     unless supplied true && !supplied false do throwError "incorrect binding of a nested host value"
     let image := code.result.image
-    let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+    let header ← Vive.C.RuntimeHeader.read "../../core/runtime"
     for clang in [true,false] do
       let some rt := Vive.C.Views.Runtime.inspect? clang header | throwError "missing range helper"
       let checks : List (Int × UInt64 × UInt64 × Bool) := [
@@ -100,7 +102,7 @@ run_cmd
   let _ ← IO.ofExcept (Host.verifyFiles files "core_iterated")
 
 run_cmd
-  let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  let header ← Vive.C.RuntimeHeader.read "../../core/runtime"
   if (Vive.C.Mapped.Owners.Runtime.inspect? true (header.replace "vv_payload_alloc(bytes)" "vv_payload_alloc(count)")).isSome then
     throwError "accepted an undersized owner allocation"
   unless Vive.C.Copying.RangeChecked header do throwError "missing disjoint copy helpers"
@@ -191,7 +193,7 @@ run_cmd
   unless (Vive.Compiler.Rendered.Host.Owners.accounts? proof.image.host.program "stored").isSome do
     throwError "missing owner identity accounting"
   let e := proof.captured.issued
-  let hdr ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  let hdr ← Vive.C.RuntimeHeader.read "../../core/runtime"
   if (Vive.C.Resources.Transfer.checked (hdr.replace "memmove(bytes + (size_t)dest" "memcpy(bytes + (size_t)dest")) then
     throwError "accepted a disjoint-only intrinsic for overlapping vector intervals"
   let point := heap 0 4096 8192
@@ -216,7 +218,7 @@ run_cmd
   for name in ["filled","partial","gap","mostly_zero","large"] do
     let file ← IO.ofExcept (Owners.Words.verifyFiles files name)
     let im := file.image
-    unless (Reference.FrameOccupancy.Composition.certify (Vive.Compiler.Inspect.declarations im.selected.target) im.selected.target name).isOk do
+    unless (Reference.FrameOccupancy.Composition.certify im.selected.target.declarations im.selected.target name).isOk do
       throwError "owner identity check failed"
     if name == "large" then
       let (.returned false _,l) := Vive.C.Mapped.Owners.run .specified (fun _ _ _ => true) .specified

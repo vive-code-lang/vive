@@ -14,7 +14,7 @@ def wraps (name : String) := ["+%", "-%", "*%"].contains name
 
 /-- Arithmetic, bitwise and ordered comparisons require the same nominal
     operand type. Comparisons produce Bool. The explicit wrapping forms
-    carry a second requirement for the full unsigned domain. -/
+    require a built-in integer or a full unsigned domain. -/
 def binaryRule (op : Token) : Two :=
   fun path (left, right) ty ds =>
     left = right ∧ ty = (if orders op.text then boolTy else left) ∧
@@ -42,9 +42,12 @@ theorem generated_pair (token : Token) (left right : Expr) (op : NumericOperator
       numericPair token x y) := by
   have excluded (s : String) (h : s ∉ ["+", "-", "*", "/", "%", "&", "|", "^", "+%", "-%", "*%", "<", "<=", ">", ">="]) :
       (token.text == s) = false := by simp; exact fun e => h (e ▸ op)
+  have notShift : IntegerOp.shift? token.text = none := by
+    unfold IntegerOp.shift?
+    split <;> simp_all [NumericOperator]
   rw [expression_none, expressionCore, binaryExpr.eq_def]
   simp only [excluded "&&" (by decide), excluded "||" (by decide), excluded "==" (by decide),
-    excluded "!=" (by decide), excluded "<<" (by decide), excluded ">>" (by decide),
+    excluded "!=" (by decide), notShift,
     Bool.false_or, Bool.false_eq_true, ↓reduceIte]
   rfl
 

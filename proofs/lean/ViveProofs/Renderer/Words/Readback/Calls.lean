@@ -7,31 +7,32 @@ import ViveProofs.Renderer.Operands.Phrase
 namespace ViveProofs.Renderer.Words.Readback
 open Vive.C.Scalar (Expr Token Tokens CType)
 open Vive.C.Scalar.Parser (head readCall Scope)
+open Vive.C.Scalar.TokenReader (argumentPair)
 variable {scope : Scope}
 open Grammar.Lexical (Name)
 open Operands (Primary Simple NoPostfix Standalone Closed)
 open Vive.C.Scalar.WordHelper (Kind)
 open Vive.C.Scalar.WordProduct (full high)
 
-private abbrev term (n : Nat) (scope : Scope) := Vive.C.Scalar.Parser.read n scope 1
+private abbrev term (n : Nat) (scope : Scope) := Vive.C.Scalar.Parser.read (.count n) scope 1
 
 private structure Call (id_ : String) (suffix_ : Tokens) (f : Expr → Expr → Expr) : Prop where
   notType : CType.parse? id_ = none
   parses : ∀ {scope n left right tail x y}, term n scope left = some (x,.symbol "," :: right) →
     term n scope right = some (y,.symbol ")" :: suffix_ ++ tail) →
-    head (n+1) scope (.name id_ :: .symbol "(" :: left) = some (f x y,tail)
+    head (.count (n+1)) scope (.name id_ :: .symbol "(" :: left) = some (f x y,tail)
 
 private theorem ordinary (id_ : String) (h : id_ ≠ "sizeof") :
-    head (n+1) scope (.name id_ :: .symbol "(" :: tail) = readCall (term n scope) scope id_ tail := by
-  rw [head] <;> simp [h]
+    head (.count (n+1)) scope (.name id_ :: .symbol "(" :: tail) = readCall (term n scope) scope id_ tail := by
+  rw [Vive.C.Fuel.count,head] <;> simp [h]
 
 private theorem helper (ok : Kind.parse? name_ = some fn) : Call name_ [] fn.call := by
-  obtain ⟨size,sel,sel32,prod,builtin,count,ty⟩ := named ok
+  obtain ⟨size,sel,sel32,prod,builtin,count,noMacro,ty⟩ := named ok
   refine ⟨ty,?_⟩
   intro scope n left right tail x y a b
   rw [ordinary _ size]
-  unfold readCall
-  simp only [Bool.or_eq_true,beq_iff_eq,sel,sel32,or_self,builtin,count,prod,↓reduceIte,ok,
+  unfold readCall argumentPair
+  simp only [Bool.or_eq_true,beq_iff_eq,noMacro,sel,sel32,or_self,builtin,count,prod,↓reduceIte,ok,
     a,b,List.nil_append,Option.bind_eq_bind,Option.some_bind]
   rfl
 
@@ -39,8 +40,8 @@ private theorem product : Call "vv_word_product" [.symbol ".",.name "hi"] (fun x
   refine ⟨rfl,?_⟩
   intro scope n left right tail x y a b
   rw [ordinary _ (by decide)]
-  unfold readCall
-  simp [Vive.C.Scalar.Counter.builtin?,Vive.C.Scalar.Counter.parse?,a,b,Vive.C.Scalar.WordProduct.field?]
+  unfold readCall argumentPair
+  simp [Vive.C.Scalar.Parser.macroType?,Vive.C.Scalar.Counter.builtin?,Vive.C.Scalar.Counter.parse?,a,b,Vive.C.Scalar.WordProduct.field?]
 
 private def args (id_ : String) (xs ys : Tokens) :=
   [.name id_,.symbol "("] ++ xs ++ [.symbol ","] ++ ys ++ [.symbol ")"]

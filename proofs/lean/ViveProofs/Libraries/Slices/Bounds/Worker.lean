@@ -53,9 +53,9 @@ private theorem select (site : q.code[pc]? = some (.step (.select .lt 3 (.reg 4)
   have equiv := earlier_iff (side := side) rank
   by_cases first : r < side.limit
   · refine At.write site _ _ ?_ (set (equiv.mpr first))
-    simp [runOp,IR.Cmp.eval,first,read,bound,one,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    simp [runOp,IR.Cmp.eval,first,read,bound,one,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   · refine At.write site _ _ ?_ (keep (fun h => first (equiv.mp h)))
-    simp [runOp,IR.Cmp.eval,first,read,bound,two,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    simp [runOp,IR.Cmp.eval,first,read,bound,two,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 abbrev Active (side : Side) (key : StructuralKeys.Plan) (v : View) (x : Value) :=
   Cursor (fun i => earlier side key.order (v.read i) x) v.n
@@ -68,11 +68,11 @@ private theorem last (c : Active side g.key v x i 1) (s : Bank) :
   let b := g.body
   have low : i < v.n := c.bound
   refine fetch (b.site 13) low rfl rfl ?_
-  refine At.write (b.site 14) 4 1 rfl ?_
+  refine At.set (b.site 14) 1 rfl ?_
   refine g.invoke (b.site 15) (valid i low) ready rfl (fun _ => rfl) ?_
   intro r rank
   refine Resident.dropRef (b.site 16) (v.read i) rfl ?_
-  refine At.compute (b.site 17) 8 (inc i) rfl ?_
+  refine At.bin (b.site 17) (inc i) rfl ?_
   refine select (side := side) (i := i) (j := i+1) (b.site 18) rank rfl rfl rfl rfl ?_ ?_
   · intro early
     have ok := Cursor.accept (k := 0) (j := 1) c (by decide) early (by decide) (by decide)
@@ -84,7 +84,7 @@ private theorem last (c : Active side g.key v x i 1) (s : Bank) :
 private theorem advance (pos len : Nat) (s : Bank)
     (next : ∀ t, At p pol q 9 3 m (state v x side pos (len-len/2) t) (returns g.key v x side m)) :
     At p pol q 9 11 m ((state v x side pos len s).set 7 (reg (len/2))) (returns g.key v x side m) := by
-  refine At.compute (g.body.site 11) 6 (Library.word_sub (Nat.div_le_self len 2)) rfl (At.jump (g.body.site 12) ?_)
+  refine At.bin (g.body.site 11) (Library.word_sub (Nat.div_le_self len 2)) rfl (At.jump (g.body.site 12) ?_)
   exact At.rebase next rfl
 
 include valid ready in
@@ -98,10 +98,10 @@ private theorem loop {i len : Nat} (c : Active side g.key v x i len) (has : 0 < 
   · intro large
     let mid := i+len/2
     have low : mid < v.n := by omega
-    refine At.compute (b.site 4) 7 (half width) rfl ?_
-    refine At.compute (b.site 5) 8 (add i (len/2)) rfl ?_
+    refine At.bin (b.site 4) (half width) rfl ?_
+    refine At.bin (b.site 5) (add i (len/2)) rfl ?_
     refine fetch (b.site 6) low rfl rfl ?_
-    refine At.write (b.site 7) 4 1 rfl ?_
+    refine At.set (b.site 7) 1 rfl ?_
     refine g.invoke (b.site 8) (valid mid low) ready rfl (fun _ => rfl) ?_
     intro r rank
     refine Resident.dropRef (b.site 9) (v.read mid) rfl ?_
@@ -127,7 +127,7 @@ theorem run (side : Side) :
     let s := ((Bank.empty.set 0 v.slot).set 1 (ref x)).put 2 side.limit
     refine Produces.start g.body (s := s) (n := 9) ?_ rfl
     refine length (g.body.site 0) (v := v) rfl ?_
-    refine At.write (g.body.site 1) 3 0 rfl ?_
+    refine At.set (g.body.site 1) 0 rfl ?_
     refine At.zero (g.body.site 2) v.n.toUInt64 rfl ?_ ?_
     · intro empty
       have zero : v.n = 0 := by simpa [UInt64.toNat_ofNat_of_lt' v.sized] using congrArg UInt64.toNat empty

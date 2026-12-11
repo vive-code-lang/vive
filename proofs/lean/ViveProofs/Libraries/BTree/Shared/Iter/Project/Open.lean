@@ -32,10 +32,10 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
       AcquiredBoth v (All.whole v) pol m (needed v z) s mem := by
   obtain ⟨_,s,mem,run_,receipt⟩ := Create.worker (m:=m) (pol:=pol) g.inner tree
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (openArgs v none)) m s.isSome (openArgs v s) mem := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=3) (s:=Bank.empty.set 0 (ref v.object)) ?_ rfl
     refine At.call g.target (g.body.site 0) (·.set 2 (Iter.result v (All.whole v) s)) run_ rfl
-      (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+      (restore_set rfl) ?_
     cases s with
     | none => exact At.finish (g.body.site 3) (openArgs v none) rfl ⟨rfl,rfl,rfl⟩
     | some t =>
@@ -61,10 +61,10 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
       AcquiredBoth v (All.whole v) pol m (needed v z) s mem := by
   obtain ⟨_,s,mem,run_,receipt⟩ := Open.worker (m:=m) (pol:=pol) g.inner tree
   have proof : ∃ cost, Returns p pol cost (Machine.frame q (openArgs v none)) m s.isSome (openArgs v s) mem := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=2) (s:=Bank.empty.set 0 (ref v.object)) ?_ rfl
     refine At.call g.target (g.body.site 0) (·.set 1 ((Iter.result v (All.whole v) s).map wrap)) run_ rfl
-      (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+      (restore_set rfl) ?_
     cases s with
     | none => exact At.finish (g.body.site 2) (openArgs v none) rfl ⟨rfl,rfl,rfl⟩
     | some t => exact At.finish (g.body.site 1) (openArgs v (some t)) rfl ⟨rfl,rfl,rfl⟩

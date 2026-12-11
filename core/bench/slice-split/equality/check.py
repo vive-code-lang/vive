@@ -10,6 +10,9 @@ import sys
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
 
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls, owner_trace
+
 
 def tape(rows):
     return ''.join(' '.join(map(str, row)) + '\n' for row in rows)
@@ -37,6 +40,7 @@ end'''),
   call slice_split_next_equal<word,SplitBothEnds> data it k part else exhausted
   drop it
   drop data
+  drop part
   fault
 exhausted:
   fault
@@ -60,8 +64,8 @@ def run(out, issuer):
     source = HERE / 'trace.vive'
     (out / 'checked.stdout').write_bytes(sp.check_output([bins / 'vive', 'check', source]))
     unit = sp.check_output([bins / 'nativeC', 'export', source, 'equal_trace', 'vive_equal'], text=True)
-    signature = r'(static inline bool vv_p_\d+\(const (vv_ref_\d+) \*restrict a0, const \2 \*restrict a1, uint64_t \*restrict a2\) \{)'
-    observed, count = re.subn(signature, r'\1\n  observe_equal(*a0, *a1);', unit)
+    signature = r'(static inline bool vv_p_\d+\(const (vv_ref_\d+) a0, const \2 a1, uint64_t \*restrict a2\) \{)'
+    observed, count = re.subn(signature, r'\1\n  observe_equal(a0, a1);', unit)
     assert count == 1, [s for s in unit.splitlines() if 'const vv_ref_' in s and 'static inline' in s]
     # A local search window is borrowed internally. Only the finish output is a
     # yielded part, and both views must still point into the original source.
@@ -97,24 +101,25 @@ def run(out, issuer):
         (out / (arm + '.tsv')).write_text(text)
         streams.append(iter(text.splitlines()))
     probes = empty = nonempty = denials = 0
-    refs = []
-    for ix, (*case, deny) in enumerate(trials):
+    calls = []
+    for trial in trials:
+        case, deny = trial[:-1], trial[-1]
         n, first, amount, key, shape, kind, limit, order, stop = case
         header, blank = next(streams[0]), next(streams[0])
         other, observed = next(streams[1]), next(streams[1])
         assert header == other and blank == '|', (case, deny, header, other)
-        status, digest, attempts, *events = header.split()
+        status, digest, attempts, events = owner_trace(header)
         failed = 0 <= deny <= n+1
-        expected, reads, parts = stock[tuple(case)].split('|')
+        expected, reads, parts = stock[case].split('|')
         expected_events = []
         if not failed:
             expected_events.append((n+1, 16, key))
         tags = [(i, i & 3, 0, (i>>1) & 3)[shape] for i in range(n)]
         for i in reversed(range(max(0, deny-1) if failed else n)):
             expected_events.append((i+1,16,tags[i]))
-        assert [tuple(map(int, e.split(','))) for e in events] == expected_events, (case, deny, events)
-        assert int(attempts) == (deny+1 if failed else n+2), (case, deny, attempts)
-        assert status + ' ' + digest == ('0 0' if failed else expected), (case, deny, header, expected)
+        assert events == expected_events, (case, deny, events)
+        assert attempts == (deny+1 if failed else n+2), (case, deny, attempts)
+        assert f'{status} {digest}' == ('0 0' if failed else expected), (case, deny, header, expected)
         assert observed == ('|' if failed else reads+'|'+parts), (case, deny, observed, reads, parts)
         if failed:
             denials += 1
@@ -123,12 +128,10 @@ def run(out, issuer):
             for part in parts.split():
                 if part.split(',')[1] == '0': empty += 1
                 else: nonempty += 1
-        if (ix % 277 == 0 and amount < 2**63) or (deny >= 0 and n == 5):
-            flags = [] if deny < 0 else ['--deny-allocation', str(deny)]
-            answer = json.loads(sp.check_output([bins / 'nativeC', 'reference', source, 'equal_trace', *map(str, case), *flags]))
-            assert answer == dict(status='ok' if status=='1' else 'err', result=int(digest) if status=='1' else None), (case, deny, answer)
-            refs.append(dict(case=[*case, deny], result=answer))
+        calls.append(Call("equal_trace", case, digest if status else None, deny=deny))
     assert all(next(it, None) is None for it in streams)
+    answers = check_calls(source, calls, issuer)
+    refs = [dict(case=case, result=answer) for case, answer in zip(trials, answers, strict=True)]
     (out / 'reference.json').write_text(json.dumps(refs)+'\n')
     summary = dict(source=sp.check_output(['git','-C',CORE,'rev-parse','HEAD'],text=True).strip(),
                    rust_cases=len(cases), native_histories=len(trials), original_key_comparisons=probes,

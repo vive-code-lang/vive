@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.FrameOccupancy
+import Vive.Core.IR.CaseFields
 import Vive.Core.Reference.FrameOccupancy.Weights
+import Vive.Core.Reference.Operands
 
 namespace Vive.Core.Reference
 
@@ -90,7 +91,7 @@ def layout (records : List Record) : Ty → Layout
     | some r =>
       if r.isHostOwned then .opaque
       else if r.cases.isEmpty then .product ((r.fieldsAt args).map (·.ty))
-      else .choice ((List.range r.cases.length).map fun t => (r.caseFields args t).map (·.1.ty))
+      else .choice (r.payloadTypes args)
   | _ => .value
 
 /-- The transfer of an aggregate must keep every nested descriptor and

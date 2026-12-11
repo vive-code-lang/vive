@@ -13,7 +13,8 @@ open FrameOccupancy.Composition (Certificate Inputs)
 variable {s : Service σ} {req : Replay.Request p f}
 
 theorem retired (entries : Accounts (retained req :: ks.map (·.caller)) taken_) :
-    disposed req ks m = (total taken_).apply m := unwind_inventory entries m
+    disposed req ks m = (total taken_).apply m :=
+  (unwind_active (retained req) ks m).trans (unwind_inventory entries m)
 
 theorem disposal (funds : assets (retained req) ks .capacity ≤ m.held) :
     Balance (assets (retained req) ks) m (fun _ => 0) (disposed req ks m) := by

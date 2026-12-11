@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Available
 import ViveProofs.Renderer.Views.Paint.Machine
+import ViveProofs.Renderer.Views.Paint.Opening
 
 /-! Capture the non-index operands at entry to the fast fill.
     Changing the cursor slot preserves their values in the
@@ -22,7 +23,7 @@ private theorem savedWord (cur : Current im notes policy scope m f start pc s cs
     have valid : i < args.size := by
       obtain ⟨_,hit,_⟩ := Result.bind_ok read
       exact (Array.getElem?_eq_some_iff.mp (Workers.live_cell hit)).1
-    rw [eq,entrySlots,Array.getElem?_append_left valid] at same
+    rw [eq,entrySlots_arg valid] at same
     exact ⟨n,by simpa only [readArg,liveAt,same] using read⟩
 
 private theorem stable (h : Storage len m s cs locs) [Named locs vars] (read : readArg s arg = .ok n) (ok : steady vars i arg expr) :

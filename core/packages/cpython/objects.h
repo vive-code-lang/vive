@@ -45,6 +45,20 @@ static inline PyObject *vive_cpython_bool(uint64_t flag) {
 #define vive_cpython_overflow() PyExc_OverflowError
 #define vive_cpython_type_error() PyExc_TypeError
 
+#if PY_VERSION_HEX < 0x030C0000
+// Assigning __traceback__ = None can leave a new reference to None here.
+static inline PyObject *vive_cpython_traceback(PyObject *error) {
+  PyObject *trace = PyException_GetTraceback(error);
+  if (trace == Py_None) {
+    Py_DECREF(trace);
+    return NULL;
+  }
+  return trace;
+}
+#else
+#define vive_cpython_traceback PyException_GetTraceback
+#endif
+
 static inline void vive_cpython_fetch_error(PyObject **kind, PyObject **value, PyObject **trace) {
   PyErr_Fetch(kind, value, trace);
 #if PY_VERSION_HEX < 0x030C0000

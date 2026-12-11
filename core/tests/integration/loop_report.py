@@ -8,7 +8,6 @@ from tempfile import TemporaryDirectory
 
 CORE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(CORE.parent))
-from benchmarks.cases.ports.ffmpeg.video.sobel_rows.source import write_source as sobel_source
 BIN = CORE / ".lake/build/bin"
 PCM = CORE / "tests/fixtures/media/pcm.vive"
 HOSTS = CORE / "tests/integration/checked_optimizer/hosts.vive"
@@ -18,19 +17,22 @@ PLANAR = CORE / "tests/fixtures/media/planar.vive"
 
 
 def report(binary, source, root, instance, target):
-    run = subprocess.run([binary / "vive", "loops", source, root, "--proc", instance,
+    worker = [] if instance is None else ["--proc", instance]
+    run = subprocess.run([binary / "vive", "loops", source, root, *worker,
                           "--target", target, "--json"], capture_output=True, text=True)
     return run.returncode, json.loads(run.stdout)
 
 
-def selected(binary, file, name):
-    status, data = report(binary, file, name, name, "c")
+def selected(binary, file, name, *, linked=False):
+    status, data = report(binary, file, name, None if linked else name, "c")
     assert status == 0, data
     return [o for p in data["profiles"] for o in p["plan"]["offers"]
             if o["disposition"] == "selected"]
 
 
 def main():
+    from benchmarks.cases.ports.ffmpeg.video.sobel_rows.source import write_source as sobel_source
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin-dir", type=Path, default=BIN)
     binary = parser.parse_args().bin_dir
@@ -41,6 +43,31 @@ def main():
     aliases = {s["symbol"]: s["source"] for s in pcm["sourceInstances"]}
     assert all(aliases[w["instance"]] == "pcm_16_ll" for w in workers)
     assert any(o["disposition"] == "selected" for w in workers for o in w["offers"])
+
+    with TemporaryDirectory() as tmp:
+        for name, offset in (("alpha", 11), ("beta", 15)):
+            (Path(tmp) / f"{name}.vive").write_text(
+                f"module {name}; pub domain W = 0..99; pub compute(x:W) -> W => {offset} + x;")
+        source = Path(tmp) / "caller.vive"
+        source.write_text("import alpha as a\nimport beta as b\nfn caller(x:word) -> word\n"
+                          "  first := a.compute(x)?\n  return first +% b.compute(x)?\n")
+        status, shared = report(binary, source, "caller", "compute", "c")
+        assert status == 0 and {p["source"] for p in shared["profiles"]} == {"compute"}, shared
+        workers = [s["symbol"] for s in shared["sourceInstances"] if s["source"] == "compute"]
+        assert len(set(workers)) == 2
+        for worker in workers:
+            status, exact = report(binary, source, "caller", worker, "c")
+            assert status == 0 and {p["plan"]["instance"] for p in exact["profiles"]} == {worker}
+
+        # An unused declaration with the same spelling cannot own a generated worker.
+        body = "proc digest in x:word h?:word ok = h err =\n  value.hash h x\n  return ok\nend\n"
+        source.write_text(body)
+        status, plain = report(binary, source, "digest", "digest", "c")
+        assert status == 0, plain
+        helper = next(s["symbol"] for s in plain["sourceInstances"] if s["source"] is None)
+        source.write_text(body + f"proc {helper} in x:word ok = err =\n  return ok\nend\n")
+        status, collision = report(binary, source, "digest", helper, "c")
+        assert status == 0 and collision["sourceInstances"] == plain["sourceInstances"], collision
 
     studies = CORE.parent / "benchmarks/studies"
     for path, proc, kind in [
@@ -73,6 +100,19 @@ def main():
     assert any(o.get("tiling", {}).get("shuffleTile") for o in selected(binary, rgba, "transpose_rgba"))
 
     with TemporaryDirectory() as tmp:
+        maps = Path(tmp) / "maps.vive"
+        maps.write_text("""private proc mix in sample:word bias:word ok = err =
+  xor sample sample bias
+  return ok
+end
+map widen u8 u16be mix with word
+map swap u16le u16be mix with word
+""")
+        for root, identity in [("widen", False), ("swap", True)]:
+            offer, = selected(binary, maps, root)
+            assert ("identity arm" in offer["recipe"]) == identity
+            assert ("identity arm requires context = 0" in offer["guards"]) == identity
+
         rows = Path(tmp) / "rows.vive"
         # All rows are edge strips. A single rectangle preflight still wins.
         rows.write_text("""defaults word wrapping
@@ -128,6 +168,8 @@ fn combine src lut:bytes edit dst:mutbytes
         (source, "sum_u32le", "sum_u32le", "fitted strided map"),
         (source, "subtract_broadcast", "subtract_broadcast", "fitted floating-point map"),
         (source, "sum_u64le", "sum_u64le", "grouped lanes"),
+        (CORE / "std/int32_rows.vive", "convert_int32_inplace", "int32_integer_6",
+         "invariant selection of fitted maps"),
     ]:
         status, data = report(binary, path, entry, proc, "c")
         assert status == 0 and any(o["disposition"] == "selected" and o["recipe"] == recipe

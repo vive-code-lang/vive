@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ScopedRecords
+import Vive.Core.Check.Type
 
 namespace Vive.Core
 
@@ -26,36 +26,6 @@ inductive Typing.Formed (lookup : String → Option Record) (params : List Strin
   | compact : Formed lookup params false elem → Formed lookup params localOK (.compact elem)
 
 namespace Check
-mutual
-def validType (record : String → Result Record) (params : List String) (scopedSlot : Bool) : Ty → Result Unit
-  | .word | .octet | .integer _ | .fp _ | .owner => pure ()
-  | .boolean => pure ()
-  | .host _ => throw "a borrowed host view cannot be stored or used as a type argument"
-  | .span => throw "a borrowed span cannot be stored or used as a type argument"
-  | .bytes | .mutbytes | .packedBytes .. => throw "a borrowed byte view cannot be stored or used as a type argument"
-  | .ref _ => throw "a borrowed reference cannot be stored or used as a type argument"
-  | .view .. | .slice _ => throw "a borrowed slice cannot be stored or used as a type argument"
-  | .var n => unless params.contains n do throw s!"unknown type parameter '{n}'"
-  | .named n args => do
-    let r ← record n
-    if scopedSlot && !r.vtable.isEmpty then throw s!"'{n}' requires a borrowed interface receiver"
-    if r.isHostView then throw "borrowed host records require a call-scoped slot"
-    unless args.length == r.params.length do throw s!"'{n}' expects {r.params.length} type arguments"
-    if r.isScoped && !scopedSlot then
-      throw s!"scoped record '{n}' cannot be stored or used as a type argument"
-    validArguments record params args
-  | .destination e =>
-    if scopedSlot then validType record params false e
-    else throw "a destination needs its exact arena view"
-  | .arrayPrefix _ e =>
-    if scopedSlot then validType record params false e
-    else throw "an array prefix cannot be stored or used as a type argument"
-  | .destinations e | .array _ e | .cell e | .buf e | .slots e | .compact e => validType record params false e
-
-private def validArguments (record : String → Result Record) (params : List String) : List Ty → Result Unit
-  | [] => pure ()
-  | ty :: rest => do validType record params false ty; validArguments record params rest
-end
 
 private theorem named_iff :
     Typing.Formed lookup params localOK (.named name args) ↔
@@ -67,21 +37,21 @@ private theorem named_iff :
   · rintro ⟨_,h₁,h₂,h₃,h₄,h₅,h₆⟩; exact .named h₁ h₂ h₃ h₄ h₅ h₆
 
 /-- Exact for any lookup implementation, including the index used during admission. -/
-theorem validType_iff (record : String → Result Record) (params : List String) (localOK : Bool) (ty : Ty) :
-    validType record params localOK ty = .ok () ↔ Typing.Formed (fun n => (record n).toOption) params localOK ty := by
+theorem validType_iff (record : String → Option Record) (params : List String) (localOK : Bool) (ty : Ty) :
+    validType record params localOK ty = .ok () ↔ Typing.Formed record params localOK ty := by
   induction ty using Ty.rec (motive_2 := fun args =>
-    validArguments record params args = .ok () ↔ ∀ t ∈ args, Typing.Formed (fun n => (record n).toOption) params false t)
+    validTypeArgs record params args = .ok () ↔ ∀ t ∈ args, Typing.Formed record params false t)
       generalizing localOK
-  case nil => simp [validArguments, pure, Except.pure]
+  case nil => simp [validTypeArgs, pure, Except.pure]
   case cons t ts first rest =>
-    rw [validArguments, List.forall_mem_cons, ← first, ← rest]
+    rw [validTypeArgs, List.forall_mem_cons, ← first, ← rest]
     cases validType record params false t <;> simp [bind,Except.bind]
   case named n args ih =>
     rw [validType, named_iff, ← ih]
     cases h : record n with
-    | error e => simp [h,bind,Except.bind,Except.toOption]
-    | ok r =>
-      simp [h,bind,Except.bind,Except.toOption,pure,Except.pure,throw]
+    | none => simp [h,requireRecord,bind,Except.bind]
+    | some r =>
+      simp [h,requireRecord,bind,Except.bind,pure,Except.pure,throw]
       repeat (first | split | simp_all)
   case var n =>
     constructor
@@ -105,4 +75,10 @@ theorem validType_iff (record : String → Result Record) (params : List String)
       exact ⟨fun h => by constructor; exact h, fun h => by cases h; assumption⟩
 
 end Check
+
+instance : Decidable (Typing.Formed lookup ps localOK t) :=
+  match h : Check.validType lookup ps localOK t with
+  | .ok () => isTrue ((Check.validType_iff ..).mp h)
+  | .error _ => isFalse fun ok => by cases h.symm.trans ((Check.validType_iff ..).mpr ok)
+
 end Vive.Core

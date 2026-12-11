@@ -3,6 +3,7 @@ import Vive.C.Objects.Machine.Destructors
 import Vive.C.Objects.Machine.Scoped
 import Vive.C.Objects.Machine.Packed
 import Vive.C.Views.Worker.Calls
+import Vive.C.Views.Comparison
 
 namespace Vive.C.Objects.Machine
 open Scalar (Expr Place Tokens)
@@ -25,9 +26,7 @@ private def parsePlain : Tokens → Option Block
   | [.name "return",.name "true",.symbol ";"] => some (.ret true)
   | [.name "return",.name "false",.symbol ";"] => some (.ret false)
   | tokens => do
-    if let some (t,[]) := Views.Transfer.parse tokens then
-      let (guard_,_) ← Views.Transfer.preamble tokens
-      return .byte (guard_.map Prod.fst) t
+    if let some (b,[]) := Views.Transfer.parseWith Block.byte tokens then return b
     if let some (t,[]) := Views.Packed.parse tokens then return .packed t
     let (f,[]) ← Scalar.Parser.fragment tokens | none
     match f with
@@ -66,6 +65,16 @@ structure Support where
 def support (ds : List String) : Support :=
   let reg := Declarations.registry ds
   ⟨reg,references ds,Cleanup.parse reg ds⟩
+
+/-- Keep declaration boundaries while sharing lines across all three readers. -/
+private def readHeaders (ds : List String) : Support :=
+  let blocks := ds.map (·.splitOn "\n")
+  let reg := blocks.flatMap Declarations.readHeader
+  ⟨reg, blocks.flatMap referencesIn, blocks.flatMap (Cleanup.readHeader reg)⟩
+
+@[csimp] private theorem support_eq : support = readHeaders := by
+  funext ds
+  simp only [support,readHeaders,Declarations.registry,references,Cleanup.parse,List.flatMap_map,Function.comp_def]
 
 structure Code extends Support where
   signed : Bool

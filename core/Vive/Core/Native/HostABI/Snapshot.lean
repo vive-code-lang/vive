@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Object
 import Vive.Core.Native.HostABI.Adapters
+import Vive.Core.IR.CaseFields
 
 /-! A private aggregate lives inline in a typed host carrier. A
     copyable snapshot records readiness. A move-only owner records the
@@ -51,7 +52,7 @@ def declarations (p : Checked) (l : Layout) (owned : Std.HashSet Ty) (roots : Li
       unless Foreign.admitsOwner p.records t do throw (Foreign.ownerRefusal p.records t)
     if (← reachableTypes p owners).any Ty.isBorrowed then
       throw "persistent state cannot contain a call-scoped borrow"
-  let mut out : Array Object.Declaration := if owned.isEmpty then #[] else #[{text := "#include \"vive_core.h\""}]
+  let mut out : Array Object.Declaration := if owned.isEmpty then #[] else #[{text := hostInclude}]
   for t in ← headerTypes p roots do
     if !(t matches .named .. | .array ..) then continue
     let d ← if l.isPublicObject t then objectDeclaration p l t true else headerProduct p l t
@@ -93,16 +94,13 @@ private partial def validate (l : Layout) (p : Checked) (t : Ty) (x refuse : Str
     return [s!"for (size_t {i}=0; {i}<{n}; ++{i}) " ++ "{ " ++ String.intercalate " " body ++ " }"]
   let .named name args := t | return []
   let r := (p.records.find? (·.name == name)).get!
-  let fields := (r.fieldsAt args).zipIdx.map fun (f,i) => validate l p f.ty s!"{x}.{l.field t i}" refuse depth
-  if r.cases.isEmpty then return fields.flatten
-  let mut cases := [s!"if ({x}.tag >= {r.cases.length}) {refuse}"]
-  let mut remaining := fields
-  for ((_,size),ordinal) in r.cases.zipIdx do
-    let checks := (remaining.take size).flatten
-    remaining := remaining.drop size
-    unless checks.isEmpty do
-      cases := (s!"if ({x}.tag == {ordinal}) " ++ "{ " ++ String.intercalate " " checks ++ " }") :: cases
-  return cases.reverse
+  let check := fun ((f,i) : Field × Nat) => validate l p f.ty s!"{x}.{l.field t i}" refuse depth
+  if r.cases.isEmpty then return (r.fieldsAt args).zipIdx.flatMap check
+  let cases := (r.casesAt args).zipIdx.filterMap fun ((_,fields),ordinal) =>
+    let checks := fields.flatMap check
+    if checks.isEmpty then none
+    else some (s!"if ({x}.tag == {ordinal}) " ++ "{ " ++ String.intercalate " " checks ++ " }")
+  return s!"if ({x}.tag >= {r.cases.length}) {refuse}" :: cases
 
 def inputChecks (l : Layout) (p : Checked) (t : Ty) (i : Nat) (failure : String) : List String :=
   let refuse := "return " ++ failure ++ ";"

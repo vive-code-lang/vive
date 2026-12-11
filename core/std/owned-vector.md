@@ -9,11 +9,13 @@ reservation allocates a buffer that later calls can reuse. Choose a
 copyable row type with a zero initializer. Keep the fields under the
 library's control.
 
+<!-- vive:check -->
 ```vive
-import std/small_buffer.vive
+imports std/small_buffer
+
 struct Interval start width:word
 
-fn finish() -> :word
+fn finish() -> word
   using rows:SmallBuffer<Interval> = ..0
   rows.small_push_reserved(Interval(5 8))?
   expand EditSmall cells rows
@@ -39,6 +41,7 @@ edits rows on both sides of the first allocation.
 
 Use `buffer.repeat` to initialize a fresh buffer from one copyable value. The element type comes from the buffer. This example creates independently editable counters without a library import.
 
+<!-- vive:check -->
 ```vive
 places: word
 record Counter value:word derive copy forget
@@ -48,9 +51,11 @@ fn counters(n:word) -> rows:buffer<Counter>
   buffer.repeat rows n seed ?
 ```
 
-On success, length and capacity both equal `n`. Zero elements require no storage. Allocation refusal leaves the destination vacant. The seed remains live on both exits. Use `buffer.init` to reserve capacity with an empty live prefix.
+On success, length and capacity both equal `n`. Zero elements require no storage. Allocation refusal leaves the destination vacant. The count and seed keep their values on both exits, so you can supply read-only inputs directly. Use `buffer.init` to reserve capacity with an empty live prefix.
 
 The checked worker copies the first element and repeatedly extends the initialized prefix. Native code can request zeroed storage for all-zero scalar and record values. This preserves floating-point bits, including negative zero. Page allocation depends on the allocator.
+
+The `sourceFramed` certificate covers the generic seed copy and the assignment selected for a live `word` seed. The [worker proof](../Vive/Core/Reference/Library/BufferRepeat/Worker.lean) bounds both forms by 391 reference-machine steps, including allocation refusal. [Check the last word in a repeated buffer](../tests/integration/place_values/copy_elements.vive).
 
 Write `using rows := vector_filled(n, seed)?` to infer the element type
 from the seed. [vector_filled.vive](vector_filled.vive) supplies just this
@@ -76,7 +81,10 @@ with the seed. It preserves the live prefix and can leave spare capacity,
 including on the first allocation. The seed defaults to `0`. For records,
 supply a copyable seed such as `(Entry(..0))`.
 
+<!-- vive:check -->
 ```vive
+imports std/owned_vector
+
 fn increment edit counts:Vector<word> index:word
   EnsureLength counts (index + 1)
   counts[index]++
@@ -195,11 +203,11 @@ measures this on initialized storage and on the reserved tail.
 
 ## Follow one record through both exits
 
-After [building Core](../README.md#try-it), run the [sensor example](../examples/owned-records.vive) from `core/`.
+After [building Core](../README.md#try-it), run the [sensor example](../examples/owned-records.vive) from the repository root.
 
 ```sh
-.lake/build/bin/vive run examples/owned-records.vive
-.lake/build/bin/vive run examples/owned-records.vive --deny-allocation 1
+./vive run core/examples/owned-records.vive
+./vive run core/examples/owned-records.vive --deny-allocation 1
 ```
 
 The first command prints `{"status":"ok","result":42}`. The program packs a sensor ID of `7` and an allocation holding `35` into a `Reading`. It pushes the record, pops it, unpacks the fields and adds the sample to the ID. Pushing and popping move the sample allocation with the record.
@@ -212,7 +220,7 @@ call vector_push<Reading> readings entry -> pop drop_entry
 
 On `pop` the vector holds the record and `entry` is vacant. On `drop_entry` the caller still holds `entry` and the empty vector. That path drops the record and then the vector. A caller that wants to retry can reuse both. The procedure declaration expresses this as `edit vec take item ! item`. `edit` keeps the vector live across the call, `take` transfers the item on success and `! item` gives it back on refusal. In a Core `proc`, `item:T` denotes a live input and `item?:T` a vacant slot.
 
-The [reference runner](../Vive/Core/Reference/WordEntry.lean) counts nonempty allocations and growth requests from zero. Use `--deny-allocation 0` to refuse the sample itself. `--max-elements N` changes the reference memory budget, which defaults to 1,048,576 live owner words and storage slots. Exceeding it takes the program's allocation-refusal edge. `--fuel N` changes the instruction budget, which defaults to 100,000 across calls. Exhaustion there reports an interpreter error. Native executables use the host allocator.
+The [reference runner](../Vive/Compiler/HostCall/Command.lean) counts nonempty allocations and growth requests from zero. Use `--deny-allocation 0` to refuse the sample itself. `--max-elements N` changes the reference memory budget, which defaults to 1,048,576 live owner words and storage slots. Exceeding it takes the program's allocation-refusal edge. `--fuel N` changes the instruction budget, which defaults to 100,000 across calls. Exhaustion there reports an interpreter error. Native executables use the host allocator.
 
 ## Choose an edit
 

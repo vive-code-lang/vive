@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Coverage.ProviderUnit
+import Vive.Compiler.Coverage.Products
+import Vive.Compiler.ProofReport.Claims
 import Vive.C.Sync.Workers.Link
 import Vive.C.Sync.Source.Comparison
 import Vive.C.Sync.Lock.Typed.Observed
@@ -32,20 +33,19 @@ private def synchronize (graph : Checked) (rows : List (CheckedProc × Role)) (m
   let report := withField claim "stage" (encode (if external_ then "export" else "lowering"))
   return withField (counted report [("workers",encode rows.length)]) "instances" (.array entries.reverse)
 
-private def prefixedUnit (graph : Checked) (root : String) (units : Products) :=
-  let lowering := Thunk.mk fun _ => (publicRequest.prepare graph root).map (·.lowering)
-  providerUnit graph root {units with lowering}
+private def prefixedUnit (units : Products) :=
+  Products.providerUnit {units with lowering := units.publicLowering}
 
 private def handshake (graph : Checked) (root : String) (units : Products) : Option Value := do
   let p := graph.declineAssembly
   let r ← C.Sync.Source.reference p root
   let source ← C.Sync.Joined.certify? p r.body
   let timed := C.Sync.Source.select r.found source.config source.seed
-  match prefixedUnit graph root units with
+  match prefixedUnit units with
   | .error why => return unsupported graph root none why
   | .ok (m,u,exported) =>
     let worker := m.symbol root
-    if exported && C.Sync.Native.target u publicRequest.symbol != some worker then
+    if exported && C.Sync.Native.target u units.request.symbol != some worker then
       return unsupported graph root none "expected the masked public wrapper and publication on success"
     match C.Sync.Native.certify (C.Sync.Native.program u) worker source.config source.seed with
     | .error why => return unsupported graph root none why
@@ -83,12 +83,12 @@ private def mutexEdit (graph : Checked) (root : String) (units : Products) : Opt
   let r ← Typed.reference p root
   let c ← suggest p r.body
   let _ ← Typed.select r.found c
-  match prefixedUnit graph root units with
+  match prefixedUnit units with
   | .error why => return unsupported graph root none why
   | .ok (m,u,pub) =>
     let worker := m.symbol root
     unless Plan (program u) worker c do return unsupported graph root none "expected the same shared edit and recovery in the emitted worker"
-    if pub && target u publicRequest.symbol != some worker then return unsupported graph root none "expected the masked public caller"
+    if pub && target u units.request.symbol != some worker then return unsupported graph root none "expected the masked public caller"
     let names := if pub then ["ViveProofs.Protocols.Sync.Locks.Issued.corresponding","ViveProofs.Protocols.Sync.Locks.Issued.realizes","ViveProofs.Protocols.Sync.Locks.Issued.observed","ViveProofs.Protocols.Sync.Locks.Issued.budget"] else []
     let report := conditional (names ++ ["Vive.C.Sync.Lock.Typed.Checked.worker","Vive.C.Sync.Lock.Typed.Plan.returns","Vive.C.Sync.Lock.Plan.fuel","Vive.C.Sync.Lock.Typed.Checked.returned"])
       [s!"After successful creation the source and emitted client both add the input to {c.initial}. If the second try-lock succeeds, they add {c.accepted} for inputs below {c.limit} and {c.refused} otherwise, modulo 2^64. A declined try-lock preserves the first sum, including edits made by the refusing callback",
@@ -104,11 +104,11 @@ private def taskPair (graph : Checked) (root : String) (units : Products) : Opti
   let r ← C.Sync.Source.reference p root
   let c ← suggest p r.body
   let pl ← (select r.found c).toOption
-  match prefixedUnit graph root units with
+  match prefixedUnit units with
   | .error why => return unsupported graph root none why
   | .ok (m,u,pub) =>
     let worker := m.symbol root
-    if pub && Generated.target u publicRequest.symbol != some worker then return unsupported graph root none "expected the masked public caller"
+    if pub && Generated.target u units.request.symbol != some worker then return unsupported graph root none "expected the masked public caller"
     match Generated.certify (program u) worker c with
     | .error why => return unsupported graph root none why
     | .ok client =>
@@ -129,15 +129,17 @@ private def transferMethods (graph : Checked) (root : String) (units : Products)
   let p := graph.declineAssembly
   let rows := p.procs.filterMap fun q => (C.Sync.Carried.role q.decl.sourceName).map (q,·)
   guard (!rows.isEmpty)
-  match prefixedUnit graph root units with
+  match prefixedUnit units with
   | .error why => return unsupported graph root none why
   | .ok (m,u,pub) =>
     let mut methods := []
+    let mut programs : Programs u := {}
     for (q,op) in rows do
       let sym := m.symbol q.decl.name
       let ref_ ← C.Sync.Source.reference p q.decl.name
-      let some linked := link? ref_.found u sym op
+      let some (linked,next) := linkWith ref_.found u sym op programs
         | return unsupported graph q.decl.name none "expected the same shared-cell transfer and live outcomes in the typed and emitted methods"
+      programs := next
       let name := [("procedure",encode q.decl.name),("provider",encode op.symbol),("worker",encode sym)]
       let details := if op.payload.isSome then [("element",encode linked.target.ty.name),("elementBytes",encode linked.target.ty.size.toNat)] else []
       methods := object (name ++ details) :: methods
@@ -159,7 +161,7 @@ def renderedSyncReports (graph : Checked) (root : String) (units : Products) : L
     (mutexEdit graph root units).toList.map ("renderedMutexEdit",·) ++ (taskPair graph root units).toList.map ("renderedTaskPair",·) ++
     (transferMethods graph root units).toList.map ("renderedSharedCells",·)
   if rows.isEmpty then join else
-  let claim := match providerUnit graph root units with
+  let claim := match units.providerUnit with
     | .error why => unsupported graph root none why
     | .ok (m,u,ext) => synchronize p rows m u ext
   [("renderedAtomics",claim)] ++ join

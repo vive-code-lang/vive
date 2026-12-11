@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import bind_inputs, Diagnostic, export, load, Provider
+from surface.tests.native import bind_inputs, Diagnostic, export, load, Provider, request
 
 HERE = Path(__file__).resolve().parents[1] / 'records/native-outcome-inputs'
 
@@ -16,6 +16,24 @@ class NativeRecordOutcomeInputs(unittest.TestCase):
         cls.packet = json.loads((HERE / 'CASES.json').read_text())
         cls.plan = json.loads((HERE / 'PLAN.json').read_text())
         cls.source = (HERE / 'source.vive').read_text()
+
+    def test_typed_call_binds_named_fields_and_only_the_active_payload(self):
+        def run(entry, *args):
+            return request('run', path=str(HERE / 'source.vive'), entry=entry,
+                           inputs=list(args))['observation']
+
+        raw = '18446744073709551615'
+        extra = dict(ready=False, raw=raw, value=-3)
+        item = dict(value=-7, ready=True, raw=21)
+        ok = dict(tag='Ok', payload=[item])
+        mixed = dict(tag='Mixed', payload=[1, dict(value=-5, raw=raw, ready=True), False])
+        self.assertEqual(run('combine', ok, 2, extra), dict(status='ok', value=mixed))
+        err = dict(tag='Err', payload=[0])
+        self.assertEqual(run('result_echo', err), dict(status='ok', value=err))
+        with self.assertRaisesRegex(Diagnostic, r'\.ready'):
+            run('result_echo', dict(tag='Ok', payload=[dict(item, ready=1)]))
+        item['value'] = -1
+        self.assertEqual(run('unused_result', ok), dict(status='trap'))
 
     def test_manual_parameter_widths_formals_and_input_record_closure(self):
         checked = load(HERE / 'source.vive'); prefix = 'native_compound_inputs.'

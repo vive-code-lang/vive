@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.MemberNames
 import Vive.C.Resources.Declaration
 import Vive.C.Resources.Shape
 import Vive.C.Scalar.Header.Tokens
@@ -19,8 +20,6 @@ inductive Layout where
   deriving Repr,DecidableEq
 
 abbrev Types := List (String × Layout)
-def memberName (i : Nat) := "f" ++ toString i
-
 private def fields (offset : Nat) (acc : List String) : Tokens → Option (List String × Tokens)
   | .name ty :: .name field :: .symbol ";" :: ts =>
     if field = memberName offset then fields (offset+1) (ty :: acc) ts else none
@@ -46,6 +45,10 @@ private def tagged (discr : String) : Tokens → Option (String × Layout)
   | .symbol "}" :: rest => alias_ (.tagged discr []) rest
   | _ => none
 
+private def product (ts : Tokens) : Option (String × Layout) := do
+  let (row,tail) ← fields 0 [] ts
+  alias_ (.product row) tail
+
 private def structure_ : Tokens → Option (String × Layout)
   | .name "unsigned" :: .name "char" :: .name "unused" :: .symbol ";" :: .symbol "}" :: ts =>
     alias_ (.product []) ts
@@ -55,9 +58,7 @@ private def structure_ : Tokens → Option (String × Layout)
     let ([fields],rest) ← arms ts.length 0 ts | none
     alias_ (.nullable fields) rest
   | .name disc :: .name "tag" :: .symbol ";" :: ts => tagged disc ts
-  | ts => do
-    let (row,tail) ← fields 0 [] ts
-    alias_ (.product row) tail
+  | ts => product ts
 
 private def cellType (ts : Tokens) := do
   let ts ← Scalar.Header.consume "void *data;" ts

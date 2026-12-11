@@ -58,7 +58,7 @@ private theorem empty (end_ : visit v r k = none) :
   let a := state v r k s
   let b := open_ v r k s
   have flag : (handleAt v r k).toUInt64 = 0 := by simp [handleAt,end_]
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=7) (s:=a) ?_ rfl
   refine At.advance (g.body.site 0) (ok:=true) (t:=b) (after:=m) rfl ?_
   refine At.zero (g.body.site 1) _ rfl (fun _ => ?_) (fun no => (no flag).elim)
@@ -80,14 +80,14 @@ private theorem present (ready : Prepared v r s k) (hit : visit v r k = some i) 
   obtain ⟨_,t,step,ok,same⟩ := Side.worker (pol:=pol) (m:=m) g.advance v s r j h ready.ready
   have ran : ∃ fuel, Returns p pol fuel (Machine.frame q (args v r k s none)) m true (args v r j t val) m := by
     let b := open_ v r k s
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=7) (s:=state v r k s) ?_ rfl
     refine At.advance (g.body.site 0) (ok:=true) (t:=b) (after:=m) rfl ?_
     refine testZero (g.body.site 1) fit rfl (fun inc => (ne inc).elim) (fun _ => ?_)
-    refine At.call g.get (g.body.site 2) (·.set 2 val) got rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    refine At.call g.get (g.body.site 2) (·.set 2 val) got rfl (restore_set rfl) ?_
     refine At.borrow (g.body.site 3) v.table rfl ?_
     refine At.call g.take (g.body.site 4) (fun b => (b.set 4 (some t.value)).set 5 (reg (handleAt v r j))) step rfl
-      (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
+      (restore_pair rfl) ?_
     refine At.clear (g.body.site 9) 3 rfl ?_
     refine At.advance (g.body.site 5) (ok:=true) (t:=(state v r j t).set 2 val) (after:=m) rfl ?_
     exact At.finish (g.body.site 6) (args v r j t val) rfl ⟨rfl,rfl,rfl⟩

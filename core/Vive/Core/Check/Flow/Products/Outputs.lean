@@ -46,7 +46,7 @@ private theorem supplied (x : α) (k : α → Result β) : (Except.ok x >>= k) =
 
 theorem Matched.pack_out (h : Matched c g) (schema : Schema g) (types : HasOperands g (.pack dst ids))
     (ran : transfer c pc blocked s (.pack dst ids) = .ok out) : Output g s (.pack dst ids) out := by
-  refine ⟨?_,by simp [AccessFacts.Sources,Typing.writeRoots,Typing.loanSource]⟩
+  refine ⟨?_,fun _ _ _ _ hit => (List.not_mem_nil hit).elim⟩
   rw [pack_result]
   cases named : (c.slot dst).origins
   · rw [h.none_ _ named]
@@ -57,6 +57,7 @@ theorem Matched.pack_out (h : Matched c g) (schema : Schema g) (types : HasOpera
     collected action
   obtain ⟨roots,hit,_⟩ := source_pack named ran
   have own := h.named dst _ _ named hit
+  change c.names.resolve _ = .ok roots at hit
   rw [own]
   rcases schema.root_shape (Bounded.pack types).1 (Typing.fields_own types.1.2) own with ⟨a,rfl⟩ | ⟨a,b,rfl⟩
   all_goals
@@ -68,7 +69,7 @@ theorem Matched.pack_out (h : Matched c g) (schema : Schema g) (types : HasOpera
 
 theorem Matched.inject_out (h : Matched c g) (schema : Schema g) (types : HasOperands g (.inject dst tag ids))
     (ran : transfer c pc blocked s (.inject dst tag ids) = .ok out) : Output g s (.inject dst tag ids) out := by
-  refine ⟨?_,by simp [AccessFacts.Sources,Typing.writeRoots,Typing.loanSource]⟩
+  refine ⟨?_,fun _ _ _ _ hit => (List.not_mem_nil hit).elim⟩
   rw [inject_result]
   cases named : (c.slot dst).exactRoot?
   · have bare : g.roots dst = none := by

@@ -42,10 +42,10 @@ def fresh_ (m : Memory) : Tape := ⟨fresh m 0,0⟩
 
 theorem side (g : Body q blank 2) :
     ∃ fuel, Returns p pol fuel (Machine.frame q #[none]) m true #[some (fresh_ m).value] (identity m) := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g (n:=3) (s:=Bank.empty) ?_ rfl
   refine Resident.KeySort.Planning.zero (g.site 0) rfl ?_
-  refine At.write (g.site 1) 2 0 rfl ?_
+  refine At.set (g.site 1) 0 rfl ?_
   refine At.advance (g.site 2) (ok:=true) (t:=Bank.empty.set 0 (some (fresh_ m).value)) (after:=identity m) rfl ?_
   exact At.finish (g.site 3) #[some (fresh_ m).value] rfl ⟨rfl,rfl,rfl⟩
 
@@ -67,11 +67,11 @@ theorem worker (g : Layout p q) (v : Arena) :
   obtain ⟨_,ran⟩ := side (p:=p) (pol:=pol) (m:=m) g.callee
   let b := Bank.empty.set 0 (ref v.object)
   let out := some (Value.record [(fresh_ m).value,.word 0,.word 0])
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=5) (s:=b) ?_ rfl
   refine At.call g.target (g.body.site 0) (·.set 2 (some (fresh_ m).value)) ran rfl
-    (by exact Nat.le_refl 1) (restore_set (by simp) rfl) ?_
-  refine At.write (g.body.site 1) 3 0 rfl (At.write (g.body.site 2) 4 0 rfl ?_)
+    (restore_set rfl) ?_
+  refine At.set (g.body.site 1) 0 rfl (At.set (g.body.site 2) 0 rfl ?_)
   refine At.advance (g.body.site 3) (ok:=true) (t:=b.set 1 out) (after:=identity m) rfl ?_
   exact At.finish (g.body.site 4) (args v out) rfl ⟨rfl,rfl,rfl⟩
 

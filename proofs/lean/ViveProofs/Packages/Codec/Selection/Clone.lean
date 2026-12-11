@@ -11,8 +11,8 @@ theorem scope (d : Proc) : ValueInputs.bodyScope (procedure d) = procedure (Valu
   split <;> rfl
 
 private theorem reify (p : Checked) (d : Proc) (ln : Line) :
-    reifyInstruction (graph p) named key (procedure d) bindings locals (text ln) i more =
-    reifyInstruction p named key d bindings locals ln i more := by
+    reifyInstruction (.build (graph p) named key) (procedure d) bindings locals (text ln) i more =
+    reifyInstruction (.build p named key) d bindings locals ln i more := by
   simp only [reifyInstruction,method,← Check.indexedSlot]
   rfl
 
@@ -55,7 +55,7 @@ private theorem ok_bind (f : α → Result β) : (Except.ok x >>= f) = f x := rf
 private theorem pure_map (f : α → β) : (pure x : Result α).map f = .ok (f x) := rfl
 
 theorem cloned (tokens : Headers p) (inst : ProcInstance) :
-    clone (graph p) named spare inst symbol key = (clone p named spare inst symbol key).map template := by
+    clone (.build (graph p) named key) spare inst symbol = (clone (.build p named key) spare inst symbol).map template := by
   unfold clone
   simp only [pick,then_map,method]
   cases hit : p.procedure inst.name with
@@ -77,10 +77,12 @@ theorem cloned (tokens : Headers p) (inst : ProcInstance) :
         · simp [ident,template,ext,family,procedure,pure_map,at_] <;> rfl
       | none =>
         have loop (bindings) := visit (d:=q.decl) (bs:=bindings)
-          (f:=reifyInstruction p named key (ValueInputs.bodyScope q.decl) bindings)
-          (g:=reifyInstruction (graph p) named key (procedure (ValueInputs.bodyScope q.decl)) bindings)
+          (f:=reifyInstruction (.build p named key) (ValueInputs.bodyScope q.decl) bindings)
+          (g:=reifyInstruction (.build (graph p) named key) (procedure (ValueInputs.bodyScope q.decl)) bindings)
           (fun xs ln i more => reify p _ ln)
-        simp only [reach,ident,scope,loop,map_then]
+        simp only [reach]
+        rw [ident,scope]
+        simp only [loop,map_then]
         simp [template,ext,at_,procedure,pure_map] <;> rfl
 
 end ViveProofs.Packages.Codec.Select

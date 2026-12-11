@@ -1,18 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Objects
+import ViveProofs.Libraries.IndexedSort.Comparator
 import ViveProofs.Libraries.IndexedSort.Elements
 
 namespace ViveProofs.Libraries.IndexedSort
 
 open Vive.Core Reference Library
 open ViveProofs.Objects (Window)
-
-/-- A comparison worker on references to successfully decoded values.
-    The result is 0 for a pair to be exchanged by insertion and nonzero
-    for a pair already ordered. -/
-def Comparator (p : Checked) (pol : RunPolicy) (q : CheckedProc) (sh : ObjectShape) (ord : Order Value) :=
-  ∀ x y, Window.Loaded sh x → Window.Loaded sh y → ∀ m, ∃ fuel r,
-    Returns p pol fuel (Machine.frame q (pair x y 1)) m true (pair x y r) m ∧ Three ord x y r
 
 structure Workers (g : Kernel p q) (sh : ObjectShape) : Type where
   layout : ViveProofs.Objects.Law sh

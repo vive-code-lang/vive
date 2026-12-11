@@ -1,13 +1,12 @@
 """Compare independently advanced ordered-set position clones with stock Rust."""
 import argparse
 from itertools import product
-import json
 import os
 from pathlib import Path
 import subprocess as sp
 import tempfile
 
-from check import CORE, HERE, MAX, NATIVE, SRC, outputs, result_keys
+from check import Call, check_calls, CORE, HERE, MAX, NATIVE, SRC, outputs, result_keys
 
 
 def expected(case):
@@ -80,13 +79,13 @@ def check(tmp,sanitize):
     raw=''.join(' '.join(map(str,case))+'\n' for case in cases)
     rust=sp.check_output([tmp/'stock','clone'],input=raw,text=True).splitlines()
     native=outputs(tmp/'native',[(*case,-1) for case in cases])
-    refs=0
+    calls = []
     for i,(case,got,stock) in enumerate(zip(cases,native,rust,strict=True)):
         want=expected(case)
         assert got==f'1 {want}' and int(stock)==want,(case,got,stock,want)
         if i%179==0:
-            ref=json.loads(sp.check_output([NATIVE,'reference',SRC,'algebra_clone',*map(str,case),'--fuel','8000000']))
-            assert ref==dict(status='ok',result=want);refs+=1
+            calls.append(Call('algebra_clone', case, want, fuel=8_000_000))
+    check_calls(SRC, calls, CORE)
 
     trials=rescued=refused=0
     for n,m in [(0,0),(0,4),(5,5),(9,5),(17,1),(1,17)]:
@@ -116,7 +115,7 @@ def check(tmp,sanitize):
                     assert int(after[2])>count
                     rescued+=1
     assert rescued and refused
-    print(f'{len(cases)} clone histories, {refs} Reference, {trials} allocation histories, {rescued} clone refusals recovered by retry, {refused} refused calls')
+    print(f'{len(cases)} clone histories, {len(calls)} Reference, {trials} allocation histories, {rescued} clone refusals recovered by retry, {refused} refused calls')
 
 
 if __name__=='__main__':

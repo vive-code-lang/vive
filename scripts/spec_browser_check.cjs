@@ -8,10 +8,11 @@ const {launchBrowser, origin} = require('./browser.cjs');
 const root = path.resolve(__dirname, '..');
 const results = process.env.VIVE_SPEC_RESULTS || path.join(root, 'docs/spec/results');
 const screenshots = path.join(process.env.VIVE_SPEC_RESULTS || path.join(root, 'docs/vive/results'), 'screenshots');
-fs.mkdirSync(screenshots, {recursive:true});
 const routes = ['/surface/spec/SPEC.html', '/core/spec/SPEC.html'];
 
 (async () => {
+  const gitBase = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim();
+  fs.mkdirSync(screenshots, {recursive:true});
   const browser = await launchBrowser();
   const errors = [], matrix = [], origins = new Set();
   const context = await browser.newContext({viewport:{width:1440,height:1000}});
@@ -91,7 +92,7 @@ const routes = ['/surface/spec/SPEC.html', '/core/spec/SPEC.html'];
     await disk.close();
     assert.deepEqual(errors,[]);assert.deepEqual([...origins],[new URL(origin).origin]);
     const report={tool:'Chromium through Chrome DevTools Protocol and Playwright',version:browser.version(),matrix,errors,requestOrigins:[...origins],
-      git_base:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),
+      git_base:gitBase,
       reviewed_core_revision:JSON.parse(fs.readFileSync(path.join(root,'docs/spec/compatibility.json'),'utf8')).core_reviewed_commit,
       checks:['Real CDP DOM/CSS/Page/Network inspection and nonblank screenshot preflight','Both specs in both themes at four viewport widths','Local fonts/assets, static diagrams and no duplicate IDs','Chapter search, exact rule lookup with the keyboard, theme control and cross-layer rule navigation','Clipboard copy and explicit GIF play/pause','Reduced motion, print, no-JavaScript reading and file URLs'],
       limitation:'Selected browser/geometry checks, not a complete accessibility audit. Other engines recorded separately.'};

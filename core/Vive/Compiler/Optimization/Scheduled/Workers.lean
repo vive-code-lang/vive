@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Declarations.Linked
 import Vive.Compiler.Optimization.Scheduled.Plan
 import Vive.Compiler.Optimization.Banks.Dispatch
 
@@ -39,23 +40,26 @@ structure Certificate (p q : Checked) (name : String) (replay := false) where
   worker : Worker p q names name
   linked : Linked p q names
 
-private def selectWith (p q : Checked) (name : String) (names : Names) (need : Required p name names) : Option (Certificate p q name names.replay) := do
-  if sched : Banks.scheduled p ∧ Banks.scheduled q then
-    let worker ← read p q names name
-    if h : ∀ m ∈ names.entries, (read p q names m.1).any (·.before.decl.args.length == m.2) then
-      return ⟨sched.1,sched.2,names,rfl,need,worker,by
-        intro m member
-        have known := h m member
-        cases found : read p q names m.1 <;> simp only [found,Option.any_none,Option.any_some] at known
-        · contradiction
-        · exact ⟨_,eq_of_beq known⟩⟩
+private def selectWith (p q : Checked) (name : String) (sched : Banks.scheduled p ∧ Banks.scheduled q)
+    (names : Names) (need : Required p name names) : Option (Certificate p q name names.replay) := do
+  let worker ← read p q names name
+  -- The entry can also receive calls. Reuse its body proof while still
+  -- checking its incoming arity against each listed signature.
+  let lookup := fun n =>
+    if same : name = n then some (same ▸ worker) else read p q names n
+  if h : ∀ m ∈ names.entries, (lookup m.1).map (·.before.decl.args.length) = some m.2 then
+    return ⟨sched.1,sched.2,names,rfl,need,worker,by
+      intro m member
+      obtain ⟨w,_,arity⟩ := Option.map_eq_some'.mp (h m member)
+      exact ⟨w,arity⟩⟩
   none
 
-def select (p q : Checked) (name : String) (replay := false) : Option (Certificate p q name replay) := do
-  guard (Banks.scheduled p && Banks.scheduled q)
-  let entries := q.procs.map fun c => (c.decl.name,c.decl.args.length)
-  selectWith p q name ⟨entries,false,replay⟩ (fun h => by cases h) <|> do
-    let proof ← (Interleaving.Hosted.certify (Inspect.declarations p) p name).toOption
-    selectWith p q name ⟨entries,true,replay⟩ fun _ => ⟨proof⟩
+def select (p q : Checked) (name : String) (replay := false) : Option (Certificate p q name replay) :=
+  if sched : Banks.scheduled p ∧ Banks.scheduled q then
+    let entries := q.procs.map fun c => (c.decl.name,c.decl.args.length)
+    selectWith p q name sched ⟨entries,false,replay⟩ (fun h => by cases h) <|> do
+      let proof ← (Interleaving.Hosted.certify p.declarations p name).toOption
+      selectWith p q name sched ⟨entries,true,replay⟩ fun _ => ⟨proof⟩
+  else none
 
 end Vive.Compiler.Optimization.Scheduled

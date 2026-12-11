@@ -5,6 +5,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, check, export, load
+from surface.tools.native_frontend import request
 
 
 HERE = Path(__file__).resolve().parents[1] / 'records/field-replacement'
@@ -36,6 +37,37 @@ class RecordFieldReplacement(unittest.TestCase):
                 self.assertEqual(len(plan['input_formals']), layout['input_words'])
                 self.assertTrue(export(checked, entry)[0])
                 self.assertTrue(export(checked, entry, calls="shared")[0])
+
+    def test_numeric_updates_preserve_grouping_and_domain_checks(self):
+        program = check("""module updates;
+            pub domain Count = 0..99;
+            pub domain Word = 0..18446744073709551615;
+            record Row { total:Count; }
+            pub grouped(x:Count,y:Count)->Count {
+                row := Row(x);
+                row.total -= y + 1;
+                x += row.total;
+                return x;
+            }
+            pub shifted(x:Word,k:Count)->Word { x <<%= k; return x; }
+            pub step(x:Count,y:Count)->Count {
+                row := Row(y);
+                row.total--;
+                x++;
+                return x - row.total;
+            }
+        """)
+        for entry, inputs, expected in [
+            ('grouped', [8, 3], {'status': 'ok', 'value': 12}),
+            ('grouped', [2, 2], {'status': 'trap'}),
+            ('shifted', [4, 66], {'status': 'ok', 'value': 16}),
+            ('step', [7, 3], {'status': 'ok', 'value': 6}),
+            ('step', [7, 0], {'status': 'trap'}),
+            ('step', [99, 3], {'status': 'trap'}),
+        ]:
+            with self.subTest(entry=entry, inputs=inputs):
+                result = request('run', **program.fields, entry=entry, inputs=inputs)
+                self.assertEqual(result['observation'], expected)
 
     def test_field_must_exist(self):
         self.reject(self.source.replace('value.left =', 'value.absent ='), 'S_TYPE')

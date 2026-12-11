@@ -53,7 +53,7 @@ private theorem unchecked {g : Checked} {q : CheckedProc} {rs : List Nat} :
     scalarPermissions g q rs = q.decl.args.zipIdx.filterMap (fun (s,i) =>
       if s.live && s.ty.isScalar && ((s.ty == .word && g.methods.isEmpty && q.decl.nativeLeaf.isNone && rs.contains i) ||
           ScalarInputs.acceptsReadOnly g q i) then some i else none) := by
-  unfold scalarPermissions
+  simp only [scalarPermissions,Vive.Analysis.withMembers,ScalarInputs.Reader.withInputs]
   rw [Inputs.Scalar.indexed]
   cases g.methods.isEmpty <;> cases q.decl.nativeLeaf.isNone <;> simp
 

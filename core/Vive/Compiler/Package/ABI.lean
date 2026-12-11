@@ -1,8 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Unique
+import Vive.Analysis.Membership
 import Vive.Core.CallEnvironment
+import Vive.Core.CallEffects.Permissions
+import Vive.Core.Optimize.Inputs
 import Vive.Core.TypeLabel
 import Vive.Core.ScalarInputs
-import Vive.Core.StorageProvider
+import Vive.Core.Foreign.Grants
 import Vive.Identifier
 import Vive.Compiler.Package.Dependencies
 
@@ -36,16 +40,16 @@ def workerSymbol (records : List Record) (p : CheckedProc) (i : ProcInstance) (p
   workerPrefix ++ Identifier.sequence (p.decl.linkageOrigin.getD p.decl.origin :: i.name :: (types ++ providers))
 
 /-- Direct method bindings and selected callees of a typed worker. -/
-def providerSite (p : Checked) (procedures : Std.HashMap String CheckedProc)
+def providerSite (p : Checked) (methods : MethodReader) (procedures : Std.HashMap String CheckedProc)
     (symbols : Std.HashMap ProcInstance String) (source : ProcInstance × String) :
     Result (Dependencies.Row (List String)) := do
   let (i,name) := source
   let calls ← procedures[i.name]!.calleesAt i.types
   let (callees,own) ← calls.foldlM (init := ([],[])) fun (callees,own) call => do
-    let chosen ← p.selectMethod call
+    let chosen ← methods.selectMethod call
     let own := if call == chosen then own else workerSymbol p.records procedures[chosen.name]! chosen :: own
     return (symbols[chosen]! :: callees,own)
-  return ⟨name,callees,own.eraseDups⟩
+  return ⟨name,callees,Analysis.unique own⟩
 
 /-- Bindings selected by an instance participate in its linkage identity,
     including selections forwarded by another generic. The common case
@@ -55,16 +59,17 @@ def selectedProviders (p : Checked) (named : List (ProcInstance × String)) :
   if p.methods.isEmpty then return {}
   let procedures := p.proceduresByName
   let symbols := Std.HashMap.ofList named
-  Dependencies.names.analyzeM named (providerSite p procedures symbols)
+  Dependencies.names.analyzeM named (providerSite p (p.methodReader named.length) procedures symbols)
 
 /-- On ordinary bodies, retained words already have a closed forwarding
     certificate. Specializations and published leaves need their own checks. -/
 def scalarPermissions (p : Checked) (q : CheckedProc) (retained : List Nat := [])
-    (ctx := ScalarInputs.Forwarding.indexed p) : List Nat :=
+    (reader : ScalarInputs.Reader p := {}) : List Nat :=
   let certified := if p.methods.isEmpty && q.decl.nativeLeaf.isNone then retained else []
-  q.decl.args.zipIdx.filterMap fun (s,i) =>
-    if s.live && s.ty.isScalar &&
-        ((s.ty == .word && certified.contains i) || ScalarInputs.acceptsReadOnly p q i ctx) then some i else none
+  Analysis.withMembers q.decl.args.length certified fun kept =>
+  reader.withInputs q fun allowed =>
+    q.decl.args.zipIdx.filterMap fun (s,i) =>
+      if s.live && s.ty.isScalar && ((s.ty == .word && kept i) || allowed i) then some i else none
 
 def calls (q : CheckedProc) := (q.callSites.toOption.getD []).map Prod.fst
 
@@ -85,15 +90,9 @@ def environment (p : Checked) : Std.HashMap String Nat :=
 abbrev StorageLookup := Option (List Ty → Result (List (Record × StorageProvider)))
 
 def grantSite (policies : StorageLookup) (q : CheckedProc) : Result (Dependencies.Row (List String)) := do
-  let grants := match q.decl.nativeLeaf with
-    | some (.assembly _) => ["asm:" ++ q.decl.origin]
-    | some (.region ..) => ["region:" ++ q.decl.origin]
-    | some (.external _) | some (.indirect _) | some (.ambient _) => [q.decl.origin]
-    | some (.linked w) => w.grants
-    | none => []
   let storage ← policies.elim (pure []) fun selected => selected (q.decl.slots.map (·.ty))
   let targets := storage.filterMap (·.2.callee?)
-  return ⟨q.decl.name,calls q ++ targets,(grants ++ StorageProvider.hostOrigins storage).eraseDups⟩
+  return ⟨q.decl.name,calls q ++ targets,Analysis.unique (q.providerGrants ++ StorageProvider.hostOrigins storage)⟩
 
 /-- An ABI exposes a set of provider grants. Its serialized order
     is independent of root traversal and dependency order. -/
@@ -105,5 +104,32 @@ def canonicalGrants (w : LinkedWorker) := {w with grants := orderedGrants w.gran
 def originGrants (p : Checked) : Result (Std.HashMap String (List String)) :=
   let policies := StorageProvider.required? p.records
   Dependencies.names.analyzeM p.procs (grantSite policies)
+
+/-- Facts shared by every worker in a checked graph. Placement can keep an
+    otherwise observable bank private to a closed host. -/
+structure WorkerABIs (graph : Checked) where
+  byName : Std.HashMap String CheckedProc
+  inputs : InputPlan
+  flags : Std.HashMap String Nat
+  grants : Std.HashMap String (List String)
+  policies : CallPolicies
+  banked : String → Bool
+  bankWrites : Std.HashMap String (List Nat)
+  forwarding : ScalarInputs.Reader graph := {}
+
+/-- Admission publishes the source worker's symbol and resource effects.
+    Placement names a concrete worker at an object boundary. -/
+def WorkerABIs.entry (a : WorkerABIs graph) (name symbol : String)
+    (resourceFlow : Option Effects.Flow := none) : LinkedWorker :=
+  let bits := a.flags.getD name 0
+  let retained := a.inputs.getD name []
+  { symbol, retained, resourceFlow
+    readOnly := scalarPermissions graph a.byName[name]! retained a.forwarding
+    mayFault := a.policies.faults.blocked.contains name
+    banks := a.banked name, byteBankWrites := a.bankWrites.getD name []
+    fp := bits.testBit 1, clobbersFP := bits.testBit 4, parallel := bits.testBit 2
+    workerSafe := !a.policies.workers.blocked.contains name
+    isolated := !a.policies.isolation.blocked.contains name
+    grants := orderedGrants (a.grants.getD name []) }
 
 end Vive.Compiler.Package

@@ -1,7 +1,7 @@
 import Vive.Core.ReferenceFacts
 import Vive.Core.Optimize.FixedGroups.Preflight
 import Vive.Core.FixedGroupBounds
-import Vive.Core.RangeHistory
+import Vive.Core.Range.Observations
 
 namespace Vive.Core.FixedGroups.Preflight
 open Reference
@@ -32,14 +32,6 @@ structure Valid (start s : Slots) (env : Env) : Prop where
 
 variable {start s t : Slots} {env next : Env} {term : Word}
 
-private theorem read_set (present : i < s.size) :
-    readArg (s.set! i (some (.word w))) (.reg i) = .ok w := by
-  simp [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt present,
-    bind,Except.bind,pure,Except.pure]
-
-private theorem length_frame (same : s[i]? = t[i]?) : readLength s i = readLength t i := by
-  simp [readLength,liveAt,same]
-
 theorem Valid.arg (valid : Valid start s env) (known : env.arg a = some term) :
     (readArg s a).toOption = term.eval start := by
   cases a with
@@ -68,7 +60,7 @@ theorem Valid.put (valid : Valid start s env) (recorded : ∀ term, chosen = som
       simp [Env.put,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside]] at hit
     cases hit
     refine ⟨by simp,fun term known => ?_⟩
-    rw [read_set current,recorded term known]
+    rw [readArg_set_word_self current,recorded term known]
     rfl
   · have oldCell : env.cells[i]? = some c := by simpa [Env.put,Array.set!_eq_setIfInBounds,same] using hit
     have oldSlot := Range.set_other (s := s) dst (some (.word w)) i (by simpa using Ne.symm same)
@@ -140,7 +132,7 @@ theorem advance_run (valid : Valid start s env) (accepted : advance? env op obse
     by_cases orig : env.original view = true
     · simp [orig] at known
       subst term
-      have measured : readLength start view = .ok n := (length_frame (valid.original orig)).symm.trans read
+      have measured : readLength start view = .ok n := (readLength_frame (valid.original orig)).symm.trans read
       simp [Word.eval,measured,Except.toOption]
     · simp [orig] at known
   case cmp cmp a b =>

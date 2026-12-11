@@ -6,7 +6,7 @@ fn pair(?low, val x, ?high) -> low high ! low high
   high = x +% 1
   guard x < 8
 
-fn observe(val x) -> first second ! first second
+pub fn observe(val x) -> first second ! first second
   first, second = pair(..)?
 
 fn observe_choice(val x) -> first second ! first second

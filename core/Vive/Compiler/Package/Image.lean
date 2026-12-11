@@ -1,23 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.Build
+import Vive.Compiler.Package.Unit
 import Vive.Compiler.Package.Codec
 import Vive.Compiler.Package.MaskDeltas
-import Vive.Core.Check
-import Vive.Core.Optimize.EffectSummary
 
-/-! The compiler cache stores resolved instructions and checked frame facts.
-    Reconstruct SSA from the current signature table when a native consumer
-    opens a body. Source and editable VIR always go through admission. -/
+/-! Package transport for checked bodies, summaries and source headers. -/
 namespace Vive
 open Lean
+open scoped Compiler.Package.TreeCodec Compiler.Package.InstructionCodec
 
 deriving instance ToJson, FromJson for Core.Requirements.Property
-deriving instance ToJson, FromJson for Core.Requirements.Application
+deriving instance ToJson, FromJson for Core.ProcInstance
 deriving instance ToJson, FromJson for Core.Requirements.Predicate
 deriving instance ToJson, FromJson for Core.Requirements.Origin
 deriving instance ToJson, FromJson for Core.Requirements.Use
 
-deriving instance ToJson for Core.Admission.Inputs
 deriving instance ToJson, FromJson for Core.Footprint
 deriving instance ToJson, FromJson for Core.AccessPayload
 deriving instance ToJson, FromJson for Core.ExactAccess
@@ -28,23 +24,23 @@ deriving instance ToJson, FromJson for Core.EarlySuccess
 deriving instance ToJson, FromJson for Core.CallSummary
 
 namespace Compiler.Package
-open Core
 
-structure Body where
-  decl : Proc
-  code : Array Instr
-  unwind : Array (List Nat)
-  occupied : FrameMasks
-  forgets : List (Nat × Ty)
-  excludesExplicitFault : Bool := false
-  deriving ToJson, FromJson
+/-- Store a word per site for small frames and only the changes for wide ones. -/
+instance : ToJson FrameMasks where
+  toJson masks :=
+    let rows : Array Nat := masks
+    if rows.all (· < UInt64.size) then toJson rows
+    else Json.mkObj [("xor64", toJson (MaskDeltas.encode rows))]
 
-def Body.pack (p : CheckedProc) : Body :=
-  ⟨p.decl, p.code, p.unwind, p.occupied, p.implicitForgets, p.excludesExplicitFault⟩
+instance : FromJson FrameMasks where
+  fromJson?
+    | .arr xs => fromJson? (α := Array Nat) (.arr xs)
+    | j => MaskDeltas.decode <$> j.getObjValAs? (Array MaskDeltas.Change) "xor64"
 
-def Body.open (b : Body) (signatures : SSA.Signatures) : CheckedProc :=
-  {CheckedProc.ofCode b.decl b.code b.unwind b.occupied signatures with
-    implicitForgets := b.forgets, excludesExplicitFault := b.excludesExplicitFault}
+deriving instance ToJson, FromJson for SavedFrame
+deriving instance ToJson, FromJson for Body
+deriving instance ToJson, FromJson for Member
+deriving instance ToJson, FromJson for Unit
 
 end Compiler.Package
 end Vive

@@ -1,6 +1,6 @@
 import Vive.Core.Parallel.Site
-import Vive.Core.RangeReference
-import Vive.Core.Reference.Machine
+import Vive.Core.Range.Restoration
+import Vive.Core.Reference.InstructionStep
 
 /-! A checked join gives the two workers independent caller slots. -/
 namespace Vive.Core.Reference.ParallelReturn
@@ -81,7 +81,7 @@ private theorem writes_commute (slots : Slots) (left right : List (Nat × Option
 theorem worker_machine_return (program : Checked) (policy : RunPolicy) (caller worker : Machine.Frame)
     (arm : Parallel.Arm) (rest : List Machine.Continuation) (mem : Memory) (yes no : Nat)
     (returned : worker.proc.code[worker.pc]? = some (.ret ok)) :
-    let saved : Machine.Continuation := ⟨{caller with slots := moveArgs caller.slots arm.slots}, arm.slots, [], yes, no⟩
+    let saved : Machine.Continuation := caller.save arm.slots [] yes no
     let slots := restoreArgs (moveArgs caller.slots arm.slots) arm.slots worker.slots
     Machine.advance program policy worker (saved :: rest) mem =
       .ok (.next {caller with pc := if ok then yes else no, slots} rest mem) := by
@@ -95,7 +95,7 @@ def WorkerFrame (program : Checked) (policy : RunPolicy) (caller : Machine.Frame
     callee.decl.nativeLeaf.isSome = false →
     ∀ (stack : List Machine.Continuation) (mem : Memory), ∃ saved,
       Machine.advance program policy caller stack mem =
-        .ok (.next (Machine.frame callee ((arm.slots.map fun i => caller.slots[i]!).toArray)) (saved :: stack) mem) ∧
+        .ok (.next (Machine.frame callee (gatherArgs caller.slots arm.slots)) (saved :: stack) mem) ∧
       ∀ (worker : Machine.Frame) (current : Memory) (ok : Bool), worker.proc.code[worker.pc]? = some (.ret ok) →
         Machine.advance program policy worker (saved :: stack) current =
           .ok (.next { caller with
@@ -106,8 +106,8 @@ private theorem whole_worker_frame (caller : Machine.Frame)
     (call : caller.proc.code[caller.pc]? = some (.step (.call arm.name types arm.slots []) yes no)) :
     WorkerFrame program policy caller arm yes no := by
   intro callee resolved ordinary stack mem
-  refine ⟨⟨{caller with slots := moveArgs caller.slots arm.slots}, arm.slots, [], yes, no⟩, ?_, ?_⟩
-  · simp [Machine.advance, call, prepare_empty, resolved, ordinary, bind, Except.bind, pure, Except.pure]
+  refine ⟨caller.save arm.slots [] yes no, ?_, ?_⟩
+  · exact Machine.advance_call call (prepare_empty ..) resolved ordinary
   · intro worker current ok returned
     exact worker_machine_return program policy caller worker arm stack current yes no returned
 

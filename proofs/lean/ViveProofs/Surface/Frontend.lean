@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Attach
+import Vive.Compiler.Correspondence.Sources.Files
 import ViveProofs.Surface.Files
 import Vive.Compiler.Correspondence.Whole
 import ViveProofs.Surface.RootSelection
@@ -23,23 +25,13 @@ structure Selected (input : Checked) (src : Selection.Inputs) (catalog : Catalog
   whole : Whole.Certificate catalog selection
   expanded : Whole.certify catalog selection = .ok whole
 
-private def witness (step : Result α) : Result {v : α // step = .ok v} :=
-  match step with
-  | .error reason => .error reason
-  | .ok v => .ok ⟨v, rfl⟩
-
 /-- Select and validate the graph used by a concrete coverage query. -/
 def select (input : Checked) (src : Selection.Inputs) (catalog : Catalog) (root : String) :
     Result (Selected input src catalog root) := do
-  let ⟨(graph, named), prepared⟩ ← witness (input.prepareRoots root)
-  let ⟨selection, validated⟩ ← witness (Selection.validate src input graph named root)
-  let ⟨whole, expanded⟩ ← witness (Whole.certify catalog selection)
+  let ⟨(graph, named), prepared⟩ ← Result.attach (input.prepareRoots root)
+  let ⟨selection, validated⟩ ← Result.attach (Selection.validate src input graph named root)
+  let ⟨whole, expanded⟩ ← Result.attach (Whole.certify catalog selection)
   return ⟨graph, named, prepared, selection, validated, whole, expanded⟩
-
-private theorem witness_ok {step : Result α} (h : step = .ok v) :
-    witness step = .ok ⟨v,h⟩ := by
-  cases h
-  rfl
 
 /-- The stored three checks reconstruct the complete result of the reader. -/
 theorem Selected.replay (s : Selected input src catalog root) :
@@ -47,7 +39,7 @@ theorem Selected.replay (s : Selected input src catalog root) :
   cases s with
   | mk g ns prep v valid c expanded =>
     unfold select
-    simp only [witness_ok prep,witness_ok valid,witness_ok expanded,bind,Except.bind,pure]
+    simp only [Result.attach_ok prep,Result.attach_ok valid,Result.attach_ok expanded,bind,Except.bind,pure]
     rfl
 
 
@@ -62,14 +54,16 @@ structure Translation (files : Vive.Source.Files) (root : String)
     or unsupported validation returns the original diagnostic. -/
 def certify (files : Vive.Source.Files) (root : String)
     (configure : Program → Result Program := pure) : Result (Translation files root configure) := do
-  let ⟨input, loaded⟩ ← witness (Vive.Compiler.fromFiles files configure)
-  return ⟨input, loaded, ← select input (Selection.standalone input) (fileCatalog files input) root⟩
+  let src := FileSource.of files
+  let ⟨input,loaded⟩ ← Result.attach (src.check configure)
+  return ⟨input,loaded,← select input (Selection.standalone input) (src.catalog input) root⟩
 
 theorem Translation.replay (t : Translation files root configure) : certify files root configure = .ok t := by
   cases t with
   | mk p loaded s =>
     unfold certify
-    simp only [witness_ok loaded,bind,Except.bind,pure,s.replay]
+    have checked : (FileSource.of files).check configure = .ok p := loaded
+    simp only [Result.attach_ok checked,bind,Except.bind,pure,s.replay]
     rfl
 
 private theorem whole_names {selection : Selection.Validation src input graph named root}
@@ -194,7 +188,7 @@ theorem value (found : t.graph.findProc? name = some q)
 theorem framed (found : t.graph.findProc? name = some q)
     (selected : Selection.instanceOf t.named name = some i)
     (source : catalog i.name = .ok (some (.framed s))) :
-    ∃ f : Frame.Translation {s with inst := i.types} t.selection.context t.graph q,
+    ∃ f : Frame.Translation (s.specialize i.types) t.selection.context t.graph q,
       t.whole.meaning.findProc? name = some f.proc := by
   obtain ⟨_, same, f, read⟩ := t.whole.framed (t.covered found).1 selected source
   cases Option.some.inj (same.symm.trans found)
@@ -227,7 +221,7 @@ structure BraceTranslation (text root : String) where
     front.lowerLinked = .ok linked ∧ Vive.Compiler.check [linked.unit] = .ok input
   loaded : Vive.Compiler.fromSource text = .ok input
   catalog : Catalog
-  retained : clientCatalog {} front input = .ok catalog
+  retained : clientCatalog (.of {}) front input = .ok catalog
   body : Expression.Source
   source : catalog root = .ok (some (.value body))
   selected : Selected input (Selection.standalone input) catalog root
@@ -236,14 +230,14 @@ structure BraceTranslation (text root : String) where
     graph with the frontend retained from that same elaboration. -/
 def certifyBrace (text root : String) : Result (BraceTranslation text root) := do
   if h : Vive.Surface.Frame.isModule text = false ∧ Vive.Source.isSurface text = true then
-    let ⟨parsed, hp⟩ ← witness (Vive.Surface.parseModule "<source>" text)
-    let ⟨front, hf⟩ ← witness (Vive.Surface.Frontend.admit (Vive.Surface.ModuleGraph.single "<source>" text parsed))
-    let ⟨linked, hl⟩ ← witness front.lowerLinked
-    let ⟨input, checked⟩ ← witness (Vive.Compiler.check [linked.unit])
+    let ⟨parsed, hp⟩ ← Result.attach (Vive.Surface.parseModule "<source>" text)
+    let ⟨front, hf⟩ ← Result.attach (Vive.Surface.Frontend.admit (Vive.Surface.ModuleGraph.single "<source>" text parsed))
+    let ⟨linked, hl⟩ ← Result.attach front.lowerLinked
+    let ⟨input, checked⟩ ← Result.attach (Vive.Compiler.check [linked.unit])
     have loaded : Vive.Compiler.fromSource text = .ok input := by
       obtain ⟨decls, hd, hc⟩ := Result.bind_ok checked
       exact (admitBrace_iff text input h.2 h.1).mpr ⟨parsed, front, linked, decls, hp, hf, hl, hd, hc⟩
-    let ⟨catalog, retained⟩ ← witness (clientCatalog {} front input)
+    let ⟨catalog, retained⟩ ← Result.attach (clientCatalog (.of {}) front input)
     match source : catalog root with
     | .ok (some (.value body)) =>
       let selected ← select input (Selection.standalone input) catalog root

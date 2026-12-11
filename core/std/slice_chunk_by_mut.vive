@@ -1,16 +1,14 @@
 import slice_chunks_mut.vive
 
-method chunk_mut_together<P,T> in policy:P left:ref<T> right:ref<T> together?:word ok = together err =
+method chunk_mut_together<P,T>(policy:P left right:ref<T> together?:word) ok = together err =
 
-private record MutableGroupBounds first:word end:word
+private record MutableGroupBounds first end:word
 resource SliceChunkByMut<P,T> data:buffer<T> policy:P bounds:MutableGroupBounds
 
 places: word
 
-places policy:P
-places iter:SliceChunkByMut<P,T>
-places visitor:V
-places child:mutslice<T>
+places policy:P iter:SliceChunkByMut<P,T>
+places visitor:V child:mutslice<T>
 
 fn slice_chunk_by_mut<P,T> take data:buffer<T> take policy -> iter ! data policy
   let bounds:MutableGroupBounds
@@ -97,7 +95,7 @@ fn slice_chunk_by_mut_close<P,T> take iter -> data:buffer<T>, policy ! iter
   unpack iter ..
   drop(bounds)
 
-private fn visit_child_groups<P,T,V> edit child edit policy edit visitor edit back
+private fn visit_child_groups<P,T,V> edit child policy visitor back
   let view:slice<T>, size start
   first = 0
   end = child.len

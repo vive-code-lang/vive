@@ -10,7 +10,7 @@ From `core/`, with the [Core tools](../README.md) built and GCC with ASan/UBSan 
 
 ```sh
 work=$(mktemp -d)
-CC=gcc lake env python3 bench/scalar-extend/check.py "$PWD" "$work/append"
+CC=gcc python3 bench/scalar-extend/check.py "$PWD" "$work/append"
 ```
 
 The [runner](check.py) compares accepted and refused ranges against the original input for words, f32 and f64. The floating-point cases include signed zero and NaN payloads. It checks the resulting bits in release, sanitizer and selected reference runs. On success it writes `$work/append/qualification.json`, including the issuing revision and the [checked example](../../spec/examples/storage-scalar-extend.vive) returning 323. For the public vector operation see [extending from a range](../vector-extend-within/README.md).

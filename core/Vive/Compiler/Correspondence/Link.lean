@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Link.Frame
+import Vive.Compiler.Correspondence.Link.Observation
+import Vive.Compiler.Correspondence.Link.Pairs
+import Vive.Analysis.Membership.Decide
 import Vive.Compiler.Correspondence.ProviderEquality
 import Vive.Core.Reference.Provider.Call
 
@@ -8,30 +10,9 @@ import Vive.Core.Reference.Provider.Call
 namespace Vive.Compiler.Correspondence.Link
 open Core Reference Reference.Machine
 
-abbrev Renaming := String → String
-
 def instruction (rename : Renaming) : Instr → Instr
   | .step (.call n ts args windows) yes no => .step (.call (rename n) ts args windows) yes no
   | other => other
-
-def target : Instr → Option String
-  | .step (.call n ..) .. => some n
-  | _ => none
-
-theorem entrySlots_eq (h : SameFrame a.decl b.decl) (args : Slots) :
-    entrySlots a args = entrySlots b args := by
-  let init := fun (source : Option ByteSource) => (source.bind (initialView args)).map Value.byteView
-  have same := congrArg (fun src : Array (Option ByteSource) => args ++ src.map init) h.2.2.2.2
-  simp only [Array.map_map] at same
-  exact same
-
-def cABI (d : Proc) := (d.foreignMode,d.cCall?,d.firstOwnerEdit?,d.callbackPrefix)
-
-/-- Native identities include the linked worker's positional restrictions,
-    effects and outcome contract. A callback keeps its concrete arguments. -/
-abbrev SameBoundary (rename : Renaming) (a b : Proc) : Prop :=
-  cABI a = cABI b ∧ (a.providerEffect = b.providerEffect ∧ a.deadlockFree = b.deadlockFree) ∧
-  b.callback = a.callback.map (fun (n,ts) => (rename n,ts))
 
 /-- The ordinary runner identifies a missing native leaf by its
     procedure name. Supplying the native instead identifies it by
@@ -44,15 +25,20 @@ abbrev Agrees (rename : Renaming) (names : List String) (a b : CheckedProc) (fix
     ∀ cb ∈ a.decl.callback, cb.1 ∈ names) ∧
   SameFrame a.decl b.decl ∧
   b.code = a.code.map (instruction rename) ∧
-  ∀ n ∈ a.code.toList.filterMap target, n ∈ names
+  Closed a.code names
+
+instance (rename : Renaming) (names : List String) (a b : CheckedProc) (fixedNativeNames : Bool)
+    [DecidablePred (· ∈ names)] : Decidable (Agrees rename names a b fixedNativeNames) := by
+  unfold Agrees
+  infer_instance
 
 def entry (p q : Checked) (rename : Renaming) (names : List String) (n : String) (fixedNativeNames := true) : Prop :=
   match p.findProc? n, q.findProc? (rename n) with
   | some a, some b => Agrees rename names a b fixedNativeNames
   | _, _ => False
 
-instance (p q : Checked) (rename : Renaming) (names : List String) (n : String) (fixedNativeNames : Bool) :
-    Decidable (entry p q rename names n fixedNativeNames) := by
+instance (p q : Checked) (rename : Renaming) (names : List String) (n : String) (fixedNativeNames : Bool)
+    [DecidablePred (· ∈ names)] : Decidable (entry p q rename names n fixedNativeNames) := by
   unfold entry
   split <;> infer_instance
 
@@ -74,12 +60,8 @@ theorem Agrees.fetch (same : Agrees rename names a b fixedNativeNames) (pc : Nat
   rw [same.2.2.2.2.1, Array.getElem?_map]
 
 theorem Agrees.called {pc : Nat} (h : Agrees rename names a b fixedNativeNames)
-    (found : a.code[pc]? = some (.step (.call n ts args windows) yes no)) : n ∈ names := by
-  apply h.2.2.2.2.2 n
-  apply List.mem_filterMap.mpr
-  refine ⟨.step (.call n ts args windows) yes no, ?_, rfl⟩
-  apply List.mem_of_getElem?
-  simpa using found
+    (found : a.code[pc]? = some (.step (.call n ts args windows) yes no)) : n ∈ names :=
+  h.2.2.2.2.2.called found
 
 inductive Frames (rename : Renaming) (names : List String) : Frame → Frame → (fixedNativeNames : Bool := true) → Prop
   | here (same : Agrees rename names a b fixedNativeNames) : Frames rename names ⟨a,pc,s⟩ ⟨b,pc,s⟩ fixedNativeNames
@@ -96,11 +78,8 @@ namespace Saves
 export SavedFrames (empty push)
 end Saves
 
-private def unwind (m : Memory) (k : Continuation) :=
-  k.caller.slots.foldr (fun s acc => s.elim acc (fun v => release v acc)) m
-
 private theorem Saves.unwind_eq (s : Saves rename names ks ls fixedNativeNames) (mem : Memory) :
-    ks.foldl unwind mem = ls.foldl unwind mem := by
+    Machine.unwindStack ks mem = Machine.unwindStack ls mem := by
   induction s generalizing mem with
   | empty => rfl
   | push h _ ih => cases h; exact ih _
@@ -133,8 +112,8 @@ theorem advance_related (valid : Valid p q rename names fixedNativeNames)
       | fault =>
         simp only [instruction] at fetched
         simp only [advance, ins, fetched]
-        change Steps rename names (.ok (.stop (.fault _) (ks.foldl unwind _)))
-          (.ok (.stop (.fault _) (ls.foldl unwind _))) fixedNativeNames
+        change Steps rename names (.ok (.stop (.fault _) (Machine.unwindStack ks _)))
+          (.ok (.stop (.fault _) (Machine.unwindStack ls _))) fixedNativeNames
         rw [saved.unwind_eq]
         exact .fault
       | jump dst =>
@@ -183,13 +162,6 @@ theorem advance_related (valid : Valid p q rename names fixedNativeNames)
                 rw [entrySlots_eq match_.2.2.2.1 vals]
                 exact .next (.here match_) (.push (.here h) saved)
 
-/-- Moving a definition changes its location in a fault diagnostic. Preserve
-    the fault, the final memory and every slot of either ordinary return. -/
-def observation : Result (Stop × Memory) → Result (Option (Bool × Slots) × Memory)
-  | .error msg => .error msg
-  | .ok (.fault _, m) => .ok (none, m)
-  | .ok (.returned ok s, m) => .ok (some (ok,s), m)
-
 theorem execution (valid : Valid p q rename names)
     (cur : Frames rename names f g) (saved : Saves rename names ks ls) (fuel : Nat) :
     observation (exec p policy fuel f ks mem) = observation (exec q policy fuel g ls mem) := by
@@ -211,11 +183,16 @@ structure Certificate (p q : Checked) (rename : Renaming) (root : String) (fixed
 def certify (p q : Checked) (rename : Renaming) (root : String) (fixedNativeNames := true) :
     Result (Certificate p q rename root fixedNativeNames) :=
   let names := p.procs.map (·.decl.name)
-  if inside : root ∈ names then
-    if valid : Valid p q rename names fixedNativeNames then .ok ⟨names,inside,valid⟩
-    else
-      let failed := names.find? fun n => !decide (entry p q rename names n fixedNativeNames)
-      .error s!"{failed.getD root}: linked frame, instructions, provider identity or call targets differ"
+  let members := Analysis.indexedMembers names.length names
+  letI := Analysis.decideMembers members
+  if inside : root ∈ names then do
+    let failure := fun n => s!"{n}: linked frame, instructions, provider identity or call targets differ"
+    let pairs ← checkPairs p q names (body := fun a b => Agrees rename names a b fixedNativeNames)
+      (fun a b => if same : Agrees rename names a b fixedNativeNames then .ok ⟨same⟩
+        else .error (failure a.decl.name)) failure rename
+    return ⟨names,inside,fun n member => by
+      obtain ⟨_,_,before,after,ok⟩ := pairs.down n member
+      simpa only [entry,before,after] using ok⟩
   else .error s!"missing source procedure '{root}'"
 
 /-- Uniform in all Reference policies, memories, argument values and fuel.
@@ -262,10 +239,6 @@ theorem provider_step (valid : Valid p q rename names fixedNativeNames)
         simp only [site,Option.map_some,instruction] at fetch
         refine ⟨_,.foreign (.dispatch fetch prepared (by simp only [findProc,moved]) (same.2.1.symm.trans native) observed),?_⟩
         exact .next (.here h) saved
-
-def outcome : Stop → Option (Bool × Slots)
-  | .returned ok slots => some (ok,slots)
-  | .fault _ => none
 
 theorem provider_execution (valid : Valid p q rename names fixedNativeNames)
     (cur : Frames rename names f g fixedNativeNames) (saved : Saves rename names ks ls fixedNativeNames)

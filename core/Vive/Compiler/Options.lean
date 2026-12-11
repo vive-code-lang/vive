@@ -1,4 +1,4 @@
-import Vive.Source.Module
+import Vive.Source.Paths
 import Vive.Core.Optimize.Options
 import Vive.HostView.CBinding
 

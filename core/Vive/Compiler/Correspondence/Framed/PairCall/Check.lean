@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Framed.EditCall.Dispatch
 import Vive.Compiler.Correspondence.Framed.PairCall.Syntax
 import Vive.Compiler.Correspondence.Framed.Indexed.Approach
@@ -54,12 +55,8 @@ def check (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) (w : 
   let ok ← sites.each r.key _ (Indexed.approach p q sites r.key _ (called p q w r) q.code.size)
   return ⟨r,h,ok.down⟩
 
-def all (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) (sites : Thunk (Result (Indexed.Sites p q))) :
-    (ws : List Plan) → Result (PLift (∀ w ∈ ws, Valid src p q w))
-  | [] => .ok ⟨by simp⟩
-  | w::ws => do
-    let ok ← check src p q w (← sites.get)
-    let rest ← all src p q sites ws
-    return ⟨List.forall_mem_cons.mpr ⟨ok.down,rest.down⟩⟩
+def all (src : Frame.Source) (sites : Indexed.Sites p q) :
+    (ws : List Plan) → Result (PLift (∀ w ∈ ws, Valid src p q w)) :=
+  Certification.all fun w => check src p q w sites
 
 end Vive.Compiler.Correspondence.Framed.PairCall

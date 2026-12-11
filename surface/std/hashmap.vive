@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 module std.hashmap;
-pub domain Count = 0..18446744073709551615;
-pub domain Key = 0..18446744073709551615;
-pub domain Value = 0..18446744073709551615;
+pub domain Count = word;
+pub domain Key = word;
+pub domain Value = word;
 pub domain Inserted = 0..1;
-pub domain Done = 0..0;
-pub domain Refused = 0..0;
+pub domain Done = 0;
+pub domain Refused = 0;
 pub resource Map using release;
 
 pub init(reserve:Count)->Result[Map,Refused] = map_init[word,word];
@@ -15,7 +15,7 @@ pub release(take map:Map)->Result[Done,Done] = map_drop[word,word];
 pub insert(edit map:Map,key:Key,value:Value)->Result[Inserted,Refused] = map_insert[word,word];
 pub upsert(edit map:Map,key:Key,value:Value)->Result[Done,Refused] = map_put[word,word];
 
-pub domain Empty = 0..0;
+pub domain Empty = 0;
 pub remove(edit map:Map,key:Key)->Result[Value,Empty] = map_remove[word,word];
 pub contains(edit map:Map,key:Key)->Result[Bool,Refused] = map_contains[word,word];
 pub is_empty(view map:Map)->Result[Bool,Refused] = map_is_empty[word,word];
@@ -31,12 +31,10 @@ pub sum Removal { Ok(Key,Value), Err(Empty) }
 pub remove_entry(edit map:Map,query:Key)->Removal = map_remove_entry[word,word];
 pub take_entry(edit map:Map,key:Key)->Removal = map_take_entry[word,word];
 
-pub get(view map:Map,key:Key)->Result[Value,Empty] {
-  match map_word(map,key) {
-    Err(code) => { return Err(code); }
-    Ok(cell) => { return Ok(Value(cell.value)); }
-  }
-}
+pub get(view map:Map,key:Key)->Result[Value,Empty] => match map_word(map,key) {
+  Err(code) => Err(code);
+  Ok(cell) => Ok(cell.value);
+};
 
 pub resource Drain using release_drain;
 pub drain(take map:Map)->Result[Drain,Map] = map_drain[word,word];

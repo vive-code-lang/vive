@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Specialization
 import ViveProofs.Packages.WorkerIndex
 import ViveProofs.Packages.Providers
 import ViveProofs.Packages.Rebase
@@ -27,11 +28,10 @@ structure Basis (p : Checked) (roots trusted : List String) (archive : Std.HashS
 theorem basis (ran : Workers.prepare p roots trusted archive = .ok w) :
     ∃ g providers, Basis p roots trusted archive w g providers := by
   obtain ⟨⟨g,named⟩,selected,more⟩ := Result.bind_ok ran
-  obtain ⟨_,foreign,more⟩ := Result.bind_ok more
   obtain ⟨_,native,more⟩ := Result.bind_ok more
   obtain ⟨providers,found,done⟩ := Result.bind_ok more
   cases done
-  exact ⟨g,providers,selected,(Exports.authorized_iff _ _).mpr ⟨foreign,native⟩,found,rfl,rfl,rfl⟩
+  exact ⟨g,providers,selected,(Exports.authorized_iff _ _).mpr native,found,rfl,rfl,rfl⟩
 
 /-- Assignment succeeds precisely when specialization succeeds and its
     selected graph has the required host grants. -/
@@ -43,9 +43,9 @@ theorem prepare_iff (p : Checked) (roots trusted : List String) (archive : Std.H
     obtain ⟨g,_,facts⟩ := basis ran
     exact ⟨g,w.named,facts.selected,facts.authorized⟩
   · rintro ⟨g,named,hit,ok⟩
-    obtain ⟨foreign,native⟩ := (Exports.authorized_iff _ _).mp ok
+    have native := (Exports.authorized_iff _ _).mp ok
     obtain ⟨_,pick,_⟩ := Providers.native hit
-    simp only [Workers.prepare,hit,foreign,native,pick,bind,Except.bind]
+    simp only [Workers.prepare,hit,native,pick,bind,Except.bind]
     exact ⟨_,rfl⟩
 
 theorem rename_authorized (index : WorkerIndex) (h : Exports.Authorized g permits) :
@@ -72,18 +72,17 @@ def Identifies (named : Named) (n : String) (i : ProcInstance) :=
 
 private theorem fromName_iff (unique : (named.map Prod.snd).Nodup) :
     (WorkerOrigins.build p named providers).identify n = some i ↔ Identifies named n i := by
-  unfold WorkerOrigins.build WorkerOrigins.identify Identifies
+  change (InstanceNames.reader named).get n = some i ↔ _
+  rw [InstanceNames.reader_eq]
+  unfold InstanceNames.instanceOf Identifies
   by_cases eq : named = []
   · simp [eq,eq_comm,concrete]
-  · let rows := named.map fun (i,k) => (k,i)
-    have distinct : (rows.map Prod.fst).Nodup := by simpa [rows,Function.comp_def] using unique
-    simp only [List.isEmpty_iff,eq,↓reduceIte,false_and,false_or]
-    rw [table_iff distinct]
+  · simp only [List.isEmpty_iff,eq,↓reduceIte,false_and,false_or,Option.map_eq_some']
     constructor
-    · intro hit
-      obtain ⟨⟨a,b⟩,m,same⟩ := List.mem_map.mp hit
-      cases same; exact m
-    · exact fun hit => List.mem_map.mpr ⟨(i,n),hit,rfl⟩
+    · rintro ⟨⟨a,b⟩,hit,rfl⟩
+      obtain ⟨member,rfl⟩ := findDecl?_member hit
+      exact member
+    · exact fun hit => ⟨(i,n),findDecl?_named unique hit,rfl⟩
 
 theorem assignment_iff {named : Named} (unique : (named.map Prod.snd).Nodup) :
     (WorkerOrigins.build p named providers).resolve q = some a ↔

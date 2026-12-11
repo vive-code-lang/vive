@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic.Floating.Sequence
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Contract
 import ViveProofs.Surface.Frontend
 
 /-!
@@ -40,7 +40,7 @@ theorem matches_entry (supplied : FrameOccupancy.Composition.Inputs rs q.decl ar
       · obtain ⟨v, stored, typed⟩ := supplied.stored i a h live
         refine ⟨v, ?_, typed⟩
         have inArgs : i < args.size := supplied.arity.symm ▸ (List.getElem?_eq_some_iff.mp h).1
-        simpa only [CallInventory.value_eq_join, entrySlots, Array.getElem?_append_left inArgs] using stored
+        simpa only [CallInventory.value_eq_join, entrySlots_arg inArgs] using stored
       · trivial
   · rw [getElem!_neg (entry rs q) i inside]
     trivial

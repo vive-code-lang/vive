@@ -1,16 +1,13 @@
-import iter_steps.vive
-import slice.vive
+imports iter_steps slice
 
 # Inexact chunks have a short chunk at the original back of iteration.
 # Exact chunks exclude that fixed subrange and can expose it at any time.
-private record SliceChunks<T> anchored slice<T> front:word stop:word width:word short:word left:word reverse:word
-private record SliceChunksExact<T> anchored slice<T> front:word stop:word width:word remainder:word left:word reverse:word
+private record SliceChunks<T> anchored slice<T> front stop width short left reverse:word
+private record SliceChunksExact<T> anchored slice<T> front stop width remainder left reverse:word
 
 places: word
 
-places iter:SliceChunksExact<T>@data
-places data:slice<T>
-places view:slice<T>@data
+places iter:SliceChunksExact<T>@data data:slice<T> view:slice<T>@data
 
 private fn chunks_new<T> edit data, width reverse -> iter:SliceChunks<T>@data
   stop = data.len
@@ -31,7 +28,7 @@ private fn chunks_exact_new<T> edit data, width reverse -> iter
 
 # A next_back call consumes the outstanding short chunk first. A next call
 # reaches it only when it is the final chunk. This holds in both orientations.
-private fn chunks_take<T> edit data edit front stop, width edit short count, reverse back -> view
+private fn chunks_take<T> edit data front stop, width edit short count, reverse back -> view
   guard count != 0
   span = stop -% front
   size = min(span, width)
@@ -50,7 +47,7 @@ private fn chunks_take<T> edit data edit front stop, width edit short count, rev
   select.nz short back 0 short
   select.eq short count 0 0 short
 
-fn slice_chunks_exact_remainder<T> edit data edit iter -> view
+fn slice_chunks_exact_remainder<T> edit data iter -> view
   with edit iter as .. count reverse
     start = data.len -% remainder
     select.nz start reverse 0 start
@@ -83,7 +80,7 @@ fn slice_chunks_exact_len<T> data edit iter -> n
   with edit iter as .. count reverse
     n = count
 
-private fn chunks_exact_step<T> edit data edit iter, back -> view
+private fn chunks_exact_step<T> edit data iter, back -> view
   with edit iter as .. count reverse
     pending = 0
     chunks_take .. pending count reverse back view else empty

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Zipped
 import Vive.Surface.Lanes
 import Vive.Surface.Elaboration.Calls
 import Vive.Surface.Elaboration.Environment
@@ -22,7 +23,7 @@ def Locals.insert (vars : Locals) (name : Token) (ty : Ty) (observation := false
   {vars with names := vars.names.insert name.text (ty,observation,name.toSite.key)}
 
 def Locals.formals (header : FunctionDecl) (f : CheckedFunction) : Locals :=
-  (header.params.zip f.params).foldl (fun ctx (p,(_,ty)) => ctx.insert p.name ty) {}
+  Analysis.Zipped.foldlArray header.params f.params {} fun ctx p (_,ty) => ctx.insert p.name ty
 
 structure Context where
   env : TypeEnv
@@ -168,9 +169,9 @@ inductive Application (c : Context) (token : Token) (actuals : Array Ty) : CallT
       Application c token actuals (.record ty) ty
   | conversion (name : c.env.asType token.text = toType) (numeric : Numeric c.env toType)
       (source : Numeric c.env fromType ∨ fromType = .rawWord) (args : actuals = #[fromType]) :
-      Application c token actuals (.convert toType) toType
+      Application c token actuals .convert toType
   | lanes (op : Lanes.parse? token = some lane)
-      (word : Word c.env ty) (inputs : actuals = Array.replicate (if lane.unary then 2 else 3) ty) :
+      (word : Word c.env ty) (inputs : actuals = Array.replicate lane.arity ty) :
       Application c token actuals .lanes ty
   | procedure (found : c.env.signatures[name]? = some sig) (sel : Selected c token name sig)
       (args : Arguments sig actuals) :
@@ -190,11 +191,11 @@ def application (c : Context) (t : Token) (args : Array Ty) (target : CallTarget
     let ok ← require site "record constructor differs from the declaration"
       (c.env.asType t.text = ty ∧ c.env.isRecord ty ∧ (c.env.fields ty).map (·.2) = args ∧ ty = out)
     return ⟨ok.down.2.2.2 ▸ .record ok.down.1 ok.down.2.1 ok.down.2.2.1⟩
-  | .convert ty =>
+  | .convert =>
     let input := args[0]?.getD .rawWord
     let ok ← require site "conversion must name its result and have one numeric input"
-      (c.env.asType t.text = ty ∧ Numeric c.env ty ∧ (Numeric c.env input ∨ input = .rawWord) ∧ args = #[input] ∧ ty = out)
-    return ⟨ok.down.2.2.2.2 ▸ .conversion ok.down.1 ok.down.2.1 ok.down.2.2.1 ok.down.2.2.2.1⟩
+      (c.env.asType t.text = out ∧ Numeric c.env out ∧ (Numeric c.env input ∨ input = .rawWord) ∧ args = #[input])
+    return ⟨.conversion ok.down.1 ok.down.2.1 ok.down.2.2.1 ok.down.2.2.2⟩
   | .procedure name =>
     match found : c.env.signatures[name]? with
     | none => throw ⟨site,s!"no closed signature for {name}"⟩
@@ -207,7 +208,7 @@ def application (c : Context) (t : Token) (args : Array Ty) (target : CallTarget
     | none => throw ⟨site,"unknown lane operation"⟩
     | some lane =>
       let ok ← require site "lane operations require full unsigned words"
-        (Word c.env out ∧ args = Array.replicate (if lane.unary then 2 else 3) out)
+        (Word c.env out ∧ args = Array.replicate lane.arity out)
       return ⟨.lanes found ok.down.1 ok.down.2⟩
 
 end Vive.Surface.Annotation

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Dialogue.Callees
 import Vive.Core.Reference.Library.Dialogue.Script
 
 /-! Resolve a dialogue target to its actual selected declaration. -/
@@ -14,11 +15,30 @@ structure Method (p : Checked) (dst : Target) where
   target : target name proc = dst
 
 def method? (p : Checked) (dst : Target) : Option (Method p dst) := do
-  let q ← p.procs.find? (fun c => decide (target c.decl.name c = dst))
-  match found : findProc p q.decl.name with
+  let candidate : Option String := match dst with
+    | .procedure name => some name
+    | .external _ => (p.procs.find? dst.providedBy).map (·.decl.name)
+    | .primitive _ => none
+  let name ← candidate
+  match found : findProc p name with
   | .error _ => none
   | .ok proc =>
-    if h : target q.decl.name proc = dst then some ⟨_,proc,found,h⟩ else none
+    if h : target name proc = dst then some ⟨name,proc,found,h⟩ else none
+
+@[inline] def Callees.first? (calls : Callees) (choose : String → Target → Bool) : Option Target :=
+  calls.findSome? fun q =>
+    let dst := target q.decl.name q
+    if choose q.decl.sourceName dst then some dst else none
+
+def Callees.named? (calls : Callees) (name : String) : Option Target :=
+  calls.first? fun source _ => source == name
+
+/-- Select a candidate call from the body and check the actual method at that target.
+    Graph readers can reuse an existing certificate for the same resolved procedure. -/
+structure Caller (p : Checked) (q : CheckedProc) {κ : CheckedProc → Type}
+    (check : (g : CheckedProc) → Option (κ g)) where
+  calls : Callees := callees p q
+  resolve : {dst : Target} → (m : Method p dst) → Option (κ m.proc) := fun m => check m.proc
 
 theorem Method.runs (f : Method p dst) :
     Invoked p oracle e h dst args stop mem k ↔ Invocation p e.policy oracle f.proc (e.slots args) e.mem h stop mem k := by

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Operations
-import Vive.Core.ValueInputs
+import Vive.Core.Reference.CallFrame
+import Vive.Core.ValueInputs.Cleanup
 
 namespace Vive.Core.Reference
 
@@ -28,10 +28,7 @@ theorem mayDeny (eligible : canRefuse op) : MayDeny op := by
 theorem canRefuse_iff : canRefuse op ↔ MayDeny op :=
   ⟨mayDeny,fun h => by cases h <;> rfl⟩
 
-def clearing (d : Proc) (entry : Slot × Nat) : Option Nat :=
-  if !ValueInputs.retained d entry.2 && (entry.1.ty == .word || entry.1.ty == .owner) then some entry.2 else none
-
-def cleanup (d : Proc) := d.slots.zipIdx.filterMap (clearing d)
+export ValueInputs (clearing cleanup)
 
 /-- The slot effects observed when a scheduler selects a branch or
     advances a protocol. Waiting does not advance the frame history. -/

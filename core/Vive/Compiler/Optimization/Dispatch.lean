@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Arguments
-import Vive.Core.Optimize.Calls
+import Vive.Core.Optimize.Calls.Facts
 import Vive.Compiler.Optimization.Transport
 
 /-! A callee with a known return bit can rule out a caller edge. Window
@@ -18,6 +18,18 @@ structure Arm where
 def Arm.dest (side : Arm) (ok : Bool) := if ok then side.yes else side.no
 def Arm.ins (side : Arm) (name : String) (ts : List Ty) (args : List Nat) : Instr :=
   .step (.call name ts args side.ws) side.yes side.no
+
+/-- A call changes only its actual slots. Together with visible-frame
+    agreement on return, this must restore the caller's full relation. -/
+def Resumes (positions : Positions) (rel : Relation) (pc : Nat) (args : List Nat) (dst : Arm) :=
+  ∀ {ok s t a b}, rel pc s t →
+    (∀ i ∉ args, a[i]? = s[i]?) → (∀ i ∉ args, b[i]? = t[i]?) →
+    Agree (positions (dst.dest ok)) a b → rel (dst.dest ok) a b
+
+theorem Resumes.restored (resume : Resumes positions rel pc args dst) (before : rel pc s t)
+    (same : Agree (positions (dst.dest ok)) (restoreArgs (moveArgs s args) args a) (restoreArgs (moveArgs t args) args b)) :
+    rel (dst.dest ok) (restoreArgs (moveArgs s args) args a) (restoreArgs (moveArgs t args) args b) :=
+  resume before (Range.call_other s a args) (Range.call_other t b args) same
 
 abbrev ExitHints := Std.HashMap String Bool
 
@@ -48,7 +60,7 @@ theorem allows_return (lookup : p.findProc? name = some q) (ret : exits p q ok) 
 
 theorem allows_preflight (pre : prepareCall s args ws = .ok none) : allows p name ws false := by
   cases ws
-  · rw [Transport.prepared] at pre
+  · rw [prepare_empty] at pre
     cases pre
   · rfl
 

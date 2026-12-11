@@ -1,19 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallEffects
+import Vive.Core.CallEffects.Diagnostic
 import Vive.Core.Instantiation.ReachProof
+import Vive.Core.Instantiation.Diagnostic
 
 /-! Locate a diagnostic edge in the calling worker. Only edges on
     the selected diagnostic path need an instruction search. -/
 namespace Vive.Core.CallRestrictions.Hop
 
-private def pick (h : Hop) (ins : Instr) (pc : Nat) : Option Nat :=
-  match ins with
-  | .step (.call name types _ _) .. =>
-    if ProcInstance.ofCall name types (h.worker.decl.params.zip h.caller.types) == h.child then some pc else none
-  | _ => none
+private abbrev matchChild (h : Hop) (request : ProcInstance) (i : Nat) :=
+  if request == h.child then some i else none
 
-def pc (h : Hop) : Option Nat :=
-  (h.worker.filterMapReachable h.pick).toOption.bind List.head?
+private abbrev pick (h : Hop) := Instr.atCall? (h.worker.decl.params.zip h.caller.types) h.matchChild
+
+def pc (h : Hop) : Option Nat := h.worker.firstCall? h.caller.types h.matchChild
+
+private theorem pc_eq (h : Hop) : h.pc = (h.worker.filterMapReachable h.pick).toOption.bind List.head? := by
+  rw [pc,CheckedProc.firstCall?,CheckedProc.firstReachable?_eq]
+  cases h.worker.filterMapReachable h.pick <;> rfl
 
 def Call (h : Hop) (i : Nat) :=
   ∃ n ts xs ys a b, ProcFlow.Visited h.worker.code i ∧
@@ -32,7 +35,7 @@ private theorem points {h : Hop} (flow : ProcFlow.ofCode h.worker.code = .ok f) 
   rw [ProcFlow.selectLive_iff flow]
   constructor
   · rintro ⟨k,_,live,read,sel⟩
-    unfold pick at sel
+    unfold pick Instr.atCall? matchChild at sel
     split at sel
     · split at sel
       · rename_i hit
@@ -41,7 +44,7 @@ private theorem points {h : Hop} (flow : ProcFlow.ofCode h.worker.code = .ok f) 
       cases sel
     cases sel
   · rintro ⟨n,ts,x,y,a,b,live,op,dest⟩
-    exact ⟨i,_,live,op,by simp [pick,dest]⟩
+    exact ⟨i,_,live,op,by simp [pick,Instr.atCall?,matchChild,dest]⟩
 
 theorem located (h : Hop) (ok : h.worker.violation? policy native = .ok none)
     (called : h.worker.Invokes n ts) (dst : h.child = ProcInstance.ofCall n ts (h.worker.decl.params.zip h.caller.types)) :
@@ -52,17 +55,16 @@ theorem located (h : Hop) (ok : h.worker.violation? policy native = .ok none)
     split at ok
     · cases ok
     simp only [pure_bind] at ok
-    obtain ⟨_,sites,_⟩ := Result.bind_ok ok
-    obtain ⟨f,flow,_⟩ := Result.bind_ok sites
+    obtain ⟨f,flow,_⟩ := Result.bind_ok ok
     rw [CheckedProc.bodyFlow_local local_] at flow
     have mem := (points flow).mpr some_
     cases rows : ProcFlow.selectLive h.worker.code f.live h.pick with
     | nil => simp [rows] at mem
     | cons i rest =>
       refine .inl ⟨i,?_,local_,(points flow).mp (by simp [rows])⟩
-      simp [pc,CheckedProc.filterMapReachable,CheckedProc.bodyFlow_local local_,flow,bind,Except.bind,rows,pure,Except.pure,Except.toOption]
+      simp [pc_eq,CheckedProc.filterMapReachable,CheckedProc.bodyFlow_local local_,flow,bind,Except.bind,rows,pure,Except.pure,Except.toOption]
   refine .inr ⟨?_,foreign,n,ts,cb,dst.symm⟩
-  rw [pc,CheckedProc.filterMapReachable,CheckedProc.bodyFlow_callback foreign]
-  simp [bind,Except.bind,Except.toOption,pure,Except.pure,ProcFlow.selectLive,Id.run]
+  rw [pc_eq,CheckedProc.filterMapReachable,CheckedProc.bodyFlow_callback foreign]
+  simp [bind,Except.bind,Except.toOption,pure,Except.pure,ProcFlow.selectLive_eq]
 
 end Vive.Core.CallRestrictions.Hop

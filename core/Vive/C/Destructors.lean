@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Invocation
+import Vive.C.Scalar.Worker.Calls
 
 namespace Vive.C.Destructors
-open Scalar (Tokens Actual)
+open Scalar (Tokens Actual TokenReader)
 
 structure Call where
   target : String
@@ -20,46 +20,38 @@ structure Function (A : Type) where
   body : List A
   deriving DecidableEq, Repr
 
-abbrev Action (A : Type) := Tokens → Option (A × Tokens)
-
-def actions (read : Action A) : Nat → Tokens → List A × Tokens
-  | 0,ts => ([],ts)
-  | n+1,ts =>
-    match read ts with
-    | none => ([],ts)
-    | some (a,rest) =>
-      let (more,tail) := actions read n rest
-      (a::more,tail)
-
 /-- Read the pointer parameter and the entire destructor body.
     A component supplies its grammar for an individual action. -/
-def fromTokens (op : Action A) (tokens : Tokens) : Option (Function A) := do
+def fromTokens (op : TokenReader A) (tokens : Tokens) : Option (Function A) := do
   let .name "static" :: .name "inline" :: .name "void" :: .name sym :: .symbol "(" :: .name ty :: .symbol "*" ::
       .name arg :: .symbol ")" :: .symbol "{" :: ts := tokens | none
   guard (Scalar.Lexer.identifier sym && Scalar.Lexer.identifier arg)
-  let (ops,[.symbol "}"]) := actions op ts.length ts | none
+  let (ops,[.symbol "}"]) := TokenReader.many op ts | none
   return ⟨sym,ty,arg,ops⟩
 
-def readWith (op : Action A) (text : String) := (Scalar.Lexer.tokenize text).bind (fromTokens op)
+def readWith (op : TokenReader A) (text : String) := (Scalar.Lexer.tokenize text).bind (fromTokens op)
 
 /-- Single-argument calls in source order. The actual lvalue
     retains its field path and whether its address was taken. -/
 def read := readWith call
 
-inductive Sequence (op : Action A) : Tokens → List A → Tokens → Prop where
+inductive Sequence (op : TokenReader A) : Tokens → List A → Tokens → Prop where
   | empty : Sequence op ts [] ts
   | more (first : op ts = some (a,tail)) (rest : Sequence op tail xs last) : Sequence op ts (a::xs) last
 
-private theorem ordered (op : Action A) (n : Nat) (ts : Tokens) : Sequence op ts (actions op n ts).1 (actions op n ts).2 := by
-  induction n generalizing ts with
-  | zero => exact .empty
-  | succ n ih =>
+private theorem ordered (op : TokenReader A) (ts : Tokens) :
+    Sequence op ts (TokenReader.many op ts).1 (TokenReader.many op ts).2 := by
+  unfold TokenReader.many
+  generalize Fuel.length ts = fuel
+  induction fuel generalizing ts with
+  | done => exact .empty
+  | more next ih =>
     cases h : op ts with
-    | none => simp only [actions,h]; exact .empty
+    | none => simp only [TokenReader.collect,h]; exact .empty
     | some pair =>
       obtain ⟨a,tail⟩ := pair
-      simp only [actions,h]
-      exact .more h (ih tail)
+      simp only [TokenReader.collect,h]
+      exact .more h (ih () tail)
 
 def Function.header (f : Function A) : Tokens :=
   [.name "static",.name "inline",.name "void",.name f.name,.symbol "(",.name f.pointee,.symbol "*",
@@ -67,7 +59,7 @@ def Function.header (f : Function A) : Tokens :=
 
 /-- The consumed actions start at the opening brace of the tokenized
     function and end with its closing brace. -/
-theorem consumed {op : Action A} (hit : fromTokens op tokens = some f) :
+theorem consumed {op : TokenReader A} (hit : fromTokens op tokens = some f) :
     ∃ rest, tokens = f.header ++ rest ∧ Sequence op rest f.body [.symbol "}"] := by
   unfold fromTokens at hit
   split at hit <;> try contradiction
@@ -77,9 +69,9 @@ theorem consumed {op : Action A} (hit : fromTokens op tokens = some f) :
   rename_i ops found
   cases Option.some.inj body
   refine ⟨_,rfl,?_⟩
-  simpa only [found] using ordered op ts.length ts
+  simpa only [found] using ordered op ts
 
-theorem parsed {op : Action A} (accept : readWith op text = some f) :
+theorem parsed {op : TokenReader A} (accept : readWith op text = some f) :
     ∃ rest, Scalar.Lexer.tokenize text = some (f.header ++ rest) ∧ Sequence op rest f.body [.symbol "}"] := by
   obtain ⟨_,read,hit⟩ := Option.bind_eq_some.mp accept
   obtain ⟨rest,rfl,parts⟩ := consumed hit

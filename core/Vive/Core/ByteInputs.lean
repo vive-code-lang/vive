@@ -1,59 +1,23 @@
-import Vive.Core.WrittenSlots
-import Vive.Core.FormalPlan
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
+import Vive.Core.ByteInputs.Forwarding
 
 namespace Vive.Core.ByteInputs
 
-/-- Private workers may copy a retained byte view or typed slice descriptor.
-    Both copies name the original storage. -/
-abbrev Plan := List (String × List Nat)
-
-def contains (plan : Plan) (name : String) (i : Nat) : Bool :=
-  (plan.lookup name).any (·.contains i)
+open FormalPlan (Edge Rules Summaries accepted prune index_lookup)
 
 def input (s : Slot) :=
   s.live && s.origins.isNone && s.ty.isLoanDescriptor
 
-def noWrite (i : Nat) (ok : Bool) (op : Op) :=
-  (Range.writtenSlots ok op).any fun changed => !changed.contains i
-
-/-- The byte store changes the storage region. Byte loads write only their
-    scalar destination. A forwarded slot needs the callee's same guarantee at
-    every matching position, including repeated shared actuals. -/
-def retains (plan : Plan) (i : Nat) : Instr → Bool
-  | .step (.call name _ args _) .. =>
-    args.zipIdx.all fun (a, j) => a != i || contains plan name j
-  | .step op .. => Range.preservesSlot i op
-  | _ => true
-
-open FormalPlan (Edge Rules Summaries accepted prune index_lookup)
-
-/-- An ordinary instruction is checked once. A forwarding call contributes only
-    its matching argument positions to the fixed point. -/
-def localKeeps (i : Nat) : Instr → Bool
-  | .step (.call ..) .. => true
-  | line => retains [] i line
-
-def edges (i : Nat) : Instr → List Edge
-  | .step (.call name _ args _) .. => args.zipIdx.filterMap fun (a,j) =>
-      if a == i then some (name,j) else none
-  | _ => []
-
-def collect (i : Nat) : List Instr → List Edge → Option (List Edge)
-  | [], acc => some acc
-  | line :: rest, acc =>
-    if localKeeps i line then collect i rest (edges i line ++ acc) else none
-
 def inputAt (proc : CheckedProc) (s : Slot) (i : Nat) :=
   input s && (match proc.decl.nativeLeaf with
     | some (.linked w) => w.retained.contains i
-    | some (.region "edit" "-") => false
+    | some (.region .edit) => false
     | _ => true)
 
 def rules (proc : CheckedProc) : Rules :=
-  let inputs := proc.decl.args.zipIdx.filterMap fun (s,i) => if inputAt proc s i then some i else none
-  if inputs.isEmpty then [] else
-    let code := proc.code.toList
-    inputs.filterMap fun i => (collect i code []).map (i,·)
+  let inputs := Analysis.Indexed.filterMap proc.decl.args fun i s => if inputAt proc s i then some i else none
+  if inputs.isEmpty then [] else collectInputs inputs proc.code
 
 def prepare (p : Checked) : Summaries := p.procs.map fun proc => (proc.decl.name,rules proc)
 
@@ -143,9 +107,10 @@ theorem excludes_word {p : Checked} (found : p.procs.find? (·.decl.name == name
     (arg : proc.decl.args[i]? = some slot) (word : slot.ty = .word) :
     i ∉ (index (build p)).getD name [] := by
   intro hit
+  rw [Std.HashMap.getD_eq_getD_getElem?, FormalPlan.index_lookup] at hit
   rcases closed p with empty | fixed
-  · simp [empty, index, FormalPlan.index] at hit
-  rw [Std.HashMap.getD_eq_getD_getElem?, FormalPlan.index_lookup, ← fixed] at hit
+  · simp [empty] at hit
+  rw [← fixed] at hit
   simp only [prune, prepare, List.map_map, Function.comp_def, lookup_procs, found,
     Option.map_some, Option.getD_some] at hit
   simp [accepted, rules, List.mem_filterMap, Prod.exists, List.mk_mem_zipIdx_iff_getElem?,

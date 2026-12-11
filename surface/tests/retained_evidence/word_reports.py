@@ -8,6 +8,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 
 
+def edit_row(data, section, matches=None):
+    """Detach one row before changing a shallow copy of a retained report."""
+    rows = data[section] = data[section].copy()
+    index = next(i for i, row in enumerate(rows) if matches(row)) if matches else 0
+    rows[index] = deepcopy(rows[index])
+    return rows[index]
+
+
+def edit_command(data, label):
+    return edit_row(data, 'commands', lambda row: row['label'] == label)
+
+
+def weaken_sanitizer(data):
+    command = edit_row(data, 'commands', lambda row: row['label'].endswith('-sanitized-build'))
+    command['argv'].remove('-fno-sanitize-recover=all')
+
+
 class ReportCase:
     @classmethod
     def setUpClass(cls):
@@ -17,8 +34,9 @@ class ReportCase:
 
     @contextmanager
     def corrupted(self, defect):
+        """Replace top-level fields directly. Use edit_row for nested changes."""
         with self.subTest(defect=defect):
-            data = deepcopy(self.data)
+            data = dict(self.data)
             yield data
             with self.assertRaises((AssertionError, KeyError)):
                 self.validator.validate(data)
@@ -31,7 +49,7 @@ class RuntimeReportCase(ReportCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.data = cls.validator.expand(cls.record)
+        cls.data = cls.validator.receipts.view(cls.record)
 
     def test_archive_round_trip(self):
         self.assertEqual(self.validator.expand(self.validator.archive(self.data)), self.data)
@@ -39,32 +57,31 @@ class RuntimeReportCase(ReportCase):
     def test_missing_coverage(self):
         for section in ('commands', 'subjects'):
             with self.corrupted(section) as data:
-                data[section].pop()
+                data[section] = data[section][:-1]
         with self.corrupted('guard-case') as data:
-            data['subjects'][0]['cases'].pop()
+            edit_row(data, 'subjects')['cases'].pop()
 
     def test_false_admission_and_weaker_sanitizers(self):
         with self.corrupted('admission') as data:
-            surface = data['surface'][0]
+            surface = edit_row(data, 'surface')
             surface['public_admission'] = True
-            command = next(c for c in data['commands'] if c['label'] == surface['subject'] + '-emit')
+            command = edit_command(data, surface['subject'] + '-emit')
             reply = json.loads(command['stdout'])
             reply['public_admission'] = True
             command['stdout'] = json.dumps(reply)
         with self.corrupted('sanitizer') as data:
-            command = next(c for c in data['commands'] if c['label'].endswith('-sanitized-build'))
-            command['argv'].remove('-fno-sanitize-recover=all')
+            weaken_sanitizer(data)
 
     def test_wrong_native_answer(self):
         with self.corrupted('native answer') as data:
-            row = next(r for r in data['runs'] if r['receiver'] == 'native')
+            row = edit_row(data, 'runs', lambda r: r['receiver'] == 'native')
             row['observed'][0]['words'][0] ^= 1
-            command = next(c for c in data['commands'] if c['label'] == row['subject'] + '-' + row['mode'])
+            command = edit_command(data, row['subject'] + '-' + row['mode'])
             command['stdout'] = '\n'.join(json.dumps(v) for v in row['observed']) + '\n'
 
     def test_invalid_pool_reference(self):
-        data = deepcopy(self.record)
-        data['runs'][0]['observed_receipt'] = False
+        data = dict(self.record)
+        edit_row(data, 'runs')['observed_receipt'] = False
         with self.assertRaises(AssertionError):
             self.validator.expand(data)
 
@@ -73,26 +90,28 @@ class MutationReportCase(ReportCase):
     def test_missing_admission_or_observation(self):
         for section in ('programs', 'commands', 'runs'):
             with self.corrupted(section) as data:
-                data[section].pop()
+                data[section] = data[section][:-1]
 
     def test_changed_answers_cannot_report_detection(self):
         with self.corrupted('intended') as data:
-            data['runs'][0]['intended'] = deepcopy(data['runs'][0]['observed'])
+            row = edit_row(data, 'runs')
+            row['intended'] = deepcopy(row['observed'])
         with self.corrupted('observed') as data:
-            row = data['runs'][0]
+            row = edit_row(data, 'runs')
             row['observed'] = deepcopy(row['intended'])
-            command = next(c for c in data['commands'] if c['label'] == row['subject'] + '-reference')
+            command = edit_command(data, row['subject'] + '-reference')
             command['stdout'] = json.dumps(row['observed']) + '\n'
         with self.corrupted('detected') as data:
-            data['runs'][0]['detected'] = False
+            edit_row(data, 'runs')['detected'] = False
 
     def test_weakened_builds_programs_and_authority(self):
         with self.corrupted('sanitizer') as data:
-            command = next(c for c in data['commands'] if c['label'].endswith('-sanitized-build'))
-            command['argv'].remove('-fno-sanitize-recover=all')
+            weaken_sanitizer(data)
         with self.corrupted('program') as data:
-            data['programs'][0]['mutated_core'] = data['programs'][0]['ordinary_core']
+            row = edit_row(data, 'programs')
+            row['mutated_core'] = row['ordinary_core']
         with self.corrupted('map-authority') as data:
-            data['programs'][0]['mappings'] = data['programs'][0]['ordinary_mappings']
+            row = edit_row(data, 'programs')
+            row['mappings'] = row['ordinary_mappings']
         with self.corrupted('admission') as data:
             data['normal_admission'] = True

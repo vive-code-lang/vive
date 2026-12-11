@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Execution
-import Vive.C.Scalar.Lexer
+import Vive.C.Scalar.Syntax
 
 /-! A signed right-shift call returns a signed value at its declared
     width. After argument conversion, inline the two's-complement

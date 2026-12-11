@@ -36,7 +36,7 @@ def synthetic_git(*argv):
     if argv == ('diff', BUILD, REVISION, '--', 'core'):
         return ''
     if argv[0] == 'rev-parse' and argv[1].startswith(REVISION + ':'):
-        return OBJECTS[argv[1].split(':', 1)[1]] + '\n'
+        return ''.join(OBJECTS[name.split(':', 1)[1]] + '\n' for name in argv[1:])
     return REAL_GIT(*argv)
 
 

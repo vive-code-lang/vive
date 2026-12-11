@@ -26,13 +26,12 @@ theorem linked_growth (done : link us = .ok graph) : Typing.Nominals.Admitted gr
   have unique := (Declarations.linked done).distinct
   refine Records.Catalog.Covered.admitted ?_ unique
   intro r m
-  exact ⟨_,Records.Catalog.declared check_,Check.records_admitted check_,.of_includes unique (included same),
+  exact ⟨_,Records.Catalog.declared check_,(Check.records_checked check_).admitted,.of_includes unique (included same),
     List.mem_map_of_mem (same.symm.subset m)⟩
 
 theorem linked_inline (done : link us = .ok graph) : Cost.Inline.Layouts graph.records := by
   obtain ⟨_,check_⟩ := declaration_pass done
-  obtain ⟨_,ok⟩ := Check.records_checked check_
-  exact Cost.Inline.records ok
+  exact Cost.Inline.records (Check.records_checked check_)
 
 theorem linked_keys (done : link us = .ok graph) (items : List ProcInstance) :
     (∃ keys, KeyLower.requests graph items = .ok keys) ↔ Cost.KeyRequests.Ready graph items :=

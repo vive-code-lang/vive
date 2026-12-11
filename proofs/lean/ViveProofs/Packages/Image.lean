@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Occupancy
-import Vive.Compiler.Package.Image
+import Vive.Compiler.Package.Frames
 import ViveProofs.Packages.Rebase
 
 /-! VC-012/020. A package body stores its allocated frame and explicit
@@ -37,7 +37,7 @@ theorem occupied_at (pc i : Nat) : (reopen q sigs).occupiedAt pc i = q.occupiedA
 private theorem mapping : Rebase.Mapping id q (reopen q sigs) := by
   have same : renameCall id = @id Instr := by funext ins; unfold renameCall; split <;> rfl
   refine ⟨?_,?_⟩
-  · simp [declaration,workerDecl]
+  · cases h : q.callSites.toOption <;> simp [declaration,workerDecl,h,List.any_eq_true]
   · simpa only [same,Array.map_id] using allocation q sigs
 
 theorem sites : (reopen q sigs).callSites = q.callSites := by

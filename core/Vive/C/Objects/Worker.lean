@@ -13,7 +13,7 @@ structure Variable where
   constant : Bool
   deriving DecidableEq, Repr
 
-def Variable.place (v : Variable) : Place := if v.pointer then .deref (.name v.name) else .name v.name
+def Variable.place (v : Variable) : Place := .declared v.name v.pointer
 
 abbrev Worker := Scalar.Worker Tokens Variable
 
@@ -23,27 +23,14 @@ private def binding (ts : Tokens) : Option (Variable × Tokens) := do
   let (readonly,ts) := match ts with | .name "const" :: rest => (true,rest) | _ => (false,ts)
   let .name ty :: ts := ts | none
   guard ((Scalar.CType.parse? ty).isSome || Scalar.Lexer.identifier ty)
-  let (ptr,ts) := match ts with
-    | .symbol "*" :: .name "VV_RESTRICT" :: rest | .symbol "*" :: .name "restrict" :: rest => (true,rest)
-    | .symbol "*" :: rest => (true,rest)
-    | rest => (false,rest)
-  let .name id :: ts := ts | none
-  guard (Scalar.Lexer.identifier id)
+  let ((id,ptr),ts) ← Scalar.Parser.declarator .restricted ts
   return (⟨ty,id,ptr,readonly⟩,ts)
-
-private def locals : Nat → Tokens → List Variable × Tokens
-  | 0,ts => ([],ts)
-  | n+1,ts => match binding ts with
-    | some (v,.symbol ";" :: tail) =>
-      let (vars,rest) := locals n tail
-      (v::vars,rest)
-    | _ => ([],ts)
 
 def declarations : Scalar.Parser.Declarations Variable where
   signature
     | .name "bool" :: ts | .name "int" :: ts => Scalar.Parser.functionHeadWith binding ts
     | _ => none
-  locals ts := locals ts.length ts
+  locals := Scalar.Parser.localDeclsWith binding
   name := Variable.name
 
 private def delimiters (symbol : String) (open_ : List String) : Option (List String) :=
@@ -72,7 +59,7 @@ def packet (ts : Tokens) (rev : Tokens := []) (open_ : List String := []) (bound
 
 def typedWorker (text : String) : Option (Bool × Worker) := do
   let tokens ← Views.Packed.tokens text
-  let w ← Scalar.Parser.parseWorkerAs declarations (fun ts => packet ts) text id (fun _ => some tokens)
+  let w ← Scalar.Parser.readTokens declarations (Scalar.Parser.labelled (fun _ ts => packet ts)) tokens
   return (tokens[2]? == some (.name "int"),w)
 
 def worker (text : String) := (typedWorker text).map Prod.snd

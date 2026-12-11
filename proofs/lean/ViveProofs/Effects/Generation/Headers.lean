@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration
+import Vive.Surface.Elaboration.Headers
+import Vive.Surface.Elaboration.PrivateInputs
+import Vive.Surface.Elaboration.Solver
 import ViveProofs.Effects.Generation.Solver
 
 namespace ViveProofs.Effects.Generation
@@ -7,10 +9,21 @@ namespace ViveProofs.Effects.Generation
 open Vive.Surface Vive.Surface.Elaboration
 open ViveProofs.Parser (Reads reads_bind)
 
+/-- Header validation can only change the store through its type reads. -/
+theorem contract_reads {R : Problem → Problem → Prop} [Std.Refl R] [Trans R R R]
+    (read : ∀ site i msg, Relates R (known site i msg)) (w : Work) (sig : Signature) :
+    Relates R (w.checkContract sig) := by
+  unfold Work.checkContract Contract.readResult Contract.checkViews Contract.checkValues
+    Contract.visitInputs Contract.checkView Contract.checkValueInput Contract.readInput Contract.requireValue
+  repeat' first
+    | with_reducible exact read ..
+    | flow_step Relates.bind
+
+@[effect_steps] theorem checkContract_records (w : Work) (sig : Signature) : Records False (w.checkContract sig) :=
+  contract_reads known_records w sig
+
 @[effect_steps] theorem formals_records (w) : Records False (formals w) := by
-  have inputs (env native) : Records False (w.function.params.foldlM (w.addParameter env native) (#[], {})) := by
-    apply Relates.array_fold
-    intro acc p
+  have input (env native acc p) : Records False (w.addParameter env native acc p) := by
     unfold Work.addParameter
     preserves_scopes
   unfold formals

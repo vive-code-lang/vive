@@ -1,9 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Elision
 import Vive.Core.Optimize.Elision.Walk
+import Vive.Core.Preservation
 import Vive.Core.Optimize.ReturnBoundsProof
 import Vive.Core.Optimize.Loops.IncomingProof
 import Vive.Core.FixedGroups.PreflightBounds
+import Vive.Core.CopyBytes.Access
 import Vive.Core.WindowReference
 import Vive.Core.ConservedReference
 import Vive.Core.StoredWordBounds
@@ -11,6 +13,79 @@ import Vive.Core.StoredWordBounds
 namespace Vive.Core.Optimizer.Elision
 open Reference Vive.Analysis
 variable {start : Slots}
+
+private theorem addresses_discovered (graph : Checked) (roots : List CallFrame.Formal) :
+    ∃ order, CallFrame.discovery (addressBodies (CallFrame.bodies graph)) roots = .ok order := by
+  apply CallFrame.discoverable _ _ (graph.procs.map fun p => addressCode p.code)
+  intro name code hit
+  obtain ⟨raw,found,rfl⟩ := Option.map_eq_some'.mp hit
+  obtain ⟨q,at_,rfl⟩ := CallFrame.body_of found
+  exact List.mem_map.mpr ⟨q,List.mem_of_find?_eq_some at_,rfl⟩
+
+/-- A grouped claim agrees with a single solve over any batch requesting the same formal. -/
+theorem Frames.claim_eq (asked : CallFrame.formal k ∈ request ()) (other : CallFrame.formal k ∈ roots) :
+    ((Frames.infer (CallFrame.bodies graph) inputs request).payload k.1).contains k =
+      (CallFrame.inferFrom (addressBodies (CallFrame.bodies graph)) roots).contains k := by
+  rw [Frames.payload_eq]
+  apply Bool.eq_iff_iff.mpr
+  simp only [← Std.HashSet.mem_iff_contains]
+  apply CallFrame.inferFrom_agrees (addresses_discovered graph _) (addresses_discovered graph _)
+  · exact .root (List.mem_filter.mpr ⟨asked,by simp [CallFrame.formal]⟩)
+  · exact .root other
+
+/-- Each requested claim agrees with the one obtained by analyzing this worker alone. -/
+theorem AddressPlan.claim_eq (site : p ∈ graph.procs) (indexed : p.code.any (fun ins => (Access.atInstr ins).isSome))
+    (asked : CallFrame.formal k ∈ Frames.requests inputs p) :
+    ((AddressPlan.indexed graph inputs).frames.payload k.1).contains k =
+      ((Frames.prepare (CallFrame.bodies graph) inputs p).payload k.1).contains k := by
+  simp only [AddressPlan.indexed,AddressPlan.prepare,Frames.prepare]
+  rw [Frames.claim_eq (request := fun _ => Frames.requests inputs p) asked asked]
+  apply Frames.claim_eq _ asked
+  exact List.mem_flatMap.mpr ⟨p,site,by simpa only [indexed,if_true] using asked⟩
+
+/-- Sharing the plan preserves the complete write list for either exit of
+    a call in an indexed worker, including every aliased argument. -/
+theorem AddressPlan.callWrites_eq (site : p ∈ graph.procs) (indexed : p.code.any (fun ins => (Access.atInstr ins).isSome))
+    (call : (.step (.call name types args windows) success refusal : Instr) ∈ p.code.toList) :
+    (AddressPlan.indexed graph inputs).frames.callWrites name args windows ok =
+      (Frames.prepare (CallFrame.bodies graph) inputs p).callWrites name args windows ok := by
+  rw [Frames.callWrites_eq _ types,Frames.callWrites_eq _ types]
+  apply List.filter_congr
+  intro slot member
+  change slot ∈ inputs.writes name args at member
+  have same (j) (pair : (slot,j) ∈ args.zipIdx) :
+      ((AddressPlan.indexed graph inputs).frames.payload name).contains (name,j,ok) =
+        ((Frames.prepare (CallFrame.bodies graph) inputs p).payload name).contains (name,j,ok) := by
+    apply AddressPlan.claim_eq site indexed
+    change (name,j) ∈ Frames.requests inputs p
+    exact CallFrame.forwardsWith_iff.mpr ⟨_,_,_,_,_,_,call,pair,by simp [member]⟩
+  apply congrArg Bool.not
+  apply Bool.eq_iff_iff.mpr
+  simp only [addressKept,addressOp,CallFrame.keeps,Analysis.Indexed.all,List.all_eq_true]
+  apply forall_congr'
+  rintro ⟨a,j⟩
+  apply imp_congr_right
+  intro pair
+  by_cases hit : a = slot
+  · subst a
+    simp only [same _ pair]
+  · simp [hit]
+
+theorem Table.witness (t : Table w) (hit : t.at pc body = true) :
+    ∃ e : Evidence w, ∃ a why, (w.proc.code[pc]?.bind Access.atInstr) = some a ∧
+    t.data[pc]? = some why ∧ why.admits body = true ∧ e.supports pc a why = true := by
+  unfold Table.at at hit
+  cases row : t.data[pc]? with
+  | none => simp [row] at hit
+  | some why =>
+    simp only [row,Option.any_some] at hit
+    have known : why ≠ .unknown := by intro h; simp [h,BoundsAt.admits] at hit
+    obtain ⟨e,checked⟩ := t.checked
+    have accepts := checked pc why row known
+    unfold Evidence.accepts at accepts
+    cases source : w.proc.code[pc]?.bind Access.atInstr with
+    | none => simp only [source,Option.any_none,Bool.false_eq_true] at accepts
+    | some a => exact ⟨e,a,why,rfl,rfl,hit,by simpa only [source,Option.any_some] using accepts⟩
 
 /-- The address queried by the emitter belongs to the same instruction
     whose certificate survived validation. -/
@@ -92,11 +167,10 @@ theorem incoming_bound (e : Evidence w) (hit : e.supports pc a .callWindow = tru
     (index : readArg s a.index = .ok v) : v.toNat + a.width ≤ length := by
   obtain ⟨n,seen,check⟩ := option_hit (Bool.and_eq_true_iff.mp hit).2
   obtain ⟨cap,upper,fit⟩ := option_hit check
-  obtain ⟨claims,verified⟩ := e.extents.checked
+  obtain ⟨_,verified⟩ := e.extents.checked
   have name := beq_iff_eq.mp (List.find?_some (p := fun q : CheckedProc => q.decl.name == e.extents.root) rootLookup)
-  rw [verified,← name] at seen
-  rw [← name] at rootLookup
-  have lower := Loops.Incoming.valid_at input rootLookup reach seen
+  rw [← name] at verified rootLookup
+  have lower := Loops.Incoming.valid_at input rootLookup reach verified seen
   simp only [Loops.Incoming.length,read,Except.toOption,Option.getD_some] at lower
   exact Nat.le_trans (Nat.add_le_add_right (e.stored.upper_bound reach upper index) _)
     (Nat.le_trans (of_decide_eq_true fit) lower)
@@ -109,7 +183,9 @@ theorem simplified_bound (e : Evidence w) (which : why = .simplified ∨ why = .
     (path : History e.graph policy w.proc start pc s) (shape : w.proc.decl.slots.length ≤ start.size)
     (index : readArg s a.index = .ok v) (size : extent s a.owner = n) :
     v.toNat + a.width ≤ n := by
-  have kept : Frames.Valid e.graph e.basic.frames := by rw [e.basic.origin]; exact Frames.valid input
+  have kept : Frames.Valid e.graph e.basic.frames := by
+    obtain ⟨_,issued⟩ := e.basic.origin
+    rw [issued]; exact Frames.valid input
   obtain ⟨cert,fit⟩ : ∃ c : Certificate w.proc e.basic.frames {}, c.admits pc a := by
     rcases which with rfl | rfl
     · exact e.basic.sites.get.checked pc a hit site
@@ -231,7 +307,8 @@ theorem provider_bound (e : Evidence w) (used : (validate e claims).at pc body =
   have checked_ (t : Sites w.proc e.basic.frames) (use_ : t.pcs.contains pc) : v.toNat + a.width ≤ n := by
     obtain ⟨proof,fit⟩ := t.checked pc a use_ site
     have input : Frames.Supplied e.graph e.basic.frames (ReturnBounds.Supply e.inputs e.summary.returned) := by
-      rw [e.basic.origin]; exact ⟨kept,Frames.authorized⟩
+      obtain ⟨_,issued⟩ := e.basic.origin
+      rw [issued]; exact ⟨kept,Frames.authorized⟩
     exact proof.safe_at (proof.supplied input path (Nat.le_of_eq shape.symm)) fit index storage.extent
   cases why with
   | unknown => cases body <;> contradiction
@@ -243,12 +320,11 @@ theorem provider_bound (e : Evidence w) (used : (validate e claims).at pc body =
   | callWindow =>
     obtain ⟨low,seen,check⟩ := option_hit (Bool.and_eq_true_iff.mp hit).2
     obtain ⟨cap,upper,fit⟩ := option_hit check
-    obtain ⟨claims,verified⟩ := e.extents.checked
+    obtain ⟨_,verified⟩ := e.extents.checked
     have name := List.find?_some rootLookup
     simp only [beq_iff_eq] at name
-    rw [verified,← name] at seen
-    rw [← name] at rootLookup
-    have lower := Loops.Incoming.valid_provider kept rootLookup saved path seen
+    rw [← name] at verified rootLookup
+    have lower := Loops.Incoming.valid_provider kept rootLookup saved path verified seen
     simp only [Loops.Incoming.length,storage.length,Except.toOption,Option.getD_some] at lower
     exact Nat.le_trans (Nat.add_le_add_right (e.stored.upper_on_visit path.toRaw upper index) _)
       (Nat.le_trans (of_decide_eq_true fit) lower)
@@ -273,6 +349,6 @@ theorem byte_load (e : Evidence w)
   have fit : v.toNat + layout.bytes ≤ bytes.length :=
     reference_bound (a := ⟨.bytes,owner,arg,layout.bytes⟩) e used matching rfl published kept rootLookup reach gate shape path index (.bytes view)
   have read : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
-  simp [runOp,read,index,Nat.not_lt.mpr fit,bind,Except.bind,pure,Except.pure]
+  exact EqualFields.run_field read index fit
 
 end Vive.Core.Optimizer.Elision

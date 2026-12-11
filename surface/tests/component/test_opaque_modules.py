@@ -4,7 +4,7 @@ import unittest
 
 from surface.tests.native import Diagnostic, declarations, export, load
 from surface.tests.structured_support import project, resource_finalizer
-from surface.tests.component.test_collection_instances import provider
+from surface.tests.fixtures.collection_provider import provider
 
 HERE = Path(__file__).parents[1] / 'collections/opaque'
 BAG = (HERE/'bag.vive').read_text()

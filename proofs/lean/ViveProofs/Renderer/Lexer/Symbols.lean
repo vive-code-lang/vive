@@ -17,14 +17,20 @@ def Alone (x : Char) (tail : List Char) :=
 @[simp] theorem alone_nil : Alone x [] := by simp [Alone]
 @[simp] theorem alone_cons : Alone x (y::rest) ↔ pair x y ∉ outside ∧ pair x y ∉ pairTokens := by simp [Alone]
 
+private theorem compound (h : pair c d ∈ outside ++ pairTokens) :
+    c ∈ pairStarts ∧ c ∈ singles ∧ (spaces d || continuesName d) = false := by
+  have mark := (by decide : ∀ p ∈ outside ++ pairTokens, p.toList.head! ∈ singles) _ h
+  have tail := (by decide : ∀ p ∈ outside ++ pairTokens,
+    p.toList.getLast?.any (fun y => spaces y || continuesName y) = false) _ h
+  exact ⟨List.mem_map.mpr ⟨_,h,rfl⟩,mark,tail⟩
+
 private theorem permitted (h : p ∈ pairTokens) : p ∉ outside :=
   (by decide : ∀ p ∈ pairTokens, p ∉ outside) _ h
 
 private theorem assignable_pair (h : Assignable p) : p ∈ pairTokens := by rcases h with rfl|rfl <;> decide
 
-private theorem pair_initial (h : pair x y ∈ pairTokens) : Single x := by
-  have inside := (by decide : ∀ p ∈ pairTokens, p.toList.head! ∈ singles) _ h
-  exact inside
+private theorem pair_initial (h : pair x y ∈ pairTokens) : Single x :=
+  (compound (List.mem_append.mpr (Or.inr h))).2.1
 
 theorem Single.categories (h : Single x) : spaces x = false ∧ startsName x = false ∧ x.isDigit = false :=
   (by decide : ∀ c ∈ singles, spaces c = false ∧ startsName c = false ∧ c.isDigit = false) _ h
@@ -49,26 +55,26 @@ theorem Symbol.length (h : Symbol c cs token rest) : rest.length ≤ cs.length :
 private theorem single (c : Char) (cs : List Char) (h : Alone c cs) :
     symbol c cs = (if singles.contains c then some (.symbol (String.singleton c),cs) else none) := by
   cases cs with
-  | nil => simp [symbol,guard]; split <;> rfl
+  | nil => by_cases one : c ∈ singles <;> simp [symbol,punctuator,one]
   | cons d ds =>
     obtain ⟨out,pair_⟩ := h d rfl
     unfold pair at out pair_
-    simp [symbol,guard,out,pair_]
-    split <;> rfl
+    by_cases one : c ∈ singles <;> simp [symbol,punctuator,one,out,pair_]
 
 private theorem paired (ok : pair c d ∈ pairTokens) :
     symbol c (d::cs) = some (if ((pair c d == "<<" || pair c d == ">>") && cs.head? == some '=') then
       (.symbol (pair c d ++ "="),cs.drop 1) else (.symbol (pair c d),cs)) := by
+  obtain ⟨start,one,more⟩ := compound (List.mem_append.mpr (Or.inr ok))
   have safe := permitted ok
   unfold pair at ok safe
   cases cs with
-  | nil => simp [symbol,ok,safe,pair]
+  | nil => simp [symbol,punctuator,more,start,one,ok,safe,pair]
   | cons x xs =>
     by_cases h : x = '='
     · subst x
-      simp [symbol,ok,safe,pair]
+      simp [symbol,punctuator,more,start,one,ok,safe,pair]
       split <;> rfl
-    · simp [symbol,ok,safe,pair,h]
+    · simp [symbol,punctuator,more,start,one,ok,safe,pair,h]
 
 theorem symbol_iff : symbol c cs = some (token,rest) ↔ Symbol c cs token rest := by
   constructor
@@ -85,8 +91,9 @@ theorem symbol_iff : symbol c cs = some (token,rest) ↔ Symbol c cs token rest 
     | cons d tail =>
       have safe : pair c d ∉ outside := by
         intro bad
+        obtain ⟨start,one,more⟩ := compound (List.mem_append.mpr (Or.inl bad))
         unfold pair at bad
-        simp [symbol,bad] at h
+        simp [symbol,punctuator,more,start,one,bad] at h
       have ok : pair c d ∈ pairTokens := Classical.byContradiction fun no => one (alone_cons.mpr ⟨safe,no⟩)
       rw [paired ok] at h
       split at h

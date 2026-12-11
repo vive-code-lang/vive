@@ -8,7 +8,7 @@ import ViveProofs.Parser.Declarations.Collect
     an assembly line preserves its decoded text following the bar. -/
 namespace ViveProofs.Parser.Frames.Directives
 open Vive.Surface (Cursor Token)
-open Vive.Surface.Frame hiding Declaration
+open Vive.Surface.Frame
 open Vive.Source (Line Declaration)
 open Operands (Operand Words operand_iff arguments_segment_iff)
 open Declarations (Series manyWhile_iff)
@@ -16,7 +16,7 @@ open Declarations (Series manyWhile_iff)
 def decoded (raw x : String) := Lean.Json.parse raw = .ok (.str x)
 
 theorem string_iff : Reads (Data.stringValue head raw) s x t ↔ decoded raw x ∧ s = t := by
-  unfold Data.stringValue decoded
+  unfold Data.stringValue Vive.Source.PathLiteral.quoted decoded
   cases Lean.Json.parse raw with
   | error e => simp [Except.bind]
   | ok val =>

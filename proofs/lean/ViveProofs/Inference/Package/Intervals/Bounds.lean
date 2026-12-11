@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Packages.Promises.Numeric
-import Vive.Surface.Elaboration.Inference
+import Vive.Surface.Elaboration.Solver
+import ViveProofs.Packages.Promises.Canonical
 
 /-! The upper and lower constraints accumulated while checking a
     symbolic domain stay within their respective default bounds.
@@ -52,12 +52,14 @@ theorem Bounds.containing (h : Bounds r) (n : Int) : Bounds (r.containing n) := 
     have := h.finish
     omega
 
+theorem Bounds.wrapping (h : Bounds r) : Bounds r.wrapping := ⟨h.normalized.wrapping,h.start,h.finish⟩
+
 theorem Bounds.fullWord (h : Bounds r) : Bounds r.fullWord := h.zeroBased.containing maximum
 
 theorem Bounds.check {use : Constraint} (h : Bounds r) (ok : use.checkType env binder r ty = .ok post) :
     Bounds post := by
   cases use <;> simp only [Constraint.checkType] at ok <;>
     split at ok <;> (try split at ok) <;> cases ok <;>
-    first | exact h | exact h.signed | exact h.zeroBased | exact h.fullWord
+    first | exact h | exact h.signed | exact h.zeroBased | exact h.wrapping | exact h.fullWord
 
 end ViveProofs.Inference.Package.Intervals

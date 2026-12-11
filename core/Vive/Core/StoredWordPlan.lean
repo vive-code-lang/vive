@@ -1,115 +1,11 @@
-import Vive.Core.CallFrame.Model
-import Vive.Core.StoredWord.Frame
-import Vive.Core.RangeFacts
-import Vive.Core.IR.Comparison
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Flow.Solver
+import Vive.Core.CallFrame.Edges
+import Vive.Core.StoredWord.Transfer
 
 /-! Propagate inclusive unsigned bounds through the checked CFG. Both indexed
     reads and narrow stores can use what every incoming path proves. -/
 namespace Vive.Core.StoredWord
-
-abbrev Bounds := Array Nat
-
-def wordMax : Nat := 0xffffffffffffffff
-
-/-- Positive entries store the exclusive upper bound. Zero represents the
-    whole word space, so unknown slots stay immediate values in the solver. -/
-def encode (cap : Nat) := if cap < wordMax then cap+1 else 0
-def decode : Nat → Nat
-  | 0 => wordMax
-  | n+1 => n
-
-def width (n : Nat) := if n = 0 then 0 else n.log2 + 1
-
-def argBound (facts : Bounds) : Arg → Nat
-  | .lit k => k.toNat
-  | .reg i => decode (facts[i]?.getD 0)
-
-/-- The common scalar transfer takes inclusive bounds and any exact operands.
-    Frame, lane and call analyses keep their own representations. -/
-def binaryUpper (fn : Bin) (left right : Option UInt64) (x y : Nat) : Nat :=
-  match fn with
-  | .band => min x y
-  | .bor | .xor => 2^(width (max x y)) - 1
-  | .add => min wordMax (x + y)
-  | .mul => min wordMax (x * y)
-  | .mulHi => x * y / 2^64
-  | .sub => match left with
-    | some k => if y ≤ k.toNat then x else wordMax
-    | none => wordMax
-  | .shl => match right with
-    | some k => min wordMax (x <<< (k.toNat % 64))
-    | none => wordMax
-  | .shr => match right with
-    | some k => x >>> (k.toNat % 64)
-    | none => x
-  | .order => 2
-  | _ => wordMax
-
-def Frame.upper (row : Frame) : Arg → Nat
-  | .lit k => k.toNat
-  | .reg i => decode ((row.get? i).getD 0)
-
-def binBound (facts : Frame) (fn : Bin) (a b : Arg) : Nat :=
-  let literal := fun | .lit k => some k | .reg _ => none
-  binaryUpper fn (literal a) (literal b) (Frame.upper facts a) (Frame.upper facts b)
-
-/-- The two result arms are the operands of an unsigned minimum. Exchanging
-    only those arms recognizes the corresponding maximum. -/
-def selectsMin (cmp : Cmp) (x y yes no : Arg) : Bool :=
-  match cmp with
-  | .lt | .le => yes == x && no == y
-  | _ => false
-
-/-- Compute the changed word once. Unlisted words keep their bounds exactly
-    when the instruction's write summary says they survive that edge. -/
-def learned (facts : Frame) (op : Op) (ok : Bool) : Option (Nat × Nat) :=
-  match op with
-  | .cmp cmp (.lit k) (.reg j) => some (j,min (Frame.upper facts (.reg j)) ((cmp.edge ok).flip.upperBound k.toNat))
-  | .cmp cmp (.reg j) (.lit k) => some (j,min (Frame.upper facts (.reg j)) ((cmp.edge ok).upperBound k.toNat))
-  | .cmp cmp (.reg i) (.reg j) =>
-    let rel := cmp.edge ok
-    let x := Frame.upper facts (.reg i)
-    let y := Frame.upper facts (.reg j)
-    if rel.impliesLE && y < x then some (i,y)
-    else if rel.flip.impliesLE && x < y then some (j,x)
-    else none
-  | .set d a => some (d,Frame.upper facts a)
-  | .countZeros _ d _ => some (d,64)
-  | .bin fn d a b => some (d,binBound facts fn a b)
-  | .divmod q r a (.lit k) =>
-    if ok && q != r then some (q,Frame.upper facts a / k.toNat) else none
-  | .select cmp d x y yes no =>
-    let a := Frame.upper facts yes
-    let b := Frame.upper facts no
-    some (d, if selectsMin cmp x y yes no then min a b else max a b)
-  | .scalar d (.integer op _ _) =>
-    if op.transfersToWord ok then some (d,op.src.upper.toNat) else none
-  | .byteLoad d _ _ layout => if ok then some (d,layout.maxValue.toNat) else none
-  | _ => none
-
-def forget (facts : Frame) : List Nat → Frame
-  | [] => facts
-  | i :: rest => forget (facts.put i 0) rest
-
-def transfer (facts : Frame) (op : Op) (ok : Bool) : Frame :=
-  let kept := match Range.writtenSlots ok op with
-    | some slots => forget facts slots
-    | none => .unknown facts.size
-  match learned facts op ok with
-  | some (dst,cap) => kept.put dst (encode cap)
-  | none => kept
-
-/-- Propagate caller-provided bounds through successful operations to the returned word. -/
-def resultBound (facts : Frame) (ops : List Op) : Nat :=
-  Frame.upper (ops.foldl (fun bounds op => transfer bounds op true) facts) (.reg 0)
-
-/-- Widen at backedges so an unknown counter cannot grow one unit per lap. -/
-def loopBound (cap : Nat) : Nat :=
-  if cap = 0 then 0 else if cap ≤ 1 then 1 else if cap ≤ 3 then 3
-  else if cap ≤ 7 then 7 else if cap ≤ 15 then 15 else if cap ≤ 0xff then 0xff
-  else if cap ≤ 0xffff then 0xffff else if cap ≤ 0xffffff then 0xffffff
-  else if cap ≤ 0xffffffff then 0xffffffff else if cap ≤ 0xffffffffffff then 0xffffffffffff
-  else wordMax
 
 private def widen (code : Nat) : Option Nat :=
   let raised := encode (loopBound (code - 1))
@@ -121,24 +17,15 @@ def merge (inputs : Array Nat) (pc dst : Nat) (old incoming : Frame) :=
   if dst ≤ pc then Frame.merge widen old incoming
   else if inputs[dst]? == some 1 then incoming else Frame.join old incoming
 
-@[inline] def outcomes (ins : Option Instr) (facts : α) (next : Op → Bool → α) : List (Nat × α) :=
-  match ins with
-  | some (.jump dst) => [(dst,facts)]
-  | some (.step op yes no) =>
-    (yes,next op true) :: (if CallFrame.canRefuse op then [(no,next op false)] else [])
-  | _ => []
-
 private def inputs (code : Array Instr) : Array Nat := Id.run do
   let mut counts := Array.replicate code.size 0
   for ins in code do
-    for (dst,_) in outcomes (some ins) () (fun _ _ => ()) do
+    for (dst,_) in CallFrame.outcomes (some ins) () (fun _ _ => ()) do
       counts := counts.modify dst (·+1)
   return counts
 
 def edges (p : CheckedProc) (pc : Nat) (facts : Frame) :=
-  outcomes p.code[pc]? facts (transfer facts)
-
-def entry (p : CheckedProc) : Frame := .unknown p.decl.slots.length
+  CallFrame.outcomes p.code[pc]? facts (transfer facts)
 
 abbrev Flow := Nat → Frame → List (Nat × Frame)
 
@@ -149,7 +36,11 @@ structure Certificate (p : CheckedProc) (step : Flow := edges p) where
 /-- Widen growing bounds while solving. Check the result against each
     ordinary edge independently of the worklist's merge policy. -/
 def solve (p : CheckedProc) (step : Flow) : Option (Certificate p step) := do
-  let table ← (Analysis.iterate p.code.size (entry p) (merge (inputs p.code)) step).2
+  -- A sole forward edge returns the incoming frame. Frame.merge checks
+  -- equality itself. Compare the resulting frame only once.
+  let counts := inputs p.code
+  let update := fun pc dst old incoming => Analysis.changed? old (merge counts pc dst old incoming)
+  let table ← (Analysis.iterateChanges p.code.size (entry p) update step).2
   if h : Analysis.closed (entry p) Frame.join step table then some ⟨table,h⟩ else none
 
 abbrev Plan (p : CheckedProc) := Option (Certificate p)
@@ -160,11 +51,6 @@ def Plan.bound? (plan : Plan p) (pc slot : Nat) : Option Nat :=
 def Plan.upper? (plan : Plan p) (pc : Nat) : Arg → Option Nat
   | .lit k => some k.toNat
   | .reg i => plan.bound? pc i
-
-def minimum : Arg → UInt64
-  | .lit n => n | .reg _ => 0
-
-def ceiling (cap : Nat) : UInt64 := (min cap wordMax).toUInt64
 
 /-- Query the same edge-sensitive certificate used for narrow stores. A register
     has no positive lower bound in this domain; an immediate is exact. -/
@@ -203,7 +89,7 @@ private def needed (p : CheckedProc) : Bool := Id.run do
     | some (.step (.bin .shr ..) ..) => shifted := true
     | some (.step (.bin .mulHi _ (.reg i) (.lit _)) ..)
     | some (.step (.bin .mulHi _ (.lit _) (.reg i)) ..) =>
-      if scale.isEmpty then scale := Array.replicate p.decl.slots.length size
+      if scale.isEmpty then scale := Array.replicate p.decl.slotCount size
       scale := scale.set! i pc
     | some (.step (.cmp .lt (.reg i) _) first finish) =>
       if first == pc+1 && pc+3 < finish then

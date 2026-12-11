@@ -1,14 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.CallOperands
-import Vive.Core.Native.WorkerPrototype
+import Vive.Core.Native.Arguments
+import Vive.Core.Native.WorkerControls
+import Vive.Core.Optimize.CallPlacement
+import Vive.Core.Optimize.Loops.Info
 
 /-! Find repeated calls whose operands can be transported through a chain
     of adapters in a single frame. Package planning proposes positions using
     the checked graph. Recheck them using the selected native storage plan. -/
 namespace Vive.Core.Native.BoundWorker
-
-abbrev Positions := List Nat
-abbrev Frames := Std.HashMap String Positions
 
 /-- Price the inter-unit direct ABI, which passes each position as one
     scalar, reference or slot pointer. A multi-word view is one pointer
@@ -27,21 +26,16 @@ structure Caller where
   arity : Nat := proc.decl.args.length
   stable : Nat → Bool := fun _ => true
   accepts : Nat → Bool := fun _ => true
-  slots : Thunk (Array Slot) := Thunk.mk fun _ => proc.decl.slots.toArray
+  slots : Thunk (Array Slot) := proc.decl.indexedSlots
   forwards : Thunk Bool := Thunk.mk fun _ => edit?.isSome || (CallPlacement.forwardTarget? proc true).isSome
   views : Thunk (Std.HashSet Nat) := callViews proc
-  loops : Thunk (Nat → Bool) := Thunk.mk fun _ =>
-    let info := Loops.discover proc
-    fun pc => !info.regions.isEmpty && info.directOwners[pc]! < info.regions.size
+  loops : Thunk (Loops.Info proc) := Thunk.mk fun _ => Loops.discover proc
 
 /-- The address of a slot, or the supplied bits of a retained formal. -/
 structure Source where
   slot : Nat
   value : Bool
   deriving Inhabited, Ord
-
-def Source.expression (s : Source) (e : Emitter) :=
-  if s.value then e.place s.slot else "&" ++ e.place s.slot
 
 def Source.usable (src : Source) (arg : Argument) (caller : Caller) (through : Bool) :=
   let input := arg.slot < caller.arity && caller.values.contains arg.slot == src.value
@@ -86,14 +80,14 @@ def Caller.actuals (caller callee : Caller) (pc? : Option Nat) : Option (Nat →
   guard (caller.accepts pc)
   let some (.step (.call _ _ args windows) ..) := caller.proc.code[pc]? | none
   let projected := Std.HashSet.ofList (windows.map (·.position))
-  let repeated := repeatedSlots args
-  let args := args.toArray
-  return fun pos => do
-    guard (!projected.contains pos)
-    let i ← args[pos]?
-    let actual ← caller.slots.get[i]?
-    let formal ← callee.slots.get[pos]?
-    return wholeArgument caller.views (callee.values.contains pos) repeated i formal actual.ty
+  let positions := args.toArray
+  withRepeatedSlots callee.values.size args fun repeated =>
+    some fun pos => do
+      guard (!projected.contains pos)
+      let i ← positions[pos]?
+      let actual ← caller.slots.get[i]?
+      let formal ← callee.slots.get[pos]?
+      return wholeArgument caller.views (callee.values.contains pos) repeated i formal actual.ty
 
 abbrev Via := List (String × Option Nat)
 
@@ -176,7 +170,7 @@ def sites (callers : List Caller) (targets : String → Option LinkedWorker) : L
       | some _ =>
         if let some pc := pc? then
           let outer := route.extend caller (some pc) false edge
-          if outer.pays && caller.loops.get pc then found := Site.mk pc outer :: found
+          if outer.pays && (caller.loops.get.owner? pc).isSome then found := Site.mk pc outer :: found
         if caller.forwards.get then
           let next := route.extend caller pc? true edge
           if next.viable then pending := next :: pending

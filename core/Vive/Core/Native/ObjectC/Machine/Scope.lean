@@ -1,13 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Machine.Blocks
-import Vive.Core.Native.ObjectC.Linked
-import Vive.Core.Reference.WorkerExecution
+import Vive.Core.Native.ObjectC.Command
 
 namespace Vive.Core.Native.ObjectC.Machine
 open C.Objects (Storage Variable)
 open C.Objects.Machine (Code Vars ctype index numeric)
 open ScalarC (Homes)
-open C.Scalar (Place)
+open C.Scalar (Place Expr)
 
 abbrev wide := Storage.integer IntDomain.word.rep
 
@@ -130,7 +129,7 @@ theorem Scope.bound {s : Scope} (h : s.home i = some p) : i < s.vars.length := b
 
 theorem Scope.direct {s : Scope} (h : s.home i = some p) : ¬(p matches .field ..) := by
   obtain ⟨v,_,rfl⟩ := Option.map_eq_some'.mp (Option.filter_eq_some.mp h).1
-  cases h : v.pointer <;> simp [Variable.place,h]
+  cases h : v.pointer <;> simp [Variable.place,Place.declared,h]
 
 def Scope.cell (s : Scope) (k : Storage) (i : Nat) :=
   s.kind i = .number k ∧ (s.home i).bind (numeric s.vars) = some (ctype k)
@@ -151,6 +150,11 @@ def Scope.destination (s : Scope) (i : Nat) (layout : ByteLayout) :=
   if s.cell half i then
     if layout.maxValue.toNat < 2^32 then s.home i else none
   else s.address i
+
+def Scope.len (s : Scope) (a : Nat) (e : Expr) :=
+  (s.kind a).descriptor ∧ (s.home a).map (fun p => Expr.load (.outer (.field p "len"))) = some e
+
+instance : Decidable (Scope.len s a x) := by unfold Scope.len; infer_instance
 
 def Scope.word (s : Scope) : Arg → Prop
   | .lit _ => True

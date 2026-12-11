@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Selection
+import Vive.Compiler.Correspondence.Selection.Instances
+import Vive.Core.IR.Program
 
 /-! A private procedure may acquire a module-specific suffix before
     specialization. Resolve its lexical name within its own origin
@@ -10,9 +11,7 @@ open Core
 def unqualified (inst : ProcInstance) : ProcInstance :=
   {inst with name := (inst.name.splitOn "@").head!}
 
-def originals (named : Selection.Names) : String → ProcInstance :=
-  let mapping := Std.HashMap.ofList (named.map Prod.swap)
-  fun key => mapping.getD key ⟨key,[]⟩
+export InstanceNames (originals)
 
 def bindings (origin : String) (g : Checked) (named : Selection.Names) : Selection.Names × Selection.Names := Id.run do
   let lookup := originals named
@@ -20,7 +19,7 @@ def bindings (origin : String) (g : Checked) (named : Selection.Names) : Selecti
   let mut supplied := named
   for q in g.procs do
     let key := q.decl.name
-    let n := lookup key
+    let n := lookup.get key
     if !n.name.contains '@' then continue
     let alias := (unqualified n,key)
     if q.decl.origin == origin then local_ := alias :: local_ else supplied := alias :: supplied

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ObjectC.Machine.Image
 import ViveProofs.Renderer.Objects.Step
 
 namespace ViveProofs.Renderer.Objects
@@ -13,15 +14,14 @@ def extra : Core.Op → Bool
 
 def atomic (op : Core.Op) := Views.atom op || extra op
 
+private theorem plainAllowed : plain ctx (.step op y n) b → atomic op := by
+  cases op <;> first | exact fun _ => rfl | (cases b <;> exact False.elim)
+
 theorem allowed (rule : Rule q pc ctx (.step op y n) b) : atomic op := by
   cases rule with
   | load | object | integer | move => rfl
   | compute w _ _ => rw [←w.same]; cases w.formula <;> rfl
-  | plain h =>
-    unfold plain at h
-    split at h <;> try contradiction
-    · cases op <;> first | rfl | contradiction
-    all_goals rename_i eq; cases eq; rfl
+  | plain h => exact plainAllowed h
 
 private theorem selected {pc : Nat} (b : Instructions q rs w) (fetch : q.code[pc]? = some (.step op y n)) : atomic op := by
   obtain ⟨_,_,rule⟩ := b.site fetch

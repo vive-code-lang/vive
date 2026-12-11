@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Elaboration.Bindings
 import ViveProofs.Inference.Persistence.State
 
 /-! The ordinary solver refines the model across reads, binding updates,
@@ -62,8 +63,9 @@ theorem known_reads (site i msg q t z) : Reads (Elaboration.known site i msg) q 
 theorem known_value (h : Reads (known site i msg) q t z) : (q.store.typeOf i).1 = some t :=
   ((known_reads ..).mp h).1
 
-@[infer_steps] theorem incompatible_keeps (s a b) : Preserving (incompatible (α := α) s a b) :=
-  Preserving.error ..
+@[infer_steps] theorem incompatible_keeps (s a b) : Preserving (incompatible (α := α) s a b) := by
+  unfold incompatible
+  retains_types
 
 @[infer_steps] theorem known_keeps (s v m) : Preserving (known s v m) := by
   unfold known
@@ -115,39 +117,17 @@ theorem branches_keep (site : Site) (arms : Array α) (action : α → Solve Boo
   unfold branches nested
   retains_types
 
-private theorem reads_set (next : Problem) : Reads (set next) q (v : Unit) z ↔ next = z := by
-  cases v
-  exact ViveProofs.Parser.reads_set
-
-private theorem no_atSite : ¬Reads (atSite s code msg) q (v : α) z := by intro h; cases h
-
 @[infer_steps] theorem bind_keeps (t v i p) : Preserving (Elaboration.bind t v i p) := by
   unfold Elaboration.bind
-  refine Relates.bind (track_keeps _) ?_
-  intro _
-  constructor
-  intro q x z h
-  simp [ViveProofs.Parser.reads_ite, no_atSite, reads_set, and_assoc, exists_eq_left', exists_and_left] at h
-  obtain ⟨_,rfl⟩ := h
-  exact ⟨Progress.fixed rfl rfl rfl rfl, rfl⟩
+  retains_types
 
 @[infer_steps] theorem bindObservation_keeps (t) : Preserving (bindObservation t) := by
   unfold bindObservation
-  refine Relates.bind (fresh_keeps _) ?_
-  intro _
-  constructor
-  intro q x z h
-  simp [ViveProofs.Parser.reads_ite, no_atSite, reads_set, and_assoc, exists_eq_left', exists_and_left] at h
-  obtain ⟨_,rfl,_⟩ := h
-  exact ⟨Progress.fixed rfl rfl rfl rfl, rfl⟩
+  retains_types
 
 @[infer_steps] theorem awaitObservation_keeps (t) : Preserving (awaitObservation t) := by
-  constructor
-  intro q x z h
-  simp only [awaitObservation, reads_bind, ViveProofs.Parser.reads_get, and_assoc, exists_eq_left'] at h
-  cases found : q.locals[t.text]? <;> simp [found, ViveProofs.Parser.reads_ite, no_atSite, reads_set, and_assoc, exists_eq_left', exists_and_left] at h
-  obtain ⟨_,_,_,rfl,_⟩ := h
-  exact ⟨Progress.fixed rfl rfl rfl rfl, rfl⟩
+  unfold awaitObservation
+  retains_types
 
 theorem checkConstraint_keeps (p c) : Closing (checkConstraint p c) := by
   constructor

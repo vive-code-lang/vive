@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.FactRules
 import Vive.Core.Optimize.Loops.Storage.Probe
 import Vive.Core.ScalarInputs.Forwarding
-import Vive.Analysis.Flow
+import Vive.Analysis.Flow.Solver
 
 namespace Vive.Core.Loops.Storage.Cursor
 
@@ -63,7 +64,7 @@ def edges (p : CheckedProc) (q : Probe) (pc : Nat) (fs : Row) :=
   (p.code[pc]?).elim [] fun ins => ins.mapEdges fs (transfer q.schema p.decl.slots.length fs)
 
 def solve (p : CheckedProc) (q : Probe) :=
-  Analysis.forward p.code.size [(q.root,Role.root)] (fun fs other => fs.filter other.contains) (edges p q)
+  Analysis.forward p.code.size [(q.root,Role.root)] Analysis.FactRules.join (edges p q)
 
 def reads (fs : Row) : Instr → Bool
   | .step (.load _ v i) .. => fs.has v .words && fs.arg .source i

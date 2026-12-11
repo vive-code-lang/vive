@@ -1,4 +1,5 @@
-import Std.Data.HashMap.Lemmas
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Associations
 
 namespace Vive.Core.FormalPlan
 
@@ -9,18 +10,10 @@ abbrev Plan := List (String × List Nat)
 
 abbrev Index := Std.HashMap String (List Nat)
 
-def index (plan : Plan) : Index := plan.foldr (fun (name,slots) m => m.insert name slots) {}
+def index (plan : Plan) : Index := Analysis.Associations.table plan
 
-theorem index_lookup (plan : Plan) (name : String) : (index plan)[name]? = plan.lookup name := by
-  induction plan with
-  | nil => simp [index,List.lookup]
-  | cons entry rest ih =>
-    rcases entry with ⟨key,slots⟩
-    by_cases same : key = name
-    · subst key; simp [index,List.lookup]
-    · have a : (key == name) = false := by simpa using same
-      have b : (name == key) = false := by simpa using Ne.symm same
-      simpa [index,List.lookup,Std.HashMap.getElem?_insert,a,b] using ih
+theorem index_lookup (plan : Plan) (name : String) : (index plan)[name]? = plan.lookup name :=
+  Analysis.Associations.lookup_table plan name
 
 def accepted (has : String → Nat → Bool) (rows : Rules) : List Nat :=
   (rows.filter fun (_,needs) => needs.all fun (name,pos) => has name pos).map (·.1)
@@ -92,12 +85,59 @@ def supported (summaries : Summaries) : Plan :=
 def validated (s : Summaries) (plan : Plan) : Plan :=
   if prune s plan == plan then plan else []
 
+private abbrev candidates (s : Summaries) : Plan :=
+  s.map fun (name,rules) => (name,rules.map Prod.fst)
+
+private abbrev hasRules (s : Summaries) := (candidates s).any (fun row => !row.2.isEmpty)
+
+/-- Skip constructing all the candidate rows when every rule list is empty. -/
+private def nonempty (s : Summaries) := s.any (fun row => !row.2.isEmpty)
+
+@[csimp] private theorem hasRules_eq : hasRules = nonempty := by
+  funext s
+  simp [hasRules,candidates,nonempty,Function.comp_def]
+  congr 1
+  funext r
+  cases r.2 <;> rfl
+
+private abbrev admitsAll (s : Summaries) (plan : Plan) :=
+  prune s plan == candidates s
+
+/-- A full plan survives pruning exactly when every prerequisite is present.
+    Reuse the first-match index and specialize the three short-circuiting
+    traversals with `allM`, without allocating another plan. -/
+private def allCovered (s : Summaries) (plan : Plan) : Bool :=
+  let entries := index plan
+  Id.run <| s.allM fun (_,rules) => rules.allM fun (_,needs) =>
+    needs.allM fun (name,i) => pure ((entries[name]?).any (·.contains i))
+
+private theorem allM_eq (p : α → Bool) (xs : List α) :
+    List.allM (m := Id) p xs = xs.all p := by
+  induction xs with
+  | nil => rfl
+  | cons a rest ih => cases h : p a <;> simp [List.allM,h,ih]
+
+private theorem complete_iff {xs : List α} {p : α → Bool} {f : α → β} :
+    (xs.filter p).map f = xs.map f ↔ xs.all p = true := by
+  rw [List.all_eq_true]
+  constructor
+  · intro same
+    exact List.length_filter_eq_length_iff.mp (by simpa using congrArg List.length same)
+  · intro kept
+    rw [List.filter_eq_self.mpr kept]
+
+@[csimp] private theorem admitsAll_eq : admitsAll = allCovered := by
+  funext s plan
+  apply Bool.eq_iff_iff.mpr
+  simp only [admitsAll,allCovered,Id.run,allM_eq,pure,Id.instMonad,beq_iff_eq,prune,
+    candidates,List.map_inj_left,List.all_eq_true,Prod.mk.injEq,true_and,accepted,complete_iff]
+
 /-- A locally eligible graph already closed under forwarding keeps every
     formal. Construct reverse incidence only when some premise is missing. -/
 def solve (s : Summaries) : Plan :=
-  let all := s.map fun (name,rules) => (name,rules.map Prod.fst)
-  if !all.any (fun row => !row.2.isEmpty) then [] else
-    if prune s all == all then all else validated s (supported s)
+  if !hasRules s then [] else
+    let all := candidates s
+    if admitsAll s all then all else validated s (supported s)
 
 theorem closed (s : Summaries) : solve s = [] ∨ prune s (solve s) = solve s := by
   dsimp only [solve]

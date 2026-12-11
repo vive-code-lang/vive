@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Load
-import Vive.Core.Declarations.Projection
+import Vive.Compiler.Check
+import Vive.Core.Declarations.Checked
 
 /-! An authored inventory retains a parsed file closure, its public
     interface and its independently checked program. Each row joins a

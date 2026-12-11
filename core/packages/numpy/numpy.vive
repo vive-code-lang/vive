@@ -3,7 +3,7 @@ places: word
 
 private mobile record PyNDArray<T> open in views.vive read owner:PyRef
 
-private method numpy_dtype<T> in kind?:word ok kind err -
+private method numpy_dtype<T>(kind?:word) ok kind err -
 static for T in [u8 i8 u16 i16 u32 i32 u64 i64 f32 f64]
   extern c noescape numpy_dtype_{T}() -> kind = vive_numpy_{T} value
   private fn dtype_{T}() => numpy_dtype_{T}()?
@@ -12,11 +12,11 @@ static for T in [u8 i8 u16 i16 u32 i32 u64 i64 f32 f64]
 private fn numpy_kind<T> open in views.vive () => numpy_dtype<T>()?
 
 extern c noescape input value dtype exact force contiguous -> raw = vive_numpy_convert(PyObject*) nonnull
-fn numpy_exact<T> value -> :PyNDArray<T>
+fn numpy_exact<T> value -> PyNDArray<T>
   raw = input(value, numpy_dtype<T>()?, 1 0 1)?
   return .(py_adopt(raw)?)
 
-fn numpy_convert<T>(value, force=0, contiguous=1) -> :PyNDArray<T>
+fn numpy_convert<T>(value, force=0, contiguous=1) -> PyNDArray<T>
   raw = input(value, numpy_dtype<T>()?, 0 force contiguous)?
   return .(py_adopt(raw)?)
 
@@ -25,7 +25,7 @@ fn numpy_detach<T> take array:PyNDArray<T> -> raw
   return py_detach(move owner)?
 
 extern c noescape allocate kind count -> raw = vive_numpy_new nonnull
-fn numpy_empty<T> count -> :PyNDArray<T>
+fn numpy_empty<T> count -> PyNDArray<T>
   raw = allocate(numpy_dtype<T>()?, count)?
   return .(py_adopt(raw)?)
 

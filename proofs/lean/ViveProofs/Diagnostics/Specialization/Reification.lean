@@ -42,9 +42,9 @@ private theorem branch : Bound line op ([.text (raw line ++ ["->",a,b])],extra) 
   have size := congrArg List.length eq
   simp at size
 
-private theorem bound (p named keyName d bindings locals line ins next) :
-    Result.Ensures (Bound line ins) (reifyInstruction p named keyName d bindings locals line ins next) := by
-  unfold reifyInstruction
+private theorem bound (plan d bindings locals line ins next) :
+    Result.Ensures (Bound line ins) (reifyInstruction plan d bindings locals line ins next) := by
+  unfold reifyInstruction primitiveWords
   repeat' first
     | exact explicit
     | exact direct
@@ -55,7 +55,7 @@ private theorem bound (p named keyName d bindings locals line ins next) :
     | intro _
 
 private theorem no_call (call : SourceRows.IsCall op)
-    (run : reifyInstruction p named keyName d bindings locals line (.step op y n) next = .ok result) :
+    (run : reifyInstruction plan d bindings locals line (.step op y n) next = .ok result) :
     ¬ Present result.1 := by
   cases call
   simp only [reifyInstruction] at run
@@ -76,10 +76,10 @@ private theorem present {written : Line} (mem : written ∈ Clone.segment bindin
     The structural keys, temporaries and continuations cannot
     introduce one on a body whose fault spellings were decoded. -/
 theorem reified (typed : raw line = ["fault"] → FaultOrCall ins)
-    (run : reifyInstruction p named keyName d bindings locals line ins next = .ok (code,extra))
+    (run : reifyInstruction plan d bindings locals line ins next = .ok (code,extra))
     (mem : written ∈ Clone.segment bindings line code extra) (words : written.words = ["fault"]) :
     ins = .fault ∧ written = Clone.written bindings line (.text ["fault"]) := by
-  have h := bound p named keyName d bindings locals line ins next
+  have h := bound plan d bindings locals line ins next
   unfold Result.Ensures at h
   have has := present mem words
   have cause : ins = .fault := by

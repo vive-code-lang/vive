@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.StructuralKeys.Model
 import ViveProofs.Libraries.Resident.Stable.Model.Merge
 import ViveProofs.Libraries.Resident.Transfers
 
@@ -37,7 +38,7 @@ theorem borrow {n : Nat} (site : q.code[pc]? = some (.step (.borrowCell dst src 
     (next : At p pol q n y m (Bank.set s dst (ref (v.values i))) P) : At p pol q n pc m s P := by
   refine At.advance site (ok := true) ?_ next
   simp [runOp,buf,read,UInt64.toNat_ofNat_of_lt' (Nat.lt_trans bound v.sized),v.valid i bound,
-    bind,pure,Except.bind,Except.pure,ref,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    bind,pure,Except.bind,Except.pure,ref,packed_set,-Array.set!_eq_setIfInBounds]
 
 end Rows
 

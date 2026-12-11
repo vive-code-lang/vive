@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Framed.Custody.Flow
 
 /-! The frontier of an opened product consists of the fields held
@@ -8,21 +9,13 @@ namespace Vive.Compiler.Correspondence.Framed.Custody
 open Core FieldLoan
 
 def children (s : Frame.Script) (slot : Nat) : Option (List Node) := do
-  let prod ← s.products.products.find? (·.parent == slot)
+  let prod ← s.products.product? slot
   return prod.fields.zipIdx.map (fun (sub,i) => ⟨i,sub⟩)
 
 inductive Part (s : Frame.Script) : Nat → List Node → Prop
   | leaf (closed : children s slot = none) : Part s slot []
   | field (product : children s slot = some parts) (at_ : f ∈ parts) (rest : Part s f.child tail_) :
       Part s slot (f::tail_)
-
-private def every {P : α → Prop} (f : (x : α) → Result (PLift (P x))) :
-    (xs : List α) → Result (PLift (∀ x ∈ xs, P x))
-  | [] => .ok ⟨by simp⟩
-  | x::xs => do
-    let a ← f x
-    let b ← every f xs
-    return ⟨List.forall_mem_cons.mpr ⟨a.down,b.down⟩⟩
 
 abbrev Covers (s : Frame.Script) (slot : Nat) (P : List Node → Prop) :=
   (∃ route, Part s slot route) ∧ ∀ route, Part s slot route → P route
@@ -43,7 +36,7 @@ private def inspect (s : Frame.Script) (n : Nat) (slot : Nat) (P : List Node →
     match n with
     | 0 => .error "cyclic product partition"
     | k+1 => do
-      let all ← every (fun node => inspect s k node.child (fun tail_ => P (node::tail_)) (fun tail_ => test (node::tail_))) (x::xs)
+      let all ← Certification.all (fun node => inspect s k node.child (fun tail_ => P (node::tail_)) (fun tail_ => test (node::tail_))) (x::xs)
       return ⟨by
         obtain ⟨tail_,rest⟩ := (all.down x (.head _)).1
         exact ⟨x::tail_,.field choice (.head _) rest⟩,by
@@ -108,7 +101,7 @@ def check (p : Frame.Order.Program) (q : CheckedProc) (dst : Nat) (name : String
       match typed : locate p root ks .loan with
       | .ok (base,path) => do
         let f := make p root ks path dst
-        let ok ← inspect p.script p.script.products.products.length base
+        let ok ← inspect p.script p.script.products.products.size base
           (fun suffix => (f suffix).Valid p.graph q) (fun suffix => (f suffix).check p.graph q)
         return ⟨root,base,path,slot,typed,ok.down⟩
       | .error e => .error e

@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.CallTyping.Access
 import Vive.Core.Reference.Typing.Arguments
 import Vive.Core.Reference.Typing.Operands
 import Vive.Core.Reference.FrameOccupancy.Ready
-import Vive.Core.Disposal.Specialization
 
 /-! The application judgment uses a declaration-order list of actuals.
     Preflight observes each window's bounds and original descriptor in
@@ -36,7 +36,7 @@ theorem actual_type (app : Application g d ts xs ws) (actual : xs[j]? = some i) 
 theorem actual_layout (app : Application g d [] xs ws) (actual : xs[j]? = some i) (formal : d.args[j]? = some slot) :
     layout rs (g.ty i) = layout rs slot.ty ∧ (g.ty i).isBorrowed = slot.ty.isBorrowed := by
   have relation := (actual_type app actual formal).1
-  simp only [List.zip_nil_right, Disposal.subst_empty] at relation
+  simp only [List.zip_nil_right, Ty.subst_empty] at relation
   rcases relation with eq | shared
   · simp [eq]
   rcases Ty.sharedView_cases shared with ⟨_ | _,left,right⟩ | ⟨_,left,right⟩ <;>
@@ -133,7 +133,7 @@ theorem window_formal (app : Application g d [] xs ws)
     (win : j ∈ ws.map (·.position)) (formal : d.args[j]? = some a) : a.live ∧ a.ty.isByteView := by
   obtain ⟨_, _, _, atArg, live, bytes, _⟩ := window_type app win
   cases Option.some.inj (atArg.symm.trans formal)
-  exact ⟨live, by simpa [Disposal.subst_empty] using bytes⟩
+  exact ⟨live, by simpa [Ty.subst_empty] using bytes⟩
 
 /-- Every successful preflight on a concrete call passes a complete,
     correctly typed input frame to the resolved procedure. -/

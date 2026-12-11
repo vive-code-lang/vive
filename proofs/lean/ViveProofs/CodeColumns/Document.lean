@@ -75,7 +75,7 @@ theorem Effect.document (h : Effect fields (initial d fields) out rows) :
       rw [getElem!_pos (initial d fields).tables j bound']
       simp [initial]
     simpa [repl] using x)
-  unfold Matrix.declarations
+  unfold Matrix.declarations Vive.Analysis.Zipped.foldlArray
   rw [←Array.foldl_toList]
   have push := pushed (fields.zip out.tables).toList d.header #[{d with body := out.rows}]
   refine push.trans ?_

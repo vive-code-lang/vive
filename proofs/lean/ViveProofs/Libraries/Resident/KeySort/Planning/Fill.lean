@@ -28,7 +28,7 @@ private theorem second (src : Indices) (same : (fresh m v.n).Same src) (fixed : 
     · intro permitted
       let dst := fresh (grant m v.n) v.n
       have pair_ : pair m v.n src dst := .inl ⟨same,.refl _⟩
-      refine At.write (g.body.site 9) 6 1 rfl ?_
+      refine At.set (g.body.site 9) 1 rfl ?_
       exact At.rebase (passes g ⟨many,first,permitted⟩ 1 (by decide) positive src dst pair_ runs) rfl
     · intro declined
       refine Stable.Scratch.drop (g.body.site 31) src rfl ?_
@@ -55,7 +55,7 @@ theorem fill (i : Nat) (low : i ≤ v.n) (src : Indices) (same : (fresh m v.n).S
       · subst j; exact src.at_write h limit
       · exact (src.kept (Ne.symm eq)).trans (fixed j (by omega))
     refine Indices.store (g.body.site 4) src (j := i) rfl rfl rfl h limit ?_
-    refine At.compute (g.body.site 5) 5 (inc i) rfl (At.jump (g.body.site 6) ?_)
+    refine At.bin (g.body.site 5) (inc i) rfl (At.jump (g.body.site 6) ?_)
     exact At.rebase (fill (i+1) active next update after) rfl
   · intro done_
     have ok : i = v.n := by omega

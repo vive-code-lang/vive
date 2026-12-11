@@ -1,6 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
-import Lean.Data.Json.FromToJson
 
 namespace Vive.Compiler.Package.MaskDeltas
 
@@ -8,70 +6,75 @@ namespace Vive.Compiler.Package.MaskDeltas
 abbrev Change := List (Nat × Nat)
 
 private def split (n : Nat) : Change :=
-  if h : n = 0 then [] else
+  if h : n = 0 then []
+  else if n < UInt64.size then [(0, n)]
+  else
     let i := n.log2 / 64
     let base := 2 ^ (i * 64)
-    (i, n / base) :: split (n % base)
+    (i, n >>> (i * 64)) :: split (n % base)
 termination_by n
 decreasing_by
   exact Nat.lt_of_lt_of_le (Nat.mod_lt n (Nat.two_pow_pos _))
     ((Nat.le_log2 h).mp (Nat.div_mul_le_self _ _))
 
 private def join (words : Change) : Nat :=
-  words.foldr (fun (i, w) rest => rest + 2 ^ (i * 64) * w) 0
+  words.foldr (fun (i, w) rest => rest + (w <<< (i * 64))) 0
 
 private theorem join_split (n : Nat) : join (split n) = n := by
   fun_induction split n with
   | case1 => rw [split, dif_pos rfl]; rfl
-  | case2 n h i base ih =>
-    rw [split, dif_neg h]
-    change join (split (n % base)) + base * (n / base) = n
-    rw [ih, Nat.mod_add_div]
+  | case2 n h small =>
+    rw [split, dif_neg h, if_pos small]
+    simp [join]
+  | case3 n h large i base ih =>
+    rw [split, dif_neg h, if_neg large]
+    change join (split (n % base)) + ((n >>> (i * 64)) <<< (i * 64)) = n
+    rw [ih, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow, Nat.mul_comm (n / base) base, Nat.mod_add_div]
 
-private def delta (prev next : Nat) := split (prev ^^^ next)
+/-- A repeated mask uses an empty row. Reading it can share the previous mask. -/
+private def delta (prev next : Nat) : Change :=
+  if prev = next then [] else split (prev ^^^ next)
+
+private def replay (prev : Nat) : Change → Nat
+  | [] => prev
+  | words => prev ^^^ join words
+
+private theorem replay_delta (prev next : Nat) : replay prev (delta prev next) = next := by
+  have addWords (words : Change) : replay prev words = prev ^^^ join words := by
+    cases words <;> simp [replay, join]
+  rw [delta]
+  split
+  · assumption
+  · simp [addWords, join_split, ← Nat.xor_assoc]
+
+private def emit (state : Nat × Array Change) (next : Nat) :=
+  (next, state.2.push (delta state.1 next))
 
 def encode (xs : Array Nat) : Array Change :=
-  let masks := xs.toList
-  ((0 :: masks).zipWith delta masks).toArray
+  (xs.foldl emit (0, Array.emptyWithCapacity xs.size)).2
 
 private def advance (state : Nat × Array Nat) (words : Change) :=
-  let next := state.1 ^^^ join words
+  let next := replay state.1 words
   (next, state.2.push next)
 
-def decode (xs : Array Change) : Array Nat := (xs.foldl advance (0, #[])).2
+def decode (xs : Array Change) : Array Nat :=
+  (xs.foldl advance (0, Array.emptyWithCapacity xs.size)).2
 
-private theorem roundtrip (xs : List Nat) (prev : Nat) (out : Array Nat) :
-    (((prev :: xs).zipWith delta xs).foldl advance (prev, out)).2.toList = out.toList ++ xs := by
-  induction xs generalizing prev out with
-  | nil => simp
+/-- At every prefix the writer and the reader end on the same mask. -/
+private theorem roundtrip (xs : List Nat) (prev : Nat) (wire : Array Change) (out : Array Nat)
+    (ready : wire.foldl advance (0, #[]) = (prev, out)) :
+    ((xs.foldl emit (prev, wire)).2.foldl advance (0, #[])).2.toList = out.toList ++ xs := by
+  induction xs generalizing prev wire out with
+  | nil => simp [ready]
   | cons x xs ih =>
-    have step : advance (prev, out) (delta prev x) = (x, out.push x) := by
-      simp [advance, delta, join_split, ← Nat.xor_assoc]
-    simp [step, ih, List.append_assoc]
+    have step : (wire.push (delta prev x)).foldl advance (0, #[]) = (x, out.push x) := by
+      rw [← Array.foldl_toList] at ready ⊢
+      rw [Array.push_toList, List.foldl_append, ready]
+      simp [advance, replay_delta]
+    simpa [emit, List.append_assoc] using ih _ _ _ step
 
 theorem decode_encode (xs : Array Nat) : decode (encode xs) = xs := by
   apply Array.ext'
-  simp [decode, encode, List.foldl_toArray, roundtrip]
+  simpa [encode, decode, Array.emptyWithCapacity] using roundtrip xs.toList 0 #[] #[] rfl
 
 end Vive.Compiler.Package.MaskDeltas
-
-namespace Vive.Compiler.Package
-open Lean
-
-/-- Frame facts remain ordinary masks in memory. Store a word per site for
-    small frames and only the changed words for wide frames. -/
-def FrameMasks := Array Nat
-  deriving Inhabited
-
-instance : ToJson FrameMasks where
-  toJson masks :=
-    let rows : Array Nat := masks
-    if rows.all (· < UInt64.size) then toJson rows
-    else Json.mkObj [("xor64", toJson (MaskDeltas.encode rows))]
-
-instance : FromJson FrameMasks where
-  fromJson?
-    | .arr xs => fromJson? (α := Array Nat) (.arr xs)
-    | j => MaskDeltas.decode <$> j.getObjValAs? (Array MaskDeltas.Change) "xor64"
-
-end Vive.Compiler.Package

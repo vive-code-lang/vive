@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Imports
 import ViveProofs.Packages.Declarations.Union
 import ViveProofs.Compiler.ByteLiterals.Intern
 
 namespace ViveProofs.Packages.Declarations
 open Vive.Core Vive.Compiler.Package
-open Lean (ToJson toJson)
 abbrev Image := Vive.Compiler.Package.Unit
 variable {α : Type} {key : α → String}
 
@@ -22,37 +22,38 @@ private theorem flatten : find key (us.flatMap rows) n =
     rw [read,ih,List.find?_cons]
     cases h : find key (rows u) n <;> simp [h]
 
-variable [ToJson α]
+variable {β : Type} [BEq β] {value : α → β}
 
-theorem Consistent.comparison (h : Consistent key prior (pre++x::rest))
-    (before : find key (prior++pre) (key x) = some y) : toJson y == toJson x := by
+theorem Consistent.comparison (h : Consistent key value prior (pre++x::rest))
+    (before : find key (prior++pre) (key x) = some y) : value y == value x := by
   induction pre generalizing prior with
   | nil => exact h.1 y (by simpa using before)
   | cons a as ih => exact ih h.2 (by simpa using before)
 
-structure Batch (units : List Image) (rows : Image → List α) (key : α → String) (out : List α) : Prop where
-  compatible : Consistent key [] (units.flatMap rows)
+structure Batch (units : List Image) (rows : Image → List α) (key : α → String) (value : α → β)
+    (out : List α) : Prop where
+  compatible : Consistent key value [] (units.flatMap rows)
   order : out = ordered key (units.flatMap rows)
 
-theorem batch (ok : unionBy (units.flatMap rows) key = .ok out) : Batch units rows key out :=
+theorem batch (ok : unionBy (units.flatMap rows) key value = .ok out) : Batch units rows key value out :=
   ⟨(merged.mp ok).1,(merged.mp ok).2⟩
 
-theorem Batch.distinct (s : Batch units rows key out) : (out.map key).Nodup := by
+theorem Batch.distinct (s : Batch units rows key value out) : (out.map key).Nodup := by
   rw [s.order]
   exact Declarations.distinct
 
-theorem Batch.selected (s : Batch units rows key out) :
+theorem Batch.selected (s : Batch units rows key value out) :
     x ∈ out ↔ ∃ u, supplier rows key units (key x) = some u ∧ find key (rows u) (key x) = some x := by
   rw [s.order,included,flatten]
   cases supplier rows key units (key x) <;> simp
 
-theorem Batch.source (s : Batch units rows key out) (use_ : x ∈ out) :
+theorem Batch.source (s : Batch units rows key value out) (use_ : x ∈ out) :
     ∃ u ∈ units, supplier rows key units (key x) = some u ∧ x ∈ rows u := by
   obtain ⟨u,src,row⟩ := s.selected.mp use_
   exact ⟨u,List.mem_of_find?_eq_some src,src,List.mem_of_find?_eq_some row⟩
 
-theorem Batch.saved (s : Batch units rows key out) (u : Image) (owner : u ∈ units) (has_ : x ∈ rows u) :
-    ∃ y, find key out (key x) = some y ∧ (y = x ∨ toJson y == toJson x) := by
+theorem Batch.saved [LawfulBEq β] (s : Batch units rows key value out) (u : Image) (owner : u ∈ units) (has_ : x ∈ rows u) :
+    ∃ y, find key out (key x) = some y ∧ value y = value x := by
   rw [s.order,lookup]
   have m : x ∈ units.flatMap rows := List.mem_flatMap.mpr ⟨u,owner,has_⟩
   obtain ⟨pre,rest,eq⟩ := List.append_of_mem m
@@ -62,14 +63,14 @@ theorem Batch.saved (s : Batch units rows key out) (u : Image) (owner : u ∈ un
     simp [find]
   rw [read]
   cases prior : find key pre (key x)
-  · exact ⟨x,rfl,.inl rfl⟩
-  · exact ⟨_,rfl,.inr (valid.comparison prior)⟩
+  · exact ⟨x,rfl,rfl⟩
+  · exact ⟨_,rfl,eq_of_beq (valid.comparison prior)⟩
 
 structure Catalog (units : List Image) (out : Image) : Prop where
-  headers : @Batch _ ⟨fun h => toJson (headerContract h)⟩ units (·.headers) (fun h => h.file.getD "") out.headers
-  records : Batch units (·.records) Record.name out.records
-  slices : Batch units (·.slices) (fun s => s.source.name) out.slices
-  residents : Batch units (·.residents) Prod.fst out.residents
+  headers : Batch units (·.headers) (fun h => h.file.getD "") (Normalized.header ∘ headerContract) out.headers
+  records : Batch units (·.records) Record.name id out.records
+  slices : Batch units (·.slices) (fun s => s.source.name) Normalized.slice out.slices
+  residents : Batch units (·.residents) Prod.fst id out.residents
   methods : mergeMethods units = .ok out.methods
 
 theorem coalesced (ok : coalesce units = .ok out) : Catalog units out := by
@@ -80,15 +81,14 @@ theorem coalesced (ok : coalesce units = .ok out) : Catalog units out := by
   obtain ⟨_,residents,ok⟩ := Result.bind_ok ok
   obtain ⟨_,methods,finish⟩ := Result.bind_ok ok
   cases finish
-  letI : ToJson Vive.Source.Module := ⟨fun h => toJson (headerContract h)⟩
   exact ⟨batch headers,batch records,batch slices,batch residents,methods⟩
 
-theorem linked (ok : link units = .ok g) : Batch units (·.records) Record.name g.records := by
+theorem linked (ok : link units = .ok g) : Batch units (·.records) Record.name id g.records := by
   obtain ⟨combined,join,more⟩ := Result.bind_ok ok
   obtain ⟨lib,_,finish⟩ := Result.bind_ok more
   cases finish
   rw [Compiler.ByteLiterals.intern_eq]
-  change Batch units (·.records) Record.name ([combined].flatMap (·.records))
+  change Batch units (·.records) Record.name id ([combined].flatMap (·.records))
   simpa using (coalesced join).records
 
 end ViveProofs.Packages.Declarations

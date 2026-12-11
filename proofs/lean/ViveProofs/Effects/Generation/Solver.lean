@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Elaboration.Bindings
 import ViveProofs.Effects.Generation.State
 
 namespace ViveProofs.Effects.Generation
@@ -36,8 +37,9 @@ attribute [effect_steps] Records.pure Records.get Records.lift Records.error
   unfold samePending
   preserves_scopes
 
-@[effect_steps] theorem incompatible_records (site a b) : Records False (incompatible (α := α) site a b) :=
-  Records.error
+@[effect_steps] theorem incompatible_records (site a b) : Records False (incompatible (α := α) site a b) := by
+  unfold incompatible
+  preserves_scopes
 
 @[effect_steps] theorem combine_records (site a b) : Records False (combine site a b) := by
   unfold combine
@@ -75,39 +77,17 @@ theorem nested_records {op : Solve α} (h : Records event op) : Records event (n
   intro _
   preserves_scopes
 
-private theorem reads_set (next : Problem) : Reads (set next) q (v : Unit) z ↔ next = z := by
-  cases v
-  exact ViveProofs.Parser.reads_set
-
-private theorem no_atSite : ¬Reads (atSite s code msg) q (v : α) z := by intro h; cases h
-
 @[effect_steps] theorem bind_records (t v i p) : Records False (Elaboration.bind t v i p) := by
   unfold Elaboration.bind
-  refine Records.before (track_records _) ?_
-  intro _
-  constructor
-  intro q x z h
-  simp [ViveProofs.Parser.reads_ite, no_atSite, reads_set, and_assoc, exists_eq_left', exists_and_left] at h
-  obtain ⟨_,rfl⟩ := h
-  exact Change.fixed rfl rfl
+  preserves_scopes
 
 @[effect_steps] theorem bindObservation_records (t) : Records False (bindObservation t) := by
   unfold bindObservation
-  refine Records.before (fresh_records _) ?_
-  intro _
-  constructor
-  intro q x z h
-  simp [ViveProofs.Parser.reads_ite, no_atSite, reads_set, and_assoc, exists_eq_left', exists_and_left] at h
-  obtain ⟨_,rfl,_⟩ := h
-  exact Change.fixed rfl rfl
+  preserves_scopes
 
 @[effect_steps] theorem awaitObservation_records (t) : Records False (awaitObservation t) := by
-  constructor
-  intro q x z h
-  simp only [awaitObservation, reads_bind, ViveProofs.Parser.reads_get, and_assoc, exists_eq_left'] at h
-  cases found : q.locals[t.text]? <;> simp [found, ViveProofs.Parser.reads_ite, no_atSite, reads_set, and_assoc, exists_eq_left', exists_and_left] at h
-  obtain ⟨_,_,_,rfl,_⟩ := h
-  exact Change.fixed rfl rfl
+  unfold awaitObservation
+  preserves_scopes
 
 /-- Writing a procedure annotation is sound once the invocation has
     established its edge. Every other annotation can be written directly. -/

@@ -30,6 +30,42 @@ private theorem candidate (ok : checkPlaceLoan scope pc ps s loans i = .ok ()) (
   rw [clear v (by simpa using m)] at hit
   contradiction
 
+private theorem onlySlot {ps : Places} {labels : Std.HashMap Nat Nat}
+    (left : labels[ps.label i]? = some i) (right : labels[ps.label j]? = some j)
+    (absent : (ps.path j).tail.any labels.contains = false) (related : ps.label i ∈ ps.path j) : i = j := by
+  have unique : ps.label i = ps.label j := by
+    change ps.label i = (ps.path j).head!
+    cases path : ps.path j <;> rw [path] at related absent
+    · contradiction
+    obtain here | prev := List.mem_cons.mp related
+    · exact here
+    have included : labels.contains (ps.label i) := by simp [Std.HashMap.contains_eq_isSome_getElem?,left]
+    exact (List.any_eq_false.mp absent _ prev included).elim
+  rw [unique,right] at left
+  exact Option.some.inj left.symm
+
+/-- Filtering peers preserves the exact first conflicting place and error. -/
+theorem checkPlaceOperands_peers {touched : List (IR.Role × Nat)} (hit : a ∈ touched) :
+    checkPlaceOperands scope ps (ps.peers touched) a.2 = checkPlaceOperands scope ps touched a.2 := by
+  unfold Places.peers
+  dsimp only
+  split
+  · rfl
+  split
+  · rename_i good
+    have clear : touched.find? (fun (_,j) => ps.overlaps a.2 j) = none := by
+      apply List.find?_eq_none.mpr
+      intro b mem clash
+      simp only [List.all_eq_true,Bool.and_eq_true,Bool.not_eq_true',beq_iff_eq] at good
+      obtain ⟨ia,noA⟩ := good a hit
+      obtain ⟨ib,noB⟩ := good b mem
+      obtain ⟨ne,lr|rl⟩ := Places.related clash
+      · exact ne (onlySlot ia ib noB lr)
+      · exact ne (onlySlot ib ia noA rl).symm
+    unfold checkPlaceOperands
+    rw [clear]; rfl
+  · rfl
+
 private theorem peers (ok : checkPlaceOperands scope ps touched i = .ok ()) : ∀ v ∈ touched, ps.overlaps i v.2 = false := by
   unfold checkPlaceOperands at ok
   split at ok <;> try contradiction
@@ -49,9 +85,8 @@ private theorem clear (ok : checkPlaceLoan scope pc ps s loans i = .ok ()) (inde
   contradiction
 
 def Isolated (ps : Places) (enabled : Bool) (s : Live) (op : Op) :=
-  ∀ a ∈ (operands op).1, (a.1 matches .read | .address) = false →
-    (∀ b ∈ (operands op).1, ps.overlaps a.2 b.2 = false) ∧
-    (enabled → ∀ v ∈ s.toList, ∀ j ∈ v.parents, ps.overlaps a.2 j = false)
+  Typing.PlaceAccess ps.overlaps op fun i =>
+    enabled → ∀ v ∈ s.toList, ∀ j ∈ v.parents, ps.overlaps i j = false
 
 theorem isolated {enabled : Bool} (ok : checkPlaceAccess scope pc ps s loans op = .ok ())
     (index : enabled = true → loans.Indexed (some ps) slots s) : inPlace scope.slot op ∨ Isolated ps enabled s op := by
@@ -60,17 +95,24 @@ theorem isolated {enabled : Bool} (ok : checkPlaceAccess scope pc ps s loans op 
   right
   simp only [checkPlaceAccess,part,if_false,pure_bind,slots_of_placeOperands] at ok
   obtain ⟨_,loop,_⟩ := Result.bind_ok ok
-  unfold Isolated
-  refine Result.each loop ?_
-  rintro ⟨role,i⟩ prev ack ran
-  dsimp only at ran ⊢
-  cases role <;> simp only [Bool.false_eq_true,if_false,if_true] at ran ⊢
-  all_goals try solve | cases ran; exact ⟨⟨_,rfl⟩,fun no => by contradiction⟩
-  all_goals
-    obtain ⟨_,v,ran⟩ := Result.bind_ok ran
-    obtain ⟨_,u,ran⟩ := Result.bind_ok ran
-    cases ran
-    exact ⟨⟨_,rfl⟩,fun _ => ⟨peers u,fun on => clear v (index on)⟩⟩
+  let touched := (operands op).1
+  have checked : ∀ a ∈ touched, (a.1 matches .read | .address) = false →
+      checkPlaceOperands scope ps (ps.peers touched) a.2 = .ok () ∧
+      checkPlaceLoan scope pc ps s loans a.2 = .ok () := by
+    refine Result.each loop ?_
+    rintro ⟨role,i⟩ prev ack ran
+    dsimp only at ran ⊢
+    cases role <;> simp only [changed,Bool.not_false,Bool.not_true,Bool.false_eq_true,if_false,if_true] at ran ⊢
+    all_goals try solve | cases ran; exact ⟨⟨_,rfl⟩,fun no => by contradiction⟩
+    all_goals
+      obtain ⟨_,v,ran⟩ := Result.bind_ok ran
+      obtain ⟨_,u,ran⟩ := Result.bind_ok ran
+      cases ran
+      exact ⟨⟨_,rfl⟩,fun _ => ⟨u,v⟩⟩
+  intro a hit write
+  obtain ⟨u,v⟩ := checked a hit write
+  rw [checkPlaceOperands_peers hit] at u
+  exact ⟨peers u,fun on => clear v (index on)⟩
 
 def Disjoint (c : Config) (s : Live) (op : Op) :=
   ∀ ps, c.places = some ps → inPlace c.scope.slot op ∨ Isolated ps c.loanStates s op

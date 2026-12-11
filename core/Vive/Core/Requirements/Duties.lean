@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallEffects.Closure
 import Vive.Core.Requirements.Captures
+import Vive.Core.Result.Lists
 
 /-! Structural permissions for the declarations and feasible instructions
     of the graph that passed the compiler's requirement checker. -/
@@ -34,7 +36,7 @@ theorem Inference.needs (r : Inference p instances seeds table) (proc : q ∈ p.
 
 theorem Inference.view (r : Inference p instances seeds table) (proc : q ∈ p.procs)
     (local_ : s ∈ q.decl.slots) (typed : s.ty = .view w elem) : Valid p.records .object elem := by
-  obtain ⟨_,_,b⟩ := mapM_member r.prepared proc
+  obtain ⟨_,_,b⟩ := Result.mapM_keeps r.prepared proc
   obtain ⟨sites,_,b⟩ := Result.bind_ok b
   obtain ⟨_,_,b⟩ := Result.bind_ok b
   obtain ⟨needs,types,b⟩ := Result.bind_ok b
@@ -52,7 +54,7 @@ theorem Inference.view (r : Inference p instances seeds table) (proc : q ∈ p.p
     cases Except.ok.inj types
     apply List.mem_append_left
     exact List.mem_filterMap.mpr ⟨s,local_,by rw [typed]⟩
-  obtain ⟨_,_,ok⟩ := mapM_member rows (List.mem_append_right _ mem)
+  obtain ⟨_,_,ok⟩ := Result.mapM_keeps rows (List.mem_append_right _ mem)
   exact checked_duty (a := (.object,elem)) ok rfl
 
 structure Header (rs : List Record) (q : CheckedProc) : Prop where

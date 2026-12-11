@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Membership
 import Vive.Core.Native.ViewC.Ordinal.Flow
 import Vive.Core.Native.ViewC.Iteration.Capture
 import Vive.C.Views.Worker.Control
@@ -30,13 +31,23 @@ def inside (head : Nat) (dst : String) (b : Block) : Option (List Memo) → Bool
     | .increment i => name dst == C.label head && i.deltas == C.Views.Iteration.steps ms
     | _ => primary b && name dst != C.label head
 
+/-- Every edge into the region either passes its entry gate or stays
+    inside the region with an admitted source block. -/
+@[inline] def edgeFence (w : Worker) (labels : List String) (entry : String)
+    (pass : String → Bool) (stay : String → Block → Bool) :=
+  Analysis.withMembers labels.length labels fun member =>
+    w.blocks.all fun (src,b) => b.targets.all fun dst =>
+      !member dst || src == entry && pass dst || member src && stay dst b
+
 def fence (w : Worker) (labels : List String) (entry yes : String) (head : Nat) (cells : Option (List Memo)) :=
-  w.blocks.all fun (src,b) => b.targets.all fun dst =>
-    !labels.contains dst || src == entry && dst == yes || labels.contains src && inside head dst b cells
+  edgeFence w labels entry (· == yes) (fun dst b => inside head dst b cells)
 
 def indices (q : CheckedProc) (labels : List String) : List Nat :=
-  let names := labels.map name
-  (List.range q.code.size).filter fun i => names.contains (C.label i)
+  Analysis.withMembers q.code.size (labels.map name) fun member =>
+    (List.range q.code.size).filter fun i => member (C.label i)
+
+/-- Read the proposed source PC of a physical entry. -/
+def headerPC? (entry : String) := ((name entry).drop 1).toNat?
 
 structure Region (q : CheckedProc) (w : Worker) where
   entry : String
@@ -47,7 +58,7 @@ structure Region (q : CheckedProc) (w : Worker) where
   declared : Iteration.Declared w.vars (cells.getD []) lanes
   fetch : w.fetch entry = some (carrier gate cells)
   assigned : name entry = C.label head
-  belongs : ∀ i ∈ List.range q.code.size, name entry = C.label i → i = head
+  numbered : headerPC? entry = some head
   separate : gate.yes ≠ gate.no
   labels : List String
   start : w.entry ∉ labels
@@ -62,17 +73,17 @@ private def group (label : String) := match label.splitOn "_" with
 
 private def check (q : CheckedProc) (w : Worker) (entry : String) (d : Dispatch) (cells : Option (List Memo))
     (found : w.fetch entry = some (carrier d cells)) : Option (Region q w) := do
-  let head ← ((name entry).drop 1).toNat?
+  let ⟨head,numbered⟩ ← (headerPC? entry).attach
   let k ← group d.yes
   let labels := (w.blocks.map Prod.fst).filter (group · == some k)
-  if shape : name entry = C.label head ∧ (∀ i ∈ List.range q.code.size, name entry = C.label i → i = head) ∧
-      d.yes ≠ d.no ∧ w.entry ∉ labels ∧ fence w labels entry d.yes head cells then
+  if shape : name entry = C.label head ∧ d.yes ≠ d.no ∧
+      w.entry ∉ labels ∧ fence w labels entry d.yes head cells then
     match ok : Schedule.parse? w.vars d.toGuard with
     | some spec =>
       guard (cells.isSome || !spec.windows.isEmpty)
       let lanes ← Iteration.declared? w.vars (cells.getD [])
       let cert ← inspect? q head (indices q labels) spec (lanes.val.flatMap Iteration.Field.lanes)
-      return ⟨entry,head,d,cells,lanes,lanes.property,found,shape.1,shape.2.1,shape.2.2.1,labels,shape.2.2.2.1,shape.2.2.2.2,spec,ok,cert⟩
+      return ⟨entry,head,d,cells,lanes,lanes.property,found,shape.1,numbered,shape.2.1,labels,shape.2.2.1,shape.2.2.2,spec,ok,cert⟩
     | none => none
   else none
 

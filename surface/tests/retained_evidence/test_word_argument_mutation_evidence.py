@@ -2,7 +2,7 @@
 import json
 import unittest
 
-from surface.tests.retained_evidence.word_reports import MutationReportCase
+from surface.tests.retained_evidence.word_reports import MutationReportCase, edit_command, edit_row
 
 
 class WordArgumentMutationEvidence(MutationReportCase, unittest.TestCase):
@@ -11,14 +11,14 @@ class WordArgumentMutationEvidence(MutationReportCase, unittest.TestCase):
 
     def test_wrong_emission_arity(self):
         with self.corrupted('arity') as data:
-            command = next(c for c in data['commands'] if c['label'] == 'zeroed-alias-snapshot-ordinary-inline-emit')
+            command = edit_command(data, 'zeroed-alias-snapshot-ordinary-inline-emit')
             receipt = json.loads(command['stdout'])
             receipt['inputs'] = 64
             command['stdout'] = json.dumps(receipt)
 
     def test_wrong_provider_scope(self):
         with self.corrupted('provider-scope') as data:
-            next(p for p in data['programs'] if p['scope'] == 'provider')['scope'] = 'wrapper'
+            edit_row(data, 'programs', lambda p: p['scope'] == 'provider')['scope'] = 'wrapper'
 
 
 if __name__ == "__main__":

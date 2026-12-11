@@ -13,6 +13,24 @@ SOURCE = HERE / 'store.vive'
 
 
 def lexical_imports(work):
+    util = work / 'util'
+    util.mkdir()
+    (util / 'steps.vive').write_text("""module util /* qualifier */ . steps;
+pub fn next(x:word) -> y:word = x +% 1;
+""")
+    caller = work / 'step.vive'
+    caller.write_text("import util.steps as s\nfn increment(x:word) -> y:word = s.next(x)?\n")
+    run_native_and_reference(work, caller, 'increment', [(4, 5)])
+
+    (util / 'bits.vive').write_text('module util.bits; pub flip(x:Bool) -> Bool => !x;')
+    (util / 'flag.vive').write_text('module util.flag; import util.bits; pub set() -> Bool => bits.flip(false);')
+    caller.write_text("""module step;
+import util.flag;
+enabled() -> Bool => flag.set();
+pub fn plus(x:word) -> n:word = enabled()? +% x;
+""")
+    run_native_and_reference(work, caller, 'plus', [(4, 5)])
+
     app = HERE / 'consumer.vive'
     observed = subprocess.check_output([BIN / 'vive', 'run', app, 'exercise', '3'])
     assert json.loads(observed) == {'status':'ok','result':126}
@@ -28,6 +46,156 @@ def lexical_imports(work):
     restored = subprocess.check_output([BIN / 'vive', 'opt', 'replay', capture,
                                         'run', '--emit', 'reference', '--', '83'])
     assert json.loads(restored) == {'status':'ok','result':83}
+
+
+def typed_path_scopes(work):
+    for name, delta, field in [('low', 2, 'a'), ('high', 7, 'b')]:
+        (work / f'{name}.vive').write_text(
+            f'module {name};\npub record Cell {{ {field}:word; }}\n'
+            f'pub fn value(x:word) -> y:word = x +% {delta};\n')
+    (work / 'bridge.vive').write_text('imports low\n')
+    (work / 'other.vive').write_text('pub imports low\n')
+    (work / 'plain.vive').write_text('record Cell b:word\nfn value(x:word) -> word = x\n')
+    app = work / 'client.vive'
+    app.write_text('imports bridge other\nfn via(x:word) -> word = value(x)?\n')
+    run_native_and_reference(work, app, 'via', [(1, 3)])
+    app.write_text('imports low\nprivate fn value(x:word) -> word = x +% 50\n'
+                   'fn shadow(x:word) -> word = value(x)?\n')
+    run_native_and_reference(work, app, 'shadow', [(1, 51)])
+
+    for paths in ['low high', 'high low', 'bridge high', 'low plain']:
+        app.write_text(f'imports {paths}\nfn pick(x:word) -> word = value(x)?\n')
+        error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+        assert error.returncode and "ambiguous procedure 'value'" in error.stderr, error
+    app.write_text('imports bridge high\nimport low as l\n'
+                   'fn choose(x:word) -> word = l.value(x)?\n')
+    run_native_and_reference(work, app, 'choose', [(1, 3)])
+    app.write_text('import "low.vive" as a.b\nfn choose(x:word) -> word = x\n')
+    error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+    assert error.returncode and "invalid import qualifier 'a.b'" in error.stderr, error
+    (work / 'qualified.vive').write_text('import low as l\n')
+    app.write_text('imports qualified\nfn choose(x:word) -> word = l.value(x)?\n')
+    error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+    assert error.returncode and "qualified name 'l.value'" in error.stderr, error
+
+    read = 'fn read_cell(item:Cell) -> word = item.b\n'
+    for paths in ['low high', 'high low']:
+        app.write_text(f'imports {paths}\n' + read)
+        error = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+        assert error.returncode and 'Cell' in error.stderr, error
+    for scope, body in [('imports low\nprivate record Cell b:word\n', read),
+                        ('imports low plain\n', read),
+                        ('imports low\nimport high as h\nprivate type Cell = h.Cell\n', read),
+                        ('imports low high\nimport high as h\n', read.replace('Cell', 'h.Cell'))]:
+        app.write_text(scope + body)
+        subprocess.run([BIN / 'vive', 'check', app], check=True, capture_output=True)
+
+
+def value_imports(work):
+    for name, increment in [('alpha', 2), ('beta', 7)]:
+        (work / f'{name}.vive').write_text(f"""module {name};
+domain Word = 0..18446744073709551615;
+pub value(x:Word) -> Word {{ return x +% {increment}; }}
+hidden(x:Word) -> Word {{ return x; }}
+""")
+    (work / 'bridge.vive').write_text('imports alpha\n')
+    app = work / 'caller.vive'
+    app.write_text("""imports bridge
+import alpha
+import ./beta as right
+fn mixed(x:word) -> answer:word = value(x)? +% alpha.value(x)? *% 10 +% right.value(x)?
+""")
+    output = work / 'moved' / 'caller.vive'
+    output.parent.mkdir()
+    subprocess.run([CORE.parent / 'surface/vive', 'emit-core-export', app,
+                    '--entry', 'mixed', '--output', output], check=True)
+    run_native_and_reference(work, output, 'mixed', [(3, 65)])
+    app.write_text('import std.utf8\n'
+                   'fn valid(x:word) -> result:word = utf8.valid("é")? +% x\n')
+    run_native_and_reference(work, app, 'valid', [(4, 5)])
+
+    # The place body and a lowered bytes helper both begin at 5:5 in different files.
+    app.write_text("""module mixed;
+import std.utf8;
+import std.bytes as b;
+pub same(view lhs:Bytes, view rhs:Bytes) -> Bool => utf8.valid(lhs) && b.equal(lhs,rhs);
+pub fn present(x:word) -> n:word { n = same("é","é")? +% x; }
+""")
+    run_native_and_reference(work, app, 'present', [(4, 5)])
+    subprocess.run([CORE.parent / 'surface/vive', 'emit-core-exports', app,
+                    '--entry', 'present', '--output-dir', work / 'joint'], check=True)
+    shared = work / 'joint_client.vive'
+    imports = ['import std.utf8', 'import joint/0-present']
+    for order in (imports, imports[::-1]):
+        shared.write_text('\n'.join(order) + '\n')
+        result = subprocess.check_output([BIN / 'vive', 'run', shared, 'present', '4'])
+        assert json.loads(result) == {'status':'ok','result':5}
+    (work / 'mixed.vive').write_text(app.read_text())
+    wrapper = work / 'wrapper.vive'
+    wrapper.write_text('module wrapper; import mixed;\n'
+                       'pub equal(view a:Bytes, view b:Bytes) -> Bool => mixed.same(a,b);\n')
+    subprocess.run([CORE.parent / 'surface/vive', 'emit-core-exports', wrapper,
+                    '--entry', 'equal', '--output-dir', work / 'wrapped'], check=True)
+    shared.write_text('import std.utf8\nimport wrapped/0-equal\n')
+    subprocess.run([BIN / 'vive', 'check', shared], check=True)
+    capture = work / 'mixed.vir'
+    subprocess.run([BIN / 'vive', 'opt', 'repro', app, 'present', '--out', capture], check=True)
+    app.unlink()
+    restored = subprocess.check_output([BIN / 'vive', 'opt', 'replay', capture,
+                                        'present', '--emit', 'reference', '--', '4'])
+    assert json.loads(restored) == {'status':'ok','result':5}
+
+    # The value and its private Core provider share a spelling.
+    (work / 'utfcheck.vive').write_text("""module utfcheck;
+import std.utf8;
+pub utf8_validate(view data:Bytes) -> Bool => utf8.valid(data);
+""")
+    app.write_text('import utfcheck\nfn checked(x:word) -> n:word = utfcheck.utf8_validate("é")? +% x\n')
+    run_native_and_reference(work, app, 'checked', [(4, 5)])
+
+    for name in ('first', 'second'):
+        (work / f'{name}.vive').write_text(f'module {name};\n' + """import std.vector as v;
+pub allocated() -> Bool {
+  match v.init(4) {
+    Err(_) => { return false; }
+    Ok(vec) => { gone := v.release(vec); return true; }
+  }
+}
+""")
+    app.write_text("""module allocation;
+import first;
+import second;
+both() -> Bool => first.allocated() && second.allocated();
+pub fn count(x:word) -> n:word = both()? +% x;
+""")
+    run_native_and_reference(work, app, 'count', [(7, 8)])
+
+    (work / 'factory.vive').write_text("""module factory;
+import std.vector as v;
+pub create() -> Result[v.Vector,v.Refused] => v.init(4);
+""")
+    app.write_text("""module storage;
+import factory;
+import std.vector as v;
+allocated() -> Bool {
+  pending := factory.create();
+  match pending {
+    Err(_) => { return false; }
+    Ok(vec) => { gone := v.release(vec); return true; }
+  }
+}
+pub fn stored(x:word) -> n:word = allocated()? +% x;
+""")
+    run_native_and_reference(work, app, 'stored', [(7, 8)])
+
+    for alias, provider in [('left', 'alpha'), ('right', 'beta')]:
+        app.write_text(f"""import alpha as left
+import beta as right
+fn mixed(x:word) -> word = {alias}.hidden(x)?
+""")
+        refused = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+        assert refused.returncode == 1 and f"'{alias}.hidden' is private" in refused.stderr, refused.stderr
+        assert f"{provider}.vive:" in refused.stderr, refused.stderr
 
 
 def imported_marker_names(work):
@@ -49,6 +217,84 @@ proc carry in x:fresh y:root @txn:fresh @pub:root ok x:fresh y:root @txn:fresh @
 end
 """)
     subprocess.run([BIN / 'vive', 'check', app], check=True)
+
+
+def field_markers(work):
+    source = work / 'fields.vive'
+    source.write_text("""private record Cell<T> else:T derive copy forget
+private fn lend<T>(page:ref<Cell<T>>) -> item:ref<T>@page
+  item = &page.else
+fn updated(x:word) -> word
+  page := Cell(Cell(x))
+  old := page.else.else
+  page.else.else = x +% 1
+  item := lend(&page)?
+  return old +% item.else
+proc copied in val x:word result?:word ok = result err =
+  locals p:Cell<word> q:Cell<word>
+  pack p x
+  add p.else p.else 1
+  read.place q p else failed
+  set result q.else
+  return ok
+failed:
+  return err
+end
+""")
+    run_native_and_reference(work, source, 'updated', [(4, 9), (2**64 - 1, 2**64 - 1)])
+    run_native_and_reference(work, source, 'copied', [(4, 5)])
+
+
+def selected_providers(work):
+    surface = CORE.parent / 'surface/vive'
+    mixed = HERE / 'selected.vive'
+    value = work / 'value.vive'
+    value.write_text(mixed.read_text().split('pub fn')[0])
+    provider = work / 'refusal #1.vive'
+    provider.write_bytes((HERE / 'refuse.vive').read_bytes())
+    for client in (value, mixed):
+        run = [surface, 'run', client, '--entry', 'valid', '--inputs', '["hex:c3a9"]']
+        assert json.loads(subprocess.check_output(run))['value'] is True
+        override = subprocess.check_output([*run, '--core-library', provider])
+        assert json.loads(override)['value'] is False
+
+    moved = work / 'moved' / 'explicit.vive'
+    subprocess.run([surface, 'emit-core-export', mixed, '--entry', 'present',
+                    '--export-name', 'selected', '--output', moved,
+                    '--core-library', provider], check=True)
+    run_native_and_reference(work, moved, 'selected', [(4, 4)])
+    elsewhere = subprocess.check_output([BIN / 'vive', 'run', moved, 'selected', '4'],
+                                        env=dict(os.environ, VIVE_LIBRARY_ROOT=str(work)))
+    assert json.loads(elsewhere) == {'status':'ok','result':4}
+    capture = work / 'selected.vir'
+    subprocess.run([BIN / 'vive', 'opt', 'repro', moved, 'selected', '--out', capture], check=True)
+    provider.unlink()
+    deferred = work / 'deferred.vive'
+    deferred.write_text('import std.utf8\nproviders "refusal #1"\n')
+    missing = subprocess.run([BIN / 'vive', 'check', deferred], capture_output=True, text=True)
+    assert missing.returncode and f'{deferred}:2:' in missing.stderr and provider.name in missing.stderr, missing.stderr
+    replay = subprocess.check_output([BIN / 'vive', 'opt', 'replay', capture,
+                                      'selected', '--emit', 'reference', '--', '4'])
+    assert json.loads(replay) == {'status':'ok','result':4}
+
+
+def shared_providers(work):
+    shared = work / 'shared'
+    shared.mkdir()
+    for name in ['selected', 'refuse']:
+        (shared / f'{name}.vive').write_bytes((HERE / f'{name}.vive').read_bytes())
+    (shared / 'bridge.vive').write_text('import selected.vive\nfn pass(x:word) -> n:word = present(x)?\n')
+    body = 'import bridge.vive\nfn {}(x:word) -> n:word = pass(x)?\n'
+    (shared / 'left.vive').write_text('providers refuse\n' + body.format('left'))
+    right, app = shared / 'right.vive', shared / 'app.vive'
+    for order in ['left right', 'right left']:
+        app.write_text(f'imports {order}\nfn test(x:word) -> n:word = right(x)?\n')
+        right.write_text(body.format('right'))
+        bad = subprocess.run([BIN / 'vive', 'check', app], capture_output=True, text=True)
+        assert bad.returncode and 'conflicting providers' in bad.stderr and 'selected.vive' in bad.stderr, bad.stderr
+        right.write_text('providers ./refuse.vive\n' + body.format('right'))
+        got = json.loads(subprocess.check_output([BIN / 'vive', 'run', app, 'test', '4']))
+        assert got == {'status':'ok','result':4}
 
 
 def run_native_and_reference(work, source, entry, cases):
@@ -125,6 +371,7 @@ end
 
 
 def ordinary(work):
+    run_native_and_reference(work, HERE / 'offsets.vive', 'digits', [(4, 423)])
     run_native_and_reference(work, SOURCE, 'round_trip', [(0, 100), (41, 142), (2**64-1, 100)])
     bad = work / 'invalidate.vive'
     source = SOURCE.read_text()
@@ -145,7 +392,12 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory).resolve()
         lexical_imports(work)
+        value_imports(work)
+        selected_providers(work)
+        shared_providers(work)
+        typed_path_scopes(work)
         imported_marker_names(work)
+        field_markers(work)
         ordinary(work)
         iteration(work)
         consumed_anchors(work)

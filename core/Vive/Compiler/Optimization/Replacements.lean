@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ReferenceFacts
 import Vive.Compiler.Optimization.Differences
 
 /-! A write that always replaces a destination without reading its
@@ -44,7 +45,8 @@ private theorem reset (h : refreshes? op = some d) :
     | solve | simp only [runOp,word ok,again]
     | solve | obtain ⟨x,y⟩ := Bool.and_eq_true_iff.mp ok; simp only [runOp,word x,word y,again]
     | simp only [bne_iff_ne] at ok
-      simp only [runOp,readPlace,readRoot,readLength,readBuffer,readIndexed,liveAt_set_other ok,again]
+      simp only [runOp,readPlace,readRoot,readLength_congr (liveAt_set_other ok),
+        readBuffer,readIndexed,liveAt_set_other ok,again]
 
 def updated (m : Hidden) (op : Op) : Hidden :=
   match refreshes? op with

@@ -11,35 +11,40 @@ open C.Scalar (Expr)
 def Scope.comparison (s : Scope) (cmp : Cmp) (x y : Arg) : Option Expr := do
   return ScalarC.Workers.compare cmp (← s.words.arg x) (← s.words.arg y)
 
-def moves (scope : Scope) (label : String) : Instr → Prop
-  | .step (.drop i) pc _ => i < scope.vars.length ∧ label = C.label pc
-  | .jump pc | .step (.clear _) pc _ | .step (.endLoans _) pc _ => label = C.label pc
-  | _ => False
+/-- Build the executable decision in the same branch as its proposition.
+    This avoids a second case split over instructions and C blocks. -/
+private structure BlockTest where
+  holds : Prop
+  [decision : Decidable holds]
 
-instance : Decidable (moves s l i) := by unfold moves; split <;> infer_instance
+private def jumpTest (scope : Scope) (label : String) : Instr → BlockTest
+  | .step (.drop i) pc _ => ⟨i < scope.vars.length ∧ label = C.label pc⟩
+  | .jump pc | .step (.clear _) pc _ | .step (.endLoans _) pc _ => ⟨label = C.label pc⟩
+  | _ => ⟨False⟩
 
-def Scope.len (s : Scope) (a : Nat) (e : Expr) :=
-  (s.kind a).descriptor ∧ (s.home a).map (fun p => Expr.load (.outer (.field p "len"))) = some e
+def moves (scope : Scope) (label : String) (i : Instr) : Prop := (jumpTest scope label i).holds
 
-instance : Decidable (Scope.len s a x) := by unfold Scope.len; infer_instance
+instance : Decidable (moves s l i) := (jumpTest s l i).decision
 
 def byteWindow (w : WindowBorrow Nat Arg) : ObjectC.Op :=
   .view w.dst w.source w.start w.count ⟨{size := 1,alignment := 1},.same⟩
 
-def plain (s : Scope) : Instr → Block → Prop
-  | .ret x,.ret y => x = y
-  | ins,.jump l => moves s l ins
-  | .step (.len d a) y _,.assign p x l => s.address d = some p ∧ s.len a x ∧ l = C.label y
+private def plainTest (s : Scope) : Instr → Block → BlockTest
+  | .ret x,.ret y => ⟨x = y⟩
+  | ins,.jump l => jumpTest s l ins
+  | .step (.len d a) y _,.assign p x l => ⟨s.address d = some p ∧ s.len a x ∧ l = C.label y⟩
   | .step (.openWindow w) y n,.object cmd =>
-    w.series?.isNone ∧ s.object (byteWindow w) ∧
-      expected s.homes (byteWindow w) (C.label y) (C.label n) .whole = some cmd
+    ⟨w.series?.isNone ∧ s.object (byteWindow w) ∧
+      expected s.homes (byteWindow w) (C.label y) (C.label n) .whole = some cmd⟩
   | .step (.equalViews d a b) y _,.equal p left right label =>
-    s.address d = some p ∧ s.kind a = .view 1 ∧ s.home a = some left ∧
-      s.kind b = .view 1 ∧ s.home b = some right ∧ label = C.label y
-  | .step (.cmp f a b) y n,.branch x yes no => s.comparison f a b = some x ∧ yes = C.label y ∧ no = C.label n
-  | _,_ => False
+    ⟨s.address d = some p ∧ s.kind a = .view 1 ∧ s.home a = some left ∧
+      s.kind b = .view 1 ∧ s.home b = some right ∧ label = C.label y⟩
+  | .step (.cmp f a b) y n,.branch x yes no => ⟨s.comparison f a b = some x ∧ yes = C.label y ∧ no = C.label n⟩
+  | _,_ => ⟨False⟩
 
-instance : Decidable (plain s i b) := by unfold plain; split <;> infer_instance
+def plain (s : Scope) (i : Instr) (b : Block) : Prop := (plainTest s i b).holds
+
+instance : Decidable (plain s i b) := (plainTest s i b).decision
 
 def byte (s : Scope) (dst src : Nat) (idx : Arg) (y : Nat) (t : C.Views.Transfer) :=
   (s.address dst).map C.Views.Transfer.Action.load = some t.action ∧

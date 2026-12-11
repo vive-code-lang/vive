@@ -52,7 +52,8 @@ private theorem round_ (a : q.code[pc]? = some (.step (.bin .shr 1 (.reg 0) (.li
   intro s
   exact binary c (shuffle x n) k (read (by decide) _) rfl (rest _)
 
-private def one (x : UInt64) (m : Memory) : Post := fun ok fields t => ok = true ∧ fields = unary x ∧ t = m
+private def one (x : UInt64) (m : Memory) : Post :=
+  Post.exact true (unary x) m
 
 private theorem mixEnd (site : q.code[8]? = some (.ret true)) (x : UInt64) (s : Bank) :
     At p pol q 2 8 m (s.put 0 x) (one x m) :=
@@ -68,7 +69,7 @@ theorem finalizer (body : Body q mixCode 1) : Unary p q Vive.Collections.mixKey 
     intro s
     refine shift (body.site 6) (body.site 7) _ _ ?_
     exact mixEnd (body.site 8) _
-  obtain ⟨fuel,_,_,_,ran,rfl,rfl,rfl⟩ := run_
+  obtain ⟨fuel,ran⟩ := Produces.returns run_
   exact ⟨fuel,ran⟩
 
 def pipeline (first fold finish : String) : List Instr :=
@@ -80,12 +81,12 @@ def pipeline (first fold finish : String) : List Instr :=
 private theorem stage (t : Target p) (site : q.code[pc]? = some (.step (.call t.name [] [1] []) next next))
     (worker : Returns p pol fuel (Machine.frame t.proc (unary r)) m true (unary out_) m)
     (rest : At p pol q 2 next m (bank x out_) P) : At p pol q 2 pc m (bank x r) P :=
-  At.call t site (fun _ => bank x out_) worker rfl (by exact Nat.le_refl 1) rfl rest
+  At.call t site (fun _ => bank x out_) worker rfl (restore_set rfl) rest
 
 private theorem call (t : Target p) (site : q.code[pc]? = some (.step (.call t.name [] [0,1] []) next next))
     (worker : Returns p pol fuel (Machine.frame t.proc (single x r)) m true (single x out_) m)
     (rest : At p pol q 2 next m (bank x out_) P) : At p pol q 2 pc m (bank x r) P :=
-  At.call t site (fun _ => bank x out_) worker rfl (by exact Nat.le_refl 2) rfl rest
+  At.call t site (fun _ => bank x out_) worker rfl (restore_set rfl) rest
 
 private theorem last (site : q.code[3]? = some (.ret true)) (x : Value) (v : UInt64) :
     At p pol q 2 3 m (bank x v) (post x v m) := At.finish site (single x v) rfl ⟨rfl,rfl,rfl⟩

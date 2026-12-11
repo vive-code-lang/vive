@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Flow
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Frames
 import Vive.Core.ForeignWords
 
 /-! A foreign word crosses the ABI by value. The default optimizer
@@ -50,7 +50,7 @@ private theorem returned_at (member : (name,i) ∈ words p) (found : p.procs.fin
     (leaf : proc.decl.nativeLeaf = some provider) (answer : ByValue proc.decl args ok ret) (inside : i < args.size) :
     ret[i]? = (entrySlots proc args)[i]? := by
   have eligible := (ScalarInputs.buildPlan_foreign_input p member (by simpa [Checked.findProc?_eq] using found) (by simp [leaf])).1
-  simpa [entrySlots, Array.getElem?_append_left inside, getElem!_pos args i inside, inside] using answer i eligible
+  simpa [entrySlots_arg inside, getElem!_pos args i inside, inside] using answer i eligible
 
 private theorem held (path : Provider.History p policy (Assumptions.byValue.grant p) proc start pc s) :
     ∀ name i, p.procs.find? (·.decl.name == name) = some proc → (name,i) ∈ words p → s[i]? = start[i]? := by

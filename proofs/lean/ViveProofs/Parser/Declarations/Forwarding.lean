@@ -14,11 +14,11 @@ open Grammar.Rule (literal ref)
 local infixr:60 " ⋅ " => Rule.seq
 
 inductive Target (s : Cursor) : Token → Cursor → Prop
-  | member (alias : Name s a u) (dot : (token u).text = ".") (name : Name (advance u) n t) :
+  | member (alias : LocatedName s a u) (dot : (token u).text = ".") (name : LocatedName (advance u) n t) :
       Target s {a with text := a.text ++ "." ++ n.text} t
 
 theorem target_iff : Reads forwardingTarget s x t ↔ Target s x t := by
-  simp [forwardingTarget,name_iff,-reads_identifier,and_assoc,exists_and_left]
+  simp [forwardingTarget,locatedName_iff,-reads_identifier,and_assoc,exists_and_left]
   constructor
   · rintro ⟨a,u,alias,dot,n,name,rfl⟩; exact .member alias dot name
   · rintro ⟨alias,dot,name⟩; exact ⟨_,_,alias,dot,_,name,rfl⟩
@@ -101,7 +101,7 @@ def Immediate (f : FunctionDecl) : Prop :=
   | _ => True
 
 theorem Call.syntax (c : Call parserBodies pub start role u f t) (src : role ≠ .interface)
-    (name : Name s n u) (immediate : Immediate f) (blocks : Blocks g u)
+    (name : LocatedName s n u) (immediate : Immediate f) (blocks : Blocks g u)
     (rules : Supplies g functionShapes) (bindings : Supplies g forwardingShapes)
     (plain : PlainNames s) (mode : s.logicalFrame = false) :
     Syntax g (ref "function") s t ∨ Syntax g (ref "forwarding-decl") s t := by

@@ -34,7 +34,7 @@ private theorem take (k : Mode) (l : i<t.a.n) (ca : Prepared t.a 0 a i)
   obtain ⟨_,u,run_,ready,same⟩ := Side.Take.worker (pol:=pol) (m:=m) g.takeJob ca l
   let d := one t k (i+1) u b
   refine At.call g.take (g.body.site 23) (fun z => ((z.set 4 (Side.own t.a (i+1) u)).set 7 (reg d.a.n)).set 3 (Algebra.output t out)) run_ rfl
-    (by exact Nat.le_refl 4) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+    (Resident.restore_three rfl) ?_
   exact At.rebase (finish (c:=c) g d out (next _ ready) ⟨same,.refl _⟩ effect) rfl
 
 private theorem drain (ca : Prepared t.a 0 a i) (cb : b.Valid t.b) (s : Bank) : PC p q pol m t (one t .drain i a b) 23 s := by
@@ -48,7 +48,7 @@ private theorem drain (ca : Prepared t.a 0 a i) (cb : b.Valid t.b) (s : Bank) : 
   have lack : Effect t (c.report t) (d.report t) none :=
     ⟨emptySuffix ge,show count_ t.a i = 0 by unfold count_;omega⟩
   refine At.call g.take (g.body.site 23) (·.set 4 (Side.own t.a i u)) run_ rfl
-    (by exact Nat.le_refl 4) (restore_set (by simp) rfl) ?_
+    (restore_set rfl) ?_
   exact At.rebase (finish (c:=c) g d none (drainOK ready cb) ⟨same,.refl _⟩ lack) rfl
 
 theorem all (h : Good t (one t .drain i a b)) : PC p q pol m t (one t .drain i a b) 23 s :=
@@ -72,8 +72,8 @@ theorem omitFirst (h : Good t (one t (.skip false) i a b)) : PC p q pol m t (one
   obtain ⟨_,u,run_,ready,same⟩ := Side.Skip.worker (pol:=pol) (m:=m) g.skipJob h.ca.1 h.aux
   let d := one t .drain (i+1) u b
   refine At.call g.skip (g.body.site 18) (fun z => (z.set 4 (Side.own t.a (i+1) u)).set 7 (reg d.a.n)) run_ rfl
-    (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
-  refine At.write (g.body.site 19) 6 10 rfl (At.jump (g.body.site 20) ?_)
+    (restore_pair rfl) ?_
+  refine At.set (g.body.site 19) 10 rfl (At.jump (g.body.site 20) ?_)
   refine At.weaken (At.rebase (drain (b:=b) t g ready h.cb) rfl) ?_
   rintro _ _ _ ⟨v,out,done_,eq,mem,ok⟩
   exact ⟨v,out,done_,eq,mem,ok.valid,⟨same.trans ok.same.1,ok.same.2⟩,ok.response,ok.spent⟩

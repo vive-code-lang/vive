@@ -14,7 +14,7 @@ The following historical probe tests a specific admission rule. At Core `6110b25
 CC=gcc python3 bench/deque-gap/check.py --sanitize
 ```
 
-The suite checks 40,356 sparse histories, 7,072 wrapped-deque histories and 48 lookalike histories that stop on an empty source after moving part of the suffix. It runs 150 of these histories in the reference interpreter. Rejected clients attempt growth under a live loan and implicit disposal of a deque containing an unsettled resource.
+The suite checks 40,356 sparse histories, 7,072 wrapped-deque histories and 48 lookalike histories that stop on an empty source after moving part of the suffix. Reference replays all three groups with the same allocation refusals. Rejected clients attempt growth under a live loan and implicit disposal of a deque containing an unsettled resource.
 
 ## Native workloads
 

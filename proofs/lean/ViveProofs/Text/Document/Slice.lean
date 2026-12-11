@@ -10,51 +10,15 @@ namespace ViveProofs.Text.Document
 open Vive.Surface
 open Authoring (Document)
 
-private theorem width_ge (xs : List Char) : xs.length ≤ width xs := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih => have h := x.utf8Size_pos; rw [List.length_cons,width_cons]; omega
-
-private theorem ascii (xs : List Char) (eq : xs.length = width xs) (i : Nat) (inside : i ≤ xs.length) :
-    width (xs.take i) = i := by
-  have l := width_ge (xs.take i)
-  have r := width_ge (xs.drop i)
-  have total := width_append (xs.take i) (xs.drop i)
-  rw [List.take_append_drop] at total
-  simp only [List.length_take,List.length_drop,Nat.min_eq_left inside] at l r
-  omega
-
-private theorem offset (xs : List Char) (pos i : Nat) (bound : i ≤ xs.length) :
-    (⟨pos⟩ :: ends pos xs)[i]? = some ⟨pos + width (xs.take i)⟩ := by
-  induction xs generalizing pos i with
-  | nil => have : i = 0 := by simpa using bound
-           subst i; simp [ends]
-  | cons c cs ih =>
-    cases i with
-    | zero => simp
-    | succ n =>
-      have h := ih (pos+c.utf8Size) n (by simpa using bound)
-      simpa only [List.getElem?_cons_succ,List.take_succ_cons,ends,width_cons,Nat.add_assoc] using h
-
 theorem Indexed.byteOffset (h : Indexed text d) (inside : i ≤ text.length) :
     d.byteOffset i = ⟨width (text.toList.take i)⟩ := by
-  unfold Authoring.Document.byteOffset
-  have contents := h.utf8
-  by_cases single : text.length = text.utf8ByteSize
-  · rw [if_pos single] at contents
-    have empty : d.utf8 = #[] := Array.toList_inj.mp contents
-    rw [ascii text.toList single i inside]
-    simp [empty]
-  rw [if_neg single] at contents
-  have nonempty : ¬d.utf8.isEmpty := by
-    intro empty
-    simp [Array.isEmpty_iff.mp empty,offsets] at contents
-  rw [if_neg nonempty]
-  have hit : d.utf8[i]? = some ⟨width (text.toList.take i)⟩ := by
-    rw [← Array.getElem?_toList,contents]
-    simpa [offsets] using offset text.toList 0 i inside
-  obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp hit
-  rw [getElem!_pos d.utf8 i bound,eq]
+  have table := h.wide
+  rw [←List.take_append_drop i text.toList] at table
+  have point := Coordinates.boundary .scalar table
+  have len : (text.toList.take i).length = i := by
+    simpa [List.length_take] using Nat.min_eq_left inside
+  simp only [Coordinates.count,len] at point
+  simp only [Authoring.Document.byteOffset,point]
 
 def fragment (text : String) (start stop : Nat) := String.mk ((text.toList.drop start).take (stop-start))
 

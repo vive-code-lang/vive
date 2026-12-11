@@ -28,7 +28,7 @@ abbrev State := Builder × Array Nat
 
 def initial (d : Proc) : State := (Builder.initial (ValueInputs.bodyScope d),#[])
 
-def step (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (matches_ : Names)
+def step (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc) (matches_ : Names)
     (s : State) (pc : Nat) (line : Line) : Result State := do
   let b ← problemAt line.location (prepareLine p scope methods d (ValueInputs.bodyScope d) matches_ s.1 pc line)
   return (b,s.2.push s.1.lines.size)
@@ -42,13 +42,14 @@ theorem step_error {s : State} :
     simp [bind,Except.bind,pure,Except.pure,Except.mapError,display]
   exact eq_comm
 
-theorem read_eq (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (matches_ : Names) :
+theorem read_eq (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc) (matches_ : Names) :
     prepareLines p scope methods d matches_ = foldLines d.body (initial d) (step p scope methods d matches_) := by
+  simp only [prepareLines,Frames.ofBody_eq]
   rfl
 
 /-- A reported instruction failure identifies the complete sequence of
     successful prior elaborations through its builder state. -/
-structure At (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (matches_ : Names)
+structure At (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc) (matches_ : Names)
     (pc : Nat) (line : Line) (state : State) (cause msg : String) : Prop where
   first : Instructions.Rejection (step p scope methods d matches_) d.body (initial d) pc line state msg
   issue : prepareLine p scope methods d (ValueInputs.bodyScope d) matches_ state.1 pc line = .error cause
@@ -68,7 +69,7 @@ theorem lines_error_iff :
   · rintro ⟨pc,line,state,_,failed⟩
     exact ⟨pc,line,state,failed.first⟩
 
-def Failure (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (matches_ : Check.MatchResults)
+def Failure (p : Program) (scope : ProcedureScope) (methods : MethodLookup) (d : Proc) (matches_ : Check.MatchResults)
     (msg : String) :=
   needsPreparation d matches_ ∧
   ((∃ pc line state cause, At p scope methods d matches_.names pc line state cause msg) ∨

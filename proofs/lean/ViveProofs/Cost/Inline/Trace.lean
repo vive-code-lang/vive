@@ -57,7 +57,7 @@ def attempts {n : Nat} (hist : List (State n)) := hist.flatMap fun s=>s.pending.
 
 def report (rs : List Record) (out : State rs.toArray.size) : Result (Array Nat) :=
   if out.known.size = rs.length then .ok out.rank
-  else .error s!"cyclic record layout: {String.intercalate ", " ((rs.filter fun r=> !out.known.contains r.name).map (·.name))}"
+  else .error (layoutError rs out.known)
 
 theorem Trace.levels {rs : List Record} {out : State rs.toArray.size} {hist : List (State rs.toArray.size)} (run : Trace rs.toArray (initial rs.toArray.size) hist out) :
     Check.Inline.levels rs = report rs out := by

@@ -17,27 +17,32 @@ namespace StatementShapes
 abbrev ident := Rule.token "IDENT"
 abbrev value := ref "expression"
 abbrev block := ref "block"
+abbrev branchBody := ref "branch-body"
 abbrev semi := literal ";"
 def braced := literal "{" ⋅ many (ref "statement") ⋅ literal "}"
 def rhs := value ⋅ semi
 def init := literal ":=" ⋅ rhs
 def assign := ref "place" ⋅ literal "=" ⋅ rhs
+def unitUpdate := ident ⋅ optional ValueShapes.field ⋅ ref "unit-op" ⋅ semi
+def compound := ident ⋅ optional ValueShapes.field ⋅ ref "numeric-op" ⋅ literal "=" ⋅ rhs
 def bind := ident ⋅ optional (literal ":" ⋅ ref "type") ⋅ init
 def pattern := ref "path" ⋅ optional ValueShapes.binders
-def outcome := ValueShapes.header ⋅ literal ":=" ⋅ value ⋅ literal "else" ⋅ block
+def outcome := ValueShapes.header ⋅ literal ":=" ⋅ value ⋅ literal "else" ⋅ branchBody
 def moreNames := ref "pattern-binding" ⋅ many ValueShapes.nextName ⋅ optional (literal ",")
 def names := ref "pattern-binding" ⋅ literal "," ⋅ optional moreNames
 def unpack := literal "(" ⋅ names ⋅ literal ")" ⋅ init
 def capture := literal "view" ⋅ ident ⋅ init
 def failure := literal "using" ⋅ alt (literal "keep") (literal "replace") ⋅ ident ⋅ init
 def ret := literal "return" ⋅ optional value ⋅ semi
-def returned := literal "return" ⋅ literal "match" ⋅ value ⋅ ValueShapes.arms "returned-arm" ⋅ semi
+def matchedResult := literal "match" ⋅ value ⋅ ValueShapes.arms "returned-arm" ⋅ semi
+def returned := literal "return" ⋅ ref "matched-result"
+def expressionBody := literal "=>" ⋅ alt rhs (ref "matched-result")
 def armHead := ref "pattern" ⋅ literal "=>"
-def arm := armHead ⋅ alt block (ref "return")
+def arm := armHead ⋅ branchBody
 def returnedArm := armHead ⋅ rhs
 def matched := literal "match" ⋅ value ⋅ ValueShapes.arms "arm"
-def otherwise := optional (literal "else" ⋅ alt block (ref "conditional"))
-def conditional := literal "if" ⋅ value ⋅ block ⋅ otherwise
+def otherwise := optional (literal "else" ⋅ alt branchBody (ref "conditional"))
+def conditional := literal "if" ⋅ value ⋅ branchBody ⋅ otherwise
 def loop := literal "while" ⋅ value ⋅ block
 def count := literal "for" ⋅ ident ⋅ literal "in" ⋅ optional (literal "0") ⋅ literal ".." ⋅ value ⋅ block
 def scope := literal "scope" ⋅ ident ⋅ block
@@ -49,9 +54,13 @@ end StatementShapes
 open StatementShapes in
 def statementShapes : Rules := expressionShapes ++ kinds.map (fun k => ("statement",ref k)) ++ [
   ("block",braced), ("place",ident), ("place",ident ⋅ ValueShapes.field), ("place",ident ⋅ ValueShapes.index),
-  ("assignment",assign), ("binding",StatementShapes.bind), ("outcome-binding",outcome), ("record-binding",unpack),
+  ("branch-body",block), ("branch-body",ref "return"),
+  ("unit-op",literal "+" ⋅ literal "+"), ("unit-op",literal "-" ⋅ literal "-"),
+  ("assignment",unitUpdate), ("assignment",assign), ("assignment",compound),
+  ("binding",StatementShapes.bind), ("outcome-binding",outcome), ("record-binding",unpack),
   ("host-capture",capture), ("failure-binding",failure), ("return",ret), ("return",ref "returned-match"),
-  ("returned-match",returned), ("match",matched), ("path",ident), ("pattern",pattern), ("arm",arm),
+  ("returned-match",returned), ("matched-result",matchedResult), ("expression-body",expressionBody),
+  ("match",matched), ("path",ident), ("pattern",pattern), ("arm",arm),
   ("returned-arm",returnedArm), ("conditional",conditional), ("loop",loop), ("count-iteration",count),
   ("scope",scope), ("statement",literal "break" ⋅ semi), ("statement",literal "continue" ⋅ semi)]
 
@@ -84,6 +93,15 @@ structure Children (g : Rules) (p : Commands.Parts) : Prop where
   expr : Produces g value p.value
   body : Produces g block p.body
   cmd : Yields p.stmt (Tagged g)
+
+theorem Children.branch (c : Children g p) (forms : Supplies g statementShapes) :
+    Produces g branchBody p.branch := by
+  rintro s _ t plain (⟨_,body⟩ | ⟨kw,_,stmt,_⟩)
+  · obtain ⟨span,tree⟩ := c.body plain body
+    exact ⟨span,tree.grant (forms _ block (by simp [statementShapes]))⟩
+  · obtain ⟨span,tree⟩ := c.cmd plain stmt
+    simp [Tagged,production,kw] at tree
+    exact ⟨span,tree.grant (forms _ (ref "return") (by simp [statementShapes]))⟩
 
 theorem block_form (forms : Supplies g statementShapes) (commands : Yields child (Tagged g)) :
     Produces g block (Braces child) := by

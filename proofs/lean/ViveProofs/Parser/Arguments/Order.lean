@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Places
+import Vive.Surface.Frame.Arguments
+import ViveProofs.Parser.Arguments.Binding
 import ViveProofs.Parser.Pass
 
 /-! Range expansion builds an ordered list of operands. It preserves
@@ -62,55 +64,6 @@ def supplied (s : State) (sources : String → Option OperandRange) (gap : Expr)
   let value := filledValue value byValue requested
   return if mode.isEmpty then value else .unary (gap.site.token mode) value
 
-inductive Aligned (key : β → String) (supply : β → Option α) : List β → List (Token × α) → List α → Prop
-  | done : Aligned key supply [] [] []
-  | named (eq : label.text = key f) (rest : Aligned key supply fs labels ys) :
-      Aligned key supply (f::fs) ((label,x)::labels) (x::ys)
-  | supplied (found : supply f = some x) (rest : Aligned key supply fs labels ys) :
-      Aligned key supply (f::fs) labels (x::ys)
-
-theorem Aligned.width (h : Aligned key supply fs labels ys) : ys.length = fs.length := by induction h <;> simp_all
-
-/-- Both readers consume the same ordered overrides. To follow their shared
-    traversal it suffices to describe a successful default and exclude extra labels. -/
-private theorem picks [Monad m] {supply : β → String → m α} {accept : m (Array α) → Prop}
-    (used : accept (selectOverrides key supply extra fields labels acc))
-    (end_ : ∀ label, ¬accept (extra label))
-    (one : ∀ f next, accept (supply f (key f) >>= next) → ∃ x, pick f = some x ∧ accept (next x)) :
-    ∃ out ys, accept (pure out) ∧ out.toList = acc.toList ++ ys ∧ Aligned key pick fields labels ys := by
-  induction fields generalizing labels acc with
-  | nil =>
-    cases labels with
-    | nil => exact ⟨_,[],used,by simp,.done⟩
-    | cons h t => cases h; exact (end_ _ used).elim
-  | cons f fs ih =>
-    cases labels
-    case' cons pair rest =>
-      obtain ⟨k,value⟩ := pair
-      by_cases named : k.text = key f
-      · simp [selectOverrides,named] at used
-        obtain ⟨out,ys,ok,eq,order⟩ := ih used
-        exact ⟨out,value::ys,ok,by simpa using eq,.named named order⟩
-      simp [selectOverrides,named] at used
-    case' nil => simp [selectOverrides] at used
-    all_goals
-      obtain ⟨x,found,tail⟩ := one _ _ used
-      obtain ⟨out,ys,ok,eq,order⟩ := ih tail
-      exact ⟨out,x::ys,ok,by simpa using eq,.supplied found order⟩
-
-/-- The selected members extend the existing operands in order. Each
-    override is used once, and Aligned.width gives the exact arity. -/
-theorem group_ordered {fields : List β} {key : β → String} {supply : β → String → Except String α}
-    (used : groupMembers key supply fields labels acc = .ok out) :
-    ∃ ys, out.toList = acc.toList ++ ys ∧ Aligned key (fun f => (supply f (key f)).toOption) fields labels ys := by
-  obtain ⟨_,ys,eq,rest⟩ := picks (accept := fun p => p = Except.ok out) (pick := fun f => (supply f (key f)).toOption)
-    used (by simp) (by
-      intro f next h
-      obtain ⟨x,sent,tail⟩ := Vive.Core.Result.bind_ok h
-      exact ⟨x,by simp only [sent,Except.toOption],tail⟩)
-  cases eq
-  exact ⟨ys,rest⟩
-
 private theorem aligned {pick : State → β → Option α}
     (used : Reads (placeOverrides omitted labels key supply) s out t)
     (one : ∀ f u x v, Reads (supply f) u x v → v = u ∧ pick u f = some x) :
@@ -118,7 +71,7 @@ private theorem aligned {pick : State → β → Option α}
   unfold placeOverrides at used
   obtain ⟨xs,_,walk,tail⟩ := (reads_bind ..).mp used
   obtain ⟨rfl,rfl⟩ := (reads_pure _).mp tail
-  obtain ⟨_,ys,fixed,eq,order⟩ := picks (accept := fun p => Reads p s xs _) (pick := pick s)
+  obtain ⟨_,ys,fixed,eq,order⟩ := Aligned.of_selectOverrides (accept := fun p => Reads p s xs _) (pick := pick s)
     walk (by simp [reads_ite,refused]) (by
       intro f next h
       obtain ⟨x,_,sent,rest⟩ := (reads_bind ..).mp h
@@ -158,7 +111,7 @@ theorem ordered_after_groups (site : Token) (given : List Expr) (fields : List �
     t = s ∧ out.length = fields.length ∧ ∃ sources ys,
       operandSources? (operandRange? gap) s.sourceFields target gap.site s.cursor.hasPlace = some sources ∧
       out = pre ++ ys ++ post ∧
-      Aligned key (fun f => supplied s sources gap (key f) (mode f) (byValue f))
+      Aligned (inputLabel (inputLabels target) ∘ key) (fun f => supplied s sources gap (key f) (mode f) (byValue f))
         ((fields.drop pre.length).take (fields.length - pre.length - post.length))
         (args.filterMap namedArgument?) ys := by
   unfold expandArguments at ok
@@ -197,7 +150,7 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
     t = s ∧ out.length = fields.length ∧ ∃ sources ys,
       operandSources? (operandRange? gap) s.sourceFields target gap.site s.cursor.hasPlace = some sources ∧
       out = pre ++ ys ++ post ∧
-      Aligned key (fun f => supplied s sources gap (key f) (mode f) (byValue f))
+      Aligned (inputLabel (inputLabels target) ∘ key) (fun f => supplied s sources gap (key f) (mode f) (byValue f))
         ((fields.drop pre.length).take (fields.length - pre.length - post.length))
         (args.filterMap namedArgument?) ys := by
   obtain ⟨_,resolved,order⟩ := ordered_after_groups site args fields key mode ok
@@ -205,35 +158,36 @@ theorem ordered (site : Token) (args : List Expr) (fields : List β) (key : β �
   cases resolved
   exact order seg
 
-def framePlace (s : State) (f : Vive.Source.Formal) : Option FrameActual :=
-  if f.name == Vive.Surface.Frame.anonymousResult || (f.live && !s.cursor.hasPlace f.name) then none else some (.place f.name)
+def framePlace (site : Token) (c : Callable) (s : State) (f : Vive.Source.Formal) : Option FrameActual :=
+  if f.name == Vive.Surface.Frame.anonymousResult then none
+  else if f.live && !s.cursor.hasPlace f.name then
+    ((frameDefaults c)[f.name]?).map (FrameActual.defaultInput site.toSite)
+  else some (.place f.name)
 
-/-- Frame overrides keep their mode and selectors. A forwarded live place
-    must be visible. A fresh destination can take its name from the frame. -/
+/-- Overrides keep their modes and selectors. An absent live input needs
+    a declared default. A vacant place can take its name from the frame. -/
 theorem frame_ordered (site : Token) (args : List FrameActual) (c : Callable)
     (seg : (args.filter (·.named?.isNone)).span (!FrameActual.range ·) = (pre,gap::post))
     (ok : Reads (forwardFrame site args c) s out t) :
     t = s ∧ out.length = c.frame.formals.length ∧ ∃ ys, out = pre ++ ys ++ post ∧
-      Aligned (·.name) (framePlace s)
+      Aligned (fun f => inputLabel (inputLabels c.frame.logical) f.name) (framePlace site c s)
         ((c.frame.formals.drop pre.length).take (c.frame.formals.length - pre.length - post.length))
         (args.filterMap FrameActual.named?) ys := by
   obtain ⟨bound,ys,fill,eq⟩ := middle seg ok
   simp only [pure_bind] at fill
   split at fill <;> try exact (refused fill).elim
   split at fill <;> try exact (refused fill).elim
-  obtain ⟨rfl,order⟩ := aligned (pick := framePlace) fill (by
+  obtain ⟨rfl,order⟩ := aligned (pick := framePlace site c) fill (by
     intro f u x v h
-    obtain ⟨_,_,allowed,h⟩ := (reads_bind ..).mp h
-    unfold Vive.Surface.Frame.requireRole at allowed
-    split at allowed <;> try exact (refused allowed).elim
-    split at allowed
-    · obtain ⟨_,_,get_,valid⟩ := (reads_bind ..).mp allowed
-      obtain ⟨rfl,rfl⟩ := reads_get.mp get_
-      split at valid <;> try exact (refused valid).elim
-      cases valid
-      cases h
-      simp [framePlace, *]
-    · cases allowed; cases h; simp [framePlace, *])
+    unfold forwardRole at h
+    split at h <;> try exact (refused h).elim
+    obtain ⟨_,_,snapshot,h⟩ := (reads_bind ..).mp h
+    obtain ⟨rfl,rfl⟩ := reads_get.mp snapshot
+    split at h
+    · cases found : (frameDefaults c)[f.name]? with
+      | none => simp [found] at h; exact (refused h).elim
+      | some n => simp [found] at h; rcases h with ⟨rfl,rfl⟩; simp [framePlace, *]
+    · cases h; simp [framePlace, *])
   refine ⟨rfl,?_,ys,eq,order⟩
   rw [eq,List.length_append,List.length_append,order.width]
   simp only [List.length_take,List.length_drop]

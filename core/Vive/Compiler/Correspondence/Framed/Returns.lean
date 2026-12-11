@@ -26,10 +26,13 @@ private def inspect (dst : String) (e : Expr) (later : Bool) : Read Held := do
   let from_ ← if ty == "word" then Tuple.simple e else pure none
   let inspected ← from_.mapM fun p => do return (p, ← checkpoint e.site)
   let saved ← valueInto e storage
+  if slot.direct && (← get).scope.rescue.target.isNone &&
+      !(← read).source.body.logical.any (·.failure.contains dst) then
+    register e.site ["drop",dst] false
   if let some (p, at_) := inspected then return ⟨dst, p, saved, at_⟩
   return ⟨dst, saved, saved, ← checkpoint e.site⟩
 
-private def stage (destinations : List String) (exprs : List Expr) : Read (List Held) := do
+private def stage (destinations : List String) (exprs : List Expr) : Read (List Held) := stageOperands do
   let checked ← Tuple.prepare destinations exprs Held.saved fun dst e later ready => do
     if let some src := ready then return ⟨dst,src,src,← checkpoint e.site⟩
     inspect dst e later
@@ -43,7 +46,11 @@ private def Held.publish (site : Site) (x : Held) : Read ReturnedPlace := do
   return ⟨x.place,x.saved,x.destination,x.readAt,write⟩
 
 private def destination (dst : String) (e : Expr) : Read String := do
-  if let .name token := e then
+  let names := (← get).scope.names
+  let source? := match e with
+    | .name token => some token
+    | _ => Surface.Frame.movedField? names.place e
+  if let some token := source? then
     if (← name token.text) == dst then return dst
   valueInto e dst
 

@@ -106,15 +106,15 @@ theorem invoke (g : Layout p) (more : Loop g pol w m c c.lo c.hi c.credit xs) :
     Produces p pol (Machine.frame g.search.proc (args w xs c)) m (post w xs c c.lo c.hi m) := by
   refine beginWorker g.body (n := 25) (s := entry w xs c Bank.empty) ?_
     (by simp only [args,Window.childArgs,Window.args,Array.toList_append]; rfl)
-  refine At.write (g.body.site 0) 24 0 rfl ?_
-  refine At.write (g.body.site 1) 20 c.lo.toUInt64 rfl ?_
-  refine At.write (g.body.site 2) 21 c.hi.toUInt64 rfl ?_
-  refine At.write (g.body.site 3) 22 c.rank.toUInt64 rfl ?_
-  refine At.write (g.body.site 4) 23 c.credit.toUInt64 rfl ?_
-  refine At.write (g.body.site 5) 12 c.lo.toUInt64 rfl ?_
-  refine At.write (g.body.site 6) 13 c.hi.toUInt64 rfl ?_
-  refine At.write (g.body.site 7) 14 c.credit.toUInt64 rfl ?_
-  refine At.write (g.body.site 8) 15 0 rfl ?_
+  refine At.set (g.body.site 0) 0 rfl ?_
+  refine At.set (g.body.site 1) c.lo.toUInt64 rfl ?_
+  refine At.set (g.body.site 2) c.hi.toUInt64 rfl ?_
+  refine At.set (g.body.site 3) c.rank.toUInt64 rfl ?_
+  refine At.set (g.body.site 4) c.credit.toUInt64 rfl ?_
+  refine At.set (g.body.site 5) c.lo.toUInt64 rfl ?_
+  refine At.set (g.body.site 6) c.hi.toUInt64 rfl ?_
+  refine At.set (g.body.site 7) c.credit.toUInt64 rfl ?_
+  refine At.set (g.body.site 8) 0 rfl ?_
   exact At.rebase more rfl
 
 end Search

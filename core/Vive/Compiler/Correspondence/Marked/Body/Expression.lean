@@ -4,9 +4,6 @@ import Vive.Compiler.Correspondence.Marked.Body.Arithmetic
 
 namespace Vive.Compiler.Correspondence.Marked.Body
 
-def truth (d : Datum) : Action Bool := do
-  test ⟨.eq, ← word d, .literal 1⟩
-
 def boolean (b : Bool) := Datum.atom (.literal (if b then 1 else 0))
 
 private def bits : String → Option Core.IR.Bin
@@ -68,6 +65,7 @@ def pattern (c : Expression.Source) (tag : Surface.Token) (names : Array Surface
 /-- A refutable binding compares its one named constructor with the
 active tag. All other tags take its authored failure continuation. -/
 def refutable (c : Expression.Source) (tag : Surface.Token) (names : Array Surface.Token) (v : Datum) : Action Bool := do
+  if let .owner key := v then return ← refutableOwner c tag names key
   let .packed ty (value :: fields) := v | return ← pattern c tag names v
   let cases_ := c.types.alternatives ty
   let some pos := cases_.findIdx? (·.1 == tag.tagName) | missing s!"unknown constructor '{tag.text}'"
@@ -103,7 +101,7 @@ def eval (c : Expression.Source) (expr : Surface.Expr) : Action Datum := do
       return .atom (.length (← word parent))
     if let some (Surface.Ty.host name) := ty then
       let some fields := c.types.hosts[name]? | missing s!"missing host record '{name}'"
-      let some pos := fields.findIdx? (·.1 == t.text) | missing s!"missing host field '{t.text}'"
+      let some pos := fields.ordered.findIdx? (·.1 == t.text) | missing s!"missing host field '{t.text}'"
       return .atom (.field (.deref (← word parent)) pos)
     member c.types t parent
   | .index parent site pos =>

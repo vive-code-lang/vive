@@ -1,11 +1,45 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Preservation
-import Vive.Core.Reference.Refusal
+import Vive.Core.CallFrame.Checks
+import Vive.Core.CallFrame.Outcomes
 import Vive.Core.Reference.Provider.History
 import Vive.Core.ScalarForwarding
 
 namespace Vive.Core.CallFrame
 open Reference
+
+theorem keeps_call_empty : keeps {} i ok (.call name ts args ws) ↔ i ∉ args := by
+  constructor
+  · intro keep passed
+    obtain ⟨j,at_⟩ := List.mem_iff_getElem?.mp passed
+    have test := List.all_eq_true.mp keep (i,j) (List.mem_zipIdx_iff_getElem?.mpr at_)
+    simp at test
+  · intro outside
+    apply List.all_eq_true.mpr
+    rintro ⟨a,j⟩ member
+    have passed : a ∈ args := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp member)
+    have ne : a ≠ i := fun same => outside (same ▸ passed)
+    simp [ne]
+
+/-- Without a callee preservation plan, the grouped write footprint
+    agrees with the individual slot test on both exits. -/
+theorem keeps_empty (op : Op) (ok : Bool) (i : Nat) :
+    keeps {} i ok op = (ScalarInputs.clobbers ok op).any (fun xs => !xs.contains i) := by
+  unfold keeps
+  split
+  · rename_i name ts args ws
+    apply Bool.eq_iff_iff.mpr
+    change keeps {} i ok (.call name ts args ws) ↔ (!args.contains i)
+    simp [keeps_call_empty]
+  · rename_i dst src path
+    change (i != dst) = ![dst].contains i
+    apply Bool.eq_iff_iff.mpr
+    simp
+  · rw [ScalarInputs.primitiveKeeps_eq]
+    cases op <;> rfl
+
+theorem unpassed (kept : keeps {} i ok (.call name types args ws)) :
+    (restoreArgs (moveArgs s args) args out)[i]? = s[i]? :=
+  Range.call_other s out args i (keeps_call_empty.mp kept)
 
 private theorem primitive (raw : runOp policy s m op = .ok out)
     (test : (match Range.writtenSlots out.ok op with
@@ -44,14 +78,6 @@ inductive Step (plan : Plan) (proc : CheckedProc) (policy : RunPolicy) :
   | call (atPC : proc.code[pc]? = some (.step (.call name types args ws) yes no))
       (ok : Bool) (same : ∀ i, keeps plan i ok (.call name types args ws) = true → after[i]? = s[i]?) :
       Step plan proc policy pc s (if ok then yes else no) after
-
-theorem ordinary (ran : runOp policy s m op = .ok out) : out.ok = true ∨ CallFrame.canRefuse op :=
-  (runOp_outcome ran).imp_right allowed
-
-theorem denied (h : MayDeny op) : CallFrame.canRefuse op := by cases h <;> rfl
-
-theorem scheduled (event : Provider.Observed d op s ok t) : ok = true ∨ CallFrame.canRefuse op := by
-  cases event <;> first | exact .inl rfl | exact .inr rfl
 
 private theorem visited (path : Analysis.Visit (Step plan proc policy) start pc slots) (i : Nat) :
     ∃ held, Path proc.code plan i (pc,held) ∧ (held = true → slots[i]? = start[i]?) := by

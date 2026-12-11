@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Elision.RowsProof
+import Vive.Core.Optimize.CountedAccess
 
 namespace Vive.Core.Loops
 open Reference
@@ -157,16 +158,18 @@ theorem Spine.fitted (ready : CountedAccess.Loop.ofSpine? spine stored region tr
     loop.toSpine = spine := by
   unfold CountedAccess.Loop.ofSpine? at ready
   obtain ⟨_,_,rest⟩ := Option.bind_eq_some.mp ready
-  obtain ⟨_,_,rest⟩ := Option.bind_eq_some.mp rest
   obtain ⟨_,_,picked⟩ := Option.bind_eq_some.mp rest
   dsimp only at picked
   split at picked
-  · cases picked; rfl
+  · obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp picked
+    cases done; rfl
   · simp only [pure_bind] at picked
     split at picked
-    · cases picked; rfl
+    · obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp picked
+      cases done; rfl
     · split at picked <;> try contradiction
-      obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp picked
+      obtain ⟨_,_,checked⟩ := Option.bind_eq_some.mp picked
+      obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp checked
       cases done; rfl
 
 end Vive.Core.Loops

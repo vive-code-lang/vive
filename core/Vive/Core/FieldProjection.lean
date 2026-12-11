@@ -1,4 +1,7 @@
-import Vive.Core.IR.Program
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Declarations
+import Vive.Core.IR.FieldLookup
+import Vive.Core.IR.Operation
 import Vive.Identifier
 
 namespace Vive.Core.FieldProjection
@@ -9,9 +12,8 @@ def field (records : List Record) (origin : LayoutSite) (ty : Ty) (name : String
   unless r.cases.isEmpty do throw s!"match a case of variant '{recordName}' before projecting its payload"
   if r.isHostOwned then throw s!"opaque host type '{recordName}' has no projected fields"
   unless r.canReadFieldAt origin name do throw s!"record '{recordName}' is private to its module"
-  let fields := r.fieldsAt args
-  let some i := fields.findIdx? (·.name == name) | throw s!"'{recordName}' has no field '{name}'"
-  return (i, fields[i]!.ty)
+  let some found := r.fieldType? args name | throw s!"'{recordName}' has no field '{name}'"
+  return found
 
 def resolve (records : List Record) (origin : LayoutSite) (base : Ty) (fields : List String) : Result (PlacePath × Ty) := do
   let (indirect,ty) := match base with | .ref t => (true,t) | t => (false,t)
@@ -22,21 +24,43 @@ def resolve (records : List Record) (origin : LayoutSite) (base : Ty) (fields : 
 
 @[inline] def candidate (s : String) := s.utf8ByteSize ≥ 3 && s.contains '.'
 
-def path? (s : String) : Option (String × List String) := do
+def path? (s : String) (privateRoot := true) : Option (String × List String) := do
   guard (candidate s)
   let root :: first :: rest := s.splitOn "." | none
-  guard (Identifier.valid root true || Identifier.privateName root)
+  guard (Identifier.valid root true || (privateRoot && Identifier.privateName root))
   guard ((first :: rest).all fun n => Identifier.valid n true)
   return (root, first :: rest)
+
+/-- Keep a name that spells a continuation inside its dotted place. -/
+def words (dst root : String) (fields : List String) (borrow := false) : List String :=
+  let path := root :: fields
+  (if borrow then "borrow.place" else "read.place") :: dst ::
+    (if path.contains "else" then [String.intercalate "." path] else path)
+
+/-- A partition may already have exposed several prefixes as frame slots. -/
+@[specialize] def home (contains : String → Bool) (root : String) : List String → String × List String
+  | [] => (root,[])
+  | field :: rest =>
+    let child := root ++ "." ++ field
+    if contains child then home contains child rest else (root,field :: rest)
 
 def actual (s callee : String) (pc : Nat) := s!"field '{s}' for '{callee}' (instruction {pc})"
 
 def isActual (name : String) := name.startsWith "field '"
 
+def acceptsReceiver (ty : Ty) := ty matches .named .. | .ref (.named ..)
+
+/-- Inspect the original declarations before opening any projected slots. -/
+def declaredSlot? (d : Proc) (name : String) :=
+  let named := fun (s : Slot) => s.name == name
+  d.args.find? named <|> d.locals.find? named
+
+theorem declaredSlot?_eq (d : Proc) (name : String) :
+    declaredSlot? d name = d.slots.find? (·.name == name) := by
+  rw [declaredSlot?,Proc.slots,List.find?_append]
+  cases d.args.find? (fun s => s.name == name) <;> rfl
+
 def recordReceiver (p : Proc) (name : String) : Bool :=
-  (p.slots.find? (·.name == name)).any fun slot =>
-    match slot.ty with
-    | .named .. | .ref (.named ..) => true
-    | _ => false
+  (declaredSlot? p name).any fun slot => acceptsReceiver slot.ty
 
 end Vive.Core.FieldProjection

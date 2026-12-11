@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Optimization.BitDemand.Alignment
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.CallFrame
 
 /-! Transfer the demanded bits through ordered call arguments, suspended locals, and restoration of shared window parents. -/
 namespace ViveProofs.Optimization.BitDemand
@@ -15,20 +15,32 @@ private theorem slot (cells : Slots) (i : Nat) : cells[i]! = cells[i]?.join := b
 theorem Aligned.get (h : Aligned d s t) (i : Nat) : CellBits (d i) s[i]! t[i]! := by
   simpa only [slot] using h.cell i
 
-private theorem passed (xs : List (Nat × Nat))
-    (h : Aligned (xs.foldl (fun r (i,j) => update r i (entry j)) d) s t) :
-    Aligned d s t ∧ ∀ i j, (i,j) ∈ xs → CellBits (entry j) s[i]! t[i]! := by
-  induction xs generalizing d with
+private def parked (args : List Nat) (d : Need) :=
+  args.foldr (fun i r => keep r i) d
+
+private theorem received (m : Std.HashMap Nat UInt64) :
+    d.withInputs (receive entry m (i,j)) = update ((keep d i).withInputs m) i (entry j) := by
+  ext k
+  by_cases e : k = i
+  · subst k
+    simp [Need.withInputs,receive,update,keep,Std.HashMap.getElem?_alter]
+    cases m[i]? <;> rfl
+  · simp [Need.withInputs,receive,update,keep,Std.HashMap.getElem?_alter,e,Ne.symm e]
+
+private theorem passed (xs : List (Nat × Nat)) (m : Std.HashMap Nat UInt64)
+    (h : Aligned (d.withInputs (xs.foldl (receive entry) m)) s t) :
+    Aligned ((parked (xs.map Prod.fst) d).withInputs m) s t ∧
+      ∀ i j, (i,j) ∈ xs → CellBits (entry j) s[i]! t[i]! := by
+  induction xs generalizing m with
   | nil => exact ⟨h,by simp⟩
   | cons p rest ih =>
-    obtain ⟨cur,tail⟩ := ih h
+    obtain ⟨cur,tail⟩ := ih (receive entry m p) h
+    rw [received] at cur
     refine ⟨cur.retains,fun i j mem => ?_⟩
     rcases List.mem_cons.mp mem with same | later
     · cases same
       simpa only [slot] using cur.observed
     · exact tail _ _ later
-
-theorem Aligned.caller (h : Aligned (passing args entry d) s t) : Aligned d s t := (passed _ h).1
 
 theorem Aligned.gather (h : Aligned (passing args entry d) s t) :
     Aligned entry (args.map (fun i => s[i]!)).toArray (args.map (fun i => t[i]!)).toArray := by
@@ -36,14 +48,19 @@ theorem Aligned.gather (h : Aligned (passing args entry d) s t) :
   simp only [List.getElem?_toArray,List.getElem?_map]
   cases lookup : args[j]? with
   | none => exact .none
-  | some i => exact (passed _ h).2 _ _ (List.mem_zipIdx_iff_getElem?.mpr lookup)
+  | some i => exact (passed args.zipIdx {} h).2 _ _ (List.mem_zipIdx_iff_getElem?.mpr lookup)
 
-theorem Aligned.park (h : Aligned (parked args d) s t) : Aligned d (moveArgs s args) (moveArgs t args) := by
+private theorem park (h : Aligned (parked args d) s t) : Aligned d (moveArgs s args) (moveArgs t args) := by
   induction args generalizing s t with
   | nil => exact h
   | cons i tail ih =>
     apply ih
-    exact write h.size (fun j ne => by simpa [parked,ne] using h.cell j) .none
+    exact Aligned.write h.size (fun j ne => by simpa [parked,keep,ne] using h.cell j) .none
+
+theorem Aligned.caller (h : Aligned (passing args entry d) s t) :
+    Aligned d (moveArgs s args) (moveArgs t args) := by
+  apply park
+  simpa [Need.withInputs,List.zipIdx_map_fst] using (passed args.zipIdx {} h).1
 
 private theorem restore (xs : List (Nat × Nat)) (h : Aligned d s t)
     (value : ∀ i j, (i,j) ∈ xs → CellBits (d i) (u : Slots)[j]! (v : Slots)[j]!) :

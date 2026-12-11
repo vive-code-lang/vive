@@ -1,0 +1,107 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Private
+import Vive.Surface.Syntax.Cursor
+
+/-! Read names, compound operands and groups from a framed declaration. -/
+namespace Vive.Surface.Frame
+
+/-- Backticks quote one symbol, including punctuation in an external name.
+    Double quotes denote a byte literal and are retained for Core. -/
+def symbolText (t : Token) : String :=
+  if t.text.front == '`' then (t.text.drop 1).dropRight 1 else t.text
+
+def parseName : Parse Token := do
+  let t ← Surface.take
+  let s := symbolText t
+  unless Identifier.valid s (allowHyphen := true) || privateName t.text do Surface.syntaxError t "expected a place or label name"
+  return {t with text := s}
+
+open scoped Vive.Surface.Pass.Recursion in
+/-- Collect one compound operand. Commas inside type arguments and windows
+    belong to that operand. The lexer can produce >> for two closing angles. -/
+@[specialize] def collectWord (stops : List String) (spelling : Array String → Token → String) : Parse String := do
+  let start ← Surface.peek
+  let mut parts := #[]
+  let mut closers : List String := []
+  repeat
+    let t ← Surface.peek
+    if (closers.isEmpty && stops.contains t.text) || t.text == "<eof>" then break
+    discard Surface.take
+    match t.text with
+    | "(" => closers := ")" :: closers
+    | "[" => closers := "]" :: closers
+    | "<" => closers := ">" :: closers
+    | ">>" => if closers.take 2 == [">",">"] then closers := closers.drop 2
+    | ")" | "]" | ">" =>
+      if closers.head? == some t.text then closers := closers.tail!
+      else if t.text != ">" then Surface.syntaxError t s!"unexpected {t.text} in operand"
+    | _ => pure ()
+    parts := parts.push (spelling parts t)
+  if let expected :: _ := closers then Surface.syntaxError (← Surface.peek) s!"expected {expected}"
+  if parts.isEmpty then Surface.syntaxError start "expected an operand"
+  return String.join parts.toList
+
+def parseWord (stops : List String) := collectWord stops (fun _ => symbolText)
+
+/-- Type operands concatenate tokens, but an integer must be a single token. -/
+@[inline] def typeOperand (reader : Parse String) : Parse String := do
+  let first := (← get).pos
+  let word ← reader
+  let c ← get
+  Parser.checkNumerals c.tokens first c.pos
+  return word
+
+/-- Read a type or operation name. A loan origin after `@` still
+    selects the physical input, even in an otherwise nominal type. -/
+def declaredWord (stops : List String) := typeOperand <| collectWord stops fun parts t =>
+  match t.role with
+  | .groupInput path => if parts.contains "@" then t.text else path
+  | _ => symbolText t
+
+/-- Locate the initializer of a typed local before expanding a fragment
+    or reading a procedure body. A line ending in a colon is a label. -/
+def Logical.typedInitializer? (ts : Array Token) (name : Nat) : Option Nat := do
+  let colon ← ts[name+1]?
+  guard (colon.text == ":" && (← ts[name+2]?).line == colon.line)
+  let .ok _ c := parseWord [":=",",","=",":",";","{","}"] {path := "", tokens := ts, pos := name+2}
+    | none
+  guard ((← ts[c.pos]?).text == ":=")
+  return c.pos
+
+/-- A single captured host value can have a written type. A comma after
+    `view` keeps it a separate destination. -/
+def Logical.viewInitializer? (ts : Array Token) (start : Nat) : Option Nat := do
+  guard ((← ts[start]?).text == "view" && placeName (← ts[start+1]?).text)
+  if (← ts[start+2]?).text == ":=" then return start+2
+  typedInitializer? ts (start+1)
+
+/-- The placement hint follows the procedure name. The name itself may be
+    `cold`, including when it introduces type parameters. -/
+def procedureName : Parse (String × Bool) := do
+  let n ← if ← Surface.accept "cold" then do
+    let generic ← if (← Surface.peek).text == "<" then parseWord ["cold","("] else pure ""
+    pure ("cold" ++ generic)
+    else parseWord ["cold","("]
+  return (n,← Surface.accept "cold")
+
+open scoped Vive.Surface.Pass.Recursion in
+/-- Parenthesized comma-separated operation operands. A group is one nested
+    operand sequence in the underlying operation grammar. -/
+def parseOperands [Inhabited α] (symbol : String → α) (arg : Parse α) : Parse (List α) := do
+  Surface.expect "("
+  let mut args := #[]
+  if ← Surface.accept ")" then return []
+  repeat
+    if (← Surface.peek).text == "group" && (← Surface.peekAt 1).text == "(" then
+      discard Surface.take
+      args := args.push (symbol "(") ++ (← parseOperands symbol arg).toArray |>.push (symbol ")")
+    else
+      args := args.push (← arg)
+    if ← Surface.accept ")" then break
+    Surface.expect ","
+  return args.toList
+partial_fixpoint
+
+def parseArguments := parseOperands id (parseWord [",",")"])
+
+end Vive.Surface.Frame

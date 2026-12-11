@@ -35,7 +35,7 @@ private proc length in view:ref<owner> n?:word ok = n err =
 end
 
 proc projected in input:word result?:word ok = result err =
-  locals a:owner b:owner pair:Pair old:owner seen:ref<owner> n:word k:word plus:Offset other:Offset
+  locals a b:owner pair:Pair old:owner seen:ref<owner> n k:word plus other:Offset
   owner.from a input ?
   owner.from b input input else no_b
   pack pair a b
@@ -208,6 +208,24 @@ absent:
   return err
 end
 
+private proc classify<T> in marker:bytes reply?:Reply<T> value:T byte?:word ok = reply byte err =
+  locals copy:T
+  bytes.load byte marker 0 ?
+  dup copy value
+  eq byte 65 -> first other
+first: return reply Kept copy
+other: return reply Refused copy
+end
+
+proc classified in offset:word result?:word ok = result err =
+  match call classify "A["[offset,1] offset _ with Empty -> absent | Kept result -> yes | Refused result -> no
+absent: return err
+yes: return ok
+no:
+  add result result 1
+  return ok
+end
+
 private proc copy_if<T> in value:T enabled:word mark:word copied?:T marker?:word ok = copied marker err =
   eq enabled 1 ?
   dup copied value
@@ -230,8 +248,7 @@ end
 type Columns = bytes[]
 
 private fn read_first(parts:bytes[]) -> :word
-  cell := parts[0]
-  return cell.u32le[0]
+  return parts[0].u32le[0]
 
 fn assembled(src:u8[], other:bytes, row:word) -> :word
   let parts:Columns = [other src[..4]]
@@ -249,7 +266,7 @@ fn prefixes(n:word, i:word) -> result:word
   let src:u8[4] = .(2,3,5,7)
   let backup:u8[2] = .(11,13)
   let input:u8[] = backup[..]
-  let parts:bytes[] = [first_two(input)? choose(&src,input,n)?]
+  parts := [first_two(input)? choose(&src,input,n)?]
   part := parts[i]
   if part.len == 0 then return 42
   return part[part.len - 1]
@@ -258,8 +275,7 @@ private fn overlay(edit src:array<u8[2],2>, fallback:bytes, at row n:word) -> :w
   grid := &src
   let first:bytes = if at == 0 then fallback else grid[0][..]
   let rows:bytes[] = [first[..n], if at == 1 then fallback[..n] else grid[1][..n]]
-  selected := rows[row]
-  value := selected[n - 1]
+  value := rows[row][n - 1]
   src[0][0] = 9
   return value
 

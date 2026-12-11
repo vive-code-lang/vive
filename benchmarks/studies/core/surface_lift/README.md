@@ -19,6 +19,23 @@ All samples are in milliseconds. `frontend` times parsing and lowering
 with the files already loaded. `check` and `native_export` each start
 a fresh compiler process. None of these clocks times the compiled program.
 
+With `--records call`, each size is the number of word inputs to a
+callee that adds the first and last. One caller passes sibling fields of
+a record. The other edits a field of a separate pair, then passes
+independent slots. Both run the [place overlap checks](../../../../core/Vive/Core/Check/PlaceState.lean).
+The [operand resolver](../../../../core/Vive/Core/Check/PlaceOperands.lean)
+binds all siblings when it opens the first field.
+
+```sh
+work=$(mktemp -d)
+python3 benchmarks/studies/core/surface_lift/scaling.py --records call --sizes 8 64 512 \
+  --work "$work/rows" --output "$work/calls.json"
+```
+
+`check.siblings` and `check.roots` give elapsed milliseconds for fresh
+`vive check` processes. The runner warms up each file once and alternates
+their order. Compare each caller across builds because their frames differ.
+
 ## Measure joins in the checker
 
 These Core procedures XOR the integers from 1 through the smaller of
@@ -30,10 +47,13 @@ of ordering pending arrivals even when their slot states agree.
 In `dispatch`, each loop iteration selects one arm, writes a local
 unique to that arm, and rejoins before advancing the cursor. This
 exposes repeated traversal of the loop as slot states change.
+In `guards`, every local is initialized before the first branch. Each
+branch can jump to the same return. Updating the XOR result leaves the slot
+states unchanged, so these arrivals share one wide frame.
 
 ```sh
 work=$(mktemp -d)
-for shape in diamonds ladder dispatch; do
+for shape in diamonds ladder dispatch guards; do
   python3 benchmarks/studies/core/surface_lift/scaling.py --flow "$shape" \
     --work "$work" --output "$work/$shape.json"
 done
@@ -45,6 +65,37 @@ and slots and the elapsed milliseconds for fresh `vive check`
 processes after one warmup, including startup and parsing. Use `--sizes`
 to vary the branch count, for instance `--sizes 1024 2048 4096` for the
 ladder. Compare each shape across builds because their frame widths differ.
+
+## Measure lender lookup
+
+A record reference lends a field to the named result `held`. The procedure
+reads and drops that loan repeatedly, then returns a final loan. The two
+files differ only in whether the lender is the first or last input.
+The [checker](../../../../core/Vive/Core/Check/LoanNames.lean) shares a
+name index when resolving declared origins at entry, transfers and returns.
+With `--loans nested`, two intermediate references lead from the lender
+to the record containing the field. The [loan search](../../../../core/Vive/Core/Loans/Search.lean)
+can follow those exact projections without indexing every slot.
+With `--loans guarded`, the procedure checks each word input with
+`?` before issuing one loan. Each possible refusal checks the same
+result declaration, even while the result slot is vacant.
+
+```sh
+work=$(mktemp -d)
+python3 benchmarks/studies/core/surface_lift/scaling.py --loans \
+  --sizes 64 256 1024 --work "$work" --output "$work/loans.json"
+```
+
+Each row reports the input count and the number of projections into `held`. `check.first` and
+`check.last` are elapsed milliseconds for fresh `vive check` processes.
+After one warmup of each file, the runner alternates their order.
+
+With `--loans joined`, each size is a count of record references. An
+extra input selects one of them. Each branch lends its record's field to
+the same local, which the procedure reads after the branches meet.
+`check.forward` and `check.reverse` time branches in ascending and
+descending lender order. The [loan join](../../../../core/Vive/Core/Loans/Parents.lean)
+keeps each possible parent once in slot order.
 
 ## Pick a source pair
 

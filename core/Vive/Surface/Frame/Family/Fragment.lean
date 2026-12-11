@@ -108,18 +108,6 @@ def inserted (u : Use) (site : ExpandedRow) (active : Active) (tail : List Pendi
     else prepend u (indentation site) active u.family.body.size tail
   return (initializers u site).map (·,active) ++ rows
 
-def drain (path : String) (fs : FamilyPass.Prepared) (stack : List Pending) (rows : Array ExpandedRow) :
-    Except String (Array ExpandedRow) := do
-  match stack with
-  | [] => return rows
-  | (row,active)::tail =>
-    if calls row active then
-      let use ← resolve path fs row active
-      let pending ← inserted use row (active.enter row use) tail
-      drain path fs pending rows
-    else drain path fs tail (rows.push row)
-partial_fixpoint
-
 structure Batch where
   expanded : Bool
   rows : Array ExpandedRow
@@ -217,6 +205,8 @@ abbrev Item := Piece × Int
 
 def depth (x : Item) : Int := FamilyBody.padding x.1.row.text + x.2
 
+def attached (level : Int) (item : Item) := !item.1.content || depth item > level
+
 def failure (path : String) (site : ExpandedRow) (reason : String) : Except String α :=
   failAt (file path site) (.atPosition site.origin.number
     (site.origin.column (FamilyBody.padding site.text + 1))) "S_SYNTAX" reason
@@ -236,7 +226,7 @@ def arrange (path : String) (n : Nat) (stack : List Item)
     if let some repeated := post.find? (fun p => Collection.bodyMarker p.row.text) then
       failure path repeated.row "a fragment can select ..body only once"
     let level := FamilyBody.padding site.text + d
-    let (body,rest) := tail.span fun x => !x.1.content || depth x > level
+    let (body,rest) := tail.span (attached level)
     let some first := body.find? (·.1.content)
       | failure path site "expected an indented fragment body"
     let start := depth first
@@ -281,16 +271,19 @@ def providerRows (kids : List Pending) : List Reader :=
     Only the unexpanded rows attached to a marker need translation. -/
 def placed (site : ExpandedRow) (u : Use) (kids rest : List Reader) : Except String (List Reader) := do
   let some marker := Body.hole u | return kids ++ rest
-  let all := (kids ++ rest).toArray
+  let level := FamilyBody.padding site.text
+  let (body,tail) := rest.span fun (r,view) => Body.attached level (Body.line r 0 view.masked none,0)
+  let all := (kids ++ body).toArray
   let rows := all.map Prod.fst
   let pieces := all.mapIdx fun i (r,view) => Body.line r i view.masked none
   let n := kids.length
   let branch := Body.branch site u marker (pieces.extract 0 n)
   let tree := branch :: (pieces.extract n pieces.size).toList
   let order ← Body.arrange "" rows.size (Body.nest tree 0) #[]
-  return order.toList.map fun p =>
+  let placed := order.toList.map fun p =>
     let view := (all[p.index.val]'(by simpa [rows] using p.index.isLt)).2
     (p.read rows,{view with column := (view.column + p.shift).toNat})
+  return placed ++ tail
 
 abbrev Veto := Std.HashSet (List Nat)
 
@@ -319,10 +312,10 @@ partial_fixpoint
 
 abbrev Entries := Std.HashMap Nat Active
 
-/-- Symbols inside a literal table can spell fragment keywords. -/
+/-- Code members and literal table cells can spell fragment keywords. -/
 def tableMask (p : FamilyPass.Prepared) (comments : Std.HashSet Nat) : List Nat := Id.run do
   let mut inside := false
-  let mut rows := []
+  let mut rows := Source.Catalog.literalRows p.rows ExpandedRow.text comments
   for h : i in [:p.rows.size] do
     if comments.contains (i+1) then continue
     let r := p.rows[i]
@@ -350,27 +343,6 @@ def entries (p : FamilyPass.Prepared) : Entries :=
     Direct.regions p rule mask {} (entriesIn p mask)
 
 def startAt (sites : Entries) (i : Nat) : Active := sites[i]?.getD {root := i}
-
-def activeAt (p : FamilyPass.Prepared) (i : Nat) := startAt (entries p) i
-
-def interested (p : FamilyPass.Prepared) := !(entries p).isEmpty || p.rows.any invokes
-
-def visit (path : String) (fs : FamilyPass.Prepared) (i : Nat) (masked : Bool) (row : ExpandedRow) (out : Batch) :
-    Except String Batch := do
-  if !masked && calls row (activeAt fs i) then return ⟨true,← drain path fs [(row,activeAt fs i)] out.rows⟩
-  else return {out with rows:=out.rows.push row}
-
-def walk (path : String) (fs : FamilyPass.Prepared) (src : Array ExpandedRow) (mask : Std.HashSet Nat)
-    (pos : Nat) (out : Batch) : Except String Batch := do
-  if live : pos < src.size then
-    let next ← visit path fs (pos+1) (mask.contains (pos+1)) src[pos] out
-    walk path fs src mask (pos+1) next
-  else return out
-termination_by src.size-pos
-
-def execute (path : String) (p : FamilyPass.Prepared) : Except String Batch :=
-  if interested p then walk path p p.rows (hidden p) 0 ⟨p.expanded,#[]⟩
-  else pure ⟨p.expanded,p.rows⟩
 
 namespace Body
 

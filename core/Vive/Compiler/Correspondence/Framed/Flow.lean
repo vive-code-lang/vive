@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Framed.Closures
 import Vive.Compiler.Correspondence.Framed.Cases
 import Vive.Compiler.Correspondence.Framed.Owners
+import Vive.Compiler.Correspondence.Framed.Script
 import Vive.Compiler.Correspondence.Framed.Statements
 import Vive.Compiler.Correspondence.Framed.Loops
 
@@ -42,6 +43,7 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
   | token :: value =>
     let site := token.val.toSite
     let choice := fun test => Flow.choose site test body (after.alternative.getD [])
+    if value.head?.any (fun t => [":",":="].contains t.val.text) then return ← after.insert (.letFn head body)
     match token.val.text, value with
     | "if", test => return ⟨none, choice test :: after.rest⟩
     | "else", [] => return ⟨some body, ← after.complete⟩
@@ -49,7 +51,7 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       unless next.val.text == "if" do throw "unexpected conditional alternative"
       return ⟨some [choice test], after.rest⟩
     | "while", test => after.insert (.loop site test body)
-    | "let", _ | "edit", _ => after.insert (.letFn head body)
+    | "let", _ | "edit", _ | "using", _ => after.insert (.letFn head body)
     | "match", subject => after.insert (.dispatch site subject (flattenArms body []))
     | "case", pattern =>
       unless pattern.getLast?.any (·.val.text == "=>") do throw "expected case arrow"
@@ -89,8 +91,8 @@ private def returning? (value : Phrase) : Option Flow := do
 /-- Keep the marker in the header because `=>` declares an anonymous result. -/
 private def valueFunction? (words : Phrase) : Option Flow := do
   let ts := words.tokens.toArray
-  let eq ← ts.findIdx? (·.text == "=")
-  guard (Surface.Frame.Logical.Layout.Line.functionBinding ts eq)
+  let eq ← ts.findIdx? (fun t => t.text == "=" || t.text == ":=")
+  guard (Surface.Frame.Logical.Layout.Line.functionBody ts (eq+1))
   let marker ← Surface.Frame.Logical.bodyMarker? (ts.extract (eq+1) ts.size) true
   let split := eq+1+marker+1
   return .letFn (words.take split) [← returning? (words.drop split)]
@@ -98,7 +100,7 @@ private def valueFunction? (words : Phrase) : Option Flow := do
 private def statement (words : Phrase) : Flow :=
   match words with
   | a :: b :: rest =>
-    if a.val.text == "let" then (valueFunction? words).getD (.atom words)
+    if ["let","using"].contains a.val.text || [":",":="].contains b.val.text then (valueFunction? words).getD (.atom words)
     else if a.val.text == "on" && b.val.text == "fail" then recovery a.val.toSite rest else .atom words
   | _ => .atom words
 
@@ -187,8 +189,13 @@ def interpret (flow : List Flow) (outer := false) : Read Unit :=
   | head :: rest => do
     match head with
     | .letFn header body =>
-      let ctx ← defineLocal header (assigning body (interpret body))
-      return ← withReader (fun _ => ctx) (interpret rest outer)
+      let owned := header.head?.any (·.val.text == "using") &&
+        !header[1]?.any (fun t => [":",":="].contains t.val.text)
+      let key := if owned then Surface.Frame.Logical.Layout.Line.usingName header.tokens.toArray 0 else 0
+      let ctx ← defineLocal (header.drop key) (assigning body (interpret body))
+      return ← withReader (fun _ => ctx) do
+        if owned then atom (header.take (key+1))
+        interpret rest outer
     | .atom [] => pure ()
     | .atom words => atom words (outer && rest.isEmpty)
     | .label token =>

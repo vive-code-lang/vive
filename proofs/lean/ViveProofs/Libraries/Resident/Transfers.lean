@@ -21,7 +21,7 @@ theorem choose (site : q.code[pc]? = some (.step (.select .eq dst a b yes no) y 
     (rest : At p pol q n y m (Bank.set s dst (reg (if x = v then i else j))) P) : At p pol q n pc m s P := by
   refine At.write site dst _ ?_ rest
   by_cases eq : x = v <;> simp [runOp,left,right,picked,other,IR.Cmp.eval,eq,bind,pure,Except.bind,Except.pure,
-    Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    packed_set,-Array.set!_eq_setIfInBounds]
 
 theorem testLE (site : q.code[pc]? = some (.step (.cmp .le x y) yes no)) (hi : i < UInt64.size) (hj : j < UInt64.size)
     (left : readArg (packed n s) x = .ok i.toUInt64) (right : readArg (packed n s) y = .ok j.toUInt64)
@@ -29,14 +29,12 @@ theorem testLE (site : q.code[pc]? = some (.step (.cmp .le x y) yes no)) (hi : i
   refine At.branch site (i ≤ j) ?_ pass (fun h => fail (by omega))
   simp [runOp,left,right,bind,pure,Except.bind,Except.pure,Library.cmp_le hi hj]
 
-theorem restore_three (fst : i ∈ args) (snd : j ∈ args) (thd : k ∈ args)
-    (received : (args.map fun t => (packed n (((Bank.set s i a).set j b).set k c))[t]!).toArray = out) :
-    restoreArgs (moveArgs (packed n s) args) args out = packed n (((Bank.set s i a).set j b).set k c) :=
+theorem restore_three {out : Slots} {args : List Nat} {i j k n : Nat} {s : Bank} {a b c : Option Value}
+    (received : gatherArgs (packed n (((Bank.set s i a).set j b).set k c)) args = out)
+    (fst : i ∈ args := by simp) (snd : j ∈ args := by simp) (thd : k ∈ args := by simp) :
+    Restoration (packed n s) args out (packed n (((Bank.set s i a).set j b).set k c)) :=
   restore_bank received fun t absent => by
-    have x : i ≠ t := fun eq => absent (eq ▸ fst)
-    have y : j ≠ t := fun eq => absent (eq ▸ snd)
-    have z : k ≠ t := fun eq => absent (eq ▸ thd)
-    simp [Bank.set,x,y,z]
+    simp only [Bank.set_away fst absent,Bank.set_away snd absent,Bank.set_away thd absent]
 
 theorem selectMin (site : q.code[pc]? = some (.step (.select .lt i a b a b) y z))
     (low : left < UInt64.size) (high : right < UInt64.size)
@@ -46,8 +44,8 @@ theorem selectMin (site : q.code[pc]? = some (.step (.select .lt i a b a b) y z)
   have cmp := Library.cmp_lt low high
   by_cases smaller : left < right
   · rw [Nat.min_eq_left (by omega)]
-    simp [runOp,one,two,cmp,smaller,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    simp [runOp,one,two,cmp,smaller,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   · rw [Nat.min_eq_right (by omega)]
-    simp [runOp,one,two,cmp,smaller,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    simp [runOp,one,two,cmp,smaller,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 end ViveProofs.Libraries.Resident

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Layout
 import Vive.Surface.Lowering.Emit
+import Vive.Surface.Types.Cases
 
 namespace Vive.Surface.Lowering.Aggregate
 
@@ -90,9 +91,10 @@ def fieldValue? (eval : Expr → Emit Value) (base : Expr) (name : Token) : Emit
   let types ← env
   let some ty ← typeOf? base | return none
   if !types.isRecord ty then return none
-  let some f := (recordFields types ty).find? (·.name == name.text)
+  let some f := recordField? types ty name.text
     | problem name.toSite "S_TYPE" s!"unknown record field {name.text}"
-  return some (← words f.type (f.select (← eval base).operands))
+  let v ← eval base
+  return some (← words f.type (f.selectCons v.operand v.tail))
 
 def propagate? (eval : Expr → Emit Value) (returnValues : Site → Value → Emit Unit) (tok : Token) (arg : Expr) : Emit (Option Value) := do
   let types ← env
@@ -117,6 +119,7 @@ private def dispatch (s : Site) (tag : String) (labels : Array String) : Emit Un
 /-- Every join lane is vacant until the selected arm writes its complete vector.
     No default value (especially an invalid zero record) is fabricated. -/
 def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → Emit Value)
+    (test : Expr → String → String → Emit (Bounds × Bounds))
     (keyword : Token) (value : Expr) (branches : Array (Token × Array Token × Token × Expr))
     (resultTy : Ty) : Emit Value := do
   let types ← env
@@ -124,8 +127,8 @@ def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → E
   unless Ownership.copyableMatchResult types resultTy do
     problem keyword.toSite "S_TYPE" "expected a closed copyable match result"
   let inputTy ← typeOf value
-  let variants := arms types inputTy
-  unless types.isOutcome inputTy && !variants.isEmpty &&
+  let variants := caseLayouts types (types.matchCases inputTy)
+  unless !variants.isEmpty &&
       variants.all (fun arm => arm.fields.all (fun f => copyable f.type)) do
     problem keyword.toSite "S_MATCH" "expected a checked copyable outcome"
   let width := types.width resultTy
@@ -134,18 +137,26 @@ def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → E
   let labels ← variants.mapM fun _ => fresh
   let done_ ← fresh
   let owners := (← get).toCleanup
-  let input := (← eval value).operands
-  unless input.size == types.width inputTy do
-    problem value.site "S_TYPE" "match scrutinee word width differs from its checked contract"
+  -- A Boolean has no payload. Branch on the predicate directly and
+  -- keep the interval facts it establishes for each continuation.
+  let (input,edges) ←
+    if inputTy == .named "Bool" then do
+      let (yes,no) ← test value labels[1]! labels[0]!
+      pure (#[],#[no,yes])
+    else do
+      let words := (← eval value).operands
+      unless words.size == types.width inputTy do
+        problem value.site "S_TYPE" "match scrutinee word width differs from its checked contract"
+      dispatch keyword.toSite words[0]! labels
+      pure (words,#[])
   unless owners == (← get).toCleanup do
     problem value.site "S_RESOURCE" "scalar match scrutinee changed cleanup state"
   let before := (← get).bounds
-  dispatch keyword.toSite input[0]! labels
   for (tag,names,arrow,expression) in branches do
     let some arm := variants.find? (·.tag == tag.text)
       | problem tag.toSite "S_MATCH" s!"unknown alternative {tag.text}"
     mark arrow.toSite labels[arm.ordinal]!
-    modify fun b => {b with bounds := before, toCleanup := owners}
+    modify fun b => {b with bounds := (edges[arm.ordinal]?).getD before, toCleanup := owners}
     discard <| withScope do
       bindFields names arm.fields input
       let raw ← eval expression
@@ -180,8 +191,8 @@ def statement? (eval : Expr → Emit Value) (stmts : Array Stmt → Emit Bool) (
     let home ← findVar name
     let some ty := home.type <|> fn.bindings[name.toSite.key]? | return none
     unless types.isRecord ty do return none
-    let some part := (recordFields types ty).find? (·.name == field.text) | problem field.toSite "S_TYPE" "unknown replaced field"
-    assignWords field.toSite (part.select home.operands) (← eval rhs).operands
+    let some part := recordField? types ty field.text | problem field.toSite "S_TYPE" "unknown replaced field"
+    assignWords field.toSite (part.selectCons home.name home.tail) (← eval rhs).operands
     modify fun b => {b with bounds := b.bounds.afterWrite}
     return some true
   | .unpack _ names arg =>
@@ -191,7 +202,7 @@ def statement? (eval : Expr → Emit Value) (stmts : Array Stmt → Emit Bool) (
     return some true
   | .patternBind name names arg failure =>
     let ty ← typeOf arg
-    let some arm := (arms types ty).find? (·.tag == name.text) | return none
+    let some arm := arm? types ty name.text | return none
     let result := (← eval arg).operands
     let success ← fresh; let no ← fresh
     emit name.toSite ["eq",result[0]!,toString arm.ordinal,"->",success,no]
@@ -208,24 +219,11 @@ def statement? (eval : Expr → Emit Value) (stmts : Array Stmt → Emit Bool) (
     let labels ← variants.mapM fun _ => fresh
     let result := (← eval arg).operands
     dispatch token.toSite result[0]! labels
-    let done_ ← fresh
-    let before := (← get).bounds
-    let initial := (← get).toCleanup
-    let mut joined := initial
-    let mut falls := false
-    for (tag,names,body) in branches do
+    let falls ← joinArms token.toSite branches fun tag names body => do
       let some arm := variants.find? (·.tag == tag.text) | problem tag.toSite "S_MATCH" s!"unknown alternative {tag.text}"
       mark tag.toSite labels[arm.ordinal]!
-      modify fun b => {b with bounds := before,toCleanup := initial}
-      let alive ← withScope do
-        bindFields names arm.fields result
-        stmts body
-      if alive then
-        joined := (← get).toCleanup
-        jump tag.toSite done_
-        falls := true
-    if falls then mark token.toSite done_
-    modify fun b => {b with bounds := before.afterWrite,toCleanup := joined}
+      bindFields names arm.fields result
+      stmts body
     return some falls
   | _ => return none
 

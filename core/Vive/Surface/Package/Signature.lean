@@ -1,30 +1,37 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.Interface
-import Vive.Surface.Driver.SignatureJson
+import Vive.Surface.Package.Archive
+import Vive.Surface.Package.Reexports
+import Vive.Surface.Driver.ValueParameter
 
 namespace Vive.Surface.Package
 open Lean
 
-private def signatureMode : ParamMode -> String
-  | .value => "val" | .view => "read" | .edit => "edit" | .take => "take"
+/-- Stored frames use canonical worker types. Recover source names from
+    the admitted nominal bindings, preserving nested types and place anchors. -/
+def frameTypeNames (scope : Scope) (here : Interface) : Frame.TypeNames := Id.run do
+  let mut types : Frame.TypeBindings := {}
+  for (_,m) in scope.modules do
+    let qualifier := if m.origin == here.origin then ""
+      else if (scope.binding? here m.name).toOption.any (·.origin == m.origin) then m.name ++ "."
+      else reexportQualifier scope here m ++ "."
+    for (name,symbol) in m.nominals do types := types.insert symbol (qualifier ++ name)
+  return {bindings := types}
 
 def callableInfo (m : Interface) (name : Token) (params : Array ParamDecl)
     (result : TypeRef) (binders : Array Token := #[]) (effects : Array Token := #[]) :
     Driver.SignatureInfo := Id.run do
-  let qualifier := (m.name.splitOn ".").getLast!
+  let qualifier := Identifier.short m.name
   let target := qualifier ++ "." ++ name.text
   let arguments := String.intercalate ", " (params.toList.map (fun p => p.name.text))
-  let package := (m.package.splitOn "@").head!
   return {
     name := m.name ++ "." ++ name.text
     kind := "function", scope := "package", public_ := true
     file := m.origin, line := name.line, column := name.column
     typeParams := binders.toList.map (fun t => t.text)
     effects := effects.toList.map (fun t => t.text)
-    parameters := params.toList.map (fun p =>
-      (p.name.text,p.type.get!.spelling ++ (p.origin.map ("@" ++ ·.text)).getD "",signatureMode p.mode))
+    parameters := params.toList.map Driver.SignatureParameter.declared
     success := [("result",result.spelling)]
-    calls := [("import","import " ++ package ++ "." ++ m.name ++ " as " ++ qualifier ++ ";"),
+    callTemplates := [("import","import " ++ m.qualifiedName ++ " as " ++ qualifier ++ ";"),
       ("expression",target ++ "(" ++ arguments ++ ")")]
   }
 
@@ -36,6 +43,13 @@ def signatureModule (pair : String × Json) : Result Interface := do
 
 def signatureModules (logical : Json) : Result (List Interface) := do
   (← jsonPairs logical).mapM signatureModule
+
+def signatureScope (identity : String) (modules : List Interface) : Scope :=
+  modules.foldl (fun scope m => scope.add m (m.package == identity)) {}
+
+/-- Core names also include workers implementing logical contracts. -/
+def Interface.frameOnly (m : Interface) (name : String) : Bool :=
+  !m.members.contains name && !m.schemes.contains name && !m.privateFinalizers.contains name
 
 def checkPhysical (m : Interface) (selected name : String) : Result Unit := do
   if selected == m.name ++ "." ++ name && !m.members.contains name && !m.schemes.contains name then

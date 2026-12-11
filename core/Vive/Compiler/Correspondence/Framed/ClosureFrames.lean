@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Names
 import Vive.Compiler.Correspondence.Framed.EditCall.Relay
-import Vive.Surface.Frame.Closure
+import Vive.Surface.Frame.Closure.Environment
 
 /-! The lexical plan for a lifted frame keeps the visible candidates
     and the modes requested while reading the child. Its signature is
@@ -41,19 +41,34 @@ theorem CapturePlan.ordered (p : CapturePlan) :
   | cons c cs ih =>
     cases h : uses.modes[c.name]? <;> simp [h, provenance, ih]
 
+def captureFormal (x : Capture) : Source.Formal :=
+  {name := x.name, type := some x.ty, live := true, mode := if x.mode == .read then .read else if x.mode == .edit then .edit else .place}
+
 def captureFields (xs : List Capture) : List Source.Field :=
-  xs.map fun x => .slot {name := x.name, type := some x.ty, live := true}
+  xs.map fun x => .slot (captureFormal x)
 
 def readonlyPositions (xs : List Capture) (start : Nat) :=
-  xs.zipIdx.filterMap fun (x, i) => if x.mode == .read then some (start+i) else none
+  (xs.zipIdx start).filterMap fun (x, i) => if x.mode == .read then some i else none
 
 /-- Production appends the live captured fields after the explicit
     formals. Its readonly positions are precisely the shared captures. -/
 theorem signature_fields (sig : Source.Signature) (xs : List Capture) (env : Option Surface.Frame.Closure.Environment) :
     let frame := Surface.Frame.Closure.signature sig xs env
     frame.entry = sig.entry ++ captureFields xs ∧
-    frame.requiredReadOnly = sig.requiredReadOnly ++ readonlyPositions xs sig.formals.length :=
-  ⟨rfl, rfl⟩
+    frame.requiredReadOnly = sig.requiredReadOnly ++ readonlyPositions xs sig.formals.length := by
+  have entry : (Surface.Frame.Closure.signature sig xs env).entry = sig.entry ++ captureFields xs := rfl
+  refine ⟨entry,?_⟩
+  have slots : (Surface.Frame.Closure.signature sig xs env).formals = sig.formals ++ xs.map captureFormal := by
+    simp [Source.Signature.formals,entry,captureFields,List.filterMap_map,Function.comp_def]
+  unfold Source.Signature.requiredReadOnly
+  simp only [slots,List.zipIdx_append,List.filterMap_append,Nat.zero_add]
+  congr 1
+  rw [List.zipIdx_map,List.filterMap_map]
+  unfold readonlyPositions
+  congr 1
+  funext pair
+  obtain ⟨x,i⟩ := pair
+  cases h : x.mode == .read <;> cases e : x.mode == .edit <;> simp [Function.comp_def,captureFormal,h,e]
 
 def exitAt (sig : Source.Signature) (ok : Bool) := if ok then sig.ok else sig.err
 
@@ -72,7 +87,6 @@ theorem signature_exit (sig : Source.Signature) (xs : List Capture) (env : Optio
 theorem signature_modes (sig : Source.Signature) (xs : List Capture) (env : Option Receiver) :
     (Surface.Frame.Closure.signature sig xs env).logical =
       sig.logical.map fun l => {l with
-        edits := l.edits ++ (xs.filter (·.mode == .edit)).map (·.name)
         consumed := l.consumed ++ (xs.filter (·.mode == .take)).map (·.name)} := rfl
 
 inductive FrameOrigin where

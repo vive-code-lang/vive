@@ -37,10 +37,12 @@ theorem same {i j : Nat} (k : Nat) (t : Task) (room : t.depth ≤ k)
 theorem reduced (t : Task) (tick : Nat) : visit defs (tick % t.width) start w t = visit defs tick start w t :=
   same t.depth t (Nat.le_refl _) (Nat.mod_mod tick _)
 
-/-- One representative per leaf. A long chain of nested scopes with
-    retired siblings has only linearly many leaves. -/
+/-- Only the low bit chooses a side. A retired sibling or a serial
+    fallback can make both values select the same side. -/
 def Task.selectors : Task → List Nat
-  | .joined _ l r => l.selectors.map (2*·) ++ r.selectors.map (2*·+1)
+  | .joined s l r =>
+    (if s.pickLeft l r 0 then l.selectors.map (2*·) else []) ++
+    (if s.pickLeft l r 1 then [] else r.selectors.map (2*·+1))
   | _ => [0]
 
 theorem representative_path (t : Task) (i : Nat) :
@@ -49,17 +51,22 @@ theorem representative_path (t : Task) (i : Nat) :
   | joined s l r left right =>
     cases chosen : s.pickLeft l r i
     · obtain ⟨k,mem,eq,kept,path⟩ := right (i/2)
-      refine ⟨2*k+1,List.mem_append_right _ (List.mem_map.mpr ⟨k,mem,rfl⟩),?_⟩
-      have pick : s.pickLeft l r (2*k+1) = false := by
+      have pick (j) : s.pickLeft l r (2*j+1) = false := by
         unfold Scope.pickLeft at *
         cases a : l.stopped <;> cases b : r.stopped <;> cases c : s.parallel <;> simp_all
-      simp only [visit,Task.peers,Task.route,pick,chosen,Bool.false_eq_true,if_false,show (2*k+1)/2 = k by omega,eq,kept,path,and_self]
+      refine ⟨2*k+1,?_,?_⟩
+      · simp only [Task.selectors,show s.pickLeft l r 1 = false from pick 0,Bool.false_eq_true,if_false]
+        exact List.mem_append_right _ (List.mem_map.mpr ⟨k,mem,rfl⟩)
+      · simp only [visit,Task.peers,Task.route,pick,chosen,Bool.false_eq_true,if_false,
+          show (2*k+1)/2 = k by omega,eq,kept,path,and_self]
     · obtain ⟨k,mem,eq,kept,path⟩ := left (i/2)
-      refine ⟨2*k,List.mem_append_left _ (List.mem_map.mpr ⟨k,mem,rfl⟩),?_⟩
-      have pick : s.pickLeft l r (2*k) = true := by
+      have pick (j) : s.pickLeft l r (2*j) = true := by
         simp [Scope.pickLeft] at chosen ⊢
         exact chosen.1
-      simp only [visit,Task.peers,Task.route,pick,chosen,if_true,show (2*k)/2 = k by omega,eq,kept,path,and_self]
+      refine ⟨2*k,?_,?_⟩
+      · simp only [Task.selectors,show s.pickLeft l r 0 = true from pick 0,if_true]
+        exact List.mem_append_left _ (List.mem_map.mpr ⟨k,mem,rfl⟩)
+      · simp only [visit,Task.peers,Task.route,pick,chosen,if_true,show (2*k)/2 = k by omega,eq,kept,path,and_self]
   | queued | done | exit | active | part | blocked => exact ⟨0,by simp [Task.selectors],rfl,rfl,rfl⟩
 
 theorem representative_with_peers (t : Task) (i : Nat) :

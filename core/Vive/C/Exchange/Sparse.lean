@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Exchange.Dense
-import Vive.Core.Reference.Primitive
+import Vive.Core.Reference.State
 
 /-! Sparse exchange works on a single field of an occupied product.
 The membership byte controls whether the typed cell is accessed.
@@ -79,7 +79,7 @@ theorem edit_contents {rows : Rows} (old : rows[i]?.join = some (.record fs)) (f
       simp [cross,members,offered,member,Array.getElem?_setIfInBounds,Array.set!_eq_setIfInBounds,in_rows old,fit]
     · simp [cross,members,offered,member,Array.getElem?_setIfInBounds,Array.set!_eq_setIfInBounds,refresh,Ne.symm refresh]
 
-def Ports.row (base other : Scalar.Place) (f : Nat) := Ports.mk base [Resources.memberName f] other
+def Ports.row (base other : Scalar.Place) (f : Nat) := Ports.mk base [memberName f] other
 
 theorem Match.field (cert : Match ts ⟨base,ty,.field index f var⟩ b yes no) {rows : Rows}
     (read : Reads s index i) (live_ : Directory.Models (live base) rows) (fits : editable rows i.toNat f)

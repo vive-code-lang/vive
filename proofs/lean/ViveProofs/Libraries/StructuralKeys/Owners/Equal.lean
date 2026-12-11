@@ -23,15 +23,15 @@ def code : List Instr :=
    .step (.set 2 (.lit 0)) 13 13,
    .ret true]
 
-private def post (x y : Value) (as bs : List UInt64) (m : Memory) : Post := fun ok fields t =>
-  ok = true ∧ fields = pair x y (bit (as == bs)) ∧ t = m
+private def post (x y : Value) (as bs : List UInt64) (m : Memory) : Post :=
+  Post.exact true (pair x y (bit (as == bs))) m
 
 private def state (x y : Value) (i count : Nat) (s : Bank) :=
   ((pairBank x y s).put 3 count.toUInt64).put 7 i.toUInt64
 
 private theorem different (body : Body q code 5) (diff : as ≠ bs) (s : Bank) :
     At p pol q 8 12 m (pairBank x y s) (post x y as bs m) := by
-  refine At.write (body.site 12) 2 0 rfl ?_
+  refine At.set (body.site 12) 0 rfl ?_
   exact At.finish (body.site 13) (pair x y 0) rfl ⟨rfl,by simp [bit,diff],rfl⟩
 
 variable {xs ys : Array UInt64} {u v : Nat}
@@ -48,7 +48,7 @@ private theorem scan (body : Body q code 5) (left : Position xs i as) (right : P
     subst bs
     refine At.lt (body.site 4) (left.bound lfit) lfit rfl rfl (by omega) ?_
     intro _
-    refine At.write (body.site 10) 2 1 rfl ?_
+    refine At.set (body.site 10) 1 rfl ?_
     exact At.finish (body.site 11) (pair _ _ 1) rfl ⟨rfl,rfl,rfl⟩
   | cons a as ih =>
     have ha := left.size
@@ -65,11 +65,11 @@ private theorem scan (body : Body q code 5) (left : Position xs i as) (right : P
       refine cmp (body.site 7) a b rfl ?_ ?_
       · intro eq
         subst b
-        refine At.compute (body.site 8) 7 (increment i) rfl ?_
+        refine At.bin (body.site 8) (increment i) rfl ?_
         refine At.jump (body.site 9) ?_
         have run_ := ih left.next right.next
         apply At.weaken (At.rebase run_ rfl)
-        simp [post,bit]
+        simp [post,Post.exact,bit]
       · intro ne
         have diff : a::as ≠ b::bs := fun eq => ne (List.cons.inj eq).1
         exact At.rebase (different body diff) rfl
@@ -86,12 +86,12 @@ theorem fromInitial (body : Body q code 5) (initial : UInt64) : RelatedFrom init
     · intro eq
       have size : xs.size = ys.size := by
         simpa only [UInt64.toNat_ofNat_of_lt' lfit,UInt64.toNat_ofNat_of_lt' rfit] using congrArg UInt64.toNat eq
-      refine At.write (body.site 3) 7 0 rfl ?_
+      refine At.set (body.site 3) 0 rfl ?_
       exact At.rebase (scan body (.start xs) (.start ys) lfit size) rfl
     · intro ne
       have diff : xs.toList ≠ ys.toList := fun eq => ne (congrArg (fun zs : List UInt64 => zs.length.toUInt64) eq)
       exact At.rebase (different body diff) rfl
-  obtain ⟨fuel,_,_,_,ran,rfl,rfl,rfl⟩ := out
+  obtain ⟨fuel,ran⟩ := Produces.returns out
   exact ⟨fuel,_,ran,rfl⟩
 
 theorem related (body : Body q code 5) : Related .equality p q .owner := fromInitial body 1

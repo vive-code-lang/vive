@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.CheckedIndex
 import Vive.Surface.Driver.Wire
+import Vive.Surface.Driver.ValueEntry
 import Vive.Surface.Driver.Fingerprint
 import Vive.Surface.Effects
 import Vive.Surface.Layout
@@ -8,11 +10,6 @@ import Vive.Surface.SyntaxJson
 
 namespace Vive.Surface.Driver
 open Lean
-
-def typeJson : Ty → Json
-  | .result ok err => json [("Result",.arr #[typeJson ok,typeJson err])]
-  | .host n => json [("host",n)]
-  | ty => toJson ty.spelling
 
 /-- Tooling provenance for a checked closed instance, not a public generic API. -/
 def templateInstanceJson (origin : TemplateOrigin) : Json :=
@@ -79,31 +76,24 @@ private def sumJson (alts : Array (String × Array Ty)) :=
   Json.arr (alts.map fun (n,ts) => .arr #[toJson n,.arr (ts.map typeJson)])
 
 def Interface.lookup (i : Interface) (name : String) : Except String CheckedFunction := do
-  let canonical := i.publicNames.getD name name
-  let some fn := i.checked.functions.find? (fun f => f.decl.name.text == canonical) |
-    failAt "<source>" (Site.atPosition 1 1) "S_ENTRY" "entry must name a public function"
-  unless i.publicNames.contains name do failAt "<source>" (Site.atPosition 1 1) "S_ENTRY" "entry must name a public function"
+  let found := i.publicNames[name]?.bind fun canonical =>
+    i.checked.functions.find? (fun f => f.decl.name.text == canonical)
+  let some fn := found |
+    failAt "<source>" (Site.atPosition 1 1) "S_ENTRY" s!"no public function named '{name}'. Use vive signature FILE to see the callable names."
   return fn
 
 def hasRecordBoundary (env : TypeEnv) (fn : CheckedFunction) : Bool :=
   ((fn.params.map (·.2)).push fn.result).any env.hasRecord
 
-def hasOwner (env : TypeEnv) (ty : Ty) : Bool :=
-  (Ownership.coreType? env ty).isSome || env.hasResident ty
+def sourceOnly (i : Interface) (fn : CheckedFunction) : Bool :=
+  (ValueEntry.ofFunction fn).sourceOnly i.checked.types
 
 def nativeRecord (i : Interface) (fn : CheckedFunction) : Bool :=
-  let env := i.checked.types
-  let contract := (fn.params.map (·.2)).push fn.result
-  hasRecordBoundary env fn && !contract.any (hasOwner env)
-
-def sourceOnly (i : Interface) (fn : CheckedFunction) : Bool :=
-  let env := i.checked.types
-  ((fn.params.map (·.2)).push fn.result).any (hasOwner env)
+  hasRecordBoundary i.checked.types fn && !sourceOnly i fn
 
 def Interface.hostEntry (i : Interface) (name : String) : Except String CheckedFunction := do
   let fn ← i.lookup name
-  if sourceOnly i fn then
-    failAt fn.path fn.decl.name.toSite "S_ENTRY" s!"{name} has a Source-only signature; no admitted native layout is available"
+  (ValueEntry.ofFunction fn).checkHost i.checked.types name
   return fn
 
 def flatLayout (env : TypeEnv) (fn : CheckedFunction) : Json := Id.run do
@@ -153,7 +143,7 @@ def Interface.selectApi (i : Interface) (entry : Option String) :
     Except String (Array (String × CheckedFunction) × Array (String × NumericScheme)) := do
   let mut functions := #[]
   let mut schemes : Array (String × NumericScheme) := #[]
-  let schemeIndex := Std.HashMap.ofList (i.checked.numericSchemes.toList.map fun s => (s.decl.name.text,s))
+  let schemeIndex := numericIndex i.checked.numericSchemes
   if let some n := entry then
     let canonical := i.publicNames.getD n n
     if i.publicNames.contains n then
@@ -161,7 +151,7 @@ def Interface.selectApi (i : Interface) (entry : Option String) :
       else functions := #[(n,← i.lookup n)]
     else functions := #[(n,← i.lookup n)]
   else
-    let byName := Std.HashMap.ofList (i.checked.functions.toList.map fun f => (f.decl.name.text,f))
+    let byName := checkedIndex i.checked.functions
     for (localName,canonical) in i.publicNames do
       if let some fn := byName[canonical]? then functions := functions.push (localName,fn)
       if let some scheme := schemeIndex[canonical]? then schemes := schemes.push (localName,scheme)
@@ -201,8 +191,10 @@ def Interface.describeApi (i : Interface) (functions : Array (String × CheckedF
   let (definitions,nativeRecords) := i.definitions functions
   let fields : Object := [("functions",json definitions.toList),("profile",toJson (profile fs i.internalBytes)),("module",i.moduleName)]
   let fields := if schemes.isEmpty then fields else
-    ("schemes",json <| schemes.toList.map fun (name,scheme) => (name,SyntaxJson.numericScheme scheme.decl)) :: fields
-  let fields := ("domains",json (env.domains.toList.filterMap fun (n,d) => if used.contains n then some (n,domainJson d) else none)) :: fields
+    ("schemes",json <| schemes.toList.map fun (name,scheme) =>
+      (name,SyntaxJson.numericScheme scheme.decl (Ty.spelling ∘ env.resolve))) :: fields
+  let fields := ("domains",json (used.toList.filterMap fun n =>
+    (env.domain (.named n)).map fun d => (n,domainJson d))) :: fields
   let records := env.records.toList.filterMap fun (n,r) => if used.contains n then some (n,recordJson r) else none
   let fields := if records.isEmpty then fields else ("records",json records) :: fields
   let recordWords := nativeRecords.toList.map fun n => (n,Json.arr <| (Layout.recordFields env (.named n)).map fun f =>

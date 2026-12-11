@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Incoming
-import Vive.Core.Optimize.ReturnBoundsProof
+import Vive.Core.Optimize.Loops.Incoming.Certificate
+import Vive.Core.Optimize.ReturnBounds.Frame
+import Vive.Core.Optimize.Elision.Provider
+import Vive.Core.Difference.Reference
 
 namespace Vive.Core.Loops.Incoming
 open Reference
@@ -8,14 +10,17 @@ open Reference
 def length (s : Slots) (i : Nat) := (readLength s i).toOption.getD 0
 
 theorem length_congr (eq : s[i]?.join = t[j]?.join) : length s i = length t j := by
-  simp only [length,readLength,liveAt,eq]
+  unfold length readLength liveAt
+  rw [eq]
   cases t[j]?.join <;> rfl
 
 theorem bytes_length (read : readByteView s i = .ok v) : length s i = v.length := by
   obtain ⟨x,live,done⟩ := Result.bind_ok read
   cases x <;> try contradiction
   cases done
-  simp [length,readLength,live,Except.toOption,pure,bind,Except.pure,Except.bind]
+  unfold length readLength
+  rw [live]
+  rfl
 
 private def Valid (kept : List Nat) (row : Extents) (s : Slots) :=
   ∀ i n, (i,n) ∈ row → i ∈ kept ∧ n ≤ length s i
@@ -170,14 +175,14 @@ private theorem materialized (path : Analysis.Visit (RawStep proc policy) start 
       rw [prepare_size prepared]
       exact (List.getElem?_eq_some_iff.mp pos).1
     have entered : (entrySlots callee values)[j]? = values[j]? := by
-      rw [entrySlots,Array.getElem?_append_left inside]
+      rw [entrySlots_arg inside]
     rcases prepared_extent prepared pos with ⟨plain,eq⟩ | ⟨window,member,child,count,loc,read,slot,size⟩
     · have absent : ws.any (·.position == j) = false := by
         apply Bool.eq_false_iff.mpr
         intro hit
         obtain ⟨w,h,same⟩ := List.any_eq_true.mp hit
         exact plain w h (beq_iff_eq.mp same)
-      have same : (entrySlots callee values)[j]?.join = s[i]?.join := by rw [entered,eq,slot_eq_join]; rfl
+      have same : (entrySlots callee values)[j]?.join = s[i]?.join := by rw [entered,eq,CallInventory.value_eq_join]; rfl
       rw [length_congr same]
       have bound (r : Extents) (valid : Valid kept r s) (room : (r.lookup i).any (n ≤ ·)) : n ≤ length s i := by
         cases found : r.lookup i with
@@ -195,10 +200,14 @@ private theorem materialized (path : Analysis.Visit (RawStep proc policy) start 
       · rename_i sized
         have enough := List.all_eq_true.mp sized window member
         have checked := window_bound path (bounds := bounds) (size := n) (by simpa [loc] using enough) read
-        simpa [length,readLength,liveAt,entered,slot,size,bind,pure,Except.bind,Except.pure,Except.toOption] using checked
+        have bytes : readByteView (entrySlots callee values) j = .ok child := by
+          unfold readByteView liveAt
+          rw [entered,slot]
+          rfl
+        simpa [bytes_length bytes,size] using checked
       · contradiction
 
-private theorem enter_call (check : closed prog root inputs rows)
+private theorem enter_call (check : closed prog root inputs rows floors)
     (member : p ∈ prog.procs) (walk : Analysis.Visit (Propagates p (inputs.getD p.decl.name [])) start pc s)
     (path : Analysis.Visit (RawStep p policy) start pc s)
     (previous : Valid (inputs.getD p.decl.name []) (rows.getD p.decl.name []) s)
@@ -224,7 +233,7 @@ private theorem enter_call (check : closed prog root inputs rows)
 
 private theorem saved_valid (inputsOK : ReturnBounds.InputEvidence prog inputs)
     (rootLookup : prog.procs.find? (·.decl.name == root.decl.name) = some root)
-    (check : closed prog root.decl.name inputs rows)
+    (check : closed prog root.decl.name inputs rows floors)
     (saved : SavedPath prog policy root initial proc start stack) :
     prog.procs.find? (·.decl.name == proc.decl.name) = some proc ∧
     Valid (inputs.getD proc.decl.name []) (rows.getD proc.decl.name []) start := by
@@ -242,11 +251,8 @@ private theorem saved_valid (inputsOK : ReturnBounds.InputEvidence prog inputs)
     slot unchanged, even when several formals capture the same slot. -/
 private theorem repeatInputs (s : Slots) (xs : List Nat) :
     restoreArgs (moveArgs s xs) xs ((xs.map (fun i => s[i]!)).toArray) = s := by
-  apply Array.ext (by simp [restoreArgs_size,moveArgs_size])
-  intro i h valid
-  have eq := ScalarInputs.restoreArgs_preserves_slot (i := i) s ((xs.map (fun i => s[i]!)).toArray) xs
-    (fun _ pair => ByteInputs.restores_input (prepare_empty s xs) pair rfl)
-  simpa only [Array.getElem?_eq_getElem h,Array.getElem?_eq_getElem valid,Option.some.injEq] using eq
+  rw [Range.restore_moved]
+  exact Range.restore_gather s xs
 
 /-- The first arm's abstract call admits unchanged observations. This
     proves the prefix used at the second arm with its real capture frame
@@ -266,7 +272,7 @@ private theorem atLaunch (startPC : Provider.LaunchPC p pc atPC)
 
 private theorem arrived (inputsOK : InputPlan.Held prog inputs grant)
     (rootLookup : prog.procs.find? (·.decl.name == root.decl.name) = some root)
-    (check : closed prog root.decl.name inputs rows)
+    (check : closed prog root.decl.name inputs rows floors)
     (saved : Provider.Arrival prog policy grant root initial proc start) :
     prog.procs.find? (·.decl.name == proc.decl.name) = some proc ∧
     Valid (inputs.getD proc.decl.name []) (rows.getD proc.decl.name []) start := by
@@ -286,12 +292,11 @@ private theorem arrived (inputsOK : InputPlan.Held prog inputs grant)
 theorem valid_at (inputsOK : ReturnBounds.InputEvidence prog inputs)
     (rootLookup : prog.procs.find? (·.decl.name == root.decl.name) = some root)
     (reached : Reachable prog policy root args initial proc pc s)
-    (used : ((validateExtents prog root.decl.name inputs proposed).getD proc.decl.name []).lookup j = some n) :
+    (check : closed prog root.decl.name inputs rows floors)
+    (used : (rows.getD proc.decl.name []).lookup j = some n) :
     n ≤ length s j := by
-  rcases validated_extents prog root.decl.name inputs proposed with empty | all
-  · simp [empty] at used
   obtain ⟨start,stack,saved,path⟩ := reached.calls
-  obtain ⟨found,valid⟩ := saved_valid inputsOK rootLookup all saved
+  obtain ⟨found,valid⟩ := saved_valid inputsOK rootLookup check saved
   have current := valid_frame valid (fun _ kept => (inputsOK.holds kept found path).symm)
   exact (current j n (lookup_mem used)).2
 
@@ -299,11 +304,10 @@ theorem valid_provider (inputsOK : InputPlan.Held prog inputs grant)
     (rootLookup : prog.procs.find? (·.decl.name == root.decl.name) = some root)
     (saved : Provider.Arrival prog policy grant root initial proc start)
     (path : Provider.History prog policy grant proc start pc s)
-    (used : ((validateExtents prog root.decl.name inputs proposed).getD proc.decl.name []).lookup j = some n) :
+    (check : closed prog root.decl.name inputs rows floors)
+    (used : (rows.getD proc.decl.name []).lookup j = some n) :
     n ≤ length s j := by
-  rcases validated_extents prog root.decl.name inputs proposed with empty | all
-  · simp [empty] at used
-  obtain ⟨found,valid⟩ := arrived inputsOK rootLookup all saved
+  obtain ⟨found,valid⟩ := arrived inputsOK rootLookup check saved
   have current := valid_frame valid (fun i keep => (inputsOK.source (List.mem_of_find?_eq_some found) path i keep).symm)
   exact (current j n (lookup_mem used)).2
 

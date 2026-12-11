@@ -70,7 +70,7 @@ private theorem finished (d pc site bs) : (finish d pc site bs).toList = bs.toLi
 private def step (scope : ProcedureScope) (p original : Proc) (d : Dispatch) (pc : Nat) (site : Line)
     (pos : String × Nat) (blocks : Array (Block site.location)) : Result (ForInStep (Array (Block site.location))) := do
   let worker ← scope.resolveCall p.layoutSite pos.1
-  unless Methods.sameFrame original [] worker do throw "dispatch targets must have the same input and output slot types"
+  unless Methods.sameFrame original [] worker do throw ("dispatch target " ++ Methods.frameMismatch original [] worker)
   let cut ← grantCut? p.imports d.transfer.binding.grants
   return .yield ((blocks.push (test d pc site pos.2)).push (arm d pc site cut pos.1 pos.2))
 

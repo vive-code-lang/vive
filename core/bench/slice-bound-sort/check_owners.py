@@ -1,7 +1,7 @@
 """Check original allocations, the untouched sibling and comparator refusal for both directions."""
 import argparse,itertools,json,os
 from pathlib import Path
-from check_words import HERE,CORE,run
+from check_words import CORE, HERE, check_sorts, run
 
 
 def resident_rank(n, shape, tag):
@@ -108,11 +108,11 @@ def qualify(issuer,out,stable=False):
                 if n==33 and cut==n and half==0 and block in (0,n//2+1,n):
                     denied_refs.append((entry,*case,denied_at,1,h))
         assert stats['denied_two_run_sorts'] and stats['fallback_comparator_refusals']
-    plain=reference_fixture(src,out);t=out/'reference.tsv';t.write_text(''.join(' '.join(map(str,row))+'\n' for row in refs));stats['reference']=run(['lean','--run',HERE/'Reference.lean',plain,t]).strip()
+    plain = reference_fixture(src, out)
+    stats['reference'] = check_sorts(issuer, plain, out, refs)
     if stable:
-        tape=out/'reference-fallback.tsv'
-        tape.write_text(''.join(' '.join(map(str,row))+'\n' for row in denied_refs))
-        stats['fallback_reference']=run(['lean','--run',HERE/'Reference.lean',plain,tape,'deny']).strip()
+        stats['fallback_reference'] = check_sorts(issuer, plain, out, denied_refs,
+                                                  denied_tape="reference-fallback.tsv")
     stats.update(source=run(['git','-C',CORE,'rev-parse','HEAD']).strip(),rust=version,stable=stable);(out/'qualification.json').write_text(json.dumps(stats,indent=2)+'\n');print(stats,flush=True)
 
 if __name__=='__main__':

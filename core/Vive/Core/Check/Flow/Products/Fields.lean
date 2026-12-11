@@ -18,9 +18,7 @@ theorem field_sources (all_ : ∀ i ∈ ids, Supplied g s op i)
     (other : ∀ i, (i,SlotState.live) ∉ xs) : AccessFacts.Sources g s op := by
   rintro ⟨role,i⟩ mem write
   cases role <;> try contradiction
-  have seen : (i,SlotState.live) ∈ Typing.changes op (fun _ => .live) .vacant := by
-    rw [Typing.changes_roles,List.mem_filterMap]
-    exact ⟨(.write,i),mem,rfl⟩
+  have seen := Typing.write_edit mem
   rw [shape,List.mem_append] at seen
   have known := seen.resolve_right (other i)
   have here : i ∈ ids := by simpa [Typing.group] using known
@@ -55,8 +53,9 @@ theorem Matched.inspect_out (h : Matched c g) (ran : transfer c pc blocked s (.c
     simp only [if_true,List.append_nil,Typing.group_apply]
     exact congrArg (·,s) post
   refine field_sources (ids:=ids) (xs:=[]) ?_ (by simp) (by simp)
-  intro i hit
-  simpa [Supplied,Typing.writeRoots,Typing.loanSource] using each_ i hit
+  intro i hit root origin
+  cases List.mem_singleton.mp origin
+  exact each_ i hit
 
 theorem fill_write {w : Nat → SlotState} {P : Nat → Prop}
     {step : Nat → Live → Result (ForInStep Live)} {base out : Live}

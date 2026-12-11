@@ -26,7 +26,7 @@ theorem Linked.dispatch (count : UInt64) : Dispatch l oracle load count := by
     exact (l.call self_).mp run
   obtain ⟨tag,post⟩ := g.holds ((Dialogue.dialogue_sound l.body.body g.supplied).mp returned)
   rw [l.body.arity] at tag
-  exact ⟨SharedCell.reveal tag,post⟩
+  exact ⟨Dialogue.reveal tag,post⟩
 termination_by count.toNat
 
 theorem Linked.history (ports : Ports p oracle load s.id.queue s.element)

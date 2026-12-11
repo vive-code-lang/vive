@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Equality
 import Vive.Compiler.ProofReport.Fields
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Coverage.Locators
@@ -183,7 +184,7 @@ private def arenaReport (graph : Checked) (name : String) : Result (ArenaProof g
 private def providerABI (graph : Checked) : Option Value := Id.run do
   let leaves := graph.procs.filter (·.decl.nativeLeaf.isSome)
   if leaves.isEmpty then return none
-  let source := Inspect.declarations graph
+  let source := graph.declarations
   let mut neutral := true
   for q in leaves do
     match Reference.Provider.certify source graph q with
@@ -212,7 +213,7 @@ private def dequeRead (graph : Checked) (root : String) : Option Value := do
      s!"At least {cert.kind.steps} Reference steps"]
 
 open Reference.Interleaving in
-private def workerGrants (checks : EntryChecks graph root) : Except Typing.Failure (Authority.Plan graph) := do
+private def workerGrants (checks : EntryChecks graph root) : Certification.Result (Authority.Plan graph) := do
   if enabled : Typing.protocols graph then
     if let .ok notes := checks.types then return Authority.Plan.ofTyping notes.property enabled
   Authority.certify graph
@@ -227,7 +228,7 @@ private def workerProgress (graph : Checked) (root : String) (checks : EntryChec
     let proof := "Vive.Core.Reference.Interleaving.Runnable."
     let certificate (q : CheckedProc) (names : List String) (resolved : graph.findProc? root = some q)
         (theoremName : String) (report : Report) :=
-      match Runnable.certify (Inspect.declarations graph) graph root q names resolved grants with
+      match Runnable.certify graph.declarations graph root q names resolved grants with
       | .error e => unsupported graph e.procedure e.pc e.reason
       | .ok _ =>
         let theorems := [proof ++ theoremName, proof ++ "Throughout.run"]
@@ -239,8 +240,9 @@ private def workerProgress (graph : Checked) (root : String) (checks : EntryChec
         else report (theorems ++ [proof ++ "Progress.execute"]) (claims ++
           ["The executable Reference scheduler returns an outcome or its fuel-exhaustion diagnostic"]) inputs
     match checks.tree, checks.arena with
-    | some (.ok (.ordinary c)), _ => certificate c.proc c.frame.names c.resolved "ordinary" localReport
-    | some (.ok (.unwind c)), _ => certificate c.proc c.frame.names c.resolved "unwind" localReport
+    | some (.ok w), _ =>
+      let c := w.certificate
+      certificate c.proc c.frame.names c.resolved w.route localReport
     | _, some (.ok a) => certificate a.arena.root a.arena.names a.arena.resolved
         (if a.linear.isOk then "linear" else if a.scoped.isOk then "scoped" else "destinations") a.report
     | _, _ => gap
@@ -318,14 +320,15 @@ private def interleavings (graph : Checked) (root : String) (checks : EntryCheck
 
 def executionReports (graph : Checked) (root : String) (checks : EntryChecks graph root) :
     List (String × Value) :=
+  let storage := StorageChecks.ofGraph graph
   [("referenceFrame",referenceFrame graph root checks.frame)] ++
     checks.hosted.toList.map (fun r => ("hostedFrame",hostedFrame graph root r)) ++
     checks.tree.toList.map (fun r =>
       (if checks.hosted.isSome then "hostedExecution" else "scheduledOwnership",
         hostedExecution graph root r checks.hosted.isSome)) ++
     checks.arena.toList.map (fun a => ("destinationOwnership",arenaReport graph root a)) ++
-    retainedLocators graph root checks ++ octetLoans graph root checks ++
-    byteOrigins graph root checks ++ objectEncoding graph root checks ++ byteReports graph root checks ++
+    retainedLocators graph root checks ++ octetLoans checks storage ++
+    byteOrigins checks storage ++ objectEncoding checks storage ++ byteReports graph root checks ++
     (providerABI graph).toList.map ("providerABI", ·) ++
     (if graph.methods.isEmpty then dequeRead graph root else none).toList.map ("dequeRead", ·) ++ interleavings graph root checks
 

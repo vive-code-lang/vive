@@ -52,8 +52,8 @@ private theorem budget {width d : Nat} (size : width < UInt64.size) (same : d + 
   · intro next
     rw [depth_halve next] at same
     have ok : d+2+depth (width/2) = depth v.n := by omega
-    refine At.compute (g.sort.site 26) 11 (half size) rfl ?_
-    refine At.compute (g.sort.site 27) 12 (add d 2) rfl (At.jump (g.sort.site 28) ?_)
+    refine At.bin (g.sort.site 26) (half size) rfl ?_
+    refine At.bin (g.sort.site 27) (add d 2) rfl (At.jump (g.sort.site 28) ?_)
     exact At.rebase (budget (by omega) ok) rfl
   · intro small
     rw [depth_small (by omega),Nat.add_zero] at same
@@ -72,7 +72,7 @@ decreasing_by omega
 include a whole large ready edits in
 private theorem start (b : Bank) : PC g pol 23 m (args v b) (ResultView v initial) := by
   refine At.compute (g.sort.site 23) 11 (congrArg Nat.toUInt64 (View.position whole v.n)) rfl ?_
-  refine At.write (g.sort.site 24) 12 0 rfl ?_
+  refine At.set (g.sort.site 24) 0 rfl ?_
   exact At.rebase (budget g a whole large ready edits v.sized (Nat.zero_add _)) rfl
 
 include a whole large ready in
@@ -80,8 +80,8 @@ include a whole large ready in
     declined comparison, a late refusal or a handoff to introsort. -/
 theorem run (b : Bank) : PC g pol 21 m (state v b) (ResultView v m) := by
   obtain ⟨fuel,st,t,ran,live,allow,probe⟩ := g.insertRange a v.band ready (View.safeFirst whole) true
-  refine At.call g.h.insertion (g.sort.site 21) (·.set 10 st.signal) ran rfl (by exact Nat.le_refl 5)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.h.insertion (g.sort.site 21) (·.set 10 st.signal) ran rfl
+    (restore_set rfl) ?_
   cases st with
   | refused => exact At.finish (g.sort.site 31) v.input rfl ⟨rfl,live,fun _ => allow rfl,.refused large probe.edits.moves⟩
   | complete =>
@@ -104,8 +104,8 @@ variable {v : View α} (g : Kernel p q) (a : Access p pol g.h v) (whole : v.whol
 include a whole ready in
 private theorem short (b : Bank) : PC g pol 5 m (state v b) (ResultView v m) := by
   obtain ⟨fuel,st,t,ran,live,allow,probe⟩ := g.insertRange a v.band ready (View.safeFirst whole) false
-  refine At.call g.h.insertion (g.sort.site 5) (·.set 3 st.signal) ran rfl (by exact Nat.le_refl 5)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.h.insertion (g.sort.site 5) (·.set 3 st.signal) ran rfl
+    (restore_set rfl) ?_
   cases st with
   | complete => exact At.finish (g.sort.site 6) v.input rfl ⟨rfl,live,by simp,.success probe.edits.moves (probe.sorted rfl).all⟩
   | stopped => have := probe.stopped rfl; contradiction
@@ -121,7 +121,7 @@ private theorem inspect (large : 1 < v.n) (b : Bank) :
     PC g pol 7 m (state v b) (ResultView v m) := by
   obtain ⟨fuel,_,_,_,ran,way,rfl,rfl,rfl,order⟩ := Direction.run g a ready whole (by omega)
   refine At.call g.h.direction (g.sort.site 7) (fun s => s.set 4 (way.bind (word ∘ Direction.code))) ran rfl
-    (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    (restore_set rfl) ?_
   cases way with
   | none => exact At.finish (g.sort.site 31) v.input rfl ⟨rfl,ready,fun _ => order,.refused large .same⟩
   | some code =>
@@ -141,7 +141,7 @@ private theorem inspect (large : 1 < v.n) (b : Bank) :
 include a whole ready in
 private theorem enter (b : Bank) : PC g pol 4 m (state v b) (ResultView v m) := by
   obtain ⟨fuel,ran⟩ := Credit.small (pol := pol) (m := m) (i := v.pos v.n) g v.limit
-  refine At.call g.h.leaf (g.sort.site 4) id ran rfl (by exact Nat.le_refl 1) (restore_keep rfl) ?_
+  refine At.call g.h.leaf (g.sort.site 4) id ran rfl (restore_keep rfl) ?_
   by_cases few : v.pos v.n ≤ 16
   · rw [decide_eq_true few,if_pos rfl]
     exact short g a whole ready b
@@ -156,20 +156,11 @@ include a whole ready in
     entire input and success gives nondecreasing keys. -/
 theorem Kernel.run : Produces p pol (Machine.frame q v.input) m (ResultView v m) := by
   refine Produces.start g.sort (n := 15) (s := Bank.empty.set 0 v.slot) ?_ rfl
-  refine At.write (g.sort.site 0) 13 0 rfl ?_
-  refine At.write (g.sort.site 1) 14 1 rfl ?_
+  refine At.set (g.sort.site 0) 0 rfl ?_
+  refine At.set (g.sort.site 1) 1 rfl ?_
   refine At.compute (g.sort.site 2) 1 (View.endpoint whole).symm rfl ?_
   refine At.compute (g.sort.site 3) 2 (View.zero whole).symm rfl ?_
   exact At.rebase (enter g a whole ready) rfl
-
-/-- Any completed run, regardless of fuel, observes the proved outcome. -/
-theorem Produces.observed (h : Produces p pol f m P)
-    (actual : Machine.exec p pol fuel f [] m = .ok (stop,t)) :
-    ∃ ok out slots, stop = .returned ok slots ∧ Prefix out slots ∧ P ok out t := by
-  obtain ⟨n,ok,out,last,⟨slots,run_,pref⟩,post⟩ := h
-  have eq := (Library.more actual (Nat.le_max_left fuel n)).symm.trans (Library.more run_ (Nat.le_max_right fuel n))
-  obtain ⟨res,rfl⟩ := Prod.mk.inj (Except.ok.inj eq)
-  exact ⟨ok,out,slots,res,pref,post⟩
 
 end
 

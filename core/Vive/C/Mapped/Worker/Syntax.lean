@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Projection
 import Vive.C.Mapped.Owners.Syntax
-import Vive.C.Scalar.Worker
+import Vive.C.Scalar.Syntax
 import Vive.Core.IR.Word
 
 /-! Storage and control flow of C workers using borrowed records
@@ -26,8 +26,7 @@ structure Variable where
   pointer : Bool
   deriving DecidableEq, Repr
 
-def Variable.place (v : Variable) : Scalar.Place :=
-  if v.pointer then .deref (.name v.name) else .name v.name
+def Variable.place (v : Variable) : Scalar.Place := .declared v.name v.pointer
 
 abbrev Vars := List Variable
 

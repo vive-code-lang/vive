@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Storage
+import Vive.Surface.Frame.CallScope.Methods
+import Vive.Surface.Frame.OperandHints
 
 /-! A logical call separates evaluation of its live inputs from binding
     its destinations. An edit or a transfer names storage. A plain
@@ -19,6 +21,13 @@ structure Callee where
   indexedMode : String := ""
   inputGroups : Source.InputGroups := {}
   lookup : Token → Option Expr := fun _ => none
+
+def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) : Surface.Frame.OperandHints Read Input :=
+  let lookup := fun n => scope.shapes.placeType? scope.types (scope.names.place n)
+  ⟨ctx.calls,scope.shapes,Input.term,scope.shapes.placeEvidence lookup,(·.typeHint true)⟩
+
+def operandHints (ctx : Context) (s : Environment) :=
+  PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
 
 def inputGroups (ctx : Context) := (ctx.source.body.logical.map (·.inputGroups)).getD {}
 
@@ -50,26 +59,33 @@ private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Op
   if let some method := t.indexedMethod? then
     let some place := first | return none
     let some path ← selected? place | return none
-    let some target ← ctx.calls.methodTarget? path.ty method true findCall | return none
+    let some target ← ctx.calls.methodTarget? ctx.origin t.toSite path.ty method true findCall | return none
     let some c ← liftM (ctx.calls.lookup target) | return none
     let choice := resolved ctx (← get) t target c
     return some {choice with indexedMode := ctx.calls.receiverMode c path.ty}
   let indexedType := fun place => do return (← selected? place).map (·.ty)
   let symbols := (← syntaxContext).values?
-  let cursor : Surface.Cursor := {path := "",tokens := #[],fieldNames := (← get).scope.fieldNames,values? := symbols}
+  let cursor : Surface.Cursor := {path := ctx.origin,tokens := #[],fieldNames := (← get).scope.fieldNames,values? := symbols}
   let some (receiver,target) ← ctx.calls.receiverTarget? t cursor nameType indexedType findCall | return none
   let s ← get
   let signature ← liftM (ctx.calls.lookup target)
   return signature.map fun c => resolved ctx s t target c (some receiver)
 
 def callee? (t : Token) (first : Option Expr := none) : Read (Option Callee) := do
-  if t.text == "." then return none
+  if Surface.Frame.contextualConstructor t.text then return none
   let ctx ← read
   if t.indexedMethod?.isSome then return ← member? ctx t first
   let name := resolveTarget ctx t.text
   let signature ← liftM (ctx.calls.lookup name)
   if let some c := signature then return some (resolved ctx (← get) t name c)
   member? ctx t first
+
+/-- A physical expression call without a lexical frame has one fresh
+    word result. The selected graph must still resolve its target. -/
+def valueCallee (t : Token) (target : String) (arity : Nat) : Read Callee := do
+  let ctx ← read
+  if let some reason := ctx.calls.privateReason? target then throw reason
+  return resolved ctx (← get) t target (Callable.valueFrame arity)
 
 /-- Inferred operands have fixed local selectors. Interpret their
     coordinates and storage using the same readers as explicit inputs. -/
@@ -104,7 +120,7 @@ def numeral (t : Token) (n : Nat) : Term :=
   let e := Expr.literal t n
   scalar e fun dst => do
     let ty := (← dst.mapM floatPlace?).join
-    if t.isBase10 && (ty == some "f32" || ty == some "f64") then return ← decimal t.toSite e dst true
+    if t.isBase10 && (ty == some "f32" || ty == some "f64") then return ← decimal t.toSite e dst
     put t.toSite dst (toString n)
 
 /-- Each inferred position chooses its own authored operand or the
@@ -123,8 +139,10 @@ def Input.inferred (names : Surface.NamedPlaces)
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term
     return (label.text,{arg with term := value})
+  let labels := if named.isEmpty then {} else Surface.Frame.inputLabels target
+  let named := Std.HashMap.ofList named
   return fun key mode byValue => Id.run do
-    if let some value := named.lookup key then return value
+    if let some value := named[Surface.Frame.inputLabel labels key]? then return value
     let place := fun e => Input.fromPlace e (Surface.Frame.operandMode range (mode e))
     if let some gap := gap? then
       match select key with
@@ -148,18 +166,21 @@ def Input.grouped (scope : Source.InputGroups) (target : Option Source.LogicalCa
     (fun i term => {i with term}) Input.fromPlace key mode lookup
 
 def Callee.grouped (c : Callee) (given : List Input) : Core.Result (List Input) := do
-  if c.inputGroups.widths.isEmpty then return given
+  let form := Surface.Frame.argumentForm given Input.term
+  if form matches .positional then return given
   let fs := c.signature.inputs
   let fields := if c.receiver.isSome then fs.drop 1 else fs
+  if form matches .named then
+    return ← c.signature.namedInputs c.target.toSite fields given Input.term
+      (fun a term => {a with term}) (fun e => Input.fromPlace e "")
   Input.grouped c.inputGroups c.signature.frame.logical given fields (·.name) c.forwardedMode c.lookup
 
-def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) := do
-  let field ← Input.inferred c.fieldNames c.sourceFields (← c.grouped given) c.target.toSite
+private def Callee.inferredInputs (c : Callee) (grouped : List Input) : Core.Result (List Input) := do
+  let field ← Input.inferred c.fieldNames c.sourceFields grouped c.target.toSite
     c.signature.frame.logical c.lookup
   return c.signature.inputs.map (fun f => field f.name (c.forwardedMode f) f.byValue)
 
-def Callee.supplied (c : Callee) (given : List Input) :=
-  let given := (c.grouped given).toOption.getD given
+private def Callee.positionalInputs (c : Callee) (given : List Input) : List Input :=
   let positional := Input.positional given
   let args := match c.receiver with
     | none => positional
@@ -168,36 +189,50 @@ def Callee.supplied (c : Callee) (given : List Input) :=
   if omitted.isEmpty || given.any (Surface.Frame.rangeArgument ·.term) then args
   else args ++ omitted.map (fun e => Input.fromPlace e "")
 
-def Callee.arguments (c : Callee) (given : List Input) : Core.Result (List Input × List Input) := do
-  let formals ← c.formals given
-  let args ← forwarded (c.supplied given) formals Input.spelling
-  return (formals,args)
+def Callee.formals (c : Callee) (given : List Input) : Core.Result (List Input) :=
+  c.grouped given >>= c.inferredInputs
+
+def Callee.supplied (c : Callee) (given : List Input) : List Input :=
+  c.positionalInputs ((c.grouped given).toOption.getD given)
+
+structure BoundInputs where
+  supplied : List Input
+  inferred : List Input
+  actuals : List Input
+
+/-- Group operands once. The reader retains both sides of the forwarding
+    rule to record which places the call supplied and which it inferred. -/
+def Callee.arguments (c : Callee) (given : List Input) : Core.Result BoundInputs := do
+  let grouped ← c.grouped given
+  let inferred ← c.inferredInputs grouped
+  let supplied := c.positionalInputs grouped
+  let actuals ← forwarded supplied inferred Input.spelling
+  return ⟨supplied,inferred,actuals⟩
 
 /-- A field receiver occupies the first position. An omitted range
     takes its names and modes from consecutive live formals. -/
-theorem Callee.arguments_iff (c : Callee) {formals : List Input} :
-    c.arguments given = .ok (formals,args) ↔
-      c.formals given = .ok formals ∧ Forward Input.spelling (c.supplied given) formals args := by
-  constructor
-  · intro found
-    obtain ⟨_,selected,next⟩ := Core.Result.bind_ok found
-    obtain ⟨_,read,same⟩ := Core.Result.bind_ok next
-    rcases Prod.mk.inj (Except.ok.inj same) with ⟨rfl,rfl⟩
-    exact ⟨selected,forwarded_iff.mp read⟩
-  · rintro ⟨selected,h⟩
-    unfold Callee.arguments
-    rw [selected]
-    change (forwarded (c.supplied given) formals Input.spelling >>= fun xs => pure (formals,xs)) = _
-    rw [forwarded_iff.mpr h]
-    rfl
+theorem Callee.arguments_iff (c : Callee) {supplied inferred actuals : List Input} :
+    c.arguments given = .ok ⟨supplied,inferred,actuals⟩ ↔
+      c.supplied given = supplied ∧ c.formals given = .ok inferred ∧
+      Forward Input.spelling supplied inferred actuals := by
+  unfold Callee.arguments Callee.supplied Callee.formals
+  cases c.grouped given with
+  | error why => simp [bind,Except.bind]
+  | ok grouped =>
+    cases h : c.inferredInputs grouped with
+    | error why => simp [bind,Except.bind,h]
+    | ok inputs =>
+      simp only [bind,Except.bind,h,Except.toOption,Option.getD_some,Except.ok.injEq,← forwarded_iff]
+      cases e : forwarded (c.positionalInputs grouped) inputs Input.spelling <;>
+        simp [pure,Except.pure] <;> rintro rfl rfl <;> simp [e]
 
 private def editedOperands (backing? : Option InputEdits.Backing)
     (t : Token) (args : Array Expr) : Read (List (Option String)) := do
   let some c ← callee? t args[0]?
     | return InputEdits.unresolved (← read).source.environment.shapes t args
-  let .ok (_,inputs) := c.arguments (args.toList.map (Input.fromPlace · "")) | return [none]
+  let .ok inputs := c.arguments (args.toList.map (Input.fromPlace · "")) | return [none]
   let captures := ((← read).localCalls[c.target.text]?.map (·.actuals)).getD []
-  return InputEdits.targets backing? (← get).scope.names.place c.signature (inputs.map Input.term) captures
+  return InputEdits.targets backing? (← get).scope.names.place c.signature (inputs.actuals.map Input.term) captures
 
 /-- An unresolved edit may alias the receiver. Resolve the names without
     advancing the reader past the point where the parent is selected. -/
@@ -211,11 +246,11 @@ abbrev Context.editsStorage (ctx : Context) (s : Environment) := ctx.indexEffect
 
 abbrev selection := selectionWith Context.indexEffects
 
-private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do
+def Input.pass (term : Input) (ty : String) (expected : Option String) : Read String := do
   let produce := term.readAs none expected
   if ty == "word" then return ← boolWord term.term.site (← produce)
   if ← floating ty then
-    if (Surface.Frame.decimalAtom? term.term).isSome || decimals (← read) term.term then
+    if (Surface.Frame.decimalAtom? term.term).isSome || contextualFloat (← read) term.term then
       return ← term.readAs (some (← temporary ty))
   if !(term.term matches .name _) && ((← read).source.environment.shapes.boolean ty || (← fixed ty)) then
     return ← term.readAs (some (← temporary ty))
@@ -250,7 +285,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     let pos ← checkpoint arg.term.site
     return InputRead.mk root pos (some (.field,keys)) none
   let value ← if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
-    else pass arg (scope.shapes.inputType arg.term f hint) hint
+    else arg.pass (scope.shapes.inputType arg.term f hint) hint
   let actual ← typeOf value
   let generic := actual.any (← read).calls.abstractInput
   let ty := f.type <|> actual
@@ -362,6 +397,48 @@ def Input.resident? (x : Input) (others : List Expr := []) : Read (Option EditCa
     if (← w.array?).isSome then return none
   return some path
 
+/-- Reuse a saved index only for the same store within the same parent.
+    An unrelated branch of the path gets its own evaluation and snapshot. -/
+private def captureRows (scope : PlaceScope) (previous : Array Surface.Frame.ResidentRow)
+    (f : Source.Formal) (arg : Input) (path : PlacePath) (owner : String) (saved : Windows.Saved) :
+    Read (Array Surface.Frame.ResidentRow × Array String × Windows.Saved) := do
+  request owner .edit
+  let reads := arg.window?.elim arg.indexReads (·.indexReads)
+  let coordinates := path.coordinates
+  let mut rows := previous
+  let mut indices := #[]
+  let mut parent? := none
+  let mut pathFields := []
+  let mut held := saved
+  for pos in coordinates, fields in path.selectors, depth in [:coordinates.length] do
+    let store := if parent?.isNone then owner else ".".intercalate pathFields
+    let coordinate := match pos with
+      | .name key => some (scope.names.place key.text)
+      | .literal _ n => some (toString n)
+      | _ => none
+    if let some i := rows.findIdx? (fun row => row.parent? == parent? && row.store == store) then
+      unless coordinate.isSome && rows[i]!.coordinate == coordinate do throw "different resident indices"
+      parent? := some i
+      indices := indices.push rows[i]!.index
+    else
+      let ty ← match parent? with
+        | none => pure ((← typeOf owner).getD "")
+        | some i => liftM (scope.shapes.project rows[i]!.elem pathFields)
+      let some elem := (← read).calls.residentType? ty | throw "missing resident type"
+      let some action := reads[depth]? | throw "missing resident coordinate"
+      let place ← action
+      let index ← temporary
+      let start := (← get).program.commands.size
+      effect pos.site "set" [index,place]
+      held := {held with reads := held.reads.push {place,saved := index,start}}
+      rows := rows.push {parent?,store,ty,coordinate,index,elem}
+      parent? := some (rows.size - 1)
+      indices := indices.push index
+    pathFields := fields
+  let some last := parent? | throw "missing indexed resident"
+  rows := rows.modify last fun row => {row with paths := (f.name,pathFields) :: row.paths}
+  return (rows,indices,held)
+
 def promoteInteger (site : Surface.Site) (src ty : String) (domain : Core.IntDomain) : Read String := do
   let dst ← temporary ty
   integerInto site (some domain) dst src
@@ -384,12 +461,11 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     (indexed : Bool) (dispatch? : Option String) (results : Read (List (Option String))) : Read {a // c.Written given a ∧ a.scope = scope} := do
   match expand : c.arguments given with
   | .error reason => throw reason
-  | .ok (formals,args) =>
+  | .ok ⟨supplied,formals,args⟩ =>
     let fields := c.signature.inputs
     let hints ← if !c.signature.typeParams.isEmpty then do
       let types ← results
-      pure <| (← read).calls.nestedHints c.signature (args.map Input.term) scope.shapes
-        (fun n => scope.shapes.placeType? scope.types (scope.names.place n)) types
+      (scope.operandHints (← read)).nestedHints c.signature args types
     else pure {}
     let ctx ← read
     let edits := fun (x : Input) => ctx.editsInput x.term
@@ -403,8 +479,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let mut held : Windows.Saved := {}
     let mut actual := #[]
     let mut views : Surface.Frame.Callables.ViewReads := {}
-    let mut resident := none
-    let mut indices := #[]
+    let mut residents := #[]
     let outer := (← get).scope.rescue.closing
     let mut owners := #[]
     for (f, arg) in fields.zip args, e in original do
@@ -414,26 +489,10 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         if let some selection ← arg.resident? original then
           let path := selection.parent
           let owner ← name path.receiver
-          let selectors := path.coordinates.map fun pos => match pos with
-            | .name key => some (scope.names.place key.text)
-            | .literal _ n => some (toString n)
-            | _ => none
-          let row := (owner,path.selectors.dropLast,selectors)
           let first ← checkpoint arg.term.site
-          if let some previous := resident then
-            unless previous == row && selectors.all Option.isSome do throw "different resident selections"
-          else
-            request owner .edit
-            let reads := arg.window?.elim arg.indexReads (·.indexReads)
-            unless reads.size == path.coordinates.length do throw "missing resident coordinate"
-            for pos in path.coordinates, action in reads do
-              let index ← action
-              let saved ← temporary
-              let start := (← get).program.commands.size
-              effect pos.site "set" [saved,index]
-              held := {held with reads := held.reads.push {place := index,saved,start}}
-              indices := indices.push saved
-            resident := some row
+          let (rows,indices,next) ← captureRows scope residents f arg path owner held
+          residents := rows
+          held := next
           let mut grant? := none
           if let some w := arg.window? then
             let (grant,next) ← residentBounds w path owner indices (pending > 0) held
@@ -482,12 +541,13 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let inputs := actual.toList
     if h : inputs.map NamedInput.formal = fields.map Source.Formal.name ∧ original.length = inputs.length ∧
         Observes scope original inputs then
-      let written := (c.supplied given).map Input.term
+      let written := supplied.map Input.term
       let inferred := formals.map Input.term
       have selected := (c.arguments_iff).mp expand
-      have forwarded : Forward argumentName written inferred authored := selected.2.map
-      have read := congrArg (Except.map (List.map Input.term)) selected.1
-      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,indices.toList.tail,dispatch?⟩,⟨rfl,read,rfl⟩,rfl⟩
+      have forwarded : Forward argumentName written inferred authored := selected.2.2.map
+      have read := congrArg (Except.map (List.map Input.term)) selected.2.1
+      have suppliedEq := congrArg (List.map Input.term) selected.1.symm
+      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents,dispatch?⟩,⟨suppliedEq,read,rfl⟩,rfl⟩
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)

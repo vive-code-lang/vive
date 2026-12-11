@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Lists
 import ViveProofs.Grammar.Derivation
 
 namespace ViveProofs.Grammar
@@ -54,20 +55,8 @@ instance (rules : Rules) (dialect : Dialect) : Decidable (Closed rules dialect) 
 /-- The first-match lookup used while expanding a reference selects its
     unique declared body. -/
 theorem Closed.lookup_iff (h : Closed rules dialect) :
-    rules.lookup n = some term ↔ (n,term) ∈ rules := by
-  have unique := h.unique
-  clear h
-  induction rules with
-  | nil => simp
-  | cons p ps ih =>
-    rcases p with ⟨k,v⟩
-    simp only [List.map_cons, List.nodup_cons] at unique
-    by_cases eq : n = k
-    · subst n
-      have absent : (k,term) ∉ ps := fun hit => unique.1 (List.mem_map.mpr ⟨_,hit,rfl⟩)
-      simp [List.lookup_cons, absent, eq_comm]
-    · have ne : (n == k) = false := by simpa using eq
-      simpa [List.lookup_cons, eq, ne] using ih unique.2
+    rules.lookup n = some term ↔ (n,term) ∈ rules :=
+  Lists.lookup_iff h.unique
 
 theorem Closed.reference (h : Closed rules dialect) (member : (k,body) ∈ rules)
     (ref : Symbol.production n ∈ body.symbols) :

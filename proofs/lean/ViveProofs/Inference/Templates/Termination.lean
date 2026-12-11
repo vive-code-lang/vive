@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Templates.Program
+import ViveProofs.Surface.Intrinsic
 
 /-! The production specialization queue ends with its actual result
     or a diagnostic. Creating a worker removes one missing pair of a
@@ -16,7 +17,7 @@ open ViveProofs.Effects.Generation (step_iff)
 open Pass.Recursion (loop)
 
 private def pool (ts : Table) (env : TypeEnv) : List Key :=
-  ts.keys.flatMap fun t => env.domains.keys.map fun n => (t, Ty.named n)
+  ts.keys.flatMap fun t => (env.domains.keys ++ ViveProofs.Surface.Intrinsic.integers).map fun n => (t, Ty.named n)
 
 private theorem in_pool {ts : Table} {name : String} (found : ts[name]? = some t) (num : (env.domain a).isSome) :
     (name, a) ∈ pool ts env := by
@@ -24,7 +25,16 @@ private theorem in_pool {ts : Table} {name : String} (found : ts[name]? = some t
   have key : name ∈ ts.keys := Std.HashMap.mem_keys.mpr (by simpa using ok)
   cases a <;> simp [TypeEnv.domain] at num
   rename_i n
-  exact List.mem_flatMap.mpr ⟨name, key, List.mem_map.mpr ⟨n, Std.HashMap.mem_keys.mpr num, rfl⟩⟩
+  refine List.mem_flatMap.mpr ⟨name,key,List.mem_map.mpr ⟨n,List.mem_append.mpr ?_,rfl⟩⟩
+  cases cell : env.domains[n]? with
+  | some d => exact .inl (Std.HashMap.mem_keys.mpr (by simp [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,cell]))
+  | none =>
+    cases hit : Vive.Surface.Intrinsic.lookup? n env.declared with
+    | none => simp [cell,hit] at num
+    | some b =>
+      cases b with
+      | alias => simp [cell,hit] at num
+      | integer _ => exact .inr (ViveProofs.Surface.Intrinsic.representation hit).1
 
 private def unseen (ps : List Key) (ns : Names) := ps.filter fun k => !ns.contains k
 

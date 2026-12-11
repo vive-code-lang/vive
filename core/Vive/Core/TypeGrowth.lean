@@ -1,5 +1,6 @@
-import Vive.ControlFlow
-import Vive.Core.IR.Declarations
+import Vive.Analysis.Indexed
+import Vive.ControlFlow.Forest
+import Vive.Core.TypeGrowth.Variables
 
 /-! Check whether a type variable can return to itself beneath another
     constructor. Procedure calls and record fields share this criterion. -/
@@ -10,37 +11,50 @@ structure Edge where
   src : Vertex
   dst : Vertex
   grows : Bool
+  deriving BEq
 
-def variables (t : Ty) (wrapped := false) : List (String × Bool) :=
-  match t with
-  | .var n => [(n, wrapped)]
-  | .view _ e | .array _ e | .arrayPrefix _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => variables e true
-  | .named _ args => args.flatMap (fun a => variables a true)
-  | _ => []
+def link (caller callee : String) (param : String) (v : String × Bool) : Edge :=
+  ⟨(caller,v.1),(callee,param),v.2⟩
 
-def isGround (t : Ty) : Bool := (variables t).isEmpty
+/-- Pair each argument with its callee parameter. An occurrence grows
+    only when a constructor wraps the caller variable. -/
+def add (edges : List Edge) (caller callee : String) (params : List String) (args : List Ty) : List Edge :=
+  match params, args with
+  | param :: ps, arg :: ts =>
+    let more := (variables arg).foldl (fun es v => link caller callee param v :: es) edges
+    add more caller callee ps ts
+  | _, _ => edges
 
-/-- An argument contributes a growing edge only when it wraps a caller variable. -/
-def add (edges : List Edge) (caller callee : String) (params : List String) (args : List Ty) : List Edge := Id.run do
-  let mut result := edges
-  for (arg,param) in args.zip params do
-    for (var,grows) in variables arg do
-      result := ⟨(caller,var),(callee,param),grows⟩ :: result
-  return result
+abbrev IDs := Std.HashMap Vertex Nat
+abbrev Network := Vive.ControlFlow.Forest.Graph
 
-def check (edges : List Edge) : Result Unit := do
-  unless edges.any (·.grows) do return
-  let mut ids : Std.HashMap Vertex Nat := {}
-  for e in edges do
-    for vertex in [e.src,e.dst] do
-      unless ids.contains vertex do ids := ids.insert vertex ids.size
-  let mut graph := Array.replicate ids.size []
-  for e in edges do graph := graph.modify ids[e.src]! (ids[e.dst]! :: ·)
-  let mut component := Array.replicate ids.size 0
-  for (members,id) in (Vive.ControlFlow.components? graph).get!.zipIdx do
-    for v in members do component := component.set! v id
-  for e in edges do
-    if e.grows && component[ids[e.src]!]! == component[ids[e.dst]!]! then
-      throw s!"unbounded type specialization: {e.src.1}.{e.src.2} grows through {e.dst.1}.{e.dst.2}"
+def intern (ids : IDs) (v : Vertex) := ids.insertIfNew v ids.size
+def endpoints (ids : IDs) (e : Edge) := intern (intern ids e.src) e.dst
+def index (es : List Edge) := es.foldl endpoints (Std.HashMap.emptyWithCapacity es.length)
+
+def connect (ids : IDs) (graph : Network) (e : Edge) := graph.modify ids[e.src]! (ids[e.dst]! :: ·)
+def graph (ids : IDs) (es : List Edge) := es.foldl (connect ids) (Array.replicate ids.size [])
+
+@[inline] def record (xs : Array Nat) (item : List Nat × Nat) := item.1.foldl (fun out v => out.set! v item.2) xs
+def labels (n : Nat) (trees : List (List Nat)) :=
+  Analysis.Indexed.foldl trees (Array.replicate n 0) fun out i vertices => record out (vertices,i)
+
+def bad (ids : IDs) (out : Array Nat) (e : Edge) := e.grows && out[ids[e.src]!]! == out[ids[e.dst]!]!
+
+/-- Return the first growing edge whose endpoints lie in the same
+    strongly connected component. Without growth there is no graph to build. -/
+def first? (es : List Edge) : Option Edge :=
+  if es.any Edge.grows then
+    let ids := index es
+    let trees := (Vive.ControlFlow.components? (graph ids es)).get!
+    es.find? (bad ids (labels ids.size trees))
+  else none
+
+def why (e : Edge) := s!"unbounded type specialization: {e.src.1}.{e.src.2} grows through {e.dst.1}.{e.dst.2}"
+
+@[inline] def check (es : List Edge) (report : Edge → String := why) : Result Unit :=
+  match first? es with
+  | none => .ok ()
+  | some edge => .error (report edge)
 
 end Vive.Core.TypeGrowth

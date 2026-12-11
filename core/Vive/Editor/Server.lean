@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Lean.Server.Utils
+import Lean.Data.Lsp.Communication
 import Vive.Editor.Inspect
 import Vive.Editor.Holes
 import Vive.Editor.Diagnostics
@@ -8,7 +8,6 @@ import Vive.Surface.Authoring.Syntax
 namespace Vive.Editor
 
 open Lean (Json toJson fromJson?)
-open Lean.Lsp (Location)
 open _root_.System (FilePath)
 
 structure OpenFile where
@@ -22,7 +21,7 @@ structure OpenFile where
 structure Server where
   docs : Std.HashMap String OpenFile := {}
   published : Std.HashMap String (Array Json) := {}
-  provider : Option FilePath := none
+  provider : ValueProvider
   project : Option Project := none
 
 def Server.findDoc (s : Server) (uri : String) : Except String OpenFile := do
@@ -38,10 +37,10 @@ def Server.publication (s : Server) (uri : String) (diagnostics : Array Json) : 
 def validate (doc : Document) (files : Std.HashMap String String) (s : Server) : IO Index := do
   try
     if let some idx := s.project.bind (·.index? doc) then return idx
-    if Source.isSurface doc.map.source || Surface.Frame.explicitModule doc.map.source then
+    if Surface.Preamble.present doc.map.source then
       let graph ← Surface.ModuleGraph.load doc.path (some doc.map.source) files
-      if graph.frames.isEmpty then return ← surface doc graph s.provider
-      return ← physical doc files (some graph)
+      if graph.frames.isEmpty then return ← surface doc graph s.provider files
+      return ← physical doc files (some graph) s.provider.library?
     return ← physical doc files
   catch e => return {doc,error := some e.toString}
 
@@ -95,7 +94,7 @@ def Server.notify (s : Server) (out : IO.FS.Stream) (method : String) (params : 
     let path := f.index.doc.path
     let map := Document.applyChanges arg.contentChanges f.index.doc.map
     let version := arg.textDocument.version?.getD f.version
-    let f := {f with version, index := {doc := Document.parse path map.source}}
+    let f := {f with version, index := {doc := Document.ofMap path map}}
     ({s with docs := s.docs.insert path f} : Server).refresh out (some path)
   | "textDocument/didClose" =>
     let arg : Lean.Lsp.DidCloseTextDocumentParams ← IO.ofExcept (fromJson? params)
@@ -108,14 +107,7 @@ def Server.notify (s : Server) (out : IO.FS.Stream) (method : String) (params : 
 private def Server.references (s : Server) (target : Symbol) (includeDecl : Bool) : Json := Id.run do
   let some definition := target.location | return .arr #[]
   let mut found := if includeDecl then #[definition] else #[]
-  for (_,f) in s.docs do
-    let idx := f.index
-    for row in idx.doc.rows do
-      for t in row do
-        if t.text != target.name then continue
-        let some (sym,r) := idx.resolve? (idx.doc.start t) | continue
-        let loc : Location := ⟨idx.doc.uri,r⟩
-        if sym.location == target.location && loc != definition then found := found.push loc
+  for (_,f) in s.docs do found := found ++ f.index.references target definition
   return toJson found
 
 def Server.query (s : Server) (method : String) (params : Json) : Except String Json := do
@@ -140,11 +132,14 @@ def Server.versioned (s : Server) (params : Json) : IO (Lean.Lsp.VersionedTextDo
   unless arg.version? == some f.version do throw (IO.userError "source version changed")
   return (arg,f)
 
+private def Server.holeSources (s : Server) : Holes.Sources :=
+  ⟨s.texts,s.project,s.provider.library?⟩
+
 private def Server.holes (s : Server) (params : Json) : IO Json := do
   let (arg,f) ← s.versioned params
   let fills ← IO.ofExcept <| Surface.Package.jsonPairs ((params.getObjVal? "fills").toOption.getD (Json.mkObj []))
   let pairs ← IO.ofExcept <| fills.mapM fun (name,value) => do return (name,← value.getStr?)
-  let result ← Holes.query f.index.doc s.texts s.project pairs
+  let result ← Holes.query f.index.doc s.holeSources pairs
   return result.setObjVal! "textDocument" (toJson arg)
 
 private def Server.completion (s : Server) (params : Json) : IO Json := do
@@ -152,17 +147,8 @@ private def Server.completion (s : Server) (params : Json) : IO Json := do
   let f ← IO.ofExcept (s.findDoc doc.uri)
   let pos ← IO.ofExcept (params.getObjValAs? Lean.Lsp.Position "position")
   let d := f.index.doc
-  if (d.row (pos.line+1)).any (·.text == "?") then
-    let .ok holes := Holes.discover d | return f.index.complete pos f.previous
-    if let some h := holes.find? (fun h => h.range.start ≤ pos && pos ≤ h.range.end) then
-      let result ← Holes.query d s.texts s.project []
-      let rows ← IO.ofExcept (result.getObjValAs? (Array Json) "holes")
-      let row := (rows.find? (fun j => Surface.Driver.string? j "name" == some h.name)).get!
-      let options ← IO.ofExcept (row.getObjValAs? (Array Json) "completions")
-      return .arr <| options.map fun item =>
-        let text := (Surface.Driver.string? item "text").get!
-        let edit : Lean.Lsp.TextEdit := {range := h.range,newText := text}
-        Json.mkObj [("label",toJson text),("textEdit",toJson edit)]
+  if let some (holes,h) := Holes.completionSite? d pos then
+    return ← Holes.completion d s.holeSources holes h
   return f.index.complete pos f.previous
 
 private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
@@ -176,15 +162,8 @@ private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
       pure s!"line:{pos.line+1}"
   let trials ← IO.ofExcept (params.getObjValAs? (Option (List String)) "trials")
   let shorten ← IO.ofExcept (params.getObjValAs? (Option Bool) "shorten")
-  return toJson (← inspect f.index.doc s.texts s.project name selector (trials.getD []) (shorten.getD false))
-
-/-- Keep text after the replaced block outside any trailing line comment. -/
-def Document.replacement (doc : Document) (range : Lean.Lsp.Range) (text : String) (openLine : Bool) : String :=
-  if openLine then
-    let stop := doc.map.positions[range.end.line + 1]?.getD doc.map.source.endPos
-    let rest := doc.map.source.extract (Document.offset doc.map range.end) stop
-    if rest.trim.isEmpty then text else text ++ "\n"
-  else text
+  return toJson (← inspect f.index.doc s.texts s.project name selector
+    (trials.getD []) (shorten.getD false) s.provider.library?)
 
 /-- Validate a body replacement in the current editor overlay. The client
     receives a versioned WorkspaceEdit. This request never writes a file. -/
@@ -199,7 +178,7 @@ def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
   let map := Document.applyChange doc.map (.rangeChange range text)
   let files := s.texts.insert doc.path map.source
   let project ← s.project.mapM (·.refresh files (some doc.path))
-  let updated ← validate (Document.parse doc.path map.source) files {s with project}
+  let updated ← validate (Document.ofMap doc.path map) files {s with project}
   if let some e := updated.error then throw (IO.userError e)
   let edit : Lean.Lsp.TextEdit := {range,newText := text}
   let change := Json.mkObj [("textDocument",toJson arg),("edits",toJson #[edit])]
@@ -267,6 +246,16 @@ partial_fixpoint
 def serve (provider : Option FilePath := none) (project : Option Project := none) : IO UInt32 := do
   let input ← IO.getStdin
   let out ← IO.getStdout
-  listen input out {provider,project} false
+  let session ← Core.Declarations.Session.create
+  listen input out {provider := ⟨provider,session⟩,project} false
+
+def command : List String → IO UInt32
+  | "--holes" :: args => Holes.command args
+  | [] | ["--stdio"] => serve
+  | ["--core-library",path] => serve (some path)
+  | "--project" :: dir :: options => do
+    let project ← Project.load (dir :: options).toArray
+    serve (project := some project)
+  | _ => do IO.eprintln "usage: vive lsp [--stdio | --core-library FILE | --project DIR [--feature NAME]...]"; return 2
 
 end Vive.Editor

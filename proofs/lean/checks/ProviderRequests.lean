@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Module
+import Vive.Core.Declarations.Linked
 import Lean
 import ViveProofs.Concurrency.External
 
@@ -74,7 +76,7 @@ run_cmd
   let files ← Vive.Source.load "../../core/bench/foreign/writable-view/writes.vive"
   let program ← IO.ofExcept (Vive.Compiler.fromFiles files)
   let (p,_) ← IO.ofExcept (program.prepareRoots "joined")
-  let plan ← IO.ofExcept (certify (Vive.Compiler.Inspect.declarations p) p "joined")
+  let plan ← IO.ofExcept (certify p.declarations p "joined")
   for i in [0,1] do
     discard <| IO.ofExcept (turn plan i)
   let arena ← Vive.Source.load "../../core/bench/concurrency/destinations/group.vive"

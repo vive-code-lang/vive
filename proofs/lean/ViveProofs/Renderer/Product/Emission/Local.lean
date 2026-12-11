@@ -7,6 +7,7 @@ import ViveProofs.Renderer.Product.Block
 namespace ViveProofs.Renderer.Product.Emission
 open Vive.C.Scalar
 open Vive.C.Scalar.Parser (Scope constants head expression)
+open Vive.C.Scalar.TokenReader (argumentPair)
 open Vive.Core.Native.ScalarC.Product (captured)
 open Operands (Simple Primary Available Outer)
 
@@ -34,8 +35,8 @@ private theorem member (rule : WordProduct.field? field captured = some x) :
   cases n with
   | zero => contradiction
   | succ n =>
-    change head (n+1) localScope (.name "product" :: .symbol "." :: .name field :: rest) = _
-    rw [head,Vive.C.Scalar.Parser.primary]
+    change head (.count (n+1)) localScope (.name "product" :: .symbol "." :: .name field :: rest) = _
+    rw [Vive.C.Fuel.count,head,Vive.C.Scalar.Parser.primary,Vive.C.Scalar.Parser.primaryWith]
     have slot : Vive.C.Scalar.Parser.lookup localScope "product" = .temp 0 := rfl
     simp only [identifier,slot]
     change (WordProduct.field? field captured).bind _ = _
@@ -57,10 +58,8 @@ theorem initializes (l : expression localScope left = some (x,.symbol "," :: rig
       some (localScope,[.uwide],[.initializeConst 0 (WordProduct.full x y)],rest) := by
   change (do
     guard (Vive.C.Scalar.Lexer.identifier "product" && !Scope.contains {} "product")
-    let (x,.symbol "," :: tail) ← expression localScope left | none
-    let (y,.symbol ")" :: .symbol ";" :: ts) ← expression localScope tail | none
+    let ((x,y),.symbol ";" :: ts) ← argumentPair (expression localScope) left | none
     return (localScope,[Vive.C.Scalar.CType.uwide],[Vive.C.Scalar.Action.initializeConst 0 (WordProduct.full x y)],ts)) = _
-  rw [identifier,l]
-  simp [r,Scope.contains,guard]
+  simp [identifier,argumentPair,l,r,Scope.contains,guard]
 
 end ViveProofs.Renderer.Product.Emission

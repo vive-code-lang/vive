@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.JsonOutput.Value
 import ViveProofs.Libraries.Authored.Closed
 
 /-! Render a closed contract using the public field names. Arithmetic

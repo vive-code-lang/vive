@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Syntax
+import ViveProofs.Parser.Cursor
 import Vive.Core.IR.CCall
 import Vive.Source.RecordSyntax
 import ViveProofs.Grammar.Derivation
@@ -23,7 +23,7 @@ open Vive.Surface
 /-- The hard reserved words of the value grammar. Other quoted words are
     contextual, interpreted by the production that names them. -/
 def keywords : List String :=
-  ["module", "import", "pub", "domain", "sum", "resource", "type", "record", "interface",
+  ["module", "import", "pub", "domain", "resource", "type", "record", "interface",
    "impl", "const", "view", "edit", "take", "using", "return", "if", "else", "while",
    "for", "parallel", "in", "match", "scope", "break", "continue", "unsafe", "spawn",
    "await", "true", "false"]
@@ -87,24 +87,17 @@ theorem ident_iff (t : Token) :
 theorem expect_literal (c : Cursor) (site : c.tokens[c.pos]? = some t) :
     (expect w).finish c = .ok ((), next) ↔
       vocabulary.literal w t ∧ {c with pos := c.pos + 1} = next := by
-  obtain ⟨i,rfl⟩ := Array.getElem?_eq_some_iff.mp site
-  by_cases h : c.tokens[c.pos].text = w <;>
-    simp [Pass.finish, expect, accept, peek, bind, EStateM.bind,
-      pure, EStateM.pure, get, getThe, MonadStateOf.get, EStateM.get,
-      modify, modifyGet, MonadStateOf.modifyGet, EStateM.modifyGet, syntaxError,
-      parseError, failAt, vocabulary, i, h]
+  rw [Parser.finish_iff,Parser.reads_expect]
+  simp [Parser.token,site,Parser.advance,vocabulary]
 
-/-- Identifier recognition includes the contextual places already in scope. -/
+/-- Logical places and ordinary identifiers share the same token advance. -/
 theorem identifier_iff (c : Cursor) (site : c.tokens[c.pos]? = some t) :
     identifier.finish c = .ok (u, next) ↔
-      (vocabulary.token "IDENT" t ∨ c.hasPlace t.text) ∧ t = u ∧ {c with pos := c.pos + 1} = next := by
-  obtain ⟨i,rfl⟩ := Array.getElem?_eq_some_iff.mp site
-  change _ ↔ (validName _ ∨ c.hasPlace _) ∧ _
-  by_cases h : validName c.tokens[c.pos].text ∨ c.hasPlace c.tokens[c.pos].text <;>
-    simp only [Cursor.hasPlace, Bool.or_eq_true] at h <;>
-    simp [Pass.finish, identifier, Vive.Surface.take, peek, bind, EStateM.bind,
-      pure, EStateM.pure, get, getThe, MonadStateOf.get, EStateM.get,
-      modify, modifyGet, MonadStateOf.modifyGet, EStateM.modifyGet, syntaxError,
-      parseError, failAt, Cursor.hasPlace, vocabulary, i, h]
+      ((if c.logicalFrame then Name t.text else vocabulary.token "IDENT" t) ∨ c.hasPlace t.text) ∧
+        t = u ∧ {c with pos := c.pos + 1} = next := by
+  rw [Parser.finish_iff,Parser.reads_identifier]
+  have tok : Parser.token c = t := by simp [Parser.token,site]
+  rw [tok]
+  by_cases eq : t = u <;> simp [eq,Parser.Named,Parser.advance,vocabulary,name_iff]
 
 end ViveProofs.Grammar.Lexical

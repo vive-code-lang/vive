@@ -7,10 +7,10 @@ open Vive.Surface
 open Driver (Interface)
 open Vive.Core.Result (bind_ok)
 
-def table (i : Interface) := Std.HashMap.ofList (i.checked.functions.toList.map fun f => (f.decl.name.text,f))
+def table (i : Interface) := checkedIndex i.checked.functions
 
 def scheme? (i : Interface) (n : String) :=
-  let schemes := Std.HashMap.ofList (i.checked.numericSchemes.toList.map fun s => (s.decl.name.text,s))
+  let schemes := numericIndex i.checked.numericSchemes
   if i.publicNames.contains n then schemes[i.publicNames.getD n n]? else none
 
 /-- A visible canonical row for a bulk query, or a successful entry

@@ -1,7 +1,7 @@
 # Use Vive from Python
 
-Use the `vive-compiler` wheel to check Core files, build packages that combine
-Surface and Core, or generate C for a host application. The distribution
+Use the `vive-compiler` wheel to run a standalone program, build packages
+that combine Surface and Core, or generate C for a host application. The distribution
 installs the `vive` Python module, a compiler executable, the Core standard
 library and the native runtime. Checking and C generation work offline with
 the wheel alone. To compile a native library, install Clang and a linker.
@@ -44,11 +44,115 @@ python -m vive --version
 The version includes the Git commit used to build the wheel. The installed
 `vive` command and `python -m vive` accept the same arguments. Use
 `python -m vive package --help` for the [package commands](../core/design/packages.md).
+When scripting repeated commands, use `python -I -m vive`. Isolated mode
+keeps project modules off Python's search path and lets the package and
+editor drivers reuse that interpreter.
+
+## Run a standalone program
+
+Save this Surface module as `choice.vive`.
+
+```vive
+module choice;
+domain Count = 0..100;
+pub choose(first:bool, x y:Count) -> Count => if first then x else y;
+```
+
+`x y:Count` gives both inputs the domain `0..100`. The expression after
+`=>` returns `x` when `first` is true and `y` otherwise. Use `--entry`
+and pass the values in declaration order after `--inputs`.
+
+```sh
+vive check choice.vive
+vive run choice.vive --entry choose --inputs false 34 52
+```
+
+The call returns `{"status":"ok","value":52}`. To compile an executable with
+those inputs fixed, run the following commands. The executable reports `52`
+in `rows[0].word`.
+
+```sh
+vive build choice.vive --entry choose --inputs false 34 52 -o choice
+./choice
+```
+
+`vive run choice.vive choose 0 34 52` calls the lowered Core procedure
+directly. Its integer result appears in `result`. Omit the procedure and
+arguments to run `main`. Use `vive surface check FILE` to see the source
+profile and `vive ssa FILE PROCEDURE` to inspect the checked graph.
+[Surface build and export](../surface/BUILDING.md) covers call and input
+forms. Run `vive --help` for commands available in the wheel.
+
+## Compare native and Reference results
+
+The [optimizer probe](../core/tools/optimizer.md#reproduce-a-wrong-result)
+runs the checked procedure in Reference, compiles a C caller and compares
+both results. For the example above, verify `match` and the expected
+`reference.result` of 52.
+
+```sh
+vive opt probe choice.vive choose -- 0 34 52
+vive coverage choice.vive --typing
+vive coverage choice.vive choose --waits
+```
+
+The compiled checks report `typing.status` for declared types and `status`
+for interaction progress. Read the assumptions and any `firstUnsupported`
+entry. These two file queries work without Lean. Project queries and full
+[proof reports](../core/design/checked-declarations.md#check-proof-coverage)
+use the checkout’s separate `viveCoverage` reader.
+
+## Inspect, edit and export a function
+
+Point your editor at `vive lsp` for diagnostics, navigation and completions.
+For a package, use `vive lsp --project DIR`. The server uses the wheel's
+Python environment to resolve the manifest. To try an expression at a
+`??name` marker without saving an edit, run `vive holes FILE --fill name EXPRESSION`.
+See [editor setup and typed holes](../editors/vive/README.md).
+
+Use `vive context choice.vive --entry choose --format auto` to see the
+checked function in context. For a [checked edit](../surface/EDITING.md),
+run `vive edit inspect choice.vive --entry choose`. Supply its revision
+and a new body in `vive edit apply choice.vive --entry choose --expect REV --body-file BODY`.
+
+On Linux, build a [callable shared library](../surface/BUILDING.md#build-a-callable-linux-library)
+in a new directory.
+
+```sh
+vive build-lib choice.vive --entry choose --export-name vive_choose -o choice-lib
+```
+
+Include `choice-lib/vive_choose.h` and link `choice-lib/libvive.so`.
+To emit several Core files and source maps together, use `vive emit-core-exports`.
+Use `vive core-api` to inspect their physical declarations. Install Git
+for the source revisions used by `context`, `edit`, `emit-core-exports`
+and `build-lib`. The external `--lake` and `--core-query` options
+require a source checkout.
+
+## Send several file requests
+
+Use `vive serve` to keep the frontend open for newline-delimited JSON.
+Read each reply before deciding whether a call succeeded. An invalid
+request returns `error` and leaves the session open. Close stdin to finish.
+
+```sh
+printf '%s\n' \
+  '{"operation":"run","path":"std.search","entry":"lower","inputs":["span:1,3,6",3],"observationOnly":true}' \
+  '{"operation":"run","path":"std.search","entry":"lower","inputs":["span:1,3,6",4],"observationOnly":true}' \
+  | vive serve
+```
+
+The two `result.observation.value` fields are 1 and 2. Use `vive request`
+for one request. See the [frontend protocol](../surface/BUILDING.md#call-the-frontend-from-a-tool)
+for generated text, maps and diagnostics.
 
 ## Look up a call
 
 Query a bundled module by its import path. A file at that path in your
-working directory takes precedence.
+working directory takes precedence. When a framed file imports a library,
+Vive first looks beside that source file. `build`, `emit-core` and
+`emit-core-export` keep the same library selection when the output
+directory changes. Keep the selected sources available to compile emitted Core.
 
 ```sh
 vive signature std/byte_translate.vive --entry byte_lookup_rows
@@ -60,6 +164,19 @@ The first JSON report includes parameter modes, outcomes and the call
 The second lists `ViewFold` under `templates`. It shows the required
 arguments for `instantiate ViewFold name Item State combine` and the
 default group width. [Try it on a row](../core/std/README.md#reduce-a-view-to-one-value).
+
+Use the dotted name for a [value module](../surface/std/README.md).
+`vive signature std.search --entry lower` shows a `Words` input,
+a `Value` key and an `Index` result. The Core query
+`vive signature std/search --entry lower_bound` shows a `span`
+and its physical exits. Both queries first look for `std/search.vive`
+in the working directory. Use the same spelling with `check`, `run`
+and `export`. For example, `vive run std/bit_unpack.vive bits_expand_msb8 128`
+returns `{"status":"ok","result":1}` with the bundled library.
+
+In a [package Surface unit](../core/design/packages.md#select-standard-value-modules),
+select `"std.search"` in `std.modules` and keep `import std.search;`.
+The wheel supplies the value module and its checked provider.
 
 Omit `--entry` to list visible signatures. Pass an unfinished framed file
 to see the names it imports. For a package, pass its directory or `.vpkg`
@@ -191,17 +308,19 @@ example, the [installed-wheel test](smoke.py) calls an export from a
 
 ## Keep a Vive value between calls
 
-Put a buffer and its operations in `palette/lib.vive`.
+In `palette/lib.vive`, let a palette own its colors and lend them to a reader.
 
 ```vive
-record Palette colors:buffer<u32>
+record Colors data:buffer<u32>
+record Palette colors:Colors
 fn create() -> p:Palette = .(..0)
 fn add(edit p:Palette, val color:u32)
-  vector_push(edit p.colors, move color)?
-fn count(p:&Palette) -> n:word = p.colors.len
+  vector_push(edit p.colors.data, move color)?
+fn borrow(p:&Palette) -> c:&Colors@p = &p.colors
+fn count(c:&Colors) -> n:word = c.data.len
 ```
 
-In `palette/vive.toml`, select the vector library and export the three operations.
+In `palette/vive.toml`, select the vector library and export the operations.
 
 ```toml
 [package]
@@ -212,37 +331,48 @@ std = { modules = ["owned_vector"] }
 [exports]
 create = "vive_create"
 add = "vive_add"
+borrow = "vive_borrow"
 count = "vive_count"
 [native]
 signatures = "palette_api"
 ```
 
-Pass the same owner to the constructor, editor and reader.
+Pass the owner directly where Vive expects `&Palette`. To receive
+`&Colors@p`, pass a `Reader` by reference. Then pass it by value to
+any function that takes `&Colors`.
 
 ```python
 import ctypes as C
 import vive
-from vive.ffi import Bindings
+from vive.ffi import Bindings, Reader
 
 vive.build("palette", "palette.so")
 api = Bindings(C.CDLL("./palette.so"), "palette_api")
-create, add, count = map(api.bind, ("vive_create", "vive_add", "vive_count"))
+create, add = map(api.bind, ("vive_create", "vive_add"))
+borrow, count = map(api.bind, ("vive_borrow", "vive_count"))
 n = C.c_uint64()
 with api.owner("Palette") as p:
-    if not (create(p) and add(p, 0xabcdef) and count(p, C.byref(n))):
+    if not (create(p) and add(p, 0xabcdef)):
         raise RuntimeError("palette operation failed")
+    colors = Reader()
+    if not (borrow(p, C.byref(colors)) and count(colors, C.byref(n))):
+        raise RuntimeError("could not read colors")
     print(n.value)  # 1
 ```
 
-`api.owner_types` lists the available names. Each scope keeps the
-library loaded and the record at a fixed address. Its layout comes
-from that build. On exit, including an exception, the binding calls
+`api.owner_types` lists the names you can allocate. Here only `Palette`
+needs an owner. Each scope keeps the library loaded and the record at
+a fixed address. Its layout comes from that build.
+On exit, including an exception, the binding calls
 the record’s disposer if it still owns a value. A `take` can transfer
-that value to Vive.
+that value to Vive. Check `p.live` after the call to see if the owner
+still holds a value. A `False` status can mean a guard returned the
+value or a fault released it. See [how each exit affects ownership](../core/design/packages.md#give-the-owner-back-to-vive).
 
-Finish using borrowed results before editing, transferring or closing
-their owner. The Python binding cannot track references retained by
-the caller or prevent concurrent calls on the same address.
+A `Reader` holds [two pointers](../core/design/packages.md#read-a-field-without-creating-another-owner).
+It does not keep the owner alive. Finish using all borrowed results
+before editing, transferring or closing their owner. The Python binding
+cannot track retained references or prevent concurrent calls on the same address.
 
 ## Inspect a loop
 
@@ -281,7 +411,10 @@ For a package, `vive.export_package("packet", "raw-package")` writes the
 units reachable from the manifest exports and `package.h`. Repeating
 the call removes obsolete files marked as generated. Read the C
 filenames from `units` and the required runtime filenames from `runtime`. Both
-export APIs report the transitive inputs in `sources`. C generation needs
+export APIs report the transitive inputs in `sources`. For packages,
+this includes the paths used to reach each manifest and its resolved path.
+If `packet/` or a dependency is a symlink, switching to another checkout
+triggers a [live rebuild](#rebuild-on-edits-with-ninja). C generation needs
 source for every reachable worker. A dependency available only as a
 prebuilt object can participate in a native library build.
 
@@ -341,16 +474,21 @@ exit status.
 
 Staging collects the generated C, headers, required runtime files,
 `LICENSE`, `NOTICE` and a relocatable `sources.cmake` in one directory.
+The version and notices come from the wheel that supplies the imported
+`vive` module. Keep the matching `vive_compiler-*.dist-info`
+directory beside `vive/` when moving an installation.
 
 By default, package staging keeps a separate SQLite database for each manifest
 and compiler path under `$XDG_CACHE_HOME/vive/packages` (by default
 `~/.cache/vive/packages`). Use the same wheel installation and cache
-for checkouts that share work.
+for checkouts that share work. With `python -I`, staging runs the package
+driver in the same isolated interpreter and reads its report directly.
+The CMake function `vive_generate` uses this mode.
 
 ```sh
-python -m vive.stage packet generated --timings base.json
-python -m vive.stage next/packet next/generated --seed-from packet --timings next.json
-python -m vive.stage trial/packet trial/generated --reuse-from next/packet --timings trial.json
+python -I -m vive.stage packet generated --timings base.json
+python -I -m vive.stage next/packet next/generated --seed-from packet --timings next.json
+python -I -m vive.stage trial/packet trial/generated --reuse-from next/packet --timings trial.json
 ```
 
 To build a library directly, call
@@ -382,9 +520,8 @@ for project in checkouts:
 
 A key selects one writable cache for a package name and version under the
 same cache directory and compiler identity. Two installations of the same
-released wheel can share the key. Keep the matching `vive_compiler-*.dist-info`
-beside `vive/` when moving an installation. Release reuse assumes the
-installed wheel is unmodified. Its version, revision and platform tag
+released wheel can share the key. Release reuse assumes the installed
+wheel is unmodified. Its version, revision and platform tag
 identify the bundled compiler. The driver records file stamps per
 installation and still checks the project and its dependencies. Use a
 development wheel or source checkout for a custom compiler.
@@ -606,12 +743,21 @@ scheduling compilation, so package edits can add or remove workers.
 Staging preserves timestamps for unchanged files.
 
 `vive_generate` resolves its input relative to the source directory and its
-output relative to the build directory. To select a single procedure, use
+output relative to the build directory. A directory selects its manifest
+even if its name ends in `.vive`. To select a single procedure, use
 `vive_generate(packet/reader.vive generated read=vive_read)` and include
 `vive_read.abi.h`. For a handwritten Ninja rule, add `--depfile packet.d`
 to `python -m vive.stage`. The depfile targets `OUTPUT/sources.cmake` and
 belongs on the generator machine. Declare the generated C and headers as
 additional outputs and use `restat = 1`.
+
+Adding a local `std/` file can replace a bundled import. CMake watches
+for that file. A depfile watches its nearest existing directory until
+the file exists, so adding other entries there can also trigger staging.
+For symlinks in a source path, both builds watch each destination and
+the directory containing the link. Relative targets follow directory
+links before resolving `..`. Switching to an older destination still
+refreshes the generated code.
 
 ## Build and test the wheel
 
@@ -626,19 +772,28 @@ python3 -m pip wheel --no-deps ./python -w "$scratch/wheels"
 python3 -m venv "$scratch/test"
 "$scratch/test/bin/python" -m pip install --no-index --find-links="$scratch/wheels" vive-compiler
 CC=clang "$scratch/test/bin/python" -I python/smoke.py
+CC=clang CXX=clang++ "$scratch/test/bin/python" -I scripts/check_agent_guide.py --installed
 ```
 
-The [smoke test](smoke.py) builds a package twice, calls it with borrowed
-bytes and checks an installed library import. It rebuilds a C++ client
+The [smoke test](smoke.py) builds a package twice and calls it with borrowed
+bytes. It packs a client of the bundled standard library, removes its sources
+and runs the archive with a fresh cache. It also rebuilds a C++ client
 after a Surface edit and moves its staged sources for an offline build.
+The [guide runner](../scripts/check_agent_guide.py) exercises the programs in
+[Writing Vive](../docs/agent-guide.md) with the installed compiler and runtime.
+Add `--native` alongside `--installed` to compare the guide’s positional
+calls with compiled C.
 [Wheel CI](../.github/workflows/wheels.yml)
-runs the test outside the checkout on each native host before uploading the
+runs the smoke test outside the checkout on each native host before uploading the
 artifact. The three platform wheels share a Git version and include the
 Vive and Lean license notices.
 
-The wheel build uses `core/.lake/wheel` for the compiler. Generated programs
-use their package's build profile and C toolchain. For local iteration on
-uncommitted edits, add `-Cdev=true` to `pip wheel`. This skips compression
-and gives each build a unique version containing its base commit. Retain
-the edits to reproduce it. Use a clean, committed revision for release
-builds and distribute binaries through the [artifact workflow](../docs/artifacts/README.md).
+For local iteration, add `-Cdev=true` to `pip wheel`. Lake reuses the
+checkout’s compiled modules in `core/.lake/build` and rebuilds those affected
+by edits. The development wheel skips compression and gets a unique version
+containing its base commit. Keep your edits to reproduce it.
+
+Release wheels use a separate size-optimized build in `core/.lake/wheel`.
+Both kinds of wheel compile programs with the package’s build profile and C
+toolchain. Build releases from a clean, committed revision and distribute
+binaries through the [artifact workflow](../docs/artifacts/README.md).

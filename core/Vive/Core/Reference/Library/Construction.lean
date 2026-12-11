@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Library.Dialogue.Method
 import Vive.Core.Reference.Library.Dialogue.Visible
 
 /-! The construction library's contract parameterized by the
@@ -37,7 +38,7 @@ theorem implements {b : Bindings} (ok : checked p q b) : Implements p q inputs b
 /-- Recover the concrete methods from the monomorphized library body,
     and verify the entire dialogue with those targets. -/
 def bindings? (p : Checked) (q : CheckedProc) : Option {b : Bindings // checked p q b} := do
-  let [publisher,disposer] := (callees p q).map Prod.snd | none
+  let [publisher,disposer] := (callees p q).map (fun r => target r.decl.name r) | none
   let b := {publisher,disposer}
   if h : checked p q b then some ⟨b,h⟩ else none
 

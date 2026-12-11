@@ -24,7 +24,7 @@ omit key width final_ in
 private theorem advance (more : Pass p pol q v orig m (shift+8) P)
     (t : Indices) (hold : Arena v.n a b orig t src) (ranked : Ranked (part (words v) (shift+8)) v.n src)
     (s : Bank) : PC p pol q 68 m (state v a b shift t s) P := by
-  refine At.compute (g.body.site 68) 13 (add shift 8) rfl (At.jump (g.body.site 69) ?_)
+  refine At.bin (g.body.site 68) (add shift 8) rfl (At.jump (g.body.site 69) ?_)
   exact At.rebase (more _ _ _ t hold ranked) rfl
 
 omit key width final_ in
@@ -32,9 +32,9 @@ private theorem exchange (r : Round) (more : Pass p pol q r.v r.orig m (r.shift+
     (ranked : Ranked (part (words r.v) r.shift) r.n r.src) : r.EndAt p pol q m P := by
   intro t hold out s
   have sorted := ranked.pass (next r.low) (show Scattered r.d r.n r.src (chunk t r.b) from out)
-  refine At.write (g.body.site 65) 19 r.b.toUInt64 rfl ?_
-  refine At.write (g.body.site 66) 12 r.a.toUInt64 rfl ?_
-  refine At.write (g.body.site 67) 11 r.b.toUInt64 rfl ?_
+  refine At.set (g.body.site 65) r.b.toUInt64 rfl ?_
+  refine At.set (g.body.site 66) r.a.toUInt64 rfl ?_
+  refine At.set (g.body.site 67) r.b.toUInt64 rfl ?_
   exact At.rebase (advance g more t hold.flip sorted) rfl
 
 omit final_ in
@@ -43,8 +43,8 @@ private theorem check (lt : shift < 64) (more : Pass p pol q v orig m (shift+8) 
     (s : Bank) : PC p pol q 21 m (state v a b shift t s) P := by
   let val := variation (words v) v.n
   have fits : byte shift val < UInt64.size := Nat.lt_trans (byte_bound lt) (by decide)
-  refine At.compute (g.body.site 21) 15 (shifting val shift) rfl ?_
-  refine At.compute (g.body.site 22) 14 (byte_reg shift val) rfl ?_
+  refine At.bin (g.body.site 21) (shifting val shift) rfl ?_
+  refine At.bin (g.body.site 22) (byte_reg shift val) rfl ?_
   refine testEq (g.body.site 23) rfl rfl fits (show 0 < UInt64.size by decide) ?_ ?_
   · intro zero
     exact At.rebase (advance g more t hold (ranked.skip (next lt) (skip_iff.mp zero))) rfl

@@ -1,56 +1,54 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import io.vive
 
-private record Planet x:f64 y:f64 z:f64 vx:f64 vy:f64 vz:f64 mass:f64 derive copy forget
+private record Planet x y z vx vy vz mass:f64 derive copy forget
 
 places: word
 places bodies:buffer<Planet>
 
 # Initial positions are in AU, velocities in AU/day and masses in solar units.
-private fn add_body(edit bodies, x, y, z, vx, vy, vz, mass)
-  let days solar:f64
+private fn add_body(edit bodies, x y z vx vy vz mass:f64)
   # 365.24 days per year and 4*pi^2 mass units per solar mass.
-  fp.from_bits days 0x4076d3d70a3d70a4
-  fp.from_bits solar 0x4043bd3cc9be45de
-  let init_x init_y init_z init_vx init_vy init_vz init_mass:f64
-  fp.from_bits init_x x
-  fp.from_bits init_y y
-  fp.from_bits init_z z
-  fp.from_bits init_vx vx
-  fp.from_bits init_vy vy
-  fp.from_bits init_vz vz
-  fp.from_bits init_mass mass
-  body = Planet(init_x, init_y, init_z, init_vx*days, init_vy*days, init_vz*days, init_mass*solar)
+  days := 365.24
+  solar := 39.47841760435743
+  body = Planet(x y z, vx*days, vy*days, vz*days, mass*solar)
   buffer.put bodies body ?
 
 private fn system() -> bodies
   buffer.init bodies 5 ?
-  on fail drop(bodies)
+  using on fail bodies
   # Sun
-  invoke add_body bodies 0 0 0 0 0 0 0x3ff0000000000000 ?
+  add_body(edit bodies, 0 0 0 0 0 0 1)?
   # Jupiter
-  invoke add_body bodies 0x40135da0343cd92c 0xbff290abc01fdb7c 0xbfba86f96c25ebf0 0x3f5b32ddb8ec9209 0x3f7f88ff93f670b6 0xbf12199946debd80 0x3f4f49601333c135 ?
+  add_body(edit bodies,
+    4.841431442464721, -1.1603200440274284, -0.10362204447112311,
+    0.001660076642744037, 0.007699011184197404, -6.90460016972063e-5,
+    0.0009547919384243266)?
   # Saturn
-  invoke add_body bodies 0x4020afcdc332ca67 0x40107fcb31de01b0 0xbfd9d353e1eb467c 0xbf66abb60a8e1d76 0x3f747956257578b8 0x3ef829379cad4ac0 0x3f32bc5eeff5e6f8 ?
+  add_body(edit bodies,
+    8.34336671824458, 4.124798564124305, -0.4035234171143214,
+    -0.002767425107268624, 0.004998528012349172, 2.3041729757376393e-5,
+    0.0002858859806661308)?
   # Uranus
-  invoke add_body bodies 0x4029c9eacea7d9cf 0xc02e38e8d626667e 0xbfcc9557be257da0 0x3f6849383e87d954 0x3f637c044ac0ace1 0xbeff1983fedbfaa0 0x3f06e44607a13bd6 ?
+  add_body(edit bodies,
+    12.894369562139131, -15.111151401698631, -0.22330757889265573,
+    0.002964601375647616, 0.0023784717395948095, -2.9658956854023756e-5,
+    4.366244043351563e-5)?
   # Neptune
-  invoke add_body bodies 0x402ec267a905572a 0xc039eb5833c8a220 0x3fc6f1f393abe540 0x3f65f5c9e51b4320 0x3f5aad5736999d88 0xbf18f2070b7f9750 0x3f0b0213ca2d0eec ?
+  add_body(edit bodies,
+    15.379697114850917, -25.919314609987964, 0.17925877295037118,
+    0.0026806777249038932, 0.001628241700382423, -9.515922545197159e-5,
+    5.1513890204661145e-5)?
 
   # Offset the Sun's velocity so the total initial momentum is zero.
-  let px py pz:f64
-  fp.of_word px 0
-  fp.of_word py 0
-  fp.of_word pz 0
+  let px py pz:f64 = 0
   for i in 1..5
     body = bodies[i]
-    px = px + body.mass * body.vx
-    py = py + body.mass * body.vy
-    pz = pz + body.mass * body.vz
+    static for axis in [x y z]
+      p{axis} += body.mass * body.v{axis}
   sun = bodies[0]
-  sun.vx = -px / sun.mass
-  sun.vy = -py / sun.mass
-  sun.vz = -pz / sun.mass
+  static for axis in [x y z]
+    sun.v{axis} = -p{axis} / sun.mass
   bodies[0] = move sun
 
 private fn advance(edit bodies, dt:f64)
@@ -59,49 +57,43 @@ private fn advance(edit bodies, dt:f64)
     a = bodies[i]
     for j in i+1..5
       b = bodies[j]
-      dx = a.x - b.x
-      dy = a.y - b.y
-      dz = a.z - b.z
+      static for axis in [x y z]
+        d{axis} = a.axis - b.axis
       d2 = dx*dx + dy*dy + dz*dz
       fp.sqrt distance d2
       factor = dt / (d2 * distance)
-      static for (velocity, delta) in [(vx,dx), (vy,dy), (vz,dz)]
-        a.velocity = a.velocity - delta * b.mass * factor
-        b.velocity = b.velocity + delta * a.mass * factor
+      static for axis in [x y z]
+        a.v{axis} -= d{axis} * b.mass * factor
+        b.v{axis} += d{axis} * a.mass * factor
       bodies[j] = move b
     # All pairs involving i are finished.
-    a.x = a.x + dt*a.vx
-    a.y = a.y + dt*a.vy
-    a.z = a.z + dt*a.vz
+    static for axis in [x y z]
+      a.axis += dt*a.v{axis}
     bodies[i] = move a
 
-private fn energy(planets:ref<buffer<Planet>>) -> result:f64
-  let total half dx dy dz d2 distance:f64
-  fp.of_word total 0
-  fp.from_bits half 0x3fe0000000000000
+private fn energy(planets:&buffer<Planet>) -> result:f64
+  let dx dy dz d2 distance:f64
+  total := 0.0
   for i in 0..5
     a = planets[i]
-    total = total + half*a.mass * (a.vx*a.vx + a.vy*a.vy + a.vz*a.vz)
+    total += 0.5*a.mass * (a.vx*a.vx + a.vy*a.vy + a.vz*a.vz)
     for j in i+1..5
       b = planets[j]
-      dx = a.x - b.x
-      dy = a.y - b.y
-      dz = a.z - b.z
+      static for axis in [x y z]
+        d{axis} = a.axis - b.axis
       d2 = dx*dx + dy*dy + dz*dz
       fp.sqrt distance d2
-      total = total - a.mass*b.mass / distance
+      total -= a.mass*b.mass / distance
   return total
 
 fn n_body(edit out:Stream, steps)
-  invoke system bodies ?
-  on fail drop(bodies)
-  let dt initial final:f64
+  using bodies := system()?
+  let initial final:f64
   # One time step is 0.01 years.
-  fp.from_bits dt 0x3f847ae147ae147b
+  dt := 0.01
   initial = energy(&bodies)?
   print_real(edit out, initial)?
   for i in 0..steps
     advance(edit bodies,dt)?
   final = energy(&bodies)?
   print_real(edit out, final)?
-  drop bodies

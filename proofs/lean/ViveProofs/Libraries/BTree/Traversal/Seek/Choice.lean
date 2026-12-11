@@ -44,7 +44,7 @@ theorem choose (bound : i ≤ t.count) (match_ : t.inside_ i k) (u : Bank) : PC 
       have here : at_ x.reverse (t.rank (i-1)) = rest x.reverse (t.left i) (t.right i) := by
         simp [at_,rest,Node.left,nz,back]
       have val : i.toUInt64 - 1 = (i-1).toUInt64 := (congrArg (fun k : Nat => k.toUInt64 - 1) (show i = i-1+1 by omega)).trans (dec _)
-      refine At.compute (w.body.site 27) 17 val rfl ?_
+      refine At.bin (w.body.site 27) val rfl ?_
       refine push w (a:=a) (w.body.site 28) (i-1) room pos.ready.fits rfl rfl ?_
       exact At.rebase (down _ bound match_ _ ⟨here ▸ ok,fun _ => space⟩) rfl
 
@@ -65,7 +65,7 @@ theorem equal (lt : i < t.count) (tie : v.Tied x.needle (t.rank i)) (u : Bank) :
     refine At.zero (w.body.site 20) x.reverse rfl ?_ ?_
     · intro forward
       have k_ : k = t.rank i+1 := by simpa [Query.equalLeft,strict,forward] using where_
-      refine At.compute (w.body.site 21) 15 (inc i) rfl ?_
+      refine At.bin (w.body.site 21) (inc i) rfl ?_
       exact At.rebase (choose w x links pos down lt (k_ ▸ t.equalNext lt)) rfl
     · intro reverse_
       have k_ : k = t.rank i := by simpa [Query.equalLeft,strict,reverse_] using where_

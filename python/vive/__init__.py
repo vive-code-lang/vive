@@ -1,12 +1,8 @@
 """Compile Vive programs with the installed toolchain."""
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-import json
 import os
-import subprocess
 import sys
-import sysconfig
-import tempfile
 
 _ROOT = Path(__file__).resolve().parent
 compiler = _ROOT / "libexec/vive/bin/compiler"
@@ -15,19 +11,38 @@ stdlib = _ROOT / "std"
 cmake = _ROOT / "Vive.cmake"
 
 
+def _version():
+    return (_ROOT / "version").read_text().strip()
+
+
+def _licenses():
+    return _ROOT.parent / f"vive_compiler-{_version()}.dist-info/licenses"
+
+
 def _package(*args):
     # Keep the package driver's private modules and overrides out of the caller.
     return ([sys.executable, "-I", _ROOT / "tools/packages/build.py", *args],
             dict(os.environ, VIVE_PACKAGE_CORE=str(compiler)))
 
 
-def _run(command, env=None) -> str:
+def _run(command, env=None, *, cwd=None, stdout=None, check=True):
+    # The CLI execs the compiler directly. Load build dependencies only
+    # when a Python caller requests a build or export.
+    import subprocess
+
     try:
-        return subprocess.run(command, env=env, check=True, capture_output=True, text=True).stdout
+        return subprocess.run(command, env=env, cwd=cwd, check=check, text=True,
+                              stdout=stdout or subprocess.PIPE, stderr=subprocess.PIPE).stdout
     except subprocess.CalledProcessError as error:
         if error.stderr:
             error.add_note(error.stderr.rstrip("\n"))
         raise
+
+
+def _package_report(*args) -> dict:
+    import json
+
+    return json.loads(_run(*_package(*args)))
 
 
 def _cache_options(cache, cache_key, reuse_from, seed_from):
@@ -50,7 +65,7 @@ def build(project: str | Path, output: str | Path, *, kind: str = "shared",
     for option, value in (("--cc", cc), ("--header", header)):
         if value is not None:
             args.extend((option, value))
-    return json.loads(_run(*_package(*args)))
+    return _package_report(*args)
 
 
 def export_package(project: str | Path, directory: str | Path, *,
@@ -58,34 +73,42 @@ def export_package(project: str | Path, directory: str | Path, *,
                    reuse_from: str | Path | None = None, seed_from: str | Path | None = None) -> dict:
     """Emit package.h and C units for manifest exports. Return units, runtime and inputs."""
     options = _cache_options(cache, cache_key, reuse_from, seed_from)
-    return json.loads(_run(*_package("emit", project, "-o", directory, *options)))
+    return _package_report("emit", project, "-o", directory, *options)
 
 
 def build_extension(project: str | Path, output: str | Path, *, prefix: str = "PY",
                     cache: str | Path | None = None, cc: str | None = None,
                     cflags: Sequence[str] = (), ldflags: Sequence[str] = ()) -> Path:
     """Link a Surface module for the current CPython. Give output its importable filename."""
+    import sysconfig
+    from .tools.native_build_inputs import locked
+    from .tools.native_objects import build_client
+
     output = Path(output)
-    output.parent.mkdir(parents=True, exist_ok=True)
     cc = cc or os.environ.get("CC", "clang")
     flags = ["-fvisibility=hidden", "-I" + sysconfig.get_path("include"), *cflags]
     darwin = ["-undefined", "dynamic_lookup"] if sys.platform == "darwin" else []
-    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
-        work = Path(tmp)
-        library = work / "workers.a"
+    work = output.parent / ".vive" / output.name
+    library = work / "workers.a"
+
+    def link(module):
+        return [cc, "-std=c11", "-O3", "-shared", "-fPIC", *flags, *darwin,
+                "-I", work, "-I", runtime, "-I", _ROOT, "-DVIVE_PY_PREFIX=" + prefix,
+                "-x", "c", _ROOT / "packages/cpython/module.h", "-x", "none", library,
+                *ldflags, "-pthread", "-lm", "-o", module]
+
+    with locked(output):
         build(project, library, kind="static", header=work / "package.h",
               cc=cc, cflags=flags, cache=cache)
-        module = work / "extension.so"
-        _run([cc, "-std=c11", "-O3", "-shared", "-fPIC", *flags, *darwin,
-              "-I", work, "-I", runtime, "-I", _ROOT, "-DVIVE_PY_PREFIX=" + prefix,
-              "-x", "c", _ROOT / "packages/cpython/module.h", "-x", "none", library,
-              *ldflags, "-pthread", "-lm", "-o", module])
-        module.replace(output)
+        build_client(output, link, cwd=Path.cwd(), run=_run, strict_trace=False)
     return output
 
 
 def export(source: str | Path, symbols: Mapping[str, str], directory: str | Path) -> dict:
     """Emit a batch of procedure → C symbol pairs. Return declarations and dependencies."""
+    import json
+    import tempfile
+
     with tempfile.TemporaryDirectory() as tmp:
         manifest = Path(tmp) / "interface.json"
         _run([compiler, "export-many", "--interface", manifest, source, directory,

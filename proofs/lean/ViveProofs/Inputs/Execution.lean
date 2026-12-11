@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import ViveProofs.Inputs.Flow
 import Vive.Core.ScalarForwarding
-import Vive.Core.ByteInputsProof
+import Vive.Core.Reference.Preparation
 
 /-! Selected word and descriptor positions keep the original slot
     value at every live reference-machine visit. This includes
@@ -12,14 +13,11 @@ open Vive.Core Reference
 
 theorem Kind.primitive {k : Kind} (permit : k.permits p i (.step op y n)) (run : runOp policy s m op = .ok out) :
     out.slots[i]? = s[i]? := by
-  by_cases call_ : ∃ name ts args ws, op = .call name ts args ws
-  · obtain ⟨_,_,_,_,rfl⟩ := call_
-    contradiction
-  have non : ∀ name ts args ws, op ≠ .call name ts args ws := fun _ _ _ _ e => call_ ⟨_,_,_,_,e⟩
+  rcases Machine.call_or_primitive op with ⟨_,_,_,_,rfl⟩ | non
+  · contradiction
   cases k
   · rw [Kind.permits.eq_2 _ _ _ _ _ non] at permit
-    obtain ⟨w,known,except⟩ := Range.preservesSlot_on_edge permit out.ok
-    exact Range.reference_writes run known i except
+    exact Range.preservesSlot_sound run permit
   · rw [Kind.permits.eq_3 _ _ _ _ _ non] at permit
     exact ScalarInputs.primitive_keeps run permit
 
@@ -30,20 +28,13 @@ private theorem observed {k : Kind} (permit : k.permits p i (.step op y n)) (ste
 theorem returned (prepared : prepareCall s args ws = .ok (some (actual,parents)))
     (known : ∀ j, (i,j) ∈ args.zipIdx → result[j]? = actual[j]?) :
     (restoreArgs (moveArgs s args) args (restoreParents parents result))[i]? = s[i]? := by
-  by_cases passed : i ∈ args
-  · by_cases bound : i < s.size
-    · rw [Array.getElem?_eq_getElem bound,←getElem!_pos s i bound]
-      obtain ⟨j,here⟩ := List.mem_iff_getElem?.mp passed
-      apply ByteInputs.call_restore (by simpa [moveArgs_size] using bound) ⟨(i,j),List.mk_mem_zipIdx_iff_getElem?.mpr here,rfl⟩
-      rintro ⟨a,j⟩ pair rfl
-      exact ByteInputs.restores_input prepared pair (known _ pair)
-    · rw [Array.getElem?_eq_none (Nat.le_of_not_gt bound),Array.getElem?_eq_none]
-      simpa [restoreArgs_size,moveArgs_size] using Nat.le_of_not_gt bound
-  · exact Range.call_other _ _ _ _ passed
+  apply Range.restore_preserves_slot
+  intro j pair
+  exact restore_input prepared (List.mem_zipIdx_iff_getElem?.mp pair) (known j pair)
 
 theorem at_entry (prepared : prepareCall s args ws = .ok (some (actual,parents)))
     (m : (i,j) ∈ args.zipIdx) : (entrySlots q actual)[j]? = actual[j]? := by
-  rw [entrySlots,Array.getElem?_append_left]
+  rw [entrySlots_arg]
   rw [prepare_size prepared]
   exact (List.getElem?_eq_some_iff.mp (List.mk_mem_zipIdx_iff_getElem?.mp m)).1
 

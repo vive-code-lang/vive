@@ -1,12 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Headers.Parameters
-import ViveProofs.Parser.Declarations.Lists
+import ViveProofs.Parser.Lists.Syntax
 
 /-! References to a branded frame group and its optional state. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor)
 open Vive.Surface.Frame.Logical (frameState frameStates)
-open Declarations (Separated commaList_iff)
 
 inductive State (s : Cursor) : String → Cursor → Prop
   | group (pct : (token s).text = "%") (group : Symbol (advance s) name t) (plain : (token t).text ≠ ".") :

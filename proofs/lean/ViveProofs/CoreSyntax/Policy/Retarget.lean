@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Allocation.Instances
 import Vive.Core.Check.Requirements
 import ViveProofs.CoreSyntax.Policy.Sites
 
@@ -6,16 +7,15 @@ import ViveProofs.CoreSyntax.Policy.Sites
     PC. Selection can retarget it to a concrete implementation.
     The permit-bearing declaration and source row are intact. -/
 namespace ViveProofs.CoreSyntax.Policy
-open Vive.Core (Checked CheckedProc Instr)
+open Vive.Core (Checked CheckedProc Instr ProcInstance)
 open Vive.Core.AdmissionInstances (Dispatch calls bindCalls nameInstances dispatchFor prepare)
-open Vive.Core.Requirements (Application)
 open Inventory (Limited)
 
-def Picks (q : CheckedProc) (pc : Nat) (d : Dispatch) (app : Application) :=
+def Picks (q : CheckedProc) (pc : Nat) (d : Dispatch) (app : ProcInstance) :=
   ∃ ins args windows y n, q.code[pc]? = some ins ∧
     calls d.methods d.names [] ins (!q.decl.params.isEmpty) = .step (.call app.name app.types args windows) y n
 
-def Selection (p : Checked) (q : CheckedProc) (pc : Nat) (initial : Application) (target : CheckedProc) (next : Application) :=
+def Selection (p : Checked) (q : CheckedProc) (pc : Nat) (initial : ProcInstance) (target : CheckedProc) (next : ProcInstance) :=
   (target = q ∧ next = initial) ∨ ∃ insts, p.methodInstances p.needsLogicalInstances = .ok insts ∧
     let d := dispatchFor p (nameInstances p insts)
     target = bindCalls d [] q ∧ Picks q pc d next
@@ -23,20 +23,13 @@ def Selection (p : Checked) (q : CheckedProc) (pc : Nat) (initial : Application)
 theorem Selection.decl (picked : Selection p q pc a t b) : t.decl = q.decl := by
   rcases picked with ⟨rfl,_⟩ | ⟨_,_,rfl,_⟩ <;> rfl
 
-private theorem intended : ∃ (a : Application),
-    calls methods names [] (.step (.call n ts args windows) y z) symbolic =
-      .step (.call a.name a.types args windows) y z := by
-  unfold calls
-  dsimp only
-  split
-  · exact ⟨⟨_,_⟩,rfl⟩
-  · split <;> exact ⟨⟨_,_⟩,rfl⟩
-
 theorem rebound (d : Dispatch) (site : Limited q pc ln app ps) :
     ∃ a, Picks q pc d a ∧ Limited (bindCalls d [] q) pc ln a ps := by
   obtain ⟨hit,perms,args,ws,y,z,loc⟩ := site
-  obtain ⟨a,chosen⟩ := intended (methods := d.methods) (names := d.names) (symbolic := !q.decl.params.isEmpty)
-    (n := app.name) (ts := app.types) (args := args) (windows := ws) (y := y) (z := z)
+  let a := Vive.Core.AdmissionInstances.callTarget d.methods d.names app (!q.decl.params.isEmpty)
+  have chosen : calls d.methods d.names [] (.step (.call app.name app.types args ws) y z)
+      (!q.decl.params.isEmpty) = .step (.call a.name a.types args ws) y z := by
+    simp [calls,ProcInstance.ofCall_empty,a]
   obtain ⟨r,_,index⟩ := Vive.Core.AdmissionInstances.bindCalls_reads d [] q loc
   rw [chosen,Vive.Core.ReadMap.instruction,r.call] at index
   exact ⟨a,⟨_,_,_,_,_,loc,chosen⟩,hit,perms,_,_,_,_,index⟩

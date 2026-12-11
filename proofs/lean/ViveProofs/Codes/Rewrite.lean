@@ -53,8 +53,7 @@ private theorem label_at (ts : Array Token) (inside : i < ts.size) :
 def fragment (codes : Codes) (path : String) (before : List Token) (t : Token)
     (family member : String) (read := CodeRead.ordinal) (reader : Option ColumnReader := none) : Except String (List Token) :=
   match group? codes family with
-  | none => failAt path t.toSite "S_SYNTAX" (if member == "[" then s!"unknown code family '{family}'"
-      else s!"unknown code '{family}::{member}'")
+  | none => failAt path t.toSite "S_SYNTAX" (codes.unknownFamily family (if member == "[" then none else some member))
   | some group =>
     if member = "[" ∧ before.getLast?.any (·.text == "in") then .ok [{t with text := "["}]
     else if member = "*" then
@@ -71,9 +70,9 @@ def fragment (codes : Codes) (path : String) (before : List Token) (t : Token)
         | .ordinal => .ok [token t i]
         | .column table =>
           match reader with
-          | none => .ok [t.toSite.token table,t.toSite.token "[",token t i,t.toSite.token "]"]
+          | none => .ok [table.token t.toSite,t.toSite.token "[",token t i,t.toSite.token "]"]
           | some get =>
-            match get group table i with
+            match get group table.table i with
             | .error e => failAt path t.toSite "S_SYNTAX" e
             | .ok n => .ok [{t with text := n}]
 
@@ -103,7 +102,7 @@ theorem expansion {family : String} (out : Array Token) :
         by_cases fits : i < 64 <;> cases mask <;>
           simp [fits,CodeGroup.bit,failAt,token,Except.map,bind,Except.bind,pure,Except.pure]
         all_goals cases reader <;> simp
-        all_goals rename_i tab read; cases read g tab i <;> simp
+        all_goals rename_i tab read; cases read g tab.table i <;> simp
 
 /-- The scanner preserves the full output prefix and pinpoints the first error. -/
 inductive RewriteCells (reader : Option ColumnReader) (codes : Codes) (path : String) :

@@ -7,23 +7,21 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, Provider, export, load
-from surface.tests.component import test_mutable_bytes as mutable_tests
+from surface.tests.fixtures.byte_views import SourceOnlyBytes, mutable_interface
 from surface.tools import context
 
 HERE = Path(__file__).resolve().parents[1] / 'libraries/byte-values'
 
 
 def interface():
-    data = deepcopy(mutable_tests.interface())
+    data = mutable_interface()
     proc = deepcopy(next(p for p in data['procedures'] if p['name'] == 'write_then_refuse'))
     proc['name'] = 'write_zero_error'
     data['procedures'].append(proc)
     return data
 
 
-class ByteValues(unittest.TestCase):
-    setUp = mutable_tests.MutableBytes.setUp
-
+class ByteValues(SourceOnlyBytes):
     @classmethod
     def setUpClass(cls):
         cls.apis = json.loads((HERE / 'APIS.json').read_text())['entries']
@@ -56,10 +54,16 @@ class ByteValues(unittest.TestCase):
                     with self.subTest(entry=key): self.assertEqual(value.api(entry), expected)
                 self.assertEqual(value.functions['read']['access'], {'input': 'edit' if mutable else 'view'})
 
-    def test_all_twelve_frozen_refusal_policies(self):
+    def test_checked_returns_and_remaining_projection_refusals(self):
         template = self.refusals['template']
         for row in self.refusals['normal'] + self.refusals['additional'][:2]:
             source = template.replace('EXPRESSION', row['expression'])
+            if row['id'] in {'F01-raw-index', 'F02-raw-length'}:
+                # The declared Byte result now supplies the conversion at the read.
+                explicit = template.replace('EXPRESSION', f"Byte({row['expression']})")
+                with self.checked(source) as direct, self.checked(explicit) as control:
+                    self.assertEqual(export(direct, 'run')[0], export(control, 'run')[0])
+                continue
             if row['id'] == 'F09-bool-position': source = source.replace('index:Index', row['parameter'])
             if row['id'] == 'F10-nominal-shadow':
                 source = source.replace('pub domain Index=', row['declaration'] + ' pub domain Index=')
@@ -77,8 +81,7 @@ class ByteValues(unittest.TestCase):
             for expression in ['Byte(input[index])', 'Byte(input.len)']:
                 with self.subTest(raw_library=raw, expression=expression):
                     # Legacy CONTROL may reject at parsing/type admission first;
-                    # the invariant is no new projection permission. The twelve
-                    # frozen normal-profile diagnostic forecasts stay exact.
+                    # the internal profile still grants no byte projection.
                     with self.assertRaises(Diagnostic):
                         with self.checked(template.replace('EXPRESSION', expression),
                                           profile='control', raw_library=raw): pass

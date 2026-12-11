@@ -1,3 +1,4 @@
+import Vive.Core.Optimize.EffectSummary
 import Vive.Compiler.Load
 import Vive.Core.Optimize.Loops.AccessSummary
 import Vive.Core.Optimize.Loops.Backing
@@ -110,7 +111,7 @@ end")
   let copy ← IO.ofExcept (g.procedure "copy_pixel")
   let some memory := AccessSummary.project? effects "copy_pixel" #[{},{},{}] | throw (IO.userError "lost copy")
   check (memory.accesses == #[⟨0,⟨some 2,0⟩,1,false⟩,⟨1,⟨some 2,0⟩,1,true⟩]) "copy footprint lost its source"
-  let backing := effects.backings copy #[0,1]
+  let backing := effects.backings copy.slotTable #[0,1]
   check (backing.separationAt 0 false 0 1 == .guard 0 1) "overlapping host arguments need a guard"
 
 private def siblingReturns : IO Unit := do
@@ -156,7 +157,7 @@ fn rebound(src:bytes, n overlap:word) -> left right:bytes
     let (ok,after) ← run graph draw #[view n,value 2] (Array.replicate n 0)
     check (ok == success && after == expected) "changed writes on a repeated split"
 
-def main : IO Unit := do
+def LoopPlanCases.calls : IO Unit := do
   siblingReturns
   planar
   mjpeg

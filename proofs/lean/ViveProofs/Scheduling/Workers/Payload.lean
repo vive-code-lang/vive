@@ -12,7 +12,7 @@ def Unowned (env : TypeEnv) (t : Ty) := t.spelling ∉ env.ownerTypes
 /-- A worker payload has a finite derivation. Every nominal layer is
     unowned. The rule for a sum covers every arm, including empty payloads. -/
 inductive Copyable (env : TypeEnv) : Ty → Prop where
-  | scalar (free : Unowned env (.named n)) (decl : n = "Bool" ∨ n ∈ env.domains) :
+  | scalar (free : Unowned env (.named n)) (decl : n = "Bool" ∨ (env.domain (.named n)).isSome) :
       Copyable env (.named n)
   | record (free : Unowned env (.named n)) (decl : env.records[n]? = some fs)
       (fields : fs ≠ #[]) (all : ∀ f ∈ fs, Copyable env f.2) : Copyable env (.named n)
@@ -23,10 +23,10 @@ inductive Copyable (env : TypeEnv) : Ty → Prop where
 
 private theorem layer_named (env : TypeEnv) (f : Ty → Bool) (n) :
     Payload.layer env f (.named n) ↔ Unowned env (.named n) ∧
-      ((n = "Bool" ∨ n ∈ env.domains) ∨
+      ((n = "Bool" ∨ (env.domain (.named n)).isSome) ∨
        (∃ fs : Fields, env.records[n]? = some fs ∧ fs ≠ #[] ∧ ∀ t ∈ fs, f t.2) ∨
        (∃ arms : Variants, env.sums[n]? = some arms ∧ ∀ arm ∈ arms, ∀ t ∈ arm.2, f t)) := by
-  unfold Payload.layer TypeEnv.isScalar TypeEnv.isRecord TypeEnv.fields TypeEnv.isOutcome TypeEnv.alternatives TypeEnv.domain
+  unfold Payload.layer TypeEnv.isScalar TypeEnv.isRecord TypeEnv.fields TypeEnv.isOutcome TypeEnv.alternatives
   simp only [Std.HashMap.getD_eq_getD_getElem?,Std.HashMap.contains_eq_isSome_getElem?,
     Bool.and_eq_true,Bool.or_eq_true,Array.all_eq_true_iff_forall_mem]
   cases env.records[n]? <;> cases env.sums[n]? <;> simp [Unowned,or_assoc,and_assoc]
@@ -88,19 +88,34 @@ theorem copyable_result (env a b) :
 
 /-- The launch error has a named numeric declaration whose only value is zero. -/
 def Parent (env : TypeEnv) (t : Ty) :=
-  ∃ a n, t = .result a (.named n) ∧ Copyable env a ∧ env.domains[n]? = some ⟨0,0⟩
+  ∃ a n, t = .result a (.named n) ∧ Copyable env a ∧ env.domains[n]? = some (.interval 0 0)
 
 private theorem singleton (d : Option NumericDomain) :
-    d.any (fun v => v.lower == 0 && v.upper == 0) ↔ d = some ⟨0,0⟩ := by
+    d.any (fun v => v.lower == 0 && v.upper == 0) ↔ d = some (.interval 0 0) := by
   cases d with
   | none => simp
-  | some v => cases v; simp
+  | some v =>
+    cases v with
+    | interval lo hi => simp [NumericDomain.lower,NumericDomain.upper]
+    | integer r =>
+      rcases r with ⟨s,w⟩
+      cases s <;> cases w <;>
+        simp [NumericDomain.upper,Vive.Core.IntRep.upper,Vive.Core.IntRep.bits,Vive.Core.IR.WordWidth.bits]
+
+private theorem declared_zero (env : TypeEnv) (n : String) :
+    env.domain (.named n) = some (.interval 0 0) ↔ env.domains[n]? = some (.interval 0 0) := by
+  simp only [TypeEnv.domain]
+  cases env.domains[n]? <;> simp
+  cases h : Intrinsic.lookup? n env.declared with
+  | none => simp
+  | some b =>
+    cases b <;> simp
 
 theorem parent_result_iff (env t) : parentResult env t ↔ Parent env t := by
   cases t with
   | result a b =>
     rw [parentResult,Bool.and_eq_true,copyable_iff,singleton]
-    cases b <;> simp [Parent,TypeEnv.domain,and_assoc]
+    cases b <;> first | solve | simp [Parent,declared_zero,and_assoc] | simp [Parent,TypeEnv.domain,and_assoc]
   | _ => simp [Parent,parentResult]
 
 end ViveProofs.Scheduling.Workers

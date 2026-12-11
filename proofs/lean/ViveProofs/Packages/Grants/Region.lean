@@ -207,13 +207,7 @@ theorem measures (ok : Foreign.checkLayout d = .ok ()) :
   exact ⟨w,s,a,args,mode,abi,⟨t,elem⟩,⟨input,yes,no⟩,⟨word,fresh⟩,last⟩
 
 private theorem declaration (ok : Check.checkDecl p d mode = .ok ())
-    (leaf : d.nativeLeaf = some (.region address extent)) :
-    (if address == "initialize" && extent == "-" then Foreign.checkInitialize d p.records
-     else if address == "construct" && extent == "-" then Foreign.checkRegionWorker d address
-     else if address == "location" && extent == "-" then Foreign.checkLocation d
-     else if address == "layout" && extent == "-" then Foreign.checkLayout d
-     else if address == "edit" && extent == "-" then Foreign.checkRegionWorker d address
-     else Foreign.checkRegion d p.records address extent) = .ok () := by
+    (leaf : d.nativeLeaf = some (.region op)) : Foreign.checkRegionOp d p.records op = .ok () := by
   unfold Check.checkDecl at ok
   simp only [leaf,Bool.false_eq_true,if_true,if_false,pure_bind] at ok
   repeat' obtain ⟨_,header,ok⟩ := Result.bind_ok ok
@@ -246,13 +240,13 @@ theorem edit_worker (ok : Foreign.checkEditWorker d t types = .ok ()) : Edit d t
   refine ⟨sizes.2.2.1, sizes.2.2.2, ?_⟩
   simp only [pure_bind] at ok
   rintro ⟨⟨a,b⟩,i⟩ mem
-  have pair := Check.forM_ok ok mem
+  have pair := Result.forM_ok ok mem
   dsimp only at pair
   split at pair <;> first | contradiction | exact edit_pair (by assumption)
 
 /-- Find the lexical worker before specialization or method selection. -/
 private theorem scoped_target (ok : Check.checkDecl p d mode = .ok ())
-    (route : d.nativeLeaf = some (.region op "-")) (header : Foreign.checkRegionWorker d op = .ok ()) :
+    (route : d.nativeLeaf = some (.region op)) (header : Foreign.checkRegionWorker d op = .ok ()) :
     ∃ n ts t, d.callback = some (n,ts) ∧ Check.findProc p n = .ok t ∧
       Foreign.checkDriverCallback d t ts p.records = .ok () := by
   unfold Foreign.checkRegionWorker at header
@@ -268,7 +262,7 @@ private theorem scoped_target (ok : Check.checkDecl p d mode = .ok ())
   exact ⟨n,ts,t,cb,found,via⟩
 
 theorem edit_target (ok : Check.checkDecl p d mode = .ok ())
-    (route : d.nativeLeaf = some (.region "edit" "-")) :
+    (route : d.nativeLeaf = some (.region .edit)) :
     ∃ n ts t, d.callback = some (n,ts) ∧ Check.findProc p n = .ok t ∧ Edit d t ts := by
   obtain ⟨n,ts,t,cb,found,via⟩ := scoped_target ok route (declaration ok route)
   unfold Foreign.checkDriverCallback at via
@@ -301,7 +295,7 @@ theorem producer_worker (ok : Foreign.checkProducer d t types records = .ok ()) 
   exact ⟨a,b,f,arg,item,frame,args,by simpa only [and_assoc] using And.intro shape.2.2 stored⟩
 
 theorem producer_target (ok : Check.checkDecl p d mode = .ok ())
-    (route : d.nativeLeaf = some (.region "construct" "-")) :
+    (route : d.nativeLeaf = some (.region .construct)) :
     ∃ n ts t, d.callback = some (n,ts) ∧ Check.findProc p n = .ok t ∧ Produced p.records d t ts := by
   obtain ⟨n,ts,t,cb,found,via⟩ := scoped_target ok route (declaration ok route)
   unfold Foreign.checkDriverCallback at via
@@ -310,20 +304,21 @@ theorem producer_target (ok : Check.checkDecl p d mode = .ok ())
   exact ⟨n,ts,t,cb,found,producer_worker via⟩
 
 theorem checked (ok : check p = .ok image) (entry : q ∈ image.procs)
-    (leaf : q.decl.nativeLeaf = some (.region address extent)) :
-    if address == "initialize" && extent == "-" then
+    (leaf : q.decl.nativeLeaf = some (.region op)) :
+    match op with
+    | .initialize =>
       ∃ a v f, Initialization p.records (Admission.contract q.decl) a v f
-    else if address == "construct" && extent == "-" then
+    | .construct =>
       ∃ o : Admission.Origin, o.Produces p false {} image ∧
         ∃ n ts t, Check.findProc o.source n = .ok t ∧ Produced o.source.records (Admission.contract q.decl) t ts
-    else if address == "location" && extent == "-" then
+    | .location =>
       Located (Admission.contract q.decl)
-    else if address == "layout" && extent == "-" then
+    | .layout =>
       ∃ w s a, Measurement (Admission.contract q.decl) w s a
-    else if address == "edit" && extent == "-" then
+    | .edit =>
       ∃ o : Admission.Origin, o.Produces p false {} image ∧
         ∃ n ts t, Check.findProc o.source n = .ok t ∧ Edit (Admission.contract q.decl) t ts
-    else ∃ r ∈ image.records, Contract p.records q.decl r address extent := by
+    | .lend address extent => ∃ r ∈ image.records, Contract p.records q.decl r address extent := by
   obtain ⟨o,source⟩ := check_bodies ok
   obtain ⟨d,mem,eq⟩ := source.contract entry
   have provider : q.decl.nativeLeaf = d.nativeLeaf := by
@@ -333,45 +328,35 @@ theorem checked (ok : check p = .ok image) (entry : q ∈ image.procs)
   have decl := (Check.local_decl (Check.declaration_local source.declarations mem)).1
   have result := declaration decl selected
   simp only [Admission.declaredContract,selected,Option.isSome_some,Bool.true_or,if_true] at eq
-  split <;> rename_i route
-  · rw [if_pos route] at result
+  cases op with
+  | «initialize» =>
     rw [eq,←source.records]
     exact initializes result
-  rw [if_neg route] at result
-  split <;> rename_i produce
-  · obtain ⟨a,b⟩ := Bool.and_eq_true_iff.mp produce
-    rw [eq_of_beq a,eq_of_beq b] at selected
+  | construct =>
     obtain ⟨n,ts,t,_,found,matched⟩ := producer_target decl selected
     rw [eq]
     exact ⟨o,source,n,ts,t,found,matched⟩
-  rw [if_neg produce] at result
-  split <;> rename_i location
-  · rw [if_pos location] at result
+  | location =>
     rw [eq]
     exact locates result
-  rw [if_neg location] at result
-  split <;> rename_i layout
-  · rw [if_pos layout] at result
+  | layout =>
     rw [eq]
     exact measures result
-  rw [if_neg layout] at result
-  split <;> rename_i edit
-  · obtain ⟨a,b⟩ := Bool.and_eq_true_iff.mp edit
-    rw [eq_of_beq a,eq_of_beq b] at selected
+  | edit =>
     obtain ⟨n,ts,t,_,found,matched⟩ := edit_target decl selected
     rw [eq]
     exact ⟨o,source,n,ts,t,found,matched⟩
-  rw [if_neg edit] at result
-  obtain ⟨_,r,record,frame⟩ := admitted result
-  refine ⟨r,(check_records ok).mem_iff.mpr ?_,?_⟩
-  · rw [←source.records]
-    exact record
-  · unfold Contract
-    rw [eq,←source.records]
-    exact frame
+  | lend address extent =>
+    obtain ⟨_,r,record,frame⟩ := admitted result
+    refine ⟨r,(check_records ok).mem_iff.mpr ?_,?_⟩
+    · rw [←source.records]
+      exact record
+    · unfold Contract
+      rw [eq,←source.records]
+      exact frame
 
 theorem authorized (allow : Exports.Authorized p trusted) (entry : q ∈ p.procs)
-    (leaf : q.decl.nativeLeaf = some (.region address extent)) :
+    (leaf : q.decl.nativeLeaf = some (.region op)) :
     ("region:" ++ q.decl.origin) ∈ trusted ∧
       ∀ r a, Storage.Owns p.records (Storage.slots q) r a → a.callee? = none → r.origin ∈ trusted :=
   ⟨by simpa only [Exports.LeafGrants,leaf] using allow.leaves q entry, fun _ _ => Storage.trusted allow.storage entry⟩

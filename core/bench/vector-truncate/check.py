@@ -1,9 +1,9 @@
 """Compare suffix disposal, retained capacity and original payloads with Rust Vec."""
 import argparse
-import json
 import os
 from pathlib import Path
 import subprocess as sp
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -11,6 +11,9 @@ CORE = HERE.parents[1]
 BIN = CORE / ".lake/build/bin"
 SOURCE = HERE / "suffix.vive"
 MASK = (1 << 64) - 1
+
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import check_owner_calls, native_rows
 
 
 def expected(n, boundary, mode, deny):
@@ -34,6 +37,11 @@ def expected(n, boundary, mode, deny):
         h = (h * 33 + i) & MASK
         drops.append(i)
     return True, h, n + 3, drops
+
+
+def trace(case, deny):
+    ok, h, attempts, drops = expected(*case, deny)
+    return ok, h, attempts, [(item + 1, 16, item) for item in drops]
 
 
 def refusals(tmp):
@@ -62,8 +70,7 @@ def run(tmp, sanitize):
              for boundary in sorted({0, 1, n // 2, n, n + 1, MASK}) for mode in range(4)]
     rust = tmp / "rust"
     sp.run([os.getenv("RUSTC", "rustc"), "--edition=2021", "-O", HERE / "stock.rs", "-o", rust], check=True)
-    stock_input = "".join(f"{n} {b} {m}\n" for n, b, m in cases)
-    rows = sp.check_output([rust], input=stock_input, text=True).splitlines()
+    rows = native_rows(rust, cases)
     for case, row in zip(cases, rows, strict=True):
         _, h, _, drops = expected(*case, -1)
         assert list(map(int, row.split())) == [h, *drops], (case, row)
@@ -74,22 +81,7 @@ def run(tmp, sanitize):
     sp.run([os.getenv("CC", "cc"), "-std=c11", "-O2", *flags, "-I", CORE / "runtime", "-I", tmp,
             HERE.parent / "positioned-compaction/audit.c", "-o", native], check=True)
     trials = [(n, b, m, deny) for n, b, m in cases for deny in [-1, *range(n + 4)]]
-    raw = "".join(" ".join(map(str, args)) + "\n" for args in trials)
-    outputs = sp.check_output([native], input=raw, text=True).splitlines()
-    refs = 0
-    for i, (case, row) in enumerate(zip(trials, outputs, strict=True)):
-        n, b, m, deny = case
-        ok, h, count, drops = expected(*case)
-        fields = row.split()
-        assert list(map(int, fields[:3])) == [int(ok), h, count], (case, row)
-        assert [tuple(map(int, event.split(","))) for event in fields[3:]] == [
-            (item + 1, 16, item) for item in drops], (case, row, drops)
-        if deny == -1 or i % 19 == 0:
-            policy = [] if deny == -1 else ["--deny-allocation", str(deny)]
-            result = json.loads(sp.check_output([BIN / "nativeC", "reference", SOURCE, "suffix",
-                                                 str(n), str(b), str(m), *policy]))
-            assert result == dict(status="ok" if ok else "err", result=h if ok else None), (case, result)
-            refs += 1
+    refs = check_owner_calls(CORE, SOURCE, "suffix", native, trials, trace)
     rejected = refusals(tmp)
     print(f"{len(cases)} stock Vec histories, {len(trials)} original allocation/drop histories, "
           f"{refs} Reference, {rejected} checker refusals")

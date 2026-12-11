@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Mapping.Route
-import Vive.Core.Native.ScalarC.Words
+import Vive.C.Scalar.WordExpressions
 
 /-! The scalar traversal loads each byte, places it in its lane,
     combines it with the preceding lanes and advances the cursor.
@@ -8,11 +8,12 @@ import Vive.Core.Native.ScalarC.Words
     cursor. Verify every physical label of these two sequences. -/
 namespace Vive.C.Views.Mapping
 open Scalar (Expr Place)
+open Scalar.WordExpressions (masked small shift32)
 open Counted (operand constant bump)
 
 def shift (arg : Place) (k : Nat) (left : Bool) : Expr :=
   if k=0 then operand arg else
-  .binary (if left then .shl else .shr) (operand arg) (.binary .band (constant k.toUInt64) (.literal .int 63))
+  .binary (if left then .shl else .shr) (operand arg) (masked (constant k.toUInt64))
 
 def load (p : Plan) (tmp : Place) (yes : String) : Block :=
   .byte none ⟨⟨.name p.guard_.source,operand (.name p.guard_.read),.load tmp⟩,⟨.omitted,false⟩,yes,none⟩
@@ -23,8 +24,7 @@ def store (p : Plan) (tmp : Place) (yes : String) : Block :=
 def combine (r : Route) (k : Nat) := if k=0 then operand r.temp else .binary .xor (operand r.sample) (operand r.temp)
 
 def combine32 (r : Route) : Expr :=
-  .binary .xor (Core.Native.ScalarC.Workers.small (operand r.sample))
-    (Core.Native.ScalarC.Workers.small (operand r.temp))
+  .binary .xor (small (operand r.sample)) (small (operand r.temp))
 
 /-- A big-endian prefix starts with the high byte. A little-endian prefix
     can use a narrow XOR until it reaches the fifth byte. -/
@@ -53,7 +53,7 @@ def outputShift (w : Worker) (r : Route) (l k : Nat) :=
   let fetch := w.fetch (r.label l)
   let to_ := r.label (l+1)
   fetch = some (.assign r.temp (shift r.sample k false) to_) ∨
-    r.limit.small ∧ fetch = some (.assign r.temp (Core.Native.ScalarC.Workers.shift32 (operand r.sample) k.toUInt64) to_)
+    r.limit.small ∧ fetch = some (.assign r.temp (shift32 (operand r.sample) k.toUInt64) to_)
 instance : Decidable (outputShift w r l k) := by unfold outputShift; infer_instance
 
 def sampleRows (w : Worker) (r : Route) (l k : Nat) :=

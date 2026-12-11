@@ -1,6 +1,7 @@
 import Vive.Core.WrittenSlots
 import Vive.Core.Foreign.SlotEffects
 import Vive.Core.SlotUse
+import Vive.Core.Instantiation.MethodIndex
 
 namespace Vive.Core.ScalarInputs
 
@@ -9,7 +10,7 @@ namespace Vive.Core.ScalarInputs
 def written (ok : Bool) : Op → Option (List Nat)
   -- Dispatch chooses an edge. The worker calls account for their own writes.
   | .joinStart => some []
-  | .init dst _ | .sinit dst _ | .borrowCell dst .. | .borrow dst _ ⟨true,_⟩ | .openSlice dst .. => some [dst]
+  | .init dst _ | .sinit dst _ | .borrow dst .. | .openSlice dst .. => some [dst]
   | .relateRefs _ dst a b => some [a,b,dst]
   | op => Range.writtenSlots ok op
 
@@ -24,25 +25,33 @@ def keeps (i : Nat) : Instr → Bool
 def eligible (callee : CheckedProc) (i : Nat) : Bool :=
   if callee.decl.nativeLeaf.isSome then Foreign.retainedInput callee.decl i
   else if callee.decl.isMethod then
-    -- Linking requires every interface implementation to submit these
+    -- Linking requires every method implementation to submit these
     -- positions to the ordinary read-only check, including after substitution.
     (callee.decl.args[i]?).any (fun s => callee.decl.valueInputs.contains s.name ||
-      (s.ty.isScalar && callee.decl.interfaceMember.isSome && callee.decl.requiredReadOnly.contains i))
+      (s.ty.isScalar && callee.decl.requiredReadOnly.contains i))
   else (callee.decl.args[i]?).any (fun s => s.live && s.ty.isScalar)
 
-/-- Index ordinary formals once when checking a group of positions. -/
-def allowedSlots (slots : Array Slot) (q : CheckedProc) :=
-  if q.decl.nativeLeaf.isSome || q.decl.isMethod then eligible q
-  else fun i => slots[i]?.any fun a => a.live && a.ty.isScalar
+/-- Prepare the eligibility tests once for the selected worker's entire walk. -/
+@[inline] def withAllowedSlots (slots : Array Slot) (q : CheckedProc) (read : (Nat → Bool) → α) : α :=
+  if q.decl.nativeLeaf.isSome then Foreign.withRetainedInputs q.decl slots read
+  else if q.decl.isMethod then read (eligible q)
+  else read fun i => slots[i]?.any fun a => a.live && a.ty.isScalar
 
-theorem allowedSlots_eq (q : CheckedProc) : allowedSlots q.decl.args.toArray q = eligible q := by
-  unfold allowedSlots
+theorem withAllowedSlots_eq (q : CheckedProc) (read : (Nat → Bool) → α) :
+    withAllowedSlots q.decl.args.toArray q read = read (eligible q) := by
+  unfold withAllowedSlots
+  split
+  · rename_i native
+    rw [Foreign.withRetainedInputs_eq]
+    apply congrArg read
+    funext i
+    simp [eligible,native]
   split
   · rfl
-  · rename_i h
-    simp only [Bool.or_eq_true,not_or] at h
+  · rename_i native ordinary
+    apply congrArg read
     funext i
-    simp [eligible,h.1,h.2]
+    simp [eligible,native,ordinary]
 
 def readOnly (callee : CheckedProc) (i : Nat) : Bool :=
   eligible callee i && callee.code.all (keeps i)
@@ -53,6 +62,13 @@ def primitiveKeeps (i : Nat) (op : Op) : Bool :=
   match written true op with
   | some changed => !changed.contains i
   | none => SlotUse.disjoint i op
+
+/-- Batch the per-slot rule. Without a write summary, discard every
+    explicit operand, or the whole frame if its effects are implicit. -/
+@[inline] def clobbers (ok : Bool) (op : Op) : Option (List Nat) :=
+  match written ok op with
+  | some changed => some changed
+  | none => if op.implicitFrame then none else some (SlotUse.fold op [] fun xs _ i => i :: xs)
 
 def permits (formals : List Formal) (i : Nat) : Instr → Bool
   | .step (.call name _ args windows) .. => args.zipIdx.all fun (a,j) =>
@@ -65,12 +81,15 @@ structure Forwarding (p : Checked) where
   find? : String → Option CheckedProc
   bound : Thunk Nat := Thunk.mk fun _ => p.procs.foldl (fun n proc => n + proc.decl.args.length) 0
   linked : Thunk Bool := Thunk.mk fun _ => p.procs.any (fun q => q.decl.nativeLeaf matches some (.linked _))
+  methods : Thunk (MethodIndex p.methods) := Thunk.pure ⟨_,rfl⟩
 
 abbrev Forwarding.direct (p : Checked) : Forwarding p := { find? := p.findProc? }
 
 def Forwarding.indexed (p : Checked)
     (procs := Thunk.mk fun _ => p.proceduresByName) : Forwarding p :=
-  { find? := fun n => procs.get[n]? }
+  { find? := fun n => procs.get[n]?
+    methods := deferredIndex fun _ =>
+      p.methods.index (min p.methods.length (p.procs.countP (!·.decl.isMethod))) }
 
 def validates (p : Checked) (formals : List Formal) (key : Formal)
     (ctx := Forwarding.direct p) : Bool :=
@@ -78,10 +97,13 @@ def validates (p : Checked) (formals : List Formal) (key : Formal)
     eligible proc key.2 && proc.code.all (permits formals key.2)
 
 /-- Explicit targets of a generic procedure that also has a default body. -/
-def specializations (p : Checked) (name : String) : List (List Ty × String) :=
-  match p.methods.lookup name with
+def specializations (p : Checked) (name : String) (lookup := fun n => p.methods.lookup n) : List (List Ty × String) :=
+  match lookup name with
   | some b => if b.hasDefault then b.targets else []
   | none => []
+
+abbrev Forwarding.specializations (ctx : Forwarding p) (name : String) :=
+  ScalarInputs.specializations p name ctx.methods.get.read.lookup
 
 abbrev Enqueue := List Formal → Formal → List Formal
 
@@ -96,23 +118,24 @@ def visit (ctx : Forwarding p) (key : Formal) (enqueue : Enqueue) (todo : List F
 /-- Only visit parameters reached by forwarding this actual. Every queued
     parameter is distinct. The program's formal count bounds the search
     even for mutually recursive procedures. -/
-def collectWith (p : Checked) (follow : Formal → Enqueue → List Formal → List Formal) : Nat → List Formal → List Formal → List Formal
+def collectWith (ctx : Forwarding p) (follow : Formal → Enqueue → List Formal → List Formal) :
+    Nat → List Formal → List Formal → List Formal
   | 0, _, seen | _ + 1, [], seen => seen
   | fuel + 1, key :: todo, seen =>
     let seen := key :: seen
     let enqueue := fun (todo : List Formal) (child : Formal) =>
       if seen.contains child || todo.contains child then todo else child :: todo
-    let todo := (specializations p key.1).foldl (fun rest entry => enqueue rest (entry.2,key.2)) todo
-    collectWith p follow fuel (follow key enqueue todo) seen
+    let todo := (ctx.specializations key.1).foldl (fun rest entry => enqueue rest (entry.2,key.2)) todo
+    collectWith ctx follow fuel (follow key enqueue todo) seen
 
-def collect (p : Checked) (ctx : Forwarding p) := collectWith p (visit ctx)
+def collect (p : Checked) (ctx : Forwarding p) := collectWith ctx (visit ctx)
 
 def forwardingPlan (p : Checked) (key : Formal) (ctx := Forwarding.direct p) :=
   collect p ctx ctx.bound.get [key] []
 
 def preserves (p : Checked) (callee : CheckedProc) (i : Nat)
     (ctx := Forwarding.direct p) : Bool :=
-  ((specializations p callee.decl.name).isEmpty && readOnly callee i) || Id.run do
+  ((ctx.specializations callee.decl.name).isEmpty && readOnly callee i) || Id.run do
     let key := (callee.decl.name,i)
     let formals := forwardingPlan p key ctx
     return formals.contains key && formals.all (fun pair => validates p formals pair ctx)

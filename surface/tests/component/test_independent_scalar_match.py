@@ -2,11 +2,11 @@
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.fixtures.core import CoreTestCase
+from surface.tests.native import Diagnostic, export, load
 
 ROOT=Path(__file__).resolve().parents[3]
 PACKET=ROOT/'surface/tests/resources/independent-scalar-match'
@@ -26,17 +26,7 @@ def fence_source(row,key):
     return source.replace(change['from'],change['to'])
 
 
-class IndependentScalarMatch(unittest.TestCase):
-    def core_admits(self,path):
-        run=subprocess.run([ROOT/'core/.lake/build/bin/vive','check',path],capture_output=True,text=True,timeout=120)
-        self.assertEqual(run.returncode,0,f'actual Core exit {run.returncode}\n{run.stdout}{run.stderr}')
-
-    def provider(self,path,directory):
-        self.core_admits(path)
-        run=subprocess.run([ROOT/'core/.lake/build/bin/declarations','--snapshot',path],capture_output=True,text=True,timeout=120)
-        self.assertEqual(run.returncode,0,f'provider actual exit {run.returncode}\n{run.stdout}{run.stderr}')
-        return Provider.for_source(path,json.loads(run.stdout)['interface'],output_directory=directory)
-
+class IndependentScalarMatch(CoreTestCase):
     def test_selected_public_API_and_actual_Core_both_call_modes(self):
         api=CASES['api_literal']
         expected=dict(api,fingerprint=hashlib.sha256(json.dumps(api,sort_keys=True,separators=(',',':')).encode()).hexdigest())

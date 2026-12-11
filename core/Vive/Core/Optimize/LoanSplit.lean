@@ -1,26 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.ExitMasks
 import Vive.Core.CallFrame.Model
-import Vive.Core.Optimize.ReturnBounds
+import Vive.Core.Optimize.CallSummary
 import Vive.Core.Check.CallAccess
 
-namespace Vive.Core
-
-/-- On success, two returned byte windows cover disjoint parts of one input. -/
-structure LoanSplit where
-  parent : Nat
-  left : Nat
-  right : Nat
-  deriving BEq, Repr, Inhabited
-
-namespace LoanSplit
-
-/-- Only the last writeback supplies an actual. Window formals restore
-    their original parent descriptor on both exits. -/
-def output? (args : List Nat) (ws : List CallWindow) (i : Nat) : Option Nat :=
-  if ws.any (·.position == i) then none else ReturnBounds.actual? args i
-
-def actual? (s : LoanSplit) (args : List Nat) (ws : List CallWindow) : Option LoanSplit := do
-  return ⟨← args[s.parent]?, ← output? args ws s.left, ← output? args ws s.right⟩
+namespace Vive.Core.LoanSplit
 
 inductive Phase where
   | input | issued | lost
@@ -73,9 +57,10 @@ def issues (s : LoanSplit) (lookup : String → Option CheckedProc) : Op → Boo
 
 private def candidate (d : Proc) : Option LoanSplit := do
   guard (d.args.any fun slot => !slot.live && slot.ty.isByteView)
-  let returned := d.exitNames true
-  let [l,r] := d.args.zipIdx.filter fun (slot,_) => !slot.live && slot.ty.isByteView && returned.contains slot.name
-    | none
+  let results := d.withExitMask true d.args.length fun returned =>
+    Analysis.Indexed.filterMap d.args fun i slot =>
+      if !slot.live && slot.ty.isByteView && returned slot.name then some (slot,i) else none
+  let [l,r] := results | none
   let src ← l.1.exactRoot?
   guard (r.1.exactRoot? == some src)
   let parent ← d.args.findIdx? (fun slot => slot.live && slot.name == src && slot.ty.isByteView)
@@ -86,5 +71,4 @@ def infer (lookup : String → Option CheckedProc) (p : CheckedProc) : Option Lo
   guard (s.checked (s.issues lookup) p)
   return s
 
-end LoanSplit
-end Vive.Core
+end Vive.Core.LoanSplit

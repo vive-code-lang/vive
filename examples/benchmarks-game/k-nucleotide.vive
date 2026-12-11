@@ -22,7 +22,7 @@ private fn three(data:bytes) -> bases:buffer<u8>
       if name && (first - start == 6 || data[start+6]? <= 32)
         length = stop - first
         buffer.init bases length ?
-        on fail drop(bases)
+        using on fail bases
         let octet:u8
         for i in first..stop
           c = data[i]?
@@ -35,16 +35,15 @@ private fn three(data:bytes) -> bases:buffer<u8>
     start = stop
   fail
 
-private fn frequency(counts:ref<Counts>, val key) -> count
-  query = &key
-  if try invoke map_get<word,word>(counts,query,resident)
+private fn frequency(counts:&Counts, val key) -> count
+  if try invoke map_get<word,word>(counts,&key,resident)
     dup count resident
     return
   return 0
 
 private record Sum
 
-private fn add_count(resident:ref<word>, edit proposal)
+private fn add_count(resident:&word, edit proposal)
   let current
   dup current resident
   proposal += current
@@ -57,8 +56,7 @@ private fn tally(edit counts:Counts, bases:bytes, k, frame)
   at = frame
   while at + k <= bases.len
     key = 0
-    for j in 0..k
-      digit = bases[at+j]?
+    for digit in bases[at,k]
       key = key * 4 + digit
     one = 1
     invoke map_merge<Sum,word,word> counts key one ?
@@ -66,15 +64,14 @@ private fn tally(edit counts:Counts, bases:bytes, k, frame)
 
 private fn histogram(bases:bytes, k) -> counts:Counts
   invoke map_init<word,word> counts 0 ?
-  on fail drop(counts)
+  using on fail counts
   for frame in 0..k
     tally(edit counts, bases, k, frame)?
 
 # At most 16 entries. Select each largest remaining count, breaking
 # ties by scanning the packed keys in alphabetic order.
 private fn frequencies(edit out:Stream, bases:bytes, k, alphabet:bytes)
-  invoke histogram bases k counts ?
-  on fail drop(counts)
+  using counts := histogram(bases,k)?
   limit = 1 << (2*k)
   printed = 0
   while 1
@@ -89,9 +86,9 @@ private fn frequencies(edit out:Stream, bases:bytes, k, alphabet:bytes)
     printed |= 1 << winner
     if k == 2
       first = winner >> 2
-      invoke write(out,alphabet[first,1])?
+      write(edit out,alphabet[first,1])?
     last = winner & 3
-    invoke write(out,alphabet[last,1])?
+    write(edit out,alphabet[last,1])?
     write(edit out, " ")?
     total = bases.len - k + 1
     # Round the exact percentage to three decimals, ties to even.
@@ -99,35 +96,25 @@ private fn frequencies(edit out:Stream, bases:bytes, k, alphabet:bytes)
     thousandths = scaled / total
     twice = 2 * (scaled % total)
     if twice > total || (twice == total && (thousandths & 1))
-      thousandths += 1
+      thousandths++
     print_fixed(edit out, thousandths, 1000)?
     write(edit out, "\n")?
   write(edit out, "\n")?
-  drop counts
 
 private fn occurrences(edit out:Stream, bases query:bytes)
-  width = query.len
-  invoke histogram bases width counts ?
-  on fail drop(counts)
+  using counts := histogram(bases,query.len)?
   key = 0
   for letter in query
-    digit = base(letter)?
-    key = key*4 + digit
+    key = key * 4 + base(letter)?
   count = frequency(&counts,key)?
   print_number(edit out,count)?
   write(edit out,"\t")?
   write(edit out,query)?
   write(edit out,"\n")?
-  drop counts
 
 fn k_nucleotide(edit out:Stream, input:bytes)
-  invoke three input bases ?
-  on fail drop(bases)
+  using bases := three(input)?
   frequencies(edit out, bases, 1, "ACGT")?
   frequencies(edit out, bases, 2, "ACGT")?
-  occurrences(edit out, bases, "GGT")?
-  occurrences(edit out, bases, "GGTA")?
-  occurrences(edit out, bases, "GGTATT")?
-  occurrences(edit out, bases, "GGTATTTTAATT")?
-  occurrences(edit out, bases, "GGTATTTTAATTTATAGT")?
-  drop bases
+  static for query in ["GGT", "GGTA", "GGTATT", "GGTATTTTAATT", "GGTATTTTAATTTATAGT"]
+    occurrences(edit out, bases, query)?

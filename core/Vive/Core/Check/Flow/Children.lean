@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Effects
 import Vive.Core.Check.Flow.Lending
 
 /-! A slice opened over the declared register bounds receives a
@@ -23,12 +24,12 @@ theorem Parents.slice (parent : Parents c g) (windows : c.decl.childWindows = g.
   obtain ⟨_,_,ran⟩ := bind_ok ran
   obtain ⟨_,_,ran⟩ := bind_ok ran
   obtain ⟨_,_,ran⟩ := bind_ok ran
-  obtain ⟨_,_,ran⟩ := bind_ok ran
   rw [write]
   cases root : (g.roots dst).isNone <;> cases child : ChildLoans.window? g.caller src first count
   all_goals
     simp only [root,Bool.false_eq_true,↓reduceIte,child,bind_assoc,pure_bind] at ran
-    simp only [Typing.writeState,root,Bool.false_eq_true,↓reduceIte,child,Typing.writeRoots,Typing.loanSource,Id.run,pure,bind]
+    dsimp only [Typing.writeState,Typing.writeRoots,Typing.loanSource,Id.run,pure,bind]
+    simp only [root,Bool.false_eq_true,↓reduceIte,child]
     try exact Prod.mk.inj (Except.ok.inj ran).symm
   all_goals
     obtain ⟨v,loan,done⟩ := bind_ok ran

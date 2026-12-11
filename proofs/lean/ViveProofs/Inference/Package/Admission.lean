@@ -22,7 +22,7 @@ def Solved (w : Work) (a : Ty) (f : CheckedFunction) (r : NumericRequirements) :
 
 def Accepted (path : String) (src : ParsedModule) (d : Decl) (fn : FunctionDecl) (b : Token) (r : NumericRequirements) :=
   SelfContained path d fn b ∧ r.possible ∧
-    ∃ w a f, Opened path src (plan path d fn b) w a ∧ Solved w a f r
+    ∃ w a f, Opened path src (plan {} path d fn b) w a ∧ Solved w a f r
 
 theorem Contract.check_iff (c : Contract d fn b) (one : src.declarations = #[d]) (path : String) (r : NumericRequirements) :
     checkScheme path src d = .ok r ↔ Accepted path src d fn b r := by
@@ -84,7 +84,7 @@ theorem Opened.typed (h : Opened path src t w a) (checked : Solved w a f r) :
   exact ⟨decl,(eq.symm ▸ last).published (Persistence.finish_recorded finish)⟩
 
 theorem Accepted.types (ok : Accepted path src d fn b r) :
-    ∃ w f, let t := plan path d fn b
+    ∃ w f, let t := plan {} path d fn b
       Opened path src t w t.rigid ∧ Solved w t.rigid f r ∧ f.decl = w.decl ∧ PublishedTypes t t.rigid f := by
   obtain ⟨w,a,f,h,read⟩ := ok.2.2
   obtain rfl := h.1

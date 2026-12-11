@@ -84,7 +84,7 @@ variable {v pat : View} {side : Edge} (g : Worker rs p q ty) (valid : v.Valid g.
 private theorem absent (no : ¬side.Matches g.key v pat) (out : Prefix (args v pat side (word 0)) (packed 12 (Bank.put s 3 0))) :
     At p pol q 12 19 m s (goal v pat side g.key m) := by
   refine At.write (g.body.site 19) 3 0 ?_ ?_
-  · simp [runOp,readArg,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  · simp [runOp,readArg,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   exact At.finish (g.body.site 20) (args v pat side (word 0)) out ⟨false,rfl,rfl,rfl,by simp [no]⟩
 
 include valid ready in
@@ -99,10 +99,10 @@ private theorem loop (fits_ : pat.n ≤ v.n) (i : Nat) (low : i ≤ pat.n)
     have hit : first+i < v.n := by omega
     let x := v.read (first+i)
     let y := pat.read i
-    refine At.compute (b.site 7) 11 (add first i) rfl ?_
+    refine At.bin (b.site 7) (add first i) rfl ?_
     refine fetch (b.site 8) hit rfl rfl ?_
     refine fetch (b.site 9) inside rfl rfl ?_
-    refine At.write (b.site 10) 6 1 rfl ?_
+    refine At.set (b.site 10) 1 rfl ?_
     refine g.invoke (b.site 11) (valid _ hit) (ready _ inside) rfl (fun _ => rfl) ?_
     intro r answer
     change r = StructuralKeys.bit (g.key.same x y) at answer
@@ -121,11 +121,11 @@ private theorem loop (fits_ : pat.n ≤ v.n) (i : Nat) (low : i ≤ pat.n)
         by_cases last : j = i
         · subst j; exact matched
         · exact checked j (by omega)
-      refine At.compute (b.site 15) 10 (inc i) rfl (At.jump (b.site 16) ?_)
+      refine At.bin (b.site 15) (inc i) rfl (At.jump (b.site 16) ?_)
       exact At.rebase (loop fits_ (i+1) inside done) rfl
   · intro hi
     have yes : side.Matches g.key v pat := ⟨fits_,fun j h => checked j (by omega)⟩
-    refine At.write (b.site 17) 3 1 rfl ?_
+    refine At.set (b.site 17) 1 rfl ?_
     exact At.finish (b.site 18) (args v pat side (word 1)) rfl ⟨true,rfl,rfl,rfl,by simp [yes]⟩
 termination_by pat.n-i
 
@@ -138,9 +138,9 @@ theorem run (side : Edge) : Decides p pol q m (args v pat side) (side.Matches g.
   refine length (b.site 1) (v := pat) rfl ?_
   refine Resident.testLE (b.site 2) pat.sized v.sized rfl rfl ?_ ?_
   · intro bound
-    refine At.compute (b.site 3) 9 (Library.word_sub bound) rfl ?_
+    refine At.bin (b.site 3) (Library.word_sub bound) rfl ?_
     refine Resident.choose (b.site 4) (x := side.tag) (v := 0) (i := 0) (j := v.n-pat.n) rfl rfl rfl rfl ?_
-    refine At.write (b.site 5) 10 0 rfl ?_
+    refine At.set (b.site 5) 0 rfl ?_
     exact At.rebase (loop (side := side) g valid ready bound 0 (Nat.zero_le _) (fun _ _ => by omega)) rfl
   · intro tooLong
     exact absent g (fun h => Nat.not_le_of_gt tooLong h.1) rfl

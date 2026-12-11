@@ -42,10 +42,12 @@ def pre := many (ref "prefix-op") ⋅ head ⋅ many suffix
 def choose := literal "if" ⋅ value ⋅ literal "then" ⋅ value ⋅ literal "else" ⋅ value
 def zero := literal ".." ⋅ literal "0"
 def contextual := literal "." ⋅ literal "(" ⋅ optional args ⋅ literal ")"
+def element := value ⋅ optional (literal ",")
+def bracket := literal "[" ⋅ many element ⋅ literal "]"
 def group := literal "(" ⋅ ref "logical-values" ⋅ literal ")"
 def magnitude := alt (Rule.token "INT") (Rule.token "FLOAT")
 def signedLiteral := optional (literal "-") ⋅ magnitude
-def labeled := optional (core ⋅ literal ":") ⋅ value
+def labeled := optional (ref "place-path" ⋅ literal ":") ⋅ value
 def placePath := core ⋅ many field
 def remaining := literal ".." ⋅ optional (alt (ref "field-literal") (ref "place-path" ⋅ optional (literal "..")))
 def nextArg := literal "," ⋅ arg
@@ -61,7 +63,7 @@ def shapes : Rules := expressionShapes ++ [
   ("logical-value",expr), ("logical-bound",high), ("frame-prefix",pre), ("frame-window",window), ("frame-index",position),
   ("frame-primary",ref "atom"),
   ("frame-primary",core), ("frame-primary",bytes), ("frame-primary",choose), ("frame-primary",group), ("frame-primary",zero),
-  ("frame-primary",contextual),
+  ("frame-primary",contextual), ("frame-primary",bracket),
   ("logical-values",value), ("code-number",Rule.token "INT"), ("logical-set-member",ref "code-number"),
   ("logical-set-member",literal "-" ⋅ Rule.token "INT"),
   ("logical-set-member",Rule.token "IDENT"), ("logical-membership-set",bytes), ("logical-membership-set",set),

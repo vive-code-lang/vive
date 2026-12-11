@@ -1,63 +1,14 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.System
+import Vive.References.View
 
-/-!
-A retained view is a weak locator, not the owner of its buffer. It can be
-copied and kept after the buffer is freed. To dereference it, a task supplies
-its own live System owner row. All four location components must still match.
-Root instances issued by one factory have distinct realms; a child inherits
-its parent's realm. The represented allocator uses natural epochs.
--/
+/-! Programs can copy a retained view and keep it after release. Each
+task must supply its own matching owner row when accessing it. Children
+inherit their parent's realm. A factory issues a fresh realm per root. -/
 namespace Vive.References
 
 open Vive.Language
 open Vive.System (Word Row)
-
-inductive Right where | read | edit
-  deriving DecidableEq, Repr
-
-structure View where
-  realm : Nat
-  bank : Nat
-  epoch : Nat
-  offset : Word
-  right : Right
-  deriving DecidableEq, Repr
-
-def capture (realm : Nat) (row : Row) (index : Word) (mode : Right) : Option View := do
-  let .owner epoch cells := row.val | none
-  if index.toNat < cells.size then return ⟨realm,row.bank,epoch,index,mode⟩ else none
-
-def View.matches (v : View) (realm : Nat) (row : Row) : Bool :=
-  match row.val with
-  | .owner e cells => decide (v.realm = realm ∧ v.bank = row.bank ∧ v.epoch = e ∧ v.offset.toNat < cells.size)
-  | _ => false
-
-theorem matches_iff (v : View) (realm : Nat) (row : Row) :
-    v.matches realm row = true ↔ v.realm = realm ∧ v.bank = row.bank ∧
-      ∃ cells, row.val = .owner v.epoch cells ∧ v.offset.toNat < cells.size := by
-  cases hv : row.val <;> simp [View.matches, hv]
-  intro _ _
-  constructor
-  · rintro ⟨eq,hi⟩
-    exact ⟨_, ⟨eq.symm, rfl⟩, hi⟩
-  · rintro ⟨_,⟨eq,rfl⟩,hi⟩
-    exact ⟨eq.symm,hi⟩
-
-theorem retired_fails {v : View} (good : System.Accounted row) (receipt : v.epoch ∈ row.receipts) :
-    v.matches realm row = false := by
-  cases h : v.matches realm row
-  · rfl
-  · obtain ⟨_,_,cells,val,_⟩ := (matches_iff ..).mp h
-    have nd := System.accounted_nodup good
-    have fresh : v.epoch ∉ row.receipts := (List.nodup_cons.mp (by simpa [val, System.Val.liveEpochs] using nd : (v.epoch :: row.receipts).Nodup)).1
-    exact False.elim (fresh receipt)
-
-theorem foreign_fails {v : View} (foreign : v.realm ≠ realm ∨ v.bank ≠ row.bank) :
-    v.matches realm row = false := by
-  cases h : v.matches realm row
-  · rfl
-  · obtain ⟨r,b,_⟩ := (matches_iff ..).mp h
-    exact False.elim (foreign.elim (· r) (· b))
 
 abbrev Slots := List (Option View)
 abbrev Ctx := System.Ctx × List (Option Right)
@@ -93,11 +44,8 @@ inductive Op where
   | store (owner refSlot : Nat) (value : System.Arg)
   deriving Repr
 
-private def frame (types : List (Option Right)) (arms : Option System.Ctx × Option System.Ctx) :=
-  (arms.1.map (·,types), arms.2.map (·,types))
-
 private def checkedBase (op : System.Op) (t : Ctx) :=
-  (System.checkOp op t.1).map (frame t.2)
+  (System.checkOp op t.1).map (mapArms (·, t.2))
 
 def checkOp (t : Ctx) : Op → Option (Option Ctx × Option Ctx)
   | .sys op => checkedBase op t
@@ -184,9 +132,6 @@ private theorem bind_kind {s : Slots} {slot : Nat} {t : Right}
     | none => simp [slotTypes, hs] at h
     | some v => exact ⟨v, by simp [hs], by simpa [slotTypes, hs] using h⟩
 
-private theorem frame_pick (k : List (Option Right)) (arms : Option System.Ctx × Option System.Ctx)
-    (b : Bool) : pick (frame k arms) b = (pick arms b).map (·, k) := by cases b <;> rfl
-
 /-- A guarded operation calls the actual System primitive at the captured word
     offset. Failed identity/authority tests leave both memory and references intact. -/
 theorem guarded_store (s : State) (owner slot : Nat) (value : System.Arg) (e : Bool) :
@@ -197,11 +142,9 @@ theorem guarded_store (s : State) (owner slot : Nat) (value : System.Arg) (e : B
           (fun (b,rows) => (b,{s with rows := rows})) := rfl
 
 private theorem born_right {s : State} (h : born s i a mode = some v) : v.right = mode := by
-  cases hr : s.rows[i]? <;> cases hi : a.eval s.rows <;> simp [born,hr,hi] at h
-  rename_i r idx
-  cases hv : r.val <;> simp [capture,hv] at h
-  obtain ⟨_,rfl⟩ := h
-  rfl
+  obtain ⟨_,_,found⟩ := Option.bind_eq_some.mp h
+  obtain ⟨_,_,formed⟩ := Option.bind_eq_some.mp found
+  exact (capture_iff.mp formed).2.1
 
 private abbrev PrimitiveSound (d : Territory) (s : State) (op : Op)
     (e : Bool) (arms : Option Ctx × Option Ctx) :=
@@ -213,7 +156,7 @@ private theorem base_sound (sys : Laws System.rules System.runtime System.model)
   cases base : System.checkOp op t.1 with
   | none => simp [checkedBase,base] at ok
   | some outs =>
-    have eq : frame t.2 outs = arms := by simpa [checkedBase,base] using ok
+    have eq : mapArms (·, t.2) outs = arms := by simpa [checkedBase,base] using ok
     subst arms
     rcases sys.primitive (d := d.2) (g := ()) (e := env) base rep.2.1 trivial with wait | ⟨b,z,_,u,raw,arm,typed,_,_⟩
     · cases hx : System.exec op s.rows env <;> simp [System.runtime,hx] at wait
@@ -223,20 +166,20 @@ private theorem base_sound (sys : Laws System.rules System.runtime System.model)
         obtain ⟨b',z'⟩ := pair
         simp [System.runtime,hx] at raw
         obtain ⟨rfl,rfl⟩ := raw
-        exact ⟨b', {s with rows := z'}, (u,t.2), by simp [liftBase,hx], by simp [frame_pick,arm],
+        exact ⟨b', {s with rows := z'}, (u,t.2), by simp [liftBase,hx], by simp [pick_mapArms,arm],
           rep.1, typed, rep.2.2⟩
 
 private theorem load_false {t : Ctx} (ok : checkedBase (.load dst owner (.lit v)) t = some arms) :
     pick arms false = some t := by
   simp only [checkedBase, System.checkOp] at ok
-  split at ok <;> simp [frame] at ok
+  split at ok <;> simp [mapArms] at ok
   subst arms
   rfl
 
 private theorem store_false {t : Ctx} (ok : checkedBase (.store owner (.lit v) arg) t = some arms) :
     pick arms false = some t := by
   simp only [checkedBase, System.checkOp] at ok
-  split at ok <;> simp [frame] at ok
+  split at ok <;> simp [mapArms] at ok
   subst arms
   rfl
 
@@ -402,19 +345,6 @@ theorem sibling_denied (family : model.family k d l r) (right : Rep r t s)
     have bank := ((matches_iff ..).mp matchOK).2.1
     have inRight := right.2.1.bankPerm.mem_iff.mp (List.mem_map_of_mem (f := Row.bank) (List.mem_of_getElem? found))
     exact False.elim ((System.sibling_banks_disjoint family.2.2 _ belongs) (bank ▸ inRight))
-
-/-- A closed and immediately reallocated physical bank must reject the old
-    descriptor even at an in-bounds offset in the new occupant. -/
-theorem close_reuse {v : View} (good : System.Accounted row)
-    (live : v.matches realm row = true) (close : row.close? = some closed)
-    (openAgain : closed.alloc? n = some newRow) : v.matches realm newRow = false := by
-  obtain ⟨_,_,old,val,_⟩ := (matches_iff ..).mp live
-  have hFresh := System.epoch_fresh good
-  have different : v.epoch ≠ row.next := fun same => hFresh (by simp [val,← same,System.Val.liveEpochs])
-  simp [Row.close?,val] at close
-  subst closed
-  obtain rfl := Option.some.inj openAgain
-  simp [View.matches,Row.kill,different]
 
 namespace Examples
 

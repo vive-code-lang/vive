@@ -2,7 +2,6 @@
 import Vive.Core.Check.Flow.RecordLookup
 import Vive.Core.Check.Flow.Lending
 import Vive.Core.Check.Nominals
-import Vive.Core.Requirements.Closure
 import Vive.Core.Result.Lists
 
 /-! The product producer and declarative frame agree on names, record
@@ -48,11 +47,6 @@ theorem state (known : s[i]! = .loan src) : s[i]? = some (.loan src) := by
 private theorem projection (h : Matched c g) (r : Record) :
     r.rootProjection? c.program.records = r.rootProjection? g.records := by
   unfold Record.rootProjection?
-  cases r.anchorField <;> cases r.anchor <;> try rfl
-  rename_i field root
-  cases root <;> try rfl
-  rename_i n args
-  change (findDecl? c.program.records Record.name n).bind _ = (findDecl? g.records Record.name n).bind _
   rw [h.records]
 
 theorem Matched.payloads (h : Matched c g) (ok : checkPayloads c s root fields kind = .ok ())
@@ -88,7 +82,7 @@ theorem Matched.nested (h : Matched c g) (layout : g.fields (g.ty dst) = some ts
   rename_i n args ty
   simp only [pure_bind] at built
   obtain ⟨r,read,map⟩ := bind_ok built
-  obtain ⟨pair,hit,out⟩ := Requirements.mapM_member map needed
+  obtain ⟨pair,hit,out⟩ := Result.mapM_keeps map needed
   try dsimp only at out
   split at out <;> try contradiction
   rename_i name declared
@@ -145,7 +139,7 @@ theorem Matched.roles (h : Matched c g) (built : pairedMembers c.program c.decl 
   refine ⟨n,args,r,by rw [←h.typeAt,ty],h.toProducts.lookup read,by simp [selects],?_⟩
   intro ix parent hit
   simp only [Record.fieldOrigin?,selects,Option.bind_some] at hit
-  obtain ⟨pair,member,out⟩ := Requirements.mapM_member built (pair_member hit)
+  obtain ⟨pair,member,out⟩ := Result.mapM_keeps built (pair_member hit)
   dsimp only at out
   split at out <;> try contradiction
   rename_i i name picked

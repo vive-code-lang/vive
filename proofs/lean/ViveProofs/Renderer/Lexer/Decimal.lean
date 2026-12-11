@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Lexer.Span
 import ViveProofs.Wire.Decimal
+import ViveProofs.Text.Natural
 
 /-! The C profile accepts exactly the canonical unsigned decimal
     numerals, with their mathematical values. -/
@@ -46,23 +47,8 @@ private theorem extended (more : List Char) (valid : Numeral n front) (pos : n >
     obtain ⟨d,bound,rfl⟩ := char_value h.1
     simpa using ih (valid.more pos bound) (by omega) h.2
 
-private theorem canonical (notZero : ∀ c rest, cs ≠ '0'::c::rest) (parsed : (String.mk cs).toNat? = some n) :
-    Numeral n cs := by
-  have test := parsed
-  unfold String.toNat? at test
-  split at test <;> try contradiction
-  rename_i ok
-  have digits : ∀ c ∈ cs, c.isDigit := by
-    have h := (Bool.and_eq_true_iff.mp ok).2
-    change (String.mk cs).all Char.isDigit at h
-    rw [String.all,String.any,Bool.not_eq_true'] at h
-    exact ((Text.Suffix.start (String.mk cs)).all Char.isDigit).mp h
-  suffices ∃ m, Numeral m cs by
-    obtain ⟨m,digits⟩ := this
-    have read := digits.parse (s := String.mk cs)
-    rw [parsed] at read
-    cases Option.some.inj read
-    exact digits
+private theorem canonical (notZero : ∀ c rest, cs ≠ '0'::c::rest) (present : cs ≠ [])
+    (digits : ∀ c ∈ cs, c.isDigit) : ∃ n, Numeral n cs := by
   cases cs with
   | nil => contradiction
   | cons c cs =>
@@ -75,12 +61,30 @@ private theorem canonical (notZero : ∀ c rest, cs ≠ '0'::c::rest) (parsed : 
       | cons a rest => exact (notZero a rest rfl).elim
     · exact extended cs (.one bound) (by omega) tail
 
+private theorem digits (cs : List Char) (start : Nat) :
+    cs.foldlM decimal.digit start = some n ↔
+      (∀ c ∈ cs, c.isDigit) ∧ cs.foldl Text.decimalStep start = n := by
+  induction cs generalizing start with
+  | nil => simp
+  | cons c cs ih =>
+    cases h : c.isDigit <;> simp [List.foldlM_cons,decimal.digit,h,ih,Text.decimalStep]
+
+private theorem value (h : Numeral n cs) : cs.foldl Text.decimalStep 0 = n :=
+  ((Text.toNat_iff (String.mk cs)).mp h.parse).value
+
 theorem decimal_iff : decimal cs = some n ↔ Numeral n cs := by
   unfold decimal
   split
+  · exact ⟨by intro h; contradiction,fun valid => (valid.nonempty rfl).elim⟩
   · exact ⟨by intro h; contradiction,fun valid => by have := (leading valid rfl).2; contradiction⟩
-  · rename_i notZero
-    exact ⟨canonical notZero,fun h => h.parse⟩
+  · rename_i present notZero
+    rw [digits]
+    constructor
+    · rintro ⟨ds,total⟩
+      obtain ⟨m,valid⟩ := canonical notZero present ds
+      rw [value valid] at total
+      exact total ▸ valid
+    · exact fun h => ⟨h.digits,value h⟩
 
 inductive Ending (n : Nat) : List Char → Token → List Char → Prop
   | plain (last : NumberEnd tail) : Ending n tail (.number n) tail

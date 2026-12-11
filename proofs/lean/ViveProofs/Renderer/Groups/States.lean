@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import Vive.Core.Native.ScalarC.Group
 import ViveProofs.Renderer.Groups.Leaving
 
@@ -18,7 +19,7 @@ abbrev Call (b : Bridge p texts) (types : List Ty) :=
   b.caller.proc.code[b.pc]? = some (.step (.call b.callee.key.1 types b.args []) b.yes b.no)
 
 def parked (b : Bridge p texts) (s : Slots) : Machine.Continuation :=
-  ⟨⟨b.caller.proc,b.pc,moveArgs s b.args⟩,b.args,[],b.yes,b.no⟩
+  Frame.save ⟨b.caller.proc,b.pc,s⟩ b.args [] b.yes b.no
 
 def saved (b : Bridge p texts) (store : Store) : Program.Saved := ⟨b.caller.worker,store,b.site⟩
 
@@ -80,7 +81,7 @@ private theorem source_call (site : Call b types) :
     have h := b.callee.entry.1
     simp [Typing.body] at h
     simp [h.1]
-  simp [advance,site,prepare,findProc,found_member,ordinary,parked,frame,input,pure,Except.pure,bind,Except.bind]
+  exact advance_call site (prepare_empty ..) (by simp [findProc, found_member]) ordinary
 
 theorem calling (typed : Typing.WellTyped p root notes) (known : b.callee ∈ img.members)
     (site : Call b types) (valid : b.Valid notes img.retains.claims types)
@@ -116,7 +117,7 @@ theorem returningFrom (typed : Typing.WellTyped p root notes) (source : Ready p 
     apply Related.next _ earlier
     refine ⟨before.member,end_.2.1,ready_resume before.source callAt valid seen required,
       Cells.start (aligned_resume valid (before.objects.at_call callAt) objects history),?_⟩
-    exact .call before.history callAt prepare (found_member b.callee) history site
+    exact .call before.history callAt (prepare_empty ..) (found_member b.callee) history site
 
 theorem returning (typed : Typing.WellTyped p root notes) (active : Active img policy f initial pc s store)
     (stack : Stack img policy f initial rawStack saved_) (site : f.proc.code[pc]? = some (.ret flag)) :

@@ -78,9 +78,9 @@ private theorem chosen (at_ : v.Points addr i) (s : Bank) :
   obtain ⟨_,got⟩ := Handle.worker (v:=v) (pol:=pol) (m:=m) g.handle at_.rank
   refine v.load (g.body.site 14) at_.inside at_.equal rfl rfl ?_
   refine dropRef (g.body.site 15) v.table rfl ?_
-  refine At.compute (g.body.site 16) 6 (inc (v.slot i)) rfl ?_
+  refine At.bin (g.body.site 16) (inc (v.slot i)) rfl ?_
   refine At.call g.lookup (g.body.site 17) (·.set 2 (ref (v.pair i))) got rfl
-    (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    (restore_set rfl) ?_
   exact At.finish (g.body.site 18) (args v last (ref (v.pair i))) rfl ⟨rfl,rfl,rfl⟩
 
 theorem resident (t : Node v addr lo hi) (nz : t.count ≠ 0)
@@ -100,7 +100,7 @@ theorem resident (t : Node v addr lo hi) (nz : t.count ≠ 0)
         using t.points (i:=t.count-1) (by omega)
   rw [endpoint,if_pos pos]
   refine Resident.choose (g.body.site 12) (x:=last) (v:=0) (i:=1) (j:=t.count) rfl rfl rfl rfl ?_
-  refine At.compute (g.body.site 13) 8 (add addr k) rfl ?_
+  refine At.bin (g.body.site 13) (add addr k) rfl ?_
   exact At.rebase (chosen g v last at_) rfl
 
 end Edge

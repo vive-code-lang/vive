@@ -59,7 +59,8 @@ def session(work):
             "textDocument": doc(name), "position": at(line, col), **kw
         }, id))
 
-    middle = (work / "middle.vive").read_text().replace("return ", "/* 🍋 */ return ")
+    middle = (work / "middle.vive").read_text().replace("module middle;", "module middle; /* α 🌿 */")
+    middle = middle.replace("return ", "/* 🍋 */ return ")
     col = utf16("  /* 🍋 */ return a.")
     open_file("middle", middle)
     open_file("entry")
@@ -80,6 +81,11 @@ def session(work):
     ask(9, "definition", "middle", 3, col)
     calls.append(message("textDocument/didClose", {"textDocument": doc("arithmetic")}))
     ask(10, "definition", "middle", 3, col)
+    open_file("arithmetic")
+    open_file("another", "module another; import arithmetic as math;\n"
+              "pub again(x:math.Word) -> math.Word { return math.increment(x); }")
+    ask(40, "references", "arithmetic", 0, 7, context={"includeDeclaration": False})
+    ask(41, "definition", "middle", 1, 7)
     physical = "raw:7: α"
     open_file(physical, "proc f in output?:word ok output err -\n  return ok\nend\n")
     change(physical, 2, "proc f in output?:word ok output err -\n  set output 17\n  return ok\nend\n")
@@ -138,6 +144,40 @@ def session(work):
     ask(28, "signatureHelp", "counter", 6, len("  z := count(edit acc, step "))
     ask(29, "signatureHelp", "counter", 7, len("  invoke count(.. limit: "))
     ask(30, "hover", "counter", 1, 3)
+    rate = "fn probe(x) => rate(x, fee: 5)?"
+    open_file("rates", "defaults word wrapping\nfn rate(x, base fee=2) => x + base + fee\n" + rate)
+    ask(36, "signatureHelp", "rates", 2, rate.index("5"))
+    qualified = "fn probe ..left:Pair ..right:Pair => score(.., right.y: 5)?"
+    frame = "  score(seed 2 3, right.y: 4, value: result, code: why)?"
+    bundle = "fn bundle ..a:Pair ..b:Pair => score(..a, ..b, y: 6, 5)?"
+    method = "  if try task.item.n(v, why)"
+    open_file("groups", "defaults word wrapping\nsignature Pair x y\n"
+              "fn score(..left:Pair, ..right:Pair, fee=3) -> value ! code\n"
+              "  if !left.x fail 9\n  return left.x + right.y + fee\n"
+              f"{qualified}\nfn propagate seed -> result\n{frame}\n{bundle}\n"
+              "struct Box n:word\nsignature Work item:Box\nfn peek ..task:Work => task.item.n\n"
+              "private fn Box_n(box:Box, fee=2) -> value ! code\n"
+              "  if !box.n fail 8\n  return box.n + fee\n"
+              f"fn fetch ..task:Work =>\n{method}\n"
+              "    let boxes:Box[1] = [task.item]\n    return boxes[0].n(3)?\n  return why\n")
+    ask(86, "signatureHelp", "groups", 5, qualified.index("5"))
+    ask(87, "signatureHelp", "groups", 7, frame.index("why"))
+    ask(88, "signatureHelp", "groups", 8, bundle.index("6"))
+    ask(89, "signatureHelp", "groups", 8, bundle.index("5"))
+    ask(90, "signatureHelp", "groups", 7, frame.index("3"))
+    ask(91, "completion", "groups", 4, len("  return left."))
+    ask(92, "hover", "groups", 4, len("  return left."))
+    ask(93, "definition", "groups", 11, len("fn peek ..task:Work => task.item."))
+    ask(94, "definition", "groups", 16, method.index("n("))
+    ask(95, "signatureHelp", "groups", 16, method.index("why"))
+    ask(96, "signatureHelp", "groups", 18, len("    return boxes[0].n("))
+    ask(97, "references", "groups", 12, len("private fn "), context={"includeDeclaration": False})
+    row = "  return id.read()? + x.read()?"
+    open_file("ids", "defaults word wrapping\ntype ID = word\n"
+              "private fn ID_read(x:ID) => x + 3\nprivate fn word_read(x:word) => x + 7\n"
+              f"fn result x =>\n  let id:ID = x\n{row}\n")
+    ask(98, "definition", "ids", 6, row.index("read"))
+    ask(99, "definition", "ids", 6, row.rindex("read"))
     open_file("owner", "private record State open in sibling.vive read count:word held:word\n")
     for n, file in [(31, "sibling"), (32, "reader")]:
         open_file(file, "imports owner\nfn size(item:&State) -> n:word\n  return item.count\n")
@@ -149,6 +189,35 @@ def session(work):
     ask(33, "hover", "cells", 2, len("  guard raw."))
     ask(34, "definition", "cells", 3, len("  return octets."))
     ask(35, "completion", "cells", 3, len("  return octets.LE"))
+    props = ("record Box<T> data:T\nvariant Flag = Idle | Active\n"
+             "fn size(input:bytes, box:&Box<buffer<u8>>, state:&Flag): word\n")
+    body = "  return box.data.capacity + input.len + state.tag"
+    open_file("props", props + body)
+    ask(42, "completion", "props", 3, body.index("len"))
+    ask(43, "completion", "props", 3, body.index("tag"))
+    change("props", 2, props + "  return box.data.")
+    ask(44, "completion", "props", 3, len("  return box.data."))
+    open_file("helper", "module helper; pub keep(x:Bool)->Bool !{spawn} {return x;}\n"
+              "pub record Pair { n:word; }\n"
+              "pub fn first(item:ref<Pair>) -> y:word = item.n;\n")
+    open_file("mixed", "module mixed; import helper as h; import helper as longer; import std.utf8;\n"
+              "pub run(x:Bool)->Bool !{spawn} {return h.keep(x);}\n"
+              "pub fn copy(item:ref<longer.Pair>) -> y:word = h.first(item)?;\n"
+              "valid(view data:Bytes) -> Bool => utf8.valid(data);\n")
+    ask(64, "definition", "mixed", 3, len("valid(view data:Bytes) -> Bool => utf8."))
+    open_file("validate", 'import std.utf8\nfn count(x:word) -> n:word = x +% utf8.valid("é")?\n')
+    ask(65, "definition", "validate", 0, len("import std."))
+    call = len("pub run(x:Bool)->Bool !{spawn} {return ")
+    ask(37, "signatureHelp", "mixed", 1, call + len("h.keep("))
+    ask(38, "definition", "mixed", 1, call + 3)
+    ask(39, "completion", "mixed", 1, call)
+    ask(47, "signatureHelp", "mixed", 2, len("pub fn copy(item:ref<longer.Pair>) -> y:word = h.first("))
+    ask(50, "definition", "mixed", 2, len("pub fn copy(item:ref<longer."))
+    open_file("compact", "module compact;\n"
+              "pub prefer[T](x:T,y:T)->T {return x;}\n"
+              "pub present(view data:Bytes)->Bool {return true;}\n")
+    ask(48, "hover", "compact", 1, 5)
+    ask(49, "hover", "compact", 2, 5)
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -156,6 +225,17 @@ def session(work):
     errors = {m["id"]: m["error"]["message"] for m in messages if "error" in m}
     assert set(errors) == {14} and "missing" in errors[14], errors
     values = {m["id"]: m["result"] for m in messages if "result" in m}
+    assert values[37]["signatures"][0]["label"] == "h.keep(x: Bool) -> Bool !{spawn}", values[37]
+    start = len("module helper; pub ")
+    assert values[38] == {**doc("helper"), "range": {"start": at(0, start), "end": at(0, start + 4)}}
+    assert values[64]["uri"] == (HERE.parents[3] / "surface/std/utf8.vive").as_uri(), values[64]
+    assert values[65]["uri"] == values[64]["uri"] and values[65]["range"]["start"] == at(0, 7)
+    helpers = [s["label"] for s in values[39] if "keep" in s["label"] or "surface_link" in s["label"]]
+    assert sorted(helpers) == ["h.keep", "longer.keep"], helpers
+    assert values[50] == {**doc("helper"), "range": {"start": at(1, 11), "end": at(1, 15)}}
+    assert values[47]["signatures"][0]["parameters"][0]["label"] == "item: ref<h.Pair>", values[47]
+    assert values[48]["contents"]["value"] == "prefer[T](x: T, y: T) -> T"
+    assert values[49]["contents"]["value"] == "present(view data: Bytes) -> Bool"
     assert {v["label"] for v in values[31]} == {"item.count", "item.held"}, values[31]
     assert [v["label"] for v in values[32]] == ["item.count"], values[32]
     assert "a.increment" in values[12]["signatures"][0]["label"], values[12]
@@ -171,6 +251,9 @@ def session(work):
     item, = values[8]
     assert item["label"] == "a.increment" and item["textEdit"]["range"]["start"] == at(3, col - 2), item
     assert values[9] is None and values[10] == values[2], values
+    assert values[41] == {**doc("arithmetic"), "range": {"start": at(0, 7), "end": at(0, 17)}}
+    uses = {(r["uri"], r["range"]["start"]["line"]) for r in values[40]}
+    assert (doc("middle")["uri"], 3) in uses and (doc("another")["uri"], 1) in uses, uses
     assert values[15]["source"].strip() == "set output 17"
     assert not values[15]["trials"][0]["admitted"] and "output" in values[15]["trials"][0]["reason"]
     assert values[16] == {**doc("caller"), "range": {"start": at(3, 6), "end": at(3, 8)}}, values[16]
@@ -180,7 +263,8 @@ def session(work):
     assert "u16le at byte 3" in values[21]["contents"]["value"], values[21]
     assert [s["label"] for s in values[22]] == ["raw.Packet.marker", "raw.Packet.samples"], values[22]
     assert values[23] == values[19] and values[24]["contents"] == values[21]["contents"]
-    sample, = values[25]
+    assert {".len", ".stride"} <= {item["label"] for item in values[25]}
+    sample = next(item for item in values[25] if item["label"] == ".samples")
     assert sample["textEdit"] == dict(range=dict(start=at(3, len(select) - 1), end=at(3, len(select))),
                                       newText=".samples")
     assert not values[26], values[26]
@@ -190,10 +274,28 @@ def session(work):
     row = (work / "byte_layouts.vive").read_text().splitlines()[start["line"]]
     assert row[start["character"]:end["character"]] == "LE{width}"
     assert "octets.LE32" in [s["label"] for s in values[35]], values[35]
+    assert {s["label"] for s in values[42]} == {"input.len", "input.stride"}, values[42]
+    assert {s["label"] for s in values[43]} == {"state.tag"}, values[43]
+    assert {s["label"] for s in values[44]} == {"box.data.len", "box.data.capacity"}, values[44]
     for id in (27, 28):
         assert values[id]["activeParameter"] == 2, values[id]
         inputs = values[id]["signatures"][0]["parameters"]
         assert len(inputs) == 3 and inputs[0]["label"].startswith("edit acc"), inputs
+    assert values[36]["activeParameter"] == 2, values[36]
+    assert values[86]["activeParameter"] == 3, values[86]
+    assert values[87]["activeParameter"] == 6, values[87]
+    assert values[87]["signatures"][0]["label"].count("right.y") == 3, values[87]
+    active = [values[n]["activeParameter"] for n in (88, 89, 90)]
+    assert active == [3, 4, 2], active
+    assert [s["label"] for s in values[91]] == ["left.x", "left.y"], values[91]
+    assert values[92]["contents"]["value"] == "left.x: word", values[92]
+    assert values[93]["range"]["start"] == at(9, len("struct Box ")), values[93]
+    assert values[94]["range"]["start"] == at(12, len("private fn ")), values[94]
+    assert values[95]["activeParameter"] == 3, values[95]
+    assert values[96]["activeParameter"] == 1, values[96]
+    assert len(values[96]["signatures"][0]["parameters"]) == 2, values[96]
+    assert {r["range"]["start"]["line"] for r in values[97]} == {16, 18}, values[97]
+    assert [values[n]["range"]["start"]["line"] for n in (98, 99)] == [2, 3]
     assert values[30]["contents"]["value"] == values[27]["signatures"][0]["label"]
     assert values[29]["activeParameter"] == 2 and len(values[29]["signatures"][0]["parameters"]) == 4
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]
@@ -208,6 +310,42 @@ def session(work):
     print("LSP navigation, completion, UTF-16 edits, dependency refresh and Core diagnostics passed")
 
 
+def provider_session(work, mixed=False):
+    library, leaf, client = [work / (name + ".vive") for name in ("library", "leaf", "client")]
+    library.write_text("import leaf.vive\n")
+    leaf.write_text("fn read(n:word) -> out:word\n  return n\n")
+    source = "module client; domain N=0..0; read(n:N)->Result[N,N]; pub run(n:N)->Result[N,N]{return read(n);}"
+
+    if mixed:
+        source += " pub fn pass(x:word) -> n:word = x;"
+
+    def opened(file, text):
+        return message("textDocument/didOpen", dict(textDocument=dict(
+            uri=file.as_uri(), text=text, languageId="vive", version=1)))
+
+    calls = [message("initialize", {"capabilities": {}}, 1), message("initialized", {}),
+             opened(client, source), opened(leaf, leaf.read_text().replace("read", "renamed")),
+             message("textDocument/didChange", dict(textDocument=dict(uri=leaf.as_uri(), version=2),
+                 contentChanges=[dict(text=leaf.read_text().replace("return n", "return bad"))])),
+             message("textDocument/didClose", dict(textDocument=dict(uri=leaf.as_uri()))),
+             opened(leaf, leaf.read_text() + leaf.read_text().replace("read", "preview")),
+             message("vive/inspect", dict(textDocument=dict(uri=client.as_uri(), version=1),
+                 entry="run", position=at(0, 0), trials=[source, source.replace("read", "preview")]), 3),
+             message("shutdown", id=2), message("exit")]
+    out = subprocess.run([SERVER, "--core-library", library], input=b"".join(calls), capture_output=True, check=True)
+    events = list(replies(BytesIO(out.stdout)))
+    reports = [m["params"] for m in events if m.get("method") == "textDocument/publishDiagnostics"]
+    missing, invalid = [(r["uri"], d) for r in reports for d in r["diagnostics"]]
+    assert missing[0] == client.as_uri() and missing[1]["code"] == "S_LIBRARY" and "read" in missing[1]["message"]
+    assert invalid[0] == leaf.as_uri() and invalid[1]["range"]["start"]["line"] == 1
+    for file in (client, leaf):
+        assert not next(r for r in reversed(reports) if r["uri"] == file.as_uri())["diagnostics"]
+    same, changed = next(m["result"] for m in events if m.get("id") == 3)["trials"]
+    assert same["sameBody"] and changed["admitted"] and not changed["sameBody"], (same, changed)
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive editor ") as tmp:
         session(Path(tmp).resolve())
+        provider_session(Path(tmp).resolve())
+        provider_session(Path(tmp).resolve(), mixed=True)

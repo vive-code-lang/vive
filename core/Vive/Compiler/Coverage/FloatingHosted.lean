@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.RenderedFloating.Hosted.TupleProduct
-import Vive.Compiler.ProofReport
+import Vive.Compiler.ProofReport.Claims
 
 /-!
 # Matching mixed synchronous worker and public call results
@@ -72,7 +72,8 @@ private def describeMixed {source : Checked} {unit : C.TranslationUnit} (w : Nat
   let ext := (providers source).eraseDups
   let numeric := numerical source
   let ops := (w.primitives.map C.Floating.Primitive.spelling).eraseDups
-  let forward := decide w.Forward
+  let budget := w.budget?
+  let forward := budget.isSome
   let names := theorems mode changed ops.isEmpty forward
   let facts := ["The C worker and the selected source agree in both directions on every completed execution, including status, live arguments, and final service state"] ++
     (if changed then ["The optimizer certificate compares the reconstructed mixed graph to the selected source under the same numerical and word provider environment"] else []) ++
@@ -89,13 +90,15 @@ private def describeMixed {source : Checked} {unit : C.TranslationUnit} (w : Nat
     publicationPremises mode
   let fields := parameters mode ++ [("workers",encode w.members.length),("blocks",encode (w.members.map (·.pcs.length)).sum),
     ("providers",encode ext),("ambient",encode numeric),("primitives",encode ops),("forward",encode forward),("optimized",encode changed)]
-  let fields := if forward then ("budget",encode w.budget) :: fields else fields
+  let fields := if let some steps := budget then ("budget",encode steps.val) :: fields else fields
   counted (proved names facts assumptions) fields
 
-def mixedServices? (graph : Checked) (l : Native.Lowering) (name : String) : Option Value := do
+def mixedServices? (graph : Checked) (l : Native.Lowering) (name : String)
+    (workers : Thunk (Result (RenderedFloating.Workers l))) : Option Value := do
   guard (hasServices graph)
-  if let .ok direct := RenderedFloating.Hosted.inspect graph l name then return describeMixed direct.image .worker
-  let cert ← (RenderedFloating.Hosted.compareWorker graph l name).toOption
+  let product := workers.get
+  if let .ok direct := RenderedFloating.Hosted.inspect graph l name product then return describeMixed direct.image .worker
+  let cert ← (RenderedFloating.Hosted.compareWorker graph l name product).toOption
   return describeMixed cert.artifact.image .worker true
 
 def mixedPublic? (graph : Checked) (name : String) (output : Thunk (Result C.Export))

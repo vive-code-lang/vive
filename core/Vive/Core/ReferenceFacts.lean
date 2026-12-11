@@ -1,12 +1,51 @@
-import Vive.Core.Reference.Operations
+import Vive.Core.Reference.Operands
+import Vive.Memory.Check
 
 namespace Vive.Core.Reference
 
-theorem slot_eq_join (s : Slots) (i : Nat) : s[i]! = s[i]?.join := by
-  by_cases h : i < s.size
-  · simp [getElem!_pos s i h,Array.getElem?_eq_getElem h]
-  · simp [getElem!_neg s i h,Array.getElem?_eq_none (Nat.le_of_not_gt h)]
-    rfl
+theorem CallInventory.value_eq_join (s : Slots) (i : Nat) : s[i]! = s[i]?.join := by
+  rw [getElem!_def]
+  cases s[i]? <;> rfl
+
+/-- A successful operand read identifies the live value in its slot. -/
+theorem liveAt_iff {s : Slots} : liveAt s i = .ok v ↔ s[i]! = some v := by
+  rw [CallInventory.value_eq_join]
+  unfold liveAt
+  cases s[i]?.join <;> simp [throw]
+
+theorem readByteView_iff {s : Slots} : readByteView s i = .ok v ↔ s[i]! = some (.byteView v) := by
+  rw [← liveAt_iff]
+  unfold readByteView
+  cases liveAt s i with
+  | error _ => simp [bind,Except.bind]
+  | ok x => cases x <;> simp [bind,Except.bind,pure,Except.pure]
+
+def ByteView.span (v : ByteView) : Vive.Memory.Span ByteRegion := ⟨v.region,v.start,v.length⟩
+
+namespace ByteOrigin
+
+/-- The child names the same region and stays inside the parent's endpoints. -/
+structure Within (parent child : ByteView) : Prop where
+  region : child.region = parent.region
+  lower : parent.start ≤ child.start
+  upper : child.start+child.length ≤ parent.start+parent.length
+
+theorem Within.refl (v : ByteView) : Within v v := ⟨rfl,Nat.le_refl _,Nat.le_refl _⟩
+theorem Within.then (parent : Within u v) (child : Within v w) : Within u w :=
+  ⟨child.region.trans parent.region,Nat.le_trans parent.lower child.lower,Nat.le_trans child.upper parent.upper⟩
+
+theorem Within.spans (h : Within parent child) : child.span.within parent.span :=
+  ⟨h.region,h.lower,h.upper⟩
+
+end ByteOrigin
+
+theorem ByteView.window_within {parent child : ByteView} {start count : Nat}
+    (selected : parent.window start count = some child) : ByteOrigin.Within parent child := by
+  unfold ByteView.window at selected
+  split at selected
+  · contradiction
+  cases selected
+  refine ⟨rfl,?_,?_⟩ <;> by_cases empty : count = 0 <;> simp [empty] <;> omega
 
 theorem readArg_reg_congr (same : t[i]? = s[i]?) : readArg t (.reg i) = readArg s (.reg i) := by
   simp only [readArg,liveAt,same]
@@ -19,23 +58,53 @@ theorem readArg_set_word_other (a : Arg) (away : a ≠ .reg i) (s : Slots) (x : 
     have ne : i ≠ j := fun same => away (by rw [same])
     simp [readArg,liveAt,Array.set!_eq_setIfInBounds,ne]
 
+/-- A register operand reads exactly the live word in its physical slot. -/
+theorem readArg_reg_iff {s : Slots} : readArg s (.reg i) = .ok w ↔ s[i]? = some (some (.word w)) := by
+  simp only [readArg, liveAt]
+  cases s[i]? with
+  | none => simp [bind, Except.bind]
+  | some slot =>
+    cases slot with
+    | none => simp [bind, Except.bind]
+    | some value => cases value <;> simp [bind, Except.bind, pure, Except.pure]
+
+theorem readArg_reg_inside (read : readArg s (.reg i) = .ok w) : i < s.size :=
+  (Array.getElem?_eq_some_iff.mp (readArg_reg_iff.mp read)).1
+
+theorem readArg_set_word_self {s : Slots} (inside : i < s.size) (w : UInt64) :
+    readArg (s.set! i (some (.word w))) (.reg i) = .ok w := by
+  apply readArg_reg_iff.mpr
+  simp [Array.set!_eq_setIfInBounds, inside]
+
 theorem liveAt_set_self {s : Slots} (bound : i < s.size) (v : Value) : liveAt (s.set! i (some v)) i = .ok v := by
   simp [liveAt, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt bound]
 
 theorem liveAt_set_other {s : Slots} (away : d ≠ i) : liveAt (s.set! d v) i = liveAt s i := by
   simp [liveAt, Array.set!_eq_setIfInBounds, away]
 
+/-- A length query observes only the result of reading the named slot. -/
+theorem readLength_congr (same : liveAt s i = liveAt t j) : readLength s i = readLength t j := by
+  unfold readLength
+  rw [same]
+
+theorem readLength_frame {s t : Slots} (same : s[i]? = t[i]?) : readLength s i = readLength t i :=
+  readLength_congr (by unfold liveAt; rw [same])
+
+theorem readLength_of_slice (view : liveAt s i = .ok (.slice cells first stop)) :
+    readLength s i = .ok (stop - first) := by
+  unfold readLength
+  rw [view]
+  rfl
+
 /-- Reading a word storage slot and asking for its length observe the same
     subarray, including a borrowed owner and a span with a nonzero start. -/
 theorem readLength_of_readWords (h : readWords s i = .ok xs) : readLength s i = .ok xs.size := by
-  cases found : liveAt s i with
-  | error => simp [readWords,found,bind,Except.bind] at h
-  | ok v =>
-    cases v <;> simp [readWords,readLength,found,bind,Except.bind,pure,Except.pure] at h ⊢
-    all_goals try (subst xs; simp [Array.toSubarray,Subarray.size])
-    case reference v =>
-      cases v <;> simp [readWords,readLength,found,bind,Except.bind,pure,Except.pure] at h ⊢
-      subst xs; simp [Array.toSubarray,Subarray.size]
+  obtain ⟨v,live,words⟩ := Result.bind_ok h
+  unfold readLength
+  rw [live]
+  cases v <;> try contradiction
+  case' reference v => cases v <;> try contradiction
+  all_goals cases words; dsimp only [bind,Except.bind,pure,Except.pure] <;> simp [Array.toSubarray,Subarray.size]
 
 end Vive.Core.Reference
 

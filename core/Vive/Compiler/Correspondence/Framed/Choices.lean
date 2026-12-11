@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Framed.WordAnswers
 
 /-! An atom of a condition owns the interval that evaluates its
@@ -126,11 +127,7 @@ def Site.check (site : Site) (p : Program) : Result (PLift (site.Checked p)) := 
     if ok : tree.Correct p then return ⟨tree,h,ok⟩
     else throw s!"the condition at {site.term.site.line} leaves its lexical operands"
 
-def all (p : Program) : (xs : List Site) → Result (PLift (∀ x ∈ xs, x.Checked p))
-  | [] => .ok ⟨by simp⟩
-  | x::xs => do
-    let head ← x.check p
-    let tail ← all p xs
-    return ⟨List.forall_mem_cons.mpr ⟨head.down,tail.down⟩⟩
+def all (p : Program) : (xs : List Site) → Result (PLift (∀ x ∈ xs, x.Checked p)) :=
+  Certification.all fun x => x.check p
 
 end Vive.Compiler.Correspondence.Framed.Condition

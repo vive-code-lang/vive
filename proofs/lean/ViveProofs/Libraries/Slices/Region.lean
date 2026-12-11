@@ -28,11 +28,11 @@ def bounds (v : View) (lo hi : Nat) := if lo ≤ hi ∧ hi ≤ v.n then some (v.
 theorem sub {v : View} (body : Body q code 1) (from_ : v.Origin item) (first : lo < UInt64.size) (stop : hi < UInt64.size) :
     Publishes p pol q m (args item lo hi) (bounds v lo hi) := by
   let s := ((Bank.empty.set 0 (some item)).set 1 (reg lo)).set 2 (reg hi)
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start body (s := s) (n := 5) ?_ rfl
   refine Resident.testLE (body.site 0) first stop rfl rfl ?_ ?_
   · intro fits
-    refine At.compute (body.site 1) 4 (Library.word_sub fits) rfl ?_
+    refine At.bin (body.site 1) (Library.word_sub fits) rfl ?_
     refine projectFrom (body.site 2) first (k := hi-lo) (by omega) from_ rfl rfl rfl ?_ ?_
     · intro upper
       have found : bounds v lo hi = some (v.range lo (hi-lo)) := if_pos ⟨fits,by omega⟩
@@ -51,7 +51,7 @@ def unbounded (item : Value) (out : Option Value) := #[some item,out]
 
 theorem whole {v : View} (body : Body q wholeBody 1) (from_ : v.Origin item) :
     Publishes p pol q m (unbounded item) v.slot := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start body (s := Bank.empty.set 0 (some item)) (n := 3) ?_ rfl
   refine lengthFrom (body.site 0) from_ rfl ?_
   refine projectFrom (body.site 1) (i := 0) (by decide) v.sized from_ rfl rfl rfl ?_ (by omega)

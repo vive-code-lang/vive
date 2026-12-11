@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Packages.Resolution
+import ViveProofs.Packages.Resolution.Priority
 import ViveProofs.Packages.Resolution.Catalog
 
 /-! For every request, the linker's concrete selector realizes the
@@ -142,7 +142,7 @@ theorem resolves (r : ProcInstance) (i : ProcInstance) :
   rw [(h.tuple r.name r.types).candidate,(h.receiver r.name r.types).candidate,(h.family r.name r.types).candidate]
   simp only [h.declared,h.fallback,when_,prefer]
   rw [←succeeds]
-  unfold MethodTable.select get
+  unfold MethodTable.select MethodTable.choice ProcedureBindings.choose get
   cases e : linked.lookup r.name with
   | none => simp [Prefer,pure,Except.pure,Except.toOption,eq_comm]
   | some b =>
@@ -183,7 +183,7 @@ private theorem bounded_iff (p : Checked) (r i : ProcInstance) :
   | error => simp [bind,Except.bind,equal,empty]
   | ok q =>
     simp only [bind,Except.bind,Requirements.checkArguments]
-    rw [visits]
+    rw [Result.forM_ok_iff]
     simp [equal,empty]
 
 /-- Actual method selection succeeds precisely at the package-wide

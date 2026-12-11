@@ -21,16 +21,13 @@ private theorem lower_sizes (h : Form.lower xs = some n) : xs.any Terms.negative
 
 private theorem entails (prior : ∀ g ∈ row, Possible plain g)
     (known : Row.entails row g) : Possible plain g := by
-  rcases Bool.or_eq_true_iff.mp known with yes|hit
-  · cases h : Form.lower g.terms with
-    | none => simp [Form.obvious,h] at yes
-    | some k =>
-      exact ⟨lower_sizes h, fun _ e => by simpa [Form.obvious,e,Form.lower] using yes⟩
-  · obtain ⟨f,mem,both⟩ := List.any_eq_true.mp hit
-    obtain ⟨lo,terms⟩ := Bool.and_eq_true_iff.mp both
-    have same := beq_iff_eq.mp terms
-    obtain ⟨a,b⟩ := prior f mem
-    exact ⟨same ▸ a,fun yes h => Int.le_trans (b yes (same.trans h)) (of_decide_eq_true lo)⟩
+  rcases Row.entails_iff.mp known with yes | ⟨f,mem,lo,same⟩
+  · obtain ⟨k,h,nonneg⟩ := Form.obvious_iff.mp yes
+    refine ⟨lower_sizes h, fun _ empty => ?_⟩
+    simp [empty,Form.lower] at h
+    omega
+  · obtain ⟨a,b⟩ := prior f mem
+    exact ⟨same ▸ a,fun yes h => Int.le_trans (b yes (same.trans h)) lo⟩
 
 private theorem reduce (r : Rule) (rule : r ∈ Rule.instruction n op ok)
     (plainHints : plain = true → hints = []) (selected : k ∈ r.factors g hints)
@@ -57,15 +54,17 @@ private theorem reduce (r : Rule) (rule : r ∈ Rule.instruction n op ok)
 
 private theorem instruction (edge : (dst,e) ∈ edges len inputs inst) (rule : r ∈ e.rules) :
     ∃ op ok, r ∈ Rule.instruction len op ok := by
-  unfold edges at edge; split at edge
-  · obtain ⟨_,rfl⟩ := Prod.mk.inj (List.mem_singleton.mp edge)
+  cases inst with
+  | ret _ | fault => contradiction
+  | jump _ =>
+    obtain ⟨_,rfl⟩ := Prod.mk.inj (List.mem_singleton.mp edge)
     simp at rule
-  · rcases List.mem_cons.mp edge with h|h
+  | step op _ _ =>
+    rcases List.mem_cons.mp edge with h|h
     · obtain ⟨_,rfl⟩ := Prod.mk.inj h
-      exact ⟨_,true,rule⟩
+      exact ⟨op,true,rule⟩
     · obtain ⟨_,rfl⟩ := Prod.mk.inj (List.mem_singleton.mp h)
-      exact ⟨_,false,rule⟩
-  · contradiction
+      exact ⟨op,false,rule⟩
 
 /-- Syntactic reachability within the scope of a checked table. -/
 inductive Reached (p : CheckedProc) (inputs : Frames) (scope : Scope) : Nat → Prop where
@@ -76,7 +75,7 @@ inductive Reached (p : CheckedProc) (inputs : Frames) (scope : Scope) : Nat → 
 
 /-- The two structural exclusions cannot prune a goal justified by any
     closed table at a reachable site, including on cyclic paths. -/
-theorem excludes_false (valid : closed p inputs scope hints rows)
+theorem excludes_false (valid : Closed p inputs scope hints rows)
     (path : Reached p inputs scope pc) (used : (rows.getD pc []).entails g) :
     scope.excludes hints g = false := by
   by_cases empty : scope.entry = []
@@ -85,10 +84,10 @@ theorem excludes_false (valid : closed p inputs scope hints rows)
       induction path with
       | enter =>
         intro f mem
-        exact entails (by simp [empty]) (List.all_eq_true.mp (Bool.and_eq_true_iff.mp valid).1 _ mem)
+        exact entails (by simp [empty]) (valid.1 _ mem)
       | next _ src target code edge prior =>
         intro f mem
-        obtain ⟨needs,chosen,proof⟩ := closed_next valid src target code edge f mem
+        obtain ⟨needs,chosen,proof⟩ := valid.2 code src _ edge target f mem
         have prev := fun f h => entails prior (proof f h)
         obtain ⟨_,_,⟨_,rfl⟩|⟨r,rule,_,factor,done⟩⟩ := Edge.alternative chosen
         · exact prev _ (by simp)

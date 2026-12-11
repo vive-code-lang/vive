@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.RowHead
 import Vive.Surface.Lexer
 
 /-! Identify declaration families and fragment calls before the
@@ -10,9 +11,9 @@ namespace Vive.Surface.Frame.FamilyDirective
 def gap (tail : Substring) :=
   (!tail.isEmpty && tail.front.isWhitespace) || (tail.dropPrefix? "/*".toSubstring).isSome
 
-def after (row : Substring) (name : String) := (row.dropPrefix? name.toSubstring).filter gap
+@[inline] def after (row : Substring) (name : String) := (Source.RowHead.dropPrefix? row name).filter gap
 
-def starts (row : Substring) (name : String) := (after row name).isSome
+@[inline] def starts (row : Substring) (name : String) := (after row name).isSome
 
 /-- First visible token within the physical row, using the mixed
     scanner's maximal token and trivia spans. -/
@@ -34,11 +35,29 @@ def selection (row : Substring) := keyword? row == some "for"
 
 def staged (key : Option String) := key.any (["let", "if", "else"].contains ·)
 
-def control (row : Substring) :=
-  let key := keyword? row
-  key == some "for" || staged key
+/-- A braced binder may still span three tokens before interpolation. -/
+def shortBinding (ts : Array Token) (i : Nat) : Bool :=
+  let pos := if ts[i+1]!.text == "{" then i+4 else i+2
+  ts[pos]?.any (fun t => t.text == ":=" && t.line == ts[i]!.line)
 
-def pair (row : Substring) (first second : String) :=
+/-- Both binding forms use the same static initializer and lexical scope. -/
+def operation (ts : Array Token) (i : Nat) :=
+  if shortBinding ts i then "let" else ts[i+1]!.text
+
+def bindingHead (ts : Array Token) (i : Nat) : Nat × String :=
+  if ts[i+1]!.text == "let" then (i+2,"=") else (i+1,":=")
+
+/-- Name the directive before selecting a declaration or assembly row. -/
+def control? (row : Substring) : Option String := do
+  let key ← keyword? row
+  if key == "for" || staged (some key) then return key
+  let ts ← (lexFrame "" row.toString 1).toOption
+  guard (shortBinding ts 0)
+  return "let"
+
+def control (row : Substring) := (control? row).isSome
+
+@[inline] def pair (row : Substring) (first second : String) :=
   (after row first).any fun tail =>
     (nextWord tail.str tail.stopPos.byteIdx tail.startPos.byteIdx).toOption.join == some second
 

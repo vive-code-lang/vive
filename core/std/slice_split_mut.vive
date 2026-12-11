@@ -1,20 +1,18 @@
 import slice_chunks_mut.vive
 
-method split_mut_separator<P,T> in policy:P item:ref<T> yes?:word ok = yes err =
+method split_mut_separator<P,T>(policy:P item:ref<T> yes?:word) ok = yes err =
 
 private record MutableSplitEnds
 private record MutableSplitLimit
-private record MutableSplitBounds first:word end:word left:word reverse:word inclusive:word capped:word
+private record MutableSplitBounds first end left reverse inclusive capped:word
 resource SliceSplitMut<P,T,D> data:buffer<T> policy:P bounds:MutableSplitBounds
 
 places: word
 
-places policy:P
-places iter:SliceSplitMut<P,T,D>
-places visitor:V
-places data:buffer<T>
+places policy:P iter:SliceSplitMut<P,T,D>
+places visitor:V data:buffer<T>
 
-private fn split_mut_open<P,T,D> take data take policy, limit reverse inclusive capped -> iter ! data policy
+private fn split_mut_open<P,T,D> take data policy, limit reverse inclusive capped -> iter ! data policy
   let bounds:MutableSplitBounds
   first = 0
   end = data.len
@@ -26,7 +24,7 @@ static for (kind, value) in [(split, 0), (rsplit, 1)]
   fn slice_{kind}_mut<P,T> take data take policy -> iter:SliceSplitMut<P,T,MutableSplitEnds> ! data policy
     split_mut_open data policy 1 value 0 0 iter?
 
-fn slice_split_inclusive_mut<P,T> take data take policy -> iter:SliceSplitMut<P,T,MutableSplitEnds> ! data policy
+fn slice_split_inclusive_mut<P,T> take data policy -> iter:SliceSplitMut<P,T,MutableSplitEnds> ! data policy
   split_mut_open .. 1 0 1 0 iter ?
 
 static for (kind, value) in [(splitn, 0), (rsplitn, 1)]
@@ -57,12 +55,12 @@ private fn find<P,T> edit view:slice<T> edit policy, back inclusive -> index fou
     test .. pos yes ?
     guard yes == 0 else separated
     drop(yes)
-    pos += 1
+    pos++
     goto front
   pos = end - inclusive
   backward:
   guard pos != 0 else whole
-  pos -= 1
+  pos--
   test .. pos yes ?
   guard yes == 0 else separated
   drop(yes)
@@ -72,7 +70,7 @@ private fn find<P,T> edit view:slice<T> edit policy, back inclusive -> index fou
   whole:
   return end, 0
 
-private fn take<P,T> edit data edit policy edit bounds:MutableSplitBounds other -> start size
+private fn take<P,T> edit data policy edit bounds:MutableSplitBounds other -> start size
   let rel found, view:slice<T>
   with edit bounds as .. rev incl capped
     guard left != 0 else refused
@@ -114,7 +112,7 @@ private fn visit<P,T,D,V> edit iter, other edit visitor
 
 namespace slice_split_mut
 
-fn next<P,T,D,V> edit iter edit visitor
+fn next<P,T,D,V> edit iter visitor
   invoke split_mut_visit iter 0 visitor ?
 
 fn next_back<P,T,V>(edit iter:SliceSplitMut<P,T,MutableSplitEnds>, edit visitor)

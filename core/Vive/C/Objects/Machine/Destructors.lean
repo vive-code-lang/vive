@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Machine.References
+import Vive.C.Objects.Machine.State
 import Vive.C.Destructors
 
 namespace Vive.C.Objects.Machine
@@ -30,7 +31,7 @@ private def action (reg : Registry) (vs : Vars) (ts : Tokens) : Option (Key × T
   let (call,rest) ← Destructors.call ts
   return (← resolved reg vs call,rest)
 
-def actions (reg : Registry) (vs : Vars) := Destructors.actions (action reg vs)
+def actions (reg : Registry) (vs : Vars) := Scalar.TokenReader.many (action reg vs)
 
 def read (reg : Registry) (text : String) : Option Definition := do
   let d ← Destructors.read text
@@ -50,7 +51,9 @@ private def collect (reg : Registry) (lines : List String) (depth : Nat) : List 
     let item := if depth = 0 then (candidate lines).bind fun part => read reg (String.intercalate "\n" part) else none
     item.toList ++ collect reg xs (Declarations.level x depth)
 
-def parse (reg : Registry) (headers : List String) := headers.flatMap fun header => collect reg (header.splitOn "\n") 0
+def readHeader (reg : Registry) (lines : List String) := collect reg lines 0
+
+def parse (reg : Registry) (headers : List String) := headers.flatMap fun header => readHeader reg (header.splitOn "\n")
 
 private def Written (reg : Registry) (d : Definition) (xs : List String) (depth : Nat) :=
   ∃ before body after_, before ++ body ++ after_ = xs ∧ before.foldl (fun n line => Declarations.level line n) depth = 0 ∧

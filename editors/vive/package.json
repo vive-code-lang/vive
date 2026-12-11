@@ -14,7 +14,7 @@
   "main": "./extension.cjs",
   "activationEvents": ["onLanguage:vive"],
   "capabilities": { "untrustedWorkspaces": { "supported": false } },
-  "files": ["extension.cjs", "node_modules/**", "syntaxes/**", "LICENSE", "NOTICE"],
+  "files": ["extension.cjs", "node_modules/**/!(*.d.ts)", "syntaxes/**", "LICENSE", "NOTICE"],
   "categories": ["Programming Languages"],
   "contributes": {
     "configuration": {
@@ -24,14 +24,14 @@
           "type": "string",
           "scope": "machine",
           "default": "",
-          "description": "Absolute path to viveLsp. Leave empty for highlighting only. Reload the window after changing this setting."
+          "description": "Absolute path to the installed vive or a checkout build of viveLsp. Leave empty for highlighting only. Reload the window after changing this setting."
         },
         "vive.languageServer.arguments": {
           "type": "array",
           "items": { "type": "string" },
           "scope": "machine",
           "default": [],
-          "description": "Arguments for viveLsp, for example --core-library followed by a provider path."
+          "description": "For vive, start with lsp. For either executable, add --project and a package path or --core-library and a provider path as needed."
         }
       }
     },

@@ -10,38 +10,23 @@ open ProcFlow (Visited)
 open KeyLower
 
 theorem no_keys (keep : sourceGraph? p all = .ok (some g)) (mem : q ∈ g.procs)
-    (hit : q.code[(pc : Nat)]? = some ins) : (keyOperand? ins) = none := by
-  have good := ((sourceGraph_workers keep).2.2 q mem).2
-  simp only [reusableBody,Bool.and_eq_true,Bool.not_eq_true',Array.any_eq_false] at good
-  obtain ⟨hi,eq⟩ := Array.getElem?_eq_some_iff.mp hit
-  have no := good.2 pc hi
-  rw [eq] at no
-  cases h : keyOperand? ins <;> simp_all
+    (hit : q.code[(pc : Nat)]? = some ins) : (keyOperand? ins) = none :=
+  reusable_keys ((sourceGraph_workers keep).2.2 q mem).2 pc ins hit
 
 theorem mapped_fault (m : ReadMap) (ins : Instr) (no : keyOperand? ins = none) (blocked) :
     (m.instruction ins).faultArgsWith blocked = ins.faultArgsWith blocked := by
   cases ins <;> try rfl
   rename_i op y z
   cases op <;> first | contradiction | rfl | skip
-  case call => simp [ReadMap.instruction,Allocation.map_call,Instr.faultArgsWith]
+  case call =>
+    dsimp only [ReadMap.instruction]
+    rw [Allocation.map_call]
+    rfl
   all_goals rename_i x; cases x <;> rfl
 
-private theorem read_type {g : Env} (m : ReadMap) (typed : m.Typed g.slots) (i) : g.ty (m.slot i) = g.ty i := by
-  have ok := typed.places i
-  unfold ReadMap.typeAt at ok
-  unfold Env.ty Env.slot
-  cases a : g.slots[m.slot i]? <;> cases b : g.slots[i]? <;> simp_all
-
-theorem remapped (m : ReadMap) (typed : m.Typed g.slots) (plain : keyOperand? (.step op y no) = none) :
-    usedBy g (m.operation op) = usedBy g op := by
-  cases op <;> first | contradiction | rfl | skip
-  case equalViews dst a b =>
-    change usedBy g (.equalViews dst (m.slot a) (m.slot b)) = _
-    simp only [usedBy,read_type m typed]
-  all_goals rename_i inner; cases inner <;> try rfl
-  rename_i dst elem count
-  change [(Duty.copy,g.ty (m.slot elem))] = [(.copy,g.ty elem)]
-  rw [read_type m typed]
+theorem remapped (m : ReadMap) (typed : m.Typed g.slots) (_plain : keyOperand? (.step op y no) = none) :
+    usedBy g (m.operation op) = usedBy g op :=
+  Check.OperandScope.used_remap typed op
 
 private theorem callee (src : Matches g s) (used : (g.findProc? name).isSome) :
     (s.findProc? name).map CheckedProc.decl = (g.findProc? name).map CheckedProc.decl := by
@@ -57,12 +42,13 @@ theorem used (src : Matches g s) (targets : Packages.Preparation.Targets g)
     (active : Visited q.code pc) (hit : q.code[pc]? = some (.step op y no)) :
     usedBy (env s r.decl plan) op = usedBy (env g q.decl plan) op := by
   rw [←frame.decl]
-  unfold usedBy
-  split <;> try rfl
-  rename_i name ts args ws
-  have hit := (targets _ mem impl name ts ⟨pc,_,_,_,_,active,hit⟩).2
-  have eq : (env s q.decl plan).callee name = (env g q.decl plan).callee name := callee src hit
-  rw [eq]
+  cases op <;> try rfl
+  case object sub | scalar _ sub | relateRefs sub _ _ _ => cases sub <;> rfl
+  case call name ts args ws =>
+    have found := (targets _ mem impl name ts ⟨pc,_,_,_,_,active,hit⟩).2
+    have same : (env s q.decl plan).callee name = (env g q.decl plan).callee name := callee src found
+    dsimp only [usedBy]
+    rw [same]
 
 theorem Frame.gate (frame : Frame q r) (visit : Visited q.code pc) (hit : q.code[pc]? = some (.step .joinStart y no)) :
     r.code[pc]? = some (.step .joinStart y no) := by
@@ -161,23 +147,17 @@ theorem needs_subset (src : Matches g s) (targets : Packages.Preparation.Targets
   apply List.mem_append_right
   rwa [frame.unwind,frame.decl] at h
 
-private def application : Instr → Option (String × List Ty)
-  | .step (.call name ts ..) .. => some (name,ts)
-  | _ => none
-
-private theorem same_application (m : ReadMap) (ins : Instr) : application (m.instruction ins) = application ins := by
-  cases ins <;> try rfl
-  rename_i op _ _
-  cases op <;> try rfl
-  all_goals rename_i inner; cases inner <;> rfl
-
 theorem covered (m : ReadMap) (ok : Requirements.Covers ctx caller blocked ins) :
     Requirements.Covers ctx caller blocked (m.instruction ins) := by
   intro name ts args ws y z eq may
-  have raw : application ins = some (name,ts) := by rw [←same_application m ins,eq]; rfl
-  unfold application at raw
-  split at raw <;> try contradiction
-  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj raw)
-  exact ok _ _ _ _ _ _ rfl may
+  cases ins <;> try contradiction
+  rename_i op yes no
+  have raw : m.operation op = .call name ts args ws := (IR.Instruction.step.inj eq).1
+  cases op <;> try contradiction
+  case call =>
+    rw [Allocation.map_call] at raw
+    cases raw
+    exact ok _ _ _ _ _ _ rfl may
+  all_goals rename_i inner; cases inner <;> contradiction
 
 end ViveProofs.Typing.Producer.SafetyAgreement

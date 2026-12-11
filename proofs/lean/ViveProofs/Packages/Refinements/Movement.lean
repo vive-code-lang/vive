@@ -66,6 +66,6 @@ theorem Movement.reply {q : CheckedProc} (h : q.code[pc]? = some (.step (.call n
   · intro name' ts' args' ws' y' n' called _ idx i r x pos last source cell
     cases ins.symm.trans called
     rw [pass] at source
-    exact reply.source source (received q pos last cell)
+    exact reply.source source (received pos last cell)
 
 end ViveProofs.Packages.Refinements

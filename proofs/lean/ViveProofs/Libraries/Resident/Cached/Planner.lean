@@ -59,8 +59,8 @@ private theorem choose (d : Class) (dir : KeySort.Direction.Matches v d) :
     subst d
     obtain ⟨_,out,mem,ran,plan⟩ := KeySort.Planning.worker (m := m) (pol := pol) (v := v) g.plan
     have post := Plan.Calculation.merge dir plan
-    refine At.call g.permutation (g.body.site 2) (·.set 3 (out.bind Indices.slot)) ran rfl (by exact Nat.le_refl 2)
-      (restore_set (by simp) rfl) ?_
+    refine At.call g.permutation (g.body.site 2) (·.set 3 (out.bind Indices.slot)) ran rfl
+      (restore_set rfl) ?_
     cases out with
     | none => exact At.finish (g.body.site 7) (args v none) rfl ⟨none,rfl,rfl,post⟩
     | some idx => exact At.jump (g.body.site 3) (pack (c := .mixed) (idx := idx) g post)
@@ -78,7 +78,7 @@ theorem worker : ∃ cost plan after, Returns p pol cost (Machine.frame q (args 
   have out : Produces p pol (Machine.frame q (args v none)) m (result v pol m) := by
     obtain ⟨_,d,run_,ans⟩ := KeySort.Direction.worker (m := m) (pol := pol) (v := v) g.scan
     refine Produces.start g.body (n := 4) (s := Bank.empty.set 0 v.slot) ?_ rfl
-    refine At.call g.direction (g.body.site 0) (·.put 2 d.word) run_ rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+    refine At.call g.direction (g.body.site 0) (·.put 2 d.word) run_ rfl (restore_set rfl) ?_
     exact choose g d ans
   obtain ⟨n,_,_,t,ran,plan,rfl,rfl,post⟩ := out
   exact ⟨n,plan,t,ran,post⟩

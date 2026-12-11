@@ -7,9 +7,9 @@ places: word
 # with these binary64 thresholds, without scaling them to the seed range.
 private fn distribution(symbols) -> thresholds:buffer<f64>
   buffer.init thresholds symbols ?
-  on fail drop(thresholds)
-  let weight divisor cumulative next:f64
-  fp.of_word cumulative 0
+  using on fail thresholds
+  let next:f64
+  cumulative := 0.0
   for i in 0..symbols
     if symbols == 4
       scale = 10000000000000
@@ -26,18 +26,13 @@ private fn distribution(symbols) -> thresholds:buffer<f64>
         frequency = 12
       else
         frequency = 2
-    fp.of_word weight frequency
-    fp.of_word divisor scale
-    cumulative = cumulative + weight / divisor
+    cumulative += f64(frequency) / f64(scale)
     next = cumulative
     buffer.put thresholds next ?
 
-private fn draw(edit seed, thresholds:ref<buffer<f64>>) -> index
+private fn draw(edit seed, thresholds:&buffer<f64>) -> index
   seed = (seed * 3877 + 29573) % 139968
-  let sample modulus:f64
-  fp.of_word sample seed
-  fp.of_word modulus 139968
-  sample = sample / modulus
+  sample := f64(seed) / 139968
   for i in 0..thresholds.len
     limit = thresholds[i]
     # Both probabilities are nonnegative, so their bits preserve order.
@@ -45,39 +40,37 @@ private fn draw(edit seed, thresholds:ref<buffer<f64>>) -> index
   fail
 
 # The empty distribution repeats the supplied alphabet verbatim.
-private fn render(edit dst:mutbytes, chars:bytes, thresholds:ref<buffer<f64>>, edit state, n) -> used
+private fn render(edit dst:mutbytes, chars:bytes, thresholds:&buffer<f64>, edit state, n) -> used
   at = col = 0
   for i in 0..n
     if thresholds.len
       index = draw(edit state, thresholds)?
     else
       index = state
-      state += 1
+      state++
       if state == chars.len
         state = 0
     letter = chars[index]?
     dst[at] = letter
-    at += 1
-    col += 1
+    at++
+    col++
     if col == 60
       dst[at] = 10
-      at += 1
+      at++
       col = 0
   if col
     dst[at] = 10
-    at += 1
+    at++
   return at
 
 private fn sequence(edit out:Stream, chars:bytes, random, edit state, length)
   symbols = 0
   if random
     symbols = chars.len
-  invoke distribution symbols thresholds ?
-  on fail drop(thresholds)
+  using thresholds := distribution(symbols)?
   bases = 60 * 1024
   capacity = bases + 1024
-  invoke byte_buffer_zeroed capacity rows ?
-  on fail drop(rows)
+  using rows := byte_buffer_zeroed(capacity)?
   weights = &thresholds
   left = length
   while left
@@ -86,7 +79,6 @@ private fn sequence(edit out:Stream, chars:bytes, random, edit state, length)
     invoke os_write_all_at out rows 0 used error ?
     left -= count
     drop used
-  drop rows, thresholds
 
 fn fasta(edit out:Stream, n)
   offset = 0

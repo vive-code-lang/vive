@@ -20,6 +20,9 @@ Build the exporter from the repository root with the [pinned Core toolchain](../
 
 ## Standalone programs
 
+To build an executable directly, use [`vive build FILE -o PROGRAM`](../../surface/BUILDING.md#build-a-service-with-no-inputs).
+The following steps also give you the C source.
+
 The [service example](../examples/service.vive) sends a command over a channel. The receiver submits a transaction and reconciles it if the acknowledgement is lost. Build an executable with observations enabled, then run the reference interpreter with the same input.
 
 <!-- vive:run -->
@@ -35,9 +38,20 @@ clang -std=c11 -O2 -pthread -DVIVE_OBSERVE=1 -Iruntime \
 
 Both JSON observations should have `status` equal to `"ok"`, `channel.received` equal to `[713]` and `transaction.applied` equal to `1`. Reconciliation finds the applied transaction and finishes it. The [native harness](../bench/native/check.py) checks the full observations, including receipts.
 
+For a service that calls a C provider, pass `--trust-foreign-module FILE`
+for its declaring module. The generated C includes the
+[checked provider declarations](../../proofs/lean/ViveProofs/Renderer/Objects/Providers/Published.lean).
+Link the provider’s implementation alongside `runtime/runtime.c`.
+
 `nativeC` checks the linked program and emits the procedures reachable from `main`. The generated service uses the [runtime adapters](../runtime/README.md) for thread launch, publication and transaction settlement. A call transfers a prefix of the caller's rows and machine words. A fork splits both arrays at the same index and joins the children. Self tail calls use a jump, and mutually recursive tails use Clang’s `musttail`.
 
 ## Calling a Core procedure from C or Rust
+
+Choose an ASCII C name beginning with `vive_`, such as `vive_ordering`.
+A raw provider cannot use the C program entry name `main`.
+If any selected root needs the [frame runtime](../runtime/runtime.h), names
+such as `vive_init` and `vive_pair_first` are reserved throughout the batch.
+Choose another export name or rename a conflicting C provider and its binding.
 
 This example calls the [index ordering procedure](../bench/defradb-ordering/ordering.vive) with one sort field and one matching index field. The two directions differ, so the procedure returns `2` for a reverse scan. The C return value indicates whether the procedure completed successfully. The output word carries its decision.
 
@@ -97,8 +111,9 @@ clang -std=c11 -O2 -Iruntime -I"$f" -c "$out/vive_inspect.c" -o "$out/vive_inspe
 
 Include `vive_inspect.abi.h` in the caller and link `vive_inspect.o`. The entry borrows `const struct batch *` arguments. The mapping `borrow Group active` identifies the readable part of the struct and leaves its sibling result field writable. If a callback replaces the array, subsequent reads must project it from the group again. Grant `preserves SYMBOL` only when the callback keeps that storage valid. See the [callback examples](../tests/integration/checked_optimizer/host_callbacks.vive).
 
-- Use `--public-prefix PREFIX` for concrete public procedures defined in the module. To select entries individually, pass `PROCEDURE C_SYMBOL` pairs.
-- Add `--interface FILE` for headers and a JSON manifest. `sources` lists inputs. Each item in `exports` names its declaration, files, providers and checked workers. Worker symbols describe generated C before Clang optimization. Source coordinates survive elimination of a separate worker definition.
+- Use `--public-prefix PREFIX` for concrete public procedures defined in the module. To select entries individually, pass `PROCEDURE C_SYMBOL` pairs. The [incremental exporter](native_artifacts.py) removes retired exports for each requested source and prefix. Groups sharing an output directory need distinct C symbols.
+- Add `--interface FILE` for headers and a JSON manifest. Each item in `exports` names its declaration, files, providers and checked workers. Worker symbols describe generated C before Clang optimization. Source coordinates survive elimination of a separate worker definition.
+- `sources` lists the selected files and paths that could change the selection. For example, `import std.words` can resolve to the bundled module while the project's `std/words.vive` is absent. The [incremental exporter](native_artifacts.py) checks whether the override has appeared, so unrelated files in the same directory can change without triggering an export. See the [CMake and Ninja guide](../../python/README.md#rebuild-on-edits-with-ninja) for tracking these paths in an external build.
 - Use `export-local --interface FILE` to emit internal-linkage definitions on stdout for inclusion in a caller. Each `--from` starts a source group with its own selection, grants and mapping. See [batch export checks](../bench/foreign/local_exports.py).
 - For static initializers, `nativeC tables FILE` emits each public literal or computed table in declaration order. Each tab-separated row contains the name, unsigned width in bits and checked decimal values.
 
@@ -110,7 +125,7 @@ The [point reader](../spec/examples/host.vive) borrows a host object and reads i
 ```sh
 cd core
 out=$(mktemp -d)
-VIVE_RUST_LIB_DIR="$out" python3 tools/rust_host.py export spec/examples/host.vive read_point > "$out/reader.rs"
+VIVE_RUST_LIB_DIR="$out" python3 tools/rust_host.py export-many --library points spec/examples/host.vive read_point "$out/reader.rs"
 cat > "$out/main.rs" <<'RS'
 mod reader;
 
@@ -134,13 +149,43 @@ VIVE_RUST_LIB_DIR="$out" python3 tools/rust_host.py rustc --edition=2021 "$out/m
 (true, 42)
 ```
 
-The wrapper maps success-only outputs to `Option`, identical outputs on both exits to a status tuple, and distinct payloads to `Result`. The native frame initializes only fields live on the selected exit. The interface can lend word slices, bytes, mutable bytes and text directly. The binding encapsulates unsafe FFI and can live in a separate crate.
+The [wrapper](../Vive/Core/Native/BorrowedABI.lean) maps success-only outputs to `Option`, identical outputs on both exits to a status tuple, and distinct payloads to `Result`. Each tuple follows formal parameter order, even if the exit lists its names in a different order. The native frame initializes only fields live on the selected exit. The interface can lend word slices, bytes, mutable bytes and text directly. The binding encapsulates unsafe FFI and can live in a separate crate.
 
-For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. See the [DefraDB build](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/build_bindings.rs).
+For several entries, run `python3 tools/rust_host.py export-many SOURCE PROCEDURE MODULE.rs ...`.
+Repeat the three arguments for each entry and choose distinct output paths.
+The builder checks each source once and links all the modules against one
+archive. Set `VIVE_RUST_LIB_DIR` for both commands as above, or pass
+`--lib-dir DIR` to `export-many` and `-L DIR` to `rustc`.
 
-- Add `--host super::Binding` immediately after `bind-rust` to give the concrete host accessors and layout constants direct symbols. Follow it with `--members FILE` to map fields, for example `Row.label name` or `Row.ready phase is u16 super::Phase::Ready`. Rust checks types and supplies offsets. Unlisted fields use trait accessors.
+For incremental builds, pass the same `--library NAME` and library directory
+on each export. The builder checks a source group again when its inputs
+change, including imports and member mappings. It recompiles changed C
+workers and updates `libNAME.a` with exactly the requested entries.
+`export-many` keeps unchanged Rust files in place. Relink the Rust caller
+when the archive changes, even if the Rust signatures stay the same.
+Omit `--library` to keep independent exports side by side. For one module
+on standard output, use `export SOURCE PROCEDURE`.
+
+With `--members`, exports to the same library directory share the
+compiled layout probe. Every export still runs the probe with its target
+compiler and flags to generate the matching accessors and Rust library.
+Track `libvive_NAME_views.rlib` alongside `libNAME.a` when deciding
+whether to rebuild the caller. Equal files keep their timestamps.
+
+For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust interface and the matching C worker. Compile that C with `runtime/` headers for Cargo's target and profile. Add `--interface FILE` to get the [same manifest as C exports](#generate-the-c-interface-from-a-module). Use its `sources` for build dependencies, including the Rust member mapping.
+
+<!-- vive:run -->
+```sh
+cd core
+f=tests/integration/checked_optimizer
+out=$(mktemp -d)
+.lake/build/bin/nativeC bind-rust --interface "$out/api.json" \
+  --host super::MemberHost --members "$f/members.txt" "$f/members.vive" "$out" inspect vive_inspect
+```
+
+- Add `--host super::Binding` before the source path to give the concrete host accessors and layout constants direct symbols. Follow it with `--members FILE` to map fields, for example `Row.label name` or `Row.ready phase is u16 super::Phase::Ready`. Rust checks types and supplies offsets. For unlisted fields, the [host adapter](../Vive/HostView/Rust/Adapter.lean) calls trait accessors.
 - A single-field root lending a vector of records can pass the slice directly. Rust selects a specialized C worker at compile time when the observed stride and offsets match. The linker can discard unused entries through function sections.
-- The [standalone builder](rust_host.py) and DefraDB's Cargo build use a target Rust library for `String` and `Vec<String>` member access. They use offsets when `rustc` lowers public pointer and length methods to direct loads. Distribute the matching `.rlib` with the archive because the binding depends on its exact `alloc` types. Ordinary runtime headers use the Rust getters. See the [member declarations](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/index_order_prefix/members.txt).
+- The [standalone builder](rust_host.py) and [DefraDB's Cargo build](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/build_bindings.rs) use a target Rust library for `String` and `Vec<String>` member access. They use offsets when `rustc` lowers public pointer and length methods to direct loads. Distribute the matching `.rlib` with the archive because the binding depends on its exact `alloc` types. Ordinary runtime headers use the Rust getters. See the [member declarations](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/index_order_prefix/members.txt).
 
 ## Native instructions and module selection
 
@@ -313,15 +358,16 @@ and `expand WideLane(16, [4 2])` supply rows to the same
 `static for part, divisor in steps` in the [lane example](../tests/integration/native_assembly/lanes.vive).
 `static if` includes its body
 for a nonzero word. For zero, it selects the optional `static else`
-block at the same margin. `static let` binds a checked unsigned word for the
-following siblings in its scope. A nested selector can use enclosing
+block at the same margin. Write `static name := expression` or
+`static let name = expression` to bind a checked unsigned word for
+the following siblings in its scope. A nested selector can use enclosing
 bindings. An assembly fragment can select whole blocks. To select individual
 instructions, put the directives inside `instructions` in an assembly
 declaration or an `asm fragment`. Each block has its own scope.
 
 ```text
 asm fragment ReadCell(index)
-  static let offset = index * 8
+  static offset := index * 8
   instructions
     movq {offset}(%[src]), %[result]
 ```

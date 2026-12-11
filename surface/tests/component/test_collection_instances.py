@@ -6,36 +6,13 @@ import shutil
 import tempfile
 import unittest
 
+from surface.tests.fixtures.collection_provider import provider
 from surface.tests.native import Diagnostic, Provider, check, export, load
 from surface.tools.context import describe
 
 HERE = Path(__file__).parents[1] / 'collections/direct'
 ROOT = HERE.parents[3]
 CONTRACT = json.loads((HERE / 'holdouts.json').read_text())
-
-
-def provider(deque=False):
-    parameter = {'kind': 'parameter', 'name': 'T'}
-    owner = (dict(kind='nominal', name='Deque', arguments=[parameter]) if deque else
-             dict(kind='buffer', element=parameter))
-    def formal(name, ty, bits):
-        return dict(name=name, ty=ty, loanFrom=None, **dict(zip(('entry', 'ok', 'err'), bits)))
-    word = {'kind': 'word'}
-    names = ('deque_init', 'deque_push_back', 'deque_pop_front', 'deque_drop') if deque else (
-        'vector_init', 'vector_push', 'vector_pop', 'vector_drop')
-    shapes = [
-        [formal('vec', owner, (False, True, False)), formal('cap', word, (True, True, True))],
-        [formal('vec', owner, (True, True, True)), formal('item', parameter, (True, False, True))],
-        [formal('vec', owner, (True, True, True)), formal('item', parameter, (False, True, False))],
-        [formal('vec', owner, (True, False, False))],
-    ]
-    data = dict(nominals=[dict(name='Deque', params=['T'], resource=True, hostOwned=False, constructible=False, fields=[])] if deque else [],
-                procedures=[dict(name=name,params=['T'],keyParams=[],orderParams=[],formals=shape)
-                            for name,shape in zip(names,shapes)])
-    if not deque:
-        nonterminal = deepcopy(data['procedures'][-1]); nonterminal['name'] = 'vector_release_empty'
-        nonterminal['formals'][0]['err'] = True; data['procedures'].append(nonterminal)
-    return Provider(ROOT / 'core/std' / ('owned_deque.vive' if deque else 'owned_vector.vive'), data)
 
 
 class CollectionInstances(unittest.TestCase):
@@ -157,7 +134,7 @@ class CollectionInstances(unittest.TestCase):
         data = provider(); broken = deepcopy(data.interface)
         broken['procedures'][0]['formals'][0]['ty'] = dict(kind='nominal',name='Other',arguments=[])
         broken['nominals'].append(dict(name='Other', params=[], resource=True, hostOwned=False, constructible=False, fields=[]))
-        with self.assertRaisesRegex(Diagnostic, 'incorrect returned owner carrier|differs from the selected resource finalizer'):
+        with self.assertRaisesRegex(Diagnostic, 'success.*Other.*Left.*buffer<word>'):
             check((HERE/'identities.surface.vive').read_text(), Provider(data.entry, broken))
 
 

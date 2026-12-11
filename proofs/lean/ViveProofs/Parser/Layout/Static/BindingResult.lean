@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Layout.Static.Binding
+import ViveProofs.Parser.Layout.Separators
+import ViveProofs.Parser.Layout.Template.Paths
 import ViveProofs.Parser.Total
 import ViveProofs.Parser.Total.Result
 
@@ -34,17 +36,29 @@ private theorem Plain.terminal (h : Plain ts) (site : Site) : Terminal (ts.push 
   · obtain ⟨live,rfl⟩ := Array.getElem?_eq_some_iff.mp hit
     simp [h i live]; omega
 
+private theorem Plain.arguments (h : Plain ts) : Plain (Frame.StaticWord.arguments ts) := by
+  unfold Frame.StaticWord.arguments
+  split <;> try exact h
+  intro i hi
+  have hit := Array.mem_toList_iff.mpr (Array.getElem_mem (xs:=Frame.Logical.markedInputs ts) hi)
+  rcases (Separators.marked ts).member hit with original | ⟨_,_,word,mode,eq⟩
+  · obtain ⟨j,live,read⟩ := Array.mem_iff_getElem.mp (Array.mem_toList_iff.mp original)
+    rw [←read]; exact h j live
+  · rw [←eq]
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at mode
+    rcases mode with rfl | rfl | rfl <;> simp [Site.token]
+
 private theorem termResult (h : Plain ts) (site : Site) :
     Result path (Pass.finish (expression <* expect "<eof>") (input path ts site)) := by
   let s := input path ts site
-  have source : Total.Input s := ⟨h.terminal _,by simp [Named,Total.marker_invalid,s,input,Cursor.hasPlace]⟩
+  have source : Total.Input s := ⟨h.arguments.terminal _,by simp [s,input,Cursor.hasPlace]⟩
   have term := source.readers.value 1 (by decide)
   have read : After s (expression <* expect "<eof>") := by
     change After s (expression >>= fun e => expect "<eof>" >>= fun _ => pure e)
     resolve After.expect
   exact Result.finish read.start
 
-private theorem valueResult (h : Plain ts) (site) : Result path (value path ts site) := by
+private theorem valueResult (h : Plain ts) (site) : Result path (value books path ts site) := by
   apply (termResult h site).bind
   rintro ⟨e,_⟩ _
   exact evalResult ..
@@ -168,13 +182,14 @@ private theorem namedResult (books path site) (h : Plain ts) :
     Result path (Frame.StaticWord.named books path ts site) := by
   unfold Frame.StaticWord.named
   simp only [prepared_eq,pure_bind]
-  have ok := h.punctuated site
+  have raw : Plain (Frame.selectOperands ts) := Clean.plain (Template.Selector.operands h.clean)
+  have ok := raw.punctuated site
   split
   · apply (located _).bind
     intro codes _
-    have trace := (Codes.resolveWith_iff (path:=path) codes (punctuated ts site) (some (column codes))).mp rfl
+    have trace := (Codes.resolveWith_iff (path:=path) codes (punctuated (Frame.selectOperands ts) site) (some (column codes))).mp rfl
     have sound := checkedTokens trace (by simp [Clean]) ok.clean
-    cases hit : codes.resolveWith path (punctuated ts site) (some (column codes)) with
+    cases hit : codes.resolveWith path (punctuated (Frame.selectOperands ts) site) (some (column codes)) with
     | error _ => rw [hit] at sound; exact sound
     | ok words => rw [hit] at sound; exact valueResult (Clean.plain sound) site
   · exact (valueResult ok _).bind (by intros; trivial)
@@ -187,6 +202,9 @@ private theorem initializerResult (books path site) (h : Plain ts) :
     Result path (Frame.StaticWord.initializer books path ts site) := by
   unfold Frame.StaticWord.initializer
   split
+  · split <;> first | trivial | exact Result.syntaxError _ _
+  unfold Frame.StaticWord.computed
+  split
   · apply (namedResult _ _ _ (h.part _ _)).bind
     intro n _
     apply (located _).bind
@@ -196,9 +214,10 @@ private theorem initializerResult (books path site) (h : Plain ts) :
   · exact (namedResult _ _ _ h).bind (by intros; trivial)
 
 theorem bindingResult (books path ts i) : Result path (Frame.StaticWord.read books path ts i) := by
-  let s : Cursor := {path,tokens:=ts,pos:=i+2}
-  have head : After s binder := by
-    change After s (Frame.Family.parameter true >>= fun key => expect "=" >>= fun _ => pure key)
+  let mark := Frame.FamilyDirective.bindingHead ts i
+  let s : Cursor := {path,tokens:=ts,pos:=mark.1}
+  have head : After s (Frame.Family.parameter true <* expect mark.2) := by
+    change After s (Frame.Family.parameter true >>= fun key => expect mark.2 >>= fun _ => pure key)
     unfold Frame.Family.parameter
     resolve After.expect
   unfold Frame.StaticWord.read

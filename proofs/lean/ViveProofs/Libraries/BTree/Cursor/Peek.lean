@@ -39,7 +39,7 @@ theorem worker (g : Layout p q) (v : Arena) (r : UInt64) (s : Tape) (bound : k â
       (args v r k s (output v r k)) m := by
   let a := state v r k s
   let h := handleAt v r k
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=6) (s:=a) ?_ rfl
   refine At.advance (g.body.site 0) (ok:=true) (t:=open_ v r k s) (after:=m) rfl ?_
   refine testZero (g.body.site 1) (handle_ok (r:=r) bound) rfl ?_ ?_
@@ -50,7 +50,7 @@ theorem worker (g : Layout p q) (v : Arena) (r : UInt64) (s : Tape) (bound : k â
       | some i => simp [handleAt,h_,handle] at zero_
     refine At.advance (g.body.site 2) (ok:=true) (t:=a) (after:=m) rfl ?_
     refine At.finish (g.body.site 3) (args v r k s none) rfl ?_
-    simp [output,sel,binding,StructuralKeys.Owned.output]
+    simp [output,sel,binding,Post.exact]
   Â· intro ne
     cases hit : visit v r k with
     | none => simp [handleAt,hit] at ne
@@ -59,10 +59,10 @@ theorem worker (g : Layout p q) (v : Arena) (r : UInt64) (s : Tape) (bound : k â
       obtain âŸ¨_,gotâŸ© := Handle.worker (pol:=pol) (m:=m) (p:=p) g.reader (live bound hit).1
       unfold Handle.args at got
       rw [show handle v.toStore i = h by simp [h,handleAt,hit]] at got
-      refine At.call g.get (g.body.site 4) (Â·.set 2 val) got rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+      refine At.call g.get (g.body.site 4) (Â·.set 2 val) got rfl (restore_set rfl) ?_
       refine At.advance (g.body.site 5) (ok:=true) (t:=a.set 2 val) (after:=m) rfl ?_
       refine At.finish (g.body.site 6) (args v r k s val) rfl ?_
-      simp [output,hit,binding,val,ref,StructuralKeys.Owned.output]
+      simp [output,hit,binding,val,ref,Post.exact]
 
 end Peek
 

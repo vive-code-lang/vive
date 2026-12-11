@@ -1,8 +1,9 @@
-import Vive.Core.Clamped
+import Vive.Core.Clamped.Plan
 import Std.Data.HashMap.Lemmas
 import Vive.Core.OwnerCapacity.Plan
-import Vive.Core.ReferenceHistory
+import Vive.Core.Optimize.IncomingArity
 import Vive.Core.ConservedBounds
+import Vive.Core.Range.Select
 
 namespace Vive.Core.CallBounds
 open Reference
@@ -23,7 +24,7 @@ structure Site (p : Checked) (caller : CheckedProc) (pc : Nat) (args : List Nat)
   stop : args[cfg.stop]? = some cut.right.dst
   covers : (cfg.fullGuards guards).all (covered cut capacity args) = true
 
-def certify (p : Checked) (caller : CheckedProc) (pc : Nat) (args : List Nat)
+def certify (p : Checked) (caller : CheckedProc) (arity : incomingArity p caller) (pc : Nat) (args : List Nat)
     (cut : Clamped.Split caller pc) (cfg : Conserved.Config) (guards : List (Nat × Nat)) :
     Option (Site p caller pc args cfg guards) := do
   if bounded : cut.right.dst < caller.decl.slots.length then
@@ -32,8 +33,8 @@ def certify (p : Checked) (caller : CheckedProc) (pc : Nat) (args : List Nat)
       match done : OwnerCapacity.solve p caller cut.left.cap with
       | some table =>
         let capacity : OwnerCapacity.Certificate p caller cut.left.cap := ⟨table,done⟩
-        if safe : (cfg.fullGuards guards).all (covered cut capacity args) = true ∧ incomingArity p caller = true then
-          return ⟨cut,bounded,safe.2,capacity,roles.1,roles.2.1,roles.2.2,safe.1⟩
+        if safe : (cfg.fullGuards guards).all (covered cut capacity args) then
+          return ⟨cut,bounded,arity,capacity,roles.1,roles.2.1,roles.2.2,safe⟩
         else none
       | none => none
     else none
@@ -43,22 +44,25 @@ def certify (p : Checked) (caller : CheckedProc) (pc : Nat) (args : List Nat)
 private structure Call (p : Checked) (name : String) where
   caller : CheckedProc
   member : caller ∈ p.procs
+  arity : incomingArity p caller
   pc : Nat
   args : List Nat
   cut : Clamped.Split caller pc
   source : ∃ types yes no, caller.code[pc]? = some (.step (.call name types args []) yes no)
 
 private def clampedCalls (p : Checked) : Std.DHashMap String (fun name => List (Call p name)) := Id.run do
+  let arities := incomingArities p
   let mut calls := {}
   for member : caller in p.procs do
-    if caller.code.size > 96 || caller.decl.slots.length > 32 then continue
+    unless Range.Search.eligible caller do continue
     unless caller.code.any (fun | .step (.select .lt ..) .. | .step (.select .le ..) .. => true | _ => false) do continue
     for pc in [:caller.code.size] do
       match atPC : caller.code[pc]? with
       | some (.step (.call name types args []) yes no) =>
         if let some cut := Clamped.split? caller pc then
-          let call := ⟨caller,member,pc,args,cut,types,yes,no,atPC⟩
-          calls := calls.insert name (call :: calls.getD name [])
+          if agrees : arities.agrees caller then
+            let call := ⟨caller,member,(incomingArities_eq p caller) ▸ agrees,pc,args,cut,types,yes,no,atPC⟩
+            calls := calls.insert name (call :: calls.getD name [])
       | _ => pure ()
   return calls
 
@@ -77,7 +81,7 @@ private def planWorker (p : Checked) (proc : CheckedProc) (calls : List (Call p 
   if calls.isEmpty then return base
   let some full := Conserved.select proc ranges | return base
   let sites := calls.filterMap fun c =>
-    if (certify p c.caller c.pc c.args c.cut full.config ranges.guards).isSome then
+    if (certify p c.caller c.arity c.pc c.args c.cut full.config ranges.guards).isSome then
       some (c.caller.decl.name,c.pc) else none
   if sites.isEmpty then return base
   return ⟨proc,ranges,some full,sites⟩
@@ -134,38 +138,30 @@ private def route (pcs : Std.HashMap String (List Nat)) (call : String × Nat) :
 def directCalls (workers : List Worker) : Std.HashMap String (List Nat) :=
   workers.foldl (fun pcs w => w.callers.foldl route pcs) {}
 
-private theorem route_member {calls : List (String × Nat)}
-    (hit : pc ∈ (calls.foldl route pcs).getD name []) : pc ∈ pcs.getD name [] ∨ (name,pc) ∈ calls := by
+private theorem route_eq (calls : List (String × Nat)) (pcs : Std.HashMap String (List Nat)) (name : String) :
+    (calls.foldl route pcs).getD name [] =
+      ((calls.filter (·.1 == name)).map Prod.snd).reverse ++ pcs.getD name [] := by
   induction calls generalizing pcs with
-  | nil => exact .inl hit
-  | cons head tail ih =>
-    rcases ih hit with here|later
-    · obtain ⟨n,k⟩ := head
-      simp only [route,Std.HashMap.getD_insert] at here
-      by_cases same : n = name
-      · subst n
-        simp only [beq_self_eq_true,if_true,List.mem_cons] at here
-        rcases here with rfl|member
-        · exact .inr List.mem_cons_self
-        · exact .inl member
-      · exact .inl (by simpa [same] using here)
-    · exact .inr (List.mem_cons_of_mem _ later)
+  | nil => simp
+  | cons call rest ih =>
+    rw [List.foldl_cons,ih]
+    by_cases same : call.1 = name <;> simp [route,Std.HashMap.getD_insert,same,List.append_assoc]
+
+/-- Each caller receives its routed sites in reverse visitation order, including duplicates. -/
+theorem directCalls_eq (workers : List Worker) (name : String) :
+    (directCalls workers).getD name [] =
+      (((workers.flatMap (·.callers)).filter (·.1 == name)).map Prod.snd).reverse := by
+  have flat : directCalls workers = (workers.flatMap (·.callers)).foldl route {} := by
+    simp only [directCalls,List.flatMap_def,List.foldl_flatten,List.foldl_map]
+  rw [flat,route_eq]
+  simp
 
 theorem direct_member (hit : pc ∈ (directCalls workers).getD name []) :
     ∃ w ∈ workers, (name,pc) ∈ w.callers := by
-  suffices h : ∀ (ws : List Worker) (pcs : Std.HashMap String (List Nat)),
-      pc ∈ (ws.foldl (fun pcs w => w.callers.foldl route pcs) pcs).getD name [] →
-        pc ∈ pcs.getD name [] ∨ ∃ w ∈ ws, (name,pc) ∈ w.callers by
-    simpa using h workers {} hit
-  intro ws
-  induction ws with
-  | nil => exact fun _ member => .inl member
-  | cons w tail ih =>
-    intro pcs member
-    rcases ih _ member with first | ⟨other,later,issued_⟩
-    · rcases route_member first with previous|here
-      · exact .inl previous
-      · exact .inr ⟨w,List.mem_cons_self,here⟩
-    · exact .inr ⟨other,List.mem_cons_of_mem _ later,issued_⟩
+  rw [directCalls_eq,List.mem_reverse,List.mem_map] at hit
+  obtain ⟨⟨n,k⟩,picked,rfl⟩ := hit
+  obtain ⟨member,same⟩ := List.mem_filter.mp picked
+  cases eq_of_beq same
+  exact List.mem_flatMap.mp member
 
 end Vive.Core.CallBounds

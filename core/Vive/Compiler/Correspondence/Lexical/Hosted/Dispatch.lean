@@ -16,7 +16,7 @@ private theorem deliver {s : Lexical.State} {f : HostFrame} {q : CheckedProc} {a
     (ok : ∀ i ∈ args, i < q.decl.slots.length) (size : args.length = f.formals.length)
     (valid : f.typed out) :
     receipt q (modes f) (f.continuation s args yes no) v (some (f.packet out)) y
-      (answerTo (saved ⟨q,pc,slots⟩ args [] yes no) (.returned out.ok out.slots) y) := by
+      (answerTo (Machine.Frame.save ⟨q,pc,slots⟩ args [] yes no) (.returned out.ok out.slots) y) := by
   have either : f.mode out.ok ∈ modes f := by cases out.ok <;> simp [modes]
   refine ⟨f.mode out.ok,either,mode_fits f out,_,continued seen valid ok size,?_⟩
   simp only [continuation,mode_ok]

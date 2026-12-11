@@ -1,7 +1,8 @@
-"""Prepare portable generated C, then compile all arms with the target's native tools."""
-from concurrent.futures import ThreadPoolExecutor, as_completed
+"""Prepare portable programs and controls for the native benchmark suite."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from dataclasses import dataclass
+from functools import cache
 import json
 import os
 from pathlib import Path
@@ -13,15 +14,14 @@ import sys
 import tempfile
 import tomllib
 
+from scripts.lean_tools import lake_for
 from .catalog import MODULE, ROOT, case_rows
 from .inputs import provenance
 from .toolchain_sources import issuer_lock
 
 
-def command(args, *, cwd=None, env=None, log=None):
+def command(args, *, cwd=None, env=None):
     args = [str(a) for a in args]
-    if log is not None:
-        log.append(args)
     p = subprocess.run(args, cwd=cwd, env=env, text=True, capture_output=True)
     if p.returncode:
         output = "\n".join(stream for stream in (p.stdout, p.stderr) if stream)
@@ -31,21 +31,6 @@ def command(args, *, cwd=None, env=None, log=None):
 
 def revision(root):
     return command(["git", "-C", root, "rev-parse", "HEAD"]).strip()
-
-
-def lake_for(core, requested):
-    requested = requested or os.environ.get("VIVE_BENCH_LAKE") or shutil.which("lake")
-    if requested:
-        return requested
-    version = (core / "lean-toolchain").read_text().strip().split(":v")[-1]
-    common = Path(command(["git", "-C", core, "rev-parse", "--path-format=absolute", "--git-common-dir"]).strip())
-    target = platform.system().lower()
-    if platform.machine().lower() in {"aarch64", "arm64"}:
-        target += "_aarch64"
-    cached = common.parent / ".research-cache/toolchains" / f"lean-{version}-{target}/bin/lake"
-    if cached.is_file():
-        return str(cached)
-    raise ValueError(f"Install Lean {version} with elan or pass --lake /path/to/lake")
 
 
 def compiler_module_prerequisites(core):
@@ -96,9 +81,8 @@ class Toolchain:
 
 def toolchain(source, lake):
     if source.is_file():
-        # Resolving the python symlink would lose the selected virtual environment.
         compiler, runtime, stdlib, version = json.loads(command([
-            source.absolute(), "-I", "-c",
+            source, "-I", "-c",
             "import json, vive; from importlib.metadata import version; "
             "print(json.dumps([str(vive.compiler), str(vive.runtime), str(vive.stdlib), version('vive-compiler')]))",
         ]))
@@ -107,7 +91,7 @@ def toolchain(source, lake):
             "wheel_version": version,
         })
 
-    core = source.resolve() / "core"
+    core = source / "core"
     lake = lake_for(core, lake)
     return Toolchain(build_compiler(core, lake), core / "runtime", core / "std", lake, {
         "revision": revision(source),
@@ -192,11 +176,13 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4, after_without=(), 
         app["dirty"] for app in meta["applications"].values()
     )
     shutil.copytree(MODULE / "native", out / "driver", dirs_exist_ok=True)
-    sources = {"before": before, "after": after} if before else {"after": after}
-    builds = {source: toolchain(source, lake) for source in dict.fromkeys(sources.values())}
+    # Share checkout builds for this comparison. Resolving Python symlinks would
+    # collapse virtual environments with different Vive versions.
+    build_once = cache(toolchain)
+    builds = {arm: build_once(path.absolute() if path.is_file() else path.resolve(), lake)
+              for arm, path in (("before", before), ("after", after)) if path is not None}
     compilers = {}
-    for arm, source in sources.items():
-        build = builds[source]
+    for arm, build in builds.items():
         # The released standard library records which source spelling this compiler accepts.
         directive = "import storage" in (build.stdlib / "bit_reader_le.vive").read_text().splitlines()
         disabled = after_without if arm == "after" else ()
@@ -210,12 +196,12 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4, after_without=(), 
             if file.suffix in {".h", ".c"}:
                 shutil.copyfile(file, runtime / file.name)
     with tempfile.TemporaryDirectory(prefix="vive-bench-source-") as temp:
-        modules = {arm: library_modules(builds[source].stdlib, Path(temp) / "stdlib" / arm)
-                   for arm, source in sources.items()} if compiler_stdlib else {}
+        modules = {arm: library_modules(build.stdlib, Path(temp) / "stdlib" / arm)
+                   for arm, build in builds.items()} if compiler_stdlib else {}
         def emit(key):
             k = kernels[key]
             directory, dest = Path(temp).resolve() / key, out / "kernels" / key
-            entry = freeze_kernel(k, dest, directory, lake=builds[after].lake)
+            entry = freeze_kernel(k, dest, directory, lake=builds["after"].lake)
             for arm, (compiler, directive, options) in compilers.items():
                 unit = entry
                 if directive and k.legacy_storage:
@@ -229,116 +215,25 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4, after_without=(), 
                          "providers": [p.name for p in k.providers], "runtime_sources": list(k.runtime_sources),
                          "symbols": k.symbols, "cpp_standard": k.cpp_standard, "rust_cfg": list(k.rust_cfg),
                          "rust_static_host": k.rust_static_host}
-        meta["kernels"] = parallel_kernels(emit, keys, jobs, out)
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            exports = [(key, pool.submit(emit, key)) for key in keys]
+            meta["kernels"] = dict(build_results(exports, out))
     (out / "manifest.json").write_text(json.dumps(meta, indent=2) + "\n")
     return meta
 
 
-def parallel_kernels(operation, keys, jobs, out):
-    products, failures = {}, {}
-    with ThreadPoolExecutor(max_workers=jobs) as pool:
-        futures = {pool.submit(operation, key): key for key in keys}
-        for future in as_completed(futures):
-            key = futures[future]
-            try:
-                _, products[key] = future.result()
-            except (OSError, RuntimeError, ValueError) as error:
-                failures[key] = str(error)
+def build_results(pending, out):
+    """Join the submitted jobs in input order and retain diagnostics by kernel."""
+    results, failures = [], {}
+    for key, future in pending:
+        try:
+            results.append(future.result())
+        except (OSError, RuntimeError, ValueError) as error:
+            failures.setdefault(key, []).append(str(error))
     if failures:
         path = out / "failures.json"
-        path.write_text(json.dumps(failures, indent=2) + "\n")
-        first = next(iter(failures.values()))
-        raise RuntimeError(f"{len(failures)} kernels failed. All errors: {path}\n{first}")
-    return {key: products[key] for key in keys}
-
-
-def compile_native(prepared, out, meta, cases, cc, cxx, rustc, jobs):
-    out.mkdir(parents=True, exist_ok=True)
-    darwin = platform.system() == "Darwin"
-    libflag, suffix = ("-dynamiclib", ".dylib") if darwin else ("-shared", ".so")
-    arch = "-mcpu=native" if platform.machine().lower() in {"arm64", "aarch64"} else "-march=native"
-    flags = ["-O3", arch, "-fPIC", "-pthread"]
-    provider_flags = [*flags, "-std=c11", "-I", prepared / "driver"]
-    rust_flags = ["--edition=2021", "--crate-type=cdylib", "-Copt-level=3", "-Ctarget-cpu=native", "-Cpanic=abort"]
-    versions = {tool: command([exe, "--version"]).splitlines()[0] for tool, exe in
-                [("clang", cc), ("clang++", cxx), ("rustc", rustc)]}
-    rust_details = command([rustc, "-vV"]).splitlines()
-    versions["rust_llvm"] = next(line.split(": ", 1)[1] for line in rust_details if line.startswith("LLVM version: "))
-    if any("clang" not in versions[k].lower() for k in ("clang", "clang++")):
-        raise ValueError("the Vive C and C++ controls require Clang")
-    # rustc links with -nodefaultlibs. Linked Clang providers can depend on
-    # compiler builtins, including the ELF CPU-feature initialization object.
-    provider_runtime = []
-    if not darwin and any(meta["kernels"][case.kernel]["support"] for case in cases):
-        builtins = command([cc, "-print-libgcc-file-name"]).strip()
-        provider_runtime = [f"-Clink-arg={builtins}"]
-    runtime_objects = {}
-    setup_commands = []
-    for arm in meta["compilers"]:
-        runtime = prepared / "runtime" / arm
-        obj = out / f"runtime-{arm}.o"
-        command([cc, *flags, "-std=c11", "-I", runtime, "-c", runtime / "runtime.c", "-o", obj], log=setup_commands)
-        runtime_objects[arm] = obj
-    keys = list(dict.fromkeys(c.kernel for c in cases))
-    arms = [*meta["compilers"], "cpp", "rust"]
-    def build_kernel(key):
-        inputs, folder = prepared / "kernels" / key, out / key
-        spec = meta["kernels"][key]
-        folder.mkdir(parents=True, exist_ok=True)
-        log = []
-        driver = folder / "driver"
-        standard = "-std=" + spec.get("cpp_standard", "c++17")
-        command([cxx, standard, "-O3", arch, "-I", prepared / "driver", prepared / "driver/driver.cpp",
-                 inputs / "workload.cpp", *([] if darwin else ["-ldl"]), "-o", driver], log=log)
-        support = []
-        for filename in spec["support"]:
-            if Path(filename).suffix != ".c":
-                continue
-            obj = folder / (Path(filename).stem + ".o")
-            command([cc, *provider_flags, "-I", prepared / "runtime/after", "-c", inputs / filename, "-o", obj], log=log)
-            support.append(obj)
-        if support:
-            support.append(runtime_objects["after"])
-        outputs = {}
-        for arm in arms:
-            obj, lib = folder / (arm + ".o"), folder / (arm + suffix)
-            if arm == "rust":
-                cfg = [arg for feature in spec.get("rust_cfg", []) for arg in ("--cfg", feature)]
-                if spec.get("rust_static_host"):
-                    # A C host can supply the measured entry point for a Rust worker.
-                    archive = folder / "rust-worker.a"
-                    static_flags = ["--crate-type=staticlib" if f == "--crate-type=cdylib" else f for f in rust_flags]
-                    command([rustc, *static_flags, *cfg, "--crate-name", "bench_" + key, inputs / "baseline.rs",
-                             "--emit", f"obj={obj},link={archive}"], log=log)
-                    command([cc, libflag, *support, archive, "-pthread", "-lm", *([] if darwin else ["-ldl"]),
-                             "-o", lib], log=log)
-                else:
-                    command([rustc, *rust_flags, *cfg, "--crate-name", "bench_" + key, inputs / "baseline.rs",
-                             "--emit", f"obj={obj},link={lib}", *(f"-Clink-arg={o}" for o in support),
-                             *(provider_runtime if support else []),
-                             "-Clink-arg=-pthread"], log=log)
-            elif arm == "cpp":
-                defines = ["-DVIVE_NATIVE_PROVIDERS"] if spec.get("module_choices") else []
-                command([cxx, *flags, standard, *defines, "-c", inputs / "baseline.cpp", "-o", obj], log=log)
-                command([cxx, libflag, "-pthread", obj, *support, "-o", lib], log=log)
-            else:
-                runtime = prepared / "runtime" / arm
-                sources = [*(runtime / p for p in spec.get("runtime_sources", [])),
-                           *(inputs / p for p in spec.get("providers", []))]
-                providers = []
-                for source in sources:
-                    provider = folder / (arm + "-" + source.stem + ".o")
-                    command([cc, *provider_flags, "-I", runtime, "-I", inputs, "-c", source, "-o", provider], log=log)
-                    providers.append(provider)
-                command([cc, *flags, "-std=c11", "-I", runtime,
-                         "-c", inputs / (arm + ".c"), "-o", obj], log=log)
-                command([cc, libflag, "-pthread", obj, *providers, runtime_objects[arm], "-o", lib], log=log)
-            symbol = spec.get("symbols", {}).get(arm, arm + "_" + key) if arm in ("cpp", "rust") else "vive_bench_" + key
-            outputs[arm] = {"library": str(lib), "object": str(obj), "symbol": symbol}
-        (folder / "commands.json").write_text(json.dumps(log, indent=2) + "\n")
-        return key, {"driver": str(driver), "inputs": str(inputs), "arms": outputs,
-                     "stream_samples": meta.get("stream_samples", False),
-                     "batch_checks": meta.get("batch_checks", False)}
-    products = parallel_kernels(build_kernel, keys, jobs, out)
-    (out / "runtime-commands.json").write_text(json.dumps(setup_commands, indent=2) + "\n")
-    return products, {"versions": versions, "c_flags": flags, "rust_flags": rust_flags}
+        errors = {key: "\n".join(messages) for key, messages in failures.items()}
+        path.write_text(json.dumps(errors, indent=2) + "\n")
+        first = next(iter(errors.values()))
+        raise RuntimeError(f"{len(errors)} builds failed. All errors: {path}\n{first}")
+    return results

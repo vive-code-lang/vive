@@ -1,0 +1,285 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Aliases
+import Vive.Core.Syntax.Alternatives
+import Vive.Source.Syntax
+import Vive.Surface.Frame.TypeAnnotation
+
+/-! Inventory of visible declarations. An alias keeps its source parameters
+    and the projections its target makes available in this file. -/
+namespace Vive.Surface.Frame
+
+/-- Share declaration order and an on-demand name index across all instances.
+    Looking up one field never specializes its siblings. -/
+structure ProductFields where
+  private mk ::
+  ordered : List (String × String)
+  byName : Thunk (Std.HashMap String String)
+
+def ProductFields.ofList (rows : List (String × String)) : ProductFields :=
+  ⟨rows, Thunk.mk fun _ => Std.HashMap.ofList rows⟩
+
+instance : Inhabited ProductFields := ⟨.ofList []⟩
+
+/-- Only a complete product permits positional operations. An opaque
+    product can still expose individual readable fields. -/
+inductive RecordLayout where
+  | opaque (readable : ProductFields)
+  | product (plain : Bool) (fields : ProductFields)
+  | host (name : String) (fields : ProductFields)
+  | variant (cases : Std.HashMap String (List (String × String)))
+  | indexed (kind element : String)
+  /-- An atomic type or a parameter forwarding the entire type argument. -/
+  | atom (ty : Core.Ty)
+  deriving Inhabited
+
+structure RecordShape where
+  parameters : List String
+  layout : RecordLayout
+  constructorDefaults : List (String × Int) := []
+  selectors : ProductFields := default
+  anchored : Bool := false
+  forget : Bool := false
+  duplicate : Bool := false
+  payloadTypes : Thunk (Option (List (String × Core.TypeExpr))) := Thunk.pure (some [])
+
+instance : Inhabited RecordShape := ⟨{parameters := [], layout := default}⟩
+
+def RecordShape.product (shape : RecordShape) : Option ProductFields :=
+  match shape.layout with
+  | .product _ fields | .host _ fields => some fields
+  | _ => none
+
+private def RecordShape.visible (shape : RecordShape) : Option ProductFields :=
+  match shape.layout with
+  | .opaque fields => some fields
+  | _ => shape.product
+
+def RecordShape.field? (shape : RecordShape) (key : String) : Option String := do
+  (← shape.visible).byName.get[key]?
+
+def RecordShape.case? (shape : RecordShape) (tag : String) : Option (List (String × String)) := do
+  let .variant cases := shape.layout | none
+  cases[tag]?
+
+def RecordShape.isRecord (shape : RecordShape) :=
+  shape.layout matches .opaque _ | .product ..
+
+private def RecordShape.aliasAtom (shape : RecordShape) : Option Core.Ty :=
+  match shape.layout with | .atom t => some t | _ => none
+
+def RecordShape.indexSelectors (shape : RecordShape) (names : Std.HashSet String) :=
+  let add := fun (acc : Std.HashSet String) (field : String × String) => acc.insert field.1
+  let names := shape.selectors.ordered.foldl add names
+  shape.visible.elim names fun fields => fields.ordered.foldl add names
+
+/-- A header inventory supplies the declaration spellings even if the
+    caller can only borrow the child opaquely. Access still follows its path. -/
+abbrev ChildNames := List String → String → List String
+
+def RecordShape.resolveSelectors (shape : RecordShape) (names : ChildNames) : RecordShape :=
+  if !shape.selectors.ordered.any (·.1 == "*") then shape else
+    let choices := shape.selectors.ordered.flatMap fun (name,child) =>
+      if name != "*" then [(name,child)] else
+        let ty := shape.field? child
+        (ty.toList.flatMap (names shape.parameters)).map (·,child)
+    {shape with selectors := .ofList choices}
+
+/-- A file's own and directly imported declarations take precedence.
+    Consult the transitive imports only when a name is missing. -/
+structure RecordShapes where
+  peerLayouts : List (String × Source.Declaration) := []
+  selectedNames : Std.HashSet String := {}
+  childNames? : Option ChildNames := none
+  direct : Std.HashMap String RecordShape := {}
+  indirect : Option (String → Option RecordShape) := none
+  deriving Inhabited
+
+def RecordShapes.lookup? (scope : RecordShapes) (name : String) : Option RecordShape :=
+  scope.direct[name]? <|> scope.indirect.bind (· name)
+
+/-- Field names and their order are independent of type arguments. -/
+def RecordShapes.product? (scope : RecordShapes) (name : String) : Option (List (String × String)) := do
+  let shape ← scope.lookup? name
+  return (← shape.product).ordered
+
+def RecordShapes.insert (scope : RecordShapes) (name : String) (value : RecordShape) : RecordShapes :=
+  let value := scope.childNames?.elim value value.resolveSelectors
+  {scope with direct := scope.direct.insert name value, selectedNames := value.indexSelectors scope.selectedNames}
+
+def RecordShapes.includeDirect (scope provider : RecordShapes) : RecordShapes :=
+  {scope with direct := scope.direct.insertMany provider.direct.toList, selectedNames := scope.selectedNames.insertMany provider.selectedNames}
+
+/-- Complete previously imported selections and use the same inventory
+    for declarations read in source order, including forward children. -/
+def RecordShapes.withChildNames (scope : RecordShapes) (names : ChildNames) : RecordShapes :=
+  let scope := {scope with childNames? := some names}
+  if !scope.selectedNames.contains "*" then scope else
+    let direct := scope.direct.map (fun _ shape => shape.resolveSelectors names)
+    let selectedNames := direct.fold (fun keys _ shape => shape.indexSelectors keys) (scope.selectedNames.erase "*")
+    {scope with direct,selectedNames}
+
+private def fieldList (tokens : List String) (readableOnly := false) : Option (List (String × String)) := do
+  let mut shape := #[]
+  let mut readable := false
+  for field in tokens do
+    if Source.RecordMembers.isMarker field then
+      if field == "read" then readable := true
+      continue
+    let [key,ty] := field.splitOn ":" | none
+    if !readableOnly || readable then shape := shape.push (key,ty)
+    readable := false
+  return shape.toList
+
+def productNames (words : List String) : List String := Id.run do
+  let (_,_,kind :: _ :: fields) := Source.recordModifiers words | return []
+  unless kind == "record" || kind == "resource" do return []
+  return ((fieldList (Source.recordMembers fields).productFields).getD []).map Prod.fst
+
+private def payloadTypes (fields : List (String × String)) : Option (List (String × Core.TypeExpr)) :=
+  fields.mapM fun (name,ty) => do return (name,← (Core.TypeExpr.read ty).toOption)
+
+/-- A client can project explicitly readable fields. Parse the complete
+    hidden layout only if a structural operation needs its payload types. -/
+def RecordShapes.importOpaque (shapes : RecordShapes) (raw : String) (members : Source.RecordMembers) :
+    Except String RecordShapes := do
+  let anchored := members.anchor.isSome
+  let readable := if members.fields.contains "read" then
+    (fieldList members.productFields true).getD [] else []
+  if !anchored && readable.isEmpty then return shapes
+  let forget := !anchored && members.paired.isNone && members.derives.contains "forget"
+  let duplicate := !anchored && members.paired.isNone && members.derives.contains "copy"
+  let (name,parameters) ← Core.typeApplication raw
+  let layout := RecordLayout.opaque (.ofList readable)
+  let types := Thunk.mk fun _ => payloadTypes ((fieldList members.productFields).getD [])
+  return shapes.insert name {parameters,layout,anchored,forget,duplicate,payloadTypes := types}
+
+def specializeFields (bindings fields : List (String × String)) : Except String (List (String × String)) :=
+  if bindings.isEmpty then pure fields else
+    fields.mapM fun (name,ty) => do return (name,← specializeType bindings ty)
+
+/-- Bind a previously declared shape at its actual generic arguments.
+    Aliases preserve field names and loan origins when used for projection. -/
+private def RecordShape.bind (shape : RecordShape) (name : String) (args : List String) :
+    Except String RecordShape := do
+  let bindings ← bindTypeArguments name shape.parameters args
+  if bindings.isEmpty then return shape
+  let bindFields := fun (fs : ProductFields) => ProductFields.ofList <$> specializeFields bindings fs.ordered
+  let layout ← match shape.layout with
+    | .opaque fs => RecordLayout.opaque <$> bindFields fs
+    | .product plain fs => RecordLayout.product plain <$> bindFields fs
+    | .host host fs => RecordLayout.host host <$> bindFields fs
+    | .variant cases => do
+      let mut bound := {}
+      for (tag,fs) in cases do bound := bound.insert tag (← specializeFields bindings fs)
+      pure (.variant bound)
+    | other => pure other
+  return {shape with layout, parameters := []}
+
+/-- A transparent alias can select a type argument as its entire body. -/
+private def RecordShape.parameterIndex? (shape : RecordShape) : Option Nat :=
+  match shape.aliasAtom with
+  | some (.var k) => some (shape.parameters.idxOf k)
+  | _ => none
+
+open scoped Vive.Analysis.ResultOrder in
+/-- Look through a forwarded argument at the root. Keep the written
+    arguments of the resulting constructor and its ordinary visibility. -/
+def RecordShapes.application (shapes : RecordShapes) (ty : String) : Except String (String × List String) := do
+  let app ← Core.typeApplication ty
+  if app.2.isEmpty then return app
+  let some shape := shapes.lookup? app.1 | return app
+  let some i := shape.parameterIndex? | return app
+  let some arg := app.2[i]? | throw (typeArityError app.1 shape.parameters app.2.length)
+  shapes.application arg
+partial_fixpoint
+
+private def RecordShapes.carrier? (shapes : RecordShapes) : Core.Ty → Option Core.Ty
+  | .named name args => do
+    let shape ← shapes.lookup? name
+    let some i := shape.parameterIndex? | shape.aliasAtom
+    let arg ← (args.attach)[i]?
+    shapes.carrier? arg.val
+  | t => if t.isScalar || (t matches .host .text | .var _) then some t else none
+decreasing_by have := List.sizeOf_lt_of_mem arg.property; simp_wf; omega
+
+def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty := do
+  if let some t := Core.TypeExpr.builtinAtom ty then return ← (some t).filter (·.isScalar)
+  if !ty.endsWith ">" then
+    return ← ((shapes.lookup? ty).bind (·.aliasAtom)).filter (·.isScalar)
+  let head := ty.takeWhile (· != '<')
+  guard (head == "range" || ((shapes.lookup? head).bind (·.aliasAtom)).isSome)
+  return ← (shapes.carrier? (← (Core.parseTy [] ty).toOption)).filter (·.isScalar)
+
+/-- A declared floating parameter has a scalar carrier at every instance.
+    For other names, follow transparent aliases to a known scalar type. -/
+def RecordShapes.isScalar (shapes : RecordShapes) (ty : String) (floatParam : Option String) : Bool :=
+  floatParam == some ty || (shapes.scalar? ty).any Core.Ty.isScalar
+
+def RecordShapes.dereference (shapes : RecordShapes) (app : String × List String) :
+    Except String (String × List String) :=
+  match app with
+  | ("ref",[target]) => shapes.application target
+  | _ => pure app
+
+private def RecordShapes.indexedApp? (shapes : RecordShapes) (app : String × List String) :
+    Option (String × String) := do
+  let (carrier,args) ← (shapes.dereference app).toOption
+  match carrier,args with
+  | "array",[elem,_] => some ("array",elem)
+  | "view",[elem] | "mutview",[elem] => some ("view",elem)
+  | "slice",[elem] => some ("slice",elem)
+  | "buffer",[elem] | "slots",[elem] | "cell",[elem] | "mutslice",[elem] => some (carrier,elem)
+  | _,_ =>
+    let shape ← shapes.lookup? carrier
+    let .indexed kind elem := shape.layout | none
+    return (kind,← (specializeType (shape.parameters.zip args) elem).toOption)
+
+/-- A typed index yields a copied resident. A shared reference inherits
+    the indexed representation of its target. -/
+def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String × String) :=
+  (shapes.application (unanchored ty)).toOption.bind shapes.indexedApp?
+
+private def RecordShapes.addFields (shapes : RecordShapes) (words : List String) (constructorDefaults : List (String × Int)) : RecordShapes := Id.run do
+  let (_,_,words) := Source.recordModifiers words
+  if let ["type",lhs,"=",rhs] := words then
+    let .ok (alias,params) := Core.declaredName lhs | return shapes
+    if let some atom := (Core.parseTy params rhs).toOption.bind shapes.carrier? then
+      return shapes.insert alias {parameters := params, layout := .atom atom}
+    let .ok (target,args) := shapes.application rhs | return shapes
+    if let some (kind,elem) := shapes.indexedApp? (target,args) then
+      return shapes.insert alias {parameters := params, layout := .indexed kind elem}
+    let some shape := shapes.lookup? target | return shapes
+    let .ok resolved := shape.bind target args | return shapes
+    return shapes.insert alias {resolved with parameters := params}
+  let kind :: type :: fields := words | return shapes
+  unless ["record","resource","variant","host"].contains kind do return shapes
+  let .ok (name,params) := Core.typeApplication type | return shapes
+  let members := Source.recordMembers fields
+  let tokens := members.fields
+  let anchored := members.anchor.isSome
+  let permit := fun flag => kind == "host" ||
+    (kind != "resource" && !anchored && members.paired.isNone && members.derives.contains flag)
+  let forget := permit "forget"
+  let duplicate := permit "copy"
+  if kind == "variant" then
+    let mut cases := {}
+    for row in Core.Syntax.Variants.declaredArms tokens do
+      let tag :: payload := row | return shapes
+      let some fs := fieldList payload | return shapes
+      cases := cases.insert tag fs
+    let types := Thunk.mk fun _ => payloadTypes (cases.toList.flatMap Prod.snd)
+    return shapes.insert name {parameters := params, layout := .variant cases, anchored, forget, duplicate, payloadTypes := types}
+  let some fs := fieldList members.productFields | return shapes
+  let plainProduct := kind == "record" && !anchored && members.allocator.isNone && members.disposer.isNone
+  let product := ProductFields.ofList fs
+  let layout := if kind == "host" then RecordLayout.host name product else .product plainProduct product
+  return shapes.insert name {parameters := params, layout, constructorDefaults, selectors := .ofList members.selectors,
+                              anchored, forget, duplicate, payloadTypes := Thunk.mk fun _ => payloadTypes fs}
+
+def RecordShapes.add (shapes : RecordShapes) (words : List String) :=
+  shapes.addFields words []
+
+def RecordShapes.declare (shapes : RecordShapes) (d : Source.Declaration) :=
+  shapes.addFields d.words (d.fieldDefaults?.getD [])
+
+end Vive.Surface.Frame

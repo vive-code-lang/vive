@@ -28,11 +28,12 @@ theorem Member.invokes {parent : CheckedProc} {pc : Nat} (seen : Member p name p
     (here : parent.code[pc]? = some (.step (.call target ts xs ws) y n)) (child : Machine.findProc p target = .ok q) :
     Member p name q := by
   obtain ⟨owner,reached,found⟩ := seen
-  let children := (callees p owner).toOption.getD []
-  have calls : callees p owner = .ok children := by simp [children,callees,found,bind,Except.bind,pure,Except.pure,Except.toOption]
-  refine ⟨target,.step reached calls ?_,child⟩
-  simp only [children,callees,found,bind,Except.bind,pure,Except.pure,Except.toOption,Option.getD_some]
+  have selected : p.procedure owner = .ok parent := by simp [Checked.procedure,Checked.findProc?_eq,procedure found]
+  refine ⟨target,?_,child⟩
+  apply Reach.step reached
+  · unfold callees; rw [selected]; rfl
   have item : (.step (.call target ts xs ws) y n : Instr) ∈ parent.code.toList := List.mem_of_getElem? (by simpa using here)
+  rw [CheckedProc.callTargets,Array.toList_filterMap]
   exact List.mem_filterMap.mpr ⟨_,item,rfl⟩
 
 private theorem Member.pending (root : Member p name q) (calls : Provider.SavedPath p policy supplied q args child ins stack) :

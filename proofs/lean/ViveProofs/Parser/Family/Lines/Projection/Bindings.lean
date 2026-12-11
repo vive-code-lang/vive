@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Lines.Static
 import ViveProofs.Parser.Family.Lines.Projection.Prefix
 import ViveProofs.CodeColumns.Values
+import Vive.Core.Result.Lists
 
 /-! A named code table binds its member and any declared fields.
     Byte fields keep their input token, and numeric fields render
@@ -13,12 +15,7 @@ namespace Projection
 open Vive.Core.Result (bind_ok)
 open Vive.Surface.Frame (CodeGroup)
 open Vive.Surface.Frame.CodeColumns (bindings Column cell)
-open CodeColumns (Meaning)
-
-private theorem mapped {xs : Array α} {f : α → Except String β} {i : Nat} (ok : xs.mapM f = .ok ys)
-    (hit : ys[i]? = some y) : ∃ x, xs[i]? = some x ∧ f x = .ok y := by
-  have paired := CoreSyntax.Layouts.Matches.array (rule:=fun x y => f x = .ok y) (fun _ _ h => h) ok
-  simpa using paired.index (i:=i) (b:=y) (by simpa using hit)
+open CodeColumns (Meaning escapeDigit)
 
 private theorem raw (h : Items d) (j : Nat) : Written d.body[j+1]!.words := by
   by_cases ok : j+1 < d.body.size
@@ -52,11 +49,8 @@ theorem encoded (bytes : List UInt8) : Single (Text.Hex.encode bytes) := by
 private theorem push_char (ok : Single s) (h : c ≠ '\n') : Single (s.push c) :=
   List.not_mem_append ok (by simp [Ne.symm h])
 
-private def escaped (x : String × Bool) (c : Char) : String × Bool :=
-  ((if x.2 then x.1 ++ "\\x" else x.1).push c, !x.2)
-
 private theorem escaped_line (src : '\n' ∉ xs) (init : Single x.1) :
-    Single (List.foldl escaped x xs).1 := by
+    Single (List.foldl escapeDigit x xs).1 := by
   induction xs generalizing x with
   | nil => exact init
   | cons c cs ih =>
@@ -69,10 +63,7 @@ private theorem escaped_line (src : '\n' ∉ xs) (init : Single x.1) :
     · exact init
 
 theorem token_line (h : Single hex) : Single (Vive.Surface.Frame.CodeColumns.byteToken hex) := by
-  have same : String.foldl escaped ("\"",true) hex = hex.toList.foldl escaped ("\"",true) :=
-    Text.Suffix.foldl (i := 0) (Text.Suffix.start hex) _ _
-  change Single ((hex.foldl escaped ("\"",true)).1.push '"')
-  rw [same]
+  rw [CodeColumns.token_fold]
   exact push_char (escaped_line h (by decide)) (by decide)
 
 private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .ok rows) (ok : Book g) : ∀ vs ∈ rows.toList, Written vs.toList := by
@@ -95,7 +86,7 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
   simp only [pure_bind] at h
   intro vs mem
   obtain ⟨i,idx⟩ := Array.mem_iff_getElem?.mp (Array.mem_toList_iff.mp mem)
-  obtain ⟨⟨⟨name,_⟩,j⟩,k,entry⟩ := mapped h idx
+  obtain ⟨⟨⟨name,_⟩,j⟩,k,entry⟩ := Vive.Core.Result.mapM_array_source h idx
   rw [Array.getElem?_zipIdx] at k
   obtain ⟨pair,hit,eq⟩ := Option.map_eq_some.mp k
   cases eq
@@ -109,7 +100,7 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
   refine List.forall_mem_cons.mpr ⟨first,?_⟩
   intro v hit
   obtain ⟨j,idx⟩ := Array.mem_iff_getElem?.mp (Array.mem_toList_iff.mp hit)
-  obtain ⟨⟨field,x⟩,pair,got⟩ := mapped vs idx
+  obtain ⟨⟨field,x⟩,pair,got⟩ := Vive.Core.Result.mapM_array_source vs idx
   rw [←Array.getElem?_toList,Array.toList_zip] at pair
   have value := (List.getElem?_zip_eq_some.mp pair).2
   simp only [Nat.zero_add] at value
@@ -128,14 +119,43 @@ private theorem tuple (h : Vive.Surface.Frame.CodeColumns.bindings codes g n = .
     | unsigned w => exact operand valid ⟨name_,.unsigned w⟩ got
     | floating p => exact operand valid ⟨name_,.floating p⟩ got
 
-theorem byName (h : ByName { codes, collection } pair n s rows t) (books : Books codes) (positive : 0 < n) :
+private theorem contextual (scope : Vive.Surface.Frame.Family.Scope) (plain : scope.sites = #[])
+    (bounds : Environment scope.rowBindings.get)
+    (clean : ∀ vs ∈ rows.toList, Written vs.toList) :
+    ∀ vs ∈ (scope.contextualRows key rows).toList, Written vs.toList := by
+  unfold Vive.Surface.Frame.Family.Scope.contextualRows
+  dsimp only
+  simp only [Vive.Surface.Frame.Family.Scope.bindings,plain,Array.getElem?_empty]
+  split
+  · split
+    · exact clean
+    rw [Array.toList_map]
+    intro vs mem
+    obtain ⟨raw,from_,rfl⟩ := List.mem_map.mp mem
+    rw [Array.toList_map]
+    intro x hx
+    obtain ⟨v,has,rfl⟩ := List.mem_map.mp hx
+    unfold Vive.Surface.Frame.Family.contextualCell
+    split
+    · exact substituted_text (clean raw from_ v has) bounds
+    rw [Std.HashMap.getD_eq_getD_getElem?]
+    cases hit : scope.rowBindings.get[v]? with
+    | none => exact clean raw from_ v has
+    | some x => exact bounds _ _ hit
+  · exact clean
+
+theorem byName (h : ByName { codes, collection, rowBindings := .pure env } pair n s rows t)
+    (books : Books codes) (positive : 0 < n) (bounds : Environment env) :
     ∀ vs ∈ rows.toList, Written vs.toList := by
-  obtain ⟨_,_,_,bound⟩ := h
+  obtain ⟨_,_,_,raw,bound,rfl⟩ := h
+  refine contextual _ ?_ ?_ ?_
+  · rfl
+  · exact bounds
   dsimp only [ResolvedRows] at bound
   split at bound
   · obtain ⟨ts,_,scan,lit,_⟩ := bound
     exact literal lit positive (stream (scanned_iff.mp scan))
-  obtain ⟨_,⟨g,found,read⟩ | ⟨_,_,absurd,_⟩⟩ | lit := bound
+  obtain ⟨_,⟨g,found,read⟩ | ⟨_,_,_,absurd,_⟩⟩ | lit := bound
   case inr => exact fun _ v => (lit.checked v).2
   rotate_left
   · cases absurd

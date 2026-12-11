@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Lists
 import ViveProofs.CoreSyntax.Layouts.Binding
 import ViveProofs.CoreSyntax.Layouts.Order
 
@@ -50,16 +51,13 @@ theorem groups_mark (input : groups frames path p = .ok (q,names)) : mark q = ma
     rfl
   · cases input; rfl
 
-private theorem origin {f : Except String α} (h : f.mapError locate = .ok item) : f = .ok item := by
-  cases f <;> simp_all [Except.mapError]
-
 theorem declaration (h : expandDeclaration frames path a = .ok b) : SameDecl a b := by
   unfold expandDeclaration at h
   cases first : a.procedure <;> simp only [first] at h
   case none => cases h; exact .refl a
   case some src =>
     obtain ⟨⟨p,names⟩,parsed,h⟩ := Result.bind_ok h
-    have tag := groups_mark (origin parsed)
+    have tag := groups_mark (Result.of_mapError parsed)
     obtain ⟨rows,map,h⟩ := Result.bind_ok h
     cases h
     exact ⟨rfl, by simp [first,tag], Matches.array (fun _ _ => binding) map,by simp [first]⟩

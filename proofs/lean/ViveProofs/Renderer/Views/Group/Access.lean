@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.States
-import Vive.Core.Native.BoundsProof
+import Vive.Core.Optimize.ElisionProof
 
 /-! An omitted octet guard is justified at every visit, including
     in a recursive helper. The suspended frames supply a path from
@@ -41,10 +41,10 @@ private theorem incoming {first q : CheckedProc} (ctx : Extents p root) (found :
   have used_ : p.procs.find? (·.decl.name == root) = some first := by simpa using found
   have name : first.decl.name = root := by simpa using List.find?_some used_
   have kept := InputPlan.retained_at ctx.held ctx.preserves.agree
-  obtain ⟨claims,valid⟩ := ctx.incoming.checked
-  rw [valid,ctx.root.trans name.symm] at used
+  obtain ⟨_,valid⟩ := ctx.incoming.checked
+  rw [ctx.root.trans name.symm] at valid
   rw [← Loops.Incoming.bytes_length view_]
-  exact Loops.Incoming.valid_provider kept (by rwa [name]) saved path used
+  exact Loops.Incoming.valid_provider kept (by rwa [name]) saved path valid used
 
 private theorem someFact {opt : Option α} (h : opt.any test_) : ∃ x, opt = some x ∧ test_ x := by
   cases opt <;> simp_all

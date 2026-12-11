@@ -38,11 +38,12 @@ private abbrev Pairing := CheckedProc × C.Floating.Worker
 /-- Propose literal-arm fusion only at the corresponding parsed C
     assignment. Reading each actual call identifies the right child
     definition even when the lowering specialized its symbol. -/
-private def literals (p : Checked) (root symbol : String) (u : C.TranslationUnit) : Option Checked := do
+private def literals (p : Checked) (root symbol : String) (bodies : Thunk (Native.FloatingC.Group.Member.Index texts)) :
+    Option Checked := do
   guard (p.procs.any fun q => q.code.any fun
     | .step (.cmp ..) y n => (LiteralBranches.find? q y n).isSome
     | _ => false)
-  let index := C.Scalar.DefinitionIndex.prepare C.Floating.Parser.parseWorker u.definitions
+  let index := bodies.get
   let read : String × String → Option Pairing := fun (name,sym) => do
     return (← p.findProc? name, ← index.get (·.name) sym)
   let calls : Option Pairing → List (String × String) := fun
@@ -62,9 +63,10 @@ private def literals (p : Checked) (root symbol : String) (u : C.TranslationUnit
   Rendered.Decisions.substitute p found.value
 
 def compare (p q : Checked) (root symbol : String) (u : C.TranslationUnit) {V : Checked → Type}
-    (proc : ∀ {q}, V q → CheckedProc) (check : (r : Checked) → Result (V r)) (choices : List Optimization.Worker) :
+    (proc : ∀ {q}, V q → CheckedProc) (check : (r : Checked) → Result (V r)) (choices : List Optimization.Worker)
+    (bodies : Thunk (Native.FloatingC.Group.Member.Index u.definitions) := .mk fun _ => .prepare _ u.definitions) :
     Result (Optimized p root V proc) := do
-  let candidate := (literals q root symbol u).getD q
+  let candidate := (literals q root symbol bodies).getD q
   let chain ← Rendered.composeWith p candidate root symbol u (fun r _ => check r) choices .byValue
   let g := chain.target.graph
   let actual := proc chain.image
@@ -79,12 +81,11 @@ abbrev WorkerComparison (p : Checked) (l : Native.Lowering) (n : String) :=
 abbrev PublicComparison (p : Checked) (n : String) (out : Result C.Export) :=
   Optimized p n (fun t => IssuedExport t n out) (fun a => a.call.image.proc)
 
-def compareWorker (p : Checked) (l : Native.Lowering) (n : String) : Result (WorkerComparison p l n) := do
-  let ⟨u,h⟩ ← Rendered.Emitted.read l
-  let symbol := l.toModule.symbol n
-  let read (r : Checked) : Result (Issued r l n) := do
-    return ⟨u,h,← Native.FloatingC.Hosted.inspect r n symbol u⟩
-  compare p l.graph n symbol u (fun a => a.image.proc) read (Optimization.choices l)
+def compareWorker (p : Checked) (l : Native.Lowering) (n : String) (product := Workers.read l) :
+    Result (WorkerComparison p l n) := do
+  let code ← product
+  compare p l.graph n (l.toModule.symbol n) code.unit (fun a => a.image.proc)
+    (fun graph => inspect graph l n (.ok code)) (Optimization.choices l) (.pure code.bodies)
 
 def comparePublic (p q : Checked) (name : String) (out : Result C.Export) (choices : List Optimization.Worker := []) :
     Result (PublicComparison p name out) := do

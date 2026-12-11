@@ -300,7 +300,7 @@ theorem observedKey (used : (kind,ty) ∈ cert.keys.requests)
     (recipe : Traversal.describe src.records kind ty = some script)
     (ran : Traversal.Observed graph policy (.call (cert.keys.name kind ty) [] xs []) s m ok t after) :
     ∃ q values, graph.findProc? (cert.keys.name kind ty) = some q ∧
-      Traversal.Evaluates graph cert.keys policy script (entrySlots q (CallSlots.gather s xs)) m ok values after ∧
+      Traversal.Evaluates graph cert.keys policy script (entrySlots q (gatherArgs s xs)) m ok values after ∧
       t = restoreArgs (moveArgs s xs) xs values := by
   cases ran with
   | op bad => cases bad

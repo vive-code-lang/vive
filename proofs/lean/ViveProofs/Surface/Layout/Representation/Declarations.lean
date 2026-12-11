@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Surface.Layout.Representation.Frontend
+import ViveProofs.Surface.Layout.Representation.Metrics
 import ViveProofs.Effects.Link.Directory.Inventory
 
 /-! Every authored record and sum has a nonempty list of fields
@@ -32,7 +32,7 @@ theorem parsed (item : ViveProofs.Parser.Declarations.Item completeBodies path r
   cases body with
   | nominal _ _ read =>
     cases read with
-    | domain r => cases r;trivial
+    | domain r => cases r <;> trivial
     | resource r => cases r;trivial
     | record r => cases r with | defined _ nz => exact List.length_pos_iff.mpr nz
     | sum r => cases r with | defined _ nz => exact List.length_pos_iff.mpr nz

@@ -16,13 +16,13 @@ theorem slot (eq : Agree m s t) (ok : m.visible i) : s[i]! = t[i]! := by
   simp only [Hidden.view,Visibility.get ok] at at_
   rw [at_]
 
-theorem args (eq : Agree m s t) (ok : ∀ i ∈ xs, m.visible i) : actuals s xs = actuals t xs := by
-  unfold actuals
+theorem args (eq : Agree m s t) (ok : ∀ i ∈ xs, m.visible i) : gatherArgs s xs = gatherArgs t xs := by
+  unfold gatherArgs
   congr 1
   apply List.map_congr_left
   exact fun i h => slot eq (ok i h)
 
-private theorem projected : dispose (m.view s)[i]! mem = dispose s[i]! mem := by
+private theorem projected : releaseSlot (m.view s)[i]! mem = releaseSlot s[i]! mem := by
   simp only [CallInventory.value_eq_join,Hidden.view,Visibility.project,Array.getElem?_mapIdx]
   cases s[i]? with
   | none => rfl
@@ -31,42 +31,41 @@ private theorem projected : dispose (m.view s)[i]! mem = dispose s[i]! mem := by
     cases value with
     | none => rfl
     | some v =>
-      change dispose (Hidden.forget v) mem = release v mem
+      change releaseSlot (Hidden.forget v) mem = release v mem
       unfold Hidden.forget
       split
       · rename_i h
         rw [h]; rfl
       · rfl
 
-theorem releases (eq : Agree m s t) : dispose s[i]! mem = dispose t[i]! mem := by
+theorem releases (eq : Agree m s t) : releaseSlot s[i]! mem = releaseSlot t[i]! mem := by
   rw [←projected (m := m) (s := s),←projected (m := m) (s := t),eq]
 
 theorem installed (eq : Agree m s t) : Agree m (s.set! i u) (t.set! i u) := by
   apply (eq.set i u).widen
   exact List.all_eq_true.mpr (fun _ hit => List.contains_iff_mem.mpr (List.mem_filter.mp hit).1)
 
-def expose (mask : Hidden) (slot : Banks.Stamp) :=
-  let (i,ty,kept) := slot
-  if kept then mask else if ty == Ty.word || ty == Ty.owner then mask.reveal i else mask
+def expose (mask : Hidden) (slot : ValueInputs.BankSlot) :=
+  if slot.held then mask else if ValueInputs.bankType slot.ty then mask.reveal slot.index else mask
 
-open Correspondence.Scheduling (bankLayout)
+open ValueInputs (BankSlot bankLayout)
 def swept (d : Proc) (m : Hidden) := (bankLayout d).foldl expose m
 
 def Updated (mask : Hidden) (s t : Swept) :=
   s.rows = t.rows ∧ s.memory = t.memory ∧ Agree mask s.slots t.slots
 
-private theorem transition (u : Stamp) (prev : Updated m x y) :
+private theorem transition (u : BankSlot) (prev : Updated m x y) :
     Updated (expose m u) (flush keys_ x u) (flush keys_ y u) := by
   obtain ⟨rows,mem,values⟩ := prev
   rcases u with ⟨i,ty,kept⟩
-  simp only [expose,flush]
+  simp only [expose,flush,Scheduler.Sweep.step]
   split
   · exact ⟨by rw [rows],mem,values⟩
   · split
     · exact ⟨rows,by rw [mem]; exact releases values,values.clear i⟩
     · exact ⟨rows,mem,values⟩
 
-private theorem loop (xs : List Stamp) (current : Updated m x y) :
+private theorem loop (xs : List BankSlot) (current : Updated m x y) :
     Updated (xs.foldl expose m) (xs.foldl (flush keys_) x) (xs.foldl (flush keys_) y) := by
   induction xs generalizing m x y with
   | nil => exact current

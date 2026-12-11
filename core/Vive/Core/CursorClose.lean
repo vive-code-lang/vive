@@ -1,5 +1,6 @@
 import Vive.Core.Optimize.Compaction.Close
 import Vive.Core.ReferenceHistory
+import Vive.Core.Reference.Cursor
 
 namespace Vive.Core.CursorClose
 open Reference
@@ -10,24 +11,18 @@ theorem after_refused_next
     (refused : result.ok = false) :
     ∃ cap c, liveAt result.slots cursor = .ok (.compact cap c) ∧ c.unread = [] := by
   obtain ⟨⟨cap,c⟩,read,tail⟩ := Result.bind_ok raw
-  change (do
-    let .compact cap state ← liveAt slots cursor | throw "reference: expected compaction cursor"
-    pure (cap,state)) = .ok (cap,c) at read
-  obtain ⟨value,live,shape⟩ := Result.bind_ok read
-  cases value <;> simp [pure,Except.pure,throw,Except.error] at shape
-  case compact cap' c' =>
-    obtain ⟨rfl,rfl⟩ := shape
-    cases c' using Compaction.casesUnread with
-    | mk kept holes unread =>
-      cases unread with
-      | nil =>
-        simp [Compaction.next,pure,Except.pure] at tail
-        cases tail
-        exact ⟨cap',Compaction.mk kept holes ([] : List Value),live,rfl⟩
-      | cons head rest =>
-        simp [Compaction.next,pure,Except.pure] at tail
-        cases tail
-        contradiction
+  have live := readCompact_iff.mp read
+  cases c using Compaction.casesUnread with
+  | mk kept holes unread =>
+    cases unread with
+    | nil =>
+      simp [Compaction.next,pure,Except.pure] at tail
+      cases tail
+      exact ⟨cap,Compaction.mk kept holes ([] : List Value),live,rfl⟩
+    | cons head rest =>
+      simp [Compaction.next,pure,Except.pure] at tail
+      cases tail
+      contradiction
 
 /-- Closing an exhausted cursor only transfers its existing kept prefix and
     capacity; it neither copies elements nor changes allocator state. -/
@@ -35,13 +30,9 @@ theorem close_exact (observed : liveAt slots cursor = .ok (.compact cap c))
     (empty : c.unread = []) :
     runOp policy slots mem (.compactClose dst cursor) =
       .ok ⟨true,(slots.set! cursor none).set! dst (some (.buffer cap c.kept)),mem⟩ := by
-  change (show Result Effect from do
-    let (capacity,state) ← (do
-      let .compact cap state ← liveAt slots cursor | throw "reference: expected compaction cursor"
-      pure (cap,state))
-    let some cells := state.close | return ⟨false,slots,mem⟩
-    return ⟨true,(slots.set! cursor none).set! dst (some (.buffer capacity cells)),mem⟩) = _
-  simp [observed,empty,Compaction.close,Compaction.finish,Compaction.contents,
+  dsimp only [runOp]
+  rw [readCompact_iff.mpr observed]
+  simp [empty,Compaction.close,Compaction.finish,Compaction.contents,
     pure,Except.pure,bind,Except.bind]
 
 theorem close_result (observed : liveAt slots cursor = .ok (.compact cap c))
@@ -55,10 +46,8 @@ theorem close_result (observed : liveAt slots cursor = .ok (.compact cap c))
   exact ⟨rfl,rfl,rfl⟩
 
 theorem Certificate.edge (cert : Certificate proc pc cursor) {pred : Nat} {instr : Instr}
-    (atPC : proc.code[pred]? = some instr) : incoming pc cursor pred instr = true := by
-  apply List.all_eq_true.mp cert.edges (instr,pred)
-  apply List.mem_zipIdx_iff_getElem?.mpr
-  simpa using atPC
+    (atPC : proc.code[pred]? = some instr) : incoming pc cursor pred instr = true :=
+  Analysis.Indexed.allArray_at cert.edges atPC
 
 private theorem step_kind (hit : incoming pc cursor pred (.step op yes no) = true)
     (arrived : (if ok then yes else no) = pc) :

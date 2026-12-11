@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Effects.Host
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Sound
 
 /-! An invariant over arbitrary interleavings of actual interpreter steps.
     Memory is a parameter of each step, so the proof need not assume a
@@ -229,9 +229,7 @@ theorem exit (h : Execution cert env w v) (pick : v.actors.lookup who = some (.r
     (pc : a.frame.pc = if ok then 2 else 3) (mem) :
     ∃ u, Execution cert env u (update v who (a.cursor (match a.stack with
       | [] => .stop (.returned ok a.frame.slots) mem
-      | k::ks => .next {k.caller with pc := if ok then k.yes else k.no
-                                      slots := Reference.restoreArgs k.caller.slots k.args
-                                        (Reference.restoreParents k.parents a.frame.slots)} ks mem))) := by
+      | k::ks => .next (k.resume ok a.frame.slots) ks mem))) := by
   obtain ⟨_,hit,taken⟩ := h.active pick
   exact h.successor (provider_exit hit (taken.current.name ▸ found) native contract
     (taken.current.pc.trans pc) taken mem)

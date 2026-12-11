@@ -2,34 +2,23 @@
 import json
 from pathlib import Path
 import shutil
-import tempfile
-import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import ProviderTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/inference/private-resource-views'
 CORE = ROOT/'core/std/vector_transfer.vive'
 
 
-class PrivateResourceViewInference(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
+class PrivateResourceViewInference(ProviderTestCase):
+    provider_path = CORE
 
     @classmethod
     def setUpClass(cls):
-        temporary = tempfile.TemporaryDirectory(prefix='vive-private-resource-view-')
-        cls.addClassCleanup(temporary.cleanup)
-        cls.directory = Path(temporary.name)
+        super().setUpClass()
         shutil.copytree(PACKET/'std', cls.directory/'std')
         shutil.copyfile(PACKET/'other.vive', cls.directory/'other.vive')
-        cls._provider = None
-
-    def setUp(self):
-        if type(self)._provider is None:
-            type(self)._provider = self.provider(CORE, self.directory)
-        self.library = type(self)._provider
 
     def checked(self, source):
         return load(self.directory/'probe.vive', self.library, source=source)
@@ -71,18 +60,18 @@ class PrivateResourceViewInference(unittest.TestCase):
             self.assertEqual(caught.exception.code, code)
             self.assertGreater(caught.exception.token.line, 0)
 
-    def test_readonly_cannot_forward_edit_or_take_and_return_stays_explicit(self):
+    def test_inferred_result_preserves_view_access(self):
         base = self.fixture('candidate-view-hole.vive')
-        for body in ['closed:=v.release(x); return v.len(x);', 'pushed:=v.push(x,0); return v.len(x);']:
-            candidate = base.replace('return v.len(x);', body)
-            with self.subTest(body=body), self.assertRaises(Diagnostic) as caught:
+        inferred = base.replace('peek(view x)->Result[v.Count,v.Refused]', 'peek(view x)')
+        models = [self.checked(source) for source in (base, inferred)]
+        for mode in ('inline', 'shared'):
+            self.assertEqual(export(models[0], 'run', calls=mode)[0],
+                             export(models[1], 'run', calls=mode)[0])
+        for action in ['v.release(x)', 'v.push(x,0)']:
+            candidate = inferred.replace('return v.len(x);', f'done := {action}; return v.len(x);')
+            with self.subTest(action=action), self.assertRaises(Diagnostic) as caught:
                 self.checked(candidate)
             self.assertEqual(caught.exception.code, 'S_RESOURCE')
-        candidate = base.replace('peek(view x)->Result[v.Count,v.Refused]', 'peek(view x)')
-        with self.assertRaises(Diagnostic) as caught:
-            self.checked(candidate)
-        self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
-        self.assertIn('explicit return contract is required', caught.exception.message)
 
     def test_scalar_input_inference_still_composes_with_explicit_view_mode(self):
         base = self.fixture('candidate-view-hole.vive')

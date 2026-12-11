@@ -16,7 +16,7 @@ structure Body (q : CheckedProc) (rules : Contracts) (plan : CallFrame.Plan) : P
 private def validate (q : CheckedProc) (rules : Contracts) (plan : CallFrame.Plan) : Except String (PLift (Body q rules plan)) := do
   let origin ← inspect plan (context q)
   let source ← support q rules plan origin.path
-  match ran : checkRefinements q rules true false with
+  match ran : checkRefinements q rules with
   | .error err => throw err
   | .ok () => return ⟨⟨⟨origin⟩,⟨source⟩,fun _ => inspected ran⟩⟩
 
@@ -62,7 +62,7 @@ theorem entry_words (q : CheckedProc) (s : Slots) : words (entrySlots q s) = wor
   change words (entrySlots q s) i = some w ↔ words s i = some w
   simp only [gets,has_iff]
   by_cases ix : i < s.size
-  · simp only [entrySlots,Array.getElem?_append_left ix]
+  · simp only [entrySlots_arg ix]
   have outside := Nat.le_of_not_gt ix
   exact iff_of_false (entry_local_not_word q s i outside w) (by simp [Array.getElem?_eq_none outside])
 

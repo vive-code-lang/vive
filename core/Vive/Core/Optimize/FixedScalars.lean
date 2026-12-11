@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed
 import Vive.Core.SSA.Build
 import Vive.Core.SlotUse
 
@@ -40,14 +41,12 @@ private def inventory? (p : CheckedProc) (lookup? : Op → Option Nat := fun _ =
     let ins := p.code[pc]
     for dst in Instr.successors ins do edges := edges.modify dst (· + 1)
     let .step op .. := ins | continue
-    guard (!(op matches .bank .. | .protocol .. | .choice | .joinStart))
+    guard (!op.implicitFrame)
     let result := lookup? op
     let visit := fun (xs : Array Usage) role i =>
       let role := if result == some i then .write else role
       xs.modify i (·.visit pc role (op matches .borrowCell ..))
-    usage := op.foldOperands usage visit (fun xs arg => match arg with
-      | .reg i => visit xs .read i
-      | .lit _ => xs)
+    usage := SlotUse.fold op usage visit
   return ⟨usage,edges⟩
 
 private def scalarRead? (p : CheckedProc) (uses : Uses) (ptr pc : Nat) : Option (Nat × Nat) := do
@@ -109,11 +108,11 @@ private def Plan.add (plan : Plan) (pc : Nat) (edit : Edit := {}) :=
     cell. Every earlier update must precede the destination's live range. -/
 private def Plan.withCell? (start : Plan) (cell : Cell) (uses : Uses) (live : Thunk (Array Nat)) : Option Plan := do
   if cell.reads.isEmpty then return cell.writes.foldl (fun out w => out.add w.1) start
-  let conflicts := cell.writes.foldl (fun mask (pc,_) => mask ||| live.get[pc]!) 0
+  let conflicts : BitMask := cell.writes.foldl (fun mask (pc,_) => mask ||| live.get[pc]!) 0
   let (_,home) ← cell.reads.find? fun (_,dst) =>
     let use := uses.slots[dst]!
-    use.privateSlot && use.writes == 1 && !conflicts.testBit dst
-  let bit := 1 <<< home
+    use.privateSlot && use.writes == 1 && !conflicts.contains dst
+  let bit := BitMask.bit home
   let mut plan := {start with homes := start.homes ||| bit}
   for (pc,dst) in cell.reads do
     let op := if dst == home then none else some (Op.readPlace dst home plan.elem {})
@@ -122,42 +121,48 @@ private def Plan.withCell? (start : Plan) (cell : Cell) (uses : Uses) (live : Th
     plan := plan.add pc {replacement := some (Op.readPlace home src plan.elem {}), writes := bit}
   return plan
 
+private structure ArrayUses where
+  plan : Plan
+  cells : Std.HashMap Nat Cell := {}
+
+private def ArrayUses.updateCell (uses : ArrayUses) (index : UInt64) (record : Cell → Cell) :=
+  {uses with cells := uses.cells.alter index.toNat fun old => some (record (old.getD {}))}
+
 private def array? (p : CheckedProc) (uses : Uses) (live : Thunk (Array Nat))
     (root count : Nat) (elem : Ty) : Option Plan := do
   let refs ← uses.slots[root]!.accesses
-  let mut plan : Plan := {elem}
-  let mut cells : Std.HashMap Nat Cell := {}
-  for pc in refs do
-    let .step op yes _ := p.code[pc]! | continue
+  let array ← refs.foldlM collect {plan := {elem}}
+  let plan ← array.cells.foldM (fun plan _ cell => plan.withCell? cell uses live) array.plan
+  guard (plan.homes != 0 && !plan.fills.isEmpty)
+  return plan.fills.foldl (fun out pc => out.add pc {writes := out.homes}) plan
+where
+  collect (array : ArrayUses) (pc : Nat) : Option ArrayUses := do
+    let .step op yes _ := p.code[pc]! | return array
+    let plan := array.plan
     match op with
     | .object (.fill dst _ length) =>
       guard (dst == root && length == count)
-      plan := {plan with fills := plan.fills.push pc}
+      return {array with plan := {plan with fills := plan.fills.push pc}}
     | .clear dst | .drop dst =>
       guard (dst == root)
-      plan := plan.add pc
+      return {array with plan := plan.add pc}
     | .exchange dst (.lit i) item =>
       guard (dst == root && i.toNat < count && uses.slots[item]!.privateSlot && discarded p yes item)
-      let cell := cells.getD i.toNat {}
-      cells := cells.insert i.toNat {cell with writes := (pc,item) :: cell.writes}
+      return array.updateCell i fun cell => {cell with writes := (pc,item) :: cell.writes}
     | .borrowCell ref src (.lit i) =>
       guard (src == root && i.toNat < count)
       let (dst,close) ← scalarRead? p uses ref yes
-      plan := (plan.add pc).add close
-      let cell := cells.getD i.toNat {}
-      cells := cells.insert i.toNat {cell with reads := (yes,dst) :: cell.reads}
-    | _ => return ← none
-  for (_,cell) in cells do plan ← plan.withCell? cell uses live
-  guard (plan.homes != 0 && !plan.fills.isEmpty)
-  for pc in plan.fills do plan := plan.add pc {writes := plan.homes}
-  return plan
+      let array := {array with plan := (plan.add pc).add close}
+      return array.updateCell i fun cell => {cell with reads := (yes,dst) :: cell.reads}
+    | _ => none
 
 private def candidates (p : CheckedProc) (live : Thunk (Array Nat)) : List Plan := Id.run do
   unless p.decl.locals.any (fun s => scalarArray s.ty) do return []
   let some uses := inventory? p | return []
-  return p.decl.locals.zipIdx p.decl.args.length |>.filterMap fun (slot,i) => do
+  let first := p.decl.args.length
+  return Analysis.Indexed.filterMap p.decl.locals fun i slot => do
     let .array n ty := slot.ty | none
-    array? p uses live i n ty
+    array? p uses live (first+i) n ty
 
 private def changes (plans : List Plan) : Std.HashMap Nat Edit :=
   plans.foldl (fun out plan => plan.edits.foldl (fun a (pc,e) => a.insert pc e) out) {}
@@ -169,7 +174,7 @@ private def needed (code : Array Instr) (plans : List Plan) : Array Nat :=
   backwardBits code fun pc live =>
     let after := (Instr.successors code[pc]!).foldl (fun r i => r ||| live[i]!) 0
     let e := edits.getD pc {}
-    e.reads ||| (after ^^^ (after &&& e.writes))
+    e.reads ||| BitMask.without after e.writes
 
 /-- One source PC can initialize one live cell. Other reads must follow an
     update on every path. Keep the array when several defaults are observed. -/

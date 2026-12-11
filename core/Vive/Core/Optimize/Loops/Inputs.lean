@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Optimize.Loops.Info
-import Vive.Analysis.Flow
-import Vive.Core.Optimize.Loops.Incoming
+import Vive.Core.Optimize.Loops.Incoming.Certificate
+import Vive.Core.Optimize.Inputs
 import Vive.Core.Optimize.Constants
-import Vive.Core.SSA.Substitution
+import Vive.Core.SSA.Retained
 
 namespace Vive.Core.Loops
 
@@ -50,7 +51,7 @@ private structure Call where
 private structure Names where
   localOnly : Bool := false
   aliases : Thunk SSA.Substitution
-  parameters : Thunk (Std.HashMap SSA.Value (List SSA.Value))
+  parameters : Thunk SSA.Parameter.Index
   joinWord : Nat → Nat → Option UInt64 := fun _ _ => none
   wordCalls : WordCalls
 
@@ -59,7 +60,7 @@ private structure Body extends Names where
 
 private def Body.prepare (p : CheckedProc) (retained : InputPlan) (wordCalls : WordCalls) : Option Body := do
   let live ← p.graph.flow.get.toOption.map (·.live)
-  let prefixes := Thunk.mk fun _ => Incoming.observed p (retained.getD p.decl.name [])
+  let prefixes := deferredIndex fun _ => Incoming.observed p (retained.getD p.decl.name [])
   let mut calls := #[]
   for h : pc in [:p.graph.sites.size] do
     unless live[pc]! do continue
@@ -68,15 +69,13 @@ private def Body.prepare (p : CheckedProc) (retained : InputPlan) (wordCalls : W
     calls := calls.push ⟨name,args.toArray,windows,(prefixes.get[pc]?).join.getD []⟩
   let hasAliases := !calls.isEmpty && !retained.isEmpty
   let aliases := Thunk.mk fun _ => if hasAliases then p.graph.retainedValues (retained.getD · []) else {}
-  let params := Thunk.mk fun _ => p.graph.parameters.foldl (init := {}) fun ps param =>
-    ps.insert param.value param.inputs
-  return { aliases, parameters := params, wordCalls, calls }
+  return { aliases, parameters := p.graph.joins, wordCalls, calls }
 
 /-- Different incoming constants may meet on a branch whose direction is
     fixed by the caller. Share the ordinary executable-edge analysis across
     all such joins in this procedure and defer it until a query needs it. -/
 private def Body.specialize (body : Body) (p : CheckedProc) (retained : InputPlan) (words : Words) : Body :=
-  let analysis := Thunk.mk fun _ => do
+  let analysis := deferredIndex fun _ => do
     guard (!words.isEmpty)
     let mut entry : SSA.Environment := {}
     for h : i in [:words.size] do
@@ -109,7 +108,8 @@ private partial def Names.value (b : Names) (p : CheckedProc) (inputs : Words)
     | .load _ => pure none
   let result ← match v with
     | .param pc home => do
-      let first :: rest := (b.parameters.get.getD v []).filter (fun x => b.aliases.get.resolve x != v)
+      let some param := b.parameters.get.byValue[v]? | pure none
+      let first :: rest := param.inputs.filter (fun x => b.aliases.get.resolve x != v)
         | pure none
       let mut n ← Names.value b p inputs first
       for x in rest do

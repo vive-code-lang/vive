@@ -42,6 +42,9 @@ impl<T> ::std::ops::Drop for Slot<T> {
 
 
 WORD = "::std::primitive::u64"
+LOAN = "*const ::std::ffi::c_void"
+POINTER_TYPES = {"uint64_t *": f"*mut {WORD}", "const void *": LOAN,
+                 "const void **": f"*mut {LOAN}", "void *": "*mut ::std::ffi::c_void"}
 
 
 def identifier(value):
@@ -69,7 +72,9 @@ class RustNames:
 
 
 def tuple_of(values):
-    return "(" + ", ".join(values) + ("," if len(values) == 1 else "") + ")"
+    if len(values) == 1:
+        return f"({values[0]},)"
+    return f"({', '.join(values)})"
 
 
 def rust_path(value):
@@ -79,6 +84,8 @@ def rust_path(value):
 def generate(manifest, geometry):
     owners = {o["name"]: o for o in manifest["owners"]}
     names = RustNames(owners)
+    status = manifest["status"]
+    exits = (("err", status["worker_err"], "Refused"), ("ok", status["worker_ok"], "Success"))
     native = {name: o for name, o in owners.items() if o["kind"] == "native"}
     has_bytes = any(s["kind"] == "bytes" for m in manifest["methods"] for s in m["slots"])
     scalars = {"@word", "@loan"} | ({"@bytes"} if has_bytes else set())
@@ -86,7 +93,7 @@ def generate(manifest, geometry):
         raise ValueError("native control geometry must cover exactly the generated owners")
     code = ["// Experimental conditional-Send bindings; exact thread-neutral provider/target only.",
             f"pub enum {names.call}<O, E, I> {{ Success(O), Refused(E), NoTransfer(I) }}"]
-    for ty, key in ((WORD, "@word"), ("*const ::std::ffi::c_void", "@loan")):
+    for ty, key in ((WORD, "@word"), (LOAN, "@loan")):
         size, align = geometry[key]
         code += ["const _: () = {", f"    assert!(::std::mem::size_of::<{ty}>() == {size} && {size} > 0);",
                  f"    assert!(::std::mem::align_of::<{ty}>() == {align});", "};"]
@@ -108,15 +115,15 @@ def generate(manifest, geometry):
     code.append('unsafe extern "C" {')
     for owner in native:
         code.append(f"    fn vive_host_drop_{owner}(p: *mut ::std::ffi::c_void);")
+    by_owner = {owner: [] for owner in native}
+    slot_methods = []
     for method in manifest["methods"]:
-        params = []
-        pointer_types = {"uint64_t *": f"*mut {WORD}", "const void *": "*const ::std::ffi::c_void",
-                         "const void **": "*mut *const ::std::ffi::c_void", "void *": "*mut ::std::ffi::c_void"}
-        for slot in method["slots"]:
-            ty = pointer_types[slot["abi"]["parameter_c_type"]]
-            params.append(f"p{slot['index']}: {ty}")
+        params = ", ".join(f"p{s['index']}: {POINTER_TYPES[s['abi']['parameter_c_type']]}" for s in method["slots"])
         for boundary in ("symbol", "typed_symbol"):
-            code.append(f"    fn {method[boundary]}({', '.join(params)}) -> ::std::primitive::u32;")
+            code.append(f"    fn {method[boundary]}({params}) -> ::std::primitive::u32;")
+        value_method, slot_method = emit_methods(method, names, exits)
+        by_owner[method["owner"]].extend(value_method)
+        slot_methods.extend(slot_method)
     code.append("}")
     for raw_owner, spec in native.items():
         owner = names.owners[raw_owner]
@@ -131,143 +138,128 @@ def generate(manifest, geometry):
                  f"impl ::std::ops::Drop for {owner} {{", "    fn drop(&mut self) {",
                  f"        unsafe {{ vive_host_drop_{raw_owner}(self.__vive_storage.as_mut_ptr().cast()) }};", "    }", "}",
                  f"impl {owner} {{"]
-        for method in manifest["methods"]:
-            if method["owner"] == raw_owner:
-                code.extend(emit_method(method, names))
+        code.extend(by_owner[raw_owner])
         code.append("}")
-    return "\n".join(code) + "\n" + emit_slots(manifest, names)
+    code.extend([f"pub mod {names.slots} {{", SLOT, "pub struct Access<'a, T>(&'a mut T);",
+                 "pub fn on<T>(value: &mut T) -> Access<'_, T> { Access(value) }"])
+    code.extend(slot_methods)
+    code.append("}\n")
+    return "\n".join(code)
 
 
-def emit_method(method, names):
-    slots, receiver = method["slots"], method["receiver"]
-    mode = "static" if receiver is None else {"mut_receiver": "mut", "shared_receiver": "shared", "move_receiver": "move"}[slots[receiver]["abi"]["caller"]]
-    loans = any(s["kind"] == "ref" and not s["live"] for s in slots)
-    parameters = []
-    if receiver is not None:
-        parameters.append({"mut": "&mut self", "move": "self", "shared": "&'a self" if loans else "&self"}[mode])
-    for s in slots:
-        if s["live"] and s["index"] != receiver:
-            ty = "&[::std::primitive::u8]" if s["kind"] == "bytes" else WORD if s["kind"] == "word" else ("&" if s["kind"] == "ref" else "") + names.owners[s["type"]]
-            parameters.append(f"arg{s['index']}: {ty}")
-    outcomes = {}
-    for outcome in ("ok", "err"):
-        outcomes[outcome] = [s for s in slots if s[outcome] and not (s["kind"] in ("ref", "bytes") and s["live"])
-                             and not (s["index"] == receiver and mode == "mut")]
-    outcomes["incoming"] = [s for s in slots if s["live"] and s["kind"] not in ("ref", "bytes")
-                            and not (s["index"] == receiver and mode == "mut")]
-
-    def typ(s):
-        return WORD if s["kind"] == "word" else ("&'a " if s["kind"] == "ref" else "") + names.owners[s["type"]]
-
-    result = names.call + "<" + ", ".join(tuple_of([typ(s) for s in outcomes[k]]) for k in ("ok", "err", "incoming")) + ">"
-    generics = "<'a>" if loans else ""
-    lines = [f"    pub fn {identifier(method['name'])}{generics}({', '.join(parameters)}) -> {result} {{"]
-    pointers = []
-    for s in slots:
+def arguments(method, names, *, loans=False, slot_ids=()):
+    """Render the admitted ABI in formal order, putting the Rust receiver first."""
+    scope = "super::" if slot_ids else ""
+    receiver = "self.0" if slot_ids else "self"
+    params, setup, pointers = [], [], []
+    if method["receiver"] is not None:
+        params.append({"mut": "&mut self", "move": "self", "shared": "&'a self" if loans else "&self"}[method["mode"]])
+    for s in method["slots"]:
         i = s["index"]
-        local = f"__vive_s{i}"
+        if i in slot_ids:
+            params.append(f"slot{i}: &mut Slot<super::{names.owners[s['type']]}>")
+            pointers.append(f"slot{i}.storage.as_mut_ptr().cast()")
+            continue
+        local = f"local{i}" if slot_ids else f"__vive_s{i}"
         caller = s["abi"]["caller"]
         match caller:
             case "shared_bytes":
-                lines.append(f"        let {local} = {names.bytes} {{ data: arg{i}.as_ptr(), len: arg{i}.len() }};")
-                pointer = f"(&{local} as *const {names.bytes}).cast()"
+                ty = scope + names.bytes
+                params.append(f"arg{i}: &[::std::primitive::u8]")
+                setup.append(f"        let {local} = {ty} {{ data: arg{i}.as_ptr(), len: arg{i}.len() }};")
+                pointer = f"(&{local} as *const {ty}).cast()"
             case "shared_receiver":
-                pointer = "self.__vive_storage.as_ptr().cast()"
+                pointer = f"{receiver}.__vive_storage.as_ptr().cast()"
             case "mut_receiver":
-                pointer = "self.__vive_storage.as_mut_ptr().cast()"
-            case "shared_host":
-                pointer = f"(arg{i} as *const {names.owners[s['type']]}).cast()"
-            case "shared_control":
-                pointer = f"arg{i}.__vive_storage.as_ptr().cast()"
+                pointer = f"{receiver}.__vive_storage.as_mut_ptr().cast()"
+            case "shared_host" | "shared_control":
+                ty = scope + names.owners[s["type"]]
+                params.append(f"arg{i}: &{ty}")
+                pointer = (f"(arg{i} as *const {ty}).cast()" if caller == "shared_host"
+                           else f"arg{i}.__vive_storage.as_ptr().cast()")
             case "host_input" | "control_input" | "move_receiver":
+                ty = names.owners[s["type"]]
                 original = "self" if caller == "move_receiver" else f"arg{i}"
-                lines.append(f"        let mut {local} = ::std::mem::ManuallyDrop::new({original});")
-                pointer = f"(&mut *{local} as *mut {names.owners[s['type']]}).cast()" if caller == "host_input" else f"{local}.__vive_storage.as_mut_ptr().cast()"
+                if caller != "move_receiver":
+                    params.append(f"{original}: {ty}")
+                setup.append(f"        let mut {local} = ::std::mem::ManuallyDrop::new({original});")
+                pointer = (f"(&mut *{local} as *mut {ty}).cast()" if caller == "host_input"
+                           else f"{local}.__vive_storage.as_mut_ptr().cast()")
             case "word_input":
-                lines.append(f"        let mut {local} = arg{i};")
+                params.append(f"arg{i}: {WORD}")
+                setup.append(f"        let mut {local} = arg{i};")
                 pointer = f"&mut {local}"
             case "word_output" | "loan_output" | "host_output" | "control_output":
-                ty = WORD if caller == "word_output" else "*const ::std::ffi::c_void" if caller == "loan_output" else names.owners[s["type"]]
-                lines.append(f"        let mut {local} = ::std::mem::MaybeUninit::<{ty}>::uninit();")
+                ty = WORD if caller == "word_output" else LOAN if caller == "loan_output" else names.owners[s["type"]]
+                setup.append(f"        let mut {local} = ::std::mem::MaybeUninit::<{ty}>::uninit();")
                 pointer = f"{local}.as_mut_ptr()" + (".cast()" if caller in ("host_output", "control_output") else "")
             case _:
                 raise ValueError(f"unsupported admitted ABI caller {caller}")
         pointers.append(pointer)
-    lines.append(f"        let __vive_status = unsafe {{ {method['typed_symbol']}({', '.join(pointers)}) }};")
+    return ", ".join(params), setup, ", ".join(pointers)
+
+
+def result_value(slot, names, local):
+    if slot["kind"] == "ref":
+        return f"unsafe {{ &*{local}.assume_init().cast::<{names.owners[slot['type']]}>() }}"
+    if not slot["live"]:
+        return f"unsafe {{ {local}.assume_init() }}"
+    if slot["kind"] in ("owner", "host"):
+        return f"::std::mem::ManuallyDrop::into_inner({local})"
+    return local
+
+
+def emit_methods(method, names, exits):
+    ident = identifier(method["name"])
+    slots = method["slots"]
+    loans = any(s["abi"]["caller"] == "loan_output" for s in slots)
+    params, setup, pointers = arguments(method, names, loans=loans)
+    # Incoming borrows and the in-place receiver stay with the caller on both exits.
+    returned = [s for s in slots if not s["abi"]["shared"] and s["abi"]["caller"] != "mut_receiver"]
+    outcomes = {edge: [s for s in returned if s[edge]] for edge in ("ok", "err", "live")}
+
+    def typ(s):
+        return WORD if s["kind"] == "word" else ("&'a " if s["kind"] == "ref" else "") + names.owners[s["type"]]
+
+    types = ", ".join(tuple_of([typ(s) for s in row]) for row in outcomes.values())
+    generics = "<'a>" if loans else ""
+    lines = [f"    pub fn {ident}{generics}({params}) -> {names.call}<{types}> {{"]
+    lines.extend(setup)
+    lines.append(f"        let __vive_status = unsafe {{ {method['typed_symbol']}({pointers}) }};")
     lines.append("        match __vive_status {")
-    for outcome, status, variant in (("err", 1, "Refused"), ("ok", 2, "Success")):
-        values = []
-        for s in outcomes[outcome]:
-            local = f"__vive_s{s['index']}"
-            if s["kind"] == "ref":
-                values.append(f"unsafe {{ &*{local}.assume_init().cast::<{names.owners[s['type']]}>() }}")
-            elif not s["live"]:
-                values.append(f"unsafe {{ {local}.assume_init() }}")
-            elif s["kind"] in ("owner", "host"):
-                values.append(f"::std::mem::ManuallyDrop::into_inner({local})")
-            else:
-                values.append(local)
-        lines.append(f"            {status} => {names.call}::{variant}({tuple_of(values)}),")
+    for edge, status, variant in exits:
+        values = [result_value(s, names, f"__vive_s{s['index']}") for s in outcomes[edge]]
+        lines.append(f"            {status:d} => {names.call}::{variant}({tuple_of(values)}),")
     lines += ["            _ => ::std::process::abort(),", "        }", "    }"]
+
+    if loans or method["mode"] == "move":
+        return lines, []
+    owned = [s for s in returned if s["kind"] in ("owner", "host")]
+    if not owned:
+        return lines, []
+    words = {edge: [s for s in outcomes[edge] if s["kind"] == "word"] for edge in ("ok", "err")}
+    return lines, emit_slot_method(method, names, exits, ident, owned, words)
+
+
+def emit_slot_method(method, names, exits, ident, owned, words):
+    params, setup, pointers = arguments(method, names, slot_ids={s["index"] for s in owned})
+    types = ", ".join(tuple_of([WORD] * len(row)) for row in words.values())
+    lines = [f"impl<'a> Access<'a, super::{names.owners[method['owner']]}> {{",
+             f"    pub fn {ident}({params}) -> SlotCall<{types}> {{"]
+    tests = [f"slot{s['index']}.live != {str(s['live']).lower()}" for s in owned]
+    lines.append("        if " + " || ".join(tests) + " { return SlotCall::InvalidState; }")
+    lines.extend(setup)
+    lines.append(f"        let status = unsafe {{ super::{method['typed_symbol']}({pointers}) }};")
+    lines.append("        match status {")
+    for edge, status, variant in exits:
+        lines.append(f"            {status:d} => {{")
+        for s in owned:
+            lines.append(f"                slot{s['index']}.live = {str(s[edge]).lower()};")
+        values = [result_value(s, names, f"local{s['index']}") for s in words[edge]]
+        lines.append(f"                SlotCall::{variant}({tuple_of(values)})")
+        lines.append("            },")
+    lines.extend(["            _ => ::std::process::abort(),", "        }", "    }", "}"])
     return lines
-
-
-def emit_slots(manifest, names):
-    result = [f'pub mod {names.slots} {{', SLOT, "pub struct Access<'a, T>(&'a mut T);", "pub fn on<T>(value: &mut T) -> Access<'_, T> { Access(value) }"]
-    for method in manifest['methods']:
-        slots, receiver = method['slots'], method['receiver']
-        if receiver is not None and slots[receiver]['abi']['caller'] == 'move_receiver':
-            continue
-        if any(s['kind'] == 'ref' and not s['live'] for s in slots):
-            continue
-        owned = [s for s in slots if s['index'] != receiver and s['kind'] in ('owner', 'host')]
-        if not owned:
-            continue
-        owned_ids = {s['index'] for s in owned}
-        params, pointers, setup = [], [], []
-        if receiver is not None:
-            params.append('&mut self' if method['mode'] == 'mut' else '&self')
-        for s in slots:
-            i, caller = s['index'], s['abi']['caller']
-            if i in owned_ids:
-                params.append(f"slot{i}: &mut Slot<super::{names.owners[s['type']]}>")
-                pointers.append(f'slot{i}.storage.as_mut_ptr().cast()')
-            elif i == receiver:
-                pointers.append('self.0.__vive_storage.as_mut_ptr().cast()' if method['mode'] == 'mut' else 'self.0.__vive_storage.as_ptr().cast()')
-            elif caller == 'word_input':
-                params.append(f'arg{i}: {WORD}')
-                setup.append(f'let mut local{i} = arg{i};')
-                pointers.append(f'&mut local{i}')
-            elif caller == 'word_output':
-                setup.append(f'let mut local{i} = ::std::mem::MaybeUninit::<{WORD}>::uninit();')
-                pointers.append(f'local{i}.as_mut_ptr()')
-            elif caller == 'shared_bytes':
-                params.append(f'arg{i}: &[::std::primitive::u8]')
-                setup.append(f'let local{i} = super::{names.bytes} {{ data: arg{i}.as_ptr(), len: arg{i}.len() }};')
-                pointers.append(f'(&local{i} as *const super::{names.bytes}).cast()')
-            elif caller in ('shared_host', 'shared_control'):
-                params.append(f"arg{i}: &super::{names.owners[s['type']]}")
-                pointers.append(f"(arg{i} as *const super::{names.owners[s['type']]}).cast()" if caller == 'shared_host' else f'arg{i}.__vive_storage.as_ptr().cast()')
-            else:
-                raise ValueError((method['name'], caller))
-        words = {edge: [s for s in slots if s['kind'] == 'word' and s[edge]] for edge in ('ok','err')}
-        types = ', '.join(tuple_of([WORD for _ in words[edge]]) for edge in ('ok','err'))
-        lines = [f"impl<'a> Access<'a, super::{names.owners[method['owner']]}> {{", f"    pub fn {identifier(method['name'])}({', '.join(params)}) -> SlotCall<{types}> {{"]
-        tests = [f"slot{s['index']}.live != {str(s['live']).lower()}" for s in owned]
-        lines.append('        if ' + ' || '.join(tests) + ' { return SlotCall::InvalidState; }')
-        lines.extend('        ' + s for s in setup)
-        lines.append(f"        let status = unsafe {{ super::{method['typed_symbol']}({', '.join(pointers)}) }};")
-        lines.append('        match status {')
-        for edge, status, variant in (('err',1,'Refused'),('ok',2,'Success')):
-            lines.append(f'            {status} => {{')
-            lines.extend(f"                slot{s['index']}.live = {str(s[edge]).lower()};" for s in owned)
-            values = [f"local{s['index']}" if s['live'] else f"unsafe {{ local{s['index']}.assume_init() }}" for s in words[edge]]
-            lines.append(f"                SlotCall::{variant}({tuple_of(values)})")
-            lines.append('            },')
-        lines.extend(['            _ => ::std::process::abort(),', '        }', '    }', '}'])
-        result.append('\n'.join(lines))
-    result.append('}')
-    return '\n'.join(result) + '\n'
 
 
 def main():

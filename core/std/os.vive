@@ -1,14 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import byte_buffer.vive
-import path.vive
+imports byte_buffer path
 
 # The descriptor can move between workers. Only this module can name it.
-mobile resource Stream fd:word socket:word
+mobile resource Stream fd socket:word
 
 places: word
-places io:Stream
-places src path:bytes
-places dst:mutbytes
+places io:Stream src path:bytes dst:mutbytes
 
 namespace os
 
@@ -66,7 +63,7 @@ fn truncate edit io size ! error
 extern c threadsafe noescape read_raw fd edit dst -> size ! error = vv_os_read
 extern c threadsafe noescape write_raw fd socket src -> size ! error = vv_os_write effect write@fd
 
-fn read edit io edit dst -> size ! error
+fn read edit io dst -> size ! error
   let fd socket
   with edit io as ..
     read_raw fd dst size error ?
@@ -76,7 +73,7 @@ fn write edit io src -> size ! error
   with edit io as ..
     write_raw fd socket src size error ?
 
-fn read_full edit io edit dst -> size ! error
+fn read_full edit io dst -> size ! error
   total = dst.len
   copied = 0
   while copied < total
@@ -134,7 +131,7 @@ static for (operation, reader) in [(read_at, os_read), (read_full_at, os_read_fu
   fn operation edit io edit dst first count -> size ! error
     let part:mutbytes
     bytes.window part dst first count else invalid
-    invoke reader io part size error ?
+    reader io part size error ?
     return
     invalid:
     error = 22
@@ -161,7 +158,7 @@ fn sync_parent path ! error
   if try invoke os_sync(dir, error)
     os_close dir error ?
     return
-  invoke os_close dir ignored -> failed, failed
+  os_close dir ignored -> failed, failed
   invalid:
   error = 22
   failed:
@@ -212,7 +209,7 @@ private fn await fd millis accepting -> out ! error
     return
   timed_out reason timeout else refused
   if !timeout goto refused
-  if millis != 0xffffffffffffffff
+  if millis != word.max
     monotonic current error ?
     elapsed = (current -% start) / 1000000
     if elapsed >= millis
@@ -238,7 +235,7 @@ fn accept_timeout edit io millis -> client:Stream ! error
     pack client next stream
 
 fn accept edit io -> client:Stream ! error
-  accept_timeout io 0xffffffffffffffff client error ?
+  accept_timeout io word.max client error ?
 
 extern c threadsafe noescape change_path_raw path op ! error = vv_os_change_path
 pub extern c threadsafe noescape rename path target:bytes ! error = vv_os_rename
@@ -297,7 +294,7 @@ fn terminate edit child ! error
 fn arg index -> data:buffer<u8> ! error
   arg_size index size error ?
   byte_buffer_zeroed size data else exhausted
-  invoke os_arg_copy index data error else failed
+  os_arg_copy index data error else failed
   return
   failed:
   drop data

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration
+import Vive.Surface.Elaboration.Bodies
+import ViveProofs.Effects.Generation.Headers
 import ViveProofs.Effects.Generation.Statements
 import ViveProofs.Effects.Generation.Sites
 import ViveProofs.Effects.Generation.Folding
@@ -94,7 +95,7 @@ local macro "pass_prefix" h:ident : tactic => `(tactic|
     | split at $h:ident)
 
 theorem infer_produced (h : Reads (infer w) q row z) : Produced w row q z := by
-  unfold infer Work.checkContract at h
+  unfold infer at h
   repeat' first
     | exact generate_produced h
     | (rw [reads_bind] at h

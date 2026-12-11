@@ -18,7 +18,7 @@ The second receiver follows 720 original key allocations, 720 original values an
 From `core/`, follow the [collection setup](../collections/README.md#check-the-operation). Compare the returned values and restoration of the complete map.
 
 ```sh
-lake env python3 bench/hash-disjoint/check.py --issuer "$PWD" --out "$(mktemp -d)/map-values"
+python3 bench/hash-disjoint/check.py --issuer "$PWD" --out "$(mktemp -d)/map-values"
 ```
 
 For a query built from independent heap owners, use `check_owned.py` with the same options and a fresh output directory.

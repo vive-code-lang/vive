@@ -19,42 +19,31 @@ private fn next(edit permutation, edit rotations) -> more
   return 0
 
 private fn flips(order:slice<word>, edit scratch) -> count
-  last = order[0]
-  if last == 0 return 0
+  head = order[0]
+  if head == 0 return 0
   length = order.len
   buffer.copy_from_slice scratch 0 length order ?
   total = 0
-  while last
-    prefix = last + 1
-    buffer.reverse_range scratch 0 prefix ?
-    last = scratch[0]
-    total += 1
+  # Keep entry zero in head. Each flip reverses the middle and swaps the
+  # two ends of the prefix from index 0 through index head.
+  while head
+    middle = head - 1
+    buffer.reverse_range scratch 1 middle ?
+    buffer.exchange scratch head head ?
+    total++
   return total
 
 fn fannkuch_redux(edit out:Stream, n)
   guard n > 0
-  let permutation scratch rotations:buffer<word>
-  buffer.init permutation n ?
-  on fail drop(permutation)
-  buffer.init scratch n ?
-  on fail drop(scratch)
-  buffer.init rotations n ?
-  on fail drop(rotations)
+  static expand dest in [permutation, scratch, rotations]
+    using dest := vector_filled(n,0)?
   for i in 0..n
-    x = i
-    buffer.put permutation x ?
-    zero = 0
-    buffer.put rotations zero ?
-    zero = 0
-    buffer.put scratch zero ?
+    permutation[i] = i
   sign = 1
   best = checksum = 0
   while 1
-    let order:slice<word>
-    slice.open order permutation 0 n ?
-    f = flips(order, edit scratch)?
-    drop order
-    best = max(best, f)
+    f = flips(permutation[0,n], edit scratch)?
+    best .= max(f)
     checksum +%= sign *% f
     sign = 0 -% sign
     more = next(edit permutation, edit rotations)?
@@ -65,4 +54,3 @@ fn fannkuch_redux(edit out:Stream, n)
   write(edit out, ") = ")?
   print_number(edit out, best)?
   write(edit out, "\n")?
-  drop permutation, scratch, rotations

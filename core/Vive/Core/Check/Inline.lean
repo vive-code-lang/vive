@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.Record
+import Vive.Core.Result
+import Std.Data.HashMap.Lemmas
 
 /-! Assign levels to inline layouts. A declaration suspends when its
     size depends on a missing provider. At the end of the round, newly
@@ -80,12 +82,45 @@ def walk (rows : Array Record) (s : State rows.size) : State rows.size :=
   if s.pending.isEmpty then s else walk rows (next rows s)
 partial_fixpoint
 
+/-- Follow the first missing inline provider of each record. Removing the
+    key on each visit lets us find the cycle within the trail. -/
+private def cyclePath (edges : Std.HashMap String (Field × String)) (name : String)
+    (trail : List (String × Field)) : String :=
+  if hit : name ∈ edges then
+    let (field,target) := edges[name]
+    cyclePath (edges.erase name) target ((name,field)::trail)
+  else
+    let cycle := trail.reverse.dropWhile (·.1 != name)
+    match cycle with
+    | [] => s!"unknown record '{name}'"
+    | (_,field) :: _ =>
+      let links := cycle.map fun (owner,via) => s!"{owner}.{via.name}"
+      let reason := s!"cyclic record layout through {String.intercalate " -> " (links ++ [name])}"
+      field.location.elim reason fun loc => s!"{loc}: {reason}"
+termination_by edges.size
+decreasing_by
+  rw [Std.HashMap.size_erase,if_pos hit]
+  have occupied := Std.HashMap.isEmpty_eq_false_iff_exists_mem.mpr ⟨name,hit⟩
+  rw [Std.HashMap.isEmpty_eq_size_eq_zero,beq_eq_false_iff_ne] at occupied
+  omega
+
+/-- Diagnose a failed layout pass using exactly the inline parameter flags
+    from its last round. Omit blocked records that only depend on the cycle. -/
+def layoutError (records : List Record) (known : Known) : String :=
+  let links := records.filterMap fun r =>
+    if known.contains r.name then none
+    else r.fields.findSome? fun f =>
+      match params known f.ty with
+      | .ok _ => none
+      | .error need => some (r.name,(f,need))
+  match links with
+  | [] => "inline layout requires distinct record names"
+  | (first,_) :: _ => cyclePath (Std.HashMap.ofList links) first []
+
 def levels (records : List Record) : Result (Array Nat) := do
   let rows := records.toArray
   let out := walk rows (initial rows.size)
-  unless out.known.size == rows.size do
-    let blocked := records.filter fun r => !out.known.contains r.name
-    throw s!"cyclic record layout: {String.intercalate ", " (blocked.map (·.name))}"
+  unless out.known.size == rows.size do throw (layoutError records out.known)
   return out.rank
 
 end Vive.Core.Check.Inline

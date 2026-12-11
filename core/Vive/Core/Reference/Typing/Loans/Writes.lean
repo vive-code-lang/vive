@@ -37,30 +37,27 @@ theorem physical (i : Nat) (free : Avoids i op) (ran : runOp policy s m op = .ok
     cases edit <;> try rw [immutable ran]
   case' scalar _ expr => cases expr
   case' openWindow w => obtain ⟨d,src,x,n,series⟩ := w; cases series
+  case boolEq =>
+    obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+    obtain ⟨_,_,ran⟩ := Result.bind_ok ran
+    cases ran; rfl
   all_goals
-    unfold Avoids at free
+    dsimp only [Avoids,mutates] at free
     operand_facts at free
-    try simp [mutates,Option.mapM,StateT.run_bind,StateT.run_pure,recordArg_run] at free
-    try solve
-      | apply ScalarInputs.primitive_keeps ran
-        simp [ScalarInputs.primitiveKeeps,ScalarInputs.written,Range.writtenSlots,Range.destinationWrites,
-          ObjectOp.slotWrites,ObjectOp.destination,HostView.Operation.destination]
-        all_goals
-          first
-          | omega
-          | exact missing free
-          | exact ⟨Ne.symm free.2,missing free.1⟩
-          | exact ⟨Ne.symm free.1,missing free.2⟩
-          | exact Ne.symm (free .write _ (.inr ⟨rfl,rfl⟩) rfl)
-          | simp [SlotUse.disjoint,Operation.foldOperands,Operation.traverse] <;> omega
-  all_goals
-    simp only [runOp,objectOp] at ran
-    repeat' first
-      | obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-      | solve | cases ran <;> simp [Array.set!_eq_setIfInBounds,free]
-      | split at ran
-      | dsimp only at ran
-
+    try simp [Option.mapM,StateT.run_bind,StateT.run_pure,recordArg_run] at free
+    apply ScalarInputs.primitive_keeps ran
+    dsimp only [ScalarInputs.primitiveKeeps,ScalarInputs.written,Range.writtenSlots,Range.destinationWrites,
+      ObjectOp.slotWrites,ObjectOp.destination,HostView.Operation.destination]
+    try simp
+    all_goals first
+      | exact Ne.symm free
+      | exact missing free
+      | exact ⟨Ne.symm free.2,missing free.1⟩
+      | exact ⟨Ne.symm free.1,missing free.2⟩
+      | exact Ne.symm (free .write _ (.inr ⟨rfl,rfl⟩) rfl)
+      | omega
+      | dsimp only [SlotUse.disjoint,Operation.implicitFrame,Operation.foldOperands,Operation.traverse]
+        simp <;> omega
 
 theorem assigned (xs : List (Nat × α)) (outside : ∀ p ∈ xs, p.1 ≠ i) (f : Array α) :
     (xs.foldl (fun a p => a.setIfInBounds p.1 p.2) f)[i]? = f[i]? := by
@@ -72,16 +69,11 @@ theorem assigned (xs : List (Nat × α)) (outside : ∀ p ∈ xs, p.1 ≠ i) (f 
 
 theorem context_kept (i : Nat) (free : Avoids i op) (ran : runOp policy s m op = .ok out) :
     (result g f op ok)[i]? = f[i]? := by
-  apply assigned
-  unfold updates
-  split <;> try contradiction
-  · simp
-  · simp
-  split
-  · simp
-  intro pair hit
-  obtain ⟨⟨role,j⟩,mem,source⟩ := List.mem_filterMap.mp hit
-  cases role <;> cases source <;> exact free _ mem rfl
+  rcases result_at g f op ok i with same | ⟨_,_,update⟩
+  · exact same
+  cases update with
+  | called | cleanup => contradiction
+  | write member | take member | clear member => exact (free _ member rfl rfl).elim
 
 theorem unretired (outside : i ∉ returnedWindows g) : (retire g f op)[i]? = f[i]? :=
   Typing.unretired outside

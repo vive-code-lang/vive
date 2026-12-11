@@ -21,42 +21,6 @@ namespace Vive.Compiler.Coverage
 open Core ProofReport
 open JsonOutput (Value encode object)
 
-private def nativeLeaf (q : CheckedProc) : Option Value := do
-  let leaf ← q.decl.nativeLeaf
-  let (kind,symbol) := match leaf with
-    | .external s => ("external",some s) | .indirect s => ("indirect",some s)
-    | .linked w => ("linked",some w.symbol) | .assembly _ => ("assembly",none)
-    | .ambient _ => ("ambient",none) | .region .. => ("region",none)
-  let obligations := match leaf with
-    | .linked w => [("grants",encode w.grants)]
-    | .region addr size => [("addressField",encode addr),("extentField",encode size),
-        ("grants",encode ["region:" ++ q.decl.origin])]
-    | .external _ | .indirect _ =>
-      [("threadSafe",encode q.decl.threadSafeForeign),("noescape",encode q.decl.foreignMode.borrowsBytes)]
-    | _ => []
-  return object <| [("procedure",encode q.decl.name),("sourceName",encode q.decl.sourceName),
-    ("location",encode q.decl.location),("kind",encode kind),("symbol",encode symbol),
-    ("callback",encode (q.decl.callback.map Prod.fst))] ++ obligations
-
-def nativeTrust (graph : Checked) : Result Value := do
-  let records := Std.HashMap.ofList (graph.records.map fun r => (r.name,r))
-  let types ← Ty.storedTypes records (graph.procs.flatMap fun q => q.decl.slots.map (·.ty))
-  let hosts := types.filterMap fun ty => match ty with
-    | .host _ => some (object [("type",encode ty.spelling)])
-    | .named name _ => do
-      let r ← records[name]?
-      guard (r.isHostOwned || r.isHostView || r.allocator.isSome || r.disposer.isSome || !r.vtable.isEmpty)
-      return object [("type",encode ty.spelling),("allocator",encode r.allocator),
-        ("destructor",encode (r.disposer <|> r.hostBinding.map (·.dropSymbol))),("methods",encode (r.vtable.map Prod.fst))]
-    | _ => none
-  let dispatch := graph.procs.filterMap fun q =>
-    if q.decl.isMethod || (graph.methods.lookup q.decl.name).isSome then some q.decl.name else none
-  return object [("proved",encode false),
-    ("trusted",encode ["lexical resolution and uncertified lowering","unverified optimizations and C rendering","C compiler and linker",
-                       "runtime, host ABI and OS adapters","provider implementations and declared effects"]),
-    ("leaves",encode (graph.procs.filterMap nativeLeaf)),("hostTypes",encode hosts),
-    ("openDispatch",encode dispatch)]
-
 /-- One default source export. Independent object files carry their own
     input plans and need to be inspected at their own lowering boundary. -/
 private def transfers (l : Native.Lowering) (root : String) : Value :=
@@ -122,22 +86,29 @@ private def bounds (l : Native.Lowering) (root : String) (report : Native.Bounds
     ("full",encode report.full),("checked",encode report.checked),("byOrigin",encode report.producers)]
   withField result "providerFacts" (encode (extra.map providerFacts))
 
-/-- Specialization and scalar rewrites can change frame histories. Ask
-    the scheduler about the exact graph used to prepare these workers. -/
-private def scheduledBounds (l : Native.Lowering) (root : String) (report : Native.Bounds.Report) : Option Value := do
+/-- Fixed cases and scheduled bounds need witnesses for the optimized
+    graph. Its frame histories can differ from the source entry checks. -/
+private structure WorkerChecks (g : Checked) (root : String) where
+  frames : Thunk (FrameProof g root true) :=
+    Thunk.mk fun _ => Reference.FrameOccupancy.Composition.certifySupplied g.declarations g root
+  arena : Thunk (Result (Reference.Ownership.Arena.Certificate g.declarations g root)) :=
+    Thunk.mk fun _ => Reference.Ownership.Arena.certify g.declarations g root
+
+private def scheduledBounds (l : Native.Lowering) (root : String) (checks : WorkerChecks l.graph root)
+    (report : Native.Bounds.Report) : Option Value := do
   guard (l.graph.procs.any Parallel.hasGate)
   if !report.providerTables then return unsupported l.graph root none "unproved worker input retention"
   if let some q := report.providers.find? (!·.byValue) then
     return unsupported l.graph q.name none "extra provider bounds are outside the modeled schedule"
   if usesArena l.graph then
-    match checkArena l.graph root with
+    match checks.arena.get >>= ArenaProof.ofCertificate with
     | .error why => return unsupported l.graph root none why
     | .ok a =>
       return a.report ["Vive.Core.Native.Bounds.at_visit","Vive.Core.Reference.Ownership.Arena.Forest.visits",
         "Vive.Core.Reference.Ownership.Arena.Certificate.parallel","Vive.Core.Native.Bounds.noExtraFacts"]
         ["The selected worker table fits the actual index and storage at each reached access"]
         ["Successful steps and the matching specialization gate"]
-  match Reference.FrameOccupancy.Composition.certifySupplied (Inspect.declarations l.graph) l.graph root >>= workers with
+  match checks.frames.get >>= workers with
   | .error e => return unsupported l.graph e.procedure e.pc e.reason
   | .ok proof =>
     let visit := match proof with
@@ -168,7 +139,7 @@ private def describeSchedule (p q : Checked) (lemmas : List String) (ticks input
   let v := withField (withField v "semantics" (encode "scheduler")) "preparedSemantics" (encode model)
   withField v "callableComparison" (encode permit)
 
-private def scheduledGraph (p q : Checked) (root : String) (error : Reference.FrameOccupancy.Composition.Failure) : Value :=
+private def scheduledGraph (p q : Checked) (root : String) (error : Certification.Failure) : Value :=
   match Optimization.Banks.select p q root with
   | some c =>
     let exact := c.methods.fixed
@@ -263,22 +234,22 @@ private def ownerDefaults (l : Native.Lowering) : Option Value :=
        "The byte model uses 8-bit bytes, live word storage and the specified size_t conversion. The 64-bit acquisition proof uses a header accepted by the owner runtime reader"]
     some (counted report [("allocations",encode n)])
 
-private def tagDecisions (l : Native.Lowering) (root : String) : Option Value := Id.run do
+private def tagDecisions (l : Native.Lowering) (root : String) (checks : WorkerChecks l.graph root) :
+    Option Value := Id.run do
   let n := l.workerFrames.foldl (init := 0) fun n f => f.caseDecisions.foldl (fun k t => k + t.isSome.toNat) n
   if n == 0 then return none
   let g := l.graph
-  let source := Inspect.declarations g
   let claims := ["The selected worker gets its tag decisions from the solver on the optimized graph",
     "At each fixed case, a successful Reference step and the ordinary emitter agree on whether to copy the payload or take the refusal edge"]
   let inputs := ["Typed entry arguments in the graph prepared for native lowering"]
-  let report := match Reference.FrameOccupancy.Composition.certifySupplied source g root with
+  let report := match checks.frames.get with
     | .ok _ =>
       let local_ := Optimization.providerFree g
       (if local_ then proved else conditional)
         ["Vive.Core.Optimizer.Variants.observed_case","ViveProofs.Renderer.Variants.target"]
         claims (inputs ++ if local_ then [] else ["Provider replies obey their declared output frame"])
     | .error problem =>
-      match Reference.Ownership.Arena.certify source g root with
+      match checks.arena.get with
       | .ok _ => conditional
           ["Vive.Core.Reference.Ownership.Arena.Certificate.parallel","ViveProofs.Renderer.Variants.scheduled"]
           claims (inputs ++ ["A live activation of an authorized, funded schedule with valid destination storage and accounted provider replies"])
@@ -306,30 +277,31 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
     (packet := Correspondence.Lexical.packetCheck catalog graph named root)
     (links : List (String × Value) := []) : List (String × Value) :=
   if !concrete then [] else
+    let workers := units.workers
     renderedCallbackReports graph root units ++ renderedSyncReports graph root units ++
-    (renderedObjects? graph root units).toList.map ("renderedObjects", ·) ++
-    cancellation graph root units ++ valueReports catalog graph root checks.types units named packet ++ match units.lowering.get with
+    (renderedObjects? graph root units workers).toList.map ("renderedObjects", ·) ++
+    cancellation graph root units ++ valueReports catalog graph root checks.types units named packet ++ match workers with
     | .error why =>
       let gap := unsupported graph root none why
       let pair := beforeLayout graph root checks links why
       [("optimizedGraph",pair.1),("selectedExecution",pair.2),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
-    | .ok l =>
-      let product := Thunk.mk fun _ => Rendered.Emitted.read l
+    | .ok ⟨l,product⟩ =>
+      let workerChecks : WorkerChecks l.graph root := {}
       let cursor := cursorWorkers graph l root product
       let report := Native.Bounds.inspect l
       let pair := comparisons graph l.graph (Optimization.choices l) root checks links
       [("optimizedGraph",pair.1),("selectedExecution",pair.2),
         ("nativeTransfers",transfers l root),("nativeBounds",bounds l root report),
-        ("renderedWorker",cursor.worker.getD (renderedWorker graph l root))] ++
+        ("renderedWorker",cursor.worker.getD (renderedWorker graph l root product))] ++
         (ownerDefaults l).toList.map ("nativeOwnerDefaults", ·) ++
         (cursorInstructions l).toList.map ("nativeCompaction", ·) ++
         cursor.finish.toList.map ("renderedCompaction", ·) ++
         cursor.consuming.toList.map ("renderedVectorInto", ·) ++
         cursor.drain.toList.map ("renderedVectorDrain", ·) ++
         (exchangeWorkers l root product).toList.map ("renderedExchanges", ·) ++
-        (tagDecisions l root).toList.map ("nativeTagDecisions", ·) ++
+        (tagDecisions l root workerChecks).toList.map ("nativeTagDecisions", ·) ++
         (wordDecisions l root).toList.map ("nativeWordDecisions", ·) ++
-        (scheduledBounds l root report).toList.map ("scheduledBounds", ·)
+        (scheduledBounds l root workerChecks report).toList.map ("scheduledBounds", ·)
 
 theorem nativeReports_no_sourceProgram (catalog : Correspondence.Catalog) (graph : Checked) (name : String)
     (checks : EntryChecks graph name) (concrete : Bool) (units : Products) (named : Correspondence.Selection.Names)

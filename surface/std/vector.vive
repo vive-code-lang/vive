@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 module std.vector;
-pub domain Count = 0..18446744073709551615;
-pub domain Value = 0..18446744073709551615;
-pub domain Done = 0..0;
-pub domain Refused = 0..0;
-pub domain Empty = 0..0;
+pub domain Count = word;
+pub domain Value = word;
+pub domain Done = 0;
+pub domain Refused = 0;
+pub domain Empty = 0;
 pub resource Vector using release;
 
 pub init(cap:Count)->Result[Vector,Refused] = vector_init[word];
@@ -22,16 +22,14 @@ pub reserve_exact(edit vec:Vector,additional:Count)->Result[Done,Refused] = vect
 pub shrink_to(edit vec:Vector,minimum:Count)->Result[Done,Refused] = vector_shrink_to[word];
 pub shrink_to_fit(edit vec:Vector)->Result[Done,Refused] = vector_shrink_to_fit[word];
 pub split_off(edit vec:Vector,at:Count)->Result[Vector,Refused] = vector_split_off[word];
-pub swap(edit vec:Vector,i:Count,j:Count)->Result[Done,Refused] = vector_swap[word];
+pub swap(edit vec:Vector,i j:Count)->Result[Done,Refused] = vector_swap[word];
 pub clear(edit vec:Vector)->Result[Done,Refused] = vector_clear[word];
 pub truncate(edit vec:Vector,length:Count)->Result[Done,Refused] = vector_truncate[word];
 pub dedup(edit vec:Vector)->Result[Done,Refused] = vector_dedup[word];
 pub resize(edit vec:Vector,target:Count,value:Value)->Result[Done,Refused] = vector_resize_words;
 
-append_impl(edit vec:Vector,edit donor:Vector)->Result[Done,Refused] = vector_append[word];
-pub append(edit vec:Vector,edit donor:Vector)->Result[Done,Refused] {
-  return append_impl(vec,donor);
-}
+append_impl(edit vec donor:Vector)->Result[Done,Refused] = vector_append[word];
+pub append(edit vec donor:Vector)->Result[Done,Refused] => append_impl(vec,donor);
 
 pub sum Search { Found(Count), Missing, ReadRefused }
 
@@ -39,35 +37,27 @@ resource FindWord;
 find_word(view vec:Vector,index:Count)->Result[FindWord,Empty] = vector_get[word];
 
 pub find(view vec:Vector,key:Value)->Search {
-  match len(vec) {
-    Err(_) => { return ReadRefused(); }
-    Ok(length) => {
-      index:Count := 0;
-      while index<length {
-        match find_word(vec,index) {
-          Err(_) => { return ReadRefused(); }
-          Ok(resident) => { if Value(resident.value)==key { return Found(index); } }
-        }
-        index=index+1;
-      }
-      return Missing();
+  Ok(length) := len(vec) else return ReadRefused();
+  index := 0;
+  while index<length {
+    match find_word(vec,index) {
+      Err(_) => return ReadRefused();
+      Ok(resident) => { if resident.value==key return Found(index); }
     }
+    index++;
   }
+  return Missing();
 }
 
 pub replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty] = vector_replace_word;
 
-pub contains(view vec:Vector,key:Value)->Result[Bool,Refused] {
-  match find(vec,key) {
-    Found(_) => { return Ok(true); }
-    Missing => { return Ok(false); }
-    ReadRefused => { return Err(0); }
-  }
-}
+pub contains(view vec:Vector,key:Value)->Result[Bool,Refused] => match find(vec,key) {
+  Found(_) => Ok(true);
+  Missing => Ok(false);
+  ReadRefused => Err(0);
+};
 
-pub is_empty(view vec:Vector)->Result[Bool,Refused] {
-  match len(vec) {
-    Err(code) => { return Err(code); }
-    Ok(length) => { return Ok(length==0); }
-  }
-}
+pub is_empty(view vec:Vector)->Result[Bool,Refused] => match len(vec) {
+  Err(code) => Err(code);
+  Ok(length) => Ok(length==0);
+};

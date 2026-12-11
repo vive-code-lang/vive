@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Headers
-import ViveProofs.Parser.Headers.Origin
+import Vive.Source.Headers.Dimensions
 
 /-! Each dimension replacement begins at a symbolic array count after
     a comma or an opening bracket. Earlier tokens survive verbatim.
@@ -9,10 +8,9 @@ import ViveProofs.Parser.Headers.Origin
 namespace ViveProofs.CoreSyntax.Headers
 open Vive.Surface (Token)
 open Vive.Surface.Frame (TypeNames)
-open Vive.Source.Headers (Context dimensionTokens dimensionUses)
+open Vive.Source.Headers (dimensionTokens)
 namespace Dimensions
 open Vive.Surface.Frame.Dimension
-open Parser.Headers (Initial spelling)
 
 abbrev Use := Nat × Nat
 
@@ -43,8 +41,8 @@ private theorem added (old : Recorded ts s) (start : ts[i]!.text ∈ [",","["])
   · exact old _ prev
   · exact ⟨i,start,rfl,end_⟩
 
-theorem candidates (ts : Array Token) (n : Nat) : ∀ x ∈ dimensionUses ts n, Candidate ts x := by
-  simp only [dimensionUses,Std.Range.forIn_eq_forIn_range']
+theorem candidates (ts : Array Token) (n : Nat) : ∀ x ∈ uses ts n, Candidate ts x := by
+  simp only [uses,Std.Range.forIn_eq_forIn_range']
   apply loop (Recorded ts) (by simp [Recorded])
   intro i _ s h
   dsimp only
@@ -73,7 +71,7 @@ private theorem finish (hit : (ts : Array Token)[i]? = some t) (keep : Kept i t 
   rwa [Array.getElem?_append_left (Array.getElem?_eq_some_iff.mp keep).1]
 
 theorem preserved {i : Nat} (hit : (ts : Array Token)[i]? = some t)
-    (before : ∀ n u, u ∈ dimensionUses ts n → i < u.1) : (dimensionTokens env ts)[i]? = some t := by
+    (before : ∀ n u, u ∈ uses ts n → i < u.1) : (dimensionTokens env ts)[i]? = some t := by
   simp only [dimensionTokens,←Array.forIn_toList]
   apply finish hit
   apply loop (Kept i t) (.inl rfl)
@@ -91,16 +89,6 @@ theorem before_start {i : Nat} (hit : (ts : Array Token)[i]? = some t) (none_ : 
   by_cases hi : i < u.1
   · exact hi
   exact (none_ j (by omega) start).elim
-
-theorem initial (h : Initial ts x) : Initial (dimensionTokens env ts) x := by
-  have first {t : Token} (hit : ts[0]? = some t) : (dimensionTokens env ts)[0]? = some t := before_start hit (by simp)
-  rcases h with ⟨hit,no⟩ | ⟨pub,hit⟩
-  · exact .inl ⟨first hit,no⟩
-  obtain ⟨p,at_,word⟩ := Option.map_eq_some.mp pub
-  refine .inr ⟨by simp [Parser.Headers.Direct.word,first at_,word],before_start hit ?_⟩
-  intro j hi
-  rw [show j = 0 by omega,getElem!_def,at_]
-  simp [word]
 
 end Dimensions
 

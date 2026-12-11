@@ -39,6 +39,17 @@ private theorem separate (term : Generates (expression e) (typing env e) (basis 
   rw [eq,←expression_none]
   exact (term q ctx).congr (by simp [seeded,Basis.withType,no])
 
+private theorem contextual (no : isLiteral e = false)
+    (read : ∀ q, Context env allowed q → ∀ expected,
+      Defines variableRead q (world q) (typing env e q.path) (expressionCore e expected q)) :
+    Reads env allowed e := by
+  constructor
+  · intro q ctx
+    rw [expression_none]
+    exact read q ctx none
+  · intro q i ctx _
+    exact (read q ctx (some i)).congr (by simp [seeded,Basis.withType,basis,no])
+
 theorem call_core (ctx : Context env allowed q) (use : allowed n) (expected : Option Var)
     (args_ : ∀ a ∈ args, InContext a (typing env a) (basis env allowed)) :
     Defines variableRead q (world q) (typing env (.call n args) q.path) (expressionCore (.call n args) expected q) := by
@@ -88,29 +99,33 @@ theorem Term.covered (shape : Term allowed e) : Covered env allowed e := by
     · intro i; rw [expressionCore.eq_def,expressionCore.eq_def]
   | call use _ inputs =>
     refine covers ?_ rfl
-    constructor
-    · intro q ctx
-      rw [expression_none]
-      exact call_core ctx use none (fun a h => (inputs a h).reads.expected)
-    · intro q i ctx _
-      exact (call_core ctx use (some i) (fun a h => (inputs a h).reads.expected)).congr
-        (by simp [seeded,Basis.withType,basis,isLiteral])
-
-  | @field n e g _ h =>
-    have proc q (ctx : Context env allowed q) := projects ctx g (h.places g q ctx) n
+    exact contextual rfl fun _ ctx expected =>
+      call_core ctx use expected (fun a h => (inputs a h).reads.expected)
+  | @field n e g _ ordinary h =>
+    have local_ (q : Problem) : endpointType? q e n = none := by simp [endpointType?,TypeEnv.endpoint?,ordinary]
+    have proc q (ctx : Context env allowed q) := projects ctx g (h.places g q ctx) n (local_ q)
     refine ⟨?_,fun _ => proc⟩
-    apply separate
-    · intro q ctx
-      rw [expression_none]
-      exact project_core ctx g (proc q ctx) none
-    · rfl
-    · intro i; rw [expressionCore.eq_def,expressionCore.eq_def]
+    exact contextual rfl fun q ctx expected =>
+      project_core ctx g (proc q ctx) expected (local_ q)
 
 theorem Term.read (shape : Term allowed e) : Reads env allowed e := shape.covered.reads
 
 theorem infer_ground_iff (shape : Term allowed e) (ctx : Context env allowed q) (initial : FreshBody q) :
     Returns (inferValue e q) t ↔ PrincipalType (Alternatives q (world q)) (typing env e q.path) q.env t :=
   (shape.read.value q ctx).close_ground initial
+
+/-- A typed receiver permits any member, including a name that is also
+    a bound of a numeric type in the same scope. -/
+theorem infer_projection_iff (shape : Term allowed e) (stable : Grounded e)
+    (ctx : Context env allowed q) (initial : FreshBody q)
+    (receiver : Typed env q.path (world q σ) e ty ds) (member : Token) :
+    Returns (inferValue (.field e member) q) t ↔
+      PrincipalType (Alternatives q (world q)) (typing env (.field e member) q.path) q.env t := by
+  have local_ := typed_receiver (n := member) receiver
+  have read := projects ctx stable (shape.covered.places stable q ctx) member local_
+  have value := project_core ctx stable read none local_
+  rw [←expression_none] at value
+  exact value.close_ground initial
 
 theorem infer_ascribed_iff (shape : Term allowed e) (ctx : Context env allowed q)
     (initial : FreshBody q) (ordinary : Ordinary q.env ty) :

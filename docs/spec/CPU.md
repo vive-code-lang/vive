@@ -40,7 +40,7 @@ If a newly accepted declaration makes a call ambiguous, inspect the diagnostic, 
 
 1. Review the [changes](CHANGES.md) since the pinned edition. Identify the affected public declarations, host clients and stored formats.
 2. From the repository root, run `./vive deps DIR` with the package directory in place of `DIR`. Review the selections. Use `./vive lock DIR` to record a deliberate change. Run `./vive check DIR --locked`, `./vive build DIR --locked` and `./vive test DIR --locked`. The [package tutorial](../../core/design/packages.md) includes a project with both a program and a test.
-3. On each deployment target, install the [Core toolchain](../../core/README.md#try-it) and Clang, a linker and Rust. The package client exercises ThinLTO. On Linux, if `ld.lld` is on `PATH`, it must be able to read the LLVM bitcode produced by your Clang. An “Unknown attribute kind” diagnostic includes the producer and reader versions. Select a compatible linker in `PATH` and rerun the harness. Run the CPU harness from the repository root. It builds the tools and executes the clients mapped to the shared rules in the [conformance table](../../core/spec/SPEC.md#cpu-conformance).
+3. On each deployment target, install the [Core toolchain](../../core/README.md#try-it) and Clang, a linker and Rust. The package client exercises ThinLTO. On Linux, if `ld.lld` is on `PATH`, it must be able to read the LLVM bitcode produced by your Clang. An “Unknown attribute kind” diagnostic includes the producer and reader versions. Select a compatible linker in `PATH` and rerun the harness. From the repository root, run the CPU harness below. It builds the Surface tools and the [Core clients’ prerequisites](../../core/tests/run.py) before executing each client in the [conformance table](../../core/spec/SPEC.md#cpu-conformance).
 
    ```sh
    report_dir=$(mktemp -d)
@@ -51,3 +51,22 @@ If a newly accepted declaration makes a call ambiguous, inspect the diagnostic, 
 5. Run the [affected Core and reader checks](README.md#normal-commands) and exercise your application on the destination host. For a storage service, test journal recovery and concurrent commits across the upgrade. The [durable key-value study](../../benchmarks/studies/durable_kv/README.md) shows how to check those outcomes independently of timing.
 
 A target run qualifies its recorded cases and toolchain. For a formal claim, identify the particular theorem, modeled operations and assumptions. Native code generation, foreign providers and the OS each have their own trust boundary. [Proof coverage](../../core/design/checked-declarations.md#check-proof-coverage)
+
+### Replay selected CPU clients
+
+Use IDs from the [CPU conformance table](../../core/spec/SPEC.md#cpu-conformance)
+or the report to rerun a failing client with its build prerequisites.
+For example, run the native debug and returned-index clients together.
+
+```sh
+python3 scripts/specs.py --client native-debug return-bounds
+```
+
+The command shows each exit code and prints the output of failed clients.
+It leaves your report untouched. Run `--cpu-conformance` again for the
+complete release report.
+
+Both commands use the compiled [Reference reader](../../core/tests/integration/ReferenceCases.lean)
+when a selected client requires it. To compare another build of the reader,
+set `VIVE_TEST_REFERENCE_CASES` to its absolute path. For a release run, leave
+the variable unset so the clients use the reader built from your checkout.

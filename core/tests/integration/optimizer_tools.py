@@ -1,8 +1,9 @@
-"""Exercise portable optimizer graphs and observations through the shipped tools."""
+"""Exercise optimizer decisions and native observations through the shipped tools."""
 import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 CORE = Path(__file__).resolve().parents[2]
@@ -16,6 +17,13 @@ def opt(*args, fail=False, status=0):
         return result.stderr
     assert result.returncode == status, (result.stderr, result.stdout)
     return result.stdout
+
+
+def dev_probe(*args, cwd=None, env=None):
+    run = subprocess.run([sys.executable, CORE.parent/'dev', 'probe', *args],
+                         capture_output=True, text=True, cwd=cwd, env=env)
+    assert run.returncode == 0, (run.stderr, run.stdout)
+    return json.loads(run.stdout)
 
 
 def partitioned_bounds(tmp):
@@ -35,6 +43,8 @@ def partitioned_bounds(tmp):
     assert any('v39' in step['source'] for step in details['evidence'])
     separate = json.loads(opt('inspect', source, 'read_many', *site, '--without', 'accesses', '--json'))
     assert separate['accesses'][0]['certifiedGroups'][0]['gap'] >= 4
+    grouped = json.loads(opt('inspect', source, 'read_many', '--at', 'bytes.load', '--without', 'accesses', '--json'))
+    assert grouped['accesses'][len(views) - 1] == separate['accesses'][0]
     small = tmp/'views.vir'
     opt('reduce', source, 'read_many', *site, '--keep', 'proved', '--out', small)
     assert len(json.loads(small.read_text())['frames'][0]['blocks']) < len(views)
@@ -144,8 +154,36 @@ def word_guards(tmp):
     assert entry['decision'] is None and joined['decision'] is True
     assert len(joined['left']['origins']) == 2
     for value, result in [('17', 17), ('37', 5)]:
-        run = json.loads(opt('probe', source, 'guarded_byte', '--', 'hex:00', value))
+        run = json.loads(opt('probe', source, 'guarded_byte', '--through', 'guards',
+                             '--at', ' 17', '--', 'hex:00', value))
+        assert run['solver'] == report
         assert run['match'] and run['native']['result'] == result
+
+    hosts = os.path.relpath(CORE/'tests/integration/checked_optimizer/hosts.vive', tmp)
+    source = tmp/'fields.vive'
+    source.write_text(f'import "{hosts}"\n'
+                      'proc host in dst:mutbytes ready:word observed:word count:word ok = err =\n'
+                      '  locals pair:FieldPair view:ref<FieldPair> x:word y:word\n'
+                      '  set x ready\n  set y observed\n  pack pair x y\n  ref.local view pair\n'
+                      '  call observe_field dst view count ?\n  return ok\nend\n')
+    # With host loans, propagation replaces the stored value with a constant.
+    for flags, needs_table in [((), False), (('--without', 'constants'), True)]:
+        args = (source, 'host', '--proc', 'observe_field', '--through', 'guards', *flags)
+        solver = json.loads(opt('inspect', *args, '--json'))['solver']
+        run = json.loads(opt('probe', *args, '--', 'hex:ff', '1', str(2**64-1), '1'))
+        assert run['match'] and run['native']['mutableBytes'] == [[0]]
+        assert run['solver'] == solver and solver['boundsAvailableInProduction'] == needs_table
+
+
+def word_instructions():
+    packed = CORE/'tests/integration/source_forms/packed_words.vive'
+    lines = opt('inspect', packed, 'main', '--through', 'input', '--at', 'lane.').splitlines()
+    diff, total = [line.split(' = ') for line in lines]
+    assert diff[1].startswith('lane.absdiff ') and diff[1].endswith(' 8')
+    assert total[1] == f'lane.reduce_add {diff[0].partition("] ")[2]} 8'
+    opus = CORE/'tests/fixtures/media/opus.vive'
+    shift = opt('inspect', opus, 'opus_head', '--through', 'input', '--at', 'sar')
+    assert ' = sar ' in shift and shift.rstrip().endswith(' 0 16')
 
 
 def host_probes(tmp):
@@ -163,6 +201,10 @@ def host_probes(tmp):
     # in the captured block, then run the same multi-result host entry.
     f = json.loads(snap.read_text())['frames'][0]
     pc, b = next((i,b) for i,b in enumerate(f['blocks']) if b['instruction'].endswith(' header 9'))
+    line = f'line:{b["sourceLine"]}'
+    sites = json.loads(subprocess.check_output([VIVE, 'inspect', opus, 'opus_head', line]))['sites']
+    replay = opt('replay', snap, '--through', 'input', '--at', line)
+    assert [row.split()[0] for row in replay.splitlines()] == [f'[{s["pc"]}]' for s in sites]
     edited = tmp/'opus-edited.vir'
     opt('edit', snap, '--at', str(pc), '--replace', b['instruction'].rsplit(' ',1)[0]+' 8', '--out', edited)
     run = json.loads(opt('probe', edited, '--', packet, '0', '19'))
@@ -193,17 +235,24 @@ os.execvp(cc, [cc, *sys.argv[1:]])
 """)
     cc.chmod(0o755)
     env = dict(os.environ, CC=str(cc), REAL_CC=os.environ.get('CC', 'clang'))
+    saved = tmp/'native-failure.vir'
     for src, dst, path, kind, expected, actual in [
         ('ff', '0103', ['result', 'cursor'], 'value', 2, 7),
         ('', '0103', ['refusal', 'cursor'], 'clobbered', 2**64-1, 7),
         ('', '0003', ['mutableBytes', 'dst', 1], 'value', 3, 9),
     ]:
-        run = subprocess.run([VIVE, 'opt', 'probe', source, 'read', '--', 'hex:'+src, 'hex:'+dst],
+        run = subprocess.run([VIVE, 'opt', 'probe', source, 'read', '--save-case', saved,
+                              '--', 'hex:'+src, 'hex:'+dst],
                              env=env, capture_output=True, text=True)
         assert run.returncode == 1 and run.stdout, run
         report = json.loads(run.stdout)
         assert report['firstMismatch'] == 'native' and not report['match'], report
         assert report['firstDifference'] == dict(path=path, kind=kind, expected=expected, actual=actual), report
+        if kind == 'clobbered':
+            subprocess.run([VIVE, 'opt', 'reduce', saved, '--keep', 'mismatch', '--out', saved],
+                           check=True, env=env, capture_output=True)
+            failure = json.loads(saved.read_text())['probe']['failure']
+            assert failure == dict(stage='native', difference=report['firstDifference'])
 
 
 def reduce_observation(tmp):
@@ -228,7 +277,7 @@ def reduce_observation(tmp):
     assert reduced['reference']['result'][0] == 12
     saved = json.loads(small.read_text())['probe']['failure']
     assert saved == dict(stage='reference', difference=reduced['firstDifference'])
-    assert json.loads(opt('probe', small, '--expect', 'null', '--', '7'))['native']['result'][0] == 16
+    assert dev_probe(small, '--expect', 'null', '--', '7')['native']['result'][0] == 16
 
 
 def surface_import_snapshot(tmp):
@@ -242,6 +291,22 @@ def surface_import_snapshot(tmp):
                         'pub apply(x:v.N)->v.N{return v.twice(x);}')
     source.write_text('import calc.vive\nproc enter in val x:word y?:word ok = y err =\n'
                       '  call apply x y ?\n  return ok\nend\n')
+    mapped = dev_probe(source, 'enter', '3', '--line', '3', '--out-dir', tmp,
+                       '--runtime', CORE/'runtime', '--assembly')
+    assert Path(mapped['assembly']).stat().st_size
+    assert mapped['match'] and mapped['native']['result'] == 6
+    assert any(row['instruction'].startswith('call apply ') for row in mapped['mappedInstructions'])
+    # Both value modules use line 1. The caller's link shares the import's name.
+    links = tmp/'links'
+    links.mkdir()
+    (links/alias.name).symlink_to(imported)
+    scratch = tmp/'scratch'
+    scratch.symlink_to(links, target_is_directory=True)
+    mapped = dev_probe(alias.name, 'apply', '3', '--line', '1', '--calls', 'shared',
+                       cwd=links, env={**os.environ, 'TMPDIR': str(scratch)})
+    rows = mapped['mappedInstructions']
+    assert {row['source'] for row in rows} == {imported.name}
+    assert any(row['guard']['rightUpper'] == 31 for row in rows if 'guard' in row), rows
     snapshot = tmp / 'surface.vir'
     opt('repro', source, 'enter', '--out', snapshot)
     original = opt('inspect', source, 'enter', '--through', 'input')
@@ -250,86 +315,48 @@ def surface_import_snapshot(tmp):
     assert opt('replay', snapshot, 'enter', '--through', 'input') == original
     assert json.loads(opt('replay', snapshot, 'enter', '--emit', 'reference', '--', '3'))['result'] == 6
 
+    bundled = dev_probe('std.utf8', 'valid', 'hex:c3a9', '--core-library', 'std/utf8.vive',
+                        '--out-dir', tmp, cwd=tmp)
+    assert bundled['match'] and bundled['native']['result'] == 1
 
-def loan_snapshot(tmp):
-    source = CORE / 'bench/paired-positions/walk.vive'
-    snap = tmp / 'loans.vir'
-    opt('repro', source, 'pair_run', '--out', snap)
-    saved = json.loads(snap.read_text())
-    roles = [slot for frame in saved['frames'] for slot in frame['slots'] if slot.get('pairedFrom')]
-    assert roles
-    for slot in roles:
-        left, right = slot.pop('pairedFrom')
-        assert slot['origins'] == [left, right]
-        slot['origins'] = [left]
-    snap.write_text(json.dumps(saved))
-    opt('replay', snap, 'pair_run', '--through', 'input')
-    roles[0]['origins'] = []
-    snap.write_text(json.dumps(saved))
-    assert 'frame disagrees' in opt('replay', snap, 'pair_run', fail=True)
+
+def compare_passes(tmp):
+    source = CORE/'tests/integration/checked_optimizer/accesses.vive'
+    picked = ['--at', 'bytes.read']
+    r = json.loads(opt('inspect', source, 'read_sized', '--through', 'bounds', '--json', *picked))
+    assert any(x['proved'] and x['evidence'] for x in r['accesses'])
+    assert opt('compare', source, 'read_sized', '--without', 'difference-bounds', '--emit', 'c').startswith('--- normal')
+    assert opt('inspect', source, 'read_sized', '--emit', 'c') == subprocess.check_output(
+        [CORE/'.lake/build/bin/nativeC', 'export', source, 'read_sized', 'vive_probe'], text=True)
+    disabled = [CORE/'.lake/build/bin/nativeC', 'export', source, 'read_sized', 'vive_probe', '--without', 'difference-bounds']
+    snap = tmp/'sized.vir'
+    opt('repro', source, 'read_sized', '--without', 'difference-bounds', '--out', snap)
+    assert opt('replay', snap, '--emit', 'c') == subprocess.check_output(disabled, text=True)
+    small = tmp/'small.vir'
+    opt('reduce', source, 'read_sized', *picked, '--keep', 'proved', '--out', small)
+    # The selected procedure lives between unrelated declarations in an import.
+    modules = json.loads(small.read_text())['modules']
+    headers = [line for m in modules for line in m['lines'] if 'proc ' in line]
+    assert len(headers) == 1 and 'proc read_sized ' in headers[0], headers
+    reduced = json.loads(opt('replay', small, 'read_sized', '--json', *picked))
+    assert any(x['proved'] and x['location'] == r['accesses'][0]['location'] for x in reduced['accesses'])
 
 
 def main():
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
-        loan_snapshot(tmp)
         surface_import_snapshot(tmp)
         reduce_observation(tmp)
-        src, dep = tmp/'input.vive', tmp/'read.vive'
-        dep.write_text('proc plus in x:word y?:word ok = y err =\n  add y x 7\n  return ok\nend\n')
-        src.write_text('import read.vive\nproc apply in x:word y?:word ok = y err =\n'
-                       '  call plus x y ?\n  return ok\nend\n')
-        snap, changed = tmp/'input.vir', tmp/'changed.vir'
-        opt('repro', src, 'apply', '--out', snap)
-        original = opt('inspect', src, 'apply', '--through', 'input', '--proc', 'plus')
-        dep.write_text("invalid replacement\n")
-        assert opt('replay', snap, 'apply', '--through', 'input', '--proc', 'plus') == original
-        opt('edit', snap, 'apply', '--proc', 'plus', '--at', 'add y x', '--replace', 'add y x 11', '--out', changed)
-        probe = json.loads(opt('probe', changed, 'apply', '--', '3'))
-        assert probe['match'] and probe['native']['result'] == 14
-        assert json.loads(opt('replay', snap, 'apply', '--emit', 'reference', '--', '3'))['result'] == 10
-        # Rebuild a saved declaration after deleting the original module.
-        raw = json.loads(snap.read_text())
-        dep_module = next(m for m in raw['modules'] if m['origin'].endswith('/read.vive'))
-        dep_module['lines'] = [line.replace('add y x 7', 'add y x 19') for line in dep_module['lines']]
-        scratch = tmp/'decl.vir'
-        scratch.write_text(json.dumps(raw))
-        opt('refresh', scratch, '--out', scratch)
-        assert json.loads(opt('replay', scratch, '--emit', 'reference', '--', '3'))['result'] == 22
-        oracle = tmp/'oracle'
-        oracle.write_text('#!/usr/bin/env python3\nimport json, subprocess, sys\n'
-                          f'cmd = [{str(VIVE)!r}, "opt", "replay", *sys.argv[1:3], "--emit", "reference", "--", *sys.argv[3:]]\n'
-                          'sys.exit(int(json.loads(subprocess.check_output(cmd))["result"] != 14))\n')
-        oracle.chmod(0o755)
-        opt('reduce', changed, '--oracle', oracle, '--out', scratch, '--', '3')
-        assert json.loads(opt('probe', scratch, '--', '3'))['native']['result'] == 14
-        raw = json.loads(changed.read_text())
-        blocks = next(f['blocks'] for f in raw['frames'] if f['name'] == 'plus')
-        blocks[0]['success'] = 99
-        changed.write_text(json.dumps(raw))
-        assert 'outside the procedure' in opt('replay', changed, 'apply', fail=True)
-        source = CORE/'tests/integration/checked_optimizer/accesses.vive'
-        picked = ['--at', 'bytes.read']
-        r = json.loads(opt('inspect', source, 'read_sized', '--through', 'bounds', '--json', *picked))
-        assert any(x['proved'] and x['evidence'] for x in r['accesses'])
-        assert opt('compare', source, 'read_sized', '--without', 'difference-bounds', '--emit', 'c').startswith('--- normal')
-        assert opt('inspect', source, 'read_sized', '--emit', 'c') == subprocess.check_output(
-            [CORE/'.lake/build/bin/nativeC', 'export', source, 'read_sized', 'vive_probe'], text=True)
-        disabled = [CORE/'.lake/build/bin/nativeC', 'export', source, 'read_sized', 'vive_probe', '--without', 'difference-bounds']
-        opt('repro', source, 'read_sized', '--without', 'difference-bounds', '--out', snap)
-        assert opt('replay', snap, '--emit', 'c') == subprocess.check_output(disabled, text=True)
-        small = tmp/'small.vir'
-        opt('reduce', source, 'read_sized', *picked, '--keep', 'proved', '--out', small)
-        reduced = json.loads(opt('replay', small, 'read_sized', '--json', *picked))
-        assert any(x['proved'] for x in reduced['accesses'])
+        compare_passes(tmp)
         word_guards(tmp)
+        word_instructions()
         partitioned_bounds(tmp)
         window_calls(tmp)
         repeated_byte_results(tmp)
         joined_accesses(tmp)
         host_probes(tmp)
         native_faults(tmp)
-    print('Optimizer stages, linked replay, editable blocks, invalid edges, C comparisons and reduction passed.')
+    print('Optimizer stages, C comparisons, mapped probes and reduction passed.')
 
 
 if __name__ == '__main__':

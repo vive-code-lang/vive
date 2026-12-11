@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Archive
 import ViveProofs.Packages.Codec.Link
-import Vive.Compiler.Package.Native
 
+/-! Round trips for decoded package images and recipes. The Input module
+    applies these equalities to linking and native rendering. -/
 namespace ViveProofs.Packages.Codec
 open Lean (fromJson? toJson)
 open Vive.Core
@@ -62,7 +63,7 @@ theorem recipe_fixed : Fixed recipe := by
   · apply Fixed.field body_fixed.list; assumption
   · apply Fixed.field initializers_fixed.option; assumption
 
-open Vive.Compiler.Package (Recipe LinkRequest render)
+open Vive.Compiler.Package (Recipe)
 
 theorem read_packaged (ok : fromJson? input = .ok (u : Image)) : recover u = .ok u := by
   unfold recover
@@ -81,11 +82,5 @@ theorem reopen_eq (input : Serialized us) : reopen us = .ok us := by
     obtain ⟨j,ok⟩ := input u (.head _)
     rw [List.mapM_cons,read_packaged ok,ih (fun x m => input x (.tail _ m))]
     rfl
-
-theorem compile_same (r : LinkRequest) (input : Serialized us) : (reopen us >>= r.compile) = r.compile us := by
-  rw [reopen_eq input]; rfl
-
-theorem render_same (ok : fromJson? input = .ok (r : Recipe)) : (fromJson? (toJson r) >>= render) = render r := by
-  rw [read_native ok]; rfl
 
 end ViveProofs.Packages.Codec

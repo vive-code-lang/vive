@@ -1,7 +1,4 @@
-import iter_steps.vive
-import owned_vector.vive
-import compaction.vive
-import rearrange.vive
+imports iter_steps owned_vector compaction rearrange
 
 # The cursor owns exactly the unvisited elements of the original allocation.
 # Its front and back steps never keep an item or grow the vector.
@@ -9,10 +6,8 @@ private record VectorIntoIter<T> cursor:compact<T>
 
 places: word
 
-places item:T
-places vec:Vector<T>
-places drain:VectorDrain<T>
-places iter:VectorIntoIter<T>
+places item:T vec:Vector<T>
+places drain:VectorDrain<T> iter:VectorIntoIter<T>
 
 namespace vector_into
 
@@ -86,7 +81,7 @@ namespace
 static for step _ in IterSteps
   fn vector_drain_{step}<T> edit drain -> item
     with edit drain as ..
-      invoke vector_into_{step} inner item ?
+      vector_into_{step} inner item ?
 
 namespace vector_drain
 

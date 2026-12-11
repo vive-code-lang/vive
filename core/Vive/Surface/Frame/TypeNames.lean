@@ -1,56 +1,56 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.TypeNames.Scope
+import Vive.Surface.Lexer.ASCII
 import Vive.Core.Aliases
+import Vive.Source.Syntax
 import Vive.Source.Targets
 import Vive.Source.LayoutQuery
 
 namespace Vive.Surface.Frame
 
-/-- Nominal bindings exported by a module. -/
-abbrev TypeBindings := Std.HashMap String String
-
-/-- A file can also select a nominal by prefix. The index is shared with
-    other files and is only queried for the short name being read. -/
-structure TypeNames where
-  bindings : TypeBindings := {}
-  prefixes : List String := []
-  provider? : String → Option String := fun _ => none
-  deriving Inhabited
-
-instance : Coe TypeBindings TypeNames := ⟨fun bindings => {bindings}⟩
-
 namespace TypeNames
-
-def isEmpty (s : TypeNames) := s.bindings.isEmpty && s.prefixes.isEmpty
-
-def insert (s : TypeNames) (name target : String) := {s with bindings := s.bindings.insert name target}
-
-def insertMany (s own : TypeNames) : TypeNames :=
-  let scope := if own.prefixes.isEmpty then s else own
-  {scope with bindings := s.bindings.insertMany own.bindings}
 
 def intrinsic (name : String) : Bool :=
   match Core.parseTy [] name with
   | .ok (.named ..) => name == "Word"
   | _ => true
 
-/-- Exact names and explicit aliases retain their spelling. Two distinct
-    providers leave the short name unavailable. -/
-def lookup? (s : TypeNames) (name : String) : Option String := Id.run do
-  if let some target := s.bindings[name]? then return some target
-  if s.prefixes.isEmpty || name.isEmpty || name.contains '.' || name.contains ':' then return none
+/-- Keep both providers of an ambiguous suffix so users can resolve
+    the selection without searching their imports. -/
+def selection (s : TypeNames) (name : String) : Except (String × String) (Option String) := Id.run do
+  if s.prefixes.isEmpty || name.isEmpty || name.any (fun c => c == '.' || c == ':') then return .ok none
   let mut selected := none
   for stem in s.prefixes do
     if let some target := s.provider? (stem ++ name) then
-      if selected.any (· != target) then return none
+      if let some first := selected then
+        if first != target then return .error (first,target)
       selected := some target
-  if selected.isSome && ((s.provider? name).isSome || intrinsic name) then return none
-  return selected
+  if selected.isSome && ((s.provider? name).isSome || intrinsic name) then return .ok none
+  return .ok selected
+
+def opened? (s : TypeNames) (name : String) : Option String :=
+  (s.selection name).toOption.join
+
+/-- Explicit bindings take priority over an open family. -/
+def lookup? (s : TypeNames) (name : String) : Option String :=
+  s.bindings[name]? <|> s.opened? name
+
+private def checkedName (s : TypeNames) (name : String) : Except String (Option String) := do
+  if let some direct := s.bindings[name]? then return some direct
+  match s.selection name with
+  | .ok value => return value
+  | .error (first,second) =>
+    if (s.provider? name).isSome || intrinsic name then return none
+    throw s!"ambiguous short name '{name}' matches '{first}' and '{second}'. Write the full name"
+
+def ambiguity? (s : TypeNames) (name : String) : Option String :=
+  match s.checkedName name with | .ok _ => none | .error reason => some reason
 
 /-- A selected suffix depends on the whole family choice. A call
     whose lookup missed may also change meaning if a type is added. -/
 def queries (s : TypeNames) (name : String) (seen : Std.HashSet String) (call := false) : Std.HashSet String := Id.run do
   if s.prefixes.isEmpty || s.bindings.contains name then return seen
-  let selected := (s.lookup? name).isSome
+  let selected := (s.opened? name).isSome
   unless selected || (call && !intrinsic name && (s.provider? name).isNone) do return seen
   let seen := if selected then seen.insert name else seen
   return s.prefixes.foldl (fun acc stem => acc.insert (stem ++ name)) seen
@@ -77,7 +77,24 @@ private def tracked (s : TypeNames) (d result : Source.Declaration) (body := fal
 
 def getD (s : TypeNames) (name fallback : String) := (s.lookup? name).getD fallback
 
-def hasNotation (ty : String) := ty.contains '&' || ty.contains '['
+open Lexer (ascii byteAt digit) in
+/-- Recognize loans and dimensions before rewriting a type. In an
+    explicit array, look for a hexadecimal prefix or digit separator
+    in the count after a comma. -/
+def hasNotation (ty : String) : Bool := scan 0 false
+where
+  scan (i : Nat) (count : Bool) : Bool :=
+    if h : i < ty.utf8ByteSize then
+      let b := ty.getUtf8Byte i h
+      if b == ascii '&' || b == ascii '[' then true
+      else if count && (b == ascii 'x' || b == ascii '_') && digit (byteAt ty (i-1)) then true
+      else scan (i+1) (b == ascii ',' || (count && (digit b || b <= ascii ' ')))
+    else false
+  termination_by ty.utf8ByteSize - i
+
+private def arrayType (item width : String) : String :=
+  let count := if width.front.isDigit && !width.isNat then (number.value? width).elim width toString else width
+  "array<" ++ item ++ "," ++ count ++ ">"
 
 /-- A prefix loan borrows the complete following type. A trailing dimension
     wraps the type before it, including any earlier dimensions. -/
@@ -90,11 +107,14 @@ private def explicitType : Nat → String → String
       let openType := ty.toSubstring.dropRight 1
       let width := (openType.takeRightWhile (· != '[')).toString
       let item := explicitType fuel (openType.dropRight (width.length+1)).toString
+      let width := width.trim
       if width.isEmpty then return "slice<" ++ item ++ ">"
-      return "array<" ++ item ++ "," ++ width ++ ">"
+      return arrayType item width
     let head := ty.takeWhile (· != '<')
-    if head == ty || !ty.endsWith ">" then return ty
-    let .ok args := Core.TypeExpr.arguments ((ty.drop (head.length + 1)).dropRight 1) | return ty
+    if head == ty then return ty
+    let .ok args := Core.TypeExpr.applicationArgs ty head | return ty
+    if head == "array" then
+      if let [item,width] := args then return arrayType (explicitType fuel item) width
     return head ++ "<" ++ String.intercalate "," (args.map (explicitType fuel)) ++ ">"
 
 /-- A result origin belongs to the outermost loan. -/
@@ -103,10 +123,13 @@ def expandNotation (ty : String) : String := Id.run do
   let value := ty.takeWhile (· != '@')
   return explicitType value.length value ++ ty.drop value.length
 
+/-- Nominal declarations after lowering struct and packed headers. -/
+abbrev dataKinds := ["type","record","variant","resource","host"]
+
 def declared? (d : Source.Declaration) : Option String := do
   let (_,_,kind :: name :: _) := Source.recordModifiers d.header.words | none
-  guard (["type","record","variant","resource","host"].contains kind)
-  return (name.splitOn "<").head!
+  guard (dataKinds.contains kind)
+  return Source.Targets.name name
 
 def erase (s : TypeNames) (name : String) : TypeNames :=
   if s.prefixes.isEmpty then {s with bindings := s.bindings.erase name}
@@ -117,52 +140,77 @@ def shadow (env : TypeNames) (name : String) : TypeNames := Id.run do
   let .ok fn := Core.declaredProc name | return env
   return fn.params.foldl (fun e n => e.erase n) env
 
+/-- Physical rows retain spaces around arithmetic, while the token reader
+    joins spellings. Never fuse two names or digits across a gap. -/
+private def countSpelling (expression : String) : String := Id.run do
+  if !expression.any Char.isWhitespace then return expression
+  let delimiter := fun c => c matches '(' | ')' | '+' | '-' | '*' | '/' | '%'
+  let mut result := ""
+  for part in expression.split Char.isWhitespace do
+    if part.isEmpty then continue
+    if !result.isEmpty && !delimiter result.back && !delimiter part.front then return expression
+    result := result ++ part
+  return result
+
 /-- Keep a length in the array argument namespace, separate from type paths. -/
-def dimensionKey (expression : String) := "array," ++ expression
+def dimensionKey (expression : String) := "array," ++ countSpelling expression
 
 /-- Substitute constructors, leaving place names after @ untouched. The
     underlying type parser still checks applications in the resolved scope. -/
-def resolve (env : TypeNames) (ty : String) : String := Id.run do
+@[specialize] private def substitute [Monad m] (env : TypeNames) (ty : String)
+    (read : String → String → m String) : m String := do
   if env.isEmpty then return ty
+  let inName := fun c => c != '<' && c != '>' && c != ',' && c != '@'
+  let mut rest := ty.toSubstring.dropWhile inName
+  if rest.isEmpty then return ← read ty.trim ty
+  let qualified := ty.any (fun c => c == ':' || c == '.' || c == ',')
   let mut first : String.Pos := 0
-  let mut pos : String.Pos := 0
-  let qualified := ty.contains ':' || ty.contains '.' || ty.contains ','
   let mut arrays := []
   let mut result := ""
-  while !ty.atEnd pos do
-    let c := ty.get pos
+  while !rest.isEmpty do
+    let c := rest.front
     if c == '@' then break
-    if c == '<' || c == '>' || c == ',' then
-      let n := ty.extract first pos
-      let name := n.trim
-      let length := c == '>' && arrays.head? == some true
-      let value := if length then env.getD (dimensionKey name) n
-        else if !qualified || !name.contains ':' then env.getD name n else n
-      if qualified then
-        if c == '<' then arrays := (name == "array") :: arrays
-        if c == '>' then arrays := arrays.drop 1
-      result := (result ++ value).push c
-      first := ty.next pos
-    pos := ty.next pos
-  let n := ty.extract first pos
-  return result ++ env.getD n.trim n ++ ty.extract pos ty.endPos
+    let raw := ty.extract first rest.startPos
+    let name := raw.trim
+    let dimension := c == '>' && arrays.head? == some true
+    let value := if dimension then pure (env.getD (dimensionKey name) raw)
+      else if !qualified || !name.contains ':' then read name raw else pure raw
+    if qualified then
+      if c == '<' then arrays := (name == "array") :: arrays
+      if c == '>' then arrays := arrays.drop 1
+    result := (result ++ (← value)).push c
+    rest := rest.drop 1
+    first := rest.startPos
+    rest := rest.dropWhile inName
+  let raw := ty.extract first rest.startPos
+  return result ++ (← read raw.trim raw) ++ rest.toString
+
+def resolve (env : TypeNames) (ty : String) : String :=
+  Id.run (env.substitute ty env.getD)
 
 def annotation (env : TypeNames) (ty : String) :=
   env.resolve (expandNotation ty)
 
+/-- A declared type must resolve each constructor. Exact bindings, dimensions
+    and loan origins retain the same scope as ordinary substitution. -/
+def checkedAnnotation (env : TypeNames) (ty : String) : Except String String :=
+  env.substitute (expandNotation ty) fun name raw => do
+    return (← env.checkedName name).getD raw
+
 def call (env : TypeNames) (target : String) : String :=
   if (env.isEmpty && !hasNotation target) || !target.contains '<' then target else
-  let name := (target.splitOn "<").head!
+  let name := Source.Targets.name target
   name ++ env.annotation (target.drop name.length)
 
-/-- Substitute a slot's type annotation. A protocol marker carries its
-    state in the same position after the colon. -/
+/-- Substitute the annotation after the first colon. Protocol states and
+    unannotated places retain their spelling. -/
 def mapSlot (typeName : String → String) (token : String) : String :=
-  if token.startsWith "@" then token else
-  match token.splitOn ":" with
-  | [key,ty] => key ++ ":" ++ typeName ty
-  | key :: ty :: rest => key ++ ":" ++ typeName (String.intercalate ":" (ty :: rest))
-  | _ => token
+  if token.front == '@' then token else
+  let key := token.takeWhile (· != ':')
+  if key == token then token else
+  let ty := token.drop (key.length + 1)
+  let result := typeName ty
+  if result == ty then token else key ++ ":" ++ result
 
 def slot (env : TypeNames) := mapSlot env.resolve
 
@@ -224,7 +272,7 @@ private def dataTypes (ty call : String → String) (kind : String) (tail : List
 def dataNotation (words : List String) : List String := Id.run do
   unless words.any hasNotation do return words
   let (_,_,kind :: _ :: tail) := Source.recordModifiers words | return words
-  if !["record","variant","type","resource"].contains kind then return words
+  unless dataKinds.contains kind do return words
   return words.take (words.length - tail.length) ++ dataTypes expandNotation expandNotation kind tail
 
 /-- Resolve types before publishing a frame. Imported callers and the
@@ -235,7 +283,7 @@ def declaration (env : TypeNames) (d : Source.Declaration)
   let words := d.header.words
   if let some p := d.procedure then
     let types := env.shadow p.name
-    let (before,after) := words.span (· != "in")
+    let (before,after) := words.span (fun w => w != "in" && w != "(")
     let slot := match resolved with
       | none => types.procedureSlot
       | some names => fun w => if names.contains (w.takeWhile (· != ':')) then w else types.procedureSlot w

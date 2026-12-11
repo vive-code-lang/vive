@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.CallableOrder
-import Vive.Core.Check.Nominals
+import Vive.Core.Check.Declared
 
 /-! Callable signatures checked in the intermediate unit survive
     resolution, allocation and registration in the final procedure. -/
@@ -62,19 +62,13 @@ theorem Origin.Produces.argument {o : Origin} (done : o.Produces p concrete excl
 theorem records_distinct (done : prepareBindings p recheck imports memo excluded = .ok unit) :
     (unit.checked.records.map Record.name).Nodup := by
   obtain ⟨source,_,_,_,declared⟩ := prepared_records done
-  obtain ⟨_,ok⟩ := Check.records_checked declared
-  exact ((Check.declaration_records declared).map Record.name).nodup_iff.mpr (Check.records_distinct ok)
-
-theorem nominals_iff (done : prepareBindings p recheck imports memo excluded = .ok unit) :
-    (∀ r ∈ unit.checked.records, Typing.Nominal unit.checked.records r) ↔ ∀ r ∈ p.records, Check.CaseShape r := by
-  obtain ⟨source,_,same,_,declared⟩ := prepared_records done
-  rw [← same]
-  exact Check.declaration_nominal_iff declared
+  have scope := Check.records_checked declared
+  exact (scope.perm.map Record.name).nodup_iff.mpr scope.distinct
 
 theorem nominal_types (done : prepareBindings p recheck imports memo excluded = .ok unit) :
     ∀ r ∈ unit.checked.records, Typing.Nominal unit.checked.records r := by
   obtain ⟨_,_,_,_,declared⟩ := prepared_records done
-  exact (Check.declaration_nominal_iff declared).mpr (Check.variant_shapes declared)
+  exact fun _ h => (Check.records_checked declared).nominal h
 
 end Admission
 
@@ -98,19 +92,6 @@ theorem KeyLower.ConcreteImage.recheck_records_distinct {image : KeyLower.Concre
     (done : image.recheck = .ok checked) : (checked.records.map Record.name).Nodup := by
   obtain ⟨_,prepared,rfl⟩ := image.recheck_prepared done
   exact Admission.records_distinct prepared
-
-/-- Ordinary admission establishes the nominal rules exactly when
-    its input variant tables correctly count distinct tags' fields. -/
-theorem check_nominals_iff (done : check p = .ok checked) :
-    (∀ r ∈ checked.records, Typing.Nominal checked.records r) ↔ ∀ r ∈ p.records, Check.CaseShape r := by
-  obtain ⟨_,prepared,rfl⟩ := check_prepared done
-  exact Admission.nominals_iff prepared
-
-theorem KeyLower.ConcreteImage.recheck_nominals_iff {image : KeyLower.ConcreteImage}
-    (done : image.recheck = .ok checked) :
-    (∀ r ∈ checked.records, Typing.Nominal checked.records r) ↔ ∀ r ∈ image.program.records, Check.CaseShape r := by
-  obtain ⟨_,prepared,rfl⟩ := image.recheck_prepared done
-  exact Admission.nominals_iff prepared
 
 theorem check_nominal_types (done : check p = .ok checked) :
     ∀ r ∈ checked.records, Typing.Nominal checked.records r := by

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Script
 import Vive.Compiler.Correspondence.Lexical.Services.Calls
 
 /-! Interpret acyclic labelled provider statements as lexical operations.
@@ -40,7 +41,7 @@ private def effect (calls : Call) (v : Inputs) (visit : Nat → Read Scalar) (op
   | .load dst i x => access (.slot dst) i .element [word x]
   | _ => throw "unsupported provider effect"
 
-def readSegment (calls : Call) (s : Frame.Script) (v : Inputs) (ret : Return) (stop : Nat → Option Scalar) : Nat → Nat → Read Scalar
+def readSegment (calls : Call) (s : Frame.Script.Reader) (v : Inputs) (ret : Return) (stop : Nat → Option Scalar) : Nat → Nat → Read Scalar
   | 0,_ => throw "cyclic provider"
   | fuel+1,pc => do
     if let some ready := (← get)[pc]? then return ready
@@ -68,7 +69,7 @@ def interpret (calls : Calls) (s : Frame.Script) (v : Inputs) (ret : Return) : R
   let inlineCall : Call := fun n xs ws yes no => do
     unless ws.isEmpty do throw "expected a full argument"
     return (← calls n).invoke xs yes no
-  return v.bind (← (readSegment inlineCall s v ret (fun _ => none) s.forms.size 0).run' {})
+  return v.bind (← (readSegment inlineCall s.reader v ret (fun _ => none) s.forms.size 0).run' {})
 
 def fromScripts (lookup : String → Result Frame.Script) : Nat → Calls
   | 0,_ => .error "recursive supplied provider"

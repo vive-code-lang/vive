@@ -1,4 +1,4 @@
-import Vive.Language
+import Vive.Language.Check
 
 namespace Vive.Elaborate
 
@@ -45,28 +45,24 @@ private def solve [DecidableEq T] (pid : Nat) (body : Array (Instr Op Cut))
     let next ← edges.foldlM (fun w (target, ty) => offer pid pc target ty w) {w with pending := rest}
     solve pid body successors fuel next
 
-private def decorate (ty : Nat → T) (pc : Nat) : List (Instr Op Cut) → List (T × Instr Op Cut)
-  | [] => []
-  | instr :: rest => (ty pc, instr) :: decorate ty (pc + 1) rest
-
-@[simp] private theorem decorate_erases (ty : Nat → T) (pc : Nat) (body : List (Instr Op Cut)) :
-    (decorate ty pc body).map Prod.snd = body := by
-  induction body generalizing pc with
-  | nil => rfl
-  | cons i rest ih => simp [decorate, ih]
-
-private def edges (r : Rules T Op Cut) (source : Source T Op Cut) (pid : Nat)
+private def edges (r : Rules T Op Cut) (procs : Array (SourceProc T Op Cut)) (pid : Nat)
     (f : SourceProc T Op Cut) (pc : Nat) (t : T) (i : Instr Op Cut) :
     Except Error (List (Nat × T)) := do
   let err := fun msg => Error.mk pid (some pc) msg false
-  let getProc := fun n => (source[n]?).elim (.error (err s!"unknown procedure {n}")) Except.ok
-  let split := fun k => (r.split k t).elim (.error (err "cannot partition the live slots at this call or fork")) Except.ok
-  let join := fun k a b => (r.join k a b).elim (.error (err "cannot join the returned slots")) Except.ok
-  let bs := [true, false]
+  let getProc := fun n => match procs[n]? with
+    | some cal => .ok cal
+    | none => .error (err s!"unknown procedure {n}")
+  let split := fun k => match r.split k t with
+    | some parts => .ok parts
+    | none => .error (err "cannot partition the live slots at this call or fork")
+  let join := fun k a b => match r.join k a b with
+    | some out => .ok out
+    | none => .error (err "cannot join the returned slots")
   match i with
   | .prim op yes no =>
     let some outs := r.prim op t | throw ⟨pid, some pc, "primitive requires different input slots or permissions", true⟩
-    return bs.filterMap fun b => (Language.pick outs b).map (fun u => (Language.pick (yes,no) b, u))
+    let refused := outs.2.elim [] (fun u => [(no,u)])
+    return outs.1.elim refused (fun u => (yes,u) :: refused)
   | .jump label => return [(label, t)]
   | .branch yes no => return [(yes, t), (no, t)]
   | .ret b =>
@@ -74,100 +70,93 @@ private def edges (r : Rules T Op Cut) (source : Source T Op Cut) (pid : Nat)
   | .tail n =>
     let cal ← getProc n
     if !r.fits t cal.entry then throw (err "tail call disagrees with callee entry")
-    if !bs.all (fun b => r.fits (Language.pick cal.exits b) (Language.pick f.exits b)) then
+    if !Language.both (fun b => r.fits (Language.pick cal.exits b) (Language.pick f.exits b)) then
       throw (err "tail call disagrees with caller exits")
     return []
   | .call k n yes no =>
     let (arg, frame) ← split k
     let cal ← getProc n
     if !r.fits arg cal.entry then throw (err "call arguments disagree with callee entry")
-    bs.mapM fun b => do
-      return (Language.pick (yes,no) b, ← join k (Language.pick cal.exits b) frame)
+    return [(yes, ← join k cal.exits.1 frame), (no, ← join k cal.exits.2 frame)]
   | .fork k l rr yes no =>
     let (x,y) ← split k
     let a ← getProc l
     let b ← getProc rr
     if !r.fits x a.entry || !r.fits y b.entry then throw (err "fork arguments disagree with child entries")
     let mut result := []
-    for bl in bs do
-      for br in bs do
+    for bl in [true, false] do
+      for br in [true, false] do
         let out ← join k (Language.pick a.exits bl) (Language.pick b.exits br)
         result := (Language.pick (yes,no) (bl && br), out) :: result
     return result
 
-private def table [DecidableEq T] (r : Rules T Op Cut) (s : Source T Op Cut) (pid : Nat)
+private def table [DecidableEq T] (r : Rules T Op Cut) (procs : Array (SourceProc T Op Cut)) (pid : Nat)
     (f : SourceProc T Op Cut) : Except Error (Array (Option T)) := do
   let body := f.blocks.toArray
   let size := body.size
   let first ← offer pid 0 0 f.entry ⟨Array.replicate size none, []⟩
-  let ts ← solve pid body (edges r s pid f) size first
-  if let some pc := (List.range size).find? (fun j => ts[j]?.join.isNone) then
+  let ts ← solve pid body (edges r procs pid f) size first
+  if let some pc := ts.findIdx? Option.isNone then
     throw ⟨pid, some pc, "no input type reaches this label", false⟩
   return ts
 
-private def decorateProcs : Source T Op Cut → List (Array (Option T)) → Program T Op Cut
-  | [], _ => []
-  | f :: fs, tables =>
-    let atLabel := fun pc => (((tables.head?.bind (·[pc]?)).join).getD f.entry)
-    ⟨f.entry, f.exits, decorate atLabel 0 f.blocks⟩ :: decorateProcs fs tables.tail
+private abbrev Tables (T : Type) := Array (Array (Option T))
 
-private theorem decorateProcs_erases (s : Source T Op Cut) (tables : List (Array (Option T))) :
-    Language.erase (decorateProcs s tables) = s.map SourceProc.blocks := by
-  induction s generalizing tables with
-  | nil => rfl
-  | cons f fs ih =>
-    change (_ :: Language.erase (decorateProcs fs tables.tail)) = f.blocks :: fs.map SourceProc.blocks
-    rw [ih]
-    simp [decorateProcs, Language.erase]
-
-private theorem decorateProcs_signatures (s : Source T Op Cut) (tables : List (Array (Option T))) :
-    (decorateProcs s tables).map (fun f => (f.entry, f.exits)) = s.map (fun f => (f.entry, f.exits)) := by
-  induction s generalizing tables with
-  | nil => rfl
-  | cons f fs ih => simp [decorateProcs, ih]
+private def decorate (s : Source T Op Cut) (types : Tables T) : Program T Op Cut :=
+  s.mapIdx fun id f =>
+    let row := types[id]?.getD #[]
+    let blocks := f.blocks.mapIdx fun pc instr => (row[pc]?.join.getD f.entry, instr)
+    ⟨f.entry, f.exits, blocks⟩
 
 private def tables [DecidableEq T] (r : Rules T Op Cut) (s : Source T Op Cut) :
-    Except Error (List (Array (Option T))) :=
-  s.zipIdx.mapM fun (f,pid) => table r s pid f
+    Except Error (Tables T) :=
+  let procs := s.toArray
+  procs.mapIdxM (table r procs)
 
 def infer [DecidableEq T] (r : Rules T Op Cut) (s : Source T Op Cut) :
     Except Error (Program T Op Cut) :=
   match tables r s with
   | .error err => .error err
   | .ok ts =>
-    let p := decorateProcs s ts
+    let p := decorate s ts
     if Language.check r p then .ok p else .error ⟨0, none, "inferred contexts failed validation", false⟩
 
-theorem infer_checked [DecidableEq T] (r : Rules T Op Cut) (s : Source T Op Cut)
-    (accepted : infer r s = .ok p) : Language.check r p = true := by
+/-- Validation is independent of the worklist that proposed the block types. -/
+private theorem admitted [DecidableEq T] (r : Rules T Op Cut) (s : Source T Op Cut)
+    (accepted : infer r s = .ok p) :
+    Language.check r p = true ∧ ∃ ts, p = decorate s ts := by
   unfold infer at accepted
   cases h : tables r s <;> simp only [h] at accepted
   · contradiction
   · split at accepted
     · cases accepted
-      assumption
+      exact ⟨by assumption, _, rfl⟩
     · contradiction
+
+theorem infer_checked [DecidableEq T] (r : Rules T Op Cut) (s : Source T Op Cut)
+    (accepted : infer r s = .ok p) : Language.check r p = true :=
+  (admitted r s accepted).1
+
+private theorem erase_types (xs : List α) (ty : Nat → β) :
+    (xs.mapIdx fun i x => (ty i, x)).map Prod.snd = xs := by
+  apply List.ext_getElem?
+  intro i
+  simp [Function.comp_def]
 
 theorem infer_erases [DecidableEq T] (r : Rules T Op Cut) (s : Source T Op Cut)
     (accepted : infer r s = .ok p) : Language.erase p = s.map SourceProc.blocks := by
-  unfold infer at accepted
-  cases h : tables r s <;> simp only [h] at accepted
-  · contradiction
-  · split at accepted
-    · cases accepted
-      exact decorateProcs_erases ..
-    · contradiction
+  obtain ⟨ts, rfl⟩ := (admitted r s accepted).2
+  apply List.ext_getElem?
+  intro i
+  simp [Language.erase, decorate, Function.comp_def, erase_types]
 
 /-- An accepted library exports exactly the boundary types written by its author. -/
 theorem infer_signatures [DecidableEq T] (r : Rules T Op Cut) (s : Source T Op Cut)
     (accepted : infer r s = .ok p) :
     p.map (fun f => (f.entry,f.exits)) = s.map (fun f => (f.entry,f.exits)) := by
-  unfold infer at accepted
-  cases h : tables r s <;> simp only [h] at accepted
-  · contradiction
-  · split at accepted
-    · cases accepted
-      exact decorateProcs_signatures ..
-    · contradiction
+  obtain ⟨ts, rfl⟩ := (admitted r s accepted).2
+  apply List.ext_getElem?
+  intro i
+  simp [decorate, Function.comp_def]
 
 end Vive.Elaborate

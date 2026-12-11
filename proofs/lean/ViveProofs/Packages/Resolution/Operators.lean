@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Resolution.Authorizations
 import Vive.Core.Typing.Anchors
-import Vive.Core.Disposal.Specialization
 
 /-! Structural permissions of a feasible primitive in a selected instance
     follow from checked source operands and the actual type arguments. -/
@@ -34,9 +33,8 @@ private theorem slice (sig : Signature g) (read : g.ty i = .slice t) : Represent
 
 private theorem formed (sig : Signature g) (op_ : Noncall op) (claim : d ∈ usedBy g op) :
     d.1 ≠ Duty.object ∧ Representation g.records g.caller.params d.2 := by
-  unfold usedBy at claim
-  split at claim <;> try contradiction
-  all_goals try exact (op_ _ _ _ _ rfl).elim
+  dutyCases op at claim
+  case call => exact (op_ _ _ _ _ rfl).elim
   all_goals (try split at claim) <;> try contradiction
   all_goals simp only [List.mem_cons,List.not_mem_nil,or_false] at claim
   all_goals first | subst d | rcases claim with rfl|rfl
@@ -57,24 +55,15 @@ private theorem application_ {g h : Env} (sig : Signature g) (op_ : Noncall op)
     (slots : ∀ i, h.ty i = (g.ty i).subst bs) (claim : d ∈ usedBy g op) :
     (d.1,d.2.subst bs) ∈ usedBy h op := by
   have uses i := reborrow (slot sig i) chosen
-  unfold usedBy at claim
-  split at claim <;> try contradiction
-  all_goals try exact (op_ _ _ _ _ rfl).elim
-  all_goals try {cases List.mem_singleton.mp claim; simp [usedBy,slots,uses]}
+  dutyCases op at claim
+  case call => exact (op_ _ _ _ _ rfl).elim
+  all_goals dsimp only [usedBy]
+  all_goals try {cases List.mem_singleton.mp claim; simp [slots,uses]}
   all_goals split at claim <;> try contradiction
   all_goals rename_i t ty
   all_goals simp only [List.mem_cons,List.not_mem_nil,or_false] at claim
   all_goals first | subst d | rcases claim with rfl|rfl
-  all_goals simp [usedBy,slots,ty,Ty.subst]
-
-private theorem renamed {f : ReadMap} (ty : f.Typed g.slots) (op : Op) :
-    usedBy g (f.operation op) = usedBy g op := by
-  cases op <;> try rfl
-  case' scalar _ expr => cases expr <;> try rfl
-  case' relateRefs rel _ _ _ => cases rel
-  case' object op | host op | protocol op | bank op | destination op => cases op <;> try rfl
-  all_goals simp only [ReadMap.operation,ReadMap.operand,Operation.mapOperands,Operation.traverse,Id.run,
-    pure_bind,usedBy,Vive.Core.Typing.Allocation.view ty.places]
+  all_goals simp [slots,ty,Ty.subst]
 
 theorem slot_type (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan) (i) :
     (env p q.decl plan).ty i = (Check.slotAt q.decl i).ty := by
@@ -89,7 +78,7 @@ theorem Authorized.operation (h : Authorized p i q) (ok : Vive.Core.check raw = 
   have member := (findDecl?_member hit).1
   have sig := check_signatures ok _ member plan
   cases h.backing with
-  | concrete empty => simpa [empty,Disposal.subst_empty] using local_ empty
+  | concrete empty => simpa [empty,Ty.subst_empty] using local_ empty
   | shared r fulfilled =>
     obtain ⟨kind,rep⟩ := formed sig no used
     rcases Requirements.emits (ctx:=r.ctx) used with ⟨_,_,_,_,eq⟩|claim
@@ -101,7 +90,7 @@ theorem Authorized.operation (h : Authorized p i q) (ok : Vive.Core.check raw = 
     have slots (j) : targetEnv.ty j = ((env p q.decl plan).ty j).subst (q.decl.params.zip i.types) := by
       simp only [targetEnv,slot_type,view_.types]
     have claim := application_ sig no (h.applied.binds hit) slots used
-    rw [←renamed (g:=targetEnv) ty] at claim
+    rw [←Check.OperandScope.used_remap (g:=targetEnv) ty] at claim
     have result := r.operation mem (view_.local_.mp body_) (view_.visible _ visit) seen claim
     simpa only [rs] using result
 

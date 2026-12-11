@@ -31,8 +31,8 @@ theorem Loaded.buffer {s : Server} (h : Loaded path input s.texts standalone sav
   exact ⟨key,alias,source,active,eq.symm⟩
 
 inductive Admission (s : Server) (d : Document) (tab : Table) (g : ModuleGraph) (mid stop : IO.RealWorld) : Prop
-  | mixed (framed_ : ¬g.frames.isEmpty) (physical : Capture.Accepted d tab)
-  | scalar (plain : g.frames.isEmpty) (program : Returned (Vive.Surface.Program.ofGraph g {provider := s.provider}) mid p stop)
+  | mixed (framed_ : ¬g.frames.isEmpty) (physical : Capture.Accepted d tab s.provider.library?)
+  | scalar (plain : g.frames.isEmpty) (program : Returned (s.provider.admit g tab) mid p stop)
 
 structure View (s : Server) (doc : Document) (tab : Table) (u v : IO.RealWorld) where
   graph : ModuleGraph

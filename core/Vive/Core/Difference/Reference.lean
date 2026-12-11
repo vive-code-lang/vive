@@ -1,11 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.DifferenceSound
-import Vive.Core.Difference.Plan
-import Vive.Core.RangeHistory
-import Vive.Core.RepeatedStoreBounds
+import Vive.Core.RangeReference
+import Vive.Core.ReferenceHistory
+import Vive.Core.Difference.CertificateProof
+import Vive.Core.Range.Observations
+import Vive.Core.CopyBytes.Access
 
 namespace Vive.Core.GapPlan
-open Vive.Analysis.Difference (Action Facts Valid transfer_sound covered_valid bound_sound)
+open Vive.Analysis.Difference (Action Facts Valid transfer_sound covered_valid)
 open Reference
 
 /-- Use the reference length observation for every admitted storage kind,
@@ -13,7 +14,23 @@ open Reference
 def extent (s : Slots) (i : Nat) := (readLength s i).toOption.getD UInt64.size
 
 private theorem extent_eq (same : t[i]? = s[i]?) : extent t i = extent s i := by
-  simp [extent,readLength,liveAt,same]
+  simp only [extent,readLength_frame same]
+
+private theorem byte_extent (view : liveAt s i = .ok (.byteView bytes)) : extent s i = bytes.length := by
+  unfold extent readLength
+  rw [view]
+  rfl
+
+private theorem byte_window (s : Slots) (i : Nat) (bytes : ByteView) (fit : bytes.length ≤ UInt64.size) :
+    bytes.length ≤ extent (s.set! i (some (.byteView bytes))) i := by
+  by_cases inside : i < s.size
+  · rw [byte_extent (liveAt_set_self inside _)]
+    exact Nat.le_refl _
+  · have vacant : (s.set! i (some (.byteView bytes)))[i]? = none := by
+      simp [Array.set!_eq_setIfInBounds,inside]
+    unfold extent readLength liveAt
+    rw [vacant]
+    exact fit
 
 open Analysis.Difference (Value Values rename_sound)
 
@@ -36,9 +53,6 @@ private def intermediate (prior : Values) (t : Slots) : Values
 
 @[simp] private theorem intermediate_key : intermediate before t (key n i) = before (key n i) := by
   cases h : n.stamp? i <;> simp [intermediate,key,h]
-
-private theorem of_any {o : Option α} (h : o.any f = true) : ∃ x, o = some x ∧ f x = true := by
-  cases o <;> simp_all
 
 private theorem kept_values (b : Slice) {op : Op} (ok : Bool)
     (unchanged : ∀ xs, Range.writtenSlots ok op = some xs → ∀ i, i ∉ xs → t[i]? = s[i]?) :
@@ -83,10 +97,8 @@ private theorem operation_valid (names : Names) (old : Values) (ran : runOp poli
     · simp only [ByteView.window,if_neg outside] at raw
       cases raw
       let child : ByteView := {parent with start := if n.toNat == 0 then parent.start else parent.start + start.toNat, length := n.toNat}
-      have length : n.toNat ≤ extent (s.set! d (some (.byteView child))) d := by
-        by_cases inside : d < s.size
-        · simp [extent,readLength,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self_of_lt inside,child,Except.toOption,bind,Except.bind,pure,Except.pure]
-        · simpa [extent,readLength,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_self,inside,Except.toOption,bind,Except.bind,pure,Except.pure] using Nat.le_of_lt (UInt64.toNat_lt n)
+      have length : n.toNat ≤ extent (s.set! d (some (.byteView child))) d :=
+        byte_window s d child (Nat.le_of_lt (UInt64.toNat_lt n))
       cases count with
       | lit k =>
         change Except.ok k = _ at read
@@ -203,22 +215,10 @@ private theorem step_valid (b : Slice) (valid : Valid (observe (b.atPC pc) s old
     (act : (operation (b.atPC pc) ok op).Permits (observe (b.atPC pc) s old)
       (intermediate (observe (b.atPC pc) s old) t)) :
     ∃ history, Valid (observe (b.atPC dst) t history) ((b.transfer pc dst op ok).apply f) := by
+  rw [EdgeTransfer.apply_eq]
   refine ⟨intermediate (observe (b.atPC pc) s old) t,rename_sound ?_ (rename_valid _ _ _ _ unchanged)⟩
   apply transfer_sound rfl rfl valid (kept_values b ok unchanged)
   simp only [Slice.transfer]; split <;> first | exact act | exact True.intro
-
-private theorem exit_mem (b : Slice) (op : Op) (yes no : Nat) (ok : Bool) :
-    let dst := if ok then yes else no
-    (dst,b.transfer pc dst op ok) ∈ b.exits pc op yes no := by
-  cases ok <;> simp only [Bool.false_eq_true,if_false,if_true,Slice.exits]
-  all_goals split
-  all_goals first | simp | skip
-  rename_i merged
-  obtain ⟨⟨same,e⟩,w⟩ := (Bool.and_eq_true_iff.mp merged).imp_left Bool.and_eq_true_iff.mp
-  subst_vars
-  have eq := beq_iff_eq.mp same
-  subst no
-  simp_all [Slice.transfer,EdgeTransfer.mk.injEq]
 
 private theorem edge_valid (b : Slice) (valid : ∃ old, Valid (observe (b.atPC pc) s old) f)
     (step : Reference.RawStep p policy pc s dst t) :
@@ -228,58 +228,54 @@ private theorem edge_valid (b : Slice) (valid : ∃ old, Valid (observe (b.atPC 
   | jump atPC =>
     let pre := observe (b.atPC pc) s history
     let mid := intermediate pre s
-    refine ⟨(b.jump pc dst).apply f,?_,mid,rename_sound ?_ (rename_valid _ _ _ _ (by intros; rfl))⟩
+    refine ⟨(b.jump pc dst).apply f,?_,mid,?_⟩
     · simp [propagate,Slice.project,Array.getElem?_mapIdx,atPC]
-    · exact transfer_sound rfl rfl h (fun x _ => by cases x <;> rfl) True.intro
+    · rw [EdgeTransfer.apply_eq]
+      refine rename_sound ?_ (rename_valid _ _ _ _ (by intros; rfl))
+      exact transfer_sound rfl rfl h (fun x _ => by cases x <;> rfl) True.intro
   | @op m instr out yes no atPC ran =>
     let dst := if out.ok then yes else no
     refine ⟨(b.transfer pc dst instr out.ok).apply f,?_,step_valid b h
       (fun xs hw => Range.reference_writes ran hw) (operation_valid _ history ran)⟩
     simp only [propagate,Slice.project,Array.getElem?_mapIdx,atPC,Option.map_some,Option.getD_some]
-    exact List.mem_map.mpr ⟨_,exit_mem b _ _ _ _,rfl⟩
+    exact List.mem_map.mpr ⟨_,b.exit_mem _ _ _ _,rfl⟩
   | @scheduled instr yes no ok _ atPC event =>
     refine ⟨(b.transfer pc _ instr ok).apply f,?_,step_valid b h ?_ ?_⟩
     · simp only [propagate,Slice.project,Array.getElem?_mapIdx,atPC,Option.map_some,Option.getD_some]
-      exact List.mem_map.mpr ⟨_,exit_mem b _ yes no ok,rfl⟩
+      exact List.mem_map.mpr ⟨_,b.exit_mem _ yes no ok,rfl⟩
     · intro _ writes; cases event <;> contradiction
     · cases event <;> trivial
   | @denied instr yes _ atPC why =>
     refine ⟨(b.transfer pc dst instr false).apply f,?_,step_valid b h (by intro; simp) ?_⟩
     · simp only [propagate,Slice.project,Array.getElem?_mapIdx,atPC,Option.map_some,Option.getD_some]
-      exact List.mem_map.mpr ⟨_,exit_mem b _ yes dst false,rfl⟩
+      exact List.mem_map.mpr ⟨_,b.exit_mem _ yes dst false,rfl⟩
     · cases why <;> trivial
   | @windowRefused _ name types args w ws yes atPC =>
     refine ⟨(b.transfer pc dst (.call name types args (w :: ws)) false).apply f,?_,
       step_valid b h (by intro; simp) True.intro⟩
     simp only [propagate,Slice.project,Array.getElem?_mapIdx,atPC,Option.map_some,Option.getD_some]
-    exact List.mem_map.mpr ⟨_,exit_mem b _ yes dst false,rfl⟩
+    exact List.mem_map.mpr ⟨_,b.exit_mem _ yes dst false,rfl⟩
   | @call yes no args name types windows atPC ok returned =>
     let dst := if ok then yes else no
     refine ⟨(b.transfer pc dst (.call name types args windows) ok).apply f,?_,
       step_valid b h (fun xs hw => by cases hw; exact Range.call_other _ returned args) True.intro⟩
     simp only [propagate,Slice.project,Array.getElem?_mapIdx,atPC,Option.map_some,Option.getD_some]
-    exact List.mem_map.mpr ⟨_,exit_mem b _ _ _ _,rfl⟩
+    exact List.mem_map.mpr ⟨_,b.exit_mem _ _ _ _,rfl⟩
 
 theorem Plan.gap_on_visit (plan : Plan p) (trace : Analysis.Visit (RawStep p policy) start pc s)
     (admit : plan.proveGap pc high low width = true) :
     values s low + width ≤ values s high := by
-  obtain ⟨cert,conditions⟩ := plan.witness admit
-  obtain ⟨⟨lo,hi⟩,found⟩ := (Bool.and_eq_true_iff.mp conditions).imp_left Bool.and_eq_true_iff.mp
-  obtain ⟨facts,hf,hit⟩ := of_any found
+  obtain ⟨cert,lo,hi,fit⟩ := plan.certifiedBound admit
   let holds := fun pc f s => ∃ old, Valid (observe (cert.basis.atPC pc) s old) f
   have init : holds 0 {} start := ⟨fun _ => 0,by constructor <;> simp⟩
   obtain ⟨f,atPC,old,valid⟩ := Analysis.closedBy_facts_at_visit (meaning := holds) cert.closed init
     (fun eq ⟨env,v⟩ => ⟨env,covered_valid rfl v eq⟩)
     (fun h e => edge_valid cert.basis h e) trace
-  rw [cert.states.lookup atPC] at hf; cases hf
-  obtain ⟨n,hn,fit⟩ := of_any hit
-  have bound := bound_sound rfl valid hn
+  have bound := fit rfl atPC valid
   have resolve (v : Analysis.Difference.Value) (tracked : cert.basis.tracks v = true) :
       observe (cert.basis.atPC pc) s old (atNames (cert.basis.atPC pc) v) = values s v := by
     cases v <;> first | exact observe_key | rfl | simp [Slice.tracks] at tracked
-  rw [resolve _ lo, resolve _ hi] at bound
-  have := of_decide_eq_true fit
-  omega
+  rwa [resolve _ lo, resolve _ hi] at bound
 
 theorem Plan.gap_sound (plan : Plan p) (trace : History prog policy p start pc s)
     (admit : plan.proveGap pc high low width = true) :
@@ -294,10 +290,10 @@ theorem Plan.byte_fits {layout : ByteLayout} (plan : Plan proc) (reach : Reachab
   cases index with
   | lit k =>
     cases read
-    simpa [values,extent,readLength,view,Except.toOption,bind,Except.bind,pure,Except.pure] using
+    simpa [values,byte_extent view] using
       plan.gap_sound trace (show plan.proveGap pc (.extent owner) .zero (v.toNat + layout.bytes) = true from admit)
   | reg i =>
-    simpa [values,Range.seen read,extent,readLength,view,Except.toOption,bind,Except.bind,pure,Except.pure] using
+    simpa [values,Range.seen read,byte_extent view] using
       plan.gap_sound trace (show plan.proveGap pc (.extent owner) (.word i) layout.bytes = true from admit)
 
 theorem Plan.octet_fits {layout : ByteLayout} (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
@@ -305,23 +301,14 @@ theorem Plan.octet_fits {layout : ByteLayout} (plan : Plan proc) (reach : Reacha
     (view : liveAt s owner = .ok (.slice cells first stop)) (read : readArg s (.reg index) = .ok v) :
     v.toNat + layout.bytes ≤ stop - first := by
   obtain ⟨_,trace⟩ := reach.history
-  simpa [values,Range.seen read,extent,readLength,view,Except.toOption,bind,Except.bind,pure,Except.pure]
-    using plan.gap_sound trace admit
+  simpa [values,Range.seen read,extent,readLength_of_slice view,Except.toOption] using
+    plan.gap_sound trace admit
 
 theorem Plan.words_fit (plan : Plan proc) (trace : History prog policy proc start pc s)
     (admit : plan.proveGap pc (.extent owner) (.word index) 1 = true)
     (words : readWords s owner = .ok xs) (read : readArg s (.reg index) = .ok v) : v.toNat < xs.size := by
-  have bound := plan.gap_sound trace admit
-  have length : extent s owner = xs.size := by
-    cases found : liveAt s owner with
-    | error => simp [readWords,found,bind,Except.bind] at words
-    | ok value =>
-      cases value <;> simp [extent,readLength,readWords,found,bind,Except.bind,pure,Except.pure,Except.toOption] at words ⊢
-      all_goals try (subst xs; simp [Array.toSubarray,Subarray.size])
-      case reference r =>
-        cases r <;> simp [bind,Except.bind,pure,Except.pure] at words ⊢
-        subst xs; simp [Array.toSubarray,Subarray.size]
-  simpa [values,Range.seen read,length] using bound
+  simpa [values,Range.seen read,extent,readLength_of_readWords words,Except.toOption] using
+    plan.gap_sound trace admit
 
 theorem Plan.reference_load {layout : ByteLayout} (p : Plan proc)
     (reach : Reachable prog policy root args initial proc pc s)
@@ -330,7 +317,7 @@ theorem Plan.reference_load {layout : ByteLayout} (p : Plan proc)
     runOp policy s m (.byteLoad dst owner index layout) =
       .ok ⟨true,s.set! dst (some (.word (bytes.wordAt m v.toNat layout))),m⟩ := by
   have get : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
-  simp [runOp,get,read,Nat.not_lt.mpr (p.byte_fits reach admit view read),bind,Except.bind,pure,Except.pure]
+  exact EqualFields.run_field get read (p.byte_fits reach admit view read)
 
 theorem Plan.reference_store {layout : ByteLayout} (plan : Plan proc)
     (reach : Reachable prog policy root args initial proc pc s)

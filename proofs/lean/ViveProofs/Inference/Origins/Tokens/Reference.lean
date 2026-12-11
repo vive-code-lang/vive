@@ -10,23 +10,13 @@ open ViveProofs.Effects.Generation (Relates)
 
 open ViveProofs.Parser
 
-private theorem argument (f : Children child) : Add (Items Term) (Argument child) := by
-  intro _ _ _ _ row _ ctx prefix_
-  cases row with
-  | last value _ =>
-    obtain ⟨next,ok⟩ := f 1 value ctx
-    exact ⟨next,prefix_.push ok⟩
-  | more value _ =>
-    obtain ⟨next,ok⟩ := f 1 value ctx
-    exact ⟨next.step,prefix_.push ok⟩
-
 private theorem actuals (f : Children child) : Emits (Items Term) (Arguments child) := by
   intro _ _ _ args _ ctx
   cases args with
   | empty => exact ⟨ctx.step,Items.nil⟩
-  | nonempty _ items _ =>
-    obtain ⟨next,ok⟩ := loop_ (argument f) items ctx .nil
-    exact ⟨next.step,ok⟩
+  | nonempty _ values _ =>
+    obtain ⟨next,ok⟩ := (f 1).separated values ctx
+    exact ⟨next.step,fun _ h => ok _ (Array.mem_toList.mpr h)⟩
 
 private theorem fields (x : Term ts base) (xs : List Token) : Term ts (xs.foldl Expr.field base) := by
   induction xs generalizing base with
@@ -43,34 +33,7 @@ theorem reference (f : Children child) : Emits Term (Reference child) := by
     obtain ⟨end_,ok⟩ := actuals f args ((ctx.step.next links.span).step.next (recording_span ..))
     exact ⟨end_,.call ok⟩
 
-private theorem fill (value : FillLiteral neg s e) (ctx : Input ts s) : Term ts e := by
-  cases value with
-  | integer => exact .literal
-  | decimal => exact .reference ctx.member
-  | boolean => exact .boolean
-
-private theorem actual (f : Children child) : Children (CallActual logical child) := by
-  intro m s e t arg ts ctx
-  unfold CallActual at arg
-  split at arg
-  · obtain ⟨_,_,value,rfl⟩ := arg
-    obtain ⟨next,ok⟩ := f m value ctx.step.step
-    exact ⟨next,.binary (.reference ctx.member) ok⟩
-  split at arg
-  · refine ⟨ctx.next arg.span,?_⟩
-    cases arg with
-    | bare => exact .reference ctx.member
-    | source _ path =>
-      obtain ⟨_,_,⟨xs,links,rfl⟩,ending⟩ := path
-      have source := fields (.reference (ctx.step.member (i := 0))) xs
-      rcases ending with ⟨_,rfl,_⟩ | ⟨_,rfl,_⟩ <;> rw [ctx.step.lexical]
-      · exact .binary source (.reference (ctx.step.step.next links.span).member)
-      · exact .field source
-    | pos value => exact .unary (fill value ctx.step)
-    | neg _ value => exact .unary (.unary (fill value ctx.step.step))
-  exact f m arg ctx
-
-private theorem selector (f : Children child) : Add Term (Selector logical child) := by
+private theorem selector (f : Children child) : Add Term (Selector false child) := by
   intro _ _ _ _ h _ ctx base
   cases h with
   | stop => exact ⟨ctx,base⟩
@@ -80,7 +43,7 @@ private theorem selector (f : Children child) : Add Term (Selector logical child
     | plain => exact ⟨ctx.step.step,.field base⟩
     | field _ name _ => exact ⟨ctx.step.step.next name.span,.field base⟩
     | method _ name _ args =>
-      obtain ⟨next,ok⟩ := actuals (actual f) args ((ctx.step.step.next name.span).step.next (recording_span ..))
+      obtain ⟨next,ok⟩ := actuals f args ((ctx.step.step.next name.span).step.next (recording_span ..))
       refine ⟨next,.call ?_⟩
       intro x member
       rcases Array.mem_append.mp member with first | rest
@@ -108,7 +71,9 @@ private theorem selector (f : Children child) : Add Term (Selector logical child
     obtain ⟨end_,right⟩ := f 1 hi next.step
     exact ⟨end_.step,.window base left right⟩
 
-theorem suffix (f : Children child) (v : Suffix logical child base s e t) (ctx : Input ts s) (src : Term ts base) :
+/-- The value grammar's `Parser.Term` uses ordinary selector arguments.
+    Frame labels can recover a private fragment's spelling at the call. -/
+theorem suffix (f : Children child) (v : Suffix false child base s e t) (ctx : Input ts s) (src : Term ts base) :
     Input ts t ∧ Term ts e := by
   exact loop_ (selector f) v ctx src
 

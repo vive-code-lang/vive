@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Execution
 import Vive.C.Scalar.Expressions
 
 /-! Select active declarations and macro definitions at an inclusion
@@ -16,22 +17,51 @@ structure Settings where
   ordinary : Defines → String → Option String := fun _ line => some line
 
 private inductive Mode where
-  | code | line | block | quote (delim : Char)
+  | code | slash
+  | line | block | star
+  | quote (delim : Char) | escape (delim : Char)
 
-private def strip : List Char → Mode → List Char → Option (List Char)
-  | [], .code, acc | [], .line, acc => some acc.reverse
-  | [], _, _ => none
-  | '/' :: '*' :: rest, .code, acc => strip rest .block (' ' :: acc)
-  | '/' :: '/' :: rest, .code, acc => strip rest .line (' ' :: acc)
-  | c :: rest, .code, acc => strip rest (if c == '"' || c == '\'' then .quote c else .code) (c :: acc)
-  | '\n' :: rest, .line, acc => strip rest .code ('\n' :: acc)
-  | _ :: rest, .line, acc => strip rest .line acc
-  | '*' :: '/' :: rest, .block, acc => strip rest .code acc
-  | '\n' :: rest, .block, acc => strip rest .block ('\n' :: acc)
-  | _ :: rest, .block, acc => strip rest .block acc
-  | '\\' :: c :: rest, .quote q, acc => strip rest (.quote q) (c :: '\\' :: acc)
-  | '\n' :: _, .quote _, _ => none
-  | c :: rest, .quote q, acc => strip rest (if c == q then .code else .quote q) (c :: acc)
+private structure Lines where
+  row : String := ""
+  done : List String := []
+
+@[inline] private def Lines.push (lines : Lines) (c : Char) : Lines :=
+  if c == '\n' then { done := lines.row :: lines.done }
+  else { lines with row := lines.row.push c }
+
+@[inline] private def ordinary (c : Char) (lines : Lines) : Mode × Lines :=
+  if c == '/' then (.slash,lines)
+  else (if c == '"' || c == '\'' then .quote c else .code,lines.push c)
+
+/-- Delay each potential delimiter until the next unspliced character. -/
+@[inline] private def Mode.take (mode : Mode) (c : Char) (lines : Lines) : Option (Mode × Lines) :=
+  match mode with
+  | .code => some (ordinary c lines)
+  | .slash =>
+    if c == '/' then some (.line,lines.push ' ')
+    else if c == '*' then some (.block,lines.push ' ')
+    else some (ordinary c (lines.push '/'))
+  | .line => if c == '\n' then some (.code,lines.push c) else some (.line,lines)
+  | .block | .star =>
+    if c == '/' && (mode matches .star) then some (.code,lines)
+    else if c == '*' then some (.star,lines)
+    else some (.block,if c == '\n' then lines.push c else lines)
+  | .quote q =>
+    if c == '\n' then none
+    else some (if c == q then .code else if c == '\\' then .escape q else mode,lines.push c)
+  | .escape q => some (.quote q,lines.push c)
+
+/-- Normalize CRLF and remove continuations before passing each character
+    to the comment and quote reader. A splice leaves its mode unchanged. -/
+private def strip : List Char → Mode → Lines → Option (List String)
+  | [],.code,acc | [],.line,acc => some (acc.row :: acc.done).reverse
+  | [],.slash,acc => some (acc.row.push '/' :: acc.done).reverse
+  | [],_,_ => none
+  | '\\' :: '\n' :: rest,mode,acc | '\\' :: '\r' :: '\n' :: rest,mode,acc => strip rest mode acc
+  | '\r' :: rest@('\n' :: _),mode,acc => strip rest mode acc
+  | c :: rest,mode,acc => do
+    let (mode,acc) ← mode.take c acc
+    strip rest mode acc
 
 /-- Signed decimal constants have the same value with or without a long
     suffix in a preprocessing condition. Scalar expressions keep their
@@ -150,15 +180,19 @@ private def Scan.step (p : Settings) (s : Scan) (text : String) : Option Scan :=
     | "include" => return {s with includes := (arg, s.defs) :: s.includes}
     | _ => none
 
-def sourceLines (header : String) : Option (List String) := do
-  let unspliced := (header.replace "\r\n" "\n").replace "\\\n" ""
-  return (String.mk (← strip unspliced.toList .code [])).splitOn "\n"
+/-- Preserve the physical newlines outside continuations, even inside
+    block comments. The last line may be empty. -/
+def sourceLines (header : String) : Option (List String) :=
+  strip header.toList .code {}
 
-/-- Process a header with the definitions active at its inclusion site. -/
-def selectFrom (p : Settings) (defines : Defines) (header : String) : Option Source := do
-  let lines ← sourceLines header
+/-- Reuse spliced, comment-free lines with the current macro definitions. -/
+def selectLines (p : Settings) (defines : Defines) (lines : List String) : Option Source := do
   let s ← lines.foldlM (Scan.step p) { defs := defines, names := defines.map Prod.fst }
   guard s.branches.isEmpty
   return ⟨s.defs, s.linesRev.reverse, s.names, s.includes.reverse⟩
+
+/-- Process a header with the definitions active at its inclusion site. -/
+def selectFrom (p : Settings) (defines : Defines) (header : String) : Option Source :=
+  (sourceLines header).bind (selectLines p defines)
 
 end Vive.C.Preprocessor

@@ -1,8 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.ExitMasks
 import Vive.Core.Native.CSignatures
 import Vive.Core.Native.Emitter
 
 namespace Vive.Core.Native
+
+/-- Adapt a driver formal to the worker's value or pointer convention. -/
+def Emitter.forwardSlot (e : Emitter) (i : Nat) (formal : String) (byValue : Bool) : String :=
+  if e.supplied.val.contains i == byValue then formal
+  else if byValue then "*" ++ formal else "&" ++ formal
 
 structure CallbackAdapter where
   definition : String := ""
@@ -14,10 +20,9 @@ structure CallbackAdapter where
 /-- One C trampoline per concrete driver. Its stack context borrows the
     named inputs of the driver. A fault is sticky because the worker may have
     unwound that receiver. C cannot turn a fault into an ordinary return. -/
-def Emitter.callbackAdapter (e : Emitter) (target stem : String) (context : Nat → String) : CallbackAdapter := Id.run do
-  let d := (e.graph.proceduresByName.get! target).decl
+private def Emitter.callbackBody (e : Emitter) (target stem : String) (context : Nat → String)
+    (d : Proc) (success refusal : String → Bool) : CallbackAdapter := Id.run do
   let inputs := Std.HashSet.ofList (e.inputs.getD target [])
-  let supplied := Std.HashSet.ofList e.valueInputs
   let fault := e.faulty.contains target
   let banks := e.frames.banked target
   let symbol := e.toModule.symbol e.proc.decl.name ++ "_callback"
@@ -30,10 +35,9 @@ def Emitter.callbackAdapter (e : Emitter) (target stem : String) (context : Nat 
   let mut args := #[]
   for (s,i) in (d.args.take width).zipIdx do
     let name := "state" ++ suffix i
-    let ty := e.layout.ctype s.ty ++ (if inputs.contains i then "" else " *")
-    let here := context i
-    let actual := if inputs.contains i == supplied.contains i then here
-      else if inputs.contains i then "*" ++ here else "&" ++ here
+    let byValue := inputs.contains i
+    let ty := e.layout.ctype s.ty ++ (if byValue then "" else " *")
+    let actual := e.forwardSlot i (context i) byValue
     fields := fields.push (ty ++ " " ++ name ++ ";")
     init := init.push ("." ++ name ++ " = " ++ actual)
     args := args.push ("ctx->" ++ name)
@@ -70,12 +74,13 @@ def Emitter.callbackAdapter (e : Emitter) (target stem : String) (context : Nat 
     let ty := e.layout.ctype s.ty
     let shape := Foreign.methodParam (s.ty,s.methodMode)
     let types := foreignArguments shape
-    params := params ++ (types.zipWith (fun t n => t ++ " " ++ n) [arg,arg ++ "_len"]).toArray
+    for t in types, j in [:types.length] do
+      params := params.push (t ++ " " ++ if j == 0 then arg else arg ++ "_len")
     if !s.live then
       setup := setup.push ("  " ++ ty ++ " " ++ name ++ ";")
       args := args.push ("&" ++ name)
-      let yes := d.liveOnExit true s
-      let no := d.liveOnExit false s
+      let yes := success s.name
+      let no := refusal s.name
       if yes || no then
         let guard_ := if yes && no then "" else if yes then "if (status) " else "if (!status) "
         after := after.push ("  " ++ guard_ ++ "*" ++ arg ++ " = " ++ name ++ ";")
@@ -97,5 +102,13 @@ def Emitter.callbackAdapter (e : Emitter) (target stem : String) (context : Nat 
     arguments := [symbol,"&" ++ local_]
     fault := if fault then ["  if (" ++ local_ ++ ".fault) return -1;"] else []
   }
+
+/-- One pair of exit masks serves all staged results. The body is shared by
+    the direct and indexed lookups. -/
+def Emitter.callbackAdapter (e : Emitter) (target stem : String) (context : Nat → String) : CallbackAdapter :=
+  let d := (e.graph.proceduresByName.get! target).decl
+  let outputs := d.args.countP (!·.live)
+  d.withExitMasks outputs fun success refusal =>
+    e.callbackBody target stem context d success refusal
 
 end Vive.Core.Native

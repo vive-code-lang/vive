@@ -4,10 +4,9 @@ import json
 from pathlib import Path
 import shutil
 import tempfile
-import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import ProviderTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/stdlib/deque-get'
@@ -16,21 +15,8 @@ LIBRARY = ROOT/'surface/std/deque.vive'
 CORE = ROOT/'core/std/deque_into_iter.vive'
 
 
-class StandardDequeGet(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
-    @classmethod
-    def setUpClass(cls):
-        temporary = tempfile.TemporaryDirectory(prefix='vive-deque-get-tests-')
-        cls.addClassCleanup(temporary.cleanup)
-        cls.directory = Path(temporary.name)
-        cls._provider = None
-
-    def setUp(self):
-        if type(self)._provider is None:
-            type(self)._provider = self.provider(CORE, self.directory)
-        self.library = type(self)._provider
+class StandardDequeGet(ProviderTestCase):
+    provider_path = CORE
 
     @contextmanager
     def tree(self, treatment):

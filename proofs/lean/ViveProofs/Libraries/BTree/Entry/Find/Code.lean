@@ -51,8 +51,8 @@ theorem node (t : Node v a l h)
     (down : ∀ i hit, i ≤ t.count → below x t i → ∀ u, PC p q pol m x a i hit 2 u) : route p q pol m x a l h := by
   intro j old w s
   obtain ⟨_,ok,i,hit,ran,c⟩ := Scan.worker (pol:=pol) (m:=m) (t:=t) g.scanJob w j old
-  refine At.call g.scan (g.body.site 1) (fun z => (z.set 5 (reg i)).put 6 hit) ran rfl (by exact Nat.le_refl 6)
-    (restore_pair (by simp) (by simp) rfl) ?_
+  refine At.call g.scan (g.body.site 1) (fun z => (z.set 5 (reg i)).put 6 hit) ran rfl
+    (restore_pair rfl) ?_
   cases c with
   | child low win => exact At.rebase (down _ _ low win) rfl
   | found live eq =>

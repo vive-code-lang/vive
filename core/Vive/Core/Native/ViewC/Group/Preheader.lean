@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.C.Views.Preheader.Model
 import Vive.Core.Native.ViewC.Rules
 import Vive.Core.Native.ViewC.Group.Occupancy
@@ -45,15 +46,18 @@ private def slot? (key : Place) : Option (PLift (Term f pc counted (.load (.oute
 
 def term? : (e : Expr) → Option (PLift (Term f pc counted e))
   | .load (.outer key) => slot? f pc counted key
-  | .binary op a (.binary .band b (.literal .int 63)) => do
-    return ⟨.shift (← shift? op).property (← term? a).down (← term? b).down⟩
-  | .binary .div x (.literal t n) => do
-    let w := n.toNat.toUInt64
-    if hit : Expr.literal t n = .literal .u64 w.toNat then
-      if pos : w ≠ 0 then return ⟨hit.symm ▸ .div (← term? x).down w pos⟩
-    none
-  | .binary op a b => do
-    return ⟨.pair (← operator? op).property (← term? a).down (← term? b).down⟩
+  | .binary op a b =>
+    -- Matching the right operand first keeps the recursive matcher small.
+    match b,op with
+    | .binary .band amount (.literal .int 63),op => do
+      return ⟨.shift (← shift? op).property (← term? a).down (← term? amount).down⟩
+    | .literal t n,.div => do
+      let w := n.toNat.toUInt64
+      if hit : Expr.literal t n = .literal .u64 w.toNat then
+        if pos : w ≠ 0 then return ⟨hit.symm ▸ .div (← term? a).down w pos⟩
+      none
+    | b,op => do
+      return ⟨.pair (← operator? op).property (← term? a).down (← term? b).down⟩
   | .literal t n =>
     let w := n.toNat.toUInt64
     if hit : Expr.literal t n = .literal .u64 w.toNat then some ⟨hit.symm ▸ .literal w⟩ else none
@@ -99,12 +103,8 @@ structure Ready (f : Member p texts) (pc : Nat) (g : Guard) : Prop where
   count : valid f pc g.count
   after : ∀ c ∈ g.after, prepared f pc c
 
-private def all? {r : α → Prop} (check : ∀ e, Option (PLift (r e))) : (es : List α) → Option (PLift (∀ x ∈ es, r x))
-  | [] => some ⟨by simp⟩
-  | e::tail => do return ⟨List.forall_mem_cons.mpr ⟨(← check e).down,(← all? check tail).down⟩⟩
-
 def ready? (g : Guard) : Option (PLift (Ready f pc g)) := do
   if fresh : f.worker.vars.all (·.name != "laps") then
-    return ⟨fresh,(← all? (test? f pc false) g.before).down,(← count? f pc g.count).down,(← all? (after? f pc) g.after).down⟩
+    return ⟨fresh,(← Certification.all (test? f pc false) g.before).down,(← count? f pc g.count).down,(← Certification.all (after? f pc) g.after).down⟩
   none
 end Vive.Core.Native.ViewC.Group.Preheader

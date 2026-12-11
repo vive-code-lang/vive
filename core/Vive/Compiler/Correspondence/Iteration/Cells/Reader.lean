@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable.Certify
 import Vive.Compiler.Correspondence.Iteration.Cells.Coordinates
 import Vive.Compiler.Correspondence.Iteration.Cells.Parents
 
@@ -62,12 +63,10 @@ structure Valid : Prop where
 def verify : Result (PLift (Valid p l n c name)) := do
   if bounds : l.parent < n ∧ privateSlot p.script l.parent ∧ privateSlot p.script l.base ∧
       privateSlot p.script l.count ∧ privateSlot p.script c.index then
-    match all : reachableFromRoots [(0,origin l.base l.count)] (edges p l n c name) with
-    | .error reason => throw reason
-    | .ok _ => return ⟨⟨bounds.1,bounds.2.1,bounds.2.2.1,bounds.2.2.2.1,bounds.2.2.2.2,by
+    let transitions ← certifyFromRoots [(0,origin l.base l.count)] (edges p l n c name)
+    return ⟨⟨bounds.1,bounds.2.1,bounds.2.2.1,bounds.2.2.2.1,bounds.2.2.2.2,by
       intro pc facts op y z path code
-      obtain ⟨_,known,closed⟩ := reachableFromRoots_exact all
-      obtain ⟨_,done,_⟩ := closed _ ((known _).mpr path)
+      obtain ⟨_,done⟩ := transitions.down path
       by_cases h : rule p l c name pc facts op
       · exact h
       · simp [edges,h,code,throw,bind,Except.bind] at done⟩⟩

@@ -1,11 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.GraphOrigin
 import Vive.Core.Optimize.Sites
+import Vive.Analysis.Flow.Solver
 import Vive.Analysis.WordFacts
 import Vive.Core.SSA.Arguments
+import Vive.Core.SSA.Retained
 import Vive.Core.SSA.WordFacts
-import Vive.Core.Optimize.Effects
-import Vive.Core.Instantiation.Callees
+import Vive.Core.Optimize.CallIndex
 
 namespace Vive.Core.Optimizer.WordPropagation
 
@@ -13,31 +14,27 @@ open Vive.Analysis
 
 private abbrev Facts := SSA.Environment
 
-private instance : BEq Facts where
-  beq a b := a.size == b.size && a.toList.all fun (v,n) => b[v]? == some n
-
-private def meet (a b : Facts) : Facts :=
-  a.filter fun v n => b[v]? == some n
-
 /-- For a stable word field, track equality facts under the first read
     of its path. Stability accounts for aliases and effects at the boundary.
     A rebinding, loop parameter or fresh loan has a different SSA identity. -/
 private def repeatedFields (q : CheckedProc) (stable? : Option (Nat → Bool)) : Std.HashMap Nat SSA.Value := Id.run do
   let some stable := stable? | return {}
   if !q.decl.args.any Slot.sharedReferenceInput then return {}
-  let args := q.decl.args.toArray
-  let slots := q.decl.slots.toArray
+  let arity := q.decl.args.length
+  let types := q.decl.indexedSlots
   let mut first : Std.HashMap (SSA.Value × List Nat) (Nat × SSA.Value) := {}
   let mut fields : Std.HashMap Nat SSA.Value := {}
   for h : pc in [:q.graph.sites.size] do
     let .step (.scalar dst (.project source ⟨true,path⟩)) .. := q.graph.sites[pc].instruction | continue
     let some owner := source.input? | continue
     let .input i := owner | continue
-    unless stable i && args[i]?.any Slot.sharedReferenceInput && slots[dst.home]!.ty == .word do continue
+    if i ≥ arity then continue
+    let slots := types.get
+    unless slots[i]!.sharedReferenceInput && slots[dst.home]!.ty == .word do continue
     let some result := dst.output? true | continue
     let key := (owner,path)
     if let some (origin,value) := first[key]? then
-      fields := (fields.insert origin value).insert pc value
+      if stable i then fields := (fields.insert origin value).insert pc value
     else
       first := first.insert key (pc,result)
   return fields
@@ -58,72 +55,85 @@ private def Context.valueAt? (c : Context) (pc i : Nat) :=
   let v := c.graph.valueAt? pc i
   if c.aliases.isEmpty then v else v.map c.aliases.resolve
 
-private def Context.enter (c : Context) (edge : SSA.Edge) (f : Facts) :=
-  if c.graph.parameters.isEmpty then f else
-    let moves := c.graph.edgeArguments edge
-    SSA.assignArguments f (if c.aliases.isEmpty then moves else moves.filterMap fun (dst,src) =>
-      if c.aliases.contains dst then none else some (dst,c.aliases.resolve src))
+private def Context.enter (c : Context) (dst : Nat) (edge : SSA.Edge) (f : Facts) :=
+  if c.graph.parameters.isEmpty || (c.graph.parametersAt dst).isEmpty then f
+  else if c.aliases.isEmpty then c.graph.enter edge f
+  else c.graph.enterWith edge f c.aliases.contains c.aliases.resolve
+
+@[inline] private def name? (c : Context) (pc : Nat) : Arg → Option SSA.Value
+  | .reg i => c.valueAt? pc i
+  | .lit _ => none
+
+private def substitute (c : Context) (pc : Nat) (facts : Facts) (a : Arg) (name : Option SSA.Value) : Arg :=
+  match a,name with
+  | .reg i,some v => match facts.read v with
+    | some n => .lit n
+    | none => match v.home? with
+      | some j => if i != j && c.valueAt? pc j == some v then .reg j else a
+      | none => a
+  | _,_ => a
 
 private def read (c : Context) (pc : Nat) (facts : Facts) (a : Arg) : Arg :=
-  match a with
-  | .lit _ => a
-  | .reg i => match c.valueAt? pc i with
-    | none => a
-    | some v => match SSA.Environment.read facts v with
-      | some n => .lit n
-      | none => match v.home? with
-        | some j => if i != j && c.valueAt? pc j == some v then .reg j else a
-        | none => a
+  substitute c pc facts a (name? c pc a)
 
-private def same (c : Context) (pc : Nat) (a b : Arg) : Bool :=
-  match a,b with
-  | .reg x,.reg y => (c.valueAt? pc x).any fun v => v != .vacant && c.valueAt? pc y == some v
-  | _,_ => a == b
+/-- Folding can exploit a shared definition even when the two allocations
+    differ. Retain both operands for emission if the operation survives. -/
+@[inline] private def operands (c : Context) (pc : Nat) (facts : Facts) (x y : Arg) : Arg × Arg × Bool :=
+  let v := name? c pc x
+  let w := name? c pc y
+  let same := v.any fun key => key != .vacant && w == some key
+  (substitute c pc facts x v,substitute c pc facts y w,same)
 
 private def rewrite (g : Context) (pc : Nat) (facts : Facts) (ins : Instr) : Instr × Bool := Id.run do
   let .step original yes no := ins | return (ins,false)
+  let folded := fun (o : Op) => ((.step o yes no : Instr),true)
+  match original with
+  | .bin f d x y =>
+    let (a,b,same) := operands g pc facts x y
+    if let some v := WordFacts.foldBin f a (if same then a else b) then return folded (.set d v)
+    if f matches .mulHi then
+      if let some v := g.products.get[pc]? then return folded (.set d (.lit v))
+    return if a == x && b == y then (ins,false) else folded (.bin f d a b)
+  | .cmp c x y =>
+    let (a,b,same) := operands g pc facts x y
+    if let some ok := WordFacts.foldCmp c a (if same then a else b) then
+      return (.jump (if ok then yes else no), true)
+    return if a == x && b == y then (ins,false) else folded (.cmp c a b)
+  | _ => pure ()
   let word := fun a => show StateM Bool Arg from do
     let r := read g pc facts a
     if r != a then set true
     return r
   let (op,changed) := (original.traverse (fun _ s => pure s) word).run false
-  let folded := fun (o : Op) => ((.step o yes no : Instr),true)
-  match op,original with
-  | .scalar d (.project ..),_ =>
+  match op with
+  | .scalar d (.project ..) =>
     if let some value := g.fields[pc]? then
       if let some n := facts[value]? then return folded (.set d (.lit n))
-  | .bin f d a b, .bin _ _ x y =>
-    if let some v := WordFacts.foldBin f a (if same g pc x y then a else b) then return folded (.set d v)
-    if f matches .mulHi then
-      if let some v := g.products.get[pc]? then return folded (.set d (.lit v))
-  | .cmp c a b, .cmp _ x y =>
-    if let some ok := WordFacts.foldCmp c a (if same g pc x y then a else b) then
-      return (.jump (if ok then yes else no), true)
-  | .countZeros side d (.lit n), _ => return folded (.set d (.lit (side.count n)))
-  | .select f d a b x y, _ =>
+  | .countZeros side d (.lit n) => return folded (.set d (.lit (side.count n)))
+  | .select f d a b x y =>
     if let some ok := WordFacts.foldCmp f a b then return folded (.set d (if ok then x else y))
-  | _,_ => pure ()
+  | _ => pure ()
   return (.step op yes no,changed)
 
-private def bindResult (site : SSA.Site) (out : Facts) (pc slot : Nat) (n : UInt64) : Facts :=
-  let v := SSA.Value.result pc slot true
-  if site.results.contains v then out.insert v n else out
+private def knownResult (ins : Instr) (slot : Nat) : Option UInt64 :=
+  match ins with
+  | .step (.set d (.lit n)) .. => if d == slot then some n else none
+  | .step (.divmod q r (.lit a) (.lit b)) .. =>
+    if b == 0 then none
+    else if r == slot then some (a % b)
+    else if q == slot then some (a / b) else none
+  | _ => none
 
 private def transfer (g : Context) (pc : Nat) (s : Facts) (original : Instr)
     (rewritten : Instr) (exit : SSA.Exit) : Facts := Id.run do
-  if exit == .preflight then return g.enter (.from pc exit) s
+  if exit == .preflight then return s
   let ok := exit == .success
   let mut out := s
-  let site := g.graph.sites[pc]!
-  for v in site.results do
-    if let .result _ _ side := v then
-      if side == ok then out := out.erase v
+  for v in g.graph.sites[pc]!.results do
+    let .result origin slot side := v | continue
+    if side == ok then
+      out := out.assign v (if ok && origin == pc then knownResult rewritten slot else none)
   if ok then
-    match rewritten with
-    | .step (.set d (.lit n)) .. => out := bindResult site out pc d n
-    | .step (.divmod q r (.lit a) (.lit b)) .. =>
-      if b != 0 then out := bindResult site (bindResult site out pc q (a / b)) pc r (a % b)
-    | _ => pure ()
     if let .step (.cmp .eq a b) .. := original then
       for (src,other) in [(a,b),(b,a)] do
         if let .reg i := src then
@@ -132,30 +142,30 @@ private def transfer (g : Context) (pc : Nat) (s : Facts) (original : Instr)
               out := out.insert v n
               if let .result origin _ true := v then
                 if let some value := g.fields[origin]? then out := out.insert value n
-  return g.enter (.from pc exit) out
+  return out
 
 private def successors (q : CheckedProc) (c : Context) (pc : Nat) (s : Facts) : List (Nat × Facts) := Id.run do
   let ins := q.code[pc]!
   let .step op yes no := ins | return match ins with
-    | .jump dst => [(dst,c.enter (.from pc .success) s)]
+    | .jump dst => [(dst,c.enter dst (.from pc .success) s)]
     | _ => []
   -- Only operations that refine a word fact need evaluation in the worklist.
   -- The final materializer visits all operand kinds once.
   let rewritten := match op with
     | .scalar _ (.project ..) => if c.fields.contains pc then (rewrite c pc s ins).1 else ins
-    | .bin .. | .set .. | .cmp .. | .divmod .. | .select .. | .countZeros .. => (rewrite c pc s ins).1
+    | .bin .. | .set .. | .divmod .. | .select .. | .countZeros .. => (rewrite c pc s ins).1
     | _ => ins
-  let edge := fun dst exit => (dst,transfer c pc s ins rewritten exit)
-  if let .jump _ := rewritten then
-    if let .cmp f a b := op then
-      let x := read c pc s a
-      let y := if same c pc a b then x else read c pc s b
-      let ok := (WordFacts.foldCmp f x y).getD false
-      return [edge (if ok then yes else no) (if ok then .success else .refusal)]
+  let edge := fun dst exit =>
+    (dst,c.enter dst (.from pc exit) (transfer c pc s ins rewritten exit))
+  -- Both exits can target the same block, so retain the comparison outcome.
+  if let .cmp f a b := op then
+    let (x,y,same) := operands c pc s a b
+    if let some ok := WordFacts.foldCmp f x (if same then x else y) then
+      return [if ok then edge yes .success else edge no .refusal]
   let mut edges := [edge yes .success]
   let canRefuse := match rewritten with | .step o .. => o.canTakeFailure | _ => false
   if canRefuse then edges := edge no .refusal :: edges
-  if op matches .call _ _ _ (_ :: _) then edges := edge no .preflight :: edges
+  if let some dst := SSA.preflight? ins then edges := edge dst .preflight :: edges
   return edges
 
 private def savedPair (code : Array Instr) (ins : Instr) : Option Instr := do
@@ -171,7 +181,7 @@ structure Plan (q : CheckedProc) where
 def analyze (q : CheckedProc) (inputs : InputPlan) (entry : SSA.Environment := {})
     (stable? : Option (Nat → Bool) := none) : Option (Plan q) :=
   let c := Context.make q inputs stable?
-  (forward q.code.size (c.enter .entry entry) meet (successors q c)).map (Plan.mk c)
+  (forward q.code.size (c.enter 0 .entry entry) SSA.Environment.meet (successors q c)).map (Plan.mk c)
 
 def Plan.valueAt (plan : Plan q) (pc : Nat) (a : Arg) : Arg :=
   (plan.states[pc]?.join).elim a fun f => read plan.context pc f a
@@ -192,7 +202,7 @@ def Plan.materialize (plan : Plan q) (inputs : InputPlan) : CheckedProc := Id.ru
     if let some ins := savedPair before before[pc] then
       changed := true
       code := code.set! pc ins
-  if let some coalesced := SSA.coalesce q code then
+  if let some coalesced := SSA.coalesce q.decl code then
     return q.withCode coalesced (inputs.getD · [])
   return if changed then q.withCode code (inputs.getD · []) else q
 
@@ -237,10 +247,10 @@ private theorem saved (ok : savedPair code op = some ins) : ¬Explicit ins := by
 
 private theorem emitted (q : CheckedProc) (inputs : String → List Nat) (flag : Bool)
     (old : SourcePC q.code code) :
-    SourcePC q.code (match SSA.coalesce q code with
+    SourcePC q.code (match SSA.coalesce q.decl code with
       | some new_ => q.withCode new_ inputs
       | _ => if flag then q.withCode code inputs else q).code := by
-  cases h : SSA.coalesce q code
+  cases h : SSA.coalesce q.decl code
   · cases flag
     · exact .refl _
     · exact old.trans (.allocated ..)
@@ -279,16 +289,5 @@ namespace Vive.Core.Optimizer
 
 def constants (q : CheckedProc) (inputs : InputPlan) (stable? : Option (Nat → Bool) := none) : CheckedProc :=
   (WordPropagation.analyze q inputs (stable? := stable?)).elim q (·.materialize inputs)
-
-def prune (p : CheckedProc) : Result CheckedProc := do
-  if p.code.isEmpty then return p
-  let mask ← p.reachableMask
-  let mut code := p.code
-  let mut changed := false
-  for h : pc in [:p.code.size] do
-    if !mask[pc]! && !(p.code[pc] matches .ret false) then
-      changed := true
-      code := code.set! pc (.ret false)
-  return if changed then p.withCode code else p
 
 end Vive.Core.Optimizer

@@ -31,6 +31,43 @@ end
 
 
 class NativeArtifacts(unittest.TestCase):
+    def test_standard_import_reselection(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve()
+            project, library = root / "project", root / "library"
+            project.mkdir()
+            (project / "main.vive").write_text(
+                "module main;\nimport std.value;\npub run(x:word) -> word => value.score(x);\n")
+            (project / "std").mkdir()
+            (project / "local").mkdir()
+            (project / "std/value.vive").symlink_to("../local/std/value.vive")
+
+            def install(directory, step):
+                path = directory / "std/value.vive"
+                path.parent.mkdir(parents=True)
+                path.write_text(f"module std.value;\npub score(x:word) -> word => x+{step};\n")
+                return path
+
+            def selected():
+                metadata = export_many(CORE / ".lake/build/bin/nativeC", "main.vive", root / "out",
+                                       ["run", "vive_run"], cwd=project)
+                return next(Path(w["source"]) for w in metadata["exports"][0]["workers"]
+                            if w["procedure"] == "score")
+
+            with patch.dict(os.environ, VIVE_LIBRARY_ROOT=str(library)):
+                core = install(library / "core", 1)
+                self.assertEqual(selected(), core)
+                (project / "local/unrelated.vive").touch()
+                with patch("native_artifacts.subprocess.run", side_effect=AssertionError("rechecked unchanged import")):
+                    self.assertEqual(selected(), core)
+                surface = install(library / "surface", 2)
+                self.assertEqual(selected(), surface)
+                other = install(root / "other/core", 3)
+                os.environ["VIVE_LIBRARY_ROOT"] = str(root / "other")
+                self.assertEqual(selected(), other)
+                local = install(project / "local", 4)
+                self.assertEqual(selected(), local)
+
     def test_response_edit(self):
         with tempfile.TemporaryDirectory() as d:
             src, obj, exe, outer, flags = [Path(d) / f for f in ('unit.c','unit.o','run','outer','inner flags')]
@@ -44,15 +81,35 @@ class NativeArtifacts(unittest.TestCase):
                 subprocess.run([cc,obj,'-o',exe],check=True)
                 self.assertEqual(subprocess.run([exe]).returncode,value)
 
+    def test_changed_header_when_linking_two_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            cc = os.environ.get("CC", "cc")
+            (work / "entry.h").write_text('#include "value.h"\nint main(void) { return VALUE; }\n')
+            (work / "other.c").write_text("int other;\n")
+
+            def command(output):
+                return [cc, "-x", "c", "entry.h", "other.c", "-o", output]
+
+            for value in (3, 7):
+                (work / "value.h").write_text(f"#define VALUE {value}\n")
+                build_client(work / "main", command, cwd=work)
+                self.assertEqual(subprocess.run([work / "main"]).returncode, value)
+
     def test_public_rename(self):
         with tempfile.TemporaryDirectory() as d:
-            src = Path(d) / 'entry.vive'
+            modules = Path(d) / 'std'
+            modules.mkdir()
             out = Path(d) / 'out'
+            native = CORE / '.lake/build/bin/nativeC'
+            prefix = ['--public-prefix', 'vive_']
+            (modules / 'other.vive').write_text('fn keep(x:word) -> y:word = x\n')
+            export_many(native, 'std.other', out, prefix, cwd=d)
             for name in ('one','two','Two'):
-                src.write_text(f'fn {name}(x:word) -> y:word = x\n')
-                export_many(CORE/'.lake/build/bin/nativeC',src,out,['--public-prefix','vive_'])
+                (modules / 'entry.vive').write_text(f'fn {name}(x:word) -> y:word = x\n')
+                export_many(native, 'std.entry', out, prefix, cwd=d)
                 self.assertEqual({p.name for p in out.glob('vive_*')},
-                                 {f'vive_{name}.c',f'vive_{name}.abi.h'})
+                                 {f'vive_{name}.c', f'vive_{name}.abi.h', 'vive_keep.c', 'vive_keep.abi.h'})
 
     def test_consumer_rebuild(self):
         temporary = tempfile.TemporaryDirectory(prefix="vive consumer ")

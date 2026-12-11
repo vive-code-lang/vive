@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import Vive.Core.Native.MappedC.Bodies.Group
 import ViveProofs.ABI.Mapped.Bodies.Local
 import ViveProofs.ABI.Mapped.Bodies.Retention
@@ -14,7 +15,7 @@ open Body (Cells Space Invocation)
 variable {extra : Extension} {u : Inventory} {top : Key} {g : Group u top extra} {space : Space} {mem : Memory}
 
 def continuation (src : Context) (pc : Nat) (s : Slots) (xs : List Nat) (y n : Nat) : Continuation :=
-  ⟨⟨src.proc,pc,moveArgs s xs⟩,xs,[],y,n⟩
+  Machine.Frame.save ⟨src.proc,pc,s⟩ xs [] y n
 
 inductive Stack (g : Group u top extra) (space : Space) (mem : Memory) (policy : RunPolicy) :
     Context → Cells → List Continuation → List Body.Saved → Prop where
@@ -50,7 +51,7 @@ theorem initial (g : Group u top extra) (size : args.size = g.root.proc.decl.arg
     Related g space mem policy (.next (frame g.root.proc args) [] mem) (Body.start u.unit top.2 cells) := by
   have start := g.verified top g.member _ g.selected
   simp only [Body.start,(Inventory.contains g.selected).2,start.start]
-  exact .running start start.accepts.1 (entry_size size) (.enter (entry_size size)) (entry.restrict start.accepts.2) .nil
+  exact .running start start.accepts.1 (entrySlots_width size) (.enter (entrySlots_width size)) (entry.restrict start.accepts.2) .nil
 
 private theorem done (parents : Stack g space mem policy w cells ks cs) (out : Holds u.schema space mem (results w.proc flag) cells s)
     (site : w.proc.code[pc]? = some (.ret flag)) :
@@ -67,7 +68,7 @@ private theorem done (parents : Stack g space mem policy w cells ks cs) (out : H
     refine ⟨.next ⟨src.proc,if flag then y else n,after_⟩ rest mem,?_,?_⟩
     · simp [advance,site,continuation,restoreParents,after_,SlotTransfer.restored,pure,Except.pure]
     · simp only [Body.finish,route.1]
-      exact .running valid route.2.1 ((restored_size _ _ _).trans size)
+      exact .running valid route.2.1 ((SlotTransfer.restored_size ..).trans size)
         (path.next (.call used flag s)) (restored size route held kept out)
         (parents.update (Body.untouched worker _ _))
 
@@ -97,9 +98,9 @@ theorem matched_internal (valid : Valid u g.keys w extra) (site : w.proc.code[pc
     have internal := Option.isNone_iff_eq_none.mp dest.internal
     have form : call.form child.worker := link.1.1
     obtain ⟨ready,room,slots⟩ := entered link.1 held
-    let childFrame := frame child.proc (SlotTransfer.actuals s xs)
+    let childFrame := frame child.proc (gatherArgs s xs)
     refine ⟨.next childFrame (continuation w pc s xs y n :: ks) mem,?_,?_⟩
-    · simp [advance,site,SlotTransfer.prepare,resolved,internal,childFrame,continuation,bind,Except.bind,pure,Except.pure]
+    · exact advance_call site (prepare_empty ..) resolved (by simp [internal])
     · simp only [Body.step,read,Body.enter,dst,form,ready,true_and,↓reduceIte,dest.start]
       exact .running dest dest.accepts.1 room (.enter room) (slots.restrict dest.accepts.2)
         (.push valid size held link site read path (.refl _ _) parents)

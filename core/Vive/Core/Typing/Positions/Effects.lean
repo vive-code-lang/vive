@@ -3,6 +3,7 @@ import Vive.Core.Typing.Positions.Arguments
 import Vive.Core.Typing.Delta
 import Vive.Core.Typing.Outputs
 import Vive.Core.Typing.PermissionFacts
+import Vive.Core.Loans.Shared
 
 /-! Only constructors, moves, extractions and ticket claims may write
     a position with a declared descriptor through a primitive instruction. -/
@@ -17,14 +18,6 @@ inductive PositionWrite : Op → Nat → Prop where
   | move : PositionWrite (.move src dst) dst
   | unpack (field : dst ∈ ids) : PositionWrite (.unpack src ids) dst
   | branch (field : dst ∈ ids) : PositionWrite (.caseOf src tag ids false) dst
-
-theorem write_edit (h : (.write,i) ∈ (operands op).1) : (i,.live) ∈ changes op (fun _ => .live) .vacant := by
-  rw [changes_roles]
-  exact List.mem_filterMap.mpr ⟨_,h,rfl⟩
-
-theorem take_edit (h : (.take,i) ∈ (operands op).1) : (i,.maybeScalar) ∈ changes op (fun _ => .live) .maybeScalar := by
-  rw [changes_roles]
-  exact List.mem_filterMap.mpr ⟨_,h,rfl⟩
 
 def SlotTypes (g : Env) := ∀ i, i < g.slots.size → SlotType g.records g.caller.params (g.ty i)
 
@@ -89,7 +82,7 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
     | rw [typed.1] at pos; contradiction
     | rw [typed.2.1] at pos; contradiction
     | split at typed <;> first | contradiction | rename_i eq; rw [eq] at pos; contradiction
-  case divmod => rcases m with eq | eq <;> subst i <;> simp [typed.1,typed.2.1,Ty.scopedRoots?,needsOrigin,Ty.isLoan] at pos
+  case divmod => rcases m with eq | eq <;> subst i <;> simp [typed.1,typed.2.1,Ty.scopedRoots?,ScopedRecords.roots?,needsOrigin,Ty.isLoan] at pos
   case caseOf.true =>
     have loan := inspect_type typed.2 m
     cases eq : g.ty i <;> rw [eq] at loan pos <;> contradiction
@@ -166,9 +159,7 @@ theorem named_write (slots : SlotTypes g) (nom : Nominals g) (typed : Shape g op
     rw [←Option.some.inj same,supplied child] at pos
     contradiction
   case lendOctets =>
-    unfold Ty.lendsOctets at typed
-    split at typed <;> try contradiction
-    all_goals rename_i a b; first | rw [a] at pos; contradiction | rw [b] at pos; contradiction
+    rcases Ty.octet_view typed with ⟨view,_⟩ | ⟨view,_⟩ <;> rw [view] at pos <;> contradiction
 
 theorem position_write (sig : Signature g) (nom : Nominals g) (copy : NoScopedCopies g op) (typed : Shape g op)
     (kind : (g.ty i).isLoan = false) (declared : g.roots i = some root) (port : (.write,i) ∈ (operands op).1) :

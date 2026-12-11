@@ -17,11 +17,13 @@ Omit `--proc` to inspect all prepared workers. Use a source name, concrete symbo
 ```sh
 lake exe vive loops tests/integration/checked_optimizer/hosts.vive scan_status --target c --goal size --json
 lake exe vive loops tests/integration/typed_lanes/maps.vive scatter --json
+lake exe vive loops tests/integration/loop_affine/kernels.vive transpose_band --json
 ```
 
 | Question | Where to look in the JSON |
 | --- | --- |
-| Which instance did the compiler inspect? | Match the requested worker in `sourceInstances` and `profiles`. A source procedure can have several concrete symbols. |
+| Which instance did the compiler inspect? | Match the requested worker in `sourceInstances` and `profiles`. A source name can select several specializations or workers from different imports. Generated helpers without a source declaration have a null `source`. Use the concrete `symbol` to select one worker. |
+| Which schedule covers this loop? | In the same profile, match `plan.regions[].selectedEntries` to the `entry` of an offer whose `disposition` is `selected`. An empty list means the header stays on its original path. In `transpose_band`, both loop headers point to the outer `affine` schedule. |
 | Which operation prevents moving a read? | In `plan.regions[].facts.effects`, `during` includes effects on paths that return, fault or diverge. `continuing` covers the edges that stay in the loop. The first ordering `barrier` identifies an operation whose effects must stay in order. A span with `stableExtent` can still have mutable contents. |
 | Which accesses fit? | `baseAccessFacts` reports proofs available at each checked instruction. For a `span` offer, `preflight.sites` identifies accesses covered by its entry test and their original edges. |
 | Can loads and stores share a lane? | The offer’s `laneOutput` lists fields and offsets in source order. `width` includes padding, `separation` explains why the reads and writes can coexist, and `samplePeriod` describes reuse of subsampled inputs. |
@@ -82,6 +84,18 @@ and writes the same field. All loops use the same count. Increasing
 the number of loops tests whether later accesses repeat the earlier
 searches for bounds, joins and effects. Compare CPU growth and peak
 memory for the full C export. The case is opt-in.
+
+To vary the number of fields in a single loop, run
+
+```sh
+python3 bench/optimizer/scaling/run.py --cases ordered-fields --sizes 16 64 256
+```
+
+Each lap writes successive bytes and advances a cursor by the record
+width. A successful store cannot prove that the next byte exists.
+The planner can check one window for the entire run while retaining
+the scalar path for short views. The timing covers the full C export,
+including the failed scalar searches and the window proof.
 
 For a mix of required and redundant checks on two independent views, run
 

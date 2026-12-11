@@ -11,9 +11,10 @@ open ViveProofs.HostEntry
 open ViveProofs.CoreSyntax.Types.Intervals (Ranged Formals)
 open KeyLower (ports Port)
 
-/-- A Boolean bit, or the ABI word for a mathematical integer in
+/-- A Boolean bit, an IEEE payload, or the ABI word for an integer in
     the inclusive interval of its declared, representable type. -/
 inductive ValueOf : Ty → UInt64 → Prop
+  | fp (bits : Vive.IEEE.Raw p) : ValueOf (.fp p) bits.toNat.toUInt64
   | boolean (b : Bool) : ValueOf .boolean (if b then 1 else 0)
   | integer (kind : ty.intDomain? = some d) (fit : Representable d) (value : d.contains n) : ValueOf ty (intWord n)
 
@@ -30,14 +31,16 @@ private theorem ValueOf.ofInt (kind : ty.intDomain? = some d) (fit : Representab
   rw [←ok.1]
   exact .integer kind fit (by simpa [IntDomain.contains] using ok.2)
 
-private theorem meaning (ranged : Ranged ty) (kind : ty.intDomain?.isSome ∨ ty = .boolean)
+private theorem meaning (ranged : Ranged ty) (kind : ty.intDomain?.isSome ∨ ty = .boolean ∨ ∃ p, ty = .fp p)
     (valid : Encodes ty w) : ValueOf ty w := by
-  rcases kind with kind | rfl
+  rcases kind with kind | rfl | ⟨p,rfl⟩
   · obtain ⟨d,ty_⟩ := Option.isSome_iff_exists.mp kind
     have fit := ranged.domain ty_
     apply ValueOf.ofInt ty_ fit
     cases ty <;> cases ty_ <;> first | exact valid fit | exact valid
-  exact ValueOf.ofBit valid
+  · exact ValueOf.ofBit valid
+  · obtain ⟨bits,rfl⟩ := valid
+    exact .fp bits
 
 private theorem formal {p : Port × Nat} (hit : p ∈ published d) :
     ∃ s ∈ d.args, s.live = false ∧ p.1.ty = s.ty := by
@@ -74,6 +77,7 @@ private theorem bindInteger {t : Ty} (kind : t.intDomain? = some d) (fit : Repre
     binder again, recovering the scalar and requiring zero bytes. -/
 theorem ValueOf.bindable (h : ValueOf t w) : ∃ x v, Binding rs t x start v #[] ∧ ObjectCodec.Scalar t v w := by
   cases h with
+  | fp bits => exact ⟨_,_,.fp,.fp bits⟩
   | boolean b =>
     refine ⟨.boolean b,_,.boolean,?_⟩
     cases b <;> exact .boolean (by decide)

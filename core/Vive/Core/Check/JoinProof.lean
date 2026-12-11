@@ -25,25 +25,28 @@ private theorem scalar_permissions (slot : Slot) (h : slot.ty.isScalar) :
   cases t : slot.ty <;> simp only [t, Ty.isScalar,Bool.false_eq_true] at h
   all_goals simp only [Slot.canForget,Ty.isLoan,t,Bool.or_eq_true,true_and]; exact .inr rfl
 
-private theorem different_of_unabsorbed (h : ¬absorbsArrival slots i a b) : a != b := by
-  apply bne_iff_ne.mpr
-  intro eq
-  apply h
-  unfold absorbsArrival withPtrEq
-  exact Bool.or_eq_true_iff.mpr (.inr (decide_eq_true eq))
-
-private theorem choose_absorbed (h : absorbsArrival slots i a b) : choose slots i a b = .ok a := by
-  unfold absorbsArrival withPtrEq inline at h
-  rcases Bool.or_eq_true_iff.mp h with scalar | eq
-  · obtain ⟨maybe,allowed⟩ := Bool.and_eq_true_iff.mp scalar
+private theorem change_eq (slots : Array Slot) (i : Nat) (a b : SlotState) :
+    joinLive.change? slots[i]! slots.size a b =
+      (do let t ← choose slots i a b; return if a != t then some t else none) := by
+  unfold joinLive.change?
+  by_cases keep : absorbsArrival slots[i]! a b
+  · rw [if_pos keep]
+    rcases absorbsArrival_iff.mp keep with ⟨rfl, scalar⟩ | rfl
+    · obtain ⟨loan, forget⟩ := scalar_permissions slots[i]! scalar
+      simp [choose, joinDifferent, loan, forget, pure, Except.pure, bind, Except.bind]
+    · simp [choose, pure, Except.pure, bind, Except.bind]
+  have diff : a != b := bne_iff_ne.mpr (fun eq => keep (absorbsArrival_iff.mpr (.inr eq)))
+  rw [if_neg keep, choose, if_pos diff]
+  by_cases known : definiteScalar slots[i]! a
+  · rw [if_pos known]
+    obtain ⟨plain, scalar⟩ := Bool.and_eq_true_iff.mp known
+    obtain ⟨loan, forget⟩ := scalar_permissions slots[i]! scalar
     cases a <;> try contradiction
-    obtain ⟨loan,forget⟩ := scalar_permissions slots[i]! allowed
-    simp [choose,joinDifferent, inline, loan, forget, pure, Except.pure, bind, Except.bind]
-  · have eq := of_decide_eq_true eq
-    simp [choose, eq]
+    all_goals simp [joinDifferent, loan, forget, pure, Except.pure, bind, Except.bind]
+  · rw [if_neg known]
 
 private theorem scan_eq (z : Joined) (fits : i + count = slots.size) :
-    joinLive.scan slots (fun k => old[k.val]!) (fun k => incoming[k.val]!) i z.1 z.2 =
+    joinLive.scan slots old incoming i z.1 z.2 =
       (do let ⟨changed, result⟩ ← forIn (List.range' i count) z (visit slots old incoming)
           return if changed then some result else none) := by
   induction count generalizing i z with
@@ -52,34 +55,23 @@ private theorem scan_eq (z : Joined) (fits : i + count = slots.size) :
     cases z; rfl
   | succ n ih =>
     have rest : i + 1 + n = slots.size := by omega
-    rw [joinLive.scan, dif_pos (by omega), List.range', List.forIn_cons, visit]
-    by_cases h : absorbsArrival slots i old[i]! incoming[i]!
-    · rw [choose_absorbed h]
-      simp [h, update, pure, Except.pure, bind, Except.bind]
-      exact ih z rest
-    · have diff := different_of_unabsorbed h
-      simp only [choose, Bool.eq_false_iff.mpr h, Bool.not_false, diff, if_true]
-      cases joinDifferent slots i old[i]! incoming[i]! with
-      | error => rfl
-      | ok t =>
-        simp only [pure, Except.pure, bind, Except.bind, update]
-        split
-        · exact ih ⟨true, z.2.set! i t⟩ rest
-        · exact ih z rest
+    have inside : i < slots.size := by omega
+    rw [joinLive.scan, dif_pos inside, List.range', List.forIn_cons, visit]
+    rw [←getElem!_pos slots i inside, change_eq]
+    cases choose slots i old[i]! incoming[i]! with
+    | error => rfl
+    | ok t =>
+      by_cases new : old[i]! != t <;>
+        simp only [new, update, pure, Except.pure, bind, Except.bind, ↓reduceIte]
+      · exact ih ⟨true, z.2.set! i t⟩ rest
+      · exact ih z rest
 
 private theorem walk_eq :
     joinLive slots old incoming =
       (do let ⟨changed, result⟩ ← forIn (List.range' 0 slots.size) (⟨false, old⟩ : Joined) (visit slots old incoming)
           return if changed then some result else none) := by
-  have same (s : Live) (width : slots.size ≤ s.size) :
-      (fun i : Fin slots.size => s[i.val]'(by omega)) = (fun i => s[i.val]!) :=
-    funext fun i => (getElem!_pos s i.val (by omega)).symm
-  unfold joinLive
-  split
-  · rename_i h
-    rw [same old h.1, same incoming h.2]
-    exact scan_eq ⟨false, old⟩ (Nat.zero_add _)
-  · exact scan_eq ⟨false, old⟩ (Nat.zero_add _)
+  rw [joinLive_eq_scan]
+  exact scan_eq ⟨false, old⟩ (Nat.zero_add _)
 
 private structure Progress (slots : Array Slot) (old incoming : Live) (i : Nat) (z : Joined) : Prop where
   length : z.2.size = old.size
@@ -323,7 +315,7 @@ theorem joinLive_conflict (bad : joinLive slots old incoming = .error e) (width 
 
 theorem joinLive_changes (width : old.size = slots.size) (hit : joinLive slots old incoming = .ok (some updated)) :
     updated.size = slots.size ∧ old ≠ updated ∧ ∀ i < slots.size, old[i]! ≠ updated[i]! →
-      joinDifferent slots i old[i]! incoming[i]! = .ok updated[i]! := by
+      joinDifferent slots[i]! slots.size old[i]! incoming[i]! = .ok updated[i]! := by
   obtain ⟨len,changed,each⟩ := joinLive_selected width hit
   simp only [Option.getD_some] at len changed each
   refine ⟨len.trans width,(changed.mp rfl).symm,?_⟩

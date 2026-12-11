@@ -35,17 +35,17 @@ private theorem parent (best : Best w.order (v.read data) n i j) (t : Bank)
     PC g pol 16 m ((state v data start n i t).set 10 (reg j)) (result v start n i data m) := by
   have left := Nat.lt_of_lt_of_le (Nat.lt_trans best.child.higher best.inside) width
   have right := Nat.lt_of_lt_of_le best.inside width
-  refine At.compute (g.sift_.site 16) 14 (v.index i) rfl ?_
-  refine At.compute (g.sift_.site 17) 12 (v.index j) rfl ?_
+  refine At.bin (g.sift_.site 16) (v.index i) rfl ?_
+  refine At.bin (g.sift_.site 17) (v.index j) rfl ?_
   refine a.compare (g.sift_.site 18) valid left right rfl (fun _ => rfl) ?_ ?_
   · intro r cmp
     refine At.zero (g.sift_.site 19) r rfl ?_ ?_
     · intro low
       have cmp := cmp.lower low
-      refine At.drop (g.sift_.site 20) r rfl rfl ?_
+      refine At.drop (g.sift_.site 20) r rfl ?_
       refine v.exchange g.engine (g.sift_.site 21) valid left right rfl (fun _ => rfl) ?_
       intro u ready swapped
-      refine At.write (g.sift_.site 22) 8 j.toUInt64 rfl (At.jump (g.sift_.site 23) ?_)
+      refine At.set (g.sift_.site 22) j.toUInt64 rfl (At.jump (g.sift_.site 23) ?_)
       apply At.weaken (At.rebase (descend u ready) rfl)
       rintro ok out mem ⟨outData,mem_,same,live,allow,rest⟩
       rw [swapped] at rest
@@ -67,25 +67,25 @@ private theorem children (existsLeft : i < n/2) (t : Bank)
   have left : l < n := by omega
   have sz : n < UInt64.size := Nat.lt_of_le_of_lt width v.sized
   have fits : r < UInt64.size := by omega
-  refine At.compute (g.sift_.site 6) 10 (double i) rfl ?_
-  refine At.compute (g.sift_.site 7) 10 (inc (2*i)) rfl ?_
-  refine At.compute (g.sift_.site 8) 11 (inc l) rfl ?_
+  refine At.bin (g.sift_.site 6) (double i) rfl ?_
+  refine At.bin (g.sift_.site 7) (inc (2*i)) rfl ?_
+  refine At.bin (g.sift_.site 8) (inc l) rfl ?_
   refine At.lt (g.sift_.site 9) fits sz rfl rfl ?_ ?_
   · intro inside
-    refine At.compute (g.sift_.site 10) 12 (v.index l) rfl ?_
-    refine At.compute (g.sift_.site 11) 13 (v.index r) rfl ?_
+    refine At.bin (g.sift_.site 10) (v.index l) rfl ?_
+    refine At.bin (g.sift_.site 11) (v.index r) rfl ?_
     refine a.compare (g.sift_.site 12) valid (Nat.lt_of_lt_of_le left width) (Nat.lt_of_lt_of_le inside width)
       rfl (fun _ => rfl) ?_ ?_
     · intro word_ cmp
       refine At.zero (g.sift_.site 13) word_ rfl ?_ ?_
       · intro low
         have cmp := cmp.lower low
-        refine At.write (g.sift_.site 14) 10 r.toUInt64 rfl ?_
-        refine At.drop (g.sift_.site 15) word_ rfl rfl ?_
+        refine At.set (g.sift_.site 14) r.toUInt64 rfl ?_
+        refine At.drop (g.sift_.site 15) word_ rfl ?_
         exact At.rebase (next r (Best.right inside cmp)) rfl
       · intro high
         have cmp := cmp.right high
-        refine At.drop (g.sift_.site 15) word_ rfl rfl ?_
+        refine At.drop (g.sift_.site 15) word_ rfl ?_
         exact At.rebase (next l (Best.left left (fun _ => cmp))) rfl
     · intro h
       exact At.finish (g.sift_.site 25) (args v start n data) rfl ⟨data,rfl,rfl,valid,fun _ => h,.refused⟩
@@ -115,11 +115,11 @@ include a valid width in
 theorem run (bound : i < UInt64.size) :
     Produces p pol (Machine.frame g.sift.proc (args v i n data)) m (result v i n i data m) := by
   refine beginWorker g.sift_ (s := entry v data i n Bank.empty) (n := 18) ?_ (by simp only [args,Window.childArgs,Window.args,Array.toList_append]; rfl)
-  refine At.write (g.sift_.site 0) 15 (v.pos 0).toUInt64 rfl ?_
-  refine At.write (g.sift_.site 1) 16 i.toUInt64 rfl ?_
-  refine At.write (g.sift_.site 2) 17 n.toUInt64 rfl ?_
-  refine At.write (g.sift_.site 3) 8 i.toUInt64 rfl ?_
-  refine At.compute (g.sift_.site 4) 9 (half (Nat.lt_of_le_of_lt width v.sized)) rfl ?_
+  refine At.set (g.sift_.site 0) (v.pos 0).toUInt64 rfl ?_
+  refine At.set (g.sift_.site 1) i.toUInt64 rfl ?_
+  refine At.set (g.sift_.site 2) n.toUInt64 rfl ?_
+  refine At.set (g.sift_.site 3) i.toUInt64 rfl ?_
+  refine At.bin (g.sift_.site 4) (half (Nat.lt_of_le_of_lt width v.sized)) rfl ?_
   exact At.rebase (loop g a width valid bound) rfl
 
 end Descend
@@ -149,8 +149,8 @@ private theorem extract {data : Storage} {k : Nat} (ready : v.ready data) (bound
     cases k with
     | zero => omega
     | succ j =>
-      refine At.compute (g.heap_.site 11) 9 (dec j) rfl ?_
-      refine At.compute (g.heap_.site 12) 10 (v.index j) rfl ?_
+      refine At.bin (g.heap_.site 11) (dec j) rfl ?_
+      refine At.bin (g.heap_.site 12) (v.index j) rfl ?_
       refine v.exchange g.engine (g.heap_.site 13) ready (i := 0) (j := j) (by omega) (by omega) rfl (fun _ => rfl) ?_
       intro u ok swap_
       refine resumeData (w := w) g.sift (g.heap_.site 14) (Descend.run g a ok (n := j) (i := 0) (by omega) (by decide)) rfl (fun _ => rfl) ?_
@@ -173,7 +173,7 @@ private theorem build {data : Storage} {k : Nat} (ready : v.ready data) (bound :
   · intro h
     have same : k = 0 := by simpa [UInt64.toNat_ofNat_of_lt' bound] using congrArg UInt64.toNat h
     subst k
-    refine At.write (g.heap_.site 9) 9 v.n.toUInt64 rfl ?_
+    refine At.set (g.heap_.site 9) v.n.toUInt64 rfl ?_
     apply At.weaken (At.rebase (extract g a ready (Nat.le_refl _)) rfl)
     rintro ret out last ⟨outData,mem_,same,live,permit,more⟩
     exact ⟨outData,mem_,same,live,permit,.extract .done more⟩
@@ -182,7 +182,7 @@ private theorem build {data : Storage} {k : Nat} (ready : v.ready data) (bound :
     | zero => exact (h rfl).elim
     | succ j =>
       have next : j < UInt64.size := by omega
-      refine At.compute (g.heap_.site 6) 7 (dec j) rfl ?_
+      refine At.bin (g.heap_.site 6) (dec j) rfl ?_
       refine resumeData (w := w) g.sift (g.heap_.site 7) (Descend.run g a ready (Nat.le_refl _) next) rfl (fun _ => rfl) ?_
       rintro status t ⟨valid,allowed,sift⟩
       cases status with
@@ -197,11 +197,11 @@ include a in
 theorem run (ready : v.ready data) :
     Produces p pol (Machine.frame g.heap.proc (args v data)) m (v.exit m (args v) (HeapSort w.order v.n (v.read data))) := by
   refine beginWorker g.heap_ (s := entry v data Bank.empty) (n := 13) ?_ (by simp only [args,Window.childArgs,Window.args,Array.toList_append]; rfl)
-  refine At.write (g.heap_.site 0) 11 (v.pos 0).toUInt64 rfl ?_
-  refine At.write (g.heap_.site 1) 12 (v.pos v.n).toUInt64 rfl ?_
-  refine At.compute (g.heap_.site 2) 6 (v.distance v.n) rfl ?_
-  refine At.compute (g.heap_.site 3) 7 (half v.sized) rfl ?_
-  refine At.write (g.heap_.site 4) 8 0 rfl ?_
+  refine At.set (g.heap_.site 0) (v.pos 0).toUInt64 rfl ?_
+  refine At.set (g.heap_.site 1) (v.pos v.n).toUInt64 rfl ?_
+  refine At.bin (g.heap_.site 2) (v.distance v.n) rfl ?_
+  refine At.bin (g.heap_.site 3) (half v.sized) rfl ?_
+  refine At.set (g.heap_.site 4) 0 rfl ?_
   exact At.rebase (build g a ready (Nat.lt_of_le_of_lt (Nat.div_le_self _ 2) v.sized)) rfl
 
 end Fallback

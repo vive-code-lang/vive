@@ -60,14 +60,14 @@ private theorem loop (data : Storage) (valid : w.Valid data) (lo hi : Nat) (le :
   have b : hi < UInt64.size := by omega
   refine At.lt (g.body.site 4) a b rfl rfl ?_ ?_
   · intro nonempty
-    refine At.compute (g.body.site 5) 6 (word_sub (show 1 ≤ hi by omega)) rfl ?_
+    refine At.bin (g.body.site 5) (word_sub (show 1 ≤ hi by omega)) rfl ?_
     refine At.lt (g.body.site 6) a (show hi-1 < UInt64.size by omega) rfl rfl ?_ ?_
     · intro wide
       obtain ⟨ys,ran,live,order⟩ := Exchange.six (m := m) (pol := pol) g.exchange valid
         (show lo < w.n by omega) (show hi-1 < w.n by omega)
-      refine At.call g.swap_ (g.body.site 7) (·.set 0 (w.root ys)) ran rfl (by exact Nat.le_refl 5)
-        (restore_set (by simp) rfl) ?_
-      refine At.compute (g.body.site 8) 5 (inc lo) rfl (At.jump (g.body.site 9) ?_)
+      refine At.call g.swap_ (g.body.site 7) (·.set 0 (w.root ys)) ran rfl
+        (restore_set rfl) ?_
+      refine At.bin (g.body.site 8) (inc lo) rfl (At.jump (g.body.site 9) ?_)
       refine At.weaken (At.rebase (loop ys live (lo+1) (hi-1) (by omega) (by omega)) rfl) ?_
       intro _ _ _ post
       obtain ⟨zs,safe,fields,mem,current,moves,rev⟩ := post
@@ -85,10 +85,10 @@ theorem worker (valid : w.Valid data) (low : lo ≤ hi) (high : hi ≤ w.n) :
       w.Valid ys ∧ Edits lo hi (w.read data) (w.read ys) ∧ w.read ys = w.read data ∘ reflect lo hi := by
   have out : Produces p pol (Machine.frame q (args w data lo hi)) m (result w data lo hi lo hi m) := by
     refine Produces.start g.body (s := base w data lo hi Bank.empty) (n := 9) ?_ rfl
-    refine At.write (g.body.site 0) 7 lo.toUInt64 rfl ?_
-    refine At.write (g.body.site 1) 8 hi.toUInt64 rfl ?_
-    refine At.write (g.body.site 2) 5 lo.toUInt64 rfl ?_
-    refine At.write (g.body.site 3) 6 hi.toUInt64 rfl ?_
+    refine At.set (g.body.site 0) lo.toUInt64 rfl ?_
+    refine At.set (g.body.site 1) hi.toUInt64 rfl ?_
+    refine At.set (g.body.site 2) lo.toUInt64 rfl ?_
+    refine At.set (g.body.site 3) hi.toUInt64 rfl ?_
     exact At.rebase (loop g data valid lo hi low high) rfl
   obtain ⟨cost,_,_,_,ran,ys,rfl,rfl,rfl,post⟩ := out
   exact ⟨cost,ys,ran,post⟩

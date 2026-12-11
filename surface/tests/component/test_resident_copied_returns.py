@@ -5,11 +5,10 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
-import unittest
 
 from benchmarks.build import lake_for
-from surface.tests.native import export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.native import load
+from surface.tests.fixtures.core import ProviderTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/resources/resident-copied-returns'
@@ -55,21 +54,8 @@ pub run(item:v.Value)->Result[Bool,v.Empty] {
 '''
 
 
-class ResidentCopiedReturns(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
-    @classmethod
-    def setUpClass(cls):
-        temporary = tempfile.TemporaryDirectory(prefix='vive-resident-return-tests-')
-        cls.addClassCleanup(temporary.cleanup)
-        cls.directory = Path(temporary.name)
-        cls._provider = None
-
-    def setUp(self):
-        if type(self)._provider is None:
-            type(self)._provider = self.provider(CORE, self.directory)
-        self.library = type(self)._provider
+class ResidentCopiedReturns(ProviderTestCase):
+    provider_path = CORE
 
     @contextmanager
     def tree(self, treatment, cohort=''):
@@ -79,14 +65,6 @@ class ResidentCopiedReturns(unittest.TestCase):
             shutil.copytree(base/'std', root/'std')
             shutil.copy2(base/'application.vive', root/'application.vive')
             yield root
-
-    def core_modes(self, checked, label):
-        for mode in ('inline', 'shared'):
-            core, mapping = export(checked, 'run', calls=mode)
-            self.assertTrue(mapping)
-            target = self.directory/(label+'-'+mode+'.vive')
-            target.write_text(core)
-            self.core_admits(target)
 
     def test_named_sum_and_scalar_Result_returns_preserve_APIs_and_actual_Core(self):
         for cohort in ('', 'guard'):
@@ -98,7 +76,7 @@ class ResidentCopiedReturns(unittest.TestCase):
                         expected = checked.api('run')
                     else:
                         self.assertEqual(checked.api('run'), expected)
-                    self.core_modes(checked, (cohort or 'main')+'-'+treatment)
+                    self.check_exports(checked, self.directory, (cohort or 'main')+'-'+treatment)
         copied = load(PACKET/'control/std/vector.vive', self.library)
         candidate = load(PACKET/'candidate/std/vector.vive', self.library)
         self.assertEqual(candidate.api(), copied.api())
@@ -126,7 +104,7 @@ class ResidentCopiedReturns(unittest.TestCase):
                 self.assertEqual(checked.functions['std.vector.'+name]['result'], result)
             # Source calls lower in a fresh function context; later Core inlining
             # must not mistake double's own return for its caller's loan return.
-            self.core_modes(checked, 'scalar-helpers')
+            self.check_exports(checked, self.directory, 'scalar-helpers')
 
     def test_resident_return_snapshots_nested_copyable_payloads(self):
         shapes = [
@@ -155,7 +133,7 @@ class ResidentCopiedReturns(unittest.TestCase):
                     load(root/'application.vive', self.library)
                     vendor.write_text(base+candidate)
                     admitted = load(root/'application.vive', self.library)
-                    self.core_modes(admitted, 'early-' + label)
+                    self.check_exports(admitted, self.directory, 'early-' + label)
             # Identical nominal and guard body, different incoming authority.
             anchor = 'pub guarded_copy(view vec:Vector,index:Count,selected:Bool)'
             self.assertEqual(base.count(anchor), 1)

@@ -1,36 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.WordExpressions
 import Vive.Core.Native.ScalarC.Layout
 import Vive.Core.Native.ScalarC.Branches
-import Vive.Core.LowWordPlan
+import Vive.Core.LowWord.Rules
 
 /-! The allowed C expressions for computations on unsigned words. -/
 
 namespace Vive.Core.Native.ScalarC.Workers
 open Vive.C.Scalar
 
+export Vive.C.Scalar.WordExpressions (masked wordBinary compare small shift32)
+
 abbrev WordArg (w : Worker) (a : Arg) := ArgType w IntDomain.word.rep a
-
-def masked (x : Expr) := Expr.binary .band x (.literal .int 63)
-
-def wordBinary (f : Bin) (x y : Expr) : Expr :=
-  match f with
-  | .add => .binary .add x y
-  | .sub => .binary .sub x y
-  | .mul => .binary .mul x y
-  | .mulHi => WordProduct.high (WordProduct.full x y)
-  | .band => .binary .band x y
-  | .bor => .binary .bor x y
-  | .xor => .binary .xor x y
-  | .shl => .binary .shl x (masked y)
-  | .shr => .binary .shr x (masked y)
-  | .order => .binary .add
-      (.cond (.binary .lt x y) (.literal .u64 0) (.literal .u64 1))
-      (.cond (.binary .gt x y) (.literal .u64 1) (.literal .u64 0))
-  | .ashr w => SignedShift.word w x y
-  | .lanes op w => .wordLanes op w x y
-
-def compare (f : Cmp) (x y : Expr) : Expr :=
-  .binary (match f with | .eq => .eq | .lt => .lt | .le => .le) x y
 
 def selection (cmp : Cmp) (x y t f : Arg) (l r yes no : Expr) : Expr :=
   if StoredWord.selectsMin cmp x y t f then .wordExtreme false l r
@@ -75,8 +56,6 @@ def bounds (q : CheckedProc) : Bounds q := Thunk.mk fun _ => StoredWord.analyze 
 def fits32 (plan : StoredWord.Plan q) (pc : Nat) (a : Arg) : Bool :=
   (plan.upper? pc a).any (· < 2^32)
 
-def small (e : Expr) := Expr.cast .u32 e
-
 def Formula.mask32At (homes : Homes) : Formula → Option Expr
   | .binary .band x y => do
     guard (LowWord.smallMask x || LowWord.smallMask y)
@@ -84,10 +63,6 @@ def Formula.mask32At (homes : Homes) : Formula → Option Expr
   | _ => none
 
 abbrev Formula.mask32 (w : Worker) := Formula.mask32At (layout w)
-
-def shift32 (x : Expr) (n : UInt64) : Expr :=
-  let k := n.toNat % 64
-  if k < 32 then .binary .shr (small x) (.literal .int k) else .literal .u64 0
 
 def clippedLimit (x : Expr) : Expr :=
   let word := Expr.cast .u64 x
@@ -201,18 +176,20 @@ def checkTarget (plan : Bounds q) (pc : Nat) (wide raw : Homes) (form : Formula)
     some ⟨.narrow plan.get narrowed⟩
   else none
 
-private def checkAssign (plan : Bounds q) (pc : Nat) (w : Worker) (pcs : List Nat) (dst : Nat) (form : Formula)
-    (b : Block) (yes no : Nat) : Option (PLift (WordRule q pc w pcs (.step (form.source dst) yes no) b)) := do
-  let expr ← assigned b
-  match var : binding w dst with
-  | none => none
-  | some out =>
+private def checkAssign (plan : Bounds q) (pc : Nat) {w : Worker} (vars : Bindings w)
+    (pcs : List Nat) [DecidablePred (· ∈ pcs)] (dst : Nat) (form : Formula) (b : Block) (yes no : Nat) :
+    Option (PLift (WordRule q pc w pcs (.step (form.source dst) yes no) b)) :=
+  letI := vars.argType
+  do
+    let expr ← assigned b
+    let ⟨out,var⟩ ← vars.read dst
     if h : form.typed w ∧ out.ty = .u64 ∧ yes ∈ pcs ∧ assignment out expr yes = b then
-      let target ← checkTarget plan pc (layout w) (layout w) form expr
-      return ⟨h.2.2.2 ▸ WordRule.assign h.1 target.down var h.2.1 h.2.2.1⟩
+      let target ← checkTarget plan pc vars.homes vars.homes form expr
+      have rendered : Target q pc w form expr := by simpa only [vars.homes_eq] using target.down
+      return ⟨h.2.2.2 ▸ WordRule.assign h.1 rendered var h.2.1 h.2.2.1⟩
     else none
 
-def checkBranch (plan : Bounds q) (pc : Nat) (homes : Homes) (pcs : List Nat) (cmp : Cmp)
+def checkBranch (plan : Bounds q) (pc : Nat) (homes : Homes) (pcs : List Nat) [DecidablePred (· ∈ pcs)] (cmp : Cmp)
     (x y : Arg) (yes no : Nat) (b : Block) : Option (PLift (Branch q pc homes pcs cmp x y yes no b)) := do
   match l : homes.arg x, r : homes.arg y with
   | some a,some c =>
@@ -237,15 +214,18 @@ def writes : (op : Op) → Option (Write op)
   | .select f dst x y t n => some ⟨dst,.select f x y t n,rfl⟩
   | _ => none
 
-def checkWord (plan : Bounds q) (pc : Nat) (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PLift (WordRule q pc w pcs i b)) :=
+def checkWord (plan : Bounds q) (pc : Nat) {w : Worker} (vars : Bindings w) (pcs : List Nat) [DecidablePred (· ∈ pcs)]
+    (i : Instr) (b : Block) : Option (PLift (WordRule q pc w pcs i b)) :=
+  letI := vars.argType
   match i with
   | .step (.cmp f x y) yes no =>
     if h : WordArg w x ∧ WordArg w y then
-      (checkBranch plan pc (layout w) pcs f x y yes no b).map (fun proof => ⟨.branch h.1 h.2 proof.down⟩)
+      (checkBranch plan pc vars.homes pcs f x y yes no b).map fun proof =>
+        ⟨.branch h.1 h.2 (vars.homes_eq ▸ proof.down)⟩
     else none
   | .step op yes no => do
     let ⟨dst,formula,same⟩ ← writes op
-    let checked ← checkAssign plan pc w pcs dst formula b yes no
+    let checked ← checkAssign plan pc vars pcs dst formula b yes no
     return ⟨same ▸ checked.down⟩
   | _ => none
 

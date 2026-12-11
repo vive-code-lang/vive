@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Declarations.Headers
+import Vive.Surface.Intrinsic
+import Vive.Surface.Syntax
 
 namespace Vive.Surface.Parser
 open scoped Pass.Recursion
@@ -10,15 +12,14 @@ open scoped Pass.Recursion
 
 /-- Scan the balanced extent without advancing the declaration reader.
 The first closing token at depth one delimits the original source slice. -/
-def closeAt (l r : String) (ts : Array Token) (i depth : Nat) : Parse Nat := do
+def closeAt (l r : String) (ts : Array Token) (i depth : Nat) : Parse Nat :=
   if h : i < ts.size then
     let t := ts[i]
     let next := nextDepth l r t.text depth
-    if t.text == r && next == 0 then return i+1
-    if t.text == "<eof>" then syntaxError t s!"expected {r}, found <eof>"
-    closeAt l r ts (i+1) next
-  else
-    syntaxError (← peek) s!"expected {r}"
+    if t.text == r && next == 0 then pure (i+1)
+    else if t.text == "<eof>" then syntaxError t s!"expected {r}, found <eof>"
+    else closeAt l r ts (i+1) next
+  else do syntaxError (← peek) s!"expected {r}"
 termination_by ts.size - i
 
 def balancedEnd (l r : String) : Parse Nat := do
@@ -96,12 +97,16 @@ def typeParameters (role : ModuleRole) : Parse (Array Token) := do
     parseError (← peek) "S_UNSUPPORTED" "numeric template headers require exactly one type parameter"
   return #[binder]
 
+def opensBody (t : Token) := t.text == "{" || t.text == "=>"
+
 def resultContract (isPublic : Bool) (role : ModuleRole) (binders : Array Token) (params : Array ParamDecl) :
     Parse (Option TypeRef) := do
   if ← accept "->" then return some (← typeRef)
-  unless !isPublic && role != .interface && binders.isEmpty &&
-      params.all (fun p => p.mode == .value) && (← peek).text == "{" do
-    parseError (← peek) "S_UNSUPPORTED" "an explicit return contract is required"
+  let start ← peek
+  unless !isPublic && role != .interface && binders.isEmpty && opensBody start do
+    parseError start "S_UNSUPPORTED" "an explicit return contract is required"
+  if let some p := params.find? (!·.permitsInferredReturn) then
+    parseError p.name "S_UNSUPPORTED" s!"write the type of {p.name.text} for {p.mode.spelling} access"
   return none
 
 def checkTemplate (binders : Array Token) (params : Array ParamDecl) (result : Option TypeRef) : Parse Unit := do
@@ -109,10 +114,10 @@ def checkTemplate (binders : Array Token) (params : Array ParamDecl) (result : O
   if let some p := params.find? (fun p => p.mode != .value || p.type.isNone) then
     parseError p.name "S_UNSUPPORTED" "numeric template parameters require explicit contracts and value access"
   unless (match result with
-    | some (.named ty) => ty.text == binder.text || ty.text == "Bool"
+    | some (.named ty) => ty.text == binder.text || Intrinsic.boolean ty.text
     | _ => false) do
     parseError binder "S_UNSUPPORTED" "numeric template result must be its type parameter or intrinsic Bool"
-  unless (← peek).text == "{" do
+  unless opensBody (← peek) do
     parseError (← peek) "S_UNSUPPORTED" "numeric template headers require an ordinary body without effects or provider binding"
 
 def signature (isPublic : Bool) (role : ModuleRole) (binders : Array Token) : Parse FunctionDecl := do
@@ -132,6 +137,14 @@ def providerArgs : Parse (Array Token) := do
   expect "]"
   return args
 
+/-- Both body forms retain their authored endpoints for diagnostics and edits. -/
+def valueBody : Parse (Array Stmt) := do
+  let head ← peek
+  unless head.text == "=>" do return ← block
+  discard take
+  let stmt ← returned head expression
+  return #[← locatedStatement head stmt]
+
 def definition (f : FunctionDecl) : Parse FunctionDecl := do
   if ← accept "=" then
     let target ← identifier
@@ -140,7 +153,7 @@ def definition (f : FunctionDecl) : Parse FunctionDecl := do
     return {f with body := .provider target args}
   if ← accept ";" then return f
   let opening ← peek
-  let statements ← block
+  let statements ← valueBody
   let c ← get
   return {f with body := .statements statements,bodySpan := some (opening,c.tokens[c.pos-1]!)}
 

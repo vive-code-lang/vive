@@ -24,8 +24,8 @@ theorem left (active : i < mid) (pick : j < hi → (ordering w).le (src.map i) (
   have next : Gathering w src out lo mid hi (i+1) j (k+1) :=
     Progress.left h.pair here active pick (dst.at_write low (src.sized i)) (fun _ p => dst.kept (by omega))
   refine Indices.store (g.body.site 17) dst (j := src.map i) rfl rfl rfl low fit ?_
-  refine At.compute (g.body.site 18) 10 (inc k) rfl ?_
-  refine At.compute (g.body.site 19) 8 (inc i) rfl (At.jump (g.body.site 20) ?_)
+  refine At.bin (g.body.site 18) (inc k) rfl ?_
+  refine At.bin (g.body.site 19) (inc i) rfl (At.jump (g.body.site 20) ?_)
   have changed : Indices.Changed lo hi dst out := .write ⟨here.output.1,inside⟩
   exact prior (At.rebase (more (i+1) j out size next) rfl) changed
 
@@ -39,8 +39,8 @@ theorem right (active : j < hi) (pick : i < mid → (ordering w).le (src.map j) 
   have next : Gathering w src out lo mid hi i (j+1) (k+1) :=
     Progress.right h.pair here active pick (dst.at_write low (src.sized j)) (fun _ p => dst.kept (by omega))
   refine Indices.store (g.body.site 23) dst (j := src.map j) rfl rfl rfl low fit ?_
-  refine At.compute (g.body.site 24) 10 (inc k) rfl ?_
-  refine At.compute (g.body.site 25) 9 (inc j) rfl (At.jump (g.body.site 26) ?_)
+  refine At.bin (g.body.site 24) (inc k) rfl ?_
+  refine At.bin (g.body.site 25) (inc j) rfl (At.jump (g.body.site 26) ?_)
   have changed : Indices.Changed lo hi dst out := .write ⟨here.output.1,inside⟩
   exact prior (At.rebase (more i (j+1) out size next) rfl) changed
 

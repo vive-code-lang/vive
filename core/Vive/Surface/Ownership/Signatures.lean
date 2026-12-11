@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Ownership.Model
+import Vive.Surface.Ownership.Shape
 
 namespace Vive.Surface.Ownership.Signatures
 
@@ -7,6 +7,12 @@ namespace Vive.Surface.Ownership.Signatures
 def privateViewInference (d : Decl) (fn : FunctionDecl) : Bool :=
   !d.isPublic && fn.typeParameters.isEmpty && (fn.body matches .statements _) &&
     fn.params.any (fun p => p.mode == .view && p.type.isNone)
+
+/-- A value inferred at a private input or result cannot introduce custody.
+    The type must name a scalar or a closed copyable product or sum. -/
+@[inline] def inferredValue (env : TypeEnv) (ty : Ty) : Bool :=
+  (coreType? env ty).isNone && !env.hasResident ty &&
+    (env.isRecord ty || env.isOutcome ty || env.isScalar ty)
 
 /-- The prepared Source nominal and its exact finalizer establish this ordinary
     retained input. Carrier spellings never equate different Source resources. -/
@@ -20,6 +26,17 @@ def inferredViewResource (env : TypeEnv) (ty : Ty) : Bool := Id.run do
       | .result good bad => env.isScalar good && env.isScalar bad
       | _ => false)
 
+/-- A direct relay of an owning result needs its own return contract.
+    Check the declared producer before a caller tries to match its result.
+    A bare outcome tag can instead construct a copyable alternative. -/
+private def owningRelay (env : TypeEnv) (body : FunctionBody) : Bool := Id.run do
+  let .statements #[.ret _ (some (.call target _))] := body | return false
+  unless env.signatures[target.text]?.any (fun f => env.isLinear f.result) do return false
+  let tag := target.tagName
+  for (_, arms) in env.sums do
+    if arms.any (·.1 == tag) then return false
+  return tag != "Ok" && tag != "Err"
+
 /-- Check visibility before a private owning product can be treated as an
     external ABI. Source calls establish transfers from the resolved modes. -/
 def admit (env : TypeEnv) (units : Array (String × ParsedModule)) (publicNames : Std.HashSet String := {}) : Except String Unit := do
@@ -30,6 +47,9 @@ def admit (env : TypeEnv) (units : Array (String × ParsedModule)) (publicNames 
     for d in m.declarations do
       match d.value with
       | .function f =>
+        if f.result.isNone && !env.signatures.contains d.name.text && owningRelay env f.body then
+          let site := (f.bodySpan.map (·.1) |>.getD d.name).toSite
+          failAt path site "S_UNSUPPORTED" "an explicit return contract is required"
         let types := (f.params.filterMap (·.type) ++ f.result.toArray).map env.resolve
         let isPublic := d.isPublic || publicNames.contains d.name.text
         if !(f.body matches .statements _) && types.any (fun t => env.hasRecord t && env.ownerCount t > 0) then
@@ -74,14 +94,13 @@ def imported (env : TypeEnv) (headers : Array (String × String × Array ParamDe
 /-- Value inference cannot introduce a move or borrow. Destructive inputs
     always transfer the complete nominal place, whichever arm is active. -/
 def resolved (m : CheckedModule) : Except String CheckedModule := do
-  let model := Model.infer m.types
   let mut inputs := m.types.residentInputs
   for f in m.functions do
     let .function decl := f.decl.value | continue
     if m.types.hasResident f.result && !m.types.residentProducers.contains f.decl.name.text then
       failAt f.path f.decl.name.toSite "S_RESOURCE" "only a checked producer can return a resident"
     for p in decl.params, (_,t) in f.params do
-      unless model.linear t do continue
+      unless m.types.isLinear t do continue
       if p.type.isNone && p.mode != .view then
         failAt f.path p.name.toSite "S_RESOURCE" "owner inputs require an explicit type and access mode"
       if !m.types.isResource t && p.mode != .take then

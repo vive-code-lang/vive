@@ -30,9 +30,10 @@ structure PreparedInput (i : Input) : Prop where
 theorem inputs (h : Surface.Program.exportInputs p keys path = .ok i) : PreparedInput i := by
   unfold Surface.Program.exportInputs at h
   simp only [pure_bind] at h
-  obtain ⟨_,_,afterRoots⟩ := Core.Result.bind_ok h
-  obtain ⟨_,_,afterNames⟩ := Core.Result.bind_ok afterRoots
+  obtain ⟨_,_,afterNames⟩ := Core.Result.bind_ok h
   split at afterNames
+  -- The provider imports, when needed, are collected before the worker loop.
+  case' isFalse => obtain ⟨_,_,afterNames⟩ := Core.Result.bind_ok afterNames
   all_goals
     obtain ⟨batch,rows,ready⟩ := Core.Result.bind_ok afterNames
     cases Except.ok.inj ready

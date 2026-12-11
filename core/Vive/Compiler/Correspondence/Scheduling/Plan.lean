@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Order
-import Vive.Core.Reference.Scheduler
+import Vive.Analysis.Reachable.Certify
+import Vive.Compiler.Correspondence.Alignment.Graph
+import Vive.Compiler.Correspondence.Link.Pairs
+import Vive.Core.Parallel.Site
+import Vive.Core.ValueInputs
 
 /-!
 For scheduler execution, a split is one dispatch. Visiting the three
@@ -12,10 +15,7 @@ pair of procedures; the numbering can differ across graphs.
 namespace Vive.Compiler.Correspondence.Scheduling
 open Core Analysis.Reachable
 
-/-- The bank interpreter reads these fields when updating or releasing
-    the physical slots of a frame. -/
-def bankLayout (d : Proc) : List (Nat × Ty × Bool) :=
-  d.slots.zipIdx.map fun (s,i) => (i, s.ty, ValueInputs.retained d i)
+open ValueInputs (bankLayout)
 
 abbrev Header (a b : CheckedProc) :=
   Link.SameFrame a.decl b.decl ∧ a.decl.name = b.decl.name ∧
@@ -184,32 +184,20 @@ private def body (p : Checked) (scope : Scope) (a b : CheckedProc) :
     Result (PLift (Body p scope a b)) := do
   if same : Header a b then
     if foreign : a.decl.nativeLeaf.isSome then return ⟨⟨same,fun h => by simp [h] at foreign⟩⟩
-    match scan : reachableFromRoots [(0,0)] (edges p scope a b) with
-    | .error e => throw e
-    | .ok pairs =>
-      return ⟨⟨same,fun _ => ⟨Point p scope a b,.root (by simp),fun i j reached => by
-        obtain ⟨_,coverage,closed⟩ := reachableFromRoots_exact scan
-        obtain ⟨cs,move,inside⟩ := closed (i,j) ((coverage _).mpr reached)
-        cases got : describe p scope a b i j with
-        | error _ => simp [edges,got,Except.map] at move
-        | ok fact =>
-          simp only [edges,got,Except.map,Except.ok.injEq] at move
-          exact fact.close (fun x member => (coverage x).mp (inside x (move ▸ member)))⟩⟩⟩
+    let transitions ← certifyFromRoots [(0,0)] (edges p scope a b)
+    return ⟨⟨same,fun _ => ⟨Point p scope a b,.root (by simp),fun i j reached => by
+      obtain ⟨_,move⟩ := transitions.down reached
+      cases got : describe p scope a b i j with
+      | error _ => simp [edges,got,Except.map] at move
+      | ok fact => exact fact.close (fun _ member => .step reached (by simp [edges,got,Except.map]) member)⟩⟩⟩
   else throw s!"{a.decl.name}: scheduler frames or native identities differ"
 
 abbrev Covered (p q : Checked) (scope : Scope) (name : String) :=
-  ∃ a b, p.findProc? name = some a ∧ q.findProc? name = some b ∧ Body p scope a b
+  Link.Paired p q name name (Body p scope)
 
 private def allBodies (p q : Checked) (scope : Scope) :
-    (rest : List String) → Result (PLift (∀ n ∈ rest, Covered p q scope n))
-  | [] => .ok ⟨by simp⟩
-  | n :: ns => do
-    match before : p.findProc? n, after : q.findProc? n with
-    | some a,some b =>
-      let one ← body p scope a b
-      let more ← allBodies p q scope ns
-      return ⟨List.forall_mem_cons.mpr ⟨⟨a,b,before,after,one.down⟩,more.down⟩⟩
-    | _,_ => throw s!"missing scheduled procedure '{n}'"
+    Result (PLift (∀ n ∈ scope.names, Covered p q scope n)) :=
+  Link.checkPairs p q scope.names (body p scope) fun n => s!"missing scheduled procedure '{n}'"
 
 structure Certificate (p q : Checked) (root : String) (pace : Pace := .clock) where
   names : List String
@@ -225,7 +213,7 @@ def certify (p q : Checked) (root : String) (pace : Pace := .clock) : Result (Ce
   let names := p.procs.map (·.decl.name)
   if inside : root ∈ names ∧ localWorker p root then
     let mayRefuse := fallible p q
-    return ⟨names,mayRefuse,rfl,inside.1,inside.2,(←allBodies p q ⟨names,pace,mayRefuse⟩ names).down⟩
+    return ⟨names,mayRefuse,rfl,inside.1,inside.2,(←allBodies p q ⟨names,pace,mayRefuse⟩).down⟩
   throw s!"missing local scheduler entry '{root}'"
 
 end Vive.Compiler.Correspondence.Scheduling

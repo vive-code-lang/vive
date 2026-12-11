@@ -61,15 +61,32 @@ Mode 1 reads the value 17 from the owner. Mode 3 acquires the owner and takes th
 
 ## Choose a focused runner
 
-After `./dev build`, run one file from the repository root with `python3 core/tests/integration/source_forms/NAME.py`. Each script creates its own temporary inputs or build products.
+From the repository root, run `./dev check source --test core/tests/integration/source_forms/NAME.py` to build that client's prerequisites and run it. Each script creates its own temporary inputs or build products.
 
 | Change | Runner and observation |
 | --- | --- |
 | Additive exit declarations | [check.py](check.py) reads two results on success, takes a clean refusal and checks invalid names or missing initialization. |
 | Propagated refusals | [propagate.py](propagate.py) follows owner transfer, cleanup, native faults and a long chain of guards. |
-| Calling a procedure with separate output sets | [logical_calls.py](logical_calls.py) reads tuple or partial results inside the caller before crossing the C ABI. |
+| Calling a procedure with separate output sets | The [logical callers](logical_calls.py) read tuple or partial results inside the caller before crossing the C ABI. |
 | Generics and loans across the Surface–Core boundary | [frame_places.py](frame_places.py) checks split outputs, owner transfer and borrow origins across calls and packages. |
 | Hexadecimal literals | [hex.py](hex.py) exercises masks, maximum-word arithmetic and invalid literals. |
 | Bitwise union | [word_or.py](word_or.py) compares Reference with compiled C and its Rust binding. |
 
 The same source suite includes [integer ranges](../integers/README.md), [objects](../objects/README.md), [typed views](../object_views/README.md), [allocators](../allocators/README.md), [C providers](../object_providers/README.md), [callbacks](../foreign_callback/README.md) and [plugin interfaces](../open_interface/README.md). For a generated corpus, use the [differential suite](../differential/README.md).
+
+### Framed procedures
+
+Run `./dev check source --match frame_places` to replay the [framed clients](frame_places/) together. Use `--match frame_places/ownership.py` for loan and refusal cases, or `--match frame_places/declarations.py` for fields and generated statements. Each group replays its scalar cases through Reference and C.
+
+Only [inputs](frame_places/inputs.py) and [transfers](frame_places/transfers.py) require the proof reader. [Exports](frame_places/exports.py) uses the Surface compiler and [package calls](frame_places/package.py) uses the package driver.
+
+### Logical calls
+
+`./dev check source --match logical_calls` runs the [clients](logical_calls/) in parallel. Select `logical_calls/native_` for the groups that need only `nativeC` and a C compiler. The other groups also check `sourceFramed` coverage. The [declaration tests](logical_calls/declarations.py) inspect Surface signatures.
+
+For example, build and run the [window tests](logical_calls/windows.py), then repeat just the returned-window case with the same tools.
+
+```sh
+./dev check source --match logical_calls/windows.py
+python3 core/tests/integration/source_forms/logical_calls.py -k returned_windows
+```

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Admission.Dynamic.Engine.Stack
-import Vive.Core.Reference.WorkerExecution
+import Vive.Core.Reference.InstructionStep
 import ViveProofs.Scheduling.Admission.Dynamic.Passage
 
 namespace ViveProofs.Scheduling.Admission.Dynamic
@@ -8,7 +8,6 @@ open Vive.Core Reference
 
 open Machine (Frame Continuation Next)
 open Provider.Replay (Request request?)
-open ParallelReturn (withCaller resumeCaller advance_with_caller)
 open ViveProofs.Concurrency.Serial (Known)
 variable {e : Engine σ} {p : Checked} {pol : RunPolicy} {f : Frame}
 
@@ -28,7 +27,7 @@ theorem continuing (run : e.Passage p pol f ks x count result_ z) {y : Memory ×
     exact ⟨_,rfl,rest⟩
 
 private theorem place (first : e.Passage p pol f ks x i exit_ y) (ret : exit_ = .returned tag slots)
-    (rest : e.Passage p pol (resumeCaller saved tag slots) tail y j out z) :
+    (rest : e.Passage p pol (saved.resume tag slots) tail y j out z) :
     e.Passage p pol f (ks ++ saved :: tail) x (i+j) out z := by
   induction first with
   | stop last =>
@@ -40,13 +39,13 @@ private theorem place (first : e.Passage p pol f ks x i exit_ y) (ret : exit_ = 
     exact .more (step.under saved tail) (ih ret rest)
 
 theorem attach (first : e.Passage p pol f [] x i (.returned tag slots) y)
-    (rest : e.Passage p pol (resumeCaller saved tag slots) tail y j out z) :
+    (rest : e.Passage p pol (saved.resume tag slots) tail y j out z) :
     e.Passage p pol f (saved :: tail) x (i+j) out z := first.place rfl rest
 
 private theorem separate (run : e.Passage p pol f whole x n result_ z) (where_ : whole = ks ++ saved :: stack)
     (ret : result_ = .returned tag slots) :
     ∃ i j ok out y, i+j = n ∧ e.Passage p pol f ks x i (.returned ok out) y ∧
-      e.Passage p pol (resumeCaller saved ok out) stack y j result_ z := by
+      e.Passage p pol (saved.resume ok out) stack y j result_ z := by
   induction run generalizing ks with
   | stop last =>
     rw [where_,ret] at last
@@ -68,7 +67,7 @@ private theorem separate (run : e.Passage p pol f whole x n result_ z) (where_ :
 
 theorem cut (run : e.Passage p pol f (saved :: stack) x n (.returned tag slots) z) :
     ∃ i j ok out y, i+j = n ∧ e.Passage p pol f [] x i (.returned ok out) y ∧
-      e.Passage p pol (resumeCaller saved ok out) stack y j (.returned tag slots) z :=
+      e.Passage p pol (saved.resume ok out) stack y j (.returned tag slots) z :=
   run.separate (ks := []) rfl rfl
 
 end Passage
@@ -80,7 +79,7 @@ theorem Transition.unique (a : Transition p pol f ks mem b out r) (h : Transitio
   Engine.step.unique (e := Engine.fixed) a h
 
 theorem Transition.under (step : Transition p pol f ks mem b next r) (saved : Continuation) (tail : List Continuation) :
-    Transition p pol f (ks ++ saved :: tail) mem b (withCaller saved tail next) r :=
+    Transition p pol f (ks ++ saved :: tail) mem b (Machine.stacked (saved :: tail) next) r :=
   Engine.step.under (e := Engine.fixed) step saved tail
 
 namespace Passage
@@ -91,13 +90,13 @@ theorem continuing (run : Passage p pol f ks x count result_ z) {y : State}
   Engine.Passage.continuing (e := Engine.fixed) run step
 
 theorem attach (first : Passage p pol f [] x i (.returned tag slots) y)
-    (rest : Passage p pol (resumeCaller saved tag slots) tail y j out z) :
+    (rest : Passage p pol (saved.resume tag slots) tail y j out z) :
     Passage p pol f (saved :: tail) x (i+j) out z :=
   Engine.Passage.attach (e := Engine.fixed) first rest
 
 theorem cut (run : Passage p pol f (saved :: stack) x n (.returned tag slots) z) :
     ∃ i j ok out y, i+j = n ∧ Passage p pol f [] x i (.returned ok out) y ∧
-      Passage p pol (resumeCaller saved ok out) stack y j (.returned tag slots) z :=
+      Passage p pol (saved.resume ok out) stack y j (.returned tag slots) z :=
   Engine.Passage.cut (e := Engine.fixed) run
 
 end Passage

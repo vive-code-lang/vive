@@ -2,12 +2,22 @@
 
 Generated workers call the runtime for storage, host services and platform operations. If you are linking a worker, follow the [native export guide](../tools/native.md) for the headers and source files your profile needs. If you are changing a worker, trace the operation from its checked source to the host service it calls. The [Core design](../DESIGN.md#implementation-boundary) describes which parts the model covers.
 
+## Include the host or worker header
+
+A generated C or C++ declaration that uses host state includes [vive_abi.h](vive_abi.h). It supplies view and storage layouts, typed loans, reusable word workspaces and disposers. A host that also calls worker helpers directly should include [vive_core.h](vive_core.h) itself. When shipping generated C, keep the runtime headers together. The [Python staging command](../../python/README.md) copies the full set.
+
+With C++20, define `VIVE_CPP_SPANS` before including a generated header to use [`get_if` for fresh results](vive_results.h). [Plain range adapters](vive_spans.h) borrow a contiguous view for the duration of the call. Retained loans, bound calls, wrapped owners and callbacks use [vive_borrowed.h](vive_borrowed.h). Include that header directly when you need its adapters independently of an exported signature.
+
+The [worker preamble](../Vive/Core/Native/Callable.lean) depends on the reachable types of each worker or inline package body. A scalar worker imports word operations and range checks for result pointers. Views, buffers and sparse slots add their own helpers. [vive_core.h](vive_core.h) lists all worker helpers in dependency order. Lean proof clients use the [runtime header reader](../Vive/C/RuntimeHeader.lean) to expand those includes in source order before checking layouts, conditional macros and function bodies.
+
 ## Find the implementation
 
 | Operation | Where to look |
 | --- | --- |
 | Collection operations | The [standard library](../std/README.md) implements the algorithms, including [structural keys](../std/structural_keys.vive). [Packed-byte map elaboration](../Vive/Core/ByteMap.lean) produces checked instructions. |
-| Layout, transfers and disposal | The [native emitter](../Vive/Core/Native/Emitter.lean) generates typed assignments and calls into [storage and host view support](vive_core.h). `CLayout.emitDrop` generates traversal for structural disposal. |
+| Layout, transfers and disposal | The [native emitter](../Vive/Core/Native/Emitter.lean) generates typed assignments and calls into the [host range checks](vive_ranges.h) and [view and copy helpers](vive_views.h). `CLayout.emitDrop` generates traversal for structural disposal. |
+| Word operations | [Arithmetic, bit counts and lane masks](vive_words.h). |
+| Owning storage | [Word owners, dense buffers and compaction cursors](vive_buffers.h) and [sparse slot membership and relocation](vive_slots.h). |
 | Heap allocation | [Allocation result](allocation.h) preserves the observable success or refusal. [Allocator fixture](../tests/integration/allocators/README.md) exercises a host allocator. |
 | Service state and concurrency | [runtime.c](runtime.c) and [runtime.h](runtime.h) manage saved words and thread launch. The [channel](channel.h), [publication](publication.h) and [transaction](transaction.h) adapters implement the service protocols. |
 | Process and OS facilities | [Program startup](program.c), [OS operations](os.c), [synchronization](sync.c) and [owned channels](owned_channel.c). |

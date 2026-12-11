@@ -1,0 +1,196 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLiterals.Decode
+import Vive.Surface.Syntax.Cursor
+import Vive.Surface.Frame.Codes.Data
+import Vive.Surface.Frame.Family.Template
+
+/-! Read template names, place paths and literal rows. Calls and table
+    arguments share this grammar before any collection is resolved. -/
+namespace Vive.Surface.Frame
+open scoped Pass.Recursion
+namespace Family
+
+def indexSymbol (word : String) := placeName word || (Codes.qualified? word).isSome
+
+def indexKey : Parse String := do
+  let i ← take
+  if ← accept ":" then
+    unless Identifier.valid i.text do syntaxError i "expected a code family"
+    expect ":"
+    let member ← Parser.fieldLabel
+    return i.text ++ "::" ++ member.text
+  unless indexSymbol i.text do discard (number i)
+  return i.text
+
+def index : Parse String := do
+  if ← accept "@" then return "@" ++ (← indexKey)
+  indexKey
+
+/-- A space before a list starts the next bare template argument. -/
+def nextIndex (bare : Bool) : Parse Bool := do
+  if bare then
+    let s ← get
+    unless Template.adjacent s.tokens (s.pos-1) do return false
+  accept "["
+
+/-- An indexed place is substituted as written. Each use resolves the
+    index in its own expression context. -/
+def indices (stem : String) (bare : Bool) : Parse String := do
+  let mut path := stem
+  while ← nextIndex bare do
+    let i ← index
+    expect "]"
+    path ← referenceFields (path ++ "[" ++ i ++ "]")
+  return path
+
+def qualified (symbol : String) (bare : Bool) : Parse String := do
+  if ← accept ":" then
+    expect ":"
+    let member ← take
+    unless member.text == "*" || Identifier.valid member.text do
+      syntaxError member "expected a code member name or '*'"
+    return ← referenceFields (symbol ++ "::" ++ member.text)
+  indices symbol bare
+
+/-- When a nested table forwards a place, the outer row has already
+    joined its fields and indices into one cell. -/
+def pathCell (s : String) :=
+  (Lexer.letter (Lexer.byteAt s 0) || privateName s) && (s.contains '[' || s.contains '.')
+
+def placeCell (s : String) := placeName s || pathCell s
+
+/-- Forward a table or parenthesized expression as one cell. Authored
+    opening and closing delimiters are always separate tokens. -/
+def groupCell (s : String) :=
+  (s.front == '[' && s.back == ']') || (s.front == '(' && s.back == ')')
+
+def value (bare := false) : Parse String := do
+  let t ← take
+  if t.text.startsWith "\"" then
+    if let .error e := Core.ByteLiterals.decode t.text then syntaxError t e
+    return t.text
+  if placeCell t.text then
+    qualified (← referenceFields t.text) bare
+  else if t.text.front.isDigit || (Codes.qualified? t.text).isSome || groupCell t.text then
+    return t.text
+  else syntaxError t "expected a symbol, integer, or byte literal"
+
+/-- Static rows also admit single infix tokens. Call payloads keep the value grammar. -/
+def rowValue : Parse String := do
+  let t ← peek
+  if Parser.power t.text == 0 then value else
+    let s ← get
+    let next ← peekAt 1
+    let i := s.pos - 1
+    let left := s.pos == 0 || !Template.adjacent s.tokens i || ["[","(",","].contains s.tokens[i]!.text
+    let right := !Template.adjacent s.tokens s.pos || [",","]",")","<eof>"].contains next.text
+    if left && right then return (← take).text
+    syntaxError t "expected a standalone infix operator"
+
+def series (item : Parse α) (more : Parse Bool) : Parse (Array α) := do
+  let mut out := #[]
+  repeat
+    out := out.push (← item)
+    unless ← more do break
+  return out
+
+/-- The first row establishes the width of a named table. Commas
+    delimit rows, or cells inside a parenthesized row. -/
+def moreTableCells : Parse Bool := do
+  let t ← peek
+  return t.text != "," && t.text != "<eof>"
+
+def tableRow : Parse (Array String) := do
+  if ← accept "(" then
+    let fields ← series rowValue (accept ",")
+    expect ")"
+    return fields
+  series rowValue moreTableCells
+
+def moreTableRows : Parse Bool := do
+  unless ← accept "," do return false
+  return (← peek).text != "<eof>"
+
+def locatedRow : Parse (Nat × Array String) := do
+  return ((← peek).column,← tableRow)
+
+def tableLine : Parse (Array (Nat × Array String)) := series locatedRow moreTableRows
+
+def tableName : Parse Token := do
+  expect "static"
+  expect "table"
+  identifier
+
+/-- An enclosing expansion can join a braced name into one token
+    or supply the private symbol of a statement fragment. -/
+def joinedName (key : String) : Bool :=
+  privateName key || (key.front == '{' && key.back == '}' && validName (unbraced key))
+
+def parameter (joined : Bool) : Parse String := do
+  if ← accept "{" then
+    let name ← identifier
+    expect "}"
+    return "{" ++ name.text ++ "}"
+  if joined && joinedName (← peek).text then return (← take).text
+  return (← identifier).text
+
+def boundNames (selection : Bool) (names : List String) : List String :=
+  if selection then names.filter (· != "_") else names
+
+/-- Commas separate parenthesized names. A plain static header ends at
+    'in', so it can bind several names without punctuation. -/
+def moreNames (tuple selection : Bool) : Parse Bool := do
+  if tuple then return ← accept ","
+  if selection then
+    let next := (← peek).text
+    return next != "in" && next != "<eof>"
+  return false
+
+def parameters (tuple : Bool) (joined selection := false) : Parse (Array String) := do
+  let names ← series (parameter joined) (moreNames tuple selection)
+  if tuple then expect ")"
+  unless Vive.allDistinct ((boundNames selection names.toList).map unbraced) do
+    syntaxError (← peek) "duplicate family parameter"
+  return names
+
+def cells (read : Parse α) (arity : Nat) (out : Array α) (comma := true) : Parse (Array α) :=
+  match arity with
+  | 0 => pure out
+  | n+1 => do
+    if comma && !out.isEmpty then expect ","
+    cells read n (out.push (← read)) comma
+
+def row (tuple : Bool) (arity : Nat) : Parse (Array String) := do
+  if tuple then expect "("
+  let out ← cells rowValue arity #[] tuple
+  if tuple then expect ")"
+  return out
+
+def separator (multiline : Bool) (scalar := false) : Parse Bool := do
+  if ← accept "]" then return false
+  let next ← peek
+  if scalar && next.text != "," && next.text != "<eof>" then return true
+  expect ","
+  if multiline && (← peek).line > next.line then
+    if ← accept "]" then return false
+  return true
+
+def literal (arity : Nat) : Parse (Array (Array String)) := do
+  let opening ← peek
+  expect "["
+  if ← accept "]" then return #[]
+  let first ← peek
+  let tuple := first.text == "("
+  series (row tuple arity) (separator (first.line > opening.line) (!tuple && arity == 1))
+
+end Family
+
+/-- Read a complete declaration, call or table row at its source location. -/
+def DeclarationFamily.readLine (p : Parse α) (path line : String) (number : Nat) : Except String α := do
+  let tokens ← lexFrame path line number
+  let (value,next) ← Pass.finish p {path,tokens}
+  if next.pos+1 == tokens.size then return value
+  let found := tokens[next.pos]!
+  failAt path found.toSite "S_SYNTAX" s!"expected <eof>, found {found.text}"
+
+end Vive.Surface.Frame

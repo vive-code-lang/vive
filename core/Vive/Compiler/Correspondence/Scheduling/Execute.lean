@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Scheduler
 import Vive.Compiler.Correspondence.Scheduling.Total
 import Vive.Core.Reference.Interleaving.Execute
 
@@ -10,7 +11,7 @@ open Core Reference Interleaving
 
 theorem Site.boot (site : Site p scope a b 0 0) :
     Together p scope Eq (Scheduler.boot a args grants m who) (Scheduler.boot b args grants m who) := by
-  unfold Scheduler.boot
+  unfold Scheduler.boot Scheduler.rootBanks
   rw [site.header.locals]
   exact ⟨site.start _ _ _,rfl⟩
 

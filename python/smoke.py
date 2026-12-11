@@ -1,5 +1,6 @@
 """Run with the installed wheel's Python, using -I and any working directory."""
 import ctypes as C
+from importlib.metadata import version
 import json
 import os
 from pathlib import Path
@@ -11,7 +12,7 @@ import traceback
 import zlib
 
 import vive
-from vive.ffi import Bindings
+from vive.ffi import Bindings, Reader
 
 FIXTURES = Path(__file__).resolve().parents[1] / "core/tests/integration"
 CC = os.environ.get("CC", "clang")
@@ -53,7 +54,7 @@ number = "vive_sample"
     standard.mkdir()
     revision = (sdk / "revision").read_text().strip()
     (standard / "vive.toml").write_text('[package]\nname = "standard"\nversion = "1"\nsources = []\n'
-                                       f'[dependencies]\nstd = {{ modules = ["ascii"], revision = "{revision}" }}\n')
+                                       f'[dependencies]\nstd = {{ modules = ["ascii", "std.utf8", "utf8"], revision = "{revision}" }}\n')
 
     def run(action, *args, project=client):
         command = [sys.executable, "-I", sdk / "tools/packages/build.py", action, project, *args]
@@ -95,6 +96,21 @@ def exercise(work):
     relocated, release = sdk_package(work)
     package = work / "packet"
     shutil.copytree(FIXTURES / "packages/mixed", package)
+    # An editor can launch the wheel without activating its Python environment.
+    policy = package / "policy.vive"
+    original = policy.read_text()
+    policy.write_text(original.replace("value != 0", "??test"))
+    query = [sys.executable, "-I", "-m", "vive", "holes", policy, "--project", package,
+             "--fill", "test", "value != 0"]
+    checked = json.loads(subprocess.check_output(query, env=dict(os.environ, PATH="")))
+    assert checked["admitted"] and checked["edits"][0]["newText"] == "value != 0"
+    policy.write_text(original)
+    call = [sys.executable, "-I", "-m", "vive", "surface", "run", package, "--cache", work / "cache",
+            "--entry", "packet.valid", "--inputs", "hex:01000000", "0"]
+    env = dict(os.environ, VIVE_PACKAGE_CORE=str(work / "missing compiler"))
+    assert json.loads(subprocess.check_output(call, env=env)) == {"status": "ok", "value": True}
+    bad = subprocess.run([*call[:-1], "false"], env=env, capture_output=True)
+    assert bad.returncode == 2 and json.loads(bad.stderr)["diagnostic"]["code"] == "S_INPUT"
     # The C++ caller embeds the same export that ctypes uses by address.
     # Editing its Surface callee must rebuild the caller in the same Ninja run.
     with (package / "vive.toml").open("a") as manifest:
@@ -178,8 +194,9 @@ def exercise(work):
     src = work / "index.vive"
     shutil.copyfile(FIXTURES / "typed_modules/std_map.vive", src)
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
-    stage_native(work, package, src)
-    check_std_import(work)
+    stage_native(work, package, trial, src)
+    check_standalone(work)
+    check_std_import(work / "example project")
     channel_layouts(work)
     check_replacements(work)
     retype_export(work)
@@ -188,21 +205,83 @@ def exercise(work):
     print("Mixed package, warm cache, borrowed bytes, C++ ownership, staged build, installed map and IEEE rows passed.")
 
 
+def check_standalone(work):
+    source = work / "choice.vive"
+    source.write_text("""module choice;
+domain Count = 0..100;
+pub choose(first:bool, x y:Count) -> Count => if first then x else y;
+""")
+    cli = [sys.executable, "-I", "-m", "vive"]
+    call = [source, "--entry", "choose", "--inputs", "false", "34", "52"]
+    assert json.loads(subprocess.check_output([*cli, "run", *call]))["value"] == 52
+    request = dict(operation="run", path=str(source), entry="choose", observationOnly=True)
+    lines = [json.dumps(dict(request, inputs=args)) for args in ([], [True, 34, 52])]
+    replies = subprocess.check_output([*cli, "serve"], input="\n".join(lines) + "\n", text=True)
+    bad, good = map(json.loads, replies.splitlines())
+    assert bad["error"]["diagnostic"]["code"] == "S_INPUT"
+    assert good["result"] == {"observation": {"status": "ok", "value": 34}}
+    program = work / "choice"
+    subprocess.run([*cli, "build", *call, "-o", program], check=True)
+    assert json.loads(subprocess.check_output([program]))["rows"][0]["word"] == 52
+
+    def query(*args):
+        return json.loads(subprocess.check_output([*cli, *args], cwd=work))
+
+    native = query("opt", "probe", source, "choose", "--", "0", "34", "52")
+    assert native["match"] and native["reference"] == {"status": "ok", "result": 52}
+    assert query("coverage", source, "--typing")["typing"]["status"] == "proved"
+    assert query("coverage", source, "choose", "--waits")["status"] == "proved"
+    target = [source, "--entry", "choose"]
+    context = query("context", *target, "--format", "auto")
+    assert context["revision"] == query("edit", "inspect", *target)["revision"]
+    body = work / "body.vive"
+    body.write_text("{ if first { return y; } return x; }")
+    query("edit", "apply", *target, "--expect", context["revision"], "--body-file", body)
+    assert query("run", *call) == {"status": "ok", "value": 34}
+    exports = work / "exports"
+    query("emit-core-exports", *target, "--output-dir", exports)
+    row, = json.loads((exports / "manifest.json").read_text())["entries"]
+    proc, = query("core-api", exports / row["core"], "--select", row["core_entry"])["procedures"]
+    assert proc["name"] == row["core_entry"]
+
+
 def check_std_import(work):
+    work.mkdir()
+    cli = [sys.executable, "-I", "-m", "vive"]
     draft = work / "translate.vive"
     draft.write_text("import std/byte_translate.vive\nfn convert(edit dst:mutbytes, src table:bytes)\n  byte_lookup_rows(\n")
 
     def signature(file, name, section="signatures"):
-        args = [sys.executable, "-I", "-m", "vive", "signature", file, "--entry", name]
+        args = [*cli, "signature", file, "--entry", name]
         info, = json.loads(subprocess.check_output(args, cwd=work))[section]
         return info
 
     fold = signature("std/fold.vive", "ViewFold", "templates")
     assert fold["calls"][0]["form"] == "instantiate"
+    assert signature("std.search", "lower")["parameters"][0]["type"] == "Words"
+    assert signature("std/search", "lower_bound")["parameters"][0]["type"] == "span"
     info = signature(draft, "byte_lookup_rows")
     assert signature("std/byte_translate.vive", "byte_lookup_rows")["calls"] == info["calls"]
     assert info["scope"] == "imported"
     assert info["calls"][0]["text"] == "byte_lookup_rows(src, table, width, rows, count, pitch, edit dst)"
+
+    values = work / "values.vive"
+    values.write_text("module values; import std.order as o; import std.bytes as b; "
+                      "pub greatest(view x:Bytes,view y:Bytes)->b.Count {return o.max(b.compare(x,y),b.Count(1));}")
+    assert signature(values, "greatest")["success"][0]["type"] == "b.Count"
+    subprocess.run([*cli, "check", values], cwd=work, check=True)
+    manifest = work / "vive.toml"
+    manifest.write_text('[package]\nname="client"\nversion="1"\n'
+                        '[dependencies]\nstd={modules="std.bytes std.order"}\n'
+                        '[[module]]\nname="values"\nsurface=["values.vive"]\n')
+    archive = work / "client.vpkg"
+    subprocess.check_output([*cli, "package", "pack", work, "--body", "*", "-o", archive,
+                             "--cache", work / "pack-cache"], cwd=work)
+    values.unlink()
+    manifest.unlink()
+    call = [*cli, "surface", "run", archive, "--entry", "values.greatest", "--inputs", "hex:ff", "hex:00"]
+    result = subprocess.check_output([*call, "--cache", work / "run-cache"], cwd=work)
+    assert json.loads(result) == {"status": "ok", "value": 2}
 
     draft.write_text("""import std/byte_translate.vive
 places: word
@@ -225,9 +304,29 @@ fn decode src table:bytes shape:&Grid edit dst:mutbytes
     path.write_text("import std/bit_unpack.vive\nfn main -> value:word\n  return bits_expand_msb8(128)\n")
 
     def run():
-        return json.loads(subprocess.check_output([sys.executable, "-I", "-m", "vive", "run", path]))
+        cli = [sys.executable, "-I", "-m", "vive"]
+        reference = json.loads(subprocess.check_output([*cli, "run", path]))
+        direct = [*cli, "run", "std/bit_unpack.vive", "bits_expand_msb8", "128"]
+        assert json.loads(subprocess.check_output(direct, cwd=work)) == reference
+        binary = work / "bitmap"
+        subprocess.run([*cli, "build", path, "-o", binary], check=True)
+        assert json.loads(subprocess.check_output([binary]))["rows"][0]["word"] == reference["result"]
+        return reference
 
     assert run() == {"status": "ok", "result": 1}
+    if sys.platform.startswith("linux"):
+        # Staging this provider relocates a bundled import into a private checkout layout.
+        reader = work / "read.vive"
+        reader.write_text("module read; domain E=0..0; main()->Result[u64,E]; "
+                          "pub get()->u64 { match main() { Ok(v)=>{return v;} Err(e)=>{return 0;} } }")
+        library = work / "lib"
+        subprocess.run([sys.executable, "-I", "-m", "vive", "build-lib", reader, "--entry", "get",
+                        "--core-library", path, "-o", library], check=True)
+        client = work / "read.c"
+        client.write_text('#include "vive_entry.h"\n'
+                          "int main(void) { struct vive_entry_result r = vive_entry(); return !r.ok || r.out_v0 != 1; }\n")
+        subprocess.run([CC, "-I", library, client, library / "libvive.so", "-o", work / "read"], check=True)
+        subprocess.run([work / "read"], check=True)
     override = work / "std" / "bit_unpack.vive"
     override.parent.mkdir(exist_ok=True)
     override.write_text("fn bits_expand_msb8 x:word -> y:word\n  return x\n")
@@ -334,15 +433,22 @@ def resize_owner(work):
     src.mkdir()
     (src / "vive.toml").write_text(
         '[package]\nname="palette"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n[exports]\n'
-        'create="vive_create"\nadd="vive_add"\ncount="vive_count"\n'
+        'create="vive_create"\nadd="vive_add"\nborrow="vive_borrow"\ncount="vive_count"\nretire="vive_retire"\n'
         '[native]\nsignatures="palette_api"\n')
-    # The private layout changes. All three native signatures stay the same.
+    # The owner size and field offset change. The native signatures stay the same.
     for i, extra in enumerate(["", "label:word "]):
-        (src / "lib.vive").write_text(f"""record Palette {extra}colors:buffer<u32>
+        (src / "lib.vive").write_text(f"""record Colors data:buffer<u32>
+record Palette {extra}colors:Colors
 fn create() -> p:Palette = .(..0)
 fn add(edit p:Palette, val color:u32)
-  vector_push(edit p.colors, move color)?
-fn count(p:&Palette) -> n:word = p.colors.len
+  vector_push(edit p.colors.data, move color)?
+fn borrow(p:&Palette) -> c:&Colors@p = &p.colors
+fn count(c:&Colors) -> n:word = c.data.len
+fn retire(take p:Palette, expected:word) ! p
+  if !expected
+    fault()
+  guard p.colors.data.len == expected
+  drop(p)
 """)
         product = work / f"palette{i}.so"
         vive.build(src, product, cc=CC, cache=work / "cache")
@@ -351,7 +457,13 @@ fn count(p:&Palette) -> n:word = p.colors.len
         with api.owner("Palette") as p:
             assert api.bind("vive_create")(p)
             assert api.bind("vive_add")(p, 0xabcdef)
-            assert api.bind("vive_count", release_gil=False)(p, C.byref(n)) and n.value == 1
+            colors = Reader()
+            assert api.bind("vive_borrow", release_gil=False)(p, C.byref(colors))
+            assert api.bind("vive_count")(colors, C.byref(n)) and n.value == 1
+            retire = api.bind("vive_retire")
+            assert not retire(p, 2) and p.live
+            assert not retire(p, 0) and not p.live
+            assert api.bind("vive_create")(p)
 
 
 def package_cleanup(work):
@@ -382,15 +494,22 @@ fn run callback
     assert events == [1, 2]
 
 
-def stage_native(work, package, src):
+def stage_native(work, package, trial, src):
     bundle = work / "staged"
+    stage_env = dict(os.environ, CC="/missing", XDG_CACHE_HOME=str(work))
 
     def stage(name, source, *args):
         subprocess.run([sys.executable, "-I", "-m", "vive.stage", source, bundle / name,
-                        *args, "--depfile", work / (name + ".d")], check=True,
-                       env=dict(os.environ, CC="/missing", XDG_CACHE_HOME=str(work)))
+                        *args, "--depfile", work / (name + ".d")], check=True, env=stage_env)
 
-    stage("map", src, "run=vive_index")
+    # A different wheel's metadata can appear earlier on Python's search path.
+    other = work / "other/vive_compiler-0.dist-info"
+    other.mkdir(parents=True)
+    (other / "METADATA").write_text("Name: vive-compiler\nVersion: 0\n")
+    reported = subprocess.check_output([sys.executable, "-m", "vive", "--version"], cwd=other.parent, text=True)
+    assert reported.strip() == version("vive-compiler")
+    subprocess.run([sys.executable, "-m", "vive.stage", src, bundle / "map", "run=vive_index",
+                    "--depfile", work / "map.d"], cwd=other.parent, check=True, env=stage_env)
     assert "std/map.vive" in (work / "map.d").read_text()
     stage("objects", FIXTURES / "object_views/access.vive", "nested_edit=vive_edit")
     rows = work / "rows.vive"
@@ -435,11 +554,13 @@ int main(int argc, char**) {
     uint64_t result;
     if (!vive_lookup(7, &result) || result != 15 || result != levels[7]) return 4;
     uint8_t input[4] = {};
-    if (!linked(input, &result) || result != unsigned(argc - 1)) return 1;
+    const bool edited = argc > 1;
+    if (!linked(input, &result) || result != edited) return 1;
     namespace v = vive::borrowed;
-    if (v::get_if<v::vive_packet_accept>(input, 0) != unsigned(argc - 1)) return 1;
+    if (v::get_if<v::vive_packet_accept>(input, 0) != edited) return 1;
     uint8_t row[4 * 33] = {0, 128, 129, 63}, out[2 * 33];
-    if (!vive_convert(out, sizeof out, row, sizeof row) || out[0] != 130 || out[1] != 63) return 2;
+    const int first = argc > 2 ? 129 : 130;
+    if (!vive_convert(out, sizeof out, row, sizeof row) || out[0] != first || out[1] != 63) return 2;
     alignas(uint64_t) uint8_t records[32] = {0, 171};
     if (!vive_edit(records, sizeof records, 0, 1, &result) || result != 19 || records[1] != 171) return 3;
     return !(vive_index(91, &result) && result == 91);
@@ -455,7 +576,7 @@ target_compile_features(consumer PRIVATE c_std_11 cxx_std_20)
 target_compile_options(consumer PRIVATE -fno-fast-math -ffp-contract=off)
 if(VIVE_MODULE)
   include("${VIVE_MODULE}")
-  vive_generate("../packet" "${CMAKE_CURRENT_SOURCE_DIR}/packet")
+  vive_generate("../active.vive" "${CMAKE_CURRENT_SOURCE_DIR}/packet")
   vive_generate("../rows.vive" "${CMAKE_CURRENT_SOURCE_DIR}/rows" convert=vive_convert)
 endif()
 foreach(group packet map rows ieee objects data)
@@ -494,6 +615,8 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
         subprocess.run([directory / "consumer", *args], check=True)
 
     env = dict(os.environ, XDG_CACHE_HOME=str(work))
+    active = work / "active.vive"
+    active.symlink_to(package)
     build = work / "build"
     configure(build, "-G", "Ninja", f"-DVIVE_MODULE={vive.cmake}", f"-DPython3_EXECUTABLE={sys.executable}")
     run(build)
@@ -509,6 +632,37 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
     changed, = (k for k in initial if updated[k] != initial[k])
     assert Path((build / "policy_units").read_text()) == bundle / "packet" / changed
     assert "vive_packet_accept(" in Path((build / "accept_units").read_text()).read_text()
+
+    # A dangling override gains a target, then switches to an older implementation.
+    override = work / "std/bfloat16.vive"
+    override.parent.mkdir(exist_ok=True)
+    branch = work / "variants/branch"
+    branch.mkdir(parents=True)
+    (override.parent / "branch").symlink_to(branch)
+    override.symlink_to("branch/../selected.vive")
+    selected = branch.parent / "selected.vive"
+    truncate = work / "truncate.vive"
+    upward = work / "upward.vive"
+    upward.write_text("module std.bfloat16;\n"
+                      "pub fn narrow_row(edit dst:mutbytes, src:bytes) { dst[0]=src[2]+1; dst[1]=src[3]; }\n")
+    selected.symlink_to(truncate)
+    run(build, "edited")
+    truncate.write_text("module std.bfloat16;\n"
+                        "pub fn narrow_row(edit dst:mutbytes, src:bytes) { dst[0]=src[2]; dst[1]=src[3]; }\n")
+    run(build, "edited", "truncate")
+    selected.unlink()
+    selected.symlink_to(upward)
+    run(build, "edited")
+    override.unlink()
+    run(build, "edited")
+
+    # Both manifests are older than the build. Only the project link changes.
+    active.unlink()
+    active.symlink_to(trial)
+    run(build)
+    active.unlink()
+    active.symlink_to(package)
+    run(build, "edited")
 
     bundle = bundle.rename(work / "native sources")
     configure(work / "offline")

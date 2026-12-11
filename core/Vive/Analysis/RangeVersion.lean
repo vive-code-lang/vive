@@ -7,16 +7,6 @@ open Vive.Model.Optimization
 
 open Language System LoopVersion
 
-/-- At external entry, the loop's cursor is at or below its stop word, and
-    the stop word is a legal index in the owner. -/
-structure Guard where
-  index : Nat
-  limit : Arg
-  owner : Nat
-
-def Guard.operands (g : Guard) : LoopVersion.Guard := ⟨g.index,g.limit,[g.owner]⟩
-def Guard.passes (_ : Guard) (i n : Word) (length : Nat) := decide (i ≤ n) && decide (n.toNat < length)
-
 def Guard.domain (g : Guard) := Cursor.Domain.ofTerms #[.word (.reg g.index), .word g.limit, .size g.owner]
 
 private def Guard.order (g : Guard) (a b : Cursor.Term) : Cursor.Order :=
@@ -53,7 +43,7 @@ structure Plan (p : Reach.Procedure) where
   table : Array (Option Cursor.Facts)
   closed : Cursor.solve domain (region.graph (Bounds.graph p.source)) (guard.seed domain) = some table
 
-def Plan.elides (plan : Plan p) (pc : Nat) (stmt : Constants.Statement) :=
+def Plan.elides (plan : Plan p) (pc : Nat) (stmt : Statement) :=
   plan.region.contains pc && Cursor.admitted plan.domain (plan.table[pc-plan.region.first]?).join stmt
 
 /-- The guarded copy includes its header. The closed solver therefore

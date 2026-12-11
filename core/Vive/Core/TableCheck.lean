@@ -1,5 +1,6 @@
+import Vive.Core.DeferredIndex
 import Vive.Core.TypeLayout
-import Vive.Core.Instantiation
+import Vive.Core.Instantiation.Reader
 import Vive.Core.Parallel.Site
 
 namespace Vive.Core
@@ -81,15 +82,15 @@ private def checkInitializer (p : Checked) (procs : Std.HashMap String CheckedPr
         | throw s!"tabulate reaches '{name}' with non-integral slot '{slot.name}': {ty.spelling}"
       shapes := next
     if Parallel.hasGate proc then
-      if (← proc.reachable).any (fun | (.step .joinStart .., _) => true | _ => false) then
+      if ← proc.anyReachable (· matches .step .joinStart ..) then
         throw s!"tabulate cannot evaluate runtime parallel dispatch in '{name}'"
 
 def checkTableInitializer (p : Checked) (root : CheckedProc) (count : Nat) : Result Unit :=
   checkInitializer p p.proceduresByName (findDecl? p.records Record.name) root count
 
 def checkTables (p : Checked) : Result Unit := do
-  let procs := Thunk.mk fun _ => p.proceduresByName
-  let records := Thunk.mk fun _ => Std.HashMap.ofList (p.records.map fun r => (r.name,r))
+  let procs := deferredIndex fun _ => p.proceduresByName
+  let records := deferredIndex fun _ => Record.byName p.records
   for proc in p.procs do
     if let some spec := proc.decl.tabulate then
       let loc := if spec.location.isEmpty then proc.decl.location else spec.location

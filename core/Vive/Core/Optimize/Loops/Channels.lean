@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Comparison
 import Vive.Core.Optimize.Loops.Lanes.Helpers
 import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.Loops.WordPath
 import Vive.Core.Optimize.LiveOut
+import Vive.Core.SlotTable
 
 namespace Vive.Core.Loops.Channels
 
@@ -41,16 +43,13 @@ private def increment (p : CheckedProc) (start : Nat) (home : Nat) (amount : Arg
 private def bound (inputs : Nat → Nat) (terms : Array Nat) : Value → Nat
   | .literal n => n.toNat | .input i => inputs i | .term k => terms[k]!
 
-private def literal? : Value → Option UInt64
-  | .literal n => some n | _ => none
-
 private def bounds (b : Body) (inputs : Nat → Nat) : Array Nat := Id.run do
   let mut result := #[]
   for node in b.terms do
     let cap := bound inputs result
     let n := match node with
       | .read s => s.layout.maxValue.toNat
-      | .binary op x y => StoredWord.binaryUpper op (literal? x) (literal? y) (cap x) (cap y)
+      | .binary op x y => StoredWord.binaryUpper op x.literal? y.literal? (cap x) (cap y)
       | .select _ x y => max (cap x) (cap y)
       | _ => StoredWord.wordMax
     result := result.push n
@@ -58,12 +57,14 @@ private def bounds (b : Body) (inputs : Nat → Nat) : Array Nat := Id.run do
 
 private def proved (cap : Value → Nat) (t : Test) : Bool := Id.run do
   if let some b := t.constant? then return b
-  let low := fun x => ((literal? x).map UInt64.toNat).getD 0
-  return match t.cmp,t.takeTrue with
-  | .le,true | .lt,false => if t.takeTrue then cap t.left ≤ low t.right else cap t.right ≤ low t.left
-  | .lt,true | .le,false => if t.takeTrue then cap t.left < low t.right else cap t.right < low t.left
-  | .eq,true => false
-  | .eq,false => cap t.left < low t.right || cap t.right < low t.left
+  let low := fun (x : Value) => (x.literal?.map UInt64.toNat).getD 0
+  return match t.cmp.edge t.takeTrue with
+  | .atMost => cap t.left ≤ low t.right
+  | .atLeast => cap t.right ≤ low t.left
+  | .less => cap t.left < low t.right
+  | .greater => cap t.right < low t.left
+  | .equal => false
+  | .different => cap t.left < low t.right || cap t.right < low t.left
 
 /-- Close the carried bounds under one scalar step. If a recurrence keeps
     growing, the word-width bound remains valid and finite to compute. -/
@@ -78,12 +79,12 @@ private def width? (b : Body) (carries : Array Carry) : Option Nat := do
       guard (b.tests.all (proved cap))
       let size := max (ts.foldl max 0) (limits.foldl max 0)
       let size := b.terms.foldl (fun m n => n.operands.foldl (fun m v => max m (cap v)) m) size
-      let bits := if size < 256 then 8 else if size < 65536 then 16 else if size < 2^32 then 32 else 64
+      let bits := Lanes.storageBits size
       guard (b.terms.all fun
         | .read _ | .select .. => true
         | .binary op _ rhs => match op with
           | .add | .sub | .mul | .band | .bor | .xor => true
-          | .shr | .shl => (literal? rhs).any fun n => n.toNat % 64 < bits
+          | .shr | .shl => rhs.literal?.any fun n => n.toNat % 64 < bits
           | _ => false
         | _ => false)
       return bits
@@ -117,7 +118,7 @@ private def initializers (p : CheckedProc) (outer inner : Region) (nest : Nest) 
   let mut seeds : List (Nat × UInt64) := []
   let mut entered := false
   let mut pc := outer.header
-  for _ in [:outer.members.size] do
+  for _ in [:outer.size] do
     if pc == inner.header then break
     let .step (.set d x) to_ _ := p.code[pc]! | none
     guard (d != nest.channel && (seeds.lookup d).isNone)
@@ -134,12 +135,13 @@ private def initializers (p : CheckedProc) (outer inner : Region) (nest : Nest) 
 private def inputFrame (slots : Array Slot) : Array (Option Value) :=
   slots.mapIdx fun i s => if s.ty == .word then some (.input i) else none
 
-private def point (effects : EffectPlan) (p : CheckedProc) (inner : Region) (nest : Nest) : Option Lap := do
-  let slots := p.decl.slots.toArray
-  let views := slots.mapIdx fun i s => if s.ty.isByteView then some (Lanes.ViewBinding.whole i) else none
-  let mut lap : Lap := {frame := inputFrame slots, views, cursors := #[nest.index], mapperSteps := Lap.allowance inner.members.size}
+private def point (effects : EffectPlan) (table : SlotTable p) (inner : Region) (nest : Nest)
+    (initial : Array (Option Value)) : Option Lap := do
+  let slots := table.val
+  let views := slots.mapIdx fun i s => if inline s.ty.isByteView then some (Lanes.ViewBinding.whole i) else none
+  let mut lap : Lap := {frame := initial, views, cursors := #[nest.index], mapperSteps := Lap.allowance inner.size}
   let mut pc := inner.header
-  for _ in [:inner.members.size] do
+  for _ in [:inner.size] do
     if pc == nest.test then break
     let .step op yes _ := p.code[pc]! | none
     lap ← match op with
@@ -151,9 +153,16 @@ private def point (effects : EffectPlan) (p : CheckedProc) (inner : Region) (nes
   guard (pc == nest.test && !lap.body.readsAfterStore && lap.body.windows.isEmpty)
   return lap
 
-private def states (p : CheckedProc) (nest : Nest) (lap : Lap) (seeds : List (Nat × UInt64)) :
-    Option (Array Carry) := do
-  let initial := inputFrame p.decl.slots.toArray
+/-- The entry slots that feed a term, a test or the stored sample. -/
+private def inputs (body : Body) (stored : Value) : BitMask :=
+  let mark := fun (seen : BitMask) (v : Value) => match v with
+    | .input i => seen ||| BitMask.bit i
+    | _ => seen
+  let used := body.terms.foldl (fun seen term => term.operands.foldl mark seen) (mark 0 stored)
+  body.tests.foldl (fun seen test => mark (mark seen test.left) test.right) used
+
+private def states (p : CheckedProc) (nest : Nest) (initial : Array (Option Value)) (lap : Lap)
+    (seeds : List (Nat × UInt64)) : Option (Array Carry) := do
   let (dst,stored) ← lap.body.singleStore?
   let spans := dst :: lap.body.reads.toList
   guard (spans.all fun s => s.unitByte && s.cursor == nest.index && s.offset == 0)
@@ -161,13 +170,12 @@ private def states (p : CheckedProc) (nest : Nest) (lap : Lap) (seeds : List (Na
   let coordinate := fun i => i == nest.channel || i == nest.index
   let fixed : Arg → Bool := fun | .lit _ => true | .reg i => unchanged i && !coordinate i && (seeds.lookup i).isNone
   guard (fixed nest.stop && fixed nest.stride && unchanged nest.index && unchanged nest.channel)
-  let values := lap.body.terms.toList.flatMap Term.operands ++
-    (lap.body.tests.toList.flatMap fun t => [t.left,t.right]) ++ [stored]
+  let used := inputs lap.body stored
   let mut carries := #[]
   let mut modified := [nest.index,nest.channel] ++ seeds.map Prod.fst
   for i in [:initial.size] do
     unless unchanged i do modified := i :: modified
-    if values.contains (.input i) then
+    if used.contains i then
       guard (!coordinate i)
       if let some seed := seeds.lookup i then
         let out ← lap.frame[i]!
@@ -176,21 +184,23 @@ private def states (p : CheckedProc) (nest : Nest) (lap : Lap) (seeds : List (Na
   guard (!carries.isEmpty && Optimizer.hiddenAt p nest.finish modified)
   return carries
 
-private def project (effects : EffectPlan) (p : CheckedProc) (outer inner : Region) : Option Plan := do
+private def project (effects : EffectPlan) (slots : Thunk (SlotTable p)) (outer inner : Region) : Option Plan := do
   let nest ← geometry p outer inner
   let seeds ← initializers p outer inner nest
-  let lap ← point effects p inner nest
-  let carries ← states p nest lap seeds
+  let table := slots.get
+  let initial := inputFrame table.val
+  let lap ← point effects table inner nest initial
+  let carries ← states p nest initial lap seeds
   let bits ← width? lap.body carries
-  return ⟨outer,nest.finish,nest.channel,nest.stride,nest.stop,lap.body,carries,bits,Lap.allowance inner.members.size-lap.mapperSteps⟩
+  return ⟨outer,nest.finish,nest.channel,nest.stride,nest.stop,lap.body,carries,bits,Lap.allowance inner.size-lap.mapperSteps⟩
 
-def select (effects : EffectPlan) (p : CheckedProc) (info : Info p) : Array Plan := Id.run do
+def select (effects : EffectPlan) (slots : Thunk (SlotTable p)) (info : Info p) : Array Plan := Id.run do
   let mut plans := #[]
   for outer in info.regions do
     let #[child] := outer.children | continue
     let some inner := info.atHeader? child | continue
     unless inner.children.isEmpty do continue
-    if let some plan := project effects p outer inner then plans := plans.push plan
+    if let some plan := project effects slots outer inner then plans := plans.push plan
   return plans
 
 end Vive.Core.Loops.Channels

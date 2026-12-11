@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Conditional
 import Vive.Surface.Frame.Family.Private
+import Vive.Surface.IntegerOp
 
 /-! Classify one logical line in context and spell its braced form.
     A complete form carries its own terminators. An ordinary statement
@@ -35,24 +36,58 @@ def invocationOrGuard (line : Array Token) (first other : Nat) :=
       ((Identifier.valid arg && arg != "in") ||
        (key == "guard" && (arg.front.isDigit || arg == "!" || arg == "~")))
 
-/-- The logical reader stamps an inserted delimiter at the next token's position. -/
-def insertedBefore (mark next : Token) := mark.line == next.line && mark.column == next.column
+abbrev insertedBefore := Token.insertedBefore
 
 namespace Line
 
 def transfers := ["return","fail","goto","break","continue"]
 def controls := ["if","else","while","for","with","match","retry","repeat"]
-def updates := ["+","-","*","/","%","+%","-%","*%","&","|","^","<<",">>","<<%",">>%"]
 
 def word (line : Array Token) (i : Nat) (text : String) := line[i]?.any (·.text == text)
 
+def functionHead (line : Array Token) (i : Nat) :=
+  word line i "fn" || (word line i "move" && word line (i+1) "fn")
+
+/-- A place or call named `fn` ends at the next declaration. A lexical
+    function may group bare parameters or results. When reading a template
+    row, its body may start on the next row. -/
+def functionBody (ts : Array Token) (start : Nat) (bodyFollows := false) : Bool := Id.run do
+  unless functionHead ts start do return false
+  let first := if word ts start "move" then start+2 else start+1
+  let mut grouped := ts[first]?.any fun t => Identifier.valid t.text || ["..","&","?"].contains t.text
+  let mut depth := 0
+  for i in [first:ts.size] do
+    let key := ts[i]!.text
+    if depth == 0 then
+      if [";", "}"].contains key || (key == "," && !grouped) then return false
+      if ["{", "=", "=>"].contains key then return true
+      if key == "->" || key == "!" then grouped := true
+    if key == "(" || key == "[" then depth := depth + 1
+    if key == ")" || key == "]" then depth := depth - 1
+  return bodyFollows
+
 def functionBinding (line : Array Token) (eq : Nat) :=
-  word line eq "=" && (word line (eq+1) "fn" || (word line (eq+1) "move" && word line (eq+2) "fn"))
+  word line eq "=" && functionBody line (eq+1)
 
 def arrow (line : Array Token) : Option Nat :=
   if word line 1 "=>" then some 1
   else if word line 1 "|" || word line 1 "(" then line.findIdx? (·.text == "=>")
   else none
+
+def usingName (ts : Array Token) (i : Nat) :=
+  if word ts (i+1) "on" && word ts (i+2) "fail" then i+3 else i+1
+
+/-- An indented body completes a stored function. A propagated call
+    or a complete expression body starts an ordinary cleanup scope. -/
+def storedHeader (line : Array Token) :=
+  word line (usingName line 0 + 1) ":" && line.back!.text != "?" &&
+    (line.findIdx? (fun t => t.text == ":=" || t.text == "=")).any (fun eq =>
+      functionHead line (eq+1) && (line.back!.text == "=>" || !functionBody line (eq+1)))
+
+def usingBlock (line : Array Token) :=
+  let i := usingName line 0
+  (line.size == i+1 && !word line i ":") ||
+    word line (i+1) ":=" || word line (i+1) "=" || word line (i+1) ":"
 
 def pending (line : Array Token) (indented : Bool) (arm : Option Nat) :=
   let first := line[0]!.text
@@ -60,10 +95,8 @@ def pending (line : Array Token) (indented : Bool) (arm : Option Nat) :=
   (!assigned && controls.contains first && !(first == "match" && word line 1 "(") && line.back!.text != ":") ||
     arm == some (line.size-1) ||
     (indented && first == "edit" && line.any (·.text == "as")) ||
-    (indented && first == "let" && line.any (·.text == "fn")) ||
-    (indented && first == "using" && (line.size == 2 && !word line 1 ":" || word line 2 ":=" ||
-      word line 1 "on" && word line 2 "fail" &&
-        (line.size == 4 && !word line 3 ":" || word line 4 ":=" || word line 4 "=" || word line 4 ":"))) ||
+    (indented && (first == "let" || word line 1 ":" || word line 1 ":=") && line.any (·.text == "fn")) ||
+    (indented && first == "using" && usingBlock line) ||
     (first == "on" && line.size == 2 && line.back!.text == "fail")
 
 def recovery (line : Array Token) (opens : Bool) :=
@@ -143,18 +176,19 @@ def caseBody (path : String) (line : Array Token) (i : Nat) : Except String (Arr
   let acc := if value then acc.push (body[0]!.toSite.token "return") else acc
   return ((acc ++ body).push (last.token ";")).push (last.token "}")
 
-/-- A table binder may look like a second destination until it becomes an operator. -/
-def update (line : Array Token) :=
-  let op := if line.size ≥ 4 && line[1]!.text == "," && insertedBefore line[1]! line[2]! then 2 else 1
-  if op+2 ≤ line.size && line[op+1]!.text == "=" && updates.contains line[op]!.text then
-    let first := line[0]!
-    (#[first,line[op+1]!,first,line[op]!,first.toSite.token "("] ++ line.extract (op+2) line.size).push (line.back!.toSite.token ")")
+/-- A table binder can look like a second destination until it becomes an
+    operator. Remove only the inserted separator and let the place writer
+    read the operator and its operand in either layout. -/
+def tableUpdate (line : Array Token) :=
+  if line.size ≥ 4 && line[1]!.text == "," && insertedBefore line[1]! line[2]! &&
+      line[3]!.text == "=" && (IntegerOp.parse? line[2]!.text).isSome then
+    #[line[0]!] ++ line.extract 2 line.size
   else line
 
 def ending (line : Array Token) (opens : Bool) : Ending :=
   let first := line[0]!
   if opens then
-    if first.text == "using" then .binding first else .block first
+    if first.text == "using" && !storedHeader line then .binding first else .block first
   else if line.back!.text == ":" then .complete else .semi first.toSite
 
 def spell (path : String) (line : Array Token) : Form → Except String Emission
@@ -169,7 +203,7 @@ def spell (path : String) (line : Array Token) : Form → Except String Emission
   | .alternatives i keys => .ok ⟨alternatives line i keys,.complete⟩
   | .arm i true => .ok ⟨caseHead line i,.block line[0]!⟩
   | .arm i false => do return ⟨← caseBody path line i,.complete⟩
-  | .plain opens => .ok ⟨update line,ending line opens⟩
+  | .plain opens => .ok ⟨tableUpdate line,ending line opens⟩
 
 def read (path : String) (line : Array Token) (indented : Bool) :=
   spell path line (classify line indented)

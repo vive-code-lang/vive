@@ -51,7 +51,7 @@ The graph shows `borrow &copy` followed by `bind raw = %mode`. In C, follow the 
 | --- | --- |
 | Can a caller supply a literal, repeated word or projected field? | [Scalar input checking](../Vive/Core/ScalarInputs.lean) applies the read-only requirement at the call. [Preservation analysis](../Vive/Core/ScalarInputs/Forwarding.lean) follows writes and forwarded arguments in the checked graph. |
 | Which value is visible through a shared reference? | [Borrow lowering](../Vive/Core/Optimize/Borrows.lean) follows the contents at the use and the place from which a returned loan originates. |
-| What does the C worker receive? | [Call operands](../Vive/Core/Native/CallOperands.lean) selects an address, a value, a distinct scalar temporary or a view descriptor. Compare the actual argument with the formal in the [worker prototype](../Vive/Core/Native/WorkerPrototype.lean). |
+| What does the C worker receive? | The [argument plan](../Vive/Core/Native/Arguments.lean) selects an address, a value, a distinct scalar temporary or a view descriptor. Compare the [emitted argument](../Vive/Core/Native/CallOperands.lean) with the formal in the [worker prototype](../Vive/Core/Native/WorkerPrototype.lean). |
 | How does that plan relate to the checked call? | [Transfer certificates](../Vive/Core/Native/Transfers/Check.lean) relate the selected operands to the modeled entry, refusal, return and caller slots under the stated premises. C execution and downstream compilation remain trusted. |
 | What does the host see? | [Wrapper selection](../Vive/Core/Native.lean) chooses the callable entry. [Host ABI lowering](../Vive/Core/Native/HostABI.lean) checks host ranges and publishes selected outputs. |
 
@@ -102,6 +102,8 @@ Two unrestricted 64-bit results already occupy all `2^128` bit patterns in two w
 Use cross-object callers with and without link-time optimization. Inspect the generated calling sequence to see where the target ABI places the aggregate. Measure native time, full object or library bytes, compiler CPU and RSS, and wrapper cost. Scope any adoption decision to the tested profile. [Paired specification workflow](../../docs/spec/README.md#choose-the-change-path)
 
 ## Solver and adoption limits
+
+The [word input rules](../Vive/Core/ScalarInputs/Rules.lean) check proposed by-value formals together. If a primitive has no write summary, its explicit operands lose eligibility. If that primitive can also reach other slots in the frame, every formal loses eligibility. `clobbers_unlisted` proves that this footprint gives the same per-slot answer on either edge.
 
 `FormalPlan.closed` proves that the solver returns an empty plan or a fixed point. `buildPlan_closed` validates the selected scalar facts. Greatestness and completeness require separate arguments. The finite oracle compares a specific dependency fragment against independently computed answers. [Solver](../Vive/Core/FormalPlan.lean) · [Scalar plan](../Vive/Core/ScalarInputs/Plan.lean) · [Oracle and limits](../../docs/research/results/object-model/root/README.md)
 

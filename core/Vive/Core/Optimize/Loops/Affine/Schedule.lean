@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.IR.Program
 import Vive.Core.Optimize.Loops.Affine.Constraints
 import Vive.Core.Optimize.Loops.Affine.Domain
@@ -144,6 +145,24 @@ structure Region where
   constants : List (Nat × UInt64) := []
   deriving Inhabited
 
+structure FusionAssessment where
+  nextHeader : Nat
+  projection : Region
+  legal : Bool
+  reason : String
+
+/-- Opt-in scheduling diagnostics can also establish legality for a nest
+    whose current traversal is already contiguous. Ordinary compilation
+    skips the dependence solve when the cost decision keeps source order. -/
+structure Assessment where
+  header : Nat
+  projection : Option Region := none
+  legalInterchange : Bool := false
+  legalTile : Bool := false
+  preferred : Option Kind := none
+  reason : String := ""
+  fusion : Option FusionAssessment := none
+
 def Region.dimensions (r : Region) := r.stages[0]!.dimensions
 
 def Region.problems (r : Region) (kind : Kind) : List System :=
@@ -164,30 +183,17 @@ theorem Region.problem_for (r : Region) (kind : Kind) (changed : (kind == .strip
 
 /-- Discharge one system at a time. The conjunction is proof-erased, so
     constructing a schedule never retains all pairwise conflict systems. -/
-private def certifyEach {P : α → Prop} (xs : List α)
-    (check : (x : α) → Except Refusal (PLift (P x))) : Except Refusal (PLift (∀ x ∈ xs, P x)) := do
-  match xs with
-  | [] => return ⟨by simp⟩
-  | x :: rest =>
-    let first ← check x
-    let tail ← certifyEach rest check
-    return ⟨by
-      intro y mem
-      rcases List.mem_cons.mp mem with same | later
-      · exact same ▸ first.down
-      · exact tail.down y later⟩
-
-private def certifyProblems (r : Region) (kind : Kind) :
+private def certifyProblems (solve : Solver) (r : Region) (kind : Kind) :
     Except Refusal (PLift (∀ q ∈ r.problems kind, Empty q)) := do
   if strip : kind == .strip then return ⟨by simp [Region.problems,strip]⟩
   else
     let left := r.stages[0]!.accesses
     let right := if kind == .fusion then r.stages[1]!.accesses else left
-    let proofs ← certifyEach left.toList (P := fun a => ∀ b ∈ right.toList,
+    let proofs ← Certification.all (xs := left.toList) (P := fun a => ∀ b ∈ right.toList,
       (a.view == b.view && (a.write || b.write)) = true → Empty (conflictSystem kind r.caps a b)) fun a =>
-      certifyEach right.toList fun b => do
+      Certification.all (xs := right.toList) fun b => do
         if h : a.view == b.view && (a.write || b.write) then
-          let proof ← proveEmpty (conflictSystem kind r.caps a b) 10
+          let proof ← solve (conflictSystem kind r.caps a b) 10
           return ⟨fun _ => proof.down⟩
         else return ⟨fun hit => False.elim (h hit)⟩
     return ⟨by
@@ -237,7 +243,10 @@ def bodyBudget (sites : Nat) : Except Refusal Unit := do
 def accessBudget (accesses : Nat) : Except Refusal Unit := do
   if accesses > 128 then throw (.budget "projected access" accesses 128)
 
-def Plan.certify (p : CheckedProc) (r : Region) (kind : Kind) (blockSize : Nat) : Except Refusal (Plan p) := do
+/-- Check the shape before asking the solver to prove each conflict
+    impossible. A plan keeps only the proof and the checked schedule. -/
+def Plan.certifyWith (solve : Solver) (p : CheckedProc) (r : Region) (kind : Kind)
+    (blockSize : Nat) : Except Refusal (Plan p) := do
   bodyBudget r.members.size
   let operands := r.stages.foldl (fun n stage => n + stage.accesses.size) 0
   accessBudget operands
@@ -256,7 +265,7 @@ def Plan.certify (p : CheckedProc) (r : Region) (kind : Kind) (blockSize : Nat) 
     a.address.row < UInt64.size && a.address.column < UInt64.size &&
     a.address.offset + a.width < UInt64.size) do throw .geometry
   if h : 0 < blockSize then
-    let proof ← certifyProblems r kind
+    let proof ← certifyProblems solve r kind
     return ⟨r,kind,blockSize,h,proof.down⟩
   throw .geometry
 

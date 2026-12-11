@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Matching
 import Vive.Core.Reference.Interleaving.Hosted
 import Vive.Core.Reference.Interleaving.Objects
 
@@ -7,18 +8,12 @@ open Scheduler (Activation Task World)
 
 def editable (d : Proc) (i : Nat) := d.slots[i]?.any (·.ty.isExclusiveView)
 
-/-- A typed view counts objects. All other descriptors count bytes. -/
-def width (rs : List Record) (d : Proc) (i : Nat) : Nat :=
-  match d.slots[i]!.ty with
-  | .view _ t => ((ObjectShape.ofType rs t).toOption.map (·.layout.size)).getD 0
-  | _ => 1
-
 def retires (f : CheckedProc) := f.code.toList.filterMap fun
   | .step (.returnOctets i ..) .. | .step (.object (.restore _ i ..)) .. => some i
   | _ => none
 
 private def protectedSlots (q : CheckedProc) :=
-  (List.range q.decl.slots.length).filter (editable q.decl) ++ retires q
+  Analysis.Indexed.matching q.decl.slots (·.ty.isExclusiveView) ++ retires q
 
 def Delegates (rs : List Record) (parent : Proc) (child : CheckedProc) (xs : List Nat) :=
   ∀ pos ∈ xs.zipIdx, editable child.decl pos.2 = true →
@@ -53,7 +48,7 @@ def accepts (p : Checked) (d : Proc) (temporary : List Nat) (i : Nat) : Instr �
   | .step (.object (.view dst ..)) .. | .step (.object (.project dst ..)) .. => dst != i || !temporary.contains i
   | .step (.call name ts xs ws) y n => Schedule.preserves p d i (.step (.call name ts xs ws) y n) ||
       (!temporary.contains i && (p.findProc? name).any fun child =>
-        child.decl.nativeLeaf.isNone && xs.zipIdx.all fun (slot,j) => slot != i || editable child.decl j)
+        child.decl.nativeLeaf.isNone && Analysis.Indexed.all xs fun j slot => slot != i || editable child.decl j)
   | ins => Schedule.preserves p d i ins
 
 def rights (p : Checked) (q : CheckedProc) :=
@@ -77,11 +72,7 @@ def tracked (q : CheckedProc) (i : Nat) := editable q.decl i || (retires q).cont
 
 theorem listed (h : tracked q i) : i ∈ protectedSlots q := by
   rcases Bool.or_eq_true_iff.mp h with edit|later
-  · have bound : i < q.decl.slots.length := by
-      by_cases h : i < q.decl.slots.length
-      · exact h
-      · simp [editable,List.getElem?_eq_none (Nat.le_of_not_gt h)] at edit
-    exact List.mem_append.mpr (.inl (List.mem_filter.mpr ⟨List.mem_range.mpr bound,edit⟩))
+  · exact List.mem_append.mpr (.inl (Analysis.Indexed.mem_matching.mpr edit))
   · exact List.mem_append.mpr (.inr (List.contains_iff_mem.mp later))
 
 theorem allowed {pc : Nat} (ok : rights p q) (site : q.code[pc]? = some (.step op y n)) :
@@ -149,7 +140,7 @@ theorem Watch.entry {k : Watch rs} (ok : rights p q) (len : input.size = q.decl.
   obtain ⟨all,_⟩ := Bool.and_eq_true_iff.mp ok
   obtain ⟨late,initial⟩ := Bool.and_eq_true_iff.mp all
   by_cases formal : i < input.size
-  · rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left formal,← CallInventory.value_eq_join] at actual
+  · rw [entrySlots_value formal] at actual
     refine ⟨fun grant pos inside => allowed pos ⟨i,v,grant,actual,inside⟩,fun retired => ?_⟩
     have low := of_decide_eq_true (List.all_eq_true.mp late i retired)
     omega
@@ -158,12 +149,9 @@ theorem Watch.entry {k : Watch rs} (ok : rights p q) (len : input.size = q.decl.
     have outside : ¬i < q.decl.args.length := by omega
     simp only [decide_eq_false outside,Bool.false_or,Proc.slots,List.getElem?_append,if_neg outside] at known
     rw [CallInventory.value_eq_join] at actual
-    simp only [entrySlots,Array.getElem?_append,if_neg formal,Array.getElem?_map,List.getElem?_toArray] at actual
-    rw [len] at actual
+    rw [entrySlots_local (by omega),len] at actual
     cases slot : q.decl.locals[i-q.decl.args.length]? <;> simp [slot] at actual known
-    rename_i localSlot
-    change (localSlot.byteSource.bind (initialView input)).map Value.byteView = _ at actual
-    simp [known] at actual
+    simp [initialLocal,known] at actual
   · simp only [Hosted.tracked,Bool.or_eq_true,List.contains_iff_mem,not_or] at tracked
     exact ⟨fun h => (tracked.1 h).elim,fun h => (tracked.2 h).elim⟩
 
@@ -175,12 +163,12 @@ theorem Watch.delegated {k : Watch rs} (before : k.keeps parent slots)
   have found := occupiedCells.full read
   have room : i < xs.length := (prepare_size prepared) ▸ (Array.getElem?_eq_some_iff.mp found).1
   have param := getElem?_pos xs i room
-  obtain ⟨outer,value,region,lo,hi⟩ := prepare_byte_view prepared param found
+  obtain ⟨outer,value,part⟩ := prepare_byte_view prepared param found
   obtain ⟨grant,stride⟩ := via (xs[i],i) (List.mem_zipIdx_iff_getElem?.mpr param) editable
   apply (before _ _ value).1 grant pos
   dsimp only at stride
   rw [stride]
-  exact Objects.narrowed region lo hi address
+  exact Objects.narrowed part address
 
 theorem callRights {pc : Nat} (ok : permissions p names) (here : Registered p names f)
     (site : f.code[pc]? = some (.step (.call name ts xs ws) y n))

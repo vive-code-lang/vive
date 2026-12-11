@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.Instructions
+import Vive.Core.Native.Target
+import Vive.Core.CByteIO
 import Vive.Core.Native.Scan
 
 /-! Lower a checked finite-FMA loop and its caller admission. -/
 namespace Vive.Core.Native
-open Vive.C (Statement)
-open Instructions
+open Vive.C (Statement label go)
 
 def Emitter.finitePrelude (e : Emitter) (c : FiniteFma.Caller) : Statement := Id.run do
   let n := e.place c.bound
@@ -13,7 +13,7 @@ def Emitter.finitePrelude (e : Emitter) (c : FiniteFma.Caller) : Statement := Id
   let affordable := views.map fun v => v ++ ".len / 256 <= " ++ n
   let scans := views.map fun v => Scan.Kernel.finite.symbol e.toModule ++ "(VV_LITERAL(vv_bytes){" ++ v ++ ".data, " ++ v ++ ".len})"
   let test := String.intercalate " && " ([n ++ " >= 8"] ++ affordable ++ scans)
-  return .whenTarget finiteFmaTarget ("  const bool vv_finite_inputs = " ++ test ++ ";")
+  return .whenTarget Target.finiteFma ("  const bool vv_finite_inputs = " ++ test ++ ";")
 
 def Emitter.finiteLoop (e : Emitter) (row : FiniteFma.Row) (original : Statement) : Statement := Id.run do
   let left := e.place row.left

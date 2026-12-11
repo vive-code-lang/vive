@@ -1,4 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.Loops.Facts
+import Vive.Core.Optimize.Loops.Lanes.Separation
 import Vive.Compiler.Load
 import Vive.Core.Native.GuardedAccess
 import Vive.Core.Native.ByteTable
@@ -48,6 +51,15 @@ proc sample in a:slice<u8> needle:u8 out?:word ok = out err =
   slice.read out a i u8 ?
   return ok
 end
+proc copied in a:slice<u8> needle:u8 out?:word ok = out err =
+  locals i:word index:word
+  call seek a needle i ?
+  set index i
+  slice.len i a
+  slice.read out a index u8 ?
+  add out out i
+  return ok
+end
 "
 
 /-- Replay a stale producer proposal after changing just the instruction
@@ -73,6 +85,8 @@ private def scalar (g : Checked) : IO Unit := do
     test (p.code.set! pc (.step op yes no))
     check ((Native.GuardedAccess.resolve w pc op .ordinary none).1 matches .checked) "wrong emitted address"
   test (p.code.map fun | .step (.cmp ..) dst _ => .jump dst | i => i)
+  -- Success and refusal at the same target still supply opposite inequalities.
+  test (p.code.map fun | .step (.cmp f x y) dst _ => .step (.cmp f x y) dst dst | i => i)
   let summary : ReturnBounds.Summary := ⟨"first",[⟨0,2,1⟩],[]⟩
   check ((summary.forCall p.decl "second").isNone) "reused a different concrete worker"
   check ((ReturnBounds.Fact.map? ⟨0,1,1⟩ [0,1,1]).isNone) "ignored a later alias restoring the index"
@@ -113,12 +127,12 @@ private def repeatedBounds : IO Unit := do
 
 /-- Every assignment reads the old value twice. The saved index must
     survive a later overwrite, even after many substitutions. -/
-private def sharedOperands (p : CheckedProc) : IO Unit := do
+private def sharedOperands (width : Nat) : IO Unit := do
   let mut env : Loops.Affine.Point.Env := {parameter := fun _ => none}
   env := env.put 0 (.coordinate 0)
   for _ in [:40] do
-    env := Loops.Affine.Point.advance p env (.bin .add 0 (.reg 0) (.reg 0)) [0]
-  env := Loops.Affine.Point.advance p env (.set 1 (.reg 0)) [1]
+    env := Loops.Affine.Point.advance width env (.bin .add 0 (.reg 0) (.reg 0)) [0]
+  env := Loops.Affine.Point.advance width env (.set 1 (.reg 0)) [1]
   env := env.clear [0]
   check ((env.get 0).isNone && (env.get 1).any (fun v => v.eval (fun _ => 3) (fun _ => 0) == 3*2^40))
     "lost the old index at a shared operand"
@@ -133,7 +147,7 @@ private def guarded (g : Checked) : IO Unit := do
   let info := Loops.discover p
   let r := info.regions[0]!
   let effects := EffectPlan.build g inputs
-  let defs := Loops.Definitions.build p {} info effects
+  let defs := Loops.Definitions.build p effects info
   let f := defs.facts r
   let some t := f.trip | throw (IO.userError "no trip")
   let s := f.accesses[0]!
@@ -152,19 +166,21 @@ private def guarded (g : Checked) : IO Unit := do
   check (!short.validates defs r) "a one-byte window covered a four-byte field"
   let packed := {candidate with bulk := some ⟨.copy s,.view s,[],.done,false⟩}
   check (packed.approve? p r).isNone "overlapping fields were treated as contiguous bytes"
-  let some plan := (Loops.Affine.select g p info #[f] effects)[0]? | throw (IO.userError "no affine strip")
+  let projection : Loops.Affine.Projector p := ⟨effects,defs.slotTable⟩
+  let some plan := (projection.select info #[f])[0]? | throw (IO.userError "no affine strip")
   let stage := plan.stages[0]!
   let reduced := {stage with accesses := stage.accesses.map (fun a => {a with width := 1})}
   let .ok changed := Loops.Affine.Plan.certify p {plan.toRegion with stages := #[reduced]} .strip 8
     | throw (IO.userError "no legal strip")
-  check (plan.validates info effects && plan.approve?.isSome && !changed.validates info effects &&
-    changed.approve?.isNone) "affine guard used the wrong field width"
+  let table := defs.slotTable.get
+  check (plan.validates info projection && (plan.approve? table).isSome &&
+    !changed.validates info projection && (changed.approve? table).isNone) "affine guard used the wrong field width"
   let some inc := p.code.findIdx? (fun ins => ins matches .step (.bin .add _ _ (.lit 1)) ..)
     | throw (IO.userError "missing counter update")
   let moved := {stage with actions := .site inc :: stage.body.toList.map Loops.Affine.Action.site}
   let .ok reordered := Loops.Affine.Plan.certify p {plan.toRegion with stages := #[moved]} .strip 8
     | throw (IO.userError "no reorderable strip")
-  check reordered.approve?.isNone "an early increment exceeded the rectangle on its last lap"
+  check (reordered.approve? table).isNone "an early increment exceeded the rectangle on its last lap"
 
 /-- One branch advances by one byte and the other by two. A width gate
     can protect one stride only while the selector stays fixed. -/
@@ -356,7 +372,7 @@ private def wholeRows : IO Unit := do
     check ((Native.ByteTable.plan p fun _ => none).isEmpty == (n != 2))
       "whole-array loans share a table width exactly when their counts agree"
 
-def main : IO Unit := do
+def BoundsTests.elision : IO Unit := do
   wholeRows
   selectedBytes
   narrowStores
@@ -370,9 +386,10 @@ def main : IO Unit := do
   scalar g
   separatedBounds
   repeatedBounds
-  sharedOperands (← IO.ofExcept (g.procedure "take"))
+  sharedOperands 2
   guarded g
-  let pr ← IO.ofExcept (run g "sample")
-  let some w := pr.procedures.find? (·.proc.decl.name == "sample") | throw (IO.userError "sample")
-  check (w.bounds.contains .returned) "successful reverse search lost its slice-relative index"
+  for entry in ["sample","copied"] do
+    let pr ← IO.ofExcept (run g entry)
+    let some w := pr.procedures.find? (·.proc.decl.name == entry) | throw (IO.userError entry)
+    check (w.bounds.contains .returned) s!"{entry}: successful reverse search lost its slice-relative index"
   IO.println "Stale scalar, incoming, aliased, and guarded bounds claims retained their checks."

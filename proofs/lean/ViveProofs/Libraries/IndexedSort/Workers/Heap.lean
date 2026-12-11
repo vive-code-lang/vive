@@ -30,17 +30,17 @@ private theorem parent (best : Best v.order (v.read m) n i j) (t : Bank)
     PC g pol 16 m ((state v start n i t).set 7 (reg j)) (result v start n i m) := by
   have left := Nat.lt_of_lt_of_le (Nat.lt_trans best.child.higher best.inside) width
   have right := Nat.lt_of_lt_of_le best.inside width
-  refine At.compute (g.sift.site 16) 11 (v.index i) rfl ?_
-  refine At.compute (g.sift.site 17) 9 (v.index j) rfl ?_
+  refine At.bin (g.sift.site 16) (v.index i) rfl ?_
+  refine At.bin (g.sift.site 17) (v.index j) rfl ?_
   refine a.compare (g.sift.site 18) valid left right rfl (fun _ => rfl) ?_ ?_
   · intro r cmp
     refine At.zero (g.sift.site 19) r rfl ?_ ?_
     · intro low
       have cmp := cmp.lower low
-      refine At.drop (g.sift.site 20) r rfl rfl ?_
+      refine At.drop (g.sift.site 20) r rfl ?_
       refine a.exchange (g.sift.site 21) valid left right rfl ?_ ?_
       · intro u ready swapped
-        refine At.write (g.sift.site 22) 5 j.toUInt64 rfl (At.jump (g.sift.site 23) ?_)
+        refine At.set (g.sift.site 22) j.toUInt64 rfl (At.jump (g.sift.site 23) ?_)
         apply At.weaken (At.rebase (descend u ready) rfl)
         rintro ok out mem ⟨same,live,allow,rest⟩
         rw [swapped] at rest
@@ -64,25 +64,25 @@ private theorem children (existsLeft : i < n/2) (t : Bank)
   have left : l < n := by omega
   have sz : n < UInt64.size := Nat.lt_of_le_of_lt width v.sized
   have fits : r < UInt64.size := by omega
-  refine At.compute (g.sift.site 6) 7 (double i) rfl ?_
-  refine At.compute (g.sift.site 7) 7 (inc (2*i)) rfl ?_
-  refine At.compute (g.sift.site 8) 8 (inc l) rfl ?_
+  refine At.bin (g.sift.site 6) (double i) rfl ?_
+  refine At.bin (g.sift.site 7) (inc (2*i)) rfl ?_
+  refine At.bin (g.sift.site 8) (inc l) rfl ?_
   refine At.lt (g.sift.site 9) fits sz rfl rfl ?_ ?_
   · intro inside
-    refine At.compute (g.sift.site 10) 9 (v.index l) rfl ?_
-    refine At.compute (g.sift.site 11) 10 (v.index r) rfl ?_
+    refine At.bin (g.sift.site 10) (v.index l) rfl ?_
+    refine At.bin (g.sift.site 11) (v.index r) rfl ?_
     refine a.compare (g.sift.site 12) valid (Nat.lt_of_lt_of_le left width) (Nat.lt_of_lt_of_le inside width)
       rfl (fun _ => rfl) ?_ ?_
     · intro word_ cmp
       refine At.zero (g.sift.site 13) word_ rfl ?_ ?_
       · intro low
         have cmp := cmp.lower low
-        refine At.write (g.sift.site 14) 7 r.toUInt64 rfl ?_
-        refine At.drop (g.sift.site 15) word_ rfl rfl ?_
+        refine At.set (g.sift.site 14) r.toUInt64 rfl ?_
+        refine At.drop (g.sift.site 15) word_ rfl ?_
         exact At.rebase (next r (Best.right inside cmp)) rfl
       · intro high
         have cmp := cmp.right high
-        refine At.drop (g.sift.site 15) word_ rfl rfl ?_
+        refine At.drop (g.sift.site 15) word_ rfl ?_
         exact At.rebase (next l (Best.left left (fun _ => cmp))) rfl
     · intro h
       exact At.finish (g.sift.site 25) (args v start n) rfl ⟨rfl,valid,fun _ => h,.refused⟩
@@ -112,11 +112,11 @@ include a valid width in
 theorem run (bound : i < UInt64.size) :
     Produces p pol (Machine.frame g.h.sift.proc (args v i n)) m (result v i n i m) := by
   refine Produces.start g.sift (s := entry v i n Bank.empty) (n := 15) ?_ rfl
-  refine At.write (g.sift.site 0) 12 (v.pos 0).toUInt64 rfl ?_
-  refine At.write (g.sift.site 1) 13 i.toUInt64 rfl ?_
-  refine At.write (g.sift.site 2) 14 n.toUInt64 rfl ?_
-  refine At.write (g.sift.site 3) 5 i.toUInt64 rfl ?_
-  refine At.compute (g.sift.site 4) 6 (half (Nat.lt_of_le_of_lt width v.sized)) rfl ?_
+  refine At.set (g.sift.site 0) (v.pos 0).toUInt64 rfl ?_
+  refine At.set (g.sift.site 1) i.toUInt64 rfl ?_
+  refine At.set (g.sift.site 2) n.toUInt64 rfl ?_
+  refine At.set (g.sift.site 3) i.toUInt64 rfl ?_
+  refine At.bin (g.sift.site 4) (half (Nat.lt_of_le_of_lt width v.sized)) rfl ?_
   exact At.rebase (loop g a width valid bound) rfl
 
 end Descend
@@ -146,8 +146,8 @@ private theorem extract {m : Memory} {k : Nat} (ready : v.ready m) (bound : k �
     cases k with
     | zero => omega
     | succ j =>
-      refine At.compute (g.heap.site 11) 6 (dec j) rfl ?_
-      refine At.compute (g.heap.site 12) 7 (v.index j) rfl ?_
+      refine At.bin (g.heap.site 11) (dec j) rfl ?_
+      refine At.bin (g.heap.site 12) (v.index j) rfl ?_
       refine a.exchange (g.heap.site 13) ready (i := 0) (j := j) (by omega) (by omega) rfl ?_ ?_
       · intro u ok swap_
         refine At.resume g.h.sift (g.heap.site 14) (Descend.run g a ok (n := j) (i := 0) (by omega) (by decide)) rfl ?_
@@ -172,7 +172,7 @@ private theorem build {m : Memory} {k : Nat} (ready : v.ready m) (bound : k < UI
   · intro h
     have same : k = 0 := by simpa [UInt64.toNat_ofNat_of_lt' bound] using congrArg UInt64.toNat h
     subst k
-    refine At.write (g.heap.site 9) 6 v.n.toUInt64 rfl ?_
+    refine At.set (g.heap.site 9) v.n.toUInt64 rfl ?_
     apply At.weaken (At.rebase (extract g a ready (Nat.le_refl _)) rfl)
     rintro ret out last ⟨same,live,permit,more⟩
     exact ⟨same,live,permit,.extract .done more⟩
@@ -181,7 +181,7 @@ private theorem build {m : Memory} {k : Nat} (ready : v.ready m) (bound : k < UI
     | zero => exact (h rfl).elim
     | succ j =>
       have next : j < UInt64.size := by omega
-      refine At.compute (g.heap.site 6) 4 (dec j) rfl ?_
+      refine At.bin (g.heap.site 6) (dec j) rfl ?_
       refine At.resume g.h.sift (g.heap.site 7) (Descend.run g a ready (Nat.le_refl _) next) rfl ?_
       intro status t valid allowed sift
       cases status with
@@ -196,11 +196,11 @@ include a in
 theorem run (ready : v.ready m) :
     Produces p pol (Machine.frame g.h.heap.proc (args v)) m (v.exit (args v) (HeapSort v.order v.n (v.read m))) := by
   refine Produces.start g.heap (s := entry v Bank.empty) (n := 10) ?_ rfl
-  refine At.write (g.heap.site 0) 8 (v.pos 0).toUInt64 rfl ?_
-  refine At.write (g.heap.site 1) 9 (v.pos v.n).toUInt64 rfl ?_
-  refine At.compute (g.heap.site 2) 3 (v.distance v.n) rfl ?_
-  refine At.compute (g.heap.site 3) 4 (half v.sized) rfl ?_
-  refine At.write (g.heap.site 4) 5 0 rfl ?_
+  refine At.set (g.heap.site 0) (v.pos 0).toUInt64 rfl ?_
+  refine At.set (g.heap.site 1) (v.pos v.n).toUInt64 rfl ?_
+  refine At.bin (g.heap.site 2) (v.distance v.n) rfl ?_
+  refine At.bin (g.heap.site 3) (half v.sized) rfl ?_
+  refine At.set (g.heap.site 4) 0 rfl ?_
   exact At.rebase (build g a ready (Nat.lt_of_le_of_lt (Nat.div_le_self _ 2) v.sized)) rfl
 
 end Fallback

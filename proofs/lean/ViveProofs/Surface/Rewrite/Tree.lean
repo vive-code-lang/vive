@@ -2,10 +2,9 @@
 import ViveProofs.Surface.Rewrite.Arrays
 
 /-! A lexical rewrite may replace a call head or a local type
-    annotation and check a field against its original root. Binding
-    names, operators, selectors, match patterns and control flow are
-    copied verbatim. Related arrays have equal length and related
-    syntax in every position. -/
+    annotation. Binding names, operators, selectors, match patterns
+    and control flow are copied verbatim. Related arrays have equal
+    length and related syntax in every position. -/
 
 namespace ViveProofs.Surface.Rewrite
 
@@ -14,7 +13,7 @@ open Vive.Surface
 structure Policy where
   call : Token → Token → Prop
   annotation : Token → Token → Prop
-  field : Expr → Token → Prop
+  selector : Expr → Token → TokenRole → Prop
 
 def Optional (rel : α → β → Prop) : Option α → Option β → Prop
   | none, none => True
@@ -34,7 +33,8 @@ mutual
         Expression p (.binary t a b) (.binary t x y)
     | call (head : p.call t u) (size : xs.size = ys.size) (args : Each (Expression p) xs ys) :
         Expression p (.call t xs) (.call u ys)
-    | field (ok : p.field x t) (root : Expression p x y) : Expression p (.field x t) (.field y t)
+    | field (root : Expression p x y) (choice : p.selector x t role) :
+        Expression p (.field x t) (.field y {t with role})
     | index (root : Expression p x y) (index : Expression p i j) :
         Expression p (.index x t i) (.index y t j)
     | window (root : Expression p x y) (lo : Expression p a c) (hi : Expression p b d) :

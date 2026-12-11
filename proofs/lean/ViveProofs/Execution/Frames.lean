@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Sound
 
 /-!
 # Frames and loan origins during calls (VC-002, VC-004, VC-005)
@@ -53,7 +53,7 @@ inductive FrameStack (source : Program) (p : Checked) (policy : RunPolicy)
       (transfer : Ownership.Capture p.records child.decl slots xs actual parents)
       (here : Activation source p policy actual ⟨child, dst, values⟩) :
       FrameStack source p policy root args actual ⟨child, dst, values⟩
-        (⟨⟨proc, pc, moveArgs slots xs⟩, xs, parents, yes, no⟩ :: stack)
+        (Machine.Frame.save ⟨proc,pc,slots⟩ xs parents yes no :: stack)
 
 theorem FrameStack.active {root : CheckedProc} (stacked : FrameStack source p policy root args incoming f ks) :
     Activation source p policy incoming f := by
@@ -71,7 +71,7 @@ theorem FrameStack.parked {root : CheckedProc} (stacked : FrameStack source p po
     rcases List.mem_cons.mp member with rfl | earlier
     · refine ⟨_, _, caller.active, fun i => ?_⟩
       simp only [CallInventory.value_eq_join]
-      exact CallCustody.saved_slot _ _ i
+      exact moveArgs_join _ _ i
     · exact ih k earlier
 
 private theorem savedFrames (cert : Certificate source p name hosted)

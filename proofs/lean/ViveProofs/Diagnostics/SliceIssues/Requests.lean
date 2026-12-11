@@ -22,15 +22,30 @@ def PairIssue (scope : ProcedureScope) (d : Proc) (line : Line) (msg : String) :
   ∃ op arg parent rest, line.words = op :: arg :: parent :: rest ∧
     (op = "ranges.call" ∨ op = "split.call" ∧ nested d parent) ∧ Target scope d arg msg
 
-theorem pair_cause {d : Proc} {line : Line} (h : pairRequest scope d (children d) state line = .error msg) :
+def forPair (scope : ProcedureScope) :=
+  onRequest (fun d => pairOperands? (children d)) (pairRequest scope)
+
+def forEdit (records : List Record) (scope : ProcedureScope) (n : Names) (stem : String) :=
+  onRequest (fun _ => editOperands?) (editRequest records scope n stem)
+
+private theorem selected (bad : onRequest select apply d state line = .error msg) :
+    ∃ key, select d line = some key ∧ apply d state key = .error msg := by
+  unfold onRequest at bad
+  split at bad <;> try contradiction
+  exact ⟨_,by assumption,bad⟩
+
+theorem pair_cause {d : Proc} {line : Line} (h : forPair scope d state line = .error msg) :
     PairIssue scope d line msg := by
-  simp only [pairRequest,pure_bind] at h
-  split at h <;> try contradiction
+  obtain ⟨key,pick,h⟩ := selected h
+  simp only [pairOperands?,pure_bind] at pick
+  split at pick <;> try contradiction
   rename_i op arg parent rest text
-  split at h <;> try contradiction
+  split at pick <;> try contradiction
   rename_i active
+  cases Option.some.inj pick
   simp only [Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq,List.any_eq_true] at active
-  refine ⟨op,arg,parent,rest,text,active.symm,?_⟩
+  refine ⟨op,arg,parent,rest,congrArg Vive.Source.Instruction.words text,active.symm,?_⟩
+  simp only [pairRequest] at h
   rcases (bind_error _ _).mp h with bad | ⟨⟨n,args⟩,read,h⟩
   · exact .token bad
   rcases (bind_error _ _).mp h with bad | ⟨callee,_,h⟩
@@ -73,12 +88,12 @@ def EditIssue (records : List Record) (scope : ProcedureScope) (d : Proc) (seen 
       nameArg target = .ok (spelling,args) ∧ scope.resolveCall d.layoutSite spelling = .ok callee ∧
       ¬seen.1.contains (callee.name,editOwner records d parent) ∧ Signature callee msg)
 
-theorem edit_cause (h : editRequest records scope n stem d state line = .error msg) :
+theorem edit_cause (h : forEdit records scope n stem d state line = .error msg) :
     EditIssue records scope d state line msg := by
+  obtain ⟨⟨arg,parent⟩,pick,h⟩ := selected h
+  obtain ⟨rest,text⟩ := edit_operands pick
   simp only [editRequest,pure_bind] at h
-  split at h <;> try contradiction
-  rename_i arg parent rest read
-  refine ⟨arg,parent,rest,read,?_⟩
+  refine ⟨arg,parent,rest,text,?_⟩
   rcases (bind_error _ _).mp h with bad | ⟨⟨spelling,args⟩,name,h⟩
   · exact .inl (.token bad)
   rcases (bind_error _ _).mp h with bad | ⟨callee,found,h⟩

@@ -57,32 +57,35 @@ def invoke(product, arm, case, calls, seed):
 
 
 @contextmanager
+def stream_driver(product, arm, case):
+    binding = product["arms"][arm]
+    args = [product["driver"], case.shape, binding["library"], binding["symbol"], "--stream"]
+    with tempfile.TemporaryFile(mode="w+t", errors="replace") as errors:
+        with subprocess.Popen(args, cwd=product.get("inputs"), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=errors, text=True, bufsize=1) as proc:
+            def run(calls, seed):
+                proc.stdin.write(f"{calls} {seed}\n")
+                proc.stdin.flush()
+                output = proc.stdout.readline()
+                if not output:
+                    errors.seek(0)
+                    raise RuntimeError(f"{case.name} / {arm}, calls {calls}, seed {seed}\n{errors.read()}")
+                return tuple(map(int, output.split()))
+
+            yield run
+        if proc.returncode:
+            errors.seek(0)
+            raise RuntimeError(f"{case.name} / {arm}: driver exited {proc.returncode}\n{errors.read()}".rstrip())
+
+
+@contextmanager
 def sample_drivers(product, case, stream):
     if not stream:
         yield lambda arm, calls, seed: invoke(product, arm, case, calls, seed)
         return
     with ExitStack() as stack:
-        workers = {}
-        for arm, binding in product["arms"].items():
-            errors = stack.enter_context(tempfile.TemporaryFile(mode="w+t"))
-            proc = stack.enter_context(subprocess.Popen(
-                [product["driver"], case.shape, binding["library"], binding["symbol"], "--stream"],
-                cwd=product.get("inputs"), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                stderr=errors, text=True, bufsize=1))
-            stack.callback(proc.stdin.close)
-            workers[arm] = (proc, errors)
-
-        def run(arm, calls, seed):
-            proc, errors = workers[arm]
-            proc.stdin.write(f"{calls} {seed}\n")
-            proc.stdin.flush()
-            output = proc.stdout.readline()
-            if not output:
-                errors.seek(0)
-                raise RuntimeError(f"{case.name} / {arm}, calls {calls}, seed {seed}\n{errors.read()}")
-            return tuple(map(int, output.split()))
-
-        yield run
+        workers = {arm: stack.enter_context(stream_driver(product, arm, case)) for arm in product["arms"]}
+        yield lambda arm, calls, seed: workers[arm](calls, seed)
 
 
 def host(cpu):
@@ -125,6 +128,8 @@ def check_arm(group, product, arm, seed):
                               capture_output=True)
     except OSError as error:
         return [str(error)] * len(group)
+    if proc.returncode:
+        return [f"driver exited {proc.returncode}\n{proc.stderr}".rstrip()] * len(group)
     missing = proc.stderr.strip() or f"driver exited {proc.returncode} without a witness"
     results = [missing] * len(group)
     for line in proc.stdout.splitlines():

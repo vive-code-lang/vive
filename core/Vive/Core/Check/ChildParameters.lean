@@ -20,13 +20,12 @@ private theorem first (d : Proc) :
 private theorem bound_regular (done : Admission.bindBodies p checking {} none = .ok bound) :
     ∀ d ∈ bound.source.procs, NoChildren d := by
   obtain ⟨_,locals,accepted⟩ := Admission.bound_records done
-  obtain ⟨_,checked⟩ := Check.records_checked accepted
   have absent : findDecl? bound.source.records Record.name "mutslice" = none := by
     cases h : findDecl? bound.source.records Record.name "mutslice" with
     | none => rfl
     | some r =>
       obtain ⟨mem,name⟩ := findDecl?_member h
-      have ok := Check.record_checked checked mem
+      have ok := (Check.records_checked accepted).record mem
       simp [Check.checkRecord,name,reservedTypeName] at ok
       contradiction
   intro d h

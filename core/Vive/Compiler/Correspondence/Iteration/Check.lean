@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Arg
 import Vive.Compiler.Correspondence.Observations
 import Vive.Compiler.Correspondence.Iteration.Encoding
+import Vive.Analysis.Reachable.Certify
 
 /-! Validate the initializer, test and increment against the source command
     schedule. Reachability tracks whether the next legal operation on the
@@ -8,6 +10,7 @@ import Vive.Compiler.Correspondence.Iteration.Encoding
     invalidates that fact until the next initialization. -/
 
 namespace Vive.Compiler.Correspondence.Iteration
+open Core.IR.Arg (onRegister)
 open Core Reference Frame Frame.Order Analysis.Reachable
 
 abbrev Item := Surface.Frame.RangeItem Nat
@@ -88,10 +91,6 @@ def Range.reserved (r : Range) (s : Script) (size : Nat) : Prop :=
 instance : Decidable (Range.reserved r s size) := by unfold Range.reserved; infer_instance
 
 def Range.stable (r : Range) (op : Op) := Homes.stable op r.index && Homes.stable op r.limit
-
-def onRegister (f : Nat → Bool) : Arg → Bool
-  | .lit _ => true
-  | .reg i => f i
 
 /-- Lexical table names identify their declarations. Calls in a
     specialized worker use the symbol assigned to that closed instance. -/
@@ -201,6 +200,15 @@ def Range.directControl (r : Range) (s : Order.Program) (pc : Nat) (phase : Phas
   else if pc = r.advance+1 then phase = .ready ∧ s.read pc = some (.jump r.test)
   else True
 
+-- The default decision for an if-expression computes both branches.
+-- Inline it here so a PC compares only the instruction for its label.
+@[macro_inline] private def decideLabel {c t e : Prop} [d : Decidable c] [y : Decidable t] [n : Decidable e] :
+    Decidable (if c then t else e) :=
+  match d with
+  | isTrue _ => y
+  | isFalse _ => n
+
+attribute [local instance] decideLabel in
 instance : Decidable (Range.directControl r s pc phase) := by unfold Range.directControl; infer_instance
 
 def instructionOp : Instr → Option Op
@@ -258,16 +266,13 @@ theorem Valid.authoredRow (v : Valid r p width) (found : r.row = some row) :
 
 def certify (r : Range) (s : Order.Program) (size : Nat) : Result (PLift (Valid r s size)) := do
   if reserved : r.reserved s.script size ∧ r.rows s size then
-    match scan : reachableFromRoots [(0,Phase.outside)] (r.edges s) with
-    | .error e => throw e
-    | .ok _ =>
-      return ⟨⟨reserved.1,reserved.2,by
-        intro pc phase reached
-        obtain ⟨_,exact_,closed⟩ := reachableFromRoots_exact scan
-        obtain ⟨_,ok,_⟩ := closed _ ((exact_ _).mpr reached)
-        by_cases h : r.control s pc phase
-        · exact h
-        · simp [Range.edges,h,throw,bind,Except.bind] at ok⟩⟩
+    let transitions ← certifyFromRoots [(0,Phase.outside)] (r.edges s)
+    return ⟨⟨reserved.1,reserved.2,by
+      intro pc phase reached
+      obtain ⟨_,ok⟩ := transitions.down reached
+      by_cases h : r.control s pc phase
+      · exact h
+      · simp [Range.edges,h,throw,bind,Except.bind] at ok⟩⟩
   else throw "range labels, reserved slots or declared table contents disagree"
 
 end Vive.Compiler.Correspondence.Iteration

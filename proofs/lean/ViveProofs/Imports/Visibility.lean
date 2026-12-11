@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Codes.Header
 import ViveProofs.Imports.Direct
 
 namespace ViveProofs.Imports
@@ -32,9 +33,9 @@ theorem indirect_visible (cat : Catalog headers origins) :
     simp only [scope,FrameInterface.importProviders,filled,↓reduceIte]
     change (do
       let (file,group) ← origins[name]?
-      guard ((reachableFiles deps f).contains file)
+      guard ((importsFor deps f).contains file)
       return group) = some g ↔ _
-    rw [guarded]
+    simp only [imports_reachable,guarded]
     unfold Catalog at cat
     simp only [Visible,reachable_iff,cat,ne_eq,children,not_false_eq_true,true_and]
   · have empty : (scope deps headers origins f calls).codes.indirect = none := by

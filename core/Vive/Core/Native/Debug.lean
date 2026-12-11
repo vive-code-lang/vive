@@ -1,12 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Statement
+import Vive.C.Statement.Render
 import Vive.Core.Native.Emitter
 
 namespace Vive.Core.Native
 
 def quotePath (path : String) : String :=
-  let path := ((path.replace "\\" "\\\\").replace "\"" "\\\"").replace "?" "\\?"
-  "\"" ++ ((path.replace "\r" "\\r").replace "\n" "\\n") ++ "\""
+  (path.foldl append "\"").push '"'
+where
+  append (out : String) (c : Char) : String :=
+    match c with
+    | '\\' | '"' | '?' => (out.push '\\').push c
+    | '\r' => out ++ "\\r"
+    | '\n' => out ++ "\\n"
+    | _ => out.push c
 
 /-- Keep synthetic adapters out of the preceding procedure's line table. -/
 def generatedSource := "#line 1 \"<vive-generated>\""

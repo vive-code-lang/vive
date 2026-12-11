@@ -1,5 +1,7 @@
+import Vive.Core.Optimize.EffectSummary
 import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Loops.Backing
+import Vive.Core.Optimize.Loops.Effects
 import Vive.Core.Optimize.Elision.Stream
 
 open Vive.Core Vive.Core.Loops
@@ -28,6 +30,34 @@ private def publishedPrefix : Bool := Id.run do
 
 #guard publishedPrefix
 
+-- Both occurrences of an actual must keep its descriptor on the selected
+-- exit. A window at the other position still prevents the exemption.
+#guard Id.run do
+  let base := Optimizer.Elision.Stream.frame [("read",0,true),("read",1,true),("read",0,false)]
+  return [[0],[0,2]].all fun retained =>
+    let inputs := {base with retained := base.retained.insert "read" retained}
+    let changes := fun windows ok =>
+      (Optimizer.Elision.writes inputs (.call "read" [] [4,4,5] windows) ok).any (·.contains 4)
+    !changes [] true && changes [] false && changes [⟨0,.lit 0,.lit 2⟩] true
+
+-- Retaining formal 64 must leave the same actual at formal 0 writable.
+#guard InputPlan.writes (.ofList [("wide",[64,63])]) "wide" (List.range 64 ++ [0]) == List.range 63
+
+-- A reversed call maps writes across the machine-word boundary in both directions.
+private def wideActuals : Bool := Id.run do
+  let slots := (List.range 66).map fun i => formal s!"v{i}" .mutbytes
+  let writer := proc "writer" slots #[
+    .step (.byteStore 0 (.lit 0) (.lit 1) .u8) 1 4,
+    .step (.byteStore 63 (.lit 0) (.lit 2) .u8) 2 4,
+    .step (.byteStore 64 (.lit 0) (.lit 3) .u8) 3 4, .ret true, .ret false]
+  let caller := proc "caller" slots #[
+    .step (.call "writer" [] (List.range 66).reverse []) 1 2, .ret true, .ret false] (callees := [writer.decl])
+  let graph : Checked := {records := [], procs := [caller,writer]}
+  let s := (EffectPlan.build graph (InputPlan.analyze graph)).summary "caller"
+  return s.success.any (·.writes == 2^65 + 6) && s.refusal.any (·.writes == 2^65 + 4)
+
+#guard wideActuals
+
 private def storageAndControl : Bool := Id.run do
   let owner := formal "owner" .owner
   let scalar := formal "i" .word
@@ -35,11 +65,15 @@ private def storageAndControl : Bool := Id.run do
   let fallible := proc "filter" [scalar] #[.step (.cmp .lt (.reg 0) (.lit 42)) 1 2, .ret true, .ret false]
   let reordered := proc "reordered" [scalar] #[.jump 2, .ret true, .jump 1]
   let recursion := proc "recursion" [] #[.step (.call "recursion" [] [] []) 1 2, .ret true, .ret false]
-  let plan := EffectPlan.build {records := [], procs := [growing,fallible,reordered,recursion]} {}
+  -- A call can diverge without changing any payload or descriptor.
+  let caller := proc "caller" [] #[.step (.call "recursion" [] [] []) 1 2, .jump 0, .ret false]
+    (callees := [recursion.decl])
+  let plan := EffectPlan.build {records := [], procs := [growing,fallible,reordered,recursion,caller]} {}
+  let #[loop] := (RegionEffects.analyze plan caller.slotTable (discover caller)).get | return false
   let failed := plan.onEdge growing 0 .refusal
   return failed.allocation && failed.descriptors == 0 && !plan.stableExtent growing #[0] 0 &&
     (plan.summary "filter").pure && !(plan.summary "filter").total &&
-    (plan.summary "reordered").total && (plan.summary "recursion").mayDiverge
+    (plan.summary "reordered").total && loop.footprint == {} && loop.barrier == some (0,.divergence)
 
 #guard storageAndControl
 
@@ -74,7 +108,7 @@ private def exchangedViews : Bool := Id.run do
 
 private def separation : Bool := Id.run do
   let d := proc "windows" [formal "a" .bytes, formal "b" .bytes, formal "c" .mutbytes, formal "cut" .word] #[.ret true]
-  let origins := (EffectPlan.build {records := [],procs := [d]} {}).backings d #[0,1,2]
+  let origins := (EffectPlan.build {records := [],procs := [d]} {}).backings d.slotTable #[0,1,2]
   let a : Window := ⟨2,some ⟨0,.lit 0,.reg 3⟩⟩
   let b : Window := ⟨2,some ⟨1,.reg 3,.lit 3⟩⟩
   return origins.windowSeparationAt 0 false a b == .proved &&
@@ -92,7 +126,7 @@ private def joinedWindows : Bool := Id.run do
     .step (.cmp .eq (.reg 1) (.lit 0)) 3 4,
     .step (.move 2 4) 5 5, .step (.move 3 4) 5 5,
     .step (.len 1 4) 6 6, .ret true, .ret false] [span "a",span "b",span "choice"]
-  let b := (EffectPlan.build {records := [],procs := [p]} {}).backings p #[2,3,4]
+  let b := (EffectPlan.build {records := [],procs := [p]} {}).backings p.slotTable #[2,3,4]
   return b.separationAt 2 false 2 3 == .proved &&
     b.at? 5 4 == some ⟨.formal 0,none,some 4,{}⟩ &&
     (b.at? 7 4).isNone
@@ -108,7 +142,7 @@ private def rowWindows : Bool := Id.run do
     .step (.openWindow ⟨4,3,.lit 2,.lit 4,none⟩) 2 5,
     .step (.openWindow ⟨5,3,.lit 6,.lit 4,some ⟨.lit (0-2),.lit 3,.reg 2⟩⟩) 3 4,
     .ret true, .ret false, .ret false] [view "parent",view "fixed",view "row"]
-  let b := (EffectPlan.build {records := [],procs := [p]} {}).backings p #[1,4,5]
+  let b := (EffectPlan.build {records := [],procs := [p]} {}).backings p.slotTable #[1,4,5]
   return b.at? 3 4 == some ⟨.formal 0,some 13,some 4,{}⟩ &&
     b.at? 3 5 == some ⟨.formal 0,none,some 4,{}⟩ &&
     b.separationAt 3 true 4 5 == .guard 4 5 &&
@@ -201,7 +235,7 @@ private def nestedCuts : Bool := Id.run do
     .ret true, .ret false] (["prefix","tail","low","high","item"].map slot) [cut.decl]
   let effect : CallSummary := { success := some {descriptors := 12}, refusal := some {}, split? := some ⟨0,2,3⟩ }
   let plan := EffectPlan.build {records := [], procs := [row]} {} { lookup := fun _ _ => effect }
-  let backing := plan.backings row #[2,4,6]
+  let backing := plan.backings row.slotTable #[2,4,6]
   let apart := fun pc i => (backing.at? pc i).any fun x =>
     (backing.at? pc 6).any (x.splitApart ·)
   -- Keep the previous prefix across a second trip through the same
@@ -211,7 +245,7 @@ private def nestedCuts : Bool := Id.run do
     .step (.call "cut" [] [0,1,2,3] []) 2 4,
     .step (.openWindow ⟨4,2,.lit 0,.reg 1,none⟩) 3 4,
     .step (.bin .sub 1 (.reg 1) (.lit 1)) 1 4, .ret false] row.decl.locals [cut.decl]
-  let paths := plan.backings repeatCut #[2,3,4]
+  let paths := plan.backings repeatCut.slotTable #[2,3,4]
   let some old := paths.at? 2 4 | return false
   let some x := paths.at? 2 2 | return false
   let some y := paths.at? 2 3 | return false

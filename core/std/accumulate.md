@@ -14,8 +14,8 @@ An interface lets a library call an operation supplied by its caller. For exampl
 From the repository root, after [building Core](../README.md#try-it), run the [reduction example](../tests/integration/callable/reduce.vive). The first argument to `dynamic_fold` selects the receiver. The two remaining arguments are the items.
 
 ```sh
-core/.lake/build/bin/vive run core/tests/integration/callable/reduce.vive dynamic_fold 0 17 25
-core/.lake/build/bin/vive run core/tests/integration/callable/reduce.vive dynamic_fold 1 17 25
+./vive run core/tests/integration/callable/reduce.vive dynamic_fold 0 17 25
+./vive run core/tests/integration/callable/reduce.vive dynamic_fold 1 17 25
 ```
 
 With choice 0, the total advances from 0 to 17 to 42 and the JSON reports `"result":42`. With choice 1, the largest value advances from 0 to 17 to 25 and the result is 25. Try choice 0 with `18446744073709551615 1`. The second checked addition overflows, so the caller takes its failure path, drops the state and returns `{"status":"err","result":null}`.
@@ -41,7 +41,11 @@ impl Accumulate for Total
 
 The first input of each interface method is the receiver, spelled `Self` or `ref<Self>`. Each implementation supplies every associated type and method exactly once. Here `Item = word` makes `push` accept a word and `current` return a reference to a word. The procedure can rename its places, provided the types, access modes, places live on each exit and origins of returned references satisfy the interface. The module defining a nominal receiver owns its implementation. Core checks implementations for primitive receivers in the interface's module.
 
-The generic `fold_pair` calls `Accumulate.push(edit state,left)?` and then pushes `right`. The compiler infers a requirement on the receiver and item types. For a concrete receiver, specialization selects the matching procedures. The library's `accumulate_bytes(edit state,input)?` similarly pushes each byte as a word. Refusal stops the loop and preserves earlier updates. The [package client](../tests/integration/callable/client.vive) reads the finished state with `state.current()?`. When two interfaces define `current` for the same type, use `Accumulate.current(&state)?` to choose one. Its `@state` result keeps the backing state borrowed. In the example the caller copies the word with `ref.word`, drops the reference, then drops the state.
+If a slot differs, the checker gives its name in the implementation and its position, counting from 1. It compares loan sources by position too. Here `@state` on `get_total` matches `@self` on `current` because both receivers occupy slot 1.
+
+When a method declares `[deadlock_free]`, its implementations and their explicit specializations inherit the obligation. In the [worked example](../tests/integration/callable/promises.vive), the promise on `Read.version` reaches `current<U>` and its specialization `locked`. Run `./vive inspect core/tests/integration/callable/promises.vive locked 0` to see `effects.deadlockFree`. Omitting the release in `helper` makes the checker reject `locked`. The [inheritance proof](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Inheritance.lean) identifies the linked procedures that receive the obligation. [Wait-state coverage](../design/checked-declarations.md#check-proof-coverage) checks the concrete worker assuming the providers honor their declared lock effects.
+
+The generic `fold_pair` calls `Accumulate.push(edit state,left)?` and then pushes `right`. The compiler infers a requirement on the receiver and item types. For a concrete receiver, specialization selects the matching procedures. The library's `accumulate_bytes(edit state,input)?` similarly pushes each byte as a word. Refusal stops the loop and preserves earlier updates. The [package client](../tests/integration/callable/client.vive) reads the finished state with `state.current()?`. When two visible interfaces supply `current` for the same type, the diagnostic names both methods. Use `Accumulate.current(&state)?` to choose one. Its `@state` result keeps the backing state borrowed. In the example the caller copies the word with `ref.word`, drops the reference, then drops the state.
 
 ## Select a receiver at runtime
 
@@ -110,4 +114,4 @@ The receiver constructor takes the implementation parameters in order. Associate
 
 ## Check a change
 
-From the repository root with `vive` and `nativeC` built under `core/` and a C compiler on `PATH`, run `python3 core/tests/integration/callable/check.py`. The [check](../tests/integration/callable/check.py) compares interpreted and native results, checks overflow refusal and exercises invalid implementations and loans. For a package boundary, the [package client](../tests/integration/callable/client.vive) implements an imported interface under an alias. Its [package check](../tests/integration/callable/packages.py) packs the provider, builds a shared library against the archive and calls the exported client.
+With a C compiler on `PATH`, run `./dev check source --match callable/check.py` from the repository root. The [check](../tests/integration/callable/check.py) compares interpreted and native results, checks overflow refusal and exercises invalid implementations and loans. The [client](../tests/integration/callable/client.vive) imports `accumulate as lib` and declares `impl lib.Accumulate for Total`. Both `state.current()?` and `lib.Accumulate.current(&state)?` select that interface in standalone and package builds. Its [package check](../tests/integration/callable/packages.py) packs the provider, builds a shared library against the archive and calls the exported client.

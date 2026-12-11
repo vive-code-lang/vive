@@ -17,7 +17,7 @@ lake env python3 bench/slice-split/negative.py
 lake env lean bench/slice-split/Split.lean
 ```
 
-The Rust receiver calls the standard methods with its stateful predicates. The native receiver checks values and call order. A second build records predicate addresses, returned chunk contents, allocations, and destruction of the original residents. The held-borrow client keeps a reference to a mandatory resource and an earlier chunk live through later traversal, including when a later allocation fails. Four rejected clients cover the bounded cursor direction, a probe from another root, private cursor construction, and releasing a borrowed source. The Lean proofs cover cursor progress, separated intervals, and the elements of a returned subrange.
+The Rust receiver calls the standard methods with its stateful predicates. The split probe replays every input and allocation refusal in Reference. The native receiver checks values and call order. A second build records predicate addresses, returned chunk contents, allocations, and destruction of the original residents. The held-borrow client keeps a reference to a mandatory resource and an earlier chunk live through later traversal, including when a later allocation fails. Four rejected clients cover the bounded cursor direction, a probe from another root, private cursor construction, and releasing a borrowed source. The Lean proofs cover cursor progress, separated intervals, and the elements of a returned subrange.
 
 ### Borrowed-key traversal cost
 

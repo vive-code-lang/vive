@@ -4,6 +4,8 @@ from copy import deepcopy
 import io
 import json
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -71,15 +73,34 @@ class DeclarationSelection(unittest.TestCase):
             self.assertEqual(query.call_count,3)
             self.assertTrue(all(c.kwargs['engine']=='compiled' for c in query.call_args_list))
 
-    def test_default_and_lexical_routes_keep_the_existing_query(self):
-        with patch('surface.tools.core_interface.query',return_value=self.public) as query:
-            code,out,err=self.invoke(['core-api','ignored.vive'])
-            self.assertEqual((code,err),(0,'')); self.assertEqual(json.loads(out),self.public)
-            query.assert_called_once()
-        with patch('surface.tools.core_interface.query',return_value=self.lexical) as query:
-            code,out,err=self.invoke(['core-api','ignored.vive','--within','--select','helper'])
-            self.assertEqual((code,err),(0,'')); self.assertEqual(json.loads(out)['nominals'],[])
-            self.assertTrue(query.call_args.kwargs['within'])
+    def test_frontend_exposes_private_declarations_only_inside_the_provider(self):
+        source = str(ROOT / 'surface/tests/interfaces/provider.vive')
+        with patch.dict('os.environ', LAKE=''):
+            code, out, err = self.invoke(['core-api', source])
+            self.assertEqual((code, err), (0, ''))
+            self.assertNotIn('helper', [p['name'] for p in json.loads(out)['procedures']])
+            code, out, err = self.invoke(['core-api', source, '--within', '--select', 'helper'])
+            self.assertEqual((code, err), (0, ''))
+            self.assertEqual([p['name'] for p in json.loads(out)['procedures']], ['helper'])
+
+    def test_library_queries_resolve_against_the_callers_project(self):
+        with tempfile.TemporaryDirectory() as project, patch.dict('os.environ', LAKE=''):
+            def query(name, entry):
+                data = subprocess.check_output([ROOT/'vive', 'core-api', name, '--select', entry], cwd=project)
+                self.assertEqual([p['name'] for p in json.loads(data)['procedures']], [entry])
+
+            query('std.search', 'lower')
+            query('std/search.vive', 'lower_bound')
+            missing = subprocess.run([ROOT/'vive', 'core-api', './std/search.vive'],
+                                     cwd=project, capture_output=True)
+            self.assertNotEqual(missing.returncode, 0)
+            local = Path(project)/'std/search.vive'
+            local.parent.mkdir()
+            local.write_text('fn mine() -> n:word = 1\n')
+            query('std.search', 'mine')
+            query('std/search.vive', 'mine')
+
+    def test_selection_requires_core_api(self):
         with patch('surface.tools.core_interface.query') as query:
             for command in ('check','api','emit-core','emit-core-export','emit-core-unit','run','build'):
                 code,out,err=self.invoke([command,'ignored.vive','--select','client'])

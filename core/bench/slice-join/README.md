@@ -17,8 +17,8 @@ From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The runners 
 ```sh
 export CC=gcc RUSTC=rustc
 out=$(mktemp -d)
-lake env python3 bench/slice-join/check.py "$PWD" "$out/words"
-lake env python3 bench/slice-join/held_check.py "$PWD" "$out/owners"
+python3 bench/slice-join/check.py "$PWD" "$out/words"
+python3 bench/slice-join/held_check.py "$PWD" "$out/owners"
 ```
 
 ## Original join instructions
@@ -35,6 +35,8 @@ Clang 18.1.3 compiled the word provider, the generic clone cursor instantiated a
 The original word provider copied each resident through a separate borrow and put. The comparisons count instructions in the original `590a8fd1` workers. They do not measure elapsed time.
 
 ## Bulk word join
+
+From `core/`, run `CC=gcc python3 bench/slice-join/bulk/check.py "$PWD" "$(mktemp -d)/append"` to check the scalar copy used by bulk append. It compares word, f32 and f64 bits and checks that the copy created no owner.
 
 The checked word provider copies complete rows and separators from immutable slices into a reserved destination. A join whose output consists only of repeated one-word separators reads that word once. The generic clone cursor still visits every original element and handles a fallible clone individually.
 

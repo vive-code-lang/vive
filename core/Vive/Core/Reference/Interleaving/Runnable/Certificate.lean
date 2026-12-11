@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.Runnable.Reader
 import Vive.Core.Reference.Interleaving.Runnable.Plan
 import Vive.Core.Reference.Interleaving.Authority.Hosted
 import Vive.Core.Reference.Interleaving.UnwindProof
@@ -11,33 +12,13 @@ import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Execution
     is a transition and may be repeated for arbitrarily many ticks. -/
 namespace Vive.Core.Reference.Interleaving.Runnable
 
-open FrameOccupancy.Composition (Inputs Failure)
+open FrameOccupancy.Composition (Inputs)
 open Ownership (Asset)
 open Ownership.Arena (pending)
 
-def grants (q : CheckedProc) := Runtime.Service.Grants.ofEntry q.decl.capabilities.entry.model
-
-def boot (q : CheckedProc) (args : Slots) (mem : Memory) := Authority.boot q args (grants q) mem 17
-
 private theorem width : Widths (boot q args mem).1 := by
   refine ⟨?_,.nil⟩
-  simp [boot,Authority.boot,Machine.frame,entrySlots,Scheduler.privateBanks,System.initial]
-
-private theorem member {p : Checked} (resolved : p.findProc? name = some q) : q ∈ p.procs :=
-  List.mem_of_find?_eq_some (Checked.findProc?_eq p name ▸ resolved)
-
-structure Certificate (src : Program) (p : Checked) (q : CheckedProc) (names : List String) where
-  operands : Plan src p names
-  authority : Authority.Plan p
-  member : q ∈ p.procs
-  fresh : q.decl.capabilities.entry.model = (grants q).entry
-
-def certify (src : Program) (p : Checked) (name : String) (q : CheckedProc) (names : List String)
-    (resolved : p.findProc? name = some q) (auth : Authority.Plan p) : Except Failure (Certificate src p q names) := do
-  let operands ← check src p names
-  if fresh : q.decl.capabilities.entry.model == (grants q).entry then
-    return ⟨operands.down,auth,member resolved,eq_of_beq fresh⟩
-  throw ⟨name,none,"entry requires protocol grants in an intermediate state"⟩
+  simp [boot,Authority.boot,Machine.frame,entrySlots,Scheduler.rootBanks]
 
 def Progress (p : Checked) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy) (q : CheckedProc)
     (args : Slots) (mem : Memory) (driver : Hosted.Driver σ) (host : σ) (admit : Nat → Scheduler.Activation → Bool) :=
@@ -60,11 +41,11 @@ theorem localProviders (all : p.procs.all (·.decl.nativeLeaf.isNone)) :
     simpa using List.all_eq_true.mp all q seen
   constructor
   · intro _ _ _ resolved foreign
-    rw [no (member resolved)] at foreign
+    rw [no (resolved_mem resolved)] at foreign
     contradiction
   · intro _ known foreign
     obtain ⟨_,_,resolved⟩ := known
-    rw [no (member resolved)] at foreign
+    rw [no (resolved_mem resolved)] at foreign
     contradiction
 
 theorem ordinary (scope : Hosted.Certificate src p name) (ok : Certificate src p scope.proc scope.frame.names)

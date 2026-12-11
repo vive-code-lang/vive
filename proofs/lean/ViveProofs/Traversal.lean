@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Iteration.Contents
 import Vive.Compiler.Correspondence.Iteration.Programs
 import Vive.Compiler.Correspondence.Iteration.Cells.Order
 import ViveProofs.Surface.Frontend
@@ -102,7 +103,7 @@ theorem returned (covered : Covered ctx graph q authored n) (sites : 0 < n)
   intro loop member
   obtain ⟨r,issued,proof⟩ := proofs loop member
   obtain ⟨marks,trace⟩ := (records_iff (r := r)).mpr source
-  have width : (entrySlots q args).size = q.decl.slots.length := by simp [entrySlots,Proc.slots,arity]
+  have width : (entrySlots q args).size = q.decl.slots.length := entrySlots_width arity
   rw [←width] at proof
   obtain ⟨_,walk⟩ := proof.follows trace
   exact ⟨r,marks,issued,proof,trace,enumerates walk⟩

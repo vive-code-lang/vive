@@ -2,8 +2,8 @@
 import ViveProofs.Inference.Headers.Policy
 
 /-! A return is either authored, inherited from the declared contract,
-    or inferred on a private monomorphic statement body with ordinary
-    parameters and omitted effects. Header legality is a predicate on
+    or inferred on a private monomorphic statement body with explicit
+    access modes and omitted effects. Header legality is a predicate on
     the resolved syntax, type environment and external names. -/
 
 namespace ViveProofs.Inference.Headers
@@ -14,7 +14,7 @@ open Unification
 def InferredResult (w : Work) :=
   w.decl.isPublic = false ∧ w.function.typeParameters = #[] ∧
     (∃ body, w.function.body = .statements body) ∧
-    (∀ p ∈ w.function.params, p.mode = .value) ∧ w.function.effects = none
+    (∀ p ∈ w.function.params, p.mode = .value ∨ p.mode = .view ∨ p.type ≠ none) ∧ w.function.effects = none
 
 def Transportable : Ty → Prop
   | .view _ | .host _ => False
@@ -35,15 +35,12 @@ def Legal (env : TypeEnv) (ext : Std.HashSet String) (w : Work) :=
   (w.function.params.toList.map (·.name.text)).Nodup ∧
     (∀ p ∈ w.function.params, ParameterOK w env (nativeProvider ext w) p) ∧ ResultOK env w
 
-private theorem value_modes (params : Array ParamDecl) :
-    params.all (·.mode == .value) = true ↔ ∀ p ∈ params, p.mode = .value := by
-  simp only [Array.all_eq_true_iff_forall_mem, beq_iff_eq]
-
 private theorem inferred_iff (w : Work) :
     (!w.decl.isPublic && w.function.typeParameters.isEmpty && (w.function.body matches .statements _) &&
-      w.function.params.all (·.mode == .value) && w.function.effects.isNone) = true ↔ InferredResult w := by
+      w.function.params.all ParamDecl.permitsInferredReturn && w.function.effects.isNone) = true ↔ InferredResult w := by
   unfold InferredResult
-  simp only [Bool.and_eq_true, value_modes]
+  simp only [Bool.and_eq_true, Array.all_eq_true_iff_forall_mem, ParamDecl.permitsInferredReturn,
+    Bool.or_eq_true, or_assoc, beq_iff_eq, Option.isSome_iff_ne_none]
   cases w.function.body <;> simp [and_assoc]
 
 private theorem name_free (tags : Array (String × α)) (name : String) :
@@ -55,6 +52,16 @@ private theorem name_free (tags : Array (String × α)) (name : String) :
     obtain ⟨i, b, rfl⟩ := Array.mem_iff_getElem.mp mem
     exact h i b
   · exact fun h i b => h _ (Array.getElem_mem b)
+
+theorem result_name (w : Work) (env : TypeEnv) (path : String) (t : Ty) :
+    w.checkResultName env path t = .ok () ↔ ∀ tag ∈ env.alternatives t, tag.1 ≠ w.decl.name.text := by
+  rw [← name_free]
+  unfold Work.checkResultName
+  cases (env.alternatives t).any (·.1 == w.decl.name.text) <;> simp [failAt] <;> rfl
+
+private theorem checked (op : Except String Unit) (x : α) :
+    Succeeds (op >>= fun _ => pure x) ↔ op = .ok () := by
+  cases op <;> simp [Succeeds, Bind.bind, Except.bind, Pure.pure, Except.pure]
 
 private theorem descriptor (t : Ty) :
     (t matches .view _ | .host _) = false ↔ Transportable t := by cases t <;> simp [Transportable]
@@ -68,8 +75,8 @@ theorem result_iff (env : TypeEnv) (w : Work) (path : String) :
     all_goals cases w.function.body <;> simp
   · rename_i ty
     unfold DeclaredResult
-    rw [← descriptor, ← name_free]
-    simp only [pure_bind, fail_bind, denies, succeeds_pure, and_true, Bool.not_eq_true]
+    rw [← descriptor, ← result_name w env path]
+    simp only [pure_bind, fail_bind, denies, checked, Bool.not_eq_true]
     cases env.resolve ty <;> rfl
 
 end ViveProofs.Inference.Headers

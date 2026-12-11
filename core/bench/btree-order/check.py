@@ -1,15 +1,11 @@
 """Exercise B-tree ordering without structural equality or implicit disposal."""
 import argparse
-import json
 import os
 from pathlib import Path
 import subprocess as sp
 import tempfile
 
-HERE = Path(__file__).resolve().parent
-CORE = HERE.parents[1]
-SOURCE = HERE/'keys.vive'
-MASK = (1 << 64) - 1
+from recover_check import BIN, CORE, HERE, MASK, SOURCE, Call, check_calls, native
 
 
 def expected(kind, n, q):
@@ -42,15 +38,9 @@ def expected(kind, n, q):
     return digest, released
 
 
-def run(exe, cases, *args):
-    data = ''.join(' '.join(map(str, case))+'\n' for case in cases)
-    return sp.check_output([exe,*args],input=data,text=True).splitlines()
-
-
-def suite(kind, tmp, flags):
-    native = CORE/'.lake/build/bin/nativeC'
+def suite(kind, tmp, flags, refs):
     root = f'scheduled_{kind}'
-    (tmp/'unit.c').write_bytes(sp.check_output([native,'export',SOURCE,root,'vive_scheduled']))
+    (tmp/'unit.c').write_bytes(sp.check_output([BIN/'nativeC','export',SOURCE,root,'vive_scheduled']))
     cc = os.getenv('CC','cc')
     def build(name, *options):
         exe = tmp/name
@@ -60,24 +50,23 @@ def suite(kind, tmp, flags):
     ordinary, traced = build(kind), build(kind+'-trace','-DTRACE')
     cases = [(n,q) for n in (0,1,3,8,9,10,17,18,32,65,127)
              for q in sorted({0,1,n//2,max(n-1,0),n,n+1,MASK})]
-    stock = run(tmp/'stock',cases,kind)
-    normal = run(ordinary,[(n,q,-1) for n,q in cases])
+    stock = native(tmp/'stock',cases,kind)
+    normal = native(ordinary,[(n,q,-1) for n,q in cases])
     for index,((n,q),s,v) in enumerate(zip(cases,stock,normal,strict=True)):
         want,_ = expected(kind,n,q)
         assert int(s) == want and v == f'1 {want}', (kind,n,q,s,v)
         if index % 7 == 0:
-            ref = sp.check_output([native,'reference',SOURCE,root,str(n),str(q)])
-            assert json.loads(ref) == dict(status='ok',result=want)
+            refs.append(Call(root, (n, q), want))
     denials = 0
     for n in (0,1,9,18):
         for q in sorted({0,n//2,n+1}):
-            baseline = run(traced,[(n,q,-1)])[0].split()
+            baseline = native(traced,[(n,q,-1)])[0].split()
             want, releases = expected(kind,n,q)
             assert baseline[:2] == ['1',str(want)]
             events = [tuple(map(int,event.split(','))) for event in baseline[3:]]
             assert [e[2] for e in events] == releases and all(e[1]==8 for e in events)
             attempts = int(baseline[2])
-            outcomes = run(traced,[(n,q,i) for i in range(attempts+1)])
+            outcomes = native(traced,[(n,q,i) for i in range(attempts+1)])
             for i,line in enumerate(outcomes):
                 ok,value,_,*events = line.split()
                 ids = [int(e.split(',')[0]) for e in events]
@@ -117,9 +106,11 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
         sp.run([os.getenv('RUSTC','rustc'),'--edition=2024','-O',HERE/'stock.rs','-o',tmp/'stock'],check=True)
+        refs = []
         for kind in ('map','set'):
-            trials, denials = suite(kind,tmp,flags)
+            trials, denials = suite(kind, tmp, flags, refs)
             print(f'{kind}: {trials} native/stock/sorted histories, {denials} allocation-denial and control histories')
+        check_calls(SOURCE, refs, CORE)
         refusals(tmp)
 
 

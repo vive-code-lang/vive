@@ -10,13 +10,19 @@ contains a flag, a color or another short unsigned field.
 each other, starting with the least significant byte.
 `bits_spread_lanes` puts each field back in its own zero-filled byte.
 
+Save this program as `nibbles.vive` and run `./vive run nibbles.vive`.
+
+<!-- vive:check -->
 ```vive
-packed = bits_gather_lanes(0x1716151413121110, 4)?
-bytes_out = bits_spread_lanes(packed, 4)?
+imports std/bit_unpack
+
+fn main() -> word
+  packed := bits_gather_lanes(0x1716151413121110, 4)?
+  bits_spread_lanes(packed, 4)?
 ```
 
-Here `packed` is `0x76543210` and `bytes_out` is
-`0x0706050403020100`. The original high four bits of each byte
+Here `packed` is `0x76543210`. The result is
+`0x0706050403020100` (506097522914230528). The high four bits of each byte
 are discarded. The width can be a runtime value. Zero produces
 zero, eight returns the input unchanged and larger widths refuse.
 With width one, the result of gathering is an eight-bit bitmap.
@@ -34,10 +40,15 @@ Import `bit_unpack` to use
 them. The carrier defaults to `word` (64 bits), and `kept`
 defaults to one field per group.
 
+<!-- vive:check -->
 ```vive
-fields = 0x76543210
-expand StrideFields fields 4 4 true u32 2
-expand StrideFields fields 4 4 false u32 2
+imports std/bit_unpack
+
+fn main() -> word
+  fields := 0x76543210
+  expand StrideFields fields 4 4 true u32 2
+  expand StrideFields fields 4 4 false u32 2
+  fields
 ```
 
 Each group contains four nibbles. Gathering its first two nibbles gives
@@ -54,21 +65,21 @@ zero through the stride.
 
 ## Sum the absolute differences between bytes
 
-Save this complete Surface module as `pixels.vive`. Its domain covers the full unsigned word, allowing any packed byte pattern as an argument.
+Save this Surface module as `pixels.vive`. The built-in `word` type accepts every packed byte pattern.
 
+<!-- vive:check -->
 ```vive
 module pixels;
-domain Word = 0..18446744073709551615;
-pub main(a:Word,b:Word)->Word { return lane.reduce_add(lane.absdiff(a,b,8),8); }
+pub main(a b:word) -> word => lane.reduce_add(lane.absdiff(a, b, 8), 8);
 ```
 
 From the repository root, after [building the compiler](../../surface/README.md), run the module. Adjust the path if you saved it elsewhere.
 
 ```sh
-./surface/vive run pixels.vive --inputs '[255,256]'
+./vive run pixels.vive --entry main --inputs 255 256
 ```
 
-The JSON reports `"value":256`. The inputs are only one apart as whole words, but their low two bytes both differ. The [source-form check](../tests/integration/source_forms/frame_places.py) exercises these inputs and checks that using a variable as the width is rejected.
+The JSON reports `"value":256`. The inputs are only one apart as whole words, but their low two bytes both differ. The [source-form check](../tests/integration/source_forms/frame_places/exports.py) exercises these inputs and checks that using a variable as the width is rejected.
 
 | From least to most significant | Lane 0 | Lane 1 | Lanes 2–7 |
 | --- | ---: | ---: | ---: |
@@ -82,14 +93,16 @@ The JSON reports `"value":256`. The inputs are only one apart as whole words, bu
 
 In a logical frame with fixed `u64` inputs, convert each packed input to `word` and convert the reduced result back to `u64`.
 
+<!-- vive:check -->
 ```vive
-fn distance(a:u64,b:u64) -> score:u64
-  delta = lane.absdiff(word(a),word(b),8)
-  return u64(lane.reduce_add(delta,8))
+fn distance(a b:u64) -> score:u64
+  delta := lane.absdiff(word(a), word(b), 8)
+  return u64(lane.reduce_add(delta, 8))
 ```
 
 In a physical Core frame, give the destination first and the lane width last.
 
+<!-- vive:check -->
 ```vive
 proc distance in a:word b:word out?:word ok = out err =
   locals delta:word
@@ -119,9 +132,9 @@ When an intermediate sum needs more than `k` bits, widen before adding, then pac
 
 A packed value uses the ordinary word calling convention. The lane operations are total and act on words. Loads and stores check the extent of the whole field, and a store also checks its value width. A grouped store publishes one complete field. If a short row must publish its valid prefix, first try a checked call window for the group, then process one element at a time if the window is refused.
 
-The interpreter and constant folder share the [lane model](../Vive/Core/IR/Lanes.lean). The [C emitter](../Vive/C/Lanes.lean) uses vector operations on little-endian Clang targets and unsigned shifts and arithmetic on other targets. Clang chooses the machine instructions. Both paths use ordinary word alignment. Defining `VV_LANES_PORTABLE` selects the scalar C implementation.
+The interpreter and constant folder share the [lane model](../Vive/Core/IR/Lanes/Model.lean). The [packed call reader](../Vive/Core/IR/Lanes/Syntax.lean) checks operand count and width. The [reader proofs](../Vive/Core/IR/Lanes.lean) identify the opcode for each spelling and the width for each accepted literal. The [C emitter](../Vive/C/Lanes.lean) uses vector operations on little-endian Clang targets and unsigned shifts and arithmetic on other targets. Clang chooses the machine instructions. Both paths use ordinary word alignment. Defining `VV_LANES_PORTABLE` selects the scalar C implementation.
 
-From the repository root, run `python3 core/tests/integration/typed_lanes/check.py` with the Core tools built and Lake available. It checks the [word fixture](../tests/integration/typed_lanes/words.vive) at all three widths, including short destinations, against independent integer calculations, the interpreter and both C paths.
+From the repository root, run `./dev check loops --test core/tests/integration/typed_lanes/words.py` to build the tools and run the [word checks](../tests/integration/typed_lanes/words.py). The client runs the [word fixture](../tests/integration/typed_lanes/words.vive) in Reference and both C paths. It checks all three widths, including short destinations, against independent integer calculations.
 
 ### Check the C helper in Lean
 
@@ -129,7 +142,7 @@ From the repository root, run `python3 core/tests/integration/typed_lanes/check.
 
 For a packed operation or signed shift, `Renderer.Words.Emission.issued` proves the complete assignment and following jump emitted by `Instructions.emitOp` reparse at any position inside the worker. With corresponding input words and a writable word destination, `Emission.step` derives both the next Reference state and the exact C store update. The same theorem covers other binary operations when the emitter selects its ordinary scalar path. [Selection and statement proof](../../proofs/lean/ViveProofs/Renderer/Words/Emission.lean)
 
-The worker validator looks up each packed call by its full C identifier. For an inspected worker, `ViveProofs.Renderer.Packed.image` proves its translation unit contains a matching definition with the specified result on both compiler paths. `Packed.group` covers every member of a linked group, including recursive calls. `Packed.inlined` connects the value used in the worker proof to evaluation of the supplied helper body after both argument conversions. [Call linkage](../../proofs/lean/ViveProofs/Renderer/Packed.lean) · [Inspected worker](../Vive/Core/Native/ScalarC.lean)
+The worker validator looks up each packed call by its full C identifier. For an inspected worker, `ViveProofs.Renderer.Packed.image` proves its translation unit contains a matching definition with the specified result on both compiler paths. `Packed.group` covers every member of a linked group, including recursive calls. `Packed.inlined` connects the value used in the worker proof to evaluation of the supplied helper body after both argument conversions. [Call linkage](../../proofs/lean/ViveProofs/Renderer/Packed.lean) · [Inspected worker](../Vive/Core/Native/ScalarC/Image.lean)
 
 For a supplied helper definition, `Vive.C.Scalar.Packed.Matches` checks the function name, operand types and both implementations. `ViveProofs.Renderer.Packed.meaning` relates execution to the mathematical field rules for either outcome of the compiler directive. The vector reader models little-endian Clang's extended vectors, with scalar broadcast, element-width arithmetic, comparison masks and both evaluated arms of a vector conditional. It checks the vector type widths, field order in each whole-vector copy, shuffle indices and the intermediate widths of a reduction. The model assumes the declared Clang intrinsic semantics and the target's little-endian layout. [Paired theorem](../../proofs/lean/ViveProofs/Renderer/Packed/Helper.lean) · [Vector reader](../Vive/C/Scalar/Packed/VectorParser.lean) · [Reduction and placement](../../proofs/lean/ViveProofs/Renderer/Packed/Vector/Result.lean)
 

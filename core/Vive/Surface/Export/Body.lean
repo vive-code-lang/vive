@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Zipped
+import Vive.Source.TypeGroups
 import Vive.Surface.CallPlan
 import Vive.Surface.NameSupply
 import Vive.Surface.Pass.Recursion
@@ -29,12 +31,15 @@ private def bare (n : String) := if n.endsWith "?" then n.dropRight 1 else n
 
 private def slotName (spelling : String) := bare ((spelling.splitOn ":").headD "")
 
+def slotNames (frame : Signature) (locals : List String) :=
+  frame.formals.map Formal.name ++ locals.map slotName
+
 /-- Gather the initial unlabelled local declarations in source order. -/
 def leadingLocals (body : Array Line) (i : Nat) (names : List String) : List String × Nat :=
   if h : i < body.size then
     match Source.statement body[i].words with
     | (none,"locals" :: xs) =>
-      let names := xs.foldl (fun names x => if x != "-" then x :: names else names) names
+      let names := (sharedTypes (xs.filter (· != "-"))).reverseAux names
       leadingLocals body (i+1) names
     | _ => (names.reverse,i)
   else (names.reverse,i)
@@ -60,7 +65,7 @@ private def partition (ws : List String) := ws.span fun w => w != "?" && w != "-
 private def safeActuals (formals : List Formal) (actuals : List String) :=
   actuals.length == formals.length && actuals.all (fun n => Vive.Identifier.valid n true || n.toNat?.isSome) &&
     formals.all (fun f => f.type.isSome) &&
-    (formals.zip actuals).all (fun (f,a) => !a.toNat?.isSome || (f.live && f.byValue && f.type == some "word"))
+    Analysis.Zipped.all formals actuals (fun f a => !a.toNat?.isSome || (f.live && f.byValue && f.type == some "word"))
 
 /-- Frame boundaries are required for projected call actuals and dispatched workers.
     Scalar/value calls use the same already elaborated operations as a shared procedure. -/
@@ -69,7 +74,7 @@ def plainCall? (d : Declaration) (raw : List String) (types : Names) (windows : 
   let formals := d.procedure.get!.frame.formals
   -- A call can reborrow an editable byte root as readonly or pass a freshly opened
   -- word span. Both cases need the Core callee's physical access boundary.
-  safeActuals formals args && (formals.zip args).all (fun (formal,actual) =>
+  safeActuals formals args && Analysis.Zipped.all formals args (fun formal actual =>
     !(formal.type == some "bytes" && types[actual]? == some "mutbytes") &&
     !(formal.type == some "span" && windows.contains actual)) &&
     !(d.body.any fun ln =>
@@ -291,7 +296,7 @@ partial_fixpoint
 
 def initial (d : Declaration) : State :=
   let (locals,body) := splitLocals d
-  let occupied := Std.HashSet.ofList ((d.procedure.get!.frame.formals.map (·.name)) ++ locals.map slotName ++
+  let occupied := Std.HashSet.ofList (slotNames d.procedure.get!.frame locals ++
     body.toList.filterMap fun ln => (Source.statement ln.words).1)
   {locals := locals.toArray,occupied}
 

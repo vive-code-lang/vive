@@ -1,8 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Flow
+import Vive.Core.DeferredIndex
+import Vive.Core.ReferenceFacts
 import Vive.Core.RangeReference
 import Vive.Core.Reference.Provider.History
 import Vive.Compiler.Correspondence.Equality
 import Vive.Compiler.Correspondence.Reads
+import Vive.Core.Reference.Preparation
 
 /-! A scalar copy can have several storage homes. Recover equality from
     executed copies and their write footprints, independently of SSA names. -/
@@ -31,11 +35,6 @@ private theorem untouched {s : Slots} {step : Result Effect} {i : Nat} (raw : st
   unfold Result.Ensures at ok
   exact ok _ raw
 
-private theorem rangeSlot (raw : runOp policy s m op = .ok out)
-    (safe : Range.preservesSlot i op = true) : out.slots[i]? = s[i]? := by
-  obtain ⟨changed,writes,away⟩ := Range.preservesSlot_on_edge safe out.ok
-  exact Range.reference_writes raw writes i away
-
 theorem sameSlot (raw : runOp policy s m op = .ok out)
     (safe : stable op i = true) : out.slots[i]? = s[i]? := by
   unfold stable at safe
@@ -48,7 +47,7 @@ theorem sameSlot (raw : runOp policy s m op = .ok out)
     · rw [h]
     · have ne : d ≠ i := by simpa [dest] using safe
       simp [h,Array.set!_eq_setIfInBounds,ne]
-  all_goals try exact rangeSlot raw safe
+  all_goals try exact Range.preservesSlot_sound raw safe
   all_goals
     apply untouched raw
     simp only [Bool.and_eq_true,bne_iff_ne] at safe
@@ -103,7 +102,55 @@ def record (size : Nat) (op : Op) (saved : Facts) : Facts :=
     if dst < size && dst != src then remember saved dst (.reg src) else saved
   | _ => saved
 
-private abbrev update (size : Nat) (op : Op) (facts : Facts) := record size op (keep op facts)
+private def relocate (src dst i : Nat) := if i = src then dst else i
+
+private def relocateArg (src dst : Nat) : Arg → Arg
+  | .lit w => .lit w
+  | .reg i => .reg (relocate src dst i)
+
+/-- A move vacates its source. Equalities about that value now refer to
+    its destination. Equalities about the old destination expire. -/
+private def moved (src dst : Nat) (facts : Facts) : Facts :=
+  facts.filterMap fun pair =>
+    if pair.1 = dst ∨ pair.2 = .reg dst then none
+    else some (relocate src dst pair.1, relocateArg src dst pair.2)
+
+private theorem movedAt (raw : runOp policy s m (.move src dst) = .ok out)
+    (bound : dst < s.size) (away : i ≠ dst) :
+    liveAt out.slots (relocate src dst i) = liveAt s i := by
+  obtain ⟨v,read,step⟩ := Result.bind_ok raw
+  cases step
+  unfold relocate
+  split
+  · subst i
+    rw [liveAt_set_self (by simpa using bound), read]
+  · rename_i distinct
+    rw [liveAt_set_other away.symm, liveAt_set_other (Ne.symm distinct)]
+
+private theorem movedHolds (valid : Holds facts s)
+    (raw : runOp policy s m (.move src dst) = .ok out) (bound : dst < s.size) :
+    Holds (moved src dst facts) out.slots := by
+  intro pair hit
+  obtain ⟨⟨i,a⟩,had,found⟩ := List.mem_filterMap.mp hit
+  dsimp at found
+  split at found
+  · cases found
+  · next fresh =>
+    cases found
+    obtain ⟨left,right⟩ := not_or.mp fresh
+    have eq := valid _ had
+    change liveAt out.slots (relocate src dst i) = meaning out.slots (relocateArg src dst a)
+    rw [movedAt raw bound left]
+    cases a with
+    | lit _ => exact eq
+    | reg j =>
+      have ne : j ≠ dst := by simpa using right
+      simpa only [meaning,relocateArg,movedAt raw bound ne] using eq
+
+def update (size : Nat) (op : Op) (facts : Facts) :=
+  match op with
+  | .move src dst => if dst < size then moved src dst facts else keep op facts
+  | _ => record size op (keep op facts)
 
 private theorem copied {s : Slots} (bound : dst < s.size) (ne : dst ≠ src)
     (read : liveAt s src = .ok v) :
@@ -132,15 +179,22 @@ theorem recorded (ok : Holds saved out.slots) (raw : runOp policy s m op = .ok o
     cases step
     exact copied valid.1 valid.2 src
 
-private theorem evolved (ready : Holds facts s) (raw : runOp policy s m op = .ok out) :
-    Holds (update s.size op facts) out.slots :=
-  recorded (kept ready (fun _ survives => sameSlot raw survives)) raw
+theorem evolved (ready : Holds facts s) (raw : runOp policy s m op = .ok out) :
+    Holds (update s.size op facts) out.slots := by
+  have preserved := kept ready (fun _ survives => sameSlot raw survives)
+  unfold update
+  split
+  · split
+    · exact movedHolds ready raw (by assumption)
+    · exact preserved
+  · exact recorded preserved raw
 
-/-- Follow the copy facts from newest to oldest. Updating either side
-    of a copy removes it before this visit. Literal values stay fixed. -/
+/-- Follow surviving copy facts from newest to oldest. A move has
+    already relocated its value. Literal values stay fixed. -/
 def original : Facts → Arg → Arg
   | [],a => a
-  | (dst,src)::rest,a => original rest (if a = .reg dst then src else a)
+  | _::_,a@(.lit _) => a
+  | (dst,src)::rest,a@(.reg i) => original rest (if i = dst then src else a)
 
 theorem original_value (held : Holds facts s) :
     meaning s (original facts a) = meaning s a := by
@@ -149,12 +203,14 @@ theorem original_value (held : Holds facts s) :
   | cons pair rest ih =>
     rcases pair with ⟨dst,src⟩
     obtain ⟨copy,prior⟩ := List.forall_mem_cons.mp held
-    rw [original,ih prior]
-    split
-    · rename_i eq
-      subst a
-      exact copy.symm
-    · rfl
+    cases a with
+    | lit _ => rfl
+    | reg i =>
+      rw [original,ih prior]
+      split
+      · subst i
+        exact copy.symm
+      · rfl
 
 private def entails (facts : Facts) (eq : Nat × Arg) :=
   original facts (.reg eq.1) == original facts eq.2
@@ -237,6 +293,14 @@ def known (q : CheckedProc) : Nat → Facts :=
   let result := infer q
   fun pc => (result.bind fun table => table[pc]?.join).getD []
 
+/-- Keep one alias table per worker. Each site still receives precisely
+    the facts justified by the unprepared reader. -/
+abbrev Reader (q : CheckedProc) := {get : Nat → Facts // get = known q}
+
+def reader (q : CheckedProc) : Reader q :=
+  let table := deferredIndex fun _ => infer q
+  ⟨fun pc => (table.get.bind fun rows => rows[pc]?.join).getD [],rfl⟩
+
 theorem knowledge (arity : start.size = q.decl.slots.length)
     (reach : Analysis.Visit (RawStep q policy) start pc slots) :
     Holds (known q pc) slots := by
@@ -252,12 +316,12 @@ theorem knowledge (arity : start.size = q.decl.slots.length)
     rw [hit]
     exact valid
 
-private def register (facts : Facts) (i : Nat) :=
+def register (facts : Facts) (i : Nat) :=
   match original facts (.reg i) with
   | .reg j => j
   | .lit _ => i
 
-private theorem original_register (held : Holds facts s) :
+theorem original_register (held : Holds facts s) :
     liveAt s (register facts i) = liveAt s i := by
   unfold register
   split
@@ -280,12 +344,15 @@ theorem original_reads (held : Holds facts s) (a : Arg) :
 def sameWord (facts : Facts) (a b : Arg) :=
   a == b || original facts a == original facts b
 
-theorem same_read (h : sameWord facts a b = true) (holds : Holds facts s) :
-    readArg s a = readArg s b := by
+theorem same_value (h : sameWord facts a b) (holds : Holds facts s) :
+    meaning s a = meaning s b := by
   rcases Bool.or_eq_true_iff.mp h with eq|agrees
   · rw [eq_of_beq eq]
-  · exact (equal_reads ((original_value holds).symm.trans
-      ((congrArg (meaning s) (eq_of_beq agrees)).trans (original_value holds)))).1
+  · exact (original_value holds).symm.trans
+      ((congrArg (meaning s) (eq_of_beq agrees)).trans (original_value holds))
+
+theorem same_read (h : sameWord facts a b) (holds : Holds facts s) :
+    readArg s a = readArg s b := (equal_reads (same_value h holds)).1
 
 private def normalized (facts : Facts) (op : Op) :=
   mapScalars (register facts) (mapReads (original facts) op)
@@ -343,6 +410,27 @@ def matchesOp (facts : Facts) (a b : Op) : Bool :=
     n == m && decide (ts = us) && args == given && windows facts ws vs
   | .fromWords d xs,.fromWords e ys => d == e && inputs facts xs ys
   | _,_ => matchesReads facts a b
+
+private theorem inputs_self (xs : List Arg) : inputs facts xs xs := by
+  induction xs <;> simp [inputs,sameWord, *]
+
+private theorem windows_self (xs : List CallWindow) : windows facts xs xs := by
+  induction xs <;> simp [windows,sameWord, *]
+
+private theorem matches_self (op : Op) : matchesOp facts op op := by
+  unfold matchesOp
+  split <;> simp_all [windows_self,inputs_self,matchesReads]
+
+/-- Equal operations require no redirection. Delay the whole-worker flow
+    analysis until the first different pair of operands. -/
+def Reader.matches (homes : Reader q) (pc : Nat) (a b : Op) : Bool :=
+  decide (a = b) || matchesOp (homes.val pc) a b
+
+theorem Reader.matches_eq (homes : Reader q) (pc : Nat) (a b : Op) :
+    homes.matches pc a b = matchesOp (known q pc) a b := by
+  unfold Reader.matches
+  rw [homes.property]
+  by_cases same : a = b <;> simp [same,matches_self]
 
 /-- Scalar redirection can affect the subscript, while its
     enclosing descriptor and field path are retained. -/

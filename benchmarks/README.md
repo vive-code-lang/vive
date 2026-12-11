@@ -42,10 +42,10 @@ The first command uses Git to populate `ports/ffmpeg` and `ports/defradb` from t
 
 ## Compare alternatives
 
-To measure the effect of Vive's loop lowering on the byte sum, export the same source twice. The `before` export uses the default compiler passes, and the `after` export disables loop lowering. Clang compiles both generated C files with the same host flags. For a revision comparison, replace the two `.` arguments with paths to the baseline and candidate checkouts and omit `--after-without loop-lowering`. The runner takes the workload from the checkout where you invoke it and the compiler and runtime from each selected revision. [Optimizer guide](../core/tools/optimizer.md)
+To measure the effect of Vive's loop lowering on the byte sum, export the same source twice. The `before` export uses the default compiler passes, and the `after` export disables loop lowering. Clang compiles both generated C files with the same host flags. The two exports share one compiler build. For a revision comparison, pass `--before BASELINE --after CANDIDATE` with the two checkout paths and omit `--after-without loop-lowering`. The runner takes the workload from the checkout where you invoke it and the compiler and runtime from each selected revision. [Optimizer guide](../core/tools/optimizer.md)
 
 ```sh
-./benchmarks/bench prepare opt-byte-range-sum --before . --after . --after-without loop-lowering --out "$bench_dir/portable"
+./benchmarks/bench prepare opt-byte-range-sum --before . --after-without loop-lowering --out "$bench_dir/portable"
 ./benchmarks/bench check opt-byte-range-sum --prepared "$bench_dir/portable" --out "$bench_dir/ablation"
 ./benchmarks/bench run opt-byte-range-sum --built "$bench_dir/ablation" --seed 101 --out "$bench_dir/seed-101"
 ./benchmarks/bench run opt-byte-range-sum --built "$bench_dir/ablation" --seed 202 --out "$bench_dir/seed-202"
@@ -69,7 +69,9 @@ To compare compiler and library changes together, add `--compiler-stdlib` when p
 ./benchmarks/bench check 'crc32-*' --compiler-stdlib --before /path/to/old/bin/python --after /path/to/new/bin/python --out "$bench_dir/paired"
 ```
 
-The default screen uses eight blocks and targets 1 ms for the fastest implementation in each sample. Increase `--blocks` or `--sample-ms` when variation obscures the effect. On Linux, `--cpu` selects a logical CPU. To compare two hosts, copy the directory from `prepare` and compile it on each host with `--prepared`. Use `--built` for repeats with the same local products. Regenerate the portable inputs after changing a compiler, source or fixture. Recompile when changing native tools or flags. [Build stages](build.py)
+The default screen uses eight blocks and targets 1 ms for the fastest implementation in each sample. Increase `--blocks` or `--sample-ms` when variation obscures the effect. On Linux, `--cpu` selects a logical CPU. To compare two hosts, copy the directory from `prepare` and compile it on each host with `--prepared`. Use `--built` for repeats with the same local products. Regenerate the portable inputs after changing a compiler, source or fixture. Recompile when changing native tools or flags.
+
+Use `--jobs N` to set build parallelism. [Preparation](build.py) exports kernels in parallel. The [native build](native_build.py) compiles independent objects in parallel even for a single kernel, then links the driver and libraries. All build jobs finish before sampling starts.
 
 ## Check and diagnose
 
@@ -79,8 +81,8 @@ The default screen uses eight blocks and targets 1 ms for the fastest implementa
 ./benchmarks/bench replay opt-byte-range-sum --built "$bench_dir/seed-101" --arm after --calls 1 --seed 101
 ```
 
-- `report` ranks cases by their paired ratio to the named baseline, largest first. In `results.json`, inspect `failures` along with the successful cases. The runner saves each completed case under `samples/` and exits with an error if a case fails.
-- `diagnose` reads `build.json`, prints the source and compile-command paths, and writes disassembly under `diagnostics/`. For a two-revision build or pass comparison, inspect `generated-c.diff` and `assembly.diff` there. Keep the original prepared and native directories in place while using diagnostic commands.
+- `report` ranks cases by their paired ratio to the named baseline, largest first. The runner saves each completed case under `samples/` and exits with an error if a case fails. Look for `failures` in `verification.json` after `check` or `results.json` after `run`. If a driver fails during shutdown, every case it handled fails even if it already reported matching checksums.
+- `diagnose` reads `build.json`, prints the source and compile-command paths, and writes disassembly under `diagnostics/`. For a two-revision build or pass comparison, inspect `generated-c.diff` and `assembly.diff` there. To repeat the build, start with the commands in `native/runtime-commands.json`. They build the runtime for each Vive arm and the shared driver object for each C++ standard. Each kernel's `commands.json` links its workload with the driver and builds its libraries. Keep the original prepared and native directories in place.
 - The example `replay` makes a single call and prints its elapsed time and checksum. To reproduce a timed block's inputs, read `calls_per_sample` and that block's `samples[i].seed` from `samples/opt-byte-range-sum.json`, then pass those values as `--calls` and `--seed`. The top-level seed chooses the sequence of block seeds.
 
 ## Scoped studies

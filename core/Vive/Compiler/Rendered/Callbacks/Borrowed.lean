@@ -12,7 +12,7 @@ open Reference.Library.BorrowedCallback (Kind)
 open C.Callback.Borrowed (Public Names Port)
 namespace Borrowed
 
-abbrev Plan (k : Kind) (p : Checked) (q : CheckedProc) := BorrowedCallback.Plan k (Inspect.declarations p) p q
+abbrev Plan (k : Kind) (p : Checked) (q : CheckedProc) := BorrowedCallback.Plan k p.declarations p q
 abbrev Binding (plan : Plan k p q) (m : Native.Module) (u : C.TranslationUnit) :=
   Port k u (BorrowedCallback.symbol k) (profile m plan.root.visit.call.callee.decl) (profile m plan.binding.proc.decl)
 
@@ -66,7 +66,7 @@ def read (k : Kind) (p : Product r g name) : Result (Certificate k r g name) := 
   match eq : p.program.findProc? name with
   | none => throw ("missing root " ++ name)
   | some q =>
-    let some plan := BorrowedCallback.select? k (Inspect.declarations p.program) p.program q | throw ("expected borrowed client " ++ name)
+    let some plan := BorrowedCallback.select? k p.program.declarations p.program q | throw ("expected borrowed client " ++ name)
     let target := p.module_.symbol name
     let b ← validate plan p.module_ p.output.unit target
     let some w := wrapper k r.symbol p.output.unit b.port.names | throw ("wrong public form for " ++ name)

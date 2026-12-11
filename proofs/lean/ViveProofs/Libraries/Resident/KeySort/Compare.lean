@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Libraries.StructuralKeys.Reader.Relations
 import ViveProofs.Libraries.Resident.KeySort.Rows
 
 namespace ViveProofs.Libraries.Resident.KeySort
@@ -41,17 +42,17 @@ theorem worker {v : Rows} (g : Layout p q v.plan) (a : i < v.n) (b : j < v.n) (i
   have two := v.ready j b
   obtain ⟨_,rank,ran,cmp⟩ := g.relation pol m _ _ one.2 two.2
   have output : ∃ n, Returns p pol n (Machine.frame q (args v i j initial)) m true (args v i j (word rank)) m := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     let s := (((Bank.empty.set 0 v.slot).set 1 (reg i)).set 2 (reg j)).set 3 initial
     refine Produces.start g.body (n := 10) (s := s) ?_ rfl
-    refine At.write (g.body.site 0) 8 i.toUInt64 rfl ?_
-    refine At.write (g.body.site 1) 9 j.toUInt64 rfl ?_
+    refine At.set (g.body.site 0) i.toUInt64 rfl ?_
+    refine At.set (g.body.site 1) j.toUInt64 rfl ?_
     refine Rows.borrow (g.body.site 2) v a rfl rfl ?_
     refine Rows.borrow (g.body.site 3) v b rfl rfl ?_
     refine Keys.take (g.body.site 4) one.1 rfl ?_
     refine Keys.take (g.body.site 5) two.1 rfl ?_
-    refine At.write (g.body.site 6) 3 1 rfl ?_
-    refine At.call g.cmp (g.body.site 7) (·.put 3 rank) ran rfl (by exact Nat.le_refl 3) (restore_set (by simp) rfl) ?_
+    refine At.set (g.body.site 6) 1 rfl ?_
+    refine At.call g.cmp (g.body.site 7) (·.put 3 rank) ran rfl (restore_set rfl) ?_
     let end_ := ((((s.put 3 rank).set 4 (ref (v.values i))).set 5 (ref (v.values j))).set 8 (reg i)).set 9 (reg j)
     refine At.advance (g.body.site 13) (ok := true) (t := end_) (after := m) rfl ?_
     refine dropRef (g.body.site 8) (v.values j) rfl ?_

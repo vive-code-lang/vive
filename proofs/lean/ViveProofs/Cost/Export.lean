@@ -13,7 +13,7 @@ def requested (symbol : Option String) := symbol.getD "surface_export"
 
 def Available (i : Input) (g : Graph) (symbol : Option String) :=
   let n := requested symbol
-  Identifier.valid n ∧ ¬(i.reserved.contains n ∧ (i.hostSchemas ∨ symbol.isSome)) ∧
+  Identifier.valid n ∧ ¬(if symbol.isSome then i.reserved else i.imported).contains n ∧
     ¬((symbol.isSome ∧ i.authored.any (!·.contains n)) ∧ g.decls.contains n)
 
 private theorem gated (v a b : Bool) (x y z value n : String) :
@@ -23,7 +23,7 @@ private theorem gated (v a b : Bool) (x y z value n : String) :
 
 theorem allowed (i g sym n) : outputName i g sym = .ok n ↔ Available i g sym ∧ n = requested sym := by
   rw [outputName,gated]
-  simp only [Available,requested,Bool.and_eq_true,Bool.or_eq_true]
+  simp only [Available,requested,Bool.and_eq_true]
 
 theorem reported (m : Mode) (reason : Reason) :
     (reason.report m graph entry).isSome ↔ m = .auto ∨ reason.selected ≠ m := by
@@ -33,9 +33,7 @@ theorem reported (m : Mode) (reason : Reason) :
 theorem rendered (entry ds report labels) :
     (render entry ds report labels).entry = entry ∧
     (render entry ds report labels).declarations = ds ∧ (render entry ds report labels).selection = report := by
-  unfold render
-  simp only [Id.run,bind,pure]
-  split <;> exact ⟨rfl,rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl⟩
 
 def Emitted (i : Input) (g : Graph) (m : Mode) (sym : Option String) (why : Reason) (product : Product) :=
   let n := requested sym
@@ -44,7 +42,7 @@ def Emitted (i : Input) (g : Graph) (m : Mode) (sym : Option String) (why : Reas
 
 theorem produces_iff (i : Input) (m : Mode) (sym : Option String) (product : Product) :
     produce i m sym = .ok product ↔ ∃ g why, Prepared i g ∧ Available i g sym ∧ Planned i g m why ∧ Emitted i g m sym why product := by
-  unfold produce
+  simp only [produce, Graph.callable, bind_assoc, pure_bind]
   constructor
   · intro ok
     obtain ⟨g,ready,ok⟩ := Core.Result.bind_ok ok

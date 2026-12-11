@@ -19,26 +19,18 @@ theorem ordered_in (unique : (rs.map Record.name).Nodup) (h : Check.orderRecords
 theorem ordered (unique : (rs.map Record.name).Nodup) (h : Check.orderRecords rs ids = .ok sorted) :
     Layouts rs := (ordered_in unique h (.self unique)).layouts
 
-theorem records_in (run : Check.checkRecords p = .ok sorted) (embed : Embeds p.records target) :
-    Supplies p.records target := by
-  have unique := Check.records_distinct run
-  obtain ⟨_,_,rest⟩ := Result.bind_ok run
-  obtain ⟨_,_,order_⟩ := Result.bind_ok rest
-  exact ordered_in unique order_ embed
-
-theorem records (run : Check.checkRecords p = .ok sorted) : Layouts p.records :=
-  (records_in run (.self (Check.records_distinct run))).layouts
+theorem records (scope : Check.CheckedRecords source sorted) : Layouts source :=
+  ordered scope.distinct scope.order
 
 theorem declarations_in (read : Check.checkDeclarations p locals concreteImage = .ok rs)
     (embed : Embeds rs target) : Supplies rs target := by
-  obtain ⟨_,checked_⟩ := Check.records_checked read
-  have order := Check.declaration_records read
-  have good := records_in checked_ (fun _ m => embed _ (order.symm.subset m))
-  exact fun _ m => good _ (order.subset m)
+  have scope := Check.records_checked read
+  have good := ordered_in scope.distinct scope.order (fun _ m => embed _ (scope.perm.symm.subset m))
+  exact fun _ m => good _ (scope.perm.subset m)
 
-theorem declarations (read : Check.checkDeclarations p locals concreteImage = .ok rs) : Layouts rs := by
-  obtain ⟨_,checked_⟩ := Check.records_checked read
-  exact (records checked_).reorder (Check.declaration_lookup read)
+theorem declarations (read : Check.checkDeclarations p locals concreteImage = .ok rs) : Layouts rs :=
+  let scope := Check.records_checked read
+  (records scope).reorder scope.lookup
 
 theorem prepared (run : Admission.prepareBindings p mode imports memo excluded = .ok unit) :
     Layouts unit.checked.records := by

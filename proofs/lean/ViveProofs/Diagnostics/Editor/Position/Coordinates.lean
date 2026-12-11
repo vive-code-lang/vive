@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Editor.Position.Spelling
-import ViveProofs.Diagnostics.Editor.Position.Units
+import ViveProofs.Diagnostics.Editor.Position.Input
 
 /-! Compute the exact zero-based UTF-16 range of a token in its source document. -/
 namespace ViveProofs.Diagnostics.Editor
@@ -13,14 +13,21 @@ open ViveProofs.Text (Suffix width)
 open Vive.Surface (Token)
 open Lean.Lsp (Range)
 
+theorem atScalar (start : Boundary rows) (copy : text.toList = rows ++ prefix_ ++ rest) :
+    (Document.fileMap text).atScalar (rows.count '\n'+1) (prefix_.length+1) =
+      Text.Coordinates.count (rows ++ prefix_) := by
+  have stop := atBoundary .scalar copy
+  rw [List.append_assoc] at copy
+  simpa only [FileMap.atScalar,Nat.add_sub_cancel,lineOrigin start copy,Text.Coordinates.count,List.length_append]
+    using stop
+
 theorem coordinate (start : Boundary rows) (copy : text.toList = rows ++ prefix_ ++ rest) :
     (Document.parse path text).pos (rows.count '\n'+1) (prefix_.length+1) =
       ⟨rows.count '\n',width16 prefix_⟩ := by
+  have stop := atScalar start copy
   rw [List.append_assoc] at copy
-  have suf : Suffix text (width rows) (prefix_ ++ rest) := ⟨rows,String.ext copy,rfl⟩
-  have head := lineStart start copy
-  simp only [Document.pos,(doc ..).2,Nat.add_sub_cancel,atLine head]
-  exact congrArg (Lean.Lsp.Position.mk _) (offset prefix_ suf)
+  simp only [pos_eq,(doc ..).2,stop,Nat.add_sub_cancel,lineOrigin start copy,
+    Text.Coordinates.count,width16_append,Nat.add_sub_cancel_left]
 
 namespace Spelling
 

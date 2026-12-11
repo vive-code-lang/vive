@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.StorageOp.ReferenceOp.Place
     product with a field named len or capacity. -/
 namespace ViveProofs.CoreSyntax.StorageOp.ReferenceOp
 open Vive.Core
-open Check (OperandScope resolveOrdinaryOp storageProperty)
+open Check (OperandScope resolveReferenceOp storageMeasure?)
 open Header (bind_iff)
 open SystemOp (typed_iff)
 
@@ -49,7 +49,7 @@ private theorem choose (s : OperandScope) (i : Nat) (dst : String) (ks : List St
     (done : next = .ok op ↔ Copy rs s dst i ks op) :
     (do
       if let [k] := ks then
-        if let some use := storageProperty (s.slot i).ty k then return use (← s.typed dst .word) i
+        if let some use := storageMeasure? (s.slot i).ty k then return use.op (← s.typed dst .word) i
         if k == "tag" then
           if let some b := (s.slot i).ty.tagAccess? (findDecl? rs Record.name) s.decl.origin then
             return .scalar (← s.typed dst .word) (.tag i b)
@@ -62,7 +62,7 @@ private theorem choose (s : OperandScope) (i : Nat) (dst : String) (ks : List St
   simp only [Discriminant]
   rcases ks with _ | ⟨k, _ | ⟨_,_⟩⟩
   · simp [Query,Stride,done]
-  · cases found : storageProperty (s.slot i).ty k with
+  · cases found : storageMeasure? (s.slot i).ty k with
     | none =>
       by_cases tag : k = "tag"
       · subst k
@@ -97,19 +97,20 @@ private theorem choose (s : OperandScope) (i : Nat) (dst : String) (ks : List St
       · simp [Query,←measure_iff,found,Stride,done,named]
     | some f =>
       have no : ¬ Copy rs s dst i [k] op := by
-        rintro ⟨_,_,r,_⟩; exact (measure_iff.mp found).apart r
-      have other : k ≠ "stride" := by rintro rfl; simp [storageProperty] at found
-      have key : k ≠ "tag" := by rintro rfl; simp [storageProperty] at found
+        rintro ⟨_,_,r,_⟩; exact (measured found).apart r
+      have other : k ≠ "stride" := by rintro rfl; simp [storageMeasure?] at found
+      have key : k ≠ "tag" := by rintro rfl; simp [storageMeasure?] at found
       simp [Query,Stride,other,key,←measure_iff,found,no,bind_iff,typed_iff,Args.one,pure,Except.pure]
   · simp [Query,Stride,done]
 
-theorem read_iff : resolveOrdinaryOp p s ("read.place"::dst::src::keys) = .ok op ↔
+theorem read_iff : resolveReferenceOp p s ("read.place"::dst::src::keys) = .ok op ↔
     Read p.records s dst src keys op := by
+  let fields := (s.projection src keys).2
   constructor
   · intro ok
     obtain ⟨i,name,rest⟩ := bind_iff.mp ok
-    exact ⟨i,name,(choose s i dst keys _ (copy_iff p.records s dst i keys)).mp rest⟩
+    exact ⟨i,name,(choose s i dst fields _ (copy_iff p.records s dst i fields)).mp rest⟩
   · rintro ⟨i,name,read⟩
-    exact bind_iff.mpr ⟨i,name,(choose s i dst keys _ (copy_iff p.records s dst i keys)).mpr read⟩
+    exact bind_iff.mpr ⟨i,name,(choose s i dst fields _ (copy_iff p.records s dst i fields)).mpr read⟩
 
 end ViveProofs.CoreSyntax.StorageOp.ReferenceOp

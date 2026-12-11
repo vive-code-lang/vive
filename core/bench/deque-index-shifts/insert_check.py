@@ -1,13 +1,13 @@
 """Check stock insertion order, original owner identities and allocation refusal."""
 import argparse
-import json
 import os
 from itertools import product
 from pathlib import Path
 import subprocess as sp
 import tempfile
 
-from check import BIN, CORE, HERE, MASK, fold, run
+from check import BIN, CORE, HERE, MASK, fold, shift_rows
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace, trace_events
 
 
 def expected(case, deny):
@@ -100,29 +100,24 @@ def check(tmp, sanitize):
             cases.update((cap,n,front,2,i,j) for i,j in product(ends,ends))
     cases=sorted(cases)
     trials=[(case,-1) for case in cases]
-    for case,digest in zip(cases,run(tmp/"stock",cases),strict=True):
+    for case,digest in zip(cases,native_rows(tmp/"stock", cases),strict=True):
         header,*_=expected(case,-1)
         assert header[0] and header[1]==int(digest),(case,digest,header)
         if case[3]==2 and case[4] in (case[1]//2,case[1]+1) and case[5]==case[1]//2:
             trials.extend((case,deny) for deny in range(header[2]+1))
-    answers=run(tmp/"insert",[(*case,deny) for case,deny in trials])
-    assert len(answers)==2*len(trials)
-    refs=observed=failed=refused=invalid=0
-    for i,(case,deny) in enumerate(trials):
-        header,released,takes,growth,miss=expected(case,deny)
-        words=answers[2*i].split()
-        assert tuple(map(int,words[:3]))==header,(case,deny,words,header)
-        assert [tuple(map(int,word.split(","))) for word in words[3:]]==released,(case,deny,words,released)
-        actual=[tuple(map(int,x.split(","))) for x in answers[2*i+1].split()]
-        assert actual==takes,(case,deny,actual,takes)
-        observed+=len(takes);failed+=not header[0];refused+=growth;invalid+=miss
-        if i%127==0 or growth and case[2]==case[1]//2:
-            flags=["--deny-allocation",str(deny)] if deny>=0 else []
-            a=json.loads(sp.check_output([BIN/"nativeC","reference",source,"insert_trace",*map(str,case),
-                                        *flags,"--fuel","3500000"]))
-            assert a==dict(status="ok" if header[0] else "err",result=header[1] if header[0] else None),(case,deny,a,header)
-            refs+=1
-    print(len(cases),"Rust comparisons;",len(trials),"native histories;",refs,"Reference;",observed,
+    refs = []
+    observed = failed = refused = invalid = 0
+    for (case, deny), row, moves in shift_rows(tmp / "insert", trials):
+        header, released, takes, growth, miss = expected(case, deny)
+        assert owner_trace(row) == (*header, released), (case, deny, row, header, released)
+        assert trace_events(moves.split()) == takes, (case, deny, moves, takes)
+        observed += len(takes)
+        failed += not header[0]
+        refused += growth
+        invalid += miss
+        refs.append(Call("insert_trace", case, header[1] if header[0] else None, fuel=3_500_000, deny=deny))
+    check_calls(source, refs, CORE)
+    print(len(cases),"Rust comparisons;",len(trials),"native histories;",len(refs),"Reference;",observed,
           "original payload and slot observations;",failed,"allocation failures before insertion;",
           refused,"growth refusals retaining the candidate;",invalid,"out-of-bounds retentions")
 

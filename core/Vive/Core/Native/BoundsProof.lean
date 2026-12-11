@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.WorkersProof
 import Vive.Core.Native.Bounds
+import Vive.Core.Native.GuardedAccess
 import Vive.Core.Native.WorkerSelection
 import Vive.Core.Optimize.ElisionProof
 import Vive.Core.Reference.Provider.Memory
@@ -55,6 +57,14 @@ theorem prepared_inventory (ran : Lowering.prepare graph entry names observe fre
         intro w member
         have here := run_issued optimized (Workers.frames_member member)
         simpa only [same] using here
+
+/-- With the same call boundary and pass settings, individual inspection
+    selects the optimizer procedure retained by native preparation. -/
+theorem prepared_lookup (ran : Lowering.prepare graph entry names observe true boundary layout inputs policy opts separate imports abi = .ok l)
+    (name : String) :
+    runWorker? graph entry name policy opts (boundary.context imports abi) = .ok (l.worker? name) := by
+  obtain ⟨pr,optimized,_,_,inventory⟩ := prepared_inventory ran
+  simp only [runWorker?_eq, optimized, Except.map, ← inventory, List.find?_map, Function.comp_def, Lowering.worker?]
 
 theorem prepared_workers (ran : Lowering.prepare graph entry names observe fresh boundary layout inputs policy opts separate imports abi = .ok l) :
     ∃ pr, Optimizer.run graph entry fresh policy opts (boundary.context imports abi) = .ok pr ∧
@@ -185,6 +195,7 @@ theorem linked_arity (ok : linked l) (member : q ∈ l.graph.procs) : incomingAr
   apply Array.all_eq_true.mpr
   intro pc bound
   have hit := Array.all_eq_true.mp (linked_at ok here).2.2 pc bound
+  unfold acceptsArity
   split <;> try rfl
   rename_i name _ args _ _ _ site
   by_cases same : name = q.decl.name
@@ -257,7 +268,7 @@ theorem provider_frame
   have source := prepared ran
   obtain ⟨links,checked⟩ := Bool.and_eq_true_iff.mp passed
   have rootHere := List.mem_of_find?_eq_some rootLookup
-  have shape := saved.size rootHere (by simp [entrySlots,Proc.slots,arity]) (linked_arity links (saved.member rootHere))
+  have shape := saved.size rootHere (entrySlots_width arity) (linked_arity links (saved.member rootHere))
   have published : ReturnBounds.Issued l.graph l.effects.returned (InputPlan.analyze l.graph) := by
     rw [source.effects]
     exact ReturnBounds.issued_bodies (fun q h => ⟨linked_name links h,(linked_at links h).2.1⟩)

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Ownership.Model
+import Vive.Surface.Ownership.Shape
 import Vive.Surface.Layout.Values
 
 namespace Vive.Surface.Layout
@@ -14,6 +14,13 @@ structure Field where
 
 def Field.select (f : Field) (words : Array α) := words.extract f.offset (f.offset + f.width)
 
+/-- Lowered values and bindings store their first lane separately. -/
+def Field.selectCons (f : Field) (head : α) (tail : Array α) : Array α :=
+  match f.offset, f.width with
+  | 0, 0 => #[]
+  | 0, n+1 => #[head] ++ tail.extract 0 n
+  | start+1, n => tail.extract start (start+n)
+
 structure Arm where
   tag : String
   ordinal : Nat
@@ -21,21 +28,43 @@ structure Arm where
   width : Nat
   deriving Inhabited, Repr
 
+@[inline] private def placeField (env : TypeEnv) (offset : Nat) (f : String × Ty) : Field :=
+  ⟨f.1,f.2,offset,env.width f.2⟩
+
 def fieldsAt (env : TypeEnv) (start : Nat) (fields : Array (String × Ty)) : Array Field := Id.run do
   let mut offset := start
   let mut result := #[]
-  for (name, ty) in fields do
-    let width := env.width ty
-    result := result.push ⟨name,ty,offset,width⟩
-    offset := offset + width
+  for f in fields do
+    let row := placeField env offset f
+    result := result.push row
+    offset := offset + row.width
   return result
 
 def recordFields (env : TypeEnv) (ty : Ty) := fieldsAt env 0 (env.fields ty)
 
+/-- A projection needs only the widths up to the selected field. -/
+def recordField? (env : TypeEnv) (ty : Ty) (name : String) : Option Field := Id.run do
+  let mut offset := 0
+  for f in env.fields ty do
+    if f.1 == name then return some (placeField env offset f)
+    offset := offset + env.width f.2
+  return none
+
+def caseLayout (env : TypeEnv) (i : Nat) (item : String × Array Ty) : Arm :=
+  let fields := fieldsAt env 1 (item.2.mapIdx fun n t => (toString n,t))
+  ⟨item.1,i,fields,fields.foldl (fun n f => n + f.width) 0⟩
+
+def caseLayouts (env : TypeEnv) (cases : Array (String × Array Ty)) : Array Arm :=
+  cases.mapIdx (caseLayout env)
+
 def arms (env : TypeEnv) (ty : Ty) : Array Arm :=
-  (env.alternatives ty).mapIdx fun i (tag, payload) =>
-    let fields := fieldsAt env 1 (payload.mapIdx fun n t => (toString n,t))
-    ⟨tag,i,fields,fields.foldl (fun n f => n + f.width) 0⟩
+  caseLayouts env (env.alternatives ty)
+
+/-- A refutable binding opens one alternative at its declared ordinal. -/
+def arm? (env : TypeEnv) (ty : Ty) (tag : String) : Option Arm := do
+  let cases := env.alternatives ty
+  let i ← cases.findFinIdx? (·.1 == tag)
+  return caseLayout env i cases[i]
 
 /-- Copyable records cross package or authored calls as groups of Core words.
     A nominal owner has its own provider ABI, even when declared as a product. -/

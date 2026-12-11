@@ -3,60 +3,39 @@ import io.vive
 places: word
 places dst work u v:buffer<f64>
 
-private fn vector(n) -> dst
-  buffer.init dst n ?
-  on fail drop(dst)
-  let one:f64
-  for i in 0..n
-    fp.of_word one 1
-    buffer.put dst one ?
-
-# The matrix is indexed by diagonals. Never materialize it.
-private fn element(i, j) -> a:f64
-  diagonal = i + j
-  index = diagonal * (diagonal + 1) / 2 + i + 1
-  let one denominator:f64
-  fp.of_word one 1
-  fp.of_word denominator index
-  a = one / denominator
-
-static for (multiply, row, col) in [(forward, i, j), (transpose, j, i)]
-  private fn multiply(src:ref<buffer<f64>>, edit dst)
+# The denominator at (i,j) is (i+j)(i+j+1)/2 + i + 1.
+# Each step along a row adds i+j+1. Along a column it adds i+j+2.
+static for (multiply, offset, extra) in [(forward, i, 1), (transpose, 0, 2)]
+  private fn multiply(src:&buffer<f64>, edit dst)
     n = src.len
-    let sum a:f64
+    let sum:f64
     for i in 0..n
-      fp.of_word sum 0
+      sum = 0
+      denominator = i * (i + 1) / 2 + offset + 1
       for j in 0..n
-        a = element(row, col)?
-        x = src[j]
-        sum = sum + a * x
+        a := 1.0 / f64(denominator)
+        sum += a * src[j]
+        denominator += i + j + extra
       dst[i] = sum
 
-private fn normal(src:ref<buffer<f64>>, edit work, edit dst)
+private fn normal(src:&buffer<f64>, edit work, edit dst)
   forward(src, edit work)?
   transpose(&work, edit dst)?
 
 fn spectral_norm(edit out:Stream, n)
   guard n > 0
-  invoke vector n u ?
-  on fail drop(u)
-  invoke vector n v ?
-  on fail drop(v)
-  invoke vector n work ?
-  on fail drop(work)
+  static expand dest in [u, v, work]
+    using dest := vector_filled(n,1.0)?
   for k in 0..10
     normal(&u, edit work, edit v)?
     normal(&v, edit work, edit u)?
 
-  let uv vv norm:f64
-  fp.of_word uv 0
-  fp.of_word vv 0
+  let uv vv:f64 = 0
   for i in 0..n
     x = u[i]
     y = v[i]
-    uv = uv + x*y
-    vv = vv + y*y
+    uv += x*y
+    vv += y*y
   norm = uv / vv
   fp.sqrt norm norm
   print_real(edit out, norm)?
-  drop work, v, u

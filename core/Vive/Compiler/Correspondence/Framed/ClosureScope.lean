@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Programs
+import Vive.Surface.Frame.Closure.Scope
 
 /-! A local callable's visible names are sorted once. Its own formals
     shadow those names. An older callable can still need a hidden place
@@ -23,12 +24,13 @@ def inherited (s : Environment) (ctx : Context) (h : Surface.Frame.Logical.Heade
   let enclosing : Surface.Frame.Closure.Enclosing :=
     ⟨visible,fun n => names.bindings.getD n n,names.place,s.scope.fieldNames,names.projections,s.types,ctx.source.environment.shapes,ctx.localCalls⟩
   let inputs ← enclosing.inputs shadow storage fun i => pure (stem ++ "capture" ++ toString i)
-  let scope : Scope := {declared := inputs.visible, names := {projections := inputs.projections}}
+  let projections := inputs.projections.insertMany h.inputGroups.members
+  let scope : Scope := {declared := inputs.visible, names := {projections}}
   let scope := inputs.fields.foldl (fun acc (alias,path) => acc.bindPlace alias path) scope
   return ⟨inputs.captures,inputs.outer,inputs.calls,scope⟩
 
 def Inherited.enter (r : Inherited) (child : Environment) : Environment :=
-  let types := child.types.insertMany (r.candidates.map fun c => (c.name, c.ty))
+  let types := Surface.Frame.Closure.captureTypes child.types r.candidates
   {child with types, scope := r.scope, uses := {outer := r.outer}}
 
 def Inherited.plan (r : Inherited) (uses : Requests) : CapturePlan := ⟨r.candidates.toList, uses⟩

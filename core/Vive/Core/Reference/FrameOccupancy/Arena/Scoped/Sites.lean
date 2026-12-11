@@ -26,7 +26,7 @@ theorem Certificate.entered (law : Certificate c) (typed : Inputs p.records c.ro
   apply unchanged
   intro i member
   by_cases formal : i < args.size
-  · simp only [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left formal]
+  · simp only [entrySlots_value formal]
   rw [free i member (by rw [←typed.arity]; omega),CallInventory.value_eq_join,getElem?_neg args i formal]
   rfl
 

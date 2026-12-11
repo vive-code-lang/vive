@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.HashSet.Lemmas
 import Vive.Analysis.Postorder
 
 namespace Vive.Analysis.Postorder

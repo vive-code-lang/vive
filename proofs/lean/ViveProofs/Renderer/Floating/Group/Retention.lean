@@ -54,7 +54,7 @@ theorem Kept.restore (h : Kept r b.caller start s) (valid : b.Valid r.claims) (f
     Kept r b.caller start (afterSlots b s out) := by
   intro i claim
   have returned : (afterSlots b s out)[i]? = s[i]? := by
-    apply Transfers.caller SlotTransfer.prepare
+    apply Transfers.caller (prepare_empty ..)
     intro _
     refine ⟨by simpa using room, ?_⟩
     intro j pair whole
@@ -62,7 +62,7 @@ theorem Kept.restore (h : Kept r b.caller start s) (valid : b.Valid r.claims) (f
       simpa [arguments] using (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp pair)).1
     have same := r.called claim b.caller.view.selected (site fetch) pair whole
     rw [← show b.callee.key.1 = b.call.name from congrArg Prod.fst valid.1] at same
-    rw [CallInventory.value_eq_join, child j same, initialSlots, entrySlots, Array.getElem?_append_left inside,
+    rw [CallInventory.value_eq_join, child j same, initialSlots, entrySlots_arg inside,
       ← CallInventory.value_eq_join]
   exact returned.trans (h _ claim)
 

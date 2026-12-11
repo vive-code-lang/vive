@@ -20,13 +20,13 @@ theorem leftMove (g : Layout p q plan) (l : i < t.a.n) (next : resume p q pol m 
   cases emit
   · obtain ⟨_,u,ran,next_,same⟩ := Side.Skip.worker (m:=m) (pol:=pol) g.skipJob ca l
     refine At.call g.skip (g.body.site 14) (fun v => (v.set 2 (Side.own t.a (i+1) u)).set 5 (reg (count_ t.a (i+1)))) ran rfl
-      (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) (At.jump (g.body.site 15) ?_)
+      (restore_pair rfl) (At.jump (g.body.site 15) ?_)
     refine At.weaken (At.rebase (next u b next_ cb h) rfl) ?_
     exact fun _ _ _ res => Stream.skip step res same (.refl _)
   · obtain ⟨_,u,ran,next_,same⟩ := Side.Take.worker (m:=m) (pol:=pol) g.takeJob ca l
     let out := Origin.left i
     refine At.call g.take (g.body.site 18) (fun v => ((v.set 2 (Side.own t.a (i+1) u)).set 5 (reg (count_ t.a (i+1)))).set 7 (output t (some out))) ran rfl
-      (by exact Nat.le_refl 4) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+      (Resident.restore_three rfl) ?_
     exact At.finish (g.body.site 19) (args t k (i+1) j u b (some out)) rfl
       ⟨_,_,_,_,some out,rfl,rfl,rfl,next_,cb,same,.refl _,l,step⟩
 
@@ -36,13 +36,13 @@ theorem rightMove (g : Layout p q plan) (l : j < t.b.n) (next : resume p q pol m
   cases emit
   · obtain ⟨_,u,ran,next_,same⟩ := Side.Skip.worker (m:=m) (pol:=pol) g.skipJob cb l
     refine At.call g.skip (g.body.site 16) (fun v => (v.set 3 (Side.own t.b (j+1) u)).set 6 (reg (count_ t.b (j+1)))) ran rfl
-      (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) (At.jump (g.body.site 17) ?_)
+      (restore_pair rfl) (At.jump (g.body.site 17) ?_)
     refine At.weaken (At.rebase (next a u ca next_ h) rfl) ?_
     exact fun _ _ _ res => Stream.skip step res (.refl _) same
   · obtain ⟨_,u,ran,next_,same⟩ := Side.Take.worker (m:=m) (pol:=pol) g.takeJob cb l
     let out := Origin.right j
     refine At.call g.take (g.body.site 20) (fun v => ((v.set 3 (Side.own t.b (j+1) u)).set 6 (reg (count_ t.b (j+1)))).set 7 (output t (some out))) ran rfl
-      (by exact Nat.le_refl 4) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+      (Resident.restore_three rfl) ?_
     exact At.finish (g.body.site 21) (args t k i (j+1) a u (some out)) rfl
       ⟨_,_,_,_,some out,rfl,rfl,rfl,ca,next_,.refl _,same,l,step⟩
 
@@ -54,7 +54,7 @@ theorem equalMove (g : Layout p q plan) (ca : Prepared t.a 0 a i) (cb : Prepared
     ⟨Algebra.both l r cmp,k.both l r⟩
   obtain ⟨_,u,ran,next_,same⟩ := Side.Skip.worker (m:=m) (pol:=pol) g.skipJob cb r
   refine At.call g.skip (g.body.site 6) (fun z => (z.set 3 (Side.own t.b (j+1) u)).set 6 (reg (count_ t.b (j+1)))) ran rfl
-    (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
+    (restore_pair rfl) ?_
   have more (z : Bank) : At p pol q 9 7 m (use t k i (j+1) a u h z) (post t k src a b m) := by
     refine Relations.Merge.test (g.body.site 7) (k.admit true true) (by cases k <;> rfl) ?_
     exact (leftMove (h:=h) (s:=z) g l next step ca next_).weaken fun _ _ _ => sideR same

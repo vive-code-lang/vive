@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Selection
+import Vive.Core.IR.Program
+import Vive.Source.Targets
 
 namespace Vive.Compiler.Correspondence
 open Core
@@ -12,10 +13,13 @@ structure Definitions where
   members : Std.HashSet (String × String) := {}
   peers : Std.HashMap (String × String) (Option Proc) := {}
 
+private def lexicalName (symbol : String) :=
+  Source.Targets.name ((symbol.splitOn "@").head!)
+
 def Definitions.index (p : Checked) : Definitions :=
   p.procs.foldr (fun q names =>
     let d := q.decl
-    let n := Source.Targets.name ((d.name.splitOn "@").head!)
+    let n := lexicalName d.name
     let members := d.linkageOrigin.elim names.members fun owner => names.members.insert (owner,d.name)
     let peers := d.peer?.elim names.peers fun file =>
       names.peers.insert (file,n) (if names.peers.contains (file,n) then none else some d)
@@ -25,43 +29,31 @@ def Definitions.index (p : Checked) : Definitions :=
 def Definitions.resolve (names : Definitions) (origin n : String) :=
   names.locals[(origin,n)]? <|> names.publics[n]?
 
-private def Definitions.granted? (names : Definitions) (caller : Proc) (name : String) : Option String := do
+/-- Everything that can change a worker's lexical name resolution. -/
+structure Definitions.Caller where
+  origin : String
+  issuedIn : Option String
+  owner : Option String
+  self? : Option (String × String)
+  deriving DecidableEq, Hashable
+
+def Definitions.Caller.of (d : Proc) : Definitions.Caller :=
+  let self? := (floatInstance? d.name).map fun (family,_) => (lexicalName family,d.name)
+  ⟨d.origin,d.issuedIn,d.linkageOrigin,self?⟩
+
+private def Definitions.granted? (names : Definitions) (caller : Definitions.Caller) (name : String) : Option String := do
   let target ← (names.peers[(caller.origin,name)]?).join
-  guard (target.grants caller.layoutSite)
+  guard (target.grants ⟨caller.origin,caller.issuedIn⟩)
   return target.name
 
-/-- Private interface members can be implemented in separate files of
-    one logical module. Only the module's exact linked spelling crosses
-    that file boundary. -/
-def Definitions.member (names : Definitions) (d : Proc) (key : String) :=
-  names.resolve d.origin key <|> names.granted? d key <|> do
-    let owner ← d.linkageOrigin
+/-- A module can use its own linked members across files. A float
+    implementation resolves its own family to its concrete worker. -/
+def Definitions.member (names : Definitions) (caller : Definitions.Caller) (key : String) : Option String := do
+  if let some (self,worker) := caller.self? then
+    if key == self then return worker
+  names.resolve caller.origin key <|> names.granted? caller key <|> do
+    let owner ← caller.owner
     guard (names.members.contains (owner,key))
     return key
-
-/-- Keep foreign leaves as external boundaries. Recover their worker
-    identities and callback specializations from the defining source. -/
-def Definitions.providers (names : Definitions) (modules : List Source.Module) :
-    Result (Std.HashMap String Proc) := do
-  unless modules.any (fun m => m.declarations.any (·.words.head? == some "foreign")) do return {}
-  let declared := modules.map fun m =>
-    let declarations := m.declarations.filter fun d => ["foreign","import"].contains (d.words.headD "")
-    {m with declarations}
-  let (source,_) ← Frontend.packageDeclarations declared modules
-  let mut table := {}
-  for d in source.program.procs do
-    if let some key := names.resolve d.origin d.name then
-      table := table.insert key {d with name := key}
-  return table
-
-def Definitions.callback (names : Definitions) (p : Checked) (d : Proc) : Result (Option (String × List Ty)) := do
-  let some (n,ts) := d.callback | return none
-  let some key := names.resolve d.origin n | throw s!"unknown lexical callback '{n}'"
-  let target := (← p.procedure key).decl
-  let ts ← if !ts.isEmpty || target.params.isEmpty then pure ts else do
-    let some actual := d.args.head? | throw "missing callback context"
-    let some formal := target.args.head? | throw "missing callback receiver"
-    Check.inferredCallTypes key target.params (← Check.inferCallBinding key [] formal.ty actual.ty)
-  return some <| (p.methods.target? key ts).elim (key,ts) (fun target => (target,[]))
 
 end Vive.Compiler.Correspondence

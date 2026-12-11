@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.HashMap.Lemmas
 import Vive.Compiler.Package.Propagation
 
 /-! A package planner propagates facts over a finite graph of worker

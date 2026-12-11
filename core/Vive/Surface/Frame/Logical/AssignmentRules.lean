@@ -22,8 +22,7 @@ def operands (ts : Array Token) (arm : Arm last) :=
 def body (path : String) (ts : Array Token) (braced : Bool) (dst : Array Token) (arm : Arm last) :
     Except String (Array Token) := do
   if braced then
-    let store := Layout.Line.update (dst ++ ts.extract (arm.arrow+1) last)
-    return store ++ ts.extract last (last+1)
+    return dst ++ ts.extract (arm.arrow+1) (last+1)
   let e ← Layout.emit path (dst ++ operands ts arm) false
   return e.write #[]
 
@@ -95,7 +94,7 @@ decreasing_by omega
 def foldedHead? (ts : Array Token) (i last : Nat) : Option Nat := do
   let arrow ← Terminal.delimiter? ts i last
   let eq ← Terminal.delimiter? ts i arrow "="
-  guard (!(ts[i]!.text == "let" && Layout.Line.functionBinding ts eq))
+  guard (!(["let","using"].contains ts[i]!.text && Layout.Line.functionBinding ts eq))
   return eq
 
 def headerEnd (line : Array Token) : Nat :=

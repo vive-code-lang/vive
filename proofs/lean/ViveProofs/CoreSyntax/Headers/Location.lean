@@ -18,6 +18,17 @@ open Parser.Headers (Tokens Point Initial)
 
 open Vive.Source.Headers (assemblyHeader assemblyPrefix)
 
+theorem Dimensions.initial (h : Initial ts x) : Initial (dimensionTokens env ts) x := by
+  have first {t : Vive.Surface.Token} (hit : ts[0]? = some t) : (dimensionTokens env ts)[0]? = some t :=
+    Dimensions.before_start hit (by simp)
+  rcases h with ⟨hit,no⟩ | ⟨pub,hit⟩
+  · exact .inl ⟨first hit,no⟩
+  obtain ⟨p,at_,word⟩ := Option.map_eq_some.mp pub
+  refine .inr ⟨by simp [Parser.Headers.Direct.word,first at_,word],Dimensions.before_start hit ?_⟩
+  intro j hi
+  rw [show j = 0 by omega,getElem!_def,at_]
+  simp [word]
+
 private theorem first (initial : Initial ts x) :
     Initial (if assemblyPrefix ts then ts.eraseIdx! 1 else ts) x := by
   split
@@ -54,6 +65,7 @@ theorem Read.point (h : Read ctx s r ov raw) (one : '\n' ∉ r.slice.toString.to
   obtain ⟨ts,read,header⟩ := bind_ok h.1
   obtain ⟨tokens,lex,next_⟩ := bind_ok read
   cases next_
+  obtain ⟨_,_,header⟩ := bind_ok header
   obtain ⟨h,reader,wrap⟩ := bind_ok header
   have parsed := Parser.Headers.parseTokens_iff.mp reader
   have scan := Grammar.Lexer.lexMixed_ok_iff.mp lex

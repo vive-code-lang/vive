@@ -1,3 +1,4 @@
+import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Native.DescriptorPlacement
 import Vive.Core.Optimize.Loops.Inputs
 import Vive.Core.Optimize.Loops.Lanes.Helpers
@@ -48,6 +49,15 @@ private def observed (left right : UInt64) (replace recur : Option UInt64 := non
 #guard observed 8 8 (dispatch := true) == some 11
 #guard observed 7 8 (dispatch := true) == none
 
+-- A folded equality can refuse even when its exits share one continuation.
+#guard Id.run do
+  let p := CheckedProc.ofCode {(default : Proc) with args := [word "x"]} #[
+    .step (.cmp .eq (.reg 0) (.lit 5)) 1 1,
+    .step (.cmp .eq (.reg 0) (.lit 7)) 2 3, .ret true, .ret false]
+  let seed := ({} : SSA.Environment).insert (.input 0) 7
+  let some facts := Optimizer.WordPropagation.analyze p {} seed | return false
+  return facts.valueAt 1 (.reg 0) == .lit 7
+
 -- Call sites disagree on the input. A local assignment can still make
 -- the value constant in a loop that calls the worker.
 #guard observed 7 8 (recur := some 1) (localOnly := true) == none
@@ -80,6 +90,19 @@ private def quotientAndRemainder (divisor : Option UInt64) : Option UInt64 := do
 #guard quotientAndRemainder (some 4) == some 5
 #guard quotientAndRemainder (some 0) == none
 #guard quotientAndRemainder none == none
+
+-- Both words survive the call. Only the first needs an address in the
+-- worker, and forwarding carries that distinction to its caller.
+#guard Id.run do
+  let root : Proc := {(default : Proc) with
+    name := "caller", args := [word "key",word "peer"]
+    yes := ["key","peer"], no := ["key","peer"]}
+  let leaf := {root with name := "leaf", locals := [{name := "ref",ty := .ref .word,live := false}]}
+  let calls := SSA.signatures [root,leaf]
+  let entry := CheckedProc.ofCode root #[.step (.call "leaf" [] [0,1] []) 1 2,.ret true,.ret false] (calls := calls)
+  let worker := CheckedProc.ofCode leaf #[.step (.borrow 2 0 ⟨false,[]⟩) 1 1,.step (.drop 2) 2 2,.ret true]
+  let graph : Checked := {records := [], procs := [entry,worker]}
+  return ScalarInputs.acceptsReadOnly graph entry 0 && (InputPlan.analyze graph).getD "caller" [] == [1]
 
 -- The index loaded from a local cell selects a byte in the incoming
 -- view. Both operations retain the view descriptor for the caller.

@@ -32,16 +32,16 @@ theorem worker (g : Layout p q) (tree : Shape v z) :
       AcquiredBoth v (Build.whole v) pol m (needed v z) s mem := by
   obtain ⟨_,s,mem,run_,receipt⟩ := Build.worker (pol:=pol) (m:=m) g.buildJob tree
   have result : ∃ n, Returns p pol n (Machine.frame q (Build.args v none)) m s.isSome (Build.args v s) mem := by
-    apply StructuralKeys.Owned.returns
+    apply Produces.returns
     refine Produces.start g.body (n:=2) (s:=Bank.empty.set 0 (some v.object)) ?_ rfl
     cases s with
     | none =>
-      refine At.call g.build (g.body.site 0) (·.set 0 (some v.object)) run_ rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+      refine At.call g.build (g.body.site 0) (·.set 0 (some v.object)) run_ rfl (restore_set rfl) ?_
       exact At.finish (g.body.site 2) (Build.args v none) rfl ⟨rfl,rfl,rfl⟩
     | some t =>
       let val := iterator v (Build.whole v) t
       refine At.call g.build (g.body.site 0) (fun u => (u.set 0 none).set 1 (some val)) run_ rfl
-        (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_
+        (restore_pair rfl) ?_
       exact At.finish (g.body.site 1) (Build.args v (some t)) rfl ⟨rfl,rfl,rfl⟩
   obtain ⟨cost,done_⟩ := result
   exact ⟨cost,s,mem,done_,receipt⟩

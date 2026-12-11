@@ -1,23 +1,23 @@
 # Run the standalone numeric control
 
-Use the root `./vive` with an arithmetic source file to experiment with checked integers and inferred numeric domains. This Python frontend emits C directly. For a standalone Surface module, use [`./surface/vive`](../surface/README.md). Passing a project directory to the root `./vive` selects the [package driver](../core/design/packages.md).
+Use `./vive numeric` with an arithmetic source file to experiment with checked integers and inferred numeric domains. This Python frontend emits C directly. If an older script calls `./vive check`, `api`, `run` or `build` on a numeric control, insert `numeric` before the command. Keep the source and options. Without `numeric`, the launcher uses the [Vive compiler](../surface/BUILDING.md#choose-the-entry-point).
 
 ## Run the sum of squares
 
 Start at the repository root. Checking a file and inspecting its API use the Python 3 standard library. Running it also needs Clang on Linux. The [example kernel](../examples/domains/kernel.vive) takes an integer `n` from 0 through 10,000 and adds the squares of the integers from 0 up to, but excluding, `n`.
 
 ```sh
-./vive check examples/domains/kernel.vive
-./vive run examples/domains/kernel.vive --input 10
+./vive numeric check examples/domains/kernel.vive
+./vive numeric run examples/domains/kernel.vive --input 10
 ```
 
-`check` returns JSON with `"ok": true` and the inferred contracts. `run` compiles a shared library, loads it, and calls `kernel(10)`. Look for `"result": 285`, the sum of the squares from 0 through 9. The `artifact` field points to the library in `experiments/out/`. Use `--entry NAME` to call another function with one integer parameter and an integer result. In a file that declares domains, the entry must be public.
+`check` returns JSON with `"ok": true` and the inferred contracts. `run` reads the source once, checks the entry and input, then compiles that program into a shared library and calls `kernel(10)`. Look for `"result": 285`, the sum of the squares from 0 through 9. The `artifact` field points to the library in `experiments/out/`. Use `--entry NAME` to call another function with one integer parameter and an integer result. In a file that declares domains, the entry must be public.
 
 ## Read the inferred contracts
 
 <!-- vive:run -->
 ```sh
-./vive api examples/domains/kernel.vive
+./vive numeric api examples/domains/kernel.vive
 ```
 
 The kernel declares `domain Count = 0..10000;` and `domain Total = 0..333283335000;`. Both endpoints are inclusive. The public signature `kernel(n: Count) -> Total` fixes the input and output contracts. Follow the `functions` entries in the JSON to see how the checker uses that signature.
@@ -45,11 +45,11 @@ Once execution begins, a failed range check traps in the compiled code. Checks a
 ## Build a native or WebAssembly artifact
 
 ```sh
-./vive build examples/domains/kernel.vive --target native
-./vive build examples/domains/kernel.vive --target wasm
+./vive numeric build examples/domains/kernel.vive --target native
+./vive numeric build examples/domains/kernel.vive --target wasm
 ```
 
-Native builds produce a Linux shared library (`experiments/out/kernel.so`). WebAssembly builds produce a bare module (`experiments/out/kernel.wasm`) and require a Clang with the `wasm32` target and a linker. The driver uses `wasm-ld` or looks for `rust-lld` in the installed Rust toolchain. Both builds report the generated C path, artifact path, byte count and exports. Use `-o PATH` to choose a destination. The default `size` profile selects the smallest linked native candidate from `-O3`, `-Os` and `-Oz`, and uses `-Oz` for Wasm. The other profiles are `dev` and `speed`.
+Native builds produce a Linux shared library (`experiments/out/kernel.so`). WebAssembly builds produce a bare module (`experiments/out/kernel.wasm`) and require a Clang with the `wasm32` target and a linker. The driver selects `wasm-ld` from `PATH` and tells Clang to use that executable. If `wasm-ld` is absent, the driver looks for `rust-lld` in the installed Rust toolchain. Both builds report the generated C path, artifact path, byte count and exports. Use `-o PATH` to choose a destination. The default `size` profile selects the smallest linked native candidate from `-O3`, `-Os` and `-Oz`, and uses `-Oz` for Wasm. The other profiles are `dev` and `speed`.
 
 Domain programs export their public functions by default. The compiler prefixes exported function names with `bl_fn_` for its integration fixtures. To call the Wasm kernel from Node.js, pass its 64-bit argument as a `BigInt`. This prints `285`.
 
@@ -71,6 +71,18 @@ For parser, inference and diagnostic changes, run the [frontend tests](../tests/
 python3 -m unittest discover -s tests -p test_numeric_domains.py
 ```
 
-For generated-code changes, run `python3 scripts/verify_domains.py` on Linux with both build targets and Node.js available. The [differential check](../scripts/verify_domains.py) compares arithmetic, conversions and traps with an independent oracle across all three profiles. It writes scratch under `experiments/out/domain-verification/` and refreshes the tracked `docs/vive/results/domain-frontend.json`. The broader `./vive verify` also checks the original arithmetic fixtures, resource fixtures and atlas, and refreshes `docs/vive/results/verification.json`.
+For generated-code changes, run `python3 scripts/verify_domains.py` on Linux with both build targets and Node.js available. The [differential check](../scripts/verify_domains.py) compares arithmetic, conversions and traps with an independent oracle across all three profiles. Expected native traps must terminate with `SIGILL` or `SIGTRAP`. The check writes scratch under `experiments/out/domain-verification/` and prints a JSON report with the revision and artifact sizes.
+
+The broader `./vive verify` also checks the original arithmetic fixtures, resource fixtures and atlas. It prints one JSON summary with the domain check counts under `domain_frontend`. Both commands leave the historical reports in `docs/vive/results/` unchanged. To save a new report, redirect either command’s output to a file of your choice.
+
+```sh
+python3 scripts/verify_domains.py > domain-report.json
+```
+
+To replay the Wasm checks without rebuilding, keep those modules in place and run the [checker](../experiments/wasm-check.mjs) on the saved cases.
+
+```sh
+node experiments/wasm-check.mjs experiments/out/domain-verification/wasm-fixtures.json
+```
 
 The [parser and C backend](../experiments/compiler.py) call the [domain inference and lowering pass](../experiments/domain_frontend.py) for files with domain declarations. The [original domain milestone](vive/18-domain-frontend.md) records the design decisions and measurements that motivated this control. To compare kernel sizes across build profiles, run the `size` probe in the [experiment guide](../experiments/README.md).

@@ -21,8 +21,8 @@
 Import [byte_layouts.vive](byte_layouts.vive) for the little-endian
 integer layouts `LE16`, `LE24`, `LE32`, `LE48` and `LE64`, and the
 floating-point layouts `LEF32` and `LEF64`. Use the `BE` prefix for
-big-endian data. In a package, add `"byte_layouts"` to
-the `std` dependency's module list. If a sibling file declares the
+big-endian data. In a package, replace the examples’ `imports std/…` lines with
+[standard modules in the manifest](README.md#add-a-module-to-a-program). If a sibling file declares the
 layout, import that file where you use its selectors.
 
 The library declares the byte orders with `static for`.
@@ -56,8 +56,9 @@ corresponding cells in a second buffer.
 For example, a reader can lend a window of big-endian samples to a
 writer that stores them in little-endian order.
 
+<!-- vive:check -->
 ```vive
-import std/byte_layouts.vive
+imports std/byte_layouts
 
 fn window(src:BEF32, first count:word) -> samples:BEF32@src
   return src[first,count]
@@ -87,8 +88,10 @@ the one-, two-, four- and eight-byte integer layouts, their byte widths
 and their low-bit masks. Use the rows to generate a family of checked
 operations without a runtime width test.
 
+<!-- vive:check -->
 ```vive
-import byte_layouts.vive
+imports std/byte_layouts
+
 static for cell width mask in LECells
   fn write_{width}(edit dst:mutbytes, offset value:word)
     dst.cell[offset] = value & mask
@@ -103,8 +106,10 @@ When the size comes from the input, use `LECell` to select the
 layout once. Give the width a name even if your code uses only the
 layout and mask. You can omit the mask with `_`.
 
+<!-- vive:check -->
 ```vive
-import byte_layouts.vive
+imports std/byte_layouts
+
 fn store(edit dst:mutbytes, offset size value:word)
   expand LECell size cell width mask
     dst.cell[offset] = value & mask
@@ -166,8 +171,9 @@ destination. The last three arguments are the source offset, destination
 offset and byte count. This example copies bytes 5 through 12 into the
 first eight bytes of `dst`.
 
+<!-- vive:check -->
 ```vive
-import std/byte_copy.vive
+imports std/byte_copy
 
 fn copy_header src:bytes edit dst:mutbytes
   byte_copy_range(src, edit dst, 5, 0, 8)?
@@ -329,7 +335,10 @@ Import [`ascii_unsigned.vive`](ascii_unsigned.vive) or
 [`ascii_signed.vive`](ascii_signed.vive). For a package, add
 `ascii_unsigned` or `ascii_signed` to its standard library modules.
 
-```text
+<!-- vive:check -->
+```vive
+imports std/ascii_unsigned
+
 fn read_hex(src:bytes) -> value:word
   end, n, overflow = ascii_unsigned(src, 0, 16, 0xffffffff)?
   guard end > 0, end == src.len, overflow == 0
@@ -372,8 +381,9 @@ little-endian byte image, access each word through `LE64`. In a
 [package](../design/packages.md), use `std = { modules = ["bitmap"] }`
 under `[dependencies]` and omit the file import below.
 
+<!-- vive:check -->
 ```vive
-import std/bitmap.vive
+imports std/bitmap
 
 fn mark_interval edit words:mutview<word>, first stop:word
   expand BitmapWords first stop i mask
@@ -429,7 +439,10 @@ Use `BitmapMark` when you need to decide what to do *before* setting a
 bit. It infers the cell width from the view. For example, count new
 positions in a byte bitmap with a checked addition.
 
+<!-- vive:check -->
 ```vive
+imports std/bitmap
+
 fn count_new edit seen:mutbytes, positions:word[] -> count:word ! count
   count = 0
   for bit in positions
@@ -462,8 +475,10 @@ one skip the body, so handle an empty set at the call site.
 A [`ByteSet`](byte_set.vive) uses four words. Values and offsets wrap
 modulo 256. Counts and lengths use the full unsigned word.
 
+<!-- vive:check -->
 ```vive
-import std/byte_set.vive
+imports std/byte_set
+
 calls byte_set: *
 
 fn main()
@@ -500,7 +515,11 @@ leaves `[2, 0]` in a two-limb destination. No scratch allocation is needed.
 
 Use [ieee_order.vive](ieee_order.vive) for comparisons on raw words. `f32_bits_eq`, `f32_bits_lt` and `f32_bits_le` return 0 or 1. Both zeros compare equal. Any NaN makes the predicate false. `f32_bits_min_number` and `f32_bits_max_number` return the numeric operand if exactly one operand is NaN, including a signaling NaN. Two NaNs give the canonical positive quiet NaN. For opposite zeros the minimum is negative and the maximum positive.
 
-The `f32_bits_` functions read only the low 32 bits of each floating encoding. The matching `f64_bits_` functions use the whole word. Both preserve subnormals and leave floating-point status flags untouched. [Behavioral checks](../tests/integration/ieee_bits/check.py)
+The `f32_bits_` functions read only the low 32 bits of each floating encoding. The matching `f64_bits_` functions use the whole word. Both preserve subnormals and leave floating-point status flags untouched. [Behavioral checks](../tests/integration/ieee_bits/order.py)
+
+Run `./dev check loops --match ieee_bits/order.py` from the repository root to
+build and test these comparisons. Use `--match ieee_bits` for the full
+[IEEE encoding suite](../tests/integration/ieee_bits/check.py).
 
 If either NaN should propagate, use `f32_bits_minimum(x y)?` or
 `f32_bits_maximum(x y)?` from [`ieee_bits`](ieee_bits.vive). Either NaN
@@ -541,8 +560,10 @@ sign of zero and the sign and payload of a NaN.
 For a reduction, keep only the best unsigned key. Convert each input
 once and decode the winner at the end.
 
+<!-- vive:check -->
 ```vive
-import std/ieee_order.vive
+imports std/ieee_order
+
 instantiate FloatNumberKey rank u32 f32.inf.bits
 
 fn minimum values:u32[] -> bits:word
@@ -618,7 +639,10 @@ Use `NarrowFP8Row` for packed binary32 inputs. The count is in cells.
 Each cell reads four little-endian bytes and writes one byte using the
 same format parameters and rounding as `f32_bits_to_fp8_bits`.
 
+<!-- vive:check -->
 ```vive
+imports std/compact_float_bits
+
 fn narrow_row edit output:mutbytes input:bytes n width bias extend saturate:word
   expand NarrowFP8Row n output input width bias extend saturate
 ```
@@ -633,7 +657,10 @@ with the name for its binary32 bits. At every index, the fragment reads
 all inputs in list order, then runs the body. A short input stops the
 loop after the last complete set of reads.
 
+<!-- vive:check -->
 ```vive
+imports std/compact_float_bits
+
 fn widen_row edit output:mutbytes input:bytes n width bias extend:word
   expand DecodeFP8Cells n i [input bits] width bias extend
     output.u32le[4 * i] = bits
@@ -718,9 +745,9 @@ convert_float16_rows(edit retained, src, 1, 1, 0, 4, Float16Map::f32_bits_to_raw
 convert_float16_rows(edit canonical, src, 1, 1, 0, 4, Float16Map::f32_bits_to_f16_bits)?
 ```
 
-The [conversion certificates](../../proofs/lean/checks/Numeric.lean) cover the scalar conversions to and from binary32 for every input encoding. The [row tests](../tests/integration/ieee_bits/check.py) compare direct binary16 to BF16 conversion with exact widening followed by nearest-even rounding on all 65,536 inputs. Choose `float16_rows` to use these operations without an assembly provider.
+The [conversion certificates](../../proofs/lean/checks/Numeric.lean) cover the scalar conversions to and from binary32 for every input encoding. The [row tests](../tests/integration/ieee_bits/binary16.py) compare direct binary16 to BF16 conversion with exact widening followed by nearest-even rounding on all 65,536 inputs. Choose `float16_rows` to use these operations without an assembly provider.
 
-The native module needs `asm:std@1/binary16_rows.vive`. This grant trusts the kernel's instructions and memory accesses. Its x86-64 provider uses AVX-512F with floating exceptions suppressed and checks each signed step against the gather index width. On little-endian AArch64, NEON widens contiguous rows of eight or more F16 cells, including rows with padding or a negative pitch. It also splits F16 pairs in groups of four. With Arm BF16 support, `Float16Map::f32_bits_to_signed_nan_bf16_bits` narrows contiguous columns in groups of eight, with gradual underflow and nearest-even rounding. The kernel can handle padding and reversed rows. It needs at least 512 cells in total to amortize saving and restoring floating-point state. All three operations preserve the caller’s settings and flags. Other shapes and hosts use the scalar conversions when no provider applies. Giving a contiguous BF16 input its natural element stride lets the native compiler vectorize the bit operations. The width and NaN policy are fixed for the entire traversal. [Shared operations](float16_rows_api.vive) · [Behavioral checks](../tests/integration/ieee_bits/check.py)
+The native module needs `asm:std@1/binary16_rows.vive`. This grant trusts the kernel's instructions and memory accesses. Its x86-64 provider uses AVX-512F with floating exceptions suppressed and checks each signed step against the gather index width. On little-endian AArch64, NEON widens contiguous rows of eight or more F16 cells, including rows with padding or a negative pitch. It also splits F16 pairs in groups of four. With Arm BF16 support, `Float16Map::f32_bits_to_signed_nan_bf16_bits` narrows contiguous columns in groups of eight, with gradual underflow and nearest-even rounding. The kernel can handle padding and reversed rows. It needs at least 512 cells in total to amortize saving and restoring floating-point state. All three operations preserve the caller’s settings and flags. Other shapes and hosts use the scalar conversions when no provider applies. Giving a contiguous BF16 input its natural element stride lets the native compiler vectorize the bit operations. The width and NaN policy are fixed for the entire traversal. [Shared operations](float16_rows_api.vive) · [Behavioral checks](../tests/integration/ieee_bits/binary16.py)
 
 ### Convert integer and binary32 rows
 
@@ -776,7 +803,7 @@ The [native module](native/int32_rows.vive) offers the same operations. Grant `s
 
 On little-endian AArch64, the native ambient conversion uses NEON for a contiguous binary32 input and 32-bit integer output, including in-place rows. It rounds four lanes at a time in the current direction, clips them before the integer conversion, and handles the last one to three cells individually. When invalid or input-denormal traps are enabled, the scalar path publishes each preceding store in order.
 
-`if try native_int32_load_inplace(edit dst, count, step, width, policy)` requests the native 16-cell read policy on the edited view. Use widths up to 32. Each group of at most 16 reads precedes its stores, so a later group can read bytes written by an earlier group. For short fields the stride must equal their size. Unavailable providers and insufficient capacity refuse before the first store. [Shared policies](int32_rows_api.vive) · [Behavioral checks](../tests/integration/ieee_bits/check.py)
+`if try native_int32_load_inplace(edit dst, count, step, width, policy)` requests the native 16-cell read policy on the edited view. Use widths up to 32. Each group of at most 16 reads precedes its stores, so a later group can read bytes written by an earlier group. For short fields the stride must equal their size. Unavailable providers and insufficient capacity refuse before the first store. [Shared policies](int32_rows_api.vive) · [Behavioral checks](../tests/integration/ieee_bits/int32_rows.py)
 
 The [scalar proof](../../proofs/lean/ViveProofs/Exports/Conversion/IntegerToF32.lean)
 covers `integer_to_f32_bits` on every signed and unsigned 64-bit
@@ -853,8 +880,9 @@ For example, two planes can have padding after each source row.
 Store the number of columns and the distance between row starts in
 one record. Both providers accept the same call.
 
+<!-- vive:check -->
 ```vive
-import std/bfloat16_rows.vive
+imports std/bfloat16_rows
 
 struct Grid columns pitch:u32
 fn pack edit dst:mutbytes low high:bytes grid:Grid
@@ -870,9 +898,11 @@ uses the caller's three views by name.
 
 ### Convert between integers and floats
 
-`i64_to_f64` interprets a word as a two's-complement integer and rounds to the nearest binary64 value, ties to even. Zero produces +0. Modular subtraction gives the exact magnitude of `INT64_MIN`. Sign-extend narrower signed inputs to 64 bits first. Native callers use the IEEE export and environment requirements. [Source](int_float.vive) · [Bit-exact checks](../bench/ieee/signed64/check.py) · [IEEE execution profile](../design/ieee/README.md)
+`i64_to_f64` interprets a word as a two's-complement integer and rounds to the nearest binary64 value, ties to even. Zero produces +0. Modular subtraction gives the exact magnitude of `INT64_MIN`. Sign-extend narrower signed inputs to 64 bits first. Native callers use the IEEE export and environment requirements. [Source](int_float.vive) · [IEEE execution profile](../design/ieee/README.md)
 
-Select the `float_int` standard module for checked binary64 conversions to unsigned words. `f64_ceil_u64(x)?` rounds toward positive infinity and `f64_trunc_u64(x)?` rounds toward zero. Both zeros and values strictly between −1 and 0 yield zero. NaNs, infinities, values at or below −1 and values at or above 2⁶⁴ refuse with no result. Both procedures read the stored bits and require no foreign grant or specific host rounding mode. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/check.py)
+From a built `core/` checkout, run `python3 bench/ieee/signed64/check.py --out /tmp/vive-signed64`. The [runner](../bench/ieee/signed64/check.py) checks the [Reference proof](../bench/ieee/signed64/Signed.lean) against the library source and compares Reference and native results to an independent bit oracle. The native probes require Clang 18 and GCC 13.
+
+Select the `float_int` standard module for checked binary64 conversions to unsigned words. `f64_ceil_u64(x)?` rounds toward positive infinity and `f64_trunc_u64(x)?` rounds toward zero. Both zeros and values strictly between −1 and 0 yield zero. NaNs, infinities, values at or below −1 and values at or above 2⁶⁴ refuse with no result. Both procedures read the stored bits and require no foreign grant or specific host rounding mode. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/integer.py)
 
 To choose a different range policy, use `TruncateFloatWord`. Supply the
 raw bits in the format's width. Magnitudes below one give zero without
@@ -881,8 +911,9 @@ unbiased exponent and the NaN flag. Reject or return another result for
 nonfinite values and exponents above 63. The remaining values truncate
 toward zero, with negative numbers encoded in two's complement.
 
+<!-- vive:check -->
 ```vive
-import std/float_int.vive
+imports std/float_int
 
 fn truncated(bits:word) -> value:word
   expand TruncateFloatWord f32 bits negative exp nan value
@@ -896,7 +927,10 @@ Instantiate `ScaledIntegerToF32 encode` from `float_int` to convert a fixed-poin
 
 Use `IntegralFloat` from `float_int` to round a raw encoding to an integral value in the same format.
 
+<!-- vive:check -->
 ```vive
+imports std/float_int
+
 instantiate IntegralFloat round_bf16 bf16
 
 fn ceil_bf16_bits(raw:word) -> result:word
@@ -905,7 +939,7 @@ fn ceil_bf16_bits(raw:word) -> result:word
 
 Choose `f16`, `bf16`, `f32` or `f64`. The worker accepts word operands, ignores bits above the encoding width and returns the result in the low bits. It preserves the input sign on zero and preserves infinities. The optional `flush` flag replaces subnormals with signed zero before rounding. The optional `canonical` flag selects a positive quiet NaN with only the quiet bit set. Both flags default to `false`, so the worker rounds subnormals and preserves each NaN encoding, including its sign and payload. Set only the last flag with `instantiate IntegralFloat canonical_bf16 bf16 false true`.
 
-Use any of the four `IntegerRounding` directions or `IntegralRounding::NearestAway` to round ties away from zero. The worker refuses any other direction. It uses only integer operations. When the direction is already checked, `expand RoundIntegralBits precision fraction flush canonical bits direction value` lets a loop use that calculation directly. Set `precision fraction` to `16 10` for `f16`, `16 7` for `bf16`, `32 23` for `f32` or `64 52` for `f64`. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/check.py)
+Use any of the four `IntegerRounding` directions or `IntegralRounding::NearestAway` to round ties away from zero. The worker refuses any other direction. It uses only integer operations. When the direction is already checked, `expand RoundIntegralBits precision fraction flush canonical bits direction value` lets a loop use that calculation directly. Set `precision fraction` to `16 10` for `f16`, `16 7` for `bf16`, `32 23` for `f32` or `64 52` for `f64`. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/integer.py)
 
 When `bits` already encodes a finite whole number, write
 `NarrowIntegral f64 bf16 bits result` to round it directly to bfloat16.
@@ -922,7 +956,10 @@ to zero.
 
 To round and clamp a floating-point value to a full integer type, name the two types. The library takes the width and signedness from the destination.
 
+<!-- vive:check -->
 ```vive
+imports std/float_int
+
 instantiate SaturatingCast to_byte f32 i8
 
 fn pixel(x:f32) -> channel:i8
@@ -937,7 +974,10 @@ Use `word` as the carrier for widths through 64, or `u32` with a binary32 source
 
 To fix the destination, pass the width and signedness to `SaturatingField` before the two flags. This example converts binary32 to a signed byte, flushing subnormals and mapping NaNs to 127.
 
+<!-- vive:check -->
 ```vive
+imports std/float_int
+
 instantiate SaturatingField round_field f32 u32 8 1 true true
 
 fn signed_byte(bits:word) -> result:word
@@ -954,6 +994,7 @@ Use ambient arithmetic when a native caller observes the rounding mode, exceptio
 
 In a logical frame, `with ambient` applies these native operations to infix `+`, `-`, `*`, `/` and all six comparisons on concrete `f32` or `f64` values. Grant the file containing the block. Each operator lowers to a separate private leaf in source expression order. Compile with contraction disabled when separate rounding matters.
 
+<!-- vive:check -->
 ```vive
 fn lower_bound(x scale offset floor:f64) -> value:f64
   with ambient

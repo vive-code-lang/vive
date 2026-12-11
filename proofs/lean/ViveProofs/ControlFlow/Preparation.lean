@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Elaboration.Materialization
 import ViveProofs.ControlFlow.Spans
 import ViveProofs.Diagnostics.Preparation
 
@@ -8,80 +9,28 @@ namespace ViveProofs.ControlFlow
 
 open Vive.Core Check Elaboration
 
-private theorem literal {b : Builder} (hit : b.literal d site token = .ok value) :
-    value.1.lines = b.lines := by
-  obtain ⟨out,name⟩ := value
-  change out.lines = b.lines
-  unfold Builder.literal at hit
-  repeat' first
-    | exact (Prod.mk.inj (Except.ok.inj hit)).1 ▸ rfl
-    | obtain ⟨_,_,hit⟩ := Result.bind_ok hit
-    | split at hit
-    | contradiction
-
-private theorem unchanged {xs : List α} {step : α → β → Result (ForInStep β)}
-    (lines : β → Array Line) (ok : forIn xs init step = .ok out)
-    (each : ∀ x v, Result.Ensures (Yields (fun w => lines w = lines v)) (step x v)) :
-    lines out = lines init := by
-  apply progress (i := 0) (fun _ w => lines w = lines init) rfl ok
-  intro _ x v prior
-  have h := each x v
-  rw [prior] at h
-  exact h
-
-private theorem either {p : Prop} [Decidable p] (yes : Result.Ensures post x) (no : Result.Ensures post y) :
-    Result.Ensures post (if p then x else y) := by split <;> assumption
-
-local macro "preserves" : tactic => `(tactic|
-  dsimp only <;> repeat' first
-    | rfl
-    | apply literal; assumption
-    | apply Result.ensures_bind.mpr
-    | apply (Result.ensures_pure _).mpr
-    | apply either
-    | exact Result.ensures_throw _
-    | intro _
-    | simp only [Yields]
-    | split)
-
 private theorem call (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) :
     b.lines.size < out.lines.size := by
   unfold prepareCall at hit
   obtain ⟨spec,src,edge⟩ := inv
-  dsimp only at hit
-  split at hit
-  case' h_3 =>
-    obtain ⟨_,_,hit⟩ := Result.bind_ok hit
-    obtain ⟨_,_,hit⟩ := Result.bind_ok hit
-  all_goals
-    obtain ⟨⟨key,spelled⟩,named,rest⟩ := Result.bind_ok hit
-    obtain ⟨callee,found,rest⟩ := Result.bind_ok rest
-    obtain ⟨tokens,bound,rest⟩ := Result.bind_ok rest
-    obtain ⟨state,first,rest⟩ := Result.bind_ok rest
-    obtain ⟨firstB,bounds⟩ := state
-    have initial := unchanged (fun v => v.1.lines) first (by
-      rintro ⟨token,formal⟩ ⟨builder,targets⟩
-      preserves)
-    obtain ⟨ops,got,rest⟩ := Result.bind_ok rest
-    obtain ⟨types,typed,rest⟩ := Result.bind_ok rest
-    obtain ⟨args,second,rest⟩ := Result.bind_ok rest
-    obtain ⟨actuals,secondB,loans,drops,targets⟩ := args
-    have carried := unchanged (fun v => v.2.1.lines) second (by
-      rintro ⟨⟨operand,formal⟩,pos⟩ ⟨as_,work,stored,ds,ns⟩
-      preserves)
-    obtain ⟨finalB,third,rest⟩ := Result.bind_ok rest
-    have final := unchanged (fun v => v.lines) third (by
-      intro token builder
-      preserves)
-    obtain ⟨op,selected,done⟩ := Result.bind_ok rest
-    have eq : finalB.lines = b.lines := final.trans (carried.trans initial)
-    rw [←eq]
-    dsimp only at done
-    repeat' first
-      | cases Except.ok.inj done; simp [Builder.addLine] <;> omega
-      | obtain ⟨_,_,done⟩ := Result.bind_ok done
-      | split at done
-      | contradiction
+  obtain ⟨⟨key,spelled⟩,named,rest⟩ := Result.bind_ok hit
+  obtain ⟨callee,found,rest⟩ := Result.bind_ok rest
+  obtain ⟨tokens,bound,rest⟩ := Result.bind_ok rest
+  obtain ⟨⟨firstB,bounds⟩,first,rest⟩ := Result.bind_ok rest
+  have initial : firstB.lines = b.lines := by
+    apply bindNames_keeps first (fun s => s.lines = b.lines) rfl
+    exact fun prior used _ => (literal_keeps used).lines.trans prior
+  obtain ⟨ops,got,rest⟩ := Result.bind_ok rest
+  obtain ⟨types,typed,rest⟩ := Result.bind_ok rest
+  obtain ⟨filled,second,rest⟩ := Result.bind_ok rest
+  have carried := (Materialization.layout second).1.lines
+  obtain ⟨finalB,third,rest⟩ := Result.bind_ok rest
+  have final := rebindResults_keeps third (fun v => v.lines = filled.builder.lines) rfl (fun _ _ _ h => h)
+  obtain ⟨op,selected,done⟩ := Result.bind_ok rest
+  have eq : finalB.lines = b.lines := final.trans (carried.trans initial)
+  rw [←eq]
+  cases Except.ok.inj done
+  simp [Builder.addLine]; omega
 
 private theorem line_grows (hit : prepareLine p scope methods d visible names b pc site = .ok out) :
     b.lines.size < out.lines.size := by
@@ -94,11 +43,13 @@ private theorem line_grows (hit : prepareLine p scope methods d visible names b 
     simp only [pure_bind] at rest
     obtain ⟨state,run,rest⟩ := Result.bind_ok rest
     obtain ⟨ready,line⟩ := state
-    have keep := unchanged (fun v => v.1.lines) run (by
-      rintro i ⟨builder,site⟩
-      preserves)
+    have same : ready.lines = b.lines := by
+      apply Result.forIn_inv run (fun st => st.1.lines = b.lines) rfl
+      rintro i _ ⟨builder,ln⟩ _ prior ok
+      obtain ⟨⟨_,_⟩,read,done⟩ := Result.bind_ok ok
+      cases Except.ok.inj done
+      exact (literal_keeps read).lines.trans prior
     obtain ⟨⟨places,ln⟩,_,done⟩ := Result.bind_ok rest
-    have same : ready.lines = b.lines := keep
     cases Except.ok.inj done
     simp [Builder.addLine,same]
 

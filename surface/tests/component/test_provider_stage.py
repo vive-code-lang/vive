@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from surface.tools import provider_snapshot, provider_stage
+from surface.tools.edit import EditError
 
 
 class ProviderStageTests(unittest.TestCase):
@@ -56,7 +57,8 @@ class ProviderStageTests(unittest.TestCase):
         self.assertNotEqual(result.mapping[str(self.source / 'left/piece.vive')],
                             result.mapping[str(self.source / 'right/piece.vive')])
         self.assertEqual(self.calls, [(self.provider, dict(lake='pinned-lake', engine='compiled', batch=None)),
-            (self.destination / 'root.vive', dict(lake='pinned-lake', engine='compiled', batch=None))])
+            (self.destination / 'root.vive', dict(lake='pinned-lake', engine='compiled', batch=None,
+                                                  library_root=None))])
 
     def test_reject_missing_extra_outside_changed_and_wrong_entry_closures(self):
         mutations = {
@@ -64,7 +66,7 @@ class ProviderStageTests(unittest.TestCase):
             'extra': lambda s: replace(s, sources=s.sources + ((str(self.destination / 'extra.vive'), 'extra'),)),
             'outside': lambda s: replace(s, sources=(*s.sources[:-1], (str(self.source / 'right/piece.vive'), self.texts[-1][1]))),
             'changed': lambda s: replace(s, sources=((s.sources[0][0], 'changed'), *s.sources[1:])),
-            'entry': lambda s: replace(s, entry=str(self.destination / 'left/piece.vive')),
+            'entry': lambda s: replace(s, roots=(str(self.destination / 'left/piece.vive'),)),
         }
         for name, change in mutations.items():
             with self.subTest(mutation=name):
@@ -90,6 +92,42 @@ class ProviderStageTests(unittest.TestCase):
             self.stage()
         self.assertEqual(marker.read_text(), 'preserve')
         self.assertEqual(list(self.destination.iterdir()), [marker])
+
+    def test_nested_bundled_imports_keep_their_private_installation(self):
+        self.provider.write_text(
+            'module root; import std.bytes as b; '
+            'pub equal(view x:Bytes,view y:Bytes)->Bool {return b.equal(x,y);}')
+        staged = provider_stage.stage_provider(self.provider, self.destination, engine='surface')
+        # A new project override affects only the original graph.
+        (self.source / 'std').mkdir()
+        (self.source / 'std/bytes.vive').write_text(
+            'module std.bytes; pub equal(view x:Bytes,view y:Bytes)->Bool {return false;}')
+        staged.check_staged(engine='surface')
+        with self.assertRaises(EditError) as error:
+            staged.original.require_current(mode='sources', engine='surface')
+        self.assertEqual(error.exception.code, 'E_STALE')
+
+    def test_siblings_imported_by_qualified_name_keep_their_namespace(self):
+        folder = self.source / 'maths' / 'numbers'
+        folder.mkdir(parents=True)
+        root = folder / 'root.vive'
+        root.write_text('module maths.numbers.root; import maths.numbers.leaf as leaf; '
+                        'pub fn run(x:word) -> y:word { invoke leaf.pick(x,y)?; }')
+        (folder / 'leaf.vive').write_text(
+            'module maths.numbers.leaf; pub fn pick(x:word) -> y:word { y = x; }')
+        staged = provider_stage.stage_provider(root, self.destination, engine='surface')
+        self.assertEqual(staged.staged.interface, staged.original.interface)
+
+    def test_value_imports_keep_their_namespace_when_all_sources_are_siblings(self):
+        folder = self.source / 'util'
+        folder.mkdir()
+        root = folder / 'root.vive'
+        root.write_text('import leaf.vive as leaf\nfn flag() -> n:word = leaf.invert(0)?\n')
+        (folder / 'leaf.vive').write_text(
+            'module util.leaf; import util.bits; pub invert(x:Bool) -> Bool => bits.flip(x);')
+        (folder / 'bits.vive').write_text('module util.bits; pub flip(x:Bool) -> Bool => !x;')
+        staged = provider_stage.stage_provider(root, self.destination, engine='surface')
+        self.assertEqual(staged.staged.interface, staged.original.interface)
 
     def test_check_staged_reloads_its_authoritative_closure(self):
         staged = self.stage()

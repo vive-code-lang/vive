@@ -1,0 +1,173 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Requirements.Structural
+import Vive.Surface.Frame.CallScope.Index
+import Vive.Surface.Frame.Family.Private
+import Vive.Surface.Frame.Operands.Paths
+import Vive.Surface.Frame.Projection
+import Vive.Surface.Host.Types
+
+/-! Resolve the declared storage of places without evaluating them. -/
+namespace Vive.Surface.Frame
+
+/-- Types are keyed by physical place. Resolve a source name just once,
+    before projecting fields of its declared record. -/
+def RecordShapes.placeType? (shapes : RecordShapes) (types : Std.HashMap String String)
+    (name : String) : Option String := do
+  if let some ty := types[name]? then return ty
+  if name.front == '"' then
+    guard (name.back == '"')
+    return "bytes"
+  guard (name.contains '.')
+  let root :: fields := name.splitOn "." | none
+  (shapes.project (← types[root]?) fields).toOption
+
+/-- A lexical name for an indexed item carries the type of the item,
+    while its stored root keeps the collection type. -/
+def RecordShapes.indexedAliasType? (shapes : RecordShapes) (aliases : NamedPlaces)
+    (name : String) : Option String := do
+  guard (!aliases.isEmpty)
+  let root :: fields := name.splitOn "." | none
+  let path ← aliases[root]?
+  guard (!path.items.isEmpty)
+  (shapes.project path.ty fields).toOption
+
+/-- Observe the declared type, never the subscript or the contents. -/
+def RecordShapes.placeEvidence (shapes : RecordShapes) (lookup : String → Option String) :
+    Expr → Option String
+  | .name t => lookup t.text
+  | .field base f => do (shapes.project (← shapes.placeEvidence lookup base) [f.text]).toOption
+  | .index base .. => do return (← shapes.indexed? (← shapes.placeEvidence lookup base)).2
+  | .unary op e => do
+    let ty ← shapes.placeEvidence lookup e
+    if op.text == "edit" || op.text == "move" then return ty
+    guard (op.text == "&")
+    let ty := unanchored ty
+    return if ty.startsWith "ref<" then ty else "ref<" ++ ty ++ ">"
+  | _ => none
+
+def RecordShapes.shapeOf? (shapes : RecordShapes) (lookup : String → Option String)
+    (place : Expr) : Option RecordShape := do
+  shapes.referent? (← shapes.placeEvidence lookup place)
+
+/-- All tokens are already in the procedure inventory. Look up the
+    selected spellings before installing a typed resolver. -/
+def RecordShapes.usesSelectors (shapes : RecordShapes) (names : Std.HashSet String) : Bool :=
+  let keys := shapes.selectedNames
+  if names.contains "[" then true
+  else if keys.isEmpty then false
+  else if keys.size ≤ names.size then keys.any names.contains else names.any keys.contains
+
+/-- Lexical bindings shadow procedure-wide slots. Ordinary implicit places
+    already have their physical spelling. -/
+def boundPlace? (lexical procedure : Std.HashMap String String) (key : String) : Option String :=
+  lexical[key]? <|> if privateName key then procedure[key]? else none
+
+namespace Callables
+
+/-- The prepared aliases are shared across callers and provider declarations.
+    Each query supplies the type parameters of its own declaration. -/
+def typeScope (s : Callables) : Core.TypeScope :=
+  (s.aliasScope.bind fun f => f.get.toOption).getD {}
+
+def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
+  (s.typeScope.resolve s.parameters (unanchored ty)).toOption
+
+/-- A collection or its element can use a forward alias. The type
+    scope resolves the alias. Field visibility comes from this file. -/
+def indexedElement? (s : Callables) (shapes : RecordShapes) (ty : String) : Option (String × String) := do
+  let indexed := shapes.indexed? ty
+  if s.aliases.isEmpty then return ← indexed
+  let alias? := fun name : String => s.typeScope.alias? (name.takeWhile (· != '<'))
+  let some (kind,elem) := indexed | do
+    guard (alias? (unanchored ty)).isSome
+    shapes.indexed? (← s.storageType? ty).spelling
+  if let some (_, .named ..) := alias? elem then
+    return (kind,(← s.storageType? elem).spelling)
+  return (kind,elem)
+
+def elementKind (s : Callables) (kind elem : String) : ElementKind :=
+  if kind == "view" then .view
+  else if kind == "slice" && (Core.TypeExpr.builtinAtom elem <|> s.storageType? elem) == some .bytes then .descriptor
+  else .resident
+
+/-- Select the borrowed representation after resolving aliases and their arguments. -/
+def hostType? (s : Callables) (ty : String) : Option Surface.Ty :=
+  if ty == "word" then some .rawWord
+  else if ty == "bool" then some (.named "Bool")
+  else if ty == "str" then some .text
+  else (s.storageType? ty).bind Host.sourceType?
+
+def zeroFactory (name : String) := "__vive_empty_" ++ name
+
+/-- Resolve aliases through the same nominal inventory used by method lookup. -/
+def emptyConstructor? (calls : Callables) (ty : String) : Except String (Option String) := do
+  if calls.emptyOwners.isEmpty then return none
+  let some t@(.named name _) := calls.storageType? ty | return none
+  unless calls.emptyOwners.contains name do return none
+  let ctor := zeroFactory name
+  if calls.own[ctor]?.any (fun c => c.origin.words.head? == some "private") then
+    throw s!"private procedure '{ctor}' conflicts with the declared empty constructor of '{name}'"
+  return some (zeroFactory t.spelling)
+
+/-- Structural uses can inspect a nominal declaration even when this file
+    has no permission to project its fields. -/
+private def canUse (calls : Callables) (shapes : RecordShapes)
+    (permitted : RecordShape → Bool) (ty : Core.Ty) : Bool :=
+  ty.isScalar || (ty.useFields fun name args => do
+    let shape ← shapes.lookup? name <|> (calls.typeOrigins.getD name []).findSome? fun header =>
+      (({} : RecordShapes).add header.words).lookup? name
+    guard (permitted shape)
+    let bindings := shape.parameters.zip args
+    (← shape.payloadTypes.get).mapM fun (field,t) => do
+      return {name := field, ty := ← (calls.typeScope.resolveExpr bindings t).toOption}) == some []
+
+def zeroLayout (calls : Callables) (shapes : RecordShapes) (ty : String) : Except String ZeroShape :=
+  shapes.zeroShape ty calls.emptyConstructor? fun element =>
+    (calls.storageType? element).any (calls.canUse shapes fun r => r.duplicate && r.forget)
+
+def canForget (calls : Callables) (shapes : RecordShapes) (ty : String) : Bool :=
+  (calls.storageType? ty).any (calls.canUse shapes RecordShape.forget)
+
+/-- A backedge can revisit a fresh scalar place or an unbound, forgettable
+    value. Core checks that all loans have ended before the clear. -/
+def clearOnReentry (calls : Callables) (shapes : RecordShapes) (ty : String)
+    (floatParam : Option String) (singleVisit scratch : Bool) : Bool :=
+  !singleVisit && (shapes.isScalar ty floatParam ||
+    (scratch && !ty.contains '@' && calls.canForget shapes ty))
+
+/-- Only a wildcard needs the child's header. Share the same type
+    scope used for storage and preserve the declaration's parameter names. -/
+def childNames (calls : Callables) (locals : Callables := {}) : ChildNames :=
+  let own := locals.typeOrigins
+  let shared := calls.typeOrigins
+  let aliases := calls.aliasScope
+  fun params ty => Id.run do
+    let scope := (aliases.bind fun f => f.get.toOption).getD {}
+    let .ok (.named name _) := scope.resolve params ty | return []
+    let some (h :: _) := own[name]? <|> shared[name]? | return []
+    return productNames h.words
+
+/-- A bare reference names its referent. The new loan retains the
+    original reference just like a projection with a nonempty path. -/
+def reborrows (calls : Callables) (ty : String) : Bool :=
+  calls.storageType? ty matches some (.ref _)
+
+def residentType? (calls : Callables) (ty : String) : Option String := do
+  match ← calls.storageType? ty with
+  | .array _ elem | .buf elem | .slots elem | .cell elem | .view true elem | .named "mutslice" [elem] =>
+    return elem.spelling
+  | _ => none
+
+/-- The resident has no named actual. Use the store's element type to
+    infer a generic output just as a regular input type would. -/
+def residentEvidence (calls : Callables) (callee : Callable)
+    (store : Option String) : Array (Source.Formal × String) := Id.run do
+  let some ty := store | return #[]
+  if callee.typeParams.isEmpty then return #[]
+  let some resident := callee.frame.formals.head? | return #[]
+  let some elem := calls.residentType? ty | return #[]
+  return #[(resident,elem)]
+
+end Callables
+
+end Vive.Surface.Frame

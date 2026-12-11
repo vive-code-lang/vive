@@ -89,16 +89,22 @@ def searchBody (family : DeclarationFamily) (args : List String) :=
   let env := Std.HashMap.ofList (family.names.toList.zip args)
   (Array.range family.body.size).map fun j => (family.row j env).text
 
-def standard (operation group : String) (labels : Array Key) : Except String (Array String) := do
-  let families ← declarationFamilies "std/code_lookup.vive" source
-  let plan := strategy labels
-  let some family := families[plan.family]? | throw s!"missing standard {plan.family} family"
-  match plan with
-  | .literals => return Literals.rows operation labels
-  | .indexed =>
-    let (packed,longest,mask) := tables group labels
-    return packed ++ searchBody family [operation,group,toString longest,toString mask]
-  | .single t => return t.render group ++ searchBody family (operation::group::t.shape.parameters)
+def standard (operation group : String) (labels : Array Key) : Except String (Array String) :=
+  render (templates source)
+where
+  -- Share the parsed templates while leaving them unevaluated in programs without lookups.
+  @[noinline] templates (src : String) : Thunk (Except String DeclarationFamilies) :=
+    Thunk.mk fun _ => declarationFamilies "std/code_lookup.vive" src
+  render (library : Thunk (Except String DeclarationFamilies)) : Except String (Array String) := do
+    let families ← library.get
+    let plan := strategy labels
+    let some family := families[plan.family]? | throw s!"missing standard {plan.family} family"
+    match plan with
+    | .literals => return Literals.rows operation labels
+    | .indexed =>
+      let (packed,longest,mask) := tables group labels
+      return packed ++ searchBody family [operation,group,toString longest,toString mask]
+    | .single t => return t.render group ++ searchBody family (operation::group::t.shape.parameters)
 
 def expand (path : String) (lines : Array String) (pos : Nat)
     (types : Thunk ColumnTypes := Thunk.mk fun _ => ColumnTypes.preceding lines pos) : Except String (Array String) := do

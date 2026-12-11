@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Admission
 import ViveProofs.Packages.Codec.Write
 import ViveProofs.Packages.Declarations.Union
 
 namespace ViveProofs.Packages.Codec
-open Lean (fromJson? toJson)
 open Vive.Core
 open scoped Vive.Compiler.Package.WordCodec
 
@@ -19,15 +19,13 @@ theorem then_map (a : Result α) (f : α → β) (k : β → Result γ) :
 private theorem signature_name (m : Member) : (member m).signature.name = m.signature.name := rfl
 private theorem worker_name (m : Member) : (member m).workerName = m.workerName := by
   unfold Member.workerName member; cases m.body <;> rfl
-private theorem proc_wire (p : Proc) : toJson (procedure p) = toJson p := write_procedure p
-private theorem body_wire (b : Vive.Compiler.Package.Body) : toJson (body b) = toJson b := write_body b
 private theorem name (p : Proc) : (procedure p).name = p.name := rfl
 
 theorem merge (a b : Member) : (member a).merge (member b) = (a.merge b).map member := by
   unfold Member.merge
   simp only [map_then]
   cases l : a.body <;> cases r : b.body <;>
-    simp only [Option.map,member,l,r,proc_wire,body_wire,name,map_then,Option.orElse] <;> repeat' first | rfl | split
+    simp only [Option.map,member,l,r,procedure_stable,body_stable,name,map_then,Option.orElse] <;> repeat' first | rfl | split
 
 private abbrev State := MProd (Std.HashMap String Member) (Array String)
 private def Match (s t : State) := Related member s.fst t.fst ∧ t.snd = s.snd
@@ -73,9 +71,9 @@ private theorem coalesce_eq (us : List Image) : coalesce us = (do
     let ms ← batch (us.flatMap (·.members))
     return {
       headers := ← unionHeaders (us.flatMap (·.headers))
-      records := ← unionBy (us.flatMap (·.records)) (·.name)
-      slices := ← unionBy (us.flatMap (·.slices)) (·.source.name)
-      residents := ← unionBy (us.flatMap (·.residents)) Prod.fst
+      records := ← unionBy (us.flatMap (·.records)) (·.name) id
+      slices := ← unionBy (us.flatMap (·.slices)) (·.source.name) slice
+      residents := ← unionBy (us.flatMap (·.residents)) Prod.fst id
       methods := ← mergeMethods us
       members := ms }) := by
   simp only [coalesce,batch,bind_assoc]
@@ -84,18 +82,18 @@ private theorem coalesce_eq (us : List Image) : coalesce us = (do
 theorem table (us : List Image) : mergeMethods (us.map image) = mergeMethods us := by
   unfold mergeMethods; simp only [List.forIn_map]; rfl
 
-private theorem contract_wire (x : Vive.Source.Module) : toJson (headerContract (header x)) = toJson (headerContract x) := by
+private theorem contract_stable (x : Vive.Source.Module) : header (headerContract (header x)) = header (headerContract x) := by
   have commute : headerContract (header x) = header (headerContract x) := by
     simp only [headerContract,header,Array.filter_map,Array.map_map]
     rfl
-  rw [commute]
-  exact write_header _
+  rw [commute,header_stable]
 
 theorem coalesce_image (us : List Image) : coalesce (us.map image) = (coalesce us).map image := by
   have hs (xs : List Vive.Source.Module) : unionHeaders (xs.map header) = (unionHeaders xs).map (List.map header) := by
-    letI : Lean.ToJson Vive.Source.Module := ⟨fun h => toJson (headerContract h)⟩
-    exact Declarations.transport_rows (f := header) (key := fun h => h.file.getD "") (fun _ => rfl) contract_wire xs
-  have ss (xs : List SliceInterface) := Declarations.transport_rows (f := slice) (key := fun s => s.source.name) (fun _ => rfl) write_slice xs
+    exact Declarations.transport_rows (f := header) (key := fun h => h.file.getD "")
+      (value := header ∘ headerContract) (fun _ => rfl) contract_stable xs
+  have ss (xs : List SliceInterface) := Declarations.transport_rows (f := slice) (key := fun s => s.source.name)
+      (value := slice) (fun _ => rfl) slice_stable xs
   simp only [coalesce_eq,table,List.flatMap_map,image,←List.map_flatMap,batch_eq,hs,ss,map_then,then_map]
   rfl
 

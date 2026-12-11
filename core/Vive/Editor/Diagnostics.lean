@@ -2,7 +2,7 @@
 import Vive.Editor.Index
 import Vive.Surface.Driver.Wire
 import Vive.Core.DebugInfo
-import Vive.Surface.Frame.Origins
+import Vive.Surface.Frame.LocatedMessage
 
 namespace Vive.Editor
 open Lean (Json toJson)
@@ -39,7 +39,7 @@ def Problem.read (error : String) : Problem := Id.run do
 open Surface.Frame in
 def Problem.atAddress (file : String) (line : Nat) (address : LocatedMessage.Address) (reason : String) : Problem :=
   match address with
-  | .declaration | .row => {file,line,message := reason}
+  | .row => {file,line,message := reason}
   | .token column =>
     -- Decode the Surface code and optional details independently of
     -- the file name, which can itself contain diagnostic separators.
@@ -48,20 +48,9 @@ def Problem.atAddress (file : String) (line : Nat) (address : LocatedMessage.Add
                  message := (Surface.Driver.string? j "message").getD reason}
     | none => {file,line,column,message := reason}
 
-def Problem.forFile (error file : String) : Option Problem := do
-  guard (error.startsWith file)
-  let (line,address,reason) ← Surface.Frame.LocatedMessage.read (some file) error
-  return Problem.atAddress file line address reason
-
-def Problem.prefer (error : String) (best : Option Problem) (file : String) : Option Problem :=
-  if best.any (fun p => p.file.length >= file.length) then best
-  else Problem.forFile error file <|> best
-
-/-- Prefer the longest known document whose name is followed by a valid
-    address. A colon, space or decimal field can be part of the name. -/
 def Problem.inFiles (files : List String) (error : String) : Problem :=
-  match files.foldl (Problem.prefer error) none with
-  | some p => p
+  match Surface.Frame.LocatedMessage.inFiles files error with
+  | some msg => Problem.atAddress msg.file msg.line msg.address msg.reason
   | none => Problem.read error
 
 def Index.paths (i : Index) := i.doc.path :: (i.files.keys ++ i.files.values)

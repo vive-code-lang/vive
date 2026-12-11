@@ -1,9 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Driver.Wire
-import ViveSourceIO
+import Vive.Surface.Driver.Module
 
 namespace Vive.Surface.Driver
 open Lean
+
+/-- An imported module can report a relative label for a file edited by absolute path. -/
+private def diagnosticSource (input : Json) (root label : String) : IO String := do
+  let entry ← ModuleGraph.overlayPath ((← IO.currentDir) / root)
+  let path ← if root == label then pure entry else ModuleGraph.overlayPath (entry.parent.getD "." / label)
+  let files ← IO.ofExcept (Authoring.fileOverrides input)
+  if path == entry then
+    if let some text := string? input "source" <|> files[root]? <|> entry.fileName.bind (files[·]?) then
+      return text
+  if let some text := files[label]? <|> files[path.toString]? then return text
+  if let some text := (← providerBuffers entry files)[path.toString]? then return text
+  let bytes ← Source.readRegularFile path
+  let some text := String.fromUTF8? bytes | throw <| IO.userError "invalid UTF-8"
+  return text
 
 /-- Error payloads retain the authored token for editor clients. The public diagnostic
     record and exit status remain the same as the CLI. -/
@@ -12,18 +25,8 @@ private def errorRecord (input : Json) (e : IO.Error) : IO (UInt32 × Json) := d
   let some d := field? record "diagnostic" | return (code,record)
   let root := (string? input "path").getD "<source>"
   let label := (string? d "source").getD root
-  let isRoot := root == label || (_root_.System.FilePath.mk root).fileName == some label
-  let overlays := field? input "files"
-  let supplied := (if isRoot then string? input "source" else none).orElse fun _ => overlays.bind (string? · label)
-  let path := if isRoot then _root_.System.FilePath.mk root else
-    ((_root_.System.FilePath.mk root).parent.getD ".") / label
   try
-    let source ← match supplied with
-      | some text => pure text
-      | none => do
-        let bytes ← Source.readRegularFile path
-        let some text := String.fromUTF8? bytes | throw <| IO.userError "invalid UTF-8"
-        pure text
+    let source ← diagnosticSource input root label
     let line ← IO.ofExcept <| d.getObjValAs? Nat "line"
     let col ← IO.ofExcept <| d.getObjValAs? Nat "column"
     let some text := (source.splitOn "\n")[line-1]? | return (code,record)

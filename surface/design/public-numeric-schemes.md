@@ -1,17 +1,19 @@
 # Public numeric schemes across source modules
 
-Publish a bracketed brace function when importers should choose the numeric
-domain for a pure operation. The library supplies one source definition. A
+Give a public value function a type parameter when callers choose the
+numeric domain for a pure operation. The library supplies one source definition. A
 client can use its own private domain inside a concrete wrapper. In the
 standard ordering module, `max` returns the caller's domain and `less`
 returns a Boolean. [Ordering module](../std/order.vive) · [Scheme rule](../spec/SPEC.md#s-infer-003) · [Predicate results](../spec/SPEC.md#s-infer-007)
 
 ```vive
-pub max[T](a:T,b:T)->T {
-  if a>b { return a; }
-  return b;
-}
+pub max[T](a b:T)->T => if a>b then a else b;
+pub last[T](x:T)->Bool => x == T.max;
 ```
+
+`T.min` and `T.max` name the inclusive limits of each caller's domain.
+For example, `last` returns true at 7 for the domain `2..7` and at −2
+for `-9..-2`.
 
 A library can export the scheme before any client requests an instance.
 The compiler checks its header, lexical references, visibility and purity.

@@ -56,23 +56,23 @@ private theorem step (ready : v.Valid xs) (scanned : dst ≤ i) (low : i < hi)
   let n := width i hi
   have sized := v.sized
   have chunk : 0 < n ∧ i+n ≤ hi := by unfold n width; omega
-  refine At.compute (body.site 6) 10 (Library.word_sub (Nat.le_of_lt low)) rfl ?_
+  refine At.bin (body.site 6) (Library.word_sub (Nat.le_of_lt low)) rfl ?_
   refine selectMin (body.site 7) (left := hi-i) (right := 5) (by omega) (by decide) rfl rfl ?_
-  refine At.compute (body.site 8) 11 (add i n) rfl ?_
+  refine At.bin (body.site 8) (add i n) rfl ?_
   obtain ⟨_,ok,ys,ran,live,deny,sorted⟩ := Insertion.sorts (lo := i) (hi := i+n) e accepts (by omega) (by omega) ready
   refine At.call e.insertion (body.site 9) (fun s => (s.set 0 (v.root ys)).set 7 (if ok then word 1 else none))
-    ran rfl (by exact Nat.le_refl 8) (restore_pair (by simp) (by simp) rfl) ?_
+    ran rfl (restore_pair rfl) ?_
   cases ok with
   | false =>
     exact At.finish (body.site 19) (args v ys lo hi none) rfl ⟨ys,none,rfl,rfl,rfl,live,deny,.failed low sorted.edits⟩
   | true =>
-    refine At.drop (body.site 10) 1 rfl rfl ?_
-    refine At.compute (body.site 11) 13 (half (j := n) (by omega)) rfl ?_
-    refine At.compute (body.site 12) 12 (add i (n/2)) rfl ?_
+    refine At.drop (body.site 10) 1 rfl ?_
+    refine At.bin (body.site 11) (half (j := n) (by omega)) rfl ?_
+    refine At.bin (body.site 12) (add i (n/2)) rfl ?_
     refine e.exchange (body.site 13) live (i := dst) (j := i+n/2) (by omega) (by omega) rfl (fun _ => rfl) ?_
     intro zs valid changed
-    refine At.compute (body.site 14) 9 (inc dst) rfl ?_
-    refine At.write (body.site 15) 8 (i+n).toUInt64 rfl (At.jump (body.site 16) ?_)
+    refine At.bin (body.site 14) (inc dst) rfl ?_
+    refine At.set (body.site 15) (i+n).toUInt64 rfl (At.jump (body.site 16) ?_)
     apply At.weaken (At.rebase (next zs valid) rfl)
     rintro ok out t ⟨us,stop,tag,fields,mem,valid',deny',more⟩
     rw [changed] at more
@@ -90,7 +90,7 @@ private theorem loop (ready : v.Valid xs) (scanned : dst ≤ i) (within : i ≤ 
     exact loop valid (by unfold width; omega) (by unfold width; omega)
   · intro finished
     have same : i = hi := by omega
-    refine At.write (body.site 17) 6 dst.toUInt64 rfl ?_
+    refine At.set (body.site 17) dst.toUInt64 rfl ?_
     exact At.finish (body.site 18) (args v xs lo hi (some dst)) rfl ⟨xs,some dst,rfl,rfl,rfl,ready,by simp,by rw [same]; exact .done⟩
 termination_by hi-i
 decreasing_by unfold width; omega
@@ -100,11 +100,11 @@ theorem run (ready : v.Valid xs) (ordered : lo ≤ hi) :
     Produces p pol (Machine.frame q (args v xs lo hi none)) m (result v lo hi lo lo xs m) := by
   refine beginWorker body (n := 17) (s := entry v xs lo hi Bank.empty) ?_
     (by simp only [args,Window.childArgs,Window.args,Array.toList_append]; rfl)
-  refine At.write (body.site 0) 16 0 rfl ?_
-  refine At.write (body.site 1) 14 lo.toUInt64 rfl ?_
-  refine At.write (body.site 2) 15 hi.toUInt64 rfl ?_
-  refine At.write (body.site 3) 8 lo.toUInt64 rfl ?_
-  refine At.write (body.site 4) 9 lo.toUInt64 rfl ?_
+  refine At.set (body.site 0) 0 rfl ?_
+  refine At.set (body.site 1) lo.toUInt64 rfl ?_
+  refine At.set (body.site 2) hi.toUInt64 rfl ?_
+  refine At.set (body.site 3) lo.toUInt64 rfl ?_
+  refine At.set (body.site 4) lo.toUInt64 rfl ?_
   exact At.rebase (loop e accepts body limit ready (Nat.le_refl _) ordered) rfl
 
 end Gather

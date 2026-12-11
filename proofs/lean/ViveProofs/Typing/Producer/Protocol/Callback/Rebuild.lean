@@ -19,18 +19,7 @@ private theorem blocks : claim.Holds (Keys.fromBlocks name src xs ys outs parts_
 
 private theorem derived (lib : claim.Inputs source.procs) (made : Derived source rs name rename req q) : claim.Holds q := by
   cases made with
-  | owned kind part t _ =>
-    unfold Keys.owned
-    dsimp only [Id.run,bind,pure,Id.instMonad]
-    repeat' first | apply blocks | split
-  | integer kind domain =>
-    unfold Keys.integerTraversal
-    dsimp only [Id.run,bind,pure,Id.instMonad]
-    repeat' first | apply blocks | split
-  | record kind sym ts found =>
-    unfold Keys.recordTraversal
-    dsimp only [Id.run,bind,pure,Id.instMonad]
-    repeat' first | apply blocks | split
+  | owned | integer | record => exact blocks
   | @template d kind ty h =>
     have ok := lib _ (List.mem_of_find?_eq_some h)
     refine move ok id (fun a=>⟨a.1,?_,a.2.2⟩)
@@ -64,7 +53,7 @@ private theorem clones {p : CheckedProc} (ok : claim.Holds p.decl) (bindings : L
       locals := p.decl.locals.map (fun s=>{s with ty := s.ty.subst bindings})} :=
   mapped ok _ _ (fun _=>rfl) (fun _=>rfl)
 
-private theorem cloned (src : claim.Issued p) (read : clone p syms nm inst key gen = .ok dst) : claim.Holds dst := by
+private theorem cloned (src : claim.Issued p) (read : clone (.build p syms gen) nm inst key = .ok dst) : claim.Holds dst := by
   unfold clone at read
   obtain ⟨q,hit,read⟩ := bind_ok read
   have orig := src q (procedure_member hit)

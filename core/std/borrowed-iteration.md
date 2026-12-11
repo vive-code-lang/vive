@@ -4,11 +4,11 @@ Use a borrowed iterator to inspect elements in place and keep the collection. Op
 
 ## Walk a bounded set
 
-After [building Core](../README.md#try-it), run the [bounded clone example](../spec/examples/ordered-iterator-clone.vive) from `core/`.
+After [building Core](../README.md#try-it), run the [bounded clone example](../spec/examples/ordered-iterator-clone.vive) from the repository root.
 
 ```sh
-.lake/build/bin/vive check-exe spec/examples/ordered-iterator-clone.vive
-.lake/build/bin/vive run spec/examples/ordered-iterator-clone.vive
+./vive check-exe core/spec/examples/ordered-iterator-clone.vive
+./vive run core/spec/examples/ordered-iterator-clone.vive
 ```
 
 The first command checks the entry and both exits. The second prints `{"status":"ok","result":45}`. The example builds the set `{2, 4, 5, 7}` and opens the range `[3, 7)`. The lower flag `0` includes 3 and the upper flag `1` excludes 7. The two matching keys are 4 and 5.
@@ -19,12 +19,16 @@ The first command checks the entry and both exits. The second prints `{"status":
 
 ## Walk packed rows
 
-Select `std = { modules = ["segments"] }` under `[dependencies]`.
+In a package, replace `imports std/segments` in the examples below with
+`std = { modules = ["segments"] }` under `[dependencies]`.
 Use [`Segments`](segments.vive) when one sequence holds the elements
 and another holds a length for each row.
 
+<!-- vive:check -->
 ```vive
-fn peak_sum(data:slice<word>, sizes:slice<u32>) -> total
+imports std/segments
+
+fn peak_sum(data:slice<word>, sizes:slice<u32>) -> total:word
   sum := 0
   expand Segments i row data sizes
     if row.len == 0 continue
@@ -44,11 +48,13 @@ opening that row fails. Unused trailing elements are allowed.
 
 ## Compare aligned chunks
 
-Select `std = { modules = ["segments"] }` under `[dependencies]`.
 `Chunks` gives you a start and a count for each block of up to `width`
 items. Use those coordinates to visit the same positions in two views.
 
+<!-- vive:check -->
 ```vive
+imports std/segments
+
 fn changed_blocks(left right:bytes, width:word) -> result:word
   guard left.len == right.len
   changed := 0
@@ -73,7 +79,10 @@ hold even at `word.max`. [Boundary example](../tests/integration/packages/record
 Select `segments` when you need both a record number and its position
 in a flat view. This example reads the first byte of each record.
 
+<!-- vive:check -->
 ```vive
+imports std/segments
+
 fn tag_sum(data:bytes, count stride:word) -> total:word
   sum = 0
   expand Offsets i pos count stride
@@ -107,7 +116,10 @@ half-open interval. Both forms use the destination's element type and
 evaluate the value at each position. Omit the value to write zeros,
 as in `expand Fill dst dst.len`.
 
+<!-- vive:check -->
 ```vive
+imports std/segments
+
 fn fill_cells edit dst:mutbytes first stop:word
   expand Fill dst first 23
   expand FillRange dst first stop 37
@@ -120,7 +132,10 @@ checks the entire range before writing, use
 
 Use `Append` from the same module to extend a prefix one cell at a time.
 
+<!-- vive:check -->
 ```vive
+imports std/segments
+
 fn emit edit dst:mutbytes edit used:word
   expand Append dst used 42
 ```
@@ -164,6 +179,8 @@ and call the matching step of its inner iterator.
 A scoped type such as `VectorIter<T>@vec` names a particular view, including when a procedure returns the position on its error exit. Advancing the position with another view of the same type violates that contract. Check that the constructor and the step use the same view. Before mutating the owner, end the position, every outstanding item loan and the view itself. [Scope rejection checks](../bench/scoped-records/check.py) · [Rejected root substitution](../bench/btree-iteration/incompatible-owner.vive) · [Vector client retaining an item across steps](../bench/scoped-records/walk.vive)
 
 The checker verifies the association statically. Generated code passes the view alongside the position, without storing an anchor pointer inside the iterator. The declaration query reports the anchor type and the formal’s `loanFrom` view. An owning host export rejects a freestanding scoped position because it needs a live Vive view. The host fixture exercises a word-only position and an exportable control with its anchor removed. [Checker](../Vive/Core/Check.lean) · [Declaration query](../design/checked-declarations.md) · [Host export check](../bench/scoped-records/check_host.py)
+
+A read of one mutable child can stay live while you edit its disjoint sibling. If the write overlaps the read, the diagnostic names the borrowed child and the view holding the loan. The final parentheses identify your procedure, the label or instruction number, and the operation Vive checked. [Clone into a disjoint child](../bench/clone-from-slice/README.md#clone-directly-into-a-mutable-child)
 
 ## Checking the implementations
 

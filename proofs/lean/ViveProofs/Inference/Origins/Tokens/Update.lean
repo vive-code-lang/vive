@@ -15,6 +15,26 @@ structure Reader (p : Parts) : Prop where
   body : Emits Body p.body
   stmt : Emits Action p.stmt
 
+theorem Reader.branch (r : Reader p) : Emits Body p.branch := by
+  rintro _ _ _ (⟨_,body⟩ | ⟨_,_,st,rfl⟩) _ ctx
+  · exact r.body body ctx
+  · obtain ⟨v,valid⟩ := r.stmt st ctx
+    exact ⟨v,Items.nil.push valid⟩
+
+private theorem updated (lhs : Term ts a) (rhs : Term ts b) (op : Option Token) :
+    Term ts (Vive.Surface.Parser.updated op a b) := by
+  cases op
+  · exact rhs
+  · exact .binary lhs rhs
+
+private theorem replacement (r : Reader p) (lhs : Term ts prior) (value : Replacement p prior s x t)
+    (ctx : Input ts s) : Input ts t ∧ Term ts x := by
+  cases value with
+  | unit _ => exact ⟨ctx.step.step,.binary lhs .literal⟩
+  | value op rhs =>
+    obtain ⟨next,term⟩ := r.term rhs (ctx.next op.span)
+    exact ⟨next,updated lhs term _⟩
+
 private theorem update (r : Reader p) (h : Update p n s st t) (ctx : Input ts s) (name : Present ts n) :
     Input ts t ∧ Action ts st := by
   cases h with
@@ -22,13 +42,13 @@ private theorem update (r : Reader p) (h : Update p n s st t) (ctx : Input ts s)
     obtain ⟨u,pos⟩ := r.term index ctx.step
     obtain ⟨v,value⟩ := r.term rhs u.step.step
     exact ⟨v.step,.store name pos value⟩
-  | field _ _ _ rhs _ =>
-    obtain ⟨v,value⟩ := r.term rhs ctx.step.step.step
+  | field _ _ rhs _ =>
+    obtain ⟨v,value⟩ := replacement r (.field (.name name)) rhs ctx.step.step
     exact ⟨v.step,.assignField name value⟩
   | outcome payload _ val _ tail =>
     obtain ⟨u,fields_⟩ := payloads payload ctx
     obtain ⟨v,value⟩ := r.term val u.step
-    obtain ⟨w,body⟩ := r.body tail v.step
+    obtain ⟨w,body⟩ := r.branch tail v.step
     exact ⟨w,.patternBind fields_ value body⟩
   | annotated _ ty _ rhs _ =>
     obtain ⟨v,value⟩ := r.term rhs (ctx.step.next ty.span.1).step
@@ -36,8 +56,8 @@ private theorem update (r : Reader p) (h : Update p n s st t) (ctx : Input ts s)
   | bind _ rhs _ =>
     obtain ⟨v,value⟩ := r.term rhs ctx.step
     exact ⟨v.step,.bind name value⟩
-  | assign _ rhs _ =>
-    obtain ⟨v,value⟩ := r.term rhs ctx.step
+  | assign rhs _ =>
+    obtain ⟨v,value⟩ := replacement r (.name name) rhs ctx
     exact ⟨v.step,.assign name value⟩
 
 theorem named_update (r : Reader p) : Emits Action (NamedUpdate p) := by

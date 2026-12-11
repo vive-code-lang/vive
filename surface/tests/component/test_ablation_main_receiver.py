@@ -6,6 +6,9 @@ import posixpath
 import unittest
 from unittest.mock import patch
 
+from surface.tests.fixtures.ordering import provider_interface
+from surface.tests.fixtures.receipts import revision_reader
+
 e = import_module('surface.tests.host-ordering.algorithm.ablation.main_evidence')
 FROZEN = e.contracts()
 REVISION, BUILD = '1' * 40, '2' * 40
@@ -14,15 +17,7 @@ TOOLS = dict(python='/synthetic/python', lake='/synthetic/lake', rustc='/synthet
 
 
 def interface(item=None):
-    result = dict(nominals=[dict(name=row['name'], params=[], resource=False, hostOwned=False,
-        anchor=None, constructible=True, hostView=True,
-        fields=[dict(name=f['name'], ty=deepcopy(f['type'])) for f in row['fields']])
-        for row in FROZEN['source_plan']['host_schema']], procedures=[dict(name='ordering_host')])
-    for name, inputs in e.base.SIGNATURES.items():
-        fs = [dict(name=n, ty={'kind': 'word'} if ty == 'word' else {'kind': 'host-record', 'name': ty},
-            entry=True, ok=True, err=True, valueInput=True, loanFrom=None) for n, ty in inputs]
-        fs.append(dict(name='result', ty={'kind': 'word'}, entry=False, ok=True, err=False, loanFrom=None))
-        result['procedures'].append(dict(name=name, params=[], keyParams=[], orderParams=[], formals=fs))
+    result = provider_interface(FROZEN['source_plan']['host_schema'])
     if item:
         fs = [dict(name=n, ty={'kind': 'host-record', 'name': ty}, entry=True, ok=True, err=True, valueInput=True)
               for n, ty in [('order', 'Order'), ('index', 'Index')]]
@@ -91,14 +86,7 @@ def transcript():
     return data
 
 
-def synthetic_git(*argv):
-    if argv[:2] == ('rev-parse', '--verify'):
-        revision = argv[2].removesuffix('^{commit}')
-        if revision in (REVISION, BUILD): return revision + '\n'
-    if argv == ('diff', BUILD, REVISION, '--', 'core'): return ''
-    if argv[0] == 'rev-parse' and argv[1].startswith(REVISION + ':'):
-        return OBJECTS[argv[1].split(':', 1)[1]] + '\n'
-    raise ValueError('unexpected synthetic Git read: ' + repr(argv))
+synthetic_git = revision_reader(REVISION, BUILD, OBJECTS)
 
 
 class AblationMainReceiver(unittest.TestCase):

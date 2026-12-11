@@ -155,17 +155,17 @@ theorem PublishedPolicy.resource (h : PublishedPolicy env f) (shape : f.decl.val
   have eq : ty = value := Option.some.inj hit
   exact eq.symm ▸ keep
 
-theorem PublishedPolicy.scalars (h : PublishedPolicy env f) (shape : f.decl.value = .function fn)
+theorem PublishedPolicy.values (h : PublishedPolicy env f) (shape : f.decl.value = .function fn)
     (missing : InferredResult env f.decl fn) :
-    env.isScalar f.result = true ∧ ∀ p ∈ f.params, env.isScalar p.2 = true := by
+    ValueResult env f.decl f.result ∧ ∀ i (b : i < fn.params.size) (h : i < f.params.size),
+      fn.params[i].mode = .value → Discovery.Copyable env f.params[i].2 := by
   obtain ⟨g, declared, _, input⟩ := h
   cases DeclValue.function.inj (declared.symm.trans shape)
   obtain ⟨result, params⟩ := input missing
   refine ⟨result, ?_⟩
-  intro p mem
-  obtain ⟨i, b, rfl⟩ := Array.getElem_of_mem mem
-  obtain ⟨t, hit, ok⟩ := params i b
-  rw [Array.getElem?_eq_getElem b] at hit
+  intro i b inside mode
+  obtain ⟨t, hit, ok⟩ := params i b inside mode
+  rw [Array.getElem?_eq_getElem inside] at hit
   have eq : f.params[i].2 = t := Option.some.inj hit
   exact eq.symm ▸ ok
 

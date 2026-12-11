@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Zipped
+import Vive.Core.Aliases
 import Vive.Surface.Package.Resolve
 import Vive.Surface.Package.Slots
 import Vive.Surface.Package.Ranges
-import Vive.Surface.Frame.Callable
 
 /-! Build physical positions and their numeric range contracts in
     source parameter order. Resident origins refer to primary labels. -/
@@ -15,27 +16,30 @@ structure Arguments where
   slots : Slots
   groups : Array (Array String) := #[]
   live : Array String := #[]
-  edits : Array String := #[]
   consumed : Array String := #[]
   contracts : Array WordContract := #[]
   ownerViews : Array Nat := #[]
 
+def inputMode (mode : ParamMode) (carrier : String) : Source.SlotMode :=
+  if mode == .edit then .edit
+  else if mode == .value && carrier == "word" then .value else .place
+
 def argument (env : TypeEnv) (ty : FunctionType) (loans : Array ResidentInput)
-    (args : Arguments) (arg : ((String × Ty) × Nat) × ParamMode) : Arguments :=
-  let (((name,t),i),mode) := arg
+    (args : Arguments) (i : Nat) (param : String × Ty) (mode : ParamMode) : Arguments :=
+  let (name,t) := param
   let origin := (loans.find? (·.residentInput == i)).map (fun loan => ty.params[loan.parentInput]!.1)
   let (carrier,borrow) := Layout.inputCarrier env t mode origin
-  let (slots,names) := args.slots.group name carrier (Layout.carrierCount env t) true (mode == .value)
+  let first := args.slots.formals.size
+  let (slots,names) := args.slots.group name carrier (Layout.carrierCount env t) true (inputMode mode carrier)
   {slots, groups := args.groups.push names,
    ownerViews := if borrow then args.ownerViews.push i else args.ownerViews,
    live := if mode == .take then args.live else args.live ++ names,
-   edits := if mode == .edit then args.edits ++ names else args.edits,
    consumed := if mode == .take then args.consumed ++ names else args.consumed,
-   contracts := args.contracts ++ ranges env t args.slots.formals.size "entry"}
+   contracts := args.contracts ++ ranges env t first "entry"}
 
 def arguments (env : TypeEnv) (ty : FunctionType) (symbol : String) :=
   let loans := env.residentInputs.getD symbol #[]
-  (ty.params.zipIdx.zip ty.modes).foldl (argument env ty loans) {slots := Allocation.reserve ty.params}
+  Analysis.Zipped.foldlArrayIdx ty.params ty.modes {slots := Allocation.reserve ty.params} (argument env ty loans)
 
 structure ResultSlots where
   slots : Slots
@@ -48,8 +52,9 @@ structure ResultSlots where
 
 /-- A tagged or scalar return occupies one fresh group on success. -/
 def single (env : TypeEnv) (t : Ty) (start : Slots) : ResultSlots :=
+  let first := start.formals.size
   let (slots,outputs) := start.result (Layout.carriers env t)
-  {slots, outputs, yes := outputs, contracts := ranges env t start.formals.size "ok"}
+  {slots, outputs, yes := outputs, contracts := ranges env t first "ok"}
 
 /-- Acquisition lends one slot on success. The refusal carries a singleton. -/
 def acquire (env : TypeEnv) (args : Arguments) (ty : FunctionType) (symbol site role : String) : Result ResultSlots := do

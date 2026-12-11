@@ -43,16 +43,15 @@ private theorem choices
   simp only [Array.toList_attach,List.map_attachWith,List.attach_map_val] at ok
   exact ok
 
-set_option maxHeartbeats 320000 in
 theorem match_checks (t : Token) (x : Expr) (arms : Array Arm)
-    (input : Checks (ofExpr x) (Elaboration.expression x))
+    (input : ∀ ctx, Checks (ofExpr x) (Elaboration.expression x ctx))
     (cases_ : ∀ result tag names mark v, (tag,names,mark,v) ∈ arms → Checks (ofExpr v) (Elaboration.expression v (some result))) :
     Checks (ofExpr (.matchValue t x arms)) (matchExpr t x arms expected) := by
   rw [match_paths]
   unfold matchExpr
   simp only [bind_pure,pure_bind]
   repeat' first
-    | exact input
+    | exact input _
     | with_reducible apply choices cases_
     | usage_step
 

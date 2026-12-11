@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.FieldSlice
 import ViveProofs.Renderer.ByteIO.Model
 
 /-! Packed elements in the reference machine and the two C
@@ -7,15 +8,9 @@ namespace ViveProofs.Renderer.ByteIO
 open Vive.Core
 
 export Vive.C.ByteIO (lanes layout)
+export Vive.Core.ByteLayout (width valid_shift)
 
 open Reference
-
-theorem width (l : ByteLayout) : 0 < l.bytes ∧ l.bytes ≤ 8 := by cases l <;> decide
-
-theorem valid_shift (l : ByteLayout) (h : i < l.bytes) : l.shiftAt i < 64 := by
-  have := width l
-  unfold ByteLayout.shiftAt
-  split <;> omega
 
 theorem valid (h : lane ∈ (layout l).lanes) : lane.index < l.bytes ∧ lane.shift < 64 := by
   obtain ⟨i,hit,rfl⟩ := List.mem_map.mp h
@@ -37,8 +32,21 @@ def fetch (v : ByteView) (m : Memory) (i k : Nat) := m.regions[v.region]![v.star
 
 theorem assembled (l : ByteLayout) (v : ByteView) (m : Memory) (i : Nat) :
     assemble (lanes l) (fetch v m i) = v.wordAt m i l := by
-  cases l <;> simp [assemble,lanes,ByteView.wordAt,ByteLayout.bytes,fetch,List.range,List.range.loop,
-    Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure]
+  rw [CopyBytes.wordAt_eq, assemble, lanes, List.foldl_map]
+  rfl
+
+theorem region (view : Reference.ByteView) (mem : Reference.Memory) (i : Nat) (l : ByteLayout) :
+    decode l.bigEndian
+      (List.ofFn fun k : Fin l.bytes => mem.regions[view.region]![view.start + i + k.val]!) =
+        (view.wordAt mem i l).toNat := by
+  rw [←FieldSlice.pack_wordAt]
+  unfold decode FieldSlice.regionOctets
+  congr 1
+  cases h : l.bigEndian
+  · rfl
+  apply List.ext_getElem (by simp)
+  intro j _ _
+  simp [order,List.getElem_reverse]
 
 theorem read_eq (l : ByteLayout) (host : Host) (v : ByteView) (m : Memory) (i : Nat) :
     (layout l).read host (fetch v m i) = v.wordAt m i l := by

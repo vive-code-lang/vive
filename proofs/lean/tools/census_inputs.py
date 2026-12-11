@@ -288,7 +288,7 @@ ARCHIVES = {
 }
 
 
-def prepare(source, prepared, compiler, selected):
+def prepare(source, prepared, compiler, selected, env):
     """Stage the original inputs specified by the four inference fixture suites.
 
     For archive-only dependencies, use the producer's ordinary pack command.
@@ -310,8 +310,8 @@ def prepare(source, prepared, compiler, selected):
         cache = prepared.parent / 'pack-cache' / folder.relative_to(prepared)
         cmd = [source / 'vive', 'package', 'pack', folder, '--cache', cache, *args,
                '-o', folder.parent / filename]
-        env = {**os.environ, 'VIVE_PACKAGE_CORE': str(compiler / 'core/.lake/build/bin/packageCore')}
-        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, env=env)
+        tools = dict(env, VIVE_PACKAGE_CORE=str(compiler / 'core/.lake/build/bin/packageCore'))
+        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, env=tools)
 
     for suite, archive in ARCHIVES.items():
         repo = INFERENCE / suite

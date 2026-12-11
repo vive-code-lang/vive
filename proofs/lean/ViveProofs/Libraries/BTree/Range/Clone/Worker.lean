@@ -31,8 +31,8 @@ private theorem empty_ (no : ¬x.live) : PC p pol q m v x s 5 m (bank v x s) := 
     exact .complete a b
   obtain ⟨_,a⟩ := Cursor.Empty.side (p:=p) (pol:=pol) (m:=m) g.empty_
   obtain ⟨_,b⟩ := Cursor.Empty.side (p:=p) (pol:=pol) (m:=identity m) g.empty_
-  refine At.call g.blank (g.body.site 5) (·.set 3 (some left.value)) a rfl (by exact Nat.le_refl 1) (restore_set (by simp) rfl) ?_
-  refine At.call g.blank (g.body.site 6) (·.set 4 (some right.value)) b rfl (by exact Nat.le_refl 1) (restore_set (by simp) rfl) ?_
+  refine At.call g.blank (g.body.site 5) (·.set 3 (some left.value)) a rfl (restore_set rfl) ?_
+  refine At.call g.blank (g.body.site 6) (·.set 4 (some right.value)) b rfl (restore_set rfl) ?_
   exact deliver g valid
 
 private theorem active (lt : x.live) : PC p pol q m v x s 2 m (bank v x s) := by
@@ -41,7 +41,7 @@ private theorem active (lt : x.live) : PC p pol q m v x s 2 m (bank v x s) := by
   have l : demand x s false = s.front.path.size := by simp [demand,lt,Paths.side]
   have r : demand x s true = s.back.path.size := by simp [demand,lt,Paths.side]
   obtain ⟨_,t,mid,left,ls⟩ := Replica.worker (p:=p) (pol:=pol) (m:=m) g.replica s.front front.ready.stack.index.2 front.ready.fits
-  refine At.call g.copy (g.body.site 2) (·.set 3 (t.map Tape.value)) left rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+  refine At.call g.copy (g.body.site 2) (·.set 3 (t.map Tape.value)) left rfl (restore_set rfl) ?_
   cases t with
   | none =>
     have miss : Staged pol m (demand x s false) (demand x s true) none mid := by
@@ -49,7 +49,7 @@ private theorem active (lt : x.live) : PC p pol q m v x s 2 m (bank v x s) := by
     exact lost g miss
   | some a =>
     obtain ⟨_,t,mem,right,rs⟩ := Replica.worker (p:=p) (pol:=pol) (m:=mid) g.replica s.back back.ready.stack.index.2 back.ready.fits
-    refine At.call g.copy (g.body.site 3) (·.set 4 (t.map Tape.value)) right rfl (by exact Nat.le_refl 2) (restore_set (by simp) rfl) ?_
+    refine At.call g.copy (g.body.site 3) (·.set 4 (t.map Tape.value)) right rfl (restore_set rfl) ?_
     have left_ := ls.available front
     have right_ := rs.available back
     cases t with

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Requirements
-import Vive.Core.Check.Nominals
+import Vive.Core.Check.Declared
 import Vive.Core.Check.Contract
 
 /-! The optional forget permission attached to a local slot comes
@@ -9,13 +9,8 @@ namespace Vive.Core
 
 theorem Check.SameLookup.uses {rs ts : List Record} (h : SameLookup rs ts) (t : Ty) (k : ValueUse) :
     t.useParams rs k = t.useParams ts k := by
-  have same := congrFun h
-  unfold Ty.useParams
-  split
-  · congr 1
-    funext u
-    cases u <;> simp only [ThreadAccess.step,same]
-  · simp only [same]
+  change findDecl? rs Record.name = findDecl? ts Record.name at h
+  simp only [Ty.useParams,h]
 
 namespace Admission
 

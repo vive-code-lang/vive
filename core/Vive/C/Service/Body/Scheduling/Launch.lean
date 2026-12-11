@@ -41,8 +41,10 @@ def reservation (how : Start) (pair : Pair) (next : UInt64) : Option UInt64 × P
     let (claimed,after) := pair.claim next
     (some (claimed.first + (offset.getD 0).toUInt64),claimed,after)
 
+/-- Return the reservation and the new child. Entry does not replace
+    the parked caller, creation site or scheduling granularity. -/
 def Scope.enter (scope : Scope) (defs : Definitions) (w : World) (right : Bool)
-    (peer : Task) : Option (Scope × Active) := do
+    (peer : Task) : Option (Pair × Active) := do
   let arm := if right then scope.site.right else scope.site.left
   let captured ← match right,scope.right with
     | true,some c => some c
@@ -51,7 +53,7 @@ def Scope.enter (scope : Scope) (defs : Definitions) (w : World) (right : Bool)
   let (base,claimed,after) := reservation arm.start scope.pair w.nextBank
   if base.isSome then guard (← find? defs arm.call.symbol).reserved
   let child ← defs.bindArgs arm.call.symbol {w with nextBank := after} captured.args captured.banks base seen
-  return ({scope with pair := claimed},child)
+  return (claimed,child)
 
 def Scope.rightInput (defs : Definitions) (scope : Scope) (w : World) (c : Captured) :=
   let arm := scope.site.right

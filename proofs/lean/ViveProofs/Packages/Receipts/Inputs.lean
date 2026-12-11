@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Image
 import ViveProofs.Packages.Receipts.Residents
-import ViveProofs.Packages.BodyGrants
+import ViveProofs.Packages.BodyGrants.Identity
 import ViveProofs.Packages.WorkerRecipe
 
 /-! VC-017/019. Inputs to the construction of a single translation
@@ -116,21 +116,14 @@ theorem Context.includes (h : Context l r) : recordsFor l.workers.graph types = 
   unfold recordsFor
   rw [Native.reachableTypes_congr h.records,h.records]
 
-private def observed (l : Placement) (o : RecipeOptions) (root n : String) :=
-  let (q,imports) := Contents.included l o root (source l n)
-  (Body.pack q,imports)
-
 theorem Optimization.opened (op : Optimization l r o root u) (same : Inputs l r u) (seen : n ∈ u.bodies) :
     Body.pack (Contents.localBody l o root n) = Body.pack (Contents.localBody r o root n) ∧
       (Contents.included l o root (source l n)).2 = (Contents.included r o root (source r n)).2 := by
-  have eq : observed l o root n = observed r o root n := by
-    unfold observed Contents.included
-    by_cases run : o.optimize && o.debugDirs?.isNone
-    · simp only [run,↓reduceIte]
-      exact op.calls run n seen
-    · simp only [run,Bool.false_eq_true,↓reduceIte]
-      exact congrArg (fun q : Body => (q,([] : List String))) (same.bodies n seen)
-  exact Prod.mk.inj eq
+  unfold Contents.localBody Contents.included
+  split
+  · rename_i run
+    simpa only [source,substituted,Prod.mk.injEq] using op.calls run n seen
+  · exact ⟨same.bodies n seen,rfl⟩
 
 def supplied (o : RecipeOptions) (body : Body) (count : Nat) :=
   match body.decl.nativeLeaf with

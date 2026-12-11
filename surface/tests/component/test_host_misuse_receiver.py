@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from surface.tests.fixtures.receipts import revision_reader
+
 e = import_module('surface.tests.host-ordering.algorithm.misuse_evidence')
 runner = import_module('surface.tests.host-ordering.algorithm.run_misuse')
 PLAN, OLD, BEHAVIOR = e.contracts()
@@ -81,19 +83,17 @@ def transcript(relative='.local/synthetic-host-misuse', tools=None):
     return data
 
 
+read_revision = revision_reader(REVISION, BUILD, OBJECTS)
+
+
 def synthetic_git(*argv):
     if argv == ('rev-parse', 'HEAD'): return REVISION + '\n'
-    if argv[:2] == ('rev-parse', '--verify'):
-        value = argv[2].removesuffix('^{commit}')
-        if value in (REVISION, BUILD): return value + '\n'
-    if argv == ('diff', BUILD, REVISION, '--', 'core'): return ''
     if argv == ('status', '--porcelain', '--', *e.DEPENDENCIES, *e.INITIALIZERS): return ''
     if argv[0] == 'check-ignore': return argv[1] + '\n'
-    if argv[0] == 'rev-parse' and argv[1].startswith(REVISION + ':'): return OBJECTS[argv[1].split(':', 1)[1]] + '\n'
     if argv[0] == 'show':
         revision, path = argv[1].split(':', 1)
         if revision == e.FREEZES[path]: return BLOBS[path]
-    raise ValueError('unknown synthetic misuse Git request: ' + repr(argv))
+    return read_revision(*argv)
 
 
 class HostMisuseReceiver(unittest.TestCase):

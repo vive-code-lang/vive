@@ -3,10 +3,15 @@ from itertools import product
 from pathlib import Path
 import json
 import os
+import struct
 import subprocess
 import sys
 
 HERE=Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[2]))
+from core.bench.host_oracle import check_history
+from core.tests.integration.reference_cases import Call
+
 MAX=2**64-1
 
 def run(argv,tape=None):
@@ -51,8 +56,9 @@ def qualify(issuer,out):
             denied.extend([(*case[:-1],i) for i in range(int(data.split()[2]))])
     cases=normal+denied
     outputs=[run([exe],wire(cases)).splitlines() for exe in [out/'stock',*native]]
-    observations=releases=refs=setup=guard=offers=0
-    with (out/'histories.tsv').open('w') as tape,(out/'reference.tsv').open('w') as reference:
+    observations=releases=setup=guard=offers=0
+    refs = []
+    with (out/'histories.tsv').open('w') as tape:
         for i,(case,a,b,c,d) in enumerate(zip(cases,*outputs,strict=True)):
             assert a==b==c==d,(case,a,b,c,d)
             fields=a.split()
@@ -66,9 +72,13 @@ def qualify(issuer,out):
             releases+=len(events)
             print(*case,a,file=tape)
             if i%41==0 or (i>=len(normal) and i%13==0):
-                print(*case,*fields[:9],file=reference)
-                refs+=1
-    reference=run(['lean','--run',HERE/'Reference.lean',source,out/'reference.tsv']).strip()
+                image = struct.pack("<6Q", *map(int, fields[3:9]))
+                dst = "hex:" + "00" * len(image)
+                call = Call("flatten_case", (dst, *case[:-1]), code if ok else None, after=image,
+                            fuel=2_000_000, deny=-1 if case[-1] == MAX else case[-1])
+                refs.append(((*case, *fields[:9]), call))
+    count = check_history(issuer, source, out, refs)
+    reference = f"{count} complete typed-row frames"
     controls={}
     for name in ('crossed','forged'):
         f=HERE/(name+'.vive')

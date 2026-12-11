@@ -9,6 +9,16 @@ open Lean Vive.Surface Vive.Surface.Driver Vive.Core
 
 def success (v : Json) := json [("status","ok"),("value",v)]
 
+/-- Interpret the scalar projection of an external Core observation. -/
+def observed (types : TypeEnv) (result : Vive.Surface.Ty) (raw : Json) : Except String Json := do
+  match ← raw.getObjValAs? String "status" with
+  | "err" => observeScalar types result false []
+  | "ok" =>
+    let rows ← (← raw.getObjVal? "rows").getArr?
+    let values := rows.filterMap fun row => (row.getObjValAs? Nat "word").toOption
+    observeScalar types result true values.toList
+  | _ => throw "unexpected Core result status"
+
 theorem success_value (v : Json) : (success v).getObjVal? "value" = .ok v := by rfl
 
 theorem success_inj (h : success u = success v) : u = v :=
@@ -97,7 +107,12 @@ theorem observed_iff {env : TypeEnv} (scalar : env.isScalar ty) (raw : Observes 
 /-- The returned JSON and the accepted input have exactly the same representation
     when the entry returns the bound word under the same scalar type. -/
 theorem roundTrip {env : TypeEnv} (scalar : env.isScalar ty) (raw : Observes obj w) :
-    observed env ty obj = .ok (success v) ↔ bindWord env path site ty v = .ok w :=
+    observed env ty obj = .ok (success v) ↔ bindWord env path site name ty v = .ok w :=
   (observed_iff scalar raw).trans (bindWord_iff ..).symm
+
+/-- The in-process projection uses the same exact JSON encoding. -/
+theorem scalar_roundTrip {env : TypeEnv} (scalar : env.isScalar ty) (w : UInt64) :
+    observeScalar env ty true [w.toNat] = .ok (success v) ↔ bindWord env path site name ty v = .ok w :=
+  roundTrip scalar (response_observes w)
 
 end ViveProofs.Wire

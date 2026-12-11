@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeGrowth
+import Vive.Core.IR.TypeTraversal
 import Vive.Core.Check.Inline
 import Vive.ControlFlow.Levels
 
@@ -19,13 +20,16 @@ def dependencyLevels (records : List Record) : Option (Array Nat) :=
   let ids := Std.HashMap.ofList ((records.map (·.name)).zipIdx)
   ControlFlow.Levels.solve (fun i => rows[i]!.fields.flatMap (fun f => recordDeps f.ty)) (fun n => ids[n]?) rows.size
 
-def fieldInstances (records : Std.HashMap String Record) (caller : String) (edges : List TypeGrowth.Edge) : Ty → List TypeGrowth.Edge
-  | .named name args =>
-    let params := (records[name]?).map Record.params
-    let edges := TypeGrowth.add edges caller name (params.getD []) args
-    args.foldl (fieldInstances records caller) edges
-  | .view _ e | .array _ e | .arrayPrefix _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => fieldInstances records caller edges e
-  | _ => edges
+def fieldInstances (records : String → Option Record) (caller : String) (edges : List TypeGrowth.Edge) (t : Ty) :=
+  t.foldNamed (fun es name args =>
+    TypeGrowth.add es caller name (((records name).map Record.params).getD []) args) edges
+
+private def recordGrowthError (names : String → Option Record) (e : TypeGrowth.Edge) : String := Id.run do
+  let detail := TypeGrowth.why e
+  let some r := names e.src.1 | return detail
+  let some field := r.fields.find? fun f => (fieldInstances names r.name [] f.ty).contains e | return detail
+  let issue := s!"{detail} in field '{r.name}.{field.name}'"
+  return field.location.elim issue fun loc => s!"{loc}: {issue}"
 
 private def grouped (rank : Array Nat) (rows : List (Record × Nat)) (levels : Array (List Record)) :=
   (rows.foldl (fun levels (r,i) => levels.modify rank[i]! (r :: ·)) levels).toList.flatMap List.reverse
@@ -83,12 +87,12 @@ private theorem byLevel_perm (records : List Record) (rank : Array Nat) :
 
 /-- Acyclic declarations need only the direct dependency analysis. An
 ownership cycle also requires bounded layout and specialization growth. -/
-def orderRecords (records : List Record) (names : Std.HashMap String Record) : Result (List Record) := do
+def orderRecords (records : List Record) (names : String → Option Record) : Result (List Record) := do
   let rank ← if let some rank := dependencyLevels records then pure rank else do
     let rank ← Inline.levels records
     let edges := records.foldl (fun acc r =>
       r.fields.foldl (fun acc f => fieldInstances names r.name acc f.ty) acc) []
-    TypeGrowth.check edges
+    TypeGrowth.check edges (recordGrowthError names)
     pure rank
   return byLevel records rank
 

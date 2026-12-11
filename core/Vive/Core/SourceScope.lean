@@ -1,14 +1,9 @@
 import Vive.Core.IR.Declarations
+import Vive.Core.Result.Location
 import Vive.Source.Visibility
 
 /-! Source locations and procedure names shared by the parser and checker. -/
 namespace Vive.Core
-
-def problemAt (loc : String) (r : Result α) : Result α :=
-  r.mapError (fun msg => if msg.startsWith (loc ++ ":") then msg else s!"{loc}: {msg}")
-
-def Check.atSource (loc : String) (r : Result α) : Result α :=
-  r.mapError fun msg => s!"{loc}: {msg}"
 
 /-- Internal continuation for the source refusal-propagation operator. -/
 def Check.refusalLabel := "return err"
@@ -19,7 +14,7 @@ def Proc.atInstruction (p : Proc) (pc : Nat) (result : Result α) : Result α :=
   result.mapError fun msg =>
     let line := p.body[pc]!
     let label := (p.labels.find? (·.2 == pc)).map (·.1) |>.getD (toString pc)
-    s!"{line.location}: {msg} ({p.name}/{label}: {String.intercalate " " line.words})"
+    s!"{line.location}: {msg} ({p.sourceName}/{label}: {String.intercalate " " line.words})"
 
 /-- The original spelling leads back to the owner's local table even
     when linking has assigned the private declaration a fresh name. -/

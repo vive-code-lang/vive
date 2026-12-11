@@ -1,17 +1,20 @@
 # Checked provider snapshots
 
-This internal experiment is the prerequisite for provider-bound resource edits.
-It captures Core's checked declaration projection and exact loaded source texts
-in one invocation of the existing Core loader/checker. No provider operation is
-executed, no Core API is changed, and the normal editor is unchanged.
+[Provider-bound edits](../../../EDITING.md#explicit-provider-bound-command) use
+[Core’s declaration command](../../../../core/Vive/Core/Declarations/Projection.lean)
+in both interpreted and compiled modes. `--snapshot` returns the checked
+declarations and the source files used to derive them. `--sources` omits
+the declarations. Neither query executes provider operations.
 
-[`provider_snapshot.lean`](../../../tools/provider_snapshot.lean) calls
-`readInput`, then `Declarations.ofSource` on those same texts. The Python adapter
-reuses the normal Lake refresh and advisory query lock. It retains all declaration
-fields, checks the captured UTF-8 bytes against disk, and identifies the complete
-ordered source manifest with Git's ordinary blob identity. Private bodies and
-unused loaded imports count. Canonical paths count too; this local identity is
-not a portable package identity or a semantic equivalence test.
+The [Python adapter](../../../tools/provider_snapshot.py) compares captured
+UTF-8 bytes with disk and identifies the ordered source manifest with Git’s
+ordinary blob identity. Canonical paths, private bodies, unused imports and
+Surface files linked into a single Core module all contribute to the revision.
+When a requested import resolves to a different path, the revision also
+includes the requested and selected paths. For example, moving an alias from
+one loaded file to another changes the revision even if the file list and
+public interface stay the same.
+Moving the same files to a different directory changes that revision.
 
 `require_current` repeats the actual Core load/check. Merely re-reading the old
 canonical files misses an imported symlink retarget while its old target still
@@ -23,8 +26,8 @@ cannot fall back to old facts; explicit Core source refusal retains its existing
 
 The opt-in `recheck='sources'` experiment replaces only the final freshness
 checks with Core's own loader. Initial captures still check declarations. The
-source-only reply carries no interface; its exact ordered path/text identity
-must match before the original checked interface can be reused. Default remains
+source-only reply must match the ordered files and import targets before the
+original checked interface can be reused. Default remains
 `checked`. See the [qualification protocol](../../../authoring/provider-edits/RECHECK.md)
 and [complete baseline costs](../../../authoring/provider-edits/README.md).
 This internal option changes no source grammar, public Core API, host ABI or
@@ -33,13 +36,12 @@ replay and matched costs are qualified at `f6d33b76`; the modest ~2% result
 leaves the full checked default in place. Both modes preserve the frozen
 transaction, peer and native resource histories.
 
-An explicit internal `core_query='compiled'` option is being qualified against
-Core's agreed `--snapshot` / `--sources` envelopes. It uses the existing
-declaration executable, refreshes it under the same query lock and carries the
-engine into final rechecks. Missing old-tool flags, invalid/partial envelopes and
-refresh failures never fall back. The default remains interpreted. The Surface
-transport and actual new-mode qualification pass at `2ff9ccb2` with matching
-Core tools. See the [complete compiled workflow study](../../../authoring/provider-edits/COMPILED.md).
+The editor reads the provider through the Surface frontend by default.
+Setting `--lake PATH` or `LAKE` selects the interpreted reader. Use
+`--core-query interpreted` or `--core-query compiled` to choose a separate
+Lake reader explicitly. Every engine reloads the provider for the final
+recheck. See the [compiled workflow study](../../../authoring/provider-edits/COMPILED.md)
+for the comparison at `2ff9ccb2`.
 
 Read the [frozen contract](CONTRACT.md) for concurrent-writer, compiler-version,
 foreign-code and behavior limits. This is not an atomic filesystem snapshot.
@@ -49,14 +51,24 @@ unchanged provider behavior. At the original snapshot checkpoint the paired
 specifications were draft.70/contract72; neither grammar, custody, ABI nor public
 editor admission changed in that slice. The current companion remains compatible.
 
-The seven unit tests cover malformed/duplicate records, bounds, exact CRLF bytes,
-entry and dependency retargeting, stale files and failed dependency refresh.
-The existing query transport tests preserve interpreted/compiled behavior and
-serialization. Run them with:
+Run the component tests for malformed records, bounds, stale files and
+failed or concurrent queries.
 
 ```sh
-.venv/bin/python -m unittest surface.tests.test_provider_snapshot \
-  surface.tests.test_core_interface surface.tests.test_core_rejections
+python3 -m unittest surface.tests.component.test_provider_snapshot \
+  surface.tests.component.test_core_interface surface.tests.component.test_core_rejections
+```
+
+The [source recheck](source_recheck.py) exercises the real loader, including
+an edit to an imported Surface helper. Run it with a fresh artifact directory
+for each engine.
+
+```sh
+for engine in interpreted compiled; do
+  python3 surface/tests/editing/provider-snapshot/source_recheck.py \
+    --lake "$(command -v lake)" --core-query "$engine" \
+    --artifacts "/tmp/vive-recheck-$engine"
+done
 ```
 
 The separate receiver exercises PS01–PS08 through actual Core tools, including

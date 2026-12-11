@@ -28,13 +28,13 @@ structure Input (s : Cursor) : Prop where
   scope : ¬Named s "<eof>"
 
 theorem Input.next (h : Input s) (move : Span s t) : Input t :=
-  ⟨h.terminal.next move,by simpa [Named,move.names] using h.scope⟩
+  ⟨h.terminal.next move,fun name => h.scope (move.named.mp name)⟩
 
 theorem Input.ofLex (source : lex path text line = .ok s.tokens) (scope : s.hasPlace "<eof>" = false) : Input s :=
-  ⟨lex_terminal source,by simp [Named,marker_invalid,scope]⟩
+  ⟨lex_terminal source,by simp [scope]⟩
 
 theorem Input.ofMixed (source : lexMixed path text line = .ok s.tokens) (scope : s.hasPlace "<eof>" = false) :
-    Input s := ⟨mixed_terminal source,by simp [Named,marker_invalid,scope]⟩
+    Input s := ⟨mixed_terminal source,by simp [scope]⟩
 
 structure Results (s : Cursor) : Prop where
   value : ∀ m, 0 < m → Preserves (expression m) s

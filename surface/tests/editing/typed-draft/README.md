@@ -1,22 +1,27 @@
 # Scalar return draft experiment
 
-[The preview](../../../tools/typed_draft.py) reads one authored `return` in
-an already checked root function. Pass its one-based Unicode keyword position.
+[The preview](../../../tools/typed_draft.py) reads a scalar return in an
+already checked root function. Pass the one-based Unicode position of
+`return` or the opening `=>` of an expression body. In
+`pub pick(x:Word) -> Word => if x > 0 then x else 1;`, column 26
+selects the whole conditional expression. Payloads with nested braces are unsupported.
 The reply identifies the exact half-open codepoint range of the existing
 payload and the pending result obligation (`Bool` or a declared numeric domain).
-It lexes the same captured source as the checked authoring-site query, rather
-than matching the expression text. It does not parse an unfinished expression,
-write source, infer a fix, or exercise provider operations. An unfinished
-preview is metadata, not an executable hole or permission to edit.
+The compiler reports the checked scope of the selected statement. The preview
+uses tokens from that same source snapshot to locate the payload. It leaves
+the source and provider untouched. To validate and publish a candidate, pass
+the completed body and the same revision to the ordinary writer.
 
-From a checkout with current pinned Core and Surface tools built:
+Run the preview on the [byte client](../../stdlib/bytes/client.vive) after building the checkout’s Core and Surface tools.
 
 ```sh
-python3 -B -m surface.tools.typed_draft input.vive --entry run --line 4 --column 3
+python3 -B -m surface.tools.typed_draft surface/tests/stdlib/bytes/client.vive --entry window_reverse --line 9 --column 3
 python3 -B surface/tests/editing/typed-draft/check.py --lake /path/to/lake --report /tmp/typed-controls.jsonl
 ```
 
-`--core-library FILE` uses the ordinary combined Surface/provider revision.
+The preview selects `b.reverse(input[first..last])`. It uses the bundled byte
+library and its provider. The revision covers Surface sources only. Pass
+`--core-library FILE` to use the combined Surface/provider revision.
 An optional `--expect` checks that revision during preview; the existing
 writer must still recheck before publication. Re-preview when sources move.
 Unselected, unchecked and non-scalar results refuse. This is an internal

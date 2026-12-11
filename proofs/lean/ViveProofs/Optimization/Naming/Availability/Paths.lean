@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Optimization.Naming.Availability.Inventory
+import ViveProofs.Optimization.Naming.Availability.Windows
 import ViveProofs.Optimization.Naming.Predecessors
 import ViveProofs.Typing.Allocation
 
@@ -10,19 +11,12 @@ open Vive.Core.Typing
 open ViveProofs.Typing.Allocation (canTakeFailure_eq)
 
 private def basic (ins : Vive.Core.Instr) := ins.edges Exit.success fun _ ok => Calls.side ok
-private def extra : Vive.Core.Instr → List (Nat × Exit)
-  | .step (.call _ _ _ (_ :: _)) _ n => [(n,.preflight)]
-  | _ => []
+private def extra (ins : Vive.Core.Instr) :=
+  ((SSA.preflight? ins).map (·,Exit.preflight)).toList
 
 private theorem edges (ins : Vive.Core.Instr) : SSA.successors ins = basic ins ++ extra ins := by
   unfold SSA.successors extra
-  dsimp only
-  split <;> first | rfl | skip
-  split
-  · rename_i contra
-    exact (contra _ _ _ _ _ _ _ rfl).elim
-  rw [List.append_nil]
-  rfl
+  cases SSA.preflight? ins <;> simp [basic,Calls.side]
 
 private theorem extra_eq (r : ReadMap) (op : Vive.Core.Op) : extra (.step (r.operation op) y n) = extra (.step op y n) := by
   cases op <;> try rfl

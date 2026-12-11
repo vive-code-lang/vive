@@ -13,7 +13,8 @@ open SystemOp (Typed)
 open Vive.Compiler.Correspondence.Framed
 
 def Borrow (rs : List Record) (s : OperandScope) (dst src : String) (keys : List String) (op : Op) :=
-  ∃ i path ty, SystemOp.Place s src i ∧ Fields.Route rs s.decl.layoutSite (s.slot i).ty keys path ty ∧
+  let route := s.projection src keys
+  ∃ i path ty, SystemOp.Place s route.1 i ∧ Fields.Route rs s.decl.layoutSite (s.slot i).ty route.2 path ty ∧
     Args.one (fun j => Operation.borrow j i path) (Ref s dst ty) op
 
 def Copy (rs : List Record) (s : OperandScope) (out : String) (i : Nat) (keys : List String) (op : Op) :=
@@ -38,7 +39,9 @@ def Discriminant (rs : List Record) (s : OperandScope) (out : String) (i : Nat) 
     Args.one (fun j => .scalar j (.tag i b)) (Typed s out .word) op
 
 def Read (rs : List Record) (s : OperandScope) (dst src : String) (keys : List String) (op : Op) :=
-  ∃ i, SystemOp.Place s src i ∧ (Query s dst i keys op ∨ Stride rs s dst i keys op ∨ Discriminant rs s dst i keys op ∨ Copy rs s dst i keys op)
+  let route := s.projection src keys
+  ∃ i, SystemOp.Place s route.1 i ∧ (Query s dst i route.2 op ∨ Stride rs s dst i route.2 op ∨
+    Discriminant rs s dst i route.2 op ∨ Copy rs s dst i route.2 op)
 
 def Field (rs : List Record) (s : OperandScope) (dst src key : String) (op : Op) :=
   ∃ i base n ty, Typed s src (.ref base) i ∧ FieldLoan.Declared rs s.decl.layoutSite base key n ty ∧

@@ -2,13 +2,15 @@
 from pathlib import Path
 import json
 import os
-import struct
 import subprocess
 import sys
 
 from client import fixture
 
 here = Path(__file__).resolve().parent
+sys.path.insert(0, str(here.parents[2]))
+from core.bench.host_oracle import check_word_images
+
 issuer, out = map(Path, sys.argv[1:])
 out.mkdir()
 maximum = (1 << 64) - 1
@@ -58,13 +60,13 @@ for kind in ("vector","deque"):
             assert list(map(int,tail.split())) == items
             denies.extend((*c[:-1],i) for i in range(attempts))
             if n in (0,7,17) and cap in (0,8,32) and pivot in (0,n//2) and target in (0,n+1,n+4,maximum):
-                refs.append((*c[:-1],result,*b"".join(struct.pack("<Q",v) for v in items)))
+                refs.append((c[:-1], result, items))
         denied = run([path/"release"],tape(denies))
         assert run([path/"sanitized"],tape(denies)) == denied
         (path/"normal.tsv").write_text(normal)
         (path/"denied.tsv").write_text(denied)
-        (path/"reference.tsv").write_text(tape(refs))
-        reference = run(["lean","--run",here/"Reference.lean",src,path/"reference.tsv"]).strip()
+        count = check_word_images(issuer, src, "resize_trace", path, refs, fuel=1_000_000)
+        reference = f"{count} exact Reference sequences and balanced owner histories"
         report[flavor] = dict(normal=len(cases),denied=len(denies),reference=reference)
     generic,words = out/(kind+"-generic"),out/(kind+"-words")
     for output in ("normal.tsv","denied.tsv"):

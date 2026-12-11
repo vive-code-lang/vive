@@ -23,7 +23,7 @@ def branch (e : TypeEnv) (ord : Nat) (v : String × Array Ty) : Arm :=
   ⟨v.1,ord,fieldsAt e 1 (numbered v.2),payload e.width v.2⟩
 
 theorem arms_eq (e t) : arms e t = (e.alternatives t).mapIdx (branch e) := by
-  unfold arms
+  unfold arms caseLayouts
   congr 1
   funext i v
   let fs := fieldsAt e 1 (numbered v.2)
@@ -34,6 +34,30 @@ theorem arms_eq (e t) : arms e t = (e.alternatives t).mapIdx (branch e) := by
 theorem arm_at (e t) (i : Nat) :
     (arms e t)[i]? = (e.alternatives t)[i]?.map (branch e i) := by
   rw [arms_eq,Array.getElem?_mapIdx]
+
+/-- Laying out a single case preserves its first matching ordinal and payload positions. -/
+theorem find_arm (e : TypeEnv) (t : Ty) (tag : String) :
+    arm? e t tag = (arms e t).find? (·.tag == tag) := by
+  let xs := e.alternatives t
+  change (xs.findFinIdx? (·.1 == tag) >>= fun i => some (caseLayout e i xs[i])) =
+    (xs.mapIdx (caseLayout e)).find? (·.tag == tag)
+  symm
+  cases h : xs.findFinIdx? (·.1 == tag) with
+  | none =>
+    apply Array.find?_eq_none.mpr
+    intro a mem
+    obtain ⟨j,hj,rfl⟩ := Array.mem_iff_getElem.mp mem
+    rw [Array.getElem_mapIdx]
+    exact Array.findFinIdx?_eq_none_iff.mp h _ (Array.getElem_mem _)
+  | some i =>
+    apply Array.find?_eq_some_iff_getElem.mpr
+    obtain ⟨hit,earlier⟩ := Array.findFinIdx?_eq_some_iff.mp h
+    refine ⟨hit,i.val,by simp,?_,?_⟩
+    · simp [Array.getElem_mapIdx]
+    · intro j hj
+      rw [Array.getElem_mapIdx]
+      have miss := earlier ⟨j,Nat.lt_trans hj i.isLt⟩ hj
+      simpa [caseLayout] using miss
 
 theorem arm_field {v : String × Array Ty} {n : Nat} (hit : v.2[n]? = some t) :
     (branch e i v).fields[n]? = some (field e (1 + weight e ((numbered v.2).toList.take n)) (toString n,t)) := by

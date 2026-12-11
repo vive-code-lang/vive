@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Pass.Intervals
+import ViveProofs.Parser.Family.Scope.Local
 import ViveProofs.Parser.Family.Output.Position
 
 /-! Preparing a file composes comment masking, template visibility
@@ -13,25 +14,25 @@ open Vive.Surface.Frame.DeclarationFamily (Use)
 open Vive.Core.Result (bind_ok)
 
 namespace Pass
-open Vive.Source.Comments (templateRows)
-open CoreSyntax.Comments (Input Masked rows_iff hidden_rows)
+open Vive.Source.Comments (templateRows templateMask)
+open CoreSyntax.Comments (Input Protected rows_iff template_mask)
 
 structure Document (path text : String) (deps : TemplateScope) (p : Prepared)
     (lines : Array String) (events : List Event) (last : State) (codes : Vive.Surface.Frame.Codes := {}) : Prop where
   input : Input text lines
   scope : Scope.Layers path text deps p.families
   hidden : p.hidden = (templateRows text).2
-  walk : Walk path lines (Masked text) p.families {books := {codes}} events last
+  walk : Walk path lines (Protected text) p.families {books := {groups := codes}} events last
   eof : last.pos = lines.size
   expanded : p.expanded = last.expanded
   emitted : p.rows = last.output.rows
   collections : p.books = last.collections path
 
-private theorem mask (text : String) : Collection.Mask (templateRows text).2 (Masked text) := fun _ => hidden_rows
+private theorem mask (text : String) : Collection.Mask (templateMask (templateRows text)) (Protected text) := fun _ => template_mask
 
 private theorem prepare_eq : prepare path text deps codes = (do
     let fs ← Scope.prepare path text deps
-    let t ← run path (templateRows text).1 (templateRows text).2 fs {books := {codes}}
+    let t ← run path (templateRows text).1 (templateMask (templateRows text)) fs {books := {groups := codes}}
     return ⟨fs,(templateRows text).2,t.expanded,t.output.rows,t.collections path⟩) := rfl
 
 theorem Document.prepare (h : Document path text deps p lines es last codes) :
@@ -69,7 +70,7 @@ theorem Document.origin_iff {k : Nat} (h : Document path text deps p lines es la
   rw [←Output.position_iff,←h.rows,Array.getElem?_toList]
 
 theorem Document.event (h : Document path text deps p lines es last codes) (mem : e ∈ es) :
-    ∃ s t, s.pos < lines.size ∧ Step path lines (Masked text) p.families s e t := by
+    ∃ s t, s.pos < lines.size ∧ Step path lines (Protected text) p.families s e t := by
   obtain ⟨a,b,eq⟩ := List.append_of_mem mem
   obtain ⟨s,t,_,live,step,_⟩ := h.walk.cut eq
   exact ⟨s,t,live,step⟩
@@ -80,12 +81,6 @@ theorem Document.covers (h : Document path text deps p lines es last codes) (liv
   rw [←n,←h.eof] at live
   obtain ⟨e,mem,span⟩ := h.walk.covers_iff.mpr ⟨Nat.zero_le _,live⟩
   exact ⟨e,mem,span,fun _ same k => h.walk.ordered.unique same mem k span⟩
-
-theorem Document.elected {files : Vive.Source.Files}
-    (h : Document path text deps p lines es last codes)
-    (loaded : Scope.Imports files path deps) :
-    p.families.lookup? name = some d ↔ Scope.Resolved files path text name d :=
-  Scope.resolved_iff loaded (Scope.layers_iff.mpr h.scope)
 
 end Pass
 

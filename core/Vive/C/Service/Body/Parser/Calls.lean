@@ -10,23 +10,12 @@ open Mapped.Body (Vars)
 open Scalar (Tokens)
 open Scalar.Parser (jump)
 
-private def vector : Nat → Parse (List Nat)
-  | 0,_ => none
-  | n+1,ts => do
-    let (x,ts) ← bank ts
-    match ts with
-    | .symbol "}" :: ts => return ([x],ts)
-    | .symbol "," :: ts =>
-      let (xs,ts) ← vector n ts
-      return (x::xs,ts)
-    | _ => none
-
 def banks : Parse Banks
   | .name "banks" :: ts => some (.tail 0,ts)
   | .name "NULL" :: ts => some (.vector [],ts)
   | .symbol "(" :: .name "banks" :: .symbol "+" :: .number n :: .symbol ")" :: ts => some (.tail n,ts)
   | .symbol "(" :: .name "struct" :: .name "vive_row" :: .symbol "*" :: .symbol "[" :: .symbol "]" :: .symbol ")" :: .symbol "{" :: ts => do
-    let (rows,ts) ← vector ts.length ts
+    let (rows,ts) ← Scalar.TokenReader.commaList "}" bank ts
     return (.vector rows,ts)
   | _ => none
 
@@ -44,10 +33,6 @@ def actual (vs : Vars) : Parse Actual := fun ts => do
   let (e,ts) ← expression ts
   return (.value e,ts)
 
-private def arguments (vs : Vars) : Parse (List Actual)
-  | .symbol ")" :: ts => some ([],ts)
-  | ts => Scalar.Parser.parametersWith (actual vs) ts.length ts
-
 def callHead (vs : Vars) : Parse Call
   | .name fn :: .symbol "(" :: tokens => do
     guard (fn.startsWith "vv_p_" || fn.startsWith "p_")
@@ -56,7 +41,7 @@ def callHead (vs : Vars) : Parse Call
       | some (rows,.symbol ")" :: ts) => some (rows,.symbol ")" :: ts)
       | none => some (.none,tokens)
       | _ => none
-    let (args,ts) ← arguments vs ts
+    let (args,ts) ← Scalar.TokenReader.arguments (actual vs) ts
     return ({symbol := fn,rows,args,yes := "",no := ""},ts)
   | _ => none
 

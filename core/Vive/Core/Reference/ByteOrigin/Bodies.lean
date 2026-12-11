@@ -9,7 +9,8 @@ variable {p : Checked} {q : CheckedProc} {i j pc : Nat} {s params : Slots} {v : 
 theorem Covers.body [Measure] (plan : Covers p) (found : p.findProc? name = some q) : Body p q :=
   plan q (List.mem_of_find?_eq_some (Checked.findProc?_eq p name ▸ found))
 
-theorem Body.at [Measure] (plan : Body p q) (ins : q.code[pc]? = some op) : inspect p q (analyze p q) pc op := by
+theorem Body.at [Measure] (plan : Body p q) (ins : q.code[pc]? = some op) :
+    inspect p q (analyze p q) (selected p q) pc op := by
   obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp ins
   exact plan.2.2.2 ⟨pc,inside⟩
 
@@ -90,7 +91,10 @@ theorem StoredAt.leave [Measure] (h : StoredAt p q params pc s) (plan : Body p q
     Returned p q params s := by
   intro i bound view src
   have uses := recognizes typed src
-  have selected : i ∈ formal p q := by simp [formal,bound,uses]
+  have selected : i ∈ formal p q := by
+    apply Analysis.Indexed.mem_matching.mpr
+    have slot := getElem?_pos q.decl.args i bound
+    simpa only [Check.slotAt_eq,formalSlot slot,slot,Option.any_some] using uses
   have origin := (h.all width typed i _ src).move ((plan.outputs seen) _ selected)
   rw [loans.done seen] at origin
   exact origin.rebase (fun _ x => same_scope (by simp) (by simp) x)

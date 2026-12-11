@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Callback.Workers.Symbolic
 import Vive.C.Sync.Lock.Memory
-import Vive.C.Sync.Native.Delivery
+import Vive.C.Sync.Native.Step
 
 /-! Execute the issued C program through its vector accesses and external shared-cell requests. The ordinary label machine runs the private blocks between interactions, preserving the real caller stack and typed stages. The reply trace includes both the interaction and its physical effects. -/
 namespace Vive.C.Sync.Lock

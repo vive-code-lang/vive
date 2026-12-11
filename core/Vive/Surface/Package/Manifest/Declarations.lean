@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Package.Archive
 import Vive.Surface.Package.Core
 import Vive.Surface.Package.Files
-import Vive.Source.Module
+import Vive.Source.Module.Frame
 
 /-! The pure declaration updates used by manifest admission. A mixed
     file retains its parsed values, frame and physical call names. -/
@@ -29,8 +30,7 @@ def nominals (m : Interface) (frame : Frame.Pending) : Frame.TypeBindings :=
     | some n => names.insert n (if frame.ordinary then memberName m.package m.name n else n)
     | none => names) m.nominals
 
-def mixed (m : Interface) (filename path text : String) : Result Incoming := do
-  let ⟨values,frame⟩ ← readModuleParts filename text (some path) .implementation
+def mixed (m : Interface) (filename text : String) (values : ParsedModule) (frame : Frame.Pending) : Result Incoming := do
   let parsed := if values.declarations.isEmpty then none else some values
   let owner ← parsed.elim (pure m) fun u => m.collect u filename true text
   unless values.name.text == m.name do throw s!"{filename}: expected module {m.name}, found {values.name.text}"
@@ -39,8 +39,11 @@ def mixed (m : Interface) (filename path text : String) : Result Incoming := do
   return ⟨{updated with nominals := nominals updated frame},⟨filename,m.name,text,parsed,frame,[]⟩,some env.calls⟩
 
 def surface (m : Interface) (filename path text : String) : Result Incoming := do
-  if Frame.isModule text then return ← mixed m filename path text
-  let unit ← parseModule filename text .implementation
+  let (unit,frame?) ← readModuleFile filename text path .implementation
+  if let some frame := frame? then
+    return ← mixed m filename text unit (Frame.visibleProducts frame unit)
+  if let some frame := Frame.productFrame? path unit then
+    return ← mixed m filename text unit frame
   let updated ← m.collect unit filename true text
   return ⟨updated,⟨filename,m.name,text,unit,none,[]⟩,none⟩
 
@@ -64,9 +67,10 @@ def finalizers (names : Std.HashSet String) (m : Interface) (file : InputFile) :
 def complete (m : Interface) (units : Array InputFile) : Result Interface := do
   let names := finalizerNames m
   let m ← if names.isEmpty then pure m else units.foldlM (finalizers names) m
-  for (name,_) in m.schemes do
+  for (name,scheme) in m.schemes do
     if m.members.contains name || m.types.contains name || m.core.contains name || m.forwards.contains name then
       throw s!"{m.name}: duplicate shared scheme declaration {name}"
+    m.bindScheme scheme.unit.declarations[0]!
   return m
 
 end Vive.Surface.Package.Manifest

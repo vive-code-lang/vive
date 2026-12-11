@@ -5,10 +5,8 @@ import shutil
 import tempfile
 import unittest
 
-from benchmarks.build import lake_for
 from surface.tests.native import Diagnostic, export, load
-import subprocess
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase, collection_rows
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/stdlib/vector'
@@ -24,38 +22,21 @@ def edited(text, edits):
     return text
 
 
-class StandardVector(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
-    def test_public_library_and_vendored_bytes_have_exact_contracts(self):
-        frozen = (PACKET / 'std/vector.vive').read_text()
-        additions = [
-            'pub len(view vec:Vector)->Result[Count,Refused] = vector_len[word];\n',
-            'pub capacity(view vec:Vector)->Result[Count,Refused] = vector_capacity[word];\n',
-            'pub get(view vec:Vector,index:Count)->Result[Value,Empty] = vector_read_word;\n',
-            'pub insert(edit vec:Vector,index:Count,item:Value)->Result[Done,Refused] = vector_insert[word];\n',
-            'pub remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_remove[word];\n',
-            'pub swap_remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_swap_remove[word];\n',
-            'pub swap(edit vec:Vector,i:Count,j:Count)->Result[Done,Refused] = vector_swap[word];\n',
-            'pub clear(edit vec:Vector)->Result[Done,Refused] = vector_clear[word];\n',
-            'pub truncate(edit vec:Vector,length:Count)->Result[Done,Refused] = vector_truncate[word];\n',
-            'pub dedup(edit vec:Vector)->Result[Done,Refused] = vector_dedup[word];\n',
-            'pub resize(edit vec:Vector,target:Count,value:Value)->Result[Done,Refused] = vector_resize_words;\n',
-            '\npub replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty] = vector_replace_word;\n',
-        ]
-        production = LIBRARY.read_text()
-        for added in additions:
-            self.assertEqual(production.count(added), 1)
-            production = production.replace(added, '')
-        original, separator, suffix = production.partition('\npub sum Search {')
-        self.assertEqual(original, frozen)
-        self.assertEqual(separator, '\npub sum Search {')
-        self.assertTrue(suffix.startswith(' Found(Count), Missing, ReadRefused }\n'))
-        self.assertEqual(suffix.count('pub find('), 1)
+class StandardVector(CoreTestCase):
+    def test_public_library_preserves_vendored_contracts_and_bindings(self):
         with tempfile.TemporaryDirectory() as temporary:
             provider = self.provider(ROOT / 'core/std/vector_transfer.vive', Path(temporary))
-            api = load(LIBRARY, provider).api()
+            current = load(LIBRARY, provider)
+            frozen = load(PACKET / 'std/vector.vive', provider)
+            api = current.api()
+            self.assertEqual(api['domains'], frozen.api()['domains'])
+            for name, signature in frozen.api()['functions'].items():
+                self.assertEqual(api['functions'][name], signature)
+            providers = current.observation['providers']
+            for name, binding in frozen.observation['providers'].items():
+                self.assertEqual(providers[name], binding)
+            self.assertEqual(providers['dedup']['callee'], 'vector_dedup<word>')
+            self.assertEqual(providers['resize']['callee'], 'vector_resize_words')
             self.assertEqual(set(api['functions']), {'init', 'push', 'pop', 'release',
                 'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append', 'len', 'capacity', 'get', 'find', 'insert', 'remove', 'swap_remove', 'swap', 'clear', 'truncate', 'dedup', 'resize', 'replace', 'contains', 'is_empty'})
             for name in ('Count', 'Value'):
@@ -100,15 +81,8 @@ class StandardVector(unittest.TestCase):
                     export(module, name)
                 self.assertEqual(caught.exception.code, 'S_ENTRY')
             cases = json.loads((EDITS/'CASES.json').read_text())
-            arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
-            reference = ROOT/'surface/tests/collections/vector/Reference.lean'
             rows = [{'status':'returned', 'words':case['words'], 'allocation_attempts':1,
                      'elements_held':0, 'fault':None} for case in cases]
-            def interpreter_stack():
-                import resource
-                soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
-                ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
-                resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
             with tempfile.TemporaryDirectory(dir=Path(temporary)) as work:
                 root = Path(work)
                 (root/'std').mkdir()
@@ -125,11 +99,7 @@ class StandardVector(unittest.TestCase):
                         target = Path(temporary)/('edits-'+mode+'.vive')
                         target.write_text(core)
                         self.core_admits(target)
-                        result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
-                            'env', 'lean', '--run', reference, target, *arguments],
-                            capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
-                        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
-                        self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], rows)
+                        self.assertEqual(collection_rows(target, cases), rows)
 
     def test_split_application_emits_admitted_Core_in_both_modes(self):
         with tempfile.TemporaryDirectory() as temporary:

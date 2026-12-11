@@ -1,11 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Codec.Tree
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.ValueType
+import Vive.Core.IR.FieldIdentity
+import Vive.Core.IR.Interface
 
 /-! Structured package type transport. A nested type is read only
     through smaller JSON values in named fields and argument arrays. -/
 namespace Vive
 open Lean
+open scoped Compiler.Package.TreeCodec
+deriving instance ToJson, FromJson for Core.IR.FieldIdentity
+deriving instance ToJson, FromJson for Core.IR.InterfaceMember
 deriving instance ToJson, FromJson for HostView.Element
 deriving instance ToJson, FromJson for HostView.Kind
 deriving instance ToJson, FromJson for IEEE.Precision

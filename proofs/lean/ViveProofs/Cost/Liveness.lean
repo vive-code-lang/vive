@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.LoanLiveness
+import Vive.Core.Check.LoanLiveness.Demand
 import ViveProofs.Cost.Backward
 import ViveProofs.Cost.BitClosure
 
@@ -29,7 +29,7 @@ def Problem.reads (g : Problem) (pc : Nat) := g.code[pc]!.successors
 def Problem.demand (g : Problem) (pc : Nat) (a : Array Nat) := demands g.can g.code[pc]! g.info[pc]! a
 def Problem.step (g : Problem) (pc : Nat) (a : Array Nat) := close g.parents (g.demand pc a)
 def Problem.advance (g : Problem) :=
-  transfer g.can g.code g.info g.parents g.children
+  if g.parents.all List.isEmpty then g.demand else transfer g.can g.code g.info g.parents g.children
 def Problem.live (g : Problem) := liveBefore g.can g.code g.info g.parents g.children
 
 def Feasible (can : Op → Bool) := ∀ op, can op → op.canTakeFailure
@@ -159,7 +159,17 @@ private theorem Known.reuse (h : Known ps seed bits) :
 
 private theorem agrees (live_ : ∀ j : Nat, Closed g.parents a[j]!) :
     g.advance pc a = g.step pc a := by
-  simp only [Problem.advance,transfer,Problem.step,Problem.demand]
+  simp only [Problem.advance,Problem.step,Problem.demand]
+  split
+  · rename_i empty
+    apply included.eq
+    apply BitClosure.least (Subset.refl _)
+    intro i _ j edge
+    by_cases h : i < g.parents.size
+    · have no : g.parents[i] = [] := by simpa using Array.all_eq_true.mp empty i h
+      simp [h,no] at edge
+    · simp [Links.neighbors_invalid _ _ h] at edge
+  simp only [transfer]
   split
   · rename_i eq
     rw [beq_iff_eq.mp eq]

@@ -6,12 +6,10 @@ fallback. Its two host observations are not worker-reported query counts or
 public custody, Source/Core admission or native evidence.
 """
 from dataclasses import dataclass, field
-import json
 from pathlib import Path
 
 from surface.tools.checked_snapshot import SnapshotObservation, decode_snapshot
-from surface.tools.edit import revision
-from surface.tools.provider_snapshot import SourceClosure
+from surface.tools.provider_snapshot import SourceClosure, identify_sources
 from surface.tools.sealed_query import MAX_SECONDS, MAX_STDERR, MAX_STDOUT, SealedQuery
 
 
@@ -68,11 +66,8 @@ def _owned_closure(observation):
     strict decoding and can reopen a substituted FIFO with a blocking open.
     Freshness remains the strict observation's check_bytes/require_same duty.
     """
-    manifest = json.dumps(dict(entry=observation.entry,
-        sources=[list(row) for row in observation.sources]), ensure_ascii=False,
-        sort_keys=True, separators=(',', ':')).encode('utf-8')
-    return SourceClosure(Path(observation.requested), observation.entry,
-        observation.sources, revision(b'vive-core-provider-source-v1\0' + manifest))
+    return identify_sources((Path(observation.requested),), (observation.entry,), observation.sources,
+                            aliases=observation.aliases, module_roots=observation.module_roots)
 
 
 def _capture(requested, query, cwd, configuration):

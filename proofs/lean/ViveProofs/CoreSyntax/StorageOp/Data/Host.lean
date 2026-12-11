@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Data.Lookup
-import ViveProofs.CoreSyntax.StorageOp.Data.Nominals
+import ViveProofs.CoreSyntax.StorageOp.Selection
 import ViveProofs.CoreSyntax.StorageOp.Args
 import ViveProofs.CoreSyntax.StorageOp.Guards
+import Vive.Core.IR.FieldLookup.Proof
 import Vive.HostView.Resolve
 
 /-! A host accessor selects an ordinal in the declared
@@ -30,7 +31,10 @@ theorem host_iff : Vive.HostView.field p s dst src path = .ok op ↔ HostField p
     simp only [pure_bind,refused_bind,require] at h
     obtain ⟨yes,h⟩ := h
     split at h <;> try contradiction
-    rename_i i index
+    rename_i i ty selected
+    rw [Record.fieldType?_empty] at selected
+    obtain ⟨_,index,eq⟩ := Option.map_eq_some'.mp selected
+    cases eq
     obtain ⟨out,d,h⟩ := bind_iff.mp h
     obtain ⟨j,v,e⟩ := bind_iff.mp h
     exact ⟨name,field,r,i,keys,lookup.mp find,yes,(index_iff ..).mp index,out,j,
@@ -38,7 +42,7 @@ theorem host_iff : Vive.HostView.field p s dst src path = .ok op ↔ HostField p
   · rintro ⟨name,field,r,i,keys,find,yes,index,out,j,d,v,rfl⟩
     rw [keys]
     refine bind_iff.mpr ⟨r,lookup.mpr find,?_⟩
-    simp only [yes,↓reduceIte,pure_bind,(index_iff ..).mpr index]
+    simp only [yes,↓reduceIte,pure_bind,Record.fieldType?_empty,(index_iff ..).mpr index,Option.map_some]
     exact bind_iff.mpr ⟨out,typed_iff.mpr d,bind_iff.mpr ⟨j,typed_iff.mpr v,rfl⟩⟩
 
 theorem HostField.lexical_on (names : NamesOn s ["field",dst,src,path]) (env : NominalNames rs) (read : HostField rs s dst src path op) :

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.HashMap.Basic
 import Vive.Surface.Types.Basic
 
 /-! Nominal equality constraints. Reachability witnesses are erased.
@@ -153,7 +154,21 @@ private instance (f : Forest) : WellFoundedRelation (Search f) where
   rel := InvImage (edge f.nodes) Search.start
   wf := InvImage.wf _ ⟨fun i => by obtain ⟨_,path⟩ := f.covered i; exact path.accessible⟩
 
-/-- The compiler's actual lookup. Termination follows the parent relation.
+/-- Reading a shared forest leaves its paths intact. Compressing a path
+    would copy the nodes even when the caller discards the new forest. -/
+def Forest.readType (f : Forest) (i : Var) : Option Ty :=
+  let p := parent f.nodes i
+  if _h : p = i then (cell f.nodes i).type else f.readType p
+termination_by (⟨i⟩ : Search f)
+decreasing_by exact ⟨rfl, _h⟩
+
+theorem Forest.readType_of_path (f : Forest) (path : Path f.nodes root i) :
+    f.readType i = (cell f.nodes root).type := by
+  induction path with
+  | root h => unfold Fixed at h; rw [Forest.readType.eq_1, dif_pos h]
+  | step h _ ih => rw [Forest.readType.eq_1, dif_neg h, ih]
+
+/-- Lookup with path compression. Termination follows the parent relation.
     No fuel, checks of the forest or rank computations run during lookup. -/
 def chase (f : Forest) (i : Var) : Var × Nodes :=
   let p := parent f.nodes i
@@ -309,23 +324,25 @@ inductive Update where
   | typed (index : Var)
   | joined (root child : Var)
 
+/-- Union changes parents and ranks but preserves each cell's annotation.
+    Derive the event from the new forest so union can update its array in place. -/
+def Forest.event (f : Forest) (i j : Var) : Update :=
+  let left := (cell f.nodes i).type.isSome
+  let right := (cell f.nodes j).type.isSome
+  if i == j || (left && right) then .unchanged
+  else if left then .typed j
+  else if right then .typed i
+  else if parent f.nodes i == i then .joined i j
+  else .joined j i
+
 def Forest.learn (f : Forest) (a b : Var) : Forest × Update :=
   let x := f.find a
   let y := x.forest.find b
   let i := x.index
   let j := y.index
-  let left := (cell y.forest.nodes i).type.isSome
-  let right := (cell y.forest.nodes j).type.isSome
   match y.forest.union i j (y.trace.same (.root x.fixed)).fixed y.fixed with
   | .error clash => (clash.state,.unchanged)
-  | .ok next =>
-    let event :=
-      if i == j || (left && right) then .unchanged
-      else if left then .typed j
-      else if right then .typed i
-      else if parent next.nodes i == i then .joined i j
-      else .joined j i
-    (next,event)
+  | .ok next => (next,next.event i j)
 
 structure Store where
   forest : Forest := empty

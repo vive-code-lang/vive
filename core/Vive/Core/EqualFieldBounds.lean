@@ -1,17 +1,9 @@
 import Vive.Core.Optimize.EqualFields
+import Vive.Core.CopyBytes.Access
 import Vive.Core.Reference.Machine
 
 namespace Vive.Core.EqualFields
-open Reference
-
-/-- A certified complete read advances without a refusal or memory change. -/
-theorem run_field (descriptor : readByteView s source = .ok view) (cursor : readArg s idx = .ok i)
-    (fits : i.toNat + layout.bytes ≤ view.length) :
-    runOp policy s m (.byteLoad dst source idx layout) =
-      .ok ⟨true,s.set! dst (some (.word (view.wordAt m i.toNat layout))),m⟩ := by
-  simp [runOp,descriptor,cursor,Nat.not_lt.mpr fits,bind,pure,Except.bind,Except.pure]
-
-open Reference.Machine
+open Reference Reference.Machine
 
 /-- Executing the two selected reads preserves memory and the caller stack.
     Both original destination slots hold their corresponding field at compare. -/
@@ -413,7 +405,7 @@ theorem LiteralExit.call_return (e : LiteralExit proc first) (h : SameFormals pr
       exec program policy ((e.steps+1)+fuel) ⟨proc,first,t⟩ (k::stack) m := by
   rw [Nat.add_assoc,e.exec_to_return s,e.exec_to_return t,Nat.add_comm 1 fuel]
   have restored := ((e.same_formals h).parents k.parents).restore k.caller.slots k.args arity
-  simp [exec,advance,e.ret_at,restored,bind,pure,Except.bind,Except.pure]
+  simp [exec,advance,Continuation.resume,e.ret_at,restored,bind,pure,Except.bind,Except.pure]
 
 private theorem compare_step
     (hit : proc.code[pc]? = some (.step (.cmp op (.reg x) (.reg y)) yes no))

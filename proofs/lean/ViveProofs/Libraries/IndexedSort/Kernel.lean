@@ -1,14 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Call
+import ViveProofs.Libraries.IndexedSort.Target
 
 namespace ViveProofs.Libraries.IndexedSort
 
 open Vive.Core Reference Library
-
-abbrev Target (p : Checked) := Worker p (fun _ => Unit)
-
-def target (p : Checked) (q : CheckedProc) (pc : Nat) : Option (Target p) :=
-  Worker.find? p q pc fun _ => some ()
 
 structure Helpers (p : Checked) where
   leaf : Target p
@@ -26,21 +21,26 @@ structure Helpers (p : Checked) where
   credit : Target p
   scale : Target p
 
+private def nestedTargets? (caller : Target p) (site nested : Nat) : Option (Target p × Target p) := do
+  let worker ← target p caller.proc site
+  let child ← target p worker.proc nested
+  return (worker,child)
+
+private def comparison? (direction : Target p) : Option (Target p × Target p × ObjectShape) := do
+  let (cmp,reference) ← nestedTargets? direction 4 7
+  let .step (.object (.read _ _ _ shape)) .. ← cmp.proc.code[2]? | none
+  return (cmp,reference,shape)
+
 def helpers? (p : Checked) (q : CheckedProc) : Option (Helpers p) := do
   let leaf ← target p q 4
   let insertion ← target p q 5
   let direction ← target p q 7
   let quick ← target p q 29
-  let partition ← target p quick.proc 11
-  let pivot ← target p partition.proc 6
-  let heap ← target p quick.proc 27
-  let sift ← target p heap.proc 7
-  let cmp ← target p direction.proc 4
-  let reference ← target p cmp.proc 7
-  let .step (.object (.read _ _ _ shape)) .. ← cmp.proc.code[2]? | none
+  let (partition,pivot) ← nestedTargets? quick 11 6
+  let (heap,sift) ← nestedTargets? quick 27 7
+  let (cmp,reference,shape) ← comparison? direction
   let swapAt ← target p q 17
-  let credit ← target p insertion.proc 10
-  let scale ← target p credit.proc 1
+  let (credit,scale) ← nestedTargets? insertion 10 1
   return ⟨leaf,insertion,direction,quick,partition,pivot,heap,sift,cmp,reference,shape,swapAt,credit,scale⟩
 
 def sortCode (h : Helpers p) : List Instr :=
@@ -400,6 +400,14 @@ structure Kernel (p : Checked) (q : CheckedProc) where
   heap : Body h.heap.proc (heapCode h) 7
   sift : Body h.sift.proc (siftCode h) 11
 
+private def quickBodies? [DecidableEq Instr] (h : Helpers p) := do
+  let quick ← body? h.quick.proc (quickCode h) 13
+  let partition ← body? h.partition.proc (partitionCode h) 12
+  let pivot ← body? h.pivot.proc (pivotCode h) 6
+  let heap ← body? h.heap.proc (heapCode h) 7
+  let sift ← body? h.sift.proc (siftCode h) 11
+  return (quick,partition,pivot,heap,sift)
+
 def kernel? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Kernel p q) := do
   let h ← helpers? p q
   let sort ← body? q (sortCode h) 14
@@ -408,11 +416,7 @@ def kernel? [DecidableEq Instr] (p : Checked) (q : CheckedProc) : Option (Kernel
   let insertion ← body? h.insertion.proc (insertionCode h) 13
   let credit ← body? h.credit.proc (creditCode h) 5
   let direction ← body? h.direction.proc (directionCode h) 4
-  let quick ← body? h.quick.proc (quickCode h) 13
-  let partition ← body? h.partition.proc (partitionCode h) 12
-  let pivot ← body? h.pivot.proc (pivotCode h) 6
-  let heap ← body? h.heap.proc (heapCode h) 7
-  let sift ← body? h.sift.proc (siftCode h) 11
+  let (quick,partition,pivot,heap,sift) ← quickBodies? h
   return ⟨h,sort.down,leaf.down,scale.down,insertion.down,credit.down,direction.down,quick.down,partition.down,pivot.down,heap.down,sift.down⟩
 
 /-- The byte-view and resident-slice workers share an insertion threshold

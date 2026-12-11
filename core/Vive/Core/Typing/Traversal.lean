@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Typing.Operands
+import Vive.Core.IR.Operands.Laws
+import Vive.Core.Typing.Environment
 
 /-! The operands of the same instruction are traversed by both
     source inspection and the Reference machine. -/
@@ -39,6 +40,13 @@ theorem packing : operands (.pack d ids) = (ids.reverse.map (.take,·) ++ [(.wri
   simp [operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,recordSlot_run,slots_run]
 
 theorem unpacking : operands (.unpack d ids) = (ids.reverse.map (.write,·) ++ [(.take,d)],[]) := by
+  simp [operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,recordSlot_run,slots_run]
+
+theorem fromWords : operands (.fromWords d args) = ([(.write,d)],args.reverse.flatMap registers) := by
+  simp [operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,recordSlot_run,args_run]
+
+theorem table : operands (.host (.table d h rows)) =
+    (rows.reverse.map (.address,·) ++ [(.address,h),(.write,d)],[]) := by
   simp [operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,recordSlot_run,slots_run]
 
 def windowRegisters (w : CallWindow) := registers w.count ++ registers w.start

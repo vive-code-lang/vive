@@ -4,14 +4,13 @@ from functools import cached_property
 import json
 import os
 import re
-
-import distribution
 from pathlib import Path
 import subprocess
 import tomllib
 
 SDK_ROOT = Path(__file__).resolve().parents[2]
 STDLIB = SDK_ROOT / "std" / "vive.toml"
+VALUE_LIBRARY = (SDK_ROOT if (SDK_ROOT / "revision").is_file() else SDK_ROOT.parent) / "surface/std/vive.toml"
 # A declaration's origin is one package component followed by its resolved file.
 IDENTITY_ESCAPES = str.maketrans({"%": "%25", "@": "%40", "/": "%2F", "\\": "%5C"})
 
@@ -21,20 +20,33 @@ def encode(value):
 
 
 def manifest_path(path):
-    return (path / "vive.toml" if path.is_dir() else path).resolve(strict=True)
+    return path / "vive.toml" if path.is_dir() else path
+
+
+def public_worker(pkg, image, name):
+    module, _, local = name.rpartition('.')
+    api = image.get('logical', {}).get(pkg.identity+'/'+module, {})
+    for member in api.get("functions", ()):
+        if member["name"] == local:
+            return member["symbol"]
+    return api.get('core', {}).get(local)
 
 
 def exported_member(pkg, image, name):
     if '.' not in name:
         return name
-    module, local = name.rsplit('.', 1)
-    api = image.get('logical', {}).get(pkg.identity+'/'+module, {})
-    for member in api.get("functions", ()):
-        if member["name"] == local:
-            return member["symbol"]
-    if local in api.get('core', {}):
-        return api['core'][local]
+    symbol = public_worker(pkg, image, name)
+    if symbol is not None:
+        return symbol
     raise ValueError(f'{pkg.path}: unknown or private export {name}')
+
+
+def requested_member(pkg, image, name):
+    """Look up a command's source name in the root package, including a packed root."""
+    module = name.rpartition(".")[0]
+    if pkg.modules or pkg.identity + "/" + module in image.get("logical", {}):
+        return exported_member(pkg, image, name)
+    return name
 
 
 def provider_headers(native):
@@ -177,6 +189,7 @@ def data_exports(declarations):
 @dataclass
 class Package:
     path: Path
+    manifest_inputs: set[Path]
     name: str
     version: str
     features: tuple
@@ -185,7 +198,7 @@ class Package:
     dependencies: list
     exports: dict
     trusted: list
-    binary: bool = False
+    archive: dict | None = None
     modules: list = field(default_factory=list)
     binaries: dict = field(default_factory=dict)
     tests: dict = field(default_factory=dict)
@@ -205,10 +218,23 @@ class Package:
     data: dict = field(default_factory=dict)
     signatures: str | None = None
     c_abi: dict = field(default_factory=dict)
+    standard_values: list = field(default_factory=list)
+
+    @property
+    def binary(self):
+        return self.archive is not None
 
     @property
     def sdk(self):
-        return self.path == STDLIB or self.path.is_relative_to(SDK_ROOT / "packages")
+        return self.path in (STDLIB, VALUE_LIBRARY) or self.path.is_relative_to(SDK_ROOT / "packages")
+
+    def source_request(self):
+        request = dict(identity=self.identity, directory=str(self.path.parent), sources=self.sources,
+                       templates=self.templates, contract=self.contract, logicalModules=self.modules,
+                       providers=sorted(self.providers.items()), dataSymbols=self.data_symbols)
+        if self.standard_values:
+            request["standardValues"] = self.standard_values
+        return request
 
     @property
     def data_symbols(self):
@@ -225,19 +251,67 @@ class Package:
         return encode([self.identity, self.features, self.providers, self.binary])
 
 
+class StandardModules:
+    """Collect selectors across the graph before configuring the two SDK units."""
+
+    def __init__(self):
+        self.names = set()
+
+    @cached_property
+    def value_files(self):
+        return {"std." + p.stem: p.name for p in VALUE_LIBRARY.parent.glob("*.vive")}
+
+    def dependencies(self, declared):
+        edges = sorted(declared.items())
+        std = declared.get("std")
+        if isinstance(std, dict) and "modules" in std:
+            names = name_list(std["modules"])
+            self.names.update(names)
+            if any(n.startswith("std.") and n in self.value_files for n in names):
+                edges.append(("std.values", {"path": str(VALUE_LIBRARY)}))
+        return iter(edges)
+
+    def select(self, std, values):
+        named = set()
+        if values is not None:
+            # Checking the value library itself selects every bundled module.
+            named = self.names.intersection(self.value_files) or set(self.value_files)
+            values.features = tuple(sorted(named))
+            values.modules = [dict(name=n, surface=[self.value_files[n]]) for n in values.features]
+            std.standard_values = list(values.features)
+        logical = {m["name"].removeprefix("std."): m for m in std.modules}
+        aliases = {m["name"]: key for key, m in logical.items()}
+        roots = {aliases.get(n, n) for n in self.names - named}
+        std.modules = []
+        for name in sorted(roots):
+            if name in logical:
+                std.modules.append(logical[name])
+                continue
+            source = name + ".vive"
+            if not all(part.isidentifier() for part in name.split("/")) or not (STDLIB.parent / source).is_file():
+                if "std." + name in self.value_files:
+                    raise ValueError(f"select 'std.{name}' in std.modules to import the bundled value module")
+                raise ValueError(f"unknown standard module {name!r}")
+            std.sources.append(source)
+        std.features = tuple(sorted(roots | named))
+        std.templates = [f for f in std.templates if f in std.sources]
+
+
 def resolve(root, requested):
     ordered, by_path, identities = [], {}, {}
-
     active = set()
-    standard_modules = set()
+    standard = StandardModules()
 
     def load(path, features):
-        path = manifest_path(path)
+        manifest = manifest_path(path).absolute()
+        path = manifest.resolve(strict=True)
         if path in active:
             raise ValueError("package dependency cycle through " + str(path))
         binary = path.suffix == ".vpkg"
         if binary:
-            info = distribution.metadata(path)
+            from .distribution import metadata
+
+            info = by_path[path].archive if path in by_path else metadata(path)
             if features and sorted(features) != sorted(info["features"]):
                 raise ValueError(f"{path} was built with features {info['features']}")
             features = info["features"]
@@ -247,6 +321,7 @@ def resolve(root, requested):
             previous = by_path[path]
             if previous.features != choices:
                 raise ValueError(f"{path} selected with conflicting features {previous.features} and {choices}")
+            previous.manifest_inputs.add(manifest)
             return previous, None
         if not binary:
             data = tomllib.loads(path.read_text())
@@ -269,9 +344,10 @@ def resolve(root, requested):
         if members not in ("source", "qualified"):
             raise ValueError(f"{path}: native.members expects source or qualified")
         exports, placement = export_groups(path, data.get("exports", {}), native)
-        pkg = Package(path, decl["name"], decl["version"], choices, sources, providers, [],
-                      exports, grant_origins(native.get("trust", [])), binary, modules,
-                      data.get("bin", {}), data.get("test", {}), decl.get("contract"),
+        pkg = Package(path, {path, manifest}, decl["name"], decl["version"], choices, sources, providers, [],
+                      exports, grant_origins(native.get("trust", [])), archive=info if binary else None,
+                      modules=modules, binaries=data.get("bin", {}), tests=data.get("test", {}),
+                      contract=decl.get("contract"),
                       **placement, reborrow=selection_table(native, "reborrow", "export symbols", "input names"),
                       inline_in=selection_table(native, "inline_in", "source procedures", "worker names"),
                       separate=native.get("separate", []),
@@ -285,7 +361,7 @@ def resolve(root, requested):
         if members == "source":
             pkg.source_members = [pkg.identity]
         active.add(path)
-        return pkg, iter(sorted(data.get("dependencies", {}).items()))
+        return pkg, standard.dependencies(data.get("dependencies", {}))
 
     first, edges = load(root, requested)
     stack = [(first, edges, None)]
@@ -302,7 +378,6 @@ def resolve(root, requested):
                     raise ValueError(f"expected an SDK package name, found {name!r}")
                 path = SDK_ROOT / "packages" / name
             elif name == "std" and "modules" in item:
-                standard_modules.update(name_list(item["modules"]))
                 path = STDLIB
             else:
                 path = pkg.path.parent / (item.get("artifact") or item["path"])
@@ -326,19 +401,7 @@ def resolve(root, requested):
                 raise ValueError(f"{pkg.identity} does not match the pinned Git revision {item['revision']}")
             parent.dependencies.append(pkg)
     if STDLIB in by_path and by_path[STDLIB] is not first:
-        std = by_path[STDLIB]
-        logical = {m["name"].removeprefix("std."): m for m in std.modules}
-        std.modules = []
-        for name in sorted(standard_modules):
-            if name in logical:
-                std.modules.append(logical[name])
-                continue
-            source = name + ".vive"
-            if not all(part.isidentifier() for part in name.split("/")) or not (STDLIB.parent / source).is_file():
-                raise ValueError(f"unknown standard module {name!r}")
-            std.sources.append(source)
-        std.features = tuple(sorted(standard_modules))
-        std.templates = [f for f in std.templates if f in std.sources]
+        standard.select(by_path[STDLIB], by_path.get(VALUE_LIBRARY))
     for pkg in ordered:
         if pkg.templates:
             pkg.sources = list(dict.fromkeys(pkg.sources + pkg.templates))
@@ -361,7 +424,7 @@ def closure(pkg):
 
 def revision(pkg):
     if pkg.binary:
-        return distribution.metadata(pkg.path)["revision"]
+        return pkg.archive["revision"]
     installed_revision = SDK_ROOT / "revision"
     if pkg.sdk and installed_revision.is_file():
         return installed_revision.read_text().strip()

@@ -19,5 +19,5 @@ Each of 60 cells uses eight admitted balanced pairs across two worker placements
 The runner follows clone attempts and compares the surviving prefix with Rust after an interrupted extension. From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run the probe.
 
 ```sh
-lake env python3 bench/vector-extend-within/check.py "$PWD" "$(mktemp -d)/vector-extend-within"
+python3 bench/vector-extend-within/check.py "$PWD" "$(mktemp -d)/vector-extend-within"
 ```

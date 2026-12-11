@@ -15,7 +15,7 @@ theorem dispose (site : q.code[pc]? = some (.step (.drop i) y z)) (x : Value)
     (read : liveAt (packed n s) i = .ok x)
     (next_ : At p pol q n y (release x m) (Bank.set s i none) P) : At p pol q n pc m s P := by
   refine At.advance site (ok:=true) ?_ next_
-  simp [runOp,read,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  simp [runOp,read,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 namespace Drain
 
@@ -70,7 +70,7 @@ private theorem loop (x : Interval) (s : Cursor) (ok : Consuming v s x) (m : Mem
   let val := Step.output v x false
   obtain ⟨_,out,read_,next,_⟩ := Reader.worker (m:=m) (pol:=pol) g.reader fit ok
   refine At.call g.target (g.body.site 0) (fun a => (a.set 0 (some (value v out y))).set 1 val) read_ rfl
-    (by exact Nat.le_refl 2) (restore_pair (by simp) (by simp) rfl) ?_
+    (restore_pair rfl) ?_
   by_cases live : x.live
   · rw [decide_eq_true live, show val = some (v.pair x.lo) by simp [val,Step.output,Interval.pick,Interval.rank,live]]
     refine Records.unpack (g.body.site 1) [v.key x.lo,v.value x.lo] rfl ?_

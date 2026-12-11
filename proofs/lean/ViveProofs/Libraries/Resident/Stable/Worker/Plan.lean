@@ -20,8 +20,8 @@ private theorem compute (s : Bank) : PC p pol q 21 (allocated w m) (buffers w r 
     rcases post.buffers with ⟨one,two⟩ | ⟨one,two⟩
     · exact pair.change one two
     · exact (pair.change one two).flip
-  refine At.call g.plan (g.body.site 21) (fun s => (s.set 9 x.slot).set 10 y.slot) ran rfl (by exact Nat.le_refl 5)
-    (restore_pair (by simp) (by simp) rfl) ?_
+  refine At.call g.plan (g.body.site 21) (fun s => (s.set 9 x.slot).set 10 y.slot) ran rfl
+    (restore_pair rfl) ?_
   cases ok with
   | true => exact At.rebase (install g valid r enough ends (post.sorted rfl)) rfl
   | false => exact At.rebase (aborted g valid r enough ends (post.refused rfl)) rfl
@@ -32,8 +32,8 @@ private theorem merge (runs : Pair (Merge.ordering w) a.map 0 r.cut w.n) (s : Ba
   obtain ⟨_,ok,z,ran,post⟩ := Merge.worker (pol := pol) (m := allocated w m) g.combine
     ⟨valid,Nat.le_refl _,h.1,runs⟩ h.2 cmp.combine
   have updated := pair.change (.refl a) post.changed.toSame
-  refine At.call g.merge (g.body.site 16) (·.set 10 z.slot) ran rfl (by exact Nat.le_refl 7)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.merge (g.body.site 16) (·.set 10 z.slot) ran rfl
+    (restore_set rfl) ?_
   cases ok with
   | false => exact At.rebase (aborted g valid r enough updated (post.refused rfl)) rfl
   | true =>
@@ -54,10 +54,10 @@ private theorem two (last : r.end_ = w.n) (s : Bank) :
   have pair_ := pair.change (one.changed.toSame.trans last_.changed.toSame) (.refl b)
   have runs : Pair (Merge.ordering w) zs.map 0 r.cut w.n :=
     ⟨Nat.zero_le _,active,last_.changed.before (one.full r.first.chain),last_.full (r.full last)⟩
-  refine At.call g.indices (g.body.site 14) (·.set 9 ys.slot) first rfl (by exact Nat.le_refl 4)
-    (restore_set (by simp) rfl) ?_
-  refine At.call g.indices (g.body.site 15) (·.set 9 zs.slot) second rfl (by exact Nat.le_refl 4)
-    (restore_set (by simp) rfl) ?_
+  refine At.call g.indices (g.body.site 14) (·.set 9 ys.slot) first rfl
+    (restore_set rfl) ?_
+  refine At.call g.indices (g.body.site 15) (·.set 9 zs.slot) second rfl
+    (restore_set rfl) ?_
   exact At.rebase (merge g valid cmp r enough pair_ runs) rfl
 
 theorem planning (s : Bank) : PC p pol q 13 (allocated w m) (buffers w r a b s) (result w pol m) := by

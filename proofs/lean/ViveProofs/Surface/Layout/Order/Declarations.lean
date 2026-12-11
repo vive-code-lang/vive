@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Surface.Layout.Order.Cycles
 import ViveProofs.Surface.Layout.Order.Frontend
-import ViveProofs.Effects.Link.Separate
+import ViveProofs.Effects.Link.Slots
 
 /-! Distinct source declarations give disjoint record, sum and resource
     keys in the environment assembled before checking bodies. -/
@@ -37,11 +37,6 @@ private theorem set_ (mode : Kind) (e : TypeEnv) (v : Value) (n : String) :
     stored mode (Environment.Declarations.install e v) n ↔ stored mode e n ∨ mode ≠ .resource ∧ key mode v = some n := by
   cases mode <;> cases v <;> simp [stored,Environment.Declarations.install,key,or_comm]
 
-private theorem word (mode : Kind) (e : TypeEnv) (name n : String) :
-    stored mode (Environment.Declarations.word e name) n ↔ stored mode e n ∨ False := by
-  unfold Environment.Declarations.word
-  split <;> cases mode <;> simp [stored]
-
 private theorem entries {f : TypeEnv → α → TypeEnv} {p : α → Prop}
     (single : ∀ a x, stored kind (f a x) n ↔ stored kind a n ∨ p x) (xs : List α) (a : TypeEnv) :
     stored kind (xs.foldl f a) n ↔ stored kind a n ∨ ∃ x ∈ xs, p x := by
@@ -58,7 +53,7 @@ private theorem announced (kind n e g) :
 private theorem filled (kind n e g) :
     stored kind (Environment.Declarations.fill e g) n ↔ stored kind e n ∨ kind ≠ .resource ∧ Includes kind n g := by
   unfold Environment.Declarations.fill
-  rw [entries (fun s v => set_ kind s v n),entries (fun s v => word kind s v n)]
+  rw [entries (fun s v => set_ kind s v n)]
   cases kind <;> simp [Includes]
 
 theorem group_origin : (∃ g ∈ groups us, Includes kind n g) ↔ Origin kind us n := by

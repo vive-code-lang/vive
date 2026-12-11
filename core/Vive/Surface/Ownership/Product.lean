@@ -17,9 +17,8 @@ private def workers (coreName : String) (p : Shape) : Array Source.Declaration :
   let decl := fun (header : List String) (body : List (List String)) =>
     ({header := {number := 1,content := header}, body := body.toArray.map fun ws => {number := 1,content := .text ws}} : Source.Declaration)
   let word := fun (n : String) => n ++ ":word"
-  let exitSlots := fun (xs : List String) => if xs.isEmpty then ["-"] else xs
   let proc := fun (suffix_ : String) (args ok err : List String) =>
-    ["private","proc",coreName ++ suffix_,"in"] ++ args ++ ["ok"] ++ exitSlots ok ++ ["err"] ++ exitSlots err
+    ["private","proc",coreName ++ suffix_] ++ Source.Signature.words args ok err
   let resource := decl (["private","resource",coreName,"child:" ++ child] ++ inputs.map word) []
   let make := decl (proc "_make" (["child:" ++ child] ++ inputs.map word ++ ["box?:" ++ coreName]) (inputs ++ ["box"]) ("child" :: inputs))
     ((if saved.isEmpty then [] else ["locals" :: saved.map word]) ++ (saved.zip inputs).map (fun (s,m) => ["set",s,m]) ++

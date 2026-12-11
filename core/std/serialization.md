@@ -1,6 +1,6 @@
 # Formatting and serialization
 
-Use `format` to produce decimal text, `json` to encode or decode a UTF-8 string token, and `serialization` to put a length before arbitrary bytes. All three are checked libraries and require no native grant. Select the modules you need in `vive.toml`. [Package guide](../design/packages.md)
+Use `format` to produce decimal text, `json` to encode or decode a UTF-8 string token, and `serialization` to put a length before arbitrary bytes. All three are checked libraries and require no native grant. In a package, omit the examples’ `imports std/…` lines and select the modules you need in `vive.toml`. [Package guide](../design/packages.md)
 
 ```toml
 [dependencies]
@@ -16,7 +16,10 @@ For existing storage, `ascii_decimal_width value → digits` gives the number of
 For writing alone, select `ascii_digits`. Both `ascii` and `format` expose
 the digit writers and decimal parser. Use `ascii_decimal_suffix` or `ascii_hex_suffix` to fill the end of a byte view in one pass. Each writes the shortest unsigned representation and returns the first occupied position. Hex letters are lowercase. Zero writes one digit. Neither writer adds a sign, prefix or terminator.
 
+<!-- vive:check -->
 ```vive
+imports std/ascii_digits
+
 fn write_id(dst:mutbytes, value:word) -> start:word
   return ascii_hex_suffix(dst, value)?
 ```
@@ -29,7 +32,10 @@ Select `format_numbers` and `owned_vector` to build a message in an existing
 byte buffer. Declare how the buffer accepts bytes and instantiate
 [`FormatNumbers`](format_numbers.vive) in its namespace.
 
+<!-- vive:check -->
 ```vive
+imports std/format_numbers std/owned_vector
+
 type Message = buffer<u8>
 namespace Message
 
@@ -102,4 +108,4 @@ The [example manifest](../tests/integration/packages/codecs/vive.toml) exports d
 ./vive build core/tests/integration/packages/codecs --kind static -o /tmp/libcodecs.a --header /tmp/codecs.h
 ```
 
-The `codecs` function in the [native integration test](../tests/integration/packages/check.py) shows the corresponding calls through Python's `ctypes`. It compares decimal output against Python integers and JSON string round trips against Python's JSON library, and checks frame boundaries, truncated payloads and malformed LEB128 input.
+The `codecs` function in the [native integration test](../tests/integration/packages/native_applications.py) shows the corresponding calls through Python's `ctypes`. It compares decimal output against Python integers and JSON string round trips against Python's JSON library, and checks frame boundaries, truncated payloads and malformed LEB128 input.

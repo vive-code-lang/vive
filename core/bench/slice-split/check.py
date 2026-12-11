@@ -4,8 +4,8 @@ from itertools import product
 import json
 import os
 from pathlib import Path
-import re
 import subprocess as sp
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -13,10 +13,9 @@ CORE = HERE.parents[1]
 BIN = CORE/".lake/build/bin"
 MAX = (1 << 64)-1
 
-
-def run(exe, cases):
-    data = "".join(" ".join(map(str, c))+"\n" for c in cases)
-    return sp.check_output([exe], text=True, input=data).splitlines()
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import observed_export
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, trace_events
 
 
 def receiver(tmp):
@@ -63,11 +62,8 @@ def cases_and_denials():
 def check(tmp, sanitize, src=None, rust_source=None, corpus=cases_and_denials):
     src = src or receiver(tmp)
     sp.run([BIN/"vive","check",src],check=True)
-    source = sp.check_output([BIN/"nativeC","export",src,"split_trace","vive_split"],text=True)
-    name = sp.check_output(["lean","--run",HERE.parent/"slice-match/query-only/Worker.lean",src,"split_trace","predicate"],text=True).strip()
-    signature = rf"(static inline bool {name}\(const vv_ref_[0-9]+ \*restrict a0,[^\n]*\) \{{)"
-    observed, applied = re.subn(signature, r"\1\n  observed_predicate(*a0);", source)
-    assert applied == 1, name
+    source, observed = observed_export(CORE, src, "split_trace", "vive_split",
+                                       "predicate", "observed_predicate")
     flags = ["-fsanitize=address,undefined","-fno-sanitize-recover=all"] if sanitize else []
     for name, text in [("pristine",source),("observed",observed)]:
         (tmp/"unit.c").write_text(text)
@@ -75,14 +71,15 @@ def check(tmp, sanitize, src=None, rust_source=None, corpus=cases_and_denials):
                 "-I",CORE/"runtime","-I",tmp,HERE/"audit.c","-o",tmp/name],check=True)
     sp.run([os.getenv("RUSTC","rustc"),"--edition=2021","-O",rust_source or HERE/"stock.rs","-o",tmp/"rust"],check=True)
     cases, trials = corpus()
-    stock = iter(run(tmp/"rust",cases))
+    stock = iter(native_rows(tmp/"rust",cases))
     gold = {c:(next(stock),next(stock),next(stock)) for c in cases}
     assert next(stock,None) is None
     data = [(*c,d) for c,d in trials]
-    plain, live = iter(run(tmp/"pristine",data)), iter(run(tmp/"observed",data))
-    count = dict(reference=0, probes=0, nonempty_chunks=0, empty_chunks=0, resident_views=0, drops=0,
+    plain, live = iter(native_rows(tmp/"pristine",data)), iter(native_rows(tmp/"observed",data))
+    count = dict(probes=0, nonempty_chunks=0, empty_chunks=0, resident_views=0, drops=0,
                  allocation_refusals=0, invalid_subslices=0, no_predicate_remainders=0)
-    for i,(c,denial) in enumerate(trials):
+    refs = []
+    for c, denial in trials:
         n, first, amount, kind, limit, walk, pred, stop = c
         stock_head, expected_probes, expected_chunks = gold[c]
         header = next(plain)
@@ -94,7 +91,7 @@ def check(tmp, sanitize, src=None, rust_source=None, corpus=cases_and_denials):
         failed = 0<=denial<calls
         assert int(attempts)==(denial+1 if failed else calls)
         allocated = max(0,denial-1) if failed else n
-        assert [tuple(map(int,v.split(","))) for v in released] == [(1+j,16,j) for j in reversed(range(allocated))], (c,denial,header)
+        assert trace_events(released) == [(1+j,16,j) for j in reversed(range(allocated))], (c,denial,header)
         assert f"{ok} {h}" == ("0 0" if failed else stock_head), (c,denial,header,stock_head)
         assert probes == ("" if failed else expected_probes), (c,denial,probes,expected_probes)
         assert chunks == ("" if failed else expected_chunks), (c,denial,chunks,expected_chunks)
@@ -107,12 +104,10 @@ def check(tmp, sanitize, src=None, rust_source=None, corpus=cases_and_denials):
         count["empty_chunks"] += counts.count(0)
         count["resident_views"] += sum(counts)
         count["no_predicate_remainders"] += bool(kind>=2 and limit==1 and chunks and not probes)
-        if i % max(1,len(trials)//64)==0 or denial>=0:
-            flag=["--deny-allocation",str(denial)] if denial>=0 else []
-            ref=json.loads(sp.check_output([BIN/"nativeC","reference",src,"split_trace",*map(str,c),*flag,"--fuel","4000000"]))
-            assert ref == {"status":"ok" if ok=="1" else "err","result":int(h) if ok=="1" else None},(c,denial,ref,header)
-            count["reference"]+=1
+        refs.append(Call("split_trace", c, int(h) if ok == "1" else None, fuel=4_000_000, deny=denial))
     assert next(plain,None) is None and next(live,None) is None
+    check_calls(src, refs, CORE)
+    count["reference"] = len(refs)
     print(len(cases),"actual Rust histories;",len(trials),"pristine and observed histories each;",json.dumps(count,sort_keys=True))
 
 

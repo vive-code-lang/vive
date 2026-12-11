@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Sources.Packages
 import ViveProofs.Scheduling.Lexical.Host.Guards.Command
 
 namespace ViveProofs.Scheduling.Lexical.Host.Guards
 
 open Vive.Core
-open Vive.Compiler.Opt (ProbeABI)
+open Vive.Compiler (HostCall)
 open Vive.Compiler.Package (WordContract Admitted referenceProgram runReference invokeReference clientSignatures entryRanges)
 open Vive.Compiler.Correspondence (packageCatalog)
 
@@ -38,7 +39,7 @@ def certifyLinked (sources : List Admitted) (units : Units) (name : String) (ran
     return ⟨input,prepared,v⟩
 
 def Source (sources : List Admitted) (units : Units) (name : String) (args : List String) (output : Lean.Json) :=
-  ∃ input abi n, referenceProgram units = .ok input ∧ ProbeABI.prepare input {root := name,inputs := args} = .ok abi ∧
+  ∃ input abi n, referenceProgram units = .ok input ∧ HostCall.prepare input name args = .ok abi ∧
     interpret (packageCatalog sources input units) name abi n = some output
 
 private theorem launch (c : Linked sources units name ranges) (k : Nat) :

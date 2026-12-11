@@ -1,0 +1,164 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Editor.Project.Linked
+import Vive.Core.Declarations
+import Vive.Surface.Authoring.Definition
+
+/-! Capture declarations, source ranges and the admitted graph for completions and edits. -/
+namespace Vive.Editor.Edits
+
+open Lean (Json toJson fromJson?)
+open Surface.Authoring (Definition)
+
+structure Input where
+  file : String
+  packages : Array PackageInput
+  texts : List (String × String)
+  deriving Lean.FromJson
+
+abbrev Site := String × Nat × Nat
+
+structure Value where
+  fn : Surface.CheckedFunction
+  types : Surface.TypeEnv
+  isPublic : Bool
+  deriving Inhabited
+
+def Value.domain? (v : Value) : Option Surface.NumericDomain :=
+  v.types.domain v.fn.result
+
+structure Syntax where
+  names? : Option Surface.Driver.ValueNames := none
+  ranges : Std.HashMap Site Definition := {}
+  values : Std.HashMap Site (Array Value) := {}
+  interfaces : Array Json := #[]
+  shared : Std.HashMap String Json := {}
+  publicValues : Std.HashSet Site := {}
+  bounds : Std.HashMap String (List Compiler.Package.WordContract) := {}
+
+private def Syntax.addModule (x : Syntax) (file : String) (src : String)
+    (m : Surface.ParsedModule) : Syntax := Id.run do
+  let chars := Surface.Authoring.Document.ofString src
+  let mut x := x
+  for d in m.declarations do
+    if d.bodySpan.isSome then
+      let site := (file,d.name.line,d.name.column)
+      x := {x with ranges := x.ranges.insert site (chars.valueRange d)}
+      if d.isPublic then x := {x with publicValues := x.publicValues.insert site}
+  return x
+
+private def Syntax.addValue (x : Syntax) (file : String) (f : Surface.CheckedFunction)
+    (types : Surface.TypeEnv) : Syntax :=
+  let site := (file,f.decl.name.line,f.decl.name.column)
+  let row : Value := ⟨f,types,x.publicValues.contains site⟩
+  {x with values := x.values.alter site fun vs => some ((vs.getD #[]).push row)}
+
+inductive Admission where
+  | file (checked : Core.Checked) (files : Source.Files) (authored : Thunk Syntax)
+  | project (linked : Project.Linked)
+
+/-- Ordinary admission is enough to check a completed draft. -/
+structure Snapshot where
+  admission : Admission
+  requirements : Core.Requirements.Table
+  modules : List Source.Module
+  paths : Array String
+
+structure Program extends Snapshot where
+  docs : Std.HashMap String Document
+  authored : Syntax
+
+def Program.checked (p : Program) : Core.Checked :=
+  match p.admission with
+  | .file checked .. => checked
+  | .project linked => linked.checked
+
+def Program.project? (p : Program) : Option Project :=
+  match p.admission with
+  | .project linked => some linked.project
+  | .file .. => none
+
+private def Syntax.ofFile (file : String) (texts : Source.Texts) (values : Std.HashMap String Surface.Frontend) : Syntax := Id.run do
+  let mut x : Syntax := {names? := values[file]?.map Surface.Driver.ValueNames.ofFrontend}
+  for (path,_) in texts do
+    let some f := values[path]? | continue
+    let labels := f.graph.pathsByLabel
+    for u in f.graph.modules do x := x.addModule u.path u.source u.parsed
+    for value in f.checked.functions do x := x.addValue (labels.get! value.path) value f.checked.types
+  return x
+
+def ofFile (file : String) (overlay : Source.Texts) (providers : List System.FilePath := [])
+    (authoring := true) : IO Snapshot := do
+  let initial : Source.Snapshot := {frontends? := if authoring then some {} else none}
+  let snap ← Source.Snapshot.capture [file] overlay {} initial providers
+  let files ← IO.ofExcept snap.toFiles.bindFrameImports
+  let values := snap.frontends?.getD {}
+  let modules ← IO.ofExcept files.modules
+  let source ← IO.ofExcept (Frontend.declarations modules)
+  let (checked,requirements) ← IO.ofExcept <| Core.withRequirements source.program fun _ _ c rows => (c,rows)
+  let authored := Thunk.mk fun _ => Syntax.ofFile file files.texts values
+  return ⟨.file checked files authored,requirements,modules,files.sourcePaths⟩
+
+def ofProject (project : Project) : IO Snapshot := do
+  let linked ← IO.ofExcept project.link
+  let admitted := linked.images.filterMap (·.2.admitted)
+  let rows := linked.images.flatMap (·.2.unit.members)
+  let requirements := Compiler.Package.Member.requirementsByName rows
+  return ⟨.project linked,requirements,admitted.flatMap (·.modules),(admitted.flatMap (·.paths)).toArray⟩
+
+private def Syntax.ofProject (linked : Project.Linked) : IO Syntax := do
+  let mut x : Syntax := {}
+  for (spec,img) in linked.images do
+    let id := spec.request.identity
+    let some a := img.admitted | continue
+    let label := fun disk => id ++ "/" ++ disk
+    if let some index := a.sources.index? then
+      for u in index.units do
+        if let some m := u.parsed then x := x.addModule (label u.disk) u.contents m
+      for f in index.functions do x := x.addValue (label f.path) f index.types
+    for rule in a.sources.rules do
+      if !rule.ranges.isEmpty then x := {x with bounds := x.bounds.insert rule.name rule.ranges}
+    for s in spec.request.logicalModules.getD [] do
+      let scope ← IO.ofExcept (a.sources.scope.module? s.name)
+      for (name,member) in scope.members do
+        let target := Surface.Package.memberName id s.name name
+        x := {x with shared := x.shared.insert target member.api}
+      let some disk := s.interface | continue
+      let doc := img.docs[label disk]!
+      let m ← IO.ofExcept <| Surface.parseModule disk doc.map.source .interface
+      let chars := Surface.Authoring.Document.ofString doc.map.source
+      for d in m.declarations do
+        if d.value matches .function .. then
+          let target := Surface.Package.memberName id s.name d.name.text
+          x := {x with interfaces := x.interfaces.push <| Json.mkObj [
+            ("file",toJson doc.path),("target",toJson target),("range",toJson (chars.valueRange d))]}
+  return x
+
+def Snapshot.documentKey? (s : Snapshot) (path : String) : Option String :=
+  match s.admission with
+  | .file _ files _ => (files.sourceTexts.find? (·.1 == path)).map Prod.fst
+  | .project linked => linked.images.findSome? fun (_,img) =>
+    (img.docs.toList.find? (·.2.path == path)).map Prod.fst
+
+/-- Recover editable body ranges and value contracts from the admitted sources. -/
+def Snapshot.program (s : Snapshot) : IO Program := do
+  match s.admission with
+  | .file _ files authored =>
+    let texts := Std.HashMap.ofList files.sourceTexts
+    return ⟨s,texts.map Document.parse,authored.get⟩
+  | .project linked => return ⟨s,linked.documents,← Syntax.ofProject linked⟩
+
+def load (r : Input) : IO Program := do
+  let s ← if r.packages.isEmpty then ofFile r.file r.texts
+    else ofProject (← Project.refresh {packages := r.packages} (.ofList r.texts) none)
+  s.program
+
+def Program.declarations (input : Program) : Std.HashMap (String × Nat × String) Source.Declaration := Id.run do
+  let mut sites := {}
+  for m in input.modules do
+    for d in m.declarations do
+      let some proc := d.procedure | continue
+      let name := d.sourceName?.getD (Source.Targets.name proc.name)
+      sites := sites.insert (d.header.file.getD "",d.header.number,name) d
+  return sites
+
+end Vive.Editor.Edits

@@ -2,7 +2,7 @@
 import Vive.Core.Reference.BankLifetime.Issuance
 
 namespace Vive.Core.Reference.BankLifetime
-open Scheduler (Activation World)
+open Scheduler (Activation World epoch)
 open System (Row Word)
 open References (View)
 open Interleaving (hit)
@@ -62,7 +62,6 @@ theorem Locates.drop (loc : Locates key realm a i token xs)
   refine ⟨next,{w with memory := release (.owner token xs) w.memory},?_,rfl,?_,?_,?_⟩
   · simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,raw,next,continued,bind,Except.bind,
       pure,Except.pure,banks,owner,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,at_]
-    split <;> rfl
   · simp [next,continued,slots,CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,loc.bound]
   · rintro ⟨r,held,_,age⟩
     cases Option.some.inj (held.symm.trans at_)

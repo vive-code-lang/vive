@@ -20,10 +20,11 @@ private theorem context_ok (expected : Option Var) (next : Option Ty → Solve �
   | some v => exact Checks.before (typeOf_still _) ok
   | none => exact ok none
 
-private theorem abort {k : α → Solve β} : Checks p (atSite s code msg >>= k) := by
-  constructor
-  intro _ _ _ ok
-  cases ok
+/-- Either argument reader leads to the same conversion steps. -/
+private theorem choose_after {yes no : Solve α} {next : α → Solve β} [Decidable test]
+    (left : Checks p yes) (right : Checks p no) (post : ∀ v, Still (next v)) :
+    Checks p (if test then yes >>= next else no >>= next) :=
+  Relates.choose (Checks.after left post) (Checks.after right post)
 
 local macro "read_arg " val:ident plc:ident : tactic => `(tactic|
   repeat' first
@@ -46,7 +47,6 @@ local macro "pairs " measure:term " with " val:ident plc:ident : tactic => `(tac
      rw [h]
      yields))
 
-set_option maxHeartbeats 550000 in
 theorem generate_checks {args : Array Expr}
     {value : (a : Expr) → a ∈ args → Option Var → Solve Var} {place_ : (a : Expr) → a ∈ args → Solve Var}
     (pv : ∀ a mem ctx, Checks (ofExpr a) (value a mem ctx)) (pp : ∀ a mem, Checks (ofExpr a) (place_ a mem)) :
@@ -62,28 +62,23 @@ theorem generate_checks {args : Array Expr}
   cases found <;> dsimp only
   case alternative result i =>
     split
-    · exact abort
+    · exact Checks.reject
     pairs id with pv pp
   case record ty =>
     split
-    · exact abort
+    · exact Checks.reject
     pairs id with pv pp
   case conversion ty =>
     by_cases len : args.size = 1
     · rw [dif_pos len,single args len]
-      read_arg pv pp
-      all_goals
-        with_reducible apply Checks.after
-        · first | apply pv | apply pp
-        · preserve
+      refine choose_after (pp _ _) (pv _ _ _) ?_
+      preserve
     · rw [dif_neg len]; exact Checks.failed ..
   case template fn =>
     split
-    · exact abort
+    · exact Checks.reject
     split
-    · exact abort
-    split
-    · exact abort
+    · exact Checks.reject
     with_reducible apply Checks.before (fresh_still _)
     intro v
     with_reducible apply Checks.before (require_still _)
@@ -92,14 +87,11 @@ theorem generate_checks {args : Array Expr}
   case procedure fn =>
     unfold procedure
     split
-    · exact abort
+    · exact Checks.reject
     simp only [pure_bind]
     pairs MProd.fst with pv pp
   case unknown =>
-    repeat' first
-      | with_reducible apply pv
-      | with_reducible exact abort
-      | usage_step
+    repeat' first | with_reducible apply pv | usage_step
     all_goals
       with_reducible apply steps
       · read_arg pv pp

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.DefaultsProof
+import Vive.Surface.Elaboration.NumericProof
 import Vive.Surface.Elaboration.Calls
 
 /-! Rules for Surface constraints. An operation needs a unique nominal
@@ -15,7 +16,8 @@ def Constraint.permits (c : Constraint) (env : TypeEnv) (binder : Option Ty)
   match c with
   | .numeric .. => ∃ x, domain = some x
   | .scalar .. => ty = .named "Bool" ∨ ∃ x, domain = some x
-  | .wrapping .. => ∃ x, domain = some x ∧ x.lower = 0 ∧ x.upper = 2^64-1
+  | .wrapping .. => ∃ x, domain = some x ∧ x.allowsWrapping
+  | .fullWord .. => ∃ x, domain = some x ∧ x.lower = 0 ∧ x.upper = 2^64-1
   | .signed .. => ∃ x, domain = some x ∧ x.lower < 0
   | .count .. => ∃ x, domain = some x ∧ x.lower = 0 ∧ x.upper ≤ 2^64-1
   | .bindable .. | .assignable .. => Storable ty
@@ -39,10 +41,10 @@ theorem checkType_exact (c : Constraint) (env : TypeEnv) (binder : Option Ty)
   have upper : d.upper ≤ 2^64-1 := legal.maximum
   cases c with
   | assignable | bindable => cases ty <;> simp [Constraint.permits,Storable,Constraint.checkType,accepted]
-  | numeric | scalar | signed | wrapping | count =>
+  | numeric | scalar | signed | wrapping | fullWord | count =>
     by_cases hs : binder = some ty
     · simp [Constraint.checkType,Constraint.permits,hs,accepted_ok,
-        signed_iff,zeroBased_iff,fullWord_iff r legal,upper] <;> exact fun _ _ => upper
+        signed_iff,zeroBased_iff,wrapping_iff,fullWord_iff r legal,upper] <;> exact fun _ _ => upper
     · cases he : env.domain ty <;>
         simp [Constraint.checkType,Constraint.permits,TypeEnv.isScalar,beq_iff_eq,hs,he,accepted_if,accepted_ok,word] <;> simp [accepted]
 
@@ -50,7 +52,7 @@ private theorem normalized_check {c : Constraint} (ok : c.checkType env b r ty =
     (h : Normalized r) : Normalized u := by
   cases c <;> simp only [Constraint.checkType] at ok <;>
     split at ok <;> (try split at ok) <;> cases ok <;>
-    first | exact h | exact h.signed | exact normalized_zeroBased r | exact normalized_fullWord r
+    first | exact h | exact h.signed | exact h.wrapping | exact normalized_zeroBased r | exact normalized_fullWord r
 
 /-- Side conditions test a type determined by the equations. A restriction
     alone cannot invent a nominal type. -/

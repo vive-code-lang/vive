@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import Vive.Compiler.Correspondence.Lexical.SmallStep.Requests
 
 /-! An instruction prefix in a callee either remains there or has
@@ -10,7 +11,7 @@ namespace Requested
 open Core Core.Reference
 open Region.Reference (World Local activation actual)
 open Region (Walk)
-open Region.Reference (step withStack ended step_unstack)
+open Region.Reference (step withStack ended)
 open Machine (Continuation)
 
 theorem split_stack (x : Region.Reference.State σ) (tail : List Continuation)
@@ -34,7 +35,7 @@ theorem split_stack (x : Region.Reference.State σ) (tail : List Continuation)
       | @cons _ _ y _ _ _ s rest =>
         rcases y with ⟨y,b⟩
         obtain ⟨rfl,raw⟩ := s
-        obtain ⟨v,ran,rfl⟩ := step_unstack raw
+        obtain ⟨v,ran,rfl⟩ := Provider.Step.under_iff.mp raw
         rcases ih (_,b) rest with ⟨val,first,path,eq⟩|⟨i,out,j,done,u,v,count⟩
         · exact .inl ⟨val,first,Walk.cons (left := []) ⟨rfl,ran⟩ path,eq⟩
         · exact .inr ⟨i+1,out,j,done,Walk.cons (left := []) ⟨rfl,ran⟩ u,v,by omega⟩
@@ -45,8 +46,7 @@ theorem descend (s : f.proc.code[f.pc]? = some (.step (.call n types args window
     (prep : prepareCall f.slots args windows = .ok (some (values,parents))) (found : Machine.findProc p n = .ok proc)
     (local_ : proc.decl.nativeLeaf = none) :
     ∃ k, Provider.Step p policy oracle f [] mem host (.next (Machine.frame proc values) [k] mem) host :=
-  ⟨Region.Reference.saved f args parents yes no,.ordinary (by
-    simp [Machine.advance,s,prep,found,local_,Region.Reference.saved,bind,Except.bind,pure,Except.pure])⟩
+  ⟨f.save args parents yes no, .ordinary (Machine.advance_call s prep found (by simp [local_]))⟩
 
 theorem descended (h : Provider.Step p policy oracle f [] mem host (.next g [k] out) last) :
     ∃ n types args windows yes no values parents proc, f.proc.code[f.pc]? = some (.step (.call n types args windows) yes no) ∧

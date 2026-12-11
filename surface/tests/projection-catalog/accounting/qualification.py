@@ -249,8 +249,7 @@ def _validate(report, f):
         require(type(report[key]) is str and re.fullmatch('[0-9a-f]{40}', report[key]), 'mutable source/build pin')
         same(r.rt.git_read('rev-parse', '--verify', report[key] + '^{commit}').strip(), report[key], 'unknown actual pin')
     same(r.rt.git_read('diff', report['core_tools_built_from'], report['source_revision'], '--', 'core'), '', 'stale actual Core tools')
-    same(sorted(report['source_objects']), sorted(DEPENDENCIES), 'wrong dependencies')
-    for path in DEPENDENCIES: same(r.rt.git_read('rev-parse', report['source_revision'] + ':' + path).strip(), report['source_objects'][path], 'wrong source object')
+    r.rt.check_source_objects(report, DEPENDENCIES)
     builder = f['runtime']['packet']['freezes']['fixture_builder']
     same(r.rt.git_read('rev-parse', report['source_revision'] + ':' + builder['path']).strip(), r.rt.git_read('rev-parse', builder['revision'] + ':' + builder['path']).strip(), 'changed fixture builder')
     r.c.artifact_relative(report['artifacts_relative'])

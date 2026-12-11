@@ -36,9 +36,9 @@ private theorem advance (t : Tape) (ready : (zone v b).Ready t (x.cut b)) (ch : 
     cases b <;> simp [h,i,zone,Region.past,past,Interval.next,Interval.cut,Interval.rank,active]
   rw [eq] at valid
   simp only [Advance.args,h,zone_arena,zone_dir] at ran
-  refine At.write (g.body.site 8) 14 0 rfl ?_
+  refine At.set (g.body.site 8) 0 rfl ?_
   refine At.call g.take (g.body.site 9) (fun a => ((a.set 6 out.path.slot).set 12 (reg out.used)).set 14 (reg (v.slot i)))
-    ran rfl (by exact Nat.le_refl 5) (Resident.restore_three (by simp) (by simp) (by simp) rfl) ?_
+    ran rfl (Resident.restore_three rfl) ?_
   refine At.clear (g.body.site 20) 3 rfl ?_
   exact At.rebase (consume g ok active out valid (ch.trans changed)) rfl
 
@@ -66,7 +66,7 @@ private theorem prime (blank : (s.side b).used = (zone v b).floor) (first_ : x.c
   have ready : h.Ready out (x.cut b) := by simpa [first_,start,Region.first,h] using valid
   simp only [Spine.args,h,zone_arena,zone_dir] at ran
   refine At.call g.open_ (g.body.site 7) (fun a => (a.set 6 out.path.slot).set 12 (reg out.used))
-    ran rfl (by exact Nat.le_refl 5) (restore_pair (by simp) (by simp) rfl) ?_
+    ran rfl (restore_pair rfl) ?_
   exact At.rebase (advance g ok b active out ready changed) rfl
 
 omit g fit ok active in

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Attach
 import ViveProofs.Parser.Family.Lookup.Producer
+import ViveProofs.Codes.Lookup
 import ViveProofs.Codes.Lookup.Producer.Installed
 
 /-! A source-to-graph certificate for the production spelling lookup.
@@ -41,11 +43,8 @@ structure Readback (t : ViveProofs.Surface.Translation files root) (o : Origin f
   limits : Limits labels
   installed : Installed t o labels kernel
 
-private def witness (r : Result α) : Result {x // r = .ok x} :=
-  match r with | .error e => .error e | .ok x => .ok ⟨x,rfl⟩
-
 private def library (labels : Array Key) : Result {d // Library labels d} := do
-  let ⟨fs,read⟩ ← witness (declarationFamilies "std/code_lookup.vive" Vive.Surface.Frame.CodeLookup.source)
+  let ⟨fs,read⟩ ← Result.attach (declarationFamilies "std/code_lookup.vive" Vive.Surface.Frame.CodeLookup.source)
   match found : fs[(strategy labels).family]? with
   | some d => return ⟨d,(Collection.lookup_iff read).mp found⟩
   | none => throw s!"missing standard {(strategy labels).family} family"
@@ -66,9 +65,9 @@ private def installed (t : ViveProofs.Surface.Translation files root) (o : Origi
 
 def readback (t : ViveProofs.Surface.Translation files root) (o : Origin files q) :
     Result ((k : Worker t.selected.graph q) × Readback t o k) := do
-  let ⟨r,read⟩ ← witness (request q.decl.origin (o.index+1) (Source.codeParts o.doc.header.words).1)
-  let ⟨labels,loaded⟩ ← witness (keys o.doc o.field)
-  let ⟨decl,h⟩ ← witness (Vive.Surface.Frame.CodeColumns.header o.group o.doc id)
+  let ⟨r,read⟩ ← Result.attach (request q.decl.origin (o.index+1) (Source.codeParts o.doc.header.words).1)
+  let ⟨labels,loaded⟩ ← Result.attach (keys o.doc o.field)
+  let ⟨decl,h⟩ ← Result.attach (Vive.Surface.Frame.CodeColumns.header o.group o.doc id)
   let ⟨family,lib⟩ ← library labels
   let group := groupName o.doc
   if n : Vive.Identifier.valid group true then

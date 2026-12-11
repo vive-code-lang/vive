@@ -1,8 +1,44 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CallScope
-import Vive.Surface.Frame.Operands
+import Vive.Source.Float
+import Vive.Surface.Frame.CallScope.Storage
+import Vive.Surface.Frame.Numeric
+import Vive.Surface.Frame.Operands.Paths
 
 namespace Vive.Surface.Frame
+
+/-- Numeric conversions and IEEE intrinsics can only edit through their
+    operands. A visible procedure of the same name keeps its own effects. -/
+private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
+    (bound : String → m Bool) (name : String) (arity : Nat) : m Bool := do
+  let floating := if name == "static" then arity == 1
+    else (Source.FloatIntrinsic.ofName? name).any (·.arity == arity)
+  if floating && (shapes.lookup? name).isNone then return !(← bound name)
+  unless arity == 1 do return false
+  return (← shapes.numericConstructor? bound name).isSome
+
+@[specialize] private def writes {m} [Monad m] (builtin : String → Nat → m Bool) : Expr → m Bool
+  | .call t args => do
+    unless ← builtin t.text args.size do return true
+    for arg in args do
+      if ← writes builtin arg then return true
+    return false
+  | .unary op e => if op.text == "move" then pure true else writes builtin e
+  | .propagate _ e | .field e _ => writes builtin e
+  | .index a _ b | .binary _ a b => writes builtin a <||> writes builtin b
+  | .window a _ b c => writes builtin a <||> writes builtin b <||> writes builtin c
+  | _ => pure false
+
+/-- Loan decisions keep every call, even a numeric conversion. -/
+def mayEdit (e : Expr) := Id.run (writes (fun _ _ => pure false) e)
+
+def RecordShapes.editsInput {m} [Monad m] (shapes : RecordShapes) (e : Expr)
+    (resolve : String → m String) (declared : String → m Bool) : m Bool :=
+  let bound := fun name => do
+    if (← resolve name) != name then return true
+    declared name
+  writes (fun name arity => do
+    if name.contains '.' then return false
+    shapes.numericBuiltin bound name arity) e
 
 def Callables.abstractInput (s : Callables) (ty : String) : Bool :=
   !s.parameters.isEmpty && (s.parameters.contains ty ||
@@ -52,11 +88,10 @@ def targets (backing? : Option Backing) (path : String → String) (c : Callable
       out := some n :: out
   return out
 
-/-- After local, receiver and declared calls have been ruled out, a
-    numeric constructor affects only the operands the visitor walks. -/
+/-- After local, receiver and declared calls have been ruled out, the
+    visitor accounts for all edits in a scalar call's operands. -/
 def unresolved (shapes : RecordShapes) (t : Token) (args : Array Expr) : List (Option String) :=
-  let cast := Id.run (shapes.numericConstructor? (fun _ => pure false) t.text true)
-  if args.size == 1 && cast.isSome then [] else [none]
+  if Id.run (shapes.numericBuiltin (fun _ => pure false) t.text args.size) then [] else [none]
 
 private def visit {m} [Monad m] (path : String → String) (call : Token → Array Expr → m (List (Option String)))
     (index : Nat) (edits : InputEdits) (e : Expr) : m InputEdits := do

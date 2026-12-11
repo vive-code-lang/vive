@@ -3,6 +3,7 @@ import Vive.Surface.Elaboration.Inference
 import Vive.Surface.Annotation.Decision
 import Vive.Surface.Elaboration
 import Vive.Surface.Declarations
+import Vive.Surface.Host
 
 open Vive.Surface
 
@@ -51,7 +52,7 @@ private def lateMerge : Bool := Id.run do
   if h.bindings[(5,3)]? != some (.named "A") || h.bindings[(6,3)]? != some (.named "A") then
     return false
   let .error fail := check (domainPair ++ "A(u + v); }") | return false
-  return (fail.splitOn "ambiguous conversion operand").length > 1
+  return (fail.splitOn "conflicting operand domains").length > 1
 
 #guard lateMerge
 
@@ -219,11 +220,12 @@ private def hostPaths : Except String Unit := do
       view names := r.names;
       return names[0] == r.names[1];
     }"
-  let schemas : TypeEnv := {hosts := Std.HashMap.ofList [("Row",#[("names",.hostSlice .text)])]}
+  let schemas : TypeEnv := {hosts := Std.HashMap.ofList [("Row",Host.indexFields #[("names",.hostSlice .text)])]}
   let checked ← Elaboration.check "host.vive" m schemas
   let f := checked.functions[0]!
   if let .error issue := Annotation.certify checked.types checked.instances f then throw (reprStr issue)
-  let changed := {checked.types with hosts := schemas.hosts.insert "Row" #[("names",.hostSlice (.host "Row"))]}
+  let wrong := Host.indexFields #[("names",.hostSlice (.host "Row"))]
+  let changed := {checked.types with hosts := schemas.hosts.insert "Row" wrong}
   if (Annotation.certify changed checked.instances f).isOk then throw "accepted a different host payload"
 
 #guard taskContracts.isOk

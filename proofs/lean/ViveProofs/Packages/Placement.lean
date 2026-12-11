@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Link
+import Vive.Core.CallEffects.Permissions.Proof
 import ViveProofs.Packages.BankRoots
 import ViveProofs.Packages.Workers
 import ViveProofs.Packages.Grants.Order
@@ -111,22 +113,16 @@ structure Derived (l : Placement) (p : Checked) (exports : List Export) (trusted
   facts : ∃ table, originGrants l.workers.graph = .ok table ∧
     ∀ n, Fact l.workers l.convention summaries table n (l.facts.read n)
 
-private theorem indexed (w : Workers) : ScalarInputs.Forwarding.indexed w.graph (Thunk.pure w.byName) =
-    ScalarInputs.Forwarding.indexed w.graph := by
-  unfold ScalarInputs.Forwarding.indexed
-  congr 1
-  funext n
-  exact (w.byName_eq n).trans (Vive.Core.Typing.Contracts.indexed w.graph n).symm
+variable {config : LinkConfig}
 
-private theorem configured (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l) :
-    Derived l p exports trusted summaries objects archive closed selection ∧
-      l.convention.headers = head l.workers exports separate := by
+private theorem configured (ran : Placement.prepare p exports trusted config = .ok l) :
+    Derived l p exports trusted config.recipes.summaries config.objects config.archive config.closed config.selection ∧
+      l.convention.headers = head l.workers exports config.recipes.separate := by
   obtain ⟨w,prepared,more⟩ := Result.bind_ok ran
   obtain ⟨_,hosts,more⟩ := Result.bind_ok more
-  obtain ⟨faulty,failures,more⟩ := Result.bind_ok more
+  obtain ⟨policies,permitted,more⟩ := Result.bind_ok more
+  obtain ⟨failures,workers,isolation⟩ := Checked.callPolicies_ok permitted
   obtain ⟨permits,grants,more⟩ := Result.bind_ok more
-  obtain ⟨unsafe_,workers,more⟩ := Result.bind_ok more
-  obtain ⟨isolated,isolation,more⟩ := Result.bind_ok more
   obtain ⟨c,banks,more⟩ := Result.bind_ok more
   obtain ⟨writes,saved,done⟩ := Result.bind_ok more
   cases done
@@ -138,28 +134,27 @@ private theorem configured (ran : Placement.prepare p exports trusted summaries 
     rfl
   dsimp only
   rw [cached]
-  rw [indexed]
   apply made _ header
-  exact ⟨rfl,rfl,rfl,⟨faulty,failures,rfl⟩,rfl,⟨writes,saved,rfl⟩,rfl,rfl,rfl,⟨unsafe_,workers,rfl⟩,
-    ⟨isolated,isolation,rfl⟩,rfl⟩
+  exact ⟨rfl,rfl,rfl,⟨policies.faults,failures,rfl⟩,rfl,⟨writes,saved,rfl⟩,rfl,rfl,rfl,⟨policies.workers,workers,rfl⟩,
+    ⟨policies.isolation,isolation,rfl⟩,rfl⟩
 
-theorem derived (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l) :
-    Derived l p exports trusted summaries objects archive closed selection := (configured ran).1
+theorem derived (ran : Placement.prepare p exports trusted config = .ok l) :
+    Derived l p exports trusted config.recipes.summaries config.objects config.archive config.closed config.selection := (configured ran).1
 
 /-- A boundary recipe uses the same import policy as the header planner. -/
-theorem scalar_choice (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l)
-    (n : String) : (l.facts.read n).scalarWorker = l.workers.scalarImport separate n := by
+theorem scalar_choice (ran : Placement.prepare p exports trusted config = .ok l)
+    (n : String) : (l.facts.read n).scalarWorker = l.workers.scalarImport config.recipes.separate n := by
   obtain ⟨facts,policy⟩ := configured ran
   obtain ⟨_,_,each⟩ := facts.facts
   rw [(each n).scalar,policy,scalar]
 
-theorem images_disabled
-    (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate false = .ok l) :
+theorem images_disabled (disabled : config.recipes.inlineCalls = false)
+    (ran : Placement.prepare p exports trusted config = .ok l) :
     l.images = {} := by
   unfold Placement.prepare at ran
   repeat' obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   cases Except.ok.inj ran
-  simp [Workers.rowImages]
+  simp [Workers.rowImages,disabled]
 
 private theorem named (f : String → Bool) (names : List String) (m : n ∈ names) :
     (Std.HashMap.ofList (names.map fun k => (k,f k)))[n]? = some (f n) := by
@@ -180,12 +175,12 @@ private theorem named (f : String → Bool) (names : List String) (m : n ∈ nam
 
 /-- Full and sliced requests observe the same scalar and native exclusion
     tests on every resolved header entry, even with repeated exports. -/
-theorem header_choice (ran : Placement.prepare p exports trusted summaries objects archive closed selection separate shareRows = .ok l)
+theorem header_choice (ran : Placement.prepare p exports trusted config = .ok l)
     (entry : e ∈ exports) (asked : e.headerInline) (found : l.workers.index.concrete[e.name]? = some n) :
     let w := l.workers
     let q := w.byName[n]!
     l.convention.headers.direct[n]? = some (directEntry w.graph (deps w) q true fun k =>
-      w.scalarImport separate k && !externalWorker separate q.decl.origin w.byName[k]!) := by
+      w.scalarImport config.recipes.separate k && !externalWorker config.recipes.separate q.decl.origin w.byName[k]!) := by
   let w := l.workers
   let names := exports.filterMap fun e => if e.headerInline then w.index.concrete[e.name]? else none
   have hit : n ∈ names := List.mem_filterMap.mpr ⟨e,entry,by simp [asked,w,found]⟩

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.BankLifetime.Certificate
+import Vive.Core.Reference.Interleaving.UnwindProof
 
 namespace Vive.Core.Reference.BankLifetime
 namespace Linked.Typed
@@ -7,12 +8,6 @@ open Interleaving.Hosted (Driver run Visits Respondent Stored)
 open Interleaving.Runnable (boot)
 open Scheduler (World Activation Task)
 open FrameOccupancy.Composition (Inputs)
-
-/-- Type evidence allows a storage extraction into a slot whose
-    declared layout rules out a direct array owner. -/
-def rule (p : Checked) : Classifier := fun q op => defaultRule q op || onlyValues p q op
-
-abbrev Plan (p : Checked) (name : String) := Certificate p name (rule p)
 
 def shaped (p : Checked) (a : Activation) := Stored p a.frame.proc a.frame.slots
 

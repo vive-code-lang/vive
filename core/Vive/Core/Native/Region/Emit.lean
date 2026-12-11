@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.ArithmeticRegion.Plan
-import Vive.Core.Native.Scalar
+import Vive.Core.Native.Floating
+import Vive.IEEE.Formula.Render
 import Vive.Core.Native.Operands
 import Vive.Core.CByteIO
 
@@ -26,9 +27,6 @@ private def shapeName (r : Render) := r.stem ++ "_shape"
 private def dataName (r : Render) := r.stem ++ "_data"
 private def aliasName (r : Render) (width : Nat) := s!"{r.stem}_u{8*width}"
 private def castName (r : Render) (p q : IEEE.Precision) := s!"{r.stem}_{p.spelling}_{q.spelling}"
-private def precision : IEEE.Precision → String
-  | .binary32 => "float"
-  | .binary64 => "double"
 
 private def cmpText (c : Cmp) (a b : Arg) :=
   word a ++ (match c with | .eq => " == " | .lt => " < " | .le => " <= ") ++ word b
@@ -84,8 +82,8 @@ private def checkBound (c : Optimizer.ArithmeticRegion.Check) :=
 private def Render.dataStep (r : Render) (pc : Nat) : Op → String
   | .byteLoad d v i l => s!"v{d} = {orderedWord l (r.address pc v i l false)};"
   | .byteStore v i a l => s!"{r.address pc v i l true} = {orderedWord l (word a)};"
-  | .scalar d (.fromBits p a) => s!"v{d} = vv_ieee_{p.spelling}({word a});"
-  | .scalar d (.bits p s) => s!"v{d} = vv_ieee_bits{p.width}(v{s});"
+  | .scalar d (.fromBits p a) => s!"v{d} = {p.cLoad (word a)};"
+  | .scalar d (.bits p s) => s!"v{d} = {p.cBits (value s)};"
   | .call _ _ args [] => r.numeric r.plan.calls[pc]!.get! args
   | _ => unreachable!
 
@@ -182,8 +180,8 @@ private def Render.parameters (r : Render) (e : Emitter) (phase : Phase) : Param
     else if s.live then
       if let .fp p := s.ty then
         unless shape do
-          formal := formal.push (precision p ++ " " ++ value i)
-          actual := actual.push s!"vv_ieee_{p.spelling}({a})"
+          formal := formal.push (p.cType ++ " " ++ value i)
+          actual := actual.push (p.cLoad a)
       else
         formal := formal.push s!"uint64_t v{i}"
         actual := actual.push a
@@ -206,7 +204,7 @@ private def Render.function (r : Render) (phase : Phase) (params : Parameters) :
     let s := r.slots[i]
     if s.ty.isByteView || (i < argc && s.live) then continue
     if phase == .shape && (s.ty != .word || r.plan.payload[i]! != 0) then continue
-    let ty := match s.ty with | .fp p => precision p | _ => "uint64_t"
+    let ty := match s.ty with | .fp p => p.cType | _ => "uint64_t"
     lines := lines.push (ty ++ " " ++ value i ++ ";")
   if phase == .data then
     for h : pc in [:r.plan.scales.size] do
@@ -215,7 +213,7 @@ private def Render.function (r : Render) (phase : Phase) (params : Parameters) :
   for (s,i) in r.proc.decl.args.zipIdx do
     if !s.live && (r.shapeOutput i == (phase == .shape)) then
       let result := match s.ty with
-        | .fp p => s!"vv_ieee_bits{p.width}(v{i})"
+        | .fp p => p.cBits (value i)
         | _ => value i
       lines := lines.push s!"*out{i} = {result};"
   return String.intercalate "\n" ((lines.push "return true;" |>.push "}").toList)
@@ -242,8 +240,8 @@ def emit (e : Emitter) (plan : Plan) : Emission := Id.run do
     definition := definition.push (s!"typedef uint{8*width}_t {aliasName r width} " ++
                                     "__attribute__((aligned(1), may_alias));")
   for (p,q) in casts do
-    definition := definition.push (s!"static VV_IEEE_NATIVE_LEAF {precision q} {castName r p q}" ++
-      "(" ++ precision p ++ " x) { return (" ++ precision q ++ ")x; }")
+    definition := definition.push (s!"static VV_IEEE_NATIVE_LEAF {q.cType} {castName r p q}" ++
+      "(" ++ p.cType ++ " x) { return (" ++ q.cType ++ ")x; }")
   definition := definition.push (r.function .shape (r.parameters e .shape))
   definition := definition.push "VV_IEEE_NATIVE_BEGIN"
   definition := definition.push (r.function .data (r.parameters e .data))

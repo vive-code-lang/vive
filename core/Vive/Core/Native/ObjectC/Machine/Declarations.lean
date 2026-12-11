@@ -1,9 +1,50 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ObjectC.Physical
 import Vive.Core.Native.ObjectC.Machine.Scope
-import Vive.Core.Native.ObjectC.Unit
+import Vive.Certification
+import Vive.Certification.Traversal
 
 namespace Vive.Core.Native.ObjectC.Machine
-open C.Objects.Machine (Code)
+open C.Objects.Machine (Code Block)
+open Reference (VacantLocals)
+
+/-- A Core view is carried by a const or mutable byte descriptor
+    independently of its logical stride. -/
+def declaration (ty : Ty) (name : String) := match ty.byteCarrier with
+  | .bytes | .view false _ => name == "vv_bytes"
+  | .mutbytes | .view true _ => name == "vv_mutbytes"
+  | .slice _ => name == "vv_slice"
+  | .array .. | .named .. | .ref .. => (C.Objects.Storage.named name).isNone
+  | t => (stage (.scalar t)).any fun k => decide (C.Objects.Storage.named name = some (representedAs k name))
+
+def writable (vars : C.Objects.Machine.Vars) : C.Scalar.Place → Bool
+  | .field p _ => writable vars p
+  | p => ((C.Objects.Machine.index vars p).bind (vars[·]?)).any fun v => !v.constant
+
+def writes (vs : C.Objects.Machine.Vars) : Block → Bool
+  | .ret .. | .jump .. | .branch .. => true
+  | .assign p .. | .equal p .. | .byte _ {action := .load p, ..} |
+    .object (.fill p ..) | .object (.window p ..) | .object (.project p ..) | .object (.read p ..) => writable vs p
+  | .object (.write _ g ..) => C.Objects.Machine.kind vs g.view == some "vv_mutbytes"
+  | .packed t => match t.action with
+    | .load p => writable vs p
+    | .store _ => C.Objects.Machine.kind vs t.view == some "vv_mutbytes"
+  | .fragment f => f.body.all fun action => match action with
+    | .assign (.outer p) _ | .overflow _ _ _ (.outer p) _ => writable vs p
+    | _ => true
+  | .byte _ t => C.Objects.Machine.kind vs t.view == some "vv_mutbytes"
+
+def declarations (q : CheckedProc) (c : Code) :=
+  let vars := c.worker.vars
+  decide ((vars.map (·.name)).Nodup) && (q.decl.slots.drop vars.length).all (·.placeHome.isSome) &&
+    (q.decl.slots.zip vars).all (fun (s,v) => declaration s.ty v.ty) &&
+    c.blocks.all (fun (_,b) => b.all (writes vars))
+
+def layout (q : CheckedProc) (c : Code) :=
+  c.worker.entry = C.label 0 ∧ q.decl.args.length = c.worker.params.length ∧
+    VacantLocals q q.decl.locals.length ∧ q.decl.nativeLeaf.isNone ∧ declarations q c ∧ c.worker.locals.length ≤ q.decl.locals.length
+
+instance : Decidable (layout q c) := by unfold layout; infer_instance
 
 def RealType (w : Code) (name : String) : Kind → Prop
   | .number k => C.Objects.Storage.named name = some (representedAs k name)
@@ -30,8 +71,8 @@ def readType (w : Code) (name : String) : (k : Kind) → Option (PLift (RealType
 def Declared (rs : List Record) (q : CheckedProc) (w : Code) :=
   ∀ row ∈ q.decl.slots.zip w.worker.vars, RealType w row.2.ty (kind rs row.1.ty)
 
-def types (rs : List Record) (q : CheckedProc) (w : Code) : Check (PLift (Declared rs q w)) :=
-  visit (fun row : Slot × C.Objects.Variable =>
+def types (rs : List Record) (q : CheckedProc) (w : Code) : Certification.Result (PLift (Declared rs q w)) :=
+  Certification.all (fun row : Slot × C.Objects.Variable =>
     match readType w row.2.ty (kind rs row.1.ty) with
     | some ok => .ok ok
     | none => .error ⟨q.decl.name,none,s!"different C storage at {row.2.name}"⟩) (q.decl.slots.zip w.worker.vars)

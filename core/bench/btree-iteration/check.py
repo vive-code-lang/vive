@@ -8,6 +8,9 @@ import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[2]))
+from core.tests.integration.reference_cases import Call, check_calls
+
 MAX = (1 << 64) - 1
 
 
@@ -97,7 +100,7 @@ def grade(core, out, projections=False):
     assert len(rows) == len(stock) == len(native) and native == fatal
     for name,lines in [("rust",stock),("release",native),("fatal",fatal)]:
         (out/(name+".tsv")).write_text("\n".join(lines)+"\n")
-    reference = 0
+    calls = [[], []]
     denied_clones = [0,0]
     refused_builds = 0
     held_cases = 0
@@ -118,11 +121,15 @@ def grade(core, out, projections=False):
                 refused_builds += 1
             if (i%59==0 and len(keys)<=31) or (deny>=0 and len(keys)<=9 and i%7==0) or (i%357==0 and len(keys)==64):
                 print(mode,fork,deny+1,ok,written,attempts,len(keys),len(plan),*keys,*plan,*result,file=stream)
-                reference += 1
+                entry = ("map_trace", "set_trace")[mode]
+                args = ("hex:" + keys.hex(), "hex:" + plan.hex(), fork, "hex:" + "a5" * len(result))
+                calls[mode].append(Call(entry, args, int(written) if ok == "1" else None, after=result,
+                                        attempts=int(attempts), deny=deny, fuel=10_000_000))
             held_cases += int(fork>0 and len(set(plan[fork:]))>=2)
     assert all(denied_clones) and refused_builds
-    ref = run(["lean","--run",HERE/"Reference.lean",*programs,out/"reference.tsv"]).strip()
-    assert ref == f"{reference} complete ordered iterator frames", ref
+    count = sum(len(check_calls(source.resolve(), samples, core))
+                for source, samples in zip(programs, calls, strict=True))
+    ref = f"{count} complete ordered iterator frames"
     invalid = HERE/("projected-wrong-owner.vive" if projections else "incompatible-owner.vive")
     negative = {}
     for route,args in [("check",[bins/"vive","check",invalid]),

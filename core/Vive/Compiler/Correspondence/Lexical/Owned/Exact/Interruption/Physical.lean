@@ -25,14 +25,14 @@ def suspended (a : Location σ) (e : Event σ) : Stack :=
     match a.proc.code[a.pc]? with
     | some (.step (.call _ _ args ws) y z) =>
       match prepareCall a.slots args ws with
-      | .ok (some (_,parents)) => [Provider.save a.frame args parents y z]
+      | .ok (some (_,parents)) => [a.frame.save args parents y z]
       | _ => []
     | _ => []
   | .reply .. => []
 
 @[simp] theorem suspended_enter {a : Location σ} (site : a.proc.code[a.pc]? = some (.step (.call target ty args ws) y z))
     (prep : prepareCall a.slots args ws = .ok (some (xs,parents))) :
-    suspended a (.enter target xs) = [Provider.save a.frame args parents y z] := by
+    suspended a (.enter target xs) = [a.frame.save args parents y z] := by
   simp [suspended,site,prep]
 
 inductive At (p : Program) (ctx : Session g σ) (a : Location σ) : Origin σ → Stack → Prop where
@@ -41,7 +41,7 @@ inductive At (p : Program) (ctx : Session g σ) (a : Location σ) : Origin σ �
       (found : Machine.findProc g name = .ok q) (local_ : q.decl.nativeLeaf.isSome = false)
       (outside : p.definition name = none)
       (issue : Interrupted g ctx.policy ctx.oracle (Machine.frame q xs) [] a.mem a.host cause n k) :
-      At p ctx a ⟨a.expose p,.procedure name,xs,cause,n,k⟩ [Provider.save a.frame args parents y z]
+      At p ctx a ⟨a.expose p,.procedure name,xs,cause,n,k⟩ [a.frame.save args parents y z]
   | native (fetch : a.proc.code[a.pc]? = some (.step (.call name ts args ws) y z))
       (prep : prepareCall a.slots args ws = .ok (some (xs,parents)))
       (found : Machine.findProc g name = .ok q) (leaf : q.decl.nativeLeaf = some fn)

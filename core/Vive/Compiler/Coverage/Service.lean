@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Service.Wrapper.Verify
 import Vive.Compiler.Coverage.Service.Worker
-import Vive.Compiler.Correspondence
+import Vive.Compiler.Correspondence.Reader
 
 /-! The service verdict compares the stock report at the original
 entry with the graph selected for the issued C service wrapper.
@@ -32,7 +33,7 @@ private def statement (interpreted : Bool) :=
   let claims := ["The linked entry and the graph prepared for the emitted service have the same public service text or diagnostic",
     "The selected reference invocation uses the actual service option parser and the issued native executable contains the recorded service lowering",
     "The report comparison includes each row, bank, epoch, saved word and receipt, and the final protocol observations"]
-  let scope := ["Every launch configuration, including any denial bank and epoch, at the public budget of 100000 stock scheduler ticks",
+  let scope := [s!"Every launch configuration, including any denial bank and epoch, at the public budget of {Service.Worker.fuel} stock scheduler ticks",
     "Both worker graphs are interpreted by Service.run with its declared grants, vacant slots, byte data and reference fallback for assembly",
     "The C worker semantics, C compiler, linked runtime and host are separate boundaries"]
   if interpreted then
@@ -51,7 +52,7 @@ private def wrapperClaim (c : Service.Product p trusted opts) : Value :=
        "With observation enabled the caller returns status zero and emits the decoded JSON service report, including release receipts, saved words and library results",
        "With observation disabled it returns zero on success and one on ordinary refusal. A terminal fault returns two in either mode",
        "A failed runtime configuration or applicable IEEE environment check returns two before the worker call"]
-      ["For any parsed launch options, the prepared stock service worker returns or faults within its 100000 ticks",
+      [s!"For any parsed launch options, the prepared stock service worker returns or faults within its {Service.Worker.fuel} ticks",
        "After admission the C worker supplies the projected public slot values, banks, release stream and final library state of that worker result",
        "The C compiler and runtime realize the modeled configuration, storage, collection and reporting operations. JSON object fields are compared by name, and array order is observed"]
 

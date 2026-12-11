@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification
 import Vive.Core.Typing.Rules
 
 /-! A terminating decision procedure for explicit annotations. It checks
@@ -6,15 +7,13 @@ import Vive.Core.Typing.Rules
     bound on the number of times an instruction can execute. -/
 namespace Vive.Core.Typing
 
-structure Failure where
-  procedure : String
-  pc : Option Nat
-  reason : String
-  deriving Repr
+attribute [local instance] decideDistinct
+
+export Certification (Failure)
 
 private abbrev Verdict := Except Failure Unit
 
-private def require (why : Failure) (claim : Prop) [Decidable claim] : Verdict :=
+@[inline] private def require (why : Failure) (claim : Prop) [Decidable claim] : Verdict :=
   if claim then .ok () else .error why
 
 @[simp] private theorem require_iff [Decidable claim] : require why claim = .ok () ↔ claim := by
@@ -24,7 +23,7 @@ private def require (why : Failure) (claim : Prop) [Decidable claim] : Verdict :
     (a >>= fun _ => b) = .ok () ↔ a = .ok () ∧ b = .ok () := by
   cases a <;> simp [bind,Except.bind]
 
-private def each (test : α → Verdict) : List α → Verdict
+@[specialize] private def each (test : α → Verdict) : List α → Verdict
   | [] => .ok ()
   | a :: rest => do test a; each test rest
 
@@ -44,16 +43,17 @@ theorem preflight_edge (refusal : preflight op = true) :
   · contradiction
 
 private def checkInstruction (g : Env) (notes : Notes) (size pc : Nat) (s : Point) (ins : Instr) : Verdict :=
-  let fault := Failure.mk g.caller.name (some pc)
+  let fault := Certification.Failure.mk g.caller.name (some pc)
   let fits := fun k t => k < size ∧ Flows g notes k t
   match ins with
   | .fault => .ok ()
   | .ret ok => require (fault "return occupancy or declared origin") (Returns g s.frame ok)
   | .jump k => require (fault "jump disagrees with target context") (fits k s)
   | .step op a b => do
-    require (fault "operand type, projection, or call frame") (HasOperands g op)
+    -- Inline the type and occupancy decisions to share the traversal of the operands.
+    @require (fault "operand type, projection, or call frame") (HasOperands g op) (inline inferInstance)
     require (fault "returned window has no surviving lender") (Retirable g s.frame op)
-    require (fault "operand occupancy or conflicting loan") (Reads g (retire g s.frame op) op)
+    @require (fault "operand occupancy or conflicting loan") (Reads g (retire g s.frame op) op) (inline inferInstance)
     require (fault "success disagrees with target context") (fits a (advance g s op true))
     require (fault "refusal disagrees with target context") (refuses g pc s op → fits b (advance g s op false))
     require (fault "window preflight disagrees with target context") (preflight op → fits b s)
@@ -97,16 +97,22 @@ private theorem checkSite_iff :
   cases point : notes.point q.decl.name pc <;> cases ins : q.code[pc]? <;>
     simp [checkSite,Site,point,ins,checkInstruction_iff]
 
-private def checkProc (p : Checked) (notes : Notes) (q : CheckedProc) : Verdict := do
-  let g := env p q.decl notes.plan
-  let issue := Failure.mk q.decl.name none
-  require (issue "ill-formed slot or signature") (Boundary g notes)
-  if body q then
-    require (issue "missing or incompatible entry context") (0 < q.code.size ∧ Flows g notes 0 ⟨entry g,none⟩)
-    each (checkSite g notes q) (List.range q.code.size)
-  else require (issue "expected a declaration without a body") (q.code.isEmpty = true)
+private def checkProc (p : Checked) (notes : Notes) (get : {r // r = (env p · notes.plan)})
+    (records : RecordIndex p.records) (q : CheckedProc) : Verdict :=
+  let g := get.val q.decl
+  have same : g.records = p.records := by unfold g; rw [get.property]; rfl
+  letI : Decidable (Signature g) := decideSignature g (same.symm ▸ records)
+  let issue := Certification.Failure.mk q.decl.name none
+  do
+    require (issue "ill-formed slot or signature") (Boundary g notes)
+    if body q then
+      require (issue "missing or incompatible entry context") (0 < q.code.size ∧ Flows g notes 0 ⟨entry g,none⟩)
+      each (checkSite g notes q) (List.range q.code.size)
+    else require (issue "expected a declaration without a body") (q.code.isEmpty = true)
 
-private theorem checkProc_iff : checkProc p notes q = .ok () ↔ Procedure p notes q := by
+private theorem checkProc_iff (get : {r // r = (env p · notes.plan)}) (records : RecordIndex p.records) :
+    checkProc p notes get records q = .ok () ↔ Procedure p notes q := by
+  obtain ⟨_,rfl⟩ := get
   cases present : body q <;> simp [checkProc,Procedure,present,checkSite_iff,and_assoc]
 
 private def checkProtocols (p : Checked) (notes : Notes) : Verdict :=
@@ -123,12 +129,15 @@ def check (p : Checked) (root : String) (notes : Notes) : Except Failure Unit :=
   require ⟨root,none,"entry has no Core body"⟩ (Found (p.findProc? root) (fun q => body q))
   require ⟨root,none,"ambiguous procedure or nominal type"⟩
     ((p.procs.map (·.decl.name)).Nodup ∧ (p.records.map (·.name)).Nodup)
-  each (fun r => require ⟨root,none,"ill-formed fields of " ++ r.name⟩ (Nominal p.records r)) p.records
+  let records := RecordIndex.prepare p.records
+  let find : RecordIndex p.records := ⟨fun name => records.get.val name, records.get.property⟩
+  each (fun r => @require ⟨root,none,"ill-formed fields of " ++ r.name⟩
+    (Nominal p.records r) (decideNominal find r)) p.records
   require ⟨root,none,"unjustified call preservation"⟩ (CallFrame.validates p notes.plan)
   require ⟨root,none,"a stored component lacks a required permission"⟩ (Closed p.records notes.permissions)
   require ⟨root,none,"an aliased input or its forwarded bank is writable"⟩ (Retains p notes.active notes.shared)
   checkProtocols p notes
-  each (checkProc p notes) p.procs
+  each (checkProc p notes (environments p notes.plan) find) p.procs
 
 /-- Both success and rejection agree with the independent typing judgment. -/
 theorem check_iff : check p root notes = .ok () ↔ WellTyped p root notes := by
