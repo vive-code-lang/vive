@@ -103,6 +103,34 @@ class ContextFormats(unittest.TestCase):
                     diagnostic=json.loads(result.stderr)['diagnostic']
                     self.assertEqual(diagnostic['code'],'S_NAME');self.assertEqual(diagnostic['source'],'extra.vive')
 
+    def test_frame_dependencies_preserve_private_names_in_each_file(self):
+        sources = {
+            'entry.vive': ('import helper.vive\nprivate fn add(x:word) -> r:word = x + 3\n'
+                           'fn go(x:word) -> r:word = add(plus(x)?)?\n'),
+            'helper.vive': ('private fn add(x:word) -> r:word = x + 1\n'
+                            'fn plus(x:word) -> r:word = add(x)?\n'),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = write_files(Path(directory), sources)
+            result = context.inspect(path, 'go', dependencies=True)
+            self.assertEqual(result['boundaries']['core_admission'], 'checked')
+            functions = result['functions']
+            self.assertEqual(functions['go']['calls'], ['add', 'helper.vive::plus'])
+            self.assertEqual(functions['add']['body'], '= x + 3')
+            self.assertEqual(functions['helper.vive::add']['body'], '= x + 1')
+            helper = context.inspect(path, 'helper.vive::add')
+            self.assertEqual(helper['callers'], ['helper.vive::plus'])
+            self.assertEqual(helper['revision'], result['revision'])
+            self.assertEqual(context.inspect(path, 'go', output_format='source')['files'], sources)
+
+    def test_parallel_call_reports_logical_ownership_and_both_exits(self):
+        result = context.inspect(ROOT/'core/std/tests/sync/results.vive', 'outcomes', expand=['arm'])
+        self.assertEqual(result['functions']['outcomes']['calls'], ['arm'])
+        arm = result['functions']['arm']
+        self.assertEqual(arm['parameters'][0], ['job', 'Job', 'take'])
+        self.assertEqual(arm['success'], [['ok', 'Accepted']])
+        self.assertEqual(arm['failure'], [['error', 'Rejected']])
+
     def test_value_selection_still_checks_frame_bodies(self):
         with tempfile.TemporaryDirectory() as directory:
             source = ("module mixed;\ndomain N=0..7;\npub value(n:N)->N { return n; }\n"
