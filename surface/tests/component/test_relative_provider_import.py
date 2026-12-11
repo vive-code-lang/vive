@@ -10,6 +10,21 @@ from surface.tools.native_frontend import BINARY, Diagnostic, request
 
 
 class RelativeProviderImport(unittest.TestCase):
+    def test_source_capture_cannot_authorize_an_invalid_body_or_private_name(self):
+        with tempfile.TemporaryDirectory() as directory:
+            provider = Path(directory) / 'provider.vive'
+            provider.write_text('proc mix in val n:word out?:word ok n out err n\n  return ok\nend\n')
+            self.assertNotIn('interface', request('provider-sources', path=provider))
+            with self.assertRaises(Diagnostic) as caught:
+                request('provider-snapshot', path=provider)
+            self.assertEqual(caught.exception.code, 'S_CORE_REJECTED')
+            provider.write_text('private fn hidden(val n:word) -> out:word\n  return n\n'
+                                'fn mix(val n:word) -> out:word\n  return n\n')
+            for within in (False, True, False):
+                answer = request('provider-interface', path=provider, within=within)
+                names = {row['name'] for row in answer['procedures']}
+                self.assertEqual(names, {'mix', 'hidden'} if within else {'mix'})
+
     def test_same_server_rechecks_redirects_between_loaded_imports(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

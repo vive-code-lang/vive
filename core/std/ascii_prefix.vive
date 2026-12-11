@@ -38,7 +38,7 @@ private fn prefix_view src pattern:bytes fold edit yes
     guard fold != 0 else miss
     guard a ^ b == 32 else miss
     guard (a & 0xdf) - 65 < 26 else miss
-  i += 1
+  i++
   guard i >= n else tail
   hit:
   yes = 1

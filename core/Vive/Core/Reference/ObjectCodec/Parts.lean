@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.ObjectCodec.Layout
+import Vive.Core.Reference.ObjectCodec.LayoutPath
 import Vive.Core.Reference.Interleaving.Objects
 
 namespace Vive.Core.Reference.ObjectCodec
@@ -9,45 +9,6 @@ variable {s child : ObjectShape} {off shift pos : Nat}
 def composite : ObjectShape → Bool
   | .scalar _ => false
   | _ => true
-
-theorem paired {xs : List α} {ys : List β} : (a,b) ∈ xs.zip ys ↔ ∃ i : Nat, xs[i]? = some a ∧ ys[i]? = some b := by
-  constructor
-  · intro hit
-    obtain ⟨i, bound, get⟩ := List.getElem_of_mem hit
-    rw [List.getElem_zip, Prod.mk.injEq] at get
-    exact ⟨i, List.getElem?_eq_some_iff.mpr ⟨_,get.1⟩, List.getElem?_eq_some_iff.mpr ⟨_,get.2⟩⟩
-  · rintro ⟨i, x, y⟩
-    obtain ⟨ha, rfl⟩ := List.getElem?_eq_some_iff.mp x
-    obtain ⟨hb, rfl⟩ := List.getElem?_eq_some_iff.mp y
-    have from_ := List.getElem_mem (l := xs.zip ys) (show i < (xs.zip ys).length by rw [List.length_zip]; omega)
-    simpa only [List.getElem_zip] using from_
-
-theorem product_parts (a : Nat) (fs : List ObjectShape) : parts (.product a fs) =
-    (fs.attach.zip (ObjectShape.product a fs).layout.offsets).map (Prod.map Subtype.val id) := by
-  rw [parts, ← List.zip_map_left]
-  simp
-
-theorem smaller (h : (child, shift) ∈ parts s) : sizeOf child < sizeOf s := by
-  cases s with
-  | scalar => cases h
-  | array n e =>
-    obtain ⟨_, _, eq⟩ := List.mem_map.mp h
-    cases (Prod.mk.inj eq).1
-    simp; omega
-  | product a fs =>
-    have := List.sizeOf_lt_of_mem (List.of_mem_zip h).1
-    simp; omega
-
-theorem aligned_part (ok : aligned s) (h : (child, shift) ∈ parts s) : aligned child := by
-  cases s with
-  | scalar => cases h
-  | array n e =>
-    obtain ⟨_, _, eq⟩ := List.mem_map.mp h
-    cases (Prod.mk.inj eq).1
-    simpa only [aligned] using ok
-  | product a fs =>
-    simp only [aligned, Bool.and_eq_true, List.all_eq_true] at ok
-    exact ok.2 ⟨_, (List.of_mem_zip h).1⟩ (by simp)
 
 theorem member (ok : aligned s) (h : (child, shift) ∈ parts s) (read : MemberByte pos child (off + shift)) :
     MemberByte pos s off := by

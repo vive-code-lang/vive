@@ -30,7 +30,7 @@ private def jumpTargets (code : Array Core.Instr) : Array Nat := Id.run do
 /-- Trace copied values back from direct uses. Slot numbers index the
     dependency graph. A cycle unreachable from those uses is dead. -/
 private def demanded (decl : Proc) (code : Array Core.Instr) := Id.run do
-  let size := decl.args.length + decl.locals.length
+  let size := decl.slotCount
   let mut sources : Analysis.Links := Array.replicate size []
   let mut roots := []
   let mut exits := []

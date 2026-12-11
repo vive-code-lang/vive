@@ -53,8 +53,7 @@ theorem FromFull.ctype (h : FromFull p r l) (read : Native.Layout.make p (Record
 
 theorem compiled_layout {req : LinkRequest} (run : req.compile units = .ok out) :
     ∃ p place ws hs, link units = .ok p ∧
-      Plans.Certificate p req.exports req.trusted (req.options units) (.ofList req.objectCalls) (.ofList req.archiveWorkers)
-        req.closed req.selection out place ws hs ∧
+      Plans.Certificate p req.exports req.trusted (req.config units) out place ws hs ∧
       ∀ r ∈ out.units, ∀ name g l,
         (r.prepare name = .ok (g,l) ∨
           ({r with bodies := r.inlineBodies, effects := []} : Recipe).prepare name = .ok (g,l)) →

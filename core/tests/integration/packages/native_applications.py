@@ -57,6 +57,27 @@ def platform_programs(work):
     assert path.read_bytes() == b"data"
 
 
+def value_imports(work):
+    project = shutil.copytree(HERE / "value_imports", work / "text")
+    cache = work / "cache"
+    manifest = project / "vive.toml"
+    source = manifest.read_text()
+    manifest.write_text(source.partition("[[module]]")[0])
+    error = invoke(project, cache, "check", success=False)
+    assert '"std.order"' in error and '[[module]]' in error, error
+    manifest.write_text(source)
+    built = invoke(project, cache, "build", "--kind", "shared", "-o", work / "text.so")
+    length = ctypes.CDLL(built["output"]).vive_length
+    word = ctypes.c_uint64
+    length.argtypes = [ctypes.c_char_p, ctypes.c_size_t, word, ctypes.POINTER(word)]
+    length.restype = ctypes.c_bool
+    for data, limit, expected in [(b"\xc3\xa9", 1, 1), (b"abc", 7, 3), (b"\xc3(", 4, 0)]:
+        result = invoke(project, cache, "run", "--entry", "text.length", "--inputs", "hex:" + data.hex(), str(limit))
+        assert result == {"status": "ok", "result": expected}
+        out = word()
+        assert length(data, len(data), limit, ctypes.byref(out)) and out.value == expected
+
+
 def codecs(work):
     product = invoke(HERE / "codecs", work / "cache", "build", "-o", work / "codec.so")
     native = ctypes.CDLL(product["output"])
@@ -156,4 +177,4 @@ def codecs(work):
 
 
 if __name__ == "__main__":
-    run(programs, platform_programs, codecs)
+    run(programs, platform_programs, value_imports, codecs)

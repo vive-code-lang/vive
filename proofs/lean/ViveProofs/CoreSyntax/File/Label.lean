@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Frontend
+import Vive.Frontend.Inputs
 import ViveProofs.CoreSyntax.File.Position
 import ViveProofs.CoreSyntax.Body.Position
 

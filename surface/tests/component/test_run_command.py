@@ -65,16 +65,21 @@ class RunCommand(unittest.TestCase):
                     cwd=cwd, env=env)
                 self.assertEqual(json.loads(out), dict(status='ok', value=value))
 
-    def test_run_can_still_emit_the_bound_source_map(self):
+    def test_run_map_matches_the_bound_main_or_callable_frame(self):
+        borrowed = ROOT / 'core/spec/examples/borrowed-fields.vive'
         with tempfile.TemporaryDirectory() as cwd:
-            maps = []
-            for op in ('emit-core', 'run'):
-                path = Path(cwd) / (op + '.json')
-                subprocess.check_output([ROOT / 'vive', op, SUM, '--entry', 'sum_to',
-                                         '--inputs', '10', '--map', path])
-                maps.append(json.loads(path.read_text()))
-            self.assertTrue(maps[0]['mappings'])
-            self.assertEqual(*maps)
+            for source, entry, inputs, emit in (
+                (SUM, 'sum_to', ['10'], 'emit-core'),
+                (borrowed, 'field_pair', ['hex:000100000000', '0'], 'emit-core-export'),
+            ):
+                maps = []
+                for op in (emit, 'run'):
+                    path = Path(cwd) / (op + '.json')
+                    args = [] if op == 'emit-core-export' else ['--inputs', *inputs]
+                    subprocess.check_output([ROOT / 'vive', op, source, '--entry', entry, *args, '--map', path])
+                    maps.append(json.loads(path.read_text()))
+                self.assertTrue(maps[0]['mappings'])
+                self.assertEqual(*maps)
 
     def test_package_values_roundtrip_without_sources(self):
         with tempfile.TemporaryDirectory() as cwd:

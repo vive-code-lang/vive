@@ -66,8 +66,7 @@ def payload : Parse Unit := do
   discard (referenceFields value)
 
 def Group.named (g : Group) (ts : Array Token) (i : Nat) :=
-  (g matches .arguments) && ts[i+1]?.any (·.text == ":") && !ts[i+2]?.any (·.text == ":") &&
-    ts[i]?.any (fun t => Identifier.valid t.text)
+  (g matches .arguments) && operandLabelAt ts i && ts[i]?.any (fun t => Identifier.valid t.text)
 
 /-- The ordinary range reader keeps `.. item` together. A following
     `name:` starts an override, so its preceding range is bare. -/
@@ -77,9 +76,7 @@ def cell (g : Group) : Parse Nat := do
     if g.named s.tokens (s.pos+1) then discard take
     else discard (Parser.argument true)
   else
-    if g.named s.tokens s.pos then
-      discard take
-      discard take
+    if g.named s.tokens s.pos then discard Parser.operandLabel
     payload
   return s.pos
 

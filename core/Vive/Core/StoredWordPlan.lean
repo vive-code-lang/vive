@@ -92,7 +92,7 @@ private def needed (p : CheckedProc) : Bool := Id.run do
     | some (.step (.bin .shr ..) ..) => shifted := true
     | some (.step (.bin .mulHi _ (.reg i) (.lit _)) ..)
     | some (.step (.bin .mulHi _ (.lit _) (.reg i)) ..) =>
-      if scale.isEmpty then scale := Array.replicate p.decl.slots.length size
+      if scale.isEmpty then scale := Array.replicate p.decl.slotCount size
       scale := scale.set! i pc
     | some (.step (.cmp .lt (.reg i) _) first finish) =>
       if first == pc+1 && pc+3 < finish then

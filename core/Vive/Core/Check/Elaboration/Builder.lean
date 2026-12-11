@@ -17,12 +17,6 @@ structure Builder extends PlaceOperands.Builder where
   lines : Array Line := #[]
   calls : Std.TreeMap Nat (Op × Continuation) := {}
 
-def Builder.frame (b : Builder) (visible : Proc) : Proc :=
-  if b.slots.size == b.originalArity then visible else
-    let slots := b.slots.toList
-    let arity := visible.args.length
-    {visible with args := slots.take arity, locals := slots.drop arity}
-
 @[inline] def Builder.push (b : Builder) (s : Slot) : Builder :=
   {b with toBuilder := b.toBuilder.push s}
 
@@ -49,25 +43,22 @@ def Builder.initial (visible : Proc) : Builder :=
   let slots := visible.slots.toArray
   {slots, originalArity := slots.size}
 
-/-- All calls in an unchanged frame share the same operand index. -/
-abbrev Frames (visible : Proc) :=
-  {read : OperandScope // read = OperandScope.ofProc visible}
+/-- All calls in the original frame share its name index and ordinal reads. -/
+structure Frames (visible : Proc) where
+  scope : OperandScope
+  caller : Caller
+  scope_eq : scope = .ofProc visible
+  caller_eq : caller = .ofProc visible
+
+def Frames.ofScope (visible : Proc) (scope : OperandScope) (same : scope = .ofProc visible) : Frames visible :=
+  ⟨scope,.indexed visible scope.slots,same,by rw [same]; exact Caller.indexed_eq visible⟩
 
 def Frames.ofProc (visible : Proc) : Frames visible :=
-  ⟨OperandScope.ofProc visible, rfl⟩
+  .ofScope visible (.ofProc visible) rfl
 
-@[inline] def Frames.scope (f : Frames visible) (b : Builder) : OperandScope :=
-  if b.slots.size == b.originalArity then f.val
-  else .fromNames (b.frame visible) b.slots b.positions
-
-theorem Frames.scope_eq (f : Frames visible) (b : Builder) :
-    f.scope b = OperandScope.ofProc (b.frame visible) := by
-  unfold Frames.scope
-  split
-  · rename_i eq
-    rw [Builder.frame, if_pos eq, f.property]
-  · rename_i eq
-    apply OperandScope.fromNames_eq
-    simp [Builder.frame,eq,Proc.slots]
+/-- Read a grown frame directly. Its lexical owner and type parameters
+    remain those of the visible declaration. -/
+@[inline] def Frames.read (f : Frames visible) (b : Builder) : Caller :=
+  if b.slots.size == b.originalArity then f.caller else .indexed visible b.slots
 
 end Vive.Core.Check.Elaboration

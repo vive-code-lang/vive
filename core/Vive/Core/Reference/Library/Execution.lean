@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import Vive.Core.Reference.WorkerExecution
 
 /-! Compose properties of the actual Reference instructions of a library
@@ -15,8 +16,8 @@ abbrev run (p : Checked) (policy : RunPolicy) (proc : CheckedProc) (mem : Memory
 
 theorem advance_step (site : proc.code[pc]? = some (.step op yes no))
     (ran : runOp policy s mem op = .ok ⟨ok,t,after⟩) :
-    advance p policy ⟨proc,pc,s⟩ stack mem = .ok (.next ⟨proc,if ok then yes else no,t⟩ stack after) := by
-  cases op <;> first | contradiction | simp [advance,site,ran,bind,Except.bind,pure,Except.pure]
+    advance p policy ⟨proc,pc,s⟩ stack mem = .ok (.next ⟨proc,if ok then yes else no,t⟩ stack after) :=
+  advance_of_runOp site ran
 
 theorem step (site : proc.code[pc]? = some (.step op yes no))
     (ran : runOp policy s mem op = .ok ⟨ok,t,after⟩) :

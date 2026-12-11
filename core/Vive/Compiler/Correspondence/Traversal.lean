@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Recipes
 import Vive.Compiler.Correspondence.Alignment
 import Vive.Compiler.Correspondence.Run
@@ -140,12 +141,8 @@ private def checkKey (records : List Record) (graph : Checked) (k : Recipe) (kin
   | _,none => pure ⟨fun _ _ _ desc => by cases meaning.symm.trans desc⟩
 
 def check (records : List Record) (graph : Checked) (k : Recipe) :
-    (uses : Requests) → Result (PLift (∀ use ∈ uses, CheckedKey records graph k use))
-  | [] => .ok ⟨by simp⟩
-  | (kind,t)::uses => do
-    let one ← checkKey records graph k kind t
-    let rest ← check records graph k uses
-    return ⟨List.forall_mem_cons.mpr ⟨one.down,rest.down⟩⟩
+    (uses : Requests) → Result (PLift (∀ use ∈ uses, CheckedKey records graph k use)) :=
+  Certification.all fun (kind,t) => checkKey records graph k kind t
 
 theorem field_order (kind : Keys.Kind) (r : Record) (ts : List Ty) :
     (fields kind r ts).map Prod.fst = if kind = .compareRef then r.orderFieldsAt ts else r.fieldsAt ts := by

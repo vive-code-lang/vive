@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Typing.Loans.Links
 import Vive.Core.Reference.Typing.Ownership.Host
 import Vive.Core.Reference.Typing.Ownership.Scalar
+import Vive.Core.Loans.Shared
 
 /-! A typed operation can publish a reference or slice by a projection
     or by opening a stored payload. Scalar copies and unscoped

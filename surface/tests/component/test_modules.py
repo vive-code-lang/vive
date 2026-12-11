@@ -136,7 +136,7 @@ pub main() -> Bool {
                 request('check', path=entry, provider=HERE.parents[2] / 'core/std/vector_transfer.vive')
             self.assertEqual(refused.exception.code, 'S_LIBRARY')
             outer = entry.with_name('outer.vive')
-            outer.write_text('import client.vive\n')
+            outer.write_text('import ./client\n')
             captured = Graph(outer, outer.read_bytes())
             providers = Graph(entry, entry.read_bytes()).inferred_providers
             self.assertLessEqual(set(providers), {path for path, _ in captured.files.values()})
@@ -144,7 +144,7 @@ pub main() -> Bool {
     def test_named_and_file_imports_capture_distinct_bundled_sources(self):
         with tempfile.TemporaryDirectory() as directory:
             entry = Path(directory) / 'valid.vive'
-            entry.write_text('import std.utf8 as u\nimport std/utf8.vive\n'
+            entry.write_text('import std.utf8 as u\nimport std/utf8\n'
                              'fn valid() -> result:word = u.valid("é")?\n')
             captured = Graph(entry, entry.read_bytes())
             self.assertTrue(captured.unchanged())

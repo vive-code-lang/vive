@@ -282,7 +282,25 @@ For a logical `fn` or physical `proc`, the query checks the linked Core program 
 
 Each logical parameter lists its name, type, passing mode and, when declared, its default as a decimal string. The `arm` entry takes a `Job`. Its `success` role is `ok:Accepted` and its `failure` role is `error:Rejected`. For a physical procedure, `frame` lists the declared entry and exit slots. `header` and `body` preserve the authored spelling when the procedure has its own definition. For a generated procedure, inspect the indicated source or use `--format source`.
 
-Imported procedures use selectors such as `helper.vive::step` to distinguish private names in different files. A relative path can include `..` when an import lives above the entry directory. `--dependencies` follows direct checked calls. It does not predict which implementation a dynamic call will choose.
+Imported procedures use selectors such as `helper.vive::step` to distinguish private names in different files. A relative path can include `..` when an import lives above the entry directory. `--dependencies` follows direct checked calls. For an indirect method, concrete type arguments select the implementation.
+The query identifies the method contract and, when present, its `interface`
+and `method` names. For example, in
+`./vive context std/accumulate.vive --entry accumulate_bytes`, the direct
+callee is the `push` method of `Accumulate`.
+
+When a selected procedure comes from a declaration family, its `family`
+key points to the original source in `families`. For example, the two
+[popcount procedures](../core/std/bit_count.vive) share one definition.
+
+```sh
+./vive context std/bit_count.vive --entry bits_count_ones --expand bits_count_ones32
+```
+
+The shared declaration is unexpanded. Use `--format source` to read the
+`instantiate` lines that supply the different masks and shifts.
+For `static for`, the key uses the file and header line. The declaration
+includes the selection and its body. Try
+`./vive context std/ambient_f32.vive --entry ambient_f32_add`.
 
 In a [mixed module](../core/tests/integration/typed_modules/mixed.vive),
 `--dependencies` follows calls in both directions. Here the logical `test`

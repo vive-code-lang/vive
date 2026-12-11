@@ -82,10 +82,10 @@ private def candidate (proc : CheckedProc) (supportedCode : proc.code.all suppor
       guard (i == probe && (proc.decl.slots[s]?).any (·.ty == .span))
       return s
     let header ← code.findIdx? (guardCount size)
-    let p : Config := ⟨span,base,size,probe,header,proc.decl.slots.length⟩
+    let p : Config := ⟨span,base,size,probe,header,proc.decl.slotCount⟩
     match hit : solve p (p.graph proc) with
     | some table =>
-      let plan : Plan proc := ⟨p,supportedCode,rfl,table,hit⟩
+      let plan : Plan proc := ⟨p,supportedCode,proc.decl.slots_length.symm,table,hit⟩
       guard (Range.Search.anySite code fun pc stmt => match stmt with
         | .step (.load _ s idx) .. => plan.admits pc s idx | _ => false)
       return plan

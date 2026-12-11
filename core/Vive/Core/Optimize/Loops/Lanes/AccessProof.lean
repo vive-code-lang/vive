@@ -5,7 +5,7 @@ import Vive.Core.Optimize.Loops.Lanes.SpanProof
 import Vive.Core.FieldSlice
 import Vive.Core.ByteLayout.Bounds
 import Vive.Core.RowWindows
-import Vive.Core.ByteRanges
+import Vive.Core.ByteRanges.View
 
 namespace Vive.Core.Loops.Lanes
 

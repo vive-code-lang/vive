@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Resolve.Opcode
+import Vive.Core.IR.Lanes
 
 /-!
 # Packed operation admission
@@ -11,22 +12,6 @@ operand list. Unary forms have a zero second operand in the graph.
 
 namespace ViveProofs.Arithmetic.Packed
 open Vive.Core Vive.Core.IR
-
-theorem width_iff (s : String) (w : LaneWidth) :
-    LaneWidth.parse? s = some w ↔ s = toString w.bits := by
-  constructor
-  · unfold LaneWidth.parse?
-    split <;> intro h <;> cases h <;> rfl
-  · rintro rfl
-    cases w <;> rfl
-
-theorem bits_iff (n : Nat) (w : LaneWidth) :
-    LaneWidth.ofBits? n = some w ↔ n = w.bits := by
-  constructor
-  · unfold LaneWidth.ofBits?
-    split <;> intro h <;> cases h <;> rfl
-  · rintro rfl
-    cases w <;> rfl
 
 /-- The exact list of operands for a specified pair and width. -/
 def Shape (op : LaneOp) (args : List α) (zero width a b : α) : Prop :=
@@ -65,14 +50,14 @@ theorem resolve_iff (p : Program) (scope : Check.OperandScope) (target : String)
   · intro result
     obtain ⟨⟨width,a,b⟩, call, result⟩ := Result.bind_ok result
     obtain ⟨bits, words, shape⟩ := (arguments_iff ..).mp call
-    rw [(width_iff ..).mp words] at shape
+    rw [(LaneWidth.parse?_iff ..).mp words] at shape
     obtain ⟨dst, target, result⟩ := Result.bind_ok result
     obtain ⟨x, left, result⟩ := Result.bind_ok result
     obtain ⟨y, right, result⟩ := Result.bind_ok result
     exact ⟨width, a, b, dst, x, y, shape, target, left, right, (Except.ok.inj result).symm⟩
   · rintro ⟨width, a, b, dst, x, y, shape, dest, left, right, rfl⟩
     have call := (arguments_iff op args "0" LaneWidth.parse? width a b).mpr
-      ⟨toString width.bits, (width_iff ..).mpr rfl, shape⟩
+      ⟨toString width.bits, (LaneWidth.parse?_iff ..).mpr rfl, shape⟩
     simp [call, dest, left, right, bind, Except.bind, pure, Except.pure]
 
 end ViveProofs.Arithmetic.Packed

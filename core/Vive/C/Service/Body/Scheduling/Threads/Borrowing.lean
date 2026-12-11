@@ -38,34 +38,40 @@ def Saved.validIn (s : Saved) (w : World) :=
   s.places.all (available w) && valid w s.parent.frame &&
     s.parent.callers.all (valid w ·.frame) && s.capture.all (·.args.all (passed w))
 
-def ancestor (s : State) (h : Lease) :=
-  h.saved.owner.all fun k => (live s k).any Lease.parallel
+def ancestor (s : State) (h : Saved) :=
+  h.owner.all fun k => (live s k).any Lease.parallel
 
 def alive (s : State) := (paths s.1).all fun p =>
-  (live s p).all fun h => h.saved.validIn s.2 && ancestor s h
+  match s.1.locate p with
+  | some (.joined scope _ _) =>
+    let h := Saved.ofScope s.1 p scope
+    h.validIn s.2 && ancestor s h
+  | _ => true
 
 theorem holds (ok : alive s) (h : live s p = some item) :
-    item.saved.validIn s.2 ∧ ancestor s item ∧ item.saved.owner = owner s.1 p ∧ rent s.2 item.saved = item := by
+    item.saved.validIn s.2 ∧ ancestor s item.saved ∧ item.saved.owner = owner s.1 p ∧ rent s.2 item.saved = item := by
   obtain ⟨entry,at_,key⟩ := Option.map_eq_some'.mp h
   obtain ⟨scope,_,_,where_,rfl⟩ := site at_
   have hit := List.all_eq_true.mp ok _ (includes where_)
-  rw [h] at hit
+  rw [where_] at hit
   obtain ⟨good,inside⟩ := Bool.and_eq_true_iff.mp hit
   cases key
   exact ⟨good,inside,rfl,rfl⟩
 
-private theorem common {xs : List Nat} {f g : Nat → Option Nat}
-    (pf : xs.map (fun k => (k,f k)) = xs.map (fun k => (k,g k))) (inside : i ∈ xs) : f i = g i := by
-  induction xs with
-  | nil => contradiction
-  | cons a rest ih =>
-    obtain ⟨first,tail⟩ := List.cons.inj pf
-    rcases List.mem_cons.mp inside with rfl | seen
-    · exact (Prod.mk.inj first).2
-    · exact ih tail seen
+/-- A retained scope only observes the lifetime IDs of its own cells.
+    Shared lifetime arrays agree without walking the caller stack. -/
+def Saved.sameLife (h : Saved) (x y : Array Nat) :=
+  withPtrEq x y (fun _ => h.cells.all (fun i => x[i]? == y[i]?)) (by rintro rfl; simp)
+
+theorem rent_eq : rent w h = rent z k ↔ h = k ∧ h.sameLife w.life z.life := by
+  by_cases same : h = k
+  · subst k
+    simp [rent,Saved.sameLife,withPtrEq,List.map_eq_map_iff]
+  · simp [rent,same]
 
 theorem Lease.stamp {saved : Saved} (same : rent w saved = rent z saved) (inside : i ∈ saved.cells) :
-    w.life[i]? = z.life[i]? := common (congrArg Lease.lifetimes same) inside
+    w.life[i]? = z.life[i]? :=
+  eq_of_beq (List.all_eq_true.mp (rent_eq.mp same).2 i inside)
 
 theorem preserved (before : alive s) (after : alive t) (opened : live s p = some h) (held : live t p = some h)
     (inside : i ∈ h.saved.cells) : s.2.life[i]? = t.2.life[i]? :=

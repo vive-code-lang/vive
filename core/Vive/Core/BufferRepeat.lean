@@ -37,7 +37,8 @@ def worker (name origin : String) : Proc := Id.run do
   let locals : List Slot := {name := "first",ty := t} ::
     ["size","room","stop"].map fun name => {name,ty := .word}
   return {
-    name, params := ["T"], args, locals, yes := ["dst","count","seed"], no := ["count","seed"],
+    name, params := ["T"], args, locals, requiredReadOnly := [1,2],
+    yes := ["dst","count","seed"], no := ["count","seed"],
     labels, body := steps.map fun words => {location := site, content := .text words},
     location := site, origin, isPrivate := true}
 

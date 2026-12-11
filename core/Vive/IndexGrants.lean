@@ -1,4 +1,4 @@
-import Vive.Memory
+import Vive.Memory.Events
 
 /-!
 Byte-level call admission for the LP64 frame indexer. The caller lends actual

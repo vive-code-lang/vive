@@ -1,6 +1,6 @@
 import Vive.SystemBank
 import Vive.System.ViewRuntime
-import Vive.Memory
+import Vive.Memory.Trace
 
 /-! Scoped forks over a single owned row. Allocation zero in a view program is
     relative to that row, so each root uses the actual extent of the selected

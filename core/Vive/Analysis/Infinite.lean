@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! An infinite execution is a single consistent sequence of successors.
     A set of states with an available next step in that set witnesses

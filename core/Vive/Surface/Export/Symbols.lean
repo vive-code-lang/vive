@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.HashSet.Basic
 import Vive.Surface.NameSupply
 
 namespace Vive.Surface.Export.Symbols

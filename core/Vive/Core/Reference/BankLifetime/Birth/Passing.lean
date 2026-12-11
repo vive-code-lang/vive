@@ -36,19 +36,19 @@ private theorem forward (p : path ids i x) (q : path ids i y) : x = y := by
 theorem dispatch (grant : Grants ids req wait) (unique : Singular ss ids) (width : ∀ i ∈ ids, i < rs.size) (apart : Away ids skip)
     (passed : Picked ss ids args) (held : ∀ i ∉ skip ++ ids, parked[i]! = ss[i]!) :
     Flow (frame ss rs wait skip) n
-      (pair (frame args (CallSlots.gather rs ids) req) (frame parked rs wait (skip ++ ids))) n := by
+      (pair (frame args (gatherArgs rs ids) req) (frame parked rs wait (skip ++ ids))) n := by
   apply Flow.reindex (path ids) (fun _ _ _ p q => forward p q)
   rintro (j | i) y got
-  · change (frame args (CallSlots.gather rs ids) req).get j = _ at got
+  · change (frame args (gatherArgs rs ids) req).get j = _ at got
     obtain ⟨_,want,r,bank,rfl⟩ := get.mp got
     have inside := (Array.getElem?_eq_some_iff.mp bank).1
-    rw [gatherSize] at inside
+    rw [gatherArgs_size] at inside
     let i := ids[j]
     have actual : ids[j]? = some i := getElem?_pos _ j inside
     have member := List.mem_of_getElem? actual
     have room := width i member
     have previous : rs[i]? = some r := by
-      rw [collected actual,getElem!_pos rs i room] at bank
+      rw [Range.gather_actual actual,getElem!_pos rs i room] at bank
       rw [getElem?_pos rs i room]; exact bank
     have grow := passed _ _ actual
     have obtain_ : ids.Nodup := by
@@ -66,10 +66,10 @@ theorem dispatch (grant : Grants ids req wait) (unique : Singular ss ids) (width
     rw [same] at want slot
     exact ⟨i,y,get.mpr ⟨keep.1,want,r,bank,slot⟩,⟨rfl,keep.2⟩,.same _ _⟩
 
-theorem receive (allow : Singular (CallSlots.restore ss ids us) ids)
+theorem receive (allow : Singular (restoreArgs ss ids us) ids)
     (away : Away ids wait) (size : ids.length ≤ child.size) (values : Retains args us) :
     Flow (pair (frame args child []) (frame ss rs wait (skip ++ ids))) n
-      (frame (CallSlots.restore ss ids us) (CallSlots.restore rs ids child) wait skip) n := by
+      (frame (restoreArgs ss ids us) (restoreArgs rs ids child) wait skip) n := by
   apply Flow.reindex (fun j i => route ids i j) (fun _ _ _ p q => backward p q)
   intro i y got
   obtain ⟨keep,want,r,bank,rfl⟩ := get.mp got
@@ -77,15 +77,15 @@ theorem receive (allow : Singular (CallSlots.restore ss ids us) ids)
   · obtain ⟨j,actual⟩ := List.mem_iff_getElem?.mp member
     obtain ⟨id,ys,live⟩ := owner_of_needed want (away _ member)
     have unique := allow _ member _ _ live
-    have room : i < rs.size := by simpa [restoreSize] using (Array.getElem?_eq_some_iff.mp bank).1
+    have room : i < rs.size := by simpa [restoreArgs_size] using (Array.getElem?_eq_some_iff.mp bank).1
     have bound : j < child.size := Nat.lt_of_lt_of_le (List.getElem?_eq_some_iff.mp actual).1 size
-    rw [published unique actual room,getElem!_pos child j bound,←getElem?_pos child j bound] at bank
+    rw [Range.restore_unique unique actual room,getElem!_pos child j bound,←getElem?_pos child j bound] at bank
     obtain ⟨x,found,link⟩ := follows (wait := []) (skip := []) (by simp) want bank
       (fun e => (away _ member e).elim) (received values unique actual)
     exact ⟨Sum.inl j,x,found,actual,link⟩
-  · rw [unsent member] at bank
-    have same : (CallSlots.restore ss ids us)[i]! = ss[i]! := by
-      simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,unsent member]
+  · rw [Range.restore_unpassed _ _ _ _ member] at bank
+    have same : (restoreArgs ss ids us)[i]! = ss[i]! := by
+      simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Range.restore_unpassed _ _ _ _ member]
     rw [same] at want ⊢
     exact ⟨Sum.inr i,_,present (by simp [keep,member]) want bank,⟨rfl,member⟩,.same _ _⟩
 

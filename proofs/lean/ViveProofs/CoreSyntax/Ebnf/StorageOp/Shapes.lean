@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.Closure
 import ViveProofs.CoreSyntax.StorageOp.Forms
-import ViveProofs.CoreSyntax.Ebnf.Library
 import ViveProofs.CoreSyntax.Ebnf.ByteLayout
 
 /-! Translate the declared operand roles and their operator families

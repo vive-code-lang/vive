@@ -63,7 +63,7 @@ private theorem execution_width {op : IR.Bank} (ran : System.exec op.model (Sche
   case' restore | views => obtain ⟨_,_,ran⟩ := ran
   case' copy => obtain ⟨_,_,_,_,_,_,_,_,_,_,ran⟩ := ran
   all_goals repeat' split at ran
-  all_goals cases ran <;> simp [Scheduler.physical,System.putWord]
+  all_goals cases ran <;> simp [System.putWord]
 
 private theorem sweep (d : Proc) (rows : List (Slot × Nat))
     {update : Slot × Nat → Rows → Result (ForInStep Rows)}
@@ -117,7 +117,7 @@ private theorem cleanup (ran : Scheduler.runBank cfg a w .cleanup y n = .ok (nex
       cases change; exact ⟨_,rfl,rfl,rfl⟩)
   have event : Provider.Observed a.frame.proc.decl (.bank .cleanup) a.frame.slots true endState.snd.snd := by
     rw [values]; exact .cleared
-  exact .advance event (.cleanup effects) (by simp [Scoped]) (by simpa [Scheduler.physical] using width)
+  exact .advance event (.cleanup effects) (by simp [Scoped]) (by simpa using width)
 
 private theorem copy_owner {dst src row : System.Row} (h : dst.copy? src d s n = some row) :
     ∃ old e new, dst.val = .owner e old ∧ row.val = .owner e new ∧ new.size = old.size := by
@@ -127,8 +127,8 @@ private theorem copy_owner {dst src row : System.Row} (h : dst.copy? src d s n =
 
 theorem physical_owner {i : Nat} (slot : slots[i]! = some (.owner token xs))
     (atIndex : (Scheduler.physical slots banks)[i]? = some row) : ∃ e, row.val = .owner e xs := by
-  obtain ⟨inside,rfl⟩ := List.getElem?_eq_some_iff.mp atIndex
-  simp only [Scheduler.physical,List.getElem_map,List.getElem_zipIdx,Nat.zero_add,slot]
+  rw [Scheduler.physical_at,slot] at atIndex
+  obtain ⟨_,_,rfl⟩ := Option.map_eq_some.mp atIndex
   exact ⟨_,rfl⟩
 
 private theorem installed {i : Nat} {states : System.State} {new : System.Row}

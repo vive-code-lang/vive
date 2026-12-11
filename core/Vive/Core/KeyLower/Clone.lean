@@ -1,6 +1,7 @@
 import Vive.Source.LayoutQuery
 import Vive.Identifier.Fresh
 import Vive.Core.Check.Operands
+import Vive.Core.Instantiation.Names
 import Vive.Core.KeyLower.SourceGraph
 import Vive.Core.ValueInputs
 
@@ -27,11 +28,22 @@ def snapshotName (d : Proc) (locals : List Slot) :=
   let used := Std.HashSet.ofList ((d.slots ++ locals).map (·.name))
   Identifier.fresh used.inner '_' "key_snapshot"
 
+/-- Every reconstructed instruction uses the same source and concrete names. -/
+structure ClonePlan where
+  procedure : String → Result CheckedProc
+  dispatch : ProcInstance → Result ProcInstance
+  symbols : InstanceNames
+  keyName : Keys.Kind → Ty → String
+
+abbrev ClonePlan.build (p : Checked) (named : List (ProcInstance × String))
+    (keyName : Keys.Kind → Ty → String) : ClonePlan :=
+  { procedure := p.instanceReader.procedure, dispatch := p.selectMethod, symbols := .build named, keyName }
+
 /-- Reify an instruction for rechecking. A structural key can emit
     several instructions and a temporary that snapshots its input. -/
-def reifyInstruction (p : Checked) (named : List (ProcInstance × String)) (keyName : Keys.Kind → Ty → String)
-    (d : Proc) (bindings : List (String × Ty)) (locals : List Slot) (line : Line) (ins : Instr)
-    (following : List (Instr × Nat)) : Result (List Vive.Source.Instruction × Option (Slot × String)) :=
+def reifyInstruction (plan : ClonePlan) (d : Proc) (bindings : List (String × Ty))
+    (locals : List Slot) (line : Line) (ins : Instr) (following : List (Instr × Nat)) :
+    Result (List Vive.Source.Instruction × Option (Slot × String)) :=
   let slot := fun i => (Check.slotAt d i).name
   let keyTy := fun i => (Check.slotAt d i).ty.subst bindings
   match ins with
@@ -44,8 +56,8 @@ def reifyInstruction (p : Checked) (named : List (ProcInstance × String)) (keyN
     let invoke := fun target args => Vive.Source.Instruction.invoke ⟨target, ⟨some args, []⟩, edge⟩
     match op with
     | .call name types args windows =>
-      let target ← p.selectMethod (ProcInstance.ofCall name types bindings)
-      let some symbol := named.lookup target | throw s!"missing procedure instance '{name}'"
+      let target ← plan.dispatch (ProcInstance.ofCall name types bindings)
+      let some symbol := plan.symbols.lookup target | throw s!"missing procedure instance '{name}'"
       pure ([.invoke (reifyCall slot symbol args windows edge)], none)
     -- Removing dead predecessors can change which word home is preferred
     -- at a join. Start from the comparison admitted in the checked frame.
@@ -54,31 +66,31 @@ def reifyInstruction (p : Checked) (named : List (ProcInstance × String)) (keyN
       pure ([.text ([name,wordName slot a,wordName slot b] ++ edge.words)], none)
     | .hashRef dst key =>
       let .ref t := keyTy key | throw "expected a borrowed key"
-      pure ([.text ["set", slot dst, "0"], invoke (keyName .hashRef t) [slot key, slot dst]], none)
+      pure ([.text ["set", slot dst, "0"], invoke (plan.keyName .hashRef t) [slot key, slot dst]], none)
     | .hash dst key =>
       let t := keyTy key
       if dst == key then
         let temp := snapshotName d locals
-        pure ([.text ["set", slot dst, "0"], invoke (keyName .hash t) [temp, slot dst]],
+        pure ([.text ["set", slot dst, "0"], invoke (plan.keyName .hash t) [temp, slot dst]],
           some (({ name := temp, ty := .word } : Slot),slot key))
-      else pure ([.text ["set", slot dst, "0"], invoke (keyName .hash t) [slot key, slot dst]], none)
+      else pure ([.text ["set", slot dst, "0"], invoke (plan.keyName .hash t) [slot key, slot dst]], none)
     | .choice => pure ([.text ["branch", blockName yes, blockName no]], none)
     | .equal left right =>
       if left == right then pure ([.text ["jump", blockName yes]], none)
       else
         let t := keyTy left
-        pure ([invoke (keyName .equal t) [slot left, slot right]], none)
+        pure ([invoke (plan.keyName .equal t) [slot left, slot right]], none)
     | .compareKeys dst left right =>
       let t := keyTy left
       if t == .word then
         pure ([.text ["value.cmp", slot dst, slot left, slot right], .text ["jump", blockName yes]], none)
       else if left == right then pure ([.text ["set", slot dst, "1"], .text ["jump", blockName yes]], none)
       else pure ([.text ["set", slot dst, "1"],
-        invoke (keyName .compare t) [slot left, slot right, slot dst]], none)
+        invoke (plan.keyName .compare t) [slot left, slot right, slot dst]], none)
     | .relateRefs relation dst left right =>
       let .ref t := keyTy left | throw "expected a borrowed key"
       if left == right then pure ([.text ["set", slot dst, "1"], .text ["jump", blockName yes]], none)
-      else pure ([.text ["set", slot dst, "1"], invoke (keyName (.ofRef relation) t) [slot left, slot right, slot dst]], none)
+      else pure ([.text ["set", slot dst, "1"], invoke (plan.keyName (.ofRef relation) t) [slot left, slot right, slot dst]], none)
     | _ =>
       let raw := line.words.takeWhile (fun w => w != "->" && w != "else")
       let falls := following.head?.map Prod.snd == some yes
@@ -88,9 +100,8 @@ def reifyInstruction (p : Checked) (named : List (ProcInstance × String)) (keyN
         else ([.text raw], none))
 
 /-- Reconstruct a concrete declaration before linking and checking the specialized program. -/
-def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat → String)
-    (at_ : ProcInstance) (ownName : String) (keyName : Keys.Kind → Ty → String) : Result Proc := do
-  let proc ← p.procedure at_.name
+def clone (plan : ClonePlan) (nameAt : Nat → String) (at_ : ProcInstance) (ownName : String) : Result Proc := do
+  let proc ← plan.procedure at_.name
   -- Reify positional instructions using their body-visible names. The
   -- declaration keeps the public names used for calls and both exits.
   let d := proc.decl
@@ -98,17 +109,17 @@ def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat �
   let concrete := fun (s : Slot) => { s with ty := s.ty.subst bindings }
   if d.nativeLeaf.isSome then
     let callback ← d.callback.mapM fun (name,types) => do
-      let target ← p.selectMethod (ProcInstance.ofCall name types bindings)
-      let some symbol := named.lookup target | throw s!"missing callback instance '{name}'"
+      let target ← plan.dispatch (ProcInstance.ofCall name types bindings)
+      let some symbol := plan.symbols.lookup target | throw s!"missing callback instance '{name}'"
       return (symbol,[])
     return {d with name := ownName, params := [], args := d.args.map concrete, callback}
   -- The checker elaborates a map body from its declaration after linking the mapper.
   if let some spec := d.byteMap then
-    let mapper := match named.lookup ⟨spec.mapper, []⟩ with
+    let mapper := match plan.symbols.lookup ⟨spec.mapper, []⟩ with
       | some name => name
-      | none => nameAt named.length
+      | none => nameAt plan.symbols.entries.length
     return { d with name := ownName, byteMap := some { spec with mapper } }
-  let emit := reifyInstruction p named keyName (ValueInputs.bodyScope d) bindings
+  let emit := reifyInstruction plan (ValueInputs.bodyScope d) bindings
   let rec visit (pending : List (Instr × Nat)) (locals : List Slot) (labels : List (String × Nat))
       (body : Array Line) : Result (List Slot × List (String × Nat) × Array Line) := do
     let (ins,pc) :: rest := pending | return (locals,labels.reverse,body)

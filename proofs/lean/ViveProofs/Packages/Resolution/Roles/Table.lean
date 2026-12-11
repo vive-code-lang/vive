@@ -10,7 +10,7 @@ open KeyLower Result
 
 private theorem linked (blank : p.bindings = []) (ordinary : ∀ d ∈ scope.procs, d.isMethod = false)
     (run : Methods.link p scope = .ok methods) : methods = [] := by
-  have h : Methods.localSignatures scope.procs [] = [] :=
+  have h : Methods.localSignatures scope.procs (Methods.Rows.of []) = [] :=
     List.filterMap_eq_nil_iff.mpr (fun d mem => by simp [ordinary d mem])
   unfold Methods.link at run
   rw [blank] at run

@@ -15,9 +15,6 @@ structure FileImport where
   line : Nat
   public_ : Bool := false
 
-/-- A path is distinct from a protocol or a dotted module name. -/
-def FileImport.isPath (name : String) := name.endsWith ".vive" || name.contains '/'
-
 def FileImport.parse? (line : Nat) : List String → Option FileImport
   | ["import",name,"as",alias] => some ⟨name,some alias,line,false⟩
   | ["import",name] =>
