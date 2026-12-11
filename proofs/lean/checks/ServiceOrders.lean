@@ -10,6 +10,7 @@ import ViveProofs.Concurrency.Communication.Service
     each fixed by its configuration. In the second program sending
     and retiring the receiver race for the same FIFO. -/
 open Vive.Core
+open Vive.Compiler.Service.Worker (fuel)
 open ViveProofs.Concurrency.Communication.Service
 
 private def race := "import channel
@@ -166,7 +167,7 @@ run_cmd
     let main ← IO.ofExcept (Vive.Compiler.Service.Wrapper.read c.unit c.workers true)
     let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
     let texts := (Vive.C.Service.Body.Parser.select c.unit {}).definitions
-    unless (Vive.Compiler.Service.Worker.Threads.collect defs main.body texts).isSome do
+    unless ((Vive.Compiler.Service.Worker.Threads.inspection defs main.body texts).run fuel).isSome do
       throwError "missing pthread lifecycle certificate"
     let some run := Threads.read defs {} main.body.input choose 120 | throwError "missing pthread trace"
     return run
@@ -196,7 +197,7 @@ run_cmd
   let c ← IO.ofExcept (Vive.Compiler.Service.product p)
   let main ← IO.ofExcept (Vive.Compiler.Service.Wrapper.read c.unit c.workers true)
   let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
-  unless (Vive.Compiler.Service.Worker.Channel.collect defs main.body).isSome do
+  unless ((Vive.Compiler.Service.Worker.Channel.inspection defs main.body).run fuel).isSome do
     throwError "missing FIFO history certificate"
   for (lane,values) in [(0,[7]),(1,[])] do
     let some s := Starting.run defs {} main.body (fun _ => (lane,true)) 20 | throwError "channel race failed"
@@ -211,7 +212,7 @@ run_cmd
   let c ← IO.ofExcept (Vive.Compiler.Service.product p)
   let main ← IO.ofExcept (Vive.Compiler.Service.Wrapper.read c.unit c.workers true)
   let defs := (Vive.Compiler.Service.Worker.backend c.unit).defs
-  unless (Vive.Compiler.Service.Worker.Transaction.collect defs main.body).isSome do
+  unless ((Vive.Compiler.Service.Worker.Transaction.inspection defs main.body).run fuel).isSome do
     throwError "missing transaction history certificate"
   let drive := Vive.Compiler.Service.Worker.orderAt .effect id defs
   let response ← IO.ofExcept (Vive.Compiler.Service.Worker.target drive main.body {ack := false,cancel := true} 40)

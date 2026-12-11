@@ -4,7 +4,6 @@ import Vive.C.Service.Body.Scheduling.Threads.Source
 import Vive.C.Service.Body.Scheduling.Threads.Owners
 import Vive.C.Service.Body.Scheduling.Threads.Generations
 import Vive.Compiler.Service.Worker.Schedules.Inspect
-import Vive.Compiler.Service.Launch
 
 /-!
 # Certifying the pthread lifecycle of emitted workers
@@ -24,12 +23,12 @@ structure Certificate (defs : Definitions) (main : C.Service.Wrapper) (texts : L
   sources : C.Service.Body.Parser.Pthreads.verify texts defs
   history : Schedules.Inspected defs main (C.Service.Body.Scheduling.Threads.monitor defs)
 
-def collect (defs : Definitions) (main : C.Service.Wrapper) (texts : List String) : Option (PLift (Certificate defs main texts)) := do
-  guard (defs.any fun fn => fn.proc.blocks.any fun b => b.2.last matches .fork _)
-  if raw : C.Service.Body.Parser.Pthreads.verify texts defs then
-    let ok ← Schedules.inspect defs main (C.Service.Body.Scheduling.Threads.monitor defs) Worker.fuel
-    return ⟨⟨raw,ok.down⟩⟩
-  none
+def inspection (defs : Definitions) (main : C.Service.Wrapper) (texts : List String) :
+    Schedules.Inspection defs main (Option (PLift (Certificate defs main texts))) :=
+  let fork := defs.any fun fn => fn.proc.blocks.any fun b => b.2.last matches .fork _
+  if ok : fork && C.Service.Body.Parser.Pthreads.verify texts defs then
+    .request (C.Service.Body.Scheduling.Threads.monitor defs) fun h => ⟨(Bool.and_eq_true_iff.mp ok).2,h⟩
+  else .ready none
 
 variable {defs : Definitions} {main : C.Service.Wrapper}
 

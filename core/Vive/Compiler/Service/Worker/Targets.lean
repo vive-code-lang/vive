@@ -74,8 +74,10 @@ private def cached (c : Product p trusted opts) (key : Selection) (cache : Cache
   let labels ← Worker.certify c m
   let (effects,creation) ← Worker.withCreation c m .fine
   let main := labels.image.body
-  let checked := Pair.mk labels effects creation (Threads.collect m.defs main key.definitions)
-    (Channel.collect m.defs main) (Transaction.collect m.defs main)
+  let pthreads := Threads.inspection m.defs main key.definitions
+  let protocols := (Channel.inspection m.defs main).zip (Transaction.inspection m.defs main)
+  let (threads,fifo,txn) := (pthreads.zip protocols).run Worker.fuel
+  let checked := Pair.mk labels effects creation threads fifo txn
   return (checked,⟨key,checked⟩::cache)
 
 def check (c : Product p trusted opts) (target : Profile) (cache : Cache c := []) :
