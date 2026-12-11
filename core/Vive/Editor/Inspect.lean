@@ -70,15 +70,19 @@ def inspect (doc : Document) (texts : Std.HashMap String String) (project : Opti
       let site ← if shorten then site.shorten graph (admit true) else pure site
       let reports ← trials.mapM fun line => do return site.trial line (← admit false line)
       return site.report reports
+  let inspectFiles := fun (files : Source.Files) => IO.ofExcept do
+    let graph ← Compiler.fromFiles files
+    let name ← Compiler.Entries.inFile graph doc.path entry files.surfaceModules[doc.path]?
+    atSite files graph name selector trials shorten
   if let some library := library? then
     if Surface.Preamble.present doc.map.source then
       let client ← Surface.ModuleGraph.load doc.path (some doc.map.source) texts
+      let providers ← Surface.ModuleGraph.providerPaths [library] texts
       if client.frames.isEmpty then
-        let files ← Source.load library texts.toList
+        let files ← Source.loadRoots providers texts.toList
         return ← IO.ofExcept (inspectClient files client entry selector trials shorten)
-  let files ← Source.load doc.path texts.toList
-  let graph ← IO.ofExcept (Compiler.fromFiles files)
-  let name ← IO.ofExcept (Compiler.Entries.inFile graph doc.path entry files.surfaceModules[doc.path]?)
-  IO.ofExcept (atSite files graph name selector trials shorten)
+      let (files,_) ← Source.loadEntry doc.path texts.toList (some client) providers
+      return ← inspectFiles files
+  inspectFiles (← Source.load doc.path texts.toList)
 
 end Vive.Editor
