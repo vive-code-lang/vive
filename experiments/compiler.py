@@ -1,7 +1,6 @@
 """Isolated typed arithmetic frontend and Clang bridge; not the full proposed language."""
 import ctypes
 import functools
-import json
 import re
 import shutil
 import subprocess
@@ -27,9 +26,11 @@ BUILTINS = {'wrapping_add': dict(params=[('left', 'i64'), ('right', 'i64')], res
 
 class Program(list):
     """Function sequence with optional source-domain and closed-interface metadata."""
-    def __init__(self,functions=(),domains=None):
+    def __init__(self, domains, functions=()):
         super().__init__(functions)
-        self.domains=domains or {}
+        self.domains = domains
+        self.manifest = None
+        self.public_exports = None
 
 
 class Parser:
@@ -91,7 +92,7 @@ class Parser:
         return sign*int(token)
 
     def program(self):
-        functions = Program(domains=self.domains)
+        functions = Program(self.domains)
         if self.peek() == 'module':
             self.pop(); self.name()
             while self.peek() == '.':
@@ -127,7 +128,6 @@ class Parser:
             functions.append(dict(name=name, params=params, result=result, body=self.block(),public=public))
         if not functions:
             self.fail('Expected at least one function')
-        functions.domains=self.domains
         return functions
 
     def block(self):
@@ -202,9 +202,6 @@ class Parser:
 
 
 def check(functions):
-    if getattr(functions,'domains',None):
-        from domain_frontend import infer_and_lower
-        return check(infer_and_lower(functions))
     signatures = dict(BUILTINS)
     for function in functions:
         name = function['name']
@@ -324,12 +321,16 @@ static bl_i64 bl_rem(bl_i64 a, bl_i64 b) { if (!b || (a==BL_MIN && b==-1)) __bui
 
 
 def emit(functions, exports=None):
-    counter = [0]
+    exported = set(exports or ())
+    helpers = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem'}
+    counter = 0
 
     def ordered(values, finish):
+        nonlocal counter
         names, declarations = [], []
         for value in values:
-            name = f'bl_tmp_{counter[0]}'; counter[0] += 1
+            name = f'bl_tmp_{counter}'
+            counter += 1
             names.append(name); declarations.append(f'__auto_type {name} = {value};')
         return '({ ' + ' '.join(declarations) + ' ' + finish(names) + '; })'
 
@@ -344,7 +345,6 @@ def emit(functions, exports=None):
         if kind == 'unary':
             return '((bl_bool)!' + expr(node[2]) + ')' if node[1] == '!' else 'bl_sub(0,' + expr(node[2]) + ')'
         operator, left, right = node[1], expr(node[2]), expr(node[3])
-        helpers = {'+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '%': 'rem'}
         if operator in helpers:
             return ordered([left, right], lambda args: f'bl_{helpers[operator]}({args[0]},{args[1]})')
         if operator in ('&&', '||'):
@@ -371,18 +371,26 @@ def emit(functions, exports=None):
     def signature(function):
         result = 'bl_i64' if function['result'] == 'i64' else 'bl_bool'
         args = ', '.join(('bl_i64' if t == 'i64' else 'bl_bool') + ' v_' + n for n, t in function['params']) or 'void'
-        visibility = '__attribute__((visibility("default"))) ' if exports is not None and function['name'] in exports else ''
-        storage='static ' if function.get('internal') else ''
+        visibility = '__attribute__((visibility("default"))) ' if function['name'] in exported else ''
+        storage = 'static ' if function.get('internal') else ''
         return f'{storage}{visibility}{result} bl_fn_{function["name"]}({args})'
 
-    lines = [PRELUDE] + [signature(f) + ';' for f in functions]
+    declarations, definitions = [PRELUDE], []
     for function in functions:
-        lines.append(signature(function) + ' {'); lines.extend(body(function['body'])); lines.append('}')
-    return '\n'.join(lines) + '\n'
+        head = signature(function)
+        declarations.append(head + ';')
+        definitions.append(head + ' {')
+        definitions.extend(body(function['body']))
+        definitions.append('}')
+    return '\n'.join(declarations + definitions) + '\n'
 
 
 def compile_source(source):
-    return check(Parser(source).program())
+    functions = Parser(source).program()
+    if functions.domains:
+        from domain_frontend import infer_and_lower
+        functions = infer_and_lower(functions)
+    return check(functions)
 
 
 @functools.lru_cache(maxsize=1)
@@ -403,10 +411,21 @@ def native_link_flags():
     return flags
 
 
+def default_output(source, target):
+    suffix = '.wasm' if target == 'wasm' else '.so'
+    return Path('experiments/out') / (source.stem + suffix)
+
+
 def build(source_path, target='native', profile='size', output=None, exports=None, unwind_tables='keep'):
-    source_path = Path(source_path)
-    functions = compile_source(source_path.read_text())
-    if exports is None and hasattr(functions,'public_exports'):exports=functions.public_exports
+    source = Path(source_path)
+    return build_program(compile_source(source.read_text()), target, profile,
+                         output or default_output(source, target), exports, unwind_tables)
+
+
+def build_program(functions, target, profile, output, exports=None, unwind_tables='keep'):
+    """Compile the same checked program whose entry and contracts the caller inspected."""
+    if exports is None:
+        exports = functions.public_exports
     if exports is not None:
         exports=sorted(set(exports))
         missing=set(exports)-{f['name'] for f in functions if not f.get('internal')}
@@ -414,7 +433,7 @@ def build(source_path, target='native', profile='size', output=None, exports=Non
     clang = shutil.which('clang')
     if not clang:
         raise Diagnostic('T001', 'Clang is required for the feasibility bridge')
-    output = Path(output) if output else Path('experiments/out') / (source_path.stem + ('.wasm' if target == 'wasm' else '.so'))
+    output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     c_path = output.with_suffix('.c'); c_path.write_text(emit(functions,exports))
     flags = {'dev': ['-O0', '-g'], 'size': ['-Oz', '-Wl,--strip-all'], 'speed': ['-O3', '-Wl,--strip-all']}[profile]
@@ -460,7 +479,7 @@ def build(source_path, target='native', profile='size', output=None, exports=Non
         attempts.append(dict(optimization=next(arg for arg in command if arg.startswith('-O')),
                              bytes=output.stat().st_size,seconds=time.perf_counter()-started,command=command))
     return dict(artifact=str(output), bytes=output.stat().st_size, target=target, profile=profile, command=command,
-                implementation='numeric-domain-subset-v1' if hasattr(functions,'manifest') else 'arithmetic-feasibility-subset-v2', generated_c=str(c_path),
+                implementation='numeric-domain-subset-v1' if functions.domains else 'arithmetic-feasibility-subset-v2', generated_c=str(c_path),
                 exports=exports if exports is not None else [f['name'] for f in functions],
                 backend_attempts=attempts,selection='smallest linked bytes; equal-size preference O3, Os, Oz' if target=='native' and profile=='size' else 'fixed optimization level',
                 unwind_tables=unwind_tables if target=='native' else 'not-applicable',
@@ -468,20 +487,22 @@ def build(source_path, target='native', profile='size', output=None, exports=Non
 
 
 def run(source_path, value=10, entry='kernel', profile='size'):
-    functions = compile_source(Path(source_path).read_text())
+    source = Path(source_path)
+    functions = compile_source(source.read_text())
     function = next((f for f in functions if f['name'] == entry), None)
     if not function or [t for _, t in function['params']] != ['i64'] or function['result'] != 'i64':
         raise Diagnostic('T003', 'Run requires an entry with one i64 parameter and i64 result')
-    if hasattr(functions,'public_exports') and entry not in functions.public_exports:
-        raise Diagnostic('T003','Run requires a public entry in the numeric-domain subset')
+    if functions.domains and not function.get('public'):
+        raise Diagnostic('T003', 'Run requires a public entry in the numeric-domain subset')
     if value < -9223372036854775808 or value > 9223372036854775807:
         raise Diagnostic('E0107', 'Run input exceeds i64')
-    if function.get('parameter_contracts'):
-        contract=function['parameter_contracts'][0]
-        if contract in getattr(functions,'source_domains',{}):
-            low,high=functions.source_domains[contract]
-            if not low<=value<=high:raise Diagnostic('E0304',f'Input {value} is outside {contract} [{low}, {high}]')
-    result = build(source_path, profile=profile)
+    if functions.domains:
+        contract = function['parameter_contracts'][0]
+        if contract in functions.domains:
+            low, high = functions.domains[contract]
+            if not low <= value <= high:
+                raise Diagnostic('E0304', f'Input {value} is outside {contract} [{low}, {high}]')
+    result = build_program(functions, 'native', profile, default_output(source, 'native'))
     library = ctypes.CDLL(str(Path(result['artifact']).resolve()))
     callable_fn = getattr(library, 'bl_fn_' + entry)
     callable_fn.argtypes = [ctypes.c_longlong]; callable_fn.restype = ctypes.c_longlong
