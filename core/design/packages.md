@@ -3965,6 +3965,11 @@ checkouts keep their own copies, and staged files remain usable.
 
 Repeat a build with the same cache and inspect its JSON report. For a no-op
 build the driver can validate the output with a file stat and report `cache_hit`.
+For GNU-style options such as `--cflag=@compile.rsp` and `--ldflag=-Wl,@link.rsp`,
+the driver tracks the response files, including nested `@file` arguments.
+Editing only a linker response file relinks the product and reuses its objects.
+Changing `CPATH` or `C_INCLUDE_PATH` recompiles the workers because the same
+include can select a different header.
 
 | Report fields | What caused work |
 | --- | --- |
