@@ -8,8 +8,12 @@ namespace Vive.Compiler.Service.Launch
 open Core Reference Interleaving
 open Runtime.Service (RunOptions)
 
-def args (q : CheckedProc) : Slots := Array.replicate q.decl.args.length none
-def memory (p : Checked) : Memory := {regions := p.byteData.map ByteArray.mk}
+def initial (g : Checked) (q : CheckedProc) (grants : Runtime.Service.Grants) :=
+  Scheduler.boot q (args q) grants (memory g) 17
+
+def stock (g : Checked) (q : CheckedProc) (grants : Runtime.Service.Grants) (cfg : RunOptions) :=
+  let s := initial g q grants
+  play g 0 Worker.fuel s.1 s.2 cfg
 
 def text (q : CheckedProc) (out : Scheduler.Outcome) (ok : Bool) (slots : Slots) :=
   let rows := (Scheduler.physical slots out.banks).take q.decl.args.length
@@ -21,30 +25,45 @@ def encode (q : CheckedProc) (out : Scheduler.Outcome) : Result String :=
   | .returned b slots => .ok (text q out b slots)
 
 def report (q : CheckedProc) (s : Result Stock) := do
-  encode q (← Schedule.finish 100000 (← s))
+  encode q (← Schedule.finish Worker.fuel (← s))
 
 theorem reads (entry : Vive.Compiler.Service.entry g.declineAssembly = .ok (q,grants)) :
-    run g cfg =
-      let p := g.declineAssembly
-      let s := Scheduler.boot q (args q) grants (memory p) 17
-      report q (Schedule.run p cfg (policy cfg) s.1 s.2 (List.range' 0 100000)) := by
+    run g cfg = report q (stock g.declineAssembly q grants cfg) := by
   obtain rfl := (Authority.entry_spec entry).issued
   simp only [run,entry,bind,Except.bind]
   rw [Schedule.execute_eq]
-  simp only [←List.range_eq_range',report,memory,args,policy]
+  simp only [stock,initial,play,←List.range_eq_range',report]
   generalize Schedule.run _ _ _ _ _ _ = raw
   cases raw <;> rfl
 
-def explore (g : Checked) (s : Domain) (done : Continue s (run g) f) : Build s f :=
+/-- Each reader projects the same checked entry and stock execution. -/
+def observeStock (g : Checked) (invalid : String → α) (accept : CheckedProc → Result Stock → α)
+    (cfg : RunOptions) : α :=
+  match entry g.declineAssembly with
+  | .error why => invalid why
+  | .ok (q,grants) => accept q (stock g.declineAssembly q grants cfg)
+
+def exploreStock (g : Checked) (invalid : String → α) (accept : CheckedProc → Result Stock → α) (s : Domain)
+    (done : Continue s (observeStock g invalid accept) f) : Build s f :=
   match found : entry g.declineAssembly with
-  | .error why =>
-    done s (.error why) (fun _ v => v) (fun _ _ => by simp [run,found,bind,Except.bind])
+  | .error why => done s (invalid why) (fun _ h => h) (fun _ _ => by simp only [observeStock,found])
   | .ok (q,grants) =>
-    let initial := Scheduler.boot q (args q) grants (memory g.declineAssembly) 17
-    trace g.declineAssembly 0 100000 initial.1 initial.2 s fun t raw sub answer =>
-      done t (report q raw) sub (fun cfg ok => by
-        rw [reads found]
-        exact congrArg (report q) (answer cfg ok))
+    let start := initial g.declineAssembly q grants
+    trace g.declineAssembly 0 Worker.fuel start.1 start.2 s fun part raw sub seen =>
+      done part (accept q raw) sub (fun cfg ok => by
+        simp only [observeStock,found]
+        exact congrArg (accept q) (seen cfg ok))
+
+private theorem observed : run g cfg = observeStock g Except.error report cfg := by
+  unfold observeStock
+  split
+  · rename_i _ missing
+    simp [run,missing,bind,Except.bind]
+  · exact reads (by assumption)
+
+def explore (g : Checked) (s : Domain) (done : Continue s (run g) f) : Build s f :=
+  exploreStock g Except.error report s fun part answer sub seen =>
+    done part answer sub (fun cfg ok => observed.trans (seen cfg ok))
 
 /-- A finite response table, including a concrete configuration for each row. -/
 def observations (g : Checked) : Profiles {} (run g) [] :=

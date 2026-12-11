@@ -56,29 +56,19 @@ def bound? (src : Program) (p : Checked) (name : String) (q : CheckedProc) (reso
 theorem entry_inputs (taken : Compiler.Service.entry p = .ok (q,g)) : g = Runnable.grants q ∧
     FrameOccupancy.Composition.Inputs p.records q.decl (Array.replicate q.decl.args.length none) := by
   have checked := Authority.entry_spec taken
-  refine ⟨checked.issued,by simp,?_,?_,?_⟩
-  · intro i a got
-    rw [checked.vacant a (List.mem_of_getElem? got)]
-    simp [(List.getElem?_eq_some_iff.mp got).1]
-  · intro _ a got present
-    rw [checked.vacant a (List.mem_of_getElem? got)] at present
-    contradiction
-  · intro _ a got present
-    rw [checked.vacant a (List.mem_of_getElem? got)] at present
-    contradiction
+  exact ⟨checked.issued,checked.inputs⟩
 
 /-- The shipped service runner starts with the checked vacant inputs,
     the graph's byte literals and a configuration-dependent allocator. -/
 theorem Completion.service (done : Completion p.declineAssembly q bound)
     (main : p.declineAssembly.findProc? "main" = some q) (entry : (Compiler.Service.entry p.declineAssembly).isOk)
-    (enough : bound ≤ 100000) (cfg : RunOptions) : ∃ report, Compiler.Service.run p cfg = .ok report := by
+    (enough : bound ≤ Compiler.Service.Worker.fuel) (cfg : RunOptions) : ∃ report, Compiler.Service.run p cfg = .ok report := by
   obtain ⟨⟨_,g⟩,ready⟩ := Runnable.result entry
   cases Option.some.inj (main.symm.trans (Authority.entry_spec ready).root)
   obtain ⟨rfl,typed⟩ := entry_inputs ready
-  let policy : RunPolicy := {maxElements := if cfg.allocation then ({} : RunPolicy).maxElements else 0}
-  let mem : Memory := {regions := p.declineAssembly.byteData.map ByteArray.mk}
-  obtain ⟨out,run,tag,slots,ok,_⟩ := done.stock cfg policy _ mem 100000 typed enough
-  dsimp only [policy,mem] at run
+  obtain ⟨out,run,tag,slots,ok,_⟩ := done.stock cfg (Compiler.Service.Launch.policy cfg)
+    (Compiler.Service.Launch.args q) (Compiler.Service.Launch.memory p.declineAssembly)
+    Compiler.Service.Worker.fuel typed enough
   simp only [Compiler.Service.run,ready,run,ok,bind,Except.bind]
   exact ⟨_,rfl⟩
 
