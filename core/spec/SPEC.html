@@ -170,7 +170,9 @@ entry-item = formal | frame-ref | capability ;
 signature-list = &quot;-&quot; | entry-item, { entry-item } ;
 exit-item = NAME, [ &quot;:&quot;, TYPE ] | frame-ref | capability ;
 exit-list = &quot;-&quot; | &quot;=&quot;, { exit-item } | exit-item, { exit-item } ;
-procedure = [ &quot;private&quot; ], &quot;proc&quot;, NAME, [ &quot;cold&quot; ], [ &quot;deadlock_free&quot; ], &quot;in&quot;, signature-list,
+typed-slot-group = [ &quot;val&quot; ], { NAME, [ &quot;?&quot; ] }, NAME, [ &quot;?&quot; ], &quot;:&quot;, TYPE, [ &quot;,&quot; ] ;
+procedure = [ &quot;private&quot; ], &quot;proc&quot;, NAME, [ &quot;cold&quot; ], [ &quot;deadlock_free&quot; ],
+            ( &quot;in&quot;, signature-list | &quot;(&quot;, { typed-slot-group }, &quot;)&quot; ),
             &quot;ok&quot;, exit-list, &quot;err&quot;, exit-list, NL, { line }, &quot;end&quot;, NL ;
 line = [ NAME, &quot;:&quot; ], [ instruction ], NL ;
 instruction = primitive, [ edges ]
@@ -973,7 +975,24 @@ proc forward&lt;T&gt; in item:T output?:T ok output err -
   return ok
 end
 </code></pre>
-<p>Typed headers use <code>name:Type</code> for a live input and <code>name?:Type</code> for a vacant slot. Exit lists name live arguments, without repeating their types. <code>=</code> retains the live inputs and may append additional argument names: <code>ok = result</code> also returns the initially vacant <code>result</code> argument. All exit names must be unique and refer to arguments.</p>
+<p>A typed entry can use parentheses. Each group ends with a type.
+<code>proc divide(n d out?:word) ok = out err =</code> declares three word slots.
+Only <code>out</code> starts vacant. <code>=</code> keeps the live inputs on that exit, so
+success also publishes <code>out</code> and refusal leaves it vacant. A retained
+input can change value. Each exit name must be unique and refer to an
+argument.</p>
+<ul>
+<li><code>(val x y:word, low? high?:word)</code> passes both inputs by value and
+  reserves two results. The mode and type apply to the whole group.
+  The vacancy marker <code>?</code> belongs to one name. Groups are separated by
+  whitespace and may end in a comma. <code>()</code> is an empty entry.</li>
+<li>With <code>in</code>, each annotation applies to one slot. <code>in x y:word</code>
+  starts <code>x</code> vacant and <code>y</code> live. <code>(x y:word)</code> starts both live.
+  Use <code>in</code> for untyped places, frame references and protocol grants.</li>
+<li>Both spellings use the same <code>ok</code> and <code>err</code> clauses. The storage
+  grammar uses <code>GROUPED-SLOTS</code> for the sequence of typed groups in
+  parentheses. <a href="examples/borrowed-fields.vive">Two byte-order results</a></li>
+</ul>
 <p>Before the first instruction or label, declare scratch slots with <code>locals</code>.
 In <code>locals i j:word left right:owner</code>, the first two slots hold words and
 the last two hold owners. All four start vacant. A type applies back to
@@ -1279,7 +1298,8 @@ vtable-member = NAME, { [ &quot;edit&quot; ], typed-slot } ;
 vtable-members = vtable-member, { &quot;|&quot;, vtable-member } ;
 storage-vtable = [ &quot;private&quot; ], &quot;record&quot;, NAME, &quot;vtable&quot;, vtable-members, NL ;
 storage-alias = &quot;type&quot;, GENERIC-NAME, &quot;=&quot;, storage-type, NL ;
-storage-signature = &quot;in&quot;, TYPED-SLOTS, &quot;ok&quot;, LIVE-NAMES, &quot;err&quot;, LIVE-NAMES, NL ;
+storage-signature = ( &quot;in&quot;, TYPED-SLOTS | &quot;(&quot;, GROUPED-SLOTS, &quot;)&quot; ),
+                    &quot;ok&quot;, LIVE-NAMES, &quot;err&quot;, LIVE-NAMES, NL ;
 storage-header = GENERIC-NAME, [ &quot;cold&quot; ], [ &quot;deadlock_free&quot; ], storage-signature ;
 storage-proc-header = [ &quot;private&quot; | &quot;policy&quot; ], &quot;proc&quot;, storage-header ;
 storage-proc = storage-proc-header, storage-body, &quot;end&quot;, NL ;
