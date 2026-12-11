@@ -3,7 +3,7 @@ import Vive.Surface.Provider.Residents
 import Vive.Surface.Provider.Signatures
 import Vive.Surface.Host
 import Vive.Surface.Operations.Duties
-import Vive.Surface.Ownership.Model
+import Vive.Surface.Ownership.Carriers
 import Vive.Surface.Ownership.Signatures
 import Vive.Surface.Layout
 
