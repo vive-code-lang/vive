@@ -520,7 +520,7 @@ fn caller(low:&Delta, high:&u16) -> a b c:word
         assert not fn(low, c.byref(c.c_uint16(256)), *(c.byref(WORD()) for _ in range(3)))
         self.check_framed()
         self.source.write_text(source.replace("z := u8(high)?", "z:u8 := high"))
-        self.assert_rejected([VIVE, "check", self.source], "u8", "u16")
+        self.assert_rejected([VIVE, "check", self.source], "'z' expects u8", "u16", "u8(high)")
 
     def test_lend_read_only_scalar(self):
         fn = self.export("""private fn read(src:&word): word = src

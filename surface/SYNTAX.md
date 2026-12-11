@@ -731,9 +731,10 @@ To update both later, write `left = right = sample(edit pos)?`. If the
 call refuses, both places keep their old values. Edits to `pos` still
 take effect. A value shared this way must permit copying.
 
-An integer result can widen to the declared type. To narrow a `word`
-returned by `read(n)`, write `x y:u32 := u32(read(n)?)?`. The call
-runs once. The conversion refuses if the result exceeds `u32.max`.
+An integer can widen to the declared type. To narrow a `word` named
+`n`, write `x:u32 := u32(n)?`. For a call, write
+`x y:u32 := u32(read(n)?)?`. The call runs once. The conversion
+refuses if the value exceeds `u32.max`.
 [Typed call example](../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 Use `:=` to introduce several locals with different types in one scope.

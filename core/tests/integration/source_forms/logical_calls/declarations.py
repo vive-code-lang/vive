@@ -398,6 +398,11 @@ fn caller(n:word) -> a b c:word
         self.source.write_text(source.replace("u32(read(n)?)?", "read(n)?"))
         self.assert_rejected([VIVE, "check", self.source],
                              "'x' expects u32", "'read' returns word", "u32(value)")
+        self.source.write_text("""private fn read(n:word): word = n
+fn caller(n:word) -> a b:u32
+  return read(n)?, 0
+""")
+        self.assert_rejected([VIVE, "check", self.source], "The result expects u32", "'read' returns word")
 
     def test_local_types(self):
         (self.work / "lane.vive").write_text("""types Lane: Packet Header

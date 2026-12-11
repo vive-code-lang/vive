@@ -1072,10 +1072,10 @@ value. Each remaining name receives a copy of `a`. The initializer
 must supply one value, and its type must permit copying. An explicit
 `let` can declare additional groups after a comma.
 
-An integer call result can widen to a declared type that admits every
-value of the result's domain. To narrow a `word` to a `u32`, use
-`x y:u32 := u32(read(n)?)?`. The call and checked conversion each
-run once. On refusal neither local is initialized.
+An integer input or call result can widen to a declared type that
+admits every value of its domain. To narrow a `word` to a `u32`, use
+`x y:u32 := u32(n)?` or `x y:u32 := u32(read(n)?)?`. The initializer
+checks the conversion once. On refusal neither local is initialized.
 [Typed call example](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 In a logical procedure, `a b := p(x)?` binds both results in the

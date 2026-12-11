@@ -312,6 +312,9 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
           let out ← match dest with | some out => pure out | none => freshSlot ty
           readInteger e.site out (← eval.word e) r
           return out
+        if let (.name t, some out, .checked) := (e,dest,r.fit) then
+          if r.referent?.isSome || shapes.isInteger from_ then
+            conversionError t out ty s!"'{t.text}' has type {from_}" t.text
   if e matches .field .. | .index .. then
     if let some path ← hostPath? e then
       let out ← readHost eval.coordinateInput path dest

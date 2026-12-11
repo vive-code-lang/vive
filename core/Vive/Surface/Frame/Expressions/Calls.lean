@@ -377,10 +377,7 @@ private def publishSuccess (t : Token) (callee : Callable) (success : List Sourc
       match conversion with
       | .integer domain => integerInto t.toSite (some domain) out result
       | .boolWord => emit t.toSite ["bool-word",out,result]
-      | .requiresCast actual =>
-        let place := if out == anonymousResult then "The result" else s!"'{out}'"
-        syntaxP <| parseError t "S_TYPE"
-          s!"{place} expects {ty}. '{t.text}' returns {actual}. Use {ty}(value) to check the conversion."
+      | .requiresCast actual => conversionError t out ty s!"'{t.text}' returns {actual}"
       return #[out]
   if destinations.isEmpty then return published
   for (src,dst) in published.zip destinations do publishResult t.toSite dst src
