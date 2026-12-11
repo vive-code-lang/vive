@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Arguments
+import Vive.Core.Result.Lists
 
 namespace Vive.Core.Native
 namespace Argument
@@ -21,21 +22,6 @@ def sourceType (caller : CheckedProc) (i : Nat) : Result Ty :=
   | some slot => .ok slot.ty
   | none => .error "missing source slot"
 
-private theorem mapArguments {f : α → Result β} {xs : List α} {ys : List β} (ok : xs.mapM f = .ok ys) :
-    ys.length = xs.length ∧ ∀ j : Nat, ∀ b, ys[j]? = some b → ∃ a, xs[j]? = some a ∧ f a = .ok b := by
-  induction xs generalizing ys with
-  | nil => cases ok; simp
-  | cons x xs ih =>
-    rw [List.mapM_cons] at ok
-    obtain ⟨v,first,remainder⟩ := Result.bind_ok ok
-    obtain ⟨vs,rest,r⟩ := Result.bind_ok remainder
-    cases Except.ok.inj r
-    obtain ⟨size,at_⟩ := ih rest
-    refine ⟨by simp [size],?_⟩
-    rintro (_|j) b h
-    · cases Option.some.inj h; exact ⟨x,rfl,first⟩
-    · exact at_ j b h
-
 structure Layout (xs : List Nat) (ws : List CallWindow) (plan : List Argument) : Prop where
   size : plan.length = xs.length
   place : ∀ j : Nat, ∀ a, plan[j]? = some a →
@@ -47,12 +33,11 @@ theorem layout (prepared : arguments types views values formals xs ws = .ok plan
     (arity : xs.length = formals.length) :
     Layout xs ws plan ∧ ∀ j : Nat, ∀ a, plan[j]? = some a →
       (formals[j]?).map (fun s => s.ty) = some a.ty ∧ a.byValue = values.contains j := by
-  obtain ⟨size,at_⟩ := mapArguments prepared
-  have count : plan.length = xs.length := by simpa [arity] using size
+  have count : plan.length = xs.length := by simpa [arity] using Result.mapM_length prepared
   have each (j : Nat) (a : Argument) (hit : plan[j]? = some a) :
       (xs[j]? = some a.slot ∧ a.window = (ws.find? (·.position == j)).map fun w => (w,w.needsBounds xs ws)) ∧
       (formals[j]?).map (fun s => s.ty) = some a.ty ∧ a.byValue = values.contains j := by
-    obtain ⟨pair,row,made⟩ := at_ j _ hit
+    obtain ⟨pair,row,made⟩ := Result.mapM_source prepared hit
     obtain ⟨inside,h⟩ := List.getElem?_eq_some_iff.mp row
     simp only [List.getElem_zipIdx,List.getElem_zip,Nat.zero_add] at h
     rw [←h] at made

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Issued.Inputs
 import Vive.Core.ExclusiveSlices.Generation
+import Vive.Core.Result.Lists
 
 namespace ViveProofs.Packages.Codec.Issued
 open Vive.Core
@@ -34,23 +35,6 @@ private theorem generated (h : ValueInputs.addGenerated d ns = .ok r) : Adapter 
   obtain ⟨⟨_,_⟩,_,h⟩ := bind_ok h
   cases h; exact id
 
-private theorem mapped_size {xs : Array α} {f : α → Result β} (ok : xs.mapM f = .ok ys) : ys.size = xs.size := by
-  have count {a : List α} {b : List β} (run : a.mapM f = .ok b) : b.length = a.length := by
-    induction a generalizing b with
-    | nil => cases run; rfl
-    | cons x xs ih =>
-      rw [List.mapM_cons] at run
-      obtain ⟨_,_,run⟩ := bind_ok run
-      obtain ⟨_,made,run⟩ := bind_ok run
-      cases run
-      exact congrArg Nat.succ (ih made)
-  rcases xs with ⟨xs⟩
-  rcases ys with ⟨ys⟩
-  rw [List.mapM_toArray] at ok
-  cases h : xs.mapM f <;> simp [h,Functor.map,Except.map] at ok
-  subst ys
-  exact count h
-
 private theorem group (given : d ∈ xs) (done : lowerProc records scope ids edits n pairs bound d = .ok g) :
     ∀ q ∈ g.members, WorkerOrigin xs q := by
   by_cases empty : (children d).isEmpty
@@ -62,7 +46,7 @@ private theorem group (given : d ∈ xs) (done : lowerProc records scope ids edi
     cases done
     simp only [Group.members,List.mem_singleton,forall_eq]
     refine .rewrite _ given rfl ?_
-    exact mapped_size rows
+    exact Result.mapM_size rows
   · have h := Bool.eq_false_iff.mpr empty
     unfold lowerProc at done
     dsimp only at done
