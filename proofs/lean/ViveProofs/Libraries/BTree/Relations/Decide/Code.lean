@@ -100,9 +100,9 @@ theorem picked (res : answer (t.holds w 0 0) b) (plan : Plan t w []) : valid t w
 theorem immediate (g : Layout p q key) (out : answer (t.holds w 0 0) b) (h : Plan t w []) (s : Bank) :
     PC p pol q t w m (if b then 18 else 20) (base t w s) := by
   cases b
-  · refine At.write (g.body.site 20) 3 0 rfl ?_
+  · refine At.set (g.body.site 20) 0 rfl ?_
     exact At.finish (g.body.site 21) (args t w (some false)) rfl ⟨_,rfl,rfl,picked out h⟩
-  · refine At.write (g.body.site 18) 3 1 rfl (At.jump (g.body.site 19) ?_)
+  · refine At.set (g.body.site 18) 1 rfl (At.jump (g.body.site 19) ?_)
     exact At.finish (g.body.site 21) (args t w (some true)) rfl ⟨_,rfl,rfl,picked out h⟩
 
 theorem yes (g : Layout p q key) (ok : t.holds w 0 0) (h : Plan t w []) (s : Bank) :

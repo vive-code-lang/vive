@@ -25,7 +25,7 @@ theorem lift (g : Layout p q b job)
     ∃ cost, Returns p pol cost (Machine.frame q #[ref v,some s,none]) m ok #[ref v,some t,val] m := by
   apply Produces.returns
   refine Produces.start g.body (n:=4) (s:=(Bank.empty.set 0 (ref v)).set 1 (some s)) ?_ rfl
-  refine At.write (g.body.site 0) 3 (dir b) rfl ?_
+  refine At.set (g.body.site 0) (dir b) rfl ?_
   refine At.call g.target (g.body.site 1) (fun z => (z.set 1 (some t)).set 2 val) run_ rfl
     (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
   cases ok

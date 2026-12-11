@@ -112,20 +112,20 @@ private theorem written (end_ : q.code[pc]? = some (.ret true)) (plan : Plan t k
 theorem result (g : Layout p q key) (mode : Mode) (plan : Plan t k mode) (s : Bank) :
     PC p q pol m t k (site mode) (base t k s) := by
   cases plan with
-  | together => exact At.write (g.body.site 43) 3 _ rfl (written (g.body.site 44) Plan.together s)
+  | together => exact At.set (g.body.site 43) _ rfl (written (g.body.site 44) Plan.together s)
   | leftFound x => exact At.write (g.body.site 31) 3 _ rfl (written (g.body.site 32) (.leftFound x) s)
   | leftMissing x => exact At.write (g.body.site 31) 3 _ rfl (written (g.body.site 32) (.leftMissing x) s)
-  | rightFound x => exact At.write (g.body.site 36) 3 _ rfl (written (g.body.site 37) (.rightFound x) s)
-  | done x => exact At.write (g.body.site 41) 3 _ rfl (written (g.body.site 42) (.done x) s)
+  | rightFound x => exact At.set (g.body.site 36) _ rfl (written (g.body.site 37) (.rightFound x) s)
+  | done x => exact At.set (g.body.site 41) _ rfl (written (g.body.site 42) (.done x) s)
   | edge b x =>
     cases b
-    · exact At.write (g.body.site 25) 3 8 rfl (written (g.body.site 26) (.edge false x) s)
-    · exact At.write (g.body.site 27) 3 9 rfl (written (g.body.site 28) (.edge true x) s)
-  | drain x => exact At.write (g.body.site 39) 3 _ rfl (written (g.body.site 40) (.drain x) s)
+    · exact At.set (g.body.site 25) 8 rfl (written (g.body.site 26) (.edge false x) s)
+    · exact At.set (g.body.site 27) 9 rfl (written (g.body.site 28) (.edge true x) s)
+  | drain x => exact At.set (g.body.site 39) _ rfl (written (g.body.site 40) (.drain x) s)
   | skip b x =>
     cases b
-    · exact At.write (g.body.site 19) 3 11 rfl (written (g.body.site 20) (.skip false x) s)
-    · exact At.write (g.body.site 21) 3 12 rfl (written (g.body.site 22) (.skip true x) s)
+    · exact At.set (g.body.site 19) 11 rfl (written (g.body.site 20) (.skip false x) s)
+    · exact At.set (g.body.site 21) 12 rfl (written (g.body.site 22) (.skip true x) s)
 
 theorem same (g : Layout p q key) (t : Trees) (k : Kind) (s : Bank) :
     PC p q pol m t k 43 (base t k s) := result g (.merge k) .together s

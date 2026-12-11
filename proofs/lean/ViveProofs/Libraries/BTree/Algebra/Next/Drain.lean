@@ -73,7 +73,7 @@ theorem omitFirst (h : Good t (one t (.skip false) i a b)) : PC p q pol m t (one
   let d := one t .drain (i+1) u b
   refine At.call g.skip (g.body.site 18) (fun z => (z.set 4 (Side.own t.a (i+1) u)).set 7 (reg d.a.n)) run_ rfl
     (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
-  refine At.write (g.body.site 19) 6 10 rfl (At.jump (g.body.site 20) ?_)
+  refine At.set (g.body.site 19) 10 rfl (At.jump (g.body.site 20) ?_)
   refine At.weaken (At.rebase (drain (b:=b) t g ready h.cb) rfl) ?_
   rintro _ _ _ ⟨v,out,done_,eq,mem,ok⟩
   exact ⟨v,out,done_,eq,mem,ok.valid,⟨same.trans ok.same.1,ok.same.2⟩,ok.response,ok.spent⟩

@@ -89,7 +89,7 @@ theorem worker (g : Layout p q) (v : Arena) (r : UInt64) (k : Nat) (s : Tape) (r
         exact At.finish (g.body.site 11) (args v r k s none) rfl ⟨none,rfl,rfl,post⟩
       | some t =>
         let val := some (image v r k t)
-        refine At.write (g.body.site 3) 7 (handleAt v r k).toUInt64 rfl (At.write (g.body.site 4) 8 r rfl ?_)
+        refine At.set (g.body.site 3) (handleAt v r k).toUInt64 rfl (At.set (g.body.site 4) r rfl ?_)
         refine At.advance (g.body.site 5) (ok:=true) (t:=b.set 2 val) (after:=mem) rfl (At.jump (g.body.site 6) ?_)
         refine At.advance (g.body.site 8) (ok:=true) (t:=a.set 2 val) (after:=mem) rfl ?_
         refine At.finish (g.body.site 9) (args v r k s val) rfl ⟨some t,rfl,?_,post⟩

@@ -80,7 +80,7 @@ theorem descend (t : Tape) (post : x.Pending t) (u : Bank) : PC p pol q x m 17 (
   let ptr := x.addr+10
   have one : ptr < g.v.nodes.size := x.node.links (Nat.zero_le _)
   have first : g.v.cell ptr = x.node.child 0 := rfl
-  refine At.compute (w.body.site 17) 5 (add x.addr 10) rfl ?_
+  refine At.bin (w.body.site 17) (add x.addr 10) rfl ?_
   refine g.v.load (w.body.site 18) one first rfl rfl ?_
   refine testZero (w.body.site 19) (show x.node.child 0 < UInt64.size from g.v.nodes.sized _) rfl ?_ ?_
   · intro end_
@@ -88,7 +88,7 @@ theorem descend (t : Tape) (post : x.Pending t) (u : Bank) : PC p pol q x m 17 (
   · intro active
     let child := x.node.child x.child
     obtain ⟨_,out,ran,ready,edit⟩ := Spine.worker (m:=m) (pol:=pol) w.next_ g t (.inl (x.descend active)) post.ready (fun _ => post.space)
-    refine At.compute (w.body.site 20) 5 (add ptr x.child) rfl ?_
+    refine At.bin (w.body.site 20) (add ptr x.child) rfl ?_
     refine g.v.load (w.body.site 21) (x.node.links x.limit_) (show g.v.cell _ = child from rfl) rfl rfl ?_
     refine At.call w.descend (w.body.site 22) (fun u => (u.set 1 out.path.slot).set 2 (reg out.used)) ran rfl
       (by exact Nat.le_refl 5) (restore_pair (by simp) (by simp) rfl) ?_
