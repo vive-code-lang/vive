@@ -16,7 +16,8 @@ NATIVE = CORE / '.lake/build/bin/nativeC'
 
 def workers(root, source, *names):
     """Compile the selected entries together, in their requested order."""
-    work = root / source.stem
+    # dlopen reuses an existing handle if a second export uses the same path.
+    work = Path(tempfile.mkdtemp(dir=root))
     pairs = [arg for name in names for arg in (name, 'vive_' + name)]
     subprocess.run([NATIVE, 'export-many', source, work, *pairs], check=True)
     image = work / 'workers.so'

@@ -116,7 +116,11 @@ Give each hole a unique name within its file. A bare `??` gets its one-based lin
 
 Read `expected` for the type and any required loan origins. Surface values expose visible bindings and numeric bounds. For frames, inspect `owners`, `heldGrants`, `requirements` and `places` to see which resources and bindings are in scope. Each slot lists `typePermissions` and whether it must be live on success (`requiredLive.ok`) or refusal (`requiredLive.err`). The [call inspection guide](../../core/design/checked-declarations.md#inspect-a-call) explains these fields.
 
-Completions list matching locals, moves and loans first, followed by literals, members and single calls. For a single integer, the server suggests the value closest to zero in the expected range. When both zero and one fit, it offers both. For several scalar results, the server tries a tuple such as `false, 1` or a repeated literal such as `..0`. A word result can also use a collection’s `len`, `capacity` or `stride`, or a variant’s `tag`, when that member is readable. For a record, the same field can supply a scalar `src.value` or a loan `&src.value` depending on the required type and origin. A shared scalar input such as `n:&i16` can supply `n` for an `i16` result. The server matches call arguments by name, origin or unambiguous type and reports their bindings and effects. It skips unfinished callees, their callers and calls requiring protocol grants.
+Completions list matching locals, moves and loans first, followed by literals, members, constructors and single calls. For a single integer, the server suggests the value closest to zero in the expected range. When both zero and one fit, it offers both. For several scalar results, the server tries a tuple such as `false, 1` or a repeated literal such as `..0`. A word result can also use a collection’s `len`, `capacity` or `stride`, or a variant’s `tag`, when that member is readable. For a record, the same field can supply a scalar `src.value` or a loan `&src.value` depending on the required type and origin. A shared scalar input such as `n:&i16` can supply `n` for an `i16` result.
+
+For a record or variant result, the server tries a constructor using visible inputs. It matches a field by name or unambiguous type, reads scalars and moves owners. For example, `Some(move item, ..)` can consume `item` and fill the remaining scalar fields by name. If this exit must consume `item`, an empty case such as `None()` will be absent. Private fields stay private across imports.
+
+The server matches call arguments by name, origin or unambiguous type and reports their bindings and effects. It skips unfinished callees, their callers and calls requiring protocol grants. A type’s declared empty constructor appears as `..0` with its call details.
 
 If your signature includes `..left:Row`, completions can use inputs such as `left.offset` and `left.data.len`. The `places` table links qualified names to checked slots. When the caller provides the callee’s grouped inputs under the same names, a suggestion such as `size(..)?` forwards them.
 
@@ -138,7 +142,7 @@ Count UTF-16 units from the start of the line. For example, `🍋` occupies two 
 
 ## Other consumers
 
-Highlighting works without the server. For example, `fn peek: Read = x` highlights `peek` as a function with a shared signature. In a [mixed file](../../core/spec/SPEC.md#file-authored-procedures), expressions inside `surface { ... }` use Surface highlighting. Core highlighting resumes after the closing brace. Use the server for name resolution and type errors.
+Highlighting works without the server. For example, `fn peek: Read = x` highlights `peek` as a function with a shared signature. In `imports` and `providers` groups, a quoted path such as `"bytes #1.vive"` keeps the comment marker inside the string. In a [mixed file](../../core/spec/SPEC.md#file-authored-procedures), expressions inside `surface { ... }` use Surface highlighting. Core highlighting resumes after the closing brace. Use the server for name resolution and type errors.
 
 Register the [grammar](syntaxes/vive.tmLanguage.json) as `source.vive` for `.vive` files in a TextMate-compatible host. The grammar assigns scopes and the theme assigns colors. With Shiki installed, run this ES module from the repository root to print highlighted HTML.
 

@@ -1,13 +1,14 @@
 """Check which disjoint stores a two-dimensional loop commits before refusing."""
 import os
 from pathlib import Path
-import runpy
+import sys
 import tempfile
 
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
-check = runpy.run_path(str(HERE.parent / "fixed_byte_reads.py"))["check"]
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import check_accesses
 
 
 def cases():
@@ -23,4 +24,4 @@ def cases():
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-refusing-nest-") as tmp:
-        check(CORE, os.environ.get("CC", "cc"), Path(tmp), HERE / "refusing_nest.vive", list(cases()))
+        check_accesses(CORE, os.environ.get("CC", "cc"), Path(tmp), HERE / "refusing_nest.vive", cases())

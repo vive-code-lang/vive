@@ -51,16 +51,12 @@ structure Input where
 def capture (path : FilePath) (source : FileInput) (r : Json) :
     IO (Source.Files × Option Surface.Frontend × List String) := do
   let entry ← ModuleGraph.overlayPath ((← IO.currentDir) / path)
-  let dir := entry.parent.getD "."
-  let mut supplied := [(entry.toString,source.text)]
-  if let some obj := field? r "files" then
-    for (name,value) in (← IO.ofExcept obj.getObj?).fold (fun xs k v => (k,v)::xs) [] do
-      let actual ← ModuleGraph.overlayPath (dir / name)
-      unless actual == entry do supplied := (actual.toString, ← IO.ofExcept value.getStr?) :: supplied
+  let buffers ← providerBuffers entry (← IO.ofExcept (Authoring.fileOverrides r))
+  let supplied := (entry.toString,source.text) :: buffers.toList
   let graph := match source with
     | .raw _ => none
     | .modules graph => some graph
-  let providers ← ModuleGraph.providerPaths (← IO.ofExcept (providerFiles r))
+  let providers ← ModuleGraph.providerPaths (← IO.ofExcept (providerFiles r)) buffers
   let (files,values) ← Source.loadEntry entry supplied graph providers
   let selected := ((files.dependencies.getD entry.toString []).take providers.length).reverse
   return (files,values,selected)

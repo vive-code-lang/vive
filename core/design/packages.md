@@ -311,8 +311,9 @@ core = ["reader.vive", "client.vive"]
 ```
 
 Run the same procedure with a full word and a short buffer, then inspect the policy.
-For files, projects and archives, `signature` prints one compact JSON object.
-Pipe it through `python3 -m json.tool` to indent the report.
+For files, projects and archives, `signature` and calls to a named entry
+print one compact JSON object. Pipe it through `python3 -m json.tool` to
+indent the report.
 
 ```sh
 packet=core/tests/integration/packages/mixed
