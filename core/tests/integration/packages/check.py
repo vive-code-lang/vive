@@ -10,15 +10,15 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 
 
-def invoke(manifest, cache, action="build", *options, success=True):
+def invoke(manifest, cache, action="build", *options, error=None):
     proc = subprocess.run([ROOT/"vive", "package", action, manifest, "--cache", cache, *options],
                           capture_output=True, text=True)
-    if success:
-        if proc.returncode:
-            raise RuntimeError(proc.stderr)
-        return json.loads(proc.stdout) if action != "lock" else proc.stdout
-    assert proc.returncode and proc.stderr
-    return proc.stderr
+    if error is not None:
+        assert proc.returncode == 1 and error in proc.stderr, (error, proc)
+        return proc.stderr
+    if proc.returncode:
+        raise RuntimeError(proc.stderr)
+    return json.loads(proc.stdout) if action != "lock" else proc.stdout
 
 
 def run(*cases):

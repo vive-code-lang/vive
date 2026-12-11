@@ -2,13 +2,9 @@
 import csv
 import ctypes
 import json
-from pathlib import Path
 import shutil
-import sys
 
-sys.path.insert(0,str(Path(__file__).resolve().parent))
-from check import run_groups
-from mixed_check import ROOT, command
+from check import ROOT, invoke, run_groups
 
 ORACLE = ROOT/'surface/tests/package-interop/independent'
 WORD = ctypes.c_uint64
@@ -22,7 +18,7 @@ def module(name, *, interface=None, core=(), surface=()):
 
 
 def observe(pkg, cache, native, name, inputs, expected, sentinels):
-    ref = command('run',pkg,cache,'--entry',name,'--inputs',*map(str,inputs))
+    ref = invoke(pkg, cache, 'run', '--entry', name, '--inputs', *map(str,inputs))
     words = expected if expected is not None else []
     assert ref == dict(status='ok' if expected is not None else 'err',
                        result=(words[0] if len(words)==1 else expected)), (name,inputs,ref)
@@ -63,7 +59,7 @@ end
     (p/'vive.toml').write_text(main+modules+'[exports]\n'+''.join(f'"{qualify(n)}"="vive_{n}"\n' for n in sorted(entries)))
     cache=tmp/'receiver-cache'
     out=p/'oracle.so'
-    command('build',p,cache,'-o',out)
+    invoke(p, cache, 'build', '-o', out)
     lib=ctypes.CDLL(str(out))
     for row in doc['runtime_cases']:
         name=row['entry']; e=row['expected']
@@ -73,15 +69,15 @@ end
     body=policy.read_text()
     mutation=doc['static_obligations'][0]['variant']
     policy.write_text(body.replace(mutation['old'],mutation['new']))
-    command('check',p,cache,error='can trap')
+    invoke(p, cache, 'check', error='can trap')
     policy.write_text(body)
     (p/'cast.vive').write_text(cast.replace('q.Small(x)','x'))
-    command('check',p,cache,error='incompatible contracts')
+    invoke(p, cache, 'check', error='incompatible contracts')
     (p/'cast.vive').write_text(cast)
     policy.write_text(body+'\nhidden(x:N)->N { return x; }\n')
     (p/'cast.vive').write_text('module casts; import probe; pub nominal_cast(x:probe.N)->probe.N { return probe.hidden(x); }')
     line = len(policy.read_text().splitlines())
-    command('check',p,cache,error=f"'probe.hidden' is private to its module (declared at policy.vive:{line}:1)")
+    invoke(p, cache, 'check', error=f"'probe.hidden' is private to its module (declared at policy.vive:{line}:1)")
     policy.write_text(body)
     (p/'cast.vive').write_text(cast)
 
@@ -93,7 +89,7 @@ end
         ('set v raw\n  return ok','cannot establish ok word'),
         ('return err','live')]:
         mutate.write_text(original+'\nimplements rawbit in raw v? e?\n  '+instructions+'\nend\n')
-        command('check',p,cache,error=message)
+        invoke(p, cache, 'check', error=message)
     mutate.write_text(original)
     api.write_text(api.read_text().split('\nsum CheckedBit')[0])
     # A pure Core signature and an empty write footprint do not prove an
@@ -104,7 +100,7 @@ end
     (p/'task-api.vive').write_text('module tasks; right(m:Wide,seed:Wide)->Wide;')
     (p/'task-core.vive').write_text('implements right in m seed out?\n  set out 0\n  return ok\nend\n')
     (p/'vive.toml').write_text(main+module('tasks',interface='task-api.vive',core=['task-core.vive'],surface=['task.vive']))
-    command('check',p,cache,error='closed Source')
+    invoke(p, cache, 'check', error='closed Source')
     print('Independent receiver: 12 Reference and 12 native pointer results, seven static obligations.')
 
 
@@ -129,7 +125,7 @@ def effects(tmp):
             if expectation['source']=='entry.vive':
                 manifest+=module('entry',surface=['entry.vive'])
             (project/'vive.toml').write_text(manifest)
-            command('check',project,tmp/'effect-cache',error=expectation['expected'].get('diagnostic'))
+            invoke(project, tmp/'effect-cache', 'check', error=expectation['expected'].get('diagnostic'))
     print('Imported effects: five existing cases in both entry contexts.')
 
 
@@ -156,12 +152,13 @@ end
                      for label in ('pairs','bytes'))
     (p/'vive.toml').write_text('[package]\nname="places"\nversion="1"\n'+projects+module('loans',core=['loan.vive'])+
         '[exports]\n"pairs.first"="vive_first"\n"bytes.store"="vive_store"\n')
-    cache=tmp/'places-cache';out=p/'places.so';command('build',p,cache,'-o',out)
+    cache, out = tmp / 'places-cache', p / 'places.so'
+    invoke(p, cache, 'build', '-o', out)
     lib=ctypes.CDLL(str(out))
     observe(p,cache,lib.vive_first,'pairs.first',[4,9],[9],[9])
-    obs=command('run',p,cache,'--entry','bytes.store','--inputs','hex:0000','17')
+    obs = invoke(p, cache, 'run', '--entry', 'bytes.store', '--inputs', 'hex:0000', '17')
     assert obs==dict(status='ok',result=1,mutableBytes=[[17,17]]),obs
-    refused=command('run',p,cache,'--entry','bytes.store','--inputs','hex:00','17')
+    refused = invoke(p, cache, 'run', '--entry', 'bytes.store', '--inputs', 'hex:00', '17')
     assert refused==dict(status='err',result=None,mutableBytes=[[17]]),refused
     fn=lib.vive_store
     fn.argtypes=[ctypes.c_void_p,ctypes.c_size_t,WORD,ctypes.POINTER(WORD)];fn.restype=ctypes.c_bool
@@ -170,7 +167,7 @@ end
         assert fn(data,size,17,ctypes.byref(v))==ok and list(data)==expected
         assert v.value==(1 if ok else 43)
     (p/'loan.vive').write_text(loan.replace('ref.field out left','ref.field out right'))
-    command('check',p,cache,error="must derive from 'left'")
+    invoke(p, cache, 'check', error="must derive from 'left'")
     print('Record leaves, visible writes on refusal, and returned-loan origins passed.')
 
 
@@ -190,14 +187,14 @@ def shared_nominal(tmp):
     base+='[exports]\n"client.use"="vive_identity"\n[dependencies]\nidentity='
     cache=tmp/'nominal-cache'
     archive=tmp/'identity.vpkg'
-    command('pack',library,cache,'-o',archive)
+    invoke(library, cache, 'pack', '-o', archive)
     for label,dep in [('source','{path="../nominals"}'),('object','{artifact="../identity.vpkg"}'),
                       ('forwarded','{artifact="../identity.vpkg"}')]:
         if label=='forwarded':
             (caller/'client.vive').write_text('module client; import identity as api; pub use = api.identity();')
         (caller/'vive.toml').write_text(base+dep+'\n')
         out=caller/(label+'.so')
-        command('build',caller,cache,'-o',out)
+        invoke(caller, cache, 'build', '-o', out)
         use=ctypes.CDLL(str(out)).vive_identity
         use.argtypes=[WORD,ctypes.POINTER(WORD)]; use.restype=ctypes.c_bool
         answer=WORD(99)
@@ -212,7 +209,7 @@ def shared_nominal(tmp):
                                                           'core=[]\nsurface=["source.vive"]')
         (library/'vive.toml').write_text(sources+'[exports]\n"identity.identity"="vive_checked_id"\n')
         out=library/(dialect+'.so')
-        command('build',library,cache,'-o',out)
+        invoke(library, cache, 'build', '-o', out)
         fn=ctypes.CDLL(str(out)).vive_checked_id
         observe(library,cache,fn,'identity.identity',[6],None,[987654321])
     # The active constructor determines which lanes may contain a payload at the host ABI.
@@ -220,7 +217,8 @@ def shared_nominal(tmp):
         'pub sum Choice { Value(source.Id), Empty } pub active(x:Choice)->Bool { '
         'match x { Value(y) => {return true;} Empty => {return false;} } }')
     (library/'vive.toml').write_text((library/'vive.toml').read_text() + '"identity.active"="vive_active"\n')
-    out=library/'padded.so'; command('build',library,cache,'-o',out)
+    out = library / 'padded.so'
+    invoke(library, cache, 'build', '-o', out)
     fn=ctypes.CDLL(str(out)).vive_active
     for args,word in [([0,4],1),([1,0],0),([1,4],None)]:
         observe(library,cache,fn,'identity.active',args,None if word is None else [word],[987654321 if word is None else word])
@@ -244,19 +242,19 @@ left(n:Wide,seed:Wide)->Wide {
         +module('tasks',interface='api.vive',surface=['tasks.vive'])+'[exports]\n"tasks.run"="vive_tasks"\n')
     cache=tmp/'task-cache'
     out=pkg/'tasks.so'
-    command('build',pkg,cache,'-o',out)
+    invoke(pkg, cache, 'build', '-o', out)
     run=ctypes.CDLL(str(out)).vive_tasks
     for args,words in [([0,2,1],[0,5]),([2,0,1],[0,6])]:
         observe(pkg,cache,run,'tasks.run',args,words,words)
     (pkg/'tasks.vive').write_text(source.replace('return High(n);','return High(n+1);'))
-    command('check',pkg,cache,error='can trap')
+    invoke(pkg, cache, 'check', error='can trap')
     # A split result is application data even when its producer is the child itself.
     direct=base.replace('right(m:Wide,seed:Wide)->Wide { return Wide(Small(m))+seed+1; }',
         'implements classify(n) { if n == 0 { return Low(n); } return High(n); }').replace('right(m,seed)','classify(m)')
     (pkg/'tasks.vive').write_text(direct.replace('return Ok(foreground+background);',
         'match background { Low(v)=>{return Ok(foreground+v);} High(v)=>{return Ok(foreground+v+1);} }'))
     out=pkg/'direct.so'
-    command('build',pkg,cache,'-o',out)
+    invoke(pkg, cache, 'build', '-o', out)
     run=ctypes.CDLL(str(out)).vive_tasks
     for args,words in [([1,0,2],[0,3]),([1,2,2],[0,6]),([6,0,0],None)]:
         observe(pkg,cache,run,'tasks.run',args,words,words or [987654321,987654322])
@@ -278,13 +276,13 @@ def word_window(tmp):
         +'[exports]\n"window.run"="vive_window"\n')
     cache=tmp/'window-cache'
     out=pkg/'window.so'
-    command('build',pkg,cache,'-o',out)
+    invoke(pkg, cache, 'build', '-o', out)
     run=ctypes.CDLL(str(out)).vive_window
     run.argtypes=[ctypes.POINTER(WORD),ctypes.c_size_t,WORD,WORD,ctypes.POINTER(WORD)]
     run.restype=ctypes.c_bool
     data=(WORD*3)(10,20,30)
     for first,last,expected in [(1,3,1),(2,2,0),(2,1,None),(0,4,None)]:
-        ref=command('run',pkg,cache,'--entry','window.run','--inputs','span:10,20,30',str(first),str(last))
+        ref = invoke(pkg, cache, 'run', '--entry', 'window.run', '--inputs', 'span:10,20,30', str(first), str(last))
         assert ref==dict(status='err' if expected is None else 'ok',result=expected)
         result=WORD(99)
         assert run(data,len(data),first,last,ctypes.byref(result))==(expected is not None)
@@ -318,14 +316,14 @@ def utf8(tmp):
             +module('text',interface='api.vive',core=cores,surface=['policy.vive'] if arm=='surface' else [])
             +'[exports]\n"text.accept"="vive_accept_utf8"\n')
         out=pkg/(arm+'.so')
-        command('build',pkg,cache,'-o',out)
+        invoke(pkg, cache, 'build', '-o', out)
         accept=ctypes.CDLL(str(out)).vive_accept_utf8
         accept.argtypes=[ctypes.c_void_p,ctypes.c_size_t,ctypes.POINTER(WORD)]
         accept.restype=ctypes.c_bool
         for data,expected in cases:
             result=WORD(99)
             assert accept(data,len(data),ctypes.byref(result)) and result.value==expected
-            obs=command('run',pkg,cache,'--entry','text.accept','--inputs','hex:'+data.hex())
+            obs = invoke(pkg, cache, 'run', '--entry', 'text.accept', '--inputs', 'hex:'+data.hex())
             assert obs==dict(status='ok',result=expected),obs
     print('UTF-8 stdlib validator: both policy languages return the expected answer on five inputs.')
 
@@ -340,10 +338,11 @@ def owned_provider_package(tmp):
     (bag/'vive.toml').write_text('[package]\nname="defs"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n'
         +module('bag',surface=['bag.vive']))
     cache=tmp/'bag-cache'
-    command('pack',bag,cache,'-o',tmp/'bag.vpkg')
+    invoke(bag, cache, 'pack', '-o', tmp/'bag.vpkg')
     (client/'vive.toml').write_text('[package]\nname="app"\nversion="1"\n[dependencies]\ndefs={artifact="../bag.vpkg"}\n'
         +module('application',surface=['application.vive'])+'[exports]\n"application.run"="vive_run"\n')
-    out=client/'bag.so'; command('build',client,cache,'-o',out)
+    out = client / 'bag.so'
+    invoke(client, cache, 'build', '-o', out)
     run=ctypes.CDLL(str(out)).vive_run
     run.restype=ctypes.c_bool
     run.argtypes=[WORD]*4+[ctypes.POINTER(WORD)]*4
@@ -353,7 +352,7 @@ def owned_provider_package(tmp):
     assert not run(1,4,2,1,*map(ctypes.byref,words)) and [x.value for x in words]==[99]*4
     src=client/'application.vive'
     src.write_text(src.read_text().replace('v.release(numbers)','v.discard(numbers)'))
-    command('check',client,cache,error="'bag.discard' is private")
+    invoke(client, cache, 'check', error="'bag.discard' is private")
     print('Object-only providers share owners and preserve private finalization on a normal exit and a trap.')
 
 
@@ -390,13 +389,13 @@ implements step(parent,spare,cursor) {
     api = pair / "api.vive"
     original = api.read_text()
     api.write_text(original.replace("@left", "@parent", 1))
-    command("check", pair, cache, error="unknown parent 'parent' in shared signature")
+    invoke(pair, cache, "check", error="unknown parent 'parent' in shared signature")
     api.write_text(original.replace("@left", "@right", 1))
     implementation = pair / "body.vive"
     body = implementation.read_text()
     typed = "step(view parent:d.Deque,view spare:d.Deque,edit cursor:d.Iter@parent)->d.Value"
     implementation.write_text(body.replace("implements step(parent,spare,cursor)", typed))
-    command("check", pair, cache, error="shared parent")
+    invoke(pair, cache, "check", error="shared parent")
     implementation.write_text(body)
     api.write_text(original)
     src = (ROOT / "surface/tests/modules/composition/deque_helpers.vive").read_text()
@@ -412,13 +411,13 @@ implements step(parent,spare,cursor) {
         + module("std.deque", surface=["deqs/deque.vive"])
         + module("pair", interface="pair/api.vive", core=["pair/call.vive"], surface=["pair/body.vive"])
         + module("borrowed", surface=["borrowed/client.vive"]))
-    assert command("run", together, cache, "--entry", "borrowed.run", "--inputs", "1") == dict(status="ok", result=124)
+    assert invoke(together, cache, "run", "--entry", "borrowed.run", "--inputs", "1") == dict(status="ok", result=124)
     cases = [(1, 124), (5, 0), (2**64-1, None)]
     for mode in ("source", "bodies", "objects"):
         if mode == "bodies":
             for pkg in (queue, pair):
                 for kind, flags in (("bodies", ["--body", "*"]), ("objects", ["--no-summaries"])):
-                    command("pack", pkg, cache, *flags, "-o", tmp / f"{pkg.name}-{kind}.vpkg")
+                    invoke(pkg, cache, "pack", *flags, "-o", tmp / f"{pkg.name}-{kind}.vpkg")
             shutil.rmtree(queue)
             shutil.rmtree(pair)
         deps = [f'{n}={{path="../{n}"}}' if mode == "source" else
@@ -426,19 +425,19 @@ implements step(parent,spare,cursor) {
         (app / "vive.toml").write_text(manifest + "\n".join(deps))
         work = cache if mode == "source" else tmp / f"deque-{mode}"
         out = app / f"{mode}.so"
-        command("build", app, work, "-o", out)
+        invoke(app, work, "build", "-o", out)
         run = ctypes.CDLL(str(out)).vive_run
         run.argtypes = [WORD, ctypes.POINTER(WORD)]
         run.restype = ctypes.c_bool
         for x, expected in cases:
             if mode != "objects":
-                ref = command("run", app, work, "--entry", "borrowed.run", "--inputs", str(x))
+                ref = invoke(app, work, "run", "--entry", "borrowed.run", "--inputs", str(x))
                 assert ref == dict(status="err" if expected is None else "ok", result=expected), ref
             n = WORD(77)
             actual = (run(x, ctypes.byref(n)), n.value)
             assert actual == ((False, 77) if expected is None else (True, expected)), (mode, x, actual)
         client.write_text(src.replace("p.step(q,other,b)", "p.step(other,q,b)"))
-        command("check", app, work, error="iterator argument belongs to a different parent")
+        invoke(app, work, "check", error="iterator argument belongs to a different parent")
         client.write_text(src)
     print("Source and archived deque helpers retain both cursors and reject a substituted parent.")
 
@@ -451,7 +450,7 @@ def history(tmp):
     (p/'vive.toml').write_text('[package]\nname="history"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n'+
         module(name,surface=['source.vive'])+f'[exports]\n"{name}.run"="vive_walk"\n')
     out=p/'walk.so';cache=tmp/'walk-cache'
-    command('build',p,cache,'-o',out)
+    invoke(p, cache, 'build', '-o', out)
     fn=ctypes.CDLL(str(out)).vive_walk
     with (fixture/'histories.tsv').open() as source:
         for r in csv.DictReader(source,delimiter='\t'):

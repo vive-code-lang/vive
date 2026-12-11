@@ -221,8 +221,7 @@ extract = "vive_extract"
         assert not extract(5, ctypes.byref(x)) and x.value == expected
     # One more ordinal moves the refusal from ordinary execution into the initializer.
     geometry.write_text(geometry.read_text().replace("Top Bottom", "Top Bottom Corner"))
-    error = invoke(project, work/"cache", "build", "--kind", "shared", "-o", lib, success=False)
-    assert "'region'[5]: initializer refused" in error, error
+    invoke(project, work/"cache", "build", "--kind", "shared", "-o", lib, error="'region'[5]: initializer refused")
 
 
 def prepared_worker_calls(work):
