@@ -108,7 +108,12 @@ def _options(experimental_lexical, experimental_failure_scopes):
 
 
 def _provider(library):
-    return {} if library is None else dict(provider=str(library.entry), providerInterface=library.interface)
+    if library is None:
+        return {}
+    fields = dict(provider=str(library.entry))
+    if library.interface is not None:
+        fields['providerInterface'] = library.interface
+    return fields
 
 
 def checked_context(path, data, entry, library, expand, dependencies, full_source, *,

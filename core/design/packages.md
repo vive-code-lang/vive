@@ -1358,7 +1358,7 @@ refuses, so the planner follows both outcomes and keeps the check.
 The same native rule accepts `divmod q r n d ?` when both destination
 slots are fresh. The planner charges one division and, if the divisor
 may be zero, one branch. A caller can use the quotient, the remainder
-or both directly. [Placement and refusal examples](../tests/integration/packages/edit_plans.py)
+or both directly. [Placement and refusal examples](../tests/integration/packages/plan_values.py)
 The estimate allows for a call and return. An indirect call passes
 each word or record input through an addressable slot. Count one store
 for each, and an address, store and read per additional result.
@@ -1439,7 +1439,7 @@ A short predicate such as `fn empty data:bytes -> :word = data.len == 0`
 can be imported into a caller even when the length is unknown.
 Reading the length of a byte view, typed view or slice counts as one scalar
 operation. Reading its contents falls outside this rule. The
-[package test](../tests/integration/packages/edit_plans.py) edits
+[package test](../tests/integration/packages/plan_values.py) edits
 a length predicate to read an element and back again.
 
 Importing a body makes it available to the C compiler and causes the
@@ -3976,10 +3976,14 @@ executable or shared library and reuses its objects.
 Changing `CPATH` or `C_INCLUDE_PATH` recompiles the workers because the same
 include can select a different header.
 
-When linking an executable or shared library, pass a local provider object or
-archive with `--provider-object FILE` to track edits to that file. With
-`--ldflag=-lfoo` alone, replacing `libfoo.a` in place can leave the cached
-product using the old code.
+Pass `--provider-object FILE` to link a specific object or archive. When
+linking an executable or shared library with custom linker options on Linux
+or macOS, the driver also records the files selected by the linker. For
+example, if `--ldflag=-lfoo` selects `libfoo.a`, replacing that archive
+relinks the product and reuses the Vive objects. Use an explicit path if a
+new library could appear earlier in an unchanged search path. If a linker
+option such as `--verbose` mixes diagnostics into the input trace, Vive
+writes the product and relinks on subsequent builds.
 
 | Report fields | What caused work |
 | --- | --- |
@@ -4004,7 +4008,7 @@ insertion replaces the call and takes its two original exits. The planner
 considers [small scalar helpers](#compile-a-host-export-with-its-callees)
 after the budgeted choices. An edit that moves an input copy across
 a branch can change a whole group's placement, even if the body stays
-the same size. [Native edit tests](../tests/integration/packages/edit_plans.py)
+the same size. [Native edit tests](../tests/integration/packages/plan_calls.py)
 
 An adapter can pass its own scalar copy to a worker that consumes it on
 success. When the adapter immediately returns on both exits and is that

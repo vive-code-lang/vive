@@ -38,7 +38,7 @@ def main(argv=None):
             raise edit.EditError('E_ARGUMENT', 'apply requires --expect and --body-file')
         implementation = resource_edit if args.core_library else edit
         extra = dict(provider=args.core_library, lake=args.lake,
-                     core_query=args.core_query or 'interpreted') if args.core_library else {}
+                     core_query=args.core_query) if args.core_library else {}
         if args.command == 'inspect':
             if args.context:
                 extra['include_context'] = True

@@ -56,7 +56,7 @@ def core_command(binary, args, source, entry, snapshot, c_file=None):
 
 def run_probe(root, binary, lake, args, env):
     if args.surface:
-        surface_probe(root, binary, lake, args, env)
+        surface_probe(root, binary, args, env)
     else:
         command = core_command(binary, args, args.file, args.root, args.save_case)
         subprocess.run(command, env=env, check=True)
@@ -67,7 +67,7 @@ def run_probe(root, binary, lake, args, env):
                         *baseline, *experiment], env=env, cwd=root, check=True)
 
 
-def surface_probe(root, binary, lake, args, env):
+def surface_probe(root, binary, args, env):
     source = Path(args.file).resolve()
     parent = args.out_dir.resolve() if args.out_dir else None
     if parent:
@@ -84,8 +84,8 @@ def surface_probe(root, binary, lake, args, env):
         report['expected'] = args.expect
     options = ['--calls', report['calls']]
     if args.core_library:
-        options.extend(['--core-library', args.core_library.resolve(), '--core-query', 'compiled', '--lake', lake])
         report['provider'] = str(args.core_library.resolve())
+        options.extend(['--core-library', report['provider']])
     command = [root/'surface/vive', 'emit-core-export', source, '--entry', args.root,
                '--output', core, '--map', mapping, *options]
 

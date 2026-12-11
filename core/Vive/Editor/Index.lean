@@ -145,13 +145,16 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
   let mut names := Std.HashSet.ofList [last target.name]
   for (n,s) in i.globals do
     if same s then names := names.insert (last n)
-  for b in i.locals do
-    if same b.symbol then names := names.insert (last b.symbol.name)
+  let bindings := i.locals.filter fun b => same b.symbol
+  for b in bindings do names := names.insert (last b.symbol.name)
   let mut found := #[]
   for row in i.doc.rows do
     for t in row do
       unless names.contains t.text do continue
-      let some (s,r) := i.resolveToken? t (i.doc.start t) | continue
+      let p := i.doc.start t
+      -- An untracked variable use can only resolve inside its binding.
+      if target.kind == .variable && !i.uses.contains p && !bindings.any (fun b => contains b.scope p) then continue
+      let some (s,r) := i.resolveToken? t p | continue
       let loc : Location := ⟨i.doc.uri,r⟩
       if same s && loc != definition then found := found.push loc
   return found

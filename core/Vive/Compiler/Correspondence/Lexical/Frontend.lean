@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Module
 import Vive.Compiler.Correspondence.Lexical.Link
+import Vive.Source.Module.Values
 
 /-! Connect an independently resolved lexical module to a selected
     graph. Physical name plans and suggested locations are inputs to
@@ -17,7 +18,7 @@ def resolveText (text : String) (path := "<source>") : Result Surface.Frontend :
 def resolveFiles (files : Vive.Source.Files) : Result Surface.Frontend := do
   let some (file,text) := files.texts.head? | throw "missing entry document"
   match files.surfaceCaptures[file]? with
-  | some saved => Surface.Frontend.admit (← Surface.ModuleGraph.restore saved (files.lexicalTexts.insertMany files.texts))
+  | some saved => files.admitValues (← Surface.ModuleGraph.restore saved (files.lexicalTexts.insertMany files.texts))
   | none => resolveText text file
 
 def Program.resolved (source : Result Surface.Frontend) : Result Program :=

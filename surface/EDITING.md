@@ -230,7 +230,7 @@ fixture=surface/tests/editing/provider-snapshot/fixtures
 
 Look for `context_status: checked-signatures` and `revision_scope: surface-source-graph-and-core-provider-closure`. If Surface validation fails, inspection returns a diagnostic with `context_status: unavailable-surface-check-failed`. Use `--context` only for inspection with a provider. To apply, use the combined `revision` with `--expect` and `--body-file` as above, keeping the provider argument.
 
-The default provider query is interpreted. Select `--lake PATH` for a specific pinned Lake executable or `--core-query compiled` to run the declaration executable. Each command prepares its reader once. It loads the provider before checking the client and reloads it before returning the inspection or replacing the body. Neither read executes provider operations. See the [provider editor contract](spec/SPEC.md#provider-bound-editor) and [query cost study](authoring/provider-edits/COMPILED.md).
+By default the Surface frontend reads the provider. Select `--core-query interpreted` or `--core-query compiled` to prepare a separate declaration reader with Lake. Setting `--lake PATH` or `LAKE` selects the interpreted reader unless you request the compiled one. The editor uses the same reader throughout the command. It loads the provider before checking the client and reloads it before returning the inspection or replacing the body. Neither read executes provider operations. See the [provider editor contract](spec/SPEC.md#provider-bound-editor) and [query cost study](authoring/provider-edits/COMPILED.md).
 
 For either single-body mode, `./surface/vive edit` returns JSON on stdout with exit 0 for successful inspection or application. Read `validation` on inspection. A source or edit refusal exits 2 with `status: rejected` on stderr. A Core refusal carries `S_CORE_REJECTED` and the dependency path. A refresh, transport or I/O failure exits 3 with `status: tool-error`. Existing scripts invoking [`surface/tools/edit.py`](tools/edit.py) directly receive exit 2 for both refusals and tool errors.
 
@@ -248,7 +248,8 @@ python3 surface/tools/context.py surface/tests/parameters/program.vive --entry c
 | `--dependencies` | Include all reachable Surface callee bodies, with each shared helper returned once. |
 | `--format source` | Return every loaded Surface file in a logical `files` map, including private bodies and unused imports. |
 | `--format auto` | Choose the shorter of the structured and source responses by serialized UTF-8 byte length, preferring structured on ties. |
-| `--core-library FILE` | Check provider declarations for a resource module. Resource context includes declared access modes and trap finalizers. |
+| `--core-library FILE` | Check provider declarations in the same frontend request as the client. Resource context includes declared access modes and trap finalizers. |
+| `--core-query interpreted` or `--core-query compiled` | Read declarations for `--core-library` with a separate Lake tool. `--lake PATH` or `LAKE` also selects an external query and defaults to interpreted mode. |
 
 The context query uses the same source snapshot for the selected bodies and the revision. If it reports `S_STALE`, a file or an import changed during the query. Inspect again to read the new source.
 

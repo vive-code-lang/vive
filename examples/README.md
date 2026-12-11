@@ -26,7 +26,15 @@ The import `std.search` selects the bundled value module and the Core procedures
 {"status":"ok","value":{"tag":"Bounds","payload":[1,3]}}
 ```
 
-Use `./vive api examples/stdlib/search.vive --entry run` to inspect the contract. The function borrows its `Words` input with `view` access and returns `stdlib_search.Report`. See the [build and export guide](../surface/BUILDING.md) to expose a typed entry to a host.
+To check the linked Core procedures and inspect the public contract, run both commands on the same file.
+
+<!-- vive:run -->
+```sh
+./vive check examples/stdlib/search.vive
+./vive api examples/stdlib/search.vive --entry run
+```
+
+The function borrows its `Words` input with `view` access and returns `stdlib_search.Report`. See the [build and export guide](../surface/BUILDING.md) to expose a typed entry to a host.
 
 Other clients demonstrate [byte edits](stdlib/bytes.vive), [vectors](stdlib/vector.vive), [deque iteration](stdlib/deque.vive), [hash maps](stdlib/hashmap.vive) and [hash sets](stdlib/hashset.vive). Find the matching module and Core provider in the [Surface library guide](../surface/std/README.md#choose-a-module-and-provider).
 

@@ -304,7 +304,7 @@ def directSource (schemas : Thunk (Result Layouts)) (environment : Source.FrameI
 private def moduleSources (files : Source.Files) (names : Definitions) (file : String) : Result ValueSources := do
   let some snapshot := files.surfaceCaptures[file]? | missing
   let docs := files.lexicalTexts.insertMany files.texts
-  let f ← Surface.Frontend.admit (← Surface.ModuleGraph.restore snapshot docs)
+  let f ← files.admitValues (← Surface.ModuleGraph.restore snapshot docs)
   let scope := files.names.getD file {}
   let (layouts,_) ← f.physical
   return valueSources f.toPipeline layouts (names.resolve file ∘ scope.symbol)

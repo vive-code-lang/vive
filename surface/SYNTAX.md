@@ -108,7 +108,7 @@ The checker follows both calls to a wrapping addition. This also works
 if `advance` comes from a package whose checked interface says it
 cannot refuse. If you add a guard to `advance`, the outer caller
 must handle refusal or delay initializing `left`. The
-[package edit test](../core/tests/integration/packages/edit_plans.py)
+[package edit test](../core/tests/integration/packages/plan_values.py)
 shows how changing the dependency affects a cached caller.
 
 With either input spelling, write `-> low high:u8 count:word` for two
