@@ -38,37 +38,35 @@ def swap (cells : Array α) (i j : Nat) : Option (Array α) :=
 
 /-- Insert only into allocated room at a boundary of the live prefix. -/
 def insert (cells : Array α) (cap i : Nat) (item : α) : Option (Array α) :=
-  if i ≤ cells.size ∧ cells.size < cap then
-    some ((cells.toList.take i ++ item :: cells.toList.drop i).toArray)
-  else none
+  if h : i ≤ cells.size ∧ cells.size < cap then some (cells.insertIdx i item h.1) else none
 
 /-- Return the original element while preserving the order of the rest. -/
 def remove (cells : Array α) (i : Nat) : Option (Array α × α) :=
   if h : i < cells.size then
-    some ((cells.toList.eraseIdx i).toArray, cells[i])
+    let item := cells[i]
+    some (cells.eraseIdx i, item)
   else none
 
-/-- Reverse a bounded interval of complete residents. Both exterior lists
-    come from the original buffer, and no disposer is needed. -/
+/-- Replace the half-open interval, retaining both exterior runs. -/
+abbrev splice (cells : Array α) (first stop : Nat) (items : Array α) :=
+  cells.take first ++ items ++ cells.drop stop
+
+/-- Reverse a bounded interval of complete residents. -/
 def reverseRange (cells : Array α) (first count : Nat) : Option (Array α) :=
-  if first + count ≤ cells.size then
-    let tail := cells.toList.drop first
-    some ((cells.toList.take first ++ (tail.take count).reverse ++ tail.drop count).toArray)
+  let stop := first + count
+  if stop ≤ cells.size then some (splice cells first stop (cells.extract first stop).reverse)
   else none
 
 /-- Exchange adjacent occupied runs without changing either run's internal order. -/
 def rotateOccupied (cells : Array (Option α)) (first cut stop : Nat) : Option (Array (Option α)) :=
-  let tail := cells.toList.drop first
-  let region := tail.take (stop-first)
-  if first ≤ cut ∧ cut ≤ stop ∧ stop ≤ cells.size ∧ region.all Option.isSome then
-    let k := cut-first
-    some ((cells.toList.take first ++ (region.drop k ++ region.take k) ++ tail.drop (stop-first)).toArray)
+  if first ≤ cut ∧ cut ≤ stop ∧ stop ≤ cells.size ∧ cells.all Option.isSome first stop then
+    some (splice cells first stop (cells.extract cut stop ++ cells.extract first cut))
   else none
 
 /-- The source slice is read from the original array in either overlap direction. -/
 def copyWithin (live : Array α) (first stop dest : Nat) : Option (Array α) :=
   if first ≤ stop ∧ stop ≤ live.size ∧ dest ≤ live.size ∧ stop-first ≤ live.size-dest then
-    some (live.extract 0 dest ++ live.extract first stop ++ live.extract (dest+(stop-first)) live.size)
+    some (splice live dest (dest + (stop - first)) (live.extract first stop))
   else none
 
 /-- The source must be occupied. Only new target positions need vacancies. -/
@@ -102,7 +100,7 @@ def materialize (source : Subarray α) : Array α :=
 /-- Replace precisely the initialized interval, or leave the buffer untouched. -/
 def copyFromSlice (live : Array α) (first stop : Nat) (source : Subarray α) : Option (Array α) :=
   if first ≤ stop ∧ stop ≤ live.size ∧ stop - first = source.size then
-    some (live.extract 0 first ++ materialize source ++ live.extract stop live.size)
+    some (splice live first stop (materialize source))
   else none
 
 /-- Append the complete immutable scalar view if it fits the destination's backing. -/

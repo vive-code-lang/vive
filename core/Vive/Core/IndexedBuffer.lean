@@ -71,10 +71,10 @@ theorem insert_perm {cells updated : Array α} {cap i : Nat} {item : α}
     updated.toList.Perm (item :: cells.toList) := by
   unfold insert at step
   split at step
-  next =>
+  · rename_i h
     cases step
-    simpa using (List.perm_middle (a := item) (l₁ := cells.toList.take i) (l₂ := cells.toList.drop i))
-  next => contradiction
+    simpa using List.perm_insertIdx item cells.toList (by simpa using h.1)
+  · contradiction
 
 theorem remove_perm {cells updated : Array α} {i : Nat} {old : α}
     (step : remove cells i = some (updated, old)) :
@@ -92,27 +92,45 @@ theorem remove_perm {cells updated : Array α} {i : Nat} {old : α}
     simpa [List.eraseIdx_eq_take_drop_succ] using transfer
   next => contradiction
 
+private theorem splice_perm (cells items : Array α) (ordered : first ≤ stop) (fits : stop ≤ cells.size)
+    (p : items.toList.Perm (cells.extract first stop).toList) :
+    (splice cells first stop items).toList.Perm cells.toList := by
+  have same : splice cells first stop (cells.extract first stop) = cells := by
+    simp [splice, Array.take, Array.drop, Array.extract_append_extract, Nat.max_eq_right ordered,Nat.max_eq_right fits]
+  conv => rhs; rw [←same]
+  simpa only [splice,Array.toList_append] using
+    (p.append_left (cells.take first).toList).append_right (cells.drop stop).toList
+
+/-- A bounded reversal keeps its prefix and suffix in order. -/
+theorem reverseRange_ok {cells : Array α} (fits : first + count ≤ cells.size) :
+    reverseRange cells first count =
+      some (cells.toList.take first ++ ((cells.toList.drop first).take count).reverse ++
+        (cells.toList.drop first).drop count).toArray := by
+  simp only [reverseRange,if_pos fits,Option.some.injEq]
+  apply Array.toList_inj.mp
+  simp [splice,Array.take,Array.drop,List.extract,Nat.add_sub_cancel_left,List.take_of_length_le]
+
 theorem reverseRange_perm {cells updated : Array α} {first count : Nat}
     (step : reverseRange cells first count = some updated) : updated.toList.Perm cells.toList := by
-  unfold reverseRange at step
+  dsimp only [reverseRange] at step
   split at step
-  · cases step
-    let tail := cells.toList.drop first
-    have perm := ((List.reverse_perm (tail.take count)).append_left
-      (cells.toList.take first)).append_right (tail.drop count)
-    simpa [tail, List.append_assoc, -List.drop_drop] using perm
+  · rename_i fits
+    cases step
+    apply splice_perm _ _ (by omega) fits
+    simp
   · contradiction
 
 theorem rotateOccupied_perm {cells moved : Array (Option α)} {first cut stop : Nat}
     (ok : rotateOccupied cells first cut stop = some moved) : moved.toList.Perm cells.toList := by
   dsimp only [rotateOccupied] at ok
   split at ok
-  · cases ok
-    let tail := cells.toList.drop first
-    let region := tail.take (stop-first)
-    have swapped := ((List.perm_append_comm (l₁ := region.drop (cut-first)) (l₂ := region.take (cut-first))).append_left
-      (cells.toList.take first)).append_right (tail.drop (stop-first))
-    simpa [region, tail, List.append_assoc, -List.drop_drop] using swapped
+  · rename_i fits
+    cases ok
+    apply splice_perm _ _ (by omega) fits.2.2.1
+    have joined : cells.extract first cut ++ cells.extract cut stop = cells.extract first stop := by
+      simp [Array.extract_append_extract, Nat.min_eq_left fits.1, Nat.max_eq_right fits.2.1]
+    rw [← joined, Array.toList_append, Array.toList_append]
+    exact List.perm_append_comm
   · contradiction
 
 /-- A live source and vacant newly covered cells guarantee the transfer succeeds. -/
