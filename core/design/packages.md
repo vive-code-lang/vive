@@ -360,7 +360,9 @@ publish the definitions it re-exports from `fields.vive`.
 Source and archive consumers see the same definitions. Reaching one
 file through several roots publishes it once. Both lookup and import reject conflicting
 definitions. An input group can share its name with a family or fragment.
-`vive signature archive.vpkg --entry Name` shows both call forms. Use a private import for implementation details.
+`vive signature archive.vpkg --entry Name` shows both call forms. If a public
+procedure shares the name, the query also includes its frame in `signatures`.
+Use a private import for implementation details.
 A template-only library can omit `sources`.
 
 ```toml
