@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.WindowBounds
+import Vive.Core.IR.Comparison.Proof
 
 /-! Interpret each window role and prove the transfers preserve it. -/
 namespace Vive.Core.Window
@@ -155,9 +156,13 @@ abbrev Step (g : Analysis.FlowGraph Action) := g.Step Action.permits
 
 theorem compare_sound (fn : Cmp) (a b : Arg) :
     (compare fn a b (fn.eval (x.arg a) (x.arg b))).permits x x := by
-  generalize h : fn.eval (x.arg a) (x.arg b) = ok
-  cases fn <;> cases a <;> cases b <;> cases ok <;>
-    simp_all [compare, Action.permits, State.arg, IR.Cmp.eval, UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le] <;> omega
+  unfold compare
+  split
+  · rename_i lit hi hit
+    obtain ⟨l,h,_,read,lt⟩ := IR.WordRelation.strict_sound (read := fun a w => x.arg a = w)
+      rfl rfl (fn.edge_sound (x.arg a) (x.arg b)) hit
+    exact ⟨rfl, by rw [read]; omega⟩
+  · rfl
 
 theorem Action.apply_sound {a : Action} (valid : Valid f x) (effect : a.permits x y) :
     Valid (a.apply slots f) y := by

@@ -16,9 +16,10 @@ def Expr.bin : Bin → Arg → Arg → Expr
   | .shr,a,.lit w => if w = 1 then .half a else .unknown
   | _,_,_ => .unknown
 
-def compare : Cmp → Arg → Arg → Bool → Action
-  | .lt,.lit _,a,true | .le,a,.lit _,false => .positive a
-  | _,_,_,_ => .keep
+def compare (fn : Cmp) (a b : Arg) (ok : Bool) : Action :=
+  match (fn.edge ok).strictOperands? a b with
+  | some (.lit _, hi) => .positive hi
+  | _ => .keep
 
 def Config.action (p : Config) (op : Op) (ok : Bool) : Action :=
   match op with
@@ -65,7 +66,10 @@ private def addBase (half : Nat) : Instr → Option (Nat × Nat)
   | _ => none
 
 private def guardCount (size : Nat) : Instr → Bool
-  | .step (.cmp .lt (.lit _) (.reg i)) .. | .step (.cmp .le (.reg i) (.lit _)) .. => size == i
+  | .step (.cmp fn a b) .. =>
+    match fn.strictCandidate? a b with
+    | some (.lit _, .reg i) => size == i
+    | _ => false
   | _ => false
 
 private def candidate (proc : CheckedProc) (supportedCode : proc.code.all supported = true) (half size : Nat) : Option (Plan proc) := do

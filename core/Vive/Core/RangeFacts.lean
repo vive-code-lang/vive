@@ -1,4 +1,5 @@
 import Vive.Core.IR.Program
+import Vive.Core.IR.Comparison
 import Vive.Analysis.Flow.Graph
 import Vive.Analysis.Flow.Solver
 import Vive.Core.WrittenSlots
@@ -51,9 +52,10 @@ def Effect.apply (e : Effect) (f : Facts) : Facts :=
 def Rule.writes (r : Rule) (destinations : List Nat) : Effect :=
   ⟨!destinations.contains r.storage,!destinations.contains r.index,!destinations.contains r.limit,false,false⟩
 
-def Rule.comparison (r : Rule) : Cmp → Arg → Arg → Bool → Bool
-  | .lt,.reg i,.reg n,true | .le,.reg n,.reg i,false => i == r.index && n == r.limit
-  | _,_,_,_ => false
+def Rule.comparison (r : Rule) (fn : Cmp) (a b : Arg) (ok : Bool) : Bool :=
+  match (fn.edge ok).strictOperands? a b with
+  | some (.reg i, .reg n) => i == r.index && n == r.limit
+  | _ => false
 
 def Rule.effect (r : Rule) (ok : Bool) (op : Op) : Effect :=
   let base := ((writtenSlots ok op).map r.writes).getD {}

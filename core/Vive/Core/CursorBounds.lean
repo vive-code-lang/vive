@@ -20,14 +20,11 @@ def Config.preserves (c : Config) (changed : Option (List Nat)) : Event :=
   if changed.any (fun ds => ds.all fun i => !c.slots.contains i) then .keep else .forget
 
 def Config.compare (c : Config) (fn : Cmp) (a b : Arg) (ok : Bool) : Event :=
-  let pair := match fn, a, b, ok with
-    | .lt, .reg i, .reg j, true | .le, .reg j, .reg i, false => some (i,j)
-    | _, _, _, _ => none
-  match pair with
-  | some (i,j) =>
+  match (fn.edge ok).strictOperands? a b with
+  | some (.reg i, .reg j) =>
     if i == c.index && j == c.limit then .test else
     if i == c.limit && j == c.length then .limitTest else .keep
-  | none => .keep
+  | _ => .keep
 
 /-- Unknown writes abandon the observations. A checked cursor transfer and
     an ordinary integer increment each have their own local transfer rule. -/

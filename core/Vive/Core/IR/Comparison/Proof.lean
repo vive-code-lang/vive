@@ -17,6 +17,16 @@ theorem Cmp.onIntervals_sound {cmp : Cmp} {alo ahi blo bhi a b : UInt64} {take :
 
 namespace WordRelation
 
+theorem strict_sound {read : α → UInt64 → Prop} {r : WordRelation}
+    (left : read a x) (right : read b y) (ordered : r.holds x.toNat y.toNat)
+    (hit : r.strictOperands? a b = some (lo,hi)) :
+    ∃ l h, read lo l ∧ read hi h ∧ l.toNat < h.toNat := by
+  cases r <;> simp [strictOperands?] at hit
+  · obtain ⟨rfl,rfl⟩ := hit
+    exact ⟨x,y,left,right,ordered⟩
+  · obtain ⟨rfl,rfl⟩ := hit
+    exact ⟨y,x,right,left,ordered⟩
+
 theorem le_of_edge {r : WordRelation} (edge : r.holds a b) (ordered : r.impliesLE = true) :
     a ≤ b := by cases r <;> simp_all [holds,impliesLE] <;> omega
 

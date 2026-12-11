@@ -46,10 +46,10 @@ def Config.below (p : Config) (a b : Arg) : Event :=
   if isReg p.left a && isReg p.middle b then .leftTest else
   if isReg p.right a && isReg p.stop b then .rightTest else .keep
 
-def Config.compare (p : Config) : Cmp → Arg → Arg → Bool → Event
-  | .lt,a,b,true => p.below a b
-  | .le,a,b,false => p.below b a
-  | _,_,_,_ => .keep
+def Config.compare (p : Config) (fn : Cmp) (a b : Arg) (ok : Bool) : Event :=
+  match (fn.edge ok).strictOperands? a b with
+  | some (lo,hi) => p.below lo hi
+  | none => .keep
 
 def Config.event (p : Config) (ok : Bool) : Op → Event
   | .set d (.reg i) => p.write d (.copy i)
