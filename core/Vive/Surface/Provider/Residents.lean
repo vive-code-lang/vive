@@ -133,20 +133,16 @@ private def operation? (c : Catalog) (env : TypeEnv) (owners : Owners) (d : Decl
     callee, formals := fs, inputs, ownerViews := #[referenceAt],
     copiedWord := some itemAt, ok := {outputs := #[itemAt]}, err}
 
-private def located (path : String) (name : Token) : Except String α → Except String α
-  | .error why => failAt path name.toSite "S_LIBRARY" why
-  | .ok a => .ok a
-
 /-- Register producers before checking operations, so the latter know
     the exact parent and instantiated carrier of every resident. -/
 def prepareResidents (c : Catalog) (sources : Array (String × ParsedModule))
-    (env : TypeEnv) (decls : Std.HashMap String Decl) : Except String (TypeEnv × Plans) := do
+    (env : TypeEnv) (decls : Sites) : Except String (TypeEnv × Plans) := do
   let candidates := sources.flatMap fun (path,m) =>
     let names := Resident.candidates m.declarations
     m.declarations.filterMap fun d => if names.contains d.name.text then some (path,d) else none
   if candidates.isEmpty then return (env,{})
   let ordinary := {env with resources := env.resources.filter (fun _ finalizer => finalizer.isSome)}
-  let owners ← located sources[0]!.1 sources[0]!.2.name (resourceTypes c ordinary decls)
+  let owners ← resourceTypes c ordinary decls sources[0]!
   let wanted := Std.HashMap.ofList (candidates.toList.map fun (_,d) => (d.name.text,d))
   let mut roles := env.residents
   let mut producers := env.residentProducers

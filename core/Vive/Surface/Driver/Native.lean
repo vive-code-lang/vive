@@ -12,8 +12,15 @@ open Lean _root_.System
 def checkProduct (dir : FilePath) (p : Export.Product) : IO Core.Checked := do
   let path := (← IO.FS.realPath dir) / "program.vive"
   let root : Source.Module := {file := some path.toString, declarations := p.declarations}
-  if root.imports.isEmpty then return ← IO.ofExcept (Compiler.check [root])
-  IO.ofExcept <| Compiler.fromFiles (← Source.load path [(path.toString,p.text)])
+  unless root.declarations.any (·.words.head? == some "import") do
+    return ← IO.ofExcept (Compiler.check [root])
+  -- Headers belong to the generated unit for import visibility. Keep the
+  -- authored body locations and pass each import path as one token.
+  let root := {root with declarations := root.declarations.map fun d =>
+    {d with header := {d.header with file := root.file}}}
+  let frames := Std.HashMap.ofList [(path.toString,({unit := root} : Frame.Pending))]
+  let files ← Source.loadRoots [path] [(path.toString,p.text)] (frames := frames)
+  IO.ofExcept (Compiler.fromFiles files)
 
 private def checkedProgram (dir : FilePath) (p : Export.Product) : IO Core.Checked := do
   let graph ← checkProduct dir p

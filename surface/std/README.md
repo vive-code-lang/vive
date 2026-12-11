@@ -17,11 +17,22 @@ After [building the compiler](../README.md#start-here), run the client from the 
 {"value":8,"status":"ok"}
 ```
 
-To try a different module, change the import in your client. If you keep a local copy, it must declare the same module name. Include the repository’s [license and notices](../../docs/licensing.md) when redistributing the sources.
+Run `vive signature std.order --entry max` to see the generic signature, or query the client with `--entry o.max` for its local spelling. To try a different module, change the import in your client. A local copy must declare the same module name. Include the repository’s [license and notices](../../docs/licensing.md) when redistributing the sources.
+
+A standalone line-based procedure can import the same value modules by name. This procedure returns the sum of the words in `src`.
+
+```vive
+import std.words as w
+fn sum(src:span) -> result:word = w.total(src)?
+```
+
+Use a file path such as `import std/search.vive` to call Core procedures directly. Use `import std.search as s` to call the value module’s public functions, such as `s.lower`.
 
 ## Choose a module and provider
 
-Some modules declare procedures implemented by a Core source file called a *provider*. Pass the file in the last column to `--core-library` when checking, inspecting or compiling the client. The checker resolves every declaration in an imported module, even when the entry calls just one function. A dash means the module supplies all its own definitions.
+Some modules declare procedures implemented by a Core source file called a *provider*. A bundled value module selects the provider in the last column. If you import several modules, the compiler checks their providers together. Use `vive check FILE` to check the linked program, or `vive api FILE` to inspect the public Surface contract. A dash means the module supplies all its own definitions.
+
+A project copy of a value module does not select a provider by name. Use `--core-library FILE` to choose a provider explicitly. This replaces the entire inferred selection. The file and its imports must supply every required procedure, even if your entry calls just one.
 
 | Task | Surface module | Core provider |
 | --- | --- | --- |
@@ -50,14 +61,12 @@ The [byte client](../tests/stdlib/bytes/client.vive) calls `b.reverse(input[firs
 ```sh
 project=$(mktemp -d)
 client=surface/tests/stdlib/bytes/client.vive
-provider=core/std/byte_order.vive
-./surface/vive api "$client" --core-library "$provider" --entry window_reverse
-./surface/vive emit-core-export "$client" --core-library "$provider" \
-  --entry window_reverse --output "$project/reverse.vive"
+./surface/vive api "$client" --entry window_reverse
+./surface/vive emit-core-export "$client" --entry window_reverse --output "$project/reverse.vive"
 core/.lake/build/bin/vive check "$project/reverse.vive"
 ```
 
-The API describes the `edit` parameter. Core checks the emitted procedures and their imports. To call the result from C, follow the [native export guide](../BUILDING.md#export-runtime-inputs). If Surface reports `S_LIBRARY` for a missing prototype, check the provider against the table. In this example `std.bytes` declares the comparison procedures in `byte_order.vive`, so the provider is required even for `window_reverse`.
+The API describes the `edit` parameter. The emitted file imports the checked `byte_order.vive` provider relative to the output directory. Core checks the procedures and their imports. To call the result from C, follow the [native export guide](../BUILDING.md#export-runtime-inputs).
 
 ## Compare values and process borrowed inputs
 

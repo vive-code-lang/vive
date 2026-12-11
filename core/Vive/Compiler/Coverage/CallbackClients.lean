@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.Callbacks.Borrowed
 import Vive.Compiler.Rendered.Callbacks.Lines
-import Vive.Compiler.ProofReport
+import Vive.Compiler.ProofReport.Claims
+import Vive.Core.Declarations.Linked
 
 /-! Check the enclosing client and callback workers in the selected C unit. The ordinary query uses the emitted worker bodies and describes the required external service. A consumer supplying the host C definition can discharge that premise with the corresponding public certificate. -/
 namespace Vive.Compiler.Coverage
@@ -41,7 +42,7 @@ private def scanned (k : Lines.Kind) (plan : Lines.Plan k p q) (m : Native.Modul
 
 def callbackClient (p : Checked) (m : Native.Module) (u : C.TranslationUnit) (name : String) : Result Value := do
   let some q := p.findProc? name | throw "missing callback client"
-  let src := Inspect.declarations p
+  let src := p.declarations
   for k in [BorrowedCallback.Kind.weigh,.read] do
     if let some b := BorrowedCallback.select? k src p q then return ← typed b m u
   for k in [Lines.Kind.score,.cancel] do

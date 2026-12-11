@@ -11,7 +11,7 @@ import time
 
 from manifest import encode
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from native_build_inputs import file_stamps, publish, stamp
+from native_build_inputs import file_stamps, files_current, publish, stamp
 
 
 class CacheRace(Exception):
@@ -168,13 +168,15 @@ class Store:
         # output from the same committed generation as its companion.
         marker = str(path.absolute())
         row = self.db.execute("SELECT value FROM artifacts WHERE kind='output' AND key=?", (marker,)).fetchone()
-        saved = json.loads(row[0]) if row else None
-        if saved and path.is_file() and saved == [kind, key, generation, stamp(path)]:
-            return path.stat().st_size
+        identity = [kind, key, generation]
+        if row:
+            *saved, product_stamp = json.loads(row[0])
+            if saved == identity and files_current({marker: product_stamp}):
+                return product_stamp[2]
         payload, = self.db.execute("SELECT value FROM artifacts WHERE kind=? AND key=?", (kind, key)).fetchone()
         publish(path, payload, executable=kind == "executable")
         self.db.execute("INSERT OR REPLACE INTO artifacts VALUES ('output',?,?,?)",
-                        (marker, self.generation("output", marker) + 1, encode([kind, key, generation, stamp(path)])))
+                        (marker, self.generation("output", marker) + 1, encode([*identity, stamp(path)])))
         return len(payload)
 
     def publish_trial(self, key, outputs):

@@ -5,12 +5,14 @@ import ViveProofs.Codes.Archive
 import ViveProofs.Codes.Lookup
 import ViveProofs.Codes.CHeader
 import ViveProofs.CodeColumns.Archive
+import Vive.Surface.Frame.CodeNames.Data
+import Vive.Surface.Frame.Expressions.Place
 
 namespace ViveProofs.Codes
 open Vive.Surface.Frame
 open Vive.Core.Result (bind_ok)
 
-open Vive.Surface (Token)
+open Vive.Surface (Token ColumnName Cursor Site)
 
 /-- Only the owning dictionary supplies a declared column. A method
     call after a qualified ordinal has its usual receiver. -/
@@ -21,7 +23,7 @@ def property? (codes : Codes) (f key : String) (tail : List Token) : Option Code
 def values (t : Token) (i : Nat) : CodeRead → List Token
   | .ordinal => [token t i]
   | .mask => [token t (1 <<< i)]
-  | .column table => [t.toSite.token table,t.toSite.token "[",token t i,t.toSite.token "]"]
+  | .column table => [table.token t.toSite,t.toSite.token "[",token t i,t.toSite.token "]"]
 
 private theorem written {family sep colon item : Token} (plain : CodeLabel.joined? family.text cs = none)
     (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") :
@@ -85,5 +87,24 @@ theorem wildcard {d : Vive.Source.Declaration} {pre : List Token}
   obtain ⟨_,scope,group⟩ := family head ok
   obtain ⟨form,fits,emitted,equivalent⟩ := group.membership t.toSite
   exact ⟨form,fits,by simp [fragment,scope,position,emitted],equivalent⟩
+
+/-- Even in a scope with a field alias or local at the generated name,
+    a qualified member keeps its declared family through index parsing. -/
+theorem column_owner {cs : Codes} {owner field : String} {col : ColumnName}
+    (hit : CodeRead.suffix? cs owner field = some (.column col)) (c : Cursor) (s : Site) :
+    let base := c.placeExpr (col.token s)
+    ∃ g, cs.group? owner = some g ∧
+      (tableBase? base).map (fun (root,f) => (root.text,f)) = some (g.family,some field) ∧
+      Expressions.placePath base = none := by
+  unfold CodeRead.suffix? at hit
+  split at hit
+  · cases hit
+  · obtain ⟨g,group,result⟩ := Option.bind_eq_some.mp hit
+    obtain ⟨_,found,eq⟩ := Option.map_eq_some'.mp result
+    cases eq
+    unfold CodeGroup.column? at found
+    simp only [bind,Option.bind_eq_some,pure,Option.some.injEq,←and_assoc,exists_and_right] at found
+    cases found.2
+    exact ⟨g,group,rfl,rfl⟩
 
 end ViveProofs.Codes

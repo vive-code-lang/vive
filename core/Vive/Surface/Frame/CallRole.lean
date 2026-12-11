@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.ConstructorShape
 import Vive.Surface.Frame.Logical.Terminal
-import Vive.Surface.Frame.Parser
+import Vive.Surface.Frame.State
+import Vive.Surface.Frame.Operands
 
 /-! Select an expression, a physical call or a forwarded result tuple.
     Direct tuple publication requires vacant destinations. -/
@@ -135,6 +136,11 @@ private def CallShape.read (s : CallShape) (ts : Array Token) (i : Nat) (t : Str
   match t with
   | "," => {s with arity := s.arity + 1}
   | "." | ")" | "]" => s
+  | ":" =>
+    -- A label can bind an explicit frame destination. Keep the logical
+    -- input convention for named overrides after a range.
+    let label := ["(",","].contains ts[i-2]!.text && !ts[i+1]?.any (·.text == ":")
+    {s with compound := true, places := s.places && label}
   | "[" | "if" | "in" => {s with compound := true}
   | ".." | "edit" | "move" | "&" =>
     -- A bare range occupies a whole operand. A mode precedes a place.

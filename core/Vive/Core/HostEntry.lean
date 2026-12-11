@@ -21,12 +21,24 @@ def Proc.hostEntryResults (d : Proc) (borrowOwner := false) (objects := false) (
     throw "host entry requires concrete scalar results and scalar or borrowed inputs"
   return vacantParams d.args.zipIdx
 
+/-- Index a wide exit once before testing the candidate results. Short results
+    can consult the authored mask without allocating a table. -/
+@[inline] def Proc.withHostExit (d : Proc) (ok : Bool) (width : Nat) (read : (Slot → Bool) → α) : α :=
+  if width ≤ 32 then read (d.liveOnExit ok) else
+    let names := d.exitNames ok
+    read (fun s => names.contains s.name)
+
+theorem Proc.withHostExit_eq (d : Proc) (ok : Bool) (width : Nat) (read : (Slot → Bool) → α) :
+    d.withHostExit ok width read = read (d.liveOnExit ok) := by
+  simp [withHostExit]
+
 /-- The C status ABI publishes results on success. -/
 def Proc.hostSuccessResults (d : Proc) (objects := false) : Result (List (Slot × Nat)) := do
   let outputs ← d.hostEntryResults (objects := objects)
-  for (output, _) in outputs do
-    unless d.liveOnExit true output do throw s!"value entry result '{output.name}' must be live on success"
-  return outputs
+  d.withHostExit true outputs.length fun live => do
+    for (output, _) in outputs do
+      unless live output do throw s!"value entry result '{output.name}' must be live on success"
+    return outputs
 
 def Proc.hostEntryResult (d : Proc) : Result Nat := do
   let [(_, i)] ← d.hostSuccessResults | throw "value entry needs exactly one vacant word result"

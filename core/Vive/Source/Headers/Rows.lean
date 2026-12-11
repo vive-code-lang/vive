@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Source.Comments
+import Vive.Source.Catalog
 import Vive.Source.Syntax
 
 namespace Vive.Source.Headers

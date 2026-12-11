@@ -5,7 +5,13 @@ import Vive.Surface.Types
 namespace Vive.Surface.Provider
 
 abbrev Owners := Std.HashMap String Core.Ty
-abbrev Plans := Std.HashMap String CallPlan
+
+/-- Resolved symbols keep the file of their authored declaration. -/
+abbrev Sites := Std.HashMap String (String × Decl)
+
+def located (path : String) (name : Token) : Except String α → Except String α
+  | .error why => failAt path name.toSite "S_LIBRARY" why
+  | .ok a => .ok a
 
 def physical (env : TypeEnv) (owners : Owners) (t : Ty) : Except String Core.Ty := do
   if env.isScalar t then return .word
@@ -43,22 +49,27 @@ private def ownerType (c : Catalog) (t : Core.Ty) : Except String Core.Ty := do
     return t
   | _ => throw s!"'{t.spelling}' is not a supported closed owner"
 
-def resourceTypes (c : Catalog) (env : TypeEnv) (decls : Std.HashMap String Decl) (seed : Owners := {}) :
-    Except String Owners := do
+private def finalizerCarrier (c : Catalog) (decl : Decl) (body : FunctionBody) :
+    Except String Core.Ty := do
+  let (_,p) ← c.target decl body
+  let [f] := p.formals.filter (·.entry) | throw s!"{p.name}: finalizer must have one live owner"
+  unless !f.ok && !f.err && !hasLoan f do throw s!"{p.name}: finalizer must consume its owner on both exits"
+  ownerType c f.ty
+
+def resourceTypes (c : Catalog) (env : TypeEnv) (decls : Sites)
+    (root : String × ParsedModule) (seed : Owners := {}) : Except String Owners := do
   let mut owners := seed
-  for (name, drop?) in env.resources do
+  for (name,drop?) in env.resources do
     if env.residents.contains name || owners.contains name then continue
-    if let some decl := drop?.bind (decls[·]?) then
-      if let .function {body := body@(.provider target _), ..} := decl.value then
-        let (_,p) ← c.target decl body
-        let [f] := p.formals.filter (·.entry) | throw s!"{target.text}: finalizer must have one live owner"
-        unless !f.ok && !f.err && !hasLoan f do throw s!"{target.text}: finalizer must consume its owner on both exits"
-        owners := owners.insert name (← ownerType c f.ty)
+    if let some (path,d) := drop?.bind (decls[·]?) then
+      if let .function {body := body@(.provider target _), ..} := d.value then
+        owners := owners.insert name (← located path target (finalizerCarrier c d body))
         continue
     -- A Source-only resource need not be exported by the provider.
     let physicalName := (name.splitOn ".").getLastD name
-    if c.nominals.contains physicalName || c.nominalErrors.contains physicalName then
-      owners := owners.insert name (← ownerType c (.named physicalName []))
+    if c.nominals.contains physicalName then
+      let (path,site) := (decls[name]?.map fun (p,d) => (p,d.name)).getD (root.1,root.2.name)
+      owners := owners.insert name (← located path site (ownerType c (.named physicalName [])))
   return owners
 
 end Vive.Surface.Provider

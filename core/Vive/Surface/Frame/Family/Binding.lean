@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Header
 import Vive.Surface.Frame.Family.StaticWord
 import Vive.Surface.Frame.Substitution
 
@@ -17,14 +18,16 @@ def bindName (bindings : Std.HashMap String String) (name : String) : String :=
 /-- A finite initializer, positional constructor or call can select
     its entire operand list. A subscript is still an ordinary expression. -/
 def elementClose? (ts : Array Token) (i : Nat) : Option String := do
-  guard (i ≥ 2 && ts[i]!.text == "static" && ts[i+1]?.any (·.text == "for"))
-  match ts[i-2]!.text, ts[i-1]!.text with
-  | "=", "[" | ":=", "[" => some "]"
-  | ".", "(" => some ")"
-  | head, "(" =>
-    guard (Template.adjacent ts (i-2) && (Identifier.valid head || privateName head || head == ">"))
-    return ")"
-  | _, _ => none
+  guard (i > 0 && ts[i]!.text == "static" && ts[i+1]?.any (·.text == "for"))
+  let opening := ts[i-1]!
+  if opening.text == "[" then
+    guard (i == 1 || ts[i-2]!.line != opening.line ||
+      ["=",":=","=>","return","fail","then","else","(","[",",",":"].contains ts[i-2]!.text)
+    return "]"
+  guard (opening.text == "(" && i ≥ 2)
+  let head := ts[i-2]!.text
+  guard (head == "." || Template.adjacent ts (i-2) && (Identifier.valid head || privateName head || head == ">"))
+  return ")"
 
 private structure Scope where
   column : Nat
@@ -38,15 +41,15 @@ private def selectorEnd (ts : Array Token) (start : Nat) :=
   match ts[start]?.map (·.text) with
   | some "[" => Template.bracketEnd ts start 0
   | some ".." => start + 2
-  | _ => start + 1
+  | _ => if ts[start+1]?.any (Family.explicitRange ts[start]!) then start + 3 else start + 1
 
 /-- Only nested braced binders shadow interpolation. Their table is
     selected in the outer scope, which still supplies bare names. -/
 private def nestedScope (ts : Array Token) (i : Nat) (outer : Substitution.Bindings) : Option Scope := do
   guard (ts[i]!.text == "static")
   let keyword ← ts[i+1]?
-  if keyword.text == "let" then
-    let (key,s) ← (Pass.finish StaticWord.binder {path := "",tokens := ts,pos := i+2}).toOption
+  if FamilyDirective.operation ts i == "let" then
+    let (key,s) ← (StaticWord.binder "" ts i).toOption
     let brace := "{" ++ Family.unbraced key ++ "}"
     let inner := (outer.erase key).insert brace brace
     return ⟨ts[i]!.column-1,s.pos,StaticWord.lineEnd ts ts[i]!.line s.pos,outer,inner,none⟩

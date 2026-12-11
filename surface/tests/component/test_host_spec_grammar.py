@@ -76,6 +76,19 @@ fn convert(x) -> y
   return get()?
 """)
 
+    def test_long_sequence_of_declarations(self):
+        declarations = "".join(f"domain T{i} = 0..1;\n" for i in range(1500))
+        self.grammar.accepts("module many;\n" + declarations + "pub f(x:T1499)->T1499 { return x; }")
+
+    def test_unknown_production_inside_a_group(self):
+        with self.assertRaisesRegex(ValueError, r"rules\.ebnf:2:3: .*missing"):
+            Grammar('program = "module", {\n  missing, INT\n};', "rules.ebnf")
+
+    def test_embedded_location_after_indentation_and_shift(self):
+        text = "places: word\nfn convert(x) -> y\n  return x >> )"
+        with self.assertRaisesRegex(ValueError, r"SPEC\.md:42:15:"):
+            self.grammar.check_example(text, "SPEC.md", first_line=40)
+
     def test_fragment_transfers_and_variant_bindings(self):
         self.grammar.accepts("""places: word
 variant Choice = Left x:word | Right

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Module
+import Vive.Surface.Frame.Heads
 
 /-! Disambiguating an ordinary scalar record from a record with a
     Core field. The evidence must precede the first closing brace. -/

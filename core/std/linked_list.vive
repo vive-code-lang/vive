@@ -1,10 +1,9 @@
-import iter_steps.vive
-import swap.vive
+imports iter_steps swap
 
 # Handles are one plus the element slot. Zero denotes either end. Each
 # allocated slot has two link words, previous then next. A vacant slot uses
 # its next word to chain the free list; live handles never leave the module.
-private record LinkedList<T> entries:slots<T> links:owner first:word last:word top:word free:word
+private record LinkedList<T> entries:slots<T> links:owner first last top free:word
 
 places: word
 
@@ -12,7 +11,7 @@ arithmetic wrapping
 
 fn list_init<T> ?list:LinkedList<T> capacity -> list
   let entries:slots<T>, links:owner
-  guard capacity <= 9223372036854775807
+  guard capacity <= i64.max
   words = capacity + capacity
   owner.new links words ?
   using on fail links
@@ -53,7 +52,7 @@ private fn storage<T> edit entries edit links, capacity
   cap = entries.capacity
   guard capacity > cap else done
   grow:
-  guard capacity <= 9223372036854775807
+  guard capacity <= i64.max
   if cap <= 4611686018427387903
     next = max(cap + cap, 4, capacity)
     goto allocate
@@ -410,7 +409,7 @@ fn cursor_current<T>(edit cur:ref<ListCursor<T>>) -> item:ref<T>
   fail
 
 # A shared walk follows list links even when freed arena slots have been reused.
-private record ListIter<T> anchored LinkedList<T> front:word back:word left:word
+private record ListIter<T> anchored LinkedList<T> front back left:word
 
 fn iter<T>(edit list:ref<LinkedList<T>>) -> iter:ListIter<T>@list
   let field:ref<word>, front back
@@ -453,8 +452,8 @@ static for step reverse in IterSteps
 
 # The two ends share a remaining count. Each visit holds the list until the
 # caller fills the vacated slot, so mixed ends cannot yield a value twice.
-resource ListIterMut<T> list:LinkedList<T> front:word back:word left:word
-resource ListIterMutVisit<T> visit:ListVisit<T> front:word back:word left:word
+resource ListIterMut<T> list:LinkedList<T> front back left:word
+resource ListIterMutVisit<T> visit:ListVisit<T> front back left:word
 
 fn list_iter_mut<T> take list -> iter ! list
   unpack list ..

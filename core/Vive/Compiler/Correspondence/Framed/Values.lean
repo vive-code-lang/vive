@@ -13,11 +13,17 @@ private def intrinsic (ctx : Context) (n : String) :=
   ctx.source.body.logical.isSome && !(ctx.calls.contains n) &&
     (["min", "max", "clz", "ctz", "sext", "sar", "mulhi"].contains n || (Core.IR.LaneOp.parse? n).isSome)
 
+private def floatInputType (args : List Input) : Read String := do
+  for arg in args do
+    unless contextualFloat (← read) arg.term do
+      if let some ty ← floatName? (← arg.typeHint true) then return ty
+  return "f64"
+
 private def extremumType? (target : String) (args : List Input) : Read (Option String) := do
   unless Surface.Frame.extremum target do return none
   let [a,b] := args | return none
   let shapes := (← read).source.environment.shapes
-  return shapes.extremum? (← get).scope.ambient a.term b.term (← a.typeHint true) (← b.typeHint true)
+  return shapes.selectionType? (← get).scope.ambient a.term b.term (← a.typeHint true) (← b.typeHint true)
 
 private def builtin (site : Site) (target : String) (args : List String) (dst : Option String) : Read String := do
   let out ← result dst
@@ -132,10 +138,10 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
     | "-" =>
       if let some n := Surface.Frame.decimalAtom? e then
         let ty := (← dst.mapM floatPlace?).join
-        if n.isDecimal || ty == some "f32" || ty == some "f64" then return ← decimal n.toSite e dst true
+        if n.isDecimal || ty == some "f32" || ty == some "f64" then return ← decimal n.toSite e dst
       if let some number := negative? e then
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
-      let v ← if decimals (← read) input.term then input.toInput.number input.toInput dst else input.toInput.word
+      let v ← if contextualFloat (← read) input.term then input.toInput.number input.toInput dst else input.toInput.word
       minus t v dst expected
     | other => throw s!"unsupported unary operator '{other}'"
 
@@ -167,18 +173,24 @@ private def floatConversion (site : Site) (ty : String) (arg : Input) (dst : Opt
     pure n
   if host then return ← ambient site ty (Surface.Frame.floatIntegerLeaf domain.rep) [n] ty dst
   let out ← result dst ty
-  let unsigned := fun w => do
-    effect site "fp.of_word" [out,w]
+  if domain.lo >= 0 then
+    effect site "fp.of_word" [out,n]
     return out
-  if domain.lo >= 0 then return ← unsigned n
-  let nonnegative := fun route => do
-    let (a,b) := successors route
-    effect site "lt" [n,toString (2^63 : Nat)] (.branch a b)
-  alternatives site nonnegative (unsigned n) do
-    let magnitude ← temporary
-    effect site "sub" [magnitude,"0",n]
-    effect site "fp.neg" [out,← unsigned magnitude]
-    return out
+  -- The smaller of the two unsigned encodings is the magnitude,
+  -- including at the negative endpoint. Restore the sign after rounding.
+  let sign := 2 ^ (max 32 domain.rep.bits - 1)
+  let mask := toString (2 * sign - 1)
+  let raw ← temporary
+  let magnitude ← temporary
+  effect site "and" [raw,n,mask]
+  effect site "sub" [magnitude,"0",raw]
+  effect site "and" [magnitude,magnitude,mask]
+  effect site "select.lt" [magnitude,raw,magnitude,raw,magnitude]
+  effect site "fp.of_word" [out,magnitude]
+  let done ← label
+  effect site "le" [toString sign,raw] (.otherwise done)
+  effect site "fp.neg" [out,out]
+  mark site done
   return out
 
 private def application (token : Token) (terms : List Term) (checked : Bool) (expected dst : Option String) : Read String := do
@@ -197,6 +209,12 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         let out ← result dst
         effect token.toSite query.op [out,ty]
         return out
+  if let some op := floatIntrinsic? ctx target then
+    unless args.length == op.arity do throw "incorrect floating operand count"
+    let context := (← dst.mapM floatPlace?).join <|> (← expected.mapM floatName?).join
+    let ty ← context.elim (floatInputType args) pure
+    let inputs ← inputValues args fun arg => arg.pass ty (some ty)
+    return ← floatArithmetic token.toSite ty target inputs dst
   if target == "maskof" && reflectionAvailable ctx target then return ← flagMask token terms dst
   if intrinsicName ctx target then
     match args with
@@ -264,7 +282,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         let out ← result dst ty
         castInto token.toSite out word
         return out
-    return ← builtin token.toSite target (← inputWords args) dst
+    return ← builtin token.toSite target (← inputValues args) dst
   let some callee ← callee? token (terms.head?.map (·.term)) | construct token.toSite target args expected dst checked
   match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) expected with
   | [out] => return out
@@ -319,13 +337,14 @@ private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     from the same written and inferred inputs as the call reader. -/
 private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Bool) : Read String := do
   let target := resolveTarget (← read) t.text
+  if (floatIntrinsic? (← read) target).isSome then return ← floatInputType args
   if Surface.Frame.extremum target && intrinsic (← read) target then
     return (← extremumType? target args).getD "word"
   unless producing do return ← typeFor e
   let some callee ← callee? t (args.head?.map Input.term) | return ← typeFor e
   let mut c := callee.signature
   unless c.typeParams.isEmpty do
-    let (_,inputs) ← liftM (callee.arguments args)
+    let inputs := (← liftM (callee.arguments args)).actuals
     let mut evidence := #[]
     for (f,x) in c.inputs.zip inputs do
       evidence := evidence.push (f, ← x.typeHint true)
@@ -405,18 +424,24 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
   if let some (subject, members) := members? t.text inputs then
     decision e (members.decision e t.toSite subject)
   else if t.text == "if word" then
-    let descriptor := do
-      let some ty ← heldDescriptor? e | return none
-      return some (← temporary (← initialType ty.spelling e))
+    let hint := do
+      if let some ty ← heldDescriptor? e then return ty.spelling
+      let [_,a,b] := inputs | throw "expected a ternary conditional"
+      let shapes := (← read).source.environment.shapes
+      return (shapes.selectionType? true a.term b.term (← a.typeHint true) (← b.typeHint true)).getD "word"
     let receive := fun (checked : Bool) (dst : Option String) => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
-      let dst ← if dst.isSome then pure dst else descriptor
-      conditional t.toSite test yes.toInput no.toInput dst checked
+      let out ← if let some slot := dst then pure slot else temporary (← initialType (← hint) e)
+      conditional t.toSite test yes.toInput no.toInput (some out) checked
     let acquire := do
-      let some dst ← descriptor | return none
+      let some ty ← heldDescriptor? e | return none
+      let dst ← temporary (← initialType ty.spelling e)
       return some (← receive false (some dst))
-    let path := ResultPath.mk acquire (fun slot => named (e.site.token slot)) (typeFor e)
-    {scalar e (receive false) with checked? := some (fun dst => receive true (some dst)), path? := some path}
+    let path := ResultPath.mk acquire (fun slot => named (e.site.token slot)) hint
+    {scalar e (receive false) with
+      checked? := some (fun dst => receive true (some dst))
+      hint? := some (fun _ => hint)
+      path? := some path}
   else
     let invoke := fun (dst : Option Destination) => do
       let some callee ← callee? t (args.head?.map (·.term)) | return none
@@ -448,17 +473,17 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
     let test := contextualScalar e fun expected dst => calculateTerms t lhs rhs dst true expected
     {value with inspect := test.inspect}
 
-private def readPacked (site : Site) (path : String) (args : List Input) (index : Input)
+private def readPacked (site : Site) (path : Surface.Token) (args : List Input) (index : Input)
     (dst : Option String) : Read String := do
   let [order] := args | throw "expected one packed order"
-  let [_,width] := path.splitOn "." | throw "expected a packed layout"
-  let some fmt := Surface.Frame.PackedLayout.parse? width true | throw "unknown packed layout"
-  packedRead site fmt.precision dst fun out => do
-    let held ← holdBefore order.term (← order.wordInput) index.term
-    let i ← index.coordinateInput
-    consumes [held]
-    packed site path held.saved fun base layout =>
-      effect site "bytes.read" [out, base, i, layout] .propagate
+  let (src,fmt) ← orderedField path
+  packedRead site fmt.precision dst fun out =>
+    withPackedSource src false fun base op => do
+      let held ← holdBefore order.term (← order.wordInput) index.term
+      let i ← index.coordinateInput
+      consumes [held]
+      packedOrder site fmt held.saved fun layout =>
+        effect site op [out,base,i,layout] .propagate
 
 /-- Fold the expression syntax to its value and conditional readings.
     Each binary decision selects which continuation can inspect the next
@@ -481,7 +506,7 @@ def term (e : Expr) : Term :=
   | .index arg@(.call t args) site i =>
     let terms := (args.map term).toList
     let pos := (term i).toInput
-    let ordinary := scalar e (readPacked site t.text (terms.map Term.toInput) pos)
+    let ordinary := scalar e (readPacked site t (terms.map Term.toInput) pos)
     extendPath ordinary (invokeTerm arg t terms) fun value =>
       selection (.index value.term site i) value (some pos)
   | .index arg site i =>

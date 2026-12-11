@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Header.Tokens
 import Vive.C.Floating.Control.Model
 import Vive.C.Floating.Header.Cast
 import Vive.Core.ByteLiterals.Decode
@@ -73,8 +74,8 @@ def tokens (source : Source) (text : String) : Option Tokens := do
 def body (src : Source) (name returns : String) (params : Tokens) : Option Tokens := do
   let ts ← tokens src (← src.functionText name)
   let .name "static" :: .name "inline" :: .name ty :: .name fn :: .symbol "(" :: rest := ts | none
-  guard (ty == returns && fn == name && rest.take params.length == params)
-  let .symbol ")" :: .symbol "{" :: rest := rest.drop params.length | none
+  guard (ty == returns && fn == name)
+  let .symbol ")" :: .symbol "{" :: rest ← Tokens.dropPrefix? rest params | none
   guard (rest.getLast? == some (.symbol "}"))
   return rest.dropLast
 

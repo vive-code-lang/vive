@@ -68,7 +68,7 @@ theorem Document.unique (h : Document path text deps a left es last codes) (k : 
   have eq := Except.ok.inj (h.prepare.symm.trans k.prepare)
   have input := (CoreSyntax.Comments.rows_iff.mpr h.input).symm.trans (CoreSyntax.Comments.rows_iff.mpr k.input)
   subst b; subst right
-  exact ⟨rfl,rfl,Walk.unique (fun _ => CoreSyntax.Comments.hidden_rows) h.walk k.walk (h.eof.trans k.eof.symm)⟩
+  exact ⟨rfl,rfl,Walk.unique (fun _ => CoreSyntax.Comments.template_mask) h.walk k.walk (h.eof.trans k.eof.symm)⟩
 
 end Pass
 

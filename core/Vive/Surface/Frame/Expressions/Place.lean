@@ -3,7 +3,6 @@ import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Frame.InputEdits
 import Vive.Surface.Frame.Parser
 import Vive.Surface.Frame.PackedLayout
-import Vive.Surface.Frame.InputEdits
 
 /-! Resolve addressable places and views. Index callbacks run in source order. -/
 
@@ -29,7 +28,7 @@ def viewAccess (t : Token) (access : ViewAccess) : Compile (String × String) :=
 
 def placePath (e : Expr) : Option (Token × List String) :=
   match fieldPath e with
-  | (.name n, fields) => some (n,fields)
+  | (.name n, fields) => if n.isColumn then none else some (n,fields)
   | _ => none
 
 /-- The first cut takes its permissions from this lexical place. -/

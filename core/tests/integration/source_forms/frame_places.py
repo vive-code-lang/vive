@@ -57,6 +57,38 @@ fn adjusted(val x:word) -> err:word
     run_cases(physical, 'adjusted', work, [(0, bits), (2**64 - 1, bits - 1)])
 
 
+def named_exits(work):
+    path = work / 'named.vive'
+    path.write_text("""defaults word wrapping
+private fn read(x) -> value ! code
+  if !x fail 9
+  return 2 * x
+fn named seed -> out
+  if !try read(seed, value: doubled, code: reason)
+    return reason
+  read(doubled, value: result, code: reason)?
+  return result
+
+struct Meter value:word
+private fn Meter_read(edit meter:Meter, n, step=2) -> value ! code
+  meter.value += n
+  if !n fail 9
+  return meter.value * step
+fn measured n -> out
+  meter := Meter(10)
+  if !try meter.read(n, value: first, code: reason)
+    return reason
+  if try meter.read(.., step: 3, value: second)
+    return first + second
+  return code
+""")
+    for name, success in [('named', 16), ('measured', 82)]:
+        run_cases(path, name, work, [(0, 9), (4, success)])
+        report = subprocess.check_output([BIN/'vive', 'coverage', path, name])
+        proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
+        assert proof['status'] == 'proved', proof['firstUnsupported']
+
+
 def imported_split(work):
     bridge = work/'bridge.vive'
     bridge.write_text("""import frame_places.vive
@@ -490,6 +522,7 @@ def main():
         converted_calls(work)
         declared_properties(work)
         emitted_result(work)
+        named_exits(work)
         refusal_groups(work)
         input_defaults(work)
         imported_split(work)

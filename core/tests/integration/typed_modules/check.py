@@ -48,6 +48,9 @@ fn mixed(x:word) -> answer:word = value(x)? +% left.value(x)? *% 10 +% right.val
     subprocess.run([CORE.parent / 'surface/vive', 'emit-core-export', app,
                     '--entry', 'mixed', '--output', output], check=True)
     run_native_and_reference(work, output, 'mixed', [(3, 65)])
+    app.write_text('import std.utf8 as u\n'
+                   'fn valid(x:word) -> result:word = u.valid("é")? +% x\n')
+    run_native_and_reference(work, app, 'valid', [(4, 5)])
 
 
 def imported_marker_names(work):
@@ -145,6 +148,7 @@ end
 
 
 def ordinary(work):
+    run_native_and_reference(work, HERE / 'offsets.vive', 'digits', [(4, 423)])
     run_native_and_reference(work, SOURCE, 'round_trip', [(0, 100), (41, 142), (2**64-1, 100)])
     bad = work / 'invalidate.vive'
     source = SOURCE.read_text()

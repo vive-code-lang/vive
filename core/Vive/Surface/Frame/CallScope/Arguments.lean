@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.NameIndex
 import Vive.Core.Check.CallAccess
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Numeric
@@ -43,8 +44,7 @@ namespace Callable
 def defaultInputs (c : Callable) (site : Site) (count : Nat) : List Expr := Id.run do
   let some defaults := c.frame.logical.bind (·.defaults?) | return []
   let missing := c.inputs.length - count
-  if missing > defaults.length then return []
-  return (defaults.drop (defaults.length - missing)).map fun (_,n) => defaultLiteral site n
+  return (defaultSuffix missing defaults).map fun (_,n) => defaultLiteral site n
 
 /-- A total conversion of the delivered result at the caller. -/
 inductive Promotion
@@ -161,10 +161,10 @@ def inlineResult (s : Callables) (ty dst : String) : Bool :=
 /-- Repeated destinations need ordered publication. Index vacancies once
     for a tuple, as its bindings may be introduced on either side of the
     argument evaluation. -/
-def freshResults (targets before after : List String) : String → Bool :=
-  if !Vive.allDistinct targets then fun _ => false
-  else if targets.length ≤ 1 then fun n => before.contains n || after.contains n
-  else (Std.HashSet.ofList (before ++ after)).contains
+def freshResults (targets before after : List String) : Analysis.NameIndex Bool :=
+  if targets matches [] | [_] then ⟨fun n => before.contains n || after.contains n⟩
+  else if Vive.allDistinct targets then ⟨(Std.HashSet.ofList (before ++ after)).contains⟩
+  else ⟨fun _ => false⟩
 
 structure ResultPlace where
   ty : String

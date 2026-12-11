@@ -5,7 +5,9 @@ Surface decides what an expression means, which declarations it can see and whic
 ## Boundary and entry paths
 
 A packed view such as `bytes<u24be>` keeps its layout in the Core
-signature. Surface translates its element indices into byte offsets.
+signature and in a saved declaration interface. A prototype with a plain
+`Bytes` parameter cannot bind that packed input. Surface translates packed
+element indices into byte offsets.
 A named layout such as `packed Packet words:u32le tag:u16be[3]` also
 keeps its name across calls. `p.len` counts bytes, `p.words.len` counts
 complete four-byte words, and `p.tag` reads two bytes at offset 3.
@@ -48,6 +50,15 @@ For Lean clients, `Vive.Compiler.load` reads a file and its imports, `fromFiles`
 
 For a fixed-input file call, `run` and `build` share the [Core admission step](../core/Vive/Surface/Driver/Native.lean). If the generated program has no imports, Core checks the generated declarations directly. Otherwise, the file loader reads the imports with the generated root supplied in memory. Both paths check the executable entry before interpretation or C generation.
 
+For a standalone value function, `run` can supply [byte and word views](BUILDING.md#pass-inputs-to-an-entry) to the checked callable. Reference borrows each input for the call and reports editable bytes on either exit. The [value converter](../core/Vive/Surface/Driver/Values.lean) packs record fields in declaration order and zeroes the inactive words of an outcome input. On success it decodes the active result using the same field offsets and tag ordinals.
+
+For a call such as `first(data[lo..hi])`, the [value expression lowerer](../core/Vive/Surface/Lowering/Expressions.lean)
+evaluates the endpoints in order. Both ordinary and provider calls
+[check the window](../core/Vive/Surface/Lowering/Views.lean) before evaluating
+the next argument. The checks establish `lo ≤ hi ≤ data.len` in the parent’s
+units. To trace a scalar result, follow the [arithmetic operations](../core/Vive/Surface/Lowering/Arithmetic.lean)
+and [numeric domain checks](../core/Vive/Surface/Lowering/Numeric.lean).
+
 ## Follow a call across both languages
 
 The packet example calls from Core into Surface and back into Core. The interface tells Surface how to interpret the reader’s two exits. [Package manifest](../core/tests/integration/packages/mixed/vive.toml) · [interface](../core/tests/integration/packages/mixed/interface.vive)
@@ -83,9 +94,26 @@ At offset 1 only three bytes remain. The policy handles `Short` and successfully
 
 The paired implementation test also selects a Core policy for the same interface and checks both callers against the same cases. [Paired test](../core/tests/integration/packages/mixed_check.py) · [mixed package guide](../core/design/packages.md#mix-surface-and-core-procedures)
 
+### Repair a provider prototype
+
+Write one `word` per Core type parameter in the explicit target, such as
+`= vector_push[word]`. If the count is wrong, the diagnostic shows the
+target spelling. For a mismatched scalar parameter, use the missing Core
+input name in the prototype and keep the Surface domain. Parameter order
+can differ. [Provider binding rules](spec/SPEC.md#s-library-002)
+
 ## Direct runtime scalar export
 
-A standalone scalar export has three names. `--entry sum_to` selects the Surface function, `emit-core-export` names the Core procedure `surface_export` by default, and `nativeC export` accepts a C symbol such as `vive_sum_to`. Use `--export-name` on `emit-core-export` to choose a different Core name. [Export commands](BUILDING.md) · [naming rule](spec/SPEC.md#s-export-001)
+A standalone scalar export has three names. `--entry sum_to` selects the Surface function, `emit-core-export` names the Core procedure `surface_export` by default, and `nativeC export` accepts a C symbol such as `vive_sum_to`. A framed procedure keeps its authored name by default. Use `--export-name` to choose a different Core name. For both forms, `emit-core-export --map FILE` records the selected name in `core_entry`. [Export commands](BUILDING.md) · [naming rule](spec/SPEC.md#s-export-001)
+
+With a Core provider, choose an export name outside its public procedures.
+If the provider exports `surface_export`, pass another name with `--export-name`.
+The default name and generated helpers cannot overlap public procedures imported
+into the unit. A saved interface reserves each public name even if Surface
+cannot read its signature. You can still select another procedure.
+
+Fixed-input execution generates `main`. If an imported provider already exports
+`main`, rename that procedure or declare it `private` in the provider.
 
 For the triangle example the default C pointer interface has this shape. [Source declaration](spec/examples/sum.vive)
 
@@ -114,8 +142,8 @@ Choose a case where losing the source contract would change something the caller
 | Domains or aggregates | Follow a source argument to its physical words. Check the declared domain, active variant tag and payload, and what reaches the caller when a guard fails. | [Value meaning](spec/SPEC.md#vc-001) · [outcome inputs](spec/SPEC.md#s-outcome-006) |
 | Owners and finalizers | Record who owns each value before the call and on each exit. A source-level transfer can return the same physical slot on refusal. Follow that slot to the actual producer and the finalizer of its declared type. | [Custody](spec/SPEC.md#vc-004) · [composed resource calls](tests/modules/composition/entry.vive) |
 | Returned loans | Follow the result back to the actual input or field that supplies its storage. Trace the point where the last loan ends and the owner becomes available for editing or cleanup. | [Loan rule](spec/SPEC.md#vc-005) · [resident lookup](tests/modules/composition/resident.vive) |
-| Visibility, effects or host bindings | Resolve the declaring module and the selected implementation. With `--core-library`, Surface reads a provider’s checked public declarations. The linked client then needs Core admission and its final host must supply the required capabilities. | [Provider loading](../core/Vive/Surface/Provider/Load.lean) · [declaration query cases](tests/interfaces/README.md) · [host admission](spec/SPEC.md#vc-013) |
-| Diagnostics | Trace the reported site back to the originating source operation, including calls through an imported helper. | [Diagnostic contract](spec/SPEC.md#vc-018) · [lowering](../core/Vive/Surface/Body.lean) |
+| Visibility, effects or host bindings | Surface reads the checked public declarations of the providers selected by bundled value modules or by an explicit `--core-library`. The linked client then needs Core admission and its final host must supply the required capabilities. | [Provider selection](std/README.md#choose-a-module-and-provider) · [declaration query cases](tests/interfaces/README.md) · [host admission](spec/SPEC.md#vc-013) |
+| Diagnostics | Trace the reported site back to the originating source operation. If a resource selects a missing Core finalizer, look at the target in the declaring module. | [Binding sites](../core/Vive/Surface/Provider/Carriers.lean) · [Diagnostic contract](spec/SPEC.md#vc-018) · [lowering](../core/Vive/Surface/Body.lean) |
 
 For a signature or rule change, start with the paired specifications and identify the affected rule ID. Keep an independent expected result for each affected exit. Use the normal file or package loader to exercise the call, then inspect the generated worker if the change affects native behavior. `./dev check source` covers source forms, `./dev check packages` covers mixed packages, and `make test-surface-exports` follows scalar exports through Core Reference and a Rust caller. [Spec maintenance](../docs/spec/README.md) · [test selection and prerequisites](TESTING.md) · [independent package oracle](../core/tests/integration/packages/mixed_oracle.py)
 

@@ -34,7 +34,7 @@ family FlushedProductRows(name, Kernel)
     expand Kernel dst x y {name}_product
 
   fn name edit dst:mutbytes x y:bytes
-    let worker:F32RowWorker = fn
+    worker:F32RowWorker := fn
       return {name}_native(edit output, left right)?
     expand TryFlushed flushed_input_rows
     expand Kernel dst x y f32_bits_mul_then_add_flush
@@ -51,7 +51,7 @@ family FlushedAddRows(name, Kernel, Shape)
     expand Kernel Shape dst src ambient_f32_add
 
   fn name edit dst:mutbytes src:bytes
-    let worker:F32InputWorker = fn
+    worker:F32InputWorker := fn
       return {name}_native(edit output, input)?
     expand TryFlushed flushed_input_row
     expand Kernel Shape dst src f32_add_flushed_inputs

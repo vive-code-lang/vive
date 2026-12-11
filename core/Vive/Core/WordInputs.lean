@@ -1,3 +1,4 @@
+import Vive.Core.ReferenceHistory
 import Vive.Core.RangeReference
 import Vive.Core.WordInputs.Select
 
@@ -19,10 +20,6 @@ private theorem kept_at {proc : CheckedProc} {i pc yes no : Nat} {op : Op}
   obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
   simpa [same,keeps] using (Array.all_eq_true.mp all) pc bound
 
-theorem untouched_on_edge {op : Op} {i : Nat} (kept : untouched i op = true) (ok : Bool) :
-    ∃ changed, Range.writtenSlots ok op = some changed ∧ i ∉ changed :=
-  Range.preservesSlot_on_edge kept ok
-
 /-- A selected input retains its actual slot value and occupancy on every
     reachable reference-machine visit. A returning call may replace all
     passed slots on either edge. A selected input is outside that list. -/
@@ -37,9 +34,7 @@ theorem reference_kept (all : proc.code.all (keeps i) = true)
       have known := kept_at all site
       cases event <;> contradiction
     | jump | denied | windowRefused => rfl
-    | op atPC raw =>
-      obtain ⟨changed,known,outside⟩ := untouched_on_edge (kept_at all atPC) _
-      exact Range.reference_writes raw known i outside
+    | op atPC raw => exact Range.preservesSlot_sound raw (kept_at all atPC)
     | call atPC _ returned =>
       apply Range.call_other
       simpa [untouched,List.contains_iff_mem] using kept_at all atPC

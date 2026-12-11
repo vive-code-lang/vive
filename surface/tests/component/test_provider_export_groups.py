@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider
+from surface.tests.native import Diagnostic, Provider, bind_inputs, check, export, load
 from surface.tools import export_groups
 
 ROOT=Path(__file__).resolve().parents[3]
@@ -34,6 +34,40 @@ class ProviderExportGroups(unittest.TestCase):
         self.assertEqual(binding['err'], {'outputs': [], 'singleton': 0})
         self.assertEqual(plan['manifest']['entries'][0]['api']['domains']['N'],[0,100])
         export_groups.fresh(plan)
+
+    def test_shared_helpers_skip_public_names_with_unavailable_signatures(self):
+        provider = library()
+        source = """module client;
+domain N=0..100;
+domain Error=0..0;
+mix(n:N)->Result[N,Error];
+identity(n:N)->N{return n;}
+pub run(n:N)->N {
+  match mix(n) {
+    Ok(v)=>{return identity(v);}
+    Err(_)=>{return 0;}
+  }
+}"""
+
+        def emitted_names():
+            core, _ = export(check(source, provider), 'run', calls='shared')
+            return [line.split()[1] for line in core.splitlines() if line.startswith('proc ')]
+
+        _, helper = emitted_names()
+        provider.interface['procedures'].append(dict(name=helper))
+        self.assertNotIn(helper, emitted_names())
+
+    def test_imported_procedures_cannot_replace_generated_entries(self):
+        provider = library()
+        procedures = provider.interface['procedures']
+        procedures.extend(dict(procedures[0], name=n) for n in ('main', 'surface_export'))
+        program = load(FIXTURE / 'source.vive', provider)
+        with self.assertRaisesRegex(RuntimeError, 'surface_export.*--export-name'):
+            export(program, 'run')
+        core, _ = export(program, 'run', export_name='run_client')
+        self.assertIn('proc run_client ', core)
+        with self.assertRaisesRegex(RuntimeError, 'main.*private'):
+            bind_inputs(program, 'run', [5])
 
     def test_truthy_flags_and_missing_library_do_not_grant_authority(self):
         for value in [True,1,'yes']:

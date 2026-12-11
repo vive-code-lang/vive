@@ -18,6 +18,21 @@ cc -std=c11 -I"$scratch/lib" surface/tests/build/library-provider-group/consumer
 
 The [caller](consumer.c) exits zero when its assertions pass. A failing assertion returns its source line. Inspect `ok` before reading a payload. The manifest records the selected entry mapping. See the [packaging guide](../../../BUILDING.md) and [distribution notices](../../../../docs/licensing.md#generated-libraries-and-binary-packages) for application builds.
 
+## Build with bundled providers
+
+The [text module](bundled.vive) imports the bundled `std.utf8` and
+`std.bytes` libraries. Their Core providers are selected together.
+The [C caller](bundled.c) checks a complete and a truncated UTF-8 sequence
+and compares two byte slices of equal and unequal lengths.
+
+```sh
+scratch=$(mktemp -d)
+example=surface/tests/build/library-provider-group
+./surface/vive build-lib "$example/bundled.vive" --entries valid equal --output "$scratch/lib"
+cc -std=c11 -I"$scratch/lib" "$example/bundled.c" "$scratch/lib/libvive.so" -o "$scratch/caller"
+"$scratch/caller"
+```
+
 ## Review the recorded Linux run
 
 The [contract](CONTRACT.md), [cases](CASES.json) and [adopted provider cases](ADOPTION.json) define the original qualification. The [full runner](check.py) includes additional builds and refusal controls. Follow the [recorded protocol](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/build/library-provider-group/README.md) with its specified revisions to reproduce that study. The [multi-entry provider library report](../../../../docs/research/results/provider-group-native-library-linux.json) identifies the saved observations and their tool provenance.

@@ -37,7 +37,7 @@ theorem selected (cap : Captured o pkg ordinary specs docs trace i) (init_ : Imp
 -- callable contract, so linking can qualify its body directly.
 theorem public_function {ctx : Context} (raw : d.value = .function f) (vis : d.isPublic)
     (has : ctx.owner.members[d.name.text]? = some hdr) (pub : hdr.public) (ok : linkDeclaration ctx d = .ok out) :
-    ∃ fn, out.value = .function fn ∧ out.isPublic ∧ resolvedFn ctx f = .ok fn := by
+    ∃ fn, out.value = .function fn ∧ out.isPublic ∧ resolvedFn ctx f (ctx.owner.schemes.contains d.name.text) = .ok fn := by
   have mem : ctx.owner.members.contains d.name.text := by simp [HashMap.contains_eq_isSome_getElem?,has]
   simp [linkDeclaration,linkFunction,raw,vis,has,mem,pub] at ok
   obtain ⟨_,_,ok⟩ := bind_ok ok

@@ -10,7 +10,7 @@ import sys
 from cache import file_stamps, stamp
 from compiler import execute
 from manifest import SDK_ROOT, STDLIB, encode
-from native_build_inputs import read_dependencies
+from native_build_inputs import LinkerInputs, compiler_environment, linker_environment, read_dependencies, response_inputs
 
 RUNTIME = SDK_ROOT / "runtime"
 # A worker can occupy different positions in different archives. Do not embed
@@ -45,6 +45,14 @@ def boot_session():
         return None
 
 
+def option_key(flags):
+    responses = response_inputs(flags, Path.cwd())
+    if responses is None:
+        # An unreadable response may have nested inputs. Let the driver run.
+        return [flags, os.urandom(16).hex()]
+    return [flags, file_stamps(responses)] if responses else flags
+
+
 def compiler_settings(args, sdk_headers, wheel):
     cc = shutil.which(args.cc)
     if not cc:
@@ -59,10 +67,13 @@ def compiler_settings(args, sdk_headers, wheel):
         flags.extend(["-iquote", str(SDK_ROOT)])
     flags.extend(args.cflag)
     native_flags = [*base, "-I", str(RUNTIME), *flags]
-    flag_key = base + flags if wheel else native_flags
+    flag_key = option_key(base + flags if wheel else native_flags)
+    env = compiler_environment()
     native_config = [cc, stamp(cc), flag_key, platform.system(), platform.machine(),
-                     os.environ.get("MACOSX_DEPLOYMENT_TARGET"), os.environ.get("SDKROOT"),
+                     env.pop("MACOSX_DEPLOYMENT_TARGET"), env.pop("SDKROOT"),
                      wheel or file_stamps(sorted(RUNTIME.glob("*.h")))]
+    if any(value is not None for value in env.values()):
+        native_config.append(env)
     # The same compiler and flags can target different CPUs on two hosts.
     if any(f.partition("+")[0] in ("-march=native", "-mcpu=native", "-mtune=native")
            for f in (*args.cflag, *args.ldflag)):
@@ -90,6 +101,14 @@ class Toolchain:
     def __init__(self, args, packages, wheel):
         root = packages[-1]
         self.args = args
+        self.link_key = option_key(args.ldflag)
+        if args.kind != "static" and (paths := linker_environment()):
+            self.link_key = [self.link_key, paths]
+        self.linux = "linux" in args.target if args.target else sys.platform == "linux"
+        self.darwin = apple_target(args.target)
+        self.link_inputs = None
+        if args.kind != "static" and (args.ldflag or args.provider_object) and (self.linux or self.darwin):
+            self.link_inputs = LinkerInputs(darwin=self.darwin)
         self.headers = root.headers
         # The same include can resolve to different providers after a checkout moves.
         self.quote_dir = str(root.path.parent) if root.headers else None
@@ -146,28 +165,38 @@ class Toolchain:
 
     def link(self, work, objects, public):
         args = self.args
-        products = {}
+        products, inputs = {}, None
         dest = work / "library"
         if args.kind == "static":
             execute(["ar", "rcs", dest, *objects, *args.provider_object])
         else:
             linker_flags = [x for x in self.flags if x.startswith(("-flto", "--target="))]
-            linux = "linux" in args.target if args.target else platform.system() == "Linux"
-            if linux and args.thinlto and shutil.which("ld.lld") and not any("-fuse-ld=" in f for f in args.ldflag):
+            if self.linux and args.thinlto and shutil.which("ld.lld") and not any("-fuse-ld=" in f for f in args.ldflag):
                 linker_flags.append("-fuse-ld=lld")
             if args.kind == "shared":
                 symbols = work / "exports"
-                if apple_target(args.target):
+                if self.darwin:
                     symbols.write_text("".join("_" + name + "\n" for name in public))
                     linker_flags.extend(["-Wl,-dead_strip", "-Xlinker", "-exported_symbols_list", "-Xlinker", str(symbols)])
-                elif linux:
+                elif self.linux:
                     symbols.write_text("{ global: " + " ".join(name + ";" for name in public) + " local: *; };\n")
                     linker_flags.append("-Wl,--version-script=" + str(symbols))
                 linker_flags.append("-shared")
-            execute([self.cc, *linker_flags, *objects, *args.provider_object, "-pthread", "-lm", *args.ldflag, "-o", dest])
-            if args.debug_info and apple_target(args.target):
+            command = [self.cc, *linker_flags, *objects, *args.provider_object, "-pthread", "-lm", *args.ldflag, "-o", dest]
+            if self.link_inputs:
+                command.extend(self.link_inputs.flags(dest))
+                with self.link_inputs.stdout(dest) as trace:
+                    execute(command, stdout=trace, env={**os.environ, "TMPDIR": work})
+                try:
+                    inputs = file_stamps(self.link_inputs.files(dest, Path.cwd()))
+                except ValueError as error:
+                    # --verbose and --print-memory-usage mix diagnostics into the trace.
+                    print(f"vive package: cannot reuse this link ({error})", file=sys.stderr)
+            else:
+                execute(command)
+            if args.debug_info and self.darwin:
                 dsym = work / "symbols.dSYM"
                 execute(["dsymutil", dest, "-o", dsym])
                 products.update(dsym_files(dsym, dest.name))
         products["executable" if args.program else "library"] = dest
-        return products
+        return products, inputs

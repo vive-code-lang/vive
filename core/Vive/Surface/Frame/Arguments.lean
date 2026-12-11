@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Frame.Forwarding
+import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.Scalar
 
 /-! Supply operands for a logical or physical call before evaluation.
     Explicit operands keep their positions and their written modes. -/
@@ -75,6 +77,16 @@ def forwardFrame (site : Token) (args : List FrameActual) (c : Callable) : Compi
       requireRole site field.name field.live
       return FrameActual.place field.name
 
+/-- A physical call supplies every position unless it requests forwarding. -/
+private def bindFrame (site : Token) (args : List FrameActual) (c : Callable) : Compile (List FrameActual) := do
+  if args.any FrameActual.range then return ← forwardFrame site args c
+  unless args.any (·.label?.isSome) do return args
+  let fields := c.frame.formals
+  if fields.length != c.frame.entry.length then problem site "named places require an expanded frame"
+  match namedSuffix "frame place" fields (·.name) args FrameActual.named? (fun _ => none) with
+  | .ok bound => return bound
+  | .error why => problem site why
+
 def State.bufferWindows (s : State) :=
   s.calls.bufferWindows s.shapes (fun n => s.shapes.placeType? s.types (s.path n))
 
@@ -98,7 +110,7 @@ def FrameActual.lendBuffer (arg : FrameActual) (site : Site) (windows : Callable
     the same resident as its fully written path. -/
 def frameResidents (site : Token) (args : List FrameActual) (c : Callable)
     (buffers : Callables.BufferWindows := {}) : Compile (List FrameActual) := do
-  let args ← forwardFrame site args c
+  let args ← bindFrame site args c
   let args := if hasBufferInputs buffers c && args.length == c.frame.formals.length then
       args.zipWith (fun a f => a.lendBuffer site.toSite buffers f) c.frame.formals else args
   let cursor := (← get).cursor
@@ -139,25 +151,42 @@ private def groupKey (scope : Source.InputGroups) (root : String) (path : List S
 def constructorCall? (defaults : List (String × Int)) : Option Source.LogicalCall :=
   if defaults.isEmpty then none else some {defaults? := some defaults}
 
-/-- Explicit ranges keep their own selection policy. With no range, supply
-    a missing field only from its declaration. -/
+inductive ArgumentForm where
+  | positional | named | forwarded
+
+/-- An explicit range selects its source even when it has named overrides. -/
+@[inline] def argumentForm [ForIn Id ρ α] (args : ρ) (term : α → Expr) : ArgumentForm := Id.run do
+  let mut form := ArgumentForm.positional
+  for arg in args do
+    let e := term arg
+    if (operandRange? e).isSome then return .forwarded
+    if (namedArgument? e).isSome then form := .named
+  return form
+
+/-- Bind a positional prefix and an ordered named suffix. Only a declared
+    literal can fill an omitted position. No lookup in the caller occurs. -/
+def declaredOperands (kind : String) (site : Site) (defaults : List (String × Int))
+    (fields : List β) (key : β → String) (args : List α)
+    (expr : α → Expr) (unlabel : α → Expr → α) (literal : Expr → α) :
+    Except String (List α) := do
+  let values := Std.HashMap.ofList defaults
+  let named := fun a => (namedArgument? (expr a)).map fun (label,e) => (label, unlabel a e)
+  namedSuffix kind fields key args named fun name =>
+    values[name]?.map fun n => literal (defaultLiteral site n)
+
 def constructorOperands (site : Site) (defaults : List (String × Int))
     (fields : List (String × String)) (args : List α)
     (expr : α → Expr) (unlabel : α → Expr → α) (literal : Expr → α) :
     Except String (List α) := do
-  if defaults.isEmpty && !args.any (fun a => (namedArgument? (expr a)).isSome) then return args
-  if args.any fun a => (operandRange? (expr a)).isSome then return args
-  let (front, rest) := args.span fun a => (namedArgument? (expr a)).isNone
-  if front.length ≥ fields.length then return args
-  let labels ← rest.mapM fun a => do
-    let some (label, value) := namedArgument? (expr a)
-      | throw "a positional operand follows a named field"
-    return (label, unlabel a value)
-  let values := Std.HashMap.ofList defaults
-  let supply := fun (_ : String × String) (key : String) => do
-    let some n := values[key]? | throw s!"missing required record field '{key}'"
-    return literal (defaultLiteral site n)
-  return (← groupMembers Prod.fst supply (fields.drop front.length) labels front.toArray).toList
+  let form := argumentForm args expr
+  if form matches .forwarded then return args
+  if (form matches .positional) && (defaults.isEmpty || args.length ≥ fields.length) then return args
+  declaredOperands "record field" site defaults fields Prod.fst args expr unlabel literal
+
+def Callable.namedInputs (callee : Callable) (site : Site) (fields : List Source.Formal)
+    (args : List α) (expr : α → Expr) (unlabel : α → Expr → α) (literal : Expr → α) :=
+  let defaults := (callee.frame.logical.bind (·.defaults?)).getD []
+  declaredOperands "input" site defaults fields (·.name) args expr unlabel literal
 
 /-- A source group is a set of visible input places. Both call readers
     select those places by name before evaluating any explicit operands. -/

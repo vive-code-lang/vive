@@ -3,7 +3,6 @@ import Vive.Editor.Document
 
 /-! The indexed scan sees the same ordered sequence as flattening the remaining lexical rows. -/
 namespace ViveProofs.Diagnostics.Editor
-open Vive.Core
 
 namespace Navigation.Headers
 open Vive.Editor

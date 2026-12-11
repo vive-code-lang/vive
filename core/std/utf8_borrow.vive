@@ -1,7 +1,7 @@
 import utf8.vive
 
 # Offsets describe a validated range of this exact immutable input descriptor.
-private record BorrowedStr anchored bytes first:word stop:word
+private record BorrowedStr anchored bytes first stop:word
 
 places: word
 

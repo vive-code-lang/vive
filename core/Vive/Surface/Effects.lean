@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Types
-import Vive.Analysis.Reachable
+import Vive.Analysis.Reachable.Fold
 
 namespace Vive.Surface.Effects
 

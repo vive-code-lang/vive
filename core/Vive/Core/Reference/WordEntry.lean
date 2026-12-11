@@ -49,9 +49,4 @@ def runEntry (p : Checked) (flags : List String) : Result String := do
     return "{\"status\":\"ok\",\"result\":" ++ toString (d.rep.decode word.get!) ++ "}"
   return "{\"status\":\"err\",\"result\":null}"
 
-def checkMain (p : Checked) : Result Unit := do
-  let some entry := p.procs.find? (·.decl.name == "main") | throw "expected a main procedure"
-  if entry.decl.args.any (·.live) then throw "executable main must take no input"
-  discard <| entry.decl.wordEntryResult
-
 end Vive.Core.Reference

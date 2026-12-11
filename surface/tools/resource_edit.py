@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import json
 
 from surface.tools.authored_source import Graph, Module
-from surface.tools.core_interface import query_batch
+from surface.tools.core_interface import provider_engine, query_batch
 from surface.tools.json_wire import encode
 from surface.tools.native_frontend import Diagnostic
 from surface.tools.edit import PROFILE
@@ -36,20 +36,22 @@ class _InspectionObservation:
     checked_source_profile: str | None = None
 
 
-def _check_options(recheck, core_query):
+def _reader(recheck, core_query, lake):
     if recheck not in ('checked', 'sources'):
         raise ValueError('provider recheck must be checked or sources')
-    if core_query not in ('interpreted', 'compiled'):
-        raise ValueError('Core declaration engine must be interpreted or compiled')
+    engine = provider_engine(core_query, lake)
+    if engine not in ('surface', 'interpreted', 'compiled'):
+        raise ValueError(f'unknown Core declaration engine {engine!r}')
+    return engine
 
 
-def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query='interpreted',
+def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query=None,
             include_context=False):
-    _check_options(recheck, core_query)
+    engine = _reader(recheck, core_query, lake)
     if type(include_context) is not bool:
         raise ValueError('selected inspection context must be explicitly true or false')
-    with query_batch() as batch:
-        query = dict(lake=lake, engine=core_query, batch=batch)
+    with query_batch(engine=engine) as batch:
+        query = dict(lake=lake, engine=engine, batch=batch)
         observation = _capture_inspection(path, entry, provider, include_context=include_context, **query)
         return _finish_inspection(observation, mode=recheck, **query)
 
@@ -98,11 +100,11 @@ def _finish_inspection(observation, **query):
     return encode(observation.reply)
 
 
-def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked', core_query='interpreted'):
-    _check_options(recheck, core_query)
+def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked', core_query=None):
+    engine = _reader(recheck, core_query, lake)
     replacement = edit.BodyReplacement.parse(body, experimental_failure_scopes=True)
-    with edit.edit_lock(), query_batch() as batch:
-        query = dict(lake=lake, engine=core_query, batch=batch)
+    with edit.edit_lock(), query_batch(engine=engine) as batch:
+        query = dict(lake=lake, engine=engine, batch=batch)
         source = edit.BodySource(path)
         span = source.span(entry)
         captured = provider_snapshot.capture(provider, **query)

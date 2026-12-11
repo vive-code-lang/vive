@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Captured.Identity
 import ViveProofs.CoreSyntax.Types.Spelling
-import ViveProofs.Text.Split
 
 /-! The original identifier or the head of its typed declaration is the exact printed name. -/
 namespace ViveProofs.Diagnostics.Captured
@@ -14,23 +13,14 @@ open Grammar.Lexical (Initial Subsequent)
 private theorem noAngle (ok : CoreSyntax.Header.Name n) : '<' ∉ n.toList :=
   ok.excludes (by unfold Subsequent Initial; decide)
 
-theorem bare {s : String} (plain : '<' ∉ s.toList) : name s = s := by
-  have fields : s.splitOn "<" = [s] := (Text.splitOn_one s '<').mpr ⟨rfl,plain⟩
-  rw [name,fields]
-  rfl
+theorem bare {s : String} (plain : '<' ∉ s.toList) : name s = s :=
+  CoreSyntax.Types.takeAtom plain
 
 private theorem angle (s tail : String) (plain : '<' ∉ s.toList) : name (s ++ "<" ++ tail) = s := by
-  obtain ⟨xs,h⟩ := Text.Delimited.total tail.toList '<'
   have lead : (s ++ "<" ++ tail).toList = s.toList ++ '<' :: tail.toList := by
     change (s.toList ++ ['<']) ++ _ = _
     simp
-  have fields : (s ++ "<" ++ tail).splitOn "<" = s :: xs := by
-    apply (Text.splitOn_iff _ '<').mpr
-    rw [lead]
-    exact .more plain h
-  unfold name
-  rw [fields]
-  rfl
+  exact CoreSyntax.Types.takeHead lead plain
 
 private theorem target (clean : '<' ∉ n.toList) : name (applied n args) = n := by
   unfold applied

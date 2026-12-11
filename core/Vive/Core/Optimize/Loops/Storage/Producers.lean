@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Storage.Plan
 import Vive.Core.Optimize.Entries
 import Vive.Core.Optimize.Loops.Storage.Transaction
 
@@ -100,23 +101,6 @@ def publications (g : Program) (s : Schema) : List (String × Nat × Bool) := Id
       let checked := (fieldPair s fields false).any fun pair => holds g s p pc pair none [name]
       results := (name,pc,checked) :: results
   return results
-
-inductive Issuance where
-  | recognized
-  | openRepresentation
-  | input (procedure slot : String)
-  | opaque (procedure : String)
-  | missingPublisher
-  | mutation (procedure : String) (pc : Nat)
-  deriving BEq, Repr, Inhabited
-
-def Issuance.reason? : Issuance → Option String
-  | .recognized => none
-  | .openRepresentation => some "the record representation is externally supplied"
-  | .input proc slot => some s!"{proc} accepts the collection through input {slot}"
-  | .opaque proc => some s!"{proc} can expose storage outside the checked mutation history"
-  | .missingPublisher => some "the checked closure contains no collection constructor"
-  | .mutation proc pc => some s!"{proc} packs the collection at PC {pc} without a recognized link update"
 
 def assess (graph : Checked) (g : Program) (root : String) (s : Schema) : Issuance := Id.run do
   let .named name _ := s.record | return .openRepresentation

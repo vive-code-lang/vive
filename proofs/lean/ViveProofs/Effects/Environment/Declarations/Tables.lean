@@ -2,8 +2,8 @@
 import ViveProofs.Effects.Environment.Declarations.Fold
 
 /-! All source type tables, including stored layouts, follow
-    from the value declarations and the framed result names of
-    each unit. Source locations and statement bodies may vary. -/
+    from each unit's value declarations. Source locations and
+    statement bodies may vary. -/
 namespace ViveProofs.Effects.Environment.Declarations
 open Vive.Surface
 open Vive.Core.Result (bind_ok)

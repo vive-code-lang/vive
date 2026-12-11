@@ -1,29 +1,7 @@
-import Vive.Core.IR.Program
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.TableScans.Lookup
 
 namespace Vive.Core.TableScans
-
-/-- A literal table worker, at any declared width. -/
-structure Lookup (p : CheckedProc) where
-  table : WordTable
-  ordinary : p.decl.nativeLeaf = none
-  yes : Nat
-  no : Nat
-  load : p.code[0]? = some (.step (.lookup 0 table) yes no)
-  hit : p.code[yes]? = some (.ret true)
-  miss : p.code[no]? = some (.ret false)
-
-def lookup? (p : CheckedProc) : Option (Lookup p) := do
-  let [slot] := p.decl.args | none
-  guard (slot.live && slot.ty == .word && p.code.size == 3 && p.decl.tabulate.isNone)
-  match load : (p.code[0]? : Option Instr) with
-  | some (IR.Instruction.step (Op.lookup 0 table) yes no) =>
-    match ordinary : p.decl.nativeLeaf with
-    | none =>
-      match hit : p.code[yes]?, miss : p.code[no]? with
-      | some (.ret true), some (.ret false) => some ⟨table,ordinary,yes,no,load,hit,miss⟩
-      | _, _ => none
-    | _ => none
-  | _ => none
 
 /-- A byte-scan replacement requires a lookup at byte width. -/
 structure Accessor (p : CheckedProc) extends Lookup p where
@@ -57,13 +35,6 @@ def Plan.terminal (plan : Plan) (p : CheckedProc) (observed : List Nat) : Bool :
   observed.all (fun i => !plan.written.contains i) &&
     [plan.readNo,plan.tableNo,plan.different].all fun dst =>
       (p.code[dst]?).any fun | .ret false => true | _ => false
-
-theorem Plan.terminal_preserves (plan : Plan) (h : plan.terminal p observed = true) (visible : slot ∈ observed) :
-    slot ∉ plan.written := by
-  intro written
-  simp [Plan.terminal,List.all_eq_true] at h
-  have keeps := h.1 slot visible
-  simp [List.contains_iff_mem,written] at keeps
 
 private def bump? (p : CheckedProc) (pc : Nat) : Option (Nat × Nat) := do
   let .step (.bin .add dst (.reg src) (.lit 1)) yes _ ← p.code[pc]? | none
@@ -117,21 +88,5 @@ def comparison? (procs : Thunk (Std.HashMap String CheckedProc)) (p : CheckedPro
       let q ← procs.get[scan.accessor]?
       return ⟨pc,scan,found,h,q,← accessor? q⟩
     none
-
-/-- Byte-by-byte acceptance for the two suffixes at the current cursors. -/
-def prefixMatches : List UInt8 → List UInt8 → Nat → Bool
-  | _, _, 0 => true
-  | x::xs, y::ys, n+1 => x == y && prefixMatches xs ys n
-  | _, _, _+1 => false
-
-theorem prefixMatches_iff (xs ys : List UInt8) (n : Nat) :
-    prefixMatches xs ys n = true ↔ n ≤ xs.length ∧ n ≤ ys.length ∧ xs.take n = ys.take n := by
-  induction n generalizing xs ys with
-  | zero => simp [prefixMatches]
-  | succ n ih =>
-    cases xs <;> cases ys <;> simp [prefixMatches,ih,Nat.succ_le_succ_iff]
-    constructor
-    · rintro ⟨a,b,c,d⟩; exact ⟨b,c,a,d⟩
-    · rintro ⟨a,b,c,d⟩; exact ⟨c,a,b,d⟩
 
 end Vive.Core.TableScans

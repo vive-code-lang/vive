@@ -1,4 +1,4 @@
-import Vive.Core.Optimize.LinearByteFold.Algebra
+import Vive.Core.Optimize.LinearByteFold.Recurrence
 import Vive.Core.Optimize.LinearByteFold.Transition
 import Vive.Core.TableReader
 
@@ -16,8 +16,6 @@ def reader (p : Checked) (materialize : TableReader) : TableReader :=
   fun name spec => match entries[name]? with
     | some thunk => thunk.get
     | none => materialize name spec
-
-def width := 16
 
 def Kernel.ofWords? (words : Array UInt64) : Option Kernel := do
   guard (words.size == 256 && words.all (· ≤ 0xffffffff))

@@ -45,9 +45,12 @@ exercises both cases.
 
 ## Where the constraints come from
 
-An omitted private input has one type for all callers. Discovery follows
-the result and argument types through calls. A newly known type wakes the
-bodies waiting on it. The ordinary body checker diagnoses conflicts.
+[Header registration](../../core/Vive/Surface/Elaboration/Headers.lean)
+gives each omitted private position one type variable shared by all callers.
+Discovery follows arguments and results through calls. A newly known type
+wakes the bodies waiting on it. The [body checker](../../core/Vive/Surface/Elaboration/Bodies.lean)
+diagnoses conflicts. [Package schemes](../../core/Vive/Surface/Elaboration/Scheme.lean)
+use that checker with a symbolic numeric parameter.
 
 Lean checks that the [discovery worklist](../../core/Vive/Surface/Elaboration/PrivateInputs.lean)
 terminates. Each scan either removes an unresolved class or decreases the
@@ -153,8 +156,8 @@ replacement. When a whole variable is replaced before its type is
 known, discovery records the two slots. After resolving independent
 caller and body contexts, it considers the pending equalities together.
 For allocated pairs with a common solution, Lean proves that this step
-adds exactly their forced scalar types. An aggregate input needs an
-independent entry contract. [Replacement theorem](../../proofs/lean/ViveProofs/Inference/Discovery/Replacement/Finish.lean)
+adds exactly the forced scalar and copyable aggregate types. An owning
+aggregate cannot anchor a replacement. [Replacement theorem](../../proofs/lean/ViveProofs/Inference/Discovery/Replacement/Finish.lean)
 
 An outcome's tag has priority when the call has that outcome as its
 context. Otherwise the name can denote a record, a conversion, a numeric
@@ -500,8 +503,9 @@ helper results. [Source position](../../proofs/lean/ViveProofs/Inference/Headers
 [S-MODULE-023](../spec/SPEC.md#s-module-023)
 
 Before checking a body, the compiler needs its result type. A result
-inferred without an inherited signature must be scalar, and every
-parameter must have a known scalar type. Each omitted private view in
+inferred without an inherited signature and every input must have
+a known copyable type. The helper’s name cannot coincide with any
+alternative of its result. Each omitted private view in
 an eligible header needs a known resource with the finalizer above.
 For legal distinct headers in the source profile, `contracts_iff`
 proves these exact conditions in terms of the declared and forced
@@ -728,14 +732,12 @@ solved positions satisfy the header policies. The group itself
 therefore supplies the compatibility and readiness facts used in
 the preceding results.
 
-`Checking.decision` assumes additionally that scalar types in the
-environment are eligible for private discovery. It characterizes
-success through the first shared constraint closure by three source
-conditions. Every header must be legal, the positions forced by
-joint typings must meet the header policies, and a joint typing must
-exist with a fixed permitted list of operand requirements. All
-families respecting the written annotations participate in that
-judgment. `Checking.order` proves permutation invariance under the
+`Checking.decision` characterizes success through the first shared
+constraint closure by three source conditions. The headers must
+be legal. Positions fixed by all joint typings must satisfy the
+header policies. A joint typing must exist with a fixed, permitted
+list of operand requirements. This judgment includes all families
+respecting the written annotations. `Checking.order` proves permutation invariance under the
 same assumptions.
 
 `Checking.restored` reaches a successful ordinary `Frontend.admit`
@@ -744,9 +746,9 @@ names. With ordinary written types and the supported syntax, the
 parameter and result table returned by the frontend is the unique
 table that types every declaration under its written annotations.
 `Output.Exact.body` gives a typing of each actual returned body.
-The forward results derive their claims for every input environment
-meeting the syntax and annotation profile. Scalar eligibility is
-needed for the converse and the permutation theorem.
+These results apply to every input environment meeting the syntax
+and annotation profile. The header policy establishes eligibility
+for each inferred position.
 [Syntax profile](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Profile.lean) ·
 [Worklist anchor provenance](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Initial.lean) ·
 [Header availability](../../proofs/lean/ViveProofs/Inference/Bodies/Checking/Infer.lean) ·
@@ -830,9 +832,8 @@ With assignments enabled in `Checking.SyntaxOnly`,
 `Checking.restored` gives the exact emitted table and contract
 policies for every successful ordinary frontend run in this
 profile. `Replacements.decision` also proves the converse through
-the first shared solve when scalar types are eligible for private
-inference and resource view parameters in eligible headers are
-annotated. `Replacements.order` then permits any permutation of
+the first shared solve when resource view parameters in eligible
+headers are annotated. `Replacements.order` then permits any permutation of
 the worklist and gives the same types by name and position.
 [Lexical scan](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Control.lean) ·
 [Rescan invariant](../../proofs/lean/ViveProofs/Inference/Bodies/Replacements/Round.lean) ·
@@ -913,9 +914,9 @@ to construct a successful elaboration with the specified table.
 The premise `Finalization.Profile` requires monomorphic units, distinct
 procedure names, ordinary written types and the supported body grammar.
 Call heads must select ordinary procedures with copyable formal slots.
-A write requires a record-free input environment. For the converse,
-scalar types must be eligible for private inference. In the grammar
-with writes, private resource view parameters also need annotations.
+A write requires a record-free input environment. For the converse
+in the grammar with writes, private resource view parameters need
+annotations.
 `Rows.program_iff` and `Rows.check_iff` reach the multi-unit and
 single-unit entry points after their type environment is constructed.
 
@@ -1026,15 +1027,14 @@ their local aliases and cyclic calls. `conservative` proves that its
 installed facts leave the raw family, possible conversion operands,
 selected family and requirement checks intact. The source rule for
 an inferred result requires its position and each of its inputs to
-be scalar before conversion defaults. An explicit result permits
+have a known copyable type before conversion defaults. An explicit result permits
 otherwise open scalar inputs to learn their conversion targets at
 the later stage.
 
 `DiscoveryRules.decision` proves the equivalence for the actual
 preparation, private discovery and first shared solve from this single
-source family. The additional premises for the reverse direction
-are that scalars are eligible to be inferred and the readonly resource
-view parameters are annotated. `shared_position` characterizes both
+source family. The reverse direction additionally requires
+annotations on read-only resource view parameters. `shared_position` characterizes both
 known and open positions after solving. `disagreement` proves rejection
 of incompatible conversion contexts on a common open operand across
 the lexical bodies. The private worklist proof is shared with the
@@ -1073,8 +1073,8 @@ the early contract policy, and selecting the conversion defaults
 leaves that table and one permitted demand list. Each procedure's
 lexical report must also satisfy its constant checks. These are
 conditions on the resolved declarations and their typings. The
-theorem uses the ordinary syntax profile of `DiscoveryRules`,
-eligible scalars and annotated readonly resource view parameters.
+theorem uses the ordinary syntax profile of `DiscoveryRules`
+and annotated read-only resource view parameters.
 `program_iff` and `check_iff` additionally start with a successful
 construction of the ordinary type environment.
 

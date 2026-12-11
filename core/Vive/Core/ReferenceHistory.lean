@@ -1,3 +1,4 @@
+import Vive.Core.Reference.Primitive.Frame
 import Vive.Core.CallArity
 import Vive.Core.Reference.Provider.Scheduled
 import Vive.Analysis.Flow
@@ -170,17 +171,23 @@ theorem Reference.SavedPath.inProgram {root : CheckedProc} (saved : SavedPath p 
   | root => exact rootMember
   | push _ _ _ _ found => exact List.mem_of_find?_eq_some found
 
+/-- Each ordinary call to this worker has the declared argument count. -/
+theorem Reference.arity_at_call {p : Checked} {caller target : CheckedProc} {pc : Nat}
+    (arity : incomingArity p target) (member : caller ∈ p.procs)
+    (site : caller.code[pc]? = some (.step (.call name types args ws) yes no))
+    (named : target.decl.name = name) : args.length = target.decl.args.length := by
+  have checked := Array.all_eq_true'.mp (List.all_eq_true.mp arity _ member) _ (Array.mem_of_getElem? site)
+  simpa [acceptsArity,named] using checked
+
 private theorem Reference.SavedPath.entrySize {root : CheckedProc} (saved : SavedPath p policy root initial proc start stack)
     (rootMember : root ∈ p.procs) (rootShape : initial.size = root.decl.slots.length)
     (arity : incomingArity p proc = true) : start.size = proc.decl.slots.length := by
   cases saved with
   | root => exact rootShape
   | push outer _ atPC prepared resolved =>
-    obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
-    have checked := Array.all_eq_true.mp (List.all_eq_true.mp arity _ (outer.inProgram rootMember)) _ bound
     have hit := List.find?_some resolved
     have named : proc.decl.name = _ := beq_iff_eq.mp hit
-    simp [acceptsArity,same,named] at checked
+    have checked := arity_at_call arity (outer.inProgram rootMember) atPC named
     simp [Reference.entrySlots,Proc.slots,prepare_size prepared,checked]
 
 /-- Correctly sized root arguments and the checked incoming call arities

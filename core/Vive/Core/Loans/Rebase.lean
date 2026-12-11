@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Loans
 import Vive.Core.IR.Operation
-import Vive.Analysis.Reachable
+import Vive.Analysis.Reachable.Fold
 
 /-! Retirement traverses the current parent edges of expiring local
     windows. At a join, valid paths through those descriptors can

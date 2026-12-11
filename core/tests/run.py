@@ -23,6 +23,11 @@ class Check:
     targets: tuple[str, ...]
     command: tuple[str | Path, ...] = ()
     cwd: Path = ROOT
+    replay: Path | None = None
+
+    @property
+    def files(self):
+        return (self.path, self.replay) if self.replay else (self.path,)
 
 
 def unit(name):
@@ -42,9 +47,27 @@ def lean(path, *args, run=True):
     return Check(path, (imports(path),), command, CORE)
 
 
-def python(path, *targets, args=()):
+def python(path, *targets, args=(), replay=None):
     path = INTEGRATION / path
-    return Check(path, targets, (sys.executable, path, *args))
+    return Check(path, targets, (sys.executable, path, *args), replay=replay)
+
+
+def package_clients(script, pattern):
+    replay = INTEGRATION / 'packages' / script
+    return [python(p, 'packageCore', replay=replay) for p in sorted(replay.parent.glob(pattern))]
+
+
+def logical_clients():
+    replay = INTEGRATION / 'source_forms/logical_calls.py'
+    for script in sorted(replay.with_suffix('').glob('*.py')):
+        if script.stem == 'caller':
+            continue
+        targets = ['nativeC']
+        if not script.stem.startswith('native_'):
+            targets.extend(('vive', 'viveCoverage'))
+        if script.stem == 'declarations':
+            targets.append('surfaceCompiler')
+        yield python(script, *targets, replay=replay)
 
 
 NETWORK = CORE / 'bench/concurrency/network-effects'
@@ -75,10 +98,10 @@ SUITES = {
         lean('checked_optimizer/Elision.lean'), NETWORK_CHECK,
     ],
     'core-packages': [
-        python('packages/check.py', 'packageCore'),
+        *package_clients('check.py', 'native_*.py'),
+        *package_clients('edit_plans.py', 'plan_*.py'),
         python('packages/scoped_imports.py', 'packageCore'),
         python('packages/returned_indices.py', 'packageCore'),
-        python('packages/edit_plans.py', 'packageCore'),
         python('packages/mixed_check.py', 'packageCore', 'nativeC', 'surfaceCompiler', 'vive'),
         python('packages/mixed_oracle.py', 'packageCore'),
         python(ROOT / 'surface/tests/package-interop/task-projection/check.py', 'packageCore'),
@@ -121,7 +144,7 @@ SUITES = {
         python('allocators/check.py', 'vive', 'nativeC', 'packageCore'),
         python('source_forms/check.py', 'vive'),
         python('source_forms/frame_places.py', 'vive', 'nativeC', 'surfaceCompiler', 'packageCore', 'viveCoverage'),
-        python('source_forms/logical_calls.py', 'vive', 'nativeC', 'surfaceCompiler', 'viveCoverage'),
+        *logical_clients(),
         python('source_forms/hex.py', 'vive'),
         python('source_forms/propagate.py', 'vive', 'nativeC'), python('source_forms/word_or.py', 'vive', 'nativeC'),
     ],
@@ -171,12 +194,12 @@ def select(names, tests, match):
     checks = list(dict.fromkeys(check for name in names for check in SUITES[name]))
     if tests:
         paths = {(ROOT / name).resolve() for name in tests}
-        if missing := paths - {c.path for c in checks}:
+        if missing := paths - {p for c in checks for p in c.files}:
             raise ValueError('not in the selected suites: ' + ', '.join(map(str, sorted(missing))))
-        checks = [c for c in checks if c.path in paths]
+        checks = [c for c in checks if paths.intersection(c.files)]
     if match:
         pattern = match if '*' in match else f'*{match}*'
-        checks = [c for c in checks if fnmatchcase(c.path.relative_to(ROOT).as_posix(), pattern)]
+        checks = [c for c in checks if any(fnmatchcase(p.relative_to(ROOT).as_posix(), pattern) for p in c.files)]
     if not checks:
         raise ValueError('no checks matched the selection')
     return checks
@@ -189,6 +212,20 @@ def run_client(check):
         proc = subprocess.run(check.command, cwd=check.cwd, env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     return check.path.relative_to(ROOT), time.monotonic() - start, proc
+
+
+def run_clients(checks):
+    start = time.monotonic()
+    code = 0
+    with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
+        jobs = [pool.submit(run_client, check) for check in checks if check.command]
+        for job in as_completed(jobs):
+            path, seconds, proc = job.result()
+            print(f'{path} exited {proc.returncode} in {seconds:.2f}s\n{proc.stdout}', flush=True)
+            code = code or proc.returncode
+    noun = 'client' if len(jobs) == 1 else 'clients'
+    print(f'{len(jobs)} {noun} in {time.monotonic() - start:.2f}s')
+    return code
 
 
 def main():
@@ -206,20 +243,11 @@ def main():
     code = subprocess.call(['lake', 'build', *targets], cwd=CORE)
     if code:
         return code
-    built = time.monotonic()
-    print(f'Build and Lean unit checks in {built - start:.2f}s', flush=True)
+    print(f'Build and Lean unit checks in {time.monotonic() - start:.2f}s', flush=True)
     # Resolve the host compiler before lake env prepends its own toolchain.
     cc = os.environ.get('CC', 'cc')
     os.environ['CC'] = shutil.which(cc) or cc
-    with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
-        jobs = [pool.submit(run_client, check) for check in checks if check.command]
-        for job in as_completed(jobs):
-            path, seconds, proc = job.result()
-            print(f'{path} exited {proc.returncode} in {seconds:.2f}s\n{proc.stdout}', flush=True)
-            code = code or proc.returncode
-    noun = 'client' if len(jobs) == 1 else 'clients'
-    print(f'{len(jobs)} {noun} in {time.monotonic() - built:.2f}s')
-    return code
+    return run_clients(checks)
 
 
 if __name__ == '__main__':
