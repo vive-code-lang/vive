@@ -3,7 +3,7 @@ import Vive.Core.Native.ScalarC.Tables
 import Vive.Core.Native.ScalarC.Division
 import Vive.Core.Instantiation.Callees
 import Vive.Core.Native.ScalarC.Boolean
-import Vive.C.Scalar.Worker
+import Vive.C.Scalar.Worker.Body
 
 /-!
 # Translation validation for a scalar C worker
