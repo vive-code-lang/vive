@@ -835,13 +835,13 @@ type arguments on frame calls. For example, `sizeof<u8[4]>()` and
 unparenthesized arithmetic such as `u16[Width.len+1]`. For a grouped
 count, declare a type alias.
 
-Square brackets on a value select an element or window. In a list
-between `<` and `>` containing both brackets and a comma, the reader
-keeps the comparisons if `<` follows a place or one of its fields,
-if the list names a place, or if the brackets index a table, column
-or `.bits` selector.
-Thus `choose(n < cells[0], n > (1))` passes two predicates. Use a
-type alias if an explicit type list would be ambiguous.
+Square brackets on a value select an element or window. If a comma
+separates two comparisons and the brackets index a visible place,
+field, table, column or scalar bit, the reader keeps both predicates.
+For example, `choose(n < cells[0], n > (1))` passes two predicates.
+In `row.first<u16[2],word>(n)?`, the brackets belong to a type even
+though the receiver is a place. An empty `()` after `>` always selects
+the call. Use a type alias if an indexed name would be ambiguous.
 
 A live input of type `ref<T>` can receive a place holding `T`. Elaboration
 creates a shared reference for the call. Passing an existing reference reuses

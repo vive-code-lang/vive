@@ -709,13 +709,13 @@ type arguments on frame calls. For example, <code>sizeof&lt;u8[4]&gt;()</code> a
 <code>sizeof&lt;array&lt;u8,4&gt;&gt;()</code> both return 4. A count in a call can use
 unparenthesized arithmetic such as <code>u16[Width.len+1]</code>. For a grouped
 count, declare a type alias.</p>
-<p>Square brackets on a value select an element or window. In a list
-between <code>&lt;</code> and <code>&gt;</code> containing both brackets and a comma, the reader
-keeps the comparisons if <code>&lt;</code> follows a place or one of its fields,
-if the list names a place, or if the brackets index a table, column
-or <code>.bits</code> selector.
-Thus <code>choose(n &lt; cells[0], n &gt; (1))</code> passes two predicates. Use a
-type alias if an explicit type list would be ambiguous.</p>
+<p>Square brackets on a value select an element or window. If a comma
+separates two comparisons and the brackets index a visible place,
+field, table, column or scalar bit, the reader keeps both predicates.
+For example, <code>choose(n &lt; cells[0], n &gt; (1))</code> passes two predicates.
+In <code>row.first&lt;u16[2],word&gt;(n)?</code>, the brackets belong to a type even
+though the receiver is a place. An empty <code>()</code> after <code>&gt;</code> always selects
+the call. Use a type alias if an indexed name would be ambiguous.</p>
 <p>A live input of type <code>ref&lt;T&gt;</code> can receive a place holding <code>T</code>. Elaboration
 creates a shared reference for the call. Passing an existing reference reuses
 that reference. The checker tracks the resulting loan and its lifetime on

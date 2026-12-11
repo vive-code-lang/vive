@@ -282,6 +282,18 @@ fn caller(n:word) -> narrow wide original:word
 """, [WORD])
         assert observe(fn, 65534) == (0, 65536, 65534)
         assert observe(fn, 65535) == (1, 1, 65535)
+
+    def test_indexed_receiver_arguments(self):
+        fn = self.export("""struct Pair<A,B> left:A right:B
+private fn first<A,B>(left:A, right:B):A = left
+fn caller(word:word):word
+  row:u16[2] := .(13,word)?
+  item:u16[2] := row.first<u16[2],word>(word)?
+  return sizeof<Pair<word[2],u8>>() +% word(item[1])
+""", [WORD])
+        assert observe(fn, 17)[0] == 41
+        self.check_framed()
+
     def test_generic_dimensions(self):
         fn = self.export("""codes Width = First Last
 table cutoff word

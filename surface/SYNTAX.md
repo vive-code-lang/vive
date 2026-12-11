@@ -2738,6 +2738,8 @@ for a shared slice. For example, `u8[4][2]` holds two four-byte rows.
 names the input that keeps the slice alive. Use the same notation in
 calls. For example, `sizeof<u8[4]>()` returns 4, and
 `keep<u8[4]>(row)?` passes a four-byte row to a generic procedure.
+With a receiver, `row.first<u8[4],word>(n)?` supplies the same
+arguments as `first<u8[4],word>(row,n)?`.
 Use a type alias for a count that needs parentheses.
 
 For a borrowed host schema, write `host Group rows:Row[]` or indent the
