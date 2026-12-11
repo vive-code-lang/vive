@@ -1,29 +1,27 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Program
-import Vive.Core.StorageProvider
+import Vive.Core.Foreign.Grants
 
 /-! Check host grants on the selected graph before native emission. -/
 namespace Vive.Core
 
 def checkNativeOrigins (p : Checked) (trusted : List String) : Result Unit := do
-  if let some selected := StorageProvider.required? p.records then
-    let roots := p.procs.flatMap fun q => q.decl.slots.map (·.ty)
-    for (r, a) in ← selected roots do
-      unless a.callee?.isSome || trusted.contains r.origin do
-        throw s!"{a.description} for '{r.name}' requires --trust-foreign-module for '{r.origin}'"
-  for leaf in p.procs do
-    if let some (.linked w) := leaf.decl.nativeLeaf then
-      if let some missing := w.grants.find? (!trusted.contains ·) then
-        throw s!"linked procedure '{leaf.decl.name}' requires host grant '{missing}'"
-    if leaf.decl.nativeLeaf matches some (.assembly _) then
-      unless trusted.contains ("asm:" ++ leaf.decl.origin) do
-        throw s!"assembly leaf '{leaf.decl.name}' requires --trust-asm-module for '{leaf.decl.origin}'"
-    if leaf.decl.isRegion then
-      unless trusted.contains ("region:" ++ leaf.decl.origin) do
-        throw s!"native region '{leaf.decl.sourceName}' requires --trust-region-module for '{leaf.decl.origin}'"
-    if leaf.decl.nativeLeaf matches some (.ambient _) then
-      unless trusted.contains leaf.decl.origin do
-        throw s!"ambient floating instruction '{leaf.decl.name}' requires --trust-foreign-module for '{leaf.decl.origin}'"
+  for (r, a) in ← p.storageProviders do
+    unless a.callee?.isSome || trusted.contains r.origin do
+      throw s!"{a.description} for '{r.name}' requires --trust-foreign-module for '{r.origin}'"
+  for q in p.procs do
+    let require := fun (reason : String → String) => do
+      if let some missing := q.providerGrants.find? (!trusted.contains ·) then throw (reason missing)
+    match q.decl.nativeLeaf with
+    | some (.linked _) => require fun missing =>
+      s!"linked procedure '{q.decl.name}' requires host grant '{missing}'"
+    | some (.assembly _) => require fun _ =>
+      s!"assembly leaf '{q.decl.name}' requires --trust-asm-module for '{q.decl.origin}'"
+    | some (.region ..) => require fun _ =>
+      s!"native region '{q.decl.sourceName}' requires --trust-region-module for '{q.decl.origin}'"
+    | some (.ambient _) => require fun _ =>
+      s!"ambient floating instruction '{q.decl.name}' requires --trust-foreign-module for '{q.decl.origin}'"
+    -- The C provider check reports the missing symbol and its declaring module.
+    | some (.external _) | some (.indirect _) | none => pure ()
 
 private def untrustedBinding (trusted : List String) (leaf : CheckedProc) : Option (String × String) :=
   leaf.decl.foreignSymbol.bind fun symbol =>
