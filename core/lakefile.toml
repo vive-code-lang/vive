@@ -131,6 +131,7 @@ moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 [[lean_exe]]
 name = "viveCoverage"
 root = "CoverageMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "nativeC"
