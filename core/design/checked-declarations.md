@@ -625,7 +625,16 @@ requires typed inputs. Its provider obligations are listed with the
 claim. Try `./dev coverage surface/spec/examples/checked-division.vive quotient`.
 
 `nativeTransfers` checks the actual call operands, window preflight,
-alias handling, both exits and symbolic cleanup. `nativeBounds` reports
+alias handling, both exits and symbolic cleanup. The
+[argument planner](../Vive/Core/Native/Arguments.lean) handles single
+windows and pairs directly. For larger groups it indexes ranges by
+formal position. Several prefixes share an index of nonzero starts
+by parent slot. A prefix can use a sibling's bounds check only when
+that sibling starts at the prefix's end on the same parent.
+The [lookup proof](../Vive/Core/Native/Transfers/Windows.lean) equates
+each emitted descriptor and guard with a direct search.
+
+`nativeBounds` reports
 [validated access sites](loop-optimizer.md#when-a-check-can-disappear)
 by origin, including those that retain a check. `scheduledBounds`
 checks the transformed graph at live workers, even when the right worker

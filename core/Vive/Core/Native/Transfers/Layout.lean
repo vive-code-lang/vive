@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.Transfers.Windows
 import Vive.Core.Native.Arguments
 import Vive.Core.Result.Lists
 
@@ -43,6 +44,7 @@ theorem layout (prepared : arguments types views values formals xs ws = .ok plan
     rw [←h] at made
     have bound : j < xs.length := by simpa [←arity] using inside
     rw [getElem?_pos xs j bound,getElem?_pos formals j (arity ▸ bound)]
+    simp only [CallWindows.get_eq _ _ bound] at made
     cases w : ws.find? (·.position == j) <;> simp only [w,pure,Except.pure,bind,Except.bind] at made
     · obtain ⟨ty,_,made⟩ := Result.bind_ok made
       simp only [wholeArgument] at made
