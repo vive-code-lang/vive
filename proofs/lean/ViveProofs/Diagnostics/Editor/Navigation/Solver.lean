@@ -28,7 +28,7 @@ theorem mixed_admitted (source : Vive.Source.frameGraph graph = .ok (file,entry,
   · cases source
 
 theorem loaded_lexical (load_ : Returned (ModuleGraph.load path original tab standalone saved) u g v)
-    (run : Returned (Vive.Surface.Program.ofGraph g opts) v prog w) (member : fn ∈ prog.checked.functions) :
+    (run : Returned (Vive.Surface.Program.ofGraph g opts session?) v prog w) (member : fn ∈ prog.checked.functions) :
     Origins.Lexical fn := by
   obtain ⟨_,accepted⟩ := of_graph run
   exact Origins.frontend_lexical (documents load_) accepted member
@@ -49,7 +49,7 @@ theorem lexical_definition (seen : Observed input out x) (msg : x.message = .req
     (who : Requested x.server (toJson params) file pos) (picked : Selection file.index pos sym r)
     (graph : Returned (load d tab) u g t) (idx : Returned (surface d g provider) t file.index v)
     (tracked : (file.index.uses[picked.source.area.start]?).isSome) :
-    ∃ prog fn, Returned (Vive.Surface.Program.ofGraph g {providers := provider.toList}) t prog v ∧ owned prog fn ∧
+    ∃ prog fn, Returned (provider.admit g) t prog v ∧ owned prog fn ∧
       ∃ b : Bound d fn picked.source.area.start sym, b.source ∧
         Returned (State.answer out rid (toJson (d.atToken b.token))) x.received () x.sent := by
   obtain ⟨prog,fn,admit_,owner,b,sent⟩ := scalar_definition seen msg who picked idx tracked

@@ -21,7 +21,7 @@ structure OpenFile where
 structure Server where
   docs : Std.HashMap String OpenFile := {}
   published : Std.HashMap String (Array Json) := {}
-  provider : Option FilePath := none
+  provider : ValueProvider
   project : Option Project := none
 
 def Server.findDoc (s : Server) (uri : String) : Except String OpenFile := do
@@ -242,6 +242,7 @@ partial_fixpoint
 def serve (provider : Option FilePath := none) (project : Option Project := none) : IO UInt32 := do
   let input ← IO.getStdin
   let out ← IO.getStdout
-  listen input out {provider,project} false
+  let session ← Core.Declarations.Session.create
+  listen input out {provider := ⟨provider,session⟩,project} false
 
 end Vive.Editor

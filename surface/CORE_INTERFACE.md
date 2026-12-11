@@ -124,13 +124,15 @@ If two providers return the same owning sum as a stored Core variant,
 both must use the same variant. The diagnostic at the second prototype
 shows both Core names.
 
-For file-backed providers, the Surface request server reads the sources and
-resolves imports on each check. It can reuse the last checked declarations
-when the roots, file contents and import targets agree. Public queries and
-source checks share that result. A source-only request can defer checking
-provider bodies until a caller needs the public interface. An internal
-`--within` query runs separately. The server checks the client and its
-requested permissions each time.
+The Surface request server and the language server both read file-backed
+providers and resolve their imports when checking a standalone value module.
+Each server can reuse its last checked declarations when the roots, file
+contents and import targets agree. Both recheck the client and its requested
+permissions.
+
+In the request server, public queries share that result with source checks.
+A source-only request can defer checking provider bodies until a caller
+needs the public interface. An internal `--within` query runs separately.
 
 A saved interface retains the published method bindings, requirements and
 record layouts. Core checks the selected implementation in the linked program.

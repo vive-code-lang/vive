@@ -196,10 +196,16 @@ def Index.frameValues (idx : Index) (frontend : Surface.Frontend) : Index := Id.
     globals, bodies := values.bodies, fields := idx.fields.insertMany values.fields
     locals := idx.locals ++ values.locals, uses := idx.uses.insertMany values.uses}
 
-def surface (d : Document) (graph : Surface.ModuleGraph)
-    (provider : Option _root_.System.FilePath) : IO Index := do
+structure ValueProvider where
+  library? : Option _root_.System.FilePath
+  session : Core.Declarations.Session
+
+def ValueProvider.admit (p : ValueProvider) (graph : Surface.ModuleGraph) : IO Surface.Program :=
+  Surface.Program.ofGraph graph {providers := p.library?.toList} (some p.session)
+
+def surface (d : Document) (graph : Surface.ModuleGraph) (provider : ValueProvider) : IO Index := do
   let idx := surfaceHeader d graph
-  try return idx.scalarMembers (← Surface.Program.ofGraph graph {providers := provider.toList})
+  try return idx.scalarMembers (← provider.admit graph)
   catch e => return {idx with error := some e.toString}
 
 end Vive.Editor
