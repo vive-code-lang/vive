@@ -8,13 +8,13 @@ import distribution
 
 
 class Regions:
-    def __init__(self, packages, images, bodies, structure, store, work, compiler, compiler_id, stats):
-        self.store, self.work = store, work
+    def __init__(self, project, session):
+        self.store, self.work = session.store, session.work
         self.declarations, self.versions = {}, {}
         self.owner_tables = {}
         # Resolution orders dependencies before importers. Each producer sees
         # only its own declarations and dependencies, including method choices.
-        for pkg in packages:
+        for pkg in project.packages:
             if not pkg.data:
                 continue
             if overlap := pkg.data.keys() & self.declarations.keys():
@@ -24,10 +24,10 @@ class Regions:
                 self.archive(pkg)
             else:
                 scope = [*closure(pkg), pkg]
-                base = [compiler_id, {p.key: structure[p.key] for p in scope}]
-                self.generate(scope, images, bodies, base, compiler, stats)
+                base = [session.identity, {p.key: project.structure[p.key] for p in scope}]
+                self.generate(scope, project.images, project.body_versions, base, session.compiler, session.stats)
             for name in pkg.data:
-                self.versions[name] = store.expected("data", name)
+                self.versions[name] = self.store.expected("data", name)
 
     def publish(self, name, key, payload, declarations=None):
         size = self.declarations[name]["size"]
