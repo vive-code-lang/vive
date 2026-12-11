@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteLiterals
-import Vive.Core.Methods
+import Vive.Core.Methods.Promises
 
 /-! Registration of byte literal regions and inherited method promises
     follows body checking. Erasing just those fields recovers the entire
@@ -71,9 +71,7 @@ theorem inherit_undecorated (p : Checked) :
     (Methods.inheritPromises p).procs.map undecorated = p.procs.map undecorated := by
   unfold Methods.inheritPromises
   split <;> try rfl
-  simp only [pure_bind]
-  split <;> try rfl
-  simp only [Id.run,bind,pure,List.map_map]
+  simp only [List.map_map]
   apply List.map_congr_left
   intro q _
   simp only [Function.comp_apply]

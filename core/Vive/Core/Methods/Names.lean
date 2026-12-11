@@ -90,8 +90,6 @@ theorem link_names (done : link p scope [] = .ok methods) (lex : scope.Lexical r
 
 theorem inherit_methods : (Methods.inheritPromises p).methods = p.methods := by
   unfold Methods.inheritPromises
-  split <;> try rfl
-  simp only [pure_bind]
   split <;> rfl
 
 end Methods
