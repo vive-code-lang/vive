@@ -4,6 +4,7 @@ import Vive.Core.SSA.Build
 import Vive.Core.Difference.Plan
 import Vive.Core.Check.Flow
 import Vive.Core.ValueInputs
+import Vive.Core.DeferredIndex
 import Vive.Core.StoredWord.Transfer
 import Vive.Core.Optimize.Loops.Work
 import Vive.Core.Optimize.TableScans.Lookup
@@ -240,21 +241,21 @@ private structure Site where
     Reuse the destination only when every write to the result ends the
     callee. Earlier steps then see the original arguments even if they
     name that destination. Leave both continuations intact for other edges. -/
-private def Site.publish? (site : Site) (caller : CheckedProc) : Option Site := do
+private def Site.publish? (site : Site) (caller : CheckedProc) (slots : Array Slot) : Option Site := do
   let .step (.set dst (.reg tmp)) clear _ ← caller.code[site.yes]? | none
   let .step (.clear discarded) .. ← caller.code[clear]? | none
   let formal ← site.callee.decl.args.findIdx? (!·.live)
   guard (tmp == discarded && site.args[formal]? == some tmp &&
-    (Check.slotAt caller.decl dst).ty == .word)
+    slots[dst]!.ty == .word)
   guard (site.callee.code.all fun
     | .step op yes _ => Range.preservesSlot formal op ||
       (site.callee.code[yes]? matches some (.ret true))
     | _ => true)
   return {site with args := site.args.set! formal dst, yes := clear}
 
-private def collect (p : Sources) (caller : CheckedProc) (external : CheckedProc → Bool)
+private def collect (p : Sources) (caller : CheckedProc) (slots : Thunk (Array Slot)) (external : CheckedProc → Bool)
     (table? : CheckedProc → Option WordTable) : Array Instr × List String × Array Site := Id.run do
-  let uses := Thunk.mk fun _ => scalarUses caller
+  let uses := deferredIndex fun _ => scalarUses caller
   let mut leaves : Std.HashMap String (Option (CheckedProc × Leaf)) := {}
   let mut sites := #[]
   let mut code := caller.code
@@ -270,7 +271,7 @@ private def collect (p : Sources) (caller : CheckedProc) (external : CheckedProc
         pure found
     let some (q,leaf) := candidate | continue
     let accepts (lengths : Bool) := args.Nodup && (args.zip q.decl.args).all fun (i,s) =>
-      let ty := (Check.slotAt caller.decl i).ty
+      let ty := slots.get[i]!.ty
       ty == s.ty || (lengths && s.live && ty == .mutbytes && s.ty == .bytes)
     match leaf with
     | .table table =>
@@ -305,7 +306,8 @@ private def collect (p : Sources) (caller : CheckedProc) (external : CheckedProc
     frame also accounts for partial writes and independently live caller owners. -/
 def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Bool := fun _ => false)
     (table? : CheckedProc → Option WordTable := fun _ => none) : CheckedProc × List String := Id.run do
-  let (initial,replaced,sites) := collect p caller external table?
+  let slots := caller.decl.indexedSlots
+  let (initial,replaced,sites) := collect p caller slots external table?
   let mut code := initial
   let mut imported := replaced
   if sites.isEmpty && imported.isEmpty then return (caller,[])
@@ -316,7 +318,7 @@ def atCalls (p : Sources) (caller : CheckedProc) (external : CheckedProc → Boo
     let saved := site.queries.countP proof.proves
     -- Price one shared call and each removed guard against the leaf's work.
     unless site.queries.isEmpty || (saved > 0 && site.work ≤ site.args.size + saved) do continue
-    let site := if site.queries.isEmpty then (site.publish? caller).getD site else site
+    let site := if site.queries.isEmpty then (site.publish? caller slots.get).getD site else site
     let start := code.size
     let base := caller.decl.args.length + locals.size
     let homes := site.args ++ (List.range' base site.callee.decl.locals.length).toArray
