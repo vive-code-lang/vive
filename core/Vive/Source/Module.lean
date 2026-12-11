@@ -130,17 +130,15 @@ def declarationHeaders (sources : Texts) (choices : Implementations)
   let files ← if roots.isEmpty then pure ({} : Files) else captureRoots roots supplied choices
   let files ← IO.ofExcept files.bindFileNames
   let families ← IO.ofExcept files.availableFamilies
-  let publicImports := Thunk.mk fun _ => files.publicImports
-  let published := files.templateProviders templates families publicImports
-  let sources' := files.expansions families {} templates published
-  let paths := files.texts.map fun (file,_) => (file,Thunk.mk fun _ => reachableFiles files.dependencies file)
-  let types := files.headerTypes (files.nominalScope sources' paths) {} (fun _ => {}) (files.dimensions sources' {})
-  let bindings ← IO.ofExcept (files.headerScopes sources' types templates publicImports)
-  let index := Thunk.mk fun _ => files.declarationIndex {} templates families published
+  let plan ← IO.ofExcept (files.planHeaders families (files.texts.map Prod.fst) templates)
+  let expanded := Std.HashMap.ofList (plan.sources.map fun input => (input.file,input))
   let mut result := {}
   for (file,src) in sources do
-    let imports := files.importedFamilies families file templates published
-    let h ← IO.ofExcept (prepareFrame src (some file) imports true {inputs? := (bindings file).inputs?} (codes := files.declarationCodes {} file index))
+    let bindings : HeaderBindings := {inputs? := (plan.bindings file).inputs?}
+    -- Masking a manifest import can change the text used for discovery.
+    let h ← IO.ofExcept <| match expanded[file]?.filter (·.source == src) with
+      | some input => input.headers true bindings
+      | none => prepareFrame src (some file) (plan.templates file) true bindings (plan.codes file)
     result := result.insert file h.scope.calls
   return result
 
