@@ -24,6 +24,7 @@ private def spellings (p : Edits.Program) (doc : Document) (idx? : Option Index)
         names := names.alter (path,c.origin.number,short n) (choose n)
   if let some idx := idx? then
     for (n,sym) in idx.globals do
+      if (idx.calls.missingImport? n).isSome then continue
       let some location := sym.location | continue
       let some path := System.Uri.fileUriToPath? location.uri | continue
       names := names.alter (path.toString,location.range.start.line+1,short n) (choose n)

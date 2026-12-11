@@ -129,7 +129,7 @@ vive holes "$draft/route.vive" --fill send 'move x' --fill keep x
 
 Each command starts from the saved draft and tries all its fills together in memory. Apply the edits to the source to build it. Both complete and incomplete queries exit 0. A rejected fill exits 2 with the compiler's `reason` on stderr.
 
-For a standalone value or mixed module, add `--core-library FILE` to select its Core provider. For a package file, add `--project DIR` and any `--feature NAME` arguments. In the editor, completions and `vive/holes` use the session’s source context, including unsaved provider edits.
+For a standalone value or mixed module, add `--core-library FILE` to select its Core provider. For a package file, add `--project DIR` and any `--feature NAME` arguments. If a feature adds a source file, the caller still needs any required import to see its procedures in the suggestions. In the editor, completions and `vive/holes` use the session’s source context, including unsaved provider edits.
 
 Give each hole a unique name within its file. A bare `??` gets its one-based line and column as a name, such as `3:12`. In Surface value expressions, use a marker where the solver can infer a type.
 

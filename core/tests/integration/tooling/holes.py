@@ -261,6 +261,21 @@ fn read(edit row:Row) -> out:word
     assert not query(path, count="x.len")
 
 
+def file_imports(work):
+    work.mkdir()
+    (work / "vive.toml").write_text('[package]\nname="math"\nversion="1"\nsources=["app.vive"]\n'
+                                    '[features.more]\nsources=["extra.vive"]\n')
+    (work / "extra.vive").write_text("fn inc(x:word) -> y:word = x +% 1\n")
+    path = work / "app.vive"
+    draft = "fn solve(x:word) -> y:word = ??answer\n"
+    path.write_text(draft)
+    context = ("--project", work, "--feature", "more")
+    assert "inc(x)?" not in options(query(path, *context)[0])
+    path.write_text("import extra.vive\n" + draft)
+    assert "inc(x)?" in options(query(path, *context)[0])
+    assert not query(path, *context, answer="inc(x)?")
+
+
 def value_constructors(work):
     work.mkdir()
     (work / "types.vive").write_text("""module types;
@@ -460,6 +475,7 @@ if __name__ == "__main__":
         calls(path)
         constructors(path)
         value_constructors(root / "choices")
+        file_imports(root / "helpers")
         scoped_exits(path)
         large_draft(path)
         local_places(path)
