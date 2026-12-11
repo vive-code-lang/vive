@@ -197,13 +197,13 @@ mutual
         placeName next && (← peekAt 2).text == "[" then fieldSequence
     else if logical.isSome && (← syntaxP (roleAssignment next)) then tupleAssign
     else if logical.isSome && t.text == "place" && (next == ".." || placeName next) then nameFields
-    else if logical.isSome && (← get).cursor.fieldNames[t.text]?.any (·.projected) &&
-        (next == "=" || Logical.Layout.Line.updates.contains next && (← peekAt 2).text == "=") then store true
+    else if logical.isSome && Logical.Updates.writesPlace (← get).cursor t.text next then store true
     else if next == ":=" || next == "=" then assignLocals (← name)
     else if logical.isSome && (← assignOpened?) then pure ()
     else if logical.isSome && form == .field then store true
     else if t.text == "permit" && next == "[" && !(← get).cursor.hasPlace t.text then operation
-    else if next == "[" || form == .indexed then
+    else if form == .indexed || next == "[" &&
+        (logical.isNone || !Logical.Terminal.exitHead t.text || (← get).cursor.hasPlace t.text) then
       store false
     else if logical.isSome && Logical.Terminal.exitHead t.text then
       let call ← if t.text == Logical.Terminal.contextual then hasCall (← callTarget next) else pure false

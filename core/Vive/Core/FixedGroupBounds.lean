@@ -1,3 +1,5 @@
+import Vive.Core.Range.Observations
+import Vive.Core.ReferenceHistory
 import Vive.Core.ReferenceFacts
 import Vive.Core.Optimize.FixedGroups
 import Vive.Core.WordUpdateBounds

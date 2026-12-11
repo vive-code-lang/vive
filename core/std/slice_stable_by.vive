@@ -1,6 +1,4 @@
-import swap.vive
-import slice_child_order.vive
-import stable_sort.vive
+imports swap slice_child_order stable_sort
 
 places: word
 

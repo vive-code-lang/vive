@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.IR
+import Vive.Core.SSA.Names
 
 namespace Vive.Core.SSA
 

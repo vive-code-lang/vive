@@ -28,6 +28,8 @@ The declaration `resource Numbers using discard` selects the terminal for trap c
 
 A product can itself own another product or an alternative. In the module example, `Inner` contains two boxes and a stamp, `Batch` contains `Inner`, and `Returned` either owns a batch or has no payload. Matching `BatchReady` opens the batch. `settleBatch` reads `inner.stamp`, unpacks both boxes and transfers them to `finish`. Generated cleanup visits active owning fields in reverse declaration order. [Product declarations and consumer](../tests/modules/composition/boxes.vive) · [Client construction](../tests/modules/composition/entry.vive)
 
+The [layout](../../core/Vive/Surface/Layout/Values.lean) adds the owner counts of a record’s fields and takes the largest count across alternatives. For `Returned`, that count is two. The [ownership rules](../../core/Vive/Surface/Ownership/Shape.lean) therefore classify the type as linear. Its [generated Core declaration](../../core/Vive/Surface/Ownership/Carriers.lean) still gives `NoBatch` an empty payload.
+
 When only one arm owns the product, follow the [factory example](owned-result-factories.md). For a nested `take` argument, follow the [argument evaluation trace](owning-call-arguments.md). For public declarations and provider authority, see [module ownership](owning-module-contracts.md).
 
 ## Replayable concrete Core control

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import shlex
 import shutil
 import subprocess
 import sys
@@ -64,13 +65,17 @@ def probe_commands(lake, cursor_output):
     }
 
 
+def expect(fixture, field, observed, expected):
+    assert observed == expected, f"{fixture['id']} observed {observed!r} for {field} (expected {expected!r})"
+
+
 class CoreChecks:
     """Share the compiler environment and runtime object across fixture runs."""
 
     def __init__(self, env, temporary):
         self.env = env
         self.temporary = temporary
-        self.cc = [env['CC'], '-std=c11', '-O2', '-pthread', '-Iruntime']
+        self.cc = [env.get('CC', 'cc'), '-std=c11', '-O2', '-pthread', '-Iruntime']
         self.runtime = temporary / 'runtime.o'
 
     def run(self, args, expected=0, diagnostic=None):
@@ -79,10 +84,13 @@ class CoreChecks:
             # Each declared Python fixture may import helpers beside its runner.
             paths = [str(Path(args[1]).parent), *filter(None, self.env.get('PYTHONPATH', '').split(os.pathsep))]
             command_env = {**self.env, 'PYTHONPATH': os.pathsep.join(paths)}
-        p = subprocess.run([str(arg) for arg in args], cwd=CORE, env=command_env, capture_output=True, text=True, timeout=90)
-        assert p.returncode == expected, f'expected {expected}: {args}\n{p.stdout[-1000:]}\n{p.stderr[-2000:]}'
+        command = [str(arg) for arg in args]
+        p = subprocess.run(command, cwd=CORE, env=command_env, capture_output=True, text=True, timeout=90)
+        assert p.returncode == expected, (
+            f'{shlex.join(command)} exited {p.returncode}, expected {expected}\n{p.stdout[-1000:]}\n{p.stderr[-2000:]}'
+        )
         if diagnostic:
-            assert diagnostic in p.stderr, p.stderr
+            assert diagnostic in p.stderr, f'{shlex.join(command)} did not report {diagnostic!r}\n{p.stderr}'
         return p.stdout
 
     def check_owning_fixture(self, fixture, status):
@@ -94,7 +102,7 @@ class CoreChecks:
             self.run([BIN / 'nativeOwn', ROOT / fixture['path'], ROOT / fixture['api'], metadata, output],
                      status, fixture.get('diagnostic'))
             if status:
-                assert not output.exists(), 'refused export published partial artifacts'
+                assert not output.exists(), f"{fixture['id']} published artifacts after refusal"
 
     def check_fixture(self, fixture):
         path = os.path.relpath(ROOT / fixture['path'], CORE)
@@ -102,25 +110,27 @@ class CoreChecks:
         if fixture['profile'] == 'rust-host':
             out = self.run([RUST_HOST, 'export', path, fixture['procedure']], status, fixture.get('diagnostic'))
             if status:
-                assert not out, 'refused Rust export produced code'
+                assert not out, f"{fixture['id']} emitted Rust after refusal"
         elif fixture['profile'] == 'c-host':
             out = self.run([BIN / 'nativeC', 'export', path, fixture['procedure'], fixture['symbol'],
                             *fixture.get('options', [])], status, fixture.get('diagnostic'))
             if status:
-                assert not out, 'refused C export produced code'
+                assert not out, f"{fixture['id']} emitted C after refusal"
         elif fixture['profile'] == 'owning-rust-host':
             self.check_owning_fixture(fixture, status)
         else:
             self.run([BIN / 'vive', fixture['check'], path], status, fixture.get('diagnostic'))
             if fixture.get('run'):
                 data = json.loads(self.run([BIN / 'vive', 'run', path]))
-                assert data['status'] == 'ok', fixture['id']
+                expect(fixture, 'Reference status', data['status'], 'ok')
                 if 'expected_word' in fixture:
-                    assert [row['word'] for row in data['rows'] if row['word'] is not None] == [fixture['expected_word']], fixture['id']
+                    words = [row['word'] for row in data['rows'] if row['word'] is not None]
+                    expect(fixture, 'Reference words', words, [fixture['expected_word']])
                 if 'expected_result' in fixture:
-                    assert data['result'] == fixture['expected_result'], fixture['id']
+                    expect(fixture, 'Reference result', data['result'], fixture['expected_result'])
                 if 'expected_saved' in fixture:
-                    assert [n for row in data['rows'] for n in row['saved']] == fixture['expected_saved'], fixture['id']
+                    saved = [n for row in data['rows'] for n in row['saved']]
+                    expect(fixture, 'Reference saved values', saved, fixture['expected_saved'])
         return {'id': fixture['id'], 'profile': fixture['profile'], 'outcome': 'passed', 'expected': fixture['kind']}
 
     def check_storage(self, fixture):
@@ -129,8 +139,13 @@ class CoreChecks:
             c.write_text(self.run([BIN / 'nativeC', ROOT / fixture['path']]))
             exe = Path(work) / 'example'
             self.run([*self.cc, c, self.runtime, '-lm', '-o', exe])
-            assert self.run([exe]).strip() == str(fixture['expected_result']), fixture['id']
+            expect(fixture, 'native output', self.run([exe]).strip(), str(fixture['expected_result']))
             return Path(fixture['path']).stem
+
+    def submit_fixtures(self, pool, storage, fixtures):
+        if storage:
+            self.run([*self.cc, '-c', 'runtime/runtime.c', '-o', self.runtime])
+        return pool.map(self.check_storage, storage), pool.map(self.check_fixture, fixtures)
 
     def check_sum(self):
         source = self.temporary / 'sum.vive'
@@ -201,29 +216,61 @@ fn main() {
                  'reference execution does not support trusted foreign leaf')
 
 
-def conformance(manifest, lake):
+def native_storage(fixtures):
+    return [f for f in fixtures if f['profile'] == 'storage' and f['check'] == 'check-exe' and f.get('run')]
+
+
+def build_core(lake, targets):
     lake, env = tool_environment(lake)
-    command = [lake, 'build', 'vive', 'nativeC', 'nativeOwn', 'declarations']
-    lean_version = version(env, lake, 'env', 'lean')
-    expected_lean = (CORE / 'lean-toolchain').read_text().strip().split(':v')[-1]
-    assert f'version {expected_lean},' in lean_version, 'Core conformance must use its pinned Lean toolchain'
-    subprocess.run(command, cwd=CORE, env=env, check=True, timeout=1200, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    compiler = os.environ.get('CC') or shutil.which('cc') or shutil.which('clang')
+    lean = version(env, lake, 'env', 'lean')
+    expected = (CORE / 'lean-toolchain').read_text().strip().split(':v')[-1]
+    assert f'version {expected},' in lean, 'Core conformance must use its pinned Lean toolchain'
+    build = subprocess.run([lake, 'build', *targets], cwd=CORE, env=env, timeout=1200,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if build.returncode:
+        print(build.stdout, file=sys.stderr, end='')
+        build.check_returncode()
+    compiler = env.get('CC') or shutil.which('cc') or shutil.which('clang')
+    if compiler:
+        env['CC'] = compiler
+    return lake, env, lean
+
+
+def replay_fixtures(manifest, names, lake):
+    """Replay just the named fixtures, without publishing a conformance report."""
+    by_id = {fixture['id']: fixture for fixture in manifest['fixtures']}
+    try:
+        fixtures = [by_id[name] for name in names]
+    except KeyError as error:
+        raise ValueError(f'Unknown fixture {error}. See fixtures in docs/spec/compatibility.json.') from error
+    storage = native_storage(fixtures)
+    exports = {'rust-host': 'nativeC', 'c-host': 'nativeC', 'owning-rust-host': 'nativeOwn'}
+    targets = {exports.get(f['profile'], 'vive') for f in fixtures}
+    if storage:
+        targets.add('nativeC')
+    _, env, _ = build_core(lake, sorted(targets))
+    with tempfile.TemporaryDirectory(prefix='vive-fixtures-') as work, ThreadPoolExecutor() as pool:
+        clients = CoreChecks(env, Path(work))
+        native, checked = clients.submit_fixtures(pool, storage, fixtures)
+        executed = {fixture['id'] for fixture, _ in zip(storage, native)}
+        for case in checked:
+            extra = ', native storage' if case['id'] in executed else ''
+            print(f"{case['id']} passed ({case['expected']}{extra})")
+
+
+def conformance(manifest, lake):
+    lake, env, lean_version = build_core(lake, ['vive', 'nativeC', 'nativeOwn', 'declarations'])
+    compiler = env.get('CC')
     rustc = shutil.which('rustc')
     assert compiler and rustc, 'native conformance needs a C compiler and rustc; no skipped pass'
-    env['CC'] = compiler
-
-    native_storage = [f for f in manifest['fixtures']
-                      if f['profile'] == 'storage' and f['check'] == 'check-exe' and f.get('run')]
+    storage = native_storage(manifest['fixtures'])
     with tempfile.TemporaryDirectory(prefix='vive-spec-') as temporary, ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
         temporary = Path(temporary)
         cursor_output = (temporary / 'cursor-vacancy').resolve()
         clients = CoreChecks(env, temporary)
         probes = probe_commands(lake, cursor_output)
         probe_outputs = pool.map(clients.run, probes.values())
-        clients.run([*clients.cc, '-c', 'runtime/runtime.c', '-o', clients.runtime])
-        storage_results = pool.map(clients.check_storage, native_storage)
-        fixture_results = pool.map(clients.check_fixture, manifest['fixtures'])
+        storage_results, fixture_results = clients.submit_fixtures(pool, storage, manifest['fixtures'])
         oracle_cases = clients.check_sum()
         clients.check_rust_hosts()
         clients.check_foreign()
@@ -251,7 +298,7 @@ def conformance(manifest, lake):
     output = Path(os.environ.get("VIVE_SPEC_RESULTS", ROOT / "docs/spec/results")) / "conformance.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2) + '\n')
-    print(f'Core checks pass: {len(results)} positive/rejection fixtures, {len(oracle_cases)} bounded oracle inputs, {len(native_storage)} native storage programs and four native Rust-host inputs. Surface scalar integration has a separate report.')
+    print(f'Core checks pass: {len(results)} positive/rejection fixtures, {len(oracle_cases)} bounded oracle inputs, {len(storage)} native storage programs and four native Rust-host inputs. Surface scalar integration has a separate report.')
     return report
 
 

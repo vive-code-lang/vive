@@ -1,16 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Ownership.Carriers
+import Vive.Surface.Ownership.Physical
 import Vive.Surface.Lowering.Calls
 import Vive.Surface.Provider.Emit
 
 namespace Vive.Surface.Ownership
-open Lowering
-
-private def vacant (ty : String) := localSlot ("?:" ++ ty)
-
-private def operand (n : String) (ty : Ty) : Emit Value := do
-  let env := (← read).types
-  return {operand := n,kind := if (coreType? env ty).isSome then .place else kindOf env ty}
+open Lowering Physical
 
 private def guardPayload (s : Site) (ty : Ty) (vals : Array String) : Emit Unit := do
   if (coreType? (← read).types ty).isNone then Aggregate.guardValue guardScalar s ty vals
@@ -21,83 +15,6 @@ private def transferDuties (takes : String → Bool) : Emit Unit :=
   modify fun b => {b with owners := b.owners.dropWhile fun d => takes d.home}
 
 private def removeDuty (place : String) : Emit Unit := transferDuties (· == place)
-
-/-- A retained input or an enclosing resident already holds the exact view.
-    Borrow from an owned place only when this call opens the first loan. -/
-private def parentView (s : Site) (src carrier : String) : Emit (String × Bool) := do
-  let c ← read
-  if let some loan := c.residentExits.find? (·.parent == src) then return (loan.adapter,false)
-  if c.layout.ownerViews.any (fun i => c.layout.inputs[i]![0]! == src) then return (src,false)
-  let child ← vacant carrier
-  emit s ["ref.local",child,src]
-  return (child,true)
-
-private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
-    (yes no : String) : Emit (Array String × Array String) := do
-  let mut inputs := values
-  let mut opened := #[]
-  for (formal,i) in p.formals.zipIdx do
-    unless p.ownerViews.contains i do continue
-    let pos := p.inputs.idxOf i
-    let (view,localView) ← parentView s inputs[pos]! formal.ty.spelling
-    inputs := inputs.set! pos view
-    if localView then opened := opened.push view
-  let copied := p.copiedWord
-  let mut homes := #[]
-  let mut wordViews : Array (Prod String String) := #[]
-  for (f,i) in p.formals.zipIdx do
-    if let some pos := p.inputs.toList.idxOf? i then
-      let src := inputs[pos]!
-      if p.wordViews.contains i then
-        unless f.ty == .ref .word && f.entry && f.ok && f.err && !Provider.hasLoan f do
-          problem s "S_LIBRARY" "invalid checked scalar word reference adapter"
-        let home <- slot
-        moveTo s home src
-        let child <- vacant f.ty.spelling
-        emit s ["ref.local",child,home]
-        homes := homes.push child
-        wordViews := wordViews.push (child,home)
-      -- A val header is not a verified read-only Core effect summary.
-      else if f.ty == .word then
-        let dst ← slot
-        moveTo s dst src
-        homes := homes.push dst
-      else homes := homes.push src
-    else if p.resident.any (fun r => r.output == i) then
-      -- An anchored resident position names its exact issuing parent view;
-      -- word residents stay plain ref<word> slots.
-      let r := p.resident.get!
-      if (← read).types.residents[r.role]?.any (·.kind == .anchored) then
-        homes := homes.push (← vacant (f.ty.spelling ++ "@" ++ inputs[r.parentInput]!))
-      else homes := homes.push (← vacant f.ty.spelling)
-    else homes := homes.push (← vacant f.ty.spelling)
-  if wordViews.isEmpty && copied.isNone then
-    emitInvocation s p.callee homes.toList (.branch yes no)
-  else
-    let accepted <- fresh
-    let refused <- fresh
-    emitInvocation s p.callee homes.toList (.branch accepted refused)
-    -- The result borrows only the ordinary parent, never this key snapshot.
-    -- Close the scalar reference before either Source arm or its guards run.
-    let snapshot ← if copied.isSome then slot else pure ""
-    for (label,next,success) in [(accepted,yes,true),(refused,no,false)] do
-      mark s label
-      for (child,home) in wordViews.reverse do
-        emit s ["drop",child]
-        emit s ["drop",home]
-      if success then
-        if let some itemAt := copied then
-          -- Materialize the scalar item before any Source continuation; the
-          -- element output closes here and stays untouched on refusal.
-          let home := homes[itemAt]!
-          if p.formals[itemAt]?.any (·.ty == .ref .word) then
-            emit s ["ref.word",snapshot,home]
-          else
-            moveTo s snapshot home
-          emit s ["drop",home]
-      jump s next
-    if let some itemAt := copied then homes := homes.set! itemAt snapshot
-  return (homes,opened)
 
 /-- Supply a raw finalizer on exactly one physical edge. A refused finalizer
     still consumed the input, so either edge can continue with its parent. -/
@@ -116,25 +33,6 @@ private def terminal (s : Site) (ty : Ty) (place yes no : String) : Emit Unit :=
     return
   problem s "S_CALL" s!"missing checked terminal '{target}'"
 
-private def destruct (s : Site) (ty : Ty) (place : String) :
-    Emit (Array (String × Array (Ty × Array String) × String)) := do
-  let env := (← read).types
-  let mut cmd := ["match",place]
-  let mut result := #[]
-  for ((tag,types),k) in (env.alternatives ty).zipIdx do
-    let label ← fresh
-    let mut fields := #[]
-    if k != 0 then cmd := cmd ++ ["|"]
-    cmd := cmd ++ [tag]
-    for field in types do
-      let homes ← (carriers env field).mapM vacant
-      fields := fields.push (field,homes)
-      cmd := cmd ++ homes.toList
-    cmd := cmd ++ ["->",label]
-    result := result.push (tag,fields,label)
-  emit s cmd
-  return result
-
 private partial def clean (s : Site) (ty : Ty) (place outer : String) : Emit Unit := do
   let env := (← read).types
   if env.isResource ty then
@@ -142,22 +40,19 @@ private partial def clean (s : Site) (ty : Ty) (place outer : String) : Emit Uni
     terminal s ty place next no
     mark s next; jump s outer; mark s no; jump s outer
   else
-    let dispose := fun (fields : Array (Ty × Array String)) => do
-      let owners := fields.reverse.filter (fun f => (coreType? env f.1).isSome)
+    let dispose := fun (fields : Array Field) => do
+      let owners := fields.reverse.filter (fun f => (coreType? env f.ty).isSome)
       if owners.isEmpty then jump s outer
-      for ((t,homes),i) in owners.zipIdx do
+      for (field,i) in owners.zipIdx do
         let next ← if i+1 == owners.size then pure outer else fresh
-        clean s t homes[0]! next
+        clean s field.ty field.places[0]! next
         if next != outer then mark s next
     if env.isRecord ty then
-      let fields ← (env.fields ty).mapM fun (_,t) => do
-        return (t,← (carriers env t).mapM vacant)
-      emit s (["unpack",place] ++ (fields.flatMap (·.2)).toList)
-      dispose fields
+      dispose (← unpack s ty place)
     else
-      for (_,fields,label) in ← destruct s ty place do
-        mark s label
-        dispose fields
+      for arm in ← destruct s ty place do
+        mark s arm.label
+        dispose arm.fields
 
 private def track (s : Site) (ty : Ty) (home : String) (policy : Option FailurePolicy := none) : Emit Unit := do
   if (← read).types.isPending ty then return
@@ -173,22 +68,34 @@ private def bindOwner (n : Token) (ty : Ty) (home : String) (policy : Option Fai
   bind n {name := home, kind := .place, type := some ty}
   track n.toSite ty home policy
 
-private def bindField (n : Token) (ty : Ty) (vs : Array String) : Emit Unit := do
+private def bindCopyable (n : Token) (ty : Ty) (places : Array String) : Emit Unit := do
+  guardPayload n.toSite ty places
+  if n.text == "_" then return
+  let v := Value.ofOperands places (kindOf (← read).types ty)
+  bind n {name := v.operand, tail := v.tail, kind := v.kind, type := some ty}
+
+/-- Install every owner before a scalar range guard can trap, even when
+    the scalar precedes an owner in the authored field order. -/
+private def bindFields (s : Site) (names : Array Token) (fields : Array Field)
+    (release : Array String := #[]) : Emit Unit := do
   let env := (← read).types
-  if n.text == "_" then guardPayload n.toSite ty vs; return
-  if (coreType? env ty).isSome then
-    bindOwner n ty vs[0]!
-  else
-    guardPayload n.toSite ty vs
-    let v := Value.ofOperands vs (kindOf env ty)
-    bind n {name := v.operand, tail := v.tail, kind := v.kind, type := some ty}
+  let mut copyable := #[]
+  for n in names, field in fields do
+    if (coreType? env field.ty).isSome then bindOwner n field.ty field.places[0]!
+    else copyable := copyable.push (n,field)
+  for (n,field) in copyable do
+    -- Check wildcards too. Only named words need to outlive the provider's output.
+    let saved ← if n.text == "_" || release.isEmpty then pure field.places else
+      field.places.mapM fun home => if release.contains home then copyWord n.toSite home else pure home
+    bindCopyable n field.ty saved
+  for home in release do emit s ["drop",home]
 
 /-- Core consumes every field of pack/inject, including words. Copy word values
     into disposable places; an owning field transfers directly. -/
 private def payload (s : Site) (ty : Ty) (v : Value) : Emit (Array String) := do
   if (coreType? (← read).types ty).isSome then return #[v.operand]
   guardPayload s ty v.operands
-  v.operands.mapM fun src => do let tmp ← slot; moveTo s tmp src; return tmp
+  v.operands.mapM (copyWord s)
 
 /-- Copy only the requested metadata lanes. Unpacking is the operation
     that transfers ownership out of a record. -/
@@ -221,34 +128,10 @@ def metadataField? (eval : Expr → Emit Value) (base : Expr) (field : Token) : 
 private def inject (s : Site) (tag : String) (fields : Array String) (dst : String) : Emit Unit :=
   emit s (["inject",dst,tag] ++ fields.toList)
 
-private def physicalEdge (p : Provider.CallPlan) (homes : Array String) (which : Bool)
-    (env : TypeEnv) (expected : Array Ty) : Array String := Id.run do
-  let edge := p.edge which
-  let projected := edge.outputs.map fun i => homes[i]!
-  let some singleton := edge.singleton | return projected
-  let mut values := #[]
-  let mut offset := 0
-  for ty in expected do
-    if env.isScalar ty then values := values.push (toString singleton)
-    else
-      let width := (carriers env ty).size
-      values := values ++ projected.extract offset (offset+width)
-      offset := offset+width
-  return values
-
 private def transferArgs (sym : String) (values : Array Value) : Emit Unit := do
   if let some sig := (← read).types.signatures[sym]? then
     let moved := (sig.modes.zip values).filterMap fun (mode,v) => if mode == .take then some v.operand else none
     transferDuties (moved.contains ·)
-
-/-- Provider outputs the caller materializes on one edge: fresh scalar word
-    outputs and the checked copied-word snapshot. Each is released only after
-    its Surface payload has been copied, while the element reference already
-    closed before any Surface continuation. -/
-private def materialized? (p : Provider.CallPlan) (formal : Provider.Formal) (index : Nat)
-    (success : Bool) : Bool :=
-  (!formal.entry && formal.ty == .word && (if success then formal.ok else formal.err)) ||
-    (success && p.copiedWord == some index)
 
 private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty)
     (windows : Array CallWindow := #[]) : Emit Value := do
@@ -257,7 +140,7 @@ private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty
   transferArgs sym values
   if let some p := c.providers[sym]? then
     if p.resident.isSome then problem s "S_RESOURCE" "a resident producer requires its certified lexical match"
-    let yes <- fresh; let no <- fresh
+    let yes ← fresh; let no ← fresh
     let (homes,opened) ← callFrame s p (values.flatMap (·.operands)) yes no
     let resume := fun (label : String) => do
       mark s label
@@ -267,40 +150,28 @@ private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty
       resume no; jump s (← refusal)
       resume yes
       return ← storedResult s st homes[st.slot]! ty
-    let alts := c.types.alternatives ty
-    let linear := (coreType? c.types ty).isSome
-    let outputs ← if linear then (carriers c.types ty).mapM vacant else (carriers c.types ty).mapM fun _ => slot
+    let storage := coreType? c.types ty
+    let outputs ← match storage with
+      | some name => pure #[← vacant name]
+      | none => (Array.range (c.types.width ty)).mapM fun _ => slot
     let done_ ← fresh
-    for (ok,tag,label) in [(true,"Ok",yes),(false,"Err",no)] do
-      let idx := (alts.findIdx? (·.1 == tag)).get!
-      resume label
-      let (tag,expected) := alts[idx]!
-      let actual := physicalEdge p homes ok c.types expected
-      if linear then
-        let mut offset := 0
-        let mut fields := #[]
-        for t in expected do
-          let width := (carriers c.types t).size
-          let part := actual.extract offset (offset+width)
-          if (coreType? c.types t).isSome then fields := fields ++ part
-          else
-            for word in part do
-              let saved ← slot; moveTo s saved word; fields := fields.push saved
-          offset := offset+width
-        inject s tag fields outputs[0]!
+    for arm in providerArms c.types ty p homes yes no do
+      resume arm.label
+      if storage.isSome then
+        let mut payload := #[]
+        for field in arm.fields do
+          let places ← if (coreType? c.types field.ty).isSome then pure field.places else field.places.mapM (copyWord s)
+          payload := payload ++ places
+        inject s arm.tag payload outputs[0]!
       else
-        let mut offset := 0
-        for t in expected do
-          let width := (carriers c.types t).size
-          guardPayload s t (actual.extract offset (offset+width))
-          offset := offset+width
-        moveTo s outputs[0]! (toString idx)
+        for field in arm.fields do guardPayload s field.ty field.places
+        let actual := arm.fields.flatMap (·.places)
+        moveTo s outputs[0]! (toString arm.ordinal)
         for i in [1:outputs.size] do moveTo s outputs[i]! (actual[i-1]?.getD "0")
-      for (f,i) in p.formals.zipIdx do
-        if materialized? p f i ok then emit s ["drop",homes[i]!]
+      for home in arm.release do emit s ["drop",home]
       jump s done_
     mark s done_
-    return Value.ofOperands outputs (if linear then .place else kindOf c.types ty)
+    return Value.ofOperands outputs (if storage.isSome then .place else kindOf c.types ty)
   let some l := c.links[sym]? | problem s "S_CALL" s!"missing checked owner call '{sym}'"
   let mut actuals := values
   let mut opened := windows.map (·.child)
@@ -330,6 +201,20 @@ private def argument (eval : Expr → Emit Value) (n : Token) (index : Nat)
   track arg.site d.ty value.operand
   return value
 
+/-- Pack and inject transfer their inputs only after every argument has
+    been evaluated and every copyable field has its disposable words. -/
+private def constructorFields (eval : Expr → Emit Value) (n : Token) (args : Array Expr)
+    (fields : Array Ty) : Emit (Array String) := do
+  let env := (← read).types
+  let mut outputs := #[]
+  let mut owners := #[]
+  for (arg,i) in args.zipIdx, ty in fields do
+    let v ← argument eval n i arg ty true
+    outputs := outputs ++ (← payload arg.site ty v)
+    if (coreType? env ty).isSome then owners := owners.push v.operand
+  transferDuties (owners.contains ·)
+  return outputs
+
 def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info : ExprInfo) : Emit (Option Value) := do
   let c ← read
   let ty := info.type
@@ -356,39 +241,19 @@ def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info
   let dst ← vacant storage
   match resolution with
   | some (.record _) =>
-    let mut fields := #[]
-    let mut owners := #[]
-    for (a,i) in args.zipIdx, f in c.types.fields ty do
-      let v ← argument eval n i a f.2 true
-      fields := fields ++ (← payload a.site f.2 v)
-      if (coreType? c.types f.2).isSome then owners := owners.push v.operand
+    let fields ← constructorFields eval n args ((c.types.fields ty).map (·.2))
     emit n.toSite (["pack",dst] ++ fields.toList)
-    transferDuties (owners.contains ·)
   | some (.alternative _ ordinal) =>
-    let (tag,fields) := (c.types.alternatives ty)[ordinal]!
-    let mut outputs := #[]
-    let mut owners := #[]
-    for (arg,i) in args.zipIdx, field in fields do
-      let v ← argument eval n i arg field true
-      outputs := outputs ++ (← payload arg.site field v)
-      if (coreType? c.types field).isSome then owners := owners.push v.operand
-    inject n.toSite tag outputs dst
-    transferDuties (owners.contains ·)
+    let (tag,types) := (c.types.alternatives ty)[ordinal]!
+    inject n.toSite tag (← constructorFields eval n args types) dst
   | _ => return none
-  return some (← operand dst ty)
-
-private structure MatchPayload where
-  tag : String
-  fields : Array (Ty × Array String)
-  label : String
-  /-- Provider output words used by this arm return to vacancy before its body. -/
-  release : Array String := #[]
+  return some {operand := dst,kind := .place}
 
 /-- A split provider already branches and supplies the fields of each alternative.
     Consume those edges directly for an immediate match. A first-class or stored
     variant keeps its normal representation and uses Core's consuming match. -/
 private def openMatch (eval : Expr → Emit Value) (site : Site) (expr : Expr) (ty : Ty) :
-    Emit (Array MatchPayload) := do
+    Emit (Array Arm) := do
   let c ← read
   if let .call name args := expr then
     if let some p := c.providers[name.text]? then
@@ -398,24 +263,10 @@ private def openMatch (eval : Expr → Emit Value) (site : Site) (expr : Expr) (
         transferArgs name.text values
         let yes ← fresh; let no ← fresh
         let (homes,_) ← callFrame expr.site p (values.flatMap (·.operands)) yes no
-        let alternatives := c.types.alternatives ty
-        let mut cases := #[]
-        for (success,tag,label) in [(true,"Ok",yes),(false,"Err",no)] do
-          let (_,expected) := (alternatives.find? (·.1 == tag)).get!
-          let projected := physicalEdge p homes success c.types expected
-          let mut offset := 0
-          let mut fields := #[]
-          for t in expected do
-            let width := (carriers c.types t).size
-            fields := fields.push (t,projected.extract offset (offset+width))
-            offset := offset + width
-          let release := p.formals.zipIdx.filterMap fun (formal,k) =>
-            if materialized? p formal k success then some homes[k]! else none
-          cases := cases.push {tag,fields,label,release}
-        return cases
+        return providerArms c.types ty p homes yes no
   let source ← eval expr
   removeDuty source.operand
-  return (← destruct site ty source.operand).map fun (tag,fields,label) => {tag,fields,label}
+  destruct site ty source.operand
 
 private def matchOwner (eval : Expr → Emit Value) (block : Array Stmt → Emit Bool)
     (site : Site) (expr : Expr) (ty : Ty) (arms : Array (Token × Array Token × Array Stmt)) : Emit Bool := do
@@ -430,20 +281,7 @@ private def matchOwner (eval : Expr → Emit Value) (block : Array Stmt → Emit
     mark tag.toSite arm.label
     modify fun b => {b with toCleanup := base.toCleanup, bounds := base.bounds}
     let alive ← withScope do
-      -- Install every owner before guarding any scalar payload. A malformed
-      -- provider word may precede a live owner in the declared alternative.
-      for name in names, (ty,places) in arm.fields do
-        if (coreType? (← read).types ty).isSome then bindField name ty places
-      for name in names, (ty,places) in arm.fields do
-        if (coreType? (← read).types ty).isSome then continue
-        -- A wildcard is still range-checked, but no binding needs to survive
-        -- release of the provider's output. Named word fields take a snapshot.
-        let saved ← if name.text == "_" || arm.release.isEmpty then pure places else
-          places.mapM fun home => do
-            if !arm.release.contains home then return home
-            let snapshot ← slot; moveTo name.toSite snapshot home; return snapshot
-        bindField name ty saved
-      for home in arm.release do emit tag.toSite ["drop",home]
+      bindFields tag.toSite names arm.fields arm.release
       block stmts
     if alive then
       falls := true; next := (← get).toCleanup; jump tag.toSite done_
@@ -502,7 +340,7 @@ private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emi
     | problem site "S_MATCH" "resident match lacks refusal"
   let some refused := p.err.singleton | problem site "S_LIBRARY" "resident refusal requires a singleton"
   let refusedFalls <- withScope do
-    for name in errors do bindField name err #[toString refused]
+    for name in errors do bindCopyable name err #[toString refused]
     block body
   let falls := alive || refusedFalls
   if falls then mark site done_
@@ -562,13 +400,12 @@ def propagate? (eval : Expr → Emit Value) (publish : Site → Value → Emit U
   let source ← eval e
   removeDuty source.operand
   let arms ← destruct s ty source.operand
-  let (_,errors,no) := arms[1]!
-  mark s no
-  returnError publish s (Value.ofOperands errors[0]!.2)
-  let (_,wins,yes) := arms[0]!
-  mark s yes
-  guardPayload s good wins[0]!.2
-  return some (Value.ofOperands wins[0]!.2 (kindOf c.types good))
+  mark s arms[1]!.label
+  returnError publish s (Value.ofOperands arms[1]!.fields[0]!.places)
+  mark s arms[0]!.label
+  let values := arms[0]!.fields[0]!.places
+  guardPayload s good values
+  return some (Value.ofOperands values (kindOf c.types good))
 
 def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Bool)
     (publish : Site → Value → Emit Unit) (st : Stmt) : Emit (Option Bool) := do
@@ -586,13 +423,12 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
     let source ← eval e
     removeDuty source.operand
     let arms ← destruct e.site resultTy source.operand
-    let (_,errors,no) := arms[1]!
-    mark e.site no
-    guardPayload e.site bad errors[0]!.2
-    returnError publish e.site (Value.ofOperands errors[0]!.2)
-    let (_,wins,yes) := arms[0]!
-    mark e.site yes
-    let owner := wins[0]!.2
+    mark e.site arms[1]!.label
+    let errors := arms[1]!.fields[0]!.places
+    guardPayload e.site bad errors
+    returnError publish e.site (Value.ofOperands errors)
+    mark e.site arms[0]!.label
+    let owner := arms[0]!.fields[0]!.places
     bindOwner n good owner[0]! (FailurePolicy.ofString? policy.text)
     return some true
   | .bind n _ e =>
@@ -605,14 +441,9 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
   | .unpack t names e =>
     let some ty ← typeOf? e | return none
     if (coreType? c.types ty).isSome then
-      let fields := c.types.fields ty
-      let source ← eval e; removeDuty source.operand
-      let places ← fields.mapM fun (_,field) => (carriers c.types field).mapM vacant
-      emit t.toSite (["unpack",source.operand] ++ (places.flatMap id).toList)
-      -- A later owning field is already live if an earlier numeric guard traps.
-      for owning in [true,false] do
-        for n in names, (_,field) in fields, homes in places do
-          if (coreType? c.types field).isSome == owning then bindField n field homes
+      let source ← eval e
+      removeDuty source.operand
+      bindFields t.toSite names (← unpack t.toSite ty source.operand)
       return some true
   | .transfer t => closeResidents t.toSite true
   | .ret s (some e) =>
@@ -633,10 +464,7 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
         closeResidents s
         publish s value
         return some false
-      let copied <- value.operands.mapM fun source => do
-        let home <- slot
-        moveTo s home source
-        return home
+      let copied ← value.operands.mapM (copyWord s)
       Aggregate.guardValue guardScalar s fn.result copied
       closeResidents s
       publish s (Value.ofOperands copied value.kind)

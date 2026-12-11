@@ -4,7 +4,7 @@ import ViveProofs.Inference.Bodies.Replacements.Round
 /-! The terminating worklist extends every joint source
     model on the original cells. At exhaustion, all models
     of the accumulated forest and final deferred edges
-    support the program, and its scalar facts are installed. -/
+    support the program, and its value facts are installed. -/
 namespace ViveProofs.Inference.Bodies.Replacements
 open Vive.Surface Vive.Surface.Elaboration Unification
 
@@ -54,13 +54,13 @@ theorem justified {q : Data} (h : Input plan q) (start : q.deferred = {}) (catal
   rw [eq,Discovery.Replacement.observed_iff] at found
   exact (m.extension.agreement i b).symm.trans (found τ m.extension.satisfies.1)
 
-theorem scalar_report {q : Data} (h : Input plan q) (start : q.deferred = {}) (catalog : Catalog plan (language q) ws)
-    (compatible : ∃ σ, Solves plan q ws σ) (scalar : q.types.isScalar t) (req : Required plan q ws i t) :
+theorem value_report {q : Data} (h : Input plan q) (start : q.deferred = {}) (catalog : Catalog plan (language q) ws)
+    (compatible : ∃ σ, Solves plan q ws σ) (value : PrivateInputs.valueAnchor q.types t) (req : Required plan q ws i t) :
     observedType (result q ws) i = some t := by
   obtain ⟨σ,model⟩ := compatible
   obtain ⟨z,_,eq,m,final⟩ := evaluate h start catalog model
   rw [eq]
-  apply final.saturated i t (by rw [final.env]; exact scalar)
+  apply final.saturated i t (by rw [final.env]; exact value)
   exact fun τ s => req τ ⟨m.keeps τ s.1,final.complete τ s⟩
 
 end ViveProofs.Inference.Bodies.Replacements

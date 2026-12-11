@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Sources.Frames
 
 /-! Ambient arithmetic and the namespace are determined by the
     last visible directive of each kind before the selected header.

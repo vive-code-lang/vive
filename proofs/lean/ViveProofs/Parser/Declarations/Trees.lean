@@ -17,7 +17,7 @@ open Grammar.Lexer (ParserInput)
 
 abbrev FrameRule := String → ReadRule (Token × DeclValue)
 
-def treeBodies (frame : FrameRule) : BodyRules := ⟨Block,Literal,frame⟩
+def treeBodies (frame : FrameRule) : BodyRules := ⟨Block,AuthoredBody,Literal,frame⟩
 
 def valueBodies : BodyRules := treeBodies (fun _ _ _ _ => False)
 
@@ -28,20 +28,21 @@ def SourceModule (path text : String) (role : ModuleRole) (output : ParsedModule
 
 private structure Translate (src dst : BodyRules) : Prop where
   blocks : ∀ {s xs t}, Parser.Ordinary s → src.block s xs t → dst.block s xs t
+  definitions : ∀ {s xs t}, Parser.Ordinary s → src.definition s xs t → dst.definition s xs t
   bindings : ∀ {s xs t}, s.logicalFrame = false → Bindings src.scalar s xs t → Bindings dst.scalar s xs t
 
 private theorem describe : Translate parserBodies (treeBodies frame) :=
-  ⟨fun ctx => (block_iff ctx).mp,fun mode => (Bindings.literal mode).mp⟩
+  ⟨fun ctx => (block_iff ctx).mp,fun ctx => (definitionBody_iff ctx).mp,fun mode => (Bindings.literal mode).mp⟩
 
 private theorem interpret : Translate (treeBodies frame) parserBodies :=
-  ⟨fun ctx => (block_iff ctx).mpr,fun mode => (Bindings.literal mode).mpr⟩
+  ⟨fun ctx => (block_iff ctx).mpr,fun ctx => (definitionBody_iff ctx).mpr,fun mode => (Bindings.literal mode).mpr⟩
 
 private theorem Definition.convert (h : Definition a f s out t) (to_ : Translate a b) (ctx : Parser.Ordinary s) :
     Definition b f s out t := by
   cases h with
   | provider eq t roles semi => exact .provider eq t roles semi
   | terminator semi => exact .terminator semi
-  | statements no nonempty body => exact .statements no nonempty (to_.blocks ctx body)
+  | statements no nonempty body => exact .statements no nonempty (to_.definitions ctx body)
 
 private theorem Procedure.convert (h : Procedure a pub role s out t) (to_ : Translate a b) (ctx : Parser.Ordinary s) :
     Procedure b pub role s out t := by

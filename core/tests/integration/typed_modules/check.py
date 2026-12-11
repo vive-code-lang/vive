@@ -145,6 +145,7 @@ end
 
 
 def ordinary(work):
+    run_native_and_reference(work, HERE / 'offsets.vive', 'digits', [(4, 423)])
     run_native_and_reference(work, SOURCE, 'round_trip', [(0, 100), (41, 142), (2**64-1, 100)])
     bad = work / 'invalidate.vive'
     source = SOURCE.read_text()

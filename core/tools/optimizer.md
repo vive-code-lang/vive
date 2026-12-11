@@ -131,7 +131,12 @@ If a protocol in the original graph would prevent a host call,
 [Reference admission](../Vive/Core/Reference/Callable.lean) checks whether
 that protocol is still reachable after the default rewrite. Reference
 executes the original workers. [Native planning](../Vive/Core/Optimize/Pipeline.lean)
-computes bounds and loop schedules for the retained workers.
+computes bounds and loop schedules for the retained workers. Each
+[procedure plan](../Vive/Core/Optimize/Program.lean) records the decisions
+the emitter will use. For a successful optimizer run, [`run_planned`](../Vive/Core/Optimize/PipelineProof.lean)
+relates the worker’s bounds table to the final graph and its inputs.
+[`frames_routed`](../Vive/Core/Optimize/WorkersProof.lean) traces the direct
+calls in its native frame to targets in the same graph.
 
 For `guards`, `boundsAvailableInProduction` identifies a certificate already available to native lowering. Inspection can compute additional bounds on demand. For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
 
@@ -262,24 +267,32 @@ Continue in the same shell. Reduction should succeed, and probing the reduced ca
 
 | Field | Interval |
 | --- | --- |
-| `referenceNs` | Entry preparation and reference execution |
+| `referenceNs` | Reference execution and result collection after argument decoding |
 | `coreAdmissionNs` | Core loading and admission |
 | `coreExportNs` | Checked program optimization and C export |
 | `cCompileAndLinkNs` | C compilation and linking |
 | `nativeCallNs` | One call inside the native process |
 | `nativeProcessNs` | Process launch through output collection, including the call |
 
+The [argument decoder](../Vive/Compiler/Opt/ProbeABI.lean) prepares one set of values for both executors. Only a native probe [renders them into a C caller](../Vive/Compiler/Opt/ProbeCaller.lean). The timers above exclude argument decoding and writing the caller.
+
 A single native call can be shorter than the clock resolution. For a calibrated comparison, follow the [benchmark guide](../../benchmarks/README.md). Add `--benchmark CASE` to `./dev probe` to run a named workload with C++ and Rust controls. With `--without PASS`, the driver also builds a normal Vive arm from the same checkout. Compare each arm's emitted C and check the manifest for the disabled passes.
 
 ### Probe a Surface entry
 
-Use `--surface` to lower a Surface entry and map a source line back to checked Core instructions. `--expect` can expose a lowering error that affects both executors.
+Use `--line N` to map a line in a value function or a framed procedure to checked Core instructions. The probe uses `core_entry` from the source map to run the exported procedure. `--expect` can expose a lowering error that affects both executors.
 
 ```sh
-./dev probe --surface surface/tests/numeric/shifts/candidate.vive keep 2 \
+./dev probe surface/tests/numeric/shifts/candidate.vive keep 2 \
   --line 11 --assembly --expect '{"status":"ok","result":2}'
 ```
 
-The driver saves the generated Core, source map, checked snapshot, C and JSON report in a fresh directory. `--out-dir DIR` chooses the parent and `--save-case FILE.vir` sets the snapshot path. Use `--core-library FILE` to supply a provider or `--calls shared` to investigate helper boundaries. With `--line N`, mapped comparisons also carry guard decisions and operand bounds. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the Surface probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
+The driver saves the generated Core, source map, checked snapshot, C and JSON report in a fresh directory. `--line`, `--assembly`, `--out-dir`, `--core-library` and `--calls` each request a mapped export. Use `--surface` alone to retain the same artifacts with default options. `--out-dir DIR` chooses the parent and `--save-case FILE.vir` sets the snapshot path.
+
+If a tool fails, open `report.json` for the last `stage`, the tool's `exitCode` and any `diagnostic` it wrote to stderr. A completed comparison can still fail. Check `firstMismatch` and `firstDifference` alongside `reference` and `native`.
+
+Use `--core-library FILE` to supply a provider. For value functions, `--calls shared` retains helper boundaries. `--calls auto` reports the chosen strategy and reason in `callSelection`. The same field explains when the default strategy falls back to sharing. [Call planning](../../surface/CALL_SHARING.md)
+
+With `--line N`, mapped comparisons also carry guard decisions and operand bounds. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
 
 Run `./dev check optimizer bounds` to exercise the optimizer tools and byte bounds in one build. To rerun only the optimizer decisions on the checked fixture, use `./dev check optimizer --match Decisions.lean`. For Surface shifts, run `./dev check surface --test component.test_shifts`. See the [test map](../../docs/repository-architecture.md#test-locations-and-entry-points) and [Surface test guide](../../surface/TESTING.md).

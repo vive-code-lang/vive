@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.TypeGroups
 import Vive.Source.Word
 import Vive.Source.Comments.Spans
 import Vive.Surface.Frame.Logical
@@ -119,8 +120,11 @@ private def headers (path : String) (spans : Comments.Spans) (groups : Frame.Inp
   let mut names := {}
   let mut ambiguous := {}
   let mut scope : Frame.HeaderScope := {defaults := {groups}}
+  let mut section_ := Rows.Section.declarations
   for (text,line) in spans do
-    unless top text do continue
+    let (next,header) := section_.advance text.toSubstring
+    section_ := next
+    unless header do continue
     let words := Source.tokens text
     if words.isEmpty then continue
     let raw := if ["private","policy"].contains words.head! then words.drop 1 else words
@@ -148,21 +152,17 @@ private def readCall : Parse (Token × Array Token) := do
   expect "->"; discard place; discard place; expect "<eof>"
   return (target,actuals)
 
-/-- Seed only explicit standalone typed places. Unannotated places contribute no
-    evidence; their use as an actual refuses at that actual's original token. -/
+/-- A parsed type supplies evidence for each name in its group. An untyped
+    place supplies none, so a missing type is reported at the call site. -/
 private def seed (path text : String) (line : Nat) (frame : Signature)
     (known : Std.HashMap String Ty) : Except String (Std.HashMap String Ty) := do
-  let tokens ← lexFrame path text line
-  let mut sites : Std.HashMap String Token := {}
-  for i in [:tokens.size-1] do
-    if tokens[i+1]!.text == ":" ||
-        (tokens[i+1]!.text == "?" && tokens[i+2]?.any (·.text == ":")) then
-      sites := sites.insert tokens[i]!.text tokens[i]!
   let mut out := known
   for f in frame.formals do
     let some ty := f.type | continue
-    let some site := sites[f.name]? | continue
-    if out.contains f.name then failAt path site.toSite "S_DUPLICATE" "duplicate explicit caller place"
+    if out.contains f.name then
+      let tokens ← lexFrame path text line
+      let site := (tokens.find? (·.text == f.name)).getD tokens[0]!
+      failAt path site.toSite "S_DUPLICATE" "duplicate explicit caller place"
     out := out.insert f.name (physical ty)
   return out
 
@@ -257,21 +257,31 @@ private def directCall (path : String) (tokens : Array Token) : Except String (T
 private def constraints (path : String) (spans : Comments.Spans) (hs : Array Header) (names : Std.HashSet String)
     (byName : Std.HashMap String Nat) (byLine : Std.HashMap Nat Nat)
     (active : Std.HashSet Nat) : Except String (Array Equality) := do
-  let mut codes := false
+  let mut family : Option Catalog := none
   let mut helper : Option Nat := none
   let mut caller := false
   let mut known : Std.HashMap String Ty := {}
   let mut out := #[]
   for (text,line) in spans do
+    let row := text.toSubstring
+    if let some form := family then
+      let layout := form.schema?.isSome
+      if !codeBoundary layout row then continue
+      family := none
+      -- Consume an explicit end. A dedent starts the next declaration.
+      if !layout then continue
+    if let some form := catalogAt? row then
+      if !form.isInline then family := some form
+      helper := none
+      continue
     let words := Source.tokens text
     if words.isEmpty then continue
     let raw := if ["private","policy","pub"].contains words.head! then words.drop 1 else words
-    let fileGroup := !codes && fileGroupDirective text.toSubstring
-    codes := codeRegion codes text.toSubstring
+    let fileGroup := fileGroupDirective row
     if top text && (fileGroup || ["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·)) then
       let ts ← lexFrame path text line
       failAt path ts[0]!.toSite "S_UNSUPPORTED" "private type inference requires local call metadata without imports or foreign declarations"
-    if top text && Bodies.functionHead text.toSubstring then
+    if top text && Bodies.functionHead row then
       helper := byLine[line]?
       caller := false
       known := {}
@@ -312,7 +322,7 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
         callFree path text line names
         continue
     if caller && words.head? == some "locals" then
-      let frame ← Signature.parse (["in"] ++ words.drop 1 ++ ["ok","=","err","="])
+      let frame ← Signature.parse (Signature.words (sharedTypes (words.drop 1)) ["="] ["="])
       known ← seed path text line frame known
     let some occurrence := tokens.find? (fun t =>
       (byName[Frame.symbolText t]?.map active.contains).getD false) | continue

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Coverage.Public
+import Vive.Compiler.Coverage.Products
+import Vive.Compiler.ProofReport.Claims
+import Vive.Core.Typing
 import Vive.Compiler.Coverage.ViewNumeric
 import Vive.Compiler.Coverage.ViewCopies
 import Vive.Compiler.Rendered.Views.Profile
@@ -58,7 +60,7 @@ private def describe (c : Rendered.Views.Artifact req graph name output)
     [("inputs",encode w.inputs.length),("resultWords",encode w.outputs.length),("regions",encode w.regions.length),
      ("lexicalWorkers",encode (lexical.elim 0 (·.members.length))),("workers",encode c.image.all.length),("blocks",encode (c.image.all.map (·.worker.blocks.length)).sum)]
 
-def renderedViews (catalog : Catalog) (input graph : Checked) (q : CheckedProc) (types : TypeProof graph q.decl.name)
+def renderedViews (catalog : Catalog) (input graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
     (units : Products) (named : Correspondence.Selection.Names) : Option Value := do
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone && (Native.ViewC.shape q).isSome)

@@ -33,7 +33,7 @@ def RangeAdmission (args : List String) (d : IntDomain) : Prop :=
     | _ => False
   | _ => False
 
-private theorem name_iff (name : String) (r : IntRep) :
+theorem intRep_name_iff (name : String) (r : IntRep) :
     IntRep.ofName? name = some r ↔ name = r.spelling := by
   constructor
   · unfold IntRep.ofName?
@@ -125,7 +125,7 @@ theorem parseRange_iff (args : List String) (d : IntDomain) :
         simp [inferred_iff]
         rintro rfl rfl
         simp [ordered]
-      · rw [← name_iff]
+      · rw [← intRep_name_iff]
         cases IntRep.ofName? name with
         | none => simp
         | some rep =>

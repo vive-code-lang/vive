@@ -31,4 +31,14 @@ abbrev SameFrame (a b : Proc) : Prop :=
   a.requiredReadOnly = b.requiredReadOnly ∧ a.capabilities = b.capabilities ∧
   a.locals.toArray.map Slot.byteSource = b.locals.toArray.map Slot.byteSource
 
+abbrev Renaming := String → String
+
+def cABI (d : Proc) := (d.foreignMode,d.cCall?,d.firstOwnerEdit?,d.callbackPrefix)
+
+/-- Native identities include the linked worker's positional restrictions,
+    effects and outcome contract. A callback keeps its concrete arguments. -/
+abbrev SameBoundary (rename : Renaming) (a b : Proc) : Prop :=
+  cABI a = cABI b ∧ (a.providerEffect = b.providerEffect ∧ a.deadlockFree = b.deadlockFree) ∧
+  b.callback = a.callback.map (fun (n,ts) => (rename n,ts))
+
 end Vive.Compiler.Correspondence.Link

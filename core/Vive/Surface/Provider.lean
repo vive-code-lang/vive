@@ -10,8 +10,11 @@ def Catalog.select (c : Catalog) (name : String) (types : Array Core.Ty := #[]) 
   let p ← c.findProcedure name
   unless p.orderParams.isEmpty && p.floatParam?.isNone do
     throw s!"{name}: constrained Core families require a separate binding"
-  unless p.params.length == types.size && types.all (· == .word) do
-    throw s!"{name}: supply exactly its explicit Core word type arguments"
+  unless types.all (· == .word) do throw s!"{name}: supply exactly its explicit Core word type arguments"
+  unless p.params.length == types.size do
+    if p.params.isEmpty then throw s!"{name}: use '= {name}' without type arguments"
+    let args := ",".intercalate (List.replicate p.params.length "word")
+    throw s!"{name}: use '= {name}[{args}]'"
   let substitution := p.params.zip types.toList
   for bound in p.keyParams do
     let some actual := substitution.lookup bound
@@ -29,6 +32,14 @@ def Catalog.select (c : Catalog) (name : String) (types : Array Core.Ty := #[]) 
   let target := name ++ "<" ++ String.intercalate "," (types.toList.map (·.spelling)) ++ ">"
   return (target, {p with params := [], keyParams := [], requirements, formals := p.formals.map fun f => {f with ty := f.ty.subst substitution}})
 
+/-- Match against the entire argument list, including later arguments.
+    Report the missing names in declaration order. -/
+private def unmatched (formals : Array Formal) (args : Array (String × Core.Ty)) : String :=
+  let supplied := Std.HashSet.ofList (args.toList.map (·.1))
+  let missing := formals.toList.filterMap fun f =>
+    if f.entry && !supplied.contains f.name then some s!"'{f.name}'" else none
+  if missing.isEmpty then "" else ". Core still needs " ++ ", ".intercalate missing
+
 def matchInputs (target : String) (formals : Array Formal) (args : Array (String × Core.Ty)) :
     Except String (Array Nat) := do
   let mut live : Std.HashMap String (Nat × Core.Ty) := {}
@@ -40,11 +51,11 @@ def matchInputs (target : String) (formals : Array Formal) (args : Array (String
       if ty.isByteView then
         if let [f] := formals.toList.filter (fun f => f.entry && f.ty == ty) then
           throw s!"{target}: Source view parameter '{name}' must match Core byte formal '{f.name}'"
-      throw s!"{target}: unexpected or duplicate parameter '{name}'"
+      throw s!"{target}: unexpected or duplicate parameter '{name}'{unmatched formals args}"
     unless ty == expected do throw s!"{target}: '{name}' requires {expected.spelling}, got {ty.spelling}"
     mapping := mapping.push i
     live := live.erase name
-  unless live.isEmpty do throw s!"{target}: missing a live Core formal"
+  unless live.isEmpty do throw s!"{target}: missing a live Core formal{unmatched formals args}"
   return mapping
 
 /-- Both the signature binder and the declaration query use these permissions. -/

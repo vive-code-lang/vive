@@ -4,7 +4,7 @@ method split_mut_separator<P,T> in policy:P item:ref<T> yes?:word ok = yes err =
 
 private record MutableSplitEnds
 private record MutableSplitLimit
-private record MutableSplitBounds first:word end:word left:word reverse:word inclusive:word capped:word
+private record MutableSplitBounds first end left reverse inclusive capped:word
 resource SliceSplitMut<P,T,D> data:buffer<T> policy:P bounds:MutableSplitBounds
 
 places: word

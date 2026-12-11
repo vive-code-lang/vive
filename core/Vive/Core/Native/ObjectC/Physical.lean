@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Core.Native.ObjectC.Selection
 import Vive.C.Objects.Headers
 
@@ -24,18 +25,6 @@ inductive Physical (reg : Registry) : String → ObjectShape → Prop where
       (child : ∀ x ∈ fs.attach.zip members, Physical reg x.2.type_ x.1.val) :
       Physical reg name (.product a fs)
 
-private def examine {P : α → Prop} (select : (x : α) → Option (PLift (P x))) :
-    (xs : List α) → Option (PLift (∀ x ∈ xs, P x))
-  | [] => some ⟨by simp⟩
-  | x :: xs => do
-    let first ← select x
-    let more ← examine select xs
-    return ⟨by
-      intro u h
-      rcases List.mem_cons.mp h with rfl | h
-      · exact first.down
-      · exact more.down _ h⟩
-
 def physical (reg : Registry) (name : String) : (s : ObjectShape) → Option (PLift (Physical reg name s))
   | .scalar t => do
     match h : Storage.named name with
@@ -55,7 +44,7 @@ def physical (reg : Registry) (name : String) : (s : ObjectShape) → Option (PL
     if composite : Storage.named name = none then
       if decl : lookup reg name = some ⟨name,.record a fields,(ObjectShape.product a fs).layout⟩ then
         if length : fs.length = fields.length then
-          let items ← examine (fun (x : {u // u ∈ fs} × Field) => physical reg x.2.type_ x.1.val) (fs.attach.zip fields)
+          let items ← Certification.all (fun (x : {u // u ∈ fs} × Field) => physical reg x.2.type_ x.1.val) (fs.attach.zip fields)
           return ⟨.record composite decl length items.down⟩
         else none
       else none

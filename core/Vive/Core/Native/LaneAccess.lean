@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeBindings
-import Vive.Core.Optimize.Loops.Lanes.Body
+import Vive.Core.Optimize.Loops.Lanes.Separation
 
 namespace Vive.Core.Loops.Lanes
 
@@ -10,6 +10,11 @@ def Test.cExtremum? (t : Test) (yes no : Value) (ty : String) (operand : Value �
   let name ← if t.isMinimum yes no then some "VV_LANE_MIN"
     else if t.isMinimum no yes then some "VV_LANE_MAX" else none
   return s!"{name}({ty}, {operand t.left}, {operand t.right})"
+
+/-- Use the captured base of a view for every indexed load or store. -/
+def Span.cAddress (s : Span) (source : Nat → String) (word : Arg → String)
+    (lane : Option String := none) : String :=
+  s!"{source s.view} + {s.indexExpr word lane}"
 
 /-- Exclusive coordinate bound for a contiguous stream. -/
 def Span.cCapacity (s : Span) (word : Arg → String) (extent : String) : String := Id.run do

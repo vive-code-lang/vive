@@ -4,7 +4,7 @@ import Vive.Surface.Driver.Wire
 namespace Vive.Surface.Driver
 open Lean
 
-def usage := "surface/vive (check|api|signature|core-api|emit-core|emit-core-export|emit-core-unit|emit-core-exports|run|build|build-lib|edit) FILE [--entry NAME] [--calls inline|shared|auto] [--inputs VALUE... | --inputs JSON_ARRAY] [-o PATH | --output PATH] [--map FILE] [--core-library FILE]"
+def usage := "surface/vive (check|api|signature|core-api|emit-core|emit-core-export|emit-core-unit|emit-core-exports|run|build|build-lib|edit|context) FILE [--entry NAME] [--calls inline|shared|auto] [--inputs VALUE... | --inputs JSON_ARRAY] [-o PATH | --output PATH] [--map FILE] [--core-library FILE]"
 
 structure Options where
   operation : String
@@ -86,9 +86,10 @@ def options (args : List String) : Except String Options := do
   if o.exportName.isSome && !["emit-core-export","build-lib"].contains op then
     throw "--export-name is supported only by emit-core-export or build-lib"
   if !o.select.isEmpty && op != "core-api" then throw "--select requires core-api"
-  if o.lake.isSome && o.provider.isNone && op != "core-api" then throw "--lake requires core-api or --core-library"
+  let providerQuery := o.provider.isSome || op == "core-api" || op == "build-lib"
+  if o.lake.isSome && !providerQuery then throw "--lake requires core-api, build-lib or --core-library"
   if o.within_ && op != "core-api" then throw "--within requires core-api"
-  if o.coreQuery.isSome && o.provider.isNone && op != "core-api" then throw "--core-query requires core-api or --core-library"
+  if o.coreQuery.isSome && !providerQuery then throw "--core-query requires core-api, build-lib or --core-library"
   if !o.entries.isEmpty && !["build-lib","emit-core-exports"].contains op then throw "--entries requires build-lib"
   if o.linkLayout.isSome && op != "build-lib" then throw "--link-layout requires build-lib"
   if o.calls != "inline" && !["emit-core-export","emit-core-exports","build-lib"].contains op then

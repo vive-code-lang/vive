@@ -1,5 +1,4 @@
-import owned_vector.vive
-import compaction.vive
+imports owned_vector compaction
 
 resource SliceFill<T> cursor:compact<T> left:word
 resource SliceFillVisit<T> cursor:compact<T> left:word

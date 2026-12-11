@@ -1,54 +1,26 @@
+import Vive.Analysis.ForwardLoads.Flow
 import Vive.Analysis.Bounds
 
 namespace Vive.Analysis.ForwardLoads
 
 open System Language
 
-/-- The last successful access to this cell supplied a value still available
-in a literal or a word slot. Both the index and the value can be clobbered. -/
-structure Cell where
-  owner : Nat
-  index : Arg
-  value : Arg
-  deriving DecidableEq
-
-abbrev Facts := List Cell
-
-private def join (a b : Facts) : Facts := a.filter (b.contains ·)
-
-private def mentions (dst : Nat) : Arg → Bool
-  | .lit _ => false
-  | .reg r => r == dst
-
-private def forget (dst : Nat) (facts : Facts) := facts.filter fun f =>
-  f.owner != dst && !mentions dst f.index && !mentions dst f.value
-
-private def transferOp (op : Op) (facts : Facts) (ok : Bool) : Facts :=
+private def transferOp (op : Op) (ok : Bool) : Effect :=
   match op with
-  | .load dst s i =>
-    if !ok then facts else
-      let kept := forget dst facts
-      if s == dst || mentions dst i then kept else kept.insert ⟨s, i, .reg dst⟩
-  | .store s i a => if ok then (forget s facts).insert ⟨s, i, a⟩ else facts
-  | .test .. => facts
+  | .load dst s i => if ok then .load dst s i else .unchanged
+  | .store s i a => if ok then .store s i a else .unchanged
+  | .test .. => .unchanged
   | _ => match Bounds.writeSlot? op with
-    | some dst => if ok then forget dst facts else facts
-    | none => []
+    | some dst => if ok then .write dst else .unchanged
+    | none => .unknown
 
-private def effect : Bounds.Effect → Facts → Facts
-  | .unchanged, facts => facts
-  | .system op ok, facts => transferOp op facts ok
-  | .frame writes _, facts => facts.filter fun c =>
-    !writes.contains c.owner && CallEffects.keeps writes c.index && CallEffects.keeps writes c.value
-  | .unknown, _ => []
+private def effect : Bounds.Effect → Effect
+  | .unchanged => .unchanged
+  | .system op ok => transferOp op ok
+  | .frame writes _ => .frame writes
+  | .unknown => .unknown
 
-private def transfer (g : Bounds.Graph) (pc : Nat) (facts : Facts) :=
-  (g[pc]?.getD []).map fun (dst, e) => (dst, (effect e facts).take factLimit)
-
-def solve (g : Bounds.Graph) := forward g.size ([] : Facts) join (transfer g)
-
-def select (facts : Facts) (available : Arg → Bool) (s : Nat) (i : Arg) : Option Arg :=
-  (facts.find? fun f => decide (f.owner = s ∧ f.index = i) && available f.value).map Cell.value
+def solve (g : Bounds.Graph) := infer g effect
 
 private def replacement (facts : Facts) (block : Standard.Ctx × Instr Standard.Op Standard.Cut) : Option Arg :=
   match block.2 with
@@ -72,23 +44,24 @@ private def HoldsCell (f : Cell) (x : State) := ∀ index v,
 
 private def Holds (facts : Facts) (x : State) := ∀ f ∈ facts, HoldsCell f x
 
-private theorem arg_unchanged (separate : mentions dst a = false)
-    (stable : ∀ j, j ≠ dst → y[j]? = x[j]?) : a.eval y = a.eval x := by
+private theorem arg_unchanged (test : keeps kept a) (stable : ∀ j, kept j → y[j]? = x[j]?) :
+    a.eval y = a.eval x := by
   cases a with
   | lit => rfl
-  | reg j =>
-    have ne : j ≠ dst := by simpa [mentions] using separate
-    simp [Vive.Core.IR.Arg.eval, getWord?, stable j ne]
+  | reg j => simp [Vive.Core.IR.Arg.eval, getWord?, stable j test]
 
-private theorem forget_sound (valid : Holds facts x)
-    (stable : ∀ j, j ≠ dst → y[j]? = x[j]?) : Holds (forget dst facts) y := by
+private theorem retained_sound (valid : Holds facts x) (stable : ∀ j, kept j → y[j]? = x[j]?) :
+    Holds (facts.filter (Cell.retained kept)) y := by
   intro f member index v hi hv
-  obtain ⟨mem, keep⟩ := List.mem_filter.mp member
-  have ⟨owner, idx, val⟩ : f.owner ≠ dst ∧ mentions dst f.index = false ∧ mentions dst f.value = false := by
-    simpa [and_assoc] using keep
+  obtain ⟨mem,keep⟩ := List.mem_filter.mp member
+  obtain ⟨⟨owner,idx⟩,val⟩ := by simpa only [Cell.retained,Bool.and_eq_true] using keep
   obtain ⟨r, atSlot, live, read⟩ := valid f mem index v
     ((arg_unchanged idx stable).symm.trans hi) ((arg_unchanged val stable).symm.trans hv)
   exact ⟨r, (stable _ owner).trans atSlot, live, read⟩
+
+private theorem forget_sound (valid : Holds facts x)
+    (stable : ∀ j, j ≠ dst → y[j]? = x[j]?) : Holds (forget dst facts) y :=
+  retained_sound valid fun j h => stable j (bne_iff_ne.mp h)
 
 private theorem insert_sound (old : Holds facts x) (added : HoldsCell f x) :
     Holds (facts.insert f) x := fun g member =>
@@ -97,21 +70,20 @@ private theorem insert_sound (old : Holds facts x) (added : HoldsCell f x) :
 /-- On a successful load the destination carries the word read, unless writing
 it also replaces the owner or its index. A failed load changes no slots. -/
 private theorem load_sound (valid : Holds facts x)
-    (step : exec (.load dst s i) x env = some (b,y)) : Holds (transferOp (.load dst s i) facts b) y := by
+    (step : exec (.load dst s i) x env = some (b,y)) : Holds ((transferOp (.load dst s i) b).apply facts) y := by
   have changed := Bounds.write_slot_effect (op := .load dst s i) rfl step
   cases b with
   | false => exact changed.2 rfl ▸ valid
   | true =>
     have kept := forget_sound valid changed.1
-    change Holds (if s == dst || mentions dst i then forget dst facts else
-      (forget dst facts).insert ⟨s, i, .reg dst⟩) y
+    change Holds (if s != dst && keeps (· != dst) i then
+      (forget dst facts).insert ⟨s, i, .reg dst⟩ else forget dst facts) y
     split
-    · exact kept
     · rename_i independent
-      have ⟨separate, idx⟩ : s ≠ dst ∧ mentions dst i = false := by simpa using independent
+      have ⟨separate, idx⟩ : s ≠ dst ∧ keeps (· != dst) i := by simpa using independent
       apply insert_sound kept
       intro index v hi hv
-      have indexBefore := (arg_unchanged idx changed.1).symm.trans hi
+      have indexBefore := (arg_unchanged idx (fun j h => changed.1 j (bne_iff_ne.mp h))).symm.trans hi
       simp only [exec, indexBefore, Option.bind_eq_bind, Option.some_bind, Option.bind_eq_some] at step
       obtain ⟨row, hit, step⟩ := step
       split at step
@@ -125,11 +97,12 @@ private theorem load_sound (valid : Holds facts x)
           have result : word = v := by
             cases hitDst : x[dst]? <;> simp_all [Vive.Core.IR.Arg.eval, getWord?, putWord, List.getElem?_modify_eq]
           exact ⟨row, (changed.1 _ separate).trans hit, live', result ▸ read⟩
+    · exact kept
 
 /-- A successful store installs a readable word in its own row. Other owners
 keep their cells, and a refused write leaves the input state unchanged. -/
 private theorem store_sound (valid : Holds facts x)
-    (step : exec (.store s i a) x env = some (b,y)) : Holds (transferOp (.store s i a) facts b) y := by
+    (step : exec (.store s i a) x env = some (b,y)) : Holds ((transferOp (.store s i a) b).apply facts) y := by
   simp only [exec, Option.bind_eq_bind, Option.bind_eq_some] at step
   obtain ⟨offset, hi, word, hv, row, hit, step⟩ := step
   cases owner : row.val with
@@ -161,27 +134,21 @@ private theorem store_sound (valid : Holds facts x)
 
 private theorem other_write_sound (classified : Bounds.writeSlot? op = some dst)
     (valid : Holds facts x) (step : exec op x env = some (b,y)) :
-    Holds (if b then forget dst facts else facts) y := by
+    Holds ((if b then Effect.write dst else .unchanged).apply facts) y := by
   have changed := Bounds.write_slot_effect classified step
   cases b with
   | false => exact changed.2 rfl ▸ valid
   | true => exact forget_sound valid changed.1
 
 private theorem effect_sound (e : Bounds.Effect) (valid : Holds facts x) (taken : e.permits x y) :
-    Holds (effect e facts) y := by
+    Holds ((effect e).apply facts) y := by
   have empty : Holds [] y := fun _ h => by cases h
   cases e with
   | unchanged => exact taken ▸ valid
   | unknown => exact empty
   | frame writes _ =>
-    intro c member index v hi hv
-    obtain ⟨mem, keep⟩ := List.mem_filter.mp member
-    have ⟨owner, idx, val⟩ : c.owner ∉ writes ∧ CallEffects.keeps writes c.index ∧
-        CallEffects.keeps writes c.value := by simpa [and_assoc, List.contains_iff_mem] using keep
-    have frame : CallEffects.Preserves writes x y := taken.1
-    obtain ⟨row, atSlot, live, read⟩ := valid c mem index v
-      ((frame.arg idx).symm.trans hi) ((frame.arg val).symm.trans hv)
-    exact ⟨row, (frame.row _ owner).trans atSlot, live, read⟩
+    exact retained_sound valid fun i kept =>
+      taken.1.row i (by simpa [List.contains_iff_mem] using kept)
   | system op b =>
     obtain ⟨env,step⟩ := taken
     cases op <;> try first
@@ -218,7 +185,7 @@ theorem analyze_sound {f : Proc Standard.Ctx Standard.Op Standard.Cut}
       (fun eq old => beq_iff_eq.mp eq ▸ (fun f hf => old f
         (List.contains_iff_mem.mp (List.mem_filter.mp hf).2)))
       (fun {pc fs x dst y} valid ⟨e, mem, taken⟩ =>
-        ⟨(effect e fs).take factLimit, List.mem_map.mpr ⟨(dst,e), mem, rfl⟩,
+        ⟨((effect e).apply fs).take factLimit, List.mem_map.mpr ⟨(dst,e), mem, rfl⟩,
           fun f hf => effect_sound e valid taken f (List.mem_of_mem_take hf)⟩) trace
     change (table[pc]?).join = some facts at atBlock
     simp only [solved, Array.getElem?_mapIdx, List.getElem?_toArray, atPC, atBlock] at selected

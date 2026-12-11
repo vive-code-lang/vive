@@ -21,9 +21,9 @@ def build(core, target, *, check_fresh=False):
     return subprocess.run(["lake", *options, "build", f"+{target}:olean"], cwd=core)
 
 
-def export(core):
+def export(core, fixture="spec/examples/utf8-octet-search.vive", entry="main"):
     return subprocess.run(["lake", "env", "lean", "--run", "NativeMain.lean", "export",
-                           CORE / "spec/examples/utf8-octet-search.vive", "main", "vive_lookup"],
+                           CORE / fixture, entry, "vive_lookup"],
                           cwd=core, capture_output=True, text=True)
 
 
@@ -37,6 +37,7 @@ def main():
 
         build(core, "NativeMain").check_returncode()
         export(core).check_returncode()
+        export(core, "bench/optimizer/finite-fma/accumulate.vive", "repeat_rows").check_returncode()
         for module, source in includes(core):
             build(core, module, check_fresh=True).check_returncode()
             original = source.read_bytes()

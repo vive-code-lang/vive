@@ -28,34 +28,20 @@ class StandardVector(unittest.TestCase):
     provider = previous.UnchangedScalarMatch.provider
     core_admits = previous.UnchangedScalarMatch.core_admits
 
-    def test_public_library_and_vendored_bytes_have_exact_contracts(self):
-        frozen = (PACKET / 'std/vector.vive').read_text()
-        additions = [
-            'pub len(view vec:Vector)->Result[Count,Refused] = vector_len[word];\n',
-            'pub capacity(view vec:Vector)->Result[Count,Refused] = vector_capacity[word];\n',
-            'pub get(view vec:Vector,index:Count)->Result[Value,Empty] = vector_read_word;\n',
-            'pub insert(edit vec:Vector,index:Count,item:Value)->Result[Done,Refused] = vector_insert[word];\n',
-            'pub remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_remove[word];\n',
-            'pub swap_remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_swap_remove[word];\n',
-            'pub swap(edit vec:Vector,i:Count,j:Count)->Result[Done,Refused] = vector_swap[word];\n',
-            'pub clear(edit vec:Vector)->Result[Done,Refused] = vector_clear[word];\n',
-            'pub truncate(edit vec:Vector,length:Count)->Result[Done,Refused] = vector_truncate[word];\n',
-            'pub dedup(edit vec:Vector)->Result[Done,Refused] = vector_dedup[word];\n',
-            'pub resize(edit vec:Vector,target:Count,value:Value)->Result[Done,Refused] = vector_resize_words;\n',
-            '\npub replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty] = vector_replace_word;\n',
-        ]
-        production = LIBRARY.read_text()
-        for added in additions:
-            self.assertEqual(production.count(added), 1)
-            production = production.replace(added, '')
-        original, separator, suffix = production.partition('\npub sum Search {')
-        self.assertEqual(original, frozen)
-        self.assertEqual(separator, '\npub sum Search {')
-        self.assertTrue(suffix.startswith(' Found(Count), Missing, ReadRefused }\n'))
-        self.assertEqual(suffix.count('pub find('), 1)
+    def test_public_library_preserves_vendored_contracts_and_bindings(self):
         with tempfile.TemporaryDirectory() as temporary:
             provider = self.provider(ROOT / 'core/std/vector_transfer.vive', Path(temporary))
-            api = load(LIBRARY, provider).api()
+            current = load(LIBRARY, provider)
+            frozen = load(PACKET / 'std/vector.vive', provider)
+            api = current.api()
+            self.assertEqual(api['domains'], frozen.api()['domains'])
+            for name, signature in frozen.api()['functions'].items():
+                self.assertEqual(api['functions'][name], signature)
+            providers = current.observation['providers']
+            for name, binding in frozen.observation['providers'].items():
+                self.assertEqual(providers[name], binding)
+            self.assertEqual(providers['dedup']['callee'], 'vector_dedup<word>')
+            self.assertEqual(providers['resize']['callee'], 'vector_resize_words')
             self.assertEqual(set(api['functions']), {'init', 'push', 'pop', 'release',
                 'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append', 'len', 'capacity', 'get', 'find', 'insert', 'remove', 'swap_remove', 'swap', 'clear', 'truncate', 'dedup', 'resize', 'replace', 'contains', 'is_empty'})
             for name in ('Count', 'Value'):

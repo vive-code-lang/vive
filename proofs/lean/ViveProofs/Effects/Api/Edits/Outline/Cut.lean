@@ -31,35 +31,34 @@ private theorem start_offset {text : String} (w : Window (.atPosition 1 1) text.
   rw [x,y,List.length_append,List.length_append]
   exact Nat.le_add_right _ _
 
-def block (gap : List Char) := '{' :: gap ++ ['}']
+def bodyText (a b : Token) (gap : List Char) := a.text.toList ++ gap ++ b.text.toList
 
 structure Cut (text : String) (f : FunctionDecl) (a b : Token) (pre gap post : List Char) : Prop where
   tokens : Editable text f a b
-  parts : text.toList = pre ++ block gap ++ post
+  parts : text.toList = pre ++ bodyText a b gap ++ post
   start : offset text a.toSite = pre.length
-  stop : offset text b.toSite + 1 = pre.length + (block gap).length
+  stop : offset text b.toSite + 1 = pre.length + (bodyText a b gap).length
 
 theorem cut (w : Editable text f a b) : ∃ pre gap post, Cut text f a b pre gap post := by
   obtain ⟨pre,gap,post,parts,l,r⟩ := w.window
-  rw [w.first,w.last] at parts
-  rw [w.first] at r
-  change text.toList = pre ++ ['{'] ++ gap ++ ['}'] ++ post at parts
-  change b.toSite = here (pre ++ ['{'] ++ gap) at r
-  have all : text.toList = pre ++ block gap ++ post := by rw [parts];simp [block,List.append_assoc]
-  have begin_ := at_offset (text := text) (pre := pre) (rest := block gap ++ post)
-    (by rw [all,List.append_assoc]) (by simp [block]) l
-  have end_ := at_offset (text := text) (rest := ['}'] ++ post) (by rw [parts,List.append_assoc]) (by simp) r
-  exact ⟨pre,gap,post,w,all,begin_,by rw [end_];simp [block];omega⟩
+  have first : a.text.data ≠ [] := by rcases w.delimiters with ⟨e,_⟩|⟨e,_⟩ <;> simp [e]
+  have last : b.text.data ≠ [] := by rcases w.delimiters with ⟨_,e⟩|⟨_,e⟩ <;> simp [e]
+  have width : b.text.toList.length = 1 := by rcases w.delimiters with ⟨_,e⟩|⟨_,e⟩ <;> simp [e]
+  have all : text.toList = pre ++ bodyText a b gap ++ post := by rw [parts];simp [bodyText,List.append_assoc]
+  have begin_ := at_offset (text := text) (pre := pre) (rest := bodyText a b gap ++ post)
+    (by rw [all,List.append_assoc]) (by simp [bodyText,first]) l
+  have end_ := at_offset (text := text) (rest := b.text.toList ++ post) (by rw [parts,List.append_assoc]) (by simp [last]) r
+  exact ⟨pre,gap,post,w,all,begin_,by rw [end_];simp only [bodyText,List.length_append,width];omega⟩
 
 theorem Cut.selected (h : Cut text f a b pre gap post) :
-    fragment text (offset text a.toSite) (offset text b.toSite + 1) = String.mk (block gap) := by
+    fragment text (offset text a.toSite) (offset text b.toSite + 1) = String.mk (bodyText a b gap) := by
   rw [h.start,h.stop]
   exact fragment_of_parts h.parts
 
 theorem Cut.replaced (h : Cut text f a b pre gap post) (body : List Char) :
     text.toList.take (offset text a.toSite) ++ body ++ text.toList.drop (offset text b.toSite + 1) =
       pre ++ body ++ post := by
-  rw [h.start,h.stop,h.parts,←List.length_append,List.drop_left,List.append_assoc pre (block gap) post,List.take_left]
+  rw [h.start,h.stop,h.parts,←List.length_append,List.drop_left,List.append_assoc pre (bodyText a b gap) post,List.take_left]
 
 theorem Cut.retained (h : Cut text f a b pre gap post) (annotated : f.effects = some xs) :
     ∃ bang close : Token, bang.text = "!" ∧ close.text = "}" ∧
@@ -69,7 +68,7 @@ theorem Cut.retained (h : Cut text f a b pre gap post) (annotated : f.effects = 
         offset text grant.toSite + grant.text.length ≤ offset text close.toSite := by
   obtain ⟨bang,close,bl,cl,spell,pair,grants⟩ := h.tokens.annotated xs annotated
   have header := start_offset spell (by simp [bl]) (by simp [cl])
-  have before := start_offset pair (by simp [cl]) (by simp [h.tokens.first])
+  have before := start_offset pair (by simp [cl]) (by rcases h.tokens.delimiters with ⟨e,_⟩|⟨e,_⟩ <;> simp [e])
   rw [h.start,cl] at before
   rw [bl] at header
   refine ⟨bang,close,bl,cl,spell,header,before,?_⟩

@@ -49,8 +49,16 @@ theorem source_ordinary (input : ParserInput path text places ts) : Parser.Ordin
 
 theorem source_blocks (ok : ProgramRules g) (input : ParserInput path text places ts) : Blocks g (start path ts) := by
   have ctx := source_ordinary input
-  intro s stmts t span read
-  exact ⟨readBlock_framed read, block_syntax read ok.statements (ctx.next span) (start_plain.span span)⟩
+  constructor
+  · intro s stmts t span read
+    exact block_syntax read ok.statements (ctx.next span) (start_plain.span span)
+  · intro s stmts t span read
+    have plain := start_plain.span span
+    cases (definitionBody_iff (ctx.next span)).mp read with
+    | braced _ body => exact .inl (StatementShapes.block_tree ok.statements plain body).2
+    | concise arrow result =>
+      have c := StatementShapes.Children.of_commands (child := Statement) ok.statements (StatementShapes.statement_form ok.statements)
+      exact .inr (StatementShapes.saved (StatementShapes.concise_syntax c ok.statements plain arrow result) _ _)
 
 theorem terminated (h : ParserInput path text places ts) : Terminated ts := by
   rcases h with strict | ⟨_,mixed,_⟩

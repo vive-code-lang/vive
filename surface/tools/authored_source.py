@@ -111,7 +111,12 @@ def _options(experimental_lexical, experimental_failure_scopes):
 
 
 def _provider(library):
-    return {} if library is None else dict(provider=str(library.entry), providerInterface=library.interface)
+    if library is None:
+        return {}
+    fields = dict(provider=str(library.entry))
+    if library.interface is not None:
+        fields['providerInterface'] = library.interface
+    return fields
 
 
 def checked_context(path, data, entry, library, expand, dependencies, full_source, *,
@@ -136,13 +141,19 @@ class Graph(CapturedFiles):
         snapshot = request('authoring-graph', path=Path(path).absolute(), source=proposed, **self.options)
         super().__init__(path, original, snapshot['files'])
         self.capture = snapshot['capture']
+        self.inferred_providers = tuple(map(Path, snapshot.get('inferredProviders', ())))
         self.root = Module.from_outline(self.entry, proposed, snapshot['root'])
+
+    def authoring_request(self, operation, entry, library=None, **fields):
+        # The module reader restores a capture by physical path, including installed libraries.
+        return request(operation, path=str(self.entry), capture=self.capture, entry=entry,
+                       files={str(path): text for path, text in self._sources.items()},
+                       **self.options, **_provider(library), **fields)
 
     def selection(self, entry, library=None, *, expand=(), dependencies=False,
                   include_context=False, full_source=False):
-        result = request('authoring-context', path=str(self.entry), capture=self.capture,
-                       files={str(path): text for path, text in self._sources.items()}, entry=entry,
-                       expand=list(expand), dependencies=dependencies, context=include_context,
-                       full_source=full_source, **self.options, **_provider(library))
+        result = self.authoring_request('authoring-context', entry, library, expand=list(expand),
+                                        dependencies=dependencies, context=include_context,
+                                        full_source=full_source)
         self.require_current()
         return result

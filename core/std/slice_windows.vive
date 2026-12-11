@@ -1,8 +1,7 @@
-import iter_steps.vive
-import slice.vive
+imports iter_steps slice
 
 # Front and end bound the unread window starts in this exact source descriptor.
-private record SliceWindows<T> anchored slice<T> front:word end:word width:word
+private record SliceWindows<T> anchored slice<T> front end width:word
 
 places: word
 

@@ -1,4 +1,4 @@
-import Vive.ProtocolLibrary
+import Vive.Protocol.Transaction
 
 /-! A transaction-scoped cursor, specified by a library. The generic checker
 only consumes `rules`; it has no transaction, cursor, or borrowed-row cases.
@@ -8,7 +8,7 @@ The settlement operations and their external assumptions are inherited from
 exclude later application of the same attempt. -/
 namespace Vive.TxnCursor
 
-open Language (Effect)
+open Language (Effect mapArms mapEffect pick_mapArms unchanged)
 
 inductive Ty where
   | transaction (state : ProtocolLibrary.Ty)
@@ -42,18 +42,15 @@ abbrev Event := ProtocolLibrary.Event
 abbrev Global := ProtocolLibrary.Global
 abbrev Arms := Option Ty × Option Ty
 
-private def liftArms (a : ProtocolLibrary.Arms) : Arms :=
-  (a.1.map Ty.transaction, a.2.map Ty.transaction)
-
 def primRule : Op → Ty → Option Arms
   | .openCursor, t => if t = openTxn then some (some .cursor, none) else none
   | .nextRow, t => if t = .cursor then some (some .row, some .cursor) else none
   | .readRow, t => if t = .row then some (some .row, none) else none
   | .releaseRow, t => if t = .row then some (some .cursor, none) else none
   | .closeCursor, t => if t = .cursor then some (some openTxn, none) else none
-  | .protocol op, .transaction t => (ProtocolLibrary.primRule op t).map liftArms
+  | .protocol op, .transaction t => (ProtocolLibrary.primRule op t).map (mapArms Ty.transaction)
   | .protocol _, _ => none
-  | .poll, t => some (some t, some t)
+  | .poll, t => unchanged t
 
 /-- The whole transaction/cursor moves into the callee or left child. A row
     cannot be separated from its cursor or transferred to a concurrent peer. -/
@@ -76,9 +73,8 @@ def effect : Op → Local → Global → Event → Option (Effect Local Global)
   | .releaseRow, x, g, _ => some (.next true {x with borrowed := none} g)
   | .closeCursor, x, g, _ => some (.next true {x with remaining := none} g)
   | .protocol op, x, g, e =>
-    (ProtocolLibrary.effect op x.transaction g e).map fun
-      | .wait => .wait
-      | .next b transaction h => .next b {x with transaction} h
+    (ProtocolLibrary.effect op x.transaction g e).map
+      (mapEffect (fun transaction => {x with transaction}) id)
   | .poll, x, g, e => some (.next (!e.cancel) x g)
 
 def runtime : Language.Runtime Local Op Unit Event Global where
@@ -108,10 +104,6 @@ def model (id : Nat) : Language.Model Bool Ty Local Unit Global where
   acts := (ProtocolLibrary.model id).acts
   tolerates := (ProtocolLibrary.model id).tolerates
 
-private theorem pick_lift (a : ProtocolLibrary.Arms) (b : Bool) :
-    Language.pick (liftArms a) b = (Language.pick a b).map Ty.transaction := by
-  cases b <;> rfl
-
 private theorem primitive {id : Nat} {owns : Bool} {t : Ty} {x : Local} {g : Global}
     {op : Op} {out : Arms} (ok : primRule op t = some out)
     (fit : Fits id owns t x g) (world : ProtocolLibrary.World id g) (e : Event) :
@@ -130,15 +122,15 @@ private theorem primitive {id : Nat} {owns : Bool} {t : Ty} {x : Local} {g : Glo
       cases rule : ProtocolLibrary.primRule op state with
       | none => simp [primRule, rule] at ok
       | some arms =>
-        have equal : out = liftArms arms := by simpa [primRule, rule, eq_comm] using ok
+        have equal : out = mapArms Ty.transaction arms := by simpa [primRule, rule, eq_comm] using ok
         subst out
         rcases (ProtocolLibrary.laws id).primitive rule fit.1 world (e := e) with wait | next
         · change ProtocolLibrary.effect op x.transaction g e = some .wait at wait
-          exact Or.inl (by simp [effect, wait])
+          exact Or.inl (by simp [effect, mapEffect, wait])
         · obtain ⟨b, y, h, u, step, branch, rep, valid, act⟩ := next
           change ProtocolLibrary.effect op x.transaction g e = some (.next b y h) at step
           exact Or.inr ⟨b, {x with transaction := y}, h, .transaction u,
-            by simp [effect, step], by simp [pick_lift, branch],
+            by simp [effect, mapEffect, step], by simp [pick_mapArms, branch],
             ⟨rep, fit.2⟩, valid, act⟩
   | openCursor =>
     have state : t = openTxn := by

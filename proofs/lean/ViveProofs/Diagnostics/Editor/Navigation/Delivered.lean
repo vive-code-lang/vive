@@ -39,7 +39,7 @@ theorem scalar_definition (seen : Observed input out x) (msg : x.message = .requ
     (who : Requested x.server (toJson params) file pos) (picked : Selection file.index pos sym r)
     (loaded : Returned (surface d g provider) u file.index v)
     (tracked : (file.index.uses[picked.source.area.start]?).isSome) :
-    ∃ prog fn, Returned (Vive.Surface.Program.ofGraph g {provider}) u prog v ∧ owned prog fn ∧
+    ∃ prog fn, Returned (Vive.Surface.Program.ofGraph g {providers := provider.toList}) u prog v ∧ owned prog fn ∧
       ∃ b : Bound d fn picked.source.area.start sym,
         Returned (State.answer out rid (toJson (d.atToken b.token))) x.received () x.sent := by
   obtain ⟨prog,load,fn,root_,⟨b⟩⟩ := producer loaded (picked.typed tracked).1

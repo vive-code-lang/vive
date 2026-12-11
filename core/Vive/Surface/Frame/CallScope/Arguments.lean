@@ -43,8 +43,7 @@ namespace Callable
 def defaultInputs (c : Callable) (site : Site) (count : Nat) : List Expr := Id.run do
   let some defaults := c.frame.logical.bind (·.defaults?) | return []
   let missing := c.inputs.length - count
-  if missing > defaults.length then return []
-  return (defaults.drop (defaults.length - missing)).map fun (_,n) => defaultLiteral site n
+  return (defaultSuffix missing defaults).map fun (_,n) => defaultLiteral site n
 
 /-- A total conversion of the delivered result at the caller. -/
 inductive Promotion
