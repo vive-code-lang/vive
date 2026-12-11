@@ -25,10 +25,10 @@ private def localVariant (m : ParsedModule) (env : TypeEnv) (d : Decl)
     supply ordinary signatures separately via the caller's exclusions. -/
 def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : TypeEnv)
     (exclude : Std.HashSet String := {}) : Except String (TypeEnv × Plans) := do
-  let mut decls := {}
+  let mut decls : Sites := {}
   let mut roots := #[]
-  for (_,m) in sources do
-    for d in m.declarations do decls := decls.insert d.name.text d
+  for (path,m) in sources do
+    for d in m.declarations do decls := decls.insert d.name.text (path,d)
   for (_,sig) in env.signatures do
     for (_,t) in sig.params do if let .host n := t then roots := roots.push n
   let (env,residents) <- prepareResidents c sources env decls
@@ -37,16 +37,13 @@ def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : Type
   let mut explicitResources : Std.HashSet String := {}
   for (resource,drop?) in env.resources do
     let some drop := drop? | continue
-    let some d := decls[drop]? | continue
+    let some (path,d) := decls[drop]? | continue
     let .function fn := d.value | continue
-    let path := (sources.find? (fun (_,m) => m.declarations.any (·.name.text == resource))).map (·.1)
     let some sig := env.signatures[drop]? | continue
     if sig.params.size != 1 || sig.params[0]!.2 != .named resource || sig.modes[0]? != some .take then
-      failAt (path.getD "<source>") d.name.toSite "S_RESOURCE" "trap finalizer must consume only this owner on both exits"
+      failAt path d.name.toSite "S_RESOURCE" "trap finalizer must consume only this owner on both exits"
     if fn.body matches .provider .. then explicitResources := explicitResources.insert resource
-  let owners ← (resourceTypes c env decls duties.carriers).mapError fun why =>
-    let head := sources[0]!
-    s!"{head.1}:{head.2.name.line}:{head.2.name.column}: S_LIBRARY: {why}"
+  let owners ← resourceTypes c env decls sources[0]! duties.carriers
   if !roots.isEmpty && !c.access.hosts then
     let head := sources[0]!
     failAt head.1 head.2.name.toSite "S_LIBRARY" "explicit host types require a checked Source host provider"
@@ -66,8 +63,7 @@ def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : Type
         let special := fun (t : Ty) => match t with | .named n => explicitResources.contains n | _ => false
         if sig.params.any (fun (_,t) => special t) || (env.alternatives sig.result).any (fun (_,ts) => ts.any special) then
           failAt path d.name.toSite "S_LIBRARY" "explicit instance resources require explicit operation targets"
-      let plan ← (bindSignature c env owners d fn sig).mapError fun msg =>
-        s!"{path}:{d.name.line}:{d.name.column}: S_LIBRARY: {msg}"
+      let plan ← located path d.name (bindSignature c env owners d fn sig)
       if sources.size > 1 && plan.stored.isSome && plan.formals.any (fun f => f.entry && !f.ok && !f.err && !f.ty.isScalar) then
         unless localVariant m env d sig do
           failAt path d.name.toSite "S_LIBRARY" "a consuming variant provider requires same-module owner contracts of matching visibility"

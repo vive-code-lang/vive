@@ -5,7 +5,7 @@ import Vive.Source.Syntax
 import Vive.Surface.Types
 import Vive.Surface.Frame.Observations
 import Vive.Surface.Layout
-import Vive.Surface.Provider.Model
+import Vive.Surface.Provider.Plans
 import Vive.Surface.Bounds
 import Vive.Surface.Ownership.Model
 
