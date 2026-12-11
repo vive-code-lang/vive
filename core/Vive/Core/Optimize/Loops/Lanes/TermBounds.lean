@@ -2,8 +2,9 @@
 import Vive.Core.Optimize.Loops.Lanes.Transfer
 import Vive.Core.Optimize.Loops.Lanes.Proof
 import Vive.Core.Optimize.Loops.Lanes.WordProof
-import Vive.Core.StoredWordBounds
+import Vive.Core.StoredWord.Scalar.Proof
 import Vive.Core.ReferenceFacts
+import Vive.Core.CopyBytes.Fields
 
 namespace Vive.Core.Loops.Lanes
 
@@ -24,22 +25,19 @@ theorem Bounded.push (old : Bounded values bounds) {w : UInt64} (fits : w.toNat 
     split at atIndex <;> rename_i eq
     · subst i
       cases atIndex
-      simpa using StoredWord.encode_bound fits (Nat.le_of_lt_succ w.toNat_lt)
+      simpa using StoredWord.encode_bound fits (StoredWord.word_le_max w)
     · simpa [eq,StoredWord.argBound] using old.holds i v atIndex
 
 theorem Value.bound_of_eval (v : Value) (bound : Bounded values bounds)
     (observed : v.eval? input values = some w) : w.toNat ≤ StoredWord.argBound bounds (v.boundArg bounds) := by
   cases v with
   | literal n => cases observed; exact Nat.le_refl _
-  | input n => simpa [Value.boundArg,StoredWord.argBound,StoredWord.decode] using Nat.le_of_lt_succ w.toNat_lt
+  | input n => simpa [Value.boundArg,StoredWord.argBound,StoredWord.decode] using StoredWord.word_le_max w
   | term i => exact bound.holds i w observed
 
 private theorem Value.bound_literal (v : Value) (observed : v.eval? input values = some w)
     (literal : v.literal? = some k) : k = w := by
   cases v <;> simp [Value.literal?,Value.eval?] at literal observed <;> exact literal.symm.trans observed
-
-private theorem extent_bound (w : UInt64) : w.toNat ≤ StoredWord.wordMax :=
-  Nat.le_of_lt_succ w.toNat_lt
 
 /-- Sign extension by subtracting the carrier size times the high bit
     produces a representable signed value. Its magnitude is the unsigned
@@ -114,7 +112,7 @@ private theorem Span.cursorCap_fits (s : Span) (live : (s.address? input).isSome
     rw [Nat.mul_comm]
     dsimp [StoredWord.wordMax, UInt64.size] at *
     omega
-  · exact extent_bound w
+  · exact StoredWord.word_le_max w
 
 private theorem Value.capIn_of_eval (v : Value) (fits : liveSpans input spans)
     (bound : Bounded values bounds) (observed : v.eval? input values = some w) :
@@ -125,7 +123,7 @@ private theorem Value.capIn_of_eval (v : Value) (fits : liveSpans input spans)
   | input i =>
     change input.word i = some w at observed
     induction spans with
-    | nil => exact extent_bound w
+    | nil => exact StoredWord.word_le_max w
     | cons s rest ih =>
       exact Nat.le_min.mpr ⟨s.cursorCap_fits (fits s (by simp)) observed,
         ih (fun t member => fits t (.tail _ member))⟩
@@ -218,7 +216,7 @@ theorem Term.boundWith_of_eval (term : Term) (bound : Bounded values bounds)
     · cases p <;> exact Term.fromInt32_unsigned_bound observed
     cases p
     · exact Term.fromInt32_bound observed
-    · exact extent_bound w
+    · exact StoredWord.word_le_max w
   | trunc p kind x =>
     cases kind
     case u32 =>
@@ -228,8 +226,8 @@ theorem Term.boundWith_of_eval (term : Term) (bound : Bounded values bounds)
       simp only [UInt64.toNat_toBitVec,BitVec.toNat_ofInt] at value
       change w.toNat ≤ 0xffffffff
       omega
-    all_goals exact extent_bound w
-  | extent => exact extent_bound w
+    all_goals exact StoredWord.word_le_max w
+  | extent => exact StoredWord.word_le_max w
   | scalar op => exact Term.scalar_bound op observed
   | zeros side x =>
     cases hx : x.eval? input values with

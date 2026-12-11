@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Body
 import Vive.Core.Optimize.Loops.Lanes.TermBounds
+import Vive.Core.IR.Comparison.Proof
 
 namespace Vive.Core.Loops.Lanes
 
@@ -285,7 +286,7 @@ private theorem Ranged.value (old : Ranged values facts) (v : Value)
   | literal x =>
     cases got
     exact ⟨Nat.le_refl _,w.toBitVec.toInt,Nat.le_refl _,BitVec.ofInt_toInt.symm⟩
-  | input i => exact unsigned_valid (Nat.le_of_lt_succ w.toNat_lt)
+  | input i => exact unsigned_valid (StoredWord.word_le_max w)
   | term i => exact old.holds i w got
 
 private theorem range_valid (old : Ranged values facts) (node : Term)
@@ -482,22 +483,6 @@ theorem Plan.decideTest_sound (plan : Plan p) (got : plan.body.values? input = s
     {t : Test} (evaluated : t.eval? input values = some b) (hit : plan.decideTest? t = some taken) :
     b = taken :=
   t.decideWith_sound (plan.wordCap_sound got) (plan.wordCap_sound got) evaluated hit
-
-open Reference in
-/-- A non-cursor word keeps its certified header bound at every lane.
-    Either operand may use this bound in `WordNarrow.shift_eq`. -/
-theorem Plan.invariantCap_sound (plan : Plan p) (stored : StoredWord.Plan p)
-    (reach : Reachable prog policy root args initial p plan.header slots)
-    (live : liveAt slots i = .ok (.word x)) (fixed : plan.cursors.contains i = false)
-    (mem : Memory) (n : Nat) :
-    (⟨slots,mem,plan.cursors,n,images⟩ : Inputs).word i = some x ∧
-      x.toNat ≤ plan.operandCap stored (.input i) := by
-  constructor
-  · simp only [Inputs.word,live,fixed]; rfl
-  · simp only [Plan.operandCap,fixed,Bool.false_eq_true,↓reduceIte]
-    cases hit : stored.upper? plan.header (.reg i) with
-    | none => have := UInt64.toNat_lt x; simp [StoredWord.wordMax]; omega
-    | some cap => exact stored.upper_bound reach hit (by simp only [readArg,live]; rfl)
 
 /-- The original comparison and its low-word projection agree, even when
     the following lane terms have yet to run. -/

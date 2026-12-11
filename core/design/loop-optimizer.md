@@ -1496,7 +1496,7 @@ the temporary buffer. On success the worker writes them in source order,
 leaving gaps untouched. On refusal it replays the group from its first
 iteration so earlier writes remain visible.
 
-For a shift, the compiler uses the [bound at the loop header](../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean)
+For a shift, the compiler uses the [bound at the loop header](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
 if the operand stays fixed. The same slot can supply a 32-bit value to
 one loop and a full word to another. A moving cursor needs a bound that
 covers its value in each lane.

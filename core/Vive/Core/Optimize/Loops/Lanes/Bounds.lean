@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.Loops.Lanes.Body
 import Vive.Core.Optimize.Loops.Lanes.TermBounds
 import Vive.Core.Optimize.Loops.Lanes.PrefixProof
+import Vive.Core.StoredWordBounds
 
 namespace Vive.Core.Loops.Lanes
 
@@ -322,7 +323,7 @@ private theorem Plan.inputUpper_of (plan : Plan p)
         cases Option.some.inj (value.symm.trans seen)
         simp only [readArg,h]; rfl
     exact ok i w read
-  next => exact Nat.le_of_lt_succ w.toNat_lt
+  next => exact StoredWord.word_le_max w
 
 open Reference in
 private theorem Plan.stored_valid (plan : Plan p)
@@ -332,7 +333,7 @@ private theorem Plan.stored_valid (plan : Plan p)
   unfold Plan.storedBounds at hit
   obtain ⟨c,rfl,row⟩ := Option.bind_eq_some.mp hit
   cases got : facts.get? i with
-  | none => simpa [StoredWord.Frame.upper,got,StoredWord.decode] using Nat.le_of_lt_succ w.toNat_lt
+  | none => simpa [StoredWord.Frame.upper,got,StoredWord.decode] using StoredWord.word_le_max w
   | some code =>
     apply StoredWord.Plan.upper_on_visit (some c) trace.toRaw _ read
     change c.table[plan.header]?.join.bind _ = _
@@ -406,6 +407,22 @@ theorem Plan.operands_bounded (plan : Plan p) (stored : StoredWord.Plan p)
   cases hit : plan.storedBounds stored with
   | none => simpa [plan.bounds_eq] using plan.body.values_bounded got
   | some facts => exact plan.body.values_bounded_with (plan.inputUpper_of typed (plan.stored_valid trace hit)) got
+
+open Reference in
+/-- A non-cursor word keeps its certified header bound at every lane.
+    Either operand may use this bound in `WordNarrow.shift_eq`. -/
+theorem Plan.invariantCap_sound (plan : Plan p) (stored : StoredWord.Plan p)
+    (reach : Reachable prog policy root args initial p plan.header slots)
+    (live : liveAt slots i = .ok (.word x)) (fixed : plan.cursors.contains i = false)
+    (mem : Memory) (n : Nat) :
+    (⟨slots,mem,plan.cursors,n,images⟩ : Inputs).word i = some x ∧
+      x.toNat ≤ plan.operandCap stored (.input i) := by
+  constructor
+  · simp only [Inputs.word,live,fixed]; rfl
+  · simp only [Plan.operandCap,fixed,Bool.false_eq_true,↓reduceIte]
+    cases hit : stored.upper? plan.header (.reg i) with
+    | none => exact StoredWord.word_le_max x
+    | some cap => exact stored.upper_bound reach hit (by simp only [readArg,live]; rfl)
 
 theorem Plan.changed_input (plan : Plan p)
     (changed : i ∈ plan.cursors ∨ (∃ write ∈ plan.writebacks, write.1 = i) ∨
