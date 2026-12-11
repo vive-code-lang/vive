@@ -1751,7 +1751,7 @@ For example, <code>array&lt;u32,Color.len*Answer.len&gt;</code> has six elements
 <code>array&lt;u32,Color::Blue&gt;</code> has two. Keep the expression together in a
 single-line record declaration. In a type, <code>Color.len</code> always denotes the
 family size. <code>Color::count</code> requires a member named <code>count</code>.</p>
-<p>Write <code>Name=value</code> with no spaces around the equals sign to specify a wire value. Use a decimal or hexadecimal unsigned word or a nonnegative integer-valued property of a built-in scalar. For example, <a href="../../python/examples/cpython/lib.vive"><code>Last=word.max</code></a> assigns the largest word. An explicit value can be smaller than the preceding one. Each bare name takes the next value. All values in a family must be distinct and fit in 64 bits, including the successor of an explicit value. <code>tag in Family::*</code> tests membership in the full set. <code>tag in Family::[First, Last]</code> means <code>tag in [Family::First, Family::Last]</code>. Every listed name must belong to the visible family. Names may repeat. <code>tag in Family::[]</code> requires a visible family and always returns false after evaluating the subject. A compact half-open range requires a representable upper endpoint. Sparse values and the largest word can be tested by listing the individual values.</p>
+<p>Write <code>Name=value</code> or <code>Name = value</code> on one line to specify a wire value. Use a decimal or hexadecimal unsigned word or a nonnegative integer-valued property of a built-in scalar. For example, <a href="../../python/examples/cpython/lib.vive"><code>Last=word.max</code></a> assigns the largest word. An explicit value can be smaller than the preceding one. Each bare name takes the next value. All values in a family must be distinct and fit in 64 bits, including the successor of an explicit value. <code>tag in Family::*</code> tests membership in the full set. <code>tag in Family::[First, Last]</code> means <code>tag in [Family::First, Family::Last]</code>. Every listed name must belong to the visible family. Names may repeat. <code>tag in Family::[]</code> requires a visible family and always returns false after evaluating the subject. A compact half-open range requires a representable upper endpoint. Sparse values and the largest word can be tested by listing the individual values.</p>
 <pre><code class="language-text">codes Event c VIVE_CODES_EVENT
   Start=0x20 Pause Resume
   Stop=0xff
@@ -2519,7 +2519,7 @@ template-declaration = logical-declaration | &quot;private&quot;, &quot;ambient&
                      | &quot;static&quot;, &quot;if&quot;, logical-value, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT,
                        [ &quot;static&quot;, &quot;else&quot;, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ] ;
 (* Each name takes the next integer starting from zero unless the author
-   writes Name=value as one physical operand. A column schema introduces
+   assigns Name = value on the same row. A column schema introduces
    one name and its attributes per row. &quot;end&quot; occupies its own line. *)
 code-declaration = &quot;codes&quot;, code-name, [ &quot;c&quot;, [ code-name ] ], [ &quot;lookup&quot;, code-name, [ &quot;by&quot;, code-name ] ],
                    ( code-layout | &quot;=&quot;, code-member, { code-member }, NEWLINE | NEWLINE, ( code-rows | code-attributes ), &quot;end&quot;, NEWLINE ) ;
