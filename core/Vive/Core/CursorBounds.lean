@@ -105,10 +105,10 @@ def Plan.admits (p : Plan proc) (pc cursor : Nat) := p.any (·.admits pc cursor)
 def select (proc : CheckedProc) : Plan proc :=
   if !Range.Search.eligible proc then [] else
   (candidates proc.code).filterMap fun ⟨cfg,distinct⟩ =>
-    if bounded : cfg.slots.all (fun i => i < proc.decl.slots.length) = true then
+    if bounded : cfg.slots.all (fun i => i < proc.decl.slotCount) = true then
       match closed : cfg.solve proc with
       | some table =>
-        let cert : Certificate proc := ⟨cfg,distinct,bounded,table,closed⟩
+        let cert : Certificate proc := ⟨cfg,distinct,by rwa [Proc.slots_length],table,closed⟩
         if Range.Search.anySite proc.code (fun pc ins => match ins with
           | .step (.compactNext cursor _) .. => cert.admits pc cursor
           | _ => false) then some cert else none

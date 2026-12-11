@@ -153,6 +153,11 @@ def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSaf
 
 def Proc.slots (p : Proc) := p.args ++ p.locals
 
+/-- Width of the frame without allocating a combined slot list. -/
+@[inline] def Proc.slotCount (p : Proc) := p.args.length + p.locals.length
+
+theorem Proc.slots_length (p : Proc) : p.slots.length = p.slotCount := List.length_append
+
 /-- Share the slot array across a pass without building it for a worker
     that has no applicable instructions. Inlining reconstructs the array
     at each lookup in the native compiler. -/
