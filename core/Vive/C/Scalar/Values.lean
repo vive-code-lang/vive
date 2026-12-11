@@ -14,18 +14,19 @@ at division, shift, or arithmetic records undefined behavior.
 -/
 
 namespace Vive.C.Scalar
+open Core.IntegerBounds (pow2)
 
 namespace CType
 
-def pattern (t : CType) (n : Int) := (n % 2 ^ t.bits).toNat
+def pattern (t : CType) (n : Int) := (n % pow2 t.bits).toNat
 
 /-- C11 6.3.1.2 normalizes zero and nonzero values when storing
     to a boolean object. Other integer types select their low bits. -/
 def convert (t : CType) (n : Int) : Int :=
   if t = .boolean then if n = 0 then 0 else 1
   else
-    let low := n % 2 ^ t.bits
-    if t.signed ∧ 2 ^ (t.bits - 1) ≤ low then low - 2 ^ t.bits else low
+    let low := n % pow2 t.bits
+    if t.signed ∧ pow2 (t.bits - 1) ≤ low then low - pow2 t.bits else low
 
 def promote (t : CType) : CType := if t.bits < 32 then int else t
 
@@ -78,7 +79,7 @@ def shift (left : Bool) (x y : Number) : Option Number :=
   let t := x.ty.promote
   if 0 ≤ y.val ∧ y.val < t.bits then
     if left then
-      if t.signed ∧ x.val < 0 then none else arithmetic t (x.val * 2 ^ y.val.toNat)
+      if t.signed ∧ x.val < 0 then none else arithmetic t (x.val * pow2 y.val.toNat)
     else some ⟨t,x.val >>> y.val.toNat⟩
   else none
 

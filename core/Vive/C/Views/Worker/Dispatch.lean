@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Worker.Blocks
+import Vive.C.Views.Worker.Parser
 import Vive.C.Scalar.DefinitionIndex
 
 /-! A range-specialized worker forwards its parameters in order

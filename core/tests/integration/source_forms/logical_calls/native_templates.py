@@ -6,6 +6,21 @@ from caller import BYTE, Caller, NATIVE, WORD, observe
 
 
 class NativeTemplates(Caller):
+    def test_static_byte_literals(self):
+        fn = self.export(r"""static codes Label columns message:bytes
+  static marker := "A\0é\xff"
+  static if marker.len == 5 && marker.stride == 1
+    Greeting marker
+private fn size() -> n:word ! reason:word
+  static marker := "A\0é\xff"
+  return marker.len
+fn caller() -> length last blank:word
+  static {empty} := ""
+  msg := Label::Greeting.message
+  return size()?, msg[4], {empty}.len
+""", [])
+        assert observe(fn) == (5, 255, 0)
+
     def test_forwarded_table_cells(self):
         source = """static table Inputs
   filled items, empty missing
@@ -23,6 +38,28 @@ fn caller -> a b c:word
         for variant in (source, source.replace("in Inputs", "in [filled items, empty missing]")):
             assert observe(self.export(variant, [])) == (5, 0, 0)
 
+    def test_forwarded_value_cells(self):
+        fn = self.export("""family Terms first last
+  static for key arg in [left first, right last]
+    fn value_{key}(x:word) -> y:word = word(arg)
+instantiate Terms((x +% 1), u8.max)
+fn caller(x:word) -> a b c:word
+  return value_left(x)?, value_right(x)?, x
+""", [WORD])
+        assert observe(fn, 3) == (4, 255, 3)
+
+    def test_imported_static_length(self):
+        (self.work / "labels.vive").write_text("codes Level = First=8 Last=3\n")
+        fn = self.export("""import labels.vive
+static codes Summary =
+  static count := Level.len
+  Members=count
+fn caller -> size first total:word
+  static n := if 1 then Level.len else Missing.len
+  return n, Level::First, Summary::Members
+""", [])
+        assert observe(fn) == (2, 8, 2)
+
     def test_nested_static_rows(self):
         fn = self.export("""static codes Level =
   static for n in [3]
@@ -38,6 +75,41 @@ fn caller -> item count score:word
   return Level::Item2, Level::Count, score_Count()?
 """, [])
         assert observe(fn) == (2, 3, 7)
+
+    def test_inner_static_binders(self):
+        fn = self.export("""fn pair(x y:word) -> out:word = x *% 10 +% y
+fn caller(i:word) -> total arguments limit:word
+  acc := 0
+  static for n in [i]
+    static for n in ..2
+      acc +%= i +% n
+  static n := 3
+  static for n in ..n
+    acc +%= n
+  value := pair(static for n in 1..n => n)? +% n
+  return acc, value, n
+""", [WORD])
+        assert observe(fn, 10) == (24, 15, 3)
+
+    def test_table_cells_in_nested_scopes(self):
+        (self.work / "rows.vive").write_text("static table Entries\n  First value, Second 4\n")
+        fn = self.export("""import rows.vive
+codes Key = value=8 Other=1
+fn pair(x y:word) -> out:word = x *% 10 +% y
+fn caller(value:word) -> total nested outside:word
+  sum := 0
+  inner := 0
+  static if 1
+    static value := 3
+    static for _ amount in Entries
+      sum +%= amount
+    static for value in [6]
+      inner +%= pair(static for _ amount in Entries => amount)?
+    static for label in Key
+      sum +%= Key::label
+  return sum, inner, pair(static for _ amount in Entries => amount)?
+""", [WORD])
+        assert observe(fn, 9) == (16, 64, 94)
 
     def test_mixed_template_input(self):
         (self.work / "family.vive").write_text("""family Named name fields

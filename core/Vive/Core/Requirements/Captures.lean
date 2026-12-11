@@ -52,7 +52,7 @@ private theorem gate (seen : q.code[pc]? = some (.step .joinStart y n)) : Parall
 
 theorem Inference.workers_present (r : Inference p instances seeds table) (enabled : hasWorkers p) : r.workers.isSome := by
   have check_ := r.restrictions
-  unfold workerRestrictions at check_
+  unfold workerRestrictions needsWorkers at check_
   simp only [enabled,Bool.true_or,if_true] at check_
   cases h : p.callRestrictions instances .concurrent <;> rw [h] at check_
   · contradiction

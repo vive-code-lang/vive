@@ -6,6 +6,14 @@ import Vive.Surface.Frame.Range
     The editor and both call readers use the same position and override rules. -/
 namespace Vive.Surface.Frame
 
+/-- Signature splices publish a qualified path for each independent
+    slot. Call labels and diagnostics use that path. -/
+def inputLabels (target : Option Source.LogicalCall) : Std.HashMap String String :=
+  ((target.bind (·.inputPaths?)).getD []).foldl
+    (fun names (slot,path) => names.insert slot (".".intercalate path)) {}
+
+def inputLabel (names : Std.HashMap String String) (slot : String) := names.getD slot slot
+
 /-- Align the explicit prefix and suffix with the declaration. Only the
     fields between them need a synthesized operand. -/
 def expandRangeM (site : Token) (args : List α) (fields : List β)
@@ -22,14 +30,25 @@ def expandRange (site : Token) (args : List α) (fields : List β)
 def forwardPlaces (site : Token) (args fields : List α) (spelling : α → String) :=
   expandRange site args fields (fun arg => spelling arg == "..") (fun _ field => field)
 
-def missingForwardedPlace (key : String) := s!"no visible place '{key}' to forward"
+inductive ForwardError where
+  | missing
+  | ambiguous (selected : String)
 
-private def requireVisible (site : Token) (key : String) : Compile Unit := do
-  unless (← get).cursor.hasPlace key do problem site (missingForwardedPlace key)
+/-- Explain a failed lookup with the authored name, even when the
+    receiving signature uses an internal slot for that group member. -/
+def ForwardError.message (key : String) : ForwardError → String
+  | .missing => s!"no visible place '{key}' to forward"
+  | .ambiguous selected => s!"ambiguous '{key}' between '{selected}' and local '{key}', supply a named operand"
 
-def requireRole (site : Token) (key : String) (live : Bool) : Compile Unit :=
+/-- A result can acquire a fresh name. A live input needs a visible
+    place or a default supplied by its declaration. -/
+def forwardRole (site : Token) (key : String) (live : Bool)
+    (place : String → α) (fallback? : String → Option α) (label : String → String := id) : Compile α :=
   if key == anonymousResult then problem site "supply the anonymous result positionally"
-  else if live then requireVisible site key else pure ()
+  else do
+    if live && !(← get).cursor.hasPlace key then
+      (fallback? key).elim (problem site (ForwardError.message (label key) .missing)) pure
+    else pure (place key)
 
 /-- Physical forwarding can introduce vacant destinations in a logical fn.
     A live input must be visible even when an internal slot has its name. -/
@@ -37,10 +56,8 @@ def forwardActuals (site : Token) (args : List String) (fields : List β)
     (key : β → String) (live : β → Bool) : Compile (List String) :=
   expandRangeM site args fields (· == "..") fun _ omitted => do
     let physical := (← get).logical.isNone
-    omitted.mapM fun field => do
-      let n := key field
-      requireRole site n (physical || live field)
-      return n
+    omitted.mapM fun field =>
+      forwardRole site (key field) (physical || live field) id (fun _ => none)
 
 /-- Only labels immediately following the range can override its positions. -/
 def namedRange (site : Token) (args : List α) (fields : List β)

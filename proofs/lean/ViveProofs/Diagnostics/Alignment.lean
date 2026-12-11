@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Whole
 import ViveProofs.Diagnostics.Scan
 
 /-! Refine the existing translation validator with source locations at

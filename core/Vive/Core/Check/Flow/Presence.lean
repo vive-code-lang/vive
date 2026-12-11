@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow.Masks
 import Vive.Core.IR.Occupancy
-import Vive.Core.IR.Traversal
+import Vive.Core.Check.Flow.Touches
 import Vive.Core.Typing.Frame
 
 /-! A freshly captured frame and its incremental mask updates
@@ -61,8 +61,6 @@ private theorem lookup (word : Nat → UInt64) (xs : List Nat) (ws : Words) (i :
       by_cases empty : word i = 0 <;> simp [empty]
     by_cases empty : word x = 0 <;> simp [same,Ne.symm same,empty,Std.TreeMap.getD_insert]
 
-def Agrees (partitions : Bool) (mask : Occupancy) (s : Live) := ∀ i, mask.contains i = bit partitions s[i]!
-
 theorem occupancyOf_agrees (s : Live) (partitions : Bool) : Agrees partitions (occupancyOf s partitions) s := by
   intro i
   unfold occupancyOf
@@ -83,14 +81,6 @@ theorem occupancyOf_agrees (s : Live) (partitions : Bool) : Agrees partitions (o
   · by_cases empty : word (i/64) = 0 <;> simp [inside,empty,← eq]
   simp [inside,padding (s := s) (i := i) (by omega)]
 
-def changed : IR.Role → Bool
-  | .read | .address => false
-  | _ => true
-
-def touches (op : Op) (i : Nat) :=
-  refreshAll op ||
-    op.foldOperands false (fun seen role k => seen || (changed role && k == i)) (fun seen _ => seen)
-
 /-- The incremental updater refreshes exactly the positions visited
     as potential writes, updates or call actuals. A bulk cleanup
     refreshes every position. -/
@@ -110,8 +100,6 @@ theorem afterOccupancy_bit (before : Occupancy) (state : Live) (op : Op) (partit
   · intro role k m b h
     cases role <;> by_cases eq : k = i <;> simp [eq,changed,h]
   · exact fun _ _ _ h => h
-
-def Outside (op : Op) (s t : Live) := ∀ i, ¬touches op i → s[i]! = t[i]!
 
 theorem afterOccupancy_agrees (init : Agrees partitions before s) (eff : Outside op s t) :
     Agrees partitions (afterOccupancy before t op partitions) t := by

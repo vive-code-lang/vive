@@ -22,8 +22,9 @@ def PackageEntry (read : SnapshotReader) (a : Admitted) (file proc : String) (s 
 abbrev PackageBody := PackageEntry FromText
 abbrev PackageFrame := PackageEntry Payload
 
-private theorem package_read (ok : packageSource schemas (PackageSources.of schemas a) q proc resolve = .ok (some (.framed worker)))
-    (same : bare worker = bare s) : PackageFrame a q.decl.origin proc.name s := by
+private theorem package_read {lookup : SourceLookup}
+    (ok : packageSource names (PackageSources.of names schemas a) proc lookup = .ok (some (.framed worker)))
+    (same : bare worker = bare s) : PackageFrame a lookup.origin proc.name s := by
   unfold packageSource at ok
   dsimp only at ok
   split at ok
@@ -35,38 +36,36 @@ private theorem package_read (ok : packageSource schemas (PackageSources.of sche
     exact .inl ⟨source,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp mem,payload read same⟩
   · obtain ⟨_,_,ok⟩ := bind_ok ok
     split at ok
-    · rename_i index found
+    · rename_i readers prepared
+      change a.sources.index?.map (packageReaders names schemas a) = some readers at prepared
+      obtain ⟨index,found,rfl⟩ := Option.map_eq_some.mp prepared
+      dsimp only [packageReaders,Readers.of] at ok
       split at ok
       · cases ok
       obtain ⟨_,_,ok⟩ := bind_ok ok
-      obtain ⟨r,scan,ok⟩ := bind_ok ok
-      have saved : r.fst = some (some (.framed worker)) → Indexed a q.decl.origin proc.name s := by
-        rw [←Array.forIn_toList] at scan
-        refine each scan (fun x => x.fst = some (some (.framed worker)) → Indexed a q.decl.origin proc.name s) (by simp) ?_
-        intro input mem prev _ step got key
-        split at got
-        · rename_i unit prepared
-          split at got
-          · rename_i info lookup
-            obtain ⟨ctx,names,got⟩ := bind_ok got
-            split at got
-            · cases got; cases key
-            rename_i path
-            obtain ⟨_,_,got⟩ := bind_ok got
-            obtain ⟨authored,hit,got⟩ := bind_ok got
-            split at got
-            · cases got
-              cases key
-              exact ⟨index,found,input,mem,unit,prepared,info,lookup,ctx,names,by simpa using path,
-                (registered hit).atWorker same⟩
-            · cases got
-          · cases got; cases key
-        · cases got; cases key
-      split at ok
-      · cases ok
-      · rename_i value stored
-        cases ok
-        exact .inr (saved stored)
+      obtain ⟨reader,mapped,ok⟩ := bind_ok ok
+      cases reader with
+      | none => cases ok
+      | some reader =>
+        dsimp only [Vive.Core.deferredIndex,Thunk.get,Thunk.mk] at mapped
+        unfold Except.map at mapped
+        split at mapped
+        · cases mapped
+        rename_i choice picked
+        obtain ⟨unit,selected,rfl⟩ := Option.map_eq_some.mp (Except.ok.inj mapped)
+        rw [selected] at picked
+        obtain ⟨listed,path⟩ := named_entry picked
+        simp only [packageFrames,List.mem_filterMap] at listed
+        obtain ⟨input,mem,selected⟩ := listed
+        obtain ⟨pending,stored,selected⟩ := Option.bind_eq_some.mp selected
+        obtain ⟨info,located,selected⟩ := Option.bind_eq_some.mp selected
+        obtain ⟨ctx,named,selected⟩ := bind_ok (Option.some.inj selected)
+        cases selected
+        obtain ⟨authored,hit,ok⟩ := bind_ok ok
+        split at ok <;> cases ok
+        have origin := (Option.some.inj path).symm
+        exact .inr ⟨index,found,input,mem,pending,stored,info,located,ctx,named,origin,
+          origin ▸ (registered hit).atWorker same⟩
     · cases ok
 
 def publisher (sources : List Admitted) (name : String) :=
@@ -92,9 +91,9 @@ theorem package_frame (ok : (packageCatalog sources p units).lookup n = .ok (som
     · cases cell
     obtain ⟨_,_,cell⟩ := bind_ok cell
     obtain ⟨slices,_,cell⟩ := bind_ok cell
-    rcases projection_origin cell with generated | ⟨proc,resolve,worker,name,same,body⟩
+    rcases projection_origin cell with generated | ⟨proc,lookup,worker,name,same,origin,body⟩
     · exact ⟨q,member,rfl,a,first,.inl generated⟩
-    exact ⟨q,member,rfl,a,first,.inr ⟨proc.name,name,package_read body same⟩⟩
+    exact ⟨q,member,rfl,a,first,.inr ⟨proc.name,name,origin ▸ package_read body same⟩⟩
   · cases cell
 
 theorem package_origin (ok : (packageCatalog sources p units).lookup n = .ok (some (.framed s))) (logical : Logical s) :

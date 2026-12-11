@@ -28,7 +28,7 @@ inductive RecordLayout where
   | host (name : String) (fields : ProductFields)
   | variant (cases : Std.HashMap String (List (String × String)))
   | indexed (kind element : String)
-  /-- A scalar or a parameter forwarding the entire type argument. -/
+  /-- An atomic type or a parameter forwarding the entire type argument. -/
   | atom (ty : Core.Ty)
   deriving Inhabited
 
@@ -135,11 +135,11 @@ def productNames (words : List String) : List String := Id.run do
   unless kind == "record" || kind == "resource" do return []
   return ((fieldList (Source.recordMembers fields).productFields).getD []).map Prod.fst
 
-/-- A client can project explicitly readable fields without receiving the
-    ordered product used for construction and positional unpacking. -/
-private def payloadTypes (fields : List (String × String)) : Thunk (Option (List (String × Core.TypeExpr))) :=
-  Thunk.mk fun _ => fields.mapM fun (name,ty) => do return (name,← (Core.TypeExpr.read ty).toOption)
+private def payloadTypes (fields : List (String × String)) : Option (List (String × Core.TypeExpr)) :=
+  fields.mapM fun (name,ty) => do return (name,← (Core.TypeExpr.read ty).toOption)
 
+/-- A client can project explicitly readable fields. Parse the complete
+    hidden layout only if a structural operation needs its payload types. -/
 def RecordShapes.importOpaque (shapes : RecordShapes) (raw : String) (members : Source.RecordMembers) :
     Except String RecordShapes := do
   let anchored := members.anchor.isSome
@@ -150,7 +150,7 @@ def RecordShapes.importOpaque (shapes : RecordShapes) (raw : String) (members : 
   let duplicate := !anchored && members.paired.isNone && members.derives.contains "copy"
   let (name,parameters) ← Core.typeApplication raw
   let layout := RecordLayout.opaque (.ofList readable)
-  let types := payloadTypes ((fieldList members.productFields).getD [])
+  let types := Thunk.mk fun _ => payloadTypes ((fieldList members.productFields).getD [])
   return shapes.insert name {parameters,layout,anchored,forget,duplicate,payloadTypes := types}
 
 def specializeFields (bindings fields : List (String × String)) : Except String (List (String × String)) :=
@@ -199,7 +199,7 @@ private def RecordShapes.carrier? (shapes : RecordShapes) : Core.Ty → Option C
     let some i := shape.parameterIndex? | shape.aliasAtom
     let arg ← (args.attach)[i]?
     shapes.carrier? arg.val
-  | t => if t.isScalar || (t matches .var _) then some t else none
+  | t => if t.isScalar || (t matches .host .text | .var _) then some t else none
 decreasing_by have := List.sizeOf_lt_of_mem arg.property; simp_wf; omega
 
 def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty := do
@@ -208,7 +208,7 @@ def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty 
     return ← ((shapes.lookup? ty).bind (·.aliasAtom)).filter (·.isScalar)
   let head := ty.takeWhile (· != '<')
   guard (head == "range" || ((shapes.lookup? head).bind (·.aliasAtom)).isSome)
-  shapes.carrier? (← (Core.parseTy [] ty).toOption)
+  return ← (shapes.carrier? (← (Core.parseTy [] ty).toOption)).filter (·.isScalar)
 
 /-- A declared floating parameter has a scalar carrier at every instance.
     For other names, follow transparent aliases to a known scalar type. -/
@@ -243,8 +243,8 @@ private def RecordShapes.addFields (shapes : RecordShapes) (words : List String)
   let (_,_,words) := Source.recordModifiers words
   if let ["type",lhs,"=",rhs] := words then
     let .ok (alias,params) := Core.declaredName lhs | return shapes
-    if let some scalar := (Core.parseTy params rhs).toOption.bind shapes.carrier? then
-      return shapes.insert alias {parameters := params, layout := .atom scalar}
+    if let some atom := (Core.parseTy params rhs).toOption.bind shapes.carrier? then
+      return shapes.insert alias {parameters := params, layout := .atom atom}
     let .ok (target,args) := shapes.application rhs | return shapes
     if let some (kind,elem) := shapes.indexedApp? (target,args) then
       return shapes.insert alias {parameters := params, layout := .indexed kind elem}
@@ -267,14 +267,14 @@ private def RecordShapes.addFields (shapes : RecordShapes) (words : List String)
       let tag :: payload := row | return shapes
       let some fs := fieldList payload | return shapes
       cases := cases.insert tag fs
-    let types := payloadTypes (cases.toList.flatMap Prod.snd)
+    let types := Thunk.mk fun _ => payloadTypes (cases.toList.flatMap Prod.snd)
     return shapes.insert name {parameters := params, layout := .variant cases, anchored, forget, duplicate, payloadTypes := types}
   let some fs := fieldList members.productFields | return shapes
   let plainProduct := kind == "record" && !anchored && members.allocator.isNone && members.disposer.isNone
   let product := ProductFields.ofList fs
   let layout := if kind == "host" then RecordLayout.host name product else .product plainProduct product
   return shapes.insert name {parameters := params, layout, constructorDefaults, selectors := .ofList members.selectors,
-                              anchored, forget, duplicate, payloadTypes := payloadTypes fs}
+                              anchored, forget, duplicate, payloadTypes := Thunk.mk fun _ => payloadTypes fs}
 
 def RecordShapes.add (shapes : RecordShapes) (words : List String) :=
   shapes.addFields words []

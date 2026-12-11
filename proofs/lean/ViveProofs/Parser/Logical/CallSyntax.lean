@@ -47,12 +47,13 @@ private theorem actual (read : Children g body child) (forms : Supplies g shapes
   simp only [Bool.true_and,beq_iff_eq] at h
   have explicit := forms.get "frame-value-argument" labeled (by simp [shapes])
   split at h
-  · rename_i colon
-    obtain ⟨key,_,value,_⟩ := h
-    obtain ⟨span,val⟩ := read.full forms scope.advance.advance value
+  · obtain ⟨_,_,label,_,value,_⟩ := h
+    have step := label.span
+    obtain ⟨span,val⟩ := read.full forms (scope.next step) value
+    obtain ⟨_,_,key,fields,mark,_,rfl⟩ := label
     have name : AngleSyntax g core s (advance s) := lexicalName key
-    have mark : (token (advance s)).text = ":" := by rw [token_advance]; exact colon
-    exact ⟨(Span.advance.trans .advance).trans span,((name.seq (.literal mark)).present.seq val).grant explicit⟩
+    have path := (name.seq (links scope.advance fields)).grant (forms.get "place-path" placePath (by simp [shapes]))
+    exact ⟨step.trans span,((path.seq (.literal mark)).present.seq val).grant explicit⟩
   split at h
   · rename_i dots
     have start : AngleSyntax g (literal "..") s (advance s) := .literal dots
@@ -78,20 +79,21 @@ private theorem actual (read : Children g body child) (forms : Supplies g shapes
     exact ⟨span,(AngleSyntax.absent.seq val).grant explicit⟩
 
 private theorem parameters (read : Children g body child) (forms : Supplies g shapes)
-    (scope : Scope g body s) (rest : Steps (Argument (CallActual true child)) xs s ys t) :
-    Span s t ∧ ∃ u, AngleSyntax g arg s u ∧ AngleSyntax g (many nextArg) u t := by
-  induction rest with
-  | done step =>
-    cases step with
-    | last value _ =>
-      obtain ⟨span,tree⟩ := actual read forms scope value
-      exact ⟨span,_,tree,.none⟩
-  | more step tail ih =>
-    cases step with
-    | more value comma =>
-      obtain ⟨span,tree⟩ := actual read forms scope value
-      obtain ⟨after,_,first,last⟩ := ih (scope.next span).advance
-      exact ⟨(span.trans .advance).trans after,_,tree,((AngleSyntax.literal comma).seq first).more last⟩
+    (scope : Scope g body s) (rest : Separated (CallActual true child 1) s ys t) :
+    Span s t ∧ AngleSyntax g arguments s t := by
+  have tail : Produces g body (Commas (CallActual true child 1)) (many nextArg) := by
+    intro _ _ _ here h
+    induction h with
+    | stop => exact ⟨.refl,.none⟩
+    | more comma value _ ih =>
+      obtain ⟨span,tree⟩ := actual read forms here.advance value
+      obtain ⟨after,last⟩ := ih (here.advance.next span)
+      exact ⟨(Span.advance.trans span).trans after,((AngleSyntax.literal comma).seq tree).more last⟩
+  cases rest with
+  | first value more =>
+    obtain ⟨span,first⟩ := actual read forms scope value
+    obtain ⟨after,last⟩ := tail (scope.next span) more
+    exact ⟨span.trans after,first.seq last⟩
 
 theorem arguments_syntax (read : Children g body child) (forms : Supplies g shapes) :
     Produces g body (Arguments (CallActual true child)) (optional args ⋅ literal ")") := by
@@ -99,9 +101,9 @@ theorem arguments_syntax (read : Children g body child) (forms : Supplies g shap
   cases h with
   | empty close => exact ⟨.advance,AngleSyntax.absent.seq (AngleSyntax.literal close)⟩
   | nonempty _ items close =>
-    obtain ⟨span,_,first,rest⟩ := parameters read forms scope items
+    obtain ⟨span,body⟩ := parameters read forms scope items
     have tree : AngleSyntax g args _ _ :=
-      (first.seq rest).grant (forms.get _ arguments (by simp [shapes]))
+      body.grant (forms.get _ arguments (by simp [shapes]))
     exact ⟨span.trans .advance,tree.present.seq (AngleSyntax.literal close)⟩
 
 private def Pending (g : Rules) (s t : Cursor) :=

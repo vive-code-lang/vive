@@ -67,12 +67,6 @@ def scopedValue (parser : Parse Expr) : Parse Expr := do
 def valueExpression (minimum : Nat := 1) : Parse Expr :=
   scopedValue (Surface.expression minimum)
 
-/-- A physical frame can also declare a local table of byte descriptors. -/
-def localInitializer : Parse Expr := do
-  if !(← get).logicalFrame && (← peek).text == "[" then
-    return ← Surface.Parser.brackets valueExpression
-  valueExpression
-
 /-- An explicit zero already has a type at its destination. Other
     ranges take their width and field names from the destination list. -/
 private def expandsAt (n : Nat) : Parse Bool := do
@@ -107,6 +101,18 @@ def tupleHead : Parse (Array Token × Bool) := do
       Surface.syntaxError field "a field already has storage, use = to assign it"
   else Surface.expect "="
   return (names,fresh)
+
+/-- A physical exit can consume a named source. At a delimiter,
+    `move` by itself is still an ordinary place name. -/
+def movedOutput? : Parse (Option Token) := do
+  unless (← Surface.peek).text == "move" do return none
+  let next ← Surface.peekAt 1
+  unless next.text == "(" || placeName (symbolText next) do return none
+  discard Surface.take
+  let parens ← Surface.accept "("
+  let src ← parseName
+  if parens then Surface.expect ")"
+  return some src
 
 def resultOperand : Parse Expr := do
   unless ← expandsAt 0 do return ← valueExpression
@@ -187,10 +193,10 @@ def parseMarkedOperand (operand : List String → Parse String := parseWord) : P
   return (mode, ← parseCallOperand operand)
 
 def frameActual (operand : List String → Parse String) : Parse FrameActual := do
-  let label ← if (← get).logicalFrame && (← Surface.peekAt 1).text == ":" then do
-      let n ← Parser.fieldLabel
-      discard Surface.take
-      pure (some n)
+  let cursor ← get
+  let label ← if cursor.logicalFrame && cursor.hasOperandLabel then do
+      let (key,_) ← Parser.operandLabel
+      pure (some key)
     else pure none
   let (mode,value) ← parseMarkedOperand operand
   return ⟨mode,value,label⟩

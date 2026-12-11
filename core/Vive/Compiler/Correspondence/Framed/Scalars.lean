@@ -49,10 +49,6 @@ def decimal (site : Site) (e : Expr) (dst : Option String) : Read String := do
   effect site "fp.from_bits" [slot, toString bits.toNat]
   return slot
 
-def negative? : Expr → Option String
-  | .unary sign (.literal _ n) => if sign.text == "-" then some ("-" ++ toString n) else none
-  | _ => none
-
 private def intOp (wrapping : Bool) : String → Option String
   | "+" => some (if wrapping then "int.wrap_add" else "int.add")
   | "-" => some (if wrapping then "int.wrap_sub" else "int.sub")
@@ -122,7 +118,7 @@ private def leafOperands (site : Site) (cmp : Comparison) (a b : String) : Read 
     if let some ty ← floatPlace? a then return ("eq",← ambient site ty operator [l,r] "word" none,"1")
   if operator == "eq" then
     if let some ty ← typeOf a then
-      if ty == "str" then return ("str-eq", a, b)
+      if (← read).source.environment.shapes.hostType? ty == some .text then return ("str-eq", a, b)
       let shape := (← read).calls.comparableSequence?
       if let some left := shape ty then
         let some right := (← typeOf b).bind shape | throw "expected a second sequence"

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
+import Std.Data.HashSet.Lemmas
 
 namespace Vive.Source
 namespace Reachable
@@ -56,10 +56,13 @@ structure ImportPaths where
 def ImportPaths.contains (imports : ImportPaths) (path : String) : Bool :=
   imports.direct.contains path || imports.reachable.get.contains path
 
-/-- Answer a batch of import queries for one file. The common direct case
-    avoids walking the graph. A transitive walk lasts for one batch. -/
+def ImportPaths.erase (imports : ImportPaths) (path : String) : ImportPaths :=
+  ⟨imports.direct.erase path, imports.reachable.map (·.erase path)⟩
+
+/-- Local and direct names need no graph walk. All other queries in
+    the same file share the transitive closure. -/
 def importsFor (deps : Reachable.Imports) (file : String) : ImportPaths :=
-  ⟨.ofList (deps.getD file []), Thunk.mk fun _ => reachableFiles deps file⟩
+  ⟨.ofList (file :: deps.getD file []), Thunk.mk fun _ => reachableFiles deps file⟩
 
 /-- Components have dependency-first indices. Every index from first to self
     is reachable. Earlier reachable indices, if any, start at low. -/

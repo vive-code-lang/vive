@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! Tokens of the EBNF notation used to describe Surface productions. -/
 namespace ViveProofs.Grammar.Notation

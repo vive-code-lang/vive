@@ -5,6 +5,7 @@ from pathlib import Path
 
 from surface.tools import provider_snapshot
 from surface.tools.core_interface import installed_root
+from surface.tools.native_driver import CORE
 
 
 @dataclass(frozen=True)
@@ -41,15 +42,24 @@ def stage_provider(provider_path, directory, *, additional=(), lake=None, engine
     # A dotted import can climb above the directory shared by all its files.
     bases = [path.parent for path in paths] + list(original.module_roots)
     root = installed_root()
+    core = root if root == CORE else root / 'core'
     # Value modules select providers by installation path. Physical Core
     # imports need a private installation only for redirected bundled paths.
     installed = (any(path.is_relative_to(root / 'surface/std') for path in paths) or
-                 any(Path(target).is_relative_to(root / 'core/std') for _, target in original.aliases))
+                 any(Path(target).is_relative_to(core / 'std') for _, target in original.aliases))
     if installed:
         bases.append(root)
     common = Path(os.path.commonpath(bases))
     library_root = directory / root.relative_to(common) if installed else None
-    mapping = {str(path): directory / path.relative_to(common) for path in paths}
+
+    def relocate(path):
+        # A wheel keeps Core std beside Surface. A private installation
+        # uses the same core/std and surface/std layout as a checkout.
+        if installed and core == root and path.is_relative_to(core / 'std'):
+            path = root / 'core' / path.relative_to(core)
+        return directory / path.relative_to(common)
+
+    mapping = {str(path): relocate(path) for path in paths}
     for name, text in original.sources:
         target = mapping[name]
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -61,12 +71,10 @@ def stage_provider(provider_path, directory, *, additional=(), lake=None, engine
                                       library_root=library_root)
     expected = tuple((str(mapping[name]), text) for name, text in original.sources)
 
-    def redirects(snapshot, base):
-        return [(Path(request).relative_to(base), Path(target).relative_to(base))
-                for request, target in snapshot.aliases]
-
+    redirects = tuple((str(relocate(Path(request))), str(relocate(Path(target))))
+                      for request, target in original.aliases)
     if (staged.roots != tuple(map(str, relocated)) or staged.sources != expected or
-            redirects(staged, directory) != redirects(original, common) or
+            staged.aliases != redirects or
             any(not Path(name).is_relative_to(directory) for name, _ in staged.sources)):
         raise ValueError('provider staging requires the exact relocated source closure')
     return StagedProvider(original, staged, mapping, library_root)

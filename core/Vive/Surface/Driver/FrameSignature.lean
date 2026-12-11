@@ -43,11 +43,21 @@ private def display (paths : Paths) (name ty : String) :=
 private def slot (paths : Paths) (f : Source.Formal) :=
   display paths f.name (f.type.getD "?")
 
-private def entryText : Source.Field → String
+private def entryText (paths : Paths) (physical : Bool) : Source.Field → String
   | .slot f =>
-    (if f.byValue then "val " else "") ++ displayPlace f.name ++
-      (if f.live then "" else "?") ++ (f.type.map (":" ++ ·) |>.getD "")
+    let (name,ty) := slot paths f
+    let mode := if f.byValue then "val " else if physical && f.mode == .read then "read " else ""
+    mode ++ name ++
+      (if f.live then "" else "?") ++ (if f.type.isSome then ":" ++ ty else "")
   | .group n | .capability n => n
+
+private def exitText (paths : Paths) (token : String) : String :=
+  if paths.isEmpty then displayPlace token else
+    match token.splitOn ":" with
+    | [name,ty] =>
+      let (name,ty) := display paths name ty
+      name ++ ":" ++ ty
+    | _ => spelling paths token
 
 private def templates (target : String) (c : Callable) (paths : Paths) (defaults : Std.HashMap String Int) :
     List (String × String) := Id.run do
@@ -85,11 +95,20 @@ private def shownOrigins (scope : Callables) (target : String) (c : Callable) : 
     | other => other
   return {c with frame := {c.frame with entry}}
 
-def frameSignatureInfo (scope : Callables) (target : String) (c : Callable) : SignatureInfo :=
+/-- Invert the caller's explicit type bindings. Prefer the shortest visible
+    spelling, breaking ties by name when two aliases refer to the same type. -/
+def sourceTypeNames (scope : Callables) : TypeNames :=
+  scope.nominals.bindings.fold (init := {}) fun names source target =>
+    let spelling := (names.bindings[target]?).elim source (preferredSpelling source)
+    names.insert target spelling
+
+def frameSignatureInfo (scope : Callables) (target : String) (c : Callable)
+    (types : TypeNames := {}) : SignatureInfo :=
   let orig := c.origin
   let private_ := orig.words.head? == some "private"
   let words := if private_ then orig.words.drop 1 else orig.words
   let c := if c.frame.openReceiver?.isSome || words.head? == some "proc" then shownOrigins scope target c else c
+  let c := if types.isEmpty then c else {c with frame := types.signature c.frame}
   let paths : Paths := .ofList ((c.frame.logical.bind (·.inputPaths?)).getD [])
   let defaults := Std.HashMap.ofList ((c.frame.logical.bind (·.defaults?)).getD [])
   { name := target
@@ -105,7 +124,8 @@ def frameSignatureInfo (scope : Callables) (target : String) (c : Callable) : Si
     success := c.successResults.map (slot paths)
     failure := c.failureResults.map (slot paths)
     calls := templates target c paths defaults
-    frame := some ⟨c.frame.entry.map entryText,(c.frame.exitFields c.frame.ok).map displayPlace,c.frame.exitFields c.frame.err⟩ }
+    frame := some ⟨c.frame.entry.map (entryText paths (!c.logical)),
+      (c.frame.exitFields c.frame.ok).map (exitText paths),(c.frame.exitFields c.frame.err).map (exitText paths)⟩ }
 
 private def templateParameter (f : TemplateFormal) : Json :=
   Json.mkObj <| ("name", toJson f.key) :: match f.input with
@@ -114,10 +134,10 @@ private def templateParameter (f : TemplateFormal) : Json :=
     | .fallback value => [("default",toJson value)]
 
 private def groupParameters (inputs : PublishedInputs) : Array Json :=
-  let schema := (⟨inputs.val, [], []⟩ : Logical.Ports).schema {}
+  let known := Logical.indexPlaces inputs.val
   let paths : Paths := .ofList ((Logical.Schema.inputPaths? inputs.val).getD [])
   inputs.val.toArray.map fun p =>
-    let (name,ty) := display paths p.name (schema.annotation p)
+    let (name,ty) := display paths p.name (Logical.Schema.resolveType known p)
     let param : SignatureParameter := ⟨name,ty,if p.mode == "" then "read" else p.mode,p.defaultValue?⟩
     match p.opening?.map PlaceBinding.names with
     | some (.fields xs) => param.report.setObjVal! "opens" (toJson xs)

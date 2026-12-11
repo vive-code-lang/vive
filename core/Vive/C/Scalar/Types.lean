@@ -27,8 +27,8 @@ def signed : CType → Bool
   | .wide => true
   | .uwide | .boolean => false
 
-def lower (t : CType) : Int := if t.signed then -(2 ^ (t.bits - 1)) else 0
-def upper (t : CType) : Int := 2 ^ (if t.signed then t.bits - 1 else t.bits) - 1
+def lower (t : CType) : Int := Core.IntegerBounds.lower t.signed t.bits
+def upper (t : CType) : Int := Core.IntegerBounds.upper t.signed t.bits
 abbrev Fits (t : CType) (n : Int) := t.lower ≤ n ∧ n ≤ t.upper
 
 def parse? : String → Option CType

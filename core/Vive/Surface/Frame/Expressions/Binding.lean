@@ -3,7 +3,6 @@ import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.CallScope.Methods
 import Vive.Surface.Frame.Expressions.Place
 import Vive.Surface.Frame.Expressions.Constructor
-import Vive.Surface.Frame.CodeNames.Data
 import Vive.Surface.Frame.Host
 import Vive.Surface.Bounds
 import Vive.Source.Float
@@ -67,9 +66,7 @@ def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
   if !(form matches .positional) && !callee.logical then
     problem t "named or forwarded expression inputs require a logical signature"
   let args ← match form with
-    | .positional =>
-      if args.size < inputs.length then pure (args ++ (callee.defaultInputs t.toSite args.size).toArray)
-      else pure args
+    | .positional => pure args
     | .named =>
       match callee.namedInputs t.toSite inputs args.toList id (fun _ e => e) id with
       | .ok xs => pure xs.toArray
@@ -79,6 +76,8 @@ def ResolvedCall.operands (call : ResolvedCall) : Compile (Array Expr) := do
       let mode := s.calls.forwardedMode callee (fun n => s.types[s.path n]?)
       let expanded ← expandArguments t args.toList inputs (·.name) mode (·.byValue) callee.frame.logical
       pure expanded.toArray
+  -- Several source groups can cover just the required prefix.
+  let args := if args.size < inputs.length then args ++ (callee.defaultInputs t.toSite args.size).toArray else args
   unless inputs.length == args.size do
     if let some values := callee.frame.logical.bind (·.defaults?) then
       problem t s!"{t.text} expects {inputs.length - values.length} to {inputs.length} inputs"
@@ -161,27 +160,16 @@ private def encodedWindow? : Expr → Option (Expr × Token × Expr × Expr)
     if field.text == "bits" then some (value,field,first,count) else none
   | _ => none
 
-/-- Distinguish scalar selectors from sequence fields without evaluating
+/-- Distinguish scalar selectors from columns and sequence fields without evaluating
     the receiver or start. An omitted start needs no shift. -/
 def bitField? (typeOf : Expr → Compile String) (e : Expr) : Compile (Option (Site × Expr × Option Expr × Nat)) := do
   let some (value,field,first,count) := encodedWindow? e | return none
+  if (← indexedTable? (.field value field)).isSome then return none
   unless (← encodingType? (← typeOf value)).isSome do return none
   let .literal _ width := count | problem field "expected a constant bit count"
   if width > 64 then problem field "bit count exceeds word width"
   let start := if first matches .literal {text := "..", ..} 0 then none else some first
   return some (field.toSite,.field value field,start,width)
-
-def indexedTable? (base : Expr) : Compile (Option TableRead) := do
-  let some (root,field) := tableBase? base | return none
-  if !root.isColumn && (← nameType root.text).isSome then return none
-  let st ← get
-  match st.codes.indexedTable? (fun k => st.tables[k]?) root field with
-  | .error msg => problem root msg
-  | .ok none => return none
-  | .ok (some item) =>
-    if let some key := item.cache? then
-      modify fun s => {s with tables := s.tables.insert key item.kind}
-    return some item
 
 private def isProducer : Expr → Bool
   | .propagate _ (.call ..) => true
@@ -269,13 +257,17 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       if let [out] := call.successResults then
         if let some ty := out.type then
           if ty == "f32" || ty == "f64" then return ty
-    if let some (ty,_) := constructorType? (← get).shapes (← get).calls t.text none then return ty
+    if t.text == "[]" then return ← arrayType (bindingHint true) t args
+    if let some (ty,.named record) := constructorType? (← get).shapes (← get).calls t.text none then
+      if record.needsInference then return (← recordItems (bindingHint true) t args ty record).1
+      return ty
   | .unary op arg =>
     if op.text == "&" then
       if projecting && (producer? arg).isSome then
         return "ref<" ++ unanchored (← bindingType arg) ++ ">"
       if let some path ← borrowedPath? op arg then return "ref<" ++ path.ty ++ ">"
       return ← (← resolvePlace op arg).borrowType op
+    if negativeAtom e && (← get).logical.isSome then return "i64"
     if op.text == "move" then return (← transfer op arg).2.2
     if op.text == "~" then return ← bindingHint true arg
     if op.text == "-" || (projecting && op.text == "edit") then return ← bindingType arg

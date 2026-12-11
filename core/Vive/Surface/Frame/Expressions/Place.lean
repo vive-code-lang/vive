@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Views
+import Vive.Surface.Frame.CodeNames.Data
 import Vive.Surface.Frame.InputEdits
 import Vive.Surface.Frame.Parser
 import Vive.Surface.Frame.PackedLayout
@@ -92,6 +93,20 @@ def fieldType? (e : Expr) : Compile (Option String) := do
   let some (base,fields) := placePath e | return none
   nameType (String.intercalate "." (base.text :: fields))
 
+/-- A lexical place shadows an ordinary table name. A resolved
+    member column always belongs to its original family. -/
+def indexedTable? (base : Expr) : Compile (Option TableRead) := do
+  let some (root,field) := tableBase? base | return none
+  if !root.isColumn && (← nameType root.text).isSome then return none
+  let st ← get
+  match st.codes.indexedTable? (fun k => st.tables[k]?) root field with
+  | .error msg => problem root msg
+  | .ok none => return none
+  | .ok (some item) =>
+    if let some key := item.cache? then
+      modify fun s => {s with tables := s.tables.insert key item.kind}
+    return some item
+
 structure IndexedStep where
   index : Expr
   kind : String
@@ -123,11 +138,9 @@ def cellFormat? (ty : Option String) : Compile (Option Core.PackedFormat) := do
 def declaredByteType? (e : Expr) : Compile (Option Core.Ty) := do
   let calls := (← get).calls
   if let some ty ← fieldType? e then return calls.storageType? ty
+  if ← readsByteColumn indexedTable? e then return some .bytes
   let some path ← indexedPath? e | return none
   return calls.storageType? path.ty
-
-def heldDescriptor? (e : Expr) : Compile (Option Core.Ty) :=
-  return ← (← get).calls.heldDescriptor? declaredByteType? e
 
 def packedMember? (base : Expr) (tag : Token) (source : Option String := none) :
     Compile (Option (Expr × Core.PackedField)) := do
@@ -155,7 +168,13 @@ def byteProjection? (e : Expr) (source : Option String := none) : Compile (Optio
   let some (root,role) ← (← get).calls.byteField? declaredByteType? base field.text source | return none
   return (role.view? edit).map (root,·)
 
+def heldDescriptor? (e : Expr) : Compile (Option Core.Ty) := do
+  if let some (src,ty) ← byteProjection? e then
+    if ← readsByteColumn indexedTable? src then return some ty
+  (← get).calls.heldDescriptor? declaredByteType? e
+
 def byteExtent? (e : Expr) : Compile (Option (Expr × Core.Ty)) := do
+  if ← readsByteColumn indexedTable? e then return some (e,.bytes)
   if e matches .window .. then return ← (← get).calls.byteReceiver? declaredByteType? e
   byteProjection? e
 
@@ -229,12 +248,6 @@ def ArrayWindow.openView (window : ArrayWindow) (site : Site) (index : Expr → 
     (fun _ i => index i) (.project mutable) out
   return out
 
-/-- These descriptors yield a value or a byte window instead of an element address. -/
-private def elementRead? (kind elem : String) : Option String :=
-  if kind == "view" then some "view.read"
-  else if kind == "slice" && elem == "bytes" then some "slice.get"
-  else none
-
 private def borrowIndexed (site : Site) (kind elem root idx : String)
     (dest : Option String := none) : Compile String := do
   let cell ← match dest with | some dst => pure dst | none => freshSlot ("ref<" ++ elem ++ ">")
@@ -268,9 +281,10 @@ def residentPlace (e : Expr) (path : IndexedPath) (index : Expr → Compile Stri
   return (place,loans)
 
 def readIndexed (site : Site) (kind elem root idx out : String) (borrowed := false) : Compile Unit := do
-  if let some read := elementRead? kind elem then
-    emit site [read,out,root,idx,"?"]
-  else
+  match (← get).calls.elementKind kind elem with
+  | .view => emit site ["view.read",out,root,idx,"?"]
+  | .descriptor => emit site ["slice.get",out,root,idx,"?"]
+  | .resident =>
     let cell ← borrowIndexed site kind elem root idx
     emit site ["dup",out,cell]
     emit site ["drop",cell]
@@ -278,7 +292,8 @@ def readIndexed (site : Site) (kind elem root idx out : String) (borrowed := fal
 
 def borrowedPath? (t : Token) (e : Expr) : Compile (Option IndexedPath) := do
   let some path ← indexedPath? e | return none
-  if path.steps[0]?.any (fun s => (elementRead? s.kind s.elem).isSome) then
+  let calls := (← get).calls
+  if path.steps[0]?.any (fun s => calls.elementKind s.kind s.elem != .resident) then
     problem t "expected an addressable resident"
   return some path
 

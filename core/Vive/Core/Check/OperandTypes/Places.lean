@@ -7,25 +7,20 @@ open Result
 variable {g : Typing.Env} {d : OperandScope}
 
 theorem property (hi : i < g.slots.size) (hd : j < g.slots.size) (dst : g.ty j = .word)
-    (pick : storageProperty (g.ty i) name = some use) : Typing.HasOperands g (use j i) := by
-  unfold storageProperty at pick
+    (pick : storageMeasure? (g.ty i) name = some use) : Typing.HasOperands g (use.op j i) := by
+  unfold storageMeasure? at pick
   split at pick <;> try contradiction
+  all_goals split at pick <;> try contradiction
   all_goals cases Option.some.inj pick
-  all_goals apply operands
-  all_goals try simp_all [Typing.Shape]
+  all_goals dsimp only [StorageMeasure.op]
+  all_goals operandShape
+  all_goals try dsimp only [Typing.Shape]
+  all_goals try simp_all
   all_goals repeat' first | assumption | rfl | constructor
 
-theorem widthOfBytes (dest : g.ty i = .word) (bytes : (g.ty j).isByteView) : Typing.Shape g (.len i j) := by
-  refine ⟨dest,?_⟩
-  cases eq : g.ty j <;> rw [eq] at bytes <;> first | rfl | contradiction
-
-theorem widthOfArray (dest : g.ty i = .word) (arr : (g.ty j).referent = .array n t) : Typing.Shape g (.len i j) := by
-  refine ⟨dest,?_⟩
-  cases eq : g.ty j <;> rw [eq] at arr <;> try contradiction
-  all_goals cases arr <;> rfl
-
 theorem access (dst : g.ty i = .ref t) (out : g.project j q = some t) : Typing.Shape g (.borrow i j q) := by
-  simp [Typing.Shape,out,dst]
+  dsimp only [Typing.Shape]
+  simp [out,dst]
 
 theorem dereference (src : i < g.slots.size) (ty : g.ty i = .ref t) : g.project i ⟨true,[]⟩ = some t := by
   rw [indirect src ty]; rfl

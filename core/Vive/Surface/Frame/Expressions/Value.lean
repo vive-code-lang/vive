@@ -89,6 +89,8 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
   if op.text == "-" then
     if let .literal _ n := arg then
       if (← dest.mapM integerType?).join.isSome then return ← assignSlot op.toSite dest ("-" ++ toString n)
+      if n != 0 && dest.isNone && expected.isNone && (← get).logical.isSome then
+        return ← assignSlot op.toSite (some (← freshSlot "i64")) ("-" ++ toString n)
   if op.text == "~" then
     let x ← eval.value arg
     let ty := (← placeType x).getD (if arg matches .boolean .. then "bool" else "word")
@@ -204,7 +206,7 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
           let p := (← floatType? x).getD ty
           return ← ambient t.toSite p (t.text ++ "_first") [x,y] p dest
         return ← scalarResult t.toSite ty dest expected fun out => do
-          let (x,y) ← eval.pair a b (some out)
+          let (x,y) ← eval.pair a b (some out) (compared := true)
           let (y,x) ← s.shapes.integerOperands y x (← placeType y) (← placeType x) (promoteInteger t.toSite)
           let p ← integerPredicate t.toSite "lt" x y
           let (u,v) := if t.text == "min" then (x,y) else (y,x)
@@ -245,19 +247,22 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         castInto t.toSite dst (← eval.word arg)
   if wordConstructor t.text (← get).logical.isSome then
     let #[a] := args | problem t "Word expects one operand"
+    if integerAtom a then return ← eval.word a dest (some "word")
     let call ← expressionCall? a
-    let fixed ← if call.isNone then isFixedInteger (← bindingType a) else pure false
-    if call.isNone && !fixed && !(a matches .binary ..) then return ← eval.word a dest
+    let s ← get
+    let convert ← if call.isSome then pure false
+      else pure (s.shapes.convertsToWord s.calls.storageType? (← bindingType a))
+    if call.isNone && !convert && !(a matches .binary ..) then return ← eval.word a dest
     -- Reserve a known conversion result before lowering its operand.
     -- For a call, specialization decides whether a conversion is needed.
-    let target ← if fixed then pure (some (← resultPlace dest)) else pure dest
+    let target ← if convert then pure (some (← resultPlace dest)) else pure dest
     let x ← if let some c := call then do
       let #[x] ← eval.callResults c (dest.map fun dst => #[Destination.word dst])
         | problem t "Word expects one call result"
       pure x
     else eval.word a
     if target == some x then return x
-    if fixed || (← integerType? x).isSome then
+    if convert || (← integerType? x).isSome then
       let dst ← resultPlace target
       castInto t.toSite dst x
       return dst
@@ -292,8 +297,8 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
     if t.isDecimal || ty.isSome then
       let out ← dest.elim (freshSlot (ty.getD "f64")) pure
       return ← floatConstant t e (some out)
-  -- Reads widen into the receiver. Typed operations publish through scalarResult,
-  -- and loans and edits retain their original place.
+  -- An integer receiver can read a loan or widen a value. Typed
+  -- operations publish through scalarResult.
   if (dest.isSome || expected.isSome) && (e matches .name .. | .field .. | .index ..) then
     let target := (← dest.mapM placeType).join <|> expected
     if let some ty := target then
@@ -302,10 +307,14 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
         let from_ ← match e with
           | .name n => pure ((← nameType n.text).getD "")
           | _ => bindingType e
-        if let some domain := shapes.widening? from_ ty then
+        let r := shapes.integerRead (← get).calls.storageType? (some from_) (some ty)
+        if r.implicit then
           let out ← match dest with | some out => pure out | none => freshSlot ty
-          integerInto e.site (some domain) out (← eval.word e)
+          readInteger e.site out (← eval.word e) r
           return out
+        if let (.name t, some out, .checked) := (e,dest,r.fit) then
+          if r.referent?.isSome || shapes.isInteger from_ then
+            conversionError t out ty s!"'{t.text}' has type {from_}" t.text
   if e matches .field .. | .index .. then
     if let some path ← hostPath? e then
       let out ← readHost eval.coordinateInput path dest

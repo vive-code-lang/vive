@@ -1,5 +1,3 @@
-import Std
-
 namespace Vive.Collections
 
 /-- The table stores this reversible encoding instead of a second copy of each key. -/

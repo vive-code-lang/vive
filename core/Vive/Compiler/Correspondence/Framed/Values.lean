@@ -1,10 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Lanes.Syntax
 import Vive.Compiler.Correspondence.Framed.CallResults
 import Vive.Compiler.Correspondence.Framed.Copies
 import Vive.Compiler.Correspondence.Framed.Constructors
 import Vive.Compiler.Correspondence.Framed.Membership
 import Vive.Surface.Frame.CallRole
 
+/-! Interpret retained expressions and assignments. Each typed input
+    keeps its written term and the coordinates of its indexed path. -/
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Token Site Comparison)
 open Surface.Frame (clipped)
@@ -139,8 +142,11 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
       if let some n := Surface.Frame.decimalAtom? e then
         let ty := (← dst.mapM floatPlace?).join
         if n.isDecimal || ty == some "f32" || ty == some "f64" then return ← decimal n.toSite e dst
-      if let some number := negative? e then
+      if let some n := Surface.Frame.negatedInteger? e then
+        let number := "-" ++ toString n
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
+        if n != 0 && dst.isNone && expected.isNone && (← read).source.body.logical.isSome then
+          return ← put t.toSite (some (← temporary "i64")) number
       let v ← if contextualFloat (← read) input.term then input.toInput.number input.toInput dst else input.toInput.word
       minus t v dst expected
     | other => throw s!"unsupported unary operator '{other}'"
@@ -238,15 +244,17 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
       else castInto token.toSite out (← arg.word)
   if Surface.Frame.wordConstructor target then
     let [arg] := args | throw "expected one word conversion input"
+    if Surface.Frame.integerAtom arg.term then return ← arg.readAs dst (some "word")
     let called ← arg.produce?.elim (pure none) (·.word? dst)
-    let fixedInput ← if called.isNone then fixed (← arg.typeHint) else pure false
-    if called.isNone && !fixedInput && !(arg.term matches .binary ..) then
+    let convert ← if called.isSome then pure false
+      else pure (ctx.source.environment.shapes.convertsToWord ctx.calls.storageType? (← arg.typeHint))
+    if called.isNone && !convert && !(arg.term matches .binary ..) then
       let d ← arg.eval dst
       if dst.isSome then return d else return ← boolWord token.toSite d
-    let dest ← if fixedInput then pure (some (← result dst)) else pure dst
+    let dest ← if convert then pure (some (← result dst)) else pure dst
     let x ← called.elim arg.word pure
     if dest == some x then return x
-    if fixedInput || (← fixedDestination? (some x)).isSome then
+    if convert || (← fixedDestination? (some x)).isSome then
       let d ← result dest
       castInto token.toSite d x
       return d
@@ -260,7 +268,7 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         return ← ambient token.toSite p (target ++ "_first") [x,y] p dst
       let s := token.toSite
       return ← receiveNumber s ty dst expected fun out => do
-        let (x,y) ← a.pair b (some out)
+        let (x,y) ← a.pair b (some out) (compared := true)
         let (y,x) ← integerOperands s y x
         let (op,l,r) ← operands s ⟨.lt,false,false⟩ x y
         let (u,v) := if target == "min" then (x,y) else (y,x)
@@ -283,11 +291,14 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         castInto token.toSite out word
         return out
     return ← builtin token.toSite target (← inputValues args) dst
-  let some callee ← callee? token (terms.head?.map (·.term)) | construct token.toSite target args expected dst checked
-  match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) expected with
-  | [out] => return out
-  | [] => return ""
-  | _ => throw "expected one call result"
+  let invoke (callee : Callee) (want : Option String) : Read String := do
+    match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) want with
+    | [out] => return out
+    | [] => return ""
+    | _ => throw "expected one call result"
+  if let some callee ← callee? token (terms.head?.map (·.term)) then return ← invoke callee expected
+  if let some out ← construct? token.toSite target args expected dst checked then return out
+  invoke (← valueCallee token target args.length) none
 
 private def named (n : Token) : Term :=
   let e := Expr.name n
@@ -312,16 +323,20 @@ where
       selection (.field base.term key) base none
     | _ => view
 
+private def valuePlace (site : Site) (value : String) : Read String := do
+  if value.startsWith "\"" then return ← put site (some (← temporary "bytes")) value
+  return value
+
 private def windowTerm (e base : Expr) (root : Term) (site : Site) (i n : Expr)
     (first count : Input) : Term :=
   let parent : Read SequencePlace := do
-    if (← heldDescriptor? base).isSome then return ⟨← root.eval none,[]⟩
+    if (← heldDescriptor? base).isSome then return ⟨← valuePlace base.site (← root.eval none),[]⟩
     if let some src ← sequencePlace base root.coordinates then return src
     let (place,keys) ← address base
     return ⟨".".intercalate (place::keys),[]⟩
   let acquire : Option Site → Read String := fun edit => do
     let value ← receiveWindow root edit.isSome
-    let some at_ := edit | return ← value.eval none
+    let some at_ := edit | return ← valuePlace value.term.site (← value.eval none)
     let mark := at_.token "edit"
     (unaryTerm (.unary mark value.term) mark value.term value).eval none
   let window : WindowRead := ⟨base,parent,i,first.coordinateInput,n,count.coordinateInput,acquire,
@@ -340,8 +355,13 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   if (floatIntrinsic? (← read) target).isSome then return ← floatInputType args
   if Surface.Frame.extremum target && intrinsic (← read) target then
     return (← extremumType? target args).getD "word"
-  unless producing do return ← typeFor e
-  let some callee ← callee? t (args.head?.map Input.term) | return ← typeFor e
+  let fallback := do
+    if t.text == "[]" then return ← arrayType args
+    if let some (ty,.named record) ← constructorType? t.text none then
+      if record.needsInference then return (← recordItems t.toSite args ty record).1
+    typeFor e
+  unless producing do return ← fallback
+  let some callee ← callee? t (args.head?.map Input.term) | return ← fallback
   let mut c := callee.signature
   unless c.typeParams.isEmpty do
     let inputs := (← liftM (callee.arguments args)).actuals
@@ -450,7 +470,7 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) (checked := fal
     let receive := fun expected dst => do application t (← operandTerms t args) checked expected dst
     let acquire := do
       if let some out ← invoke (some .temporary) then return some out
-      return some (← receive none none)
+      return some (← valuePlace e.site (← receive none none))
     let hint := fun producing => do callHint e t ((← operandTerms t args).map Term.toInput) producing
     let bind := fun slot => named (e.site.token slot)
     let path? := if !checked && (Surface.Frame.PackedLayout.access? e).isSome then none
@@ -612,22 +632,21 @@ theorem term_written (e : Expr) : (term e).term = e := by
     dsimp only
     repeat' first | rfl | rw [extendPath_term] | split
 
-
 private theorem PlacePath.project_indices (p : PlacePath) : (p.project f).coordinates = p.coordinates := by
   cases p <;> rfl
 
-private theorem field_term (hit : PlacePath.parse (.field e tag) = some path) :
+theorem field_term (hit : PlacePath.parse (.field e tag) = some path) :
     term (.field e tag) = selection (.field e tag) (term e) none := by
   obtain ⟨p,seen,_⟩ := Option.map_eq_some'.mp hit
   rw [term.eq_def]
   simp [extendPath,term_written,seen]
 
-private theorem index_term (hit : PlacePath.parse e = some path) :
+theorem index_term (hit : PlacePath.parse e = some path) :
     term (.index e at_ i) = selection (.index e at_ i) (term e) (some (term i).toInput) := by
   rw [term.eq_def]
   cases e <;> first | contradiction | simp [extendPath,term_written,hit]
 
-private theorem index_coordinates (hit : PlacePath.parse e = some path) :
+theorem index_coordinates (hit : PlacePath.parse e = some path) :
     (term (.index e at_ i)).coordinates = (term e).coordinates.push (term i).toInput := by
   rw [index_term hit]
   rfl
@@ -662,114 +681,6 @@ theorem edit_coordinates {t : Token} (hit : PlacePath.parse e = some path) (mark
   by_cases cut : clipped e = true <;>
     simp [extendPath,scalar,scalarInput,unaryTerm,mark,cut,term_written,hit,Surface.Frame.Logical.Updates.checkedField,path_inputs hit,Function.comp_def]
 
-def PlacePath.later (path : PlacePath) (edits : Expr → Bool) (x : Expr) :=
-  (path.coordinates ++ [x]).tail.any edits
-
-private theorem path_order {edits : Expr → Bool} (hit : PlacePath.parse e = some path) :
-    snapshotNeeded edits (term e).coordinates = path.coordinates.tail.any edits := by
-  unfold snapshotNeeded
-  rw [←path_coordinates hit]
-  cases (term e).coordinates.toList <;> simp [List.any_map,Function.comp_def]
-
-/-- A direct typed index and a subscript whose inner computation may
-    edit an enclosing element both record the original expression
-    and result. The second form requests a snapshot of its parent. -/
-theorem cell_recorded (parent : Expr) (i : Expr) (path : PlacePath) (parsed : PlacePath.parse parent = some path)
-    (host : ((hostPath? (.index parent site i)).run ctx).run s = .ok (none,next))
-    (typed : ((selected? (.index parent site i)).run ctx).run next = .ok (some p,begin_))
-    (use : path.coordinates.isEmpty || path.later (ctx.editsStorage s (.index parent site i)) i)
-    (ran : ((value (.index parent site i) target).run ctx).run s = .ok (dst,out)) :
-    CapturedLookup (.index parent site i) (!path.coordinates.isEmpty) dst out := by
-  have hit : PlacePath.parse (.index parent site i) = some (.index path site i []) := by simp [PlacePath.parse,parsed]
-  obtain ⟨len,step,last,fields⟩ := selected_fields hit typed
-  have simple : singleIndex p step = path.coordinates.isEmpty := by
-    simp only [singleIndex,len,fields,List.reverse_nil,List.map_nil,List.isEmpty_nil,Bool.and_true]
-    cases path.coordinates <;> simp
-  have order : snapshotNeeded (ctx.editsStorage s (.index parent site i)) ((term parent).coordinates.push (term i).toInput) = path.later (ctx.editsStorage s (.index parent site i)) i := by
-    rw [← index_coordinates parsed]
-    exact path_order hit
-  rw [←simple,←order] at use
-  unfold value at ran
-  rw [index_term parsed] at ran
-  have taken := selection_recorded _ _ host typed last use ran
-  simpa only [term_written,Expr.site,simple] using taken
-
-theorem inner_snapshot (parent : Expr) (i : Expr) (path : PlacePath) (parsed : PlacePath.parse parent = some path)
-    (indexed : path.coordinates ≠ []) (effectful : ctx.editsStorage s (.index parent site i) i)
-    (host : ((hostPath? (.index parent site i)).run ctx).run s = .ok (none,next))
-    (typed : ((selected? (.index parent site i)).run ctx).run next = .ok (some p,begin_))
-    (ran : ((value (.index parent site i) target).run ctx).run s = .ok (dst,out)) :
-    CapturedLookup (.index parent site i) true dst out := by
-  have use : path.later (ctx.editsStorage s (.index parent site i)) i := by
-    unfold PlacePath.later
-    cases xs : path.coordinates with
-    | nil => contradiction
-    | cons => simp [effectful]
-  have chosen := cell_recorded parent i path parsed host typed (by simp [use]) ran
-  cases h : path.coordinates with
-  | nil => contradiction
-  | cons => simpa [h] using chosen
-
-private theorem term_selection (hit : PlacePath.parse e = some (.index p site i fs)) :
-    ∃ base pos, term e = selection e base pos := by
-  cases e with
-  | field _ _ => exact ⟨_,_,field_term hit⟩
-  | index base _ _ =>
-    obtain ⟨_,parsed,_⟩ := Option.map_eq_some'.mp hit
-    exact ⟨_,_,index_term parsed⟩
-  | _ => simp [PlacePath.parse] at hit
-
-/-- Inner subscripts that preserve the storage can follow a path of views or loans.
-    Its names and subscripts belong to this exact expression. -/
-theorem path_recorded (parsed : PlacePath.parse e = some (.index path site i fs))
-    (host : ((hostPath? e).run ctx).run s = .ok (none,next))
-    (typed : ((selected? e).run ctx).run next = .ok (some p,begin_))
-    (nested : path.coordinates ≠ [] ∨ fs ≠ [])
-    (quiet : path.later (ctx.editsStorage s e) i = false)
-    (ran : ((value e target).run ctx).run s = .ok (dst,out)) : CapturedPath p.view e dst out := by
-  obtain ⟨len,step,last,fields⟩ := selected_fields parsed typed
-  have multiple : singleIndex p step = false := by
-    simp only [singleIndex,len,fields]
-    rcases nested with pars | tags
-    · cases xs : path.coordinates <;> first | contradiction | simp
-    · cases fs <;> first | contradiction | simp
-  obtain ⟨base,pos,expr⟩ := term_selection parsed
-  have staged := (path_order parsed).trans quiet
-  unfold value at ran
-  rw [expr] at ran staged
-  exact selection_path base pos host typed last multiple staged ran
-
-theorem view_recorded (parsed : PlacePath.parse e = some (.index path site i fs))
-    (host : ((hostPath? e).run ctx).run s = .ok (none,next))
-    (typed : ((selected? e).run ctx).run next = .ok (some p,begin_))
-    (nested : path.coordinates ≠ [] ∨ fs ≠ [])
-    (quiet : path.later (ctx.editsStorage s e) i = false)
-    (view : p.steps[0]?.any (·.kind == "view"))
-    (ran : ((value e target).run ctx).run s = .ok (dst,out)) : CapturedView e dst out := by
-  simpa [Selected.view,view] using path_recorded parsed host typed nested quiet ran
-
-/-- When an inner subscript can edit the receiver, the final field
-    read is separately recorded on the resulting materialized row. -/
-theorem field_recorded (parsed : PlacePath.parse (.field e tag) = some (.index path site i fs))
-    (host : ((hostPath? (.field e tag)).run ctx).run s = .ok (none,next))
-    (typed : ((selected? (.field e tag)).run ctx).run next = .ok (some p,begin_))
-    (effectful : path.later (ctx.editsStorage s (.field e tag)) i)
-    (ran : ((value (.field e tag) target).run ctx).run s = .ok (dst,out)) :
-    CapturedField (.field e tag) dst out := by
-  obtain ⟨_,step,last,fields⟩ := selected_fields parsed typed
-  have some_ : fs ≠ [] := by
-    obtain ⟨_,_,eq⟩ := Option.map_eq_some'.mp parsed
-    rename_i p hit
-    cases p <;> cases eq
-    simp
-  have multiple : singleIndex p step = false := by
-    simp only [singleIndex,fields]
-    cases fs <;> first | contradiction | simp
-  have staged := (path_order parsed).trans effectful
-  unfold value at ran
-  rw [field_term parsed] at ran staged
-  exact selection_field _ host typed last multiple staged ran
-
 def replaceCell? (site : Surface.Site) (origin : WrittenStore) : Read Bool := do
   let target := requested origin.target
   match parsed : PlacePath.parse target with
@@ -782,27 +693,6 @@ def replaceCell? (site : Surface.Site) (origin : WrittenStore) : Read Bool := do
     replaceCell @value site p store
     return true
   | _ => return false
-
-/-- The typed indexed assignment is recorded with the exact parser
-    and source phrase that produced it. -/
-theorem indexed_recorded {origin : WrittenStore} (parsed : PlacePath.parse (requested origin.target) = some (.index base at_ x fields))
-    (selected : ((PlacePath.resolve (.index base at_ x fields)).run ctx).run before = .ok (some place,state))
-    (wrote : ((replaceCell? site origin).run ctx).run before = .ok (ok,done)) :
-    ok = true ∧ ∃ store ∈ done.program.stores.toList, store.toWrittenStore = origin := by
-  unfold replaceCell? at wrote
-  dsimp only at wrote
-  split at wrote
-  · rename_i b site_ c fs h
-    simp only [parsed,Option.some.injEq,PlacePath.index.injEq] at h
-    obtain ⟨rfl,rfl,rfl,rfl⟩ := h
-    obtain ⟨⟨_,_⟩,hit,next⟩ := Core.Result.bind_ok wrote
-    cases Except.ok.inj (selected.symm.trans hit)
-    obtain ⟨⟨⟨⟩,t⟩,act,eq⟩ := Core.Result.bind_ok next
-    cases eq
-    obtain ⟨store,mem,original⟩ := replaceCell_recorded act
-    exact ⟨rfl,store,mem,congrArg ResidentSource.toWrittenStore original⟩
-  · rename_i excluded
-    exact (excluded _ _ _ _ parsed).elim
 
 theorem branch_recorded (e : Expr) (route : Route)
     (ok : ((branch e route).run ctx).run initial_ = .ok (value_,done)) :

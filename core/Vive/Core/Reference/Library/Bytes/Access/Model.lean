@@ -28,35 +28,19 @@ theorem Probe.load (x : Probe) (view : readByteView slots source = .ok x.view)
     (idx : readArg slots arg = .ok x.index) :
     runOp x.policy slots x.mem (.byteLoad dst source arg .u8) =
       .ok ⟨x.readable, if x.readable then slots.set! dst (word x.prior) else slots, x.mem⟩ := by
-  by_cases h : x.index.toNat < x.view.length
-  · have room : ¬x.index.toNat + ByteLayout.u8.bytes > x.view.length := by change ¬ _ + 1 > _; omega
-    simp [runOp,view,idx,room,load_byte,bind,Except.bind,pure,Except.pure,readable,prior,h]
-  · have miss : x.index.toNat + ByteLayout.u8.bytes > x.view.length := by change _ + 1 > _; omega
-    simp [runOp,view,idx,miss,bind,Except.bind,pure,Except.pure,readable,h]
+  rw [EqualFields.checked_load view idx,load_byte]
+  rfl
 
 theorem Probe.store (x : Probe) (view : readByteView slots dst = .ok x.view)
     (idx : readArg slots arg = .ok x.index) (val : readArg slots src = .ok x.value) :
     runOp x.policy slots x.mem (.byteStore dst arg src .u8) =
       .ok ⟨x.storable, slots, if x.storable then x.after else x.mem⟩ := by
-  by_cases ext : x.view.external
-  case neg =>
-    rw [RepeatedStores.refused_immutable view idx val ext]
-    simp [storable,ext]
-  by_cases h : x.index.toNat < x.view.length ∧ x.value ≤ 255
-  · have room : x.index.toNat + ByteLayout.u8.bytes ≤ x.view.length := by change _ + 1 ≤ _; omega
-    simpa [storable,ext,h,after,write,narrow h.2] using
-      RepeatedStores.run_store_field (policy := x.policy) (m := x.mem) view idx val room h.2 ext
-  · have reject : (decide (x.index.toNat + ByteLayout.u8.bytes > x.view.length) ||
-        decide (x.value > ByteLayout.u8.maxValue)) = true := by
-      simp only [Bool.or_eq_true,decide_eq_true_eq]
-      by_cases bounds : x.index.toNat < x.view.length
-      · right
-        exact UInt64.not_le.mp (fun good => h ⟨bounds,good⟩)
-      · left
-        change _ + 1 > _
-        omega
-    simp only [runOp,view,idx,val,bind,Except.bind,reject,storable,ext,and_true,Bool.true_or,decide_eq_false h,Bool.false_eq_true,
-      ↓reduceIte,pure,Except.pure]
+  by_cases good : x.index.toNat < x.view.length ∧ x.value ≤ 255 ∧ x.view.external
+  · have room : x.index.toNat + ByteLayout.u8.bytes ≤ x.view.length := good.1
+    simpa [storable,good,after,write,narrow good.2.1] using
+      RepeatedStores.run_store_field (policy := x.policy) (m := x.mem) view idx val room good.2.1 good.2.2
+  · rw [RepeatedStores.refused_field (layout := .u8) view idx val good]
+    simp [storable,good]
 
 theorem Probe.edited (x : Probe) (backed : Interleaving.valid x.mem x.view) (written : x.storable) :
     Edited x.view x.mem x.after (fun i => if i = x.index.toNat then x.value.toUInt8 else byte x.mem x.view i) :=

@@ -74,6 +74,21 @@ sets the interval and keeps the 64-bit carrier.
 `u8`. Use `domain` for a distinct named interval. For borrowed inputs,
 write `view src:bytes`, `edit dst:bytes` or `view values:words`.
 
+In a module of value functions, records accept the same integer and
+Boolean types. Write `record Interval { lo hi:u8; }` to group
+fields with one type. The [interval example](spec/examples/value-record.vive)
+passes `Interval(lo, hi)` to a helper that reads the two fields. An
+interval can also be a field of a larger value record or a sum payload.
+
+<!-- vive:run -->
+```sh
+./surface/vive run surface/spec/examples/value-record.vive --entry between --inputs '[3,1,4]'
+```
+
+```json
+{"status":"ok","value":true}
+```
+
 The [first program](../docs/first-program.md) returns a single number. For a single return, write `=> expression;` in place of `{ return expression; }`.
 In the [complete example](spec/examples/concise.vive), the public signature
 determines the input and result type of the private helper.
@@ -172,7 +187,8 @@ Keep `Digit(data[i])` when widening to another domain if the digit check matters
 
 For a domain covering the entire unsigned word, `x <<% k` and `x >>% k`
 use the low six bits of the count. For example, `4 <<% 66` gives 16.
-Use `<<` and `>>` to reject counts outside 0 through 63.
+Use `<<` and `>>` to require a nonnegative count below the width of
+the data. For `x:u8`, `x >> 8` traps and `word(x) >> 8` gives zero.
 Checked left shift also rejects overflow. [Shift rules](spec/SPEC.md#s-numeric-004)
 
 See the [domain rules](spec/SPEC.md#vc-001) for checked arithmetic, the [outcome rules](spec/SPEC.md#vc-003) for matching and propagation, and the [export guide](CORE_INTERFACE.md#direct-runtime-scalar-export) for what a native caller observes.
@@ -250,6 +266,15 @@ is required. Both words default to one. A type, default, field selection
 or signature splice ends an input group. Keep a comma to end an untyped
 group or before `&role`. See the [integer decoder](../core/std/leb128_read.vive).
 
+Without parentheses, write `fn add x:word step:word=1 -> word = x +% step`.
+`add(5)?` returns 6. The [bitmap operations](../core/std/bitmap.vive)
+declare an optional input before `=>`.
+
+The same defaults work in C bindings. With
+`extern c add(x:word step:word=1) -> word = add_step`, `add(x)?`
+passes both `x` and one to `add_step`. See the
+[typed provider and C client](../core/tests/integration/object_providers/README.md).
+
 ### Give success results a default
 
 Put related results in the final group of the signature. For example,
@@ -302,9 +327,16 @@ a call or a constructor on the next line. A nested group can wrap too.
     min(limit, x + 1))?
 ```
 
+In this indented file, `fn width` exports the procedure. You can also
+write `pub fn width`. In an ordinary braced module, write `pub fn`
+to export a procedure.
+
 `private ordered` declares a helper visible in this module.
 `private fn ordered` means the same thing. Keep `fn` when generating
 a name that might itself be a declaration keyword such as `table`.
+If a qualified call such as `math.ordered(x, y)?` names a private
+helper, the diagnostic points to its declaration. Call a public
+wrapper from the importing file.
 
 A parenthesized signature can give its trailing integer inputs a
 literal default. In `fn fault(kind:word, detail:word=0)`, a call to
@@ -319,7 +351,9 @@ such as `sold = quote(..)?` selects the logical inputs and their defaults.
 A physical invocation supplies its full frame. In a braced `proc`,
 `(val x y:word, low? high?:word)` passes two words by value and
 reserves two vacant words. Keep the comma between groups and put
-`?` on each vacant slot. [Physical frame example](spec/SPEC.md#physical-frame-procedures)
+`?` on each vacant slot. `read x y:word` requires the procedure and
+its callees to leave both input words unwritten.
+[Physical frame example](spec/SPEC.md#physical-frame-procedures)
 
 In a logical call, you can name inputs after any positional inputs.
 Write each name once, in declaration order. With
@@ -509,12 +543,16 @@ To pass a different step without writing `meter.counter.step`, use
 `if try invoke advance(.., step: 1)`. In a frame call to a visible
 procedure, put the overrides immediately after `..` in declaration
 order. You can rename an output on either exit the same way.
-When you supply the entire frame, you can omit `..` and name the
-trailing places. For `fn read(x:word) -> value:word ! code:word`,
-`if try read(x, value: n, code: reason)` binds `n` on success and
-`reason` on refusal. A tested method such as
-`if try meter.read(x, value: n, code: reason)` also accepts these labels.
-Its inputs use the usual method defaults.
+You can also name trailing operands without `..`. Supply every destination.
+For `fn read(x:word, scale:word=2) -> value:word ! code:word`,
+`if try read(x, value: n, code: reason)` uses scale 2 and binds `n` on
+success or `reason` on refusal. With `if try read(x, .., value: n, code: reason)`,
+a visible `scale` takes precedence over 2. The same defaults and labels
+work in a tested method such as `if try meter.read(x, value: n, code: reason)`.
+
+Pass scalar literals directly to typed inputs. For a procedure that
+takes `tag:u8`, `scale:f32` and `ready:bool` and returns a single
+value, write `if try decode(0xff, 2.5, true, result)`.
 
 Use `if !try` when you want to handle refusal next to the call.
 For example, `if !try invoke advance(..) return 0` takes the early
@@ -549,9 +587,10 @@ two literals in a known integer type. A generic call can infer that type
 from another argument or the result. Both literals must fit.
 
 If `sample` is an `i16`, `pick := if enabled then sample else -1`
-infers `i16`. With a floating arm, a decimal literal takes that arm's
-precision. Only the selected arm runs. Integer arms with nonnegative
-domains still select a `word` unless you supply a destination type.
+infers `i16`. With two integer literals, `step := if enabled then -7 else 2`
+infers `i64` because one value is negative. Integer arms with nonnegative
+domains infer `word` unless you supply a destination type. A decimal
+literal takes the precision of a floating arm. Only the selected arm runs.
 
 A call inside a loop can introduce a scalar local in its result position.
 Here each visit to `read_small` starts with a vacant `part`. On refusal
@@ -749,9 +788,16 @@ same thing. Put a jump label on its own line before a fresh binding.
 To start several locals with the same value, group their names before
 the type. `left right:u8 := sample(edit pos)?` calls `sample` once and
 copies its result. You can also write `let left right:u8 = sample(edit pos)?`.
+In a physical `proc`, end a local declaration with `;`.
 To update both later, write `left = right = sample(edit pos)?`. If the
 call refuses, both places keep their old values. Edits to `pos` still
 take effect. A value shared this way must permit copying.
+
+An integer can widen to the declared type. To narrow a `word` named
+`n`, write `x:u32 := u32(n)?`. For a call, write
+`x y:u32 := u32(read(n)?)?`. The call runs once. The conversion
+refuses if the value exceeds `u32.max`.
+[Typed call example](../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 Use `:=` to introduce several locals with different types in one scope.
 A single call can supply all the results. Initializers can still use the
@@ -870,8 +916,13 @@ operand immediately after the range replaces that field's read. Put
 multiple overrides in declaration order.
 
 When a result, field or argument already declares the record type,
-write `.(…)` to use that type. Keep the name when the constructor
-supplies the type, as in `row := Sample<word>(17, .., 2)`.
+write `.(…)` to use that type. To bind a fresh local, keep the name.
+With `low` and `high` both declared `u16`, `row := Sample(17, .., 2)`
+creates a `Sample<u16>`. A typed place can also determine a literal's
+type in another field. If the places leave a parameter open, Vive uses
+the ordinary types of the remaining expressions. Specify the type
+arguments when they conflict or a parameter has no field.
+
 Add `?` to check integer fields against their declared ranges.
 
 ```vive
@@ -883,8 +934,10 @@ This refuses if `low` or `high` exceeds 65,535 or `scale` exceeds 255.
 An expression with typed operands finishes in its own arithmetic domain
 before the result is converted. A refusal skips the remaining fields.
 
-For a fixed array, put one value per element in brackets. The type can
-come from a local, field, parameter or result. With
+For a fixed array, put one value per element in brackets. A fresh
+`ids := [1 2 3]` creates a `word[3]`. With `n:u16`, `row := [7 n]`
+creates a `u16[2]`. If the element types differ, specify the array type.
+A local, field, parameter or result can also supply it. With
 `struct Sample values:u16[2]`, write `let sample:Sample = .([7 9])`.
 To replace the pair together, write `sample.values = [left right]?`.
 If either conversion refuses, the previous pair stays in the field.
@@ -1379,6 +1432,16 @@ alternatives and rejects duplicates.
 
 ### Share a signature across procedures
 
+Use `: Name` for the whole local signature, including the exits.
+Declare type parameters on the signature or on the procedure.
+For example, `signature Echo<T> x:T -> T` lets you write
+`fn echo cold: Echo = x`. The procedure inherits `<T>` and keeps
+its placement hint.
+
+If `private fn echo<T>(x:T) -> payload = x` reports a missing type
+for `payload`, write `-> payload:T` to name the result or `-> T`
+to leave it unnamed.
+
 A [named signature](spec/SPEC.md#physical-frame-procedures) can give
 ordinary functions and interface methods the same inputs.
 For example, a worker needs two queues and a counter. Define the common
@@ -1405,7 +1468,9 @@ argument defaults. Use `pub imports queues` to re-export the group.
 For a [packed library](../core/design/packages.md#publish-source-templates),
 list the exporting file under `templates`.
 
-Give each splice a qualifier when a procedure needs two sets of the same inputs.
+If a splice repeats a place already in the header, the diagnostic names
+that place. Omit the extra declaration or give each splice a qualifier
+when a procedure needs two sets of the same inputs.
 
 ```vive
 places: word
@@ -1421,8 +1486,19 @@ view and index for each cell in declaration order. In `read_at(..left)`,
 each operand comes from the member with the corresponding name, using
 the called parameter's access mode. Named overrides work here too. With
 several ranges, write `difference(..x, ..y)` to supply each complete group.
+If the remaining inputs have defaults, you can leave them out. The same
+rule applies to trailing fields in a record constructor.
 A further bare `..` can fill the remaining operands. Qualified groups
 can be nested in a signature, such as `signature Pair ..a:Cell ..b:Cell`.
+
+Use the full path when naming a member of the receiving group.
+For example, `difference(a, i, b, right.index: j)?` sets the last
+input to `j`. A caller with both groups in scope can also use
+`difference(.., right.index: j)?`. After `..y` in
+`difference(..x, ..y, right.index: j)?`, the shorter `index: j`
+selects the same slot.
+If Vive reports `no visible place 'right.index' to forward`, supply
+`right.index: j` explicitly or pass a group that provides `index`.
 A local function can use the same groups and result syntax. Inside
 `difference`, write `let read = fn(..right:Cell) => right.values[right.index]`.
 Its own `right` hides the outer group. The enclosing `left` stays available
@@ -1935,6 +2011,9 @@ codes Task c lookup task by label columns label:bytes=.. cost:u16
 ```
 
 Here `task("Poll")` returns 1 and `task("done")` returns 2.
+Read a byte column directly with `Task.label[i].len` or
+`Task::Finish.label[0]`. The latter yields 100, the byte for `d`.
+`Task.label[i][1..]` borrows the suffix after the first byte.
 To give each name the same prefix, write the first row as
 `(Scan Poll) label: ("task-" ..) 4`. The two keys are now
 `"task-Scan"` and `"task-Poll"`. Vive decodes each quoted piece
@@ -2021,8 +2100,8 @@ choose one with `types Lane: Packet` or use the full name.
 The same prefix selects code families in a logical body. With
 `codes LanePhase = Queued=4 Done=9` and `types Lane: *`,
 write `Phase::Done`, `match value as Phase` or `codes: Phase::*`.
-If another opened prefix supplies `Phase`, select `types Lane: Phase`
-explicitly. [Package example](../core/tests/integration/packages/scoped_imports.py)
+If two opened prefixes supply `Phase`, the diagnostic gives both names.
+Use `LanePhase` or select `types Lane: Phase` explicitly. [Package example](../core/tests/integration/packages/scoped_imports.py)
 
 ### Declare types under one public prefix
 
@@ -2219,10 +2298,14 @@ In `static for name backward in Utf8Splits`, the first copy binds
 `rsplit` and `1`. The table can come from an imported module.
 The names in its cells resolve where the loop uses them. Put each
 row on its own line or separate rows with commas.
+For a cell named `value`, an enclosing `static value := 3` supplies 3
+whether you visit the table in a block or use it for call arguments.
 
 An outer row can select the table or code family for an inner loop.
 For example, if `static for mode sizes in Modes` binds `sizes` to
 `Wide`, then `static for width in sizes` visits the rows of `Wide`.
+An inner loop can reuse an outer name. After `static n := 3`,
+`static for n in ..n` binds 0, 1 and 2 in the loop. Afterward `n` is 3.
 You can use the same loops to generate procedures, assign codes
 and dispatch calls. [Worked example](../core/design/packages.md#share-a-private-helper-across-modules)
 
@@ -2256,6 +2339,11 @@ Write `static name := expression` or `static let name = expression`
 to calculate a word during expansion. Both forms work in a procedure,
 a declaration template, a generated table or an assembly fragment.
 Use the result in names, loop limits and expressions.
+A quoted initializer names a byte literal without opening a loan.
+For example, after `static marker := "A\0é"`, `marker.len` is 4.
+Each use acts as if you wrote the literal there. Use `static n := marker.len`
+to make the byte count available as a static loop bound. For a visible
+code family, `static n := Color.len` counts members in declaration order.
 
 ```vive
 fn dot_pairs x0 x1 x2 x3:word -> :word
@@ -2545,6 +2633,13 @@ for a shared slice. For example, `u8[4][2]` holds two four-byte rows.
 names the input that keeps the slice alive. In an explicit type argument
 on a call, write `sizeof<array<u8,4>>()` or use a named alias.
 
+For a borrowed host schema, write `host Group rows:Row[]` or indent the
+typed fields below `host Group`. In a braced module, use
+`pub host Group { rows:Row[]; }`. Each `group.rows[i]` borrows a `Row`
+and refuses if `i` is outside the slice. You can name the borrow with
+`rows:Row[] := group.rows` and use an alias of `Row[]` in either annotation.
+[Host fields and callbacks](spec/SPEC.md#borrowing-application-records-in-framed-procedures)
+
 To keep a native region borrowed after a helper returns, name the
 retained owner on each result, as in `rows:mutview<u32>@book`.
 The helper may reach the allocation through `edit book.page`.
@@ -2813,6 +2908,10 @@ and the literal have the same ordering as their full word values,
 so the compiler can test them directly. A type whose range includes
 negative numbers keeps its signed comparison.
 
+Without a receiving type, `delta := -4` and `low := i64.min` bind an
+`i64`. A negative integer literal also makes a comparison such as
+`-1 < 0` signed. For an all-ones word mask, use `word.max`.
+
 Vive evaluates inputs in order. In `digits(state, word(x))`, the
 conversion cannot change `state`. In `digits(state, word(Tick(edit state)))`,
 the first input keeps its original value because `Tick` can change it.
@@ -2888,8 +2987,8 @@ exponent with `sample.bits[23,8]` and its fraction with
 `sample.bits[..23]`. The same selectors work on integers and
 words. On a word, `x.bits` reads `x` itself. Each selector returns a
 word. Use a constant width from 0 through 64.
-To read the bits of a numeric limit, first give the limit a type.
-For example, `i64(i64.min).bits` is `0x8000000000000000`.
+You can read the bits of a numeric limit directly.
+For example, `i64.min.bits` is `0x8000000000000000`.
 [Bit positions and shift checks](spec/SPEC.md#select-bits-of-a-scalar)
 
 Select a range first when the **whole record** must fit.
@@ -3104,8 +3203,9 @@ to round the product plus the addend once. For example,
 A visible procedure or constructor of the same name takes precedence.
 
 A floating parameter can take a computed constant such as
-`static(7 / 2)`. Each whole or fractional decimal literal takes the
-parameter’s floating precision. The compiler rounds each step and passes
+`static(7 / 2)`. A generic parameter can take its precision from
+another input or the declared result. Each whole or fractional decimal
+literal takes the parameter’s floating precision. The compiler rounds each step and passes
 the result, here 3.5, as a literal. Use `sqrt` and `fma` inside `static`
 to compute constants such as `static(sqrt(2))` in either policy. See the [rounding
 examples](../core/design/ieee/README.md).
@@ -3188,7 +3288,12 @@ regions. This captures the descriptors from left to right into a table
 local to the call. The original regions stay borrowed through the last
 derived read. A helper taking `bytes[]` can receive `rows` directly.
 
-For `rows:bytes[]`, bind `part := rows[i][..count]` or pass
+You can include quoted bytes directly, as in
+`rows:bytes[] := ["OK", payload]`. Read `rows[i].len`, `rows[i][j]`
+or `rows[i].u32le[0]` without naming the row. Each expression looks
+up the row once. If `i` is out of range, `j` is never evaluated.
+
+To take a window, bind `part := rows[i][..count]` or pass
 `scan(rows[i][..count])?` directly. The row lookup runs once before
 the bounds. The bytes stay in their original storage and the view
 is read-only. Use `rows[i][..count].len` or `rows[i][..count][j]`
@@ -3298,6 +3403,16 @@ Earlier edits to its other fields survive. See
 Assigning to a scalar value parameter changes the helper's copy. The scalar bridge also snapshots each word passed to a Core provider, including repeated uses of one local. The provider can write these copies on either exit. The caller sees the declared payload through the result. The [writeback cases](tests/libraries/writeback/README.md) exercise both exits.
 
 Use `pair:&WordPair` to lend a record for reading. The type `&T` spells `ref<T>`, including when `T` has arguments such as `PairStorage<word,word>`. Use `edit pair:WordPair` to let the callee change the record. A result `value:&word@pair` names the input that backs the returned reference. In the same [source file](../core/tests/integration/source_forms/logical_calls.vive), `bump` edits the first field. `first_field` then lends that field to `recover_owned`, which copies the word before dropping the references and the record.
+
+To copy a shared scalar, give the destination its value type.
+For `src:&i16`, write `let value:i16 = src` or return the value directly
+with `fn read(src:&i16): i16 = src`. The reference stays live.
+An ordinary input can lend its value to that helper.
+For example, `fn copy(n:i16): i16 = read(&n)?` keeps `n` read-only.
+An integer local, result or read-only argument can also receive a wider
+value. For example, `fn widen(src:&i16): i32 = src` preserves the sign.
+To narrow a value, write `fn narrow(src:&u16): u8 = u8(src)?`.
+[Integer reference example](../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 An assignment can follow several record fields. For example, with `edit b:Box`,
 `b.left.len +%= b.left.capacity` updates the length in the
@@ -3478,9 +3593,12 @@ define `read := fn => value` in the fragment. Call `read()?` there
 or from another local function. To handle refusal, use `if try read(result)`.
 The caller's own `read` stays in scope in the caller's block.
 `isolated` and `permit` check the same local function and its captured inputs.
-A stored closure can use `task:Read := fn` followed by an indented body.
-It can capture a private local even if the caller has a place with the
-same name. [Stored closure in a fragment](../core/tests/integration/callable/private.vive)
+A stored closure can capture a private local even if the caller has a
+place with the same name. Write `using task:Read := fn` for automatic
+cleanup. Indent the function body, then resume at the declaration's
+indentation to call `task.get()?`. Use `using on fail` when success
+transfers the callable and refusal leaves it live for cleanup.
+[Stored closure in a fragment](../core/tests/integration/callable/private.vive)
 Without a body, `value:word := fn` reads an ordinary place named `fn`.
 Private names follow the usual place rules. For example, `clz hi n`
 can introduce a word, and `each [hi mid]` can read both private places.

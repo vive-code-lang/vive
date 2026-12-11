@@ -100,11 +100,18 @@ def TypeEnv.domain (e : TypeEnv) : Ty → Option NumericDomain
     return ⟨d.lo,d.hi⟩
   | _ => none
 
-/-- Unsigned built-ins complement their representation bits. Signed values
-    are sign-extended and declared intervals use the full word carrier. -/
+/-- A declared interval uses a signed or unsigned word. Only an unshadowed
+    built-in chooses a narrower integer representation. -/
+def TypeEnv.integerRep? (e : TypeEnv) (ty : Ty) : Option Core.IntRep := do
+  let .named n := ty | none
+  if let some d := e.domains[n]? then return ⟨d.lower < 0,.u64⟩
+  let some (.integer d) := Intrinsic.lookup? n e.declared | none
+  return d.rep
+
+/-- Signed values are sign-extended in their physical word. -/
 def TypeEnv.complementMask (e : TypeEnv) (ty : Ty) : UInt64 := Id.run do
-  let some (.integer d) := Intrinsic.lookup? ty.spelling e.declared | return -1
-  return if d.rep.signed then -1 else d.hi.toNat.toUInt64
+  let some rep := e.integerRep? ty | return -1
+  return if rep.signed then -1 else rep.upper.toNat.toUInt64
 
 /-- A resolved type keeps its meaning across module boundaries. In a
     local body a helper wins even while its signature awaits inference. -/
@@ -138,10 +145,7 @@ def TypeEnv.isScalar (e : TypeEnv) (ty : Ty) := ty == .named "Bool" || (e.domain
 def TypeEnv.known (e : TypeEnv) (n : String) := e.declared n || e.isScalar (.named n)
 
 def TypeEnv.annotation (e : TypeEnv) (n : String) : Ty :=
-  if n.startsWith "Result[" && n.endsWith "]" then
-    match (n.drop 7 |>.dropRight 1).splitOn "," with
-    | [a,b] => .result (e.asType a) (e.asType b)
-    | _ => e.asType n
+  if let some (ok,err) := TypeRef.resultNames? n then .result (e.asType ok) (e.asType err)
   else if n.startsWith "host " then .host (n.drop 5) else e.asType n
 
 def TypeEnv.resolve (e : TypeEnv) : TypeRef → Ty

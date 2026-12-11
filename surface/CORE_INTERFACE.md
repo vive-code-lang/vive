@@ -42,9 +42,25 @@ Run `./vive check FILE` on Surface or Core source, or `./vive check PROJECT` on 
 
 A logical header [builds its typed frame](../core/Vive/Surface/Frame/Logical/Schema.lean) directly. For example, `fn status n:word -> err:word = n` returns a word on success. The [physical header](../core/Vive/Source/Signature/Render.lean) says `ok = err:word err =` so the result name and the refusal delimiter are distinct.
 
-Use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. The emitted file gives an anonymous result the name `result`, adding underscores until it differs from every parameter and local. An inferred loan origin becomes explicit. For example, `fn borrow<T>(src:&T) -> &T = &src` declares `result?:ref<T>@src` in Core.
+Physical and logical procedures share [local declarations](spec/SPEC.md#update-places-and-branch-on-a-condition).
+In a braced body, `a b:u8 := 0;` initializes two bytes, and `let a b:u8;`
+declares them vacant. End a jump label's line at the colon before a fresh binding.
+
+In a physical body, each expression in `return ok(…)` or `return err(…)`
+uses its destination's type. In [the two-byte example](../core/tests/integration/source_forms/frame_places.vive),
+`return ok(a = b, b = u8(n)?);` copies the old `b` into `a` only
+after the conversion succeeds. If it refuses, both bytes are unchanged.
+To swap two owners, write `return ok(first = move second, second = move first);`.
+Each move consumes its source before either destination receives a value.
+
+Use `emit-core` for a program with fixed inputs or `emit-core-export` for a callable procedure. The emitted file gives an anonymous result the name `result`, adding underscores until it differs from every parameter and local. Ordinary logical inputs retain their checked access requirements as `read` slots. An inferred loan origin becomes explicit. For example, `fn borrow<T>(src:&T) -> &T = &src` declares `result?:ref<T>@src` in Core.
 
 An emitted `codes` declaration keeps its source cells. Reading the file rounds floating literals at the declared precision, decodes byte strings and builds each numeric lookup table once.
+
+A saved provider interface carries the same named type properties as a direct
+Core query. For example, `slice.equal` on elements of type `T` can require
+`integer`. Selecting that procedure with `[word]` discharges the property
+through the Core integer check.
 
 For Lean clients, `Vive.Compiler.load` reads a file and its imports, `fromFiles` takes a file snapshot, `fromSource` parses a single string and `check` takes parsed modules. Each returns a checked program on success. [Loader definitions](../core/Vive/Compiler/Load.lean) · [build and export commands](BUILDING.md)
 
@@ -100,12 +116,21 @@ Write one `word` per Core type parameter in the explicit target, such as
 `= vector_push[word]`. If the count is wrong, the diagnostic shows the
 target spelling. For a mismatched scalar parameter, use the missing Core
 input name in the prototype and keep the Surface domain. Parameter order
-can differ. [Provider binding rules](spec/SPEC.md#s-library-002)
+can differ. A host schema error points to the parameter’s `host` type,
+including when one of its fields needs a missing record.
+[Provider binding rules](spec/SPEC.md#s-library-002)
+
+If two providers return the same owning sum as a stored Core variant,
+both must use the same variant. The diagnostic at the second prototype
+shows both Core names.
 
 For file-backed providers, the Surface request server reads the sources and
 resolves imports on each check. It can reuse the last checked declarations
-when the roots, file contents and import targets agree. It checks the client
-and its requested permissions each time.
+when the roots, file contents and import targets agree. Public queries and
+source checks share that result. A source-only request can defer checking
+provider bodies until a caller needs the public interface. An internal
+`--within` query runs separately. The server checks the client and its
+requested permissions each time.
 
 A saved interface retains the published method bindings, requirements and
 record layouts. Core checks the selected implementation in the linked program.
@@ -119,6 +144,9 @@ If the provider exports `surface_export`, pass another name with `--export-name`
 The default name and generated helpers cannot overlap public procedures imported
 into the unit. A saved interface reserves each public name even if Surface
 cannot read its signature. You can still select another procedure.
+
+In a mixed source file, generated value helpers also avoid every local
+`fn` and `proc` name, including declarations the value entry never calls.
 
 Fixed-input execution generates `main`. If an imported provider already exports
 `main`, rename that procedure or declare it `private` in the provider.

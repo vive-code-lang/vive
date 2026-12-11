@@ -305,7 +305,7 @@ private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Cal
       discard <| callInputPlace? t callee f a.site arg mode
       let projected := (root matches .window ..) || (← heldDescriptor? root).isSome || (← byteProjection? root).isSome
       let name ← if projected then
-        eval.value (if mode == "edit" then .unary (a.site.token "edit") root else root)
+        eval.valuePlace (if mode == "edit" then .unary (a.site.token "edit") root else root)
       else if let some path ← sharedSequence? root (f.type.getD "") eval.coordinateInput then pure path else do
         let place ← resolvePlace (site.token "[") root
         captureUse place.root (callee.mode f)
@@ -372,11 +372,12 @@ private def publishSuccess (t : Token) (callee : Callable) (success : List Sourc
     return dst
   if let #[result] := published then
     let dst := destinations[0]?
-    if let some (ty,promotion) ← callee.resultPromotion? (← get).shapes placeType result dst expected then
+    if let some (ty,conversion) ← callee.resultConversion? (← get).shapes placeType result dst expected then
       let out ← dst.elim (freshSlot ty) pure
-      match promotion with
+      match conversion with
       | .integer domain => integerInto t.toSite (some domain) out result
       | .boolWord => emit t.toSite ["bool-word",out,result]
+      | .requiresCast actual => conversionError t out ty s!"'{t.text}' returns {actual}"
       return #[out]
   if destinations.isEmpty then return published
   for (src,dst) in published.zip destinations do publishResult t.toSite dst src
@@ -503,7 +504,7 @@ def Evaluator.callOperands (eval : Evaluator) (target : Token) : Compile CallArg
   let projections ← args.filterMapM fun a => operandProjection? target a.value
   let buffers := (← get).bufferWindows
   let known ← lookupCall target
-  if known.any (hasBufferInputs buffers) || !projections.isEmpty || hasResidentName (← get).cursor.fieldNames args ||
+  if known.any (bindsFrameInputs buffers args) || !projections.isEmpty || hasResidentName (← get).cursor.fieldNames args ||
       args.any (fun a => a.mode?.isSome || a.label?.isSome || (a.value matches .resident ..)) then
     let some c := known | problem target "call modes, named operands and indexed edits require a visible signature"
     formals := c.frame.formals.toArray
@@ -524,7 +525,7 @@ def Evaluator.callOperands (eval : Evaluator) (target : Token) : Compile CallArg
     let mut arg := arg
     if let .resident (.window root _ first count) := arg then
       if (← heldDescriptor? root).isSome then
-        arg := .window (← eval.value root) first count
+        arg := .window (← eval.valuePlace root) first count
         if mayEdit root then saved := {}
     let actual ← match arg with
       | .place name | .window name .. => do

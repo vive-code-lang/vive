@@ -44,7 +44,7 @@ private theorem termResult (h : Plain ts) (site : Site) :
     resolve After.expect
   exact Result.finish read.start
 
-private theorem valueResult (h : Plain ts) (site) : Result path (value path ts site) := by
+private theorem valueResult (h : Plain ts) (site) : Result path (value books path ts site) := by
   apply (termResult h site).bind
   rintro ⟨e,_⟩ _
   exact evalResult ..
@@ -186,6 +186,9 @@ theorem atLineResult (books path ts site start) : Result path (Frame.StaticWord.
 private theorem initializerResult (books path site) (h : Plain ts) :
     Result path (Frame.StaticWord.initializer books path ts site) := by
   unfold Frame.StaticWord.initializer
+  split
+  · split <;> first | trivial | exact Result.syntaxError _ _
+  unfold Frame.StaticWord.computed
   split
   · apply (namedResult _ _ _ (h.part _ _)).bind
     intro n _

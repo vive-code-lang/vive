@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.ListCounts
 import Vive.Analysis.Reachable
 
 /-! Work and space in the indexed reachability traversal. The input to
@@ -139,16 +140,8 @@ theorem copies (k : Nat) (covered : ∀ i ∈ xs, f i ≠ 0 → i ∈ ys ∧ xs.
     no entry in the budget. -/
 theorem within (once : xs.Nodup) (covered : ∀ x ∈ xs, f x ≠ 0 → x ∈ ys) :
     weight f xs ≤ weight f ys := by
-  have single (i : α) : ∀ (xs : List α), xs.Nodup → xs.count i ≤ 1 := by
-    intro xs once
-    induction xs with
-    | nil => simp
-    | cons a xs ih =>
-      obtain ⟨miss,tail⟩ := List.nodup_cons.mp once
-      by_cases eq : a = i
-      · subst i; simp [List.count_eq_zero.mpr miss]
-      simpa [List.count_cons,eq] using ih tail
-  simpa using copies (f := f) 1 (fun i hi nz => ⟨covered i hi nz,single i xs once⟩)
+  simpa using copies (f := f) 1 (fun i hi nz =>
+    ⟨covered i hi nz,Vive.Analysis.ListCounts.nodup_iff.mp once i⟩)
 
 end
 

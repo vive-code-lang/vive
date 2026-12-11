@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.JsonOutput
+import Vive.JsonOutput.Value
 
 namespace Vive.Compiler.ProofReport
 open JsonOutput

@@ -41,6 +41,16 @@ def parseWord (stops : List String) : Parse String := do
   if parts.isEmpty then Surface.syntaxError start "expected an operand"
   return String.join parts.toList
 
+/-- Locate the initializer of a typed local before expanding a fragment
+    or reading a procedure body. A line ending in a colon is a label. -/
+def Logical.typedInitializer? (ts : Array Token) (name : Nat) : Option Nat := do
+  let colon ← ts[name+1]?
+  guard (colon.text == ":" && (← ts[name+2]?).line == colon.line)
+  let .ok _ c := parseWord [":=",",","=",":",";","{","}"] {path := "", tokens := ts, pos := name+2}
+    | none
+  guard ((← ts[c.pos]?).text == ":=")
+  return c.pos
+
 /-- The placement hint follows the procedure name. The name itself may be
     `cold`, including when it introduces type parameters. -/
 def procedureName : Parse (String × Bool) := do

@@ -1,46 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.Files
+import Vive.Source.Module.Index
 
 /-! Resolve named rows and dimensions before reading procedure headers.
     Files in one import cycle share literal rows and the earlier projections. -/
 namespace Vive.Source
-
-abbrev Origins (α : Type) := Std.HashMap String (String × α)
-abbrev CodeOrigins := Origins Surface.Frame.CodeGroup
-abbrev RowOrigins := Std.HashMap String (List (String × Surface.Frame.NamedRows))
-
-def RowOrigins.addProvider (index : RowOrigins) (file : String) (provider : FrameInterface) : RowOrigins :=
-  provider.codes.staticTables.fold (fun acc name rows => acc.insert name ((file,rows)::acc.getD name [])) index
-
-/-- A diamond reaches one authored table. Distinct visible providers
-    sharing a collection name are diagnosed by the selection. -/
-private def visibleRows? (providers : List (String × α)) (paths : Thunk Reachable.Paths)
-    (resolve : α → Option Surface.Frame.NamedRows) : Option Surface.Frame.NamedRows :=
-  providers.foldl (fun found (file,t) =>
-    if paths.get.contains file then Surface.Frame.NamedRows.merge? found (resolve t) else found) none
-
-def RowOrigins.lookup? (index : RowOrigins) (paths : Thunk Reachable.Paths) (name : String) :=
-  visibleRows? (index.getD name []) paths some
-
-def Origins.lookup? (origins : Origins α) (paths : Thunk Reachable.Paths)
-    (name : String) : Option α := do
-  let (origin,value) ← origins[name]?
-  guard (paths.get.contains origin)
-  return value
-
-def CodeOrigins.addProvider (origins : CodeOrigins) (file : String) (provider : FrameInterface) : CodeOrigins :=
-  provider.codes.direct.fold (fun index name group => index.insert name (file,group)) origins
-
-/-- Gather the direct imports of one file. Resolve a code family from a
-    transitive provider on demand, sharing the call resolver's lazy path set. -/
-def FrameInterface.importProviders (calls : Surface.Frame.Callables) (deps : List String)
-    (headers : Std.HashMap String FrameInterface) (origins : CodeOrigins) (paths : Thunk Reachable.Paths) :
-    FrameInterface :=
-  let env := deps.foldl (fun scope dep => scope.importFields (headers.getD dep {})) {calls}
-  if !origins.isEmpty && !deps.isEmpty then
-    let indirect := origins.lookup? paths
-    {env with codes := {env.codes with indirect := some indirect}}
-  else env
 
 /-- Collect named rows before generating declarations. Headers.groups and
     Headers.dimensions supply only visible rows from declaration sections. -/
@@ -76,56 +40,14 @@ def Files.earlyProvider (files : Files) (file : String) (rows : Array Headers.He
   | some m => (FrameInterface.ofModule m true).toOption.getD {}
   | none => {codes := codeHeaders file rows needed}
 
-structure DeclarationIndex where
-  headers : Std.HashMap String FrameInterface := {}
-  origins : CodeOrigins := {}
-  rows : RowOrigins := {}
-
-def DeclarationIndex.add (index : DeclarationIndex) (file : String) (provider : FrameInterface) :=
-  if provider.codes.direct.isEmpty && provider.codes.staticTables.isEmpty then index
-  else {headers := index.headers.insert file provider, origins := index.origins.addProvider file provider,
-        rows := index.rows.addProvider file provider}
-
-/-- The first phase indexes literal rows. Generated families are shared
-    thunks ordered by imports and are forced only by a declaration that
-    selects one of them. -/
-abbrev Projection := String × Thunk Surface.Frame.Codes
-
-structure Projections where
-  groups : Std.TreeMap String Projection := {}
-  tables : Std.TreeMap String (List Projection) := {}
-
-inductive Collection where
-  | codes (name : String)
-  | table (name : String)
-
-def Projections.insert (index : Projections) (key : Collection) (provider : Projection) :=
-  match key with
-  | .codes n => {index with groups := index.groups.insert n provider}
-  | .table n => {index with tables := index.tables.insert n (provider :: index.tables.getD n [])}
-
-def Projections.lookup? (index : Projections) (paths : Thunk Reachable.Paths)
-    (name : String) : Option Surface.Frame.CodeGroup := do
-  let (file,rows) ← index.groups[name]?
-  guard (paths.get.contains file)
-  rows.get.group? name
-
-def Projections.lookupRows? (index : Projections) (paths : Thunk Reachable.Paths) (name : String) :=
-  visibleRows? (index.tables.getD name []) paths fun sources => sources.get.staticTables[name]?
-
-/-- Keep each lazy scope in the closure so selections reuse it. -/
-@[noinline] def DeclarationIndex.lookup? (scope : Thunk Surface.Frame.Codes) (external : Surface.Frame.Codes)
-    (earlier : Thunk Projections) (paths : Thunk Reachable.Paths) (name : String) : Option Surface.Frame.CodeGroup :=
-  scope.get.group? name <|> external.group? name <|> earlier.get.lookup? paths name
-
 def Files.importCodes (files : Files) (external : Surface.Frame.Codes) (file : String)
     (literal : Thunk DeclarationIndex) (earlier : Thunk Projections) : Surface.Frame.Codes :=
-  let paths := Thunk.mk fun _ => (reachableFiles files.dependencies file).erase file
+  let paths := Thunk.mk fun _ => (importsFor files.dependencies file).erase file
   let scope := literal.map fun providers =>
-    (FrameInterface.importProviders {} (files.dependencies.getD file []) providers.headers providers.origins paths).codes
+    (FrameInterface.importProviders {} (files.dependencies.getD file []) providers.headers providers.origins paths.get).codes
   {indirect := some (DeclarationIndex.lookup? scope external earlier paths)
    inheritedRows? := fun n =>
-     let imported := Surface.Frame.NamedRows.merge? (literal.get.rows.lookup? paths n) (earlier.get.lookupRows? paths n)
+     let imported := Surface.Frame.NamedRows.merge? (literal.get.rows.lookup? paths.get n) (earlier.get.lookupRows? paths.get n)
      Surface.Frame.NamedRows.merge? imported (external.namedRows? n)}
 
 def projectedCodes (file src : String) (families : Surface.Frame.TemplateScope)
@@ -133,9 +55,6 @@ def projectedCodes (file src : String) (families : Surface.Frame.TemplateScope)
   match expandFrame file src families codes with
   | .ok (some e) => codeHeaders file (Headers.groups e.source) (fun _ => true) (some e)
   | _ => {}
-
-abbrev ProjectionScopes := Std.HashMap String Projections
-abbrev DeclarationScopes := DeclarationIndex × Thunk ProjectionScopes
 
 /-- Every file in a cycle can use literal rows throughout that cycle.
     They all look up projected names in the same preceding index. -/
@@ -216,7 +135,7 @@ def Files.dimensions (files : Files) (sources : List ExpandedSource)
     index := index.add input.file (files.earlyProvider input.file groups families.contains)
   let mut result := {}
   for (file,dims) in requests do
-    let paths := Thunk.mk fun _ => reachableFiles files.dependencies file
+    let paths := importsFor files.dependencies file
     let env := FrameInterface.importProviders {} (files.dependencies.getD file []) index.headers index.origins paths
     let imported := env.codes.includeDirect (index.headers.getD file {}).codes
     let own := codeHeaders file dims.localCases families.contains

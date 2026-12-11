@@ -59,6 +59,36 @@ def IntegerFit.promotion? : IntegerFit → Option Core.IntDomain
 def RecordShapes.widening? (shapes : RecordShapes) (source target : String) :=
   (shapes.integerFit (some source) (some target)).promotion?
 
+/-- A scalar receiver reads a shared integer reference through its
+    declared element type. Reference receivers keep the original loan. -/
+private def integerReferent? (ty : Core.Ty) : Option String := do
+  let .ref elem := ty | none
+  guard elem.intDomain?.isSome
+  return elem.spelling
+
+structure IntegerRead where
+  fit : IntegerFit
+  referent? : Option String := none
+
+def RecordShapes.integerRead (shapes : RecordShapes) (resolve : String → Option Core.Ty)
+    (source target : Option String) : IntegerRead := Id.run do
+  let fit := shapes.integerFit source target
+  if fit matches .checked then
+    if let some ty := (source.bind resolve).bind integerReferent? then
+      return ⟨shapes.integerFit (some ty) target, some ty⟩
+  return {fit}
+
+/-- A matching scalar already occupies the right place. An explicit
+    conversion is needed when the source domain exceeds the receiver. -/
+def IntegerRead.implicit (r : IntegerRead) : Bool :=
+  match r.fit with
+  | .identity => r.referent?.isSome
+  | .wider _ => true
+  | .checked => false
+
+def RecordShapes.convertsToWord (shapes : RecordShapes) (resolve : String → Option Core.Ty) (ty : String) :=
+  shapes.fixedInteger ty || ((resolve ty).bind integerReferent?).isSome
+
 /-- For a comparison against an in-domain literal, a total word promotion
     lets the test branch directly. Preserve contextual typing elsewhere. -/
 def RecordShapes.wordTest {m : Type → Type} [Monad m] (shapes : RecordShapes)
@@ -117,6 +147,19 @@ def RecordShapes.floatPair? (shapes : RecordShapes) (left right : String) : Opti
 def commonArithmetic (op : String) :=
   ["+", "-", "*", "/", "%", "+%", "-%", "*%", "&", "|", "^"].contains op
 
+/-- A bare integer literal takes its domain from the other operand or the
+    destination. Only a negative value needs a signed default. -/
+def negatedInteger? : Expr → Option Nat
+  | .unary {text := "-", ..} (.literal _ n) => some n
+  | _ => none
+
+def integerAtom (e : Expr) := (e matches .literal ..) || (negatedInteger? e).isSome
+def negativeAtom (e : Expr) := (negatedInteger? e).any (· != 0)
+
+/-- Two integer literals need a signed domain if either is negative. -/
+def signedLiterals (a b : Expr) :=
+  (negativeAtom a && integerAtom b) || (negativeAtom b && integerAtom a)
+
 private def untyped : Expr → Bool
   | .literal .. | .boolean .. | .unary _ (.literal ..) => true
   | .call t ⟨[e]⟩ => wordConstructor t.text && untyped e
@@ -130,8 +173,9 @@ def RecordShapes.operandType (shapes : RecordShapes) (lhs rhs : Expr)
   let (b,a) ← if widen then
       shapes.integerOperands right left (known rhs right) (known lhs left) fun _ ty _ => pure ty
     else pure (right,left)
-  if shapes.fixedInteger a then return a
-  if shapes.fixedInteger b then return b
+  -- A typed peer takes precedence over a literal's inferred width.
+  if shapes.fixedInteger a && (!integerAtom lhs || integerAtom rhs) then return a
+  if shapes.fixedInteger b && (!integerAtom rhs || integerAtom lhs) then return b
   return (shapes.floatPair? a b).getD "word"
 
 def RecordShapes.signedInteger (shapes : RecordShapes) (ty : String) :=

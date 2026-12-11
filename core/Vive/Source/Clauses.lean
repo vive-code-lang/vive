@@ -14,9 +14,10 @@ def items : List String → Except String (List String)
   | [] => throw "expected slot names or '-'"
   | words => pure words
 
-def words (entry ok err : List String) : List String :=
+def words (entry ok err : List String) (typed := false) : List String :=
   let clause := fun (xs : List String) => if xs.isEmpty then ["-"] else xs
-  ["in"] ++ clause entry ++ ["ok"] ++ clause ok ++ ["err"] ++ clause err
+  let args := if typed then "(" :: entry ++ [")"] else ["in"] ++ clause entry
+  args ++ ["ok"] ++ clause ok ++ ["err"] ++ clause err
 
 end Signature
 end Vive.Source

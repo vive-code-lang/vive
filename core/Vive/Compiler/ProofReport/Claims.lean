@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
-import Vive.JsonOutput
+import Vive.JsonOutput.Value
 
 /-! The shape of a coverage verdict is independent of the certificate
     used to justify it. Keep graph execution and proof readers out of

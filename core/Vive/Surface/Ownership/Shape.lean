@@ -3,6 +3,11 @@ import Vive.Surface.Types
 
 namespace Vive.Surface
 
+/-- Source resources and imported or private carriers need ownership lowering.
+    A copyable-only module needs no carrier search or declarations. -/
+def TypeEnv.hasOwners (types : TypeEnv) : Bool :=
+  !types.resources.isEmpty || !types.ownerTypes.isEmpty || !types.privateCarriers.isEmpty
+
 /-- Layouts count all owners in a product and the most owners in any one
     alternative. A value is linear when at least one path can carry an owner. -/
 def TypeEnv.isLinear (types : TypeEnv) (ty : Ty) : Bool :=
@@ -26,6 +31,7 @@ private def unfinalized (types : TypeEnv) : Ty → Bool
   | ty => types.isPending ty
 
 def checkOutcomes (path : String) (m : ParsedModule) (types : TypeEnv) : Except String Unit := do
+  if types.resources.isEmpty then return
   for d in m.declarations do
     if types.ownerTypes.contains d.name.text then continue
     let t := Ty.named d.name.text

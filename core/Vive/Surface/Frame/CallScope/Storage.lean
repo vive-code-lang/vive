@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ByteLiterals.Decode
 import Vive.Core.Requirements.Structural
 import Vive.Surface.Frame.CallScope.Index
 import Vive.Surface.Frame.Family.Private
+import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Frame.Projection
 
 /-! Resolve the declared storage of places without evaluating them. -/
@@ -19,14 +19,6 @@ def RecordShapes.placeType? (shapes : RecordShapes) (types : Std.HashMap String 
   guard (name.contains '.')
   let root :: fields := name.splitOn "." | none
   (shapes.project (← types[root]?) fields).toOption
-
-/-- A quoted operand has a constant extent, including when an open window
-    supplies an implicit length read. Its dots belong to the payload. -/
-def byteLiteralProperty? (base : Expr) (property : String) : Core.Result (Option Nat) := do
-  let .name t := base | return none
-  unless t.text.front == '"' && (property == "len" || property == "stride") do return none
-  let bytes ← Core.ByteLiterals.decode t.text
-  return some (if property == "len" then bytes.size else 1)
 
 /-- A lexical name for an indexed item carries the type of the item,
     while its stored root keeps the collection type. -/
@@ -78,6 +70,11 @@ def typeScope (s : Callables) : Core.TypeScope :=
 
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
   (s.typeScope.resolve s.parameters (unanchored ty)).toOption
+
+def elementKind (s : Callables) (kind elem : String) : ElementKind :=
+  if kind == "view" then .view
+  else if kind == "slice" && (Core.TypeExpr.builtinAtom elem <|> s.storageType? elem) == some .bytes then .descriptor
+  else .resident
 
 def zeroFactory (name : String) := "__vive_empty_" ++ name
 

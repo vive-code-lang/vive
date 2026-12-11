@@ -5,7 +5,7 @@ import shutil
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
+from surface.tests.native import Diagnostic, check, export, load
 from surface.tools.native_frontend import request
 
 
@@ -41,6 +41,76 @@ pub fn report(n:word) -> result:word {
 """
         result = request('run', path='<source>', source=source, entry='report', inputs=[9])
         self.assertEqual(result['observation']['value'], 9)
+
+    def test_value_functions_can_construct_records_with_builtin_fields(self):
+        source = """module counters;
+pub record Count { value:word; active:bool; }
+pub make(n:u8)->Count => Count(word(n), n > 0);
+pub report(n:u8)->word {
+    count := make(n);
+    if count.active { return count.value; }
+    return 1;
+}
+"""
+        for n, expected in ((9, 9), (0, 1)):
+            result = request('run', path='<source>', source=source, entry='report', inputs=[n])
+            self.assertEqual(result['observation']['value'], expected)
+
+    def test_grouped_fields_keep_distinct_positions_and_sites(self):
+        source = """module edges;
+pub record Edge { lo hi:u8; active:bool; }
+pub width(e:Edge)->i16 {
+    if e.active { return i16(e.hi) - i16(e.lo); }
+    return 0;
+}
+pub run(x y:u8)->i16 => width(Edge(x, y, true));
+"""
+        grouped = check(source)
+        expanded = check(source.replace('lo hi:u8;', 'lo:u8; hi:u8;'))
+        self.assertEqual(grouped.api('width'), expanded.api('width'))
+        result = request('run', **grouped.fields, entry='run', inputs=[255, 1])
+        self.assertEqual(result['observation']['value'], -254)
+        for fields in ('hi hi:u8;', 'lo hi:u8; mid hi:u8;'):
+            text = source.replace('lo hi:u8;', fields)
+            with self.assertRaises(Diagnostic) as caught:
+                check(text)
+            self.assertEqual(caught.exception.code, 'S_DUPLICATE')
+            self.assertEqual(caught.exception.token.column, text.splitlines()[1].rindex('hi') + 1)
+
+    def test_nested_record_and_sum_payloads_select_value_fields(self):
+        cases = (
+            ('pub domain N = 0..7; pub record Box { num:Num; mark:N; } '
+             'pub peek(b:Box)->u8 => b.num.n;', 't.Box(t.Num(n),0)'),
+            ('pub sum Choice { Empty, Selected(Num) } '
+             'pub peek(c:Choice)->u8 => match c { Empty => 0; Selected(x) => x.n; };',
+             'Selected(t.Num(n))'),
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for declarations, argument in cases:
+                (root/'types.vive').write_text('module types; pub record Num { n:u8; } ' + declarations)
+                (root/'app.vive').write_text('module app; import types as t; '
+                    f'pub run(n:u8)->u8 => t.peek({argument});')
+                result = request('run', path=str(root/'app.vive'), entry='run', inputs=[255])
+                self.assertEqual(result['observation']['value'], 255)
+
+    def test_unrelated_helpers_preserve_a_physical_record_import(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root/'app.vive').write_text("""module app;
+import types as t;
+pub fn read(n:word) -> out:word {
+    let c:t.Count = t.Count(n);
+    unpack(c, out);
+}
+""")
+            for helper in ('', 'pub ready() -> Bool { return true; }',
+                           'pub sum Mode { Count(Bool), Idle } pub mode()->Mode { return Count(true); }',
+                           'domain N = 0..1; record Mark { flag:N; } '
+                           'pub ready() -> Bool { m := Mark(1); return m.flag == 1; }'):
+                (root/'types.vive').write_text('module types; pub record Count { value:word; } ' + helper)
+                result = request('run', path=str(root/'app.vive'), entry='read', inputs=[9])
+                self.assertEqual(result['observation']['value'], 9)
 
     def test_dependency_scalar_names_remain_lexical(self):
         for root in ('entry.vive','clean.vive'):

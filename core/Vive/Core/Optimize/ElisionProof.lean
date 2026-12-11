@@ -4,6 +4,7 @@ import Vive.Core.Optimize.Elision.Walk
 import Vive.Core.Optimize.ReturnBoundsProof
 import Vive.Core.Optimize.Loops.IncomingProof
 import Vive.Core.FixedGroups.PreflightBounds
+import Vive.Core.CopyBytes.Access
 import Vive.Core.WindowReference
 import Vive.Core.ConservedReference
 import Vive.Core.StoredWordBounds
@@ -289,6 +290,6 @@ theorem byte_load (e : Evidence w)
   have fit : v.toNat + layout.bytes ≤ bytes.length :=
     reference_bound (a := ⟨.bytes,owner,arg,layout.bytes⟩) e used matching rfl published kept rootLookup reach gate shape path index (.bytes view)
   have read : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
-  simp [runOp,read,index,Nat.not_lt.mpr fit,bind,Except.bind,pure,Except.pure]
+  exact EqualFields.run_field read index fit
 
 end Vive.Core.Optimizer.Elision

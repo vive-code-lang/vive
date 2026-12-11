@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.HashMap.Basic
 import Vive.Surface.Types.Basic
 
 /-! Nominal equality constraints. Reachability witnesses are erased.

@@ -28,6 +28,7 @@ def WindowRead.prepared (x : WindowRead) (edit : Option Surface.Site) : Read Win
   return {x with parent := .name (x.parent.site.token src), receiver := pure ⟨src,[]⟩}
 
 def WindowRead.cutSource (x : WindowRead) (edit : Bool) (target : Option String := none) : Read WindowRead := do
+  if (← heldDescriptor? x.parent).isSome then return ← x.prepared none
   unless clipped x.parent do return x
   let writable := edit || (target.bind (← read).calls.storageType?).any Core.Ty.isExclusiveView
   x.prepared (if writable then some x.parent.site else none)
@@ -147,9 +148,10 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
     if let some ty := (← dst.mapM typeOf).join <|> expected then
       let shapes := (← read).source.environment.shapes
       if shapes.isInteger ty then
-        if let some domain := shapes.widening? (← x.typeHint) ty then
+        let r := shapes.integerRead (← read).calls.storageType? (some (← x.typeHint)) (some ty)
+        if r.implicit then
           let out ← result dst ty
-          integerInto x.term.site (some domain) out (← x.eval none)
+          readInteger x.term.site out (← x.eval none) r
           return out
   if dst.isNone && expected.isSome then
     if let some app := x.produce? then return ← app.produce expected

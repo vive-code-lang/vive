@@ -45,7 +45,8 @@ inductive Rule (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
       (store : v.ty = ty) (success : yes ∈ pcs) :
       Rule w pcs (.step (.scalar dst op) yes no) (.transfer (Plain.block v.place rhs (C.label yes)))
 
-def check? (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PLift (Rule w pcs i b)) :=
+def check? (w : Worker) (pcs : List Nat) [DecidablePred (· ∈ pcs)]
+    (i : Instr) (b : Block) : Option (PLift (Rule w pcs i b)) :=
   match i,b with
   | .step (.scalar dst op) yes _, .transfer f => do
     let x ← expression? (source w) op

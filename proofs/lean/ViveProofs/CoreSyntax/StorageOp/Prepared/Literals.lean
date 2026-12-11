@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Prepared.Scope
-import Vive.Core.Check.Elaboration
+import Vive.Core.Check.Elaboration.Builder
 
 /-! A pooled byte literal and a scalar literal each use a
     private slot, including when earlier entries are reused. -/

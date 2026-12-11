@@ -1,6 +1,7 @@
-host INLINE_TEXT value:word
+module inline_record;
 
-proc read_value in val input:INLINE_TEXT result?:word ok = result err =
-  field result input INLINE_TEXT.value
-  return ok
-end
+pub host INLINE_TEXT { value:word; }
+
+pub fn read_value(val input:INLINE_TEXT) -> result:word {
+  return input.value;
+}

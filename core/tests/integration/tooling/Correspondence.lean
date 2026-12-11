@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence
 import Vive.Core.Typing
+import Vive.JsonOutput
 
 open Vive Core Compiler.Correspondence
 
@@ -247,6 +248,13 @@ fn decode(data:bytes) -> out:word = read(data)?
   if (Whole.certify (fileCatalog edited p) selected).isOk then
     throw (IO.userError "accepted a different byte order")
 
+private def testMappedWindows : IO Unit := do
+  let files ← Source.load "std/byte_copy.vive"
+  let p ← IO.ofExcept (Compiler.fromFiles files)
+  let (graph,named) ← IO.ofExcept (p.prepareRoots "byte_copy_range")
+  let root ← IO.ofExcept (graph.procedure "byte_copy_range")
+  proved ((report files p).claims graph named root {}) "sourceFramed"
+
 /-- Keep the caller and the wrapper fixed while switching which child
     of the split is reversed by a generic worker in another package. -/
 private def testSlices : IO Unit := do
@@ -295,6 +303,12 @@ end
 private proc next in val x:word answer?:word ok = answer err =
   surface frame {
     answer = x +% 1;
+    return ok;
+  }
+end
+private proc product<T:float> in x:T y:T out?:T ok = out err =
+  surface frame {
+    fp.mul(out, x, y);
     return ok;
   }
 end
@@ -458,6 +472,7 @@ def main : IO Unit := do
   testDeclarations
   testPacket
   testLayout
+  testMappedWindows
   testProvider
   testEmbedded
   testPackageNames

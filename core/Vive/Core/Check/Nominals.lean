@@ -13,7 +13,7 @@ namespace Check
 
 theorem params_distinct (hit : checkParams xs = .ok ()) : xs.Nodup := by
   obtain ⟨_,ok,_⟩ := bind_ok hit
-  exact (unique_iff xs).mp ok
+  exact Identifier.distinct_iff.mp ok
 
 theorem records_checked (hit : checkDeclarations p locals concrete = .ok rs) :
     ∃ ordered, checkRecords p = .ok ordered := by
@@ -22,21 +22,18 @@ theorem records_checked (hit : checkDeclarations p locals concrete = .ok rs) :
 
 theorem records_distinct (hit : checkRecords p = .ok rs) : (p.records.map Record.name).Nodup := by
   obtain ⟨_,h,_⟩ := bind_ok hit
-  exact (unique_iff _).mp h
+  exact (Analysis.NameIndex.checked_iff.mp h).1
 
 theorem record_checked (hit : checkRecords p = .ok rs) (member : r ∈ p.records) :
     checkRecord p (findRecord p) r = .ok () := by
-  obtain ⟨_,_,next⟩ := bind_ok hit
+  obtain ⟨_,checked,next⟩ := bind_ok hit
+  obtain ⟨_,rfl⟩ := Analysis.NameIndex.checked_iff.mp checked
   obtain ⟨_,each,_⟩ := bind_ok next
-  let index := Std.HashMap.ofList (p.records.map fun r => (r.name,r))
-  have names : indexedRecord index = findRecord p := by
+  have names : indexedRecord (Analysis.NameIndex.first Record.name p.records).get = findRecord p := by
     funext n
-    unfold indexedRecord findRecord index
-    rw [indexed_findDecl? (records_distinct hit)]
-  have out := forM_ok each member
-  change checkRecord p (indexedRecord index) r = _ at out
-  rw [names] at out
-  exact out
+    simp [indexedRecord,Analysis.NameIndex.first,findRecord,findDecl?_eq]
+  rw [names] at each
+  exact forM_ok each member
 
 private theorem layout (hit : checkRecord p find r = .ok ()) :
     checkCases r = .ok () ∧ r.params.Nodup ∧ (r.fields.map Field.name).Nodup ∧ ∀ f ∈ r.fields, checkField p find r f = .ok () := by
@@ -48,7 +45,7 @@ private theorem layout (hit : checkRecord p find r = .ok ()) :
   obtain ⟨_,fields,hit⟩ := bind_ok hit
   obtain ⟨_,_,hit⟩ := bind_ok hit
   obtain ⟨_,counted,hit⟩ := bind_ok hit
-  refine ⟨counted,params_distinct params,(unique_iff _).mp fields,?_⟩
+  refine ⟨counted,params_distinct params,Identifier.distinct_iff.mp fields,?_⟩
   intro f h
   have ok := forM_ok hit h
   exact atSource_ok ok
@@ -129,9 +126,9 @@ theorem checkCases_iff (r : Record) : checkCases r = .ok () ↔ CaseShape r := b
   · intro ok
     obtain ⟨_,names,shape⟩ := bind_ok ok
     split at shape <;> try contradiction
-    exact ⟨(unique_iff _).mp names,eq_of_beq (by assumption)⟩
+    exact ⟨Identifier.distinct_iff.mp names,eq_of_beq (by assumption)⟩
   rintro ⟨names,shape⟩
-  rw [(unique_iff _).mpr names,shape]
+  rw [(Identifier.distinct_iff (u := ())).mpr names,shape]
   simp [bind,Except.bind,pure,Except.pure]
 
 theorem case_shape (ok : checkRecord p find r = .ok ()) : CaseShape r :=

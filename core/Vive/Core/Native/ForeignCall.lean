@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Foreign.Declaration
 import Vive.Core.Native.CSignatures
-import Vive.IEEE.Formula.Render
+import Vive.IEEE.C
 
 /-! Marshal a checked C call using the worker's operand spellings. -/
 namespace Vive.Core.Native.ForeignCall

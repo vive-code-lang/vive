@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Lexer
+import Vive.Source.Rows
 
 /-! Select the complete function and check its declaration before
 passing the body tokens to the corresponding statement reader. -/
@@ -29,12 +30,14 @@ def preprocessing (condition : String → Option Bool) (stack : List Bool) (sele
       guard (!line.startsWith "#")
       preprocessing condition stack (if stack.all id then line :: selected else selected) lines
 
+/-- Only the first matching definition, through its closing brace on
+    a line of its own, is split into lines for preprocessing. -/
 def source (condition : String → Option Bool) (header name : String) (returnType := "uint64_t") : Option String := do
-  let lines := header.splitOn "\n"
-  let start := s!"static inline {returnType} {name}("
-  let body := lines.dropWhile (!·.startsWith start)
-  let (chunk,closing::_) := body.span (· != "}") | none
-  preprocessing condition [] [] (chunk ++ [closing])
+  let start := s!"static inline {returnType} {name}(".toSubstring
+  let first ← (Source.Rows.seek header (fun row => (row.dropPrefix? start).isSome) {}).2
+  let last ← (Source.Rows.seek header (· == "}".toSubstring) first.after).2
+  let text := header.extract first.slice.startPos last.slice.stopPos
+  preprocessing condition [] [] (text.splitOn "\n")
 
 def consume (text : String) (tokens : Tokens) : Option Tokens := do
   tokens.dropPrefix? (← Lexer.tokenize text)

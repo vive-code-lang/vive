@@ -1,6 +1,12 @@
 import ../../../std/key_value.vive
 import ../../../std/slice_clone_by.vive
 
+fn last_repeated(n seed:word) -> :word
+  let values:buffer<word>
+  buffer.repeat values n seed ?
+  using values
+  return values[n - 1]?
+
 # The appended pair and the replacement both inherit their two field values.
 proc copy_rows in seed:word out?:word ok = out err =
   locals rows:buffer<KeyValue<word,word>> row:KeyValue<word,word> saved:KeyValue<word,word> src:ref<KeyValue<word,word>> x:word y:word

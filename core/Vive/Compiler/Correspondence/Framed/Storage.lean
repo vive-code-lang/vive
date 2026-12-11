@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.ByteTable
 import Vive.Compiler.Correspondence.Framed.PathOperations
 
 /-! Select a field or index from its receiver type. Host views retain
@@ -13,7 +14,7 @@ private def hostStep (path : Surface.Host.Path) (base : Input) (coordinate : Opt
   let some step := path.steps.back? | throw "expected a host selection"
   let some storage := Surface.Host.storage path.type | throw "unknown host field representation"
   let from_ ← base.eval none
-  let directly := (← target.mapM typeOf).join == some storage
+  let directly := (← target.mapM typeOf).join.bind (← read).source.environment.shapes.hostType? == some path.type
   let dst ← result (if directly then target else none) storage
   match step with
   | .field site owner field _ => effect site "field" [dst, from_, owner ++ "." ++ field]
@@ -23,12 +24,6 @@ private def hostStep (path : Surface.Host.Path) (base : Input) (coordinate : Opt
   | .length site => effect site "len" [dst, from_]
   if directly then return dst
   put base.term.site target dst
-
-private def content (step : Subscript) : Indexed.Cells.Kind :=
-  match step.kind,step.element with
-  | "view", _ => .view
-  | "slice", "bytes" => .descriptor
-  | _, _ => .resident
 
 private def cellQuery (step : Subscript) (site : Site) (base : Expr) (pos : Input) (first row out : String)
     (snapshot borrowed : Bool) : Read {q : Indexed.Cells.Query // q.expr = .index base site pos.term ∧ q.snapshot = snapshot} := do
@@ -40,7 +35,7 @@ private def cellQuery (step : Subscript) (site : Site) (base : Expr) (pos : Inpu
   let published ← publishCell site step row index out borrowed
   if snapshot then effect site "clear" [row]
   let coord := Windows.Coordinate.mk pos.term scope index index before ready ready
-  let query := Indexed.Cells.Query.mk base site coord (content step) first row out snapshot published
+  let query := Indexed.Cells.Query.mk base site coord step.content first row out snapshot published
   return ⟨query,rfl,rfl⟩
 
 private def readCell (step : Subscript) (site : Site) (base : Expr) (pos : Input) (first row out : String)
@@ -127,6 +122,7 @@ where
 
 def bitSlice? (source start : Input) (count : Expr) : Read (Option Input) := do
   let .field base {text := "bits", ..} := source.term | return none
+  if (← indexedTable? source.term).isSome then return none
   let owner ← source.resultPath?.elim (typeFor base) ResultPath.parentType
   unless (← encodingType? owner).isSome do return none
   let .literal _ n := count | throw "expected a literal bit count"
@@ -215,6 +211,14 @@ private def readSnapshot (edits : Expr → Bool) (site : Site) (src : Expr) (sel
 private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (base : Term) (index : Option Input) (coordinates : Array Input)
     (dst : Option String) : Read String := do
   let root := base.element?.getD base.toInput
+  let capture := fun source => do
+    let some step := (← selected? source).bind (·.steps.back?) | return none
+    unless step.content == .descriptor do return none
+    return some (← root.eval none)
+  if let some row ← Surface.Frame.ByteTable.selectRow? capture base.term then
+    if let some pos := index then return ← load e.site row pos.coordinateInput dst
+    if let .field _ key := e then return ← projection (.field row key) dst
+  let held := (root.term matches .window ..) || (← Surface.Frame.readsByteColumn indexedTable? root.term)
   if let some (src,ty) ← byteProjection? base.term then
     if let some array@(.array _ .octet) ← declaredType? src then
       let whole := (← selected? src).map fun p => wholeArray src p base.coordinates
@@ -228,12 +232,14 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
         if key.text == "len" || key.text == "stride" then
           if let some w := whole then return ← extent e.site w ty (key.text == "stride") dst
   if let .field _ key := e then
-    if root.term matches .window .. then
+    if held then
       if let some (.index src site (.literal _ offset)) ← fixedLocation? e then
         let some fmt := Surface.Frame.PackedLayout.access? src | throw "unknown packed field"
         return ← readWindow site root fmt (pure (toString offset)) dst
-      if let some (.window ..,ty) ← byteProjection? e then
-        return ← projectWindow e.site root ty dst
+      if let some (src,ty) ← byteProjection? e then
+        if src matches .window .. then return ← projectWindow e.site root ty dst
+        if ← Surface.Frame.readsByteColumn indexedTable? src then
+          return ← root.eval (some (← result dst ty.spelling))
       if key.text == "len" || key.text == "stride" then
         if let some ty := (← read).calls.storageType? (← typeFor base.term) then
           if ty.isByteView then return ← extent e.site root ty (key.text == "stride") dst
@@ -256,7 +262,7 @@ private def readField (affects : Bool → Expr → Expr → Bool) (e : Expr) (ba
         return out
   let some pos := index | projection e dst
   if let some bits ← bitSlice? base.toInput pos (.literalAt e.site 1) then return ← bits.eval dst
-  if root.term matches .window .. then
+  if held then
     let (typed,width) ← byteAccess base.term
     if let some fmt := Surface.Frame.PackedLayout.access? typed then
       return ← readWindow e.site root fmt (do byteOffset e.site (← pos.coordinateInput) width) dst

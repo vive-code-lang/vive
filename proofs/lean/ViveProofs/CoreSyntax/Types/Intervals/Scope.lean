@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Types.Intervals.Aliases
-import Vive.Frontend
+import Vive.Frontend.Linked
 
 /-! The aliases in the linked source vocabulary come from parsed type expressions. Successful preparation preserves their range bounds in every cached template. -/
 namespace ViveProofs.CoreSyntax.Types.Intervals

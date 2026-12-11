@@ -25,7 +25,8 @@ def main(argv):
             from surface.tools.export_groups import main as exports
             return exports(rest)
         parser = argparse.ArgumentParser(prog=f'vive {cmd}')
-        parser.add_argument('source', type=Path)
+        # Keep an explicit ./ until Core resolves the command spelling.
+        parser.add_argument('source')
         parser.add_argument('--core-query', choices=('interpreted', 'compiled'))
         parser.add_argument('--lake')
         if cmd == 'core-api':

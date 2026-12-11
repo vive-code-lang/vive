@@ -67,7 +67,7 @@ theorem idempotent {q : Checked} (read : recordsFor p ts = .ok q.records) :
     recordsFor q ts = .ok q.records :=
   (projection read (fun _ m => .root m)).records.trans read
 
-theorem recipe (h : Plans.Certificate p es trust opts obj pub mode sel out l ws hs) (row : r ∈ out.units)
+theorem recipe (h : Plans.Certificate p es trust config out l ws hs) (row : r ∈ out.units)
     (covered : ∀ t ∈ ts, Required l.workers.graph.records (roots r) t) {g : Checked} (eq : g.records = r.records) :
     Projection l.workers.graph g ts := projection (eq ▸ inputs h row) covered
 

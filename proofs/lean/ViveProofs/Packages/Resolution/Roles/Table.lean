@@ -10,13 +10,11 @@ open KeyLower Result
 
 private theorem linked (blank : p.bindings = []) (ordinary : ∀ d ∈ scope.procs, d.isMethod = false)
     (run : Methods.link p scope = .ok methods) : methods = [] := by
-  let initial : MethodTable := scope.procs.filterMap fun d =>
-    if d.isMethod && (([] : MethodTable).lookup d.name).isNone then some (d.name,{hasDefault := false}) else none
-  have h : initial = [] := List.filterMap_eq_nil_iff.mpr (fun d mem => by simp [ordinary d mem])
+  have h : Methods.localSignatures scope.procs (Methods.Rows.of []) = [] :=
+    List.filterMap_eq_nil_iff.mpr (fun d mem => by simp [ordinary d mem])
   unfold Methods.link at run
   rw [blank] at run
   simp only [List.forIn_nil,List.nil_append,pure_bind] at run
-  unfold initial at h
   rw [h] at run
   exact (Except.ok.inj run).symm
 

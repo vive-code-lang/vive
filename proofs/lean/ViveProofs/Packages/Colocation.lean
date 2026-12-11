@@ -122,7 +122,7 @@ theorem boundary (h : Layout.Derived l p es trust summaries objects archive clos
     obtain ⟨q,hit⟩ := src.definition mem
     exact ⟨q,hit,mem,Classical.byContradiction fun sep => not_ ((separate_iff m).mp sep)⟩
 
-theorem worker (h : Plans.Certificate p es trust o objects archive closed none out l ws hs) (m : e ∈ es) :
+theorem worker (h : Plans.Certificate p es trust ⟨o,objects,archive,closed,none⟩ out l ws hs) (m : e ∈ es) :
     Plans.Worker out (HostRecipe.root l e) ↔ HostRecipe.root l e ∈ l.workers.index.definitions ∧ ¬Alone l es objects e := by
   rw [←boundary h.layout m,h.workers,h.layout.boundary]
   simp [Layout.Requested]
@@ -150,7 +150,7 @@ def ViaObject (l : Placement) (n : String) (r : Recipe) (used : UnitReads) :=
 /-- Full plan, materialized definition and normal host entry. Exactly
     one of the two translation units owns the worker's body. The host
     records a read of that body precisely for the colocated case. -/
-theorem placement (h : Plans.Certificate p es trust o objects archive closed none out l ws hs)
+theorem placement (h : Plans.Certificate p es trust ⟨o,objects,archive,closed,none⟩ out l ws hs)
     (m : e ∈ es) (public_ : e.host) (regular : e.headerInline = false)
     (materialized : HostRecipe.root l e ∈ l.workers.index.definitions)
     (defined : (HostRecipe.procedure l (HostRecipe.root l e)).decl.nativeLeaf = none) :

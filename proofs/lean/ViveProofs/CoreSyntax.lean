@@ -15,6 +15,7 @@ import ViveProofs.CoreSyntax.Linked.LibraryOrigin
 import ViveProofs.CoreSyntax.Layouts.Cuts
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Linked.FileWorker
+import ViveProofs.CoreSyntax.Policy.Inheritance
 import ViveProofs.CoreSyntax.Policy.Origin.Original
 import ViveProofs.CoreSyntax.Policy.Transport.Payload
 import ViveProofs.CoreSyntax.Policy.Binding.Compiler
@@ -65,6 +66,10 @@ list or one import from its authored physical row, with path syntax,
 alias and visibility. `Import.ordered_batches` proves strictly increasing
 line numbers between rows. `Import.group_iff` preserves stem order within
 a row, and `Import.module_iff` covers pre-parsed declarations.
+`Import.Decoded` uses the same JSON string reader as brace imports.
+`Import.read_plain` proves that unquoted tokens are unchanged.
+`Import.quoted_file` connects a successful string read to the path and
+line number reported by file discovery.
 
 `File.parseCore_complete` characterizes successful reading of any physical
 Core text with any imported lexical context. `Headers.frameHeaders_iff`
@@ -174,8 +179,8 @@ for a named-frame use. Each member keeps its type, nominal identity,
 ordinal and selected live bit. Group exits list exactly their live
 fields. `Groups.unspellable` excludes internal private bindings from
 the physical lexer, and `Expansion.requirement` follows each original
-read-only requirement to the same formal when expanded names are
-unique. `Linked.declarations_visible` traces any source-spellable
+read-only requirement to the same formal at its expanded position.
+`Linked.declarations_visible` traces any source-spellable
 branded parameter in a foreign ordinary worker to its exposed word
 field in the original frame. The final signature supplies uniqueness
 and resolves its word type in the worker’s own scope.
@@ -285,8 +290,9 @@ with its exact element type and root. `Sparse.Resident` records
 the selected record and field, their visibility, and a distinct
 replacement of the instantiated field type. `Sparse.checked_iff`
 relates these meanings to the top-level `slots.` resolver.
-`StorageOp.fields` proves that each product field in an admitted
-frontend graph has a lexical name. `Sparse.frontend_iff` uses
+Import `ViveProofs.CoreSyntax.StorageOp.Nominals` for the
+frontend admission results. `StorageOp.fields` proves that each
+product field in an admitted graph has a lexical name. `Sparse.frontend_iff` uses
 that result to obtain the live grammar under the slot-name premise.
 
 `StorageOp.WordOp.primitive_iff`, `Compact.checked_iff` and
@@ -313,6 +319,8 @@ labels from the declared fields of source products.
 reference operations. `ReferenceOp.read_iff` distinguishes copying
 a declared place from measuring a built-in descriptor. `apart`
 proves these readings disjoint for the same receiver and path.
+`ReferenceOp.measure_iff` identifies the exact length or capacity
+instruction selected for each descriptor type.
 
 `StorageOp.Data.checked_iff` specifies every direct data command.
 `Data.fields_iff` and `Data.variant_iff` identify the declaration,

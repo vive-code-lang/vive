@@ -12,20 +12,20 @@ theorem forked (base : World) (left : Body p f) (right : Body p g)
     (lg : Grants l (vacancies f) wait) (rg : Grants r (vacancies g) wait)
     (ls : l.length = f.decl.args.length) (rs : r.length = g.decl.args.length)
     (lbound : ∀ i ∈ l, i < banks.size) (rbound : ∀ i ∈ r, i < banks.size) (both : (l++r).Nodup) :
-    let lb := privateBanks base (CallSlots.gather banks l) f.decl.locals.length
-    let rb := privateBanks lb.2 (CallSlots.gather banks r) g.decl.locals.length
-    let lc := frame (entrySlots f (CallSlots.gather s l)) lb.1 (pending p f 0)
-    let rc := frame (entrySlots g (CallSlots.gather s r)) rb.1 (pending p g 0)
+    let lb := privateBanks base (gatherArgs banks l) f.decl.locals.length
+    let rb := privateBanks lb.2 (gatherArgs banks r) g.decl.locals.length
+    let lc := frame (entrySlots f (gatherArgs s l)) lb.1 (pending p f 0)
+    let rc := frame (entrySlots g (gatherArgs s r)) rb.1 (pending p g 0)
     let rest := frame (moveArgs s (l++r)) banks wait (l++r)
     Flow (pair (frame s banks wait) tail) base.nextBank
       (pair (pair lc Table.empty) (pair (pair rc Table.empty) (pair rest tail))) rb.2.nextBank := by
-  let lw := (privateBanks base (CallSlots.gather banks l) f.decl.locals.length).2
+  let lw := (privateBanks base (gatherArgs banks l) f.decl.locals.length).2
   obtain ⟨unique,solo,distinct⟩ := List.pairwise_append.mp both
   have one := supplied (w := base) (skip := []) (saved := s) (wait := wait) left ls lg (single unique) lbound (by simp [Away])
-    (gather_picked s l) gatherSize (by simp)
+    (gather_picked s l) (gatherArgs_size ..) (by simp)
   have apart : Away r l := fun i hi hj => distinct i hj i hi rfl
   have two := supplied (w := lw) (skip := l) (saved := moveArgs s (l++r)) (wait := wait) right rs rg (single solo) rbound apart
-    (gather_picked s r) gatherSize (fun i hi => by rw [Ownership.move_at,if_neg hi])
+    (gather_picked s r) (gatherArgs_size ..) (fun i hi => by rw [Ownership.move_at,if_neg hi])
   exact ((one.trans (two.right _)).left tail).trans ordered
 
 private theorem ignore_order (s : Slots) (bs : Array System.Row) (wait l r : List Nat) :
@@ -37,8 +37,8 @@ private theorem ignore_order (s : Slots) (bs : Array System.Row) (wait l r : Lis
 
 theorem merged {lb rb : Array System.Row} {xs ys : Slots} (both : (l++r).Nodup) (edge : Edge wait next (l++r))
     (left : l.length ≤ lb.size) (right : r.length ≤ rb.size) :
-    let values := CallSlots.restore (CallSlots.restore s l xs) r ys
-    let rows := CallSlots.restore (CallSlots.restore banks l lb) r rb
+    let values := restoreArgs (restoreArgs s l xs) r ys
+    let rows := restoreArgs (restoreArgs banks l lb) r rb
     Flow (pair (frame xs lb []) (pair (frame ys rb []) (pair (frame s banks wait (l++r)) tail))) n
       (pair (frame values rows next) tail) n := by
   obtain ⟨unique,solo,_⟩ := List.pairwise_append.mp both
@@ -47,7 +47,7 @@ theorem merged {lb rb : Array System.Row} {xs ys : Slots} (both : (l++r).Nodup) 
   have ar : Away r next := fun i h => apart i (List.mem_append_right _ h)
   have one := receive (n := n) (ss := s) (rs := banks) (skip := r) (single unique) al left (Retains.same xs)
   rw [ignore_order s banks next r l] at one
-  have two := receive (n := n) (ss := CallSlots.restore s l xs) (rs := CallSlots.restore banks l lb) (skip := [])
+  have two := receive (n := n) (ss := restoreArgs s l xs) (rs := restoreArgs banks l lb) (skip := [])
     (single solo) ar right (Retains.same ys)
   have shrink := narrow (ss := s) (rs := banks) (skip := l++r) (n := n) (fun i hi => (edge i hi).1)
   have head := Flow.right (frame xs lb []) (Flow.right (frame ys rb []) (shrink.left tail))

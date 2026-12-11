@@ -6,7 +6,7 @@ namespace ascii
 fn decimal_width value -> digits
   digits, remaining = 0, value
   repeat
-    digits += 1
+    digits++
     remaining /= 10
   until !remaining
 
@@ -26,7 +26,7 @@ fragment AsciiDigits radix hex
 fn write_decimal dst:mutbytes at value -> end
   stop, remaining = at, value
   repeat
-    stop += 1
+    stop++
     remaining /= 10
   until !remaining
   pos, remaining = stop, value

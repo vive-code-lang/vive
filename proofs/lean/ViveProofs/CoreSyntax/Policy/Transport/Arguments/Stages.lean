@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Elaboration
+import Vive.Core.Check.Elaboration.Calls
 import ViveProofs.CoreSyntax.Types.Expression
 import ViveProofs.Text.Suffix
 
@@ -75,7 +75,7 @@ def Wired (rs : List Record) (d : Proc) (ln : Line) (methods : MethodTable) (cal
   ∃ names : List (Option String), ∃ frame operands,
     Each (Input rs d ln callee) (xs.zip callee.args) names ∧
     Each (Index frame) names.zipIdx operands ∧
-    callTypes callee frame ts (operands.map Operand.actual?) methods = .ok inferred
+    callTypes callee (.ofProc frame) ts (operands.map Operand.actual?) methods = .ok inferred
 
 theorem collect {x : List α} {f : α → σ → Result (ForInStep σ)} (steady : σ → γ) (proj : σ → Array β) (rel : α → β → Prop)
     (ok : forIn x init f = .ok out)

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.ByteTable
 import Vive.Compiler.Correspondence.Framed.Sequences
 import Vive.Compiler.Correspondence.Framed.Branches
 import Vive.Compiler.Correspondence.Framed.Returns
@@ -56,9 +57,10 @@ private def physical (site : Site) (ok : Bool) (items : List Output) : Read Unit
       effect site "move" [src, temp]
       return Publication.mk dst temp true
     | .scalar e =>
-      let temp ← temporary
+      let ty := ((← typeOf dst) <|> sig.resultType dst).getD "word"
+      let temp ← temporary ty
       let src ← valueInto e temp
-      return Publication.mk dst src false
+      return Publication.mk dst src (ty != "word")
   publish site saved
   finish site ok
 
@@ -73,10 +75,10 @@ private def localPlace (x : Local) : Read Unit := do
   match x.initial with
   | none => discard <| introduce x.token.text (ty.getD "word")
   | some input =>
-    if let some (ty,items) := ctx.calls.descriptorTable? ty input then
+    if let some (ty,items) := Surface.Frame.ByteTable.initializer? ctx.calls ty input then
       let rows ← items.mapM fun e => do
-        let e := Surface.Frame.Callables.byteRow e (← declaredType? e)
-        if e matches .name .. then word e else valueInto e (← temporary (← initialType "bytes" e))
+        let some row := Surface.Frame.ByteTable.rowValue? e (← declaredType? e) | word e
+        valueInto row (← temporary (← initialType "bytes" row))
       let home ← temporary
       effect x.token.toSite "set" [home,toString rows.length]
       let dst ← localStorage x.token.text ty

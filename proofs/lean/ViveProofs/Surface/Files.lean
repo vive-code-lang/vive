@@ -2,6 +2,7 @@
 import ViveProofs.Except
 import ViveProofs.Diagnostics.Ordered
 import Vive.Compiler.Load
+import Vive.Core.Result.Lists
 
 /-! Admission of a captured module set or an individual brace file. -/
 namespace ViveProofs.Surface
@@ -24,13 +25,6 @@ theorem modules_eq (files : Source.Files) :
     files.modules = files.texts.mapM (fun (p,t) => files.moduleAt p t) := by
   rw [Source.Files.modules,mapModules_eq]
 
-private theorem map_ok (f : α → Except String β) (xs : List α) (ys : List β) :
-    xs.mapM f = .ok ys ↔ xs.map f = ys.map Except.ok := by
-  induction xs generalizing ys with
-  | nil => cases ys <;> simp [pure, Except.pure]
-  | cons x xs ih =>
-    cases ys <;> simp [List.mapM_cons, except_bind_ok_iff, pure, Except.pure, ih]
-
 /-- Every path and its captured text resolve to the module at that position. -/
 def OrderedModules (files : Source.Files) (modules : List Source.Module) : Prop :=
   files.texts.map (fun (p,t) => files.moduleAt p t) = modules.map Except.ok
@@ -38,7 +32,7 @@ def OrderedModules (files : Source.Files) (modules : List Source.Module) : Prop 
 theorem modules_iff (files : Source.Files) (modules : List Source.Module) :
     files.modules = .ok modules ↔ OrderedModules files modules := by
   rw [modules_eq]
-  apply map_ok
+  apply Core.Result.mapM_ok_iff
 
 /-- The configured program comes from declarations of these modules. -/
 def Admitted (files : Source.Files) (configure : Core.Program → Core.Result Core.Program)

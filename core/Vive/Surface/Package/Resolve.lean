@@ -8,9 +8,6 @@ import Vive.Surface.Resolve.Rewrite
 
 namespace Vive.Surface.Package
 
-/-- A file-local procedure has a fourth component for its source path. -/
-def unitSymbol (m : Interface) (path name : String) := physicalName [m.package,m.name,path,name]
-
 def builtinType? (label : String) (mode : ParamMode) : Option Ty := do
   let binding ← Intrinsic.lookup? label
   match binding.type label,mode with
@@ -30,12 +27,12 @@ def Scope.resolveTy (s : Scope) (m : Interface) (t : TypeRef) (mode := ParamMode
   | .host n => return .host n.text
   | .result a b => return .result (← s.named m mode a.text) (← s.named m mode b.text)
 
-def Scope.resolveRef (s : Scope) (m : Interface) (r : TypeRef) (mode := ParamMode.value) : Result TypeRef := do
-  let ty ← s.resolveTy m r mode
-  match r,ty with
-  | .named n,_ => return .named {n with text := ty.spelling}
-  | .result a b,.result ta tb => return .result {a with text := ta.spelling} {b with text := tb.spelling}
-  | _,_ => return r
+private def Scope.namedToken (s : Scope) (m : Interface) (mode : ParamMode) (n : Token) : Result Token := do
+  let ty ← s.named m mode n.text
+  return {n with text := ty.spelling}
+
+def Scope.resolveRef (s : Scope) (m : Interface) (r : TypeRef) (mode := ParamMode.value) : Result TypeRef :=
+  r.mapNamesM (s.namedToken m mode)
 
 structure Names where
   scope : Scope
@@ -87,34 +84,31 @@ def Names.resolve (ctx : Names) (t : Token) : Result Token := do
 private def Names.scopedName (ctx : Names) (parameters : Array Token) (t : Token) : Result Token :=
   if parameters.any (·.text == t.text) then pure t else ctx.resolve t
 
+/-- A self-qualified type can be local. An explicit alias still takes
+    precedence, and external types use the shared public registry. -/
+private def Names.typeToken (ctx : Names) (parameters : Array Token) (mode : ParamMode) (t : Token) :
+    Result Token := do
+  -- Canonicalizing bool to Bool here would capture it under [Bool].
+  if !parameters.isEmpty && (parameters.any (·.text == t.text) || ctx.owner.builtin t.text) then return t
+  if let some (q,name) := qualified t.text then
+    if q == ctx.owner.name && !ctx.owner.imports.contains q then
+      if let some d := ctx.owner.types[name]? then
+        return {t with text := memberName ctx.owner.package ctx.owner.name d.name.text}
+  match ctx.scope.namedToken ctx.owner mode t with
+  | .ok resolved => return resolved
+  | .error reason => failAt ctx.file t.toSite "S_TYPE" reason
+
 def Names.scopedRef (ctx : Names) (parameters : Array Token) (ref : TypeRef)
-    (mode := ParamMode.value) : Result TypeRef := do
-  if parameters.isEmpty then return ← ctx.scope.resolveRef ctx.owner ref mode
-  let named := fun t : Token => do
-    -- Canonicalizing bool to Bool here would capture it under [Bool].
-    if parameters.any (·.text == t.text) || ctx.owner.builtin t.text then return t
-    let ty ← ctx.scope.named ctx.owner mode t.text
-    return {t with text := ty.spelling}
-  match ref with
-  | .named t => return .named (← named t)
-  | .result ok err => return .result (← named ok) (← named err)
-  | _ => ctx.scope.resolveRef ctx.owner ref mode
+    (mode := ParamMode.value) : Result TypeRef :=
+  ref.mapNamesM (ctx.typeToken parameters mode)
 
 def Names.rewrite (ctx : Names) (parameters : Array Token) : NameRewrite := {
   call := fun t => do
     if let some lane := Lanes.resolve? t (ctx.owner.imports.contains "lane") then return lane
     return {← ctx.scopedName parameters t with role := .spelling t.text}
-  annotation := fun t => do
-    if t.text.startsWith "Result[" then
-      if let [ok,err] := ((t.text.drop 7).dropRight 1).splitOn "," then
-        let ty ← ctx.scopedRef parameters (.result {t with text := ok} {t with text := err})
-        return {t with text := ty.spelling}
-    if ctx.owner.builtin t.text then return t
-    return ← ctx.scopedName parameters t
-  field := fun root _ => do
-    if let .name n := root then
-      if ctx.owner.imports.contains n.text then
-        failAt ctx.file n.toSite "S_UNSUPPORTED" "imported members are types or direct calls in this profile"
+  annotation := NameRewrite.localType
+    (fun t => if ctx.owner.builtin t.text then pure t else ctx.typeToken parameters .value t)
+    (ctx.scopedRef parameters ·)
 }
 
 def resolvedBody (ctx : Names) (parameters : Array Token) : FunctionBody → Result FunctionBody

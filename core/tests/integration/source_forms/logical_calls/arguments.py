@@ -493,6 +493,51 @@ fn caller ..Banks -> a b c
             path.write_text(f"places: word\n{signature}\nfn f(..Frame) -> y = x\n")
             self.assert_rejected([VIVE, "check", path], "inputs only")
 
+    def test_read_integer_reference(self):
+        fn = self.export("""type Delta = i16
+private fn read(src:&Delta): Delta = src
+fn caller(src:&Delta, low:&u8) -> signed byte less:word
+  x := read(src)?
+  let y:u8 = low
+  return x.bits, word(y), x < 0
+""", [c.POINTER(c.c_int16), BYTE])
+        assert observe(fn, c.byref(c.c_int16(-300)), c.byref(c.c_uint8(255))) == (WORD(-300).value, 255, 1)
+        self.check_framed()
+
+    def test_convert_integer_reference(self):
+        source = """type Delta = i16
+private fn read(src:&Delta): i32 = src
+private fn add(x y:i32): i32 = x + y
+fn caller(low:&Delta, high:&u16) -> a b c:word
+  x := read(low)?
+  y := add(low high)?
+  z := u8(high)?
+  return x.bits y.bits z
+"""
+        fn = self.export(source, [c.POINTER(c.c_int16), c.POINTER(c.c_uint16)])
+        low = c.byref(c.c_int16(-300))
+        assert observe(fn, low, c.byref(c.c_uint16(255))) == (WORD(-300).value, WORD(-45).value, 255)
+        assert not fn(low, c.byref(c.c_uint16(256)), *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed()
+        self.source.write_text(source.replace("z := u8(high)?", "z:u8 := high"))
+        self.assert_rejected([VIVE, "check", self.source], "'z' expects u8", "u16", "u8(high)")
+
+    def test_lend_read_only_scalar(self):
+        fn = self.export("""private fn read(src:&word): word = src
+private fn add(x y:word): word
+  first := read(&x)?
+  guard first
+  return first +% y
+fn caller(n:word) -> a b c:word
+  on fail return 0 0 n
+  twice := add(n n)?
+  fixed := add(4 4)?
+  return twice fixed n
+""", [WORD])
+        assert observe(fn, 0) == (0, 0, 0)
+        assert observe(fn, 7) == (14, 8, 7)
+        self.check_framed()
+
     def test_borrowed_role(self):
         fn = self.export("""places: word
 struct Meter value:word

@@ -25,13 +25,13 @@ theorem current (h : Layout.Derived r q es trust sums obj pub closed (some s)) (
     have valid := cover n hit m
     exact ⟨⟨r.workers.byName[n],Std.HashMap.getElem?_eq_some_getElem,hit⟩,m⟩
 
-theorem listed (old : Plans.Certificate p es trust o obj pub closed none out l ws hs) :
+theorem listed (old : Plans.Certificate p es trust ⟨o,obj,pub,closed,none⟩ out l ws hs) :
     Equivalent (Slice.objectNames out) l.entries := by
   intro n
   rw [←old.worker_request]
   simp [Slice.objectNames,Plans.Worker,and_assoc]
 
-theorem assembled (old : Plans.Certificate p es trust o obj pub closed none out l ws hs)
+theorem assembled (old : Plans.Certificate p es trust ⟨o,obj,pub,closed,none⟩ out l ws hs)
     (layout : Layout.Derived r q es trust sums obj pub closed (some s))
     (cover : Available r s) (boundary : Equivalent s.boundaries (Slice.objectNames out))
     (receipts : Unchanged l r es o out s.selected) :
@@ -45,19 +45,17 @@ theorem assembled (old : Plans.Certificate p es trust o obj pub closed none out 
 
 def before (request : LinkRequest) (units : List Vive.Compiler.Package.Unit) : Result Placement := do
   let p ← Vive.Compiler.Package.link units
-  Placement.prepare p request.exports request.trusted (request.options units).summaries (.ofList request.objectCalls)
-    (.ofList request.archiveWorkers) request.closed request.selection (request.options units).separate (request.options units).inlineCalls
+  Placement.prepare p request.exports request.trusted (request.config units)
 
 theorem run (req : LinkRequest) (units : List Vive.Compiler.Package.Unit) :
     req.compile units = (before req units >>= fun l => l.link req.exports (req.options units)) := by
   unfold LinkRequest.compile LinkRequest.planLinked plan before
-  rw [bind_assoc]
+  simp only [LinkRequest.config,bind_assoc]
 
 def pick (request : LinkRequest) (s : Selection) := {request with selection := some s}
 
 theorem initial {req : LinkRequest} (orig : req.compile units = .ok out) :
-    ∃ p l ws hs, before req units = .ok l ∧ Plans.Certificate p req.exports req.trusted (req.options units)
-      (.ofList req.objectCalls) (.ofList req.archiveWorkers) req.closed req.selection out l ws hs := by
+    ∃ p l ws hs, before req units = .ok l ∧ Plans.Certificate p req.exports req.trusted (req.config units) out l ws hs := by
   rw [run] at orig
   obtain ⟨l,read,made⟩ := Result.bind_ok orig
   obtain ⟨p,_,init⟩ := Result.bind_ok read
@@ -72,7 +70,7 @@ theorem for_keys {req : LinkRequest} (full : req.compile units = .ok out) (all :
     ∃ result, (pick req s).compile images = .ok result ∧ Payloads (Slice.select s.selected out) result := by
   obtain ⟨p,l',ws,hs,init,old⟩ := initial full
   cases Except.ok.inj (init.symm.trans prior)
-  rw [all] at old
+  rw [LinkRequest.config,all] at old
   obtain ⟨q,_,fresh⟩ := Result.bind_ok next
   obtain ⟨v,ok,same⟩ := assembled old (Layout.derived fresh) cover boundary unchanged
   refine ⟨v,?_,same⟩

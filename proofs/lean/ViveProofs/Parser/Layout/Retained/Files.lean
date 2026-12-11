@@ -95,27 +95,31 @@ theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))
   · cases cell
   obtain ⟨_,_,cell⟩ := bind_ok cell
   obtain ⟨slices,_,cell⟩ := bind_ok cell
-  rcases projection_origin cell with synthetic | ⟨proc,resolve,worker,name,same,body⟩
+  rcases projection_origin cell with synthetic | ⟨proc,lookup,worker,name,same,origin,body⟩
   · exact ⟨q,member,rfl,.inl synthetic⟩
   refine ⟨q,member,rfl,.inr ⟨proc.name,name,?_⟩⟩
+  rw [←origin]
   split at body
   · obtain ⟨_,_,body⟩ := bind_ok body
     split at body <;> cases body
   obtain ⟨_,_,body⟩ := bind_ok body
   split at body
-  · rename_i unit prepared
-    obtain ⟨env,_,body⟩ := bind_ok body
+  · rename_i doc found
+    obtain ⟨unit,_,mem,made⟩ := document_source found
+    rw [made] at body
+    dsimp only at body
+    obtain ⟨reader,mapped,body⟩ := bind_ok body
+    unfold Except.map at mapped
+    split at mapped <;> cases mapped
     obtain ⟨authored,hit,body⟩ := bind_ok body
     cases authored with
     | some a =>
       cases body
-      exact .inr ⟨unit,prepared,(registered hit).atWorker same⟩
+      exact .inr ⟨unit,Std.HashMap.mem_toList_iff_getElem?_eq_some.mp mem,(registered hit).atWorker same⟩
     | none =>
       obtain ⟨_,_,body⟩ := bind_ok body
-      split at body
-      · obtain ⟨_,_,body⟩ := bind_ok body
-        split at body <;> cases body
-      · cases body
+      obtain ⟨_,_,body⟩ := bind_ok body
+      split at body <;> cases body
   obtain ⟨_,_,body⟩ := bind_ok body
   split at body
   · rename_i doc found

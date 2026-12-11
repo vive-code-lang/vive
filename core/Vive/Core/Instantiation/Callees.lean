@@ -1,33 +1,10 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Instantiation.Selection
-import Vive.Core.IR.Program
+import Vive.Core.IR.BodyFlow
 import Vive.Core.Requirements.Predicate
 
-/-! Reachable instructions, direct calls, and their concrete type arguments. -/
+/-! Concrete callees and the type bounds of their selected implementations. -/
 namespace Vive.Core
-
-def CheckedProc.reachableMask (p : CheckedProc) : Result (Array Bool) :=
-  p.graph.flow.get.map (·.live)
-
-/-- A foreign driver has no Vive instructions. Its scoped callback still
-    contributes a call edge for specialization, fault effects and linkage. -/
-@[inline] def Proc.bodyFlow (d : Proc) (code : Array Instr)
-    (analyze : Unit → Result ProcFlow := fun _ => ProcFlow.ofCode code) : Result ProcFlow :=
-  if d.nativeLeaf.isSome || d.isMethod then .ok ⟨#[], d.callback.toList, code.isEmpty⟩
-  else analyze ()
-
-def CheckedProc.bodyFlow (p : CheckedProc) : Result ProcFlow :=
-  p.decl.bodyFlow p.code fun _ => p.graph.flow.get
-
-@[inline] def CheckedProc.filterMapReachable (p : CheckedProc) (select : Instr → Nat → Option α) :
-    Result (List α) := do
-  return ProcFlow.selectLive p.code (← p.bodyFlow).live select
-
-def CheckedProc.reachable (p : CheckedProc) : Result (List (Instr × Nat)) :=
-  p.filterMapReachable fun ins pc => some (ins, pc)
-
-def CheckedProc.allReachable (p : CheckedProc) : Result Bool := p.bodyFlow.map (·.allReachable)
-
-def CheckedProc.callSites (p : CheckedProc) : Result (List (String × List Ty)) := p.bodyFlow.map (·.calls)
 
 /-- A nominal implementation can add bounds on the arguments forwarded by its receiver. -/
 def Checked.checkMethodBounds (p : Checked) (inst target : ProcInstance) : Result Unit := do

@@ -56,12 +56,14 @@ private theorem compare_permits (r : Rule) (fn : Cmp) (a b : Arg)
   refine ⟨fun _ => rfl,fun _ => rfl,fun _ => rfl,?_,by simp [Rule.effect,writtenSlots,Rule.writes]⟩
   intro test
   change r.comparison fn a b (fn.eval l v) = true at test
-  cases h : fn.eval l v <;> rw [h] at test <;> cases fn <;> cases a <;> cases b <;>
-    simp [Rule.comparison] at test
-  all_goals
+  unfold Rule.comparison at test
+  split at test
+  · rename_i i n hit
+    obtain ⟨x,y,lo,hi,lt⟩ := strict_reads left right hit
+    simp only [Bool.and_eq_true, beq_iff_eq] at test
     obtain ⟨rfl,rfl⟩ := test
-    simp [project,seen left,seen right, IR.Cmp.eval,UInt64.lt_iff_toNat_lt,UInt64.le_iff_toNat_le] at h ⊢
-    omega
+    simpa only [project, seen lo, seen hi] using lt
+  · contradiction
 
 private theorem cleared : ({} : Effect).permits s t := by simp [Effect.permits]
 

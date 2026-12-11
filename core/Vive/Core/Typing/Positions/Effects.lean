@@ -3,6 +3,7 @@ import Vive.Core.Typing.Positions.Arguments
 import Vive.Core.Typing.Delta
 import Vive.Core.Typing.Outputs
 import Vive.Core.Typing.PermissionFacts
+import Vive.Core.Loans.Shared
 
 /-! Only constructors, moves, extractions and ticket claims may write
     a position with a declared descriptor through a primitive instruction. -/

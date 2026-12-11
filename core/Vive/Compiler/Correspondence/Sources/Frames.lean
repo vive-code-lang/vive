@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.NameIndex.FirstResult
 import Vive.Compiler.Correspondence.Catalog
 import Vive.Compiler.Correspondence.FrameReader
 import Vive.Surface.Package.FramedText
@@ -62,31 +63,49 @@ where
                          declaration := helper, signature := callee.frame, params := sig.params}
     return some (.framed child)
 
-/-- Prefer a directly named frame to its generated workers. Rebuild
-    enclosing frames only when the direct scan has no match. -/
-def chooseFrame (layouts : Thunk (Result Layouts)) (file : String) (target : Proc) (entries : Array α)
-    (read : α → Result (Option (String × Frame.Source))) : Result (Option Authored) := do
-  let mut scopes := []
-  for item in entries do
-    let some (name,source) ← read item | continue
-    if source.resolve name == some target.name then return some (.framed (← bindLayouts layouts file source))
-    if mayLift target source then scopes := source :: scopes
-  scopes.findSomeM? fun s => do lifted file target (← bindLayouts layouts file s)
-
 def familyTypes (sig : ProcedureName) (target : Proc) : List Ty :=
   if sig.floatFamily then (floatInstance? target.name).elim [] fun (_,precision) => [.fp precision]
   else []
 
-def frameSource (layouts : Thunk (Result Layouts)) (environment : Source.FrameInterface) (unit : Surface.Frame.Pending)
-    (file : String) (target : Proc) (types : Surface.Frame.TypeNames) (resolve : String → Option String) :
-    Result (Option Authored) :=
-  chooseFrame layouts file target unit.unit.declarations fun d => do
-    let some f := d.procedure | return none
-    let sig ← declaredProc f.name
-    let some body := unit.bodies[(d.header.number,d.header.column)]? | return none
-    return some (sig.name,{
-      signature := f.frame,body,types,resolve,params := sig.params
-      inst := familyTypes sig target,declaration := d,environment})
+/-- Keep the declarations with bodies in source order, including any
+    name error at its original position. A later error cannot mask an
+    earlier match. The resolver still belongs to the requesting worker. -/
+abbrev FrameEntries := Array (Result (ProcedureName × Frame.Source))
+
+def FrameEntries.of (unit : Surface.Frame.Pending) : FrameEntries :=
+  unit.unit.declarations.filterMap fun d => do
+    let f ← d.procedure
+    match declaredProc f.name with
+    | .error e => return .error e
+    | .ok sig =>
+      let body ← unit.bodies[(d.header.number,d.header.column)]?
+      return .ok (sig,{signature := f.frame,body,params := sig.params,declaration := d})
+
+/-- A reader keeps the same file and lexical scope across worker queries. -/
+structure WorkerReader where
+  read : Proc → Result (Option Authored)
+
+def instantiateFrame (scope : Frame.Source → Frame.Source) (resolve : String → Option String)
+    (target : Proc) (entry : ProcedureName × Frame.Source) : Frame.Source :=
+  {scope entry.2 with resolve,inst := familyTypes entry.1 target}
+
+/-- Prefer a directly named declaration. Only generated workers need
+    the reverse search through possible enclosing frames. -/
+def chooseFrame (layouts : Thunk (Result Layouts)) (file : String) (entries : FrameEntries)
+    (resolve : String → Option String) (scope : Frame.Source → Frame.Source := id) : WorkerReader :=
+  let named := Analysis.NameIndex.firstResult (fun entry => resolve entry.1.name) entries.toList
+  ⟨fun target => do
+    let source := instantiateFrame scope resolve target
+    if let some entry ← named.get target.name then
+      return some (.framed (← bindLayouts layouts file (source entry)))
+    entries.findSomeRevM? fun entry => do
+      let s := source (← entry)
+      unless mayLift target s do return none
+      lifted file target (← bindLayouts layouts file s)⟩
+
+def frameSource (layouts : Thunk (Result Layouts)) (environment : Source.FrameInterface) (frames : FrameEntries)
+    (file : String) (types : Surface.Frame.TypeNames) (resolve : String → Option String) : WorkerReader :=
+  chooseFrame layouts file frames resolve fun source => {source with environment,types}
 
 namespace LogicalSource
 

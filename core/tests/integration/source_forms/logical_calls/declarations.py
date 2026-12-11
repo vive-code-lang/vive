@@ -249,7 +249,7 @@ fn caller(val x) -> v
 record Item _frame0 __vive_0:word derive copy forget
 private fn claim(n) -> _frame0 __vive_0 = n, n
 private fn read_value(val item:Item) -> k
-  using fixed := 3
+  using fixed:word := 3
     with edit item as ..
       k = fixed
 fn caller(n) -> result
@@ -382,6 +382,27 @@ fn caller(val n:word) -> a b c:word
         ]:
             path.write_text(text)
             self.assert_rejected([NATIVE, "export", path, "caller", "vive_caller"], diagnostic)
+
+    def test_typed_call_conversion(self):
+        source = """private fn read(n:word): word = n
+private fn small(): u8 = 7
+fn caller(n:word) -> a b c:word
+  width:word := small()?
+  x y:u32 := u32(read(n)?)?
+  return width x y
+"""
+        fn = self.export(source, [WORD])
+        assert observe(fn, 42) == (7, 42, 42)
+        assert not fn(1 << 32, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed()
+        self.source.write_text(source.replace("u32(read(n)?)?", "read(n)?"))
+        self.assert_rejected([VIVE, "check", self.source],
+                             "'x' expects u32", "'read' returns word", "u32(value)")
+        self.source.write_text("""private fn read(n:word): word = n
+fn caller(n:word) -> a b:u32
+  return read(n)?, 0
+""")
+        self.assert_rejected([VIVE, "check", self.source], "The result expects u32", "'read' returns word")
 
     def test_local_types(self):
         (self.work / "lane.vive").write_text("""types Lane: Packet Header

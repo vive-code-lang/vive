@@ -53,8 +53,7 @@ private theorem label_at (ts : Array Token) (inside : i < ts.size) :
 def fragment (codes : Codes) (path : String) (before : List Token) (t : Token)
     (family member : String) (read := CodeRead.ordinal) (reader : Option ColumnReader := none) : Except String (List Token) :=
   match group? codes family with
-  | none => failAt path t.toSite "S_SYNTAX" (if member == "[" then s!"unknown code family '{family}'"
-      else s!"unknown code '{family}::{member}'")
+  | none => failAt path t.toSite "S_SYNTAX" (codes.unknownFamily family (if member == "[" then none else some member))
   | some group =>
     if member = "[" ∧ before.getLast?.any (·.text == "in") then .ok [{t with text := "["}]
     else if member = "*" then

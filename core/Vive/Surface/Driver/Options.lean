@@ -25,22 +25,13 @@ def commands := ["check","api","signature","emit-core","emit-core-export","emit-
 
 private def argument (text : String) : Bool := !text.startsWith "--" && text != "-o"
 
-/-- Accept the same unquoted inputs as package calls, or one JSON array. -/
-private def inputArray (args : List String) : Except String (Array Json) := do
-  let values : List Json ← args.mapM fun arg => do
-    if let some n := arg.toInt? then return integerJson n
-    if arg.startsWith "hex:" || arg.startsWith "span:" then return .str arg
-    Json.parse arg
-  match values with
-  | [.arr xs] => return xs
-  | _ => return values.toArray
-
 private partial def flags (o : Options) : List String → Except String Options
   | [] => return o
   | "--within" :: _ => throw "--within requires core-api"
   | "--inputs" :: rest => do
     let (values,rest) := rest.span argument
-    flags {o with inputs := ← inputArray values} rest
+    let inputs ← inputResult "<source>" (Site.atPosition 1 1) (inputArray values)
+    flags {o with inputs} rest
   | key :: v :: rest => do
     let o ← match key with
       | "--entry" => pure {o with entry := some v}

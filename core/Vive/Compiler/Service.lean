@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Entry
+import Vive.Compiler.Service.Launch
 import Vive.Core.SSA.Build
 import Vive.Runtime.Observation
 import Vive.Core.Reference.Scheduler.Execution
@@ -12,9 +13,8 @@ def run (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) : Fronten
   let graph := graph.declineAssembly
   let (root,grants) ← entry graph
   let count := root.decl.args.length
-  let policy : Core.RunPolicy := {maxElements := if cfg.allocation then ({} : Core.RunPolicy).maxElements else 0}
-  let out ← Core.Reference.Scheduler.execute graph root (Array.replicate count none) grants cfg policy 100000
-    {regions := graph.byteData.map ByteArray.mk}
+  let out ← Core.Reference.Scheduler.execute graph root (Launch.args root) grants cfg
+    (Launch.policy cfg) Worker.fuel (Launch.memory graph)
   match out.stop with
   | .fault message => throw message
   | .returned ok slots =>

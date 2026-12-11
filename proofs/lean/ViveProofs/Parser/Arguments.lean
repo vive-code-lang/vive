@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Lists
 import ViveProofs.Parser.Path
 import ViveProofs.Parser.Arguments.Fill
 
@@ -12,17 +13,10 @@ open Vive.Surface.Parser (applicationName primary recordCall)
 open Pass.Recursion (loop)
 open scoped Pass.Recursion
 
-inductive Argument (child : ExprRule) (args : Array Expr) (s : Cursor) :
-    ForInStep (Array Expr) → Cursor → Prop
-  | last (value : child 1 s e t) (end_ : (token t).text ≠ ",") :
-      Argument child args s (.done (args.push e)) t
-  | more (value : child 1 s e t) (comma : (token t).text = ",") :
-      Argument child args s (.yield (args.push e)) (advance t)
-
 /-- The input begins just after the opening parenthesis. -/
 inductive Arguments (child : ExprRule) (s : Cursor) : Array Expr → Cursor → Prop
   | empty (close : (token s).text = ")") : Arguments child s #[] (advance s)
-  | nonempty (first : (token s).text ≠ ")") (items : Steps (Argument child) #[] s args t)
+  | nonempty (first : (token s).text ≠ ")") (items : Separated (child 1) s args.toList t)
       (close : (token t).text = ")") : Arguments child s args (advance t)
 
 def recording (name : Token) (s : Cursor) :=
@@ -104,20 +98,13 @@ inductive Reference (child : ExprRule) (s : Cursor) : Expr → Cursor → Prop
       (values : Arguments child (recording (callName (token s) xs.toArray) (advance u)) args t) :
       Reference child s (.call (callName (token s) xs.toArray) args) t
 
-theorem Lifts.argument {child other : ExprRule} (f : Lifts (child 1) (other 1) lo hi) (xs) :
-    Lifts (Argument child xs) (Argument other xs) lo hi := by
-  intro s y t h
-  cases h with
-  | last val close => exact (f val).map fun v => .last v close
-  | more val comma => exact ((f val).after .advance).map fun v => .more v comma
-
 theorem Lifts.arguments {child other : ExprRule} (f : Lifts (child 1) (other 1) lo hi) :
     Lifts (Arguments child) (Arguments other) lo hi := by
   intro s x t h
   cases h with
   | empty close => exact .known .advance (.empty close)
   | nonempty start args close =>
-    exact ((steps f.argument args).after .advance).map fun xs => .nonempty start xs close
+    exact ((f.separated args).after .advance).map fun xs => .nonempty start xs close
 
 theorem Lifts.reference {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) :
     Lifts (Reference child) (Reference other) lo hi := by
@@ -206,48 +193,28 @@ theorem Lifts.callActual {child other : ExprRule} (f : Lifts (child 1) (other 1)
   intro s x t h
   unfold CallActual at h ⊢
   split <;> rename_i selected <;> simp only [selected,Bool.false_eq_true,↓reduceIte] at h
-  · obtain ⟨key,_,value,rfl⟩ := h
-    exact ((f value).before (Span.advance.trans .advance)).map fun arg => ⟨key,_,arg,rfl⟩
+  · obtain ⟨_,_,label,_,value,rfl⟩ := h
+    exact ((f value).before label.span).map fun arg => ⟨_,_,label,_,arg,rfl⟩
   split <;> rename_i selected <;> simp only [selected,Bool.false_eq_true,↓reduceIte] at h
   · exact .known h.span h
   · exact f h
 
-private def arg (logical : Bool) (xs : Array Expr) : Parse (ForInStep (Array Expr)) := do
-  let e ← Parser.argument logical
-  if ← accept "," then return .yield (xs.push e)
-  return .done (xs.push e)
+private theorem list_iff : Reads (Parser.commaList (Parser.argument mode)) s xs t ↔
+    Separated (CallActual mode ReadExpr 1) s xs.toList t := by
+  rw [commaList_iff]
+  exact ⟨fun h => h.map (fun _ _ _ => argument_iff.mp), fun h => h.map (fun _ _ _ => argument_iff.mpr)⟩
 
-private theorem arg_iff (mode xs s y t) : Reads (arg mode xs) s y t ↔ Argument (CallActual mode ReadExpr) xs s y t := by
-  rw [arg, reads_bind]
-  simp only [argument_iff, accept_bind, reads_pure, pure_bind, ↓reduceIte, Bool.false_eq_true]
+private theorem arguments_iff : Reads (Parser.arguments (Parser.argument mode)) s xs t ↔
+    Arguments (CallActual mode ReadExpr) s xs t := by
+  simp [Parser.arguments, list_iff, and_assoc, exists_and_left]
   constructor
-  · rintro ⟨_, _, value, ⟨comma,rfl,rfl⟩ | ⟨end_,rfl,rfl⟩⟩
-    · exact .more value comma
-    · exact .last value end_
-  · intro h
-    cases h with
-    | more value comma => exact ⟨_, _, value, .inl ⟨comma, rfl, rfl⟩⟩
-    | last value end_ => exact ⟨_, _, value, .inr ⟨end_, rfl, rfl⟩⟩
-
-private def parseArguments (logical : Bool) : Parse (Array Expr) := do
-  if ← accept ")" then return #[]
-  let result ← loop (arg logical) #[]
-  expect ")"
-  return result
-
-private theorem arguments_iff : Reads (parseArguments mode) s xs t ↔ Arguments (CallActual mode ReadExpr) s xs t := by
-  rw [parseArguments, accept_bind]
-  simp only [reads_bind, reads_expect, reads_pure, pure_bind, ↓reduceIte,
-    Bool.false_eq_true, loop_iff, Steps.congr (arg_iff mode)]
-  simp [and_assoc, exists_and_left]
-  constructor
-  · rintro (⟨close, rfl, rfl⟩ | ⟨start, _, _, items, close, rfl, rfl⟩)
-    · exact .empty close
+  · rintro (⟨start,_,_,items,close,rfl,rfl⟩ | ⟨close,rfl,rfl⟩)
     · exact .nonempty start items close
+    · exact .empty close
   · intro h
     cases h with
-    | empty close => exact .inl ⟨close, rfl, rfl⟩
-    | nonempty start items close => exact .inr ⟨start, _, _, items, close, rfl, rfl⟩
+    | empty close => exact .inr ⟨close,rfl,rfl⟩
+    | nonempty start items close => exact .inl ⟨start,_,_,items,close,rfl,rfl⟩
 
 private theorem ite_bind {cond : Prop} (p q : Parse α) (f : α → Parse β) [Decidable cond] :
     ((if cond then p else q) >>= f) = (if cond then p >>= f else q >>= f) := by
@@ -263,10 +230,10 @@ private theorem implementation {word : String} (name : word ∉ headWords) (digi
       if ← accept "(" then
         let fn := callName root xs
         recordCall fn
-        return .call fn (← parseArguments mode)
+        return .call fn (← Parser.arguments (Parser.argument mode))
       return (← get).fieldExpr root xs) := by
   rw [primary] <;> try solve | intro h; subst word; simp [headWords] at name
-  unfold field parseArguments arg Vive.Surface.Parser.arguments
+  unfold field
   simp only [Token.isDecimal,Token.isBase10, digit, plain, Bool.false_and, Bool.false_eq_true, ↓reduceIte, bind_assoc, ite_bind,
     pure_bind, forIn_eq]
 
@@ -317,9 +284,8 @@ theorem contextual_iff : Reads (primary (token s) true ".") s e t ↔ Contextual
   have impl : primary (token s) true "." = (do
       discard take
       expect "("
-      return .call (token s) (← parseArguments true)) := by
+      return .call (token s) (← Parser.arguments (Parser.argument true))) := by
     rw [primary]
-    unfold parseArguments arg Vive.Surface.Parser.arguments
     simp only [Bool.false_eq_true,↓reduceIte,bind_assoc,ite_bind,pure_bind,forIn_eq]
   rw [impl]
   simp [Contextual,reads_bind,reads_discard,arguments_iff,and_assoc,exists_and_left,eq_comm]
@@ -414,14 +380,9 @@ theorem selection_lifts {child other : ExprRule} (f : Lifts (child 1) (other 1) 
     exact ((pass.arguments vals).before ((name.span.trans .advance).trans (recording_span _ _))).map
       fun args => .method on name open_ args
 
-private theorem frame_args_eq (mode : Bool) : Parser.arguments (Parser.argument mode) = parseArguments mode := by
-  unfold Parser.arguments parseArguments arg
-  simp only [forIn_eq,bind_assoc,pure_bind]
-
 theorem selection_iff :
     Reads (Parser.selectMember base key mode (Parser.argument mode)) s e t ↔ Selection mode ReadExpr base key s e t := by
   unfold Parser.selectMember
-  rw [frame_args_eq]
   simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
   cases active : base.methodCandidate mode (token s)
   · simp only [Bool.false_eq_true,↓reduceIte,reads_pure]

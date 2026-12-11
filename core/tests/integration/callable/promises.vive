@@ -1,0 +1,20 @@
+interface Read
+  fn version [deadlock_free](self:&Self, id:word) -> :word
+
+record Cell<T> version:word payload:T
+
+fn current<U>(x:&Cell<U>, id:word) -> :word = x.version
+impl<T> Read for Cell<T>
+  version = current
+
+extern c threadsafe acquire(id:word) = external_lock effect lock.acquire@id
+extern c threadsafe release(id:word) = external_unlock effect lock.release@id
+
+fn helper(x:&Cell<word>, id:word) -> :word
+  invoke acquire(id)?
+  n = x.version
+  invoke release(id) either
+  return n
+
+fn locked(x:&Cell<word>, id:word) -> :word = helper(x,id)?
+bind current<word> locked

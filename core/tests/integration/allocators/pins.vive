@@ -68,7 +68,7 @@ fn keep_pins(edit pins:slots<PagePin>, next:word)
 
 fn remember(edit windows:slots<Window<word>>, i page count:word)
   retain(page)?
-  item:Window<word> := Window(PagePin(page), count)
+  item := Window(PagePin(page), count)
   on fail drop(item)
   windows.store(i, move item)?
 
@@ -209,7 +209,7 @@ fn update_inline(i n:word) -> observed:word
 
 fn resize_box(count:word)
   let box:cell<Window<word>>
-  row := Window<word>(claim(1)?, 7)
+  row := Window(claim(1)?, 7)
   if try cell.new(box, row)
     using box
     resize(edit box[0], count)?
@@ -296,8 +296,7 @@ fn inspect_table(index:word) -> value:word
   map_page(edit table.address, edit table.count)?
   rows := page_table(&table)?
   if index == rows.len return rows.len
-  row = rows[index]
-  return row[0]
+  return rows[index][0]
 
 private note_page(edit item:Window<word>, take pin:PagePin, accept:word)
   using pin

@@ -1,4 +1,5 @@
 import Vive.Analysis.NameIndex
+import Vive.Analysis.Membership
 import Vive.Core.StagedResults
 
 namespace Vive.Core.ValueInputs
@@ -9,7 +10,7 @@ private def copySlot (name : String) := s!"(value copy {name})"
 open Analysis (NameIndex)
 
 private abbrev membership (xs : List String) : NameIndex Bool :=
-  NameIndex.withMembers xs.length xs NameIndex.mk
+  Analysis.withMembers xs.length xs NameIndex.mk
 
 /-- Give each new value binding private storage. Labels skip the entry copies on a back edge. -/
 def copyInputs (d : Proc) (names : List String) : Result Proc := do
@@ -47,7 +48,7 @@ private def hasCopies (d : Proc) :=
       let slot := copySlot name
       d.locals.any (·.name == slot)
     | inputs =>
-      NameIndex.withMembers inputs.length (d.locals.map (·.name)) fun known =>
+      Analysis.withMembers inputs.length (d.locals.map (·.name)) fun known =>
         inputs.all (fun name => known (copySlot name))
 
 /-- A reified body supplies the private entry copies in its existing
@@ -94,8 +95,8 @@ private def preparedNames (values staged : List String) : Names :=
 def validStaging (d : Proc) : Bool :=
   d.stagedResults.isEmpty ||
     let width := d.args.length
-    NameIndex.withMembers width d.valueInputs fun value =>
-    NameIndex.withMembers width d.stagedResults fun staged =>
+    Analysis.withMembers width d.valueInputs fun value =>
+    Analysis.withMembers width d.stagedResults fun staged =>
     d.args.all fun s =>
       if staged s.name && !value s.name then
         !(s.binding matches some (.value _)) &&

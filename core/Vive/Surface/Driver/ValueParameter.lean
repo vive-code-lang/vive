@@ -10,7 +10,9 @@ def value (name ty : String) (mode : ParamMode) : SignatureParameter :=
   { name, type := ty, mode := access }
 
 /-- A package member or a numeric scheme publishes its complete input type. -/
-def declared (p : ParamDecl) : SignatureParameter :=
-  value p.name.text (p.type.get!.spelling ++ (p.origin.map ("@" ++ ·.text)).getD "") p.mode
+def declaredWith (spelling : TypeRef → String) (p : ParamDecl) : SignatureParameter :=
+  value p.name.text (spelling p.type.get! ++ (p.origin.map ("@" ++ ·.text)).getD "") p.mode
+
+def declared := declaredWith TypeRef.spelling
 
 end Vive.Surface.Driver.SignatureParameter

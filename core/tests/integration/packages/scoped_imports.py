@@ -609,7 +609,7 @@ fn sum() -> n:word
     assert "prefixes@1" not in invoke(app)["admitted_packages"]
     # Both a file-level selection and an interpolated static selector
     # disappear before body lowering. Their provider choices still matter.
-    for declaration, reason in (("struct SignalPhase id:word", "unknown code family 'Phase'"),
+    for declaration, reason in (("struct SignalPhase id:word", "ambiguous short name 'Phase'"),
                                 ("struct Leaf missing:word", "unknown code 'Canon::missing'")):
         other.write_text(declaration + "\n")
         for cache in ("cache", "cold"):
@@ -617,12 +617,28 @@ fn sum() -> n:word
     other.write_text("codes Phase = Busy=2 Ready=4\n")
     assert invoke(app, "run", "--entry", "phase", "--inputs", "0")["result"] == 4
     other.write_text("codes SignalPhase = Busy=2 Ready=4\n")
-    invoke(app, error="unknown code family 'Phase'")
+    invoke(app, error="ambiguous short name 'Phase'")
     source = app / "lib.vive"
     source.write_text("types Lane: Phase\n" + body)
     assert invoke(app, "run", "--entry", "phase", "--inputs", "0")["result"] == 9
     source.write_text(source.read_text().replace("codes: Phase::*", "codes: Phase::* LanePhase"))
     invoke(app, error="duplicate code family")
+
+    # A record and a code family both supply iterable names.
+    other.write_text("struct SignalPhase id:word\n")
+    loop = """types Lane: *
+types Signal: *
+fn count(): word
+  total := 0
+  static for item in Phase
+    total += 1
+  return total
+"""
+    source.write_text(loop)
+    invoke(app, error="ambiguous short name 'Phase'")
+    for owner, count in (("Lane", 2), ("Signal", 1)):
+        source.write_text(f"types {owner}: Phase\n" + loop)
+        assert invoke(app, "run", "--entry", "count")["result"] == count
 
 
 def explicit_selections(work):
@@ -945,7 +961,63 @@ def physical_import_qualifiers(work):
         invoke(pkg, error="ambiguous import qualifier 'p'")
 
 
+def qualifier_and_local_value(work):
+    package(work, "pairs", """module pairs;
+pub domain N = 0..9;
+pub record Pair { a:N; b:N; }
+pub next(n:N)->N { return n; }
+""", module="pairs")
+    client = package(work, "pair_client", """module client;
+import pairs as p;
+pub read(n:p.N)->p.N {
+    p := p.Pair(n,2);
+    return p.next(p.a);
+}
+""", "pairs", module="client")
+    assert invoke(client, "run", "--entry", "client.read", "--inputs", "5")["result"] == 5
+
+
+def registered_type_annotations(work):
+    package(work, "numbers", """module digits;
+pub domain N=0..9;
+domain Hidden=0..1;
+pub next(n:N)->N { return n; }
+""", module="digits")
+    source = """module reader;
+domain Flag=0..1;
+yes(x:reader.Flag)->Bool { return x==1; }
+pub read(n:digits.N)->digits.N {
+    copy:numbers.digits.N := n;
+    flag:reader.Flag := 1;
+    if yes(flag) { return copy; }
+    return 0;
+}
+"""
+    client = package(work, "type_reader", source, "numbers", module="reader")
+    assert invoke(client, "run", "--entry", "reader.read", "--inputs", "7")["result"] == 7
+    unit = client / "lib.vive"
+    unit.write_text(source.replace("return copy;", "return digits.next(copy);"))
+    invoke(client, error="module digits is not imported")
+    unit.write_text(source.replace("numbers.digits.N", "digits.Hidden"))
+    invoke(client, error="lib.vive:5:10: S_TYPE: unknown or private shared type digits.Hidden")
+
+
 def logical_ambiguity(work):
+    # The second supplier's dotted module name is also an exact
+    # package-qualified spelling in the first supplier.
+    package(work, "alpha", "module x; pub f(b:Bool)->Bool { return b; }", module="x")
+    package(work, "beta", "module alpha.x; pub f(b:Bool)->Bool { return !b; }", module="alpha.x")
+    client = package(work, "qualified", """module consumer;
+import alpha.x;
+import beta.alpha.x as other;
+pub both(b:Bool)->Bool { return x.f(b) && !other.f(b); }
+""", "alpha", "beta", module="consumer")
+    assert invoke(client, "run", "--entry", "consumer.both", "--inputs", "1")["result"] == 1
+    package(work, "beta.alpha", "module x; pub f(b:Bool)->Bool { return b; }", module="x")
+    spec = client / "vive.toml"
+    spec.write_text(spec.read_text().replace("[dependencies]", '[dependencies]\n"beta.alpha"="../beta.alpha"'))
+    invoke(client, error="ambiguous imported module beta.alpha.x")
+
     source = "module m; pub f(x:Bool)->Bool { return x; }"
     package(work, "one", source, module="m")
     package(work, "two", "module z; pub f(x:Bool)->Bool { return x; }", module="z")
@@ -1061,10 +1133,10 @@ if __name__ == "__main__":
         (sibling_files, layout_imports, layout_peer, callable_peer, layout_origins, public_imports),
         (public_templates, fragment_lookups, private_constructor_lookup, public_signatures,
          first_publication, table_dependencies),
-        (typed_empty, child_fields, opened_types, type_namespaces, opened_families),
+        (typed_empty, child_fields, opened_types, type_namespaces, registered_type_annotations, opened_families),
         (opened_calls, explicit_selections, packed_diamond, receiver_calls, receiver_namespaces,
          qualified_receivers, projected_inputs, conversion_input),
-        (scope, shared_numeric_predicate, physical_import_qualifiers, logical_ambiguity,
+        (scope, shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value, logical_ambiguity,
          policy_diamond, open_receiver, private_fault, export_promises),
     )
     print("Scoped aliases, missing calls and specialized policy edits passed.")

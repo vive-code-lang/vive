@@ -53,8 +53,5 @@ theorem resolve (h : Container k) :
     conv => lhs; expose_reader
     dsimp only
     repeat' rw [dif_neg (h.avoids (by decide))]
-    conv => lhs; expose_reader
-    dsimp only
-    repeat' rw [dif_neg (h.avoids (by decide))]
 
 end ViveProofs.CoreSyntax.StorageOp.Container

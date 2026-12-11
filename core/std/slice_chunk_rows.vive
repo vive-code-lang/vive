@@ -64,7 +64,7 @@ fn slice_chunk_row<T> edit data edit rows val index -> row:slice<T>
 method visit_mut_chunk_rows<P,T>(rows remainder:mutslice<T> shape:ChunkRowShape state:P) ok = err =
 
 private fn reverse_mut_rows<P,T> edit remainder rows:mutslice<T> edit shape:ChunkRowShape edit state
-  invoke visit_mut_chunk_rows rows remainder shape state ?
+  visit_mut_chunk_rows .. ?
 
 namespace slice
 

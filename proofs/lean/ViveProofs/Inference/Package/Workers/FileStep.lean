@@ -11,7 +11,7 @@ namespace ViveProofs.Inference.Package.Workers
 
 open Vive.Surface Vive.Surface.Elaboration
 
-open Vive.Surface.Package (InputFile CompiledFiles localPath? annotate)
+open Vive.Surface.Package (InputFile CompiledFiles SourcePaths annotate)
 open Vive.Core.Result (bind_ok)
 open Vive.Source (Declaration)
 
@@ -65,7 +65,7 @@ private inductive Edit (files : Array InputFile) (names : Labels) (sealed : Seal
   | place (disk : String) (selected : localPath? files row.1 = some disk) (exists_ : contents wrappers row ≠ #[])
       (stored : out.compiled = deposit before disk (records names sealed wrappers row))
 
-private theorem edit (ok : CompiledFiles.place files wrappers names sealed before row = .ok out) :
+private theorem edit (ok : CompiledFiles.place (SourcePaths.ofFiles files) wrappers names sealed before row = .ok out) :
     Edit files names sealed wrappers before out row := by
   unfold CompiledFiles.place at ok
   dsimp only at ok
@@ -81,13 +81,13 @@ private theorem edit (ok : CompiledFiles.place files wrappers names sealed befor
     cases ok
     exact .place disk path (fun absent => h (Array.isEmpty_iff.mpr absent)) rfl
 
-theorem step_ready (ok : CompiledFiles.place files wrappers names sealed before row = .ok out) : Ready files wrappers row := by
+theorem step_ready (ok : CompiledFiles.place (SourcePaths.ofFiles files) wrappers names sealed before row = .ok out) : Ready files wrappers row := by
   intro nonempty
   cases edit ok with
   | skip empty => contradiction
   | place disk hit => exact ⟨disk,hit⟩
 
-theorem update (ok : CompiledFiles.place files wrappers names sealed before row = .ok out) (h : Lookup before groups) :
+theorem update (ok : CompiledFiles.place (SourcePaths.ofFiles files) wrappers names sealed before row = .ok out) (h : Lookup before groups) :
     Lookup out (fun disk => groups disk ++ sent files names sealed wrappers row disk) := by
   intro disk
   cases edit ok with

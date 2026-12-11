@@ -1,24 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Arena.Operands
 import Vive.Core.Reference.FrameOccupancy.Arena.Parallel
 import Vive.Core.Destination.Worker
 
 /-! Whole-program reservation accounting for a scoped arena. Calls can
     move tickets between slots. Threads may share the arena view. -/
 namespace Vive.Core.Reference.Ownership.Arena.Linear
-
-inductive Role where
-  | pool | view | ticket
-  deriving DecidableEq, Repr
-
-def role (d : Proc) (i : Nat) : Option Role :=
-  match (Check.slotAt d i).ty with
-  | .destinations _ => some .pool
-  | .ref (.destinations _) => some .view
-  | .destination _ => some .ticket
-  | _ => none
-
-def registers (d : Proc) := (List.range d.slots.length).filter fun i => (role d i).isSome
-def arguments (d : Proc) := (registers d).filter fun i => i < d.args.length
 
 inductive Key where
   | invalid | owner | ticket (index : Nat)

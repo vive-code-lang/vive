@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Module.Binding
 import ViveProofs.Parser.Family.Loader.Header
 import ViveProofs.Parser.Family.Loader.Interface
 
@@ -28,7 +29,7 @@ private def expansions (f : Files) (env : FamilyMap) :=
 
 def plans (f : Files) (env : FamilyMap) (focus : Option String) (seed : Callables) (base : Types) : Except String Vive.Source.HeaderScopes :=
   let sources := expansions f env
-  let scopes := (callers f focus seed).map fun path => (path,Thunk.mk fun _ => Vive.Source.reachableFiles f.dependencies path)
+  let scopes := (callers f focus seed).map fun path => (path,Vive.Source.importsFor f.dependencies path)
   let types := f.headerTypes (f.nominalScope sources scopes) seed base (f.dimensions sources {})
   f.headerScopes sources types {} (Thunk.mk fun _ => f.publicImports)
 
@@ -184,7 +185,7 @@ theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol 
       rw [plan]
       exact completed loaded finished
     · let keys := callers linked focus seed
-      let bindPath := fun file => (file,Thunk.mk fun _ => Vive.Source.reachableFiles linked.dependencies file)
+      let bindPath := fun file => (file,Vive.Source.importsFor linked.dependencies file)
       have proj : (keys.map bindPath).map Prod.fst = keys := by
         rw [List.map_map]
         exact List.map_id keys

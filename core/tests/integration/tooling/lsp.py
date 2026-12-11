@@ -146,6 +146,18 @@ def session(work):
     rate = "fn probe(x) => rate(x, fee: 5)?"
     open_file("rates", "defaults word wrapping\nfn rate(x, base fee=2) => x + base + fee\n" + rate)
     ask(36, "signatureHelp", "rates", 2, rate.index("5"))
+    qualified = "fn probe ..left:Pair ..right:Pair => score(.., right.y: 5)?"
+    frame = "  score(seed 2 3, right.y: 4, value: result, code: why)?"
+    bundle = "fn bundle ..a:Pair ..b:Pair => score(..a, ..b, y: 6, 5)?"
+    open_file("groups", "defaults word wrapping\nsignature Pair x y\n"
+              "fn score(..left:Pair, ..right:Pair, fee=3) -> value ! code\n"
+              "  if !left.x fail 9\n  return left.x + right.y + fee\n"
+              f"{qualified}\nfn propagate seed -> result\n{frame}\n{bundle}\n")
+    ask(86, "signatureHelp", "groups", 5, qualified.index("5"))
+    ask(87, "signatureHelp", "groups", 7, frame.index("why"))
+    ask(88, "signatureHelp", "groups", 8, bundle.index("6"))
+    ask(89, "signatureHelp", "groups", 8, bundle.index("5"))
+    ask(90, "signatureHelp", "groups", 7, frame.index("3"))
     open_file("owner", "private record State open in sibling.vive read count:word held:word\n")
     for n, file in [(31, "sibling"), (32, "reader")]:
         open_file(file, "imports owner\nfn size(item:&State) -> n:word\n  return item.count\n")
@@ -157,6 +169,31 @@ def session(work):
     ask(33, "hover", "cells", 2, len("  guard raw."))
     ask(34, "definition", "cells", 3, len("  return octets."))
     ask(35, "completion", "cells", 3, len("  return octets.LE"))
+    props = ("record Box data:buffer<u8>\nvariant Flag = Idle | Active\n"
+             "fn size(input:bytes, box:&Box, state:&Flag): word\n")
+    body = "  return box.data.capacity + input.len + state.tag"
+    open_file("props", props + body)
+    ask(42, "completion", "props", 3, body.index("len"))
+    ask(43, "completion", "props", 3, body.index("tag"))
+    change("props", 2, props + "  return box.data.")
+    ask(44, "completion", "props", 3, len("  return box.data."))
+    open_file("helper", "module helper; pub keep(x:Bool)->Bool !{spawn} {return x;}\n"
+              "pub record Pair { n:word; }\n"
+              "pub fn first(item:ref<Pair>) -> y:word = item.n;\n")
+    open_file("mixed", "module mixed; import helper as h; import helper as longer;\n"
+              "pub run(x:Bool)->Bool !{spawn} {return h.keep(x);}\n"
+              "pub fn copy(item:ref<longer.Pair>) -> y:word = h.first(item)?;\n")
+    call = len("pub run(x:Bool)->Bool !{spawn} {return ")
+    ask(37, "signatureHelp", "mixed", 1, call + len("h.keep("))
+    ask(38, "definition", "mixed", 1, call + 3)
+    ask(39, "completion", "mixed", 1, call)
+    ask(47, "signatureHelp", "mixed", 2, len("pub fn copy(item:ref<longer.Pair>) -> y:word = h.first("))
+    ask(50, "definition", "mixed", 2, len("pub fn copy(item:ref<longer."))
+    open_file("compact", "module compact;\n"
+              "pub prefer[T](x:T,y:T)->T {return x;}\n"
+              "pub present(view data:Bytes)->Bool {return true;}\n")
+    ask(48, "hover", "compact", 1, 5)
+    ask(49, "hover", "compact", 2, 5)
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -164,6 +201,15 @@ def session(work):
     errors = {m["id"]: m["error"]["message"] for m in messages if "error" in m}
     assert set(errors) == {14} and "missing" in errors[14], errors
     values = {m["id"]: m["result"] for m in messages if "result" in m}
+    assert values[37]["signatures"][0]["label"] == "h.keep(x: Bool) -> Bool !{spawn}", values[37]
+    start = len("module helper; pub ")
+    assert values[38] == {**doc("helper"), "range": {"start": at(0, start), "end": at(0, start + 4)}}
+    helpers = [s["label"] for s in values[39] if "keep" in s["label"] or "surface_link" in s["label"]]
+    assert sorted(helpers) == ["h.keep", "longer.keep"], helpers
+    assert values[50] == {**doc("helper"), "range": {"start": at(1, 11), "end": at(1, 15)}}
+    assert values[47]["signatures"][0]["parameters"][0]["label"] == "item: ref<h.Pair>", values[47]
+    assert values[48]["contents"]["value"] == "prefer[T](x: T, y: T) -> T"
+    assert values[49]["contents"]["value"] == "present(view data: Bytes) -> Bool"
     assert {v["label"] for v in values[31]} == {"item.count", "item.held"}, values[31]
     assert [v["label"] for v in values[32]] == ["item.count"], values[32]
     assert "a.increment" in values[12]["signatures"][0]["label"], values[12]
@@ -191,7 +237,8 @@ def session(work):
     assert "u16le at byte 3" in values[21]["contents"]["value"], values[21]
     assert [s["label"] for s in values[22]] == ["raw.Packet.marker", "raw.Packet.samples"], values[22]
     assert values[23] == values[19] and values[24]["contents"] == values[21]["contents"]
-    sample, = values[25]
+    assert {".len", ".stride"} <= {item["label"] for item in values[25]}
+    sample = next(item for item in values[25] if item["label"] == ".samples")
     assert sample["textEdit"] == dict(range=dict(start=at(3, len(select) - 1), end=at(3, len(select))),
                                       newText=".samples")
     assert not values[26], values[26]
@@ -201,11 +248,19 @@ def session(work):
     row = (work / "byte_layouts.vive").read_text().splitlines()[start["line"]]
     assert row[start["character"]:end["character"]] == "LE{width}"
     assert "octets.LE32" in [s["label"] for s in values[35]], values[35]
+    assert {s["label"] for s in values[42]} == {"input.len", "input.stride"}, values[42]
+    assert {s["label"] for s in values[43]} == {"state.tag"}, values[43]
+    assert {s["label"] for s in values[44]} == {"box.data.len", "box.data.capacity"}, values[44]
     for id in (27, 28):
         assert values[id]["activeParameter"] == 2, values[id]
         inputs = values[id]["signatures"][0]["parameters"]
         assert len(inputs) == 3 and inputs[0]["label"].startswith("edit acc"), inputs
     assert values[36]["activeParameter"] == 2, values[36]
+    assert values[86]["activeParameter"] == 3, values[86]
+    assert values[87]["activeParameter"] == 6, values[87]
+    assert values[87]["signatures"][0]["label"].count("right.y") == 3, values[87]
+    active = [values[n]["activeParameter"] for n in (88, 89, 90)]
+    assert active == [3, 4, 2], active
     assert values[30]["contents"]["value"] == values[27]["signatures"][0]["label"]
     assert values[29]["activeParameter"] == 2 and len(values[29]["signatures"][0]["parameters"]) == 4
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]

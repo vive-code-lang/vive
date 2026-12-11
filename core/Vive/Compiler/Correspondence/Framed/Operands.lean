@@ -5,7 +5,8 @@ import Vive.Source.Float
 import Vive.Surface.Bounds
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.ConstructorShape
-import Vive.Surface.Frame.Host
+import Vive.Surface.Frame.Projection
+import Vive.Surface.Host.Path
 import Vive.Surface.Frame.PlaceBinding
 
 namespace Vive.Compiler.Correspondence.Framed
@@ -18,6 +19,7 @@ def address (e : Expr) : Read (String × List String) := do
 
 def declaredType? (e : Expr) : Read (Option Core.Ty) := do
   let calls := (← read).calls
+  if ← Surface.Frame.readsByteColumn indexedTable? e then return some .bytes
   if let some path := components e then
     return (← nameType (".".intercalate path)).bind calls.storageType?
   let some p ← selected? e | return none
@@ -56,7 +58,8 @@ def byteAccess (e : Expr) : Read (Expr × Nat) := do
   if let some (src,field) ← packedMember? e then
     if field.offset.isNone then
       return (.field src (e.site.token field.format.spelling),field.format.layout.bytes)
-  let extent ← if e matches .window .. then (← read).calls.byteReceiver? declaredType? e
+  let extent ← if ← Surface.Frame.readsByteColumn indexedTable? e then pure (some (e,Core.Ty.bytes))
+    else if e matches .window .. then (← read).calls.byteReceiver? declaredType? e
     else byteProjection? e
   if let some (base,.bytes) := extent then
     return (.field base (base.site.token "u8"), 1)
@@ -71,8 +74,10 @@ def initialType (ty : String) (e : Expr) : Read String := do
   let s ← get
   return ctx.calls.initialType ctx.source.signature s.scope.names.place (s.types[·]?) ty e
 
-def heldDescriptor? (e : Expr) : Read (Option Core.Ty) :=
-  return ← (← read).calls.heldDescriptor? declaredType? e
+def heldDescriptor? (e : Expr) : Read (Option Core.Ty) := do
+  if let some (src,ty) ← byteProjection? e then
+    if ← Surface.Frame.readsByteColumn indexedTable? src then return some ty
+  (← read).calls.heldDescriptor? declaredType? e
 
 def borrowType (e : Expr) : Read String := do
   if let some p ← selected? e then return "ref<" ++ p.ty ++ ">"
@@ -166,10 +171,11 @@ def typeFor : Expr → Read String
     let some (_,ty) := (← read).calls.window? (← typeFor x) (e matches .unary ..)
       | throw "expected a contiguous sequence"
     return ty
-  | .unary op arg => do
+  | e@(.unary op arg) => do
     if op.text == "edit" then
       if let some (_,ty) ← byteProjection? arg then return (Core.Ty.bytesOf true ty.packedFormat?).spelling
     if op.text == "&" then return ← borrowType arg
+    if Surface.Frame.negativeAtom e && (← read).source.body.logical.isSome then return "i64"
     if op.text == "move" then
       let (root, fields) ← address arg
       return (← typeOf (".".intercalate (root :: fields))).getD "word"
@@ -238,7 +244,7 @@ def put (site : Site) (target : Option String) (value : String) : Read String :=
   let ty := (← typeOf dst).getD "word"
   let from_ := (← typeOf value).getD "word"
   let shapes := (← read).source.environment.shapes
-  if ← fixed ty then
+  if (← fixed ty) && !(← read).calls.reborrows from_ then
     effect site "int.set" [dst,value]
     return dst
   if let some (length,op) := (← read).calls.wholeRead? from_ then
@@ -569,9 +575,19 @@ def openWholeView (site : Site) (src ty : String) (op := "view.open") (lengthOp 
   effect site op [dst,src,"0",n] .propagate
   return dst
 
-def castInto (site : Surface.Site) (dst src : String) : Read Unit := do
-  let fit := (← read).source.environment.shapes.integerFit (← typeOf src) (← typeOf dst)
-  if fit matches .identity then discard <| put site (some dst) src
-  else integerInto site fit.promotion? dst src
+def readInteger (site : Site) (dst src : String) (r : Surface.Frame.IntegerRead) : Read Unit := do
+  if r.fit matches .identity then
+    discard <| put site (some dst) src
+    return
+  let value ← r.referent?.elim (pure src) fun ty => do
+    let cell ← temporary ty
+    effect site "dup" [cell,src]
+    return cell
+  integerInto site r.fit.promotion? dst value
+
+def castInto (site : Site) (dst src : String) : Read Unit := do
+  let ctx ← read
+  let r := ctx.source.environment.shapes.integerRead ctx.calls.storageType? (← typeOf src) (← typeOf dst)
+  readInteger site dst src r
 
 end Vive.Compiler.Correspondence.Framed

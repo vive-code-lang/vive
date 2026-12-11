@@ -4,19 +4,31 @@ import Vive.Surface.Driver.ValueParameter
 
 namespace Vive.Surface.Driver
 
+/-- Resolve type identities back into the caller's lexical scope. An
+    unimported or private nominal retains its qualified identity. -/
+private def visibleType (p : Program) (qualifiers : Std.HashMap String String) : Ty → Ty
+  | .named n => Id.run do
+    let some origin := p.linked.origins[n]? | return .named n
+    if origin.moduleName == p.graph.root then return .named origin.name
+    let some qualifier := qualifiers[origin.moduleName]? | return .named n
+    return .named (if origin.public then qualifier ++ origin.name else n)
+  | .result a b => .result (visibleType p qualifiers a) (visibleType p qualifiers b)
+  | t => t
+
 /-- Ground signatures include the inferred contracts of private helpers. Numeric
     schemes have a checked lexical header and acquire ground types at each call. -/
-private def scalarContract (p : Program) (name : String) (fn : FunctionDecl) :
+private def scalarContract (p : Program) (spelling : Ty → String) (name : String) (fn : FunctionDecl) :
     List SignatureParameter × String :=
   if fn.typeParameters.isEmpty then
     let sig := p.checked.types.signatures.get! name
     let loans := p.checked.types.residentInputs.getD name #[]
     let params := sig.params.mapIdx fun i (n,t) =>
       let origin := (loans.find? (·.residentInput == i)).map (fun r => "@" ++ sig.params[r.parentInput]!.1)
-      SignatureParameter.value n (t.spelling ++ origin.getD "") sig.modes[i]!
-    (params.toList,sig.result.spelling)
+      SignatureParameter.value n (spelling t ++ origin.getD "") sig.modes[i]!
+    (params.toList,spelling sig.result)
   else
-    (fn.params.toList.map SignatureParameter.declared,fn.result.get!.spelling)
+    let render := fun ref => spelling (p.checked.types.resolve ref)
+    (fn.params.toList.map (SignatureParameter.declaredWith render),render fn.result.get!)
 
 /-- Enumerate callable source spellings in the entry's lexical scope. The linked
     declarations retain their original visibility even after private lowering.
@@ -27,6 +39,8 @@ def scalarSignatureInfos (p : Program) (only : Option String := none) : Array Si
   for dep in root.parsed.imports do
     qualifiers := qualifiers.alter dep.path.text fun aliases =>
       some ((aliases.getD #[]).push (dep.alias.text ++ "."))
+  let preferred := qualifiers.map fun _ xs => xs.foldl preferredSpelling xs[0]! 1
+  let spelling := fun ty => (visibleType p preferred ty).spelling
   let mut infos := #[]
   for (_,unit) in p.linked.units do
     let isLocal := unit.name.text == p.graph.root
@@ -41,7 +55,7 @@ def scalarSignatureInfos (p : Program) (only : Option String := none) : Array Si
       for qualifier in prefixes do
         let name := qualifier ++ origin.name
         if only.any (· != name) then continue
-        let (parameters,result) := scalarContract p d.name.text fn
+        let (parameters,result) := scalarContract p spelling d.name.text fn
         let args := String.intercalate ", " (parameters.map (·.name))
         infos := infos.push {
           name

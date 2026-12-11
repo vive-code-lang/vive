@@ -18,7 +18,18 @@ namespace Vive.C.Service.Body.Scheduling.Threads
 
 def validates (s : State) (e : Event) (t : State) (p : Path) :=
   (e.use p).valid (atPath s p) (atPath t p)
-instance : Decidable (validates s e t p) := by unfold validates; infer_instance
+
+/-- For a retained scope, compare the two leases without constructing
+    their lifetime lists. Creation and retirement still carry full leases. -/
+instance : Decidable (validates s e t p) :=
+  match op : e.use p,old : s.1.locate p,next : t.1.locate p with
+  | .internal,some (.joined a l r),some (.joined b x y) =>
+    let h := Saved.ofScope s.1 p a
+    let k := Saved.ofScope t.1 p b
+    decidable_of_iff ((h = k ∧ h.sameLife s.2.life t.2.life) ∧
+      (status l).keeps (status x) ∧ (status r).keeps (status y)) (by
+        simp only [validates,op,Action.valid,Retained,atPath,old,next,alike,holding,rent_eq,h,k])
+  | _,_,_ => by unfold validates; infer_instance
 
 def Known (defs : Definitions) (s : Saved) :=
   Parser.Pthreads.Listed defs s.parent.frame.fn s.parent.frame.next s.site
@@ -85,7 +96,8 @@ theorem follows (ok : (monitor defs).always s) (live_ : s.1.stopped = false) (ra
   obtain ⟨decl,ret⟩ := Bool.and_eq_true_iff.mp ret
   refine ⟨intact ok,⟨_,_,rfl⟩,decl,ret,fun p => ?_⟩
   by_cases h : p ∈ e.path :: paths s.1 ++ paths t.1
-  · exact of_decide_eq_true (List.all_eq_true.mp paths_ p ((mem_eraseDups ..).mpr h))
+  · change validates s e t p
+    exact of_decide_eq_true (List.all_eq_true.mp paths_ p ((mem_eraseDups ..).mpr h))
   · simp only [List.mem_append,List.mem_cons,not_or] at h
     rw [absent h.1.2,absent h.2]
     exact vacant (Ne.symm h.1.1)

@@ -12,7 +12,7 @@ private def host (args : List String) : IO UInt32 := do
   let child ← IO.Process.spawn {cmd := "python3",args := #[script.toString] ++ args.toArray}
   child.wait
 
-private def request (session? : Option Provider.Session) (r : Json) :=
+private def request (session? : Option Core.Declarations.Session) (r : Json) :=
   handle r (fun op obj => Authoring.request op obj session?) session?
 
 private def apiHexEscape (out : String) (n : Nat) : String :=
@@ -79,7 +79,7 @@ def run (args : List String) : IO UInt32 := do
   match args with
   | ["request"] => return ← protocol (request none) false
   | ["serve"] =>
-    let session ← Provider.Session.create
+    let session ← Core.Declarations.Session.create
     return ← protocol (request (some session)) true
   | [] | ["--help"] | ["-h"] => IO.println usage; return 0
   | "edit" :: _ | "context" :: _ | "core-api" :: _ | "emit-core-exports" :: _ | "build-lib" :: _ =>

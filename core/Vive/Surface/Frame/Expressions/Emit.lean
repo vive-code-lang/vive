@@ -35,6 +35,14 @@ def integerType? (place : String) : Compile (Option String) := do
   let some ty ← placeType place | return none
   return if ← isFixedInteger ty then some ty else none
 
+/-- A tuple, nested call or shadowed local can receive a value in
+    generated storage. Name the destination only if it occurs in source. -/
+def conversionError (t : Token) (dst ty source : String) (arg := "value") : Compile α := do
+  let named := dst != anonymousResult && !privateName dst && (← get).reserved.contains dst
+  let place := if named then s!"'{dst}'" else "The result"
+  syntaxP <| parseError t "S_TYPE"
+    s!"{place} expects {ty}. {source}. Use {ty}({arg}) to check the conversion."
+
 def floatResult (site : Site) (ty : String) (dest : Option String)
     (operation : String) (args : List String) : Compile String := do
   let out ← match dest with | some dst => pure dst | none => freshSlot ty
@@ -46,10 +54,13 @@ def isBoolean (dest : Option String) : Compile Bool := do
 
 def assignSlot (s : Site) (dest : Option String) (value : String) : Compile String := do
   let some out := dest | return value
-  if (← integerType? out).isSome then
+  let source ← placeType value
+  -- `dup` can copy through a shared reference. `int.set` takes an
+  -- integer slot or a literal in the destination's domain.
+  if (← integerType? out).isSome && !source.any (← get).calls.reborrows then
     emit s ["int.set",out,value]
     return out
-  let ty := (← placeType value).getD "word"
+  let ty := source.getD "word"
   if let some (length,op) := (← get).calls.wholeRead? ty then
     let len ← freshWord
     emit s [length,len,value]
@@ -102,10 +113,19 @@ def openWholeView (site : Site) (src ty : String) (op := "view.open") (lengthOp 
   emit site [op,dst,src,"0",n,"?"]
   return dst
 
+def readInteger (site : Site) (dst src : String) (r : IntegerRead) : Compile Unit := do
+  if r.fit matches .identity then
+    discard <| assignSlot site (some dst) src
+    return
+  let value ← r.referent?.elim (pure src) fun ty => do
+    let cell ← freshSlot ty
+    emit site ["dup",cell,src]
+    return cell
+  integerInto site r.fit.promotion? dst value
+
 def castInto (site : Site) (dst src : String) : Compile Unit := do
-  let fit := (← get).shapes.integerFit (← placeType src) (← placeType dst)
-  if fit matches .identity then discard <| assignSlot site (some dst) src
-  else integerInto site fit.promotion? dst src
+  let s ← get
+  readInteger site dst src (s.shapes.integerRead s.calls.storageType? (← placeType src) (← placeType dst))
 
 /-- A typed operation owns its arithmetic domain. Publish a total
     promotion only once the operation has produced a value. -/

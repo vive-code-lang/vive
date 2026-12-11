@@ -6,8 +6,8 @@ import ViveProofs.Parser.Layout.Static.Binding
 
 /-! A raw selector scans the authored line with its physical coordinates.
     Its binder comes from the unexpanded prefix, so an inner binder may
-    shadow a name from an enclosing loop. The evaluated initializer and
-    condition use the same checked-word grammar as procedure layout. -/
+    shadow a name from an enclosing loop. Initializers and conditions use
+    the same readers as procedure layout. -/
 namespace ViveProofs.Parser.Family.Staged
 open Vive.Surface
 open Vive.Surface.Frame.FamilyDirective
@@ -29,7 +29,7 @@ def Loop (books : BookSource) (path : String) (ts : Array Token) (env : Bindings
     Supply books env (selectionTokens env ts t.pos)[t.pos]!.text codes ∧
     SelectRows (some (Frame.Family.Scope.inRows codes env)) b.tuple b.fields.size
       {t with tokens:=selectionTokens env ts t.pos} rows last ∧ (token last).text = "<eof>" ∧
-    b.family (contextualRows (Frame.Family.Scope.inRows codes env) env (selectionTokens env ts t.pos)[t.pos]!.text rows) = f
+    b.family rows = f
 
 theorem loop_iff : Frame.FamilyDirective.loop books path ts env = .ok f ↔ Loop books path ts env f := by
   unfold Frame.FamilyDirective.loop Loop
@@ -46,7 +46,7 @@ def Starts (path : String) (ts : Array Token) (env : Bindings) (books : BookSour
   match Frame.FamilyDirective.operation ts 0 with
   | "let" =>
     ∃ key t text, Layout.Static.BindingPrefix path ts 0 key t ∧
-      (∃ n, Layout.Static.BindingValue books path (operands env ts t.pos) ts[0]!.toSite n text) ∧
+      Layout.Static.Initializer books path (operands env ts t.pos) ts[0]!.toSite text ∧
       Action.binding key text = d
   | "if" =>
     ∃ n, Layout.Static.NamedValue books path (operands env ts 2) ts[0]!.toSite n ∧

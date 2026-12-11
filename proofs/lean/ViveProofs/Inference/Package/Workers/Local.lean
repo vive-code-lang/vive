@@ -10,18 +10,32 @@ namespace ViveProofs.Inference.Package.Workers
 
 open Vive.Surface Vive.Surface.Elaboration
 
-open Vive.Surface.Package (Inputs InputFile localPath?)
+open Vive.Surface.Package (Inputs InputFile SourcePaths)
 
 def Local (files : Array InputFile) (path : String) := ∃ f ∈ files, f.disk = path
 
 def Destination (files : Array InputFile) (authored disk : String) :=
   (Local files authored ∧ authored = disk) ∨ (¬Local files authored ∧ ∃ f, files[0]? = some f ∧ f.disk = disk)
 
+abbrev localPath? (files : Array InputFile) := (SourcePaths.ofFiles files).path?
+
+private theorem within (files : Array InputFile) (p : String) :
+    (SourcePaths.ofFiles files).localFiles.contains p ↔ Local files p := by
+  have fold (xs : List InputFile) (seen : Std.HashSet String) :
+      (xs.foldl (fun names f => names.insert f.disk) seen).contains p ↔ seen.contains p ∨ ∃ f ∈ xs, f.disk = p := by
+    induction xs generalizing seen with
+    | nil => simp
+    | cons f fs ih => simp [ih,Std.HashSet.contains_insert,or_assoc,or_left_comm]
+  simp [Local,SourcePaths.ofFiles,←Array.foldl_toList,fold]
+
 theorem destination_iff (files : Array InputFile) (authored disk : String) :
     localPath? files authored = some disk ↔ Destination files authored disk := by
-  have within : files.any (·.disk == authored) ↔ Local files authored := by simp only [Array.any_eq_true',beq_iff_eq,Local]
-  unfold localPath? Destination
-  by_cases loc : Local files authored <;> simp [within,loc,Option.map_eq_some]
+  unfold localPath? SourcePaths.path? Destination
+  rw [←within]
+  by_cases hit : (SourcePaths.ofFiles files).localFiles.contains authored = true
+  · simp [hit]
+  simp [hit]
+  simp [SourcePaths.ofFiles,Option.map_eq_some]
 
 theorem Destination.here (h : Destination files authored disk) : Local files disk := by
   rcases h with ⟨found,rfl⟩|⟨_,f,mem,rfl⟩
