@@ -285,12 +285,20 @@ instantiate PyFunction py_lower lower CompareArgs
 Register `py_lower` as `lower` in `PyFunctions`. With this adapter
 `lower(-1, 0)` returns `-1` and `lower(32768, 0)` raises `OverflowError`.
 
-For a custom value type `T`, bind `py_read<T>` to a procedure that
-accepts a borrowed word handle and returns `T`. Bind `py_box<T>` to a
-procedure that accepts `T` and returns an owned `PyRef`. Only the
-directions used by the signature need bindings. You can also call
-`py_read<u16>(handle)?` or `py_box(value)?` in an ordinary method.
-Worker refusal without a pending Python exception raises `RuntimeError`.
+For a custom type `T`, declare conversions in the
+[module that defines `T`](../../spec/SPEC.md#static-procedure-bindings).
+Bind `py_read<T>` to a procedure that accepts a borrowed word handle
+and returns `T`. Bind `py_box<T>` to a procedure that accepts `T` and
+returns an owned `PyRef`. Only the directions used by the signature
+need bindings.
+
+To supply a new conversion for an imported input type, wrap it in a
+local record such as `mobile record Grid pixels:PyNDArray<f32>` and
+bind `py_read<Grid>`. A type alias keeps the original type’s identity.
+
+You can also call `py_read<u16>(handle)?` or `py_box(value)?` in an
+ordinary method. Worker refusal without a pending Python exception
+raises `RuntimeError`.
 
 ## Bind arguments before conversion
 
