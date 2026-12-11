@@ -34,6 +34,14 @@ def revised (facts : Optimization.Point) (i j : Instr) :=
 
 abbrev aliases := Frame.Homes.known
 
+/-- The checked aliases for one prepared worker, shared across the entire
+    traversal. A direct operand match never forces the flow table. -/
+private abbrev Aliases (b : CheckedProc) := {read : Nat → Frame.Homes.Facts // read = aliases b}
+
+private def aliasRows (b : CheckedProc) : Aliases b :=
+  let table := deferredIndex fun _ => Frame.Homes.infer b
+  ⟨fun pc => Flow.row table.get pc,rfl⟩
+
 def Kept (facts : Frame.Homes.Facts) (k : Nat) (x : Arg) (next : Nat) (out : Instr) : Prop :=
   match out with
   | .step (.bank (.save bank y)) yes _ => bank = k ∧ Frame.Homes.sameWord facts x y = true ∧ yes = next
@@ -72,7 +80,12 @@ def Rule (env : Methods) (a b : CheckedProc) (pc : Nat) (full : Mask) (before af
   | .step op .. => scalar op = true ∧ (before = after ∨ revised (knowledge env b pc) before after)
   | _ => False
 
-instance : Decidable (Rule env a b pc full i j) := by unfold Rule; split <;> infer_instance
+private def checkRule (read : Aliases b) : Decidable (Rule env a b pc full i j) := by
+  unfold Rule
+  rw [←read.property]
+  split <;> infer_instance
+
+instance : Decidable (Rule env a b pc full i j) := checkRule (aliasRows b)
 
 structure Scope where
   methods : Methods
@@ -140,14 +153,19 @@ instance : Decidable (Fork env a b pc full i j) := by
 abbrev Point (scope : Scope) (a b : CheckedProc) (pc : Nat) (full : Mask) (i j : Instr) :=
   (Rule scope.methods a b pc full i j ∨ Invocation scope a b pc full i j ∨ Fork scope.methods a b pc full i j) ∧ Post scope b full j
 
-def accepts (scope : Scope) (a b : CheckedProc) (pc : Nat) (full : Mask) :=
+private def acceptsWith (scope : Scope) (a b : CheckedProc) (read : Aliases b) (pc : Nat) (full : Mask) :=
   match a.code[pc]?,b.code[pc]? with
-  | some i,some j => decide (Point scope a b pc full i j)
+  | some i,some j =>
+    letI : Decidable (Rule scope.methods a b pc full i j) := checkRule read
+    decide (Point scope a b pc full i j)
   | _,_ => false
+
+def accepts (scope : Scope) (a b : CheckedProc) :=
+  acceptsWith scope a b (aliasRows b)
 
 theorem accepted (ok : accepts scope a b pc full) :
     ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Point scope a b pc full i j := by
-  unfold accepts at ok
+  unfold accepts acceptsWith at ok
   split at ok
   · rename_i i j x y
     exact ⟨i,j,x,y,of_decide_eq_true ok⟩
@@ -193,14 +211,15 @@ private theorem Point.narrow (ok : Point scope a b pc full i j) (h : Covers full
 
 private theorem narrower (ok : accepts scope a b pc full) (h : Covers full held) : accepts scope a b pc held := by
   obtain ⟨_,_,l,r,rule⟩ := accepted ok
-  simp only [accepts,l,r,decide_eq_true_eq]
+  simp only [accepts,acceptsWith,l,r,decide_eq_true_eq]
   exact rule.narrow h
 
 def checkBody (a b : CheckedProc) (scope : Scope) : Option (PLift (Body a b scope)) :=
   if layout : Link.SameFrame a.decl b.decl then
     match found : solve scope.methods b with
     | some table =>
-      if points : ∀ i : Fin table.size, table[i.val].all (accepts scope a b i.val) then
+      let read := aliasRows b
+      if points : ∀ i : Fin table.size, table[i.val].all (acceptsWith scope a b read i.val) then
         some ⟨layout,by
           intro pc held seen
           obtain ⟨full,hit,h⟩ := seen.facts found
