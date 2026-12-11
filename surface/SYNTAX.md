@@ -1096,6 +1096,13 @@ arguments. In
 the store supplies the first place. The caller supplies `value` and
 receives `old` by name.
 
+To return a taken group member, name its full path on the exit.
+Given `signature Offer(take box:buffer<word>)`, a procedure with
+`(..left:Offer, ..right:Offer) -> left.box ! right.box` returns the
+left buffer on success and the right buffer on refusal. The caller
+gets each buffer back in its original place. If a path also names an
+imported type, write `-> :module.Type` to select the type.
+
 ### Update a stored record
 
 Use an indexed edit when the caller has a sequence of updates for one

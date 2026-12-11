@@ -161,6 +161,12 @@ that omit it when those callers are rebuilt.</p>
 <p>A private logical procedure can start with <code>private</code> and its name. For instance, <code>private identity n =&gt; n</code> declares the same procedure as <code>private fn identity n =&gt; n</code>. Use the explicit <code>fn</code> if the name starts with a declaration keyword such as <code>table</code>, or with a quoted token. The same rule applies in braced modules.</p>
 <p>A logical procedure can return one anonymous value. Write <code>fn identity n:word -&gt; word = n</code>, or use <code>fn identity n =&gt; n</code> when <code>places: word</code> supplies the type. An indented body can follow either header. An explicit refusal clause can follow a written result type. An expression call receives the value. A frame call supplies its destination by position, as in <code>if try identity(.., answer)</code>. That destination is vacant on entry and live only on success.</p>
 <p>For a single bare name after <code>-&gt;</code>, a parameter or named place default takes precedence. Otherwise a builtin type such as <code>word</code> or a name starting with an uppercase letter such as <code>Row</code> denotes an anonymous result type. Other bare names denote output places. A compound type such as <code>Box&lt;T&gt;</code>, <code>u8[]</code> or <code>&amp;Row@src</code> is anonymous. A list of outputs always names places. Write <code>-&gt; :Type</code> or, after parenthesized inputs, <code>): Type</code> to force a type, including a lowercase alias. Write <code>-&gt; bytes:word</code> to keep an output named <code>bytes</code> whose type is <code>word</code>. These distinctions apply before nominal type resolution. <a href="../../core/examples/byte_pixels.vive">Pixel encoder</a></p>
+<p>A dotted exit place MUST name an exact input group member. A taken
+member returned on either exit keeps its physical input slot. For
+example, <code>-&gt; pair.left.box ! pair.right.box</code> returns the left owner on
+success and the right owner on refusal. A single <code>-&gt; m.Item</code> denotes
+a qualified type if no such member exists. Write <code>-&gt; :m.Item</code> to force
+the type in either case. <a href="../../core/tests/integration/source_forms/frame_places.py">Returned buffers</a></p>
 <p>With several named results, the last outermost line may supply the
 values in order. A comma after the first expression begins a tuple.
 For instance, <code>fn window pos size -&gt; start stop</code> can end with
@@ -2613,7 +2619,8 @@ procedure-inputs = parenthesized-inputs | input-list ;
 logical-signature = procedure-inputs, [ logical-exits ] | logical-exits
                   | parenthesized-inputs, &quot;:&quot;, frame-word, [ logical-refusal ] ;
 (* A single bare name denotes a declared place first, then a builtin
-   or capitalized type, otherwise a named output. A leading colon forces a type. *)
+   or capitalized type, otherwise a named output. A dotted path names
+   an exact input group member or a type. A leading colon forces a type. *)
 logical-exits = &quot;-&gt;&quot;, ( logical-result-type | named-outputs ), [ logical-refusal ]
               | logical-refusal ;
 logical-result-type = &quot;:&quot;, frame-word
@@ -2623,7 +2630,7 @@ named-outputs = logical-output, { [ &quot;,&quot; ], logical-output }
               | required-output, { required-output }, logical-output, &quot;=&quot;, signed-integer ;
 required-output = logical-output, &quot;,&quot; | output-names, &quot;:&quot;, plain-frame-word ;
 logical-output = output-names, [ &quot;:&quot;, plain-frame-word ] ;
-output-names = [ &quot;?&quot; ], CORE-NAME, { CORE-NAME } ;
+output-names = [ &quot;?&quot; ], place-path, { place-path } ;
 logical-refusal = &quot;!&quot;, logical-error, { [ &quot;,&quot; ], logical-error } ;
 logical-input = logical-group | &quot;&amp;&quot;, CORE-NAME | [ &quot;edit&quot; | &quot;take&quot; | &quot;val&quot; ], opened-input ;
 opened-input = place-selection, [ &quot;:&quot;, frame-word ] ;
@@ -2632,7 +2639,7 @@ place-selector = &quot;(&quot;, ( &quot;..&quot; | CORE-NAME, { CORE-NAME } ), &
 opened-place = &quot;..&quot;, CORE-NAME | selected-place ;
 named-input = logical-input | [ &quot;edit&quot; | &quot;take&quot; | &quot;val&quot; ], &quot;..&quot;, CORE-NAME
             | &quot;..&quot;, CORE-NAME, &quot;:&quot;, CORE-NAME ;
-logical-error = CORE-NAME, { CORE-NAME }, [ &quot;:&quot;, frame-word ] ;
+logical-error = place-path, { place-path }, [ &quot;:&quot;, frame-word ] ;
 logical-frame-states = &quot;(&quot;, frame-states, &quot;)&quot;, [ &quot;-&gt;&quot;, frame-states ], [ &quot;!&quot;, frame-states ] ;
 frame-states = frame-state, { &quot;,&quot;, frame-state } ;
 frame-state = &quot;%&quot;, CORE-NAME, [ &quot;.&quot;, CORE-NAME ] ;

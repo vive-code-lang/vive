@@ -131,7 +131,7 @@ theorem Defaulted.span (h : Defaulted part xs s ys t) : Span s t := by
 def NamedGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (m : String) (u : Cursor)
     (ps : List Parameter) (t : Cursor) :=
   let ends := if part matches .inputs then "=" :: stop else stop
-  ∃ names v, Names ends u names v ∧ ∃ ty w xs, Annotation ends v ty w ∧
+  ∃ names v, Names ends part u names v ∧ ∃ ty w xs, Annotation ends v ty w ∧
     Typed part (receiverTypes part defaults names) m ty names xs ∧ Defaulted part xs w ps t
 
 theorem namedGroup_iff : Reads (namesGroup stop part defaults m) u ps t ↔ NamedGroup stop part defaults m u ps t := by

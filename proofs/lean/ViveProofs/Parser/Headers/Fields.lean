@@ -11,7 +11,7 @@ import ViveProofs.Parser.Declarations.Domain
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor Token)
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Parameter HeaderPart inputMode inheritedOpening symbol parameterMode parameterNames typeWord annotation parameter openingFields)
+open Vive.Surface.Frame.Logical (Parameter HeaderPart PlaceTable inputMode inheritedOpening symbol parameterMode parameterNames memberPath exitName typeWord annotation parameter openingFields)
 open Operands (Operand operand_iff)
 open Declarations (Series manyWhile_iff)
 open Grammar.Lexical (Name name_iff)
@@ -62,13 +62,75 @@ theorem mode.span (h : mode part s m t) : Span s t := by
 
 def further (stop : List String) (s : Cursor) := (token s).text ∉ ":" :: "," :: stop
 
-inductive Names (stop : List String) (s : Cursor) : List String → Cursor → Prop
-  | group (name : Symbol s x u) (others : Series (further stop) Symbol u xs t) : Names stop s (x :: xs) t
+inductive MemberPath (s : Cursor) : List String → Cursor → Prop
+  | path (root : Symbol s x u) (fields : Series (fun v => (token v).text = ".")
+      (fun v => Symbol (advance v)) u xs t) : MemberPath s (x :: xs) t
 
-theorem names_iff : Reads (parameterNames stop) s xs t ↔ Names stop s xs t := by
+theorem memberPath_iff : Reads memberPath s path t ↔ MemberPath s path t := by
+  have field {u k v} : Reads (Vive.Surface.take *> symbol) u k v ↔ Symbol (advance u) k v := by
+    change Reads (Vive.Surface.take >>= fun _ => symbol) u k v ↔ _
+    simp [symbol_iff,and_assoc,exists_and_left]
+  simp only [memberPath,reads_bind,symbol_iff,manyWhile_iff field,beq_iff_eq,reads_pure]
+  constructor
+  · rintro ⟨_,_,n,_,_,rest,rfl,rfl⟩
+    exact .path n rest
+  · rintro ⟨n,rest⟩
+    rename_i tail
+    exact ⟨_,_,n,tail.toArray,_,rest,rfl,rfl⟩
+
+def MemberSlot (known : PlaceTable) (path : List String) (name : String) :=
+  name = Parameter.slotName path ∧ ∃ p, known[name]? = some p ∧ p.inputPath = path
+
+theorem memberSlot_iff : PlaceTable.member? known path = some name ↔ MemberSlot known path name := by
+  unfold PlaceTable.member? MemberSlot
+  by_cases same : name = Parameter.slotName path
+  · subst name
+    cases h : known[Parameter.slotName path]? <;> simp [h]
+  · simp [same, Ne.symm same]
+
+def ExitName (known : PlaceTable) (s : Cursor) (name : String) (t : Cursor) :=
+  if (token s 1).text = "." then
+    ∃ path, MemberPath s path t ∧ MemberSlot known path name
+  else Symbol s name t
+
+theorem exitName_iff : Reads (exitName known) s name t ↔ ExitName known s name t := by
+  by_cases dot : (token s 1).text = "."
+  · simp [exitName,ExitName,dot,memberPath_iff,←memberSlot_iff,and_assoc,exists_and_left]
+    constructor
+    · rintro ⟨path,u,read,last⟩
+      cases h : known.member? path with
+      | none => simp [h] at last
+      | some n =>
+        simp [h] at last
+        obtain ⟨rfl,rfl⟩ := last
+        exact ⟨path,read,h⟩
+    · rintro ⟨path,read,h⟩
+      exact ⟨path,t,read,by simp [h]⟩
+  · simp [exitName,ExitName,dot,symbol_iff,and_assoc,exists_and_left]
+
+def FieldName : HeaderPart → Cursor → String → Cursor → Prop
+  | .results known | .suffix known => ExitName known
+  | _ => Symbol
+
+theorem FieldName.span (h : FieldName part s n t) : Span s t := by
+  have member {k} (h : ExitName k s n t) : Span s t := by
+    unfold ExitName at h
+    split at h
+    · obtain ⟨_,⟨root,fields⟩,_⟩ := h
+      exact root.span.trans (fields.span (fun x => Span.advance.trans x.span))
+    · exact h.span
+  cases part <;> first | exact Symbol.span h | exact member h
+
+inductive Names (stop : List String) (part : HeaderPart) (s : Cursor) : List String → Cursor → Prop
+  | group (name : FieldName part s x u) (others : Series (further stop) (FieldName part) u xs t) :
+      Names stop part s (x :: xs) t
+
+private theorem namesWith_iff {read : Vive.Surface.Parse String}
+    (field : ∀ {s n t}, Reads read s n t ↔ FieldName part s n t) :
+    Reads (Vive.Surface.Frame.Logical.parameterNamesWith stop read) s xs t ↔ Names stop part s xs t := by
   have no (xs : List String) (x : String) : xs.contains x = false ↔ x ∉ xs := by simp
-  simp only [parameterNames,Vive.Surface.Frame.Logical.parameterNamesWith,reads_bind,symbol_iff,
-    manyWhile_iff symbol_iff,reads_pure,Bool.not_eq_true',no]
+  simp only [Vive.Surface.Frame.Logical.parameterNamesWith,reads_bind,field,
+    manyWhile_iff field,reads_pure,Bool.not_eq_true',no]
   constructor
   · rintro ⟨_,_,n,_,_,rest,rfl,rfl⟩
     exact .group n rest
@@ -76,7 +138,10 @@ theorem names_iff : Reads (parameterNames stop) s xs t ↔ Names stop s xs t := 
     rename_i tail
     exact ⟨_,_,n,tail.toArray,_,rest,rfl,rfl⟩
 
-theorem Names.span (h : Names stop s xs t) : Span s t := by
+theorem names_iff : Reads (parameterNames stop part) s xs t ↔ Names stop part s xs t := by
+  cases part <;> first | exact namesWith_iff symbol_iff | exact namesWith_iff exitName_iff
+
+theorem Names.span (h : Names stop part s xs t) : Span s t := by
   cases h with | group n others => exact n.span.trans (others.span (fun x => x.span))
 
 def TypeWord (stop : List String) (s : Cursor) (ty : String) (t : Cursor) :=
@@ -146,7 +211,7 @@ theorem Typed.fields (h : Typed part defaults m ann ns ps) (x : Parameter) (mem 
 
 def OpeningFields (s : Cursor) (fs : List String) (t : Cursor) :=
   ((token s).text = ".." ∧ [] = fs ∧ advance s = t) ∨
-  ((token s).text ≠ ".." ∧ Names [")"] s fs t)
+  ((token s).text ≠ ".." ∧ Names [")"] .inputs s fs t)
 
 theorem openingFields_iff : Reads openingFields s fs t ↔ OpeningFields s fs t := by
   simp [openingFields,OpeningFields,accept_bind,names_iff,and_assoc,exists_and_left]

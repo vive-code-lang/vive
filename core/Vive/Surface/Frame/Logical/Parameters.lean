@@ -16,6 +16,16 @@ def symbol : Parse String := do return (← placeToken).text
 
 abbrev PlaceTable := Std.HashMap String Parameter
 
+def Parameter.slotName (path : List String) : String :=
+  let part := fun (s : String) => "_" ++ toString s.length ++ "_" ++ s
+  "vvarg" ++ String.join (path.map part)
+
+/-- A written place with the same spelling as an internal name cannot
+    serve as a group member. Require its declaration to carry the path. -/
+def PlaceTable.member? (known : PlaceTable) (path : List String) : Option String :=
+  let name := Parameter.slotName path
+  if known[name]?.any (·.inputPath == path) then some name else none
+
 inductive HeaderPart where
   | places | roles | inputs
   | results (known : PlaceTable)
@@ -42,7 +52,22 @@ def parameterMode : HeaderPart → Parse String
   let rest ← manyWhile (fun t => !(":" :: "," :: stop).contains t.text) read
   return first :: rest.toList
 
-def parameterNames (stop : List String) := parameterNamesWith stop symbol
+def memberPath : Parse (List String) := do
+  let root ← symbol
+  let fields ← manyWhile (·.text == ".") (Surface.take *> symbol)
+  return root :: fields.toList
+
+def exitName (known : PlaceTable) : Parse String := do
+  if (← Surface.peekAt 1).text != "." then return ← symbol
+  let t ← Surface.peek
+  let path ← memberPath
+  let some name := known.member? path |
+    Surface.syntaxError t s!"unknown input group member '{String.intercalate "." path}'"
+  return name
+
+def parameterNames (stop : List String) : HeaderPart → Parse (List String)
+  | .results known | .suffix known => parameterNamesWith stop (exitName known)
+  | _ => parameterNamesWith stop symbol
 
 def annotation (stop : List String) : Parse (Option String) := do
   if ← Surface.accept ":" then return some (← typeWord ("," :: stop))
@@ -63,7 +88,7 @@ def parameter (part : HeaderPart) (defaults : PlaceTypes) (mode : String) (ty : 
 
 def openingFields : Parse (List String) := do
   if ← Surface.accept ".." then return []
-  parameterNames [")"]
+  parameterNames [")"] .inputs
 
 def directFields : Parse (Array Token) :=
   manyWhile (·.text == ".") (Surface.take *> parseName)
@@ -167,7 +192,7 @@ def receiverTypes (part : HeaderPart) (defaults : PlaceTypes) (names : List Stri
 
 def namesGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) (mode : String) : Parse (List Parameter) := do
   let stop := if part matches .inputs then "=" :: stop else stop
-  let names ← parameterNames stop
+  let names ← parameterNames stop part
   let ty ← annotation stop
   let defaults := receiverTypes part defaults names
   readDefault part (← names.mapM (parameter part defaults mode ty))
@@ -199,10 +224,6 @@ def capturedGroup (scope : InputScope) : Parse (List Parameter) := do
 def parameterGroup (stop : List String) (part : HeaderPart) (defaults : PlaceTypes) : Parse (List Parameter) := do
   if (part matches .inputs) && (← Surface.peek).text == "<captured>" then capturedGroup defaults.groups
   else ordinaryGroup stop part defaults
-
-def Parameter.slotName (path : List String) : String :=
-  let part := fun (s : String) => "_" ++ toString s.length ++ "_" ++ s
-  "vvarg" ++ String.join (path.map part)
 
 def Parameter.qualified (group : String) (p : Parameter) : Parameter :=
   let path := group :: (if p.inputPath.isEmpty then [p.name] else p.inputPath)
