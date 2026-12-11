@@ -16,7 +16,7 @@ inductive Kind where | descriptor | word
 def Kind.eligible (k : Kind) (q : CheckedProc) (i : Nat) (s : Slot) : Prop := match k with
   | .word => s.ty = .word ∧ ScalarInputs.eligible q i
   | .descriptor => s.live ∧ s.origins = none ∧ (s.ty.isByteView ∨ ∃ t, s.ty = .slice t) ∧
-      q.decl.nativeLeaf ≠ some (.region "edit" "-") ∧
+      q.decl.nativeLeaf ≠ some (.region .edit) ∧
       ∀ w, q.decl.nativeLeaf = some (.linked w) → i ∈ w.retained
 
 def Kind.initial (k : Kind) (q : CheckedProc) (i : Nat) :=

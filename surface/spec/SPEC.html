@@ -119,16 +119,19 @@ pub fn payload&lt;T&gt;(row:ref&lt;Row&lt;T&gt;&gt;) -&gt; item:ref&lt;T&gt;@row
 <strong>S-FRAME-001 - Physical frames.</strong> A physical frame describes named places and the live values a caller supplies or receives. A <code>frame module</code> declares these places directly. A <code>surface frame</code> body inside a Core procedure uses the surrounding declaration. Both forms lower to located Core declarations for the ordinary checker, interpreter and native backend. The <a href="../../core/spec/SPEC.html#file-authored-procedures">Core file procedure reference</a> defines the shared frame and exit rules.</p>
 <pre><code class="language-vive">frame module digits;
 
-proc split(val x:word, low?:word, high?:word) ok(=, low, high) err(=, low) {
+proc split(val x:word, low? high?:word) ok(=, low, high) err(=, low) {
   if x == 0 {
     return err(low = 7);
   }
   return ok(low = x &amp; 15, high = x &gt;&gt; 4);
 }
 </code></pre>
-<p>Here <code>val x:word</code> passes a word by value. The question marks declare <code>low</code> and <code>high</code> vacant on entry. Each exit lists the live places its caller will observe. The <code>=</code> includes the live entry places. For input zero, this procedure takes the failure continuation with <code>low</code> initialized to 7 and <code>high</code> still vacant. Word assignments on an exit evaluate their right-hand sides before writing any destinations. A procedure that has already initialized its outputs can finish with <code>return ok;</code> or <code>return err;</code>. Core checks the resulting places against that exit even when a branch or call has changed their state. <a href="#vc-003">VC-003</a></p>
+<p>Here <code>val x:word</code> passes a word by value. <code>low? high?:word</code> declares two vacant words. Within a group, the type and any leading <code>val</code> apply to each name. A vacancy marker applies only to the name it follows. Separate groups with commas. Each exit lists the live places its caller will observe. The <code>=</code> includes the live entry places. For input zero, this procedure takes the failure continuation with <code>low</code> initialized to 7 and <code>high</code> still vacant. Word assignments on an exit evaluate their right-hand sides before writing any destinations. A procedure that has already initialized its outputs can finish with <code>return ok;</code> or <code>return err;</code>. Core checks the resulting places against that exit even when a branch or call has changed their state. <a href="#vc-003">VC-003</a></p>
 <p>A procedure can declare a type parameter, use it in the physical layout, and call another procedure with an explicit type argument. An invocation such as <code>invoke take_payload&lt;word&gt;(box, item) else clean;</code> binds the caller's places to the target's frame. Core checks the instantiated types, transfer of the owning <code>box</code>, and which places are live at <code>clean</code>. It also checks operation calls such as <code>ref.local(key, item);</code> and <code>drop(key);</code> against the ordinary loan and release rules. Use explicit place operations for moves, borrows and resource construction. Scalar expression assignment computes a value. <a href="#vc-004">VC-004</a> · <a href="#vc-005">VC-005</a> · <a href="../../core/tests/integration/source_forms/frame_places.vive">Worked generic owner and split-exit example</a></p>
 <p>Ordinary value modules may include a physical <code>proc</code> with live word or view inputs and one fresh word on success. It uses the ordinary expression call convention. Use a logical <code>fn</code> or a frame module for other physical signatures. A frame module may import another physical file, including a file containing ordinary Surface source. A package can bind a frame module's definitions to its shared logical interface and checks the physical entry and exit sets against that interface.</p>
+<p>The public <code>api</code> of a physical module includes the frame of each public
+<code>proc</code> and <code>method</code>. A method's declared inputs and both exits contribute
+to the module fingerprint. Typed groups expand to individual slots.</p>
 <p>Physical declarations use Core's existing carrier types, ownership and requirement inference. Word expressions and structured control in a physical body lower to ordinary Core operations. The declared frame can carry several borrowed inputs, multiple results, or no value result. The caller still has to satisfy Core's aliasing, liveness and capability rules at each operation. Target-specific instructions and foreign calls retain their existing provider, target and trust boundaries. <a href="#vc-001">VC-001</a> · <a href="#vc-006">VC-006</a> · <a href="#vc-013">VC-013</a></p>
 <h3 id="declare-inputs-and-the-two-exits">Declare inputs and the two exits</h3>
 <p>A physical module can define an indented logical procedure using <code>fn</code>. A parameter group gives several places one type and mode. An ordinary input retains its place on both exits. <code>edit</code> allows an in-place update, <code>val</code> requests value transport and <code>take</code> consumes the place on success. The ordered list after <code>-&gt;</code> names the values returned on success. An output declared there is vacant on entry. A previously declared <code>take</code> parameter may also be returned.</p>
@@ -1744,8 +1747,9 @@ families and assembly fragments. In <code>static for {n} in ..{n}</code>,
 the outer <code>{n}</code> supplies the limit. Within the body, the braced
 binder shadows only the braced spelling. Dedenting restores the
 outer binding. A literal list can refer to outer parameters.
-Cells read from a named collection keep their selected values even
-if a member shares an outer parameter’s name.</p>
+A named static table resolves symbolic cells at each use. A list
+argument occupies one cell when forwarded. Code-family members
+keep their spelling even if an outer parameter has the same name.</p>
 <p>An unmarked family or fragment parameter substitutes its argument at each
 use. Enclose an expression in parentheses to supply it as one argument,
 as in <code>expand Set dst (next(edit counter)?)</code>. Substitution preserves the
@@ -2458,7 +2462,8 @@ frame-declaration = braced-declaration | [ &quot;private&quot; | &quot;policy&qu
 frame-import = &quot;import&quot;, ( STRING | frame-word ), [ &quot;as&quot;, CORE-NAME ], &quot;;&quot; ;
 frame-procedure = &quot;proc&quot;, frame-word, [ &quot;cold&quot; ], &quot;(&quot;, [ frame-formal, { &quot;,&quot;, frame-formal } ], &quot;)&quot;,
                   &quot;ok&quot;, frame-arguments, &quot;err&quot;, frame-arguments, frame-block ;
-frame-formal = [ &quot;val&quot; ], frame-word ;
+frame-formal = [ &quot;val&quot; ], ( frame-word | frame-slot, { frame-slot }, &quot;:&quot;, frame-word ) ;
+frame-slot = CORE-NAME, [ &quot;?&quot; ] ;
 frame-directive = frame-word, frame-arguments, ( &quot;;&quot; | &quot;{&quot;, { frame-word, frame-arguments, &quot;;&quot; }, &quot;}&quot; )
                 | &quot;codes&quot;, frame-arguments, &quot;{&quot;, { ( frame-word | &quot;(&quot;, code-name, { code-name }, &quot;)&quot; ), frame-arguments, &quot;;&quot; }, &quot;}&quot; ;
 frame-arguments = &quot;(&quot;, [ frame-argument, { &quot;,&quot;, frame-argument } ], &quot;)&quot; ;
@@ -5561,7 +5566,7 @@ An ordinary refusal keeps edits to existing inputs.</p>
 <ol>
 <li>Run <code>inspect</code> with the source, <code>--entry NAME</code> and provider options. Keep the returned revision. With <code>--context</code>, inspection uses the same checked model and final source/provider checks to return required nominal types, direct callee contracts and caller names. The context covers signatures. Flow-sensitive custody, effect summaries and <code>custody_basis</code> are outside its scope. On semantic failure, inspection returns the diagnostic and <code>context_status: unavailable-surface-check-failed</code> without context. Only <code>inspect --core-library</code> accepts <code>--context</code>. Other routes reject it with <code>E_ARGUMENT</code> before querying or writing.</li>
 <li>Run <code>apply</code> with the same selection, <code>--expect REVISION</code> and <code>--body-file FILE</code>. The writer checks the complete proposed Surface graph and rechecks source and provider freshness before replacing the root file. Its cooperative lock and <code>fsync</code> cover one file. An external writer can race the final checks. The result reports <code>core_admission: not-run</code>. Provider execution, native execution and foreign grants require separate commands.</li>
-<li>Interpret the status before retrying. Source and edit refusals exit 2. Refresh, I/O and malformed-envelope failures exit 3 without using stale results. If writing the response fails after replacement, inspect the current source to determine whether the edit took effect.</li>
+<li>Inspect again after an import changes target. The provider revision includes redirected imports even when both targets are already in the loaded files. Source and edit refusals exit 2. Refresh, I/O and malformed-envelope failures exit 3 without using stale results. If writing the response fails after replacement, inspect the current source to determine whether the edit took effect.</li>
 </ol>
 </section><section class="chapter"><h2 id="host-data-and-foreign-calls">Host data and foreign calls</h2>
 <p><a id="vc-013"></a></p>
@@ -7628,8 +7633,8 @@ A fault disposes the editable stores and disables their handles.
 <strong>S-BUILD-003 - Capture and stage the providers.</strong> <code>build-lib</code> selects the Core providers of <a href="../std/README.md#choose-a-module-and-provider">bundled value modules</a> in module traversal order. A project copy of a value module does not select a provider. <code>--core-library FILE</code> replaces the whole selection with that file. The running Surface compiler checks the selected providers by default. <code>--core-query interpreted</code> and <code>--core-query compiled</code> select a separate declaration query. <code>--lake PATH</code> or <code>LAKE</code> selects the external toolchain and defaults to interpreted mode.</p>
 <p>The provider profile covers ordinary word calls, scalar results and named outcomes, and retained readonly byte or word views. Each binding, including an unused declaration, must satisfy the provider contract. The selected entry must also satisfy the native value ABI. Ownership transfer, mutable or host carriers, stored Core variants, private operation units and native records require separate admission. Provider selection grants no foreign or assembly authority. The standalone <code>emit-core-exports</code> command accepts source-only groups.</p>
 <ol>
-<li>Capture the providers’ <a href="../../core/spec/SPEC.html#declaration-queries">joint checked interface and source files</a>. Recreate the relative file tree privately, preserving lexical scopes and private grants. Reject absolute imports, symlinks and unsupported relocations.</li>
-<li>Reload the staged providers through Core. Their roots and files must match the captured mapping in membership, order and content. Stage the complete Surface graph under its logical import filenames. Recheck the original and staged graphs with their respective providers. Their public APIs and admitted call plans must agree.</li>
+<li>Capture the providers’ <a href="../../core/spec/SPEC.html#declaration-queries">joint checked interface and source files</a>. Recreate the relative file tree privately, preserving module namespaces, lexical scopes and private grants. If a provider imports bundled libraries, preserve their installation layout so staged checking and native emission resolve to the captured copies. Reject absolute imports, symlinks and unsupported relocations.</li>
+<li>Reload the staged providers through Core. Their roots, files and redirected imports must match the captured mapping in membership, order and content. Stage the complete Surface graph under its logical import filenames. Recheck the original and staged graphs with their respective providers. Their public APIs and admitted call plans must agree.</li>
 <li>Use staged inputs throughout Core checking, export and C compilation. This prevents a temporary edit to an original file from affecting generated code even if the edit is reverted before publication.</li>
 <li>Before publishing the manifest, check freshness of both source trees and both provider trees. A stale input prevents completion. Record the provider revision and the scope of the captured files. <a href="../tests/build/library-provider/CONTRACT.md">Provider controls</a></li>
 </ol>
@@ -7704,7 +7709,7 @@ mode mismatch identifies the formal and the required argument form.
 <p>For a scalar signature, the <a href="../../proofs/lean/ViveProofs/Wire/Arguments.lean">binding theorem</a> characterizes exactly which decoded JSON arrays the driver accepts. The <a href="../../proofs/lean/ViveProofs/Wire/Diagnostics.lean">rejection theorem</a> places every invalid input at the declaration site with code <code>S_INPUT</code>. When a successful observation carries the word of a parameter of the same type, the <a href="../../proofs/lean/ViveProofs/Wire.lean">result theorem</a> recovers the original JSON value.</p>
 <h4 id="inspect-a-packages-public-callables">Inspect a package's public callables</h4>
 <p><a id="s-tool-002"></a>
-<strong>S-TOOL-002 - Checked package signatures.</strong> From the repository root, run <code>./vive package signature ROOT [--entry MODULE.MEMBER]</code> on a source package directory or its root <code>.vpkg</code> archive. The report describes public logical Surface functions in that package, including required numeric schemes. The query MUST admit the package and decode every logical module before selecting entries. Each map key must match its module's canonical origin. Missing or malformed <a href="#s-infer-005">required definitions</a> invalidate even a query for a different member. Dependency and cache checks apply to both forms of input.</p>
+<strong>S-TOOL-002 - Checked package signatures.</strong> From the repository root, run <code>./vive package signature ROOT [--entry MODULE.MEMBER]</code> on a source package directory or its root <code>.vpkg</code> archive. The report describes public logical Surface functions, required numeric schemes and public procedures with an admitted frame in that package. Use the module-qualified name, or the procedure name in a package without logical modules. The query MUST admit the package and decode every logical module before selecting entries. Each map key must match its module's canonical origin. Missing or malformed <a href="#s-infer-005">required definitions</a> invalidate even a query for a different member. Dependency and cache checks apply to both forms of input.</p>
 <p><code>templates</code> describes the root package's published declarations in the same
 form as the file query. Use an unqualified template name to select it. This
 lookup uses the stored declaration and its original source location.
@@ -7724,16 +7729,20 @@ lookup uses the stored declaration and its original source location.
 <td><code>S_VISIBILITY</code></td>
 </tr>
 <tr>
-<td>Unknown name or unqualified procedure name</td>
+<td>Unknown name or missing module qualifier</td>
 <td><code>S_SIGNATURE</code></td>
 </tr>
 <tr>
-<td>Physical Core export without a logical member</td>
-<td><code>S_UNSUPPORTED</code>. Use the source signature query for the procedure.</td>
+<td>Public Core procedure with its checked header</td>
+<td>A frame row with the original location, entry, exits and example calls</td>
+</tr>
+<tr>
+<td>Physical export in a logical-only projection without its checked header</td>
+<td><code>S_UNSUPPORTED</code></td>
 </tr>
 </tbody>
 </table></div>
-<p><a href="../../core/Vive/Surface/Package/Signature.lean">Signature projection</a> · <a href="../tests/queries/package-signatures/DESIGN.md">Design</a> · <a href="../tests/queries/package-signatures/EXPECTED.json">Expected reports</a> · <a href="../tests/queries/package-signatures/EFFECTS.md">Effect cases</a> · <a href="../tests/queries/package-signatures/QUALIFIED.md">Recorded checks</a></p>
+<p><a href="../../core/Vive/Compiler/Package/Signature.lean">Package query</a> · <a href="../../core/Vive/Surface/Package/Signature.lean">Logical projection</a> · <a href="../tests/queries/package-signatures/DESIGN.md">Design</a> · <a href="../tests/queries/package-signatures/EXPECTED.json">Expected reports</a> · <a href="../tests/queries/package-signatures/EFFECTS.md">Effect cases</a> · <a href="../tests/queries/package-signatures/QUALIFIED.md">Recorded checks</a></p>
 <p>The <a href="../../proofs/lean/ViveProofs/Signatures.lean">package query theorem</a> identifies every requested public row, its original module and its compact fields. The <a href="../../proofs/lean/ViveProofs/Signatures/DecodeRequired.lean">required-definition proof</a> follows each embedded body through the ordinary parser and numeric checker before selection. For two admitted logical maps with unique names, <a href="../../proofs/lean/ViveProofs/Signatures/Agreement.lean">visible agreement</a> transfers a successful reply when the requested public metadata and visibility agree.</p>
 </section><section class="chapter"><h2 id="compilation-budgets-and-agent-cost">Compilation budgets and agent cost</h2>
 <p><a id="vc-019"></a></p>

@@ -293,7 +293,10 @@ contains only `kind`, `fault(..p)?` uses that same default.
 `fault(..p detail: pc)?` overrides it. A range over a record still
 requires each selected field. For a single named result, a binding
 such as `sold = quote(..)?` selects the logical inputs and their defaults.
-A physical invocation supplies its full frame.
+A physical invocation supplies its full frame. In a braced `proc`,
+`(val x y:word, low? high?:word)` passes two words by value and
+reserves two vacant words. Keep the comma between groups and put
+`?` on each vacant slot. [Physical frame example](spec/SPEC.md#physical-frame-procedures)
 
 In a logical call, you can name inputs after any positional inputs.
 Write each name once, in declaration order. With

@@ -7,10 +7,8 @@ private record SliceCloneSlot<T> anchored slice<T> dest:Vector<T> at count:word
 
 places: word
 
-places scan:SliceClone<T>@data
-places slot:SliceCloneSlot<T>@data
-places vec:Vector<T>
-places data source:slice<T>
+places scan:SliceClone<T>@data slot:SliceCloneSlot<T>@data
+places vec:Vector<T> data source:slice<T>
 
 fn slice_to_vec<T> edit data -> scan
   let dest:Vector<T>

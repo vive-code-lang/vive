@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLayout.Bounds
 import Vive.Core.Optimize.Loops.Lanes.BitTransfer
 import Vive.Core.Optimize.Loops.Lanes.WordProof
 
@@ -32,9 +33,6 @@ private theorem idem (h : op = .least ∨ op = .greatest) (x : UInt64) :
   rcases h with rfl | rfl <;> apply UInt64.toNat_inj.mp
   all_goals simp
 
-private theorem neutral (x : UInt64) : op.eval x op.identity = x :=
-  (op.group_fold [] x).symm
-
 /-- Each compare/select contributes one value in source order. -/
 def ordered (seed : UInt64) : Nat → UInt64
   | 0 => seed
@@ -55,7 +53,7 @@ variable (h : op = .least ∨ op = .greatest)
 private theorem splitWindow (a b j : Nat) :
     ending op read (a + b) j = op.eval (ending op read a (j-b)) (ending op read b j) := by
   induction b generalizing j with
-  | zero => simp [ending, neutral]
+  | zero => simp [ending,op.right_identity]
   | succ b ih =>
     have sub : j - 1 - b = j - (b + 1) := by omega
     rw [Nat.add_succ, ending, ih, sub, op.assoc, ending]
@@ -63,8 +61,7 @@ private theorem splitWindow (a b j : Nat) :
 private theorem round_window (r j : Nat) : round op read r j = ending op read (2^r) j := by
   induction r generalizing j with
   | zero =>
-    simp only [round, Nat.pow_zero, ending]
-    rw [op.comm, neutral]
+    simp only [round,Nat.pow_zero,ending,op.left_identity]
   | succ r ih =>
     rw [round, ih, ih, op.comm, ← splitWindow op read, Nat.pow_succ]
     congr 1
@@ -73,7 +70,7 @@ private theorem round_window (r j : Nat) : round op read r j = ending op read (2
 include h in
 private theorem boundary (n : Nat) : ending op read (n+1) 0 = read 0 := by
   induction n with
-  | zero => simp only [ending]; rw [op.comm, neutral]
+  | zero => simp only [ending,op.left_identity]
   | succ n ih => rw [ending, Nat.zero_sub, ih, idem op h]
 
 include h in
@@ -161,44 +158,30 @@ end Vive.Core.Loops.Lanes.Prefix
 
 namespace Vive.Core.Loops.Lanes.Prefix.Narrow
 open IR
-private def supported (op : Bin) : Bool :=
-  op matches .add | .sub | .mul | .band | .bor | .xor
-
-private def widthOK (layout : ByteLayout) : Prop :=
-  layout = .u8 ∨ layout = .u16le ∨ layout = .u32le ∨ layout = .u64le
 
 private def low (layout : ByteLayout) (v : UInt64) := v &&& layout.maxValue
 
-private theorem truncation (x mask divisor : UInt64) (bits : Nat)
-    (h : mask.toNat = 2^bits - 1) (d : divisor.toNat = 2^bits) :
-    x &&& mask = x % divisor := by
-  apply UInt64.toNat_inj.mp
-  rw [UInt64.toNat_and, UInt64.toNat_mod, h, d, Nat.and_two_pow_sub_one_eq_mod]
+private theorem low_toNat (layout : ByteLayout) (x : UInt64) :
+    (low layout x).toNat = (x.toBitVec.setWidth (8 * layout.bytes)).toNat := by
+  rw [low,UInt64.toNat_and,←Nat.sub_eq_of_eq_add layout.maxValue_bits.symm,
+    Nat.and_two_pow_sub_one_eq_mod,BitVec.toNat_setWidth,UInt64.toNat_toBitVec]
 
-private theorem low8 (x : UInt64) : low .u8 x = x.toUInt8.toUInt64 := by
-  rw [UInt64.toUInt64_toUInt8]
-  exact truncation x 255 256 8 rfl rfl
+private theorem low_bits (layout : ByteLayout) (x : UInt64) :
+    (low layout x).toBitVec.setWidth (8 * layout.bytes) = x.toBitVec.setWidth (8 * layout.bytes) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [BitVec.toNat_setWidth,UInt64.toNat_toBitVec,low_toNat,Nat.mod_mod]
 
-private theorem low16 (x : UInt64) : low .u16le x = x.toUInt16.toUInt64 := by
-  rw [UInt64.toUInt64_toUInt16]
-  exact truncation x 65535 65536 16 rfl rfl
-
-private theorem low32 (x : UInt64) : low .u32le x = x.toUInt32.toUInt64 := by
-  rw [UInt64.toUInt64_toUInt32]
-  exact truncation x 4294967295 4294967296 32 rfl rfl
-
-private theorem low64 (x : UInt64) : low .u64le x = x := by
-  change x &&& (~~~0) = x
-  simp
-
-theorem lowOp (layout : ByteLayout) (w : widthOK layout)
-    (op : Bin) (valid : supported op) (a b : UInt64) :
+/-- Taking the low bits of a cell commutes with every admitted modular update. -/
+theorem lowOp (layout : ByteLayout) (op : Bin) (hop : Combine.forScan? op = some c) (a b : UInt64) :
     low layout (op.eval (low layout a) (low layout b)) = low layout (op.eval a b) := by
-  rcases w with rfl | rfl | rfl | rfl <;> cases op <;> simp [supported] at valid
-  all_goals simp only [IR.Bin.eval, low8, low16, low32, low64,
-    UInt64.toUInt8_add, UInt64.toUInt8_sub, UInt64.toUInt8_mul, UInt64.toUInt8_and, UInt64.toUInt8_or, UInt64.toUInt8_xor, UInt8.toUInt8_toUInt64,
-    UInt64.toUInt16_add, UInt64.toUInt16_sub, UInt64.toUInt16_mul, UInt64.toUInt16_and, UInt64.toUInt16_or, UInt64.toUInt16_xor, UInt16.toUInt16_toUInt64,
-    UInt64.toUInt32_add, UInt64.toUInt32_sub, UInt64.toUInt32_mul, UInt64.toUInt32_and, UInt64.toUInt32_or, UInt64.toUInt32_xor, UInt32.toUInt32_toUInt64]
+  have small : 8 * layout.bytes ≤ 64 := by have := layout.width; omega
+  apply UInt64.toNat_inj.mp
+  rw [low_toNat,low_toNat]
+  cases op <;> simp [Combine.forScan?,Combine.ofBin?] at hop
+  all_goals simp only [IR.Bin.eval, UInt64.toBitVec_add, UInt64.toBitVec_sub, UInt64.toBitVec_mul,
+    UInt64.toBitVec_and, UInt64.toBitVec_or, UInt64.toBitVec_xor, BitVec.sub_toAdd, BitVec.neg_eq_not_add,
+    BitVec.setWidth_add _ _ small, BitVec.setWidth_mul _ _ small, BitVec.setWidth_and,
+    BitVec.setWidth_or,BitVec.setWidth_xor,BitVec.setWidth_not small,low_bits]
 
 private def operand (op : Bin) (x : UInt64) :=
   if op matches .sub then -x else x
@@ -215,56 +198,57 @@ private theorem normalized (op : Bin) (hop : Combine.forScan? op = some c) (a b 
   cases op <;> simp [Combine.forScan?,Combine.ofBin?] at hop <;> subst c <;>
     simp [operand,Combine.eval,Combine.apply,IR.Bin.eval,UInt64.sub_eq_add_neg]
 
-private theorem isSupported (op : Bin) (hop : Combine.forScan? op = some c) : supported op := by
-  cases op <;> simp [Combine.forScan?,Combine.ofBin?] at hop <;> rfl
-
-theorem initialStep (op : Bin) (valid : supported op) (x : UInt64) :
+theorem initialStep (op : Bin) (hop : Combine.forScan? op = some c) (x : UInt64) :
     op.eval (initial op x) x = x := by
-  cases op <;> simp [supported] at valid <;>
+  cases op <;> simp [Combine.forScan?,Combine.ofBin?] at hop <;>
     simp [initial,IR.Bin.eval,UInt64.add_sub_cancel]
 
 private theorem lowAgain (layout : ByteLayout) (x : UInt64) :
     low layout (low layout x) = low layout x := by simp [low,UInt64.and_assoc]
 
-private theorem lowCombine (layout : ByteLayout) (w : widthOK layout)
-    (op : Bin) (hop : Combine.forScan? op = some c) (a b : UInt64) :
+/-- An accepted scan may narrow its incoming carry before each update. -/
+theorem lowLeft (layout : ByteLayout) (op : Bin)
+    (hop : Combine.forScan? op = some c) (a b : UInt64) :
+    low layout (op.eval (low layout a) b) = low layout (op.eval a b) := by
+  rw [← lowOp layout op hop (low layout a) b,lowAgain,lowOp layout op hop]
+
+private theorem lowCombine (layout : ByteLayout) (op : Bin)
+    (hop : Combine.forScan? op = some c) (a b : UInt64) :
     low layout (c.eval (low layout a) (low layout b)) = low layout (c.eval a b) := by
   cases op <;> simp [Combine.forScan?,Combine.ofBin?] at hop <;> subst c
-  case add | sub => exact lowOp layout w .add rfl a b
-  case mul => exact lowOp layout w .mul rfl a b
-  case band => exact lowOp layout w .band rfl a b
-  case bor => exact lowOp layout w .bor rfl a b
-  case xor => exact lowOp layout w .xor rfl a b
+  case add | sub => exact lowOp layout .add rfl a b
+  case mul => exact lowOp layout .mul rfl a b
+  case band => exact lowOp layout .band rfl a b
+  case bor => exact lowOp layout .bor rfl a b
+  case xor => exact lowOp layout .xor rfl a b
 
 /-- Narrow the carrier after every source update. -/
 def orderedLow (layout : ByteLayout) (op : Bin) (read : Nat → UInt64) (seed : UInt64) : Nat → UInt64
   | 0 => low layout seed
   | n+1 => low layout (op.eval (orderedLow layout op read seed n) (read n))
 
-private theorem orderedProjects (layout : ByteLayout) (w : widthOK layout)
-    (op : Bin) (hop : Combine.forScan? op = some c) (read : Nat → UInt64) (seed : UInt64) (n : Nat) :
+private theorem orderedProjects (layout : ByteLayout) (op : Bin)
+    (hop : Combine.forScan? op = some c) (read : Nat → UInt64) (seed : UInt64) (n : Nat) :
     low layout (ordered c (fun i => operand op (read i)) seed n) = orderedLow layout op read seed n := by
   induction n with
   | zero => rfl
   | succ n ih =>
     rw [ordered,orderedLow,normalized op hop]
-    conv => lhs; rw [← lowOp layout w op (isSupported op hop)]
-    conv => rhs; rw [← lowOp layout w op (isSupported op hop)]
-    rw [← ih,lowAgain]
+    rw [← ih,lowLeft layout op hop]
 
 /-- At ordinal zero, starting with this seed publishes the original
     first cell. The general carry theorem covers all other starts. -/
-theorem firstCell (layout : ByteLayout) (w : widthOK layout)
-    (op : Bin) (hop : Combine.forScan? op = some c) (read : Nat → UInt64) :
+theorem firstCell (layout : ByteLayout) (op : Bin)
+    (hop : Combine.forScan? op = some c) (read : Nat → UInt64) :
     orderedLow layout op read (initial op (read 0)) 1 = low layout (read 0) := by
-  rw [← orderedProjects layout w op hop,ordered,ordered,normalized op hop,initialStep op (isSupported op hop)]
+  rw [← orderedProjects layout op hop,ordered,ordered,normalized op hop,initialStep op hop]
 
 /-- The native shuffle and its identity lanes always have the cell's width. -/
 abbrev roundLow (layout : ByteLayout) (c : Combine) (read : Nat → UInt64) :=
   network (low layout c.identity) (fun x y => low layout (c.eval x y)) (low layout ∘ read)
 
-private theorem roundProjects (layout : ByteLayout) (w : widthOK layout)
-    (op : Bin) (hop : Combine.forScan? op = some c) (read : Nat → UInt64) (r j : Nat) :
+private theorem roundProjects (layout : ByteLayout) (op : Bin)
+    (hop : Combine.forScan? op = some c) (read : Nat → UInt64) (r j : Nat) :
     roundLow layout c read r j = low layout (paddedRound c read r j) := by
   induction r generalizing j with
   | zero => rfl
@@ -272,63 +256,61 @@ private theorem roundProjects (layout : ByteLayout) (w : widthOK layout)
     unfold paddedRound roundLow at ih ⊢
     rw [network, network, ih]
     by_cases h : j < 2^r
-    · rw [if_pos h,if_pos h,lowCombine layout w op hop]
-    · rw [if_neg h,if_neg h,ih,lowCombine layout w op hop]
+    · rw [if_pos h,if_pos h,lowCombine layout op hop]
+    · rw [if_neg h,if_neg h,ih,lowCombine layout op hop]
 
 /-- The last lane supplies the next tile's incoming state. -/
-theorem modularCarry (layout : ByteLayout) (w : widthOK layout)
-    (op : Bin) (hop : Combine.forScan? op = some c) (read : Nat → UInt64) (seed : UInt64)
+theorem modularCarry (layout : ByteLayout) (op : Bin)
+    (hop : Combine.forScan? op = some c) (read : Nat → UInt64) (seed : UInt64)
     (r j : Nat) (fits : j < 2^r) :
     low layout (c.eval (roundLow layout c (fun i => operand op (read i)) r j) (low layout seed)) =
       orderedLow layout op read seed (j+1) := by
-  rw [roundProjects layout w op hop,lowCombine layout w op hop,padded_carried _ _ _ _ _ fits,
-    orderedProjects layout w op hop]
+  rw [roundProjects layout op hop,lowCombine layout op hop,padded_carried _ _ _ _ _ fits,
+    orderedProjects layout op hop]
 
 /-- A fixed operand can replace the stream after the first input cell. -/
 def fixedInput (op : Bin) (first cell : UInt64) : Nat → UInt64
   | 0 => first
   | _+1 => operand op cell
 
-private theorem fixedProjects (layout : ByteLayout) (w : widthOK layout)
-    (op : Bin) (hop : Combine.forScan? op = some c) (first cell : UInt64) (n : Nat) :
+private theorem fixedProjects (layout : ByteLayout) (op : Bin)
+    (hop : Combine.forScan? op = some c) (first cell : UInt64) (n : Nat) :
     low layout (ordered c (fixedInput op first cell) c.identity (n+1)) =
       orderedLow layout op (fun _ => cell) first n := by
   induction n with
   | zero => simp [ordered,orderedLow,fixedInput,c.left_identity]
   | succ n ih =>
     rw [ordered,orderedLow,fixedInput,normalized op hop]
-    conv => lhs; rw [← lowOp layout w op (isSupported op hop)]
-    conv => rhs; rw [← lowOp layout w op (isSupported op hop)]
-    rw [← ih,lowAgain]
+    rw [← ih,lowLeft layout op hop]
 
-theorem fixedCarry (layout : ByteLayout) (w : widthOK layout)
-    (op : Bin) (hop : Combine.forScan? op = some c) (first cell : UInt64)
+theorem fixedCarry (layout : ByteLayout) (op : Bin)
+    (hop : Combine.forScan? op = some c) (first cell : UInt64)
     (r j : Nat) (fits : j < 2^r) :
     low layout (c.eval (roundLow layout c (fixedInput op first cell) r j) (low layout c.identity)) =
       orderedLow layout op (fun _ => cell) first j := by
-  rw [roundProjects layout w op hop,lowCombine layout w op hop,padded_carried _ _ _ _ _ fits,
-    fixedProjects layout w op hop]
+  rw [roundProjects layout op hop,lowCombine layout op hop,padded_carried _ _ _ _ _ fits,
+    fixedProjects layout op hop]
 
 /-- Invert the first update so that the entire tile uses one operand.
     A constant subtraction is addition of its negated operand. -/
-theorem fixedSeed (layout : ByteLayout) (w : widthOK layout)
-    (op : Bin) (ok : op = .add ∨ op = .xor) (first cell : UInt64) (n : Nat) :
+theorem fixedSeed (layout : ByteLayout) (op : Bin)
+    (ok : op = .add ∨ op = .xor) (first cell : UInt64) (n : Nat) :
     orderedLow layout op (fun _ => cell) (if op matches .add then first - cell else first ^^^ cell) (n+1) =
       orderedLow layout op (fun _ => cell) first n := by
   induction n with
   | zero =>
     rcases ok with rfl | rfl
-    · rw [if_pos rfl,← orderedProjects layout w .add (c:=.add) rfl]
+    · rw [if_pos rfl,← orderedProjects layout .add (c:=.add) rfl]
       simp [ordered,orderedLow,Combine.eval,Combine.apply,IR.Bin.eval,operand,UInt64.sub_add_cancel]
-    · rw [if_neg (by decide),← orderedProjects layout w .xor (c:=.xor) rfl]
+    · rw [if_neg (by decide),← orderedProjects layout .xor (c:=.xor) rfl]
       simp [ordered,orderedLow,Combine.eval,Combine.apply,IR.Bin.eval,operand,UInt64.xor_assoc]
   | succ n ih => rw [orderedLow,ih,orderedLow]
 
 /-- A complete tile with even width needs no carry broadcast for constant XOR. -/
-theorem xorCarry (layout : ByteLayout) (w : widthOK layout)
+theorem xorCarry (layout : ByteLayout)
     (cell seed : UInt64) (n : Nat) (even : n % 2 = 0) :
     orderedLow layout .xor (fun _ => cell) seed n = low layout seed := by
-  rw [← orderedProjects layout w .xor (c:=.xor) rfl]
+  rw [← orderedProjects layout .xor (c:=.xor) rfl]
   have pairs (k : Nat) : ordered .xor (fun _ => cell) seed (2*k) = seed := by
     induction k with
     | zero => rfl

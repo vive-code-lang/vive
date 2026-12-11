@@ -28,8 +28,8 @@ fn with_capacity(%Map.capacity) -> %Map
   group, tmp = 1, 6
   while !(key <= tmp)
     guard group < 72057594037927936 else refused
-    group = group *% 2
-    tmp = tmp *% 2
+    group *%= 2
+    tmp *%= 2
   tmp = group *% 18
   alloc data tmp else refused
   mask = group -% 1
@@ -162,14 +162,14 @@ arithmetic wrapping
 fn put(%Map)
   invoke seek() ?
   if bits != 0
-    pos = pos + 1
+    pos += 1
     store data pos value ?
     return
   tmp = (mask + 1) * 6
   if !(count < tmp)
     invoke grow() ?
   invoke place() ?
-  count = count + 1
+  count += 1
   return
 
 fn get(%Map)

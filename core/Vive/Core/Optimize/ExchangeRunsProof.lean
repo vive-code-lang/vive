@@ -57,9 +57,9 @@ private theorem follow (q : Loop p head) (mem : Memory)
   have enter : History prog policy p initial body st := History.op start test hit
   have exchanged : History prog policy p initial advance mid := History.op enter move swap
   have path : History prog policy p initial back next := History.op exchanged step (inc x y bump)
-  rcases edge with eq | jump
-  · rwa [eq] at path
-  · exact History.jump path jump
+  cases edge with
+  | stay => exact path
+  | jump hit => exact path.jump hit
 
 private theorem lap (q : Loop p head) (ok : Fits q s) (mem : Memory)
     (read : readArg s q.limit = .ok stop)

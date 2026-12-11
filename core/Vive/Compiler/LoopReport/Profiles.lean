@@ -16,16 +16,18 @@ structure WorkerView where
   arithmetic : Optimizer.ArithmeticRegion.Assessment
   intervalStores : List Ty := []
 
-def workerViews (plan : Native.SelectedWorkers) (goal : Goal) : List WorkerView :=
-  plan.workers.flatMap fun w =>
-    (w.loopSelections goal).map fun (profile,s) => ⟨w.toProcedure,profile,s,w.admittedByteLoans,w.arithmetic,w.layout.runStores⟩
+def workerViews (w : Native.WorkerPlan) (goal : Goal) : List WorkerView :=
+  (w.loopSelections goal).map fun (profile,s) => ⟨w.toProcedure,profile,s,w.admittedByteLoans,w.arithmetic,w.layout.runStores⟩
 
 private def accessFacts (w : Optimizer.Procedure) : JsonOutput.Value :=
-  let sites := (w.loops.info.cyclicPCs.toList ++ w.loops.entryBounds.toList).eraseDups.mergeSort (· < ·)
+  let windows := w.loops.entryBounds
+  let cyclic := w.loops.info.cyclicPCs
+  let sites := if windows.isEmpty then cyclic else
+    (cyclic.filter (fun pc => !windows.contains pc) ++ windows.toArray).qsort (· < ·)
   encode (sites.filterMap fun pc => do
     let a ← Optimizer.Access.atInstr w.proc.code[pc]!
     return object [("pc",encode pc), ("width",encode a.width), ("view",encode a.owner),
-      ("entryWindow",encode (w.loops.entryBounds.contains pc)),
+      ("entryWindow",encode (windows.contains pc)),
       ("ordinary",encode (w.inBounds pc .ordinary)), ("guarded",encode (w.inBounds pc .guarded)),
       ("full",encode (w.inBounds pc .full))])
 
@@ -81,9 +83,8 @@ def WorkerView.write (v : WorkerView) (origin : String) (write : String → IO U
 
 /-- Inspect the selected frames of one lowered package unit. -/
 def packageProfiles (plan : Native.SelectedWorkers) : List JsonOutput.Value :=
+  let workers := plan.workers.filter fun w => !w.loops.info.regions.isEmpty
   ([.speed, .size] : List Goal).flatMap fun goal =>
-    (workerViews plan goal).filterMap fun v =>
-      if v.worker.loops.info.regions.isEmpty then none
-      else some (v.json (some v.worker.proc.decl.sourceName))
+    workers.flatMap fun w => (workerViews w goal).map (·.json (some w.proc.decl.sourceName))
 
 end Vive.Compiler.LoopReport

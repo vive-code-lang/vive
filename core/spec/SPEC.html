@@ -170,7 +170,9 @@ entry-item = formal | frame-ref | capability ;
 signature-list = &quot;-&quot; | entry-item, { entry-item } ;
 exit-item = NAME, [ &quot;:&quot;, TYPE ] | frame-ref | capability ;
 exit-list = &quot;-&quot; | &quot;=&quot;, { exit-item } | exit-item, { exit-item } ;
-procedure = [ &quot;private&quot; ], &quot;proc&quot;, NAME, [ &quot;cold&quot; ], [ &quot;deadlock_free&quot; ], &quot;in&quot;, signature-list,
+typed-slot-group = [ &quot;val&quot; ], { NAME, [ &quot;?&quot; ] }, NAME, [ &quot;?&quot; ], &quot;:&quot;, TYPE, [ &quot;,&quot; ] ;
+procedure = [ &quot;private&quot; ], &quot;proc&quot;, NAME, [ &quot;cold&quot; ], [ &quot;deadlock_free&quot; ],
+            ( &quot;in&quot;, signature-list | &quot;(&quot;, { typed-slot-group }, &quot;)&quot; ),
             &quot;ok&quot;, exit-list, &quot;err&quot;, exit-list, NL, { line }, &quot;end&quot;, NL ;
 line = [ NAME, &quot;:&quot; ], [ instruction ], NL ;
 instruction = primitive, [ edges ]
@@ -988,7 +990,26 @@ proc forward&lt;T&gt; in item:T output?:T ok output err -
   return ok
 end
 </code></pre>
-<p>Typed headers use <code>name:Type</code> for a live input and <code>name?:Type</code> for a vacant slot. Exit lists name live arguments, without repeating their types. <code>=</code> retains the live inputs and may append additional argument names: <code>ok = result</code> also returns the initially vacant <code>result</code> argument. All exit names must be unique and refer to arguments.</p>
+<p>A typed entry can use parentheses. Each group ends with a type.
+<code>proc divide(n d out?:word) ok = out err =</code> declares three word slots.
+Only <code>out</code> starts vacant. <code>=</code> keeps the live inputs on that exit, so
+success also publishes <code>out</code> and refusal leaves it vacant. A retained
+input can change value. Each exit name must be unique and refer to an
+argument.</p>
+<ul>
+<li><code>(val x y:word, low? high?:word)</code> passes both inputs by value and
+  reserves two results. The mode and type apply to the whole group.
+  The vacancy marker <code>?</code> belongs to one name. Separate groups with
+  whitespace or a comma. In <code>(n:range&lt;1,99&gt;,out?:word)</code>, the first
+  comma belongs to the type and the second starts a new group.
+  A trailing comma is optional. <code>()</code> is an empty entry.</li>
+<li>With <code>in</code>, each annotation applies to one slot. <code>in x y:word</code>
+  starts <code>x</code> vacant and <code>y</code> live. <code>(x y:word)</code> starts both live.
+  Use <code>in</code> for untyped places, frame references and protocol grants.</li>
+<li>Both spellings use the same <code>ok</code> and <code>err</code> clauses. The storage
+  grammar uses <code>GROUPED-SLOTS</code> for the sequence of typed groups in
+  parentheses. <a href="examples/borrowed-fields.vive">Two byte-order results</a></li>
+</ul>
 <p>Before the first instruction or label, declare scratch slots with <code>locals</code>.
 In <code>locals i j:word left right:owner</code>, the first two slots hold words and
 the last two hold owners. All four start vacant. A type applies back to
@@ -1197,9 +1218,10 @@ element positions. <a href="../tests/integration/object_views/README.md">Subrang
 <p>An ordinary call substitutes its actual types into the callee's requirements. Recursion propagates requirements seeded by a use, so a cycle that only forwards an argument leaves that argument unconstrained. Explicit <code>:key</code> and <code>:ord</code> bounds also apply when the body leaves the parameter unused. A declaration query exposes the residual requirements. A fixed nominal receiver contributes its implementation’s duties through ordinary forwarding calls. If an exact override could still win, the query names an application to check once its types are concrete. An external query names the public caller when the choice is private. A query inside the defining module can name the private method. Core checks the concrete body selected for that tuple and enforces the author's declared bounds. All binding selection happens before native emission. <a href="../design/checked-declarations.md">Checked declaration interface</a></p>
 <h4 id="static-procedure-bindings">Static procedure bindings</h4>
 <p>A typed-storage library can declare a generic procedure signature with <code>method</code>. Its first type parameter selects a nominal policy. In that nominal’s defining module, <code>bind</code> can associate a complete tuple of concrete type arguments with an ordinary concrete procedure. The procedure is resolved in that module’s lexical scope, so its author may keep it private. Different modules can use the same private procedure name for their own policies.</p>
-<pre><code class="language-vive">method compare_by&lt;P,T&gt; in policy:ref&lt;P&gt; left:ref&lt;T&gt; right:ref&lt;T&gt; order?:Ordering ok = order err =
+<pre><code class="language-vive">method compare_by&lt;P,T&gt;(policy:ref&lt;P&gt; left right:ref&lt;T&gt; order?:Ordering) ok = order err =
 bind compare_by&lt;Ascending,word&gt; rank
 </code></pre>
+<p>Here <code>left</code> and <code>right</code> share the type <code>ref&lt;T&gt;</code>. The <code>order</code> slot starts vacant and holds an <code>Ordering</code> on success.</p>
 <p>A nominal receiver can also supply one implementation for all remaining type arguments. For example, <code>bind compare_by&lt;Ascending,_&gt; rank_by_value</code> forwards the element type to <code>rank_by_value&lt;T&gt;</code>. The first argument must be a fully specified nominal type. Every following position is <code>_</code>, and the implementation declares one parameter for each in order. An exact tuple takes precedence regardless of declaration order. A second receiver binding for the same nominal type is an error.</p>
 <p>At a reached call, the forwarded types must satisfy the selected implementation’s declared bounds and its inferred requirements. This includes the duty to settle a live local when returning. An exact implementation can settle a resource that the receiver’s generic implementation would implicitly discard. Calls through generic helpers and separately compiled packages follow the same rule. Recursive calls must have finitely many instances. Matching the complete receiver fixes its parameters for that edge. A parameter that can still grow around a cycle is rejected. <a href="../bench/static-methods/receiver.vive">Resource settlement</a> · <a href="../bench/static-methods/finite-receiver.vive">Finite receiver</a> · <a href="../bench/static-methods/unbounded-receiver.vive">Unbounded free argument</a></p>
 <p>The implementation must match the substituted argument types, entry occupancy, occupancy on both ordinary exits, by-value inputs and returned borrow origins. Formal names may differ. Binding the same method and type tuple twice is an error. A generic caller can leave the implementation open. Every reachable call from a concrete procedure must resolve, including through a generic helper. Normal <code>call</code> inference selects the tuple from the arguments whenever it can. Native code calls the selected procedure directly. Reference evaluation selects the same implementation. Resource and worker checks follow the concrete target’s effects, including through generic calls.</p>
@@ -1295,7 +1317,8 @@ vtable-member = NAME, { [ &quot;edit&quot; ], typed-slot } ;
 vtable-members = vtable-member, { &quot;|&quot;, vtable-member } ;
 storage-vtable = [ &quot;private&quot; ], &quot;record&quot;, NAME, &quot;vtable&quot;, vtable-members, NL ;
 storage-alias = &quot;type&quot;, GENERIC-NAME, &quot;=&quot;, storage-type, NL ;
-storage-signature = &quot;in&quot;, TYPED-SLOTS, &quot;ok&quot;, LIVE-NAMES, &quot;err&quot;, LIVE-NAMES, NL ;
+storage-signature = ( &quot;in&quot;, TYPED-SLOTS | &quot;(&quot;, GROUPED-SLOTS, &quot;)&quot; ),
+                    &quot;ok&quot;, LIVE-NAMES, &quot;err&quot;, LIVE-NAMES, NL ;
 storage-header = GENERIC-NAME, [ &quot;cold&quot; ], [ &quot;deadlock_free&quot; ], storage-signature ;
 storage-proc-header = [ &quot;private&quot; | &quot;policy&quot; ], &quot;proc&quot;, storage-header ;
 storage-proc = storage-proc-header, storage-body, &quot;end&quot;, NL ;
@@ -2086,7 +2109,7 @@ An ordinary refusal keeps edits to existing inputs.</p>
 <p>Use <code>./dev coverage FILE PROCEDURE</code> or <code>./dev coverage PROJECT MODULE.MEMBER</code> for per-entry <a href="../design/checked-declarations.md#check-proof-coverage">proofs and assumptions</a>. For a resolved graph and the selected input-preservation plan, the <a href="../design/explicit-typing.md">Core typing decision</a> succeeds exactly when the rules admit a derivation. The <a href="../../surface/design/inference-proof.md">Surface decision</a> covers resolved value annotations. Separate certificates relate expanded source, selected bodies and Reference execution. Lexical expansion, external replies and native rendering have separate trust boundaries. The editor can report an unfinished expression's type and exit duties with <a href="../../editors/vive/README.md#typed-holes">typed holes</a>. Executable builds require the completed program.</p>
 <p><a href="../design/checked-declarations.md#inspect-a-call">Inspect a call</a> to see live places, loan origins, granted effects, and the admission decision for a proposed line. <code>./dev coverage</code> reports a separate result for each proof with its hypotheses or the first unsupported instruction. The ordinary Reference frame certificate covers occupancy and the origin of references across calls. The <a href="../bench/resource/README.md">deque read theorem</a> also establishes the exact element selected by a passed lookup shape. Neither certificate establishes the behavior of optimized native code.</p>
 <p>The typed-storage <a href="../design/checked-declarations.md">checked declaration query</a> uses the compiler's source loader, checker and procedure-name scope. <code>Vive.Core.Declarations.fromFile</code> selects the public view; <code>withinFile</code> selects the entry file's lexical view, including its local private procedures and ordinary shadowing. <code>ofProgram</code> accepts a parsed program and optional caller origin. A source error anywhere in the linked program, including an imported private body, prevents an interface result. The file loader visits the entry module first, then imports depth first in source order; shared or cyclic imports appear once at their first visit. Procedures and nominals retain textual order within each module.</p>
-<p>The compiled <code>declarations</code> command and its interpreted entry point also accept <code>--snapshot FILE...</code> and <code>--sources FILE...</code>. Core loads the selected files together. Their version-1 JSON replies include the canonical path of the first file as <code>entry</code> and an ordered list of canonical path and exact text pairs as <code>sources</code>. With several input files, <code>roots</code> lists their canonical paths in command order. Each dependency appears once, including lexical Surface imports linked into a single Core module. A snapshot checks those same texts and includes the public <code>interface</code>. A sources-only query reports the loaded texts even if a procedure body fails type checking. Before reusing an earlier interface, compare the ordered roots and loaded sources with the original snapshot.</p>
+<p>The compiled <code>declarations</code> command and its interpreted entry point also accept <code>--snapshot FILE...</code> and <code>--sources FILE...</code>. Core loads the selected files together. Their version-1 JSON replies include the canonical path of the first file as <code>entry</code> and an ordered list of canonical path and exact text pairs as <code>sources</code>. With several input files, <code>roots</code> lists their canonical paths in command order. Each dependency appears once, including lexical Surface imports linked into a single Core module. A snapshot checks those same texts and includes the public <code>interface</code>. A sources-only query reports the loaded texts even if a procedure body fails type checking. When an import resolves to a different path, both queries include <code>aliases</code>, an ordered list of requested and selected path pairs. Compare the roots, sources and aliases with the original snapshot before reusing its interface. For typed modules in namespace directories, <code>moduleRoots</code> gives the base paths needed to preserve dotted imports when moving the files.</p>
 <p>A lexical query of a finite float family’s defining file reports the authored name once. For <code>T:float</code>, the row retains <code>params: ["T"]</code> and its parameter-typed formals, and adds <code>finiteDomains: {"T": ["f32", "f64"]}</code>. The public view omits the private family. Generated bodies stay internal, and public host entries retain concrete signatures. The lexical result describes the defining file’s choices. A client must resolve the authored name in its own permitted scope and pass ordinary Core admission at the chosen width.</p>
 <p>Each procedure reports its source name, type parameters and key/order bounds, and its formals in declaration order. A formal supplies its resolved type, <code>entry</code>, <code>ok</code> and <code>err</code> occupancy bits, and any single returned-loan or anchored-record view source in <code>loanFrom</code>. Type aliases resolve to their denoted types; private procedure freshening does not replace the reported source spelling.</p>
 <p>The nominal list retains linked record identities and projects their type parameters, declared resource/host-owned flags, nullable declared <code>anchor</code>, the required slot type in <code>anchorView</code> for a single anchor, pack/unpack permission and readable fields for the selected origin. A reference-root anchor projects as <code>anchorView: ref&lt;Root&gt;</code>. A direct slice anchor projects as <code>anchorView: slice&lt;T&gt;</code>. An anchor preserves the nominal's declared type parameters; each formal's resolved type and <code>loanFrom</code> identify the required concrete view association. The anchor type alone does not identify a caller's live view. Host-owned types expose no source representation; an explicit readable field grants no construction or mutation.</p>
@@ -2380,8 +2403,11 @@ have an empty list, so inspect the status. <code>RunReport.word</code> returns
 <code>some w</code> for exactly one reported word and <code>none</code> for an empty list or
 multiple results. Before execution, <code>runWords</code> requires a declaration
 with word formals and exactly one initially vacant result that is live on
-success. The scalar CLI checks for one integer result at entry.
-<a href="../Vive/Core/Reference/Host.lean">Reference host API</a> · <a href="../Vive/Core/Reference/WordEntry.lean">Scalar CLI</a></p>
+success. The positional CLI accepts integer and Boolean results in
+declaration order. Every vacant formal must be live on success.
+On refusal the CLI publishes no results, even if a vacant formal
+is live on both exits.
+<a href="../Vive/Core/Reference/Host.lean">Reference host API</a> · <a href="../Vive/Compiler/HostCall/Command.lean">Positional CLI</a></p>
 <h5 id="borrowed-memory">Borrowed memory</h5>
 <p>The caller supplies initialized, suitably aligned storage for the duration
 of the call. Read-only views can overlap. Each nonempty writable view must
@@ -3968,7 +3994,7 @@ inputs at runtime. <a href="../bench/optimizer/README.md">Reading the report</a>
 <p>For fixed-width byte accesses, <code>Remaining.Plan</code> can establish an extent from a measured limit, checked cursor order, subtraction and a sufficient-width comparison. Cursor order must hold before interpreting wrapping subtraction as a distance. Facts intersect at all incoming edges, including refusals and loop backedges; calls invalidate affected argument facts on both outcomes. <code>Plan.byte_fits</code> relates an admitted access to the actual borrowed byte extent at a reachable reference-machine instruction. <code>reference_load</code> gives the resulting read, while <code>oversized_store</code> retains exact unchanged-state refusal for an out-of-range value. Native lowering may remove only the established extent check; store value-width checks remain. These <a href="../bench/optimizer/remaining-bounds/README.md">source/model and finite native checks</a> do not prove native rendering, pointer validity or a performance result for a later source revision.</p>
 <p>The certificate may carry a measured upper bound through word copies and the appropriate unsigned-comparison edge, and track a proven zero cursor separately. Discovery only proposes candidates; the closed certificate must establish each use after joins and invalidation. Owning workers use the same remaining-byte analysis. These internal admissions preserve source outcomes, value-width checks and the checked fallback, and add no public range precondition or timing promise.</p>
 <p>Literal and computed byte offsets use the same difference analysis. Independent groups of queries can each have a closed certificate. A successful window of length <code>n</code> supplies its extent. A length comparison or a subtraction with a proved lower bound can establish the same fact. The proof follows reachable Reference executions through joins and calls. It covers the read or write and preserves the independent refusal for an oversized store, including any earlier successful writes. <a href="../Vive/Core/Difference/Reference.lean">Difference proof</a> · <a href="../bench/optimizer/fixed-byte-bounds/README.md">Executable byte fixtures</a></p>
-<p>A separate <code>StoredWord.Plan</code> can discharge a store's value-width test when unsigned literal comparisons establish an upper bound for that word. Joins retain the larger incoming bound; writes, unknown effects and passed call arguments invalidate it on either outcome. A missing or exhausted closed analysis keeps the ordinary test. <code>Plan.value_fits</code> concerns every actual reachable reference visit, including restored call histories. The <a href="../Vive/Core/RepeatedStoreBounds.lean">byte store</a> still requires external backing and enough room for the field. A short view or immutable backing refuses with unchanged slots and memory. Only the justified value test disappears. Earlier admitted writes remain visible after a later refusal. Ordinary and owning workers use this selector. These results establish neither host-pointer lifetime nor C-renderer or compiler refinement. <a href="../Vive/Core/StoredWordPlan.lean">Plan</a> · <a href="../Vive/Core/StoredWordBounds.lean">Proof</a> · <a href="../bench/optimizer/fixed-byte-bounds/words.vive">Fixtures</a></p>
+<p>A separate <code>StoredWord.Plan</code> can discharge a store's value-width test when unsigned literal comparisons establish an upper bound for that word. Joins retain the larger incoming bound; writes, unknown effects and passed call arguments invalidate it on either outcome. A missing or exhausted closed analysis keeps the ordinary test. <code>Plan.value_fits</code> concerns every actual reachable reference visit, including restored call histories. The <a href="../Vive/Core/CopyBytes/Access.lean">byte store</a> still requires external backing and enough room for the field. A short view or immutable backing refuses with unchanged slots and memory. Only the justified value test disappears. Earlier admitted writes remain visible after a later refusal. Ordinary and owning workers use this selector. These results establish neither host-pointer lifetime nor C-renderer or compiler refinement. <a href="../Vive/Core/StoredWordPlan.lean">Plan</a> · <a href="../Vive/Core/StoredWordBounds.lean">Proof</a> · <a href="../bench/optimizer/fixed-byte-bounds/words.vive">Fixtures</a></p>
 <p>Fixed-offset byte reads and writes can use a compile-time extent instead of runtime offset arithmetic. A bounded initial chain of fixed-field reads and literal comparisons can share one entry length guard only when a short view must reach the same ordinary refusal without observable partial effects. <code>BytePrefix.Chain.short</code> relates that refusal to actual reference execution, and <code>Entry.called_refuses</code> preserves restored parent views and formal slots. Original body labels retain their checks for other incoming branches. Variable offsets, unsupported prefixes and stores retain their ordinary checks. The <a href="../bench/optimizer/literal-bytes/README.md">fixed-field fixture</a> records the precise selection and native trust boundaries.</p>
 <p>The typed-storage emitter can omit an interior word-span probe when a closed forward analysis proves a nonempty shrinking window on every incoming path. The current analysis handles procedures with at most 96 instructions and 32 slots; calls or unsupported operations leave the original checks in place. <code>span.open</code>, <code>move</code> or <code>drop</code> clears all analysis facts. The covered search implementation keeps its final probe checked. <code>Window.Plan.reference_load</code> relates each admitted load to the original interpreter's cell, slot update and successful continuation over every reachable intraprocedural prefix, assuming readable span/index operands and the declared frame size. This does not prove the C renderer or arbitrary host-pointer validity.</p>
 <p>The typed-storage Range pass can separately prove word loads and owner stores within bounds, including across calls that leave the relevant slots unpassed. It considers at most eight storage/index/limit candidates in a procedure with at most 96 instructions and 32 slots. Unconditional certificates need no new entry test. Guarded specialization requires at least two distinct live owner/span and word-limit pairs and a useful loop check to remove; all selected limits must be within their storage extents before the specialized body runs. When all selected bounds use the same limit word, a failed gate continues in the original checked body. With distinct limit words, failure calls an outlined checked helper. The earlier Window pass remains active for word loads; byte accesses retain their existing checks.</p>
@@ -4046,7 +4072,7 @@ that identity. These private names have no fixed spelling in the host ABI.
 · <a href="../../proofs/lean/ViveProofs/Cost/KeyRequests/Images.lean">Independent selections</a></p>
 <h4 id="reference-execution-options">Reference execution options</h4>
 <p>From <code>core/</code>, run <code>lake exe vive run FILE</code> to execute <code>main</code>. The
-<a href="../Vive/Compiler/Reference.lean">driver</a> selects the service or integer
+<a href="../Vive/Compiler/Reference.lean">driver</a> selects the service or positional
 entry according to the declared capabilities and result. The two paths
 have different options and observation formats.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
@@ -4064,15 +4090,17 @@ have different options and observation formats.</p>
 <td><code>--branch-false</code>, <code>--allocation-fails</code>, <code>--lost-ack</code> and <code>--cancel</code> exercise environment choices.</td>
 </tr>
 <tr>
-<td><a href="../Vive/Core/Reference/WordEntry.lean">Integer</a></td>
-<td>Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status and a decoded integer result on success.</td>
+<td><a href="../Vive/Compiler/HostCall/Command.lean">Positional</a></td>
+<td>Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status, decoded integer results on success and any edited byte regions.</td>
 <td><code>--fuel N</code> sets the instruction budget, <code>--max-elements N</code> sets the allocation budget and <code>--deny-allocation N</code> refuses allocation attempt <code>N</code>, starting at zero.</td>
 </tr>
 </tbody>
 </table></div>
-<p>For a named integer entry, pass the procedure name followed by its live
-arguments in declaration order as decimal integers. The driver checks
-their declared domains. Fuel exhaustion reports a tool error. A
+<p>For a positional call, pass the procedure name followed by its live
+arguments in declaration order. Use decimal integers, <code>true</code> or <code>false</code>
+for Booleans, <code>hex:0123</code> for a byte view and <code>span:10,20</code> for a
+read-only word span. <code>hex:</code> and
+<code>span:</code> denote empty views. The driver checks integer domains. Fuel exhaustion reports a tool error. A
 budget-based allocation refusal follows the procedure's ordinary failure
 edge. Native code uses the platform allocator. The reference service
 policy selects one schedule from those allowed by the formal model.</p>
@@ -4094,9 +4122,14 @@ separately in <code>templates</code>, with their source arguments and invocation
 A call with concrete operands still undergoes type, effect and
 loan checking. <a href="../../surface/README.md">Signature query</a></p>
 <p>The Core <code>declarations</code> command writes the checked interface to standard output and exits 0 on success. Source parse or type rejection exits 65 and reports its diagnostic on standard error. File or import I/O failure exits 1, and invalid command usage exits 2. A failed query yields no interface. <a href="../design/checked-declarations.md">Declaration command</a></p>
-<p>An integer entry returns <code>{"status":"ok","result":N}</code> on success and
-<code>{"status":"err","result":null}</code> on ordinary refusal. Read the JSON
-status to distinguish the two. The service entry reports row states
+<p>A positional call with one result returns <code>{"status":"ok","result":N}</code>
+on success. Boolean <code>false</code> publishes 0 and <code>true</code> publishes 1.
+With zero or several results, <code>result</code> is an array in declaration order.
+Ordinary refusal returns <code>{"status":"err","result":null}</code>.
+On either exit <code>mutableBytes</code> contains one byte array per editable
+input, in argument order. The field is absent without such inputs.
+<a href="../bench/host-results/README.md#compare-success-refusal-and-fault">CLI and host examples</a></p>
+<p>Read the JSON status to distinguish success from refusal. The service entry reports row states
 and any resource observations instead. These are CLI reports. For
 transport across a native boundary, use the selected <a href="#vc-013">host ABI</a>.</p>
 </section><section class="chapter"><h2 id="compiler-work-and-capabilities">Compiler work and capabilities</h2>

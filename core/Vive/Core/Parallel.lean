@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallEffects
-import Vive.Core.Requirements.Graph
+import Vive.Core.Requirements.Uses
 import Vive.Core.Parallel.Grants
 
 namespace Vive.Core.Parallel
@@ -17,7 +16,7 @@ def transported (q : CheckedProc) : List Use :=
 def restrictions (q : CheckedProc) : List Use := Id.run do
   let mut uses := []
   if q.decl.deadlockFree then
-    let self := Requirements.Application.mk q.decl.name (q.decl.params.map Ty.var)
+    let self := ProcInstance.mk q.decl.name (q.decl.params.map Ty.var)
     uses := ⟨.restricted self .deadlockFree,q.decl.location,.direct "deadlock_free",none⟩ :: uses
   for line in q.decl.body, pc in [:q.code.size] do
     if let some limit := line.effectLimit then

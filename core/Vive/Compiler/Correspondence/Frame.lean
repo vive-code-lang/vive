@@ -2,7 +2,7 @@
 import Vive.Compiler.Correspondence.Expression
 import Vive.Compiler.Correspondence.Frame.Contract
 import Vive.Core.Typing
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Contract
 
 /-! Project checked return occupancy onto the declared Surface ports. -/
 namespace Vive.Compiler.Correspondence

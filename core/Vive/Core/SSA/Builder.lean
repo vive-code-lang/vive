@@ -132,10 +132,7 @@ def returned (d : Proc) : Core.Instr → List Nat :=
   fun
     | .ret true => onSuccess.get | .ret false => onRefusal.get | _ => []
 
-def cleanup (d : Proc) :=
-  let slots := d.slots.toArray
-  Thunk.mk fun _ => slots.toList.zipIdx.filterMap fun (s,i) =>
-    if (s.ty == .word || s.ty == .owner) && !ValueInputs.retained d i then some i else none
+def cleanup (d : Proc) := Thunk.mk fun _ => ValueInputs.cleanup d
 
 def active (code : Array Core.Instr) :=
   (Vive.ControlFlow.reachable code.size fun pc =>

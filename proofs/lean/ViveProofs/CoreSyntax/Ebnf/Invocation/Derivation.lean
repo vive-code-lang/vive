@@ -1,3 +1,4 @@
+import ViveProofs.CoreSyntax.Ebnf.Blocks
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.Invocation.Display
 import ViveProofs.CoreSyntax.Ebnf.Ordinary.Packing
@@ -58,23 +59,9 @@ theorem syntax_iff (r : Ruleset g) :
   rw [←form_iff r]
   exact ⟨fun ⟨t,_,d⟩ => ⟨t,d⟩,fun ⟨t,d⟩ => ⟨t,(display_iff r).mpr ⟨_,d⟩,d⟩⟩
 
-/-- Keep the exact join of every word's terminals. -/
-def Blocks (words terms : List String) := ∃ rows : List (List String), rows.map pack = words ∧ rows.flatten = terms
-
 namespace Blocks
-theorem plain (ws) : Blocks ws ws := by
-  induction ws with
-  | nil => exact ⟨[],rfl,rfl⟩
-  | cons w ws ih =>
-    obtain ⟨rows,h,rfl⟩ := ih
-    exact ⟨[w]::rows,by simp [h],rfl⟩
+open Ebnf.Blocks (plain packed)
 
-theorem append (a : Blocks ws ts) (b : Blocks vs us) : Blocks (ws ++ vs) (ts ++ us) := by
-  obtain ⟨rows,rfl,rfl⟩ := a
-  obtain ⟨more,rfl,rfl⟩ := b
-  exact ⟨rows ++ more,by simp,by simp⟩
-
-theorem packed (ts) : Blocks [pack ts] ts := ⟨[ts],rfl,by simp⟩
 theorem cut (h : CutRule.Render g ws ts) : Blocks ws ts := by
   rcases h with ⟨rfl,rfl⟩ | ⟨_,rows,rfl,rfl,_⟩
   · exact plain _

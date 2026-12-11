@@ -102,6 +102,14 @@ target spelling. For a mismatched scalar parameter, use the missing Core
 input name in the prototype and keep the Surface domain. Parameter order
 can differ. [Provider binding rules](spec/SPEC.md#s-library-002)
 
+For file-backed providers, the Surface request server reads the sources and
+resolves imports on each check. It can reuse the last checked declarations
+when the roots, file contents and import targets agree. It checks the client
+and its requested permissions each time.
+
+A saved interface retains the published method bindings, requirements and
+record layouts. Core checks the selected implementation in the linked program.
+
 ## Direct runtime scalar export
 
 A standalone scalar export has three names. `--entry sum_to` selects the Surface function, `emit-core-export` names the Core procedure `surface_export` by default, and `nativeC export` accepts a C symbol such as `vive_sum_to`. A framed procedure keeps its authored name by default. Use `--export-name` to choose a different Core name. For both forms, `emit-core-export --map FILE` records the selected name in `core_entry`. [Export commands](BUILDING.md) · [naming rule](spec/SPEC.md#s-export-001)

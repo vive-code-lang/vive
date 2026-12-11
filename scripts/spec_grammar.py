@@ -86,25 +86,18 @@ def pieces(pattern, text):
 
 
 def table_start(tokens, index):
-    token = tokens[index]
-    if token.text != 'static':
+    head = tokens[index]
+    if head.text != 'static' or index + 1 == len(tokens) or tokens[index + 1].text not in ('for', 'expand'):
         return False
-    head = tokens[index:index+3]
-    if len(head) < 3 or head[1].text != 'for':
-        return False
-    source = index + 4
-    if head[2].text == '(':
-        close = index + 3
-        while close < len(tokens) and tokens[close].text != ')':
-            close += 1
-        source = close + 2
-    if source >= len(tokens) or tokens[source - 1].text != 'in' or tokens[source].text != '[':
-        return False
-    if token.offset > token.line_start:
-        return True
-    while index + 1 < len(tokens) and tokens[index + 1].line_start == token.line_start:
-        index += 1
-    return tokens[index].text == '['
+    # The grammar owns binder syntax. Layout needs only the opening bracket.
+    for i in range(index + 2, len(tokens)):
+        if tokens[i].line_start != head.line_start:
+            break
+        if tokens[i - 1].text == 'in' and tokens[i].text == '[':
+            # At the declaration margin the bracket must end its line.
+            return (head.offset > head.line_start or i + 1 == len(tokens)
+                    or tokens[i + 1].line_start != head.line_start)
+    return False
 
 
 def layout(tokens):

@@ -1,4 +1,5 @@
 import Vive.Core.Optimize.EffectSummary
+import Vive.Core.Optimize.Loops.Facts
 import Vive.Compiler.Load
 import Vive.Core.Optimize.Loops.Affine
 import Vive.Core.Reference.Machine

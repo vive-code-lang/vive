@@ -1,27 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Editor.Project
+import Vive.Editor.Project.Linked
+import Vive.Compiler.Entries
 import Vive.Compiler.Inspect
-import Vive.Compiler.Inspect.Replacements
 import Vive.Core.Declarations
 
 namespace Vive.Editor
 
 open Compiler.Inspect
 
-private def link (project : Project) : Core.Result (Core.Checked × Std.HashMap String Document) := do
-  let images ← project.packages.toList.mapM fun spec => project.images.get! spec.request.identity
-  let docs := images.foldl (fun docs img => docs.insertMany img.docs) ({} : Std.HashMap String Document)
-  return (← Compiler.Package.link (images.map (·.unit)), docs)
-
-private def symbol (graph : Core.Checked) (file entry : String) : Core.Result String := do
-  let candidates := graph.procs.filter fun q =>
-    q.decl.origin == file && (q.decl.name == entry || q.decl.sourceName == entry ||
-      (q.decl.sourceName.splitOn ".").getLast! == entry)
-  if let some named := candidates.find? (·.decl.name == entry) then return named.decl.name
-  match candidates with
-  | [q] => return q.decl.name
-  | [] => throw s!"unknown procedure '{entry}' in {file}"
-  | _ => throw s!"select a concrete procedure: {String.intercalate ", " (candidates.map (·.decl.name))}"
+private def symbol (graph : Core.Checked) (file entry : String) : Core.Result String :=
+  Compiler.Entries.select (graph.procs.filter (·.decl.origin == file)) file entry
 
 /-- The selected line belongs to an indented body. Replay through that
     declaration, so cached offsets for later headers are never reused. -/
@@ -45,7 +33,9 @@ private def identicalCaller (project : Project) (doc : Document) (header text : 
 def inspect (doc : Document) (texts : Std.HashMap String String) (project : Option Project)
     (entry selector : String) (trials : List String) (shorten := false) : IO JsonOutput.Value := do
   if let some project := project then
-    let (graph,docs) ← IO.ofExcept (link project)
+    let input ← IO.ofExcept project.link
+    let graph := input.checked
+    let docs := input.documents
     if let some (file,_) := docs.toList.find? (·.2.path == doc.path) then
       let name ← IO.ofExcept (symbol graph file entry)
       let sources := docs.toList.map fun (k,d) => (k,d.map.source)
@@ -57,7 +47,7 @@ def inspect (doc : Document) (texts : Std.HashMap String String) (project : Opti
           | .ok (key,text) => do
             let path := docs[key]!.path
             let trial ← project.refresh (overlay.insert path text) (some path)
-            pure ((link trial).map Prod.fst)
+            pure (trial.link.map (·.checked))
       let probe := fun replacement => do
         if let .ok (owner,text) := replaceLine sources site.location replacement then
           if owner == file && !docs.toList.any (fun (k,d) => k != file && d.path == doc.path) then

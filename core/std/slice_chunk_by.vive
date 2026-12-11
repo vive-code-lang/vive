@@ -6,9 +6,7 @@ private record GroupProbe<T> anchored slice<T> first end cut back:word
 
 places: word
 
-places groups:ChunkGroups<T>@data
-places scan:GroupScan<T>@data
-places data:slice<T>
+places groups:ChunkGroups<T>@data scan:GroupScan<T>@data data:slice<T>
 
 fn slice_chunk_by<T> edit data -> groups
   first = 0

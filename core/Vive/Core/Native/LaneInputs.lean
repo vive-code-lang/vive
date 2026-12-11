@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Lanes.Body
+import Vive.Core.Native.LaneAccess
 import Vive.IEEE.Truncation
 
 /-! Operand captures and conversion guards shared by scalar and packed groups. -/
@@ -19,6 +19,18 @@ structure LaneFrame (p : CheckedProc) where
   slots : Array Slot
   storedWords : StoredWord.Plan p
   admittedByteLoans : Bool
+
+def LaneFrame.base (frame : LaneFrame p) (i : Nat) := frame.place i ++ ".data"
+
+def LaneFrame.extent (frame : LaneFrame p) (i : Nat) := s!"(uint64_t){frame.place i}.len"
+
+def LaneFrame.separationTests (frame : LaneFrame p) (count := "lane_count") :=
+  frame.plan.cSeparationTests count frame.place frame.arg frame.admittedByteLoans
+
+/-- Advance all stream cursors by the number of committed laps. -/
+def LaneFrame.advance (frame : LaneFrame p) (lines : Array String) (count : String)
+    (indent := "      ") : Array String :=
+  frame.plan.cursors.foldl (fun acc i => acc.push s!"{indent}{frame.place i} += {count};") lines
 
 structure LaneInputs where
   lines : Array String
@@ -66,7 +78,7 @@ def needsMix (plan : Plan p) : Value → Bool
 def bind (frame : LaneFrame p) (env : String) (share : Bool) (bindBases := false) : LaneInputs := Id.run do
   let plan := frame.plan
   let arg := frame.arg
-  let address := fun i => frame.place i ++ ".data"
+  let address := frame.base
   let pointer := fun i =>
     if plan.body.stores.any (fun s => s.fields.any (·.1.view == i)) then "uint8_t *const"
     else "const uint8_t *const"

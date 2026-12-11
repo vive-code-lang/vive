@@ -1,4 +1,5 @@
 import Vive.Core.Optimize.OutputCommit
+import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.Machine
 import Vive.Core.Foreign.SlotEffects
 
@@ -159,21 +160,10 @@ theorem transfer_never_refuses {p : CheckedProc} {op : Op}
     (suffix : Machine.exec program policy fuel ⟨p,if step.ok then yes else no,step.slots⟩ [] step.mem =
       .ok (.returned tag out,lastMem)) : tag = true := by
   have touch : SlotUse.disjoint slot op = false := by
-    rcases kind with ⟨fields,rfl⟩ | ⟨src,rfl⟩ <;> simp [SlotUse.disjoint,Operation.foldOperands,Operation.traverse]
-  have ok : step.ok = true := by
-    rcases kind with ⟨fields,rfl⟩ | ⟨src,rfl⟩
-    · cases args : fields.mapM (liveAt slots) with
-      | error err => simp [runOp,args,bind,Except.bind] at actual
-      | ok vals =>
-        simp [runOp,args,bind,Except.bind,pure,Except.pure] at actual
-        subst step
-        rfl
-    · cases val : liveAt slots src with
-      | error err => simp [runOp,val,bind,Except.bind] at actual
-      | ok v =>
-        simp [runOp,val,bind,Except.bind,pure,Except.pure] at actual
-        subst step
-        rfl
+    rcases kind with ⟨fields,rfl⟩ | ⟨src,rfl⟩ <;>
+      dsimp only [SlotUse.disjoint,Operation.foldOperands,Operation.traverse] <;> simp
+  have ok : step.ok = true := (runOp_outcome actual).resolve_right (by
+    rcases kind with ⟨fields,rfl⟩ | ⟨src,rfl⟩ <;> exact Bool.false_ne_true)
   rw [ok] at suffix
   exact (touching_success_returns touch checked (by simpa using suffix)).1
 

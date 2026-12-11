@@ -96,9 +96,9 @@ private theorem write_acc (q : Loop p head) (s : Slots) (x a b : UInt64) :
 
 private theorem follow_edge (e : CheckedProc.DirectOrJump p pc target) (h : History prog policy p initial pc state) :
     History prog policy p initial target state := by
-  rcases e with eq | jump
-  · rwa [← eq]
-  · exact History.jump h jump
+  cases e with
+  | stay => exact h
+  | jump hit => exact h.jump hit
 
 /-- The empty loop exits without reading or initializing the accumulator. -/
 theorem history_zero (q : Loop p head) (mem : Memory) (read : readArg s (.reg q.word) = .ok 0)

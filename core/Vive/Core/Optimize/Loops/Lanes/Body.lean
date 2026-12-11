@@ -5,6 +5,7 @@ import Vive.Core.Optimize.Loops.Lanes.Frontier
 import Vive.Core.Optimize.Loops.Lanes.Widths
 import Vive.Core.Optimize.Loops.Backing
 import Vive.Core.StoredWordPlan
+import Vive.Core.DeferredIndex
 
 /-! Build schedules from complete laps. The constructors stay private so
 changes to a plan keep its cached bounds and transfer evidence in sync. -/
@@ -47,8 +48,8 @@ structure Plan (p : CheckedProc) where
   mapExtent : MapExtent := .separate
   transfer : Option Transfer
   transfer_eq : transfer = body.transfer? counter reductions wordBounds
-  fittedMap : Bool
-  fitted_eq : fittedMap = body.fittedMap wordBounds
+  checks : MapChecks
+  checks_eq : checks = body.mapChecks wordBounds
   storedPrefix : Option PrefixPlan := none
 
 /-- Storage in a packed lane can omit bits that no consumer observes.
@@ -58,12 +59,13 @@ def Plan.laneRep (plan : Plan p) (v : Value) : WordRep :=
   | .word, .term i => if plan.fullWords.get[i]! then .word else .unsigned32
   | rep, _ => rep
 
+@[inline] def Plan.fittedMap (plan : Plan p) : Bool := plan.checks.isFitted
+
+theorem Plan.fitted_eq (plan : Plan p) : plan.fittedMap = plan.body.fittedMap plan.wordBounds :=
+  congrArg MapChecks.isFitted plan.checks_eq
+
 /-- Predicates still requiring group validation within the clipped prefix. -/
-def Plan.pendingTests (plan : Plan p) : Array Test :=
-  if plan.fittedMap then #[] else
-    let body := plan.body
-    let fitted := Thunk.mk fun _ => body.upperBounds body.fittedSpans
-    body.tests.filter fun t => !(t.fittedMap body plan.wordBounds.get || t.fittedMap body fitted.get)
+@[inline] def Plan.pendingTests (plan : Plan p) : Array Test := plan.checks.pending
 
 /-- Once each row span fits, a remaining checked sum of its scaled
     coordinates cannot overflow. -/
@@ -110,8 +112,8 @@ private def Plan.withCommits (plan : Plan p) (tests := plan.body.tests)
     body, writebacks := writes
     transfer := body.transfer? plan.counter plan.reductions plan.wordBounds
     transfer_eq := rfl
-    fittedMap := body.fittedMap plan.wordBounds
-    fitted_eq := rfl }
+    checks := body.mapChecks plan.wordBounds
+    checks_eq := rfl }
 
 /-- Try header bounds only when a constant upper limit could discharge every
     remaining test. Keep the existing widths and original plan on failure. -/
@@ -315,9 +317,9 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
         | _,_ => none
     guard (!lap.body.stores.isEmpty || !reductions.isEmpty || !lap.body.tests.isEmpty)
     let body := lap.body
-    let bounds := Thunk.mk fun _ => body.upperBounds
+    let bounds := deferredIndex fun _ => body.upperBounds
     let tables ← body.tableExtents? bounds ty ok
-    let ranges := Thunk.mk fun _ => body.wordRanges
+    let ranges := deferredIndex fun _ => body.wordRanges bounds.get
     let plan : Plan p := {
       header := head, counter, limit, body, cursors, reductions, writebacks := writes,
       tables, origins := {}, expandedInstructions := start.mapperSteps - lap.mapperSteps, streams,
@@ -325,7 +327,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
       wordBounds := bounds, bounds_eq := rfl, ranges, ranges_eq := rfl,
       fullWords := Thunk.mk fun _ => body.fullWords ranges.get reductions writes, full_eq := rfl,
       transfer := body.transfer? counter reductions bounds, transfer_eq := rfl,
-      fittedMap := body.fittedMap bounds, fitted_eq := rfl }
+      checks := body.mapChecks bounds, checks_eq := rfl }
     if body.reads.isEmpty then guard plan.packedWord?.isSome
     if scan.isSome then guard tables.isEmpty
     return (plan,decision)
@@ -348,6 +350,10 @@ structure Split (p : CheckedProc) where
 
 def Split.arms (s : Split p) : List (Plan p) :=
   s.branches.map Prod.snd ++ [s.fallback]
+
+abbrev Choice (p : CheckedProc) := Plan p ⊕ Split p
+
+def Choice.arms (v : Choice p) := Sum.elim (fun p => [p]) Split.arms v
 
 /-- Both choices keep the original effects. Change the selected value in
     the final store and in any register that carries it out of the loop. -/
@@ -562,7 +568,7 @@ private def pairedStores (p : CheckedProc) (members : Array Nat) : Bool := Id.ru
     and floating-point effects can commit as a group. -/
 def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64)) (stored : StoredWord.Plan p)
-    (retained : HeaderBounds) (admit : RowAdmission) (helperSelected := false) : Option (Plan p ⊕ Split p) := do
+    (retained : HeaderBounds) (admit : RowAdmission) (helperSelected := false) : Option (Choice p) := do
   let prepare ← prepareArms? effects p head members unitCursors known helperSelected
   let make := fun selected joinStore => do
     let (plan,condition) ← prepare selected joinStore
@@ -580,7 +586,7 @@ def compileChoice? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (member
     return (← arm none).1
   if let some plan := uniform then
     if !plan.streams.fitsPresence && plan.streams.choices.isEmpty then return .inl plan
-  let alternatives : Option (Plan p ⊕ Split p) := do
+  let alternatives : Option (Choice p) := do
     let (fallback,tests) ← arm (some .fallback)
     if tests.isEmpty then return .inl (uniform.getD fallback)
     guard (fallback.fittedMap || fallback.storedPrefix.isSome)
@@ -634,12 +640,23 @@ def Split.withBacking (s : Split p) (backing : Backings p) : Split p :=
   let attach := fun (plan : Plan p) => plan.withBacking backing (s.branches.length > 1)
   ⟨s.branches.map (fun (t,p) => (t,attach p)), attach s.fallback⟩
 
+/-- Plans for a literal supplied to a helper by an invariant scalar.
+    Each option can retain its usual choice of publication expression. -/
+structure CallChoices (p : CheckedProc) where
+  selector : Nat
+  variants : Array (UInt64 × Choice p)
+
+def CallChoices.arms (choices : CallChoices p) :=
+  choices.variants.toList.flatMap (fun v => Choice.arms v.2)
+
+def CallChoices.withBacking (choices : CallChoices p) (backing : Backings p) : CallChoices p :=
+  {choices with variants := choices.variants.map fun (key,v) =>
+    (key, v.map (fun p => p.withBacking backing) (fun s => s.withBacking backing))}
+
 /-- Only emit DAG nodes that feed a guard, observable output or a reduction.
 Reads with dead values still contribute their required range to the preflight. -/
 def Plan.termsFor (plan : Plan p) (tests : Array Test) : Array Bool :=
-  let roots := tests.toList.flatMap (fun t => [t.left,t.right]) ++
-    plan.body.fields.toList.map Prod.snd ++ plan.reductions.toList.map (·.value) ++ plan.writebacks.toList.map Prod.snd
-  plan.body.liveTerms roots
+  plan.body.closeTerms (plan.body.rootTerms tests plan.reductions plan.writebacks)
 
 def Plan.usedTerms (plan : Plan p) (includeTests := true) : Array Bool :=
   plan.termsFor (if includeTests then plan.body.tests else #[])

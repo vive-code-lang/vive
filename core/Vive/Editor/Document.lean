@@ -3,6 +3,8 @@ import Lean.Data.Lsp.TextSync
 import Lean.Data.Lsp.Utf16
 import Init.System.Uri
 import Vive.Source.Rows
+import Vive.Source.LineLexer
+import Vive.Source.Targets
 import Vive.Surface.Frame.Operands.Words
 import Vive.Surface.Lexer
 
@@ -125,6 +127,54 @@ def Document.before (d : Document) (p : Position) : String × Position :=
   let prefix_ : Substring := ⟨d.map.source,0,Document.offset d.map p⟩
   let name := prefix_.takeRightWhile referenceChar
   (name.toString,d.map.utf8PosToLspPos name.startPos)
+
+structure OpenCall where
+  name : String
+  callee : Token
+  paren : Token
+  argument : Nat
+  explicit : Bool
+
+/-- Find the innermost open call, skipping balanced argument expressions
+    and optional concrete type arguments. -/
+def Document.openCall (d : Document) (p : Position) : Option OpenCall := do
+  let mut nesting := 0
+  let mut argument := 0
+  let mut target := none
+  for line in [:p.line+1] do
+    for t in (d.row (p.line+1-line)).reverse do
+      if d.start t ≥ p then continue
+      if let some paren := target then
+        if t.text == ">" || t.text == ">>" then nesting := nesting + t.text.length
+        else if nesting > 0 then
+          if t.text == "<" then nesting := nesting - 1
+        else
+          guard (Identifier.valid t.text)
+          let name := (d.before (d.stop t)).1
+          let start := t.column + t.text.length - name.length
+          let prior := (d.row t.line).findRev? (·.column < start)
+          -- A closing bracket can end a permit list before the callee.
+          let explicit := prior.any fun w => ["invoke","try","isolated","]"].contains w.text
+          return ⟨name,t,paren,argument,explicit⟩
+      else
+        match t.text with
+        | ")" | "]" => nesting := nesting + 1
+        | "(" => if nesting == 0 then target := some t else nesting := nesting-1
+        | "[" => nesting := nesting-1
+        | "," => if nesting == 0 then argument := argument+1
+        | ";" | "{" | "}" => failure
+        | _ => pure ()
+  failure
+
+/-- Calls with parentheses use the signature-help reader. On a physical
+    instruction, the compiler selects the target by its operand position. -/
+def Document.isCallee (d : Document) (t : Token) : Bool := Id.run do
+  if let some paren := (d.row t.line).find? (fun k => k.column > t.column && k.text == "(") then
+    if (d.openCall (d.stop paren)).any (fun c => c.callee.line == t.line && c.callee.column == t.column) then return true
+  let stop := d.map.ofPosition ⟨t.line,t.column-1+t.text.length⟩
+  let words := Source.lineTokens ⟨d.map.source,d.map.positions[t.line-1]!,stop⟩
+  let (_,body) := Source.statement words
+  return body.getLast? == some t.text && (Source.Targets.indices body).contains (body.length-1)
 
 /-- Keep text after the replaced block outside any trailing line comment. -/
 def Document.replacement (doc : Document) (range : Range) (text : String) (openLine : Bool) : String :=
