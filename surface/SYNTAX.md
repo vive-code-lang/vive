@@ -172,7 +172,8 @@ Keep `Digit(data[i])` when widening to another domain if the digit check matters
 
 For a domain covering the entire unsigned word, `x <<% k` and `x >>% k`
 use the low six bits of the count. For example, `4 <<% 66` gives 16.
-Use `<<` and `>>` to reject counts outside 0 through 63.
+Use `<<` and `>>` to require a nonnegative count below the width of
+the data. For `x:u8`, `x >> 8` traps and `word(x) >> 8` gives zero.
 Checked left shift also rejects overflow. [Shift rules](spec/SPEC.md#s-numeric-004)
 
 See the [domain rules](spec/SPEC.md#vc-001) for checked arithmetic, the [outcome rules](spec/SPEC.md#vc-003) for matching and propagation, and the [export guide](CORE_INTERFACE.md#direct-runtime-scalar-export) for what a native caller observes.

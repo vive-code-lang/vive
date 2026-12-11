@@ -23,7 +23,7 @@ private def magnitude (s : Site) (x : String) : Emit (String × String) := do
   emit s ["sub",mag,mag,sg]
   return (sg,mag)
 
-private def signedArithmetic (s : Site) (op : IntegerOp) (x y : String) : Emit Value := do
+private def signedArithmetic (s : Site) (op : IntegerOp) (x y : String) (width : Nat) : Emit Value := do
   let r ← slot
   match op with
   | .add | .sub =>
@@ -56,7 +56,7 @@ private def signedArithmetic (s : Site) (op : IntegerOp) (x y : String) : Emit V
     emit s ["xor",r,if quotient then q else m,sg]
     emit s ["sub",r,r,sg]
   | .shiftL | .shiftR =>
-    emit s ["le",y,"63","else",← refusal]
+    emit s ["le",y,toString (width-1),"else",← refusal]
     if op == .shiftR then emit s ["sar",r,x,y,"64"]
     else
       let recovered ← slot
@@ -124,8 +124,16 @@ def loweredArithmetic (t : Token) (leftTy : Option Ty) (left right : Value) : Em
     emit s ["select."++op,r,a,b,if cmp.reversed then "0" else "1",if cmp.reversed then "1" else "0"]
     return {operand := r, kind := .boolean, upper := 1}
   let some op := IntegerOp.parse? t.text | problem s "S_TYPE" "expected an integer operator"
-  if signed (leftTy.bind (← read).types.domain) then
-    return ← signedArithmetic s op left.operand right.operand
-  Observe.operator t left right (unsignedArithmetic s op left right)
+  let rep := leftTy.bind (← read).types.integerRep?
+  let width := (rep.map (·.bits)).getD 64
+  if rep.any (·.signed) then
+    return ← signedArithmetic s op left.operand right.operand width
+  -- The narrow count check belongs to the data representation. The
+  -- observed word operation takes the resulting bounded count.
+  let mut rhs := right
+  if (op matches .shiftL | .shiftR) && width < 64 && right.upper ≥ width then
+    emit s ["le",right.operand,toString (width-1),"else",← refusal]
+    rhs := {right with upper := width-1}
+  Observe.operator t left rhs (unsignedArithmetic s op left rhs)
 
 end Vive.Surface.Lowering

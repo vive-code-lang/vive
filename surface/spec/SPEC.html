@@ -3161,11 +3161,12 @@ the count has no such context and gives <code>S_INFERENCE</code>. An explicit
 integer literal, including a parenthesized literal, can serve as a count
 through the unsigned word maximum independently of the data domain. A direct
 negative count literal gives <code>S_UNSUPPORTED</code>. Both operands must be numeric.</p>
-<p>Evaluate data then count once each. Before shifting, require 0 ≤ count ≤ 63,
-including for zero data. A negative value in a signed count domain fails this
-check because its encoding exceeds 63. With constant data and count, invalid
-counts, lost bits and results outside the domain give <code>S_CONSTANT</code> during
-folding. With dynamic data, <code>n &lt;&lt; 64</code> traps after evaluation. Shifts associate
+<p>Evaluate data then count once each. Require <code>0 ≤ count &lt; width</code> even
+for zero data. Built-in integer data uses its declared width. A named
+interval uses 64 bits. With constant data and count, invalid counts, lost
+bits and results outside the domain give <code>S_CONSTANT</code> during folding.
+With a dynamic <code>x:u8</code>, <code>x &gt;&gt; 8</code> traps after evaluation. Widen before
+the shift, as in <code>word(x) &gt;&gt; 8</code>, to use a 64-bit carrier. Shifts associate
 left and bind more loosely than addition and more tightly than numeric <code>&amp;</code>.
 <a href="#s-expr-001">Precedence</a></p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
