@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope.Arguments
 import Vive.Surface.Frame.Forwarding
+import Vive.Surface.Frame.Parser
 import Vive.Surface.Frame.OperationSyntax
 
 /-! Elaborate physical calls, worker launches and primitive operations.

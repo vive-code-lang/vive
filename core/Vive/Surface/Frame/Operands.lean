@@ -156,6 +156,31 @@ def selectedPath (symbols : Option ValueNames) (path : String) : String :=
   | some (.name root,fields) => ".".intercalate (root.text :: fields)
   | _ => path
 
+/-- Only the base and index/count slots of a window are local references.
+    Field paths and type arguments otherwise preserve their source spelling. -/
+@[specialize] def mapArgument [Monad m] (read : String → m String) (s : String) : m String := do
+  if let [base,rest] := s.splitOn "[" then
+    if rest.endsWith "]" then
+      let indexes ← (rest.dropRight 1 |>.splitOn ",").mapM read
+      return (← read base) ++ "[" ++ String.intercalate "," indexes ++ "]"
+  read s
+
+/-- Only names visible in the caller can denote its existing storage.
+    A compound or quoted operand can name a slot that no token reserved. -/
+def readOperand (cursor : Cursor) (hidden : String → Bool) (stops : List String) : Parse String := do
+  let site ← Surface.peek
+  let word ← parseWord stops
+  if cursor.hasPlace word then return word
+  mapArgument (fun path => do
+    let root := path.takeWhile (· != '.')
+    if path != root then
+      let fields := path.splitOn "."
+      if let some (.integer n) := cursor.endpoint? root fields.getLast! (fun () => ".".intercalate fields.dropLast) then
+        return toString n
+    if !cursor.hasPlace root && hidden root then
+      syntaxError site s!"no visible place '{root}'"
+    return selectedPath cursor.values? path) word
+
 /-- Look up an opened member in value positions after parsing at the
     current lexical scope. A selector, argument label or reflection
     key retains its name even if an opened family uses that spelling. -/
