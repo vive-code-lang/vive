@@ -4,16 +4,19 @@ from pathlib import Path
 import argparse
 import re
 import subprocess
+import sys
 
 import tiktoken
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
+from surface.authoring.source_text import omit_comments, omit_payloads as omit_table_values
+
 BASE = "5829dba0b02769b14998b22ce41e462879da5f14"
 SURFACE = "546ccd6589c7a21956c0f346b9c81bb74adabe71"
 EARLIER_CORE = "2d03dfdce94e42611aa15a46066918e850d6ec19"
 EXCLUDED_DIRECTORIES = {"tests", "test", "fixtures", "results", "authoring", "bench", "upstream"}
 PROC = re.compile(r"^(?:(?:private|policy) )?proc (\S+) (?:cold )?in [^\n]+\n(.*?)^end(?=\n|$)", re.M | re.S)
-TABLE = re.compile(r"^((?:(?:private|policy) )?table (\S+) [^\n]+\n)(.*?)(^end(?=\n|$))", re.M | re.S)
 SKETCH = re.compile(r"^### `([^\n`]+)`\n\n```vive\n(.*?)^```$", re.M | re.S)
 
 # Frozen format data. Deliberately retain protocol text, dispatch tables,
@@ -44,69 +47,10 @@ def read_revision(revision, paths):
         pos = end + size + 2
     return sources
 
-def omit_comments(text):
-    lines = []
-    block = asm = False
-    for line in text.splitlines():
-        if asm and line.lstrip().startswith("|"):
-            lines.append(line)
-            continue
-        quote = None
-        parts = []
-        comment = block
-        i = 0
-        while i < len(line):
-            c, pair = line[i], line[i:i+2]
-            if block:
-                if pair == "*/":
-                    block = False
-                    i += 2
-                else:
-                    i += 1
-            elif quote:
-                parts.append(c)
-                i += 1
-                if c == "\\" and i < len(line):
-                    parts.append(line[i])
-                    i += 1
-                elif c == quote:
-                    quote = None
-            elif pair == "/*":
-                comment = block = True
-                parts.append(" ")
-                i += 2
-            elif c == "#" or pair == "//":
-                comment = True
-                break
-            else:
-                if c in ('"', "`"):
-                    quote = c
-                parts.append(c)
-                i += 1
-        code = "".join(parts)
-        if comment:
-            code = code.rstrip()
-            if not code:
-                continue
-        if re.match(r"^(?:(?:private|policy) )?asm proc ", code.lstrip()):
-            asm = True
-        elif code.strip() == "end":
-            asm = False
-        lines.append(code)
-    return "\n".join(lines) + ("\n" if lines else "")
-
 def omit_payloads(path, text):
     if path not in PAYLOADS:
         return text, 0
-    removed = 0
-    def keep_declaration(match):
-        nonlocal removed
-        names = PAYLOADS[path]
-        if names is None or match[2] in names:
-            removed += 1
-            return match[1] + match[4]
-        return match[0]
-    return TABLE.sub(keep_declaration, text), removed
+    return omit_table_values(text, PAYLOADS[path])
 
 def factored_sources(paths, baseline_paths):
     """Charge new implementation modules once across the original roots."""
