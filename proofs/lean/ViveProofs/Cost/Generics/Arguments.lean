@@ -78,7 +78,7 @@ theorem reader (worker caller : Proc) (spelled args methods) :
         result worker methods (observations worker caller args) := by
   unfold result observations
   rw [←checked]
-  simp only [Check.callTypes,pure_bind]
+  simp only [Check.callTypes,Check.argumentBindings,pure_bind]
   by_cases h : worker.params.isEmpty || !spelled.isEmpty
   · rw [if_pos h,if_pos h]; rfl
   rw [if_neg h,if_neg h]

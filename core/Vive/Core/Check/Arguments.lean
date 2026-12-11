@@ -102,16 +102,22 @@ def Check.inferredCallTypes (name : String) (params : List String) (bindings : L
     | some ty => pure ty
     | none => throw s!"spell the type arguments for '{name}' (no slot determines '{param}')"
 
+/-- Collect the evidence from supplied inputs and result slots in formal
+    order. A discarded output contributes no type. -/
+def Check.argumentBindings (callee : Proc) (d : Caller) (actuals : List (Option (Nat × Option CallWindow))) :
+    Result TypeBindings.Env :=
+  (callee.args.zip actuals).foldlM (init := []) fun bs (formal, actual) =>
+    match actual with
+    | some (i,_) => inferCallBinding callee.sourceName bs formal.ty (d.slot i).ty
+    | none => pure bs
+
 /-- Infer omitted type arguments once from the known actuals. A vacant discarded
     result contributes no type evidence. Defer the operand list and reads
     when the header already determines the types. -/
 @[macro_inline] def Check.callTypes (callee : Proc) (d : Caller) (spelled : List Ty)
     (actuals : List (Option (Nat × Option CallWindow))) (methods : MethodTable := []) : Result (List Ty) := do
   if callee.params.isEmpty || !spelled.isEmpty then return spelled
-  let bindings ← (callee.args.zip actuals).foldlM (init := []) fun bs (formal, actual) =>
-    match actual with
-    | some (i,_) => inferCallBinding callee.sourceName bs formal.ty (d.slot i).ty
-    | none => pure bs
+  let bindings ← argumentBindings callee d actuals
   if callee.interfaceMember.isSome then
     if let some receiver := bindings.lookup "Self" then
       if let some choices := methods.lookup callee.name then

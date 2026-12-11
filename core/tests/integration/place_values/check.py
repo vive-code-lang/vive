@@ -45,6 +45,11 @@ def main():
         for enabled, expected in [(1, 43), (0, 91)]:
             dest = U(91)
             assert discarded(42, enabled, c.byref(dest)) == bool(enabled) and dest.value == expected
+        classified = native(root, 'classified', U)
+        for offset, value in ((0, 0), (1, 2), (2, None)):
+            dest = U(91)
+            assert classified(offset, c.byref(dest)) == (value is not None)
+            assert dest.value == (91 if value is None else value)
         held = native(root, 'held', U, U)
         whole = native(root, 'whole_then_field', U)
         borrowed = native(root, 'read_held_field', U)

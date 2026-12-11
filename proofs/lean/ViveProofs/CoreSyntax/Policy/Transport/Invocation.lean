@@ -61,7 +61,7 @@ theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata o
         exact ⟨_,some (n ++ (splitActual token).2),rfl,literal used,rfl,.place prior used hit⟩)
   have width : names.size = inputs.length := by simpa [arity] using Arguments.width staged
   obtain ⟨operands,read,rest⟩ := Result.bind_ok rest
-  simp only [Frames.actual_eq] at read
+  simp only [Frames.operands,Frames.actual_eq] at read
   have os : operands.length = inputs.length := by simpa [width] using Result.mapM_length read
   obtain ⟨inferred,types,rest⟩ := Result.bind_ok rest
   rw [Frames.read_eq] at types
