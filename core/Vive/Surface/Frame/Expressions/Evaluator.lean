@@ -247,7 +247,7 @@ def Evaluator.application? (eval : Evaluator) (e : Expr) (expected dest : Option
     let expected ← match dest with
       | some dst => placeType dst
       | none => pure expected
-    construct? eval.payload t args expected dest checked
+    construct? eval.payload (bindingHint true) t args expected dest checked
   | _ => return none
 
 end Vive.Surface.Frame.Expressions

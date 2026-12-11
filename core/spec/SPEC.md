@@ -1133,7 +1133,7 @@ Use an explicit failure label when a refusal needs cleanup, recovery or another 
 
 #### Records and recursive storage
 
-[Surface constructor ranges](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) lower to the same explicit field operands of `pack` or `inject`. Core checks every operand against its specialized field. For a fixed array, Surface `[a, b]` and `.(a, b)` lower to the same ordered `pack` of the two elements. A local `bytes[]` list lowers to `slice.table` with a borrowed descriptor for each row.
+[Surface constructor ranges](../../surface/spec/SPEC.md#open-records-and-borrow-their-fields) lower to the same explicit field operands of `pack` or `inject`. For a generic record, Surface supplies the same specialized slot type whether the arguments came from the constructor, the destination or the fields. Core checks every operand against its specialized field. For a fixed array, Surface `[a, b]` and `.(a, b)` lower to the same ordered `pack` of the two elements. If the bracket list supplies the type, the Core slot still declares the element type and length. A local `bytes[]` list lowers to `slice.table` with a borrowed descriptor for each row.
 
 Surface groups of edited or moved places expand to separate ordered inputs.
 In a storage namespace the full instruction name has priority over a

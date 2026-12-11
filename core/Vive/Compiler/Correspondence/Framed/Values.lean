@@ -340,8 +340,13 @@ private def callHint (e : Expr) (t : Token) (args : List Input) (producing : Boo
   if (floatIntrinsic? (← read) target).isSome then return ← floatInputType args
   if Surface.Frame.extremum target && intrinsic (← read) target then
     return (← extremumType? target args).getD "word"
-  unless producing do return ← typeFor e
-  let some callee ← callee? t (args.head?.map Input.term) | return ← typeFor e
+  let fallback := do
+    if t.text == "[]" then return ← arrayType args
+    if let some (ty,.named record) ← constructorType? t.text none then
+      if record.needsInference then return (← recordItems t.toSite args ty record).1
+    typeFor e
+  unless producing do return ← fallback
+  let some callee ← callee? t (args.head?.map Input.term) | return ← fallback
   let mut c := callee.signature
   unless c.typeParams.isEmpty do
     let inputs := (← liftM (callee.arguments args)).actuals

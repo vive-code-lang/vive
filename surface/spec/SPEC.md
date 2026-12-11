@@ -1499,11 +1499,32 @@ from its field names. A declared field or a concrete procedure input can
 also supply the type of a nested constructor. Use the record name when
 introducing a local whose type comes from its initializer.
 
+A named generic record constructor can infer its type arguments. With
+`struct Pair<T> left right:T` and `n:u16`, `p := Pair(7, n)` creates
+a `Pair<u16>`. The constructor uses explicit type arguments when
+present. Otherwise a declared destination can determine the type,
+including through a transparent alias. Without that context, Vive
+expands field names, ranges and defaults, then matches declared places
+to their field types by the same structural rule as a generic call.
+For parameters still undetermined, it uses the ordinary types of the
+remaining field expressions. For example, `Pair(7, 8)` infers
+`Pair<word>`. Repeated bindings must agree. If a parameter is absent
+from all fields or the types conflict, supply the full type list or
+declare the destination type. Inference evaluates no field and leaves
+transfers and refusals unchanged.
+[Examples and refusals](../../core/tests/integration/source_forms/logical_calls/constructors.py)
+
 For a destination of type `T[n]`, `[v0, v1, ...]` and `.(v0, v1, ...)`
 take exactly `n` positional expressions, in increasing index order. A
 nested field, parameter, result or concrete alias can supply the
-element type and length. In brackets, a comma may follow each
-expression. An operator continues the preceding expression, so write
+element type and length. Without an expected type, a nonempty bracket
+list infers its length from the number of elements. Declared places
+supply a common element type. When none is present, the ordinary
+expression types must agree. With `n:u16`, `row := [7 n]` creates
+a `u16[2]`, and `grid := [row, [1 2]]` creates a `u16[2][2]`.
+Specify an array type to resolve conflicting types.
+In brackets, a comma may follow each expression.
+An operator continues the preceding expression, so write
 `[x, -y]` for two elements. A local `bytes[]` declaration uses the
 same list syntax to borrow rows into a descriptor table.
 Each array operand uses the ordinary field conversion, copy or explicit
