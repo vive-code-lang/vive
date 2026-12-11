@@ -33,6 +33,9 @@ fn measured n -> out
     run_cases(path, named=[(0, 9), (4, 28)], measured=[(0, 9), (4, 82)])
     check_framed(path, 'named')
     check_framed(path, 'measured')
+    path.write_text(path.read_text().replace('meter.value += n', 'meter.value := n'))
+    error = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+    assert error.returncode == 1 and b'expected =, found :=' in error.stderr, error.stderr
 
 
 def qualified_inputs(work):

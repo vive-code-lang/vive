@@ -215,6 +215,9 @@ A numeric helper can use its caller's interval. For example,
 `last[T](x:T)->Bool => x == T.max;` tests the upper bound of each
 requested `T`.
 
+Use `row.total = amount;` to replace an existing field. Use
+`total := row.total;` to bind its value to a new local.
+
 Write `total += amount;` for `total = total + amount;`. A single numeric
 record field can also be updated. For example, `row.total -= price + fee;`
 subtracts the sum of `price` and `fee`. Use `total++;` to add one or
