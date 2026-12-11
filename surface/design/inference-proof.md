@@ -1212,8 +1212,11 @@ signature preserves its label and resolved nominal type.
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)
 maintains finite paths to roots. Lean checks termination of its recursive
-lookup using this invariant. The proof is erased during compilation. Union
-by rank, path compression and reuse of cells for known types remain enabled.
+lookups using this invariant. The proof is erased during compilation.
+The solver uses union by rank, path compression and shared cells for
+known types. When private discovery only reads a type, it leaves the
+shared forest intact. `Forest.readType_of_path` proves this lookup
+returns the type at the same root as a compressing lookup.
 
 | Result | What it establishes |
 | --- | --- |
