@@ -50,11 +50,11 @@ theorem walk_iff (graph : ControlFlow.Graph code) :
       have valid := Cost.Admission.visited graph loaded first.run first.issue (by simp)
       exact .inr ⟨⟨entry,loaded,first,valid⟩⟩
   rintro (bad|failure)
-  · simp only [walkStates,dispatch_eq]
+  · simp only [walkStates_run]
     rw [(entry_iff d).mpr bad]
     rfl
   obtain ⟨f⟩ := failure
-  simp only [walkStates,dispatch_eq]
+  simp only [walkStates_run]
   rw [f.loaded]
   exact f.first.run.result
 

@@ -52,7 +52,7 @@ def Definitions.build (p : CheckedProc) (effects : EffectPlan) (info : Info p :=
     if let .step (.cmp c a b) .. := p.code[pc] then
       if stored.isSome && !decisions.contains pc then
         if let some ok := stored.comparison? pc c a b then decisions := decisions.insert pc ok
-  let table := RegionEffects.analyze effects p info
+  let table := RegionEffects.analyze effects slots info
   let owners := info.directOwners
   let accessSites := Sites.build info accessPCs
   let resolved := if decisions.isEmpty then #[] else Sites.build info decisions.keysArray

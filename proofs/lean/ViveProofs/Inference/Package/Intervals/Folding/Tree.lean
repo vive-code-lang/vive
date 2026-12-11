@@ -29,14 +29,18 @@ mutual
       let y ← term g b
       if let (some l,some r) := (x,y) then
         let n ← Condition.checked (Constants.binaryValue g.path g.types g.binder (g.typeAt a.site.key) op l r)
-        return ← store g e (some n) true
+        return ← store g e n true
       return none
     | .call _ args =>
       let values ← args.mapM (term g)
       if let some .convert := g.target e.site.key then
         return ← store g e (values[0]?.join) true
       return none
-    | .field r _ | .propagate _ r | .awaitTask _ r => discard <| term g r; return none
+    | .field r key =>
+      if let some n := g.types.bound? (g.typeAt r.site.key) key.text then return ← literal g e n
+      discard <| term g r
+      return none
+    | .propagate _ r | .awaitTask _ r => discard <| term g r; return none
     | .index r _ i => discard <| term g r; discard <| term g i; return none
     | .window r _ lo hi => discard <| term g r; discard <| term g lo; discard <| term g hi; return none
     | .matchValue _ x arms =>

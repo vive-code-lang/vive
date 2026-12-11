@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Directive.First
 import ViveProofs.Grammar.Lexer.Scanning
-import ViveProofs.Text.StripPrefix
+import ViveProofs.CoreSyntax.Headers.Prefix.Word
 
 /-! The physical-row recognizer consumes a keyword, its exact suffix
     and intervening trivia. Its decision applies equally to a copied
@@ -37,7 +37,7 @@ private theorem remaining (h : Suffix src i (row ++ rest)) (match_ : row = pre +
 theorem after_iff (h : Suffix src i (row ++ rest)) :
     after (window src i row) name = some suffix ↔
       ∃ tail, Prefix name row tail ∧ suffix = window src (i+width name.toList) tail := by
-  rw [after,Option.filter_eq_some,Option.mem_def,h.dropPrefix_window]
+  rw [after,CoreSyntax.Headers.Prefix.dropPrefix_eq h,Option.filter_eq_some,Option.mem_def,h.dropPrefix_window]
   constructor
   · rintro ⟨⟨tail,match_,rfl⟩,trivia⟩
     exact ⟨tail,⟨match_,(gap_iff (remaining h match_)).mp trivia⟩,rfl⟩

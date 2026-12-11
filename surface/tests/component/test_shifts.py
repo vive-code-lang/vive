@@ -63,6 +63,22 @@ class Shifts(unittest.TestCase):
             check('module widths; pub bad()->u32 => 0 << 32;')
         self.assertEqual(caught.exception.code, 'S_CONSTANT')
 
+    def test_fixed_width_wrap_follows_specialization_and_preserves_earlier_checks(self):
+        program = check("""module wrapped;
+            end_bits[T](x:T)->T => 255 +% 1;
+            pub byte(x:u8)->u8 => end_bits(x);
+            pub half(x:u16)->u16 => end_bits(x);
+            pub signed(x:i8,k:word)->i8 => x >>% k;
+            pub low(x:u16,k:word)->u16 => x <<% k;
+            pub before(x:i8,y:i8)->i8 => -x +% y;
+        """)
+        for entry, args, value in [('byte',[0],0), ('half',[0],256),
+                                   ('signed',[-128,9],-64), ('low',[65535,17],65534),
+                                   ('before',[-127,1],-128), ('before',[-128,1],None)]:
+            result = request('run', **program.fields, entry=entry, inputs=args)
+            want = {'status': 'trap'} if value is None else {'status': 'ok', 'value': value}
+            self.assertEqual(result['observation'], want)
+
     def test_masked_shifts_agree_on_folded_and_runtime_values(self):
         program = check("""module masked;
             pub domain Word = 0..18446744073709551615;

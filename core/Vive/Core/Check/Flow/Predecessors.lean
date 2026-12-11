@@ -13,13 +13,24 @@ def registered (code : Array Instr) (ins : Instr) : List Nat :=
 def incoming (code : Array Instr) :=
   (List.range code.size).flatMap fun i => registered code code[i]!
 
-theorem registered_contains (code : Array Instr) (ins : Instr) :
-    ins.successors.Sublist (registered code ins) := by
+/-- Registration keeps the syntactic edges in order and adds the success
+    again exactly when refusal can continue in the same procedure. -/
+theorem registered_eq (code : Array Instr) (ins : Instr) :
+    registered code ins = ins.successors ++ match ins.successors with
+      | [yes,no] => if code[no]? matches some (.jump _) | some (.step ..) then [yes] else []
+      | _ => [] := by
   cases ins with
   | step op yes no =>
     cases possible : op.canTakeFailure <;> simp [registered,foldTargets,Instr.successors,Instr.edges,possible]
-    split <;> simp
-  | _ => exact .refl _
+    cases code[no]? with
+    | none => rfl
+    | some dst => cases dst <;> rfl
+  | _ => rfl
+
+theorem registered_contains (code : Array Instr) (ins : Instr) :
+    ins.successors.Sublist (registered code ins) := by
+  rw [registered_eq]
+  exact List.sublist_append_left ..
 
 private theorem ordered (code : Array Instr) :
     (List.range code.size).map (fun i => code[i]!) = code.toList := by

@@ -52,7 +52,7 @@ are three ways to start a check.
 | What you have | Lean entry point | What success establishes |
 | --- | --- | --- |
 | A resolved graph, its masks and proposed annotations | [`Typing.check`](../Vive/Core/Typing/Check.lean) | These exact annotations satisfy [`WellTyped`](../Vive/Core/Typing/Rules.lean). |
-| A resolved graph with masks | [`Typing.certify`](../Vive/Core/Typing.lean) | The reader derived contexts from the entries, and the masks agree with them. This is the coverage path. |
+| A resolved graph with masks | [`Typing.certify`](../Vive/Core/Typing/Certificate.lean) | The reader derived contexts from the entries, and the masks agree with them. This is the coverage path. |
 | Allocated instructions, resolved declarations and a plan for preserving inputs | [`Typing.reconstruct`](../Vive/Core/Typing.lean) | There is a choice of masks for which the graph has a derived typing. The result includes the marked graph and its derivation. |
 
 For explicit annotations, `check_iff` gives the exact decision.
@@ -76,7 +76,7 @@ slots, required result origins and the vacancy left by a consumed ticket.
 
 ## Inferring the contexts
 
-The [graph reader](../Vive/Core/Typing.lean) starts from the declarations and
+The [graph reader](../Vive/Core/Typing/Certificate.lean) starts from the declarations and
 allocated instructions. The plan specifies which inputs each callee preserves
 on each exit. `certifyWith_iff` decides whether a derivation exists for a
 supplied plan.
@@ -222,7 +222,11 @@ before resolving procedure bodies. Procedure arguments and record declarations
 use the same [name index](../Vive/Analysis/NameIndex.lean). Building it
 reports a repeated name. `NameIndex.checked_iff` proves that it accepts
 exactly the lists with distinct names and finds the same declaration as a
-search in source order.
+search in source order. The [record checker](../Vive/Core/Check/Records.lean)
+keeps that index for derived permissions, C object layouts and procedure slots.
+`Check.records_checked` proves that every input record passed its field
+and attribute checks and that ordering returned the checked record list.
+`CheckedRecords.perm` shows that ordering preserved every declaration.
 
 A declared slot, a
 [temporary slot introduced by a call](../Vive/Core/Check/WorkingSlots.lean)
@@ -232,13 +236,32 @@ a storable element type and a C object layout for that element.
 Views of the same product and type arguments reuse its declaration check.
 [`Admissions.require_eq`](../Vive/Core/IR/ObjectQueries.lean) proves that
 this gives the same answer as validating the layout from scratch.
+`SlotChecks.eq_direct` proves that the shared name and layout lookups
+return the same values and errors as the direct slot check.
 [`validType_iff` and `validTy_iff`](../Vive/Core/Typing/Type.lean) equate
-the recursive type check with `Typing.Formed` for a supplied record lookup
-and for the program's record table. [Loan checking](../Vive/Core/Loans.lean)
-tracks the backing place separately. The [lender lookup](../Vive/Core/Check/LenderNames.lean)
+the recursive type check with `Typing.Formed`. Both use the same lookup
+from a name to an optional declaration. The [name checker](../Vive/Core/Check/Lookup.lean)
+reports an unknown record when a rule requires that declaration.
+
+Each [slot state](../Vive/Core/Loans/State.lean) records its immediate
+lenders. The [loan search](../Vive/Core/Loans/Search.lean) follows exact
+projections toward the declared lenders. At a join, every possible
+parent must be covered. The search builds a graph of borrowers only
+when direct traversal cannot settle the query.
+[`CoveredBy.check_iff`](../Vive/Core/Loans.lean) equates this decision
+with the inductive rule, including for cycles.
+
+When merging read loans or opening a record in place, the checker keeps
+each immediate parent once in slot order. [`orderedParents_eq`](../Vive/Core/Check/ParentOrder.lean)
+proves that ordering just those parents agrees with scanning the whole frame.
+
+The [lender lookup](../Vive/Core/Check/LenderNames.lean)
 selects the first matching argument in declaration order. Loan checks
 read that argument's type and lifetime. Method comparisons use its
 position so the two procedures can name their arguments differently.
+[Linked frame comparisons](../Vive/Compiler/Correspondence/Link/Frame.lean)
+use the same lookup over the arguments followed by the locals, preserving
+the declared order of each loan’s roots.
 
 When a record derives `copy`, `forget` or `share`, [declaration admission](../Vive/Core/Check/Derivations.lean)
 remembers the field types it has already checked for each permission.

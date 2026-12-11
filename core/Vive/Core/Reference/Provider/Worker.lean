@@ -38,7 +38,7 @@ private def returned (d : Proc) (row : Row) (xs : List Nat) (ok : Bool) : Row :=
     else .empty
 
 def after (d : Proc) (row : Row) (xs : List Nat) (ok : Bool) : Row :=
-  install (vacate row xs) xs (returned d row xs ok)
+  restoreArgs (vacate row xs) xs (returned d row xs ok)
 
 private theorem parent_size (parents : List (Nat × ByteView)) (slots : Slots) :
     (restoreParents parents slots).size = slots.size := by
@@ -121,7 +121,7 @@ theorem sound {f : Machine.Frame} (accepted : Allowed d entry row xs ws)
     (host : Contract scalar d actual m out) :
     Realizes args (after d row xs out.ok) (resume f xs parents yes no out).slots ∧
       Confined (Interleaving.writes entry args) m out.mem :=
-  ⟨(held.vacate xs).install xs (installed accepted held prepared host),
+  ⟨(held.vacate xs).restore xs (installed accepted held prepared host),
    (confined_window prepared host.edits.confined).weaken (within accepted held)⟩
 
 end Vive.Core.Reference.Provider.Worker

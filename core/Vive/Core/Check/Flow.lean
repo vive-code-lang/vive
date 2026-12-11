@@ -8,7 +8,7 @@ import Vive.Core.Check.Refusals
 import Vive.Core.Requirements.Structural
 import Vive.Core.Check.Join
 import Vive.Core.Check.SlotEffects
-import Vive.Core.Check.LoanLiveness
+import Vive.Core.Check.LoanLiveness.Bindings
 import Vive.Core.SourceScope
 import Vive.Core.VacantSuffix
 
@@ -186,9 +186,10 @@ def outcomes (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) :
     preserves this order where their priorities agree. -/
 def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (List Edge) := do
   let d := c.scope.decl
+  let finish := fun live ok => checkReturn d live ok c.scope.program.records c.returnPlan c.scope.names
   match c.code[pc]! with
   | .ret ok =>
-    d.atInstruction pc (checkReturn d input.live ok c.scope.program.records c.returnPlan c.scope.names)
+    d.atInstruction pc (finish input.live ok)
     return rest
   | .fault => return rest
   | .jump dst => return (dst,input) :: rest
@@ -198,7 +199,7 @@ def emit (c : Config) (pc : Nat) (input : Payload) (rest : List Edge) : Result (
     if c.possible pc op then
       -- Report an illegal propagated exit at its operation.
       if d.body[pc]!.words.getLast? == some refusalLabel && (c.code[no]? matches some (.ret false)) then
-        d.atInstruction pc ((checkReturn d onNo false c.scope.program.records c.returnPlan).mapError fun e =>
+        d.atInstruction pc ((finish onNo false).mapError fun e =>
           s!"{e} when '?' returns err from procedure '{d.sourceName}'")
       return (no,child c input op onNo) :: work
     return work
@@ -295,8 +296,8 @@ def expand (c : Config) (summary : Summary α) : Ordered.Expand Edge (Tables α)
 def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr : Std.HashSet String)
     (plan : CallFrame.Plan) (summary : Summary α) (materialize : Bool) : Result (Tables α) := do
   let slots := d.slots.toArray
-  let entry ← slots.mapM (entrySlot d)
   let c := setup p d code slots withoutErr plan materialize
+  let entry ← slots.mapM (entrySlot d · ⟨c.scope.names.resolve,rfl⟩)
   Ordered.run (priority c) (initial c entry) (empty code.size) (expand c summary)
 
 end Check.Flow

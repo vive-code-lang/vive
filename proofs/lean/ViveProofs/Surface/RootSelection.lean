@@ -6,15 +6,6 @@ import Vive.Core.KeyLower
 namespace ViveProofs.Surface.RootSelection
 open Vive.Core KeyLower
 
-private theorem lookup (f : CheckedProc → α) (p : Checked) (n : String) :
-    (p.procs.foldr (fun q (m : Std.HashMap String α) => m.insert q.decl.name (f q)) {})[n]? =
-      (p.findProc? n).map f := by
-  rw [Checked.findProc?_eq]
-  induction p.procs with
-  | nil => simp
-  | cons q qs ih =>
-    by_cases h : q.decl.name = n <;> simp [Std.HashMap.getElem?_insert, h, ih]
-
 private theorem reuse_congr (p : Checked) (u v : CheckedProc → Bool)
     (agree : ∀ n q, p.procedure n = .ok q → u q = v q) (all : List ProcInstance) :
     sourceGraphWith p p.procedure u all = sourceGraphWith p p.procedure v all := by
@@ -62,10 +53,7 @@ private theorem instances (p : Checked) (roots : List ProcInstance) :
   dsimp only
   congr 1
   funext inst
-  have idx := lookup id p inst.name
-  change p.proceduresByName[inst.name]? = _ at idx
-  simp only [Option.map_id] at idx
-  rw [idx, Checked.procedure]
+  rw [Checked.proceduresByName_eq, Checked.procedure]
   cases p.findProc? inst.name <;> rfl
 
 private theorem callee (p : Checked) (q : CheckedProc) (ts : List Ty) :
@@ -80,7 +68,7 @@ theorem cached_eq (p : Checked) : p.prepareRoots = p.reachableNamed := by
   funext root
   unfold Checked.prepareRoots Checked.rootReader Checked.reachableNamed
   dsimp only
-  simp only [lookup, cached_bind, Thunk.get, callee, ← instances, map_bind, bind_pure, cached_reuse]
+  simp only [Checked.indexByName_eq, cached_bind, Thunk.get, callee, ← instances, map_bind, bind_pure, cached_reuse]
   unfold concreteInstances Checked.reachableInstances sourceGraph?
   rw [bind_assoc]
   congr 1

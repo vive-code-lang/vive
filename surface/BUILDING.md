@@ -32,6 +32,8 @@ Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply ar
 
 `run FILE NAME VALUE...` runs a Core procedure. Pass integers, `true` or `false` for Booleans, `hex:0123` for bytes and `span:10,20` for words in argument order. Read `status` and `result` even when the command exits 0. A single result is an integer, including 0 or 1 for a Boolean. Zero or several results form an array. Completed byte edits appear in `mutableBytes` on either exit. See [named results](../core/bench/host-results/README.md#compare-success-refusal-and-fault). Omit the name to run Core's `main`.
 
+For an `f32` or `f64` procedure slot, both forms of `run` accept a decimal or `bits:WORD`. Results carry the unsigned IEEE bits. Write `-0.0` to pass negative zero. In a JSON array, quote `"-0.0"` or use a string such as `"bits:0x80000000"` for `f32`. [Floating calls](../core/design/ieee/README.md#call-a-floating-procedure)
+
 For example, the input 21 exceeds the [sum function’s domain](../docs/first-program.md#trace-the-loop). The typed call traps. Here is the same input at the Core boundary.
 
 <!-- vive:run -->
@@ -201,7 +203,7 @@ Bundled value modules select their Core providers automatically. The builder sta
 
 The running Surface compiler checks and reloads the providers by default. To run a separate declaration query, use `--core-query interpreted` or `--core-query compiled`. Setting `--lake PATH` or `LAKE` also selects a separate query and defaults to interpreted mode.
 
-Staging preserves the directory prefixes used by dotted imports, even when the provider and its dependencies all share one folder. A provider can also import bundled modules. The builder copies those sources into a private installation for checking and native emission. You can point the tools at a different trusted checkout by setting `VIVE_LIBRARY_ROOT` to the directory containing `surface/std` and `core/std`. Local imports still take precedence.
+Staging preserves namespace directories. If a provider imports `util.a` and that value module imports `util.b`, both files stay under `util/` even when they share a folder with the provider. The builder copies bundled modules into a private installation for checking and native emission. You can point the tools at a different trusted checkout by setting `VIVE_LIBRARY_ROOT` to the directory containing `surface/std` and `core/std`. Local imports still take precedence.
 
 Use `--opt s` for size optimization and `--link-layout compact` for the compact ELF layout. See the [single-entry](tests/build/library/README.md), [group](tests/build/library-group/README.md) and [compact-layout](tests/build/compact-layout/README.md) examples for independent C callers and the profiles they exercise.
 
@@ -384,7 +386,7 @@ For aggregates, see `throughPair` and `throughBatch` in the same example. For ne
 
 The installed compiler supports both commands below as `vive request` and `vive serve`. In a source checkout, `./vive request` reads one JSON object from stdin. `./vive serve` reads one object per line and writes one response per line until stdin closes. Each request supplies its own path and options. Each response has a `result` or an `error` field. Check the field on every line of a persistent session.
 
-For `run`, `build` or `emit-core`, pass arguments in the `inputs` array. Omit it or send `[]` for a call with no arguments. A different JSON type, including `null`, returns `S_INPUT`.
+For `run`, `build` or `emit-core`, set `entry` to a string or omit it to call `main`. Pass arguments in the `inputs` array. Omit it or send `[]` for a call with no arguments. Other JSON types, including `null`, return `S_ENTRY` for the selector or `S_INPUT` for the arguments.
 
 ```sh
 printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry":"sum_to"}' | ./vive request

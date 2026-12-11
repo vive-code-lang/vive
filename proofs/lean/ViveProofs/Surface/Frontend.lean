@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Result.Attach
-import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Sources.Files
 import ViveProofs.Surface.Files
 import Vive.Compiler.Correspondence.Whole
 import ViveProofs.Surface.RootSelection
@@ -219,7 +219,7 @@ structure BraceTranslation (text root : String) where
     front.lowerLinked = .ok linked ∧ Vive.Compiler.check [linked.unit] = .ok input
   loaded : Vive.Compiler.fromSource text = .ok input
   catalog : Catalog
-  retained : clientCatalog {} front input = .ok catalog
+  retained : clientCatalog (.of {}) front input = .ok catalog
   body : Expression.Source
   source : catalog root = .ok (some (.value body))
   selected : Selected input (Selection.standalone input) catalog root
@@ -235,7 +235,7 @@ def certifyBrace (text root : String) : Result (BraceTranslation text root) := d
     have loaded : Vive.Compiler.fromSource text = .ok input := by
       obtain ⟨decls, hd, hc⟩ := Result.bind_ok checked
       exact (admitBrace_iff text input h.2 h.1).mpr ⟨parsed, front, linked, decls, hp, hf, hl, hd, hc⟩
-    let ⟨catalog, retained⟩ ← Result.attach (clientCatalog {} front input)
+    let ⟨catalog, retained⟩ ← Result.attach (clientCatalog (.of {}) front input)
     match source : catalog root with
     | .ok (some (.value body)) =>
       let selected ← select input (Selection.standalone input) catalog root

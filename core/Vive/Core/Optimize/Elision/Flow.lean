@@ -9,7 +9,7 @@ namespace Vive.Core.Optimizer.Elision
 private structure Search where
   scope : Scope
   hints : Hints
-  incoming : Array (List (Nat × Edge))
+  incoming : Array (List (Nat × Thunk Edge))
   headers : Std.HashSet Nat
   trials : Option Trials
 
@@ -19,7 +19,7 @@ private def search (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : 
   let len := p.decl.slots.length
   for h : pc in [:p.code.size] do
     unless scope.member pc do continue
-    for (dst,e) in edges len inputs p.code[pc] do
+    for (dst,e) in pendingEdges len inputs p.code[pc] do
       if scope.member dst then
         incoming := incoming.modify dst ((pc,e) :: ·)
         if dst ≤ pc then headers := headers.insert dst
@@ -34,9 +34,11 @@ private def search (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : 
       unless scope.member dst && !visited[dst]! do continue
       visited := visited.set! dst true
       queue := queue.push dst
-      incoming := incoming.modify dst fun edges =>
-        let (first,rest) := edges.partition (·.1 == pc)
-        first ++ rest
+      -- All edges from one instruction are adjacent in the incoming list.
+      let before := incoming[dst]!
+      if before.head?.any (·.1 == pc) then continue
+      let (first,rest) := before.partition (·.1 == pc)
+      incoming := incoming.set! dst (first ++ rest)
   let trials := if scope.entry.isEmpty && hints.isEmpty then some (Trials.prepare p queue) else none
   return ⟨scope,hints,incoming,headers,trials⟩
 
@@ -49,7 +51,10 @@ private structure Query (α : Type) where
     part. If we could not establish an inequality, trying a stronger
     offset on the same path cannot justify the weaker one. Keep only
     the weakest missed offset. Positive evidence always takes priority. -/
-private abbrev Misses := Std.TreeMap (Query Terms) Int
+private abbrev Misses :=
+  -- Specialize the usual pair order without allocating two projections per comparison.
+  letI : Ord (Variable × Int) := ⟨fun a b => (compare a.1 b.1).then (compare a.2 b.2)⟩
+  Std.TreeMap (Query Terms) Int
 
 /-- Retain the strongest established offset for a shared linear part.
     A later, weaker demand can reuse it without walking the path again. -/
@@ -74,7 +79,7 @@ private def carry (c : Search) (rows : Rows) (pc : Nat) (goal : Form) (extra : I
   let g := {goal with offset := goal.offset - extra}
   let local_ := rows.getD pc []
   if local_.entails g then return rows
-  unless c.incoming[pc]!.all (fun (src,e) => decide (e.Justifies (rows.getD src []) (c.hints.getD src []) g)) do
+  unless c.incoming[pc]!.all (fun (src,e) => decide (e.get.Justifies (rows.getD src []) (c.hints.getD src []) g)) do
     return rows
   return rows.insert pc (local_.offer g)
 
@@ -111,7 +116,8 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
   let key := Query.mk pc goal.terms
   if ((← get).seen[key]?).any (goal.offset ≤ ·) then return (none,pc)
   let mut active := active
-  if c.headers.contains pc then
+  let mayCycle := !c.headers.isEmpty
+  if mayCycle && c.headers.contains pc then
     let header := (pc,goal.terms.map Prod.fst)
     if active.contains header then return (none,pc)
     active := header :: active
@@ -123,10 +129,11 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
       return (none,pc)
   let mut latest := 0
   let mut extra : Option Int := if pc == c.scope.start || goal.terms.isEmpty then some 0 else none
-  let mut found := rows.insert pc (known.offer goal)
+  -- Only cycles can use the target row while checking predecessors.
+  let mut found := if mayCycle then rows.insert pc (known.offer goal) else rows
   for (src,edge) in c.incoming[pc]! do
     let mut result := none
-    for needs in edge.alternatives goal (c.hints.getD src []) do
+    for needs in edge.get.alternatives goal (c.hints.getD src []) do
       let mut trial := some found
       for g in needs do
         let some prior := trial | break
@@ -147,6 +154,7 @@ private partial def derive (c : Search) (active : List (Nat × List Variable)) (
           | none => m.saved}
       return (none,max pc latest)
     found := next
+  unless mayCycle do found := found.insert pc (known.offer goal)
   return (some (carry c found pc goal (extra.getD 0)),max pc latest)
 
 def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints)
@@ -196,7 +204,7 @@ private def entryRows (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) 
   for (src,e) in c.incoming[head]! do
     if inside.contains src then continue
     for g in facts do
-      rows ← (e.alternatives g []).findSome? fun needs =>
+      rows ← (e.get.alternatives g []).findSome? fun needs =>
         needs.foldlM (fun found h => ((derive c [] found src h).run' {}).1) rows
   return rows
 

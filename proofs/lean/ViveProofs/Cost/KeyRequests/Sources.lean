@@ -55,6 +55,7 @@ private theorem worker (qRead : p.procedure i.name = .ok q) (old : List Key) :
   split
   · cases operands q
     · exact halt
+    simp only [Check.Ordinals.eq_direct]
     exact collecting ..
   exact List.append_nil _
 

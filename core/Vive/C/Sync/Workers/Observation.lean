@@ -52,8 +52,8 @@ theorem replays (n : q.decl.args.length = out.size) (ran : Transfer.Replays d p 
     Dialogue.Replays d p policy q args m h (.returned ok out) m last := by
   obtain ⟨vals,see,fuel,ran⟩ := ran
   have pick : Dialogue.visible q.decl.args.length (.returned ok vals) = .returned ok out := by
-    change Machine.Stop.returned ok (vals.toList.take q.decl.args.length).toArray = _
-    rw [n,show vals.toList.take out.size = out.toList from see,Array.toArray_toList]
+    rw [n]
+    exact Dialogue.visible_prefix see
   refine ⟨fuel,fun i fit => ?_⟩
   have ret := ran i fit
   cases eq : d.run p policy i (Machine.frame q args) [] m h with

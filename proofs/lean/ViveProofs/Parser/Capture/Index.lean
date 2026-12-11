@@ -1,19 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Capture.Closure
+import ViveProofs.Parser.Capture.Units
 
 /-! Each path index points to exactly its published source unit.
     Module names and physical paths are independently unique. A
     companion entry always belongs to a published module. -/
 namespace ViveProofs.Parser.Capture
-open Vive.Surface (UnitSource)
 open Vive.Surface.ModuleGraph.Traversal (ReadState initial Step)
 open Std (HashMap HashSet)
-
-def Access (units : Array UnitSource) (path : String) (i : Nat) :=
-  ∃ u, units[i]? = some u ∧ u.path = path
-
-def paths (units : Array UnitSource) := units.toList.map (·.path)
-def names (units : Array UnitSource) := units.toList.map (·.parsed.name.text)
 
 structure Index (s : ReadState) : Prop where
   lookup : ∀ path i, s.byPath[path]? = some i ↔ Access s.units path i
@@ -56,10 +50,6 @@ theorem Index.track (idx : Index s) : Index (s.track label actual rest) :=
 
 theorem Index.complete (idx : Index s) : Index (s.complete path rest) :=
   ⟨idx.lookup,idx.named,idx.pathsUnique,idx.namesUnique,idx.companion⟩
-
-private theorem access_push {units : Array UnitSource} : Access (units.push u) path i ↔
-    (u.path = path ∧ i = units.size) ∨ Access units path i := by
-  by_cases last : i = units.size <;> simp [Access,Array.getElem?_push,last]
 
 private theorem append_unique (h : (xs : List String).Nodup) (fresh : v ∉ xs) : (xs ++ [v]).Nodup := by
   rw [List.Nodup,List.pairwise_append]

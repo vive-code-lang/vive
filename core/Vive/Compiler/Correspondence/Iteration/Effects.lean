@@ -6,12 +6,12 @@ open Core Reference Frame Frame.Order
 
 theorem privateSlot.stable (h : privateSlot s i = true) (inserted : allowed s pc op = true) :
     Homes.stable op i = true := by
-  simp only [privateSlot,Bool.and_eq_true,List.all_eq_true,Array.all_eq_true] at h
+  simp only [privateSlot,Bool.and_eq_true,Array.all_eq_true] at h
   have aux := (Bool.and_eq_true_iff.mp inserted).1
   unfold transfer at aux
   split at aux
   case h_1 | h_2 =>
-    obtain ⟨p,in_,same⟩ := List.any_eq_true.mp (Bool.and_eq_true_iff.mp aux).1
+    obtain ⟨p,in_,same⟩ := Array.any_eq_true.mp (Bool.and_eq_true_iff.mp aux).1
     simp only [Bool.and_eq_true,beq_iff_eq] at same
     have := h.1.1 p in_
     simp_all [Homes.stable,Core.Range.preservesSlot,Core.Range.writtenSlots]

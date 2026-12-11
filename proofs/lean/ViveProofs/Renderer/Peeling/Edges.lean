@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Execution
 import Vive.C.Scalar.Peeling.Writes
 
 /-! A completed block uses one of its syntactic successors. -/

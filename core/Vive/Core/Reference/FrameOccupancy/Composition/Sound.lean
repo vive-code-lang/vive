@@ -326,10 +326,10 @@ theorem Step.capture (step : Step p names d row y n (.call name types xs ws))
     have input := seen.gathered xs
     have typed := (input.views children (fun i hit => (windows i (order ▸ hit)).1)).inputs fits
     refine ⟨typed,fun a => ?_,fun a ok slots done => ?_⟩
-    · have before := a.views (gather beforeSlots xs) children (fun i hit =>
+    · have before := a.views (gatherArgs beforeSlots xs) children (fun i hit =>
         Ownership.omitted a (input.slot i) (by rw [(windows i (order ▸ hit)).1];rfl))
-      change a.frame (restoreParents children (gather beforeSlots xs)) + _ = _
-      rw [before.1,gather,Ownership.Asset.gathered,Nat.add_comm]
+      change a.frame (restoreParents children (gatherArgs beforeSlots xs)) + _ = _
+      rw [before.1,gatherArgs,Ownership.Asset.gathered,Nat.add_comm]
       apply a.moveShared beforeSlots _ inside
       have aliasFree : (xs.zipIdx.map Prod.fst).Pairwise (fun i j => i ≠ j ∨ a.slot beforeSlots[i]! = 0) := by
         apply List.pairwise_map.mpr
@@ -345,7 +345,7 @@ theorem Step.capture (step : Step p names d row y n (.call name types xs ws))
         exact h.imp_right (fun good => (restored.2 _).trans (Ownership.omitted a (done.slot p.2) (good.2 ok)))
       rw [a.restoreShared beforeSlots xs _ distinct inside (fun i past => by
         rw [restored.2 i]
-        exact done.free a (by rw [← typed.arity,gather,arity]; exact past)),restored.1]
+        exact done.free a (by rw [← typed.arity,gatherArgs,arity]; exact past)),restored.1]
 
 theorem Certificate.called {root : CheckedProc} (cert : Certificate source program entryName hosted)
     (resolved : program.findProc? entryName = some root) (inputs : Inputs program.records root.decl args)
@@ -396,7 +396,7 @@ private theorem Certificate.worker (cert : Certificate source program name hoste
     (seen : Matches program.records args a slots) (arm : Parallel.Arm)
     (resolved : Machine.findProc program arm.name = .ok child)
     (start : ready program cert.names a arm) :
-    Inputs program.records child.decl (gather slots arm.slots) ∧
+    Inputs program.records child.decl (gatherArgs slots arm.slots) ∧
       Nonempty (Certificate source program arm.name hosted) ∧ child.decl.nativeLeaf.isSome = false := by
   have found : program.findProc? arm.name = some child := by
     simpa only [Checked.findProc?_eq] using Provider.resolved resolved

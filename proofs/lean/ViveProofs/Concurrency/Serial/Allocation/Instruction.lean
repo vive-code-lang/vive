@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.Launch
 import ViveProofs.Concurrency.Serial.Allocation.Entry
 
 /-! Track bank freshness through actual calls, forks and saved
@@ -44,29 +45,19 @@ private theorem invoke (fit : shape p) (h : Current p a) (site : a.frame.proc.co
 
 private theorem launch (fit : shape p) (h : Current p a) (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart y n))
     (ran : Scheduler.active p {} policy a w = .ok (t,z)) : State p t := by
-  simp only [Scheduler.active,hit site] at ran
-  split at ran
-  · cases ran
+  cases Interleaving.launch_step (hit site) ran with
+  | denied _ =>
     exact ⟨h.member,(permit.edges (shape.at fit h.member site).2).2.cursor,h.stack⟩
-  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-  obtain ⟨fork,plan,ran⟩ := Result.bind_ok ran
-  obtain ⟨_,left,ran⟩ := Result.bind_ok ran
-  obtain ⟨_,right,ran⟩ := Result.bind_ok ran
-  obtain ⟨q,qAt,done⟩ := Result.bind_ok left
-  obtain ⟨u,uAt,built⟩ := Result.bind_ok right
-  cases done
-  cases built
-  obtain ⟨⟨_,_⟩,_,ran⟩ := Result.bind_ok ran
-  cases ran
-  obtain ⟨_,_,⟨_,l⟩,_,r,f⟩ := ParallelReturn.site_calls _ _ _ plan
-  have L := permit.call (shape.at fit h.member l).2
-  have R := permit.call (shape.at fit h.member r).2
-  have F := permit.call (shape.at fit h.member f).2
-  refine ⟨⟨h.member,?_,h.stack⟩,?_,?_⟩
-  · intro a b
-    cases a <;> cases b <;> first | exact R.1.1 | exact R.1.2 | exact F.1.1 | exact F.1.2
-  · exact Current.enter qAt (Resolved.call L.2 qAt) rfl rfl rfl (gatherArgs_size ..) (by simp [Stack])
-  · exact Current.enter uAt (Resolved.call R.2 uAt) rfl rfl rfl (gatherArgs_size ..) (by simp [Stack])
+  | @started fork q u _ _ _ plan qAt uAt _ =>
+    obtain ⟨_,_,⟨_,l⟩,_,r,f⟩ := ParallelReturn.site_calls _ _ _ plan
+    have L := permit.call (shape.at fit h.member l).2
+    have R := permit.call (shape.at fit h.member r).2
+    have F := permit.call (shape.at fit h.member f).2
+    refine ⟨⟨h.member,?_,h.stack⟩,?_,?_⟩
+    · intro a b
+      cases a <;> cases b <;> first | exact R.1.1 | exact R.1.2 | exact F.1.1 | exact F.1.2
+    · exact Current.enter qAt (Resolved.call L.2 qAt) rfl rfl rfl (gatherArgs_size ..) (by simp [Stack])
+    · exact Current.enter uAt (Resolved.call R.2 uAt) rfl rfl rfl (gatherArgs_size ..) (by simp [Stack])
 
 theorem Current.action (fit : shape p) (h : Current p a) (ran : Scheduler.active p {} policy a w = .ok (t,z)) :
     Interference.advance p {} policy (thread a) w.memory = .ok (job t,z.memory) :=

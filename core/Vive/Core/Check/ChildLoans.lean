@@ -1,5 +1,5 @@
 import Vive.Core.IR.Program
-import Vive.Core.Loans
+import Vive.Core.Loans.State
 
 namespace Vive.Core.ChildLoans
 

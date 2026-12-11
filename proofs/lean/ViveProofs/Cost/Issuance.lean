@@ -45,8 +45,7 @@ private theorem same_registrations {o : Origin} (frame : o.Frame q b) :
   apply congrArg List.flatten
   apply List.map_congr_left
   intro i hi
-  unfold registered
-  rw [ControlFlow.same_edges frame _ (List.mem_range.mp hi)]
+  rw [registered_eq,registered_eq,ControlFlow.same_edges frame _ (List.mem_range.mp hi)]
   split <;> try rfl
   rename_i yes no _
   obtain ⟨r,lookup⟩ := frame.reads no

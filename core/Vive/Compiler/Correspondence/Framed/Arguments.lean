@@ -158,7 +158,8 @@ def Timeline (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc)
           ∃ src mode, Custody.Owned p q slot r.place r.access ∧ Framed.Invocation.input p r.place r.access = .ok (src,mode) ∧
             let at_ := position p.script r
             Capture.lookup p.script r.first = .ok at_ ∧ Projected p q policy start at_ (seen at_).slots (seen at_).events ∧
-              (seen at_).events <+: events ∧ mode.Initialized (seen at_).slots src ∧ liveAt out slot = mode.load (seen at_).slots src ∧
+              (seen at_).events <+: events ∧ mode.Initialized (seen at_).slots src ∧
+              liveAt out slot = Invocation.deliver (Invocation.byReference p.script slot r.place r.access) (mode.load (seen at_).slots src) ∧
               ∀ w ∈ i.windows, w.position ≠ pos
 
 /-- Every operand supplied or forwarded to the call has a live formal
@@ -186,12 +187,14 @@ theorem Valid.timeline {plan : InvocationPlan} {start : Slots}
     obtain ⟨j,slot,arg,holds⟩ := ok _ (List.mem_of_getElem? actual)
     refine ⟨x,f,j,slot,actual,formal,name,arg,?_⟩
     intro r obs
-    obtain ⟨c,mode,got,cv,own,plain⟩ := holds r obs
-    obtain ⟨key,marker,dest⟩ := Invocation.resolve_source got
+    obtain ⟨c,mode,got,cv,preparation,own,plain⟩ := holds r obs
+    obtain ⟨key,marker,_⟩ := Invocation.resolve_source got
     refine ⟨c.value,mode,own,key,?_⟩
-    rw [position_eq got,←dest]
+    rw [position_eq got]
     obtain ⟨past,pre,same⟩ := cv.observed h false
-    exact ⟨marker,past,pre,cv.initialized size h,same,plain⟩
+    have arrived := preparation.received h
+    rw [same] at arrived
+    exact ⟨marker,past,pre,cv.initialized size h,arrived,plain⟩
 
 def all (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :
     (xs : List InvocationPlan) → Result (PLift (∀ x ∈ xs, x.Valid src p q)) :=

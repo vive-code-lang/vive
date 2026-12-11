@@ -41,16 +41,16 @@ def Check.borrowState (scope : TransferScope) (s : Live) (dst src : Nat) (field 
 /-- A nested position retains the wrapper's exact view or its declared field
     projection. Both associations are checked before native code is emitted. -/
 def Check.nestedPositions (p : Program) (d : Proc) (s : Live) (wrapper root : Nat)
-    (fields : List Nat) : Result (List (Nat × Nat)) := do
+    (fields : List Nat) (names : LoanNames d := {}) : Result (List (Nat × Nat)) := do
   -- An ordinary payload has no scope origin. This also avoids resolving
   -- the record for the common case of a plain anchored position.
-  let members := fields.filter fun i => (slotAt d i).origins.isSome && !(slotAt d i).ty.isLoan
+  let members := fields.filter fun i => (names.slot i).origins.isSome && !(names.slot i).ty.isLoan
   if members.isEmpty then return []
-  let .named name _ := (slotAt d wrapper).ty | throw "expected scoped wrapper"
+  let .named name _ := (names.slot wrapper).ty | throw "expected scoped wrapper"
   let r ← findRecord p name
   members.mapM fun inner => do
-    let some childName := (slotAt d inner).exactRoot? | throw "nested position must name its exact view"
-    let child ← slotIndex d childName
+    let some childName := (names.slot inner).exactRoot? | throw "nested position must name its exact view"
+    let child ← names.index childName
     if r.anchorField.isNone then ScopedRecords.checkSource (.borrowed child) root
     else
       let some (index, _) := r.rootProjection? p.records | throw "expected scoped projection"
@@ -78,19 +78,19 @@ def Check.checkPayloads (scope : TransferScope) (s : Live) (root : Nat) (fields 
       throw s!"{kind} payload must derive from '{(scope.slot root).name}'"
 
 /-- A view is named by a field actually present in the payload. -/
-@[inline] def Check.pairedField? (d : Proc) (fields : List Nat) (i : Nat) : Option (Nat × String) := do
+@[inline] def Check.pairedField? (d : Proc) (fields : List Nat) (i : Nat) (names : LoanNames d := {}) : Option (Nat × String) := do
   let member ← fields[i]?
-  return (member, ← (slotAt d member).exactRoot?)
+  return (member, ← (names.slot member).exactRoot?)
 
 /-- Packing and unpacking route each nested position through its own declared
     view. The order comes from the two named fields, not their nominal types. -/
 def Check.pairedMembers (p : Program) (d : Proc) (wrapper left right : Nat)
-    (fields : List Nat) : Result (List (Nat × Nat)) := do
-  let .named name _ := (slotAt d wrapper).ty | throw "expected paired record"
+    (fields : List Nat) (names : LoanNames d := {}) : Result (List (Nat × Nat)) := do
+  let .named name _ := (names.slot wrapper).ty | throw "expected paired record"
   let some roles := (← findRecord p name).productBindings left right | throw "expected paired fields"
   roles.mapM fun (i,root) => do
-    let some (member,view) := pairedField? d fields i | throw "paired field must name its exact view"
-    unless (← slotIndex d view) == root do throw "paired field belongs to a different view"
+    let some (member,view) := pairedField? d fields i names | throw "paired field must name its exact view"
+    unless (← names.index view) == root do throw "paired field belongs to a different view"
     return (member,root)
 
 /-- Open the payload fields and retain an owning or scoped partition
@@ -104,7 +104,7 @@ def Check.openPayload (scope : TransferScope) (s : Live) (src : Nat) (fields : L
     if let .named n _ := (slot src).ty then
       let r ← findRecord p n
       if keepsOwner r || r.isScoped then
-        state := state.set! src (.partitioned ((List.range s.size).filter (s[src]!.retains ·)) (keepsOwner r))
+        state := state.set! src (.partitioned (SlotState.orderedParents s.size s[src]!.parents) (keepsOwner r))
   return fields.foldl (fun a i => mark a i true) state
 
 /-- Establish the retained origins of positions and borrowed fields. -/
@@ -118,9 +118,9 @@ def Check.openPositions (scope : TransferScope) (s opened : Live) (src : Nat) (f
     let parent := origins.first
     if let .product _ second := origins then
       ScopedRecords.checkPair s[src]! parent second
-      let bindings ← pairedMembers p d src parent second fields
+      let bindings ← pairedMembers p d src parent second fields scope.names
       return bindings.foldl (fun held (member,root) => held.set! member (.borrowed root)) opened
-    let nested ← nestedPositions p d s src parent fields
+    let nested ← nestedPositions p d s src parent fields scope.names
     let borrowed := fields.filter fun i => (slot i).ty.isLoan
     unless nested.isEmpty && borrowed.isEmpty do ScopedRecords.checkSource s[src]! parent
     let opened := nested.foldl (fun live (inner,child) => live.set! inner (.borrowed child)) opened

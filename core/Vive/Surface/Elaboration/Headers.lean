@@ -46,8 +46,6 @@ def Work.checkParameter (w : Work) (env : TypeEnv) (path : String) (nativeProvid
         (p.mode == .view && Ownership.Signatures.privateViewInference w.decl w.function) do
       failAt path p.name.toSite "S_RESOURCE" "access modes require an explicit owner or view type"
 
-abbrev FormalParams := Array (Token × Var × ParamMode)
-
 def Work.addParameter (w : Work) (env : TypeEnv) (nativeProvider : Bool)
     (acc : FormalParams × Std.HashSet String) (p : ParamDecl) : Solve (FormalParams × Std.HashSet String) := do
   let (params, seen) := acc
@@ -104,26 +102,52 @@ def registerSignatures (work : Array Work) : Solve Unit := do
   for w in work do registerWork w
   for (n, f) in env.signatures do registerImport n f
 
-/-- Before body checking, resolve the return slot and any omitted
-    views or parameters of a helper with an inferred result. -/
-def Work.checkContract (w : Work) (f : Signature) : Solve Ty := do
-  let result ← known w.decl.name.toSite f.result "unresolved private result contract; add an annotation"
-  let inputs <- get
-  if Ownership.Signatures.privateViewInference w.decl w.function then
-    for p in w.function.params, input in f.params do
-      if p.type.isNone && p.mode == .view then
-        let ty ← known p.name.toSite input.2.1 "unresolved private resource view; add an annotation"
-        unless Ownership.Signatures.inferredViewResource inputs.env ty do
-          atSite p.name.toSite "S_RESOURCE" "inferred view inputs require an ordinary finalized resource"
+namespace Contract
+open Ownership.Signatures
+
+abbrev readInput (name : Token) (v : Var) : Solve Ty :=
+  known name.toSite v "unresolved private parameter contract; add an annotation"
+
+abbrev readResult (w : Work) (sig : Signature) : Solve Ty :=
+  known w.decl.name.toSite sig.result "unresolved private result contract; add an annotation"
+
+@[inline] def visitInputs (check : ParamDecl → InputSlot → Solve Unit)
+    (params : Array ParamDecl) (slots : FormalParams) : Solve Unit := do
+  for p in params, input in slots do check p input
+
+def checkView (env : TypeEnv) (p : ParamDecl) (input : InputSlot) : Solve Unit := do
+  if p.type.isNone && p.mode == .view then
+    let ty ← known p.name.toSite input.2.1 "unresolved private resource view; add an annotation"
+    unless inferredViewResource env ty do
+      atSite p.name.toSite "S_RESOURCE" "inferred view inputs require an ordinary finalized resource"
+
+def checkViews (w : Work) (sig : Signature) : Solve Unit := do
+  let env := (← get).env
+  if privateViewInference w.decl w.function then
+    visitInputs (checkView env) w.function.params sig.params
+
+def requireValue (t : Ty) (site : Site) (msg : String) : Solve Unit := do
+  unless inferredValue (← get).env t do atSite site "S_UNSUPPORTED" msg
+
+def checkValueInput (p : ParamDecl) (input : InputSlot) : Solve Unit := do
+  if p.mode == .value then
+    let ty ← readInput p.name input.2.1
+    requireValue ty p.name.toSite "an inferred result requires copyable value inputs"
+
+def checkValues (w : Work) (sig : Signature) (result : Ty) : Solve Unit := do
   if w.function.result.isNone && !(← get).env.signatures.contains w.decl.name.text then
-    unless Ownership.Signatures.inferredValue (← get).env result do
-      atSite w.decl.name.toSite "S_UNSUPPORTED" "an inferred result must be a copyable value"
+    requireValue result w.decl.name.toSite "an inferred result must be a copyable value"
     liftM <| w.checkResultName (← get).env w.path result
-    for p in w.function.params, input in f.params do
-      if p.mode == .value then
-        let ty ← known p.name.toSite input.2.1 "unresolved private parameter contract; add an annotation"
-        unless Ownership.Signatures.inferredValue (← get).env ty do
-          atSite p.name.toSite "S_UNSUPPORTED" "an inferred result requires copyable value inputs"
+    visitInputs checkValueInput w.function.params sig.params
+
+end Contract
+
+/-- Before checking the body, resolve its result, any inferred resource views
+    and the copyable inputs required by an inferred result. -/
+def Work.checkContract (w : Work) (sig : Signature) : Solve Ty := do
+  let result ← Contract.readResult w sig
+  Contract.checkViews w sig
+  Contract.checkValues w sig result
   return result
 
 /-- A group of fully declared functions shares signatures, but its local inference

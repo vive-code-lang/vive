@@ -54,11 +54,25 @@ def infer (w : Work) : Solve Inferred := do
   let result ← w.checkContract f
   w.generate f result
 
-/-- Resolve each inference variable in the recorded site map. -/
+def Inferred.location (row : Inferred) (site : Nat × Nat) :=
+  row.synthetic.getD site (Site.atPosition site.1 site.2)
+
+/-- Resolve recorded cells in traversal order and report failures at their source sites. -/
+@[inline] def Inferred.resolveMap (row : Inferred) (sites : SiteMap α) (slot : α → Var)
+    (build : α → Ty → β) : Solve (SiteMap β) :=
+  sites.foldM (fun values site item => do
+    let ty ← known (row.location site) (slot item)
+    return values.insert site (build item ty)) {}
+
 def Inferred.resolveSites (row : Inferred) : Solve (SiteMap ExprInfo) :=
-  row.exprs.foldM (fun exprs site (v,target) => do
-    let ty ← known (row.synthetic.getD site (Site.atPosition site.1 site.2)) v
-    return exprs.insert site ⟨ty,none,target⟩) {}
+  row.resolveMap row.exprs Prod.fst (fun item ty => ⟨ty,none,item.2⟩)
+
+def Inferred.resolveBindings (row : Inferred) : Solve (SiteMap Ty) :=
+  row.resolveMap row.bindings id (fun _ ty => ty)
+
+def resolveParameter (p : InputSlot) : Solve (String × Ty) := do
+  let ty ← Contract.readInput p.1 p.2.1
+  return (p.1.text,ty)
 
 def finish (row : Inferred) : Solve CheckedFunction := do
   let w := row.work
@@ -66,13 +80,8 @@ def finish (row : Inferred) : Solve CheckedFunction := do
   let q ← get
   let sig := q.signatures.get! w.decl.name.text
   let exprs ← row.resolveSites
-  let mut bindings := {}
-  for (site,v) in row.bindings do
-    let ty ← known (row.synthetic.getD site (Site.atPosition site.1 site.2)) v
-    bindings := bindings.insert site ty
-  let ps ← sig.params.mapM fun (t,v,_) => do
-    let ty ← known t.toSite v "unresolved private parameter contract; add an annotation"
-    return (t.text,ty)
+  let bindings ← row.resolveBindings
+  let ps ← sig.params.mapM resolveParameter
   let body := match w.function.body with | .statements xs => xs | _ => #[]
   let folded ← liftM <| constants ⟨w.path,q.env,row.stored,exprs,q.binder?,q.needs⟩ body
   if q.binder?.isSome then modify fun st => {st with needs := folded.needs}

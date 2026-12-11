@@ -31,6 +31,17 @@ class PackageSignatures(unittest.TestCase):
         self.assertEqual(run.returncode, expected, run.stdout + run.stderr)
         return json.loads(run.stdout) if expected == 0 else run.stderr
 
+    def test_selecting_a_published_fragment_keeps_its_namesake_procedure(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root/'vive.toml').write_text('[package]\nname="steps"\nversion="1"\ntemplates=["unit.vive"]\n')
+            (root/'unit.vive').write_text('fragment step n:word\n  n += 1\nfn step x:word -> y:word = x\n')
+            archive = root/'steps.vpkg'
+            self.invoke(root, 'pack', root, '-o', archive)
+            report = self.invoke(root, 'signature', archive, '--entry', 'step')
+            for section in ('templates', 'signatures'):
+                self.assertEqual([row['name'] for row in report[section]], ['step'])
+
     def test_public_physical_and_logical_entries_survive_pack(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)

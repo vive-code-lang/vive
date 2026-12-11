@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Operands
+import Vive.Core.IR.FieldLookup
 
 namespace Vive.HostView
 
@@ -10,8 +11,8 @@ def field (p : Program) (d : OperandScope) (out src path : String) : Result Op :
   let [name,member] := path.splitOn "." | throw "field needs Type.member"
   let r ← findRecord p name
   unless r.isHostView do throw s!"'{name}' has no host accessors"
-  let some index := r.fields.findIdx? (·.name == member) | throw s!"unknown field '{path}'"
-  return .field (← d.typed out r.fields[index]!.ty) (← d.typed src (.host (.record name))) name member index
+  let some (index,ty) := r.fieldType? [] member | throw s!"unknown field '{path}'"
+  return .field (← d.typed out ty) (← d.typed src (.host (.record name))) name member index
 
 def slice (d : OperandScope) (name : String) : Result (Nat × Element) := do
   let i ← d.index name

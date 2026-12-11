@@ -43,7 +43,6 @@ def Workers.prepare (p : Checked) (roots trusted : List String) (archive : Std.H
   -- Shared symbols must reify with the same layout regardless of which
   -- other roots the request includes.
   let (g,named) ← p.specializeRoots roots
-  checkForeignOrigins g trusted
   checkNativeOrigins g trusted
   let providers ← selectedProviders p named
   let origins := WorkerOrigins.build p named providers

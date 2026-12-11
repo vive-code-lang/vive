@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Text
-import ViveProofs.Parser.Family.Scope.Resolution
+import ViveProofs.Parser.Family.Scope.Local
 
 /-! The inventory contains only source rows from local or imported
     family declarations. The comment view replaces hidden characters
@@ -10,6 +10,10 @@ open Vive.Surface.Frame (ExpandedRow DeclarationFamily TemplateScope)
 namespace Lines
 open Vive.Source.Comments (blank blanks)
 open Vive.Surface.Frame.FamilyBody (visible)
+
+theorem resolved (h : CoreSyntax.Comments.Input src lines) : Written lines.toList := by
+  obtain ⟨_,_,_,_,fields⟩ := h
+  exact fields.clean
 
 private theorem blanked (h : Single row) : Single (blanks row) := by
   unfold Single
@@ -49,12 +53,6 @@ theorem layers (h : Scope.Layers file src deps fs) (imports : Providers deps) : 
   rcases h.lookup.mp found with own | ⟨_,dep⟩
   · exact definition own
   · exact imports _ _ dep
-
-theorem imported {files : Vive.Source.Files} (table : files.availableFamilies = .ok env) (path : String) :
-    Providers (files.importedFamilies env path) := by
-  intro n d found
-  obtain ⟨_,_,_,where_⟩ := ((Scope.imported_iff table).mp found).source
-  exact definition where_
 
 end Lines
 

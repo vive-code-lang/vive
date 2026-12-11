@@ -82,6 +82,20 @@ class ConsumingVariantRoles(unittest.TestCase):
                          [('Cleaned', ['Clean']), ('DirtyLeft', ['Dirty', 'word']),
                           ('NoReceipt', ['Uncertain', 'word'])])
 
+    def test_same_carrier_is_disambiguated_by_name_in_either_order(self):
+        data = interface()
+        fs = data['procedures'][0]['formals']
+        fs[1]['name'] = 'first'
+        fs.append(formal('second', nominal('Dirty'), (True, False, False)))
+
+        def both(a, b):
+            return bind(data, owners=((a, 'Dirty', 'take'), (b, 'Dirty', 'take')),
+                        params=('left', a, b, 'right'))
+
+        with self.assertRaisesRegex(Diagnostic, "'first', 'second'"):
+            both('ticket', 'another')
+        self.assertEqual(both('second', 'first')['inputs'], [3, 4, 1, 0])
+
     def test_legacy_scalar_path_does_not_admit_owner(self):
         data = interface()
         data['procedures'][0]['formals'][1]['name'] = 'ticket'

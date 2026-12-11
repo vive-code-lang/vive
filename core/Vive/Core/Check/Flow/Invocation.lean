@@ -66,7 +66,6 @@ theorem Parents.produces (h : Parents c g) (bound : ∀ d, findProc c.program na
     rintro ⟨i,slot⟩ mem ⟨no,yes⟩
     have formal : slot ∈ d.args := (List.of_mem_zip mem).2
     dsimp only
-    simp only [Proc.exitNames_contains]
     apply Edits.with_result; intro _ _
     apply Edits.with_result; intro _ _
     cases roots : slot.origins

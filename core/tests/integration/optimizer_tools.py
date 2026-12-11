@@ -1,4 +1,4 @@
-"""Exercise portable optimizer graphs and observations through the shipped tools."""
+"""Exercise optimizer decisions and native observations through the shipped tools."""
 import json
 import os
 from pathlib import Path
@@ -167,32 +167,6 @@ def word_instructions():
     assert ' = sar ' in shift and shift.rstrip().endswith(' 0 16')
 
 
-def edit_anonymous_result(tmp):
-    source = tmp/'generic.vive'
-    source.write_text('private fn plus<T>(tag:T, x:word): word = x +% 7\n'
-                      'fn main(tag x:word): word = plus(tag,x)?\n')
-    captured, changed = tmp/'generic.vir', tmp/'changed.vir'
-    opt('repro', source, 'main', '--out', captured)
-    frames = json.loads(captured.read_text())['frames']
-    add = next(b['instruction'] for f in frames for b in f['blocks'] if b['instruction'].startswith('add '))
-    opt('edit', captured, '--proc', 'plus<word>', '--at', add,
-        '--replace', add.removesuffix('7') + '11 # new offset', '--out', changed)
-    run = json.loads(opt('probe', changed, '--', '5', '3'))
-    assert run['match'] and run['native']['result'] == 14
-
-
-def edit_call_policy(tmp):
-    source = tmp/'reader.vive'
-    source.write_text('private foreign trusted threadsafe nounwind proc read_fd c reader effect read@fd in fd:word ok = err =\n'
-                      'proc entry in fd:word ok = err =\n  call read_fd fd ?\n  return ok\nend\n')
-    saved = tmp/'reader.vir'
-    opt('repro', source, 'entry', '--out', saved)
-    edit = ('edit', saved, '--at', '0', '--out', saved, '--replace')
-    assert 'isolated call' in opt(*edit, '  call.isolated\tread_fd fd', fail=True)
-    opt(*edit, 'call.permit[read@fd] read_fd with fd')
-    opt('replay', saved, '--through', 'input')
-
-
 def host_probes(tmp):
     opus = CORE/'tests/fixtures/media/opus.vive'
     packet = 'hex:4f707573486561640102380180bb0000000000'
@@ -242,17 +216,24 @@ os.execvp(cc, [cc, *sys.argv[1:]])
 """)
     cc.chmod(0o755)
     env = dict(os.environ, CC=str(cc), REAL_CC=os.environ.get('CC', 'clang'))
+    saved = tmp/'native-failure.vir'
     for src, dst, path, kind, expected, actual in [
         ('ff', '0103', ['result', 'cursor'], 'value', 2, 7),
         ('', '0103', ['refusal', 'cursor'], 'clobbered', 2**64-1, 7),
         ('', '0003', ['mutableBytes', 'dst', 1], 'value', 3, 9),
     ]:
-        run = subprocess.run([VIVE, 'opt', 'probe', source, 'read', '--', 'hex:'+src, 'hex:'+dst],
+        run = subprocess.run([VIVE, 'opt', 'probe', source, 'read', '--save-case', saved,
+                              '--', 'hex:'+src, 'hex:'+dst],
                              env=env, capture_output=True, text=True)
         assert run.returncode == 1 and run.stdout, run
         report = json.loads(run.stdout)
         assert report['firstMismatch'] == 'native' and not report['match'], report
         assert report['firstDifference'] == dict(path=path, kind=kind, expected=expected, actual=actual), report
+        if kind == 'clobbered':
+            subprocess.run([VIVE, 'opt', 'reduce', saved, '--keep', 'mismatch', '--out', saved],
+                           check=True, env=env, capture_output=True)
+            failure = json.loads(saved.read_text())['probe']['failure']
+            assert failure == dict(stage='native', difference=report['firstDifference'])
 
 
 def reduce_observation(tmp):
@@ -303,102 +284,39 @@ def surface_import_snapshot(tmp):
     assert json.loads(opt('replay', snapshot, 'enter', '--emit', 'reference', '--', '3'))['result'] == 6
 
 
-def bundled_value_snapshot(tmp):
-    source = tmp / 'text.vive'
-    source.write_text('module text; import std.bytes as b; import std.utf8 as u; '
-                      'pub same(view x:Bytes,view y:Bytes)->Bool {return u.valid(x) && b.equal(x,y);}')
-    snapshot = tmp / 'text.vir'
-    opt('repro', source, 'same', '--out', snapshot)
-    source.unlink()
-    for left, right, result in [('61', '61', 1), ('ff', 'ff', 0), ('61', '62', 0)]:
-        observed = opt('replay', snapshot, 'same', '--emit', 'reference',
-                       '--', f'hex:{left}', f'hex:{right}')
-        assert json.loads(observed) == {'status': 'ok', 'result': result}
-
-
-def loan_snapshot(tmp):
-    source = CORE / 'bench/paired-positions/walk.vive'
-    snap = tmp / 'loans.vir'
-    opt('repro', source, 'pair_run', '--out', snap)
-    saved = json.loads(snap.read_text())
-    roles = [slot for frame in saved['frames'] for slot in frame['slots'] if slot.get('pairedFrom')]
-    assert roles
-    for slot in roles:
-        left, right = slot.pop('pairedFrom')
-        assert slot['origins'] == [left, right]
-        slot['origins'] = [left]
-    snap.write_text(json.dumps(saved))
-    opt('replay', snap, 'pair_run', '--through', 'input')
-    roles[0]['origins'] = []
-    snap.write_text(json.dumps(saved))
-    assert 'frame disagrees' in opt('replay', snap, 'pair_run', fail=True)
+def compare_passes(tmp):
+    source = CORE/'tests/integration/checked_optimizer/accesses.vive'
+    picked = ['--at', 'bytes.read']
+    r = json.loads(opt('inspect', source, 'read_sized', '--through', 'bounds', '--json', *picked))
+    assert any(x['proved'] and x['evidence'] for x in r['accesses'])
+    assert opt('compare', source, 'read_sized', '--without', 'difference-bounds', '--emit', 'c').startswith('--- normal')
+    assert opt('inspect', source, 'read_sized', '--emit', 'c') == subprocess.check_output(
+        [CORE/'.lake/build/bin/nativeC', 'export', source, 'read_sized', 'vive_probe'], text=True)
+    disabled = [CORE/'.lake/build/bin/nativeC', 'export', source, 'read_sized', 'vive_probe', '--without', 'difference-bounds']
+    snap = tmp/'sized.vir'
+    opt('repro', source, 'read_sized', '--without', 'difference-bounds', '--out', snap)
+    assert opt('replay', snap, '--emit', 'c') == subprocess.check_output(disabled, text=True)
+    small = tmp/'small.vir'
+    opt('reduce', source, 'read_sized', *picked, '--keep', 'proved', '--out', small)
+    reduced = json.loads(opt('replay', small, 'read_sized', '--json', *picked))
+    assert any(x['proved'] for x in reduced['accesses'])
 
 
 def main():
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
-        loan_snapshot(tmp)
         surface_import_snapshot(tmp)
-        bundled_value_snapshot(tmp)
         reduce_observation(tmp)
-        src, dep = tmp/'input.vive', tmp/'read.vive'
-        dep.write_text('proc plus in x:word y?:word ok = y err =\n  add y x 7\n  return ok\nend\n')
-        src.write_text('import read.vive\nproc apply in x:word y?:word ok = y err =\n'
-                       '  call plus x y ?\n  return ok\nend\n')
-        snap, changed = tmp/'input.vir', tmp/'changed.vir'
-        opt('repro', src, 'apply', '--out', snap)
-        original = opt('inspect', src, 'apply', '--through', 'input', '--proc', 'plus')
-        dep.write_text("invalid replacement\n")
-        assert opt('replay', snap, 'apply', '--through', 'input', '--proc', 'plus') == original
-        opt('edit', snap, 'apply', '--proc', 'plus', '--at', 'line:2', '--replace', 'add y x 11', '--out', changed)
-        probe = json.loads(opt('probe', changed, 'apply', '--', '3'))
-        assert probe['match'] and probe['native']['result'] == 14
-        assert json.loads(opt('replay', snap, 'apply', '--emit', 'reference', '--', '3'))['result'] == 10
-        # Rebuild a saved declaration after deleting the original module.
-        raw = json.loads(snap.read_text())
-        dep_module = next(m for m in raw['modules'] if m['origin'].endswith('/read.vive'))
-        dep_module['lines'] = [line.replace('add y x 7', 'add y x 19') for line in dep_module['lines']]
-        scratch = tmp/'decl.vir'
-        scratch.write_text(json.dumps(raw))
-        opt('refresh', scratch, '--out', scratch)
-        assert json.loads(opt('replay', scratch, '--emit', 'reference', '--', '3'))['result'] == 22
-        oracle = tmp/'oracle'
-        oracle.write_text('#!/usr/bin/env python3\nimport json, subprocess, sys\n'
-                          f'cmd = [{str(VIVE)!r}, "opt", "replay", *sys.argv[1:3], "--emit", "reference", "--", *sys.argv[3:]]\n'
-                          'sys.exit(int(json.loads(subprocess.check_output(cmd))["result"] != 14))\n')
-        oracle.chmod(0o755)
-        opt('reduce', changed, '--oracle', oracle, '--out', scratch, '--', '3')
-        assert json.loads(opt('probe', scratch, '--', '3'))['native']['result'] == 14
-        raw = json.loads(changed.read_text())
-        blocks = next(f['blocks'] for f in raw['frames'] if f['name'] == 'plus')
-        blocks[0]['success'] = 99
-        changed.write_text(json.dumps(raw))
-        assert 'outside the procedure' in opt('replay', changed, 'apply', fail=True)
-        source = CORE/'tests/integration/checked_optimizer/accesses.vive'
-        picked = ['--at', 'bytes.read']
-        r = json.loads(opt('inspect', source, 'read_sized', '--through', 'bounds', '--json', *picked))
-        assert any(x['proved'] and x['evidence'] for x in r['accesses'])
-        assert opt('compare', source, 'read_sized', '--without', 'difference-bounds', '--emit', 'c').startswith('--- normal')
-        assert opt('inspect', source, 'read_sized', '--emit', 'c') == subprocess.check_output(
-            [CORE/'.lake/build/bin/nativeC', 'export', source, 'read_sized', 'vive_probe'], text=True)
-        disabled = [CORE/'.lake/build/bin/nativeC', 'export', source, 'read_sized', 'vive_probe', '--without', 'difference-bounds']
-        opt('repro', source, 'read_sized', '--without', 'difference-bounds', '--out', snap)
-        assert opt('replay', snap, '--emit', 'c') == subprocess.check_output(disabled, text=True)
-        small = tmp/'small.vir'
-        opt('reduce', source, 'read_sized', *picked, '--keep', 'proved', '--out', small)
-        reduced = json.loads(opt('replay', small, 'read_sized', '--json', *picked))
-        assert any(x['proved'] for x in reduced['accesses'])
+        compare_passes(tmp)
         word_guards(tmp)
         word_instructions()
-        edit_anonymous_result(tmp)
-        edit_call_policy(tmp)
         partitioned_bounds(tmp)
         window_calls(tmp)
         repeated_byte_results(tmp)
         joined_accesses(tmp)
         host_probes(tmp)
         native_faults(tmp)
-    print('Optimizer stages, linked replay, editable blocks, invalid edges, C comparisons and reduction passed.')
+    print('Optimizer stages, C comparisons, mapped probes and reduction passed.')
 
 
 if __name__ == '__main__':

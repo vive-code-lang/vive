@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module.Files
+import Vive.Source.Module.Frame
 import Vive.Source.Module.Index
 
 /-! Resolve named rows and dimensions before reading procedure headers.
