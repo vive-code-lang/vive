@@ -51,7 +51,7 @@ private def lateMerge : Bool := Id.run do
   if h.bindings[(5,3)]? != some (.named "A") || h.bindings[(6,3)]? != some (.named "A") then
     return false
   let .error fail := check (domainPair ++ "A(u + v); }") | return false
-  return (fail.splitOn "ambiguous conversion operand").length > 1
+  return (fail.splitOn "conflicting operand domains").length > 1
 
 #guard lateMerge
 

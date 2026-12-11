@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Program
+import Vive.Core.SlotTable
 import Vive.Core.Optimize.CallIndex
 
 /-! Apply checked call contracts at the instructions of a procedure.
@@ -203,8 +203,8 @@ def EffectPlan.published (plan : EffectPlan) (name symbol : String) : CallSummar
   let indices := (plan.indices.get[name]?.bind (·.get)).map fun row => {row with worker := symbol}
   {plan.summary name with indices}
 
-def EffectPlan.atProc (plan : EffectPlan) (p : CheckedProc) : EffectCursor :=
-  ⟨{plan.ctx with lookup := fun n k => plan.summary n k}, plan.inputs, p.decl.slots.toArray, p.graph.calls⟩
+def EffectPlan.atProc (plan : EffectPlan) (p : CheckedProc) (slots : SlotTable p := p.slotTable) : EffectCursor :=
+  ⟨{plan.ctx with lookup := fun n k => plan.summary n k}, plan.inputs, slots.val, p.graph.calls⟩
 
 def EffectCursor.onEdge (c : EffectCursor) (ins : Instr) (exit : SSA.Exit) : Footprint :=
   match ins with
@@ -217,12 +217,12 @@ def EffectPlan.onEdge (plan : EffectPlan) (p : CheckedProc) (pc : Nat) (exit : S
 
 /-- All observable effects, including those committed before a fault or
     divergence. A schedule which changes order must account for those too. -/
-def EffectPlan.region (plan : EffectPlan) (p : CheckedProc) (pcs : Array Nat) : Footprint :=
-  let cursor := plan.atProc p
+def EffectPlan.region (plan : EffectPlan) (slots : SlotTable p) (pcs : Array Nat) : Footprint :=
+  let cursor := plan.atProc p slots
   pcs.foldl (init := ({} : Footprint)) fun row pc =>
     row.join (cursor.instruction p.code[pc]!).during
 
 def EffectPlan.stableExtent (plan : EffectPlan) (p : CheckedProc) (pcs : Array Nat) (slot : Nat) : Bool :=
-  (plan.region p pcs).stableExtent slot
+  (plan.region p.slotTable pcs).stableExtent slot
 
 end Vive.Core

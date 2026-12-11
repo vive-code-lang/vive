@@ -43,6 +43,8 @@ theorem bound_sound (zero : v .zero = 0) (valid : Valid v f)
 
 theorem covered_valid (zero : v .zero = 0) (valid : Valid v incoming)
     (covered : stored.coveredBy incoming = true) : Valid v stored := by
+  rcases Bool.or_eq_true_iff.mp covered with same | covered
+  · exact (beq_iff_eq.mp same) ▸ valid
   obtain ⟨gaps,defs⟩ := Bool.and_eq_true_iff.mp covered
   constructor
   · intro g mem

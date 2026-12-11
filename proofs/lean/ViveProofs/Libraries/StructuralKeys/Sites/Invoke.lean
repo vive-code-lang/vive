@@ -31,21 +31,16 @@ theorem holds_put (fit : dst < s.size) : Holds (put s dst w) dst (.word w) := by
 
 @[simp] theorem put_put (s : Slots) (dst a b) : put (put s dst a) dst b = put s dst b := by simp [put]
 
-private theorem pack (s : Slots) : packed s.size (s[·]!) = s := by
-  apply Array.ext
-  · simp
-  intro i a b
-  rw [Keys.packed_index]
-  exact getElem!_pos s i b
-
 theorem restore (s : Slots) (args : List Nat) : SlotTransfer.restored s args (gatherArgs s args) = s := by
-  rw [←pack s]
-  exact restore_keep rfl
+  rw [SlotTransfer.restored,Range.restore_moved,Range.restore_gather]
 
 theorem write (s : Slots) (args : List Nat) (member : dst ∈ args) (x : UInt64) :
     SlotTransfer.restored s args (gatherArgs (put s dst x) args) = put s dst x := by
-  rw [←pack s,put,Keys.packed_set]
-  exact restore_set member rfl
+  rw [SlotTransfer.restored,Range.restore_moved]
+  apply Range.restore_gathered (by simp)
+  intro i _ away
+  have diff : dst ≠ i := fun eq => away (eq ▸ member)
+  simp [put,diff]
 
 theorem single (s : Slots) (src : Holds s i x) (room : dst < s.size) (diff : dst ≠ i) (r : UInt64) :
     gatherArgs (put s dst r) [i,dst] = Owned.operand x r := by

@@ -30,7 +30,7 @@ private theorem put (b : Builder) (site : Line) (same : metadata site = metadata
   simpa only [stream,Stream.add,Stream.append,Array.size_append,Builder.addLine] using
     added (stream b) b.before op payload
 
-theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata original) (orig_ : original.content.call? = .ok (some inv)) (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
+theorem invocation_as {frames : Frames visible d} (same : metadata ln = metadata original) (orig_ : original.content.call? = .ok (some inv)) (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
     ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) original c.op := by
   unfold prepareCall at ok
   obtain ⟨spec,src,edge⟩ := inv
@@ -39,7 +39,7 @@ theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata o
   obtain ⟨callee,lookup,rest⟩ := Result.bind_ok rest
   obtain ⟨inputs,bound,rest⟩ := Result.bind_ok rest
   obtain ⟨⟨start,names⟩,args,rest⟩ := Result.bind_ok rest
-  simp only [bindNames,bind_pure] at args
+  simp only [bindNames,DeclaredSlots.eq_direct frames.declared,bind_pure] at args
   obtain ⟨first,staged⟩ := Arguments.gathered (fun v => stream v.1) (fun v => v.2)
     (Arguments.Input p.records d ln callee) args rfl (by
       rintro ⟨token,formal⟩ ⟨prior,bound_⟩ next read
@@ -77,7 +77,7 @@ theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata o
   obtain ⟨op,chosen,done⟩ := Result.bind_ok rest
   rw [Frames.read_eq] at chosen
   obtain ⟨target,tys,selected,rfl⟩ := resolved chosen
-  refine ⟨⟨key,ts,callee,inputs,inferred,filled.actuals.toList,target,tys,word,lookup,bound,
+  refine ⟨⟨key,ts,callee,inputs,inferred,filled.actuals.toList,target,tys,word,Result.of_mapError lookup,bound,
     ⟨_,_,_,staged,Arguments.indices read,types,issued⟩,selected,_,chosen⟩,?_⟩
   change Issued (stream b) (stream out) original (operation target tys filled.actuals.toList)
   rw [←last]
@@ -86,7 +86,7 @@ theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata o
 
 /-- A caller can supply its invocation separately from the source
     row used for diagnostics. The prepared row represents that input. -/
-theorem invocation {frames : Frames visible} (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
+theorem invocation {frames : Frames visible d} (ok : prepareCall p scope methods d visible b ln pc inv matches_ frames = .ok out) :
     ∃ c : Choice p scope methods d ln inv, Issued (stream b) (stream out) {ln with content := .invoke inv} c.op :=
   invocation_as (original:={ln with content := .invoke inv}) rfl rfl ok
 

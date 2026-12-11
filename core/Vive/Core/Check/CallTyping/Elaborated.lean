@@ -29,7 +29,7 @@ private theorem line (hit : prepareLine p scope methods d visible names b pc sit
 
 private theorem lines (hit : prepareLines p scope methods d names = .ok (out,starts)) :
     Ready p scope methods d (ValueInputs.bodyScope d) out := by
-  unfold prepareLines foldLines at hit
+  simp only [prepareLines,Frames.ofBody_eq,foldLines] at hit
   simp only [Std.Range.forIn'_eq_forIn'_range',bind_pure] at hit
   apply Result.forIn'_inv hit (fun st => Ready p scope methods d (ValueInputs.bodyScope d) st.1) ⟨At.initial _,Table.empty⟩
   intro pos _ st _ ready step

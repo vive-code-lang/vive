@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Decode.Prepared
-import Std.Data.HashMap.Lemmas
+import Vive.Analysis.Associations
 
 /-! The checking pass builds its address table from the body labels.
     Its hash lookup agrees with the association-list lookup used by
@@ -12,22 +12,14 @@ open Body (Address visible)
 open Vive.Frontend.Body (start)
 
 abbrev index (labels : List Address) : Labels :=
-  labels.foldr (fun (name,pc) table => table.insert name pc) {}
+  Vive.Analysis.Associations.table labels
 
 private theorem skip {name : String} {pc : Nat} (no : name ≠ n) :
     ((n,pc) :: xs).lookup name = xs.lookup name := by
   rw [List.lookup,beq_eq_false_iff_ne.mpr no]
 
-theorem index_lookup (labels : List Address) (name : String) : (index labels)[name]? = labels.lookup name := by
-  induction labels with
-  | nil => simp [index]
-  | cons entry rest ih =>
-    obtain ⟨n,i⟩ := entry
-    change ((index rest).insert n i)[name]? = _
-    rw [Std.HashMap.getElem?_insert,ih]
-    by_cases eq : n = name
-    · subst n; simp
-    · simp [eq,skip (Ne.symm eq)]
+theorem index_lookup (labels : List Address) (name : String) : (index labels)[name]? = labels.lookup name :=
+  Vive.Analysis.Associations.lookup_table labels name
 
 theorem Label.mem (h : Label (index labels) name pc) : (name,pc) ∈ labels := by
   rw [Label,index_lookup,List.lookup_eq_some_iff] at h

@@ -43,7 +43,7 @@ private theorem xorMask (lhs : Agrees m a x) (rhs : Agrees m b y) : Agrees m (a 
   intro i hit
   simp [lhs.at hit,rhs.at hit]
 
-def needed (f : Bin) (m : UInt64) (a b : Known) := Id.run (operands pure f a b m)
+def needed (f : Bin) (m : UInt64) (a b : Known) := Id.run (operands (fun _ v => pure v) f a b m)
 
 def Sufficient (f : Bin) (m a b x y : UInt64) (input : UInt64 × UInt64) :=
   Agrees input.1 a x → Agrees input.2 b y → Agrees m (f.eval a b) (f.eval x y)
@@ -66,12 +66,12 @@ theorem sufficient (ka : Both left a x) (kb : Both right b y) :
   case shr => exact Agrees.shiftRight kb.1
   all_goals exact everything
 
-variable (facts : α → StateM σ Known) (s : σ) (f : Bin) (i j : α)
+variable (facts : α → α → StateM σ Known) (s : σ) (f : Bin) (i j : α)
 
-theorem cached : (operands facts f i j m s).1 = needed f m (facts i (facts j s).2).1 (facts j s).1 := by
+theorem cached : (operands facts f i j m s).1 = needed f m (facts j i (facts i j s).2).1 (facts i j s).1 := by
   cases f <;> rfl
 
-theorem operands_sound (kb : Both (facts j s).1 b y) (ka : Both (facts i (facts j s).2).1 a x) :
+theorem operands_sound (kb : Both (facts i j s).1 b y) (ka : Both (facts j i (facts i j s).2).1 a x) :
     Sufficient f m a b x y (operands facts f i j m s).1 := by
   rw [cached]
   exact sufficient ka kb

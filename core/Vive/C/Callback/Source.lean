@@ -7,11 +7,8 @@ namespace Vive.C.Callback
 /-- The supplied text is the active definition, or a C file with a
     top-level non-static definition beginning and ending on its own
     lines. Active preprocessing and linkage are assumptions. -/
-def hostDefinition (text symbol : String) : Option String := do
-  let lines := (text.splitOn "\n").dropWhile (!·.startsWith ("bool " ++ symbol ++ "("))
-  let fn := lines.takeWhile (· != "}")
-  guard (fn.length < lines.length)
-  return String.intercalate "\n" (fn ++ ["}"])
+def hostDefinition (text symbol : String) : Option String :=
+  Scalar.Header.functionText text ("bool " ++ symbol ++ "(")
 
 def Parser.number : Parser.Read UInt64
   | .name "UINT64_MAX" :: ts => some (UInt64.ofNat (2^64-1),ts)

@@ -46,7 +46,7 @@ theorem document_origin (load_ : Returned (load d tab) u g v) (name : worker.pat
   exact ⟨_,_,fr,form,dcl,seen,site,ref⟩
 
 theorem direct_origin (read : Returned (load d tab) u g v)
-    (check : Returned (Vive.Surface.Program.ofGraph g opts) v prog w)
+    (check : Returned (Vive.Surface.Program.ofGraph g opts session?) v prog w)
     (owner : owned prog fn) (binding : Bound d fn pos sym) : binding.original := by
   obtain ⟨_,ok⟩ := of_graph check
   have path := owner.2
@@ -58,9 +58,9 @@ theorem direct_origin (read : Returned (load d tab) u g v)
     projection expansion, import renaming and template substitution. -/
 theorem source_definition (seen : Observed input out x) (msg : x.message = .request rid method params)
     (who : Requested x.server (toJson params) file pos) (picked : Selection file.index pos sym r)
-    (graph : Returned (load d tab) u g t) (idx : Returned (surface d g provider) t file.index v)
+    (graph : Returned (load d tab) u g t) (idx : Returned (surface d g provider tab) t file.index v)
     (tracked : (file.index.uses[picked.source.area.start]?).isSome) :
-    ∃ prog fn, Returned (Vive.Surface.Program.ofGraph g {providers := provider.toList}) t prog v ∧ owned prog fn ∧
+    ∃ prog fn, Returned (provider.admit g tab) t prog v ∧ owned prog fn ∧
       ∃ b : Bound d fn picked.source.area.start sym, b.original ∧
         Returned (State.answer out rid (toJson (d.atToken b.token))) x.received () x.sent := by
   obtain ⟨prog,fn,admit_,owner,b,sent⟩ := scalar_definition seen msg who picked idx tracked

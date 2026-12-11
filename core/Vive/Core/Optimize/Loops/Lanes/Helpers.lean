@@ -2,7 +2,7 @@
 import Vive.Core.Optimize.Loops.Lanes.Primitive
 import Vive.Core.Optimize.Loops.Lanes.Widths
 import Vive.Core.Optimize.EffectPlan
-import Vive.ControlFlow
+import Vive.ControlFlow.Joins
 import Vive.IEEE.Bits
 
 namespace Vive.Core.Loops.Lanes.Helpers

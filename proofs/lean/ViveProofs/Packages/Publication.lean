@@ -56,7 +56,7 @@ structure Describes (p g : Checked) (deps : Units) (hidden : Bool) (source : Pro
 
 theorem described {get : DescribeMember} (ran : describeMember p deps names = .ok get) :
     ∃ selected, publicationGraph p = .ok selected ∧ ∀ source q without needs,
-      Describes p selected deps false source q without needs (get source q without needs) := by
+      Describes p selected deps false source q without needs (get source q without needs (SavedFrame.capture q)) := by
   obtain ⟨g,selected,more⟩ := Result.bind_ok ran
   obtain ⟨_,writes,more⟩ := Result.bind_ok more
   obtain ⟨_,computed,more⟩ := Result.bind_ok more
@@ -80,7 +80,7 @@ theorem FromRow.name (h : FromRow snap g deps hidden row m) : m.signature.name =
   split <;> rfl
 
 theorem marked {snap : Snapshot} {get : DescribeMember}
-    (good : ∀ source q w needs, Describes snap.checked g deps false source q w needs (get source q w needs)) :
+    (good : ∀ source q w needs, Describes snap.checked g deps false source q w needs (get source q w needs (SavedFrame.capture q))) :
     FromRow snap g deps hidden row (publishRow get hidden snap.requirements row) := by
   let a := row.member
   obtain ⟨sig,body,abi,w,req,effect,calls,retained,fault,safe⟩ :=
@@ -172,6 +172,7 @@ theorem admitted_image (ran : admit identity modules deps previous origins hidde
   obtain ⟨s,safe,done⟩ := Result.bind_ok more
   obtain ⟨_,describes,more⟩ := Result.bind_ok done
   obtain ⟨_,_,done⟩ := Result.bind_ok more
+  simp only [Vive.Compiler.Package.publicationRows_eq] at done
   cases done
   obtain ⟨graph,rows⟩ := published safe describes (hidden := hidden)
   exact ⟨combined,source,headers,lib,s,graph,merged,parsed,rfl,imports,safe,rows,rfl,rfl,rfl,rfl⟩
@@ -246,7 +247,9 @@ theorem refreshed (ran : refresh unit deps = .ok result) : ∃ p g, Refreshed un
   obtain ⟨p,linked,more⟩ := Result.bind_ok ran
   obtain ⟨describe,marked,done⟩ := Result.bind_ok more
   obtain ⟨g,selected,good⟩ := described marked
-  let updated := fun (m : Member) => describe m.signature p.proceduresByName[m.signature.name]! m.withoutRefusal m.requirements
+  let updated := fun (m : Member) =>
+    let q := p.proceduresByName[m.signature.name]!
+    describe m.signature q m.withoutRefusal m.requirements (SavedFrame.capture q)
   have row (m : Member) := good m.signature p.proceduresByName[m.signature.name]! m.withoutRefusal m.requirements
   have matches_ (m : Member) (hit : m ∈ unit.members) : Refreshes p g deps m (updated m) := by
     obtain ⟨body,read⟩ := resolved linked hit

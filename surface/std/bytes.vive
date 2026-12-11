@@ -29,16 +29,12 @@ pub sum Ordering { Ok(Count), Err }
 byte_equal(view left right:Bytes)->Comparison;
 byte_compare(view left right:Bytes)->Ordering;
 
-pub equal(view a b:Bytes)->Bool {
-  match byte_equal(a,b) {
-    Err => { return false; }
-    Ok(found) => { return found; }
-  }
-}
+pub equal(view a b:Bytes)->Bool => match byte_equal(a,b) {
+  Err => false;
+  Ok(found) => found;
+};
 
-pub compare(view a b:Bytes)->Count {
-  match byte_compare(a,b) {
-    Err => { return 9; }
-    Ok(code) => { return code; }
-  }
-}
+pub compare(view a b:Bytes)->Count => match byte_compare(a,b) {
+  Err => 9;
+  Ok(code) => code;
+};

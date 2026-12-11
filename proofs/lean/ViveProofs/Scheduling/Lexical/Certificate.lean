@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Lexical.Domain
 import ViveProofs.Concurrency.Serial
-import ViveProofs.Expressions.Views
 import Vive.Core.Declarations.Linked
 
 namespace ViveProofs.Scheduling.Lexical

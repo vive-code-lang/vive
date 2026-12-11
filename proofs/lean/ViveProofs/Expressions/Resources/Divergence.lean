@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Expressions.Resources.Translation
 import ViveProofs.Ownership.Divergence
+import ViveProofs.Divergence
 import ViveProofs.Divergence.Linking
 
 /-! Source resource invocations descend through the declared lexical

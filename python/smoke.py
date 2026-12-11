@@ -217,6 +217,10 @@ pub choose(first: Bool, x: Count, y: Count) -> Count {
     def query(*args):
         return json.loads(subprocess.check_output([*cli, *args], cwd=work))
 
+    native = query("opt", "probe", source, "choose", "--", "0", "34", "52")
+    assert native["match"] and native["reference"] == {"status": "ok", "result": 52}
+    assert query("coverage", source, "--typing")["typing"]["status"] == "proved"
+    assert query("coverage", source, "choose", "--waits")["status"] == "proved"
     target = [source, "--entry", "choose"]
     context = query("context", *target, "--format", "auto")
     assert context["revision"] == query("edit", "inspect", *target)["revision"]

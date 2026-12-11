@@ -25,7 +25,7 @@ private theorem targets (name : String) :
   rfl
 
 theorem same_env (d : Proc) : env (mark p labels) d plan = env p d plan := by
-  unfold env
+  unfold env Env.ofLookup
   have quiet : (fun n => ((mark p labels).findProc? n).any (fun q => q.decl.fixedExit q.code)) =
       (fun n => (p.findProc? n).any (fun q => q.decl.fixedExit q.code)) := by
     funext name; rw [targets]; cases p.findProc? name <;> rfl

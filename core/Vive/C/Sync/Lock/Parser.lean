@@ -39,9 +39,12 @@ def labelFor (item : String) (layout : Layout) : Callback.Workers.Parser.Extensi
 
 abbrev label := labelFor "uint64_t"
 
-def parseFor (item : String) (l : Layout) (declarations : List String) (text : String) : Option Code :=
-  ((Scalar.Lexer.functionTokens text).bind fun ts => Callback.Workers.Parser.fromTokens l ts (labelFor item l)) <|>
+def parseWorker (item : String) (l : Layout) (declarations : List String) (text : String) (tokens : Option Tokens) :=
+  (tokens.bind fun ts => Callback.Workers.Parser.fromTokens l ts (labelFor item l)) <|>
     adapter l declarations text
+
+def parseFor (item : String) (l : Layout) (declarations : List String) (text : String) : Option Code :=
+  parseWorker item l declarations text (Scalar.Lexer.functionTokens text)
 
 abbrev parse := parseFor "uint64_t"
 

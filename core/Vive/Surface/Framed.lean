@@ -61,7 +61,7 @@ def mapFramedValues (path : String) (decls : Array Source.Declaration)
     (bodies : Array (Nat × Option String × Nat × String)) (imports : Frame.Callables)
     (use : Nat → TypeEnv → CheckedFunction → ProcedureLayout → Std.HashMap String ProcedureLayout → Except String α) :
     Except String (Array α) := do
-  let mut env : TypeEnv := {domains := ({} : Std.HashMap String NumericDomain).insert "Word" ⟨0,wordMax⟩}
+  let mut env : TypeEnv := {domains := ({} : Std.HashMap String NumericDomain).insert "Word" (.interval 0 wordMax)}
   let mut layouts : Std.HashMap String ProcedureLayout := {}
   let mut pending := #[]
   let mut headers := #[]

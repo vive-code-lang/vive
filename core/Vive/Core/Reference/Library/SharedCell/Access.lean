@@ -8,19 +8,11 @@ namespace Vive.Core.Reference.Library.SharedCell
 
 open Provider.Shared (Bank install)
 open Provider (Execution Oracle)
-open Dialogue (visible)
+open Dialogue (visible reveal)
 variable {id : UInt64} {oracle : Oracle σ} {bank : σ → Bank}
 
 def acquired (id : UInt64) (item : Value) : Slots := #[none,some (guardValue id),some item]
 def restored (id : UInt64) : Slots := #[none,none,some (handle id)]
-
-theorem reveal {want : Slots} (obs : visible want.size stop = .returned ok want) :
-    ∃ raw, stop = .returned ok raw ∧ Prefix want raw := by
-  cases stop with
-  | fault => contradiction
-  | returned tag raw =>
-    obtain ⟨rfl,got⟩ := Machine.Stop.returned.inj obs
-    exact ⟨raw,rfl,congrArg Array.toList got⟩
 
 theorem Binding.locked {c : Binding p q (.lock true)}
     (s : Supply c oracle bank id (.word 0)) (source : Resident (bank h) id)

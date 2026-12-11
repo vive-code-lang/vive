@@ -27,12 +27,32 @@ class PrivateCallGraph(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('custody parameter', result.stderr)
 
+    def test_omitted_default_supplies_no_type_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'limit.vive'
+            text = """private fn limit(x:word ceiling:word=8)
+  guard x <= ceiling
+private fn relay(x)
+  limit(x)?
+"""
+            path.write_text(text)
+            accepted = self.check(path)
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+            inferred = text.replace('ceiling:word', 'ceiling')
+            path.write_text(inferred)
+            refused = self.check(path)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn('unresolved private type hole', refused.stderr)
+            path.write_text(inferred + 'private fn supply(x bound:word)\n  limit(x bound)?\n')
+            grounded = self.check(path)
+            self.assertEqual(grounded.returncode, 0, grounded.stderr)
+
     def test_flow_typed_results_keep_their_own_types(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'helpers.vive'
             path.write_text("""private fn within(n limit)
   guard n <= limit
-private fn identity(x cap:word) -> result:vacant
+private fn identity(x:word cap:word=7) -> result:vacant
   within(x cap)?
   return x
 private fn independent(x:word) -> value:vacant

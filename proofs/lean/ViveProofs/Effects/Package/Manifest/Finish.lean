@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Result.Lists
 import Vive.Surface.Package.Manifest.Declarations
 import ViveProofs.Effects.Package.Catalog
 
@@ -8,7 +9,7 @@ namespace ViveProofs.Effects.Package.Manifest
 open Vive.Surface
 open Vive.Surface.Package
 open Vive.Surface.Package.Manifest (finalizerNames addFinalizer finalizers complete)
-open Vive.Core.Result (bind_ok)
+open Vive.Core.Result (bind_ok foldlM_array_inv)
 
 def Hidden (names : Std.HashSet String) (m out : Interface) :=
   ∃ fs : List Member, Catalog.Extends m (fs.map Catalog.Entry.member) out ∧
@@ -62,14 +63,8 @@ theorem added (read : addFinalizer names path m d = .ok out) : Hidden names m ou
 
 private theorem fold {arr : Array α} {action : Interface → α → Result Interface}
     (update : ∀ m x out, action m x = .ok out → Hidden names m out)
-    (run : arr.foldlM action base = .ok out) : Hidden names base out := by
-  rw [←Array.foldlM_toList] at run
-  generalize arr.toList = xs at run
-  induction xs generalizing base with
-  | nil => cases run; exact .refl
-  | cons x xs ih =>
-    obtain ⟨_,done_,more⟩ := bind_ok run
-    exact (update _ _ _ done_).trans (ih more)
+    (run : arr.foldlM action base = .ok out) : Hidden names base out :=
+  foldlM_array_inv run (Hidden names base) .refl fun x _ m out prev ok => prev.trans (update m x out ok)
 
 theorem finalize (read : finalizers names m file = .ok out) : Hidden names m out := by
   unfold finalizers at read

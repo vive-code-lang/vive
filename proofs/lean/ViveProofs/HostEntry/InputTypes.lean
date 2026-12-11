@@ -8,6 +8,7 @@ namespace ViveProofs.HostEntry
 open Vive.Core Reference
 
 inductive Accepts (records : List Record) : Ty → HostInput → Prop where
+  | fp : Accepts records (.fp p) (.fp p bits)
   | word : Accepts records .word (.word n)
   | integer (valid : Encodable d n) : Accepts records (.integer d) (.word n)
   | octet (valid : Encodable .octet n) : Accepts records .octet (.word n)

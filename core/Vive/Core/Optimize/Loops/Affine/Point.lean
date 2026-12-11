@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.Loops.Affine.Schedule
 import Vive.Core.Optimize.Elision.Address
 import Vive.Core.Optimize.IndexedAccess
+import Vive.Core.SlotTable
 
 namespace Vive.Core.Loops.Affine
 
@@ -142,13 +143,16 @@ where
           validLimit global dim && run width (kept.put dim.home (.coordinate axis)) body &&
           run width kept rest
 
-def qualifies (p : CheckedProc) (r : Region) : Bool :=
+private def qualifiesAt (p : CheckedProc) (r : Region) (width : Nat) : Bool :=
   let stages := programs r
   (changed? p (eventsOf stages)).any fun global =>
     stages.all fun (stage,block) =>
       stage.accesses.all (fun a => !global.contains a.view && (stage.row.isSome || a.address.row == 0)) &&
       stage.dimensions.all (fun d => d.maximum.all (· > 0)) &&
-      check p stage global (initial r global) block
+      check.run p stage global width (initial r global) block
+
+def qualifies (p : CheckedProc) (r : Region) : Bool :=
+  qualifiesAt p r p.decl.slots.length
 
 end Point
 
@@ -157,7 +161,9 @@ structure Approved (p : CheckedProc) extends Plan p where
 
 instance : Coe (Approved p) (Plan p) := ⟨Approved.toPlan⟩
 
-def Plan.approve? (a : Plan p) : Option (Approved p) :=
-  if h : Point.qualifies p a.toRegion then some ⟨a,h⟩ else none
+def Plan.approve? (a : Plan p) (table : SlotTable p) : Option (Approved p) :=
+  if h : Point.qualifiesAt p a.toRegion table.val.size then
+    some ⟨a, by simpa [Point.qualifies,table.property] using h⟩
+  else none
 
 end Vive.Core.Loops.Affine

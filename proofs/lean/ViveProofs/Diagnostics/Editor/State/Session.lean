@@ -27,7 +27,7 @@ theorem Action.coherent (a : Action) (prev : Coherent docs) : Coherent (a.apply 
     · subst key; cases Option.some.inj hit; simp only [Position.source]
     · exact prev k b hit
 
-def fresh (provider : Option _root_.System.FilePath) (project : Option Project) : Server := {provider,project}
+def fresh (provider : ValueProvider) (project : Option Project) : Server := {provider,project}
 
 /-- Open snapshots reachable from a fresh server by any finite number
     of successful notifications. IO between notifications is arbitrary. -/

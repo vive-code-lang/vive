@@ -12,22 +12,13 @@ def names (graph : Checked) (root : String) := root :: graph.procs.map (·.decl.
 def index (graph : Checked) (root name : String) := (names graph root).idxOf name
 def lookup (graph : Checked) (root : String) (i : Nat) := (names graph root)[i]?.bind graph.findProc?
 
-private theorem atIndex (xs : List String) (a : String) (h : a ∈ xs) : xs[xs.idxOf a]? = some a := by
-  induction xs with
-  | nil => contradiction
-  | cons n xs ih =>
-    by_cases eq : n = a
-    · simp [eq]
-    · rw [List.idxOf_cons,show (n == a) = false by simp [eq]]
-      exact ih ((List.mem_cons.mp h).resolve_left (Ne.symm eq))
-
 theorem named (hit : g.procs.find? (·.decl.name == name) = some q) :
     lookup g root (index g root name) = some q := by
   have eq := List.find?_some hit
   simp only [beq_iff_eq] at eq
   have member : name ∈ names g root :=
     List.mem_cons_of_mem _ (List.mem_map.mpr ⟨q,List.mem_of_find?_eq_some hit,eq⟩)
-  simpa only [lookup,index,atIndex _ _ member,Option.some_bind,Checked.findProc?_eq] using hit
+  simpa only [lookup,index,Analysis.ListCounts.at_index member,Option.some_bind,Checked.findProc?_eq] using hit
 
 def forwardCall (g : Checked) (root : String) (table : Thunk (Option Table)) : Instr × Nat → Option (Nat × Row)
   | (.step (.call name _ args _) ..,pc) => do return (index g root name,parameters (← atPC table.get pc) args)

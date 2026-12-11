@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Surface.Layout.Order.Cycles
 import ViveProofs.Surface.Layout.Order.Frontend
-import ViveProofs.Effects.Link.Separate
+import ViveProofs.Effects.Link.Slots
 
 /-! Distinct source declarations give disjoint record, sum and resource
     keys in the environment assembled before checking bodies. -/

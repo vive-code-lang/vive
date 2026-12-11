@@ -60,6 +60,10 @@ structure Contract (resolve : Resolve) (imports : List Vive.Std.Library) (loc fi
     imports, capabilities := p.capabilities, args := p.args, yes := p.yes, no := p.no,
     locals := [], labels := [], body := #[] }
 
+private theorem shared {read : Vive.Source.Exit → Except String (List String)} (ok : read first = .ok yes) :
+    (if second = first then Except.ok yes else read second) = read second := by
+  split <;> simp_all
+
 theorem read_iff : Vive.Frontend.Header.read resolve imports loc file name private_ s = .ok p ↔
     ∃ n, Contract resolve imports loc file name private_ s n p := by
   unfold Vive.Frontend.Header.read
@@ -67,10 +71,14 @@ theorem read_iff : Vive.Frontend.Header.read resolve imports loc file name priva
   constructor
   · rintro ⟨n,decl,args,inputs,lookup,index,⟨⟩,fits,yes,ok,no,err,caps,grants,rfl⟩
     obtain ⟨uniq,rfl⟩ := byName_iff.mp index
+    rw [shared ok] at err
     exact ⟨n,decl,arguments_iff.mp inputs,defaults_iff.mp fits,uniq,exitNames_iff.mp ok,exitNames_iff.mp err,grants,rfl⟩
   · rintro ⟨n,c⟩
+    have ok := exitNames_iff.mpr c.success
+    have err := exitNames_iff.mpr c.refusal
+    rw [←shared ok] at err
     exact ⟨n,c.declaration,p.args,arguments_iff.mpr c.inputs,_,byName_iff.mpr ⟨c.unique,rfl⟩,(),defaults_iff.mpr c.defaults,
-      p.yes,exitNames_iff.mpr c.success,p.no,exitNames_iff.mpr c.refusal,p.capabilities,c.grants,c.result.symm⟩
+      p.yes,ok,p.no,err,p.capabilities,c.grants,c.result.symm⟩
 
 namespace Contract
 variable (h : Contract resolve imports loc file name private_ s n p)

@@ -51,32 +51,6 @@ private theorem parents_carry {select : Inventory → Prop} (empty : ¬select {}
       · rintro ⟨absent, live⟩
         exact ⟨fun view member => absent view (List.mem_cons_of_mem _ member), live⟩
 
-private theorem last_split {args : List Nat} {i : Nat} (member : i ∈ args) :
-    ∃ front later, args = front ++ i :: later ∧ i ∉ later := by
-  induction args with
-  | nil => cases member
-  | cons a rest ih =>
-    by_cases again : i ∈ rest
-    · obtain ⟨front, later, split, absent⟩ := ih again
-      exact ⟨a :: front, later, by simp [split], absent⟩
-    · have first := (List.mem_cons.mp member).resolve_right again
-      exact ⟨[], rest, by simp [first], again⟩
-
-/-- Every moved actual receives a write on return. Repeated actuals
-    select the last formal, and an unpassed slot keeps its original value. -/
-theorem restore_moved (s values : Slots) (xs : List Nat) :
-    restoreArgs (moveArgs s xs) xs values = restoreArgs s xs values := by
-  apply Array.ext (by simp [restoreArgs_size, moveArgs_size])
-  intro i moved kept
-  have inside : i < s.size := by simpa only [restoreArgs_size] using kept
-  have equal : (restoreArgs (moveArgs s xs) xs values)[i]? = (restoreArgs s xs values)[i]? := by
-    by_cases used : i ∈ xs
-    · obtain ⟨front, later, rfl, last⟩ := last_split used
-      rw [Range.restore_last_actual _ _ _ _ _ (by simpa only [moveArgs_size] using inside) last,
-        Range.restore_last_actual _ _ _ _ _ inside last]
-    · rw [Range.call_other _ _ _ _ used, Range.restore_unpassed _ _ _ _ used]
-  simpa [moved, kept] using equal
-
 private theorem last_carry {select : Inventory → Prop} (empty : ¬select {}) (s vals : Slots)
     (parents : List (Nat × ByteView)) (front later : List Nat) (i : Nat)
     (inside : i < s.size) (last : i ∉ later) :
@@ -115,7 +89,7 @@ theorem step (program : Checked) (policy : RunPolicy) (f : Machine.Frame) (saved
     constructor
     · intro live
       by_cases member : i ∈ saved.args
-      · obtain ⟨front, later, layout, absent⟩ := last_split member
+      · obtain ⟨front, later, layout, absent⟩ := Analysis.ListCounts.last_position member
         exact Or.inr ⟨front, later, layout, absent, (last front later layout absent).mp live⟩
       · exact Or.inl ⟨member, (keep member).mp live⟩
     · rintro (⟨outside, live⟩ | ⟨front, later, layout, absent, live⟩)

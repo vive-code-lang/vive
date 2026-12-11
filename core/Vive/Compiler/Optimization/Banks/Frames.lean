@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Banks.Ticks
 import Vive.Compiler.Optimization.Banks.Transfer
+import Vive.Core.Reference.SlotTransfer
 
 /-! Identify the exact continuations pushed by a local call, including
 the grant cut, suspended bank vector and tail-call handoff. -/
@@ -18,8 +19,6 @@ def Context.call (caller : Context) (callee : CheckedProc) (pc : Nat) (s : Slots
   { proc := callee
     stack := ⟨⟨caller.proc,pc,moveArgs s args⟩,args,[],y,n⟩ :: caller.stack
     saved := ⟨cut,kept,banks,args,tail⟩ :: caller.saved }
-
-def returned (caller : Slots) (args : List Nat) (out : Slots) := restoreArgs (moveArgs caller args) args out
 
 def tailGrants (tail : Bool) (prior both : Standard.Local) :=
   if tail then ((both.1.1,{prior.1.2 with owned := both.1.2.owned}),both.2) else both
@@ -42,7 +41,7 @@ theorem call_tick (site : a.proc.code[pc]? = some (.step (.call name types args 
 theorem resume_tick (site : c.code[k]? = some (.ret ok)) :
     tick p cfg policy i (state (a.call c pc s args y n cut kept ls tail) k u held l w) =
       (rejoin cut held kept).toOption.bind fun both =>
-        state a (if ok then y else n) (returned s args u) (tailGrants tail held both) (restoreArgs ls args l) w := by
+        state a (if ok then y else n) (SlotTransfer.restored s args u) (tailGrants tail held both) (restoreArgs ls args l) w := by
   rw [active_tick]
   simp only [atFrame,Scheduler.active,hit site,Scheduler.advanceFrame,Machine.advance,site,allocation?,
     Context.call,bind,Except.bind,pure,Except.pure]
@@ -69,8 +68,8 @@ theorem Match.enter (h : Match env policy a.proc b.proc pc full s ls rs) (passed
 theorem Match.resume (h : Match env policy a.proc b.proc pc full s ls rs)
     (site : b.proc.code[pc]? = some (.step (.call name types args []) y n))
     (status : env.mayReturn name ok) (out : keys l = keys r) (quiet : Empty (keys l) inner) (back : Outward args inner (env.bound b.proc)) :
-    Match env policy a.proc b.proc (if ok then y else n) (env.bound b.proc ++ full) (returned s args u) (restoreArgs ls args l) (restoreArgs rs args r) := by
-  have size : (returned s args u).size = s.size := by simp [returned,restoreArgs_size,moveArgs_size]
+    Match env policy a.proc b.proc (if ok then y else n) (env.bound b.proc ++ full) (SlotTransfer.restored s args u) (restoreArgs ls args l) (restoreArgs rs args r) := by
+  have size : (SlotTransfer.restored s args u).size = s.size := SlotTransfer.restored_size ..
   exact ⟨h.seen.resumed site status,size.trans h.width,by rw [restoreArgs_size,size,h.banks],
     reassign_keys h.same out,h.fresh.reassigned quiet back,h.history.step (.call site ok u)⟩
 

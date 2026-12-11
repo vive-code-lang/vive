@@ -5,23 +5,18 @@ import ViveProofs.Scheduling.Relabel
 namespace ViveProofs.Scheduling.Admission
 open Vive.Core Reference
 
-open Machine (Frame Continuation Next)
-open Scheduler (Activation Task)
+open Machine (Frame Continuation)
+open Scheduler (Task)
 
 namespace Mask
 
 def relabel (ds : Mask) : Relabel := ⟨id,ds.proc,ds.declaration⟩
 
-def frame (ds : Mask) (f : Frame) := {f with proc := ds.proc f.proc}
-def caller (ds : Mask) (k : Continuation) := {k with caller := ds.frame k.caller}
-def stack (ds : Mask) (ks : List Continuation) := ks.map ds.caller
-
-def next (ds : Mask) : Next → Next
-  | .stop reason mem => .stop reason mem
-  | .next f ks mem => .next (ds.frame f) (ds.stack ks) mem
-
-def leaf (ds : Mask) (a : Activation) := {a with frame := ds.frame a.frame,stack := ds.stack a.stack}
-
+abbrev frame (ds : Mask) := ds.relabel.frame
+abbrev caller (ds : Mask) := ds.relabel.caller
+abbrev stack (ds : Mask) := ds.relabel.stack
+abbrev next (ds : Mask) := ds.relabel.next
+abbrev leaf (ds : Mask) := ds.relabel.leaf
 abbrev task (ds : Mask) := ds.relabel.task
 
 @[simp] theorem active_eq (ds : Mask) : ds.task (.active a) = .active (ds.leaf a) := rfl
@@ -29,7 +24,7 @@ abbrev task (ds : Mask) := ds.relabel.task
     .joining (ds.leaf a) s c (ds.task l) (ds.task r) := rfl
 @[simp] theorem returned_eq (ds : Mask) : ds.task (.returned o hs bs) = .returned o hs bs := rfl
 
-def pair (ds : Mask) (v : Task × σ) := (ds.task v.1,v.2)
+abbrev pair (ds : Mask) (v : Task × σ) := ds.relabel.pair v
 
 theorem resolve (ds : Mask) (p : Checked) (name : String) :
     Machine.findProc (ds.graph p) name = (Machine.findProc p name).map ds.proc := by
@@ -57,8 +52,9 @@ theorem machine (ds : Mask) (hit : unchanged ds f) :
     Machine.advance (ds.graph p) policy (ds.frame f) (ds.stack ks) mem =
       (Machine.advance p policy f ks mem).map ds.next := by
   apply ds.relabel.machine hit
-  unfold Relabel.Resolves
-  split <;> first | exact ds.resolve _ _ | trivial
+  apply Relabel.Resolves.of_call
+  intro name _ _ _ _ _ _
+  exact ds.resolve p name
 
 end Mask
 

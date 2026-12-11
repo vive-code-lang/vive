@@ -291,6 +291,8 @@ def main():
                         help='run the full Core conformance harness and save its report')
     parser.add_argument('--fixture', metavar='ID', nargs='+',
                         help='replay selected Core fixtures from docs/spec/compatibility.json')
+    parser.add_argument('--client', metavar='ID', nargs='+',
+                        help='replay selected CPU clients from docs/spec/compatibility.json')
     parser.add_argument('--cpu-conformance', metavar='REPORT', type=Path,
                         help='run the current CPU clients and write their observations to REPORT')
     parser.add_argument('--lake', default='lake', help='Lake executable for conformance checks')
@@ -317,15 +319,18 @@ def main():
         changes.write_text(changes.read_text() + f'\nInterface review at `{revision}`: {args.reason.strip()}\n')
         print('Recorded explicit interface review. Rebuild both specs and run checks.')
     check_pair = args.check or args.write or args.readers or args.conformance
-    if check_pair or not (args.refresh_lock or args.fixture or args.cpu_conformance):
+    run_cases = args.fixture or args.client or args.cpu_conformance
+    if check_pair or not (args.refresh_lock or run_cases):
         check(readers_only=args.readers, write=args.write)
-    if args.conformance or args.fixture or args.cpu_conformance:
+    if args.conformance or run_cases:
         from lean_tools import lean_tools
-        from spec_conformance import conformance, cpu_conformance, replay_fixtures
+        from spec_conformance import conformance, cpu_conformance, replay_clients, replay_fixtures
         manifest = read_json(SHARED / 'compatibility.json')
         with lean_tools(args.lake) as (lake, env):
             if args.fixture:
                 replay_fixtures(manifest, args.fixture, lake, env)
+            if args.client:
+                replay_clients(manifest, args.client, lake, env)
             if args.conformance:
                 conformance(manifest, lake, env)
             if args.cpu_conformance:
