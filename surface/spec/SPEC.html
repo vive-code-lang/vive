@@ -1200,7 +1200,10 @@ move. <code>[v0, v1, ...]?</code> and <code>.(...)?</code> check integer convers
 after all operands succeed. Refusal skips later operands and preserves
 earlier edits. Use <code>..0</code> as the initializer of the whole array to fill
 it with typed zeros.</p>
-<p>Use <code>Sample(..)?</code> or <code>.(..)?</code> to initialize a record with checked integer conversions.
+<p>Append <code>?</code> to a record or variant constructor to check integer conversions.
+For example, <code>Sample(..)?</code> and <code>.(..)?</code> initialize records. Given
+<code>variant Token = End | Letter byte:u8</code> and a destination of type <code>Token</code>,
+<code>Letter(n)?</code> converts <code>n</code> to <code>u8</code>.
 Each integer field receives the value of its initializer after evaluation.
 For example, if <code>base</code> has type <code>i8</code>, <code>base +% 1</code> wraps in eight bits before
 conversion to the field's type. A literal expression takes its type from
@@ -1208,7 +1211,7 @@ the field. A conditional supplies its selected arm. An out-of-range
 result takes the enclosing refusal edge before the next initializer
 runs. The constructor drops fresh owners from earlier initializers on
 refusal and transfers explicitly moved local places when it packs the
-completed record. Ordinary callable resolution still takes priority.
+record or injects the variant arm. Ordinary callable resolution still takes priority.
 <a href="../../core/tests/integration/source_forms/logical_calls.py">Executable examples</a></p>
 <p>With a known destination type, <code>..0</code> can also initialize the whole
 place. The fill descends into fixed arrays and visible
