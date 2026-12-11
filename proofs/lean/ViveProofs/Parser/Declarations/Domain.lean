@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Declarations.Headers
-import ViveProofs.Arithmetic.Admission
+import Vive.Surface.Types
+import ViveProofs.Surface.Intrinsic
 import ViveProofs.Parser.Syntax
 
 /-! S0 domains denote a closed interval of the chosen signed or unsigned
@@ -24,7 +25,7 @@ private def boundsShape := literal "=" ⋅ Rule.alt intervalShape namedShape ⋅
 private def domainShape := literal "domain" ⋅ Rule.token "IDENT" ⋅ boundsShape
 
 private def integerShapes : Rules :=
-  ["i8","u8","i16","u16","i32","u32","i64","u64"].map fun name => ("integer-type", literal name)
+  ViveProofs.Surface.Intrinsic.widths.map fun name => ("integer-type", literal name)
 
 def domainShapes : Rules := ("signed-integer", signShape) :: ("domain-decl", domainShape) :: integerShapes
 
@@ -71,25 +72,47 @@ inductive NamedBounds : String → IntDomain → Prop
   | fixed (r : IntRep) : NamedBounds r.spelling (.full r)
 
 private theorem named_iff : integer? name = some d ↔ NamedBounds name d := by
+  rw [ViveProofs.Surface.Intrinsic.integer_interval]
   constructor
-  · unfold integer?
-    split
-    · rename_i h
-      have := beq_iff_eq.mp h
-      subst name
-      intro h; cases h
-      exact .word
-    · rw [Option.map_eq_some']
-      rintro ⟨r,h,rfl⟩
-      rw [Arithmetic.intRep_name_iff] at h
-      subst name
-      exact .fixed r
+  · rintro (⟨rfl,rfl⟩ | ⟨r,rfl,rfl⟩)
+    · exact .word
+    · exact .fixed r
   · intro h
     cases h with
-    | word => rfl
-    | fixed r =>
-      rcases r with ⟨s,w⟩
-      cases s <;> cases w <;> rfl
+    | word => exact .inl ⟨rfl,rfl⟩
+    | fixed r => exact .inr ⟨r,rfl,rfl⟩
+
+open Vive.Surface (TypeEnv)
+
+private theorem unoccupied {e : TypeEnv} (free : e.declared n = false) : e.domains[n]? = none := by
+  simp [TypeEnv.declared,Std.HashMap.contains_eq_isSome_getElem?] at free
+  exact Std.HashMap.getElem?_eq_none free.1.1.1
+
+theorem fixed_domain (e : TypeEnv) (r : IntRep) (free : e.declared r.spelling = false) :
+    e.asType r.spelling = .named r.spelling ∧
+      e.domain (.named r.spelling) = some ⟨r.lower,r.upper⟩ := by
+  have hit := ViveProofs.Surface.Intrinsic.width_lookup r free
+  simp [TypeEnv.asType,TypeEnv.domain,unoccupied free,hit,Vive.Surface.Intrinsic.Binding.type,IntDomain.full]
+
+theorem word_domain (e : TypeEnv) (free : e.declared "word" = false) :
+    e.asType "word" = .named (if e.declared "Word" then "word" else "Word") ∧
+    e.domain (e.asType "word") = some ⟨0,2^64-1⟩ := by
+  have lo : IntDomain.word.lo = 0 := rfl
+  have hi : IntDomain.word.hi = 2^64-1 := rfl
+  cases upper : e.declared "Word" <;>
+    simp [TypeEnv.asType,TypeEnv.domain,unoccupied,upper,free,Vive.Surface.Intrinsic.lookup?,
+      Vive.Surface.Intrinsic.boolean,Vive.Surface.Intrinsic.view?,Vive.Surface.Intrinsic.integer?,Vive.Surface.Intrinsic.Binding.type,lo,hi]
+
+/-- A width after `domain Name =` and the same unshadowed value type
+    denote the same interval. The declared domain keeps its own name. -/
+theorem NamedBounds.resolves (h : NamedBounds name d) (e : TypeEnv) (free : e.declared name = false) :
+    e.domain (e.asType name) = some ⟨d.lo,d.hi⟩ := by
+  cases h with
+  | word => exact (word_domain e free).2
+  | fixed r =>
+    obtain ⟨name,bounds⟩ := fixed_domain e r free
+    rw [name]
+    exact bounds
 
 private theorem numeral_start (h : Numeral chars) : Digit false (chars.headD ' ') := by
   cases h with
@@ -125,10 +148,7 @@ private theorem NamedBounds.syntax (h : NamedBounds (token s).text d) (forms : S
   | word => exact (Syntax.literal tokenName).left
   | fixed r =>
     have included : ("integer-type",literal r.spelling) ∈ integerShapes := by
-      apply List.mem_map.mpr
-      refine ⟨r.spelling,?_,rfl⟩
-      rcases r with ⟨sign,width⟩
-      cases sign <;> cases width <;> decide +kernel
+      exact List.mem_map.mpr ⟨r.spelling,ViveProofs.Surface.Intrinsic.spelling_width r,rfl⟩
     exact ((Syntax.literal tokenName).grant (forms _ _ (by simp [domainShapes,included]))).right
 
 inductive Domain (s : Cursor) : DeclValue → Cursor → Prop
