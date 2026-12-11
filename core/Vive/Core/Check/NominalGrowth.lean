@@ -142,7 +142,7 @@ theorem ordered (unique : (rs.map Record.name).Nodup) (names : Named rs ns)
     rw [h] at ok
     obtain ⟨_,_,hit⟩ := Result.bind_ok ok
     obtain ⟨_,accept,_⟩ := Result.bind_ok hit
-    exact ⟨_,recursive names accept⟩
+    exact ⟨_,recursive names (TypeGrowth.checked accept)⟩
 
 theorem perm (ok : Ranked xs r) (unique : (xs.map Record.name).Nodup) (same : xs.Perm ys) : Ranked ys r := by
   intro e h
