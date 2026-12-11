@@ -207,7 +207,10 @@ SUITES = {
         python(CORE / 'std/tests/storage/check.py', 'nativeC', REFERENCE_CASES),
         python(CORE / 'std/tests/byte_buffer/check.py', 'nativeC', 'vive'),
     ],
-    'stdlib-collections': [python(CORE / 'std/tests/collections/check.py', 'nativeC')],
+    'stdlib-collections': [
+        python(CORE / f'std/tests/collections/{name}.py', 'nativeC', replay=CORE / 'std/tests/collections/check.py')
+        for name in ('sequences', 'tables', 'capacity', 'primitives')
+    ],
 }
 SUITES['core-loops'] = SUITES['core-loop-unit'] + SUITES['core-loop-integration']
 
