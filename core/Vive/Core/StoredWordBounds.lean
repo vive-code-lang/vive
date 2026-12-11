@@ -1,23 +1,11 @@
 import Vive.Core.Optimize.Elision.Provider
 import Vive.Core.Reference.ObjectCodec.Numbers
 import Vive.Core.StoredWordPlan
-import Vive.Core.SSA.WordFacts.Arithmetic
+import Vive.Core.IR.Comparison.Proof
 import Vive.Core.WordProductBounds
 import Vive.Core.RangeHistory
 import Vive.Core.CopyBytes.Writes
 import Vive.Core.CopyBytes.Fields
-
-namespace Vive.Core.IR
-theorem Cmp.onIntervals_sound {cmp : Cmp} {alo ahi blo bhi a b : UInt64} {take : Bool}
-    (al : alo ≤ a) (ah : a ≤ ahi) (bl : blo ≤ b) (bh : b ≤ bhi)
-    (hit : cmp.onIntervals alo ahi blo bhi = some take) : cmp.eval a b = take := by
-  cases cmp <;> simp only [Cmp.onIntervals, Cmp.eval] at *
-  all_goals split at hit <;> (try split at hit) <;>
-    simp_all [UInt64.le_iff_toNat_le, UInt64.lt_iff_toNat_lt, ← UInt64.toNat_inj] <;> try omega
-  have ha : a = alo := UInt64.toNat_inj.mp (by omega)
-  have hb : b = blo := UInt64.toNat_inj.mp (by omega)
-  simpa [ha, hb] using hit
-end Vive.Core.IR
 
 namespace Vive.Core.StoredWord
 open Reference
@@ -103,7 +91,7 @@ theorem binaryUpper_sound {x y : UInt64} {fn : Bin} (hx : x.toNat ≤ a) (hy : y
       cases right k rfl
       simp only [binaryUpper,IR.Bin.eval,UInt64.toNat_shiftRight,UInt64.toNat_mod,UInt64.reduceToNat,
         Nat.mod_mod,Nat.shiftRight_eq_div_pow]
-      exact (Nat.le_div_iff_mul_le (Nat.two_pow_pos _)).mpr (Nat.le_trans (Nat.div_mul_le_self ..) hx)
+      exact WordProducts.div_mono hx
   | order => simp only [IR.Bin.eval,binaryUpper]; split <;> first | decide | (split <;> decide)
   | sub =>
     cases l with
@@ -118,10 +106,8 @@ theorem binaryUpper_sound {x y : UInt64} {fn : Bin} (hx : x.toNat ≤ a) (hy : y
         exact Nat.le_trans (Nat.sub_le ..) hx
       · exact wide
   | mulHi =>
-    apply (Nat.le_div_iff_mul_le (Nat.two_pow_pos 64)).mpr
-    have product := WordProducts.reconstruct x y
-    have cap := Nat.mul_le_mul hx hy
-    omega
+    rw [WordProducts.high_eq]
+    exact WordProducts.div_mono (Nat.mul_le_mul hx hy)
   | ashr | lanes => exact wide
 
 theorem binBound_sound {x y : UInt64} {fn : Bin}
@@ -236,11 +222,10 @@ private theorem learned_sound (valid : Valid facts s) (raw : runOp policy s m op
     cases h
     split at done <;> cases done
     · contradiction
-    · rename_i nonzero
-      rw [Range.word_eq (Range.set_other r _ q (by simpa using ne))]
+    · rw [Range.word_eq (Range.set_other r _ q (by simpa using ne))]
       apply Nat.le_trans (Range.set_word_le _ _)
       rw [UInt64.toNat_div]
-      exact SSA.WordFacts.div_mono (arg_bound valid read) (UInt64.pos_iff_ne_zero.mpr (by simpa using nonzero))
+      exact WordProducts.div_mono (arg_bound valid read)
   case select fn d a b yes no =>
     obtain ⟨rfl,rfl⟩ := Option.some.inj chosen
     obtain ⟨x,left,more⟩ := Result.bind_ok raw

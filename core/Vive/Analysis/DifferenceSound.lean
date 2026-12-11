@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Comparison.Proof
 import Vive.Analysis.Difference
 
 namespace Vive.Analysis.Difference
