@@ -84,7 +84,7 @@ def members (grouped : Bool) (row : ExpandedRow) : Array ExpandedRow :=
 /-- Catalogs and declaration bodies share a selector. A loop header can
     span multiple physical rows. -/
 def keyword? (row : ExpandedRow) : Option String :=
-  FamilyDirective.keyword? row.text.toSubstring.trimLeft
+  FamilyDirective.control? row.text.toSubstring.trimLeft
 
 def action (codes : Codes) (path : String) (lines : Array String) (row : ExpandedRow)
     (env : Substitution.Bindings) (previous : Option Bool) : Except String (Option (Nat × FamilyAssembly.Directive)) := do

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Pass.Intervals
+import ViveProofs.Parser.Family.Scope.Local
 import ViveProofs.Parser.Family.Output.Position
 
 /-! Preparing a file composes comment masking, template visibility
@@ -80,12 +81,6 @@ theorem Document.covers (h : Document path text deps p lines es last codes) (liv
   rw [←n,←h.eof] at live
   obtain ⟨e,mem,span⟩ := h.walk.covers_iff.mpr ⟨Nat.zero_le _,live⟩
   exact ⟨e,mem,span,fun _ same k => h.walk.ordered.unique same mem k span⟩
-
-theorem Document.elected {files : Vive.Source.Files}
-    (h : Document path text deps p lines es last codes)
-    (loaded : Scope.Imports files path deps) :
-    p.families.lookup? name = some d ↔ Scope.Resolved files path text name d :=
-  Scope.resolved_iff loaded (Scope.layers_iff.mpr h.scope)
 
 end Pass
 
