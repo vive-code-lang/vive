@@ -48,8 +48,8 @@ def lean(path, *args, run=True):
     return Check(path, (imports(path),), command, CORE)
 
 
-def compiled(path, target):
-    return Check(INTEGRATION / path, (target,), (CORE / '.lake/build/bin' / target,), CORE)
+def compiled(path, target, *args):
+    return Check(INTEGRATION / path, (target,), (CORE / '.lake/build/bin' / target, *args), CORE)
 
 
 def python(path, *targets, args=(), replay=None):
@@ -101,7 +101,8 @@ CORRESPONDENCE = [
 REFERENCE_CASES = 'referenceCases'
 IEEE = INTEGRATION / 'ieee_bits/check.py'
 INTEGERS = INTEGRATION / 'integers/check.py'
-DECISIONS = lean('checked_optimizer/Decisions.lean', 'tests/integration/checked_optimizer/accesses.vive')
+DECISIONS = compiled('checked_optimizer/Decisions.lean', 'optimizerDecisions',
+                     'tests/integration/checked_optimizer/accesses.vive')
 
 # Unit checks run during the build. Each client declares its executables and
 # Lean entry points so a focused run uses the same prerequisites as a suite.
