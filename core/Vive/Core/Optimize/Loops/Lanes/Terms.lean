@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Access
 import Vive.Core.Optimize.Loops.Lanes.Combine
-import Vive.Core.StoredWordPlan
+import Vive.Core.IR.Operands
+import Vive.Core.StoredWord.Scalar
 import Vive.IEEE.Ambient.Integer
 
 /-! Terms for one loop iteration are in evaluation order. A value names
