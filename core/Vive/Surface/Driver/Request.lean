@@ -21,13 +21,6 @@ def loadOptions (obj : Json) : IO Program.LoadOptions := do
       throw <| IO.userError s!"unknown Source profile '{name}'"
   IO.ofExcept (moduleOptions obj)
 
-private def outputDir (req : Json) : IO (Option FilePath) := do
-  let dir := (string? req "outputDir").orElse fun _ => (field? req "providerOptions").bind (string? · "outputDirectory")
-  let some dir := dir | return none
-  let dir := (← IO.currentDir) / dir
-  let dir ← if ← dir.pathExists then IO.FS.realPath dir else pure dir
-  return some dir
-
 private def mode (r : Json) : Except String CallPlan.Mode := do
   let value := (string? r "calls").getD "inline"
   let some m := CallPlan.Mode.parse value | throw s!"unknown call strategy {value}"
@@ -35,7 +28,7 @@ private def mode (r : Json) : Except String CallPlan.Mode := do
 
 private def exported (p : Program) (api : Interface) (entry : String) (r : Json) (symbol : Option String) : IO Export.Product := do
   let fn ← IO.ofExcept <| api.hostEntry entry
-  let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (← outputDir r)
+  let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (← outputDir r))
   IO.ofExcept <| Export.produce input (← IO.ofExcept <| mode r) symbol
 
 /-- Call a typed export directly when a bound scalar main cannot carry
@@ -55,7 +48,7 @@ private def unitExport (p : Program) (entry : String) (r : Json) (mapped : Bool)
   let root := p.graph.modules[0]!
   if p.providerFiles.isEmpty then
     throw <| IO.userError s!"{root.label}:1:1: S_LIBRARY: typed-unit emission requires a checked Core library"
-  let to := (← outputDir r).getD (← IO.currentDir)
+  let to ← outputDir r
   let mut out : Export.Document := {mapped}
   for file in p.providerFiles do
     let abs ← if ← file.pathExists then IO.FS.realPath file else pure file
@@ -75,7 +68,7 @@ private def exportGroup (p : Program) (api : Interface) (r : Json) (mapped : Boo
   let entries ← IO.ofExcept <| r.getObjValAs? (Array String) "entries"
   let bundle := (r.getObjValAs? Bool "bundle").toOption.getD false
   let fns ← IO.ofExcept <| entries.mapM (api.hostEntry ·)
-  let input ← IO.ofExcept <| p.exportInputs (fns.map (·.decl.name.text)) (← outputDir r)
+  let input ← IO.ofExcept <| p.exportInputs (fns.map (·.decl.name.text)) (some (← outputDir r))
   let strategy ← IO.ofExcept <| mode r
   let rows ← (entries.zip fns).mapIdxM fun idx (entry,fn) => do
     let sym := input.symbols.getD fn.decl.name.text fn.decl.name.text
@@ -162,8 +155,8 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
         throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_VIEW: use emit-core-export for this entry"
       throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_UNSUPPORTED: fixed-input execution requires a scalar entry; use emit-core-export"
     let words ← IO.ofExcept <| boundWords types fn args
-    let dir ← if op == "emit-core" then outputDir r else pure none
-    let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (dir.getD (← IO.currentDir)))
+    let dir ← if op == "emit-core" then outputDir r else IO.currentDir
+    let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some dir)
     let prod ← IO.ofExcept <| Export.bindWords input words
     if op == "emit-core" then return productJson prod mapped
     let checked ← checkExecutableProduct prod buffers

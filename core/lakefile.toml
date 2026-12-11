@@ -73,6 +73,7 @@ roots = ["scanner.Rendering"]
 name = "surfaceProofs"
 srcDir = "tests/integration"
 root = "tooling.SourceTyping"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 # Compile the large replay clients against the same objects as viveCoverage.
 # The work happens in imported modules. Skip optimizing the fixture drivers.
@@ -83,22 +84,35 @@ root = "checked_optimizer.Decisions"
 moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
+name = "optimizerElision"
+srcDir = "tests/integration"
+root = "checked_optimizer.Elision"
+moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
+
+[[lean_exe]]
 name = "renderedIntegers"
 srcDir = "tests/integration"
 root = "integers.Rendered"
-moreLeancArgs = ["-O0"]
+moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "surfacePrograms"
 srcDir = "tests/integration"
 root = "tooling.SurfacePrograms"
-moreLeancArgs = ["-O0"]
+moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
 
 # The nativeC build already supplies the Reference reader's imported objects.
 [[lean_exe]]
 name = "referenceCases"
 srcDir = "tests/integration"
 root = "ReferenceCases"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
+
+# Compile the same Surface reader used by the pinned collection replays.
+[[lean_exe]]
+name = "collectionCases"
+srcDir = ".."
+root = "surface.tests.collections.vector.Reference"
 moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 # Standalone proof-model controls used by their respective benchmark suites.
@@ -196,6 +210,13 @@ globs = ["unit.+"]
 [[lean_lib]]
 name = "CoreClients"
 globs = ["tests.integration.+", "std.tests.+"]
+moreLeancArgs = ["-O0"]
+
+# Share one optional binary across the optimizer's loop-plan clients.
+[[lean_exe]]
+name = "loopPlans"
+root = "tests.integration.loop_plans.Replay"
+moreLeancArgs = ["-O0", "-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_lib]]
 name = "CoreExampleChecks"

@@ -162,6 +162,29 @@ def main(project):
         assert values[3]["uri"] == doc("arithmetic")["uri"] and values[3]["range"]["start"] == at(2, 4)
         assert values[4]["uri"] == doc("middle")["uri"] and values[4]["range"]["start"] == at(5, 4)
 
+    # Labels name the provider's places even when a destination repeats
+    # the label or an earlier type annotation.
+    exits = ") -> value:word ! word:word {"
+    call = "  if try a.read(x:x, value:value, word:word) {"
+    (project / "arithmetic.vive").write_text("module arithmetic;\npub fn read(\n  x:word\n"
+        f"{exits}\n  if !x {{ fail 9; }}\n  return x;\n}}\n")
+    (project / "middle.vive").write_text("module middle;\nimport arithmetic as a;\npub fn use(x:word) -> word {\n"
+        f"{call}\n    return value;\n  }}\n  return word;\n}}\n")
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("arithmetic"), open_file("middle"),
+        ask(2, "definition", "middle", 3, call.index("x:")),
+        ask(3, "definition", "middle", 3, call.index("word:")),
+        ask(4, "definition", "middle", 6, len("  return ")),
+        ask(5, "references", "arithmetic", 3, exits.index("value"), context={"includeDeclaration": False}),
+        ask(6, "references", "middle", 4, len("    return "), context={"includeDeclaration": False}),
+        message("shutdown", id=7), message("exit"),
+    ]):
+        for n, file, start in [(2, "arithmetic", at(2, 2)), (3, "arithmetic", at(3, exits.index("word:"))),
+                               (4, "middle", at(3, call.rindex("word")))]:
+            assert values[n]["uri"] == doc(file)["uri"] and values[n]["range"]["start"] == start, values[n]
+        assert [r["range"]["start"] for r in values[5]] == [at(3, call.index("value"))], values[5]
+        assert [r["range"]["start"] for r in values[6]] == [at(4, len("    return "))], values[6]
+
     # With only frame procedures, the compiler retains no value module.
     (project / "arithmetic.vive").write_text("module arithmetic;\npub fn increment(x:word) -> y:word { return x +% 1; }\n")
     (project / "middle.vive").write_text("module middle;\nimport arithmetic as a;\n"
@@ -346,6 +369,27 @@ fn observe(x:word) -> y:word = x.read()?
         message("shutdown", id=3), message("exit"),
     ]):
         assert values[2]["uri"] == doc("fresh")["uri"], values[2]
+
+    # File imports can offer the same spelling. Only the open import
+    # supplies the short name, even in a raw procedure with no fn body.
+    (project / "west.vive").write_text("module west;\npub fn value(x:word) -> word = x;\n")
+    (project / "point.vive").write_text("module point; pub struct Item { n:word; }\n")
+    (project / "east.vive").write_text("module east; import point as p;\n"
+                                       "pub record Cell { item:p.Item; }\npub fn value(y:word) -> word = y;\n")
+    source = ("imports west\nimport east as d\nproc pick in item:d.Cell x:word a?:word b?:word ok = a b err =\n"
+              "  call value x a ?\n  call d.value a b ?\n  return ok\nend\n")
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("west"), open_file("caller", source),
+        ask(2, "references", "west", 1, 7, context={"includeDeclaration": False}),
+        ask(3, "definition", "caller", 4, 7), ask(4, "definition", "caller", 4, 9),
+        ask(5, "hover", "caller", 2, 20), ask(6, "hover", "caller", 4, 9),
+        message("shutdown", id=7), message("exit"),
+    ]):
+        assert [(r["uri"], r["range"]["start"]) for r in values[2]] == [(doc("caller")["uri"], at(3, 7))]
+        assert values[3]["uri"] == values[4]["uri"] == doc("east")["uri"]
+        assert values[3]["range"]["start"] == at(0, 7) and values[4]["range"]["start"] == at(2, 7)
+        assert values[5]["contents"]["value"] == "record d.Cell item:point.Item", values[5]
+        assert values[6]["contents"]["value"] == "d.value(y: word) -> word", values[6]
 
     # Three nominal Rows, two aliases and one type known only through a field.
     local = "fn add(a:Row, b:source.Row) -> word = a.x +% b.item.x;"

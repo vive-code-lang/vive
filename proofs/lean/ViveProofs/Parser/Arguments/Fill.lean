@@ -36,13 +36,27 @@ theorem rangeSource_iff : Reads Parser.rangeSource s e t ↔ RangeSource s e t :
   simp only [reads_bind,reads_take,reads_get,fieldLoop_iff,and_assoc,exists_and_left,exists_eq_left']
   rfl
 
+/-- An attached name after a separate marker starts another group.
+    Otherwise the second marker finishes the current range. -/
+def Fallback (s : Cursor) : Prop :=
+  let marker := token s
+  let prev := s.tokens[s.pos-1]!
+  marker.text = ".." ∧ ((prev.line = marker.line ∧ marker.column ≤ prev.endColumn) ∨
+    ∀ n, s.tokens[s.pos+1]? = some n →
+      n.line ≠ marker.line ∨ n.column ≠ marker.endColumn ∨ ¬Vive.Identifier.valid n.text)
+
+theorem fallback_iff (s : Cursor) : Parser.hasFallback s (token s) ↔ Fallback s := by
+  simp only [Parser.hasFallback,Fallback]
+  cases s.tokens[s.pos+1]? <;> simp [or_assoc]
+
 def ProjectedArgument (gap : Token) (s : Cursor) (e : Expr) (t : Cursor) :=
   ∃ source u, RangeSource s source u ∧
-    (((token u).text = ".." ∧ .binary gap source (.name (token u)) = e ∧ advance u = t) ∨
-     ((token u).text ≠ ".." ∧ .field source gap = e ∧ u = t))
+    ((Fallback u ∧ .binary gap source (.name (token u)) = e ∧ advance u = t) ∨
+     (¬Fallback u ∧ .field source gap = e ∧ u = t))
 
 theorem projectedArgument_iff : Reads (Parser.projectedArgument gap) s e t ↔ ProjectedArgument gap s e t := by
-  simp only [Parser.projectedArgument, ProjectedArgument, reads_bind, rangeSource_iff, reads_peek, reads_ite,
+  simp only [Parser.projectedArgument, ProjectedArgument, reads_bind, rangeSource_iff, reads_get, reads_peek, reads_ite,
+    fallback_iff,
     reads_take, reads_pure, and_assoc, exists_and_left, exists_eq_left', beq_iff_eq, true_and, exists_const]
 
 inductive Remaining (s : Cursor) : Expr → Cursor → Prop
@@ -126,8 +140,8 @@ private theorem excludes_source (h : permitted neg s) : ¬ projected s := by
   · simp [projected,yes]
   · simp [projected,no]
 
-theorem fieldLabel_iff : Reads Parser.fieldLabel s x t ↔
-    Vive.Identifier.valid (token s).text ∧ token s = x ∧ advance s = t := by
+theorem fieldLabel_iff (spelling : Token → Token) : Reads (Parser.fieldLabel spelling) s x t ↔
+    Vive.Identifier.valid (spelling (token s)).text ∧ spelling (token s) = x ∧ advance s = t := by
   simp [Parser.fieldLabel,reads_bind,reads_take,reads_ite,reads_pure,reads_syntaxError,and_assoc]
 
 /-- Labels describe the callee. Every component uses field-name
@@ -162,9 +176,13 @@ private theorem labelFields_iff : Reads (dottedFields Parser.fieldLabel name) s 
   rw [eq,loop_iff]
   exact Steps.congr (fun _ _ _ _ => labelStep_iff)
 
+theorem operandName_self (t : Token) (plain : ¬Vive.Identifier.privateName t.text) :
+    t.operandName = t := by
+  cases role : t.role <;> simp [Token.operandName,role,plain]
+
 def OperandLabel (s : Cursor) (key : Token × Token) (t : Cursor) :=
-  ∃ text u, Vive.Identifier.valid (token s).text ∧ Steps LabelField (token s).text (advance s) text u ∧
-    (token u).text = ":" ∧ key = ({token s with text},token u) ∧ t = advance u
+  ∃ text u, Vive.Identifier.valid (token s).operandName.text ∧ Steps LabelField (token s).operandName.text (advance s) text u ∧
+    (token u).text = ":" ∧ key = ({(token s).operandName with text},token u) ∧ t = advance u
 
 theorem OperandLabel.span (h : OperandLabel s key t) : Span s t := by
   obtain ⟨_,_,_,fields,_,_,rfl⟩ := h

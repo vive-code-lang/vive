@@ -46,10 +46,10 @@ theorem worker : ∃ fuel ys, Returns p pol fuel (Machine.frame q (args v src ds
     (args v src ys lo mid hi) m ∧ Indices.Changed lo hi dst ys ∧ Run v.positions ys.map lo hi := by
   have out : Produces p pol (Machine.frame q (args v src dst lo mid hi)) m (result v src dst lo mid hi m) := by
     refine Produces.start g.body (n := 12) (s := base v src dst lo mid hi Bank.empty) ?_ rfl
-    refine At.write (g.body.site 0) 6 lo.toUInt64 rfl ?_
-    refine At.write (g.body.site 1) 7 mid.toUInt64 rfl ?_
-    refine At.write (g.body.site 2) 8 lo.toUInt64 rfl ?_
-    refine At.write (g.body.site 3) 9 1 rfl ?_
+    refine At.set (g.body.site 0) lo.toUInt64 rfl ?_
+    refine At.set (g.body.site 1) mid.toUInt64 rfl ?_
+    refine At.set (g.body.site 2) lo.toUInt64 rfl ?_
+    refine At.set (g.body.site 3) 1 rfl ?_
     exact At.rebase (loop g h lo lo mid dst fits (Progress.initial h.pair)) rfl
   obtain ⟨n,_,_,_,ran,ys,rfl,rfl,rfl,post⟩ := out
   exact ⟨n,ys,ran,post⟩

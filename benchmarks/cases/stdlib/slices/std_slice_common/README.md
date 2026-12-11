@@ -4,7 +4,7 @@ The [word range cases](../std_slice_ranges_word/README.md) use this directory to
 
 ## Follow a trial through the harness
 
-1. The case’s builder instantiates a Core workload from the retained template and inserts timing markers around the selected operation. It inserts corresponding markers in the C++ control. The Rust control calls the same C clock around its swap or copy. [Builder](source.py) · [Rust control](ranges.rs) · [Clock](clock.c)
+1. The case’s builder instantiates a Core workload from the retained template and inserts timing markers around the selected operation. It inserts corresponding markers in the C++ control. The Rust control calls the same C clock around its swap or copy. [Builder](../std_slice_ranges_word/source.py) · [Rust control](../std_slice_ranges_word/baseline.rs) · [Clock](clock.c)
 2. `checked` runs the named trial and each unnamed boundary trial. It compares the return status and output word with the fixture. A trial with no expected word requires refusal and an intact sentinel in the output slot. The word range fixture represents a refused *swap* inside a successful call by including the refusal in the digest. [Trial checks](scalar.hpp) · [Range trials](../std_slice_ranges_word/workload.cpp)
 3. `resident` warms up the selected trial, resets the accumulated clock, runs the requested number of calls and reads the total. Each call constructs its own buffers, times the transfer and returns a digest after draining the buffers. The driver accumulates those digests separately from the elapsed nanoseconds. [Resident driver](resident.hpp)
 

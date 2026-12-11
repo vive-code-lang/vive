@@ -43,7 +43,7 @@ theorem finish {v : Rows} (g : Layout p q v.plan) {c : Class} (answer : Matches 
     · exact g.body.site 21
     · exact g.body.site 23
     · exact g.body.site 25
-  refine At.write write 1 c.word rfl ?_
+  refine At.set write c.word rfl ?_
   exact At.finish ret_ (args v (some c)) rfl ⟨c,rfl,rfl,rfl,answer⟩
 
 end Direction

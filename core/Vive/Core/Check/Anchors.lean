@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Positions.Roles
-import Vive.Core.Check.Nominals
+import Vive.Core.Check.Declared
 import Vive.Core.Check.Provenance
 
 /-! A projected position has one declared anchor. A paired product

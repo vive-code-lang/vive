@@ -28,8 +28,8 @@ private theorem node (t : Node v a l h) (empty : t.count = 0 → l = h)
   · intro nz
     have pos := t.inside 0 (Nat.pos_of_ne_zero nz)
     have exact_ : w+z*2=n := by simpa [depthWords,show l < h by omega] using width
-    refine At.compute (b.site 5) 5 (add w 2) rfl ?_
-    refine At.compute (b.site 6) 6 (add a 10) rfl ?_
+    refine At.bin (b.site 5) (add w 2) rfl ?_
+    refine At.bin (b.site 6) (add a 10) rfl ?_
     refine v.load (b.site 7) (t.links (Nat.zero_le _)) (show v.cell _ = t.child 0 from rfl) rfl rfl ?_
     exact At.rebase (go w exact_ nz) rfl
 
@@ -64,8 +64,8 @@ theorem worker (valid : Shape v z) :
       · cases tree with
         | leaf t _ _ | branch t _ _ _ => exact Nat.lt_trans t.base v.words
     refine Produces.start b (n:=7) (s:=s) ?_ rfl
-    refine At.write (b.site 0) 4 v.root.toUInt64 rfl ?_
-    refine At.write (b.site 1) 5 0 rfl ?_
+    refine At.set (b.site 0) v.root.toUInt64 rfl ?_
+    refine At.set (b.site 1) 0 rfl ?_
     refine testZero (b.site 2) size rfl ?_ ?_
     · intro zero
       rcases valid with nil_|tree

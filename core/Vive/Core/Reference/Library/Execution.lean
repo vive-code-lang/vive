@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.InstructionStep
-import Vive.Core.Reference.WorkerExecution
 
 /-! Compose properties of the actual Reference instructions of a library
     operation. A caller observes the returned argument prefix. The worker

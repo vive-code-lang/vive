@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 import unittest
 
-from surface.tests.component.test_collection_instances import provider
+from surface.tests.fixtures.collection_provider import provider
 from surface.tests.native import Diagnostic, Provider, check, export
 from surface.tests.owned_wrapper_cases import carrier, product
 

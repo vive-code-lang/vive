@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Editor.Surface
 import Vive.Surface.Driver.AuthoredFrames
 import Vive.Source.Comments
@@ -10,27 +11,78 @@ namespace Vive.Editor
 open Lean.Lsp (Position Range)
 open Surface (Token)
 
+private abbrev Spellings := Std.HashMap String (Token × Bool)
+
+/-- An explicitly typed place can be named after a type that already
+    occurred, as in `fn size(n:word) -> word:word`. -/
+private def remember (names : Spellings) (t : Token) (typed : Bool) : Spellings :=
+  match names[t.text]? with
+  | some (_,explicit) => if typed && !explicit then names.insert t.text (t,typed) else names
+  | none => names.insert t.text (t,typed)
+
+private abbrev LabelLookup := String → Option (Symbol × Source.Formal)
+
+/-- In `value: value`, the label selects the callee's formal. The
+    second name can declare a fresh destination in the caller. -/
+private def Index.labelScope? (i : Index) (bounds : Range) (paren : Token) : Option LabelLookup := do
+  let site ← i.doc.openCall (i.doc.stop paren)
+  guard (contains bounds (i.doc.start site.callee))
+  let (name,sym) ← i.resolveCall? site.callee site.name
+  let c ← i.calls.find? (sym.callKey site.name name)
+  let labels := Surface.Frame.inputLabels c.frame.logical
+  let fields := c.frame.formals
+  return fun key => do
+    let f ← fields.find? fun f => Surface.Frame.inputLabel labels f.name == key
+    let location := sym.formalSites.get[key.takeWhile (· != '.')]?
+    let detail := f.type.elim key fun ty => key ++ ": " ++ Surface.Frame.TypeNames.resolve i.typeNames ty
+    return ({name := key,kind := .variable,location,presentation := .pure {detail}},f)
+
 /-- Frames have procedure-local places. The line-oriented and braced
     frontends both retain the declaration site and spellings of slots. -/
-def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range) : Index := Id.run do
+def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range)
+    (labelsAt : Token → Option LabelLookup) : Index := Id.run do
   let doc := index.doc
-  let mut first : Std.HashMap String Token := {}
-  for line in [bounds.start.line:bounds.end.line+1] do
-    for t in doc.row (line+1) do
-      if contains bounds (doc.start t) && !first.contains t.text then first := first.insert t.text t
+  let mut names : Spellings := {}
+  let mut arguments : Array Binding := #[]
+  let mut parens : List (Thunk (Option LabelLookup)) := []
+  let start := doc.map.site (Document.offset doc.map bounds.start)
+  let stop := doc.map.site (Document.offset doc.map bounds.end)
+  for line in [start.line:stop.line+1] do
+    let row := doc.row line
+    for j in [:row.size] do
+      let t := row[j]!
+      if line == start.line && t.column < start.column then continue
+      if line == stop.line && t.column ≥ stop.column then break
+      let typed := row[j+1]?.any (·.text == ":")
+      if t.text == "(" then
+        unless line == start.line && t.column == start.column do
+          parens := (Thunk.mk fun _ => labelsAt t) :: parens
+      else if t.text == ")" then parens := parens.drop 1
+      else if typed then
+        if let some labels := parens.head?.bind (·.get) then
+          let stop := doc.stop t
+          let (name,start) := if j > 0 && row[j-1]!.text == "." then doc.before stop else (t.text,doc.start t)
+          if let some (label,formal) := labels name then
+            arguments := arguments.push ⟨label,⟨start,stop⟩⟩
+            if let some actual := row[j+2]? then
+              if !formal.live && p.locals.any (·.name == actual.text) then
+                names := remember names actual true
+            continue
+      names := remember names t typed
+  let first := fun key => names[key]?.map Prod.fst
   let labels := Surface.Frame.inputLabels ((index.calls.find? p.sourceName).bind (·.frame.logical))
   let mut idx := index
   for s in Core.ExclusiveSlices.namedChildren p ++ p.slots do
     let name := Surface.Frame.inputLabel labels s.name
     -- A splice declares each of its places at the qualifier.
     let key := if name == s.name then name else name.takeWhile (· != '.')
-    let initial := first[key]?
+    let initial := first key
     let named := s.location.bind fun loc => do
       let (_,line) ← Core.sourceLine? loc
       -- The first full spelling often sits on the declared line. Only
       -- fragmented names or a different declaration site need a scan.
-      if let some t := initial then
-        if t.line == line then return t
+      if let some (t,explicit) := names[key]? then
+        if explicit || t.line == line then return t
       let t ← doc.findName key line 1
       guard (contains bounds (doc.start t))
       return t
@@ -38,16 +90,16 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range) : Index :=
     let sym := doc.symbolAt name (t,t) .variable (name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
     idx := idx.bind (sym.withPlace s.ty) bounds
   for n in p.params do
-    if let some t := first[n]? then idx := idx.bind (doc.symbol t .typeParameter n) bounds
+    if let some t := first n then idx := idx.bind (doc.symbol t .typeParameter n) bounds
   for (label,_) in p.labels do
-    let some t := first[label]? | continue
+    let some t := first label | continue
     let labels := doc.rows.extract bounds.start.line (bounds.end.line+1)
     let decl := labels.findSome? fun row => do
       let head ← row[0]?
       guard (head.text == label && (row[1]?).any (·.text == ":"))
       return head
     idx := idx.bind (doc.symbol (decl.getD t) .constant (label ++ ":")) bounds
-  return idx
+  return {idx with locals := idx.locals ++ arguments}
 
 private def fieldTokens (doc : Document) (name : Token) : Std.HashMap String Token := Id.run do
   let mut targets := {}
@@ -202,9 +254,31 @@ def Document.frameName (doc : Document) (target : String) (call : Surface.Frame.
     unless row[stop]?.any (·.text == ".") do return t.text
   return (call.frame.member.map (·.name)).getD target
 
+private def Document.formalSites (doc : Document) (after : Token) : Std.HashMap String Lean.Lsp.Location := Id.run do
+  let braced := Surface.Preamble.present doc.map.source
+  let header := Id.run do
+    let mut tokens := #[]
+    for line in [after.line:doc.rows.size+1] do
+      for t in doc.row line do
+        if line == after.line && t.column ≤ after.column then
+          if t.text == ";" || t.text == "}" then tokens := #[]
+          else tokens := tokens.push t
+        else
+          if t.text == "{" || t.text == ";" then return tokens
+          tokens := tokens.push t
+      unless braced do break
+    return tokens
+  let stop := (Surface.Frame.Logical.bodyMarker? header true).getD header.size
+  let mut sites : Spellings := {}
+  for i in [:stop] do
+    let t := header[i]!
+    if t.line == after.line && t.column ≤ after.column then continue
+    if Identifier.valid t.text then sites := remember sites t (header[i+1]?.any (·.text == ":"))
+  return sites.map fun _ (t,_) => doc.atToken t
+
 def Document.frameSymbol (doc : Document) (name : String) (ts : Token × Token)
     (target : String) (sig : Thunk Surface.Driver.SignatureInfo) : Symbol :=
-  {doc.symbolAt name ts .function "" with target}.signature sig
+  {doc.symbolAt name ts .function "" with target,formalSites := doc.formalSites ts.2}.signature sig
 
 def Index.headers (idx : Index) (docs : Std.HashMap String Document) (names : Source.FileNames)
     (members : List (String × Surface.Frame.Callable)) : Index := Id.run do
@@ -274,7 +348,8 @@ def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do
     let s ← index.globals[p.sourceName]?
     guard (s.location.any (·.uri == doc.uri))
     return (p,s)
-  let mut idx := {index with locals := index.callBindings ++ index.locals}
+  let headers := {index with locals := index.callBindings ++ index.locals}
+  let mut idx := headers
   let eof := doc.map.position doc.map.source.endPos
   let mut bounds : Range := ⟨eof,eof⟩
   for (p,s) in own.mergeSort (fun a b => b.2.range.start < a.2.range.start) do
@@ -284,7 +359,7 @@ def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do
       -- A slot may repeat the procedure name. Its scope and declaration
       -- search both begin after the authored name.
       let slots : Range := ⟨s.location.get!.range.end,bounds.end⟩
-      idx := (idx.add p.sourceName {s with range := bounds}).frameSlots p slots
+      idx := (idx.add p.sourceName {s with range := bounds}).frameSlots p slots (headers.labelScope? slots)
   return idx
 
 /-- A frame-only implementation has no retained value declarations.
@@ -316,15 +391,14 @@ def Index.importSites (idx : Index) (entries : Array Surface.ImportDecl) : Array
 
 /-- Flat Core and frame-only modules delegate their named imports to
     the file loader. Follow its resolved paths when binding qualifiers. -/
-private def fileModules (doc : Document) (input : Source.Files) (docs : Std.HashMap String Document)
-    (braced : Bool) : Array Binding := Id.run do
-  let edges := input.importsAt doc.path doc.map.source
+def fileModules (doc : Document) (edges : Array (Source.FileImport × String))
+    (document? : String → Option Document) (braced : Bool) : Array Binding := Id.run do
   let mut idx : Index := {doc}
   let header := if braced then doc.frameHeader? else none
   if let some (name,_) := header then idx := idx.bind (doc.moduleSymbol name) (doc.span (name,name))
   for (entry,path) in edges do
     let some alias := entry.alias | continue
-    let some other := docs[path]? | continue
+    let some other := document? path | continue
     let some (name,_) := other.frameHeader? | continue
     idx := idx.qualifier alias (some (other.moduleSymbol name))
   let imports := (header.map Prod.snd).getD (doc.coreImports (edges.map Prod.fst))
@@ -337,8 +411,9 @@ def physical (doc : Document) (files : Std.HashMap String String)
   let docs := Std.HashMap.ofList (input.sourceTexts.map fun (path,src) =>
     (path,if path == doc.path then doc else Document.parse path src))
   let names := input.names.getD doc.path {}
-  let locals := if (graph.isSome || !names.imports.isEmpty) && values.isNone then fileModules doc input docs graph.isSome else #[]
-  let idx : Index := {doc,locals,files := Std.HashMap.ofList (input.sourcePaths.toList.map fun path => (path,path))}
+  let locals := if (graph.isSome || !names.imports.isEmpty) && values.isNone then
+    fileModules doc (input.importsAt doc.path doc.map.source) (fun path => docs[path]?) graph.isSome else #[]
+  let idx : Index := {doc,locals,files := Analysis.toMapArray input.sourcePaths fun path => (path,path)}
   let calls ← IO.ofExcept (input.callScope doc.path)
   let authored := Surface.Driver.AuthoredFrames.ofFiles input values doc.path calls
   let idx := {idx with calls, typeNames := (Surface.Driver.fileTypeNames input calls).bindings}.headers docs names authored.entries

@@ -10,12 +10,12 @@ import ViveProofs.Parser.Declarations.Graph
     such procedure, so every declaration has a value tree. -/
 namespace ViveProofs.Parser.Declarations
 open Vive.Surface (Cursor Token readGraphUnit)
-open Grammar.Lexer (Fallback ParserInput)
+open Grammar.Lexer (ParserInput)
 open Grammar.Delimiters (ends mark)
 open Operations (Validated ValidatedAt)
 
 private theorem Item.unframed (read : Item parserBodies path role s d t) (ready : Ready s)
-    (marked : Terminated s.tokens) (absent : ¬Fallback s.tokens false) : Unframed d.value := by
+    (marked : Terminated s.tokens) (absent : ¬Grammar.Lexer.Fallback s.tokens false) : Unframed d.value := by
   obtain ⟨vis,body⟩ := read
   cases body with
   | frame proc _ => exact (absent (ready.proc marked vis proc)).elim
@@ -25,7 +25,7 @@ private theorem Item.unframed (read : Item parserBodies path role s d t) (ready 
   | callable _ _ c => exact c.unframed
 
 private theorem Items.unframed (read : Items parserBodies path .source s ds t)
-    (ready : Ready s) (marked : Terminated s.tokens) (absent : ¬Fallback s.tokens false)
+    (ready : Ready s) (marked : Terminated s.tokens) (absent : ¬Grammar.Lexer.Fallback s.tokens false)
     (names : PlainNames s) (mode : s.logicalFrame = false) (blocks : Blocks g s)
     (valid : ∀ d ∈ ds, ValidatedAt path d) (ok : ProgramRules g) : WithoutFrames ds := by
   induction read with
@@ -56,7 +56,7 @@ private theorem Ready.record (h : Ready s) : Ready (recordCalls role imps s) := 
   · exact h
 
 theorem ModuleForm.unframed (read : ModuleForm parserBodies path .source (start path ts) m t)
-    (input : ParserInput path text false ts) (absent : ¬Fallback ts false)
+    (input : ParserInput path text false ts) (absent : ¬Grammar.Lexer.Fallback ts false)
     (ops : Validated path m) (ok : ProgramRules g) : WithoutFrames m.declarations.toList := by
   have marked := terminated input
   have names : PlainNames (start path ts) := start_plain

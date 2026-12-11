@@ -266,7 +266,7 @@ def workerFrom (layout : Placement) (options : RecipeOptions) (parts : Parts)
     rowImages := layout.rowImages bodies
     literalReads := layout.literalReads options contacts (some member)
     optimize := options.optimize, debugDirs? := options.debugDirs?, runtime := layout.convention.runtime member
-    bodies, records, residents, effects := content.effects, imports := content.imports.eraseDups : Recipe}
+    bodies, records, residents, effects := content.effects, imports := Analysis.unique content.imports : Recipe}
   let ownsEntry := !layout.boundaries.contains member && recipe.freshBanks &&
     (hostStateTypes layout.workers.graph.records layout.workers.byName[member]!.decl).isEmpty
   let ordinary := options.inlineCalls && !options.separate.contains layout.workers.byName[member]!.decl.origin

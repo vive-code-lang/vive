@@ -27,10 +27,10 @@ private theorem advance {src dst : Indices} (buffers : Matches a b src dst)
   refine move (g.body.site 18) (val := .owner src.id_ src.table) rfl ?_
   refine move (g.body.site 19) (val := .owner dst.id_ dst.table) rfl ?_
   refine move (g.body.site 20) (val := .owner src.id_ src.table) rfl ?_
-  refine At.compute (g.body.site 21) 9 (word_sub small) rfl ?_
+  refine At.bin (g.body.site 21) (word_sub small) rfl ?_
   refine At.lt (g.body.site 22) (Nat.lt_of_le_of_lt small bound) (show w.n-width < UInt64.size by omega) rfl rfl ?_ ?_
   · intro less
-    refine At.compute (g.body.site 23) 7 (add width width) rfl (At.jump (g.body.site 24) ?_)
+    refine At.bin (g.body.site 23) (add width width) rfl (At.jump (g.body.site 24) ?_)
     exact At.rebase (next (by omega) dst src buffers.flip runs) rfl
   · intro last
     exact At.finish (g.body.site 25) (args w dst src) rfl
@@ -54,7 +54,7 @@ include g in
 theorem passes (width : Nat) (low : 0 < width) (high : width ≤ w.n) : NextPass p pol q m w a b width := by
   intro src dst buffers runs s
   have next (lt : width+width < w.n) : NextPass p pol q m w a b (width+width) := passes _ (by omega) (by omega)
-  refine At.write (g.body.site 7) 8 0 rfl ?_
+  refine At.set (g.body.site 7) 0 rfl ?_
   exact sweep g high next low 0 (Nat.zero_le _) src dst buffers runs .initial s
 termination_by w.n-width
 decreasing_by omega

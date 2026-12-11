@@ -18,7 +18,7 @@ private theorem header (down : Descend p pol q m x t) : Route p pol q m x a l h 
   intro part s
   have width : t.count < UInt64.size := Nat.lt_of_le_of_lt t.width (by decide)
   refine v.load (g.body.site 6) t.base t.header rfl rfl ?_
-  refine At.write (g.body.site 7) 9 0 rfl ?_
+  refine At.set (g.body.site 7) 0 rfl ?_
   refine testZero (g.body.site 8) width rfl ?_ ?_
   · intro zero
     exact down _ (Nat.zero_le _) (x.emptyNode part zero) s
@@ -45,7 +45,7 @@ theorem worker (x : Lookup v) (valid : Valid v) :
   refine At.borrow (g.body.site 2) (.word v.root.toUInt64) rfl ?_
   refine At.write (g.body.site 3) 6 v.root.toUInt64 rfl ?_
   refine dropRef (g.body.site 4) (.word v.root.toUInt64) rfl ?_
-  refine At.write (g.body.site 5) 8 0 rfl ?_
+  refine At.set (g.body.site 5) 0 rfl ?_
   exact At.rebase (entry g valid) rfl
 
 theorem correct (needle : Value) (ready : v.projection.Ready needle) (valid : Valid v) :

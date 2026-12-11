@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow.Products.Origins
-import Vive.Core.Check.Anchors
+import Vive.Core.Typing.Anchors
 
 /-! A paired product validates precisely the positions whose nominal
     fields may depend on a view. The two roles are selected by name. -/

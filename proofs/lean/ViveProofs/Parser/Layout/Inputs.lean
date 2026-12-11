@@ -38,8 +38,9 @@ theorem cell_iff : Reads (cell g) s i t ↔ Cell g s i t := by
   by_cases gap : (token s).text = ".."
   · by_cases bare : g.named s.tokens (s.pos+1)
     · simp [cell,Cell,Content,gap,bare,reads_ite,reads_discard,and_assoc,exists_and_left]
-    · by_cases colon : s.hasOperandLabel <;>
-        simp [cell,Cell,Content,gap,bare,colon,reads_ite,reads_discard,argument_iff,CallActual,OperandLabel,
+    · have root := operandName_self (token s) (by rw [gap]; decide)
+      by_cases colon : s.hasOperandLabel <;>
+        simp [cell,Cell,Content,gap,bare,colon,reads_ite,reads_discard,argument_iff,CallActual,OperandLabel,root,
           show ¬Vive.Identifier.valid ".." by decide,exists_and_left,and_assoc]
   · by_cases label : g.named s.tokens s.pos <;>
       simp [cell,Cell,Content,gap,label,reads_ite,reads_discard,operandLabel_iff,payload_iff,and_assoc,exists_and_left]

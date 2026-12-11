@@ -18,7 +18,8 @@ def stop? (ts : Array Token) (start : Nat) (suffix := false) : Option Nat := Id.
     let token := ts[i]!.text
     if (if suffix then token == "]" else token == ">" || token == ">>") then
       if i == start || (i == start+1 && ts[start]!.text.front.isDigit) then return none
-      return some i
+      -- A malformed spelling like `1 2+3` must not reuse the binding for `12+3`.
+      return if (Parser.splitNumber? ts start i).isNone then some i else none
     if [",", "<", "[", "]", ">", ">>"].contains token then return none
   return none
 

@@ -104,6 +104,12 @@ use the checkout’s separate `viveCoverage` reader.
 
 ## Inspect, edit and export a function
 
+Point your editor at `vive lsp` for diagnostics, navigation and completions.
+For a package, use `vive lsp --project DIR`. The server uses the wheel's
+Python environment to resolve the manifest. To try an expression at a
+`??name` marker without saving an edit, run `vive holes FILE --fill name EXPRESSION`.
+See [editor setup and typed holes](../editors/vive/README.md).
+
 Use `vive context choice.vive --entry choose --format auto` to see the
 checked function in context. For a [checked edit](../surface/EDITING.md),
 run `vive edit inspect choice.vive --entry choose`. Supply its revision
@@ -728,8 +734,9 @@ Adding a local `std/` file can replace a bundled import. CMake watches
 for that file. A depfile watches its nearest existing directory until
 the file exists, so adding other entries there can also trigger staging.
 For symlinks in a source path, both builds watch each destination and
-the directory containing the link. Switching to an older destination
-still refreshes the generated code.
+the directory containing the link. Relative targets follow directory
+links before resolving `..`. Switching to an older destination still
+refreshes the generated code.
 
 ## Build and test the wheel
 

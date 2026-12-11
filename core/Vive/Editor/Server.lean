@@ -132,11 +132,14 @@ def Server.versioned (s : Server) (params : Json) : IO (Lean.Lsp.VersionedTextDo
   unless arg.version? == some f.version do throw (IO.userError "source version changed")
   return (arg,f)
 
+private def Server.holeSources (s : Server) : Holes.Sources :=
+  ⟨s.texts,s.project,s.provider.library?⟩
+
 private def Server.holes (s : Server) (params : Json) : IO Json := do
   let (arg,f) ← s.versioned params
   let fills ← IO.ofExcept <| Surface.Package.jsonPairs ((params.getObjVal? "fills").toOption.getD (Json.mkObj []))
   let pairs ← IO.ofExcept <| fills.mapM fun (name,value) => do return (name,← value.getStr?)
-  let result ← Holes.query f.index.doc s.texts s.project pairs
+  let result ← Holes.query f.index.doc s.holeSources pairs
   return result.setObjVal! "textDocument" (toJson arg)
 
 private def Server.completion (s : Server) (params : Json) : IO Json := do
@@ -145,7 +148,7 @@ private def Server.completion (s : Server) (params : Json) : IO Json := do
   let pos ← IO.ofExcept (params.getObjValAs? Lean.Lsp.Position "position")
   let d := f.index.doc
   if let some (holes,h) := Holes.completionSite? d pos then
-    return ← Holes.completion d s.texts s.project holes h
+    return ← Holes.completion d s.holeSources holes h
   return f.index.complete pos f.previous
 
 private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
@@ -245,5 +248,14 @@ def serve (provider : Option FilePath := none) (project : Option Project := none
   let out ← IO.getStdout
   let session ← Core.Declarations.Session.create
   listen input out {provider := ⟨provider,session⟩,project} false
+
+def command : List String → IO UInt32
+  | "--holes" :: args => Holes.command args
+  | [] | ["--stdio"] => serve
+  | ["--core-library",path] => serve (some path)
+  | "--project" :: dir :: options => do
+    let project ← Project.load (dir :: options).toArray
+    serve (project := some project)
+  | _ => do IO.eprintln "usage: vive lsp [--stdio | --core-library FILE | --project DIR [--feature NAME]...]"; return 2
 
 end Vive.Editor

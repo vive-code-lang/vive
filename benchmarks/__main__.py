@@ -10,11 +10,12 @@ from pathlib import Path
 import shutil
 import sys
 
-from .build import command, compile_native, prepare, revision
+from .build import command, prepare, revision
 from .catalog import Case, ROOT, case_rows, load_catalog, selected
 from .comparison import compare, render_comparison
 from .coverage import describe, lookup, records
 from .inputs import PINS, install
+from .native_build import compile_native
 from .suite import native_cases, study
 from .measure import check, host, invoke, render, sample
 

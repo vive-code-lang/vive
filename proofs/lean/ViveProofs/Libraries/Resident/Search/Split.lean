@@ -30,7 +30,7 @@ theorem chooseSide (part : Split w.order key lo l r hi (w.read xs)) (b : Bank) :
         ⟨xs,rfl,rfl,live,by simp,.same,fun _ => AtRank.middle part ⟨after,before⟩⟩
     · intro goRight
       have next := more c r hi budget xs live ⟨by omega,max⟩ limit fits (by omega)
-      refine At.write (body.site 27) 12 r.toUInt64 rfl ?_
+      refine At.set (body.site 27) r.toUInt64 rfl ?_
       refine At.drop (body.site 28) l.toUInt64 rfl rfl ?_
       refine At.drop (body.site 29) r.toUInt64 rfl rfl (At.jump (body.site 30) ?_)
       apply At.weaken (At.rebase next rfl)
@@ -38,7 +38,7 @@ theorem chooseSide (part : Split w.order key lo l r hi (w.read xs)) (b : Bank) :
       exact ⟨ys,fields,mem,valid,permit,Selection.right part ranked⟩
   · intro goLeft
     have next := more c lo l budget xs live ⟨min,goLeft⟩ (by omega) fits (by omega)
-    refine At.write (body.site 25) 13 l.toUInt64 rfl (At.jump (body.site 26) ?_)
+    refine At.set (body.site 25) l.toUInt64 rfl (At.jump (body.site 26) ?_)
     refine At.drop (body.site 28) l.toUInt64 rfl rfl ?_
     refine At.drop (body.site 29) r.toUInt64 rfl rfl (At.jump (body.site 30) ?_)
     apply At.weaken (At.rebase next rfl)

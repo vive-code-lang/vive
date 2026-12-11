@@ -14,6 +14,14 @@ def callEntry (r : Json) : IO String :=
   | some _ => IO.ofExcept <| failAt "<source>" (Site.atPosition 1 1) "S_ENTRY"
       "entry must be a string. Omit it to select main."
 
+/-- Emitted imports are relative to the destination, or to the working directory for stdout. -/
+def outputDir (r : Json) : IO FilePath := do
+  let dir := (string? r "outputDir").orElse fun _ => (field? r "providerOptions").bind (string? · "outputDirectory")
+  let cwd ← IO.currentDir
+  match dir with
+  | some path => ModuleGraph.overlayPath (cwd / path)
+  | none => pure cwd
+
 def providerFiles (obj : Json) : Except String (List FilePath) := do
   let providers ← match field? obj "providerFiles" with
     | some files => fromJson? files

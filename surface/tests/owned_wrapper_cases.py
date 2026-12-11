@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import tempfile
 
-from surface.tests.component.test_collection_instances import provider
+from surface.tests.fixtures.collection_provider import provider
 from surface.tests.native import Diagnostic, check, export, load, request
 
 

@@ -183,7 +183,7 @@ private theorem bounded_iff (p : Checked) (r i : ProcInstance) :
   | error => simp [bind,Except.bind,equal,empty]
   | ok q =>
     simp only [bind,Except.bind,Requirements.checkArguments]
-    rw [visits]
+    rw [Result.forM_ok_iff]
     simp [equal,empty]
 
 /-- Actual method selection succeeds precisely at the package-wide

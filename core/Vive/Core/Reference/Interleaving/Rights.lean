@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Matching
 import Vive.Core.Reference.Interleaving.Hosted
 import Vive.Core.Reference.Interleaving.Objects
 
@@ -12,7 +13,7 @@ def retires (f : CheckedProc) := f.code.toList.filterMap fun
   | _ => none
 
 private def protectedSlots (q : CheckedProc) :=
-  (List.range q.decl.slots.length).filter (editable q.decl) ++ retires q
+  Analysis.Indexed.matching q.decl.slots (·.ty.isExclusiveView) ++ retires q
 
 def Delegates (rs : List Record) (parent : Proc) (child : CheckedProc) (xs : List Nat) :=
   ∀ pos ∈ xs.zipIdx, editable child.decl pos.2 = true →
@@ -71,11 +72,7 @@ def tracked (q : CheckedProc) (i : Nat) := editable q.decl i || (retires q).cont
 
 theorem listed (h : tracked q i) : i ∈ protectedSlots q := by
   rcases Bool.or_eq_true_iff.mp h with edit|later
-  · have bound : i < q.decl.slots.length := by
-      by_cases h : i < q.decl.slots.length
-      · exact h
-      · simp [editable,List.getElem?_eq_none (Nat.le_of_not_gt h)] at edit
-    exact List.mem_append.mpr (.inl (List.mem_filter.mpr ⟨List.mem_range.mpr bound,edit⟩))
+  · exact List.mem_append.mpr (.inl (Analysis.Indexed.mem_matching.mpr edit))
   · exact List.mem_append.mpr (.inr (List.contains_iff_mem.mp later))
 
 theorem allowed {pc : Nat} (ok : rights p q) (site : q.code[pc]? = some (.step op y n)) :

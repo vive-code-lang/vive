@@ -31,7 +31,7 @@ private def corrupt (graph : Checked) (schema : Storage.Schema) (insertion : Boo
   let edited := proc.withCode code
   return {graph with procs := graph.procs.map fun q => if q.decl.name == proc.decl.name then edited else q}
 
-def main : IO Unit := do
+def LoopPlanCases.storage : IO Unit := do
   let root := "constant_churn"
   let graph ← IO.ofExcept <| lowerKeys (← Vive.Compiler.load "bench/hash-bound/churn.vive") root
   let (probe,site) ← lookup graph root

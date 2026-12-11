@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.RecordShapes
 import Vive.Surface.Syntax.Tree
+import Vive.Surface.IntegerOp
 
 /-! Select operand domains and conversions from the visible scalar types. -/
 namespace Vive.Surface.Frame
@@ -188,6 +189,7 @@ def RecordShapes.operandType (shapes : RecordShapes) (lhs rhs : Expr)
     else pure (right,left)
   -- A typed peer takes precedence over a literal's inferred width.
   if shapes.fixedInteger a && (!integerAtom lhs || integerAtom rhs) then return a
+  if !widen && !integerAtom lhs && shapes.isWord a then return a
   if shapes.fixedInteger b && (!integerAtom rhs || integerAtom lhs) then return b
   return (shapes.floatPair? a b).getD "word"
 
@@ -219,5 +221,38 @@ def RecordShapes.selectionType? (shapes : RecordShapes) (floating : Bool) (a b :
 def RecordShapes.extremumFits (shapes : RecordShapes) (target value : String) (source : Option String) : Bool :=
   if let some n := value.toNat? then (shapes.integerDomain? target).any (·.contains n)
   else !(source.any shapes.canBeNegative || shapes.integerFit source (some target) matches .checked)
+
+/-- Select the typed Core operation when either operand is fixed-width.
+    A typed shift count never changes the representation of word data. -/
+def RecordShapes.fixedOperation? (shapes : RecordShapes) (op : String)
+    (left right : Option String) : Option String :=
+  if left.any shapes.fixedInteger then left
+  else if right.any shapes.fixedInteger then
+    if (IntegerOp.shift? op).isSome && left.any shapes.isWord then left else right
+  else none
+
+/-- Core integer slots agree on a single type. A checked count may
+    narrow only by a checked conversion. A masked count needs just
+    the low bits. For refined data, shift in the underlying type and
+    check the result before committing to the original destination. -/
+def RecordShapes.shift {m : Type → Type} [Monad m] (shapes : RecordShapes)
+    (checked : Bool) (ty : String) (left right : Option String) (dst x y : String)
+    (slot : String → m String) (convert : Option Core.IntDomain → String → String → m Unit)
+    (compute : String → String → String → m Unit) : m Unit := do
+  let some count := right | return ← compute dst x y
+  if shapes.integerFit (some count) (some ty) matches .identity then return ← compute dst x y
+  let some dom := shapes.integerDomain? ty | return ← compute dst x y
+  let refined := checked && !dom.unrestricted
+  let carrier := if refined then dom.rep.spelling else ty
+  let full := Core.IntDomain.full dom.rep
+  let k ← slot carrier
+  convert (if checked then shapes.widening? count carrier else some full) k y
+  if !refined then return ← compute dst x k
+  let v ← slot carrier
+  if left.isSome then
+    convert (some full) v x
+    compute v v k
+  else compute v x k
+  convert none dst v
 
 end Vive.Surface.Frame

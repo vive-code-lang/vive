@@ -31,7 +31,7 @@ def named_roots():
             continue
         config = tomllib.loads(manifest.read_text())
         for target in config['lean_lib'] + config['lean_exe']:
-            base = project / target.get('srcDir', '')
+            base = (project / target.get('srcDir', '')).resolve()
             roots = target.get('roots', [target.get('root', target['name'])])
             for name in roots + target.get('globs', []):
                 if name.endswith(('.*', '.+')):
@@ -100,8 +100,8 @@ def lake_target(target):
 
 def surface_target(name):
     path = ROOT / name
-    if path.suffix == '.py' and path.is_relative_to(SURFACE_TESTS):
-        return '.'.join(path.relative_to(SURFACE_TESTS).with_suffix('').parts)
+    if path.is_relative_to(SURFACE_TESTS):
+        return '.'.join(path.relative_to(SURFACE_TESTS).parts).removesuffix('.py')
     return name.removeprefix('surface.tests.')
 
 
@@ -135,7 +135,7 @@ def main():
     check.add_argument('more', nargs='*', metavar='LAYER', help='additional Core or stdlib suites sharing this build')
     check.add_argument('--match', help='match a substring or glob in test paths or Surface unittest names')
     check.add_argument('--test', nargs='+', action='extend', default=[], metavar='TARGET',
-                       help='select test files from the checkout root or Surface unittest names')
+                       help='select test files from the checkout root or Surface unittest groups and names')
     for name, description in [('opt', 'build the optimizer CLI and forward its arguments'),
                               ('inspect', 'show state and try calls at a Core source line or PC'),
                               ('coverage', 'report checks, proofs and native trust per Core procedure')]:
@@ -196,23 +196,22 @@ def surface_python(run, python):
 def check_surface(args, run, env, lake, python):
     # Receiver fixtures compare canonical paths, including their temporary roots.
     env['TMPDIR'] = str(Path(tempfile.gettempdir()).resolve())
-    selection = [surface_target(name) for name in args.test]
-    unit = selection and all(name.startswith('unit.') for name in selection)
+    # An empty name selects the entire discovery root.
+    selection = [surface_target(name) for name in args.test] or ['']
+    unit = all(name.partition('.')[0] == 'unit' for name in selection)
     if not unit:
         (ROOT / '.local/object-model-research').mkdir(parents=True, exist_ok=True)
         python = surface_python(run, python)
-    if not selection and not args.match:
-        run(['make', 'test-surface', f'PYTHON={python}'])
-        return
-
     targets = ['surfaceCompiler'] if unit else TOOLS
+    collections = {'', 'component', 'component.test_std_deque', 'component.test_std_hashmap',
+                   'component.test_std_vector', 'component.test_std_vector_bool_queries'}
+    if any('.'.join(name.split('.')[:2]) in collections for name in selection):
+        targets = [*targets, 'collectionCases']
     run([lake, 'build', *targets], CORE)
-    env['PYTHONPATH'] += os.pathsep + str(SURFACE_TESTS)
-    if not selection:
+    if any(name != 'unit' and (SURFACE_TESTS / name).is_dir() for name in selection):
         run([python, ROOT / 'scripts/artifacts.py', 'restore', 'research'])
-        selection = ['discover', '-s', SURFACE_TESTS, '-p', 'test_*.py']
-    match = ['-k', args.match] if args.match else []
-    run([python, '-m', 'unittest', *selection, *match])
+    match = ['--match', args.match] if args.match else []
+    run([python, ROOT / 'scripts/surface_tests.py', SURFACE_TESTS, *selection, *match])
 
 
 def run_command(args, parser, resolved, env):

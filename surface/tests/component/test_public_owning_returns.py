@@ -1,21 +1,19 @@
 """Direct owning-return admission and independent boundary refusals."""
 from contextlib import contextmanager
 from copy import deepcopy
-import importlib.util
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
+from surface.tests.fixtures.sources import load_fixture
+from surface.tests.fixtures.frames import formal
+from surface.tests.fixtures.writer import UNCERTAINTY, WORD, writer_interface
 from surface.tests.native import Diagnostic, Provider, export, load
 from surface.tools import context
-from surface.tests.component.test_consuming_variant_source import HERE, interface
-from surface.tests.component.test_consuming_variant_roles import formal, WORD
 
 PACKET = Path(__file__).resolve().parents[1]/'modules/public-owning-returns'
-spec = importlib.util.spec_from_file_location('public_owning_return_sources', PACKET/'sources.py')
-sources = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sources)
+sources = load_fixture('public_owning_return_sources', PACKET / 'sources.py')
 
 
 class PublicOwningReturns(unittest.TestCase):
@@ -24,7 +22,7 @@ class PublicOwningReturns(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             sources.contracts.materialize(root, client=client, contract=contract, extra=extra)
-            provider = Provider.for_source(HERE/'provider.vive', interface() if data is None else data)
+            provider = Provider.for_source(UNCERTAINTY/'provider.vive', writer_interface() if data is None else data)
             yield load(root/'client.vive', provider)
 
     def forwarded(self, *, public=False):
@@ -35,7 +33,7 @@ class PublicOwningReturns(unittest.TestCase):
 
     def tagged_provider(self):
         # Synthetic declaration projection only; it qualifies no new native body.
-        data = interface()
+        data = writer_interface()
         tagged = deepcopy(next(p for p in data['procedures'] if p['name'] == 'flush_outcome'))
         tagged['name'] = 'flush_tagged'
         tagged['formals'].insert(1, formal('flag', WORD, (True, True, True)))
@@ -87,7 +85,7 @@ class PublicOwningReturns(unittest.TestCase):
             with tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 sources.materialize(root, client=client, contract=contract)
-                provider = Provider.for_source(HERE/'provider.vive', interface())
+                provider = Provider.for_source(UNCERTAINTY/'provider.vive', writer_interface())
                 with self.subTest(candidate=row['id']):
                     if row['id'] in {'record-extra', 'stored-carrier-return'}:
                         load(root/'client.vive', provider)
@@ -198,7 +196,7 @@ pub helper(take owner:Dirty)->WriteState { return flush_outcome(owner); }
             self.assertEqual(caught.exception.code, code)
 
     def test_zero_input_factory_alias_returns_the_mapped_owner_type(self):
-        data = interface()
+        data = writer_interface()
         factory = deepcopy(next(p for p in data['procedures'] if p['name'] == 'flush_outcome'))
         factory['name'] = 'make_state'
         factory['formals'] = factory['formals'][1:]

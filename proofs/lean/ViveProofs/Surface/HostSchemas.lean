@@ -218,4 +218,22 @@ theorem accepts_iff : (∃ s, schemas c roots = .ok s) ↔
     obtain ⟨_,s,r⟩ := finish ready roots.toList {} (fun _ h => .root (Array.mem_toList.mp h))
     exact ⟨s,r.result⟩
 
+/-- The index selects exactly the first matching member of the declared schema. -/
+theorem member_eq (s : Host.Schemas) (record member : String) :
+    (s.index.member record member).toOption =
+      (s[record]?.bind fun rows => (rows.find? (·.1 == member)).map Prod.snd) := by
+  rw [FieldIndex.member,Schemas.index,Analysis.Associations.lookup_indexBy]
+  cases found : s.toList.find? (fun row => row.1 == record) with
+  | none =>
+    have missing := Std.HashMap.find?_toList_eq_none_iff_not_mem.mp found
+    rw [Std.HashMap.getElem?_eq_none missing]
+    rfl
+  | some row =>
+    have hit := (Std.HashMap.find?_toList_eq_some_iff_getKey?_eq_some_and_getElem?_eq_some.mp found).2
+    rw [hit]
+    dsimp only [Option.map,Option.bind]
+    rw [Schema.agrees]
+    dsimp only [indexFields]
+    cases row.2.find? (·.1 == member) <;> rfl
+
 end ViveProofs.Surface.HostSchemas

@@ -87,11 +87,11 @@ theorem read (t : Trees) (g : Layout p q t.a.projection) (ok : Prepared t.a 0 a 
     cases hit with
     | none =>
       refine At.clear (g.body.site 13) 6 rfl ?_
-      refine At.write (g.body.site 5) 9 0 rfl ?_
+      refine At.set (g.body.site 5) 0 rfl ?_
       exact At.rebase (go false h live) rfl
     | some j =>
       refine At.advance (g.body.site 12) (ok:=true) (t:=pos t w i a s) (after:=m) rfl ?_
-      refine At.write (g.body.site 3) 9 1 rfl (At.jump (g.body.site 4) ?_)
+      refine At.set (g.body.site 3) 1 rfl (At.jump (g.body.site 4) ?_)
       exact go true h live s
   · simp only [Side.key,visit,live,↓reduceIte,Option.isSome_none,Bool.false_eq_true]
     exact At.finish (g.body.site 11) (args t w i a none) rfl ⟨i,a,none,rfl,rfl,rfl,ok,.refl _,endSeek (by omega),rfl⟩

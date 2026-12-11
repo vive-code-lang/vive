@@ -24,7 +24,8 @@ def inherited (s : Environment) (ctx : Context) (h : Surface.Frame.Logical.Heade
   let enclosing : Surface.Frame.Closure.Enclosing :=
     ⟨visible,fun n => names.bindings.getD n n,names.place,s.scope.fieldNames,names.projections,s.types,ctx.source.environment.shapes,ctx.localCalls⟩
   let inputs ← enclosing.inputs shadow storage fun i => pure (stem ++ "capture" ++ toString i)
-  let scope : Scope := {declared := inputs.visible, names := {projections := inputs.projections}}
+  let projections := inputs.projections.insertMany h.inputGroups.members
+  let scope : Scope := {declared := inputs.visible, names := {projections}}
   let scope := inputs.fields.foldl (fun acc (alias,path) => acc.bindPlace alias path) scope
   return ⟨inputs.captures,inputs.outer,inputs.calls,scope⟩
 

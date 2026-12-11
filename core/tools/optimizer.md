@@ -34,6 +34,9 @@ A plan can report several certificates with zero edges and visits.
 can rule out every requested width before the solver propagates any
 facts. The certificate count includes projections available for replay.
 A narrower request or a detailed `--at` report can still solve them.
+The solver checks every row of the incoming gap table before
+[keeping only its changes](../Vive/Core/Difference/Compression.lean).
+Looking up those changes recovers the exact row at each instruction.
 Extra projections can increase memory use. See the
 [compiler scaling study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#evidence-limits).
 

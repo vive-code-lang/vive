@@ -46,7 +46,7 @@ theorem worker (g : Layout p q) (ok : Ready v x s) :
       refine Records.pack (g.body.site 6) [a,.word i] rfl ?_
       exact At.finish (g.body.site 7) (args v x s none) rfl ⟨rfl,rfl,rfl⟩
     | some t =>
-      refine At.write (g.body.site 2) 4 i rfl ?_
+      refine At.set (g.body.site 2) i rfl ?_
       refine Records.pack (g.body.site 3) [Range.image v x t,.word i] rfl ?_
       refine Records.pack (g.body.site 4) [a,.word i] rfl ?_
       exact At.finish (g.body.site 5) (args v x s (some t)) rfl ⟨rfl,rfl,rfl⟩

@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Link.Observation
 import Vive.Compiler.Correspondence.Alignment.Refusal
 import Vive.Compiler.Correspondence.Scheduling.Plan
+import Vive.Core.Reference.Scheduler.Execution
 
 /-! Relate the two sides of a live scheduler tree. Frames remember
     paired PCs. Saved callers remember both ordinary exits, while a

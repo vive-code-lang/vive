@@ -25,7 +25,7 @@ private theorem empty (none_ : v.n = 0) (s : Bank) :
     change Except.ok v.n.toUInt64 = .ok 0
     rw [none_]; rfl
   refine zero (g.body.site 1) length_ ?_
-  refine At.write (g.body.site 2) 5 0 rfl ?_
+  refine At.set (g.body.site 2) 0 rfl ?_
   refine At.lt (g.body.site 3) (show 0 < UInt64.size by decide) v.limit rfl rfl (by omega) ?_
   intro _
   refine At.lt (g.body.site 7) (show 1 < UInt64.size by decide) v.limit rfl rfl (by omega) ?_
@@ -38,7 +38,7 @@ private theorem create (s : Bank) : PC p pol q 1 m (base v none none s) (result 
   have pos : 0 < v.n := by omega
   refine allocate (g.body.site 1) rfl pos v.limit ?_ ?_
   · intro grant_
-    refine At.write (g.body.site 2) 5 0 rfl ?_
+    refine At.set (g.body.site 2) 0 rfl ?_
     exact At.rebase (fill g pos grant_ 0 (Nat.zero_le _) _ (.refl _) (by intro _ h; omega)) rfl
   · intro denied
     exact done (idx := none) (g.body.site 32) rfl (.no (.declined pos denied))

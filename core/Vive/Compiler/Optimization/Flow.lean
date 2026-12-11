@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Homes
+import Vive.Core.CallFrame
 import Vive.Core.CallFrameProof
 
 /-! Intraprocedural dataflow over actual supplied histories. A call edge

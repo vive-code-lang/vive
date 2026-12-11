@@ -6,11 +6,11 @@ Start CPU code with an indented `fn`. Design and test **both** exits. Match the 
 
 ## 1. Choose a source form and run it
 
-From the checkout root run `./dev build` with Python 3.11+, Clang and elan’s `lake`. **`./vive check` takes a file or project directory.** The `vive-compiler` wheel provides `vive` without Lean. Full proof reports need a checkout.
+Build with `./dev build` (Python 3.11+, Clang, elan’s `lake`). Run `./vive check FILE_OR_DIR`. The `vive-compiler` wheel provides `vive` without Lean. Full proof reports need a checkout.
 
 | Task | Source |
 | --- | --- |
-| Bytes, typed rows, owners or several results | Indented `fn` or `pub fn`, `private fn` for helpers |
+| Bytes, typed rows, owners or several results | Indented `fn` (public) or `private fn` |
 | Bounded calculations and tagged values | `module name;`, braced value functions, explicit `pub` |
 | Typed module with exported procedures | `module name;`, braced `pub fn` with place contracts |
 | Exact slots, instructions, exits or scheduling | Physical `proc` with explicit continuations |
@@ -36,7 +36,7 @@ fn test_score()
 
 `places: word` defaults types to word. `=>` takes the final expression as one anonymous result. `?` propagates refusal. The last test detects unexpected success.
 
-`./vive run demo/lib.vive score 5` gives `{"status":"ok","result":16}`. Pass live inputs in order. Use `hex:010203` for bytes, `span:10,20` for words, `true` or `false` for bool. Boolean procedure results are 1 or 0. Zero or several results form an array. **Read `status`**. Refusal exits 0 with `"err"`. Edits appear in `mutableBytes`. For typed values use `--entry NAME --inputs VALUE...` (§§13–14).
+`./vive run demo/lib.vive score 5` gives `{"status":"ok","result":16}`. Pass live inputs in order, even to `main`. Use `hex:010203` for bytes, `span:10,20` for words, `true` or `false` for bool. Booleans return 1 or 0. Zero or several results form an array. Service entries report `rows`. **Read `status`**. Refusal exits 0 with `"err"`. Edits appear in `mutableBytes`. For typed values use `--entry NAME --inputs VALUE...` (§§13–14).
 
 ### Smallest useful project
 
@@ -69,7 +69,7 @@ Expect `boundaries: exit 0`. `./vive run demo --bin scores` **exits 16**. Binary
 
 Indented procedures use `#` comments, `fn` and `return x`. Omit braces, semicolons, `end` and the colon after `if`. Braced values use `//`, domains and `pub f(x:word) -> word => x;`. Adding `fn` selects **place** types and exits.
 
-Beside §14’s value module `units.vive`, an indented caller can `import units as u` and call `u.twice(x)?`. Give distinct imports distinct aliases. Type public boundaries.
+Beside `units.vive` (§14), `import units as u` and call `u.twice(x)?`. Use distinct aliases. Type public boundaries.
 
 ## 2. Design a procedure from its exits
 
@@ -147,7 +147,7 @@ Read only places live on every path. Restore loans and owners before looping. Fr
 | --- | --- |
 | Checked conversion | `T(x)`. Widening into a containing integer domain can be implicit. |
 | A wide intermediate | Convert an operand **before** the operation. `word(x + 1)` still adds at the type of `x`. |
-| Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Word shift counts wrap modulo 64. |
+| Wrap at operand width | `+%`, `-%`, `*%`, `<<%`, `>>%`. Shift counts wrap modulo the data width. |
 | A bit pattern | `u8.from_bits(x)` keeps the low byte. `i8.from_bits(255)` is −1. `u8(x)` refuses for 256. |
 | Limits | `T.min`, `T.max`, e.g. `word.max`. |
 | Extract bits | `x.bits[start,width]`, e.g. `x.bits[4,3]`. `x.msb`, `x.high`, `x.low` select the top bit or either half as words. |
@@ -236,7 +236,7 @@ Within `with ambient`, covered floating operators use the host thread’s enviro
 | --- | --- |
 | `y := parse(src)?` | Bind one result or propagate refusal. |
 | `lo hi := split(x)?` | Bind in `->` order. `return split(x)?` forwards compatible results. |
-| `put(edit dst, x)?` | No success result. |
+| `put(edit dst, x)?` or `put edit dst x ?` | No success result. |
 | `if try parse(src, y)` | Supply the frame. `else` handles refusal. |
 | `if !try parse(src, y) return 0` | Continue with `y` on success. |
 | `invoke parse src y ?` | Supply places in declaration order. |
@@ -1307,7 +1307,7 @@ fn allowed(state:word): word
     _ => fail
 ```
 
-Codes increment from zero or an assigned value. Integer columns take `u8 u16 u32 word` or `u64`. `Op::Flush.weight` is 8. `Op.weight[i]` checks bounds. If a local shadows Op use `Op_weight[i]`. Bind `n := Op.len` before `if try`. Use `tag in Status::*` or `tag in Status::[New Done]`. `codes: Status` enables `::Done`, `codes: Status::*` bare names. Below 64, `maskof(Op Read Write: writable)` adds Write conditionally. Static masks require constant conditions. `nameof(Status, tag)` returns bytes or refuses gaps. In `static codes`, `(Scan Poll) (.. ..Op.text Op::Read.text) 4` joins name, column and cell.
+Codes increment from zero or an assignment like `Done = 7`. Integer columns take `u8 u16 u32 word` or `u64`. `Op::Flush.weight` is 8. `Op.weight[i]` checks bounds. If a local shadows Op use `Op_weight[i]`. Bind `n := Op.len` before `if try`. Use `tag in Status::*` or `tag in Status::[New Done]`. `codes: Status` enables `::Done`, `codes: Status::*` bare names. Below 64, `maskof(Op Read Write: writable)` adds Write conditionally. Static masks require constant conditions. `nameof(Status, tag)` returns bytes or refuses gaps. In `static codes`, `(Scan Poll) (.. ..Op.text Op::Read.text) 4` joins name, column and cell.
 
 `palette.vive`
 
@@ -2049,7 +2049,7 @@ python3 scripts/check_agent_guide.py --extract "$D"
 
 `signatures` lists input paths, defaults and exits even for unfinished bodies. `templates` lists expansions. `inspect` tests changes and lists live places. Here `sameBody` is true. Dropping `invoke` in `tick` (§4) changes behavior. `core/.lake/build/bin/declarations --within FILE` includes private names and physical masks.
 
-For `return ??prior` try `./dev holes meter.vive --fill prior old` (add `--project DIR` for packages). Fills check together in memory.
+For `return ??prior` try `./vive holes meter.vive --fill prior old` (add `--project DIR` for packages). Fills check together in memory.
 
 `./vive opt probe packet.vive checksum -- hex:00024f4b` compares native C to Reference. Check `match: true` **and** answer 154. Select `CC`. Wrap loans or refusal-only results in a scalar caller (§6).
 

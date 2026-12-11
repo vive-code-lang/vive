@@ -101,13 +101,14 @@ def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : S
           else none
         Surface.ModuleGraph.load path none (supplied.insert path.toString source) (project := project)
     input := {input with entryGraph? := none}
-    if !graph.frames.isEmpty then
-      input := {input with frames := input.frames.insert path.toString (frameRoot graph)}
+    let pending? := if graph.frames.isEmpty then none else some (frameRoot graph)
+    if let some pending := pending? then
+      input := {input with frames := input.frames.insert path.toString pending}
     if graph.frames.isEmpty || graph.modules.size > 1 || !context.providers.isEmpty then
       input := input.withImports path.toString graph
     if graph.checksValues then
       let roots ← graph.selectProviders context.providers
-      let imports := graphImports graph ++ providerImports roots
+      let imports := graphImports graph pending? ++ providerImports roots
       let localImports := input.localImports && imports.all (fun dep => siblingFile dep.name)
       return ({input with localImports},⟨imports,some graph,context⟩)
   let (imports,scope) ← context.physical path input source supplied
@@ -137,7 +138,7 @@ def Snapshot.collect (path : System.FilePath) (prior : Snapshot) (supplied : Std
   if let some graph := values then
     let files := if imports.isEmpty then input.toFiles else {input.toFiles with texts := input.texts.reverse}
     if graph.frames.isEmpty then
-      let m ← IO.ofExcept do (← files.admitValues graph).lowerLinked
+      let m ← IO.ofExcept (files.lowerValues graph)
       return {input with surfaceModules := input.surfaceModules.insert path.toString m}
     let (_,m,front) ← IO.ofExcept (files.admitFrame graph)
     let entryValues? := if prior.texts.isEmpty then front else input.entryValues?
@@ -274,7 +275,7 @@ def Files.restore (files : Files) (captures : Array (String × Surface.ModuleCap
     let graph ← Surface.ModuleGraph.restore c docs
     result := {result with surfaceCaptures := result.surfaceCaptures.insert root c}
     if graph.frames.isEmpty then
-      let m ← (← result.admitValues graph).lowerLinked
+      let m ← result.lowerValues graph
       result := {result with surfaceModules := result.surfaceModules.insert root m}
     else
       let (_,m,_) ← result.admitFrame graph

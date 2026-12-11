@@ -81,7 +81,7 @@ private theorem loop (init : Indices) (receipt : Path.Granted pol m s.path.size 
     let next := out.write i value
     refine Indices.load (g.site 9) s.path rfl rfl (by omega) here ?_
     refine Indices.store (g.site 10) out (j:=value) rfl rfl rfl (by omega) here ?_
-    refine At.compute (g.site 11) 7 (inc i) rfl (At.jump (g.site 12) ?_)
+    refine At.bin (g.site 11) (inc i) rfl (At.jump (g.site 12) ?_)
     have sent : ∀ j, j < i+1 → next.map j = s.path.map j := by
       intro j d
       by_cases eq : i=j
@@ -92,7 +92,7 @@ private theorem loop (init : Indices) (receipt : Path.Granted pol m s.path.size 
   · intro stop
     let t := Tape.mk out s.used
     let x := ((moving s out i b).set 8 none).set 2 none |>.set 1 (some t.value)
-    refine At.write (g.site 13) 8 s.used.toUInt64 rfl ?_
+    refine At.set (g.site 13) s.used.toUInt64 rfl ?_
     refine At.advance (g.site 14) (ok:=true) (t:=x) (after:=mem) rfl ?_
     refine At.advance (g.site 15) (ok:=true) (t:=((x.set 4 none).set 5 none).set 0 (some s.value)) (after:=mem) rfl ?_
     exact At.finish (g.site 16) (args s (some t)) rfl
@@ -101,7 +101,7 @@ termination_by s.used-i
 
 private theorem begin_ (init : Indices) (receipt : Path.Granted pol m s.path.size (some init) mem) :
     At p pol q 9 3 mem ((state s Bank.empty).set 2 init.slot) (answer s pol m) := by
-  refine At.jump (g.site 3) (At.write (g.site 7) 7 0 rfl ?_)
+  refine At.jump (g.site 3) (At.set (g.site 7) 0 rfl ?_)
   exact loop g s used fit init receipt init (.refl _) 0 (by omega) (by omega) Bank.empty
 
 theorem worker :

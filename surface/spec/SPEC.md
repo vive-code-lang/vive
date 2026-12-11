@@ -312,7 +312,11 @@ only. The label names the callee's member. Each component is a field
 name and can use a contextual word such as `view`. After a source group,
 `score(..first, ..second, right.x: c)?` and
 `score(..first, ..second, x: c)?` both replace the first member of
-the second group. After several source groups expand, the last
+the second group. In `score(..first ..second right.x: c)?`,
+the second `..` is separate from `first` and attached to `second`,
+so it starts another group. A trailing `..` as in `..first..` or
+`..first ..,` still requests lexical fallback.
+After several source groups expand, the last
 fixed group can be followed by ordinary positional operands and
 an ordered named suffix. Labels immediately after the group
 override its members first. For a later input with the same short
@@ -491,7 +495,10 @@ body, optionally followed by `?`. Write `within(x limits.high)?` or
 `within x limits.high ?`. A direct call can supply the whole returned
 value, as in `return next(x)?`, or the entire outcome test before an
 indented body, as in `if !try within x limits.high`.
-Each actual MUST be a direct formal place.
+Each actual MUST be a direct formal place. A local declaration or a
+loop index such as `n` in `for n in 0..2` can hide a private formal.
+The local cannot supply that formal's type. Leaving the block restores
+the formal.
 In `valid(valid)?` only the callee denotes the helper. The argument
 names a place. The ordinary call binder checks any `edit`, `move` or
 `&` mode on an argument. Private inference does not
@@ -575,7 +582,10 @@ to the same imported module count once. Without a local declaration, a
 short call to `value` offered by two files is ambiguous in either import
 order. Write `import alpha as a` and call `a.value(x)?` to select one.
 A qualifier is one identifier, even when the imported module name has
-several parts. It belongs to the file that declares it. If `a.value` is
+several parts. It belongs to the file that declares it. For example,
+`import alpha` and `import tools as alpha` conflict even if `tools` is
+registered in the package and `alpha` is a file module. Give one of
+them a different alias. If `a.value` is
 unexpected, check that this file declares the import and that `alpha`
 exports `value`. A direct path can supply a short type name if it
 resolves to one identity. An exact type name declared locally or in
@@ -876,10 +886,13 @@ type arguments on frame calls. For example, `sizeof<u8[4]>()` and
 `sizeof<array<u8,4>>()` both return 4. A count in a call can use
 unparenthesized arithmetic such as `u16[Width.len+1]`. For a grouped
 count, declare `type Row = u8[(Width.len + 1) * 2]` and use `Row` in the
-call. Spaces around operators and parentheses are optional.
-Aliases and fields in a braced module evaluate counts using integer
-literals, parentheses and the same exact arithmetic. For example,
-`pub type Row = u8[(2+3)*4];` declares a row of 20 octets.
+call. Spaces around operators and parentheses are optional. Each
+integer in a count is a single token. Write `u8[12]` for twelve octets
+or `u8[1 + 2]` for three. The value `[1 2]` contains two elements.
+Aliases and fields in a braced module use the same exact arithmetic.
+They can reference a code family visible through file imports. Given
+`codes Width = First=3 Last=7` in an imported file,
+`pub type Row = u8[(Width.len + Width::First) * 2];` declares 10 octets.
 
 Square brackets on a value select an element or window. If a comma
 separates two comparisons and the brackets index a visible place,
@@ -1935,7 +1948,7 @@ In a logical body `drop(x, y)` and `drop x, y` perform the same ordered disposal
 
 ### Share named integer codes
 
-A short enumeration can share its header row. For example, `codes Phase = Idle Wait=7 Resume` assigns the values 0, 7 and 8. When a member follows the standalone `=` on the header row, the enumeration ends on that row. If `=` ends the header row, indent the members on subsequent lines. The next declaration at the left margin ends the family. In either form, `import Blue as Sky` in the list declares four members. These forms admit and export the same family as the corresponding block with `end`.
+A short enumeration can share its header row. For example, `codes Phase = Idle Wait=7 Resume` assigns the values 0, 7 and 8. Spaces on either side of the member’s `=` are optional, so `Wait = 7` has the same value. When a member follows the standalone `=` on the header row, the enumeration ends on that row. If `=` ends the header row, indent the members on subsequent lines. The next declaration at the left margin ends the family. In either form, `import Blue as Sky` in the list declares four members. These forms admit and export the same family as the corresponding block with `end`.
 
 <a id="s-frame-003"></a>
 **S-FRAME-003 - Named integer codes.** A `codes` declaration assigns a word to each member. By default the values start at zero and increase by one. The following logical procedure returns 2.
@@ -2062,7 +2075,7 @@ For example, `array<u32,Color.len*Answer.len>` has six elements and
 single-line record declaration. In a type, `Color.len` always denotes the
 family size. `Color::count` requires a member named `count`.
 
-Write `Name=value` with no spaces around the equals sign to specify a wire value. Use a decimal or hexadecimal unsigned word or a nonnegative integer-valued property of a built-in scalar. For example, [`Last=word.max`](../../python/examples/cpython/lib.vive) assigns the largest word. An explicit value can be smaller than the preceding one. Each bare name takes the next value. All values in a family must be distinct and fit in 64 bits, including the successor of an explicit value. `tag in Family::*` tests membership in the full set. `tag in Family::[First, Last]` means `tag in [Family::First, Family::Last]`. Every listed name must belong to the visible family. Names may repeat. `tag in Family::[]` requires a visible family and always returns false after evaluating the subject. A compact half-open range requires a representable upper endpoint. Sparse values and the largest word can be tested by listing the individual values.
+Write `Name=value` or `Name = value` on one line to specify a wire value. Use a decimal or hexadecimal unsigned word or a nonnegative integer-valued property of a built-in scalar. For example, [`Last=word.max`](../../python/examples/cpython/lib.vive) assigns the largest word. An explicit value can be smaller than the preceding one. Each bare name takes the next value. All values in a family must be distinct and fit in 64 bits, including the successor of an explicit value. `tag in Family::*` tests membership in the full set. `tag in Family::[First, Last]` means `tag in [Family::First, Family::Last]`. Every listed name must belong to the visible family. Names may repeat. `tag in Family::[]` requires a visible family and always returns false after evaluating the subject. A compact half-open range requires a representable upper endpoint. Sparse values and the largest word can be tested by listing the individual values.
 
 ```text
 codes Event c VIVE_CODES_EVENT
@@ -2429,8 +2442,11 @@ After its parameters, a statement fragment may list private names
 separated by spaces or commas. Each expansion gets fresh names. A
 `local key` declaration replaces `key` and `{key}` in the fragment's
 own lines. When `key` names a private place, the bare member in
-`row.key` or `Code::key` keeps its literal spelling. This rule
-excludes parameters and explicitly composed names. An enclosing
+`row.key` or `Code::key` keeps its literal spelling. In a call,
+`key: key` labels the private value with its authored name. In a
+declaration, `key:word` types the private place.
+[Private names and labels](../../proofs/lean/ViveProofs/Parser/Family/Fragment/Locals.lean)
+This rule excludes parameters and explicitly composed names. An enclosing
 static binder of that same private name can supply a member name in its
 scope. The `..` in a range or forwarded input does not
 introduce a member. With `local {key}`, bare `key` retains its
@@ -2531,8 +2547,8 @@ acquisition fails, the first pin is released.
 A row can supply a floating literal such as `1.25` or a dotted place such as `arg.stamp`. Substitution retains the literal spelling or the full symbol as one token. A code selected with `::` takes a member name or `*`. A qualified member and its projection, such as `Span::Last.stop` or `Span::Last.mask`, form one cell or template argument. [Row binding](../../core/Vive/Surface/Frame/Family/Binding.lean)
 
 Static substitution accepts a symbolic cell or wildcard
-for a bare member in `row.field` or `Code::field`. Other cells leave
-that selector as written. In `static for bits in [4]`, `value.bits[..bits]`
+for a bare member in `row.field`, `Code::field` or `field: value`.
+Other cells leave that name as written. In `static for bits in [4]`, `value.bits[..bits]`
 reads the low four bits. The same rule applies to static directives,
 generated procedures and expanded fragments.
 `row.{field}` explicitly substitutes the cell.
@@ -2620,6 +2636,10 @@ Static rows can supply the whole property. Inside
 `static for prop in [Level.len u8.max]`, `static n := prop` binds 2
 in the first copy and 255 in the second. A number bound to `len`
 leaves `Level.len` unchanged.
+A bare name after `.` or `::`, or before a single label colon, accepts
+a symbolic alias. After `static Last := 1`, `maskof(Level, Last: Last)`
+sets bit 3. Use explicit interpolation to include a number in a spelling,
+as in `Level::Item{i}`.
 
 The word initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested `if … then … else …`, and membership in sets and intervals. For example, `x in Op::[Read Write]` compares with two assigned values and `x in Op::*` uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. `&&` and `||` short-circuit. An evaluated path cannot read a runtime value or call a procedure.
 
@@ -2928,7 +2948,7 @@ template-declaration = logical-declaration | "private", "ambient", ambient-name,
                      | "static", "if", logical-value, NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT,
                        [ "static", "else", NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ] ;
 (* Each name takes the next integer starting from zero unless the author
-   writes Name=value as one physical operand. A column schema introduces
+   assigns Name = value on the same row. A column schema introduces
    one name and its attributes per row. "end" occupies its own line. *)
 code-declaration = "codes", code-name, [ "c", [ code-name ] ], [ "lookup", code-name, [ "by", code-name ] ],
                    ( code-layout | "=", code-member, { code-member }, NEWLINE | NEWLINE, ( code-rows | code-attributes ), "end", NEWLINE ) ;
@@ -4146,8 +4166,11 @@ the destination on refusal, including a zero divisor, an unrepresentable
 result or an invalid shift count. Signed quotient truncates toward zero.
 Signed right shift extends the sign bit. Comparisons respect the operands'
 signedness. Wrapping arithmetic, masked shifts and bitwise operations
-require the full integer domain. In logical word expressions, `<<%` and
-`>>%` reduce the count modulo 64. Ordinary shifts check the count.
+require the full integer domain. Logical procedures accept a count of
+any integer type. With data of width `w`, `<<` and `>>` require
+`0 ≤ count < w`, and `<<%` and `>>%` use the count modulo `w`.
+For word data `w = 64`. For example, if `x:i8` is −128 and `k:word`
+is 9, `x >>% k` is −64 and `x >> k` refuses.
 
 Prefix `~x` evaluates `x` once and flips every bit of its integer type
 before any conversion to the destination. For a `u8` equal to 1,
@@ -4576,7 +4599,18 @@ Adjacent field names share the type after the colon. In the
 the record. Construct it with `Interval(lo, hi)` and read
 `limits.lo` and `limits.hi`.
 
-In a [mixed module](examples/mixed-records.vive), each bare record
+A public, unmarked record whose fields all use unshadowed `word`,
+`bool` or integer widths is available to both value and place
+functions. For example, if `types` exports
+`pub record Count { value:word; }`, import it with `import types as t;`
+and construct it with `c := t.Count(n);`. A value function can
+`return c.value;`. A place function can consume `c` with
+`unpack(c, out);`. The place declaration preserves field order and
+has the ordinary record permissions. The rule also applies through
+a package interface. Layout modifiers, field markers and nominal
+field types keep their own contracts.
+
+In a [mixed module](examples/mixed-records.vive), each remaining bare record
 has its own layout. A value use also selects the records reached
 through that record’s fields. Declaration order does not affect
 the choice. Place records with explicit layout markers, type
@@ -5954,7 +5988,7 @@ or the loader stages its files for a build.
 
 If a `std.` import has no project file or editor overlay, the loader searches the installed [value modules](../std/README.md) and then the Core library. A project file with the wrong module name is an error. An indented file import such as `import std/vector.vive` still selects the Core library when the local file is absent.
 
-A bundled value module selects its installed Core provider. The loader checks all selected roots in one import closure. A project copy of a module can declare the same name without selecting that provider. An explicit `--core-library` in a Surface command replaces the whole selection. When the emitted Core file still imports Surface modules, its [`providers` directive](../../core/spec/SPEC.md#importing-files-modules-and-procedures) preserves an explicit selection after relocation. A fully lowered value client imports its selected roots directly. Direct Core admission records the same roots as dependencies for replay. When two import paths reach the same physical value module, their ordered provider selections must agree after resolving paths and removing duplicates.
+A bundled value module selects its installed Core provider. The loader checks all selected roots in one import closure. A project copy of a module can declare the same name without selecting that provider. An explicit `--core-library` in a Surface command replaces the whole selection. When the emitted Core file still imports Surface modules, its [`providers` directive](../../core/spec/SPEC.md#importing-files-modules-and-procedures) preserves an explicit selection after relocation. A single export or group that still imports Surface modules retains per-module inference unless the caller selects providers explicitly. Inference requires the original installation. A fully lowered value client imports its selected roots directly. Direct Core admission records the same roots as dependencies for replay. When two import paths reach the same physical value module, their ordered provider selections must agree after resolving paths and removing duplicates.
 
 Imports precede declarations. A qualified name selects a public member of the bound module. Prelude and local names are unqualified. A qualifier named `core` follows ordinary lookup when it names an import. Duplicate qualifiers, duplicate public names within a module and ambiguous names are errors. Native grants belong to the host contract.
 
@@ -6272,6 +6306,15 @@ precedence. Write the input modes in the list. The result takes its
 type from the method, including the loan source under its local name.
 For a method returning `ref<word>@first`, the example borrows the first
 input `x`. Borrowing `y` fails the origin check.
+The input list expands named signatures before binding the result's
+lenders. Given `signature Loan data:ref<word>` and
+`signature Pair ..left:Loan ..right:Loan`, write
+`fn(..Pair) => &left.data` or put `return &left.data` in a block
+after `fn(..Pair) =>`. If the method takes `..Pair`, its inherited
+input names include the same qualified paths in both body forms.
+An input group of the method shadows the enclosing group of the same name.
+For example, the method can borrow `left.box.data` while its caller uses
+`left.box` as a word.
 [Renamed inputs and result loan](../../core/tests/integration/source_forms/logical_calls/declarations.py)
 
 #### Inspecting a checked declaration
@@ -8053,7 +8096,7 @@ Each target advertises supported numeric families, layouts, foreign capabilities
 #### Build an executable with fixed inputs
 
 <a id="s-build-001"></a>
-**S-BUILD-001 - Size optimization for standalone builds.** `./surface/vive build` binds scalar inputs at build time. For a framed procedure, the generated `main` preserves its protocol grants and whether its result is live on each exit. The resulting executable emits Core observation JSON with raw word payloads. Use [`run`](#s-tool-001) for Surface JSON or [`build-lib`](#s-build-002) for arguments supplied at each call.
+**S-BUILD-001 - Size optimization for standalone builds.** `./surface/vive build` binds scalar inputs at build time. A framed scalar entry has raw word slots and one initially vacant result. Bind the resolved live inputs in declaration order. The result can occur anywhere and may get its type from an exit. The generated `main` preserves its protocol grants and whether its result is live on each exit. The resulting executable emits Core observation JSON with raw word payloads. Use [`run`](#s-tool-001) for Surface JSON or [`build-lib`](#s-build-002) for arguments supplied at each call.
 
 `--opt s` selects `-Os` and removes unused sections at link time. Linux uses separate function and data sections with `--gc-sections`. macOS uses `-dead_strip`. The other optimization levels are `0` and `2` (default). All strategies MUST preserve the observation protocol and program outcomes. Unsupported flags must fail without silently switching strategies. The driver compiles and links to a temporary file beside the destination, sets executable permissions and renames it into place. A compiler or linker failure preserves any existing target's bytes and permissions. [Native build driver](../../core/Vive/Surface/Driver/Native.lean) · [Size and publication cases](../tests/build/size/README.md)
 

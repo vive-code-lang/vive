@@ -24,7 +24,7 @@ theorem Profile.make_iff (h : Profile p.records) (roots : List Ty) :
   exact ⟨And.left,fun defined_=>⟨defined_,fun ⟨t,_,cycle⟩=>h.acyclic t cycle⟩⟩
 
 theorem Profile.declared (run : Check.checkDeclarations p locals mode = .ok rs) (lex : Separate p.records) : Profile rs :=
-  ⟨Check.records_admitted run,Inline.declarations run,NativeLayout.declared run,lex.perm (Check.declaration_records run)⟩
+  ⟨(Check.records_checked run).admitted,Inline.declarations run,NativeLayout.declared run,lex.perm (Check.declaration_records run)⟩
 
 theorem Profile.prepared (run : Admission.prepareBindings p mode deps memo excluded = .ok unit) (lex : Separate p.records) :
     Profile unit.checked.records := by

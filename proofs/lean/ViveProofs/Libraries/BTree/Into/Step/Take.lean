@@ -36,10 +36,10 @@ theorem consume (g : Layout p q) (ok : Consuming v s x) (active : x.live)
   refine remove_ (b:=b) v s ok.items member (g.body.site 10) rfl rfl ?_
   cases b
   · refine At.zero (g.body.site 11) 0 rfl (fun _ => ?_) (fun bad => (bad rfl).elim)
-    refine At.write (g.body.site 12) 9 t.used.toUInt64 rfl (At.jump (g.body.site 13) ?_)
+    refine At.set (g.body.site 12) t.used.toUInt64 rfl (At.jump (g.body.site 13) ?_)
     exact At.rebase close_ rfl
   · refine At.zero (g.body.site 11) 1 rfl (fun _ => (by contradiction)) (fun _ => ?_)
-    refine At.write (g.body.site 14) 10 t.used.toUInt64 rfl ?_
+    refine At.set (g.body.site 14) t.used.toUInt64 rfl ?_
     exact At.rebase close_ rfl
 
 end Step

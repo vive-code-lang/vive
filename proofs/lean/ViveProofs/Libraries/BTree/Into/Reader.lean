@@ -39,7 +39,7 @@ theorem worker (g : Layout p q b) (fit : Fits v z) (ok : Consuming v s x) :
     let val := Step.output v x b
     apply Produces.returns
     refine Produces.start g.body (n:=3) (s:=a) ?_ rfl
-    refine At.write (g.body.site 0) 2 (dir b) rfl ?_
+    refine At.set (g.body.site 0) (dir b) rfl ?_
     refine At.call g.target (g.body.site 1) (fun z => (z.set 0 (some (value v out y))).set 1 val) ran rfl
       (by exact Nat.le_refl 3) (restore_pair (by simp) (by simp) rfl) ?_
     cases decide x.live

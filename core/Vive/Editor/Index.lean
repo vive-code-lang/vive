@@ -27,6 +27,8 @@ structure Symbol where
   /-- Navigation only needs the location. Share the rendered signature
       between hover, completion and signature help when requested. -/
   presentation : Thunk Presentation := .pure default
+  /-- Source sites of formal places for calls with named arguments. -/
+  formalSites : Thunk (Std.HashMap String Location) := .pure {}
   typeName : String := ""
   placeType? : Option Core.Ty := none
 
@@ -131,6 +133,11 @@ def Index.resolveCall? (i : Index) (callee : Token) (name : String) : Option (St
   let s ← i.methodSites[p]?
   guard (s.kind == .function && (i.doc.before (i.doc.stop callee)).1 == name)
   return (s.name,s)
+
+/-- An abbreviated ordinary call uses the declaration key. Methods
+    and module-qualified calls keep the spelling selected in this file. -/
+def Symbol.callKey (s : Symbol) (written selected : String) :=
+  if written == selected && s.name == selected then s.target else selected
 
 def recordName : Core.Ty → String
   | .ref t => recordName t

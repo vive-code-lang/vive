@@ -45,8 +45,10 @@ fn increment(edit rows:mutview<Item<word>>, i:word) -> value:word
   rows[i].amount += 1
   return rows[i].amount
 """
+    carrier = ("type Items = Writable<Item<word>>\ntype Writable<T> = mutview<T>\n"
+               + forward.replace("mutview<Item<word>>", "Items"))
     packed = PACKED.read_text()
-    for text, accepted in ((fields, True), (escape, True), (window, True), (forward, True),
+    for text, accepted in ((fields, True), (escape, True), (window, True), (forward, True), (carrier, True),
                            (packed, True), (packed.replace('2,2', '1,2'), False),
                            (packed.replace('3..5', '2..4'), False),
                            (slice_loan.replace('view<', 'mutview<'), False),

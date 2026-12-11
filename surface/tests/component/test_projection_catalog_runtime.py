@@ -10,8 +10,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from surface.tests.fixtures.ordering import provider_interface
+
 e = import_module('surface.tests.projection-catalog.runtime')
-provider = import_module('surface.tests.component.test_host_algorithm_receiver')
 FROZEN = e.contracts()
 REVISION, BUILD = '1' * 40, '2' * 40
 TOOLS = dict(python='/synthetic/python', lake='/synthetic/lake', rustc='/synthetic/rustc', target='x86_64-unknown-linux-gnu')
@@ -20,7 +21,7 @@ RELATIVE = '.local/object-model-research/synthetic-projection-runtime'
 
 
 def interface(export=False):
-    value = provider.interface()
+    value = provider_interface(FROZEN['source_plan']['host_schema'])
     if export:
         formals = [dict(name='mode', ty={'kind': 'word'}, entry=True, ok=True, err=True)]
         formals += [dict(name=name.lower(), ty={'kind': 'host-record', 'name': name}, entry=True,

@@ -63,7 +63,7 @@ theorem split (body : Body q atBody 2) (mid : Nat) (fits : mid < UInt64.size) :
   refine Resident.testLE (body.site 1) fits v.sized rfl rfl ?_ ?_
   · intro ok
     refine interval (v := v) (i := 0) (k := mid) (body.site 2) (by omega) rfl rfl rfl ?_
-    refine At.compute (body.site 3) 5 (Library.word_sub ok) rfl ?_
+    refine At.bin (body.site 3) (Library.word_sub ok) rfl ?_
     refine interval (v := v) (i := mid) (k := v.n-mid) (body.site 4) (by omega) rfl rfl rfl ?_
     rw [middle,if_pos ok]
     exact deliver (body.site 5) rfl
@@ -77,7 +77,7 @@ theorem first (body : Body q firstBody 1) : Publishes p pol q m (pair v) (head v
   refine lookup (v := v) (i := 0) (body.site 0) (by decide) rfl rfl ?_ ?_
   · intro nonempty
     refine length (body.site 1) (v := v) rfl ?_
-    refine At.compute (body.site 2) 3 (Library.word_sub (a := v.n) (b := 1) nonempty) rfl ?_
+    refine At.bin (body.site 2) (Library.word_sub (a := v.n) (b := 1) nonempty) rfl ?_
     refine interval (v := v) (i := 1) (k := v.n-1) (body.site 3) (by omega) rfl rfl rfl ?_
     rw [head,if_pos nonempty]
     exact deliver (body.site 4) rfl
@@ -94,7 +94,7 @@ theorem last (body : Body q lastBody 1) : Publishes p pol q m (pair v) (tail v) 
     rw [tail,if_neg (by omega)]
     exact At.finish (body.site 7) (pair v none) rfl ⟨rfl,rfl,rfl⟩
   · intro has
-    refine At.compute (body.site 2) 3 (Library.word_sub (a := v.n) (b := 1) (by omega)) rfl ?_
+    refine At.bin (body.site 2) (Library.word_sub (a := v.n) (b := 1) (by omega)) rfl ?_
     refine fetch (v := v) (i := v.n-1) (body.site 3) (by omega) rfl rfl ?_
     refine interval (v := v) (i := 0) (k := v.n-1) (body.site 4) (by omega) rfl rfl rfl ?_
     rw [tail,if_pos (by omega)]

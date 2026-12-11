@@ -17,11 +17,16 @@ def Replacement.original (edit : Replacement) (offset : Nat) : Nat :=
   else if offset < edit.start + edit.inserted then edit.start
   else offset - edit.inserted + edit.removed
 
-/-- A forwarded expression can contain a private place and a literal
-    member with the same spelling. Keep the member name at its offset. -/
+/-- A member uses the authored spelling. Before a colon, the parser
+    chooses between a private declaration and a callee's label. -/
+inductive LocalUse where
+  | place
+  | member (name : String)
+  | label (name : String)
+
 structure LocalMark where
   width : Nat
-  member? : Option String := none
+  use : LocalUse := .place
 
 abbrev LocalMarks := List (Nat × LocalMark)
 
@@ -59,6 +64,20 @@ structure RowOrigin where
 def RowOrigin.column (origin : RowOrigin) (col : Nat) :=
   origin.changes.foldl (fun offset edit => edit.original offset) (col - 1) + 1
 
+/-- A single colon marks a name. A code qualifier or initializer
+    marker belongs to the surrounding expression. -/
+def Substitution.labelAt (s : String) (i : String.Pos) : Bool :=
+  if _h : i.byteIdx < s.utf8ByteSize then
+    let c := s.get i
+    if c == ':' then
+      let next := s.get (s.next i)
+      !(next == ':') && !(next == '=')
+    else if c.isWhitespace then labelAt s (s.next i)
+    else false
+  else false
+termination_by s.utf8ByteSize-i.byteIdx
+decreasing_by exact Nat.sub_lt_sub_left _h (s.lt_next i)
+
 /-- A member follows a single dot or paired colons. A double dot
     introduces a range or forwarded inputs. -/
 private def selected (s : String) (i : String.Pos) : Bool :=
@@ -74,9 +93,12 @@ decreasing_by exact s.prev_lt_of_pos i _h
 /-- Only the declaring fragment can tag a bare private selector.
     A passed field expression keeps a tag it already acquired. -/
 def LocalRow.annotate (scope : LocalRow) (suffix key : String) (declared : Bool) (mark : LocalMark) : LocalMark :=
-  if declared && key.front != '{' && suffix.get ⟨key.utf8ByteSize⟩ != '{' &&
-      selected scope.source ⟨scope.source.utf8ByteSize - suffix.utf8ByteSize⟩
-    then {mark with member? := some key} else mark
+  if !declared || key.front == '{' || suffix.get ⟨key.utf8ByteSize⟩ == '{' then mark
+  else if selected scope.source ⟨scope.source.utf8ByteSize - suffix.utf8ByteSize⟩ then
+    {mark with use := .member key}
+  else if Substitution.labelAt suffix ⟨key.utf8ByteSize⟩ then
+    {mark with use := .label key}
+  else mark
 
 /-- The replacement identifies the exact width of the registered private
     root. A lexical word may continue into an adjacent literal suffix. -/

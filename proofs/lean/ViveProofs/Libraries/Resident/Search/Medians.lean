@@ -23,9 +23,9 @@ private theorem median (len : lo < stop ∧ stop < hi) (b : Bank) :
   obtain ⟨_,ok,_,_,ran,ys,rfl,rfl,valid,deny,ranked⟩ := recurse
   have changed : Edits lo hi (w.read xs) (w.read ys) := ranked.edits.extend (Nat.le_refl _) (Nat.le_of_lt len.2)
   have size := w.sized
-  refine At.compute (g.body.site 17) 18 (Library.word_sub (Nat.le_of_lt len.1)) rfl ?_
-  refine At.compute (g.body.site 18) 19 (half (j := stop-lo) (by omega)) rfl ?_
-  refine At.compute (g.body.site 19) 17 (add ((stop-lo)/2) lo) rfl ?_
+  refine At.bin (g.body.site 17) (Library.word_sub (Nat.le_of_lt len.1)) rfl ?_
+  refine At.bin (g.body.site 18) (half (j := stop-lo) (by omega)) rfl ?_
+  refine At.bin (g.body.site 19) (add ((stop-lo)/2) lo) rfl ?_
   refine At.call g.search (g.body.site 20) (·.set 0 (w.root ys)) ran rfl (by exact Nat.le_refl 8)
     (restore_set (by simp) rfl) ?_
   cases ok with

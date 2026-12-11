@@ -51,7 +51,7 @@ private theorem edges (wide : 2 ≤ mid-lo ∨ 2 ≤ hi-mid) (s : Bank) :
     PC p pol t 17 m (lengths w xs lo mid hi s) (result w xs lo mid hi m) := by
   have top := h.size
   obtain ⟨_,v,ran,post⟩ := cmp.direct pol m xs h.valid (hi-1) lo (by omega) (by omega)
-  refine At.compute (g.body.site 17) 11 (word_sub (show 1 ≤ hi by omega)) rfl ?_
+  refine At.bin (g.body.site 17) (word_sub (show 1 ≤ hi by omega)) rfl ?_
   refine At.call g.cmp (g.body.site 18) (·.set 8 (v.map Value.word)) ran rfl (by exact Nat.le_refl 7)
     (restore_set (by simp) rfl) ?_
   cases v with
@@ -70,8 +70,8 @@ theorem out_of_order (lower : Below w.order true (w.read xs mid) (w.read xs (mid
   have top := h.size
   have limit := w.sized
   have one : 1 < UInt64.size := by decide
-  refine At.compute (g.body.site 11) 9 (word_sub h.facing.lower) rfl ?_
-  refine At.compute (g.body.site 12) 10 (word_sub h.facing.upper) rfl ?_
+  refine At.bin (g.body.site 11) (word_sub h.facing.lower) rfl ?_
+  refine At.bin (g.body.site 12) (word_sub h.facing.upper) rfl ?_
   refine testEq (g.body.site 13) rfl rfl (show mid-lo < UInt64.size by omega) one ?_ ?_
   · intro first
     change mid-lo = 1 at first

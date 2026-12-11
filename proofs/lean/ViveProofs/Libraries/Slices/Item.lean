@@ -81,7 +81,7 @@ theorem last (body : Body q lastBody 1) : Publishes p pol q m (args v) (v.item? 
   apply Produces.returns
   refine Produces.start body (s := Bank.empty.set 0 v.slot) (n := 3) ?_ rfl
   refine length (body.site 0) (v := v) rfl ?_
-  refine At.compute (body.site 1) 2 asWord rfl ?_
+  refine At.bin (body.site 1) asWord rfl ?_
   exact pick (i := j) (v := v) (fields := args v) (body.site 2) (body.site 3) (body.site 4) (UInt64.toNat_lt _) rfl rfl rfl fun _ => rfl
 
 theorem empty (body : Body q emptyBody 1) : Decides p pol q m (args v) (v.n = 0) := by

@@ -45,28 +45,27 @@ theorem installed (eq : Agree m s t) : Agree m (s.set! i u) (t.set! i u) := by
   apply (eq.set i u).widen
   exact List.all_eq_true.mpr (fun _ hit => List.contains_iff_mem.mpr (List.mem_filter.mp hit).1)
 
-def expose (mask : Hidden) (slot : Banks.Stamp) :=
-  let (i,ty,kept) := slot
-  if kept then mask else if ty == Ty.word || ty == Ty.owner then mask.reveal i else mask
+def expose (mask : Hidden) (slot : ValueInputs.BankSlot) :=
+  if slot.held then mask else if ValueInputs.bankType slot.ty then mask.reveal slot.index else mask
 
-open Correspondence.Scheduling (bankLayout)
+open ValueInputs (BankSlot bankLayout)
 def swept (d : Proc) (m : Hidden) := (bankLayout d).foldl expose m
 
 def Updated (mask : Hidden) (s t : Swept) :=
   s.rows = t.rows ∧ s.memory = t.memory ∧ Agree mask s.slots t.slots
 
-private theorem transition (u : Stamp) (prev : Updated m x y) :
+private theorem transition (u : BankSlot) (prev : Updated m x y) :
     Updated (expose m u) (flush keys_ x u) (flush keys_ y u) := by
   obtain ⟨rows,mem,values⟩ := prev
   rcases u with ⟨i,ty,kept⟩
-  simp only [expose,flush]
+  simp only [expose,flush,Scheduler.Sweep.step]
   split
   · exact ⟨by rw [rows],mem,values⟩
   · split
     · exact ⟨rows,by rw [mem]; exact releases values,values.clear i⟩
     · exact ⟨rows,mem,values⟩
 
-private theorem loop (xs : List Stamp) (current : Updated m x y) :
+private theorem loop (xs : List BankSlot) (current : Updated m x y) :
     Updated (xs.foldl expose m) (xs.foldl (flush keys_) x) (xs.foldl (flush keys_) y) := by
   induction xs generalizing m x y with
   | nil => exact current

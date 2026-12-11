@@ -78,7 +78,6 @@ theorem bank (ds : Relabel) : Scheduler.runBank cfg (ds.leaf a) w op y n =
     · rfl
     · simp only [↓reduceIte]
       cases op
-      case cleanup => apply binds; intro value; rfl
       all_goals repeat' first | rfl | contradiction | split
   · rfl
 

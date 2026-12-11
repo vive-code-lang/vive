@@ -1,35 +1,27 @@
 """Public-nominal formal returns keep closure, custody and visibility distinct."""
 from contextlib import contextmanager
-import importlib.util
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
+from surface.tests.fixtures.core import CoreTestCase, provider_interface
+from surface.tests.fixtures.sources import load_fixture
 from surface.tests.native import Diagnostic, Provider, export, load
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/modules/public-envelope-returns'
 PROVIDER = ROOT/'surface/tests/resources/buffered-writer/uncertainty/provider.vive'
-spec = importlib.util.spec_from_file_location('public_envelope_return_sources', PACKET/'sources.py')
-sources = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sources)
+sources = load_fixture('public_envelope_return_sources', PACKET / 'sources.py')
 CASES = json.loads((PACKET/'CASES.json').read_text())
 NEGATIVES = json.loads((PACKET/'NEGATIVES.json').read_text())['rows']
 
 
-class PublicEnvelopeReturns(unittest.TestCase):
+class PublicEnvelopeReturns(CoreTestCase):
     @classmethod
     def setUpClass(cls):
-        # Use the actual prebuilt declaration reader, never a synthetic interface
-        # or an implicit compiler/dependency build.
-        result = subprocess.run([ROOT/'core/.lake/build/bin/declarations', '--snapshot', PROVIDER],
-                                capture_output=True, text=True, timeout=120)
-        if result.returncode:
-            raise RuntimeError('declarations actual exit '+str(result.returncode)+'\n'+result.stderr)
-        cls.provider = Provider.for_source(PROVIDER, json.loads(result.stdout)['interface'])
+        cls.interface = provider_interface(PROVIDER)
 
     @contextmanager
     def checked(self, treatment='candidate', client='a', *, policy=False, row=None,
@@ -43,16 +35,8 @@ class PublicEnvelopeReturns(unittest.TestCase):
             else:
                 entry = sources.materialize(graph, repo=ROOT, treatment=treatment, client=client)
             # Keep all authored files alive through API/context/export requests.
-            provider = Provider.for_source(PROVIDER, self.provider.interface, output_directory=graph)
+            provider = Provider.for_source(PROVIDER, self.interface, output_directory=graph)
             yield load(graph/'writer_policy.vive' if policy else entry, provider), graph
-
-    def core_admits(self, core, graph, label):
-        target = graph/(label+'.vive')
-        target.write_text(core)
-        result = subprocess.run([ROOT/'core/.lake/build/bin/vive', 'check', target],
-                                capture_output=True, text=True, timeout=120)
-        self.assertEqual(result.returncode, 0,
-                         'Core actual exit '+str(result.returncode)+'\n'+result.stdout+result.stderr)
 
     def test_both_importing_clients_preserve_scalar_apis_and_real_core_admission(self):
         for treatment in ('control', 'candidate'):
@@ -73,7 +57,7 @@ class PublicEnvelopeReturns(unittest.TestCase):
                     for mode in ('inline', 'shared'):
                         core, mappings = export(checked, 'run', calls=mode)
                         self.assertTrue(mappings)
-                        self.core_admits(core, graph, mode)
+                        self.check_emitted(core, graph, mode)
 
     def test_selected_public_policy_api_is_closed_and_native_relay_refuses(self):
         for treatment, entry in (('control', 'validate'), ('candidate', 'relay')):
@@ -122,7 +106,7 @@ class PublicEnvelopeReturns(unittest.TestCase):
             for mode in ('inline', 'shared'):
                 core, mappings = export(checked, 'run', calls=mode)
                 self.assertTrue(mappings)
-                self.core_admits(core, graph, 'local-'+mode)
+                self.check_emitted(core, graph, 'local-'+mode)
                 with self.assertRaises(Diagnostic) as caught:
                     export(checked, 'local_relay', calls=mode)
                 # Private entry interception alone is not public owning-ABI evidence.

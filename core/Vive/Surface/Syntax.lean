@@ -55,9 +55,18 @@ def Parser.rangeSource : Parse Expr := do
   while ← accept "." do source := .field source (← identifier)
   return source
 
+/-- In `..a ..b`, the second marker belongs to the next operand.
+    A suffix as in `..a..` requests lexical fallback. -/
+def Parser.hasFallback (s : Cursor) (marker : Token) : Bool :=
+  marker.text == ".." &&
+    let prev := s.tokens[s.pos-1]!
+    (prev.line == marker.line && prev.endColumn >= marker.column) ||
+      !s.tokens[s.pos+1]?.any fun next =>
+        next.line == marker.line && next.column == marker.endColumn && Identifier.valid next.text
+
 def Parser.projectedArgument (gap : Token) : Parse Expr := do
   let source ← Parser.rangeSource
-  if (← peek).text == ".." then return .binary gap source (.name (← take))
+  if Parser.hasFallback (← get) (← peek) then return .binary gap source (.name (← take))
   return .field source gap
 
 def Parser.windowPrefix? (logical : Bool) : Parse (Option Token) := do

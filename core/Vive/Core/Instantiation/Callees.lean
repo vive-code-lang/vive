@@ -33,9 +33,10 @@ def Checked.indexedCallees (p : Checked) (index : Std.HashMap String CheckedProc
 structure MethodReader where
   lookup : String → Option ProcedureBindings
   select : List ProcInstance → Result (List ProcInstance)
+  selectMethod : ProcInstance → Result ProcInstance
 
 abbrev Checked.methodReader (p : Checked) (_width : Nat) : MethodReader :=
-  ⟨fun n => p.methods.lookup n, p.selectCallees⟩
+  ⟨fun n => p.methods.lookup n, p.selectCallees, p.selectMethod⟩
 
 private def preparedMethods (p : Checked) (width : Nat) : MethodReader :=
   let index := (p.methods.index width).read
@@ -44,6 +45,7 @@ private def preparedMethods (p : Checked) (width : Nat) : MethodReader :=
     p.checkMethodBounds i target
     return target
   { lookup := index.lookup
+    selectMethod := select
     select := fun sites => if p.methods.isEmpty then .ok sites else sites.mapM select }
 
 @[csimp] private theorem reader_eq : Checked.methodReader = preparedMethods := rfl

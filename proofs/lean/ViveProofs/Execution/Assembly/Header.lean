@@ -37,7 +37,7 @@ private theorem shaped (ok : Admitted d rs vs) (asm : d.nativeLeaf = some (.asse
   obtain ⟨_,_,_,live,_⟩ := ok.frame
   refine ⟨empty,fun s hit => (live s hit).1,?_⟩
   intro s hit
-  have done := Check.forM_ok run hit
+  have done := Result.forM_ok run hit
   simp only [Foreign.checkScopedParam,asm,Bool.false_and,Bool.false_eq_true,↓reduceIte] at done
   obtain ⟨_,param,_⟩ := bind_ok done
   exact parameter ok.2.1 asm param

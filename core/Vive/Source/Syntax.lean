@@ -41,6 +41,10 @@ structure Procedure where
   cold : Bool
   deriving Repr, Inhabited
 
+/-- Actions in unwind order. Each runs on refusal. The flag also
+    selects it on success, as when restoring an edited field. -/
+abbrev LabelCleanup := List (Bool × List String)
+
 /-- One complete top-level declaration. Block bodies retain their lexical
     lines; interpretation of a table row, frame field or instruction belongs
     to the declaration which owns it. -/
@@ -62,6 +66,8 @@ structure Declaration where
   sourceSlots : List (String × String) := []
   /-- Lexical place aliases at authored labels, before Core resolves its slots. -/
   labelPlaces : List (String × List (String × String)) := []
+  /-- Only labels inside a scope with pending cleanup need a snapshot. -/
+  labelCleanup? : Option (List (String × LabelCleanup)) := none
   /-- Resolved arithmetic for an authored logical body. Moving the body
       can pin the mode at this column if it was inherited. -/
   wordArithmetic : Option ArithmeticMode := none

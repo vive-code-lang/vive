@@ -6,16 +6,13 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/resources/outcome-match-sites'
 
 
-class ResourceOutcomeSites(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class ResourceOutcomeSites(CoreTestCase):
     def test_both_exact_actors_keep_API_and_checked_Core_in_both_modes(self):
         cases = json.loads((PACKET / 'CASES.json').read_text())
         with tempfile.TemporaryDirectory() as temporary:

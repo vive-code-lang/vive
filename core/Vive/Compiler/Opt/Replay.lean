@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Tables
 import Vive.Compiler.Load
 import Vive.Compiler.Correspondence.Equality
 import Vive.Compiler.Opt.Frame
@@ -34,7 +35,7 @@ private def Snapshot.source (s : Snapshot) : Result Checked := do
   let files : Source.Files := {
     texts
     lexicalTexts := Std.HashMap.ofList s.lexicalSources.toList
-    dependencies := Std.HashMap.ofList (s.modules.toList.map fun m => (m.origin,m.dependencies))
+    dependencies := Analysis.toMapArray s.modules fun m => (m.origin,m.dependencies)
   }
   let captures := s.modules.filterMap (fun m => m.surface.map (m.origin,·))
   Compiler.fromFiles (← files.restore captures)

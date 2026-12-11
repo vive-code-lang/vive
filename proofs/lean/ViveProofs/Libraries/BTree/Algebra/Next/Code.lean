@@ -105,7 +105,7 @@ theorem finish {t : Trees} {c : State} (g : Layout p q pr) (d : State) (out : Op
     At p pol q 10 (if out.isSome then 25 else 27) m (bank t d out s) (post t c m) := by
   cases out with
   | none =>
-    refine At.write (g.body.site 27) 6 7 rfl ?_
+    refine At.set (g.body.site 27) 7 rfl ?_
     refine Records.pack (g.body.site 28) (fields t (stopped d)) rfl ?_
     exact At.finish (g.body.site 29) (args t (stopped d) none) rfl
       ⟨stopped d,none,rfl,rfl,rfl,Good.done ok.ca ok.cb,same,effect,fun _ => rfl⟩

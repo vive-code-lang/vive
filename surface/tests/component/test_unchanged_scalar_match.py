@@ -2,11 +2,11 @@
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.fixtures.core import CoreTestCase
+from surface.tests.native import Diagnostic, load
 
 ROOT=Path(__file__).resolve().parents[3]
 PACKET=ROOT/'surface/tests/resources/unchanged-scalar-match'
@@ -17,22 +17,7 @@ LIST_ADOPTION=json.loads((ROOT/'surface/tests/resources/ordinary-duty-matches/AD
 SCOPED_ADOPTION=json.loads((ROOT/'surface/tests/resources/scoped-duty-matches/ADOPTION.json').read_text())
 
 
-class UnchangedScalarMatch(unittest.TestCase):
-    def core_admits(self,path):
-        run=subprocess.run([ROOT/'core/.lake/build/bin/vive','check',path],capture_output=True,text=True,timeout=120)
-        self.assertEqual(run.returncode,0,f'actual Core exit {run.returncode}\n{run.stdout}{run.stderr}')
-
-    def provider(self,path,directory):
-        self.core_admits(path)
-        run=subprocess.run([ROOT/'core/.lake/build/bin/declarations','--snapshot',path],capture_output=True,text=True,timeout=120)
-        self.assertEqual(run.returncode,0,f'provider actual exit {run.returncode}\n{run.stdout}{run.stderr}')
-        return Provider.for_source(path,json.loads(run.stdout)['interface'],output_directory=directory)
-
-    def checked_Core(self,checked,directory,label):
-        for mode in ('inline','shared'):
-            core,mapping=export(checked,'run',calls=mode);self.assertTrue(mapping)
-            path=directory/(label+'-'+mode+'.vive');path.write_text(core);self.core_admits(path)
-
+class UnchangedScalarMatch(CoreTestCase):
     def test_both_frozen_cohorts_preserve_selected_API_and_actual_Core(self):
         with tempfile.TemporaryDirectory() as directory:
             directory=Path(directory);library=self.provider(ROOT/COHORTS[0]['provider'],directory)
@@ -43,7 +28,7 @@ class UnchangedScalarMatch(unittest.TestCase):
                     with self.subTest(cohort=ordinal,treatment=treatment):
                         checked=load(PACKET/file,library)
                         self.assertEqual(checked.api(cohort['api_entry']),expected)
-                        self.checked_Core(checked,directory,str(ordinal)+'-'+treatment)
+                        self.check_exports(checked,directory,str(ordinal)+'-'+treatment)
 
     def test_ten_fences_each_have_an_admitted_control(self):
         self.assertEqual(len(FENCES['rows']),10)
@@ -74,7 +59,7 @@ class UnchangedScalarMatch(unittest.TestCase):
                         self.assertEqual(adoption['expected'],'admit')
                         self.assertIsNone(adoption['current_code'])
                         checked=load(path,library,source=row['candidate'])
-                        self.checked_Core(checked,directory,'adopted-'+row['id'])
+                        self.check_exports(checked,directory,'adopted-'+row['id'])
                         continue
                     if row['id'] in {'hidden-external-provider','hidden-resource-callee','owner-reference-through-borrow'}:
                         load(path,library,source=row['candidate'])
@@ -89,7 +74,7 @@ class UnchangedScalarMatch(unittest.TestCase):
             directory=Path(directory);library=self.provider(ROOT/COHORTS[0]['provider'],directory)
             checked=load(directory/'shadow.vive',library,source=FENCES['shadow_positive'])
             self.assertEqual(checked.api('run')['functions'],COHORTS[0]['api_literal']['functions'])
-            self.checked_Core(checked,directory,'shadow')
+            self.check_exports(checked,directory,'shadow')
 
     def test_every_sequential_and_nested_site_is_certified(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -97,7 +82,7 @@ class UnchangedScalarMatch(unittest.TestCase):
             for label in ('multiple_positive','nested_positive'):
                 with self.subTest(case=label):
                     checked=load(directory/(label+'.vive'),library,source=FENCES[label])
-                    self.checked_Core(checked,directory,label)
+                    self.check_exports(checked,directory,label)
 
     def test_exact_two_historical_refusals_are_adopted_without_rewriting_bytes(self):
         historical=ROOT/ADOPTION['historical_fixture']
@@ -114,7 +99,7 @@ class UnchangedScalarMatch(unittest.TestCase):
                 checked=load(directory/'adopted.vive',library,source=row['candidate'])
                 control=load(directory/'control.vive',library,source=row['control'])
                 self.assertEqual(checked.api('run'),control.api('run'))
-                self.checked_Core(checked,directory,adoption['id'])
+                self.check_exports(checked,directory,adoption['id'])
 
 
 if __name__=='__main__':unittest.main()

@@ -32,6 +32,13 @@ def expandFrame (file : Option String) (source : String) (families : Surface.Fra
     return expanded.map fun e => {e with localFamilyFile}
   else pure none
 
+/-- Braced declarations are parsed before imports supply symbolic counts.
+    Apply the dimension bindings without rebinding their published names. -/
+def Module.bindCounts (m : Module) (types : Surface.Frame.TypeNames) : Module :=
+  let sizes : Surface.Frame.TypeNames := {
+    bindings := types.bindings.filter (fun key _ => key.startsWith (Surface.Frame.TypeNames.dimensionKey ""))}
+  if sizes.isEmpty then m else {m with declarations := m.declarations.map (fun d => sizes.declaration d)}
+
 /-- Already parsed module headers supply the same lexical information as the
     line-oriented declaration pass, including forward references. -/
 def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String FrameInterface := do

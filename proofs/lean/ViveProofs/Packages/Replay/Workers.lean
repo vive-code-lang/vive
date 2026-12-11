@@ -30,12 +30,13 @@ variable (h : Revision p q reads)
 include h
 
 theorem site (checked : Providers.Indexed p named) (within : Within (named.map Prod.fst) reads) (m : value ∈ named) :
-    providerSite p p.proceduresByName symbols value = providerSite q q.proceduresByName symbols value := by
+    providerSite p (p.methodReader named.length) p.proceduresByName symbols value =
+      providerSite q (q.methodReader named.length) q.proceduresByName symbols value := by
   obtain ⟨i,name⟩ := value
   have inside : i ∈ named.map Prod.fst := List.mem_map.mpr ⟨(i,name),m,rfl⟩
   have ready := checked.covers.resolved i inside
   obtain ⟨body,xs,lookup,scan,exact_⟩ := ready.sites
-  unfold providerSite
+  unfold providerSite Checked.methodReader
   simp only [←h.bound (within i inside),index lookup,scan,h.records]
   apply bind_same
   intro calls read

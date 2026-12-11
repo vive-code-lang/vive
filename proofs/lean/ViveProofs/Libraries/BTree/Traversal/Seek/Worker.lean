@@ -30,7 +30,7 @@ private theorem publish : End p pol q mem x orig k (answer x k pol (needed v z) 
   obtain ⟨_,out,done,advanced,eq⟩ := Side.worker (pol:=pol) (m:=mem) w.run_.step v s x.reverse k 0 ready
   let mid := (((base x u).set 11 none).set 12 none).set 4 (some s.value)
   refine At.advance (w.body.site 35) (ok:=true) (t:=mid) (after:=mem) rfl ?_
-  refine At.write (w.body.site 36) 5 0 rfl ?_
+  refine At.set (w.body.site 36) 0 rfl ?_
   refine At.call w.run_.side (w.body.site 37) (fun b => (b.set 4 (some out.value)).set 5 (reg (handleAt v x.reverse k)))
     done rfl (by exact Nat.le_refl 4) (restore_pair (by simp) (by simp) rfl) ?_
   refine Resident.dropRef (w.body.site 38) v.table rfl ?_
@@ -78,8 +78,8 @@ theorem worker : ∃ fuel out mem, Returns p pol fuel (Machine.frame q (args x k
       exact At.finish (w.body.site 42) (args x k none) rfl ⟨none,rfl,rfl,.unavailable claim⟩
     | some d =>
       refine At.borrow (w.body.site 2) v.entries rfl ?_
-      refine At.write (w.body.site 3) 12 0 rfl ?_
-      refine At.write (w.body.site 4) 13 0 rfl ?_
+      refine At.set (w.body.site 3) 0 rfl ?_
+      refine At.set (w.body.site 4) 0 rfl ?_
       exact At.rebase (begin_ w x cut tree claim) rfl
   obtain ⟨n,_,_,t,proof,out,rfl,rfl,done_⟩ := ran
   exact ⟨n,out,t,proof,done_⟩
