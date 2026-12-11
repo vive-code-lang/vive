@@ -15,8 +15,8 @@ structure Origin where
 
 structure Sources where
   moduleName : String
-  documents : Std.HashMap String Document
-  origins : Std.HashMap String Origin
+  document? : String → Option Document
+  origin? : String → Option Origin
   multiple : Bool
 
 private def paramJson : Ty → Json
@@ -45,7 +45,7 @@ private def hasBody (f : CheckedFunction) := match functionBody f with
 
 private def row (s : Sources) (env : TypeEnv) (f : CheckedFunction) (selected : Bool) : Json := Id.run do
   let name := f.decl.name.text
-  let origin := s.origins.getD name ⟨f.path,f.decl.isPublic,f.decl⟩
+  let origin := (s.origin? name).getD ⟨f.path,f.decl.isPublic,f.decl⟩
   let mut fields := [("parameters",toJson <| parameters f),("result",toJson f.result.spelling),
                      ("public",toJson f.decl.isPublic)] ++ Driver.originFields env f
   if s.multiple then fields := ("source",toJson origin.file)::("module_public",toJson origin.publicDecl)::fields
@@ -68,7 +68,7 @@ private def row (s : Sources) (env : TypeEnv) (f : CheckedFunction) (selected : 
     if !selected then fields := ("body",toJson ("omitted; use --expand " ++ name))::fields
     else
       fields := ("calls",toJson f.calls.qsort)::fields
-      let doc := s.documents.get! origin.file
+      let doc := (s.document? origin.file).get!
       match body with
       | .forwarding _ bindings => fields := ("body","static forwarding declaration")::
           ("declaration",toJson (doc.slice origin.decl.span))::
@@ -82,7 +82,7 @@ private def templateRow (s : Sources) (origin : Origin) (instances : Array Strin
     (selected : Bool) : Except String Json := do
   let .function fn := origin.decl.value | throw "missing authored numeric template definition"
   unless !fn.typeParameters.isEmpty do throw "missing authored numeric template binder"
-  let some doc := s.documents[origin.file]? | throw "missing numeric template source document"
+  let some doc := s.document? origin.file | throw "missing numeric template source document"
   let some bodySpan := origin.decl.bodySpan | throw "missing authored numeric template body"
   let params ← fn.params.mapM fun p => do
     let some ty := p.type | throw "missing authored numeric template parameter type"
@@ -184,7 +184,7 @@ def describe (s : Sources) (m : CheckedModule) (entry : String) (expand : Array 
     rows := (name,row s m.types f (bodies.contains name))::rows
   let mut templateRows := []
   for (name,(instances,selected)) in templates do
-    let some origin := s.origins[name]? | throw s!"missing authored template origin for {name}"
+    let some origin := s.origin? name | throw s!"missing authored template origin for {name}"
     let row ← templateRow s origin instances selected
     let row := if schemes.contains name then row.setObjVal! "checking" (toJson "per-closed-instance") else row
     templateRows := (name,row)::templateRows
@@ -212,11 +212,11 @@ def operationContext (s : Sources) (units : Operations.Units) (entry : String) (
   for name in selected do
     let some u := units.members.find? (·.name.text == name) | throw s!"E_ENTRY: operation unit does not exist: {name}"
     let mut r ← units.contract name
-    let origin := s.origins.get! name
+    let origin := (s.origin? name).get!
     let bodyDesc ← match origin.decl.value with
       | .function fn => match fn.body with
         | .operation _ => do
-          r := r.setObjVal! "declaration" (toJson ((s.documents.get! origin.file).slice origin.decl.span))
+          r := r.setObjVal! "declaration" (toJson ((s.document? origin.file).get!.slice origin.decl.span))
           pure (if u.locations.isSome then "private lexical operation continuations" else "private operation continuations")
         | _ => pure "static private Core forwarding"
       | _ => pure "static private Core forwarding"
