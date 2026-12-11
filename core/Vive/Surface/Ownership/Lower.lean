@@ -16,29 +16,27 @@ private def transferDuties (takes : String → Bool) : Emit Unit :=
 
 private def removeDuty (place : String) : Emit Unit := transferDuties (· == place)
 
-/-- Supply a raw finalizer on exactly one physical edge. A refused finalizer
-    still consumed the input, so either edge can continue with its parent. -/
-private def terminal (s : Site) (ty : Ty) (place yes no : String) : Emit Unit := do
+/-- Trap cleanup ignores the finalizer's result. Both exits consume the
+    input and resume the enclosing cleanup directly. -/
+private def terminal (s : Site) (ty : Ty) (place outer : String) : Emit Unit := do
   let c ← read
   let .named name := ty | problem s "S_RESOURCE" "expected a named resource for finalization"
   let some (some target) := c.types.resources[name]? | problem s "S_RESOURCE" "a pending duty has no implicit terminal"
   if let some p := c.providers[target]? then
-    discard <| callFrame s p #[place] yes no
+    discard <| callFrame s p #[place] outer outer
     return
   if let some l := c.links[target]? then
     let mut actual := #[]
     for f in l.frame.formals do
       actual := actual.push (← if f.live then pure place else vacant (f.type.getD "word"))
-    emitInvocation s l.name actual.toList (.branch yes no)
+    emitInvocation s l.name actual.toList (.branch outer outer)
     return
   problem s "S_CALL" s!"missing checked terminal '{target}'"
 
 private partial def clean (s : Site) (ty : Ty) (place outer : String) : Emit Unit := do
   let env := (← read).types
   if env.isResource ty then
-    let next ← fresh; let no ← fresh
-    terminal s ty place next no
-    mark s next; jump s outer; mark s no; jump s outer
+    terminal s ty place outer
   else
     let dispose := fun (fields : Array Field) => do
       let owners := fields.reverse.filter (fun f => (coreType? env f.ty).isSome)
