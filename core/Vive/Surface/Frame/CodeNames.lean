@@ -112,8 +112,12 @@ def codeSpelling (site book : Token) (tag : String) (dest : Option String) : Com
   let (index,pool) := g.spellings
   let pos ← freshWord
   match index with
-  | .range first =>
+  | .range first step =>
     emit s ["sub",pos,tag,toString first]
+    if step != 1 then
+      let rest ← freshWord
+      emit s ["divmod",pos,rest,pos,toString step,"?"]
+      emit s ["eq",rest,"0","?"]
     emit s ["lt",pos,toString pool.size,"?"]
     emit s ["mul",pos,pos,toString pool.layout.bytes]
   | .sorted keys => search s pool keys tag pos

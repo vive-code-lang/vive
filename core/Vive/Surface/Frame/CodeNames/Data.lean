@@ -13,7 +13,7 @@ private def packedWords (values : Array Nat) (width : Nat) : String := Id.run do
       out := Core.ByteLiterals.appendHexByte (out ++ "\\x") (n >>> (8*i)).toUInt8
   return out.push '"'
 
-/-- Select the smallest native load that represents every offset and key. -/
+/-- Select the smallest native load that represents the final offset. -/
 def BytePool.layoutFor (limit : Nat) : Core.ByteLayout :=
   if limit < 2^8 then .u8 else if limit < 2^16 then .u16le else if limit < 2^32 then .u32le else .u64le
 
@@ -105,11 +105,18 @@ def Codes.indexedTable? (codes : Codes) (known : String → Option TableKind)
   let some kind ← group.columnKind? target.text | throw s!"unknown column '{field}' in code family '{root.text}'"
   return some {target,kind,cache? := some key}
 
-/-- Contiguous tags use the first value directly. A sparse dictionary
-    stores its sorted tags at the same stride as its spelling offsets. -/
+/-- Uniformly spaced tags need no key table. Otherwise search the
+    sorted words at the same stride as their spelling offsets. -/
 inductive NameIndex where
-  | range (first : Nat)
+  | range (first step : Nat)
   | sorted (keys : String)
+
+def NameIndex.regular (rows : Array (String × Nat)) (first step : Nat) : Bool :=
+  go rows.size
+where
+  go : Nat → Bool
+    | 0 => true
+    | i+1 => rows[i]!.2 == first + i * step && go i
 
 def CodeGroup.spellings (g : CodeGroup) : NameIndex × BytePool := Id.run do
   let sorted := g.members.qsort (·.2 < ·.2)
@@ -119,10 +126,10 @@ def CodeGroup.spellings (g : CodeGroup) : NameIndex × BytePool := Id.run do
     labels := labels ++ name
     offsets := offsets.push labels.utf8ByteSize
   let first := sorted[0]!.2
-  let last := sorted.back!.2
-  let dense := last - first + 1 == sorted.size
-  let layout := BytePool.layoutFor (if dense then offsets.back! else max last offsets.back!)
-  let index := if dense then NameIndex.range first else .sorted (packedWords (sorted.map Prod.snd) layout.bytes)
+  let step := sorted[1]?.elim 1 (fun item => item.2 - first)
+  let regular := NameIndex.regular sorted first step
+  let layout := if regular then BytePool.layoutFor offsets.back! else .u64le
+  let index := if regular then NameIndex.range first step else .sorted (packedWords (sorted.map Prod.snd) layout.bytes)
   let table := packedWords offsets layout.bytes
   return (index,⟨sorted.size,layout,table,"\"" ++ labels ++ "\""⟩)
 

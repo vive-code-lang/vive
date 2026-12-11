@@ -468,6 +468,20 @@ fn caller(i) -> first second last
         assert not fn(2, *(c.byref(WORD()) for _ in range(3)))
         self.check_framed()
 
+    def test_spelling_ranges(self):
+        fn = self.export("""codes Role = Write=10 Read=7 Idle=4
+codes Edge = Low High=0xffffffffffffffff
+fn caller(i edge:word) -> first size last:word
+  name := nameof(Role, i)
+  boundary := nameof(Edge, edge)
+  return name[0], name.len, boundary[0]
+""", [WORD, WORD])
+        assert observe(fn, 10, 2**64 - 1) == (ord("W"), 5, ord("H"))
+        assert observe(fn, 4, 0) == (ord("I"), 4, ord("L"))
+        for i, edge in [(3, 0), (5, 0), (4, 1)]:
+            assert not fn(i, edge, *(c.byref(WORD()) for _ in range(3)))
+        self.check_framed()
+
     def test_member_masks(self):
         source = """places: word
 codes Signal

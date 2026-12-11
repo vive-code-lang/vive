@@ -98,8 +98,12 @@ def codeName (s : Site) (book tag : String) (target : Option String) : Read Stri
   let dst ← result target "bytes"
   let pos ← temporary
   match index with
-  | .range first =>
+  | .range first step =>
     effect s "sub" [pos,tag,toString first]
+    if step != 1 then
+      let rest ← temporary
+      effect s "divmod" [pos,rest,pos,toString step] .propagate
+      effect s "eq" [rest,"0"] .propagate
     effect s "lt" [pos,toString pool.size] .propagate
     effect s "mul" [pos,pos,toString pool.layout.bytes]
   | .sorted keys => search s pool keys tag pos
