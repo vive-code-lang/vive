@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.DeadEdge.Access
+import Vive.Core.Optimize.Elision.Flow
 import Vive.Core.CursorVacancy
 
 /-! A refusal can be the only predecessor of a cleanup instruction.

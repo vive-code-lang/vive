@@ -236,7 +236,12 @@ shows that neither shortcut rules out a bound the verifier could justify
 at a reachable instruction. That result covers the two structural tests
 above. Sampling and search order can still miss a proof. To remove a check,
 the validator must still establish every required fact on every incoming
-edge in the [checked frame](../Vive/Core/Optimize/Elision/Flow.lean).
+edge. The [search](../Vive/Core/Optimize/Elision/Flow.lean) proposes a table of inequalities.
+The [checker](../Vive/Core/Optimize/Elision/Certificate.lean) tests the table against
+the [address effects](../Vive/Core/Optimize/Elision/Address.lean) and
+[instruction rules](../Vive/Core/Optimize/Elision/Rule.lean).
+The [reduction proof](../Vive/Core/Optimize/Elision/RuleProof.lean)
+justifies subtracting a rule from a required inequality.
 [Inspect the proof](../tools/optimizer.md#explain-a-missing-bounds-check)
 or [measure compilation](../bench/optimizer/README.md).
 

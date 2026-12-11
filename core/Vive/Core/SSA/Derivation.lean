@@ -26,7 +26,7 @@ mutual
     | earlier (only_ : cfg.predecessors[pc]! = [e]) (src : Incoming cfg cfg.sharedIncoming[pc]! i v) : Named cfg pc i v
     | common (rows : List (Edge × Value)) (order : rows.map Prod.fst = cfg.predecessors[pc]!.reverse)
         (sources : ∀ e w, (e,w) ∈ rows → Incoming cfg e i w)
-        (eq : (Value.param pc i).commonIncoming? (rows.map Prod.snd) = some v) : Named cfg pc i v
+        (eq : (Value.param pc i).commonBy? Prod.snd rows = some v) : Named cfg pc i v
 
   inductive Incoming (cfg : CFG) : Edge → Nat → Value → Prop where
     | entry : Incoming cfg .entry i (if cfg.entry[i]! then .input i else .vacant)

@@ -40,7 +40,7 @@ private theorem uniform_key {path : Routes cfg} (layout : Layout cfg) (src : Sup
     intro e arc
     obtain ⟨k,mem,picked,_⟩ := look e arc
     rw [picked,←eq]
-    exact uniform _ norm _ one mem
+    exact common one mem
   rw [eq]
   intro pos index prior
   exact .redirect prior current

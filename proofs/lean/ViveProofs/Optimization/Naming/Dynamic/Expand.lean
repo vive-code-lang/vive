@@ -13,14 +13,14 @@ private theorem bounded {path : Routes cfg} (run : pc < cfg.heads.size → Names
   exact disabled fun _ arc => bound (path.bound arc)
 
 private theorem rows {path : Routes cfg} {rs : List (Edge × Value)} (order : rs.map Prod.fst = cfg.predecessors[pc]!.reverse)
-    (sources : ∀ e w, (e,w) ∈ rs → Sends path e i w) (pick : (Value.param pc i).commonIncoming? (rs.map Prod.snd) = some key) :
+    (sources : ∀ e w, (e,w) ∈ rs → Sends path e i w) (pick : (Value.param pc i).commonBy? Prod.snd rs = some key) :
     Names path pc i key := by
   classical
   let value := fun e => if h : path.enters pc e then (row_for order (path.listed h)).choose else .vacant
   have found (e) (h : path.enters pc e) : (e,value e) ∈ rs := by
     simp only [value,dif_pos h]
     exact (row_for order (path.listed h)).choose_spec
-  exact .common value (fun e h => sources e _ (found e h)) (fun e h => common pick (List.mem_map_of_mem (f:=Prod.snd) (found e h)))
+  exact .common value (fun e h => sources e _ (found e h)) (fun e h => common (norm:=Prod.snd) pick (found e h))
 
 theorem expand {path : Routes cfg} (layout : Layout cfg) (src : Named cfg pc i key) : Names path pc i key := by
   refine Named.rec (motive_1:=fun pc i k _ => Names path pc i k) (motive_2:=fun e i k _ => Sends path e i k)
