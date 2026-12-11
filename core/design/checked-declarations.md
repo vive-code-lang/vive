@@ -873,7 +873,7 @@ checks cursor exits, error payloads, returned loans, shadowing, visible
 fields, source snapshots and rejection of an invalid imported private body.
 
 The [visibility theorems](../bench/declarations/Visibility.lean) characterize
-the [access rules](../Vive/Core/IR/Declarations.lean) for every module and
+the [access rules](../Vive/Core/IR/Record.lean) for every module and
 for an external caller. Host ownership rules out both operations.
 `localOpen` requires an empty method table. Only the declaring module
 may open a private record or resource. `localRead` grants permission when

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Syntax
 import Vive.Surface.Syntax.Scope
-import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.Codes.Data
 
 /-! A pending module retains the located tokens, code selections and
     exit obligations needed to lower each body after import binding. -/

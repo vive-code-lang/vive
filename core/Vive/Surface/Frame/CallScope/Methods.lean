@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.TypeGrowth
+import Vive.Core.TypeGrowth.Variables
 import Vive.Source.StorageOps
+import Vive.Std.Manifest
 import Vive.Surface.Frame.CallScope.Storage
 import Vive.Surface.Frame.Operands
 

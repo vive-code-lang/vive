@@ -1692,7 +1692,8 @@ all packs and tests the resulting word once. A NaN in any sum replays
 the original counted loop before publishing results, preserving scalar
 payload selection. The schedule
 requires masked exceptions and the ordinary floating-point controls.
-[Matcher and lane order](../Vive/Core/Optimize/Loops/StreamFold.lean),
+[Matcher](../Vive/Core/Optimize/Loops/StreamFold.lean),
+[lane order](../Vive/Core/Optimize/Loops/StreamFoldProof.lean),
 [scheduled updates](../Vive/Core/Native/StreamFold.lean),
 [five-stream example](../tests/integration/typed_lanes/maps.vive)
 
@@ -1706,7 +1707,7 @@ all-zero blocks, then resumes at the first 64-bit word with a set bit.
 Every skipped add is +0 + +0 under the admitted floating-point controls.
 A negative zero or any NaN enters the ordered updates, and a scalar
 replay starts from the original index and seeds.
-[Zero-prefix proof](../Vive/Core/Optimize/Loops/StreamFold.lean),
+[Zero-prefix proof](../Vive/Core/Optimize/Loops/StreamFoldProof.lean),
 [seeded cases](../tests/integration/typed_lanes/check.py)
 
 Each stream may start at its own constant byte offset, including
@@ -1744,7 +1745,7 @@ final NaN selection, each loop keeps its own schedule so the arithmetic
 can preserve observable payloads.
 
 [Shape and window](../Vive/Core/Optimize/Loops/Lanes/Pitched.lean),
-[lane order](../Vive/Core/Optimize/Loops/StreamFold.lean),
+[lane order](../Vive/Core/Optimize/Loops/StreamFoldProof.lean),
 [masked NaN proof](../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean),
 [register groups](../Vive/Core/Native/RepeatedLanes.lean),
 [reversed and short rows](../tests/integration/typed_lanes/check.py)

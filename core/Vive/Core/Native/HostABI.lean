@@ -4,6 +4,7 @@ import Vive.Identifier
 import Vive.Core.OwnerHeaders.Effects
 import Vive.Core.ByteLayout
 import Vive.Core.CLayout.Types
+import Vive.Core.Native.HostABI.Interface
 import Vive.Core.Native.HostABI.Ranges
 import Vive.Core.Native.HostABI.Snapshot
 import Vive.Core.Native.HostABI.Publication
@@ -14,9 +15,7 @@ import Vive.Core.Optimize.LoadRunPlan
 import Vive.Core.ScalarInputs
 
 /-! Host signatures, argument checks and result publication for native value exports. -/
-namespace Vive.Core.Native
-
-namespace HostABI
+namespace Vive.Core.Native.HostABI
 
 /-- Only caller storage can back a result. Return the input windows
     whose C++ adapters must also refuse a temporary owning container. -/
@@ -65,15 +64,6 @@ private def isSymbol (s : String) : Bool :=
   s.startsWith "vive_" && s.length > 5 && s.toList.all fun c =>
     ('a' ≤ c && c ≤ 'z') || ('A' ≤ c && c ≤ 'Z') || ('0' ≤ c && c ≤ '9') || c == '_'
 
-/-- The live inputs of an admitted host entry, in parameter order. -/
-inductive Input where
-  | boolean (index : Nat)
-  | object (index : Nat) (ty : Ty)
-  | address (index : Nat) (ty : Ty) (writable : Bool)
-  | host (index : Nat) (kind : HostView.Kind)
-  | span (index : Nat)
-  | bytes (index : Nat) (writable : Bool)
-
 private def hostInput? (s : Slot) (i : Nat) : Option Input :=
   if !s.live then none
   else if s.ty == .boolean then some (.boolean i)
@@ -119,11 +109,6 @@ private def Lane.parameter (layout : Layout) (owned : Std.HashSet Ty) (lane : La
   | ty =>
     if layout.isPublicObject ty then .pointer (layout.ctype ty ++ " *") lane.name
     else Snapshot.parameter ty (owned.contains ty) false lane.name
-
-structure ValueSignature where
-  inputs : List Input
-  fields : List (String × String)
-  objects : List String
 
 /-- The C++ owner carries integer addresses, never loans. The first entry
     is the owner's own address so relocating it invalidates separation. -/
@@ -184,24 +169,9 @@ private def CallSite.header (p : CallSite) (symbol signature : String) (protectC
     s!"        return detail::vv_site_{symbol}(&ranges_, args...);",
     "    }", "};", "} }", "#endif", "#endif", ""]
 
-structure Interface where
-  signature : String
-  typedHeader : Option String := none
-  emitHeader : Bool := false
-  rustBinding : Option String := none
-  valueSignature : Option ValueSignature := none
-
-def Interface.declaration (i : Interface) := i.signature ++ ";"
-
 private def definition (entry : Proc) (embedded : Bool) (signature : String) : String :=
   -- A separately linked worker owns dispatch in its own translation unit.
   if embedded || (entry.nativeLeaf matches some (.linked _)) then signature else specialize signature
-
-def Interface.publicHeader (i : Interface) : String :=
-  i.typedHeader.getD (resultIncludes ++ cLinkage i.declaration)
-
-def Interface.header (i : Interface) : Option String :=
-  if i.emitHeader then i.typedHeader else none
 
 structure Wrapper extends Interface where
   code : String
@@ -209,15 +179,6 @@ structure Wrapper extends Interface where
   prototype? : Option Prototype := none
   inlineBorrowed : String := ""
   snapshots : List Ty := []
-
-private def resultTypeStart (symbol : String) : String :=
-  let guard := "VV_RESULT_TYPE_" ++ symbol
-  String.intercalate "\n" ["#ifndef " ++ guard, "#define " ++ guard, "struct " ++ symbol ++ "_result {", "  bool ok;", ""]
-
-def resultType (symbol : String) (fields : List String) :=
-  resultTypeStart symbol ++ String.intercalate "\n" (fields ++ ["};", "#endif", ""])
-
-def hostHeaderStart (symbol : String) := s!"#ifndef VV_HOST_API_{symbol}\n#define VV_HOST_API_{symbol}\n"
 
 def bankFrame (n : Nat) : List String × String :=
   let banks := if n == 0 then "NULL" else "(struct vive_row *[]){" ++
@@ -549,13 +510,4 @@ def companion (form : Form) (m : Module) (proc : CheckedProc) (symbol : String)
     (invalidInputs := invalidInputs) (form := form) (reborrow := reborrow) (sharedFrame := sharedFrame) (storageDeclared := storageDeclared)
   return (w.code, w.publicHeader)
 
-end HostABI
-
-def exportHeader (ieee : Bool) : String :=
-  "#include \"vive_core.h\"\n#include <string.h>" ++ (if ieee then "\n#include \"ieee.h\"" else "")
-
-/-- Names used by the arithmetic support header and its generated libm calls. -/
-def fpRuntimeSymbol (name : String) : Bool :=
-  name.startsWith "vv_ieee_" || IEEE.mathRuntimeSymbol name
-
-end Vive.Core.Native
+end Vive.Core.Native.HostABI
