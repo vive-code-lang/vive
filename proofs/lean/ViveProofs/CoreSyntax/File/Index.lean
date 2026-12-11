@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Rows.Indented
 import ViveProofs.CoreSyntax.File.Reader
 import ViveProofs.CoreSyntax.File.Location
 
@@ -10,10 +11,12 @@ open Vive.Source.Rows (Cursor Row)
 
 theorem Trace.collectWith (h : Trace text c rows stop) (pick : Row → Option α) (out : Array α) :
     (Vive.Source.Rows.collectWith text pick c out).toList = out.toList ++ rows.filterMap pick := by
-  induction h generalizing out with
-  | eof end_ => rw [Vive.Source.Rows.collectWith,dif_neg (Nat.not_lt.mpr end_)]; simp
-  | @step r _ _ _ inside first _ ih =>
-    rw [Vive.Source.Rows.collectWith,dif_pos inside,first,ih]
+  rw [Vive.Source.Rows.collectWith,h.foldl_eq]
+  clear h
+  induction rows generalizing out with
+  | nil => simp
+  | cons r tail ih =>
+    rw [List.foldl_cons,ih]
     cases e : pick r <;> simp [e]
 
 theorem Trace.collected (h : Trace s c rows last) (out : Array Row) :
