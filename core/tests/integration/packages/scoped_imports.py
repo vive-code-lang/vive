@@ -623,6 +623,22 @@ fn sum() -> n:word
     source.write_text(source.read_text().replace("codes: Phase::*", "codes: Phase::* LanePhase"))
     invoke(app, error="duplicate code family")
 
+    # A record and a code family both supply iterable names.
+    other.write_text("struct SignalPhase id:word\n")
+    loop = """types Lane: *
+types Signal: *
+fn count(): word
+  total := 0
+  static for item in Phase
+    total += 1
+  return total
+"""
+    source.write_text(loop)
+    invoke(app, error="ambiguous short name 'Phase'")
+    for owner, count in (("Lane", 2), ("Signal", 1)):
+        source.write_text(f"types {owner}: Phase\n" + loop)
+        assert invoke(app, "run", "--entry", "count")["result"] == count
+
 
 def explicit_selections(work):
     base = "fn wire_send(x:word) -> n:word = x\nstruct FrameTag x:word\n"

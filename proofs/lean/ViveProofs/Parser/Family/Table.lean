@@ -64,7 +64,8 @@ def Members (scope : Frame.Family.Scope) (name : String) (tuple : Bool) (n : Nat
   (∃ group, scope.codes.group? name = some group ∧
     if tuple then Frame.CodeColumns.bindings scope.codes group n = .ok rows
     else rows = group.members.map (fun (word,_) => #[word])) ∨
-  (scope.codes.group? name = none ∧ ∃ fs, scope.fields? name = some fs ∧
+  (scope.codes.group? name = none ∧ scope.codes.ambiguity? name = none ∧
+    ∃ fs, scope.fields? name = some fs ∧
     (tuple = true → n = 2) ∧ rows = Frame.Family.fieldRows fs tuple)
 
 theorem members_iff : Frame.Family.Scope.memberRows scope name tuple n = .ok rows ↔
@@ -73,9 +74,12 @@ theorem members_iff : Frame.Family.Scope.memberRows scope name tuple n = .ok row
   cases scope.codes.group? name with
   | some group => cases tuple <;> simp [eq_comm]
   | none =>
-    cases scope.fields? name with
-    | none => simp
-    | some fs => cases tuple <;> by_cases arity : n = 2 <;> simp [arity] <;> exact eq_comm
+    cases scope.codes.ambiguity? name with
+    | some _ => simp
+    | none =>
+      cases scope.fields? name with
+      | none => simp
+      | some fs => cases tuple <;> by_cases arity : n = 2 <;> simp [arity] <;> exact eq_comm
 
 def NamedTable (scope : Frame.Family.Scope) (key : String) (width : Nat) (rows : Array (Array String)) :=
   ∃ t, scope.codes.namedRows? key = some (.table t) ∧ scope.codes.group? key = none ∧
@@ -172,7 +176,7 @@ theorem Table.span (h : Table scope tuple n s rows t) (positive : 0 < n) : Span 
 
 private theorem Contents.width (h : Contents scope name tuple n rows) (single : tuple = false → n = 1)
     (present : xs ∈ rows.toList) : xs.size = n := by
-  rcases h with ⟨_,⟨_,_,shape⟩ | ⟨_,fs,_,arity,rfl⟩⟩ | table
+  rcases h with ⟨_,⟨_,_,shape⟩ | ⟨_,_,fs,_,arity,rfl⟩⟩ | table
   case inr => exact (table.checked present).1
   · cases tuple
     · simp only [Bool.false_eq_true,↓reduceIte] at shape

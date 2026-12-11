@@ -29,7 +29,9 @@ def Scope.memberRows (s : Scope) (name : String) (tuple : Bool) (arity : Nat) :
   | some group =>
     if tuple then CodeColumns.bindings s.codes group arity
     else .ok (group.members.map fun (member, _) => #[member])
-  | none => match s.fields? name with
+  | none =>
+    if let some reason := s.codes.ambiguity? name then .error reason else
+    match s.fields? name with
     | none => .error s!"unknown code family or record '{name}'"
     | some fields =>
       if tuple && arity != 2 then .error "expected a field name or (field, index)"

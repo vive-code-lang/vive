@@ -474,8 +474,10 @@ families. For example, given `types Lane: *` and `codes LanePhase = Done`,
 `Phase::Done` selects `LanePhase::Done`. Selecting the same family by both
 names in one `codes:` list is a duplicate. The selected name applies to
 qualified members, name and mask queries, length expressions, patterns
-and static iteration within the procedure. Column schemas and literal
-array dimensions use the declared family name.
+and static iteration within the procedure. If a record and a code family
+both match a short name in a static loop, choose one explicitly or use
+its full name. Column schemas and literal array dimensions use the
+declared family name.
 
 A file may declare one `namespace types Lane`. Each subsequent `struct`,
 `record`, `variant`, `type`, `packed`, `resource`, `host` or `codes`

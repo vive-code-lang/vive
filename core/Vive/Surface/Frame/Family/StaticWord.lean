@@ -45,7 +45,8 @@ def lengthName? : Expr → Option String
 
 def property (books : DeclarationFamily.BookSource) (e : Expr) : Core.Result Int := do
   let some name := lengthName? e | constantProperty e
-  let some group := (← books.get).group? name | throw s!"unknown code family '{name}'"
+  let codes ← books.get
+  let some group := codes.group? name | throw (codes.unknownFamily name)
   return .ofNat group.members.size
 
 def includes (op : String) : List Int → Option Bool
@@ -152,7 +153,7 @@ def computed (books : DeclarationFamily.BookSource) (path : String) (ts : Array 
   let some (family,start) := nameOf? ts | return toString (← named books path ts site)
   let n ← named books path (ts.extract start (ts.size-1)) site
   let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
-  let some g := codes.group? family.text | failAt path family.toSite "S_SYNTAX" s!"unknown code family '{family.text}'"
+  let some g := codes.group? family.text | failAt path family.toSite "S_SYNTAX" (codes.unknownFamily family.text)
   let some spelling := g.spelling? (toString n)
     | failAt path family.toSite "S_SYNTAX" s!"no member of '{family.text}' has value {n}"
   return spelling

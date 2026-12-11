@@ -410,8 +410,10 @@ families. For example, given <code>types Lane: *</code> and <code>codes LanePhas
 <code>Phase::Done</code> selects <code>LanePhase::Done</code>. Selecting the same family by both
 names in one <code>codes:</code> list is a duplicate. The selected name applies to
 qualified members, name and mask queries, length expressions, patterns
-and static iteration within the procedure. Column schemas and literal
-array dimensions use the declared family name.</p>
+and static iteration within the procedure. If a record and a code family
+both match a short name in a static loop, choose one explicitly or use
+its full name. Column schemas and literal array dimensions use the
+declared family name.</p>
 <p>A file may declare one <code>namespace types Lane</code>. Each subsequent <code>struct</code>,
 <code>record</code>, <code>variant</code>, <code>type</code>, <code>packed</code>, <code>resource</code>, <code>host</code> or <code>codes</code>
 declaration appends its written name to <code>Lane</code> to form its public name.
