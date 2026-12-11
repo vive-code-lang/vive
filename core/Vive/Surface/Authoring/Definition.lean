@@ -86,7 +86,9 @@ def Document.lineRanges (chars : Document) (rows : Array (Array Token)) :
           stop := last j
           break
     if stop ≥ body then
-      ranges := ranges.insert (i+1,1) {name := name.text,start := chars.starts[i]!,body,stop}
+      -- prepareHeader drops pub before recording the site. Keep it in the editable text.
+      let site := if t.text == "pub" then head else t
+      ranges := ranges.insert (i+1,site.column) {name := name.text,start := chars.starts[i]!,body,stop}
   return ranges
 
 end Vive.Surface.Authoring

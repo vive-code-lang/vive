@@ -153,7 +153,7 @@ The reply in `applied.json` has `status: applied` and proof coverage for both pr
 | Operation | Replacement |
 | --- | --- |
 | `body` | One body in the form shown by `expect.body`. Keep the braces, indentation, leading `=` or `=>`, or closing `end` shown there. Parameter and result defaults belong to the header. |
-| `header` | A header including its separator from the body. May accompany `body`. Include the terminating `;` for a package signature. |
+| `header` | A header including any visibility modifier and its separator from the body. May accompany `body`. Include the terminating `;` for a package signature. |
 | `declaration` | The whole named definition. For a new definition, use `expect: null` and select a loaded destination file. |
 | `move_to` | A different loaded file. May accompany `body`. The editor makes inherited logical arithmetic explicit when moving the definition. |
 | `delete: true` | Remove the definition. The proposed program must still supply configured package targets. |

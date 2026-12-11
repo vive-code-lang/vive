@@ -60,9 +60,10 @@ def scalar(directory):
 def logical_bodies(directory):
     root = directory/'defaults.vive'
     root.write_text('places: word\nprivate fn step(x:word, bump:word=1) -> r:word\n'
-                    '  return x + bump\nfn go x => step(x)?\n')
+                    '  return x + bump\npub fn go x => step(x)?\n')
     plan = batch.inspect(root, ['step', 'go'])
     plan['edits']['defaults.vive::step']['body'] = '  return x + bump + 1'
+    assert plan['edits']['defaults.vive::go']['expect']['header'] == 'pub fn go x '
     plan['edits']['defaults.vive::go']['body'] = '=> step(x + 2)?'
     plan['checks'] = [case('go', [3], 7)]
     batch.apply(root, plan)
