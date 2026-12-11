@@ -200,7 +200,7 @@ alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
 signed-integer = [ "-" ], INT ;
 record-decl = "record", IDENT, [ parameters ], "{", { field }, "}" ;
 resource-decl = "resource", IDENT, [ parameters ], [ "using", IDENT ], ";" ;
-field = [ "pub" ], IDENT, ":", type, ";" ;
+field = [ "pub" ], IDENT, { IDENT }, ":", type, ";" ;
 sum-decl = "sum", IDENT, [ parameters ], "{", variant, { ",", variant }, [ "," ], "}" ;
 variant = IDENT, [ "(", type, { ",", type }, ")" ] ;
 parameters = "[", parameter-type, { ",", parameter-type }, "]" ;

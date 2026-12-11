@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Declarations.Collect
 import ViveProofs.Parser.Declarations.Lists
 
-/-! Names in an exit or provider contract are located identifiers.
+/-! Field groups and parameter contracts keep the located names in order.
 Parentheses can explicitly denote the empty group. -/
 namespace ViveProofs.Parser.Declarations
 open Vive.Surface (Cursor Token identifier)
@@ -19,6 +20,14 @@ theorem Name.span (h : Name s n t) : Span s t := by cases h; exact .advance
 
 theorem Name.syntax (h : Name s n t) (plain : PlainNames s) : Syntax g (.token "IDENT") s t := by
   cases h with | token v => exact .ident (plain _ v)
+
+abbrev MoreNames := Series (fun s => Vive.Surface.validName (token s).text) Name
+
+theorem MoreNames.syntax (h : MoreNames s ns t) (plain : PlainNames s) :
+    Syntax g (.many (.token "IDENT")) s t := by
+  induction h with
+  | stop => exact .none
+  | next _ first _ ih => exact (first.syntax plain).more (ih (plain.span first.span))
 
 theorem names_iff : Reads (commaList identifier) s xs t ↔ Separated Name s xs.toList t := by
   rw [commaList_iff]

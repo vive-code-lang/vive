@@ -5,7 +5,7 @@ import shutil
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
+from surface.tests.native import Diagnostic, check, export, load
 from surface.tools.native_frontend import request
 
 
@@ -55,6 +55,27 @@ pub report(n:u8)->word {
         for n, expected in ((9, 9), (0, 1)):
             result = request('run', path='<source>', source=source, entry='report', inputs=[n])
             self.assertEqual(result['observation']['value'], expected)
+
+    def test_grouped_fields_keep_distinct_positions_and_sites(self):
+        source = """module edges;
+pub record Edge { lo hi:u8; active:bool; }
+pub width(e:Edge)->i16 {
+    if e.active { return i16(e.hi) - i16(e.lo); }
+    return 0;
+}
+pub run(x y:u8)->i16 => width(Edge(x, y, true));
+"""
+        grouped = check(source)
+        expanded = check(source.replace('lo hi:u8;', 'lo:u8; hi:u8;'))
+        self.assertEqual(grouped.api('width'), expanded.api('width'))
+        result = request('run', **grouped.fields, entry='run', inputs=[255, 1])
+        self.assertEqual(result['observation']['value'], -254)
+        for fields in ('hi hi:u8;', 'lo hi:u8; mid hi:u8;'):
+            text = source.replace('lo hi:u8;', fields)
+            with self.assertRaises(Diagnostic) as caught:
+                check(text)
+            self.assertEqual(caught.exception.code, 'S_DUPLICATE')
+            self.assertEqual(caught.exception.token.column, text.splitlines()[1].rindex('hi') + 1)
 
     def test_unrelated_helpers_preserve_a_physical_record_import(self):
         with tempfile.TemporaryDirectory() as temp:

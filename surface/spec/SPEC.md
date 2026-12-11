@@ -2763,7 +2763,7 @@ alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
 signed-integer = [ "-" ], INT ;
 record-decl = "record", IDENT, [ parameters ], "{", { field }, "}" ;
 resource-decl = "resource", IDENT, [ parameters ], [ "using", IDENT ], ";" ;
-field = [ "pub" ], IDENT, ":", type, ";" ;
+field = [ "pub" ], IDENT, { IDENT }, ":", type, ";" ;
 sum-decl = "sum", IDENT, [ parameters ], "{", variant, { ",", variant }, [ "," ], "}" ;
 variant = IDENT, [ "(", type, { ",", type }, ")" ] ;
 parameters = "[", parameter-type, { ",", parameter-type }, "]" ;
@@ -4159,8 +4159,11 @@ A match can appear alongside live resources, in a marked scope, inside an iterat
 In a braced module, records can use built-in integer and Boolean
 fields directly when an ordinary value function names such a record
 in a type or constructor and no declaration requires places.
-The [interval example](examples/value-record.vive) constructs
-`Interval(lo, hi)` and reads `limits.lo` and `limits.hi`.
+Adjacent field names share the type after the colon. In the
+[interval example](examples/value-record.vive), `lo hi:u8;` declares
+`lo:u8; hi:u8;` in that order. All names must be distinct across
+the record. Construct it with `Interval(lo, hi)` and read
+`limits.lo` and `limits.hi`.
 Place declarations such as `fn` retain the [typed layout](#vc-007).
 A library that declares a physical record with a `word`, `bool`
 or fixed-width field also keeps that layout when it adds an
