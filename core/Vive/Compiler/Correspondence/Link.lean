@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Link.Frame
+import Vive.Compiler.Correspondence.Link.Observation
 import Vive.Compiler.Correspondence.Link.Pairs
 import Vive.Analysis.Membership.Decide
 import Vive.Compiler.Correspondence.ProviderEquality
@@ -13,34 +13,6 @@ open Core Reference Reference.Machine
 def instruction (rename : Renaming) : Instr → Instr
   | .step (.call n ts args windows) yes no => .step (.call (rename n) ts args windows) yes no
   | other => other
-
-theorem entrySlots_eq (h : SameFrame a.decl b.decl) (args : Slots) :
-    entrySlots a args = entrySlots b args := by
-  let init := fun (source : Option ByteSource) => (source.bind (initialView args)).map Value.byteView
-  have same := congrArg (fun src : Array (Option ByteSource) => args ++ src.map init) h.2.2.2.2
-  simp only [Array.map_map] at same
-  exact same
-
-/-- Direct calls in the checked frame stay inside the named subprogram. -/
-abbrev Closed (code : Array Instr) (names : List String) :=
-  ∀ n ∈ code.toList.filterMap target, n ∈ names
-
-@[inline] instance (code : Array Instr) (names : List String) [DecidablePred (· ∈ names)] :
-    Decidable (Closed code names) :=
-  decidable_of_iff (code.all fun ins => (target ins).all fun n => decide (n ∈ names)) (by
-    rw [Array.all_eq_true_iff_forall_mem]
-    constructor
-    · intro all n mem
-      obtain ⟨ins,inside,found⟩ := List.mem_filterMap.mp mem
-      simpa [found] using all ins (Array.mem_toList.mp inside)
-    · intro all ins inside
-      cases found : target ins with
-      | none => rfl
-      | some n => simpa using all n (List.mem_filterMap.mpr ⟨ins,Array.mem_toList.mpr inside,found⟩))
-
-theorem Closed.called {pc : Nat} (ok : Closed code names)
-    (found : code[pc]? = some (.step (.call n ts args windows) yes no)) : n ∈ names :=
-  ok n (List.mem_filterMap.mpr ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? found),rfl⟩)
 
 /-- The ordinary runner identifies a missing native leaf by its
     procedure name. Supplying the native instead identifies it by
@@ -193,13 +165,6 @@ theorem advance_related (valid : Valid p q rename names fixedNativeNames)
                 rw [entrySlots_eq match_.2.2.2.1 vals]
                 exact .next (.here match_) (.push (.here h) saved)
 
-/-- Moving a definition changes its location in a fault diagnostic. Preserve
-    the fault, the final memory and every slot of either ordinary return. -/
-def observation : Result (Stop × Memory) → Result (Option (Bool × Slots) × Memory)
-  | .error msg => .error msg
-  | .ok (.fault _, m) => .ok (none, m)
-  | .ok (.returned ok s, m) => .ok (some (ok,s), m)
-
 theorem execution (valid : Valid p q rename names)
     (cur : Frames rename names f g) (saved : Saves rename names ks ls) (fuel : Nat) :
     observation (exec p policy fuel f ks mem) = observation (exec q policy fuel g ls mem) := by
@@ -277,10 +242,6 @@ theorem provider_step (valid : Valid p q rename names fixedNativeNames)
         simp only [site,Option.map_some,instruction] at fetch
         refine ⟨_,.foreign (.dispatch fetch prepared (by simp only [findProc,moved]) (same.2.1.symm.trans native) observed),?_⟩
         exact .next (.here h) saved
-
-def outcome : Stop → Option (Bool × Slots)
-  | .returned ok slots => some (ok,slots)
-  | .fault _ => none
 
 theorem provider_execution (valid : Valid p q rename names fixedNativeNames)
     (cur : Frames rename names f g fixedNativeNames) (saved : Saves rename names ks ls fixedNativeNames)

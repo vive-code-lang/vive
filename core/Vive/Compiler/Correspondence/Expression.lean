@@ -2,7 +2,7 @@
 import Vive.Core.IR.Lanes.Syntax
 import Vive.Compiler.Correspondence.Arithmetic
 import Vive.Compiler.Correspondence.Sound
-import Vive.Compiler.Correspondence.Link
+import Vive.Compiler.Correspondence.Link.Frame
 import Vive.Compiler.Correspondence.Expression.Source
 
 /-! A second interpretation of resolved Surface expressions. It reads the
