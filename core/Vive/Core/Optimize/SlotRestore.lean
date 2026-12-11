@@ -76,7 +76,7 @@ def fieldCounts (records : List Record) : FieldCounts := Thunk.mk fun _ =>
 
 def plan (p : CheckedProc) (counts : FieldCounts) : Thunk (Array (Option Vacancy)) :=
   Thunk.mk fun _ =>
-    let slots := Thunk.mk fun _ => p.decl.slots.toArray
+    let slots := p.decl.indexedSlots
     sites p fun i => match slots.get[i]!.ty with
       | .named name _ => counts.get.getD name 0
       | _ => 0
