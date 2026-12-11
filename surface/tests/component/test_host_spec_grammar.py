@@ -74,6 +74,10 @@ fn convert(x) -> y
   return get()?
 """)
 
+    def test_unknown_production_inside_a_group(self):
+        with self.assertRaisesRegex(ValueError, r"rules\.ebnf:2:3: .*missing"):
+            Grammar('program = "module", {\n  missing, INT\n};', "rules.ebnf")
+
     def test_embedded_location_after_indentation_and_shift(self):
         text = "places: word\nfn convert(x) -> y\n  return x >> )"
         with self.assertRaisesRegex(ValueError, r"SPEC\.md:42:15:"):

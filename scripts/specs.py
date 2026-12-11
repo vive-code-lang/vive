@@ -208,7 +208,8 @@ def check(*, readers_only=False, write=False):
     assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
     assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
 
-    grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
+    ebnf = 'surface/spec/grammar.ebnf'
+    grammar = Grammar((ROOT / ebnf).read_text(), ebnf)
     if not readers_only:
         from spec_research import check_evidence
         check_evidence(manifest, grammar)
