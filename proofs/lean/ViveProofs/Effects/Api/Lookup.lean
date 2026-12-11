@@ -31,7 +31,7 @@ private theorem find {m : CheckedModule} (distinct : DistinctFunctions m) (mem :
 
 theorem lookup {i : Interface} (unique : DistinctFunctions i.checked) (mem : row ∈ i.checked.functions)
     (key : i.publicNames[n]? = some row.decl.name.text) : i.lookup n = .ok row := by
-  simp [Interface.lookup,Std.HashMap.getD_eq_getD_getElem?,Std.HashMap.contains_eq_isSome_getElem?,key,find unique mem]
+  simp [Interface.lookup,key,find unique mem]
   rfl
 
 theorem no_scheme {i : Interface} (apart : Separate i.checked) (mem : row ∈ i.checked.functions)

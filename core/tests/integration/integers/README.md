@@ -38,7 +38,11 @@ core/.lake/build/bin/vive run core/tests/integration/integers/kernels.vive updat
 
 The return type widens the stored value because every `Score` fits in a `WideScore`. The addition produces a `Score`, so 101 takes the refusal edge before the conversion to `WideScore`. Both invocations of the interpreter exit successfully. The JSON status describes the program’s outcome.
 
-The generated C entry takes two `int8_t` inputs and an `int32_t *` for the result. It validates the inputs before calling the worker. On refusal it returns `false` and preserves the caller’s result slot. With Clang installed, run `./dev check source --test core/tests/integration/integers/check.py` from the root. This builds the compiler and coverage tools and runs the independent [integer checks](check.py) concurrently. The update check compares both calls against Reference and C, then passes an out-of-range input directly to C and checks that the output still holds its sentinel.
+The generated C entry takes two `int8_t` inputs and an `int32_t *` for the result. It validates the inputs before calling the worker. On refusal it returns `false` and preserves the caller’s result slot.
+
+Run `./dev check source --match integers/scalars.py` from the root to build and run the [scalar cases](scalars.py). They compare both calls against Reference and C, then pass an out-of-range input directly to C and check that the output still holds its sentinel. Reference admits each source once and decodes the arguments and results as `vive run` does.
+
+Use `--match integers` for the [complete suite](check.py), including [source diagnostics](admission.py), [native storage operations](storage.py) and [proof coverage](proofs.py). Only the proof client requires `viveCoverage`.
 
 ## Choose an operation
 

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Lean.Server.Utils
+import Lean.Data.Lsp.Communication
 import Vive.Editor.Inspect
 import Vive.Editor.Holes
 import Vive.Editor.Diagnostics

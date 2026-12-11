@@ -40,16 +40,18 @@ class RunCommand(unittest.TestCase):
         self.assertEqual(d['code'], 'S_INPUT')
         self.assertIn('argument 2', d['message'])
 
-    def test_invalid_argument_list_does_not_call_a_zero_input_entry(self):
-        for text in ('module zero; pub z() -> Bool { return true; }',
-                     'proc z(value?:word) ok = value err =\n  set value 1\n  return ok\nend\n'):
-            call = dict(operation='run', path='zero.vive', source=text, entry='z', observationOnly=True)
-            requests = [dict(call, inputs=7), dict(call, operation='emit-core', inputs=None), call]
+    def test_malformed_request_does_not_call_main(self):
+        for text in ('module zero; pub main() -> Bool { return true; }',
+                     'proc main(value?:word) ok = value err =\n  set value 1\n  return ok\nend\n'):
+            call = dict(operation='run', path='zero.vive', source=text, observationOnly=True)
+            requests = [dict(call, inputs=7), dict(call, operation='emit-core', inputs=None),
+                        dict(call, entry={'name': 'other'}), call]
             out = subprocess.check_output([ROOT / 'vive', 'serve'],
                                           input=''.join(json.dumps(r) + '\n' for r in requests), text=True)
-            invalid, null, good = map(json.loads, out.splitlines())
+            invalid, null, selector, good = map(json.loads, out.splitlines())
             for reply in (invalid, null):
                 self.assertEqual(reply['error']['diagnostic']['code'], 'S_INPUT')
+            self.assertEqual(selector['error']['diagnostic']['code'], 'S_ENTRY')
             self.assertEqual(good['result']['observation']['status'], 'ok')
 
     def test_reference_with_no_scratch_directory(self):
