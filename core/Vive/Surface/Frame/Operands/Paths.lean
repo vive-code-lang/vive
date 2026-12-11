@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLiterals.Decode
 import Vive.Surface.Syntax.Scope
 
 /-! Interpret projected places, named operands and ranges in an expression. -/
@@ -22,6 +23,14 @@ def namedArgument? : Expr → Option (Token × Expr)
   | _ => none
 
 def rangeArgument (e : Expr) := (operandRange? e).isSome || (namedArgument? e).isSome
+
+/-- A quoted operand has a constant extent, including when an open window
+    supplies an implicit length read. Its dots belong to the payload. -/
+def byteLiteralProperty? (base : Expr) (property : String) : Core.Result (Option Nat) := do
+  let .name t := base | return none
+  unless t.text.front == '"' && (property == "len" || property == "stride") do return none
+  let bytes ← Core.ByteLiterals.decode t.text
+  return some (if property == "len" then bytes.size else 1)
 
 def fieldPath (e : Expr) : Expr × List String := collect e []
 where

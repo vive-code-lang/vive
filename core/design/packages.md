@@ -744,8 +744,9 @@ its selector before binding new names. If the outer `n` is 3,
 `static for {n} in ..{n}` gives `{n}` the values 0, 1 and 2 in its
 body. Bare `n` still means 3. Code-family members keep their
 spelling. A named static table resolves symbolic cells at each use.
-A parameter passed a list such as `[2,3]` or `[]` occupies one cell
-when forwarded through a literal row such as `[filled items]`.
+In `[filled items]`, an argument supplied for `items` occupies one
+cell. It can be a path such as `u8.max`, a grouped expression such
+as `(x +% 1)`, or a list such as `[2,3]` or `[]`.
 
 To share a projection, write `static codes Name` in a file reachable
 through imports. Declarations can use its rows if the provider has no

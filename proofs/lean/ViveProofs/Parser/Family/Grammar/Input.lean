@@ -55,48 +55,61 @@ theorem unbound {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toLi
       rw [eq] at sep
       exact False.elim (n.excludes miss sep)
 
-/-- The scanner leaves a subscript separate from an authored identifier. -/
-private theorem notIndexed {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toList) :
-    ¬Frame.Family.indexedCell word := by
+/-- The scanner leaves both field and index delimiters separate from
+    an authored identifier. Only a bound cell can already contain them. -/
+private theorem notPath {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toList)
+    (separator : mark = '[' ∨ mark = '.') : ¬Frame.Family.pathCell word mark := by
   intro hit
-  simp only [Frame.Family.indexedCell,Bool.and_eq_true,Bool.or_eq_true] at hit
+  simp only [Frame.Family.pathCell,Bool.and_eq_true,Bool.or_eq_true] at hit
   have first := hit.1.resolve_right (private_inaccessible atom)
-  have mark := (Text.contains_iff word '[').mp hit.2
+  have present := (Text.contains_iff word mark).mp hit.2
   rcases atom with rfl | atom
-  · exact (by decide : '[' ∉ "<eof>".toList) mark
+  · have no : mark ∉ "<eof>".toList := by rcases separator with rfl | rfl <;> decide
+    exact no present
   rcases word with ⟨_ | ⟨c,cs⟩⟩
   · contradiction
   have start : Text.Suffix (String.mk (c::cs)) 0 (c::cs) := Text.Suffix.start _
   rw [start.byte,Grammar.Lexer.lead_letter] at first
   have n : Lexical.Name (String.mk (c::cs)) := atom.as_name first
-  exact n.excludes (by unfold Lexical.Subsequent Lexical.Initial; decide) mark
+  have other : ¬Lexical.Subsequent mark false := by
+    rcases separator with rfl | rfl <;> unfold Lexical.Subsequent Lexical.Initial <;> decide
+  exact n.excludes other present
 
 open Grammar.Lexer in
-private theorem openingBracket (h : Lexeme mode ('[' :: tail)) : tail = [] := by
+private theorem openingMark (h : Lexeme mode (c :: tail)) (mark : c = '[' ∨ c = '(') : tail = [] := by
   cases h with
-  | name n => exact ((by unfold Grammar.Lexical.Initial; decide : ¬Grammar.Lexical.Initial '[') n.1).elim
-  | number n => exact ((by decide : ¬Digit false '[') n.first).elim
-  | quoted _ q _ => exact ((by decide : ¬Quote '[') q).elim
+  | name n =>
+    have no : ¬Grammar.Lexical.Initial c := by rcases mark with rfl | rfl <;> unfold Grammar.Lexical.Initial <;> decide
+    exact (no n.1).elim
+  | number n =>
+    have no : ¬Digit false c := by rcases mark with rfl | rfl <;> decide
+    exact (no n.first).elim
+  | quoted _ q _ =>
+    have no : ¬Quote c := by rcases mark with rfl | rfl <;> decide
+    exact (no q).elim
   | punctuation p =>
     cases p with
     | one => rfl
-    | two hit => exact ((by decide +kernel : ∀ pair ∈ doubles, pair.1 ≠ '[') _ hit rfl).elim
-    | three hit => exact ((by decide : ¬shift '[') hit).elim
+    | two hit =>
+      have no : ∀ pair ∈ doubles, ¬(pair.1 = '[' ∨ pair.1 = '(') := by decide +kernel
+      exact (no _ hit mark).elim
+    | three hit => rcases hit with rfl | rfl <;> simp at mark
+    | inclusive => simp at mark
 
-private theorem notList {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toList) :
-    ¬(word.front = '[' ∧ word.back = ']') := by
-  rintro ⟨left,right⟩
+private theorem notGroup {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toList) :
+    ¬((word.front = '[' ∧ word.back = ']') ∨ (word.front = '(' ∧ word.back = ')')) := by
+  intro group
+  have mark : word.front = '[' ∨ word.front = '(' := group.imp And.left And.left
   rcases atom with rfl | atom
-  · contradiction
+  · rcases mark with h | h <;> contradiction
   rcases word with ⟨_ | ⟨c,cs⟩⟩
-  · contradiction
-  change c = '[' at left
-  subst c
-  obtain rfl := openingBracket atom
-  contradiction
+  · rcases mark with h | h <;> contradiction
+  change c = '[' ∨ c = '(' at mark
+  obtain rfl := openingMark atom mark
+  rcases mark with rfl | rfl <;> rcases group with ⟨_,bad⟩ | ⟨_,bad⟩ <;> contradiction
 
 structure Atom (t : Token) : Prop where
-  separate : ¬Frame.Family.indexedCell t.text
+  separate : ¬Frame.Family.pathCell t.text '[' ∧ ¬Frame.Family.pathCell t.text '.'
   name : Frame.Family.indexSymbol t.text → Vive.Identifier.valid t.text
   bytes : (decode t.text).isOk → vocabulary.token "BYTE-STRING" t
   number : NumericOrBound t.text → vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t
@@ -121,7 +134,7 @@ theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
   have terminal := h.terminal
   have mem : token s ∈ ts.toList := by rw [←same]; exact Terminal.member (same.symm ▸ terminal)
   have atom := got.member mem
-  refine ⟨notIndexed atom,?_,?_,?_⟩
+  refine ⟨⟨notPath atom (.inl rfl),notPath atom (.inr rfl)⟩,?_,?_,?_⟩
   · simp [Frame.Family.indexSymbol,Frame.placeName,private_inaccessible atom,unbound atom]
   · intro ok
     have lf : Grammar.Lexer.SingleLine (token s).text.toList := by
@@ -134,10 +147,10 @@ theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
     | error e => rw [r] at ok; contradiction
     | ok bs => exact (Lexical.byte_string_iff _).mpr ⟨_,lf,Grammar.ByteLiterals.decode_iff.mp r⟩
   · intro num
-    rcases num with (digit | codepoint) | list_
+    rcases num with (digit | codepoint) | group
     · exact Applications.Numbers.located got _ mem digit
     · rw [unbound atom] at codepoint; contradiction
-    · exact (notList atom list_).elim
+    · exact (notGroup atom group).elim
 
 end Form
 
