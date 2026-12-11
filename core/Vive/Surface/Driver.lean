@@ -78,7 +78,7 @@ def run (args : List String) : IO UInt32 := do
   | ["request"] => return ← protocol request false
   | ["serve"] => return ← protocol request true
   | [] | ["--help"] | ["-h"] => IO.println usage; return 0
-  | "edit" :: _ => return ← host args
+  | "edit" :: _ | "context" :: _ => return ← host args
   | _ =>
     unless args.head?.any commands.contains do
       (← IO.getStderr).putStrLn usage

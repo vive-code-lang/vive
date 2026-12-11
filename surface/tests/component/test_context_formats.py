@@ -171,7 +171,7 @@ class ContextFormats(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path=write_files(Path(directory));before={name:(path.parent/name).stat().st_mtime_ns for name in FILES}
             for kind in FORMATS:
-                run=subprocess.run([sys.executable,str(ROOT/'surface/tools/context.py'),str(path),
+                run=subprocess.run([str(ROOT/'vive'), 'context', str(path),
                     '--entry','run','--dependencies','--format',kind],text=True,capture_output=True,check=True)
                 self.assertEqual(json.loads(run.stdout),context.inspect(path,'run',dependencies=True,output_format=kind))
             self.assertEqual(before,{name:(path.parent/name).stat().st_mtime_ns for name in FILES})

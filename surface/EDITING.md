@@ -244,10 +244,10 @@ For either single-body mode, `./surface/vive edit` returns JSON on stdout with e
 
 ## Selected function context
 
-Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax. Use `context.py` when understanding a body depends on its helpers. It checks the module and returns the selected body, parameter and result contracts, direct callee signatures, caller names and relevant nominal types. For example, `combine` calls the private helper `join` in the [parameter fixture](tests/parameters/program.vive).
+Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax. In a source checkout, use `./vive context` to read a function and its helpers. It checks the module and returns the selected body, parameter and result contracts, direct callee signatures, caller names and relevant nominal types. For example, `combine` calls the private helper `join` in the [parameter fixture](tests/parameters/program.vive).
 
 ```sh
-python3 surface/tools/context.py surface/tests/parameters/program.vive --entry combine --expand join
+./vive context surface/tests/parameters/program.vive --entry combine --expand join
 ```
 
 | Option | Information returned |
@@ -267,7 +267,7 @@ You can select a private helper or a concrete template instance. The query repor
 For a logical `fn` or physical `proc`, the query checks the linked Core program before returning the selected declarations. For example, inspect the private helper that both parallel branches of [`outcomes`](../core/std/tests/sync/results.vive) call.
 
 ```sh
-python3 surface/tools/context.py core/std/tests/sync/results.vive --entry outcomes --dependencies
+./vive context core/std/tests/sync/results.vive --entry outcomes --dependencies
 ```
 
 The `arm` entry takes a `Job`. Its `success` role is `ok:Accepted` and its `failure` role is `error:Rejected`. For a physical procedure, `frame` lists the declared entry and exit slots. `header` and `body` preserve the authored spelling when the procedure has its own definition. For a generated procedure, inspect the indicated source or use `--format source`.
