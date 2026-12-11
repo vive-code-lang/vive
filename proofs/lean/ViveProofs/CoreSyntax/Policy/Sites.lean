@@ -5,8 +5,8 @@ import ViveProofs.CoreSyntax.Policy.Inventory
     source and code rows. A call with an effect limit contributes
     that exact requirement, regardless of control-flow reachability. -/
 namespace ViveProofs.CoreSyntax.Policy.Inventory
-open Vive.Core (CheckedProc Line)
-open Vive.Core.Requirements (Use Application)
+open Vive.Core (CheckedProc Line ProcInstance)
+open Vive.Core.Requirements (Use)
 open Vive.Core.Effects (Permit)
 open Vive.Core.Parallel (restrictions)
 
@@ -51,7 +51,7 @@ theorem uses_iff : u ∈ restrictions q ↔ (∃ i, Site q i u) ∨ u ∈ initia
   rw [restrictions_eq,List.mem_append,membership]
   simp only [Source,Site,Nat.zero_add,Array.getElem?_toList]
 
-def Limited (q : CheckedProc) (pc : Nat) (ln : Line) (app : Application) (ps : List Permit) :=
+def Limited (q : CheckedProc) (pc : Nat) (ln : Line) (app : ProcInstance) (ps : List Permit) :=
   q.decl.body[pc]? = some ln ∧ ln.effectLimit = some ps ∧
     ∃ args windows y n, q.code[pc]? = some (.step (.call app.name app.types args windows) y n)
 

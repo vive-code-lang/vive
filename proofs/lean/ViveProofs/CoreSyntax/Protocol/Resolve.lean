@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Protocol.Qualified
+import ViveProofs.CoreSyntax.StorageOp.Direct
 import ViveProofs.CoreSyntax.Decode.Words
 
 /-! Qualified operations of the three standard libraries select
@@ -9,42 +10,6 @@ namespace ViveProofs.CoreSyntax.Protocol
 open Vive.Core
 open Vive.Std (Library)
 open Vive.Std.Primitives (lower)
-
-private theorem initial (lib : Library) (name : String) :
-    ∃ c ∈ ['c','p','t'], (qualified lib name).toList.head? = some c := by
-  cases lib
-  · exact ⟨'c',by simp,rfl⟩
-  · exact ⟨'p',by simp,rfl⟩
-  · exact ⟨'t',by simp,rfl⟩
-
-private theorem other (lib : Library) (name : String) (out : c ∉ ['c','p','t']) :
-    (qualified lib name).toList.head? ≠ some c := by
-  obtain ⟨x,mem,e⟩ := initial lib name
-  intro bad
-  exact out (Option.some.inj (e.symm.trans bad) ▸ mem)
-
-private theorem integer (lib : Library) (name : String) : IntFn.parse? (qualified lib name) = none := by
-  have starts (w : String) (op : IntFn) (h : IntFn.parse? w = some op) : w.toList.head? = some 'i' := by
-    unfold IntFn.parse? at h
-    split at h <;> first | rfl | contradiction
-  cases parsed : IntFn.parse? (qualified lib name)
-  · rfl
-  · exact False.elim (other lib name (by decide) (starts _ _ parsed))
-
-private theorem lane (lib : Library) (name : String) : IR.LaneOp.parse? (qualified lib name) = none := by
-  cases parsed : IR.LaneOp.parse? (qualified lib name)
-  · rfl
-  exfalso
-  apply other lib name (c := 'l') (by decide)
-  rw [(IR.LaneOp.parse?_iff ..).mp parsed]
-  rfl
-
-private theorem float (lib : Library) (name : String) : (qualified lib name).startsWith "fp." = false := by
-  apply Bool.eq_false_iff.mpr
-  intro yes
-  obtain ⟨rest,eq⟩ := (Text.startsWith_iff ..).mp yes
-  apply other lib name (c := 'f') (by decide)
-  rw [eq]; rfl
 
 theorem namespace_ (lib : Library) (tail : String) : ((qualified lib tail).splitOn ".").head! = lib.name := by
   have plain : ∀ c ∈ lib.name.toList, c != '.' := fun c mem => bne_iff_ne.mpr (fun eq => lib_plain lib (eq ▸ mem))
@@ -58,7 +23,17 @@ theorem reader (lib : Library) (verb : String) (args : List String) (p : Program
       (do let op ← lower s.decl.imports (s.decl.slots.map (·.name)) (qualified lib verb::args); return Op.protocol op) := by
   have dot : (qualified lib verb).contains '.' := by rw [Text.contains_iff]; simp [qualified]
   have found : Library.resolve lib.name = .ok lib := library_iff.mpr rfl
-  cases args <;> simp [Check.resolveOp,integer,lane,float,namespace_,dot,found,Except.isOk,Except.toBool]
+  have root : StorageOp.root (qualified lib verb) = lib.name := by rw [←StorageOp.root_iff,namespace_]
+  have outside : Vive.Source.StorageOp.group? (qualified lib verb) = none := by
+    cases hit : Vive.Source.StorageOp.group? (qualified lib verb)
+    · rfl
+    have bad := (StorageOp.catalogName hit).2.2.2.1
+    rw [root,found] at bad
+    contradiction
+  have different : lib.name ≠ "fp" := by cases lib <;> decide
+  have fp : (qualified lib verb).startsWith "fp." = false :=
+    Bool.eq_false_iff.mpr fun yes => different (root.symm.trans (StorageOp.float_root yes))
+  cases args <;> simp [Check.resolveOp,outside,fp,namespace_,dot,found,Except.isOk,Except.toBool]
 
 theorem resolve_iff (lib : Library) : Check.resolveOp p s (qualified lib verb::args) = .ok out ↔
     ∃ op, Command (s.decl.slots.map (·.name)) (qualified lib verb::args) op ∧ op.library ∈ s.decl.imports ∧

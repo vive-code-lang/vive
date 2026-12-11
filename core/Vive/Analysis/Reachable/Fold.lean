@@ -69,4 +69,17 @@ def reachableFromRoots [LawfulBEq α] (roots : List α) (callees : α → Except
   let found ← foldFromRoots roots id callees (fun l a => a :: l) []
   return found.value.reverse
 
+/-- Stop at the first refused transfer or rejected node. Keep only the
+    membership index needed to break cycles. -/
+def allFromRoots (roots : List α) (callees : α → Except String (List α)) (accepts : α → Bool) : Bool :=
+  (foldFromRoots roots id (fun x => if accepts x then callees x else .error "")
+    (fun _ _ => ()) ()).isOk
+
+/-- Append zero or more observations per node in discovery order. The
+    outgoing edges and observations use the same inspected row. -/
+@[inline] def collectFromRoots (roots : List α) (inspect : α → β) (next : β → Except String (List α))
+    (emit : β → List γ) : Except String (List γ) := do
+  let out ← foldFromRoots roots inspect next (fun xs row => (emit row).reverseAux xs) []
+  return out.value.reverse
+
 end Vive.Analysis.Reachable

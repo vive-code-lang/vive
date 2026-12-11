@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Program
+import Vive.Core.Optimize.PatternSteps
 
 /-! Find the two assignments that rejoin after a comparison. The
     emitter selects one-bit literal differences. Validation can
@@ -19,20 +19,11 @@ abbrev Form.literals : Form where
 
 abbrev Form.operands : Form := ⟨Arg,id,fun a => some ⟨a,rfl⟩⟩
 
-inductive Hop (p : CheckedProc) : Nat → Nat → Prop where
-  | stay : Hop p pc pc
-  | jump (hit : p.code[pc]? = some (.jump dst)) : Hop p pc dst
-
-def joinPoint (p : CheckedProc) (pc : Nat) : {n // Hop p pc n} :=
-  match edge : p.code[pc]? with
-  | some (.jump dst) => ⟨dst,.jump edge⟩
-  | _ => ⟨pc,.stay⟩
-
-def join? (p : CheckedProc) (a b : Nat) : Option {pc // Hop p a pc ∧ Hop p b pc} := do
+def join? (p : CheckedProc) (a b : Nat) : Option {pc // p.DirectOrJump a pc ∧ p.DirectOrJump b pc} := do
   if same : a = b then return ⟨b,by subst a; exact .stay,.stay⟩
-  let ⟨x,hx⟩ := joinPoint p a
+  let ⟨x,hx⟩ := p.followJump a
   if h : x = b then return ⟨b,h ▸ hx,.stay⟩
-  let ⟨y,hy⟩ := joinPoint p b
+  let ⟨y,hy⟩ := p.followJump b
   if h : y = a then return ⟨a,.stay,h ▸ hy⟩
   if h : x = y then return ⟨y,h ▸ hx,hy⟩
   none
@@ -41,16 +32,13 @@ structure Arm (p : CheckedProc) (pc : Nat) (form : Form := .literals) where
   dst : Nat
   value : form.Input
   finish : Nat
-  source : ∃ next failed, p.code[pc]? = some (.step (.set dst (form.arg value)) next failed) ∧ Hop p next finish
+  source : ∃ next failed, p.code[pc]? = some (.step (.set dst (form.arg value)) next failed) ∧ p.DirectOrJump next finish
 
-@[specialize] private def arm? (form : Form) (p : CheckedProc) (pc : Nat) : Option (Arm p pc form) :=
-  match write : p.code[pc]? with
-  | some (.step (.set dst a) next failed) => do
-    let ⟨value,eq⟩ ← form.read a
-    have found : p.code[pc]? = some (.step (.set dst (form.arg value)) next failed) := by rwa [eq]
-    let ⟨finish,hop⟩ := joinPoint p next
-    some ⟨dst,value,finish,⟨next,failed,found,hop⟩⟩
-  | _ => none
+@[specialize] private def arm? (form : Form) (p : CheckedProc) (pc : Nat) : Option (Arm p pc form) := do
+  let ⟨.step (.set dst a) next failed, write⟩ ← p.instruction? pc | none
+  let ⟨value,eq⟩ ← form.read a
+  let ⟨finish,hop⟩ := p.followJump next
+  return ⟨dst,value,finish,next,failed,eq.symm ▸ write,hop⟩
 
 def literalArm? (p : CheckedProc) (pc : Nat) : Option (Arm p pc) :=
   arm? .literals p pc

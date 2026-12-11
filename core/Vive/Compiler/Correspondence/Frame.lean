@@ -2,7 +2,7 @@
 import Vive.Frontend
 import Vive.Compiler.Correspondence.Slices
 import Vive.Core.Typing
-import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.FrameOccupancy.Composition.Contract
 
 namespace Vive.Compiler.Correspondence.Frame
 open Core Reference

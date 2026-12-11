@@ -14,13 +14,13 @@ open Vive.Runtime.Service (RunOptions)
 export Vive.Compiler.Service.Launch (Key Query restrict)
 
 namespace Query
-export Vive.Compiler.Service.Launch.Query (fixed branch allocator bank channel transaction)
+export Vive.Compiler.Service.Launch.Query (fixed branch allocator bank channel transaction publication)
 end Query
 
 private def bits := [true,false]
 
 private def samples : Query → List RunOptions
-  | .fixed => [{}]
+  | .fixed | .publication => [{}]
   | .branch => bits.map fun b => {branch := b}
   | .allocator => bits.map fun b => {allocation := b}
   | .bank key => bits.flatMap fun b => [{allocation := b},{allocation := b, deny := some key}]
@@ -31,7 +31,7 @@ private theorem bit (x : Bool) : x ∈ bits := by cases x <;> simp [bits]
 
 private theorem sampled (q : Query) (c : RunOptions) : restrict q c ∈ samples q := by
   cases q
-  · exact List.mem_cons_self
+  case fixed | publication => exact List.mem_cons_self
   · exact List.mem_map.mpr ⟨_,bit c.branch,rfl⟩
   · exact List.mem_map.mpr ⟨_,bit c.allocation,rfl⟩
   · apply List.mem_flatMap.mpr
@@ -65,7 +65,8 @@ def branch (h : Assumptions) (q : Query)
     (cont : (x : RunOptions) → (new : Assumptions) →
       Applicable new (fun c => restrict q c = restrict q x) → Result (PLift (Applicable new P))) :
     Result (PLift (Applicable h P)) :=
-  if fixed : q = .fixed then cont {} h (by cases fixed; exact fun _ _ => rfl)
+  if fixed : q = .fixed ∨ q = .publication then
+    cont {} h (by rcases fixed with rfl | rfl <;> exact fun _ _ => rfl)
   else match hit : h q with
     | some x => cont x h (fun _ ok => same (ok q x hit))
     | none => do

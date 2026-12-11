@@ -29,7 +29,7 @@ structure SelectedWorkers where
 /-- Materialize the optimizer's selected frames in this translation unit. -/
 def Lowering.planWorkers (l : Lowering) (tableWords : TableReader)
     (prepared : LinearByteFold.PreparedKernels) : SelectedWorkers :=
-  let read := LinearByteFold.reader l.graph tableWords
+  let read := (LinearByteFold.LocalTables.prepare l.graph tableWords).words
   let plans := Optimizer.Workers.select l.graph l.effects l.workerFrames read prepared
   let context := Optimizer.ArithmeticRegion.Context.ofProcs? l.graph.procs
   let workers := plans.map fun plan =>

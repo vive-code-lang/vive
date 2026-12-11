@@ -60,17 +60,36 @@ theorem read_append (xs ys : List Event) :
     read seed (xs ++ ys) = (read seed xs).bind (fun bs => read bs ys) := by
   unfold read; rw [List.foldlM_append]; rfl
 
-private theorem coupled :
-    (∀ p t seed, read seed (trace p t) = collect seed p t) ∧
-    (∀ ps ts seed, read seed (traces ps ts) = collectMany seed ps ts) := by
-  apply trace.mutual_induct
-  all_goals intros
-  all_goals simp_all [trace,traces,collect,collectMany,read_append,pure,Except.pure,bind,Except.bind]
-  all_goals split <;> simp_all
+private theorem traces_cons
+    (head : ∀ t seed, read seed (trace p t) = collect seed p t)
+    (tail : ∀ ts seed, read seed (traces ps ts) = collectMany seed ps ts) :
+    read seed (traces (p :: ps) ts) = collectMany seed (p :: ps) ts := by
+  cases ts with
+  | nil => rfl
+  | cons t ts =>
+    dsimp only [traces, collectMany]
+    simp only [read_append, head, tail, bind, Except.bind]
 
-theorem trace_eq (p t : Ty) (seed : Env) : read seed (trace p t) = collect seed p t := coupled.1 p t seed
+theorem trace_eq (p t : Ty) (seed : Env) : read seed (trace p t) = collect seed p t := by
+  induction p using Ty.rec (motive_2 := fun ps => ∀ ts seed,
+    read seed (traces ps ts) = collectMany seed ps ts) generalizing t seed
+  case nil => rfl
+  case cons hp hs ts seed => exact traces_cons hp hs
+  case var => exact read_single
+  case' view w _ _ => cases w
+  all_goals cases t
+  -- A shared view can borrow through a reference to a record or array.
+  case' view.false.ref elem => cases elem
+  all_goals first
+    | rfl
+    | dsimp only [trace, collect]
+      simp_all [pure, Except.pure, bind, Except.bind]
+      all_goals repeat' (split <;> simp_all)
 
-theorem traces_eq (ps ts : List Ty) (seed : Env) : read seed (traces ps ts) = collectMany seed ps ts := coupled.2 ps ts seed
+theorem traces_eq (ps ts : List Ty) (seed : Env) : read seed (traces ps ts) = collectMany seed ps ts := by
+  induction ps generalizing ts seed with
+  | nil => rfl
+  | cons p ps ih => exact traces_cons (trace_eq p) ih
 
 private theorem step_eq (ok : step seed e = .ok next) :
     next.lookup n = some t ↔ seed.lookup n = some t ∨ Event.parameter n t = e := by

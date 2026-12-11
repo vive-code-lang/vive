@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Requirements.Graph
-import Vive.Core.ByteFields
+import Vive.Core.IR.ByteFields
+import Vive.Core.IR.Interface
+import Vive.Core.IR.Record
+import Vive.Core.Requirements.Uses
 
 /-! Public declaration data shared by the checked Core projection and its native clients. -/
 namespace Vive.Core.Declarations

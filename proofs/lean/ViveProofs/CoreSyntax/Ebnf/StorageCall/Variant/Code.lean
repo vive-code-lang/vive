@@ -6,7 +6,6 @@ import ViveProofs.CoreSyntax.Ebnf.StorageCall.Variant.Read
     the following internal arm, stopping at the final arm. -/
 namespace ViveProofs.CoreSyntax.Ebnf.StorageCall
 open Vive.Core (Proc Record Line Result)
-open Vive.Core.Syntax.Variants (alternatives matchValue)
 open Vive.Source (splitClause)
 open Header (Split splitClause_iff)
 open Physical.Nominal (Sections sections_iff)
