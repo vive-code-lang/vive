@@ -32,16 +32,13 @@ theorem Proofs.returned_checked (d : Proofs p calls inputs) (member : f ∈ d.re
   · obtain ⟨g,_,found⟩ := List.mem_filterMap.mp member
     simp only [guard, bind, Option.bind, pure, Option.pure_def] at found
     split at found <;> try contradiction
-    rename_i live
-    split at found <;> try contradiction
-    rename_i one
+    rename_i checked
     cases found
     unfold accepts
     apply Bool.and_eq_true_iff.mpr
-    split at live <;> try contradiction
-    rename_i ok
-    split at one <;> try contradiction
-    rename_i fit
+    split at checked <;> try contradiction
+    rename_i passed
+    obtain ⟨fit,ok⟩ := Bool.and_eq_true_iff.mp passed
     refine ⟨ok,?_⟩
     let fits := fun width => (exits p b).all fun pc => d.atPC pc {g with width}
     change fits (([8,6,4,3,2].find? fits).getD 1) = true
