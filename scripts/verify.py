@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
 """Independent structural and arithmetic checks; no network or model calls."""
 import json
-import os
 import re
-import resource
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'experiments'))
 from compiler import compile_source, build, Diagnostic
+from numeric_checks import check_wasm, no_core, wasm_fixture
 from resources import check as resource_check, fixtures
 
 
@@ -73,19 +71,17 @@ def main():
         ('divide-zero', 'return n / 0;'),
         ('signed-min-div', 'return (-9223372036854775807 - 1) / -1;'),
     ]
-    successful = []
+    successful, wasm = [], []
     out = ROOT / 'experiments/out/verification';out.mkdir(parents=True,exist_ok=True)
     for profile in ('dev','size','speed'):
         for name, body in cases:
             file=out/(name+'.vive');file.write_text('pub fn kernel(n:i64)->i64 {'+body+'}')
-            def no_core(): resource.setrlimit(resource.RLIMIT_CORE,(0,0))
             result=subprocess.run([str(ROOT/'vive'),'numeric','run',str(file),'--input','1','--profile',profile],capture_output=True,text=True,timeout=10,preexec_fn=no_core)
             assert result.returncode < 0, (profile,name,result.returncode,result.stderr)
             successful.append(profile+':'+name)
             artifact=out/(name+'-'+profile+'.wasm')
             build(file,'wasm',profile,artifact)
-            js="const fs=require('fs');WebAssembly.instantiate(fs.readFileSync(process.argv[1])).then(({instance})=>{try{instance.exports.bl_fn_kernel(1n);process.exitCode=1;}catch(e){if(!(e instanceof WebAssembly.RuntimeError))throw e;}});"
-            subprocess.run(['node','-e',js,str(artifact)],check=True,capture_output=True,timeout=10)
+            wasm.append(wasm_fixture(artifact, [('kernel', [1], None)]))
             successful.append('wasm-'+profile+':'+name)
         # The pipe supplies one snapshot for entry validation and native compilation.
         result = subprocess.check_output(
@@ -97,6 +93,7 @@ def main():
         result=subprocess.run([str(ROOT/'vive'),'numeric','run',str(ordered),'--profile',profile],capture_output=True,text=True,timeout=5,preexec_fn=no_core)
         assert result.returncode<0, ('evaluation order',profile,result.returncode)
         successful.append(profile+':left-to-right')
+    check_wasm(out, wasm, timeout=10)
     report=dict(inventory=100,dossiers=100,pros=47,cons=44,requirements=24,matrix=91,
                 compiler_negative_cases=len(compiler_cases),resource_ir_fixtures=len(fixtures()),arithmetic_checks=successful,
                 scope='Research integrity and arithmetic subset; full proposed semantics unimplemented')

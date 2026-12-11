@@ -73,4 +73,10 @@ python3 -m unittest discover -s tests -p test_numeric_domains.py
 
 For generated-code changes, run `python3 scripts/verify_domains.py` on Linux with both build targets and Node.js available. The [differential check](../scripts/verify_domains.py) compares arithmetic, conversions and traps with an independent oracle across all three profiles. It writes scratch under `experiments/out/domain-verification/` and refreshes the tracked `docs/vive/results/domain-frontend.json`. The broader `./vive verify` also checks the original arithmetic fixtures, resource fixtures and atlas, and refreshes `docs/vive/results/verification.json`.
 
+To replay the Wasm checks without rebuilding, keep those modules in place and run the [checker](../experiments/wasm-check.mjs) on the saved cases.
+
+```sh
+node experiments/wasm-check.mjs experiments/out/domain-verification/wasm-fixtures.json
+```
+
 The [parser and C backend](../experiments/compiler.py) call the [domain inference and lowering pass](../experiments/domain_frontend.py) for files with domain declarations. The [original domain milestone](vive/18-domain-frontend.md) records the design decisions and measurements that motivated this control. To compare kernel sizes across build profiles, run the `size` probe in the [experiment guide](../experiments/README.md).
