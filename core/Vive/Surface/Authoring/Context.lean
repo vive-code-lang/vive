@@ -48,6 +48,7 @@ private def row (s : Sources) (env : TypeEnv) (f : CheckedFunction) (selected : 
   let origin := (s.origin? name).getD ⟨f.path,f.decl.isPublic,f.decl⟩
   let mut fields := [("parameters",toJson <| parameters f),("result",toJson f.result.spelling),
                      ("public",toJson f.decl.isPublic)] ++ Driver.originFields env f
+  unless f.effects.isEmpty do fields := ("effects",toJson f.effects)::fields
   if s.multiple then fields := ("source",toJson origin.file)::("module_public",toJson origin.publicDecl)::fields
   if let some instantiation := f.templateOrigin then
     fields := ("template_instance",Driver.templateInstanceJson instantiation)::fields
