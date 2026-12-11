@@ -517,11 +517,6 @@ and selected providers available at the emitted relative paths.
 With `-o out/entry.vive`, imports are relative to `out`. If you
 redirect stdout, the base is the current working directory.
 
-For a project with a public value function, use
-`./vive surface run PROJECT --entry module.name --inputs VALUE...`
-to pass typed values and read `value`. Existing `./vive run PROJECT`
-commands keep the package result format.
-
 For a value entry use `./vive signature std.search --entry lower`.
 For the physical provider use `./vive signature std/search.vive --entry lower_bound`.
 Their types, access modes and callable names differ.
@@ -530,6 +525,23 @@ In a Surface package, keep `import std.order;` and select
 `std = { modules = ["std.order"] }` under `[dependencies]` in
 `vive.toml`. The dotted name selects the value module. An undotted
 dependency such as `"utf8"` selects the physical library.
+
+### Register a typed project entry
+
+For a typed project call, list the braced file under `surface` in a
+named `[[module]]`. For example, save the [wire module](agent-guide.md#return-a-tagged-error-for-a-bad-read)
+as `lib.vive` and add this to `vive.toml` after the package settings.
+
+```toml
+[[module]]
+name = "wire"
+surface = ["lib.vive"]
+```
+
+No separate interface file is required.
+`./vive surface run PROJECT --entry wire.pair --inputs hex:1234 0`
+reports `{"tag":"Ok","payload":[4660]}` in `value`.
+Ordinary `./vive run PROJECT` commands keep the package result format.
 
 ### Refresh a saved optimizer case
 
