@@ -65,7 +65,7 @@ From the checkout root, `./dev build --changed` builds modified, staged and new 
 
 To build the modules Lean last recorded as defining or using a declaration, run `./dev build --uses Vive.Core.Reference.gatherArgs`. Use the name in the defining namespace. Lean records that name even when the client uses a shorter spelling or a re-export. Repeat `--uses` to include more declarations or add `--changed` to include new and edited files.
 
-The search reads this checkout’s compiled `.ilean` indexes for the same source trees and named modules as `--changed`. The results reflect the last build of each module. They omit unbuilt modules, deleted files, unrecorded uses and clients outside that selection. When renaming a declaration, look up the old name before rebuilding its clients.
+The search reads this checkout’s compiled `.ilean` indexes for the same source trees and named modules as `--changed`. The results reflect the last build of each module. They omit unbuilt modules, deleted files, unrecorded uses and clients outside that selection. Before renaming `gatherArgs`, run `./dev build --list --uses Vive.Core.Reference.gatherArgs` to find the files to edit. `--list` prints the selected paths and Lake targets one per line without rebuilding or replacing the indexes. It also works with `--changed`.
 
 You can also build a registered Lean client by path, including names with hyphens. For example, `./dev build core/examples/check-service.lean` builds the [service example](../core/examples/check-service.lean). Use `./dev check formal --test core/examples/check-service.lean` to replay it even when the build is up to date.
 

@@ -121,12 +121,30 @@ CORE_SUITES = {
 }
 
 
+def build_inputs(args, parser):
+    if not args.targets and not args.changed and not args.uses:
+        return TOOLS
+    targets = args.targets + (edited_modules() if args.changed else [])
+    if args.uses:
+        hits = indexed_modules(args.uses)
+        absent = [name for name, paths in hits.items() if not paths]
+        if absent:
+            parser.error('No local Lean references for ' + ', '.join(absent) +
+                         '. Check the defining namespace and build a module that uses the declaration.')
+        clients = sorted(set().union(*hits.values()))
+        unit = 'module' if len(clients) == 1 else 'modules'
+        print(f'Local Lean indexes selected {len(clients)} {unit}.', file=sys.stderr)
+        targets.extend(clients)
+    return list(dict.fromkeys(targets))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lake', help='explicit Lake executable')
     commands = parser.add_subparsers(dest='command', required=True)
     build = commands.add_parser('build', help='build compiler tools or selected Lean modules')
     build.add_argument('targets', nargs='*', help='Lake targets or repo-relative compiler, unit and proof .lean paths')
+    build.add_argument('--list', action='store_true', help='list selected source paths and Lake targets without building')
     build.add_argument('--changed', action='store_true', help='include edited Vive, unit and ViveProofs modules and named Lake roots')
     build.add_argument('--uses', action='append', metavar='DECL',
                        help='include modules whose local Lean index names this fully qualified declaration (repeatable)')
@@ -160,6 +178,16 @@ def main():
         args.args = rest + args.args
     elif rest:
         parser.error('unrecognized arguments: ' + ' '.join(rest))
+
+    if args.command == 'build':
+        args.targets = build_inputs(args, parser)
+        if args.list:
+            for target in args.targets:
+                print(target)
+            return
+        if not args.targets:
+            print('No edited compiler, unit or proof modules.')
+            return
 
     from scripts.lean_tools import lake_for, lean_tools
     try:
@@ -230,21 +258,7 @@ def run_command(args, parser, resolved, env):
         return CORE/'.lake/build/bin'/target
 
     if args.command == 'build':
-        targets = args.targets + (edited_modules() if args.changed else [])
-        if args.uses:
-            hits = indexed_modules(args.uses)
-            absent = [name for name, paths in hits.items() if not paths]
-            if absent:
-                parser.error('No local Lean references for ' + ', '.join(absent) +
-                             '. Check the defining namespace and build a module that uses the declaration.')
-            clients = sorted(set().union(*hits.values()))
-            unit = 'module' if len(clients) == 1 else 'modules'
-            print(f'Local Lean indexes selected {len(clients)} {unit}.', file=sys.stderr)
-            targets.extend(clients)
-        if not targets and args.changed:
-            print('No edited compiler, unit or proof modules.')
-            return
-        names = dict.fromkeys(map(lake_target, targets or TOOLS))
+        names = dict.fromkeys(map(lake_target, args.targets))
         # The proof workspace can build Core dependencies in the same invocation.
         proof_roots = ('ViveProofs', 'viveProofs', 'AuditProject', 'proofAudit')
         proof = any(name.lstrip('+@').startswith(proof_roots) for name in names)
