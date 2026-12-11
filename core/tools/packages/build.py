@@ -127,13 +127,11 @@ def signature_headers(identity, header, entry):
     modules = [m for m in header.get("logical", {}).values() if m["package"] == identity]
     values = {f["symbol"]: m["module"] + "." + f["name"] for m in modules for f in m["functions"]
               if not entry or entry == m["module"] + "." + f["name"]}
-    if modules:
-        selected = {symbol for m in modules for name, symbol in m["core"].items()
-                    if not entry or entry == m["module"] + "." + name}
-    else:
-        signatures = (m["signature"] for m in header["members"])
-        selected = {s["name"] for s in signatures if not s["isPrivate"] and not s["isMethod"]
-                    and (not entry or s["name"] == entry)}
+    selected = {symbol for m in modules for name, symbol in m["core"].items()
+                if not entry or entry == m["module"] + "." + name}
+    signatures = (m["signature"] for m in header["members"])
+    selected.update(s["name"] for s in signatures if not s["isPrivate"] and not s["isMethod"]
+                    and (not entry or s["name"] == entry) and (not modules or s["sourceName"] == s["name"]))
     if not selected and not values:
         return [], []
     frames, sites = [], []

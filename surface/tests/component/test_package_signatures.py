@@ -59,14 +59,17 @@ class PackageSignatures(PackageCase):
                                   '--inputs', 'hex:01', '0', expected=1)
             self.assertIn("--body 'packet.valid'", missing)
 
-    def test_private_body_selector_survives_a_mixed_package(self):
+    def test_mixed_archive_keeps_public_names_and_private_body_selectors(self):
         with workspace() as folder:
             (folder / 'vive.toml').write_text('[package]\nname="mix"\nversion="1"\nsources=["lib.vive"]\n'
                 '[[module]]\nname="tags"\nsurface=["tags.vive"]\n[exports]\na="vive_a"\nb="vive_b"\n')
-            (folder / 'tags.vive').write_text('module tags; pub domain Tag=word;')
-            (folder / 'lib.vive').write_text('private fn bump(n:word): word = n + 1\n'
+            (folder / 'tags.vive').write_text('module tags; pub a(n:word) -> word => n;')
+            (folder / 'lib.vive').write_text('private record Scratch item:word derive zero\n'
+                'private fn bump(n:word): word = n + 1\n'
                 'fn a(n:word): word = bump(n)?\nfn b(n:word): word = bump(n)?\n')
             worker, = self.invoke(folder, 'calls', folder, '--entry', 'a')['nodes']['a']['calls']
+            rows = self.invoke(folder, 'signature', folder)['signatures']
+            self.assertEqual([row['name'] for row in rows], ['a', 'b', 'tags.a'])
             archive = folder / 'mix.vpkg'
             pack = ('pack', folder, '-o', archive, '--body', 'a')
             run = ('run', archive, '--entry', 'a', '--inputs', '5')
@@ -74,6 +77,10 @@ class PackageSignatures(PackageCase):
             self.assertIn(worker, self.invoke(folder, *run, expected=1))
             self.invoke(folder, *pack, '--body', worker)
             self.assertEqual(self.invoke(folder, *run)['result'], 6)
+            (folder / 'lib.vive').unlink()
+            (folder / 'tags.vive').unlink()
+            for row in rows:
+                self.assertEqual(self.invoke(folder, 'signature', archive, '--entry', row['name'])['signatures'], [row])
 
     def test_package_frames_show_local_and_imported_nominals_with_their_anchors(self):
         with workspace() as folder:

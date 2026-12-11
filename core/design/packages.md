@@ -315,6 +315,10 @@ For files, projects and archives, `signature` and calls to a named entry
 print one compact JSON object. Pipe it through `python3 -m json.tool` to
 indent the report.
 
+If the package sources and the module `packet` each publish `valid`,
+`signature` lists both. Use `--entry valid` for the procedure from
+`[package].sources` and `--entry packet.valid` for the module member.
+
 ```sh
 packet=core/tests/integration/packages/mixed
 ./vive package run "$packet" --entry packet.accept --inputs hex:01000000 0

@@ -35,10 +35,11 @@ private def SignatureRequest.frameInfos (r : SignatureRequest) (modules : List S
         names := names.insert symbol (m.name ++ "." ++ name,qualifier ++ "." ++ name,types)
   let mut infos := #[]
   for d in frames do
-    if d.isPrivate then continue
+    if d.isPrivate || d.emptyValue?.isSome then continue
     let some proc := d.procedure | continue
     let (symbol,call) ← Surface.Frame.Callable.ofProcedure d.header proc
-    let some (name,target,types) := if own.isEmpty then some (symbol,symbol,{}) else names[symbol]? | continue
+    let direct := own.isEmpty || d.sourceName?.getD symbol == symbol
+    let some (name,target,types) := if direct then some (symbol,symbol,{}) else names[symbol]? | continue
     unless r.entry.all (· == name) do continue
     let call := {call with frame := types.signature call.frame}
     let info := Surface.Driver.frameSignatureInfo {} target call
