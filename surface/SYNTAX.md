@@ -185,6 +185,9 @@ Keep `n = 0` and change `mode` to 1. The helper still returns `Err(0)`. This tim
 ```
 
 Use explicit bounds for a restricted domain, as in `domain Count = 0..20;`.
+Either endpoint can name a built-in limit. For example,
+`domain NonZero = 1..word.max;` excludes zero, and
+`domain Below = i8.min..-1;` contains the negative signed bytes.
 For a single value, write `domain Done = 0;` or `domain Missing = -1;`.
 The [set API](std/hashset.vive) uses distinct singletons for `Done` and `Refused`.
 For a whole integer range, write [`domain Tick = word;`](spec/examples/full-word-domain.vive)
@@ -393,10 +396,10 @@ If a qualified call such as `math.ordered(x, y)?` names a private
 helper, the diagnostic points to its declaration. Call a public
 wrapper from the importing file.
 
-A parenthesized signature can give its trailing integer inputs a
-literal default. In `fn fault(kind:word, detail:word=0)`, a call to
+A signature can give its trailing integer inputs a default.
+In `fn fault(kind:word, detail:word=0)`, a call to
 `fault(kind)?` supplies zero for the detail. Use `fault(kind, pc)?`
-to include a location. A group such as `low high:u8=255` supplies
+to include a location. A group such as `low high:u8=u8.max` supplies
 255 for each omitted value. `fault(..)?` takes `kind` from the caller and
 uses a visible `detail` or its declared default. If `..p:Inputs`
 contains only `kind`, `fault(..p)?` uses that same default.
@@ -436,7 +439,8 @@ fn end_at first n =>
 `Span<word>(first, 2, n)`. After a positional prefix, supply named
 fields in declaration order. This also works when every field is
 required, as in `Bounds(start, stop: limit)`. Every omitted field needs a declared
-default. The literal must fit the field's integer domain at the
+default. A field default such as `initial:word=u16.max` supplies
+65535. Its value must fit the field's integer domain at the
 declaration. In `Span<T>`, `stride` has the known `word` domain, and
 `first` stays required because `T` is unconstrained.
 

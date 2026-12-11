@@ -312,7 +312,10 @@ selection or signature splice. In <code>fn mix(x:u8 y z:word=1)</code>, <code>x<
 a required byte and both words default to one. Use a comma to end a
 group of untyped names or before a borrowed role such as <code>&amp;row</code>.
 Commas inside type arguments keep their usual meaning.</p>
-<p>Direct lists use the same signed integer defaults. In
+<p>Direct and parenthesized lists accept a signed integer or the <code>min</code>
+or <code>max</code> of a built-in integer as a default. This also applies to a
+defaulted output suffix. For example, <code>cap:word=u8.max</code> defaults to
+255. In
 <code>fn add x:word step:word=1 -&gt; word = x +% step</code>, the first <code>=</code>
 supplies the optional input and the second starts the body. A default
 also works at the end of a named input signature and before <code>=&gt;</code> or
@@ -1211,7 +1214,8 @@ and optional alignment as the corresponding record. Omit an explicit
 In a braced value module, write <code>pub struct</code>. The expanded record
 determines the type, layout, calling convention and archived header.</p>
 <p>An ordinary logical <code>record</code> or <code>struct</code> can give a field group a signed
-integer default. The literal must fit the resolved type of every field in
+integer or an integer-valued built-in scalar member as its default.
+The value must fit the resolved type of every field in
 the group, following the rule for an input default. A generic record
 must resolve every defaulted field to a known integer domain at the
 declaration. Given <code>type Narrow&lt;T&gt; = i8</code>, <code>delta:Narrow&lt;T&gt; = -1</code> has
@@ -2590,7 +2594,8 @@ package-exit = ( &quot;ok&quot; | &quot;err&quot; ), [ &quot;(&quot;, [ IDENT, {
 import-decl = &quot;import&quot;, ( path | STRING ), [ &quot;as&quot;, IDENT ], &quot;;&quot; ;
 declaration = braced-declaration | projection-group | [ &quot;pub&quot; ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
 projection-group = &quot;core&quot;, &quot;{&quot;, IDENT, { &quot;,&quot;, IDENT }, &quot;}&quot;, &quot;-&gt;&quot;, type, &quot;;&quot; ;
-domain-decl = &quot;domain&quot;, IDENT, &quot;=&quot;, ( signed-integer, [ &quot;..&quot;, signed-integer ] | &quot;word&quot; | integer-type ), &quot;;&quot; ;
+domain-decl = &quot;domain&quot;, IDENT, &quot;=&quot;, ( declaration-integer, [ &quot;..&quot;, declaration-integer ] | &quot;word&quot; | integer-type ), &quot;;&quot; ;
+declaration-integer = signed-integer | ( &quot;word&quot; | integer-type ), &quot;.&quot;, ( &quot;min&quot; | &quot;max&quot; ) ;
 alias-decl = &quot;type&quot;, IDENT, [ parameters ], &quot;=&quot;, type, &quot;;&quot; ;
 signed-integer = [ &quot;-&quot; ], INT ;
 record-decl = &quot;record&quot;, IDENT, [ parameters ], &quot;{&quot;, { field }, &quot;}&quot; ;
@@ -2757,7 +2762,7 @@ provider-binding = [ &quot;pub&quot; ], &quot;extern&quot;, &quot;c&quot;, [ pro
 (* A complete type, selection, splice or default ends an input group.
    Inside parentheses, use a comma before &amp;role or to end an untyped group. *)
 input-defaults = default-group, { [ &quot;,&quot; ], default-group } ;
-default-group = [ &quot;val&quot; ], CORE-NAME, { CORE-NAME }, [ &quot;:&quot;, frame-word ], &quot;=&quot;, signed-integer ;
+default-group = [ &quot;val&quot; ], CORE-NAME, { CORE-NAME }, [ &quot;:&quot;, frame-word ], &quot;=&quot;, declaration-integer ;
 input-list = named-input, { [ &quot;,&quot; ], named-input }, [ [ &quot;,&quot; ], input-defaults ] | input-defaults ;
 parenthesized-inputs = &quot;(&quot;, [ input-list ], &quot;)&quot; ;
 procedure-inputs = parenthesized-inputs | input-list ;
@@ -2772,7 +2777,7 @@ logical-result-type = &quot;:&quot;, frame-word
                     | [ &quot;&amp;&quot; ], ( place-path | family-name ), [ frame-type-arguments ],
                       { &quot;[&quot;, [ dimension ], &quot;]&quot; }, [ &quot;@&quot;, place-path, ( &quot;&amp;&quot;, place-path | { &quot;|&quot;, place-path } ) ] ;
 named-outputs = logical-output, { [ &quot;,&quot; ], logical-output }
-              | required-output, { required-output }, logical-output, &quot;=&quot;, signed-integer ;
+              | required-output, { required-output }, logical-output, &quot;=&quot;, declaration-integer ;
 required-output = logical-output, &quot;,&quot; | output-names, &quot;:&quot;, plain-frame-word ;
 logical-output = output-names, [ &quot;:&quot;, plain-frame-word ] ;
 output-names = [ &quot;?&quot; ], place-path, { place-path } ;
@@ -2985,7 +2990,7 @@ record-header = &quot;record&quot;, place-name, record-layout, [ anchor | &quot;
    GROUP-TAIL is an unquoted identifier excluding derive. *)
 selected-field = CORE-NAME, &quot;(&quot;, ( &quot;*&quot; | GROUP-TAIL, { GROUP-TAIL } ), &quot;)&quot;, &quot;:&quot;, place-type ;
 field-prefix = ( [ &quot;read&quot; ], [ &quot;order&quot; ] | &quot;order&quot;, &quot;read&quot; ), [ GROUP-NAME, { GROUP-TAIL } ] ;
-field-initializer = &quot;=&quot;, signed-integer ;
+field-initializer = &quot;=&quot;, ( signed-integer | scalar-member ) ;
 record-field = field-prefix, ( place-field | selected-field ), [ field-initializer ] ;
 (* The trailing unannotated group requires a places: default in the declaring file. *)
 default-fields = ( [ &quot;read&quot; ], [ &quot;order&quot; ] | &quot;order&quot;, &quot;read&quot; ), GROUP-NAME, { GROUP-TAIL } ;
@@ -3212,6 +3217,12 @@ For example, <code>domain Delta = i16;</code> is equivalent to
 <code>domain Delta = -32768..32767;</code>. The name after <code>=</code> specifies only the
 bounds. The new domain has its own nominal identity and uses the same
 word transport as the explicit interval.</p>
+<p>An interval endpoint or singleton can select <code>min</code> or <code>max</code> from
+one of those built-in intervals. For example, <code>domain NonZero = 1..word.max;</code>,
+<code>domain Below = i8.min..-1;</code> and <code>domain Last = u8.max;</code> declare
+1 through 2⁶⁴ − 1, −128 through −1 and the singleton 255.
+These declaration constants use the built-in bounds even when a body
+would resolve the same spelling to a local declaration.</p>
 <p>In a value function, <code>T.min</code> and <code>T.max</code> give the inclusive
 bounds of a visible integer domain. An import can supply the type, as in
 <code>clock.Tick.max</code>. A local value at the first name takes precedence over
