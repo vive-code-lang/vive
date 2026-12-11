@@ -30,10 +30,10 @@ structure Instances where
   deriving Inhabited
 
 def Instances.record (plan : Instances) (request : TemplateCall) (name : String) : Instances :=
-  let origin := plan.origins.get! name
-  let requests := origin.requests.push ⟨request.functionName,request.path,request.site⟩
+  let origins := plan.origins.modify name fun origin =>
+    {origin with requests := origin.requests.push ⟨request.functionName,request.path,request.site⟩}
   let target := plan.target.alter request.functionName fun found => some ((found.getD {}).insert request.site.key name)
-  {plan with cursor := plan.cursor+1,origins := plan.origins.insert name {origin with requests},target}
+  {plan with cursor := plan.cursor+1, origins, target}
 
 def Instances.resolve (sources : Array (String × ParsedModule)) (templates : Std.HashMap String NumericTemplate)
     (plan : Instances) (request : TemplateCall) : Solve Instances := do
