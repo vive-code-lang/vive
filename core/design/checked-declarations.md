@@ -931,14 +931,17 @@ adds the early-close option for types with a selected release worker.
 [Session and final positions](../../proofs/lean/ViveProofs/Renderer/Compaction/Drain/Session.lean)
 
 `nativeTagDecisions` counts fixed variant tests in the ordinary
-instruction plans. Each selected tag decides whether to copy the payload
-or take the refusal edge. The proof follows the set of possible tags through
-construction, successful borrows, failed tests and calls. The supplied
+instruction plans. The proof follows the possible tags through construction,
+borrows, failed tests and calls. At a fixed test, `CaseEmission` identifies
+the variant declaration and the C statement for the Reference outcome.
+On success, the payload slots receive the arm’s fields in declaration
+order, by value or by address for a borrow. On refusal, the statement
+jumps to the refusal edge without assigning a payload. The supplied
 frame establishes the range of the active tag. For a scheduled task with
 destination storage, the arena certificate supplies the typed values on
 the path to each live activation. Try
 `./dev coverage core/std/tests/sync/tasks.vive grouped`.
-[Variant solver](../Vive/Core/Optimize/Variants.lean) · [Emission proof](../../proofs/lean/ViveProofs/Renderer/Variants.lean)
+[Variant solver](../Vive/Core/Optimize/Variants.lean) · [Field transfers](../Vive/Core/Native/Instructions/Aggregates.lean) · [Emission proof](../../proofs/lean/ViveProofs/Renderer/Variants.lean)
 
 `nativeTrust` lists external bindings, host types and open dispatch.
 Native layout, C rendering, other optimizations, Clang, providers and
