@@ -76,11 +76,12 @@ def scan (fuel : Nat) (chars : List Char) (acc : Tokens)
   | k+1, x::xs => do
     if spaces x then scan k xs acc numberEnd
     else if startsName x then
-      let name := String.mk (x :: xs.takeWhile continuesName)
-      scan k (xs.dropWhile continuesName) (.name name :: acc) numberEnd
+      let (name,rest) := xs.span continuesName
+      scan k rest (.name (String.mk (x :: name)) :: acc) numberEnd
     else if x.isDigit then
-      let n ← decimal (x :: xs.takeWhile Char.isDigit)
-      let (t,rest) ← numberEnd n (xs.dropWhile Char.isDigit)
+      let (digits,tail) := xs.span Char.isDigit
+      let n ← decimal (x :: digits)
+      let (t,rest) ← numberEnd n tail
       scan k rest (t :: acc) numberEnd
     else
       let (t,rest) ← symbol x xs

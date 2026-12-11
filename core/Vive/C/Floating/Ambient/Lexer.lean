@@ -25,9 +25,8 @@ private def floating (num rest : List Char) : Option (Token × List Char) := do
   let (sign,cs) := match rest with
     | '-'::cs => (['-'],cs)
     | _ => ([],rest)
-  let exp := cs.takeWhile Char.isDigit
+  let (exp,ending) := cs.span Char.isDigit
   guard (!exp.isEmpty)
-  let ending := cs.dropWhile Char.isDigit
   let (suffix,tail) := match ending with
     | 'f'::tail => (['f'],tail)
     | _ => ([],ending)
@@ -35,9 +34,8 @@ private def floating (num rest : List Char) : Option (Token × List Char) := do
   return (.symbol (String.mk (['0','x'] ++ num ++ ['p'] ++ sign ++ exp ++ suffix)),tail)
 
 private def number (cs : List Char) : Option (Token × List Char) := do
-  let digits := cs.takeWhile digit
+  let (digits,rest) := cs.span digit
   guard (!digits.isEmpty)
-  let rest := cs.dropWhile digit
   if let 'p'::tail := rest then return ← floating digits tail
   guard (!rest.head?.any mark)
   return (.number (← Hexadecimal.digits? digits 0),rest)
