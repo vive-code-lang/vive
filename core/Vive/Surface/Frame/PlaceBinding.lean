@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.CallScope.Views
 import Vive.Surface.Frame.PackedLayout
 import Vive.Surface.Frame.InputEdits
+import Vive.Surface.Syntax.Cursor
 
 /-! Capture coordinates and resolve a named place through records,
     indexed storage and packed views. -/
