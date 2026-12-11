@@ -22,11 +22,10 @@ private theorem elsewhere (here : carrier (g.ty i)) (ty : ReadMap.Preserves g.sl
   constructor <;> intro eq <;> subst i <;> simp_all
 
 private theorem noncarrier (h : t matches Ty.ref _) : carrier t = false := by
-  split at h <;> first | rfl | contradiction
+  cases t <;> first | rfl | contradiction
 
 private theorem lender (ok : Ty.lendsOctets t s) : carrier t = false := by
-  unfold Ty.lendsOctets at ok
-  split at ok <;> first | rfl | contradiction
+  cases t <;> first | rfl | contradiction
 
 private theorem element_lender (h : Ty.elementLoan? t formal rs = some (n,elem)) : carrier t = false := by
   have source := (Ty.elementLoan_spec h).1
@@ -48,51 +47,55 @@ private theorem pair {a b d : Nat} (x : a ≠ i ∧ e ≠ i) (y : b ≠ i ∧ f 
 private theorem full (h : Check.OperandScope.Resolved g op) (renamed : ¬stable op) : HasOperands g op := by
   rcases h with ok | deferred
   · exact ok
-  unfold Check.OperandScope.Deferred at deferred
-  split at deferred <;> contradiction
+  cases op <;> contradiction
 
 theorem primitive_keeps (here : carrier (g.ty i)) (ty : r.Typed g.slots) (known : Qualified g (r.operation op))
     (prim : primitive op) : CallFrame.keeps src i side op = CallFrame.keeps dst i side (r.operation op) := by
   by_cases old : stable op
   · exact keeps_eq r op old
   have t := full known.resolved (by rwa [stable_eq])
-  unfold stable at old
-  split at old <;> try contradiction
-  · rename_i a b
+  cases op with
+  | boolEq a b =>
     have h : g.ty (r.slot a) = .boolean ∧ g.ty (r.slot b) = .boolean := t.1
     change ((true && a != i) && b != i) = ((true && r.slot a != i) && r.slot b != i)
     rw [same here ty.places (j := a) (by rw [h.1]; rfl),same here ty.places (j := b) (by rw [h.2]; rfl)]
-  · rename_i v s
+  | returnOctets v s edit =>
+    cases edit <;> try contradiction
     have h : (g.ty (r.slot s)).lendsOctets (g.ty (r.slot v)) := t.1.1
     obtain ⟨x,y⟩ := elsewhere here ty.places (lender h)
     change (![s].contains i) = (![r.slot s].contains i)
     simp [Ne.symm x,Ne.symm y]
-  · rename_i s v n elem
-    have h : (g.ty (r.slot s)).elementLoan? (g.ty (r.slot v)) g.records = some (n,elem) := t.1.1
-    obtain ⟨x,y⟩ := elsewhere here ty.places (element_lender h)
-    change (![s].contains i) = (![r.slot s].contains i)
-    simp [Ne.symm x,Ne.symm y]
-  · rename_i f d a b
+  | object action =>
+    cases action with
+    | restore s v n elem edit =>
+      cases edit <;> try contradiction
+      have h : (g.ty (r.slot s)).elementLoan? (g.ty (r.slot v)) g.records = some (n,elem) := t.1.1
+      obtain ⟨x,y⟩ := elsewhere here ty.places (element_lender h)
+      change (![s].contains i) = (![r.slot s].contains i)
+      simp [Ne.symm x,Ne.symm y]
+    | _ => contradiction
+  | relateRefs f d a b =>
     have h : (g.ty (r.slot a) matches .ref _) ∧ g.ty (r.slot a) = g.ty (r.slot b) := t.1.2
     change (![a,b,d].contains i) = (![r.slot a,r.slot b,d].contains i)
     apply pair (elsewhere here ty.places (noncarrier h.1))
     apply elsewhere here ty.places
     rw [←h.2]
     exact noncarrier h.1
-  · rfl
-  · rename_i d a
+  | exchangeField => rfl
+  | hashRef d a =>
     have h : g.ty (r.slot a) matches .ref _ := t.1.2
     change ((true && d != i) && a != i) = ((true && d != i) && r.slot a != i)
     rw [same here ty.places (noncarrier h)]
+  | _ => contradiction
 
 theorem keeps (here : carrier (g.ty i)) (ty : r.Typed g.slots) (known : Qualified g (r.operation op)) :
     CallFrame.keeps plan i side op = CallFrame.keeps plan i side (r.operation op) := by
   by_cases prim : primitive op
   · exact primitive_keeps here ty known prim
-  unfold primitive at prim
-  split at prim <;> try contradiction
+  cases op <;> try contradiction
   rw [Allocation.map_call]
-  simp [CallFrame.keeps,Function.comp_def]
+  dsimp only [CallFrame.keeps]
+  simp [Function.comp_def]
 
 inductive Marker : Instr → Nat → Prop
   | table : Marker (.step (.sinit i (.lit a)) y n) i
@@ -130,16 +133,19 @@ private theorem at_line (known : ResolvedCode g code) (mem : (.step op y n : Ins
 
 theorem sparse_of_seeds (known : ResolvedCode (env p d plan) code) (any_ : code.any VacantSuffix.seeds) : Sparse d := by
   obtain ⟨ins,mem,seed⟩ := Array.any_eq_true.mp any_
-  unfold VacantSuffix.seeds at seed
-  split at seed <;> try contradiction
-  rename_i i n y z eq
-  rcases (known (Array.getElem?_eq_some_iff.mpr ⟨mem,eq⟩)).resolved with typed | deferred
-  · have h : ((env p d plan).ty i matches .slots _) := typed.1
-    have hi : i < d.slots.length := typed.2.1 (.write,i) (by exact List.mem_cons_self ..)
-    apply List.any_eq_true.mpr
-    rw [Env.ty,slot_eq,getElem!_pos d.slots i hi] at h
-    exact ⟨d.slots[i],List.getElem_mem _,h⟩
-  contradiction
+  cases eq : code[ins] <;> rw [eq] at seed <;> try contradiction
+  case step op _ _ =>
+    cases op with
+    | sinit i count =>
+      cases count <;> try contradiction
+      rcases (known (Array.getElem?_eq_some_iff.mpr ⟨mem,eq⟩)).resolved with typed | deferred
+      · have h : ((env p d plan).ty i matches .slots _) := typed.1
+        have hi : i < d.slots.length := typed.2.1 (.write,i) (by exact List.mem_cons_self ..)
+        apply List.any_eq_true.mpr
+        rw [Env.ty,slot_eq,getElem!_pos d.slots i hi] at h
+        exact ⟨d.slots[i],List.getElem_mem _,h⟩
+      contradiction
+    | _ => contradiction
 
 theorem tracked_type (known : ResolvedCode g code) (has : Tracked code i) : carrier (g.ty i) := by
   obtain ⟨_,member,mark⟩ := tracked_iff.mp has
@@ -171,7 +177,7 @@ private theorem forwarded (known : ResolvedCode (env p d plan) code) (input : �
     (mem : k ∈ CallFrame.forwards code wanted) : Named p k := by
   obtain ⟨name,j⟩ := k
   obtain ⟨ts,args,ws,y,n,i,site,actual,have_⟩ := CallFrame.forwards_iff.mp mem
-  obtain ⟨callee,lookup,app⟩ := (full (at_line known site).resolved (by simp [stable])).1
+  obtain ⟨callee,lookup,app⟩ := (full (at_line known site).resolved (by intro bad; cases bad)).1
   obtain ⟨q,found,rfl⟩ := Option.map_eq_some.mp lookup
   obtain ⟨a,eq⟩ := List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp actual)
   have b : j < q.decl.args.length := app.2.1 ▸ a
