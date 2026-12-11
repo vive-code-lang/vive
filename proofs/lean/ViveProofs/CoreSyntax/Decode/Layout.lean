@@ -22,7 +22,7 @@ private theorem slot_iff : Check.checkSlotType p ps t = .ok () ↔ QueryType p.r
   case host kind =>
     unfold Check.checkSlotType QueryType
     simp only [Check.checkHostKind,Typing.SlotType]
-    split <;> simp [Typing.Found,Check.findRecord,bind,Except.bind,pure,Except.pure]
+    split <;> simp [Typing.Found,Check.findRecord,Check.indexedRecord,bind,Except.bind,pure,Except.pure]
     all_goals rename_i n; cases findDecl? p.records Record.name n <;> simp [throw]
   case slice elem => cases elem <;> simp [QueryType,Typing.SlotType,Check.checkSlotType,Check.validTy_iff,pure,Except.pure]
   case view w elem =>

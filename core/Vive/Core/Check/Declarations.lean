@@ -85,9 +85,6 @@ def Check.checkRecord (p : Program) (find : String → Result Record) (r : Recor
   checkCases r
   r.fields.forM fun f => atSource (f.location.getD s!"{r.name}.{f.name}") (checkField p find r f)
 
-def Check.indexedRecord (names : String → Option Record) (n : String) : Result Record :=
-  (names n).elim (.error s!"unknown record '{n}'") .ok
-
 def Check.checkRecords (p : Program) : Result (List Record) := do
   let index ← Analysis.NameIndex.checked "record name" Record.name p.records
   let names := index.get

@@ -15,9 +15,7 @@ structure Products (scope : TransferScope) (g : Env) : Prop where
   record : ∀ n, findDecl? scope.program.records Record.name n = g.record n
 
 theorem Products.lookup (h : Products c g) (found : findRecord c.program n = .ok r) : g.record n = some r := by
-  unfold findRecord at found
-  rw [h.record] at found
-  cases e : g.record n <;> simp_all
+  exact (h.record n).symm.trans (findRecord_iff.mp found)
 
 theorem retains_parents (s : SlotState) (i : Nat) : s.retains i = s.parents.contains i := by
   cases s <;> try rfl

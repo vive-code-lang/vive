@@ -76,12 +76,7 @@ theorem validType_iff (record : String → Result Record) (params : List String)
 
 theorem validTy_iff (p : Program) :
     validTy p params localOK ty = .ok () ↔ Typing.Formed (findDecl? p.records Record.name) params localOK ty := by
-  rw [validTy, validType_iff]
-  have found : (fun n => (findRecord p n).toOption) = findDecl? p.records Record.name := by
-    funext n
-    unfold findRecord
-    cases findDecl? p.records Record.name n <;> rfl
-  rw [found]
+  simp only [validTy, validType_iff, findRecord, indexedRecord_option]
 
 end Check
 end Vive.Core
