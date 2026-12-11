@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallTargets
 import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Lexical.Closure
 import Vive.Compiler.Correspondence.Lexical.Execution
@@ -29,10 +30,7 @@ private def discover (dependencies : String → List String) : Nat → List Stri
   | _,_,_ => []
 
 private def targetsOf (graph : Checked) (name : String) :=
-  (graph.findProc? name).toList.flatMap fun q => q.code.toList.filterMap fun i =>
-    match i with
-    | .step (.call n ..) .. => some n
-    | _ => none
+  (graph.findProc? name).elim [] CheckedProc.callTargets
 
 private def required {program : String → Option α} (verify : Verifier program)
     (graph : Checked) (symbol : String → String) (key : String) : List String := Id.run do
