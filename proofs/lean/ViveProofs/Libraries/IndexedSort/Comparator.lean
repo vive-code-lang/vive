@@ -1,24 +1,24 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Objects.Window
+import ViveProofs.Objects.Decoding
 import ViveProofs.Libraries.IndexedSort.Execution
 import ViveProofs.Libraries.IndexedSort.Model.Rank
 
 namespace ViveProofs.Libraries.IndexedSort
 
 open Vive.Core Reference Library
-open ViveProofs.Objects (Window)
+open ViveProofs.Objects.Window (Loaded)
 
 /-- Compare two decoded references, returning an order code and
     preserving both references and memory. -/
 def Comparator (p : Checked) (pol : RunPolicy) (q : CheckedProc) (sh : ObjectShape) (ord : Order Value) :=
-  ∀ x y, Window.Loaded sh x → Window.Loaded sh y → ∀ m, ∃ fuel r,
+  ∀ x y, Loaded sh x → Loaded sh y → ∀ m, ∃ fuel r,
     Returns p pol fuel (Machine.frame q (pair x y 1)) m true (pair x y r) m ∧ Three ord x y r
 
 namespace Keys
 
 /-- Exact key order of a generated reference comparator. -/
 def Means (p : Checked) (q : CheckedProc) (sh : ObjectShape) (ord : Order Value) :=
-  ∀ policy m x y, Window.Loaded sh x → Window.Loaded sh y → ∃ fuel r,
+  ∀ policy m x y, Loaded sh x → Loaded sh y → ∃ fuel r,
     Returns p policy fuel (Machine.frame q (pair x y 1)) m true (pair x y r) m ∧ Rank ord x y r
 
 theorem Means.comparator (h : Means p q sh ord) (pol) : Comparator p pol q sh ord := by

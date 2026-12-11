@@ -186,7 +186,7 @@ For a library catalog, import [`ViveProofs.Libraries.Authored.Rule`](ViveProofs/
 
 In [`IndexedSort.Target`](ViveProofs/Libraries/IndexedSort/Target.lean), `Post.exact` specifies the returned status, fields and memory. Use `Produces.returns` to prove there is a finite execution with those outputs.
 
-Use [`IndexedSort.Model.Rank`](ViveProofs/Libraries/IndexedSort/Model/Rank.lean) for order laws and [`IndexedSort.Comparator`](ViveProofs/Libraries/IndexedSort/Comparator.lean) to prove a checked comparison worker implements an order. Both modules are independent of the sorting algorithms.
+Use [`IndexedSort.Model.Rank`](ViveProofs/Libraries/IndexedSort/Model/Rank.lean) for order laws and [`IndexedSort.Comparator`](ViveProofs/Libraries/IndexedSort/Comparator.lean) to prove a checked comparison worker implements an order. Both modules are independent of the sorting algorithms. [`Objects.Decoding`](ViveProofs/Objects/Decoding.lean) defines `Window.Loaded` and the field offsets for product layouts.
 
 [`IndexedSort.Execution`](ViveProofs/Libraries/IndexedSort/Execution.lean) includes `packed_index`, `packed_at` and `packed_set` for reading and updating a register bank. [`Resident.Policy`](ViveProofs/Libraries/Resident/Policy.lean) specifies comparison callbacks. [`Resident.Natural`](ViveProofs/Libraries/Resident/Natural.lean) proves a checked structural comparator satisfies that policy.
 

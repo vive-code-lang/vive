@@ -4,7 +4,7 @@ import ViveProofs.Libraries.IndexedSort.Keys.Order
 namespace ViveProofs.Libraries.IndexedSort
 
 open Vive.Core Reference Library
-open ViveProofs.Objects (Window)
+open ViveProofs.Objects.Window (Loaded)
 
 namespace Keys.Octet
 
@@ -19,7 +19,7 @@ def pairCode (op : Op) : List Instr :=
 
 def code := pairCode (.bin .order 2 (.reg 4) (.reg 6))
 
-theorem loaded (h : Window.Loaded (.scalar .octet) x) : ∃ b, x = .octet b := by
+theorem loaded (h : Loaded (.scalar .octet) x) : ∃ b, x = .octet b := by
   obtain ⟨bs,off,h⟩ := h
   rw [Objects.Scalar.read] at h
   let z := IntDomain.octet.rep.decode (Objects.Scalar.gather (Objects.Scalar.width .octet) bs off)

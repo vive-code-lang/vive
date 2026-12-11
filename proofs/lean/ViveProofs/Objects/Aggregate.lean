@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Objects.Decoding
 import ViveProofs.Objects.Group
 
 namespace ViveProofs.Objects
@@ -8,12 +9,6 @@ open Vive.Core Reference
 
 namespace Product
 
-abbrev Part (fs : List ObjectShape) := {s // s ∈ fs} × Nat
-
-def slots (align : Nat) (fs : List ObjectShape) : List (Part fs) :=
-  fs.attach.zip (ObjectShape.product align fs).layout.offsets
-
-abbrev shape (f : Part fs) := f.1.val
 abbrev members (align : Nat) (fs : List ObjectShape) :=
   Group shape Prod.snd (ObjectShape.product align fs).layout.size 0 (slots align fs)
 

@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Objects.Scalar
 import ViveProofs.Libraries.IndexedSort.Comparator
 
 namespace ViveProofs.Libraries.IndexedSort
 
 open Vive.Core Reference Library
-open ViveProofs.Objects (Window)
+open ViveProofs.Objects.Window (Loaded)
 
 namespace Words
 
@@ -33,7 +34,7 @@ theorem read (bs : ByteArray) (x : Nat) :
   rw [Objects.Scalar.read,unpack]
   rfl
 
-theorem loaded (h : Window.Loaded (.scalar .word) x) : ∃ a, x = .word a := by
+theorem loaded (h : Loaded (.scalar .word) x) : ∃ a, x = .word a := by
   obtain ⟨bs,at_,h⟩ := h
   rw [read] at h
   exact ⟨_,Option.some.inj h.symm⟩
