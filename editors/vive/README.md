@@ -114,7 +114,9 @@ vive holes "$draft/route.vive" --fill send 'move x' --fill keep x
 | Fill `send` | `keep` is the remaining hole. The result has `"status":"incomplete"` and `"admitted":false`. |
 | Fill both | The compiler checks the complete procedure and returns `"status":"complete"`, `"admitted":true`, an empty `holes` array and two proposed `edits`. |
 
-Each command starts from the saved draft and tries all its fills together in memory. Apply the edits to the source to build it. Both complete and incomplete queries exit 0. A rejected fill exits 2 with the compiler's `reason` on stderr. Add `--project DIR` and any `--feature NAME` arguments to query a package file.
+Each command starts from the saved draft and tries all its fills together in memory. Apply the edits to the source to build it. Both complete and incomplete queries exit 0. A rejected fill exits 2 with the compiler's `reason` on stderr.
+
+For a standalone value or mixed module, add `--core-library FILE` to select its Core provider. For a package file, add `--project DIR` and any `--feature NAME` arguments. In the editor, completions and `vive/holes` use the session’s source context, including unsaved provider edits.
 
 Give each hole a unique name within its file. A bare `??` gets its one-based line and column as a name, such as `3:12`. In Surface value expressions, use a marker where the solver can infer a type. In a logical `fn`, replace an entire `return` or `fail` payload, the right-hand side of an assignment to a known place or the expression after the header’s `=` or `=>`. For a new local, write `x:i16 := ??seed` or `let x:i16 = ??seed` to give the hole its expected type. The initializer can still read an outer `x`. A marker can also replace a whole frame statement.
 
