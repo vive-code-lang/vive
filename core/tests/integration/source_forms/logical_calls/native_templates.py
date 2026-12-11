@@ -48,6 +48,18 @@ fn caller(x:word) -> a b c:word
 """, [WORD])
         assert observe(fn, 3) == (4, 255, 3)
 
+    def test_imported_static_length(self):
+        (self.work / "labels.vive").write_text("codes Level = First=8 Last=3\n")
+        fn = self.export("""import labels.vive
+static codes Summary =
+  static count := Level.len
+  Members=count
+fn caller -> size first total:word
+  static n := if 1 then Level.len else Missing.len
+  return n, Level::First, Summary::Members
+""", [])
+        assert observe(fn) == (2, 8, 2)
+
     def test_nested_static_rows(self):
         fn = self.export("""static codes Level =
   static for n in [3]

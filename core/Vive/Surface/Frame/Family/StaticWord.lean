@@ -31,11 +31,22 @@ def endpoint? (e : Expr) : Option Int := do
   return n
 
 /-- Literal metadata is constant in both static and runtime expressions. -/
-def property (e : Expr) : Core.Result Int := do
+def constantProperty (e : Expr) : Core.Result Int := do
   if let some n := endpoint? e then return n
   if let .field owner key := e then
     if let some n ← byteLiteralProperty? owner key.text then return .ofNat n
   throw "expected a constant word expression"
+
+/-- A bare family name can refer to an imported declaration. Defer
+    loading its members until the expression selects this operand. -/
+def lengthName? : Expr → Option String
+  | .field (.name t) key => if key.text == "len" && Identifier.valid t.text then some t.text else none
+  | _ => none
+
+def property (books : DeclarationFamily.BookSource) (e : Expr) : Core.Result Int := do
+  let some name := lengthName? e | constantProperty e
+  let some group := (← books.get).group? name | throw s!"unknown code family '{name}'"
+  return .ofNat group.members.size
 
 def includes (op : String) : List Int → Option Bool
   | [] => none
@@ -57,25 +68,25 @@ def applyWord (path : String) (op : Token) (n : Nat) (arg : Fin n → Except Str
     let some included := includes op.text xs | failAt path op.toSite "S_SYNTAX" "expected a constant word expression"
     return if included then 1 else 0
 
-def eval (path : String) : Expr → Except String Int
+def eval (books : DeclarationFamily.BookSource) (path : String) : Expr → Except String Int
   | .literal t n => checked path t.toSite n
   | .boolean _ b => pure (if b then 1 else 0)
   | .unary op x => do
-    let n ← eval path x
+    let n ← eval books path x
     if op.text == "!" then return if n == 0 then 1 else 0
     if op.text == "~" then return (UInt64.size : Int) - 1 - n
     if op.text == "-" then checked path op.toSite (-n)
     else failAt path op.toSite "S_SYNTAX" "expected a constant word operator"
   | .binary op lhs rhs => do
-    let x ← eval path lhs
+    let x ← eval books path lhs
     if op.text == "&&" && x == 0 then return 0
     if op.text == "||" && x != 0 then return 1
-    let y ← eval path rhs
+    let y ← eval books path rhs
     let .ok n := IntegerConstant.evaluate path op x y false
       | failAt path op.toSite "S_SYNTAX" s!"invalid static word operation: {x} {op.text} {y}"
     checked path op.toSite n
-  | .call op args => applyWord path op args.size (fun i => eval path args[i.val])
-  | e => match property e with
+  | .call op args => applyWord path op args.size (fun i => eval books path args[i.val])
+  | e => match property books e with
     | .ok n => checked path e.site n
     | .error msg => failAt path e.site "S_SYNTAX" msg
 termination_by e => sizeOf e
@@ -85,11 +96,11 @@ decreasing_by
     | (have small := Array.sizeOf_lt_of_mem (Array.getElem_mem (xs:=args) i.isLt); simp at small ⊢; omega)
 
 /-- Read the same expression grammar used for a logical procedure. -/
-def value (path : String) (tokens : Array Token) (site : Site) : Except String Int := do
+def value (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token) (site : Site) : Except String Int := do
   let eof := (tokens.back?.map Token.toSite).getD site
   let (e,_) ← Pass.finish (expression <* expect "<eof>")
     {path,tokens := tokens.push (eof.token "<eof>"), logicalFrame := true}
-  eval path e
+  eval books path e
 
 def column (codes : Codes) (group : CodeGroup) (table : String) (index : Nat) : Except String String := do
   let some attrs := group.attributes | throw s!"missing column '{table}'"
@@ -107,14 +118,14 @@ def prepare (path : String) (ts : Array Token) (site : Site) : Except String (Ar
   else .ok ts
 
 /-- Resolve names with the same reader as a runtime expression.
-    Only qualified reads require the enclosing vocabulary. -/
+    Qualified reads and selected family lengths use the enclosing vocabulary. -/
 def named (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
     Except String Int := do
   let ts ← prepare path ts site
-  unless ts.any (·.text.contains ':') do return ← value path ts site
+  unless ts.any (·.text.contains ':') do return ← value books path ts site
   let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
   let words ← codes.resolveWith path ts (some (column codes))
-  value path words site
+  value books path words site
 
 def binder (path : String) (ts : Array Token) (i : Nat) :=
   let (pos,marker) := FamilyDirective.bindingHead ts i

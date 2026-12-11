@@ -2323,6 +2323,10 @@ expressions. For this marker, `static n := marker.len` binds 4 and
 `marker.stride` is 1. A call that uses `marker` as a view follows the
 ordinary rules for a literal argument.
 
+In a static expression, `Family.len` counts the members of a visible
+code family. The count is independent of their assigned integers.
+For `codes Level = First=8 Last=3`, `static n := Level.len` binds 2.
+
 The word initializer uses the expression grammar of a logical procedure. It admits integer and Boolean literals, word operators, nested `if … then … else …`, and membership in sets and intervals. For example, `x in Op::[Read Write]` compares with two assigned values and `x in Op::*` uses the full family. An evaluated step must fit in an unsigned 64-bit word. Explicit wrapping operators retain their usual meaning. A file's arithmetic mode does not change this rule. The reader parses both conditional arms, then evaluates only the selected arm. `&&` and `||` short-circuit. A runtime value or a call on an evaluated path is an error.
 
 An initializer can read the [numeric properties](#fixed-integers-and-ranges)

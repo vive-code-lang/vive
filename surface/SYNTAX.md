@@ -2233,7 +2233,8 @@ Use the result in names, loop limits and expressions.
 A quoted initializer names a byte literal without opening a loan.
 For example, after `static marker := "A\0é"`, `marker.len` is 4.
 Each use acts as if you wrote the literal there. Use `static n := marker.len`
-to make the byte count available as a static loop bound.
+to make the byte count available as a static loop bound. For a visible
+code family, `static n := Color.len` counts members in declaration order.
 
 ```vive
 fn dot_pairs x0 x1 x2 x3:word -> :word
