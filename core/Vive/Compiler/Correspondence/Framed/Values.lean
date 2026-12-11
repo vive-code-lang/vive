@@ -290,11 +290,14 @@ private def application (token : Token) (terms : List Term) (checked : Bool) (ex
         castInto token.toSite out word
         return out
     return ← builtin token.toSite target (← inputValues args) dst
-  let some callee ← callee? token (terms.head?.map (·.term)) | construct token.toSite target args expected dst checked
-  match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) expected with
-  | [out] => return out
-  | [] => return ""
-  | _ => throw "expected one call result"
+  let invoke (callee : Callee) (want : Option String) : Read String := do
+    match ← callee.apply (← callee.writtenInputs terms) (dst.map (fun n => [.place n])) want with
+    | [out] => return out
+    | [] => return ""
+    | _ => throw "expected one call result"
+  if let some callee ← callee? token (terms.head?.map (·.term)) then return ← invoke callee expected
+  if let some out ← construct? token.toSite target args expected dst checked then return out
+  invoke (← valueCallee token target args.length) none
 
 private def named (n : Token) : Term :=
   let e := Expr.name n

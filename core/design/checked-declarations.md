@@ -454,6 +454,11 @@ byte view. `sourceFramed` follows that view across
 For `row.u32(endian)[4] = row.u32be[0]`, it checks that the value is read
 before the mutable loan opens and that `endian` selects the write order.
 
+In [`byte_copy_range`](../std/byte_copy.vive), the byte map has no
+logical procedure header. `sourceFramed` checks the source and destination
+windows and the single word result at the call. `sourceProgram.workers.core`
+lists `byte_copy_bulk` because the map loop is a Core definition.
+
 When a call takes a range of an owned array or buffer, `sourceFramed` follows
 the full element loan and the view passed to the callee. In the slot pool,
 `order_rows(edit rows[1..], first second)?` lends all of `rows` and opens
