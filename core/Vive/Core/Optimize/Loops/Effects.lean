@@ -36,9 +36,11 @@ private def collect (plan : EffectPlan) (slots : SlotTable p) (info : Info p) : 
     if i ≥ table.size then continue
     let row := cursor.instruction p.code[pc]!
     let witness := (barrier? row).map (pc,·)
-    table := table.modify i fun r =>
-      {r with footprint := r.footprint.join row.during, barrier := first r.barrier witness}
+    if witness.isSome || row.during != {} then
+      table := table.modify i fun r =>
+        {r with footprint := r.footprint.join row.during, barrier := first r.barrier witness}
     for (next,footprint) in row.next do
+      if footprint == {} then continue
       let mut owner := i
       while owner < table.size do
         if info.regions[owner]!.contains next then

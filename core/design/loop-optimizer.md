@@ -1310,7 +1310,8 @@ during an iteration, including a callback followed by a fault.
 If a helper shrinks a buffer only on refusal and refusal exits the loop,
 the successful continuation still has its original length. If refusal
 rejoins the loop, the next access needs a new bound. The first ordering
-`barrier` identifies the operation that constrains motion.
+`barrier` identifies the operation that constrains motion. A call that
+might never return can be a barrier even when its footprint is empty.
 [Region effects](../Vive/Core/Optimize/Loops/Effects.lean) ·
 [Host projections](../Vive/HostView/ABI.lean)
 
