@@ -84,16 +84,16 @@ def Check.checkRecord (p : Program) (find : String → Result Record) (r : Recor
   checkCases r
   r.fields.forM fun f => atSource (f.location.getD s!"{r.name}.{f.name}") (checkField p find r f)
 
-def Check.indexedRecord (names : Std.HashMap String Record) (n : String) : Result Record :=
-  names[n]?.elim (.error s!"unknown record '{n}'") .ok
+def Check.indexedRecord (names : String → Option Record) (n : String) : Result Record :=
+  (names n).elim (.error s!"unknown record '{n}'") .ok
 
 def Check.checkRecords (p : Program) : Result (List Record) := do
-  Identifier.distinct "record name" (p.records.map (·.name))
-  let names := Std.HashMap.ofList (p.records.map fun r => (r.name,r))
+  let index ← Analysis.NameIndex.checked "record name" Record.name p.records
+  let names := index.get
   p.records.forM (checkRecord p (indexedRecord names))
   orderRecords p.records names
 
-private theorem checkRecords_perm (checked : checkRecords p = .ok sorted) : sorted.Perm p.records := by
+theorem Check.checkRecords_perm (checked : checkRecords p = .ok sorted) : sorted.Perm p.records := by
   unfold checkRecords at checked
   obtain ⟨_, _, checked⟩ := Result.bind_ok checked
   obtain ⟨_, _, sorted⟩ := Result.bind_ok checked

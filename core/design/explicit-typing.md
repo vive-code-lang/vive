@@ -201,7 +201,13 @@ syntactic paths to the exit. A property that depends on a particular runtime
 value or an opaque implementation may therefore be unavailable.
 
 The compiler [checks declarations](../Vive/Core/Check/Declarations.lean)
-before resolving procedure bodies. A declared slot, a
+before resolving procedure bodies. Procedure arguments and record declarations
+use the same [name index](../Vive/Analysis/NameIndex.lean). Building it
+reports a repeated name. `NameIndex.checked_iff` proves that it accepts
+exactly the lists with distinct names and finds the same declaration as a
+search in source order.
+
+A declared slot, a
 [temporary slot introduced by a call](../Vive/Core/Check/WorkingSlots.lean)
 and a type used in a layout query pass the same
 [slot type check](../Vive/Core/Check/SlotType.lean). A typed view requires
