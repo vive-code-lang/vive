@@ -221,10 +221,12 @@ The callee has made no edits and its fresh result slots are vacant.
 If the callee enters and then refuses, it can leave declared partial
 results. A named destination can receive one. An unnamed result must
 permit forgetting, and its slot is vacant when the refusal handler runs.
-A bare `..` can forward inputs to this call. A typed constructor such as
-`Row(a,b)` and a numeric expression such as `min(a,b)` supply values
-here too. Invocation policies, explicit outcome edges, and calls that
-supply complete frame destinations select ordinary statements.
+A bare `..` can forward inputs to this call. Typed constructors such as
+`Row(a,b)`, numeric operations such as `min(a,b)` and `fma(a,b,c)`,
+code masks and floating `static(...)` expressions can supply the
+result under the same rules as a written `return`. Invocation policies,
+explicit outcome edges and calls with complete frame destinations select
+ordinary statements.
 A conditional success can use a return rule. Other explicit exits use
 `return` or `fail`. Evaluation, refusal and cleanup follow the ordinary
 exit rules. [Located tail result](../../proofs/lean/ViveProofs/Parser/Layout/Terminal.lean) · [Executable cases](../../core/tests/integration/source_forms/logical_calls/results.py)
@@ -361,7 +363,10 @@ a required byte and both words default to one. Use a comma to end a
 group of untyped names or before a borrowed role such as `&row`.
 Commas inside type arguments keep their usual meaning.
 
-Direct lists use the same signed integer defaults. In
+Direct and parenthesized lists accept a signed integer or the `min`
+or `max` of a built-in integer as a default. This also applies to a
+defaulted output suffix. For example, `cap:word=u8.max` defaults to
+255. In
 `fn add x:word step:word=1 -> word = x +% step`, the first `=`
 supplies the optional input and the second starts the body. A default
 also works at the end of a named input signature and before `=>` or
@@ -1446,7 +1451,8 @@ In a braced value module, write `pub struct`. The expanded record
 determines the type, layout, calling convention and archived header.
 
 An ordinary logical `record` or `struct` can give a field group a signed
-integer default. The literal must fit the resolved type of every field in
+integer or an integer-valued built-in scalar member as its default.
+The value must fit the resolved type of every field in
 the group, following the rule for an input default. A generic record
 must resolve every defaulted field to a known integer domain at the
 declaration. Given `type Narrow<T> = i8`, `delta:Narrow<T> = -1` has
@@ -3013,7 +3019,8 @@ package-exit = ( "ok" | "err" ), [ "(", [ IDENT, { ",", IDENT } ], ")" ], "=", I
 import-decl = "import", ( path | STRING ), [ "as", IDENT ], ";" ;
 declaration = braced-declaration | projection-group | [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
 projection-group = "core", "{", IDENT, { ",", IDENT }, "}", "->", type, ";" ;
-domain-decl = "domain", IDENT, "=", ( signed-integer, [ "..", signed-integer ] | "word" | integer-type ), ";" ;
+domain-decl = "domain", IDENT, "=", ( declaration-integer, [ "..", declaration-integer ] | "word" | integer-type ), ";" ;
+declaration-integer = signed-integer | ( "word" | integer-type ), ".", ( "min" | "max" ) ;
 alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
 signed-integer = [ "-" ], INT ;
 record-decl = "record", IDENT, [ parameters ], "{", { field }, "}" ;
@@ -3180,7 +3187,7 @@ provider-binding = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
 (* A complete type, selection, splice or default ends an input group.
    Inside parentheses, use a comma before &role or to end an untyped group. *)
 input-defaults = default-group, { [ "," ], default-group } ;
-default-group = [ "val" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ], "=", signed-integer ;
+default-group = [ "val" ], CORE-NAME, { CORE-NAME }, [ ":", frame-word ], "=", declaration-integer ;
 input-list = named-input, { [ "," ], named-input }, [ [ "," ], input-defaults ] | input-defaults ;
 parenthesized-inputs = "(", [ input-list ], ")" ;
 procedure-inputs = parenthesized-inputs | input-list ;
@@ -3195,7 +3202,7 @@ logical-result-type = ":", frame-word
                     | [ "&" ], ( place-path | family-name ), [ frame-type-arguments ],
                       { "[", [ dimension ], "]" }, [ "@", place-path, ( "&", place-path | { "|", place-path } ) ] ;
 named-outputs = logical-output, { [ "," ], logical-output }
-              | required-output, { required-output }, logical-output, "=", signed-integer ;
+              | required-output, { required-output }, logical-output, "=", declaration-integer ;
 required-output = logical-output, "," | output-names, ":", plain-frame-word ;
 logical-output = output-names, [ ":", plain-frame-word ] ;
 output-names = [ "?" ], place-path, { place-path } ;
@@ -3313,7 +3320,8 @@ logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } | logical-
 static-bytes = "static", "bytes", CORE-NAME, [ "as", CORE-NAME ] ;
 (* One initializer supplies the same value to every name in its group. *)
 logical-local = ( CORE-NAME | family-name ), [ "?" ], { CORE-NAME }, [ ":", frame-word ], [ "=", logical-value ] ;
-logical-locals = "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } ) ;
+logical-locals = "let", ( "..", CORE-NAME | logical-local, { ",", logical-local } )
+               | "view", CORE-NAME, [ ":", frame-word ], ":=", logical-value ;
 (* A complete statement after then occupies a branch-local block. *)
 logical-inline = [ "else" ], "if", logical-condition, "then", logical-line ;
 logical-alternate = "else", logical-line ;
@@ -3408,7 +3416,7 @@ record-header = "record", place-name, record-layout, [ anchor | "paired", CORE-N
    GROUP-TAIL is an unquoted identifier excluding derive. *)
 selected-field = CORE-NAME, "(", ( "*" | GROUP-TAIL, { GROUP-TAIL } ), ")", ":", place-type ;
 field-prefix = ( [ "read" ], [ "order" ] | "order", "read" ), [ GROUP-NAME, { GROUP-TAIL } ] ;
-field-initializer = "=", signed-integer ;
+field-initializer = "=", ( signed-integer | scalar-member ) ;
 record-field = field-prefix, ( place-field | selected-field ), [ field-initializer ] ;
 (* The trailing unannotated group requires a places: default in the declaring file. *)
 default-fields = ( [ "read" ], [ "order" ] | "order", "read" ), GROUP-NAME, { GROUP-TAIL } ;
@@ -3635,6 +3643,13 @@ For example, `domain Delta = i16;` is equivalent to
 `domain Delta = -32768..32767;`. The name after `=` specifies only the
 bounds. The new domain has its own nominal identity and uses the same
 word transport as the explicit interval.
+
+An interval endpoint or singleton can select `min` or `max` from
+one of those built-in intervals. For example, `domain NonZero = 1..word.max;`,
+`domain Below = i8.min..-1;` and `domain Last = u8.max;` declare
+1 through 2⁶⁴ − 1, −128 through −1 and the singleton 255.
+These declaration constants use the built-in bounds even when a body
+would resolve the same spelling to a local declaration.
 
 In a value function, `T.min` and `T.max` give the inclusive
 bounds of a visible integer domain. An import can supply the type, as in
@@ -7499,6 +7514,14 @@ fn checked_amount(val detail:Detail) -> amount:word ! amount
 ```
 
 In the caller, `row = group.rows[index]` yields a borrowed `Row`. An index outside `group.rows.len` takes the current refusal continuation. `row.label == needle` compares complete byte strings, including embedded zeros. `amount = checked_amount(row.detail)?` passes the borrowed detail to the helper. Both exits publish `amount` because the assignment precedes the guard and the signature includes `amount` on both sides of `!`. The `ready` field selects the exit. [Declarations](../../core/tests/integration/checked_optimizer/member_fields.vive) · [Caller](../../core/tests/integration/checked_optimizer/members.vive)
+
+In a logical procedure, `view row := group.rows[index]` and
+`view rows:Row[] := group.rows` each bind one host descriptor. The
+optional `view` marker requires a host record or a host slice. A
+declaration reads its initializer at that point in the procedure.
+If `view` names the first of two destinations, write a comma as in
+`view, size := pair()?`. To initialize both names from one typed value,
+write `let view x:T = value`.
 
 Binding `rows := group.rows` and then `saved := rows` copies the borrowed
 descriptor. Both names refer to the same backing and are subject to the

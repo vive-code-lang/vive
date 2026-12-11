@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.RecordSyntax
 import Vive.Surface.Frame.TypePolicy
+import Vive.Surface.Syntax.Bounds
 
 /-! Direct logical signatures supply parentheses and separators at
     the source positions that start or end the corresponding groups. -/
@@ -114,7 +115,7 @@ def separator (g : Group) (prior t next : Token) :=
   let direct := g.kind == .bare && g.names &&
     (mode t.text || t.text == ".." || t.text == "&" || (name && startsSelector next))
   g.nesting == g.level && t.column > prior.endColumn &&
-    ![":","&","@",".","|"].contains prior.text && (complete || direct)
+    ![":","=","&","@",".","|"].contains prior.text && (complete || direct)
 
 def consume (g : Group) (prior t : Token) : Group :=
   let nesting := nesting g.nesting t.text
@@ -130,11 +131,14 @@ def consume (g : Group) (prior t : Token) : Group :=
     let starts := !g.closed && ((!mode t.text && !shared) || mode prior.text)
     {g with nesting,names := g.names || starts}
 
-/-- Look past a signed literal without consuming it. The parameter
-    reader checks the value when it reads the group. -/
+/-- Look past a signed literal or built-in limit. The parameter reader
+    checks the value when it reads the group. -/
 def afterDefault? (ts : Array Token) (i : Nat) : Option String :=
   let j := i + if ts[i+1]?.any (·.text == "-") then 2 else 1
-  if ts[j]?.any (·.text.front.isDigit) then ts[j+1]?.map (·.text) else none
+  if ts[j]?.any (·.text.front.isDigit) then ts[j+1]?.map (·.text)
+  else if ts[i+2]?.any (·.text == ".") && ts[i+1]?.any (fun t => (Intrinsic.integer? t.text).isSome)
+    then ts[i+4]?.map (·.text)
+  else none
 
 def endInputs (word : String) := word == "->" || word == "!"
 

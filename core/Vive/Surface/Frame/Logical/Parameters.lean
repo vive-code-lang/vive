@@ -174,7 +174,7 @@ def resultInitializer (s : Cursor) :=
 @[inline] def integerDefault? : Parse (Option (Token × Int)) := do
   unless ← Surface.accept "=" do return none
   let site ← Surface.peek
-  return some (site,← Parser.signedNumber)
+  return some (site,← Parser.declaredInteger)
 
 def readDefault (part : HeaderPart) (ps : List Parameter) : Parse (List Parameter) := do
   unless (part matches .inputs) || ((part matches .suffix _) && resultInitializer (← get)) do return ps
