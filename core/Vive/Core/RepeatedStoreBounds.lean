@@ -1,5 +1,5 @@
 import Vive.Core.Optimize.RepeatedStores
-import Vive.Core.CopyBytes.Writes
+import Vive.Core.CopyBytes.Access
 import Vive.Core.ReferenceFacts
 import Vive.Core.Reference.Machine
 import Vive.Core.WordUpdateBounds
@@ -43,33 +43,7 @@ theorem remaining (count : UInt64) (j : Nat) (within : j ≤ count.toNat) :
   change count.toNat-j = 0 ↔ j = count.toNat
   omega
 
-/-- Byte mutation of one complete, representable field in its original region. -/
-def writeField (view : ByteView) (m : Memory) (i : Nat) (word : UInt64) (layout : ByteLayout) : Memory :=
-  let bytes := CopyBytes.writeBytes m.regions[view.region]! (view.start+i)
-    (fun k => (word >>> (layout.shiftAt k).toUInt64).toUInt8) layout.bytes
-  {m with regions := view.region.set m.regions bytes}
-
 private theorem literal (s : Slots) (v : UInt64) : readArg s (.lit v) = .ok v := rfl
-
-/-- An immutable backing cannot receive even a single-byte store. -/
-theorem refused_immutable (descriptor : readByteView s dst = .ok view)
-    (index : readArg s cursor = .ok addr) (read : readArg s value = .ok word)
-    (readonly : ¬ view.external) :
-    runOp policy s m (.byteStore dst cursor value layout) = .ok ⟨false,s,m⟩ := by
-  simp [runOp,descriptor,index,read,readonly,bind,Except.bind,pure,Except.pure]
-
-/-- The reference store writes exactly the layout's bytes and leaves the slots unchanged. -/
-theorem run_store_field (descriptor : readByteView s dst = .ok view)
-    (index : readArg s cursor = .ok addr) (read : readArg s value = .ok word)
-    (inside : addr.toNat + layout.bytes ≤ view.length) (valueFits : word ≤ layout.maxValue) (external : view.external) :
-    runOp policy s m (.byteStore dst cursor value layout) =
-      .ok ⟨true,s,writeField view m addr.toNat word layout⟩ := by
-  have safe : ¬addr.toNat + layout.bytes > view.length := by omega
-  have fitsValue := UInt64.not_lt.mpr valueFits
-  simp only [runOp,external,Bool.not_true,Bool.or_false,descriptor,index,read,bind,Except.bind,decide_eq_false safe,decide_eq_false fitsValue,
-    Bool.false_or,Bool.false_eq_true,if_false]
-  cases layout <;> simp [writeField,CopyBytes.writeBytes,ByteLayout.bytes,Std.Range.forIn_eq_forIn_range',
-    List.range',Id.run,bind,pure,Except.bind,Except.pure]
 
 /-- Each iteration uses the same byte update and lane order as the original
     reference store. All slots, other regions and prior successful writes are
