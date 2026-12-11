@@ -8,7 +8,7 @@ static table IEEEFormats
 # magnitude order, reversed for negatives. Opposite signs compare
 # by their biased sign bits.
 fragment SelectFloatExtremum value x y sign mask F minimum local key a b
-  static let top = F.bit_width - 1
+  static top := F.bit_width - 1
   key = sign | (0 -% ((y & sign) >>% top))
   if !minimum then key ^= mask
   a b = (each [x y] ^ key) & mask

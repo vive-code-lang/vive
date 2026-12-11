@@ -89,9 +89,6 @@ theorem run_store {i : Index} (len : input.length.toNat = v.length) (base : read
   · rename_i good
     exact RepeatedStores.run_store_field base position word good.1 good.2 external
   · rename_i bad
-    apply FieldSlice.store_refusal base position word
-    by_cases room : input.pos.toNat + l.bytes ≤ v.length
-    · exact .inr (UInt64.not_le.mp (fun fits => bad ⟨room,fits⟩))
-    · exact .inl (by omega)
+    exact RepeatedStores.refused_field base position word (fun good => bad ⟨good.1,good.2.1⟩)
 
 end ViveProofs.Renderer.ByteAccess

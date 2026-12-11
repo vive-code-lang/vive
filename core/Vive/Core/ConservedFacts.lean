@@ -59,6 +59,7 @@ theorem less_of_balance {out mid left right stop : UInt64}
 
 inductive Event where
   | keep | forget | start (c : Cursor) | inc (c : Cursor) | leftTest | rightTest
+  deriving DecidableEq
 
 def Event.next (s : State) : Event → State
   | .start c => s.put c (if c == .right then s.middle else s.first)
@@ -167,11 +168,11 @@ abbrev Facts := List Fact
 def Valid (fs : Facts) (s : State) := ∀ f ∈ fs, f.holds s
 
 private def startBalance (fs : Facts) :=
-  if [Fact.leftStart,.rightStart,.outStart].all fs.contains then Fact.balanced :: fs else fs
+  if [Fact.leftStart,.rightStart,.outStart].all fs.contains then fs.insert .balanced else fs
 
 private theorem startBalance_sound (good : Valid fs s) : Valid (startBalance fs) s := by
   unfold startBalance; split <;> rename_i ready
-  · simp only [Valid,List.mem_cons,forall_eq_or_imp]; refine ⟨?_,good⟩
+  · simp only [Valid,List.mem_insert_iff,forall_eq_or_imp]; refine ⟨?_,good⟩
     have atStart : ∀ x ∈ [Fact.leftStart,.rightStart,.outStart], x.holds s :=
       fun x h => good x (List.contains_iff_mem.mp ((List.all_eq_true.mp ready) x h))
     change s.out + s.middle = s.left + s.right
@@ -180,17 +181,20 @@ private theorem startBalance_sound (good : Valid fs s) : Valid (startBalance fs)
         show s.right = s.middle from atStart .rightStart (by simp)]
   · exact good
 
-private def allFacts : Facts :=
-  [.fit,.leftStart,.rightStart,.outStart,.leftBound,.rightBound,.rightLower,
-   .leftActive,.rightActive,.balanced,.outputAhead,.inputAhead]
-
 def Event.apply (e : Event) (fs : Facts) : Facts :=
-  startBalance (Analysis.FactRules.transfer allFacts e.keeps e.rules fs)
+  match e with
+  | .keep => startBalance fs
+  | .forget => []
+  | _ => startBalance (Analysis.FactRules.transfer e.keeps e.rules fs)
 
 theorem Event.apply_sound {e : Event} (good : Valid fs s) (step : e.permits s t) :
     Valid (e.apply fs) t := by
-  apply startBalance_sound
-  exact Analysis.FactRules.transfer_sound e.keeps_sound good step
+  unfold Event.apply
+  split
+  · cases step; exact startBalance_sound good
+  · simp [Valid]
+  · apply startBalance_sound
+    exact Analysis.FactRules.transfer_sound e.keeps_sound good step
 
 abbrev join (l r : Facts) := Analysis.FactRules.join l r
 

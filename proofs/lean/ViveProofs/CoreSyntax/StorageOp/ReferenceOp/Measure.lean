@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Fields
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Resolve.References
 
 /-! Length and capacity of built-in storage descriptors.
     A nominal product uses its own declared field of the
     same spelling through ordinary field projection. -/
 namespace ViveProofs.CoreSyntax.StorageOp.ReferenceOp
 open Vive.Core
-open Check (storageProperty)
+open Check (storageMeasure?)
 open Vive.Compiler.Correspondence.Framed
 
 inductive Measure : Ty → String → (Nat → Nat → Op) → Prop where
@@ -31,12 +31,16 @@ inductive Measure : Ty → String → (Nat → Nat → Op) → Prop where
   | compact : Measure (.compact t) "len" Operation.len
   | compactRef : Measure (.ref (.compact t)) "len" Operation.len
 
-theorem measure_iff : storageProperty ty key = some f ↔ Measure ty key f := by
+theorem measure_iff : (storageMeasure? ty key).map StorageMeasure.op = some f ↔ Measure ty key f := by
   constructor
   · intro hit
-    unfold storageProperty at hit
-    split at hit <;> cases hit <;> constructor
+    unfold storageMeasure? at hit
+    split at hit <;> try contradiction
+    all_goals split at hit <;> cases hit <;> constructor
   · intro h; cases h <;> rfl
+
+theorem measured (hit : storageMeasure? ty key = some z) : Measure ty key z.op :=
+  measure_iff.mp (by rw [hit]; rfl)
 
 theorem Measure.keyName (h : Measure ty key f) : Header.Name key := by
   have names : Header.Name "len" ∧ Header.Name "capacity" := by
@@ -53,9 +57,9 @@ theorem Measure.apart (h : Measure ty k f) (route : Fields.Route rs origin ty (k
   obtain ⟨n,a,eq⟩ := product route.2
   cases h <;> cases eq
 
-theorem unclaimed (route : Fields.Route rs origin ty (k::fields) path leaf) : storageProperty ty k = none := by
-  cases h : storageProperty ty k with
+theorem unclaimed (route : Fields.Route rs origin ty (k::fields) path leaf) : storageMeasure? ty k = none := by
+  cases h : storageMeasure? ty k with
   | none => rfl
-  | some f => exact ((measure_iff.mp h).apart route).elim
+  | some f => exact ((measured h).apart route).elim
 
 end ViveProofs.CoreSyntax.StorageOp.ReferenceOp

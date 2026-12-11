@@ -15,7 +15,7 @@ structure MatchContext where
   doneLabel : String
   nextLabel : String
   fallback : Option String := none
-  literals : Option (Array Nat) := some #[]
+  literals : Option (List Nat) := some []
   results : Option (List (List Nat)) := some []
   arms : Nat := 0
   outsideArm : Option Token := none

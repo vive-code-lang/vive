@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Types.Expression
 import ViveProofs.Text.Split
+import Vive.Identifier.Distinct
 
 /-! Declaration names introduce distinct parameters. A bound may
     request a derived key or ordering, or a single float parameter.
@@ -75,24 +76,20 @@ theorem floating (ps : List (String × String)) : ps.any (·.2 == "float") ↔ �
 private theorem declared (a : Application src name args) (ps : Each Parameter args binds) :
     declaredProc src = .ok d ↔ d.name = name ∧ Roles binds d ∧ d.params.Nodup ∧
       (d.floatFamily = true → d.params.length = 1) := by
-  rw [declaredProc,typeApplication_iff.mpr a]
-  simp only [bind,Except.bind,params_iff.mpr ps]
+  simp only [declaredProc,bind_iff,typeApplication_iff.mpr a,Except.ok.injEq,exists_eq_left',
+    params_iff.mpr ps,Vive.Identifier.distinct_iff,exists_const]
   simp only [Bool.and_eq_true,bne_iff_ne,decide_eq_true_eq]
   constructor
-  · intro h
+  · rintro ⟨uniq,h⟩
     split at h
-    · rename_i uniq
-      simp only [pure,Except.pure,Except.bind] at h
-      split at h
-      · cases h
-      · rename_i size
-        cases h
-        exact ⟨rfl,⟨rfl,rfl,rfl,rfl⟩,uniq,fun f => Classical.byContradiction fun ne => size ⟨f,ne⟩⟩
     · cases h
+    · rename_i size
+      cases h
+      exact ⟨rfl,⟨rfl,rfl,rfl,rfl⟩,uniq,fun f => Classical.byContradiction fun ne => size ⟨f,ne⟩⟩
   · cases d
     rintro ⟨rfl,⟨rfl,rfl,rfl,rfl⟩,uniq,size⟩
     have fits : ¬ (binds.any (·.2 == "float") ∧ (binds.map Prod.fst).length ≠ 1) := fun h => h.2 (size h.1)
-    simp only [uniq,fits,if_true,if_false]
+    simp only [uniq,fits,if_false,true_and]
     rfl
 
 theorem declaredProc_iff : declaredProc src = .ok d ↔ Declaration src d := by

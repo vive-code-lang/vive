@@ -33,7 +33,7 @@ structure Built (spec : PackageInput) (img : PackageImage) (a : Admitted) where
   previous : Saved old
   product : Returned (admit spec deps old files) start a middle
   documents : Returned (forIn a.paths ({} : Map) (capture (request spec deps) files old)) middle img.docs stop
-  catalog : img.symbols = Project.catalog (request spec deps) a img.docs
+  catalog : img.symbols = (Project.catalog (request spec deps) a img.docs).symbols
   unit : img.unit = a.product.image
   source : img.admitted = some a
 

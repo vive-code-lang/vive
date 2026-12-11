@@ -1,0 +1,48 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Foreign.Profile
+import Vive.Core.Reference.Interleaving.Instructions
+import Vive.Core.Reference.Provider.Direct
+
+/-! Code and provider admission for hosted workers. -/
+namespace Vive.Core.Reference.Interleaving.Hosted
+
+def ordinary : Instr → Bool
+  | .fault | .step (.bank ..) .. | .step (.protocol ..) .. |
+    .step .choice .. | .step .joinStart .. => false
+  | _ => true
+
+def special (x : Instr) := x matches .step .joinStart .. | .step .choice .. | .step (.protocol _) .. | .step (.bank _) ..
+
+def Routed (d : Proc) (positions : List Nat) (windows : List CallWindow) : Prop :=
+  positions.length = d.args.length ∧ ∀ i : Fin d.args.length,
+    (d.args[i].ty matches .buf _) → positions.count positions[i.val]! = 1 ∧ ∀ w ∈ windows, w.position ≠ i.val
+
+instance (d xs ws) : Decidable (Routed d xs ws) := by unfold Routed; infer_instance
+
+def Links (p : Checked) (names : List String) (caller : Proc) : Instr → Bool
+  | .step (.call name _ xs ws) .. =>
+    names.contains name && xs.all (· < caller.slots.length) &&
+      (p.findProc? name).any (fun q => !q.decl.nativeLeaf.isSome || decide (Routed q.decl xs ws))
+  | _ => true
+
+def supported (p : Checked) (names : List String) (q : CheckedProc) (pc : Nat) (unwind : Bool := false) : Bool :=
+  let ins := q.code[pc]!
+  Schedule.bounds q.code.size ins && Links p names q.decl ins &&
+    (ordinary ins || special ins || (unwind && (ins matches .fault)))
+
+def Admitted (p : Checked) (names : List String) (q : CheckedProc) (unwind : Bool := false) : Prop :=
+  (q.decl.nativeLeaf.isSome = true → Provider.direct q.decl = true ∧ q.decl.callback.isNone = true ∧
+    (Foreign.checkShape q.decl p.records).isOk = true) ∧
+  (q.decl.nativeLeaf.isSome = false → q.code.size > 0) ∧ ∀ i : Fin q.code.size, supported p names q i.val unwind
+
+instance (p names q mode) : Decidable (Admitted p names q mode) := by unfold Admitted; infer_instance
+
+def Control (p : Checked) (names : List String) (unwind : Bool := false) : Prop :=
+  ∀ name ∈ names, (p.findProc? name).any (fun q => decide (Admitted p names q unwind)) = true
+
+instance (p names mode) : Decidable (Control p names mode) := by unfold Control; infer_instance
+
+def Registered (p : Checked) (names : List String) (q : CheckedProc) :=
+  ∃ name ∈ names, p.findProc? name = some q
+
+end Vive.Core.Reference.Interleaving.Hosted

@@ -1,9 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Resolve.Keys
 import Vive.HostView.Resolve
-import Vive.Core.Check.Parameters
 
-/-! Resolve host values, product and variant transfers, and synthesized loan operations. -/
+/-! Resolve host values, products and variants. -/
 namespace Vive.Core.Check
 
 def fieldsFor (p : Program) (d : OperandScope) (record : Nat) (names : List String) : Result (List Nat) := do
@@ -11,7 +10,7 @@ def fieldsFor (p : Program) (d : OperandScope) (record : Nat) (names : List Stri
   if let .array n elem := slot.ty then
     unless names.length == n do throw s!"{slot.ty.spelling} requires {n} elements"
     let fields ← names.mapM (d.typed · elem)
-    unique "slot in array transfer" (record :: fields)
+    Identifier.distinct "slot in array transfer:" (record :: fields) (fun i => (d.slot i).name)
     return fields
   let .named name args := slot.ty | throw s!"'{slot.name}' is not a record"
   let r ← findRecord p name
@@ -20,7 +19,7 @@ def fieldsFor (p : Program) (d : OperandScope) (record : Nat) (names : List Stri
   unless r.cases.isEmpty do throw s!"use a named case of variant '{name}'"
   unless names.length == r.fields.length do throw s!"'{name}' has {r.fields.length} fields"
   let fields ← names.mapM (d.index)
-  unique "slot in record transfer" (record :: fields)
+  Identifier.distinct "slot in record transfer:" (record :: fields) (fun i => (d.slot i).name)
   for (i, f) in fields.zip (r.fieldsAt args) do expectTy (d.slot i) f.ty
   return fields
 
@@ -42,7 +41,7 @@ def resolveVariant (p : Program) (d : OperandScope) (opening : Bool) (name arm :
   let members := r.caseFields args tag
   unless names.length == members.length do throw s!"case '{arm}' expects {members.length} payloads"
   let fields ← (members.zip names).mapM fun ((f,_),s) => d.typed s (if borrowed then .ref f.ty else f.ty)
-  unique "slot in variant transfer" (target :: fields)
+  Identifier.distinct "slot in variant transfer:" (target :: fields) (fun i => (d.slot i).name)
   return if opening then .caseOf target tag fields borrowed else .inject target tag fields
 
 def resolveDataOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
@@ -50,23 +49,6 @@ def resolveDataOp (p : Program) (d : OperandScope) (words : List String) : Resul
   let w := d.word
   let dst := fun n => d.typed n .word
   match words with
-  | [op@"lend octets", view, src] | [op@"return octets", view, src] =>
-    let root ← i src
-    let dst ← i view
-    unless (d.slot root).ty.lendsOctets (d.slot dst).ty do throw "incompatible octet loan"
-    if op == "lend octets" && (d.slot root).ty.sharesOctets (d.slot dst).ty then
-      return .host (.shareBytes dst root)
-    return if op == "lend octets" then .lendOctets dst root else .returnOctets dst root ((d.slot dst).ty == .mutbytes)
-  | "end loans" :: loans => return .endLoans (← loans.mapM i)
-  | [op@"lend elements", view, src] | [op@"return elements", view, src] =>
-    let root ← i src
-    let dst ← i view
-    let ty := (d.slot dst).ty
-    if op == "lend elements" && (d.slot root).ty.sharesOctets ty then
-      return .host (.shareBytes dst root)
-    let some (count,elem) := (d.slot root).ty.elementLoan? ty p.records | throw "incompatible element loan"
-    return .object (if op == "lend elements" then .lend dst root count elem
-      else .restore root dst count elem ty.isExclusiveView)
   | ["clear", src] => return .clear (← i src)
   | ["dup", out, src] =>
     let source ← i src
@@ -91,7 +73,6 @@ def resolveDataOp (p : Program) (d : OperandScope) (words : List String) : Resul
   | ["bool-set", out, value] =>
     unless value == "true" || value == "false" do throw "expected bool literal"
     return .scalar (← d.typed out .boolean) (.boolSet (value == "true"))
-  | ["parallel dispatch"] => return .joinStart
   | ["move", a, b] =>
     let src ← i a; let target ← i b
     if src == target then throw "a move needs distinct slots"

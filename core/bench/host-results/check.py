@@ -1,6 +1,7 @@
 """Exercise named word exports through their reference and C host interfaces."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -65,8 +66,18 @@ def main():
                         "-o", temp / "pointer.o"], check=True)
         missing = subprocess.run([native, "export", fixture, "missing", "vive_missing"], text=True, capture_output=True)
         assert missing.returncode and "'right' must be live on success" in missing.stderr, missing
-        cli = subprocess.run([vive, "run", fixture, "three", "7"], text=True, capture_output=True)
-        assert cli.returncode and "exactly one vacant word result" in cli.stderr, cli
+
+    def run(*args):
+        return json.loads(subprocess.check_output([vive, "run", fixture, *args]))
+
+    assert run("three", "7") == {"status": "ok", "result": [7, 8, 9]}
+    assert run("copy_pair", "hex:0123", "hex:0000") == {
+        "status": "ok", "result": [], "mutableBytes": [[1, 35]]}
+    inputs = ["hex:", "hex:ff", "2", "0", "24", "0"]
+    refused = {"status": "err", "result": None, "mutableBytes": [[2]]}
+    assert run("frame_shape", *inputs) == refused
+    probe = json.loads(subprocess.check_output([vive, "opt", "probe", fixture, "frame_shape", "--", *inputs]))
+    assert probe["match"] and probe["reference"] == refused, probe
     print("native: two and three results, refused/faulted calls, result/view aliases and empty ranges passed")
 
 

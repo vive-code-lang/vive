@@ -66,6 +66,8 @@ read and validate  →  update index → append record → sync → fill reply  
 3. The [journal](journal/journal.vive) writes the record and calls `fsync`. The resulting receipt borrows the exact store through its file. `acknowledge` consumes the receipt to put the revision in the reply. The checker rejects a second acknowledgement or a change of revision while the receipt is live.
 4. The service releases the lock before sending the reply. A failed commit stops the service. If the connection drops after the sync, the mutation can persist even though the client missed the reply.
 
+The worker keeps its packet and response buffers in `using` bindings. It reuses them across requests and releases both when it exits. The journal's `open` procedure uses `using on fail table` because the index changes hands. If recovery fails, the procedure drops the index and closes the file. On success, it moves both into the new `Store`.
+
 During replay, the journal checks each header against its bitwise inverse before trusting the lengths. It verifies the IEEE CRC32 and reapplies the mutation to the index. Recovery truncates an incomplete final record and refuses a complete corrupt record.
 
 The [journal proof](../../core/tests/integration/foreign_callback/README.md#journal-writes-before-acknowledgement) connects the successful write and sync reports to the file passed to `acknowledge`. The manifest trusts the [OS](../../core/std/os.md#stream-ownership) and [synchronization](../../core/std/sync.md) providers. Physical persistence depends on the filesystem.

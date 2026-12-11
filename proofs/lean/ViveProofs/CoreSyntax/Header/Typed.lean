@@ -12,13 +12,13 @@ def earlier (name : String) (vacant : Bool) (last : Formal) : Formal :=
 
 def comma (present : Bool) := if present then [","] else []
 
-inductive TypedEntry : Option Bool → List String → List Formal → Prop
+inductive TypedEntry : Option SlotMode → List String → List Formal → Prop
   | done : TypedEntry none [] []
-  | value (next : TypedEntry (some true) ws fs) : TypedEntry none ("val" :: ws) fs
+  | value (next : TypedEntry (some .value) ws fs) : TypedEntry none ("val" :: ws) fs
   | share (plain : w ≠ "val") (name : SlotName w n vacant)
-      (next : TypedEntry (some (mode.getD false)) ws (f :: fs)) :
+      (next : TypedEntry (some (mode.getD .place)) ws (f :: fs)) :
       TypedEntry mode (w :: ws) (earlier n vacant f :: f :: fs)
-  | typed (colon : ':' ∈ w.toList) (slot : EntryItem w (mode.getD false) (.slot f))
+  | typed (colon : ':' ∈ w.toList) (slot : EntryItem w (mode.getD .place) (.slot f))
       (sep : Bool) (rest : TypedEntry none ws fs) :
       TypedEntry mode (w :: comma sep ++ ws) (f :: fs)
 

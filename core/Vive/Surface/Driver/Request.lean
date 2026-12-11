@@ -1,13 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Declarations
-import Vive.Compiler.Opt.ProbeABI
+import Vive.Compiler.HostCall
 import Vive.Surface.Provider.Inquiry
 import Vive.Surface.Operations.TypedUnit
 import Vive.Surface.Ownership.Product
 import Vive.Surface.Ownership.Reports
 import Vive.Surface.SyntaxJson
-import Vive.Surface.Driver.FrameSignature
-import Vive.Surface.Driver.ScalarSignature
+import Vive.Surface.Driver.FileSignature
 import Vive.Surface.Driver.Values
 import Vive.Surface.Driver.Module
 import Vive.Surface.Driver.Native
@@ -48,7 +47,7 @@ private def runCallable (r : Json) (p : Program) (fn : CheckedFunction) (args : 
   let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (← IO.currentDir))
   let prod ← IO.ofExcept <| Export.produce input
   let graph ← checkProduct prod
-  let abi ← IO.ofExcept <| inputResult fn.path site (Compiler.Opt.ProbeABI.prepare graph prod.entry inputs)
+  let abi ← IO.ofExcept <| inputResult fn.path site (Compiler.HostCall.prepare graph prod.entry inputs)
   let out ← IO.ofExcept <| abi.observeReference graph prod.entry
   let result ← if out.ok then do
     let value ← IO.ofExcept <| observeValue types fn.result out.words
@@ -130,7 +129,8 @@ private def providerReply [ToJson α] (file : FilePath) : Except String α → I
   | .ok value => pure (toJson value)
   | .error why => throw <| IO.userError (Provider.rejection file why).compress
 
-def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
+def handle (r : Json) (authoring : String → Json → IO Json)
+    (session? : Option Provider.Session := none) : IO Json := do
   let op ← stringField r "operation"
   if op == "provider-inquiry" then return ← IO.ofExcept <| Provider.inquiry r
   if op.startsWith "authoring-" && op != "authoring-graph" then return ← authoring op r
@@ -142,8 +142,7 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   if op == "provider-snapshot" || op == "provider-sources" then
     let file := FilePath.mk path
     let roots := (r.getObjValAs? (List String) "additionalRoots").toOption.getD []
-    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot")
-      (roots.map FilePath.mk) (staging := true))
+    return ← providerReply file (← Core.Declarations.sourceEnvelope file (op == "provider-snapshot") (roots.map FilePath.mk))
   if op == "parse" || op == "lex" then
     let text ← match string? r "source" with
       | some text => pure text
@@ -158,26 +157,24 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   let opts ← loadOptions r
   let path' := FilePath.mk path
   let supplied := opts.source <|> opts.files[path]? <|> (path'.fileName.bind (opts.files[·]?))
-  let path ← if op == "signature" && supplied.isNone then do
-    let std ← ModuleGraph.bundledFile path path' opts.files
-    pure (std.getD path').toString
-  else pure path
+  let path ← if supplied.isNone then FilePath.toString <$> ModuleGraph.entryPath path' opts.files else pure path
+  let supplied := supplied <|> opts.files[path]?
   let entry ← match supplied with
     | some text => pure (some text)
     | none => try pure (String.fromUTF8? (← Source.readRegularFile path)) catch _ => pure none
   if let some text := entry then
     if op == "signature" && Source.isPhysicalSource text then
-      return ← IO.ofExcept <| frameSignatures (← FrameRequest.capture path text r) (string? r "entry")
+      return ← mixedSignatures path text r
     if Source.isPhysicalSource text then return ← FrameRequest.handle path text op r
   if op == "authoring-graph" then return ← authoring op r
   let standalone := (opts.features.getObjValAs? Bool "isolated_failure_scopes").toOption.getD false
-  let graph ← ModuleGraph.load path opts.source opts.files standalone (if supplied.isNone then entry else none)
+  let graph ← ModuleGraph.load path supplied opts.files standalone (if supplied.isNone then entry else none)
   if !graph.frames.isEmpty then
     let text := graph.modules[0]!.source
     if op == "signature" then
-      return ← IO.ofExcept <| frameSignatures (← FrameRequest.capture path text r) (string? r "entry")
+      return ← mixedSignatures path text r
     return ← FrameRequest.handle path text op r
-  let p ← Program.ofGraph graph opts
+  let p ← Program.ofGraph graph opts session?
   if op == "signature" then return ← IO.ofExcept <| scalarSignatures p (string? r "entry")
   let api := interface p opts
   let entry := (string? r "entry").getD "main"

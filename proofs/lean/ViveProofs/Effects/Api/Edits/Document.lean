@@ -53,12 +53,14 @@ theorem Schemes.roots (h : Schemes xs ys) (types : Shapes a b) :
   unfold Driver.schemeRoots
   rw [eq.2]
 
-private def row (x : String × NumericScheme) := (x.1,SyntaxJson.numericScheme x.2.decl)
+private def row (env : TypeEnv) (x : String × NumericScheme) :=
+  (x.1,SyntaxJson.numericScheme x.2.decl (Ty.spelling ∘ env.resolve))
 
-theorem Schemes.syntax (h : Schemes xs ys) : xs.toList.map row = ys.toList.map row := by
+theorem Schemes.syntax (h : Schemes xs ys) (types : Shapes a b) :
+    xs.toList.map (row a) = ys.toList.map (row b) := by
   rw [←Array.toList_map,←Array.toList_map]
   congr 1
-  exact h.map_eq (fun x y eq => by unfold row; rw [eq.1,eq.2])
+  exact h.map_eq (fun x y eq => by unfold row; rw [eq.1,eq.2,types.resolve])
 
 theorem Context.extra (h : Context i j bulk) (ts : Array Ty) :
     (if bulk then ts ++ i.publicTypes.toArray.map Ty.named else ts) = (if bulk then ts ++ j.publicTypes.toArray.map Ty.named else ts) := by
@@ -67,13 +69,13 @@ theorem Context.extra (h : Context i j bulk) (ts : Array Ty) :
 theorem document (env : Context i j bulk) (all_ : Procedures i j xs ys) (ts : Schemes us vs) :
     i.describeApi xs us bulk = j.describeApi ys vs bulk := by
   have s := env.shapes
-  have labels := ts.syntax
+  have labels := ts.syntax s
   unfold row at labels
   have empty : us.isEmpty = vs.isEmpty := by simp [Array.isEmpty,ts.1]
   unfold Interface.describeApi
   dsimp only
   rw [all_.definitions s,all_.profile env.profile,env.module_,all_.providers env.provider,
     all_.args (fun ps result => (ps.map Prod.snd).push result),ts.roots s,env.extra,s.select,
-    empty,labels,s.domains,s.records,s.positions,s.variants,s.resources]
+    empty,labels,s.domain,s.records,s.positions,s.variants,s.resources]
 
 end ViveProofs.Effects.Api.Edits

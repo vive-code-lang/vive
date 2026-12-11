@@ -28,7 +28,8 @@ theorem rebound (d : Dispatch) (site : Limited q pc ln app ps) :
   obtain ⟨hit,perms,args,ws,y,z,loc⟩ := site
   let a := Vive.Core.AdmissionInstances.callTarget d.methods d.names app (!q.decl.params.isEmpty)
   have chosen : calls d.methods d.names [] (.step (.call app.name app.types args ws) y z)
-      (!q.decl.params.isEmpty) = .step (.call a.name a.types args ws) y z := rfl
+      (!q.decl.params.isEmpty) = .step (.call a.name a.types args ws) y z := by
+    simp [calls,ProcInstance.ofCall_empty,a]
   obtain ⟨r,_,index⟩ := Vive.Core.AdmissionInstances.bindCalls_reads d [] q loc
   rw [chosen,Vive.Core.ReadMap.instruction,r.call] at index
   exact ⟨a,⟨_,_,_,_,_,loc,chosen⟩,hit,perms,_,_,_,_,index⟩

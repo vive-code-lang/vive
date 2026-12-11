@@ -18,7 +18,7 @@ def perform (r : Rules) (task : Task) (s : Buffer) :=
 
 theorem all_eq {r : Rules} : selections r.writer b env s = perform r (all b env) s := by
   rw [selections,←Array.foldlM_toList]
-  simp only [extend_eq,perform,all]
+  rfl
 
 theorem cons_eq : perform r (.copies b env (v::vs)) s =
     (perform r (.rows b.body (extend b env v) 0 none) s >>= perform r (.copies b env vs)) := by

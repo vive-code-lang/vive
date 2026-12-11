@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Family.Assembly.Request
+import Vive.Surface.Frame.Family.Assembly
+import ViveProofs.Parser.Family.Directive.Request
 
 /-! The specification concatenates complete intervals. A binding selects
     its remaining siblings, and each copy sees the same surrounding scope.

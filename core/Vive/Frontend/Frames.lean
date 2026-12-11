@@ -18,7 +18,7 @@ structure Frame where
 def declare (origin name : String) (spec : List String) : Result Frame := do
   let fields ← spec.mapM SourceSlots.parse
   if fields.isEmpty then throw "a frame needs at least one field"
-  unless Vive.allDistinct (fields.map Field.name) do throw s!"duplicate field in frame {name}"
+  Identifier.distinct "frame field" (fields.map Field.name) (fun n => s!"{name}.{n}")
   return ⟨← SourceSlots.identifier name, origin, fields, [], []⟩
 
 def clause (f : Frame) (words : List String) : Result Frame := do

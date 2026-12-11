@@ -55,7 +55,8 @@ def targets (row : String) : Array String := Id.run do
   let first := if head == "let" then start+1 else start
   let stop := Logical.Calls.through ts.size (fun i =>
     Identifier.valid (word i) || Family.joinedName (word i) || word i == ",") first
-  unless ["=",":="].contains (word stop) || (head == "let" && [":","?",";","<eof>"].contains (word stop)) do
+  unless ["=",":="].contains (word stop) || (head == "let" && [":","?",";","<eof>"].contains (word stop)) ||
+      (Logical.typedInitializer? ts (stop-1)).isSome do
     return #[]
   let mut names := (ts.extract first stop).map Token.text
   if word stop == "=" && head != "let" then
@@ -164,7 +165,7 @@ end Collection
 /-- A declaration family contributes code only when instantiated in a module.
     Its parameters occupy complete symbols or explicit name interpolations. -/
 def declarationFamilies (path source : String) : Except String DeclarationFamilies :=
-  let (lines,hidden) := Source.Comments.templateRows source
-  Collection.run path lines hidden
+  let input := Source.Comments.templateRows source
+  Collection.run path input.1 (Source.Comments.templateMask input)
 
 end Vive.Surface.Frame

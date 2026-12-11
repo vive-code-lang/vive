@@ -15,7 +15,7 @@ abbrev Alternatives := List (String × Array Ty)
 mutual
   inductive Describes (env : TypeEnv) : Ty → Shape → Prop
     | bool : Describes env (.named "Bool") (.scalar boolean)
-    | integer (member : env.domains[n]? = some d) (ok : representable d) :
+    | integer (member : env.domain (.named n) = some d) (ok : representable d) :
         Describes env (.named n) (.scalar d)
     | product (member : env.records[n]? = some fields)
         (pieces : Fields env (fields.toList.map Prod.snd) form) :
@@ -86,7 +86,7 @@ private def named (env : TypeEnv) (names : Std.HashSet String) (n : String) :
     Result {s // Describes env (.named n) s} := do
   if h : n = "Bool" then
     return ⟨.scalar boolean, by rw [h]; exact .bool⟩
-  match h : env.domains[n]? with
+  match h : env.domain (.named n) with
   | some d =>
     if valid : representable d then return ⟨_, .integer h valid⟩
     throw s!"{n} exceeds its word representation"

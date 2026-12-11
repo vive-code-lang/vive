@@ -36,7 +36,7 @@ def Profile (path : String) (src : ParsedModule) (t : NumericTemplate) :=
 
 def Judgment (path : String) (src : ParsedModule) (decl : Decl) (fn : FunctionDecl) (b : Token)
     (r : Report) (d : NumericDomain) :=
-  let t := plan path decl fn b
+  let t := plan {} path decl fn b
   SelfContained path decl fn b ∧ ∃ w, Opened path src t w t.rigid ∧ Headers.LegalHeaders #[w] {} {} ∧ Typed w t t.rigid r d
 
 def At (path : String) (src : ParsedModule) (decl : Decl) (fn : FunctionDecl) (b : Token) (d : NumericDomain) :=
@@ -50,7 +50,7 @@ theorem Judgment.unique (p : Judgment path src decl fn b r d) (q : Judgment path
 
 variable {path : String} {src : ParsedModule} {decl : Decl} {fn : FunctionDecl} {b : Token}
 variable (header : Inference.Package.Contract decl fn b) (one : src.declarations = #[decl])
-variable (fragment : Profile path src (plan path decl fn b))
+variable (fragment : Profile path src (plan {} path decl fn b))
 include header one fragment
 
 theorem domain_iff (legal : Legal d) :
@@ -59,11 +59,11 @@ theorem domain_iff (legal : Legal d) :
   · rintro ⟨req,check,fit⟩
     obtain ⟨self,⟨w,a,f,op,read⟩,_⟩ := (check_iff_domain header one path req).mp check
     obtain rfl := op.1
-    obtain ⟨r,_,s⟩ := witnessed (opened op) (fragment _ _ op) legal read fit
+    obtain ⟨r,_,s⟩ := witnessed (opened header op) (fragment _ _ op) legal read fit
     obtain ⟨checker,_,prep,_⟩ := read
     exact ⟨r,self,w,op,(Headers.prepare_iff #[w] {} {} {}).mp ⟨checker,prep⟩,s⟩
   · rintro ⟨r,self,w,op,valid_,s⟩
-    obtain ⟨f,req,ok,fit,_⟩ := realized (opened op) (fragment _ _ op) legal valid_ s
+    obtain ⟨f,req,ok,fit,_⟩ := realized (opened header op) (fragment _ _ op) legal valid_ s
     exact ⟨req,(check_iff_domain header one path req).mpr ⟨self,⟨w,_,f,op,ok⟩,⟨d,legal,fit⟩⟩,fit⟩
 
 theorem checkScheme_iff : (∃ req, checkScheme path src decl = .ok req) ↔ ∃ d, Legal d ∧ At path src decl fn b d := by

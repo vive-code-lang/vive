@@ -7,14 +7,72 @@ import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, load
+from surface.tests.native import Diagnostic, check, load
 from surface.tools import context
+from surface.tools.native_frontend import request
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/inference/numeric-predicates'
 
 
 class NumericPredicates(unittest.TestCase):
+    def test_intrinsic_spelling_keeps_the_numeric_binder_distinct(self):
+        source = '''module widths;
+            pub less[Bool](x y:Bool, enabled:bool) -> bool { return enabled && x < y; }
+            pub run(a b:u8) -> bool { return less(i16(a) - i16(b), 0, true); }
+        '''
+        program = check(source)
+        self.assertEqual(program.api('less')['schemes']['less']['result'], 'bool')
+        free = source.replace('Bool', 'T')
+        self.assertEqual(check(free).api('less'), check(free.replace('bool', 'Bool')).api('less'))
+        for inputs, expected in [([1,255], {'status': 'ok', 'value': True}),
+                                 ([255,1], {'status': 'ok', 'value': False}),
+                                 ([1,256], {'status': 'trap'})]:
+            self.assertEqual(request('run', **program.fields, entry='run', inputs=inputs)['observation'], expected)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root/'vive.toml').write_text('[package]\nname="test"\nversion="1"\n'
+                '[[module]]\nname="widths"\nsurface=["widths.vive"]\n')
+            for scheme in (source, source.replace('pub less', 'less')):
+                (root/'widths.vive').write_text(scheme)
+                self.assertEqual(self.invoke(root, 'run', root, '--entry', 'widths.run',
+                    '--inputs', '1', '255')['result'], 1)
+            (root/'widths.vive').write_text(source + 'pub domain bool = 0..3;')
+            self.assertIn('nominal type bool', self.invoke(root, 'check', root, expected=1))
+            (root/'widths.vive').write_text('''module widths;
+                domain u8 = 0..3;
+                pub small[T](x:T)->bool { return u8(x) < 3; }
+            ''')
+            self.assertIn('nominal type u8', self.invoke(root, 'check', root, expected=1))
+
+    def test_authored_domain_and_inferred_helper_shadow_intrinsics(self):
+        program = check('''module shadow;
+            pub domain Word = 0..7;
+            u8(x) -> Word { return x + 1; }
+            pub run(x:word) -> Word { return u8(Word(x)); }
+        ''')
+        self.assertEqual(program.api('run')['domains'], {'Word': [0,7], 'word': [0,str(2**64-1)]})
+        self.assertEqual(request('run', **program.fields, entry='run', inputs=[6])['observation']['value'], 7)
+        self.assertEqual(request('run', **program.fields, entry='run', inputs=[8])['observation']['status'], 'trap')
+
+    def test_helper_cannot_capture_an_imported_or_specialized_conversion(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root/'conv.vive').write_text('module conv; pub narrow(x:u16)->u8 { return u8(x); }')
+            (root/'app.vive').write_text('''module app;
+                import conv as c;
+                u8(x:u16)->u8 { return 5; }
+                id[T](x:T)->T { return T(x); }
+                pub run(x:u16)->u8 { y:u8 := c.narrow(x); return id(y) + u8(x); }
+            ''')
+            program = load(root/'app.vive')
+            self.assertEqual(request('run', **program.fields, entry='run', inputs=[7])['observation']['value'], 12)
+            self.assertEqual(request('run', **program.fields, entry='run', inputs=[256])['observation']['status'], 'trap')
+            (root/'vive.toml').write_text('[package]\nname="test"\nversion="1"\n'
+                '[[module]]\nname="app"\nsurface=["app.vive"]\n'
+                '[[module]]\nname="conv"\nsurface=["conv.vive"]\n')
+            self.assertEqual(self.invoke(root, 'run', root, '--entry', 'app.run', '--inputs', '7')['result'], 12)
+
     def invoke(self, root, action, package, *extra, expected=0):
         result = subprocess.run([ROOT / 'vive', 'package', action, package,
             '--cache', root / 'cache', '--cc', '/usr/bin/cc', *extra],

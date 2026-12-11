@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallEffects
+import Vive.Core.CallEffects.Faults
+import Vive.Core.CallEffects.Restrictions
 import Vive.Core.Check.BankEffects
+import Vive.Core.Requirements.Predicate
 import Vive.Core.Requirements.Uses
 
 namespace Vive.Core.Requirements
@@ -75,7 +77,7 @@ private def Site.operation? (q : CheckedProc) (p : Checked) (s : Site) : Option 
   | .relateRefs .compare _ i _ => return property .order (referent i) "ref.cmp"
   | .call name args .. =>
     guard ((p.methods.lookup name).any (!·.hasDefault))
-    return ⟨.binding name args, loc, .call name, none⟩
+    return ⟨.binding ⟨name,args⟩, loc, .call name, none⟩
   | _ => none
 
 def Site.dispose (q : CheckedProc) (s : Site) (t : Ty) : Use :=

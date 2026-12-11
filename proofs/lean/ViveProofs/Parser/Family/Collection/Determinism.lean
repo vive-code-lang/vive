@@ -4,7 +4,7 @@ import ViveProofs.Parser.Family.Collection.Document
 /-! The source determines the publication sequence, including each
     located name and inherited mode, as well as the final scope. -/
 namespace ViveProofs.Parser.Family
-open CoreSyntax.Comments (rows_iff hidden_rows)
+open CoreSyntax.Comments (rows_iff template_mask)
 
 namespace Collection
 
@@ -61,7 +61,7 @@ theorem Document.deterministic (h : Document path text a xs s) (k : Document pat
     a = b ∧ xs = ys ∧ s = t := by
   have eq := (rows_iff.mpr h.input).symm.trans (rows_iff.mpr k.input)
   subst b
-  exact ⟨rfl,h.walk.deterministic k.walk (h.eof.trans k.eof.symm) (fun _ => hidden_rows)⟩
+  exact ⟨rfl,h.walk.deterministic k.walk (h.eof.trans k.eof.symm) (fun _ => template_mask)⟩
 
 end Collection
 

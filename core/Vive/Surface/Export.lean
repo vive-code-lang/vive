@@ -28,9 +28,8 @@ structure Input where
   preamble : Array Declaration := #[]
   /-- All public provider symbols participate in explicit export-name checks. -/
   reserved : Std.HashSet String := {}
-  /-- Provider names visible in the emitted unit constrain private helper naming. -/
+  /-- Public procedures of providers actually imported into the emitted unit. -/
   imported : Std.HashSet String := {}
-  hostSchemas : Bool := false
   authored : Option (Std.HashSet String) := none
   calls : CallPlan.Calls := {}
   entryChecks : Std.HashMap String Std.Range := {}
@@ -52,27 +51,31 @@ def callsOf (d : Declaration) := d.body.foldl (init := #[]) fun a l => a ++ (Sou
 
 /-- The unnamed result uses a compiler-only place in memory. Give it a
     fresh physical name in the header and every instruction of the text. -/
-private def renderWords (d : Declaration) : List String → String := Id.run do
-  let plain := String.intercalate " "
-  let some proc := d.procedure | return plain
-  unless proc.frame.ok.fields.contains Frame.anonymousResult do return plain
+private def resultName? (d : Declaration) : Option String := do
+  let proc ← d.procedure
+  guard (proc.frame.ok.fields.contains Frame.anonymousResult)
   let locals := (leadingLocals d.body 0 []).1
   let occupied := Std.HashSet.ofList (slotNames proc.frame locals)
-  let result := Identifier.fresh occupied.inner '_' "result"
-  return fun ws => plain (ws.map fun w =>
-    (w.dropPrefix? Frame.anonymousResult).elim w (fun suffix => result ++ suffix.toString))
+  return Identifier.fresh occupied.inner '_' "result"
+
+private def renderWords (result? : Option String) (words : List String) : String :=
+  let words := match result? with
+    | none => words
+    | some result => words.map fun w =>
+      (w.dropPrefix? Frame.anonymousResult).elim w (fun suffix => result ++ suffix.toString)
+  String.intercalate " " words
 
 private def document (declarations : Array Declaration) (sourceFiles : Bool) :
     String × Array Lean.Json := Id.run do
   let mut text : Array String := #[]
   let mut mapping := #[]
   for d in declarations do
-    let words := renderWords d
-    text := text.push (words d.header.words)
+    let name := resultName? d
+    text := text.push (renderWords name d.header.words)
     for ln in d.body do
       let (mark,op) := Source.statement ln.words
       let indent := if mark.isSome then "" else "  "
-      text := text.push (indent ++ words ln.words)
+      text := text.push (indent ++ renderWords name ln.words)
       if !op.isEmpty && op.head? != some "locals" then
         let row := [("core_line",Lean.toJson text.size),("line",Lean.toJson ln.number),("column",Lean.toJson ln.column)]
         mapping := mapping.push (Lean.Json.mkObj (row ++ (if sourceFiles then ln.file.toList else []).map fun f => ("source",Lean.toJson f)))
@@ -183,8 +186,8 @@ def emitPlan (input : Input) (g : Graph) (entry : String) (named : Bool) (mode :
 def outputName (input : Input) (g : Graph) (symbol : Option String) : Except String String :=
   let entry := symbol.getD "surface_export"
   if !Identifier.valid entry then .error "--export-name requires one ASCII identifier"
-  else if input.reserved.contains entry && (input.hostSchemas || symbol.isSome) then
-    .error ((if symbol.isSome then "--export-name" else "default export name") ++ " collides with a public Core provider procedure")
+  else if (if symbol.isSome then input.reserved else input.imported).contains entry then
+    .error s!"'{entry}' collides with a public Core provider procedure. Choose another --export-name."
   else if symbol.isSome && input.authored.any (!·.contains entry) && g.decls.contains entry then
     .error "--export-name collides with a generated worker"
   else .ok entry
@@ -238,6 +241,8 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
     as a native caller. The driver validates source-level JSON values and nominal types. -/
 def bindWords (input : Input) (args : Array UInt64) : Except String Product := do
   let g ← buildGraph input
+  if input.imported.contains "main" then
+    throw "Standalone execution needs 'main'. Rename the provider's 'main' or make it private."
   let mut internal := "_surface_bound"
   while input.reserved.contains internal do internal := internal ++ "_"
   let exported ← g.callable input .inline (some internal)

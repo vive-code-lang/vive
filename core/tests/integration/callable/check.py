@@ -44,6 +44,7 @@ def reject(work, source, reason):
 
 def closures(work):
     compare(work, HERE / "private.vive", "capture", [((12,), 42)])
+    compare(work, HERE / "private.vive", "ordinary", [((23,), 47)])
     fixture = HERE / "closure.vive"
     compare(work, fixture, "sum", [((1, 2), 45), ((2**64 - 1, 3), 37)])
     compare(work, fixture, "run_job", [((42,), 42)])
@@ -57,9 +58,21 @@ def closures(work):
 
 
 def implementations(work):
+    for worker, promised in [("payload", True), ("special", True), ("helper", False)]:
+        report = subprocess.check_output([BIN / "vive", "inspect", HERE / "promises.vive", worker, "0"])
+        assert json.loads(report)["effects"]["deadlockFree"] is promised, worker
     generic = HERE / "generic.vive"
     compare(work, generic, "exercise", [((0,), 0), ((42,), 42)])
-    reject(work, generic.read_text().replace("type Item = T;", "type Item = word;"), "does not match")
+    reject(work, generic.read_text().replace("type Item = T;", "type Item = word;"),
+           "slot 2 'value' has type ref<U>, expected ref<word>")
+    reject(work, """
+interface Read
+  fn item(self:ref<Self>, other:ref<Self>) -> value:ref<word>@self
+record Cell payload:word
+fn wrong(left:ref<Cell>, right:ref<Cell>) -> borrowed:ref<word>@right = &right.payload
+impl Read for Cell
+  item = wrong
+""", "'borrowed' has a loan from slot 2, expected a loan from slot 1")
     fixture = HERE / "implement.vive"
     compare(work, fixture, "read_twice", [((21,), 42)])
     compare(work, fixture, "settle", [((17,), 17)])
@@ -91,7 +104,8 @@ def main(work):
     (work / "accumulate.vive").write_text((CORE / "std/accumulate.vive").read_text())
     source = SOURCE.read_text().replace("../../../std/accumulate.vive", "accumulate.vive")
     reject(work, source.replace("  current = get_total", ""), "missing implementation")
-    reject(work, source.replace("type Item = word", "type Item = bool", 1), "does not match")
+    reject(work, source.replace("type Item = word", "type Item = bool", 1),
+           "'Accumulate.push' (slot 2 'item' has type word, expected bool)")
     reject(work, source.replace("item:word)", "edit item:word)", 1), "stronger access")
     reject(work, source.replace("  ref.word(result,current)", "  drop(state)\n  ref.word(result,current)", 1),
            "live read span or reference")

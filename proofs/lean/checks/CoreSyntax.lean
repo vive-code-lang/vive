@@ -188,6 +188,7 @@ static for bank isa in Banks
   unless decide (CoreSyntax.Ebnf.StorageCall.Variant.Linked reference.rules) do
     throwError "the typed variant branches must match the maintained grammar"
   for call in ["call nested<db.Item<word>> view[pos,n] 1 => result -> joined",
+               "call write_read dst \"[é\\0\"[offset,2] result ?",
                "match call find_x row.pair.first else refuse with Missing -> none | Present x -> yes",
                "ranges.call visit<T,U> xs 0 cut cut n state -> left right"] do
     unless decide (CoreSyntax.Ebnf.StorageCall.Source reference.rules (Vive.Source.tokens call)) do

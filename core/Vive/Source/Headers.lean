@@ -2,9 +2,14 @@
 import Vive.Source.FrameInterface
 import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
-import Vive.Source.Bodies
+import Vive.Source.Bodies.Dispatch
 import Vive.Source.Headers.Dimensions
+import Vive.Source.NumericTables
+import Vive.Surface.Frame.CallScope.Methods
+import Vive.Surface.Frame.CodeColumns
 import Vive.Surface.Frame.Family.LiteralTable
+import Vive.Surface.Frame.Interface
+import Vive.Surface.Frame.Nominal
 import Vive.Surface.Frame.VariantCodes
 
 /-! Bind a module's declarations in source order before elaborating

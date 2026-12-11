@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Signatures.Projection
+import ViveProofs.Text.Qualified
 
 namespace ViveProofs.Signatures
 open Lean Vive.Surface Vive.Surface.Package Vive.Surface.Driver
@@ -18,7 +19,7 @@ theorem declaration (m : Interface) (n : Token) (ps : Array ParamDecl) (ty : Typ
       row.calls = [("import","import " ++ pkg ++ "." ++ m.name ++ " as " ++ alias ++ ";"),
                    ("expression",alias ++ "." ++ n.text ++ "(" ++
                      String.intercalate ", " (ps.toList.map fun p => p.name.text) ++ ")")] := by
-  repeat' first | apply And.intro | rfl
+  simp [callableInfo,Id.run,Interface.qualifiedName,String.append_assoc,qualified,Text.short_eq]
 
 def access : ParamMode → String
   | .value => "val" | .view => "read" | .edit => "edit" | .take => "take"

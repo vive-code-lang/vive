@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Conditional
 import Vive.Surface.Frame.Family.Private
+import Vive.Surface.IntegerOp
 
 /-! Classify one logical line in context and spell its braced form.
     A complete form carries its own terminators. An ordinary statement
@@ -42,15 +43,31 @@ namespace Line
 
 def transfers := ["return","fail","goto","break","continue"]
 def controls := ["if","else","while","for","with","match","retry","repeat"]
-def updates := ["+","-","*","/","%","+%","-%","*%","&","|","^","<<",">>","<<%",">>%"]
 
 def word (line : Array Token) (i : Nat) (text : String) := line[i]?.any (·.text == text)
 
 def functionHead (line : Array Token) (i : Nat) :=
   word line i "fn" || (word line i "move" && word line (i+1) "fn")
 
+/-- A place or call named `fn` ends at the next declaration. A lexical
+    function has a body and may group bare parameters or results. -/
+def functionBody (ts : Array Token) (start : Nat) : Bool := Id.run do
+  unless functionHead ts start do return false
+  let first := if word ts start "move" then start+2 else start+1
+  let mut grouped := ts[first]?.any fun t => Identifier.valid t.text || ["..","&","?"].contains t.text
+  let mut depth := 0
+  for i in [first:ts.size] do
+    let key := ts[i]!.text
+    if depth == 0 then
+      if [";", "}"].contains key || (key == "," && !grouped) then return false
+      if ["{", "=", "=>"].contains key then return true
+      if key == "->" || key == "!" then grouped := true
+    if key == "(" || key == "[" then depth := depth + 1
+    if key == ")" || key == "]" then depth := depth - 1
+  return false
+
 def functionBinding (line : Array Token) (eq : Nat) :=
-  word line eq "=" && functionHead line (eq+1)
+  word line eq "=" && functionBody line (eq+1)
 
 def arrow (line : Array Token) : Option Nat :=
   if word line 1 "=>" then some 1
@@ -152,12 +169,13 @@ def caseBody (path : String) (line : Array Token) (i : Nat) : Except String (Arr
   let acc := if value then acc.push (body[0]!.toSite.token "return") else acc
   return ((acc ++ body).push (last.token ";")).push (last.token "}")
 
-/-- A table binder may look like a second destination until it becomes an operator. -/
-def update (line : Array Token) :=
-  let op := if line.size ≥ 4 && line[1]!.text == "," && insertedBefore line[1]! line[2]! then 2 else 1
-  if op+2 ≤ line.size && line[op+1]!.text == "=" && updates.contains line[op]!.text then
-    let first := line[0]!
-    (#[first,line[op+1]!,first,line[op]!,first.toSite.token "("] ++ line.extract (op+2) line.size).push (line.back!.toSite.token ")")
+/-- A table binder can look like a second destination until it becomes an
+    operator. Remove only the inserted separator and let the place writer
+    read the operator and its operand in either layout. -/
+def tableUpdate (line : Array Token) :=
+  if line.size ≥ 4 && line[1]!.text == "," && insertedBefore line[1]! line[2]! &&
+      line[3]!.text == "=" && (IntegerOp.parse? line[2]!.text).isSome then
+    #[line[0]!] ++ line.extract 2 line.size
   else line
 
 def ending (line : Array Token) (opens : Bool) : Ending :=
@@ -178,7 +196,7 @@ def spell (path : String) (line : Array Token) : Form → Except String Emission
   | .alternatives i keys => .ok ⟨alternatives line i keys,.complete⟩
   | .arm i true => .ok ⟨caseHead line i,.block line[0]!⟩
   | .arm i false => do return ⟨← caseBody path line i,.complete⟩
-  | .plain opens => .ok ⟨update line,ending line opens⟩
+  | .plain opens => .ok ⟨tableUpdate line,ending line opens⟩
 
 def read (path : String) (line : Array Token) (indented : Bool) :=
   spell path line (classify line indented)

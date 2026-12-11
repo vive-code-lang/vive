@@ -1,4 +1,5 @@
 import Vive.Core.CopyBytes.Fields
+import Vive.Core.CopyBytes.Access
 import Vive.Core.FieldSlice.Packing
 
 /-! Packed fields are storage representations of one machine word. -/
@@ -119,17 +120,7 @@ theorem load_region (get : readByteView slots src = .ok v) (atWord : readArg slo
         .ok ⟨true, slots.set! dst (some (.word (packLE (regionOctets v m off.toNat l)).toUInt64)), m⟩
       else .ok ⟨false, slots, m⟩ := by
   have roundtrip (x : UInt64) : x.toNat.toUInt64 = x := UInt64.ofNat_toNat
-  rw [pack_wordAt, roundtrip]
-  by_cases inside : off.toNat+l.bytes ≤ v.length <;>
-    simp [runOp, get, atWord, inside, bind, Except.bind, pure, Except.pure]
-  all_goals omega
-
-/-- Refusing an out-of-range or oversized store does not change the region. -/
-theorem store_refusal (get : readByteView slots dst = .ok v) (atWord : readArg slots idx = .ok off)
-    (source : readArg slots arg = .ok w)
-    (refused : v.length < off.toNat+l.bytes ∨ l.maxValue < w) :
-    runOp policy slots m (.byteStore dst idx arg l) = .ok ⟨false, slots, m⟩ := by
-  rcases refused with short | oversized <;>
-    simp [runOp, get, atWord, source, *, bind, Except.bind, pure, Except.pure]
+  rw [pack_wordAt, roundtrip, EqualFields.checked_load get atWord]
+  by_cases inside : off.toNat+l.bytes ≤ v.length <;> simp [inside]
 
 end Vive.Core.FieldSlice

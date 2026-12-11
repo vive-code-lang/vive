@@ -1,0 +1,37 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.ModuleGraph.Capture
+import Vive.Surface.Frame.Pending
+import Vive.Surface.Syntax.Declarations
+
+namespace Vive.Surface
+open _root_.System
+
+/-- A document has a physical origin for linking and a root-relative label for diagnostics. -/
+structure UnitSource where
+  path : String
+  label : String
+  source : String
+  parsed : ParsedModule
+  deriving Inhabited
+
+structure ModuleGraph where
+  root : String
+  modules : Array UnitSource
+  logicalFiles : Array (String × String)
+  /-- Physical files actually read, independent of any proposed text overlay. -/
+  disk : Std.HashMap String String := {}
+  requested : Option FilePath := none
+  /-- Rich units retain their unlowered bodies until lexical names are bound. -/
+  frames : Std.HashMap String Frame.Pending := {}
+  deriving Inhabited
+
+namespace ModuleGraph
+
+def capture (g : ModuleGraph) : ModuleCapture := ⟨g.modules[0]!.label,g.logicalFiles⟩
+
+def single (file text : String) (parsed : ParsedModule) : ModuleGraph :=
+  let label := (FilePath.mk file).fileName.getD file
+  {root := parsed.name.text, modules := #[⟨file,label,text,parsed⟩], logicalFiles := #[(label,file)]}
+
+end ModuleGraph
+end Vive.Surface

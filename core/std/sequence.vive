@@ -22,7 +22,7 @@ fn seq_with_capacity(%Deque.capacity) -> %Deque
   slot = 8
   while !(index <= slot)
     guard slot < 1152921504606846976 else refused
-    slot = slot * 2
+    slot *= 2
   alloc data slot else refused
   mask = slot - 1
   cursor = slot = head = length = index = value = 0
@@ -47,19 +47,19 @@ fn push_back(%Deque)
   if !(length <= mask)
     invoke grow() ?
   slot = head + length
-  slot = slot & mask
+  slot &= mask
   store data slot value ?
-  length = length + 1
+  length += 1
   return
 
 fn push_front(%Deque)
   if !(length <= mask)
     invoke grow() ?
-  head = head - 1
-  head = head & mask
+  head -= 1
+  head &= mask
   slot = head
   store data slot value ?
-  length = length + 1
+  length += 1
   return
 
 private fn position(%Deque)

@@ -28,7 +28,7 @@ structure Source (p : Checked) where
 namespace Source
 variable (x : Source p)
 
-def start := Wrapper.initial p.declineAssembly x.root x.grants
+def start := Launch.initial p.declineAssembly x.root x.grants
 
 def answer (out : Scheduler.Outcome) :=
   Wrapper.expected x.observe (Launch.encode x.root out)

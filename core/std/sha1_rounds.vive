@@ -22,7 +22,7 @@ private fn schedule edit ring:mutbytes edit round value
     static for item in [3, 8, 14]
       index = round - item
       invoke schedule_at ring index part ?
-      w = w ^ part
+      w ^= part
     invoke rotate w 1 ?
     ring.u32be[(round & 15) << 2] = w
   value = w
@@ -57,7 +57,7 @@ private fn round edit ring:mutbytes edit round, a edit b, c d edit e
   temp = a
   invoke rotate temp 5 ?
   static for field in [f, e, k, w]
-    temp = temp + field
+    temp += field
   invoke rotate b 30 ?
   e = temp & 0xffffffff
 
