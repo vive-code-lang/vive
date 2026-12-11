@@ -83,14 +83,7 @@ private def exported (p : Program) (api : Interface) (entry : String) (r : Json)
 private def runCallable (p : Program) (fn : CheckedFunction) (args : Array Json) : IO Json := do
   let types := p.checked.types
   let site := fn.decl.name.toSite
-  let inputs ← IO.ofExcept do
-    unless args.size == fn.params.size do
-      failAt fn.path site "S_INPUT" s!"entry needs {fn.params.size} input values"
-    (fn.params.toList.zip args.toList).mapM fun ((name,ty),v) => do
-      if ty matches .view _ then
-        let .str text := v | failAt fn.path site "S_INPUT" s!"{name} expects a view input"
-        return text
-      return toString (← bindWord types fn.path site ty v)
+  let inputs ← IO.ofExcept <| bindInputs types fn args
   IO.FS.withTempDir fun dir => do
     let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (← IO.FS.realPath dir))
     let prod ← IO.ofExcept <| Export.produce input
@@ -243,7 +236,7 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
     let args := (r.getObjValAs? (Array Json) "inputs").toOption.getD #[]
     let scalar := types.isScalar fn.result && fn.params.all fun (_,t) => types.isScalar t
     if !scalar then
-      if op == "run" && fn.params.all (fun (_,t) => types.isScalar t || (t matches .view _)) then
+      if op == "run" && fn.params.all (fun (_,t) => Ownership.copyableMatchField types t || (t matches .view _)) then
         return ← runCallable p fn args
       if fn.params.any fun (_,t) => t matches .view _ | .host _ then
         throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_VIEW: use emit-core-export for this entry"

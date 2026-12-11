@@ -40,7 +40,7 @@ Run `./vive check FILE` on Surface or Core source, or `./vive check PROJECT` on 
 
 For a fixed-input file call, `run` and `build` share the [Core admission step](../core/Vive/Surface/Driver/Native.lean). If the generated program has no imports, Core checks the generated declarations directly. Otherwise, the file loader reads the imports with the generated root supplied in memory. Both paths check the executable entry before interpretation or C generation.
 
-For a standalone value function, `run` can supply [byte and word views](BUILDING.md#pass-inputs-to-an-entry) to the checked callable. Reference borrows each input for the call and reports editable bytes on either exit. On success the [value decoder](../core/Vive/Surface/Driver/Values.lean) reconstructs record fields and active outcome payloads from the exported words. It advances past the entire layout of each field, including unused payload words.
+For a standalone value function, `run` can supply [byte and word views](BUILDING.md#pass-inputs-to-an-entry) to the checked callable. Reference borrows each input for the call and reports editable bytes on either exit. The [value converter](../core/Vive/Surface/Driver/Values.lean) packs record fields in declaration order and zeroes the inactive words of an outcome input. On success it decodes the active result using the same field offsets and tag ordinals.
 
 ## Follow a call across both languages
 
