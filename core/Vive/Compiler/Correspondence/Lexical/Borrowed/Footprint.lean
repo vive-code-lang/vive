@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Borrowed.Writes
 import Vive.Compiler.Correspondence.Lexical.Borrowed.Permissions
+import Vive.Core.Reference.Operations
 
 /-! The readable and writable byte positions of a call are determined
     by its declared formals and corresponding actual arguments.

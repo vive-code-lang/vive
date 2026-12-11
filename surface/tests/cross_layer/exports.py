@@ -98,8 +98,8 @@ def main():
         arity = {name: len(next(c for c in cases if c['entry'] == name)['inputs'])
                  for name in entries}
         headers = out / 'headers'; headers.mkdir(exist_ok=True)
-        for name in ('vive_core.h', 'allocation.h'):
-            shutil.copyfile(core / 'runtime' / name, headers / name)
+        for header in (core / 'runtime').glob('*.h'):
+            shutil.copyfile(header, headers / header.name)
         objects = []
         for entry in entries:
             if entry in ('zero_success', 'zero_trap'):

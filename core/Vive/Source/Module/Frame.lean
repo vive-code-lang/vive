@@ -126,7 +126,8 @@ def isSurface (text : String) := Surface.Preamble.value text
     still belongs to the scalar parser for source-local diagnostics. -/
 def isPhysicalSource (text : String) : Bool :=
   Surface.Frame.isModule text || (!isSurface text && Rows.any text fun row =>
-    logicalHead row || Headers.indentedHead row || familyHead row || RowHead.begins row ["import"] ||
+    logicalHead row || Headers.indentedHead row || familyHead row ||
+    (RowHead.begins row ["import"] && !(lineTokens row).any (·.endsWith ";")) ||
     fileGroupDirective row || Bodies.isPlaceDeclaration row || Bodies.isHeaderDirective row ||
     Headers.physicalHeads.any (RowHead.begins row))
 
