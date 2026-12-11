@@ -9,7 +9,7 @@ namespace ViveProofs.CoreSyntax.Schemas.Groups
 open Vive.Source (Field Formal Signature Procedure Exit)
 open Vive.FrameSyntax (Frame)
 open Vive.FrameCalls (Proc)
-open Vive.Frontend.Layouts (groups grouped groupNames MemberNames readOnly)
+open Vive.Frontend.Layouts (groups grouped groupNames MemberNames)
 open Header (bind_iff)
 
 def Uses (s : Signature) :=
@@ -29,16 +29,15 @@ def caller (path : String) (p : Procedure) (layout : Vive.FrameSyntax.Entry) : P
 
 def bindings (fs : List Frame) (who : Proc) := who.slots.map (fun s => (s.name,internal fs who s))
 
-def finish (p : Procedure) (entry : List Field) (ok err : Exit) (ro : List Nat) :=
-  {p with frame := {p.frame with entry,ok,err,requiredReadOnly := ro}}
+def finish (p : Procedure) (entry : List Field) (ok err : Exit) :=
+  {p with frame := {p.frame with entry,ok,err}}
 
 def Plan (fs : List Frame) (path : String) (p q : Procedure) (ns : MemberNames) :=
   ∃ layout, Input fs (p.frame.entry.map Field.entryToken) layout ∧
     let who := caller path p layout
     ns = bindings fs who ∧ Entry fs ns p.frame.entry q.frame.entry ∧
       Output fs who ns p.frame.ok q.frame.ok ∧ Output fs who ns p.frame.err q.frame.err ∧
-      Access p.frame q.frame.formals q.frame.requiredReadOnly ∧
-      q = finish p q.frame.entry q.frame.ok q.frame.err q.frame.requiredReadOnly
+      q = finish p q.frame.entry q.frame.ok q.frame.err
 
 def Expansion (fs : List Frame) (path : String) (p q : Procedure) (ns : MemberNames) :=
   (¬Uses p.frame ∧ q = p ∧ ns = []) ∨ (Uses p.frame ∧ Plan fs path p q ns)
@@ -50,12 +49,10 @@ private theorem planned (schemas : Collection ms fs) (use_ : grouped p.frame) :
     pure,Except.pure,Except.ok.injEq,Prod.mk.injEq,table]
   constructor
   · rintro ⟨layout,shape,args,head,yes,y,no,n,rfl,rfl⟩
-    exact ⟨layout,shape,rfl,head,y,n,access_iff.mp rfl,rfl⟩
-  · rintro ⟨layout,shape,names,head,y,n,ro,rest⟩
+    exact ⟨layout,shape,rfl,head,y,n,rfl⟩
+  · rintro ⟨layout,shape,names,head,y,n,rest⟩
     subst ns
-    refine ⟨layout,shape,q.frame.entry,head,q.frame.ok,y,q.frame.err,n,?_,rfl⟩
-    change finish p q.frame.entry q.frame.ok q.frame.err (readOnly p.frame q.frame.formals) = q
-    rw [access_iff.mpr ro,←rest]
+    exact ⟨layout,shape,q.frame.entry,head,q.frame.ok,y,q.frame.err,n,rest.symm,rfl⟩
 
 theorem groups_iff (schemas : Collection ms fs) : groups fs path p = .ok (q,ns) ↔ Expansion fs path p q ns := by
   unfold Expansion
@@ -71,12 +68,11 @@ theorem Expansion.origins (h : Expansion fs path p q ns) (mem : field ∈ q.fram
   · exact entry.origin mem
 
 theorem Expansion.requirement {k i : Nat} (h : Expansion fs path p q ns) (at_ : p.frame.requiredReadOnly[k]? = some i)
-    (ref : p.frame.formals[i]? = some x) (unique : (q.frame.formals.map Formal.name).Nodup) :
+    (ref : p.frame.formals[i]? = some x) :
     ∃ j : Nat, q.frame.requiredReadOnly[k]? = some j ∧ q.frame.formals[j]? = some x := by
-  rcases h with ⟨_,rfl,_⟩ | ⟨_,_,_,_,e,_,_,move,_⟩
+  rcases h with ⟨_,rfl,_⟩ | ⟨_,_,_,_,e,_⟩
   · exact ⟨_,at_,ref⟩
-  · rw [←access_iff.mpr move]
-    exact Groups.requirement e unique at_ ref
+  · exact Groups.requirement e at_ ref
 
 theorem Expansion.keeps (h : Expansion fs path p q ns) (y : f ∈ p.frame.formals) : f ∈ q.frame.formals := by
   rcases h with ⟨_,rfl,_⟩ | ⟨_,_,_,_,e,_⟩

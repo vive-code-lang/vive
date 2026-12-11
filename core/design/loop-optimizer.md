@@ -236,11 +236,14 @@ It also stops when subtraction leaves a negative constant and no loop
 hints can alter it. This avoids walking back through the same earlier
 reads for each field.
 
-A successful search keeps the tightest bound shared by all the
-incoming edges. Later demands on the same linear expression reuse
-that bound. The search also remembers failed questions. In a cyclic
-procedure, new proofs clear the failed root questions because a search
-around a loop can depend on a provisional assumption.
+Suppose two paths check for at least 8 and 16 bytes before they
+join. A one-byte read at offset zero leaves at least seven bytes
+to spare on both paths. The solver proposes the stronger eight-byte
+bound and checks it on every incoming edge. Later reads can reuse
+that fact while the extent stays unchanged. Offset 8 still needs
+a check. In a cyclic procedure, new proofs clear failed root
+questions because a search around a loop can depend on a provisional
+assumption.
 
 [The exclusion proof](../../proofs/lean/ViveProofs/Optimization/Elision.lean)
 shows that neither shortcut rules out a bound the verifier could justify
@@ -256,14 +259,16 @@ justifies subtracting a rule from a required inequality.
 [Inspect the proof](../tools/optimizer.md#explain-a-missing-bounds-check)
 or [measure compilation](../bench/optimizer/README.md).
 
-Successive loops may ask the same question about an earlier input.
-Consider the prefix ending at instruction `i`. If every predecessor
-of every instruction in that prefix is strictly before `i`, a
-backward search at `i` cannot return to `i` or reach a later site.
-At such a boundary the planner can remember a failed search for a word,
-an extent and a relation between the two. It keeps at most one exact
-question of each kind and forgets the answers when earlier facts
-change. Only the validator can authorize removing a check.
+Successive fields can require increasingly strong bounds on the same
+cursor. The search records the largest instruction number it visits,
+including failed alternatives. When it cannot prove a bound at site
+`i`, it can reuse that miss if all the predecessors it visited were
+strictly before `i` and that prefix had no provisional facts. The
+planner keeps at most one failed demand per site for an index, one
+for an extent and one for a relation between the two. A later
+demand with the same terms and a smaller constant requires a stronger
+bound, so the planner can decline it too. New evidence takes priority,
+and changes to an earlier prefix invalidate the saved misses.
 
 The [loop entry analysis](../Vive/Core/Optimize/Loops/EntrySpan.lean)
 first walks backward from each unresolved loop entry. It groups questions
@@ -685,6 +690,18 @@ visit to that same instruction. A successful call can therefore assign
 both sides afresh. For a fitted loop that splits a wide word into
 narrower fields, the planner can use this evidence to scatter the
 fields into separate rows without testing each pair before the loop.
+
+[Affine planning](../Vive/Core/Optimize/Loops/Affine/Projection.lean)
+starts from the SSA bindings at the loop header. It uses the same
+[invariant values](../Vive/Core/Optimize/Loops/Summary.lean) as recurrence
+analysis. A mode or a sibling loop can reuse the set of scalar slots
+written by a loop. For a selected path, the planner also tracks which
+scalars are read before their first write. An instruction that reads
+and replaces the same slot still needs its incoming value.
+
+The planner shares the backing table across pairs of views and
+consecutive candidates that request the same slots in the same order.
+Each candidate checks separation at its own entry.
 
 For a dynamic split, the best scalar alternative may already express
 each unresolved access as a complete cell at the loop counter. The
@@ -1323,7 +1340,8 @@ The [instruction counts](../Vive/Core/Optimize/Loops/Work.lean) used
 for code growth charge at least one unit per site for both loops and
 specialized calls. The estimate of execution work omits moves and
 jumps. Each site contributes to its innermost loop, then each child
-loop adds its total to its parent.
+loop adds its total to its parent. Offers for one worker share this table
+from the first query onward.
 
 The [selector](../Vive/Core/Optimize/Loops/Select.lean) prices each
 offer once per worker variant. Size and speed use the same growth

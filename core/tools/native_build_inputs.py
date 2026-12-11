@@ -19,9 +19,9 @@ def linker_environment():
     return {key: os.environ[key] for key in ("LIBRARY_PATH", "LD_RUN_PATH") if key in os.environ}
 
 
-def response_inputs(argv, cwd):
-    """GNU-style driver and linker response files, including nested @files."""
-    files = set()
+def driver_inputs(argv, cwd):
+    """Collect argument spellings and response files, including nested @files."""
+    files, options = set(), set()
     pending = list(argv)
     while pending:
         arg = pending.pop()
@@ -37,12 +37,14 @@ def response_inputs(argv, cwd):
                 # Mach-O loader paths can look like response files.
                 if arg.partition("/")[0] in ("@rpath", "@loader_path", "@executable_path"):
                     continue
-                return None
+                return set(argv), None
             except (OSError, UnicodeError, ValueError):
                 # Let the driver interpret spellings we cannot track.
-                return None
+                return set(argv), None
             files.add(path)
-    return sorted(files)
+        else:
+            options.add(arg)
+    return options, sorted(files)
 
 
 def read_dependencies(path):

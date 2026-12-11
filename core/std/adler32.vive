@@ -15,6 +15,6 @@ fn adler32_update src:bytes seed -> checksum
       a += byte
       b += a
       offset += 1
-    a = a % 65521
-    b = b % 65521
+    a %= 65521
+    b %= 65521
   return (b << 16) | a

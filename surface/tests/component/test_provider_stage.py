@@ -107,6 +107,17 @@ class ProviderStageTests(unittest.TestCase):
             staged.original.require_current(mode='sources', engine='surface')
         self.assertEqual(error.exception.code, 'E_STALE')
 
+    def test_siblings_imported_by_qualified_name_keep_their_namespace(self):
+        folder = self.source / 'maths' / 'numbers'
+        folder.mkdir(parents=True)
+        root = folder / 'root.vive'
+        root.write_text('module maths.numbers.root; import maths.numbers.leaf as leaf; '
+                        'pub fn run(x:word) -> y:word { invoke leaf.pick(x,y)?; }')
+        (folder / 'leaf.vive').write_text(
+            'module maths.numbers.leaf; pub fn pick(x:word) -> y:word { y = x; }')
+        staged = provider_stage.stage_provider(root, self.destination, engine='surface')
+        self.assertEqual(staged.staged.interface, staged.original.interface)
+
     def test_check_staged_reloads_its_authoritative_closure(self):
         staged = self.stage()
         with patch.object(provider_snapshot.ProviderSnapshot, 'require_current', return_value='current') as reload:

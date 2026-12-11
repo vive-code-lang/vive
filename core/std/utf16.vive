@@ -2,8 +2,7 @@ import utf8_view.vive
 
 places: word
 
-places text:Utf8String
-places data:slice<Utf16Unit>
+places text:Utf8String data:slice<Utf16Unit>
 
 private fn read_utf16_unit edit data val index -> value
   let unit:ref<Utf16Unit>

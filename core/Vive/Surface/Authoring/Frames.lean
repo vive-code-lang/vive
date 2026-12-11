@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Instantiation.Callees
 import Vive.Surface.Authoring.Definition
+import Vive.Surface.Authoring.Query
 import Vive.Surface.Driver.FrameInput
 import Vive.Surface.Driver.FrameSignature
 
@@ -30,8 +31,8 @@ private structure Member where
 
 /-- A selector identifies the source declaration even when another file
     defines a private procedure with the same name. -/
-private def members (i : Input) (labels : Std.HashMap String String) :
-    Except String (Std.HashMap String Member) := do
+private def members (i : Input) (labels : Std.HashMap String String) (structured : Bool) :
+    Except String (Std.HashMap String Member × Std.HashMap String String) := do
   let mut names : Std.HashMap String String := {}
   for q in i.checked.procs do
     let p := q.decl
@@ -41,10 +42,13 @@ private def members (i : Input) (labels : Std.HashMap String String) :
     names := names.insert p.name name
   let mut out := {}
   for q in i.checked.procs do
-    let edges ← q.callSites
-    let calls := edges.map fun (target,_) => names.get! target
-    out := out.insert (names.get! q.decl.name) ⟨q.decl,(Std.HashSet.ofList calls).toArray.qsort⟩
-  return out
+    let mut calls := #[]
+    if structured then
+      let edges ← q.callSites
+      let targets := edges.map fun (target,_) => names.get! target
+      calls := (Std.HashSet.ofList targets).toArray.qsort
+    out := out.insert (names.get! q.decl.name) ⟨q.decl,calls⟩
+  return (out,names)
 
 private structure FrameSources where
   labels : Std.HashMap String String
@@ -80,39 +84,36 @@ private def frameRow (s : FrameSources) (m : Member) (name : String) (selected :
 
 /-- A mixed module can also contain value functions. Their nominal contracts
     and template instances still belong to the value checker. -/
-def frameEntry (i : Input) (entry : String) : Bool :=
+def frameEntry (i : Input) (scope : Frame.Callables) (entry : String) : Bool :=
   match i.files.frames[i.root.file.get!]? with
   | none => true
-  | some m => entry.contains ':' || m.unit.declarations.any fun d =>
-      m.bodies.contains (d.header.number,d.header.column) &&
-        d.procedure.any (fun f => Source.Targets.name f.name == entry)
+  | some m => entry.contains ':' || (scope.find? entry).any fun c =>
+      c.modulePath != i.root.file || m.bodies.contains (c.origin.number,c.origin.column)
 
-def frameContext (i : Input) (files : CapturedSources) (entry : String) (expand : Array String)
-    (dependencies : Bool) : Except String Json := do
+def frameContext (i : Input) (scope : Frame.Callables) (files : CapturedSources)
+    (q : ContextQuery) : Except String Json := do
   let labels := Std.HashMap.ofList (files.capture.logicalFiles.toList.reverse.map fun (name,path) => (path,name))
-  let table ← members i labels
-  let mut bodies : Std.HashSet String := {}
-  let mut visible : Std.HashSet String := {}
-  let mut queue := entry :: expand.toList
-  while !queue.isEmpty do
-    let name := queue.head!
-    queue := queue.tail
-    if bodies.contains name then continue
+  let (table,selectors) ← members i labels q.structured
+  let aliases := i.files.names[i.root.file.get!]?.map (·.procedures) |>.getD {}
+  let q := q.resolve fun name =>
+    if table.contains name || !scope.contains name then name
+    else selectors.getD (aliases.getD name name) name
+  let bodies ← q.select (fun name => do
     let some m := table[name]? | throw s!"E_ENTRY: procedure does not exist: {name}"
-    bodies := bodies.insert name
-    visible := (visible.insert name).insertMany m.calls
-    if dependencies then queue := m.calls.toList ++ queue
+    return m) (fun m => m.calls.toList)
+  let report := fun fields => Json.mkObj [("profile","frame"),("description",
+    q.description i.name [("core_admission","checked"),("calls","direct checked targets")] fields)]
+  unless q.structured do return report []
+  let mut visible := bodies
+  for name in bodies do visible := visible.insertMany table[name]!.calls
   let scopes := Std.HashMap.ofList <| i.files.texts.map fun (path,_) =>
-    (path,Thunk.mk fun _ => i.files.callScope path)
+    (path,Thunk.mk fun _ => if some path == i.root.file then .ok scope else i.files.callScope path)
   let documents := files.texts.map fun path src => Thunk.mk fun _ => frameDocument path src
   let ctx : FrameSources := ⟨labels,scopes,documents⟩
   let rows ← visible.toList.mapM fun name => do
     return (name,← frameRow ctx table[name]! name (bodies.contains name))
-  let callers := table.toArray.filterMap fun (name,m) => if m.calls.contains entry then some name else none
-  let desc := Json.mkObj [("module",toJson i.name),("entry",toJson entry),("functions",Json.mkObj rows),
-    ("callers",toJson callers.qsort),("omitted_functions",toJson (table.size-visible.size)),
-    ("boundaries",Json.mkObj [("core_admission","checked"),("calls","direct checked targets"),
-      ("revision","source bytes only; compiler and libraries unbound")])]
-  return Json.mkObj [("profile","frame"),("description",desc)]
+  let callers := table.toArray.filterMap fun (name,m) => if m.calls.contains q.entry then some name else none
+  return report [("functions",Json.mkObj rows),("callers",toJson callers.qsort),
+    ("omitted_functions",toJson (table.size-visible.size))]
 
 end Vive.Surface.Authoring

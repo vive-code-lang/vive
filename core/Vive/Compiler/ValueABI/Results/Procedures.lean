@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ValueABI.Results.Verify
-import Vive.Core.Instantiation.Callees
+import Vive.Core.IR.BodyFlow
 import Vive.Surface.CallPlan
 
 /-! Visit the selected helper graph in postorder. A summary is available

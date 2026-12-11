@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI.Resources.Representation
-import Vive.Core.Reference.ReleaseProof
+import Vive.Core.Reference.Destruction.Inventory
 
 /-! Relate the typed physical owners to the exact inventory in
 the Reference destruction theorem. The resulting equation preserves

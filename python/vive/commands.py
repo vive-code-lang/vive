@@ -5,7 +5,7 @@ USAGE = """Usage: vive COMMAND ...
 
   check FILE|PROJECT                 Check a file through Core or check a package
   signature FILE|PROJECT [--entry NAME]
-  run FILE [NAME [INTEGER ...]]      Run main or a Core procedure in Reference
+  run FILE [NAME [VALUE ...]]        Run main or a Core procedure in Reference
   run FILE|PROJECT --entry NAME --inputs VALUE...
                                      Call a named entry with arguments in order
   run PROJECT [--bin NAME] [-- ARGS...]

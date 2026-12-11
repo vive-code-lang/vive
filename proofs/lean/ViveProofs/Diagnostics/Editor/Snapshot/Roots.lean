@@ -86,7 +86,9 @@ private theorem original {frames : Frames} (h : Extends {frames} s) :
     its physical path enters the recursive Core import traversal. -/
 theorem capture_all (ok : Returned (captureRoots paths supplied_ choices frames) u out v) :
     ∃ dir start, Returned IO.currentDir u dir start ∧ Loaded (lookup supplied_) choices dir paths out.texts ∧ Metadata frames out := by
-  obtain ⟨dir,_,read,ok⟩ := then_.mp ok
+  obtain ⟨snapshot,_,captured,ret⟩ := then_.mp ok
+  cases (given.mp ret).1
+  obtain ⟨dir,_,read,ok⟩ := then_.mp captured
   obtain ⟨s,_,scan,ok⟩ := then_.mp ok
   cases (given.mp ok).1
   obtain ⟨valid,extension,all⟩ := walk scan (Recorded.empty rfl rfl)

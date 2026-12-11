@@ -30,7 +30,7 @@ def target():
 
 def compiler(flags, link, dev):
     sys.path.insert(0, str(ROOT))
-    from benchmarks.build import lake_for
+    from scripts.lean_tools import lake_for
     lake = lake_for(CORE, None)
     lean = Path(subprocess.check_output([lake, "env", "lean", "--print-prefix"],
                                         cwd=CORE, text=True).strip())

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.AssemblyText
 import Vive.Surface.Syntax.Scope
-import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.Codes.Data
 import Vive.Surface.Frame.Origins
 
 /-! Template definitions, their providers and the bindings retained for an expansion. -/

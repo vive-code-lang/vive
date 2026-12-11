@@ -8,9 +8,6 @@ open ByteLiterals
 theorem ByteLiterals.Interned.inherit (h : Interned p) : Interned (Methods.inheritPromises p) := by
   unfold Methods.inheritPromises
   split <;> try exact h
-  simp only [pure_bind]
-  split <;> try exact h
-  simp only [Id.run, bind, pure]
   intro q member
   obtain ⟨a, hit, rfl⟩ := List.mem_map.mp member
   split <;> exact h a hit

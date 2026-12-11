@@ -29,7 +29,8 @@ def failureParameter (defaults : PlaceTypes) (known : PlaceTable) (outputs : Lis
 def Ports.schema (p : Ports) (defaults : PlaceTypes) : Schema :=
   let known := Std.HashMap.ofList (p.declared.map fun x => (x.name,x))
   let errors := p.failure.filterMap (failureParameter defaults known p.outputs)
-  let added := (p.outputs ++ errors).filter fun q => !known.contains q.name
+  let errorOnly := errors.filter fun x => !p.outputs.any (·.name == x.name)
+  let added := (p.outputs ++ errorOnly).filter fun q => !known.contains q.name
   ⟨known,p.declared,p.declared.filter (·.mode != "out"),p.outputs,errors,added,p.failure.map Prod.fst⟩
 
 namespace Schema
@@ -43,7 +44,9 @@ def successFits (s : Schema) (x : Parameter) :=
   | some p => ["out","take"].contains p.mode && x.ty == p.ty
   | none => true
 
-def failureFits (s : Schema) (x : Parameter) := !(s.known[x.name]?.any (·.ty != x.ty))
+def failureFits (s : Schema) (x : Parameter) :=
+  !(s.known[x.name]?.any (·.ty != x.ty)) &&
+    !s.outputs.any (fun y => y.name == x.name && y.ty != x.ty)
 
 @[specialize] def each (site : Token) (xs : List α) (ok : α → Bool) (problem : α → String) : Parse Unit := do
   if let some x := xs.find? (!ok ·) then Surface.syntaxError site (problem x)
@@ -81,8 +84,9 @@ def annotation (s : Schema) (p : Parameter) : String :=
 def slot (s : Schema) (p : Parameter) (vacant : Bool) : Source.Field :=
   let ty := s.annotation p
   let inferred := ty == "vacant" && p.name != anonymousResult
+  let mode := if !vacant && p.mode.isEmpty then .read else if p.mode == "val" then .value else .place
   .slot {name := p.name, type := if inferred then none else some ty,
-         live := !vacant && !inferred, byValue := p.mode == "val"}
+         live := !vacant && !inferred, mode}
 
 /-- Preserve the written formal order. Both exits inherit the live entry
     places unless the caller transfers one of them. -/
@@ -104,16 +108,13 @@ def readOnlyNames (inputs : List Parameter) : Std.HashSet String :=
   .ofList ((inputs.filter (·.mode.isEmpty)).map Parameter.name)
 
 def enrich (s : Schema) (frame : Source.Signature) : Source.Signature :=
-  let ordinary := readOnlyNames s.inputs
-  let requiredReadOnly := frame.formals.zipIdx.filterMap fun (f,i) =>
-    if ordinary.contains f.name then some i else none
   let logical : Source.LogicalCall := {
     inputPaths? := inputPaths? s.inputs
     edits := (s.inputs.filter (·.mode == "edit")).map Parameter.name
     consumed := s.taken.map Parameter.name
     defaults? := inputDefaults? s.declared
     success := s.outputs.map Parameter.name, failure := s.failure }
-  {frame with requiredReadOnly, logical := some logical}
+  {frame with logical := some logical}
 
 end Schema
 end Vive.Surface.Frame.Logical

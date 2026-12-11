@@ -35,6 +35,16 @@ theorem initial_syntax (read : Children g child) (blocks : Produces g (ref "bloc
       obtain ⟨x,val,_⟩ := h
       exact unary read plain kw (by decide) (forms _ _ (by simp [expressionShapes])) val
   · rename_i kw
+    obtain ⟨_,_,cond,then_,_,_,yes,else_,_,no,_⟩ := h
+    obtain ⟨a,test⟩ := read.term forms plain.advance cond
+    have first := (Span.advance.trans a).trans .advance
+    obtain ⟨b,left⟩ := read.term forms (plain.span first) yes
+    have second := (first.trans b).trans .advance
+    obtain ⟨c,right⟩ := read.term forms (plain.span second) no
+    have pair := (Syntax.literal then_).seq (left.seq ((Syntax.literal else_).seq right))
+    have form := (lit kw (by decide)).seq (test.seq pair)
+    exact ⟨second.trans c,.start (form.grant (forms _ choice (by simp [expressionShapes])))⟩
+  · rename_i kw
     obtain ⟨span,tree⟩ := matchValue_syntax forms (read.term forms) plain (keyword_text kw (by decide)) h
     exact ⟨span,.atom forms (tree.grant (forms _ _ (by simp [expressionShapes])))⟩
   · rename_i kw

@@ -429,26 +429,14 @@ theorem Certificate.reference_step (c : Certificate p bounds)
 
 theorem Certificate.formal (c : Certificate p bounds) (formal : i < p.decl.args.length) :
     narrow c.mask i = false := by
-  obtain ⟨wide,equal⟩ := c.privateLocals
-  simp [narrow,equal,localMask,Array.getElem?_append_left,formal]
+  obtain ⟨pick,equal⟩ := c.privateLocals
+  rw [equal,localMask_formal formal]
 
-theorem Certificate.selected_word (c : Certificate p bounds) (chosen : i ∈ c.locals) :
-    p.decl.args.length ≤ i ∧ (p.decl.locals[i-p.decl.args.length]?).any (·.ty == .word) = true := by
+theorem Certificate.selected_word (c : Certificate p bounds) (chosen : i ∈ c.locals) : LocalWord p i := by
   obtain ⟨_,mark⟩ := List.mem_filter.mp chosen
-  have outside : p.decl.args.length ≤ i := Nat.le_of_not_gt fun smaller => by
-    rw [c.formal smaller] at mark
-    contradiction
-  obtain ⟨wide,equal⟩ := c.privateLocals
-  refine ⟨outside,?_⟩
-  have idx : (Array.replicate p.decl.args.length false).size ≤ i := by simpa using outside
-  simp only [narrow,equal,localMask] at mark
-  rw [Array.getElem?_append_right idx] at mark
-  simp only [Array.size_replicate,Array.getElem?_mapIdx,List.getElem?_toArray] at mark
-  cases hit : p.decl.locals[i-p.decl.args.length]? with
-  | none => simp [hit] at mark
-  | some slot =>
-    rw [hit] at mark
-    exact (Bool.and_eq_true_iff.mp mark).1
+  obtain ⟨pick,equal⟩ := c.privateLocals
+  rw [equal,narrow_localMask] at mark
+  exact mark.1
 
 theorem Certificate.returned_arg (c : Certificate p bounds) (formal : i < p.decl.args.length) :
     (project c.mask s)[i]? = s[i]? := by

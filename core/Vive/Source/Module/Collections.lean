@@ -42,24 +42,23 @@ def FrameInterface.importProviders (calls : Surface.Frame.Callables) (deps : Lis
     {env with codes := {env.codes with indirect := some indirect}}
   else env
 
-/-- Collect the named rows before generating declarations. The header pass
-    checks the export and lookup options separately. -/
+/-- Collect named rows before generating declarations. Headers.groups and
+    Headers.dimensions supply only visible rows from declaration sections. -/
 def codeHeaders (file : String) (rows : Array Headers.HeaderRow) (needed : String → Bool)
     (expansion : Option Surface.Frame.Expansion := none) : Surface.Frame.Codes :=
-  let hidden := Thunk.mk fun _ => Comments.hidden rows[0]!.slice.str
   let initial : Surface.Frame.Codes × Surface.Frame.ColumnTypes := ({},{})
   let index := rows.foldl (init := initial) fun state r => Id.run do
     let words := lineTokens r.slice
-    if staticTable r.slice && !generatedTable r.slice && !hidden.get.contains r.number then
+    if staticTable r.slice && !generatedTable r.slice then
       let text := r.slice.str.extract r.slice.startPos ⟨(Rows.endIndented r.slice.str r.after).byte⟩
       let .ok d := Surface.Frame.LiteralTable.read file text r.number | return state
       return (state.1.includeTable (expansion.elim d (locateDeclaration · d)),state.2)
-    if Surface.Frame.ColumnTypes.starts r.slice && !hidden.get.contains r.number then
+    if Surface.Frame.ColumnTypes.starts r.slice then
       let .ok types := Surface.Frame.ColumnTypes.read ⟨r.number,words,file,1⟩ | return state
       return (state.1,types)
     let (_,_,kind :: raw :: _) := recordModifiers words | return state
     let name := r.qualify (raw.splitOn "<").head!
-    unless needed name && !hidden.get.contains r.number do return state
+    unless needed name do return state
     if kind == "variant" then return (state.1.includeVariant ⟨r.number,words,file,1⟩ r.qualify,state.2)
     unless kind == "codes" do return state
     let .ok (_,raw) := Headers.codeDeclaration r.slice.str r.toRow.after ⟨r.number,words,file,1⟩ | return state
@@ -163,9 +162,8 @@ def Files.declarationIndex (files : Files) (external : Surface.Frame.Codes := {}
   let seed : DeclarationIndex × Std.HashMap String (String × List Collection) := ({},{})
   let (literal,pending) := files.texts.foldl (init:=seed) fun (index,pending) (file,src) =>
     let rows := Headers.groups src
-    let hidden := Thunk.mk fun _ => Comments.hidden src
     let names := rows.toList.filterMap fun row =>
-      if !projectedCollection row.slice || hidden.get.contains row.number then none
+      if !projectedCollection row.slice then none
       else (lineTokens row.slice)[2]?.map fun n => if staticCodes row.slice then Collection.codes (row.qualify n) else Collection.table n
     let pending := if names.isEmpty then pending else pending.insert file (src,names)
     (index.add file (files.earlyProvider file rows (fun _ => true)),pending)

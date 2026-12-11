@@ -56,12 +56,6 @@ theorem number_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) (w :
   | error e => simp [read,Except.mapError,bind,Except.bind,pure,Except.pure]
   | ok value => simp [read,Except.mapError,bind,Except.bind,pure,Except.pure,eq_comm] <;> split <;> simp_all <;> omega
 
-private theorem hex_byte : appendHexByte = fun out b => out ++ b.toBitVec.toHex := by
-  funext out b
-  rw [Text.Hex.two_digits]
-  simp [appendHexByte,Text.Hex.digits,String.push]
-  rfl
-
 theorem bytes_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) :
     cell codes site ⟨name,.bytes⟩ raw = .ok text ↔
       ∃ data, Grammar.ByteCells.Literal raw data ∧ text = Text.Hex.encode data := by
@@ -76,7 +70,7 @@ theorem bytes_iff (codes : Codes) (site : Vive.Source.Line) (raw : String) :
       have pass := (Grammar.ByteCells.decode_iff (bytes := data.toArray)).mpr h
       rw [read] at pass; contradiction
   | ok bytes =>
-    simp only [Except.mapError,bind,Except.bind,pure,Except.pure,hex_byte,Text.Hex.encoded,Except.ok.injEq]
+    simp only [Except.mapError,bind,Except.bind,pure,Except.pure,Text.Hex.appended,String.empty_append,Except.ok.injEq]
     constructor
     · intro eq
       exact ⟨_,Grammar.ByteCells.decode_iff.mp read,eq.symm⟩

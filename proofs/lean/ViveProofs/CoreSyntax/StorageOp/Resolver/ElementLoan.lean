@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.StorageOp.Scope
-import Vive.Core.Check.Resolve
+import Vive.Core.Check.Resolve.Generated
 
 /-! Only an owned buffer or inline aggregate can lend an exclusive view.
     A slice lends a shared typed view of all its visible elements. -/

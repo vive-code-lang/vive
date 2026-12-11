@@ -37,21 +37,33 @@ def results (types : PlaceTypes) : Parse (List Parameter) := do
   unless ← Surface.accept "," do return required
   return required ++ (← parameters stop .suffix types)
 
-def failurePlace : Parse FailurePlace := do
-  let name ← symbol
+/-- A refusal can reuse a success place or taken input. A trailing
+    type also annotates fresh names earlier in the group. -/
+def failureFields (types : PlaceTypes) (outputs : List Parameter)
+    (names : List String) (ty : Option String) : List FailurePlace :=
+  let last := names.getLast?
+  names.map fun n =>
+    let declared := ty.isSome && last != some n &&
+      (types.named.contains n || outputs.any (·.name == n))
+    (n,if declared then none else ty)
+
+def failureGroup (types : PlaceTypes) (outputs : List Parameter) : Parse (List FailurePlace) := do
+  let names ← parameterNames ["=","<eof>"]
   let ty ← annotation ["=","<eof>"]
   discard <| Surface.accept ","
-  return (name,ty)
+  return failureFields types outputs names ty
 
-def failures : Parse (List FailurePlace) := do
+def failures (types : PlaceTypes) (outputs : List Parameter) : Parse (List FailurePlace) := do
   unless ← Surface.accept "!" do return []
-  let first ← failurePlace
-  let rest ← Parser.manyWhile (fun t => !["=","<eof>"].contains t.text) failurePlace
-  return first :: rest.toList
+  let read := failureGroup types outputs
+  let first ← read
+  let rest ← Parser.manyWhile (fun t => !["=","<eof>"].contains t.text) read
+  return first ++ rest.toList.flatten
 
 def readExits (defaults : PlaceTypes) (declared : List Parameter) : Parse Ports := do
-  let outputs ← results (resultTypes defaults declared)
-  return ⟨declared,outputs,← failures⟩
+  let types := resultTypes defaults declared
+  let outputs ← results types
+  return ⟨declared,outputs,← failures types outputs⟩
 
 def readPorts (defaults : PlaceTypes) : Parse Ports := do
   let declared ← parameters [")"] .inputs defaults

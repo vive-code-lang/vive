@@ -27,7 +27,7 @@ fragment Float16Native Providers input value advance start columns total pitch f
         if try {provider}_{value}(edit dst, input, start, columns, total, pitch) return
 
 fragment Float16Line Providers input mode step fill Wideners=[]
-  static let id = mode
+  static id := mode
   expand Float16Native Providers input {id} step 0 count count 0 fill Wideners
   float16_cells_{id}(edit dst, input, count, 0, step, fill)?
 
@@ -45,19 +45,19 @@ fragment EncodeHalfBfloat bits narrow local ..
   aligned := mag <<% shift
   rounded := (aligned +% 3 +% ((aligned >> 3) & 1)) >> 3
   normal := ((u16(112) -% shift) <<% 7) +% rounded
-  let nonzero:u16 = if mag then normal else 0
-  let special:u16 = if mag == 0x7c00 then 0x7f80 else 0x7fc0
-  let value:u16 = if mag < 0x7c00 then nonzero else special
+  nonzero:u16 := if mag then normal else 0
+  special:u16 := if mag == 0x7c00 then 0x7f80 else 0x7fc0
+  value:u16 := if mag < 0x7c00 then nonzero else special
   narrow = (bits & 0x8000) | word(value)
 
 family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=[]
   static for cast mode in Float16Map
-    static let boxed = mode == Float16Map::boxed_f16
-    static let read = if mode & 2 then 16 else 32
-    static let write = if mode & 2 || boxed then 32 else 16
+    static boxed := mode == Float16Map::boxed_f16
+    static read := if mode & 2 then 16 else 32
+    static write := if mode & 2 || boxed then 32 else 16
     private float16_cells_{mode} edit dst, src count offset step fill
       # A unit step exposes contiguous BF16 bit conversions to the vectorizer.
-      static let unit = if mode & 1 then read / 8 else 0
+      static unit := if mode & 1 then read / 8 else 0
       static for source in [src dst]
         if source.len
           expand PackedCells u{write}le unit
@@ -69,8 +69,8 @@ family Float16Rows Providers Splits=[] Wideners=[] Transcoders=[] Narrowers=[]
               bits = cast(raw)?
 
     private float16_rows_{mode} edit dst, src rows count pitch step
-      static let unit = read / 8
-      static let size = write / 8
+      static unit := read / 8
+      static size := write / 8
       available = src.len
       expand PackedTraversal ..
       fill = 0

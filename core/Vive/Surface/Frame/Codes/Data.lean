@@ -42,11 +42,11 @@ def CodeColumns.schema? (d : Source.Declaration) : Option (List String) := do
 
 /-- Match a declared field on its owning family. Numeric and byte
     columns both have canonical table names, also in imported headers. -/
-def CodeGroup.column? (group : CodeGroup) (field : String) : Option String := do
+def CodeGroup.column? (group : CodeGroup) (field : String) : Option ColumnName := do
   guard (field != "mask")
   let fields ← CodeColumns.schema? (← group.attributes).declaration
   guard (fields.any (·.startsWith (field ++ ":")))
-  return group.family ++ "_" ++ field
+  return ⟨group.family,field⟩
 
 /-- An opened family supplies its member index directly. Several families
     share one index recording both names at a conflicting spelling. -/
@@ -77,7 +77,7 @@ def CodeSymbols.none : CodeSymbols := {}
 def CodeSymbols.find? (opened : CodeSymbols) (name : String) : Except String (Option Nat) :=
   opened.lookup? name fun _ n => some n
 
-def CodeSymbols.column? (opened : CodeSymbols) (name field : String) : Except String (Option (String × Nat)) :=
+def CodeSymbols.column? (opened : CodeSymbols) (name field : String) : Except String (Option (ColumnName × Nat)) :=
   opened.lookup? name fun g n => (g.column? field).map (·,n)
 
 /-- A literal row source retains the spelling of every cell until a
@@ -115,6 +115,12 @@ structure Codes where
   indirect : Option (String → Option CodeGroup) := none
   observe? : Option (String → Std.HashSet String → Std.HashSet String) := none
   deriving Inhabited
+
+def Codes.qualified? (name : String) : Option (String × String) := do
+  guard (name.contains ':')
+  let [group,member] := name.splitOn "::" | none
+  guard (Identifier.valid group && (Identifier.valid member || member == "*"))
+  return (group,member)
 
 def Codes.observe (codes : Codes) (name : String) (seen : Std.HashSet String) :=
   match codes.observe? with | some f => f name seen | none => seen
