@@ -40,11 +40,8 @@ private theorem module_layout (h : Module.lower pr entry layout facts_ watch ban
     unfold Result.Ensures at ok
     exact ok m h
   unfold Module.lower
-  repeat' first
-    | intro _
-    | simp only [Result.ensures_bind,Result.ensures_pure]
-    | split
-    | trivial
+  simp only [apply_ite (Result.Ensures _),Result.ensures_bind,Result.ensures_pure,
+    decorate,and_self,implies_true,ite_self]
 
 structure Generated (g : Checked) (l : Lowering) : Prop where
   records : l.graph.records = g.records
