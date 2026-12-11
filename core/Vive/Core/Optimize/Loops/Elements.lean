@@ -2,7 +2,7 @@
 import Vive.Core.ByteLayout
 import Vive.Core.LowWordPlan
 import Vive.Core.Optimize.Loops.WordPath
-import Vive.Core.StoredWordPlan
+import Vive.Core.StoredWord.Transfer
 
 namespace Vive.Core.Loops.Ordered
 
