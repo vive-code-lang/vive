@@ -56,7 +56,7 @@ def ValueCall.invoke (r : ValueCall) (units : List Unit) (inputs : List String)
   let entry ← prepareHostEntry (← referenceProgram units bytes) layout.name
   let live := entry.proc.decl.args.filter (·.live)
   let args ← Surface.Driver.inputResult fn.path fn.name.toSite <|
-    (live.zip values).mapM fun (s,text) => HostCall.Argument.prepare s text
+    (live.zip values).mapM fun (s,value) => Surface.Driver.InputLane.prepare s value
   let words := args.toArray.map (·.word?)
   if ranges.any (!·.accepts words) then
     return ← fn.observe types ⟨false,#[],HostCall.initialRegions args⟩

@@ -48,7 +48,7 @@ private def runCallable (r : Json) (p : Program) (fn : CheckedFunction) (args : 
   let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some (← IO.currentDir))
   let prod ← IO.ofExcept <| Export.produce input
   let graph ← checkProduct prod
-  let abi ← IO.ofExcept <| inputResult fn.path site (Compiler.HostCall.prepare graph prod.entry inputs)
+  let abi ← IO.ofExcept <| inputResult fn.path site (Compiler.HostCall.prepareWith graph prod.entry inputs InputLane.prepare)
   let out ← IO.ofExcept <| abi.observeReference graph prod.entry
   let result ← IO.ofExcept <| target.observe types out
   return executionJson r prod result
