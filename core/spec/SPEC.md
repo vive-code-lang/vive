@@ -2233,7 +2233,7 @@ In a mixed package, a physical file can import a local module by its short or pa
 
 A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
 
-Self-contained numeric package bodies are checked with a rigid numeric binder at definition and reload. `numeric` records the signedness and endpoint constraints that specialization requires. A new body may weaken those requirements. Closed instances still check the nominal type, carrier, interval and Core graph. [Numeric domain requirements](../../surface/design/package-numeric-schemes.md)
+Self-contained numeric package bodies are checked with a rigid numeric binder at definition and reload. `numeric` records the signedness, bounds and fixed-width requirements for specialization. A new body may weaken those requirements. Closed instances still check the nominal type, carrier, interval and Core graph. [Numeric domain requirements](../../surface/design/package-numeric-schemes.md)
 
 Linking checks the complete union of record declarations in their published order before installing worker bodies. The declarations must form valid layouts in that union. In particular, inline fields must be acyclic across the selected package editions. [Final record catalogue](../../proofs/lean/ViveProofs/Packages/NativeLayout/Validated.lean)
 

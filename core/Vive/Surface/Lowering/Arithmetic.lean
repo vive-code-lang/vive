@@ -66,6 +66,32 @@ private def signedArithmetic (s : Site) (op : IntegerOp) (x y : String) (width :
   | _ => problem s "S_TYPE" "invalid signed arithmetic operation"
   return {operand := r}
 
+/-- The word ABI transports a signed result sign-extended. A zero-count
+    arithmetic shift at the declared width performs that extension. -/
+private def fixedWrap (s : Site) (op : IntegerOp) (rep : Core.IntRep)
+    (left right : Value) : Emit Value := do
+  let r ← slot
+  let w := rep.bits
+  if op == .wrapShiftR && rep.signed then
+    emit s ["sar",r,left.operand,right.operand,toString w]
+    return {operand := r}
+  let mut x := left.operand
+  let mut y := right.operand
+  if (op matches .wrapShiftL | .wrapShiftR) && w < 64 then
+    y ← slot
+    emit s ["and",y,right.operand,toString (w-1)]
+  if op == .wrapShiftR && w < 64 then
+    x ← slot
+    emit s ["and",x,left.operand,toString rep.upper]
+  emit s [op.wordOpcode,r,x,y]
+  -- A distinct destination lets bit demand narrow the arithmetic itself.
+  let mut result := r
+  if w < 64 && op != .wrapShiftR then
+    result ← slot
+    if rep.signed then emit s ["sar",result,r,"0",toString w]
+    else emit s ["and",result,r,toString rep.upper]
+  return {operand := result, upper := if rep.signed then limit else rep.upper.toNat}
+
 /-- Only physical snapshots and unassigned bindings may name reusable definitions.
     A mutable source variable must never inherit a fact about its previous contents. -/
 private def stableOperand (operand : String) : Emit Bool := do
@@ -125,6 +151,9 @@ def loweredArithmetic (t : Token) (leftTy : Option Ty) (left right : Value) : Em
     return {operand := r, kind := .boolean, upper := 1}
   let some op := IntegerOp.parse? t.text | problem s "S_TYPE" "expected an integer operator"
   let rep := leftTy.bind (← read).types.integerRep?
+  if op.wraps then
+    if let some data := rep then
+      if data.signed || data.bits < 64 then return ← fixedWrap s op data left right
   let width := (rep.map (·.bits)).getD 64
   if rep.any (·.signed) then
     return ← signedArithmetic s op left.operand right.operand width

@@ -184,8 +184,11 @@ If the domain is ambiguous, choose it explicitly, as in `Digit(data[i]) == 0`.
 Keep `Digit(data[i])` when widening to another domain if the digit check matters.
 [Checked reads](spec/SPEC.md#s-library-018)
 
-For a domain covering the entire unsigned word, `x <<% k` and `x >>% k`
-use the low six bits of the count. For example, `4 <<% 66` gives 16.
+On built-in integers, `+%`, `-%` and `*%` wrap at the operand width.
+For a `u8` equal to 255, `x +% 1` gives zero. `x <<% k` and `x >>% k`
+reduce the count modulo the width. For `x:i8` equal to −128,
+`x >>% 9` gives −64. These operators also work on a named domain
+covering the full unsigned word.
 Use `<<` and `>>` to require a nonnegative count below the width of
 the data. For `x:u8`, `x >> 8` traps and `word(x) >> 8` gives zero.
 Checked left shift also rejects overflow. [Shift rules](spec/SPEC.md#s-numeric-004)

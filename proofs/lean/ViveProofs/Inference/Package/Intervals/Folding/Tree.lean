@@ -29,7 +29,7 @@ mutual
       let y ← term g b
       if let (some l,some r) := (x,y) then
         let n ← Condition.checked (Constants.binaryValue g.path g.types g.binder (g.typeAt a.site.key) op l r)
-        return ← store g e (some n) true
+        return ← store g e n true
       return none
     | .call _ args =>
       let values ← args.mapM (term g)

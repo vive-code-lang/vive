@@ -4,10 +4,32 @@ import Vive.Surface.Syntax.Declarations
 
 namespace Vive.Surface
 
-structure NumericDomain where
-  lower : Int
-  upper : Int
+/-- A declared interval uses a checked word. An intrinsic keeps its own
+    signedness and width through numeric helper specialization. -/
+inductive NumericDomain where
+  | interval (lower upper : Int)
+  | integer (rep : Core.IntRep)
   deriving Inhabited, Repr
+
+namespace NumericDomain
+
+def lower : NumericDomain → Int
+  | .interval lo _ => lo
+  | .integer r => r.lower
+
+def upper : NumericDomain → Int
+  | .interval _ hi => hi
+  | .integer r => r.upper
+
+def rep : NumericDomain → Core.IntRep
+  | .interval lo _ => ⟨lo < 0,.u64⟩
+  | .integer r => r
+
+def allowsWrapping : NumericDomain → Bool
+  | .interval lo hi => lo == 0 && hi == 2^64-1
+  | .integer _ => true
+
+end NumericDomain
 
 structure FunctionType where
   params : Array (String × Ty) := #[]
@@ -97,16 +119,11 @@ def TypeEnv.domain (e : TypeEnv) : Ty → Option NumericDomain
   | .named n => do
     if let some d := e.domains[n]? then return d
     let some (.integer d) := Intrinsic.lookup? n e.declared | none
-    return ⟨d.lo,d.hi⟩
+    return .integer d.rep
   | _ => none
 
-/-- A declared interval uses a signed or unsigned word. Only an unshadowed
-    built-in chooses a narrower integer representation. -/
-def TypeEnv.integerRep? (e : TypeEnv) (ty : Ty) : Option Core.IntRep := do
-  let .named n := ty | none
-  if let some d := e.domains[n]? then return ⟨d.lower < 0,.u64⟩
-  let some (.integer d) := Intrinsic.lookup? n e.declared | none
-  return d.rep
+def TypeEnv.integerRep? (e : TypeEnv) (ty : Ty) : Option Core.IntRep :=
+  (e.domain ty).map NumericDomain.rep
 
 /-- Signed values are sign-extended in their physical word. -/
 def TypeEnv.complementMask (e : TypeEnv) (ty : Ty) : UInt64 := Id.run do

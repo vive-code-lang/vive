@@ -9,6 +9,8 @@ structure NumericRequirements where
   unsigned : Bool := false
   lowerAtMost : Option Int := none
   upperAtLeast : Option Int := none
+  /-- Scalar wrapping needs a built-in integer or a full unsigned word. -/
+  fixedWidth? : Option Bool := none
   deriving Inhabited, Repr
 
 namespace NumericRequirements
@@ -32,16 +34,35 @@ def containing (r : NumericRequirements) (n : Int) : NumericRequirements :=
 def zeroBased (r : NumericRequirements) := {r.requireLowerAtMost 0 with unsigned := true}
 def fullWord (r : NumericRequirements) := r.zeroBased.containing maxUnsigned
 
+def wrapping (r : NumericRequirements) := {r with fixedWidth? := some true}
+
 def possible (r : NumericRequirements) : Bool :=
   r.lowerAtMost.getD maxUnsigned >= (if r.unsigned then 0 else minSigned) && r.upperAtLeast.getD minSigned <= maxUnsigned
 
-/-- Every domain meeting the published requirements also meets the new ones.
-    A valid unsigned domain already has upper >= lower >= 0. -/
-def implies (old new : NumericRequirements) : Bool :=
+def permitsRep (r : NumericRequirements) (rep : Core.IntRep) : Bool :=
+  (!r.unsigned || 0 ≤ rep.lower) &&
+    rep.lower ≤ r.lowerAtMost.getD maxUnsigned && r.upperAtLeast.getD minSigned ≤ rep.upper
+
+def integerReps : List Core.IntRep :=
+  ([.u8,.u16,.u32,.u64] : List Core.IR.WordWidth).flatMap fun w => [⟨false,w⟩,⟨true,w⟩]
+
+def pinsWord (r : NumericRequirements) : Bool :=
+  r.unsigned && r.lowerAtMost.getD maxUnsigned ≤ 0 && maxUnsigned ≤ r.upperAtLeast.getD minSigned
+
+def includesIntervals (old new : NumericRequirements) : Bool :=
   let least := old.upperAtLeast.getD minSigned
   (!new.unsigned || old.unsigned) &&
-    old.lowerAtMost.getD maxUnsigned <= new.lowerAtMost.getD maxUnsigned &&
-    (if old.unsigned then max 0 least else least) >= new.upperAtLeast.getD minSigned
+    old.lowerAtMost.getD maxUnsigned ≤ new.lowerAtMost.getD maxUnsigned &&
+    (if old.unsigned then max 0 least else least) ≥ new.upperAtLeast.getD minSigned
+
+/-- A fixed-width promise ranges over eight representations. The full
+    nominal word shares the interval and wrapping operations of u64. -/
+def implies (old new : NumericRequirements) : Bool :=
+  if old.fixedWidth? = some true then
+    integerReps.all fun rep => !old.permitsRep rep || new.permitsRep rep
+  else if new.fixedWidth? = some true then
+    old.pinsWord && new.permitsRep ⟨false,.u64⟩
+  else old.includesIntervals new
 
 end NumericRequirements
 

@@ -28,11 +28,13 @@ def unaryValue (types : TypeEnv) (operand : Option Ty) (op : Token) (v : Int) : 
     nonnegative operands below the sign bit gives the same bitwise
     result on either carrier. Larger ones require unsigned transport. -/
 def binaryValue (path : String) (types : TypeEnv) (binder operand : Option Ty)
-    (op : Token) (l r : Int) : Except String Int :=
+    (op : Token) (l r : Int) : Except String (Option Int) := do
+  let symbolic := binder.isSome && binder == operand
+  -- A rigid parameter has no chosen modulus until specialization.
+  if symbolic && (IntegerOp.parse? op.text).any (·.wraps) then return none
   let rep := operand.bind types.integerRep?
-  let signed := rep.any (·.signed) ||
-    (binder.isSome && binder == operand && (l < 0 || r < 0))
-  IntegerConstant.evaluate path op l r signed ((rep.map (·.bits)).getD 64)
+  let signed := rep.any (·.signed) || (symbolic && (l < 0 || r < 0))
+  return some (← IntegerConstant.evaluate path op l r signed ((rep.map (·.width)).getD .u64))
 
 def finish (e : Expr) (value : Option Int) (checkRange := false) : Fold (Option Int) := do
   let c ← get
@@ -84,7 +86,7 @@ mutual
         let c ← get
         let ty := c.exprs[a.site.key]?.map (·.type)
         let n ← liftM <| binaryValue c.path c.types c.binder? ty op l r
-        return ← finish e (some n) true
+        return ← finish e n true
       return none
     | .call _ args =>
       let values ← args.mapM foldExpr

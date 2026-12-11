@@ -3014,9 +3014,11 @@ numeric boundaries require declared contracts.</p>
 Overflow, division by zero and invalid conversions trap at runtime in every
 build profile. The compiler rejects a provably invalid constant expression.
 Division truncates toward zero and the remainder is <code>a - trunc(a/b) * b</code>.
-For a full unsigned 64-bit domain, <code>+%</code>, <code>-%</code> and <code>*%</code> explicitly compute
-modulo 2⁶⁴ at the same precedence as their checked counterparts. Saturation
-requires an operation with a saturation contract.</p>
+For a built-in integer of width <code>w</code>, <code>+%</code>, <code>-%</code> and <code>*%</code> keep the low
+<code>w</code> bits of the result. A signed integer interprets those bits in two’s
+complement. The operators have the precedence of their checked counterparts.
+A named domain supports wrapping when it spans the full unsigned word.
+Saturation requires an operation with a saturation contract.</p>
 <p>A trap ends the computation under the host policy, which determines cleanup.
 Resource-sensitive code SHOULD use a library operation returning a checked
 outcome when it needs to recover. An optimization MUST preserve the first
@@ -3096,7 +3098,7 @@ updated in place with any <code>numeric-op</code> followed by <code>=</code>. In
 ordinary domain checks, then assign the result to <code>balance</code>. The previous
 value and the complete right-hand expression are each read once, in that
 order. For <code>row.bits &lt;&lt;%= count;</code>, the masked shift uses the field's
-full unsigned domain and the count's independent numeric domain. Indexed
+integer width and the count's independent numeric domain. Indexed
 byte stores retain their <a href="#s-library-020">separate syntax and checks</a>.
 <a href="../tests/component/test_record_field_replacement.py">Update cases</a></p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
@@ -3265,14 +3267,15 @@ while <code>-7 / 2</code> gives −3 because division rounds toward zero. Shifti
 shifting −2⁶³ left by one overflow that domain. Ordinary shifts check the
 count before Core's masked shift operation. Rotations and modular counts
 lie outside these two operators. <a href="../tests/numeric/shifts/README.md">Nonnegative shift cases</a> · <a href="../tests/numeric/signed/shifts/CONTRACT.md">Signed shift contract</a></p>
-<p>To mask the count, use <code>&lt;&lt;%</code> or <code>&gt;&gt;%</code> with a data domain covering
-0 through 2⁶⁴ − 1. The count has the same independent typing rules
-as for <code>&lt;&lt;</code> and <code>&gt;&gt;</code>. Both operators shift by the low six bits of the
-count. Left shift discards bits above bit 63. Right shift fills the high
-bits with zeros. For example, with a full unsigned data domain, <code>4 &lt;&lt;% 66</code>
-is 16 and <code>16 &gt;&gt;% 66</code> is 4. For a narrower domain, convert the data to a
-full unsigned word before shifting and convert the result back to check
-its bounds. In <code>x &gt;&gt; (k &amp; 63)</code>, the intermediate result of <code>&amp;</code> must fit
+<p>Use <code>&lt;&lt;%</code> and <code>&gt;&gt;%</code> on a built-in integer or a domain covering the full
+unsigned word. These operators take the low <code>w</code> data bits and shift by
+the count modulo the data width <code>w</code>. Left shift discards bits above that
+width. Right shift fills the high bits with zeros for unsigned data and
+with the sign bit for signed data. At width 64, <code>4 &lt;&lt;% 66</code> is 16. At
+width 8, shifting −128 right by 9 gives −64. The count has the same
+independent typing rules as for <code>&lt;&lt;</code> and <code>&gt;&gt;</code>. Convert a restricted
+interval to a built-in integer and convert back to check the result.
+In <code>x &gt;&gt; (k &amp; 63)</code>, the intermediate result of <code>&amp;</code> must fit
 the domain of <code>k</code>. For <code>k = 64</code> in <code>1..127</code>, that result is zero, so the
 expression traps before shifting. <a href="../tests/component/test_shifts.py">Value function cases</a></p>
 <p>The CRC-32 examples combine bitwise arithmetic and shifts with borrowed
@@ -5432,7 +5435,7 @@ pub copy_file(view input: files.Path, view output: files.Path)
 <p>Source visibility and host export have separate conditions. A public function with an owning frame can be called from another module. To use a word or view ABI, select an entry whose physical contract fits that ABI, such as a public copying wrapper. The composition examples exercise private helpers, returned alternatives, nested arguments and cleanup. <a href="../tests/modules/composition/entry.vive">Composition examples</a> · <a href="https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-module-012">Earlier module rules and evidence</a></p>
 <h4 id="preserving-a-package-promise">Preserving a package promise</h4>
 <p>Set <code>contract = "api.json"</code> under <code>[package]</code> to pin selected public promises. A replacement MUST preserve the declared frame, exact loan origins and exit duties. It may weaken its requirements or strengthen its guarantees. These promises cover generic requirements, permitted effects and provider authority. The editor and compiler enforce the same package contract. In a value-compatible frame with input <code>x</code> and fresh word output <code>y</code>, the exits <code>ok(x,y) err(x)</code> and <code>ok(=,y) err(=)</code> both retain <code>x</code>. A call can omit its ordinary refusal path only when every possible implementation permits it, including replacements for a default. <a href="../../core/design/packages.md#pin-a-public-promise">Package contracts</a></p>
-<p>For a self-contained numeric package body, the checker treats each numeric parameter as fixed but abstract at definition and reload. The <code>numeric</code> requirement records the signedness and endpoint constraints needed for specialization. A replacement may relax them. Each closed instance must satisfy the nominal type, carrier, interval and Core checks. <a href="../design/package-numeric-schemes.md">Numeric domain requirements</a></p>
+<p>For a self-contained numeric package body, the checker treats each numeric parameter as fixed but abstract at definition and reload. The <code>numeric</code> requirement records the signedness, bounds and fixed-width requirements needed for specialization. A replacement may relax them. Each closed instance must satisfy the nominal type, carrier, interval and Core checks. <a href="../design/package-numeric-schemes.md">Numeric domain requirements</a></p>
 <p>An optional optimizer summary can say that an index fits a particular view and width on a named exit. A caller can reuse the fact only on that edge while the index and extent remain valid. The optimizer validates each proposed removal against the transformed access. Without a valid proof, the access keeps its ordinary check. Type admission is independent of these summaries. <a href="../../core/design/loop-optimizer.md#when-a-check-can-disappear">Bounds checks in the optimizer</a></p>
 <h4 id="declaring-spawn-authority">Declaring spawn authority</h4>
 <p><a id="s-effect-001"></a>
