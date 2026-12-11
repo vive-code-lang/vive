@@ -22,7 +22,7 @@ lake exe vive loops tests/integration/loop_affine/kernels.vive transpose_band --
 
 | Question | Where to look in the JSON |
 | --- | --- |
-| Which instance did the compiler inspect? | Match the requested worker in `sourceInstances` and `profiles`. A source procedure can have several concrete symbols. |
+| Which instance did the compiler inspect? | Match the requested worker in `sourceInstances` and `profiles`. A source name can select several specializations or workers from different imports. Use the concrete `symbol` to select one. |
 | Which schedule covers this loop? | In the same profile, match `plan.regions[].selectedEntries` to the `entry` of an offer whose `disposition` is `selected`. An empty list means the header stays on its original path. In `transpose_band`, both loop headers point to the outer `affine` schedule. |
 | Which operation prevents moving a read? | In `plan.regions[].facts.effects`, `during` includes effects on paths that return, fault or diverge. `continuing` covers the edges that stay in the loop. The first ordering `barrier` identifies an operation whose effects must stay in order. A span with `stableExtent` can still have mutable contents. |
 | Which accesses fit? | `baseAccessFacts` reports proofs available at each checked instruction. For a `span` offer, `preflight.sites` identifies accesses covered by its entry test and their original edges. |

@@ -33,12 +33,14 @@ def parse (r : Request) : List String → Option Request
 private structure Instance where
   worker : Native.WorkerPlan
   source : Option ProcInstance
+  linked : Option ProcInstance
 
 private def Instance.symbol (i : Instance) := i.worker.proc.decl.name
 private def Instance.display (i : Instance) := (i.source.map ProcInstance.spelling).getD i.symbol
 
 private def Instance.matchesName (i : Instance) (n : String) :=
-  n == i.symbol || i.source.any fun s => n == s.name || n == s.spelling
+  let named := fun (s : ProcInstance) => n == s.name || n == s.spelling
+  n == i.symbol || i.source.any named || i.linked.any named
 
 private def Instance.json (i : Instance) :=
   object [("symbol",encode i.symbol), ("source",encode (i.source.map (·.name))),
@@ -56,7 +58,9 @@ private def instances (program : Checked) (r : Request) (policy : PolicyFile) (o
   let originals := program.proceduresByName
   return plan.workers.map fun w =>
     let name := (w.callContext.map (·.source)).getD w.proc.decl.name
-    ⟨w, origins[name]? <|> originals[name]?.map fun _ => ⟨name,[]⟩⟩
+    let linked := origins[name]? <|> originals[name]?.map fun _ => ⟨name,[]⟩
+    let source := linked.map fun i => {i with name := w.proc.decl.sourceName}
+    ⟨w,source,linked⟩
 
 private def envelope (r : Request) (status : String) (fields : List (String × JsonOutput.Value)) :=
   object ([("root",encode r.root), ("requestedInstance",encode r.instanceName),
