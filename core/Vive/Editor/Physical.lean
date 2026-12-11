@@ -21,12 +21,17 @@ def Index.frameSlots (index : Index) (p : Core.Proc) (bounds : Range) : Index :=
       if contains bounds (doc.start t) && !first.contains t.text then first := first.insert t.text t
   let mut idx := index
   for s in p.slots do
+    let initial := first[s.name]?
     let named := s.location.bind fun loc => do
       let (_,line) ← Core.sourceLine? loc
+      -- The first full spelling often sits on the declared line. Only
+      -- fragmented names or a different declaration site need a scan.
+      if let some t := initial then
+        if t.line == line then return t
       let t ← doc.findName s.name line 1
       guard (contains bounds (doc.start t))
       return t
-    let some t := named <|> first[s.name]? | continue
+    let some t := named <|> initial | continue
     let sym := doc.symbol t .variable (s.name ++ ": " ++ Surface.Frame.TypeNames.resolve idx.typeNames s.ty.spelling)
     idx := idx.bind (sym.withPlace s.ty) bounds
   for n in p.params do
