@@ -4,7 +4,6 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 import html
-import importlib.util
 from html.parser import HTMLParser
 import json
 import os
@@ -17,9 +16,7 @@ import sys
 import tempfile
 from urllib.parse import unquote, urlsplit, urlunsplit
 
-from artifacts import ensure as ensure_artifacts
 from spec_grammar import Grammar
-from spec_evidence import check_parameter_evidence, check_transition_evidence, check_retained_evidence, check_owner_helper_evidence, check_owner_loop_evidence, check_outcome_inference_evidence, check_three_cause_evidence, check_nested_evidence
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / 'docs/spec'
@@ -205,256 +202,6 @@ class References(HTMLParser):
                 self.links.append(values[field])
 
 
-def check_evidence(manifest, grammar):
-    ensure_artifacts("research")
-    for rule in manifest['contracts']:
-        # Keep the original scalar receipts tied to the contracts they exercised.
-        scalar_rules = {'VC-001', 'VC-002', 'VC-013', 'VC-015', 'VC-016', 'VC-018', 'VC-019', 'VC-020'}
-        if rule['id'] in scalar_rules:
-            evidence_key = 'export_evidence' if rule['id'] == 'VC-013' else 'evidence'
-            assert rule['evidence'] == manifest['surface_development_profile'][evidence_key]
-        elif rule['id'] == 'VC-012':
-            assert rule['evidence'] == manifest['surface_development_profile']['resource_module_evidence']
-        elif rule['id'] == 'VC-003':
-            assert rule['evidence'] == manifest['surface_development_profile']['public_outcome_evidence']
-            assert (ROOT / rule['variant_evidence']).is_file()
-        elif rule['id'] == 'VC-007':
-            assert (ROOT / rule['variant_evidence']).is_file()
-        elif rule['id'] == 'VC-004':
-            assert rule['evidence'] == manifest['surface_development_profile']['nested_owner_evidence']
-            assert rule['private_unit_guide'] == manifest['surface_development_profile']['private_unit_guide']
-        elif rule['id'] == 'VC-005':
-            assert rule['evidence'] == manifest['surface_development_profile']['private_unit_evidence']
-    sys.path.insert(0, str(ROOT))
-    named_spec = importlib.util.spec_from_file_location(
-        'named_export_evidence', ROOT / 'surface/tests/named-exports/evidence.py')
-    named_evidence = importlib.util.module_from_spec(named_spec)
-    named_spec.loader.exec_module(named_evidence)
-    named_path = manifest['surface_development_profile']['named_export_evidence']
-    named_records = named_evidence.expand(read_json(ROOT / named_path))
-    for cohort in ('qualified', 'reconciled', 'expanded_core'):
-        assert set(named_records[cohort]) == {'clang', 'gcc'}
-        for record in named_records[cohort].values(): named_evidence.validate(record)
-    named_evidence.validate_compatibility(named_records['compatibility'])
-    for rule in manifest['contracts']:
-        if rule['id'] in ('VC-012', 'VC-013'): assert rule['named_export_evidence'] == named_path
-    from surface.tests.collections.opaque import evidence as opaque_evidence
-    from surface.tests.operations.retire.evidence import validate as check_private_unit, expand_reconciliation
-    from surface.tests.operations.split.evidence import validate as check_forwarding_runtime, validate_forwarding
-    from surface.tests.operations.body_evidence import validate_source as check_body_source
-    development = manifest['surface_development_profile']
-    validate_forwarding(read_json(ROOT / development['operation_forwarding_source_evidence']))
-    check_forwarding_runtime(read_json(ROOT / development['operation_forwarding_runtime_evidence']), surface=True)
-    forwarding_fields = {key: value for key, value in development.items()
-                         if key.startswith('operation_forwarding_')}
-    assert set(forwarding_fields) == {
-        'operation_forwarding_scope', 'operation_forwarding_guide',
-        'operation_forwarding_corpus', 'operation_forwarding_receiver',
-        'operation_forwarding_source_evidence', 'operation_forwarding_runtime_evidence'}
-    for rule in manifest['contracts']:
-        if rule['id'] in ('VC-004', 'VC-005', 'VC-011', 'VC-012', 'VC-013'):
-            assert all(rule.get(key) == value for key, value in forwarding_fields.items()), rule['id']
-    body_fields = {key: value for key, value in development.items() if key.startswith('operation_body_')}
-    assert set(body_fields) == {'operation_body_scope', 'operation_body_guide',
-        'operation_body_corpus', 'operation_body_boundaries', 'operation_body_source_receiver',
-        'operation_body_runtime_receiver', 'operation_body_source_evidence', 'operation_body_runtime_evidence'}
-    body_source = read_json(ROOT / development['operation_body_source_evidence'])
-    body_runtime = read_json(ROOT / development['operation_body_runtime_evidence'])
-    check_body_source(body_source); check_forwarding_runtime(body_runtime, body_surface=True)
-    assert body_source['source_revision'] == body_runtime['source_revision']
-    for rule in manifest['contracts']:
-        if rule['id'] in ('VC-004', 'VC-005', 'VC-011', 'VC-012', 'VC-013'):
-            assert all(rule.get(key) == value for key, value in body_fields.items()), rule['id']
-    from surface.tests.operations.settlement.nested.source.integration.public_evidence import validate_source as check_nested_source
-    nested_fields = {key: value for key, value in development.items() if key.startswith('nested_operation_')}
-    assert nested_fields.get('nested_operation_source_evidence'), 'missing normal nested admission evidence'
-    check_nested_source(read_json(ROOT / nested_fields['nested_operation_source_evidence']))
-    for key, value in nested_fields.items():
-        if key.endswith(('_guide', '_corpus', '_receiver', '_evidence')):
-            assert (ROOT / value).is_file(), key
-    for rule in manifest['contracts']:
-        if rule['id'] in ('VC-004', 'VC-005', 'VC-011', 'VC-012', 'VC-013'):
-            assert all(rule.get(key) == value for key, value in nested_fields.items()), rule['id']
-    from surface.tests.operations.whole_read.lexical.modules.evidence import validate_tools as check_lexical_tools, expand as expand_lexical
-    lexical_fields = {key: value for key, value in development.items() if key.startswith('lexical_operation_')}
-    tools = read_json(ROOT / lexical_fields['lexical_operation_source_evidence'])
-    check_lexical_tools(tools)
-    lexical_runs = expand_lexical(read_json(ROOT / lexical_fields['lexical_operation_runtime_evidence']))
-    assert {run['source_revision'] for run in lexical_runs.values()} == {tools['source_revision']}
-    for key, value in lexical_fields.items():
-        if key.endswith(('_guide', '_corpus', '_receiver', '_evidence')):
-            assert (ROOT / value).is_file(), key
-    for rule in manifest['contracts']:
-        if rule['id'] in ('VC-004', 'VC-005', 'VC-011', 'VC-012', 'VC-013'):
-            assert all(rule.get(key) == value for key, value in lexical_fields.items()), rule['id']
-    unit_path = manifest['surface_development_profile']['private_unit_evidence']
-    check_private_unit(read_json(ROOT / unit_path))
-    unit_replay = manifest['surface_development_profile']['private_unit_reconciliation']
-    expand_reconciliation(read_json(ROOT / unit_path), read_json(ROOT / unit_replay))
-    for rule in manifest['contracts']:
-        if rule['id'] in ('VC-004', 'VC-013'):
-            assert rule['private_unit_evidence'] == unit_path
-    opaque_path = manifest['surface_development_profile']['opaque_resource_module_evidence']
-    opaque_records = opaque_evidence.expand(read_json(ROOT / opaque_path))
-    assert set(opaque_records['vector']) == {'clang', 'gcc'}
-    for record in opaque_records['vector'].values(): opaque_evidence.validate_vector(record)
-    opaque_evidence.validate_peer(opaque_records['peer'])
-    opaque_evidence.validate_forgery(opaque_records['forgery'])
-    for rule in manifest['contracts']:
-        if rule['id'] in ('VC-004', 'VC-012', 'VC-013'):
-            assert rule['opaque_resource_module_evidence'] == opaque_path
-    from surface.tests.collections.direct.evidence import expand as expand_instances, validate as check_instances
-    for key in ('explicit_instance_evidence', 'explicit_instance_reconciliation'):
-        instances = expand_instances(read_json(ROOT / manifest['surface_development_profile'][key]))
-        assert set(instances['qualified']) == {'clang', 'gcc'}
-        for run in instances['qualified'].values():
-            check_instances(run)
-    from surface.tests.modules.evidence import validate as check_module_evidence
-    check_module_evidence(read_json(ROOT / manifest['surface_development_profile']['module_evidence']))
-    check_module_evidence(read_json(ROOT / manifest['surface_development_profile']['module_edit_evidence']), edited=True)
-    from surface.tests.modules.lexical.evidence import validate as check_module_lexical_evidence
-    check_module_lexical_evidence(read_json(ROOT / manifest['surface_development_profile']['module_lexical_evidence']))
-    from surface.tests.modules.outcomes.evidence import validate as check_module_outcome_evidence
-    check_module_outcome_evidence(read_json(ROOT / manifest['surface_development_profile']['module_outcome_evidence']))
-    from surface.tests.modules.resources.evidence import validate as check_resource_module_evidence, validate_emissions
-    check_resource_module_evidence(read_json(ROOT / manifest['surface_development_profile']['resource_module_evidence']))
-    validate_emissions(read_json(ROOT / manifest['surface_development_profile']['resource_module_emissions']))
-    from surface.tests.public_outcome_evidence import validate as check_public_outcome_evidence
-    check_public_outcome_evidence(read_json(ROOT / manifest['surface_development_profile']['public_outcome_evidence']))
-    from surface.tests.resource_forwarding_evidence import validate as check_resource_forwarding_evidence
-    check_resource_forwarding_evidence(read_json(ROOT / manifest['surface_development_profile']['resource_forwarding_evidence']))
-    from surface.tests.modules.forwarders.evidence import validate as check_static_forwarding_evidence
-    check_static_forwarding_evidence(read_json(ROOT / manifest['surface_development_profile']['static_forwarding_evidence']))
-    from surface.tests.inference.contexts.evidence import validate as check_inference_context_evidence
-    check_inference_context_evidence(read_json(ROOT / manifest['surface_development_profile']['inference_context_evidence']))
-    check_inference_context_evidence(read_json(ROOT / manifest['surface_development_profile']['inference_assignment_evidence']), isolated=True)
-    evidence = read_json(ROOT / manifest['surface_development_profile']['evidence'])
-    assert evidence['passed'] and evidence['status'] == 'passed' and evidence['profile'] == 'scalar-0'
-    assert evidence['controls']['source_edit_changes_behavior'] and evidence['controls']['cosmetic_edit_preserves_behavior']
-    assert evidence['controls']['public_cli_run_build_rejection_trap'] == 'passed'
-    assert len(evidence['controls']['mutation_controls']) == 2
-    assert len(evidence['cases']) == evidence['expected_cases'] and evidence['cases'], 'incomplete Surface gate'
-    for case in evidence['cases']:
-        assert case['status'] == 'passed' and set(case['outcomes']) == {'reference', 'native-O0', 'native-O2'}
-        assert all(value == case['expected'] for value in case['outcomes'].values()), 'Surface behavior mismatch'
-    exports = read_json(ROOT / manifest['surface_development_profile']['export_evidence'])
-    assert exports['passed'] and exports['status'] == 'passed' and exports['profile'] == 'scalar-0-direct-word'
-    assert len(exports['cases']) == exports['expected_cases'] and exports['cases'], 'incomplete Surface export gate'
-    for case in exports['cases']:
-        assert set(case['outcomes']) == {'reference-clang', 'reference-gcc', 'native-clang', 'native-gcc'}
-        assert all(value == case['expected'] for value in case['outcomes'].values()), 'Surface export behavior mismatch'
-    results = read_json(ROOT / manifest['surface_development_profile']['result_evidence'])
-    assert results['passed'] and results['status'] == 'passed' and results['profile'] == 'scalar-0-returned-results'
-    assert results['independent_inputs'] == 131 and results['strategies'] == ['inline', 'shared']
-    assert results['native_profiles'] == ['O0', 'O2', 'sanitized'] and len(results['runs']) == 2
-    for run in results['runs']:
-        assert run['status'] == 'passed' and run['reference_observations'] == 262 and run['native_observations'] == 786
-        assert run['wrong_tag_mutation']['wrong_tag_detected'] and run['source_edit']['changed_payload_detected']
-    structured = read_json(ROOT / manifest['surface_development_profile']['structured_outcome_evidence'])
-    assert structured['passed'] and structured['status'] == 'passed' and structured['profile'] == 'scalar-0-named-outcomes'
-    assert structured['merged_core_replay']['runs'] and all(run['status'] == 'passed' for run in structured['merged_core_replay']['runs'])
-    for key in ('propagation_evidence', 'core_library_evidence', 'core_library_singleton_evidence'):
-        data = read_json(ROOT / manifest['surface_development_profile'][key])
-        assert data['status'] == 'passed' and len(data['cases']) == data['case_count']
-        assert data['generated_from_surface'] and data['strategies'] == ['inline', 'shared']
-        for run in data['runs'].values():
-            assert run['passed'] and run['status'] == 'passed'
-            assert sum(case['cases'] for case in run['runs']) == data['case_count'] * 2
-            assert all(case['reference'] == 'passed' and
-                       case['native'] == dict.fromkeys(('O0', 'O2', 'sanitized'), 'passed')
-                       for case in run['runs'])
-    owners = read_json(ROOT / manifest['surface_development_profile']['owner_evidence'])
-    owner_cases = read_json(ROOT / 'surface/tests/resources/exit-policy.json')['cases']
-    assert owners['status'] == 'passed' and owners['generated_from_surface']
-    assert owners['cases'] == owner_cases and owners['case_count'] == len(owner_cases) == 13
-    assert set(owners['runs']) == {'clang', 'gcc'}
-    for run in owners['runs'].values():
-        assert run['status'] == 'passed' and len(run['reference']) == 26
-        assert len(run['native']) == 6
-        for observations in run['native'].values():
-            assert [r['observed'] for r in observations] == [c['expected'] for c in owner_cases]
-    assert owners['later_holdouts']['status'] == 'passed'
-    direct = read_json(ROOT / manifest['surface_development_profile']['owner_direct_evidence'])
-    assert direct['status'] == 'passed' and direct['generated_from_surface']
-    assert all(run['status'] == 'passed' for run in direct['runs'].values())
-    assert len(direct['runs']['mapping-final']['controls']) == 6
-    parameters = read_json(ROOT / manifest['surface_development_profile']['outcome_parameter_evidence'])
-    parameter_cases = read_json(ROOT / 'surface/tests/parameters/cases.json')['cases']
-    assert len(parameter_cases) == 176
-    check_parameter_evidence(parameters, parameter_cases, owner_cases)
-    check_outcome_inference_evidence(read_json(ROOT / manifest['surface_development_profile']['outcome_inference_evidence']),
-        parameter_cases, read_json(ROOT / 'surface/tests/inference/outcomes/cases.json'),
-        read_json(ROOT / 'surface/tests/parameters/rejections.json')['cases'])
-    check_three_cause_evidence(read_json(ROOT / manifest['surface_development_profile']['three_cause_evidence']),
-        read_json(ROOT / 'surface/tests/structured/three-causes/cases.json'))
-    resource_cases = ROOT / 'surface/tests/resources'
-    check_nested_evidence(read_json(ROOT / manifest['surface_development_profile']['nested_owner_evidence']),
-        read_json(resource_cases / 'nested/cases.json')['cases'],
-        read_json(resource_cases / 'nested/join-cases.json')['cases'],
-        read_json(resource_cases / 'nested/rejections.json')['cases'],
-        dict(helpers=owner_cases, loops=read_json(resource_cases / 'loops/cases.json')['cases'],
-             ticket=read_json(resource_cases / 'commit-ticket/cases.json')['cases']))
-    transitions = read_json(ROOT / manifest['surface_development_profile']['owner_transition_evidence'])
-    transition_cases = read_json(ROOT / 'surface/tests/transitions/outcomes/cases.json')['cases']
-    transition_refusals = read_json(ROOT / 'surface/tests/transitions/outcomes/rejections.json')['cases']
-    check_transition_evidence(transitions, transition_cases, transition_refusals)
-    retained = read_json(ROOT / manifest['surface_development_profile']['retained_owner_evidence'])
-    retained_cases = read_json(ROOT / 'surface/tests/transitions/retained/cases.json')['additional_cases']
-    retained_refusals = read_json(ROOT / 'surface/tests/transitions/retained/rejections.json')['cases']
-    check_retained_evidence(retained, transition_cases + retained_cases, retained_refusals,
-                            read_json(ROOT / 'surface/tests/transitions/retained/guard-cases.json')['cases'])
-    check_owner_helper_evidence(read_json(ROOT / manifest['surface_development_profile']['owner_helper_evidence']),
-                                owner_cases, read_json(ROOT / 'surface/tests/resources/helpers/rejections.json')['cases'])
-    check_owner_loop_evidence(read_json(ROOT / manifest['surface_development_profile']['owner_loop_evidence']),
-                              read_json(ROOT / 'surface/tests/resources/loops/cases.json')['cases'],
-                              read_json(ROOT / 'surface/tests/resources/loops/rejections.json')['cases'], owner_cases)
-    for case in read_json(ROOT / development['operation_body_corpus'])['positive']:
-        grammar.accepts(case['source'])
-    scope_runtime = importlib.import_module('surface.tests.resources.failure-scope.evidence')
-    scope_tools = importlib.import_module('surface.tests.resources.failure-scope.loader_evidence')
-    scope_tools.validate_normal(read_json(ROOT / manifest['surface_development_profile']['failure_scope_tools_evidence']))
-    modules = importlib.import_module('surface.tests.resources.failure-scope.modules.evidence')
-    module_scope = development['module_failure_scope']
-    modules.validate(read_json(ROOT / module_scope['runtime']), normal=True)
-    modules.validate_controls(read_json(ROOT / module_scope['controls']), normal=True)
-    modules.validate_edit_runtime(read_json(ROOT / module_scope['edits']))
-    loop_scope=development['loop_failure_scope']
-    for key in ('proposal','guide','corpus','tool_receiver','runtime_receiver','freshness_receiver','artifact_receiver','prechange'):
-        assert (ROOT / loop_scope[key]).is_file(), key
-    loop_tools=importlib.import_module('surface.tests.resources.failure-scope.loops.admission.evidence')
-    loop_runtime=importlib.import_module('surface.tests.resources.failure-scope.loops.evidence')
-    loop_records=ROOT / loop_scope['records']
-    loop_tools.validate_closed(read_json(ROOT / loop_scope['prechange']))
-    loop_tools.validate_normal(read_json(loop_records / 'public-tools.json'))
-    loop_tools.validate_freshness(read_json(loop_records / 'freshness.json'))
-    loop_tools.validate_artifacts(read_json(loop_records / 'artifacts.json'))
-    for name in ('runtime','malformed','narrow','shadow','nested','wrong-break','wrong-shadow','wrong-nested','explicit'):
-        loop_runtime.validate(read_json(loop_records / (name+'.json')))
-    for rule in manifest['contracts']:
-        if rule['id'] in ('VC-003','VC-004','VC-011','VC-012','VC-015','VC-018','VC-019'):
-            assert rule['loop_failure_scope']==loop_scope, rule['id']
-    for key in ('failure_scope_runtime_evidence', 'failure_scope_neighbors_evidence'):
-        scope_runtime.validate_normal(read_json(ROOT / manifest['surface_development_profile'][key]))
-    word_scope = development['named_word_scope']
-    for key in ('guide', 'corpus', 'source_profile', 'tools_receiver', 'host_receiver', 'runtime_receiver', 'declarations_receiver'):
-        assert (ROOT / word_scope[key]).is_file(), key
-    word_records = ROOT / word_scope['records']
-    for module, key in (('candidate_tool_evidence', 'tools_evidence'), ('candidate_host_evidence', 'host_evidence'),
-                        ('normal_runtime_evidence', 'runtime_evidence'), ('normal_declaration_evidence', 'declarations_evidence')):
-        receiver = importlib.import_module('surface.tests.libraries.multi-output.admission.' + module)
-        receiver.validate(read_json(word_records / word_scope[key]))
-    for rule in manifest['contracts']:
-        if rule['id'] in ('VC-003','VC-007','VC-011','VC-012','VC-013','VC-015','VC-018','VC-019','VC-020'):
-            assert rule['named_word_scope'] == word_scope, rule['id']
-    unit = manifest['surface_development_profile']
-    for key in ('private_unit_guide', 'private_unit_receiver', 'private_unit_peer_receiver'):
-        assert (ROOT / unit[key]).is_file(), key
-    assert grammar.accepts((ROOT / unit['private_unit_corpus']).read_text())
-    grammar.accepts((ROOT / manifest['surface_development_profile']['structured_outcome_corpus']).read_text())
-    for key in ('propagation_corpus', 'core_library_corpus', 'core_library_singleton_corpus', 'owner_corpus', 'owner_direct_corpus', 'outcome_parameter_corpus', 'owner_transition_corpus', 'retained_owner_corpus', 'owner_helper_corpus', 'owner_loop_corpus'):
-        grammar.accepts((ROOT / manifest['surface_development_profile'][key]).read_text())
-
-
 def check(*, readers_only=False, write=False):
     edition = Edition()
     manifest, lock, features = edition.manifest, edition.lock, edition.features
@@ -488,6 +235,7 @@ def check(*, readers_only=False, write=False):
 
     grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
     if not readers_only:
+        from spec_research import check_evidence
         check_evidence(manifest, grammar)
     syntax = {}
     for example in sorted((ROOT / 'surface/spec/examples').glob('*.vive')):
