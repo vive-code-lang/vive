@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical.Calls
 import Vive.Surface.Frame.Logical.Layout.Line
+import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.TypePolicy
 
 /-! Normalize bindings and field updates before the typed statement
