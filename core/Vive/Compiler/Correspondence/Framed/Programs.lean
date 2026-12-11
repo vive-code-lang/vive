@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Frame.Contract
+import Vive.Core.FieldProjection
 import Vive.Core.KeyLower.Symbols
 import Vive.Surface.Frame.Parser
 import Vive.Compiler.Correspondence.Framed.Boundaries
@@ -34,6 +35,10 @@ inductive Command where
 def Command.instruction : Command → Source.Instruction
   | .label name => .text [name ++ ":"]
   | .goto name => .text ["jump", name]
+  | .effect "read.place" (dst :: src :: fields) edge =>
+    .text (Core.FieldProjection.words dst src fields ++ edge.words)
+  | .effect "borrow.place" (dst :: src :: fields) edge =>
+    .text (Core.FieldProjection.words dst src fields (borrow := true) ++ edge.words)
   | .effect operator args edge => Source.Instruction.ofWords (operator :: args ++ edge.words)
   | .finish ok => .text ["return", if ok then "ok" else "err"]
 

@@ -29,7 +29,7 @@ theorem actualRows (source : Accepts holds site.location) (start : All holds b.b
   | same => exact start
   | place hit => exact (placed hit).symm ▸ start
   | project _ _ _ loan =>
-    cases loan <;> exact All.push.mpr ⟨start,source _ rfl (by simp [introduced,Line.words,Vive.Source.Instruction.words])⟩
+    cases loan <;> exact All.push.mpr ⟨start,source _ rfl (by simp [introduced,Line.words,Vive.Source.Instruction.words,FieldProjection.words])⟩
   | borrow =>
     exact All.push.mpr ⟨start,source _ rfl (by simp [introduced,Line.words,Vive.Source.Instruction.words])⟩
 

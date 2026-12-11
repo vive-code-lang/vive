@@ -51,8 +51,7 @@ theorem actual_cases (ok : actual rs d line b key formal snap = .ok pair) :
 inductive Resolved (rs : List Record) (d : Proc) (line : Line) (b : Builder) : Builder × Line → Prop
   | same : Resolved rs d line b (b,line)
   | projection (op dst root : String) (fields : List String) :
-      Resolved rs d line b (b,{line with content :=
-        [(if op == "ref.local" then "borrow.place" else "read.place"),dst,root] ++ fields})
+      Resolved rs d line b (b,{line with content := FieldProjection.words dst root fields (op == "ref.local")})
   | destination (hit : b.place rs d root fields = .ok (out,i)) : Resolved rs d line b (out,line)
   | operands (src : line.words = cmd :: args)
       (ran : args.zipIdx.foldlM (resolveArg rs d line cmd) (b,[]) = .ok (out,names)) :

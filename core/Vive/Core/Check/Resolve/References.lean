@@ -32,6 +32,18 @@ def viewStride? (rs : List Record) : Ty → Option (Result Nat)
   | .bytes | .mutbytes => some (.ok 1)
   | _ => none
 
+/-- An unbound dotted place selects fields through its nearest exposed
+    record home. Descriptor queries keep their own separate operands. -/
+def OperandScope.projection (d : OperandScope) (name : String) (keys : List String) : String × List String :=
+  if !FieldProjection.candidate name || d.contains name then (name,keys) else
+  match FieldProjection.path? name (privateRoot := false) with
+  | some (root,path) =>
+    let (base,fields) := FieldProjection.home d.contains root path
+    if (d.index base).toOption.any (fun i => FieldProjection.acceptsReceiver (d.slot i).ty) then
+      (base,fields ++ keys)
+    else (name,keys)
+  | none => (name,keys)
+
 def resolveReferenceOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   let i := d.index
   let w := d.word
@@ -42,7 +54,9 @@ def resolveReferenceOp (p : Program) (d : OperandScope) (words : List String) : 
     return Op.borrowCell (← d.ref dst elem) src index
   match words with
   | (op@"borrow.place") :: dstName :: srcName :: fields | (op@"read.place") :: dstName :: srcName :: fields => do
-    let src ← i srcName
+    let route := d.projection srcName fields
+    let src ← i route.1
+    let fields := route.2
     let ty := (d.slot src).ty
     if op == "read.place" then
       if let [field] := fields then

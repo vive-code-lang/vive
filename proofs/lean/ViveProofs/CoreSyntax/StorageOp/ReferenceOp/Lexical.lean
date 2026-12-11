@@ -5,32 +5,67 @@ import ViveProofs.CoreSyntax.StorageOp.ReferenceOp.Meaning
 /-! Each key in a selected path has a declared field name
     or the exact spelling of a supported storage measure. -/
 namespace ViveProofs.CoreSyntax.StorageOp.ReferenceOp
+open Vive.Core.FieldProjection (path?)
+
+private theorem dotted (parsed : path? name false = some (root,rest)) : Path name := by
+  simp only [path?,bind,Option.bind_eq_some] at parsed
+  obtain ⟨_,_,parsed⟩ := parsed
+  split at parsed
+  · rename_i base first tail parts
+    simp [guard,Option.bind_eq_some] at parsed
+    refine ⟨by simp [parts],fun n mem => (Grammar.Lexical.name_iff n true).mp ?_⟩
+    simp only [parts,List.mem_cons] at mem
+    rcases mem with rfl | rfl | mem
+    · exact parsed.1
+    · exact parsed.2.1.1
+    · exact parsed.2.1.2 n mem
+  · contradiction
+
+private theorem projected (name : Named s b)
+    (src : SystemOp.Place s (s.projection b keys).1 i) :
+    Place b ∧ keys ⊆ (s.projection b keys).2 := by
+  revert src
+  simp only [Vive.Core.Check.OperandScope.projection]
+  split
+  · exact fun src => ⟨name.place src,by simp⟩
+  split
+  · rename_i root path parsed
+    split
+    · exact fun _ => ⟨.inr (dotted parsed),fun _ m => List.mem_append_right _ m⟩
+    · exact fun src => ⟨name.place src,by simp⟩
+  · exact fun src => ⟨name.place src,by simp⟩
 
 private theorem borrow (names : NamesOn s ("borrow.place"::a::b::keys)) (fields : FieldsNamed rs) (h : Borrow rs s a b keys op) :
     Operands [referenceOps] "borrow.place" (a::b::keys) := by
   obtain ⟨_,_,_,src,route,_,dst,_⟩ := h
-  exact ⟨(names.get _).ref dst,(names.get _).place src,Fields.Route.names fields route⟩
+  obtain ⟨place,sub⟩ := projected (names.get b) src
+  exact ⟨(names.get _).ref dst,place,fun n m => Fields.Route.names fields route n (sub m)⟩
 
 private theorem read (names : NamesOn s ("read.place"::a::b::keys)) (fields : FieldsNamed rs) (h : Read rs s a b keys op) :
     Operands [referenceOps] "read.place" (a::b::keys) := by
-  obtain ⟨i,src,q|stride|tag|copy⟩ := h
+  obtain ⟨i,src,read⟩ := h
+  obtain ⟨place,sub⟩ := projected (names.get b) src
+  suffices h : Place a ∧ ∀ n ∈ (s.projection b keys).2, Header.Name n from
+    ⟨h.1,place,fun n m => h.2 n (sub m)⟩
+  generalize (s.projection b keys).2 = path at read ⊢
+  rcases read with q|stride|tag|copy
   · obtain ⟨key,_,rfl,measure,_,dst,_⟩ := q
     have name : ∀ n ∈ [key], Header.Name n := by simpa using measure.keyName
-    exact ⟨(names.get _).typed dst,(names.get _).place src,name⟩
+    exact ⟨(names.get _).typed dst,name⟩
   · obtain ⟨rfl,_,_,_,_,dst,_⟩ := stride
-    refine ⟨(names.get _).typed dst,(names.get _).place src,?_⟩
+    refine ⟨(names.get _).typed dst,?_⟩
     change ∀ n ∈ ["stride"], Header.Name n
     simp only [List.mem_singleton,forall_eq]
     unfold Header.Name Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial
     dsimp; decide
   · obtain ⟨rfl,_,_,_,dst,_⟩ := tag
-    refine ⟨(names.get _).typed dst,(names.get _).place src,?_⟩
+    refine ⟨(names.get _).typed dst,?_⟩
     change ∀ n ∈ ["tag"], Header.Name n
     simp only [List.mem_singleton,forall_eq]
     unfold Header.Name Grammar.Lexical.Name Grammar.Lexical.Subsequent Grammar.Lexical.Initial
     dsimp; decide
   · obtain ⟨_,_,route,_,_,dst,_⟩ := copy
-    exact ⟨(names.get _).typed dst,(names.get _).place src,Fields.Route.names fields route⟩
+    exact ⟨(names.get _).typed dst,Fields.Route.names fields route⟩
 
 theorem lexical_on (names : NamesOn s ws) (fields : FieldsNamed rs) : Meaning rs s ws op → Form ws := by
   form_cases Meaning in referenceOps on ws as h

@@ -24,12 +24,25 @@ def resolve (records : List Record) (origin : LayoutSite) (base : Ty) (fields : 
 
 @[inline] def candidate (s : String) := s.utf8ByteSize ≥ 3 && s.contains '.'
 
-def path? (s : String) : Option (String × List String) := do
+def path? (s : String) (privateRoot := true) : Option (String × List String) := do
   guard (candidate s)
   let root :: first :: rest := s.splitOn "." | none
-  guard (Identifier.valid root true || Identifier.privateName root)
+  guard (Identifier.valid root true || (privateRoot && Identifier.privateName root))
   guard ((first :: rest).all fun n => Identifier.valid n true)
   return (root, first :: rest)
+
+/-- Keep a name that spells a continuation inside its dotted place. -/
+def words (dst root : String) (fields : List String) (borrow := false) : List String :=
+  let path := root :: fields
+  (if borrow then "borrow.place" else "read.place") :: dst ::
+    (if path.contains "else" then [String.intercalate "." path] else path)
+
+/-- A partition may already have exposed several prefixes as frame slots. -/
+@[specialize] def home (contains : String → Bool) (root : String) : List String → String × List String
+  | [] => (root,[])
+  | field :: rest =>
+    let child := root ++ "." ++ field
+    if contains child then home contains child rest else (root,field :: rest)
 
 def actual (s callee : String) (pc : Nat) := s!"field '{s}' for '{callee}' (instruction {pc})"
 
