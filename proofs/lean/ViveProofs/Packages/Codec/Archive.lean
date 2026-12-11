@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Codec.Operation
 import ViveProofs.Packages.Codec.Procedure
+import Vive.Compiler.Package.Normalized
 import Vive.Compiler.Package.Plan
 import ViveProofs.Packages.Codec.Catalog
 
@@ -46,7 +47,8 @@ instance : Roundtrip FrameMasks where
       rw [Roundtrip.restored]
       exact congrArg Except.ok (decode_encode xs)
 
-def body (b : Body) : Body := { b with decl := procedure b.decl }
+export Vive.Compiler.Package.Normalized (body)
+
 private theorem signature (x : Proc) : fromJson? (toJson x) = .ok (procedure x) := read_procedure x
 attribute [local simp] signature
 theorem read_body : Reconstruct body := by intro x; unfold body; restore_fields

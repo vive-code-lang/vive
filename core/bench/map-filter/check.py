@@ -31,16 +31,18 @@ def tape(rows):
 
 def observed(unit, src):
     names = ("map_filter", "map_filter_next", "map_filter_key", "map_filter_keep", "map_filter_take", "map_filter_close")
-    symbols = {name: run("lean", "--run", worker, src, "map_filter_trace", name).strip() for name in names}
+    workers = run("lake", "-d", issuer, "env", "lean", "--run", worker, src, "map_filter_trace", *names)
+    symbols = dict(zip(names, workers.splitlines(), strict=True))
     def body(name):
-        return re.search(r"^static inline (?:bool|int) " + symbols[name] + r"\([^\n]+\) \{\n.*?^\}", unit, re.M | re.S)[0]
+        return re.search(r"^(?:static inline )?(?:bool|int) " + symbols[name] + r"\([^\n]+\) \{\n.*?^\}", unit, re.M | re.S)[0]
     map_type, scan_type = re.findall(r"(vv_type_\d+) \*restrict a\d", body("map_filter").splitlines()[0])
     visit_type = re.findall(r"(vv_type_\d+) \*restrict a\d", body("map_filter_next").splitlines()[0])[1]
     bucket_type = re.search(r"\(\((vv_type_\d+) \*\)s\d+\.data\)\[", body("map_filter_next"))[1]
     header = f"typedef {map_type} Map;\ntypedef {scan_type} Scan;\ntypedef {visit_type} Visit;\ntypedef {bucket_type} Bucket;\n#include \"observe.inc\"\n"
-    unit, count = re.subn(r"(?m)^(?=static inline (?:bool|int) vv_p_0\()", lambda _: header, unit, count=1)
-    assert count == 1
-    hooks = ("filter_opened(a0);", "filter_next(a1,a2);", "filter_borrow(*a0,*a1);",
+    # Put the hooks after the type definitions, outside conditional worker attributes.
+    end = max(m.end() for m in re.finditer(r"^} vv_type_\d+;\n", unit, re.M))
+    unit = unit[:end] + header + unit[end:]
+    hooks = ("filter_opened(a0);", "filter_next(a1,a2);", "filter_borrow(a0,*a1);",
              "filter_kept(a1,a2);", "filter_took(a1,a2);", "filter_closed(a1);")
     for name, hook in zip(names, hooks, strict=True):
         original = body(name)

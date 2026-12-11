@@ -67,7 +67,7 @@ private theorem resume (h : Holds pt s d.request) (v : IEEE.Raw d.p) :
       ⟨true,frame d.operation (wires pt) (some [wordBits v]),pt.x.mem⟩ = ⟨q,code.cont,update (d := d) s v⟩ := by
   rw [received h]
   change Machine.Frame.mk q code.cont (SlotTransfer.restored s (sources d ++ [d.next]) (reply _ _)) = _
-  rw [restored_last _ _ (next_inside h)]
+  rw [restored_last]
   rfl
 
 variable {host : IEEE.Ambient.Formula.Host σ} {oracle : Provider.Oracle σ}
@@ -80,7 +80,7 @@ abbrev Service (code : Cycle d p q) (oracle : Provider.Oracle σ) (host : IEEE.A
 theorem invoked (host_ : Provides code oracle host) (safe : Bounded pt) (h : Holds pt s d.request) :
     At p policy oracle q code.call s pt.x.mem st stop mem last ↔
       ∃ value mid, request pt host st value mid ∧ At p policy oracle q code.cont (update (d := d) s value) pt.x.mem mid stop mem last := by
-  have local_ : prepareCall s d.ids [] = .ok (some (frame d.operation (wires pt) none,[])) := by rw [SlotTransfer.prepare,sent h]
+  have local_ : prepareCall s d.ids [] = .ok (some (frame d.operation (wires pt) none,[])) := by rw [prepare_empty,sent h]
   let f : Machine.Frame := ⟨q,code.call,s⟩
   have first (n after) := Provider.Step.native_iff (f := f) (policy := policy) (oracle := oracle)
     (stack := []) (m := pt.x.mem) (host := st) (n := n) (k := after) code.invoke local_ code.resolved code.leaf

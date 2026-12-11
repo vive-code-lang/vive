@@ -28,7 +28,7 @@ variable {pc : Nat} {s : Slots} {store : Store} {out : Effect}
 variable {ret : Store} {m : Memory}
 
 abbrev Returned (site : Site f r) (s : Slots) (m : Memory) (out : Effect) (ret : Store) :=
-  Published site.leaf (actuals s r.args) m out ret
+  Published site.leaf (gatherArgs s r.args) m out ret
 
 def delivered (_site : Site f r) (store ret : Store) :=
   r.site.restore f.worker.address store ret
@@ -58,7 +58,7 @@ theorem retain (valid : site.Valid) (fetch : f.request pc = some r) (reply : Ret
   intro i claim
   have role := (Native.FloatingC.Flow.request_spec fetch).1
   have h : (restored s r.args out.slots)[i]? = s[i]? := by
-    apply Transfers.caller SlotTransfer.prepare
+    apply Transfers.caller (prepare_empty ..)
     intro _
     refine ⟨by simpa using Nat.le_of_eq (size valid reply),?_⟩
     intro j pair whole

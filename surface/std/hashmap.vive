@@ -31,12 +31,10 @@ pub sum Removal { Ok(Key,Value), Err(Empty) }
 pub remove_entry(edit map:Map,query:Key)->Removal = map_remove_entry[word,word];
 pub take_entry(edit map:Map,key:Key)->Removal = map_take_entry[word,word];
 
-pub get(view map:Map,key:Key)->Result[Value,Empty] {
-  match map_word(map,key) {
-    Err(code) => { return Err(code); }
-    Ok(cell) => { return Ok(Value(cell.value)); }
-  }
-}
+pub get(view map:Map,key:Key)->Result[Value,Empty] => match map_word(map,key) {
+  Err(code) => Err(code);
+  Ok(cell) => Ok(cell.value);
+};
 
 pub resource Drain using release_drain;
 pub drain(take map:Map)->Result[Drain,Map] = map_drain[word,word];

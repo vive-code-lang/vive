@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.WordFacts.Definitions
+import Vive.Core.SSA.WordFacts.Context
 
 /-! The finite keys used by recursive word queries. The key set and rank
     occur only in the termination proof. -/

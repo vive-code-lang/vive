@@ -78,25 +78,14 @@ def RootReader.cache (p : Checked) (q : CheckedProc) : Body :=
   ⟨q, Thunk.mk fun _ => KeyLower.reusableBody p q,
       Thunk.mk fun _ => do p.selectCallees (← q.calleesAt [])⟩
 
-def RootReader.bodies (p : Checked) : Std.HashMap String Body :=
-  p.procs.foldr (fun q m => m.insert q.decl.name (cache p q)) {}
-
-theorem RootReader.bodies_eq (p : Checked) (n : String) :
-    (bodies p)[n]? = (p.findProc? n).map (cache p) := by
-  rw [Checked.findProc?_eq,bodies]
-  induction p.procs with
-  | nil => simp
-  | cons q qs ih =>
-    by_cases h : q.decl.name = n <;> simp [Std.HashMap.getElem?_insert,h,ih]
-
 /-- All roots of a batch share source-body decisions and the lexical index.
     A parameterized callee still resolves its own substitution and dispatch. -/
 def Checked.rootReader (p : Checked) : RootReader :=
-  let bodies := RootReader.bodies p
+  let bodies := p.indexByName (RootReader.cache p)
   let find := fun (n : String) => bodies[n]?.elim (.error s!"unknown procedure '{n}'") .ok
   let pick : KeyLower.SourceLookup p := ⟨fun n => (find n).map (·.proc), by
     funext n
-    simp only [find,bodies,RootReader.bodies_eq,Checked.procedure]
+    simp only [find,bodies,Checked.indexByName_eq,Checked.procedure]
     cases p.findProc? n <;> rfl⟩
   let reuse := fun (q : CheckedProc) => bodies[q.decl.name]?.any (·.reuse.get)
   let visit := fun roots => ProcInstance.reachableFromRoots roots fun inst => do

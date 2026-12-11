@@ -44,10 +44,15 @@ private theorem map_result (x : Result α) (k : α → Result β) (f : β → γ
 
 private theorem map_pure (x : α) (f : α → β) : (pure x : Result α).map f = pure (f x) := rfl
 
+private theorem length (h : m i = true) : readLength (project m edit s) i = readLength s i := by
+  unfold readLength
+  rw [live h]
+
 private theorem scalar (h : exposed m (.scalar dst i) = true) :
     m dst = true ∧ scalarResult (project m edit s) i = scalarResult s i := by
   cases i <;>
-    simp [exposed,Operation.foldOperands,Operation.traverse,ScalarOp.traverse] at h <;>
+    dsimp only [exposed,Operation.foldOperands,Operation.traverse,ScalarOp.traverse] at h <;>
+    simp at h <;>
     simp_all [scalarResult,readPlace,readRoot,variantAt,readFloat,live,word,reg,integer]
 
 private theorem map_throw (e : String) (f : α → β) : (throw e : Result α).map f = throw e := rfl
@@ -113,10 +118,10 @@ private theorem window (origin : argument m a)
     readWindowStart (project m edit s) a extent width seq = readWindowStart s a extent width seq := by
   cases seq <;> simp_all [readWindowStart,word]
 
-set_option maxHeartbeats 1800000 in
 theorem primitive (h : exposed m op) :
     runOp policy (project m edit s) mem op = (runOp policy s mem op).map (effect m edit) := by
   cases op
+  case bank | protocol | choice | joinStart | call => rfl
   case scalar dst i =>
     obtain ⟨target,same⟩ := scalar h (s := s) (edit := edit)
     simp only [runOp,same,map_result]
@@ -124,9 +129,10 @@ theorem primitive (h : exposed m op) :
     funext value
     cases value <;> simp only [map_pure,step_effect,write target]
   case' destination v | object v | host v => cases v
-  all_goals simp [exposed,Operation.foldOperands,Operation.traverse] at h
+  all_goals dsimp only [exposed,Operation.foldOperands,Operation.traverse] at h
+  all_goals simp at h
   all_goals dsimp only [runOp,newOwner,destinationOp,objectOp,hostOp,HostView.Operation.destination]
-  all_goals try simp only [readByteView,readLength,readIndexed,readWords,readBuffer,readCompact,readSlice,
+  all_goals try simp only [readByteView,length,readIndexed,readWords,readBuffer,readCompact,readSlice,
     variantAt,readPlace,readRoot,readInteger,lendElements,returnElements,lendOctets,returnOctets,hostResult,equalViewValues,arena,live,word,reg,fields,words,window,h]
   case' host.table => rw [fields h.2.2]
   case' pack | inject => rw [fields h.2]

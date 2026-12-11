@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IndexedBuffer
 import Vive.Core.IndexedBuffer.Move.Model
 
 /-! The value of every slot after moveWithin, including overlapping
@@ -20,28 +21,22 @@ private theorem exchanged (xs : Store α) (hi : i < xs.size) (hj : j < xs.size) 
   · have hs : ¬k < (xs.swapIfInBounds i j).size := by simpa using h
     simp only [getElem!_neg (xs.swapIfInBounds i j) k hs,getElem!_neg xs k h,if_neg (show k ≠ i by omega),if_neg (show k ≠ j by omega)]
 
-private def work (a b : Nat) (xs : Store α) (i : Nat) := xs.swapIfInBounds (a+i) (b+i)
-private def walk (rev : Bool) (a b n : Nat) (xs : Store α) :=
-  (if rev then (List.range n).reverse else List.range n).foldl (work a b) xs
-
-private theorem length (ls : List Nat) (xs : Store α) : (ls.foldl (work a b) xs).size = xs.size := by
-  induction ls generalizing xs with
-  | nil => rfl
-  | cons _ _ ih => simp [List.foldl_cons,ih,work]
-
-private theorem size (xs : Store α) : (walk rev a b n xs).size = xs.size := length _ xs
+private theorem size (xs : Store α) : (walk rev a b n xs).size = xs.size :=
+  (walk_perm rev a b n xs).length_eq
 
 private theorem asc (xs : Store α) : walk false a b (n+1) xs = (walk false a b n xs).swapIfInBounds (a+n) (b+n) := by
-  simp [walk,List.range_succ,work]
+  induction n generalizing a b xs with
+  | zero => rfl
+  | succ n ih =>
+    rw [walk,if_neg Bool.false_ne_true,ih]
+    simp [walk,Nat.add_assoc,Nat.add_comm 1]
 
 private theorem desc (xs : Store α) : walk true a b (n+1) xs = (walk true (a+1) (b+1) n xs).swapIfInBounds a b := by
-  simp only [walk,↓reduceIte,List.range_succ_eq_map,List.reverse_cons,List.foldl_append,List.foldl_cons,
-    List.foldl_nil,←List.map_reverse,List.foldl_map]
-  have shifted : (fun (s : Store α) i => work a b s i.succ) = work (a+1) (b+1) := by
-    funext s i
-    unfold work
-    rw [show a+i.succ=a+1+i by omega,show b+i.succ=b+1+i by omega]
-  rw [shifted]; rfl
+  induction n generalizing xs with
+  | zero => rfl
+  | succ n ih =>
+    rw [walk,if_pos rfl,ih]
+    simp [walk,Nat.add_assoc,Nat.add_comm 1]
 
 private theorem ascending (xs : Store α) (lt : b ≤ a) (span : a+n ≤ xs.size) (space : vacant (read xs) a b n) :
     read (walk false a b n xs) = effect (read xs) a b n := by
@@ -75,10 +70,9 @@ theorem exact_move (xs : Store α) (src : a+n ≤ xs.size) (dst : b+n ≤ xs.siz
   split at ok
   · rename_i h
     rw [if_pos h,show a+n-a=n by omega]
-    dsimp only
     by_cases back : a < b
-    · rw [if_pos back]; exact ⟨walk true a b n xs,rfl,size xs,descending xs back dst space⟩
-    · rw [if_neg back]; exact ⟨walk false a b n xs,rfl,size xs,ascending xs (by omega) src space⟩
+    · rw [decide_eq_true back]; exact ⟨walk true a b n xs,rfl,size xs,descending xs back dst space⟩
+    · rw [decide_eq_false back]; exact ⟨walk false a b n xs,rfl,size xs,ascending xs (by omega) src space⟩
   · contradiction
 end Move
 

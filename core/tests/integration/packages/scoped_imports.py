@@ -508,7 +508,7 @@ fn flag() -> n:word = maskof(Color, Red)
     invoke(app)
     extra.write_text("struct Lanerow first:word\n")
     assert "keys@1" not in invoke(app)["admitted_packages"]
-    for name, reason in [("Key", "Key"), ("SignalKey", "Key"), ("Lanemaskof", "wrong number of record fields")]:
+    for name, reason in [("Key", "Key"), ("SignalKey", "Key"), ("Lanemaskof", "expects 1 field, found 2")]:
         extra.write_text(f"struct {name} second:word\n")
         for cache in ("cache", "cold"):
             invoke(app, cache=cache, error=reason)
@@ -686,11 +686,27 @@ fn Parcel(x:word) -> n:word = x
 fn project(tone:word) -> n:word
   let p:tone.Parcel = tone.Parcel(tone)
   return p.n
+signature Shape(take Parcel:word, lane_shift:word)
+private fn keep(..tone:Shape) -> tone.Parcel
+  return
+private fn wrap(..tone:Shape) -> :tone.Parcel
+  n = move tone.Parcel
+  let p:tone.Parcel = tone.Parcel(n)
+  if try tone.lane_shift(tone.lane_shift,k)
+    return tone.Parcel(p.n +% k)
+  fail
+fn same_path(n:word) -> word
+  x = n
+  if !try keep(move x,n)
+    fail
+  box := wrap(move x,n)?
+  return box.n
 """, "tones")
     (reader / "arguments.vive").write_text("pub signature Relay value:word\n")
     manifest = reader / "vive.toml"
     manifest.write_text(manifest.read_text() + '[[module]]\nname="reader"\ncore=["lib.vive"]\n')
     invoke(reader)
+    assert invoke(reader, "run", "--entry", "reader.same_path", "--inputs", "11")["result"] == 22
 
 
 def conversion_input(work):
@@ -784,6 +800,25 @@ impl Adjust for Counter<word>
     for cache in ("cache", "cold-conflict"):
         for client in (app, indexed):
             invoke(client, cache=cache, error="ambiguous method 'step'")
+
+    # Explicit types specialize the selected method. Publishing an interface
+    # must still displace a free procedure in an unchanged cached caller.
+    for client in (app, indexed):
+        path = client / "lib.vive"
+        path.write_text(path.read_text().replace(".step()", ".step<Count>()")
+                        .replace(".read_count()", ".score<Count,word>()"))
+    methods = source + impl + "fn score<A,B>(c:&A) -> :word = 31\n"
+    (lib / "lib.vive").write_text(methods)
+    check(31)
+    (lib / "lib.vive").write_text(methods + """interface Reader
+  type Output
+  fn score(self:&Self) -> :Output
+impl<T> Reader for Counter<T>
+  type Output = T
+  score = read_count
+""")
+    check(9)
+    check(9, "cold-explicit")
 
     (app / "lib.vive").write_text("""fn init(x:word) -> n:word = x
 private fn grow_to(edit data:buffer<u8>, size:word)

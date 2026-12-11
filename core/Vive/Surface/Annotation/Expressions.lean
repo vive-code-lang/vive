@@ -16,14 +16,19 @@ def Unary (env : TypeEnv) (op : String) (literal : Bool) (ty : Ty) : Prop :=
 
 instance : Decidable (Unary env op lit t) := by unfold Unary; infer_instance
 
+def Wrapping (env : TypeEnv) (ty : Ty) : Prop :=
+  (env.domain ty).any NumericDomain.allowsWrapping
+
+instance : Decidable (Wrapping env ty) := by unfold Wrapping; infer_instance
+
 def Binary (env : TypeEnv) (op : String) (lhs rhs out : Ty) : Prop :=
   (lhs = out ∧ (Numeric env rhs ∨ rhs = .rawWord) ∧
-    ((op ∈ ["<<",">>"] ∧ Numeric env lhs) ∨ (op ∈ ["<<%",">>%"] ∧ Word env lhs))) ∨
+    ((op ∈ ["<<",">>"] ∧ Numeric env lhs) ∨ (op ∈ ["<<%",">>%"] ∧ Wrapping env lhs))) ∨
   (lhs = rhs ∧
     ((op ∈ ["&&","||"] ∧ lhs = boolean ∧ out = boolean) ∨
      (op ∈ ["==","!="] ∧ (env.isScalar lhs ∨ lhs = .text) ∧ out = boolean) ∨
      (op ∈ ["<",">","<=",">="] ∧ Numeric env lhs ∧ out = boolean) ∨
-     (op ∈ ["+%","-%","*%"] ∧ Word env lhs ∧ out = lhs) ∨
+     (op ∈ ["+%","-%","*%"] ∧ Wrapping env lhs ∧ out = lhs) ∨
      (op ∈ ["+","-","*","/","%","&","|","^"] ∧ Numeric env lhs ∧ out = lhs)))
 
 instance : Decidable (Binary env op x y t) := by unfold Binary; infer_instance

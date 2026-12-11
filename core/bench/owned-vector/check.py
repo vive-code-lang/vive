@@ -28,7 +28,7 @@ REJECTED = {
         proc bad in - ok - err -
           return ok
         end"""),
-    "expanding_indirection": ("unbounded type specialization", """
+    "expanding_indirection": ("First.T grows through Second.T in field 'First.peers'", """
         record First<T> peers:slots<Second<buffer<T>>>
         record Second<T> peers:slots<First<T>>
         proc bad in - ok - err -

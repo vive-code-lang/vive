@@ -147,6 +147,8 @@ def Binding.header (b : Binding) (origin : String) (site : Source.Line) (calls :
     {h with headers := parent.headers, inputGroups, declaration := capturedLoans inputGroups h.declaration}
   if let some e := env then
     if b.params.isEmpty then return enclose (e.header site worker)
+    if b.params[0]!.text == "=>" then
+      return enclose (e.header site worker (some (b.params.extract 1 b.params.size)))
   let h ← if let some selection := b.selection? then do
       let some ty := selection.regionType? <|> ty?.bind calls.residentType? | site.problem s!"expected indexed storage '{selection.store}'"
       let defaults := {defaults with named := defaults.named.insert (symbolText b.key) ty}
@@ -228,11 +230,10 @@ def forwardedResults (stem : String) (frame : Source.Signature) (l : LogicalExit
     worker's original exits. The resident itself remains live on both. -/
 def atAddress (site : Source.Line) (driver target : String) (f : Source.Signature) : Source.Declaration := Id.run do
   let .slot item :: rest := f.entry | panic! "missing resident parameter"
-  let logical := f.logical.map fun c => {c with edits := c.edits.erase item.name}
   let entry := .slot {item with type := some "word", mode := .read} :: rest
   let rename := fun (part : String) => if part.startsWith (item.name ++ ":") then item.name else part
   let fixExit := fun (e : Source.Exit) => {e with fields := e.fields.map rename}
-  let frame := {f with entry, logical, ok := fixExit f.ok, err := fixExit f.err}
+  let frame := {f with entry, ok := fixExit f.ok, err := fixExit f.err}
   let d := Source.Declaration.worker site driver frame #[]
   let words := ["private","foreign","trusted","nounwind","noescape","proc",driver,
                 "region","edit","-","via",target] ++ d.header.words.drop 3

@@ -42,9 +42,6 @@ def Recovered (q : CheckedProc) (s : Slots) (m : Memory) (i : Nat) (edit : Bool)
     bytes.size = original.size ∧ Restoration bytes edit parent value ∧ Contents parent original ∧
     out.slots = s.set! (source q i) (some value) ∧ Reclaimed m out.mem v.region
 
-private theorem live (here : s[i]! = some v) : liveAt s i = .ok v := by
-  simp only [liveAt,←CallInventory.value_eq_join,here]
-
 theorem recovered (octets : elements? q i = none) (same : source q i = root) (held : Holds q s before) (unique : before.Nodup)
     (on : i ∈ before) (initial : Inventory base m (locals q s before))
     (ran : runOp policy s m (.returnOctets i root edit) = .ok out) : Recovered q s m i edit out := by
@@ -52,9 +49,9 @@ theorem recovered (octets : elements? q i = none) (same : source q i = root) (he
   obtain ⟨data,read,eq⟩ := lent.backed initial unique on
   obtain ⟨⟨value,n⟩,returned,done⟩ := Result.bind_ok ran
   cases done
-  have loan : readByteView s i = .ok v := by simp [readByteView,live lent.descriptor,bind,Except.bind,pure,Except.pure]
+  have loan : readByteView s i = .ok v := readByteView_iff.mpr lent.descriptor
   change (store m).held v.region = some data at read
-  obtain ⟨storage,retired⟩ := returned_exact initial.packed read loan (same ▸ live lent.source) returned
+  obtain ⟨storage,retired⟩ := returned_exact initial.packed read loan (same ▸ liveAt_iff.mpr lent.source) returned
   exact ⟨v,parent,original,data,value,lent,read,eq.trans lent.length.symm,storage,by simpa [Snapshot,octets] using lent.snapshot,by rw [same],retired⟩
 
 /-- The updated array or buffer is decoded from the complete region
@@ -74,13 +71,13 @@ theorem recoveredElements (same : source q i = root) (held : Holds q s before) (
   obtain ⟨data,read,eq⟩ := lent.backed initial unique on
   change (store m).held v.region = some data at read
   obtain ⟨_,closed,_,stored⟩ := ElementLoan.restored ran
-  have loan : readByteView s i = .ok v := by simp [readByteView,live lent.descriptor,bind,Except.bind,pure,Except.pure]
-  obtain ⟨_,retired⟩ := returned_exact initial.packed read loan (same ▸ live lent.source) closed
+  have loan : readByteView s i = .ok v := readByteView_iff.mpr lent.descriptor
+  obtain ⟨_,retired⟩ := returned_exact initial.packed read loan (same ▸ liveAt_iff.mpr lent.source) closed
   refine ⟨_,_,_,_,lent,read,eq.trans lent.length.symm,retired,?_⟩
   cases edit
   · exact stored
   · obtain ⟨w,item,at_,decoded,published⟩ := stored
-    cases Except.ok.inj ((ElementLoan.held closed).symm.trans (same ▸ live lent.source))
+    cases Except.ok.inj ((ElementLoan.held closed).symm.trans (same ▸ liveAt_iff.mpr lent.source))
     cases Except.ok.inj (at_.symm.trans loan)
     obtain ⟨_,stored⟩ := lent.stored
     have ext : v.external := by rw [ByteView.external,stored]; rfl

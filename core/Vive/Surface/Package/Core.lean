@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Signature.ResultTypes
 import Vive.Surface.Package.ABI
 import Vive.Source.Comments
 import Vive.Source.Procedure
@@ -59,8 +60,7 @@ private def Imports.read (s : Imports) (scope : Scope) (path : String) (site : S
 private def checkFrameABI (p : Source.Procedure) (l : ProcedureLayout) (site : String) : Result Unit := do
   let actual := p.frame.formals
   let names := actual.map fun a => if a.live then a.name else a.name ++ "?"
-  let "proc" :: _ :: header ← implementationHeader l names site | unreachable!
-  let expected ← Source.Signature.parse header
+  let expected ← implementationFrame l names site
   let slotsMatch := actual.zip expected.formals |>.all fun (a,e) =>
     a.type == e.type && a.byValue == e.byValue
   unless actual.length == p.frame.entry.length && slotsMatch &&
@@ -140,7 +140,8 @@ def coreSource (scope : Scope) (m : Interface) (layouts : Std.HashMap String ABI
     | "implements" :: n :: "in" :: actuals =>
       let symbol := memberName m.package m.name n
       let some target := layouts[symbol]? | throw s!"{site}: expected implements MEMBER in FORMALS from {m.name}"
-      replacement := String.intercalate " " (← implementationHeader {target.layout with name := n} actuals site)
+      let frame ← implementationFrame target.layout actuals site
+      replacement := String.intercalate " " (["proc",n] ++ frame.render)
       claims := claims.push (n,row.number)
       names := names.push symbol
       if !m.members[n]!.public then hidden := hidden.push symbol

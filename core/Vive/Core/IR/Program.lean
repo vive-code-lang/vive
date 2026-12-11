@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Declarations
+import Vive.Analysis.Associations
 import Vive.Core.SSA.IR
 import Vive.Core.IR.Cleanup
 
@@ -60,20 +62,23 @@ def Checked.findProc? (p : Checked) (name : String) : Option CheckedProc :=
 def Checked.procedure (p : Checked) (name : String) : Result CheckedProc :=
   (p.findProc? name).elim (.error s!"unknown procedure '{name}'") .ok
 
-/-- Index repeated lookups while preserving declaration order for the first match. -/
-def Checked.proceduresByName (p : Checked) : Std.HashMap String CheckedProc :=
-  p.procs.foldr (fun q byName => byName.insert q.decl.name q) {}
-
 @[simp] theorem Checked.findProc?_eq (p : Checked) (name : String) :
     p.findProc? name = p.procs.find? (·.decl.name == name) :=
   List.findM?_id _ _
 
+/-- Project the first body with each name into a shared lookup table. -/
+@[inline] def Checked.indexByName (p : Checked) (value : CheckedProc → α) : Std.HashMap String α :=
+  Analysis.Associations.indexBy (·.decl.name) value p.procs
+
+theorem Checked.indexByName_eq (p : Checked) (value : CheckedProc → α) (name : String) :
+    (p.indexByName value)[name]? = (p.findProc? name).map value := by
+  simp [Checked.indexByName,Analysis.Associations.lookup_indexBy]
+
+def Checked.proceduresByName (p : Checked) : Std.HashMap String CheckedProc :=
+  p.indexByName id
+
 theorem Checked.proceduresByName_eq (p : Checked) (name : String) : p.proceduresByName[name]? = p.findProc? name := by
-  rw [Checked.findProc?_eq,Checked.proceduresByName]
-  induction p.procs with
-  | nil => simp
-  | cons q rest ih =>
-    by_cases h : q.decl.name = name <;> simp [Std.HashMap.getElem?_insert,h,ih]
+  simp [Checked.proceduresByName,Checked.indexByName_eq]
 
 def Checked.entry (p : Checked) (name : String) : Result CheckedProc :=
   (p.findProc? name).elim (.error (if name == "main" then "expected a main procedure" else s!"unknown procedure '{name}'")) pure

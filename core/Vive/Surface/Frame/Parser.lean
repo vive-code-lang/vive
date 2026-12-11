@@ -120,8 +120,6 @@ def RecordShapes.scalarEndpoint? (shapes : RecordShapes) (calls : Callables) :=
   scalarMember? fun ty =>
     if calls.parameters.contains ty then none else shapes.scalar? (calls.nominals.resolve ty)
 
-def wordsUntil (stops : List String) : Compile String := syntaxP <| parseWord stops
-
 def name : Compile Token := syntaxP parseName
 
 def arguments : Compile (List String) := do

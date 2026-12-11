@@ -55,25 +55,34 @@ def resolve (site : Source.Line) (spec stem : String) (params : List String) : C
 def retains (e : Environment) (exit_ : Source.Exit) :=
   exit_.inheritEntry || exit_.fields.contains e.call.inputs.head!.name
 
-/-- A contextual closure inherits all inputs and exits except the receiver.
-    It sees that place through the captured fields instead. -/
-def header (e : Environment) (site : Source.Line) (name : String) : Logical.Header :=
+/-- A contextual closure inherits the method's inputs and exits except for
+    the receiver. With `=>`, a single fresh result is anonymous, so its
+    method name cannot hide a capture. A returned input keeps its name. -/
+def header (e : Environment) (site : Source.Line) (name : String)
+    (expression? : Option (Array Token) := none) : Logical.Header :=
   let f := e.call.frame
   let self := e.call.inputs.head!.name
-  let rest := fun (xs : List String) => xs.filter (· != self)
+  let outputs := e.call.successResults.filter (·.name != self)
+  let key := match outputs with
+    | [out] => if expression?.isSome && !out.live then
+        fun n => if n == out.name then anonymousResult else n
+      else id
+    | _ => id
+  let rest := fun (xs : List String) => xs.filterMap fun n => if n == self then none else some (key n)
   let m := f.logical.get!
-  let logical := {m with edits := rest m.edits, consumed := rest m.consumed, success := rest m.success, failure := rest m.failure}
+  let logical := {m with consumed := rest m.consumed, success := rest m.success, failure := rest m.failure}
   let formals := f.formals.filter (·.name != self)
   let frame : Source.Signature := {
-    entry := formals.map Source.Field.slot, logical := some logical
+    entry := formals.map fun a => .slot {a with name := key a.name}
+    logical := some logical
     ok := {f.ok with fields := rest f.ok.fields}
     err := {f.err with fields := rest f.err.fields}}
   let param := fun (a : Source.Formal) =>
-    ({name := a.name, ty := a.type.get!, mode := (e.call.mode a).parameter} : Logical.Parameter)
+    ({name := key a.name, ty := a.type.get!, mode := (e.call.mode a).parameter} : Logical.Parameter)
   {declaration := Source.Declaration.worker site name frame #[]
    inputs := e.call.inputs.tail!.map param
-   outputs := ((e.call.successResults.filter (·.name != self)).map param)
-   failure := logical.failure, expression := #[]}
+   outputs := outputs.map param
+   failure := logical.failure, expression := expression?.getD #[]}
 
 /-- The adapter lends fields for a reusable call and opens a consuming
     environment exactly once. Refusal may restore it if the method says so. -/
@@ -134,14 +143,13 @@ end Environment
 
 def signature (sig : Source.Signature) (captures : List Capture) (env : Option Environment) : Source.Signature :=
   let fields := captures.map fun x => Source.Field.slot {
-    name := x.name, type := some x.ty, live := true, mode := if x.mode == .read then .read else .place }
+    name := x.name, type := some x.ty, live := true, mode := if x.mode == .read then .read else if x.mode == .edit then .edit else .place }
   let exit := fun (e : Source.Exit) (ok : Bool) =>
     let keep := env.any fun ctx => ctx.retains (if ok then ctx.call.frame.ok else ctx.call.frame.err)
     let retained := (captures.filter fun x => keep || x.mode != .take).map (·.name)
     if e.inheritEntry && retained.length == fields.length then e
     else ⟨false,e.tokens sig.entry ++ retained⟩
   let logical := sig.logical.map fun m => {m with
-    edits := m.edits ++ (captures.filter (·.mode == .edit)).map (·.name)
     consumed := m.consumed ++ (captures.filter (·.mode == .take)).map (·.name)}
   {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false, logical}
 

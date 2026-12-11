@@ -13,9 +13,9 @@ structure Reader where
   src : Selection.Inputs
   input : Checked
 
-def report (files : Option Source.Files) (input : Checked) : Reader :=
-  let catalog := match files with
-    | some f => fileCatalog f input
+def report (source : Option FileSource) (input : Checked) : Reader :=
+  let catalog := match source with
+    | some s => s.catalog input
     | none => Catalog.ofProgram input fun _ => .ok none
   ⟨false,catalog,Selection.standalone input,input⟩
 

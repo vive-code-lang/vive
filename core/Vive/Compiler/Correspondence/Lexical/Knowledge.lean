@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Dominance
 import Vive.Core.Reference.Provider.Execution
+import Vive.Core.Difference.Plan
 import Vive.Core.Difference.Reference
 
 /-! The selected graph can forward an operand through a copy. Recover

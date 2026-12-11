@@ -30,6 +30,8 @@ def receiver (source : Ty) (tail : List Ty) (entry : Ty × String) : Option Call
       row.families.map (family source) ++ row.receivers.filterMap (receiver source c.2.tail)
   | _,_ => []
 
+def recipes (p : Checked) (c : Call) := c :: alternatives (routes p) c
+
 @[macro_inline] def addCall (reader : InstanceReader) (caller : String) (edges : List Edge) (call : Call) :
     Result (List Edge) := do
   let callee ← reader.procedure call.1
@@ -40,7 +42,7 @@ end Vive.Core.TypeGrowth
 namespace Vive.Core
 
 /-- Parameter constraints from direct and late-bound call sites, in diagnostic order. -/
-def Checked.nativeEdges (p : Checked) : Result (List TypeGrowth.Edge) :=
+@[inline] def Checked.nativeEdges (p : Checked) : Result (List TypeGrowth.Edge) :=
   let reader := p.instanceReader
   let rows := TypeGrowth.routes p
   p.procs.foldlM (init := []) fun edges caller => do
@@ -50,8 +52,5 @@ def Checked.nativeEdges (p : Checked) : Result (List TypeGrowth.Edge) :=
       let more := TypeGrowth.alternatives rows site
       if more.isEmpty then return edges
       more.foldlM (init := edges) fun es c => TypeGrowth.addCall reader caller.decl.name es c
-
-def finiteNativeInstantiations (p : Checked) : Result Unit := do
-  TypeGrowth.check (← p.nativeEdges)
 
 end Vive.Core

@@ -2,7 +2,7 @@ import Vive.Analysis.Membership
 import Vive.Core.HostEntry
 import Vive.C.Word
 import Vive.Core.Requirements.Structural
-import Vive.Identifier
+import Vive.Core.Native.HostABI.Symbols
 import Vive.Core.OwnerHeaders.Effects
 import Vive.Core.ByteLayout
 import Vive.Core.CLayout.Types
@@ -181,17 +181,6 @@ def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
   return {code := definition entry embedded signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n" ++ finish ++ "\n}",
           signature, prototype? := some api, typedHeader, emitHeader := !embedded}
 
-def checkSymbol (symbol : String) (runtimeLinked : Bool) : Result Unit := do
-  let stem := "vive_"
-  unless symbol.startsWith stem && symbol != stem && Identifier.valid symbol do
-    throw "export symbol must be an ASCII C identifier starting with 'vive_'"
-  if runtimeLinked then
-    let runtime := ["procedure", "ctz", "copy", "init", "dispose", "allocate", "grow", "release",
-      "forget_saved", "save", "restore", "init_private", "issue", "retire", "heap_enabled", "allocation_allowed", "allocation_policy",
-      "swap_banks", "copy_cells", "record_receipt", "collect_receipts", "fork", "blocking_fork", "parallel",
-      "branch", "cancel", "ack", "delivered", "channel_io_ok", "config", "report_rows", "report"]
-    if runtime.contains (symbol.drop stem.length) then throw s!"export symbol '{symbol}' is reserved by the native runtime"
-
 /-- All host entries place the bank before the worker's formal parameters.
     The checked input plan determines which arguments travel by value. -/
 @[inline] def workerInvocation (m : Module) (name : String) (bankArgs : List String)
@@ -272,7 +261,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let entry := proc.decl
   let copied := entry.args.head?.any fun s => s.live && s.ty == .owner
   checkEdits module proc
-  checkSymbol symbol (module.frames.banked entry.name || copied)
+  checkSymbol symbol (copied || module.frames.runtime)
   if copied then
     let target := module.symbol entry.name
     let mayFault := module.faulty.contains entry.name

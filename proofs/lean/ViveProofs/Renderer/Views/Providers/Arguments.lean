@@ -9,7 +9,6 @@ import ViveProofs.Renderer.Views.Group.States
 namespace ViveProofs.Renderer.Views.Providers
 open Vive Core Core.Reference Native.ViewC.Providers
 open Core.Native.ScalarC.Hosted (ports Port Writes produce)
-open SlotTransfer (actuals)
 open FrameOccupancy.Composition (Inputs)
 open C.Views.Provider (cells loaded)
 open C.Views.Call (Route)
@@ -18,7 +17,7 @@ variable {p : Checked} {ds texts : List String} {f : Native.ViewC.Group.Member p
 variable (b : Binding reg ds f loc q xs y n)
 
 abbrev profile := ports b.adapter.proc.decl
-abbrev Frame (s : Slots) := Inputs p.records b.adapter.proc.decl (actuals s xs)
+abbrev Frame (s : Slots) := Inputs p.records b.adapter.proc.decl (gatherArgs s xs)
 
 theorem source_slot (has : b.routes[j]? = some r) : xs[j]? = some r.slot := by
   simp [←b.copies.1,has]
@@ -38,7 +37,7 @@ variable (st : FrameStore f.worker m s c) (frame : Frame b s)
 include st frame
 
 theorem live (has : b.routes[j]? = some r) (port_ : (profile b)[j]? = some port) (input : port.initial) :
-    ∃ x, (actuals s xs)[j]! = some (.word x) ∧ C.Views.readWord c r.slot = some x := by
+    ∃ x, (gatherArgs s xs)[j]! = some (.word x) ∧ C.Views.readWord c r.slot = some x := by
   unfold profile ports at port_
   rw [List.getElem?_map] at port_
   obtain ⟨arg,pos,rfl⟩ := Option.map_eq_some'.mp port_
@@ -54,7 +53,7 @@ theorem live (has : b.routes[j]? = some r) (port_ : (profile b)[j]? = some port)
     simp only [readArg,liveAt,held,pure,Except.pure,bind,Except.bind]
   exact st.word read (.inr (C.Views.Call.addressable b.placed (List.mem_of_getElem? has)))
 
-theorem incoming : Hosted.Incoming (profile b) (actuals s xs) (cells c b.routes) := by
+theorem incoming : Hosted.Incoming (profile b) (gatherArgs s xs) (cells c b.routes) := by
   intro j port found
   obtain ⟨r,has⟩ := route_of b found
   refine ⟨(C.Views.readWord c r.slot).map (fun x => (x.toNat : Int)),?_,?_⟩

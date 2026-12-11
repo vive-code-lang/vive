@@ -21,7 +21,7 @@ theorem Authored.transfer (h : Authored units env w f) (pair : bodyView g = body
   exact ⟨m.decl,m.path,m.body,m.params,m.keeps⟩
 
 private theorem unique (h : Effects.Link.DistinctNames (Effects.Link.workNames ws)) : UniqueNames ws :=
-  fun _ a _ b same => Effects.Link.unique_key _ _ h.unique (Array.mem_toList.mpr a) (Array.mem_toList.mpr b) same
+  fun _ a _ b same => Effects.Link.unique_array_key h.unique a b same
 
 private theorem original (h : Effects.Link.DistinctNames (Effects.Link.workNames ws)) (mem : w ∈ ws) :
     Original w.decl.name.text :=

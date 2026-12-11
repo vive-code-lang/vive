@@ -61,10 +61,10 @@ end Consumes
 local macro "consuming" extra:term,* : tactic =>
   `(tactic| parser_motion [Consumes.first, Consumes.next, Consumes.cond, Consumes.discard, Consumes.take,
     Consumes.expect, Consumes.identifier, Consumes.error, Consumes.syntaxError, forward.expression, forward.argument,
-    forward.block, forward.statement, forward.operators, forward.postfixes, $[$extra:term],*])
+    forward.block, forward.branchBody, forward.statement, forward.operators, forward.postfixes, $[$extra:term],*])
 
 theorem consumes_reference : Consumes reference := by
-  unfold reference referenceFields
+  unfold reference referenceFields dottedFields
   consuming
 
 theorem consumes_typeRef : Consumes typeRef := by
@@ -82,7 +82,7 @@ theorem consumes_expression (m) : Consumes (expression m) := by
 
 theorem consumes_statementFrom (tok) : Consumes (statementFrom tok) := by
   rw [statementFrom.eq_def]
-  simp only [Vive.Surface.Parser.assignmentOp]
+  simp only [Vive.Surface.Parser.replacement, Vive.Surface.Parser.assignmentOp]
   split <;> consuming
 
 theorem consumes_statement : Consumes statement := by

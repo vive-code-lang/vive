@@ -25,7 +25,7 @@ abbrev Wrapped (p : Checked) (q : CheckedProc) (x : Input) (k : Kind) (n : Nat) 
 
 theorem Refused.miss (t : Refused w x) :
     Invocation p q x (x.args k n) oracle host result m final ↔ Miss x k n host result m final := by
-  have pub := t.same.project (n:=n) ⟨x,empty⟩
+  have pub := (world n ⟨x,empty⟩).prefix t.same
   rw [Given.input] at pub
   have same (r) : Provider.Execution p x.policy oracle (Machine.frame q (x.args k n)) [] x.mem host r m final ↔
       r = .returned false t.frame.slots ∧ m = x.mem ∧ final = host :=

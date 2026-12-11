@@ -14,7 +14,9 @@ Each [metadata row](README.md#bind-a-provider) grants authority to dispose of
 one `opaque` declaration in its canonical declaring module. The
 [grant checker](../../Vive/Core/HostOwned.lean) requires a unique declaration,
 a Rust type path, a nonzero size divisible by the power-of-two alignment, and
-a valid C symbol for drop. The path can name an external crate or a type
+a valid C symbol for drop. The [attachment proof](../../../proofs/lean/ViveProofs/Typing/Producer/Configurations.lean)
+identifies the matching declaration for each grant and shows that only the
+requested bindings change. The path can name an external crate or a type
 such as `crate::doc::Doc`. Build the wrapper against that exact type and link
 the provider artifact from which you read its target size and alignment.
 The [renderer](render_rust.py) emits Rust assertions for these numbers. The
@@ -45,7 +47,9 @@ apply to the selected method and its callees. [Admission](../../Vive/Core/HostOw
 Export the following C functions from the provider. Replace
 `TYPE_SPECIFIC_DROP` with the drop symbol from the metadata row for each type.
 The exporter reports a conflict if the symbol collides with a generated raw
-method, typed method or control disposer.
+method, typed method or control disposer. If any method needs the
+[frame runtime](../../runtime/runtime.h), its declarations also reserve
+their names across the owning bundle.
 
 ```c
 void *vive_host_allocate(size_t bytes, size_t alignment);

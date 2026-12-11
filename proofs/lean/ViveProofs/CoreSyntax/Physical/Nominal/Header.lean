@@ -2,6 +2,7 @@
 import Vive.Frontend.Nominal
 import ViveProofs.CoreSyntax.Physical.Nominal.Start
 import ViveProofs.CoreSyntax.Physical.Nominal.Members
+import ViveProofs.CoreSyntax.Types.Builtins
 import ViveProofs.CoreSyntax.Types.Declaration
 
 /-! Reading a classified nominal header determines the visibility
@@ -12,8 +13,7 @@ open Vive.Core (TypeExpr reservedTypeName)
 open Header (bind_iff)
 
 def TypeName (s : String) :=
-  Header.Name s ∧ TypeExpr.builtinAtom s = none ∧
-    s ∉ ["view","mutview","array","range","destinations","destination","cell","buffer","slots","compact","ref","slice","mutslice"]
+  Header.Name s ∧ TypeExpr.builtinAtom s = none ∧ s ∉ Types.compoundNames
 
 theorem name_iff : RecordSource.typeName input = .ok name ↔ TypeName input ∧ input = name := by
   simp only [RecordSource.typeName,bind_iff,Header.identifier_iff]
@@ -22,10 +22,10 @@ theorem name_iff : RecordSource.typeName input = .ok name ↔ TypeName input ∧
     split at run
     · contradiction
     · rename_i no
-      simp [reservedTypeName] at no
+      simp [Types.reserved_eq] at no
       exact ⟨⟨valid,no.1,by simpa using no.2⟩,Except.ok.inj run⟩
   · rintro ⟨⟨valid,atom,compound⟩,rfl⟩
-    have no : reservedTypeName input = false := by simp [reservedTypeName,atom,compound]
+    have no : reservedTypeName input = false := by simp [Types.reserved_eq,atom,compound]
     exact ⟨_,⟨valid,rfl⟩,by simp [no]; rfl⟩
 
 def build (path : String) (ln : RecordHeader) (mods : Modifiers) (k : Kind) (n : String) (ps fs : List String) : RecordSource :=

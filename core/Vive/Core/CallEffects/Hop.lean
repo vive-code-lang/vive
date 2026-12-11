@@ -65,6 +65,6 @@ theorem located (h : Hop) (ok : h.worker.violation? policy native = .ok none)
       simp [pc_eq,CheckedProc.filterMapReachable,CheckedProc.bodyFlow_local local_,flow,bind,Except.bind,rows,pure,Except.pure,Except.toOption]
   refine .inr ⟨?_,foreign,n,ts,cb,dst.symm⟩
   rw [pc_eq,CheckedProc.filterMapReachable,CheckedProc.bodyFlow_callback foreign]
-  simp [bind,Except.bind,Except.toOption,pure,Except.pure,ProcFlow.selectLive,Id.run]
+  simp [bind,Except.bind,Except.toOption,pure,Except.pure,ProcFlow.selectLive_eq]
 
 end Vive.Core.CallRestrictions.Hop

@@ -874,7 +874,9 @@ uses the caller's three views by name.
 
 ### Convert between integers and floats
 
-`i64_to_f64` interprets a word as a two's-complement integer and rounds to the nearest binary64 value, ties to even. Zero produces +0. Modular subtraction gives the exact magnitude of `INT64_MIN`. Sign-extend narrower signed inputs to 64 bits first. Native callers use the IEEE export and environment requirements. [Source](int_float.vive) · [Bit-exact checks](../bench/ieee/signed64/check.py) · [IEEE execution profile](../design/ieee/README.md)
+`i64_to_f64` interprets a word as a two's-complement integer and rounds to the nearest binary64 value, ties to even. Zero produces +0. Modular subtraction gives the exact magnitude of `INT64_MIN`. Sign-extend narrower signed inputs to 64 bits first. Native callers use the IEEE export and environment requirements. [Source](int_float.vive) · [IEEE execution profile](../design/ieee/README.md)
+
+From a built `core/` checkout, run `python3 bench/ieee/signed64/check.py --out /tmp/vive-signed64`. The [runner](../bench/ieee/signed64/check.py) checks the [Reference proof](../bench/ieee/signed64/Signed.lean) against the library source and compares Reference and native results to an independent bit oracle. The native probes require Clang 18 and GCC 13.
 
 Select the `float_int` standard module for checked binary64 conversions to unsigned words. `f64_ceil_u64(x)?` rounds toward positive infinity and `f64_trunc_u64(x)?` rounds toward zero. Both zeros and values strictly between −1 and 0 yield zero. NaNs, infinities, values at or below −1 and values at or above 2⁶⁴ refuse with no result. Both procedures read the stored bits and require no foreign grant or specific host rounding mode. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/integer.py)
 

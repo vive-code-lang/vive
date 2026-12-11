@@ -100,7 +100,7 @@ theorem simple_sound [Resources] (seen : Matches records args a s)
     · rename_i child narrowed
       obtain ⟨_,_,formed⟩ := Option.bind_eq_some.mp narrowed
       refine seen.put dst ⟨_,rfl,?_⟩
-      rw [(ByteView.window_within formed).1]
+      rw [(ByteView.window_within formed).region]
       exact permits.window _ v rfl held
     · exact ⟨_,rfl,seen⟩
   case releaseEmpty src =>

@@ -2,6 +2,7 @@ import Vive.Core.HostEntry
 import Vive.Core.SSA.Build
 import Vive.Core.KeyLower
 import Vive.Core.Reference.Scheduler
+import Vive.Core.Reference.ObjectCodec.Carrier
 
 /-! Host entries for the reference machine prepare checked procedures and run
     them with scalar, borrowed or opaque inputs. -/
@@ -11,6 +12,7 @@ namespace Vive.Core
 inductive HostInput where
   | boolean (b : Bool) | text (s : String) | record (name : String) (fields : List HostInput) | slice (items : List HostInput)
   | word (n : UInt64) | span (words : Subarray UInt64) | bytes (data : ByteArray) | mutbytes (data : ByteArray)
+  | fp (p : IEEE.Precision) (bits : IEEE.Raw p)
 
 structure RunReport where
   ok : Bool
@@ -114,6 +116,9 @@ def bindHostInput (p : Checked) (ty : Ty) (input : HostInput)
       values := values.push v
       memory := next
     return (.slice values 0 values.size,memory)
+  | .fp p, .fp q bits =>
+    unless p == q do throw s!"expected {p.spelling} host input"
+    return (.fp q bits,regions)
   | _, _ => throw s!"expected {ty.spelling} host input"
 termination_by sizeOf input
 decreasing_by
@@ -144,7 +149,7 @@ decreasing_by
 @[inline] def HostEntry.report (entry : HostEntry) (stop : Stop) (mem : Memory) : Result (RunReport × Array ByteArray) := do
   let (ok, words, fault) ← match stop with
     | .returned true slots => do
-      let words ← entry.outputs.mapM fun (s,i) => do return (s.name, ← readInteger slots (.reg i))
+      let words ← entry.outputs.mapM fun (s,i) => do return (s.name, ← readScalar slots i)
       pure (true, words, none)
     | .returned false _ => pure (false, [], none)
     | .fault message => pure (false, [], some message)

@@ -19,9 +19,8 @@ def marker (name : String) (ts : Tokens) : Option Tokens := do
 
 def action (ts : Tokens) : Option (Action × Tokens) := do
   if let some (t,rest) := Packed.parse ts then return (.packed t,← marker t.success rest)
-  if let some (t,rest) := Transfer.parse ts then
-    let (before,_) ← Transfer.preamble ts
-    return (.byte (before.map Prod.fst) t,← marker t.success rest)
+  if let some ((test,t),rest) := Transfer.parseWith Prod.mk ts then
+    return (.byte test t,← marker t.success rest)
   if let some (s,rest) := Call.Parser.call ts then return (.call s,← marker s.yes rest)
   let (p,e,rest) ← word ts
   let tail ← match Scalar.Parser.jump rest with

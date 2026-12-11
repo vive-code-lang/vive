@@ -22,7 +22,7 @@ When the first pass succeeds, the solver need not build a separate
 group for this site. Disable both passes to see the length check in C.
 Ordinary compilation drops the trace after validation.
 
-For a retained check, inspect the guaranteed gap on each incoming edge. A null gap means the solver has no certified lower bound for that pair. With `--json`, the report includes the required inequality, the producer of the proof and the solver's certificate, edge and visit counts. Requesting extra projections can increase memory use. See the [compiler scaling study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#evidence-limits).
+For a retained check, inspect the guaranteed gap on each incoming edge. A null gap means the solver has no certified lower bound for that pair. With `--json`, the report includes the required inequality, the producer of the proof and the solver's certificate, edge and visit counts. The report counts projections once if they track the same words and extents and use the same sequence of widening thresholds at loop backedges. Requesting extra projections can increase memory use. See the [compiler scaling study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#evidence-limits).
 
 ## Build a batch before reading its prefix
 
@@ -237,18 +237,26 @@ out=$(mktemp -d)
 ./dev opt replay "$out/short.vir" --emit c --out "$out/short.c"
 ```
 
-A `.vir` contains editable JSON with the linked declarations, module choices, typed worker frames, entry and exit occupancy, and instruction blocks with success and refusal edges. The original source files can be removed. Replay checks declarations and frame layouts, admits the edited graph, and recomputes SSA identities and optimizer facts using the current compiler. Supply trusted native grants at replay time.
+A `.vir` contains editable JSON with the linked declarations, module choices, typed worker frames, entry and exit occupancy, and instruction blocks with success and refusal edges. Capture derives the frames and saves the module texts from the same admission. The original files can then be removed. Replay checks the embedded declarations and frame layouts, admits the edited graph, and recomputes SSA identities and optimizer facts using the current compiler. Supply trusted native grants at replay time.
 
 | Change | How to make it |
 | --- | --- |
 | Replace one instruction | `./dev opt edit FILE.vir --proc NAME --at PC --replace 'INSTRUCTION' --out NEW.vir`. Copy the saved slot names, including `%0` or ``#`result`` for a generated place. Single quotes keep the backtick literal in the shell. Admission can insert cleanup and renumber PCs. |
-| Change control flow | Edit block edges in the JSON, then replay it. |
+| Change control flow | Set the block’s `success` and `refusal` PCs in the JSON, then replay it. For `branch`, these PCs replace the two displayed source labels. |
 | Change a declaration, type, frame layout or capability | Edit the saved module text. Run `./dev opt refresh FILE.vir --out NEW.vir` to regenerate frames. |
 | Preserve a decision | `--keep proved` or `--keep kept` follows one access by source location as PCs change, preserving its inequality and deciding pass. |
 | Preserve a failure | `--keep mismatch` follows the first differing stage, field and kind, including a mutable byte offset, exit direction or native process exit code. |
 | Preserve an application-specific symptom | `--oracle /path/to/executable` passes the candidate, root and input arguments to an external test. Exit 0 keeps the candidate, exit 1 discards it, and any other code reports an oracle failure. |
 
-When the saved blocks match the linked declarations, the reducer first tries removing source ranges. It checks each changed source and regenerates its frames. It then tries removing blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact. An oracle can run `core/.lake/build/bin/vive opt replay PATH ROOT` directly.
+An unchanged layout query keeps its resolved type, and a literal lookup keeps its table from the embedded source. To change the type or table, edit the module and run `opt refresh`.
+
+An edited call follows the [Core call policies](../spec/SPEC.md#isolated-calls-and-permitted-effects). For example, `call.permit[read@fd] read_fd with fd` allows a read on input 0. The `with` marker is optional here. Use `call.isolated` to require an isolated callee. The [frame reader](../Vive/Compiler/Opt/Frame.lean) preserves these policies when translating block edges back into Core.
+
+In `call f with with else`, the first `with` is the marker and the next two words name slots. A window such as `data[i,2]` reads `i` in the caller’s body, including any updates to a value parameter.
+
+When the saved blocks match the linked declarations, the reducer first tries removing source ranges. It checks each changed source and regenerates its frames. It then tries removing blocks and checks each candidate against the last accepted declarations. If the input already has graph edits, reduction starts with the edited blocks and keeps the source intact.
+
+With `--keep mismatch`, the reducer runs Reference first. If the expectation rules out the saved symptom, it skips the native build. It runs both executors on each accepted candidate. An oracle can run `core/.lake/build/bin/vive opt replay PATH ROOT` directly.
 
 ## Compare behavior and measure performance
 
@@ -261,9 +269,9 @@ packet=hex:4f707573486561640102380180bb0000000000
 ./dev probe core/tests/fixtures/media/opus.vive opus_head "$packet" 0 18 --expect '{"status":"err","result":null}'
 ```
 
-For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, the result is null. In both reports, `match` should be true. The probe compares Reference with a public C entry compiled by `CC`. Like `vive run FILE NAME`, it accepts decimal integers, `true` or `false`, `hex:` byte pairs and `span:` comma-separated words.
+For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, the result is null. In both reports, `match` should be true. The probe compares Reference with a public C entry compiled by `CC`. For workers that use saved words or thread launch, it also links [the frame runtime](../runtime/runtime.c). Use `--runtime DIR` to select the directory containing the headers and that source file. Like `vive run FILE NAME`, it accepts integers, decimals or `bits:WORD` for floats, `true` or `false`, `hex:` byte pairs and `span:` comma-separated words.
 
-The probe compares the exit, integer results on success and byte edits on either exit. On refusal it checks that every output pointer still holds the sentinel, even for a slot returned on both exits inside the program. See [named host results](../bench/host-results/README.md). An application with external providers may need its own oracle.
+The probe compares the exit, scalar results on success and byte edits on either exit. It compares floating results bit for bit. For example, `0.0 / 0.0` can give quiet NaNs of opposite signs. A mismatch there can be a [permitted arithmetic result](../design/ieee/README.md). Bit transport must preserve the entire payload. On refusal it checks that every output pointer still holds the sentinel, even for a slot returned on both exits inside the program. See [named host results](../bench/host-results/README.md). An application with external providers may need its own oracle.
 
 ### Reproduce a wrong result
 
@@ -317,4 +325,4 @@ Use `--core-library FILE` to supply a provider. For value functions, `--calls sh
 
 With `--line N`, mapped comparisons also carry guard decisions and operand bounds. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
 
-Run `./dev check optimizer bounds` to exercise the optimizer tools and byte bounds in one build. To rerun only the optimizer decisions on the checked fixture, use `./dev check optimizer --match Decisions.lean`. For Surface shifts, run `./dev check surface --test component.test_shifts`. See the [test map](../../docs/repository-architecture.md#test-locations-and-entry-points) and [Surface test guide](../../surface/TESTING.md).
+Run `./dev check optimizer bounds` to exercise the optimizer tools and byte bounds in one build. Use `./dev check optimizer --match optimizer_replay.py` for [block edits and linked replay](../tests/integration/optimizer_replay.py) or `./dev check optimizer --match Decisions.lean` for optimizer decisions on the checked fixture. For Surface shifts, run `./dev check surface --test component.test_shifts`. See the [test map](../../docs/repository-architecture.md#test-locations-and-entry-points) and [Surface test guide](../../surface/TESTING.md).

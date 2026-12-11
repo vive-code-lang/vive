@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Expressions.Progress.Interruption
 import ViveProofs.Expressions.Progress.Supplier
 
 /-! The same requests can block, and the same completed invocations

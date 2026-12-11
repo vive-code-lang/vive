@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Image
+import Vive.Compiler.Package.Frames
+import Vive.Compiler.Package.Normalized
 import Vive.Compiler.Package.ABI
 import Vive.Core.Check.Admission
 import Vive.Core.Check.Declarations
@@ -9,7 +10,7 @@ import Vive.Core.Methods.Rows
 /-! Merge dependency images, validate the shared record catalog and open its
     workers against the combined signature table. -/
 namespace Vive.Compiler.Package
-open Core Lean
+open Core
 
 def mergeTargets [BEq α] [BEq β] (name : String) (old incoming : List (α × β)) :
     Result (List (α × β)) := do
@@ -37,25 +38,26 @@ def mergeMethods (units : List Unit) : Result MethodTable := do
 /-- Combine two copies of one member from separate dependency paths. -/
 def Member.merge (old m : Member) : Result Member := do
   let n := m.signature.name
-  unless toJson old.signature == toJson m.signature && toJson (canonicalGrants old.abi) == toJson (canonicalGrants m.abi) &&
+  unless Normalized.procedure old.signature == Normalized.procedure m.signature &&
+      canonicalGrants old.abi == canonicalGrants m.abi &&
       old.withoutRefusal == m.withoutRefusal && old.requirements == m.requirements do
     throw s!"conflicting package procedure '{n}'"
   if let some a := old.body then
     if let some b := m.body then
-      unless toJson a == toJson b do throw s!"conflicting checked definitions of '{n}'"
+      unless Normalized.body a == Normalized.body b do throw s!"conflicting checked definitions of '{n}'"
   if let some a := old.effects then
     if let some b := m.effects then unless a == b do throw s!"conflicting effects for '{n}'"
   return {old with body := old.body.orElse (fun _ => m.body), effects := old.effects.orElse (fun _ => m.effects)}
 
 /-- Prebuilt libraries may carry the same dependency. Merge equal declarations
     once and keep an available body. Distinct definitions never share a name. -/
-def unionBy [ToJson α] (items : List α) (name : α → String) : Result (List α) := do
+def unionBy [BEq β] (items : List α) (name : α → String) (value : α → β) : Result (List α) := do
   let mut seen : Std.HashMap String α := {}
   let mut out := #[]
   for item in items do
     let n := name item
     if let some prev := seen[n]? then
-      unless toJson prev == toJson item do throw s!"conflicting package declaration '{n}'"
+      unless value prev == value item do throw s!"conflicting package declaration '{n}'"
     else
       seen := seen.insert n item
       out := out.push item
@@ -70,7 +72,7 @@ def headerContract (h : Source.Module) : Source.Module :=
     {d with procedure := d.procedure.map fun p => {p with frame.providerMethod? := none}}}
 
 def unionHeaders (headers : List Source.Module) : Result (List Source.Module) :=
-  @unionBy Source.Module ⟨fun h => toJson (headerContract h)⟩ headers (fun h => h.file.getD "")
+  unionBy headers (fun h => h.file.getD "") (Normalized.header ∘ headerContract)
 
 def coalesce (units : List Unit) : Result Unit := do
   let mut members : Std.HashMap String Member := {}
@@ -86,9 +88,9 @@ def coalesce (units : List Unit) : Result Unit := do
       members := members.insert n m
   return {
     headers := ← unionHeaders (units.flatMap (·.headers))
-    records := ← unionBy (units.flatMap (·.records)) (·.name)
-    slices := ← unionBy (units.flatMap (·.slices)) (·.source.name)
-    residents := ← unionBy (units.flatMap (·.residents)) Prod.fst
+    records := ← unionBy (units.flatMap (·.records)) (·.name) id
+    slices := ← unionBy (units.flatMap (·.slices)) (·.source.name) Normalized.slice
+    residents := ← unionBy (units.flatMap (·.residents)) Prod.fst id
     methods := ← mergeMethods units
     members := order.toList.map (members[·]!) }
 

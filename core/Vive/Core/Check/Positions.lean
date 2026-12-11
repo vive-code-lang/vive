@@ -24,30 +24,11 @@ theorem Check.readOpening_source (ok : readOpening d s i = .ok u) : requireState
 def Check.newValue (d : Proc) (slot : Nat → Slot) (s : Live) (i : Nat) : Result Unit := do
   unless (slot i).canForget do requireState d s i false
 
-namespace Check.TransferScope
-
-/-- Resolve lenders and projections through one name table. Procedures
-    with no declared origins never build the table. -/
-abbrev resolveLoan (c : TransferScope) := declaredLoan c.decl
-
-private def indexedLoan (c : TransferScope) (ns : LoanOrigin String) :
-    Result (LoanOrigin Nat (Option Nat)) :=
-  ns.mapM (fun name => requireSlot name c.names.get.val[name]?) (fun _ => none)
-
-@[csimp] private theorem resolveLoan_eq : resolveLoan = indexedLoan := by
-  funext c ns
-  have same : (fun name => requireSlot name c.names.get.val[name]?) = slotIndex c.decl := by
-    funext name
-    rw [c.names.get.property,SlotNames.index_eq]
-  simp only [indexedLoan,same,resolveLoan,declaredLoan]
-
-end Check.TransferScope
-
 def Check.borrowState (scope : TransferScope) (s : Live) (dst src : Nat) (field : Option Nat := none)
     (otherSources : List Nat := []) : Result SlotState := do
   let slot := scope.slot dst
   let some declared := slot.origins | return .fromOrigins src otherSources field
-  let origins ← scope.resolveLoan declared
+  let origins ← scope.names.resolve declared
   let homes := WindowHomes.ofSlots scope.slot scope.program.records
   unless (src :: otherSources).all (homes.accepts slot.ty.isWindow s origins.roots) do
     throw s!"reference result '{slot.name}' must derive from '{String.intercalate "|" declared.roots}'"
@@ -60,16 +41,16 @@ def Check.borrowState (scope : TransferScope) (s : Live) (dst src : Nat) (field 
 /-- A nested position retains the wrapper's exact view or its declared field
     projection. Both associations are checked before native code is emitted. -/
 def Check.nestedPositions (p : Program) (d : Proc) (s : Live) (wrapper root : Nat)
-    (fields : List Nat) : Result (List (Nat × Nat)) := do
+    (fields : List Nat) (names : LoanNames d := {}) : Result (List (Nat × Nat)) := do
   -- An ordinary payload has no scope origin. This also avoids resolving
   -- the record for the common case of a plain anchored position.
-  let members := fields.filter fun i => (slotAt d i).origins.isSome && !(slotAt d i).ty.isLoan
+  let members := fields.filter fun i => (names.slot i).origins.isSome && !(names.slot i).ty.isLoan
   if members.isEmpty then return []
-  let .named name _ := (slotAt d wrapper).ty | throw "expected scoped wrapper"
+  let .named name _ := (names.slot wrapper).ty | throw "expected scoped wrapper"
   let r ← findRecord p name
   members.mapM fun inner => do
-    let some childName := (slotAt d inner).exactRoot? | throw "nested position must name its exact view"
-    let child ← slotIndex d childName
+    let some childName := (names.slot inner).exactRoot? | throw "nested position must name its exact view"
+    let child ← names.index childName
     if r.anchorField.isNone then ScopedRecords.checkSource (.borrowed child) root
     else
       let some (index, _) := r.rootProjection? p.records | throw "expected scoped projection"
@@ -97,19 +78,19 @@ def Check.checkPayloads (scope : TransferScope) (s : Live) (root : Nat) (fields 
       throw s!"{kind} payload must derive from '{(scope.slot root).name}'"
 
 /-- A view is named by a field actually present in the payload. -/
-@[inline] def Check.pairedField? (d : Proc) (fields : List Nat) (i : Nat) : Option (Nat × String) := do
+@[inline] def Check.pairedField? (d : Proc) (fields : List Nat) (i : Nat) (names : LoanNames d := {}) : Option (Nat × String) := do
   let member ← fields[i]?
-  return (member, ← (slotAt d member).exactRoot?)
+  return (member, ← (names.slot member).exactRoot?)
 
 /-- Packing and unpacking route each nested position through its own declared
     view. The order comes from the two named fields, not their nominal types. -/
 def Check.pairedMembers (p : Program) (d : Proc) (wrapper left right : Nat)
-    (fields : List Nat) : Result (List (Nat × Nat)) := do
-  let .named name _ := (slotAt d wrapper).ty | throw "expected paired record"
+    (fields : List Nat) (names : LoanNames d := {}) : Result (List (Nat × Nat)) := do
+  let .named name _ := (names.slot wrapper).ty | throw "expected paired record"
   let some roles := (← findRecord p name).productBindings left right | throw "expected paired fields"
   roles.mapM fun (i,root) => do
-    let some (member,view) := pairedField? d fields i | throw "paired field must name its exact view"
-    unless (← slotIndex d view) == root do throw "paired field belongs to a different view"
+    let some (member,view) := pairedField? d fields i names | throw "paired field must name its exact view"
+    unless (← names.index view) == root do throw "paired field belongs to a different view"
     return (member,root)
 
 /-- Open the payload fields and retain an owning or scoped partition
@@ -123,7 +104,7 @@ def Check.openPayload (scope : TransferScope) (s : Live) (src : Nat) (fields : L
     if let .named n _ := (slot src).ty then
       let r ← findRecord p n
       if keepsOwner r || r.isScoped then
-        state := state.set! src (.partitioned ((List.range s.size).filter (s[src]!.retains ·)) (keepsOwner r))
+        state := state.set! src (.partitioned (SlotState.orderedParents s.size s[src]!.parents) (keepsOwner r))
   return fields.foldl (fun a i => mark a i true) state
 
 /-- Establish the retained origins of positions and borrowed fields. -/
@@ -133,34 +114,30 @@ def Check.openPositions (scope : TransferScope) (s opened : Live) (src : Nat) (f
   let p := scope.program
   let d := scope.decl
   if let some named := (slot src).origins then
-    let origins ← scope.resolveLoan named
+    let origins ← scope.names.resolve named
     let parent := origins.first
     if let .product _ second := origins then
       ScopedRecords.checkPair s[src]! parent second
-      let bindings ← pairedMembers p d src parent second fields
+      let bindings ← pairedMembers p d src parent second fields scope.names
       return bindings.foldl (fun held (member,root) => held.set! member (.borrowed root)) opened
-    let nested ← nestedPositions p d s src parent fields
+    let nested ← nestedPositions p d s src parent fields scope.names
     let borrowed := fields.filter fun i => (slot i).ty.isLoan
     unless nested.isEmpty && borrowed.isEmpty do ScopedRecords.checkSource s[src]! parent
     let opened := nested.foldl (fun live (inner,child) => live.set! inner (.borrowed child)) opened
     return ← borrowed.foldlM (init := opened) fun live i => do return live.set! i (← borrowState scope s i parent)
   pure opened
 
-/-- Resolve a formal origin into the caller's argument slots. -/
-def Check.actualRoots (d : Proc) (args : List Nat) (ns : LoanOrigin String) :
-    Result (LoanOrigin Nat (Option Nat)) :=
-  ns.mapM (fun n => do return args[← slotIndex d n]!) (fun _ => none)
-
 /-- A scoped position retains exactly its named view. A returned
     reference may lend through an intermediate descriptor. -/
 @[inline] def Check.callLoan (scope : TransferScope) (s : Live) (available : Nat → Result Unit)
-    (callee : Proc) (args : List Nat) (actual : Nat) (formal : Slot) (named : LoanOrigin String) : Result SlotState := do
-  let origins ← actualRoots callee args named
+    (callee : Proc) (args : List Nat) (actual : Nat) (formal : Slot) (named : LoanOrigin String)
+    (roots : CallRoots callee args := {}) : Result SlotState := do
+  let origins ← roots.resolve named
   let parent := origins.first
   if (formal.ty.scopedRoots? scope.program.records).isNone then
     return ← borrowState scope s actual parent (otherSources := origins.roots.tail)
-  let some actualRoots := (scope.slot actual).origins | throw "scoped actual must name its view"
-  let actualOrigins ← scope.resolveLoan actualRoots
+  let some lenders := (scope.slot actual).origins | throw "scoped actual must name its view"
+  let actualOrigins ← scope.names.resolve lenders
   if actualOrigins != origins then
     throw (if origins matches .product .. then "paired position belongs to a different ordered pair of views"
            else "scoped record belongs to a different view")

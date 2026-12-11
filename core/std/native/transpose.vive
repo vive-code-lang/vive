@@ -72,8 +72,7 @@ asm fragment ReadRows width vec move count height side offset span
     add %[sp], %r8
 
 asm fragment WriteRows vec move count first zero cell
-  static pairs := count / 2
-  static for i in ..pairs
+  static for i in ..(count / 2)
     static if cell == 1
       static reg := first + i
       vpermq $0xd8, %ymm{reg}, %ymm{reg}
@@ -350,8 +349,7 @@ asm fragment X86PlaneTarget parts item active permute feature entry
       instructions .. lo hi tail:%xmm[3..6] joined left right:%ymm[3..6]
         static span := stripe / planes
         static step := if span < 16 then 2 * span else span
-        static keys := packs * masks
-        static for i in ..keys
+        static for i in ..(packs * masks)
           static reg := first + i
           {load} 2f+{i}*{stripe}(%rip), %{vec}{reg}
         lea (%[dp],%[dp],2), %r11
@@ -460,8 +458,7 @@ static table FieldCounts
 static for item cell permute feature entry in PlaneWidths
   static for parts largest in FieldCounts
     static if item <= largest
-      static variants := if parts % 3 then parts else 1
-      static for skip in ..variants
+      static for skip in ..(if parts % 3 then parts else 1)
         static active := parts - skip
         private asm fn planes_{parts}_{item}_{active} dst src dp total fields
           expand X86PlaneTarget ..
@@ -482,8 +479,7 @@ private packed_columns dst src dp sp total columns size
             static if parts % 3
               if !try has_neon()
                 guard total >= 128 / parts
-            static variants := if parts % 3 then parts else 1
-            static for skip in ..variants
+            static for skip in ..(if parts % 3 then parts else 1)
               static active := parts - skip
               if columns == active
                 static if active < parts

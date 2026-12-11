@@ -61,7 +61,7 @@ theorem cached_eq (p : Checked) : p.prepareRoots = p.reachableNamed := by
   funext root
   unfold Checked.prepareRoots Checked.rootReader Checked.reachableNamed discover selectInstances
   dsimp only
-  simp only [SourceLookup.eq_indexed, RootReader.bodies_eq, cached_bind, RootReader.cache, Thunk.get,
+  simp only [SourceLookup.eq_indexed, Checked.indexByName_eq, cached_bind, RootReader.cache, Thunk.get,
     callee, ← instances, map_bind, bind_pure, cached_reuse]
 
 /-- The shared batch reader has the same selection function. -/

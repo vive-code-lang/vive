@@ -53,10 +53,10 @@ theorem requests (h : Holds pt s d.request) :
   have right := List.map_congr_left (fun i hi => (capture i hi).symm)
   rw [left,right]
 
-theorem sent (h : Holds pt s d.request) : SlotTransfer.actuals s d.ids = frame d.operation (wires pt) none := by
+theorem sent (h : Holds pt s d.request) : gatherArgs s d.ids = frame d.operation (wires pt) none := by
   have blank : s[d.next]! = none := get (h (d.next,.vacant) (.tail _ (.head _)))
   rw [frame,requests h]
-  simp only [SlotTransfer.actuals,Plan.ids,List.map_append,List.map_cons,List.map_nil,blank]
+  simp only [gatherArgs,Plan.ids,List.map_append,List.map_cons,List.map_nil,blank]
   rfl
 
 theorem received (h : Holds pt s d.request) (v : IEEE.Raw d.p) :

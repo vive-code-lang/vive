@@ -40,10 +40,22 @@ private theorem fill (value : FillLiteral neg s e) (ctx : Input ts s) : Term ts 
   | decimal => exact .reference ctx.member
   | boolean => exact .boolean
 
-private theorem components (h : Fields s xs t) (ctx : Input ts s) : Held ts xs := by
+private theorem components {root text : String} (h : Steps LabelField root s text t) (ctx : Input ts s) :
+    ∃ xs, LabelComponents ts xs ∧ spelling root xs = text := by
   induction h with
-  | stop => simp [Held]
-  | cons _ name _ ih => exact (ih ctx.step.step).add (ctx.step.named name)
+  | done stop =>
+    unfold LabelField at stop
+    split at stop
+    · simp at stop
+    · exact ⟨[],by simp [LabelComponents],ForInStep.done.inj stop.1⟩
+  | more first _ ih =>
+    unfold LabelField at first
+    split at first
+    · obtain ⟨name,rfl,eq⟩ := first
+      cases ForInStep.yield.inj eq
+      obtain ⟨xs,held,same⟩ := ih ctx.step.step
+      exact ⟨_,List.forall_mem_cons.mpr ⟨⟨ctx.step.member,name⟩,held⟩,same⟩
+    · simp at first
 
 private theorem actual (f : Children child) : Children (CallActual logical child) := by
   intro m s e t arg ts ctx
@@ -51,11 +63,12 @@ private theorem actual (f : Children child) : Children (CallActual logical child
   split at arg
   · obtain ⟨key,_,label,_,value,rfl⟩ := arg
     obtain ⟨next,ok⟩ := f m value (ctx.next label.span)
-    obtain ⟨xs,_,_,names,_,rfl,_⟩ := label
+    obtain ⟨_,_,_,names,_,rfl,_⟩ := label
+    obtain ⟨xs,held,rfl⟩ := components names ctx.step
     refine ⟨next,.binary ?_ ok⟩
     cases xs with
     | nil => exact .reference ctx.member
-    | cons x xs => exact .qualified ctx.member (components names ctx.step) (qualified_not_name _ x xs)
+    | cons x xs => exact .qualified ctx.member held (qualified_not_name _ x xs)
   split at arg
   · refine ⟨ctx.next arg.span,?_⟩
     cases arg with

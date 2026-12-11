@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.FloatingC.Workers
-import ViveProofs.Renderer.Floating.Emission
+import ViveProofs.Renderer.Floating.Storage
 
 /-!
 # Physical objects of a floating worker

@@ -65,10 +65,10 @@ def SignatureRequest.report (r : SignatureRequest) : Result Json := do
     guard (r.entry.all (· == name))
     return (name,f)
   let modules ← Surface.Package.signatureModules r.logical
+  let frames ← r.frameInfos modules
   let report ← if !rows.isEmpty && r.entry.isSome then
-      Surface.Driver.signatureReport r.identity none #[]
+      Surface.Driver.signatureReport r.identity none frames
     else do
-      let frames ← r.frameInfos modules
       let selection := if frames.isEmpty then r.entry else none
       let infos ← modules.foldlM (Surface.Package.appendSignatures r.identity selection) frames
       Surface.Driver.signatureReport r.identity r.entry infos
