@@ -188,6 +188,7 @@ theorem Edge.op {op : Op} (raw : runOp policy s m op = .ok out) (shape : len ≤
   · exact store raw
   · cases raw
   · cases raw
+  · cases h
   · exact values_eq (ScalarInputs.reference_writes raw h _ kept)
 
 theorem Edge.call (input : Frames.Valid prog inputs)
