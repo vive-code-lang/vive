@@ -14,6 +14,15 @@ inductive Value where
   | bit (b : Bool)
   deriving DecidableEq, Repr
 
+def Value.kind : Value → Kind
+  | .word _ => .word
+  | .bit _ => .bit
+
+def Value.bits : Value → UInt64
+  | .word n => n
+  | .bit false => 0
+  | .bit true => 1
+
 end Vive.Protocol
 
 namespace Vive.Channel

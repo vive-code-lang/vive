@@ -2,7 +2,6 @@
 import Vive.Source.Rows.Indented
 import ViveProofs.CoreSyntax.File.Stream
 import ViveProofs.CoreSyntax.Comments.Joined
-import ViveProofs.Text.Compact
 import ViveProofs.Text.StripPrefix
 
 /-! A new indented declaration can begin only at a top-level row.
@@ -16,25 +15,15 @@ def Leading : List Char → Prop
   | [] => False
   | c :: _ => c.isWhitespace = false ∧ c ≠ '#'
 
-private theorem kept (h : c.isWhitespace = false) : Text.strip (c :: xs) ≠ [] := by
-  intro empty
-  have eq := Text.squeeze_strip (c :: xs)
-  rw [empty] at eq
-  simp [Text.squeeze,h] at eq
-
-private theorem lead (h : Suffix text i (part ++ rest)) : (let r := window text i part; !r.trim.isEmpty && !r.front.isWhitespace && r.front != '#') = true ↔ Leading part := by
-  dsimp only
+private theorem lead (h : Suffix text i (part ++ rest)) :
+    (let r := window text i part; !r.isEmpty && !r.front.isWhitespace && r.front != '#') = true ↔ Leading part := by
   cases part with
   | nil =>
-    have no := h.window_trim_empty.mpr (show Text.strip [] = [] from rfl)
-    simp [no,Leading]
+    have empty : (window text i []).isEmpty := Text.window_empty.mpr rfl
+    simp [Leading,empty]
   | cons c cs =>
-    rw [h.front_window]
-    simp only [Bool.and_eq_true,Bool.not_eq_true',bne_iff_ne,Leading]
-    constructor
-    · exact fun h => ⟨h.1.2,h.2⟩
-    · rintro ⟨nws,noncomment⟩
-      exact ⟨⟨Bool.eq_false_iff.mpr (mt h.window_trim_empty.mp (kept nws)),nws⟩,noncomment⟩
+    have nonempty : (window text i (c :: cs)).isEmpty = false := Bool.eq_false_iff.mpr (by simp)
+    simp [Leading,h.front_window,nonempty]
 
 def Prefix (pre : String) (xs : List Char) := ∃ tail, xs = pre.toList ++ tail
 

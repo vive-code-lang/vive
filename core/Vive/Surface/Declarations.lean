@@ -49,7 +49,7 @@ def itemStep (path : String) (role : ModuleRole) (mixed scalarRecords : Bool)
 
 def readItems (path : String) (role : ModuleRole) (mixed : Bool) (initial : Frame.Pending) :
     Parse (Array Decl × Frame.Pending) := do
-  let scalarRecords := (← get).tokens.any (fun t => ["domain","sum"].contains t.text)
+  let scalarRecords := mixed && Frame.hasValueTypes (← get).tokens
   let (decls,places,_) ← collect (·.text != "<eof>") (initial,{"Bool"}) (itemStep path role mixed scalarRecords)
   return (decls,places)
 

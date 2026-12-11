@@ -2,7 +2,7 @@
 import Vive.Source.Line
 import Vive.Core.IR.ValueType
 import Std
-import Vive.Source.Signature
+import Vive.Source.Signature.Types
 import Vive.Source.RecordSyntax
 
 namespace Vive.Source

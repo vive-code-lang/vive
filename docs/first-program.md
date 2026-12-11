@@ -26,18 +26,14 @@ Check that the function body agrees with its declared types.
 
 <!-- vive:run -->
 ```sh
-./surface/vive check surface/spec/examples/sum.vive
+./vive check surface/spec/examples/sum.vive
 ```
 
-```json
-{"status":"checked","profile":"scalar-0","functions":1,"core_admission":"not-run"}
-```
-
-The `core_admission` field tells you that `check` stopped after analyzing the Surface source. `run` lowers it to Core, checks the resulting program and executes it. `--entry` selects the public function and `--inputs` supplies its arguments as a JSON array in parameter order. For `n = 3`, the loop adds 1, 2 and 3. The successive totals are 1, 3 and 6.
+The compiler reports one checked procedure. It lowered the Surface module and checked the calls and exits in Core. To try an input, use `run`. `--entry` selects the public function and `--inputs` supplies its arguments in parameter order. For `n = 3`, the loop adds 1, 2 and 3. The successive totals are 1, 3 and 6.
 
 <!-- vive:run -->
 ```sh
-./surface/vive run surface/spec/examples/sum.vive --entry sum_to --inputs '[3]'
+./vive run surface/spec/examples/sum.vive --entry sum_to --inputs 3
 ```
 
 ```json
@@ -48,7 +44,7 @@ Try 21, one past the largest `Count`. The input violates the contract before the
 
 <!-- vive:run exit=1 -->
 ```sh
-./surface/vive run surface/spec/examples/sum.vive --entry sum_to --inputs '[21]'
+./vive run surface/spec/examples/sum.vive --entry sum_to --inputs 21
 ```
 
 ```json
@@ -76,7 +72,7 @@ pub sum_to(n: Count) -> Total {
     return Total(x * (x + 1) / 2);
 }
 VIVE
-./surface/vive run "$lesson/sum.vive" --entry sum_to --inputs '[20]'
+./vive run "$lesson/sum.vive" --entry sum_to --inputs 20
 ```
 
 ```json
@@ -88,9 +84,9 @@ VIVE
 Run `echo "$lesson/sum.vive"` in the same shell to get the path to your copy. Open it in your editor, change the `Product` range to `0..210` and save. Which input first makes the product too large? Test your prediction.
 
 ```sh
-./surface/vive check "$lesson/sum.vive"
-./surface/vive run "$lesson/sum.vive" --entry sum_to --inputs '[14]'
-./surface/vive run "$lesson/sum.vive" --entry sum_to --inputs '[15]'
+./vive check "$lesson/sum.vive"
+./vive run "$lesson/sum.vive" --entry sum_to --inputs 14
+./vive run "$lesson/sum.vive" --entry sum_to --inputs 15
 ```
 
 The type check succeeds. For 14, the product is exactly 210 and the function returns 105. For 15, the product is 240 and the multiplication traps before division. Restore `Product = 0..420` and run the last command again to get 120.

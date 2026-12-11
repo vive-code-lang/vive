@@ -19,7 +19,7 @@ structure Pipeline where
   units : Array (String × ParsedModule)
   checked : CheckedModule
   providers : Provider.Plans
-  ownership : Array Ownership.Plan
+  ownership : Ownership.Plans
   deriving Inhabited
 
 namespace Pipeline
@@ -36,22 +36,19 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
   let types ← Ownership.Signatures.imported types externalParams
   let mut checked <- Effects.check (<- Elaboration.checkPrepared units types externals publicNames) publicNames
   Concurrency.validate checked
-  let mut ownership := #[]
+  let mut ownership : Ownership.Plans := {}
   if !checked.types.resources.isEmpty then
     checked ← Ownership.Signatures.resolved checked
-    ownership ← Ownership.checkUnits units checked.types checked.functions singleOwner
+    ownership ← Ownership.checkUnits units checked singleOwner
       (if refusalEvidence then some providers else none)
     checked := {checked with functions := checked.functions.map fun fn =>
-      let sites := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (·.residents))
-      let returns := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (fun checkedPlan => checkedPlan.residentReturns))
-      {fn with residentSites := sites.getD {},residentReturns := returns.getD {}}}
+      let plan := ownership.getD fn.decl.name.text {}
+      {fn with residentSites := plan.residents, residentReturns := plan.residentReturns}}
   return {units, checked, providers, ownership}
 
 /-- Share the admitted ownership decisions with both lowering routes. -/
-def operandTemps (p : Pipeline) (name : String) : SiteMap (Array (Option Ownership.OperandTemp)) := Id.run do
-  for plan in p.ownership do
-    if let some fn := plan.functions[name]? then return fn.operands
-  return {}
+def operandTemps (p : Pipeline) (name : String) : Ownership.OperandTemps :=
+  (p.ownership.getD name {}).operands
 
 abbrev Declarations := Std.HashMap String (Array Source.Declaration)
 

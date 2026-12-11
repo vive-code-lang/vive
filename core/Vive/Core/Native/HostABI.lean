@@ -1,3 +1,4 @@
+import Vive.Core.HostEntry
 import Vive.C.Word
 import Vive.Core.Requirements.Structural
 import Vive.Identifier
@@ -467,7 +468,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     unless byValue || needsHostTypes || !objects.isEmpty do return (none,[])
     let hostIncludes := if needsHostTypes then
       let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews layout.viewABI.cBinding?
-      "#include \"vive_core.h\"\n" ++ String.intercalate "\n" hostTypes ++ "\n"
+      hostInclude ++ "\n" ++ String.intercalate "\n" hostTypes ++ "\n"
       else ""
     -- Public types carry their own guards. An earlier declaration of this
     -- entry must not hide a type needed by another entry in the package.

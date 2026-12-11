@@ -241,8 +241,17 @@ instantiate Series(fixed)
     user = project/'user.vive'
     user.write_text("""import math as m
 calls m.lane_next: left_pair left
+codes Keyword
+import math
+implements
+end
 places: word
 fn score(x) -> out
+  /*
+implements score in x out?
+  */
+  implements := Keyword::implements
+  guard implements == 2
   a, b = left_pair(x)?
   first, second = m.lane_skip_left_pair(18446744073709551615)?
   guard left(x)? == b

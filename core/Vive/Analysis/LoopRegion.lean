@@ -1,3 +1,4 @@
+import Vive.Analysis.LoopGuard
 import Vive.Analysis.Bounds
 
 namespace Vive.Analysis.LoopVersion
@@ -14,26 +15,7 @@ def Region.In (r : Region) (pc : Nat) := r.first ≤ pc ∧ pc < r.first + r.siz
 
 def Region.contains (r : Region) (pc : Nat) : Bool := decide (r.first ≤ pc ∧ pc < r.first + r.size)
 
-/-- An outside edge into the header can run an entry gate. Internal hot
-    backedges stay in the same copy, and every other external edge stays raw. -/
-def Region.target (r : Region) (header size : Nat) (gate hot : Bool) (pc dst : Nat) :=
-  let space := if hot then (if dst == header || r.contains dst then 1 else 0)
-               else if dst == header && pc != header && !r.contains pc then (if gate then 2 else 1) else 0
-  space * size + dst
-
-theorem Region.target_source (r : Region) {size : Nat} (present : dst < size) :
-    r.target header size gate hot pc dst % size = dst := by
-  unfold target
-  simp [Nat.add_mod, Nat.mod_eq_of_lt present]
-
-theorem Region.gate_on_entry (r : Region) {size : Nat} (outside : r.contains pc = false) (other : pc ≠ header) :
-    r.target header size true false pc header = 2 * size + header := by simp [target, outside, other]
-
-theorem Region.raw_nonheader (r : Region) {size : Nat} (other : dst ≠ header) :
-    r.target header size gate false pc dst = dst := by simp [target, other]
-
-theorem Region.hot_backedge (r : Region) {size : Nat} :
-    r.target header size gate true pc header = size + header := by simp [target]
+def Region.target (r : Region) := LoopVersion.target r.contains
 
 def Region.graph (r : Region) (original : Bounds.Graph) : Bounds.Graph :=
   Array.ofFn (n := r.size) fun i => (original[r.first + i.val]?.getD []).filterMap fun (dst,e) =>

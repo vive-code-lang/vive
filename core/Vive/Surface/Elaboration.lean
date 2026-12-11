@@ -4,6 +4,7 @@ import Vive.Surface.Pass.Recursion
 import Vive.Surface.Elaboration.Constants
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Elaboration.PrivateInputs
+import Vive.Surface.Elaboration.Statements
 import Vive.Surface.Elaboration.Templates
 import Vive.Surface.Ownership.Signatures
 
@@ -297,7 +298,9 @@ def Instances.resolve (sources : Array (String × ParsedModule)) (templates : St
   let heads := sources.findSome? fun (path,m) => if path == template.path then some m.statementHeads else none
   let w : Work := ⟨template.path,decl,fn,heads.getD {}⟩
   let signature ← formals w
-  modify fun q => {q with signatures := q.signatures.insert name signature}
+  -- Earlier batches fixed the operand types in the shared store. Only this
+  -- instance can introduce new conversion hints or operation requirements.
+  modify fun q => {q with signatures := q.signatures.insert name signature, constraints := #[], defaults := #[]}
   let row ← infer w
   solveConstraints
   let origin := {source := template.decl,binder := template.binder.text,argument : TemplateOrigin}

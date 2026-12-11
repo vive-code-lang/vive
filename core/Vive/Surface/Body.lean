@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.IntegerOp
 import Vive.Source.Targets
 import Vive.Surface.Concurrency.Dispatch
 import Vive.Surface.Lanes
@@ -13,10 +14,6 @@ import Vive.Core.ByteLayout
 namespace Vive.Surface
 open Vive.Source (Line)
 open Lowering
-
-private def opName : String → String
-  | "+" | "+%" => "add" | "-" | "-%" => "sub" | "*" | "*%" => "mul"
-  | "&" => "and" | "|" => "or" | "^" => "xor" | "<<" => "shl" | _ => "shr"
 
 /-- Only physical snapshots and unassigned bindings may name reusable definitions.
     A mutable source variable must never inherit a fact about its previous contents. -/
@@ -42,41 +39,42 @@ private def arithmetic (t : Token) (left right : Value) : Emit Value := do
     if (← get).observed.isSome then Observe.predicate t.text x y (.select r 1 0)
     emit s ["select."++op,r,a,b,if inv then "0" else "1",if inv then "1" else "0"]
     return {operand := r, kind := .boolean, upper := 1}
+  let some op := IntegerOp.parse? t.text | problem s "S_TYPE" "expected an integer operator"
   discard <| typed s left .word; discard <| typed s right .word
   let r ← slot
-  if t.text == "/" || t.text == "%" then
+  if op matches .div | .rem then
     let unused ← slot
-    let (q,m) := if t.text == "/" then (r,unused) else (unused,r)
-    emit s ["divmod",q,m,x,y,"else",← refusal]
-    if t.text == "/" && (← stableOperand y) then
+    let (q,m) := if op == .div then (r,unused) else (unused,r)
+    emit s [op.wordOpcode,q,m,x,y,"else",← refusal]
+    if op == .div && (← stableOperand y) then
       let cap := ⟨left.upper,(← get).differences[x]?⟩
       modify fun b => {b with quotients := b.quotients.insert r ⟨y,cap⟩}
-    return {operand := r, upper := if t.text == "%" then min left.upper (right.upper-1) else left.upper}
-  if t.text == "-" then
+    return {operand := r, upper := if op == .rem then min left.upper (right.upper-1) else left.upper}
+  if op == .sub then
     if right.upper > left.lower && !(← get).bounds.ordered.contains (y,x) then emit s ["le",y,x,"else",← refusal]
     if ← stableOperand y then modify fun b => {b with differences := b.differences.insert r (y,left.upper)}
-  if t.text == "<<" || t.text == ">>" then
+  if op matches .shiftL | .shiftR then
     if right.upper ≥ 64 then emit s ["le",y,"63","else",← refusal]
-    if t.text == "<<" && left.upper > limit >>> min right.upper 63 then
+    if op == .shiftL && left.upper > limit >>> min right.upper 63 then
       let bound ← slot
       emit s ["shr",bound,toString limit,y]
       emit s ["le",x,bound,"else",← refusal]
-  emit s [opName t.text,r,x,y]
+  emit s [op.wordOpcode,r,x,y]
   let b ← get
-  let cap := if t.text == "*" || t.text == "*%" then b.bounds.capacity? x y else none
+  let cap := if op matches .mul | .wrapMul then b.bounds.capacity? x y else none
   if let some known := cap then modify fun b => {b with products := b.products.insert r known}
   let fitsSum := fun prod base => (b.products[prod]?.bind (·.base)).any (·.1 == base)
-  if t.text == "+" && left.upper+right.upper > limit && !fitsSum x y && !fitsSum y x then emit s ["le",x,r,"else",← refusal]
-  if t.text == "*" && left.upper*right.upper > limit && cap.isNone then
+  if op == .add && left.upper+right.upper > limit && !fitsSum x y && !fitsSum y x then emit s ["le",x,r,"else",← refusal]
+  if op == .mul && left.upper*right.upper > limit && cap.isNone then
     let top ← slot
     emit s ["mulhi",top,x,y]; emit s ["eq",top,"0","else",← refusal]
-  let upper := match t.text with
-    | "&" => min left.upper right.upper
-    | ">>" => left.upper >>> right.literal.getD 0
-    | "<<" => min limit (left.upper <<< min right.upper 63)
-    | "+" | "+%" => min limit (left.upper+right.upper)
-    | "*" | "*%" => min (cap.map (·.available) |>.getD limit) (left.upper*right.upper)
-    | "-" => left.upper
+  let upper := match op with
+    | .band => min left.upper right.upper
+    | .shiftR | .wrapShiftR => left.upper >>> (right.literal.getD 0 % 64)
+    | .shiftL | .wrapShiftL => min limit (left.upper <<< min right.upper 63)
+    | .add | .wrapAdd => min limit (left.upper+right.upper)
+    | .mul | .wrapMul => min (cap.map (·.available) |>.getD limit) (left.upper*right.upper)
+    | .sub => left.upper
     | _ => limit
   return {operand := r, upper}
 

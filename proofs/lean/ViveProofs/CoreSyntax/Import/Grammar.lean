@@ -38,7 +38,7 @@ theorem form_iff (line : Nat) : FileImport.parse? line ws = some dep ↔ Form li
   · intro h
     cases h with
     | aliased => rfl
-    | direct p => simp [FileImport.parse?,(path_iff _).mpr p]
+    | direct p => simp [FileImport.parse?,FileImport.isPath,(path_iff _).mpr p]
 
 theorem Form.number (h : Form n ws dep) : dep.line = n := by cases h <;> rfl
 

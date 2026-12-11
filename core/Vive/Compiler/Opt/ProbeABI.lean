@@ -1,4 +1,4 @@
-import Vive.Compiler.Opt.Inspect
+import Vive.Compiler.Opt.ProbeCase
 import Vive.Core.Reference.WordEntry
 
 namespace Vive.Compiler.Opt
@@ -56,14 +56,14 @@ structure ProbeABI where
   arguments : List ProbeArgument
   outputs : Array (String × IntRep)
 
-def ProbeABI.prepare (p : Checked) (r : Request) : Result ProbeABI := do
-  let d := (← p.entry r.root).decl
+def ProbeABI.prepare (p : Checked) (root : String) (inputs : List String) : Result ProbeABI := do
+  let d := (← p.entry root).decl
   let outputs ← d.hostSuccessResults
   unless outputs.all (fun (s,_) => s.ty.intDomain?.isSome && d.isFreshSuccessResult s) do
     throw "use an external oracle for this result ABI"
   let live := d.args.filter (·.live)
-  unless live.length == r.inputs.length do throw s!"{r.root} expects {live.length} inputs"
-  let args ← (live.zip r.inputs).zipIdx.mapM fun ((s,text),i) => ProbeArgument.prepare s text i
+  unless live.length == inputs.length do throw s!"{root} expects {live.length} inputs"
+  let args ← (live.zip inputs).zipIdx.mapM fun ((s,text),i) => ProbeArgument.prepare s text i
   return ⟨args,outputs.toArray.map fun (s,_) => (s.name,s.ty.intDomain?.get!.rep)⟩
 
 /-- The output pointers are observable on both exits. On refusal the caller
@@ -112,18 +112,6 @@ def ProbeABI.refused (abi : ProbeABI) : Json :=
   let regions := abi.arguments.filterMap fun a => match a.input with
     | .mutbytes data => some (data.data.map UInt8.toNat) | _ => none
   toJson (ProbeObservation.mk false (Array.replicate abi.outputs.size sentinel) regions.toArray)
-
-structure ProbeDifference where
-  path : List Json
-  kind : String
-  expected : Json
-  actual : Json
-  deriving ToJson, FromJson
-
-structure ProbeFailure where
-  stage : String
-  difference : ProbeDifference
-  deriving ToJson, FromJson
 
 private def differingIndex? [BEq α] (xs ys : Array α) : Option Nat := Id.run do
   for i in [:max xs.size ys.size] do

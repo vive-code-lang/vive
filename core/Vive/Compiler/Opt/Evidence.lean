@@ -1,5 +1,5 @@
 import Vive.Core.Difference.Plan
-import Vive.Core.Optimize.Elision.Flow
+import Vive.Core.Optimize.Elision.Certificate
 import Vive.Core.StoredWordPlan
 import Lean.Data.Json
 
