@@ -8,14 +8,14 @@ A collection owns each element you insert. To inspect an element, borrow it thro
 | Associate an owned value with a key | [`owned_hash_map.vive`](owned_hash_map.vive) | [Use a hash map](#use-a-hash-map) |
 | Track membership or recover the stored key | [`owned_hash_set.vive`](owned_hash_set.vive) | [Use a hash set](#use-a-hash-set) |
 
-Resolve these imports relative to your source file. For the Surface module `import std.map as table;`, see [generic maps and borrowed fields](map.md). For ordered key traversal, see [ordered maps and sets](btree.md).
+In a standalone file, write `imports std/owned_deque`, for example. In a package, [select the modules in the manifest](README.md#add-a-module-to-a-program). For the Surface module `import std.map as table;`, see [generic maps and borrowed fields](map.md). For ordered key traversal, see [ordered maps and sets](btree.md).
 
 ## Follow one packet through the collections
 
 After [building the Core compiler](../README.md#try-it), run the [packet example](../examples/owned-collections.vive) from the repository root.
 
 ```sh
-core/.lake/build/bin/vive run core/examples/owned-collections.vive
+./vive run core/examples/owned-collections.vive
 ```
 
 The expected result is `{"status":"ok","result":42}`. Follow the owned array in the example to see where 42 comes from.
@@ -108,7 +108,10 @@ For example, the keys `9, 3, 9` get IDs `0, 1, 0` in an empty map.
 Keep that map append-only and use `map_intern` for every insertion.
 Deleting keys or inserting arbitrary values can give two keys the same ID.
 
+<!-- vive:check -->
 ```vive
+imports std/owned_hash_map
+
 fn number(edit ids:HashMap<word,word>, keys:view<word>, edit out:mutview<word>)
   for i in 0..keys.len
     out[i] = map_intern(edit ids, keys[i])?
@@ -183,7 +186,7 @@ Try the [cell exchange](../tests/integration/objects/storage.vive) from the repo
 
 <!-- vive:run -->
 ```sh
-core/.lake/build/bin/vive run core/tests/integration/objects/storage.vive edit_entry
+./vive run core/tests/integration/objects/storage.vive edit_entry
 ```
 
 ```json
