@@ -103,8 +103,9 @@ private def measure (path : FilePath) (opts : Program.LoadOptions) (original : P
     let p ← Program.loadWith path opts
     let checked ← IO.monoNanosNow
     let out ← exported p (interface p opts) entry r (string? r "exportName")
-    let bytes := out.text.utf8ByteSize
+    let product := productJson out
     let emitted ← IO.monoNanosNow
+    let bytes := (← stringField product "core").utf8ByteSize
     coreBytes := coreBytes.push bytes
     parses := parses.push (parsed-start)
     checks := checks.push (checked-parsed)
