@@ -538,6 +538,15 @@ bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
 
+A key operation can expand into several assignments and a library call.
+The [layout proof](../Vive/Compiler/Correspondence/Selection/Layout.lean)
+shows that the assignments form an ordered path from the original PC to
+the call, preserving both continuations. A second theorem checks that
+each row contains an instruction from its recorded source action.
+If a callee is absent, the
+[selection check](../Vive/Compiler/Correspondence/Selection/Expansion.lean)
+still requires its call site to be unreachable in the assembled graph.
+
 The [name resolution proofs](../Vive/Compiler/Correspondence/Framed/NameResolution.lean)
 connect lexical place lookups, closure captures and nested bindings to
 the Surface parser’s scope. The
