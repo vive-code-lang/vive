@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Operations
+import Vive.Surface.Frame.Forwarding
+import Vive.Surface.Frame.Parser
 
 /-! Open a path through owned products. Each scope restores its fields
     in reverse order, including on an early return or propagated failure. -/

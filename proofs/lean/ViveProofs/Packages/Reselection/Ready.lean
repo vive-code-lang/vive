@@ -60,7 +60,7 @@ theorem place (prep : Workers.prepare p (rootsFor selection exports) trusted arc
   have named : BankWrites.Concrete w.byName := b.lookup.symm ▸ usable.procedures
   obtain ⟨_,writes⟩ := named.finishes w.graph c.banked
   unfold Layout.describeNodes images head Layout.head Layout.deps Layout.flags Layout.editors single at conv
-  simp only [Placement.prepare,prep,hosts,fault,safe,iso,grants,conv,writes,bind,Except.bind]
+  simp only [Placement.prepare,prep,hosts,Checked.callPolicies_eq,fault,safe,iso,grants,conv,writes,bind,Except.bind]
   exact ⟨_,rfl,rfl⟩
 
 theorem place_iff (prep : Workers.prepare p (rootsFor selection exports) trusted archive = .ok w)

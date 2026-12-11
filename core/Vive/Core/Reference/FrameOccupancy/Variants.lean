@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Transition.Values
 import Vive.Core.Reference.FrameOccupancy.Dense
 import Vive.Core.Reference.FrameOccupancy.Moving
 
@@ -6,9 +7,6 @@ namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
 
 variable {resources : Resources}
-
-def borrowFields (src : Fact) (a : Facts) (ids : List Nat) (ts : List Ty) :=
-  (ids.zip ts).foldl (fun row (i,t) => row.set! i (src.borrow (.reference t))) a
 
 private def borrowValues (s : Slots) (ids : List Nat) (vs : List Value) :=
   (ids.zip vs).foldl (fun slots (i,v) => slots.set! i (some (.reference v))) s
@@ -47,16 +45,6 @@ private theorem nonowning (a : Asset) (ids : List Nat) (vs : List Value) (s : Sl
       intro j hj
       rw [set_other _ _ (show i ≠ j from fun eq => apart (eq.symm ▸ hj))]
       exact ready j (.tail _ hj)
-
-def variants (rs : List Record) (a : Facts) : Op → Option Edges
-  | .caseOf src tag ids true => do
-    let some (.reference ty) := a[src]!.kind | none
-    let .choice tags := layout rs ty | none
-    let ts ← tags[tag]?
-    if ids.length = ts.length ∧ ids.Nodup ∧ ids.all (fun i => disposable rs a[i]!) then
-      return ⟨borrowFields a[src]! a ids ts,some a⟩
-    none
-  | _ => none
 
 theorem variants_sound (seen : Matches rs args a s)
     (raw : runOp policy s m op = .ok out) (check : variants rs a op = some e) :

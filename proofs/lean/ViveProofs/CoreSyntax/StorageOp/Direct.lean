@@ -2,7 +2,6 @@
 import Vive.Core.Check.Resolve.Opcode
 import ViveProofs.Text.Prefix
 import ViveProofs.Text.Split
-import ViveProofs.CoreSyntax.StorageOp.Integer.Opcode
 
 /-! An ordinary opcode skips the numeric and imported library
     namespaces and the five bank operations. Its first component
@@ -43,22 +42,6 @@ theorem float_root (hit : key.startsWith "fp.") : root key = "fp" := by
   rfl
 
 namespace Direct
-
-theorem integer (h : Direct key) : IntFn.parse? key = none := by
-  cases e : IntFn.parse? key with
-  | none => rfl
-  | some fn =>
-    have no := h.1
-    rw [Integer.parse_iff.mp e] at no
-    exfalso; apply no; cases fn <;> rfl
-
-theorem lane (h : Direct key) : IR.LaneOp.parse? key = none := by
-  cases e : IR.LaneOp.parse? key with
-  | none => rfl
-  | some fn =>
-    have no := h.2.1
-    rw [(IR.LaneOp.parse?_iff ..).mp e] at no
-    exfalso; apply no; cases fn <;> rfl
 
 theorem float (h : Direct key) : key.startsWith "fp." = false :=
   Bool.eq_false_iff.mpr fun yes => h.2.2.1 (float_root yes)

@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from surface.tools.authored_source import Graph
 from surface.tools.native_frontend import Diagnostic
-from surface.tools import custody_dependencies, custody_observation, custody_provider
+from surface.tools import custody_dependencies, custody_observation
 from surface.tools import custody_runner, custody_selection, edit, provider_snapshot, resource_edit
 from surface.tools.checked_snapshot import SnapshotUnavailable
 from surface.tools.sealed_query import QueryUnavailable, SealedQuery
@@ -75,7 +75,7 @@ class PrivateJoinCases(unittest.TestCase):
         self.query = SealedQuery(-1, (0, 0, 0), self.producer['query']['artifact_blob'], self.producer['query']['build_record_blob'])
         self.snapshot = patch.object(self.query, 'snapshot', side_effect=self.snapshot_result).start()
         self.addCleanup(patch.stopall)
-        for module in (edit, custody_provider, provider_snapshot):
+        for module in (edit, provider_snapshot):
             patch.object(module, 'revision', side_effect=object_id).start()
         self.prepare = patch.object(custody_runner, 'prepare_request', side_effect=self.prepare_result).start()
         self.run_worker = patch.object(custody_runner, 'run_worker', side_effect=self.worker_result).start()

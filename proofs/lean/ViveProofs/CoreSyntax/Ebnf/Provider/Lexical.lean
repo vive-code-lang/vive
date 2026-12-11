@@ -13,7 +13,9 @@ open Grammar.Rule (ref)
 def Target : NativeLeaf → Prop
   | .external s => isCSymbol s ∨ ∃ op name, HeaderRead.parse? s = some (op,name) ∧ isCSymbol name
   | .indirect member => Header.Name member
-  | .region a b => Header.Name a ∧ (Header.Name b ∨ b = "1" ∨ b = "-")
+  | .region op =>
+    let (a,b) := op.fields
+    Header.Name a ∧ (Header.Name b ∨ b = "1" ∨ b = "-")
   | _ => False
 
 def Applies (s : String) := ∃ n args, Types.NameArgs s n args
@@ -38,7 +40,9 @@ structure Lexical (b : ForeignBinding) : Prop where
 def targetValid : NativeLeaf → Bool
   | .external s => isCSymbol s || (HeaderRead.parse? s).any (fun pair => isCSymbol pair.2)
   | .indirect member => Vive.Identifier.valid member true
-  | .region a b => Vive.Identifier.valid a true && (Vive.Identifier.valid b true || b == "1" || b == "-")
+  | .region op =>
+    let (a,b) := op.fields
+    Vive.Identifier.valid a true && (Vive.Identifier.valid b true || b == "1" || b == "-")
   | _ => false
 
 theorem targetValid_iff : targetValid leaf ↔ Target leaf := by
@@ -68,7 +72,9 @@ theorem valid_iff (b : ForeignBinding) : valid b ↔ Lexical b := by
 def targetWords : NativeLeaf → List String
   | .external s => ["c",s]
   | .indirect member => ["vtable",member]
-  | .region a b => ["region",a,b]
+  | .region op =>
+    let (a,b) := op.fields
+    ["region",a,b]
   | _ => []
 
 private theorem read_spelling {op : HeaderRead} {text name : String} (parsed : HeaderRead.parse? text = some (op,name)) :

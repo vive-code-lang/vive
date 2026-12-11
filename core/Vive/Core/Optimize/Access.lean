@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Build
-import Vive.Core.Optimize.Constants
+import Vive.Core.Optimize.Prune
 import Vive.Core.Optimize.EffectPlan
 import Vive.Core.ScalarInputs.Forwarding
 import Vive.Analysis.ForwardLoads.Flow
@@ -38,9 +38,7 @@ private def cellEffects (p : CheckedProc) (slots : Array Slot) (inputs : InputPl
     | .protocol (.recvWord _ d) => if ok then .write d else .unchanged
     | .host h => if ok then frame h.destination.toList else .unchanged
     | .cmp .. | .boolEq .. | .choice | .joinStart | .protocol _ => .unchanged
-    | _ => match ScalarInputs.written ok op with
-      | some changed => frame changed
-      | none => frame ((List.range slots.size).filter fun i => !SlotUse.disjoint i op)
+    | _ => (ScalarInputs.clobbers ok op).elim .unknown frame
   p.code.map fun ins => Instr.edges ins .unchanged effect
 
 /-- A forwarded word comes from the closed cell table at the actual load.

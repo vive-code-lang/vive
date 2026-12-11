@@ -1,6 +1,6 @@
 # Bytes are numbered from the most significant byte of each initialized word.
 # This descriptor is bound to the exact input slice, including an empty view.
-private record WordByteWindow anchored slice<word> first:word count:word
+private record WordByteWindow anchored slice<word> first count:word
 
 places: word
 

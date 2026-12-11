@@ -9,8 +9,9 @@ open Loops
 private abbrev Incoming := Std.HashMap Nat (List (Nat × Arc))
 
 private def incoming (p : CheckedProc) (members : PCs) (fixed : Guards) (inputs : Frames) : Incoming :=
+  let slots := p.decl.slots.length
   members.toList.foldl (init := {}) fun out pc =>
-    (guardedArcs p.decl.slots.length p.code[pc]! fixed inputs).foldl (init := out) fun acc (dst,e) =>
+    (guardedArcs slots p.code[pc]! fixed inputs).foldl (init := out) fun acc (dst,e) =>
       if members.contains dst then acc.insert dst ((pc,e) :: acc.getD dst []) else acc
 
 private partial def trace (edges : Incoming) (head : Nat) (active : List Nat) (given : Guards)

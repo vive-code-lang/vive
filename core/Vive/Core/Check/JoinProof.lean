@@ -25,15 +25,16 @@ private theorem scalar_permissions (slot : Slot) (h : slot.ty.isScalar) :
   cases t : slot.ty <;> simp only [t, Ty.isScalar,Bool.false_eq_true] at h
   all_goals simp only [Slot.canForget,Ty.isLoan,t,Bool.or_eq_true,true_and]; exact .inr rfl
 
-private theorem different_of_unabsorbed (h : ¬absorbsArrival slots i a b) : a != b := by
+private theorem different_of_unabsorbed (h : ¬absorbsArrival slot a b) : a != b := by
   apply bne_iff_ne.mpr
   intro eq
   apply h
   unfold absorbsArrival withPtrEq
   exact Bool.or_eq_true_iff.mpr (.inr (decide_eq_true eq))
 
-private theorem choose_absorbed (h : absorbsArrival slots i a b) : choose slots i a b = .ok a := by
-  unfold absorbsArrival withPtrEq inline at h
+private theorem choose_absorbed {slots : Array Slot} {i : Nat}
+    (h : absorbsArrival slots[i]! a b) : choose slots i a b = .ok a := by
+  unfold absorbsArrival withPtrEq at h
   rcases Bool.or_eq_true_iff.mp h with scalar | eq
   · obtain ⟨maybe,allowed⟩ := Bool.and_eq_true_iff.mp scalar
     cases a <;> try contradiction
@@ -41,6 +42,14 @@ private theorem choose_absorbed (h : absorbsArrival slots i a b) : choose slots 
     simp [choose,joinDifferent, inline, loan, forget, pure, Except.pure, bind, Except.bind]
   · have eq := of_decide_eq_true eq
     simp [choose, eq]
+
+private theorem scalar_merge {slots : Array Slot} {i : Nat} {a b : SlotState}
+    (known : definiteScalar slots[i]! a) :
+    joinDifferent slots i a b = .ok .maybeScalar ∧ a != .maybeScalar := by
+  obtain ⟨plain,scalar⟩ := Bool.and_eq_true_iff.mp known
+  obtain ⟨loan,forget⟩ := scalar_permissions slots[i]! scalar
+  cases a <;> try contradiction
+  all_goals simp [joinDifferent, inline, loan, forget, pure, Except.pure, bind, Except.bind]
 
 private theorem scan_eq (z : Joined) (fits : i + count = slots.size) :
     joinLive.scan slots (fun k => old[k.val]!) (fun k => incoming[k.val]!) i z.1 z.2 =
@@ -52,13 +61,20 @@ private theorem scan_eq (z : Joined) (fits : i + count = slots.size) :
     cases z; rfl
   | succ n ih =>
     have rest : i + 1 + n = slots.size := by omega
-    rw [joinLive.scan, dif_pos (by omega), List.range', List.forIn_cons, visit]
-    by_cases h : absorbsArrival slots i old[i]! incoming[i]!
+    have inside : i < slots.size := by omega
+    rw [joinLive.scan, dif_pos inside, List.range', List.forIn_cons, visit]
+    rw [←getElem!_pos slots i inside]
+    by_cases h : absorbsArrival slots[i]! old[i]! incoming[i]!
     · rw [choose_absorbed h]
       simp [h, update, pure, Except.pure, bind, Except.bind]
       exact ih z rest
     · have diff := different_of_unabsorbed h
-      simp only [choose, Bool.eq_false_iff.mpr h, Bool.not_false, diff, if_true]
+      simp only [choose, if_neg h, if_pos diff]
+      by_cases scalar : definiteScalar slots[i]! old[i]!
+      · obtain ⟨merged,changed⟩ := scalar_merge (b := incoming[i]!) scalar
+        simp only [scalar, merged, pure, Except.pure, bind, Except.bind, update, changed, if_true]
+        exact ih ⟨true,z.2.set! i .maybeScalar⟩ rest
+      rw [if_neg scalar]
       cases joinDifferent slots i old[i]! incoming[i]! with
       | error => rfl
       | ok t =>
@@ -75,10 +91,10 @@ private theorem skip_absorbed (slots : Array Slot) (a b : Fin slots.size → Slo
   dsimp only
   by_cases h : i < slots.size
   · rw [joinLive.firstPending, dif_pos h]
-    by_cases same : absorbsArrival slots i (a ⟨i,h⟩) (b ⟨i,h⟩)
+    by_cases same : absorbsArrival slots[i] (a ⟨i,h⟩) (b ⟨i,h⟩)
     · rw [if_pos same, skip_absorbed slots a b (i+1)]
       conv => rhs; rw [joinLive.scan, dif_pos h]
-      simp only [same, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      simp only [same, ↓reduceIte]
     · rw [if_neg same]
       simp [Nat.ne_of_lt h]
   · rw [joinLive.firstPending, dif_neg h]

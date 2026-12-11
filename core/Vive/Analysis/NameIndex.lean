@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std.Data.HashMap.Lemmas
+import Std.Data.HashSet.Lemmas
 
 namespace Vive.Analysis
 
@@ -24,5 +24,22 @@ private def preparedLookup (key : α → String) (items : List α) : NameIndex (
   | cons item rest ih =>
     simp only [List.foldr_cons,Std.HashMap.getElem?_insert,List.find?_cons]
     cases (key item == name) <;> simp [ih]
+
+/-- Specialize a walk over names. A short walk reads the list directly.
+    Wider walks share one set across all queries. -/
+abbrev NameIndex.withMembers (_width : Nat) (names : List String) (read : (String → Bool) → α) :=
+  read names.contains
+
+@[inline] private def preparedMembers (width : Nat) (names : List String) (read : (String → Bool) → α) :=
+  if width ≤ 32 then read names.contains else
+    let known := Std.HashSet.ofList names
+    read known.contains
+
+@[csimp] private theorem NameIndex.withMembers_eq : @NameIndex.withMembers = @preparedMembers := by
+  funext α width names read
+  unfold preparedMembers
+  split
+  · rfl
+  · exact congrArg read (funext fun _ => Std.HashSet.contains_ofList.symm)
 
 end Vive.Analysis

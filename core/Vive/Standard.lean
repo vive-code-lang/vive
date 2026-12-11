@@ -1,5 +1,5 @@
 import Vive.Model.Reduction
-import Vive.Std.Model
+import Vive.Model.Scheduler.Grants
 import Vive.Elaborate
 
 /-! A single program can split an allocation bank and channel ends, retain an
@@ -82,13 +82,11 @@ theorem checked_service (v : UInt64) (id : Nat) (turns : List (Turn Event)) :
   | some dec =>
     have fields : (dec.entry,dec.exits) = (mainEntry,(mainExit,mainExit)) := by simpa [top] using sig
     obtain ⟨entry,exits⟩ := Prod.mk.inj fields
-    have init : (model 1 ticket id).rep area mainEntry (start id) shared := by
-      exact ⟨⟨System.initial_rep 3, ⟨rfl, fun _ h => h, fun _ _ => rfl, by simp [start,initial]⟩⟩,
-        Frame.Rep.held True.intro, Frame.Rep.held ⟨rfl,rfl,rfl,rfl⟩⟩
-    have valid : (model 1 ticket id).world shared :=
-      ⟨⟨True.intro,Channel.initial_valid _ _⟩,Publish.empty_valid _,⟨by decide,Or.inl rfl⟩⟩
+    let grants := Model.Scheduler.fullGrants 3
+    have init : (model 1 ticket id).rep area mainEntry (start id) shared :=
+      Model.Scheduler.initialized grants id
     obtain ⟨m,g,ran,_,good,ends⟩ := checked_run (laws 1 ticket id) (Elaborate.infer_checked _ _ built)
-      top (entry ▸ init) valid turns
+      top (entry ▸ init) (Model.Scheduler.validWorld grants id) turns
     rw [Elaborate.infer_erases _ _ built] at ran
     exact ⟨m,g,ran,good.1.2,good.2.1,good.2.2,fun b x ended => by
       have h := ends b x ended

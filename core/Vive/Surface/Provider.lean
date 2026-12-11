@@ -11,8 +11,11 @@ def Catalog.select (c : Catalog) (name : String) (types : Array Core.Ty := #[]) 
   let p ← c.findProcedure name
   unless p.orderParams.isEmpty && p.floatParam?.isNone do
     throw s!"{name}: constrained Core families require a separate binding"
-  unless p.params.length == types.size && types.all (· == .word) do
-    throw s!"{name}: supply exactly its explicit Core word type arguments"
+  unless types.all (· == .word) do throw s!"{name}: supply exactly its explicit Core word type arguments"
+  unless p.params.length == types.size do
+    if p.params.isEmpty then throw s!"{name}: use '= {name}' without type arguments"
+    let args := ",".intercalate (List.replicate p.params.length "word")
+    throw s!"{name}: use '= {name}[{args}]'"
   let substitution := p.params.zip types.toList
   for bound in p.keyParams do
     let some actual := substitution.lookup bound
@@ -30,6 +33,14 @@ def Catalog.select (c : Catalog) (name : String) (types : Array Core.Ty := #[]) 
   let target := name ++ "<" ++ String.intercalate "," (types.toList.map (·.spelling)) ++ ">"
   return (target, {p with params := [], keyParams := [], requirements, formals := p.formals.map fun f => {f with ty := f.ty.subst substitution}})
 
+/-- Match against the entire argument list, including later arguments.
+    Report the missing names in declaration order. -/
+private def unmatched (formals : Array Formal) (args : Array (String × Core.Ty)) : String :=
+  let supplied := Std.HashSet.ofList (args.toList.map (·.1))
+  let missing := formals.toList.filterMap fun f =>
+    if f.entry && !supplied.contains f.name then some s!"'{f.name}'" else none
+  if missing.isEmpty then "" else ". Core still needs " ++ ", ".intercalate missing
+
 def matchInputs (target : String) (formals : Array Formal) (args : Array (String × Core.Ty)) :
     Except String (Array Nat) := do
   let mut live : Std.HashMap String (Nat × Core.Ty) := {}
@@ -41,12 +52,19 @@ def matchInputs (target : String) (formals : Array Formal) (args : Array (String
       if ty.isByteView then
         if let [f] := formals.toList.filter (fun f => f.entry && f.ty == ty) then
           throw s!"{target}: Source view parameter '{name}' must match Core byte formal '{f.name}'"
-      throw s!"{target}: unexpected or duplicate parameter '{name}'"
+      throw s!"{target}: unexpected or duplicate parameter '{name}'{unmatched formals args}"
     unless ty == expected do throw s!"{target}: '{name}' requires {expected.spelling}, got {ty.spelling}"
     mapping := mapping.push i
     live := live.erase name
-  unless live.isEmpty do throw s!"{target}: missing a live Core formal"
+  unless live.isEmpty do throw s!"{target}: missing a live Core formal{unmatched formals args}"
   return mapping
+
+/-- Both the signature binder and the declaration query use these permissions. -/
+def Access.checkView (access : Access) (ty : Core.Ty) : Except String Unit := do
+  if ty == .span && !access.spans then throw "word spans require the Source span binding option"
+  if ty == .bytes && !access.bytes then throw "byte views require the internal provider option"
+  if ty == .mutbytes && !access.mutableBytes then throw "mutable bytes require normal Source provider bindings"
+  if ty.isHostBorrow && !access.hosts then throw "host records require the Source host binding option"
 
 private def retained (f : Formal) := f.entry && f.ok && f.err
 
@@ -87,33 +105,27 @@ def storedVariant (c : Catalog) (p : Procedure) (arms : Alternatives) :
   return ⟨i, f.ty, arms, n.uses.contains "copy" && n.uses.contains "forget"⟩
 
 /-- Bind a private Source signature to the public Core declaration selected by the caller. -/
-def bindCall (catalog : Catalog) (target : String) (typeArgs : Array Core.Ty)
+def bindSelected (catalog : Catalog) (callee : String) (proc : Procedure)
     (args : Array (String × Core.Ty)) (shape : ResultShape) : Except String CallPlan := do
-  let (callee,proc) ← catalog.select target typeArgs
   let formals := proc.formals.toArray
   let inputs ← matchInputs callee formals args
-  let mut plan : CallPlan := {callee,formals,inputs}
+  let plan : CallPlan := {callee,formals,inputs}
+  let words := fun okN errN okOne errOne => do
+    memoryOrHostInputs callee formals
+    for f in formals do
+      unless f.entry || f.ok || f.err do throw s!"{callee}: vacant '{f.name}' is unused by both exits"
+    pure {plan with ok := ← edge callee formals true okN okOne, err := ← edge callee formals false errN errOne}
   match shape with
   | .variant arms =>
     memoryOrHostInputs callee (formals.filter (·.entry))
     unless formals.all (fun f => !f.entry || retained f) do throw s!"{callee}: variant inputs must be retained"
     return {plan with stored := some (← storedVariant catalog proc arms)}
-  | .single _ _ | .words _ _ =>
-    memoryOrHostInputs callee formals
-    for f in formals do
-      unless f.entry || f.ok || f.err do throw s!"{callee}: vacant '{f.name}' is unused by both exits"
-    let (okN,errN,okOne,errOne) := match shape with
-      | .words ok err => (ok,err,none,none)
-      | .single ok err => (1,1,ok,err)
-      | .variant _ => (0,0,none,none)
-    plan := {plan with ok := ← edge callee formals true okN okOne, err := ← edge callee formals false errN errOne}
-    return plan
+  | .single ok err => words 1 1 ok err
+  | .words ok err => words ok err none none
 
-/-- Map Source argument homes onto a complete frame in Core order. Vacant entries
-    already have storage selected by the emitter; no owner is created or duplicated. -/
-def CallPlan.actuals (p : CallPlan) (arguments vacantHomes : Array String) : Array String := Id.run do
-  let mut homes := vacantHomes
-  for (actual,i) in arguments.zip p.inputs do homes := homes.set! i actual
-  return homes
+def bindCall (catalog : Catalog) (target : String) (typeArgs : Array Core.Ty)
+    (args : Array (String × Core.Ty)) (shape : ResultShape) : Except String CallPlan := do
+  let (callee,proc) ← catalog.select target typeArgs
+  bindSelected catalog callee proc args shape
 
 end Vive.Surface.Provider

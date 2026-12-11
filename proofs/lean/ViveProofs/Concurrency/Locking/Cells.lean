@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Concurrency.Entry
 import ViveProofs.Concurrency.Locking
 import ViveProofs.Concurrency.Locking.Cells.Progress
 import Vive.Core.Reference.Provider.Shared.Model
@@ -34,18 +35,10 @@ def certify (p : Checked) (name : String) : Result (Plan p name) := do
     throw "lock operation lacks a shared descriptor port"
 
 def Verified (files : Vive.Source.Files) (name : String) :=
-  ∃ program p deps, Vive.Compiler.fromFiles files = .ok program ∧
-    program.prepareRoots name = .ok (p,deps) ∧ Nonempty (Plan p name)
+  ForEntry files name fun p => Nonempty (Plan p name)
 
 def certifyFiles (files : Vive.Source.Files) (name : String) : Result (PLift (Verified files name)) :=
-  match loaded : Vive.Compiler.fromFiles files with
-  | .error why => .error why
-  | .ok program =>
-    match roots : program.prepareRoots name with
-    | .error why => .error why
-    | .ok (p,deps) => do
-      let plan ← certify p name
-      return ⟨program,p,deps,loaded,roots,⟨plan⟩⟩
+  certifyEntry files name fun p => certify p name
 
 /-- With the provider's bank law, the worker prefix only needs
     the ordinary typed contract on answers actually supplied. -/

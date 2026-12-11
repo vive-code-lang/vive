@@ -23,7 +23,7 @@ open ViveProofs.Parser (Reads reads_bind)
   unfold matchResultAnchor
   preserves_scopes
 
-@[effect_steps] theorem projected_records (e v) : Records False (projected e v) := by
+@[effect_steps] theorem projected_records (e expected v) : Records False (projected e expected v) := by
   unfold projected
   preserves_scopes
 

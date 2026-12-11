@@ -8,11 +8,6 @@ namespace Vive.Compiler.Correspondence.Framed
 open Core
 
 namespace Capture
-def checked (r : Result α) : Result {x // r = .ok x} :=
-  match r with
-  | .ok x => .ok ⟨x,rfl⟩
-  | .error e => .error e
-
 def lookup (s : Frame.Script) (key : String) : Result Nat :=
   (s.frame.labels.lookup key).elim (.error s!"missing result marker '{key}'") .ok
 

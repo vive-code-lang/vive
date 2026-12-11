@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Destruction
+import Vive.Compiler.Coverage.Products
 import Vive.Compiler.Rendered.Releases.Inspect
 
 /-! Reports for the issued destructor declarations and the selected
@@ -34,12 +35,11 @@ private def report (r : Registry) (l : Native.Lowering) (product : C.Export) (xs
 
 private abbrev Resources := {rows : List (String × Value) // rows.lookup "sourceProgram" = none}
 
-private def reports (graph : Checked) (name : String) (units : Products) : Option Resources := do
+private def reports (name : String) (units : Products) : Option Resources := do
   if let .ok trial := units.lowering.get then
     guard (!(Rendered.Resources.selection trial).isEmpty || applicable trial.graph)
   let product ← units.external.get.toOption
-  let entry ← (publicRequest.prepare graph name).toOption
-  let l := entry.lowering
+  let l ← units.publicLowering.get.toOption
   let r := C.Resources.read product.unit.declarations
   let helpers : Resources := if (Rendered.Resources.selection l).isEmpty then ⟨[],rfl⟩ else
     ⟨[("renderedDestruction",destructorReport r l name)],rfl⟩
@@ -48,10 +48,10 @@ private def reports (graph : Checked) (name : String) (units : Products) : Optio
   if xs.isEmpty then return helpers
   return ⟨helpers.val ++ [("renderedRelease",report r l product xs)], by rw [List.lookup_append,helpers.property]; rfl⟩
 
-def resourceReports (graph : Checked) (name : String) (units : Products) := ((reports graph name units).getD ⟨[],rfl⟩).val
+def resourceReports (name : String) (units : Products) := ((reports name units).getD ⟨[],rfl⟩).val
 
-theorem resourceReports_no_sourceProgram (g name units) :
-    (resourceReports g name units).lookup "sourceProgram" = none :=
-  ((reports g name units).getD ⟨[],rfl⟩).property
+theorem resourceReports_no_sourceProgram (name units) :
+    (resourceReports name units).lookup "sourceProgram" = none :=
+  ((reports name units).getD ⟨[],rfl⟩).property
 
 end Vive.Compiler.Coverage

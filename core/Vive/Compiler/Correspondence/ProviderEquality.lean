@@ -9,7 +9,7 @@ deriving instance DecidableEq for Effects.Node, Effects.Flow, LinkedWorker, Link
 deriving instance DecidableEq for ForeignMode, ExpressionPolicy, CastEvaluation
 deriving instance DecidableEq for IEEE.InputKind, IEEE.Comparison, IEEE.Logical, IEEE.Expression
 deriving instance DecidableEq for Field, HostOwnedBinding, StorageAllocator, Record
-deriving instance DecidableEq for AmbientOp, NativeLeaf
+deriving instance DecidableEq for AmbientOp, RegionOp, NativeLeaf
 
 deriving instance DecidableEq for Check.Continuation, Source.Call, Source.Invocation,
   Source.CallMode, Source.SuppliedCall, Source.Instruction, IR.InterfaceMember

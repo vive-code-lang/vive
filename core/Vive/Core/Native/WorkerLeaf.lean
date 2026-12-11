@@ -33,7 +33,7 @@ def Emitter.leafBody (e : Emitter) (prototype : String) (direct : String → Boo
     ambientBody e.admittedFP op (e.toModule.symbol e.proc.decl.name) prototype
       (fun i => if e.supplied.val.contains i then s!"a{i}" else s!"(*a{i})")
   | .assembly variants => pure (e.assemblyBody prototype variants)
-  | .region address extent => e.regionBody prototype address extent
+  | .region op => e.regionBody prototype op
   | .external symbol | .indirect symbol => pure (e.foreignBody prototype symbol e.graph.records)
 
 end Vive.Core.Native
