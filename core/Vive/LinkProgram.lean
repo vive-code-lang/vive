@@ -1,4 +1,4 @@
-import Vive.Std.Rules
+import Vive.Std.Runtime
 import Vive.Link
 import Vive.Channel
 import Vive.System
@@ -14,31 +14,7 @@ namespace Vive.LinkProgram
 
 open Language
 
-abbrev Local := System.State × Channel.Local
-abbrev Shared := Unit × Channel.Queue
-abbrev Event := Bool × Bool
-
-private abbrev baseRuntime (capacity : Nat) := Link.runtime System.runtime (Channel.runtime capacity)
 abbrev model (capacity : Nat) := Link.model System.model (Channel.model .word capacity)
-
-private def received (i : Nat) : Effect Local Shared → Option (Effect Local Shared)
-  | .wait => some .wait
-  | .next false x g => some (.next false x g)
-  | .next true (heap, loc) g => do
-    let .word v ← loc.last | none
-    return .next true (System.putWord heap i v, loc) g
-
-def runtime (capacity : Nat) : Runtime Local Op Cut Event Shared where
-  split := (baseRuntime capacity).split
-  join := (baseRuntime capacity).join
-  prim
-    | .system op, x, g, e => (baseRuntime capacity).prim (.inl op) x g e
-    | .channel op, x, g, e => (baseRuntime capacity).prim (.inr op) x g e
-    | .sendWord block i, (heap,ch), g, e => do
-      let word ← System.getWord? heap i
-      (baseRuntime capacity).prim (.inr (.send block (.word word))) (heap,ch) g e
-    | .recvWord block i, x, g, e =>
-      ((baseRuntime capacity).prim (.inr (.recv block .word)) x g e).bind (received i)
 
 private theorem checked_send {ch : Channel.Rights} (tx : ch.tx) (block : Bool) (v : UInt64) :
     (Channel.rules .word).prim (.send block (.word v)) ch = some (some ch,some ch) := by

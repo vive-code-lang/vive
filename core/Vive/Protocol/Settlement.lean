@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.ProtocolLibrary
+import Vive.Protocol.Transaction
 
 /-! Transaction request histories. After a lost acknowledgment the
     environment knows whether the submit was delivered. The caller must

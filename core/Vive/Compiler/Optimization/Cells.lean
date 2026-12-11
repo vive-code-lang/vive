@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.StorageFlow
-import Vive.Analysis.ForwardLoads
+import Vive.Analysis.ForwardLoads.Flow
 
 /-! Validate forwarding the result of a completed word access. The
 observation includes the concrete cell and a second place to read its
@@ -8,7 +8,7 @@ contents. Changes to the owner, index or saved word invalidate it. -/
 
 namespace Vive.Compiler.Optimization.Cells
 open Core Reference Correspondence.Frame
-open Analysis.ForwardLoads (Cell)
+open Analysis.ForwardLoads (Cell keeps)
 
 def Snapshot (c : Cell) (s : Slots) :=
   ∃ cells i v, readWords s c.owner = .ok cells ∧ readArg s c.index = .ok i ∧
@@ -47,11 +47,7 @@ private theorem snapshots (ok : Holds fs s) : Flow.Holds Snapshot (fs.filterMap 
   cases fact <;> cases same
   exact ok _ member
 
-private def keep (f : Nat → Bool) : Arg → Bool
-  | .lit _ => true
-  | .reg i => f i
-
-private theorem arg_same (test : keep f a) (preserved : ∀ i, f i = true → t[i]? = s[i]?) :
+private theorem arg_same (test : keeps f a) (preserved : ∀ i, f i = true → t[i]? = s[i]?) :
     readArg t a = readArg s a := by
   cases a <;> try rfl
   simp only [readArg,liveAt,preserved _ test]
@@ -66,11 +62,11 @@ private theorem view (xs : Array UInt64) (i : Nat) (hit : xs[i]? = some v) : xs.
   change some (xs.toSubarray.get ⟨_,bound⟩) = _
   simp [Subarray.get,Array.toSubarray]
 
-private theorem arg_write (preserved : keep (d != ·) a) : readArg (s.set! d v) a = readArg s a :=
+private theorem arg_write (preserved : keeps (d != ·) a) : readArg (s.set! d v) a = readArg s a :=
   arg_same preserved (fun i h => Range.set_other d v i (by simpa [ne_comm] using h))
 
 private theorem loaded (raw : runOp policy s m (.load d src k) = .ok out)
-    (ok : out.ok) (bound : d < s.size) (other : d ≠ src) (safe : keep (d != ·) k) :
+    (ok : out.ok) (bound : d < s.size) (other : d ≠ src) (safe : keeps (d != ·) k) :
     Snapshot ⟨src,k,.reg d⟩ out.slots := by
   obtain ⟨cells,read,h⟩ := Result.bind_ok raw
   obtain ⟨i,index,last⟩ := Result.bind_ok h
@@ -82,7 +78,7 @@ private theorem loaded (raw : runOp policy s m (.load d src k) = .ok out)
     simp only [readArg,liveAt_set_self bound,bind,Except.bind,pure,Except.pure]
 
 private theorem stored (raw : runOp policy s m (.store src k val) = .ok out)
-    (ok : out.ok) (bound : src < s.size) (index : keep (src != ·) k) (saved : keep (src != ·) val) :
+    (ok : out.ok) (bound : src < s.size) (index : keeps (src != ·) k) (saved : keeps (src != ·) val) :
     Snapshot ⟨src,k,val⟩ out.slots := by
   obtain ⟨v,at_,hit⟩ := Result.bind_ok raw
   cases v <;> try contradiction
@@ -100,8 +96,8 @@ private theorem stored (raw : runOp policy s m (.store src k val) = .ok out)
 
 private def capture (size : Nat) (op : Op) (ok : Bool) : Option Cell :=
   match op with
-  | .load d src i => if ok ∧ d < size ∧ d ≠ src ∧ keep (d != ·) i then some ⟨src,i,.reg d⟩ else none
-  | .store src i v => if ok ∧ src < size ∧ keep (src != ·) i ∧ keep (src != ·) v then some ⟨src,i,v⟩ else none
+  | .load d src i => if ok ∧ d < size ∧ d ≠ src ∧ keeps (d != ·) i then some ⟨src,i,.reg d⟩ else none
+  | .store src i v => if ok ∧ src < size ∧ keeps (src != ·) i ∧ keeps (src != ·) v then some ⟨src,i,v⟩ else none
   | _ => none
 
 private theorem capture_valid (raw : runOp policy s m op = .ok out)
@@ -141,18 +137,18 @@ private def observations (size : Nat) (fs : Facts) (op : Op) (ok : Bool) : Facts
   | .set .. | .scalar _ (.copy _) => (Homes.record size op []).map Fact.alias
   | _ => []
 
-private theorem before (f : Nat → Bool) (x : Arg) (test : keep f x)
+private theorem before (f : Nat → Bool) (x : Arg) (test : keeps f x)
     (seen : ∀ i, f i → t[i]? = s[i]?) : Homes.meaning t x = Homes.meaning s x := by
   cases x <;> first | rfl | simp only [Homes.meaning,liveAt,seen _ test]
 
 private def tracker : Flow.Tracker Fact where
   meaning := means
   keep := fun f => fun
-    | .cell c => f c.owner && keep f c.index && keep f c.value
-    | .alias (d,x) => f d && keep f x
+    | .cell c => c.retained f
+    | .alias (d,x) => f d && keeps f x
   same := by
     intro f fact s t all test prior
-    cases fact <;> simp only [Bool.and_eq_true] at all
+    cases fact <;> simp only [Cell.retained,Bool.and_eq_true] at all
     · simpa only [means,Snapshot,words_same (test _ all.1.1),arg_same all.1.2 test,arg_same all.2 test] using prior
     · simpa only [means,liveAt,test _ all.1,before f _ all.2 test] using prior
   capture := observations

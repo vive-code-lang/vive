@@ -14,6 +14,7 @@ import Vive.Compiler.Coverage.RenderedCallbacks
 import Vive.Compiler.Coverage.RenderedSync
 import Vive.Compiler.Coverage.RenderedObjects
 import Vive.Compiler.Coverage.Values
+import Vive.Core.Foreign.Grants
 import Vive.Core.Native.Transfers.Check
 import Vive.Core.Native.Bounds
 
@@ -28,9 +29,9 @@ private def nativeLeaf (q : CheckedProc) : Option Value := do
     | .linked w => ("linked",some w.symbol) | .assembly _ => ("assembly",none)
     | .ambient _ => ("ambient",none) | .region .. => ("region",none)
   let obligations := match leaf with
-    | .linked w => [("grants",encode w.grants)]
+    | .linked _ => [("grants",encode q.providerGrants)]
     | .region addr size => [("addressField",encode addr),("extentField",encode size),
-        ("grants",encode ["region:" ++ q.decl.origin])]
+        ("grants",encode q.providerGrants)]
     | .external _ | .indirect _ =>
       [("threadSafe",encode q.decl.threadSafeForeign),("noescape",encode q.decl.foreignMode.borrowsBytes)]
     | _ => []

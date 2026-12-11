@@ -16,7 +16,7 @@ structure Body (q : CheckedProc) (rules : Contracts) (plan : CallFrame.Plan) : P
 private def validate (q : CheckedProc) (rules : Contracts) (plan : CallFrame.Plan) : Except String (PLift (Body q rules plan)) := do
   let origin ← inspect plan (context q)
   let source ← support q rules plan origin.path
-  match ran : checkRefinements q rules true false with
+  match ran : checkRefinements q rules with
   | .error err => throw err
   | .ok () => return ⟨⟨⟨origin⟩,⟨source⟩,fun _ => inspected ran⟩⟩
 

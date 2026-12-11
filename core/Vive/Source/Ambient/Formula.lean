@@ -2,7 +2,7 @@
 import Vive.Core.Result
 import Vive.IEEE.Formula
 import Vive.Surface.Syntax
-import Vive.IEEE
+import Vive.IEEE.Decimal
 
 /-! Parse positional floating formulas and convert supported
     expressions to the IEEE expression language. -/

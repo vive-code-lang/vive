@@ -1,3 +1,4 @@
+import Vive.Core.Reference.Primitive.Frame
 import Vive.Core.CallArity
 import Vive.Core.Reference.Provider.Scheduled
 import Vive.Analysis.Flow

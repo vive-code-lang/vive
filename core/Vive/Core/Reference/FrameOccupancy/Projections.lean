@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Declarations
 import Vive.Core.Reference.FrameOccupancy.Layout
+import Vive.Core.Reference.Primitive.Eval
 
 /-! Paths through borrowed descriptors and through borrowed fields of aggregates. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
-open Check
 
 variable {resources : Resources}
 

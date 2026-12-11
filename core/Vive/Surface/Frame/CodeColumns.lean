@@ -3,8 +3,8 @@ import Vive.Source.LineLexer
 import Vive.Surface.Lexer
 import Vive.Surface.Frame.Codes
 import Vive.Surface.Frame.Tables
-import Vive.IEEE
 import Vive.Core.ByteLiterals.Decode
+import Vive.IEEE.Decimal
 import Vive.Source.Word
 
 namespace Vive.Surface.Frame.CodeColumns

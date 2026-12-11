@@ -7,14 +7,6 @@ import Vive.Compiler.Correspondence.Lexical.Target
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.IR Core.Reference
 
-def verifyAll {P : α → Prop} (check : (x : α) → Result (PLift (P x))) :
-    (xs : List α) → Result (PLift (∀ x ∈ xs, P x))
-  | [] => .ok ⟨by simp⟩
-  | x::xs => do
-    let p ← check x
-    let q ← verifyAll check xs
-    return ⟨List.forall_mem_cons.mpr ⟨p.down,q.down⟩⟩
-
 structure Home where
   places : List Arg
   shape : Shape

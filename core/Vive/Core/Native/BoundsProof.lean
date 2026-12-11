@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.WorkersProof
 import Vive.Core.Native.Bounds
 import Vive.Core.Native.GuardedAccess
 import Vive.Core.Native.WorkerSelection

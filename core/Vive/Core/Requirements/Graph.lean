@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Reachable
+import Vive.Analysis.Reachable.Fold
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Check.BankEffects
 import Vive.Core.Effects.Policy
