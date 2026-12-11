@@ -684,7 +684,7 @@ most 255. The output index needs a different argument. Within the
 prefix that fits, its scaled address fits in a word. Both products
 therefore have a zero high word. The planner checks this once per
 loop. It uses the second bound only while the output fits. The
-[proof](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean) names the
+[proof](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean) names the
 physical addresses it assumes are representable.
 An address with a reverse stride may wrap on purpose. Reaching a valid
 cell that way cannot justify dropping a checked multiplication.
@@ -694,7 +694,7 @@ lane first needs one. Later terms share that table.
 shows that each term gets the same bound as scanning every fitted span.
 
 The final lane can leave a pure binary word result for the scalar suffix.
-If the packed emitter lacks the operation, [`Body.fitted_zero`](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+If the packed emitter lacks the operation, [`Body.fitted_zero`](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean)
 allows it to use a literal when the fitted upper bound is zero. For direct
 floating arithmetic with equal strides, the packed group can publish this
 zero along with its final result. The new groups replay nonfinite arithmetic
@@ -819,7 +819,7 @@ compiler can check that bound directly. A slice or buffer uses its live
 length. If the table might overlap a write, the plan checks for overlap
 before the first group. On failure it runs the original loop, preserving
 earlier writes and the first refusal. The checked
-[`Inputs.cell_trace`](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+[`Inputs.cell_trace`](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean)
 relates one successful lookup to borrowing the cell, reading its value
 and ending the loan.
 
@@ -829,7 +829,7 @@ key always fits, each lane reads that immutable array directly. For example,
 `(x & 31) + 3` fits in a table of 35 rows. With 33 rows the procedure
 may still accept key 33 and refuse key 34. Its original body determines
 what happens on a miss. The planner extends the bounds it already has
-when another table call adds terms. The [bounds proofs](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean)
+when another table call adds terms. The [bounds proofs](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean)
 show that resuming from an unchanged prefix gives the same bounds, and
 that a bounded lookup returns the supplied row. The [package tests](../tests/integration/packages/check.py)
 exercise a table edit and the writes before a refusal.
@@ -1018,7 +1018,7 @@ the conversion to the signed type is in range. Widening before negation
 preserves the magnitude 32768 at the 16-bit signed endpoint. For a
 wider input the minimum can differ, as with 257 and an 8-bit mask,
 where the result is 255. See `carrier_magnitude` in
-[`Bounds.lean`](../Vive/Core/Optimize/Loops/Lanes/Bounds.lean) and
+[`TermBounds.lean`](../Vive/Core/Optimize/Loops/Lanes/TermBounds.lean) and
 [`magnitude16`](../tests/integration/typed_lanes/maps.vive).
 
 The fixed conversion `f32(i32.from_bits(bits))` rounds the signed
