@@ -88,7 +88,7 @@ def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : S
       input := {input with frames := input.frames.insert path.toString (frameRoot graph)}
     if graph.frames.isEmpty || graph.modules.size > 1 || !context.providers.isEmpty then
       input := input.withImports path.toString graph
-    if graph.frames.isEmpty || hasValueFunctions graph then
+    if graph.checksValues then
       let roots ← graph.selectProviders context.providers
       let imports := graphImports graph ++ providerImports roots
       let localImports := input.localImports && imports.all (fun dep => siblingFile dep.name)

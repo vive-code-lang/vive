@@ -38,7 +38,7 @@ private def checkRoot (graph : ModuleGraph) (names : Names) (hasLibrary : Bool) 
       -- resolved types. An opaque resource needs a provider even without one.
       if let some owner := u.parsed.declarations.find? (fun d => d.value matches .resource _) then
         failAt u.label owner.name.toSite "S_LIBRARY" "resource modules require an explicit checked Core library"
-  unless root.unit.parsed.declarations.any (fun d => d.value matches .function _ | .projection ..) do
+  if graph.frames.isEmpty && !graph.hasValueFunctions then
     root.problem root.unit.parsed.name "S_ENTRY" "entry module has no function"
 
 /-- Declaration collection precedes expansion of forwarding bodies and
