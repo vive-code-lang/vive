@@ -7,10 +7,12 @@ open Result
 variable {g : Typing.Env} {d : OperandScope}
 
 theorem property (hi : i < g.slots.size) (hd : j < g.slots.size) (dst : g.ty j = .word)
-    (pick : storageProperty (g.ty i) name = some use) : Typing.HasOperands g (use j i) := by
-  unfold storageProperty at pick
+    (pick : storageMeasure? (g.ty i) name = some use) : Typing.HasOperands g (use.op j i) := by
+  unfold storageMeasure? at pick
   split at pick <;> try contradiction
+  all_goals split at pick <;> try contradiction
   all_goals cases Option.some.inj pick
+  all_goals dsimp only [StorageMeasure.op]
   all_goals operandShape
   all_goals try dsimp only [Typing.Shape]
   all_goals try simp_all

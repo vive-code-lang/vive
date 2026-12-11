@@ -313,6 +313,8 @@ labels from the declared fields of source products.
 reference operations. `ReferenceOp.read_iff` distinguishes copying
 a declared place from measuring a built-in descriptor. `apart`
 proves these readings disjoint for the same receiver and path.
+`ReferenceOp.measure_iff` identifies the exact length or capacity
+instruction selected for each descriptor type.
 
 `StorageOp.Data.checked_iff` specifies every direct data command.
 `Data.fields_iff` and `Data.variant_iff` identify the declaration,
