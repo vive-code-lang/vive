@@ -47,29 +47,29 @@ structure Beginning (V P : Type) where
   entry : String
   rest : Tokens
 
+/-- Resume after a profile has read its declarations and prologue. -/
+def enter (name : String) (args locals : List V) (check : P) (ts : Tokens) : Option (Beginning V P) := do
+  let (first,rest) ← jump ts
+  return ⟨name,args,locals,check,first,rest⟩
+
 def beginning (pre : Prologue V P) (decls : Declarations V) (ts : Tokens) : Option (Beginning V P) := do
   let .name "static" :: .name "inline" :: ts := ts | none
   let (name,args,.symbol "{" :: rest) ← decls.signature ts | none
   let (vars,rest) := decls.locals rest
   let (head,rest) ← pre args rest
-  let (first,rest) ← jump rest
-  return ⟨name,args,vars,head,first,rest⟩
+  enter name args vars head rest
 
-private def definition? (decls : Declarations V) (contents : Entries V B)
-    (pre : Prologue V P) (ts : Tokens) : Option (Worker B V × P) := do
-  let start ← beginning pre decls ts
-  let (scope,body) ← contents (start.args ++ start.locals) start.rest
-  return (⟨start.name,start.args,start.locals ++ scope,start.entry,body,[]⟩,start.check)
+/-- Each grammar supplies the body and any additional locals.
+    Keep the unexpanded definition for helper linkage. -/
+def readBody (name : V → String) (entries : Entries V B) (source : Tokens)
+    (start : Beginning V P) : Option (Worker B V × P) :=
+  let rows := (entries (start.args ++ start.locals) start.rest).map fun (scope,body) =>
+    (Worker.mk start.name start.args (start.locals ++ scope) start.entry body (WordHelper.references source),start.check)
+  rows.filter fun (w,_) => allDistinct (w.vars.map name) && allDistinct (w.blocks.map Prod.fst)
 
-private def declared (ts : Tokens) (row : Worker B V × P) :=
-  ({row.1 with helpers := WordHelper.references ts},row.2)
-
-/-- Expansion changes the body grammar. Helper references still come
-    from the original tokens. -/
 def readTokensWith (pre : Prologue V P) (decls : Declarations V) (entries : Entries V B)
     (ts : Tokens) (expand : Tokens → Tokens := id) : Option (Worker B V × P) :=
-  let w := (definition? decls entries pre (expand ts)).map (declared ts)
-  w.filter fun (worker,_) => allDistinct (worker.vars.map decls.name) && allDistinct (worker.blocks.map Prod.fst)
+  (beginning pre decls (expand ts)).bind (readBody decls.name entries ts)
 
 def readTokens (decls : Declarations V) (entries : Entries V B) (ts : Tokens) : Option (Worker B V) :=
   (readTokensWith (fun _ ts => some ((),ts)) decls entries ts).map Prod.fst
@@ -80,7 +80,8 @@ def readWith (pre : Prologue V P) (decls : Declarations V) (entries : Entries V 
 
 theorem uniqueWith (h : readWith pre decls entries text expand lex = some row) :
     (row.1.vars.map decls.name).Nodup ∧ (row.1.blocks.map Prod.fst).Nodup := by
-  obtain ⟨_,_,parsed⟩ := Option.bind_eq_some.mp h
+  obtain ⟨_,_,input⟩ := Option.bind_eq_some.mp h
+  obtain ⟨_,_,parsed⟩ := Option.bind_eq_some.mp input
   simpa [allDistinct_iff] using (Option.filter_eq_some.mp parsed).2
 
 def readFunction (decls : Declarations V) (entries : Entries V B)
@@ -125,16 +126,15 @@ theorem bodyWith (read : readWith pre decls entries text expand lex = some row) 
     ∃ tokens start locals, lex text = some tokens ∧ beginning pre decls (expand tokens) = some start ∧
       entries (start.args ++ start.locals) start.rest = some (locals,row.1.blocks) := by
   obtain ⟨tokens,input,get⟩ := Option.bind_eq_some.mp read
-  obtain ⟨found,part,rfl⟩ := Option.map_eq_some'.mp (Option.filter_eq_some.mp get).1
-  obtain ⟨start,head,labels⟩ := Option.bind_eq_some.mp part
-  obtain ⟨⟨scope,body⟩,contents,ok⟩ := Option.bind_eq_some.mp labels
-  cases Option.some.inj ok
+  obtain ⟨start,head,labels⟩ := Option.bind_eq_some.mp get
+  obtain ⟨⟨scope,body⟩,contents,rfl⟩ := Option.map_eq_some'.mp (Option.filter_eq_some.mp labels).1
   exact ⟨tokens,start,scope,input,head,contents⟩
 
 theorem referencesWith (read : readWith pre decls entries text expand lex = some row) :
     ∃ ts, lex text = some ts ∧ row.1.helpers = WordHelper.references ts := by
   obtain ⟨ts,hit,got⟩ := Option.bind_eq_some.mp read
-  obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp (Option.filter_eq_some.mp got).1
+  obtain ⟨_,_,labels⟩ := Option.bind_eq_some.mp got
+  obtain ⟨⟨_,_⟩,_,rfl⟩ := Option.map_eq_some'.mp (Option.filter_eq_some.mp labels).1
   exact ⟨ts,hit,rfl⟩
 
 theorem readFunction_references (read : readFunction decls entries text expand lex = some w) :

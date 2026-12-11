@@ -13,7 +13,6 @@ rows for one activation. -/
 namespace Vive.C.Service.Body.Parser
 open Mapped.Body (Variable Vars)
 open Scalar (Tokens Token)
-open Scalar.Parser (Declarations)
 
 private def prologue (vars : Vars) : Parse (Option (Storage.Term × Call))
   | .name "if" :: .symbol "(" :: ts => do
@@ -43,18 +42,19 @@ private def labelBody (typed : Bool) (vs : Vars) (ts : Tokens) : Option (Block �
   return result
 
 private def worker (typed : Bool) (helpers : List Trampoline) (tokens : Tokens) : Option Function := do
-  let (h,.symbol "{" :: tail) ← header tokens | none
+  let source ← linkage tokens
+  let (h,.symbol "{" :: tail) ← signature source | none
+  guard (!h.reserved)
   let (vars,literals,ts) := locals tail.length tail
   let first := (vars.map Variable.slot).foldl max h.params.length + 1
   let vars := vars.map (fun v => if v.name.startsWith "place" then {v with slot := first+v.slot} else v)
   let (pre,ts) := (prologue (h.params++vars) ts).getD (none,ts)
-  let scope := {decls with locals := fun _ => (vars,ts)}
-  guard (!h.reserved)
-  let tokens := .name "static" :: .name "inline" :: (← linkage tokens)
   let read := fun vs ts => forkBlock helpers vs ts <|> labelBody typed vs ts
-  let plain := Scalar.Parser.readTokens scope (Scalar.Parser.labelled read (skipUnlabelled := true)) tokens
+  let entries := Scalar.Parser.labelled read (skipUnlabelled := true)
+  let plain := (Scalar.Parser.enter h.name h.params vars 0 ts).bind
+    (Scalar.Parser.readBody Variable.name entries source)
   let rich := fun rs => forkBlock helpers (h.params++vars) rs <|> block (h.params++vars) rs true
-  let (w,tempCount) ← plain.map (·,0) <|> readControl h.name h.params vars ts rich
+  let (w,tempCount) ← plain <|> readControl h.name h.params vars ts rich
   guard ((w.name.startsWith "vv_p_" || w.name.startsWith "p_") && decide (w.vars.map Variable.slot).Nodup)
   guard (w.vars.all (fun v => Types.supports v.ty))
   return {symbol := w.name,proc := dispatch w pre,signed := h.signed,banked := h.banked,literals,tempCount}
