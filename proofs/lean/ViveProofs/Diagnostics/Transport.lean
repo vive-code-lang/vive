@@ -32,8 +32,7 @@ theorem Fault.align (cert : Alignment.Certificate p q name)
         ⟨proc,Alignment.head proc pc,f.slots⟩ ls before after final ∧
       proc.decl.name = f.proc.decl.name ∧ callers ls = callers ks ∧
       Alignment.Point p q f.proc proc f.pc pc := by
-  have pair : Alignment.Body p q cert.names a b := by
-    simpa [Alignment.Covered, -Checked.findProc?_eq, left, right] using cert.lookup name cert.rootMem
+  have pair := cert.rootBody left right
   have related : Alignment.Related p q cert.names (.next (frame a args) [] initial) (.next (frame b args) [] initial) := by
     unfold frame
     rw [←Link.entrySlots_eq pair.header.1]
