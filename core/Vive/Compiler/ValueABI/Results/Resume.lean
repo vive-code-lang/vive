@@ -72,9 +72,6 @@ private theorem under_caller (run : exec g pol fuel f (localStack ++ [continuati
         obtain ⟨b,out,j,mid,less,done,rest⟩ := ih later
         exact ⟨b,out,j,mid,Nat.lt_succ_of_lt less,by simpa [exec,step,bind,Except.bind] using done,rest⟩
 
-private def saved (caller : Frame) (args : List Nat) (yes no : Nat) : Continuation :=
-  ⟨{caller with slots := moveArgs caller.slots args},args,[],yes,no⟩
-
 /-- Split the actual successful machine execution into the invocation
 and the resumed caller. Refusing callees can also reach a caller's
 success; they resume at its failure successor. -/
@@ -86,10 +83,10 @@ theorem split_call (site : caller.proc.code[caller.pc]? = some (.step (.call nam
       exec g policy j ⟨caller.proc,if ok then yes else no,restored caller.slots args out⟩ [] state =
         .ok (.returned true slots,final) := by
   let target := frame callee (gatherArgs caller.slots args)
-  let continuation := saved caller args yes no
+  let continuation := caller.save args [] yes no
   have opened : advance g policy caller [] m = .ok (.next target [continuation] m) := by
     have found : findProc g name = .ok callee := by simp only [findProc,resolved]
-    simp [advance,site,prepare_empty,found,Option.isNone_iff_eq_none.mp ordinary,target,continuation,saved,bind,Except.bind,pure,Except.pure]
+    exact advance_call site (prepare_empty ..) found (by simp [Option.isNone_iff_eq_none.mp ordinary])
   cases fuel with
   | zero => cases body
   | succ fuel =>

@@ -27,13 +27,6 @@ theorem Span.completed (done : exec p policy fuel f ks m = .ok (outcome,after))
       obtain ⟨n,bound,path⟩ := ih rest
       exact ⟨n+1,by omega,.next lifted path⟩
 
-/-- Successful preflight transfers the projected inputs and saves their parents. -/
-theorem advance_call (site : f.proc.code[f.pc]? = some (.step (.call name types args windows) yes no))
-    (prepared : prepareCall f.slots args windows = .ok (some (values,parents)))
-    (resolved : findProc p name = .ok callee) (ordinary : callee.decl.nativeLeaf.isSome = false) :
-    advance p policy f ks m = .ok (.next (frame callee values) (f.save args parents yes no :: ks) m) := by
-  simp [advance,site,prepared,resolved,ordinary,bind,Except.bind,pure,Except.pure]
-
 /-- A complete callee run resumes its saved caller with the remaining fuel
     or releases the suspended frames in order, preserving the fault. -/
 def CallExecution (program : Checked) (policy : RunPolicy) (caller : Frame)

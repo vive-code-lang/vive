@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.InstructionStep
 import ViveProofs.Renderer.Objects.Group.States
 
 namespace ViveProofs.Renderer.Objects.Group
@@ -41,7 +42,7 @@ theorem call (e : Edge f g (alignments im.all) site xs ws y n) (ins : invocation
   have fresh : Current im notes policy base m g (child e s) 0 (child e s) target (saved e c :: ls) :=
     ⟨known,.enter typed (.call cur.typed.position.reached ins g.found g.body) input,.entry,frame g store,frozen.bind,freshFields g store⟩
   refine ⟨_,_,?_,?_,.active fresh (.push e ins safe cur open_ prev)⟩
-  · simp [Machine.advance,ins,open_,find,ordinary,Machine.frame,pure,Except.pure,bind,Except.bind,child,parent]
+  · exact Machine.advance_call ins open_ (find g) (ordinary g)
   · unfold Edge.destinations at given
     simp [enter,C.Objects.Group.invoke,accept,e.called,g.parsed,e.routes,given,C.Objects.Machine.initial,g.layout.1,target,saved,Edge.destinations]
 
