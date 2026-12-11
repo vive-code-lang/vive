@@ -26,6 +26,8 @@ private structure Header where
   line : Nat
   params : Array Parameter
   inputs : Array Nat
+  holes : Array Nat
+  positions : Std.HashMap String Nat
   deriving Inhabited
 
 private inductive Evidence where
@@ -48,9 +50,13 @@ private def place : Parse Token := do
   unless Identifier.valid t.text (allowHyphen := true) do syntaxError t "expected a place name"
   return t
 
-/-- Match the existing grouped input grammar, retaining missing-type tokens.
-    Other header structure is validated by Logical.header below. -/
-private def inputs (defaults : Frame.PlaceTypes) : Parse (Token × Array Parameter) := do
+/-- The grouped reader retains the source site of every omission.
+    Vacant places and taken inputs require a type at that site. -/
+private inductive InputProfile where
+  | group (name : Token) (params : Array Parameter)
+  | required (place : Token)
+
+private def inputs (defaults : Frame.PlaceTypes) : Parse InputProfile := do
   expect "private"; expect "fn"
   let name ← peek
   let (spelling,_) ← Frame.procedureName
@@ -71,54 +77,56 @@ private def inputs (defaults : Frame.PlaceTypes) : Parse (Token × Array Paramet
       pure (names,← Frame.Logical.annotation [")"])
     for token in names do
       let ty := annotation <|> defaults.lookup token.text
-      if ty.isNone && ["out","take"].contains mode then
-        syntaxError token "result and custody parameter types must remain explicit"
+      if ty.isNone && ["out","take"].contains mode then return .required token
       params := params.push ⟨token,ty⟩
     unless ← accept "," do break
   expect ")"
-  return (name,params)
+  return .group name params
 
 private def selected (path text : String) (line : Nat) (signatures : Frame.Logical.Signatures)
-    (defaults : Frame.PlaceTypes) (collectTyped : Bool) : Except String (Option Header) := do
-  -- Valid declarations outside the grouped monomorphic profile retain their
-  -- ordinary path. Typed eligible nodes are kept as possible graph anchors.
-  let ordinary := Frame.Logical.header path (some path) line text signatures defaults
-  if ordinary.isOk && !collectTyped then return none
+    (defaults : Frame.PlaceTypes) : Except String (Option Header) := do
   let tokens := (← Frame.Logical.prepareHeader path (← lexFrame path text line)).tokens
   let start := Frame.Logical.argumentStart tokens
   if tokens[start]?.any (fun t => [":","%"].contains t.text) || tokens[start+1]?.any (·.text == "%") then
     return none
   let tokens ← Frame.Logical.InputGroup.expand path signatures defaults tokens
-  let .ok ((name,params),_) := Pass.finish (inputs defaults) {path,tokens}
-    | return ← ordinary.map fun _ => none
-  let holes := params.any (·.annotation.isNone)
-  if !holes && !collectTyped then return none
+  let read := fun types => (Pass.finish (Frame.Logical.parseHeader (some path) types) {path,tokens}).map Prod.fst
+  let .ok (profile,_) := Pass.finish (inputs defaults) {path,tokens}
+    | return ← (read defaults).map fun _ => none
+  let (name,params) ← match profile with
+    | .group n ps => pure (n,ps)
+    | .required t => failAt path t.toSite "S_SYNTAX" "result and custody parameter types must remain explicit"
+  -- Record omissions before the Core frame adds flow-typed results.
+  let mut holes := #[]
   let mut temporary := defaults
-  for p in params do
-    if p.annotation.isNone then temporary := {temporary with named := temporary.named.insert p.token.text "word"}
+  for p in params, i in [:params.size] do
+    if p.annotation.isNone then
+      holes := holes.push i
+      temporary := {temporary with named := temporary.named.insert p.token.text "word"}
   -- Placeholders expose only the authored frame; missing solver cells stay open.
-  let checked ← match ordinary with
-    | .ok h => pure h
-    | .error _ => Frame.Logical.header path (some path) line text signatures temporary
+  let checked ← read temporary
   unless checked.expression.isEmpty do
-    if !holes then return none
+    if holes.isEmpty then return none
     failAt path name.toSite "S_UNSUPPORTED" "inferred private helpers require a separate body"
   let mut all := params
-  let names := Std.HashSet.ofList (params.toList.map (·.token.text))
+  let mut positions : Std.HashMap String Nat := {}
+  for p in params, i in [:params.size] do
+    positions := positions.insert p.token.text i
   for f in checked.declaration.procedure.get!.frame.formals do
-    unless names.contains f.name do
+    unless positions.contains f.name do
       let token := (tokens.find? (·.text == f.name)).getD name
+      positions := positions.insert f.name all.size
       all := all.push ⟨token,f.type⟩
   let mut live := #[]
   for input in checked.inputs do
-    let some i := all.findIdx? (·.token.text == input.name) |
+    let some i := positions[input.name]? |
       failAt path name.toSite "S_SIGNATURE" "logical input is absent from its authored frame"
     live := live.push i
-  return some ⟨name,line,all,live⟩
+  return some ⟨name,line,all,live,holes,positions⟩
 
 private def top (text : String) : Bool := Rows.topLevel text.toSubstring
 
-private def headers (path : String) (spans : Comments.Spans) (groups : Frame.InputScope) (collectTyped := false) :
+private def headers (path : String) (spans : Comments.Spans) (groups : Frame.InputScope) :
     Except String (Array Header × Std.HashSet String × Std.HashSet String) := do
   let mut out := #[]
   let mut names := {}
@@ -145,7 +153,7 @@ private def headers (path : String) (spans : Comments.Spans) (groups : Frame.Inp
     else if Bodies.isSignatureDeclaration text.toSubstring then
       scope ← Frame.Logical.scopedSignature scope path (← lexFrame path text line)
     else if Bodies.privateHead text.toSubstring then
-      if let some h ← selected path text line scope.signatures scope.defaults collectTyped then out := out.push h
+      if let some h ← selected path text line scope.signatures scope.defaults then out := out.push h
   return (out,names,ambiguous)
 
 private def readCall : Parse (Token × Array Token) := do
@@ -184,8 +192,7 @@ private def primitive (path : String) (tokens : Array Token) (start : Nat)
   unless args.length == 3 do
     failAt path token.toSite "S_UNSUPPORTED" "expected a direct scalar word primitive"
 
-private def callFree (path text : String) (line : Nat) (names : Std.HashSet String) : Except String Unit := do
-  let tokens ← lexFrame path text line
+private def callFree (path : String) (tokens : Array Token) (names : Std.HashSet String) : Except String Unit := do
   let parentheses := tokens.any (·.text == "(")
   let mut operation : Option Nat := none
   for i in [:tokens.size-1] do
@@ -226,7 +233,7 @@ private def graph (path : String) (spans : Comments.Spans) (hs : Array Header)
   let mut active : Std.HashSet Nat := {}
   let mut reachable : Array Nat := #[]
   for i in [:hs.size] do
-    if hs[i]!.params.any (·.annotation.isNone) then
+    if !hs[i]!.holes.isEmpty then
       active := active.insert i
       reachable := reachable.push i
   let mut pos := 0
@@ -244,7 +251,7 @@ private def directCall (path : String) (tokens : Array Token) : Except String (T
     let e ← Surface.expression
     expect "<eof>"
     return e
-  let (expression,_) ← Pass.finish parse {path,tokens,logicalFrame := true}
+  let (expression,_) ← Pass.finish parse {path,tokens := Frame.Logical.markedInputs tokens,logicalFrame := true}
   let expression := match expression with | .propagate _ e => e | e => e
   let .call target args := expression |
     failAt path tokens[0]!.toSite "S_UNSUPPORTED" "expected a direct private helper call statement"
@@ -319,11 +326,11 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
             failAt path target.toSite "S_SIGNATURE" "private helper call arity differs from its authored inputs"
           for i in [:actuals.size] do
             let actual := actuals[i]!
-            let some parameter := hs[from_]!.params.findIdx? (·.token.text == actual.text) |
+            let some parameter := hs[from_]!.positions[actual.text]? |
               failAt path actual.toSite "S_INFERENCE" "private graph actual requires an authored formal place"
             out := out.push ⟨which,h.inputs[i]!,actual,.formal from_ parameter⟩
           continue
-        callFree path text line names
+        callFree path tokens names
         continue
     if caller && words.head? == some "locals" then
       let frame ← Signature.parse (Signature.words (sharedTypes (words.drop 1)) ["="] ["="])
@@ -353,12 +360,11 @@ private def constraints (path : String) (spans : Comments.Spans) (hs : Array Hea
     Imports/foreign declarations, inline bodies, nested/compound operations and
     parenthesized control heads require explicit private types in this profile. -/
 def infer (path source : String) (groups : Frame.InputScope := {}) : Except String (Std.HashMap Nat Frame.PlaceTypes) := do
-  -- Preserve the original typed/default fast path. Only a file with actual
-  -- holes needs the second collection of possible typed component anchors.
+  -- The ordinary reader requests inference only for an incomplete header.
+  -- Collect its possible typed anchors in the same lexical pass.
   let spans := Comments.spans source
-  let (holes,_,_) ← headers path spans groups
-  if holes.isEmpty then return {}
-  let (hs,names,ambiguous) ← headers path spans groups true
+  let (hs,names,ambiguous) ← headers path spans groups
+  if hs.all (·.holes.isEmpty) then return {}
   let mut byName : Std.HashMap String Nat := {}
   let mut byLine : Std.HashMap Nat Nat := {}
   for i in [:hs.size] do
@@ -384,9 +390,8 @@ def infer (path source : String) (groups : Frame.InputScope := {}) : Except Stri
       if !active.contains j then continue
       let h := hs[j]!
       let mut overlay : Frame.PlaceTypes := {}
-      for i in [:h.params.size] do
+      for i in h.holes do
         let p := h.params[i]!
-        if p.annotation.isSome then continue
         let ty ← Elaboration.known p.token.toSite cells[j]![i]! "unresolved private type hole; annotate explicitly"
         unless ty == .rawWord do
           Elaboration.atSite p.token.toSite "S_UNSUPPORTED" "only exact physical word input types can be inferred"

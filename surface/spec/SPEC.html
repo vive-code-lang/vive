@@ -358,7 +358,8 @@ procedure. After <code>signature edit: saved:word</code>, a private header
 <code>remember(value, saved)</code> declares an edited word for <code>saved</code>. A physical
 caller can determine the missing type of <code>value</code> (VC-004, VC-012).</p>
 <p>The private-call extension accepts a separate body containing bare direct
-parenthesized call statements, optionally followed by <code>?</code>. Each actual MUST be a
+parenthesized call statements, optionally followed by <code>?</code>. A call such as
+<code>within(x cap)?</code> can separate plain formal names with spaces. Each actual MUST be a
 direct authored formal place; the existing <code>edit</code>, <code>move</code> and <code>&amp;</code> spellings may
 mark it, but ordinary call binding still checks the authored mode. It does not
 admit arbitrary expression calls, assignments of call results, <code>invoke</code>, nested
@@ -370,6 +371,8 @@ permission infers no ownership or resource contract.</p>
 <p>The same solved per-line overlay MUST feed both cached header passes, retaining
 original source bytes and sites. Modes, readonly obligations, result types and
 both ordinary exit masks remain explicit and receive normal Core checking.
+A result declared <code>:vacant</code> keeps its ordinary flow typing. Only omitted
+input annotations start an inference component or receive a solved type.
 Selected inference requires local metadata without imports/includes or foreign
 declarations. Public, generic, inline, borrowed, owning and foreign interfaces
 receive no new inference permission. Unrelated valid typed generic/inline/

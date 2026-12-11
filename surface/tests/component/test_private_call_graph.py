@@ -22,6 +22,26 @@ class PrivateCallGraph(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("missing type for 'payload'", result.stderr)
 
+    def test_take_requires_a_type_even_if_an_earlier_word_can_be_inferred(self):
+        result = self.check(PACKET / 'refused/custody-type-hole.vive')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('custody parameter', result.stderr)
+
+    def test_flow_typed_results_keep_their_own_types(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'helpers.vive'
+            path.write_text("""private fn within(n limit)
+  guard n <= limit
+private fn identity(x cap:word) -> result:vacant
+  within(x cap)?
+  return x
+private fn independent(x:word) -> value:vacant
+  return x +% 1
+fn probe x:word -> word = independent(x)?
+""")
+            observed = subprocess.check_output([ROOT/'core/.lake/build/bin/vive', 'run', path, 'probe', '41'])
+            self.assertEqual(json.loads(observed)['result'], 42)
+
     def test_explicit_default_and_holes_admit_same_seven_procedures(self):
         for name in ('explicit.vive', 'default.vive', 'type-holes.vive'):
             with self.subTest(lane=name):

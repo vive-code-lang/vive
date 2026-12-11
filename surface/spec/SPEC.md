@@ -431,7 +431,8 @@ procedure. After `signature edit: saved:word`, a private header
 caller can determine the missing type of `value` (VC-004, VC-012).
 
 The private-call extension accepts a separate body containing bare direct
-parenthesized call statements, optionally followed by `?`. Each actual MUST be a
+parenthesized call statements, optionally followed by `?`. A call such as
+`within(x cap)?` can separate plain formal names with spaces. Each actual MUST be a
 direct authored formal place; the existing `edit`, `move` and `&` spellings may
 mark it, but ordinary call binding still checks the authored mode. It does not
 admit arbitrary expression calls, assignments of call results, `invoke`, nested
@@ -445,6 +446,8 @@ A selected private component uses eligible typed headers as ground constraints. 
 The same solved per-line overlay MUST feed both cached header passes, retaining
 original source bytes and sites. Modes, readonly obligations, result types and
 both ordinary exit masks remain explicit and receive normal Core checking.
+A result declared `:vacant` keeps its ordinary flow typing. Only omitted
+input annotations start an inference component or receive a solved type.
 Selected inference requires local metadata without imports/includes or foreign
 declarations. Public, generic, inline, borrowed, owning and foreign interfaces
 receive no new inference permission. Unrelated valid typed generic/inline/
