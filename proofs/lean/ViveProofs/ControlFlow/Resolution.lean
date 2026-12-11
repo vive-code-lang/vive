@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.ControlFlow.Spans
 import ViveProofs.Diagnostics.Resolution
 
 /-! Numeric control positions in a resolved body. Both fields of a
@@ -7,29 +8,6 @@ import ViveProofs.Diagnostics.Resolution
 namespace ViveProofs.ControlFlow
 
 open Vive.Core Check
-
-def Within (n : Nat) : Instr → Prop
-  | .jump k => k < n
-  | .step _ y z => y < n ∧ z < n
-  | _ => True
-
-theorem Within.le (h : Within n ins) (size : n ≤ m) : Within m ins := by
-  cases ins <;> simp [Within] at * <;> omega
-
-theorem Within.successors (h : Within n ins) : ∀ k ∈ ins.successors, k < n := by
-  cases ins <;> simp_all [Within,Instr.successors,Instr.edges]
-
-structure Graph (code : Array Instr) : Prop where
-  entry : 0 < code.size
-  edges : ∀ ins ∈ code, Within code.size ins
-
-theorem Graph.get (h : Graph code) (pc : Nat) (hi : pc < code.size) : Within code.size code[pc]! := by
-  rw [getElem!_pos code pc hi]
-  exact h.edges _ (Array.getElem_mem hi)
-
-structure Labelled (d : Proc) : Prop where
-  entry : 0 < d.body.size
-  labels : ∀ item ∈ d.labels, item.2 < d.body.size
 
 private def Valid (n : Nat) (r : Result Nat) := ∀ k, r = .ok k → k < n
 
@@ -144,12 +122,6 @@ theorem resolution (ready : Labelled prepared.decl)
   obtain ⟨i,here⟩ := Array.mem_iff_getElem?.mp member
   obtain ⟨line,_,origin⟩ := read i ins here
   exact instruction positions (by rw [body]; exact size) (underlying _ origin)
-
-/-- Each instruction has a source location, and every retained label
-    names one of those positions. -/
-structure Aligned (decl : Proc) (code : Array Instr) : Prop extends Graph code where
-  width : decl.body.size = code.size
-  labelled : Labelled decl
 
 theorem resolution_aligned (ready : Labelled prepared.decl)
     (done : (Admission.resolution p scope prepared).code = .ok code) :
