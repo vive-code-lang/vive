@@ -258,8 +258,8 @@ def Lap.term (lap : Lap) (slot : Nat) (node : Term) : Lap :=
   let (next,v) := lap.value node
   next.bind slot v
 
-def Lap.test (lap : Lap) (cmp : Cmp) (x y : Arg) (yes : Bool) : Option Lap := do
-  let t := lap.body.zeroTest ⟨cmp, ← lap.read x, ← lap.read y, yes⟩
+def Lap.test (lap : Lap) (test : Test) : Option Lap := do
+  let t := lap.body.zeroTest test
   if let some holds := t.constant? then
     guard holds
     return lap
@@ -290,7 +290,7 @@ private def Lap.integer? (lap : Lap) (d : Nat) (op : IntOp) (a b : Arg) : Option
   | .set => return lap.bind d x
   | .cast =>
     guard (op.dst.lo == 0)
-    let v ← if op.src.upper ≤ op.dst.hi then pure lap else lap.test .le a (.lit (intWord op.dst.hi)) true
+    let v ← if op.src.upper ≤ op.dst.hi then pure lap else lap.test ⟨.le,x,.literal (intWord op.dst.hi),true⟩
     return v.bind d x
   | .band => return lap.term d (.binary .band x y)
   | .bor => return lap.term d (.binary .bor x y)
@@ -317,8 +317,9 @@ private def Lap.scalarOp (lap : Lap) (d : Nat) (op : ScalarInstr) : Option Lap :
   | .boolXor a b => return lap.term d (.binary .xor (← reg a) (← reg b))
   | .octetOfWord w | .fromBits .binary32 w =>
     let limit := match op with | .octetOfWord _ => 255 | _ => 0xffffffff
-    let tested ← lap.test .le w (.lit limit) true
-    return tested.bind d (← lap.read w)
+    let value ← lap.read w
+    let tested ← lap.test ⟨.le,value,.literal limit,true⟩
+    return tested.bind d value
   | .fromBits .binary64 w => return lap.bind d (← lap.read w)
   | .project .. | .tag .. => none
   | _ =>

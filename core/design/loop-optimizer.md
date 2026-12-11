@@ -123,6 +123,12 @@ It tests each successor against the loop’s rank interval. All arms of
 a candidate share the checked frame, entry edge and branch joins.
 Traversal follows one iteration from the checked header and records its
 [terms, tests and stores](../Vive/Core/Optimize/Loops/Lanes/Terms.lean).
+A cursor keeps the current instruction, branch status and visit
+count. The walker updates the symbolic frame independently until it
+needs to save both for a split. A comparison saves the state at its
+success successor. A helper saves the state at the call so the matching
+arm can replay it with the same inputs. Both walkers record tests
+with the operands they already resolved.
 
 When an unresolved branch needs a join, [the search](../Vive/ControlFlow/Joins.lean)
 visits successors first. Their nearest common ancestor in the
