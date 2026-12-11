@@ -53,6 +53,7 @@ inductive Expr where
   | choose (a b : Arg)
   | length
   | unknown
+  deriving DecidableEq
 
 def Role.isUpper : Role → Bool
   | .base | .upper => true
@@ -71,6 +72,7 @@ def Expr.infer (f : Facts) : Expr → Role
 
 inductive Action where
   | reset | keep | positive (arg : Arg) | write (dst : Nat) (expr : Expr)
+  deriving DecidableEq
 
 def Action.apply (slots : Nat) (f : Facts) : Action → Facts
   | .reset => empty slots

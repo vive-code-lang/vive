@@ -61,7 +61,8 @@ def Config.event (p : Config) (ok : Bool) : Op → Event
   | .call _ _ args _ => if args.any p.slots.contains then .forget else .keep
   | _ => .forget
 
-def Config.edges (p : Config) (i : Instr) := i.mapEdges .keep p.event
+def Config.edges (p : Config) (i : Instr) :=
+  Analysis.FlowGraph.coalesce <| i.mapEdges .keep p.event
 
 def Config.graph (p : Config) (proc : CheckedProc) := proc.code.map p.edges
 abbrev Step (g : Analysis.FlowGraph Event) := g.Step Event.permits

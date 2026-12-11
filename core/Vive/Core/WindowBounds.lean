@@ -31,7 +31,8 @@ def Config.action (p : Config) (op : Op) (ok : Bool) : Action :=
   | .cmp fn a b => compare fn a b ok
   | _ => .reset
 
-def Config.edges (p : Config) (ins : Instr) := ins.mapEdges .keep (fun ok op => p.action op ok)
+def Config.edges (p : Config) (ins : Instr) :=
+  Analysis.FlowGraph.coalesce <| ins.mapEdges .keep (fun ok op => p.action op ok)
 
 def Config.graph (p : Config) (proc : CheckedProc) := proc.code.map p.edges
 

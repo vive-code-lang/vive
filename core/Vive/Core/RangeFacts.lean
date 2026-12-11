@@ -37,6 +37,7 @@ structure Effect where
   sameLimit : Bool := false
   compared : Bool := false
   measured : Bool := false
+  deriving DecidableEq
 
 def Effect.permits (e : Effect) (s t : State) :=
   (e.sameLength = true → t.length = s.length) ∧
@@ -65,7 +66,8 @@ def Rule.effect (r : Rule) (ok : Bool) (op : Op) : Effect :=
   | .len d s => { base with measured := d == r.limit && s == r.storage && d != s }
   | _ => base
 
-def Rule.edges (r : Rule) (ins : Instr) := ins.mapEdges (r.writes []) r.effect
+def Rule.edges (r : Rule) (ins : Instr) :=
+  Analysis.FlowGraph.coalesce <| ins.mapEdges (r.writes []) r.effect
 
 def Rule.graph (r : Rule) (proc : CheckedProc) := proc.code.map r.edges
 

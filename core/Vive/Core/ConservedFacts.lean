@@ -59,6 +59,7 @@ theorem less_of_balance {out mid left right stop : UInt64}
 
 inductive Event where
   | keep | forget | start (c : Cursor) | inc (c : Cursor) | leftTest | rightTest
+  deriving DecidableEq
 
 def Event.next (s : State) : Event → State
   | .start c => s.put c (if c == .right then s.middle else s.first)
