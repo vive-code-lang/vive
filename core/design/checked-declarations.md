@@ -864,6 +864,11 @@ each retain textual order within a module.
 | `nominals[]` | Type parameters, resource and host classification, `constructible` for access to the representation, and readable `fields`. A private representation can expose a `read` field. Optional fields describe anchors, variants, derived operations and native layout. |
 | `byteLayouts[]` | Named byte layouts in declaration order, including imports. Each has `name`, `sizeBytes` and ordered `fields` with `name`, `offsetBytes`, `widthBytes`, `layout` and `byteOrder` (`big`, `little` or `null` for one byte). |
 
+In Lean, import [`Vive.Core.Declarations.Reader`](../Vive/Core/Declarations/Reader.lean)
+to read a saved row. In the `Vive.Core.Declarations` namespace,
+`Procedure.ofJson` and `Nominal.ofJson` return the published signature or
+a diagnostic. A saved signature does not establish admission of a linked body.
+
 For example, `bytefields Form 12 id:u32be@0 size:u32be@4 kind:u32be@8`
 places `Form.kind` at offset 8. `bytes.read kind view Form.kind ?` still
 needs a valid view and checks that the field fits. The layout describes
