@@ -6,8 +6,6 @@ import Vive.Surface.Frame.TypeAnnotation
     completion clauses. New result sites allocate absent formals. -/
 namespace Vive.Surface.Frame.Logical
 
-abbrev PlaceTable := Std.HashMap String Parameter
-
 structure Schema where
   known : PlaceTable
   declared : List Parameter
@@ -27,7 +25,7 @@ def failureParameter (defaults : PlaceTypes) (known : PlaceTable) (outputs : Lis
     else (defaults.lookup n).map fun t => {name := n,ty := t}
 
 def Ports.schema (p : Ports) (defaults : PlaceTypes) : Schema :=
-  let known := Std.HashMap.ofList (p.declared.map fun x => (x.name,x))
+  let known := p.known
   let errors := p.failure.filterMap (failureParameter defaults known p.outputs)
   let errorOnly := errors.filter fun x => !p.outputs.any (·.name == x.name)
   let added := (p.outputs ++ errorOnly).filter fun q => !known.contains q.name

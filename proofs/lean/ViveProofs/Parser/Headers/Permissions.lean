@@ -9,16 +9,26 @@ import Std.Data.HashMap.Lemmas
     again on either completion edge. -/
 namespace ViveProofs.Parser.Headers
 open Vive.Surface.Frame (PlaceTypes)
-open Vive.Surface.Frame.Logical (Parameter Ports Schema failureParameter)
+open Vive.Surface.Frame.Logical (Parameter PlaceTable Ports Schema indexPlaces failureParameter)
 open Std (HashMap)
 
 variable {p : Ports} {x y : Parameter} {d : PlaceTypes}
 
 def Inputs (p : Ports) := p.declared.map (fun x => (x.name,x))
 
+private theorem indexed (p : Ports) (d : PlaceTypes) : (p.schema d).known = HashMap.ofList (Inputs p) := by
+  have many (ps : List Parameter) (m : PlaceTable) :
+      ps.foldl (fun table x => table.insert x.name x) m = m.insertMany (ps.map fun x => (x.name,x)) := by
+    induction ps generalizing m with
+    | nil => simp
+    | cons _ _ ih => simp [HashMap.insertMany_cons,ih]
+  change p.known = _
+  rw [p.indexed]
+  unfold indexPlaces Inputs
+  cases p.declared <;> simp [HashMap.ofList_cons,HashMap.insertMany_cons,many]
+
 private theorem contains (n : String) : (p.schema d).known.contains n ↔ n ∈ p.declared.map Parameter.name := by
-  change (HashMap.ofList (Inputs p)).contains n = true ↔ _
-  rw [HashMap.contains_ofList]
+  rw [indexed p d,HashMap.contains_ofList]
   simp [Inputs,Function.comp_def]
 
 private theorem distinct (h : Legal (p.schema d)) : (Inputs p).Pairwise (fun a b => (a.fst == b.fst) = false) := by
@@ -26,6 +36,7 @@ private theorem distinct (h : Legal (p.schema d)) : (Inputs p).Pairwise (fun a b
   simpa [Inputs,List.Nodup,List.pairwise_map] using hd
 
 theorem original (h : Legal (p.schema d)) (mem : x ∈ p.declared) : (p.schema d).known[x.name]? = some x := by
+  rw [indexed p d]
   exact HashMap.getElem?_ofList_of_mem (by simp) (distinct h) (List.mem_map.mpr ⟨x,mem,rfl⟩)
 
 theorem known_iff (h : Legal (p.schema d)) (n : String) : (p.schema d).known[n]? = some x ↔ x ∈ p.declared ∧ x.name = n := by
