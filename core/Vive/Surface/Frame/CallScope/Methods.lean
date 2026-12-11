@@ -17,11 +17,25 @@ namespace Vive.Surface.Frame.Callables
   guard (id.protocol == protocol && id.name == method)
   return (name,c)
 
+private def declaring (s : Callables) (method : String) :=
+  let local_ := s.members.declaring.getD method {}
+  match s.package with
+  | none => local_
+  | some pkg => (pkg.members.get.declaring.getD method {}).union local_
+
+/-- Start with the smaller set of protocols. A match still needs a
+    visible member and the receiver's binding for that declaration. -/
+private def candidates (s : Callables) (receiver method : String) :=
+  let bound := s.associated.protocols.getD receiver {}
+  if bound.size ≤ 1 then bound else
+  let names := s.declaring method
+  if names.size < bound.size then names.filter bound.contains else bound
+
 /-- An unconstrained parameter has no implementation to select. Only
     suggest interface names that the caller can actually resolve. -/
 private def unboundMember? (s : Callables) (param method : String) : Option String := do
-  let methods := s.memberNames fun members => members.protocols.toList.flatMap fun (protocol,aliases) =>
-    aliases.filterMap fun alias => do
+  let methods := (s.declaring method).toList.flatMap fun protocol =>
+    (s.interfaceNames protocol).filterMap fun alias => do
       let (_,c) ← s.memberProcedure? protocol method alias
       return (alias.qualifier,c)
   let (name,c) ← methods.head?
@@ -43,7 +57,7 @@ def boundMember? (s : Callables) (ty method : String) (receiver : Core.Ty) : Exc
   let keys := match receiver with | .named n (_::_) => [exact,n] | _ => [exact]
   let mut found := none
   for r in keys do
-    for protocol in s.associated.protocols.getD r {} do
+    for protocol in s.candidates r method do
       for member in s.interfaceNames protocol do
         let some (n,c) := s.memberProcedure? protocol method member | continue
         unless s.associated.entries.contains (c.memberKey r) ||

@@ -107,10 +107,6 @@ def main(work):
     source = SOURCE.read_text().replace("../../../std/accumulate.vive", "accumulate.vive")
     receiver = source.replace("Accumulate.push(edit state,", "state.push(")
     reject(work, receiver, "calls Accumulate: push")
-    selected = work / "selected.vive"
-    selected.write_text("calls Accumulate: push\n" + receiver)
-    result = subprocess.check_output([BIN / "vive", "run", selected, "static_fold", "17", "25"])
-    assert json.loads(result)["result"] == 42
     reject(work, source.replace("  current = get_total", ""), "missing implementation")
     reject(work, source.replace("type Item = word", "type Item = bool", 1),
            "'Accumulate.push' (slot 2 'item' has type word, expected bool)")
@@ -127,6 +123,12 @@ impl Current for Total
 """
     reject(work, source.replace("Accumulate.current(&state)", "state.current()") + other,
            "ambiguous method 'current'")
+    selected = work / "selected.vive"
+    # Current has a different method, so Accumulate still supplies its second member.
+    receiver = receiver.replace("Accumulate.current(&state)", "state.current()")
+    selected.write_text("calls Accumulate: push\n" + receiver + other.replace("current", "value"))
+    result = subprocess.check_output([BIN / "vive", "run", selected, "static_fold", "17", "25"])
+    assert json.loads(result)["result"] == 42
     begin = source.index("impl Accumulate for Total")
     reject(work, source[:begin] + "bind Accumulate_push<Total,word> plus\n",
            "same receivers and associated types")
