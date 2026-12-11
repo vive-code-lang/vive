@@ -515,9 +515,10 @@ In a logical file, `types Lane: Packet Header` binds `Packet` to `LanePacket` an
 identifier `Packet`, look up `LanePacket` in the same visible type scope
 as an explicit selection. Existing types, explicit local bindings and
 generic parameters take precedence. The short name MUST identify one
-canonical target across the open families. For example, with visible
-`LanePacket` and `SignalPacket`, use a full name or select `Packet`
-explicitly. Each qualified spelling retains its ordinary binding.
+canonical target across the open families. With `LanePacket` and
+`SignalPacket` both visible, a local annotation such as `Packet[2]`
+reports the two competing names. Write `LanePacket[2]` or select
+`types Lane: Packet`. Each qualified spelling retains its ordinary binding.
 
 A `types` selection can also name a visible code family. In a logical
 procedure and its file or procedure `codes:` selection, resolve an exact

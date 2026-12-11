@@ -513,6 +513,21 @@ fn flag() -> n:word = maskof(Color, Red)
         for cache in ("cache", "cold"):
             invoke(app, cache=cache, error=reason)
 
+    local = """types Lane: *
+types Signal: *
+fn key(n:word) -> :word
+  let keys:Key[1] = ..0
+  keys[0].first = n
+  return keys[0].first
+"""
+    (app / "lib.vive").write_text(local)
+    extra.write_text("")
+    invoke(app)
+    extra.write_text("struct SignalKey second:word\n")
+    invoke(app, error="ambiguous short name 'Key'")
+    (app / "lib.vive").write_text("types Lane: Key\n" + local)
+    assert invoke(app, "run", "--entry", "key", "--inputs", "9")["result"] == 9
+
 
 def type_namespaces(work):
     root = work / "type-namespaces"
