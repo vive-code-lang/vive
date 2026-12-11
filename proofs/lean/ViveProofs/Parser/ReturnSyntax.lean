@@ -27,13 +27,9 @@ private theorem patterned {body : ArmBody α} (forms : Supplies g statementShape
 
 private theorem branches (c : Children g p) (forms : Supplies g statementShapes) :
     Produces g (ValueShapes.arms "arm") (Arms (BranchBody p)) := by
-  have body (tag names arrow) : Produces g (.alt block (ref "return")) (BranchBody p tag names arrow) := by
-    rintro s x t plain (⟨_,_,v,_⟩ | ⟨kw,_,v,_⟩)
-    · obtain ⟨span,tree⟩ := c.body plain v
-      exact ⟨span,tree.left⟩
-    · obtain ⟨span,tree⟩ := c.cmd plain v
-      simp [Tagged,production,kw] at tree
-      exact ⟨span,tree.right⟩
+  have body (tag names arrow) : Produces g branchBody (BranchBody p tag names arrow) := by
+    rintro s x t plain ⟨_,v,_⟩
+    exact c.branch forms plain v
   apply ValueShapes.arms_syntax
   intro s x t plain h
   obtain ⟨span,tree⟩ := patterned forms body plain h

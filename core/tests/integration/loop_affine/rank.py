@@ -1,7 +1,6 @@
 """Compare rank-three and dependent-domain loops with independent scalar execution."""
 import argparse
 import ctypes as ct
-from dataclasses import dataclass
 import json
 import math
 import os
@@ -9,6 +8,7 @@ from pathlib import Path
 import random
 import shutil
 import subprocess
+import sys
 import tempfile
 
 
@@ -17,15 +17,8 @@ CORE = HERE.parents[2]
 SOURCE = HERE / "rank.vive"
 MASK = (1 << 64) - 1
 
-
-@dataclass
-class Case:
-    name: str
-    source: bytes | None
-    initial: bytes
-    words: tuple[int, ...]
-    ok: bool
-    output: bytes
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Frame, check_native, check_reference
 
 
 def transform(src, dst, rows, cols, taps=range(8)):
@@ -118,51 +111,33 @@ def cases():
     for rows, cols in [(0, 8), (4, 0), (1, 1), (5, 7), (8, 8), (9, 11), (17, 5)]:
         for ns, nd in [(400, 2400), (129, 2400), (157, 2400), (400, 7), (400, 289)]:
             data, before = src[:ns], dst[:nd]
-            yield Case("rank_transform", data, before, (rows, cols),
-                       *transform(data, before, rows, cols))
+            yield Frame("rank_transform", (data,), before, (rows, cols),
+                        *transform(data, before, rows, cols))
     for diagonal, name in [(0, "triangle_strict"), (1, "triangle_inclusive")]:
         for rows in [0, 1, 2, 7, 8, 9, 16, 19]:
             for ns, nd in [(400, 400), (0, 0), (37, 400), (400, 20)]:
                 data, before = src[:ns], dst[:nd]
-                yield Case(name, data, before, (rows,), *triangle(data, before, rows, diagonal))
+                yield Frame(name, (data,), before, (rows,), *triangle(data, before, rows, diagonal))
     for name, read, write in [("rank_flow", 2, 32), ("rank_anti", 32, 2)]:
         assert neighbors(dst, 4, 4, read, write) != neighbors(dst, 4, 4, read, write, True)
         for rows, cols in [(0, 8), (8, 0), (2, 3), (7, 8), (9, 11)]:
             for extent in [0, 34, 160, 800]:
                 before = dst[:extent]
-                yield Case(name, None, before, (rows, cols), *neighbors(before, rows, cols, read, write))
+                yield Frame(name, (), before, (rows, cols), *neighbors(before, rows, cols, read, write))
     for ac, precision, words, capacity in [
         (0, 8, 0, 16), (0, 12, 7, 64), (0, 8, 64, 512), (1, 8, 70, 560),
         (1, 8, 127, 1024), (1, 8, 128, 1024), (1, 12, 130, 1048), (1, 12, 128, 301),
     ]:
         data = b"".join((rng.randint(-2000, 2000) & MASK).to_bytes(8, "little") for _ in range(words))
         before = dst[:capacity]
-        yield Case("rank_idct", data, before, (ac, precision), *idct(data, before, ac, precision))
+        yield Frame("rank_idct", (data,), before, (ac, precision), *idct(data, before, ac, precision))
     wide = b"".join(rng.getrandbits(64).to_bytes(8, "little") for _ in range(128))
     for precision in [8, 12]:
         before = dst[:1024]
-        yield Case("rank_idct", wide, before, (1, precision), *idct(wide, before, 1, precision))
+        yield Frame("rank_idct", (wide,), before, (1, precision), *idct(wide, before, 1, precision))
 
 
-def encoded(data):
-    return ",".join(map(str, data)) or "-"
-
-
-def check_reference(work, rows, core, lake):
-    records = work / "cases.txt"
-    records.write_text("".join(
-        f"{c.name} {encoded(c.source) if c.source is not None else '_'} {encoded(c.initial)} "
-        f"{','.join(map(str, c.words))} {int(c.ok)} {encoded(c.output)}\n" for c in rows))
-    subprocess.run([lake, "env", "lean", "--run", HERE.parent / "ByteFrames.lean", SOURCE, records],
-                   cwd=core, check=True)
-
-
-def checked_buffer(data):
-    raw = b"\x9a" * 3 + data + b"\xe7" * 11
-    return (ct.c_ubyte * len(raw)).from_buffer_copy(raw), raw
-
-
-def check_native(work, rows, binary, core, cc):
+def run_native(work, rows, binary, core, cc):
     names = sorted({c.name for c in rows})
     pairs = [arg for name in names for arg in (name, f"vive_{name}")]
     subprocess.run([binary / "nativeC", "export-many", SOURCE, work, *pairs], check=True)
@@ -171,21 +146,7 @@ def check_native(work, rows, binary, core, cc):
     subprocess.run([cc, "-O2", "-std=c11", "-shared", "-fPIC", "-pthread", "-I", core / "runtime",
                     *sources, core / "runtime/runtime.c", "-o", library], check=True)
     lib = ct.CDLL(str(library))
-    for c in rows:
-        fn = getattr(lib, f"vive_{c.name}")
-        view = [ct.c_void_p, ct.c_size_t]
-        fn.argtypes = view * (1 if c.source is None else 2) + [ct.c_uint64] * len(c.words)
-        fn.restype = ct.c_bool
-        dst, original = checked_buffer(c.initial)
-        args = []
-        if c.source is not None:
-            src, frozen = checked_buffer(c.source)
-            args.extend([ct.byref(src, 3), len(c.source)])
-        got = fn(*args, ct.byref(dst, 3), len(c.initial), *c.words)
-        expected = original[:3] + c.output + original[-11:]
-        assert (got, bytes(dst)) == (c.ok, expected), (c.name, c.words, len(c.initial))
-        if c.source is not None:
-            assert bytes(src) == frozen, c.name
+    check_native(lib, "vive_", rows, left=b"\x9a" * 3, right=b"\xe7" * 11)
     print(f"Generated C matched {len(rows)} complete results, refusal prefixes and canaries.")
     return sources
 
@@ -270,8 +231,8 @@ def main():
         work = args.coverage.resolve() if args.coverage else Path(tmp)
         work.mkdir(parents=True, exist_ok=True)
         rows = list(cases())
-        check_reference(work, rows, core, args.lake)
-        sources = check_native(work, rows, binary, core, args.cc)
+        check_reference(SOURCE, rows, work / "cases.txt", core, args.lake)
+        sources = run_native(work, rows, binary, core, args.cc)
         if not args.baseline:
             check_schedules(binary)
         if args.coverage:

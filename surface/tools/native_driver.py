@@ -2,10 +2,22 @@
 from pathlib import Path
 import subprocess
 
-CORE = Path(__file__).resolve().parents[2] / 'core'
+ROOT = Path(__file__).resolve().parents[2]
+COMPILER = ROOT / 'libexec/vive/bin/compiler'
+INSTALLED = COMPILER.is_file()
+CORE = ROOT if INSTALLED else ROOT / 'core'
+
+
+def licenses():
+    if INSTALLED:
+        from vive import _licenses
+        return _licenses()
+    return ROOT
 
 
 def tool(name):
+    if INSTALLED and name == 'nativeC':
+        return str(COMPILER)
     path = CORE / '.lake/build/bin' / name
     if not path.is_file():
         raise RuntimeError(f'Core tool {name} is unavailable; build the pinned core toolchain first')

@@ -28,6 +28,11 @@ private partial def chase (aliases : Substitution) (v : Value) : Final aliases v
 
 @[inline] def resolve (aliases : Substitution) (v : Value) : Value := (chase aliases v).val
 
+/-- Unseeded renaming can only redirect block parameters. Retained
+    call results require the unrestricted resolver instead. -/
+@[inline] def resolveParameter (aliases : Substitution) (v : Value) : Value :=
+  if (v matches .param ..) && !aliases.isEmpty then aliases.resolve v else v
+
 theorem follows (aliases : Substitution) (v : Value) : Follows aliases v (aliases.resolve v) := (chase aliases v).property
 
 inductive Derives (initial : Substitution) (ps : Array Parameter) : Value → Value → Prop where
@@ -49,6 +54,11 @@ theorem Explains.path (valid : Explains initial ps a) (h : Follows a v w) : Deri
 
 theorem Explains.resolve (valid : Explains initial ps a) (v) : Derives initial ps v (a.resolve v) :=
   valid.path (follows _ _)
+
+theorem Explains.resolveParameter (valid : Explains initial ps a) (v) :
+    Derives initial ps v (a.resolveParameter v) := by
+  unfold Substitution.resolveParameter
+  repeat' first | exact .id | exact valid.resolve _ | split
 
 abbrev Tracked (initial : Substitution) (ps : Array Parameter) := {a : Substitution // Explains initial ps a}
 

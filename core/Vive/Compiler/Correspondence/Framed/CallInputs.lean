@@ -21,6 +21,13 @@ structure Callee where
   inputGroups : Source.InputGroups := {}
   lookup : Token → Option Expr := fun _ => none
 
+def PlaceScope.operandHints (scope : PlaceScope) (ctx : Context) : Surface.Frame.OperandHints Read Input :=
+  let lookup := fun n => scope.shapes.placeType? scope.types (scope.names.place n)
+  ⟨ctx.calls,scope.shapes,Input.term,scope.shapes.placeEvidence lookup,(·.typeHint true)⟩
+
+def operandHints (ctx : Context) (s : Environment) :=
+  PlaceScope.operandHints ⟨s.scope.names,s.types,ctx.source.environment.shapes⟩ ctx
+
 def inputGroups (ctx : Context) := (ctx.source.body.logical.map (·.inputGroups)).getD {}
 
 def Environment.hasInput (s : Environment) (name : String) :=
@@ -51,13 +58,13 @@ private def member? (ctx : Context) (t : Token) (first : Option Expr) : Read (Op
   if let some method := t.indexedMethod? then
     let some place := first | return none
     let some path ← selected? place | return none
-    let some target ← ctx.calls.methodTarget? path.ty method true findCall | return none
+    let some target ← ctx.calls.methodTarget? ctx.origin t.toSite path.ty method true findCall | return none
     let some c ← liftM (ctx.calls.lookup target) | return none
     let choice := resolved ctx (← get) t target c
     return some {choice with indexedMode := ctx.calls.receiverMode c path.ty}
   let indexedType := fun place => do return (← selected? place).map (·.ty)
   let symbols := (← syntaxContext).values?
-  let cursor : Surface.Cursor := {path := "",tokens := #[],fieldNames := (← get).scope.fieldNames,values? := symbols}
+  let cursor : Surface.Cursor := {path := ctx.origin,tokens := #[],fieldNames := (← get).scope.fieldNames,values? := symbols}
   let some (receiver,target) ← ctx.calls.receiverTarget? t cursor nameType indexedType findCall | return none
   let s ← get
   let signature ← liftM (ctx.calls.lookup target)
@@ -71,6 +78,13 @@ def callee? (t : Token) (first : Option Expr := none) : Read (Option Callee) := 
   let signature ← liftM (ctx.calls.lookup name)
   if let some c := signature then return some (resolved ctx (← get) t name c)
   member? ctx t first
+
+/-- A physical expression call without a lexical frame has one fresh
+    word result. The selected graph must still resolve its target. -/
+def valueCallee (t : Token) (target : String) (arity : Nat) : Read Callee := do
+  let ctx ← read
+  if let some reason := ctx.calls.privateReason? target then throw reason
+  return resolved ctx (← get) t target (Callable.valueFrame arity)
 
 /-- Inferred operands have fixed local selectors. Interpret their
     coordinates and storage using the same readers as explicit inputs. -/
@@ -124,8 +138,10 @@ def Input.inferred (names : Surface.NamedPlaces)
   let named := given.filterMap fun arg => do
     let (label,value) ← Surface.Frame.namedArgument? arg.term
     return (label.text,{arg with term := value})
+  let labels := if named.isEmpty then {} else Surface.Frame.inputLabels target
+  let named := Std.HashMap.ofList named
   return fun key mode byValue => Id.run do
-    if let some value := named.lookup key then return value
+    if let some value := named[Surface.Frame.inputLabel labels key]? then return value
     let place := fun e => Input.fromPlace e (Surface.Frame.operandMode range (mode e))
     if let some gap := gap? then
       match select key with
@@ -380,6 +396,48 @@ def Input.resident? (x : Input) (others : List Expr := []) : Read (Option EditCa
     if (← w.array?).isSome then return none
   return some path
 
+/-- Reuse a saved index only for the same store within the same parent.
+    An unrelated branch of the path gets its own evaluation and snapshot. -/
+private def captureRows (scope : PlaceScope) (previous : Array Surface.Frame.ResidentRow)
+    (f : Source.Formal) (arg : Input) (path : PlacePath) (owner : String) (saved : Windows.Saved) :
+    Read (Array Surface.Frame.ResidentRow × Array String × Windows.Saved) := do
+  request owner .edit
+  let reads := arg.window?.elim arg.indexReads (·.indexReads)
+  let coordinates := path.coordinates
+  let mut rows := previous
+  let mut indices := #[]
+  let mut parent? := none
+  let mut pathFields := []
+  let mut held := saved
+  for pos in coordinates, fields in path.selectors, depth in [:coordinates.length] do
+    let store := if parent?.isNone then owner else ".".intercalate pathFields
+    let coordinate := match pos with
+      | .name key => some (scope.names.place key.text)
+      | .literal _ n => some (toString n)
+      | _ => none
+    if let some i := rows.findIdx? (fun row => row.parent? == parent? && row.store == store) then
+      unless coordinate.isSome && rows[i]!.coordinate == coordinate do throw "different resident indices"
+      parent? := some i
+      indices := indices.push rows[i]!.index
+    else
+      let ty ← match parent? with
+        | none => pure ((← typeOf owner).getD "")
+        | some i => liftM (scope.shapes.project rows[i]!.elem pathFields)
+      let some elem := (← read).calls.residentType? ty | throw "missing resident type"
+      let some action := reads[depth]? | throw "missing resident coordinate"
+      let place ← action
+      let index ← temporary
+      let start := (← get).program.commands.size
+      effect pos.site "set" [index,place]
+      held := {held with reads := held.reads.push {place,saved := index,start}}
+      rows := rows.push {parent?,store,ty,coordinate,index,elem}
+      parent? := some (rows.size - 1)
+      indices := indices.push index
+    pathFields := fields
+  let some last := parent? | throw "missing indexed resident"
+  rows := rows.modify last fun row => {row with paths := (f.name,pathFields) :: row.paths}
+  return (rows,indices,held)
+
 def promoteInteger (site : Surface.Site) (src ty : String) (domain : Core.IntDomain) : Read String := do
   let dst ← temporary ty
   integerInto site (some domain) dst src
@@ -406,8 +464,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let fields := c.signature.inputs
     let hints ← if !c.signature.typeParams.isEmpty then do
       let types ← results
-      pure <| (← read).calls.nestedHints c.signature (args.map Input.term) scope.shapes
-        (fun n => scope.shapes.placeType? scope.types (scope.names.place n)) types
+      (scope.operandHints (← read)).nestedHints c.signature args types
     else pure {}
     let ctx ← read
     let edits := fun (x : Input) => ctx.editsInput x.term
@@ -421,8 +478,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
     let mut held : Windows.Saved := {}
     let mut actual := #[]
     let mut views : Surface.Frame.Callables.ViewReads := {}
-    let mut resident := none
-    let mut indices := #[]
+    let mut residents := #[]
     let outer := (← get).scope.rescue.closing
     let mut owners := #[]
     for (f, arg) in fields.zip args, e in original do
@@ -432,26 +488,10 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
         if let some selection ← arg.resident? original then
           let path := selection.parent
           let owner ← name path.receiver
-          let selectors := path.coordinates.map fun pos => match pos with
-            | .name key => some (scope.names.place key.text)
-            | .literal _ n => some (toString n)
-            | _ => none
-          let row := (owner,path.selectors.dropLast,selectors)
           let first ← checkpoint arg.term.site
-          if let some previous := resident then
-            unless previous == row && selectors.all Option.isSome do throw "different resident selections"
-          else
-            request owner .edit
-            let reads := arg.window?.elim arg.indexReads (·.indexReads)
-            unless reads.size == path.coordinates.length do throw "missing resident coordinate"
-            for pos in path.coordinates, action in reads do
-              let index ← action
-              let saved ← temporary
-              let start := (← get).program.commands.size
-              effect pos.site "set" [saved,index]
-              held := {held with reads := held.reads.push {place := index,saved,start}}
-              indices := indices.push saved
-            resident := some row
+          let (rows,indices,next) ← captureRows scope residents f arg path owner held
+          residents := rows
+          held := next
           let mut grant? := none
           if let some w := arg.window? then
             let (grant,next) ← residentBounds w path owner indices (pending > 0) held
@@ -506,7 +546,7 @@ private def Callee.evaluateIn (c : Callee) (given : List Input) (scope : PlaceSc
       have forwarded : Forward argumentName written inferred authored := selected.2.2.map
       have read := congrArg (Except.map (List.map Input.term)) selected.2.1
       have suppliedEq := congrArg (List.map Input.term) selected.1.symm
-      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,indices.toList.tail,dispatch?⟩,⟨suppliedEq,read,rfl⟩,rfl⟩
+      return ⟨⟨written,inferred,authored,forwarded,fields,buffers,original,rfl,inputs,h.1,h.2.1,scope,h.2.2,onRefusal,residents,dispatch?⟩,⟨suppliedEq,read,rfl⟩,rfl⟩
     else throw s!"input arity of '{c.target.text}'"
 
 def Callee.evaluate (c : Callee) (given : List Input) (indexed := false)

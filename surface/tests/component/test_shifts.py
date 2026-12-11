@@ -45,6 +45,40 @@ class Shifts(unittest.TestCase):
                     if entry in ['left','small_left']:self.assertIn('shl ',core);self.assertIn('shr ',core)
                     if entry in ['right','positive_right']:self.assertIn('shr ',core)
 
+    def test_checked_count_limit_uses_the_data_width(self):
+        program = check("""module widths;
+            pub down(x:u8,k:word)->u8 => x >> (k & 63);
+            pub up(x:u16,k:u8)->u16 => x << k;
+            pub signed(x:i8,k:word)->i8 => x >> k;
+            pub wide(x:u8)->word => word(x) >> 8;
+        """)
+        for entry, args, value in [('down',[128,71],1), ('down',[0,8],None),
+                                   ('up',[1,15],32768), ('up',[0,16],None),
+                                   ('signed',[-2,7],-1), ('signed',[-2,8],None),
+                                   ('wide',[128],0)]:
+            result = request('run', **program.fields, entry=entry, inputs=args)
+            want = {'status': 'trap'} if value is None else {'status': 'ok', 'value': value}
+            self.assertEqual(result['observation'], want)
+        with self.assertRaises(Diagnostic) as caught:
+            check('module widths; pub bad()->u32 => 0 << 32;')
+        self.assertEqual(caught.exception.code, 'S_CONSTANT')
+
+    def test_fixed_width_wrap_follows_specialization_and_preserves_earlier_checks(self):
+        program = check("""module wrapped;
+            end_bits[T](x:T)->T => 255 +% 1;
+            pub byte(x:u8)->u8 => end_bits(x);
+            pub half(x:u16)->u16 => end_bits(x);
+            pub signed(x:i8,k:word)->i8 => x >>% k;
+            pub low(x:u16,k:word)->u16 => x <<% k;
+            pub before(x:i8,y:i8)->i8 => -x +% y;
+        """)
+        for entry, args, value in [('byte',[0],0), ('half',[0],256),
+                                   ('signed',[-128,9],-64), ('low',[65535,17],65534),
+                                   ('before',[-127,1],-128), ('before',[-128,1],None)]:
+            result = request('run', **program.fields, entry=entry, inputs=args)
+            want = {'status': 'trap'} if value is None else {'status': 'ok', 'value': value}
+            self.assertEqual(result['observation'], want)
+
     def test_masked_shifts_agree_on_folded_and_runtime_values(self):
         program = check("""module masked;
             pub domain Word = 0..18446744073709551615;

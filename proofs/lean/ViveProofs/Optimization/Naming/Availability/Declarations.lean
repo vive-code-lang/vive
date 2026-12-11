@@ -30,7 +30,7 @@ private theorem args_eq {args : List Nat} {q : Proc} (h : args.length = q.args.l
   · simp [h]
   intro i hi hj
   have bound : i < q.args.length := by simpa [h] using hi
-  simp [signature,getElem!_def,describe,bound]
+  simp [getElem!_def,←Array.getElem?_toList,signature_toList,describe,bound]
 
 private theorem convert (f : α → β → Id (ForInStep β)) (go : β → α → β)
     (step : ∀ v s, f v s = .yield (go s v)) : forIn (xs : List α) z f = xs.foldl go z := by
@@ -40,7 +40,7 @@ private theorem convert (f : α → β → Id (ForInStep β)) (go : β → α �
 theorem formula (types : calls.get! name = signature q) (arity : args.length = q.args.length) :
     footprint deferred pc (.step (.call name ts args ws) y n) rets clean calls (fun _ => []) =
       ws.foldl window ((args.zip q.args).foldl (formal pc q) (SiteEffects.start (signature q).size)) := by
-  simp only [footprint,Id.run,Id.bind_eq,Id.pure_eq,types]
+  simp only [footprint,Vive.Analysis.withMembers,Id.run,Id.bind_eq,Id.pure_eq,types]
   rw [convert _ window (by
     intro w e
     simp only [List.forIn_cons,List.forIn_nil,Id.bind_eq,Id.pure_eq]

@@ -31,7 +31,7 @@ theorem arguments (e : Emitter) (banked : e.frames.banked name) (ids : List Nat)
 theorem passes (e : Emitter) (banked : e.frames.banked name) (rows : Array System.Row)
     (valid : ∀ i ∈ ids, i < rows.size) :
     ∃ ps : Pointers, e.bankActuals name ids = [ps.render] ∧
-      C.Service.Banks.gather (table rows) ps.indices = .ok (table (CallSlots.gather rows ids)) := by
+      C.Service.Banks.gather (table rows) ps.indices = .ok (table (gatherArgs rows ids)) := by
   obtain ⟨ps,emit,eq⟩ := arguments e banked ids
   exact ⟨ps,emit,by rw [eq,passing rows ids valid]⟩
 

@@ -103,16 +103,11 @@ def observeWord (types : TypeEnv) (result : Ty) (word : Nat) : Except String Jso
   let signed := (types.domain result).any (·.lower < 0)
   return integerJson (if signed && 2^63 ≤ word then (word : Int) - 2^64 else word)
 
-def observed (types : TypeEnv) (result : Ty) (raw : Json) : Except String Json := do
-  match ← raw.getObjValAs? String "status" with
-  | "err" => return json [("status","trap")]
-  | "ok" =>
-    let rows ← (← raw.getObjVal? "rows").getArr?
-    let values : Array Nat := rows.filterMap fun row => (row.getObjValAs? Nat "word").toOption
-    let #[word] := values | throw "unexpected Core result shape"
-    let value ← observeWord types result word
-    return json [("status","ok"),("value",value)]
-  | _ => throw "unexpected Core result status"
+def observeScalar (types : TypeEnv) (result : Ty) (ok : Bool) (words : List Nat) : Except String Json := do
+  unless ok do return json [("status","trap")]
+  let [word] := words | throw "unexpected Core result shape"
+  let value ← observeWord types result word
+  return json [("status","ok"),("value",value)]
 
 /-- Lower-level diagnostics retain the source location in their text across Core admission.
     The CLI presents the structured Surface record on the JSON wire. -/

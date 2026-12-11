@@ -101,25 +101,64 @@ This keeps a wide signature from searching both name lists per slot.
 The [lookup proof](../Vive/Core/IR/Declarations.lean) equates each bit
 with membership in the authored list.
 
+For the physical slot's type, the
+[signature reader](../Vive/Source/Signature/ResultTypes.lean) gives an
+explicit input type precedence. For a bare slot it looks for the first
+non-vacant type annotation on that name, searching `ok` before `err`.
+Layout inference and header checking share this rule. Signature display
+also uses the header reader to infer loan origins.
+When several slots need a lookup, the reader indexes the annotations once
+per pass. Lean proves that the index preserves the direct search result.
+
 When a call expands a field group, each argument still names one slot.
 The [binder](../Vive/Core/Check/Elaboration/Calls.lean) shares a
 [name index](../Vive/Core/Check/SlotNames.lean) across calls in a procedure.
 The [frame builder](../Vive/Core/Check/Elaboration/Builder.lean) adds
 entries as it creates literals, loans and discarded outputs.
-Type inference and permission checks then read the current slot array
-by position. The [lookup proofs](../Vive/Core/Check/CallTyping/Arguments.lean)
-show that these reads give the same types and call decisions as a
-direct lookup in the declaration. For a whole-slot call the checker counts
+The [lookup proofs](../Vive/Core/Check/OperandTypes.lean) show that this
+index returns the first slot with a given name. A call operand `_` uses
+a visible slot of that name. If none exists, it requests a discarded
+scalar result.
+The argument checker reads the caller's type parameters, lexical owner
+and slot array directly. A call with explicit operands skips the list of
+implicit argument names. The [correspondence proofs](../Vive/Core/Check/Elaboration/CallStages.lean)
+show that name, window and ordinal lookup agree with rebuilding the
+declaration from the current frame.
+
+For a whole-slot call the checker counts
 an actual directly when only one formal needs a unique slot. It builds a
-count table only when several formals need uniqueness. `checkCallArgs_eq`
+count table only when several formals need uniqueness.
+[`checkCallArgs_eq`](../Vive/Core/Check/CallTyping/Arguments.lean)
 proves that either path returns the same first error as individual checks in
 declaration order. The
 [permission proof](../Vive/Core/Check/CallTyping/Access.lean) identifies the
 exclusive views a shared formal may borrow. For projected arguments, the
-[window proof](../Vive/Core/Check/CallTyping/Windows.lean) shows that a
-successful sweep admits only pairwise compatible operands in source order.
+[window proof](../Vive/Core/Check/CallTyping/Windows.lean) establishes
+`conflict_none_iff`. The sweep succeeds exactly when the operands are
+pairwise compatible in source order. `checkWindowArgs_iff` additionally
+requires each actual slot to satisfy its formal type.
 `conflict_sorted` shows that skipping the sort when starts are already in
 order preserves the result of the full, stable sort and sweep.
+
+On refusal, the checker scans the operands in both directions by window
+start. Each sweep can identify one participant in a conflicting pair.
+The checker takes the earliest participant in source order and looks
+for its first incompatible successor. The
+[diagnostic proof](../Vive/Core/Check/CallTyping/WindowDiagnostics.lean)
+establishes `firstConflict_eq`, which equates this result with searching
+each operand's successors in source order. `firstConflict_none_iff`
+shows that every refused sweep has a witness.
+
+For a byte window retained on a prepared call,
+[`Choice.window`](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Arguments/Index.lean)
+recovers the resolved operand at the same position with the same start
+and count. A loan can change the slot that supplies the bytes.
+For a direct invocation followed through admission,
+[`Route.window`](../../proofs/lean/ViveProofs/CoreSyntax/Policy/Transport/Route.lean)
+traces each allocated window to that source operand. The worker's
+[read map](../Vive/Core/IR/ReadTypes.lean) can rename word registers
+while preserving their types. Literal bounds and formal positions stay
+unchanged.
 
 A scoped position also needs its original descriptor. For multiple windows,
 the checker indexes projected formal names only if the callee has a
@@ -225,6 +264,7 @@ If inference would give `count` the field’s narrower type, it tries
 
 A numeric update such as `count = count + step` can become `count += step`.
 Adding or subtracting one can become `count++` or `count--`.
+In a braced procedure the edit keeps the terminating semicolon.
 An explicit wrapping addition keeps `+%=`. The tool leaves
 `count = count * 31 + step` alone because `count *= 31 + step` would
 add before multiplying.
@@ -246,10 +286,13 @@ whether the selected edits preserve the checked program.
 
 Use `./dev coverage` to build and run the selected reader. The ordinary Core
 compiler handles `FILE --typing` and `FILE PROCEDURE --waits` on its own.
+The [installed compiler](../../python/README.md#compare-native-and-reference-results)
+supports both queries with `vive coverage`.
 Projects, explicit providers, host metadata and full reports use `viveCoverage`.
 If you call `core/.lake/build/bin/vive coverage` directly for those queries,
 build both tools with `./dev build vive viveCoverage` after changing the compiler.
 
+With just the proof reader built, `./vive coverage FILE NAME` runs it directly.
 For a project, pass its directory, manifest or archive. Repeat `--feature NAME`
 to select features when resolving its sources and dependencies.
 
@@ -385,7 +428,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `typing` | Do the recorded occupancy, loans, permissions, obligations and grants agree with an independent, terminating [Core type checker](explicit-typing.md)? |
 | `sourceTyping`, `sourceContract` | Do the [resolved value annotations](../../surface/design/inference-proof.md) or the framed signature agree with the checked types and exits? |
 | `sourceEvaluation`, `sourceOwnership` | Does this entry preserve expression order and checked arithmetic? Who owns the outputs on each return? |
-| `sourceFramed` | Does the [framed reader](../Vive/Compiler/Correspondence/Framed/Storage.lean) recover the operations of the selected procedure and its helpers from their lexical bodies? For an indexed read it follows each loan or snapshot. For a packed write it checks the editor, including which row, window, layout and value it uses, and the arguments retained on both exits. |
+| `sourceFramed` | Does the [framed reader](../Vive/Compiler/Correspondence/Framed/Storage.lean) recover the operations of the selected procedure and its helpers from their lexical bodies? For an [indexed read](../Vive/Compiler/Correspondence/Framed/Indexed/Recording.lean) it follows each loan or snapshot. For a packed write it checks the editor, including which row, window, layout and value it uses, and the arguments retained on both exits. |
 | `sourceTables` | Does each selected literal table have the width and elements decoded from its declaration? A lookup returns the element at a valid index and refuses with the original index outside the table. The report counts table workers and words. [Lookup theorem](../../proofs/lean/ViveProofs/Tables.lean) |
 | `sourceTraversal` | Does each recorded `for` range deliver consecutive indices, bytes, span elements or the decoded source line at the selected table key to its body? The report counts the sites and the selected workers containing them. An interruption visits a prefix. A false guard exhausts the half-open interval. In a typed [scheduled worker tree](../../proofs/lean/ViveProofs/Traversal/Scheduled.lean), the range history applies to each active frame, suspended caller and completed child. [Traversal theorem](../../proofs/lean/ViveProofs/Traversal.lean) |
 | `selectedLink` | Do the selected procedures, layouts, library functions and method bindings agree with the admitted instances? |
@@ -413,6 +456,12 @@ bodies, Core procedures, generated bodies and provider declarations.
 Both executions use the same external replies. An opaque declaration
 supplies a contract. Its code remains outside this proof.
 
+The [name resolution proofs](../Vive/Compiler/Correspondence/Framed/NameResolution.lean)
+connect lexical place lookups, closure captures and nested bindings to
+the Surface parser’s scope. The
+[call recording proofs](../Vive/Compiler/Correspondence/Framed/CallRecording.lean)
+identify the target and operands that a call contributes to the lexical program.
+
 An exclusive child such as `right` in a `split.call` has a shared
 backing owner and its own start and count. For `right[i].count += n`,
 `sourceFramed` checks the [view used to read the row](../Vive/Compiler/Correspondence/Framed/Indexed/Residents/Origin.lean).
@@ -420,6 +469,27 @@ It follows the same bounds, saved index and replacement through the
 [bounded editor](../Vive/Compiler/Correspondence/Framed/Indexed/Edits/Child.lean)
 on both exits. A call such as `append(edit row.values, &row.count)?`
 selects both fields of the same row in its handler.
+
+A call can also edit rows in different stores. In
+[`images`](../tests/integration/objects/packets.vive),
+`pair(edit a[0].left, edit b[index].right, ..)` captures two indices.
+When paths share a parent, as in `exchange_image`, the caller saves the
+parent index once. The compiler and reader use the same
+[editor argument layout](../Vive/Surface/Frame/ResidentRows.lean).
+`sourceFramed` independently follows the index evaluations and checks
+each selected editor’s arguments and both exits.
+In [`shared_first`](../tests/integration/tooling/forward.vive), the
+first operand borrows `&b[j].first`. The reader checks that a later
+edit of `b[j].second` uses the same saved index, even though the
+intervening operand edits `a[i].first`.
+
+In [`copy`](../tests/integration/tooling/forward.vive),
+`joined(src.first, src.second)?` passes a reference to a copy of the
+first field. `joined(..src)?` lends the field itself.
+`sourceFramed` follows the [captured word and its reference](../Vive/Compiler/Correspondence/Framed/PreparedReference.lean)
+through call preparation. Starting with `x = 3`,
+`joined(x, advance_word(edit x)?)?` supplies a reference to 3 and a
+second argument of 4.
 
 In `lane[i] = move i`, the index is saved before the move vacates `i`.
 The [copy analysis](../Vive/Compiler/Correspondence/Homes.lean) tracks
@@ -442,6 +512,10 @@ from the operands. This also applies to a `proc` with an embedded
 `surface frame` body. The `workers.framed` count includes both bodies
 when the entry reaches both binary32 and binary64 implementations.
 
+In [`next_step`](../tests/integration/integers/kernels.vive),
+`guard step` accepts a negative `i16`. `sourceFramed` checks the
+signed comparison with zero and the refusal when they are equal.
+
 For a signed conversion such as `f32(i32.from_bits(x))`, `sourceFramed`
 checks the operations that recover the unsigned magnitude, round it once
 with `fp.of_word`, then restore the sign. This order also handles the
@@ -453,6 +527,16 @@ byte view. `sourceFramed` follows that view across
 [consecutive fields](../Vive/Compiler/Correspondence/Framed/Sequences.lean).
 For `row.u32(endian)[4] = row.u32be[0]`, it checks that the value is read
 before the mutable loan opens and that `endian` selects the write order.
+
+In [`byte_copy_range`](../std/byte_copy.vive), the byte map has no
+logical procedure header. `sourceFramed` checks the source and destination
+windows and the single word result at the call. `sourceProgram.workers.core`
+lists `byte_copy_bulk` because the map loop is a Core definition.
+
+In [`loan_items`](../tests/integration/objects/storage.vive),
+`buffer.repeat items 3 seed ?` passes the count through a temporary slot.
+`sourceFramed` checks that this slot still holds 3 at the call. On success,
+`items` holds three copies of `seed`.
 
 When a call takes a range of an owned array or buffer, `sourceFramed` follows
 the full element loan and the view passed to the callee. In the slot pool,
@@ -557,6 +641,13 @@ and [parsed C](../Vive/Compiler/Service/Worker/Waiting.lean) readers can finish
 a profile early when every selectable worker is waiting and all options those
 waits observe are fixed. Each reader proves that every remaining tick
 preserves its entire state.
+
+The [Reference order checker](../../proofs/lean/ViveProofs/Concurrency/Communication/Service/Options.lean)
+and both readers share the same [launch domains](../Vive/Compiler/Service/Scope.lean).
+The allocation flag and the optional `--deny BANK EPOCH` pair stay fixed
+across all workers. The [service tests](../../proofs/lean/checks/ServiceOrders.lean)
+show how this rules out a FIFO race that would require two distinct
+denials after a successful allocation.
 
 For `independent` pthread creation, the [all-order search](../Vive/C/Service/Body/Scheduling/Creation.lean)
 covers both success and refusal. When the reader rules out a fork on the
@@ -1004,6 +1095,18 @@ checks the layout after substituting the caller's type arguments.
   array means the source declares the method without a concrete binding.
   In the [ordering example](../bench/static-methods/order.vive), `compare_by`
   publishes two policy types and the implementing `rank` procedures stay private.
+  If an implementation is missing when a generic caller is instantiated, the
+  diagnostic points to the call and names both concrete instances. In the
+  [missing-policy example](../spec/examples/static-missing-policy.vive),
+  `helper<Unbound>` needs a binding for `mix<Unbound>` at line 4.
+  If a generated split or range adapter needs the binding, the diagnostic
+  names the source method and points to its declaration.
+
+A recursive specialization is unbounded if it can repeatedly wrap a type
+parameter in another constructor. The diagnostic identifies the growing
+parameter and the call or record field that introduces the wrapper.
+In the [receiver example](../bench/static-methods/unbounded-receiver.vive),
+`score` dispatches back to `step` with `buffer<V>` in place of `V`.
 
 An `anchor` names the referent type that a scoped record needs. In the
 [position example](../bench/scoped-records/host-boundary.vive), `HostPosition`

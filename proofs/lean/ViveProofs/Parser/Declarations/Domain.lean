@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Number
 import Vive.Surface.Declarations.Headers
 import Vive.Surface.Types
 import ViveProofs.Surface.Intrinsic
@@ -35,11 +36,8 @@ inductive Signed (s : Cursor) : Int → Cursor → Prop
   | negative (minus : (token s).text = "-") (value : Integer (token (advance s)).text n) :
     Signed s (-(Int.ofNat n)) (advance (advance s))
 
-@[local simp] private theorem reads_number : Reads (number x) s n t ↔ Integer x.text n ∧ s = t :=
-  finish_iff.symm.trans (Grammar.Lexical.number_iff ..)
-
 theorem signed_iff : Reads signedNumber s n t ↔ Signed s n t := by
-  simp only [signedNumber, reads_bind, reads_take, reads_number, reads_pure, and_assoc,
+  simp only [signedNumber, reads_bind, reads_take, integer_read, reads_pure, and_assoc,
     exists_and_left, exists_eq_left']
   simp [and_assoc, exists_and_left, exists_eq_left']
   constructor
@@ -67,20 +65,20 @@ theorem Signed.span (h : Signed s n t) : Span s t := by
 /-- An ordered interval fits a 64-bit carrier. -/
 def Fits (lo hi : Int) := lo ≤ hi ∧ ((-(2^63) ≤ lo ∧ hi < 2^63) ∨ (0 ≤ lo ∧ hi < 2^64))
 
-inductive NamedBounds : String → IntDomain → Prop
-  | word : NamedBounds "word" .word
-  | fixed (r : IntRep) : NamedBounds r.spelling (.full r)
+inductive NamedBounds : String → IntRep → Prop
+  | word : NamedBounds "word" IntDomain.word.rep
+  | fixed (r : IntRep) : NamedBounds r.spelling r
 
 private theorem named_iff : integer? name = some d ↔ NamedBounds name d := by
-  rw [ViveProofs.Surface.Intrinsic.integer_interval]
+  rw [ViveProofs.Surface.Intrinsic.integer_rep]
   constructor
-  · rintro (⟨rfl,rfl⟩ | ⟨r,rfl,rfl⟩)
+  · rintro (⟨rfl,rfl⟩ | rfl)
     · exact .word
-    · exact .fixed r
+    · exact .fixed _
   · intro h
     cases h with
     | word => exact .inl ⟨rfl,rfl⟩
-    | fixed r => exact .inr ⟨r,rfl,rfl⟩
+    | fixed => exact .inr rfl
 
 open Vive.Surface (TypeEnv)
 
@@ -90,26 +88,24 @@ private theorem unoccupied {e : TypeEnv} (free : e.declared n = false) : e.domai
 
 theorem fixed_domain (e : TypeEnv) (r : IntRep) (free : e.declared r.spelling = false) :
     e.asType r.spelling = .named r.spelling ∧
-      e.domain (.named r.spelling) = some ⟨r.lower,r.upper⟩ := by
+      e.domain (.named r.spelling) = some (.integer r) := by
   have hit := ViveProofs.Surface.Intrinsic.width_lookup r free
-  simp [TypeEnv.asType,TypeEnv.domain,unoccupied free,hit,Vive.Surface.Intrinsic.Binding.type,IntDomain.full]
+  simp [TypeEnv.asType,TypeEnv.domain,unoccupied free,hit,Vive.Surface.Intrinsic.Binding.type]
 
 theorem word_domain (e : TypeEnv) (free : e.declared "word" = false) :
     e.asType "word" = .named (if e.declared "Word" then "word" else "Word") ∧
-    e.domain (e.asType "word") = some ⟨0,2^64-1⟩ := by
-  have lo : IntDomain.word.lo = 0 := rfl
-  have hi : IntDomain.word.hi = 2^64-1 := rfl
+    e.domain (e.asType "word") = some (.integer IntDomain.word.rep) := by
   cases upper : e.declared "Word" <;>
     simp [TypeEnv.asType,TypeEnv.domain,unoccupied,upper,free,Vive.Surface.Intrinsic.lookup?,
-      Vive.Surface.Intrinsic.boolean,Vive.Surface.Intrinsic.view?,Vive.Surface.Intrinsic.integer?,Vive.Surface.Intrinsic.Binding.type,lo,hi]
+      Vive.Surface.Intrinsic.boolean,Vive.Surface.Intrinsic.view?,Vive.Surface.Intrinsic.integer?,Vive.Surface.Intrinsic.Binding.type]
 
 /-- A width after `domain Name =` and the same unshadowed value type
     denote the same interval. The declared domain keeps its own name. -/
-theorem NamedBounds.resolves (h : NamedBounds name d) (e : TypeEnv) (free : e.declared name = false) :
-    e.domain (e.asType name) = some ⟨d.lo,d.hi⟩ := by
+theorem NamedBounds.resolves (h : NamedBounds name r) (e : TypeEnv) (free : e.declared name = false) :
+    e.domain (e.asType name) = some (.integer r) := by
   cases h with
   | word => exact (word_domain e free).2
-  | fixed r =>
+  | fixed =>
     obtain ⟨name,bounds⟩ := fixed_domain e r free
     rw [name]
     exact bounds
@@ -122,11 +118,11 @@ private theorem numeral_start (h : Numeral chars) : Digit false (chars.headD ' '
     | nil => contradiction
     | cons => exact d.1
 
-private theorem NamedBounds.not_numeric (h : NamedBounds text d) :
+private theorem NamedBounds.not_numeric (h : NamedBounds text r) :
     ¬Digit false (text.toList.headD ' ') ∧ text ≠ "-" := by
   cases h with
   | word => decide +kernel
-  | fixed r =>
+  | fixed =>
     rcases r with ⟨s,w⟩
     cases s <;> cases w <;> decide +kernel
 
@@ -141,12 +137,12 @@ private theorem Signed.explicit (h : Signed s n t) : integer? (token s).text = n
       have numeral := (Grammar.Lexer.numeral_iff _).mpr ⟨_,digits⟩
       exact (nonDigit (numeral_start numeral)).elim
 
-private theorem NamedBounds.syntax (h : NamedBounds (token s).text d) (forms : Supplies g domainShapes) :
+private theorem NamedBounds.syntax (h : NamedBounds (token s).text r) (forms : Supplies g domainShapes) :
     Syntax g namedShape s (advance s) := by
   generalize tokenName : (token s).text = name at h
   cases h with
   | word => exact (Syntax.literal tokenName).left
-  | fixed r =>
+  | fixed =>
     have included : ("integer-type",literal r.spelling) ∈ integerShapes := by
       exact List.mem_map.mpr ⟨r.spelling,ViveProofs.Surface.Intrinsic.spelling_width r,rfl⟩
     exact ((Syntax.literal tokenName).grant (forms _ _ (by simp [domainShapes,included]))).right
@@ -161,18 +157,18 @@ inductive Domain (s : Cursor) : DeclValue → Cursor → Prop
       Domain s (.domain n n) (advance last)
   | named (eq : (token s).text = "=") (name : NamedBounds (token (advance s)).text bounds)
       (semi : (token (advance (advance s))).text = ";") :
-      Domain s (.domain bounds.lo bounds.hi) (advance (advance (advance s)))
+      Domain s (.domain bounds.lower bounds.upper) (advance (advance (advance s)))
 
 theorem Domain.fits (h : Domain s (.domain lo hi) t) : Fits lo hi := by
   cases h with
   | bounds _ _ _ _ _ fits => exact fits
   | single _ _ _ fits => exact fits
-  | named _ found =>
+  | @named bounds _ found =>
     generalize (token (advance s)).text = text at found
     cases found with
     | word => unfold Fits; decide +kernel
-    | fixed r =>
-      rcases r with ⟨sign,width⟩
+    | fixed =>
+      rcases bounds with ⟨sign,width⟩
       cases sign <;> cases width <;> unfold Fits <;> decide +kernel
 
 theorem domain_iff : Reads (parseDomain name) s d t ↔ Domain s d t := by

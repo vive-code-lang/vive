@@ -29,8 +29,11 @@ def pack (value : Value) (edges : List Edge) (arity : Nat) (incoming : List (Edg
 
 def rename (p : Parameter) (norm : Value → Value) : Parameter :=
   let common := norm p.common
-  {p with common, inputs := p.inputs.map norm
-          overrides := (p.overrides.map fun _ v => norm v).filter (fun _ v => v != common)}
+  let overrides := if p.overrides.isEmpty then p.overrides else
+    p.overrides.filterMap fun _ raw =>
+      let v := norm raw
+      if v == common then none else some v
+  {p with common, inputs := p.inputs.map norm, overrides}
 
 def Describes (valid : Edge → Value → Prop) (rows : List (Edge × Value)) :=
   ∀ e v, (e,v) ∈ rows → valid e v

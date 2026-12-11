@@ -181,7 +181,8 @@ mutual
     let form ← if next == "." then dottedStore else pure .other
     let cursor := (← get).cursor
     let typed := typedBinding? cursor
-    if logical.isSome && Closure.starts cursor typed then Closure.read (fun slot => compileBody contents slot)
+    let closure := Closure.read (fun slot => compileBody contents slot)
+    if logical.isSome && Closure.starts cursor typed then discard closure
     else if typed.isSome then localPlaces true
     else if next == ":" then
       let n ← name; expect ":"
@@ -225,14 +226,13 @@ mutual
         problem t "a static byte binding requires a local name and a data symbol"
       expect ";"
       discard <| declare binding "bytes" (some symbol.text)
-    else if logical.isSome && t.text == "edit" && placeName next then
-      Closure.read (fun slot => compileBody contents slot)
+    else if logical.isSome && t.text == "edit" && placeName next then discard closure
     else if t.text == "let" && next != "(" then localPlaces
     else if logical.isSome && t.text == "using" && next != "(" then
       discard take
       let failureOnly := (← peek).text == "on" && (← peekAt 1).text == "fail"
       if failureOnly then discard take; discard take
-      let place ← scopedPlace
+      let place ← if Closure.stored (← get).cursor then closure else scopedPlace
       let action := ["drop",← resolve place.text]
       if failureOnly then recoveryHandler t.toSite (emit place.toSite action)
       else closeOnExit place.toSite action
@@ -315,6 +315,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
       path,tokens,placeNames := scope,logicalFrame := logical.isSome
       values?
       scalarEndpoint? := shapes.scalarEndpoint? calls
+      isTable := codes.isTable tables
     }
     procedure := proc.name
     ambientArithmetic := logical.any (·.arithmetic.ambient)

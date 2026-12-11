@@ -8,7 +8,7 @@ open Core
 
 private def memberGetter (name : String) (ty : Ty) (m : Member) (shape : Option String) : List String := Id.run do
   let offset := name ++ "_offset"
-  let word := if let some (w, _) := m.variant then "uint" ++ (w.drop 1) ++ "_t" else Projection.rawType ty
+  let word := if let some tag := m.variant then tag.rep.ctype else Projection.rawType ty
   let guard := match ty with
     | .host .text => some "VIVE_RUST_STRING_DATA"
     | .host (.slice .text) => some "VIVE_RUST_STRINGS_DATA"

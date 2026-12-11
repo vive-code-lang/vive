@@ -10,6 +10,11 @@ reads per iteration. Two were folded
 into memory operands of an add and an XOR. Forwarding left one indexed read.
 The two Vive compiler outputs differed at exactly those assignments.
 
+A move invalidates observations that depend on either its source or its
+destination. The [`move_reads` fixture](../../../tests/integration/checked_optimizer/accesses.vive)
+reuses a word after moving a different owner, then swaps the owners. The
+last load must check the replacement owner and can refuse.
+
 The table gives median time per public buffer export on a Xeon Platinum 8573C,
 in microseconds. Each call copies the input, allocates the scratch buffer,
 computes the digest and releases both owners. Four compiler snapshots ran in

@@ -1,18 +1,23 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Values
-import Vive.Core.IR.Declarations
 import Vive.Core.IR.Operands
 import Vive.Core.IR.ControlFlow
+import Vive.Core.IR.Display
 
 namespace Vive.Core.SSA
+
+/-- A window can refuse before entering the callee. -/
+abbrev preflight? : IR.Instruction (Operation α β) → Option Nat
+  | .step (.call _ _ _ (_ :: _)) _ no => some no
+  | _ => none
 
 /-- A failed window preflight and a refused callee carry different SSA values,
     even when their continuations share a block. -/
 @[inline] def successors (ins : Core.Instr) : List (Nat × Exit) :=
   let ordinary := ins.edges .success fun _ ok => if ok then .success else .refusal
-  match ins with
-  | .step (.call _ _ _ (_ :: _)) _ no => ordinary ++ [(no, .preflight)]
-  | _ => ordinary
+  match preflight? ins with
+  | some no => ordinary ++ [(no,.preflight)]
+  | none => ordinary
 
 /-- A place has stable identity under borrowing, moves and fault cleanup. -/
 structure Place where
@@ -58,6 +63,8 @@ def Binding.output? (b : Binding) (ok : Bool) : Option Value :=
   | .place _ => none
 
 abbrev Instr := IR.Instruction (Operation Binding Word)
+
+local instance : Repr (Operation Binding Word) := ⟨Operation.format⟩
 
 structure Site where
   instruction : Instr
@@ -117,16 +124,6 @@ def Formal.occupied (f : Formal) : Exit → Bool
   | .success => f.success | .refusal => f.refusal | .preflight => f.input
 
 abbrev Signatures := Std.HashMap String (Array Formal)
-
-def signature (d : Proc) (typeAt : Ty → Ty := id) : Array Formal :=
-  let yes := d.exitNames true
-  let no := d.exitNames false
-  d.args.toArray.map fun arg =>
-    let s := {arg with ty := typeAt arg.ty}
-    ⟨s.live, yes.contains arg.name, no.contains arg.name, s.sharedReferenceInput⟩
-
-def signatures (procs : List Proc) : Signatures :=
-  procs.foldl (fun calls d => calls.insert d.name (signature d)) {}
 
 /-- Checked operations, basic-block entries and the values carried by their edges. -/
 structure Body where

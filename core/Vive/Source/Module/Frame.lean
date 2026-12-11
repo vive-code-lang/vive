@@ -62,24 +62,6 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
       unless tables.contains n do tables := NumericTables.bind tables d
   return {calls,shapes,tables,codes}
 
-/-- The logical declarations and their bodies share an expansion and line
-    numbering. Keep their parsed headers until the bodies have been lowered. -/
-structure FrameSource where
-  localNames : LocalNames.Scope := {}
-  expansion : Option Surface.Frame.Expansion := none
-  headers : Bodies.Headers := {}
-  interfaces : Bodies.Interfaces := {}
-  scope : FrameInterface := {}
-  privateTables : Surface.Frame.Tables := {}
-  privateCases : Surface.Frame.Codes := {}
-  deriving Inhabited
-
-/-- Only the defining file can name its private cases. Imported interfaces
-    and archived module headers expose the public families. -/
-def FrameSource.localScope (s : FrameSource) : FrameInterface :=
-  if s.privateCases.direct.isEmpty then s.scope
-  else {s.scope with codes := s.privateCases.includeDirect s.scope.codes}
-
 def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
     (bindings : HeaderBindings := {}) (locate : Line → Line := id)
     (imported : Surface.Frame.Codes := {}) : Except String FrameSource := do
@@ -126,7 +108,8 @@ def isSurface (text : String) := Surface.Preamble.value text
     still belongs to the scalar parser for source-local diagnostics. -/
 def isPhysicalSource (text : String) : Bool :=
   Surface.Frame.isModule text || (!isSurface text && Rows.any text fun row =>
-    logicalHead row || Headers.indentedHead row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
+    logicalHead row || Headers.indentedHead row || familyHead row ||
+    (RowHead.begins row ["import"] && !(lineTokens row).any (·.endsWith ";")) ||
     fileGroupDirective row || Bodies.isPlaceDeclaration row || Bodies.isHeaderDirective row ||
     Headers.physicalHeads.any (RowHead.begins row))
 

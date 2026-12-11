@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.Bodies
 import Vive.Surface.Elaboration.PrivateInputs
+import ViveProofs.Effects.Generation.Headers
 import ViveProofs.Inference.Persistence.Contract
 import ViveProofs.Inference.Persistence.Statements
 
@@ -16,9 +17,8 @@ open Unification
 open ViveProofs.Effects.Generation (Relates)
 open ViveProofs.Parser (Reads reads_bind)
 
-@[infer_steps] theorem checkContract_keeps (w : Work) (f) : Preserving (w.checkContract f) := by
-  unfold Work.checkContract
-  retains_types
+@[infer_steps] theorem checkContract_keeps (w : Work) (f) : Preserving (w.checkContract f) :=
+  Effects.Generation.contract_reads known_keeps w f
 
 @[infer_steps] theorem checkBody_keeps (w : Work) : Preserving w.checkBody := by
   unfold Work.checkBody
@@ -44,15 +44,15 @@ private theorem list_fold (xs : List α) (action : β → α → Solve β) (h : 
     Preserving (xs.foldlM action b) := by
   simpa using Relates.array_fold xs.toArray action h b
 
-@[infer_steps] theorem resolveSites_keeps (row : Inferred) : Preserving row.resolveSites := by
-  unfold Inferred.resolveSites
+@[infer_steps] theorem resolveMap_keeps (row : Inferred) (sites : SiteMap α) (slot : α → Var)
+    (build : α → Ty → β) : Preserving (row.resolveMap sites slot build) := by
+  unfold Inferred.resolveMap
   rw [Std.HashMap.foldM_eq_foldlM_toList]
   apply list_fold
   retains_types
 
 @[infer_steps] theorem finish_keeps (row : Inferred) : Closing (Elaboration.finish row) := by
-  unfold Elaboration.finish
-  simp only [Std.HashMap.forIn_eq_forIn_toList]
+  unfold Elaboration.finish Inferred.resolveSites Inferred.resolveBindings resolveParameter
   retains_types
 
 local macro "next_read " h:ident : tactic => `(tactic|

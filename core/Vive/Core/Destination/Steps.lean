@@ -9,17 +9,17 @@ open Reference
 variable {id : Nat} {f : Cursor} {issuer : Profile}
 
 theorem Schedule.jump (path : Schedule id n workers actors fills cells) (cur : workers who = some f)
-    (checked : f.profile.accepts child gives = true)
+    (checked : f.profile.Accepts child gives)
     (ins : f.frame.proc.code[f.frame.pc]? = some (.jump target)) :
     Schedule id n (place workers who (some (f.next target f.frame.slots))) actors fills cells :=
-  path.localStep cur (.jump ins) (beq_iff_eq.mp (Profile.atPC checked ins))
+  path.localStep cur (.jump ins) (beq_iff_eq.mp (checked.2 ins))
 
 theorem Schedule.primitive (path : Schedule id n workers actors fills cells)
-    (cur : workers who = some f) (checked : f.profile.accepts child gives = true)
+    (cur : workers who = some f) (checked : f.profile.Accepts child gives)
     (ins : f.frame.proc.code[f.frame.pc]? = some (.step op yes no)) (small : localOp op = true)
     (ran : Machine.advance program policy f.frame stack m = .ok (.next g rest mem)) :
     mem = m ∧ Schedule id n (place workers who (some ⟨g,f.regs⟩)) actors fills cells := by
-  have atPC := Profile.atPC checked ins
+  have atPC := checked.2 ins
   have plain : f.profile.plain f.frame.pc op yes no = true := by
     cases op <;> try contradiction
     all_goals exact atPC
@@ -69,7 +69,7 @@ theorem Schedule.returned {caller : Cursor} (path : Schedule id n workers actors
     (cur : workers who = some f) (waiting : Valid id caller)
     (ins : caller.frame.proc.code[caller.frame.pc]? = some (.step (.call name types args []) yes no))
     (toIssuer : caller.profile.handoff f.profile caller.frame.pc name args yes no = true)
-    (checked : f.profile.accepts child true = true)
+    (checked : f.profile.Accepts child true)
     (ret : f.frame.proc.code[f.frame.pc]? = some (.ret ok)) :
     let g := resume caller args f.frame.slots (if ok then yes else no)
     Machine.advance program policy f.frame (saved caller args yes no :: stack) mem = .ok (.next g.frame stack mem) ∧

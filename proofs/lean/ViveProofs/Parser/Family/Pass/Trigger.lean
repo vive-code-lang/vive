@@ -32,7 +32,7 @@ noncomputable def route (mask : Nat → Prop) (lines : Array String) (i : Nat) :
     else if Vive.Source.projectedCollection line.toSubstring then .project
     else if Directive.Defines line then .definition
     else if Directive.Applies line.toList [] then .instance_
-    else if Directive.Selection line.toList [] then if StaticBlock.byName line then .iteration else .selection
+    else if Directive.Selection line.toList [] then if StaticBlock.needsScope line then .iteration else .selection
     else .literal
 
 theorem route_eq {lines : Array String} (ok : Collection.Mask hidden mask) :

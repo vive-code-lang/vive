@@ -29,11 +29,8 @@ theorem Unrooted.scope (h : Unrooted q.decl) (made : Issued q c t) : Unrooted c.
   simpa [h _ member] using congrArg Slot.origins eq.symm
 
 theorem Unrooted.source (h : Unrooted q.decl) (made : Issued q c t) : Check.Flow.Plain.Unbound c.scope := by
-  have raw := h.scope made
-  constructor
-  · intro i; rw [scope_slot made.recorded.trace.configured,raw.atSlot]
-  intro i; rw [←Check.indexedSlot]
-  simpa [getElem!_def] using raw.atSlot i
+  intro i
+  rw [scope_slot made.recorded.trace.configured,(h.scope made).atSlot]
 
 theorem Unrooted.retired (h : Unrooted d) : retire (env p d plan) f op = f := by
   have none_ : returnedWindows (env p d plan) = [] := by simp [returnedWindows,h.slot]

@@ -30,7 +30,7 @@ abbrev SlotIndex (ids : List Nat) := { s : Std.HashSet Nat // s = Std.HashSet.of
 /-- An initialized local with just its definition and consumer cannot
     have lent its address in between. Implicit frame effects defeat this count. -/
 private def operandCounts (p : CheckedProc) : Option (Array Nat) := do
-  let mut counts := Array.replicate p.decl.slots.length 0
+  let mut counts := Array.replicate p.decl.slotCount 0
   for ins in p.code do
     let .step op .. := ins | continue
     guard (!op.implicitFrame)

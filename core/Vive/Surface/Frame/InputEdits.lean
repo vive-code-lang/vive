@@ -14,7 +14,7 @@ private def RecordShapes.numericBuiltin {m} [Monad m] (shapes : RecordShapes)
     else (Source.FloatIntrinsic.ofName? name).any (·.arity == arity)
   if floating && (shapes.lookup? name).isNone then return !(← bound name)
   unless arity == 1 do return false
-  return (← shapes.numericConstructor? bound name true).isSome
+  return (← shapes.numericConstructor? bound name).isSome
 
 @[specialize] private def writes {m} [Monad m] (builtin : String → Nat → m Bool) : Expr → m Bool
   | .call t args => do

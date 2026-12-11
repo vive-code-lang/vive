@@ -36,8 +36,8 @@ def child (trace : Traces g w) : Child g (enclosed w) := fun name arity => do
       return ⟨fun _ _ size response => proof _ _ size (response.leaves (Option.isNone_iff_eq_none.mp local_) lookup)⟩
     none
 
-private theorem firstActual (s : Slots) (i : Nat) (tail : List Nat) : (SlotTransfer.actuals s (i::tail))[0]! = s[i]! := by
-  simp [SlotTransfer.actuals]
+private theorem firstActual (s : Slots) (i : Nat) (tail : List Nat) : (gatherArgs s (i::tail))[0]! = s[i]! := by
+  simp [gatherArgs]
 
 private theorem firstReply {s out : Slots} (bound : i < s.size) (last : i ∉ tail) :
     (restoreArgs (moveArgs s (i :: tail)) (i :: tail) out)[i]! = out[0]! := by
@@ -54,13 +54,13 @@ theorem Turn.forwarded (turn : Turn g q pc s dst t) (site : q.code[pc]? = some (
   | refused hit _ => cases Option.some.inj (hit.symm.trans site); exact .inr rfl
   | reply hit pre response =>
     cases Option.some.inj (hit.symm.trans site)
-    rw [SlotTransfer.prepare] at pre
+    rw [prepare_empty] at pre
     cases pre
     rename_i out bit
     cases bit with
     | false => exact .inr rfl
     | true =>
-      have h := less _ _ (SlotTransfer.actuals_size ..) response
+      have h := less _ _ (gatherArgs_size ..) response
       rw [firstActual] at h
       have bound : i < s.size := by
         by_cases fit : i < s.size

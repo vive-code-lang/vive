@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build, inspect and test Vive from one checkout with its pinned Core toolchain."""
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -27,6 +28,30 @@ def edited_modules():
         output = subprocess.check_output(['git', *args, '--', *roots], cwd=ROOT)
         files.update(os.fsdecode(p) for p in output.split(b'\0') if p.endswith(b'.lean'))
     return sorted(files)
+
+
+def indexed_modules(declarations):
+    """Find compiler, unit and proof clients by resolved Lean declaration name."""
+    hits = {name: set() for name in declarations}
+    # Lean stores reference identifiers as JSON strings inside each .ilean file.
+    needles = [json.dumps(json.dumps(name, ensure_ascii=False), ensure_ascii=False)[1:-1].encode()
+               for name in hits]
+    for project, prefix, sources in ((CORE, 'Vive', CORE / 'Vive'),
+                                     (CORE, 'unit', CORE / 'tests/unit'),
+                                     (PROOFS, 'ViveProofs', PROOFS / 'ViveProofs')):
+        library = project / '.lake/build/lib/lean' / prefix
+        for index in library.rglob('*.ilean'):
+            raw = index.read_bytes()
+            if not any(name in raw for name in needles):
+                continue
+            path = sources / index.relative_to(library).with_suffix('.lean')
+            if not path.is_file():
+                continue
+            for identifier in json.loads(raw)['references']:
+                name = json.loads(identifier).get('c', {}).get('n')
+                if name in hits:
+                    hits[name].add(str(path.relative_to(ROOT)))
+    return hits
 
 
 def lake_target(target):
@@ -71,6 +96,8 @@ def main():
     build = commands.add_parser('build', help='build compiler tools or selected Lean modules')
     build.add_argument('targets', nargs='*', help='Lake targets or repo-relative compiler, unit and proof .lean paths')
     build.add_argument('--changed', action='store_true', help='include edited Vive, unit and ViveProofs modules')
+    build.add_argument('--uses', action='append', metavar='DECL',
+                       help='include modules whose local Lean index names this fully qualified declaration (repeatable)')
     check = commands.add_parser('check', help='run a focused development suite')
     check.add_argument('layer', choices=[*CORE_SUITES, 'surface'])
     check.add_argument('more', nargs='*', metavar='LAYER', help='additional Core or stdlib suites sharing this build')
@@ -103,8 +130,20 @@ def main():
         parser.error('unrecognized arguments: ' + ' '.join(rest))
 
     from scripts.lean_tools import lake_for, lean_tools
-    with lean_tools(lake_for(CORE, args.lake)) as (lake, env):
+    try:
+        selected = lake_for(CORE, args.lake)
+    except ValueError as error:
+        parser.error(str(error))
+    with lean_tools(selected) as (lake, env):
         return run_command(args, parser, lake, env)
+
+
+def check_python():
+    from scripts.lean_tools import main_checkout
+    python = ROOT / '.venv/bin/python'
+    if not python.is_file():
+        python = main_checkout(ROOT) / '.venv/bin/python'
+    return str(python) if python.is_file() else sys.executable
 
 
 def surface_python(run, python):
@@ -161,6 +200,16 @@ def run_command(args, parser, resolved, env):
 
     if args.command == 'build':
         targets = args.targets + (edited_modules() if args.changed else [])
+        if args.uses:
+            hits = indexed_modules(args.uses)
+            absent = [name for name, paths in hits.items() if not paths]
+            if absent:
+                parser.error('No local Lean references for ' + ', '.join(absent) +
+                             '. Check the defining namespace and build a module that uses the declaration.')
+            clients = sorted(set().union(*hits.values()))
+            unit = 'module' if len(clients) == 1 else 'modules'
+            print(f'Local Lean indexes selected {len(clients)} {unit}.', file=sys.stderr)
+            targets.extend(clients)
         if not targets and args.changed:
             print('No edited compiler, unit or proof modules.')
             return
@@ -193,10 +242,7 @@ def run_command(args, parser, resolved, env):
         run([sys.executable, CORE/'tools/packages/build.py', *args.args], Path.cwd())
         return
     if args.command == 'check':
-        common = subprocess.check_output(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
-                                         cwd=ROOT, text=True).strip()
-        python = next((str(p) for p in (ROOT/'.venv/bin/python', Path(common).parent/'.venv/bin/python')
-                       if p.is_file()), sys.executable)
+        python = check_python()
         layers = [args.layer, *args.more]
         if all(layer in CORE_SUITES for layer in layers):
             suites = [suite for layer in layers for suite in CORE_SUITES[layer]]

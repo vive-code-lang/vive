@@ -1,6 +1,8 @@
 # Surface standard modules
 
-Use these value modules for calculations on numeric domains, borrowed `Bytes` and `Words`, and collections of unsigned 64-bit words. The checkout and wheel include these modules. A standalone value import such as `import std.order as o;` uses the bundled module unless the project supplies `std/order.vive` under the entry file’s directory. For a package, the `std = { modules = [...] }` dependency selects the installed library in `core/std`. That library includes generic collections, typed text, tasks and OS operations. [Package imports](../../core/design/packages.md) · [Typed library index](../../core/std/README.md)
+The checkout and wheel include value modules for numeric domains, borrowed `Bytes` and `Words`, and collections of unsigned 64-bit words. In a standalone file, `import std.order as o;` uses the bundled module unless the project supplies `std/order.vive` under the entry file’s directory.
+
+In a [package Surface unit](../../core/design/packages.md#select-standard-value-modules), keep the import and add `std = { modules = ["std.order"] }` under `[dependencies]` in `vive.toml`. The dotted name selects the value module and any required provider. For the [Core library](../../core/std/README.md), select a name such as `"utf8"` or `"native/crc32"` and call its public procedures directly.
 
 ## Import a value module
 
@@ -26,7 +28,18 @@ import std.words
 fn sum(src:span) -> result:word = words.total(src)?
 ```
 
-The last part of a module name is its qualifier. Write `import std.search as s` to use `s.lower`, or `import std.search` to use `search.lower`. Use a file path such as `import std/search.vive` to call Core procedures directly.
+The last part of a module name is its qualifier. Write `import std.search as s` to use `s.lower`, or `import std.search` to use `search.lower`. Use a file path such as `import std/search` to call Core procedures directly. The suffix `.vive` is optional on paths containing a slash.
+
+A braced module can use the same import in a value function and call it from a place procedure. The qualifier selects the public member even when a private Core provider uses the same name. Here `count` adds one for valid UTF-8.
+
+```vive
+module checked;
+import std.utf8;
+valid(view text:Bytes) -> Bool => utf8.valid(text);
+pub fn count(n:word) -> total:word { total = n +% valid("é")?; }
+```
+
+The same pattern works with owning collections. If a factory imports `std.vector as v` and returns `Result[v.Vector,v.Refused]`, the value caller can match the result directly or store it for a later match. On success, it owns the vector and must release it or transfer it to another owner.
 
 ## Choose a module and provider
 

@@ -48,6 +48,73 @@ fn caller(x:word) -> a b c:word
 """, [WORD])
         assert observe(fn, 3) == (4, 255, 3)
 
+    def test_selected_fields(self):
+        fn = self.export("""struct Point x y:word
+fn caller(n:word) -> x y total:word
+  let p:Point = .(n, 7)
+  sum := 0
+  static for value in [p.x u8.max]
+    sum +%= word(value)
+  let q:Point = .(static for field in [p.y p.x] => field)
+  return q.x, q.y, sum
+""", [WORD])
+        assert observe(fn, 5) == (7, 5, 260)
+
+    def test_selected_static_properties(self):
+        fn = self.export("""codes Color = White=4 Black=1
+static codes Meta =
+  static len := 3
+  static White := 8
+  static if Color::White < White && Color.len < len
+    static for label prop in [High u8.max, Count Color.len]
+      static value := prop
+      label=value
+family Read len White
+  fn caller -> count limit total:word
+    sum := Color::White
+    static for i in ..len
+      sum +%= i
+    static for prop in [Color.len u16.max]
+      static n := prop
+      static if prop > 1
+        sum +%= n
+    return Meta::Count, Meta::High, sum
+instantiate Read(3, 8)
+""", [])
+        assert observe(fn) == (2, 255, 65544)
+
+    def test_computed_static_bounds(self):
+        fn = self.export("""codes Level = A B C
+static for i in 1..Level.len
+  fn param_{i} -> out:word = i
+static codes Items =
+  static for i in ..(Level.len + 1)
+    Item{i}=i
+fn pair(x y:word) -> out:word = x *% 10 +% y
+fn caller -> count pairValue total:word
+  static n := 4
+  acc := 0
+  static for n in ..(if n > 0 then n - 1 else 1 / 0)
+    acc +%= n
+  static for k in Level.len..(2 + n)
+    acc +%= k
+  result := pair(static for k in (Level.len - 1)..n => k)?
+  return Items::Item3, result, param_2()? +% acc
+""", [])
+        assert observe(fn) == (3, 23, 17)
+
+    def test_imported_static_length(self):
+        (self.work / "labels.vive").write_text("codes Level = First=8 Last=3\n")
+        fn = self.export("""import labels.vive
+static codes Summary =
+  static count := Level.len
+  Members=count
+fn caller -> size first total:word
+  static n := if 1 then Level.len else Missing.len
+  return n, Level::First, Summary::Members
+""", [])
+        assert observe(fn) == (2, 8, 2)
+
     def test_nested_static_rows(self):
         fn = self.export("""static codes Level =
   static for n in [3]
@@ -63,6 +130,65 @@ fn caller -> item count score:word
   return Level::Item2, Level::Count, score_Count()?
 """, [])
         assert observe(fn) == (2, 3, 7)
+
+    def test_inner_static_binders(self):
+        fn = self.export("""fn pair(x y:word) -> out:word = x *% 10 +% y
+fn caller(i:word) -> total arguments limit:word
+  acc := 0
+  static for n in [i]
+    static for n in ..2
+      acc +%= i +% n
+  static n := 3
+  static for n in ..n
+    acc +%= n
+  value := pair(static for n in 1..n => n)? +% n
+  return acc, value, n
+""", [WORD])
+        assert observe(fn, 10) == (24, 15, 3)
+
+    def test_table_cells_in_nested_scopes(self):
+        (self.work / "rows.vive").write_text("static table Entries\n  First value, Second 4\n")
+        fn = self.export("""import rows.vive
+codes Key = value=8 Other=1
+fn pair(x y:word) -> out:word = x *% 10 +% y
+fn caller(value:word) -> total nested outside:word
+  sum := 0
+  inner := 0
+  static if 1
+    static value := 3
+    static for _ amount in Entries
+      sum +%= amount
+    static for value in [6]
+      inner +%= pair(static for _ amount in Entries => amount)?
+    static for label in Key
+      sum +%= Key::label
+  return sum, inner, pair(static for _ amount in Entries => amount)?
+""", [WORD])
+        assert observe(fn, 9) == (16, 64, 94)
+
+    def test_table_cells_in_templates(self):
+        fn = self.export("""static table Entries
+  First item, Second 4
+private fn pair(x y:word) -> out:word = x *% 10 +% y
+family Maker item
+  fn generated -> out:word = pair(static for _ amount in Entries => amount)?
+instantiate Maker 5
+fragment Visit item total
+  static for _ amount in Entries
+    total +%= amount
+fragment Outer(index:word, dest) local items
+  let items:word[2] = [7 9]
+  Visit(items[index], dest)
+fn caller(i:word) -> first second third:word
+  sum := 0
+  Outer(i, sum)
+  prior := sum
+  static n := 3
+  Visit(n, sum)
+  return prior, sum, generated()?
+""", [WORD])
+        assert observe(fn, 0) == (11, 18, 54)
+        assert observe(fn, 1) == (13, 20, 54)
 
     def test_mixed_template_input(self):
         (self.work / "family.vive").write_text("""family Named name fields

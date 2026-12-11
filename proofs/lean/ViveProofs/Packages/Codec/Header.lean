@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Codec.Source
+import Vive.Compiler.Package.Normalized.Declarations
 import ViveProofs.Packages.Codec.Worker
 import ViveProofs.Packages.Codec.Normalize
 import ViveProofs.CoreSyntax.Call.Normalize
@@ -37,10 +39,7 @@ instance : Roundtrip ArithmeticMode := ⟨fun mode => by
   simp [fromJson?,toJson,Lean.Json.getStr?,parse,pure,Except.pure,bind,Except.bind]⟩
 payload_codec ArithmeticMode
 
-def line (ln : Line) : Line := { ln with content := .text ln.words }
-def declaration (d : Declaration) : Declaration :=
-  { d with header := line d.header, body := d.body.map line }
-def header (m : Module) : Module := { m with declarations := m.declarations.map declaration }
+export Vive.Compiler.Package.Normalized (line declaration header text)
 
 theorem read_line : Reconstruct line := by intro x; unfold line; restore_fields
 private theorem lines (xs : Array Line) : fromJson? (toJson xs) = .ok (xs.map line) := read_line.array xs
@@ -80,7 +79,6 @@ private theorem flag (b : Bool) (key : String) :
 
 attribute [local simp] lookup_optional optional_default List.lookup_append flag
 
-def text (x : Vive.Core.Line) : Vive.Core.Line := { x with content := .text x.words }
 theorem read_text : Reconstruct text := by
   intro x
   unfold text

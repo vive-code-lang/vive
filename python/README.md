@@ -81,6 +81,46 @@ profile and `vive ssa FILE PROCEDURE` to inspect the checked graph.
 [Surface build and export](../surface/BUILDING.md) covers call and input
 forms. Run `vive --help` for commands available in the wheel.
 
+## Compare native and Reference results
+
+The [optimizer probe](../core/tools/optimizer.md#reproduce-a-wrong-result)
+runs the checked procedure in Reference, compiles a C caller and compares
+both results. For the example above, verify `match` and the expected
+`reference.result` of 52.
+
+```sh
+vive opt probe choice.vive choose -- 0 34 52
+vive coverage choice.vive --typing
+vive coverage choice.vive choose --waits
+```
+
+The compiled checks report `typing.status` for declared types and `status`
+for interaction progress. Read the assumptions and any `firstUnsupported`
+entry. These two file queries work without Lean. Project queries and full
+[proof reports](../core/design/checked-declarations.md#check-proof-coverage)
+use the checkout’s separate `viveCoverage` reader.
+
+## Inspect, edit and export a function
+
+Use `vive context choice.vive --entry choose --format auto` to see the
+checked function in context. For a [checked edit](../surface/EDITING.md),
+run `vive edit inspect choice.vive --entry choose`. Supply its revision
+and a new body in `vive edit apply choice.vive --entry choose --expect REV --body-file BODY`.
+
+On Linux, build a [callable shared library](../surface/BUILDING.md#build-a-callable-linux-library)
+in a new directory.
+
+```sh
+vive build-lib choice.vive --entry choose --export-name vive_choose -o choice-lib
+```
+
+Include `choice-lib/vive_choose.h` and link `choice-lib/libvive.so`.
+To emit several Core files and source maps together, use `vive emit-core-exports`.
+Use `vive core-api` to inspect their physical declarations. Install Git
+for the source revisions used by `context`, `edit`, `emit-core-exports`
+and `build-lib`. The external `--lake` and `--core-query` options
+require a source checkout.
+
 ## Send several file requests
 
 Use `vive serve` to keep the frontend open for newline-delimited JSON.
@@ -120,11 +160,15 @@ default group width. [Try it on a row](../core/std/README.md#reduce-a-view-to-on
 Use the dotted name for a [value module](../surface/std/README.md).
 `vive signature std.search --entry lower` shows a `Words` input,
 a `Value` key and an `Index` result. The Core query
-`vive signature std/search.vive --entry lower_bound` shows a `span`
+`vive signature std/search --entry lower_bound` shows a `span`
 and its physical exits. Both queries first look for `std/search.vive`
 in the working directory. Use the same spelling with `check`, `run`
 and `export`. For example, `vive run std/bit_unpack.vive bits_expand_msb8 128`
 returns `{"status":"ok","result":1}` with the bundled library.
+
+In a [package Surface unit](../core/design/packages.md#select-standard-value-modules),
+select `"std.search"` in `std.modules` and keep `import std.search;`.
+The wheel supplies the value module and its checked provider.
 
 Omit `--entry` to list visible signatures. Pass an unfinished framed file
 to see the names it imports. For a package, pass its directory or `.vpkg`
@@ -703,6 +747,8 @@ bytes and checks an installed library import. It rebuilds a C++ client
 after a Surface edit and moves its staged sources for an offline build.
 The [guide runner](../scripts/check_agent_guide.py) exercises the programs in
 [Writing Vive](../docs/agent-guide.md) with the installed compiler and runtime.
+Add `--native` alongside `--installed` to compare the guide’s positional
+calls with compiled C.
 [Wheel CI](../.github/workflows/wheels.yml)
 runs the smoke test outside the checkout on each native host before uploading the
 artifact. The three platform wheels share a Git version and include the

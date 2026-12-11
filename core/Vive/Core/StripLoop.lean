@@ -1,4 +1,3 @@
-import Vive.Core.LowWordPlan
 import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.WordUpdate
 

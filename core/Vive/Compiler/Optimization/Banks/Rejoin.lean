@@ -18,7 +18,7 @@ def joinedSlots (s : Slots) (f : Parallel.Site) (xs ys : Slots) :=
   restoreArgs (restoreArgs (moveArgs s (f.left.slots ++ f.right.slots)) f.left.slots xs) f.right.slots ys
 
 def joinedRows (banks : Rows) (f : Parallel.Site) (left right : Rows) :=
-  reassign (reassign banks f.left.slots left) f.right.slots right
+  restoreArgs (restoreArgs banks f.left.slots left) f.right.slots right
 
 theorem Past.rejoin (h : Past env policy c pc s) (site : Parallel.site c pc = .ok f) :
     Past env policy c (f.continuation lp rp) (joinedSlots s f xs ys) := by
@@ -35,7 +35,7 @@ theorem Match.rejoin (fixed : env.fixed = true) (prior : Match env policy a.proc
       (joinedSlots s f xs ys) (joinedRows ls f l r) (joinedRows rs f l' r') := by
   have width : (joinedSlots s f xs ys).size = s.size := by simp [joinedSlots,moveArgs_size,restoreArgs_size]
   obtain ⟨_,gate,_⟩ := ParallelReturn.site_calls _ _ _ site
-  exact ⟨prior.seen.joined gate site fixed (ready₁ _ rfl).2 (ready₂ _ rfl).2,width.trans prior.width,by simp [width,joinedRows,reassign_size,prior.banks],
+  exact ⟨prior.seen.joined gate site fixed (ready₁ _ rfl).2 (ready₂ _ rfl).2,width.trans prior.width,by simp [width,joinedRows,restoreArgs_size,prior.banks],
     reassign_keys (reassign_keys prior.same left) right,
     (prior.fresh.reassigned (ready₁ _ rfl).1 binds.1.2.2.1).reassigned (ready₂ _ rfl).1 binds.2.2.2.1,
     prior.history.rejoin site⟩

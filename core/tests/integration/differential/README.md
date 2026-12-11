@@ -14,7 +14,7 @@ The suite builds its tools and runs linked calls, the generated corpus and the r
 
 | Stage in a failure report | What runs |
 | --- | --- |
-| `reference` | The [Lean driver](Reference.lean) runs the ordinary [Vive provider](put.vive) through the [optimizer probe ABI](../../../tools/optimizer.md). |
+| `reference` | The [Reference driver](../ReferenceCases.lean) admits each generated program once and calls the ordinary [Vive provider](put.vive) through the same [host-call interface](../../../Vive/Compiler/HostCall.lean) as `vive run`. |
 | `native` | A C export of the caller and the same Vive provider, compiled at `-O3`. |
 | `foreign` | The same caller with a [scoped C declaration](foreign.vive) and [C implementation](driver.c). Only the declaring module receives a foreign grant. |
 

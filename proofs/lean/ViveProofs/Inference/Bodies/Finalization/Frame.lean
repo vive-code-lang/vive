@@ -29,8 +29,8 @@ theorem Frame.same (h : Frame q z) : Final z = Final q := by
 
 private theorem sections (q : Problem) (row : Inferred) (no : q.binder? = none) :
     Preserving (read row (signature q row.work) >>= continuation q row) := by
-  unfold read continuation resolveBindings resolveParams result update
-  simp only [Std.HashMap.forIn_eq_forIn_toList,no,Option.isSome_none,Bool.false_eq_true,if_false]
+  unfold read continuation Inferred.resolveSites Inferred.resolveBindings resolveParameter result update
+  simp only [no,Option.isSome_none,Bool.false_eq_true,if_false]
   retains_types
 
 theorem finish_frame {q : Problem} (free : q.binder? = none) (ok : Reads (Elaboration.finish row) q f z) : Frame q z := by

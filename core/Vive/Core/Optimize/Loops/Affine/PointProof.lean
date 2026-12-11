@@ -94,6 +94,7 @@ theorem covered_bound (guarded : Guarded region start rows cols)
   obtain ⟨expr,ev,there⟩ := some_of_any checked
   obtain ⟨field,atField,used⟩ := some_of_any there
   obtain ⟨found,owner⟩ := Bool.and_eq_true_iff.mp used
+  rw [← Array.any_toList] at found
   obtain ⟨f,known,eq⟩ := List.any_eq_true.mp found
   cases of_decide_eq_true eq
   have view := beq_iff_eq.mp owner
@@ -149,8 +150,8 @@ private theorem entered (guarded : Guarded region start rows cols) (member : sta
 
 private theorem site_ok (ok : check p stage global env (.site pc rest)) :
     ∃ op yes no ds, p.code[pc]? = some (.step op yes no) ∧ writes? p (.site pc) = some ds ∧
-      covered stage env op ∧ check p stage global (advance p env op ds) rest := by
-  unfold check at ok
+      covered stage env op ∧ check p stage global (advance p.decl.slots.length env op ds) rest := by
+  unfold check check.run at ok
   split at ok <;> try contradiction
   rename_i op yes no ds site writes
   exact ⟨_,_,_,_,site,writes,Bool.and_eq_true_iff.mp ok⟩
@@ -181,7 +182,7 @@ private theorem At.passed (guarded : Guarded region start rows cols)
     exact next (past.op (sub List.mem_cons_self) edge) (fun _ h => sub (List.mem_cons_of_mem _ h)) checked
       (held.next (word_coordinate stage u) (by rwa [past.size]) edge site writes)
   | @bind rest s home axis _ _ _ next =>
-    simp only [check,Bool.and_eq_true,decide_eq_true_eq] at ok
+    simp only [check,check.run,Bool.and_eq_true,decide_eq_true_eq] at ok
     have updated := held.coordinate (axis := axis) (Nat.lt_of_lt_of_le ok.1.2 (by rwa [past.size]))
     simp only [coordinate,ok.1.1,if_true,Nat.toUInt64,UInt64.ofNat_toNat] at updated
     exact next (past.counter (sub List.mem_cons_self)) (fun _ h => sub (List.mem_cons_of_mem _ h)) ok.2 updated
@@ -212,10 +213,12 @@ theorem point_bound (plan : Approved p) (guarded : Guarded plan.toRegion start r
     (site : p.code[pc]?.bind Optimizer.Access.atInstr = some a)
     (read : readArg t a.index = .ok w) : w.toNat + a.width ≤ extent t a.owner := by
   obtain ⟨global,changes,all⟩ := some_of_any plan.checked
-  have accepted := List.all_eq_true.mp all stage member
-  simp only [Bool.and_eq_true] at accepted
+  have issued : (stage,program stage) ∈ programs plan.toRegion :=
+    List.mem_map.mpr ⟨stage,member,rfl⟩
+  have accepted := List.all_eq_true.mp all _ issued
+  simp only [Bool.and_eq_true,← Array.all_toList] at accepted
   have sub : (program stage).events stage ⊆ events plan.toRegion :=
-    fun _ h => List.mem_flatMap.mpr ⟨stage,member,h⟩
+    fun _ h => List.mem_flatMap.mpr ⟨_,issued,h⟩
   obtain ⟨env,op,_,_,actual,checked,held,there⟩ := path.passed guarded member shape changes past sub
     accepted.2 (past.known shape changes guarded.constants)
   rw [actual] at site

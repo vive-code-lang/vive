@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Layout.Static.Sites
-import ViveProofs.Parser.Layout.Static.Total
+import ViveProofs.Parser.Layout.Static.Trace
+import ViveProofs.Parser.Layout.Static.Diagnostic
 
 /-! A selected element is one substituted expression per source row.
     The usual expression reader interprets each resulting operand. -/
@@ -79,49 +79,47 @@ private theorem emitted {ts : Array Token} (live : i+1 < ts.size) :
   have keep : Origin ts.toList ts[i] := ⟨_,Array.mem_toList_iff.mpr (Array.getElem_mem _),.refl⟩
   exact (Traced.cons keep part).trans ((emission ..).sites (by simp [Traced]))
 
-private theorem copied {ts : Array Token} (live : 0 < ts.size) (i : Nat) (acc : Expanded)
+private theorem copied {ts : Array Token} (i : Nat) (acc : Expanded)
     (prior : Traced ts.toList acc.tokens.toList)
     (ok : Frame.Logical.Static.Elements.walk codes path ts i acc = .ok result) :
-    Traced ts.toList result.tokens.toList ∧ result.tokens.back? = ts.back? := by
+    Traced ts.toList result.tokens.toList := by
   rw [Frame.Logical.Static.Elements.walk] at ok
   split at ok
   · rename_i h
     split at ok
     · have keep : Origin ts.toList ts[i] := ⟨_,Array.mem_toList_iff.mpr (Array.getElem_mem _),.refl⟩
-      apply copied live (i+1) _ _ ok
+      apply copied (i+1) _ _ ok
       rw [Array.push_toList]
       exact prior.append (by simpa [Traced] using keep)
     · obtain ⟨⟨f,first,stop⟩,_,eq⟩ := (bind_result ..).mp ok
-      apply copied live (max (i+1) stop) _ _ eq
+      apply copied (max (i+1) stop) _ _ eq
       simpa [Expanded.merge] using prior.append (emitted (f:=f) (first:=first) (stop:=stop) h)
   · cases ok
-    exact Traced.finish live prior
+    exact prior
 termination_by ts.size-i
 decreasing_by all_goals omega
 
-theorem sites {w : Expanded} (ok : Frame.Logical.Static.Elements.expand codes path w = .ok out) :
-    Traced w.tokens.toList out.tokens.toList ∧ out.tokens.back? = w.tokens.back? := by
-  unfold Frame.Logical.Static.Elements.expand at ok
+theorem sites (ok : Frame.Logical.Static.Elements.row codes path ts = .ok out) :
+    Traced ts.toList out.tokens.toList := by
+  unfold Frame.Logical.Static.Elements.row at ok
   split at ok
-  · rename_i h
-    apply copied _ 0 _ (by simp [Traced]) ok
-    apply Nat.pos_of_ne_zero
-    intro empty
-    have e : w.tokens = #[] := Array.size_eq_zero_iff.mp (by omega)
-    simp [e] at h
-  · cases ok
-    exact ⟨.refl,rfl⟩
-
-theorem prepare_eq (codes path ts) :
-    Frame.Logical.Static.prepare codes path ts =
-      (Frame.Logical.Static.expandWithQueries codes path ts >>= Frame.Logical.Static.Elements.expand codes path) := by
-  unfold Frame.Logical.Static.prepare
-  rw [Frame.Logical.Static.expandWithQueries.eq_1]
-  split
-  · rfl
-  · rename_i h
-    change .ok _ = Frame.Logical.Static.Elements.expand codes path {tokens:=ts}
-    simp [Frame.Logical.Static.Elements.expand,h]
+  · rename_i seen
+    have n : 0 < ts.size := by
+      apply Nat.pos_of_ne_zero
+      intro h
+      have e : ts = #[] := Array.size_eq_zero_iff.mp h
+      simp [e] at seen
+    have last : ts.size-1 < ts.size := by omega
+    have raw : ts.back! ∈ ts.toList := by
+      rw [Array.back!,getElem!_pos ts (ts.size-1) last,Array.mem_toList_iff]
+      exact Array.getElem_mem last
+    have mark : Origin ts.toList (ts.back!.toSite.token "<eof>") :=
+      ⟨_,raw,rfl,rfl,Nat.le_refl _,.inr rfl⟩
+    have keep : Traced ts.toList (ts.push (ts.back!.toSite.token "<eof>")).toList := by
+      rw [Array.push_toList]
+      exact Traced.refl.append (Traced.cons mark (by simp [Traced]))
+    exact keep.trans (copied _ _ (by simp [Traced]) ok)
+  · cases ok; exact .refl
 
 private theorem read (term : EndMarker ts) :
     Result path (Frame.Logical.Static.Elements.read codes path ts i close) := by
@@ -145,24 +143,11 @@ private theorem walk (term : EndMarker ts) (i : Nat) (acc : Expanded) :
 termination_by ts.size-i
 decreasing_by all_goals omega
 
-theorem prepared (term : EndMarker ts) : Result path (Frame.Logical.Static.prepare codes path ts) := by
-  rw [prepare_eq]
-  have ok := outcomes (codes:=codes) (path:=path) term
-  unfold Frame.Logical.expandStatic Frame.Logical.Static.expand at ok
-  cases h : Frame.Logical.Static.expandWithQueries codes path ts with
-  | error msg => rw [h] at ok; exact ok
-  | ok w =>
-    have e : Frame.Logical.expandStatic codes path ts = .ok w.tokens := by
-      unfold Frame.Logical.expandStatic Frame.Logical.Static.expand
-      rw [h]; rfl
-    have marker : EndMarker w.tokens := by
-      unfold EndMarker
-      rw [(expand_iff.mp e).terminal]
-      exact term
-    change Result path (Frame.Logical.Static.Elements.expand codes path w)
-    unfold Frame.Logical.Static.Elements.expand
-    split
-    · exact walk marker 0 _
-    · trivial
+theorem outcomes (codes path ts) : Result path (Frame.Logical.Static.Elements.row codes path ts) := by
+  unfold Frame.Logical.Static.Elements.row
+  split
+  · apply walk
+    simp [EndMarker,Site.token]
+  · trivial
 
 end ViveProofs.Parser.Layout.Static.Elements

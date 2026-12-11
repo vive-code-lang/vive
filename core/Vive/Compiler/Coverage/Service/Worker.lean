@@ -1,9 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service.Worker.Guarantees
 import Vive.Compiler.Service.Worker.Targets.Creation
-import Vive.Compiler.Service.Worker.Targets.Transactions
-import Vive.Compiler.Service.Worker.Targets.Channels
-import Vive.Compiler.Service.Worker.Targets.Joins
+import Vive.Compiler.Service.Worker.Targets.History
 import Vive.Compiler.ProofReport.Claims
 
 /-! Report the common guarantee of the label and effect executions

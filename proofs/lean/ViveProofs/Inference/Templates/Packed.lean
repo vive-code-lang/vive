@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Lanes
 import Vive.Surface.Elaboration.Templates
 import Vive.Surface.Resolve.Names
 
@@ -54,19 +55,12 @@ theorem intrinsic_target (t : Token) (op : LaneOp) (env : TypeEnv) (declared : S
 def Packed (op : LaneOp) (args : Array Expr) :=
   args.size = (if op.unary then 2 else 3) ∧ ∃ site, ∃ w : LaneWidth, args.back? = some (.literal site w.bits)
 
-private theorem width (n : Nat) : [8,16,32].contains n = true ↔ ∃ w : LaneWidth, n = w.bits := by
-  simp only [List.contains_iff_mem, List.mem_cons, List.not_mem_nil, or_false]
-  constructor
-  · rintro (rfl | rfl | rfl)
-    · exact ⟨.b8, rfl⟩
-    · exact ⟨.b16, rfl⟩
-    · exact ⟨.b32, rfl⟩
-  · rintro ⟨w,rfl⟩
-    cases w <;> simp [LaneWidth.bits]
+private theorem width (n : Nat) : (LaneWidth.ofBits? n).isSome = true ↔ ∃ w : LaneWidth, n = w.bits := by
+  simp only [Option.isSome_iff_exists, LaneWidth.ofBits?_iff]
 
 theorem validate_iff (path : String) (token : Token) (op : LaneOp) (args : Array Expr) :
     Lanes.validate path token op args = .ok () ↔ Packed op args := by
-  unfold Lanes.validate Packed
+  unfold Lanes.validate Packed LaneOp.arity
   by_cases h : args.size = (if op.unary then 2 else 3)
   · simp only [h, beq_self_eq_true, ↓reduceIte, pure_bind, true_and]
     cases args.back? with

@@ -49,6 +49,24 @@ processes after one warmup, including startup and parsing. Use `--sizes`
 to vary the branch count, for instance `--sizes 1024 2048 4096` for the
 ladder. Compare each shape across builds because their frame widths differ.
 
+## Measure lender lookup
+
+A record reference lends a field to the named result `held`. The procedure
+reads and drops that loan repeatedly, then returns a final loan. The two
+files differ only in whether the lender is the first or last input.
+The [checker](../../../../core/Vive/Core/Check/LoanNames.lean) shares a
+name index when resolving declared origins during transfers and returns.
+
+```sh
+work=$(mktemp -d)
+python3 benchmarks/studies/core/surface_lift/scaling.py --loans \
+  --sizes 64 256 1024 --work "$work" --output "$work/loans.json"
+```
+
+Each row reports the input and projection counts. `check.first` and
+`check.last` are elapsed milliseconds for fresh `vive check` processes.
+After one warmup of each file, the runner alternates their order.
+
 ## Pick a source pair
 
 The original [Core baseline](https://github.com/vive-code-lang/vive/tree/2d03dfdce94e42611aa15a46066918e850d6ec19) and [authored Surface checkout](https://github.com/vive-code-lang/vive/tree/a7b4ca09c06273d3737f395df4454a6d0c299414) contain the matched files. The [candidate selector](qualify.py) searches for framed `surface {` or `surface ->` bodies and looks up the original procedure by file and name. It requires identical frame declarations. Run the original screen from its authored checkout with the baseline available in Git. For a whole-corpus screen using the current checkout, first run `./benchmarks/bench inputs ffmpeg defradb` at the repository root. The selector reads Core files from the language Git index and application files from their [pinned source indexes](../../../README.md#fetch-application-inputs). An explicit historical `--authored` uses the files present in that Git revision. For another matched pair, use `--base REV` and limit `--paths` to the affected files. Check the selected procedures in the report before interpreting the timings.

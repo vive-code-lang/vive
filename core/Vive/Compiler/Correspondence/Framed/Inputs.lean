@@ -138,8 +138,8 @@ def namedSequence (path : List String) : Read (Option SequencePlace) := do
 def Input.readAs (x : Input) (dst : Option String) (expected : Option String := none) : Read String := do
   let x ← x.prepared
   if dst.isNone && (Surface.Frame.decimalAtom? x.term).isSome then
-    if let some ty := expected then
-      if ty == "f32" || ty == "f64" then return ← x.eval (some (← temporary ty))
+    if let some ty := expected.bind (← read).source.environment.shapes.floatName? then
+      return ← x.eval (some (← temporary ty))
   if dst.isNone && Surface.Frame.predicateSyntax x.term then
     if let some ty := expected then
       if ((← read).source.environment.shapes.predicateForm? ty).isSome then
@@ -148,9 +148,10 @@ def Input.readAs (x : Input) (dst : Option String) (expected : Option String := 
     if let some ty := (← dst.mapM typeOf).join <|> expected then
       let shapes := (← read).source.environment.shapes
       if shapes.isInteger ty then
-        if let some domain := shapes.widening? (← x.typeHint) ty then
+        let r := shapes.integerRead (← read).calls.storageType? (some (← x.typeHint)) (some ty)
+        if r.implicit then
           let out ← result dst ty
-          integerInto x.term.site (some domain) out (← x.eval none)
+          readInteger x.term.site out (← x.eval none) r
           return out
   if dst.isNone && expected.isSome then
     if let some app := x.produce? then return ← app.produce expected

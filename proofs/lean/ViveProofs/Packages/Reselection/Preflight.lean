@@ -42,7 +42,7 @@ variable (old : Layout.Derived l p es trust sums obj pub closed prior)
 include old plain mono ns
 
 theorem preflight_iff :
-    (∃ r, Placement.prepare p es grants externals connections archive standalone sel separate shareRows = .ok r) ↔ Demand p es sel grants := by
+    (∃ r, Placement.prepare p es grants ⟨o,connections,archive,standalone,sel⟩ = .ok r) ↔ Demand p es sel grants := by
   obtain ⟨_,_,b⟩ := old.sources
   have needs := prepare_iff (trust := grants) (saved := archive) old.prepared plain ns
   constructor
@@ -60,7 +60,7 @@ theorem preflight_iff :
     exact (host_admission c empty mono).mpr ⟨seen,policy.reslice b plain ns within⟩
 
 theorem preflight (seen : Visible p es sel) :
-    ∃ r, Placement.prepare p es trust externals connections archive standalone sel separate shareRows = .ok r := by
+    ∃ r, Placement.prepare p es trust ⟨o,connections,archive,standalone,sel⟩ = .ok r := by
   apply (preflight_iff old plain mono ns).mpr
   obtain ⟨_,ok,_⟩ := prepare old.prepared plain ns (fun {_} h => h) pub
   exact ⟨seen,(prepare_iff old.prepared plain ns).mp ⟨_,ok⟩⟩
@@ -71,7 +71,7 @@ structure Subgraph (l r : Placement) : Prop where
   contained : r.workers.reads ⊆ l.workers.reads
   packed : Projection l.workers r.workers
 
-theorem subgraph (ran : Placement.prepare p es grants externals connections archive standalone sel separate shareRows = .ok r) : Subgraph l r := by
+theorem subgraph (ran : Placement.prepare p es grants ⟨o,connections,archive,standalone,sel⟩ = .ok r) : Subgraph l r := by
   obtain ⟨_,_,a⟩ := old.sources
   have d := Layout.derived ran
   obtain ⟨_,_,b⟩ := d.sources

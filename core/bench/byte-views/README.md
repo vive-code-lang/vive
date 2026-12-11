@@ -20,7 +20,7 @@ The C caller must supply live objects with at least the stated length and an ali
 
 From `core/`, run `lake build vive nativeC` and run `python3 bench/byte-inputs/check.py --cc gcc --sanitize`. The [host fixture](../byte-inputs/README.md) exercises shared, overlapping and writable windows across calls. For writes within one view, use [byte moves and fills](../byte-ranges/README.md). For separate buffers, use [byte copy](../byte-copy/README.md).
 
-The older [aggregate test](check.py) includes a `forged_local` case that expects the declaration of a local byte view to fail. At `6110b25923` the checker accepts the declaration and the harness stops at that assertion.
+Run `python3 bench/byte-views/check.py --sanitize` from `core/` for the [Reference, admission and native checks](check.py). The checker accepts a vacant local byte-view slot and rejects a read before it is initialized. The runner builds `vive` and `nativeC` by default. To use prebuilt executables with this checkout’s Lean modules and runtime headers, pass `--bin-dir DIR`.
 
 Run `python3 bench/byte-views/packed-write.py --sanitize` from `core/` to compare exact-width stores against Python byte encoding, the Lean interpreter and both native and portable C byte-order paths.
 

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Std.Data.HashMap.Basic
 import Vive.Surface.Types.Basic
 
 /-! Nominal equality constraints. Reachability witnesses are erased.
@@ -153,7 +154,21 @@ private instance (f : Forest) : WellFoundedRelation (Search f) where
   rel := InvImage (edge f.nodes) Search.start
   wf := InvImage.wf _ ⟨fun i => by obtain ⟨_,path⟩ := f.covered i; exact path.accessible⟩
 
-/-- The compiler's actual lookup. Termination follows the parent relation.
+/-- Reading a shared forest leaves its paths intact. Compressing a path
+    would copy the nodes even when the caller discards the new forest. -/
+def Forest.readType (f : Forest) (i : Var) : Option Ty :=
+  let p := parent f.nodes i
+  if _h : p = i then (cell f.nodes i).type else f.readType p
+termination_by (⟨i⟩ : Search f)
+decreasing_by exact ⟨rfl, _h⟩
+
+theorem Forest.readType_of_path (f : Forest) (path : Path f.nodes root i) :
+    f.readType i = (cell f.nodes root).type := by
+  induction path with
+  | root h => unfold Fixed at h; rw [Forest.readType.eq_1, dif_pos h]
+  | step h _ ih => rw [Forest.readType.eq_1, dif_neg h, ih]
+
+/-- Lookup with path compression. Termination follows the parent relation.
     No fuel, checks of the forest or rank computations run during lookup. -/
 def chase (f : Forest) (i : Var) : Var × Nodes :=
   let p := parent f.nodes i

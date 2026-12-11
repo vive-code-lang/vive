@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.CheckedIndex
 import Vive.Surface.Authoring.Query
 import Vive.Surface.Document
 import Vive.Surface.Driver.Wire
@@ -155,7 +156,7 @@ def describe (s : Sources) (m : CheckedModule) (q : ContextQuery) (frames? : Opt
     Except String (Json × Array String) := do
   let m := if let some frames := frames? then valueBodies m frames else m
   let frames := (frames?.map (·.members)).getD {}
-  let byName := Std.HashMap.ofList (m.functions.toList.map fun f => (f.decl.name.text,f))
+  let byName := checkedIndex m.functions
   let schemes := Std.HashMap.ofList (m.numericSchemes.toList.map fun scheme => (scheme.decl.name.text,scheme))
   let lookup := fun name => do
     if let some f := frames[name]? then return Member.frame f
@@ -193,6 +194,7 @@ def describe (s : Sources) (m : CheckedModule) (q : ContextQuery) (frames? : Opt
     selection := {selection with functions := (selection.functions.insert name).insertMany f.calls}
     selection := selection.use m.types (f.exprs.toList.map (·.2.type) ++ f.bindings.toList.map (·.2))
   let mut rows := []
+  let mut families : Std.HashMap String Json := {}
   let mut seen : Std.HashSet String := {}
   let mut queue := selection.functions.toList
   while !queue.isEmpty do
@@ -201,7 +203,10 @@ def describe (s : Sources) (m : CheckedModule) (q : ContextQuery) (frames? : Opt
     if seen.contains name then continue
     if let some f := frames[name]? then
       seen := seen.insert name
-      rows := (name,← f.render (bodies.contains name))::rows
+      let rendered ← f.render (bodies.contains name)
+      if let some (key,family) := rendered.family? then
+        unless families.contains key do families := families.insert key family.get
+      rows := (name,rendered.row)::rows
       continue
     let some f := byName[name]? | continue
     seen := seen.insert name
@@ -228,6 +233,7 @@ def describe (s : Sources) (m : CheckedModule) (q : ContextQuery) (frames? : Opt
   if !framed || !selection.types.isEmpty then
     fields := [("domains",Json.mkObj selection.domains),("sums",Json.mkObj selection.sums),
       ("resources",Json.mkObj selection.resources)] ++ fields
+  unless families.isEmpty do fields := ("families",Json.mkObj families.toList)::fields
   unless templateRows.isEmpty do fields := ("templates",Json.mkObj templateRows)::fields
   unless selection.records.isEmpty do fields := ("records",Json.mkObj selection.records)::fields
   let hostRoots := selection.types.toList.filterMap fun t => match t with | .host n => some n | _ => none

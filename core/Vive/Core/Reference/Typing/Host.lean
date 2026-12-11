@@ -4,6 +4,7 @@ import Vive.Core.Reference.FrameOccupancy.Host
 import Vive.Core.Reference.FrameOccupancy.ArrayPrefix
 import Vive.Core.Reference.Typing.Simple
 import Vive.Core.Disposal.Specialization
+import Vive.Core.Loans.Shared
 
 /-! Host records carry the borrowed product declared by the provider.
     An inline byte decoder uses its full object descriptor. -/
@@ -194,7 +195,7 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     rw [window_layout shape.1]
     constructor
     dsimp only
-    rw [(ByteView.window_within formed).1]
+    rw [(ByteView.window_within formed).region]
     exact valid
   case project =>
     obtain ⟨_, held, next⟩ := Result.bind_ok ran

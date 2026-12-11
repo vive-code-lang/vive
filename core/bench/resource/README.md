@@ -86,4 +86,6 @@ The host supplies the declared argument count and occupancy, live byte descripto
 
 The [deque read proof](../../Vive/Core/Reference/DequeRead.lean) checks the actual lowered operations and resolves the wrap helper. For any ring with `length ≤ capacity ≤ 2^63` and an in-bounds head when nonempty, `execute` proves that `deque_get` selects the exact resident at `(head + index) % capacity`, and `deque_front` selects index zero. Out-of-range indices and vacant cells return refusal. The proof determines the complete returned frames and unchanged memory for any policy with at least 13 and 16 interpreter steps, respectively. These bounds apply only to the recognized code.
 
+Lean callers of `DequeRead.certify?` need `DecidableEq Instr`. Import `Vive.Compiler.Correspondence.Equality` to use the compiler’s instance.
+
 Run `lake env lean --run bench/resource/DequeRead.lean` from `core/`. The [receiver](DequeRead.lean) loads the [generic deque](../../std/owned_deque.vive), certifies get, both ends and both pops, and exercises a wrapped ring of distinct owners with identical payloads. A re-admitted incorrect wrap helper still passes the origin and occupancy proof but returns the wrong owner. Both exact read certificates reject it. The pop identities and lengths are checked on concrete runs only.

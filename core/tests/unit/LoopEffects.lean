@@ -29,6 +29,19 @@ private def publishedPrefix : Bool := Id.run do
 
 #guard publishedPrefix
 
+-- Both occurrences of an actual must keep its descriptor on the selected
+-- exit. A window at the other position still prevents the exemption.
+#guard Id.run do
+  let base := Optimizer.Elision.Stream.frame [("read",0,true),("read",1,true),("read",0,false)]
+  return [[0],[0,2]].all fun retained =>
+    let inputs := {base with retained := base.retained.insert "read" retained}
+    let changes := fun windows ok =>
+      (Optimizer.Elision.writes inputs (.call "read" [] [4,4,5] windows) ok).any (·.contains 4)
+    !changes [] true && changes [] false && changes [⟨0,.lit 0,.lit 2⟩] true
+
+-- Retaining formal 64 must leave the same actual at formal 0 writable.
+#guard InputPlan.writes (.ofList [("wide",[64,63])]) "wide" (List.range 64 ++ [0]) == List.range 63
+
 -- A reversed call maps writes across the machine-word boundary in both directions.
 private def wideActuals : Bool := Id.run do
   let slots := (List.range 66).map fun i => formal s!"v{i}" .mutbytes

@@ -39,6 +39,16 @@ extern c noescape equal(fp:word, left right:ref<Point2D>) -> matched:word = *fp(
 fn observed(cursor:&Cursor2D, fp:word) -> same:word
   return equal(fp, cursor.position, &cursor.position)?
 
+fn shared_twice(cursor:&Cursor2D) -> score:word
+  value := cursor.position
+  loan := &value
+  return measure(loan, 7)? +% measure(loan, 3)?
+
+fn observed_after_read(cursor:&Cursor2D, fp:word) -> score:word
+  value := cursor.position
+  loan := &value
+  return measure(loan, 7)? +% equal(fp, loan, &cursor.position)?
+
 fn remember(edit p:Point2D, snapshot:&Point2D) -> value:word
   p.x = 7
   return snapshot.x

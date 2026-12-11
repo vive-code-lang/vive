@@ -88,6 +88,13 @@ srcDir = "tests/integration"
 root = "tooling.SurfacePrograms"
 moreLeancArgs = ["-O0"]
 
+# The nativeC build already supplies the Reference reader's imported objects.
+[[lean_exe]]
+name = "referenceCases"
+srcDir = "tests/integration"
+root = "ReferenceCases"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
+
 # Standalone proof-model controls used by their respective benchmark suites.
 [[lean_exe]]
 name = "kernelC"
@@ -109,7 +116,7 @@ name = "hostC"
 srcDir = "bench"
 root = "host.HostMain"
 
-# Lean 4.19 selects full compiler startup even for Lean.Data.Json. The six
+# Lean 4.19 selects full compiler startup even for Lean.Data.Json. These
 # overrides use PythonMain's runtime startup for commands that need only Lean's data and file APIs.
 [[lean_exe]]
 name = "vive"
@@ -119,10 +126,12 @@ moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 [[lean_exe]]
 name = "viveEdit"
 root = "EditMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "viveCoverage"
 root = "CoverageMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]
 
 [[lean_exe]]
 name = "nativeC"
@@ -194,3 +203,4 @@ roots = [
 [[lean_exe]]
 name = "viveLsp"
 root = "LspMain"
+moreLeancArgs = ["-Dlean_initialize=lean_initialize_runtime_module"]

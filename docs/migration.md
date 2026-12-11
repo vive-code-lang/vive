@@ -1,7 +1,10 @@
 # Migrate a Vive program from draft 490
 
-Check the affected headers and expressions before rebuilding. A program can
-still compile after an output changes name or a shift changes direction.
+If your build uses compiled packages, [repack the dependencies](#rebuild-compiled-package-dependencies)
+first. For the arithmetic control, [update the command](#update-commands-and-dependencies).
+Run `./vive check FILE` or `./vive test DIR` with the new compiler.
+Compare the affected names, values and exits below even if the program
+still compiles.
 For earlier releases, review the [edition changes](spec/CHANGES.md).
 
 [Source changes](#source-changes-to-check) ·
@@ -144,14 +147,63 @@ after resolution and cannot select a provider.
 Draft 490 could read a local array called `Shape_count` instead. If you
 intend to index that local array, write `Shape_count[Shape::Red]`.
 
+### Check method calls with explicit type arguments
+
+For a packet `p`, `p.score<Packet,word>()?` selects the same
+method as `p.score()?` before applying the type arguments.
+Draft 490 could call a free generic `score` instead of a
+visible interface method. To keep that free call, write
+`score<Packet,word>(&p)?` for a reference receiver.
+
 ### Keep unsigned bit patterns explicit
 
-Without a typed destination or peer, a logical expression such as
+Without a typed operand or destination, a logical expression such as
 `delta := -2` now infers `i64`. The test `-1 < 0` is true even in
 wrapping arithmetic. When two integer literals share that signed type,
 both must fit `i64`. If an old wrapping program used `-1` as an
 unsigned mask, write `word.max`. For an unsigned local, declare
 the type of its destination.
+
+### Choose the checked integer conversion
+
+In `fn f(n:i16): i32 = word(n)?`, draft 490 could return −1 for
+an input of −1, bypassing the unsigned range check. A word now
+needs an explicit cast to a signed or narrower result. Use `= n`
+to keep signed widening, or `= i32(word(n)?)?` to check both ranges.
+For `fn f(n:u32): u16`, use `= u16(n)?` to check the narrower range.
+
+In logical and physical expressions, a visible procedure named
+`word` takes precedence over the built-in conversion. If `word`
+is bound, use `Word(x)` when that spelling is free, or rename the
+procedure. The same rule applies to a procedure named `Word`.
+
+### Give a wider local its intended type
+
+In `second(9, item)?`, the typed argument `item` gives the earlier
+literal and the result type `u16`. For input 65534, adding 1 gives
+65535. Draft 490 could then widen the inferred local `small` to
+a word. Now it stays `u16` and its next addition wraps to zero.
+Write `v:word := ...` or `let v:word = ...` to keep the old
+result of 65536. The addition inside each initializer still uses
+16 bits. For input 65535 both initializers wrap to zero.
+
+<!-- vive:run -->
+```sh
+d=$(mktemp -d)
+cat > "$d/widths.vive" <<'VIVE'
+private fn second<T>(a b:T) -> value:T = b
+fn compare(n:word) -> narrow wide:word
+  item := u16(n)?
+  small := second(9, item)? +% 1
+  v:word := second(9, item)? +% 1
+  return word(small +% 1), v +% 1
+VIVE
+./vive run "$d/widths.vive" compare 65534
+```
+
+```json
+{"status":"ok","result":[0,65536]}
+```
 
 ### Keep declarations outside code lists
 
@@ -163,16 +215,54 @@ An indented `import Peer as Alias` under `codes Tags =` likewise names
 four members. If you relied on it to load `Peer.vive`, add a separate
 `import Peer.vive` at the left margin.
 
+### Distinguish nested static loop variables
+
+In `static for n in [i]`, an inner `static for n in ..2` now
+binds `n` to 0 and 1. Draft 490 could bind `i` instead. If the inner
+body used `i` for that index, name the inner variable `j` and use
+`j` for the index. An enclosing binding is visible again after the loop.
+
+A named table cell `value` now sees a surrounding `static let value = 3`.
+If the cell should read the runtime input `value`, write
+`static let {value} = 3` and use `{value}` wherever you intend
+the constant.
+
+A table cell also sees template arguments. In `fragment Visit value`,
+use `fragment Visit {value}` to leave the caller’s bare `value`
+visible. Write `{value}` to substitute the argument.
+
+### Pass fragment outputs explicitly
+
+Under `fragment Both dst src local ..`, every group in
+`let a:word = src, saved:word = a +% 1` is private. Draft 490
+could leave `saved` visible to the caller. Assign `dst = saved`
+inside the fragment. After `expand Both out n`, read `out`.
+
+### Choose a static loop’s record or code family
+
+With `types Lane: *` and `types Signal: *`, both prefixes might
+expose `Phase`. Draft 490 could silently iterate a record instead of
+a code family. If `static for item in Phase` is ambiguous, specify
+`LanePhase` or add `types Lane: Phase` to select that name.
+
 ### Review masked shifts in value functions
 
 `x <<% k` shifts left. Draft 490 could shift right instead. For
 `x = 16` and `k = 65` the result changes from 8 to 32. If you want 8,
-use `x >>% k`. Both operators use the low six bits of the count.
+use `x >>% k`. For a word, both operators use the low six bits of the count.
 
-The data operand must cover the full unsigned 64-bit range. If `Word`
+A named domain must cover the full unsigned 64-bit range. If `Word`
 has that range and `Small` is narrower, widen before shifting.
 `Small(Word(x) <<% k)` checks the narrowed result. Keep `<<` or `>>`
 to reject counts outside 0–63.
+
+Narrow built-ins also check the count against the operand width.
+For `b:u8`, `b >> 8` traps. `word(b) >> 8` yields zero. A declared
+integer interval uses a 64-bit carrier.
+
+On built-in integers, `+%`, `-%`, `*%`, `<<%` and `>>%` wrap at
+the data width. For `x:u8` equal to 255, `x +% 1` yields 0.
+For `x:i8` equal to −128, `x >>% 9` yields −64.
 
 In `x >> (k & 63)`, the masked value must fit the domain of `k`.
 For `domain Step = 64..127;` and `k:Step`, draft 490 could skip
@@ -258,6 +348,11 @@ to preserve Surface types. For example, this form passes `false`
 and reads a JSON Boolean. The positional form sees the lowered
 Core frame, which can represent the same input as the word 0.
 
+In files mixing value functions and procedures, `--entry` now follows
+the selected declaration. For a value function, read `value` and
+handle `trap` with exit 1. A script that needs the original Core
+frame and `result` can use the positional call.
+
 A typed call can return a record or a tagged value. A returned `Err`
 is a value on a successful call. A trap exits 1 without a value.
 For edited byte inputs, inspect `mutableBytes` even after a trap.
@@ -279,6 +374,11 @@ For a value entry use `./vive signature std.search --entry lower`.
 For the physical provider use `./vive signature std/search.vive --entry lower_bound`.
 Their types, access modes and callable names differ.
 
+In a Surface package, keep `import std.order;` and select
+`std = { modules = ["std.order"] }` under `[dependencies]` in
+`vive.toml`. The dotted name selects the value module. An undotted
+dependency such as `"utf8"` selects the physical library.
+
 ### Review stored method fingerprints
 
 Run `./vive api FILE` before refreshing a stored fingerprint. The
@@ -290,9 +390,44 @@ For example, after `import units as u;`, the same type can appear as
 `u.Volume` instead of `units.Volume`. Compare the declaring module
 and the type before treating a changed name as a changed interface.
 
+For grouped parameters, `frame` now uses the same paths as
+`parameters`. For example, `./vive signature core/examples/page_log.vive --entry measure`
+shows `previous.origin:word` in the frame. Update scripts that
+expected generated names beginning with `vvarg_`.
+
 If a script reads a generic method binding in `./vive package interface DIR`,
 read `binding.call.name` and `binding.call.types`. These fields replace
 `binding.method` and `binding.types`.
+
+### Regenerate C callers of emitted Core
+
+If you export C from the output of `emit-core-export`, regenerate
+the Core file, C worker and header together. Draft 490 could lose
+an `edit` when printing the Core header. The new header preserves
+the edit, groups the read-only words and retains the object on
+both exits.
+
+<!-- vive:run -->
+```sh
+d=$(mktemp -d)
+cat > "$d/update.vive" <<'VIVE'
+struct State count:word
+fn update(edit state:State, x y:word)
+  state.count += x + y
+VIVE
+./vive emit-core-export "$d/update.vive" --entry update -o "$d/frame.vive"
+grep '^proc update' "$d/frame.vive"
+```
+
+```text
+proc update(edit state:State read x y:word) ok = err =
+```
+
+For this worker, change `vive_update(s, 2, 3)` to
+`vive_update(&s, 2, 3)` and rebuild the caller. An initial
+count of 9 becomes 14. The old worker built through emitted
+Core left the caller’s count at 9. Direct C export from the
+logical source already took a pointer.
 
 ### Rebuild compiled package dependencies
 
@@ -300,8 +435,8 @@ A draft 490 `.vpkg` with physical slots lacks the per-slot modes required
 by the package reader. Repack it from source with the new compiler,
 for example `./vive package pack codec -o codec.vpkg`. Keep your original
 `--body NAME` options for procedures a consumer runs under Reference.
-Rebuild dependencies before their consumers. This change needs no source
-edits and preserves the external C ABI. See [package builds](../core/design/packages.md).
+Rebuild dependencies before their consumers. Storing the modes requires no source
+edits. If you export C through generated Core, [review the caller](#regenerate-c-callers-of-emitted-core). See [package builds](../core/design/packages.md).
 
 If you have only the old archive, obtain a rebuilt `.vpkg` from its
 publisher or keep using the compiler that matches the archive. Generating
@@ -316,7 +451,9 @@ See [runtime headers](../core/runtime/README.md#include-the-host-or-worker-heade
 
 ## Optional shorter forms
 
-The following forms preserve the meaning of the examples on the left.
+Keep the spelling on the left when it expresses your intent.
+
+### Indented procedures and templates
 
 | Task | Existing form | Alternative |
 | --- | --- | --- |
@@ -330,20 +467,10 @@ The following forms preserve the meaning of the examples on the left.
 | Read a code column | `Op_cost[i]` | `Op.cost[i]` unless a local shadows `Op` |
 | Build a fixed array | `let v:u8[2] = .(3 7)` | `v:u8[2] := [3 7]` |
 | Infer a fixed word array | `let v:word[3] = .(3 5 7)` | `v := [3 5 7]` |
+| Borrow byte views | `rows:bytes[] := ["OK", payload]` | `rows := ["OK", payload]` for `payload:bytes` |
 | Bind a variant’s declared fields | `Shift(first, last) => ...` | `Shift(..) => ...` |
-| Update a value field | `row.total = row.total - (a + b);` | `row.total -= a + b;` |
-| Group value parameters | `f(x:N, y:N)` | `f(x y:N)`. Calls still use commas. |
-| Group value fields | `record Pair { low:N; high:N; }` | `record Pair { low high:N; }` |
-| Infer a private value helper | `square(n:Count) -> Total { ... }` | `square(n) { ... }` when its uses fix both types |
-| Return a value | `pub twice(x:N) -> N { return x+x; }` | `pub twice(x:N) -> N => x+x;` |
-| Declare a nominal domain | `domain Word = 0..18446744073709551615;` | `domain Word = word;` |
-| Type each Core slot | `proc f in x:word y:word out?:word` | `proc f(x y out?:word)` |
-| Declare scratch slots | `locals i:word j:word` | `locals i j:word` |
-
-Retain both `ok` and `err` clauses on a physical header. In parentheses
-a type and `val` apply to the whole group, but `?` applies to one slot.
-**`in x y:word` leaves x vacant. `(x y:word)` makes both inputs live.**
-Keep `in` for entries with untyped slots, frame references or grants.
+| Construct a variant | `let a:Action = Keep()` | `a := Action.Keep()` |
+| Read a returned integer reference into a word result | `r := right_of(&p)?` then `return r` | `return right_of(&p)?` |
 
 A plain `fn` stays public in an indented file. You can also write
 `pub fn`. Braced modules still require `pub` on exported names.
@@ -353,6 +480,14 @@ Keep singular `import` for a module alias.
 
 Quote a file path containing spaces, parentheses or a comment marker,
 for example `imports helper "my files/rows.vive"`.
+
+`import std/search` opens a Core file. `import std.search` gives
+the value module the qualifier `search`. Use `as s` to choose
+a different qualifier.
+
+If `right_of` lends a fresh integer reference on success, the
+caller's declared word result asks for its value. Use
+`r := right_of(&p)?` to keep the reference.
 
 A logical procedure can `return src[..cut], src[cut..]` to lend two
 windows. On implicit refusal, the return releases any earlier loans it
@@ -391,19 +526,58 @@ VIVE
 ```
 
 A positional physical call still supplies every place in order. For
-a logical call with named destinations, skipped live inputs use
+a frame call with named destinations, skipped live inputs use
 declared defaults. Use `..` to prefer matching locals. Given `fn read(x:word) -> value:word ! code:word`,
 use `if try read(x, value: n, code: why)` to bind `n` on success and
 `why` on refusal.
-
-In a value module, `sum Choice { Empty, Item(N) }` still declares a type.
-You can use `sum` as a function, local or field name.
 
 In a concrete logical body, `expand Clamp(dst, n, limit)` can be
 `Clamp(dst, n, limit)` on its own line. Use `Name()` for a fragment without
 arguments. Omit `?` because the inserted statements use the caller’s refusal
 path. Keep `expand` in reusable templates and for computed or shared names.
 A procedure of the same name takes precedence over a fragment.
+
+### Braced value functions
+
+| Task | Existing form | Alternative |
+| --- | --- | --- |
+| Update a value by one | `i = i + 1;` | `i++;` |
+| Update a value field | `row.total = row.total - (a + b);` | `row.total -= a + b;` |
+| Return early | `if b == 0 { return Err(1); }` | `if b == 0 return Err(1);` |
+| Handle a tagged value | `Ok(v) := get(k) else { return 0; }` | `Ok(v) := get(k) else return 0;` |
+| Group value parameters | `f(x:N, y:N)` | `f(x y:N)`. Calls still use commas. |
+| Group value fields | `record Pair { low:N; high:N; }` | `record Pair { low high:N; }` |
+| Infer a private value helper | `square(n:Count) -> Total { ... }` | `square(n) { ... }` when its uses fix both types |
+| Return a value | `pub twice(x:N) -> N { return x+x; }` | `pub twice(x:N) -> N => x+x;` |
+| Choose a returned value | `{ if a < b { return a; } return b; }` | `=> if a < b then a else b;` |
+| Declare a nominal domain | `domain Word = 0..18446744073709551615;` | `domain Word = word;` |
+
+In a value module, `sum Choice { Empty, Item(N) }` still declares a type.
+You can use `sum` as a function, local or field name.
+
+### Physical procedures
+
+| Task | Existing form | Alternative |
+| --- | --- | --- |
+| Type each Core slot | `proc f in x:word y:word out?:word` | `proc f(x y out?:word)` |
+| Declare scratch slots | `locals i:word j:word` | `locals i j:word` |
+
+Retain both `ok` and `err` clauses on a physical header. In parentheses
+a type and mode apply to the whole group, but `?` applies to one slot.
+**`in x y:word` leaves x vacant. `(x y:word)` makes both inputs live.**
+Keep `in` for entries with untyped slots, frame references or grants.
+
+In a parenthesized or braced physical header, `read x y:word`
+keeps both scalars read-only. Use `edit state:State` to publish
+edits to an object retained on both exits. Native callers pass that
+object by address. A native scalar still passes by value.
+Publish a changed scalar as a separate result. To name a slot
+`read`, `edit` or `val`, attach its type, e.g. `edit:word`.
+
+`emit-core-export` can group consecutive slots of the same type
+and mode in parentheses. If a script reads slot order by splitting
+an old `in` header, use `./vive signature FILE --entry NAME`
+to read the individual slots.
 
 For more examples, see [Writing Vive](agent-guide.md) and the
 [Surface syntax guide](../surface/SYNTAX.md).

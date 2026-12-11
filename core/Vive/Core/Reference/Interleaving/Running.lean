@@ -33,7 +33,7 @@ def heldSlots (current : Slots) : List Machine.Continuation → Slots
   | parent :: rest => heldSlots (current ++ parent.caller.slots) rest
 
 def gather (caller : Slots) (arm : Parallel.Arm) : Slots :=
-  (arm.slots.map fun i => caller[i]!).toArray
+  gatherArgs caller arm.slots
 
 theorem gather_right (fork : Parallel.Site) (s xs : Slots) :
     gather (restoreArgs (moveArgs s fork.left.slots) fork.left.slots xs) fork.right = gather s fork.right := by

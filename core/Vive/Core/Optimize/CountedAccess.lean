@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Optimize.CountedAccess.Plan
 import Vive.Core.Optimize.Elision.Rows
 import Vive.Core.Optimize.Loops.Info
@@ -46,10 +47,11 @@ private def sites? (p : CheckedProc) (body : List Nat) : Option (Array (Site p b
     | _ => return ← none
   return sites
 
-private def windows? (p : CheckedProc) (s : Loops.Spine p) : Option (List (Window p s)) := do
+private def windows? (p : CheckedProc) (s : Loops.Spine p) (stable : Loops.Invariants p s.head s.body) :
+    Option (List (Window p s)) := do
   let pcs := s.body.toArray
   guard (pcs.any fun pc => p.code[pc]! matches .step (.openWindow ..) ..)
-  let stable? ← stableArgs? p s.head s.body
+  let stable? ← stable.get
   let cursor ← Loops.Cursor.read? p s.index s.head s.body
   let mut windows := []
   for h : ordinal in [:pcs.size] do
@@ -70,8 +72,8 @@ private def windows? (p : CheckedProc) (s : Loops.Spine p) : Option (List (Windo
   guard (!windows.isEmpty)
   return windows.reverse
 
-private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spine : Loops.Spine p) :
-    Option (List (Field p ranges spine)) := do
+private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spine : Loops.Spine p)
+    (stable : Loops.Invariants p spine.head spine.body) : Option (List (Field p ranges spine)) := do
   let head := spine.head
   let body := spine.body
   -- Let literal scales participate alongside a dynamic product. Purely
@@ -80,8 +82,8 @@ private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spin
     | .step (.bin .mul _ (.reg a) (.reg b)) .. => a == spine.index || b == spine.index
     | _ => false
   let sites ← sites? p body
-  let states := Thunk.mk fun _ => products spine
-  let stable? ← stableArgs? p head body
+  let states := deferredIndex fun _ => products spine
+  let stable? ← stable.get
   let scaled := dynamic && sites.any fun site =>
     match (states.get[site.ordinal]?).join with
     | some (.product (.reg i)) => (stable? (.reg i)).isSome
@@ -128,9 +130,10 @@ def Loop.ofSpine? (s : Loops.Spine p) (ranges : StoredWord.Plan p) (r : Loops.Re
   guard <| r.members.any fun pc => p.code[pc]! matches .step (.byteLoad ..) .. | .step (.byteStore ..) .. | .step (.openWindow ..) ..
   let trip ← unit.get
   let body := s.body
-  if let some windows := windows? p s then return ⟨s,trip.down,[],windows,none,by simp⟩
-  if let some fields := ordinaryFields? p ranges s then return ⟨s,trip.down,fields,[],none,by simp⟩
-  match ok : IndexedRows.analyze p s.head s.index body with
+  let stable := Loops.Invariants.ofLap p s.head body
+  if let some windows := windows? p s stable then return ⟨s,trip.down,[],windows,none,by simp⟩
+  if let some fields := ordinaryFields? p ranges s stable then return ⟨s,trip.down,fields,[],none,by simp⟩
+  match ok : IndexedRows.analyze p s.head s.index body stable with
   | none => none
   | some rows =>
     let certified ← rows.verify s

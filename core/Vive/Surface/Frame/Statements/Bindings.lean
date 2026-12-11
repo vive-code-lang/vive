@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.ByteTable
 import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.Expressions.Lower
 import Vive.Surface.Frame.LocalSyntax
@@ -27,14 +28,7 @@ def nameFields : Compile Unit := do
 
 /-- The initializer sees the enclosing bindings and can fill the vacant slot. -/
 private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := do
-  let dst ← localStorage n ((← get).initialType ty e)
-  expressionTo dst e
-  nameLocal n dst false
-
-private def initializedPlace (n : Token) (ty : Option String) (input : Expr) : Compile Unit := do
-  let s ← get
-  let annotation := ty <|> s.placeTypes.lookup n.text
-  if let some (ty,items) := s.calls.descriptorTable? annotation input then
+  if let some items := ByteTable.initializer? (← get).calls ty e then
     let rows ← items.mapM byteTableRow
     let home ← freshWord
     emit n.toSite ["set",home,toString rows.length]
@@ -42,6 +36,13 @@ private def initializedPlace (n : Token) (ty : Option String) (input : Expr) : C
     emit n.toSite (["slice.table",dst,home] ++ rows)
     nameLocal n dst false
     return
+  let dst ← localStorage n ((← get).initialType ty e)
+  expressionTo dst e
+  nameLocal n dst false
+
+private def initializedPlace (n : Token) (ty : Option String) (input : Expr) : Compile Unit := do
+  let s ← get
+  let annotation := ty <|> s.placeTypes.lookup n.text
   let e ← prepareSelection input
   if ty.isNone && !s.placeTypes.named.contains n.text && s.logical.isSome then
     if ← bindCall? #[n] e true then return

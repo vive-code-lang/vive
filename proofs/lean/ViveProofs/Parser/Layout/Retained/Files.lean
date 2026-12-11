@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Sources.Files
 import ViveProofs.Parser.Layout.Retained.Pending
 
 /-! Logical sources returned by the whole-program file catalog are
@@ -84,7 +85,7 @@ theorem document_source {prepare : String → α → β} (found : (indexDocument
 
 theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ (Synthetic s ∨ ∃ proc, Requested n s proc ∧ FileFrame files q.decl.origin proc s) := by
-  unfold fileCatalog at ok
+  unfold fileCatalog FileSource.catalog at ok
   obtain ⟨q,member,rfl,cell⟩ := catalog_origin ok
   dsimp only at cell
   obtain ⟨provider,_,cell⟩ := bind_ok cell
@@ -95,9 +96,10 @@ theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))
   · cases cell
   obtain ⟨_,_,cell⟩ := bind_ok cell
   obtain ⟨slices,_,cell⟩ := bind_ok cell
-  rcases projection_origin cell with synthetic | ⟨proc,resolve,worker,name,same,body⟩
+  rcases projection_origin cell with synthetic | ⟨proc,lookup,worker,name,same,origin,body⟩
   · exact ⟨q,member,rfl,.inl synthetic⟩
   refine ⟨q,member,rfl,.inr ⟨proc.name,name,?_⟩⟩
+  rw [←origin]
   split at body
   · obtain ⟨_,_,body⟩ := bind_ok body
     split at body <;> cases body
@@ -107,7 +109,9 @@ theorem file_frame (ok : (fileCatalog files p).lookup n = .ok (some (.framed s))
     obtain ⟨unit,_,mem,made⟩ := document_source found
     rw [made] at body
     dsimp only at body
-    obtain ⟨env,_,body⟩ := bind_ok body
+    obtain ⟨reader,mapped,body⟩ := bind_ok body
+    unfold Except.map at mapped
+    split at mapped <;> cases mapped
     obtain ⟨authored,hit,body⟩ := bind_ok body
     cases authored with
     | some a =>

@@ -11,6 +11,26 @@ SUM = ROOT / 'surface/spec/examples/sum.vive'
 
 
 class RunCommand(unittest.TestCase):
+    def test_value_and_frame_entries_in_the_same_file(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            source = Path(cwd) / 'mixed.vive'
+            source.write_text('module mixed; pub choose(p:Bool,n:i16)->i16 { if p { return n; } return 0; }\n'
+                              'pub echo(x:Result[i16,Bool])->Result[i16,Bool] {return x;}\n'
+                              'pub fn copy(n:word) -> s:word { s=n; }')
+
+            def run(entry, *args):
+                return json.loads(subprocess.check_output([ROOT / 'vive', 'run', source, '--entry', entry,
+                                                           '--inputs', *args]))
+
+            self.assertEqual(run('choose', 'true', '-5'), dict(status='ok', value=-5))
+            tagged = dict(tag='Err', payload=[True])
+            self.assertEqual(run('echo', json.dumps(tagged)), dict(status='ok', value=tagged))
+            self.assertEqual(run('copy', '5'), dict(status='ok', result=5, value=5))
+            program = Path(cwd) / 'choose'
+            subprocess.check_output([ROOT / 'vive', 'build', source, '--entry', 'choose',
+                                     '--inputs', 'true', '-5', '-o', program])
+            self.assertEqual(json.loads(subprocess.check_output([program]))['rows'][0]['word'], 2**64 - 5)
+
     def test_malformed_argument_points_to_its_position(self):
         source = ROOT / 'surface/tests/records/outcomes/public/packets.vive'
         bad = subprocess.run([ROOT / 'vive', 'run', source, '--entry', 'make_result',
@@ -20,16 +40,18 @@ class RunCommand(unittest.TestCase):
         self.assertEqual(d['code'], 'S_INPUT')
         self.assertIn('argument 2', d['message'])
 
-    def test_invalid_argument_list_does_not_call_a_zero_input_entry(self):
-        for text in ('module zero; pub z() -> Bool { return true; }',
-                     'proc z(value?:word) ok = value err =\n  set value 1\n  return ok\nend\n'):
-            call = dict(operation='run', path='zero.vive', source=text, entry='z', observationOnly=True)
-            requests = [dict(call, inputs=7), dict(call, operation='emit-core', inputs=None), call]
+    def test_malformed_request_does_not_call_main(self):
+        for text in ('module zero; pub main() -> Bool { return true; }',
+                     'proc main(value?:word) ok = value err =\n  set value 1\n  return ok\nend\n'):
+            call = dict(operation='run', path='zero.vive', source=text, observationOnly=True)
+            requests = [dict(call, inputs=7), dict(call, operation='emit-core', inputs=None),
+                        dict(call, entry={'name': 'other'}), call]
             out = subprocess.check_output([ROOT / 'vive', 'serve'],
                                           input=''.join(json.dumps(r) + '\n' for r in requests), text=True)
-            invalid, null, good = map(json.loads, out.splitlines())
+            invalid, null, selector, good = map(json.loads, out.splitlines())
             for reply in (invalid, null):
                 self.assertEqual(reply['error']['diagnostic']['code'], 'S_INPUT')
+            self.assertEqual(selector['error']['diagnostic']['code'], 'S_ENTRY')
             self.assertEqual(good['result']['observation']['status'], 'ok')
 
     def test_reference_with_no_scratch_directory(self):
@@ -45,16 +67,21 @@ class RunCommand(unittest.TestCase):
                     cwd=cwd, env=env)
                 self.assertEqual(json.loads(out), dict(status='ok', value=value))
 
-    def test_run_can_still_emit_the_bound_source_map(self):
+    def test_run_map_matches_the_bound_main_or_callable_frame(self):
+        borrowed = ROOT / 'core/spec/examples/borrowed-fields.vive'
         with tempfile.TemporaryDirectory() as cwd:
-            maps = []
-            for op in ('emit-core', 'run'):
-                path = Path(cwd) / (op + '.json')
-                subprocess.check_output([ROOT / 'vive', op, SUM, '--entry', 'sum_to',
-                                         '--inputs', '10', '--map', path])
-                maps.append(json.loads(path.read_text()))
-            self.assertTrue(maps[0]['mappings'])
-            self.assertEqual(*maps)
+            for source, entry, inputs, emit in (
+                (SUM, 'sum_to', ['10'], 'emit-core'),
+                (borrowed, 'field_pair', ['hex:000100000000', '0'], 'emit-core-export'),
+            ):
+                maps = []
+                for op in (emit, 'run'):
+                    path = Path(cwd) / (op + '.json')
+                    args = [] if op == 'emit-core-export' else ['--inputs', *inputs]
+                    subprocess.check_output([ROOT / 'vive', op, source, '--entry', entry, *args, '--map', path])
+                    maps.append(json.loads(path.read_text()))
+                self.assertTrue(maps[0]['mappings'])
+                self.assertEqual(*maps)
 
     def test_package_values_roundtrip_without_sources(self):
         with tempfile.TemporaryDirectory() as cwd:

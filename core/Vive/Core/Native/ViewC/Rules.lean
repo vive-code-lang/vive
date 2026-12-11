@@ -2,7 +2,7 @@
 import Vive.C.Views.Worker.Blocks
 import Vive.Core.IR.Program
 import Vive.Core.Native.ViewC.Packed
-import Vive.Core.Optimize.BitDemand
+import Vive.Core.Optimize.BitDemand.Plan
 
 /-! Compare logical positions to the actual operand places in parsed
     C expressions. A byte access matches the tests present in its

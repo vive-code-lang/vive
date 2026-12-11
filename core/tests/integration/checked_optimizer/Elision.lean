@@ -116,12 +116,12 @@ private def repeatedBounds : IO Unit := do
 
 /-- Every assignment reads the old value twice. The saved index must
     survive a later overwrite, even after many substitutions. -/
-private def sharedOperands (p : CheckedProc) : IO Unit := do
+private def sharedOperands (width : Nat) : IO Unit := do
   let mut env : Loops.Affine.Point.Env := {parameter := fun _ => none}
   env := env.put 0 (.coordinate 0)
   for _ in [:40] do
-    env := Loops.Affine.Point.advance p env (.bin .add 0 (.reg 0) (.reg 0)) [0]
-  env := Loops.Affine.Point.advance p env (.set 1 (.reg 0)) [1]
+    env := Loops.Affine.Point.advance width env (.bin .add 0 (.reg 0) (.reg 0)) [0]
+  env := Loops.Affine.Point.advance width env (.set 1 (.reg 0)) [1]
   env := env.clear [0]
   check ((env.get 0).isNone && (env.get 1).any (fun v => v.eval (fun _ => 3) (fun _ => 0) == 3*2^40))
     "lost the old index at a shared operand"
@@ -373,7 +373,7 @@ def main : IO Unit := do
   scalar g
   separatedBounds
   repeatedBounds
-  sharedOperands (← IO.ofExcept (g.procedure "take"))
+  sharedOperands 2
   guarded g
   let pr ← IO.ofExcept (run g "sample")
   let some w := pr.procedures.find? (·.proc.decl.name == "sample") | throw (IO.userError "sample")

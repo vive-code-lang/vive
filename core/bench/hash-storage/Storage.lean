@@ -1,3 +1,4 @@
+import Vive.Core.IndexedBuffer
 import Vive.Core.Reference.Operations
 
 namespace Vive.Std.HashStorage

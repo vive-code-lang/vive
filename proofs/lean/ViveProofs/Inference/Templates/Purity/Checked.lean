@@ -12,7 +12,7 @@ namespace ViveProofs.Inference.Templates.Purity
 open Vive.Surface Vive.Surface.Elaboration
 
 open CallClosure (Index)
-open Elaboration.Templates (checkedStep enqueueChecked checkedIndex inspectChecked checkPure scalarOrResult)
+open Elaboration.Templates (checkedStep enqueueChecked inspectChecked checkPure scalarOrResult)
 
 abbrev Policy := Option (Ty → Bool)
 

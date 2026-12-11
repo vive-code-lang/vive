@@ -64,7 +64,7 @@ theorem isolated {enabled : Bool} (ok : checkPlaceAccess scope pc ps s loans op 
   refine Result.each loop ?_
   rintro ⟨role,i⟩ prev ack ran
   dsimp only at ran ⊢
-  cases role <;> simp only [Bool.false_eq_true,if_false,if_true] at ran ⊢
+  cases role <;> simp only [changed,Bool.not_false,Bool.not_true,Bool.false_eq_true,if_false,if_true] at ran ⊢
   all_goals try solve | cases ran; exact ⟨⟨_,rfl⟩,fun no => by contradiction⟩
   all_goals
     obtain ⟨_,v,ran⟩ := Result.bind_ok ran

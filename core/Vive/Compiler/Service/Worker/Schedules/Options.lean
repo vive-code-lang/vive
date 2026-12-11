@@ -48,8 +48,8 @@ private structure Cursor where
 private def Cursor.run (pos : Cursor) (how : Starts) (defs : Definitions) (want : Goal) (cfg : RunOptions) :=
   (search defs cfg how want pos.fuel pos.states).map (pos.spent + ·)
 
-/-- For any final observation that accepts the completed prefix,
-    the cursor gives exactly the original search result and budget. -/
+/-- For any goal that accepts the completed prefix, the cursor
+    gives exactly the original search result and budget. -/
 private def Prefix (how : Starts) (defs : Definitions) (f : Goal → RunOptions → Option Nat)
     (probe : Goal) (scope : Domain) (pos : Cursor) :=
   ∀ cfg, scope.has cfg → ∀ want : Goal, want.Relaxes probe → f want cfg = pos.run how defs want cfg
@@ -61,8 +61,8 @@ private structure Checkpoint (how : Starts) (defs : Definitions) (f : Goal → R
   fixed : Fixed scope (f probe) budget
   reached : Prefix how defs f probe scope cursor
 
-/-- Every successful layer remains valid if a final observation is
-    relaxed. At a rejected layer, retain the incoming frontier. -/
+/-- A weaker goal accepts every successful layer. At a rejected
+    layer, retain the incoming frontier. -/
 private def loop (how : Starts) (defs : Definitions) (probe : Goal)
     (finish : ∀ part, Refines part domain → Checkpoint how defs f probe part → Build part goal)
     (spent : Nat) (states : List State) (fuel : Nat) (scope : Domain) (sub : Refines scope domain)
@@ -113,7 +113,7 @@ private def prefixGoal (how : Starts) (defs : Definitions) (profile : Profile) :
 private theorem accepts (profile : Profile) (how : Starts) :
     (profile.goal defs main out how).Relaxes (prefixGoal how defs profile) := by
   constructor
-  · cases how <;> rfl
+  · cases how <;> exact fun _ h => h
   · intro s done
     cases how
     · contradiction

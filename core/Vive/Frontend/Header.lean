@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Signature.ResultTypes
 import Vive.Frontend.Capabilities
 import Vive.Core.Aliases
 import Vive.Core.Check.CallAccess
@@ -32,12 +33,20 @@ def slot (resolve : Resolve) (params : List String) (location token : String) : 
   let (name, vacant) ← SourceSlots.storageSlotName raw
   slotType resolve params location name spelling (!vacant)
 
-def argument (resolve : Resolve) (params : List String) (loc : String)
-    (signature : Source.Signature) (edits : Std.HashSet String) (formal : Source.Formal) : Result Slot := do
-  let type := formal.type <|> signature.resultType formal.name
-  let spelling := type.getD "word"
-  let binding := if edits.contains formal.name then some (FormalBinding.edit formal.name) else none
+def editBinding (f : Source.Formal) : Result (Option FormalBinding) :=
+  if f.mode != .edit then .ok none
+  else if f.live then .ok (some (.edit f.name))
+  else .error s!"edit input '{f.name}' must be live"
+
+@[inline] def argument (resolve : Resolve) (params : List String) (loc : String)
+    (typeOf : Source.Formal → Option String) (formal : Source.Formal) : Result Slot := do
+  let spelling := (typeOf formal).getD "word"
+  let binding ← editBinding formal
   return {(← slotType resolve params loc formal.name spelling formal.live) with brand := formal.brand, binding}
+
+def arguments (resolve : Resolve) (params : List String) (loc : String)
+    (signature : Source.Signature) : Result (List Slot) :=
+  signature.withTypes fun typeOf => signature.formals.mapM (argument resolve params loc typeOf)
 
 def exitSlot (token : String) : Result (String × Option String) :=
   match token.splitOn ":" with
@@ -61,9 +70,7 @@ abbrev Lookup := String → Option Slot
 
 /-- Both exits and the defaults use the same resolved argument types. -/
 def byName (args : List Slot) : Result Lookup := do
-  let slots := args.foldr (fun arg table => table.insert arg.name arg) ({} : Std.HashMap String Slot)
-  unless slots.size == args.length do throw "duplicate argument name"
-  return fun name => slots[name]?
+  return (← Analysis.NameIndex.checked "argument name" (·.name) args).get
 
 /-- Live names on this exit, in authored order. A vacant name is
     mentioned too and cannot appear twice. Grants are handled separately. -/
@@ -126,9 +133,8 @@ private def resultLender? (logical : Source.LogicalCall) (receiver? : Option Str
   if let some receiver := receiver? then
     return fun slot => (Foreign.receiverLoan? (slot.ty,slot.methodMode)).map fun _ => receiver
   let taken := Std.HashSet.ofList logical.consumed
-  let edits := Std.HashSet.ofList logical.edits
   let retained := args.filter (fun x => x.live && !taken.contains x.name)
-  let owners := retained.any fun x => x.origins.isNone && edits.contains x.name && (x.ty matches .named ..)
+  let owners := retained.any fun x => x.origins.isNone && (x.binding matches some (.edit _)) && (x.ty matches .named ..)
   let source ← loanSource? (retained.filter (·.ty.isLoanResult))
   return fun slot => if owners && slot.ty.isWindow then none else source slot.ty
 
@@ -145,8 +151,7 @@ def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name 
     (isPrivate : Bool) (signature : Source.Signature) : Result Proc := do
   let declaration ← declaredProc name
   let params := declaration.params
-  let edits := Std.HashSet.ofList ((signature.logical.map (·.edits)).getD [])
-  let args ← signature.formals.mapM (argument resolve params loc signature edits)
+  let args ← arguments resolve params loc signature
   let find ← byName args
   checkDefaults signature find
   let yes ← exitNames resolve params find signature.entry signature.ok

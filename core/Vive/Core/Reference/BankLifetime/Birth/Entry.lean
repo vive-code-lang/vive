@@ -5,7 +5,7 @@ namespace Vive.Core.Reference.BankLifetime
 namespace Birth
 
 open System (Row)
-open Scheduler (World privateBanks)
+open Scheduler (World privateBanks epoch)
 open Table (Flow)
 open FrameOccupancy.Composition (Inputs)
 variable {i : Nat} {p : Checked} {q : CheckedProc} {w : World} {rs : Array Row} {args : Slots}
@@ -34,9 +34,9 @@ theorem supplied (body : Body p q) (arity : ids.length = q.decl.args.length)
     (values : Picked caller ids args) (size : args.size = ids.length)
     (kept : ∀ i ∉ skip ++ ids, saved[i]! = caller[i]!) :
     Flow (frame caller rs wait skip) w.nextBank
-      (Table.pair (frame (entrySlots q args) (privateBanks w (CallSlots.gather rs ids) q.decl.locals.length).1 (pending p q 0))
+      (Table.pair (frame (entrySlots q args) (privateBanks w (gatherArgs rs ids) q.decl.locals.length).1 (pending p q 0))
         (frame saved rs wait (skip ++ ids))) (w.nextBank + q.decl.locals.length) :=
-  (dispatch grant unique room apart values kept).trans ((enter body (size.trans arity) (gatherSize.trans size.symm)).left _)
+  (dispatch grant unique room apart values kept).trans ((enter body (size.trans arity) ((gatherArgs_size rs ids).trans size.symm)).left _)
 
 private theorem index (at_ : (System.initial n).toArray[i]? = some r) : r.bank = i ∧ i < n := by
   have bound := (Array.getElem?_eq_some_iff.mp at_).1

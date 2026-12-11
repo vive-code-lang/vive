@@ -1,17 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.CallTyping.Arguments
 import Vive.Core.Check.Elaboration.CallStages
 import ViveProofs.CoreSyntax.Policy.Transport.Record
-import ViveProofs.CoreSyntax.Policy.Transport.Arguments.Index
-import ViveProofs.Diagnostics.SourceRows.Origin
-import Vive.Core.Result.Lists
+import ViveProofs.CoreSyntax.Policy.Transport.Choice
 
 /-! The resolver binds one actual for each selected input. It emits
     the invocation after the preparation rows for those actuals, at
     the index inserted into its call plan, with the original policy. -/
 namespace ViveProofs.CoreSyntax.Policy.Transport
 open Vive.Core Check Elaboration
-open ControlFlow (Yields progress)
 
 theorem literal {b : Builder} (run : b.literal d site token = .ok pair) : stream pair.1 = stream b := by
   unfold Builder.literal at run
@@ -42,7 +38,6 @@ theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata o
   have word := named picked
   obtain ⟨callee,lookup,rest⟩ := Result.bind_ok rest
   obtain ⟨inputs,bound,rest⟩ := Result.bind_ok rest
-  have arity := (Call.bind_iff.mp bound).1
   obtain ⟨⟨start,names⟩,args,rest⟩ := Result.bind_ok rest
   simp only [bindNames,bind_pure] at args
   obtain ⟨first,staged⟩ := Arguments.gathered (fun v => stream v.1) (fun v => v.2)
@@ -60,31 +55,30 @@ theorem invocation_as {frames : Frames visible} (same : metadata ln = metadata o
         cases Except.ok.inj read
         simp only [Std.HashSet.contains_ofList] at hit
         exact ⟨_,some (n ++ (splitActual token).2),rfl,literal used,rfl,.place prior used hit⟩)
-  have width : names.size = inputs.length := by simpa [arity] using Arguments.width staged
   obtain ⟨operands,read,rest⟩ := Result.bind_ok rest
-  simp only [Frames.scope_eq] at read
-  have os : operands.length = inputs.length := by simpa [width] using Result.mapM_length read
+  simp only [Frames.operands,Frames.actual_eq] at read
   obtain ⟨inferred,types,rest⟩ := Result.bind_ok rest
-  rw [callTypes_direct] at types
+  rw [Frames.read_eq] at types
   obtain ⟨filled,places,rest⟩ := Result.bind_ok rest
   simp only [materializeArgs,bind_pure] at places
-  have second := progress (i:=0) (fun i v => stream v.builder = stream b ∧ v.actuals.size = i) ⟨first,rfl⟩ places (by
-    rintro i ⟨⟨operand,formal⟩,pos⟩ args ⟨keep,len⟩
-    unfold Result.Ensures
-    intro next read
-    dsimp only [CallArgs.push] at read
-    repeat' first
-      | cases Except.ok.inj read; exact ⟨keep,by simp [len]⟩
-      | obtain ⟨_,_,read⟩ := Result.bind_ok read
-      | split at read
-      | contradiction)
-  have length : filled.actuals.toList.length = inputs.length := by simpa [os,arity] using second.2
+  obtain ⟨sameRows,issued⟩ := Arguments.gathered (fun v => stream v.builder) CallArgs.actuals
+    Arguments.Projected places rfl (by
+      rintro ⟨⟨operand,formal⟩,pos⟩ args next read
+      dsimp only [CallArgs.push] at read
+      repeat' first
+        | cases Except.ok.inj read
+          refine ⟨_,_,rfl,rfl,rfl,?_⟩
+          first | exact .whole | exact .carry
+        | obtain ⟨_,_,read⟩ := Result.bind_ok read
+        | split at read
+        | contradiction)
   obtain ⟨final,links,rest⟩ := Result.bind_ok rest
-  have last := rebindResults_keeps links (fun v => stream v = stream b) second.1 (fun _ _ _ h => h)
+  have last := rebindResults_keeps links (fun v => stream v = stream b) (sameRows.trans first) (fun _ _ _ h => h)
   obtain ⟨op,chosen,done⟩ := Result.bind_ok rest
-  rw [resolveCall_direct] at chosen
+  rw [Frames.read_eq] at chosen
   obtain ⟨target,tys,selected,rfl⟩ := resolved chosen
-  refine ⟨⟨key,ts,callee,inputs,inferred,filled.actuals.toList,target,tys,word,lookup,bound,⟨_,_,_,staged,Arguments.indices read,types⟩,length,selected,_,chosen⟩,?_⟩
+  refine ⟨⟨key,ts,callee,inputs,inferred,filled.actuals.toList,target,tys,word,Result.of_mapError lookup,bound,
+    ⟨_,_,_,staged,Arguments.indices read,types,issued⟩,selected,_,chosen⟩,?_⟩
   change Issued (stream b) (stream out) original (operation target tys filled.actuals.toList)
   rw [←last]
   cases Except.ok.inj done

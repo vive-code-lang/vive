@@ -35,6 +35,7 @@ private theorem readers :
   all_goals intros
   all_goals first
     | (with_reducible apply wraps; assumption)
+    | (with_reducible apply field_checks; assumption)
     | (with_reducible apply call_checks <;> assumption)
     | (with_reducible apply match_checks <;> assumption)
     | (with_reducible apply place_checks <;> assumption)

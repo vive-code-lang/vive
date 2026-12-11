@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
 
 /-! The scheduler language pairs each instruction with its input type.
 The erased program carries only the instructions and their destinations. -/

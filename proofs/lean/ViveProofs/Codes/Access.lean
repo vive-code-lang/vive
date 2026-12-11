@@ -1,0 +1,104 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Codes.Subset
+import Vive.Surface.Frame.CodeNames.Data
+import Vive.Surface.Frame.Expressions.Place
+
+/-! Qualified reads, owning columns and whole-family membership. -/
+namespace ViveProofs.Codes
+open Vive.Surface.Frame
+open Vive.Surface (Token ColumnName Cursor Site)
+
+/-- Only the owning dictionary supplies a declared column. A method
+    call after a qualified ordinal has its usual receiver. -/
+def property? (codes : Codes) (f key : String) (tail : List Token) : Option CodeRead :=
+  if tail[0]?.any (·.text == ".") && !tail[2]?.any (·.text == "(") && Vive.Identifier.valid key
+  then tail[1]?.bind fun t => CodeRead.suffix? codes f t.text else none
+
+def values (t : Token) (i : Nat) : CodeRead → List Token
+  | .ordinal => [token t i]
+  | .mask => [token t (1 <<< i)]
+  | .column table => [table.token t.toSite,t.toSite.token "[",token t i,t.toSite.token "]"]
+
+private theorem written {family sep colon item : Token} (plain : CodeLabel.joined? family.text cs = none)
+    (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") :
+    let prop := property? cs family.text item.text tail
+    reference cs none family (sep::colon::item::tail) =
+      some ⟨family.text,item.text,if prop.isSome then 5 else 3,prop.getD .ordinal⟩ := by
+  simp [property?,reference,label,plain,syntax₁,syntax₂]
+  split
+  · cases tail[1]?.bind (fun t => CodeRead.suffix? cs family.text t.text) <;> simp
+  · rfl
+
+private theorem member_name (h : Has raw key i) : key ≠ "*" ∧ key ≠ "[" := by
+  obtain ⟨_,⟨_,_,read⟩,entry⟩ := h
+  have plain := ((read.legal Indexed.empty.legal).bounds _ entry).1
+  constructor <;> intro eq <;> subst key
+  · exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '*') plain.1
+  · exact (by unfold Grammar.Lexical.Initial; decide : ¬ Grammar.Lexical.Initial '[') plain.1
+
+theorem fragment_tag {read : CodeRead} (scope : group? cs f = some g) (rows : Group g keys)
+    (hit : Has keys key i) (fits : read = CodeRead.mask → i < 64) :
+    fragment cs path pre t f key read = .ok (values t i read) := by
+  have value := rows.member_iff.mpr hit
+  cases read <;> simp_all [fragment,member_name hit,values]
+
+/-- Substitution of any qualified read follows the source family's
+    numbering, including when another family assigns the same ordinal. -/
+theorem substitute {family sep colon item : Token} (name : Grammar.Lexical.Name family.text)
+    (scope : group? cs family.text = some g) (rows : Group g keys)
+    (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") (member : Has keys item.text i)
+    (mode : property? cs family.text item.text tail = prop) (fits : prop.getD .ordinal = CodeRead.mask → i < 64)
+    (rest : Rewrite cs path (values family i (prop.getD .ordinal)) (if prop.isSome then tail.drop 2 else tail) result) :
+    (cs.resolve path (family::sep::colon::item::tail).toArray).map Array.toList = result := by
+  apply (resolve_iff ..).mpr
+  have ref := written (cs := cs) (tail := tail) (item := item) (unjoinedLabel name) syntax₁ syntax₂
+  rw [mode] at ref
+  apply RewriteCells.named ref (fragment_tag scope rows member fits)
+  cases prop <;> simpa [(member_name member).2] using rest
+
+/-- An unrecognized member fails before processing the suffix. -/
+theorem missing {d : Vive.Source.Declaration} {f sep colon item : Token}
+    (head : d.header.words = "codes" :: f.text :: opts) (ok : Codes.add prior d = .ok cs)
+    (syntax₁ : sep.text = ":") (syntax₂ : colon.text = ":") (plain : item.text ≠ "*")
+    (absent : ∀ i, ¬ Has (names d.body) item.text i) :
+    (cs.resolve path (f::sep::colon::item::tail).toArray).map Array.toList = unknown path f f.text item.text := by
+  obtain ⟨g,scope,_⟩ := family head ok
+  have none_ : g.byName[item.text]? = none := by
+    cases read : g.byName[item.text]? with
+    | none => rfl
+    | some i => exact (absent i ((tag head ok ..).mp (by simp [lookup,scope,read]))).elim
+  apply (resolve_iff ..).mpr
+  apply RewriteCells.invalid (written (unjoinedLabel (added head ok).1.1) syntax₁ syntax₂)
+  simp [fragment,scope,plain,none_,unknown,Vive.Surface.failAt]
+
+/-- A whole-family fragment in a membership expression denotes exactly the
+    assigned tags in the declaration, including explicit decreasing tags. -/
+theorem wildcard {d : Vive.Source.Declaration} {pre : List Token}
+    (head : d.header.words = "codes" :: f :: opts) (ok : Codes.add prior d = .ok cs)
+    (position : pre.getLast?.any (·.text == "in")) :
+    ∃ form : Test, form.fits ∧ fragment cs path pre t f "*" = .ok (form.tokens t.toSite).toList ∧
+      ∀ i, form.accepts i ↔ ∃ key, Has (names d.body) key i := by
+  obtain ⟨_,scope,group⟩ := family head ok
+  obtain ⟨form,fits,emitted,equivalent⟩ := group.membership t.toSite
+  exact ⟨form,fits,by simp [fragment,scope,position,emitted],equivalent⟩
+
+/-- Even in a scope with a field alias or local at the generated name,
+    a qualified member keeps its declared family through index parsing. -/
+theorem column_owner {cs : Codes} {owner field : String} {col : ColumnName}
+    (hit : CodeRead.suffix? cs owner field = some (.column col)) (c : Cursor) (s : Site) :
+    let base := c.placeExpr (col.token s)
+    ∃ g, cs.group? owner = some g ∧
+      (tableBase? base).map (fun (root,f) => (root.text,f)) = some (g.family,some field) ∧
+      Expressions.placePath base = none := by
+  unfold CodeRead.suffix? at hit
+  split at hit
+  · cases hit
+  · obtain ⟨g,group,result⟩ := Option.bind_eq_some.mp hit
+    obtain ⟨_,found,eq⟩ := Option.map_eq_some'.mp result
+    cases eq
+    unfold CodeGroup.column? at found
+    simp only [bind,Option.bind_eq_some,pure,Option.some.injEq,←and_assoc,exists_and_right] at found
+    cases found.2
+    exact ⟨g,group,rfl,rfl⟩
+
+end ViveProofs.Codes

@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Declared.Working.Inputs
+import Vive.Core.Check.Declared.Working.Bindings
+import Vive.Core.Check.PlaceOperands
 import ViveProofs.Execution.Specialization.Scope
+import ViveProofs.Text.Split
 
 /-! A private input or staged result retains its public binding. The parenthesized physical bindings are outside field-path syntax. -/
 namespace ViveProofs.Execution.Specialization
@@ -24,7 +26,7 @@ private theorem invalid {name : String} (h : name.toList.head? = some '(') : Viv
 private theorem prefix_ {name : String} (h : name.toList.head? = some '(') :
     (name.splitOn ".").head!.toList.head? = some '(' := by
   have eq : (name.splitOn ".").head! = String.mk (name.toList.takeWhile (· != '.')) :=
-    Text.Delimited.initial ((Text.splitOn_iff name '.').mp rfl)
+    Text.splitOn_head name '.'
   rw [eq]
   obtain ⟨_,start⟩ := List.head?_eq_some_iff.mp h
   rw [start]
@@ -90,7 +92,10 @@ theorem Whole.actual (h : Whole d token) :
   obtain ⟨_,got,ok⟩ := Option.bind_eq_some.mp hit
   rcases h with miss|already
   · rw [miss] at got; contradiction
-  simp [already,guard] at ok
+  have declared : (FieldProjection.declaredSlot? d token).isSome := by
+    rw [FieldProjection.declaredSlot?_eq,List.find?_isSome]
+    exact List.any_eq_true.mp already
+  simp [declared,guard] at ok
   contradiction
 
 end ViveProofs.Execution.Specialization

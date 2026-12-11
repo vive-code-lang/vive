@@ -32,7 +32,7 @@ def classify (masked : Bool) (line : String) : Kind :=
   else if Source.projectedCollection row then .project
   else if FamilyDirective.defines row then .definition
   else if FamilyDirective.applies row then .instance_
-  else if FamilyDirective.selection row then if StaticBlock.byName line then .iteration else .selection
+  else if FamilyDirective.selection row then if StaticBlock.needsScope line then .iteration else .selection
   else .literal
 
 def original (line : Nat) (text : String) : ExpandedRow := ⟨text,{number:=line}⟩

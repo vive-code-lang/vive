@@ -1,7 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.FileNames
 import Vive.Source.Reachable
-import Vive.Source.Module.Frame
+import Vive.Source.FrameSource
+import Vive.Surface.Frame.Family.Collection
+import Vive.Surface.Frame.Heads
+import Vive.Surface.Frame.Pending
 import Vive.Surface.ModuleGraph.Capture
 import Vive.ControlFlow.Forest
 
@@ -54,8 +57,21 @@ def Files.sourceTexts (files : Files) : Texts := Id.run do
 
 private def Files.lexicalPaths (files : Files) (root : String) : Array (String × String) := Id.run do
   let some capture := files.surfaceCaptures[root]? | return #[]
-  let dir := (System.FilePath.mk root).parent.getD "."
+  let dir := labelRoot root capture.entry
   return capture.logicalFiles.map fun (label,path) => ((dir / label).toString, path)
+
+/-- Copying siblings must preserve namespace directories used by an
+    imported value module or by a frame's own named imports. -/
+def Files.moduleRoots (files : Files) : Array String := Id.run do
+  if (files.localImports || files.frames.isEmpty) && files.lexicalTexts.isEmpty then return #[]
+  let mut roots := #[]
+  for (file,_) in files.texts do
+    let dir := (System.FilePath.mk file).parent.getD "."
+    let owner := files.frames[file]?.bind (·.sourceModule)
+    let root := if owner.isSome && files.dependencies.contains file then moduleRoot dir owner
+      else (files.surfaceCaptures[file]?).elim dir fun c => labelRoot file c.entry
+    if dir != root && !roots.contains root.toString then roots := roots.push root.toString
+  return roots
 
 /-- Keep exact texts and redirected imports together when checking freshness.
     An import can switch between two files already in the captured texts. -/
@@ -92,6 +108,7 @@ private def Files.moduleImports (files : Files) : ImportBindings :=
 
 private structure ModuleNames where
   name : String
+  own : FileNames
   exports : FileNames
   qualified : Bool
 
@@ -113,8 +130,8 @@ private def Files.moduleNames (files : Files) (imports : ImportBindings) :
       match files.frames[file]? with
       | some p => p.sourceModule
       | none => if qualified then some name else none
-    let exports := FileNames.exports unit (owner.elim "" FileNames.modulePrefix)
-    providers := providers.insert file {name,exports,qualified := owner.isSome}
+    let (own,exports) := FileNames.ofModule unit (owner.elim "" FileNames.modulePrefix)
+    providers := providers.insert file {name,own,exports,qualified := owner.isSome}
   return providers
 
 /-- Resolve nominal identities before binding calls. The saved dependency
@@ -135,14 +152,14 @@ def Files.bindFileNames (files : Files) : Except String Files := do
         let site := s!"{file}:{decl.line}"
         if names.imports.contains alias then throw s!"{site}: duplicate import qualifier '{alias}'"
         let some provider := providers[dep]? | throw s!"{site}: named import requires a Surface module"
-        if !decl.name.endsWith ".vive" && provider.name != decl.name then
+        if !FileImport.isPath decl.name && provider.name != decl.name then
           throw s!"{site}: expected module '{decl.name}'"
         names := names.includeAs provider.exports (alias ++ ".")
         let path := relativeImport dep ((System.FilePath.mk file).parent.getD ".")
         names := {names with imports := names.imports.insert alias path}
       else if let some provider := exported dep then
         names := names.includeAs provider.exports ""
-    if let some provider := own then names := names.includeAs provider.exports ""
+    if let some provider := own then names := names.includeAs provider.own ""
     if let some p := files.frames[file]? then
       for d in p.unit.declarations do
         if d.isPrivate || own.isNone then

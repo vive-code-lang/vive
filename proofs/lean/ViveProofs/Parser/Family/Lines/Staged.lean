@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Family.Lines.Projection.Selection
+import ViveProofs.Parser.Family.Lines.Templates
 import ViveProofs.Parser.Family.Fragment.Children
 
 /-! A selected row keeps the physical line of its template. Local constants
