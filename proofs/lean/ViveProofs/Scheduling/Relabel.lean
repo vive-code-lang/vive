@@ -37,7 +37,7 @@ theorem machine (b : Relabel) {f : Frame} (hit : (b.proc f.proc).code[f.pc]? = f
   | some instr =>
     cases instr with
     | fault =>
-      simp [Machine.advance,frame,hit,at_,stack,caller,List.foldl_map,Except.map,next,b.header]
+      simp [Machine.advance,frame,hit,at_,stack,caller,List.foldl_map,Except.map,next,nextWith,b.header]
       rfl
     | ret ok => simp only [Machine.advance,frame,hit,at_]; cases ks <;> rfl
     | jump dst => simp only [Machine.advance,frame,hit,at_]; rfl
@@ -57,7 +57,7 @@ theorem machine (b : Relabel) {f : Frame} (hit : (b.proc f.proc).code[f.pc]? = f
             cases found : Machine.findProc p name with
             | error => rfl
             | ok q =>
-              simp [found,pure,Except.pure,Except.map,Machine.frame,next,b.header]
+              simp [found,pure,Except.pure,Except.map,Machine.frame,next,nextWith,b.header]
               split <;> rfl
       · rw [Machine.advance_primitive (f := b.frame f) (hit.trans at_) ordinary,
           Machine.advance_primitive at_ ordinary,show (b.frame f).slots = f.slots from rfl]

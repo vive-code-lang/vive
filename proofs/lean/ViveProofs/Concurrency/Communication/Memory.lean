@@ -25,7 +25,7 @@ theorem advanceStore (w : World) (g : Store) :
     rw [identity_stack,show identity.frame a.frame = a.frame from rfl]
     cases Machine.advance p policy a.frame a.stack w.memory <;> simp [Except.map,identity_next]
   simpa only [identity_leaf,identity_task,changedStore] using
-    identity.advanceMap (cfg := cfg) (fun _ => g) (Scheduling.Copies.redirect_id _).symm move
+    identity.advanceMap (cfg := cfg) id (fun _ => g) (Scheduling.Copies.redirect_id _).symm move
 
 export Agreement (frameStep)
 

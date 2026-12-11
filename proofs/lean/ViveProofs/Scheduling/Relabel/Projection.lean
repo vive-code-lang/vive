@@ -36,9 +36,11 @@ def restore (name : String → String) (s : Parallel.Site) : Parallel.Site :=
 def frame (f : Frame) := {f with proc := b.proc f.proc}
 def caller (k : Continuation) := {k with caller := b.frame k.caller}
 def stack (ks : List Continuation) := ks.map b.caller
-def next : Next → Next
-  | .stop reason mem => .stop reason mem
-  | .next f ks mem => .next (b.frame f) (b.stack ks) mem
+def nextWith (memory : Memory → Memory) : Next → Next
+  | .stop reason mem => .stop reason (memory mem)
+  | .next f ks mem => .next (b.frame f) (b.stack ks) (memory mem)
+
+abbrev next := b.nextWith id
 
 def leaf (a : Activation) := {a with frame := b.frame a.frame,stack := b.stack a.stack}
 
@@ -63,7 +65,7 @@ theorem identity_leaf (a) : identity.leaf a = a := by
   rfl
 
 theorem identity_next (out) : identity.next out = out := by
-  cases out <;> simp only [next,identity_stack] <;> rfl
+  cases out <;> simp only [next,nextWith,identity_stack] <;> rfl
 
 theorem identity_task (t) : identity.task t = t := by
   induction t <;> simp only [task,identity_leaf, *] <;> rfl
