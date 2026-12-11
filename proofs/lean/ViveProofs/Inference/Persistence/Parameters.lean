@@ -52,17 +52,11 @@ theorem Parameters.slot {xs : Array Formal} {ys : Array Typed} (h : Parameters s
   have e := congrArg (fun ts : List (Option Ty) => ts[i]?) h.values
   simpa [Headers.vars, query, b, ← shape] using e
 
-private def takeParam (item : Formal) : Solve Typed := do
-  let (token, v, _) := item
-  let ty ← known token.toSite v "unresolved private parameter contract; add an annotation"
-  return (token.text, ty)
-
-private theorem params_end (reads : Sequence takeParam ps q ts z) : Progress q z ∧ Parameters z.store ps ts := by
+private theorem params_end (reads : Sequence resolveParameter ps q ts z) : Progress q z ∧ Parameters z.store ps ts := by
   induction reads with
   | nil => exact ⟨.refl _, .nil⟩
   | cons head _ ih =>
-    unfold takeParam at head
-    dsimp only at head
+    unfold resolveParameter at head
     obtain ⟨_, _, known_, done_⟩ := (reads_bind ..).mp head
     cases done_
     have full := ((known_keeps ..).success known_).then ih.1

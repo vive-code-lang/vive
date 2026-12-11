@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Frame.Contract
 import Vive.Core.KeyLower.Symbols
+import Vive.Surface.Frame.Parser
 import Vive.Compiler.Correspondence.Framed.Boundaries
 import Vive.Compiler.Correspondence.Framed.ClosureFrames
 import Vive.Compiler.Correspondence.Framed.IndexedSyntax
@@ -207,13 +208,6 @@ def Scope.bindPlace (s : Scope) (key : String) (target : Surface.NamedPlace) : S
   let bindings := fixed.insert key target.spelling
   {s with names := {s.names with bindings}, declared := s.declared.insert key,
           fieldNames := s.fieldNames.insert key target}
-
-/-- Both readers keep the same physical receiver, including an empty field path. -/
-theorem Scope.bindPlace_agrees (scope : Scope) (frame : Surface.Frame.State)
-    (env : scope.names = Framed.names frame) (syntax_ : scope.fieldNames = frame.cursor.fieldNames) :
-    (scope.bindPlace key target).names = Framed.names (frame.bindPlace key target) ∧
-    (scope.bindPlace key target).fieldNames = (frame.bindPlace key target).cursor.fieldNames := by
-  simp only [Scope.bindPlace, env, syntax_, Framed.names, Surface.Frame.State.bindPlace, and_self]
 
 def localStorage (key ty : String) : Read String := do
   let env ← get

@@ -3,6 +3,7 @@ import Vive.Surface.Driver.Request
 import ViveProofs.Diagnostics.Editor.Lexical.Loaded
 import ViveProofs.Effects.Api.Edits.Outline.Cut
 import ViveProofs.Effects.Api.Edits.Outline.Listed
+import ViveProofs.Parser.Modules.Graph
 
 /-! The native authoring requests return the precise interval in the
     text supplied for their entry. Graph requests may read imports

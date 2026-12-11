@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Framed.Custody.Parts
+import Vive.Compiler.Correspondence.Framed.PreparedReference
 
 /-! Locate a logical call in its typed lexical schedule. For a retained
     scalar operand, follow the evaluated value through its snapshot and
@@ -90,7 +91,8 @@ theorem resolve_source (h : resolve s i arg r actual = .ok (c,mode)) :
 def Holds (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature)
     (arg : NamedInput) :=
   ∃ pos slot, inv.Argument sig arg.formal pos slot ∧ ∀ r, arg.read? = some r →
-    ∃ c mode, resolve s inv arg r slot = .ok (c,mode) ∧ c.Valid s q inv.pc mode ∧ Custody.Owned s q slot r.place r.access ∧
+    ∃ c mode, resolve s inv arg r c.destination = .ok (c,mode) ∧ c.Valid s q inv.pc mode ∧
+      Prepared s q inv.pc slot c.destination (byReference s.script slot r.place r.access) ∧ Custody.Owned s q slot r.place r.access ∧
       ∀ w ∈ inv.windows, w.position ≠ pos
 
 private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature)
@@ -101,14 +103,20 @@ private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocatio
     match item : arg.read? with
     | none => return ⟨pos,slot,position h,by simp [item]⟩
     | some r =>
-      match hc : resolve s inv arg r slot with
+      let ref := byReference s.script slot r.place r.access
+      let held ← if ref then do
+        let .reg dst ← Capture.operand s.script arg.actual | throw "a borrowed word requires storage"
+        pure dst
+      else pure slot
+      match hc : resolve s inv arg r held with
       | .error e => throw e
       | .ok (c,mode) =>
-        if valid : c.Valid s q inv.pc mode ∧ ∀ w ∈ inv.windows, w.position ≠ pos then
+        if valid : c.Valid s q inv.pc mode ∧ Prepared s q inv.pc slot c.destination ref ∧
+            ∀ w ∈ inv.windows, w.position ≠ pos then
           let own ← Custody.check s q slot r.place r.access
           return ⟨pos,slot,position h,fun r' eq => by
             cases Option.some.inj (eq.symm.trans item)
-            exact ⟨c,mode,hc,valid.1,own.down,valid.2⟩⟩
+            exact ⟨c,mode,by rwa [(resolve_source hc).2.2],valid.1,valid.2.1,own.down,valid.2.2⟩⟩
         else throw s!"operand '{arg.formal}' may change before invocation"
 
 def all (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature) :

@@ -7,7 +7,7 @@ import ViveProofs.Parser.Headers.Groups
 namespace ViveProofs.Parser.Headers
 open Vive.Surface (Cursor)
 open Vive.Surface.Frame (PlaceTypes anonymousResult)
-open Vive.Surface.Frame.Logical (Parameter FailurePlace Ports ExitTypes results failures failureGroup failureFields readPorts)
+open Vive.Surface.Frame.Logical (Parameter FailurePlace Ports ExitTypes memberPath groupResult typeSuffix results failures failureGroup failureFields readPorts)
 open Declarations (Series manyWhile_iff)
 
 def NamedResults (stop : List String) (types : ExitTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
@@ -32,16 +32,29 @@ theorem NamedResults.valid (h : NamedResults stop types s ps t) :
 def TypedResult (s : Cursor) (ps : List Parameter) (t : Cursor) :=
   ∃ ty, TypeWord [",","!","=","<eof>"] s ty t ∧ [{name := anonymousResult, ty}] = ps
 
+def GroupResult (types : ExitTypes) (s : Cursor) :=
+  ∃ path t, MemberPath s path t ∧
+    (∀ tok, t.tokens[t.pos]? = some tok → tok.text ∉ ["<","[","@"]) ∧ ∃ n, MemberSlot types.known path n
+
+theorem groupResult_iff : groupResult types.known s ↔ GroupResult types s := by
+  simp only [GroupResult,←memberPath_iff,Reads,←memberSlot_iff,groupResult]
+  cases h : memberPath s with
+  | error => simp [h]
+  | ok path t =>
+    cases e : t.tokens[t.pos]? <;> cases k : types.known.member? path <;>
+      simp [h,e,k,typeSuffix,and_assoc,exists_eq_left']
+
 def ArrowType (types : ExitTypes) (s : Cursor) :=
   let first := (token s).text
   let next := (token s 1).text
-  first = "&" ∨ next ∈ ["<","[",".","@"] ∨
+  first = "&" ∨ next ∈ ["<","[","@"] ∨ (next = "." ∧ ¬GroupResult types s) ∨
     (next ∈ ["!","=","<eof>"] ∧ types.known.contains first = false ∧ types.defaults.named.contains first = false ∧
       (first.front.isUpper ∨ (Vive.Core.TypeExpr.builtinAtom first).isSome))
 
-theorem arrowType_iff :
-    Vive.Surface.Frame.Logical.arrowType ["!","=","<eof>"] types (token s).text (token s 1).text ↔ ArrowType types s := by
-  simp [Vive.Surface.Frame.Logical.arrowType, ExitTypes.contains, ArrowType, and_assoc, or_assoc]
+theorem arrowType_iff : Reads (Vive.Surface.Frame.Logical.arrowType ["!","=","<eof>"] types) s b t ↔
+    s = t ∧ (b = true ↔ ArrowType types s) := by
+  cases b <;> simp [Vive.Surface.Frame.Logical.arrowType, typeSuffix, ExitTypes.contains,
+    ArrowType, ←groupResult_iff, and_assoc, or_assoc, exists_and_left]
 
 def Results (types : ExitTypes) (s : Cursor) (ps : List Parameter) (t : Cursor) :=
   if (token s).text = "=>" then
@@ -59,8 +72,9 @@ theorem results_iff : Reads (results types) s ps t ↔ Results types s ps t := b
   · cases ht : types.defaults.defaultType <;> simp [results,value,ht,and_assoc,exists_and_left]
   by_cases arrow : (token s).text = "->"
   · by_cases colon : (token (advance s)).text = ":" <;>
-      simp [results,value,arrow,colon,accept_bind,typeWord_iff,← arrowType_iff,TypedResult,NamedResults,
+      simp [results,value,arrow,colon,accept_bind,typeWord_iff,arrowType_iff,TypedResult,NamedResults,
         reads_ite,group_iff,parameters_iff,and_assoc,exists_and_left,exists_eq_left']
+    exact or_comm
   · by_cases colon : (token s).text = ":" <;>
       simp [results,value,arrow,colon,accept_bind,typeWord_iff,TypedResult,and_assoc,exists_and_left]
 
@@ -96,7 +110,7 @@ theorem Results.valid (h : Results ty s ps t) :
     · rw [←h.1]; simp
 
 def ErrorGroup (types : ExitTypes) (outputs : List Parameter) (s : Cursor) (ps : List FailurePlace) (t : Cursor) :=
-  ∃ ns u, Names ["=","<eof>"] s ns u ∧ ∃ ty v, Annotation ["=","<eof>"] u ty v ∧
+  ∃ ns u, Names ["=","<eof>"] (.results types.known) s ns u ∧ ∃ ty v, Annotation ["=","<eof>"] u ty v ∧
     failureFields types outputs ns ty = ps ∧ t = if (token v).text = "," then advance v else v
 
 theorem errorGroup_iff : Reads (failureGroup types outs) s ps t ↔ ErrorGroup types outs s ps t := by

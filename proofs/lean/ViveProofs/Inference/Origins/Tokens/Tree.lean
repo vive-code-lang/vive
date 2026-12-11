@@ -11,6 +11,8 @@ open ViveProofs.Effects.Generation (Relates)
 
 def Present (ts : Array Token) (t : Token) := t ∈ ts.toList ∧ validName t.text
 def Held (ts : Array Token) (xs : List Token) := ∀ t ∈ xs, Present ts t
+def LabelComponents (ts : Array Token) (xs : List Token) :=
+  ∀ t ∈ xs, t ∈ ts.toList ∧ Vive.Identifier.valid t.text
 def Pair (ts : Array Token) (k : Key) (t : Token) :=
   Present ts t ∧ ∃ use, Present ts use ∧ use.toSite.key = k ∧ use.text = t.text
 
@@ -43,7 +45,7 @@ mutual
     | literal : Term ts (.literal s n)
     | boolean : Term ts (.boolean s b)
     | reference (src : t ∈ ts.toList) : Term ts (.name t)
-    | qualified (src : t ∈ ts.toList) (components : Held ts (x :: xs))
+    | qualified (src : t ∈ ts.toList) (components : LabelComponents ts (x :: xs))
         (notName : ¬validName (ViveProofs.Parser.spelling t.text (x :: xs))) :
         Term ts (.name {t with text := ViveProofs.Parser.spelling t.text (x :: xs)})
     | unary (arg : Term ts x) : Term ts (.unary t x)
