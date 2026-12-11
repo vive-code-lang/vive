@@ -105,16 +105,22 @@ private def Index.methodUse? (idx : Index) (line : Source.Line) : Option (Positi
   let sym ← idx.callee? point key
   return (point,{sym with name := key})
 
+/-- Attach method sites after the file's private headers are visible. -/
+def Index.methodUses (idx : Index) (units : List Source.Module) (origin : String) : Index := Id.run do
+  let mut uses := idx.uses
+  for unit in units do
+    for d in unit.declarations do
+      unless d.procedure.isSome && d.header.file == some origin do continue
+      for line in d.body do
+        if let some (point,sym) := idx.methodUse? line then uses := uses.insert point sym
+  return {idx with uses}
+
 def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
     (units : List Source.Module) (types : List Core.Record) (origin : String) : Index := Id.run do
   let mut idx : Index := {index with properties := ⟨types ++ index.properties.records,origin⟩}
   let records := Std.HashMap.ofList (types.map fun r => (r.name,r))
   for unit in units do
     for d in unit.declarations do
-      if d.procedure.isSome && d.header.file == some origin then
-        for line in d.body do
-          if let some (point,sym) := idx.methodUse? line then
-            idx := {idx with uses := idx.uses.insert point sym}
       let (_,_,words) := Source.recordModifiers d.header.words
       let kind :: n :: _ := words | continue
       unless ["type","record","resource","variant","opaque","host","frame"].contains kind do continue
@@ -331,7 +337,7 @@ def physical (doc : Document) (files : Std.HashMap String String)
   match declarations with
   | .error e => return {idx with error := some e}
   | .ok decls =>
-    let idx := idx.frameTypes docs units decls.program.records doc.path
+    let idx := (idx.frameTypes docs units decls.program.records doc.path).methodUses units doc.path
     match Core.check decls.program with
     | .error e => return {idx.frames decls.program.procs with error := some e}
     | .ok checked => return idx.frames (checked.procs.map (·.decl))

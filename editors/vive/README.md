@@ -76,7 +76,8 @@ such as `..left:Point`, type `left.` to see its members. Hover over
 **Go to Definition** on its fields as you would on any other record.
 For a method on a place or array element, `meters[i].read(step)` links to
 the procedure the compiler selected, even when an alias has its own
-method. Signature help shows its receiver and highlights
+method. In a project this includes private procedures visible in the
+current file. Signature help shows the receiver and highlights
 the parameter for `step`. **Find All References** includes calls through
 the receiver.
 
