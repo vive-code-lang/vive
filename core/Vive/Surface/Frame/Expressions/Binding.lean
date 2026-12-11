@@ -6,6 +6,7 @@ import Vive.Surface.Frame.Expressions.Constructor
 import Vive.Surface.Frame.CodeNames.Data
 import Vive.Surface.Frame.Host
 import Vive.Surface.Bounds
+import Vive.Source.Float
 
 /-! Infer expression types and resolve calls without evaluating their operands. -/
 
@@ -114,14 +115,31 @@ def staticFloat (t : Token) : Compile Bool := do
   unless (← callTarget t.text) == "static" do return false
   intrinsicAvailable "static"
 
-def decimalOnly : Expr → Compile Bool
+def floatIntrinsic? (name : String) : Compile (Option Nat) := do
+  let some arity := Source.floatIntrinsicArity? name | return none
+  return if ← intrinsicAvailable name then some arity else none
+
+/-- A floating expression with no typed operand can use a peer's precision. -/
+def contextualFloat : Expr → Compile Bool
   | .name t => pure t.isDecimal
-  | .call t _ => staticFloat t
-  | .unary _ e => decimalOnly e
+  | .call t ⟨args⟩ => do
+    if ← staticFloat t then return true
+    if (Source.floatIntrinsicArity? t.text).isNone then return false
+    unless (← floatIntrinsic? (← callTarget t.text)).isSome do return false
+    for arg in args do
+      unless (decimalAtom? arg).isSome || (← contextualFloat arg) do return false
+    return true
+  | .unary _ e => contextualFloat e
   | .binary _ a b => do
-    if ← decimalOnly a then return (decimalAtom? b).isSome || (← decimalOnly b)
-    return (decimalAtom? a).isSome && (← decimalOnly b)
+    if ← contextualFloat a then return (decimalAtom? b).isSome || (← contextualFloat b)
+    return (decimalAtom? a).isSome && (← contextualFloat b)
   | _ => pure false
+
+def floatInputType (hint : Expr → Compile String) (args : Array Expr) : Compile String := do
+  for arg in args do
+    unless ← contextualFloat arg do
+      if let some ty ← floatName? (← hint arg) then return ty
+  return "f64"
 
 def numericConstructor? (name : String) : Compile (Option String) := do
   (← get).shapes.numericConstructor? hasCall name
@@ -236,6 +254,7 @@ partial def bindingHint (projecting : Bool) (e : Expr) : Compile String := do
       return ((← get).shapes.selectionType? true a b (← bindingHint true a) (← bindingHint true b)).getD "word"
     if ← staticFloat t then return "f64"
     let target ← callTarget t.text
+    if (← floatIntrinsic? target).isSome then return ← floatInputType (bindingHint true) args
     if ← intrinsicReflection {t with text := target} then return if target == "nameof" then "bytes" else "word"
     if let some (ty,_) ← bitsConstructor? t.text then return ty
     if extremum target && !(← hasCall target) then

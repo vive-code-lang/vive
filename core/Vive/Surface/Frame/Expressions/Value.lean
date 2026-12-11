@@ -96,7 +96,7 @@ private def Evaluator.unary (eval : Evaluator) (op : Token) (arg : Expr)
     let mask := if d.rep.signed then "-1" else toString d.rep.upper
     return ← arithmetic {op with text := "^"} x mask dest expected (shapes.isWord ty)
   let x ← if op.text == "!" then eval.wordInput arg
-    else if op.text == "-" && (← decimalOnly arg) then eval.intOperand arg arg dest else eval.word arg
+    else if op.text == "-" && (← contextualFloat arg) then eval.intOperand arg arg dest else eval.word arg
   match op.text with
   | "!" =>
     let r ← resultPlace dest
@@ -179,6 +179,12 @@ private def Evaluator.callValue (eval : Evaluator) (e : Expr) (t : Token) (args 
         let out ← resultPlace dest
         emit t.toSite [query.op,out,ty]
         return out
+  if let some arity ← floatIntrinsic? t.text then
+    unless args.size == arity do problem t s!"wrong operand count for {t.text} (expected {arity}, got {args.size})"
+    let context := (← dest.mapM floatType?).join <|> (← expected.mapM floatName?).join
+    let ty ← context.elim (floatInputType (bindingHint true) args) pure
+    let inputs ← eval.operands args fun arg => eval.input arg (some ty) (some ty)
+    return ← floatArithmetic t.toSite ty t.text inputs.toList dest
   if ← intrinsicReflection t then
     if t.text == "maskof" then return ← eval.value (← codeMask t args) dest expected
     if args.size == 1 then return ← literalName t.toSite (← fieldSpelling t args[0]!) dest
@@ -284,7 +290,7 @@ def Evaluator.lowerValue (eval : Evaluator) (e : Expr) (dest : Option String := 
     let ty := ((← dest.mapM placeType).join <|> expected).bind (← get).shapes.floatName?
     if t.isDecimal || ty.isSome then
       let out ← dest.elim (freshSlot (ty.getD "f64")) pure
-      return ← floatConstant t e (some out) true
+      return ← floatConstant t e (some out)
   -- Reads widen into the receiver. Typed operations publish through scalarResult,
   -- and loans and edits retain their original place.
   if (dest.isSome || expected.isSome) && (e matches .name .. | .field .. | .index ..) then

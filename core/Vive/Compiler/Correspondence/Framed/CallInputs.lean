@@ -105,7 +105,7 @@ def numeral (t : Token) (n : Nat) : Term :=
   let e := Expr.literal t n
   scalar e fun dst => do
     let ty := (← dst.mapM floatPlace?).join
-    if t.isBase10 && (ty == some "f32" || ty == some "f64") then return ← decimal t.toSite e dst true
+    if t.isBase10 && (ty == some "f32" || ty == some "f64") then return ← decimal t.toSite e dst
     put t.toSite dst (toString n)
 
 /-- Each inferred position chooses its own authored operand or the
@@ -216,11 +216,11 @@ abbrev Context.editsStorage (ctx : Context) (s : Environment) := ctx.indexEffect
 
 abbrev selection := selectionWith Context.indexEffects
 
-private def pass (term : Input) (ty : String) (expected : Option String) : Read String := do
+def Input.pass (term : Input) (ty : String) (expected : Option String) : Read String := do
   let produce := term.readAs none expected
   if ty == "word" then return ← boolWord term.term.site (← produce)
   if ← floating ty then
-    if (Surface.Frame.decimalAtom? term.term).isSome || decimals (← read) term.term then
+    if (Surface.Frame.decimalAtom? term.term).isSome || contextualFloat (← read) term.term then
       return ← term.readAs (some (← temporary ty))
   if !(term.term matches .name _) && ((← read).source.environment.shapes.boolean ty || (← fixed ty)) then
     return ← term.readAs (some (← temporary ty))
@@ -255,7 +255,7 @@ private def argument (begin_ : String) (scope : PlaceScope) (c : Callable) (f : 
     let pos ← checkpoint arg.term.site
     return InputRead.mk root pos (some (.field,keys)) none
   let value ← if c.mode f == .take && Surface.Frame.computedInput arg.term then arg.consumed hint
-    else pass arg (scope.shapes.inputType arg.term f hint) hint
+    else arg.pass (scope.shapes.inputType arg.term f hint) hint
   let actual ← typeOf value
   let generic := actual.any (← read).calls.abstractInput
   let ty := f.type <|> actual
