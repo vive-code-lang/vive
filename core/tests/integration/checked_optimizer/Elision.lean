@@ -85,6 +85,8 @@ private def scalar (g : Checked) : IO Unit := do
     test (p.code.set! pc (.step op yes no))
     check ((Native.GuardedAccess.resolve w pc op .ordinary none).1 matches .checked) "wrong emitted address"
   test (p.code.map fun | .step (.cmp ..) dst _ => .jump dst | i => i)
+  -- Success and refusal at the same target still supply opposite inequalities.
+  test (p.code.map fun | .step (.cmp f x y) dst _ => .step (.cmp f x y) dst dst | i => i)
   let summary : ReturnBounds.Summary := ⟨"first",[⟨0,2,1⟩],[]⟩
   check ((summary.forCall p.decl "second").isNone) "reused a different concrete worker"
   check ((ReturnBounds.Fact.map? ⟨0,1,1⟩ [0,1,1]).isNone) "ignored a later alias restoring the index"

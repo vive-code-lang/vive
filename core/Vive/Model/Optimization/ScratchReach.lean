@@ -6,7 +6,7 @@ open Vive.Analysis
 
 open Language
 
-private abbrev Code := Array (Option Constants.Statement)
+private abbrev Code := Array (Option Statement)
 
 /-- Transfer of a possible saved-word stack on one control-flow edge. -/
 inductive Effect where
@@ -22,7 +22,7 @@ private def systemEdges (yes no : Nat) : System.Op → Option Edges
   | .cleanup => some [(yes, .clear)]
   | _ => some [(yes, .keep), (no, .keep)]
 
-private def edges : Option Constants.Statement → Option Edges
+private def edges : Option Statement → Option Edges
   | some (.prim (.inl (.system op)) y n) => systemEdges y n op
   | some (.prim (.inl (.channel _)) y n) | some (.branch y n) => some [(y, .keep), (n, .keep)]
   | some (.jump dst) => some [(dst, .keep)]
@@ -41,11 +41,11 @@ private def transfer (g : Graph) (pc mask : Nat) : List (Nat × Nat) :=
 
 private def solve (g : Graph) := forward g.size 0 (· ||| ·) (transfer g)
 
-private def rewrite (mask : Nat) : Constants.Statement → Constants.Statement
+private def rewrite (mask : Nat) : Statement → Statement
   | ins@(.prim (.inl (.system (.restore _ s))) _ no) => if mask.testBit s then ins else .jump no
   | ins => ins
 
-private def isRestore : Option Constants.Statement → Bool
+private def isRestore : Option Statement → Bool
   | some (.prim (.inl (.system (.restore ..))) ..) => true
   | _ => false
 
@@ -367,9 +367,9 @@ private theorem dispatch_edge {g : Standard.Shared bits} (accepted : edges (some
 
 /-- Reachable row states of the checked local instructions, including any
     number of waits on a channel. -/
-inductive Execution (code : Array (Option Constants.Statement)) (x₀ : State) : Nat → State → Prop where
+inductive Execution (code : Array (Option Statement)) (x₀ : State) : Nat → State → Prop where
   | entry : Execution code x₀ 0 x₀
-  | next {bits pc : Nat} {ins : Constants.Statement} {cap : Nat} {tk : Publish.Ticket bits}
+  | next {bits pc : Nat} {ins : Statement} {cap : Nat} {tk : Publish.Ticket bits}
       {turn : Turn Standard.Event} {fn dst : Nat} {x y : Standard.Local} {g h : Standard.Shared bits}
       (prior : Execution code x₀ pc x.1.1) (atPC : code[pc]? = some (some ins))
       (took : dispatch (Standard.runtime cap tk) turn fn pc x g ins = some (.active fn dst y,h)) :

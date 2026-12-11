@@ -106,7 +106,7 @@ def Parked (source : Program) (p : Checked) (caller : Machine.Frame) (passed : L
 theorem Typed.park {f : Machine.Frame} (h : Typed source p f) (xs : List Nat) :
     Parked source p {f with slots := moveArgs f.slots xs} xs := by
   refine ⟨f.slots,h,moveArgs_size _ _,fun i => ?_⟩
-  simpa only [CallInventory.value_eq_join] using CallCustody.saved_slot f.slots xs i
+  exact moveArgs_value f.slots xs i
 
 def Suspended (source : Program) (p : Checked) (ks : List Machine.Continuation) :=
   ∀ k ∈ ks, Parked source p k.caller k.args

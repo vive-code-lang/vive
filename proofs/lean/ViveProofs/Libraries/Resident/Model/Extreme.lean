@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.Model.Selection
-import ViveProofs.Libraries.Resident.Window
+import ViveProofs.Libraries.IndexedSort.Calls
 
 namespace ViveProofs.Libraries.Resident
 
-open Vive.Core Reference Library IndexedSort
+open IndexedSort
 
 inductive Side where
   | minimum

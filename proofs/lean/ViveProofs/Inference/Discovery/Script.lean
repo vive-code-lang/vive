@@ -133,10 +133,19 @@ theorem runs_capture (e : Generates lang keys x) :
     · intro yes
       cases yes with | capture val => exact ⟨_, ⟨val, by simp [FromAnchor, annotation]⟩, rfl⟩)
 
+/-- An unresolved result cannot choose between an ordinary declaration
+    and a tag. The scan observes the shared slot and leaves it open. -/
+theorem returned_tag_waits {q : Snapshot old} (unknown : (observe out q).1 = none)
+    (tag : q.tags.contains name.tagName = true) :
+    (next out (.ret s (some (.call name args))) q).2 = (allocate none (observe out q).2).2 := by
+  have knownTag : (observe out q).2.tags.contains name.tagName = true := tag
+  change (probe (.call name args) (some out) true q).2 = _
+  simp only [probe.eq_4, state_bind, state_get, state_pure, unknown, knownTag, Option.isNone_none, Bool.true_and, ↓reduceIte]
+
 theorem runs_return (e : Generates lang keys x) :
     RunsStep lang keys keys out (.ret s (some x)) := by
   intro old q ins slot
-  obtain ⟨h, scope⟩ := e.expected ins slot false
+  obtain ⟨h, scope⟩ := e.expected ins slot true
   exact (h.keeps ins scope).congr (by
     intro σ Δ
     constructor

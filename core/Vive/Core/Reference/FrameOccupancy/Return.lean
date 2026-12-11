@@ -1,3 +1,4 @@
+import Vive.Core.Range.Restoration
 import Vive.Core.Reference.FrameOccupancy
 
 /-! Physical results of a certified procedure on return to its caller. -/

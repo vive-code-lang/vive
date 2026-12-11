@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Sync.Native.Parser
+import Vive.C.Callback.Workers.Frame
 
 /-! A private activation of parsed C has its label, automatic cells and a stack of ordinary callers. Each local’s physical address belongs to its frame. Pointer arguments borrow disjoint cells, copied back on return. A native call suspends the original stack while the host operates. A fork captures both child frames and keeps the parent suspended through the join. -/
 namespace Vive.C.Sync.Native

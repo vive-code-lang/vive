@@ -94,6 +94,14 @@ pub run(x y:u8)->i16 => width(Edge(x, y, true));
                 result = request('run', path=str(root/'app.vive'), entry='run', inputs=[255])
                 self.assertEqual(result['observation']['value'], 255)
 
+    def test_mixed_file_keeps_independent_value_and_place_records(self):
+        path = HERE.parents[2] / 'spec/examples/mixed-records.vive'
+        sample = {'point': {'x': 255, 'y': 1}, 'valid': True}
+        toggled = request('run', path=str(path), entry='toggle', inputs=[sample])
+        self.assertEqual(toggled['observation']['value'], dict(sample, valid=False))
+        count = request('run', path=str(path), entry='count', inputs=[513])
+        self.assertEqual(count['observation']['value'], 513)
+
     def test_nominal_field_in_a_data_only_import(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

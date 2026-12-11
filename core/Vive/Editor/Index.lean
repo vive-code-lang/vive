@@ -51,7 +51,10 @@ structure Index where
   calls : Surface.Frame.Callables := {}
   typeNames : Std.HashMap String String := {}
   locals : Array Binding := #[]
+  /-- Exact binding sites from the value solver. -/
   uses : Std.HashMap Position Symbol := {}
+  /-- Receiver targets selected by frame lowering. -/
+  methodSites : Std.HashMap Position Symbol := {}
   error : Option String := none
   deriving Inhabited
 
@@ -116,7 +119,7 @@ def Index.lookup? (i : Index) (visible : SymbolLookup) (name : String) : Option 
 def Index.resolveCall? (i : Index) (callee : Token) (name : String) : Option (String × Symbol) := do
   let p := i.doc.start callee
   if let some s := i.callee? p name then return (name,s)
-  let s ← i.uses[p]?
+  let s ← i.methodSites[p]?
   guard (s.kind == .function && (i.doc.before (i.doc.stop callee)).1 == name)
   return (s.name,s)
 
@@ -165,6 +168,7 @@ def Index.memberScope (i : Index) (doc : Document) (names : SymbolLookup) (name 
 def Index.resolveToken? (i : Index) (t : Token) (p : Position) (visible : SymbolLookup) : Option (Symbol × Range) := do
   let r := i.doc.span (t,t)
   if let some s := i.uses[r.start]? then return (s,r)
+  if let some s := i.methodSites[r.start]? then return (s,r)
   guard (Identifier.valid t.text)
   let (name,start) := i.doc.before r.end
   let scope := i.tokenScope p t name visible
@@ -189,7 +193,7 @@ def Index.references (i : Index) (target : Symbol) (definition : Location) : Arr
   for (n,s) in i.globals do
     if same s then names := names.insert (Identifier.short n)
   if target.kind == .function then
-    for (p,s) in i.uses do
+    for (p,s) in i.methodSites do
       unless same s do continue
       if let some t := (i.doc.row (p.line + 1)).find? (fun t => i.doc.start t == p) then
         names := names.insert t.text

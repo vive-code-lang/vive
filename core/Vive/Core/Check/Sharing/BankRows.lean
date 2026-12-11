@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.BankEffects
+import Vive.Core.Instantiation.ReachProof
 import Vive.Core.Typing.Aliases
 
 /-! Successful entries in the bank table have no direct writes
@@ -110,7 +111,7 @@ theorem read_row (scan : uses q = .ok rows) (bound : i < q.decl.args.length) (ro
   split at scan
   · cases scan
     simp [getElem!_def,bound] at row
-  simp only [pure_bind] at scan
+  simp only [pure_bind,CheckedProc.foldReachable_eq] at scan
   obtain ⟨sites,ran,scan⟩ := Result.bind_ok scan
   have first := starts (inherited_ := inherited q) bound
   have all := fold (items := sites) (step := observe q.decl.body q.decl.args.length)

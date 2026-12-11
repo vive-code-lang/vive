@@ -30,8 +30,9 @@ def value (ts : Array Token) (i stop : Nat) (clause := false) (call := false) : 
   let first := ts[i]!.text
   let j := pathEnd ts (i+1) stop
   let receiver := j > i+1 && Calls.adjacent ts (i+1)
+  let staticCall := first == "static" && ts[i+1]?.any (·.text == "(")
   if !clause && (first == "stop" || Calls.callee ts i stop != i ||
-      (Calls.reserved.contains first && !receiver)) then return false
+      (Calls.reserved.contains first && !receiver && !staticCall)) then return false
   if statementTokens ts i stop then return false
   if clause && first == "try" then return true
   if first == "." then return ts[i+1]!.text == "("

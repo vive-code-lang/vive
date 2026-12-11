@@ -291,7 +291,9 @@ the audit revisits its callers. If a caller needs more bits on a
 success or refusal edge, the audit revisits that callee. It combines
 entry masks for formals that use the same caller slot and keeps the
 two exit masks separate. Once the masks stabilize, the audit checks
-every site's demands and selected window against the table.
+every site's demands and selected window against the table. It uses
+the [indexed range check](../Vive/Core/Typing/Indexed.lean) to visit
+slots and bytes without allocating their index lists.
 
 For example, masking a four-byte field with
 `0x00ff00ff` leaves the load intact so the native compiler can combine
@@ -304,10 +306,11 @@ the full logical width.
 A packed three-byte field never requires a fourth byte.
 
 For ordinary loads and stores, the solver starts at each final access.
-It indexes the control-flow edges first. When it visits a predecessor,
-it computes that edge’s frame effects and arithmetic rules. Suppose
-`src[j]` succeeded.
-That tells us the view contains at least one byte. It gives no upper
+It indexes the control-flow edges first. Two exits of an assignment can
+share a predecessor when the destination, write set and rules are identical.
+The search computes the frame effects and arithmetic rules when it first
+visits the edge. Suppose `src[j]` succeeded. That tells us the view
+contains at least one byte. It gives no upper
 bound on an independent index `i`. The [input trials](../Vive/Core/Optimize/Elision/Trials.lean)
 use a small value for `i`, its neighbor and a large value. The neighbor helps when
 wrapping sends the largest input back to a small index. The solver
@@ -333,9 +336,10 @@ join. A one-byte read at offset zero leaves at least seven bytes
 to spare on both paths. The solver proposes the stronger eight-byte
 bound and checks it on every incoming edge. Later reads can reuse
 that fact while the extent stays unchanged. Offset 8 still needs
-a check. When all edges point forward, the search records each fact
-after checking its predecessors. In a cyclic procedure, the search can
-depend on a provisional fact, so new proofs clear failed root questions.
+a check. Before the first possible loop header, every predecessor has
+a smaller instruction number. The search records a fact there only
+after checking its predecessors. Inside a cycle, a search can depend
+on a provisional fact, so new proofs clear failed root questions.
 
 [The exclusion proof](../../proofs/lean/ViveProofs/Optimization/Elision.lean)
 shows that neither shortcut rules out a bound the verifier could justify
@@ -353,6 +357,9 @@ Workers with ordinary indexed accesses share an
 [address plan](../Vive/Core/Optimize/Elision.lean). On first use it follows
 every forwarded position of an actual that may change and checks address
 preservation separately on success and refusal.
+[`AddressPlan.callWrites_eq`](../Vive/Core/Optimize/ElisionProof.lean)
+proves that each call in an indexed worker has the same ordered write
+list under the shared plan as under that worker's individual plan.
 The [reduction proof](../Vive/Core/Optimize/Elision/RuleProof.lean)
 justifies subtracting a rule from a required inequality.
 
@@ -434,7 +441,15 @@ cursor or a load indexed by a different word without revisiting its body.
 [Word facts](../Vive/Core/SSA/WordFacts.lean) combine the
 [interval and bit-mask rules](../Vive/Core/SSA/WordFacts/Domain.lean)
 with [predicates and overflow tests](../Vive/Core/SSA/WordFacts/Context.lean)
-from the checked SSA graph. An unsigned sum is checked against an operand, and a product is checked for a zero high half. A successful integer cast to `word` preserves the source type’s upper bound. For example, the product of two `i32` values successfully cast to `word` has a zero high half. If a cast refuses, the destination keeps its earlier value. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
+from the checked SSA graph. Queries use the graph's shared parameter
+index when they reach a join. The entry block has an unconditional
+incoming path, so a query there cannot assume a comparison on a
+backedge and needs no guard index. Other blocks inherit a predicate
+only from a single comparison edge. A failed window preflight and
+a refusal by the callee reach the same target. Either rules out a
+unique comparison there.
+
+An unsigned sum is checked against an operand, and a product is checked for a zero high half. A successful integer cast to `word` preserves the source type’s upper bound. For example, the product of two `i32` values successfully cast to `word` has a zero high half. If a cast refuses, the destination keeps its earlier value. When `i` starts at zero and advances by one, fitting the address range `base + i` also proves that its addition fits.
 
 The forward word analysis and the [backward bit-demand proof](../../proofs/lean/ViveProofs/Optimization/BitDemand/Operands.lean)
 both use `SSA.WordFacts.Matches` for inclusive bounds and masks of known zero and one bits.

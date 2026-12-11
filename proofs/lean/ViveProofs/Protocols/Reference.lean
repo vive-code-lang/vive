@@ -47,12 +47,9 @@ def Reply.update (r : Reply) (w : World) : World :=
 
 def grants (a : Activation) : Standard.Local := (([], a.held.1.2), a.held.2)
 
-private def event (cfg : RunOptions) : Standard.Event :=
-  ((cfg.allocation, cfg.channelIO), 1, ⟨some ⟨cfg.deliver, cfg.ack⟩, cfg.cancel⟩)
-
 private theorem primitive (cfg : RunOptions) (op : Op) (a : Activation) (w : World) (y n : Nat) :
     (Standard.runtime 1 Standard.ticket).prim (Std.Operation.transaction op).model
-        (grants a) w.protocols (event cfg) =
+        (grants a) w.protocols cfg.event =
       (reply cfg op a w).map
         (fun r => .next r.branch (grants (r.resume a y n)) (r.update w).protocols) := by
   obtain ⟨f, stack, ⟨base, pub, handle⟩, banks, saved⟩ := a
@@ -76,7 +73,7 @@ theorem transaction_dispatch {a : Activation}
   unfold Core.Reference.Scheduler.runProtocol
   simp only [Std.ProtocolOp.model, pure_bind]
   have eq := primitive cfg op a w yes no
-  simp only [Std.ProtocolOp.model, grants, event] at eq
+  simp only [Std.ProtocolOp.model, grants] at eq
   rw [eq]
   cases reply cfg op a w <;> rfl
 
@@ -117,7 +114,7 @@ theorem transaction_progress {a : Activation} {id : Nat}
   cases Option.some.inj lookup
   obtain ⟨arms, ok, positive, negative⟩ := auth
   have law := Standard.laws 1 Standard.ticket id
-  have step := law.primitive (e := event cfg) ok fit world
+  have step := law.primitive (e := cfg.event) ok fit world
   simp only [Core.Typing.authority] at step
   rw [primitive cfg op a w yes no] at step
   cases got : reply cfg op a w with
@@ -199,8 +196,7 @@ stores and selects the transaction identity 17. -/
 theorem initial_valid (typed : Core.Typing.WellTyped p "main" notes)
     (enabled : Core.Typing.protocols p) (entry : Compiler.Service.entry p = .ok (q, g))
     (args : Core.Reference.Slots) (memory : Core.Reference.Memory) :
-    let boot := Core.Reference.Scheduler.privateBanks {protocols := g.shared, memory}
-      (System.initial args.size).toArray q.decl.locals.length
+    let boot := Core.Reference.Scheduler.rootBanks q args g memory
     let a := {frame := Core.Reference.Machine.frame q args, held := g.initial 17, banks := boot.1 : Activation}
     q ∈ p.procs ∧ Valid (notes.grants.getD q.decl.name {}) 17 g.territory a boot.2 := by
   have spec := Core.Reference.Interleaving.Authority.entry_spec entry

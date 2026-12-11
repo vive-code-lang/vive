@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Policy.Projection
 import Vive.Core.Result
+import Vive.Core.IR.FieldLookup.Proof
 
 /-! The implementation resolves the same ordered field path
     while accumulating its indices in reverse. Every success
@@ -8,6 +9,13 @@ import Vive.Core.Result
 namespace ViveProofs.CoreSyntax.Policy
 open Vive.Core (Slot Ty Record Result)
 open Vive.Core.Effects (Permit resolve)
+
+private theorem selected {r : Record} :
+    r.fieldType? args key = some (i,t) ↔ FieldAt (r.fieldsAt args) key i t := by
+  rw [Record.fieldType?_eq,←field_iff]
+  cases (r.fieldsAt args).findIdx? (·.name == key) with
+  | none => simp
+  | some n => by_cases eq : n = i <;> simp [eq]
 
 private abbrev State := MProd (List Nat) Ty
 private abbrev Visit := String → State → Result (ForInStep State)
@@ -70,9 +78,8 @@ theorem resolve_iff : resolve rs args p = .ok b ↔ Resolved rs args p b := by
       case h_2 => cases ok
       rename_i i idx
       cases ok
-      exact ⟨_,_,⟨n,ts,decl,src,nominal_iff.mp rec_,field_iff.mp ⟨idx,rfl⟩⟩,rfl⟩
+      exact ⟨_,_,⟨n,ts,decl,src,nominal_iff.mp rec_,selected.mp idx⟩,rfl⟩
     · rintro ⟨i,t,⟨n,ts,decl,src,rec_,field⟩,rfl⟩
-      obtain ⟨place,ty⟩ := field_iff.mpr field
-      simpa [src,nominal_iff.mpr rec_,place,pure,Except.pure] using ty
+      simp [src,nominal_iff.mpr rec_,selected.mpr field,pure,Except.pure]
 
 end ViveProofs.CoreSyntax.Policy

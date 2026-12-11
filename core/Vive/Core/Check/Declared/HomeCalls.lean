@@ -73,7 +73,6 @@ theorem updated (xs : Array Slot) (n) (v) :
     frame (xs.modify n fun s => {s with origins := v}) = frame xs :=
   SlotNames.projected_modify xs n _ cell (fun _ => rfl)
 
-set_option maxHeartbeats 800000 in
 theorem call (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) :
     Appends p.records d.layoutSite (frame b.slots) (frame out.slots) b.plan out.plan := by
   unfold prepareCall at hit
@@ -89,25 +88,24 @@ theorem call (hit : prepareCall p scope methods d visible b site pc inv names = 
   obtain ⟨ops,_,rest⟩ := bind_ok rest
   obtain ⟨types,_,rest⟩ := bind_ok rest
   obtain ⟨filled,second,rest⟩ := bind_ok rest
-  simp only [materializeArgs,bind_pure] at second
   have inner : Temps firstB.slots filled.builder.slots filled.loans ∧ firstB.plan = filled.builder.plan := by
-    apply forIn_inv second (fun st => Temps firstB.slots st.builder.slots st.loans ∧ firstB.plan = st.builder.plan) ⟨.initial _,rfl⟩
-    rintro ⟨⟨operand,formal⟩,pos⟩ _ args _ prior ok
-    obtain ⟨prior,parts⟩ := prior
-    dsimp only [CallArgs.push] at ok prior
-    repeat' first
-      | cases Except.ok.inj ok
-        refine ⟨?_,parts⟩
-        first
-        | exact prior
-        | exact prior.push _ rfl
-        | apply Temps.push _ _ rfl
-          split <;> first | exact prior | exact prior.push _ rfl
-        | exact prior.upgrade _
-        | exact (prior.push _ rfl).record _ (prior.indices _ _ prior.size)
-      | obtain ⟨_,_,ok⟩ := bind_ok ok
-      | split at ok
-      | contradiction
+    apply materialize_keeps second (fun st => Temps firstB.slots st.builder.slots st.loans ∧ firstB.plan = st.builder.plan) ⟨.initial _,rfl⟩
+    rintro args pos op mode ⟨prior,parts⟩
+    cases op
+    case' place => cases mode
+    all_goals dsimp only [CallArgs.issue,CallArgs.unused,CallArgs.push]
+    case discard | shadow => exact ⟨prior.push _ rfl,parts⟩
+    case direct => exact ⟨prior,parts⟩
+    case range =>
+      refine ⟨?_,parts⟩
+      apply Temps.push _ _ rfl
+      split <;> first | exact prior | exact prior.push _ rfl
+    case loan =>
+      split
+      · exact ⟨(prior.push _ rfl).record _ (prior.indices _ _ prior.size),parts⟩
+      split
+      · exact ⟨prior.upgrade _,parts⟩
+      · exact ⟨prior,parts⟩
   obtain ⟨finalB,third,rest⟩ := bind_ok rest
   have same : frame finalB.slots = frame filled.builder.slots ∧ finalB.plan = filled.builder.plan := by
     apply rebindResults_keeps third (fun st => frame st.slots = frame filled.builder.slots ∧ st.plan = filled.builder.plan) ⟨rfl,rfl⟩

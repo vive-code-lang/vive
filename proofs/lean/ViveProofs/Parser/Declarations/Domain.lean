@@ -9,8 +9,8 @@ import ViveProofs.Parser.Syntax
 word. Give both endpoints, a single value or a full integer interval. -/
 namespace ViveProofs.Parser.Declarations
 
-open Vive.Surface (Token Cursor DeclValue number)
-open Vive.Surface.Parser (signedNumber parseDomain)
+open Vive.Surface (Token Cursor DeclValue number integerLimit? NumericMember)
+open Vive.Surface.Parser (signedNumber declaredInteger wholeInterval? parseDomain)
 open Vive.Surface.Intrinsic (integer?)
 open Vive.Core (IntDomain IntRep)
 open Grammar.Lexer (Digit Numeral)
@@ -20,15 +20,18 @@ open Grammar.Rule (literal ref)
 local infixr:60 " ⋅ " => Rule.seq
 
 private def signShape := Rule.optional (literal "-") ⋅ Rule.token "INT"
-private def intervalShape := ref "signed-integer" ⋅ Rule.optional (literal ".." ⋅ ref "signed-integer")
+private def intervalShape := ref "declaration-integer" ⋅ Rule.optional (literal ".." ⋅ ref "declaration-integer")
 private def namedShape := Rule.alt (literal "word") (ref "integer-type")
+private def valueShape := Rule.alt (ref "signed-integer")
+  (namedShape ⋅ literal "." ⋅ Rule.alt (literal "min") (literal "max"))
 private def boundsShape := literal "=" ⋅ Rule.alt intervalShape namedShape ⋅ literal ";"
 private def domainShape := literal "domain" ⋅ Rule.token "IDENT" ⋅ boundsShape
 
 private def integerShapes : Rules :=
   ViveProofs.Surface.Intrinsic.widths.map fun name => ("integer-type", literal name)
 
-def domainShapes : Rules := ("signed-integer", signShape) :: ("domain-decl", domainShape) :: integerShapes
+def domainShapes : Rules :=
+  ("signed-integer",signShape) :: ("declaration-integer",valueShape) :: ("domain-decl",domainShape) :: integerShapes
 
 inductive Signed (s : Cursor) : Int → Cursor → Prop
   | plain (head : (token s).text ≠ "-") (value : Integer (token s).text n) :
@@ -147,12 +150,89 @@ private theorem NamedBounds.syntax (h : NamedBounds (token s).text r) (forms : S
       exact List.mem_map.mpr ⟨r.spelling,ViveProofs.Surface.Intrinsic.spelling_width r,rfl⟩
     exact ((Syntax.literal tokenName).grant (forms _ _ (by simp [domainShapes,included]))).right
 
+def IntegerLimit (d : IntRep) (key : String) (n : Int) :=
+  (key = "min" ∧ n = d.lower) ∨ (key = "max" ∧ n = d.upper)
+
+theorem integerLimit_iff : integerLimit? d name = some n ↔ IntegerLimit d name n := by
+  unfold integerLimit? NumericMember.named?
+  split <;> simp_all [NumericMember.bound?,IntegerLimit,eq_comm]
+
+inductive DeclaredInteger (s : Cursor) : Int → Cursor → Prop
+  | literal (value : Signed s n t) : DeclaredInteger s n t
+  | limit (name : NamedBounds (token s).text d) (dot : (token (advance s)).text = ".")
+      (value : IntegerLimit d (token (advance (advance s))).text n) :
+      DeclaredInteger s n (advance (advance (advance s)))
+
+theorem declared_iff : Reads declaredInteger s n t ↔ DeclaredInteger s n t := by
+  simp only [declaredInteger,reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
+  cases hit : integer? (token s).text with
+  | none =>
+    rw [signed_iff]
+    constructor
+    · exact DeclaredInteger.literal
+    · intro h
+      cases h with
+      | literal v => exact v
+      | limit name => rw [named_iff.mpr name] at hit; contradiction
+  | some d =>
+    simp [and_assoc,exists_and_left]
+    cases v : integerLimit? d (token (advance (advance s))).text with
+    | none =>
+      simp only [reads_syntaxError,and_false,false_iff]
+      intro h
+      cases h with
+      | literal number => rw [number.explicit] at hit; contradiction
+      | limit name _ value =>
+        cases Option.some.inj (hit.symm.trans (named_iff.mpr name))
+        rw [integerLimit_iff.mpr value] at v
+        contradiction
+    | some r =>
+      simp only [reads_pure]
+      constructor
+      · rintro ⟨dot,rfl,rfl⟩
+        exact .limit (named_iff.mp hit) dot (integerLimit_iff.mp v)
+      · intro h
+        cases h with
+        | literal number => rw [number.explicit] at hit; contradiction
+        | limit name dot value =>
+          cases Option.some.inj (hit.symm.trans (named_iff.mpr name))
+          exact ⟨dot,Option.some.inj (v.symm.trans (integerLimit_iff.mpr value)),rfl⟩
+
+private theorem whole_iff :
+    wholeInterval? (token s) (token s 1) = some d ↔
+      (token (advance s)).text ≠ "." ∧ NamedBounds (token s).text d := by
+  change wholeInterval? (token s) (token (advance s)) = _ ↔ _
+  simp [wholeInterval?,named_iff]
+
+private theorem DeclaredInteger.explicit (h : DeclaredInteger s n t) :
+    wholeInterval? (token s) (token s 1) = none := by
+  change wholeInterval? (token s) (token (advance s)) = _
+  cases h with
+  | literal number => simp [wholeInterval?,number.explicit]
+  | limit _ dot => simp [wholeInterval?,dot]
+
+theorem DeclaredInteger.span (h : DeclaredInteger s n t) : Span s t := by
+  cases h with
+  | literal number => exact number.span
+  | limit => exact (Span.advance.trans .advance).trans .advance
+
+private theorem DeclaredInteger.syntax (h : DeclaredInteger s n t) (forms : Supplies g domainShapes) :
+    Syntax g (ref "declaration-integer") s t := by
+  apply Syntax.grant (r := valueShape) (ok := forms _ _ (by simp [domainShapes]))
+  cases h with
+  | literal number => exact (number.syntax forms).left
+  | limit name dot end_ =>
+    refine ((name.syntax forms).seq ((Syntax.literal dot).seq ?_)).right
+    rcases end_ with ⟨key,_⟩ | ⟨key,_⟩
+    · exact (Syntax.literal key).left
+    · exact (Syntax.literal key).right
+
 inductive Domain (s : Cursor) : DeclValue → Cursor → Prop
-  | bounds (eq : (token s).text = "=") (low : Signed (advance s) lo mid)
-      (range_ : (token mid).text = "..") (high : Signed (advance mid) hi last)
+  | bounds (eq : (token s).text = "=") (low : DeclaredInteger (advance s) lo mid)
+      (range_ : (token mid).text = "..") (high : DeclaredInteger (advance mid) hi last)
       (semi : (token last).text = ";") (fits : Fits lo hi) :
       Domain s (.domain lo hi) (advance last)
-  | single (eq : (token s).text = "=") (low : Signed (advance s) n last)
+  | single (eq : (token s).text = "=") (low : DeclaredInteger (advance s) n last)
       (semi : (token last).text = ";") (fits : Fits n n) :
       Domain s (.domain n n) (advance last)
   | named (eq : (token s).text = "=") (name : NamedBounds (token (advance s)).text bounds)
@@ -172,22 +252,22 @@ theorem Domain.fits (h : Domain s (.domain lo hi) t) : Fits lo hi := by
       cases sign <;> cases width <;> unfold Fits <;> decide +kernel
 
 theorem domain_iff : Reads (parseDomain name) s d t ↔ Domain s d t := by
-  simp only [parseDomain, reads_bind, reads_expect, reads_peek, and_assoc, exists_and_left, exists_eq_left']
-  cases lookup : integer? (token (advance s)).text with
+  simp only [parseDomain, reads_bind, reads_expect, reads_peek, reads_peekAt, and_assoc, exists_and_left, exists_eq_left']
+  cases lookup : wholeInterval? (token (advance s)) (token (advance s) 1) with
   | some bounds =>
     simp [and_assoc]
     constructor
     · rintro ⟨eq,semi,rfl,rfl⟩
-      exact .named eq (named_iff.mp lookup) semi
+      exact .named eq (whole_iff.mp lookup).2 semi
     · intro h
       cases h with
       | bounds _ low | single _ low => rw [low.explicit] at lookup; contradiction
       | named eq found semi =>
-        rw [named_iff.mpr found] at lookup
+        rw [whole_iff.mpr ⟨by simp [semi],found⟩] at lookup
         cases lookup
         exact ⟨eq,semi,rfl,rfl⟩
   | none =>
-    simp only [reads_bind, reads_expect, signed_iff, reads_ite, reads_error,
+    simp only [reads_bind, reads_expect, declared_iff, reads_ite, reads_error,
       reads_pure, and_assoc, exists_and_left, exists_eq_left']
     simp [and_assoc, exists_and_left]
     constructor
@@ -198,7 +278,7 @@ theorem domain_iff : Reads (parseDomain name) s d t ↔ Domain s d t := by
         exact .bounds eq low dots high semi (by unfold Fits; omega)
     · intro h
       cases h with
-      | named _ found => rw [named_iff.mpr found] at lookup; contradiction
+      | named _ found semi => rw [whole_iff.mpr ⟨by simp [semi],found⟩] at lookup; contradiction
       | bounds eq lo range_ hi semi fits =>
         unfold Fits at fits
         refine ⟨eq,_,_,lo,.inr ⟨range_,_,_,hi,semi,fits.1,?_,?_,rfl,rfl⟩⟩ <;> omega

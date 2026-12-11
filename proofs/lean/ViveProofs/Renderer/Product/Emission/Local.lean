@@ -6,7 +6,7 @@ import ViveProofs.Renderer.Product.Block
     and its two word projections. -/
 namespace ViveProofs.Renderer.Product.Emission
 open Vive.C.Scalar
-open Vive.C.Scalar.Parser (Scope constants head expression)
+open Vive.C.Scalar.Parser (Scope constants head expression argumentPair)
 open Vive.Core.Native.ScalarC.Product (captured)
 open Operands (Simple Primary Available Outer)
 
@@ -57,10 +57,8 @@ theorem initializes (l : expression localScope left = some (x,.symbol "," :: rig
       some (localScope,[.uwide],[.initializeConst 0 (WordProduct.full x y)],rest) := by
   change (do
     guard (Vive.C.Scalar.Lexer.identifier "product" && !Scope.contains {} "product")
-    let (x,.symbol "," :: tail) ← expression localScope left | none
-    let (y,.symbol ")" :: .symbol ";" :: ts) ← expression localScope tail | none
+    let ((x,y),.symbol ";" :: ts) ← argumentPair (expression localScope) left | none
     return (localScope,[Vive.C.Scalar.CType.uwide],[Vive.C.Scalar.Action.initializeConst 0 (WordProduct.full x y)],ts)) = _
-  rw [identifier,l]
-  simp [r,Scope.contains,guard]
+  simp [identifier,argumentPair,l,r,Scope.contains,guard]
 
 end ViveProofs.Renderer.Product.Emission

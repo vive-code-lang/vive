@@ -291,6 +291,28 @@ private def matchOwner (eval : Expr → Emit Value) (block : Array Stmt → Emit
   modify fun b => {b with toCleanup := next, bounds := base.bounds.afterWrite}
   return falls
 
+/-- Check ignored payloads on the failing edges. Only the selected
+    alternative can own values, which stay live in the enclosing scope. -/
+private def bindAlternative (eval : Expr → Emit Value) (block : Array Stmt → Emit Bool)
+    (tag : Token) (names : Array Token) (expr : Expr) (ty : Ty) (failure : Array Stmt) : Emit Unit := do
+  let cases ← openMatch eval tag.toSite expr ty
+  let some selected := cases.find? (·.tag == tag.text)
+    | problem tag.toSite "S_MATCH" s!"unknown owning alternative '{tag.text}'"
+  let bounds := (← get).bounds
+  let common ← if cases.size > 2 then some <$> fresh else pure none
+  for arm in cases do
+    if arm.tag == tag.text then continue
+    mark tag.toSite arm.label
+    bindFields tag.toSite (Array.replicate arm.fields.size {tag with text := "_"}) arm.fields arm.release
+    if let some label := common then
+      jump tag.toSite label
+      modify fun b => {b with bounds}
+  if let some label := common then mark tag.toSite label
+  discard <| withScope (block failure)
+  modify fun b => {b with bounds}
+  mark tag.toSite selected.label
+  bindFields tag.toSite names selected.fields selected.release
+
 /-- A certified lexical arm retains the provider adapter until its resident
     has ended. Intrinsic drops precede every parent trap cleanup. -/
 private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emit Bool)
@@ -425,6 +447,11 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
           return some (<- matchResident eval block t.toSite e p loan arms)
     let some ty <- typeOf? e | return none
     if (coreType? c.types ty).isSome then return some (← matchOwner eval block t.toSite e ty arms)
+  | .patternBind tag names e failure =>
+    let some ty ← typeOf? e | return none
+    if (coreType? c.types ty).isSome then
+      bindAlternative eval block tag names e ty failure
+      return some true
   | .usingOwner policy n e =>
     let some resultTy@(.result good _) ← typeOf? e | problem n.toSite "S_SCOPE" "expected an acquisition Result"
     let owner ← openResult publish e.site resultTy (← eval e)

@@ -93,8 +93,8 @@ private theorem write (provider : Binding p raw w) :
   let xs := [0,1,6,8,3]
   let actual := gatherArgs s xs
   let reply : Reply := ⟨w,actual,true,slots⟩
-  have descriptor : actual[0]! = some fd := (Range.gather_at s xs rfl).trans h.descriptor
-  have window : actual[2]! = some (.byteView (suffix v k)) := (Range.gather_at s xs rfl).trans view
+  have descriptor : actual[0]! = some fd := (gatherArgs_value s xs rfl).trans h.descriptor
+  have window : actual[2]! = some (.byteView (suffix v k)) := (gatherArgs_value s xs rfl).trans view
   obtain ⟨n,result,fits⟩ := good reply (by simp [reply,actual,xs]) rfl rfl _ window
   have bounds := done.fits
   have total : k+n.toNat ≤ v.length := by unfold suffix at fits; simp only at fits; omega
@@ -163,8 +163,8 @@ theorem complete (provider : Binding p raw w) (loop : Body p name (writeLoop raw
     Chunks w fd view view.length log := by
   have initial : invariant w fd view 0 (entrySlots loop.proc args) [] := by
     have space := loop.space
-    exact ⟨⟨by simp [entrySlots,size]; omega,(entry_at _ _ (by omega)).trans file,
-      (entry_at _ _ (by omega)).trans bytes⟩,rfl⟩
+    exact ⟨⟨by simp [entrySlots,size]; omega,(entrySlots_value (by omega)).trans file,
+      (entrySlots_value (by omega)).trans bytes⟩,rfl⟩
   exact loop.apply found call reports (rules provider fits) initial (pc := 12) rfl
 
 end Vive.Examples.DurableKV.Loop

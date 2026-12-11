@@ -39,6 +39,23 @@ structure World where
   nextBank : Nat := 2^63
   allocations : Std.HashMap Nat (Nat × Nat) := {}
 
+/-- Argument banks are numbered by position. Private banks are
+    allocated separately from the world counter. -/
+def inputBanks (arity : Nat) : Array System.Row :=
+  Array.ofFn fun i : Fin arity => System.Row.empty i.val
+
+@[simp] theorem inputBanks_size (arity : Nat) : (inputBanks arity).size = arity := by
+  simp [inputBanks]
+
+theorem inputBank (at_ : (inputBanks n)[i]? = some r) : i < n ∧ r = System.Row.empty i := by
+  obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp at_
+  exact ⟨by simpa using bound, by simpa [inputBanks] using eq.symm⟩
+
+theorem inputBanks_eq_initial (n : Nat) : inputBanks n = (System.initial n).toArray := by
+  apply Array.ext (by simp [System.initial])
+  intro i hi hj
+  simp [inputBanks,System.initial]
+
 def privateBanks (world : World) (args : Array System.Row) (n : Nat) :=
   (args ++ ((List.range n).map (fun i => System.Row.empty (world.nextBank+i))).toArray,
    {world with nextBank := world.nextBank+n})
@@ -66,6 +83,24 @@ private def allocatePrivate (w : World) (args : Array System.Row) (n : Nat) :=
   · subst n
     simp [privateBanks]
   · rw [extended,privateBanks]
+
+section
+variable {w : World} {args : Array System.Row} {i n : Nat}
+
+@[simp] theorem privateBanks_size : (privateBanks w args n).1.size = args.size+n := by
+  simp [privateBanks]
+
+theorem privateBanks_left (inside : i < args.size) : (privateBanks w args n).1[i]? = args[i]? := by
+  simp [privateBanks,Array.getElem?_append,inside]
+
+theorem privateBank (outside : args.size ≤ i) (at_ : (privateBanks w args n).1[i]? = some r) :
+    i < args.size+n ∧ r = System.Row.empty (w.nextBank + (i-args.size)) := by
+  have inside := (Array.getElem?_eq_some_iff.mp at_).1
+  rw [privateBanks_size] at inside
+  have room : i-args.size < n := by omega
+  exact ⟨inside,by simpa [privateBanks,Array.getElem?_append_right outside,room] using at_.symm⟩
+
+end
 
 def epoch (row : System.Row) := match row.val with
   | .owner age _ => age
@@ -133,8 +168,7 @@ def runProtocol (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (world 
     | .inl (.recvWord block _) => pure (Sum.inl (.recvWord block 0), [row])
     | _ => pure (op, [])
   let held := ((rows,a.held.1.2),a.held.2)
-  let event : Standard.Event := ((cfg.allocation,cfg.channelIO),1,⟨some ⟨cfg.deliver,cfg.ack⟩,cfg.cancel⟩)
-  match runtime.prim operand held world.protocols event with
+  match runtime.prim operand held world.protocols cfg.event with
   | none => throw "reference: protocol operation faulted"
   | some .wait => return (.active a,world)
   | some (.next ok next shared) =>
@@ -258,10 +292,14 @@ structure Outcome where
   banks : Array System.Row
   protocols : Standard.Shared 3
 
+/-- Construct the bank table shared by the interpreter's root and its proof models. -/
+@[inline] def rootBanks (root : CheckedProc) (args : Slots) (grants : Vive.Runtime.Service.Grants) (memory : Memory) :=
+  privateBanks {protocols := grants.shared, memory} (inputBanks args.size) root.decl.locals.length
+
 /-- Initialize the root and its private banks in the caller's store. -/
 @[inline] def boot (root : CheckedProc) (args : Slots) (grants : Vive.Runtime.Service.Grants)
     (memory : Memory) (id : Nat) : Task × World :=
-  let (banks,start) := privateBanks {protocols := grants.shared, memory} (System.initial args.size).toArray root.decl.locals.length
+  let (banks,start) := rootBanks root args grants memory
   (.active {frame := Machine.frame root args, held := grants.initial id, banks},start)
 
 /-- Assemble the root's receipt using the release history of the final store. -/

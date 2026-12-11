@@ -45,7 +45,7 @@ def stateHeader (file : Option String) (site : Token) (vis : List String) (n : S
           inputs := [], outputs := [], failure := [], expression := #[]}
 
 def expressionTail : Parse (Array Token) := do
-  if ["=", "=>"].contains (← Surface.peek).text then
+  if bodyMarkers.contains (← Surface.peek).text then
     discard Surface.take
     let c ← get
     return c.tokens.extract c.pos (c.tokens.size-1)

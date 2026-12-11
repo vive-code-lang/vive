@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Array
 import Vive.Compiler.Correspondence.Operation.Contract
 
 /-!
@@ -52,8 +53,8 @@ def State.require (s : State) (name : String) : Result Cell :=
   | some r => if r.live then pure r else throw s!"vacant operation role '{name}'"
 
 def State.start (f : Signature) : State :=
-  f.roles.toList.zipIdx.foldl (fun s (r,i) =>
-    s.set r.name ⟨shape f.root r,r.entry,.input i⟩) {}
+  Analysis.Indexed.foldlArray f.roles {} fun s i r =>
+    s.set r.name ⟨shape f.root r,r.entry,.input i⟩
 
 structure Wire where
   role : Role

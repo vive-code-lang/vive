@@ -1,4 +1,4 @@
-import Vive.Model.Optimization.Constants
+import Vive.Model.Optimization.Execution
 
 namespace Vive.Analysis.CallEffects
 
@@ -11,9 +11,9 @@ saved suffix returns at the same slot, including its owner epoch and cells. -/
 structure PreservesSuffix (width : Nat) (before after : State) : Prop where
   row : ∀ i, width ≤ i → after[i]? = before[i]?
 
-/-- `Constants.checkedCall` constructs this call edge from the runtime split,
+/-- `checkedCall` constructs this call edge from the runtime split,
 join and the callee's represented bank territory on either return arm. -/
-theorem fromCall (returned : Constants.Advance (.call cut callee yes no) before dst after) :
+theorem fromCall (returned : Advance (.call cut callee yes no) before dst after) :
     PreservesSuffix cut.1.1 before after := by
   cases returned with
   | call _ argWidth retWidth =>

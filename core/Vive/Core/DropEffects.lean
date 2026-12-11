@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Indexed.Tables
 import Vive.Analysis.Worklist
 import Vive.Core.CallEffects.Storage
 import Vive.Core.StorageProvider
@@ -42,7 +43,7 @@ def index (records : List Record) : Option (Ty → Bool) :=
       if old.testBit 0 || r.disposer.any StorageProvider.clobbersFP then old ||| 1
       else if r.isResource || r.isHostOwned then old
       else
-        let indices := Std.HashMap.ofList r.params.zipIdx
+        let indices := Analysis.Indexed.positions r.params id
         let formal := fun k => 1 <<< (indices[k]! + 1)
         r.fields.foldl (fun mask f => mask ||| project rows formal f.ty) old
     if next == old then .ok (pending,rows)

@@ -69,3 +69,9 @@ proc cached_change in val group:Group val key:word result?:word ok = result err 
   sub result result before
   return ok
 end
+
+fn copied_rows(val group:Group, val key:word) -> result:word
+  view items := group.rows
+  rows:Row[] := items
+  invoke touch(key)?
+  return rows.len

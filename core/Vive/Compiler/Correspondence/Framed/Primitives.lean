@@ -103,7 +103,9 @@ def issueFrame (callee : Callee) (site : Surface.Site) (given : List Input) (edg
     | _ => (last,none)
   let results := direct callee.signature.successResults accepted
   let failure? := refused?.map (direct callee.signature.failureResults)
-  let plan := InvocationPlan.mk callee.written (callee.symbol (← read)) callee.signature.frame args.val results failure? first last
+  let ctx ← read
+  let plan := InvocationPlan.mk callee.written (callee.symbol ctx) (callee.workerSignature ctx callee.signature.frame)
+    args.val results failure? first last
   modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
 
 def Callee.inputAt (c : Callee) (site : Site) (f : Source.Formal) (arg : Surface.Frame.CallOperand)

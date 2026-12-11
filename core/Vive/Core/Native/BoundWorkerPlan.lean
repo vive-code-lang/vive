@@ -80,14 +80,14 @@ def Caller.actuals (caller callee : Caller) (pc? : Option Nat) : Option (Nat →
   guard (caller.accepts pc)
   let some (.step (.call _ _ args windows) ..) := caller.proc.code[pc]? | none
   let projected := Std.HashSet.ofList (windows.map (·.position))
-  let repeated := repeatedSlots args
-  let args := args.toArray
-  return fun pos => do
-    guard (!projected.contains pos)
-    let i ← args[pos]?
-    let actual ← caller.slots.get[i]?
-    let formal ← callee.slots.get[pos]?
-    return wholeArgument caller.views (callee.values.contains pos) repeated i formal actual.ty
+  let positions := args.toArray
+  withRepeatedSlots callee.values.size args fun repeated =>
+    some fun pos => do
+      guard (!projected.contains pos)
+      let i ← positions[pos]?
+      let actual ← caller.slots.get[i]?
+      let formal ← callee.slots.get[pos]?
+      return wholeArgument caller.views (callee.values.contains pos) repeated i formal actual.ty
 
 abbrev Via := List (String × Option Nat)
 

@@ -79,7 +79,7 @@ decreasing_by
 
 def selectProvider (source : String) (s : Syntax) (resolve : Resolve) (reserved : String → Bool) : Except String Context := do
   let ["core",name] := s.target.text.splitOn "." | sourceError source s.form s.target "SCOPE" "select one checked Core operation"
-  if s.name.text == "core" || s.name.text == "export" || reserved ("surface_"++s.name.text) then
+  if s.name.text == "core" || s.name.text == "export" || reserved (unitName s.name.text) then
     sourceError source s.form s.name "SCOPE" "private unit name collides with a reserved/provider procedure"
   let tree := s.form == .tree || s.form == .lexical
   let part := if tree then "BIND" else "SCOPE"

@@ -26,8 +26,7 @@ structure Variable where
   pointer : Bool
   deriving DecidableEq, Repr
 
-def Variable.place (v : Variable) : Scalar.Place :=
-  if v.pointer then .deref (.name v.name) else .name v.name
+def Variable.place (v : Variable) : Scalar.Place := .declared v.name v.pointer
 
 abbrev Vars := List Variable
 
