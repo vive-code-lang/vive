@@ -4841,7 +4841,7 @@ A registered producer can lend an element or iterator in the success arm of a di
 
 | Borrowed resident | Operations while the arm is live |
 | --- | --- |
-| A private word cell | Read its `.value` into a known numeric destination or name the domain at the read. [Checked projections](#s-library-018) A query can use its own call-scoped numeric snapshot. A public wrapper can return the copy and keep the resident type and provider private. |
+| A private word cell | Read its `.value` in a numeric context or name the domain at the read. [Checked projections](#s-library-018) A query can use its own call-scoped numeric snapshot. A public wrapper can return the copy and keep the resident type and provider private. |
 | An anchored iterator such as [`std.deque.Iter`](#s-library-030) | Call a registered operation with the same live parent binding. The operation can edit the local iterator and publish a copied word. The iterator has no `.value` projection. |
 
 Both kinds of handle are local to the arm. The checker rejects copying, storing or returning the handle. For an anchored iterator, each producer MUST name a checked provider target that lends the exact instantiated Core type from the designated parent reference. Producers of the same Surface role MUST agree on the Core type and its arguments, the Surface parent type and the parent's parameter position. Matching physical layouts alone cannot satisfy these conditions.
@@ -5743,18 +5743,20 @@ a domain guarantee for the selected element only. Use `Count(input.len)`
 to check that the extent fits the declared domain `Count`. A failed check
 traps without publishing a result.
 
-An immediate numeric destination can supply the conversion. In a function
-returning `Value`, `return input[index];` performs the same load and checks
-as `return Value(input[index]);`. In `n:Count := input.len;`, `Count` supplies
-both bounds. This rule also applies to packed byte reads, host words and
-lengths, and private resident words. The destination may be a known binding,
-argument, record field, outcome payload or match result. The numeric type
-must already be resolved there. A raw read is unsigned, so a signed destination
-also checks that the value fits its signed carrier.
+A raw read takes its numeric domain from ordinary type constraints. In a
+function returning `Value`, both `return input[index];` and
+`n := input[index]; return n;` check the element against `Value`.
+In `total += input[index];` the element must fit the domain of `total`
+before addition. In `input.len < end` the length must fit the domain of
+`end`. This rule also applies to packed byte reads, host words and lengths,
+and private resident words. A signed destination requires the unsigned
+value to fit its signed carrier. A typed field keeps its declared type.
 
-An unannotated binding or arithmetic operand still needs a domain at the
-read. Write `n := Count(input.len);` or `Value(input[index]) + 1`. A later
-use cannot supply a missing domain. A typed field keeps its declared type.
+The raw bits supply no default domain. If no use determines one, add an
+annotation or a conversion. For example, `input[index] == 0` needs a
+domain such as `Value(input[index]) == 0`. The index and the count of a
+shift have independent types. Keep an explicit conversion when a narrower
+check is needed before widening, as in `Wide(Digit(input[index]))`.
 [Byte cases](../tests/component/test_byte_values.py) ·
 [Word cases](../tests/component/test_word_values.py)
 
@@ -6614,7 +6616,7 @@ The [Rust return type](../../core/spec/SPEC.md#borrowing-application-records-fro
 <a id="s-library-006"></a>
 #### S-LIBRARY-006 - Reading a word or Bool field
 
-A public word field requires an [immediate numeric domain](#s-library-018). Both `Count(row.value)` and `value:Count := row.value;` check the bounds of `Count` at the read site. Use the converted value for arithmetic. The raw word supplies neither a default domain nor a range or length contract. A public Bool field already has type `Bool` and follows the usual Bool conversion rules.
+A public word field requires a [determined numeric domain](#s-library-018). Both `Count(row.value)` and `value:Count := row.value;` check the bounds of `Count` at the read site. The raw word supplies neither a default domain nor a range or length contract. A public Bool field already has type `Bool` and follows the usual Bool conversion rules.
 
 ```vive
 pub domain Count = 2..17;
@@ -6663,7 +6665,7 @@ Length(order.conditions[position(n)].fields.len)
 Item(store.rows[position(n)].value)
 ```
 
-Each record field and indexed element requires its precise public schema. The intermediate handles are read-only and local to the path. A [capture](#s-library-010) can retain a selected record or slice within the function. A text element is available only for [direct equality](#s-library-009). A word or length requires an [immediate numeric domain](#s-library-018) and its full interval guard. A Bool leaf retains its type.
+Each record field and indexed element requires its precise public schema. The intermediate handles are read-only and local to the path. A [capture](#s-library-010) can retain a selected record or slice within the function. A text element is available only for [direct equality](#s-library-009). A word or length requires a [determined numeric domain](#s-library-018) and its full interval guard. A Bool leaf retains its type.
 
 A nonliteral index MUST have a determined numeric domain. A Bool index is a type error, and an unresolved parameter is an inference error. A plain unsigned literal, including a parenthesized literal, denotes a position from `0` through `18446744073709551615`. A larger literal gives `S_CONSTANT`. This contextual rule applies to a literal position, including the ordinary Bytes operand case. Compound expressions need a numeric domain. Half-open Bytes windows have their own postfix and admission rules.
 

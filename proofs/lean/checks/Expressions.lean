@@ -85,9 +85,9 @@ run_cmd
     | throwError "expected an out-of-bounds store refusal"
   unless final.regions[0]!.data == #[99,9,11,71] do throwError "lost or reordered writes before the refused store"
 
-  -- The call argument checks the element's domain before invoking key.
+  -- The element must fit Digit even though masking would make the result fit.
   let text := "module digit; domain Digit=0..9; key(x:Digit)->Digit {return x;}
-    pub read(view src:Bytes)->Digit {return key(src[0]);}"
+    pub read(view src:Bytes)->Digit {return key(src[0] & 1);}"
   let checked ← IO.ofExcept (Views.certifyText text "read")
   let args : Borrowed.Actuals := [.view (.bytes ⟨0,0,1⟩)]
   let some (_,none,_) := (Borrowed.Program.ofModule checked.front.checked).evaluate 2 "read" args mem

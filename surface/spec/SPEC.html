@@ -4547,7 +4547,7 @@ writes. A borrowed result cannot outlive this temporary view.
 <tbody>
 <tr>
 <td>A private word cell</td>
-<td>Read its <code>.value</code> into a known numeric destination or name the domain at the read. <a href="#s-library-018">Checked projections</a> A query can use its own call-scoped numeric snapshot. A public wrapper can return the copy and keep the resident type and provider private.</td>
+<td>Read its <code>.value</code> in a numeric context or name the domain at the read. <a href="#s-library-018">Checked projections</a> A query can use its own call-scoped numeric snapshot. A public wrapper can return the copy and keep the resident type and provider private.</td>
 </tr>
 <tr>
 <td>An anchored iterator such as <a href="#s-library-030"><code>std.deque.Iter</code></a></td>
@@ -5581,17 +5581,19 @@ bounds, load the element and check that it fits <code>Value</code>. This establi
 a domain guarantee for the selected element only. Use <code>Count(input.len)</code>
 to check that the extent fits the declared domain <code>Count</code>. A failed check
 traps without publishing a result.</p>
-<p>An immediate numeric destination can supply the conversion. In a function
-returning <code>Value</code>, <code>return input[index];</code> performs the same load and checks
-as <code>return Value(input[index]);</code>. In <code>n:Count := input.len;</code>, <code>Count</code> supplies
-both bounds. This rule also applies to packed byte reads, host words and
-lengths, and private resident words. The destination may be a known binding,
-argument, record field, outcome payload or match result. The numeric type
-must already be resolved there. A raw read is unsigned, so a signed destination
-also checks that the value fits its signed carrier.</p>
-<p>An unannotated binding or arithmetic operand still needs a domain at the
-read. Write <code>n := Count(input.len);</code> or <code>Value(input[index]) + 1</code>. A later
-use cannot supply a missing domain. A typed field keeps its declared type.
+<p>A raw read takes its numeric domain from ordinary type constraints. In a
+function returning <code>Value</code>, both <code>return input[index];</code> and
+<code>n := input[index]; return n;</code> check the element against <code>Value</code>.
+In <code>total += input[index];</code> the element must fit the domain of <code>total</code>
+before addition. In <code>input.len &lt; end</code> the length must fit the domain of
+<code>end</code>. This rule also applies to packed byte reads, host words and lengths,
+and private resident words. A signed destination requires the unsigned
+value to fit its signed carrier. A typed field keeps its declared type.</p>
+<p>The raw bits supply no default domain. If no use determines one, add an
+annotation or a conversion. For example, <code>input[index] == 0</code> needs a
+domain such as <code>Value(input[index]) == 0</code>. The index and the count of a
+shift have independent types. Keep an explicit conversion when a narrower
+check is needed before widening, as in <code>Wide(Digit(input[index]))</code>.
 <a href="../tests/component/test_byte_values.py">Byte cases</a> ·
 <a href="../tests/component/test_word_values.py">Word cases</a></p>
 <p><a id="s-library-020"></a>
@@ -6856,7 +6858,7 @@ pub run(view order:host Order, view index:host Index)-&gt;Reply {
 <p>The <a href="../../core/spec/SPEC.html#borrowing-application-records-from-rust">Rust return type</a> follows the fresh result slots live on each Core exit. In the <a href="../tests/host-ordering/algorithm/source.vive">ordering example</a>, the generated <code>evaluate</code> returns <code>Option&lt;(u64, u64)&gt;</code>. An ordinary Surface <code>Reply</code> produces <code>Some((tag, code))</code>, with tag 0 for <code>Err</code> and tag 1 for <code>Ok</code> in declaration order. A trap takes the Core refusal exit with no fresh results and produces <code>None</code>.</p>
 <p><a id="s-library-006"></a></p>
 <h4 id="s-library-006-reading-a-word-or-bool-field">S-LIBRARY-006 - Reading a word or Bool field</h4>
-<p>A public word field requires an <a href="#s-library-018">immediate numeric domain</a>. Both <code>Count(row.value)</code> and <code>value:Count := row.value;</code> check the bounds of <code>Count</code> at the read site. Use the converted value for arithmetic. The raw word supplies neither a default domain nor a range or length contract. A public Bool field already has type <code>Bool</code> and follows the usual Bool conversion rules.</p>
+<p>A public word field requires a <a href="#s-library-018">determined numeric domain</a>. Both <code>Count(row.value)</code> and <code>value:Count := row.value;</code> check the bounds of <code>Count</code> at the read site. The raw word supplies neither a default domain nor a range or length contract. A public Bool field already has type <code>Bool</code> and follows the usual Bool conversion rules.</p>
 <pre><code class="language-vive">pub domain Count = 2..17;
 pub domain Total = 0..63;
 pub read(view row:host Row)-&gt;Total {
@@ -6889,7 +6891,7 @@ order.conditions[position(n)].desc
 Length(order.conditions[position(n)].fields.len)
 Item(store.rows[position(n)].value)
 </code></pre>
-<p>Each record field and indexed element requires its precise public schema. The intermediate handles are read-only and local to the path. A <a href="#s-library-010">capture</a> can retain a selected record or slice within the function. A text element is available only for <a href="#s-library-009">direct equality</a>. A word or length requires an <a href="#s-library-018">immediate numeric domain</a> and its full interval guard. A Bool leaf retains its type.</p>
+<p>Each record field and indexed element requires its precise public schema. The intermediate handles are read-only and local to the path. A <a href="#s-library-010">capture</a> can retain a selected record or slice within the function. A text element is available only for <a href="#s-library-009">direct equality</a>. A word or length requires a <a href="#s-library-018">determined numeric domain</a> and its full interval guard. A Bool leaf retains its type.</p>
 <p>A nonliteral index MUST have a determined numeric domain. A Bool index is a type error, and an unresolved parameter is an inference error. A plain unsigned literal, including a parenthesized literal, denotes a position from <code>0</code> through <code>18446744073709551615</code>. A larger literal gives <code>S_CONSTANT</code>. This contextual rule applies to a literal position, including the ordinary Bytes operand case. Compound expressions need a numeric domain. Half-open Bytes windows have their own postfix and admission rules.</p>
 <p>For <code>store.rows[position(n)].value</code>, evaluation proceeds in this order.</p>
 <ol>

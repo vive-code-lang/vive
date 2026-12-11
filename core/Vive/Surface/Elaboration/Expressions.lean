@@ -92,20 +92,14 @@ def matchResultAnchor (keyword : Token) (inputTy : Ty)
     | atSite keyword.toSite "S_INFERENCE" "match result requires a known context or one exact typed arm"
   return ty
 
-/-- Resolve a raw read only at its immediate numeric consumer. Record the
-    same checked conversion as an explicit domain call at the read site. -/
+/-- A raw read takes its domain from numeric constraints. The conversion
+    belongs to this site even when a later use determines its type. -/
 def projected (e : Expr) (expected : Option Var) (v : Var) : Solve Var := do
   let ty ← known e.site v
   if ty == .rawWord then
-    if let some dest := expected then
-      if let some target ← typeOf dest then
-        if ((← get).env.domain target).isSome then
-          return ← note e.site dest (some .convert)
-    if let .field root field := e then
-      if field.text == "len" then
-        if let some (v,_) := (← get).exprs[root.site.key]? then
-          if (← typeOf v).any (· matches .view _) then atSite e.site "S_VIEW" "view lengths require a numeric destination or an explicit domain conversion"
-    atSite e.site "S_UNSUPPORTED" "word projections require a numeric destination or an explicit domain conversion"
+    let dest ← match expected with | some i => pure i | none => fresh
+    require (.numeric e.site dest)
+    return ← note e.site dest (some .convert)
   if ty matches .host _ | .hostSlice _ | .view _ | .text then atSite e.site "S_UNSUPPORTED" "host/view descriptors are not ordinary Source values"
   return v
 
