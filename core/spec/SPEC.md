@@ -4561,9 +4561,13 @@ that identity. These private names have no fixed spelling in the host ABI.
 #### Reference execution options
 
 From `core/`, run `lake exe vive run FILE` to execute `main`. The
-[driver](../Vive/Compiler/Reference.lean) selects the service or positional
-entry according to the declared capabilities and result. The two paths
-have different options and observation formats.
+[driver](../Vive/Compiler/Reference.lean) selects the service entry
+for a `main` with protocol grants or an explicit `--observe`. Without
+grants, a `main` outside the single-word ABI selects the service only
+if it passes [service admission](../Vive/Compiler/Entry.lean). It must
+start with vacant slots and leave only words live on either exit.
+A `main` with live inputs or a floating result can therefore use the
+positional CLI. A native executable still takes no live inputs.
 
 | Entry | Reference policy | Options |
 | --- | --- | --- |

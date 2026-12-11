@@ -4137,9 +4137,13 @@ that identity. These private names have no fixed spelling in the host ABI.
 · <a href="../../proofs/lean/ViveProofs/Cost/KeyRequests/Images.lean">Independent selections</a></p>
 <h4 id="reference-execution-options">Reference execution options</h4>
 <p>From <code>core/</code>, run <code>lake exe vive run FILE</code> to execute <code>main</code>. The
-<a href="../Vive/Compiler/Reference.lean">driver</a> selects the service or positional
-entry according to the declared capabilities and result. The two paths
-have different options and observation formats.</p>
+<a href="../Vive/Compiler/Reference.lean">driver</a> selects the service entry
+for a <code>main</code> with protocol grants or an explicit <code>--observe</code>. Without
+grants, a <code>main</code> outside the single-word ABI selects the service only
+if it passes <a href="../Vive/Compiler/Entry.lean">service admission</a>. It must
+start with vacant slots and leave only words live on either exit.
+A <code>main</code> with live inputs or a floating result can therefore use the
+positional CLI. A native executable still takes no live inputs.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
 <tr>

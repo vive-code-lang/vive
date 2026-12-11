@@ -11,10 +11,6 @@ namespace Vive.Compiler
 
 namespace Service
 
-/-- Select the observable ABI for a capability-bearing or non-word main procedure. -/
-def selected (graph : Core.Checked) : Bool :=
-  (graph.findProc? "main").any fun proc => proc.decl.capabilities.used || !proc.decl.wordEntryResult.isOk
-
 def entry (graph : Core.Checked) : Frontend.Result (Core.CheckedProc × Vive.Runtime.Service.Grants) := do
   let p ← graph.procedure "main"
   if p.decl.isPrivate then throw "private procedure 'main' is not a host entry"
@@ -27,6 +23,12 @@ def entry (graph : Core.Checked) : Frontend.Result (Core.CheckedProc × Vive.Run
     if p.decl.args.any (fun s => p.decl.liveOnExit ok s && s.ty != .word) then
       throw "executable main must release its owners and return only words"
   return (p,grants)
+
+/-- Protocol grants require the service ABI. Without grants a main
+    outside the word ABI selects it only if it is a closed service. -/
+def selected (graph : Core.Checked) : Bool :=
+  (graph.findProc? "main").any fun proc =>
+    proc.decl.capabilities.used || (!proc.decl.wordEntryResult.isOk && (entry graph).isOk)
 
 end Service
 
