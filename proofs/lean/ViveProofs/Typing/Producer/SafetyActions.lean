@@ -18,7 +18,10 @@ theorem mapped_fault (m : ReadMap) (ins : Instr) (no : keyOperand? ins = none) (
   cases ins <;> try rfl
   rename_i op y z
   cases op <;> first | contradiction | rfl | skip
-  case call => simp [ReadMap.instruction,Allocation.map_call,Instr.faultArgsWith]
+  case call =>
+    dsimp only [ReadMap.instruction]
+    rw [Allocation.map_call]
+    rfl
   all_goals rename_i x; cases x <;> rfl
 
 theorem remapped (m : ReadMap) (typed : m.Typed g.slots) (_plain : keyOperand? (.step op y no) = none) :
