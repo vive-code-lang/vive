@@ -33,11 +33,8 @@ theorem reads_of_valid (h : valid mask bounds pc (.step op yes no)) :
   | some uses => exact ⟨uses,rfl,List.all_eq_true.mp (by simpa [chosen] using h)⟩
 
 theorem Certificate.reads_at (c : Certificate p bounds) (atPC : p.code[pc]? = some (.step op yes no)) :
-    ∃ uses, reads op = some uses ∧ ∀ use ∈ uses, permitted c.mask bounds pc use = true := by
-  obtain ⟨h,eq⟩ := Array.getElem?_eq_some_iff.mp atPC
-  have ok := List.all_eq_true.mp c.checked pc (List.mem_range.mpr h)
-  apply reads_of_valid
-  simpa [getElem!_pos p.code pc h,eq] using ok
+    ∃ uses, reads op = some uses ∧ ∀ use ∈ uses, permitted c.mask bounds pc use = true :=
+  reads_of_valid (c.checked atPC)
 
 private theorem normalized {x : UInt64} (fit : x.toNat < 2^32) : x.toUInt32.toUInt64 = x := by
   apply UInt64.toNat_inj.mp
