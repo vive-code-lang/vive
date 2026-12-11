@@ -79,7 +79,7 @@ private def payload (types : Array Core.Ty) : String :=
     differ from that in Source) and fully substituted payload types. -/
 def storedVariant (c : Catalog) (p : Procedure) (arms : Alternatives) :
     Except String StoredVariant := do
-  let outs := p.formals.toArray.zipIdx.filter fun (f,_) => !f.entry
+  let outs := vacantSlots p.formals.toArray
   let #[(f,i)] := outs | throw s!"{p.name}: expected one vacant variant output"
   let .named name args := f.ty | throw s!"{p.name}: expected a concrete stored variant"
   let n ← c.findNominal name

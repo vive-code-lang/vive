@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveCodeLookup
+import Vive.Identifier
 import Vive.Core.IR.Declarations
 
 /-! Select a single spelling candidate. A length directory can supply a
@@ -53,10 +54,10 @@ private def extraReads (names : Array Item) (slots words : Nat) := Id.run do
   for (key,_) in names do
     let i := Packing.index (slots-1) key
     let j := counts[i]! + 1
-    counts := counts.set! i j
     if j > 1 then
       reads := reads + j.log2
       if reads > enough then return reads
+    counts := counts.set! i j
   return reads
 
 /-- The indexed worker reads the hash bytes and bucket endpoints, an
@@ -147,57 +148,70 @@ structure Image where
   rows : Array Nat
   spellings : Array Item
 
-@[specialize] private def assign? (names : Array Item) (s : Shape) (buckets order : Array (List Nat))
-    (term : Nat → Nat → UInt64) : Option Image := do
-  let bits := s.offsetBits
+private structure Placement where
+  selectors : Array Nat
+  positions : Array Nat
+  marks : Array Nat
+  stamp : Nat := 1
+
+/-- A zero mark commits a slot. Other marks reserve it only for the
+    matching trial, so a collision needs no rollback. -/
+@[specialize] private def Placement.reserve (p : Placement) (indices : List Nat)
+    (slot : Nat → Nat) : Bool × Placement :=
+  match indices with
+  | [] => (true,p)
+  | index :: rest =>
+    let j := slot index
+    let mark := p.marks[j]!
+    if mark == 0 || mark == p.stamp then (false,p) else
+    let next := {p with marks := p.marks.set! j p.stamp, positions := p.positions.set! index j}
+    Placement.reserve next rest slot
+
+private def Placement.commit (p : Placement) (indices : List Nat) (i salt : Nat) : Placement :=
+  let ⟨selectors,positions,marks,stamp⟩ := p
+  let committed := indices.foldl (fun out index => out.set! positions[index]! 0) marks
+  {selectors := selectors.set! i salt, positions, marks := committed, stamp}
+
+private def assign? (names : Array Item) (s : Shape) (buckets order : Array (List Nat))
+    (endpoints : Option (Array UInt64)) : Option Image := do
   let shift := s.shift.toUInt64
-  let mut selectors := Array.replicate s.directory 0
-  -- Zero marks a committed slot. Each trial uses a new stamp so a
-  -- failed assignment leaves all its slots immediately available.
-  let mut stamp := 1
-  let mut marks := Array.replicate s.slots 1
-  let mut positions := Array.replicate names.size 0
-  for group in order do
-    for i in group do
-      let mut assigned := false
-      for trial in [:attempts] do
-        let salt := s.selector bits (i+s.shortest) trial
-        stamp := stamp+1
-        assigned := true
-        for index in buckets[i]! do
-          let v := term index salt + salt.toUInt64
-          let j := ((v*factor) >>> shift).toNat
-          if marks[j]! == 0 || marks[j]! == stamp then
-            assigned := false
-            break
-          marks := marks.set! j stamp
-          positions := positions.set! index j
-        if assigned then
-          for index in buckets[i]! do
-            marks := marks.set! positions[index]! 0
-          selectors := selectors.set! i salt
-          break
-      guard assigned
+  let mask := s.offsetMask
+  let empty : Placement :=
+    {selectors := Array.replicate s.directory 0, positions := Array.replicate names.size 0,
+     marks := Array.replicate s.slots 1}
+  let placed ← order.foldlM (fun p group => group.foldlM (bucket? shift mask) p) empty
   let mut offset := 0
   let mut rows := Array.replicate s.slots 0
   for i in [:names.size] do
     let (key,tag) := names[i]!
-    rows := rows.set! positions[i]! (s.row offset tag key.size)
+    rows := rows.set! placed.positions[i]! (s.row offset tag key.size)
     offset := offset + key.size
-  return ⟨s,selectors,rows,names⟩
+  return ⟨s,placed.selectors,rows,names⟩
+where
+  bucket? (shift : UInt64) (mask : Nat) (p : Placement) (i : Nat) : Option Placement :=
+    let indices := buckets[i]!
+    let size := i+s.shortest
+    let rec search (trial : Nat) (p : Placement) : Option Placement :=
+      if trial < attempts then
+        let salt := s.selector s.offsetBits size trial
+        let p := {p with stamp := p.stamp+1}
+        let (found,next) := p.reserve indices fun index =>
+          let term := match endpoints with
+            | some terms => terms[index]!
+            | none => s.term mask salt names[index]!.1
+          (((term + salt.toUInt64)*factor) >>> shift).toNat
+        if found then some (next.commit indices i salt)
+        else search (trial+1) next
+      else none
+    termination_by attempts - trial
+    search 0 p
 
 /-- Displacements cannot separate identical terms within one length. -/
 private def endpoints? (names : Array Item) (s : Shape) (buckets : Array (List Nat)) : Option (Array UInt64) := do
   -- A single length already gives a constant selector and window.
   guard (s.shortest != s.longest)
   let terms := names.map fun (key,_) => s.term 0 0 key
-  for indices in buckets do
-    if indices.length < 2 then continue
-    let mut seen : Std.HashSet UInt64 := {}
-    for i in indices do
-      let h := terms[i]!
-      guard (!seen.contains h)
-      seen := seen.insert h
+  guard (buckets.all fun indices => allDistinct (indices.map (terms[·]!)))
   return terms
 
 /-- Assign the largest buckets first, using a counting sort. -/
@@ -207,9 +221,9 @@ def place? (names : Array Item) (s : Shape) : Option Image := do
   for i in [:names.size] do
     let (key,_) := names[i]!
     if !s.byLength && key.size-s.width > 16*s.width then
-      let sig := s.signature key
-      guard (!signatures.contains sig)
-      signatures := signatures.insert sig
+      let (duplicate,next) := signatures.containsThenInsert (s.signature key)
+      guard (!duplicate)
+      signatures := next
     buckets := buckets.modify (s.bucket key) (i :: ·)
   let counts := buckets.map List.length
   let largest := counts.foldl max 0
@@ -229,9 +243,8 @@ def place? (names : Array Item) (s : Shape) : Option Image := do
     -- A fixed prefix overlaps both key reads with the directory access.
     if let some terms := endpoints? names s buckets then
       let fixed := {s with offsetBits:=0}
-      if let some image := assign? names fixed buckets order (fun i _ => terms[i]!) then return image
-  let mask := s.offsetMask
-  assign? names s buckets order (fun i salt => s.term mask salt names[i]!.1)
+      if let some image := assign? names fixed buckets order (some terms) then return image
+  assign? names s buckets order none
 
 def Image.selectorBound (t : Image) := t.selectors.foldl max 0
 

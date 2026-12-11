@@ -1,5 +1,6 @@
 """Resolve a breakpoint and inline stack through two imports and an export."""
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -75,6 +76,17 @@ int main(void) {
                 assert "middle.vive:4" in trace and "entry.vive:4" in trace, trace
             if level == "-O2":
                 assert "inlined" in trace, trace
+
+        # Bind a value entry and a physical entry from outside their source directory.
+        for file, entry in [("middle.vive", "calculate"), ("entry.vive", "compute")]:
+            exe = work / entry
+            run(CORE.parent / "vive", "build", HERE / file, "--entry", entry, "--inputs",
+                str(2**64 - 1), "--debug", "-o", exe, cwd=work, env={**os.environ, "CC": "clang"})
+            assert json.loads(run(exe))["rows"][0]["word"] == 6
+            trace = breakpoints(exe, "arithmetic.vive", [4], args.run)
+            assert "increment" in trace and f"{HERE / 'arithmetic.vive'}:4" in trace, trace
+            if args.run:
+                assert "calculate" in trace and "middle.vive:4" in trace, trace
 
         # A fused multiply or branch would erase one of these breakpoints.
         exe = build("choose", "--debug", "-O0", file="decide.vive")

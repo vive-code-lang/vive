@@ -160,4 +160,16 @@ theorem selected_mapping (unique : Unique proc.formals.toArray)
       | contradiction
       | cases Except.ok.inj done; exact ⟨rfl,rfl,placement⟩
 
+/-- At a caller position, recover the slot of the matching live formal. -/
+theorem Mapping.slot {k : Nat} (m : Mapping fs args slots) (unique : Unique fs) (live : Live fs i f)
+    (arg : args[k]? = some (f.name,f.ty)) : slots[k]? = some i := by
+  obtain ⟨rows,names,indices,_,covers⟩ := m
+  have matchAt : (rows.map Prod.fst)[k]? = some (f.name,f.ty) := by simpa [names] using arg
+  rw [List.getElem?_map] at matchAt
+  obtain ⟨⟨a,j⟩,pos,eq⟩ := Option.map_eq_some.mp matchAt
+  obtain ⟨g,entry,pair⟩ := (covers _).mp (List.mem_of_getElem? pos)
+  have same : j = i := unique _ _ _ _ entry live (congrArg Prod.fst (pair.symm.trans eq))
+  have index : (rows.map Prod.snd)[k]? = some i := by simp [pos,same]
+  simpa [indices] using index
+
 end ViveProofs.Surface.ProviderInputs

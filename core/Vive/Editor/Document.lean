@@ -161,7 +161,8 @@ def Document.isCallee (d : Document) (t : Token) : Bool := Id.run do
   if d.map.source.get stop == '.' then return false
   let words := Source.lineTokens ⟨d.map.source,⟨(d.map.origin (t.line-1)).byte⟩,stop⟩
   let (_,body) := Source.statement words
-  return body.getLast? == some t.text && (Source.Targets.indices body).contains (body.length-1)
+  return (Source.Targets.indices body).contains (body.length-1) &&
+    body.getLast? == some (d.before (d.stop t)).1
 
 /-- Keep text after the replaced block outside any trailing line comment. -/
 def Document.replacement (doc : Document) (range : Range) (text : String) (openLine : Bool) : String :=

@@ -372,17 +372,18 @@ fn observe(x:word) -> y:word = x.read()?
 
     # File imports can offer the same spelling. Only the open import
     # supplies the short name, even in a raw procedure with no fn body.
-    (project / "west.vive").write_text("module west;\npub fn value(x:word) -> word = x;\n")
+    (project / "west.vive").write_text("module west;\npub fn value(x:word) -> word = x;\n"
+                                       "pub record Cell<T> { value:T; }\n")
     (project / "point.vive").write_text("module point; pub struct Item { n:word; }\n")
     (project / "east.vive").write_text("module east; import point as p;\n"
                                        "pub record Cell { item:p.Item; }\npub fn value(y:word) -> word = y;\n")
-    source = ("imports west\nimport east as d\nproc pick in item:d.Cell x:word a?:word b?:word ok = a b err =\n"
+    source = ("imports west\nimport east as d\nproc pick in d:d.Cell x:word a?:word b?:word ok = a b err =\n"
               "  call value x a ?\n  call d.value a b ?\n  return ok\nend\n")
     for values in both_modes([
         message("initialize", {"capabilities": {}}, 1), open_file("west"), open_file("caller", source),
         ask(2, "references", "west", 1, 7, context={"includeDeclaration": False}),
         ask(3, "definition", "caller", 4, 7), ask(4, "definition", "caller", 4, 9),
-        ask(5, "hover", "caller", 2, 20), ask(6, "hover", "caller", 4, 9),
+        ask(5, "hover", "caller", 2, 17), ask(6, "hover", "caller", 4, 9),
         message("shutdown", id=7), message("exit"),
     ]):
         assert [(r["uri"], r["range"]["start"]) for r in values[2]] == [(doc("caller")["uri"], at(3, 7))]
@@ -391,13 +392,31 @@ fn observe(x:word) -> y:word = x.read()?
         assert values[5]["contents"]["value"] == "record d.Cell item:point.Item", values[5]
         assert values[6]["contents"]["value"] == "d.value(y: word) -> word", values[6]
 
+    # The same dotted spelling can name both the callee and its argument.
+    call = "fn pick(d:&d.Cell<word>) -> word = d.value(d.value)?"
+    for values in both_modes([
+        message("initialize", {"capabilities": {}}, 1), open_file("west"),
+        open_file("caller", "import west as d\n" + call + "\n"),
+        ask(2, "references", "west", 1, 7, context={"includeDeclaration": False}),
+        ask(3, "definition", "caller", 1, call.rindex("d.value")),
+        ask(4, "hover", "caller", 1, call.rindex("value")),
+        ask(5, "references", "west", 2, 21, context={"includeDeclaration": False}),
+        message("shutdown", id=6), message("exit"),
+    ]):
+        for i, start in [(2, call.index("d.value")), (5, call.rindex("d.value"))]:
+            assert [(r["uri"], r["range"]["start"]) for r in values[i]] == [(doc("caller")["uri"], at(1, start))]
+        assert values[3]["range"]["start"] == at(1, 8) and values[3]["uri"] == doc("caller")["uri"]
+        assert values[4]["contents"]["value"] == "value: word", values[4]
+
     # Three nominal Rows, two aliases and one type known only through a field.
     local = "fn add(a:Row, b:source.Row) -> word = a.x +% b.item.x;"
     caller = "pub fn sum(c:Row, d:q.Row) -> word = add(c,d)? +% source.last(d.item,d.item)?;"
+    nested = "pub fn read(box:&q.Wrap<q.Row>) -> word = box.body.item.x;"
     files = {
         "leaf": "pub struct Row { x:word; }",
-        "box": "import leaf as l;\npub record Row { item:l.Row; }\npub fn last(a b:l.Row) -> word = b.x;",
-        "main": f"import box as source; import box as q;\npub record Row {{ x:word; }}\n{local}\n{caller}",
+        "box": "import leaf as l;\npub record Row { item:l.Row; }\npub fn last(a b:l.Row) -> word = b.x;\n"
+               "pub record Wrap<T> { body:T; }",
+        "main": f"import box as source; import box as q;\npub record Row {{ x:word; }}\n{local}\n{caller}\n{nested}",
     }
     for name, body in files.items():
         (project / (name + ".vive")).write_text(f"module {name};\n{body}\n")
@@ -410,7 +429,10 @@ fn observe(x:word) -> y:word = x.read()?
         ask(4, "signatureHelp", "main", 4, caller.rindex("d.item")),
         ask(5, "definition", "main", 3, local.rindex("x")),
         ask(6, "completion", "main", 4, caller.index("add")),
-        message("shutdown", id=7), message("exit"),
+        ask(7, "hover", "main", 5, nested.index(".body") + 1),
+        ask(8, "completion", "main", 5, nested.index(".body") + 1),
+        ask(9, "definition", "main", 5, nested.rindex("x")),
+        message("shutdown", id=10), message("exit"),
     ]):
         assert values[2]["contents"]["value"] == "add(a: Row, b: q.Row) -> word", values[2]
         assert values[3]["contents"]["value"] == "record q.Row item:leaf.Row", values[3]
@@ -418,6 +440,9 @@ fn observe(x:word) -> y:word = x.read()?
         assert values[5]["uri"] == doc("leaf")["uri"], values[5]
         labels = {v["label"] for v in values[6]}
         assert {"source.Row", "q.Row"} <= labels and "leaf.Row" not in labels, labels
+        assert values[7]["contents"]["value"] == "body: q.Row", values[7]
+        assert [(v["label"], v["detail"]) for v in values[8]] == [("box.body", "body: q.Row")], values[8]
+        assert values[9] == values[5], values[9]
 
     # Lowering replaces the child inputs with one owner and two bounds each.
     manifest.write_text('[package]\nname="cuts"\nversion="1"\nsources=["cuts.vive"]\n')

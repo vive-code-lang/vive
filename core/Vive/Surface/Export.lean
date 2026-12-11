@@ -242,10 +242,10 @@ def boundName (imported : Std.HashSet String) (occupied : String → Bool)
 
 /-- Bind scalar inputs once through the same exported ABI and refusal continuation
     as a native caller. The driver validates source-level JSON values and nominal types. -/
-def bindWords (input : Input) (args : Array UInt64) : Except String Product := do
+def bindWords (input : Input) (args : Array UInt64) (mode : CallPlan.Mode := .inline) : Except String Product := do
   let g ← buildGraph input
   let internal ← boundName input.imported input.reserved.contains "_surface_bound"
-  let exported ← g.callable input .inline (some internal)
+  let exported ← g.callable input mode (some internal)
   let main ← wordMain internal g.root args
   let ds := exported.declarations.map fun d =>
     if d.procedure.any (·.name == internal) then {d with header := {d.header with content := "private"::d.words}} else d

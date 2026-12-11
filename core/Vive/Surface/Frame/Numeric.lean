@@ -2,6 +2,7 @@
 import Vive.Surface.Frame.RecordShapes
 import Vive.Surface.Syntax.Tree
 import Vive.Surface.IntegerOp
+import Vive.Core.WordLiteral
 
 /-! Select operand domains and conversions from the visible scalar types. -/
 namespace Vive.Surface.Frame
@@ -231,6 +232,11 @@ def RecordShapes.fixedOperation? (shapes : RecordShapes) (op : String)
     if (IntegerOp.shift? op).isSome && left.any shapes.isWord then left else right
   else none
 
+/-- Counts at or above the width have the same checked refusal.
+    Masked shifts observe only the residue. -/
+def literalShiftCount (r : Core.IntRep) (checked : Bool) (n : Nat) : Nat :=
+  if checked then min n r.bits else n % r.bits
+
 /-- Core integer slots agree on a single type. A checked count may
     narrow only by a checked conversion. A masked count needs just
     the low bits. For refined data, shift in the underlying type and
@@ -239,9 +245,12 @@ def RecordShapes.shift {m : Type → Type} [Monad m] (shapes : RecordShapes)
     (checked : Bool) (ty : String) (left right : Option String) (dst x y : String)
     (slot : String → m String) (convert : Option Core.IntDomain → String → String → m Unit)
     (compute : String → String → String → m Unit) : m Unit := do
-  let some count := right | return ← compute dst x y
-  if shapes.integerFit (some count) (some ty) matches .identity then return ← compute dst x y
+  if shapes.integerFit right (some ty) matches .identity then return ← compute dst x y
   let some dom := shapes.integerDomain? ty | return ← compute dst x y
+  let some count := right | do
+    let .ok (some k) := Core.wordLiteral? y | return ← compute dst x y
+    let operand := if k.toNat ≤ dom.rep.upper.toNat then y else toString (literalShiftCount dom.rep checked k.toNat)
+    compute dst x operand
   let refined := checked && !dom.unrestricted
   let carrier := if refined then dom.rep.spelling else ty
   let full := Core.IntDomain.full dom.rep

@@ -3775,7 +3775,8 @@ result or an invalid shift count. Signed quotient truncates toward zero.
 Signed right shift extends the sign bit. Comparisons respect the operands'
 signedness. Wrapping arithmetic, masked shifts and bitwise operations
 require the full integer domain. Logical procedures accept a count of
-any integer type. With data of width <code>w</code>, <code>&lt;&lt;</code> and <code>&gt;&gt;</code> require
+any integer type. A nonnegative count literal may use the full word
+range. With data of width <code>w</code>, <code>&lt;&lt;</code> and <code>&gt;&gt;</code> require
 <code>0 ≤ count &lt; w</code>, and <code>&lt;&lt;%</code> and <code>&gt;&gt;%</code> use the count modulo <code>w</code>.
 For word data <code>w = 64</code>. For example, if <code>x:i8</code> is −128 and <code>k:word</code>
 is 9, <code>x &gt;&gt;% k</code> is −64 and <code>x &gt;&gt; k</code> refuses.</p>
@@ -4584,7 +4585,8 @@ representation</a> is a separate candidate.</p>
 </tr>
 </tbody>
 </table></div>
-<p>The forwarding module MUST contain only private provider forwardings. It
+<p>Other modules cannot import the forwarding module.
+The forwarding module MUST contain only private provider forwardings. It
 cannot declare types, ordinary bodies or imports. In an ordinary Surface
 module, an explicit import named <code>core</code> resolves under
 <a href="#s-module-004">S-MODULE-004</a>. To select the provider, use <code>core.NAME</code> in the

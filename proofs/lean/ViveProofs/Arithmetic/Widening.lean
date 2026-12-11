@@ -219,4 +219,26 @@ theorem refined_shift {fn transfer : IntFn} (checkedOp : fn = .shiftL ∨ fn = .
   rcases checkedOp with rfl | rfl <;> simp only [meaning] <;> split
   all_goals first | rfl | exact refine_result hd _
 
+private theorem literalShiftCount_range (r : IntRep) (checked : Bool) (n : Nat) :
+    InRange r (literalShiftCount r checked n) := by
+  obtain ⟨s,w⟩ := r
+  cases s <;> cases w <;> cases checked <;>
+    simp [InRange,IntRep.lower,IntRep.upper,IntRep.bits,IR.WordWidth.bits,literalShiftCount] <;> omega
+
+/-- Reducing a nonnegative literal to a count that fits the data
+    representation keeps the same mathematical result or refusal. -/
+theorem literal_shift {fn : IntFn} (dir : fn = .shiftL ∨ fn = .shiftR ∨ fn = .shl ∨ fn = .shr)
+    (hd : Representable d) (ha : InRange d.rep a) (n : Nat) :
+    let op := IntOp.mk fn d.rep d
+    let k := literalShiftCount d.rep fn.checked n
+    op.eval (intWord a) (intWord k) = (meaning op a n).map intWord := by
+  intro op k
+  rw [eval_eq op a k hd ha (literalShiftCount_range ..)]
+  rcases dir with rfl | rfl | rfl | rfl
+  all_goals simp [op,k,literalShiftCount,IntFn.checked,meaning,Int.ofNat_emod]
+  all_goals
+    by_cases h : n < d.rep.bits
+    · rw [Nat.min_eq_left (Nat.le_of_lt h)]
+    · simp [h,Nat.min_eq_right (Nat.le_of_not_gt h)]
+
 end ViveProofs.Arithmetic

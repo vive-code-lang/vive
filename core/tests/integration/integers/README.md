@@ -58,7 +58,7 @@ The fixed-width types are `u8`, `i8`, `u16`, `i16`, `u32`, `i32`, `u64` and `i64
 
 A logical shift accepts a count of any integer type. For example,
 `fn shift(x:u8, k:word) -> u8 = x >> k` refuses when `k` is 256.
-Using `>>%` instead returns `x` because 256 is a multiple of 8.
+Both `x >>% k` at `k = 256` and `x >>% 256` return `x` because 256 is a multiple of 8.
 
 ## Core instructions
 

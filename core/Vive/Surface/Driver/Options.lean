@@ -4,7 +4,7 @@ import Vive.Surface.Driver.Wire
 namespace Vive.Surface.Driver
 open Lean
 
-def usage := "surface/vive (check|api|signature|core-api|emit-core|emit-core-export|emit-core-unit|emit-core-exports|run|build|build-lib|edit|context) FILE [--entry NAME] [--calls inline|shared|auto] [--inputs VALUE... | --inputs JSON_ARRAY] [-o PATH | --output PATH] [--map FILE] [--core-library FILE]"
+def usage := "surface/vive (check|api|signature|core-api|emit-core|emit-core-export|emit-core-unit|emit-core-exports|run|build|build-lib|edit|context) FILE [--entry NAME] [--calls inline|shared|auto] [--inputs VALUE... | --inputs JSON_ARRAY] [-o PATH | --output PATH] [--debug | --debug-info] [--map FILE] [--core-library FILE]"
 
 structure Options where
   operation : String
@@ -17,6 +17,8 @@ structure Options where
   inputs : Array Json := #[]
   calls : String := "inline"
   opt : String := "2"
+  debug : Bool := false
+  debugInfo : Bool := false
   lake : Option String := none
   coreQuery : Option String := none
   deriving Inhabited
@@ -27,6 +29,8 @@ private def argument (text : String) : Bool := !text.startsWith "--" && text != 
 
 private partial def flags (o : Options) : List String → Except String Options
   | [] => return o
+  | "--debug" :: rest => flags {o with debug := true} rest
+  | "--debug-info" :: rest => flags {o with debugInfo := true} rest
   | "--within" :: _ => throw "--within requires core-api"
   | "--inputs" :: rest => do
     let (values,rest) := rest.span argument
@@ -65,6 +69,7 @@ def options (args : List String) : Except String Options := do
   if o.coreQuery.isSome && o.provider.isNone then throw "--core-query requires core-api, build-lib or --core-library"
   if o.calls != "inline" && op != "emit-core-export" then
     throw "use --calls with emit-core-export, emit-core-exports or build-lib"
+  if (o.debug || o.debugInfo) && op != "build" then throw "--debug and --debug-info require build"
   if op == "build" && o.output.isNone then throw "build requires --output"
   if o.provider.isSome && ["emit-core-export","emit-core-unit"].contains op && o.output.isNone then
     throw "library emission requires --output to anchor relative Core imports"
@@ -77,6 +82,7 @@ def Options.request (o : Options) : Json :=
   let options := [("entry",o.entry),("provider",o.provider),("exportName",o.exportName),("outputDir",dir)]
   Json.mkObj ([("operation",toJson o.operation),("path",toJson o.path),
     ("inputs",toJson o.inputs),("calls",toJson o.calls),
+    ("debug",toJson o.debug),("debugInfo",toJson o.debugInfo),
     ("observationOnly",toJson o.sourceMap.isNone),("includeMap",toJson o.sourceMap.isSome)] ++
     options.filterMap fun (n,v) => v.map (fun s => (n,toJson s)))
 
