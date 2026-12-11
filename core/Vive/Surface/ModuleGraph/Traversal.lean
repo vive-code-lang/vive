@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.ModuleGraph.Capture
 import Vive.Surface.Declarations
 import Vive.Analysis.ResultOrder
-import Lean.Data.Json.FromToJson
 
 namespace Vive.Surface
 open _root_.System
@@ -13,12 +13,6 @@ structure UnitSource where
   source : String
   parsed : ParsedModule
   deriving Inhabited
-
-/-- A saved logical-to-physical mapping keeps symbolic links reproducible after the source tree moves. -/
-structure ModuleCapture where
-  entry : String
-  logicalFiles : Array (String × String)
-  deriving Inhabited, Lean.FromJson, Lean.ToJson
 
 structure ModuleGraph where
   root : String
