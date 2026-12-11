@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.LenderNames
-import Vive.Core.IR.ExitMasks
+import Vive.Core.IR.PositionViews
 import Vive.Core.IR.RecordIndex
 import Vive.Core.Result.Lists
 import Vive.Core.ScopedRecords
@@ -8,32 +8,33 @@ import Vive.Core.Check.CallAccess
 
 namespace Vive.Core
 
-private def checkView (d : Proc) (s : Slot) (name : String) (root : Ty) : Result Unit := do
-  let some parent := d.slots.find? (·.name == name) | throw s!"unknown scoped view '{name}'"
+@[inline] private def checkView (views : PositionViews) (s : Slot) (name : String) (root : Ty) : Result Unit := do
+  let some parent := views.slot name | throw s!"unknown scoped view '{name}'"
   let view := root.anchorView
   unless parent.ty == view do throw s!"scoped record '{s.name}' needs {view.spelling}"
-  if d.args.any (·.name == s.name) then
-    unless d.args.any (fun arg => arg.name == name && arg.live) && d.yes.contains name && d.no.contains name do
+  if views.formal s.name then
+    unless views.retained name do
       throw s!"scoped argument '{s.name}' needs an incoming view on both exits"
 
 /-- The declaration checker binds to the actual named slot with the required
     descriptor type. A position formal also requires that slot on both exits. -/
 theorem Check.admitted_anchor_view {d : Proc} {s : Slot} {name : String} {root : Ty}
-    (ok : checkView d s name root = .ok ()) :
+    (ok : checkView (PositionViews.direct d) s name root = .ok ()) :
     ∃ parent, d.slots.find? (·.name == name) = some parent ∧ parent.ty = root.anchorView ∧
       (d.args.any (·.name == s.name) = true →
        (d.args.any (fun arg => arg.name == name && arg.live) && d.yes.contains name && d.no.contains name) = true) := by
+  unfold checkView PositionViews.direct PositionViews.retained at ok
   cases found : d.slots.find? (·.name == name) with
-  | none => simp [checkView, found, bind, Except.bind, pure, Except.pure, throw] at ok
+  | none => simp [found, bind, Except.bind, pure, Except.pure, throw] at ok
   | some parent =>
     by_cases same : (parent.ty == root.anchorView) = true
     · refine ⟨parent, rfl, eq_of_beq same, ?_⟩
       intro formal
-      simp [checkView, found, same, formal, bind, Except.bind, pure, Except.pure, throw] at ok
+      simp [found, same, formal, bind, Except.bind, pure, Except.pure, throw] at ok
       obtain ⟨arg, member, named, live, yes, no⟩ := ok
       simp
       exact ⟨⟨⟨arg, member, named, live⟩, yes⟩, no⟩
-    · simp [checkView, found, same, bind, Except.bind, pure, Except.pure, throw] at ok
+    · simp [found, same, bind, Except.bind, pure, Except.pure, throw] at ok
 
 private def liveTogether (d : Proc) (a b : Slot) : Bool :=
   (a.live && b.live) || (d.liveOnExit true a && d.liveOnExit true b) ||
@@ -60,20 +61,22 @@ theorem Check.mutable_positions_exclusive {d : Proc} {earlier after : List Slot}
     simp [addMutablePosition, clash] at admitted
 
 def Check.checkPositions (find : String → Option Record) (d : Proc) (slots : List Slot) : Result Unit := do
-  let mut mutableArgs : List Slot := []
-  for s in slots do
-    match ScopedRecords.roots? find s.ty with
-    | some (.pair left right) =>
-      let some (first,second) := s.productRoots? | throw s!"paired position '{s.name}' must name both exact views"
-      checkView d s first left
-      checkView d s second right
-    | some (.single root) =>
-      let some src := s.exactRoot? | throw (if s.origins.isSome then "a scoped record requires one exact shared view" else s!"scoped record '{s.name}' must name its shared view")
-      checkView d s src root
-      if root.byteCarrier == .mutbytes && d.args.any (·.name == s.name) then
-        mutableArgs ← addMutablePosition d mutableArgs s
-    | none =>
-      if s.productRoots?.isSome then throw "an ordered pair of exact views requires a paired position"
+  let width := slots.countP fun s => s.origins.isSome && (s.ty matches .named .. | .destination _)
+  PositionViews.withViews d width fun views => do
+    let mut mutableArgs : List Slot := []
+    for s in slots do
+      match ScopedRecords.roots? find s.ty with
+      | some (.pair left right) =>
+        let some (first,second) := s.productRoots? | throw s!"paired position '{s.name}' must name both exact views"
+        checkView views s first left
+        checkView views s second right
+      | some (.single root) =>
+        let some src := s.exactRoot? | throw (if s.origins.isSome then "a scoped record requires one exact shared view" else s!"scoped record '{s.name}' must name its shared view")
+        checkView views s src root
+        if root.byteCarrier == .mutbytes && views.formal s.name then
+          mutableArgs ← addMutablePosition d mutableArgs s
+      | none =>
+        if s.productRoots?.isSome then throw "an ordered pair of exact views requires a paired position"
 
 /-- Only borrowed slots consult these masks. A wide scalar signature can
     therefore avoid building unused lookup tables for its two exits. -/

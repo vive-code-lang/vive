@@ -261,6 +261,9 @@ The slot checker uses the record index to resolve a position's
 [view roots](../Vive/Core/ScopedRecords.lean) and check whether an
 edited record can lend a window. [`Check.declared_checks`](../Vive/Core/Check/SlotDeclarations.lean)
 recovers the position, loan and initial local checks in source order.
+For positions, [`PositionViews`](../Vive/Core/IR/PositionViews.lean)
+resolves each backing view to the first slot of that name in the frame.
+For a position argument, the view must be a live argument on both exits.
 The [lender lookup](../Vive/Core/Check/LenderNames.lean)
 selects the first matching argument in declaration order. Loan checks
 read that argument's type and lifetime. Method comparisons use its
