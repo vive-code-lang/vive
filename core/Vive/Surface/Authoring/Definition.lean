@@ -31,13 +31,10 @@ private def declarationHead (tokens : Array Token) (start : Nat) : Option (Token
   let i := if ["pub","private","policy"].contains first.text then 1 else 0
   return (first,← row[i]?,← row[i+1]?)
 
-/-- A parameter default stays inside the input group. A trailing result
-    default can precede a second equals sign introducing the inline body. -/
+/-- Use the same header boundary for context, inspection and body edits. -/
 def inlineMarker? (tokens : Array Token) : Option Token := do
   let i ← Frame.Logical.bodyMarker? tokens true
-  if Frame.Logical.Direct.afterDefault? tokens i == some "=" then
-    (tokens.extract (i+1) tokens.size).find? (·.text == "=")
-  else tokens[i]?
+  tokens[i]?
 
 /-- For a braced frame keep visibility modifiers, which precede the
     physical header's site. The opening brace takes precedence over defaults. -/
