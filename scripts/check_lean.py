@@ -29,26 +29,25 @@ def main():
         lake = os.path.abspath(lake)
         env['PATH'] = os.path.dirname(lake) + os.pathsep + env['PATH']
 
-    def lean(*options):
-        command = [lake, 'env', 'lean', '--error=hasSorry', *options]
-        return subprocess.check_output(command, cwd=PROJECT, env=env, text=True)
+    def run(*command):
+        return subprocess.check_output([lake, 'env', *command], cwd=PROJECT, env=env, text=True)
 
-    version = lean('--version').strip()
+    version = run('lean', '--version').strip()
     pinned = (PROJECT / 'lean-toolchain').read_text().strip().split(':v')[-1]
     if f'(version {pinned},' not in version:
         raise SystemExit(f'Expected Lean {pinned}, found {version}')
-    targets = ['ViveProofs', '@vive/Vive'] if args.with_core else []
+    targets = ['ViveProofs', 'proofAudit', '@vive/Vive'] if args.with_core else []
     subprocess.run([lake, 'build', *targets], cwd=PROJECT, env=env, check=True)
     core_dir = [ROOT / 'core'] if args.with_core else []
     clients = [Path('CheckExamples.lean'), *sorted(p.relative_to(PROJECT) for p in (PROJECT / 'checks').glob('*.lean'))]
     with ThreadPoolExecutor(max_workers=len(clients)) as pool:
-        replay = pool.submit(lean, '--run', 'AuditProject.lean', *core_dir)
-        runs = {pool.submit(lean, client): client for client in clients}
+        replay = pool.submit(run, 'proofAudit', *core_dir)
+        runs = {pool.submit(run, 'lean', '--error=hasSorry', client): client for client in clients}
         failed = []
-        for run in as_completed(runs):
-            client = runs[run]
+        for future in as_completed(runs):
+            client = runs[future]
             try:
-                output = run.result()
+                output = future.result()
             except subprocess.CalledProcessError as error:
                 print(f'{client} exited {error.returncode}\n{error.stdout}', file=sys.stderr)
                 failed.append(str(client))

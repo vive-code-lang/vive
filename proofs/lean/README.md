@@ -21,7 +21,9 @@ The first query returns `true`. The next two print the theorem with its premises
 
 For a captured client with a supplied library, use [`Specification.certifyClient`](ViveProofs/Specification.lean#L110) and load both paths with `Supplied.Snapshot.load`. The [whole-module readers](ViveProofs/Specification/Modules.lean) `certifyModule`, `certifyClientModule` and `certifyPackageModule` collect certificates for all eligible local procedures, including private helpers. Read `.roots` and use `.get` with a membership proof. [`module_iff`](ViveProofs/Specification/Modules.lean#L38) characterizes success by the corresponding individual checks. An empty eligible set succeeds. [Library client](checks/Libraries.lean)
 
-`make proof` builds the specification, checks its transitive axioms, [replays its logical declarations](../../core/ViveAudit.lean) and their dependencies through Lean’s kernel, then runs the file clients. Replay starts from an empty kernel, reconstructs inductive constructors and recursors and reserves `propext`, `Classical.choice` and `Quot.sound` from the pinned prelude. `./dev check formal` performs one replay for the union of Core and specification roots. Run `VIVE_LEAN_REPORT=/tmp/vive-proofs.json ./dev check formal` to record both inventories and the number of distinct replayed declarations from that run. The standalone `python3 scripts/check_lean.py --with-core --report /tmp/vive-proofs.json` writes the same report.
+`make proof` builds the specification and runs the file clients alongside [`proofAudit`](AuditProject.lean). The compiled reader loads the declarations as data, checks transitive axioms and [replays logical declarations](../../core/ViveAudit.lean) and their dependencies through Lean’s kernel. Replay starts from an empty kernel, reconstructs inductive constructors and recursors and reserves `propext`, `Classical.choice` and `Quot.sound` from the pinned prelude.
+
+`./dev check formal` performs one replay for the union of Core and specification roots. Run `VIVE_LEAN_REPORT=/tmp/vive-proofs.json ./dev check formal` to record both inventories and the number of distinct replayed declarations from that run. The standalone `python3 scripts/check_lean.py --with-core --report /tmp/vive-proofs.json` writes the same report.
 
 ## What a certificate guarantees
 
@@ -121,6 +123,7 @@ The library also checks the [interval model](ViveProofs/Domains.lean) and [simul
 
 ### Reuse a proof across judgments
 
+- Given a successful provider binding, [`ProviderSource.binding`](../../core/Vive/Compiler/Coverage/Binding.lean) recovers the admitted client, the compiler check with the provider’s configuration and the catalog retained for that program. Use `link.checked` to apply a compiler theorem and `link.admitted` to reason about the client’s source.
 - To relate a scheduled run to a serial run, start with [`Engine.classify`](ViveProofs/Scheduling/Admission/Dynamic/Engine/Alignment.lean#L47). It relates each scheduler pulse to a serial step or identifies the site of an accepted fork. [`Launch.workers`](ViveProofs/Scheduling/Admission/Dynamic/Engine/Alignment.lean#L68) gives the two workers in that fork.
 - To prove call inference for another expression judgment, supply its context and typing laws in [`CallRules`](ViveProofs/Inference/Bodies/Actual.lean#L17). [`CallRules.arguments`](ViveProofs/Inference/Bodies/Arguments.lean#L72) then proves that the positional argument checker implements that judgment.
 - For an instruction whose reads have been renamed, [`Allocated.preserved`](ViveProofs/Typing/Producer/Allocated.lean#L46) gives the facts about mutation, guards, write roots and loan partitions used by the checker.

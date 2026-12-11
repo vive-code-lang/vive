@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
+PROOFS = ROOT / 'proofs/lean'
 CORE = ROOT / 'core'
 SURFACE_TESTS = ROOT / 'surface/tests'
 sys.path.insert(0, str(ROOT))
@@ -17,7 +18,8 @@ TOOLS = ['vive', 'nativeC', 'packageCore', 'surfaceCompiler', 'declarations']
 
 
 def edited_modules():
-    roots = ['core/Vive', 'core/tests/unit']
+    roots = ['core/Vive', 'core/Vive.lean', 'core/tests/unit',
+             'proofs/lean/ViveProofs', 'proofs/lean/ViveProofs.lean']
     tracked = ['diff', '--name-only', '--diff-filter=ACMR', '-z', 'HEAD']
     added = ['ls-files', '--others', '--exclude-standard', '-z']
     files = set()
@@ -31,7 +33,10 @@ def lake_target(target):
     if not target.endswith('.lean'):
         return target
     path = (ROOT / target).resolve()
-    base = CORE / 'tests' if path.is_relative_to(CORE / 'tests/unit') else CORE
+    if path.is_relative_to(PROOFS):
+        base = PROOFS
+    else:
+        base = CORE / 'tests' if path.is_relative_to(CORE / 'tests/unit') else CORE
     return '+' + '.'.join(path.relative_to(base).with_suffix('').parts)
 
 
@@ -63,8 +68,8 @@ def main():
     parser.add_argument('--lake', help='explicit Lake executable')
     commands = parser.add_subparsers(dest='command', required=True)
     build = commands.add_parser('build', help='build compiler tools or selected Lean modules')
-    build.add_argument('targets', nargs='*', help='Lake targets or repo-relative compiler .lean paths')
-    build.add_argument('--changed', action='store_true', help='include edited modules in core/Vive and core/tests/unit')
+    build.add_argument('targets', nargs='*', help='Lake targets or repo-relative compiler, unit and proof .lean paths')
+    build.add_argument('--changed', action='store_true', help='include edited Vive, unit and ViveProofs modules')
     check = commands.add_parser('check', help='run a focused development suite')
     check.add_argument('layer', choices=[*CORE_SUITES, 'surface'])
     check.add_argument('more', nargs='*', metavar='LAYER', help='additional Core or stdlib suites sharing this build')
@@ -152,9 +157,13 @@ def run_command(args, parser, resolved, env):
     if args.command == 'build':
         targets = args.targets + (edited_modules() if args.changed else [])
         if not targets and args.changed:
-            print('No edited compiler or unit modules.')
+            print('No edited compiler, unit or proof modules.')
             return
-        run([resolved, 'build', *dict.fromkeys(map(lake_target, targets or TOOLS))], CORE)
+        names = dict.fromkeys(map(lake_target, targets or TOOLS))
+        # The proof workspace can build Core dependencies in the same invocation.
+        proof_roots = ('ViveProofs', 'viveProofs', 'AuditProject', 'proofAudit')
+        proof = any(name.lstrip('+@').startswith(proof_roots) for name in names)
+        run([resolved, 'build', *names], PROOFS if proof else CORE)
         return
     if args.command in ('coverage', 'edit', 'holes'):
         target = 'viveLsp' if args.command == 'holes' else 'viveCoverage'
