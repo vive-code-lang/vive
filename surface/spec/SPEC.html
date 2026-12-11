@@ -8133,7 +8133,7 @@ A fault disposes the editable stores and disables their handles.
 <p><a id="s-build-001"></a>
 <strong>S-BUILD-001 - Size optimization for standalone builds.</strong> <code>./surface/vive build</code> binds scalar inputs at build time. A framed scalar entry has raw word slots and one initially vacant result. Bind the resolved live inputs in declaration order. The result can occur anywhere and may get its type from an exit. The generated <code>main</code> preserves its protocol grants and whether its result is live on each exit. The resulting executable emits Core observation JSON with raw word payloads. Use <a href="#s-tool-001"><code>run</code></a> for Surface JSON or <a href="#s-build-002"><code>build-lib</code></a> for arguments supplied at each call.</p>
 <p>With no inputs to bind, <code>build</code> and <code>emit-core</code> can use an executable
-<code>main</code> with several result slots or none. A direct build reports profile
+<code>main</code> with protocol grants, several result slots or none. A direct build reports profile
 <code>frame</code> and preserves the status, rows and protocol receipts of that entry.
 The build profile for a generated scalar caller is <code>scalar-0</code>.
 <a href="../BUILDING.md#build-a-service-with-no-inputs">Build a service</a></p>
