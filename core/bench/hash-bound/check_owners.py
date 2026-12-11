@@ -1,7 +1,7 @@
 """Follow original resident, duplicate, query, and builder allocations through a bound hash map."""
 import argparse,itertools,json,os,subprocess
 from pathlib import Path
-from check import CORE, HERE, revision, run
+from check import CORE, HERE, NO_DENIAL, check_histories, revision, run, unobserved
 
 
 def qualify(out,issuer,collection):
@@ -29,7 +29,7 @@ def qualify(out,issuer,collection):
         answers=list(map(int,run([stock],oracle).splitlines()))
         for (seed,mode,denied_at,row),gold in zip(histories,answers,strict=True):
             opened,start,attempts,h=map(int,row[:4]);assert h==gold
-            reference.append((entry,seed,mode,1_000_000 if denied_at<0 else start+denied_at,h))
+            reference.append((entry, seed, mode, NO_DENIAL if denied_at < 0 else start + denied_at, h))
             events=sorted(tuple(map(int,e.split(':'))) for e in row[4:]);assert len({e[0] for e in events})==len(events)
             residents = 16 if mode == 2 else 6
             # Original pairs retain their exact IDs on both arms; only
@@ -44,15 +44,8 @@ def qualify(out,issuer,collection):
             stats['residents']+=len(originals);stats['queries']+=len(queries)
             stats['physical_offers_returned']+=int(denied_at>=0);stats['duplicate_offers_returned']+=int(mode==1 and not is_set);stats['refusing_offers_returned']+=int(mode==0 and algorithm==2)
         (work/'observations.json').write_text(json.dumps(histories,indent=2)+'\n');(work/'rust.tsv').write_text('\n'.join(map(str,answers))+'\n')
-    reference_program=[]
-    for line in src.read_text().splitlines():
-        if line.startswith('import '):line='import '+os.path.relpath(HERE/line[7:],out)
-        elif line.startswith('private foreign trusted nounwind proc observe '):
-            line='private proc observe in phase:word opened:word ok = err =\n  return ok\nend'
-        reference_program.append(line)
-    ref=out/'reference.vive';ref.write_text('\n'.join(reference_program)+'\n')
-    tape=out/'reference.tsv';tape.write_text(''.join(' '.join(map(str,row))+'\n' for row in reference))
-    stats['reference']=run(['lean','--run',HERE/'Reference.lean',ref,tape,'deny']).strip()
+    ref = unobserved(src, out / 'reference.vive')
+    stats['reference'] = check_histories(ref, reference, issuer, out, denials=True)
     bad=HERE/'rejected/query-lifetime.vive'
     negative=subprocess.run([tools/'vive','check',bad],text=True,capture_output=True)
     (out/'query-lifetime.stderr').write_text(negative.stderr)

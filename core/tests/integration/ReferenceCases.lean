@@ -25,6 +25,9 @@ private def prepare (program : Checked) (entries : Entries) (name : String) : IO
   let entry ← IO.ofExcept (prepareHostEntry program name)
   return (entry, entries.insert name entry)
 
+private def released (report : RunReport) : Bool :=
+  report.ownersCreated == report.ownersReleased.size && report.elementsHeld == 0
+
 private def checkFrames (program : Checked) (records : String) : IO Unit := do
   let mut entries : Entries := {}
   let mut count := 0
@@ -42,8 +45,7 @@ private def checkFrames (program : Checked) (records : String) : IO Unit := do
     let (report,regions) ← IO.ofExcept (entry.runObserved inputs 200000)
     let outcome := (if report.ok then "1" else "0") :: report.outputs.map (toString ·.2)
     let observed := String.intercalate "/" outcome
-    unless report.fault.isNone && observed == status &&
-        report.ownersCreated == report.ownersReleased.size && report.elementsHeld == 0 do
+    unless report.fault.isNone && observed == status && released report do
       throw (IO.userError s!"byte frame {count}: {name} {words} expected {status}, got {observed} {repr report}")
     let expected := reads.push (bytes output)
     unless regions.map ByteArray.data == expected.map ByteArray.data do
@@ -75,7 +77,9 @@ private def positionalCalls (program : Checked) : IO Unit := do
         if let .bytes before false := view.value then
           unless before.data == got.data do
             throw (IO.userError s!"read-only {view.name} changed: {regionDifference #[got] #[before]}")
-      IO.println (Lean.toJson (← IO.ofExcept (call.observe report))).compress
+      let outcome ← IO.ofExcept (call.observe report)
+      unless released report.1 do throw (IO.userError s!"incomplete release: {repr report.1}")
+      IO.println (Lean.toJson outcome).compress
     catch err =>
       throw (IO.userError s!"line {row}, {name}: {err}")
 
