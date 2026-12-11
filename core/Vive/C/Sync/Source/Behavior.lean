@@ -48,8 +48,7 @@ theorem Behavior.possible (plan : Joined.Certificate p q)
 theorem Plan.attains (pl : Plan proc c seed) (active : c.active seed) (story : Joined.Possible c seed h.words xs val) :
     Behavior lib p proc.body cfg mem h val xs h.words := by
   let grants := Vive.Runtime.Service.Grants.ofEntry proc.body.decl.capabilities.entry.model
-  let w : World := {memory := mem,protocols := grants.shared}
-  let init := Scheduler.privateBanks w (System.initial 1).toArray proc.body.decl.locals.length
+  let init := Scheduler.rootBanks proc.body #[none] grants mem
   obtain ⟨a,ticks,launch,done_⟩ := pl.realizes lib active story cfg init.2 init.1
   exact done_.behavior
 

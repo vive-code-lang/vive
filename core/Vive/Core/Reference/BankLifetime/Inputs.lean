@@ -32,13 +32,13 @@ theorem ClosedInputs.ready (closed : ClosedInputs rs d) (argsOK : Inputs rs d ar
     subst value
     exact (no_owner (closed _ (List.mem_of_getElem? idx) live.symm) ok).elim
 
-def suppliedBanks (args : Slots) := Table.frame args (System.initial args.size).toArray
+def suppliedBanks (args : Slots) := Table.frame args (Scheduler.inputBanks args.size)
 
 private theorem supplied_row {args : Slots} {i : Nat} (got : (suppliedBanks args).get i = some x) :
     i < args.size ∧ x.row = System.Row.empty i ∧ args[i]! = x.value := by
   obtain ⟨_,row,val⟩ := Table.frame_get.mp got
-  have bound : i < args.size := by simpa [System.initial] using (Array.getElem?_eq_some_iff.mp row).1
-  exact ⟨bound,by simpa [System.initial,bound] using row.symm,val⟩
+  obtain ⟨bound,initial⟩ := Scheduler.inputBank row
+  exact ⟨bound,initial,val⟩
 
 theorem supplied_names (bound : args.size ≤ hi) : (suppliedBanks args).NamedBelow hi := by
   constructor
@@ -55,8 +55,8 @@ theorem supplied_start :
     let begin_ := boot q args grants mem 17
     Flow (suppliedBanks args) (2^63) (positions begin_.1) begin_.2.nextBank := by
   let base : Scheduler.World := {protocols := grants.shared,memory := mem}
-  let banks := (System.initial args.size).toArray
-  exact (enter q (w := base) (rs := banks) (args := args) (by simp [banks,System.initial])).trans Flow.pad
+  let banks := Scheduler.inputBanks args.size
+  exact (enter q (w := base) (rs := banks) (args := args) (by simp [banks])).trans Flow.pad
 
 /-- A live generation at or beyond the cursor can only come from a
     directly supplied initial owner. It retains epoch zero and its token. -/
