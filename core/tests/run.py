@@ -85,6 +85,7 @@ CORRESPONDENCE = [
     lean('tooling/Linking.lean'), lean('tooling/NativeTransfers.lean'),
 ]
 BYTE_FRAMES = 'byteFrames'
+IEEE = INTEGRATION / 'ieee_bits/check.py'
 FIXED_READS = imports(CORE / 'bench/optimizer/fixed-byte-bounds/Reference.lean')
 DECISIONS = lean('checked_optimizer/Decisions.lean', 'tests/integration/checked_optimizer/accesses.vive')
 
@@ -184,7 +185,9 @@ SUITES = {
         *(python(f'typed_lanes/{name}.py', 'nativeC', BYTE_FRAMES,
                  replay=INTEGRATION / 'typed_lanes/check.py') for name in ('words', 'sobel', 'maps')),
         python('bfloat16/check.py', 'nativeC'),
-        python('ieee_bits/check.py', 'vive', 'nativeC', 'packageCore'),
+        python('ieee_bits/literals.py', 'nativeC', 'vive', 'packageCore', replay=IEEE),
+        *(python(f'ieee_bits/{client}.py', 'nativeC', replay=IEEE)
+          for client in ('binary16', 'compact', 'int32_rows', 'integer', 'order')),
         python('channel_recurrences/check.py', 'vive', 'nativeC'), python('loop_report.py', 'vive'),
     ],
     'stdlib-storage': [
