@@ -30,6 +30,24 @@ def run_cases(path, name, work, cases=CASES):
         assert exported(x, ctypes.byref(value)) and value.value == expected, (name, x, value.value)
 
 
+def emitted_result(work):
+    source = work / 'anonymous.vive'
+    source.write_text("""static table Deltas
+  5
+  12
+private fn next(result:word) -> word
+  result_ := 0
+  static for step in Deltas
+    result_ +%= step
+  result +% result_
+fn adjusted(x:word) -> err:word = next(x)?
+""")
+    physical = work / 'physical.vive'
+    subprocess.run([BIN/'surfaceCompiler', 'emit-core-export', source, '--entry', 'adjusted',
+                    '--output', physical], check=True)
+    run_cases(physical, 'adjusted', work, [(0, 17), (2**64 - 1, 16)])
+
+
 def imported_split(work):
     bridge = work/'bridge.vive'
     bridge.write_text("""import frame_places.vive
@@ -433,6 +451,7 @@ def main():
         forwarded_values(work)
         converted_calls(work)
         declared_properties(work)
+        emitted_result(work)
         imported_split(work)
         embedded_markers(work)
         generated_exchange(work)

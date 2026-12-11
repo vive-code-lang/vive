@@ -29,6 +29,9 @@ private def bare (n : String) := if n.endsWith "?" then n.dropRight 1 else n
 
 private def slotName (spelling : String) := bare ((spelling.splitOn ":").headD "")
 
+def slotNames (frame : Signature) (locals : List String) :=
+  frame.formals.map Formal.name ++ locals.map slotName
+
 /-- Gather the initial unlabelled local declarations in source order. -/
 def leadingLocals (body : Array Line) (i : Nat) (names : List String) : List String × Nat :=
   if h : i < body.size then
@@ -291,7 +294,7 @@ partial_fixpoint
 
 def initial (d : Declaration) : State :=
   let (locals,body) := splitLocals d
-  let occupied := Std.HashSet.ofList ((d.procedure.get!.frame.formals.map (·.name)) ++ locals.map slotName ++
+  let occupied := Std.HashSet.ofList (slotNames d.procedure.get!.frame locals ++
     body.toList.filterMap fun ln => (Source.statement ln.words).1)
   {locals := locals.toArray,occupied}
 
