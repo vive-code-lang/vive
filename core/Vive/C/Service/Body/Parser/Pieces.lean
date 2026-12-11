@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Syntax
+import Vive.C.Mapped.Worker.Parser.Declarations
 
 /-! Shared pieces of the service statement grammar. Indices of
 pointer and value operands resolve through the C declarations. -/

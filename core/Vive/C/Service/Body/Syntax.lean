@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Banks.Calling
-import Vive.C.Mapped.Owners.Parser
-import Vive.C.Service.Execution
+import Vive.C.Mapped.Worker.Syntax
 import Vive.C.Storage.Control
 import Vive.C.Floating.Model
 import Vive.C.Storage.Cleanup
