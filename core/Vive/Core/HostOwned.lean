@@ -1,4 +1,4 @@
-import Vive.Core.Foreign
+import Vive.Core.IR.Declarations
 
 namespace Vive.Core.HostOwned
 
