@@ -1,6 +1,7 @@
 """Run the same expected byte frames through Reference and generated C."""
 import ctypes as ct
 from dataclasses import dataclass
+from itertools import zip_longest
 import os
 from pathlib import Path
 import subprocess
@@ -55,10 +56,16 @@ def check_native(image, prefix, frames, *, left=b"", right=b"", null_empty=False
         if f.name in with_output:
             call.argtypes += [ct.POINTER(ct.c_uint64)]
             args.append(ct.byref(word))
-        context = (index, f.name, f.words, tuple(map(len, inputs)))
+        context = f"byte frame {index}: {f.name} {f.words}, sizes {tuple(map(len, inputs))}"
         ok = call(*args)
-        assert ok == f.ok, (context, "status", ok, f.ok)
+        assert ok == f.ok, f"{context} expected ok={f.ok}, got {ok}"
         expected_word = 0xfeed if f.result is None else f.result
-        assert word.value == expected_word, (context, "word", word.value, expected_word)
+        assert word.value == expected_word, f"{context} expected word {expected_word}, got {word.value}"
         for view, (buf, expected) in enumerate(zip(buffers, (*f.reads, f.after))):
-            assert buf.raw == left + expected + right + b"\0", (context, "view", view)
+            actual = buf.raw
+            wanted = left + expected + right + b"\0"
+            if actual == wanted:
+                continue
+            for offset, (got, want) in enumerate(zip_longest(actual, wanted), start=-len(left)):
+                if got != want:
+                    raise AssertionError(f"{context} view {view} byte {offset} expected {want}, got {got}")
