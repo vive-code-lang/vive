@@ -894,6 +894,10 @@ checks the layout after substituting the caller's type arguments.
 - A `binding` names a method and its type tuple. A known nominal receiver
   propagates the implementation's duties through private forwarding calls.
   For example, a vector comparator can require `same_vector_dedup_items<P,T>`.
+- When a worker’s safety depends on its type arguments, `workerSafe` names
+  the visible procedure and the types to check. In the [two-worker example](../tests/integration/requirements/workers.vive),
+  the public interface names `inspect` and reports `selectedCall` on `pair`
+  for the private worker. `--within` names both workers.
 - A `selectedCall` names an application to check once its types are known.
   An exact override can replace a receiver or default and remove its duties.
   For a private choice, the public row names the enclosing public procedure.
