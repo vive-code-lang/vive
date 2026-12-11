@@ -37,12 +37,12 @@ private theorem canDecode :
   unfold resolveKeyOp
   dsimp only []
   split
-  case h_7 => exact ensures_throw _
+  all_goals try simp only [malformedInstruction,ensures_throw]
   all_goals
     try simp only [bind_assoc,pure_bind]
     apply ensures_bind.mpr
     intro i bound
-    repeat' readStep
+    readSteps
   all_goals intro local_
   all_goals simp only [LocalOp,KeyLower.keyOperand?,reduceCtorEq] at local_
   apply Ground.order

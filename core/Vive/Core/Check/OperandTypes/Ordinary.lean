@@ -20,10 +20,6 @@ private theorem Matched.visible (m : Matched d g) : Ensures (fun i => i < g.slot
   intro i hit
   exact ⟨(m.typed hit).1,(m.typed hit).2,(m.index (typed_index hit)).2⟩
 
-theorem Matched.refElem (m : Matched d g) : Ensures (fun t => g.ty i = .ref t) (Check.refElem d i) := by
-  simp only [Check.refElem,m.ty]
-  split <;> first | exact ensures_throw _ | apply (ensures_pure _).mpr; assumption
-
 private theorem Matched.prefixCell (m : Matched d g) :
     Ensures (fun (i,n,t) => i < g.slots.size ∧ g.ty i = .arrayPrefix n t) (Check.prefixCell d name) := by
   unfold Check.prefixCell

@@ -20,6 +20,9 @@ private theorem sequence {xs : List String} {nil : Result β} {cons : String →
     Ensures Q (@List.rec _ (fun _ => Result β) nil cons xs) := by
   cases xs <;> first | exact a | apply b
 
+private theorem reject_bind (msg : String) (k : α → Result β) :
+    (throw msg >>= k) = throw msg := rfl
+
 open Lean Meta Elab Tactic
 
 /-- Postcondition on a resolver branch with all of its bound arguments. -/
@@ -117,7 +120,7 @@ elab "readStep" rules:readRule* : tactic => withMainContext do
   let target ← getMainTarget
   unless target.isAppOf ``Ensures do throwError "expected a resolver postcondition"
   let action := target.appArg!
-  let split_ ← `(tactic| split <;> try simp only [bind_assoc,pure_bind])
+  let split_ ← `(tactic| split <;> try simp only [bind_assoc,pure_bind,reject_bind])
   if action.isAppOf ``Pure.pure then
     return ← evalTactic (← `(tactic| apply (ensures_pure _).mpr))
   let input := if action.isAppOf ``Bind.bind then action.appFn!.appArg! else action
@@ -131,12 +134,17 @@ elab "readStep" rules:readRule* : tactic => withMainContext do
       if (← resolveGlobalConstNoOverload decl) == fn then return ← evalTactic body
   evalTactic (← `(tactic| apply ensures_bind.mpr; intro _ _))
 
+/-- Remove unreachable continuations before splitting any decisions.
+    Keep the requested witnesses from successful operand reads. -/
+macro "readSteps" rules:readRule* : tactic => `(tactic| (
+  try simp only [bind_assoc,pure_bind,reject_bind,malformedInstruction]
+  repeat' readStep $rules*
+))
+
 /-- Retain the bounds and types established by lexical operand reads.
     Specific rules can refine an operand or handle a storage descriptor. -/
 macro "typedReads" m:ident rules:readRule* : tactic => `(tactic| (
-  try simp only [bind_assoc,pure_bind,malformedInstruction]
-  repeat' readStep
-    $rules*
+  readSteps $rules*
     (OperandScope.index => apply through (Matched.checkedIndex $m); rintro _ ⟨_,_⟩)
     (OperandScope.typed => apply through (Matched.checkedTyped $m); rintro _ ⟨_,_⟩)
     (OperandScope.word => apply through (Matched.checkedWord $m); intro _ _)
