@@ -80,12 +80,17 @@ private def acquire (c : Walk) (s : Site) (locals : Locals) (flow : Live)
   unless c.types.isResource ownerType && !c.types.isPending ownerType do
     problem c n.toSite "failure scope requires a synchronous owner acquisition" "S_SCOPE"
   let .result _ enclosingError := c.result | problem c s "failure scopes require a scalar Result return contract" "S_SCOPE"
-  unless errorType == enclosingError do problem c s "acquisition and enclosing error contracts must match exactly" "S_SCOPE"
+  unless errorType == enclosingError do
+    problem c s
+      s!"the acquisition's error type is '{errorType}'. This function expects '{enclosingError}'. Handle the acquisition with 'match'."
+      "S_SCOPE"
   if policy == .replace then
     let finalizer := (c.types.finalizer? ownerType).bind (fun name => c.types.signatures[name]?)
     if let some (.result _ cleanupError) := finalizer.map FunctionType.result then
       unless cleanupError == enclosingError do
-        problem c s "finalizer and enclosing error contracts must match exactly" "S_SCOPE"
+        problem c s
+          s!"the finalizer's error type is '{cleanupError}'. This function expects '{enclosingError}'. Choose 'using keep' to preserve the primary error."
+          "S_SCOPE"
   let after ← eval c locals flow e
   propagateExit c s after
   return extend c locals after n ownerType (some policy)
