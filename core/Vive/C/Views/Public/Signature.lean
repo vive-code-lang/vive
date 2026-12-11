@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Types
 import Vive.C.Views.Admission
-import Vive.C.Scalar.Tuple.Parser
+import Vive.C.Scalar.Adapter.Signature
 
 /-! A public view consists of a byte pointer and a size_t extent.
     Reading the signature fixes their position and mutability before

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Adapter.Signature
 import Vive.C.Scalar.Adapter.Syntax
 import Vive.C.Scalar.Expressions
-import Vive.C.Scalar.Function
 
 /-! Read scalar wrapper declarations, guarded refusals, and staged calls.
     A scalar wrapper passes one fresh local by address and copies it to
@@ -39,15 +39,6 @@ def arguments : List Variable → Tokens → Option (List Variable × Tokens)
     guard (v.name == name && !v.pointer)
     let (args, ts) ← arguments xs rest
     return ({v with pointer} :: args, ts)
-
-/-- Read the declaration and leave the wrapper body at its first instruction. -/
-def adapterStart (text : String) : Option (String × List Variable × Tokens) := do
-  let tokens ← Lexer.functionTokens text
-  let tokens := match tokens with
-    | .name "static" :: .name "inline" :: rest => rest
-    | _ => tokens
-  let (name, params, .symbol "{" :: rest) ← boolSignature .ordinary tokens | none
-  return (name, params, rest)
 
 /-- A wrapper stages its results in locals and tests the worker's status. -/
 def stagedCall : TokenReader (List Variable) := fun ts => do

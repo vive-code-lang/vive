@@ -15,41 +15,6 @@ namespace Vive.C.Scalar
 
 namespace Parser.Tuple
 
-structure ResultType where
-  macroName : String
-  tag : String
-  fields : List Variable
-
-/-- Parse the declaration guarded by the same macro in the header
-and implementation. Its fields are the initializer's destinations. -/
-def declaration (text : String) : Option (Option ResultType × Tokens) := do
-  match text.splitOn "\n" with
-  | first :: second :: rest =>
-    if !first.startsWith "#ifndef " then return (none,← Lexer.functionTokens text)
-    let macroName := first.drop 8
-    guard (second == "#define " ++ macroName)
-    let (header, "#endif" :: body) := rest.span (· != "#endif") | none
-    let tokens ← Lexer.tokenize (String.intercalate "\n" header)
-    let .name "struct" :: .name tag :: .symbol "{" :: .name "bool" :: .name "ok" :: .symbol ";" :: rest := tokens | none
-    let (fields,[.symbol "}", .symbol ";"]) := localDecls rest | none
-    guard (Lexer.identifier tag && decide (("ok" :: fields.map Variable.name).Nodup))
-    return (some ⟨macroName,tag,fields⟩, ← Lexer.functionTokens (String.intercalate "\n" body))
-  | _ => return (none, ← Lexer.functionTokens text)
-
-/-- Read the public declaration using the parameter grammar for this
-interface. A struct result must be the one guarded for this symbol. -/
-def functionWith (parameter : Tokens → Option (α × Tokens)) (text : String) :
-    Option (Option ResultType × String × List α × Tokens) := do
-  let (result,ts) ← declaration text
-  let ts := match ts with | .name "static" :: .name "inline" :: tail => tail | _ => ts
-  let ts ← match result,ts with
-    | none,.name "bool" :: tail => some tail
-    | some d,.name "struct" :: .name tag :: tail => if d.tag == tag then some tail else none
-    | _,_ => none
-  let (name,params,.symbol "{" :: ts) ← functionHeadWith parameter ts | none
-  if let some d := result then guard (d.macroName == "VV_RESULT_TYPE_" ++ name)
-  return (result,name,params,ts)
-
 def decline : Option ResultType → Tokens → Option Tokens
   | none, ts => falseReturn ts
   | some d, .name "return" :: .symbol "(" :: .name "struct" :: .name tag :: .symbol ")" ::
@@ -121,8 +86,6 @@ def publication (decl : Option ResultType) (outputs locals : List Variable) (ts 
 
 /-- Parse the complete word wrapper, binding comparison operands to
 input positions and each private result local to one destination. -/
-def signature (text : String) := functionWith (variable? .ordinary) text
-
 def body (decl : Option ResultType) (name : String) (params : List Variable) (ts : Tokens) : Option TupleAdapter := do
   let (xs,ptrs) := params.span (!·.pointer)
   guard (ptrs.all (·.pointer) && (decl.isNone || ptrs.isEmpty))

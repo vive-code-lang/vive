@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Public.Signature
 import Vive.C.Views.Public.Guards
+import Vive.C.Scalar.Tuple.Parser
 
 namespace Vive.C.Objects.Public
 open Scalar (Tokens)

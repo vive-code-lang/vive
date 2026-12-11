@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Parser.Signature
 import Vive.C.Mapped.Parser.Extent
+import Vive.C.Scalar.Tuple.Parser
 
 /-!
 # The complete C wrapper for mapped records
