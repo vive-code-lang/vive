@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.ActiveStep
 import Vive.Core.Reference.Scheduler.FrameStep
 import Vive.Core.Reference.Interleaving.Transfers
 import Vive.Core.Reference.Interleaving.Descriptors
@@ -65,16 +66,19 @@ private theorem ordinary_step {a : Activation}
     (before : Current p policy q (entrySlots q args) a.frame a.stack)
     (ins : a.frame.proc.code[a.frame.pc]? = some op) (plain : ordinary op = true)
     (ran : Scheduler.active p cfg policy a w = .ok (after,v)) : Tracks p policy q args after := by
-  unfold Scheduler.active at ran
-  dsimp only at ran
-  rw [hit ins] at ran
-  split at ran <;> try contradiction
+  have moved : Scheduler.advanceFrame p cfg policy a w = .ok (after,v) := by
+    cases active_step ran with
+    | frame step => exact step
+    | bank loc _ | protocol loc _ | choice loc | fork loc _ =>
+      rw [hit ins] at loc
+      cases loc
+      contradiction
   cases v
-  cases Scheduler.frame_step ran with
+  cases Scheduler.frame_step moved with
   | denied get =>
     rw [hit ins] at get
-    unfold Scheduler.allocation? at get
-    split at get <;> contradiction
+    obtain ⟨op,_,rfl,can⟩ := Scheduler.allocation_refusal get
+    cases op <;> contradiction
   | @stop result _ step =>
     cases result with
     | fault => exact .fault
@@ -86,23 +90,12 @@ private theorem gate_step {a : Activation}
     (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart yes no))
     (gate : serialGate a.frame.proc.decl.body[a.frame.pc]!.totalFork yes no)
     (ran : Scheduler.active p cfg policy a w = .ok (after,v)) : Tracks p policy q args after := by
-  cases allowed : (policy.admitParallel || a.frame.proc.decl.body[a.frame.pc]!.totalFork)
-  · obtain ⟨refused,conditional⟩ := Bool.or_eq_false_iff.mp allowed
-    simp [Scheduler.active,hit site,conditional,refused,pure,Except.pure] at ran
-    obtain ⟨rfl,_⟩ := ran
+  cases launch_step (hit site) ran with
+  | denied off =>
+    obtain ⟨refused,_⟩ := Bool.or_eq_false_iff.mp off
     obtain ⟨start,parents,path⟩ := before
     exact .active ⟨start,parents,rejected site refused path⟩
-  · simp only [Scheduler.active,hit site,← Bool.not_or,allowed,Bool.not_true,Bool.false_eq_true,if_false] at ran
-    obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-    obtain ⟨fork,ok,more⟩ := Result.bind_ok ran
-    obtain ⟨left,takeL,more⟩ := Result.bind_ok more
-    obtain ⟨right,takeR,more⟩ := Result.bind_ok more
-    obtain ⟨lp,foundL,putL⟩ := Result.bind_ok takeL
-    obtain ⟨rp,foundR,putR⟩ := Result.bind_ok takeR
-    cases putL
-    cases putR
-    obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok more
-    cases done
+  | started allowed ok foundL foundR _ =>
     cases site.symm.trans (ParallelReturn.site_calls _ _ _ ok).2.1
     exact .pending before ok (serial_start gate allowed) foundL foundR
       (.active ⟨_,.root,.entry⟩) (.active ⟨_,.root,.entry⟩)

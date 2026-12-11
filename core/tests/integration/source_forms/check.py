@@ -42,6 +42,17 @@ proc keep in result input:word ok = result:word err =
   return ok
 end
 """
+READ_METHOD = """method Lookup<T>(tag:T read x:word out?:word) ok = out err =
+private proc selected(tag:word read x:word out?:word) ok = out err =
+  add out tag x
+  return ok
+end
+bind Lookup<word> selected
+proc main in tag:word x:word out?:word ok = out err =
+  call Lookup tag x out ?
+  return ok
+end
+"""
 BORROW = """private record Box item:word
 proc choose(left right:ref<Box>, found?:ref<word>@left) ok = found:ref<word>@left err =
   ref.field found left item
@@ -73,6 +84,9 @@ def main():
         path.write_text("module dimensions;\n" + braced)
         actual = subprocess.check_output([VIVE, "run", path, "echo", "7"])
         assert json.loads(actual) == {"status": "ok", "result": 7}
+        path.write_text("fn three() -> :word = {(1 + 2)}\n")
+        actual = subprocess.check_output([VIVE, "run", path, "three"])
+        assert json.loads(actual) == {"status": "ok", "result": 3}
         reject(path, "places ? x:word\nfn f(take x) -> x\n  return\n", "expected a place name")
         reject(path, "places: word\nfn f()\n  let a b = =\n  return\n", "expected an identifier, found '='")
         reject(path, DIMS.replace("locals w h:word", "locals w\n  locals h:word"), "explicitly typed physical caller place")
@@ -107,6 +121,11 @@ end
         reject(path, "proc f(read x y:word) ok = err =\n  set x y\n  return ok\nend\n", "requires edit")
         reject(path, "proc f(edit x?:word) ok x err -\n  set x 7\n  return ok\nend\n",
                "edit input 'x' must be live")
+        path.write_text(READ_METHOD)
+        actual = subprocess.check_output([VIVE, "run", path, "main", "17", "25"], text=True)
+        assert json.loads(actual) == {"status": "ok", "result": 42}, actual
+        reject(path, READ_METHOD.replace("tag:word read x", "tag:word x"), "requires stronger access")
+        reject(path, READ_METHOD.replace("add out tag x", "set x tag\n  add out tag x"), "requires edit")
         path.write_text(REPEATED_INPUT)
         actual = subprocess.check_output([VIVE, "run", path, "keep", "42"], text=True)
         assert json.loads(actual) == {"status": "ok", "result": 42}, actual

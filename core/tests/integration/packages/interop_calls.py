@@ -1,0 +1,173 @@
+"""Check linked calls, recursion and the shared interface for each implementation."""
+import ctypes
+
+from check import run
+from mixed_check import command
+
+
+def renamed_edit(tmp):
+    """The edited slot follows both carriers of a product and changes only on refusal."""
+    p = tmp/'renamed'
+    p.mkdir()
+    (p/'vive.toml').write_text('''[package]
+name = "cursor"
+version = "1"
+[[module]]
+name = "cursor"
+interface = "interface.vive"
+core = ["step.vive"]
+[exports]
+"cursor.step" = "vive_step"
+''')
+    (p/'interface.vive').write_text('''module cursor;
+pub domain W = 0..18446744073709551615;
+pub record Pair { left: W; right: W; }
+pub sum Outcome { Hit(W), Miss }
+pub step(pair:Pair, edit offset:W) -> Outcome
+    exits ok(old) = Hit(old), err() = Miss;
+''')
+    (p/'step.vive').write_text('''implements step in a b pos old?
+  eq a b else miss
+  set old pos
+  return ok
+miss:
+  add pos pos 1
+  return err
+end
+''')
+    command('build', p, tmp/'cache', '-o', tmp/'cursor.so', error="edit input 'pos'")
+
+
+def package_recursion(tmp):
+    project = tmp / 'recursive'
+    project.mkdir()
+    (project / 'vive.toml').write_text("""[package]
+name="counts"
+version="1"
+[[module]]
+name="count"
+interface="interface.vive"
+core=["step.vive"]
+surface=["count.vive"]
+[exports]
+"count.countdown"="vive_count"
+""")
+    (project / 'interface.vive').write_text(
+        'module count; pub domain Word=0..18446744073709551615; step(n:Word)->Word; pub countdown(n:Word)->Word;')
+    (project / 'step.vive').write_text('implements step in n result?\n  call countdown n result ?\n  return ok\nend\n')
+    (project / 'count.vive').write_text(
+        'module count; implements countdown(n) { if n == 0 { return 0; } return step(n - 1) + 2; }')
+    cache = tmp / 'count-cache'
+    assert command('run', project, cache, '--entry', 'count.countdown', '--inputs', '13') == {
+        'status': 'ok', 'result': 26}
+    library = tmp / 'counts.so'
+    command('build', project, cache, '-o', library)
+    fn = ctypes.CDLL(str(library)).vive_count
+    word = ctypes.c_uint64
+    fn.argtypes = [word, ctypes.POINTER(word)]
+    fn.restype = ctypes.c_bool
+    result = word(0)
+    assert fn(13, ctypes.byref(result)) and result.value == 26
+
+
+def package_spawn_permission(tmp):
+    """Recheck a parallel worker when its shared interface drops spawn permission."""
+    project = tmp / 'parallel'
+    project.mkdir()
+    (project / 'vive.toml').write_text('[package]\nname="parallel"\nversion="1"\n'
+        '[[module]]\nname="workers"\ninterface="api.vive"\ncore=["body.vive"]\n')
+    interface = project / 'api.vive'
+    interface.write_text('module workers; pub domain W = 0..18446744073709551615; pub run(x:W) -> W !{spawn};')
+    (project / 'body.vive').write_text(
+        'proc idle in - ok - err -\n  return ok\nend\n'
+        'implements run in x y?\n  parallel idle | idle -> done done done done done\n'
+        'done:\n  set y x\n  return ok\nend\n')
+    cache = tmp / 'parallel-cache'
+    command('check', project, cache)
+    interface.write_text(interface.read_text().replace(' !{spawn}', ''))
+    command('check', project, cache, error='requires a spawn effect')
+
+
+def package_framed_peer(tmp):
+    """Resolve a framed call in its local module before assigning package link names."""
+    project = tmp / 'physical'
+    project.mkdir()
+    (project / 'vive.toml').write_text('[package]\nname="physical"\nversion="1"\n'
+        '[[module]]\nname="math"\ncore=["math.vive"]\n[exports]\n"math.inc"="vive_inc"\n')
+    (project / 'math.vive').write_text(
+        'proc identity in val x:word result?:word ok = result err =\n'
+        '  set result x\n  return ok\nend\n'
+        'proc inc in val x:word result?:word ok = result err =\n'
+        '  surface {\n    return identity(x) + 1;\n  }\nend\n')
+    assert command('run',project,tmp/'physical-cache','--entry','math.inc','--inputs','41') == {
+        'status':'ok','result':42}
+
+
+def package_generated_peer(tmp):
+    project = tmp / 'generated'
+    project.mkdir()
+    (project/'vive.toml').write_text('[package]\nname="neighbors"\nversion="1"\n'
+        '[[module]]\nname="math"\ncore=["ops.vive"]\n'
+        '[[module]]\nname="user"\ncore=["user.vive"]\n[exports]\n"user.score"="vive_score"\n')
+    provider = project/'family.vive'
+    provider.write_text("""arithmetic wrapping
+static table Offsets
+  left delta, right 7
+family Pair(name, step)
+  places: word
+  fn {name}_pair(?second, x, ?first) -> first second
+    first = x
+    second = x + step
+family Series(prefix, offsets=[(first, 7)], delta=4)
+  places: word
+  static for pos delta in offsets
+    fn {prefix}_{pos} x => x + delta
+  fn {prefix}_base x => x + delta
+""")
+    (project/'ops.vive').write_text("""import family.vive
+namespace lane
+static for side delta in [next 1, skip 2]
+  /*
+  instantiate Hidden()
+  */
+  static for pos step in Offsets
+    instantiate Pair({side}_{pos}, step)
+  instantiate Series(side, Offsets, delta)
+instantiate Series(fixed)
+""")
+    user = project/'user.vive'
+    user.write_text("""import math as m
+calls m.lane_next: left_pair left
+codes Keyword
+import math
+implements
+end
+places: word
+fn score(x) -> out
+  /*
+implements score in x out?
+  */
+  implements := Keyword::implements
+  guard implements == 2
+  a, b = left_pair(x)?
+  first, second = m.lane_skip_left_pair(18446744073709551615)?
+  guard left(x)? == b
+  guard m.lane_skip_left(18446744073709551615)? == second
+  guard m.lane_fixed_first(0)? == 7, m.lane_fixed_base(0)? == 4
+  guard second == 1
+  out = 10 *% a +% b
+""")
+    def score():
+        return command('run', project, tmp/'neighbors-cache', '--entry', 'user.score', '--inputs', '3')
+
+    assert score() == {'status': 'ok', 'result': 34}
+    original = provider.read_text()
+    provider.write_text(original.replace('left delta', 'left 2'))
+    assert score() == {'status': 'ok', 'result': 35}
+    provider.write_text(original)
+    user.write_text(user.read_text().replace('calls m.lane_next:', 'calls m.lane_skip:'))
+    assert score() == {'status': 'ok', 'result': 35}
+
+
+if __name__ == "__main__":
+    run(renamed_edit, package_recursion, package_spawn_permission, package_framed_peer, package_generated_peer)

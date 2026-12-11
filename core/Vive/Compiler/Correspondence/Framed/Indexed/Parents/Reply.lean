@@ -8,7 +8,7 @@ import Vive.Compiler.Correspondence.Framed.Indexed.Cells.Serial
     this resultant cell. -/
 namespace Vive.Compiler.Correspondence.Framed.Indexed.Parents
 open Core Reference
-open Region.Reference (Span)
+open Core.Reference.Machine (Span)
 open Frame.Order.Serial (Entry Visit Stack)
 variable {σ : Type}
 

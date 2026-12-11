@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Delimited
 import Vive.Surface.Frame.ByteTable
 import Vive.Surface.Frame.Arguments
 import Vive.Surface.Frame.Expressions.Lower
@@ -67,6 +68,12 @@ def localPlaces (compact := false) : Compile Unit := do
     let group ← syntaxP (localGroup compact)
     let ty ← group.ty?.mapM (localType group.first)
     if let some input := group.initial? then
+      if group.capture then
+        let value := match input with | .propagate _ e => e | e => e
+        let path ← hostPath? value
+        unless path.any (fun p => p.type matches .host _ | .hostSlice _) do
+          let n := group.first.text
+          problem group.first s!"view binds a host record or slice. Use '{n} :=' for a value or 'view, {n} :=' for two destinations."
       initializedPlace group.first ty input
       let shared := Expr.name group.first
       for n in group.rest do
@@ -87,18 +94,19 @@ def returns (site : Site) : Compile Unit := do
   let arm ← take
   unless arm.text == "ok" || arm.text == "err" do problem arm "expected return ok or return err"
   let sig := (← get).signature
-  let exit_ := if arm.text == "ok" then sig.ok else sig.err
-  let explicitNames := exit_.fields.filterMap fun s =>
-    if s.startsWith "@" || s.startsWith "%" then none else some ((s.splitOn ":").head!)
-  let available := (sig.exitFields exit_).map fun s => (s.splitOn ":").head!
   let mut writes : Array (String × String × Bool) := #[]
   if (← accept "(") && !(← accept ")") then
+    let exit_ := if arm.text == "ok" then sig.ok else sig.err
+    let nameOf := fun token => (Source.splitFields token ':').head!
+    let explicitNames := exit_.fields.filterMap fun token =>
+      if Source.hasMarker token '@' || Source.hasMarker token '%' then none else some (nameOf token)
+    let available := (exit_.tokens sig.entry).map nameOf
     repeat
       let t ← peek
       let dst ← if (← peekAt 1).text == "=" then do
         let n ← name
         expect "="
-        unless available.contains n.text || available.any (·.startsWith "%") do
+        unless available.contains n.text || available.any (Source.hasMarker · '%') do
           problem n s!"{n.text} is not present on the {arm.text} exit"
         pure n.text
       else match explicitNames[writes.size]? with

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Values
 import Vive.C.Views.Lanes.Window
 
 /-! Each lane loop has a full-group threshold, a partial-sum

@@ -16,7 +16,7 @@ structure Rule where
     The remaining terms must all denote unchanged homes. -/
 def Rule.reduce (r : Rule) (g : Form) (writes : List Nat) (k : Nat) : Option (List Form) :=
   let rest := g.plus r.after (-(k:Int))
-  if rest.untouched writes then
+  if rest.Untouched writes then
     let need := rest.plus r.before (-(k:Int))
     some (if r.needs.obvious then [need] else [need,r.needs])
   else none

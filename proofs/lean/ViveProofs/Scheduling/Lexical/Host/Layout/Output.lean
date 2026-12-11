@@ -39,8 +39,8 @@ private theorem read (ss : List Slot) (names : List String) (enc : Encoding) (ws
         · simpa [readFields,outputs,vacantParams,vacant,vis,pos] using next
         · simp only [Nat.add_zero,pos,Encoding.restored] at loc
           obtain ⟨w,source,h⟩ := loc
-          have value : readInteger slots (.reg i) = .ok w := by
-            simp [readInteger,liveAt,h,bind,pure,Except.bind,Except.pure]
+          have value : readScalar slots i = .ok w := by
+            simp [readScalar,ObjectCodec.raw?,liveAt,h,bind,pure,Except.bind,Except.pure]
           simp [readFields,vacantParams,bind,pure,Except.bind,Except.pure] at next
           simp [readFields,outputs,vacantParams,vacant,vis,pos,source,value,lbl,next,bind,pure,Except.bind,Except.pure]
 

@@ -19,7 +19,7 @@ theorem Builder.frame_header (b : Builder) (d : Proc) :
   unfold Builder.frame
   split <;> exact ⟨rfl,rfl⟩
 
-theorem Frames.read_eq (f : Frames visible) (b : Builder) :
+theorem Frames.read_eq (f : Frames visible d) (b : Builder) :
     f.read b = Caller.ofProc (b.frame visible) := by
   unfold Frames.read
   split
@@ -29,7 +29,7 @@ theorem Frames.read_eq (f : Frames visible) (b : Builder) :
     rw [←Caller.indexed_eq]
     simp [Caller.indexed,Builder.frame,more,Proc.slots]
 
-theorem Frames.actual_eq (f : Frames visible) (b : Builder) :
+theorem Frames.actual_eq (f : Frames visible d) (b : Builder) :
     f.actual b = (OperandScope.ofProc (b.frame visible)).callActual := by
   unfold Frames.actual
   split
@@ -40,13 +40,13 @@ theorem Frames.actual_eq (f : Frames visible) (b : Builder) :
     rw [←OperandScope.fromNames_eq b.positions slots]
     rfl
 
-theorem bindNames_keeps (hit : bindNames rs d visible callee site b tokens = .ok (last,names))
+theorem bindNames_keeps {frames : Frames visible d} (hit : bindNames rs frames callee site b tokens = .ok (last,names))
     (inv : Builder → Prop) (initial : inv b)
     (step : ∀ {before lit : Builder} {token root formal copy placed name},
       inv before → before.literal d site token = .ok (lit,root) →
       PlaceOperands.actual rs d site lit.toBuilder root (some formal) copy = .ok (placed,name) →
       inv {lit with toBuilder := placed}) : inv last := by
-  simp only [bindNames,bind_pure] at hit
+  simp only [bindNames,DeclaredSlots.eq_direct frames.declared,bind_pure] at hit
   apply forIn_inv hit (fun st => inv st.1) initial
   rintro ⟨token,formal⟩ _ st _ prior ok
   dsimp only at ok

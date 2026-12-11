@@ -159,7 +159,8 @@ private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
       pure s!"line:{pos.line+1}"
   let trials ← IO.ofExcept (params.getObjValAs? (Option (List String)) "trials")
   let shorten ← IO.ofExcept (params.getObjValAs? (Option Bool) "shorten")
-  return toJson (← inspect f.index.doc s.texts s.project name selector (trials.getD []) (shorten.getD false))
+  return toJson (← inspect f.index.doc s.texts s.project name selector
+    (trials.getD []) (shorten.getD false) s.provider.library?)
 
 /-- Validate a body replacement in the current editor overlay. The client
     receives a versioned WorkspaceEdit. This request never writes a file. -/

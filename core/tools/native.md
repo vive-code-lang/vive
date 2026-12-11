@@ -39,6 +39,11 @@ Both JSON observations should have `status` equal to `"ok"`, `channel.received` 
 
 ## Calling a Core procedure from C or Rust
 
+Choose an ASCII C name beginning with `vive_`, such as `vive_ordering`.
+If the generated unit includes the [frame runtime](../runtime/runtime.h),
+its declarations reserve names such as `vive_init` and `vive_pair_first`.
+Choose another export name or rename a conflicting C provider and its binding.
+
 This example calls the [index ordering procedure](../bench/defradb-ordering/ordering.vive) with one sort field and one matching index field. The two directions differ, so the procedure returns `2` for a reverse scan. The C return value indicates whether the procedure completed successfully. The output word carries its decision.
 
 <!-- vive:run -->

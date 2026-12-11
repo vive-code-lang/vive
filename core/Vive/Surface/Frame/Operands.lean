@@ -1,19 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Operands.Argument
 import Vive.Surface.Frame.Operands.Words
 import Vive.Surface.Frame.Operands.Paths
 import Vive.Surface.Syntax
 
 /-! Read frame arguments and results in the current lexical scope. -/
 namespace Vive.Surface.Frame
-
-/-- Only the base and index/count slots of a window are local references.
-    Field paths and type arguments otherwise preserve their source spelling. -/
-@[specialize] def mapArgument [Monad m] (read : String → m String) (s : String) : m String := do
-  if let [base,rest] := s.splitOn "[" then
-    if rest.endsWith "]" then
-      let indexes ← (rest.dropRight 1 |>.splitOn ",").mapM read
-      return (← read base) ++ "[" ++ String.intercalate "," indexes ++ "]"
-  read s
 
 /-- Only names visible in the caller can denote its existing storage.
     A compound or quoted operand can name a slot that no token reserved. -/
@@ -176,8 +168,10 @@ def parsePlaceOperand (operand : List String → Parse String) : Parse CallOpera
     and their existing selectors use the place grammar. -/
 def computedOperand? : Parse (Option Expr) := do
   unless (← get).logicalFrame && ![",",")"].contains (← Surface.peekAt 1).text do return none
-  let e ← Surface.expression
-  if [",",")"].contains (← Surface.peek).text && compoundOperand e then return some e
+  let group := (← Surface.peek).text == ".." && placeName (← Surface.peekAt 1).text
+  let e ← if group then Parser.argument true else Surface.expression
+  if [",",")"].contains (← Surface.peek).text &&
+      (compoundOperand e || (operandRange? e matches some (.fields ..))) then return some e
   return none
 
 def parseCallOperand (operand : List String → Parse String := parseWord) : Parse CallOperand := fun cursor =>

@@ -17,7 +17,7 @@ namespace ViveProofs.Renderer.Floating.Flow
 open Vive.Core Native Reference Reference.Machine
 open Vive.C.Scalar (Status Store)
 open Vive.C.Floating (Worker Platform)
-open FloatingC.Flow (Image Issued)
+open FloatingC.Flow (Image)
 open Arithmetic (AtPhysicalFrame)
 open Arithmetic.Floating (Prediction Completion successor reachable_floating)
 open Arithmetic.Floating.Sequence (Choose)

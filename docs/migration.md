@@ -22,6 +22,10 @@ a named default. A compound type such as `&Row@src` also denotes one unnamed
 result. Lists of success results and explicit `name:T` annotations keep
 their meaning.
 
+A dotted exit such as `-> left.Item` returns that member of the
+input group `left` when it exists. Write `-> :left.Item` to
+select the imported type of the same name.
+
 | Intent under `places: word` | Draft 490 | Write now |
 | --- | --- | --- |
 | Keep a word count called `bytes` | `-> bytes` | `-> bytes:word` |
@@ -62,6 +66,18 @@ A place already declared by name keeps its type. In
 `-> count:word ! count tag code:u8`, `count` is a word on both exits.
 Use `! count tag, code:u8` to keep `tag` a word too.
 
+### Name an input called `view`
+
+At the start of a logical `fn` or `signature` input group,
+`view n:word` now names one read-only input. To keep two names,
+write `view:word, n:word`. Ordinary inputs still default to read
+access. Use `view n` to override an inherited edit.
+
+Inside the procedure, `view row := group.rows[i]` borrows a host row.
+For two destinations named `view` and `x`, write `view, x := pair()?`.
+For two ordinary locals with the same initial value, write
+`let view x:T = value`.
+
 ### Keep nominal types when adopting built-in names
 
 Braced value modules accept `word`, `bool`, the signed and unsigned
@@ -83,6 +99,16 @@ If `Octet` is a named unsigned domain with bounds 0–255, `~x` still
 flips 64 bits before checking those bounds. To flip eight bits of an
 `x:Octet`, use `Octet(~u8(x))`. The built-in `u8` and the nominal
 `Octet` have equal bounds but different complement widths.
+
+### Type an ambiguous return
+
+Suppose `Fresh` names both a function returning `N` and a tag
+of `sum Choice { Fresh(N), Empty }`. Without a typed caller,
+draft 490 could infer `N` for `relay(n:N) { return Fresh(n); }`.
+The unresolved choice now reports `S_INFERENCE`.
+
+Use `relay(n) -> N => Fresh(n);` to call the function.
+Use `-> Choice` to construct the tagged value.
 
 ### Put a jump label on a separate line
 
@@ -128,6 +154,18 @@ import high as b
 fn get(): word = b.read()?
 ```
 
+### Qualify names shared by typed files
+
+With `import alpha.vive` and `import beta.vive`, draft 490 could
+pick the last module offering `value` and even bypass a private
+local procedure. A local name now wins. If no local name matches
+and both modules provide the procedure, the short call is ambiguous.
+
+Use `import alpha as a` and call `a.value(x)?` to select that
+module. For a type shared by two imports, use `a.Cell` or define
+`private type Cell = a.Cell`. A qualifier stays in the file
+that declares it.
+
 ### Disambiguate dependency paths
 
 Local declarations take precedence. Among dependencies, `import alpha.x`
@@ -155,6 +193,14 @@ Draft 490 could call a free generic `score` instead of a
 visible interface method. To keep that free call, write
 `score<Packet,word>(&p)?` for a reference receiver.
 
+### Honor a method’s read access
+
+If a Core method promises `read x:word`, repeat `read` on the
+corresponding input of every installed procedure. Keep the input
+unchanged on both exits. If the implementation needs scratch space,
+copy the input to a local. Writing the input and restoring it still
+requires edit access.
+
 ### Keep unsigned bit patterns explicit
 
 Without a typed operand or destination, a logical expression such as
@@ -171,6 +217,10 @@ an input of −1, bypassing the unsigned range check. A word now
 needs an explicit cast to a signed or narrower result. Use `= n`
 to keep signed widening, or `= i32(word(n)?)?` to check both ranges.
 For `fn f(n:u32): u16`, use `= u16(n)?` to check the narrower range.
+
+`word(1)` explicitly requests a word, even in a wrapping expression.
+For `v:u8` equal to 255, `word(1) +% v` now gives 256. Use
+`1 +% v` to keep the eight-bit wrap and get zero.
 
 In logical and physical expressions, a visible procedure named
 `word` takes precedence over the built-in conversion. If `word`
@@ -230,6 +280,10 @@ the constant.
 A table cell also sees template arguments. In `fragment Visit value`,
 use `fragment Visit {value}` to leave the caller’s bare `value`
 visible. Write `{value}` to substitute the argument.
+
+After `static let {k} = 9` and `static let k = 3`, `return {k}`
+now gives 9. Draft 490 could yield 3. Use `return k` to read the
+bare binding and keep 3.
 
 ### Pass fragment outputs explicitly
 
@@ -341,6 +395,12 @@ are 1 or 0, just as in C. One result keeps its scalar format. Zero or several re
 array. On refusal `result` is null. Earlier byte edits are still visible
 in `mutableBytes`. See [worked calls](../core/bench/host-results/README.md#compare-success-refusal-and-fault).
 
+For a procedure with `f32` or `f64` inputs, pass a decimal such
+as `1.5` or an exact bit pattern such as `bits:0x3fc00000` for
+`f32`. Floating results are unsigned IEEE bit patterns. Use
+`-0.0` for negative zero, or `"-0.0"` inside a JSON array.
+Your existing wrappers that pass and return integer bits still work.
+
 ### Read the status and the value
 
 For a braced value function, use `--entry NAME --inputs VALUE...`
@@ -356,6 +416,14 @@ frame and `result` can use the positional call.
 A typed call can return a record or a tagged value. A returned `Err`
 is a value on a successful call. A trap exits 1 without a value.
 For edited byte inputs, inspect `mutableBytes` even after a trap.
+
+If Core rejects a frame during `./vive surface check`, the command
+exits 2 with status `rejected`. Read `diagnostic.message`. Expect
+`S_CORE_REJECTED` in `diagnostic.code` and `core-admission` in
+`diagnostic.phase`.
+In `request` or `serve`, look inside `error`. Keep handling I/O
+or tool failures as `tool-error` on exit 3 with a top-level `message`.
+The ordinary `./vive check` exit is unchanged.
 
 ### Use bundled value modules
 
@@ -378,6 +446,14 @@ In a Surface package, keep `import std.order;` and select
 `std = { modules = ["std.order"] }` under `[dependencies]` in
 `vive.toml`. The dotted name selects the value module. An undotted
 dependency such as `"utf8"` selects the physical library.
+
+### Read wait reports
+
+`./dev coverage FILE NAME --waits` can report a local cycle
+in `firstUnsupported.reason`. If the worker cannot reach another
+interaction, fork or return, inspect its own loop before looking
+for a missing send or receive. A loop with a path to a return
+can still pass this check.
 
 ### Review stored method fingerprints
 
@@ -441,6 +517,13 @@ edits. If you export C through generated Core, [review the caller](#regenerate-c
 If you have only the old archive, obtain a rebuilt `.vpkg` from its
 publisher or keep using the compiler that matches the archive. Generating
 a new consumer alone cannot restore the missing slot descriptions.
+
+### Avoid runtime symbols in C
+
+When any linked method needs the [frame runtime](../core/runtime/runtime.h),
+its C declarations reserve names across the bundle. Rename a conflicting
+export such as `vive_init` to `vive_app_init` and update the caller.
+For a conflicting foreign function, rename the C provider and its binding.
 
 ### Ship the runtime headers together
 
@@ -554,6 +637,10 @@ A procedure of the same name takes precedence over a fragment.
 
 In a value module, `sum Choice { Empty, Item(N) }` still declares a type.
 You can use `sum` as a function, local or field name.
+
+After `import std.vector as v;`, `size(view xs) => v.len(xs);`
+infers the private helper’s resource and result types. Keep annotations
+on byte and word views, `edit` and `take` inputs, and owning results.
 
 ### Physical procedures
 

@@ -12,8 +12,7 @@ private fn reverse(edit out:Stream, data codes:bytes, edit rows:mutbytes)
     i -= 1
     letter = data[i]?
     if letter == 10 || letter == 13 continue
-    base = codes[letter & 31]?
-    rows[used] = base
+    rows[used] = codes[letter & 31]?
     used += 1
     col += 1
     if col == 60
@@ -29,15 +28,11 @@ private fn reverse(edit out:Stream, data codes:bytes, edit rows:mutbytes)
   invoke os_write_all_at out rows 0 used error ?
 
 fn reverse_complement(edit out:Stream, data:bytes)
-  capacity = 61 * 1024
-  invoke byte_buffer_zeroed capacity rows ?
-  on fail drop(rows)
+  using rows := byte_buffer_zeroed(61 * 1024)?
   start = 0
   while start < data.len
     first, stop = sequence_bounds(data, start)?
     header = first - start
     invoke os_write_all_at out data start header error ?
-    count = stop - first
-    invoke reverse(out, data[first,count], "?TVGHEFCDIJMLKNOPQYSAABWXRZ", rows)?
+    reverse(edit out, data[first,stop-first], "?TVGHEFCDIJMLKNOPQYSAABWXRZ", edit rows)?
     start = stop
-  drop rows

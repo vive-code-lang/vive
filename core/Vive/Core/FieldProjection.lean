@@ -1,4 +1,7 @@
-import Vive.Core.IR.Program
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Declarations
+import Vive.Core.IR.FieldLookup
+import Vive.Core.IR.Operation
 import Vive.Identifier
 
 namespace Vive.Core.FieldProjection
@@ -9,9 +12,8 @@ def field (records : List Record) (origin : LayoutSite) (ty : Ty) (name : String
   unless r.cases.isEmpty do throw s!"match a case of variant '{recordName}' before projecting its payload"
   if r.isHostOwned then throw s!"opaque host type '{recordName}' has no projected fields"
   unless r.canReadFieldAt origin name do throw s!"record '{recordName}' is private to its module"
-  let fields := r.fieldsAt args
-  let some i := fields.findIdx? (·.name == name) | throw s!"'{recordName}' has no field '{name}'"
-  return (i, fields[i]!.ty)
+  let some found := r.fieldType? args name | throw s!"'{recordName}' has no field '{name}'"
+  return found
 
 def resolve (records : List Record) (origin : LayoutSite) (base : Ty) (fields : List String) : Result (PlacePath × Ty) := do
   let (indirect,ty) := match base with | .ref t => (true,t) | t => (false,t)

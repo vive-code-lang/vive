@@ -426,7 +426,7 @@ edge drops only the anonymous owners that are still live there.
 <a href="../../surface/spec/SPEC.html#framed-refusal-cleanup">Scoped handler</a></p>
 <p>Surface storage-property reads resolve after Core type admission. The receiver selects the existing length or capacity operation, including the sparse store's live count and the extent of an exclusive child. A nominal record reads its declared field with the ordinary visibility and copy requirements.</p>
 <p>A copyable value record lowers to ordered scalar slots. An outcome uses a tag and storage for its widest alternative. Calls preserve independent snapshots, validate active fields and zero inactive padding. A transferred owning aggregate occupies one nominal Core place. Public entry transport depends on the selected signature. <a href="../../surface/spec/SPEC.html#s-record-001">Surface products</a></p>
-<p>Surface can infer a <a href="../../surface/spec/SPEC.html#s-infer-004">private value signature</a> when calls and bodies agree on exact copyable types for the result and each input passed by value. Inputs marked <code>view</code>, <code>edit</code> or <code>take</code> must be typed when the result is inferred. The lowered Core declaration must supply concrete types, modes and exits. An ordinary logical input also requires verified read-only access, including through callees and linked workers. The permission check can reject writing a value and then restoring it. Package interfaces carry the required input positions. See <a href="../../surface/spec/SPEC.html#s-module-023">composition by procedure</a> for the current rule and <a href="../../surface/tests/inference/private-call-graph/QUALIFIED.md">private call inference</a> for the earlier word-only study.</p>
+<p>Surface can infer a <a href="../../surface/spec/SPEC.html#s-infer-004">private value signature</a> when calls and bodies agree on exact copyable types for the result and each input passed by value. For an explicit <a href="../../surface/spec/SPEC.html#s-infer-008">resource view</a>, Surface can infer the nominal resource type independently. The helper must declare the type of each <code>edit</code> or <code>take</code> input. The lowered Core declaration must supply concrete types, modes and exits. An ordinary logical input also requires verified read-only access, including through callees and linked workers. The permission check can reject writing a value and then restoring it. Package interfaces carry the required input positions. See <a href="../../surface/spec/SPEC.html#s-module-023">composition by procedure</a> for the current rule and <a href="../../surface/tests/inference/private-call-graph/QUALIFIED.md">private call inference</a> for the earlier word-only study.</p>
 <h4 id="calls-across-package-boundaries">Calls across package boundaries</h4>
 <p>The Core package build profile admits a client against checked provider declarations. Entry and exit occupancy, returned-loan origins, required grants, method obligations and any callee facts used to admit a call are mandatory. Optional effect summaries and concrete body imports can improve generated code. An opaque compiled worker carries the same partial writes, refusal and fault behavior. New generic instances require a checked definition. <a href="../design/packages.md">Package format and build profile</a></p>
 <p>In a mixed package, <code>implements NAME in FORMALS</code> inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. <a href="../design/packages.md#mix-surface-and-core-procedures">Mixed package guide</a></p>
@@ -1037,8 +1037,10 @@ argument.</p>
   A trailing comma is optional. <code>()</code> is an empty entry.</li>
 <li><code>(read x y:word, out?:word)</code> requires both live inputs to pass
   the same readonly check as ordinary logical inputs. Core verifies
-  scalar effects on both exits, including calls. Non-scalar places
-  retain their resource and view rules.</li>
+  scalar effects on both exits, including calls. A method's installed
+  implementations must declare each promised read position. Core checks
+  their bodies after substitution. Non-scalar places retain their
+  resource and view rules.</li>
 <li><code>(edit state:State)</code> binds a live input for updates to the
   caller's place. Native exports pass an edited inline object by
   address and require it to stay live on both exits. They reject
@@ -2454,7 +2456,7 @@ have an empty list, so inspect the status. <code>RunReport.word</code> returns
 <code>some w</code> for exactly one reported word and <code>none</code> for an empty list or
 multiple results. Before execution, <code>runWords</code> requires a declaration
 with word formals and exactly one initially vacant result that is live on
-success. The positional CLI accepts integer and Boolean results in
+success. The positional CLI accepts integer, Boolean and floating results in
 declaration order. Every vacant formal must be live on success.
 On refusal the CLI publishes no results, even if a vacant formal
 is live on both exits.
@@ -4146,7 +4148,7 @@ have different options and observation formats.</p>
 </tr>
 <tr>
 <td><a href="../Vive/Compiler/HostCall/Command.lean">Positional</a></td>
-<td>Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status, decoded integer results on success and any edited byte regions.</td>
+<td>Defaults to 100,000 instructions and 1,048,576 live owner words plus buffer slots. Reports status, scalar results on success and any edited byte regions.</td>
 <td><code>--fuel N</code> sets the instruction budget, <code>--max-elements N</code> sets the allocation budget and <code>--deny-allocation N</code> refuses allocation attempt <code>N</code>, starting at zero.</td>
 </tr>
 </tbody>
@@ -4154,8 +4156,10 @@ have different options and observation formats.</p>
 <p>For a positional call, pass the procedure name followed by its live
 arguments in declaration order. Use decimal integers, <code>true</code> or <code>false</code>
 for Booleans, <code>hex:0123</code> for a byte view and <code>span:10,20</code> for a
-read-only word span. <code>hex:</code> and
-<code>span:</code> denote empty views. The driver checks integer domains. Fuel exhaustion reports a tool error. A
+read-only word span. <code>hex:</code> and <code>span:</code> denote empty views. The driver
+checks integer domains. An <code>f32</code> or <code>f64</code> input accepts a decimal
+rounded once at the declared precision or <code>bits:WORD</code> with an
+unsigned decimal or hexadecimal bit pattern of that width. Fuel exhaustion reports a tool error. A
 budget-based allocation refusal follows the procedure's ordinary failure
 edge. Native code uses the platform allocator. The reference service
 policy selects one schedule from those allowed by the formal model.</p>
@@ -4179,6 +4183,8 @@ loan checking. <a href="../../surface/README.md">Signature query</a></p>
 <p>The Core <code>declarations</code> command writes the checked interface to standard output and exits 0 on success. Source parse or type rejection exits 65 and reports its diagnostic on standard error. File or import I/O failure exits 1, and invalid command usage exits 2. A failed query yields no interface. <a href="../design/checked-declarations.md">Declaration command</a></p>
 <p>A positional call with one result returns <code>{"status":"ok","result":N}</code>
 on success. Boolean <code>false</code> publishes 0 and <code>true</code> publishes 1.
+An <code>f32</code> or <code>f64</code> publishes its complete IEEE encoding as an unsigned
+integer, including the sign of zero and any NaN payload.
 With zero or several results, <code>result</code> is an array in declaration order.
 Ordinary refusal returns <code>{"status":"err","result":null}</code>.
 On either exit <code>mutableBytes</code> contains one byte array per editable

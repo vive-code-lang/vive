@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Membership
 import Vive.Core.Native.ViewC.Ordinal.Flow
 import Vive.Core.Native.ViewC.Iteration.Capture
 import Vive.C.Views.Worker.Control
@@ -30,13 +31,20 @@ def inside (head : Nat) (dst : String) (b : Block) : Option (List Memo) → Bool
     | .increment i => name dst == C.label head && i.deltas == C.Views.Iteration.steps ms
     | _ => primary b && name dst != C.label head
 
+/-- Every edge into the region either passes its entry gate or stays
+    inside the region with an admitted source block. -/
+@[inline] def edgeFence (w : Worker) (labels : List String) (entry : String)
+    (pass : String → Bool) (stay : String → Block → Bool) :=
+  Analysis.withMembers labels.length labels fun member =>
+    w.blocks.all fun (src,b) => b.targets.all fun dst =>
+      !member dst || src == entry && pass dst || member src && stay dst b
+
 def fence (w : Worker) (labels : List String) (entry yes : String) (head : Nat) (cells : Option (List Memo)) :=
-  w.blocks.all fun (src,b) => b.targets.all fun dst =>
-    !labels.contains dst || src == entry && dst == yes || labels.contains src && inside head dst b cells
+  edgeFence w labels entry (· == yes) (fun dst b => inside head dst b cells)
 
 def indices (q : CheckedProc) (labels : List String) : List Nat :=
-  let names := labels.map name
-  (List.range q.code.size).filter fun i => names.contains (C.label i)
+  Analysis.withMembers q.code.size (labels.map name) fun member =>
+    (List.range q.code.size).filter fun i => member (C.label i)
 
 structure Region (q : CheckedProc) (w : Worker) where
   entry : String

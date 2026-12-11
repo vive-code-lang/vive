@@ -1,5 +1,5 @@
 import Vive.Core.ByteLayout
-import Vive.SourceSlots
+import Vive.SourceSlots.Names
 
 /-! Finite, named byte-layout parameters for ordinary map declarations. -/
 namespace Vive.Core

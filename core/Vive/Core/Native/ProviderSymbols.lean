@@ -3,6 +3,7 @@ import Vive.C.Word
 import Vive.Core.Optimize.Entries
 import Vive.Core.Foreign.Profile
 import Vive.Core.Native.HostABI.Interface
+import Vive.Core.Native.HostABI.Symbols
 import Vive.Core.Native.Prepare
 
 namespace Vive.Core.Native
@@ -74,13 +75,15 @@ private def runtimeFunctions : List String :=
     worker names or the IEEE environment, so resolve those on demand. -/
 structure ProviderRule where
   lowering : Lowering
+  frameRuntime : Bool
   entries : EntryIndex
   types : Thunk (Std.HashSet String)
   generated : Thunk (List (Optimizer.Workers.Frame × String))
   ieee : Thunk Bool
 
-def Lowering.providerRule (l : Lowering) (exported : String) : ProviderRule where
+def Lowering.providerRule (l : Lowering) (exported : String) (frameRuntime : Bool) : ProviderRule where
   lowering := l
+  frameRuntime
   entries := l.graph.entryIndex exported
   types := Thunk.mk fun _ => l.layout.typeIndex
   generated := Thunk.mk fun _ => l.workerFrames.zip (l.graph.procs.map (l.symbol ·.decl.name))
@@ -95,6 +98,8 @@ def ProviderRule.check (rule : ProviderRule) (symbol : String) (shape : Provider
     throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
   if rule.entries.contains symbol then
     throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
+  if rule.frameRuntime && shape != .header && HostABI.frameRuntimeSymbol symbol then
+    throw s!"foreign C symbol '{symbol}' is reserved by the native runtime"
   if fpRuntimeSymbol symbol && rule.ieee.get then
     throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
   if runtimeFunctions.contains symbol ||
@@ -126,10 +131,11 @@ where
         check symbol shape
         go check rest ((symbol,shape)::seen) (names.insert symbol shape)
 
-def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (String × Provider)) := do
+def checkForeignSymbols (l : Lowering) (exported : String) (frameRuntime := l.frames.runtime) :
+    Result (List (String × Provider)) := do
   let calls ← providerCalls l.graph
   let rows := calls ++ l.layout.storageProviders
   if rows.isEmpty then return []
-  Provider.collect (l.providerRule exported).check rows
+  Provider.collect (l.providerRule exported frameRuntime).check rows
 
 end Vive.Core.Native

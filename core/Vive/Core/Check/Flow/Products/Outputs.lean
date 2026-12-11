@@ -57,6 +57,7 @@ theorem Matched.pack_out (h : Matched c g) (schema : Schema g) (types : HasOpera
     collected action
   obtain ⟨roots,hit,_⟩ := source_pack named ran
   have own := h.named dst _ _ named hit
+  change c.names.resolve _ = .ok roots at hit
   rw [own]
   rcases schema.root_shape (Bounded.pack types).1 (Typing.fields_own types.1.2) own with ⟨a,rfl⟩ | ⟨a,b,rfl⟩
   all_goals

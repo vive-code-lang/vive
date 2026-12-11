@@ -108,7 +108,7 @@ At offset 1 only three bytes remain. The policy handles `Short` and successfully
 {"status":"ok","result":0}
 ```
 
-The paired implementation test also selects a Core policy for the same interface and checks both callers against the same cases. [Paired test](../core/tests/integration/packages/mixed_check.py) · [mixed package guide](../core/design/packages.md#mix-surface-and-core-procedures)
+The paired implementation test also selects a Core policy for the same interface and checks both callers against the same cases. [Paired test](../core/tests/integration/packages/interop_policies.py) · [mixed package guide](../core/design/packages.md#mix-surface-and-core-procedures)
 
 ### Repair a provider prototype
 
@@ -146,6 +146,11 @@ record layouts. Core checks the selected implementation in the linked program.
 ## Direct runtime scalar export
 
 A standalone scalar export has three names. `--entry sum_to` selects the Surface function, `emit-core-export` names the Core procedure `surface_export` by default, and `nativeC export` accepts a C symbol such as `vive_sum_to`. A framed procedure keeps its authored name by default. Use `--export-name` to choose a different Core name. For both forms, `emit-core-export --map FILE` records the selected name in `core_entry`. A private operation or duty emitted by `emit-core-unit` records its private Core name in the same field. [Export commands](BUILDING.md) · [naming rule](spec/SPEC.md#s-export-001)
+
+For an `f32` or `f64` procedure slot, the C status interface and
+borrowing Rust binding carry unsigned 32-bit or 64-bit IEEE encodings.
+`run` publishes the same bits for each floating result.
+[Floating calls](../core/design/ieee/README.md#call-a-floating-procedure)
 
 With a Core provider, choose an export name outside its public procedures.
 If the provider exports `surface_export`, pass another name with `--export-name`.

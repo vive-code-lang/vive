@@ -54,7 +54,7 @@ def publicationGraph (p : Checked) (prepared : Option Checked := none) : Result 
   let (selected, _, _) ← AdmissionInstances.prepare p instances (p.procs.map (·.decl))
   return selected
 
-abbrev DescribeMember := Proc → CheckedProc → Bool → List Requirements.Use → Member
+abbrev DescribeMember := Proc → CheckedProc → Bool → List Requirements.Use → SavedFrame → Member
 
 /-- Workers that dispose of stored resources must remain reachable when an
     imported caller's body is omitted. -/
@@ -82,11 +82,11 @@ def describeMember (p : Checked) (dependencies : List Unit) (names : List String
   let guarded := names.filter fun n => policies.isolation.blocked.contains n && !policies.workers.blocked.contains n
   let effectsByResource := Core.Effects.published ⟨graph,byName,policies.isolation⟩ guarded
   let abis : WorkerABIs graph := {byName, inputs, flags, grants, policies, banked, bankWrites}
-  return fun source q withoutRefusal requirements =>
+  return fun source q withoutRefusal requirements frame =>
     let n := source.name
     let signature := {Admission.header source with location := source.location}
     let abi := abis.entry n (workerSymbol p.records q ⟨n,[]⟩) effectsByResource[n]?
-    { signature, withoutRefusal, body := some (Body.pack q), abi, requirements
+    { signature, withoutRefusal, body := some (frame.body q), abi, requirements
       calls := calls q ++ cleanup.getD n []
       effects := if summaries then some (effects.published n abi.symbol) else none
       retained := abi.retained, mayFault := abi.mayFault, workerSafe := abi.workerSafe }
@@ -104,13 +104,27 @@ def admissionProgram (program : Program) (origins : Std.HashMap String String)
       {p with linkageOrigin := origins[p.name]?, args}}
 
 def publishRow (describe : DescribeMember) (hidden : Std.HashSet String)
-    (requirements : Requirements.Table) (row : Admission.Row) : Member :=
+    (requirements : Requirements.Table) (row : Admission.Row)
+    (frame := SavedFrame.capture row.member.checked) : Member :=
   let m := row.member
-  let entry := describe m.signature m.checked m.withoutRefusal (requirements.getD m.signature.name [])
+  let entry := describe m.signature m.checked m.withoutRefusal (requirements.getD m.signature.name []) frame
   if hidden.contains m.signature.name then
     {entry with signature := {entry.signature with isPrivate := true},
                 body := entry.body.map fun b => {b with decl := {b.decl with isPrivate := true}}}
   else entry
+
+/-- The archive and the editor memo share the same cleanup rows and occupancy masks. -/
+def publicationRows (describe : DescribeMember) (hidden : Std.HashSet String)
+    (req : Requirements.Table) (saved : Saved) (rows : List Admission.Row) :=
+  (rows.map fun row =>
+    let frame := SavedFrame.capture row.member.checked
+    (publishRow describe hidden req row frame, cacheEntry saved row frame)).unzip
+
+theorem publicationRows_eq (describe : DescribeMember) (hidden : Std.HashSet String)
+    (req : Requirements.Table) (saved : Saved) (rows : List Admission.Row) :
+    publicationRows describe hidden req saved rows =
+      (rows.map (publishRow describe hidden req), rows.map (cacheEntry saved)) := by
+  apply Prod.ext <;> simp [publicationRows, List.map_map, Function.comp_def]
 
 /-- Publish only the keys absent from the package's imported providers. -/
 def freshImplementations (old : Option ProcedureBindings) (row : ProcedureBindings) : ProcedureBindings :=
@@ -185,12 +199,13 @@ def admitDeclared (identity : String) (previous : MemoSnapshot) (origins : Std.H
   let p := snap.checked
   let rows := snap.rows
   let describe ← describeMember p dependencies (rows.map (·.member.signature.name)) snap.selected summaries
-  let members := rows.map (publishRow describe hidden snap.requirements)
+  let published := publicationRows describe hidden snap.requirements saved rows
+  let members := published.1
   let own := Std.HashSet.ofList (headers.filterMap (·.file))
   let methods := publishMethods p.methods deps.methods
   let residents := p.residentEdits.filter fun (n,_) => (deps.residents.lookup n).isNone
   let image := {headers, slices := snap.slices, members, methods, residents, records := p.records.filter (own.contains ·.origin)}
-  let cache := rows.map (cacheEntry saved)
+  let cache := published.2
   let dependencies := rows.map fun row =>
     (row.member.checked.decl.name, {
       calls := row.inputs.calls.map (·.1.name)
@@ -214,7 +229,9 @@ def refresh (unit : Unit) (dependencies : List Unit) : Result Unit := do
   let p ← link (unit :: dependencies)
   let byName := p.proceduresByName
   let describe ← describeMember p dependencies (unit.members.map (·.signature.name))
-  let members := unit.members.map fun m => describe m.signature byName[m.signature.name]! m.withoutRefusal m.requirements
+  let members := unit.members.map fun m =>
+    let q := byName[m.signature.name]!
+    describe m.signature q m.withoutRefusal m.requirements (SavedFrame.capture q)
   return {unit with members}
 
 end Vive.Compiler.Package

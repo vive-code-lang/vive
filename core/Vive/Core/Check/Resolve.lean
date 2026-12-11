@@ -45,7 +45,7 @@ def resolveLine (p : Program) (d : OperandScope) (labels : Std.HashMap String Na
   | ["branch", yes, no] => return .step .choice (← label yes) (← label no)
   | ["jump", target] => return .jump (← label target)
   | ws =>
-    let (words, suffix) := ws.span (fun s => s != "->" && s != "else")
+    let (words, suffix) := Continuation.split ws
     let op ← resolvePrimitive p d line words
     (← Continuation.parse suffix).resolve op label next
 

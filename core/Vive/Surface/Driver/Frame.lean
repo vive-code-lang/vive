@@ -163,7 +163,7 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) (mapped
           failAt path (Site.atPosition d.header.number 1) "S_DUPLICATE" s!"bundle symbol {target} already exists"
         pure (Export.render target #[dep,forward d target])
       else product i out n none
-      return (productJson p).mergeObj (json [("entry",n),("api",← IO.ofExcept (api i (some n)))])
+      return (productJson p mapped).mergeObj (json [("entry",n),("api",← IO.ofExcept (api i (some n)))])
     return json [("entries",.arr rows),("bindings",json []),("profile","frame"),("core_admission","checked")]
   | "check" => return json [("status","checked"),("profile","frame"),("core_admission","checked"),
       ("functions",toJson (i.root.declarations.filter (·.procedure.isSome)).size)]
