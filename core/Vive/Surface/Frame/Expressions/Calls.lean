@@ -245,11 +245,147 @@ private def Evaluator.callInput (eval : Evaluator) (t : Token) (callee : Callabl
     return ← resolve (".".intercalate (n.text :: fields))
   eval.input a (some ((← get).shapes.inputType a f hint)) hint
 
+/-- Until the call starts, refusal must release each computed take input.
+    At the call edge only owners promised back on refusal need cleanup. -/
+private structure TemporaryOwner where
+  formal : String
+  site : Site
+  place : String
+
+private def TemporaryOwner.dropOnRefusal (owner : TemporaryOwner) : Compile Unit :=
+  closeOnExit owner.site ["drop",owner.place] false
+
+private structure SuppliedInputs where
+  names : Std.HashMap String String
+  windows : Std.HashMap String String
+  residents : Residents
+  owners : Array TemporaryOwner
+
+private def Evaluator.captureInputs (eval : Evaluator) (t : Token) (callee : Callable)
+    (args : Array Expr) (hints : Std.HashMap String String) : Compile SuppliedInputs := Observe.group do
+  let mut owners : Array TemporaryOwner := #[]
+  let mut residents : Residents := {}
+  let mut names : Std.HashMap String String := {}
+  let mut windows : Std.HashMap String String := {}
+  let mut views : Callables.ViewReads := {}
+  let mut saved : WindowCaptures := {}
+  let last ← lastInputEdit args id
+  let mut changes : Option InputEdits := none
+  for h : i in [:args.size], f in callee.inputs do
+    let mut a := args[i]
+    if let .window root site first count := a then
+      if let some selected := Callables.selectedWindow? root then
+        a := .window selected site first count
+    if let some producer := producer? a then
+      a ← eval.selectProducer a producer
+      -- The temporary denotes the result. Calling the producer may have
+      -- changed a cut captured by an earlier window argument.
+      saved := {}
+    a := ((← get).bufferWindows.cut? f.type a).getD a
+    let (arg,mode) := inputOperand a
+    let bits := (← bitField? bindingType a).isSome
+    let range := if bits then none else some arg
+    let indexed := (fieldPath (residentRoot arg)).1 matches .index ..
+    let shared := mode == "&" && f.type.any (·.startsWith "ref<")
+    let sibling := indexed && (shared || (mode.isEmpty && (range matches some (.window ..)))) &&
+      args.any (editsResident arg shared)
+    if let some view ← windowOperand? t callee f mode arg eval.coordinateInput then
+      names := names.insert f.name view
+      if mayEdit arg then saved := {}
+      continue
+    if (indexed && mode == "edit") || sibling then
+      let (next,bounds) ← residents.add eval.coordinateInput t callee f arg mode (i < last) saved
+      residents := next
+      saved := bounds
+      names := names.insert f.name f.name
+      continue
+    if let some (.window root site first count) := range then
+      unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
+        problem (site.token "[") "expected a window argument with offset and count"
+      discard <| callInputPlace? t callee f a.site arg mode
+      let projected := (root matches .window ..) || (← heldDescriptor? root).isSome || (← byteProjection? root).isSome
+      let name ← if projected then
+        eval.value (if mode == "edit" then .unary (a.site.token "edit") root else root)
+      else if let some path ← sharedSequence? root (f.type.getD "") eval.coordinateInput then pure path else do
+        let place ← resolvePlace (site.token "[") root
+        captureUse place.root (callee.mode f)
+        pure (String.intercalate "." (place.root :: place.fields))
+      if mayEdit root then saved := {}
+      let receiver := if projected then .name (root.site.token name) else root
+      let width := windowCount receiver name count
+      let (value,next) ← windowActual eval.coordinateInput name first width (i < last) saved
+      saved := next
+      names := names.insert f.name name
+      windows := windows.insert f.name value
+      continue
+    if mayEdit a then saved := {}
+    let hint := callee.inputHint f <|> hints[f.name]?
+    let temporary ← if mode.isEmpty && (computedInput arg || bits) && callee.mode f == .take then do
+      if let some v ← eval.application? arg hint none then pure (some v)
+      else
+        let ty ← hint.elim (bindingType arg) pure
+        some <$> eval.value arg (some (← freshSlot ty))
+    else pure none
+    let v ← if let some n := temporary then pure n
+      else eval.callInput t callee f a arg mode hint
+    let copyWord ← if callee.logical || f.byValue || !mode.isEmpty then pure false
+      else match f.type with
+        | some ty => pure (ty == "word")
+        | none => pure ((← placeType v).all fun ty => ty.isEmpty || ty == "word")
+    let mut snap? := none
+    if mode.isEmpty && i < last && !(← get).calls.parameters.isEmpty then
+      if let some ty := (← placeType v).filter (← get).calls.abstractInput then
+        let edits ← changes.elim (InputEdits.collect (← get).path (editedOperands none) args) pure
+        changes := some edits
+        if i < edits.getD (some v) 0 then snap? := some ty
+    let value ← if copyWord || snap?.isSome then Observe.read v do
+      let tmp ← freshSlot (snap?.getD "word")
+      emit arg.site [if copyWord then "set" else "dup",tmp,v]
+      pure tmp
+      else if mode.isEmpty then hold arg v (i < last) else pure v
+    if mode.isEmpty then
+      let s ← get
+      views := views.add s.calls callee f s.types value i
+    names := names.insert f.name value
+    if temporary.isSome then
+      let s ← get
+      unless (← placeType value).any (s.calls.canForget s.shapes) do
+        let owner : TemporaryOwner := ⟨f.name,a.site,value⟩
+        owner.dropOnRefusal
+        owners := owners.push owner
+  -- A later operand can edit the parent. Open the loans after it finishes.
+  for (_,formal,ty) in views.windows do
+    let dst ← openWholeView t.toSite (names.get! formal) ty
+    names := names.insert formal dst
+  return {names,windows,residents,owners}
+
+private def publishSuccess (t : Token) (callee : Callable) (success : List Source.Formal)
+    (names : Std.HashMap String String) (destinations : Array String)
+    (expected : Option String) : Compile (Array String) := do
+  -- A taken input returned on success still occupies the caller's original
+  -- place. Stage it before tuple assignments can overwrite another result.
+  let published ← success.toArray.mapM fun f => do
+    let src := names.get! f.name
+    unless f.live do return src
+    let dst ← resultSlot t.toSite ((← placeType src).getD (f.type.getD "word"))
+    emit t.toSite ["move",src,dst]
+    return dst
+  if let #[result] := published then
+    let dst := destinations[0]?
+    if let some (ty,promotion) ← callee.resultPromotion? (← get).shapes placeType result dst expected then
+      let out ← dst.elim (freshSlot ty) pure
+      match promotion with
+      | .integer domain => integerInto t.toSite (some domain) out result
+      | .boolWord => emit t.toSite ["bool-word",out,result]
+      return #[out]
+  if destinations.isEmpty then return published
+  for (src,dst) in published.zip destinations do publishResult t.toSite dst src
+  return destinations
+
 def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option (Array Destination))
     (expected : Option String := none)
     (test? : Option TestedCall := none) : Compile (Array String) := do
   let ⟨t,_,callee⟩ := call
-  let inputs := callee.inputs
   let args ← call.operands
   let hints ← if !callee.typeParams.isEmpty then do
     let results ← match dests with
@@ -259,121 +395,19 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
     pure <| s.calls.nestedHints callee args.toList s.shapes
       (fun n => s.shapes.placeType? s.types (s.path n)) results
   else pure {}
-  let mut actuals := #[]
-  let mut fresh := #[]
   -- A result may borrow a later input, so evaluate all supplied actuals
   -- before allocating vacant result storage and substituting loan origins.
   let declared := (← get).newlyDeclared
   let enclosing := (← get).closing
-  let (names,windows,residents,owners) ← Observe.group do
-    let mut owners := #[]
-    let mut residents : Residents := {}
-    let mut names : Std.HashMap String String := {}
-    let mut windows : Std.HashMap String String := {}
-    let mut views : Callables.ViewReads := {}
-    let mut saved : WindowCaptures := {}
-    let mut i := 0
-    let last ← lastInputEdit args id
-    let mut changes : Option InputEdits := none
-    for f in inputs do
-      let mut a := args[i]!
-      if let .window root site first count := a then
-        if let some selected := Callables.selectedWindow? root then
-          a := .window selected site first count
-      if let some producer := producer? a then
-        a ← eval.selectProducer a producer
-        -- The temporary denotes the result. Calling the producer may have
-        -- changed a cut captured by an earlier window argument.
-        saved := {}
-      a := ((← get).bufferWindows.cut? f.type a).getD a
-      let (arg,mode) := inputOperand a
-      let bits := (← bitField? bindingType a).isSome
-      let range := if bits then none else some arg
-      let indexed := (fieldPath (residentRoot arg)).1 matches .index ..
-      let shared := mode == "&" && f.type.any (·.startsWith "ref<")
-      let sibling := indexed && (shared || (mode.isEmpty && (range matches some (.window ..)))) &&
-        args.any (editsResident arg shared)
-      if let some view ← windowOperand? t callee f mode arg eval.coordinateInput then
-        names := names.insert f.name view
-        if mayEdit arg then saved := {}
-        i := i+1
-        continue
-      if (indexed && mode == "edit") || sibling then
-        let (next,bounds) ← residents.add eval.coordinateInput t callee f arg mode (i < last) saved
-        residents := next
-        saved := bounds
-        names := names.insert f.name f.name
-        i := i+1
-        continue
-      if let some (.window root site first count) := range then
-        unless (← get).cursor.logicalFrame && (mode.isEmpty || mode == "edit") do
-          problem (site.token "[") "expected a window argument with offset and count"
-        discard <| callInputPlace? t callee f a.site arg mode
-        let projected := (root matches .window ..) || (← heldDescriptor? root).isSome || (← byteProjection? root).isSome
-        let name ← if projected then
-          eval.value (if mode == "edit" then .unary (a.site.token "edit") root else root)
-        else if let some path ← sharedSequence? root (f.type.getD "") eval.coordinateInput then pure path else do
-          let place ← resolvePlace (site.token "[") root
-          captureUse place.root (callee.mode f)
-          pure (String.intercalate "." (place.root :: place.fields))
-        if mayEdit root then saved := {}
-        let receiver := if projected then .name (root.site.token name) else root
-        let width := windowCount receiver name count
-        let (value,next) ← windowActual eval.coordinateInput name first width (i < last) saved
-        saved := next
-        names := names.insert f.name name
-        windows := windows.insert f.name value
-        i := i+1
-        continue
-      if mayEdit a then saved := {}
-      let hint := callee.inputHint f <|> hints[f.name]?
-      let temporary ← if mode.isEmpty && (computedInput arg || bits) && callee.mode f == .take then do
-        if let some v ← eval.application? arg hint none then pure (some v)
-        else
-          let ty ← hint.elim (bindingType arg) pure
-          some <$> eval.value arg (some (← freshSlot ty))
-      else pure none
-      let v ← if let some n := temporary then pure n
-        else eval.callInput t callee f a arg mode hint
-      let needed ← if callee.logical || f.byValue || !mode.isEmpty then pure false
-        else match f.type with
-          | some ty => pure (ty == "word")
-          | none => pure ((← placeType v).all fun ty => ty.isEmpty || ty == "word")
-      let mut snap? := none
-      if mode.isEmpty && i < last && !(← get).calls.parameters.isEmpty then
-        if let some ty := (← placeType v).filter (← get).calls.abstractInput then
-          let edits ← changes.elim (InputEdits.collect (← get).path (editedOperands none) args) pure
-          changes := some edits
-          if i < edits.getD (some v) 0 then snap? := some ty
-      let value ← if needed || snap?.isSome then Observe.read v do
-        let tmp ← freshSlot (snap?.getD "word")
-        emit arg.site [if needed then "set" else "dup",tmp,v]
-        pure tmp
-        else if mode.isEmpty then hold arg v (i < last) else pure v
-      if mode.isEmpty then
-        let s ← get
-        views := views.add s.calls callee f s.types value i
-      names := names.insert f.name value
-      if temporary.isSome then
-        let s ← get
-        unless (← placeType value).any (s.calls.canForget s.shapes) do
-          -- A later operand can refuse before the callee takes anything.
-          closeOnExit a.site ["drop",value] false
-          owners := owners.push (f.name,a.site,value)
-      i := i+1
-    -- A later operand can edit the parent. Open the loans after it finishes.
-    for (_,formal,ty) in views.windows do
-      let dst ← openWholeView t.toSite (names.get! formal) ty
-      names := names.insert formal dst
-    return (names,windows,residents,owners)
-  let mut names := names
+  let ⟨places,windows,residents,owners⟩ ← eval.captureInputs t callee args hints
+  let mut names := places
   let callee ← inferResultStorage residents t callee names dests expected
   let formals := callee.frame.formals
   let success := callee.successResults
   if let some test := test? then
-    for (key,site,_) in owners do
-      if success.any (·.name == key) then
-        problem (site.token key) s!"bind '{key}' before this test and pass it with 'move' to recover it on success"
+    for owner in owners do
+      if success.any (·.name == owner.formal) then
+        problem (owner.site.token owner.formal) s!"bind '{owner.formal}' before this test and pass it with 'move' to recover it on success"
     for (key,n) in test.outputs do names := names.insert key n
     declareCallOutputs t callee formals (formals.map fun f => names.get! f.name)
   let start := (← get).locals.size
@@ -398,6 +432,8 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
     freshScalarTuple success targets (env.locals.size - start) (fun f => env.isScalar (storage f).ty)
   let reuse := if env.singleVisit then Callables.freshResults targets declared env.newlyDeclared
     else ⟨fun _ => freshTuple⟩
+  let mut actuals := #[]
+  let mut fresh := #[]
   for f in formals do
     if f.live then actuals := actuals.push (windows.getD f.name (names.get! f.name))
     else if test?.isSome then actuals := actuals.push (← resolveArgument (names.get! f.name))
@@ -416,10 +452,10 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
       actuals := actuals.push tmp
   let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
   -- At the call, keep only the temporaries the refusal exit returns.
-  if owners.any (fun (key,_,_) => !failure.contains key) then
+  if owners.any (fun owner => !failure.contains owner.formal) then
     modify fun s => {s with closing := enclosing}
-    for (key,site,place) in owners do
-      if failure.contains key then closeOnExit site ["drop",place] false
+    for owner in owners do
+      if failure.contains owner.formal then owner.dropOnRefusal
   -- Only a refusal from the call goes to the test. Keep the surrounding
   -- cleanup active for operands and unwind returned temporaries before branching.
   let edge ← match test? with
@@ -443,27 +479,7 @@ def Evaluator.lowerCall (eval : Evaluator) (call : ResolvedCall) (dests : Option
     mark t.toSite ok
   unless owners.isEmpty do modify fun s => {s with closing := enclosing}
   if test?.isSome then return #[]
-  let results := success.toArray.map fun f => names.get! f.name
-  -- A taken input returned on success still occupies the caller's original
-  -- place. Stage it before tuple assignments can overwrite another result.
-  let mut published := results
-  for (f,pos) in success.zipIdx do
-    if f.live then
-      let dst ← resultSlot t.toSite ((← placeType results[pos]!).getD (f.type.getD "word"))
-      emit t.toSite ["move",results[pos]!,dst]
-      published := published.set! pos dst
-  if let #[result] := published then
-    let dst := destinations[0]?
-    if let some (ty,promotion) ← callee.resultPromotion? (← get).shapes placeType result dst expected then
-      let out ← dst.elim (freshSlot ty) pure
-      match promotion with
-      | .integer domain => integerInto t.toSite (some domain) out result
-      | .boolWord => emit t.toSite ["bool-word",out,result]
-      return #[out]
-  if dests.isSome then
-    for (src,dst) in published.zip destinations do publishResult t.toSite dst src
-    return destinations
-  return published
+  publishSuccess t callee success names destinations expected
 
 /-- A frame operand carries a textual place path. Recover an explicit
     byte projection before resolving the callee's input permissions. -/
