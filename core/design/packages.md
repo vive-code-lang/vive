@@ -396,6 +396,24 @@ read(view input:Bytes, index:Word) -> Read
 
 An immediate Surface `match` follows the two Core successors. Storing the result keeps its tag and payload. A Surface implementation must establish that only the declared constructors can escape. A Core implementation promising a Boolean or numeric domain must establish its range. Reference and host exports check raw inputs at the boundary. Rejected inputs leave writable views and output pointers untouched. A checked subview borrows the original backing storage across a call and releases the borrow on either exit. See the [Surface rules](../../surface/spec/SPEC.md), [Core rules](../spec/SPEC.md) and [independent boundary cases](../tests/integration/packages/mixed_oracle.py).
 
+A Core caller must establish the range of the word it passes to a
+value function. For a parameter declared in `0..7`, write
+`guard x <= 7` before `return m.id(x)?`. Converting to a narrow
+integer and back to a word can lose the bound during admission.
+
+For a signed domain such as `-8..7`, the word encodes a negative
+value in two’s complement. Keep the call in each branch so the
+checker can see which interval applies. The [signed domain example](../tests/integration/packages/interop_calls.py)
+uses a value module named `units` and this caller.
+
+```vive
+import units as m
+fn send(x:word) -> word
+  if x >= 0xffff_ffff_ffff_fff8 return m.id(x)?
+  guard x <= 7
+  return m.id(x)?
+```
+
 ### Publish source templates
 
 List files under `templates` in the package manifest to make their named

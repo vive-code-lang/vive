@@ -168,5 +168,26 @@ implements score in x out?
     assert score() == {'status': 'ok', 'result': 35}
 
 
+def signed_domain_calls(tmp):
+    """Each branch proves one interval of the sign-extended input word."""
+    p = tmp / 'signed'
+    p.mkdir()
+    (p / 'vive.toml').write_text('[package]\nname="pair"\nversion="1"\n'
+        '[[module]]\nname="units"\nsurface=["units.vive"]\n'
+        '[[module]]\nname="reader"\ncore=["body.vive"]\n')
+    (p / 'units.vive').write_text("module units; pub domain Item = -8..7; pub id(x:Item) -> Item => x;")
+    body = p / 'body.vive'
+    header = 'import units as m\nfn send(x:word) -> word\n'
+    high = 2**64 - 8
+    body.write_text(header + '  return m.id(x)?\n')
+    command('check', p, tmp / 'cache', error=f'0..7 or {high}..word.max')
+    body.write_text(header + '  if x >= 0xffff_ffff_ffff_fff8 return m.id(x)?\n  guard x <= 7\n  return m.id(x)?\n')
+    for x in (7, 8, high - 1, high):
+        result = command('run', p, tmp / 'cache', '--entry', 'reader.send', '--inputs', str(x))
+        ok = x in (7, high)
+        assert result['status'] == ('ok' if ok else 'err') and result['result'] == (x if ok else None)
+
+
 if __name__ == "__main__":
-    run(renamed_edit, package_recursion, package_spawn_permission, package_framed_peer, package_generated_peer)
+    run(renamed_edit, package_recursion, package_spawn_permission, package_framed_peer, package_generated_peer,
+        signed_domain_calls)
