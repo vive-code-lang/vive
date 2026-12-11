@@ -59,6 +59,7 @@ def main (args : List String) : IO UInt32 := do
   let [providerFile,snapshotFile] := args
     | throw (IO.userError "usage: WordPropertyTransport.lean CHECKED_CORE_PROVIDER INTERFACE_JSON")
   let direct <- Provider.Catalog.load (System.FilePath.mk providerFile)
+  let amended (p : Provider.Procedure) := {direct with procedures := direct.procedures.insert p.name (.ok p)}
   let wire <- IO.ofExcept (Json.parse (<- IO.FS.readFile (System.FilePath.mk snapshotFile)))
   let decoded <- IO.ofExcept (Provider.Catalog.ofJson wire)
   let original <- checkBase direct
@@ -89,18 +90,18 @@ def main (args : List String) : IO UInt32 := do
       "wire route lost a conditional/method/fault/nominal obligation or explanation"
     -- Negative-only restrictions on a genuine checked frame, never a fake happy provider.
     let altered := {original with requirements := original.requirements ++ [expected]}
-    let directCatalog := {direct with procedures := direct.procedures.insert "map_insert" altered}
+    let directCatalog := amended altered
     let (_,directSelected) <- IO.ofExcept (directCatalog.select "map_insert" #[.word,.word])
     require (directSelected.requirements == [expected]) "direct residual authority changed"
   refuse direct #[.ref .word,.word] "supply exactly its explicit Core word type arguments"
   let unknown := {original with keyParams := ["Missing"]}
-  refuse {direct with procedures := direct.procedures.insert "map_insert" unknown} #[.word,.word]
+  refuse (amended unknown) #[.word,.word]
     "key bound names an unknown type parameter"
   let ordered := {original with orderParams := ["K"]}
-  refuse {direct with procedures := direct.procedures.insert "map_insert" ordered} #[.word,.word]
+  refuse (amended ordered) #[.word,.word]
     "constrained Core families require a separate binding"
   let floating := {original with floatParam? := some "K"}
-  refuse {direct with procedures := direct.procedures.insert "map_insert" floating} #[.word,.word]
+  refuse (amended floating) #[.word,.word]
     "constrained Core families require a separate binding"
   -- Malformed procedure rows are recorded lazily, not rejected as a whole catalog.
   let malformed <- IO.ofExcept (Json.parse "{\"kind\":\"mysteryAuthority\",\"type\":{\"kind\":\"parameter\",\"name\":\"K\"}}")

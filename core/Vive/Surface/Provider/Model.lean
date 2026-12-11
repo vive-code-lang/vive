@@ -15,30 +15,27 @@ structure Access where
   hosts : Bool := true
   deriving Inhabited, Repr
 
-/-- Only public declarations in the checked provider interface are visible. -/
+/-- Every public declaration reserves its name. A saved signature can fail
+    to decode without preventing a client from selecting other declarations. -/
 structure Catalog where
   access : Access := {}
-  procedures : Std.HashMap String Procedure := {}
-  nominals : Std.HashMap String Nominal := {}
+  procedures : Std.HashMap String (Except String Procedure) := {}
+  nominals : Std.HashMap String (Except String Nominal) := {}
   nominalOrder : Array String := #[]
-  procedureErrors : Std.HashMap String String := {}
-  nominalErrors : Std.HashMap String String := {}
   deriving Inhabited
 
 def Catalog.ofInterface (i : Core.Declarations.Interface) : Catalog :=
-  { procedures := Std.HashMap.ofList (i.procedures.map fun p => (p.name,p))
-    nominals := Std.HashMap.ofList (i.nominals.map fun n => (n.name,n))
+  { procedures := Std.HashMap.ofList (i.procedures.map fun p => (p.name,.ok p))
+    nominals := Std.HashMap.ofList (i.nominals.map fun n => (n.name,.ok n))
     nominalOrder := (i.nominals.map (·.name)).toArray }
 
 def Catalog.findProcedure (c : Catalog) (name : String) : Except String Procedure := do
-  if let some why := c.procedureErrors[name]? then throw s!"{name}: {why}"
   let some p := c.procedures[name]? | throw s!"{name}: no public Core procedure with this name"
-  return p
+  p.mapError fun why => s!"{name}: {why}"
 
 def Catalog.findNominal (c : Catalog) (name : String) : Except String Nominal := do
-  if let some why := c.nominalErrors[name]? then throw s!"{name}: {why}"
   let some n := c.nominals[name]? | throw s!"{name}: no public Core nominal with this name"
-  return n
+  n.mapError fun why => s!"{name}: {why}"
 
 inductive ResultShape where
   | words (okWidth errWidth : Nat)
