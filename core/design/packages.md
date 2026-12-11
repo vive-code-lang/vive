@@ -1325,12 +1325,13 @@ each hot caller.
 A call such as `convert(1, x)?` may need just one branch of a
 shared worker. A word operation on two literals, such as `16 >> 3`,
 also supplies a known input on its successful exit. After planning
-loops, Vive groups calls by their known inputs. If each group takes
-one forward success path, preserves its inputs and returns one
-fresh scalar, the planner counts the remaining word operations and
-guards. A guard may branch directly to refusal. A group reduced to
-copies or literals costs one step. All groups together must fit the
-unit’s budget.
+loops, Vive [groups calls](../Vive/Core/Optimize/ContextCalls/Groups.lean)
+by their known inputs. If each group takes one forward success path,
+preserves its inputs and returns one fresh scalar, the
+[import planner](../Vive/Core/Optimize/ContextCalls/Price.lean)
+counts the remaining word operations and guards. A guard may branch
+directly to refusal. A group reduced to copies or literals costs one
+step. All groups together must fit the unit’s budget.
 
 For instance, `bits_spread_lanes(x 5)?` can become part of a loop
 over packed words even when another caller supplies a variable width.
@@ -1741,7 +1742,7 @@ The public parameters and results still follow the C layout rules. Inline calls
 retain alignment and overlap checks. A typed entry checks how many
 complete elements fit from the given address before multiplying the
 count by the element size. An empty view may have a null address.
-The [range proof](../Vive/Core/ByteRanges/AddressWord.lean)
+The [`elements_open_iff` proof](../Vive/Core/ByteRanges/AddressWord/Extent.lean)
 relates this count limit to opening the exact byte range. On a flat
 target with equal address and count widths and null at zero, unsigned
 `0 - address` counts bytes through the last address. It gives null
@@ -4252,8 +4253,8 @@ checker builds each group of 64 bits once and skips empty groups in a
 wide frame. Later changes update just the relevant group. The
 [occupancy proof](../Vive/Core/Check/Flow/Presence.lean)
 relates both operations to the state of each slot. When
-a mask needs more than 64 bits, the writer stores just the words that
-changed since the preceding instruction. [The decoder restores every
+a mask needs more than 64 bits, the [image writer](../Vive/Compiler/Package/Image.lean)
+stores just the words that changed since the preceding instruction. [The decoder restores every
 mask](../Vive/Compiler/Package/MaskDeltas.lean). Existing archives with
 full masks remain readable. To share a checked body with an older
 compiler that cannot read `xor64`, pack it with that compiler. Native

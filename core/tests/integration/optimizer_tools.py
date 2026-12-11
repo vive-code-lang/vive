@@ -181,6 +181,18 @@ def edit_anonymous_result(tmp):
     assert run['match'] and run['native']['result'] == 14
 
 
+def edit_call_policy(tmp):
+    source = tmp/'reader.vive'
+    source.write_text('private foreign trusted threadsafe nounwind proc read_fd c reader effect read@fd in fd:word ok = err =\n'
+                      'proc entry in fd:word ok = err =\n  call read_fd fd ?\n  return ok\nend\n')
+    saved = tmp/'reader.vir'
+    opt('repro', source, 'entry', '--out', saved)
+    edit = ('edit', saved, '--at', '0', '--out', saved, '--replace')
+    assert 'isolated call' in opt(*edit, '  call.isolated\tread_fd fd', fail=True)
+    opt(*edit, 'call.permit[read@fd] read_fd with fd')
+    opt('replay', saved, '--through', 'input')
+
+
 def host_probes(tmp):
     opus = CORE/'tests/fixtures/media/opus.vive'
     packet = 'hex:4f707573486561640102380180bb0000000000'
@@ -379,6 +391,7 @@ def main():
         word_guards(tmp)
         word_instructions()
         edit_anonymous_result(tmp)
+        edit_call_policy(tmp)
         partitioned_bounds(tmp)
         window_calls(tmp)
         repeated_byte_results(tmp)

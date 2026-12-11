@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Substitution
 import ViveProofs.Parser.Family.Lines.Text
 
 /-! Positional binding inserts only the actual arguments of the
     application. Even repeated names cannot introduce a line break. -/
 namespace ViveProofs.Parser.Family
-open Vive.Surface.Frame (ExpandedRow DeclarationFamily DeclarationFamilies)
 namespace Lines
 open Std (HashMap)
 

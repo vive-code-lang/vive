@@ -11,10 +11,10 @@ open scoped Pass.Recursion
 
 def parseDomain (n : Token) : Parse DeclValue := do
   expect "="
-  if let some bounds := Intrinsic.integer? (← peek).text then
+  if let some rep := Intrinsic.integer? (← peek).text then
     discard take
     expect ";"
-    return .domain bounds.lo bounds.hi
+    return .domain rep.lower rep.upper
   let low ← signedNumber
   let high ← if ← accept ".." then signedNumber else pure low
   expect ";"

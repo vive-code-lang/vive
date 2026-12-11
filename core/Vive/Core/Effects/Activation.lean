@@ -14,8 +14,9 @@ private theorem Matches.join (h : Matches env s v) (outgoing : Matches env out r
   | cons a rest ih => cases a; exact ih (h.set _ (outgoing.slot _))
 
 theorem Matches.restore (h : Matches env s v) (r : Matches env out returned) (args : List Nat) :
-    Matches env (restore s args out) (Reference.restoreArgs v args returned) :=
-  h.join r args.zipIdx
+    Matches env (CallSlots.restore s args out) (Reference.restoreArgs v args returned) := by
+  rw [← CallSlots.restore_eq]
+  exact h.join r args.zipIdx
 
 theorem Matches.views (h : Matches env s v) (parents : List (Nat × Reference.ByteView)) :
     Matches env (erase s (parents.map Prod.fst)) (Reference.restoreParents parents v) := by
@@ -24,19 +25,20 @@ theorem Matches.views (h : Matches env s v) (parents : List (Nat × Reference.By
   | cons item _ ih => cases item; exact ih (h.set _ (Known.opaque _ _))
 
 theorem Matches.gather (h : Matches env s v) (args : List Nat) :
-    Matches env (gather s args) ((args.map fun i => v[i]!).toArray) := by
-  refine ⟨by simp [Control.gather],?_⟩
+    Matches env (CallSlots.gather s args) ((args.map fun i => v[i]!).toArray) := by
+  rw [← CallSlots.gather_eq]
+  refine ⟨by simp,?_⟩
   intro i
   by_cases inside : i < args.length
-  · rw [getElem!_pos _ _ (by simpa [Control.gather] using inside),
+  · rw [getElem!_pos _ _ (by simpa using inside),
         getElem!_pos _ _ (by simpa using inside)]
-    simpa [Control.gather] using h.slot args[i]
-  · rw [getElem!_neg _ _ (by simpa [Control.gather] using inside)]
+    simpa using h.slot args[i]
+  · rw [getElem!_neg _ _ (by simpa using inside)]
     exact Known.opaque _ _
 
 theorem Matches.prepare (h : Matches env s v)
     (ok : Reference.prepareCall v args ws = .ok (some (values,parents))) :
-    Matches env (erase (Control.gather s args) (ws.map (·.position))) values ∧
+    Matches env (erase (CallSlots.gather s args) (ws.map (·.position))) values ∧
       parents.map Prod.fst = (ws.map (·.position)).reverse := by
   obtain ⟨children,rfl,keys,kept⟩ := Reference.prepare_views ok
   exact ⟨keys ▸ (h.gather args).views children,kept⟩
@@ -97,7 +99,7 @@ theorem Tracks.initial (size : env.inputs.size = q.decl.args.length) :
 
 theorem Tracks.call (h : Tracks env t f stk)
     (ready : Reference.prepareCall f.slots args ws = .ok (some (input,parents))) :
-    Tracks env (t.call q args (gather t.active.slots args) y n ws)
+    Tracks env (t.call q args (CallSlots.gather t.active.slots args) y n ws)
       (Reference.Machine.frame q input)
       (⟨{f with slots := Reference.moveArgs f.slots args},args,parents,y,n⟩::stk) := by
   obtain ⟨same,kept⟩ := h.current.slots.prepare ready

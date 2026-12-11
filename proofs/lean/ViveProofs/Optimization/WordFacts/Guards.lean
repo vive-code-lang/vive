@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.SSA.WordFacts.Query
 import Vive.Core.SSA.WordFacts.Transfer
 
 /-! A word fact refined along a comparison applies to the dynamic

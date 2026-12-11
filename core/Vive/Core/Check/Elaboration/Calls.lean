@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Check.Elaboration.Builder
 import Vive.Core.Check.Arguments
 import Vive.Core.Check.ResultSlots
@@ -112,10 +113,10 @@ def materializeArgs (records : List Record) (callee : Proc) (name : String) (typ
     (line : Line) (pc : Nat) (edge : Continuation) (b : Builder) (operands : List Operand) : Result CallArgs := do
   let mut args : CallArgs := {builder := b}
   -- Byte windows of one lender must share a descriptor for separation checks.
-  let roots := Thunk.mk fun _ => callee.args.foldl (init := ({} : Std.HashSet String))
+  let roots := deferredIndex fun _ => callee.args.foldl (init := ({} : Std.HashSet String))
     fun seen arg => arg.roots.foldl (·.insert ·) seen
   let bound := (operands.zip callee.args).zipIdx
-  let last := Thunk.mk fun _ => ResultSlots.latest byteOutput bound
+  let last := deferredIndex fun _ => ResultSlots.latest byteOutput bound
   for ((operand,formal),pos) in bound do
     let current := args.builder
     match operand with
@@ -212,12 +213,19 @@ def materializeArgs (records : List Record) (callee : Proc) (name : String) (typ
     let (i,w) ← actual n pos
     return .place n i w
 
+/-- A mixed module can supply an inferred procedure after parsing the
+    caller. Suggest a local case only after final procedure resolution. -/
+private def calleeIssue (p : Program) (scope : ProcedureScope) (d : Proc) (name reason : String) :=
+  if !scope.names.contains name && p.records.any (fun r => r.origin == d.origin && r.cases.any (·.1 == name)) then
+    s!"{reason}. To construct this case, annotate the destination with its variant type"
+  else reason
+
 def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
     (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
     (matchResults : Std.HashSet String) (frames : Frames visible := .ofProc visible) : Result Builder := do
   let ⟨spec,source,edge⟩ := invocation
   let (name,spelled) ← readTarget d.params line spec
-  let callee ← scope.resolveCall d.layoutSite name
+  let callee ← (scope.resolveCall d.layoutSite name).mapError (calleeIssue p scope d name)
   let tokens ← source.bind name (ValueInputs.bindings d) callee.args.length
   let (b,boundNames) ← bindNames p.records d frames.scope callee line b tokens
   let operands ← frames.operands b boundNames

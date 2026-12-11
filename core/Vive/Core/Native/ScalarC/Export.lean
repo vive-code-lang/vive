@@ -2,6 +2,7 @@
 import Vive.C.Export
 import Vive.C.Scalar.Adapter
 import Vive.Core.Native.ScalarC.Unit
+import Vive.Core.Typing
 
 /-! Inspect a public scalar export against the selected Core signature.
     The parsed wrapper names its own worker. Read that definition from

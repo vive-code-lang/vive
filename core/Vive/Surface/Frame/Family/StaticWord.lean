@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CodeColumns.Cells
 import Vive.Surface.Frame.Family.Directive
-import Vive.Surface.Frame.Family.Cells
+import Vive.Surface.Frame.Family.Paths
 import Vive.Surface.Frame.Family.Declarations
 import Vive.Surface.Frame.Logical.CodeScope
 import Vive.Surface.Frame.Logical.Rows
@@ -122,7 +122,7 @@ def prepare (path : String) (ts : Array Token) (site : Site) : Except String (Ar
     Qualified reads and selected family lengths use the enclosing vocabulary. -/
 def named (books : DeclarationFamily.BookSource) (path : String) (ts : Array Token) (site : Site) :
     Except String Int := do
-  let ts ← prepare path ts site
+  let ts ← prepare path (selectOperands ts) site
   unless ts.any (·.text.contains ':') do return ← value books path ts site
   let codes ← Logical.CodeScope.atPath path (books.get.mapError fun msg => (site,msg))
   let words ← codes.resolveWith path ts (some (column codes))

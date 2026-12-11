@@ -63,8 +63,9 @@ theorem known_reads (site i msg q t z) : Reads (Elaboration.known site i msg) q 
 theorem known_value (h : Reads (known site i msg) q t z) : (q.store.typeOf i).1 = some t :=
   ((known_reads ..).mp h).1
 
-@[infer_steps] theorem incompatible_keeps (s a b) : Preserving (incompatible (α := α) s a b) :=
-  Preserving.error ..
+@[infer_steps] theorem incompatible_keeps (s a b) : Preserving (incompatible (α := α) s a b) := by
+  unfold incompatible
+  retains_types
 
 @[infer_steps] theorem known_keeps (s v m) : Preserving (known s v m) := by
   unfold known

@@ -65,6 +65,6 @@ theorem Labels.unique (h : Labels g) : (keys g).Nodup := by
 theorem Labels.work (h : Labels g) (link : linkGraph g lib = .ok out) : Headers.UniqueNames (workList out.units) := by
   have pairs := List.Pairwise.sublist (Effects.Link.work_names out.units) ((Effects.Link.linked_keys link).symm ▸ h.unique)
   intro a mem b hit eq
-  exact Effects.Link.unique_key _ _ pairs (Array.mem_toList.mpr mem) (Array.mem_toList.mpr hit) eq
+  exact Effects.Link.unique_array_key pairs mem hit eq
 
 end ViveProofs.Inference.Origins.Mixed

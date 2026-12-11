@@ -8,31 +8,22 @@ namespace Vive.Core.TypeGrowth
 def Within (ids : IDs) := ∀ v ∈ ids, ids[v]! < ids.size
 
 private theorem interned : x ∈ intern ids v ↔ x = v ∨ x ∈ ids := by
-  unfold intern
-  by_cases h : ids.contains v
-  · rw [if_pos h]
-    exact ⟨.inr,fun k => k.elim (fun e => e.symm ▸ h) id⟩
-  · rw [if_neg h,Std.HashMap.mem_insert,beq_iff_eq,eq_comm (a := v) (b := x)]
+  rw [intern,Std.HashMap.mem_insertIfNew,beq_iff_eq,eq_comm (a := v) (b := x)]
 
 private theorem within (ok : Within ids) : Within (intern ids v) := by
   unfold intern
-  split <;> try exact ok
-  rename_i absent
-  have notHere : v ∉ ids := absent
   intro key mem
-  rw [Std.HashMap.getElem!_insert,Std.HashMap.size_insert,if_neg notHere]
+  rw [Std.HashMap.getElem!_insertIfNew]
   split
-  · omega
-  rename_i other
-  have found := (Std.HashMap.mem_insert.mp mem).resolve_left other
-  have prior := ok key found
-  omega
+  · rename_i fresh
+    rw [Std.HashMap.size_insertIfNew,if_neg fresh.2]
+    omega
+  · rename_i prior
+    exact Nat.lt_of_lt_of_le (ok key (Std.HashMap.mem_of_mem_insertIfNew' mem prior))
+      Std.HashMap.size_le_size_insertIfNew
 
-private theorem intern_size (ids) (v) : (intern ids v).size ≤ ids.size + 1 := by
-  unfold intern
-  split
-  · omega
-  · rw [Std.HashMap.size_insert]; split <;> omega
+private theorem intern_size (ids) (v) : (intern ids v).size ≤ ids.size + 1 :=
+  Std.HashMap.size_insertIfNew_le
 
 private theorem numbered (es : List Edge) (ids : IDs) (ok : Within ids) :
     let all := es.foldl endpoints ids
@@ -57,14 +48,18 @@ private theorem numbered (es : List Edge) (ids : IDs) (ok : Within ids) :
     · subst x; exact ⟨keep _ (by simp [next,endpoints,interned]),keep _ (by simp [next,endpoints,interned])⟩
     · exact tail _ later
 
-theorem size (es : List Edge) : (index es).size ≤ 2*es.length := by
-  simpa [index] using (numbered es {} (by simp [Within])).2.1
+private theorem numbering (es : List Edge) :
+    Within (index es) ∧ (index es).size ≤ 2 * es.length ∧ ∀ e ∈ es, e.src ∈ index es ∧ e.dst ∈ index es := by
+  obtain ⟨inside,bound,_,ends⟩ := numbered es (Std.HashMap.emptyWithCapacity es.length) (by simp [Within])
+  exact ⟨inside,by simpa [index] using bound,ends⟩
+
+theorem size (es : List Edge) : (index es).size ≤ 2*es.length := (numbering es).2.1
 
 theorem present (h : e ∈ es) : e.src ∈ index es ∧ e.dst ∈ index es :=
-  (numbered es {} (by simp [Within])).2.2.2 _ h
+  (numbering es).2.2 _ h
 
 theorem index_bound (h : v ∈ index es) : (index es)[v]! < (index es).size :=
-  (numbered es {} (by simp [Within])).1 _ h
+  (numbering es).1 _ h
 
 private theorem connect_size : (connect ids out e).size = out.size := by simp [connect]
 

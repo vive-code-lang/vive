@@ -21,8 +21,8 @@ structure Declarations where
   scope : Program
   origin : Option String
 
-private def carriers (types : Vive.Surface.TypeEnv) (modules : List Vive.Source.Module) : Result (List Record) := do
-  let source : Vive.Source.Module := {file := none,declarations := Vive.Surface.Ownership.declarations types}
+private def carriers (m : Vive.Surface.CheckedModule) (modules : List Vive.Source.Module) : Result (List Record) := do
+  let source : Vive.Source.Module := {file := none,declarations := Vive.Surface.Ownership.declarations m}
   let (all,_) ← Vive.Frontend.packageDeclarations [source] modules
   return all.program.records
 
@@ -47,7 +47,7 @@ def Text.declarations : Text → Result Declarations
   | .client t => do
     let src ← t.read
     let modules ← (← t.library.files).modules
-    authored src (← carriers src.client.checked.types modules)
+    authored src (← carriers src.client.checked modules)
   | .file t => do
     if t.texts.head?.any (Vive.Source.hasEmbedded ∘ Prod.snd) then return ← embedded t
     let src ← Clients.standalone t

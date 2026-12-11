@@ -26,15 +26,12 @@ theorem moveArgs (d : Patch) (mem : i ∈ args) :
     · rw [←eq,d.replace]
     · rw [show (d.slots i s).set! k none = d.slots i (s.set! k none) from Visibility.clear.symm,ih more]
 
-def gather (s : Slots) (args : List Nat) := (args.map (fun i => s[i]!)).toArray
-
 theorem gather_slots (d : Patch) (one : args.count i = 1) (at_ : args[j]? = some i) :
-    gather (d.slots i s) args = d.slots j (gather s args) := by
+    gatherArgs (d.slots i s) args = d.slots j (gatherArgs s args) := by
   apply Array.ext_getElem?
   intro k
-  change ((args.map (fun a => (d.slots i s)[a]!)).toArray)[k]? = _
   conv => rhs; rw [slots,Visibility.project,Array.getElem?_mapIdx]
-  simp only [gather,List.getElem?_toArray,List.getElem?_map]
+  simp only [gatherArgs,List.getElem?_toArray,List.getElem?_map]
   cases h : args[k]? with
   | none => rfl
   | some x =>

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Divergence
+import ViveProofs.Divergence.Serial
 import Vive.Compiler.Correspondence.Link
 
 /-! Relinking a selected worker preserves infinite serial execution.

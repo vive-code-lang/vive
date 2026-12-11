@@ -9,11 +9,45 @@ open Vive.Core.Result (bind_ok)
 
 abbrev Entry := String × Nat
 
+/-- A scalar member selects one integer-valued property of a built-in type. -/
+def ScalarValue (raw : String) (n : Int) : Prop :=
+  ∃ ty key member, raw.splitOn "." = [ty,key] ∧ Vive.Surface.NumericMember.named? key.trim = some member ∧
+    scalarMember? Vive.Core.TypeExpr.builtinAtom ty.trim member = some (.integer n)
+
+theorem integerMember_iff : integerMember? raw = some n ↔ ScalarValue raw n := by
+  constructor
+  · unfold integerMember?
+    split
+    · rename_i ty key names
+      intro h
+      obtain ⟨member,found,h⟩ := Option.bind_eq_some.mp h
+      obtain ⟨v,value,h⟩ := Option.bind_eq_some.mp h
+      cases v with
+      | floating => cases h
+      | integer =>
+        cases h
+        exact ⟨ty,key,member,names,found,value⟩
+    · simp
+  · rintro ⟨ty,key,member,names,found,value⟩
+    simp [integerMember?,names,found,value]
+
+/-- A nonnegative declaration value can come from a literal or built-in member. -/
+def NaturalConstant (raw : String) (n : Nat) : Prop :=
+  (∃ w, Vive.Core.wordLiteral? raw = .ok (some w) ∧ w.toNat = n) ∨
+  (Vive.Core.wordLiteral? raw = .ok none ∧ ScalarValue raw (.ofNat n))
+
+theorem constant_iff : integerConstant? raw = .ok (some (.ofNat n)) ↔ NaturalConstant raw n := by
+  unfold integerConstant? NaturalConstant
+  rw [← integerMember_iff]
+  cases read : Vive.Core.wordLiteral? raw with
+  | error err => simp [read,bind,Except.bind]
+  | ok value => cases value <;> simp [read,bind,Except.bind,pure,Except.pure]; omega
+
 /-- An explicit word overrides the counter, including when it moves backward.
     The following implicit member receives one greater than the assigned value. -/
 def Assigned (raw : String) (next : Nat) (k : String) (n : Nat) : Prop :=
   if raw.contains '=' then
-    ∃ literal word, raw.splitOn "=" = [k,literal] ∧ Vive.Core.wordLiteral? literal = .ok (some word) ∧ word.toNat = n
+    ∃ literal, raw.splitOn "=" = [k,literal] ∧ NaturalConstant literal n
   else k = raw ∧ n = next
 
 theorem Assigned.unique (a : Assigned s x k v) (b : Assigned s x k' v') : k = k' ∧ v = v' := by
@@ -21,10 +55,11 @@ theorem Assigned.unique (a : Assigned s x k v) (b : Assigned s x k' v') : k = k'
   split at a
   · rename_i h
     rw [if_pos h] at b
-    obtain ⟨l,w,form,read,rfl⟩ := a
-    obtain ⟨l',w',form',read',rfl⟩ := b
+    obtain ⟨l,form,read⟩ := a
+    obtain ⟨l',form',read'⟩ := b
     cases form.symm.trans form'
-    cases read.symm.trans read'
+    have eq := (constant_iff.mpr read).symm.trans (constant_iff.mpr read')
+    cases eq
     exact ⟨rfl,rfl⟩
   · simp_all
 

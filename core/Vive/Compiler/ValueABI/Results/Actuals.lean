@@ -10,16 +10,14 @@ namespace Vive.Compiler.ValueABI.Results
 open Vive.Core Reference SlotTransfer
 variable {entry : Plan} {s : Bindings entry} {args : List Nat}
 
-def product (homes : Homes) (args : List Nat) : Homes := CallSlots.gather homes args
-
 def Inside (args : List Nat) (size : Nat) := ∀ i ∈ args, i < size
 instance : Decidable (Inside args n) := by unfold Inside; infer_instance
 
 theorem projected (known : Knows w homes slots) (fits : Inside args homes.size) :
-    Knows w (product homes args) (actuals slots args) := by
-  refine ⟨by simp [product,← CallSlots.gather_eq],?_⟩
+    Knows w (gatherArgs homes args) (gatherArgs slots args) := by
+  refine ⟨by simp,?_⟩
   intro j a h
-  simp only [product,← CallSlots.gather_eq,List.getElem?_toArray,List.getElem?_map] at h
+  simp only [gatherArgs,List.getElem?_toArray,List.getElem?_map] at h
   cases pos : args[j]? with
   | none => simp [pos] at h
   | some i =>
@@ -47,7 +45,7 @@ theorem item (call : Invocation args n k size) (within : j < k) :
     (restored slots args out).size = slots.size := by simp [restored,restoreArgs_size,moveArgs_size]
 
 theorem returned (call : Invocation args n shape.width slots.size) (ok : Encoded shape out n) :
-    Encoded shape (actuals (restored slots args out) args) n := by
+    Encoded shape (gatherArgs (restored slots args out) args) n := by
   obtain ⟨value,xs,enc,cells⟩ := ok
   refine ⟨value,xs,enc,?_⟩
   intro j v hit

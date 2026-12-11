@@ -95,7 +95,8 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
   if code.isEmpty then return Graph.ofSites #[] #[] #[] #[] calls
   let slots := d.slots.toArray
   let live := Builder.active code
-  let returns := Builder.returned d
+  let exits := ExitSlots.ofDecl d
+  let returns := exits.read
   let cfg := Builder.configure (Builder.deferredLiteral d) slots code live returns (Builder.cleanup d) calls retained
   return assemble slots (preserveHome (!d.childWindows.isEmpty) d.body slots) cfg live returns code calls
 

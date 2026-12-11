@@ -10,23 +10,17 @@ lower_bound(view data:Words,key:Value)->BoundReply;
 upper_bound(view data:Words,key:Value)->BoundReply;
 binary_search(view data:Words,key:Value)->Search;
 
-pub lower(view input:Words,key:Value)->Index {
-  match lower_bound(input,key) {
-    Err => { return Index(0); }
-    Ok(pos) => { return pos; }
-  }
-}
+pub lower(view input:Words,key:Value)->Index => match lower_bound(input,key) {
+  Err => 0;
+  Ok(pos) => pos;
+};
 
-pub upper(view input:Words,key:Value)->Index {
-  match upper_bound(input,key) {
-    Err => { return Index(0); }
-    Ok(pos) => { return pos; }
-  }
-}
+pub upper(view input:Words,key:Value)->Index => match upper_bound(input,key) {
+  Err => 0;
+  Ok(pos) => pos;
+};
 
-pub find(view input:Words,key:Value)->Search {
-  return binary_search(input,key);
-}
+pub find(view input:Words,key:Value)->Search => binary_search(input,key);
 
 pub bounds(view input:Words,key:Value)->Bounds {
   lower:=lower(input,key);

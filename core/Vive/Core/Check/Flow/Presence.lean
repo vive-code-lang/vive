@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Flow.Masks
-import Vive.Core.IR.Occupancy
+import Vive.BitMask.PackProof
 import Vive.Core.Check.Flow.Touches
 import Vive.Core.Typing.Frame
 
@@ -18,30 +18,10 @@ private theorem padding {s : Live} (past : ¬ i < s.size) : bit partitions s[i]!
   rw [getElem!_def,getElem?_neg s i past]
   cases partitions <;> rfl
 
-private theorem unpack (xs : List SlotState) (p : Bool) (i : Nat) (small : i < 64) :
-    (xs.foldr (shiftIn p) 0).toNat.testBit i = bit p xs[i]! := by
-  induction xs generalizing i with
-  | nil => cases p <;> simp [getElem!_def] <;> rfl
-  | cons h xs ih =>
-    rw [List.foldr_cons,shiftIn,UInt64.toNat_or,UInt64.toNat_shiftLeft,
-      Nat.testBit_or,Nat.testBit_mod_two_pow,Nat.testBit_shiftLeft]
-    have one (k) : Nat.testBit 1 k = decide (0 = k) := @Nat.testBit_two_pow 0 k
-    cases i with
-    | zero => cases e : bit p h <;> simp [e]
-    | succ i =>
-      cases bit p h <;> simp [one,small,ih i (by omega),getElem!_def]
-
 private theorem word_bit (s : Live) (p : Bool) (start i : Nat) (small : i < 64) :
-    (occupancyWord s p start).toNat.testBit i = bit p s[start + i]! := by
-  change (s.foldr (shiftIn p) 0 (start+64) start).toNat.testBit i = _
-  unfold Array.foldr
-  rw [Array.foldrM_start_stop]
-  change ((s.extract start (start+64)).foldr (shiftIn p) 0).toNat.testBit i = _
-  rw [←Array.foldr_toList,unpack _ _ _ small]
-  simp only [getElem!_def,Array.getElem?_toList,Array.getElem?_extract]
-  by_cases found : start + i < s.size
-  · rw [if_pos (by omega)]
-  rw [if_neg (by omega),getElem?_neg s _ found]
+    (occupancyWord s p start).toNat.testBit i = bit p s[start+i]! := by
+  rw [occupancyWord,BitMask.wordOf_bit _ _ _ _ small,getElem!_def]
+  cases s[start+i]? <;> cases p <;> rfl
 
 private abbrev Words := Std.TreeMap Nat UInt64
 

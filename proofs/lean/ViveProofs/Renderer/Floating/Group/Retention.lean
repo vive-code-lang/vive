@@ -54,7 +54,7 @@ theorem Kept.restore (h : Kept r b.caller start s) (valid : b.Valid r.claims) (f
     Kept r b.caller start (afterSlots b s out) := by
   intro i claim
   have returned : (afterSlots b s out)[i]? = s[i]? := by
-    apply Transfers.caller SlotTransfer.prepare
+    apply Transfers.caller (prepare_empty ..)
     intro _
     refine ⟨by simpa using room, ?_⟩
     intro j pair whole

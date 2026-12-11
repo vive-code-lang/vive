@@ -38,7 +38,7 @@ private theorem bail (t : Token) (why : String) (f : β → Parse α) :
 private theorem reader (stops : List String) : ∃ step finish, Reader stops step finish := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   rotate_left 2
-  · rw [Frame.parseWord]
+  · rw [Frame.parseWord,Frame.collectWord]
     simp only [forIn_eq]
     exact rfl
   · intro stack vals s

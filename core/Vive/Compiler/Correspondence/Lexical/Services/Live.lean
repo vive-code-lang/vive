@@ -34,7 +34,7 @@ private def use (find : Scripts) : Core.Op → Result Uses
     return {reads := needed ++ windows,writes := args.drop sig.params.length}
   | _ => .error "unknown word dependencies"
 
-private def uses (s : Frame.Script) (sig : FrameType) (find : Scripts) : Result (Array Uses) :=
+private def uses (s : Frame.Script.Reader) (sig : FrameType) (find : Scripts) : Result (Array Uses) :=
   (Array.range s.forms.size).mapM fun pc => do
     match s.fetch pc with
     | some (.step op yes no) => return {← use find op with next := [yes,no]}
@@ -56,7 +56,7 @@ structure Header where
   pc : Nat
   live : List Nat
 
-def headers (s : Frame.Script) (sig : FrameType) (find : Scripts) : Result (Array Header) := do
+def headers (s : Frame.Script.Reader) (sig : FrameType) (find : Scripts) : Result (Array Header) := do
   let needs ← uses s sig find
   let back := (needs.toList.zipIdx.flatMap fun (u,pc) =>
     if s.fetch pc matches some .fault then [pc] else u.next.filter (· ≤ pc)).eraseDups

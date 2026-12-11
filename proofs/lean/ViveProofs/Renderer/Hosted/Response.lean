@@ -11,14 +11,14 @@ open Vive.Core Native Reference Reference.Machine
 open Vive.C.Scalar
 open Vive.C.Scalar.Foreign (Reply Host)
 open ScalarC.Hosted
-open Renderer.Groups (Active Stack Related actuals)
+open Renderer.Groups (Active Stack Related)
 variable {registry : Catalog} {p : Checked} {u : Vive.C.TranslationUnit} {root symbol : String} {n : Typing.Notes}
 variable {ds : Option (List String)} {img : Image registry p root symbol u n ds} {b : Bridge registry p u.definitions}
 variable {service : Host σ} {st final : σ} {s : Slots} {store : Store} {r : Reply} {policy : RunPolicy} {m : Memory}
 variable {parents : List Machine.Continuation}
 
 abbrev Asked (b : Bridge registry p texts) (h : Host σ) (s : Slots) :=
-  h b.handler.symbol (arguments b.profile (actuals s b.args))
+  h b.handler.symbol (arguments b.profile (gatherArgs s b.args))
 
 def accept (b : Bridge registry p texts) (s : Slots) (reply : Reply) : Frame :=
   ⟨b.caller.proc,b.edge reply.ok,restored b s reply⟩
@@ -35,7 +35,7 @@ theorem answer (site : At b)
     ∃ r, Asked b service s st r final ∧ next = .next (accept b s r) parents m :=
   (adapter_step_iff b.callee site).mp src
 
-private theorem retained (valid : b.Enter n) : img.retains.supply b.proc.decl (actuals s b.args) r.ok (producedSlots b s r) := by
+private theorem retained (valid : b.Enter n) : img.retains.supply b.proc.decl (gatherArgs s b.args) r.ok (producedSlots b s r) := by
   have named : b.proc.decl.name = b.name := by
     have found : p.procs.find? (·.decl.name == b.name) = some b.proc := by simpa using b.callee.selected
     simpa using List.find?_some found
@@ -58,6 +58,6 @@ theorem response (valid : b.Valid ds n) (site : At b) (writes : Writes b.profile
   refine ⟨active.member,edge.2.1,ready_after valid active.source site out,
     Groups.Cells.start (preserved valid.2.2.1 parent active.source.supplied out),?_⟩
   have src : p.procs.find? (·.decl.name == b.name) = some b.proc := by simpa using b.callee.selected
-  exact .native active.history site Groups.prepare src b.callee.external (retained valid.2.2.1)
+  exact .native active.history site (prepare_empty ..) src b.callee.external (retained valid.2.2.1)
 
 end ViveProofs.Renderer.Hosted

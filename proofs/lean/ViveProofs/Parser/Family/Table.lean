@@ -145,7 +145,7 @@ def ByName (scope : Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor
     (rows : Array (Array String)) (t : Cursor) :=
   let name := (token s).text
   name ≠ "[" ∧ Named s name ∧ advance s = t ∧ ∃ raw,
-    ResolvedRows scope name (tuple || arity > 1) arity raw ∧ scope.contextualRows name raw = rows
+    ResolvedRows scope name (tuple || arity > 1) arity raw ∧ scope.contextualRows (token s) raw = rows
 
 def Table (scope : Option Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=

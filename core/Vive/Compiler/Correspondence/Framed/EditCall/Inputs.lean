@@ -7,6 +7,7 @@ import Vive.Compiler.Correspondence.ResidentEdit.Caller
     bounds. Its relative index precedes the ordered state operands. -/
 namespace Vive.Compiler.Correspondence.Framed.EditCall
 open Core Reference FrameOccupancy
+open CallOperands (operand position)
 open ResidentEdit (Input Container)
 
 def receiver (c : Container) : List (Option Reference.Value) := match c with
