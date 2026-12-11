@@ -1112,7 +1112,10 @@ annotation supplies the type of its whole group. Named defaults in
 <p>When a destination has scalar type <code>T</code> and the source has type
 <code>ref&lt;T&gt;</code>, an assignment copies the value of the referent and retains
 the reference. For example, <code>fn read(src:&amp;i16): i16 = src</code> returns
-a signed integer. <a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Native and source checks</a></p>
+a signed integer. An ordinary scalar input <code>n:i16</code> can lend <code>&amp;n</code> to
+this helper. Creating the shared reference preserves the value of <code>n</code>.
+The address of that scalar input cannot escape as a borrowed result.
+<a href="../../core/tests/integration/source_forms/logical_calls/arguments.py">Native and source checks</a></p>
 <p>If <code>key</code> is already a shared <code>ref&lt;T&gt;</code>, <code>&amp;key</code> reborrows the same
 <code>T</code>. The new reference retains <code>key</code> as its immediate parent.
 It neither copies <code>T</code> nor takes ownership of the original reference.

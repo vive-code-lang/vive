@@ -3284,6 +3284,8 @@ Use `pair:&WordPair` to lend a record for reading. The type `&T` spells `ref<T>`
 To copy a shared scalar, give the destination its value type.
 For `src:&i16`, write `let value:i16 = src` or return the value directly
 with `fn read(src:&i16): i16 = src`. The reference stays live.
+An ordinary input can lend its value to that helper.
+For example, `fn copy(n:i16): i16 = read(&n)?` keeps `n` read-only.
 [Integer reference example](../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 An assignment can follow several record fields. For example, with `edit b:Box`,

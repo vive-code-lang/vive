@@ -1333,7 +1333,10 @@ A borrow can be bound or returned as a value. In `needle = &key`, the frontend i
 When a destination has scalar type `T` and the source has type
 `ref<T>`, an assignment copies the value of the referent and retains
 the reference. For example, `fn read(src:&i16): i16 = src` returns
-a signed integer. [Native and source checks](../../core/tests/integration/source_forms/logical_calls/arguments.py)
+a signed integer. An ordinary scalar input `n:i16` can lend `&n` to
+this helper. Creating the shared reference preserves the value of `n`.
+The address of that scalar input cannot escape as a borrowed result.
+[Native and source checks](../../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 If `key` is already a shared `ref<T>`, `&key` reborrows the same
 `T`. The new reference retains `key` as its immediate parent.
