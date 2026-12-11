@@ -8,6 +8,12 @@ def privateViewInference (d : Decl) (fn : FunctionDecl) : Bool :=
   !d.isPublic && fn.typeParameters.isEmpty && (fn.body matches .statements _) &&
     fn.params.any (fun p => p.mode == .view && p.type.isNone)
 
+/-- A value inferred at a private input or result cannot introduce custody.
+    The type must name a scalar or a closed copyable product or sum. -/
+@[inline] def inferredValue (env : TypeEnv) (ty : Ty) : Bool :=
+  (coreType? env ty).isNone && !env.hasResident ty &&
+    (env.isRecord ty || env.isOutcome ty || env.isScalar ty)
+
 /-- The prepared Source nominal and its exact finalizer establish this ordinary
     retained input. Carrier spellings never equate different Source resources. -/
 def inferredViewResource (env : TypeEnv) (ty : Ty) : Bool := Id.run do

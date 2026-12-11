@@ -82,6 +82,21 @@ Keep `n = 0` and change `mode` to 1. The helper still returns `Err(0)`. This tim
 
 See the [domain rules](spec/SPEC.md#vc-001) for checked arithmetic, the [outcome rules](spec/SPEC.md#vc-003) for matching and propagation, and the [export guide](CORE_INTERFACE.md#direct-runtime-scalar-export) for what a native caller observes.
 
+### Infer private parameter and result types
+
+In the [pair example](spec/examples/private-value-returns.vive), `pair(a,b) { return Pair(a,b); }` needs no type annotations. The constructor names the record and its two fields have type `Digit`. The public caller supplies `Result[Digit,Digit]` when it returns `choose(pair(a,b))`. That tells `choose` which outcome its `Ok` and `Err` belong to.
+
+<!-- vive:run -->
+```sh
+./surface/vive run surface/spec/examples/private-value-returns.vive --entry digit --inputs '[3,0]'
+```
+
+```json
+{"value":3,"status":"ok"}
+```
+
+With inputs `[3,8]`, the result is 8. An annotation is useful if the result has no typed caller and its body only returns a tag or a number. Keep explicit types and modes when ownership crosses the call. See [private value inference](spec/SPEC.md#s-infer-004).
+
 ## Read both exits of a procedure
 
 A *place* is a typed location that can hold a value or be vacant. The signature describes its state at entry and on each exit. Consider `pair` in the [logical call examples](../core/tests/integration/source_forms/logical_calls.vive). The file sets the default place type to `word`.

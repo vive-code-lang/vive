@@ -44,17 +44,17 @@ theorem eligible_view (mem : w ∈ work) (src : Placed s w) (body : Discovery.Vi
     simp [Headers.mode,src.plan,Headers.source,Headers.sourceParameter,bound,view]
   exact .inr ⟨⟨access,w.decl,Array.mem_map.mpr ⟨w,mem,rfl⟩,rfl,w.function,src.decl,body,bound,missing⟩,retained⟩
 
-theorem eligible (mem : w ∈ work) (src : Placed s w) (scalars : Scalars s.env) (ok : Compatible s work)
+theorem eligible (mem : w ∈ work) (src : Placed s w) (ok : Compatible s work)
     (policy : ReadyWith s.env (Declarations.Required s work) w t) : ReadyWith s.env (Proposal s work) w t := by
   obtain ⟨result,view,params⟩ := policy
-  refine ⟨proposal ok result (fun hole => .inl (scalars _ (params (open_result src hole)).1)),?_,?_⟩
+  refine ⟨proposal ok result (fun hole => .inl (params (open_result src hole)).1.1),?_,?_⟩
   · intro body i b bound missing access
     obtain ⟨ty,known,used⟩ := view body i b bound missing access
     exact ⟨ty,proposal ok known (fun _ => eligible_view mem src body b missing access used),used⟩
   · intro header
     refine ⟨(params header).1,?_⟩
     intro i bound
-    obtain ⟨ty,known,scalar⟩ := (params header).2 i bound
-    exact ⟨ty,proposal ok known (fun _ => .inl (scalars _ scalar)),scalar⟩
+    obtain ⟨ty,known,allowed⟩ := (params header).2 i bound
+    exact ⟨ty,proposal ok known (fun _ => .inl allowed),allowed⟩
 
 end ViveProofs.Inference.Bodies.Checking

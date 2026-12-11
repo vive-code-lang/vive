@@ -156,8 +156,8 @@ replacement. When a whole variable is replaced before its type is
 known, discovery records the two slots. After resolving independent
 caller and body contexts, it considers the pending equalities together.
 For allocated pairs with a common solution, Lean proves that this step
-adds exactly their forced scalar types. An aggregate input needs an
-independent entry contract. [Replacement theorem](../../proofs/lean/ViveProofs/Inference/Discovery/Replacement/Finish.lean)
+adds exactly the forced scalar and copyable aggregate types. An owning
+aggregate cannot anchor a replacement. [Replacement theorem](../../proofs/lean/ViveProofs/Inference/Discovery/Replacement/Finish.lean)
 
 An outcome's tag has priority when the call has that outcome as its
 context. Otherwise the name can denote a record, a conversion, a numeric
@@ -503,8 +503,9 @@ helper results. [Source position](../../proofs/lean/ViveProofs/Inference/Headers
 [S-MODULE-023](../spec/SPEC.md#s-module-023)
 
 Before checking a body, the compiler needs its result type. A result
-inferred without an inherited signature must be scalar, and every
-parameter must have a known scalar type. Each omitted private view in
+inferred without an inherited signature and every input must have
+a known copyable type. The helper’s name cannot coincide with any
+alternative of its result. Each omitted private view in
 an eligible header needs a known resource with the finalizer above.
 For legal distinct headers in the source profile, `contracts_iff`
 proves these exact conditions in terms of the declared and forced
@@ -1029,7 +1030,7 @@ their local aliases and cyclic calls. `conservative` proves that its
 installed facts leave the raw family, possible conversion operands,
 selected family and requirement checks intact. The source rule for
 an inferred result requires its position and each of its inputs to
-be scalar before conversion defaults. An explicit result permits
+have a known copyable type before conversion defaults. An explicit result permits
 otherwise open scalar inputs to learn their conversion targets at
 the later stage.
 
