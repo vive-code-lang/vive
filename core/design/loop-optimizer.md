@@ -2127,6 +2127,13 @@ To supply a different packet, multiview or affine fixture, run
 `lake exe loopPlans affine FILE` in `core/`. The fixture must still
 satisfy the selected client’s expectations.
 
+For loop-invariant code motion and induction-variable strength reduction,
+run `./dev check loops --test core/tests/integration/loop_plans/motion.py`.
+The same executable [checks both motion plans](../tests/integration/loop_plans/MotionRows.lean)
+and supplies the observed status, cursor and result for each Reference
+call. A [Rust caller](../tests/integration/loop_plans/motion.rs) checks
+the generated C and Rust workers against those observations.
+
 Use the [optimizer workflow](../tools/optimizer.md) to isolate a pass, compare emitted C or reduce a failure.
 
 Measure the cost that matters to the change. The [range-planning harness](../../benchmarks/studies/core/range_planning/README.md) separates discovery, analysis, selection, rendering and complete Core export. Clang or rustc compilation has its own clock. The [native suite](../../benchmarks/README.md) measures execution of generated code. For original measurements and controls, see [loop unification](../../benchmarks/results/2026-11-03-unified-loops/README.md) and [typed maps and transfers](../../benchmarks/results/2026-11-03-typed-loop-bodies/README.md).
