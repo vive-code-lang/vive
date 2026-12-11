@@ -367,7 +367,7 @@ def main(args=None, *, compiler_path=None):
                 print(f"{program.name}: exit {code}", file=sys.stderr)
                 failures += code != 0
             return int(failures != 0)
-        if ns.action == "signature" or ns.surface:
+        if ns.action in ("run", "signature"):
             record = results[0]
             code = 0
             if ns.surface:

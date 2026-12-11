@@ -727,6 +727,9 @@ additional outputs and use `restat = 1`.
 Adding a local `std/` file can replace a bundled import. CMake watches
 for that file. A depfile watches its nearest existing directory until
 the file exists, so adding other entries there can also trigger staging.
+For symlinks in a source path, both builds watch each destination and
+the directory containing the link. Switching to an older destination
+still refreshes the generated code.
 
 ## Build and test the wheel
 

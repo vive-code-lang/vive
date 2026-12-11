@@ -127,19 +127,27 @@ fn caller -> count pairValue total:word
 
     def test_imported_static_length(self):
         labels = self.work / "labels.vive"
-        labels.write_text("codes DeviceLevel = First=8 Last=3\n")
-        source = """import labels.vive
+        labels.write_text("""family Labels T
+  codes Device{T} = First=8 Last=3
+  static table Counts
+    Members
+instantiate Labels Level
+""")
+        (self.work / "middle.vive").write_text("import labels.vive\n")
+        source = """import middle.vive
 types Device: *
 static codes Summary =
   static count := Level.len
-  Members=count
-fn caller -> size first total:word
+  static for label in Counts
+    label=count
+type Samples = u16[Level.len]
+fn caller -> size total width:word
   static n := if 1 then Level.len else Missing.len
-  return n, Level::First, Summary::Members
+  return n, Summary::Members, sizeof<Samples>() +% sizeof<u8[Level::First]>()
 """
         for names in ("*", "Level"):
-            assert observe(self.export(source.replace("Device: *", "Device: " + names), [])) == (2, 8, 2)
-        labels.write_text(labels.read_text() + "struct OtherLevel value:word\n")
+            assert observe(self.export(source.replace("Device: *", "Device: " + names), [])) == (2, 2, 12)
+        labels.write_text(labels.read_text() + "static for name in [Level]\n  struct Other{name} value:word\n")
         prefix = source.partition("fn caller")[0].replace("types Device", "types Other: *\ntypes Device")
         self.source.write_text(prefix + "fn caller -> n:word = Summary::Members\n")
         self.assert_rejected([NATIVE, "export", self.source, "caller", "probe"], "ambiguous short name 'Level'")

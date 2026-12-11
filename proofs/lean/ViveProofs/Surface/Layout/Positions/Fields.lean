@@ -56,6 +56,23 @@ theorem record_at (e t) (i : Nat) :
   change (fieldsAt e 0 (e.fields t))[i]? = _
   rw [field_at,Nat.zero_add]
 
+/-- A direct field read selects exactly the interval built by the complete record layout. -/
+theorem find_record_field (e : TypeEnv) (ty : Ty) (name : String) :
+    recordField? e ty name = (recordFields e ty).find? (·.name == name) := by
+  rw [←Array.find?_toList,recordFields,fields]
+  simp only [recordField?,Id.run,pure_bind]
+  generalize e.fields ty = specs
+  obtain ⟨xs⟩ := specs
+  rw [List.forIn_toArray]
+  generalize 0 = offset
+  induction xs generalizing offset with
+  | nil => rfl
+  | cons f fs ih =>
+    rw [List.forIn_cons,placed,List.find?_cons]
+    cases hit : f.1 == name <;> simp only [field,hit]
+    · exact ih _
+    · rfl
+
 theorem bounds (hit : f ∈ placed e start fs) :
     start ≤ f.offset ∧ f.offset+f.width ≤ start+weight e fs := by
   induction fs generalizing start with

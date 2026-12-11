@@ -193,7 +193,7 @@ fn map_get_key_value<K,V,P> ..ReadMap edit query -> key:ref<K>@map, value:ref<V>
   key = &cell.key
   value = &cell.value
 
-fn map_take_entry<K,V,P> edit map edit query -> key, value:V
+fn map_take_entry<K,V,P> edit map query -> key, value:V
   let hash pred i mask top next tag, resident:ref<PolicyCell<K,V>>, cells:slots<PolicyCell<K,V>>, meta:owner, builder, cell:PolicyCell<K,V>
   state = &map
   digest state query hash else missing
@@ -254,7 +254,7 @@ fn set_get<K,P> ..ReadSet edit query -> key:ref<K>@set
   map = &set.map
   map_get_key_value .. marker ?
 
-fn set_take<K,P> edit set edit query -> key
+fn set_take<K,P> edit set query -> key
   let member:SetMember
   with edit set as ..
     map_take_entry .. member ?

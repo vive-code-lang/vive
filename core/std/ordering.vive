@@ -4,7 +4,7 @@ private record Ordering tag:word
 
 places: word
 
-fn order_words val left val right -> result:Ordering
+fn order_words val left right -> result:Ordering
   let tag
   value.cmp tag left right
   pack result tag

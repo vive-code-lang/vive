@@ -2,6 +2,7 @@
 import Vive.Core.Check.CallBoundary
 import Vive.Core.Check.Flow.Access
 import Vive.Core.Check.Flow.Lending
+import Vive.Core.Typing.Traversal
 
 /-! Recover the formal obligations of a call from its checked
     actuals, including exact single and paired positions and
@@ -21,7 +22,7 @@ private def Allowed (rs : List Record) (bindings : List (Nat × Slot)) (s : Live
 
 private theorem hasLoan {s : Live} {i j : Nat} {v : SlotState} (slot : s[j]? = some v) (parent : i ∈ v.parents) : SlotState.hasLoan s i := by
   obtain ⟨bound,rfl⟩ := Array.getElem?_eq_some_iff.mp slot
-  exact Array.any_eq_true.mpr ⟨_,bound,(PlaceLoans.retained _).mpr parent⟩
+  exact Array.any_eq_true.mpr ⟨_,bound,(SlotState.mem_parents _).mp parent⟩
 
 private theorem allowed (records : SameLookup c.program.records rs) (ty : formal.ty.byteCarrier == .mutbytes)
     (ok : mutableLoans c pc s bindings i formal = .ok ()) : Allowed rs bindings s i := by
@@ -30,7 +31,7 @@ private theorem allowed (records : SameLookup c.program.records rs) (ty : formal
   obtain ⟨bound,at_⟩ := Array.getElem?_eq_some_iff.mp slot
   have retained : s[j]!.retains i := by
     rw [getElem!_pos s j bound,at_]
-    exact (PlaceLoans.retained _).mpr parent
+    exact (SlotState.mem_parents _).mp parent
   have owner := hasLoan slot parent
   unfold mutableLoans at ok
   simp only [ty,owner,Bool.true_and,if_true] at ok
@@ -51,7 +52,7 @@ theorem window_available (granted : ChildLoans.allows s i ws) : Typing.Available
   obtain ⟨j,hj,eq⟩ := Array.mem_iff_getElem.mp (show cell ∈ s by simpa using mem)
   have free := no j hj
   rw [eq] at free
-  have retains := (PlaceLoans.retained _).mpr held
+  have retains := (SlotState.mem_parents _).mp held
   cases cell <;> try exact (free retains).elim
   rename_i owner first
   refine ⟨ws,rfl,first,List.mem_cons_self,fun h => ?_⟩
@@ -255,26 +256,8 @@ theorem formals (plain : ∀ i, (c.slot i).origins = none) (windows_ : c.decl.ch
     ∃ d, findProc c.program name = .ok d ∧ Admission.Actuals g s d args :=
   formal_windows plain (fun _ _ => Or.inl windows_) records roots described bound checked
 
-private theorem touched (notAll : refreshAll op = false) (h : touches op i) :
-    ∃ role, (role,i) ∈ (Typing.operands op).1 := by
-  rw [touches,notAll,Bool.false_or] at h
-  revert h
-  apply Operation.foldOperands_rel op (fun (seen : Bool) (xs : List (IR.Role × Nat) × List Nat) =>
-    seen → ∃ role, (role,i) ∈ xs.1)
-  · simp
-  · intro role j old xs prior hit
-    rcases Bool.or_eq_true_iff.mp hit with yes | new_
-    · obtain ⟨r,here⟩ := prior yes
-      exact ⟨r,List.mem_cons_of_mem _ here⟩
-    cases eq_of_beq (Bool.and_eq_true_iff.mp new_).2
-    exact ⟨role,List.mem_cons_self⟩
-  intro w old xs prior
-  cases w <;> exact prior
-
 theorem bound (h : Typing.HasOperands g (.call name ts args ws)) (hi : i ∈ args) : i < g.slots.size := by
-  have changed : touches (.call name ts args ws) i := by simpa using hi
-  obtain ⟨r,mem⟩ := touched rfl changed
-  exact h.2.1 (r,i) mem
+  apply h.2.1 (.actual,i)
+  simp [Typing.Traversal.calling,hi]
 
 end Vive.Core.Check.Flow.Arguments
-

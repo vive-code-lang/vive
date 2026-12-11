@@ -38,7 +38,7 @@ theorem worker (g : Layout p q) (v : Arena) (live : i < v.n) (value : Value) (x 
   let new := Replace.tree v i live value
   let u := (Bank.empty.set 0 (some (ticketOf v x s i))).set 1 (some value)
   obtain ⟨_,ran⟩ := Replace.Restore.worker (pol:=pol) (m:=m) g.restoreJob v live value
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start g.body (n:=8) (s:=u) ?_ rfl
   refine Records.unpack (g.body.site 0) [pending v x s i,.word (v.slot i).toUInt64,v.key i] rfl ?_
   refine Records.unpack (g.body.site 1) (fields (Replace.pending v i) v x s) rfl ?_

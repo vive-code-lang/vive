@@ -23,7 +23,7 @@ private theorem remove_ (v : Arena) (c : Cursor) (ok : Residents v.toStore x c.c
   have slot := v.toStore.slot_fit (ok.rank mem)
   refine At.advance site (ok:=true) ?_ next_
   simp [runOp,held,at_,UInt64.toNat_ofNat_of_lt' slot,ok.live_ mem,Interval.length_next,
-    bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+    bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
 
 theorem consume (g : Layout p q) (ok : Consuming v s x) (active : x.live)
     (t : Tape) (ready : (zone v b).Ready t ((x.next b).cut b)) (ch : (zone v b).Changed (s.side b) t)

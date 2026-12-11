@@ -224,6 +224,10 @@ def selected_providers(work):
     capture = work / 'selected.vir'
     subprocess.run([BIN / 'vive', 'opt', 'repro', moved, 'selected', '--out', capture], check=True)
     provider.unlink()
+    deferred = work / 'deferred.vive'
+    deferred.write_text('import std.utf8\nproviders "refusal #1"\n')
+    missing = subprocess.run([BIN / 'vive', 'check', deferred], capture_output=True, text=True)
+    assert missing.returncode and f'{deferred}:2:' in missing.stderr and provider.name in missing.stderr, missing.stderr
     replay = subprocess.check_output([BIN / 'vive', 'opt', 'replay', capture,
                                       'selected', '--emit', 'reference', '--', '4'])
     assert json.loads(replay) == {'status':'ok','result':4}

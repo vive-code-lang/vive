@@ -239,7 +239,11 @@ entry=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["core_entry"])'
 
 `sum_to` is the Surface name, `surface_export` the emitted Core name, and `vive_sum_to` the symbol selected for C. Here `nativeC export` emits `bool vive_sum_to(uint64_t x0, uint64_t *result)`. On success it writes the result and returns true. A trap returns false and leaves the output untouched. A successful Boolean false writes zero and returns true. The [direct export contract](CORE_INTERFACE.md#direct-runtime-scalar-export) covers structured results, and the [native manual](../core/tools/native.md) covers C and Rust bindings.
 
-For a framed procedure, `emit-core-export` keeps its name. To add a forwarding entry, pass `--export-name` with a fresh [Core name](spec/SPEC.md#s-export-001). For standalone `emit-core` or `build`, choose a concrete scalar procedure. To bind a generic procedure, call it from a concrete wrapper. The generated entry is `main`. The compiler renames a local `main` and its calls. If an import publishes `main`, rename it or make it private in the provider.
+For a framed procedure, `emit-core-export` keeps its name. To add a forwarding entry, pass `--export-name` with a fresh [Core name](spec/SPEC.md#s-export-001). For standalone `emit-core` or `build`, choose a concrete scalar procedure. To bind a generic procedure, call it from a concrete wrapper. The generated entry is `main`. When copying a local `main`, the compiler renames it and its calls. If an import publishes `main`, rename it or make it private in the provider.
+
+The generated `main` carries the worker's protocol grants and preserves its result on each exit. For a [channel service](../core/tests/integration/linked_calls/service.vive), run `./vive run FILE` on the emitted file without an entry argument. Core supplies the initial grants and reports the channel activity and result rows. A callable host entry cannot supply these grants.
+
+Some frames need their defining file. For example, [`slice_match.vive`](../core/std/slice_match.vive) can call a private helper in a sibling file. Its export imports the original file, so keep that file and its dependencies in place. An export containing just an import has no new instructions to map. Select the original procedure by name with Core's `run` or `export` command.
 
 For a [private duty](tests/operations/retire/README.md) or [operation](tests/operations/split/README.md#private-source-forwarding), `emit-core-unit --entry NAME --map FILE` records `surface_NAME` in `core_entry`. Use that name to inspect the generated procedure. It stays private to its module.
 
@@ -288,6 +292,8 @@ query `--entry db.round_trip`. Internal linker symbols are omitted.
 A query for `db.read_hit` shows `ref<db.Index<T>>` and `db.Hit<T>@map`.
 For place procedures, `signature`, `context` and the editor use the
 shortest visible type alias and keep the declared lender, here `map`.
+If only a dependency imports the type, these queries show its declaring
+module. Import that module to name the type in an annotation.
 
 An optional input has a `default` field with its exact decimal value as a
 string. The positional call example omits optional trailing inputs. Run
@@ -408,6 +414,8 @@ For aggregates, see `throughPair` and `throughBatch` in the same example. For ne
 ## Call the frontend from a tool
 
 The installed compiler supports both commands below as `vive request` and `vive serve`. In a source checkout, `./vive request` reads one JSON object from stdin. `./vive serve` reads one object per line and writes one response per line until stdin closes. Each request supplies its own path and options. Each response has a `result` or an `error` field. Check the field on every line of a persistent session.
+
+Set `source` to the unsaved entry text. In `files`, map dependency paths to their unsaved text. For physical imports and provider files, use absolute paths or paths relative to the entry directory. Checking, `run` and `build` use those edits for the current request only. If you compile emitted Core separately, its imports still refer to files on disk.
 
 If Core refuses a captured frame, the Surface command exits 2 with `status` set to `rejected`. Read `diagnostic.message` and any `source`, `line` or `column` inside `diagnostic`. A Core refusal has code `S_CORE_REJECTED`. The phase is `core-admission` for a checked frame and `core-declarations` for a provider query. In `request` and `serve`, these fields are inside `error`.
 

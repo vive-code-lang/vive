@@ -161,6 +161,7 @@ theorem bound {start : Files} (bind_ : start.bindFrameImports focus seed symbol 
           Cached f env (bindings f env focus seed types result.frameImports) result.preparedFrames ∧ Visible f (callers f focus seed) result.frameImports)) := by
   unfold Files.bindFrameImports at bind_
   obtain ⟨linked,names,h⟩ := bind_ok bind_
+  unfold Files.bindHeaders at h
   refine ⟨linked,names,?_⟩
   dsimp only at h
   split at h

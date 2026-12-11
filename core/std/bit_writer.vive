@@ -19,7 +19,7 @@ private fn bits_output_fits dst pos length
   fail
 
 # Write the low width bits, most significant bit first. Preserve adjacent bits.
-fn bits_write edit dst edit pos, width value
+fn bits_write edit dst pos, width value
   guard width <= 64
   bits_output_fits .. width ?
   left = width
@@ -42,7 +42,7 @@ fn bits_write edit dst edit pos, width value
     pos +%= take
 
 # Emit zeroes followed by one. The preflight covers both the prefix and marker.
-fn bits_write_unary edit dst edit pos, zeroes
+fn bits_write_unary edit dst pos, zeroes
   on fail goto failed
   guard zeroes < word.max
   n = zeroes +% 1

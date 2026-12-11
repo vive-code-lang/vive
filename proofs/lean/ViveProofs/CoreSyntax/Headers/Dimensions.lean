@@ -8,7 +8,7 @@ import Vive.Source.Headers.Dimensions
 namespace ViveProofs.CoreSyntax.Headers
 open Vive.Surface (Token)
 open Vive.Surface.Frame (TypeNames)
-open Vive.Source.Headers (dimensionTokens dimensionUses)
+open Vive.Source.Headers (dimensionTokens)
 namespace Dimensions
 open Vive.Surface.Frame.Dimension
 
@@ -41,8 +41,8 @@ private theorem added (old : Recorded ts s) (start : ts[i]!.text ∈ [",","["])
   · exact old _ prev
   · exact ⟨i,start,rfl,end_⟩
 
-theorem candidates (ts : Array Token) (n : Nat) : ∀ x ∈ dimensionUses ts n, Candidate ts x := by
-  simp only [dimensionUses,Std.Range.forIn_eq_forIn_range']
+theorem candidates (ts : Array Token) (n : Nat) : ∀ x ∈ uses ts n, Candidate ts x := by
+  simp only [uses,Std.Range.forIn_eq_forIn_range']
   apply loop (Recorded ts) (by simp [Recorded])
   intro i _ s h
   dsimp only
@@ -71,7 +71,7 @@ private theorem finish (hit : (ts : Array Token)[i]? = some t) (keep : Kept i t 
   rwa [Array.getElem?_append_left (Array.getElem?_eq_some_iff.mp keep).1]
 
 theorem preserved {i : Nat} (hit : (ts : Array Token)[i]? = some t)
-    (before : ∀ n u, u ∈ dimensionUses ts n → i < u.1) : (dimensionTokens env ts)[i]? = some t := by
+    (before : ∀ n u, u ∈ uses ts n → i < u.1) : (dimensionTokens env ts)[i]? = some t := by
   simp only [dimensionTokens,←Array.forIn_toList]
   apply finish hit
   apply loop (Kept i t) (.inl rfl)

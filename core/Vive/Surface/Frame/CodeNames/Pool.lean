@@ -1,21 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ByteLiterals.Hex
-import Vive.Surface.Frame.Tables
+import Vive.Surface.Frame.BytePool
 
-/-! Literal payloads for indexed code names and byte columns. -/
+/-! Indexed code names in tag order. -/
 namespace Vive.Surface.Frame
-
-/-- Pack each word's low bytes in little-endian order for a literal load. -/
-def BytePool.words (values : Array Nat) (width : Nat) : String :=
-  (values.foldl (fun out n => put width n.toUInt64 out) "\"").push '"'
-where
-  put : Nat → UInt64 → String → String
-    | 0, _, out => out
-    | i+1, n, out => put i (n >>> 8) (Core.ByteLiterals.appendHexByte (out ++ "\\x") n.toUInt8)
-
-/-- Select the smallest native load that represents the final offset. -/
-def BytePool.layoutFor (limit : Nat) : Core.ByteLayout :=
-  if limit < 2^8 then .u8 else if limit < 2^16 then .u16le else if limit < 2^32 then .u32le else .u64le
 
 /-- Uniformly spaced tags need no key table. Otherwise search the
     sorted words at the same stride as their spelling offsets. -/
@@ -53,9 +40,7 @@ def NameIndex.layout (index : NameIndex) (limit : Nat) : Core.ByteLayout :=
 /-- Adjacent offsets delimit a spelling, including the final row. -/
 def NameIndex.pack (members : Array (String × Nat)) : NameIndex × BytePool :=
   let (rows,index) := NameIndex.arrange members
-  let (labels,offsets) := rows.foldl (fun (labels,offsets) (name,_) =>
-    let labels := labels ++ name
-    (labels,offsets.push labels.utf8ByteSize)) ("",#[0])
+  let (labels,offsets) := rows.foldl (fun buf row => BytePool.append String.utf8ByteSize buf row.1) ("",#[0])
   let layout := index.layout offsets.back!
   let table := BytePool.words offsets layout.bytes
   (index,⟨rows.size,layout,table,"\"" ++ labels ++ "\""⟩)

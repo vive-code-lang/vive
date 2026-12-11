@@ -182,6 +182,11 @@ def parseCallOperand (operand : List String → Parse String := parseWord) : Par
 /-- A whole frame can omit its modes. Keep an explicit mode separate
     from the operand until the receiving signature is known. -/
 def parseMarkedOperand (operand : List String → Parse String := parseWord) : Parse (Option Token × CallOperand) := do
+  let c ← get
+  if c.separatedMode c.pos then
+    let mode ← Surface.take
+    discard Surface.take
+    return (some mode, ← parseCallOperand operand)
   let head ← Surface.peek
   let next ← Surface.peekAt 1
   let mode ← if ["edit","move","take"].contains head.text && placeName next.text then

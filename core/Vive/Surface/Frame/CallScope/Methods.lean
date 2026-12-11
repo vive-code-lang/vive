@@ -31,6 +31,10 @@ private def candidates (s : Callables) (receiver method : String) :=
   let names := s.declaring method
   if names.size < bound.size then names.filter bound.contains else bound
 
+private def qualifiedChoices (method : String) (owners : List String) : String :=
+  let names := (owners.map (· ++ "." ++ method)).eraseDups.mergeSort (· ≤ ·)
+  s!"Pass the receiver first to one of {String.intercalate ", " names}."
+
 /-- An unconstrained parameter has no implementation to select. Only
     suggest interface names that the caller can actually resolve. -/
 private def unboundMember? (s : Callables) (param method : String) : Option String := do
@@ -41,8 +45,7 @@ private def unboundMember? (s : Callables) (param method : String) : Option Stri
   let (name,c) ← methods.head?
   let reason := s!"method '{method}' on type parameter '{param}' needs an interface"
   unless methods.all (·.1 == name) do
-    let names := (methods.map fun (n,_) => n ++ "." ++ method).eraseDups.mergeSort (· ≤ ·)
-    return s!"{reason}. Pass the receiver first to one of {String.intercalate ", " names}."
+    return s!"{reason}. {qualifiedChoices method (methods.map Prod.fst)}"
   let mode := c.mode (← c.frame.formals.find? (·.live))
   if mode == .take then
     return s!"{reason}. Call '{name}.{method}' and pass the receiver first with 'move'."
@@ -65,7 +68,8 @@ def boundMember? (s : Callables) (ty method : String) (receiver : Core.Ty) : Exc
         let key := c.memberKey exact
         if let some (other,prior) := found then
           if other != key then
-            throw s!"ambiguous method '{method}' on {ty}. Qualify the call with its interface"
+            let owner := prior.dropRight (method.length + 1)
+            throw s!"ambiguous method '{method}' on {ty}. {qualifiedChoices method [owner,member.qualifier]}"
           if prior <= n then continue
         found := some (key,n)
   return found.map Prod.snd

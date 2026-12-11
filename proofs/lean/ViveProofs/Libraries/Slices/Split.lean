@@ -56,7 +56,7 @@ variable (v : View)
 
 theorem split (body : Body q atBody 2) (mid : Nat) (fits : mid < UInt64.size) :
     Publishes p pol q m (args v mid) (middle v mid) := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   let b := (Bank.empty.set 0 v.slot).set 1 (reg mid)
   refine Produces.start body (s := b) (n := 6) ?_ rfl
   refine length (body.site 0) (v := v) rfl ?_
@@ -72,7 +72,7 @@ theorem split (body : Body q atBody 2) (mid : Nat) (fits : mid < UInt64.size) :
     exact At.finish (body.site 7) (args v mid none) rfl ⟨rfl,rfl,rfl⟩
 
 theorem first (body : Body q firstBody 1) : Publishes p pol q m (pair v) (head v) := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start body (s := Bank.empty.set 0 v.slot) (n := 4) ?_ rfl
   refine lookup (v := v) (i := 0) (body.site 0) (by decide) rfl rfl ?_ ?_
   · intro nonempty
@@ -86,7 +86,7 @@ theorem first (body : Body q firstBody 1) : Publishes p pol q m (pair v) (head v
     exact At.finish (body.site 6) (pair v none) rfl ⟨rfl,rfl,rfl⟩
 
 theorem last (body : Body q lastBody 1) : Publishes p pol q m (pair v) (tail v) := by
-  apply StructuralKeys.Owned.returns
+  apply Produces.returns
   refine Produces.start body (s := Bank.empty.set 0 v.slot) (n := 4) ?_ rfl
   refine length (body.site 0) (v := v) rfl ?_
   refine Resident.testEq (j := 0) (body.site 1) rfl rfl v.sized (by decide) ?_ ?_

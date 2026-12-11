@@ -98,7 +98,7 @@ theorem forward : Forward := by
       ⟨expr, op, member, post, atom, arg, block, branch, stmt, from_⟩
   all_goals intros
   all_goals try simp only [Vive.Surface.Parser.replacement, Vive.Surface.Parser.assignmentOp, Vive.Surface.Parser.windowPrefix?,
-    Vive.Surface.Parser.projectedArgument, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
+    Vive.Surface.Parser.actualValue, Vive.Surface.Parser.projectedArgument, Vive.Surface.Parser.rangeSource, Vive.Surface.Parser.fieldLabel]
   case refine_10 =>
     apply Advances.bind _ _ Advances.peek
     intro t

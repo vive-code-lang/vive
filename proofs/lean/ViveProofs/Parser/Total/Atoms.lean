@@ -23,6 +23,7 @@ private theorem After.rangeSource (term : Terminal base.tokens) : After base Viv
 private theorem After.argument (term : Terminal base.tokens) (reads : Readers base) (flag) : After base (Vive.Surface.Parser.argument flag) := by
   have e := reads.value 1 (by decide)
   rw [Vive.Surface.Parser.argument]
+  unfold Vive.Surface.Parser.actualValue
   apply After.bind _ _ After.get
   intro _
   split

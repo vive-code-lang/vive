@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Lists
 import Vive.C.Floating.Primitives
 import ViveProofs.Renderer.Floating.Platform
 
@@ -20,20 +21,9 @@ theorem requested (req : Calculation.request get p c = some call) :
   case fma => rcases req with ⟨_, _, _, _, _, _, rfl⟩; rfl
   all_goals rcases req with ⟨_, _, rfl⟩; rfl
 
-private theorem lookup_member {key : String} (got : List.lookup key rows = some (b : Block)) :
-    (key, b) ∈ rows := by
-  induction rows with
-  | nil => simp at got
-  | cons pair rest ih =>
-    obtain ⟨label, body⟩ := pair
-    by_cases same : key = label
-    · subst key; simp [List.lookup] at got; subst body; simp
-    · simp [List.lookup, beq_eq_false_iff_ne.mpr same] at got
-      exact List.mem_cons_of_mem _ (ih got)
-
 private theorem used (w : Worker) (site : w.fetch label = some (.transfer f))
     (need : f.rhs.primitive? = some op) : op ∈ w.primitives := by
-  exact List.mem_filterMap.mpr ⟨_, lookup_member site, need⟩
+  exact List.mem_filterMap.mpr ⟨_, Lists.lookup_mem site, need⟩
 
 abbrev Agrees (w : Worker) (a b : Platform) := ∀ p call, call.primitive p ∈ w.primitives → a p call = b p call
 

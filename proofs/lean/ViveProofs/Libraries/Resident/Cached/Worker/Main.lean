@@ -30,7 +30,7 @@ private theorem allocateKeys (many : 1 < w.n) (s : Bank) :
   by_cases ok : Stable.Scratch.permits pol m w.n
   · refine At.advance (g.body.site 3) (ok := true) ?_ (collect g valid methods many ok s)
     simp [runOp,read,UInt64.toNat_ofNat_of_lt' w.sized,Reference.request,nz,ok.1,ok.2,
-      allocate,Project.slot,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+      allocate,Project.slot,bind,pure,Except.bind,Except.pure,packed_set,-Array.set!_eq_setIfInBounds]
   · obtain ⟨drop,ret_⟩ := rejectSites g
     have bad : (decide (m.held+w.n ≤ pol.maxElements) && pol.denyAttempt != some m.attempts) = false := by
       by_cases fits : m.held+w.n ≤ pol.maxElements
