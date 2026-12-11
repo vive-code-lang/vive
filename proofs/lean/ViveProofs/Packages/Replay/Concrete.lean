@@ -116,7 +116,7 @@ theorem specialize (scan : p.instancesFrom (roots.map Instances.concrete) = .ok 
     · funext _
       have source := h.source within
       unfold sourceGraph? at source
-      simp only [scan,next,bind,Except.bind,source,h.generated cover within]
+      simp only [scan,next,selectInstances,bind,Except.bind,source,h.generated cover within]
 
 theorem specialized (ran : p.specializeRoots roots = .ok (graph,named)) (within : Within (Instances.inventory graph named) reads) :
     q.specializeRoots roots = .ok (graph,named) := (h.specialize (Instances.specialized ran) within).symm.trans ran
