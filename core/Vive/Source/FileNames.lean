@@ -71,6 +71,11 @@ def fileImports (source : String) (unit : Option Module) : Array FileImport :=
   | some m => m.declarations.filterMap fun d => FileImport.parse? d.header.number d.words
   | none => FileImport.scan source (Comments.hidden source) {} false #[]
 
+/-- Capture prepends resolved paths. Pair each authored import with the
+    file the loader chose, preserving repeated imports and their order. -/
+def importBindings (rows : Array α) (edges : List String) : Array (α × String) :=
+  rows.zip edges.reverse.toArray
+
 /-- Files have lexical names even outside a package. A named import presents
     only its public procedure contracts. Type identity is independent of the
     caller's choice of qualifier. -/

@@ -78,10 +78,10 @@ def Files.bindFileNames (files : Files) : Except String Files := do
       exported := exported.insert file (FileNames.exports p.unit qualifier)
   let mut linked := files
   for (file,src) in files.texts do
-    let deps := (files.dependencies.getD file []).reverse
+    let deps := files.dependencies.getD file []
     unless exported.contains file || deps.any (fun p => (files.declaredModule? p).isSome) do continue
     let mut names : FileNames := {}
-    for decl in fileImports src (files.declaredModule? file), dep in deps do
+    for (decl,dep) in importBindings (fileImports src (files.declaredModule? file)) deps do
       if let some alias := decl.alias then
         let site := s!"{file}:{decl.line}"
         if names.imports.contains alias then throw s!"{site}: duplicate import qualifier '{alias}'"
@@ -121,7 +121,7 @@ def Files.publicEdges (files : Files) : Reachable.Imports := Id.run do
   for (file,src) in files.texts do
     let some deps := files.dependencies[file]? | continue
     unless Rows.any src publicImport && (files.declaredModule? file).isNone do continue
-    for dep in fileImports src none, path in deps.reverse do
+    for (dep,path) in importBindings (fileImports src none) deps do
       if dep.public_ then
         edges := edges.alter file (fun paths => some (path :: paths.getD []))
   return edges
