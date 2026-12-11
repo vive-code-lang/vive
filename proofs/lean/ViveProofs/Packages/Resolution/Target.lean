@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Methods
+import ViveProofs.Except
 import ViveProofs.Packages.Resolution.Frame
 import ViveProofs.Packages.Enumeration
 
@@ -47,12 +48,10 @@ private theorem bounds_iff (p : Program) (m : Proc) (vs : List (String × Ty)) :
   simp [Satisfies]
 
 theorem fits (hit : checkTarget p b m dest = .ok ()) : Fits p.records b m dest := by
-  unfold checkTarget at hit
-  dsimp only at hit
+  simp only [checkTarget,↓refused_bind,↓pure_bind] at hit
   split at hit
   case isFalse => cases hit
   rename_i owner
-  simp only [pure_bind] at hit
   split at hit
   case isTrue => cases hit
   rename_i family
