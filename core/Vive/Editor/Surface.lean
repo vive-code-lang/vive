@@ -118,12 +118,17 @@ def surfaceHeader (doc : Document) (graph : Surface.ModuleGraph) : Index := Id.r
   let scope := Surface.Resolve.Names.collect graph
   let root := scope.modules[graph.root]!
   let mut idx : Index := {doc,files := Std.HashMap.ofList graph.logicalFiles.toList}
-  for (qualifier,mod) in ("",graph.root) :: root.imports.toList do
+  let imports := root.unit.parsed.imports.toList.map fun i => (i.alias.text,i.path)
+  for (qualifier,site) in ("",root.unit.parsed.name) :: imports do
+    let mod := site.text
     let m := scope.modules[mod]!
     let d := if m.unit.path == doc.path then doc else Document.parse m.unit.path m.unit.source
     let pre := if qualifier.isEmpty then "" else qualifier ++ "."
     let modName := m.unit.parsed.name
     let moduleSym := d.symbol modName .module ("module " ++ modName.text)
+    -- The module name is written at the header or import path. Only
+    -- the imported qualifier remains in scope throughout the file.
+    idx := idx.bind moduleSym (doc.span (site,site))
     if !qualifier.isEmpty then idx := idx.add qualifier moduleSym
     for (name,raw) in m.declarations do
       unless qualifier.isEmpty || raw.isPublic do continue

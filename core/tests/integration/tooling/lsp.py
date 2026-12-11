@@ -80,6 +80,11 @@ def session(work):
     ask(9, "definition", "middle", 3, col)
     calls.append(message("textDocument/didClose", {"textDocument": doc("arithmetic")}))
     ask(10, "definition", "middle", 3, col)
+    open_file("arithmetic")
+    open_file("another", "module another; import arithmetic as math;\n"
+              "pub again(x:math.Word) -> math.Word { return math.increment(x); }")
+    ask(40, "references", "arithmetic", 0, 7, context={"includeDeclaration": False})
+    ask(41, "definition", "middle", 1, 7)
     physical = "raw:7: α"
     open_file(physical, "proc f in output?:word ok output err -\n  return ok\nend\n")
     change(physical, 2, "proc f in output?:word ok output err -\n  set output 17\n  return ok\nend\n")
@@ -171,6 +176,9 @@ def session(work):
     item, = values[8]
     assert item["label"] == "a.increment" and item["textEdit"]["range"]["start"] == at(3, col - 2), item
     assert values[9] is None and values[10] == values[2], values
+    assert values[41] == {**doc("arithmetic"), "range": {"start": at(0, 7), "end": at(0, 17)}}
+    uses = {(r["uri"], r["range"]["start"]["line"]) for r in values[40]}
+    assert (doc("middle")["uri"], 3) in uses and (doc("another")["uri"], 1) in uses, uses
     assert values[15]["source"].strip() == "set output 17"
     assert not values[15]["trials"][0]["admitted"] and "output" in values[15]["trials"][0]["reason"]
     assert values[16] == {**doc("caller"), "range": {"start": at(3, 6), "end": at(3, 8)}}, values[16]
