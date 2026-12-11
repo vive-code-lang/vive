@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.CheckedIndex
 import Vive.Surface.Elaboration.Numeric
 import Vive.Surface.Elaboration.CallClosure
 import Vive.Surface.Lanes
@@ -312,9 +313,6 @@ def checkedStep (env : TypeEnv) (index : CallClosure.Index CheckedFunction) (con
     inspectChecked env context valueAllowed parameterAllowed f
     let next ← f.calls.foldlM (enqueueChecked index context f) pending
     return (next,roots)
-
-def checkedIndex (functions : Array CheckedFunction) : CallClosure.Index CheckedFunction :=
-  functions.foldl (fun a f => a.insert f.decl.name.text f) {}
 
 /-- Pure Source closure. Numeric callers retain independent scalar parameter
     and scalar/Result value defaults. Other checked callers supply their admitted

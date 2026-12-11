@@ -11,15 +11,16 @@ namespace Vive.Surface.Provider
 
 /-- Owning variants bind only in their defining module. Public Source-only
     contracts use explicit targets; their owners must have matching visibility. -/
-private def localVariant (m : ParsedModule) (env : TypeEnv) (d : Decl)
+private def localVariant (decls : Sites) (path : String) (env : TypeEnv) (d : Decl)
     (sig : FunctionType) : Bool := Id.run do
-  let some result := m.declarations.find? (·.name.text == sig.result.spelling) | return false
+  let local? := fun (ty : Ty) => (decls[ty.spelling]?).bind fun (file,decl) =>
+    if path == file then some decl else none
+  let some result := local? sig.result | return false
   unless result.value matches .sum _ do return false
   if d.isPublic && !result.isPublic then return false
-  let types := (sig.params.map (·.2)) ++ ((env.alternatives sig.result).flatMap (·.2))
-  return (types.filter env.isResource).all fun t =>
-    m.declarations.any fun decl => decl.name.text == t.spelling && decl.isPublic == result.isPublic &&
-      (decl.value matches .resource (some _))
+  let visible := fun (ty : Ty) => !env.isResource ty || (local? ty).any fun decl =>
+    decl.isPublic == result.isPublic && (decl.value matches .resource (some _))
+  return sig.params.all (visible ·.2) && (env.alternatives sig.result).all (·.2.all visible)
 
 private def hostSite (decl : Decl) (param : String) : Token := Id.run do
   let .function fn := decl.value | return decl.name
@@ -77,10 +78,10 @@ def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : Type
         let special := fun (t : Ty) => match t with | .named n => explicitResources.contains n | _ => false
         if sig.params.any (fun (_,t) => special t) || (env.alternatives sig.result).any (fun (_,ts) => ts.any special) then
           failAt path d.name.toSite "S_LIBRARY" "explicit instance resources require explicit operation targets"
-      let plan ← located path d.name (bindSignature c env owners d fn sig)
+      let plan ← bindSignature c env owners path d fn sig
       if let some v := plan.stored then
         if sources.size > 1 && plan.formals.any (fun f => f.entry && !f.ok && !f.err && !f.ty.isScalar) then
-          unless localVariant m env d sig do
+          unless localVariant decls path env d sig do
             failAt path d.name.toSite "S_LIBRARY" "a consuming variant provider requires same-module owner contracts of matching visibility"
         if v.arms.any (fun (_,fields) => fields.any (!·.isScalar)) then
           let result := sig.result.spelling

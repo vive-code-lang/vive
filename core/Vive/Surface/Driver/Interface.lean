@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.CheckedIndex
 import Vive.Surface.Driver.Wire
 import Vive.Surface.Driver.Fingerprint
 import Vive.Surface.Effects
@@ -156,7 +157,7 @@ def Interface.selectApi (i : Interface) (entry : Option String) :
       else functions := #[(n,← i.lookup n)]
     else functions := #[(n,← i.lookup n)]
   else
-    let byName := Std.HashMap.ofList (i.checked.functions.toList.map fun f => (f.decl.name.text,f))
+    let byName := checkedIndex i.checked.functions
     for (localName,canonical) in i.publicNames do
       if let some fn := byName[canonical]? then functions := functions.push (localName,fn)
       if let some scheme := schemeIndex[canonical]? then schemes := schemes.push (localName,scheme)

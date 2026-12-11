@@ -112,25 +112,33 @@ The paired implementation test also selects a Core policy for the same interface
 
 ### Repair a provider prototype
 
-Write one `word` per Core type parameter in the explicit target, such as
-`= vector_push[word]`. If the count is wrong, the diagnostic shows the
-target spelling. For a mismatched scalar parameter, use the missing Core
-input name in the prototype and keep the Surface domain. Parameter order
-can differ. A host schema error points to the parameter’s `host` type,
+Supply one `word` per Core type parameter, as in `= vector_push[word]`.
+For an ordinary binding, the diagnostic for a wrong count points to the
+selected target and shows the required spelling. Match each Core scalar
+input name in the prototype and keep its Surface domain. Parameter order
+can differ. A host schema error points to the parameter's `host` type,
 including when one of its fields needs a missing record.
 [Provider binding rules](spec/SPEC.md#s-library-002)
+
+An owner can have a different Surface name when exactly one Core input
+has the required type. If several inputs share that type, use the names
+listed by the diagnostic. An edit or a view must retain the corresponding
+Core input on both exits.
 
 If two providers return the same owning sum as a stored Core variant,
 both must use the same variant. The diagnostic at the second prototype
 shows both Core names.
 
-For file-backed providers, the Surface request server reads the sources and
-resolves imports on each check. It can reuse the last checked declarations
-when the roots, file contents and import targets agree. Public queries and
-source checks share that result. A source-only request can defer checking
-provider bodies until a caller needs the public interface. An internal
-`--within` query runs separately. The server checks the client and its
-requested permissions each time.
+The Surface request server and the language server both read file-backed
+providers and resolve their imports when checking a standalone value module.
+In the language server, open buffers take precedence over disk throughout
+the provider's import tree. Each server can reuse its last checked declarations
+when the roots, file contents and import targets agree. Both recheck the
+client and its requested permissions.
+
+In the request server, public queries share that result with source checks.
+A source-only request can defer checking provider bodies until a caller
+needs the public interface. An internal `--within` query runs separately.
 
 A saved interface retains the published method bindings, requirements and
 record layouts. Core checks the selected implementation in the linked program.

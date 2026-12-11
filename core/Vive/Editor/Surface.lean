@@ -227,10 +227,24 @@ def Index.frameValues (idx : Index) (frontend : Surface.Frontend) : Index := Id.
     globals, bodies := values.bodies, fields := idx.fields.insertMany values.fields
     locals := idx.locals ++ values.locals, uses := idx.uses.insertMany values.uses}
 
-def surface (d : Document) (graph : Surface.ModuleGraph)
-    (provider : Option _root_.System.FilePath) : IO Index := do
+structure ValueProvider where
+  library? : Option _root_.System.FilePath
+  session : Core.Declarations.Session
+
+def ValueProvider.admit (p : ValueProvider) (graph : Surface.ModuleGraph)
+    (files : Std.HashMap String String) : IO Surface.Program :=
+  Surface.Program.ofGraph graph {providers := p.library?.toList, providerBuffers := files} (some p.session)
+
+def surface (d : Document) (graph : Surface.ModuleGraph) (provider : ValueProvider)
+    (files : Std.HashMap String String) : IO Index := do
   let idx := surfaceHeader d graph
-  try return idx.scalarMembers (← Surface.Program.ofGraph graph {providers := provider.toList})
-  catch e => return {idx with error := some e.toString}
+  try
+    let p ← provider.admit graph files
+    let checked := idx.scalarMembers p
+    return {checked with files := p.providerPaths.foldl (fun m path => m.insert path path) checked.files}
+  catch e =>
+    -- A provider rejection wraps Core's original file and line for the CLI.
+    let cause := (Surface.Provider.rejection? e.toString).bind fun j => (j.getObjValAs? String "message").toOption
+    return {idx with error := some (cause.getD e.toString)}
 
 end Vive.Editor
