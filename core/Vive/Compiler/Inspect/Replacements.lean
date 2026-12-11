@@ -37,7 +37,7 @@ private def lineAt (d : Document) (offset : Nat) : Nat := Id.run do
 
 private def prepare (texts : Std.HashMap String String) (edits : Array Replacement) : Except String Plan := do
   let mut docs : Std.HashMap String Document := {}
-  let mut plan := {}
+  let mut plan : Plan := {}
   for (edit,id) in edits.zipIdx do
     unless docs.contains edit.file do
       let some text := texts[edit.file]? | throw s!"no captured source for '{edit.file}'"
@@ -48,9 +48,9 @@ private def prepare (texts : Std.HashMap String String) (edits : Array Replaceme
     let i := lineAt doc edit.start
     let original := doc.extractCharacters edit.start edit.stop
     let row : Candidate := ⟨id,original,edit.start-doc.starts[i]!,edit.text⟩
-    let file : ByLine := plan.getD edit.file {}
-    let line := i+1
-    plan := plan.insert edit.file (file.insert line ((file.getD line #[]).push row))
+    plan := plan.alter edit.file fun file =>
+      some <| (file.getD {}).alter (i+1) fun rows =>
+        some ((rows.getD #[]).push row)
   return plan
 
 private inductive Verdict where
@@ -150,10 +150,6 @@ private def labelsPreserved (x y : Source.Declaration) :=
 
 def sameDeclaration (x y : Source.Declaration) (allowLocalRenaming := false) :=
   labelsPreserved x y && decide (declaration allowLocalRenaming x = declaration allowLocalRenaming y)
-
-private def emitted (s : Source.Bodies.State) (start : Nat) :=
-  let ds := s.blocks.result.declarations
-  ds.extract start ds.size
 
 open Surface.Frame.Logical (Header Parameter)
 
@@ -322,7 +318,7 @@ private def Reads.trial (reads : Reads) (ctx : Source.Bodies.Context) (state : S
           ctx.sites.extract 0 first ++ Array.replicate added site ++ ctx.sites.extract (first+removed) ctx.sites.size
         let current ← match ({ctx with headers,sites}).logical row' state with
           | .error msg => return refused msg
-          | .ok (s,_) => pure (emitted s state.blocks.result.declarations.size)
+          | .ok (s,_) => pure s.blocks.result.declarations
         let after := current.map shape
         unless decide (after = before) do
           unless explain do return Verdict.changed
@@ -344,8 +340,11 @@ private def readFile (path source : String) (imports : Source.FrameInterface) (p
   let (_,reads) ← Source.Rows.foldM inputText (fun row (state,reads) => do
     let (after,skip) ← ctx.step row state
     let reads := if prepared.headers.contains row.number then
-      reads.trial ctx state row (emitted after state.blocks.result.declarations.size) plans parsers[row.number]? allowLocalRenaming explain else reads
-    return ((after,reads),skip)) {} (initial,({} : Reads))
+      reads.trial ctx state row after.blocks.result.declarations plans parsers[row.number]? allowLocalRenaming explain else reads
+    -- Each trial consumes one group. Retain the lexical scope and helper
+    -- names without copying earlier declarations into every candidate.
+    let scope := {after with blocks.result.declarations := #[], embedded := {}}
+    return ((scope,reads),skip)) {} (initial,({} : Reads))
   return reads
 
 /-- Return one verdict per proposal, merging all uses of an authored span.
