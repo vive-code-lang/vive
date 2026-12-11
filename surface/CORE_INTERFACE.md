@@ -112,13 +112,18 @@ The paired implementation test also selects a Core policy for the same interface
 
 ### Repair a provider prototype
 
-Write one `word` per Core type parameter in the explicit target, such as
-`= vector_push[word]`. If the count is wrong, the diagnostic shows the
-target spelling. For a mismatched scalar parameter, use the missing Core
-input name in the prototype and keep the Surface domain. Parameter order
-can differ. A host schema error points to the parameter’s `host` type,
+Supply one `word` per Core type parameter, as in `= vector_push[word]`.
+For an ordinary binding, the diagnostic for a wrong count points to the
+selected target and shows the required spelling. Match each Core scalar
+input name in the prototype and keep its Surface domain. Parameter order
+can differ. A host schema error points to the parameter's `host` type,
 including when one of its fields needs a missing record.
 [Provider binding rules](spec/SPEC.md#s-library-002)
+
+An owner can have a different Surface name when exactly one Core input
+has the required type. If several inputs share that type, use the names
+listed by the diagnostic. An edit or a view must retain the corresponding
+Core input on both exits.
 
 If two providers return the same owning sum as a stored Core variant,
 both must use the same variant. The diagnostic at the second prototype

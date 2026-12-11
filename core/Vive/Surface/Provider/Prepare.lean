@@ -78,7 +78,7 @@ def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : Type
         let special := fun (t : Ty) => match t with | .named n => explicitResources.contains n | _ => false
         if sig.params.any (fun (_,t) => special t) || (env.alternatives sig.result).any (fun (_,ts) => ts.any special) then
           failAt path d.name.toSite "S_LIBRARY" "explicit instance resources require explicit operation targets"
-      let plan ← located path d.name (bindSignature c env owners d fn sig)
+      let plan ← bindSignature c env owners path d fn sig
       if let some v := plan.stored then
         if sources.size > 1 && plan.formals.any (fun f => f.entry && !f.ok && !f.err && !f.ty.isScalar) then
           unless localVariant decls path env d sig do
