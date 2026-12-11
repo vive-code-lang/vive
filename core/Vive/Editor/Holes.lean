@@ -49,11 +49,13 @@ private def bindings (p : Edits.Program) (doc : Document) (idx? : Option Index) 
     let name := short q.decl.sourceName
     let same := physical == doc.path
     if same then local_ := local_.insert q.decl.name d
-    let some spelling := if same then some name else names[(physical,line,name)]? | continue
+    -- A declared empty value is reachable by type, including across imports.
+    let empty := d.emptyValue?.isSome
+    let some spelling := if same || empty then some name else names[(physical,line,name)]? | continue
     let value := p.authored.values[headSite d]?.bind fun values => do
       if values.size == 1 then return values[0]!
       values.find? (·.fn.decl.name.text == q.decl.name)
-    peers := peers.insert q.decl.name ⟨spelling,q,c,value⟩
+    peers := peers.insert q.decl.name ⟨spelling,q,c,value,empty⟩
   return (peers,local_)
 
 private def constraints (ctx : Context) (q : CheckedProc) :=
