@@ -276,10 +276,10 @@ private partial def walk (w : Worker) (joins : Option (Nat → Nat)) (active : O
       if let some take := test.constant? then
         pc := if take then yes else no
       else if refuses p no then
-        state ← state.test cmp a b true
+        state ← state.test test
         pc := yes
       else if refuses p yes then
-        state ← state.test cmp a b false
+        state ← state.test {test with takeTrue := false}
         pc := no
       else
         if post.isNone then
