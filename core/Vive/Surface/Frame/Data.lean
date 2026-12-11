@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Syntax
 import Vive.Surface.Frame.ColumnTypes
-import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.Operands.Words
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Syntax.Lists
 import Lean.Data.Json.Parser
