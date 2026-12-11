@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import json
 
 from surface.tools.authored_source import Graph, Module
+from surface.tools.core_interface import query_batch
 from surface.tools.json_wire import encode
 from surface.tools.native_frontend import Diagnostic
 from surface.tools.edit import PROFILE
@@ -47,16 +48,16 @@ def inspect(path, entry, provider, *, lake=None, recheck='checked', core_query='
     _check_options(recheck, core_query)
     if type(include_context) is not bool:
         raise ValueError('selected inspection context must be explicitly true or false')
-    observation = _capture_inspection(path, entry, provider, lake=lake, core_query=core_query,
-                                      include_context=include_context)
-    return _finish_inspection(observation, lake=lake, recheck=recheck, core_query=core_query)
+    with query_batch() as batch:
+        query = dict(lake=lake, engine=core_query, batch=batch)
+        observation = _capture_inspection(path, entry, provider, include_context=include_context, **query)
+        return _finish_inspection(observation, mode=recheck, **query)
 
 
-def _capture_inspection(path, entry, provider, *, lake=None, core_query='interpreted',
-                        include_context=False):
+def _capture_inspection(path, entry, provider, *, include_context=False, **query):
     """Capture and render once; the reply still needs final freshness checks."""
     graph, root, span = _prepare_inspection(path, entry)
-    captured = provider_snapshot.capture(provider, lake=lake, engine=core_query)
+    captured = provider_snapshot.capture(provider, **query)
     return _check_inspection(graph, root, span, entry, captured, include_context=include_context)
 
 
@@ -89,9 +90,9 @@ def _check_inspection(graph, root, span, entry, captured, *, include_context=Fal
     return _InspectionObservation(graph, root, captured, result, checked_source_profile)
 
 
-def _finish_inspection(observation, *, lake=None, recheck='checked', core_query='interpreted'):
+def _finish_inspection(observation, **query):
     """Return the staged reply only after the existing provider/source checks."""
-    observation.provider.require_current(lake=lake, mode=recheck, engine=core_query)
+    observation.provider.require_current(**query)
     if not observation.graph.unchanged():
         raise edit.EditError('E_STALE', 'Surface source changed during inspection')
     return encode(observation.reply)
@@ -100,10 +101,11 @@ def _finish_inspection(observation, *, lake=None, recheck='checked', core_query=
 def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked', core_query='interpreted'):
     _check_options(recheck, core_query)
     replacement = edit.BodyReplacement.parse(body, experimental_failure_scopes=True)
-    with edit.edit_lock():
+    with edit.edit_lock(), query_batch() as batch:
+        query = dict(lake=lake, engine=core_query, batch=batch)
         source = edit.BodySource(path)
         span = source.span(entry)
-        captured = provider_snapshot.capture(provider, lake=lake, engine=core_query)
+        captured = provider_snapshot.capture(provider, **query)
         if bound_revision(source.graph, source.root, captured) != expected:
             raise edit.EditError('E_STALE', 'Surface or Core source changed; inspect again')
         proposed = source.propose(replacement, span)
@@ -111,7 +113,7 @@ def apply(path, entry, expected, body, provider, *, lake=None, recheck='checked'
         next_revision = bound_revision(proposed, proposed.root, captured)
 
         def recheck_provider():
-            captured.require_current(lake=lake, mode=recheck, engine=core_query)
+            captured.require_current(mode=recheck, **query)
 
         durability = source.publish(proposed, recheck_provider=recheck_provider)
         metadata = boundary(captured)
