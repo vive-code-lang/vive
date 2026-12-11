@@ -53,6 +53,24 @@ order. The [signed example](spec/SPEC.md#s-numeric-005) gives −2 for
 `adjust(-5, 3)`. A comma starts a new group, so `value, delta:Balance`
 leaves `value` untyped.
 
+Use `word`, `u8`, `u16`, `u32`, `u64`, `i8`, `i16`, `i32`, `i64`
+and `bool` directly. Integer widths set the checked range. For a
+[signed difference of two bytes](spec/examples/value-widths.vive),
+convert both inputs to `i16` before subtracting.
+
+<!-- vive:run -->
+```sh
+./surface/vive run surface/spec/examples/value-widths.vive --entry difference --inputs '[4,254]'
+```
+
+```json
+{"status":"ok","value":-250}
+```
+
+`i16(a - b)` would trap when `a < b` because the subtraction uses
+`u8`. Use `domain` for a distinct named interval. For borrowed inputs,
+write `view src:bytes`, `edit dst:bytes` or `view values:words`.
+
 The [first program](../docs/first-program.md) returns a single number. For a single return, write `=> expression;` in place of `{ return expression; }`.
 In the [complete example](spec/examples/concise.vive), the public signature
 determines the input and result type of the private helper.
@@ -63,6 +81,7 @@ domain N = 0..10;
 
 twice(n) => n+n;
 pub run(n:N) -> N => twice(n);
+pub quotient(n d:N) -> N => if d == 0 then n else n/d;
 ```
 
 <!-- vive:run -->
@@ -76,6 +95,11 @@ pub run(n:N) -> N => twice(n);
 
 Input 6 traps because 12 exceeds the upper bound of `N`. Write an effect
 annotation before `=>`. Use `= target;` only to bind a provider.
+
+In `quotient`, `d == 0` selects the first arm, so the division cannot
+trap on zero. Both arms must meet the result contract. Put parentheses
+around a conditional used as an operand, as in
+`n + (if d == 0 then 1 else 1/d)`.
 
 A function can also return a `Result` with a different payload type for each alternative. In the [match example](spec/examples/returned-match.vive), the helper `choose(n:N) -> Result[N,Code]` returns `Ok(n)` when `n` is positive and `Err(0)` when `n` is zero. Its caller uses `match` to select an expression and bind the payload. Only the selected expression runs.
 
@@ -114,6 +138,8 @@ Keep `n = 0` and change `mode` to 1. The helper still returns `Err(0)`. This tim
 ```
 
 Use explicit bounds for a restricted domain, as in `domain Count = 0..20;`.
+For a single value, write `domain Done = 0;` or `domain Missing = -1;`.
+The [set API](std/hashset.vive) uses distinct singletons for `Done` and `Refused`.
 For a whole integer range, write [`domain Tick = word;`](spec/examples/full-word-domain.vive)
 or name a fixed width, as in `domain Delta = i16;`. Each declaration gives
 the integers a distinct type. Even if two domains have the same bounds, use
@@ -178,7 +204,7 @@ fn pair(?low, val x, ?high) -> low high ! low high
 | Success (`->`) | Both outputs are live. At `x = 7`, they hold 7 and 8. |
 | Refusal (`!`) | Both outputs are also live because the assignments precede the guard. At `x = 8`, they hold 8 and 9. |
 
-`+%` wraps on overflow. `guard` takes the refusal path when its condition is false. In the same file, `observe` uses `first, second = pair(..)?` to bind the outputs under local names and propagate refusal. Here `..` supplies the input by name. The trailing `?` describes control flow. The leading `?` in `?low` describes the place on entry. The [native caller test](../core/tests/integration/source_forms/logical_calls.py) reads both outputs on each exit.
+`+%` wraps on overflow. `guard` takes the refusal path when its condition is false. In the same file, `observe` uses `first, second = pair(..)?` to bind the outputs under local names and propagate refusal. Here `..` supplies the input by name. The trailing `?` describes control flow. The leading `?` in `?low` describes the place on entry. The [native caller test](../core/tests/integration/source_forms/logical_calls/native_calls.py) reads both outputs on each exit.
 
 You can keep `?` when a helper has no refusal path. In
 [`adjacent`](../core/tests/integration/source_forms/propagate.vive),
@@ -190,11 +216,11 @@ must handle refusal or delay initializing `left`. The
 [package edit test](../core/tests/integration/packages/plan_values.py)
 shows how changing the dependency affects a cached caller.
 
-With either input spelling, write `-> low high:u8 count:word` for two
-bytes and a word. Use `! count code:u8 limit:word` to return the same
-count, a byte and a word on refusal. Each failure name denotes its own
-place, so `code:u8` leaves the type of `count` unchanged. Commas are optional
-after a type annotation.
+Write `-> low high:u8 count:word ! count tag code:u8` for two bytes
+and a word on success. Refusal returns the same word `count` and two new
+bytes, `tag` and `code`. Earlier declared names keep their types on
+refusal. Under `places: word`, write `! tag, code:u8` if a fresh `tag`
+should take the default word type.
 
 Inside parentheses you can write `fn mix(x:u8 y z:word=1)`. The byte
 is required. Both words default to one. A type, default, field selection
@@ -267,7 +293,10 @@ contains only `kind`, `fault(..p)?` uses that same default.
 `fault(..p detail: pc)?` overrides it. A range over a record still
 requires each selected field. For a single named result, a binding
 such as `sold = quote(..)?` selects the logical inputs and their defaults.
-A physical invocation supplies its full frame.
+A physical invocation supplies its full frame. In a braced `proc`,
+`(val x y:word, low? high?:word)` passes two words by value and
+reserves two vacant words. Keep the comma between groups and put
+`?` on each vacant slot. [Physical frame example](spec/SPEC.md#physical-frame-procedures)
 
 In a logical call, you can name inputs after any positional inputs.
 Write each name once, in declaration order. With
@@ -356,7 +385,7 @@ For a `val` or `take` input, `..0` can construct a fresh value of
 the inferred type. Given `rows:slots<buffer<u8>>`, for example,
 `state_install(edit rows, ..0)?` installs an empty buffer in slot zero.
 If a later input refuses, the caller drops any fresh owners it staged.
-Spell out edits and moves of existing places. See the [worked calls](../core/tests/integration/source_forms/logical_calls.py).
+Spell out edits and moves of existing places. See the [worked calls](../core/tests/integration/source_forms/logical_calls/arguments.py).
 
 ### Read part of a call result
 
@@ -378,7 +407,7 @@ their owners.
 A borrowed result still
 borrows its original storage. If you need to move or dispose of an
 owner after the read, give the result a name.
-[Worked examples](../core/tests/integration/source_forms/logical_calls.py)
+[Worked examples](../core/tests/integration/source_forms/logical_calls/arguments.py)
 
 `sourceFramed` traces the producer at the position of its operand,
 including nested expressions, an indexed read and a loan such as
@@ -451,7 +480,7 @@ captured position.
 With [byte layouts](../core/std/byte_layouts.vive) imported, use
 `place next = data.LE16[i + 1]` to name the next 16-bit cell.
 `place next = data.u16le[i + 1]` starts one **byte** past offset `i`.
-See [worked examples](../core/tests/integration/source_forms/logical_calls.py).
+See [worked examples](../core/tests/integration/source_forms/logical_calls/places.py).
 
 To pass a different step without writing `meter.counter.step`, use
 `if try invoke advance(.., step: 1)`. In a frame call to a visible
@@ -460,7 +489,9 @@ order. You can rename an output on either exit the same way.
 When you supply the entire frame, you can omit `..` and name the
 trailing places. For `fn read(x:word) -> value:word ! code:word`,
 `if try read(x, value: n, code: reason)` binds `n` on success and
-`reason` on refusal.
+`reason` on refusal. A tested method such as
+`if try meter.read(x, value: n, code: reason)` also accepts these labels.
+Its inputs use the usual method defaults.
 
 Use `if !try` when you want to handle refusal next to the call.
 For example, `if !try invoke advance(..) return 0` takes the early
@@ -478,7 +509,7 @@ enclosing failure path before the call. A refusal by `quote` takes
 the `else` branch.
 The operation runs once. Each branch has exactly the places and
 permissions on its declared exit, including any returned owners.
-[Example with an owner and a diagnostic](../core/tests/integration/source_forms/logical_calls.py)
+[Example with an owner and a diagnostic](../core/tests/integration/source_forms/logical_calls/results.py)
 
 For a generic constructor, give the result type once. With the
 [owned map](../core/std/owned_hash_map.vive), for example, write
@@ -979,7 +1010,7 @@ The same selection works when you create a local record. For example,
 to name every direct field. The names come into scope after the
 initializer succeeds. Assigning to `low` then writes to `span.low`.
 If `span` is a shared borrow, its fields stay read-only.
-[Worked example with both exits](../core/tests/integration/source_forms/logical_calls.py)
+[Worked example with both exits](../core/tests/integration/source_forms/logical_calls/members.py)
 
 When a loop should use the same small configuration throughout, pass
 the record by value to the procedure containing the loop.
@@ -1003,7 +1034,7 @@ When a helper takes `rows:T[]`, pass a `buffer<T>` place directly.
 For example, `count(bank.rows)?` lends the live elements of `bank.rows` for
 the call. As with `bank.rows[..]`, the argument captures the length before
 the caller evaluates the next argument. Use `bank.rows[first,count]` for
-a shorter interval. [Buffer arguments](../core/tests/integration/source_forms/logical_calls.py)
+a shorter interval. [Buffer arguments](../core/tests/integration/source_forms/logical_calls/windows.py)
 
 Use a named input group such as `..Sample` in a procedure header or
 compose it into another signature. At the call, write `..` on its own.
@@ -1035,7 +1066,7 @@ increment. If the guard refuses, both increments are visible. On success,
 `return points` finishes the edit body and binds `total` in `add`. A caller
 can continue below the block. Use `else label` in place of `?` to handle
 a refusal at a local label. Omit the output group for edits that return
-only a status. [Example with a sibling counter](../core/tests/integration/source_forms/logical_calls.py)
+only a status. [Example with a sibling counter](../core/tests/integration/source_forms/logical_calls/places.py)
 
 Inside a fragment, the resident name can be local to each expansion.
 For example, `fragment Add rows i amount local row` can use
@@ -1179,7 +1210,7 @@ Each reached read or write checks its own bounds. When a later item is
 missing, previous writes survive. Use `set` to assign existing locals or
 `place` to select elements lazily. A mode applies to the items that
 follow it, so `for set x y in left right` assigns `x` then `y`.
-[Paired traversal](../core/tests/integration/source_forms/logical_calls.py)
+[Paired traversal](../core/tests/integration/source_forms/logical_calls/traversal.py)
 
 With byte storage, choose a layout for each collection. For example,
 `for delta place balance in changes.u16le totals.u32be` reads each
@@ -1250,7 +1281,7 @@ When the cell holds an array or buffer, `box[start..]` lends
 `box[0][start..]`. Pass `edit box[start..]` to write through that window.
 A single index `box[i]` selects the cell's resident and requires `i == 0`.
 For `box:cell<u8[6]>`, `let rows:bytes[] = [box]` lends all six bytes
-as the first row. [Cell and byte table examples](../core/tests/integration/source_forms/logical_calls.py)
+as the first row. [Cell and byte table examples](../core/tests/integration/source_forms/logical_calls/native_data.py)
 
 For `rows[i].values[j] = item` with `rows:slots<Row>` and an inline
 array `values`, `sourceFramed` checks that the editor returns the
@@ -1449,7 +1480,7 @@ In `fn reset(edit ..p:Point, x:word)`, writing `y = x` copies the
 argument into `p.y`. Use `p.x` for the stored coordinate. Named parameters,
 results and selected fields take precedence over a wildcard in either
 order. If two wildcard inputs have an available name in common, select
-the fields of one input explicitly. [Checked assignments](../core/tests/integration/source_forms/logical_calls.py)
+the fields of one input explicitly. [Checked assignments](../core/tests/integration/source_forms/logical_calls/members.py)
 
 Use a [place selection](#name-a-place-and-choose-its-lifetime) in a
 header when the procedure works with one row of a larger collection.
@@ -1487,7 +1518,7 @@ cannot make that edit. If the function takes ownership of the receiver,
 name the function and pass `move pair` explicitly.
 
 Use `if try` or `if !try` to handle a method's refusal. Name any vacant
-result places after the inputs. In the [inbox example](../core/tests/integration/source_forms/logical_calls.py),
+result places after the inputs. In the [inbox example](../core/tests/integration/source_forms/logical_calls/places.py),
 `if !try lanes[i].inbox.receive(move msg, first)` keeps `msg` live
 if the index is invalid or the inbox refuses it. On success the inbox
 takes `msg` and returns its first byte in `first`. A refusal while
@@ -1956,7 +1987,7 @@ A caller of `wrap` receives a `LaneHeader` containing a `LanePacket`.
 The short names belong to the file that declares them. Another file can
 choose its own `Packet`. To choose a name independently of the prefix,
 write `private type Row = LanePacket`. A binding covers the whole file,
-including declarations above it. [Run the two-module example](../core/tests/integration/source_forms/logical_calls.py).
+including declarations above it. [Run the two-module example](../core/tests/integration/source_forms/logical_calls/declarations.py).
 
 You can also write `types Lane: *`. Each short name selects the
 corresponding visible type, so `Packet` in the example above still
@@ -2343,6 +2374,7 @@ For example, `guard data[..4] == "RIFF"` checks a four-byte prefix.
 It refuses if the window is too short or any byte differs.
 To measure a literal or take its suffix, count decoded bytes.
 `"é.\0".len` is 4, and `"é.\0"[2..]` selects the dot and the zero byte.
+Pass that range directly to a reader with `read("é.\0"[2..])?`.
 
 You can also compare typed integer windows. For example,
 use one function for different element widths.
@@ -2515,7 +2547,7 @@ that changes the byte order and preserves the tail.
 
 Both bounds in `samples[first, count]` count fields. With this layout,
 `samples[1, 2]` spans six bytes starting at byte three. The
-[`sourceFramed` check](../core/tests/integration/source_forms/logical_calls.py)
+[`sourceFramed` check](../core/tests/integration/source_forms/logical_calls/windows.py)
 tracks both element bounds and the checked conversion to bytes, even when a
 later argument changes a bound.
 
@@ -2563,7 +2595,7 @@ first and pass the local directly.
 Use `for i, value in src[start,size].words` to visit complete words
 from index zero. The byte window opens once, before the loop. Use
 `src[start,size].bytes` to visit every byte, including the tail.
-[Executable example](../core/tests/integration/source_forms/logical_calls.py)
+[Executable example](../core/tests/integration/source_forms/logical_calls/windows.py)
 
 For a sequence of `u8`, write `data.u32le[at]` to read four bytes at
 byte offset `at` as one little-endian word. Use it on an array, a
@@ -2651,7 +2683,7 @@ If `family Counters T` begins with `defaults T wrapping`, write
 the family's choice for the caller. Use `instantiate Counters word` to
 keep the caller's current arithmetic mode. Procedures inside `Counters`
 use the mode where they were defined.
-[Example with checked and wrapping subtraction](../core/tests/integration/source_forms/logical_calls.py)
+[Example with checked and wrapping subtraction](../core/tests/integration/source_forms/logical_calls/families.py)
 
 ### Use the caller’s floating-point environment
 
@@ -2964,8 +2996,9 @@ fn observe(edit total:Tally, edit rows:mutview<Tally>, i size:word)
 In a logical function, write `Count(total, size)` or `Count total size`
 on its own row. Use `Name()` for a fragment without arguments. Omit
 the trailing `?`. The inserted statements use the caller’s refusal path.
-A procedure or local function of the same name takes precedence. Use
-`expand` for shared or computed names and in reusable templates.
+A procedure, local function or bare static binding of the same name
+takes precedence. Use `expand` for shared or computed names and in
+reusable templates.
 
 In the second expansion each statement reads the current `i` and
 updates one field of the borrowed row. Earlier writes survive a later
@@ -3181,7 +3214,7 @@ editable window and then split it at a relative index.
 In a logical procedure, `sourceFramed` traces the descriptor and element
 bounds of a clipped slice or typed view. It also follows calls that name
 their output place, as in `invoke width pair[0,part] used ?`.
-[Window example](../core/tests/integration/source_forms/logical_calls.py)
+[Window example](../core/tests/integration/source_forms/logical_calls/windows.py)
 A `slice<T>` can also supply a shared `view<T>` input when `T` is a
 scalar that admits every bit pattern.
 Native calls reuse the backing storage. The loan ends on success or
@@ -3425,6 +3458,7 @@ The caller's own `read` stays in scope in the caller's block.
 A stored closure can use `task:Read := fn` followed by an indented body.
 It can capture a private local even if the caller has a place with the
 same name. [Stored closure in a fragment](../core/tests/integration/callable/private.vive)
+Without a body, `value:word := fn` reads an ordinary place named `fn`.
 Private names follow the usual place rules. For example, `clz hi n`
 can introduce a word, and `each [hi mid]` can read both private places.
 For more examples, see the [binary search](../core/std/partition_point.vive)

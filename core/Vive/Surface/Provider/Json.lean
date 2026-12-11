@@ -51,7 +51,7 @@ private def requirementTypes (j : Json) : Except String (List Core.Ty) := do
   let types : List Json <- field j "types"
   types.mapM requirementType
 
-private def requirementApplication (j : Json) : Except String Core.Requirements.Application := do
+private def requirementApplication (j : Json) : Except String Core.ProcInstance := do
   let object <- j.getObj?
   unless Lean.RBNode.fold (fun ok key _ => ok && ["procedure","types"].contains key) true object do
     throw "unsupported checked Core requirement application field"
@@ -83,7 +83,7 @@ private def requirement (j : Json) : Except String Core.Requirements.Use := do
     let name : String <- field j "procedure"
     unless validName name do throw "invalid checked Core requirement procedure"
     let types <- requirementTypes j
-    let application : Core.Requirements.Application := .mk name types
+    let application : Core.ProcInstance := .mk name types
     if kind == "sharedBank" then return .mk (.sharedBank application (← field j "position")) location origin none
     if kind == "deadlockFree" then return .mk (.restricted application .deadlockFree) location origin none
     if kind == "permitted" then

@@ -16,6 +16,9 @@ ROOT = CORE.parent
 INTEGRATION = CORE / 'tests/integration'
 UNITS = CORE / 'tests/unit'
 
+sys.path.insert(0, str(ROOT))
+from scripts.lean_tools import module_name
+
 
 @dataclass(frozen=True)
 class Check:
@@ -35,9 +38,7 @@ def unit(name):
 
 
 def imports(path):
-    parts = (INTEGRATION / path).relative_to(CORE).with_suffix('').parts
-    module = '.'.join(p if p.isidentifier() else f'«{p}»' for p in parts)
-    return f'+{module}:deps'
+    return f'+{module_name((INTEGRATION / path).relative_to(CORE))}:deps'
 
 
 def lean(path, *args, run=True):
@@ -45,6 +46,10 @@ def lean(path, *args, run=True):
     entry = ('--run',) if run else ()
     command = ('lake', 'env', 'lean', *entry, path.relative_to(CORE), *args)
     return Check(path, (imports(path),), command, CORE)
+
+
+def compiled(path, target):
+    return Check(INTEGRATION / path, (target,), (CORE / '.lake/build/bin' / target,), CORE)
 
 
 def python(path, *targets, args=(), replay=None):
@@ -57,13 +62,26 @@ def package_clients(script, pattern):
     return [python(p, 'packageCore', replay=replay) for p in sorted(replay.parent.glob(pattern))]
 
 
+def logical_clients():
+    replay = INTEGRATION / 'source_forms/logical_calls.py'
+    for script in sorted(replay.with_suffix('').glob('*.py')):
+        if script.stem == 'caller':
+            continue
+        targets = ['nativeC']
+        if not script.stem.startswith('native_'):
+            targets.extend(('vive', 'viveCoverage'))
+        if script.stem == 'declarations':
+            targets.append('surfaceCompiler')
+        yield python(script, *targets, replay=replay)
+
+
 NETWORK = CORE / 'bench/concurrency/network-effects'
 NETWORK_CHECK = python(NETWORK / 'replay.py', 'vive', 'viveCoverage',
                        imports(NETWORK / 'Cases.lean'), args=('--proof-only',))
 LINKED_CALLS = python('linked_calls.py', 'vive', 'nativeC', 'declarations')
 CORRESPONDENCE = [
     unit('CoreTyping'), unit('ReferenceOwnership'),
-    lean('tooling/Correspondence.lean'), lean('tooling/SurfacePrograms.lean'),
+    lean('tooling/Correspondence.lean'), compiled('tooling/SurfacePrograms.lean', 'surfacePrograms'),
     lean('tooling/Linking.lean'), lean('tooling/NativeTransfers.lean'),
 ]
 BYTE_FRAMES = imports('ByteFrames.lean')
@@ -81,7 +99,7 @@ SUITES = {
         lean(CORE / 'examples/check-interleaving.lean', run=False),
         lean(CORE / 'std/tests/sync/Arena.lean'),
         python('tooling/programs.py', 'viveCoverage'),
-        lean('integers/Rendered.lean'), lean('foreign_callback/Ownership.lean'),
+        compiled('integers/Rendered.lean', 'renderedIntegers'), lean('foreign_callback/Ownership.lean'),
         lean('checked_optimizer/Elision.lean'), NETWORK_CHECK,
     ],
     'core-packages': [
@@ -102,7 +120,7 @@ SUITES = {
     'core-tooling': [
         *CORRESPONDENCE,
         python('tooling/inspection.py', 'vive', 'viveCoverage'),
-        python('tooling/edits.py', 'viveCoverage'),
+        python('tooling/edits.py', 'viveEdit', 'viveCoverage'),
         python('tooling/holes.py', 'viveLsp', 'vive', 'nativeC'),
         python('tooling/debug.py', 'nativeC'),
         python('tooling/package_debug.py', 'packageCore'),
@@ -116,7 +134,7 @@ SUITES = {
         python('named_byte_fields.py', 'nativeC', 'declarations', imports('named_byte_fields.lean')),
         lean('checked_optimizer/Elision.lean'),
     ],
-    'core-optimizer': [DECISIONS, python('optimizer_tools.py', 'vive', 'nativeC')],
+    'core-optimizer': [DECISIONS, python('optimizer_tools.py', 'vive', 'nativeC', 'surfaceCompiler')],
     'core-source-forms': [
         unit('SurfaceInference'),
         python('typed_modules/check.py', 'vive', 'nativeC', 'surfaceCompiler', 'packageCore'),
@@ -129,9 +147,9 @@ SUITES = {
         python('foreign_callback/check.py', 'vive', 'nativeC', 'packageCore'),
         python('open_interface/check.py', 'vive', 'nativeC', 'packageCore'),
         python('allocators/check.py', 'vive', 'nativeC', 'packageCore'),
-        python('source_forms/check.py', 'vive'),
+        python('source_forms/check.py', 'vive', 'surfaceCompiler'),
         python('source_forms/frame_places.py', 'vive', 'nativeC', 'surfaceCompiler', 'packageCore', 'viveCoverage'),
-        python('source_forms/logical_calls.py', 'vive', 'nativeC', 'surfaceCompiler', 'viveCoverage'),
+        *logical_clients(),
         python('source_forms/hex.py', 'vive'),
         python('source_forms/propagate.py', 'vive', 'nativeC'), python('source_forms/word_or.py', 'vive', 'nativeC'),
     ],

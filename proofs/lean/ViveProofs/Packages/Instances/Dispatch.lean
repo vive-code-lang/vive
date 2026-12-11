@@ -42,8 +42,8 @@ private theorem active {p : Checked} {r : CallRestrictions} (enabled : r.openEff
     (select : p.selectMethod req = .ok i) :
     r.callEffect req.name req.types = r.bodyEffect f i.name i.types := by
   have selected := Resolution.requested select
-  unfold MethodTable.select at selected
-  simp only [CallRestrictions.callEffect,Id.run,enabled,stored]
+  unfold MethodTable.select ProcedureBindings.choose at selected
+  simp only [CallRestrictions.callEffect,ProcedureBindings.choose,Id.run,enabled,stored]
   cases branch : p.methods.lookup req.name <;> simp only [branch] at selected
   · cases selected; rfl
   rename_i b
@@ -55,12 +55,12 @@ private theorem active {p : Checked} {r : CallRestrictions} (enabled : r.openEff
   rw [recv]
   cases receiver : b.receiverTarget? req.types <;> simp only [receiver] at selected ⊢
   case some t => cases selected; rfl
-  cases default_ : b.hasDefault <;> simp only [default_,Bool.false_eq_true,if_false,if_true] at selected
+  cases default_ : b.hasDefault <;> simp only [default_,Bool.false_eq_true,if_false,if_true] at selected ⊢
   · cases family : b.familyTarget? req.types <;> simp only [family] at selected ⊢
     · cases selected
     · cases selected; rfl
   · cases selected
-    simp [ProcedureBindings.familyTarget?,default_,fixed]
+    simp [fixed]
 
 private theorem body_known {p : Checked} (issued : p.callRestrictions instances policy = .ok r)
     (member : i ∈ instances) :

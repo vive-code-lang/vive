@@ -12,15 +12,18 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / 'proofs' / 'lean'
 sys.path.insert(0, str(ROOT))
-from benchmarks.build import lake_for
+from scripts.lean_tools import lake_for
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report', type=Path, default=os.environ.get('VIVE_LEAN_REPORT') or None,
                         help='write the current audit inventory as JSON (default path from VIVE_LEAN_REPORT)')
-    parser.add_argument('--with-core', action='store_true',
-                        help='include every Core module in the same kernel replay')
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument('--with-core', action='store_true',
+                       help='include every Core module in the same kernel replay')
+    scope.add_argument('--module', nargs='+', metavar='NAME',
+                       help='replay the named Vive or ViveProofs modules and their dependencies without file clients')
     args = parser.parse_args()
 
     lake = lake_for(PROJECT, os.environ.get('LAKE'))
@@ -36,12 +39,18 @@ def main():
     pinned = (PROJECT / 'lean-toolchain').read_text().strip().split(':v')[-1]
     if f'(version {pinned},' not in version:
         raise SystemExit(f'Expected Lean {pinned}, found {version}')
-    targets = ['ViveProofs', 'proofAudit', '@vive/Vive'] if args.with_core else []
+    if args.module:
+        targets = ['proofAudit', *('+' + name for name in args.module)]
+        roots = ['--module', *args.module]
+        clients = []
+    else:
+        targets = ['ViveProofs', 'proofAudit', '@vive/Vive'] if args.with_core else []
+        roots = [ROOT / 'core'] if args.with_core else []
+        clients = [Path('CheckExamples.lean'), *sorted(
+            p.relative_to(PROJECT) for p in (PROJECT / 'checks').glob('*.lean'))]
     subprocess.run([lake, 'build', *targets], cwd=PROJECT, env=env, check=True)
-    core_dir = [ROOT / 'core'] if args.with_core else []
-    clients = [Path('CheckExamples.lean'), *sorted(p.relative_to(PROJECT) for p in (PROJECT / 'checks').glob('*.lean'))]
-    with ThreadPoolExecutor(max_workers=len(clients)) as pool:
-        replay = pool.submit(run, 'proofAudit', *core_dir)
+    with ThreadPoolExecutor(max_workers=len(clients) or 1) as pool:
+        replay = pool.submit(run, 'proofAudit', *roots)
         runs = {pool.submit(run, 'lean', '--error=hasSorry', client): client for client in clients}
         failed = []
         for future in as_completed(runs):
@@ -58,19 +67,25 @@ def main():
     if failed:
         raise SystemExit('Failed proof clients: ' + ', '.join(sorted(failed)))
 
-    # Lake builds modules matched by the library glob, even if an import
-    # is missing from the umbrella module inspected by the audit.
-    sources = [PROJECT / 'ViveProofs.lean', *sorted((PROJECT / 'ViveProofs').rglob('*.lean'))]
-    expected = {'.'.join(p.relative_to(PROJECT).with_suffix('').parts) for p in sources}
-    audited = set(report['modules'])
-    if missing := sorted(expected - audited):
-        raise SystemExit('Add missing imports to ViveProofs.lean: ' + ', '.join(missing))
-
     for key in ('modules', 'theorems', 'transitive_axioms'):
         report[key].sort()
-    print(f"Checked {report['declarations']} declarations in {len(audited)} spec modules "
-          f"({len(report['theorems'])} theorem declarations with source locations).")
-    if args.with_core:
+    if args.module:
+        report['roots'] = args.module
+        sources = [PROJECT.joinpath(*m.split('.')).with_suffix('.lean') for m in report['modules']]
+        if 'core' in report:
+            sources.extend((ROOT / 'core').joinpath(*m.split('.')).with_suffix('.lean')
+                           for m in sorted(report['core']['modules']))
+        print('Selected roots: ' + ', '.join(args.module) + ' (no file clients).')
+    else:
+        # The library glob can build a module missing from the umbrella import.
+        sources = [PROJECT / 'ViveProofs.lean', *sorted((PROJECT / 'ViveProofs').rglob('*.lean'))]
+        expected = {'.'.join(p.relative_to(PROJECT).with_suffix('').parts) for p in sources}
+        if missing := sorted(expected - set(report['modules'])):
+            raise SystemExit('Add missing imports to ViveProofs.lean: ' + ', '.join(missing))
+    if report['modules']:
+        print(f"Checked {report['declarations']} declarations in {len(report['modules'])} spec modules "
+              f"({len(report['theorems'])} theorem declarations with source locations).")
+    if 'core' in report:
         core = report['core']
         core['modules'].sort()
         core['theorems'].sort()

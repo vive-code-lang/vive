@@ -1,10 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.BitDemand
-import Vive.Core.Optimize.Calls
-import Vive.Core.Optimize.ContextCalls
+import Vive.Core.Optimize.CallPlan
 import Vive.Core.Optimize.Compaction.Vacancy
 import Vive.Core.Optimize.ElementCheck
-import Vive.Core.Optimize.Elision
+import Vive.Core.Optimize.Elision.Table
 import Vive.Core.Optimize.Initialization.Observed
 import Vive.Core.Optimize.Loops.Schedule
 import Vive.Core.BytePrefix

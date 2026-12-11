@@ -76,6 +76,21 @@ fn convert(x) -> y
   return get()?
 """)
 
+    def test_multiline_tables_with_multiple_and_indexed_binders(self):
+        self.grammar.accepts("""static for name amount in [
+  small 1,
+  same 0,
+]
+  fn {name}() -> y:word
+    y = amount
+    static expand i, field factor in [
+      lo 2,
+      hi 4,
+    ]
+      y +%= factor
+    return y
+""")
+
     def test_long_sequence_of_declarations(self):
         declarations = "".join(f"domain T{i} = 0..1;\n" for i in range(1500))
         self.grammar.accepts("module many;\n" + declarations + "pub f(x:T1499)->T1499 { return x; }")

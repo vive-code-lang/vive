@@ -7,6 +7,7 @@ import Vive.Compiler.Correspondence.Tasks.Ordinary.Certificate
 import Vive.Compiler.Coverage.Input
 import Vive.Compiler.ValueABI
 import Vive.Core.Reference.Host
+import Vive.Core.Typing
 
 open Vive Core Compiler.Correspondence
 

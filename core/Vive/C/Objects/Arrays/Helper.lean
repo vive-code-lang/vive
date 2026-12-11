@@ -24,7 +24,7 @@ def parse (header : String) : Option Body := do
   let ts ← consume "if (" ts
   let (fail,ts) ← Scalar.Parser.expression {} ts
   let ts ← consume ") return false; out->data =" ts
-  let (condition,ts) ← Scalar.Parser.head (2*ts.length+1) {} ts
+  let (condition,ts) ← Scalar.Parser.operand {} ts
   let ts ← consume "? (const unsigned char *)data + (size_t)" ts
   let (offset,ts) ← Scalar.Parser.expression {} ts
   let ts ← consume ": NULL; out->len = (size_t)" ts

@@ -1,18 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ViewC.Ordinal.Capacity
-import ViveProofs.Renderer.Views.Ordinal.Operands
-import ViveProofs.Renderer.Views.Preheader.Admission
-import ViveProofs.Renderer.Views.Preheader.Capacity
 
 /-! A quotient guard describes a mathematical span whose width
     includes a possible trailing offset. The admitted inline lap
     count visits every index below the checked bound. -/
 namespace ViveProofs.Renderer.Views.Ordinal
-open Vive.Core Reference Native.ViewC.Ordinal
+open Vive.Core Native.ViewC.Ordinal
 
 open Vive
 open C.Views (Capacity)
-open Optimizer.Elision (Form)
 
 theorem strided (cap : Capacity.Test) (lo hi count extent : UInt64) (size : count.toNat = hi.toNat-lo.toNat)
     (enough : hi.toNat*cap.stride.toNat+cap.start ≤ extent.toNat) : (trailing cap).fits lo.toNat count.toNat extent.toNat := by

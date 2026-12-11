@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Transition.Storage
 import Vive.Core.Reference.FrameOccupancy.Sparse
 import Vive.Core.Reference.FrameOccupancy.Allocation
 
@@ -15,39 +16,6 @@ structure Handled [Resources] (rs : List Record) (args s : Slots) (m : Memory) (
 
 theorem Handled.no (seen : Matches rs args a s) :
     Handled rs args s m ⟨false,s,m⟩ ⟨yes,some a⟩ := ⟨⟨_,rfl,seen⟩,fun _ => unchanged _ _⟩
-
-def dense (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
-  | .cellStorage dst src narrow => do
-    let target ← match narrow, a[src]!.kind with
-      | true, some (.buffer t) => some (Layout.cell t)
-      | false, some (.cell t) => some (Layout.buffer t)
-      | _, _ => none
-    if src ≠ dst ∧ disposable rs a[dst]! then
-      return ⟨(a.set! src .vacant).set! dst (.data target), if narrow then some a else none⟩
-    none
-  | .cellNew dst src => do
-    let .cell t := typed dst | none
-    if src ≠ dst ∧ disposable rs a[dst]! ∧ a[src]!.fits (layout rs t) then
-      return ⟨(a.set! src .vacant).set! dst (.data (.cell t)),some a⟩
-    none
-  | .cellTake src dst => do
-    let .data (.cell t) := a[src]! | none
-    if src ≠ dst ∧ disposable rs a[dst]! then
-      return { yes := (a.set! src .vacant).set! dst (Fact.store (layout rs t)) }
-    none
-  | .shrinkTo buf _ | .swap buf .. | .reverseRange buf .. => do
-    let .data (.buffer _) := a[buf]! | none
-    return ⟨a,some a⟩
-  | .exchange buf _ item =>
-    let k := typed item
-    if buf ≠ item ∧ a[item]!.fits k then
-      let valid := match a[buf]! with
-        | .data (.product ts) => ts.all (fun t => layout rs t == k)
-        | .data (.arrayPrefix _ t) | .data (.buffer t) => layout rs t == k
-        | _ => false
-      if valid then some ⟨a.set! item (Fact.store k),some a⟩ else none
-    else none
-  | _ => none
 
 /-- The existing allocation changes hands exactly when its shape fits. -/
 theorem cellStorage_effect (read : liveAt s src = .ok (.buffer cap xs)) :

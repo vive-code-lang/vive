@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Iteration.Effects
-import Vive.Core.Optimize.ImportBody
 import Vive.Core.Optimize.TableScans.Execution
 
 /-! Semantics of one selected literal table call. The callee has a
@@ -49,13 +48,13 @@ theorem Table.constantRead (a : Table g n) (caller : CheckedProc)
     (ssa : caller.graph.valueAt? pc slot = some (.literal index))
     (read : readArg s (.reg slot) = .ok index) (fits : slot < s.size)
     (ran : Performs g dec policy s (.call n [] [slot] []) sample ok t) :
-    match Optimizer.ImportBody.constantRead? caller a.accessor.table pc [slot] yes no with
+    match TableScans.constantRead? caller a.accessor.table pc [slot] yes no with
     | some (.jump dst) => dst = no ∧ ok = false ∧ t = s
     | some (.step op dst _) => dst = yes ∧ ok = true ∧ runOp policy s mem op = .ok ⟨true,t,mem⟩
     | _ => False := by
   obtain ⟨outcome,rfl⟩ := a.returnedFrame read ran
   cases val : a.accessor.table.words[index.toNat]? <;>
-    simp [Optimizer.ImportBody.constantRead?,ssa,val,words,outcome,runOp,readArg,bind,pure,Except.bind,Except.pure]
+    simp [TableScans.constantRead?,ssa,val,words,outcome,runOp,readArg,bind,pure,Except.bind,Except.pure]
   rw [←word_slot read]
   simp [Array.setIfInBounds,fits,getElem!_pos s slot fits]
 

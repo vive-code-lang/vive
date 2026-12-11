@@ -5,12 +5,11 @@ private record BorrowedStr anchored bytes first stop:word
 
 places: word
 
-places view:BorrowedStr@data
-places data:bytes
+places view:BorrowedStr@data data:bytes
 
 namespace utf8
 
-fn from_bytes edit data -> view ! valid:word, error:word
+fn from_bytes edit data -> view ! valid error:word
   validate data .. ?
   first = 0
   pack view first valid

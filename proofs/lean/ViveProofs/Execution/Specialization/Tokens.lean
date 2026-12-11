@@ -52,20 +52,18 @@ private theorem comparing (cmp : WordAt d a) : Ensures LocalOp (do
   simp only [cmp _ hit,beq_self_eq_true,if_true]
   ordinaryResult
 
-private theorem keyed (rows : Ground (WordAt d) (words ++ suffix)) : Ensures LocalOp (resolveKeyOrWordOp p d words) := by
-  unfold resolveKeyOrWordOp
+private theorem keyed (rows : Ground (WordAt d) (words ++ suffix)) : Ensures LocalOp (resolveKeyOp p d words) := by
+  unfold resolveKeyOp
   dsimp only []
   split
   all_goals first
     | solve | simp [Ground,heads] at rows
     | exact comparing rows.concrete
-    | exact Specialization.word
+    | exact ensures_throw _
 
-set_option maxHeartbeats 0 in
-set_option maxRecDepth 4096 in
 private theorem ordinary (rows : Ground (WordAt d) (words ++ suffix)) : Ensures LocalOp (resolveOrdinaryOp p d words) := by
-  opcodeCases resolveOrdinaryOp
-  case fallback => exact keyed rows
+  sectionCases resolveOrdinaryOp using
+    simp only [malformedInstruction,ensures_throw,keyed rows,Specialization.word,storage]
   case pack | unpack => exact product
   case inject | «case» => exact variant
   case view_open | view_int_bytes => unfold openView; ordinaryResult
@@ -77,6 +75,7 @@ theorem Ground.resolve (rows : Ground (WordAt d) (words ++ suffix)) : Ensures Lo
   repeat' first
     | simp only [pure_bind,bind_pure,Specialization.integer,Specialization.lane,Specialization.float,ordinary rows]
     | split
+    | exact ensures_throw _
   all_goals ordinaryResult
 
 end ViveProofs.Execution.Specialization

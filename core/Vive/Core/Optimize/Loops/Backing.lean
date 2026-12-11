@@ -17,18 +17,18 @@ inductive BackingRoot where
 /-- Sites where the view descends from the first or the second result
 of a checked split. New descendants reuse their parent's histories. -/
 structure SplitHistory where
-  left : Nat := 0
-  right : Nat := 0
+  left : BitMask := 0
+  right : BitMask := 0
   deriving DecidableEq, BEq, Inhabited, Repr
 
 namespace SplitHistory
 
 def contains (s : SplitHistory) (pc : Nat) (side : Bool) : Bool :=
-  (if side then s.right else s.left).testBit pc
+  (if side then s.right else s.left).contains pc
 
 def inherit (s : SplitHistory) (pc : Nat) (side : Bool) : SplitHistory :=
-  if side then {s with right := s.right ||| (1 <<< pc)}
-  else {s with left := s.left ||| (1 <<< pc)}
+  if side then {s with right := s.right ||| BitMask.bit pc}
+  else {s with left := s.left ||| BitMask.bit pc}
 
 def intersect (s t : SplitHistory) : SplitHistory :=
   if s = t then s else ⟨s.left &&& t.left, s.right &&& t.right⟩
@@ -88,14 +88,14 @@ private def dependencies (effects : EffectPlan) (p : CheckedProc) (wanted : Arra
         sites := sites.insert pc cut
         sources := sources.modify cut.left (cut.parent :: ·)
         sources := sources.modify cut.right (cut.parent :: ·)
-  let mut seen := 0
+  let mut seen : BitMask := 0
   let mut pending := wanted.toList
   let mut selected := #[]
   while true do
     let i :: rest := pending | break
     pending := rest
-    unless seen.testBit i do
-      seen := seen ||| (1 <<< i)
+    unless seen.contains i do
+      seen := seen ||| BitMask.bit i
       selected := selected.push i
       pending := sources[i]! ++ pending
   return (selected,sites)
@@ -145,7 +145,7 @@ def Backing.generated? (p : CheckedProc) (slots : Array Slot) (pc : Nat)
     let changed := cursor.onOp op exit
     let kept := if changed.external then Array.replicate sel.size none
       else if changed.descriptors != 0 then
-        incoming.mapIdx fun j value => if changed.descriptors.testBit sel[j]! then none else value
+        incoming.mapIdx fun j value => if changed.descriptors.contains sel[j]! then none else value
       else incoming
     if exit != .success then kept else
     let out := match sites[pc]? with

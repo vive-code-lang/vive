@@ -2,7 +2,7 @@
 import ViveProofs.Renderer.Floating
 import Vive.Core.Native.ScalarC.Emission
 import ViveProofs.Renderer.Header
-import ViveProofs.Renderer.Header.Input
+import Vive.C.RuntimeHeader
 import ViveProofs.Renderer.Shift.Link
 import ViveProofs.Renderer.Product.Emission
 import ViveProofs.Renderer.Rotation

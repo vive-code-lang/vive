@@ -24,6 +24,11 @@ inductive ValueUse where
   | duplicate | forget | share
   deriving BEq, DecidableEq, Repr, Inhabited
 
+def ValueUse.spelling : ValueUse → String
+  | .duplicate => "copy"
+  | .forget => "forget"
+  | .share => "share"
+
 /-- A nominal resident selects both sides of its storage contract. -/
 structure StorageAllocator where
   allocate : String
@@ -73,6 +78,8 @@ structure Record where
   /-- The declaring module's empty constructor and its scalar overrides. -/
   emptyValue? : Option (List (String × Int)) := none
   deriving Repr, Inhabited
+
+def Record.isScoped (r : Record) : Bool := r.anchor.isSome || r.pairedFields.isSome
 
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
   let bindings := r.params.zip args

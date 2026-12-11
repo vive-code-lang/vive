@@ -30,4 +30,4 @@ private table sha512_rotations u8
 end
 
 places: word
-instantiate Sha2Compression(sha512, true, 64, 3, 0xffffffffffffffff, 80, sha512_constant, sha512_rotations)
+instantiate Sha2Compression(sha512, true, 64, 3, word.max, 80, sha512_constant, sha512_rotations)

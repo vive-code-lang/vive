@@ -87,20 +87,6 @@ theorem length_reserved (ready : Reserved bs es names) (ok : read bs es = .ok ou
     rw [←eq]
     exact ih covered ok
 
-def Pattern (observed expected : List Event) :=
-  ∀ n t, Event.parameter n t ∈ observed → Event.parameter n (.var n) ∈ expected
-
-private theorem patterns : (∀ p t, Pattern (trace p t) (trace p p)) ∧
-    (∀ ps ts, Pattern (traces ps ts) (traces ps ps)) := by
-  apply trace.mutual_induct
-  all_goals intros
-  all_goals simp_all [Pattern,trace,traces]
-  all_goals try assumption
-  all_goals intros
-  all_goals try (apply_assumption <;> assumption)
-  rename_i first rest n t h
-  exact h.imp (first _ _) (rest _ _)
-
 def distinct (seed : Env) (p : Ty) := (missing seed (trace p p)).size
 def distinctMany (seed : Env) (ps : List Ty) := (missing seed (traces ps ps)).size
 

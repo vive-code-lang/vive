@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.InputArity
 import Vive.Source.Signature
 import Vive.Source.Targets
 import Vive.Identifier.Fresh
@@ -39,10 +40,11 @@ structure Input where
 structure Product where
   entry : String
   declarations : Array Declaration
-  text : String
-  mapping : Array Lean.Json
+  document : Thunk (String × Array Lean.Json)
   selection : Option Lean.Json := none
-  deriving Inhabited
+
+def Product.text (p : Product) : String := p.document.get.1
+def Product.mapping (p : Product) : Array Lean.Json := p.document.get.2
 
 def nameOf (d : Declaration) := d.procedure.get!.name
 def callsOf (d : Declaration) := d.body.foldl (init := #[]) fun a l => a ++ (Source.Targets.names l.words).toArray
@@ -63,7 +65,8 @@ private def renderWords (result? : Option String) (words : List String) : String
       (w.dropPrefix? Frame.anonymousResult).elim w (fun suffix => result ++ suffix.toString)
   String.intercalate " " words
 
-def render (entry : String) (declarations : Array Declaration) (selection : Option Lean.Json := none) (sourceFiles := true) : Product := Id.run do
+private def document (declarations : Array Declaration) (sourceFiles : Bool) :
+    String × Array Lean.Json := Id.run do
   let mut text : Array String := #[]
   let mut mapping := #[]
   for d in declarations do
@@ -79,7 +82,13 @@ def render (entry : String) (declarations : Array Declaration) (selection : Opti
     let kind := d.words.headD ""
     if ["proc","frame","table","asm"].contains kind || (kind != "static" && !d.body.isEmpty) then
       text := text.push "end"
-  return ⟨entry,declarations,String.intercalate "\n" (text.push "").toList,mapping,selection⟩
+  return (String.intercalate "\n" (text.push "").toList,mapping)
+
+/-- Executing a closed product needs only the declarations. Text and source
+    positions share one traversal when a reader or an importer requests them. -/
+def render (entry : String) (declarations : Array Declaration) (selection : Option Lean.Json := none)
+    (sourceFiles := true) : Product :=
+  ⟨entry,declarations,Thunk.mk fun _ => document declarations sourceFiles,selection⟩
 
 structure Graph where
   decls : Std.HashMap String Declaration
@@ -210,7 +219,8 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
   let error := fun code msg => failAt (site.file.getD "<source>") (Site.atPosition site.number site.column) code msg
   unless incoming.all (·.type == some "word") && outgoing.length == 1 && outgoing.head!.type == some "word" do
     error "S_UNSUPPORTED" "standalone execution requires scalar word boundaries"
-  unless incoming.length == args.size do error "S_INPUT" s!"entry needs {incoming.length} input values"
+  unless incoming.length == args.size do
+    error "S_INPUT" (inputArityError root.procedure.get!.name (incoming.map (·.name)) args.size)
   let signature := Signature.words ["result?:word"] ["=","result"] ["="]
   let frame ← Signature.parse signature
   let names := args.mapIdx fun i _ => s!"a{i}"

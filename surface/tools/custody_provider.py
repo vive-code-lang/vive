@@ -67,7 +67,7 @@ def _owned_closure(observation):
     Freshness remains the strict observation's check_bytes/require_same duty.
     """
     return identify_sources((Path(observation.requested),), (observation.entry,), observation.sources,
-                            aliases=observation.aliases)
+                            aliases=observation.aliases, module_roots=observation.module_roots)
 
 
 def _capture(requested, query, cwd, configuration):

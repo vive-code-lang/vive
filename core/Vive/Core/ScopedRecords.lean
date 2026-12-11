@@ -1,4 +1,6 @@
-import Vive.Core.IR.Program
+import Vive.Core.IR.Lookup
+import Vive.Core.IR.Slot
+import Vive.Core.Result
 import Vive.Core.Loans
 
 namespace Vive.Core
@@ -29,8 +31,6 @@ def Ty.mutablePosition (ty : Ty) (records : List Record) : Bool :=
 def Ty.anchorView (root : Ty) : Ty := match root with
   | .slice _ | .bytes | .mutbytes | .packedBytes .. => root
   | _ => .ref root
-
-def Record.isScoped (r : Record) : Bool := r.anchor.isSome || r.pairedFields.isSome
 
 /-- Each private position field may depend on the same immutable view as
     its container. Other fields use ordinary storage admission. -/

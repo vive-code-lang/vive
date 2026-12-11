@@ -1,5 +1,5 @@
-import Lean.Elab.Tactic.Basic
-import Vive.Std.Model
+import Vive.Model.Reduction
+import Vive.Model.Scheduler.Grants
 import Vive.Elaborate
 
 /-! A single program can split an allocation bank and channel ends, retain an
@@ -8,6 +8,7 @@ package must prove its effects on the actual shared store. -/
 namespace Vive.Standard
 
 open Language
+open scoped Vive.Model
 
 private def fresh : ProtocolLibrary.Ty := .live .fresh
 private def ty (s : System.Ctx) (c : Channel.Rights) (a : Option AtomicLibrary.Ty)
@@ -57,10 +58,8 @@ private abbrev start := initial 3
 private abbrev area := territory 3
 
 theorem source_accepted (v : UInt64) : ∃ p, Elaborate.infer rules (source v) = .ok p := by
-  -- The free packet value prevents `decide +kernel`. Give the kernel
-  -- `Eq.refl true` directly so the elaborator needn't compute the program.
-  have ok : (Elaborate.infer rules (source v)).isOk = true := by
-    run_tac Lean.Elab.Tactic.closeMainGoal `rfl (← Lean.Meta.mkEqRefl (Lean.mkConst ``Bool.true))
+  -- The packet value is free, so `decide +kernel` cannot check this predicate.
+  have ok : (Elaborate.infer rules (source v)).isOk = true := by kernel_rfl
   cases found : Elaborate.infer rules (source v) with
   | error _ => rw [found] at ok; contradiction
   | ok p => exact ⟨p,rfl⟩
@@ -83,13 +82,11 @@ theorem checked_service (v : UInt64) (id : Nat) (turns : List (Turn Event)) :
   | some dec =>
     have fields : (dec.entry,dec.exits) = (mainEntry,(mainExit,mainExit)) := by simpa [top] using sig
     obtain ⟨entry,exits⟩ := Prod.mk.inj fields
-    have init : (model 1 ticket id).rep area mainEntry (start id) shared := by
-      exact ⟨⟨System.initial_rep 3, ⟨rfl, fun _ h => h, fun _ _ => rfl, by simp [start,initial]⟩⟩,
-        Frame.Rep.held True.intro, Frame.Rep.held ⟨rfl,rfl,rfl,rfl⟩⟩
-    have valid : (model 1 ticket id).world shared :=
-      ⟨⟨True.intro,Channel.initial_valid _ _⟩,Publish.empty_valid _,⟨by decide,Or.inl rfl⟩⟩
+    let grants := Model.Scheduler.fullGrants 3
+    have init : (model 1 ticket id).rep area mainEntry (start id) shared :=
+      Model.Scheduler.initialized grants id
     obtain ⟨m,g,ran,_,good,ends⟩ := checked_run (laws 1 ticket id) (Elaborate.infer_checked _ _ built)
-      top (entry ▸ init) valid turns
+      top (entry ▸ init) (Model.Scheduler.validWorld grants id) turns
     rw [Elaborate.infer_erases _ _ built] at ran
     exact ⟨m,g,ran,good.1.2,good.2.1,good.2.2,fun b x ended => by
       have h := ends b x ended
@@ -125,12 +122,10 @@ private def observe (cancel ack : Bool) : Option Observation := do
   return ⟨ok, ← System.getWord? x.1.1 1, a.value, x.1.1.flatMap System.Row.terminalIds,
     g.1.2.received, g.2.2.applied, g.2.2.receipts⟩
 
-set_option maxRecDepth 8000 in
 theorem recovered_receipt : observe false false =
-    some ⟨true,713,29,[(2,0)],[.word 713],1,[⟨17,.finish⟩]⟩ := rfl
+    some ⟨true,713,29,[(2,0)],[.word 713],1,[⟨17,.finish⟩]⟩ := by decide +kernel
 
-set_option maxRecDepth 8000 in
 theorem cancelled_receipt : observe true false =
-    some ⟨false,713,29,[(2,0)],[.word 713],0,[⟨17,.abort⟩]⟩ := rfl
+    some ⟨false,713,29,[(2,0)],[.word 713],0,[⟨17,.abort⟩]⟩ := by decide +kernel
 
 end Vive.Standard

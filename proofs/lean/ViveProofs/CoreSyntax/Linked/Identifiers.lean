@@ -60,7 +60,7 @@ private theorem worker (ok : Inputs.worker file d = .ok r) :
     exact ⟨rfl,by simp [RawProc.pendingMap,Declaration.isPrivate,h],by simp [RawProc.pendingMap]⟩
   case h_3 | h_4 =>
     obtain ⟨_,h,ok⟩ := Result.bind_ok ok
-    obtain ⟨_,_,_,valid,rfl⟩ := Physical.Tables.raw_iff.mp (problem_iff.mp h)
+    obtain ⟨_,_,_,_,_,valid,rfl⟩ := Physical.Tables.raw_iff.mp (problem_iff.mp h)
     cases ok
     exact ⟨rfl,rfl,fun _ => valid⟩
   case h_5 =>

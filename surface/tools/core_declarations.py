@@ -3,14 +3,18 @@ from copy import deepcopy
 from pathlib import Path
 
 
-def source_aliases(envelope, files):
-    """Retain Core's ordered import redirects, including shared destinations."""
+def source_layout(envelope, files):
+    """Retain Core's import redirects and namespace directories."""
     rows = envelope.get('aliases', [])
     if type(rows) is not list or any(
             type(row) is not list or len(row) != 2 or any(type(path) is not str for path in row)
             or not Path(row[0]).is_absolute() or '\0' in row[0] or row[1] not in files for row in rows):
         raise ValueError('provider aliases must bind absolute requests to loaded sources')
-    return tuple((request, target) for request, target in rows)
+    roots = envelope.get('moduleRoots', [])
+    if type(roots) is not list or any(
+            type(path) is not str or '\0' in path or not Path(path).is_absolute() for path in roots):
+        raise ValueError('module roots must be absolute directory paths')
+    return tuple((request, target) for request, target in rows), tuple(roots)
 
 
 def validate_interface(interface):
