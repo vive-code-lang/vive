@@ -5,23 +5,6 @@ import Vive.Core.Reference.Primitive.Eval
 
 /-! Reference operations and their byte-window projection and restoration laws. -/
 namespace Vive.Core
-namespace Reference
-
-private def ByteView.Within (child parent : ByteView) : Prop :=
-  child.region = parent.region ∧ parent.start ≤ child.start ∧
-    child.start + child.length ≤ parent.start + parent.length
-
-theorem ByteView.window_within {parent child : ByteView} {start count : Nat}
-    (selected : parent.window start count = some child) :
-    child.Within parent := by
-  by_cases outside : start + count > parent.length
-  · simp [ByteView.window,outside] at selected
-  simp [ByteView.window,outside] at selected
-  subst child
-  by_cases empty : count = 0 <;> simp [ByteView.Within, empty] <;> omega
-
-end Reference
-
 open Reference
 
 def Reference.windowRead (s : Slots) (w : CallWindow) :=
@@ -107,7 +90,7 @@ theorem Reference.prepare_regions (done : prepareCall s args windows = .ok (some
         simp only [hit] at step
         obtain ⟨head,rest⟩ := List.forall_mem_cons.mp permitted
         have parent := head _ read
-        have enclosed := (ByteView.window_within hit).1
+        have enclosed := (ByteView.window_within hit).region
         obtain ⟨children,applied,order,kept,inside,old⟩ :=
           ih _ _ step rest (List.forall_mem_cons.mpr ⟨parent,earlier⟩)
         exact ⟨(w.position,child) :: children,applied,by simp [order],by simpa [List.append_assoc] using kept,
@@ -198,7 +181,7 @@ theorem Reference.prepare_whole_source {v : Value} {j : Nat} (done : prepareCall
 
 private def ViewsFrom (source : Option Value) (entry : Option (Option Value)) : Prop :=
   ∀ child, entry = some (some (.byteView child)) →
-    ∃ parent, source = some (.byteView parent) ∧ child.Within parent
+    ∃ parent, source = some (.byteView parent) ∧ ByteOrigin.Within parent child
 
 /-- All projections read the original caller, even when an argument position repeats. -/
 private theorem projected_actual {slots : Slots} {args : List Nat} {i j : Nat}
@@ -254,7 +237,7 @@ private theorem projected_call (done : Reference.prepareCall s args windows = .o
     simp [gatherArgs,List.getElem?_toArray,List.getElem?_map,arg]
   apply projected_actual arg windows done (Or.inl original) (by simp)
   intro child live
-  exact ⟨child, Option.some.inj (original.symm.trans live), ⟨rfl, Nat.le_refl _, Nat.le_refl _⟩⟩
+  exact ⟨child, Option.some.inj (original.symm.trans live), .refl child⟩
 
 theorem Reference.prepare_projection (done : prepareCall s args windows = .ok (some (actual,parents)))
     (pair : (i,j) ∈ args.zipIdx) :
@@ -266,8 +249,7 @@ theorem Reference.prepare_projection (done : prepareCall s args windows = .ok (s
 theorem Reference.prepare_byte_view {s actual : Slots} {args : List Nat} {windows : List CallWindow}
     {parents : List (Nat × ByteView)} {i j : Nat} {child : ByteView} (done : prepareCall s args windows = .ok (some (actual,parents)))
     (arg : args[j]? = some i) (live : actual[j]? = some (some (.byteView child))) :
-    ∃ parent, s[i]! = some (.byteView parent) ∧ child.region = parent.region ∧
-      parent.start ≤ child.start ∧ child.start + child.length ≤ parent.start + parent.length :=
+    ∃ parent, s[i]! = some (.byteView parent) ∧ ByteOrigin.Within parent child :=
   (projected_call done arg).2 child live
 
 def Reference.WindowInputs (slots : Slots) (xs : List Nat) (w : CallWindow) : Prop :=

@@ -45,8 +45,6 @@ theorem ByteView.window_one (parent : ByteView) (i : Nat) :
   · simp [window,cell,inside,(show ¬ i+1 > parent.length by omega)]
   · simp [window,inside,(show i+1 > parent.length by omega)]
 
-def ByteView.span (v : ByteView) : Vive.Memory.Span ByteRegion := ⟨v.region,v.start,v.length⟩
-
 /-- The descriptor actually passed by a successful single-byte window
     has precisely the allocation and offset of the scoped plan's loan. -/
 theorem ByteView.element (plan : ScopedTraversal.Plan) (parent : ByteView) (i : Nat) :

@@ -53,7 +53,7 @@ theorem call_byte_subspan (program : Checked) (policy : RunPolicy) (f : Machine.
     (stepped : Machine.advance program policy f stack mem = .ok (.next next (saved :: stack) mem'))
     (arg : args[j]? = some i) (live : next.slots[j]? = some (some (.byteView child))) :
     ∃ parent : ByteView, f.slots[i]! = some (.byteView parent) ∧
-      (Memory.Span.mk child.region child.start child.length).within ⟨parent.region, parent.start, parent.length⟩ := by
+      child.span.within parent.span := by
   cases prepared : prepareCall f.slots args windows with
   | error msg => simp [Machine.advance,site,prepared,bind,Except.bind] at stepped
   | ok result =>
@@ -74,7 +74,8 @@ theorem call_byte_subspan (program : Checked) (policy : RunPolicy) (f : Machine.
             exact (List.getElem?_eq_some_iff.mp arg).1
           have inArgs : actual[j]? = some (some (.byteView child)) := by
             simpa [Machine.frame,entrySlots,Array.getElem?_append_left inside] using live
-          exact prepare_byte_view prepared arg inArgs
+          obtain ⟨parent,source,inside⟩ := prepare_byte_view prepared arg inArgs
+          exact ⟨parent,source,inside.spans⟩
 
 /-- If the caller's views were disjoint, two callee arguments obtained from
     them cannot name the same byte at any valid pair of offsets. -/

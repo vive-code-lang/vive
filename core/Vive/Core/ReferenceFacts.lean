@@ -1,4 +1,5 @@
 import Vive.Core.Reference.Operands
+import Vive.Memory.Check
 
 namespace Vive.Core.Reference
 
@@ -18,6 +19,33 @@ theorem readByteView_iff {s : Slots} : readByteView s i = .ok v ↔ s[i]! = some
   cases liveAt s i with
   | error _ => simp [bind,Except.bind]
   | ok x => cases x <;> simp [bind,Except.bind,pure,Except.pure]
+
+def ByteView.span (v : ByteView) : Vive.Memory.Span ByteRegion := ⟨v.region,v.start,v.length⟩
+
+namespace ByteOrigin
+
+/-- The child names the same region and stays inside the parent's endpoints. -/
+structure Within (parent child : ByteView) : Prop where
+  region : child.region = parent.region
+  lower : parent.start ≤ child.start
+  upper : child.start+child.length ≤ parent.start+parent.length
+
+theorem Within.refl (v : ByteView) : Within v v := ⟨rfl,Nat.le_refl _,Nat.le_refl _⟩
+theorem Within.then (parent : Within u v) (child : Within v w) : Within u w :=
+  ⟨child.region.trans parent.region,Nat.le_trans parent.lower child.lower,Nat.le_trans child.upper parent.upper⟩
+
+theorem Within.spans (h : Within parent child) : child.span.within parent.span :=
+  ⟨h.region,h.lower,h.upper⟩
+
+end ByteOrigin
+
+theorem ByteView.window_within {parent child : ByteView} {start count : Nat}
+    (selected : parent.window start count = some child) : ByteOrigin.Within parent child := by
+  unfold ByteView.window at selected
+  split at selected
+  · contradiction
+  cases selected
+  refine ⟨rfl,?_,?_⟩ <;> by_cases empty : count = 0 <;> simp [empty] <;> omega
 
 theorem readArg_reg_congr (same : t[i]? = s[i]?) : readArg t (.reg i) = readArg s (.reg i) := by
   simp only [readArg,liveAt,same]

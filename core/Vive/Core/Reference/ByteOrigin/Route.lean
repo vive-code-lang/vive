@@ -54,10 +54,6 @@ theorem Routed.move (had : s[j]! = x) :
   · obtain ⟨off,here⟩ := old.cleared
     exact ⟨i,by simp [outside,off],.same here⟩
 
-theorem Within.window (range : ByteView.window parent offset count = some child) : Within parent child := by
-  obtain ⟨same,lo,hi⟩ := ByteView.window_within range
-  exact ⟨same,lo,hi⟩
-
 theorem Routed.window (ran : runOp policy s m (.openWindow win) = .ok out) :
     Routed s out.slots i (if out.ok && i == win.dst then [win.source] else [i]) := by
   obtain ⟨dst,src,x,n,series⟩ := win
@@ -70,7 +66,7 @@ theorem Routed.window (ran : runOp policy s m (.openWindow win) = .ok out) :
     intro w present
     rcases present.set with ⟨chosen,here⟩ | ⟨other,old⟩
     · cases here.view
-      exact ⟨src,by simp [chosen],v,Present.here (readByteView_iff.mp read),.window range⟩
+      exact ⟨src,by simp [chosen],v,Present.here (readByteView_iff.mp read),ByteView.window_within range⟩
     · exact ⟨i,by simp [other],.same old⟩
   · exact .kept rfl
 
