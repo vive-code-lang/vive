@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Requirements.Graph
+import Vive.Core.Instantiation.Callees
+import Vive.Core.Requirements.Uses
 import Vive.Core.TypeBindings
 
 /-! Project the duties of a public generic after substituting the types supplied
