@@ -19,10 +19,6 @@ theorem Holds.extent (holds : Holds cap i s) (read : readArg s (.reg cap) = .ok 
 
 def Valid (cap : Nat) (slots : Facts) (s : Slots) := ∀ i ∈ slots, Holds cap i s
 
-private theorem join_right (valid : Valid cap b s) : Valid cap (join a b) s := by
-  intro i member
-  exact valid i (List.contains_iff_mem.mp (List.mem_filter.mp member).2)
-
 private theorem transported (old : Holds cap src s)
     (sameCap : readArg t (.reg cap) = readArg s (.reg cap))
     (sameOwner : ∀ h, OwnerHeaders.header t dst = some h → OwnerHeaders.header s src = some h) :
@@ -230,7 +226,7 @@ theorem Certificate.provider_bound (c : Certificate p proc cap)
     (trace : Provider.History p policy supplied proc start pc s) (hit : c.admits pc i = true) : Holds cap i s := by
   have initial : Valid cap [] start := by simp [Valid]
   obtain ⟨fs,seen,valid⟩ := Analysis.facts_on_visit c.closed initial
-    (fun h fit => beq_iff_eq.mp h ▸ join_right fit) (fun fit step => step _ fit) (on_step trace)
+    Analysis.FactRules.joined (fun fit step => step _ fit) (on_step trace)
   change (c.table[pc]?).join = some fs at seen
   change (c.table[pc]?).join.any (fun fs => fs.contains i) = true at hit
   rw [seen] at hit
