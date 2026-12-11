@@ -701,8 +701,12 @@ of order, the [schedule](../Vive/Core/Optimize/Loops/Affine/Schedule.lean)
 constructs an integer conflict system for each pair of accesses to the
 same view that includes a write. The
 [solver](../Vive/Core/Optimize/Loops/Affine/Solver.lean) must prove each
-system empty. The renderer consumes the resulting plan without importing
-the elimination algorithm.
+system empty. It first eliminates coordinates in source order. If that
+fails, it starts again from the same integer inequalities and chooses
+the coordinate with the fewest pairs of positive and negative
+coefficients. A one-sided coordinate needs no combinations. If both
+attempts fail, the report gives the first refusal. The renderer consumes
+the plan without importing the elimination algorithm.
 
 For a dynamic split, the best scalar alternative may already express
 each unresolved access as a complete cell at the loop counter. The

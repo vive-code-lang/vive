@@ -10,11 +10,10 @@ structure Derived (s : System) where
   valid : ∀ x, s.holds x → 0 ≤ row.eval x
 
 def Derived.tighten (r : Derived s) : Derived s :=
-  ⟨r.row.tighten,fun x h => r.row.tighten_valid x (r.valid x h)⟩
+  if r.row.constant == 0 then r
+  else ⟨r.row.tighten,fun x h => r.row.tighten_valid x (r.valid x h)⟩
 
-private def eliminate (s : System) (v : Nat) (p n : Derived s) : Derived s :=
-  let u := (n.row.coefficient v).natAbs
-  let t := (p.row.coefficient v).natAbs
+private def eliminate (p n : Derived s) (t u : Nat) : Derived s :=
   ⟨(p.row.scale (Int.ofNat u)).add (n.row.scale (Int.ofNat t)), fun x h => by
     rw [Inequality.eval_add,Inequality.eval_scale,Inequality.eval_scale]
     exact Int.add_nonneg (Int.mul_nonneg (Int.ofNat_zero_le _) (p.valid x h))
@@ -36,30 +35,59 @@ private def strongest (rows : List (Derived s)) : List (Derived s) := Id.run do
       kept := kept.insert r.row.coefficients r
   return kept.toList.map Prod.snd
 
-private def search (s : System) (variables budget : Nat) (sparse : Bool) : Except Refusal (PLift (Empty s)) := do
-  let seed := s.attach.map fun ⟨r,h⟩ => (⟨r,fun _ feasible => feasible r h⟩ : Derived s).tighten
+/-- Elimination uses each sign and magnitude for every opposite row.
+    Classify the column once, preserving source order within each list. -/
+private structure Column (s : System) where
+  positive : List (Nat × Derived s) := []
+  negative : List (Nat × Derived s) := []
+  zero : List (Derived s) := []
+
+private def Column.partition (rows : List (Derived s)) (v : Nat) : Column s :=
+  rows.foldr (fun r col =>
+    let k := r.row.coefficient v
+    if k > 0 then {col with positive := (k.natAbs,r) :: col.positive}
+    else if k < 0 then {col with negative := (k.natAbs,r) :: col.negative}
+    else {col with zero := r :: col.zero}) {}
+
+/-- Keep the first minimum in source order. A one-sided column needs
+    no combinations, so no later variable can improve on its cost. -/
+private def sparsePivot (rows : List (Derived s)) (order : List Nat) : Nat := Id.run do
+  let cost := fun v =>
+    let counts := rows.foldl (fun (ns : Nat × Nat) r =>
+      let a := r.row.coefficient v
+      (ns.1 + (if a > 0 then 1 else 0), ns.2 + (if a < 0 then 1 else 0))) (0,0)
+    counts.1 * counts.2
+  let mut best := order.head!
+  let mut lowest := cost best
+  for v in order.tail do
+    if lowest == 0 then break
+    let n := cost v
+    if n < lowest then
+      lowest := n
+      best := v
+  return best
+
+private def search (seed : List (Derived s)) (variables budget : Nat)
+    (sparse : Bool) : Except Refusal (PLift (Empty s)) := do
   let mut rows := if sparse then strongest seed else seed
   let mut order := List.range variables
   let mut remaining := budget
   for _ in [:variables] do
     if let some proof := contradiction rows then return proof
-    let cost := fun v =>
-      let counts := rows.foldl (fun (ns : Nat × Nat) r =>
-        let a := r.row.coefficient v
-        (ns.1 + (if a > 0 then 1 else 0), ns.2 + (if a < 0 then 1 else 0))) (0,0)
-      counts.1 * counts.2
-    let v := if sparse then order.tail.foldl (fun best v => if cost v < cost best then v else best) order.head! else order.head!
+    let v := if sparse then sparsePivot rows order else order.head!
     order := order.erase v
-    let positive := rows.filter fun r => 0 < r.row.coefficient v
-    let negative := rows.filter fun r => r.row.coefficient v < 0
-    let pairs := positive.length * negative.length
+    let col := Column.partition rows v
+    let pairs := col.positive.length * col.negative.length
     if remaining < pairs then throw (.budget "elimination" (budget-remaining+pairs) budget)
+    if pairs == 0 then
+      rows := col.zero
+      continue
     remaining := remaining-pairs
-    let mut next := rows.filter fun r => r.row.coefficient v == 0
+    let mut next := col.zero
     let mut present := Std.HashSet.ofList (next.map (·.row))
-    for p in positive do
-      for n in negative do
-        let r := (eliminate s v p n).tighten
+    for (t,p) in col.positive do
+      for (u,n) in col.negative do
+        let r := (eliminate p n t u).tighten
         unless present.contains r.row do
           present := present.insert r.row
           next := r :: next
@@ -69,9 +97,10 @@ private def search (s : System) (variables budget : Nat) (sparse : Bool) : Excep
 /-- Integer tightening participates in both searches. The source-order proof
     has its own allowance and supplies the diagnostic for unresolved pairs. -/
 def proveEmpty (s : System) (variables : Nat) (budget := 160) : Except Refusal (PLift (Empty s)) :=
-  match search s variables budget false with
+  let seed := s.attach.map fun ⟨r,h⟩ => (⟨r,fun _ feasible => feasible r h⟩ : Derived s).tighten
+  match search seed variables budget false with
   | .ok proof => .ok proof
-  | .error reason => match search s variables budget true with
+  | .error reason => match search seed variables budget true with
     | .ok proof => .ok proof
     | .error _ => .error reason
 

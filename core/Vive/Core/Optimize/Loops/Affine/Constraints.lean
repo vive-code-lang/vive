@@ -68,13 +68,24 @@ theorem eval_scale (k : Int) (r : Inequality) (x : Nat → Int) :
 
 private def coefficientGcd : List Int → Nat
   | [] => 0
-  | a :: rest => Int.gcd a (coefficientGcd rest)
+  | a :: rest => match a.natAbs with
+    | 0 => coefficientGcd rest
+    | 1 => 1
+    | k => Nat.gcd k (coefficientGcd rest)
+
+private theorem coefficientGcd_cons (a : Int) (cs : List Int) :
+    coefficientGcd (a :: cs) = Int.gcd a (coefficientGcd cs) := by
+  simp only [coefficientGcd,Int.gcd,Int.natAbs_ofNat]
+  cases a.natAbs with
+  | zero => simp
+  | succ n => cases n <;> simp
 
 private theorem gcd_dvd_dot (cs : List Int) (point : Nat → Int) :
     (coefficientGcd cs : Int) ∣ dot cs point := by
   induction cs generalizing point with
   | nil => simp [coefficientGcd,dot]
   | cons a rest ih =>
+    rw [coefficientGcd_cons]
     apply Int.dvd_add
     · exact Int.dvd_trans Int.gcd_dvd_left (Int.dvd_mul_right a _)
     · exact Int.dvd_trans Int.gcd_dvd_right (ih (fun i => point (i+1)))

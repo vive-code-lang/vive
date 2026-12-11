@@ -12,3 +12,11 @@ private def aliases (offset : Nat) : System :=
 #guard (proveEmpty (aliases 3) 10).isOk
 #guard !(proveEmpty (aliases 4) 10).isOk
 #guard proveEmpty (aliases 3) 10 0 matches .error (.budget ..)
+
+/-- Eliminating x first costs two pairs. With one pair left to spend,
+    discard the one-sided z bound and combine y ≥ 1 with y ≤ 0. -/
+private def sparse : System := [
+  ⟨0,[1]⟩, ⟨0,[2]⟩, ⟨0,[-1]⟩,
+  ⟨-1,[0,1]⟩, ⟨0,[0,-1]⟩, ⟨0,[0,0,1]⟩]
+
+#guard (proveEmpty sparse 3 1).isOk
