@@ -38,11 +38,6 @@ def body (q : CheckedProc) := q.decl.nativeLeaf.isNone && !q.decl.isMethod
 private def anchor (g : Env) (root : String) (ty : Ty) :=
   (g.caller.slots.find? (·.name == root)).any fun s => s.ty == ty.anchorView
 
-def lends (target parent : Ty) :=
-  if target.isTypedView then parent == target || parent.byteCarrier == .mutbytes || (!target.isExclusiveView && parent.byteCarrier == .bytes)
-  else if target.isByteView then target.acceptsByteOrigin parent
-  else parent matches .ref _ | .slice _
-
 def RootsMatch (g : Env) (s : Slot) : Prop :=
   match s.ty.scopedRoots? g.records with
   | some (.pair a b) => Found s.productRoots? fun ns => anchor g ns.1 a ∧ anchor g ns.2 b
@@ -50,7 +45,7 @@ def RootsMatch (g : Env) (s : Slot) : Prop :=
   | none => s.origins.isSome → s.ty.isLoan ∧ !s.live ∧ s.productRoots?.isNone ∧
       (((s.name ∈ g.caller.yes ∨ s.name ∈ g.caller.no) ∧
         ∀ n ∈ s.roots, Found (g.caller.args.find? (·.name == n)) fun parent =>
-          lends s.ty parent.ty ∨ g.caller.regionLender g.record s parent) ∨
+          s.ty.acceptsLoanOrigin parent.ty ∨ g.caller.regionLender g.record s parent) ∨
        s.localWindow g.caller.args g.caller.locals)
 
 instance : Decidable (RootsMatch g s) := by unfold RootsMatch; split <;> infer_instance
