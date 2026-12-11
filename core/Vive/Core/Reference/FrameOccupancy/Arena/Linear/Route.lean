@@ -102,7 +102,7 @@ theorem Route.installed {parked_ returned : Slots} (h : Route names d child xs w
   have pos := beq_iff_eq.mp at_
   have mapped := h.2.1.mem_iff.mpr (List.mem_append_right _ (List.mem_map_of_mem (f := fun k => xs[k]!) member))
   have inside : xs[j]! < parked_.size := width.symm ▸ List.mem_range.mp (List.mem_filter.mp mapped).1
-  rw [CallInventory.value_eq_join,Range.restore_at pos (by simpa using last) inside]
+  rw [CallInventory.value_eq_join,Range.restore_at ⟨pos,by simpa using last⟩ inside]
   rfl
 
 theorem Route.returned (h : Route names d child xs ws) (width : s.size = d.slots.length)

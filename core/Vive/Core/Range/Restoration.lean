@@ -75,32 +75,31 @@ theorem restore_last_actual [Inhabited α] (saved returned : Array α) (front la
 
 /-- An indexed formal writes the actual if no later formal replaces it. -/
 theorem restore_at [Inhabited α] {positions : List Nat} {caller returned : Array α}
-    (formal : positions[j]? = some i) (last : i ∉ positions.drop (j+1)) (inside : i < caller.size) :
+    (last : ListCounts.Last positions i j) (inside : i < caller.size) :
     (restoreArgs caller positions returned)[i]? = some returned[j]! := by
-  have seen := restore_last_actual caller returned (positions.take j) (positions.drop (j+1)) i inside last
-  rw [ListCounts.split_at formal,List.length_take_of_le (Nat.le_of_lt (List.getElem?_eq_some_iff.mp formal).1)] at seen
+  have seen := restore_last_actual caller returned (positions.take j) (positions.drop (j+1)) i inside last.2
+  rw [ListCounts.split_at last.1,List.length_take_of_le (Nat.le_of_lt (List.getElem?_eq_some_iff.mp last.1).1)] at seen
   exact seen
 
 /-- A unique argument gets its corresponding formal back. -/
 theorem restore_unique [Inhabited α] {positions : List Nat} {i j : Nat} {caller returned : Array α}
     (unique : positions.Nodup) (formal : positions[j]? = some i) (inside : i < caller.size) :
     (restoreArgs caller positions returned)[i]? = some returned[j]! :=
-  restore_at formal (ListCounts.only_at (ListCounts.count_one unique (List.mem_of_getElem? formal)) formal).2 inside
+  restore_at (ListCounts.Last.of_nodup unique formal) inside
 
 /-- Unpassed slots and the last corresponding formals determine the entire return frame. -/
 theorem restore_eq [Inhabited α] {saved returned target : Array α} {ids : List Nat}
     (same : saved.size = target.size)
     (outside : ∀ i, i < target.size → i ∉ ids → saved[i]? = target[i]?)
-    (written : ∀ i j : Nat, i < target.size → ids[j]? = some i → i ∉ ids.drop (j+1) →
+    (written : ∀ i j : Nat, i < target.size → ListCounts.Last ids i j →
       some returned[j]! = target[i]?) :
     restoreArgs saved ids returned = target := by
   apply Array.ext (by simpa only [restoreArgs_size] using same)
   intro i hi ht
   suffices eq : (restoreArgs saved ids returned)[i]? = target[i]? by simpa [hi,ht] using eq
   by_cases used : i ∈ ids
-  · obtain ⟨front,later,rfl,last⟩ := ListCounts.last_position used
-    rw [restore_last_actual _ _ _ _ _ (same.symm ▸ ht) last]
-    exact written _ _ ht (by simp) (by simpa [List.drop_append] using last)
+  · obtain ⟨j,last⟩ := ListCounts.Last.exists_of_mem used
+    rw [restore_at last (same.symm ▸ ht),written _ _ ht last]
   · rw [restore_unpassed _ _ _ _ used,outside _ ht used]
 
 /-- All slots vacated on entry receive a write on return. -/
@@ -109,8 +108,8 @@ theorem restore_moved (s values : Slots) (xs : List Nat) :
   apply restore_eq (by rw [moveArgs_size,restoreArgs_size])
   · intro i _ away
     rw [moved_other _ _ _ away,restore_unpassed _ _ _ _ away]
-  · intro i j inside pos last
-    rw [restore_at pos last (by rwa [restoreArgs_size] at inside)]
+  · intro i j inside last
+    rw [restore_at last (by rwa [restoreArgs_size] at inside)]
 
 /-- Returning the target's passed slots recovers the target when all other slots are unchanged. -/
 theorem restore_gathered [Inhabited α] {saved target : Array α} {ids : List Nat}
@@ -118,8 +117,8 @@ theorem restore_gathered [Inhabited α] {saved target : Array α} {ids : List Na
     (outside : ∀ i, i < target.size → i ∉ ids → saved[i]? = target[i]?) :
     restoreArgs saved ids (gatherArgs target ids) = target := by
   apply restore_eq same outside
-  intro i j inside pos _
-  rw [gather_at target _ pos,getElem!_pos target i inside,getElem?_pos target i inside]
+  intro i j inside last
+  rw [gather_at target _ last.1,getElem!_pos target i inside,getElem?_pos target i inside]
 
 theorem restore_gather [Inhabited α] (saved : Array α) (ids : List Nat) :
     restoreArgs saved ids (gatherArgs saved ids) = saved :=

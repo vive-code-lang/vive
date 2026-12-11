@@ -98,7 +98,7 @@ theorem Access.expand {a : Context} (witness : Access p a.proc pc name xs op)
       state a (if e.ok then y else n) e.slots held rows {w with memory := e.mem} := by
     unfold worker
     rw [Banks.resume_tick exit,restore]
-    simp only [Except.toOption,Option.bind,inside,Range.restore_gather,final_,Banks.returned,out.slots,out.exit,out.memory]
+    simp only [Except.toOption,Option.bind,inside,Range.restore_gather,final_,SlotTransfer.restored,out.slots,out.exit,out.memory]
   exact .next (tick entry_) rfl (.next (tick next) rfl (.one (tick last)))
 
 end Vive.Compiler.Optimization.Scheduled.Replay

@@ -106,55 +106,46 @@ theorem parents (d : Patch) (ps : List (Nat × ByteView)) :
       d.slots i (restoreParents xs (s.set! x.1 (some (.byteView x.2))))
     rw [narrow,ih]
 
-private abbrev restore (s out : Slots) (xs : List (Nat × Nat)) :=
-  xs.foldl (fun (s : Slots) (x,k) => s.set! x out[k]!) s
+variable {out : Slots}
 
-variable {d : Patch}
+/-- The patch reaches its actual precisely when no later formal overwrites it. -/
+theorem restore (d : Patch) (pos : args[j]? = some i) :
+    Reference.restoreArgs s args (d.slots j out) =
+      if i ∉ args.drop (j+1) then d.slots i (Reference.restoreArgs s args out)
+      else Reference.restoreArgs s args out := by
+  have used := List.mem_of_getElem? pos
+  split
+  · rename_i final_
+    have last : Analysis.ListCounts.Last args i j := ⟨pos,final_⟩
+    apply Range.restore_eq (by simp [slots,Visibility.size,restoreArgs_size])
+    · intro k _ away
+      have diff : k ≠ i := fun eq => away (eq.symm ▸ used)
+      rw [slots,Visibility.get (by simp [diff]),Range.restore_unpassed _ _ _ _ away]
+    intro k p room received
+    have inside : k < s.size := by simpa [slots,Visibility.size,restoreArgs_size] using room
+    have same : p = j ↔ k = i := by
+      constructor
+      · rintro rfl; exact Option.some.inj (received.1.symm.trans pos)
+      · rintro rfl; exact received.unique last
+    rw [slot,slots,Visibility.project,Array.getElem?_mapIdx,Range.restore_at received inside]
+    by_cases hit : k = i <;> simp [same,hit]
+  · rename_i later
+    apply Range.restore_eq (by rw [restoreArgs_size])
+    · intro k _ away
+      rw [Range.restore_unpassed _ _ _ _ away]
+    intro k p room last
+    have diff : p ≠ j := by
+      rintro rfl
+      cases Option.some.inj (last.1.symm.trans pos)
+      exact later last.2
+    rw [slot,if_neg diff,Range.restore_at last (by rwa [restoreArgs_size] at room)]
 
-private def Related (d : Patch) (i : Nat) (s t : Slots) := t = s ∨ t = d.slots i s
-
-private theorem install_slot (h : Related d i s t) (mapping : k = j → x = i) (out : Slots) :
-    Related d i (s.set! x out[k]!) (t.set! x (d.slots j out)[k]!) := by
-  rw [slot]
-  by_cases target : x = i
-  · subst x
-    have same (v) : t.set! i v = s.set! i v := by
-      rcases h with rfl|rfl <;> first | rfl | exact d.replace _ _ _
-    rw [same]
-    split
-    · right
-      rw [slots,Visibility.hidden_write (m := (· != i)) (i := i) (by simp)]
-      exact (d.replace _ _ _).symm
-    · exact .inl rfl
-  · rw [if_neg (mt mapping target)]
-    rcases h with rfl|rfl
-    · exact .inl rfl
-    · right; symm; exact Visibility.write (by simp [target])
-
-private theorem restore_slots (h : Related d i s t) (out : Slots) (xs : List (Nat × Nat))
-    (mapping : ∀ p ∈ xs, p.2 = j → p.1 = i) :
-    Related d i (restore s out xs) (restore t (d.slots j out) xs) := by
-  induction xs generalizing s t with
-  | nil => exact h
-  | cons pair xs ih =>
-    rcases pair with ⟨x,k⟩
-    obtain ⟨here,rest⟩ := List.forall_mem_cons.mp mapping
-    exact ih (install_slot h here out) rest
-
-/-- A later write to the same actual may replace the patch entirely. -/
-theorem restoreArgs (d : Patch) (at_ : args[j]? = some i) (ok : d.SafeAt g ⟨name,pc,i,cs⟩) :
+theorem restoreArgs (d : Patch) (pos : args[j]? = some i) (ok : d.SafeAt g ⟨name,pc,i,cs⟩) :
     Changes g name pc cs (Reference.restoreArgs s args out) (Reference.restoreArgs s args (d.slots j out)) := by
-  have mapping (pair : Nat × Nat) (h : pair ∈ args.zipIdx) (formal : pair.2 = j) : pair.1 = i := by
-    obtain ⟨x,k⟩ := pair
-    change k = j at formal
-    subst k
-    exact Option.some.inj ((List.mem_zipIdx_iff_getElem?.mp h).symm.trans at_)
-  have rel := restore_slots (d := d) (s := s) (.inl rfl) out args.zipIdx mapping
-  rcases rel with same|changed
-  · change Reference.restoreArgs s args (d.slots j out) = Reference.restoreArgs s args out at same
-    rw [same]; exact .same
-  · change Reference.restoreArgs s args (d.slots j out) = d.slots i (Reference.restoreArgs s args out) at changed
-    rw [changed]; exact .patch ok
+  rw [d.restore pos]
+  split
+  · exact .patch ok
+  · exact .same
 
 end Patch
 

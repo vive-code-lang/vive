@@ -12,7 +12,7 @@ theorem resume_at (f : Machine.Frame) (args : List Nat) (parents : List (Nat × 
     (last : i ∉ args.drop (j+1)) (bound : i < f.slots.size) :
     (resume f args parents yes no out).slots[i]? = some (restoreParents parents out.slots)[j]! := by
   change (restoreArgs (moveArgs f.slots args) args (restoreParents parents out.slots))[i]? = _
-  rw [Range.restore_moved,Range.restore_at atArg last bound]
+  rw [Range.restore_moved,Range.restore_at ⟨atArg,last⟩ bound]
 
 theorem resume_unpassed (f : Machine.Frame) (args : List Nat) (parents : List (Nat × ByteView))
     (yes no : Nat) (out : Effect) (away : i ∉ args) :

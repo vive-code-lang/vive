@@ -72,7 +72,7 @@ theorem restore_window (prep : prepareCall s args windows = .ok (some (values,pa
 theorem restored_slot {s returned : Slots} (arg : args[j]? = some i) (last : i ∉ args.drop (j+1))
     (inside : i < s.size) (same : returned[j]! = s[i]!) :
     (restoreArgs (moveArgs s args) args returned)[i]? = s[i]? := by
-  rw [Range.restore_moved,Range.restore_at arg last inside,same,getElem!_pos s i inside,getElem?_pos s i inside]
+  rw [Range.restore_moved,Range.restore_at ⟨arg,last⟩ inside,same,getElem!_pos s i inside,getElem?_pos s i inside]
 
 namespace Machine
 

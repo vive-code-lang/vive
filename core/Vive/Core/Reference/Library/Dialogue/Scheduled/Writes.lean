@@ -35,7 +35,7 @@ theorem putBack {s out : Slots} {xs : List Nat} (profile : Prefix (gatherArgs s 
     restoreArgs (moveArgs s xs) xs out = s := by
   rw [Range.restore_moved]
   apply Range.restore_eq rfl (fun _ _ _ => rfl)
-  intro i j inside pos _
+  intro i j inside ⟨pos,_⟩
   have room : j < (gatherArgs s xs).size := by simpa using (List.getElem?_eq_some_iff.mp pos).1
   rw [profile.read j room,Range.gather_at s xs pos,getElem!_pos s i inside,getElem?_pos s i inside]
 
