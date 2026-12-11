@@ -1,31 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.ReadMap
+import Vive.Core.IR.Operands.Laws
 
 /-! A partial operand translation that agrees with a total mapping
     on its domain gives the same instruction whenever it succeeds. -/
 namespace Vive.Core.Operation
 
 variable {S A T B : Type}
-
-private theorem mapped {m : Type → Type} [Monad m] [LawfulMonad m] (xs : List S) (s : S → T) (t : T → m U) :
-    (xs.map s).mapM t = xs.mapM (t ∘ s) := by
-  induction xs <;> simp [*,List.mapM_cons]
-
-theorem traverse_map {m : Type → Type} [Monad m] [LawfulMonad m] (op : Operation S A)
-    (s : IR.Role → S → T) (w : A → B) (t : IR.Role → T → m U) (v : B → m C) :
-    (op.mapOperands s w).traverse t v = op.traverse (fun r i => t r (s r i)) (v ∘ w) := by
-  cases op <;> try rfl
-  case' destination op | object op | host op | protocol op | bank op => cases op <;> try rfl
-  case scalar d expr => cases expr <;> rfl
-  case openWindow w => cases w; rename_i d src start count series; cases series <;> rfl
-  all_goals simp [Id.run, mapOperands, traverse, List.mapM_id, mapped, Function.comp_def]
-
-theorem map_id (op : Operation S A) : op.mapOperands (fun _ x => x) id = op := by
-  cases op <;> try rfl
-  case' destination op | object op | host op | protocol op | bank op => cases op <;> try rfl
-  case scalar d expr => cases expr <;> rfl
-  case openWindow w => cases w; rename_i d src start count series; cases series <;> rfl
-  all_goals simp [Id.run, mapOperands, traverse, List.mapM_id]
 
 private def Matches (x : Option α) (y : Id α) := ∀ a, x = some a → a = y
 
