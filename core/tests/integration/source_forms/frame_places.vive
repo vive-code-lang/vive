@@ -52,3 +52,14 @@ refused:
 proc rotate(val x:word, out?:word) ok(=, out) err(=) {
   return ok(out = (x <<% 65) | (x >>% 127));
 }
+
+private proc advance_pair(a:u8, b:u8, val n:word) ok(=) err(=) {
+  return ok(a = b, b = u8(n)?);
+}
+
+fn staged(n:word) -> result:word {
+  let a:u8 = 11, b:u8 = 12;
+  invoke advance_pair(a,b,n) -> done, done;
+done:
+  return word(a) <<% 8 | word(b);
+}

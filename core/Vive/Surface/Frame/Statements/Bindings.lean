@@ -107,19 +107,20 @@ def returns (site : Site) : Compile Unit := do
         | none => problem t s!"no positional place on the {arm.text} exit"
       if writes.any (·.1 == dst) then problem t s!"duplicate return destination '{dst}'"
       let moving := (← peek).text == "move" && (← peekAt 1).text == "("
-      let tmp ← if moving then do
+      let (tmp,consume) ← if moving then do
         expect "move"; expect "("
         let src ← resolve (← name).text
         expect ")"
         let ty := ((← placeType src) <|> sig.resultType dst).getD ""
         let tmp ← freshSlot ty
         emit t.toSite ["move",src,tmp]
-        pure tmp
+        pure (tmp,true)
       else do
-        let tmp ← freshWord
+        let ty := ((← placeType dst) <|> sig.resultType dst).getD "word"
+        let tmp ← freshSlot ty
         expressionInto tmp
-        pure tmp
-      writes := writes.push (dst,tmp,moving)
+        pure (tmp,ty != "word")
+      writes := writes.push (dst,tmp,consume)
       if ← accept ")" then break
       expect ","
   expect ";"
