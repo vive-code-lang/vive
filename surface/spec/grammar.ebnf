@@ -226,7 +226,7 @@ lexical-call = [ "core", "." ], IDENT, "(", [ role-binding, { ",", role-binding 
 operation-action = IDENT, ":=", INT, ";" | "drop", "(", IDENT, ")", ";"
                  | "exchange", "(", IDENT, ",", INT, ",", IDENT, ")", "else", "{", "}" ;
 arguments = argument, { ",", argument } ;
-argument = [ mode ], IDENT, [ ":", type, [ "@", IDENT ] ] ;
+argument = [ mode ], IDENT, { IDENT }, [ ":", type, [ "@", IDENT ] ] ;
 mode = "view" | "edit" | "take" ;
 effects = "!", "{", [ effect, { ",", effect } ], "}" ;
 effect = path | "spawn" | "unsafe" ;

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Targets
+import Vive.Surface.Intrinsic
 import Vive.Surface.Lanes
 import Vive.Surface.ModuleGraph
 import Vive.Source.Visibility
@@ -75,7 +76,8 @@ def member (names : Names) (scope : Scope) (t : Token) : Except String (Scope ×
   | _ => scope.problem t "S_IMPORT" "qualified name requires an imported qualifier and member"
 
 def typeName (names : Names) (s : Scope) (t : Token) : Except String Token := do
-  if ["Word","Bool","Bytes","Words"].contains t.text && !s.declarations.contains t.text then return t
+  let declared := fun n => s.declarations[n]?.any (fun d => isType d.value)
+  if (Intrinsic.lookup? t.text declared).isSome then return t
   let (owner,n,d) ← member names s t
   unless d.any (fun d => isType d.value) do s.problem t "S_TYPE" s!"unknown type {t.text}"
   return {t with text := names.canonical owner.unit.parsed.name.text n true}
@@ -123,6 +125,7 @@ def callName (names : Names) (s : Scope) (t : Token) : Except String Token := do
     unless decl.value matches .domain .. | .record .. | .function .. | .projection .. do
       s.problem t "S_NAME" s!"unknown function {t.text}"
     return {t with text := names.canonical owner.unit.parsed.name.text n (isType decl.value), role := .spelling t.text}
+  if t.text == "Word" || (Intrinsic.integer? t.text).isSome then return {t with role := .numeric}
   if tag then return {t with text := names.canonical owner.unit.parsed.name.text n false,role := .spelling t.text}
   s.problem t "S_NAME" s!"unknown function {t.text}"
 

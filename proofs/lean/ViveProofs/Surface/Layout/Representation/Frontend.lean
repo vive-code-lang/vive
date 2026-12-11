@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Surface.Layout.Representation.Metrics
-import ViveProofs.Diagnostics.Editor.Navigation.Solver
+import ViveProofs.Diagnostics.Editor.Navigation.Admission
 
 /-! Layout equations for procedures checked directly from a graph,
     a captured source inventory or a program loaded from the filesystem. -/

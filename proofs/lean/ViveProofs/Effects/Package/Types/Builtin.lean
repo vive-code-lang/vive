@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Resolve
+import ViveProofs.Surface.Intrinsic
 import ViveProofs.Effects.Package.Types.Binding
 
 /-! A built-in type can use its short spelling or carry the exact
@@ -10,17 +11,12 @@ open Vive.Surface (Token ParamMode Ty)
 open Vive.Surface.Package
 open Std (HashMap)
 
-def Standard (m : Interface) (n : String) := n = "Bool" ∨ (n ∈ ["Word","Bytes","Words"] ∧ n ∉ m.types)
+def Standard (m : Interface) (n : String) := n ∉ m.types ∧ n ∈ Surface.Intrinsic.names
 
 theorem standard_iff (m : Interface) : m.builtin n ↔ Standard m n := by
-  simp [Interface.builtin,Standard,HashMap.mem_iff_contains]
+  simp [Interface.builtin,Standard,Surface.Intrinsic.available,HashMap.mem_iff_contains]
 
-theorem Standard.plain (h : Standard m n) : '.' ∉ n.toList := by
-  have label : n = "Bool" ∨ n = "Word" ∨ n = "Bytes" ∨ n = "Words" := by
-    rcases h with h|⟨h,_⟩
-    · exact .inl h
-    · exact .inr (by simpa using h)
-  rcases label with rfl|rfl|rfl|rfl <;> decide
+theorem Standard.plain (h : Standard m n) : '.' ∉ n.toList := Surface.Intrinsic.unqualified h.2
 
 theorem dotted (q n : String) : ¬Standard m (q ++ "." ++ n) := by
   intro yes
@@ -89,20 +85,26 @@ theorem builtin_none {t : Token} : s.builtin? m t.text = none ↔ ¬Builtin s m 
     have yes : Builtin s m t := ⟨owner,label,intrinsic_iff.mp eq⟩
     simp [yes]
 
-inductive BuiltinType : String → ParamMode → Ty → Prop
-  | bool : BuiltinType "Bool" mode (.named "Bool")
-  | word : BuiltinType "Word" mode (.named "Word")
-  | bytes : BuiltinType "Bytes" .view (.view .bytes)
-  | writable : BuiltinType "Bytes" .edit (.view .mutableBytes)
-  | words : BuiltinType "Words" .view (.view .words)
+def BuiltinType (label : String) (mode : ParamMode) (ty : Ty) : Prop :=
+  (label ∈ ["Bool","bool"] ∧ ty = .named "Bool") ∨
+  (label ∈ ["Word","word"] ∧ ty = .named "Word") ∨
+  (label ∈ Surface.Intrinsic.widths ∧ ty = .named label) ∨
+  (label ∈ ["Bytes","bytes"] ∧ ((mode = .view ∧ ty = .view .bytes) ∨ (mode = .edit ∧ ty = .view .mutableBytes))) ∨
+  (label ∈ ["Words","words"] ∧ mode = .view ∧ ty = .view .words)
 
 theorem builtin_type_iff : builtinType? label mode = some ty ↔ BuiltinType label mode ty := by
-  constructor
-  · intro ok
-    unfold builtinType? at ok
-    split at ok <;> cases ok <;> constructor
-  · intro kind
-    cases kind <;> simp [builtinType?]
+  by_cases h : label ∈ Surface.Intrinsic.names
+  · simp [Surface.Intrinsic.names,Surface.Intrinsic.integers,Surface.Intrinsic.widths] at h
+    repeat' first | subst label | rcases h with h | h
+    all_goals simp [builtinType?,BuiltinType,Surface.Intrinsic.widths,Vive.Surface.Intrinsic.lookup?,Vive.Surface.Intrinsic.boolean,
+      Vive.Surface.Intrinsic.view?,Vive.Surface.Intrinsic.integer?,Vive.Core.IntRep.ofName?,Vive.Surface.Intrinsic.Binding.type,eq_comm]
+    all_goals cases mode <;> simp [eq_comm]
+  · have miss : Vive.Surface.Intrinsic.lookup? label = none := by
+      cases read : Vive.Surface.Intrinsic.lookup? label
+      · rfl
+      exact (h (Surface.Intrinsic.available.mp (by rw [read]; rfl)).2).elim
+    simp [Surface.Intrinsic.names,Surface.Intrinsic.integers] at h
+    simp [builtinType?,BuiltinType,miss,h]
 
 theorem Intrinsic.named (kind : Intrinsic s m raw owner n) (mode_ : BuiltinType n mode ty) : s.named m mode raw = .ok ty := by
   simp [Scope.named,intrinsic_iff.mpr kind,builtin_type_iff.mpr mode_]

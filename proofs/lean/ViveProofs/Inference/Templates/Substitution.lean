@@ -3,8 +3,8 @@ import Vive.Surface.Elaboration.Templates
 import ViveProofs.Surface.Rewrite.Decision
 import ViveProofs.Surface.Rewrite.Total
 
-/-! Closing a numeric instance substitutes one spelling at the
-    binder’s type and call references. All other authored tokens
+/-! Closing a numeric instance marks the binder’s type and call
+    references with their resolved numeric type. Other authored tokens
     keep their values. The lexical tree relation covers every
     statement, expression and pattern in the body. -/
 
@@ -17,7 +17,8 @@ open Rewrite (Optional Paired bind_ok pure_ok Possible)
 open Elaboration.Templates (substitute instantiate)
 
 def Replaces (binder : String) (arg : Ty) (t u : Token) :=
-  (t.text = binder ∧ u = {t.toSite.token arg.spelling with width := t.width}) ∨ (t.text ≠ binder ∧ u = t)
+  (t.text = binder ∧ u = {t.toSite.token arg.spelling with role := .numeric, width := t.width}) ∨
+    (t.text ≠ binder ∧ u = t)
 
 theorem replaces_iff (binder : String) (arg : Ty) (t u : Token) :
     Replaces binder arg t u ↔ substitute binder arg t = u := by

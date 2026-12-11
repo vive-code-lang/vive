@@ -33,13 +33,11 @@ theorem Supplier.missing (r : Supplier s m out) {k : String} (miss : k ∉ m.typ
     rw [HashMap.getElem?_eq_none miss] at hit
     cases hit
 
-theorem Supplier.standard (r : Supplier s m out) (ok : Standard m k) : Standard out k := by
-  rcases ok with eq | ⟨label,none_⟩
-  · exact .inl eq
-  · exact .inr ⟨label,r.missing none_⟩
+theorem Supplier.standard (r : Supplier s m out) (ok : Standard m k) : Standard out k :=
+  ⟨r.missing ok.1,ok.2⟩
 
 theorem Slot.builtin {m : Interface} (r : Slot dst k d g) (hit : m.types[k]? = some d) : dst.builtin k = m.builtin k := by
-  simp [Interface.builtin,HashMap.contains_eq_isSome_getElem?,r.read,hit]
+  simp [Interface.builtin,Vive.Surface.Intrinsic.lookup?,HashMap.contains_eq_isSome_getElem?,r.read,hit]
 
 theorem no_local (path : qualified raw = some parts) : ¬Standard m raw := by
   intro st

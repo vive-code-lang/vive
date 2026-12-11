@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Declarations.Headers
+import Vive.Surface.Intrinsic
 import Vive.Surface.Syntax
 
 namespace Vive.Surface.Parser
@@ -110,7 +111,7 @@ def checkTemplate (binders : Array Token) (params : Array ParamDecl) (result : O
   if let some p := params.find? (fun p => p.mode != .value || p.type.isNone) then
     parseError p.name "S_UNSUPPORTED" "numeric template parameters require explicit contracts and value access"
   unless (match result with
-    | some (.named ty) => ty.text == binder.text || ty.text == "Bool"
+    | some (.named ty) => ty.text == binder.text || Intrinsic.boolean ty.text
     | _ => false) do
     parseError binder "S_UNSUPPORTED" "numeric template result must be its type parameter or intrinsic Bool"
   unless (← peek).text == "{" do

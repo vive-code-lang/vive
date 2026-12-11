@@ -285,7 +285,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       after ← transfer c ls after (sig.params.map (·.2)) sig.modes args operands target
       if c.produces.contains t.text && !c.types.residentProducers.contains t.text then
         remember c t.toSite after sig.result helperWithLive
-    else if c.types.domains.contains t.text && live.any (fun d => !d.retained && c.types.isPending d.ty) then
+    else if c.types.converts t && live.any (fun d => !d.retained && c.types.isPending d.ty) then
       problem c t.toSite "a modeled trap cannot abandon a pending duty; consume it before this operation"
     else if payload.any c.types.isLinear then
       after ← transfer c ls after payload modes args operands
