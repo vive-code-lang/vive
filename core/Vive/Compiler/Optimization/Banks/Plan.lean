@@ -250,10 +250,8 @@ private def signatures (q : Checked) := q.procs.map fun f => (f.decl.name,f.decl
 /-- Read the native optimizer's bank-alias closure. The checker
 re-establishes the proposed marks at entry, transfer and return. -/
 def proposed (q : Checked) (root : String) : Methods :=
-  let indices := Std.HashMap.ofList (q.procs.zipIdx.map fun (proc,i) => (proc.decl.name,i))
-  let plan := Optimizer.savedSlots q indices root true
-  let masks := Std.HashMap.ofList (q.procs.zipIdx.map fun (proc,i) =>
-    (proc.decl.name,(List.range proc.decl.slots.length).filter (plan.mayHold i)))
+  let plan := Optimizer.savedSlots q (Optimizer.workerIds q) root true
+  let masks := Optimizer.savedMasks q plan
   let hints := Optimizer.silentReturns q
   { signatures := signatures q, mark := fun name => masks.getD name [], fixed := q.procs.any Parallel.hasGate,
     mayReturn := fun n => Optimization.allowed hints q n [] }

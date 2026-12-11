@@ -37,12 +37,12 @@ def savedSlots (p : Checked) (ids : Std.HashMap String Nat) (root : String) (fre
       | _ => pure ()
   return SavedSlots.closure seeds aliases
 
-/-- A jump or a tail transfer performs no work before its callee. Other
-    instructions can have observable effects even when their return is known. -/
-def silentReturns (p : Checked) : Std.HashMap String Bool := Id.run do
-  unless p.procs.any (fun q => Parallel.hasGate q) do return {}
+def savedMasks (p : Checked) (saved : SavedSlots.Plan) : Std.HashMap String (List Nat) :=
+  Indexed.toMap p.procs fun i q =>
+    (q.decl.name,(List.range q.decl.slotCount).filter (saved.mayHold i))
+
+private def gatedReturns (p : Checked) (ids : Std.HashMap String Nat) : Std.HashMap String Bool :=
   let procs := p.procs.toArray
-  let ids := Std.HashMap.ofList (p.procs.zipIdx.map fun (q,id) => (q.decl.name,id))
   let graph : SilentReturns.Graph := fun (id,pc) => do
     let q ← procs[id]?
     match ← q.code[pc]? with
@@ -53,7 +53,12 @@ def silentReturns (p : Checked) : Std.HashMap String Bool := Id.run do
       return .tail (← ids[name]?)
     | _ => none
   let results := SilentReturns.entries procs.size graph
-  return Std.HashMap.ofList ((p.procs.zip results.toList).filterMap fun (q,b) => b.map (q.decl.name, ·))
+  Std.HashMap.ofList ((p.procs.zip results.toList).filterMap fun (q,b) => b.map (q.decl.name, ·))
+
+/-- A jump or a tail transfer performs no work before its callee. Other
+    instructions can have observable effects even when their return is known. -/
+@[inline] def silentReturns (p : Checked) : Std.HashMap String Bool :=
+  if p.procs.any Parallel.hasGate then gatedReturns p (workerIds p) else {}
 
 private def setBit (mask : BitMask) (i : Nat) (on : Bool) : BitMask :=
   if on then mask ||| BitMask.bit i else mask.without (BitMask.bit i)
@@ -105,8 +110,7 @@ def Calls.refine (q : CheckedProc) (possible : Nat → Bool) (freshEntry : Bool)
   if changed then return some (← prune (q.withCode code)) else return none
 
 def Calls.sweep (root : String) (fresh : Bool) (graph : Checked) (fuel : Nat) : Result CallPlan := do
-  let ids := Std.HashMap.ofList ((graph.procs.map (·.decl.name)).zipIdx)
-  let saved := savedSlots graph ids root fresh
+  let saved := savedSlots graph (workerIds graph) root fresh
   let silent := silentReturns graph
   let freshRoot := fresh && !graph.procs.any (fun q => q.code.any fun
     | .step (.call name ..) .. => name == root | _ => false)
@@ -118,8 +122,7 @@ def Calls.sweep (root : String) (fresh : Bool) (graph : Checked) (fuel : Nat) : 
       changed := changed || next.isSome
       procs := procs.push (next.getD q)
     if changed then return ← Calls.sweep root fresh (← Calls.reachable {graph with procs := procs.toList} root) remaining
-  return ⟨graph,Std.HashMap.ofList (graph.procs.zipIdx.map fun (q,id) =>
-    (q.decl.name,(List.range q.decl.slots.length).filter (saved.mayHold id))),silent⟩
+  return ⟨graph,savedMasks graph saved,silent⟩
 
 /-- Pruning a continuation can remove the last save that reaches another
     procedure. Recompute the call graph until every retained edge is stable. -/
