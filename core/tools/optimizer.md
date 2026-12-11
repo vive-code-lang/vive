@@ -148,6 +148,12 @@ relates the worker’s bounds table to the final graph and its inputs.
 [`frames_routed`](../Vive/Core/Optimize/WorkersProof.lean) traces the direct
 calls in its native frame to targets in the same graph.
 
+For `bounds`, `guards` and `frontier`, inspection computes facts across
+the reachable graph and builds a local plan only for the selected worker.
+[`runWorker?_eq`](../Vive/Core/Optimize/PipelineProof.lean) proves this lookup
+agrees with selecting the worker from the full Core plan given the same
+graph, root, policy, pass options and effect context.
+
 For `guards`, `boundsAvailableInProduction` identifies a certificate already available to native lowering. Inspection can compute additional bounds on demand. For `loops`, the candidate's `index` identifies it in saved profiles and `width` distinguishes lane choices. A selected byte fold or record read reports `readView`, `publishes`, `exit` and `fallback`. A record also reports `shortRow`. A complete exit names the target or returned values. A scalar exit names the point where checked execution resumes.
 
 For an indexed read, the loop report gives the table prefix the keys

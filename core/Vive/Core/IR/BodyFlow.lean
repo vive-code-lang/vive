@@ -21,6 +21,24 @@ def CheckedProc.bodyFlow (p : CheckedProc) : Result ProcFlow :=
     Result (List α) := do
   return ProcFlow.selectLive p.code (← p.bodyFlow).live select
 
+@[inline] def ProcFlow.firstLive (code : Array Instr) (live : Array Bool)
+    (select : Instr → Nat → Option α) : Option α := Id.run do
+  let mut first := none
+  for h : pc in [:live.size] do
+    if live[pc] then
+      if let some row := select code[pc]! pc then
+        first := some row
+        break
+  return first
+
+/-- Visit reachable instructions by increasing PC and stop at the first match. -/
+@[inline] def CheckedProc.firstReachable? (p : CheckedProc) (select : Instr → Nat → Option α) :
+    Result (Option α) := do
+  return ProcFlow.firstLive p.code (← p.bodyFlow).live select
+
+@[inline] def CheckedProc.anyReachable (p : CheckedProc) (test : Instr → Bool) : Result Bool := do
+  return (← p.firstReachable? fun ins _ => if test ins then some () else none).isSome
+
 def CheckedProc.reachable (p : CheckedProc) : Result (List (Instr × Nat)) :=
   p.filterMapReachable fun ins pc => some (ins, pc)
 

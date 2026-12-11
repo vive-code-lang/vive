@@ -112,15 +112,16 @@ def report (source : Checked) (r : Request) : Result Json := do
   let stage := r.stage
   let (p,rows,stats) ← if let some boundary := RewriteStage.parse? stage then do
     let input ← graph.procedure resolved
-    let retained := Optimizer.retainedInputs graph
-    let p ← rewriteThrough input retained (EffectPlan.build graph retained ctx) r.options boundary
+    let p ← if boundary == .input then pure input else do
+      let retained := Optimizer.retainedInputs graph
+      rewriteThrough input retained (EffectPlan.build graph retained ctx) r.options boundary
     pure (p,[],Json.null)
   else if stage == "calls" then do
     let plan ← throughCalls graph r.root true r.options ctx
     pure (← plan.called.graph.procedure resolved,[],Json.null)
   else do
-    let plan ← Optimizer.run graph r.root (ctx := ctx) (policy := r.policy) (options := {r.options with observeBounds := some resolved})
-    let some w := plan.procedures.find? (·.proc.decl.name == resolved) | throw s!"unknown reachable worker '{resolved}'"
+    let some w ← Optimizer.runWorker? graph r.root resolved r.policy {r.options with observeBounds := some resolved} ctx
+      | throw s!"unknown reachable worker '{resolved}'"
     let some t := w.inspection | throw "missing optimizer inspection"
     if stage == "guards" then pure (w.proc,[],wordGuards w r)
     else if stage == "frontier" then do

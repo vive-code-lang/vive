@@ -69,7 +69,7 @@ def CallPolicy.declarationIssue? (policy : CallPolicy) (native : Std.HashSet Str
 def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
     (native : Std.HashSet String) : Result (Option PolicyViolation) := do
   if let some issue := policy.declarationIssue? native q.decl then return some issue
-  return (← q.filterMapReachable (policy.instructionIssue? native q)).head?
+  q.firstReachable? (policy.instructionIssue? native q)
 
 private abbrev Edges := List (String × String)
 
