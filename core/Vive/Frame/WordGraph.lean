@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.NameIndex
+import Vive.Analysis.Membership
 import Vive.Certification
 import Vive.Model.Encoding
 import Vive.Elaborate
@@ -43,7 +43,7 @@ private def boundaries (p : Proc) : Result (Standard.Ctx × Standard.Ctx × Stan
   let row := fun (live : Slot → Bool) =>
     slots.map fun (s,kind) => if live s then kind else .vacant
   let exit := fun names =>
-    Analysis.NameIndex.withMembers slots.length names fun live => row (fun s => live s.name)
+    Analysis.withMembers slots.length names fun live => row (fun s => live s.name)
   let yes := exit p.yes
   let no := if p.yes == p.no then yes else exit p.no
   let c := p.capabilities
