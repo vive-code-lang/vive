@@ -83,6 +83,13 @@ theorem facts_on_visit [BEq α] [LawfulBEq α] {meaning : α → σ → Prop}
     ∃ f, factAt a pc = some f ∧ meaning f x :=
   closed_facts_on_visit (forward_closed accepted) initialOK joinOK edgeOK visit
 
+@[simp] theorem FlowGraph.mem_coalesce [DecidableEq ε] {item : Nat × ε} :
+    item ∈ FlowGraph.coalesce edges ↔ item ∈ edges := by
+  unfold FlowGraph.coalesce
+  split
+  · split <;> simp_all
+  · rfl
+
 /-- For a labeled graph it suffices to justify the update on each event. -/
 theorem FlowGraph.onVisit [BEq α] [LawfulBEq α] {g : FlowGraph ε} {meaning : α → σ → Prop}
     (solved : forward size entry join (g.transfer update) = some table)

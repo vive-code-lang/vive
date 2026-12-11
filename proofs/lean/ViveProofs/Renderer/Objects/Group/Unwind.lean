@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Objects.Group.States
-import Vive.Core.Reference.ReleaseProof
+import Vive.Core.Reference.Destruction.Stack
 
 namespace ViveProofs.Renderer.Objects.Group
 open Vive Core Reference Native ObjectC.Group

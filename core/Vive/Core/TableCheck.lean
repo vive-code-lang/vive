@@ -81,7 +81,7 @@ private def checkInitializer (p : Checked) (procs : Std.HashMap String CheckedPr
         | throw s!"tabulate reaches '{name}' with non-integral slot '{slot.name}': {ty.spelling}"
       shapes := next
     if Parallel.hasGate proc then
-      if (← proc.reachable).any (fun | (.step .joinStart .., _) => true | _ => false) then
+      if ← proc.anyReachable (· matches .step .joinStart ..) then
         throw s!"tabulate cannot evaluate runtime parallel dispatch in '{name}'"
 
 def checkTableInitializer (p : Checked) (root : CheckedProc) (count : Nat) : Result Unit :=

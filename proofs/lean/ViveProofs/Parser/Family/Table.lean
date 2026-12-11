@@ -2,19 +2,12 @@
 import Vive.Surface.Frame.Family.Header
 import ViveProofs.Parser.Family.Literal
 import ViveProofs.Text.Cursor
-import ViveProofs.CoreSyntax.Layouts.Order
+import Vive.Core.Result.Lists
 
 /-! A named table in the current code scope binds the members of the
     selected group in declaration order. Tuple rows include every column. -/
 namespace ViveProofs.Parser.Family
 open Vive.Surface
-
-private theorem mapped {xs : Array α} {f : α → Except String β} (ok : xs.mapM f = .ok ys) :
-    ys.size = xs.size ∧ ∀ (i : Nat) y, ys[i]? = some y → ∃ x, xs[i]? = some x ∧ f x = .ok y := by
-  have paired := CoreSyntax.Layouts.Matches.array (rule := fun x y => f x = .ok y) (fun _ _ h => h) ok
-  refine ⟨paired.length.symm,?_⟩
-  intro i y hit
-  simpa using paired.index (i := i) (b := y) (by simpa using hit)
 
 /-- Successful column resolution preserves declaration order and binds
     exactly one entry per name in the static iteration. -/
@@ -40,16 +33,15 @@ theorem bindings_shape (h : Frame.CodeColumns.bindings codes group n = .ok rows)
   split at h <;> try contradiction
   rename_i arity
   simp only [pure_bind] at h
-  obtain ⟨len,paired⟩ := mapped h
-  refine ⟨by simpa using len,?_⟩
+  refine ⟨by simpa using Vive.Core.Result.mapM_size h,?_⟩
   intro i row rowAt
-  obtain ⟨⟨⟨name,k⟩,j⟩,nameAt,entry⟩ := paired i row rowAt
+  obtain ⟨⟨⟨name,k⟩,j⟩,nameAt,entry⟩ := Vive.Core.Result.mapM_array_source h rowAt
   dsimp only at entry
   split at entry <;> try contradiction
   rename_i width
   obtain ⟨cells,ok,eq⟩ := Vive.Core.Result.bind_ok entry
   cases Except.ok.inj eq
-  have count := (mapped ok).1
+  have count := Vive.Core.Result.mapM_size ok
   simp only [beq_iff_eq] at arity width
   constructor
   · simp [Array.size_append,count,Array.size_zip,width,arity,Nat.add_comm]
@@ -64,7 +56,8 @@ def Members (scope : Frame.Family.Scope) (name : String) (tuple : Bool) (n : Nat
   (∃ group, scope.codes.group? name = some group ∧
     if tuple then Frame.CodeColumns.bindings scope.codes group n = .ok rows
     else rows = group.members.map (fun (word,_) => #[word])) ∨
-  (scope.codes.group? name = none ∧ ∃ fs, scope.fields? name = some fs ∧
+  (scope.codes.group? name = none ∧ scope.codes.ambiguity? name = none ∧
+    ∃ fs, scope.fields? name = some fs ∧
     (tuple = true → n = 2) ∧ rows = Frame.Family.fieldRows fs tuple)
 
 theorem members_iff : Frame.Family.Scope.memberRows scope name tuple n = .ok rows ↔
@@ -73,9 +66,12 @@ theorem members_iff : Frame.Family.Scope.memberRows scope name tuple n = .ok row
   cases scope.codes.group? name with
   | some group => cases tuple <;> simp [eq_comm]
   | none =>
-    cases scope.fields? name with
-    | none => simp
-    | some fs => cases tuple <;> by_cases arity : n = 2 <;> simp [arity] <;> exact eq_comm
+    cases scope.codes.ambiguity? name with
+    | some _ => simp
+    | none =>
+      cases scope.fields? name with
+      | none => simp
+      | some fs => cases tuple <;> by_cases arity : n = 2 <;> simp [arity] <;> exact eq_comm
 
 def NamedTable (scope : Frame.Family.Scope) (key : String) (width : Nat) (rows : Array (Array String)) :=
   ∃ t, scope.codes.namedRows? key = some (.table t) ∧ scope.codes.group? key = none ∧
@@ -148,7 +144,8 @@ theorem resolvedRows_iff : Frame.Family.Scope.boundRows scope name pair n = .ok 
 def ByName (scope : Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
   let name := (token s).text
-  name ≠ "[" ∧ Named s name ∧ advance s = t ∧ ResolvedRows scope name (tuple || arity > 1) arity rows
+  name ≠ "[" ∧ Named s name ∧ advance s = t ∧ ∃ raw,
+    ResolvedRows scope name (tuple || arity > 1) arity raw ∧ scope.contextualRows name raw = rows
 
 def Table (scope : Option Frame.Family.Scope) (tuple : Bool) (arity : Nat) (s : Cursor)
     (rows : Array (Array String)) (t : Cursor) :=
@@ -172,7 +169,7 @@ theorem Table.span (h : Table scope tuple n s rows t) (positive : 0 < n) : Span 
 
 private theorem Contents.width (h : Contents scope name tuple n rows) (single : tuple = false → n = 1)
     (present : xs ∈ rows.toList) : xs.size = n := by
-  rcases h with ⟨_,⟨_,_,shape⟩ | ⟨_,fs,_,arity,rfl⟩⟩ | table
+  rcases h with ⟨_,⟨_,_,shape⟩ | ⟨_,_,fs,_,arity,rfl⟩⟩ | table
   case inr => exact (table.checked present).1
   · cases tuple
     · simp only [Bool.false_eq_true,↓reduceIte] at shape
@@ -189,12 +186,26 @@ private theorem Contents.width (h : Contents scope name tuple n rows) (single : 
     · exact (single rfl).symm
     · exact (arity rfl).symm
 
+private theorem contextual_width (shape : ∀ ys ∈ rows.toList, ys.size = n)
+    (present : xs ∈ (Frame.Family.Scope.contextualRows scope name rows).toList) : xs.size = n := by
+  unfold Frame.Family.Scope.contextualRows at present
+  dsimp only at present
+  split at present
+  · split at present
+    · exact shape xs present
+    · rw [Array.toList_map] at present
+      obtain ⟨raw,hit,rfl⟩ := List.mem_map.mp present
+      simpa using shape raw hit
+  · exact shape xs present
+
 theorem Table.width (h : Table scope tuple n s rows t) (positive : 0 < n)
     (present : xs ∈ rows.toList) : xs.size = n := by
-  rcases h with lit | ⟨_,_,_,_,_,contents⟩
+  rcases h with lit | ⟨_,_,_,_,_,raw,contents,rfl⟩
   · obtain ⟨_,_,row⟩ := lit.row present
     exact row.1
-  · dsimp only [ResolvedRows] at contents
+  · refine contextual_width ?_ present
+    intro xs present
+    dsimp only [ResolvedRows] at contents
     split at contents
     · obtain ⟨_,_,_,lit,_⟩ := contents
       obtain ⟨_,_,row⟩ := lit.row present

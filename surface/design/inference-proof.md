@@ -508,8 +508,10 @@ helper results. [Source position](../../proofs/lean/ViveProofs/Inference/Headers
 [S-MODULE-023](../spec/SPEC.md#s-module-023)
 
 Before checking a body, the compiler needs its result type. A result
-inferred without an inherited signature and every input must have
-a known copyable type. The helper’s name cannot coincide with any
+inferred without an inherited signature and each input passed by
+value must have a known copyable type. The header check requires
+an explicit type on each `view`, `edit` or `take` input in that case.
+The helper’s name cannot coincide with any
 alternative of its result. Each omitted private view in
 an eligible header needs a known resource with the finalizer above.
 For legal distinct headers in the source profile, `contracts_iff`
@@ -991,7 +993,7 @@ its restrictions and its conversion suggestions. The first family
 includes every joint typing consistent with the entry contracts.
 `Groups.before` collects the positions determined across that family.
 They satisfy the contract policies enforced before defaulting, including
-the scalar restriction on omitted results. `Groups.after` collects
+copyability of omitted results. `Groups.after` collects
 the positions determined across the selected family, where each
 previously open conversion operand has its target type.
 `raw_positions` and `final_positions` prove the respective lookup
@@ -1031,8 +1033,8 @@ by every raw typing. The worklist includes revisited assignment pairs,
 their local aliases and cyclic calls. `conservative` proves that its
 installed facts leave the raw family, possible conversion operands,
 selected family and requirement checks intact. The source rule for
-an inferred result requires its position and each of its inputs to
-have a known copyable type before conversion defaults. An explicit result permits
+an inferred result requires it and every input passed by value to
+have known copyable types before conversion defaults. An explicit result permits
 otherwise open scalar inputs to learn their conversion targets at
 the later stage.
 
@@ -1203,6 +1205,9 @@ resolved mode for each input, including mutable byte views.
 linked declaration and every emitted row of that name in an
 ordinary restored graph. `Written.Registry.header` equates the
 resulting table entry with the resolved written header.
+For an inferred private result, `Written.Registry.inferredAccess`
+proves that each access input has a written type and that the published
+signature preserves its label and resolved nominal type.
 [Positional types](../../proofs/lean/ViveProofs/Inference/Persistence/Written/Contract.lean) ·
 [Restored declarations](../../proofs/lean/ViveProofs/Inference/Persistence/Written.lean)
 

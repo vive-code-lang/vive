@@ -37,6 +37,14 @@ def exported_member(pkg, image, name):
     raise ValueError(f'{pkg.path}: unknown or private export {name}')
 
 
+def requested_member(pkg, image, name):
+    """Look up a command's source name in the root package, including a packed root."""
+    module = name.rpartition(".")[0]
+    if pkg.modules or pkg.identity + "/" + module in image.get("logical", {}):
+        return exported_member(pkg, image, name)
+    return name
+
+
 def provider_headers(native):
     headers = native.get("headers", {})
     if not isinstance(headers, dict):

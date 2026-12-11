@@ -23,7 +23,8 @@ def run_cases(path, name, work, cases=CASES):
     unit = work / (name + '.c')
     with unit.open('w') as dest:
         subprocess.run([BIN/'nativeC', 'export', path, name, 'vive_frame_result'], stdout=dest, check=True)
-    library = work / (name + '.so')
+    # dlopen reuses a loaded path when another source exports the same name.
+    library = work / f'{path.stem}-{name}.so'
     subprocess.run([os.getenv('CC', 'cc'), '-std=c11', '-shared', '-fPIC', '-I', CORE/'runtime',
                     unit, '-o', library], check=True)
     exported = ctypes.CDLL(str(library)).vive_frame_result
@@ -63,12 +64,6 @@ fn adjusted(val x:word) -> err:word
     run_cases(physical, 'adjusted', work, [(0, bits), (2**64 - 1, bits - 1)])
 
 
-def check_framed(path, name):
-    report = subprocess.check_output([BIN/'vive', 'coverage', path, name])
-    proof = json.loads(report)['exports'][0]['proofs']['sourceFramed']
-    assert proof['status'] == 'proved', proof['firstUnsupported']
-
-
 def named_exits(work):
     path = work / 'named.vive'
     path.write_text("""defaults word wrapping
@@ -98,6 +93,33 @@ fn measured n -> out
     for name, success in [('named', 28), ('measured', 82)]:
         run_cases(path, name, work, [(0, 9), (4, success)])
         check_framed(path, name)
+
+
+def qualified_inputs(work):
+    path = work / 'groups.vive'
+    source = """defaults word wrapping
+signature Point x y
+private fn score ..left:Point ..right:Point -> total ! code
+  if !left.x fail 9
+  return 1000 * left.x + 100 * left.y + 10 * right.x + right.y
+private fn adjusted ..left:Point ..right:Point =>
+  if left.x == 2 return score(..left, ..right, right.x: 7)?
+  return score(.., right.x: 3)?
+fn labels seed -> out
+  if !try score(seed, left.y: 2, right.x: 3, right.y: 4, total: n, code: reason)
+    return reason
+  return n + adjusted(left.x: seed left.y: 2 right.x: 9 right.y: 4)?
+"""
+    path.write_text(source)
+    run_cases(path, 'labels', work, [(0, 9), (1, 2468), (2, 4508)])
+    check_framed(path, 'labels')
+    for text, diagnostic in [
+        (source.replace('adjusted(left.x:', 'adjusted(x:'), b"missing required input 'left.x'"),
+        (source.replace('score(seed, left.y:', 'score(.., left.y:'), b"no visible place 'left.x'"),
+    ]:
+        path.write_text(text)
+        rejected = subprocess.run([BIN/'vive', 'check', path], capture_output=True)
+        assert rejected.returncode == 1 and diagnostic in rejected.stderr, rejected.stderr
 
 
 def typed_inputs(work):
@@ -192,6 +214,17 @@ fn measure x:word -> word
   return code +% start +% size
 """)
     run_cases(source, 'measure', work, [(0, 9), (2**64 - 1, 8)])
+
+
+def named_families(work):
+    source = work / 'families.vive'
+    source.write_text("""signature Value x:T -> T
+private fn echo<T>: Value = x
+signature Relay<T> x:T -> T
+private fn forward cold: Relay = echo(x)?
+fn probe n:word -> word = forward(n)?
+""")
+    run_cases(source, 'probe', work, [(1, 1), (2**64 - 1, 2**64 - 1)])
 
 
 def mixed_calls(work):
@@ -558,9 +591,11 @@ def main():
         declared_properties(work)
         emitted_result(work)
         named_exits(work)
+        qualified_inputs(work)
         typed_inputs(work)
         refusal_groups(work)
         input_defaults(work)
+        named_families(work)
         imported_split(work)
         embedded_markers(work)
         generated_exchange(work)

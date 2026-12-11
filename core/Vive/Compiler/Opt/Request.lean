@@ -60,9 +60,14 @@ def parse (r : Request) : List String → Result Request
   | "--" :: args => pure {r with inputs := args}
   | other => throw s!"unexpected option {other.head!}"
 
-def selectedSite (p : CheckedProc) (pc : Nat) (atSite : Option String) := atSite.all fun sel =>
-  if let some n := sel.toNat? then n == pc else
-    (p.decl.body[pc]?).any fun line => line.location == sel || ((String.intercalate " " line.words).splitOn sel).length > 1
+def matchesSource (p : CheckedProc) (sel : String) (pc : Nat) :=
+  (p.decl.body[pc]?).any fun line => line.location == sel || ((String.intercalate " " line.words).splitOn sel).length > 1
+
+/-- Decimal selectors address the current graph directly. Other selectors
+    match source locations or instruction fragments in graph order. -/
+def selectSites (size : Nat) (sel : String) (bySource : Nat → Bool) : List Nat :=
+  if let some pc := sel.toNat? then if pc < size then [pc] else []
+  else (List.range size).filter bySource
 
 def concreteWorker (source : Checked) (r : Request) : Result (Checked × String × List (String × String)) := do
   let (graph,names) ← source.reachableNamed r.root

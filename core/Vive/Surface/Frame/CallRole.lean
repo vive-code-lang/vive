@@ -140,8 +140,9 @@ private def CallShape.read (s : CallShape) (ts : Array Token) (i : Nat) (t : Str
   | ":" =>
     -- A label can bind an explicit frame destination. Keep the logical
     -- input convention for named overrides after a range.
-    let label := ["(",","].contains ts[i-2]!.text && !ts[i+1]?.any (·.text == ":")
-    let labels := if label then ts[i-1]!.text :: s.labels else s.labels
+    let previous := ts[i-2]!.text
+    let label := ["(",",","."].contains previous && !ts[i+1]?.any (·.text == ":")
+    let labels := if label && previous != "." then ts[i-1]!.text :: s.labels else s.labels
     {s with compound := true, places := s.places && label, labels}
   | "[" | "if" | "in" => {s with compound := true}
   | ".." | "edit" | "move" | "&" =>
@@ -176,17 +177,20 @@ private def callShape? (cursor : Cursor) : Option CallShape := Id.run do
         return some {shape with suffix}
   return none
 
+/-- A vacant slot cannot be a logical input. Its label selects the
+    frame even when the caller omits defaulted inputs. -/
+def Callable.namesDestination (c : Callable) (labels : List String) : Bool :=
+  !labels.isEmpty && c.frame.entry.any fun
+    | .slot f => !f.live && labels.contains f.name
+    | _ => false
+
 /-- An outcome edge or a complete list of places selects a frame call.
     A logical call can forward inputs alongside computed operands. -/
 def argumentRole (cursor : Cursor) (callee : Callable) (terminal : Bool) : CallRole := Id.run do
   let value := if terminal then CallRole.result else .expression
   let some shape := callShape? cursor | return value
   if ["else","->","either"].contains shape.suffix then return .frame
-  -- A vacant place cannot be a logical input. Its label selects the
-  -- complete frame even if declared defaults supply some live inputs.
-  if shape.suffix == "?" && !shape.labels.isEmpty then
-    if callee.frame.entry.any fun | .slot f => !f.live && shape.labels.contains f.name | _ => false then
-      return .frame
+  if shape.suffix == "?" && callee.namesDestination shape.labels then return .frame
   let some before := shape.bareRange? | do
     unless shape.suffix == "?" && shape.places && shape.arity == callee.frame.entry.length do return value
     let frame := callee.frame.entry.all (fun f => f matches .slot _) &&

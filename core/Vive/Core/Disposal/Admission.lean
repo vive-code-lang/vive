@@ -4,68 +4,53 @@ import Vive.Core.AdmissionInstances
 import Vive.Core.Disposal.Specialization
 import Vive.Core.Result.Lists
 
+open Vive.Core.TypeBindings (substTuple)
+
 namespace Vive.Core.AdmissionInstances
 
 /-- The safety graph follows the same selected body as concrete instantiation
     and preserves all argument places, borrow windows and both continuations. -/
 theorem exact_call (row : methods.lookup callee = some implementations)
-    (hit : implementations.targets.lookup (actualTypes bindings types) = some target) :
-    MethodTable.select methods ⟨callee, actualTypes bindings types⟩ = .ok ⟨target, []⟩ ∧
+    (hit : implementations.targets.lookup (substTuple types bindings) = some target) :
+    methods.select (ProcInstance.ofCall callee types bindings) = .ok ⟨target, []⟩ ∧
     calls methods named bindings (.step (.call callee types args windows) yes no) =
       .step (.call target [] args windows) yes no := by
-  simp [MethodTable.select,calls,callTarget,ProcedureBindings.choose,row,hit,pure,Except.pure]
+  simp [MethodTable.select,calls,callTarget,ProcInstance.ofCall,ProcedureBindings.choose,row,hit,pure,Except.pure]
 
 /-- A missing tuple keeps the original generic body for execution and points
     admission at that very instance's local name. -/
 theorem default_call (row : methods.lookup callee = some implementations)
     (defaultBody : implementations.hasDefault = true)
-    (miss : implementations.targets.lookup (actualTypes bindings types) = none)
-    (instanceName : named.lookup ⟨callee, actualTypes bindings types⟩ = some target) :
-    MethodTable.select methods ⟨callee, actualTypes bindings types⟩ =
-        .ok ⟨callee, actualTypes bindings types⟩ ∧
+    (miss : implementations.targets.lookup (substTuple types bindings) = none)
+    (instanceName : named.lookup ⟨callee, substTuple types bindings⟩ = some target) :
+    methods.select (ProcInstance.ofCall callee types bindings) = .ok (ProcInstance.ofCall callee types bindings) ∧
     calls methods named bindings (.step (.call callee types args windows) yes no) =
       .step (.call target [] args windows) yes no := by
-  simp [MethodTable.select,calls,callTarget,ProcedureBindings.choose,ProcedureBindings.receiverTarget?,
+  simp [MethodTable.select,calls,callTarget,ProcInstance.ofCall,ProcedureBindings.choose,ProcedureBindings.receiverTarget?,
     Aliases.rename,row,miss,defaultBody,instanceName,pure,Except.pure]
 
 /-- A receiver implementation forwards the caller's remaining types to the same body in both graphs. -/
 theorem receiver_call (row : methods.lookup callee = some implementations)
-    (miss : implementations.targets.lookup (actualTypes bindings types) = none)
-    (hit : implementations.receiverTarget? (actualTypes bindings types) = some target)
-    (visit : named.lookup ⟨target, (actualTypes bindings types).tail⟩ = some selected) :
-    MethodTable.select methods ⟨callee, actualTypes bindings types⟩ =
-      .ok ⟨target, (actualTypes bindings types).tail⟩ ∧
+    (miss : implementations.targets.lookup (substTuple types bindings) = none)
+    (hit : implementations.receiverTarget? (substTuple types bindings) = some target)
+    (visit : named.lookup ⟨target, (substTuple types bindings).tail⟩ = some selected) :
+    methods.select (ProcInstance.ofCall callee types bindings) =
+      .ok ⟨target, (substTuple types bindings).tail⟩ ∧
     calls methods named bindings (.step (.call callee types args windows) yes no) =
       .step (.call selected [] args windows) yes no := by
-  simp [MethodTable.select,calls,callTarget,ProcedureBindings.choose,Aliases.rename,row,miss,hit,visit,pure,Except.pure]
+  simp [MethodTable.select,calls,callTarget,ProcInstance.ofCall,ProcedureBindings.choose,
+    Aliases.rename,row,miss,hit,visit,pure,Except.pure]
 
 end Vive.Core.AdmissionInstances
 
 namespace Vive.Core.Disposal
 open AdmissionInstances
 
-/-- The admissibility transformation and ordinary invocation compute the same
-    concrete type tuple, including on an empty substitution. -/
-theorem actual_call_types (callee : String) (bindings : List (String × Ty)) (types : List Ty) :
-    actualTypes bindings types = (ProcInstance.ofCall callee types bindings).types := by
-  cases bindings with
-  | nil => simp [actualTypes,ProcInstance.ofCall,subst_empty]
-  | cons _ _ => rfl
-
-private theorem alias_member {names : List (ProcInstance × String)} (found : names.lookup inst = some symbol) :
+theorem alias_member {names : List (ProcInstance × String)} (found : names.lookup inst = some symbol) :
     (inst,symbol) ∈ names := by
-  induction names with
-  | nil => simp [List.lookup] at found
-  | cons pair rest ih =>
-    obtain ⟨key,value⟩ := pair
-    cases equal : inst == key with
-    | true =>
-      have same := eq_of_beq equal
-      subst key
-      have output : value = symbol := by simpa [List.lookup,equal] using found
-      simp [output]
-    | false =>
-      exact List.mem_cons_of_mem _ (ih (by simpa [List.lookup,equal] using found))
+  obtain ⟨before,after,listed,_⟩ := List.lookup_eq_some_iff.mp found
+  rw [listed]
+  simp
 
 /-- Instantiation preserves every slot position and substitutes its concrete type. -/
 theorem instantiate_slot {proc : CheckedProc} {inst : ProcInstance} {slot : Slot} {i : Nat}
@@ -164,7 +149,7 @@ theorem checked_default_dispatch {p : Checked}
 theorem prepared_exact_target {p safe : Checked} {sources origins : List Proc}
     (prepared : prepare p instances sources = .ok (safe,visits,origins))
     (row : p.methods.lookup callee = some implementations)
-    (hit : implementations.targets.lookup (actualTypes bindings types) = some target)
+    (hit : implementations.targets.lookup (substTuple types bindings) = some target)
     (found : p.findProc? target = some proc) :
     p.selectMethod (ProcInstance.ofCall callee types bindings) = .ok ⟨target,[]⟩ ∧
       calls p.methods (.ofList (nameInstances p instances)) bindings (.step (.call callee types args windows) yes no) =
@@ -173,17 +158,14 @@ theorem prepared_exact_target {p safe : Checked} {sources origins : List Proc}
         body.unwind = proc.unwind ∧ safe.records = p.records := by
   obtain ⟨selected,rewrite⟩ := exact_call (named := .ofList (nameInstances p instances)) (args := args)
     (windows := windows) (yes := yes) (no := no) row hit
-  have same : (ProcInstance.ofCall callee types bindings) = ⟨callee,actualTypes bindings types⟩ := by
-    rw [actual_call_types callee]
-    rfl
-  exact ⟨same ▸ checked_exact_dispatch selected,rewrite,prepared_original prepared found⟩
+  exact ⟨checked_exact_dispatch selected,rewrite,prepared_original prepared found⟩
 
 /-- A local disposition in an exact method override respects the slot types of
     that selected source declaration on the actual safety image. -/
 theorem prepared_exact_local_no_owned_resource {p safe : Checked} {sources origins : List Proc} {i : Nat}
     (prepared : prepare p instances sources = .ok (safe,visits,origins))
     (row : p.methods.lookup callee = some implementations)
-    (hit : implementations.targets.lookup (actualTypes bindings types) = some target)
+    (hit : implementations.targets.lookup (substTuple types bindings) = some target)
     (raw : p.findProc? target = some proc) (resolved : safe.findProc? target = some body)
     (enabled : safe.records.any (fun r => r.isResource || r.isHostOwned) = true)
     (accepted : Disposal.Admitted safe visits)
@@ -229,7 +211,7 @@ theorem prepared_local_no_owned_resource {p safe : Checked} {sources origins : L
 theorem prepared_default_local_no_owned_resource {p safe : Checked} {sources origins : List Proc} {i : Nat}
     (prepared : prepare p instances sources = .ok (safe,visits,origins))
     (row : p.methods.lookup callee = some implementations) (defaultBody : implementations.hasDefault = true)
-    (miss : implementations.targets.lookup (actualTypes bindings types) = none)
+    (miss : implementations.targets.lookup (substTuple types bindings) = none)
     (alias : (nameInstances p instances).lookup (ProcInstance.ofCall callee types bindings) = some symbol)
     (source : (p.procs.zip sources).find? (fun pair => pair.1.decl.name == callee) = some (proc,original))
     (atSlot : proc.decl.slots[i]? = some slot)
@@ -244,12 +226,9 @@ theorem prepared_default_local_no_owned_resource {p safe : Checked} {sources ori
       calls p.methods (.ofList (nameInstances p instances)) bindings (.step (.call callee types args windows) yes no) =
         .step (.call symbol [] args windows) yes no ∧
       ¬ OwnsResource p.records (slot.ty.subst (proc.decl.params.zip (ProcInstance.ofCall callee types bindings).types)) := by
-  have same : (ProcInstance.ofCall callee types bindings) = ⟨callee,actualTypes bindings types⟩ := by
-    rw [actual_call_types callee]
-    rfl
   obtain ⟨dispatch,rewrite⟩ := default_call (named := .ofList (nameInstances p instances))
-    (args := args) (windows := windows) (yes := yes) (no := no) row defaultBody miss (same ▸ alias)
-  exact ⟨same ▸ checked_default_dispatch dispatch,rewrite,prepared_local_no_owned_resource prepared (alias_member alias) source atSlot
+    (args := args) (windows := windows) (yes := yes) (no := no) row defaultBody miss alias
+  exact ⟨checked_default_dispatch dispatch,rewrite,prepared_local_no_owned_resource prepared (alias_member alias) source atSlot
     enabled accepted restrictions copy isCopy body selected obligation⟩
 
 end Vive.Core.Disposal

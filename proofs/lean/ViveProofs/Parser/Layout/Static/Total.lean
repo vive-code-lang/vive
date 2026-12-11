@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Parser.Layout.Static.Diagnostic
+import ViveProofs.Parser.Layout.Static.Elements
 import ViveProofs.Parser.Layout.Static.Reader
 
 /-! The production static expansion has a defined result for any
@@ -13,11 +13,11 @@ open Vive.Surface.Frame.Logical.Static (expand walk Level)
 open Lean.Order
 open scoped Vive.Analysis.ResultOrder
 
-private def Prior (codes : Frame.Family.Scope) (path : String) (n : Nat) :=
-  ∀ {ts : Array Token}, ts.size < n → EndMarker ts → Result path (expand codes path ts)
+private def Prior (path : String) (n : Nat) :=
+  ∀ {codes} {ts : Array Token}, ts.size < n → EndMarker ts → Result path (expand codes path ts)
 
 private theorem copied (s : Selected codes path ts i (.family f) first body) (term : EndMarker ts)
-    (prior : Prior codes path ts.size) :
+    (prior : Prior path ts.size) :
     Result path (copy codes path (pattern ts i levels f first body) acc row) := by
   let p := pattern ts i levels f first body
   let bound := Frame.bindRow p.names row.1 p.shift (Frame.rowTemplate p.source)
@@ -26,9 +26,9 @@ private theorem copied (s : Selected codes path ts i (.family f) first body) (te
   have marker : EndMarker (bound.push ts.back!) := by simp [EndMarker,term.back]
   exact (prior small marker).bind (by intros; trivial)
 
-private theorem checked (term : EndMarker ts) (prior : Prior codes path ts.size)
+private theorem checked (term : EndMarker ts) (prior : Prior path ts.size)
     (i : Nat) (levels : List Level) (acc : Array Token) : Result path (walk codes path ts i levels acc) := by
-  have follow (live : i+1 < ts.size) {j} (go : i < j) (levels) (acc) := checked term prior j levels acc
+  have follow (live : i+1 < ts.size) {j} (go : i < j) (levels) (acc) := checked (codes:=codes) term prior j levels acc
   by_cases live : i+1 < ts.size
   · by_cases at_ : At ts i
     · rw [command live at_]
@@ -51,15 +51,15 @@ private theorem checked (term : EndMarker ts) (prior : Prior codes path ts.size)
         exact (checked_rows _ (fun _ _ => copied selected term prior) f.rows.zipIdx acc).bind
           (fun next_ _ => follow live skip _ next_)
     · rw [plain live at_]
-      exact follow live (rowEnd_progress live) _ _
+      exact (Elements.outcomes ..).bind (fun _ _ => follow live (rowEnd_progress live) _ _)
   · rw [finish (Nat.le_of_not_lt live)]
     trivial
 termination_by ts.size - i
 decreasing_by omega
 
 private theorem selected (ts : Array Token) (term : EndMarker ts) : Result path (expand codes path ts) := by
-  have earlier : Prior codes path ts.size := by
-    intro ts _ ended
+  have earlier : Prior path ts.size := by
+    intro _ ts _ ended
     exact selected ts ended
   rw [start]
   split

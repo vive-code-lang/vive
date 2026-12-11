@@ -17,7 +17,13 @@ def initial (proc : CheckedProc) : WordSlots :=
   | some (some needs) => slots.set! a (if window j then none else some ((name,j) :: needs))
   | _ => slots
 
-def wordStep (slots : WordSlots) : Instr → WordSlots
+/-- Borrowing a word preserves its value, but the worker needs its
+    address. Forward the caller's storage without making a local copy. -/
+def addressed? : Instr → Option Nat
+  | .step (.borrow _ src ⟨false,[]⟩) .. => some src
+  | _ => none
+
+def retainWords (slots : WordSlots) : Instr → WordSlots
   | .step (.call name _ args windows) .. =>
     args.zipIdx.foldl (pass name (fun j => windows.any (·.position == j))) slots
   | .step op .. =>
@@ -25,6 +31,10 @@ def wordStep (slots : WordSlots) : Instr → WordSlots
     | some changed => changed.foldl (fun rows i => rows.setIfInBounds i none) slots
     | none => #[] -- No formal can regain eligibility.
   | _ => slots
+
+def wordStep (slots : WordSlots) (ins : Instr) : WordSlots :=
+  let kept := retainWords slots ins
+  (addressed? ins).elim kept fun i => kept.setIfInBounds i none
 
 /-- Scan the body once. Writes discard a formal, and calls record the positions
     that must retain it for the caller to use its input value. -/

@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Parser
 import Vive.C.Service.Execution
-import Vive.Compiler.Service.Product
+import Vive.C.TranslationUnit
+import Vive.Compiler.Service.Prepared
+import Vive.Core.Native.Prepare
 
 /-! Match both parsed forms of the emitted service main to the
 declared worker and public frame. The checker uses the actual unit

@@ -1,5 +1,5 @@
 import Vive.Analysis.Flow
-import Vive.Core.WindowBounds
+import Vive.Core.WindowTransfer
 import Vive.Core.ReferenceFacts
 import Vive.Core.ReferenceHistory
 

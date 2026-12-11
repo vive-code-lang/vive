@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.ListCounts
 import Vive.Core.Check.Sharing.Admission
 import Vive.Core.Check.Sharing.Banks
 import Vive.Core.Requirements.Duties
@@ -164,20 +165,12 @@ private theorem visited {o : Admission.Origin} (ok : o.Produces input mode exclu
   exact (CheckedProc.reachable_iff run).mpr
     ⟨impl,visits _ mem _ impl active (Array.getElem?_eq_some_iff.mp hit).1,hit⟩
 
-private theorem counted (slot : Nat) (args : List Nat) (h : args.Nodup) : args.count slot ≤ 1 := by
-  induction args with
-  | nil => simp
-  | cons x xs ih =>
-    obtain ⟨fresh,rest⟩ := List.nodup_cons.mp h
-    by_cases same : x = slot
-    · subst x; simp [List.count_eq_zero_of_not_mem fresh]
-    simpa [List.count_cons,same] using ih rest
-
 theorem produced_banks {o : Admission.Origin} (ok : o.Produces input mode excluded p)
     (plain : p.methods = []) (reached : BankEffects.Reached p on)
     (scanned : Scanned p) : BankSharing p on := by
   intro q member pc name ts args ws y z hit slot index pos many ty
-  have repeated_ : ¬args.Nodup := fun d => Nat.not_lt_of_ge (counted slot args d) many
+  have repeated_ : ¬args.Nodup := fun d =>
+    Nat.not_lt_of_ge (Vive.Analysis.ListCounts.nodup_iff.mp d slot) many
   have actual : ((ValueInputs.bodyScope q.decl).slots.toArray[slot]!).ty.isByteView := by
     rw [ValueInputs.body_type]
     cases read : q.decl.slots[slot]? <;> simpa [env,Env.ty,Env.slot,getElem!_def,read] using ty

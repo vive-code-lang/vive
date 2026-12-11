@@ -3,10 +3,11 @@ import ViveProofs.Diagnostics.Captured.Read
 import ViveProofs.CoreSyntax.Linked.Libraries
 
 /-! Trace a library import across file linking. A named file
-    import carries the destination stored for its alias. With
+    import carries the destination stored for its explicit alias
+    or the last component of a valid module name. With
     an unqualified stock import the source words are retained. -/
 namespace ViveProofs.CoreSyntax.Linked.Libraries
-open Vive.Source (Declaration FileNames Instruction statement)
+open Vive.Source (Declaration FileImport FileNames Instruction statement)
 open Vive.Source.Targets (indices mapApplications mapInstruction)
 open Vive.Std (Library)
 
@@ -61,11 +62,15 @@ inductive Reference (names : Option FileNames) (lib : Library) : List String →
   | direct : Reference names lib ["import",lib.name]
   | alias (get : names = some n) (form : Header.Visible ws ["import",dep,"as",qualifier])
       (resolves : n.imports[qualifier]! = lib.name) : Reference names lib ws
+  | implicitAlias (get : names = some n) (form : Header.Visible ws ["import",dep])
+      (named : ¬ FileImport.isPath dep)
+      (valid : !Library.all.any (·.name == dep) && (dep.splitOn ".").all (Vive.Identifier.valid · true))
+      (resolves : n.imports[(dep.splitOn ".").getLast!]! = lib.name) : Reference names lib ws
 
 theorem Reference.literal (h : Reference none lib ws) : ws = ["import",lib.name] := by
   cases h with
   | direct => rfl
-  | alias get => cases get
+  | alias get | implicitAlias get => cases get
 
 private theorem joined (names : FileNames) (has : d ∈ (names.link m).declarations.toList)
     (hit : d.header.words = ["import",lib.name]) :
@@ -74,10 +79,26 @@ private theorem joined (names : FileNames) (has : d ∈ (names.link m).declarati
   obtain ⟨raw,member,rfl⟩ := List.mem_map.mp has
   refine ⟨raw,member,?_⟩
   split at hit
-  · rename_i dep qualifier row
+  · rename_i qualifier row
     have bare := Header.declaration_visible raw
-    rw [row] at bare
-    exact .alias rfl bare (List.cons.inj (List.cons.inj hit).2).1
+    have resolves : names.imports[qualifier]! = lib.name := (List.cons.inj (List.cons.inj hit).2).1
+    unfold FileImport.parse? at row
+    split at row
+    · rename_i name alias words_
+      rw [words_] at bare
+      cases Option.some.inj row
+      exact .alias rfl bare resolves
+    · rename_i name words_
+      rw [words_] at bare
+      split at row
+      · cases row
+      dsimp only at row
+      split at row
+      · rename_i named valid
+        cases Option.some.inj row
+        exact .implicitAlias rfl bare named valid resolves
+      · cases row
+    · cases row
   split at hit
   · split at hit
     · change raw.header.words = _ at hit
