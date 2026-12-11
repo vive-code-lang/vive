@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
+import Vive.Core.IR.ExitMasks
 import Vive.Core.Optimize.CallSummary
 
 namespace Vive.Core
@@ -52,20 +53,12 @@ private def readResults (p : CheckedProc) (loads : Std.HashSet SSA.Value) (retur
     work := incoming.foldl (fun ws v => (v,false) :: ws) ((value,true) :: work)
   return true
 
-/-- All paths must perform the same access exactly once, return its outcome
-    and publish its result unchanged. No earlier write can be skipped. -/
-def ExactAccess.ofProc? (p : CheckedProc) (callee : String → Option ExactAccess) : Option ExactAccess := do
-  guard (p.decl.nativeLeaf.isNone && !p.code.isEmpty)
-  let args := p.decl.args.toArray
-  let [view] := (List.range args.size).filter (fun i => args[i]!.ty.isByteView || args[i]!.ty == .owner) | none
-  let outputs := (List.range args.size).filter (fun i => p.decl.isFreshSuccessResult args[i]!)
-  guard (outputs.length ≤ 1)
-  let result := outputs.head?
-  guard (args.toList.zipIdx.all fun (s,i) =>
-    if some i == result then s.ty == .word
-    else s.live && p.decl.liveOnExit true s && p.decl.liveOnExit false s && (i == view || s.ty == .word))
-  let localWord := fun i => i ≥ args.size &&
-    (p.decl.locals[i-args.size]?).any fun s => s.ty == .word && s.placeHome.isNone
+/-- Follow both exits of each access and track the value returned by reads. -/
+private def traceAccess? (p : CheckedProc) (callee : String → Option ExactAccess)
+    (arity view : Nat) (result : Option Nat) : Option ExactAccess := do
+  let locals := p.decl.locals.toArray
+  let localWord := fun i => i ≥ arity &&
+    (locals[i-arity]?).any fun s => s.ty == .word && s.placeHome.isNone
   let mut found : Option ExactAccess := none
   let mut loads : Std.HashSet SSA.Value := {}
   let mut returns := []
@@ -120,5 +113,20 @@ def ExactAccess.ofProc? (p : CheckedProc) (callee : String → Option ExactAcces
     | .fault => none
   guard (readResults p loads returns)
   found
+
+/-- All paths must perform the same access exactly once, return its outcome
+    and publish its result unchanged. No earlier write can be skipped. -/
+def ExactAccess.ofProc? (p : CheckedProc) (callee : String → Option ExactAccess) : Option ExactAccess := do
+  guard (p.decl.nativeLeaf.isNone && !p.code.isEmpty)
+  let view ← p.decl.args.findIdx? fun s => s.ty.isByteView || s.ty == .owner
+  let result := p.decl.args.findIdx? (!·.live)
+  -- One live view, at most one vacant result, and otherwise live words.
+  guard (Analysis.Indexed.all p.decl.args fun i s =>
+    if i == view then s.live else s.ty == .word && (s.live || some i == result))
+  let arity := p.decl.args.length
+  -- Success publishes every formal. Refusal restores the entry mask.
+  guard (p.decl.withExitMasks arity fun kept restored =>
+    p.decl.args.all fun s => kept s.name && restored s.name == s.live)
+  traceAccess? p callee arity view result
 
 end Vive.Core
