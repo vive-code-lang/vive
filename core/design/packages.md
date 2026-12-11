@@ -308,6 +308,15 @@ Use the short module name or its package-qualified spelling, such as
 If two imports use the same qualifier for different paths, give them
 distinct aliases and qualify each call with the one you intend.
 
+A local module owns its exact declared name. For dependencies, prefix
+the declared module name with the package name when two spellings overlap.
+For example, `import alpha.x` selects module `x` in package `alpha`.
+Use `import beta.alpha.x as other` for module `alpha.x` in package `beta`.
+
+When two providers have the same package-qualified name, the diagnostic
+lists their versioned origins. Select a single dependency version or use
+distinct module names. An `as` alias applies after provider selection.
+
 In a physical file, `import` and `implements` can also be members of a code family. The package loader leaves those rows intact and ignores declarations inside multiline Surface comments.
 
 By default a returned `Result.Err` travels on the success continuation as a tag and payload. The packet interface explicitly maps the two Core exits of `read` to constructors.

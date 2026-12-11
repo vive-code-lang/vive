@@ -917,6 +917,21 @@ def physical_import_qualifiers(work):
 
 
 def logical_ambiguity(work):
+    # The second supplier's dotted module name is also an exact
+    # package-qualified spelling in the first supplier.
+    package(work, "alpha", "module x; pub f(b:Bool)->Bool { return b; }", module="x")
+    package(work, "beta", "module alpha.x; pub f(b:Bool)->Bool { return !b; }", module="alpha.x")
+    client = package(work, "qualified", """module consumer;
+import alpha.x;
+import beta.alpha.x as other;
+pub both(b:Bool)->Bool { return x.f(b) && !other.f(b); }
+""", "alpha", "beta", module="consumer")
+    assert invoke(client, "run", "--entry", "consumer.both", "--inputs", "1")["result"] == 1
+    package(work, "beta.alpha", "module x; pub f(b:Bool)->Bool { return b; }", module="x")
+    spec = client / "vive.toml"
+    spec.write_text(spec.read_text().replace("[dependencies]", '[dependencies]\n"beta.alpha"="../beta.alpha"'))
+    invoke(client, error="ambiguous imported module beta.alpha.x")
+
     source = "module m; pub f(x:Bool)->Bool { return x; }"
     package(work, "one", source, module="m")
     package(work, "two", "module z; pub f(x:Bool)->Bool { return x; }", module="z")
