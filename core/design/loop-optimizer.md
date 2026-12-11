@@ -160,6 +160,13 @@ instruction. A short input or destination takes the checked loop,
 which writes each complete difference before the first refused access.
 [Source](../tests/integration/ordered_loops/transfers.vive) · [Cases](../tests/integration/ordered_loops.py)
 
+From the repository root, run `./dev check loops --test core/tests/integration/ordered_loops.py`.
+The test replays the same copies, fills, appends, counted reads and strided
+operations in Reference and C. It checks partial writes on refusal and
+guards the native buffers. Additional native calls exercise typed slices
+such as `signed_zip`, a destination followed by a source, and multiple
+writable views.
+
 ### Fixed scalar arrays
 
 A row can keep its coefficients and intermediate products in ordinary local
