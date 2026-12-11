@@ -20,7 +20,7 @@ from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
 from .contracts import public_contracts
-from .manifest import SDK_ROOT, exported_member, lock, manifest_path, resolve
+from .manifest import SDK_ROOT, lock, manifest_path, requested_member, resolve
 from .regions import Regions
 
 CORE = SDK_ROOT
@@ -65,10 +65,7 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     images = project.images
     entry = args.entry
     if entry and args.action in ("run", "inspect", "calls"):
-        header = images.header(root)
-        module = entry.rpartition(".")[0]
-        if root.modules or root.identity + "/" + module in header.get("logical", {}):
-            entry = exported_member(root, header, entry)
+        entry = requested_member(root, images.header(root), entry)
     if args.action == "calls":
         return images.call_graph(packages, entry), None
     if args.action == "contract":
