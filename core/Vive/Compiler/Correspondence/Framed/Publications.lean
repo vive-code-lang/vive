@@ -22,12 +22,12 @@ open Frame.Order (Actual Reached Projected)
 def ReturnSite.Verified (site : ReturnSite) (s : Frame.Order.Program) (q : CheckedProc) : Prop :=
   ∀ row, site.tuple? = some row → row.result.Verified s q
 
-def ReturnSite.verify (site : ReturnSite) (s : Frame.Order.Program) (q : CheckedProc) :
-    Result (PLift (site.Verified s q)) := do
+def ReturnSite.verify (site : ReturnSite) (s : Frame.Order.Program) (q : CheckedProc)
+    (checks : Frame.Lifetime.Checks s q) : Result (PLift (site.Verified s q)) := do
   match h : site.tuple? with
   | none => return ⟨by simp [Verified,h]⟩
   | some row =>
-    let valid ← row.result.verify s q
+    let valid ← row.result.verify s q checks
     return ⟨by simpa [Verified,h] using valid.down⟩
 
 /-- A top-level result list belongs to its original logical header.
@@ -153,7 +153,8 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let body : Body src ctx g q := by unfold Body; rw [script_eq read]; rwa [bindings.unique] at b
     let ranges ← Iteration.checkBody body
     let source := Frame.Expansion.source body
-    let exits ← Certification.all (fun x => x.verify source q) plan.exits.toList
+    let checks := Frame.Lifetime.Checks.prepare source q
+    let exits ← Certification.all (fun x => x.verify source q checks) plan.exits.toList
     let invocations ← InvocationPlan.all src source q plan.calls.toList
     let loans ← LoanOrder.check body.script plan.calls.toList
     let sites := Thunk.mk fun _ => Indexed.sites source q
