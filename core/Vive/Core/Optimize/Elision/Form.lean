@@ -37,7 +37,13 @@ end Terms
 structure Form where
   offset : Int := 0
   terms : Terms := []
-  deriving DecidableEq, Repr, Inhabited, Hashable
+  deriving Repr, Inhabited, Hashable
+
+/-- Carried bounds often share a form or its list of terms. -/
+instance : DecidableEq Form := fun a b =>
+  withPtrEqDecEq a b fun _ =>
+    letI := withPtrEqDecEq a.terms b.terms fun _ => decidable_of_iff (a.terms == b.terms) beq_iff_eq
+    decidable_of_iff (a.offset = b.offset ∧ a.terms = b.terms) (by cases a; cases b; simp)
 
 namespace Form
 
