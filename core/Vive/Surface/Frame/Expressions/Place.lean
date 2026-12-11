@@ -78,11 +78,13 @@ def transfer (op : Token) (arg : Expr) : Compile (String × String × String) :=
   | .name n =>
     let src ← resolve n.text
     return ("move",src,(← placeType src).getD "word")
-  | .field (.name n) field =>
-    let src ← resolve n.text
-    let some ty ← placeType src | problem n "unknown record place"
+  | .field _ field =>
+    let ⟨src,path⟩ ← resolvePlace op arg
+    let some ty ← placeType src | problem field "unknown record place"
+    if path.isEmpty then return ("move",src,ty)
+    let [member] := path | problem op "expected a place to move"
     let fields ← liftM <| (← get).shapes.fields ty
-    unless fields.map (·.1) == [field.text] do
+    unless fields.map (·.1) == [member] do
       problem field "use explicit destructuring for the other fields"
     return ("unpack",src,fields.head!.2)
   | _ => problem op "expected a place to move"

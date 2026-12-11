@@ -1814,6 +1814,13 @@ A block can direct propagated failures to a shared local handler with `on fail g
 
 `retry` defines a block whose operations can resume at its entry on refusal with `or retry`.
 
+A move can name an opened field by its path or its local binding. After
+opening both `row` and `row.box`, `move row.box.data` transfers the
+opened slot. A constructor takes that slot after evaluating its other
+operands, so a refusal can still restore the original product. Moving
+a field of an unopened record requires it to be the sole field.
+[Nested example](../../core/tests/integration/source_forms/opened_moves.vive)
+
 ### Scoped disposal
 
 In a logical `fn`, `using name := expression` binds a local and
