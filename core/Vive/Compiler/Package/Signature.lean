@@ -42,7 +42,7 @@ private def SignatureRequest.frameInfos (r : SignatureRequest) (modules : List S
     if m.core.isEmpty then continue
     let types := frameTypes scope m
     for (name,symbol) in m.core do
-      if !m.members.contains name && !m.schemes.contains name && !m.privateFinalizers.contains name then
+      if m.frameOnly name then
         names := names.insert symbol (m.name ++ "." ++ name,types)
   let mut infos := #[]
   for d in frames do

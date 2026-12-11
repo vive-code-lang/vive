@@ -85,8 +85,9 @@ or invalid UTF-8 input. `Round.inventory` accounts for deduplication
 using the editor’s JSON comparison. `Delivery.cleared` derives the
 empty notification after closure removes the last owner’s problem.
 
-`Editor.Position.fileMap` derives the editor’s byte offsets from the
-compiler’s physical row stream, including the sentinel at EOF.
+`Editor.Position.fileMap` gives the scalar, byte and UTF-16 offsets
+of every line start and of EOF. `Text.Coordinates.boundary` proves
+that the shared index recovers all three offsets at a scalar boundary.
 `Position.coordinate` computes a zero-based line and UTF-16 column
 from the exact source prefix. `Position.parsed` locates each token
 in its original row, including intact lines recovered after a lexical
@@ -97,7 +98,9 @@ highlights its full spelling. A supplementary scalar occupies
 two UTF-16 units.
 
 `Editor.Position.inverted` maps the LSP position of every scalar
-prefix back to its exact byte boundary. `Position.slices` also
+prefix back to its exact byte boundary. `Position.positioned` and
+`Position.sited` recover the LSP position and the lexer site from that
+byte boundary. `Position.slices` also
 specifies offsets between surrogate units and beyond the end of the
 file. `Text.LineEndings.exact_` proves Lean’s CRLF normalization.
 `Position.changes_exact` interprets an entire batch of full and
@@ -111,7 +114,8 @@ each live cursor. `Navigation.definition` follows that response to
 the protocol stream, and `requested_index` recovers validation of
 the live index under its own URI and version. `selected_iff` identifies
 the complete source token under the cursor. An indexed use takes
-priority. Named lookup reads the maximal qualifier from the source,
+priority. `Navigation.before_exact` gives the complete qualifier before
+the cursor and its starting position. Named lookup
 considers the last visible local and then globals, and follows the
 declared record fields of a place. `checked_definition` traces each
 typed use to the binding token and type in its actual checked worker.

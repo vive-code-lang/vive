@@ -64,11 +64,12 @@ private theorem reference (valid : Schema g) (input : Input u) (stem : Syntax g 
   unfold Qualified at q
   split at q
   next mark =>
-    obtain ⟨colon,member,_,rfl⟩ := q
+    obtain ⟨colon,member,_,fields,_⟩ := q
+    have suffix := fields.grammar (g:=g) input.plain.advance.advance.advance
     rcases member with star | id
-    · have form := stem.seq ((Syntax.literal mark).seq ((Syntax.literal colon).seq (Syntax.literal star)))
+    · have form := stem.seq ((Syntax.literal mark).seq ((Syntax.literal colon).seq ((Syntax.literal star).seq suffix)))
       exact form.grant (valid.cells _ (qualified (literal "*")) (by simp [values]))
-    · have form := stem.seq ((Syntax.literal mark).seq ((Syntax.literal colon).seq (name valid id)))
+    · have form := stem.seq ((Syntax.literal mark).seq ((Syntax.literal colon).seq ((name valid id).seq suffix)))
       exact form.grant (valid.cells _ (qualified word) (by simp [values]))
   next =>
     exact (stem.seq (selections q valid input)).grant (valid.cells _ _ (by simp [values]))
@@ -265,11 +266,13 @@ private theorem parts_ (valid : Schema g) (src : Atom (token (point ts i))) (p :
     Syntax g parts (point ts i) (point ts j) :=
   ((composedPart valid src p).elim Syntax.left Syntax.right).seq .none
 
-private theorem nameArgument (valid : Schema g) (src : ∀ i, Atom (token (point ts i))) (p : Composed ts i j text) :
-    Syntax g (ref "family-symbol") (point ts i) (point ts j) := by
+private theorem nameArgument (valid : Schema g) (src : ∀ i, Atom (token (point ts i))) (p : Composed ts i j text)
+    (fields : Syntax g (many (.seq (literal ".") ident)) (point ts j) t) :
+    Syntax g (ref "family-symbol") (point ts i) t := by
   cases p with
   | single first =>
-    exact ((parts_ valid (src _) first).seq .none).grant (valid.cells _ (.seq parts (many selection)) (by simp [values]))
+    have head : Syntax g parts _ _ := ((composedPart valid (src _) first).elim Syntax.left Syntax.right).seq fields
+    exact (head.seq .none).grant (valid.cells _ (.seq parts (many selection)) (by simp [values]))
   | @qualified mid a _ b head m c member =>
     have bound := member.bounds
     have lhs := parts_ valid (src _) head
@@ -278,15 +281,17 @@ private theorem nameArgument (valid : Schema g) (src : ∀ i, Atom (token (point
     have next : Syntax g (literal ":") (point ts (mid+1)) (point ts (mid+2)) :=
       Syntax.literal (by rw [point_eq (by omega)]; exact c)
     apply Syntax.grant _ (valid.cells _ composedCode (by simp [values]))
-    exact lhs.seq (colon.seq (next.seq ((composedPart valid (src _) member).elim Syntax.left (fun h => h.left.right))))
+    exact lhs.seq (colon.seq (next.seq (((composedPart valid (src _) member).elim Syntax.left (fun h => h.left.right)).seq fields)))
 
 private theorem syntactic (valid : Schema g) (src : Input s) (h : Argument bare s v t) :
     Syntax g actual s t := by
   unfold Argument at h
   split at h
-  · rename_i joined
-    obtain ⟨_,rfl⟩ := h
-    have raw := nameArgument valid (fun _ => src.at_ rfl) (composed joined)
+  · rename_i j w joined
+    obtain ⟨_,suffix,_⟩ := h
+    have moved : Span s {s with pos := j} := ⟨rfl,Nat.le_of_lt (composed joined).progress⟩
+    have more := suffix.grammar (g:=g) (src.span moved).plain
+    have raw := nameArgument valid (fun _ => src.at_ rfl) (composed joined) (t:=t) (more.focus rfl rfl rfl rfl)
     have parsed := raw.grant (valid.cells "family-constant" (ref "family-symbol") (by simp [values]))
     exact (parsed.grant (valid.forms _ cell (by simp [named]))).focus rfl rfl rfl rfl
   unfold Grouped at h

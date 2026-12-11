@@ -28,7 +28,7 @@ After `./dev build`, start with `./vive check` on a file or project. The install
 | A client with an explicit Core provider | `./vive check FILE --core-library LIB` | The Surface driver checks the bindings and reports `core_admission`. |
 | A package, manifest or archive | `./vive check PROJECT` | The package driver checks the project and its dependencies. |
 
-Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. Use `surface run PROJECT` for the same value format on a public package function. An ordinary [package call](../core/design/packages.md#build-and-run-an-application) takes the physical arguments and reports `result`.
+Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply arguments in declaration order. A scalar result appears in `value`. A trap sets `status` to `trap` and exits 1. Use `surface run PROJECT` for the same format on a public module entry. An ordinary [package call](../core/design/packages.md#build-and-run-an-application) takes the physical arguments and reports `result`.
 
 `run FILE NAME VALUE...` runs a Core procedure. Pass integers, `true` or `false` for Booleans, `hex:0123` for bytes and `span:10,20` for words in argument order. Read `status` and `result` even when the command exits 0. A single result is an integer, including 0 or 1 for a Boolean. Zero or several results form an array. Completed byte edits appear in `mutableBytes` on either exit. See [named results](../core/bench/host-results/README.md#compare-success-refusal-and-fault). Omit the name to run Core's `main`.
 
@@ -141,9 +141,20 @@ Use `signature PROJECT` to find the qualified name. An unknown name reports `S_E
 {"status":"ok","value":true}
 ```
 
-If a parameter or result carries an owner, a typed file or package call reports `S_ENTRY` at the declaration. Write a public function that keeps ownership inside Vive and returns a copyable result. The [vector client](../examples/stdlib/vector.vive) acquires and releases a vector in `run`.
+If a value function takes or returns an owner, a typed file or package call reports `S_ENTRY` at the declaration. Write a public function that keeps ownership inside Vive and returns a copyable result. The [vector client](../examples/stdlib/vector.vive) acquires and releases a vector in `run`.
 
-Records and alternatives use the same JSON forms as file calls. A package function can map its two physical exits to two constructors. Both return a tagged value. An input outside its declared range traps before the call. A malformed value produces an `S_INPUT` diagnostic on stderr and exits 2. A packed header retains the implementation’s source location. Use `run PROJECT` for a physical frame or to inspect the raw carriers.
+Records and alternatives use the same JSON forms as file calls. A package function can map its two physical exits to two constructors. Both return a tagged value. An input outside its declared range traps before the call. A malformed value produces an `S_INPUT` diagnostic on stderr and exits 2. A packed header retains the implementation’s source location.
+
+In the same package, `packet.accept` is a framed procedure that calls `packet.valid`. As in a file, its `value` repeats the physical `result`. Both `ok` and `err` exit 0 and retain any byte edits. Use `run PROJECT` to inspect the raw carriers of either declaration.
+
+<!-- vive:run -->
+```sh
+./vive surface run core/tests/integration/packages/mixed --entry packet.accept --inputs hex:01000000 0
+```
+
+```json
+{"status":"ok","result":1,"value":1}
+```
 
 ## Build a fixed-input executable
 
@@ -191,6 +202,8 @@ cc -std=c11 -I"$out/lib" "$out/client.c" -L"$out/lib" -lvive \
 
 The client prints `55` and `210` on separate lines. Read payload fields only when `ok` is true. For a function returning a Surface `Result`, a successful call can carry the tagged `Err` alternative. A trap sets `ok` to false.
 
+A framed entry can call procedures in other files. For example, building [`compute`](../core/tests/integration/tooling/entry.vive) follows two imports to [`increment`](../core/tests/integration/tooling/arithmetic.vive). Keep the imported files in place until the build finishes.
+
 The output directory must be new, with an existing parent. It contains `libvive.so`, the C header, `api.json` and license notices. Wait for `manifest.json` before reading the bundle. The builder publishes it last, after rechecking the source and any provider. A single entry defaults to the C symbol `vive_entry`. With `--export-name`, use an ASCII C identifier beginning with `vive_`.
 
 To publish several entries, pass distinct public names to `--entries`. The bundle adds an umbrella `vive.h`, per-entry headers and APIs, and the ordered symbol mapping in its manifest. For either form, `nativeC export-many` checks the entire generated Core module before emitting the selected entries.
@@ -223,6 +236,8 @@ entry=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["core_entry"])'
 ```
 
 `sum_to` is the Surface name, `surface_export` the emitted Core name, and `vive_sum_to` the symbol selected for C. Here `nativeC export` emits `bool vive_sum_to(uint64_t x0, uint64_t *result)`. On success it writes the result and returns true. A trap returns false and leaves the output untouched. A successful Boolean false writes zero and returns true. The [direct export contract](CORE_INTERFACE.md#direct-runtime-scalar-export) covers structured results, and the [native manual](../core/tools/native.md) covers C and Rust bindings.
+
+For a framed procedure, `emit-core-export` keeps its name. To add a forwarding entry, pass `--export-name` with a fresh [Core name](spec/SPEC.md#s-export-001). For standalone `emit-core` or `build`, choose a concrete scalar procedure. To bind a generic procedure, call it from a concrete wrapper. The generated entry is `main`. The compiler renames a local `main` and its calls. If an import publishes `main`, rename it or make it private in the provider.
 
 For a [private duty](tests/operations/retire/README.md) or [operation](tests/operations/split/README.md#private-source-forwarding), `emit-core-unit --entry NAME --map FILE` records `surface_NAME` in `core_entry`. Use that name to inspect the generated procedure. It stays private to its module.
 
@@ -401,6 +416,8 @@ For `run`, `build` or `emit-core`, set `entry` to a string or omit it to call `m
 ```sh
 printf '%s\n' '{"operation":"api","path":"surface/spec/examples/sum.vive","entry":"sum_to"}' | ./vive request
 ```
+
+For a bundled frame export, set `outputDir` to the directory where you will write the generated Core. The bundle imports the source relative to that directory. If you omit `outputDir`, the base is the compiler’s working directory.
 
 The `emit-core`, `emit-core-export`, `emit-core-unit` and `export-group` requests return `mappings` by default. Set `"includeMap":false` to skip collecting them and omit that field. The Core text and selected entry stay the same.
 

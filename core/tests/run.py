@@ -78,7 +78,11 @@ def logical_clients():
 NETWORK = CORE / 'bench/concurrency/network-effects'
 NETWORK_CHECK = python(NETWORK / 'replay.py', 'vive', 'viveCoverage',
                        imports(NETWORK / 'Cases.lean'), args=('--proof-only',))
-LINKED_CALLS = python('linked_calls.py', 'vive', 'nativeC', 'declarations')
+LINKED_CALLS = [
+    python('linked_calls/admission.py', 'vive', 'declarations', replay=INTEGRATION / 'linked_calls.py'),
+    *(python(f'linked_calls/{name}.py', 'vive', 'nativeC', replay=INTEGRATION / 'linked_calls.py')
+      for name in ('banks', 'exports', 'services')),
+]
 CORRESPONDENCE = [
     unit('CoreTyping'), unit('ReferenceOwnership'),
     lean('tooling/Correspondence.lean'), compiled('tooling/SurfacePrograms.lean', 'surfacePrograms'),
@@ -88,6 +92,7 @@ REFERENCE_CASES = 'referenceCases'
 IEEE = INTEGRATION / 'ieee_bits/check.py'
 INTEGERS = INTEGRATION / 'integers/check.py'
 OBJECT_VIEWS = INTEGRATION / 'object_views/check.py'
+PLACE_VALUES = INTEGRATION / 'place_values/check.py'
 FIXED_READS = imports(CORE / 'bench/optimizer/fixed-byte-bounds/Reference.lean')
 DECISIONS = lean('checked_optimizer/Decisions.lean', 'tests/integration/checked_optimizer/accesses.vive')
 
@@ -108,17 +113,17 @@ SUITES = {
     'core-packages': [
         *package_clients('check.py', 'native_*.py'),
         *package_clients('edit_plans.py', 'plan_*.py'),
-        python('packages/scoped_imports.py', 'packageCore'),
+        *package_clients('scoped_imports.py', 'import_*.py'),
         python('packages/returned_indices.py', 'packageCore'),
         *package_clients('mixed_check.py', 'interop_*.py'),
         python('packages/framed_files.py', 'nativeC', 'surfaceCompiler', 'vive',
                replay=INTEGRATION / 'packages/mixed_check.py'),
-        python('packages/mixed_oracle.py', 'packageCore'),
+        *package_clients('mixed_oracle.py', 'oracle_*.py'),
         python(ROOT / 'surface/tests/package-interop/task-projection/check.py', 'packageCore'),
         lean('packages/Effects.lean'),
     ],
     'core-differential': [
-        LINKED_CALLS, python('differential/check.py', 'nativeC', REFERENCE_CASES),
+        *LINKED_CALLS, python('differential/check.py', 'nativeC', REFERENCE_CASES),
         *(python(CORE / 'bench/foreign' / view / 'check.py', 'nativeC', args=('--cc', os.getenv('CC', 'clang')))
           for view in ('readonly-view', 'writable-view')),
     ],
@@ -174,10 +179,13 @@ SUITES = {
         python('scan_views.py', 'nativeC'), python('initialization/check.py', 'nativeC'),
     ],
     'core-linked-calls': [
-        lean(CORE / 'std/tests/sync/Projection.lean'), NETWORK_CHECK, LINKED_CALLS,
+        lean(CORE / 'std/tests/sync/Projection.lean'), NETWORK_CHECK, *LINKED_CALLS,
         python('requirements/check.py', 'vive', 'nativeC', 'declarations'),
-        python('place_values/check.py', 'vive', 'nativeC', 'viveCoverage'),
-        python(CORE / 'std/tests/sync/check.py', 'vive', 'nativeC'),
+        python('place_values/admission.py', 'vive', replay=PLACE_VALUES),
+        python('place_values/execution.py', 'nativeC', REFERENCE_CASES, replay=PLACE_VALUES),
+        python('place_values/proofs.py', 'vive', 'viveCoverage', replay=PLACE_VALUES),
+        *(python(CORE / f'std/tests/sync/{name}.py', tool, replay=CORE / 'std/tests/sync/check.py')
+          for name, tool in [('ownership', 'vive'), ('policies', 'vive'), ('workers', 'nativeC')]),
     ],
     'core-loop-integration': [
         lean('checked_optimizer/OrderedMaps.lean', 'tests/fixtures/media/pcm.vive'),
@@ -207,7 +215,10 @@ SUITES = {
         python(CORE / 'std/tests/storage/check.py', 'nativeC', REFERENCE_CASES),
         python(CORE / 'std/tests/byte_buffer/check.py', 'nativeC', 'vive'),
     ],
-    'stdlib-collections': [python(CORE / 'std/tests/collections/check.py', 'nativeC')],
+    'stdlib-collections': [
+        python(CORE / f'std/tests/collections/{name}.py', 'nativeC', replay=CORE / 'std/tests/collections/check.py')
+        for name in ('sequences', 'tables', 'capacity', 'primitives')
+    ],
 }
 SUITES['core-loops'] = SUITES['core-loop-unit'] + SUITES['core-loop-integration']
 

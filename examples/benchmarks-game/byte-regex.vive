@@ -20,10 +20,10 @@ private fn atom(edit masks:buffer<word>, pattern:bytes, at, bit) -> after
     if negate
       for byte in 0..256
         masks[byte] |= bit
-      i += 1
+      i++
     while 1
       member = pattern[i]?
-      i += 1
+      i++
       if member == 93 break
       if negate
         masks[member] &= word.max ^ bit
@@ -32,7 +32,7 @@ private fn atom(edit masks:buffer<word>, pattern:bytes, at, bit) -> after
   else
     if c == 92
       c = pattern[i]?
-      i += 1
+      i++
     masks[c] |= bit
   return i
 
@@ -45,13 +45,13 @@ private fn compile(pattern:bytes) -> regex:Regex
     if pattern[at]? == 124
       ends |= bit
       starts |= bit << 1
-      at += 1
+      at++
     else
       at = atom(edit masks,pattern,at,bit)?
       if at < pattern.len && pattern[at]? == 42
         stars |= bit
-        at += 1
-    pos += 1
+        at++
+    pos++
   ends |= 1 << pos
   return Regex(move masks, starts, ends, stars)
 
@@ -64,7 +64,7 @@ fn regex_count(text pattern:bytes) -> count
     hit = (active | regex.starts) & regex.masks[c]
     active = hit <<% 1
     if active & regex.ends
-      found += 1
+      found++
       active = 0
   return found
 
@@ -98,5 +98,5 @@ fn regex_replace(text pattern replacement:bytes) -> result:buffer<u8>
         result.extend_bytes(replacement)?
         first = i = end
         continue
-    i += 1
+    i++
   result.extend_bytes(text[first,n-first])?

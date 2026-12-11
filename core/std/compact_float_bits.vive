@@ -75,7 +75,7 @@ family FP8Conversions Widen Narrow
 
 instantiate FP8Conversions fp8_bits_to_f32_bits f32_bits_to_fp8_bits
 
-private fn fp8_decode_build exponent_bits bias extend:word -> :u32[256]
+private fn fp8_decode_build exponent_bits bias extend:word -> u32[256]
   cells:u32[256] := ..0
   for i in ..128
     value = fp8_bits_to_f32_bits(i ..)
@@ -83,7 +83,7 @@ private fn fp8_decode_build exponent_bits bias extend:word -> :u32[256]
     cells[128 + i] = u32(value | 0x80000000)
   return cells
 
-private fn fp8_decode_canonical index:word -> :u32[256]
+private fn fp8_decode_canonical index:word -> u32[256]
   tabulate 4
   guard index < 4
   exponent_bits = 4 + index / 2
@@ -92,7 +92,7 @@ private fn fp8_decode_canonical index:word -> :u32[256]
 
 # Indexed by the original unsigned byte, with binary32 bits for all
 # finite, infinite and NaN codes. Tabulate the usual four encodings.
-fn fp8_decode_table exponent_bits bias extend:word -> :u32[256]
+fn fp8_decode_table exponent_bits bias extend:word -> u32[256]
   # The smallest nonzero code has exponent 1 - bias - fraction. If it
   # stays normal in binary32, rebias each finite magnitude exactly.
   fraction = 7 - exponent_bits

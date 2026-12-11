@@ -48,7 +48,7 @@ theorem introduce_named (q : Snapshot old) (name : Token) (i : Var) (σ : Assign
     named (introduce q name i) σ = bindName (named q σ) name.text (σ i) := by
   funext k
   change ((q.locals.insert name.text i)[k]?).map σ = _
-  by_cases e : name.text = k <;> simp [Std.HashMap.getElem?_insert, e, bindName, named]
+  by_cases e : name.text = k <;> simp [Std.TreeMap.getElem?_insert, e, bindName, named]
 
 theorem introduce_inputs {q : Snapshot old} (ins : Inputs lang keys q) (t : Token) (slot : i < width q) :
     Inputs lang (t.text :: keys) (introduce q t i) := by
@@ -59,13 +59,13 @@ theorem introduce_inputs {q : Snapshot old} (ins : Inputs lang keys q) (t : Toke
     by_cases e : t.text = k
     · have hit : i = v := by simpa [e] using eq
       exact hit ▸ slot
-    · exact ins.locals _ _ (by simpa [Std.HashMap.getElem?_insert, e] using eq)
+    · exact ins.locals _ _ (by simpa [Std.TreeMap.getElem?_insert, e] using eq)
   · intro k mem
     change ∃ j, (q.locals.insert t.text i)[k]? = some j
     by_cases e : t.text = k
     · exact ⟨i, by simp [e]⟩
     · obtain ⟨v, eq⟩ := ins.names k ((List.mem_cons.mp mem).resolve_left (Ne.symm e))
-      exact ⟨v, by simp [Std.HashMap.getElem?_insert, e, eq]⟩
+      exact ⟨v, by simp [Std.TreeMap.getElem?_insert, e, eq]⟩
 
 theorem Reads.introduce {q : Snapshot old} (h : Reads q p rule) (ins : Inputs lang keys q) (t : Token) :
     Yields lang (t.text :: keys) q (Discovery.introduce p.2 t p.1)
@@ -92,7 +92,7 @@ theorem Establishes.keeps {q z : Snapshot old} (h : Establishes q z rule)
   rintro ⟨σ, Γ, sat, valid, _⟩ τ model
   exact ⟨h.sound ⟨σ, (), sat, valid⟩ τ model, congrFun (named_eq same).symm τ⟩
 
-theorem Establishes.restore {q z : Snapshot old} (h : Establishes q z rule) (locals : Std.HashMap String Var) :
+theorem Establishes.restore {q z : Snapshot old} (h : Establishes q z rule) (locals : ScopedBindings Var) :
     Establishes q {z with locals} rule :=
   ⟨⟨h.grows.language, h.grows.size, h.grows.bounded, h.grows.replacements, h.grows.tracking.replace rfl rfl,
     h.grows.retains⟩, h.complete, h.sound⟩

@@ -26,12 +26,14 @@ structure Snapshot extends Files where
   entryValues? : Option Surface.Frontend := none
 
 def Snapshot.resolve (input : Snapshot) (choices : Implementations)
-    (requested : System.FilePath) (site : Option String) (bundled : Option System.FilePath := none) :
+    (requested : System.FilePath) (site : Option String) (bundled : Option Surface.ModuleGraph.ResolvedFile := none) :
     IO (Snapshot × System.FilePath) := do
-  let physical ← bundled.elim (readAt requested site (Surface.ModuleGraph.overlayPath requested)) pure
+  let physical ← bundled.elim (readAt requested site (Surface.ModuleGraph.overlayPath requested))
+    (fun file => pure (System.FilePath.mk file.path))
   let selected := (choices[physical.toString]?).elim physical System.FilePath.mk
   if requested == selected then return (input, selected)
-  return ({input with aliases := input.aliases.push (requested.toString,selected.toString)}, selected)
+  let aliases := input.aliases.push (requested.toString,selected.toString)
+  return ({input with aliases := bundled.elim aliases (fun file => file.record aliases selected.toString)}, selected)
 
 /-- The library label and requested path before any bundled fallback.
     Dotted names resolve from the module root, paths from beside the caller. -/
@@ -54,7 +56,8 @@ def Snapshot.fetch (path : System.FilePath) (supplied : Std.HashMap String Strin
 
 def Snapshot.withImports (s : Snapshot) (path : String) (graph : Surface.ModuleGraph) : Snapshot :=
   let docs := graph.modules.foldl (fun docs u => docs.insert u.path u.source) s.lexicalTexts 1
-  {s with lexicalTexts := docs,surfaceCaptures := s.surfaceCaptures.insert path graph.capture}
+  {s with lexicalTexts := docs,surfaceCaptures := s.surfaceCaptures.insert path graph.capture,
+          aliases := s.aliases ++ graph.libraryAliases}
 
 structure Dependencies where
   imports : Array FileImport
@@ -91,7 +94,7 @@ def Snapshot.parseImports (path : System.FilePath) (base : Snapshot) (source : S
       input := {input with frames := input.frames.insert path.toString (frameRoot graph)}
     if graph.frames.isEmpty || graph.modules.size > 1 || !context.providers.isEmpty then
       input := input.withImports path.toString graph
-    if graph.frames.isEmpty || hasValueFunctions graph then
+    if graph.checksValues then
       let roots ← graph.selectProviders context.providers
       let imports := graphImports graph ++ providerImports roots
       let localImports := input.localImports && imports.all (fun dep => siblingFile dep.name)
@@ -155,7 +158,7 @@ private def Snapshot.checkProviders (s : Snapshot) (choices : Implementations) :
           let (_,_,front) ← IO.ofExcept (frameWithValues file text (some file))
           pure (front.map (·.graph))
     if let some graph := graph? then
-      if graph.frames.isEmpty || hasValueFunctions graph then
+      if graph.checksValues then
         let selected := (s.providerRoots file (graphImports graph).size).eraseDups
         let roots ← graph.selectProviders context.providers
         let requested ← roots.mapM fun path => do
@@ -218,11 +221,13 @@ private def physicalImports (source : String) (modules : Std.HashSet String) : S
 /-- A mixed package binds explicit raw declarations before replacing its
     `implements` headers from the shared interface. Imported input groups
     contribute the same typed slots in this pass and in the body reader. -/
-def declarationHeaders (sources : Texts) (choices : Implementations)
+def declarationHeaders (sources : Texts) (choices : Implementations) (overlay : Std.HashMap String String)
     (templates : Surface.Frame.DeclarationFamilies := {}) (modules : Std.HashSet String := {}) :
     IO (Std.HashMap String Surface.Frame.Callables) := do
   let mut roots := []
-  let mut supplied := []
+  -- The capture prefers earlier entries. Mask manifest imports in the
+  -- roots while keeping unsaved versions of their physical dependencies.
+  let mut supplied := overlay.toList
   for (file,src) in sources.reverse do
     let (text,imports) := physicalImports src modules
     supplied := (file,text)::supplied

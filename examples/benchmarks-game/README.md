@@ -56,6 +56,8 @@ In `spectral-norm`, `static expand` puts three `using` bindings in the enclosing
 
 The input reader and regex matcher append byte ranges with `dst.extend_bytes(src)?`. Use that method in code that called the example’s former `append_bytes(edit dst,src)?` helper.
 
+In `reverse-complement`, `i--` moves back one input byte and `used++` advances the output position. In `fannkuch-redux`, `best .= max(f)` updates the running maximum. It means `best = max(best, f)`.
+
 ## Verify and time
 
 ```sh

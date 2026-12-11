@@ -165,6 +165,13 @@ The default name and generated helpers cannot overlap public procedures imported
 into the unit. A saved interface reserves each public name even if Surface
 cannot read its signature. You can still select another procedure.
 
+Frame aliases use Core name syntax, which allows a hyphen after the first
+character. They must avoid all local procedures and public imports. A private
+procedure in another file keeps its own meaning if you reuse its name.
+For `--entry 'pass<K:key>' --export-name keep`, the forwarding declaration
+and map name `keep<K:key>`. A caller can specialize it as `keep<word>`.
+[Examples](tests/component/test_named_exports.py)
+
 In a mixed source file, generated value helpers also avoid every local
 `fn` and `proc` name, including declarations the value entry never calls.
 

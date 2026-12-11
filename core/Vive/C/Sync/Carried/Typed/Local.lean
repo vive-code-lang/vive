@@ -62,7 +62,7 @@ def effect? (op : Core.Op) (s : Cells) (event : Local) :
   match op,event with
   | .init i (.lit size),.init ok =>
     if one : size = 1 then
-      some ⟨ok,if ok then s.set! i (atom .empty) else s,rfl,fun x h => one ▸ init_ h _⟩
+      some ⟨ok,if ok then s.set! i (atom .empty) else s,rfl,fun _ h => one ▸ init_ h _⟩
     else none
   | .put i j,.put => changeAt (.put i j) s .put rfl 0 (fun _ => rfl)
   | .take i j,.take => changeAt (.take i j) s .take rfl 0 (fun _ => rfl)

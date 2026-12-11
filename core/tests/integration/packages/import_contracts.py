@@ -1,0 +1,247 @@
+"""Recheck aliases, inherited policies and promises on procedure exits."""
+import json
+
+from check import HERE, run
+from scoped_imports import invoke, package
+
+METHODS = HERE.parents[2] / "bench/static-methods"
+
+
+def scope(work):
+    leaf = package(work, "base", "places: word\nfn other(x) -> value = x\n")
+    package(work, "shortcut", "places: word\nfn min(x, y) -> value = x\n", "base")
+    package(work, "through", "", "base")
+    package(work, "right", "places: word\nfn f(x) -> value = min(x, 1)\n", "through")
+    root = package(work, "all", "", "shortcut", "right")
+    assert invoke(root, "run", "--entry", "f", "--inputs", "7")["result"] == 1
+    (leaf / "lib.vive").write_text("places: word\nfn min(x, y) -> value = x\n")
+    invoke(root, error="min")
+    package(work, "shortcut", "", "base")
+    for cache in ("cache", "cold"):
+        assert invoke(root, "run", "--entry", "f", "--inputs", "7", cache=cache)["result"] == 7
+
+
+def shared_numeric_predicate(work):
+    """The same nominal specialization is private in both calling units."""
+    pkg = package(work, "compare", """module order;
+pub domain Digit = 0..9;
+pub less[T](a:T,b:T)->Bool { return a<b; }
+pub below(a:Digit,b:Digit)->Bool { return less(a,b); }
+""", module="order")
+    with (pkg / "vive.toml").open("a") as manifest:
+        manifest.write('[[module]]\nname="range"\nsurface=["range.vive"]\n')
+    (pkg / "range.vive").write_text("""module range;
+import order as o;
+pub inside(x:o.Digit)->Bool { return o.less(2,x) && o.below(x,7); }
+""")
+    run = ("run", "--entry", "range.inside", "--inputs")
+    assert invoke(pkg, *run, "4")["result"] == 1
+    assert invoke(pkg, *run, "2")["result"] == 0
+
+
+def physical_import_qualifiers(work):
+    """Qualified package paths resolve locally and two targets cannot share an alias."""
+    pkg = package(work, "ports", "fn value(): word = 7\n")
+    with (pkg / "vive.toml").open("a") as manifest:
+        manifest.write('[[module]]\nname="low"\ncore=["lib.vive"]\n'
+                       '[[module]]\nname="high"\ncore=["high.vive"]\n'
+                       '[[module]]\nname="reader"\ncore=["reader.vive"]\n')
+    (pkg / "high.vive").write_text("fn value(): word = 42\n")
+    caller = pkg / "reader.vive"
+    body = "fn get(): word = p.value()?\n"
+    caller.write_text("import ports.low as p\n" + body)
+    assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 7
+    caller.write_text("import ports.low as 99\nfn get(): word = 7\n")
+    invoke(pkg, error="invalid import qualifier '99'")
+    (pkg / "disk.vive").write_text("module disk; pub record Cell { n:word; } pub fn value(): word { return 17; }")
+    for target in ("low", "disk.vive"):
+        caller.write_text(f"import {target} as p\nimport high as p\n" + body)
+        invoke(pkg, error="ambiguous import qualifier 'p'")
+
+    caller.write_text("import disk.vive as d\nfn get(): word\n"
+                      "  cell := d.Cell(17)\n  n := cell.n\n  drop(cell)\n  return n\n")
+    assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 17
+
+    plain = pkg / "plain.vive"
+    plain.write_text("fn other(): word = 3\n")
+    caller.write_text("imports disk plain\nfn get(): word = value()?\n")
+    assert invoke(pkg, "run", "--entry", "reader.get")["result"] == 17
+    plain.write_text("fn value(): word = 3\n")
+    invoke(pkg, error="ambiguous procedure 'value'")
+    caller.write_text("imports disk plain\nproc get in answer?:word ok = answer err =\n"
+                      "call value answer ?\nreturn ok\nend\n")
+    invoke(pkg, error="ambiguous procedure 'value'")
+
+
+def qualifier_and_local_value(work):
+    package(work, "pairs", """module pairs;
+pub domain N = 0..9;
+pub record Pair { a:N; b:N; }
+pub next(n:N)->N { return n; }
+""", module="pairs")
+    client = package(work, "pair_client", """module client;
+import pairs as p;
+pub read(n:p.N)->p.N {
+    p := p.Pair(n,2);
+    return p.next(p.a);
+}
+""", "pairs", module="client")
+    assert invoke(client, "run", "--entry", "client.read", "--inputs", "5")["result"] == 5
+
+
+def logical_ambiguity(work):
+    # The second supplier's dotted module name is also an exact
+    # package-qualified spelling in the first supplier.
+    package(work, "alpha", "module x; pub f(b:Bool)->Bool { return b; }", module="x")
+    package(work, "beta", "module alpha.x; pub f(b:Bool)->Bool { return !b; }", module="alpha.x")
+    client = package(work, "qualified", """module consumer;
+import alpha.x;
+import beta.alpha.x as other;
+pub both(b:Bool)->Bool { return x.f(b) && !other.f(b); }
+""", "alpha", "beta", module="consumer")
+    assert invoke(client, "run", "--entry", "consumer.both", "--inputs", "1")["result"] == 1
+    package(work, "beta.alpha", "module x; pub f(b:Bool)->Bool { return b; }", module="x")
+    spec = client / "vive.toml"
+    spec.write_text(spec.read_text().replace("[dependencies]", '[dependencies]\n"beta.alpha"="../beta.alpha"'))
+    invoke(client, error="ambiguous imported module beta.alpha.x")
+
+    source = "module m; pub f(x:Bool)->Bool { return x; }"
+    package(work, "one", source, module="m")
+    package(work, "two", "module z; pub f(x:Bool)->Bool { return x; }", module="z")
+    package(work, "bridge", "", "two")
+    root = package(work, "client", "module c; import m as a; pub f(x:Bool)->Bool { return a.f(x); }",
+                   "one", "bridge", module="c")
+    invoke(root)
+    package(work, "two", source, module="m")
+    for cache in ("cache", "cold"):
+        invoke(root, cache=cache, error="ambiguous imported module m")
+    (root / "lib.vive").write_text("module c; import one.m as a; pub f(x:Bool)->Bool { return a.f(x); }")
+    invoke(root)
+
+
+def policy_diamond(work):
+    methods = """method pick<T> in r:ref<T> x:word out?:word ok = out err =
+proc apply<T> in r:ref<T> x:word out?:word ok = out err =
+  call pick<T> r x out ?
+  return ok
+end
+"""
+    package(work, "methods", methods)
+    for side in ("Left", "Right"):
+        body = f"""record {side}
+private proc choose in r:ref<{side}> x:word out?:word ok = out err =
+  set out x
+  return ok
+end
+bind pick<{side}> choose
+"""
+        package(work, side, body, "methods")
+    package(work, "joint", "", "Left", "Right")
+    pkg = package(work, "caller", """proc forward in x:word out?:word ok = out err =
+  locals p:Right r:ref<Right>
+  pack p
+  ref.local r p
+  call apply<Right> r x out else refused
+  drop r
+  drop p
+  return ok
+refused:
+  drop r
+  drop p
+  return err
+end
+""", "joint", "Left")
+    assert invoke(pkg, "run", "--entry", "forward", "--inputs", "7")["result"] == 7
+    for side in ("Left", "Right"):
+        source = work / side / "lib.vive"
+        source.write_text(source.read_text().replace("choose", "increment").replace("set out x", "add out x 1"))
+        changed = invoke(pkg)
+        assert ("caller@1" in changed["admitted_packages"]) == (side == "Right"), changed
+    assert invoke(pkg, "run", "--entry", "forward", "--inputs", "7")["result"] == 8
+
+
+def open_receiver(work):
+    declarations = (METHODS / "receiver.vive").read_text().partition("private proc via<")[0]
+    exact = "bind finish<Policy,Ticket> settle\n"
+    lib = package(work, "receiver", declarations.replace(exact, ""))
+    mid = package(work, "mid", """proc relay<T> in p:ref<Policy> item:T result?:word ok p result err p
+  call finish<Policy,T> p item result ?
+  return ok
+end
+proc use in p:ref<Policy> item:word result?:word ok p result err p
+  call relay<word> p item result ?
+  return ok
+end
+""", "receiver")
+    before = invoke(mid, "interface")
+    # The word call keeps its target. The open relay can now settle Tickets
+    # through an exact implementation, so its inferred obligations change.
+    (lib / "lib.vive").write_text(declarations)
+    warm = invoke(mid, "interface")
+    assert warm == invoke(mid, "interface", cache="cold")
+    assert warm["contracts"]["proc/relay"] != before["contracts"]["proc/relay"]
+
+
+def private_fault(work):
+    # Risk already makes the generic potentially faulty. Changing an opaque
+    # helper makes even Fast unsafe while the caller owns a Receipt.
+    source = (METHODS / "callbacks.vive").read_text().partition("proc hold")[0]
+    source = source.replace("  call digest", "  call opaque ?\n  call digest")
+    source += "private proc opaque in - ok - err -\n  return ok\nend\n"
+    vendor = package(work, "vendor", source)
+    client = (HERE / "held-callback.vive").read_text().replace("call hold receipt", "call forwarded")
+    app = package(work, "app", client, "vendor")
+    invoke(app)
+    (vendor / "lib.vive").write_text(source.removesuffix("  return ok\nend\n") + "  fault\nend\n")
+    for cache in ("cache", "cold"):
+        invoke(app, cache=cache, error="fault unwind: 'Receipt' has no implicit disposer")
+
+
+def export_promises(work):
+    # No caller instantiates T. An edit can strengthen the open obligation
+    # even when the result slots and present-day specializations agree.
+    template = """proc compute<T> in x:ref<T> out?:word ok = out err =
+  set out 42
+  return ok
+end
+"""
+    lib = package(work, "stable", template)
+    app = package(work, "downstream", "", "stable")
+    baseline = invoke(lib, "contract")
+    spec = lib / "promises.json"
+    spec.write_text(json.dumps(baseline))
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="promises.json"'))
+    invoke(app)
+    (lib / "lib.vive").write_text(template.replace("set out 42", "ref.hash out x"))
+    for cache in ("cache", "cold"):
+        invoke(app, cache=cache, error="compute.requires now needs")
+    newer = invoke(lib, "contract")
+    spec.write_text(json.dumps(newer))
+    invoke(app)
+    # Changing just the ceiling must take effect on a fully warm cache.
+    spec.write_text(json.dumps(baseline))
+    invoke(app, error="compute.requires now needs")
+    spec.write_text(json.dumps(newer))
+    (lib / "lib.vive").write_text(template)
+    invoke(app)
+    artifact = work / "stable.vpkg"
+    invoke(lib, "pack", "--no-summaries", "-o", str(artifact))
+    assert invoke(artifact, "contract", "--entry", "compute") == baseline
+
+    # Both versions are well-typed. Only the original parent is promised.
+    borrowed = """proc keep in a:ref<word> b:ref<word> out?:ref<word>@a ok = out err =
+  borrow.place out a
+  return ok
+end
+"""
+    (lib / "lib.vive").write_text(borrowed)
+    spec.write_text(json.dumps(invoke(lib, "contract")))
+    invoke(app)
+    (lib / "lib.vive").write_text(borrowed.replace("@a", "@b").replace("out a", "out b"))
+    invoke(app, error="keep.frame changed")
+
+
+if __name__ == "__main__":
+    run(scope, shared_numeric_predicate, physical_import_qualifiers, qualifier_and_local_value,
+        logical_ambiguity, policy_diamond, open_receiver, private_fault, export_promises)

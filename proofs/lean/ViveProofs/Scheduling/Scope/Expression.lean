@@ -12,7 +12,7 @@ open Effects.Generation (Relates)
     type. The lexical observations and their identities are projected
     independently of the unification store. -/
 structure Context where
-  locals : Std.HashMap String Local
+  locals : ScopedBindings Local
   pending : Std.HashSet String
   inside : Nat
   taskDepth : Nat

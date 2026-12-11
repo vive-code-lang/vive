@@ -130,7 +130,7 @@ def prepareWith (p : Checked) (root : String) (inputs : List α)
   let d := (← p.entry root).decl
   let outputs ← results d
   let live := d.args.filter (·.live)
-  unless live.length == inputs.length do throw (inputArityError root (live.map (·.name)) inputs.length)
+  unless live.length == inputs.length do throw (inputArityError d.sourceName (live.map (·.name)) inputs.length)
   let args ← (live.zip inputs).mapM fun (s,value) => read s value
   return ⟨args,outputs⟩
 

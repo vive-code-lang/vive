@@ -33,6 +33,15 @@ private theorem fitsBits (l : Covers a x) (r : Covers b y) :
   unfold Covers at l r
   omega
 
+/-- Under a path fact `y ≤ x`, subtraction cannot wrap through zero. -/
+def difference (a b : Interval) : Interval :=
+  ⟨a.lo-b.hi,a.hi-b.lo⟩
+
+theorem difference_cover (l : Covers a x) (r : Covers b y) (ordered : y ≤ x) :
+    Covers (difference a b) (x-y) := by
+  simp only [Covers,difference,UInt64.toNat_sub_of_le _ _ ordered] at *
+  omega
+
 def binary (f : Bin) (a b : Interval) : Interval :=
   match f with
   | .add => reduce (a.lo+b.lo) (a.hi+b.hi)

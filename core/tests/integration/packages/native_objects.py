@@ -121,8 +121,8 @@ fn panel(edit dst:mutbytes, src:bytes, first item side sp dp group span)
         if native:
             cfg += 'transpose_strips="vive_strips"\n'
             manifest.write_text(cfg)
-            error = invoke(src, src/"cache", "build", "-o", path, success=False)
-            assert "asm-module" in error and "std@1/native/transpose.vive" in error
+            error = invoke(src, src/"cache", "build", "-o", path, error="asm-module")
+            assert "std@1/native/transpose.vive" in error, error
             cfg += '[native]\ntrust=["asm:std@1/native/transpose.vive"]\n'
         manifest.write_text(cfg)
         invoke(src, src/"cache", "build", "-o", path)
@@ -238,7 +238,9 @@ def check_archive_reuse(project, cache):
     # Remarks bypass the library fast path and compare the inputs to the link.
     args = ["build", str(project), "--cache", str(cache), "--emit-dir", str(project / "remarks")]
     for reverse in (False, True):
-        with patch.object(admission, "ThreadPoolExecutor", Readers), redirect_stdout(StringIO()) as output:
+        # Revisit the dependency graph without changing the workers being linked.
+        (project / "lib.vive").write_text(f"# reverse {reverse}\n")
+        with patch.object(admission, "reader_pool", Readers), redirect_stdout(StringIO()) as output:
             assert package_driver.main(args) == 0
     assert not json.loads(output.getvalue())["linked"]
 
@@ -303,7 +305,8 @@ def helper_objects(work):
         invoke(pkg, cache, "pack", "-o", pkg.with_suffix(".vpkg"))
     diamond = work/"helper-diamond"
     diamond.mkdir()
-    (diamond/"vive.toml").write_text('[package]\nname="diamond"\nversion="1"\nsources=[]\n[dependencies]\n'
+    (diamond / "lib.vive").touch()
+    (diamond/"vive.toml").write_text('[package]\nname="diamond"\nversion="1"\n[dependencies]\n'
                                      'single={artifact="../single.vpkg"}\npair={artifact="../pair.vpkg"}\n'
                                      '[exports]\nsingle_compute="vive_compute"\npair_other="vive_other"\n')
     observe(diamond, "distributed-objects", (11, 9), work/"diamond-cache")
@@ -323,7 +326,7 @@ def helper_objects(work):
     assert len(observe(both, "inline-dependency", (11, 9))) == 1
     assert not observe(both, "inline-dependency-warm", (11, 9))
     policy.write_text(base + selector.format("missing"))
-    assert "unknown native.inline_in worker" in invoke(both, cache, "build", "-o", work/"missing.so", success=False)
+    invoke(both, cache, "build", "-o", work/"missing.so", error="unknown native.inline_in worker")
 
     body = both/"lib.vive"
     body.write_text(body.read_text() + "private proc compute in n:word out?:word ok = out err =\n"
@@ -337,8 +340,7 @@ def helper_objects(work):
     source.write_text(source.read_text().replace("add out n 2", "add out n 3"))
     assert observe(src, "shared-edit", (13, 10)) == {symbol["bump"]}
     invoke(one, cache, "pack", "-o", work/"single.vpkg")
-    error = invoke(diamond, work/"diamond-cache", "build", success=False)
-    assert "conflicting prebuilt workers for " + symbol["bump"] in error, error
+    invoke(diamond, work/"diamond-cache", "build", error="conflicting prebuilt workers for " + symbol["bump"])
 
     # The object for other still calls bump when only compute and its helpers
     # have checked bodies in this consumer.
@@ -432,8 +434,8 @@ fn observed() -> out:word = through<{ty}>()?
     (app/"lib.vive").write_text(source.format(ty="i32"))
     invoke(app, cache, "emit", "-o", work/"selected")
     (app/"lib.vive").write_text(source.format(ty="word"))
-    error = invoke(app, cache, "emit", "-o", work/"selected", success=False)
-    assert "cannot emit C for prebuilt worker" in error and "outside" in error, error
+    error = invoke(app, cache, "emit", "-o", work/"selected", error="cannot emit C for prebuilt worker")
+    assert "outside" in error, error
 
 
 if __name__ == "__main__":
