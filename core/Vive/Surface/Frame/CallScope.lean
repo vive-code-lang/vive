@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Callable
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.Family.Private
 import Vive.Core.IR.Lanes
+import Vive.Core.TypeGrowth.Variables
 import Vive.Core.Requirements.Structural
 import Vive.Core.Check.CallAccess
 import Vive.Source.Word
