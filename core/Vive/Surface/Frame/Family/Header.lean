@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Syntax.Cursor
 import Vive.Surface.Frame.CodeColumns
 import Vive.Surface.Frame.Family.Private
 import Vive.Surface.Frame.Family.Template
@@ -286,5 +287,13 @@ def familyHeader (scope : Option Family.Scope) (splice := false) : Parse Family 
   expect "in"
   let rows ← Family.selection scope b.tuple b.fields.size
   return b.family rows
+
+/-- Read a complete declaration, call or table row at its source location. -/
+def DeclarationFamily.readLine (p : Parse α) (path line : String) (number : Nat) : Except String α := do
+  let tokens ← lexFrame path line number
+  let (value,next) ← Pass.finish p {path,tokens}
+  if next.pos+1 == tokens.size then return value
+  let found := tokens[next.pos]!
+  failAt path found.toSite "S_SYNTAX" s!"expected <eof>, found {found.text}"
 
 end Vive.Surface.Frame

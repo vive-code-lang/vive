@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Syntax
+import Vive.Surface.Token
 
 /-! The control reader works on retained framed tokens. It splits off
     complete statement phrases and nested blocks before interpreting a

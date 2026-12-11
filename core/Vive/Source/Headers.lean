@@ -3,6 +3,7 @@ import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
 import Vive.Source.Bodies
 import Vive.Surface.Frame.Dimensions
+import Vive.Surface.Frame.Family.Declarations
 import Vive.Surface.Frame.VariantCodes
 
 /-! Bind a module's declarations in source order before elaborating

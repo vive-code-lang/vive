@@ -25,23 +25,6 @@ def elementClose? (ts : Array Token) (i : Nat) : Option String := do
     return ")"
   | _, _ => none
 
-/-- A binder inside a list ends with its delimiter, even in a larger
-    expression on the same line. Nested calls and windows stay intact. -/
-def elementEnd? (ts : Array Token) (line i : Nat) (closing : List String) : Option Nat :=
-  if h : i < ts.size then
-    let t := ts[i]
-    if t.line != line then none else
-    match t.text with
-    | "(" => elementEnd? ts line (i+1) (")" :: closing)
-    | "[" => elementEnd? ts line (i+1) ("]" :: closing)
-    | ")" | "]" =>
-      if closing.head? != some t.text then none
-      else if closing.tail.isEmpty then some i
-      else elementEnd? ts line (i+1) closing.tail
-    | _ => elementEnd? ts line (i+1) closing
-  else none
-termination_by ts.size-i
-
 private structure Scope where
   column : Nat
   selector : Nat

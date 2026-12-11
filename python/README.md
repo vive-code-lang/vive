@@ -636,9 +636,12 @@ runs the test outside the checkout on each native host before uploading the
 artifact. The three platform wheels share a Git version and include the
 Vive and Lean license notices.
 
-The wheel build uses `core/.lake/wheel` for the compiler. Generated programs
-use their package's build profile and C toolchain. For local iteration on
-uncommitted edits, add `-Cdev=true` to `pip wheel`. This skips compression
-and gives each build a unique version containing its base commit. Retain
-the edits to reproduce it. Use a clean, committed revision for release
-builds and distribute binaries through the [artifact workflow](../docs/artifacts/README.md).
+For local iteration, add `-Cdev=true` to `pip wheel`. Lake reuses the
+checkout’s compiled modules in `core/.lake/build` and rebuilds those affected
+by edits. The development wheel skips compression and gets a unique version
+containing its base commit. Keep your edits to reproduce it.
+
+Release wheels use a separate size-optimized build in `core/.lake/wheel`.
+Both kinds of wheel compile programs with the package’s build profile and C
+toolchain. Build releases from a clean, committed revision and distribute
+binaries through the [artifact workflow](../docs/artifacts/README.md).

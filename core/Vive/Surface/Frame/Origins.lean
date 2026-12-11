@@ -31,6 +31,7 @@ structure LocalKey where
   declared : Bool := false
 
 abbrev LocalKeys := Std.HashMap String LocalKey
+abbrev Substitution.Bindings := Std.HashMap String String
 
 /-- An interpolation first tries the braced key, then the bare name. -/
 def LocalKeys.find? (keys : LocalKeys) (key : String) : Option LocalKey :=
@@ -50,7 +51,7 @@ structure RowOrigin where
   file : Option String := none
   changes : List Replacement := []
   fragment : Option LocalRow := none
-  caller : Std.HashMap String String := {}
+  caller : Substitution.Bindings := {}
   privateRoots : PrivateRoots := .pure {}
   deriving Inhabited
 

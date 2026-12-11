@@ -2,6 +2,7 @@
 import Vive.IEEE
 import Vive.Surface.Frame.Observations
 import Vive.Source.Call
+import Vive.Source.Selectors
 import Vive.Source.Syntax
 import Vive.Surface.Frame.TypePolicy
 import Vive.Surface.Frame.CallScope
@@ -578,7 +579,19 @@ def scopedBody (body : Compile Unit) : Compile Unit := withScope do
       return (← read base) ++ "[" ++ String.intercalate "," indexes ++ "]"
   read s
 
+/-- Implicit destinations can reuse lexical places, but never a temporary
+    whose physical name happens to match a formal or a field. -/
+def visiblePlace? (key : String) : Compile (Option String) := do
+  unless (← get).cursor.hasPlace key do return none
+  return some (← resolve key)
+
 def resolveArgument := mapArgument resolve
+
+def resolveOperands (words : List String) : Compile (List String) :=
+  let targets := Source.Targets.indices words
+  let op := words.headD ""
+  words.zipIdx.mapM fun (w, i) =>
+    if i == 0 || targets.contains i || Source.selector op i then pure w else resolveArgument w
 
 /-- Only names visible in the caller can denote its existing storage.
     A compound or quoted operand can name a slot that no token reserved. -/

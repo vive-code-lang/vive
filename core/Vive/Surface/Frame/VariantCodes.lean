@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Syntax.Variants
+import Vive.Core.Syntax.Alternatives
 import Vive.Source.HeaderKinds
 import Vive.Surface.Frame.Codes
 
@@ -15,8 +15,7 @@ def Codes.includeVariant (codes : Codes) (line : Source.Line) (qualified : Strin
   let (_,_, "variant" :: raw :: fields) := Source.recordModifiers line.words | return codes
   let name := qualified (raw.splitOn "<").head!
   if codes.direct.contains name then return codes
-  let fields := (Source.recordMembers fields).fields
-  let arms := Core.Syntax.Variants.alternatives (if fields.head? == some "=" then fields.drop 1 else fields)
+  let arms := Core.Syntax.Variants.declaredArms (Source.recordMembers fields).fields
   let names := arms.filterMap List.head?
   let .ok group := CodeGroup.read {line with content := .text ["codes",name]}
     #[{line with content := .text names}] | return codes

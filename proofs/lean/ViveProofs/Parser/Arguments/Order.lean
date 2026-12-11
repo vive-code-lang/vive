@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Places
+import Vive.Surface.Frame.Arguments
 import ViveProofs.Parser.Pass
 
 /-! Range expansion builds an ordered list of operands. It preserves
