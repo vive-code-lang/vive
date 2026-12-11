@@ -255,6 +255,55 @@ theorem admits_iff_finite_solution :
     obtain ⟨found,scanned⟩ := finite_scan allowed closed allowed roots [] (fun _ h => .inr h) seeds
     exact ⟨found,result_of_scan scanned⟩
 
+/-- Every cached fact was inspected with the same transfer. All its
+    successors are in the cache, including those on recursive paths. -/
+def Closed (next : α → Except String (List α)) (cache : Std.HashSet α) : Prop :=
+  ∀ x ∈ cache.toList, ∃ cs, next x = .ok cs ∧ ∀ c ∈ cs, c ∈ cache.toList
+
+private theorem prior (cache : Std.HashSet α) :
+    (Collected.mk cache ()).Matches id (fun _ _ => ()) () cache.toList.reverse := by
+  constructor
+  · intro x
+    apply Bool.eq_iff_iff.mpr
+    simp only [List.contains_iff_mem,List.mem_reverse,Std.HashSet.mem_toList,Std.HashSet.mem_iff_contains]
+  · exact Subsingleton.elim _ _
+
+theorem extendFromRoots_closed (start : Closed callees cache)
+    (ok : extendFromRoots roots callees cache = .ok next) :
+    Closed callees next ∧ roots ⊆ next.toList := by
+  unfold extendFromRoots at ok
+  cases ran : walk id callees (fun _ _ => ()) roots cache () with
+  | none => rw [ran] at ok; contradiction
+  | some result =>
+    cases result with
+    | error => rw [ran] at ok; contradiction
+    | ok out =>
+      rw [ran] at ok
+      cases Except.ok.inj ok
+      obtain ⟨order,scan,state⟩ := walk_scan ran (prior cache)
+      have member (x : α) : x ∈ order ↔ x ∈ out.members.toList := by
+        rw [Std.HashSet.mem_toList,Std.HashSet.mem_iff_contains,state.1,List.contains_iff_mem]
+      refine ⟨?_, fun x h => (member x).mp (scan.covered x (.inr h))⟩
+      intro x h
+      rcases scan.expanded x ((member x).mpr h) with old | ⟨cs,read,all⟩
+      · obtain ⟨cs,read,all⟩ := start x old
+        exact ⟨cs,read,fun c hc => (member c).mp (scan.covered c (.inl (all c hc)))⟩
+      · exact ⟨cs,read,fun c hc => (member c).mp (all c hc)⟩
+
+/-- Starting with a closed set preserves exactly the successful traversals. -/
+theorem extendFromRoots_iff (start : Closed callees cache) :
+    (∃ next, extendFromRoots roots callees cache = .ok next) ↔
+      ∃ found, reachableFromRoots roots callees = .ok found := by
+  rw [admits_iff_finite_solution]
+  constructor
+  · rintro ⟨out,ok⟩
+    obtain ⟨closed,roots⟩ := extendFromRoots_closed start ok
+    exact ⟨out.toList,roots,closed⟩
+  · rintro ⟨allowed,seeds,closed⟩
+    obtain ⟨found,run⟩ := finite_scan allowed closed allowed roots cache.toList (fun _ h => .inr h) seeds
+    obtain ⟨out,ran,_⟩ := Scan.exec (inspect := id) (getCalls := callees) run (prior cache)
+    exact ⟨out.members,by rw [extendFromRoots,ran]; rfl⟩
+
 omit [Hashable α] in
 theorem Scan.transport {next : α → Except String (List α)} (run : Scan callees pending seen found)
     (same : ∀ a ∈ found, ∀ xs, callees a = .ok xs → next a = .ok xs) : Scan next pending seen found := by

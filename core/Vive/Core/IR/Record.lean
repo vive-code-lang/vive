@@ -24,6 +24,11 @@ inductive ValueUse where
   | duplicate | forget | share
   deriving BEq, DecidableEq, Repr, Inhabited
 
+def ValueUse.spelling : ValueUse → String
+  | .duplicate => "copy"
+  | .forget => "forget"
+  | .share => "share"
+
 /-- A nominal resident selects both sides of its storage contract. -/
 structure StorageAllocator where
   allocate : String
