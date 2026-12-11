@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.CheckedIndex
 import Vive.Surface.Frontend
 import Vive.Surface.Export
 import Vive.Surface.Provider.Load
@@ -74,7 +75,7 @@ def exportInputs (p : Program) (entries : Array String) (outputDir : Option File
   let checked := match p.terminalTails with
     | some plan => p.checked.functions.map plan.apply
     | none => p.checked.functions
-  let functions := Std.HashMap.ofList (checked.toList.map fun f => (f.decl.name.text,f))
+  let functions := checkedIndex checked
   let mut reachable : Std.HashSet String := {}
   let mut pending := entries.toList
   while !pending.isEmpty do
