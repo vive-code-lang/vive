@@ -49,8 +49,8 @@ private def slotsOf (d : Proc) : List FrameSlot := Id.run do
 
 private abbrev Names := Std.HashMap String String
 
-private def printNames (d : Proc) (slots : List FrameSlot) : Names :=
-  .ofList ((ValueInputs.workingNames d).zip (slots.map (·.name)))
+private def printNames (working : List String) (slots : List FrameSlot) : Names :=
+  .ofList (working.zip (slots.map (·.name)))
 
 /-- Use the resolved callee even for calls written with a generic or local
     name. Keep operands as tokens so an unchanged template can restore
@@ -81,7 +81,8 @@ private def blockOf (p : CheckedProc) (names : Names) (pc : Nat) (ins : Instr) :
 
 def Frame.ofProc (p : CheckedProc) : Frame :=
   let slots := slotsOf p.decl
-  ⟨p.decl.name,slots,p.code.mapIdx (blockOf p (printNames p.decl slots))⟩
+  let names := printNames (ValueInputs.workingNames p.decl) slots
+  ⟨p.decl.name,slots,p.code.mapIdx (blockOf p names)⟩
 
 private def wordsOf (text : String) : Result (List String) := do
   let rows := ((text.splitOn "\n").map Source.instructionTokens).filter (!·.isEmpty)
@@ -101,18 +102,25 @@ private def readLine (p : Proc) (names : Names) (location : String) (words : Lis
 
 private def label (n : Nat) := s!"ir{n}"
 
-private def Block.lines (b : Block) (name : String) (pc : Nat) (line : Line) : Result (List Line) := do
+/-- Keep an issued instruction and its nonlocal edge at one PC. A new
+    instruction without a refusal must pass Core's fallthrough check. -/
+private def Block.lines (b : Block) (name : String) (pc : Nat) (line : Line)
+    (infallible : Bool) : Result (List Line) := do
   let words := line.words
   if ["return","fault"].contains (words.headD "") && (b.success.isSome || b.refusal.isSome) then
     throw s!"{name} [{pc}]: terminal instruction has a successor"
   if words == ["jump"] && (b.success.isNone || b.refusal.isSome) then
     throw s!"{name} [{pc}]: jump needs one successor"
   match b.success,b.refusal with
-  | some yes, some no => return [{line with content := words ++ ["->",label yes,label no]}]
+  | some yes, some no =>
+    let op := if words matches ["branch",_,_] then ["branch"] else words ++ ["->"]
+    return [{line with content := op ++ [label yes,label no]}]
   | some yes, none =>
     let jump : Line := {location := line.location, content := ["jump",label yes]}
     if words == ["jump"] then return [jump]
-    return if yes == pc+1 then [line] else [line,jump]
+    if yes == pc+1 then return [line]
+    if infallible then return [{line with content := words ++ ["->",label yes,label yes]}]
+    return [line,jump]
   | none, none =>
     if [["return","ok"],["return","err"],["fault"]].contains words then return [line]
     throw s!"{name} [{pc}]: missing successor"
@@ -121,8 +129,12 @@ private def Block.lines (b : Block) (name : String) (pc : Nat) (line : Line) : R
 def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
   unless p.decl.byteMap.isNone && p.decl.childWindows.isEmpty && p.decl.nativeLeaf.isNone && p.decl.body.all (fun l => l.grantCut.isNone && !l.totalFork) do
     throw s!"{f.name}: edit this compiler-issued frame through its linked declaration"
-  let print := printNames p.decl original.slots
+  let working := ValueInputs.bodyScope p.decl
+  let print := printNames (working.slots.map (·.name)) original.slots
   let read := Std.HashMap.ofList ((original.slots.map (·.name)).zip (p.decl.slots.map (·.name)))
+  let edited := fun (location text : String) => do
+    let line ← readLine p.decl read location (← wordsOf text)
+    pure (line, false)
   let mut body := #[]
   let mut labels := []
   for h : pc in [:f.blocks.size] do
@@ -130,19 +142,23 @@ def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
     labels := (label pc,body.size) :: labels
     for dst in b.success.toList ++ b.refusal.toList do
       unless dst < f.blocks.size do throw s!"{f.name} [{pc}]: edge outside the procedure"
-    let (location,words) ← match b.template with
-      | none => pure (s!"{f.name}:{pc}", ← wordsOf b.instruction)
+    let (line,infallible) ← match b.template with
+      | none => edited s!"{f.name}:{pc}" b.instruction
       | some i => do
         let some template := original.blocks[i]? | throw s!"{f.name} [{pc}]: unknown instruction template"
         unless b.sourceLine == template.sourceLine do throw s!"{f.name} [{pc}]: template source line differs"
         let old := p.decl.body[i]!
-        let words ← match b.instruction == template.instruction, p.code[i]! with
-          | true, .step op .. => pure (issuedWords old op print)
-          | _, _ => wordsOf b.instruction
-        pure (old.location, words)
-    let line ← readLine p.decl read location words
-    for item in ← b.lines f.name pc line do body := body.push item
-  return {p.decl with body,labels := labels.reverse,valueInputs := [],stagedResults := []}
+        match b.instruction == template.instruction, p.code[i]! with
+        | true, .step op .. =>
+          let line ← readLine p.decl read old.location (issuedWords old op print)
+          pure ({line with resolvedCall := old.resolvedCall, literalTable := old.literalTable}, !op.mayFail)
+        | _, _ => edited old.location b.instruction
+    for item in ← b.lines f.name pc line infallible do body := body.push item
+  -- The blocks already include entry copies and result publication.
+  -- Keep the physical formal's role so cleanup still retains value inputs.
+  let args := List.zipWith (fun (slot visible : Slot) => {slot with binding := visible.binding})
+    p.decl.args working.args
+  return {p.decl with args, body, labels := labels.reverse, valueInputs := [], stagedResults := []}
 
 private def FrameSlot.agrees (issued saved : FrameSlot) : Bool :=
   if issued == saved then true else
