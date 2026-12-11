@@ -1,4 +1,4 @@
-"""Public naming and helper isolation contracts; runtime composition is separate."""
+"""Public names, module visibility and forwarding across generated frames."""
 import json
 from pathlib import Path
 import subprocess
@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import check, export, Provider
+from surface.tools.native_frontend import Diagnostic, request
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).parents[1]/'named-exports'
@@ -69,6 +70,51 @@ class NamedExports(unittest.TestCase):
                     self.assertEqual(run.stdout, '')
                     self.assertEqual(output.read_text(), 'previous source')
                     self.assertEqual(mapping.read_text(), 'previous map')
+
+    def test_frame_aliases_respect_imported_visibility(self):
+        frame = "in val x:word r?:word ok r err -\n"
+        source = f"import dep.vive\nproc go {frame}  tail bundle_entry_0 x r\nend\n"
+        dep = (f"proc bundle_entry_0 {frame}  tail dep-only x r\nend\n"
+               f"private proc dep-only {frame}  move x r\n  return ok\nend\n")
+        with tempfile.TemporaryDirectory() as directory:
+            scope = dict(path=Path(directory)/'app.vive', outputDir=directory, files={'dep.vive': dep})
+
+            def emit(name):
+                return request('emit-core-export', entry='go', exportName=name, source=source, **scope)
+
+            with self.assertRaisesRegex(RuntimeError, '--export-name'):
+                emit('bad.name')
+            with self.assertRaisesRegex(Diagnostic, 'S_DUPLICATE'):
+                emit('bundle_entry_0')
+            with self.assertRaisesRegex(Diagnostic, 'S_DUPLICATE'):
+                request('export-group', entries=['go'], bundle=True, source=source, **scope)
+            result = request('run', entry='dep-only', inputs=[7], source=emit('dep-only')['core'], **scope)
+            self.assertEqual(result['observation']['result'], 7)
+
+    def test_generic_alias_keeps_bounds_on_the_header_only(self):
+        source = 'proc pass<K:key> in val x:word r?:word ok r err -\n  move x r\n  return ok\nend\n'
+        entry = dict(path='app.vive', source=source, entry='pass<K:key>')
+        unit = request('emit-core-export', exportName='keep', **entry)
+        self.assertEqual(unit['core_entry'], 'keep<K:key>')
+        caller = 'proc go in val x:word r?:word ok r err -\n  tail keep<word> x r\nend\n'
+        run = request('run', path='app.vive', source=unit['core'] + caller, entry='go', inputs=[25])
+        self.assertEqual(run['observation']['result'], 25)
+        with self.assertRaisesRegex(Diagnostic, 'concrete entry'):
+            request('emit-core', inputs=[25], **entry)
+
+    def test_bound_frame_keeps_generic_main_under_a_fresh_name(self):
+        source = ('import dep.vive\nprivate proc main<T> in val x:T r?:T ok r err -\n'
+                  '  move x r\n  return ok\nend\n'
+                  'proc go in val x:word r?:word ok r err -\n  tail main<word> x r\nend\n')
+        dep = 'proc _frame_main in x:word ok x err x\n  return ok\nend\n'
+        with tempfile.TemporaryDirectory() as directory:
+            scope = dict(path=Path(directory)/'app.vive', outputDir=directory, files={'dep.vive': dep})
+            unit = request('emit-core', entry='go', inputs=[8], source=source, **scope)
+            run = request('run', entry='main', inputs=[], source=unit['core'], **scope)
+            self.assertEqual(run['observation']['result'], 8)
+            scope['files']['dep.vive'] = dep.replace('_frame_main', 'main')
+            with self.assertRaisesRegex(RuntimeError, "provider's 'main'"):
+                request('emit-core', entry='go', inputs=[8], source=source, **scope)
 
     def test_option_rejects_other_commands_before_source_or_tool_work(self):
         for command in ('check', 'api', 'core-api', 'emit-core', 'run', 'build'):
