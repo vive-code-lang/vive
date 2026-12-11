@@ -199,7 +199,7 @@ Keep the ordinary load when the batch consumes the lookup.
 
 ### Visit indexed runs across rows
 
-`IndexedRowRuns` in `strided_range.vive` visits columns `0, run, ...`
+`IndexedRowRuns` in [`strided_range`](strided_range.vive) visits columns `0, run, ...`
 below `width` in each row. The body receives the row, column and
 `origin + row * pitch + offsets[column]` modulo 2^64. This gathers the
 first byte of each run into the corresponding output column.
@@ -219,6 +219,10 @@ arithmetic progression gives the starting displacement and step to reuse
 across rows. Irregular and short tables take checked reads in order, so
 a missing entry stops after the preceding visits. A nonempty walk
 requires a positive run length.
+
+In a package, select `std = { modules = ["strided_range"] }` under
+`[dependencies]`. The [row traversal example](../tests/integration/packages/record-client.vive)
+uses negative offsets to visit each row from right to left.
 
 Trailing `indexed` and `stride` arguments select the displacement. Pass
 `0 stride` to use `column * stride` as the displacement without reading

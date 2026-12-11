@@ -83,7 +83,7 @@ fragment CountColumns total order local col position
 name = "counter"
 version = "1"
 [dependencies]
-std = { modules = ["record_fields", "acquire", "bit_indices", "segments", "partition_point", "view_fold"] }
+std = { modules = ["record_fields", "acquire", "bit_indices", "segments", "strided_range", "partition_point", "view_fold"] }
 schema = { path = "../schema" }
 [exports]
 observation = "vive_observe"
@@ -94,6 +94,7 @@ bit_window = "vive_bit_window"
 compare_samples = "vive_compare_samples"
 row_peaks = "vive_row_peaks"
 offset_sum = "vive_offset_sum"
+row_order = "vive_row_order"
 block_samples = "vive_block_samples"
 grid_sum = "vive_grid_sum"
 fill_cells = "vive_fill_cells"
@@ -145,6 +146,7 @@ edit_rows = "vive_edit_rows"
     offsets = scalar(lib.vive_offset_sum, 1)
     assert offsets(0, ctypes.byref(result)) and result.value == 0
     assert offsets(3, ctypes.byref(result)) and result.value == 20
+    assert scalar(lib.vive_row_order, 0)(ctypes.byref(result)) and result.value == 210543
     samples = scalar(lib.vive_block_samples, 4)
     assert samples(11, 2, 8, 2, ctypes.byref(result)) and result.value == 2
     assert samples(end - 4, 2, 8, end, ctypes.byref(result)) and result.value == 3
