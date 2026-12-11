@@ -6,12 +6,6 @@ import Vive.Source.Rows
 passing the body tokens to the corresponding statement reader. -/
 namespace Vive.C.Scalar
 
-/-- Consume a complete token prefix in one pass, returning the original suffix. -/
-def Tokens.dropPrefix? : Tokens → Tokens → Option Tokens
-  | ts, [] => some ts
-  | tok :: ts, want :: more => if tok == want then Tokens.dropPrefix? ts more else none
-  | [], _ => none
-
 namespace Header
 
 def preprocessing (condition : String → Option Bool) (stack : List Bool) (selected : List String) :

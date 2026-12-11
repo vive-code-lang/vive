@@ -24,6 +24,12 @@ inductive Token where
 
 abbrev Tokens := List Token
 
+/-- Consume a complete token prefix in one pass, returning the original suffix. -/
+def Tokens.dropPrefix? : Tokens → Tokens → Option Tokens
+  | ts, [] => some ts
+  | tok :: ts, want :: more => if tok == want then Tokens.dropPrefix? ts more else none
+  | [], _ => none
+
 namespace Lexer
 
 def startsName (c : Char) := c.isAlpha || c == '_'
