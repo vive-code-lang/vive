@@ -65,7 +65,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     images = project.images
     entry = args.entry
     if entry and args.action in ("run", "inspect", "calls"):
-        entry = requested_member(root, images.header(root), entry)
+        header = images.header(root)
+        entry = requested_member(root, header, entry)
     if args.action == "calls":
         return images.call_graph(packages, entry), None
     if args.action == "contract":
