@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.CodeNames.Pool
+import Vive.Surface.Frame.BytePool
 import ViveProofs.Text.Hex.Literal
 
 /-! Decoding the generated hexadecimal words recovers every fitting

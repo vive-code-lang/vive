@@ -1,13 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.ByteLayout
+import Vive.Surface.Frame.BytePool
 
 namespace Vive.Surface.Frame
-
-structure BytePool where
-  size : Nat
-  layout : Core.ByteLayout
-  offsets : String
-  payload : String
 
 /-- Constant indices select one exact literal. Runtime indices share a packed pool. -/
 structure ByteColumn where
