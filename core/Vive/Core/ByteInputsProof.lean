@@ -8,33 +8,12 @@ open Reference
 /-- A successful byte store may write its shared region. It never rebinds a
     descriptor, including a descriptor of an overlapping read-only window. -/
 theorem store_preserves_slots {s : Slots} (executed : runOp policy s m (.byteStore d idx a layout) = .ok out) :
-    out.slots = s := by
-  obtain ⟨view,_,next⟩ := Result.bind_ok executed
-  obtain ⟨v,_,next⟩ := Result.bind_ok next
-  obtain ⟨w,_,done⟩ := Result.bind_ok next
-  dsimp only at done
-  split at done
-  · cases done; rfl
-  · obtain ⟨_,_,last⟩ := Result.bind_ok done
-    obtain ⟨_,_,finish⟩ := Result.bind_ok last
-    cases finish; rfl
+    out.slots = s :=
+  Array.ext_getElem? (fun i => Range.preservesSlot_sound executed (i := i) rfl)
 
 theorem load_preserves_other {s : Slots} (executed : runOp policy s m (.byteLoad d src idx layout) = .ok out)
-    (other : i ≠ d) : out.slots[i]? = s[i]? := by
-  obtain ⟨view,_,next⟩ := Result.bind_ok executed
-  obtain ⟨v,_,done⟩ := Result.bind_ok next
-  dsimp only at done
-  split at done <;> cases done
-  · rfl
-  · simp [Array.set!_eq_setIfInBounds, Ne.symm other]
-
-theorem footprint_preserves {s : Slots} (executed : runOp policy s m op = .ok out)
-    (kept : noWrite i out.ok op = true) : out.slots[i]? = s[i]? := by
-  cases known : Range.writtenSlots out.ok op with
-  | none => simp [noWrite,known] at kept
-  | some changed =>
-    apply Range.reference_writes executed known i
-    simpa [noWrite,known,List.contains_iff_mem] using kept
+    (other : i ≠ d) : out.slots[i]? = s[i]? :=
+  Range.preservesSlot_sound executed (by simp [Range.preservesSlot,Range.writtenSlots,other])
 
 /-- Every occurrence of the same input as a call actual carries the same
     requirement. This includes two shared read positions using one descriptor. -/
@@ -127,15 +106,10 @@ private theorem admitted_at {proc : CheckedProc} {pc : Nat} (all : proc.code.all
   obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPc
   simpa [same] using Array.all_eq_true.mp all pc bound
 
-private theorem edge_kept (ok : Bool) (kept : Range.preservesSlot i op = true) :
-    noWrite i ok op = true := by
-  obtain ⟨changed,known,away⟩ := Range.preservesSlot_on_edge kept ok
-  simpa [noWrite,known,List.contains_iff_mem] using away
-
 private theorem ordinary_step {s : Slots} (raw : runOp policy s m op = .ok out)
     (kept : retains plan i (.step op yes no) = true) : out.slots[i]? = s[i]? := by
   cases op <;> first
-    | exact footprint_preserves raw (edge_kept out.ok kept)
+    | exact Range.preservesSlot_sound raw kept
     | contradiction
 
 theorem history_slot (keep : CheckedProc → Nat → Prop)

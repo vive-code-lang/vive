@@ -18,8 +18,7 @@ theorem Kind.primitive {k : Kind} (permit : k.permits p i (.step op y n)) (run :
   have non : ∀ name ts args ws, op ≠ .call name ts args ws := fun _ _ _ _ e => call_ ⟨_,_,_,_,e⟩
   cases k
   · rw [Kind.permits.eq_2 _ _ _ _ _ non] at permit
-    obtain ⟨w,known,except⟩ := Range.preservesSlot_on_edge permit out.ok
-    exact Range.reference_writes run known i except
+    exact Range.preservesSlot_sound run permit
   · rw [Kind.permits.eq_3 _ _ _ _ _ non] at permit
     exact ScalarInputs.primitive_keeps run permit
 

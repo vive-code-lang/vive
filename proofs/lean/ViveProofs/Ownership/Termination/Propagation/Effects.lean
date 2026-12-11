@@ -54,9 +54,7 @@ theorem forgotten : Ensures s op (fun out => Fits (forget s op) out.slots) := by
   simp only [forget,Array.getElem_ofFn]
   split
   next ok =>
-    obtain ⟨changed,known,outside⟩ := WordInputs.untouched_on_edge ok _
-    have k := Range.reference_writes raw known i outside
-    simpa only [getElem!_def,k] using fit.at_ i
+    simpa only [getElem!_def,Range.preservesSlot_sound raw ok] using fit.at_ i
   next => exact .any
 
 def fallback (s : Store) (op : Op) : Primitive s op :=

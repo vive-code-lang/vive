@@ -28,8 +28,7 @@ private theorem project (run : runOp policy s m (.scalar dst (.project 0 first))
 
 theorem untouched (run : runOp policy s m op = .ok out) (safe : Range.preservesSlot i op = true) :
     out.slots[i]! = s[i]! := by
-  obtain ⟨_,writes,away⟩ := Range.preservesSlot_on_edge safe out.ok
-  rw [CallInventory.value_eq_join,Range.reference_writes run writes i away,← CallInventory.value_eq_join]
+  rw [CallInventory.value_eq_join,Range.preservesSlot_sound run safe,← CallInventory.value_eq_join]
 
 def writePending (loop : String) : List Instr := [
   .step (.scalar 4 (.project 0 first)) 1 1,

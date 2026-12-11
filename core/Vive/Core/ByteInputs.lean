@@ -13,9 +13,6 @@ def contains (plan : Plan) (name : String) (i : Nat) : Bool :=
 def input (s : Slot) :=
   s.live && s.origins.isNone && s.ty.isLoanDescriptor
 
-def noWrite (i : Nat) (ok : Bool) (op : Op) :=
-  (Range.writtenSlots ok op).any fun changed => !changed.contains i
-
 /-- The byte store changes the storage region. Byte loads write only their
     scalar destination. A forwarded slot needs the callee's same guarantee at
     every matching position, including repeated shared actuals. -/

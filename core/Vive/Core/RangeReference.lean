@@ -252,6 +252,13 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
       | intro _
       | split
 
+/-- Excluding a slot from the success footprint preserves its full contents
+    and occupancy on either edge of a reference operation. -/
+theorem preservesSlot_sound (ran : runOp policy s m op = .ok out) (kept : preservesSlot i op = true) :
+    out.slots[i]? = s[i]? := by
+  obtain ⟨_,known,away⟩ := preservesSlot_on_edge kept out.ok
+  exact reference_writes ran known i away
+
 theorem run_permits (r : Rule) (raw : runOp policy s m op = .ok out) :
     (r.effect out.ok op).permits (project r s) (project r out.slots) := by
   have ordinary : (((writtenSlots out.ok op).map r.writes).getD ({} : Effect)).permits

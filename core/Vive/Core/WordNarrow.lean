@@ -105,9 +105,8 @@ private theorem at_pc {proc : CheckedProc} {pc yes no : Nat} (closed : allowed p
 
 private theorem unchanged (raw : runOp policy s m op = .ok out) (known : Range.preservesSlot i op = true)
     (old : At s i) : At out.slots i := by
-  obtain ⟨changed,found,away⟩ := Range.preservesSlot_on_edge known out.ok
   intro w read
-  rw [Range.reference_writes raw found i away] at read
+  rw [Range.preservesSlot_sound raw known] at read
   exact old _ read
 
 private theorem byte_fits (view : ByteView) (mem : Memory) (i : Nat) (width : layout.bytes ≤ 4) :
