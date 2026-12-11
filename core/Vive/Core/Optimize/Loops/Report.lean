@@ -262,7 +262,7 @@ private def offerJSON (p : CheckedProc) {stored : StoredWord.Plan p} (slot : Nat
 /-- Associate each choice with its source once. An outer schedule can cover a
     child or a sibling loop even though its own entry is in a different region. -/
 private def coverage (r : Region) (s : Selection p stored) : Array Nat :=
-  s.chosen.filterMap fun o => if o.members.contains r.header || o.entry == r.header then some o.entry else none
+  (s.coveringEntry? r.header).toArray
 
 private def missingSpans (p : CheckedProc) (f : Facts p) : Array Nat :=
   f.foldAccesses #[] fun out pc _ known => if known then out else out.push pc

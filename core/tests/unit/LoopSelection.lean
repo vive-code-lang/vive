@@ -18,6 +18,7 @@ private def children := #[
 private def picked := choose (Array.range 4) .speed children
 #guard picked.kindAt? 0 == some .ordered && picked.kindAt? 2 == some .counterCycle
 #guard picked.dispositionAt 0 == .overlap && picked.covered 3
+#guard picked.coveringEntry? 3 == some 2 && (picked.offerAt? 3).isNone
 
 -- A fused candidate competes against its children; target and size choices use
 -- the same eligible operations with different costs and capabilities.
