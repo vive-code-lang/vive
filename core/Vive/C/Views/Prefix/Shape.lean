@@ -1,14 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Prefix.Tile
 import Vive.C.Views.Lanes.Shape
-import Vive.Core.Native.ScalarC.Words
+import Vive.C.Scalar.WordExpressions
 
 /-! Identify the physical update of the current byte. An optional
     zero-cursor branch uses the loaded byte without an update. -/
 namespace Vive.C.Views.Prefix
 open Lanes (word number)
 open Scalar (Place Expr)
-open Core.Native.ScalarC.Workers (small wordBinary)
+open Scalar.WordExpressions (small wordBinary)
 
 structure Fields where
   view : Nat
@@ -31,7 +31,7 @@ abbrev Plan.zeroLeft (p : Plan) := Expr.binary .eq (number 0) (word p.window.cur
 abbrev Plan.inc (p : Plan) := Expr.binary .add (word p.window.cursor) (number 1)
 abbrev Plan.within (p : Plan) := Expr.binary .lt (word p.window.cursor) (word (.field p.window.source "len"))
 def Relation.expr (c : Relation) (z x : Expr) :=
-  Expr.wordSelect (c.test Core.Native.ScalarC.Workers.compare z x) (number c.yes) (number c.no)
+  Expr.wordSelect (c.test Scalar.WordExpressions.compare z x) (number c.yes) (number c.no)
 
 def Plan.value (p : Plan) (x : Place) :=
   match p.relation with
