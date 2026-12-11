@@ -42,6 +42,9 @@ def OperandHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except Str
     return (Core.Ty.array values.length element).spelling
   liftM resolve
 
+private def NamedConstructor.spelling (c : NamedConstructor) :=
+  (c.written? <|> c.tag).getD ".(...)"
+
 /-- Match declared places by the same structural rule as a generic call.
     Fields still missing type arguments use their ordinary expression types.
     Read no operands and leave a literal's type to a sibling when possible. -/
@@ -52,7 +55,7 @@ private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Ex
   let scope ← liftM <| calls.aliasScope.elim (pure {}) (·.get)
   let bind := fun bindings formal ty => do
     let actual ← scope.resolve calls.parameters (unanchored ty)
-    Core.Check.inferCallBinding c.name bindings formal actual
+    Core.Check.inferCallBinding c.spelling bindings formal actual
   let mut bindings := []
   let mut computed := #[]
   let mut literals := #[]
@@ -71,12 +74,14 @@ private def NamedConstructor.infer {m : Type → Type} [Monad m] [MonadLiftT (Ex
         bindings ← liftM <| bind bindings formal (← h.ordinary value)
   liftM <| c.shape.parameters.mapM (m := Except String) fun p => do
     let some t := bindings.lookup p
-      | throw s!"cannot infer '{p}' for '{c.name}'. Declare the result type or supply type arguments"
+      | throw s!"cannot infer '{p}' for '{c.spelling}'. Declare the result type or supply type arguments"
     return t
 
 private def NamedConstructor.fieldCountError (c : NamedConstructor) (fields : List (String × String))
     (supplied : Nat) : String :=
-  let name := c.name ++ (c.tag.map ("." ++ ·)).getD ""
+  let name := match c.written?,c.tag with
+    | some owner, some tag => owner ++ "." ++ tag
+    | _,_ => c.spelling
   let unit := if fields.length == 1 then "field" else "fields"
   let missing := (fields[supplied]?.map fun f => s!". Missing '{f.1}'").getD ""
   s!"'{name}' expects {fields.length} {unit}, found {supplied}{missing}"
@@ -87,15 +92,15 @@ private def NamedConstructor.fieldCountError (c : NamedConstructor) (fields : Li
     (c : NamedConstructor) (ty : String) (hints : OperandHints m α)
     (expand : List (String × String) → List (String × Int) → m (List α)) :
     m (String × List (α × String)) := do
-  let fields ← liftM <| c.shape.fields c.name c.tag
+  let fields ← liftM <| c.shape.fields c.spelling c.tag
   let values ← expand fields c.shape.constructorDefaults
   unless values.length == fields.length do
     liftM (.error (c.fieldCountError fields values.length) : Except String Unit)
   let (ty,args) ← if c.needsInference then do
     let args ← c.infer hints fields values
-    pure ((Core.Ty.named c.name args).spelling,args.map Core.Ty.spelling)
+    pure ((Core.Ty.named c.family args).spelling,args.map Core.Ty.spelling)
     else pure (ty,c.args)
-  let bindings ← liftM <| bindTypeArguments c.name c.shape.parameters args
+  let bindings ← liftM <| bindTypeArguments c.spelling c.shape.parameters args
   let fields ← liftM <| specializeFields bindings fields
   return (ty,values.zip (fields.map Prod.snd))
 

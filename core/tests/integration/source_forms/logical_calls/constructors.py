@@ -150,6 +150,17 @@ fn caller(n:word) -> x y z:word
         assert observe(fn, 0) == (3, 0, 0)
         self.check_framed()
 
+    def test_imported_case_errors(self):
+        (self.work / "model.vive").write_text("module model;\npub variant Item<T> { Empty, Value(v:T) }\n")
+        for binding, reason in [
+            ("item := db.Item.Missing()", "unknown db.Item alternative 'Missing'"),
+            ("item := db.Item.Empty()", "cannot infer 'T' for 'db.Item'"),
+            ("item := db.Item.Value(1, 2)", "'db.Item.Value' expects 1 field"),
+            ("item:db.Item<word> := Value(1, 2)", "'Value' expects 1 field"),
+        ]:
+            self.source.write_text(f"import model as db\nfn caller():word\n  {binding}\n  return item.tag\n")
+            self.assert_rejected([VIVE, "check", self.source], reason)
+
     def test_inferred_record(self):
         source = """struct Pair<T> left right:T
 type Row<U> = Pair<U>

@@ -20,7 +20,9 @@ def RecordShapes.bitConstructor? (shapes : RecordShapes) (calls : Callables)
   return (spelling,name,ty)
 
 structure NamedConstructor where
-  name : String
+  family : String
+  /-- The caller's type name, if the constructor supplies one. -/
+  written? : Option String
   shape : RecordShape
   args : List String
   tag : Option String
@@ -34,7 +36,7 @@ private def qualifiedCase? (shapes : RecordShapes) (types : TypeNames) (name : S
   let .ok (family,args) := shapes.application ty | none
   let shape ← shapes.lookup? family
   guard (shape.layout matches .variant _)
-  return (ty,⟨family,shape,args,some tag⟩)
+  return (ty,⟨family,some owner,shape,args,some tag⟩)
 
 /-- A bare tag or contextual constructor uses the destination's type.
     A named record or qualified case can introduce a fresh local. -/
@@ -43,13 +45,14 @@ private def namedConstructor? (shapes : RecordShapes) (types : TypeNames) (name 
   if let some ty := expected then
     if let .ok (record,args) := shapes.application (unanchored ty) then
       if let some shape := shapes.lookup? record then
-        if (shape.case? name).isSome then return (ty,⟨record,shape,args,some name⟩)
+        if (shape.case? name).isSome then return (ty,⟨record,none,shape,args,some name⟩)
         if shape.isRecord && (name == "." || types.resolve name == record) then
-          return (ty,⟨record,shape,args,none⟩)
+          let spelling := if name == "." then none else some name
+          return (ty,⟨record,spelling,shape,args,none⟩)
   let ty := types.annotation name
   if let .ok (record,args) := shapes.application ty then
     if let some shape := shapes.lookup? record then
-      if shape.isRecord then return (ty,⟨record,shape,args,none⟩)
+      if shape.isRecord then return (ty,⟨record,some (Source.Targets.name name),shape,args,none⟩)
   qualifiedCase? shapes types name
 
 inductive ConstructorFields where
@@ -66,12 +69,12 @@ private def NamedConstructor.contextArgs? (c : NamedConstructor) (shapes : Recor
   -- Unfolding an alias can erase a parameter unused in its body.
   if c.needsInference then
     if let .ok (name,args) := shapes.application (unanchored expected) then
-      if name == c.name then return args
+      if name == c.family then return args
   let target ← calls.storageType? expected
   if !c.needsInference then
     guard (calls.storageType? ty == some target)
     return c.args
-  let formal ← (calls.typeScope.resolveApp [] c.name (c.shape.parameters.map Core.Ty.var)).toOption
+  let formal ← (calls.typeScope.resolveApp [] c.family (c.shape.parameters.map Core.Ty.var)).toOption
   let bindings ← formal.receiverBindings? target
   c.shape.parameters.mapM fun p => (bindings.lookup p).map Core.Ty.spelling
 
