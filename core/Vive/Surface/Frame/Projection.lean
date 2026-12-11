@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.RecordShapes
-import Vive.Surface.Syntax
+import Vive.Surface.Syntax.Scope
 
 /-! Project one stored field or traverse a complete layout for construction
     and comparison. -/
