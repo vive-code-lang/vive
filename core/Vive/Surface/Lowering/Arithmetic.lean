@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.StoredWord.Scalar
 import Vive.Surface.IntegerOp
 import Vive.Surface.Lowering.Numeric
 import Vive.Surface.Lowering.Observe
@@ -75,6 +76,7 @@ private def fixedWrap (s : Site) (op : IntegerOp) (rep : Core.IntRep)
   if op == .wrapShiftR && rep.signed then
     emit s ["sar",r,left.operand,right.operand,toString w]
     return {operand := r}
+  let mask := (wordMask (some rep)).toNat
   let mut x := left.operand
   let mut y := right.operand
   if (op matches .wrapShiftL | .wrapShiftR) && w < 64 then
@@ -82,15 +84,15 @@ private def fixedWrap (s : Site) (op : IntegerOp) (rep : Core.IntRep)
     emit s ["and",y,right.operand,toString (w-1)]
   if op == .wrapShiftR && w < 64 then
     x ← slot
-    emit s ["and",x,left.operand,toString rep.upper]
+    emit s ["and",x,left.operand,toString mask]
   emit s [op.wordOpcode,r,x,y]
   -- A distinct destination lets bit demand narrow the arithmetic itself.
   let mut result := r
   if w < 64 && op != .wrapShiftR then
     result ← slot
     if rep.signed then emit s ["sar",result,r,"0",toString w]
-    else emit s ["and",result,r,toString rep.upper]
-  return {operand := result, upper := if rep.signed then limit else rep.upper.toNat}
+    else emit s ["and",result,r,toString mask]
+  return {operand := result, upper := mask}
 
 /-- Only physical snapshots and unassigned bindings may name reusable definitions.
     A mutable source variable must never inherit a fact about its previous contents. -/
@@ -130,11 +132,14 @@ def unsignedArithmetic (s : Site) (op : IntegerOp) (left right : Value) : Emit V
   if op == .mul && left.upper*right.upper > limit && cap.isNone then
     let top ← slot
     emit s ["mulhi",top,x,y]; emit s ["eq",top,"0","else",← refusal s]
+  let bound := fun f => Core.StoredWord.binaryUpper f none none left.upper right.upper
   let upper := match op with
-    | .band => min left.upper right.upper
+    | .band => bound .band
+    | .bor => bound .bor
+    | .xor => bound .xor
     | .shiftR | .wrapShiftR => left.upper >>> (right.literal.getD 0 % 64)
     | .shiftL | .wrapShiftL => min limit (left.upper <<< min right.upper 63)
-    | .add | .wrapAdd => min limit (left.upper+right.upper)
+    | .add | .wrapAdd => bound .add
     | .mul | .wrapMul => min (cap.map (·.available) |>.getD limit) (left.upper*right.upper)
     | .sub => left.upper
     | _ => limit
