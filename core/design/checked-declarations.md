@@ -582,6 +582,14 @@ scheduler still counts the jump as a non-waiting turn.
 
 The [Reference order checker](../../proofs/lean/ViveProofs/Concurrency/Communication/Service/Options.lean)
 and both readers share the same [launch domains](../Vive/Compiler/Service/Scope.lean).
+The readers split a profile only on the [options queried by an instruction](../Vive/Compiler/Service/Step.lean).
+A cancellation poll reads `--cancel`. Submission reads `--undelivered` and
+`--lost-ack`. Reconciliation uses the stored application count, so it
+needs no new host input. Sending and receiving query `--channel-io-error`.
+Closing an endpoint needs no I/O decision. `launchProfiles` counts the
+resulting representatives. Each stands for every launch with the same
+answers along that execution.
+
 The allocation flag and the optional `--deny BANK EPOCH` pair stay fixed
 across all workers. The [service tests](../../proofs/lean/checks/ServiceOrders.lean)
 show how this rules out a FIFO race that would require two distinct

@@ -15,21 +15,16 @@ inductive Query where
   | channel
   | cancel
   | submit
-  /-- Reference primitives receive the whole transaction event. -/
-  | transaction
-  /-- May block without consulting a launch option. -/
-  | publication
   deriving DecidableEq, Inhabited
 
 @[inline] def Query.tests : Query → List Test
-  | .fixed | .publication => []
+  | .fixed => []
   | .branch => [.flag .branch]
   | .allocator => [.flag .allocation]
   | .bank key => [.flag .allocation,.deny key]
   | .channel => [.flag .channelIO]
   | .cancel => [.flag .cancel]
   | .submit => [.flag .deliver,.flag .ack]
-  | .transaction => [.flag .cancel,.flag .deliver,.flag .ack]
 
 def Query.read (q : Query) (cfg : RunOptions) := q.tests.map (Test.read cfg)
 
