@@ -68,31 +68,38 @@ theorem rename_row (t : Std.TreeMap Nat Value) (f : Value → Value) (i : Nat) :
 
 def aliases (ps : Array Parameter) := ({} : Substitution).simplify ps
 
-def normalized (ps : Array Parameter) (v : Value) :=
-  let a := aliases ps
-  if a.isEmpty then v else a.resolve v
+/-- Both naming walks can reuse a substitution and the proof that a
+    supplied parameter batch generated it. Only the table is stored. -/
+structure Aliases (cfg : CFG) where
+  table : Substitution
+  generated : ∃ ps : Parameters cfg, aliases ps.val = table
+
+@[inline] def Parameters.simplify (ps : Parameters cfg) : Aliases cfg := ⟨aliases ps.val,ps,rfl⟩
+
+def normalized (ps : Array Parameter) (v : Value) := (aliases ps).resolveParameter v
 
 def Origins (cfg : CFG) (vs : Values) :=
   ∃ ps : Parameters cfg, ∀ pc i v, vs[pc]![i]? = some v → ∃ original, Named cfg pc i original ∧ normalized ps.val original = v
 
 abbrev Renamed (cfg : CFG) := {vs : Values // Origins cfg vs}
 
-@[inline] def Stored.rename (s : Stored cfg) (a : Substitution) (generated : ∃ p : Parameters cfg, aliases p.1 = a) : Renamed cfg :=
+@[inline] def Stored.rename (s : Stored cfg) (t : Aliases cfg) : Renamed cfg :=
+  let ⟨a,generated⟩ := t
   if h : a.isEmpty then
     ⟨s.val,by
       obtain ⟨ps,eq⟩ := generated
-      exact ⟨ps,fun pc i v hit => ⟨v,s.property pc i v hit,by simp [normalized,eq,h]⟩⟩⟩
+      exact ⟨ps,fun pc i v hit => ⟨v,s.property pc i v hit,by simp [normalized,eq,Substitution.resolveParameter,h]⟩⟩⟩
   else
-    ⟨s.val.map (fun row => row.map fun _ v => a.resolve v),by
+    ⟨s.val.map (fun row => row.map fun _ v => a.resolveParameter v),by
       obtain ⟨ps,eq⟩ := generated
       refine ⟨ps,fun pc i v hit => ?_⟩
       rw [row_lookup,Values.lookup,Array.getElem?_map] at hit
       cases at_ : s.val[pc]? <;> simp only [at_,Option.map_some,Option.bind_some,rename_row] at hit
       · contradiction
       rename_i row
-      change (row.map (fun _ w => a.resolve w))[i]? = some v at hit
+      change (row.map (fun _ w => a.resolveParameter w))[i]? = some v at hit
       rw [rename_row] at hit
       obtain ⟨b,found,out⟩ := Option.map_eq_some'.mp hit
-      exact ⟨b,s.property pc i b (by simpa [getElem!_def,at_] using found),by simpa [normalized,eq,h] using out⟩⟩
+      exact ⟨b,s.property pc i b (by simpa [getElem!_def,at_] using found),by simpa [normalized,eq] using out⟩⟩
 
 end Vive.Core.SSA.Builder
