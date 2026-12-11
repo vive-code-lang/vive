@@ -133,7 +133,7 @@ def forward_inputs():
     loan = query("inspect", path, "copy", "line:13", "--shorten", "--try", "return joined(..src)?")
     trial, = loan["trials"]
     assert trial["admitted"] and not trial["sameBody"] and "shorter" not in loan
-    for name in ("copy", "sampled_word"):
+    for name in ("copy", "sampled_word", "shared_first"):
         entry, = query("coverage", path, name)["exports"]
         proof = entry["proofs"]["sourceFramed"]
         assert proof["status"] == "proved", proof["firstUnsupported"]

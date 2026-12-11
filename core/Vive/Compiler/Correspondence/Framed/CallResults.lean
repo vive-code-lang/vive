@@ -267,13 +267,14 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
   let dispatch? ← if edge.isSome && outputs?.isNone then some <$> label else pure none
   let args := (← callee.evaluate given true (resultHints dest expected) dispatch?).val
   let paths := EditCall.paths args
-  match first : paths.head? with
+  let selections := EditCall.selections args
+  match first : selections.head? with
   | none => throw "missing indexed edit"
   | some (field,path) =>
     let ctx ← read
     let owner := args.scope.names.place path.parent.receiver
     let cuts := EditCall.windows args callee.signature
-    let hints ← (EditCall.selections args).mapM fun (key,_) => do
+    let hints ← selections.mapM fun (key,_) => do
       let some (element,fields) := args.residents.findSome? (fun r => (r.paths.lookup key).map (r.elem,·))
         | throw "missing resident field"
       let ty ← liftM (args.scope.shapes.project element fields)
@@ -301,10 +302,11 @@ def Callee.resident (callee : Callee) (given : List Input) (dest : Option (List 
     let target ← r.worker target?
     let site := callee.written.toSite
     let slot := (args.row.lookup field).get!
-    let state := layout.state
     if let some position := dispatch? then mark site position
     let at_ ← checkpoint site
-    let plan ← liftM (relayPlan site target owner slot state at_ (some ⟨r,rfl,field,path,first,rfl,rfl⟩))
+    let plan ← if edit : EditCall.EditedRow args owner slot then
+        liftM (relayPlan site target owner slot layout.state at_ (some ⟨r,rfl,_,first,⟨rfl,rfl⟩,edit⟩))
+      else throw "no edit of the first resident"
     let route ← args.testedEdge (edge.getD .propagate)
     args.invoke (effect site "edit.call" plan.request route)
     modify fun s => {s with program := {s.program with editors := s.program.editors.push plan}}

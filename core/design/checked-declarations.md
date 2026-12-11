@@ -435,6 +435,10 @@ parent index once. The compiler and reader use the same
 [editor argument layout](../Vive/Surface/Frame/ResidentRows.lean).
 `sourceFramed` independently follows the index evaluations and checks
 each selected editor’s arguments and both exits.
+In [`shared_first`](../tests/integration/tooling/forward.vive), the
+first operand borrows `&b[j].first`. The reader checks that a later
+edit of `b[j].second` uses the same saved index, even though the
+intervening operand edits `a[i].first`.
 
 In [`copy`](../tests/integration/tooling/forward.vive),
 `joined(src.first, src.second)?` passes a reference to a copy of the

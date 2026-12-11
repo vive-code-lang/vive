@@ -42,3 +42,9 @@ private fn advance_word(edit x:word) -> next:word
   x += 1
   return x
 fn sampled_word(val x:word) -> sum:word = joined(x, advance_word(edit x)?)?
+
+private fn distribute(prior:&word, edit x y:word)
+  ref.word x prior
+  y = x
+fn shared_first(edit a b:buffer<Pair>, i j:word)
+  distribute(&b[j].first, edit a[i].first, edit b[j].second)?

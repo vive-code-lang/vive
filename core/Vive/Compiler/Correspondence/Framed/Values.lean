@@ -124,6 +124,8 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
       w.open arg.site true dst
     {v with window? := input.window?, sequence? := some (sequencePlace arg input.coordinates),
             indexReads := input.coordinates.map Input.coordinateInput}
+  else if t.text == "&" then
+    {scalar e (input.borrow t.toSite) with indexReads := input.coordinates.map Input.coordinateInput}
   else if e.windowEnd?.isSome then scalar e fun _ => input.toInput.coordinateInput
   else if t.text == ".." then contextualScalar e fun expected dst => do
     let .literal site 0 := input.term | return ← input.eval dst
@@ -135,7 +137,6 @@ private def unaryTerm (e : Expr) (t : Token) (arg : Expr) (input : Term) : Term 
   else if t.text == "~" then complement e t input
   else contextualScalar e fun expected dst => do
     match t.text with
-    | "&" => input.borrow t.toSite dst
     | "move" => move t.toSite input.term dst
     | "-" =>
       if let some n := Surface.Frame.decimalAtom? e then

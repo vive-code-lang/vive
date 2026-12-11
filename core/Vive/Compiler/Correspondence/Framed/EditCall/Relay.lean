@@ -61,11 +61,6 @@ structure Relay where
   inputs : Arguments
   layout : Surface.Frame.ResidentFrame
 
-/-- The first indexed input fixes the receiver and saved coordinate for this call. -/
-def Relay.at (r : Relay) (root pos : String) : Prop :=
-  ∃ field path, (paths r.inputs).head? = some (field,path) ∧
-    root = r.inputs.scope.names.place path.parent.receiver ∧ pos = (r.inputs.row.lookup field).get!
-
 theorem paths_written (member : (name,p) ∈ paths args) :
     ∃ slot op, slot.formal = name ∧ op.text = "edit" ∧
       (slot,Expr.unary op p.written) ∈ args.inputs.zip args.expanded := by
@@ -78,6 +73,18 @@ theorem paths_written (member : (name,p) ∈ paths args) :
 def selections (args : Arguments) :=
   (residents args).filterMap fun (slot,e) =>
     (operand? args.expanded e).map (slot.formal,·)
+
+abbrev SelectedRow (inputs : Arguments) (root pos : String) (entry : String × Path) :=
+  root = inputs.scope.names.place entry.2.parent.receiver ∧ pos = (inputs.row.lookup entry.1).get!
+
+abbrev EditedRow (inputs : Arguments) (root pos : String) :=
+  ∃ entry ∈ paths inputs, SelectedRow inputs root pos entry
+
+/-- The first resident operand fixes the outer row, even when it
+    is a shared sibling. A written edit selects that same row. -/
+def Relay.at (r : Relay) (root pos : String) : Prop :=
+  ∃ entry, (selections r.inputs).head? = some entry ∧
+    SelectedRow r.inputs root pos entry ∧ EditedRow r.inputs root pos
 
 def windows (args : Arguments) (c : Surface.Frame.Callable) : Surface.Frame.ResidentWindows :=
   let chosen := selections args
