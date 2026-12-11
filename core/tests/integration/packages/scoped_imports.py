@@ -932,6 +932,31 @@ pub read(n:p.N)->p.N {
     assert invoke(client, "run", "--entry", "client.read", "--inputs", "5")["result"] == 5
 
 
+def registered_type_annotations(work):
+    package(work, "numbers", """module digits;
+pub domain N=0..9;
+domain Hidden=0..1;
+pub next(n:N)->N { return n; }
+""", module="digits")
+    source = """module reader;
+domain Flag=0..1;
+yes(x:reader.Flag)->Bool { return x==1; }
+pub read(n:digits.N)->digits.N {
+    copy:numbers.digits.N := n;
+    flag:reader.Flag := 1;
+    if yes(flag) { return copy; }
+    return 0;
+}
+"""
+    client = package(work, "type_reader", source, "numbers", module="reader")
+    assert invoke(client, "run", "--entry", "reader.read", "--inputs", "7")["result"] == 7
+    unit = client / "lib.vive"
+    unit.write_text(source.replace("return copy;", "return digits.next(copy);"))
+    invoke(client, error="module digits is not imported")
+    unit.write_text(source.replace("numbers.digits.N", "digits.Hidden"))
+    invoke(client, error="unknown or private shared type digits.Hidden")
+
+
 def logical_ambiguity(work):
     # The second supplier's dotted module name is also an exact
     # package-qualified spelling in the first supplier.
@@ -1089,6 +1114,7 @@ if __name__ == "__main__":
         shared_numeric_predicate(Path(d))
         physical_import_qualifiers(Path(d))
         qualifier_and_local_value(Path(d))
+        registered_type_annotations(Path(d))
         logical_ambiguity(Path(d))
         policy_diamond(Path(d))
         open_receiver(Path(d))
