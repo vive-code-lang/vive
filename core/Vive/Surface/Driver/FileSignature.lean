@@ -46,8 +46,8 @@ private def fileSignatures (files : Source.Files) (only : Option String) (fronte
   let report ← signatureReport path (if forms.isEmpty then only else none) (infos ++ values)
   return withTemplates report forms fun f => if f.file == path then "local" else "imported"
 
-def mixedSignatures (path text : String) (r : Json) : IO Json := do
-  let (files,values?) ← FrameRequest.capture path text r
+def mixedSignatures (path : String) (source : FileInput) (r : Json) : IO Json := do
+  let (files,values?) ← FrameRequest.capture path source r
   IO.ofExcept (fileSignatures files (string? r "entry") values?)
 
 end Vive.Surface.Driver

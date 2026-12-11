@@ -93,16 +93,16 @@ private def frameContext (input : Driver.FrameRequest.Input) (files : CapturedSo
 private def snapshotContext (path : String) (obj : Json) (options : Program.LoadOptions) : IO Json := do
   let text ← Driver.stringField obj "source"
   let q ← IO.ofExcept (query obj)
-  let physical := do
-    let input ← Driver.FrameRequest.load path text obj
+  let source ← Driver.FileInput.read path options (some text)
+  let select := do
+    if let .modules graph := source then
+      if graph.frames.isEmpty then
+        let prog ← Program.ofGraph graph options
+        return (selectContext prog obj q,CapturedSources.ofGraph prog.graph)
+    let input ← Driver.FrameRequest.load path source obj
     let files := input.sources
-    pure (frameContext input files obj q,files)
-  let (answer,files) ← if Source.isPhysicalSource text then physical else do
-    let standalone := enabled options.features "isolated_failure_scopes"
-    let graph ← ModuleGraph.load path options.source options.files standalone
-    if !graph.frames.isEmpty then physical else do
-      let prog ← Program.ofGraph graph options
-      pure (selectContext prog obj q, CapturedSources.ofGraph prog.graph)
+    return (frameContext input files obj q,files)
+  let (answer,files) ← select
   let value ← reply answer
   let lib ← ModuleGraph.libraries
   return (value.setObjVal! "files" (files.filesJson lib)).setObjVal! "imports" files.imports
