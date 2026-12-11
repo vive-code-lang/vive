@@ -390,7 +390,8 @@ a call or a constructor on the next line. A nested group can wrap too.
     min(limit, x + 1))?
 ```
 
-In this indented file, `fn width` exports the procedure. You can also
+In this indented file, the newline ends each statement. Omit the trailing
+semicolon. `fn width` exports the procedure. You can also
 write `pub fn width`. To use braces and semicolons, start the file
 with a module declaration such as `module dimensions;`. In that
 module, write `pub fn` to export a procedure.
