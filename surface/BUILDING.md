@@ -34,7 +34,7 @@ Use `run FILE --entry NAME --inputs VALUE...` to call a Surface entry. Supply ar
 
 `run FILE NAME VALUE...` runs a Core procedure. Pass integers, `true` or `false` for Booleans, `hex:0123` for bytes and `span:10,20` for words in argument order. Read `status` and `result` even when the command exits 0. A single result is an integer, including 0 or 1 for a Boolean. Zero or several results form an array. Completed byte edits appear in `mutableBytes` on either exit. See [named results](../core/bench/host-results/README.md#compare-success-refusal-and-fault). Name `main` when passing inputs to it. With no inputs you may omit its name. A [service entry](../core/spec/SPEC.md#reference-execution-options) reports `rows`.
 
-For an `f32` or `f64` procedure slot, both forms of `run` accept a decimal or `bits:WORD`. Results carry the unsigned IEEE bits. Write `-0.0` to pass negative zero. In a JSON array, quote `"-0.0"` or use a string such as `"bits:0x80000000"` for `f32`. [Floating calls](../core/design/ieee/README.md#call-a-floating-procedure)
+For an `f32` or `f64` procedure slot, file and project calls accept a decimal such as `-1.2e+3` or `bits:WORD`. Results carry the unsigned IEEE bits. Write `-0.0` to pass negative zero. In a JSON array, quote `"-0.0"` or use a string such as `"bits:0x80000000"` for `f32`. [Floating calls](../core/design/ieee/README.md#call-a-floating-procedure)
 
 For example, the input 21 exceeds the [sum function’s domain](../docs/first-program.md#trace-the-loop). The typed call traps. Here is the same input at the Core boundary.
 
@@ -351,6 +351,8 @@ typed slots contribute the same frame to the fingerprint.
 
 To inspect a library directly, use the spelling from the import. A
 local `std/search.vive` in the working directory takes precedence.
+Use `./std/search.vive` to require that file. This also applies to
+`./dev signature`, mapped probes and their `--core-library` arguments.
 With the bundled libraries, these commands select the value function
 over `Words` and the Core procedure over a `span`, respectively.
 
@@ -414,9 +416,15 @@ The reference call returns `{"status":"ok","result":2}`. A package query
 accepts the source directory or the root `.vpkg` archive. Ask for a generic
 procedure by name, without type arguments. For the [map provider](../core/std/map.md#import-the-module),
 `./vive signature store.vpkg --entry store.payload` shows type parameter
-`T` and result `value:ref<T>@map`. Omit the module prefix in a package
-without named modules. The query also describes public logical calls and
+`T` and result `value:ref<T>@map`. For a procedure declared at package
+scope, use its plain name even if the package also has named modules.
+The query also describes public logical calls and
 [published templates](../core/design/packages.md#publish-source-templates).
+
+If the module name has dots, select the procedure with its full name.
+For example, `./vive signature core/std --entry std.map.get` suggests
+`map.get<K,V>(map, query)` for a caller that says `import std.map;`.
+With `import std.map as table;`, call `table.get` instead.
 
 ```sh
 ./vive signature surface/tests/inference/package-numeric-schemes/library --entry extrema.maximum

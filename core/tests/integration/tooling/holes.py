@@ -12,9 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lsp import SERVER, HERE, at, message, replies, utf16
 
 
-def query(path, *, reject=None, **fills):
+def query(path, *context, reject=None, **fills):
     args = [arg for name, text in fills.items() for arg in ("--fill", name, text)]
-    p = subprocess.run([SERVER, "--holes", path, *args], capture_output=True, text=True)
+    p = subprocess.run([SERVER, "--holes", path, *context, *args], capture_output=True, text=True)
     if reject is not None:
         assert p.returncode == 2 and reject in json.loads(p.stderr)["reason"], p
         return
@@ -86,6 +86,19 @@ fn scalar(src:&Pair, value:&i16): i16 = ??field
     assert {"src.value", "value"} <= options(field).keys() and "src.hidden" not in options(field)
     assert not query(path, loan="&src", field="src.value")
     assert not query(path, loan="&src", field="value")
+
+    (path.parent / "pair.vive").write_text("""private record Pair<T> read key:T read data:slots<T> hidden:owner
+record Row<T> item:Pair<T>
+""")
+    path.write_text("""import pair.vive
+fn borrow<T>(a b:&Row<T>) -> key:&T@a = ??key
+fn size<T>(src:&Row<T>) -> n:word = ??size
+""")
+    loan, size = query(path)
+    assert "&a.item.key" in options(loan) and "&b.item.key" not in options(loan)
+    assert {"src.item.data.capacity", "src.item.data.len"} <= options(size).keys()
+    assert "src.item.hidden.len" not in options(size)
+    assert not query(path, key="&a.item.key", size="src.item.data.capacity")
 
     path.write_text("""fn pass<T>(take x:T, flag:word) -> y:T ! x
   if flag fail x
@@ -180,11 +193,16 @@ fn count(edit row:Row) -> n:word
   with edit row
     with edit row.box
       return ??field
+fn change(edit row:Row) -> n:word
+  with edit row as ..
+    box.count +%= 1
+    return ??updated
 """)
-    nested, = query(path)
+    nested, updated = query(path)
     assert "row.box.data" in nested["places"]
     assert {"row.box.count", "row.box.data.len"} <= options(nested).keys()
-    assert not query(path, field="row.box.data.len")
+    assert {"box.count", "box.data.len"} <= options(updated).keys()
+    assert not query(path, field="row.box.data.len", updated="box.count")
 
     pair = "private record Pair x y:i16\n"
     (path.parent / "pair.vive").write_text(pair)
@@ -241,6 +259,36 @@ fn read(edit row:Row) -> out:word
     hole, = query(path)
     assert "x.len" in options(hole)
     assert not query(path, count="x.len")
+
+
+def value_constructors(work):
+    work.mkdir()
+    (work / "types.vive").write_text("""module types;
+pub domain N = 0..99;
+pub record Pair { low high:N; }
+pub sum Choice { Empty, Both(Pair) }
+pub empty() -> Choice => Choice.Empty();
+""")
+    (work / "helper.vive").write_text("module helper; import types as t; pub read(c:t.Choice) -> word => 7;")
+    path = work / "client.vive"
+    path.write_text("""module client; import types as t; import types as data;
+pub pair(low high:t.N) -> t.Pair => ??pair;
+pub choose(p:t.Pair) -> t.Choice => ??choice;
+pub result(n:t.N) -> Result[t.N,t.N] => ??result;
+""")
+    (work / "vive.toml").write_text('[package]\nname="pairs"\nversion="1"\n' + "".join(
+        f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n' for name in ("client", "helper", "types")))
+    for context in ((), ("--project", work)):
+        pair, choice, result = query(path, *context)
+        assert "t.Pair(low, high)" in options(pair)
+        assert {"t.Choice.Empty()", "t.Choice.Both(p)", "t.empty()"} <= options(choice).keys()
+        assert result["expected"][0]["type"] == "Result[t.N,t.N]"
+        assert {"Ok(n)", "Err(n)"} <= options(result).keys()
+        assert not query(path, *context, pair="t.Pair(low, high)", choice="t.Choice.Both(p)", result="Err(n)")
+    path.write_text("module client; import helper as h; pub use() -> word => h.read(??choice);")
+    choice, = query(path, "--project", work)
+    assert choice["expected"][0]["type"] == "pairs.types.Choice"
+    assert not options(choice)
 
 
 def large_draft(path):
@@ -411,6 +459,7 @@ if __name__ == "__main__":
         split(path)
         calls(path)
         constructors(path)
+        value_constructors(root / "choices")
         scoped_exits(path)
         large_draft(path)
         local_places(path)

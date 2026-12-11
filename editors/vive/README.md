@@ -37,7 +37,7 @@ cp -R editors/vive/syntaxes editors/vive/extension.cjs editors/vive/package*.jso
 (
   cd "$stage" &&
   npm ci --omit=dev &&
-  npx --yes --package=@vscode/vsce@3.9.2 vsce package \
+  npx --yes --package=@vscode/vsce@3.9.2 vsce package --no-gitHubIssueLinking \
     --baseContentUrl https://github.com/vive-code-lang/vive/blob/main/editors/vive \
     --out vive-syntax.vsix
 )
@@ -139,11 +139,15 @@ Read `expected` for the type and any required loan origins. Surface values expos
 
 In VS Code, put the cursor after `??send` and run **Trigger Suggest**. Accept `move x` to replace the whole marker. The server sends the marker as `filterText` and ranks the choices with `sortText`.
 
-Completions list matching locals, moves and loans first, followed by literals, members, constructors and single calls. For a single integer, the server suggests the value closest to zero in the expected range. When both zero and one fit, it offers both. For several scalar results, the server tries a tuple such as `false, 1` or a repeated literal such as `..0`. A word result can also use a collection’s `len`, `capacity` or `stride`, or a variant’s `tag`, when that member is readable. For a record, the same field can supply a scalar `src.value` or a loan `&src.value` depending on the required type and origin. A shared scalar input such as `n:&i16` can supply `n` for an `i16` result.
+Completions list matching locals, moves and loans first, followed by literals, members, constructors and single calls. For a single integer, the server suggests the value closest to zero in the expected range. When both zero and one fit, it offers both. For several scalar results, the server tries a tuple such as `false, 1` or a repeated literal such as `..0`. A word result can also use a collection’s `len`, `capacity` or `stride`, or a variant’s `tag`, when that member is readable. For a record, the same field can supply a scalar `src.value` or a loan `&src.value` depending on the required type and origin. Through a single readable nested record, the server also tries paths such as `&entry.state.key` and `map.cells.len`. A shared scalar input such as `n:&i16` can supply `n` for an `i16` result.
 
-For a record or variant result, the server tries a constructor using visible inputs. It matches a field by name or unambiguous type, reads scalars and moves owners. For example, `Some(move item, ..)` can consume `item` and fill the remaining scalar fields by name. If this exit must consume `item`, an empty case such as `None()` will be absent. For a single-field wrapper, `move box.item` consumes the wrapper and returns its contents. When destructuring a record, suggestions prefer the local field binding. Without a local binding, a nested field keeps a source path such as `row.box.data`. Private fields stay private across imports.
+For a record or tagged result, the server matches visible inputs by field name or unambiguous type. In a value function, it suggests constructors for copyable records, sums and `Result`. With `import types as t;`, a hole of type `t.Choice` can offer `t.Choice.Empty()` and `t.Choice.Both(p)` when `p` has the required type. For `Result[t.N,t.N]` and one input `n:t.N`, it offers `Ok(n)` and `Err(n)`.
 
-At an exit, the matcher accounts for scope cleanup. For example, `with edit` restores the record after reading the return value. The matcher also restores fields opened by a call such as `size(edit row.box.data)?`. Inside `with move`, a bare `fail` can return the restored input. A `using` binding can release a local owner after computing the result.
+When more than one import names the same declaration, suggestions use the shortest alias and break ties alphabetically. An imported function can require a public type from a third module. In a project, the expected type then includes its declaring package and module, such as `pairs.types.Choice`. Import that module to see its constructors.
+
+In a frame, `Some(move item, ..)` can consume `item` and fill the remaining scalar fields by name. If this exit must consume `item`, an empty case such as `None()` will be absent. For a single-field wrapper, `move box.item` consumes the wrapper and returns its contents. When destructuring a record, suggestions prefer the local field binding. Without a local binding, a nested field keeps a source path such as `row.box.data`. Private fields stay private across imports.
+
+At an exit, the matcher accounts for scope cleanup. For example, `with edit` restores the record after reading the return value. The matcher also restores fields opened by updates such as `box.count +%= 1` and calls such as `size(edit row.box.data)?`. Inside `with move`, a bare `fail` can return the restored input. A `using` binding can release a local owner after computing the result.
 
 The server matches call arguments by name, origin or unambiguous type and reports their bindings and effects. It checks new generic requirements against existing callers and lists any requirements left open for future callers. It skips unfinished callees, their callers and calls requiring protocol grants. A type’s declared empty constructor appears as `..0` with its call details.
 

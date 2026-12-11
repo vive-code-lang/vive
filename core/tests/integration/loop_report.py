@@ -8,7 +8,6 @@ from tempfile import TemporaryDirectory
 
 CORE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(CORE.parent))
-from benchmarks.cases.ports.ffmpeg.video.sobel_rows.source import write_source as sobel_source
 BIN = CORE / ".lake/build/bin"
 PCM = CORE / "tests/fixtures/media/pcm.vive"
 HOSTS = CORE / "tests/integration/checked_optimizer/hosts.vive"
@@ -18,19 +17,22 @@ PLANAR = CORE / "tests/fixtures/media/planar.vive"
 
 
 def report(binary, source, root, instance, target):
-    run = subprocess.run([binary / "vive", "loops", source, root, "--proc", instance,
+    worker = [] if instance is None else ["--proc", instance]
+    run = subprocess.run([binary / "vive", "loops", source, root, *worker,
                           "--target", target, "--json"], capture_output=True, text=True)
     return run.returncode, json.loads(run.stdout)
 
 
-def selected(binary, file, name):
-    status, data = report(binary, file, name, name, "c")
+def selected(binary, file, name, *, linked=False):
+    status, data = report(binary, file, name, None if linked else name, "c")
     assert status == 0, data
     return [o for p in data["profiles"] for o in p["plan"]["offers"]
             if o["disposition"] == "selected"]
 
 
 def main():
+    from benchmarks.cases.ports.ffmpeg.video.sobel_rows.source import write_source as sobel_source
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin-dir", type=Path, default=BIN)
     binary = parser.parse_args().bin_dir

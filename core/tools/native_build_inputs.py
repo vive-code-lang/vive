@@ -47,6 +47,12 @@ def driver_inputs(argv, cwd):
     return options, sorted(files)
 
 
+def driver_sources(options):
+    """Sources a driver can compile during a link, including headers passed with -x c."""
+    suffixes = (".c", ".C", ".cc", ".cpp", ".cxx", ".m", ".mm", ".S", ".h")
+    return {str(Path(arg)) for arg in options if not arg.startswith("-") and arg.endswith(suffixes)}
+
+
 def read_dependencies(path):
     """Read the inputs of the first compiler depfile rule, relative to the build cwd."""
     rule = path.read_text().replace("\\\n", " ").split("\n", 1)[0]

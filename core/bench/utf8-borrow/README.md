@@ -2,7 +2,18 @@
 
 `utf8_from_bytes` validates an immutable input and returns a `BorrowedStr` on success. On failure it returns the valid prefix length and the length of the invalid subsequence, using zero for a truncated sequence. A view contains two offsets anchored to the exact input descriptor. Getting a subrange or splitting validates its endpoints relative to that view. The original input and view remain available after refusal. The checker rejects a position used with another descriptor or carried across a call on a projected byte range. Native entry points take external bytes and return scalars. The scoped result stays inside checked Vive calls. [Library](../../std/utf8_borrow.vive) · [Checked raw clients](client.vive) · [Exact-descriptor rule and proof](../utf8/Positions.lean)
 
-Rust 1.88 supplied 1,362,076 validation results and 28,870 nested-range and split results. Release and fatal ASan/UBSan native runs agreed with both complete oracles. There were 907,991 protected-edge validator inputs and 18,830 protected-edge range inputs. The allocator refused every first allocation and counted zero attempts throughout. Input bytes stayed intact. The reference machine matched 65 validation and 108 range results. Both the checker and the native exporter rejected a forged position, a cross-owner use, a projected constructor and a projected reader. Exporting the scoped result through the C ABI was also rejected. An untraced leak-enabled native replay had no diagnostics; its positive control detected a 73-byte leak. [Replay](check.py) · [Native guard pages and allocator](native.c) · [Reference program](Reference.lean)
+From `core/`, follow the [collection setup](../collections/README.md#check-the-operation), create both Rust corpora and replay the borrowed callers.
+
+```sh
+out=$(mktemp -d)
+python3 bench/utf8/check.py "$PWD" "$out/scan"
+python3 bench/utf8-view/check.py "$PWD" "$out/range"
+python3 bench/utf8-borrow/check.py "$PWD" "$out/scan" "$out/range" "$out/borrow"
+```
+
+The borrowed calls must create no owners and attempt no allocations. Inspect `$out/borrow/scoped.vive` for a checked procedure whose anchored result has no inline host layout. It keeps the refusal details local so the C exporter checks the result.
+
+Rust 1.88 supplied 1,362,076 validation results and 28,870 nested-range and split results. Release and fatal ASan/UBSan native runs agreed with both complete oracles. There were 907,991 protected-edge validator inputs and 18,830 protected-edge range inputs. The allocator refused every first allocation and counted zero attempts throughout. Input bytes stayed intact. The reference machine matched 65 validation and 108 range results. Both the checker and the native exporter rejected a forged position, a cross-owner use, a projected constructor and a projected reader. Exporting the scoped result through the C ABI was also rejected. An untraced leak-enabled native replay had no diagnostics; its positive control detected a 73-byte leak. [Replay](check.py) · [Native guard pages and allocator](native.c) · [Reference program](../../tests/integration/ReferenceCases.lean)
 
 Core compiled the candidate tools from `26c81bf25` with Ubuntu Clang 18.1.3. The qualifying tool checkout had reached `c7cb6a58` by the time of the replay; the six intervening files are benchmark evidence. The actual `nativeC` and `vive` ELF build IDs are `e24eb876f21beec0d5e190b0f85c4b80fef1b660` and `e471bc401a092368a837016234da6a6f83dd7231`.
 

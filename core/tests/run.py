@@ -147,6 +147,11 @@ DECISIONS = bounds_test('checked_optimizer/Decisions.lean', 'decisions',
 # Unit checks run during the build. Each client declares its executables and
 # Lean entry points so a focused run uses the same prerequisites as a suite.
 SUITES = {
+    'core-build-inputs': [
+        python(UNITS / 'native_object_inputs_check.py'),
+        python('native_artifacts_check.py', 'nativeC'),
+        python('embedded_sources.py'),
+    ],
     'core-formal': [
         python(ROOT / 'scripts/check_lean.py', 'Vive', args=('--with-core',)),
         unit('SurfaceInference'), *CORRESPONDENCE,
@@ -244,7 +249,7 @@ SUITES = {
         python('loop_affine/check.py', 'nativeC', REFERENCE_CASES),
         python('loop_affine/rank.py', 'vive', 'nativeC', REFERENCE_CASES),
         python('loop_qualification/refusing_nest.py', 'nativeC', REFERENCE_CASES),
-        python('loop_qualification/linear_fold.py', 'nativeC'),
+        python('loop_qualification/linear_fold.py', 'vive', 'nativeC', REFERENCE_CASES),
         python('loop_qualification/packed_word.py', 'nativeC'),
         python('ambient_region/check.py', 'nativeC'),
         python('loop_qualification/overlap.py', 'nativeC', REFERENCE_CASES),
@@ -256,7 +261,7 @@ SUITES = {
         python('ieee_bits/literals.py', 'nativeC', 'vive', 'packageCore', replay=IEEE),
         *(python(f'ieee_bits/{client}.py', 'nativeC', replay=IEEE)
           for client in ('binary16', 'compact', 'int32_rows', 'integer', 'order')),
-        python('channel_recurrences/check.py', 'vive', 'nativeC'), python('loop_report.py', 'vive'),
+        python('channel_recurrences/check.py', 'vive', 'nativeC', REFERENCE_CASES), python('loop_report.py', 'vive'),
     ],
     'stdlib-storage': [
         python(CORE / 'std/tests/storage/check.py', 'nativeC', REFERENCE_CASES),
@@ -324,11 +329,12 @@ def main():
     except ValueError as error:
         parser.error(str(error))
     targets = dict.fromkeys(t for check in checks for t in check.targets)
-    start = time.monotonic()
-    code = subprocess.call(['lake', 'build', *targets], cwd=CORE)
-    if code:
-        return code
-    print(f'Build and Lean unit checks in {time.monotonic() - start:.2f}s', flush=True)
+    if targets:
+        start = time.monotonic()
+        code = subprocess.call(['lake', 'build', *targets], cwd=CORE)
+        if code:
+            return code
+        print(f'Build and Lean unit checks in {time.monotonic() - start:.2f}s', flush=True)
     use_built_reader(targets, os.environ)
     # Resolve the host compiler before lake env prepends its own toolchain.
     cc = os.environ.get('CC', 'cc')

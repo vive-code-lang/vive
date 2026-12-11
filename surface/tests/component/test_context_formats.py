@@ -126,14 +126,20 @@ class ContextFormats(unittest.TestCase):
 
     def test_standard_module_and_provider_keep_distinct_body_queries(self):
         with tempfile.TemporaryDirectory() as directory:
-            def inspect(path, name):
-                output = subprocess.check_output([ROOT/'vive', 'context', path, '--entry', name], cwd=directory)
+            def inspect(path, name, *options):
+                output = subprocess.check_output([ROOT/'vive', 'context', path, '--entry', name, *options],
+                                                 cwd=directory, stderr=subprocess.PIPE)
                 return json.loads(output)['functions'][name]
             self.assertIn('lower_bound', inspect('std.search', 'lower')['calls'])
             self.assertIn('search_bound', inspect('std/search.vive', 'lower_bound')['calls'])
+            with self.assertRaises(subprocess.CalledProcessError):
+                inspect('./std/search.vive', 'lower_bound')
+            with self.assertRaises(subprocess.CalledProcessError):
+                inspect('std.search', 'lower', '--core-library', './std/search.vive')
             local = Path(directory)/'std/search.vive'
             local.parent.mkdir()
             local.write_text('module std.search; pub lower(x:Bool)->Bool {return x;}')
+            (Path(directory)/'shared.vive').hardlink_to(local)
             self.assertEqual(inspect('std.search', 'lower')['result'], 'Bool')
 
     def test_visible_alias_selects_the_same_body_as_the_reported_callee(self):

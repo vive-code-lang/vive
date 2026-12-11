@@ -10,6 +10,7 @@ import weakref
 
 import numpy as np
 import vive
+from vive.ffi import Bindings
 
 
 with tempfile.TemporaryDirectory() as directory:
@@ -22,6 +23,7 @@ sources = ["arrays.vive"]
 [dependencies]
 numpy = { sdk = true }
 [native]
+signatures = "arrays_api"
 trust = ["numpy@1/numpy.vive", "numpy@1/views.vive", "cpython@1/objects.vive"]
 [native.headers]
 "numpy@1/numpy.vive" = "packages/numpy/numpy.h"
@@ -34,7 +36,8 @@ procedures = "inspect convert empty strided share"
 places: word
 fn inspect value callback -> address count writable
   using array := numpy_exact<u32>(value)?
-  using reply := py_call(callback array.owner.handle)?
+  reply := py_call(callback array.owner.handle)?
+  drop reply
   address count writable = array.layout()?
 
 fn share source =>
@@ -43,13 +46,13 @@ fn share source =>
   numpy_detach(numpy_view<u32>(address count array.owner.handle 1)?)?
 
 fn strided value -> rank base address count dense
-  using array := numpy_convert<u32>(value 0 0)?
+  using array := numpy_convert<u32>(value, contiguous: 0)?
   n = array.ndim()?
   base address count dense = array.backing()?
   rank = n
+
 fn empty count => numpy_detach(numpy_empty<u32>(count)?)?
-fn convert value =>
-  numpy_detach(numpy_convert<f32>(value 1)?)?
+fn convert value => numpy_detach(numpy_convert<f32>(value, force: 1)?)?
 ''')
     (work / "view.c").write_text('''
 #include "packages/numpy/numpy.h"
@@ -68,54 +71,54 @@ PyObject *reverse(void *end, PyObject *owner) {
                     *(out / name for name in report["units"]), work / "view.c", "-o", lib],
                    check=True)
     host = c.PyDLL(str(lib))
+    api = Bindings(host, "arrays_api")
     word = c.c_uint64
-    host.vive_inspect.argtypes = [word, word, *([c.POINTER(word)] * 3)]
-    host.vive_inspect.restype = c.c_bool
+    visit = api.bind("vive_inspect")
     a = np.arange(4, dtype=np.uint32)
     info = [word() for _ in range(3)]
 
     def inspect(array, fn):
-        return host.vive_inspect(id(array), id(fn), *map(c.byref, info))
+        return visit(id(array), id(fn), *map(c.byref, info))
 
-    assert inspect(a, lambda x: x.setflags(write=False))
+    def take_array(symbol, source):
+        raw = word()
+        assert api.bind(symbol)(id(source), c.byref(raw))
+        array = c.cast(raw.value, c.py_object).value
+        c.pythonapi.Py_DecRef(c.c_void_p(raw.value))
+        return array
+
+    def freeze_on_release(array):
+        reply = np.empty(0)
+        weakref.finalize(reply, array.setflags, write=False)
+        return reply
+
+    assert inspect(a, freeze_on_release)
     assert [i.value for i in info] == [a.ctypes.data, 4, 0]
     assert not inspect(a[::2], lambda x: None)
     assert not inspect(a, lambda x: setattr(x, "dtype", np.uint16))
 
-    host.vive_convert.argtypes = [word, c.POINTER(word)]
-    host.vive_convert.restype = c.c_bool
-    result = word()
-    assert host.vive_convert(id(a), c.byref(result))
-    converted = c.cast(result.value, c.py_object).value
-    c.pythonapi.Py_DecRef(c.c_void_p(result.value))
-    np.testing.assert_array_equal(converted, a.astype(np.float32))
+    floats = np.linspace(0, 1, 7)
+    for source in (floats[::2], floats.astype(np.float32)[::2]):
+        converted = take_array("vive_convert", source)
+        assert converted.flags.c_contiguous
+        np.testing.assert_array_equal(converted, source.astype(np.float32), strict=True)
 
-    host.vive_empty.argtypes = [word, c.POINTER(word)]
-    host.vive_empty.restype = c.c_bool
-    try:
-        host.vive_empty(1 << 63, c.byref(result))
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("invalid dimension accepted")
+    with np.testing.assert_raises(ValueError):
+        api.bind("vive_empty")(1 << 63, c.byref(word()))
 
-    host.vive_strided.argtypes = [word, *([c.POINTER(word)] * 5)]
-    host.vive_strided.restype = c.c_bool
+    strided = api.bind("vive_strided")
+    result = [word() for _ in range(5)]
+    with np.testing.assert_raises(TypeError):
+        strided(id(floats), *map(c.byref, result))
     original = np.arange(6, dtype=np.uint32)
     for grid in (original[::2], original.reshape(2, 3).T):
-        result = [word() for _ in range(5)]
-        assert host.vive_strided(id(grid), *map(c.byref, result))
+        assert strided(id(grid), *map(c.byref, result))
         assert [x.value for x in result] == [grid.ndim, id(original), grid.ctypes.data,
                                              grid.size, grid.flags.f_contiguous]
 
-    host.vive_share.argtypes = [word, c.POINTER(word)]
-    host.vive_share.restype = c.c_bool
     data = np.arange(3, dtype=np.uint32)
     ref = weakref.ref(data)
-    raw = word()
-    assert host.vive_share(id(data), c.byref(raw))
-    shared = c.cast(raw.value, c.py_object).value
-    c.pythonapi.Py_DecRef(c.c_void_p(raw.value))
+    shared = take_array("vive_share", data)
     assert shared.base is data and not shared.flags.writeable
     data[1] = 7
     del data

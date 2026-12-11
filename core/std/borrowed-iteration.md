@@ -4,11 +4,11 @@ Use a borrowed iterator to inspect elements in place and keep the collection. Op
 
 ## Walk a bounded set
 
-After [building Core](../README.md#try-it), run the [bounded clone example](../spec/examples/ordered-iterator-clone.vive) from `core/`.
+After [building Core](../README.md#try-it), run the [bounded clone example](../spec/examples/ordered-iterator-clone.vive) from the repository root.
 
 ```sh
-.lake/build/bin/vive check-exe spec/examples/ordered-iterator-clone.vive
-.lake/build/bin/vive run spec/examples/ordered-iterator-clone.vive
+./vive check-exe core/spec/examples/ordered-iterator-clone.vive
+./vive run core/spec/examples/ordered-iterator-clone.vive
 ```
 
 The first command checks the entry and both exits. The second prints `{"status":"ok","result":45}`. The example builds the set `{2, 4, 5, 7}` and opens the range `[3, 7)`. The lower flag `0` includes 3 and the upper flag `1` excludes 7. The two matching keys are 4 and 5.

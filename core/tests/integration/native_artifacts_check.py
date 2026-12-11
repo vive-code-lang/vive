@@ -81,6 +81,21 @@ class NativeArtifacts(unittest.TestCase):
                 subprocess.run([cc,obj,'-o',exe],check=True)
                 self.assertEqual(subprocess.run([exe]).returncode,value)
 
+    def test_changed_header_when_linking_two_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            cc = os.environ.get("CC", "cc")
+            (work / "entry.h").write_text('#include "value.h"\nint main(void) { return VALUE; }\n')
+            (work / "other.c").write_text("int other;\n")
+
+            def command(output):
+                return [cc, "-x", "c", "entry.h", "other.c", "-o", output]
+
+            for value in (3, 7):
+                (work / "value.h").write_text(f"#define VALUE {value}\n")
+                build_client(work / "main", command, cwd=work)
+                self.assertEqual(subprocess.run([work / "main"]).returncode, value)
+
     def test_public_rename(self):
         with tempfile.TemporaryDirectory() as d:
             modules = Path(d) / 'std'

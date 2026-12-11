@@ -23,7 +23,8 @@ structure Context where
   callers : Std.HashMap String (List Requirements.Call)
   src : Core.Program
   peers : List Peer
-  typeNames : Std.HashMap String String
+  typeName? : String → Option String
+  display : Surface.Ty → String
   names : Std.HashSet String
 
 /-- Both clients need the checked text. Only a full hole report needs
@@ -163,8 +164,8 @@ private def closingAt (src : Core.Program) (body : Proc)
       unless body.liveOnExit false slot do no := no.push (.clear i)
   return {yes, no}
 
-/-- Core keeps field partitions open between instructions. Rebuild
-    its plan in slot order to close the retained formals at each exit. -/
+/-- Core keeps field partitions open between instructions. Lower the
+    straight-line lexical cleanup and return with the same plan. -/
 private def Closing.restore (c : Closing) (src : Core.Program) (body : Proc)
     (slots : Array Slot) : Result Closing := do
   let mut builder : Check.PlaceOperands.Builder := {slots := #[]}
@@ -173,14 +174,14 @@ private def Closing.restore (c : Closing) (src : Core.Program) (body : Proc)
     | none => builder := builder.push slot
     | some (root,0) => builder := (← builder.expose src.records body root).1
     | some _ => pure ()
-  let mut yes := c.yes
-  let mut no := c.no
-  for (slot,i) in body.args.zipIdx do
-    unless builder.plan.contains i do continue
-    let packs := (Check.PlaceOperands.parts builder.plan i true).toArray
-    if body.liveOnExit true slot then yes := yes ++ packs
-    if body.liveOnExit false slot then no := no ++ packs
-  return {yes, no}
+  let scope : ProcedureScope := {procs := src.procs}
+  let line : Line := {location := body.location, content := .text []}
+  let emit := fun (b : Check.PlaceOperands.Block) ins => b.emit builder.plan scope body slots ins line
+  let close := fun (actions : Array Op) ok =>
+    let body := actions.foldl (fun b op => emit b (.step op 0 0)) {}
+    (emit body (.ret ok)).ops.filterMap fun ins =>
+      match ins with | .step op .. => some op | _ => none
+  return {yes := close c.yes true, no := close c.no false}
 
 /-- A nested opening uses the physical parent as its projection root.
     Parents precede fresh fields. Rebuild source paths in that order,
@@ -199,6 +200,27 @@ private def openedPlaces (body : Proc) (labels : Std.HashMap String String)
   for slot in body.slots do
     if let some n := names[slot.name]? then names := names.insert slot.name (project names n)
   return (names,aliases.map fun (n,i) => (project names n,i))
+
+/-- An update may leave the parent vacant and its fields in live slots.
+    Keep the parent's source spelling while walking those partitions. -/
+private def liveInputs (slots : Array Slot) (live : Check.Live)
+    (labels bySlot : Std.HashMap String String) (written shadowed : Std.HashSet String) :
+    List (String × Nat) := Id.run do
+  let mut names : Array (Option String) := #[]
+  let mut visible := []
+  for h : i in [:slots.size] do
+    let slot := slots[i]
+    let name? := bySlot[slot.name]? <|> do
+      if let some (parent,_) := slot.placeHome then
+        return (← names[parent]!) ++ "." ++ Identifier.short slot.name
+      guard (labels.contains slot.name || written.contains slot.name)
+      let name := Surface.Frame.inputLabel labels slot.name
+      guard (!shadowed.contains name)
+      return name
+    names := names.push name?
+    if let some name := name? then
+      if live[i]!.present == some true then visible := (name,i) :: visible
+  return visible.reverse
 
 def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
     (hole : Hole) (site : Compiler.Inspect.Site) : Result Reply := do
@@ -223,12 +245,7 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
   if let some live := site.live then
     let slots := body.slots.toArray
     let shadowed := Std.HashSet.ofList (aliases.map Prod.fst)
-    let available := body.slots.zipIdx.filterMap fun (s,i) => do
-      guard (live[i]!.present == some true)
-      if let some name := bySlot[s.name]? then return (name,i)
-      let name := Surface.Frame.inputLabel labels s.name
-      guard ((labels.contains s.name || ctx.names.contains s.name) && !shadowed.contains name)
-      return (name,i)
+    let available := liveInputs slots live labels bySlot ctx.names shadowed
     let places := Check.Places.ofSlots slots
     let actions := (decl.labelCleanup?.bind (·.lookup hole.marker)).getD []
     let closing ← closingAt ctx.src body actions logical
@@ -259,17 +276,34 @@ def frameReply (ctx : Context) (q : CheckedProc) (decl : Source.Declaration)
      ("exit",toJson (exit?.map fun ok => if ok then "ok" else "err"))]
   return {options,fields}
 
+private def valueApplication? (vars : List (String × Surface.Ty)) (callee : String)
+    (params : Array (String × Surface.Ty)) : Option String := do
+  let args ← params.toList.mapM fun (name,t) =>
+    (select name vars (fun actual => guard (actual == t))).map Prod.fst
+  return callee ++ "(" ++ String.intercalate ", " args ++ ")"
+
+private def valueConstructors (ctx : Context) (vars : List (String × Surface.Ty))
+    (types : Surface.TypeEnv) (ty : Surface.Ty) : List String := Id.run do
+  if types.ownerCount ty != 0 then return []
+  let mut pre := ""
+  if let .named n := ty then
+    let some spelling := ctx.typeName? n | return []
+    if types.isRecord ty then return (valueApplication? vars spelling (types.fields ty)).toList
+    pre := spelling ++ "."
+  return (types.alternatives ty).toList.filterMap fun (tag,params) =>
+    valueApplication? vars (pre ++ tag) (params.map fun t => ("",t))
+
 /-- Value expressions use the Surface solver's nominal types and shadowing.
     A machine word with a different domain is not a candidate. -/
-def valueReply (ctx : Context) (visible : List (String × String)) (v : Edits.Value) : Reply := Id.run do
+def valueReply (ctx : Context) (visible : List (String × Surface.Ty)) (v : Edits.Value) : Reply := Id.run do
   let ty := v.fn.result
   let range? := v.domain?.map fun d => (d.lower,d.upper)
-  let display := fun n => ctx.typeNames.getD n n
-  let spelling := ty.spelling
+  let display := ctx.display
   let vars := visible.mergeSort (·.1 < ·.1)
-  let mut names := vars.filterMap fun (n,t) => if t == spelling then some n else none
-  if spelling == "Bool" then names := names ++ ["false","true"]
+  let mut names := vars.filterMap fun (n,t) => if t == ty then some n else none
+  if ty == .named "Bool" then names := names ++ ["false","true"]
   if let some (lo,hi) := range? then names := names ++ (integerLiterals lo hi).map toString
+  names := names ++ valueConstructors ctx vars v.types ty
   let mut options : Array Suggestion := names.toArray.map fun text => {text}
   for c in ctx.peers do
     let some v := c.value? | continue
@@ -277,18 +311,16 @@ def valueReply (ctx : Context) (visible : List (String × String)) (v : Edits.Va
     if f.result != ty || !f.effects.isEmpty then continue
     let .function decl := f.decl.value | continue
     unless decl.params.all (·.mode == .value) do continue
-    let some args := f.params.toList.mapM (fun (name,t) =>
-      (select name vars (fun actual => guard (actual == t.spelling))).map Prod.fst) | continue
-    let text := c.spelling ++ "(" ++ String.intercalate ", " args ++ ")"
+    let some text := valueApplication? vars c.spelling f.params | continue
     let details := Thunk.mk fun _ =>
       let call := Json.mkObj [("procedure",toJson c.spelling),
-        ("parameters",toJson (f.params.map fun (name,t) => (name,display t.spelling))),
+        ("parameters",toJson (f.params.map fun (name,t) => (name,display t))),
         ("effects",toJson (ctx.effects.report c.worker []))]
       [("call",call)]
     options := options.push {text,details}
   let fields := Thunk.mk fun _ =>
     let bounds := range?.map fun (lo,hi) => [Surface.Driver.integerJson lo,Surface.Driver.integerJson hi]
-    let expected := Json.mkObj [("type",toJson (display spelling)),("bounds",toJson bounds)]
+    let expected := Json.mkObj [("type",toJson (display ty)),("bounds",toJson bounds)]
     [("expected",toJson [expected]),("visible",Json.mkObj (vars.map fun (n,t) => (n,toJson (display t))))]
   return ⟨options.toList,fields⟩
 

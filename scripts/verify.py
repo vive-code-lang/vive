@@ -102,7 +102,6 @@ def main():
     report=dict(inventory=100,dossiers=100,pros=47,cons=44,requirements=24,matrix=91,
                 compiler_negative_cases=len(compiler_cases),resource_ir_fixtures=len(fixtures()),arithmetic_checks=successful,
                 scope='Research integrity and arithmetic subset; full proposed semantics unimplemented')
-    (docs/'results/verification.json').write_text(json.dumps(report,indent=2)+'\n')
     from verify_domains import main as verify_numeric_domains
     domain_report = verify_numeric_domains()
     counts = ('native_valid_checks', 'native_sampled_traps', 'wasm_all_case_checks')

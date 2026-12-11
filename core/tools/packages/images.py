@@ -12,6 +12,11 @@ def physical_unit(header):
     return {field: value for field, value in header.items() if field in UNIT_FIELDS}
 
 
+def code_declarations(image):
+    return (d for file in image["headers"] for d in file["declarations"]
+            if d["header"]["words"][:1] == ["codes"])
+
+
 def code_rows(body):
     """Yield names, ordinals and typed values from a checked codes declaration."""
     head = body[0]["words"]
@@ -158,6 +163,16 @@ class Images:
                 header["logical"] = logical
             self.units[pkg.key] = header
         return self.units[pkg.key]
+
+    def native_catalog(self, pkg):
+        """Read worker origins and public code tables without loading a warm header."""
+        def collect():
+            header = self.header(pkg)
+            signatures = (m["signature"] for m in header["members"])
+            return dict(origins=[(d["name"], d["origin"], d["sourceName"] or d["name"]) for d in signatures],
+                        codes=[d for d in code_declarations(header) if len(d["header"]["words"]) == 4])
+
+        return self.store.derive("native-catalog", pkg.key, "header", collect)
 
     def logical_interfaces(self, packages):
         """Read imported names without decoding every dependency's physical workers."""

@@ -10,6 +10,9 @@ import sys
 
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
+sys.path.insert(0, str(CORE.parent))
+from core.tests.integration.reference_cases import Call, check_calls
+
 issuer,out=map(Path,sys.argv[1:])
 out.mkdir()
 def run(args):
@@ -36,6 +39,7 @@ stock=run([out/'stock',out/'cases.bin',out/'oracle.bin']).strip()
 cases=BytesIO((out/'cases.bin').read_bytes())
 oracle=BytesIO((out/'oracle.bin').read_bytes())
 selected=set()
+calls = []
 with (out/'reference.tsv').open('w') as reference:
     while length:=cases.read(1):
         raw=cases.read(length[0])
@@ -48,6 +52,12 @@ with (out/'reference.tsv').open('w') as reference:
         if (lo,hi,mid,index) in probes and key not in selected:
             print(lo,hi,mid,index,valid,digest,*raw,file=reference)
             selected.add(key)
+            args = ("hex:" + raw.hex(), lo, hi, mid, index)
+            attempts = int(valid and n != 0)
+            for deny in (-1, 0):
+                ok = valid and (deny < 0 or not attempts)
+                calls.append(Call("views", args, digest if ok else None, fuel=250_000,
+                                  deny=deny, attempts=attempts))
 source=HERE/'client.vive';bins=issuer/'.lake/build/bin'
 checked=run([bins/'vive','check',source])
 (out/'checked.stdout').write_text(checked)
@@ -56,7 +66,8 @@ run([os.environ.get('CC','clang-18'),'-O2','-std=c11','-fsanitize=address,undefi
      '-I',issuer/'runtime','-I',out,HERE/'native.c','-o',out/'native'])
 native=run([out/'native',out/'cases.bin',out/'oracle.bin']).strip()
 (out/'native-report.txt').write_text(native+'\n')
-reference=run(['lean','--run',HERE/'Reference.lean',source,out/'reference.tsv']).strip()
+observed = check_calls(source, calls, issuer)
+reference = f"{len(observed)} reference outcomes for anchored subranges and splits"
 bad=out/'retarget.vive'
 bad.write_text('import '+os.path.relpath(CORE/'std/utf8_view.vive',out)+"""
 proc bad in a:ref<Utf8String> b:ref<Utf8String> size?:word ok = size err =

@@ -100,7 +100,8 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
             w.write(ROOT / path, "vive/" + path)
         for pattern in ("runtime/*.[ch]", "std/*.vive", "std/native/*.vive", "std/vive.toml",
                         "packages/*/vive.toml", "packages/*/**/*.vive", "packages/*/**/*.h",
-                        "tools/__init__.py", "tools/packages/*.py", "tools/native_build_inputs.py"):
+                        "tools/__init__.py", "tools/packages/*.py", "tools/native_build_inputs.py",
+                        "tools/native_objects.py"):
             for path in sorted(CORE.glob(pattern)):
                 w.write(path, "vive/" + str(path.relative_to(CORE)))
         for path in ("LICENSE", "NOTICE"):

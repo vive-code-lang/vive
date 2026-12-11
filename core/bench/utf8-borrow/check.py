@@ -7,6 +7,9 @@ import sys
 
 here=Path(__file__).resolve().parent
 core=here.parents[1]
+sys.path.insert(0, str(core.parent))
+from core.tests.integration.reference_cases import Call, check_calls
+
 issuer,scan_history,range_history,out=map(Path,sys.argv[1:])
 out.mkdir()
 def run(args):
@@ -50,7 +53,19 @@ for name,flags in [('release',['-O3']),('sanitized',['-O2','-fsanitize=address,u
          here/'native.c',out/'scan.c',out/'views.c','-o',out/name])
     profiles[name]=run([out/name,scans,out/'validation.oracle',ranges,out/'views.oracle']).strip()
 assert profiles['release']==profiles['sanitized']
-reference=run(['lean','--run',here/'Reference.lean',source,out/'scan.tsv',range_history/'reference.tsv']).strip()
+calls = []
+for line in (out / "scan.tsv").read_text().splitlines():
+    code, _, *raw = map(int, line.split())
+    calls.append(Call("borrowed_scan", ("hex:" + bytes(raw).hex(),), code, fuel=250_000,
+                      attempts=0, owners=0, deny=0))
+scan_count = len(calls)
+for line in (range_history / "reference.tsv").read_text().splitlines():
+    lo, hi, mid, index, valid, result, *raw = map(int, line.split())
+    args = ("hex:" + bytes(raw).hex(), lo, hi, mid, index)
+    calls.append(Call("borrowed_views", args, result if valid else None, fuel=250_000,
+                      attempts=0, owners=0, deny=0))
+observed = check_calls(source, calls, issuer)
+reference = f"{scan_count} raw validation and {len(observed) - scan_count} raw range Reference results, zero allocations"
 refusals={}
 module='import '+os.path.relpath(core/'std/utf8_borrow.vive',out)+'\n'
 fixtures={
@@ -103,8 +118,17 @@ for name,(reason,body) in fixtures.items():
         proc=sp.run(args,text=True,capture_output=True)
         assert proc.returncode==1 and reason in proc.stderr.lower(),(name,mode,proc.stderr)
         refusals[name+'/'+mode]=proc.stderr.strip()
-proc=sp.run([bins/'nativeC','export',core/'std/utf8_borrow.vive','utf8_from_bytes','vive_raw'],text=True,capture_output=True)
-assert proc.returncode==1 and 'value entry needs a non-generic procedure' in proc.stderr,proc.stderr
+# Keep refusal-only slots local so the exporter reaches the anchored result.
+scoped = out / "scoped.vive"
+scoped.write_text(module + """proc scoped in src:bytes out?:BorrowedStr@src ok src out err src
+  locals valid:word error:word
+  call utf8_from_bytes src out valid error ?
+  return ok
+end
+""")
+run([bins / "vive", "check", scoped])
+proc = sp.run([bins / "nativeC", "export", scoped, "scoped", "vive_raw"], text=True, capture_output=True)
+assert proc.returncode == 1 and "'BorrowedStr' has no inline host layout" in proc.stderr, proc.stderr
 refusals['scoped_host']=proc.stderr.strip()
 programs={}
 for name in ('vive','nativeC'):

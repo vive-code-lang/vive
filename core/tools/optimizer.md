@@ -296,7 +296,9 @@ packet=hex:4f707573486561640102380180bb0000000000
 ./dev probe core/tests/fixtures/media/opus.vive opus_head "$packet" 0 18 --expect '{"status":"err","result":null}'
 ```
 
-For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, the result is null. In both reports, `match` should be true. The probe compares Reference with a public C entry compiled by `CC`. For workers that use saved words or thread launch, it also links [the frame runtime](../runtime/runtime.c). Use `--runtime DIR` to select the directory containing the headers and that source file. Like `vive run FILE NAME`, it accepts integers, decimals or `bits:WORD` for floats, `true` or `false`, `hex:` byte pairs and `span:` comma-separated words.
+For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, the result is null. In both reports, `match` should be true. Like `vive run FILE NAME`, the probe accepts integers, decimals or `bits:WORD` for floats, `true` or `false`, `hex:` byte pairs and `span:` comma-separated words.
+
+The probe compares Reference with a public C entry compiled by `CC`. For workers that use saved words or thread launch, it also links [the frame runtime](../runtime/runtime.c). Both `./dev probe` and `./dev opt probe` accept `--runtime DIR` to select the headers and `runtime.c` for this run. Pass it again when replaying a saved case. With `./dev probe --assembly`, the saved assembly uses the same headers.
 
 The probe compares the exit, scalar results on success and byte edits on either exit. It compares floating results bit for bit. For example, `0.0 / 0.0` can give quiet NaNs of opposite signs. A mismatch there can be a [permitted arithmetic result](../design/ieee/README.md). Bit transport must preserve the entire payload. On refusal it checks that every output pointer still holds the sentinel, even for a slot returned on both exits inside the program. See [named host results](../bench/host-results/README.md). An application with external providers may need its own oracle.
 
@@ -346,12 +348,18 @@ Use `--line N` to map a line in a value function or a framed procedure to checke
   --line 11 --assembly --expect '{"status":"ok","result":2}'
 ```
 
-The driver saves the generated Core, source map, checked snapshot, C and JSON report in a fresh directory. `--line`, `--assembly`, `--out-dir`, `--core-library` and `--calls` each request a mapped export. Use `--surface` alone to retain the same artifacts with default options. `--out-dir DIR` chooses the parent and `--save-case FILE.vir` sets the snapshot path.
+The driver saves the generated Core, source map, checked snapshot, C and JSON report in a fresh directory. `--line`, `--assembly`, `--out-dir`, `--core-library` and `--calls` each request a mapped export. Use `--surface` alone to retain the same artifacts with default options. `--out-dir DIR` chooses the parent and `--save-case FILE.vir` sets the snapshot path. Reported paths follow symbolic links in the temporary directory so they match Core’s source locations.
 
 If a tool fails, open `report.json` for the last `stage`, the tool's `exitCode` and any `diagnostic` it wrote to stderr. A completed comparison can still fail. Check `firstMismatch` and `firstDifference` alongside `reference` and `native`.
 
-Use `--core-library FILE` to supply a provider. For value functions, `--calls shared` retains helper boundaries. `--calls auto` reports the chosen strategy and reason in `callSelection`. The same field explains when the default strategy falls back to sharing. [Call planning](../../surface/CALL_SHARING.md)
+The entry and `--core-library` provider can name standard modules. From the checkout root, `./dev probe std.utf8 valid hex:c3a9 --core-library std/utf8.vive` calls the Surface function with the Core validator. Both executors return 1 for the UTF-8 encoding of é.
 
-With `--line N`, mapped comparisons include guard decisions and operand bounds from the same checked input as the probe. For a Core file or saved graph, `./dev opt probe FILE ROOT --through guards` adds these decisions under `solver.guards`. Use `--proc` and `--at` to select a worker and site. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`. The snapshot captures the resulting Core. To test a frontend change, rerun the probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
+For value functions, `--calls shared` retains helper boundaries. `--calls auto` reports the chosen strategy and reason in `callSelection`. The same field explains when the default strategy falls back to sharing. [Call planning](../../surface/CALL_SHARING.md)
+
+With `--line N`, `mappedInstructions` shows that line of the entry file. The full source map can include imported files. Comparisons in the entry worker include guard decisions and operand bounds from the same checked input as the probe. Replay a reported guard with `./dev opt replay SNAPSHOT --through guards --at PC`.
+
+For a shared helper, find its procedure name in `entry.vive`. Run `./dev opt replay SNAPSHOT --proc NAME --through guards --json` to read its comparisons under `solver.guards`. On a Core file or saved graph, `./dev opt probe FILE ROOT --through guards` adds these decisions to the execution report. Use `--proc` and `--at` to select a worker and site.
+
+The snapshot captures the resulting Core. To test a frontend change, rerun the probe from the authored source. `surfaceExportProcessNs` includes frontend launch and loading.
 
 Run `./dev check optimizer bounds` to exercise the optimizer tools and byte bounds in one build. Use `./dev check optimizer --match optimizer_replay.py` for [block edits and linked replay](../tests/integration/optimizer_replay.py) or `./dev check optimizer --match Decisions.lean` for optimizer decisions on the checked fixture. For Surface shifts, run `./dev check surface --test component.test_shifts`. See the [test map](../../docs/repository-architecture.md#test-locations-and-entry-points) and [Surface test guide](../../surface/TESTING.md).

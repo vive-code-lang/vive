@@ -4,13 +4,17 @@ from itertools import product
 import json
 import os
 from pathlib import Path
-import re
 import subprocess as sp
+import sys
 
 HERE=Path(__file__).resolve().parent
 CORE=HERE.parents[1]
 BIN=CORE/'.lake/build/bin'
 MAX=(1<<64)-1
+
+sys.path.insert(0, str(CORE.parent))
+from core.bench.host_oracle import observed_export
+from core.tests.integration.reference_cases import Call, check_calls, native_rows, owner_trace
 
 
 def checked_refusals(out):
@@ -37,11 +41,6 @@ end''','no implicit disposer')]
         assert p.returncode==1 and message in p.stderr,(name,p.stderr)
 
 
-def run(exe,rows):
-    tape=''.join(' '.join(map(str,row))+'\n' for row in rows)
-    return sp.check_output([exe],input=tape,text=True).splitlines()
-
-
 def ints(s):
     return list(map(int,s.split(','))) if s else []
 
@@ -65,10 +64,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--out',type=Path,required=True)
     out=parser.parse_args().out.resolve();out.mkdir(parents=True); source=HERE/'probe.vive'
     checked=sp.check_output([BIN/'vive','check',source],text=True);(out/'checked.stdout').write_text(checked)
-    unit=sp.check_output([BIN/'nativeC','export',source,'vector_trace','vive_retain'],text=True)
-    name=sp.check_output(['lean','--run',HERE.parent/'slice-match/query-only/Worker.lean',source,'vector_trace','decide'],text=True).strip()
-    pattern=rf'(static inline bool {name}\(const vv_ref_[0-9]+ \*restrict a0,[^\n]*\) \{{)'
-    observed,count=re.subn(pattern,r'\1\n  predicate_site(*a0);',unit);assert count==1,name
+    unit, observed = observed_export(CORE, source, "vector_trace", "vive_retain", "decide", "predicate_site")
     cc=os.getenv('CC','clang')
     for arm,code in [('pristine',unit),('observed',observed)]:
         sub=out/arm;sub.mkdir();(sub/'unit.c').write_text(code)
@@ -78,31 +74,30 @@ def main():
     sp.run([os.getenv('RUSTC','rustc'),'--edition=2021','-O',HERE/'stock.rs','-o',out/'stock'],check=True)
     cases=[(n,s,l,m) for n in (0,1,2,3,7,16,31) for s,l,m in product(range(3),sorted({0,1,3,n//2,n,n+1,MAX}),range(4))]
     trials=[(*c,-1) for c in cases]+[(n,2,n,3,d) for n in (0,7,16) for d in range(n+2)]
-    stock=run(out/'stock',cases); (out/'stock.tsv').write_text('\n'.join(stock)+'\n')
+    stock=native_rows(out/'stock',cases); (out/'stock.tsv').write_text('\n'.join(stock)+'\n')
     for c,s in zip(cases,stock,strict=True): assert int(s)==model(*c)[0],(c,s)
-    outcomes={arm:run(out/arm/'native',trials) for arm in ('pristine','observed')}
+    outcomes={arm:native_rows(out/arm/'native',trials) for arm in ('pristine','observed')}
     for arm,data in outcomes.items(): (out/(arm+'.tsv')).write_text('\n'.join(data)+'\n')
     (out/'cases.tsv').write_text(''.join(' '.join(map(str,c))+'\n' for c in trials))
-    refs=[];addresses=refusals=0
-    for i,(case,plain,seen) in enumerate(zip(trials,outcomes['pristine'],outcomes['observed'],strict=True)):
+    calls = []
+    addresses = refusals = 0
+    for case, plain, seen in zip(trials, outcomes['pristine'], outcomes['observed'], strict=True):
         n,shape,limit,mode,deny=case; reads,kept,physical=seen.split('|');p_reads,p_kept,p_physical=plain.split('|')
         assert not p_reads and (p_kept,p_physical)==(kept,physical),(case,plain,seen)
-        ok,digest,attempts,*raw=physical.split();events=[tuple(map(int,e.split(','))) for e in raw]
+        ok, digest, attempts, events = owner_trace(physical)
         h,survivors,prior,all_events=model(n,shape,limit,mode)
         valid=not 0<=deny<=n
         if valid:
-            assert (int(ok),int(digest),int(attempts))==(1,h,n+1),(case,seen)
+            assert (ok,digest,attempts)==(1,h,n+1),(case,seen)
             assert ints(reads)==prior and ints(kept)==survivors and events==all_events,(case,seen)
             addresses+=len(prior)
         else:
-            assert (int(ok),int(digest),int(attempts))==(0,0,deny+1) and not reads and not kept,(case,seen)
+            assert (ok,digest,attempts)==(0,0,deny+1) and not reads and not kept,(case,seen)
             assert sorted(events)==sorted(e for e in all_events if e[0]<deny),(case,events)
             refusals+=1
-        if i%29==0 or deny>=0 and n==7:
-            options=[] if deny<0 else ['--deny-allocation',str(deny)]
-            ref=json.loads(sp.check_output([BIN/'nativeC','reference',source,'vector_trace',*map(str,case[:4]),*options]))
-            assert ref==dict(status='ok' if valid else 'err',result=h if valid else None),(case,ref)
-            refs.append(dict(case=case,output=ref))
+        calls.append(Call("vector_trace", case[:-1], h if valid else None, deny=deny))
+    answers = check_calls(source, calls, CORE)
+    refs = [dict(case=case, output=answer) for case, answer in zip(trials, answers, strict=True)]
     (out/'reference.json').write_text(json.dumps(refs)+'\n')
     checked_refusals(out)
     result=dict(stock=len(stock),trials=len(trials),original_predicate_addresses=addresses,refusals=refusals,references=len(refs),static_refusals=2)

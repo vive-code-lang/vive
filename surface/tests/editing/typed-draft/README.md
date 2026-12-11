@@ -7,10 +7,10 @@ already checked root function. Pass the one-based Unicode position of
 selects the whole conditional expression. Payloads with nested braces are unsupported.
 The reply identifies the exact half-open codepoint range of the existing
 payload and the pending result obligation (`Bool` or a declared numeric domain).
-It lexes the same captured source as the checked authoring-site query, rather
-than matching the expression text. It does not parse an unfinished expression,
-write source, infer a fix, or exercise provider operations. An unfinished
-preview is metadata, not an executable hole or permission to edit.
+The compiler reports the checked scope of the selected statement. The preview
+uses tokens from that same source snapshot to locate the payload. It leaves
+the source and provider untouched. To validate and publish a candidate, pass
+the completed body and the same revision to the ordinary writer.
 
 Run the preview on the [byte client](../../stdlib/bytes/client.vive) after building the checkout’s Core and Surface tools.
 

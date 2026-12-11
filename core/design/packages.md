@@ -317,6 +317,10 @@ For files, projects and archives, `signature` and calls to a named entry
 print one compact JSON object. Pipe it through `python3 -m json.tool` to
 indent the report.
 
+If the package sources and the module `packet` each publish `valid`,
+`signature` lists both. Use `--entry valid` for the procedure from
+`[package].sources` and `--entry packet.valid` for the module member.
+
 ```sh
 packet=core/tests/integration/packages/mixed
 ./vive package run "$packet" --entry packet.accept --inputs hex:01000000 0
@@ -328,6 +332,12 @@ packet=core/tests/integration/packages/mixed
 ```
 
 The first call returns `{"status":"ok","result":1}`. The reader found the little-endian word 1 at offset 0. The short buffer returns `{"status":"ok","result":0}` because `valid` handles the short read and returns false. `signature` shows the policy’s source parameters and result. For `packet.accept` it shows the caller’s frame and both exit masks. Omit `--entry` to list public callables. The same queries work on the packed archive without the source files. A frame shows local nominal types by name and imported types by their defining module. For example, `wire.Utf8Key@packet` is a key anchored to `packet`. Substitute your local import alias for `wire` when writing the call. `inspect` shows its checked Core representation. Reference execution needs the reachable checked bodies, including those in dependencies.
+
+For a value function with a stored implementation header, `declaration`
+locates the implementation in both the source package and its archive.
+For example, `packet.valid` points to `packets@1/policy.vive`, line 2,
+column 12. Its parameter types and result come from the shared
+[`packet` interface](../tests/integration/packages/mixed/interface.vive).
 
 Use `./vive surface run "$packet" --entry packet.valid --inputs hex:01000000 0`
 to read `{"status":"ok","value":true}`. This form takes [typed inputs](../../surface/BUILDING.md#call-a-package-function-by-its-declared-types)
@@ -4068,6 +4078,11 @@ cache. Clients with current inputs can read concurrently. By default, each pair 
 manifest and compiler paths has its own database and writer lock. A
 long build in one checkout does not delay a commit in another or keep
 that checkout's write-ahead log open.
+
+On first use, the driver caches worker source names and public `codes`
+tables from each package's checked declarations. Repeated C generation
+can read these records without loading every procedure signature.
+Replacing a package's checked declarations invalidates its records.
 
 To share work across checkouts, use the same compiler installation and cache.
 Stage the base once. Choose `--seed-from` for a checkout that will serve as

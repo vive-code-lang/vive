@@ -2,7 +2,7 @@
 """Replay frozen count iteration and explicit while controls; no tokenization."""
 import argparse
 from copy import deepcopy
-from functools import lru_cache
+from functools import cache
 from importlib import import_module
 import json
 import os
@@ -88,10 +88,14 @@ def git_read(*argv):
     return result.stdout
 
 
-@lru_cache(maxsize=32)
+@cache
+def frozen_text(revision, path):
+    return git_read('show', revision + ':' + path)
+
+
 def frozen(path):
     require(path in FREEZES, 'unregistered frozen packet input')
-    return git_read('show', FREEZES[path] + ':' + path)
+    return frozen_text(FREEZES[path], path)
 
 
 def contracts():
@@ -100,8 +104,8 @@ def contracts():
     refusals = decode(frozen(HERE + 'rejections.json'))
     migration = decode(frozen(HERE + 'resource-dependency.json'))
     dependency = migration['dependency']
-    before = git_read('show', dependency['original_revision'] + ':' + dependency['path'])
-    after = git_read('show', dependency['reviewed_revision'] + ':' + dependency['path'])
+    before = frozen_text(dependency['original_revision'], dependency['path'])
+    after = frozen_text(dependency['reviewed_revision'], dependency['path'])
     marker = 'import storage\n\n'
     require(before.startswith(marker), 'resource dependency lacks the reviewed legacy marker')
     same(before[len(marker):], after, 'resource dependency migration changes procedure bodies')
@@ -156,13 +160,17 @@ def contexts(f):
     return result
 
 
-def units(f):
+def context_units(context):
     return [dict(context=context['id'], id=context['id'] + '-' + entry + '-' + style,
                  entry=entry, style=style, host=context['host'], outputs=context['outputs'],
                  provider=context['provider'], rows=[deepcopy(row) for row in context['rows']
                                                      if row['entry'] == entry])
-            for context in contexts(f) for entry in dict.fromkeys(row['entry'] for row in context['rows'])
+            for entry in dict.fromkeys(row['entry'] for row in context['rows'])
             for style in STYLES]
+
+
+def units(f):
+    return [item for context in contexts(f) for item in context_units(context)]
 
 
 def reference_inputs(item):
@@ -258,9 +266,9 @@ def check_declaration(interface, item):
 def provider_files(f, relative, *, verify_worktree=False):
     host = f['packet']['host_diagnostic']
     spec = host['provider']
-    original = git_read('show', spec['revision'] + ':' + spec['path'])
+    original = frozen_text(spec['revision'], spec['path'])
     if verify_worktree:
-        same(git_read('show', spec['host_revision'] + ':' + spec['host_path']),
+        same(frozen_text(spec['host_revision'], spec['host_path']),
              (ROOT / spec['host_path']).read_text(), 'frozen host source changed')
     old = 'import ../../../../core/bench/defradb-ordering/host.vive\n'
     require(original.count(old) == 1, 'ambiguous original provider import')
@@ -275,14 +283,14 @@ def provider_files(f, relative, *, verify_worktree=False):
         result.append(dict(id=group, path='$RUN_ROOT/providers/' + group + '/provider.vive', text=text))
     resource = next(row['provider'] for row in f['refusals']['cases']
                     if row['id'] == 'resource-composition')
-    original = git_read('show', resource['revision'] + ':' + resource['path'])
+    original = frozen_text(resource['revision'], resource['path'])
     old = 'import ../exit-policy-foreign.vive\n'
     require(original.count(old) == 1, 'ambiguous resource provider import')
     target = 'surface/tests/resources/exit-policy-foreign.vive'
     if verify_worktree:
         reviewed = f['resource_dependency']['dependency']
         same(target, reviewed['path'], 'resource dependency selected another path')
-        same(git_read('show', reviewed['reviewed_revision'] + ':' + target), (ROOT / target).read_text(),
+        same(frozen_text(reviewed['reviewed_revision'], target), (ROOT / target).read_text(),
              'resource provider dependency changed')
     result.append(dict(id='resource', path='$RUN_ROOT/providers/resource/provider.vive',
         text=original.replace(old, 'import ' + posixpath.relpath(target, relative + '/providers/resource') + '\n', 1)))
@@ -316,7 +324,7 @@ def obligations(tools, f, *, native=False):
         for entry in dict.fromkeys(row['entry'] for row in context['rows']):
             add(context['id'] + '-api-' + entry, [*command, 'api', source, '--entry', entry, *options],
                 'api', context=context, entry=entry)
-        for item in [row for row in units(f) if row['context'] == context['id']]:
+        for item in context_units(context):
             directory = '$RUN_ROOT/' + item['id']
             generated = directory + '/generated.vive'
             add(item['id'] + '-emit', [*command, 'emit-core-export', source, '--entry', item['entry'],
@@ -378,7 +386,7 @@ def provider_sources(f, fixtures, provider):
                       else (f['resource_dependency']['dependency']['path'],
                             f['resource_dependency']['dependency']['reviewed_revision']))
     return [[fixture['path'], fixture['text']],
-            ['$VIVE_ROOT/' + path, git_read('show', revision + ':' + path)]]
+            ['$VIVE_ROOT/' + path, frozen_text(revision, path)]]
 
 
 def validate_actor(spec, row, f, artifact, apis):
@@ -476,9 +484,10 @@ def validate_report(data, f=None):
         scalar_Reference_processes=228, host_Reference_processes=8,
         native=480, builds=80, refusals=37, actors=1064), 'changed finite cohort')
     same(sorted(data['source_objects']), sorted(set(DEPENDENCIES) - set(INITIALIZERS)), 'missing execution source objects')
-    for path, oid in data['source_objects'].items():
-        same(git_read('rev-parse', data['source_revision'] + ':' + path).strip(), oid,
-             'wrong recorded execution source object: ' + path)
+    names = [data['source_revision'] + ':' + path for path in data['source_objects']]
+    objects = git_read('rev-parse', *names).splitlines()
+    for path, oid in zip(data['source_objects'], objects, strict=True):
+        same(oid, data['source_objects'][path], 'wrong recorded execution source object: ' + path)
     same(git_read('diff', data['core_tools_built_from'], data['source_revision'], '--', 'core'), '',
          'actual tool build differs from guarded Core')
     guards = data['git_commands']
@@ -532,17 +541,18 @@ def validate_report(data, f=None):
         validate_actor(spec, row, f, artifact, apis)
         if item:
             prefix = '$RUN_ROOT/' + item['id'] + '/'
-            if spec['kind'] == 'snapshot':
+            if spec['kind'] == 'emit':
+                same(files[prefix + 'generated.vive']['text'], artifact['core'], 'changed emitted Core file')
+                same(decode(files[prefix + 'source-map.json']['text']), artifact['map'], 'changed source map')
+                same(decode(files[prefix + 'inputs.json']['text']), reference_inputs(item), 'changed Reference input tape')
+                same(files[prefix + 'observer.rs']['text'], render_observer(item), 'changed native observer')
+            elif spec['kind'] == 'snapshot':
                 sources = [[prefix + 'generated.vive', artifact['core']]]
                 if item['host']:
                     sources.extend(provider_sources(f, data['fixtures'], item['provider']))
                 same(decode(row['stdout'])['sources'], sources,
                      'generated snapshot source closure differs')
-            same(files[prefix + 'generated.vive']['text'], artifact['core'], 'changed emitted Core file')
-            same(decode(files[prefix + 'source-map.json']['text']), artifact['map'], 'changed source map')
-            same(decode(files[prefix + 'inputs.json']['text']), reference_inputs(item), 'changed Reference input tape')
-            same(files[prefix + 'observer.rs']['text'], render_observer(item), 'changed native observer')
-            if spec['kind'] == 'export':
+            elif spec['kind'] == 'export':
                 same(files[prefix + 'generated.rs']['text'], row['stdout'], 'native export/file mismatch')
                 same(artifact['rust'], row['stdout'], 'retained native export changed')
         elif spec['kind'] == 'provider':

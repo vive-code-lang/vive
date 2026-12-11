@@ -41,29 +41,35 @@ class PackageSignatures(PackageCase):
             source = shutil.copytree(ROOT / 'core/tests/integration/packages/mixed', folder / 'packet')
             rows = self.invoke(folder, 'signature', source)['signatures']
             self.assertEqual([r['name'] for r in rows], ['packet.accept', 'packet.valid'])
-            physical, _ = rows
+            physical, logical = rows
             self.assertEqual(physical['declaration']['file'], 'packets@1/client.vive')
             self.assertEqual(physical['frame']['err'], ['input:bytes', 'index:word'])
+            self.assertEqual(logical['declaration'], {'file': 'packets@1/policy.vive', 'line': 2, 'column': 12})
             valid = self.invoke(folder, 'contract', source, '--entry', 'packet.valid')
             archive = folder / 'packet.vpkg'
             self.invoke(folder, 'pack', source, '-o', archive)
             shutil.rmtree(source)
             report = self.invoke(folder, 'signature', archive, '--entry', 'packet.accept')
             self.assertEqual(report['signatures'], [physical])
+            report = self.invoke(folder, 'signature', archive, '--entry', 'packet.valid')
+            self.assertEqual(report['signatures'], [logical])
             self.assertEqual(self.invoke(folder, 'contract', archive, '--entry', 'packet.valid'),
                              valid)
             missing = self.invoke(folder, 'run', archive, '--entry', 'packet.valid',
                                   '--inputs', 'hex:01', '0', expected=1)
             self.assertIn("--body 'packet.valid'", missing)
 
-    def test_private_body_selector_survives_a_mixed_package(self):
+    def test_mixed_archive_keeps_public_names_and_private_body_selectors(self):
         with workspace() as folder:
             (folder / 'vive.toml').write_text('[package]\nname="mix"\nversion="1"\nsources=["lib.vive"]\n'
                 '[[module]]\nname="tags"\nsurface=["tags.vive"]\n[exports]\na="vive_a"\nb="vive_b"\n')
-            (folder / 'tags.vive').write_text('module tags; pub domain Tag=word;')
-            (folder / 'lib.vive').write_text('private fn bump(n:word): word = n + 1\n'
+            (folder / 'tags.vive').write_text('module tags; pub a(n:word) -> word => n;')
+            (folder / 'lib.vive').write_text('private record Scratch item:word derive zero\n'
+                'private fn bump(n:word): word = n + 1\n'
                 'fn a(n:word): word = bump(n)?\nfn b(n:word): word = bump(n)?\n')
             worker, = self.invoke(folder, 'calls', folder, '--entry', 'a')['nodes']['a']['calls']
+            rows = self.invoke(folder, 'signature', folder)['signatures']
+            self.assertEqual([row['name'] for row in rows], ['a', 'b', 'tags.a'])
             archive = folder / 'mix.vpkg'
             pack = ('pack', folder, '-o', archive, '--body', 'a')
             run = ('run', archive, '--entry', 'a', '--inputs', '5')
@@ -71,6 +77,10 @@ class PackageSignatures(PackageCase):
             self.assertIn(worker, self.invoke(folder, *run, expected=1))
             self.invoke(folder, *pack, '--body', worker)
             self.assertEqual(self.invoke(folder, *run)['result'], 6)
+            (folder / 'lib.vive').unlink()
+            (folder / 'tags.vive').unlink()
+            for row in rows:
+                self.assertEqual(self.invoke(folder, 'signature', archive, '--entry', row['name'])['signatures'], [row])
 
     def test_package_frames_show_local_and_imported_nominals_with_their_anchors(self):
         with workspace() as folder:
@@ -147,6 +157,26 @@ class PackageSignatures(PackageCase):
             row = next(x for x in expected['signatures'] if x['name'] == 'extrema.choose')
             self.assertEqual(self.projection(dict(request, entry='extrema.choose'), folder),
                              {'signatures': [row]})
+
+    def test_dotted_frame_suggests_a_call_through_the_default_import_alias(self):
+        with workspace() as folder:
+            manifest = folder / 'vive.toml'
+            source = folder / 'lib.vive'
+            manifest.write_text('[package]\nname="tools"\nversion="1"\n'
+                                '[[module]]\nname="bits.lanes"\nsurface=["lib.vive"]\n')
+            source.write_text('module bits.lanes; pub fn advance(x:word) -> y:word { y = x + 1; }')
+            entry = 'bits.lanes.advance'
+            row, = self.invoke(folder, 'signature', folder, '--entry', entry)['signatures']
+            archive = folder / 'tools.vpkg'
+            self.invoke(folder, 'pack', folder, '--body', entry, '-o', archive)
+            manifest.write_text('[package]\nname="client"\nversion="1"\n'
+                                '[dependencies]\ntools={artifact="tools.vpkg"}\n'
+                                '[[module]]\nname="caller"\nsurface=["lib.vive"]\n')
+            binding = next(call['text'] for call in row['calls'] if call['form'] == 'binding')
+            source.write_text('module caller; import bits.lanes;\n'
+                              f'pub fn one(x:word) -> y:word {{ {binding}; }}')
+            self.assertEqual(self.invoke(folder, 'signature', archive, '--entry', entry)['signatures'], [row])
+            self.assertEqual(self.invoke(folder, 'run', folder, '--entry', 'caller.one', '--inputs', '40')['result'], 41)
 
     def test_dotted_local_module_keeps_its_forwarded_grant_in_both_manifest_orders(self):
         with workspace() as folder:
@@ -465,6 +495,8 @@ class PackageSignatures(PackageCase):
 
     def test_source_and_root_artifact_queries_match_after_source_removal(self):
         expected = json.loads((PACKET / 'EXPECTED.json').read_text())
+        # The full image also retains the header of the concrete implementation.
+        expected['signatures'][0]['declaration'] = {'file': 'scheme_library@1/source.vive', 'line': 7, 'column': 5}
         with workspace() as folder:
             library = folder / 'library'
             library.mkdir()

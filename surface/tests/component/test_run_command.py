@@ -105,6 +105,13 @@ class RunCommand(unittest.TestCase):
             for bad in ('bits:4294967296', '-'):
                 self.assertEqual(subprocess.run([*run, bad, '1'], capture_output=True).returncode, 2)
 
+            (Path(cwd) / 'vive.toml').write_text('[package]\nname="floats"\nversion="1"\n'
+                                                 '[[module]]\nname="floats"\ncore=["pair.vive"]\n')
+            out = json.loads(subprocess.check_output([
+                ROOT / 'vive', 'surface', 'run', cwd, '--inputs', '-1.0000000596046447753906250001e0',
+                '-0.0e+3', '--entry', 'floats.pair']))
+            self.assertEqual(out['result'], [0xbf800001, 1 << 63])
+
     def test_reference_with_no_scratch_directory(self):
         with tempfile.TemporaryDirectory() as cwd:
             env = dict(os.environ, TMPDIR=str(Path(cwd) / 'missing'))

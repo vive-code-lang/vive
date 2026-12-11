@@ -14,7 +14,7 @@
   "main": "./extension.cjs",
   "activationEvents": ["onLanguage:vive"],
   "capabilities": { "untrustedWorkspaces": { "supported": false } },
-  "files": ["extension.cjs", "node_modules/**", "syntaxes/**", "LICENSE", "NOTICE"],
+  "files": ["extension.cjs", "node_modules/**/!(*.d.ts)", "syntaxes/**", "LICENSE", "NOTICE"],
   "categories": ["Programming Languages"],
   "contributes": {
     "configuration": {

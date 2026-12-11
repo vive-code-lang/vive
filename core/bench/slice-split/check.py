@@ -14,7 +14,7 @@ BIN = CORE/".lake/build/bin"
 MAX = (1 << 64)-1
 
 sys.path.insert(0, str(CORE.parent))
-from core.bench.host_oracle import borrowed_export
+from core.bench.host_oracle import observed_export
 from core.tests.integration.reference_cases import Call, check_calls, native_rows, trace_events
 
 
@@ -62,7 +62,7 @@ def cases_and_denials():
 def check(tmp, sanitize, src=None, rust_source=None, corpus=cases_and_denials):
     src = src or receiver(tmp)
     sp.run([BIN/"vive","check",src],check=True)
-    source, observed = borrowed_export(CORE, src, "split_trace", "vive_split",
+    source, observed = observed_export(CORE, src, "split_trace", "vive_split",
                                        "predicate", "observed_predicate")
     flags = ["-fsanitize=address,undefined","-fno-sanitize-recover=all"] if sanitize else []
     for name, text in [("pristine",source),("observed",observed)]:

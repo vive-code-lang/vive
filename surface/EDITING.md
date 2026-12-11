@@ -259,8 +259,9 @@ Use a [signature query](README.md#find-how-to-call-a-procedure) for call syntax.
 
 To follow a standard library call into its provider, use the same module
 and file spellings as [`signature`](BUILDING.md#inspect-a-call). A local
-`std/search.vive` takes precedence. With the bundled library, the first
-command shows the value function and the second shows its Core provider.
+`std/search.vive` takes precedence. Write `./std/search.vive` to require
+the local file, including with `--core-library`. With the bundled library,
+the first command shows the value function and the second shows its Core provider.
 
 ```sh
 ./vive context std.search --entry lower
@@ -342,7 +343,7 @@ The editors share an advisory lock within a checkout. They stage and synchronize
 | The process stops or its reply is lost | Read the destination files and inspect again. A replacement can be visible before its reply. An abrupt exit can leave a `.NAME.edit-*` temporary beside a source file. |
 | `status: applied` with `durability: unconfirmed` | The rename succeeded and directory synchronization failed. Check the visible file before retrying. |
 
-The single-body writer requires a regular entry file with one hard link and refuses a symlink as the entry. Separate checkouts have separate locks. Coordinate writes to shared source files.
+Read-only `context` accepts a regular entry with multiple hard links, as in some Python wheel installations. The single-body writer requires a regular entry file with one hard link and refuses a symlink as the entry. Separate checkouts have separate locks. Coordinate writes to shared source files.
 
 ## Independent checks
 

@@ -38,20 +38,22 @@ def reader(lake="lake"):
     return [executable] if executable else [lake, "-q", "exe", "referenceCases"]
 
 
-def positional_calls(source, calls):
+def positional_calls(source, calls, *, counts=False):
     """Prepare a reader and its stdin, one procedure and its arguments per line."""
     lines = (json.dumps([name, *map(str, args)]) for name, args in calls)
-    return [*reader(), "calls", source], "".join(line + "\n" for line in lines).encode()
+    return [*reader(), "counts" if counts else "calls", source], "".join(line + "\n" for line in lines).encode()
 
 
 @dataclass(frozen=True)
 class Call:
     name: str
     args: tuple[int | str, ...]
-    result: int | None
+    result: int | list[int] | None
     after: bytes | None = None
     fuel: int | None = None
     deny: int = -1  # Native history fixtures use -1 for no allocation refusal.
+    attempts: int | None = None
+    owners: int | None = None
 
     def run_args(self):
         args = self.args
@@ -62,19 +64,26 @@ class Call:
         return args
 
 
-def observe_calls(source, calls, core):
-    command, data = positional_calls(source, calls)
+def observe_calls(source, calls, core, *, counts=False):
+    command, data = positional_calls(source, calls, counts=counts)
     rows = subprocess.check_output(command, input=data, cwd=core).splitlines()
     return [json.loads(row) for row in rows]
 
 
 def check_calls(source, calls, core):
-    """Check typed results and byte images. Return the observations in input order."""
-    rows = observe_calls(source, ((c.name, c.run_args()) for c in calls), core)
+    """Check each result, byte image and requested allocation or owner count in input order."""
+    counts = any(c.attempts is not None or c.owners is not None for c in calls)
+    rows = observe_calls(source, ((c.name, c.run_args()) for c in calls), core, counts=counts)
     for call, got in zip(calls, rows, strict=True):
         expected = {"status": "err" if call.result is None else "ok", "result": call.result}
         if call.after is not None:
             expected["mutableBytes"] = [list(call.after)]
+        if counts:
+            for key, want in (("allocationsAttempted", call.attempts), ("ownersCreated", call.owners)):
+                if want is None:
+                    del got[key]
+                else:
+                    expected[key] = want
         assert got == expected, (call.name, call.run_args(), expected, got)
     return rows
 
@@ -100,17 +109,21 @@ def owner_trace(row):
     return int(status), int(digest), int(attempts), trace_events(events)
 
 
-def check_owner_calls(core, source, entry, host, trials, expected, *, fuel=None):
+def check_owner_rows(core, source, entry, rows, trials, expected, *, fuel=None):
     """Check native allocation traces and replay the same calls and refusals in Reference."""
     calls = []
-    for trial, row in zip(trials, native_rows(host, trials), strict=True):
+    for trial, row in zip(trials, rows, strict=True):
         args, deny = trial[:-1], trial[-1]
         want = expected(args, deny)
         assert owner_trace(row) == want, (entry, trial, row, want)
         ok, digest, _, _ = want
         calls.append(Call(entry, args, digest if ok else None, fuel=fuel, deny=deny))
-    check_calls(source, calls, core)
-    return len(calls)
+    return check_calls(source, calls, core)
+
+
+def check_owner_calls(core, source, entry, host, trials, expected, *, fuel=None):
+    rows = native_rows(host, trials)
+    return len(check_owner_rows(core, source, entry, rows, trials, expected, fuel=fuel))
 
 
 class ByteView:

@@ -7,7 +7,9 @@ import shutil
 import subprocess
 import sys
 
-from ..native_build_inputs import LinkerInputs, compiler_environment, driver_inputs, linker_environment, read_dependencies
+from ..native_build_inputs import (
+    LinkerInputs, compiler_environment, driver_inputs, driver_sources, linker_environment, read_dependencies,
+)
 from .cache import file_stamps, files_current, metadata_key, stamp
 from .compiler import execute
 from .manifest import SDK_ROOT, STDLIB, encode
@@ -16,7 +18,6 @@ RUNTIME = SDK_ROOT / "runtime"
 # A worker can occupy different positions in different archives. Do not embed
 # its temporary unit number in the object file.
 GENERATED_INPUT = ("-x", "c", "-")
-NATIVE_SOURCES = (".c", ".C", ".cc", ".cpp", ".cxx", ".m", ".mm", ".S")
 
 
 def apple_target(target):
@@ -88,8 +89,7 @@ class Toolchain:
         root = packages[-1]
         self.args = args
         link_options, self.link_key = driver_options(args.ldflag)
-        self.link_sources = {str(Path(s)) for s in link_options | set(map(str, args.provider_object))
-                             if not s.startswith("-") and s.endswith(NATIVE_SOURCES)}
+        self.link_sources = driver_sources(link_options | set(map(str, args.provider_object)))
         if args.kind != "static" and (paths := linker_environment()):
             self.link_key = [self.link_key, paths]
         self.linux = "linux" in args.target if args.target else sys.platform == "linux"

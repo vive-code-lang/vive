@@ -7,18 +7,21 @@ import sys
 import tempfile
 import time
 
+from core.tools import input_parser
+
 
 def parse_probe(prog, args, argv):
-    parser = argparse.ArgumentParser(prog=prog)
+    parser = input_parser(prog)
     parser.add_argument('file', help='Vive source or saved .vir case')
     parser.add_argument('root', nargs='?', help='procedure name, inferred from a .vir case')
     parser.add_argument('words', nargs='*')
     parser.add_argument('--without', action='append', default=[])
+    parser.add_argument('--runtime', type=Path, metavar='DIR', help='Vive C headers and runtime.c for this probe')
     parser.add_argument('--benchmark', help='also time a named suite workload against C++ and Rust')
     export = parser.add_argument_group('source mapping', 'Each option requests a mapped source export.')
     export.add_argument('--surface', action='store_true', help='retain the lowered Core and source map')
     export.add_argument('--calls', choices=('inline', 'shared', 'auto'), help='Surface helper lowering')
-    export.add_argument('--core-library', type=Path, help='Core provider for the Surface entry')
+    export.add_argument('--core-library', help='Core provider for the Surface entry')
     export.add_argument('--out-dir', type=Path, help='parent directory for the probe artifacts')
     export.add_argument('--line', type=int, help='show Core instructions mapped to this source line')
     export.add_argument('--assembly', action='store_true', help='retain compiler assembly')
@@ -40,6 +43,8 @@ def core_command(binary, args, source, entry, snapshot, c_file=None):
     command = [binary, 'opt', 'probe', source]
     if entry:
         command.append(entry)
+    if args.runtime:
+        command.extend(['--runtime', args.runtime])
     if args.line is not None:
         command.extend(['--through', 'guards'])
     for name in args.without:
@@ -70,11 +75,14 @@ def run_probe(root, binary, lake, args, env):
 
 
 def surface_probe(root, binary, args, env):
-    source = Path(args.file).resolve()
+    from surface.tools.native_frontend import entry_path
+
+    cwd = Path.cwd()
+    source = entry_path(args.file, cwd).resolve()
     parent = args.out_dir.resolve() if args.out_dir else None
     if parent:
         parent.mkdir(parents=True, exist_ok=True)
-    directory = Path(tempfile.mkdtemp(prefix='vive-probe-', dir=parent))
+    directory = Path(tempfile.mkdtemp(prefix='vive-probe-', dir=parent)).resolve()
     print(f'Probe artifacts in {directory}', file=sys.stderr)
     core = directory/'entry.vive'
     mapping = directory/'source-map.json'
@@ -86,7 +94,7 @@ def surface_probe(root, binary, args, env):
         report['expected'] = args.expect
     options = ['--calls', report['calls']]
     if args.core_library:
-        report['provider'] = str(args.core_library.resolve())
+        report['provider'] = str(entry_path(args.core_library, cwd).resolve())
         options.extend(['--core-library', report['provider']])
     command = [root/'surface/vive', 'emit-core-export', source, '--entry', args.root,
                '--output', core, '--map', mapping, *options]
@@ -112,11 +120,12 @@ def surface_probe(root, binary, args, env):
             report['callSelection'] = mapped['call_selection']
         if args.line is not None:
             lines = core.read_text().splitlines()
+            # Value exports use a short name or omit it. Frames use the full path.
+            origins = {None, mapped['source'], str(source)}
             report['mappedInstructions'] = [
                 dict(row, instruction=lines[row['core_line']-1].strip())
-                for row in mapped['mappings'] if row['line'] == args.line
-                and (not row.get('source') or Path(row['source']).resolve() == source
-                     or row['source'] == source.name)]
+                for row in mapped['mappings']
+                if row['line'] == args.line and row.get('source') in origins]
         command = core_command(binary, args, core, mapped['core_entry'], snapshot, c_file)
         # A mismatch exits with an error and includes both observations on stdout.
         result = run('core-probe', command, check=False)
@@ -136,7 +145,8 @@ def surface_probe(root, binary, args, env):
                                     'leftUpper': guard['left']['upper'], 'rightUpper': guard['right']['upper']}
         if args.assembly:
             assembly = directory/'entry.s'
-            run('assembly', [env['CC'], '-std=c11', '-O3', '-I', root/'core/runtime',
+            runtime = args.runtime or root/'core/runtime'
+            run('assembly', [env['CC'], '-std=c11', '-O3', '-pthread', '-I', runtime,
                              '-S', c_file, '-o', assembly])
             report['assembly'] = str(assembly)
         report['stage'] = 'complete'

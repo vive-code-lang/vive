@@ -16,6 +16,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     __package__ = "tools.packages"
 
+from .. import input_parser
 from .admission import admit, installed_wheel, source_request, wheel_identity
 from .cache import CacheRace, Store, publish, stamp
 from .compiler import package_compiler, write
@@ -78,10 +79,10 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     stats["check_seconds"] = time.perf_counter() - args.started
     if args.action == "signature":
         header = images.header(root)
-        frames = signature_frames(root.identity, header, args.entry)
+        frames, sites = signature_headers(root.identity, header, args.entry)
         logical = images.logical_interfaces(packages) if frames else header.get("logical", {})
         query = dict(identity=root.identity, logical=logical, entry=args.entry,
-                     templates=header.get("templates", []), frames=frames)
+                     templates=header.get("templates", []), frames=frames, valueSites=sites)
         return session.query("signature", query), None
     if args.action == "interface":
         header = images.header(root)
@@ -121,20 +122,27 @@ def procedure_headers(identity, header):
             for d in file["declarations"] if d["procedure"])
 
 
-def signature_frames(identity, header, entry):
-    """Select admitted physical headers by their public source names."""
+def signature_headers(identity, header, entry):
+    """Select frames and value implementation sites by their public source names."""
     modules = [m for m in header.get("logical", {}).values() if m["package"] == identity]
-    if modules:
-        selected = {symbol for m in modules for name, symbol in m["core"].items()
-                    if not entry or entry == m["module"] + "." + name}
-    else:
-        signatures = (m["signature"] for m in header["members"])
-        selected = {s["name"] for s in signatures if not s["isPrivate"] and not s["isMethod"]
-                    and (not entry or s["name"] == entry)}
-    if not selected:
-        return []
-    return [d for d in procedure_headers(identity, header)
-            if declaration_name(d["procedure"]["name"]) in selected]
+    values = {f["symbol"]: m["module"] + "." + f["name"] for m in modules for f in m["functions"]
+              if not entry or entry == m["module"] + "." + f["name"]}
+    selected = {symbol for m in modules for name, symbol in m["core"].items()
+                if not entry or entry == m["module"] + "." + name}
+    signatures = (m["signature"] for m in header["members"])
+    selected.update(s["name"] for s in signatures if not s["isPrivate"] and not s["isMethod"]
+                    and (not entry or s["name"] == entry) and (not modules or s["sourceName"] == s["name"]))
+    if not selected and not values:
+        return [], []
+    frames, sites = [], []
+    for d in procedure_headers(identity, header):
+        symbol = declaration_name(d["procedure"]["name"])
+        if symbol in selected:
+            frames.append(d)
+        if symbol in values:
+            # The value contract is in the logical API. Only send the worker's coordinates.
+            sites.append((values[symbol], dict(d["header"], words=[])))
+    return frames, sites
 
 
 def build_target(args, root, name, entry):
@@ -248,7 +256,7 @@ def compile_project(args, packages, binary, compiler, outputs):
 
 
 def parse_args(args):
-    p = argparse.ArgumentParser(prog="vive package")
+    p = input_parser("vive package")
     p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "calls", "lock", "pack", "run", "test", "deps", "inspect", "loops"))
     p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
     p.add_argument("--cache", type=Path, default=Path(os.getenv("XDG_CACHE_HOME", Path.home()/".cache"))/"vive"/"packages")

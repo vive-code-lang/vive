@@ -126,6 +126,7 @@ CORE_SUITES = {
     'optimizer': ['core-optimizer'],
     'calls': ['core-linked-calls'],
     'source': ['core-source-forms'],
+    'build-inputs': ['core-build-inputs'],
     'host': ['core-host-integration'],
     'stdlib': ['stdlib-storage', 'stdlib-collections'],
 }
@@ -169,16 +170,16 @@ def main():
                               ('coverage', 'report checks, proofs and native trust per Core procedure')]:
         commands.add_parser(name, help=description).add_argument('args', nargs=argparse.REMAINDER)
     holes = commands.add_parser('holes', help='inspect typed holes and check proposed completions together',
-                                usage='%(prog)s FILE [--project DIR [--feature NAME]...] [--fill NAME TEXT]...')
+                                usage='%(prog)s FILE [--core-library FILE | --project DIR [--feature NAME]...] [--fill NAME EXPRESSION]...')
     holes.add_argument('args', nargs=argparse.REMAINDER)
     package = commands.add_parser('package', help='build and run the Core package driver')
     package.add_argument('args', nargs=argparse.REMAINDER)
     batch = commands.add_parser('edit', help='inspect, preview or apply checked definition edits', add_help=False)
     batch.add_argument('args', nargs=argparse.REMAINDER)
     signature = commands.add_parser('signature', help='show the inferred Surface signature as JSON')
-    signature.add_argument('file', type=Path)
+    signature.add_argument('file')
     signature.add_argument('name', nargs='?', help='select a procedure or source template')
-    signature.add_argument('--core-library', type=Path, help='Core provider for the Surface source')
+    signature.add_argument('--core-library', help='Core provider for the Surface source')
     probe = commands.add_parser('probe', add_help=False, help='compare Reference and native host results')
     args, rest = parser.parse_known_args()
     if args.command == 'probe':

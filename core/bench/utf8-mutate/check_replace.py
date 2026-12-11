@@ -8,8 +8,9 @@ import sys
 
 from check import MAX, run
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from host_oracle import run_lean
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from core.bench.host_oracle import check_history
+from core.tests.integration.reference_cases import Call
 
 HERE = Path(__file__).resolve().parent
 
@@ -100,32 +101,36 @@ def qualify(issuer, out):
             observers[mode] = dict(refused=refused,kept=kept,moved=moved)
     assert observers["observed"] == observers["fatal"]
     dispositions, geometry = Counter(), Counter()
-    ref_count = 0
+    refs = []
     every = max(1,len(normal)//145)
     denied_every = max(1,len(denials)//65)
-    with (out/"reference.tsv").open("w") as f:
-        for i,(row,line) in enumerate(zip(rows,expected,strict=True)):
-            extra,lo,hi,start,stop,insert,deny,dest,donor = row
-            tokens = line.split()
-            ok, attempts = map(int,tokens[:2])
-            frame = bytes.fromhex(tokens[2]) if ok else b""
-            if ok:
-                tag = int.from_bytes(frame[:8],"little")
-                dispositions[("insert" if insert else "replace")+f"-{tag}"] += 1
-                if tag == 0:
-                    end = lo if insert else hi
-                    growth = stop-start-(end-lo)
-                    tail = len(dest)-end
-                    kind = "shrink" if growth<0 else "equal" if growth==0 else "grow-within-tail" if growth<tail else "grow-at-tail" if growth==tail else "grow-beyond-tail"
-                    geometry[kind] += 1
-            else:
-                dispositions["setup-refused"] += 1
-            selected = i%every == 0 if i < len(normal) else (i-len(normal))%denied_every == 0
-            if selected:
-                print(*row[:7],ok,attempts,len(dest),len(donor),*dest,*donor,*frame,file=f)
-                ref_count += 1
-    ref = run_lean(issuer, HERE/"ReplaceReference.lean", HERE/"replace.vive", out/"reference.tsv")
-    assert ref == f"{ref_count} complete two-string frames"
+    for i,(row,line) in enumerate(zip(rows,expected,strict=True)):
+        extra,lo,hi,start,stop,insert,deny,dest,donor = row
+        tokens = line.split()
+        ok, attempts = map(int,tokens[:2])
+        frame = bytes.fromhex(tokens[2]) if ok else b""
+        if ok:
+            tag = int.from_bytes(frame[:8],"little")
+            dispositions[("insert" if insert else "replace")+f"-{tag}"] += 1
+            if tag == 0:
+                end = lo if insert else hi
+                growth = stop-start-(end-lo)
+                tail = len(dest)-end
+                kind = "shrink" if growth<0 else "equal" if growth==0 else "grow-within-tail" if growth<tail else "grow-at-tail" if growth==tail else "grow-beyond-tail"
+                geometry[kind] += 1
+        else:
+            dispositions["setup-refused"] += 1
+        selected = i%every == 0 if i < len(normal) else (i-len(normal))%denied_every == 0
+        if selected:
+            fields = (*row[:7], ok, attempts, len(dest), len(donor), *dest, *donor, *frame)
+            size = 40 + len(dest) + 3 * len(donor) + 1
+            args = ("hex:" + dest.hex(), "hex:" + donor.hex(), "hex:" + "a5" * size, *row[:6])
+            call = Call("replace_history", args, frame[0] if ok else None,
+                        after=frame.ljust(size, b"\xa5"), fuel=4_000_000,
+                        deny=-1 if deny == MAX else deny, attempts=attempts)
+            refs.append((fields, call))
+    count = check_history(issuer, HERE/"replace.vive", out, refs)
+    ref = f"{count} complete two-string frames"
     assert len(geometry)==5 and len(dispositions)==7
     q = dict(source=run(["git","-C",HERE,"rev-parse","HEAD"]).stdout.strip(),issuer=run(["git","-C",issuer,"rev-parse","HEAD"]).stdout.strip(),
              rust=version,checked=checked,ordinary=len(normal),denied=len(denials),dispositions=dispositions,geometry=geometry,backings=observers["observed"],reference=ref)

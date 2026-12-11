@@ -3,14 +3,14 @@ from itertools import product
 from pathlib import Path
 import json
 import os
-import re
 import subprocess as sp
 import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent))
-from host_oracle import run_lean
+sys.path.insert(0, str(HERE.parents[2]))
+from core.bench.host_oracle import observed_export
+from core.tests.integration.reference_cases import Call, check_calls, owner_trace
 from vector_replay import replay, schedule
 
 CORE = HERE.parents[1]
@@ -112,11 +112,7 @@ def run(out,issuer):
     bins=issuer/'.lake/build/bin'
     source=HERE/'trace.vive'
     (out/'checked.stdout').write_bytes(sp.check_output([bins/'vive','check',source]))
-    code=sp.check_output([bins/'nativeC','export',source,'dedup_trace','vive_dedup'],text=True)
-    worker=run_lean(issuer, HERE.parent / 'slice-match/query-only/Worker.lean', source, 'dedup_trace', 'touch')
-    observed,count=re.subn(rf'(static inline (?:bool|int) {worker}\(vv_owner \*restrict a0,[^\n]+\) \{{)',
-                           r'\1\n  record_touch(a0);',code)
-    assert count==1,worker
+    code, observed = observed_export(issuer, source, "dedup_trace", "vive_dedup", "touch", "record_touch")
     for role,unit in [('pristine',code),('observed',observed)]:
         d=out/role;d.mkdir();(d/'unit.c').write_text(unit)
         flags=['-DPRISTINE'] if role=='pristine' else []
@@ -144,26 +140,25 @@ def run(out,issuer):
         streams.append(rows.splitlines())
         cursor = replay([out/role/'native'], cursor_inputs, out/('cursor-'+role+'.tsv')).read_text()
         assert cursor == rows, role
-    visits_total=refusals=interruptions=0;refs=[]
-    for index,((*case,d),plain,seen) in enumerate(zip(trials,*streams,strict=True)):
+    visits_total=refusals=interruptions=0
+    calls = []
+    for trial, cursor, plain, seen in zip(trials, cursor_trials, *streams, strict=True):
+        case, d = trial[:-1], trial[-1]
         ok,h,attempts,visits,kept,events=model(case,d)
         reads,ids,physical=seen.split('|')
-        status,value,count,*drops=physical.split()
+        status, value, count, drops = owner_trace(physical)
         assert plain=='|'+ids+'|'+physical,(case,d,seen,plain)
-        assert (int(status),int(value),int(count))==(ok,h,attempts),(case,d,seen,h)
+        assert (status,value,count)==(ok,h,attempts),(case,d,seen,h)
         assert pairs(reads)==visits and list(map(int,ids.split()))==kept,(case,d,seen)
-        assert pairs(' '.join(drops))==[(k,16,t) for k,t in events],(case,d,seen,events)
+        assert drops==[(k,16,t) for k,t in events],(case,d,seen,events)
         visits_total+=len(visits);refusals+=not ok
         interruptions+=bool(ok and case[-1] and len(visits)==case[-1])
-        if index%47==0 or d==case[0] and case[1]==2:
-            flags=[] if d<0 else ['--deny-allocation',str(d)]
-            ans=json.loads(sp.check_output([bins/'nativeC','reference',source,'dedup_trace',*map(str,case),*flags]))
-            assert ans==dict(status='ok' if ok else 'err',result=h if ok else None),(case,d,ans)
-            cursor = cursor_trials[index][:-1]
-            cursor_ans = json.loads(sp.check_output([bins/'nativeC', 'reference', source,
-                                                     'dedup_trace', *map(str, cursor), *flags]))
-            assert cursor_ans == ans, (cursor, d, cursor_ans, ans)
-            refs.append(dict(case=[*case,d],result=ans))
+        for args in (case, cursor[:-1]):
+            calls.append(Call("dedup_trace", args, h if ok else None, deny=d))
+    answers = check_calls(source, calls, issuer)
+    direct, cursor = answers[::2], answers[1::2]
+    assert direct == cursor
+    refs = [dict(case=case, result=answer) for case, answer in zip(trials, direct, strict=True)]
     (out/'reference.json').write_text(json.dumps(refs)+'\n')
     result=dict(source=sp.check_output(['git','-C',CORE,'rev-parse','HEAD'],text=True).strip(),
                 rust=len(cases),native_histories=len(trials),cursor_histories=len(cursor_trials),original_mutable_visits=visits_total,

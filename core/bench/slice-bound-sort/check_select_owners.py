@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-from check_words import CORE, HERE, run
+from check_words import CORE, HERE, check_sorts, run
 
 
 def cases():
@@ -114,9 +114,7 @@ def qualify(issuer, out):
         elif line.startswith("private foreign trusted nounwind proc phase "):
             program = program.replace(line, "private proc phase in point:word ok = err =\n  return ok\nend")
     plain.write_text(program)
-    reference = out/"reference.tsv"
-    reference.write_text("".join(" ".join(map(str, row))+"\n" for row in refs))
-    stats["reference"] = run(["lean", "--run", HERE/"Reference.lean", plain, reference]).strip()
+    stats["reference"] = check_sorts(issuer, plain, out, refs)
     stats.update(source=run(["git", "-C", CORE, "rev-parse", "HEAD"]).strip(), rust=version)
     (out/"qualification.json").write_text(json.dumps(stats, indent=2)+"\n")
     print(json.dumps(stats), flush=True)

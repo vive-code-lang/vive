@@ -47,6 +47,14 @@ package build cache. Use `cache=` to choose its location and `cc=`,
 that imports the result. The result needs neither a C++ compiler nor Vive
 at import time.
 
+Repeat the build with the same output path to skip compiling the Python
+adapter and linking the extension when their inputs are unchanged.
+Vive keeps the archive, generated header and link dependencies in
+`.vive/` beside the extension. You can delete that directory between
+builds or leave it behind when shipping the module. If the tools report
+an incomplete list of inputs, Vive relinks on every build. This can happen
+if you pass extra C sources or verbose linker flags in `ldflags`.
+
 The [extension example](../../../python/examples/cpython/extension.vive)
 defines the module, a callable box and a label in Surface.
 The [manifest](../../../python/examples/cpython/vive.toml) exports their
@@ -121,7 +129,23 @@ target_compile_features(objects PRIVATE c_std_11)
 
 ### Migrate an existing module
 
-To move functions first, compile `module.h` with `-DVIVE_PY_ATTACH`.
+To move just the example’s functions into an existing module, copy its
+[manifest](../../../python/examples/cpython/vive.toml) to `functions.toml`
+in the same directory. Replace the whole `[[exports]]` section with
+the functions and callbacks.
+
+```toml
+[[exports]]
+procedures = "PyFunctions::* PyCallbacks::*"
+```
+
+Run `python -m vive.stage python/examples/cpython/functions.toml staged`.
+Add the staged workers and `module.h` to your host build as above and
+compile `module.h` with `-DVIVE_PY_ATTACH`. The full example also exports
+workers that require Vive’s class and global registries. Attachment omits
+those registries, so linking all the original workers can leave
+`vive_cpython_project` and `vive_cpython_global` undefined.
+
 Call `int vive_cpython_register_objects(PyObject *module)` in the existing
 initializer. Use C linkage in C++. A negative return propagates a Python
 exception. This mode installs just `PyFunctions` using

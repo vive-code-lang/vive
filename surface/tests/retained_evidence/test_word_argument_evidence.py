@@ -1,7 +1,7 @@
 """Retained argument runtime coverage and corruption controls."""
 import unittest
 
-from surface.tests.retained_evidence.word_reports import RuntimeReportCase
+from surface.tests.retained_evidence.word_reports import RuntimeReportCase, edit_row
 
 
 class WordArgumentEvidence(RuntimeReportCase, unittest.TestCase):
@@ -12,9 +12,9 @@ class WordArgumentEvidence(RuntimeReportCase, unittest.TestCase):
         with self.corrupted('reference-mode') as data:
             data['reference_mode'] = 'unprepared'
         with self.corrupted('empty-arity') as data:
-            next(s for s in data['subjects'] if s['inputs'] == 0)['inputs'] = 1
+            edit_row(data, 'subjects', lambda s: s['inputs'] == 0)['inputs'] = 1
         with self.corrupted('observer') as data:
-            row = data['subjects'][0]
+            row = edit_row(data, 'subjects')
             row['observer'] = row['observer'].replace('bool vive_arguments', 'void vive_arguments')
 
 

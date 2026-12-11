@@ -53,7 +53,7 @@ private def checkFrames (program : Checked) (records : String) : IO Unit := do
     count := count + 1
   IO.println s!"Reference matched {count} expected outcomes and byte regions."
 
-private def positionalCalls (program : Checked) : IO Unit := do
+private def positionalCalls (program : Checked) (counts : Bool) : IO Unit := do
   let mut entries : Entries := {}
   let mut row := 0
   let stdin ← IO.getStdin
@@ -79,11 +79,16 @@ private def positionalCalls (program : Checked) : IO Unit := do
             throw (IO.userError s!"read-only {view.name} changed: {regionDifference #[got] #[before]}")
       let outcome ← IO.ofExcept (call.observe report)
       unless released report.1 do throw (IO.userError s!"incomplete release: {repr report.1}")
-      IO.println (Lean.toJson outcome).compress
+      let mut json := Lean.toJson outcome
+      if counts then
+        json := json.setObjVal! "allocationsAttempted" (Lean.toJson report.1.allocationsAttempted)
+        json := json.setObjVal! "ownersCreated" (Lean.toJson report.1.ownersCreated)
+      IO.println json.compress
     catch err =>
       throw (IO.userError s!"line {row}, {name}: {err}")
 
 def main : List String → IO Unit
   | ["frames", source, records] => do checkFrames (← Vive.Compiler.load source) records
-  | ["calls", source] => do positionalCalls (← Vive.Compiler.load source)
-  | _ => throw (IO.userError "expected frames SOURCE CASES or calls SOURCE")
+  | ["calls", source] => do positionalCalls (← Vive.Compiler.load source) false
+  | ["counts", source] => do positionalCalls (← Vive.Compiler.load source) true
+  | _ => throw (IO.userError "expected frames SOURCE CASES, calls SOURCE or counts SOURCE")

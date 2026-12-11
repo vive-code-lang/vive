@@ -7,6 +7,10 @@ import subprocess
 import sys
 
 HERE=Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[2]))
+from core.bench.host_oracle import check_history
+from core.tests.integration.reference_cases import Call
+
 MAX=(1<<64)-1
 
 def run(args,data=None):
@@ -64,16 +68,19 @@ def grade(issuer,out,real_string=False):
         if label!='release':
             if observed:assert frames==observed['frames']
             observed['frames']=frames
-    sampled=0
-    with (out/'reference.tsv').open('w') as f:
-        for i,(row,expected,details) in enumerate(zip(rows,gold,observed['frames'],strict=True)):
-            mode,lo,hi,cap,deny,raw=row
-            if mode!=2 and i%67 and not deny and not (raw==bytes.fromhex('0123456789abcdef') and lo==0 and hi==len(raw) and cap>=hi):
-                continue
-            ok,value,output=expected.split();payload=bytes.fromhex(output)[1:-1]
-            print(mode,lo,hi,cap,deny,ok,value,details[0],len(raw),*raw,*payload,file=f);sampled+=1
-    reference=run(['lean','--run',HERE/'Reference.lean',src,out/'reference.tsv']).strip()
-    assert reference==f'{sampled} complete octet frames'
+    refs = []
+    for i,(row,expected,details) in enumerate(zip(rows,gold,observed['frames'],strict=True)):
+        mode,lo,hi,cap,deny,raw=row
+        if mode!=2 and i%67 and not deny and not (raw==bytes.fromhex('0123456789abcdef') and lo==0 and hi==len(raw) and cap>=hi):
+            continue
+        ok,value,output=expected.split();payload=bytes.fromhex(output)[1:-1]
+        entry = ("project", "project_raw", "convert")[mode]
+        args = (lo,) if mode == 2 else ("hex:" + raw.hex(), lo, hi, "hex:" + "a5" * cap)
+        call = Call(entry, args, int(value) if ok == "1" else None, after=None if mode == 2 else payload,
+                    fuel=3_000_000, deny=0 if deny else -1, attempts=details[0])
+        refs.append(((mode, lo, hi, cap, deny, ok, value, details[0], len(raw), *raw, *payload), call))
+    count = check_history(issuer, src, out, refs)
+    reference = f"{count} complete octet frames"
     denied={}
     for name,needle in [(('empty-string-owner.vive' if real_string else 'empty-owner.vive'),'live'),('word-is-not-u8.vive','u8')]:
         target=HERE/name;denied[name]={}

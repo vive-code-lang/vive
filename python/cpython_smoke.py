@@ -33,7 +33,11 @@ def build(work):
 int other_mode(void) { return fegetround() == FE_UPWARD ? FE_DOWNWARD : FE_UPWARD; }
 """, check=True)
     if sys.version_info >= (3, 12):
-        exercise_module(vive.build_extension(fixture, work / "objects.so", cache=work / "cache", cc=cc))
+        module = vive.build_extension(fixture, work / "objects.so", cache=work / "cache", cc=cc)
+        before = module.stat().st_mtime_ns
+        vive.build_extension(fixture, module, cache=work / "cache", cc=cc)
+        assert module.stat().st_mtime_ns == before
+        exercise_module(module)
     lib = c.PyDLL(str(product))
     for name, inputs, outputs in (
         ("first_column", 1, 1), ("lookup", 3, 1), ("echo", 2, 0), ("assemble", 5, 1),

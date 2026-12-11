@@ -144,17 +144,12 @@ test-surface-exports: core-native-c
 
 CORE_SUITES := test-core-packages test-core-differential test-core-tooling test-core-source-forms test-core-host-integration test-core-linked-calls \
                test-core-loops test-core-loop-unit test-core-loop-integration \
-               test-core-word-unit test-core-byte-unit test-core-byte-integration \
+               test-core-word-unit test-core-byte-unit test-core-byte-integration test-core-build-inputs \
                test-stdlib-storage test-stdlib-collections
 
 .PHONY: $(CORE_SUITES)
 $(CORE_SUITES):
 	$(PYTHON) core/tests/run.py $(@:test-%=%)
-
-.PHONY: test-core-build-inputs
-test-core-build-inputs: core-native-c
-	$(PYTHON) core/tests/integration/native_artifacts_check.py
-	$(PYTHON) core/tests/integration/embedded_sources.py
 
 .PHONY: test-bench test-bench-unit test-bench-integration
 test-bench: test-bench-unit test-bench-integration

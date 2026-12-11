@@ -1,32 +1,5 @@
 """Project checked images into caller contracts and native revision facts."""
-import json
-
-from .compiler import write
 from .images import admission_bodies
-
-
-def published_edits(image, compiler, path):
-    """Use the typed interface layout when a Core implementation chose its own slot names."""
-    modules = list(image.get("logical", {}).values())
-    if not any(mode == "edit" for module in modules for f in module["functions"] for _, mode, _ in f["params"]):
-        return {}
-    compiler("edit-positions", write(path, modules), path)
-    return dict(json.loads(path.read_bytes()))
-
-
-def bind_edits(member, client, positions):
-    names = set(client.get("logicalCall", {}).get("edits", ()))
-    if not names and not positions:
-        return
-    edited = {i for i, arg in enumerate(member["signature"]["args"]) if arg["name"] in names}
-    edited.update(positions)
-    declarations = [member["signature"], client]
-    if member["body"] is not None:
-        declarations.append(member["body"]["decl"])
-    for declaration in declarations:
-        for i in edited:
-            arg = declaration["args"][i]
-            arg["binding"] = {"edit": {"source": arg["name"]}}
 
 
 def declaration_name(spelling):
@@ -34,7 +7,7 @@ def declaration_name(spelling):
     return spelling.partition("<")[0]
 
 
-def contract_index(image, *, published=None):
+def contract_index(image):
     index = {}
     # A mode or result-order edit can change a caller's lowering without
     # changing the provider's checked physical frame.
@@ -75,8 +48,6 @@ def contract_index(image, *, published=None):
         frame = frames.get(s["name"], {})
         if logical := frame.get("logical"):
             s["logicalCall"] = logical
-        if published is not None:
-            bind_edits(m, s, published.get(s["name"], ()))
         for field in ("body", "labels", "locals", "location", "cold"):
             s.pop(field, None)
         s["args"] = [dict(a, location=None) for a in s["args"]]
@@ -144,8 +115,8 @@ def public_bindings(methods, providers):
     return bindings
 
 
-def archive_revisions(image, revision, compiler, path):
-    index = contract_index(image, published=published_edits(image, compiler, path))
+def archive_revisions(image, revision):
+    index = contract_index(image)
     native = {m["signature"]["name"]: [m["abi"], m["effects"]] for m in image["members"]}
     return dict(revision=revision, index=index, native=native, opened=dict.fromkeys(admission_bodies(image), revision))
 

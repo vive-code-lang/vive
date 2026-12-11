@@ -9,6 +9,10 @@ import subprocess
 import sys
 
 HERE=Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[2]))
+from core.bench.host_oracle import check_history
+from core.tests.integration.reference_cases import Call
+
 MAX=2**64-1
 
 def run(argv, inputs=None):
@@ -100,19 +104,23 @@ def qualify(issuer,out):
         result=run([exe],tape);(exe.parent/'frames.txt').write_text(result)
         for index,(a,b) in enumerate(zip(expected,result.splitlines(),strict=True)):
             assert a==b,(exe.parent.name,index,cases[index],a[:250],b[:250])
-    tags=Counter();growth=0;ref_count=0;reached=0
-    with (out/'reference.tsv').open('w') as ref:
-        for i,(case,line) in enumerate(zip(cases,expected,strict=True)):
-            p,m,cut,deny,src=case
-            fields=line.split();ok,attempts=map(int,fields[:2])
-            frame=bytes.fromhex(fields[2]) if ok else b''
-            if ok:
-                reached+=1;tags[int.from_bytes(frame[:8],'little')]+=1
-                growth+=int.from_bytes(frame[56:64],'little')
-            if i%149==0 or (i>=len(normal) and i%37==0):
-                print(p,m,cut,deny,ok,attempts,len(src),*src,*frame,file=ref);ref_count+=1
-    reference=run(['lean','--run',HERE/'Reference.lean',source,out/'reference.tsv']).strip()
-    assert reference==f'{ref_count} complete owned text frames'
+    tags=Counter();growth=0;reached=0
+    refs = []
+    for i,(case,line) in enumerate(zip(cases,expected,strict=True)):
+        p,m,cut,deny,src=case
+        fields=line.split();ok,attempts=map(int,fields[:2])
+        frame=bytes.fromhex(fields[2]) if ok else b''
+        if ok:
+            reached+=1;tags[int.from_bytes(frame[:8],'little')]+=1
+            growth+=int.from_bytes(frame[56:64],'little')
+        if i%149==0 or (i>=len(normal) and i%37==0):
+            size = len(src) + 64
+            args = ("hex:" + src.hex(), "hex:" + "a5" * size, p, m, cut)
+            call = Call("string_history", args, frame[0] if ok else None, after=frame.ljust(size, b"\xa5"),
+                        fuel=3_000_000, deny=-1 if deny == MAX else deny, attempts=attempts)
+            refs.append(((p, m, cut, deny, ok, attempts, len(src), *src, *frame), call))
+    count = check_history(issuer, source, out, refs)
+    reference = f"{count} complete owned text frames"
     bad=HERE/'borrowed.vive';rejections={}
     for name,argv in [('check',[bins/'vive','check',bad]),('reference',[bins/'nativeC','reference',bad,'still_borrowed']),
                       ('export',[bins/'nativeC','export',bad,'still_borrowed','bad'])]:

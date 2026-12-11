@@ -11,12 +11,13 @@ _SCALARS = {
 }
 
 
-class _Reader(C.Structure):
+class Reader(C.Structure):
+    """A borrowed Vive record. Keep its owner live and unchanged while using it."""
     _fields_ = [("value", C.c_void_p), ("domain", C.c_void_p)]
 
 
 class _Owner:
-    __slots__ = ("_lib", "_layout", "_storage", "_address", "_reader", "_drop_type")
+    __slots__ = ("_lib", "_layout", "_storage", "_address", "_reader", "_drop", "_drop_type")
 
     def __init__(self, library, layout):
         storage, align, offset, self._drop_type = layout
@@ -26,16 +27,21 @@ class _Owner:
         addr = C.addressof(self._storage)
         addr += -addr % align
         self._address = C.c_void_p(addr)
-        self._reader = _Reader(addr, addr + offset)
+        domain = addr + offset
+        self._reader = Reader(addr, domain)
+        self._drop = C.c_void_p.from_address(domain)
+
+    @property
+    def live(self):
+        """Whether this carrier currently owns a value."""
+        return bool(self._drop)
 
     def close(self):
-        if self._address:
-            drop = C.c_void_p.from_address(self._reader.domain)
-            if drop:
-                release = self._drop_type(drop.value)
-                drop.value = None
-                release(self._address)
-            self._address.value = None
+        if self._drop:
+            release = self._drop_type(self._drop.value)
+            self._drop.value = None
+            release(self._address)
+        self._address.value = None
 
 
 class _OwnerArgument:
@@ -46,7 +52,7 @@ class _OwnerArgument:
 
     def from_param(self, value):
         if not isinstance(value, _Owner):
-            return (_Reader if self.shared else C.c_void_p).from_param(value)
+            return (Reader if self.shared else C.c_void_p).from_param(value)
         if value._layout is not self.layout or not value._address:
             raise TypeError("expected an open owner of the declared type from these bindings")
         return value._reader if self.shared else value._address
@@ -62,8 +68,12 @@ class Bindings:
         spellings = document["types"]
         self.signatures = {name: tuple(spellings[i] for i in row)
                            for name, row in document["functions"].items()}
-        pointers = {name: C.c_void_p for name in spellings if name.endswith("*")}
-        self._types = {**_SCALARS, **pointers}
+        self._types = _SCALARS.copy()
+        for name in spellings:
+            if name.endswith("*"):
+                self._types[name] = C.c_void_p
+            elif name.startswith("vv_read_"):
+                self._types[name] = Reader
         self._owners = {}
         if names := document.get("owners"):
             layouts = ((C.c_size_t * 3) * len(names)).in_dll(library, "vv_owners_" + symbol)

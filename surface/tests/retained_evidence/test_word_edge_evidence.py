@@ -3,7 +3,7 @@ from copy import deepcopy
 import json
 import unittest
 
-from surface.tests.retained_evidence.word_reports import RuntimeReportCase, ROOT
+from surface.tests.retained_evidence.word_reports import RuntimeReportCase, ROOT, edit_row
 
 
 class WordEdgeEvidence(RuntimeReportCase, unittest.TestCase):
@@ -25,7 +25,7 @@ class WordEdgeEvidence(RuntimeReportCase, unittest.TestCase):
         with self.corrupted('deferred') as data:
             data['deferred_original_literals'] = 0
         with self.corrupted('empty-arity') as data:
-            next(s for s in data['subjects'] if s['inputs'] == 0)['inputs'] = 1
+            edit_row(data, 'subjects', lambda s: s['inputs'] == 0)['inputs'] = 1
 
 
 if __name__ == "__main__":

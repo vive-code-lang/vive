@@ -169,6 +169,16 @@ class Store:
         with self.lock:
             return self._observe(name) + (name in self.writes)
 
+    def derive(self, kind, key, source, compute):
+        """Memoize a projection of one artifact at its current generation."""
+        generation = self.expected(source, key)
+        saved = self.json(kind, key)
+        if saved and saved[0] == generation:
+            return saved[1]
+        value = compute()
+        self.save(kind, key, encode([generation, value]))
+        return value
+
     def commit(self):
         self.db.commit()
         if self.pending is None:

@@ -13,7 +13,7 @@ SOURCE = HERE / 'rows.vive'
 WORD = C.c_uint64
 
 sys.path.insert(0, str(HERE.parents[3]))
-from core.tests.integration.reference_cases import Frame, check_native, check_reference
+from core.tests.integration.reference_cases import Frame, check_native, load_frame_image
 
 
 def layouts():
@@ -50,13 +50,6 @@ def check_envelopes(work):
 
 
 def check(work):
-    subprocess.run([CORE / '.lake/build/bin/nativeC', 'export-many', SOURCE, work,
-                    'paint', 'vive_paint', 'cursors', 'vive_cursors',
-                    'positions', 'vive_positions'], check=True)
-    so = work / 'storage.so'
-    subprocess.run([os.environ.get('CC', 'cc'), '-O2', '-std=c11', '-shared', '-fPIC',
-                    '-I', CORE / 'runtime', *work.glob('*.c'), '-o', so], check=True)
-    native = C.CDLL(str(so))
     frames = [Frame('positions', (bytes([3, 5]),), bytes(4), (100,), False, (103).to_bytes(4, 'little'))]
     src, dst = bytes(range(12)), b'\xa5' * 11
     for dims in layouts():
@@ -66,9 +59,9 @@ def check(work):
     for length in [3, 4]:
         data = bytes.fromhex('81 a5 ef 42')[:length]
         frames.append(Frame('cursors', (), data, (), length == 4, data))
+    native = load_frame_image(CORE, os.environ.get('CC', 'cc'), work, SOURCE, frames, 'vive_', ['-O2'])
     check_native(native, 'vive_', frames)
     print(f'Native matched {len(frames)} borrowed storage cases.')
-    check_reference(SOURCE, frames, work / 'cases', CORE)
 
 
 if __name__ == '__main__':

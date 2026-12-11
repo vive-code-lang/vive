@@ -27,6 +27,7 @@ def Value.domain? (v : Value) : Option Surface.NumericDomain :=
   v.types.domain v.fn.result
 
 structure Syntax where
+  names? : Option Surface.Driver.ValueNames := none
   ranges : Std.HashMap Site Definition := {}
   values : Std.HashMap Site (Array Value) := {}
   interfaces : Array Json := #[]
@@ -76,8 +77,8 @@ def Program.project? (p : Program) : Option Project :=
   | .project linked => some linked.project
   | .file .. => none
 
-private def Syntax.ofFile (texts : Source.Texts) (values : Std.HashMap String Surface.Frontend) : Syntax := Id.run do
-  let mut x : Syntax := {}
+private def Syntax.ofFile (file : String) (texts : Source.Texts) (values : Std.HashMap String Surface.Frontend) : Syntax := Id.run do
+  let mut x : Syntax := {names? := values[file]?.map Surface.Driver.ValueNames.ofFrontend}
   for (path,_) in texts do
     let some f := values[path]? | continue
     let labels := f.graph.pathsByLabel
@@ -94,7 +95,7 @@ def ofFile (file : String) (overlay : Source.Texts) (providers : List System.Fil
   let modules ← IO.ofExcept files.modules
   let source ← IO.ofExcept (Frontend.declarations modules)
   let (checked,requirements) ← IO.ofExcept <| Core.withRequirements source.program fun _ _ c rows => (c,rows)
-  let authored := Thunk.mk fun _ => Syntax.ofFile files.texts values
+  let authored := Thunk.mk fun _ => Syntax.ofFile file files.texts values
   return ⟨.file checked files authored,requirements,modules,files.sourcePaths⟩
 
 def ofProject (project : Project) : IO Snapshot := do

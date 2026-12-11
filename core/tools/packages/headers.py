@@ -141,24 +141,21 @@ def row_macro(name, rows):
     return (" \\\n".join(lines) + "\n").encode()
 
 
-def code_macros(headers):
+def code_macros(codes):
     enums = []
     tables = []
-    for module in headers:
-        for declaration in module["declarations"]:
-            words = declaration["header"]["words"]
-            if words[:1] != ["codes"] or len(words) != 4:
-                continue
-            if not tables:
-                yield CODE_PROJECTIONS
-            rows = [(name, code_number(index), *(code_attribute(ty, v) for ty, v in attrs))
-                    for name, index, attrs in code_rows(declaration["body"])]
-            if any(v in ("HUGE_VALF", "HUGE_VAL", "-HUGE_VALF", "-HUGE_VAL") for row in rows for v in row[2:]):
-                yield b"#include <math.h>\n"
-            yield row_macro(words[3], rows)
-            tables.append((words[1], words[3], str(len(rows)), str(len(rows[0]) - 2)))
-            if enum := code_enum(declaration["header"], rows):
-                enums.append(enum)
+    for declaration in codes:
+        words = declaration["header"]["words"]
+        if not tables:
+            yield CODE_PROJECTIONS
+        rows = [(name, code_number(index), *(code_attribute(ty, v) for ty, v in attrs))
+                for name, index, attrs in code_rows(declaration["body"])]
+        if any(v in ("HUGE_VALF", "HUGE_VAL", "-HUGE_VALF", "-HUGE_VAL") for row in rows for v in row[2:]):
+            yield b"#include <math.h>\n"
+        yield row_macro(words[3], rows)
+        tables.append((words[1], words[3], str(len(rows)), str(len(rows[0]) - 2)))
+        if enum := code_enum(declaration["header"], rows):
+            enums.append(enum)
     macros = {table[1] for table in tables}
     if tables and "VIVE_CODE_TABLES" not in macros:
         name = "VV_CODE_TABLE_LIST"
@@ -216,7 +213,7 @@ def share_types(first, fragment, extents, begin=0, end=None, shared=None):
     return b"".join(pieces)
 
 
-def render(root, exports, store, entries, modules, preamble, origin_of=None):
+def render(root, exports, store, entries, codes, preamble, origin_of=None):
     """Build one public header, optionally moving inline bodies to sibling files."""
     split = root.split_headers and origin_of is not None
     declarations, bodies, first = [], {}, {}
@@ -240,7 +237,7 @@ def render(root, exports, store, entries, modules, preamble, origin_of=None):
             else:
                 path = inline_path(origin_of(name), root.identity)
                 bodies.setdefault(path, []).append(part)
-    declarations.extend(code_macros(modules))
+    declarations.extend(code_macros(codes))
     common = preamble + b"\n".join(declarations) + cpp_types(first) + cpp_functions(root.name, exports)
     if not split:
         return {"package.h": b"#pragma once\n" + common}

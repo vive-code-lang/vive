@@ -142,16 +142,12 @@ class CheckedPackages:
 
     def callees(self):
         """Read incoming calls from the entire graph, even when planning a slice."""
-        key = self.packages[-1].key
-        store = self.images.store
-        generation = store.expected("admission-graph", key)
-        saved = store.json("callees", key)
-        if saved and saved[0] == generation:
-            return saved[1]
-        names = sorted({name for edges in (self.call_index.calls, self.call_index.methods)
-                        for group in edges.values() for name in group})
-        store.save("callees", key, encode([generation, names]))
-        return names
+        def collect():
+            index = self.call_index
+            return sorted({name for edges in (index.calls, index.methods)
+                           for group in edges.values() for name in group})
+
+        return self.images.store.derive("callees", self.packages[-1].key, "admission-graph", collect)
 
     def restore(self, saved, inputs):
         if saved is None or saved["inputs"] != inputs:
@@ -224,7 +220,7 @@ class PackageReader:
 
         _, image = read(pkg.path)
         revision = old.get("revision", 0) + 1
-        state = contracts.archive_revisions(image, revision, self.compiler, self.path("edits"))
+        state = contracts.archive_revisions(image, revision)
         state.update(files=files, index_stamp=index_stamp)
         self.store.save("admission", pkg.key, encode(state))
         self.images.put(pkg, image)

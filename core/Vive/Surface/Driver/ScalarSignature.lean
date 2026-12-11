@@ -4,16 +4,34 @@ import Vive.Surface.Driver.ValueParameter
 
 namespace Vive.Surface.Driver
 
-/-- Resolve type identities back into the caller's lexical scope. An
-    unimported or private nominal retains its qualified identity. -/
-private def visibleType (p : Program) (qualifiers : Std.HashMap String String) : Ty → Ty
-  | .named n => Id.run do
-    let some origin := p.linked.origins[n]? | return .named n
-    if origin.moduleName == p.graph.root then return .named origin.name
-    let some qualifier := qualifiers[origin.moduleName]? | return .named n
-    return .named (if origin.public then qualifier ++ origin.name else n)
-  | .result a b => .result (visibleType p qualifiers a) (visibleType p qualifiers b)
+/-- Visible declarations of one value module, without its syntax trees. -/
+structure ValueNames where
+  root : String
+  origins : Std.HashMap String Origin
+  qualifiers : Std.HashMap String (Array String)
+  preferred : Std.HashMap String String
+
+def ValueNames.ofFrontend (p : Frontend) : ValueNames := Id.run do
+  let mut qualifiers : Std.HashMap String (Array String) := {}
+  for dep in p.graph.modules[0]!.parsed.imports do
+    qualifiers := qualifiers.alter dep.path.text fun aliases =>
+      some ((aliases.getD #[]).push (dep.alias.text ++ "."))
+  let preferred := qualifiers.map fun _ xs => xs.foldl preferredSpelling xs[0]! 1
+  return ⟨p.graph.root,p.linked.origins,qualifiers,preferred⟩
+
+def ValueNames.lookup? (names : ValueNames) (n : String) : Option String := do
+  let origin ← names.origins[n]?
+  if origin.moduleName == names.root then return origin.name
+  guard origin.public
+  return (← names.preferred[origin.moduleName]?) ++ origin.name
+
+private def visibleType (lookup? : String → Option String) : Ty → Ty
+  | .named n => .named ((lookup? n).getD n)
+  | .result a b => .result (visibleType lookup? a) (visibleType lookup? b)
   | t => t
+
+def valueTypeSpelling (lookup? : String → Option String) (ty : Ty) :=
+  (visibleType lookup? ty).spelling
 
 /-- Ground signatures include the inferred contracts of private helpers. Numeric
     schemes have a checked lexical header and acquire ground types at each call. -/
@@ -34,17 +52,12 @@ private def scalarContract (p : Program) (spelling : Ty → String) (name : Stri
     declarations retain their original visibility even after private lowering.
     Multiple qualifiers can designate the same declaration. -/
 def scalarSignatureInfos (p : Program) (only : Option String := none) : Array SignatureInfo := Id.run do
-  let root := p.graph.modules[0]!
-  let mut qualifiers : Std.HashMap String (Array String) := {}
-  for dep in root.parsed.imports do
-    qualifiers := qualifiers.alter dep.path.text fun aliases =>
-      some ((aliases.getD #[]).push (dep.alias.text ++ "."))
-  let preferred := qualifiers.map fun _ xs => xs.foldl preferredSpelling xs[0]! 1
-  let spelling := fun ty => (visibleType p preferred ty).spelling
+  let names := ValueNames.ofFrontend p.toFrontend
+  let spelling := valueTypeSpelling names.lookup?
   let mut infos := #[]
   for (_,unit) in p.linked.units do
     let isLocal := unit.name.text == p.graph.root
-    let prefixes := if isLocal then #[""] else qualifiers.getD unit.name.text #[]
+    let prefixes := if isLocal then #[""] else names.qualifiers.getD unit.name.text #[]
     if prefixes.isEmpty then continue
     for d in unit.declarations do
       let .function fn := d.value | continue

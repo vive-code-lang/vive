@@ -7,7 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 from check_owners import reference_fixture
-from check_words import CORE, HERE, run
+from check_words import CORE, HERE, check_sorts, run
 
 NO_DENIAL = (1 << 32) - 1
 
@@ -72,13 +72,6 @@ def verify(case, result, success, expected, explicit):
         h = (h*33 + id) % (1<<64)
     assert digest == h
     return len(calls), len(tickets)
-
-
-def reference(out, src, rows, name, denied=False):
-    source = reference_fixture(src, out)
-    path = out/(name+'.tsv')
-    path.write_text(tape(rows))
-    return run(['lean', '--run', HERE/'Reference.lean', source, path, *(['deny'] if denied else [])]).strip()
 
 
 def qualify(issuer, out, explicit):
@@ -151,9 +144,10 @@ def qualify(issuer, out, explicit):
             if n==7 and cut==n and not right and shape==2 and not rev:
                 ordinary_refs.append((entry,*case,1,result[0]))
         assert stats['refusals_with_later_settlements']
+    plain = reference_fixture(src, out)
     facts = dict(stats, explicit_settlement=explicit, after_projection_offsets=sorted(after_projection), source=run(['git','-C',CORE,'rev-parse','HEAD']).strip(),
-                 rust=version, reference=reference(out,src,ordinary_refs,'reference'),
-                 denied_reference=reference(out,src,denied_refs,'reference-denied',True))
+                 rust=version, reference=check_sorts(issuer, plain, out, ordinary_refs),
+                 denied_reference=check_sorts(issuer, plain, out, denied_refs, denied_tape="reference-denied.tsv"))
     (out/'qualification.json').write_text(json.dumps(facts,indent=2)+'\n')
     print(json.dumps(facts), flush=True)
 

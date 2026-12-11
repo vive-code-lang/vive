@@ -19,9 +19,9 @@ def opt(*args, fail=False, status=0):
     return result.stdout
 
 
-def dev_probe(*args):
+def dev_probe(*args, cwd=None, env=None):
     run = subprocess.run([sys.executable, CORE.parent/'dev', 'probe', *args],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, cwd=cwd, env=env)
     assert run.returncode == 0, (run.stderr, run.stdout)
     return json.loads(run.stdout)
 
@@ -291,9 +291,22 @@ def surface_import_snapshot(tmp):
                         'pub apply(x:v.N)->v.N{return v.twice(x);}')
     source.write_text('import calc.vive\nproc enter in val x:word y?:word ok = y err =\n'
                       '  call apply x y ?\n  return ok\nend\n')
-    mapped = dev_probe(source, 'enter', '3', '--line', '3', '--out-dir', tmp)
+    mapped = dev_probe(source, 'enter', '3', '--line', '3', '--out-dir', tmp,
+                       '--runtime', CORE/'runtime', '--assembly')
+    assert Path(mapped['assembly']).stat().st_size
     assert mapped['match'] and mapped['native']['result'] == 6
     assert any(row['instruction'].startswith('call apply ') for row in mapped['mappedInstructions'])
+    # Both value modules use line 1. The caller's link shares the import's name.
+    links = tmp/'links'
+    links.mkdir()
+    (links/alias.name).symlink_to(imported)
+    scratch = tmp/'scratch'
+    scratch.symlink_to(links, target_is_directory=True)
+    mapped = dev_probe(alias.name, 'apply', '3', '--line', '1', '--calls', 'shared',
+                       cwd=links, env={**os.environ, 'TMPDIR': str(scratch)})
+    rows = mapped['mappedInstructions']
+    assert {row['source'] for row in rows} == {imported.name}
+    assert any(row['guard']['rightUpper'] == 31 for row in rows if 'guard' in row), rows
     snapshot = tmp / 'surface.vir'
     opt('repro', source, 'enter', '--out', snapshot)
     original = opt('inspect', source, 'enter', '--through', 'input')
@@ -301,6 +314,10 @@ def surface_import_snapshot(tmp):
         path.unlink()
     assert opt('replay', snapshot, 'enter', '--through', 'input') == original
     assert json.loads(opt('replay', snapshot, 'enter', '--emit', 'reference', '--', '3'))['result'] == 6
+
+    bundled = dev_probe('std.utf8', 'valid', 'hex:c3a9', '--core-library', 'std/utf8.vive',
+                        '--out-dir', tmp, cwd=tmp)
+    assert bundled['match'] and bundled['native']['result'] == 1
 
 
 def compare_passes(tmp):

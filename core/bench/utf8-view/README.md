@@ -9,10 +9,10 @@ From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The runners 
 ```sh
 export CC=gcc RUSTC=rustc
 out=$(mktemp -d)
-lake env python3 bench/utf8-view/check.py "$PWD" "$out/ranges"
+python3 bench/utf8-view/check.py "$PWD" "$out/ranges"
 ```
 
-Rust 1.88 supplied 28,870 range queries, including 5,095 valid subranges and 14,030 valid full splits. The checked native client matched the original and both halves on 57,740 normal and allocation-denied calls. A nonempty valid input attempted one allocation to construct its owner. All subsequent view operations allocated nothing. The Reference interpreter matched 216 normal and denied outcomes. The checker and native exporter both refused a client that supplied a second owner with the original view. The three Lean proofs establish nonwrapping relative endpoints, original bytes for a nested window, and byte order after a split. [Rust oracle](stock.rs) · [Native allocation replay](native.c) · [Reference replay](Reference.lean) · [Offset and window proofs](Views.lean)
+Rust 1.88 supplied 28,870 range queries, including 5,095 valid subranges and 14,030 valid full splits. The checked native client matched the original and both halves on 57,740 normal and allocation-denied calls. A nonempty valid input attempted one allocation to construct its owner. All subsequent view operations allocated nothing. The Reference interpreter matched 216 normal and denied outcomes. The checker and native exporter both refused a client that supplied a second owner with the original view. The three Lean proofs establish nonwrapping relative endpoints, original bytes for a nested window, and byte order after a split. [Rust oracle](stock.rs) · [Native allocation replay](native.c) · [Reference replay](../../tests/integration/ReferenceCases.lean) · [Offset and window proofs](Views.lean)
 
 The instruction comparison isolates 4,096 rounds of checked substring and split queries from validating and constructing the string. On 65,536 bytes, the range loop used 266,270 instructions in Vive, 232,665 in Rust and 163,850 in C++ on ASCII. On mixed text it used 212,510, 168,153 and 123,914. The complete mixed operation used 983,081 in Vive, 1,045,142 in Rust and 935,409 in C++. Each root called its measured loop exactly once, and its inclusive instruction count matched the independently measured loop. The C++ client checks UTF-8 boundaries before taking a `std::string_view` substring. [All eight instruction cells](results/instructions.tsv) · [Checked client](ranges.vive) · [Rust](ranges.rs) · [C++](ranges.cpp)
 
