@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.MatchCalls
 import ViveProofs.Diagnostics.SourceRows.Origin
 
 /-! A matching call introduces a call and a sequence of case tests at its own site. -/
