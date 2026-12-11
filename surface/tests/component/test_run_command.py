@@ -11,6 +11,26 @@ SUM = ROOT / 'surface/spec/examples/sum.vive'
 
 
 class RunCommand(unittest.TestCase):
+    def test_value_and_frame_entries_in_the_same_file(self):
+        with tempfile.TemporaryDirectory() as cwd:
+            source = Path(cwd) / 'mixed.vive'
+            source.write_text('module mixed; pub choose(p:Bool,n:i16)->i16 { if p { return n; } return 0; }\n'
+                              'pub echo(x:Result[i16,Bool])->Result[i16,Bool] {return x;}\n'
+                              'pub fn copy(n:word) -> s:word { s=n; }')
+
+            def run(entry, *args):
+                return json.loads(subprocess.check_output([ROOT / 'vive', 'run', source, '--entry', entry,
+                                                           '--inputs', *args]))
+
+            self.assertEqual(run('choose', 'true', '-5'), dict(status='ok', value=-5))
+            tagged = dict(tag='Err', payload=[True])
+            self.assertEqual(run('echo', json.dumps(tagged)), dict(status='ok', value=tagged))
+            self.assertEqual(run('copy', '5'), dict(status='ok', result=5, value=5))
+            program = Path(cwd) / 'choose'
+            subprocess.check_output([ROOT / 'vive', 'build', source, '--entry', 'choose',
+                                     '--inputs', 'true', '-5', '-o', program])
+            self.assertEqual(json.loads(subprocess.check_output([program]))['rows'][0]['word'], 2**64 - 5)
+
     def test_malformed_argument_points_to_its_position(self):
         source = ROOT / 'surface/tests/records/outcomes/public/packets.vive'
         bad = subprocess.run([ROOT / 'vive', 'run', source, '--entry', 'make_result',

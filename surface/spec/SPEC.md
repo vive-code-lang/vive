@@ -7727,6 +7727,8 @@ mode mismatch identifies the formal and the required argument form.
 <a id="s-tool-001"></a>
 **S-TOOL-001 - Exact integers in Surface tools.** Surface encodes an integer according to its mathematical value so a JSON consumer using binary64 can recover every bit. Use the same encoding in the `--inputs` array and when reading a `run` result.
 
+When a file mixes value functions and framed procedures, a public value function selected by `--entry` keeps its declared input and result types. Its typed `run` reports `value` on success and `status: "trap"` on refusal. Scalar `build` and `emit-core` bind the same typed inputs. A positional Core call or a selected framed procedure retains its physical exits.
+
 | Value | JSON representation | Example |
 | --- | --- | --- |
 | Integer from −(2⁵³−1) through 2⁵³−1, inclusive | Number | `9007199254740991` |

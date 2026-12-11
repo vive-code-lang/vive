@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.FrameInput
+import Vive.Surface.Driver.Module
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Fingerprint
+import Vive.Surface.Driver.Values
 import Vive.Surface.Frame.CodeColumns.Source
 import Vive.Compiler.HostCall
 import Vive.Source.Targets
@@ -36,6 +38,12 @@ private def inputText (val : Json) : String := val.getStr?.toOption.getD val.com
 
 private def entryInput (d : Source.Declaration) : Except String α → Except String α :=
   inputResult (d.header.file.getD "<source>") (Site.atPosition d.header.number d.header.column)
+
+/-- Mixed modules retain the authored types of public value entries. -/
+private def Input.valueEntry? (i : Input) (name : String) : Except String (Option (TypeEnv × CheckedFunction)) := do
+  let some p := i.values? | return none
+  unless p.linked.publicNames.contains name do return none
+  return some (p.checked.types, ← (interface {toFrontend := p} {}).hostEntry name)
 
 private def forward (target : Source.Declaration) (alias : String) : Source.Declaration :=
   let proc := target.procedure.get!
@@ -92,7 +100,9 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
   let declarations := relocated i out
   if let some values := bound then
     let values ← entryInput root values
-    let args ← entryInput root <| values.mapM fun a => Compiler.HostCall.decodeWord (inputText a)
+    let args ← match ← i.valueEntry? name with
+      | some (types,fn) => boundWords types fn values
+      | none => entryInput root <| values.mapM fun a => Compiler.HostCall.decodeWord (inputText a)
     let hasMain := i.root.declarations.any (·.procedure.any (·.name == "main"))
     let mut inner := "_frame_main"
     while i.root.declarations.any (·.procedure.any (·.name == inner)) do inner := inner ++ "_"
@@ -152,6 +162,11 @@ def handle (path : String) (source : FileInput) (op : String) (r : Json) : IO Js
   | "run" =>
     let decl ← IO.ofExcept <| entryDecl i entry
     let args ← IO.ofExcept <| entryInput decl (requestInputs r)
+    if let some (types,fn) ← IO.ofExcept (i.valueEntry? entry) then
+      let target := ValueEntry.ofFunction fn
+      let inputs ← IO.ofExcept <| target.bind types args
+      let result ← IO.ofExcept <| target.run types i.checked entry inputs
+      return json [("observation",result)]
     let abi ← IO.ofExcept <| entryInput decl
       (Compiler.HostCall.prepare i.checked entry (args.toList.map inputText))
     let result ← IO.ofExcept <| abi.reference i.checked entry
