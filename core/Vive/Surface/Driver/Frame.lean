@@ -2,7 +2,7 @@
 import Vive.Surface.Driver.FrameInput
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Fingerprint
-import Vive.Compiler.Opt.ProbeABI
+import Vive.Compiler.HostCall
 import Vive.Source.Targets
 
 namespace Vive.Surface.Driver.FrameRequest
@@ -126,7 +126,7 @@ def handle (path : String) (text : String) (op : String) (r : Json) : IO Json :=
   | "run" =>
     let decl ← IO.ofExcept <| entryDecl i entry
     let abi ← IO.ofExcept <| entryInput decl
-      (Compiler.Opt.ProbeABI.prepare i.checked entry (args.toList.map inputText))
+      (Compiler.HostCall.prepare i.checked entry (args.toList.map inputText))
     let result ← IO.ofExcept <| abi.reference i.checked entry
     return json [("observation",result.setObjVal! "value" ((field? result "result").getD .null))]
   | "emit-core-export" | "emit-core-unit" =>

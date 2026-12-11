@@ -10,7 +10,7 @@ open KeyLower
 
 open Reference
 open Vive.Compiler.Package (runReference invokeReference referenceProgram bindByteData BytePayloads)
-open Vive.Compiler.Opt (ProbeABI)
+open Vive.Compiler (HostCall)
 
 theorem entry (p : Checked) (n : String) : (graph p).entry n = (p.entry n).map worker := by
   unfold Checked.entry; rw [declarations]; cases p.findProc? n <;> rfl
@@ -32,13 +32,13 @@ theorem run_entry (tokens : Headers p) (flags : List String) : runEntry (graph p
   rfl
 
 theorem abi (p : Checked) (root : String) (inputs : List String) :
-    ProbeABI.prepare (graph p) root inputs = ProbeABI.prepare p root inputs := by
-  simp only [ProbeABI.prepare,entry,then_map]
+    HostCall.prepare (graph p) root inputs = HostCall.prepare p root inputs := by
+  simp only [HostCall.prepare,entry,then_map]
   rfl
 
 theorem run_ref (tokens : Headers p) (n : String) :
     runReference (graph p) n inputs ranges fuel = runReference p n inputs ranges fuel := by
-  simp only [runReference,abi,ProbeABI.reference,ProbeABI.observeReference,observed tokens]
+  simp only [runReference,abi,HostCall.reference,HostCall.observeReference,observed tokens]
 
 private theorem first_missing (us : List Image) :
     (((us.map image).flatMap (·.members)).find? (·.body.isNone)) = ((us.flatMap (·.members)).find? (·.body.isNone)).map member := by
