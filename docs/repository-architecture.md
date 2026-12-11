@@ -61,11 +61,11 @@ The [Lean specification](../proofs/lean/README.md) imports the Core compiler wit
 
 ## Iterate on the compiler
 
-From the checkout root, `./dev build --changed` builds modified, staged and new Lean modules under `core/Vive/`, `core/tests/unit/` and `proofs/lean/ViveProofs/`, including their imports. It also selects standalone modules declared in the Core and proof Lake projects. For example, an edit to `core/tools/CompiledDeclarations.lean` selects `+CompiledDeclarations`. To build a compiler module and a proof that uses it together, run `./dev build core/Vive/Compiler/Coverage/Input.lean proofs/lean/ViveProofs/Supplied/Snapshot.lean`. A change to a shared declaration also needs a build of its consumers.
+From the checkout root, `./dev build --changed` builds modified, staged and new Lean modules under `core/Vive/`, `core/tests/unit/` and `proofs/lean/ViveProofs/`, including their imports. It also selects the modules named in the Core and proof Lake manifests. For example, `core/tests/integration/tooling/SourceTyping.lean` selects `+tooling.SourceTyping` because that executable uses `tests/integration` as its source directory. To build a compiler module and a proof that uses it together, run `./dev build core/Vive/Compiler/Coverage/Input.lean proofs/lean/ViveProofs/Supplied/Snapshot.lean`. A change to a shared declaration also needs a build of its consumers.
 
 To build the modules Lean last recorded as defining or using a declaration, run `./dev build --uses Vive.Core.Reference.gatherArgs`. Use the name in the defining namespace. Lean records that name even when the client uses a shorter spelling or a re-export. Repeat `--uses` to include more declarations or add `--changed` to include new and edited files.
 
-The search reads this checkout’s compiled `.ilean` indexes for the same source trees and standalone modules as `--changed`. The results reflect the last build of each module. They omit unbuilt modules, deleted files, unrecorded uses and clients outside that selection. When renaming a declaration, look up the old name before rebuilding its clients.
+The search reads this checkout’s compiled `.ilean` indexes for the same source trees and named modules as `--changed`. The results reflect the last build of each module. They omit unbuilt modules, deleted files, unrecorded uses and clients outside that selection. When renaming a declaration, look up the old name before rebuilding its clients.
 
 You can also build a registered Lean client by path, including names with hyphens. For example, `./dev build core/examples/check-service.lean` builds the [service example](../core/examples/check-service.lean). Use `./dev check formal --test core/examples/check-service.lean` to replay it even when the build is up to date.
 
