@@ -68,6 +68,9 @@ test("Surface and numeric expressions keep operators, domains and function names
   contains(numbers, "16", "constant.numeric.integer.vive");
   contains(numbers, "1.5e-3", "constant.numeric.float.vive");
   contains(numbers, "2E4", "constant.numeric.float.vive");
+  const bits = tokenize("pub flip(view data:words) -> u8 => ~u8(data[0]);");
+  contains(bits, "words", "storage.type.vive");
+  contains(bits, "~", "keyword.operator.vive");
 });
 
 test("quotes, comments and embedded assembly preserve their lexical boundaries", () => {
@@ -102,7 +105,12 @@ test("Provider paths preserve quoted comment markers", () => {
   contains(tokens, "# implementations", "comment.line.number-sign.vive");
 });
 
-test("Braced frames end without a Core end marker", () => {
+test("The exit clause distinguishes grouped Core entries from braced frames", () => {
+  const grouped = tokenize(example("core/spec/examples/borrowed-fields.vive"));
+  contains(grouped, "bytes.read", "support.function.vive");
+  contains(grouped, "err", "keyword.control.vive");
+  const spaced = tokenize("proc count(n:word) ok  (=) err (=) { return ok; }\nfn after():word = 3;");
+  contains(spaced, "after", "entity.name.function.vive");
   const tokens = tokenize(example("core/tests/integration/source_forms/frame_places.vive"));
   contains(tokens, "invoke", "keyword.control.vive");
   contains(tokens, "rotate", "entity.name.function.vive");
@@ -126,4 +134,22 @@ end`);
   contains(tokens, "end", "comment.block.vive");
   contains(tokens, "if", "keyword.control.vive");
   contains(tokens, "call", "keyword.control.vive");
+});
+
+test("Holes keep their names without consuming call or slot markers", () => {
+  const tokens = tokenize(`fn send(take x:word)
+  if x fail
+  return
+fn use(take x:word) -> word
+  if !try send(move x) fail ??keep
+  return next()?
+proc next in result?:word ok result err -
+  ??
+end`);
+  contains(tokens, "try", "keyword.control.vive");
+  contains(tokens, "move", "storage.modifier.vive");
+  contains(tokens, "fail", "keyword.control.vive");
+  contains(tokens, "??keep", "constant.other.placeholder.vive");
+  contains(tokens, "??", "constant.other.placeholder.vive");
+  assert.equal(tokens.filter(t => t.text === "?" && t.scope === "keyword.operator.vive").length, 2);
 });
