@@ -260,6 +260,9 @@ to export a procedure.
 `private ordered` declares a helper visible in this module.
 `private fn ordered` means the same thing. Keep `fn` when generating
 a name that might itself be a declaration keyword such as `table`.
+If a qualified call such as `math.ordered(x, y)?` names a private
+helper, the diagnostic points to its declaration. Call a public
+wrapper from the importing file.
 
 A parenthesized signature can give its trailing integer inputs a
 literal default. In `fn fault(kind:word, detail:word=0)`, a call to

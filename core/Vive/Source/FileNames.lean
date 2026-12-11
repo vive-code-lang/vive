@@ -70,6 +70,7 @@ def importBindings (rows : Array α) (edges : List String) : Array (α × String
 structure FileNames where
   imports : Std.HashMap String String := {}
   procedures : Std.HashMap String String := {}
+  privateSites : List (String × Line) := []
   types : Surface.Frame.TypeNames := {}
   deriving Inhabited
 
@@ -84,13 +85,20 @@ def exports (unit : Module) (qualifier : String) : FileNames := Id.run do
       names := {names with types := names.types.insert name (qualifier ++ name)}
     if let some p := d.procedure then
       let n := Targets.name p.name
-      if !d.isPrivate then names := {names with procedures := names.procedures.insert n (qualifier ++ n)}
+      if d.isPrivate then names := {names with privateSites := (n,d.header) :: names.privateSites}
+      else names := {names with procedures := names.procedures.insert n (qualifier ++ n)}
   return names
 
 def includeAs (names other : FileNames) (alias : String) : FileNames :=
   let add := fun (source dest : Std.HashMap String String) =>
     source.fold (fun env n symbol => env.insert (alias ++ n) symbol) dest
-  {names with procedures := add other.procedures names.procedures, types := add other.types.bindings names.types.bindings}
+  -- The shared call index already retains unqualified private sites.
+  let privateSites := if alias.isEmpty then names.privateSites else
+    other.privateSites.foldl (fun sites (n,site) => (alias ++ n,site) :: sites) names.privateSites
+  {names with
+    privateSites
+    procedures := add other.procedures names.procedures
+    types := add other.types.bindings names.types.bindings}
 
 def symbol (names : FileNames) (n : String) := names.procedures.getD n n
 
@@ -99,7 +107,7 @@ def calls (names : FileNames) (s : Surface.Frame.Callables) : Surface.Frame.Call
     match s.shared[sym]? with
     | none => calls
     | some c => {calls with shared := calls.shared.insert n c, members := calls.members.add n c})
-    {s with nominals := names.types}
+    {s with nominals := names.types, hidden := s.hidden.insertMany names.privateSites}
 
 def link (names : FileNames) (unit : Module) : Module := Id.run do
   let rename := fun (l : Line) =>
