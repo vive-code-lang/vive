@@ -2,7 +2,7 @@
 from hashlib import sha256
 import time
 
-from cache import file_stamps
+from cache import file_stamps, files_current
 from compiler import write
 import distribution
 import headers
@@ -125,7 +125,7 @@ class NativeBuild:
         if args.action == "build":
             output_key, inputs = self.library_inputs()
             if (reads.valid and not args.emit_dir and store.json("selection", output_key) == [base, reads.versions, *inputs]
-                    and not (self.root.headers and units.headers_changed(store.json("header-inputs", output_key, {})))):
+                    and (not self.root.headers or files_current(store.json("header-inputs", output_key, {})))):
                 stats["cache_hit"] = True
                 return stats, output_key
 

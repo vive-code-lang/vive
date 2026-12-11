@@ -57,6 +57,14 @@ def file_stamps(paths):
     return {str(p): stamp(p) for p in paths}
 
 
+def files_current(files, *, lookup=stamp):
+    """Check recorded inputs without building a second index of their stamps."""
+    try:
+        return all(lookup(path) == saved for path, saved in files.items())
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+
+
 def publish(path, data, *, executable=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
@@ -94,7 +102,7 @@ def current(receipt, recipe, *, lookup=stamp):
     try:
         old = json.loads(receipt.read_bytes())
         return (old['recipe'] == recipe
-                and all(lookup(p) == s for p, s in old['files'].items())
+                and files_current(old['files'], lookup=lookup)
                 and all(os.path.realpath(p) == target for p, target in old['bindings'].items()))
     except (FileNotFoundError, NotADirectoryError):
         return False
