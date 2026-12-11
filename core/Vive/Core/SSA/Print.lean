@@ -75,9 +75,13 @@ private def operationText (slot : Nat → String) (op : Operation Binding Word) 
         s!"{w.position}[{w.start}, {w.count}]"))
   | o => return o.describe.replace "Vive.Core.Operation." "" |>.replace "\n" " "
 
+/-- A physical frame has no block map. Label each PC so every target
+    in the full listing has a corresponding header. -/
+private def Graph.displayHead (g : Graph) (pc : Nat) := g.heads[pc]?.getD pc
+
 private def siteLine (g : Graph) (decl : Proc) (slot : Nat → String) (pc : Nat) : String :=
   let site := g.sites[pc]!
-  let head := g.heads[pc]!
+  let head := g.displayHead pc
   let name := valueName slot
   let text := match site.instruction with
     | .step op yes no => operationText slot op ++
@@ -108,7 +112,7 @@ def Graph.format (g : Graph) (decl : Proc) : String := Id.run do
   let name := valueName slot
   let mut lines := #[s!"proc {decl.name}"]
   for pc in [:g.sites.size] do
-    if g.heads[pc]! == pc then
+    if g.displayHead pc == pc then
       lines := lines.push s!"^{pc}"
       for p in (g.parametersAt pc).reverse do
         let incoming := p.incoming.map fun (edge,v) => edgeName edge ++ " " ++ name v
