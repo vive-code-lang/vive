@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link.Frame
+import Vive.Analysis.Membership.Decide
 import Vive.Compiler.Correspondence.ProviderEquality
 import Vive.Core.Reference.Provider.Call
 
@@ -19,6 +20,27 @@ theorem entrySlots_eq (h : SameFrame a.decl b.decl) (args : Slots) :
   simp only [Array.map_map] at same
   exact same
 
+/-- Direct calls in the checked frame stay inside the named subprogram. -/
+abbrev Closed (code : Array Instr) (names : List String) :=
+  ∀ n ∈ code.toList.filterMap target, n ∈ names
+
+@[inline] instance (code : Array Instr) (names : List String) [DecidablePred (· ∈ names)] :
+    Decidable (Closed code names) :=
+  decidable_of_iff (code.all fun ins => (target ins).all fun n => decide (n ∈ names)) (by
+    rw [Array.all_eq_true_iff_forall_mem]
+    constructor
+    · intro all n mem
+      obtain ⟨ins,inside,found⟩ := List.mem_filterMap.mp mem
+      simpa [found] using all ins (Array.mem_toList.mp inside)
+    · intro all ins inside
+      cases found : target ins with
+      | none => rfl
+      | some n => simpa using all n (List.mem_filterMap.mpr ⟨ins,Array.mem_toList.mpr inside,found⟩))
+
+theorem Closed.called {pc : Nat} (ok : Closed code names)
+    (found : code[pc]? = some (.step (.call n ts args windows) yes no)) : n ∈ names :=
+  ok n (List.mem_filterMap.mpr ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? found),rfl⟩)
+
 /-- The ordinary runner identifies a missing native leaf by its
     procedure name. Supplying the native instead identifies it by
     its descriptor. -/
@@ -30,15 +52,15 @@ abbrev Agrees (rename : Renaming) (names : List String) (a b : CheckedProc) (fix
     ∀ cb ∈ a.decl.callback, cb.1 ∈ names) ∧
   SameFrame a.decl b.decl ∧
   b.code = a.code.map (instruction rename) ∧
-  ∀ n ∈ a.code.toList.filterMap target, n ∈ names
+  Closed a.code names
 
 def entry (p q : Checked) (rename : Renaming) (names : List String) (n : String) (fixedNativeNames := true) : Prop :=
   match p.findProc? n, q.findProc? (rename n) with
   | some a, some b => Agrees rename names a b fixedNativeNames
   | _, _ => False
 
-instance (p q : Checked) (rename : Renaming) (names : List String) (n : String) (fixedNativeNames : Bool) :
-    Decidable (entry p q rename names n fixedNativeNames) := by
+instance (p q : Checked) (rename : Renaming) (names : List String) (n : String) (fixedNativeNames : Bool)
+    [DecidablePred (· ∈ names)] : Decidable (entry p q rename names n fixedNativeNames) := by
   unfold entry
   split <;> infer_instance
 
@@ -60,12 +82,8 @@ theorem Agrees.fetch (same : Agrees rename names a b fixedNativeNames) (pc : Nat
   rw [same.2.2.2.2.1, Array.getElem?_map]
 
 theorem Agrees.called {pc : Nat} (h : Agrees rename names a b fixedNativeNames)
-    (found : a.code[pc]? = some (.step (.call n ts args windows) yes no)) : n ∈ names := by
-  apply h.2.2.2.2.2 n
-  apply List.mem_filterMap.mpr
-  refine ⟨.step (.call n ts args windows) yes no, ?_, rfl⟩
-  apply List.mem_of_getElem?
-  simpa using found
+    (found : a.code[pc]? = some (.step (.call n ts args windows) yes no)) : n ∈ names :=
+  h.2.2.2.2.2.called found
 
 inductive Frames (rename : Renaming) (names : List String) : Frame → Frame → (fixedNativeNames : Bool := true) → Prop
   | here (same : Agrees rename names a b fixedNativeNames) : Frames rename names ⟨a,pc,s⟩ ⟨b,pc,s⟩ fixedNativeNames
@@ -197,6 +215,8 @@ structure Certificate (p q : Checked) (rename : Renaming) (root : String) (fixed
 def certify (p q : Checked) (rename : Renaming) (root : String) (fixedNativeNames := true) :
     Result (Certificate p q rename root fixedNativeNames) :=
   let names := p.procs.map (·.decl.name)
+  let members := Analysis.indexedMembers names.length names
+  letI := Analysis.decideMembers members
   if inside : root ∈ names then
     if valid : Valid p q rename names fixedNativeNames then .ok ⟨names,inside,valid⟩
     else

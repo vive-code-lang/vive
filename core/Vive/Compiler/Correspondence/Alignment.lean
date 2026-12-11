@@ -75,13 +75,13 @@ abbrev Point (p q : Checked) (a b : CheckedProc) (i j : Nat) :=
 abbrev Header (names : List String) (a b : CheckedProc) :=
   Link.SameFrame a.decl b.decl ∧ a.decl.nativeLeaf = b.decl.nativeLeaf ∧
     Link.SameBoundary id a.decl b.decl ∧ (∀ cb ∈ a.decl.callback, cb.1 ∈ names) ∧
-    ∀ n ∈ a.code.toList.filterMap Link.target, n ∈ names
+    Link.Closed a.code names
 
 structure Body (p q : Checked) (names : List String) (a b : CheckedProc) : Prop where
   header : Header names a b
   visit : a.decl.nativeLeaf = none → ∀ i j, Point p q a b i j → ∃ more, edges p q a b (i,j) = .ok more
 
-def checkBody (p q : Checked) (names : List String) (a b : CheckedProc) :
+def checkBody (p q : Checked) (names : List String) [DecidablePred (· ∈ names)] (a b : CheckedProc) :
     Result (PLift (Body p q names a b)) := do
   if same : Header names a b then
     if foreign : a.decl.nativeLeaf.isSome then
@@ -100,6 +100,8 @@ abbrev Covered (p q : Checked) (names : List String) (n : String) :=
 
 private def checkAll (p q : Checked) (names : List String) :
     Result (PLift (∀ n ∈ names, Covered p q names n)) :=
+  let members := Analysis.indexedMembers names.length names
+  letI := Analysis.decideMembers members
   Certification.all (xs := names) fun n => do
     match h : p.findProc? n, h' : q.findProc? n with
     | some a,some b =>
@@ -238,9 +240,8 @@ theorem Site.step (s : Site p q names a b i j) (hit : a.code[i]? = some (.step o
   · unfold branches; split <;> simp_all
 
 theorem Body.calls {pc : Nat} (pair : Body p q names a b)
-    (fetch : a.code[pc]? = some (.step (.call n ts xs ws) y z)) : n ∈ names := by
-  apply pair.header.2.2.2.2
-  exact List.mem_filterMap.mpr ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? fetch),rfl⟩
+    (fetch : a.code[pc]? = some (.step (.call n ts xs ws) y z)) : n ∈ names :=
+  pair.header.2.2.2.2.called fetch
 
 theorem Site.calls (s : Site p q names a b i j)
     (hit : a.code[i]? = some (.step (.call name ts args windows) y z)) : name ∈ names := s.body.calls hit

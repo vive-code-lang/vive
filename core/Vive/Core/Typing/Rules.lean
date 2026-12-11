@@ -10,6 +10,7 @@ import Vive.Core.Typing.Grants
     declaration, the incoming context and the continuation chosen by each
     possible outcome. Cycles use the same rule as any other edge. -/
 namespace Vive.Core.Typing
+open Analysis (indexedMembers decideMembers)
 
 -- Compare immutable frames directly and use the slot equality for shared loan origins.
 local instance : DecidableEq Frame := fun a b =>

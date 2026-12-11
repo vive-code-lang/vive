@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Loans.Rebase
 import Vive.Core.Loans.Homes
+import Vive.Analysis.Membership.Decide
 import Vive.Core.Typing.Indexed
 import Vive.Core.Typing.Operands
 import Vive.Core.Check.ChildLoans
@@ -10,6 +11,7 @@ import Vive.Core.ValueInputs
 /-! A context is an exact frame. Joins may weaken a forgettable value or
     retain more possible parents of a read. Other owners agree exactly. -/
 namespace Vive.Core.Typing
+open Analysis (indexedMembers)
 
 abbrev Frame := Array SlotState
 abbrev Roots := LoanOrigin Nat (Option Nat)
