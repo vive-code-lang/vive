@@ -461,6 +461,9 @@ exit status.
 
 Staging collects the generated C, headers, required runtime files,
 `LICENSE`, `NOTICE` and a relocatable `sources.cmake` in one directory.
+The version and notices come from the wheel that supplies the imported
+`vive` module. Keep the matching `vive_compiler-*.dist-info`
+directory beside `vive/` when moving an installation.
 
 By default, package staging keeps a separate SQLite database for each manifest
 and compiler path under `$XDG_CACHE_HOME/vive/packages` (by default
@@ -504,9 +507,8 @@ for project in checkouts:
 
 A key selects one writable cache for a package name and version under the
 same cache directory and compiler identity. Two installations of the same
-released wheel can share the key. Keep the matching `vive_compiler-*.dist-info`
-beside `vive/` when moving an installation. Release reuse assumes the
-installed wheel is unmodified. Its version, revision and platform tag
+released wheel can share the key. Release reuse assumes the installed
+wheel is unmodified. Its version, revision and platform tag
 identify the bundled compiler. The driver records file stamps per
 installation and still checks the project and its dependencies. Use a
 development wheel or source checkout for a custom compiler.
