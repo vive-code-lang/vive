@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Dependents.Closure
 import Vive.Compiler.Correspondence.Schedule
 import Vive.Compiler.Correspondence.Homes
 import Vive.Compiler.Correspondence.Alignment
@@ -102,10 +103,23 @@ def edges (s : Program) (q : CheckedProc) := fromRows s q (Homes.reader q)
 abbrev Reached (s : Program) (q : CheckedProc) (i pc : Nat) :=
   Reach [(0,0)] (edges s q) (i,pc)
 
+/-- A lexical instruction can align with several physical PCs. Check its
+    last visited PC first, preserving the order of refusal diagnostics. -/
+private def group (rows : List (Nat × Nat)) : Std.HashMap Nat (List Nat) :=
+  rows.foldl (fun m (key,pc) => m.insert key (pc :: m[key]?.getD [])) {}
+
+private theorem group_iff (rows : List (Nat × Nat)) (key pc : Nat) :
+    pc ∈ (group rows)[key]?.getD [] ↔ (key,pc) ∈ rows := by
+  have eq : group rows = Dependents.predecessors (rows.reverse.map Prod.swap) := by
+    simp [group,Dependents.predecessors,List.foldr_map,List.foldr_reverse,List.foldl_map,Prod.swap]
+  rw [eq,Dependents.predecessor_iff]
+  simp
+  exact ⟨fun ⟨a,b,hit,e,f⟩ => f ▸ e ▸ hit,fun hit => ⟨key,pc,hit,rfl,rfl⟩⟩
+
 structure Positions (s : Program) (q : CheckedProc) where
   homes : Homes.Reader q
-  val : List (Nat × Nat)
-  property : ∀ i pc, (i,pc) ∈ val ↔ Reached s q i pc
+  lookup : Nat → List Nat
+  reached : ∀ i pc, pc ∈ lookup i ↔ Reached s q i pc
 
 /-- Retain the facts that aligned these physical positions with the
     lexical instructions, including inserted transfers. -/
@@ -113,7 +127,10 @@ def positions (s : Program) (q : CheckedProc) : Result (Positions s q) :=
   let homes := Homes.reader q
   match scan : traverse s q homes with
   | .error e => .error e
-  | .ok all => .ok ⟨homes,all,fun i pc => (reachableFromRoots_exact scan).2.1 (i,pc)⟩
+  | .ok all =>
+    let byKey := group all
+    .ok ⟨homes,fun i => byKey[i]?.getD [],fun i pc =>
+      (group_iff all i pc).trans ((reachableFromRoots_exact scan).2.1 (i,pc))⟩
 
 def Valid (s : Program) (q : CheckedProc) :=
   ∀ i pc, Reached s q i pc → ∃ next, Relation s q i pc next ∧ ∀ x ∈ next, Reached s q x.1 x.2

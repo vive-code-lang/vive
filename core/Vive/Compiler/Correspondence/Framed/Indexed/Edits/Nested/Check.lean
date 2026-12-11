@@ -16,8 +16,8 @@ structure Landed (p : Frame.Order.Program) (q : CheckedProc) (a : Plan) (t : Tri
   displaced : Reference.Library.Adapter.Structured.slot s a.item = some t.old
 
 private def test (sites : Sites p q) (a : Plan) (t : Trial) : Test (Landed p q a t) := fun pc s _ =>
-  if h : (a.target t.ok,pc) ∈ sites.pcs.val ∧ Reference.Library.Adapter.Structured.slot s a.root = some t.next ∧ Reference.Library.Adapter.Structured.slot s a.item = some t.old then
-    some ⟨(sites.pcs.property ..).mp h.1,h.2.1,h.2.2⟩
+  if h : pc ∈ sites.pcs.lookup (a.target t.ok) ∧ Reference.Library.Adapter.Structured.slot s a.root = some t.next ∧ Reference.Library.Adapter.Structured.slot s a.item = some t.old then
+    some ⟨(sites.pcs.reached ..).mp h.1,h.2.1,h.2.2⟩
   else none
 
 def Segment (p : Frame.Order.Program) (q : CheckedProc) (a : Plan) (pc : Nat) (t : Trial) :=
