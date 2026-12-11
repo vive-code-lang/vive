@@ -63,7 +63,7 @@ From the checkout root, `./dev build --changed` builds modified, staged and new 
 
 Select an executable with `./dev build nativeC` or `./dev build surfaceCompiler`. Use `./dev build` for the [default tools](../dev), or go straight to `./dev check` with the suites that exercise the change. The driver builds their prerequisites in the same Lake cache. Pass `./dev --lake /path/to/lake` before the subcommand to select a toolchain explicitly.
 
-For a rebuild-time investigation, the [Lean rebuild study](../benchmarks/studies/core/lean_rebuild.py) edits a disposable copy of a selected Git revision. It measures elapsed time through the edited module and through its downstream tools. With the pinned Lake on `PATH`, run `python3 benchmarks/studies/core/lean_rebuild.py HEAD --cases call ssa`.
+The [Lean rebuild study](../benchmarks/studies/core/lean_rebuild.py) edits a disposable copy of a Git revision. With the pinned Lake on `PATH`, run `python3 benchmarks/studies/core/lean_rebuild.py HEAD --cases call ssa`. Each row reports elapsed time until the edited module and the selected tools are ready, total CPU seconds used by Lake and its children, and the number of jobs and native objects rebuilt. The first row lists the selected targets. To measure a single tool, add `--tools nativeC`. To measure the Core driver with its optional proof reader, use `--tools vive viveCoverage`.
 
 ### Keep a compiler edit local
 
