@@ -187,9 +187,16 @@ exit exactly when some closed plan justifies it. The solver considers all
 syntactic paths to the exit. A property that depends on a particular runtime
 value or an opaque implementation may therefore be unavailable.
 
-The ordinary compiler uses the proven [type formation](../Vive/Core/Typing/Type.lean)
-and [loan origin](../Vive/Core/Loans.lean) decisions. The typing reader
-starts at the resolved graph, assuming its layouts, primitive semantics,
+The compiler [checks declarations](../Vive/Core/Check/Declarations.lean)
+before resolving procedure bodies. A declared slot, a
+[temporary slot introduced by a call](../Vive/Core/Check/WorkingSlots.lean)
+and a type used in a layout query pass the same
+[slot type check](../Vive/Core/Check/SlotType.lean). A typed view, for example,
+requires both a [storable element type](../Vive/Core/Typing/Type.lean) and
+a C object layout for that element. [Loan checking](../Vive/Core/Loans.lean)
+tracks the backing place separately.
+
+The typing reader starts at the resolved graph, assuming its layouts, primitive semantics,
 host and imported contracts, and concrete body selection. Open type
 parameters retain their structural requirements. An overridable method's
 default body cannot justify omitting a refusal edge for every implementation.
