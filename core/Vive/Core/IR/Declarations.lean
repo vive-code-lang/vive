@@ -153,6 +153,15 @@ def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSaf
 
 def Proc.slots (p : Proc) := p.args ++ p.locals
 
+/-- A frame with no local slots can share the original formal list. -/
+private def Proc.joinSlots (p : Proc) :=
+  match p.locals with | [] => p.args | rest => p.args ++ rest
+
+@[csimp] private theorem Proc.joinSlots_eq : Proc.slots = Proc.joinSlots := by
+  funext p
+  unfold slots joinSlots
+  cases p.locals <;> simp
+
 /-- Width of the frame without allocating a combined slot list. -/
 @[inline] def Proc.slotCount (p : Proc) := p.args.length + p.locals.length
 
