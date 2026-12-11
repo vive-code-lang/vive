@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.DeferredIndex
 import Vive.Core.Optimize.CountedAccess.Plan
 import Vive.Core.Optimize.Elision.Rows
 import Vive.Core.Optimize.Loops.Info
@@ -80,7 +81,7 @@ private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spin
     | .step (.bin .mul _ (.reg a) (.reg b)) .. => a == spine.index || b == spine.index
     | _ => false
   let sites ← sites? p body
-  let states := Thunk.mk fun _ => products spine
+  let states := deferredIndex fun _ => products spine
   let stable? ← stableArgs? p head body
   let scaled := dynamic && sites.any fun site =>
     match (states.get[site.ordinal]?).join with
