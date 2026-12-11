@@ -2,19 +2,10 @@
 from pathlib import Path
 import unittest
 
+from surface.tests.fixtures.writer import WORD, formal, nominal
 from surface.tests.native import Diagnostic, Provider, check
 
 PROVIDER = Path(__file__).parents[1] / 'resources/buffered-writer/provider.vive'
-WORD = {'kind': 'word'}
-
-
-def nominal(name):
-    return dict(kind='nominal', name=name, arguments=[])
-
-
-def formal(name, ty, bits):
-    return dict(name=name, ty=ty, loanFrom=None,
-                **dict(zip(('entry', 'ok', 'err'), bits)))
 
 
 def interface():

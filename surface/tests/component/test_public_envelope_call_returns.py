@@ -1,28 +1,19 @@
 """Public stored-nominal returned calls: admission, closure and real Core checks."""
 from contextlib import contextmanager
-import importlib.util
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
 from surface.tests.fixtures.core import CoreTestCase, provider_interface
+from surface.tests.fixtures.sources import load_fixture
 from surface.tests.native import Diagnostic, Provider, check, export, load
 from surface.tools import context
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/modules/public-envelope-call-returns'
 PROVIDER = ROOT/'surface/tests/resources/buffered-writer/uncertainty/provider.vive'
-
-
-def module(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    result = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(result)
-    return result
-
-
-sources = module('public_envelope_call_sources', PACKET/'sources.py')
+sources = load_fixture('public_envelope_call_sources', PACKET / 'sources.py')
 CASES = json.loads((PACKET/'CASES.json').read_text())
 NEGATIVES = json.loads((PACKET/'NEGATIVES.json').read_text())['rows']
 
@@ -144,7 +135,7 @@ class PublicEnvelopeCallReturns(CoreTestCase):
 
     def test_public_wrapper_still_cannot_expose_private_delivery(self):
         packet = ROOT/'surface/tests/modules/private-envelope-returns'
-        private = module('private_envelope_public_refusal', packet/'sources.py')
+        private = load_fixture('private_envelope_public_refusal', packet/'sources.py')
         rows = json.loads((packet/'NEIGHBORS.json').read_text())['rows']
         row = next(r for r in rows if r['id']=='public-return-helper')
         text = sources.replace_once(private.source(ROOT, 'candidate'), *row['replace'])

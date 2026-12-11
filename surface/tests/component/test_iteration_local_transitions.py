@@ -1,29 +1,19 @@
 """Direct checked same-family transition matches inside an iteration."""
 from contextlib import contextmanager
-import importlib.util
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
 from surface.tests.fixtures.core import CoreTestCase, provider_interface
+from surface.tests.fixtures.sources import load_fixture
 from surface.tests.native import Diagnostic, Provider, load
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/resources/iteration-local-transitions'
-spec = importlib.util.spec_from_file_location('iteration_transition_sources', PACKET/'sources.py')
-sources = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(sources)
-
-
-split_spec = importlib.util.spec_from_file_location('iteration_split_discriminator', PACKET/'split_discriminator.py')
-split = importlib.util.module_from_spec(split_spec)
-split_spec.loader.exec_module(split)
-
-
-producer_spec = importlib.util.spec_from_file_location('iteration_producer_discriminator', PACKET/'producer_discriminator.py')
-producer = importlib.util.module_from_spec(producer_spec)
-producer_spec.loader.exec_module(producer)
+sources = load_fixture('iteration_transition_sources', PACKET / 'sources.py')
+split = load_fixture('iteration_split_discriminator', PACKET / 'split_discriminator.py')
+producer = load_fixture('iteration_producer_discriminator', PACKET / 'producer_discriminator.py')
 
 
 class IterationLocalTransitions(CoreTestCase):
