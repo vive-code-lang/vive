@@ -5,8 +5,8 @@ from pathlib import Path
 import struct
 from urllib.parse import quote
 
-from images import code_rows
-from manifest import SDK_ROOT
+from .images import code_rows
+from .manifest import SDK_ROOT
 
 
 def code_number(n):

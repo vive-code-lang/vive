@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from functools import cache
 import json
 
-from manifest import encode
+from .manifest import encode
 
 
 def unit_key(project, symbol):

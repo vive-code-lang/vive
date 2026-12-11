@@ -5,13 +5,11 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
-import sys
 import threading
 import time
 
-from manifest import encode
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from native_build_inputs import file_stamps, files_current, publish, stamp
+from ..native_build_inputs import file_stamps, files_current, publish, stamp
+from .manifest import encode
 
 
 class CacheRace(Exception):

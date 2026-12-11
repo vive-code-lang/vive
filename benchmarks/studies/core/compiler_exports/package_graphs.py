@@ -67,11 +67,12 @@ proc {name} in x:word out?:word ok = out err =
 
 
 def cold(core, work, app, expected):
-    sys.path.insert(0, str(core / 'tools/packages'))
-    from admission import admit
-    from cache import Store, stamp
-    from compiler import package_compiler
-    from manifest import resolve
+    # Older comparison revisions import their sibling modules by bare name.
+    sys.path[:0] = [str(core), str(core / 'tools/packages')]
+    from tools.packages.admission import admit
+    from tools.packages.cache import Store, stamp
+    from tools.packages.compiler import package_compiler
+    from tools.packages.manifest import resolve
 
     exe = core / '.lake/build/bin/packageCore'
     packages = resolve(app, ())
@@ -80,9 +81,9 @@ def cold(core, work, app, expected):
     with package_compiler(exe) as run:
         requests = []
 
-        def call(mode, src, dest):
+        def call(mode, src, dest, *args):
             requests.append(len(json.loads(Path(src).read_bytes())['imports']))
-            run(mode, src, dest)
+            run(mode, src, dest, *args)
 
         start = time.perf_counter()
         admit(packages, call, [str(exe), stamp(exe)], store, work, stats)

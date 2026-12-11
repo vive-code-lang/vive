@@ -226,9 +226,8 @@ def check_archive_reuse(project, cache):
     import sys
     from unittest.mock import patch
 
-    with patch.object(sys, "path", [str(ROOT / "core/tools/packages"), *sys.path]):
-        import admission
-        import build as package_driver
+    with patch.object(sys, "path", [str(ROOT), *sys.path]):
+        from core.tools.packages import admission, build as package_driver
 
     class Readers(ThreadPoolExecutor):
         def map(self, fn, batch):
