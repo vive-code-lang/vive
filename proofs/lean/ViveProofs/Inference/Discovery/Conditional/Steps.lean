@@ -74,7 +74,7 @@ theorem Step.empty {q z : Snapshot old} (size : n ≤ width q) (h : Establishes 
 theorem Step.skip {q : Snapshot old} (size : n ≤ width q) (ok : bounded q) : Step n q q [] :=
   .empty size (.trivial ok)
 
-theorem Step.locals (h : Step n q z cs) (names : Std.HashMap String Var) : Step n q {z with locals := names} cs :=
+theorem Step.locals (h : Step n q z cs) (names : ScopedBindings Var) : Step n q {z with locals := names} cs :=
   let k := h.growth
   ⟨h.extent,h.scope,⟨k.language,k.size,k.bounded,k.replacements,k.tracking.replace rfl rfl,k.retains⟩,h.extend,h.accepted⟩
 
