@@ -22,7 +22,20 @@ When the first pass succeeds, the solver need not build a separate
 group for this site. Disable both passes to see the length check in C.
 Ordinary compilation drops the trace after validation.
 
-For a retained check, inspect the guaranteed gap on each incoming edge. A null gap means the solver has no certified lower bound for that pair. With `--json`, the report includes the required inequality, the producer of the proof and the solver's certificate, edge and visit counts. The report counts projections once if they track the same words and extents and use the same sequence of widening thresholds at loop backedges. Requesting extra projections can increase memory use. See the [compiler scaling study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#evidence-limits).
+For a retained check, inspect the guaranteed gap on each incoming edge.
+A null gap means the solver has no certified lower bound for that pair.
+With `--json`, the report includes the required inequality, the producer
+of the proof and the solver's certificate, edge and visit counts.
+Projections that track the same words and extents and use the same
+sequence of widening thresholds at loop backedges count once.
+
+A plan can report several certificates with zero edges and visits.
+[Abstract counterexamples](../Vive/Core/Difference/CertificateProof.lean)
+can rule out every requested width before the solver propagates any
+facts. The certificate count includes projections available for replay.
+A narrower request or a detailed `--at` report can still solve them.
+Extra projections can increase memory use. See the
+[compiler scaling study](../../benchmarks/results/2026-11-14-linear-compiler/README.md#evidence-limits).
 
 ## Build a batch before reading its prefix
 
