@@ -92,6 +92,9 @@ fn probe n:word -> word = forward(n)?
 
 def embedded_markers(work):
     source = work / 'markers.vive'
+    source.write_text("/*\npub fn hidden()\n  return\n*/\n")
+    rejected = subprocess.run([BIN/'vive', 'check', source], text=True, capture_output=True)
+    assert rejected.returncode == 1 and "markers.vive:1: expected" in rejected.stderr.splitlines()[0], rejected.stderr
     source.write_text("""// Expose the first real declaration after both kinds of slash note.
 /*
 import missing.vive
