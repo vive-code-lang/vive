@@ -49,9 +49,10 @@ def Evidence.withLoops (e : Evidence w) (gaps : GapPlan.Plan w.proc) (facts : Ar
     (claims : Std.HashSet Nat) : Evidence w :=
   -- Loop proposals include borrowed cells. Only ordinary indexed accesses
   -- have a goal in this table.
-  let ordinary := claims.any fun pc => (w.proc.code[pc]?.bind Access.atInstr).isSome
+  let pcs := if claims.isEmpty then #[] else claims.toArray
+  let ordinary := pcs.any fun pc => (w.proc.code[pc]?.bind Access.atInstr).isSome
   {e with gaps, entries := if ordinary then
-    selectSites w.proc e.basic.frames {} (hintsOf facts) claims.toArray else {}}
+    selectSites w.proc e.basic.frames {} (hintsOf facts) pcs else {}}
 
 def Evidence.local (e : Evidence w) (pc : Nat) (a : Access) :=
   ([.callWindow,.simplified,.returned,.preflight,.range,.window,.guardedRange,.fullStore].find?
