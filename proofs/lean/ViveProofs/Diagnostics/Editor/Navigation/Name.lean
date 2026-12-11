@@ -15,7 +15,7 @@ open Vive.Surface (Token)
 open Grammar.Lexer (SingleLine)
 
 def raw (d : Document) (t : Token) (key : String) :=
-  let i := Document.offset d.map (d.start t)
+  let i : String.Pos := ⟨(d.map.atScalar t.line t.column).byte⟩
   d.map.source.extract i (i + key)
 
 theorem candidate {d : Document} (h : d.findName key line col = some token) :
@@ -25,11 +25,11 @@ theorem candidate {d : Document} (h : d.findName key line col = some token) :
   exact ⟨t,mem,ok.1.1,ok.1.2,ok.2.1,ok.2.2.symm⟩
 
 theorem byte_start (src : Spelling text t) :
-    let d := Document.parse path text
-    Document.offset d.map (d.start t) = ⟨width (src.rows ++ src.before)⟩ := by
-  dsimp only
-  rw [src.start,src.segment,(Position.doc ..).2]
-  exact Position.inverted (rest := t.text.toList ++ src.rest) (by simpa [List.append_assoc] using src.exact_)
+    ((Document.parse path text).map.atScalar t.line t.column).byte = width (src.rows ++ src.before) := by
+  have copy : text.toList = src.rows ++ src.before ++ (t.text.toList ++ src.rest) := by
+    simpa [List.append_assoc] using src.exact_
+  rw [src.line,src.column,(Position.doc ..).2,Position.atScalar src.boundary copy]
+  rfl
 
 /-- Even when the requested name spans multiple lexer tokens, the
     returned name token identifies its full original spelling. -/
