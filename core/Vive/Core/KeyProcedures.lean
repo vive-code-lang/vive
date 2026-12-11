@@ -1,6 +1,7 @@
 import ViveKeySource
 import Vive.Core.Keys.Kind
 import Vive.Frontend
+import Vive.Source.Embedded
 
 /-! Specialize the Vive key library and derive concrete record traversal.
     Every resulting body uses ordinary instructions and the usual checker. -/
@@ -39,13 +40,7 @@ def recipes (p : Program) := {p with procs := p.procs.map recipe}
 
 /-- The embedded key library has the same lexical imports as its file form. -/
 def keyFiles (source : String) : Result Vive.Source.Files :=
-  let root := "std/structural_keys.vive"
-  let mix := "std/splitmix64.vive"
-  let files : Vive.Source.Files := {
-    texts := [(mix,splitmix64Source),(root,source)]
-    dependencies := Std.HashMap.ofList [(root,[mix])]
-  }
-  files.bindFrameImports
+  Vive.Source.Files.embedded [("std/splitmix64.vive",splitmix64Source),("std/structural_keys.vive",source)]
 
 /-- Capturing the source keeps parsing inside the first request for key procedures. -/
 private def library (source : String) : Thunk (Result Program) := Thunk.mk fun _ =>
