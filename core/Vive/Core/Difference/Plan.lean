@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Difference
+import Vive.Analysis.PartitionPoint
 import Vive.Analysis.Flow.Solver
 import Vive.Core.WrittenSlots
 import Vive.Core.Optimize.IndexedAccess
@@ -119,11 +120,7 @@ private def States.ofArray (table : Array (Option Facts)) : States := Id.run do
 
 def States.atPC (states : States) (pc : Nat) : Option Facts := Id.run do
   if pc ≥ states.size then return none
-  let mut lo := 0
-  let mut hi := states.changes.size
-  while lo < hi do
-    let mid := (lo+hi)/2
-    if states.changes[mid]!.1 ≤ pc then lo := mid+1 else hi := mid
+  let lo := Analysis.partitionPoint states.changes (·.1 ≤ pc)
   if lo == 0 then return none
   return states.changes[lo-1]!.2
 

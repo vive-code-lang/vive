@@ -9,7 +9,7 @@ private def word (x : Int) : UInt64 := (x % (2^64 : Int)).toNat.toUInt64
 private def interpret (n : UInt64) (signed : Bool) : Int :=
   if signed && n.toNat >= 2^63 then Int.ofNat n.toNat - 2^64 else Int.ofNat n.toNat
 
-def evaluate (path : String) (t : Token) (a b : Int) (signed : Bool) : Except String Int := do
+def evaluate (path : String) (t : Token) (a b : Int) (signed : Bool) (width : Nat := 64) : Except String Int := do
   let truth := fun v : Bool => if v then (1 : Int) else 0
   let bits := fun (v : UInt64) => interpret v signed
   let some op := IntegerOp.parse? t.text |
@@ -34,7 +34,8 @@ def evaluate (path : String) (t : Token) (a b : Int) (signed : Bool) : Except St
   | .wrapShiftL => return bits (word a <<< word b)
   | .wrapShiftR => return bits (word a >>> word b)
   | .shiftL | .shiftR =>
-    if b < 0 || b >= 64 then failAt path t.toSite "S_CONSTANT" "constant shift count must be within 0..63"
+    if b < 0 || b >= Int.ofNat width then
+      failAt path t.toSite "S_CONSTANT" s!"constant shift count must be within 0..{width-1}"
     if op == .shiftL then
       if a > Int.ofNat ((UInt64.size-1) >>> b.toNat) then failAt path t.toSite "S_CONSTANT" "constant left shift loses unsigned word bits"
       return a*2^b.toNat

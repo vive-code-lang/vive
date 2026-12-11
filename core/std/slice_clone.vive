@@ -37,7 +37,7 @@ arithmetic wrapping
 fn put<T> data take slot take item:T -> scan ! slot item
   with move slot as ..
     buffer.put dest item ?
-    at += 1
+    at++
     pack scan ..
 
 fn cancel<T> data take slot -> scan ! slot
@@ -85,7 +85,7 @@ fn clone_from_put<T> source take visit:CloneFromVisit<T>@source take replacement
   let fill:SliceFill<T>
   with move visit as current ..
     fill_put current replacement fill?
-    at += 1
+    at++
     pack scan ..
 
 # Closing at any settled element preserves the rest of the destination.
@@ -111,9 +111,9 @@ fn repeat_word edit data:slice<word> copies -> vec:Vector<word>
         ref.word value item
         drop(item)
         buffer.put vec value else discard
-        at += 1
+        at++
       until at >= width
-      round += 1
+      round++
     until round >= copies
   return
   discard:

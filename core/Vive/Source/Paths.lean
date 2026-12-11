@@ -1,10 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
+import Std.Data.HashMap.Basic
 
 namespace Vive.Source
 
 /-- Build-selected implementations retain their own canonical origin and import directory. -/
 abbrev Implementations := Std.HashMap String String
+
+/-- A path is distinct from a protocol or a dotted module name. -/
+def FileImport.isPath (name : String) := name.endsWith ".vive" || name.contains '/'
 
 /-- An emitted Core import resolves from the output directory, including for CLI
     typed units and ordinary procedure exports. -/

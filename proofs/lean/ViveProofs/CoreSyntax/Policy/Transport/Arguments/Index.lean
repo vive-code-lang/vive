@@ -24,7 +24,7 @@ private theorem number {xs : List α} {i : Nat} (x : xs[i]? = some a) : xs.zipId
   simp [List.getElem?_zipIdx,x]
 
 theorem Choice.positions (c : Choice p scope methods d ln inv) : ∃ (frame : Proc) (ops : List Elaboration.Operand),
-    callTypes c.decl frame c.spelled (ops.map Elaboration.Operand.actual?) methods = .ok c.inferred ∧
+    callTypes c.decl (.ofProc frame) c.spelled (ops.map Elaboration.Operand.actual?) methods = .ok c.inferred ∧
     ∀ (pos : Nat) word, c.inputs[pos]? = some word → ∃ formal name operand,
       c.decl.args[pos]? = some formal ∧ ops[pos]? = some operand ∧
       Input p.records d ln c.decl (word,formal) name ∧ Index frame (name,pos) operand := by

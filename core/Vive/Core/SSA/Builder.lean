@@ -1,38 +1,25 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Membership
 import Vive.Core.SSA.IR
 import Vive.Core.SSA.Index
 import Vive.Core.ValueInputs
 import Vive.ControlFlow.Reachable
+import Vive.Source.LayoutQuery
 
 /-! Index the definitions and predecessor edges used to name frame values. -/
 namespace Vive.Core.SSA.Builder
 
-/-- Size, alignment and view stride keep their instruction identities
-    when specialization gives two queries the same value. An explicit
-    word assignment can name the literal itself. -/
+/-- Layout results can change during specialization. Keep each query's
+    identity, even when concrete queries yield the same word. -/
 def deferredLiteral (d : Proc) (pc : Nat) : Bool :=
-  d.body[pc]?.any (fun row => row.words.head? != some "set")
+  d.body[pc]?.any fun row =>
+    match row.words with
+    | "read.place" :: _ :: _ :: "stride" :: _ => true
+    | op :: _ => (Source.LayoutQuery.fromOp? op).isSome
+    | _ => false
 
 def literalValue (deferred : Nat → Bool) (pc dst : Nat) (n : UInt64) : Value :=
   if deferred pc then .result pc dst true else .literal n
-
-private structure Retained where
-  contains : Nat → Bool
-
-private abbrev retain (_width : Nat) (positions : List Nat) : Retained := ⟨positions.contains⟩
-
-private def retainedSet (width : Nat) (positions : List Nat) : Retained :=
-  if SiteEffects.wide width && !positions.tail.isEmpty then
-    let set := Std.HashSet.ofList positions
-    ⟨set.contains⟩
-  else retain width positions
-
-@[csimp] private theorem retain_eq : retain = retainedSet := by
-  funext width positions
-  unfold retainedSet
-  split
-  · exact congrArg Retained.mk (funext fun _ => Std.HashSet.contains_ofList.symm)
-  · rfl
 
 /-- Shared references and retained inputs keep their names. Other actuals
     publish a result or become vacant on each exit. -/
@@ -52,15 +39,16 @@ def footprint (deferred : Nat → Bool) (pc : Nat) (ins : Core.Instr)
     return {success := cleanup.get.map fun i => (i,.value .vacant)}
   if let .call name _ args windows := op then
     let formals := calls.get! name
-    let kept := retain formals.size (retained name)
-    let mut effects := SiteEffects.start formals.size
-    for (i,j) in args.zipIdx do
-      let f := formals[j]!
-      effects := effects.argument pc i f (f.sharedReference || kept.contains j)
-    for win in windows do
-      for a in [win.start,win.count] do
-        if let .reg i := a then effects := effects.read i
-    return effects
+    let capacity := if SiteEffects.wide formals.size then formals.size else 0
+    return Analysis.withMembers capacity (retained name) fun kept => Id.run do
+      let mut effects := SiteEffects.start formals.size
+      for (i,j) in args.zipIdx do
+        let f := formals[j]!
+        effects := effects.argument pc i f (f.sharedReference || kept j)
+      for win in windows do
+        for a in [win.start,win.count] do
+          if let .reg i := a then effects := effects.read i
+      return effects
   let value := fun i => match op with
     | .set _ (.lit n) => Definition.value (literalValue deferred pc i n)
     | .scalar _ (.boolSet b) => Definition.value (.boolean b)

@@ -1,12 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Native
-import Vive.Compiler.Package.Recipes
+import Vive.Compiler.Package.Link
 import Vive.Compiler.Package.Together
 import Vive.Compiler.Package.Replacements
 import Vive.Compiler.Package.MemoFile
 import Vive.Compiler.Package.ValueCall
 import Vive.Compiler.LoopReport.Profiles
-import Vive.Compiler.Opt.Inspect
+import Vive.Compiler.Opt.Input
 import Vive.Core.Declarations.Encoding
 import Vive.JsonInput
 import Vive.Compiler.Package.Signature
@@ -30,6 +30,16 @@ structure RunRequest where
   byteFiles : Option (List (String × String)) := none
   deriving FromJson
 
+/-- A logical call reports diagnostics in the reply. A physical call propagates
+    an invalid request to the command's error handler. -/
+def RunRequest.reply (bytes : BytePayloads) (r : RunRequest) (units : List Unit) : Result Json :=
+  match r.valueCall with
+  | none => invokeReference units r.root r.inputs r.entryRanges (bytes := bytes)
+  | some call =>
+    match call.invoke units r.inputs r.entryRanges bytes with
+    | .ok result => .ok result
+    | .error why => .ok (Surface.Driver.failure (IO.userError why)).2
+
 structure DataRequest where
   packages : List String
   root : String
@@ -40,13 +50,13 @@ structure DataRequest where
 private def read [FromJson α] (file : String) : IO α := do
   IO.ofExcept (fromJson? (← JsonInput.readFile file))
 
-private def decodeImage [FromJson α] (json : Json) : IO α :=
+def decodeImage [FromJson α] (json : Json) : IO α :=
   match fromJson? json with
   | .ok image => pure image
   | .error cause =>
     throw <| IO.userError s!"Cannot decode the compiled package. Repack it from source with `vive package pack DIR -o NAME.vpkg` or obtain an archive built with this compiler.\n{cause}"
 
-private def readImage (file : String) : IO Unit := do
+def readImage (file : String) : IO Unit := do
   decodeImage (← JsonInput.readFile file)
 
 def readByteFiles (files : Option (List (String × String))) : IO BytePayloads := do
@@ -279,11 +289,7 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let r : RunRequest ← read input
       let units ← r.packages.mapM readImage
       let bytes ← readByteFiles r.byteFiles
-      if let some call := r.valueCall then
-        match call.invoke units r.inputs r.entryRanges bytes with
-        | .ok result => pure result
-        | .error why => pure (Surface.Driver.failure (IO.userError why)).2
-      else IO.ofExcept (invokeReference units r.root r.inputs r.entryRanges (bytes := bytes))
+      IO.ofExcept (r.reply bytes units)
     | "data-reads" => do
       let r : DataRequest ← read input
       let units ← r.packages.mapM readImage
@@ -298,7 +304,8 @@ private def run (mode input output : String) (previous : Option SelectedPlan := 
       let r : RunRequest ← read input
       let units ← r.packages.mapM readImage
       let checked ← IO.ofExcept (link units)
-      IO.ofExcept (Opt.report checked {root := r.root, stage := "input", emit := "ssa", json := true})
+      let selected ← IO.ofExcept ({program := checked, name := r.root} : Opt.Root).select
+      pure (toJson (← IO.ofExcept selected.input))
     | "plan" => return ← discard (planRequest input output)
     | "loops" => do
       let paths : List String ← read input

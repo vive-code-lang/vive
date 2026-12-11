@@ -12,7 +12,7 @@ object reaches exactly the same children after the turn.
 namespace Vive.C.Service.Body.Scheduling
 
 namespace Inventory
-open Analysis.Reachable (reachableFromRoots reachableFromRoots_exact)
+open Analysis.Reachable (allFromRoots allFromRoots_at)
 
 def Same (w z : World) : Place → Prop
   | .cell i => w.life[i]? = z.life[i]? ∧ w.cells[i]? = z.cells[i]?
@@ -31,16 +31,12 @@ def Retained (w z : World) (xs : List Place) :=
   ∀ p, Owns w xs p → Same w z p
 
 def intact (w z : World) (xs : List Place) : Bool :=
-  match reachableFromRoots xs (graph w) with
-  | .error _ => false
-  | .ok all => all.all fun p => decide (Same w z p)
+  allFromRoots xs (graph w) fun p => decide (Same w z p)
 
 theorem preserved (ok : intact w z xs) : Retained w z xs := by
-  unfold intact at ok
-  split at ok <;> try contradiction
-  rename_i all result
   intro p path
-  exact of_decide_eq_true (List.all_eq_true.mp ok p (((reachableFromRoots_exact result).2.1 p).mpr path))
+  have same := allFromRoots_at ok path
+  exact of_decide_eq_true same
 
 theorem Retained.reach (h : Retained w z xs) : Owns w xs p ↔ Owns z xs p := by
   constructor

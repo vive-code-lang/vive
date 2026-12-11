@@ -24,6 +24,10 @@ structure ParamDecl where
   origin : Option Token := none
   deriving Inhabited, Repr
 
+/-- Inferring a private return never infers an input capability. -/
+def ParamDecl.permitsInferredReturn (p : ParamDecl) : Bool :=
+  p.mode == .value || p.type.isSome
+
 structure ExitDecl where
   edge : Token
   live : Array Token

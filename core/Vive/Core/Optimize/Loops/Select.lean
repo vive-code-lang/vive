@@ -142,13 +142,13 @@ def Selector.choose (s : Selector p stored) (goal : Goal)
   if bytes > budget then ids := (withinBudget rows budget).reverse
   let mut chosen := #[]
   let mut entries := {}
-  let mut coverage : Std.HashSet Nat := {}
+  let mut coverage : Std.HashMap Nat Nat := {}
   for id in ids do
     let o := offers[id]!
     reasons := reasons.set! id .selected
     chosen := chosen.push o
     entries := entries.insert o.entry id
-    coverage := o.members.foldl (fun s pc => s.insert pc) (coverage.insert o.entry)
+    coverage := o.members.foldl (fun s pc => s.insert pc o.entry) (coverage.insert o.entry o.entry)
   return ⟨offers,quotes,chosen,reasons,ids,entries,coverage⟩
 
 end Vive.Core.Loops

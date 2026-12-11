@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Parser
+import Vive.C.Scalar.Execution
+import Vive.C.Scalar.TokenReader
 
 /-! Shared syntax of scalar function definitions. The attribute grammar
     admits the compiler's target clone and inlining annotations. The
@@ -101,6 +102,13 @@ def localDeclsWith (binding : TokenReader α) := TokenReader.many fun ts => do
   return (v,rest)
 
 def localDecls := localDeclsWith (variable? .valueOnly)
+
+/-- The typed declaration grammar for a worker. A mixed worker can
+    reuse the same lexer, entry and labeled block reader. -/
+structure Declarations (V : Type) where
+  signature : Tokens → Option (String × List V × Tokens)
+  locals : Tokens → List V × Tokens
+  name : V → String
 
 end Parser
 end Vive.C.Scalar

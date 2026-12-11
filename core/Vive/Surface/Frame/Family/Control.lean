@@ -9,7 +9,7 @@ namespace Vive.Surface.Frame
 
 /-- Look up a selector in the enclosing row before introducing the next row’s binders. -/
 def Family.Scope.inRows (codes : Codes) (env : Substitution.Bindings) : Family.Scope :=
-  {codes, collection := fun k => env.getD k k}
+  {codes, collection := fun k => env.getD k k, rowBindings := .pure env}
 
 namespace FamilyDirective
 
@@ -31,15 +31,6 @@ def selectionScope (books : DeclarationFamily.BookSource) (env : Substitution.Bi
   let codes ← if Identifier.valid name && (env.getD name name).front != '[' then books.get else pure {}
   return Family.Scope.inRows codes env
 
-/-- A named table stores symbolic cells for its use site. Inline cells
-    were already substituted, and code members retain their identity. -/
-def contextualRows (scope : Family.Scope) (env : Substitution.Bindings) (name : String)
-    (rows : Array (Array String)) :=
-  let key := scope.collection name
-  if !env.isEmpty && Identifier.valid name && (key.front == '[' || (scope.codes.namedRows? key).isSome) then
-    rows.map fun row => row.map fun value => env.getD value value
-  else rows
-
 /-- Bind the selector in the enclosing scope. The selected row then
     shadows that scope in its body, including braced-only names. -/
 def loop (books : DeclarationFamily.BookSource) (path : String) (tokens : Array Token)
@@ -48,7 +39,7 @@ def loop (books : DeclarationFamily.BookSource) (path : String) (tokens : Array 
   let ts := selectionTokens env tokens c.pos
   let scope ← selectionScope books env ts[c.pos]!.text
   let (rows,_) ← Pass.finish (Family.selection (some scope) b.tuple b.fields.size <* expect "<eof>") {c with tokens := ts}
-  return b.family (contextualRows scope env ts[c.pos]!.text rows)
+  return b.family rows
 
 inductive Action
   | binding (name value : String)

@@ -53,7 +53,7 @@ number = "vive_sample"
     standard.mkdir()
     revision = (sdk / "revision").read_text().strip()
     (standard / "vive.toml").write_text('[package]\nname = "standard"\nversion = "1"\nsources = []\n'
-                                       f'[dependencies]\nstd = {{ modules = ["ascii"], revision = "{revision}" }}\n')
+                                       f'[dependencies]\nstd = {{ modules = ["ascii", "std.utf8", "utf8"], revision = "{revision}" }}\n')
 
     def run(action, *args, project=client):
         command = [sys.executable, "-I", sdk / "tools/packages/build.py", action, project, *args]
@@ -95,6 +95,9 @@ def exercise(work):
     relocated, release = sdk_package(work)
     package = work / "packet"
     shutil.copytree(FIXTURES / "packages/mixed", package)
+    call = [sys.executable, "-I", "-m", "vive", "surface", "run", package, "--cache", work / "cache",
+            "--entry", "packet.valid", "--inputs", "hex:01000000", "0"]
+    assert json.loads(subprocess.check_output(call)) == {"status": "ok", "value": True}
     # The C++ caller embeds the same export that ctypes uses by address.
     # Editing its Surface callee must rebuild the caller in the same Ninja run.
     with (package / "vive.toml").open("a") as manifest:
@@ -211,6 +214,22 @@ pub choose(first: Bool, x: Count, y: Count) -> Count {
     subprocess.run([*cli, "build", *call, "-o", program], check=True)
     assert json.loads(subprocess.check_output([program]))["rows"][0]["word"] == 52
 
+    def query(*args):
+        return json.loads(subprocess.check_output([*cli, *args], cwd=work))
+
+    target = [source, "--entry", "choose"]
+    context = query("context", *target, "--format", "auto")
+    assert context["revision"] == query("edit", "inspect", *target)["revision"]
+    body = work / "body.vive"
+    body.write_text("{ if first { return y; } return x; }")
+    query("edit", "apply", *target, "--expect", context["revision"], "--body-file", body)
+    assert query("run", *call) == {"status": "ok", "value": 34}
+    exports = work / "exports"
+    query("emit-core-exports", *target, "--output-dir", exports)
+    row, = json.loads((exports / "manifest.json").read_text())["entries"]
+    proc, = query("core-api", exports / row["core"], "--select", row["core_entry"])["procedures"]
+    assert proc["name"] == row["core_entry"]
+
 
 def check_std_import(work):
     work.mkdir()
@@ -225,7 +244,7 @@ def check_std_import(work):
     fold = signature("std/fold.vive", "ViewFold", "templates")
     assert fold["calls"][0]["form"] == "instantiate"
     assert signature("std.search", "lower")["parameters"][0]["type"] == "Words"
-    assert signature("std/search.vive", "lower_bound")["parameters"][0]["type"] == "span"
+    assert signature("std/search", "lower_bound")["parameters"][0]["type"] == "span"
     info = signature(draft, "byte_lookup_rows")
     assert signature("std/byte_translate.vive", "byte_lookup_rows")["calls"] == info["calls"]
     assert info["scope"] == "imported"
@@ -234,7 +253,7 @@ def check_std_import(work):
     values = work / "values.vive"
     values.write_text("module values; import std.order as o; import std.bytes as b; "
                       "pub greatest(view x:Bytes,view y:Bytes)->b.Count {return o.max(b.compare(x,y),b.Count(1));}")
-    assert signature(values, "greatest")["success"][0]["type"] == "std.bytes.Count"
+    assert signature(values, "greatest")["success"][0]["type"] == "b.Count"
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", values], cwd=work, check=True)
 
     draft.write_text("""import std/byte_translate.vive
@@ -268,6 +287,19 @@ fn decode src table:bytes shape:&Grid edit dst:mutbytes
         return reference
 
     assert run() == {"status": "ok", "result": 1}
+    if sys.platform.startswith("linux"):
+        # Staging this provider relocates a bundled import into a private checkout layout.
+        reader = work / "read.vive"
+        reader.write_text("module read; domain E=0..0; main()->Result[u64,E]; "
+                          "pub get()->u64 { match main() { Ok(v)=>{return v;} Err(e)=>{return 0;} } }")
+        library = work / "lib"
+        subprocess.run([sys.executable, "-I", "-m", "vive", "build-lib", reader, "--entry", "get",
+                        "--core-library", path, "-o", library], check=True)
+        client = work / "read.c"
+        client.write_text('#include "vive_entry.h"\n'
+                          "int main(void) { struct vive_entry_result r = vive_entry(); return !r.ok || r.out_v0 != 1; }\n")
+        subprocess.run([CC, "-I", library, client, library / "libvive.so", "-o", work / "read"], check=True)
+        subprocess.run([work / "read"], check=True)
     override = work / "std" / "bit_unpack.vive"
     override.parent.mkdir(exist_ok=True)
     override.write_text("fn bits_expand_msb8 x:word -> y:word\n  return x\n")

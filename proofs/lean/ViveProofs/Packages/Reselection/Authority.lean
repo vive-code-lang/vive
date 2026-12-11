@@ -123,7 +123,7 @@ theorem compiled {req : LinkRequest} (ran : req.compile units = .ok out) (plain 
   cases Except.ok.inj (ready.symm.trans cert.layout.prepared)
   refine ⟨p,linked,fun trust other => ?_⟩
   rw [retry,basis.renamed]
-  simp only [Authority.renamed,requires_iff reused]
+  simp only [Authority.renamed,requires_iff (roots:=rootsFor req.selection req.exports) reused]
   exact Iff.rfl
 
 end ViveProofs.Packages.Reselection

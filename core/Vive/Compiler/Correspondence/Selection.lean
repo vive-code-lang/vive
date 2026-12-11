@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link
 import Vive.Compiler.Correspondence.Selection.Instances
-import Vive.Compiler.Package.Image
+import Vive.Compiler.Package.Unit
 import Vive.Core.Check.Resolve
 import Vive.Core.Instantiation.Callees
 import Vive.Core.SSA.Physical
@@ -208,7 +208,8 @@ theorem specializedLiteral_result
   · obtain ⟨_,_,_,_,_,_,words,_⟩ := stride
     simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,found,words]
   · obtain ⟨query,_,_,words,_⟩ := layout
-    cases query <;> simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,found,words,Source.LayoutQuery.op]
+    cases query <;> simp [SSA.Builder.literalValue,SSA.Builder.deferredLiteral,found,words,
+      Source.LayoutQuery.op,Source.LayoutQuery.fromOp?]
 
 def instruction (src : Inputs) (linked : Checked) (named : Names)
     (d : Proc) (args : List (String × Ty)) (pc : Nat) : Instr → Option Instr

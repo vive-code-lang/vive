@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Framed.Indexed.Inputs
 import Vive.Compiler.Correspondence.Framed.Indexed.Code
 import Vive.Compiler.Correspondence.Framed.Indexed.Edits.Child
@@ -86,16 +87,8 @@ private def check (p : Frame.Order.Program) (q : CheckedProc) (x : Store) (table
   let child ← Edits.Child.check x p q a.val table
   return ⟨a.val,a.property,code.down,one.down,nested.down,child.down⟩
 
-private def verify (p : Frame.Order.Program) (q : CheckedProc) (table : Thunk (Result (Sites p q))) :
-    (xs : List Store) → Result (PLift (∀ x ∈ xs, x.Valid p q))
-  | [] => .ok ⟨by simp⟩
-  | x::xs => do
-    let valid ← (check p q x table).mapError fun e => s!"{x.receiver}: {e}"
-    let rest ← verify p q table xs
-    return ⟨List.forall_mem_cons.mpr ⟨valid.down,rest.down⟩⟩
-
 def all (p : Frame.Order.Program) (q : CheckedProc) (xs : List Store)
     (table : Thunk (Result (Sites p q)) := Thunk.mk fun _ => sites p q) :=
-  verify p q table xs
+  Certification.all (xs := xs) fun x => (check p q x table).mapError fun e => s!"{x.receiver}: {e}"
 
 end Vive.Compiler.Correspondence.Framed.Indexed

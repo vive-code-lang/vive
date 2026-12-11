@@ -1,5 +1,3 @@
-import Std
-
 /-!
 Two independent boundaries on safety claims. The first machine has finite
 tasks, unbounded asynchronous channels carrying unit, and no cancellation or

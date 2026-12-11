@@ -159,7 +159,7 @@ private theorem unblocked {p : Checked} (keys : GroundKeys p.methods)
 private theorem offers {p : Checked} (keys : GroundKeys p.methods)
     (picked : p.methods.select (ProcInstance.ofCall key (s::ts) env) = .ok dest) (more : dest ∉ exacts p)
     (used : (bindingsFor p.methods key).receivers ≠ [] ∨ (bindingsFor p.methods key).families ≠ []) :
-    alternatives p (key,s::ts) =
+    alternatives (routes p) (key,s::ts) =
       (bindingsFor p.methods key).families.map (family s) ++ (bindingsFor p.methods key).receivers.filterMap (receiver s ts) := by
   simp [alternatives,retained used,unblocked keys picked more]
 

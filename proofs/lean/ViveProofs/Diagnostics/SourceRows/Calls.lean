@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.CallTyping.Arguments
-import Vive.Core.Check.Elaboration.Target
 import Vive.Core.Check.Elaboration.CallStages
 import ViveProofs.Diagnostics.SourceRows.Actual
 import ViveProofs.Diagnostics.SourceRows.Builder
@@ -60,7 +59,7 @@ theorem callRows (parent : Accepts holds site.location) (intro_ : Accepts holds 
   obtain ⟨finalB,third,rest⟩ := Result.bind_ok rest
   have final := rebindResults_keeps third (fun b => Ready d b holds) carried.1 (fun _ _ _ h => h)
   obtain ⟨op,selected,done⟩ := Result.bind_ok rest
-  rw [resolveCall_direct] at selected
+  rw [Frames.read_eq] at selected
   have invoked := resolvedCall selected
   obtain ⟨pre,rows,lit,table⟩ := final
   have saved : All holds filled.drops := carried.2
