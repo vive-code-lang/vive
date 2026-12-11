@@ -90,7 +90,7 @@ instantiate Read(3, 8)
 
     def test_computed_static_bounds(self):
         fn = self.export("""codes Level = A B C
-static for i in 1..Level.len
+static for i in Level::B..Level.len
   fn param_{i} -> out:word = i
 static codes Items =
   static for i in ..(Level.len + 1)

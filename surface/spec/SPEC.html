@@ -1791,8 +1791,8 @@ change to <code>cursor</code> between two uses changes which row the second sele
 <p>A static range such as <code>static for i in 1..4</code> binds one name to
 the decimal integers 1, 2 and 3 in order. As in an ordinary count loop,
 the lower bound defaults to zero and the upper bound is exclusive.
-Either bound can be an integer, a static binding, a property such as
-<code>Color.len</code>, or a parenthesized static word expression such as
+Either bound can be an integer, a static binding, a code such as
+<code>Span::First</code>, a property such as <code>Color.len</code>, or an expression such as
 <code>(width / 2)</code>. The bounds read the enclosing scope in source order.
 Computed bounds follow the word arithmetic and conditional evaluation
 rules of a static initializer. For example, <code>static for i in 1..Color.len</code>
@@ -2466,8 +2466,8 @@ template-argument = &quot;..&quot; | family-constant | fragment-input | &quot;[&
    NEWLINE. Other breaks between items and their tokens are whitespace.
    A declaration continues when &quot;[&quot; ends its opening physical line.
    With one bare binder, every unparenthesized cell is a separate row. *)
-family-bound = INT | IDENT | family-name | ( code-name | family-name | BYTE-STRING ), &quot;.&quot;, IDENT
-             | &quot;(&quot;, logical-value, &quot;)&quot; ;
+family-bound = INT | ( code-name | family-name ), [ relative-code ], { &quot;.&quot;, ( IDENT | family-name ) }
+             | BYTE-STRING, &quot;.&quot;, IDENT | &quot;(&quot;, logical-value, &quot;)&quot; ;
 family-range = [ family-bound ], &quot;..&quot;, family-bound ;
 family-rows = family-range | &quot;[&quot;, [ family-lines ], &quot;]&quot;
             | &quot;[&quot;, NEWLINE, [ family-lines, [ &quot;,&quot; ], NEWLINE ], &quot;]&quot; ;
