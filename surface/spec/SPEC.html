@@ -4678,6 +4678,14 @@ A call can borrow the table during that invocation. The row data may
 come from an input, but the list of descriptors is local. Naming an
 input as the list's lender or returning a slice of this table fails
 the declared-origin check.</p>
+<p>A quoted literal can supply a row, as in <code>parts:bytes[] := ["OK", tail]</code>.
+Transparent aliases of <code>bytes</code> and of the table keep the same borrowing
+rules. For <code>rows:bytes[]</code>, use <code>rows[i].len</code>, <code>rows[i].stride</code>,
+<code>rows[i][j]</code> or a packed read such as <code>rows[i].u32le[0]</code>. Each
+expression checks the row index once and reads through the resulting
+descriptor. An invalid row skips the byte index. A failed byte access
+preserves edits made while computing either index.
+<a href="../../core/tests/integration/source_forms/logical_calls/packed.py">Ordered reads and refusals</a></p>
 <p>For <code>rows:bytes[]</code>, <code>rows[i][..n]</code> selects the byte descriptor at <code>i</code>
 before evaluating <code>n</code>. The selection uses the same parent loan and
 checked index as <code>row := rows[i]</code>. An invalid index propagates failure

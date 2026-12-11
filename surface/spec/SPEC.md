@@ -5017,6 +5017,15 @@ come from an input, but the list of descriptors is local. Naming an
 input as the list's lender or returning a slice of this table fails
 the declared-origin check.
 
+A quoted literal can supply a row, as in `parts:bytes[] := ["OK", tail]`.
+Transparent aliases of `bytes` and of the table keep the same borrowing
+rules. For `rows:bytes[]`, use `rows[i].len`, `rows[i].stride`,
+`rows[i][j]` or a packed read such as `rows[i].u32le[0]`. Each
+expression checks the row index once and reads through the resulting
+descriptor. An invalid row skips the byte index. A failed byte access
+preserves edits made while computing either index.
+[Ordered reads and refusals](../../core/tests/integration/source_forms/logical_calls/packed.py)
+
 For `rows:bytes[]`, `rows[i][..n]` selects the byte descriptor at `i`
 before evaluating `n`. The selection uses the same parent loan and
 checked index as `row := rows[i]`. An invalid index propagates failure

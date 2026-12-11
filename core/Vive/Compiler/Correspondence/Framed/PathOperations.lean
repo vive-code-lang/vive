@@ -23,16 +23,16 @@ private def borrowCell (site : Site) (step : Subscript) (place index : String)
 /-- Copy the selected cell. A slice of byte views lends the descriptor
     itself, whereas a storage element needs a short-lived reference. -/
 def publishCell (site : Site) (step : Subscript) (place index dst : String) (borrowed : Bool) : Read String := do
-  match step.kind,step.element with
-  | "view",_ =>
+  match step.content with
+  | .view =>
     let key ← checkpoint site
     effect site "view.read" [dst,place,index] .propagate
     return key
-  | "slice","bytes" =>
+  | .descriptor =>
     let key ← checkpoint site
     effect site "slice.get" [dst,place,index] .propagate
     return key
-  | _,_ =>
+  | .resident =>
     let (loan,_) ← borrowCell site step place index
     let key ← checkpoint site
     effect site "dup" [dst,loan]
@@ -167,7 +167,7 @@ private def residentPath (site : Site) (p : Selected) (inputs : Array Input)
   let mut indices := #[]
   let mut place := (← receiver site p).place
   for (step,i) in p.steps.zipIdx do
-    if step.kind == "view" || (step.kind == "slice" && step.element == "bytes") then
+    if step.content != .resident then
       throw "expected a resident element"
     let some input := inputs[i]? | throw "missing indexed subscript"
     let pos ← (PathArg.reading input.term input).position
