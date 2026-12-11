@@ -248,7 +248,7 @@ fn prefixes(n:word, i:word) -> result:word
   let src:u8[4] = .(2,3,5,7)
   let backup:u8[2] = .(11,13)
   let input:u8[] = backup[..]
-  let parts:bytes[] = [first_two(input)? choose(&src,input,n)?]
+  parts := [first_two(input)? choose(&src,input,n)?]
   part := parts[i]
   if part.len == 0 then return 42
   return part[part.len - 1]

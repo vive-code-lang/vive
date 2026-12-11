@@ -1495,8 +1495,8 @@ a `u16[2]`, and `grid := [row, [1 2]]` creates a `u16[2][2]`.
 Specify an array type to resolve conflicting types.
 In brackets, a comma may follow each expression.
 An operator continues the preceding expression, so write
-`[x, -y]` for two elements. A local `bytes[]` declaration uses the
-same list syntax to borrow rows into a descriptor table.
+`[x, -y]` for two elements. Shared byte rows form a local `bytes[]`
+descriptor table, with or without a declared type.
 Each array operand uses the ordinary field conversion, copy or explicit
 move. `[v0, v1, ...]?` and `.(...)?` check integer conversions. The constructor packs its result
 after all operands succeed. Refusal skips later operands and preserves
@@ -4863,7 +4863,12 @@ come from an input, but the list of descriptors is local. Naming an
 input as the list's lender or returning a slice of this table fails
 the declared-origin check.
 
-A quoted literal can supply a row, as in `parts:bytes[] := ["OK", tail]`.
+A nonempty list whose inferred element is `bytes` or a shared octet
+slice or view creates a local `bytes[]` table. With `tail:bytes`,
+`parts := ["OK", tail]` borrows two rows. A stored octet array
+`data:u8[4]` supplies an array element by value in `copies := [data]`.
+To borrow it as a row, use `parts := [data[..]]` or declare the table
+type with `parts:bytes[] := [data]`. An empty table needs a declared type.
 Transparent aliases of `bytes` and of the table keep the same borrowing
 rules. For `rows:bytes[]`, use `rows[i].len`, `rows[i].stride`,
 `rows[i][j]` or a packed read such as `rows[i].u32le[0]`. Each

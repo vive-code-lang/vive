@@ -32,6 +32,14 @@ private def localType : Compile (Option String) := do
 
 /-- The initializer sees the enclosing bindings and can fill the vacant slot. -/
 private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := do
+  if let some items := ByteTable.initializer? (← get).calls ty e then
+    let rows ← items.mapM byteTableRow
+    let home ← freshWord
+    emit n.toSite ["set",home,toString rows.length]
+    let dst ← localStorage n ty
+    emit n.toSite (["slice.table",dst,home] ++ rows)
+    nameLocal n dst false
+    return
   let dst ← localStorage n ((← get).initialType ty e)
   expressionTo dst e
   nameLocal n dst false
@@ -40,14 +48,6 @@ private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := 
   let input ← syntaxP localInitializer
   let s ← get
   let annotation := ty <|> s.placeTypes.lookup n.text
-  if let some (ty,items) := ByteTable.initializer? s.calls annotation input then
-    let rows ← items.mapM byteTableRow
-    let home ← freshWord
-    emit n.toSite ["set",home,toString rows.length]
-    let dst ← localStorage n ty
-    emit n.toSite (["slice.table",dst,home] ++ rows)
-    nameLocal n dst false
-    return
   let e ← prepareSelection input
   if ty.isNone && !s.placeTypes.named.contains n.text && s.logical.isSome then
     if ← bindCall? #[n] e true then return

@@ -71,8 +71,8 @@ private def NamedConstructor.contextArgs? (c : NamedConstructor) (calls : Callab
   let bindings ← formal.receiverBindings? target
   c.shape.parameters.mapM fun p => (bindings.lookup p).map Core.Ty.spelling
 
-/-- Every position in a fixed array has the same type. A known place
-    supplies that type to literals and nested constructors. -/
+/-- A known place or computed value supplies the type of the other
+    elements. Shared octet views make a local table of byte descriptors. -/
 def OperandHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except String) m]
     (h : OperandHints m α) (values : List α) : m String := do
   let known := values.filterMap (h.declared ∘ h.term)
@@ -83,13 +83,17 @@ def OperandHints.arrayType {m : Type → Type} [Monad m] [MonadLiftT (Except Str
   let resolve : Except String String := do
     let first :: rest := types | throw "a fixed array needs at least one element"
     let scope ← h.calls.aliasScope.elim (pure {}) (·.get)
-    let element ← scope.resolve h.calls.parameters (unanchored first)
-    if element.isByteView then throw "declare a local bytes[] table to borrow byte rows"
+    let elementType := fun spelling => do
+      let ty ← scope.resolve h.calls.parameters (unanchored spelling)
+      if ty.isByteView && ty != .bytes then throw "a byte table needs an immutable bytes view for each row"
+      return if ty matches .slice .octet | .view false .octet then Core.Ty.bytes else ty
+    let element ← elementType first
     for next in rest do
       if first == next then continue
-      let other ← scope.resolve h.calls.parameters (unanchored next)
+      let other ← elementType next
       unless element == other do
         throw s!"declare an array type for elements of both '{element.spelling}' and '{other.spelling}'"
+    if element == .bytes then return "slice<bytes>"
     return (Core.Ty.array values.length element).spelling
   liftM resolve
 

@@ -3150,8 +3150,13 @@ regions. This captures the descriptors from left to right into a table
 local to the call. The original regions stay borrowed through the last
 derived read. A helper taking `bytes[]` can receive `rows` directly.
 
-You can include quoted bytes directly, as in
-`rows:bytes[] := ["OK", payload]`. Read `rows[i].len`, `rows[i][j]`
+With `payload:bytes`, `rows := ["OK", payload]` infers `bytes[]`.
+A shared `u8[]` slice can also supply a row. With a stored
+`data:u8[4]`, `copies := [data]` copies the array. To borrow it,
+write `rows := [data[..]]` or `rows:bytes[] := [data]`.
+An empty table needs a declared type, as in `rows:bytes[] := []`.
+
+Read `rows[i].len`, `rows[i][j]`
 or `rows[i].u32le[0]` without naming the row. Each expression looks
 up the row once. If `i` is out of range, `j` is never evaluated.
 
