@@ -6,6 +6,10 @@ namespace Vive.SourceSlots
 
 abbrev Result := Except String
 
+/-- A return without a label occupies a new typed slot. Its backtick
+    keeps the name out of the namespace of authored symbols. -/
+def anonymousResult := "#`result"
+
 def identifier (name : String) : Result String :=
   if Identifier.valid name (allowHyphen := true) then .ok name
   else if name.isEmpty then .error "expected a name"
