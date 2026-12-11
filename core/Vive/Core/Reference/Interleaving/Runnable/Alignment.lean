@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.JoinStep
 import Vive.Core.Reference.Interleaving.SelectStep
 import Vive.Core.Reference.Interleaving.CallStep
 import Vive.Core.Reference.Interleaving.DataStep
@@ -104,20 +105,11 @@ theorem Widths.step (width : Widths t) (ran : Hosted.step driver p cfg policy ti
   | returned => cases ran; trivial
   | joining a site cut left right il ir =>
     obtain ⟨ok,l,r⟩ := width
-    rw [Hosted.step,Scheduler.visit.eq_def] at ran
-    dsimp only at ran
-    split at ran
-    · cases ran; trivial
-    · cases ran; trivial
-    · obtain ⟨_,_,done⟩ := Result.bind_ok ran
-      cases done
-      exact ⟨by simpa only [restoreArgs_size] using ok.1,ok.2⟩
-    · split at ran
-      all_goals try split at ran
-      all_goals
-        obtain ⟨⟨_,_,_⟩,one,done⟩ := Result.bind_ok ran
-        cases done
-        first | exact ⟨ok,il l one,r⟩ | exact ⟨ok,l,ir r one⟩
+    cases join_step ran with
+    | faultLeft | faultRight => trivial
+    | joined => exact ⟨by simpa only [restoreArgs_size] using ok.1,ok.2⟩
+    | left _ one => exact ⟨ok,il l one,r⟩
+    | right _ one => exact ⟨ok,l,ir r one⟩
 
 theorem Widths.run (width : Widths t) (ran : Hosted.run driver p cfg policy t (w,h) ticks admit = .ok (u,v,n)) :
     Widths u := by

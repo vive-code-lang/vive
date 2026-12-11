@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.JoinStep
 import Vive.Core.Reference.Interleaving.Waiting.Turns
 
 /-! Checking whether every choice blocks takes one traversal of the
@@ -7,18 +8,6 @@ namespace Vive.Core.Reference.Interleaving.Waiting
 open Scheduler (Task)
 open Authority (Store)
 open Runtime.Service (RunOptions)
-
-inductive Branch where
-  | finish | left | right | both
-
-def branches (l r : Task) : Branch :=
-  match l,r with
-  | .returned (.fault _) .., _ | _, .returned (.fault _) ..
-  | .returned (.returned ..) .., .returned (.returned ..) .. => .finish
-  | _,_ => match l,r with
-    | .returned .., _ => .right
-    | _, .returned .. => .left
-    | _,_ => .both
 
 @[macro_inline] def Branch.stalled (l r : Bool) : Branch → Bool
   | .finish => false

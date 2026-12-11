@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.JoinStep
 import Vive.Core.Reference.Interleaving.SelectStep
 import Vive.Core.Reference.Interleaving.CallTree.Active
 
@@ -30,21 +31,15 @@ theorem visit (run : Hosted.step d p cfg policy tick (w,h) t admit = .ok (u,v,k)
   | active _ => exact select run
   | returned => cases run; exact ⟨_,.same⟩
   | joining _ _ _ l r il ir =>
-    rw [Hosted.step,Scheduler.visit.eq_def] at run
-    dsimp only at run
-    split at run
-    · cases run; exact ⟨_,.faultLeft⟩
-    · cases run; exact ⟨_,.faultRight⟩
-    · obtain ⟨_,_,done⟩ := Result.bind_ok run
-      cases done
-      exact ⟨_,.joined⟩
-    · split at run
-      all_goals try split at run
-      all_goals
-        obtain ⟨⟨_,_,_⟩,performed,done⟩ := Result.bind_ok run
-        cases done
-        first
-        | obtain ⟨_,one⟩ := il performed; exact ⟨_,.left one⟩
-        | obtain ⟨_,one⟩ := ir performed; exact ⟨_,.right one⟩
+    cases join_step run with
+    | faultLeft => exact ⟨_,.faultLeft⟩
+    | faultRight => exact ⟨_,.faultRight⟩
+    | joined => exact ⟨_,.joined⟩
+    | left _ performed =>
+      obtain ⟨_,one⟩ := il performed
+      exact ⟨_,.left one⟩
+    | right _ performed =>
+      obtain ⟨_,one⟩ := ir performed
+      exact ⟨_,.right one⟩
 
 end Vive.Core.Reference.Interleaving.CallTree

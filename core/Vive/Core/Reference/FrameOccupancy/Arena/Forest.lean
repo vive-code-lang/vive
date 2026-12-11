@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.JoinStep
 import Vive.Core.Reference.Interleaving.SelectStep
 import Vive.Core.Reference.FrameOccupancy.Arena.Worker
 
@@ -72,20 +73,12 @@ theorem Forest.event (live : Forest c policy q args t) (safe : Hosted.Control p 
   | done => cases ran; exact .ordinary (tick := tick) (admit := policy.admitParallel) rfl .same
   | active here => exact here.selected safe answers ran
   | joining _ _ _ _ left right il ir =>
-    rw [Hosted.step,Scheduler.visit.eq_def] at ran
-    dsimp only at ran
-    split at ran
-    · cases left
-    · cases right
-    · obtain ⟨held,joined,done⟩ := Result.bind_ok ran
-      cases done
-      exact .ordinary (tick := tick) (admit := policy.admitParallel)
-        (by simp [Scheduler.step,Scheduler.visit,joined,bind,Except.bind,pure,Except.pure]) .joined
-    · split at ran
-      all_goals try split at ran
-      all_goals
-        obtain ⟨⟨_,_,_⟩,step,done⟩ := Result.bind_ok ran
-        cases done
-        first | exact .left (il step) | exact .right (ir step)
+    cases join_step ran with
+    | faultLeft => cases left
+    | faultRight => cases right
+    | joined grants =>
+      exact .ordinary (tick := tick) (admit := policy.admitParallel) (JoinStep.runs (.joined grants)) .joined
+    | left _ step => exact .left (il step)
+    | right _ step => exact .right (ir step)
 
 end Vive.Core.Reference.Ownership.Arena

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.JoinStep
 import Vive.Core.Reference.Interleaving.SelectStep
 import Vive.Core.Reference.Interleaving.HostReader
 import Vive.Core.Reference.Interleaving.HostStep
@@ -53,30 +54,23 @@ theorem Forest.advance (live : Forest source p names policy q args t) (safe : Co
     exact ⟨.done input path,.ordinary (tick := tick) (admit := policy.admitParallel) rfl .same⟩
   | active input before => exact selected input safe answers before ready ran
   | joining input past site allow lf rf left right il ir =>
-    rw [Hosted.step,Scheduler.visit.eq_def] at ran
-    dsimp only at ran
-    split at ran
-    · cases left
-    · cases right
-    · obtain ⟨held,joined,done⟩ := Result.bind_ok ran
-      cases done
+    cases join_step ran with
+    | faultLeft => cases left
+    | faultRight => cases right
+    | joined grants =>
       cases left with
       | done _ left =>
         cases right with
         | done _ right =>
           obtain ⟨_,parents,path⟩ := past
-          refine ⟨.active input ⟨_,parents,rejoined site path lf rf left right⟩,.ordinary (tick := tick) (admit := policy.admitParallel) ?_ .joined⟩
-          simp [Scheduler.step,Scheduler.visit,joined,bind,Except.bind,pure,Except.pure]
-    · split at ran
-      all_goals try split at ran
-      all_goals
-        obtain ⟨⟨t,v,h⟩,next,done⟩ := Result.bind_ok ran
-        cases done
-        first
-        | obtain ⟨state,event⟩ := il ready.1 next
-          exact ⟨.joining input past site allow lf rf state right,.left event⟩
-        | obtain ⟨state,event⟩ := ir ready.2 next
-          exact ⟨.joining input past site allow lf rf left state,.right event⟩
+          exact ⟨.active input ⟨_,parents,rejoined site path lf rf left right⟩,
+            .ordinary (tick := tick) (admit := policy.admitParallel) (JoinStep.runs (.joined grants)) .joined⟩
+    | left _ next =>
+      obtain ⟨state,event⟩ := il ready.1 next
+      exact ⟨.joining input past site allow lf rf state right,.left event⟩
+    | right _ next =>
+      obtain ⟨state,event⟩ := ir ready.2 next
+      exact ⟨.joining input past site allow lf rf left state,.right event⟩
 
 theorem Forest.step (live : Forest source p names policy q args t) (safe : Control p names)
     (answers : Respondent p names driver)

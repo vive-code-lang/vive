@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.JoinStep
 import Vive.Core.Reference.Interleaving.ActiveStep
 import Vive.Core.Reference.Scheduler.FrameStep
 import Vive.Core.Reference.Interleaving.Transfers
@@ -113,27 +114,17 @@ theorem Tracks.step (control : Covers p) (present : q ∈ p.procs) (before : Tra
     · exact ordinary_step ⟨_,parent,path⟩ here plain ran
     · exact gate_step ⟨_,parent,path⟩ here total ran
   | pending past certified allow lf rf left right il ir =>
-    rw [Scheduler.step,Scheduler.visit.eq_def] at ran
-    dsimp only at ran
-    split at ran
-    · cases ran; exact .fault
-    · cases ran; exact .fault
-    · obtain ⟨held,_,done⟩ := Result.bind_ok ran
-      cases done
+    cases join_step ran with
+    | faultLeft | faultRight => exact .fault
+    | joined =>
       cases left with
       | stop left =>
         cases right with
         | stop right =>
           obtain ⟨_,parents,path⟩ := past
           exact .active ⟨_,parents,completed certified allow path lf rf left right⟩
-    · split at ran
-      all_goals try split at ran
-      all_goals
-        obtain ⟨⟨_,_⟩,next,done⟩ := Result.bind_ok ran
-        cases done
-        first
-          | exact .pending past certified allow lf rf (il (List.mem_of_find?_eq_some (procedure lf)) next) right
-          | exact .pending past certified allow lf rf left (ir (List.mem_of_find?_eq_some (procedure rf)) next)
+    | left _ next => exact .pending past certified allow lf rf (il (List.mem_of_find?_eq_some (procedure lf)) next) right
+    | right _ next => exact .pending past certified allow lf rf left (ir (List.mem_of_find?_eq_some (procedure rf)) next)
 
 def run (p : Checked) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy)
     (task : Task) (world : World) : List Nat → Result (Task × World)
