@@ -136,8 +136,8 @@
     },
     "surface-tokens": {
       "patterns": [
-        { "match": "\\b(?:if|then|else|for|in|while|match|return|scope|break|continue|using|invoke|guard|goto|spawn|await|parallel)\\b", "name": "keyword.control.vive" },
-        { "match": "\\b(?:pub|fn|let|var|private|policy|asm|as|val|view|edit|take|unsafe|core|host|impl|mobile|sealed|derive|bind|layouts|bytefields|signature)\\b", "name": "storage.modifier.vive" },
+        { "match": "\\b(?:if|then|else|for|in|while|match|try|return|fail|scope|break|continue|using|invoke|guard|goto|spawn|await|parallel)\\b", "name": "keyword.control.vive" },
+        { "match": "\\b(?:pub|fn|let|var|private|policy|asm|as|val|view|edit|take|move|unsafe|core|host|impl|mobile|sealed|derive|bind|layouts|bytefields|signature)\\b", "name": "storage.modifier.vive" },
         { "match": "\\b(?:true|false)\\b", "name": "constant.language.boolean.vive" },
         { "match": "\\b(?:Ok|Err)\\b", "name": "constant.language.vive" },
         { "include": "#values" },
@@ -167,12 +167,13 @@
         },
         { "match": "\\b[0-9](?:_?[0-9])*(?=\\.[0-9]|[eE])(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?\\b", "name": "constant.numeric.float.vive" },
         { "match": "\\b(?:0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*|[0-9](?:_?[0-9])*)\\b", "name": "constant.numeric.integer.vive" },
-        { "match": "\\b(?:Bool|Result|Unit|bool|word|owner|span|bytes|mutbytes|ref|mutref|slice|mutslice|mutview|buffer|slots|vacant|[iu](?:8|16|32|64)|f32|f64)\\b", "name": "storage.type.vive" }
+        { "match": "\\b(?:Bool|Result|Unit|bool|word|words|owner|span|bytes|mutbytes|ref|mutref|slice|mutslice|mutview|buffer|slots|vacant|[iu](?:8|16|32|64)|f32|f64)\\b", "name": "storage.type.vive" }
       ]
     },
     "operators": {
       "patterns": [
-        { "match": ":=|->|=>|\\.\\.|&&|\\|\\||(?:<<|>>|[+*-])%?=?|[/%^<>=!&|]=?|\\?", "name": "keyword.operator.vive" },
+        { "match": "\\?\\?(?:[A-Za-z_][A-Za-z0-9_]*)?", "name": "constant.other.placeholder.vive" },
+        { "match": ":=|->|=>|~|\\.\\.|&&|\\|\\||(?:<<|>>|[+*-])%?=?|[/%^<>=!&|]=?|\\?", "name": "keyword.operator.vive" },
         { "match": "[(){}\\[\\]]", "name": "punctuation.section.vive" },
         { "match": "[.,:;]", "name": "punctuation.separator.vive" }
       ]

@@ -68,6 +68,9 @@ test("Surface and numeric expressions keep operators, domains and function names
   contains(numbers, "16", "constant.numeric.integer.vive");
   contains(numbers, "1.5e-3", "constant.numeric.float.vive");
   contains(numbers, "2E4", "constant.numeric.float.vive");
+  const bits = tokenize("pub flip(view data:words) -> u8 => ~u8(data[0]);");
+  contains(bits, "words", "storage.type.vive");
+  contains(bits, "~", "keyword.operator.vive");
 });
 
 test("quotes, comments and embedded assembly preserve their lexical boundaries", () => {
@@ -126,4 +129,22 @@ end`);
   contains(tokens, "end", "comment.block.vive");
   contains(tokens, "if", "keyword.control.vive");
   contains(tokens, "call", "keyword.control.vive");
+});
+
+test("Holes keep their names without consuming call or slot markers", () => {
+  const tokens = tokenize(`fn send(take x:word)
+  if x fail
+  return
+fn use(take x:word) -> word
+  if !try send(move x) fail ??keep
+  return next()?
+proc next in result?:word ok result err -
+  ??
+end`);
+  contains(tokens, "try", "keyword.control.vive");
+  contains(tokens, "move", "storage.modifier.vive");
+  contains(tokens, "fail", "keyword.control.vive");
+  contains(tokens, "??keep", "constant.other.placeholder.vive");
+  contains(tokens, "??", "constant.other.placeholder.vive");
+  assert.equal(tokens.filter(t => t.text === "?" && t.scope === "keyword.operator.vive").length, 2);
 });
