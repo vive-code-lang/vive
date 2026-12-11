@@ -129,6 +129,9 @@ private def readLine (p : Proc) (names working : Names) (location : String) (wor
 
 private def label (n : Nat) := s!"ir{n}"
 
+def frameMismatch (reason : String) : String :=
+  reason ++ "\nIf the declarations or compiler changed, run 'vive opt refresh OLD.vir --out NEW.vir' and reapply any block edits."
+
 /-- Keep an issued instruction and its nonlocal edge at one PC. A new
     instruction without a refusal must pass Core's fallthrough check. -/
 private def Block.lines (b : Block) (name : String) (pc : Nat) (line : Line)
@@ -176,8 +179,11 @@ def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Proc := do
     let (line,infallible) ← match b.template with
       | none => edited s!"{f.name}:{pc}" b.instruction
       | some i => do
-        let some template := original.blocks[i]? | throw s!"{f.name} [{pc}]: unknown instruction template"
-        unless b.sourceLine == template.sourceLine do throw s!"{f.name} [{pc}]: template source line differs"
+        let some template := original.blocks[i]?
+          | throw (frameMismatch s!"{f.name} [{pc}]: unknown instruction template {i}")
+        unless b.sourceLine == template.sourceLine do
+          let number := fun (n : Option Nat) => n.elim "none" toString
+          throw (frameMismatch s!"{f.name} [{pc}]: template source line differs (saved {number b.sourceLine}, current {number template.sourceLine})")
         let old := p.decl.body[i]!
         match b.instruction == template.instruction, p.code[i]! with
         | true, .step op .. =>
@@ -209,7 +215,11 @@ private def FrameSlot.agrees (issued saved : FrameSlot) : Bool :=
     issued.pairedFrom.any fun (left,_) =>
       saved == {issued with origins := [left], pairedFrom := none}
 
-def Frame.matchesLayout (issued saved : Frame) : Bool :=
-  issued.slots.length == saved.slots.length && (issued.slots.zip saved.slots).all fun (a,b) => a.agrees b
+def Frame.checkLayout (issued saved : Frame) : Result Unit := do
+  let mismatch := fun detail => frameMismatch s!"{issued.name}: frame disagrees with its linked declaration ({detail})"
+  unless saved.slots.length == issued.slots.length do
+    throw (mismatch s!"{saved.slots.length} saved slots, {issued.slots.length} current slots")
+  for current in issued.slots, previous in saved.slots do
+    unless current.agrees previous do throw (mismatch s!"slot '{current.name}'")
 
 end Vive.Compiler.Opt
