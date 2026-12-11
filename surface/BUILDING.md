@@ -230,7 +230,14 @@ over `Words` and the Core procedure over a `span`, respectively.
 ./vive signature std/search.vive --entry lower_bound
 ```
 
-`check`, `core-api`, `run` and `export` use the same lookup. For example, the
+`check`, `core-api`, `run` and the export commands use the same lookup.
+For example, `./vive build-lib std.search --entry lower -o search-lib`
+builds a Linux library. To emit a source group, use
+`./vive emit-core-exports std.words --entry total --entry count --bundle --output-dir word-exports`.
+Both commands require a new destination and recheck which source the name
+selects before publishing the manifest.
+
+For a quick execution example, the
 bundled `bits_expand_msb8` returns `1` when only the high bit is set.
 
 <!-- vive:run -->
