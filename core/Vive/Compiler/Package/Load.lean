@@ -9,6 +9,7 @@ import Vive.Core.DeferredIndex
 import Vive.Surface.Package.Sources
 
 namespace Vive.Compiler.Package
+open scoped TreeCodec
 open Lean Core
 open Surface.Package (Templates)
 

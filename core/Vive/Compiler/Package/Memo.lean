@@ -6,6 +6,7 @@ import Vive.Core.Check.Admission
 
 /-! Reuse checked frames by their normalized inputs and record definitions. -/
 namespace Vive.Compiler.Package
+open scoped InstructionCodec
 open Core Lean
 
 /-- A fresh snapshot can be reused directly in memory or streamed to disk.

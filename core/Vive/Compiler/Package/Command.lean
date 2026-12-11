@@ -13,6 +13,7 @@ import Vive.Compiler.Package.Signature
 import Vive.JsonOutput
 
 namespace Vive.Compiler.Package
+open scoped TreeCodec
 open Lean Core
 
 structure EditRequest extends SourceRequest where

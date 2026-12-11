@@ -9,6 +9,7 @@ import Vive.Surface.Package.Signature
 import Vive.Surface.Driver.Values
 
 namespace Vive.Compiler.Package
+open scoped TreeCodec
 open Core Lean
 
 /-- The logical interfaces from the same admitted graph as the worker bodies. -/
