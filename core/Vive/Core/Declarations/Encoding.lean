@@ -45,24 +45,26 @@ instance : Encode Formal := ⟨fun f => object <|
   optional "loanFromAny" f.loanFromAny? ++ optional "pairedFrom" f.pairedFrom? ++
   optional "valueInput" f.valueInput?⟩
 
+private def application (app : ProcInstance) (key := "procedure") : List (String × Value) :=
+  [(key, encode app.name), ("types", encode app.types)]
+
 def requirement (explain : Bool) (use : Requirements.Use) : Value :=
   let fields := match use.selectedBody with
-    | some app => [("kind", encode "selectedCall"), ("procedure", encode app.name), ("types", encode app.types)]
+    | some app => ("kind", encode "selectedCall") :: application app
     | none => match use.goal with
       | .property kind t => [("kind", encode kind.name), ("type", encode t)]
       | .bytePlain t => [("kind", encode "bytePlain"), ("type", encode t)]
-      | .binding name ts => [("kind", encode "binding"), ("method", encode name), ("types", encode ts)]
+      | .binding app => ("kind", encode "binding") :: application app "method"
       | .restricted app policy =>
         let bound := match policy with
           | .deadlockFree => [("kind", encode "deadlockFree")]
           | .allows ps => [("kind", encode "permitted"),("permissions",encode (ps.map Effects.Permit.spelling))]
-        bound ++ [("procedure",encode app.name),("types",encode app.types)]
-      | .isolated app => [("kind", encode "isolated"), ("procedure", encode app.name), ("types", encode app.types)]
-      | .workerSafe app => [("kind", encode "workerSafe"), ("procedure", encode app.name), ("types", encode app.types)]
-      | .sharedBank app i => [("kind", encode "sharedBank"), ("procedure", encode app.name),
-          ("types", encode app.types), ("position", encode i)]
+        bound ++ application app
+      | .isolated app => ("kind", encode "isolated") :: application app
+      | .workerSafe app => ("kind", encode "workerSafe") :: application app
+      | .sharedBank app i => ("kind", encode "sharedBank") :: application app ++ [("position", encode i)]
       | .disposeOnFault app t => [("kind", encode "dispose"), ("type", encode t),
-          ("ifFault", object [("procedure", encode app.name), ("types", encode app.types)])]
+          ("ifFault", object (application app))]
   object (fields ++ (if explain then [("operation", encode use.origin.describe), ("location", encode use.location)] else []))
 
 instance : Encode ReceiverBinding := ⟨fun b => object

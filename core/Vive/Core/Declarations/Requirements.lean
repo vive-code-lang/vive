@@ -59,10 +59,9 @@ private def RequirementView.expand (v : RequirementView) (root : ProcInstance)
   | .bytePlain _ | .workerSafe _ | .isolated _ | .restricted .. | .sharedBank .. => return [u]
   | .disposeOnFault app ty =>
     return (Requirements.guardedResidents v.records ty).map fun t => {u with goal := .disposeOnFault app t}
-  | .binding name types =>
-    let app := ProcInstance.mk name types
-    if let some choices := v.methods.lookup name then
-      match choices.choose types ProcedureBindings.fixedReceiver? with
+  | .binding app =>
+    if let some choices := v.methods.lookup app.name then
+      match choices.choose app.types ProcedureBindings.fixedReceiver? with
       | .exact _ => return []
       | .forward inst =>
         if (← get).contains inst then return []
@@ -74,7 +73,7 @@ private def RequirementView.expand (v : RequirementView) (root : ProcInstance)
             let bindings := impl.params.zip inst.types
             let duties := (v.rows[inst.name]?.getD []).reverse
             return (← duties.mapM fun duty => v.expand root (inst.name :: path) (forward u duty bindings)).flatten
-      | .missing => if (choices.receiverTarget? types).isSome then return deferred app
+      | .missing => if (choices.receiverTarget? app.types).isSome then return deferred app
       | .original => pure ()
     return [u]
 termination_by (remaining v path).length
@@ -85,8 +84,7 @@ private def RequirementView.publish (v : RequirementView) (root : ProcInstance) 
     | some app => v.visible app
     | none => match u.goal with
       | .property _ ty | .bytePlain ty => v.visibleType ty
-      | .binding name ts => v.visible ⟨name, ts⟩
-      | .workerSafe app | .isolated app | .restricted app _ | .sharedBank app _ => v.visible app
+      | .binding app | .workerSafe app | .isolated app | .restricted app _ | .sharedBank app _ => v.visible app
       | .disposeOnFault app ty => v.visible app && v.visibleType ty
   if accessible then u else {u with selectedBody := some root}
 
