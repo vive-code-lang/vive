@@ -59,7 +59,8 @@ def Files.importCodes (files : Files) (external : Surface.Frame.Codes) (file : S
   let scope := literal.map fun providers =>
     (FrameInterface.importProviders {} (files.dependencies.getD file []) providers.headers providers.origins paths.get).codes
   {indirect := some (DeclarationIndex.lookup? scope external earlier paths)
-   nominal? := fun n => external.nominal? n <|> literal.get.nominals.get.lookup? paths.get.contains n
+   nominal? := fun n => external.nominal? n <|> literal.get.nominals.get.lookup? paths.get.contains n <|>
+     earlier.get.nominal? paths.get n
    inheritedRows? := fun n =>
      let imported := Surface.Frame.NamedRows.merge? (literal.get.rows.lookup? paths.get n) (earlier.get.lookupRows? paths.get n)
      Surface.Frame.NamedRows.merge? imported (external.namedRows? n)}
@@ -67,7 +68,10 @@ def Files.importCodes (files : Files) (external : Surface.Frame.Codes) (file : S
 def projectedCodes (file src : String) (families : Surface.Frame.TemplateScope)
     (codes : Surface.Frame.Codes) : Surface.Frame.Codes :=
   match expandFrame file src families codes with
-  | .ok (some e) => codeHeaders file (Headers.groups e.source) (fun _ => true) (some e)
+  | .ok (some e) =>
+    let groups := codeHeaders file (Headers.groups e.source) (fun _ => true) (some e)
+    let nominal := Thunk.mk fun _ => Std.HashSet.ofArray (LocalNames.inventory e.source (Comments.hidden e.source)).nominal
+    {groups with nominal? := fun n => if nominal.get.contains n then some n else none}
   | _ => {}
 
 /-- Every file in a cycle can use literal rows throughout that cycle.
@@ -95,8 +99,9 @@ def Files.declarationIndex (files : Files) (external : Surface.Frame.Codes := {}
   let nominals := Thunk.mk fun _ => files.nominalIndex files.texts Prod.fst Prod.snd
   let seed : DeclarationIndex × Std.HashMap String (String × List Collection) := ({nominals},{})
   let (literal,pending) := files.texts.foldl (init:=seed) fun (index,pending) (file,src) =>
-    let rows := Headers.groups src
-    let names := rows.toList.filterMap fun row =>
+    let declared := Headers.declarations src
+    let rows := declared.groups
+    let names := if declared.generates then [Collection.generated] else rows.toList.filterMap fun row =>
       if !projectedCollection row.slice then none
       else (lineTokens row.slice)[2]?.map fun n => if staticCodes row.slice then Collection.codes (row.qualify n) else Collection.table n
     let pending := if names.isEmpty then pending else pending.insert file (src,names)

@@ -44,6 +44,7 @@ structure Dimensions where
   counts : Array (Array Token) := #[]
   localCases : Array HeaderRow := #[]
   groups : Array HeaderRow := #[]
+  generates : Bool := false
 
 /-- Pass the comment mask into the scan so compiled readers share its thunk across rows. -/
 private def scan (src : String) (requests : Bool)
@@ -61,9 +62,12 @@ private def scan (src : String) (requests : Bool)
     let group := header &&
       (RowHead.begins r.slice ["codes"] || staticTable r.slice || staticCodes r.slice || Frame.ColumnTypes.starts r.slice)
     let variant := header && Frame.variantHead r.slice
+    let generates := !requests && !info.generates && header &&
+      (Frame.FamilyDirective.applies r.slice || Frame.FamilyDirective.selection r.slice)
     -- Compute the file-wide comment mask only if this row can change the index or section.
-    if (next != section_ || owner || group || variant) && !hidden.get.contains r.number then
+    if (next != section_ || owner || group || variant || generates) && !hidden.get.contains r.number then
       section_ := next
+      if generates then info := {info with generates := true}
       if owner then info := {info with owned := LocalNames.owned src hidden.get}
       if group then info := {info with groups := info.groups.push r}
       if variant then
@@ -92,7 +96,9 @@ private def scan (src : String) (requests : Bool)
 def dimensions (src : String) (expanded : Unit → Option String) :=
   scan src true (some fun _ => (expanded ()).map (fun text => scan text true))
 
-def groups (src : String) := (scan src false).groups
+def declarations (src : String) := scan src false
+
+def groups (src : String) := (declarations src).groups
 
 def dimensionTokens (env : Frame.TypeNames) (ts : Array Token) : Array Token := Id.run do
   let mut out := #[]
