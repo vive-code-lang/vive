@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.Build
+import Vive.Core.SSA.Allocation
 import Vive.Core.IR.Retract
 import Std.Data.TreeMap.Lemmas
 

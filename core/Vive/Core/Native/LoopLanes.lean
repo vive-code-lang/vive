@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Operands
+import Vive.Core.Native.LaneSchedule
 import Vive.Core.Native.PackedLanes
 import Vive.Core.Native.PackedWord
 import Vive.Core.Native.PrefixLanes
@@ -13,85 +14,9 @@ open Vive.C (Statement)
 
 open Loops.Lanes
 
-def condition (arg : Arg → String) (t : Loops.Lanes.Condition) : String :=
-  let value : ConditionInput → String
-    | .word x => arg x
-    | .extent i => arg (.reg i) ++ ".len"
-  C.compare t.cmp (value t.left) (value t.right)
-
 private def combine (op : Combine) (a b : String) :=
   op.apply (fun bin => C.binary bin a b)
     s!"(({a}) < ({b}) ? ({a}) : ({b}))" s!"(({a}) < ({b}) ? ({b}) : ({a}))"
-
-/-- Fixed groups stage their writes. A prechecked group can write a
-    shorter range directly and still has fixed capacity for FP observations. -/
-inductive Batch where
-  | fitted (length : String)
-  | fixed (length : Nat)
-  | floating
-  | checked (proof : ConversionPreflight)
-  | guarded
-
-def Batch.extent : Batch → String
-  | .fitted n => n
-  | .fixed n => toString n
-  | .floating => "VV_IEEE_GROUP"
-  | .checked _ => "lane_batch"
-  | .guarded => "lane_count"
-
-def Batch.capacity : Batch → String
-  | .checked _ | .guarded => Batch.floating.extent
-  | batch => batch.extent
-
-inductive TableAccess
-  | indirect
-  | flat
-  | grouped
-  deriving BEq
-
-structure Grouping where
-  batch : Batch
-  tests : Array Test
-  effects : FloatingEffects
-  period : Option Nat
-  tables : TableAccess
-
-def Grouping.direct (g : Grouping) := g.batch matches .fitted _
-
-def Grouping.tableTail (g : Grouping) := g.tables == .grouped && g.period.isNone
-
-def Grouping.replay (g : Grouping) (lanes := PackedTranspose.recordLanes) : Grouping :=
-  let size := if lanes == PackedTranspose.recordLanes then Batch.floating else .fixed lanes
-  { g with batch := if g.direct then .fitted size.extent else size }
-
-def grouping (plan : Plan p) (slots : Array Slot) : Grouping :=
-  let effects := plan.floatingEffects
-  let compact := plan.compactionWidth?
-  let total := plan.fittedMap || plan.fittedReduction
-  let direct := total && compact.isNone && !effects.staged
-  let gather := direct && plan.hasGather && plan.reductions.isEmpty && !plan.hasFloat
-  let tests := plan.pendingTests
-  let tables : TableAccess := Id.run do
-    if plan.hasFloat then return .indirect
-    let mut typed := false
-    for (i,_) in plan.tables do
-      let ty := slots[i]!.ty
-      if ty matches .array .. | .buf .. then return .flat
-      if !ty.isByteView then typed := true
-    return if gather && typed && tests.isEmpty then .grouped else .indirect
-  let period := (plan.packedWord?.bind PackedWord.period?) <|> plan.samplePeriod? <|> do
-    guard (gather && tables == .indirect)
-    return plan.groupWidth
-  let batch := if direct then Batch.fitted "lane_count" else
-    if effects.staged then .floating else .fixed (compact.getD plan.groupWidth)
-  { effects, period, batch, tables, tests }
-
-/-- Short inputs cannot enter a checked conversion or compaction group. -/
-def minimumCount (plan : Plan p) (groups : Thunk Grouping) (minimum : Nat) :=
-  let minimum := max minimum (plan.compactionWidth?.getD 0)
-  if !plan.tables.isEmpty && groups.get.tableTail then 1
-  else if plan.hasFloat && plan.fittedMap && groups.get.effects.mayRefuse then
-    max minimum (PackedLanes.mapLanes plan) else minimum
 
 /-- Keep a bit field at the width of the operation that consumes it.
     Stop at narrow arithmetic: its smaller lanes can be useful. -/
@@ -121,12 +46,6 @@ private def laneWidths (plan : Plan p) (fields : Array (Span × Value))
     if used[i]! && (widths[i]! == bits || bits ≤ storageBits (StoredWord.decode bounds[i]!)) then
       widths := terms[i]!.operands.foldl demand widths
   return widths
-
-private def vectorize := "#pragma clang loop vectorize(assume_safety)"
-
-def independence (gnu : Bool) : Array String :=
-  #["#ifdef __clang__",vectorize] ++
-    (if gnu then #["#elif defined(__GNUC__)","#pragma GCC ivdep"] else #[]) ++ #["#endif"]
 
 /-- Every store and input stream must be independent across laps to
     advertise vector safety. A full-word table map has no narrow

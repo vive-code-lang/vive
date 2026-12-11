@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Recipes
+import Vive.Core.Native
 
 /-! Render a planned native object or host wrapper. -/
 namespace Vive.Compiler.Package

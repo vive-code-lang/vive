@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Lexer
 import Vive.C.Storage.Layout
 
 /-! Read the typedef prefix of a group of C declarations. A worker's

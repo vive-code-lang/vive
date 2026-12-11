@@ -26,7 +26,7 @@ def Matches (ts : C.Resources.Types) (e : Emitter) (rows : List Row) (ls : Optio
 def inspectLabels (ts : C.Resources.Types) (e : Emitter) (rows : List Row) (profile : Profile)
     (ls : Option Labels) : Check (PLift (Matches ts e rows ls)) :=
   visit (P := fun row => Local ts e row (ls.bind (C.WorkerSource.fromLabels (C.Exchange.Parser.packet ts) · (C.label row.1)))) (fun row =>
-    let issue := fun why => Reference.FrameOccupancy.Composition.Failure.mk e.proc.decl.name row.1 (why ++ " in " ++ profile.name)
+    let issue := fun why => Certification.Failure.mk e.proc.decl.name row.1 (why ++ " in " ++ profile.name)
     match parsed : ls.bind (C.WorkerSource.fromLabels (C.Exchange.Parser.packet ts) · (C.label row.1)) with
     | some b =>
       match row.2.check ts e row.1 b with

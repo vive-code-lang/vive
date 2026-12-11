@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Signature
 import Vive.Surface.Frame.Logical.Ports
 import Vive.Surface.Frame.Callable
 
@@ -82,10 +83,9 @@ def words (s : Schema) :=
     (if p.mode == "val" then ["val"] else []) ++
     [p.name ++ (if p.mode == "out" then "?:" else ":") ++ s.annotation p]
   let args := formals ++ s.added.map (fun p => p.name ++ "?:" ++ s.annotation p)
-  let clause := fun (xs : List String) => if xs.isEmpty then ["-"] else xs
   let exit := fun (xs : List String) =>
-    if retained.length == s.inputs.length then "=" :: xs else clause (retained ++ xs)
-  ["in"] ++ clause args ++ ["ok"] ++ exit (s.outputs.map Parameter.name) ++ ["err"] ++ exit s.failure
+    if retained.length == s.inputs.length then "=" :: xs else retained ++ xs
+  Source.Signature.words args (exit (s.outputs.map Parameter.name)) (exit s.failure)
 
 /-- Read the written frame first. Its anonymous result then occupies one
     vacant slot after the declared parameters, live only on success. -/
