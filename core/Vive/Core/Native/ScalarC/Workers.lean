@@ -2,7 +2,7 @@
 import Vive.Certification.Traversal
 import Vive.Core.Native.ScalarC.Tables
 import Vive.Core.Native.ScalarC.Division
-import Vive.Core.Instantiation.Callees
+import Vive.Core.IR.BodyFlow
 import Vive.Core.Native.ScalarC.Boolean
 import Vive.C.Scalar.Worker
 

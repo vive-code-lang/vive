@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ReferenceFacts
+import Vive.Core.IR.Comparison.Proof
 import Vive.Core.Range.Restoration
 
 /-! Words and storage extents observed by the range analyses. -/
@@ -27,6 +28,12 @@ theorem cmp_values (raw : runOp policy s m (.cmp cmp a b) = .ok out) :
   obtain ⟨y,right,done⟩ := Result.bind_ok more
   cases done
   exact ⟨rfl,x,y,left,right,rfl⟩
+
+theorem strict_reads {cmp : Cmp} (left : readArg s a = .ok x) (right : readArg s b = .ok y)
+    (hit : (cmp.edge (cmp.eval x y)).strictOperands? a b = some (lo,hi)) :
+    ∃ l h, readArg s lo = .ok l ∧ readArg s hi = .ok h ∧ l.toNat < h.toNat :=
+  IR.WordRelation.strict_sound (read := fun a x => readArg s a = .ok x)
+    left right (cmp.edge_sound x y) hit
 
 theorem set_word_le {s : Slots} (d : Nat) (w : UInt64) :
     word (s.set! d (some (.word w))) d ≤ w.toNat := by

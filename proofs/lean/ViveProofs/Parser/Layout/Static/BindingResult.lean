@@ -187,6 +187,9 @@ private theorem initializerResult (books path site) (h : Plain ts) :
     Result path (Frame.StaticWord.initializer books path ts site) := by
   unfold Frame.StaticWord.initializer
   split
+  · split <;> first | trivial | exact Result.syntaxError _ _
+  unfold Frame.StaticWord.computed
+  split
   · apply (namedResult _ _ _ (h.part _ _)).bind
     intro n _
     apply (located _).bind

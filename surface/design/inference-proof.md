@@ -49,8 +49,13 @@ exercises both cases.
 gives each omitted private position one type variable shared by all callers.
 Discovery follows arguments and results through calls. A newly known type
 wakes the bodies waiting on it. The [body checker](../../core/Vive/Surface/Elaboration/Bodies.lean)
-diagnoses conflicts. [Package schemes](../../core/Vive/Surface/Elaboration/Scheme.lean)
-use that checker with a symbolic numeric parameter.
+records [lexical bindings and expression sites](../../core/Vive/Surface/Elaboration/Bindings.lean)
+as it adds equations to the [shared type problem](../../core/Vive/Surface/Elaboration/Problem.lean).
+Conflicting equations fail at the use that introduced them. The
+[solver](../../core/Vive/Surface/Elaboration/Solver.lean) applies conversion
+hints and checks deferred operations once their operand types are known.
+[Package schemes](../../core/Vive/Surface/Elaboration/Scheme.lean)
+use the same checker with a symbolic numeric parameter.
 
 Lean checks that the [discovery worklist](../../core/Vive/Surface/Elaboration/PrivateInputs.lean)
 terminates. Each scan either removes an unresolved class or decreases the

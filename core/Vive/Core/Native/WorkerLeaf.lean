@@ -4,7 +4,7 @@ import Vive.Core.CLayout.Types
 import Vive.Core.Native.Assembly
 import Vive.Core.Native.BoundWorker
 import Vive.Core.Native.ForeignWorker
-import Vive.Core.Native.Scalar
+import Vive.Core.Native.Ambient
 
 /-! C adapters for procedures implemented outside the checked instruction body. -/
 namespace Vive.Core.Native

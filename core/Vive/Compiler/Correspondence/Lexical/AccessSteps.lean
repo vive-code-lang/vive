@@ -44,17 +44,16 @@ theorem store_step (val : liveAt slots src = .ok (.byteView b))
   rw [apply,writeByte]
   split
   · rename_i h
-    have fits : ¬ i.toNat+ByteLayout.u8.bytes > b.length := by change ¬ i.toNat+1 > b.length; omega
-    have small : ¬x > ByteLayout.u8.maxValue := by simp [UInt64.lt_iff_toNat_lt,max]; omega
-    simp [runOp,view,idx,byte,fits,small,h.2.2,bind,Except.bind,pure,Except.pure]
+    have small : x ≤ ByteLayout.u8.maxValue := by rw [UInt64.le_iff_toNat_le,max]; omega
+    rw [RepeatedStores.run_store_field (layout := .u8) view idx byte h.1 small h.2.2]
     rfl
   · rename_i no
-    by_cases ext : b.external
-    · apply FieldSlice.store_refusal view idx byte
-      simp only [ext,and_true] at no
-      simp only [UInt64.lt_iff_toNat_lt,max,ByteLayout.bytes]
-      omega
-    · exact RepeatedStores.refused_immutable view idx byte ext
+    apply RepeatedStores.refused_field view idx byte
+    rintro ⟨room,small,ext⟩
+    apply no
+    change i.toNat + 1 ≤ b.length at room
+    rw [UInt64.le_iff_toNat_le,max] at small
+    exact ⟨by omega,by omega,ext⟩
 
 theorem readPacked_bound (h : readPacked b m index l = some x) : x ≤ l.maxValue := by
   unfold readPacked at h; split at h

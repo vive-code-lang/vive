@@ -82,7 +82,7 @@ theorem Opening.valid (g : Opening s n binding t) : Name n true :=
 
 def Opened (stop : List String) (part : HeaderPart) (m : String) (defaults : PlaceTypes) (s : Cursor) (p : Parameter) (t : Cursor) :=
   m ≠ "out" ∧ ∃ n binding v, Opening s n binding v ∧ ∃ ann, Annotation stop v ann t ∧
-    ∃ ty, lookup {defaults with defaultType := none} ann n = some ty ∧
+    ∃ ty, lookup part {defaults with defaultType := none} ann n = some ty ∧
       ⟨[],n,ty,inputMode part {defaults with defaultType := none} m ann n,some binding,none,false⟩ = p
 
 theorem opened_iff : Reads (openedParameter stop part m defaults) s p t ↔ Opened stop part m defaults s p t := by
@@ -103,7 +103,7 @@ theorem Opened.root (h : Opened stop part m defaults s p t) :
   exact ⟨b,rfl,congrArg Token.text sel.target⟩
 
 def Defaulted (part : HeaderPart) (xs : List Parameter) (s : Cursor) (ys : List Parameter) (t : Cursor) :=
-  let written := (part = .inputs ∨ part = .suffix ∧ resultInitializer s) ∧ (token s).text = "="
+  let written := (part = .inputs ∨ (part matches .suffix _) ∧ resultInitializer s) ∧ (token s).text = "="
   (¬written ∧ xs = ys ∧ s = t) ∨
     (written ∧ ∃ v, Declarations.Signed (advance s) v t ∧
       (∀ p ∈ xs, p.acceptsDefault) ∧ (xs.map fun p => {p with defaultValue? := some v}) = ys)

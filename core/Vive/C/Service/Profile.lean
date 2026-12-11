@@ -43,11 +43,14 @@ private def order : WordOrder → Preprocessor.Defines
 def macros (p : Profile) : Preprocessor.Defines :=
   ("VIVE_OBSERVE",if p.observe then "1" else "0") :: optimized p.optimization ++ order p.words
 
-def preprocess (p : Profile) (text : String) : Option (List String) := do
+def preprocessLines (p : Profile) (lines : List String) : Option (List String) := do
   let env := p.macros
-  let result ← Preprocessor.selectFrom {builtin := fun _ => none} env text
+  let result ← Preprocessor.selectLines {builtin := fun _ => none} env lines
   guard (result.names == env.map Prod.fst && result.macros == env && result.includes.isEmpty)
   return result.lines
+
+def preprocess (p : Profile) (text : String) : Option (List String) :=
+  (Preprocessor.sourceLines text).bind p.preprocessLines
 
 def all : List Profile :=
   [true,false].flatMap fun mode =>

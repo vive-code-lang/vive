@@ -37,16 +37,15 @@ private def Slots.read (s : Slots reads yes no) (i : Nat) : Slots (reads.insert 
     · subst j; simp
     · simp [h]⟩
 
-private def Slots.write (s : Slots reads yes no) (ok : Bool) (i : Nat) (v : Definition) :
-    Slots reads (if ok then (i,v)::yes else yes) (if ok then no else (i,v)::no) :=
-  let entry := s.val.getD i {}
-  ⟨s.val.insert i (if ok then {entry with yes := some v} else {entry with no := some v}), by
+private def Slots.define (s : Slots reads yes no) (i : Nat) (input : Bool) (y n : Definition) :
+    Slots (if input then reads.insert i else reads) ((i,y)::yes) ((i,n)::no) :=
+  ⟨s.val.insert i ⟨input || (s.val.getD i {}).read, some y, some n⟩, by
     intro j
-    simp only [Std.HashMap.getD_insert,entry,s.property,effectsOf]
+    simp only [Std.HashMap.getD_insert,s.property,effectsOf]
     by_cases h : i = j
-    · subst j; cases ok <;> simp
+    · subst j; cases input <;> simp [contains_insert]
     · have h' : (j == i) = false := by simp [Ne.symm h]
-      cases ok <;> simp [h,h',List.lookup_cons]⟩
+      cases input <;> simp [h,h',Ne.symm h,List.lookup_cons]⟩
 
 structure SiteEffects where
   reads : List Nat := []
@@ -76,12 +75,17 @@ abbrev SiteEffects.withSlot (s : SiteEffects) (i : Nat) (f : SlotEffect → α) 
   | none => rfl
   | some t => exact congrArg f (t.property i).symm
 
-def SiteEffects.read (s : SiteEffects) (i : Nat) :=
-  {s with reads := if s.withSlot i (·.read) then s.reads else i :: s.reads, slots := s.slots.map (Slots.read · i)}
+private abbrev SiteEffects.readsWith (s : SiteEffects) (i : Nat) :=
+  if s.withSlot i (·.read) then s.reads else i :: s.reads
 
-def SiteEffects.write (s : SiteEffects) (ok : Bool) (i : Nat) (v : Definition) :=
-  if ok then {s with success := (i,v) :: s.success, slots := s.slots.map (Slots.write · true i v)}
-  else {s with refusal := (i,v) :: s.refusal, slots := s.slots.map (Slots.write · false i v)}
+def SiteEffects.read (s : SiteEffects) (i : Nat) :=
+  {s with reads := s.readsWith i, slots := s.slots.map (Slots.read · i)}
+
+/-- Record both exits of one actual in a single table update. A later
+    occurrence can publish a definition without dropping an earlier read. -/
+def SiteEffects.define (s : SiteEffects) (i : Nat) (input : Bool) (yes no : Definition) : SiteEffects :=
+  let reads := if input then s.readsWith i else s.reads
+  ⟨reads, (i,yes)::s.success, (i,no)::s.refusal, s.slots.map (Slots.define · i input yes no)⟩
 
 def SiteEffects.definition (s : SiteEffects) (exit : Exit) (i : Nat) :=
   match exit with

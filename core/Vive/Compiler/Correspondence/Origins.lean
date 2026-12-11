@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.Compiler.Correspondence.Recipes
 import Vive.Compiler.Correspondence.Physical
 import Vive.Compiler.Correspondence.Alignment
@@ -121,7 +122,7 @@ theorem Implements.visited (h : Implements code pc a can) (live : Alignment.Live
 abbrev Faithful (c : Context) (i : ProcInstance) (raw : Package.Body) (q : CheckedProc) :=
   raw.decl.name = i.name ∧ raw.decl.params.length = i.types.length ∧
   (∀ s ∈ q.decl.locals, Stored c.pool s) ∧
-  ∀ pc ∈ List.range raw.code.size, Implements q.code pc (c.expansion i raw pc raw.code[pc]!)
+  Certification.Every raw.code fun pc ins => Implements q.code pc (c.expansion i raw pc ins)
 
 structure Original (c : Context) (i : ProcInstance) (raw : Package.Body) (q : CheckedProc) : Prop where
   selected : instanceOf c.named q.decl.name = some i
@@ -168,10 +169,7 @@ def Context.worker (c : Context) (name : String) : Result {q // Origin c q} := d
 
 theorem Original.instruction (o : Original c i raw q) (hit : raw.code[pc]? = some ins)
     (live : Alignment.Live q.code pc) :
-    ∃ a, c.expansion i raw pc ins = some a ∧ Sequence q.code pc a.last a.pre := by
-  obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp hit
-  have proof := o.faithful.2.2.2 pc (List.mem_range.mpr bound)
-  rw [getElem!_pos raw.code pc bound,eq] at proof
-  exact proof.visited live
+    ∃ a, c.expansion i raw pc ins = some a ∧ Sequence q.code pc a.last a.pre :=
+  (o.faithful.2.2.2 hit).visited live
 
 end Vive.Compiler.Correspondence.Selection

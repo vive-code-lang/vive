@@ -1,4 +1,5 @@
 import Vive.Core.CopyBytes
+import Vive.Core.Reference.ByteRegion
 import Vive.Memory
 
 /-! Composition of field stores over disjoint borrowed byte views. -/

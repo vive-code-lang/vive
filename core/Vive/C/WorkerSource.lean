@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Certification.Traversal
 import Vive.C.Objects.Worker
 import Vive.C.Service.Body.Parser.Selection
 import Vive.C.Service.Runtime.Parser.Source
@@ -22,14 +23,16 @@ structure Function where
   prologue : Tokens
   labels : Labels
 
-def parse (profile : Service.Profile) (raw signature : String) : Option Function := do
-  let source ← if raw.contains '#' then Service.Body.Parser.original profile raw else some raw
+private def parseBlocks (signature source : String) : Option Function := do
   let body ← tokensAt (source.splitOn "\n") signature
   let packet := fun ts => Objects.Parser.packet ts
   let (prologue,rest) ← packet body
   let blocks ← Scalar.Parser.labelledBlocks packet rest
   guard (allDistinct (blocks.map Prod.fst))
   return ⟨prologue,blocks⟩
+
+def parse (profile : Service.Profile) (raw signature : String) : Option Function :=
+  (if raw.contains '#' then Service.Body.Parser.original profile raw else some raw).bind (parseBlocks signature)
 
 def functionAt (profile : Service.Profile) (raw signature : String) := (parse profile raw signature).map Function.labels
 
@@ -65,5 +68,31 @@ theorem parse_plain (h : raw.contains '#' = false) (p q : Service.Profile) :
 
 theorem plain (h : raw.contains '#' = false) (p q : Service.Profile) :
     functionAt p raw sig = functionAt q raw sig := congrArg (Option.map Function.labels) (parse_plain h p q)
+
+private abbrev Checked (sig : String) (P : Option Function → Prop) :=
+  Std.DHashMap (Option String) fun source => PLift (P (source.bind (parseBlocks sig)))
+
+/-- Check every preprocessing profile. Only exact matches of the selected
+    source can share a parsed worker and its certificate. -/
+def checkProfiles [Monad m] (raw sig : String) {P : Option Function → Prop}
+    (check : Service.Profile → (fn : Option Function) → m (PLift (P fn))) :
+    m (PLift (∀ profile, P (parse profile raw sig))) := do
+  if same : raw.contains '#' = false then
+    let proof ← check {} (parse {} raw sig)
+    return ⟨fun p => by rw [parse_plain same p {}]; exact proof.down⟩
+  else
+    let lines := Service.Body.Parser.sourceLines raw
+    let selected := fun p => Service.Body.Parser.fromLines p lines
+    let visit (p : Service.Profile) : StateT (Checked sig P) m (PLift (P ((selected p).bind (parseBlocks sig)))) := do
+      let source := selected p
+      if let some proof := (← get).get? source then return proof
+      let proof ← liftM (check p (source.bind (parseBlocks sig)))
+      modify (·.insert source proof)
+      return proof
+    let all ← (Certification.all visit Service.Profile.all).run' {}
+    return ⟨fun p => by
+      rw [Bool.not_eq_false] at same
+      rw [parse,if_pos same]
+      exact all.down p p.listed⟩
 
 end Vive.C.WorkerSource

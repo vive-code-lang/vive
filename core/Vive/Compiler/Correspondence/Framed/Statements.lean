@@ -56,9 +56,10 @@ private def physical (site : Site) (ok : Bool) (items : List Output) : Read Unit
       effect site "move" [src, temp]
       return Publication.mk dst temp true
     | .scalar e =>
-      let temp ← temporary
+      let ty := ((← typeOf dst) <|> sig.resultType dst).getD "word"
+      let temp ← temporary ty
       let src ← valueInto e temp
-      return Publication.mk dst src false
+      return Publication.mk dst src (ty != "word")
   publish site saved
   finish site ok
 

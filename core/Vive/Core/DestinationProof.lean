@@ -21,7 +21,7 @@ theorem no_early_finish (path : BorrowPath s pool ticket) :
   obtain ⟨_,accepted,_⟩ := Result.bind_ok checked
   obtain ⟨_,needed,_⟩ := Result.bind_ok accepted
   obtain ⟨_,_,available⟩ := Result.bind_ok needed
-  simp [path.protects_root,throw] at available
+  simp [Check.requireAvailable,path.protects_root,throw] at available
 
 /-- Either settlement consumes the ticket, and requires its exact view. -/
 theorem checked_fill

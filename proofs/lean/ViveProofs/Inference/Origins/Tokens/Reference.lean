@@ -10,23 +10,13 @@ open ViveProofs.Effects.Generation (Relates)
 
 open ViveProofs.Parser
 
-private theorem argument (f : Children child) : Add (Items Term) (Argument child) := by
-  intro _ _ _ _ row _ ctx prefix_
-  cases row with
-  | last value _ =>
-    obtain ⟨next,ok⟩ := f 1 value ctx
-    exact ⟨next,prefix_.push ok⟩
-  | more value _ =>
-    obtain ⟨next,ok⟩ := f 1 value ctx
-    exact ⟨next.step,prefix_.push ok⟩
-
 private theorem actuals (f : Children child) : Emits (Items Term) (Arguments child) := by
   intro _ _ _ args _ ctx
   cases args with
   | empty => exact ⟨ctx.step,Items.nil⟩
-  | nonempty _ items _ =>
-    obtain ⟨next,ok⟩ := loop_ (argument f) items ctx .nil
-    exact ⟨next.step,ok⟩
+  | nonempty _ values _ =>
+    obtain ⟨next,ok⟩ := (f 1).separated values ctx
+    exact ⟨next.step,fun _ h => ok _ (Array.mem_toList.mpr h)⟩
 
 private theorem fields (x : Term ts base) (xs : List Token) : Term ts (xs.foldl Expr.field base) := by
   induction xs generalizing base with

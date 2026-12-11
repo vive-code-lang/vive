@@ -36,10 +36,11 @@ def library (cat : Storage.Catalog) (w : World) (allow : Bool) (name : String)
   | "vv_copy_disjoint",[.pointer x,.pointer y,n] =>
     guard (x.ty == .u8 && y.ty == .u8)
     return (.object "void" #[],← bulk ts w w x 0 y 0 (← n.asNat) true)
-  | "vv_slots_change_one",[.pointer p,i,put] => occupancy ts w name p (← i.asNat) (← put.truth)
-  | "vv_slots_has",[.pointer p,i] | "vv_slots_vacant",[.pointer p,i] | "vv_slots_vacate",[.pointer p,i] =>
-    occupancy ts w name p (← i.asNat) false
-  | "vv_slots_occupy",[.pointer p,i] => occupancy ts w name p (← i.asNat) true
+  | "vv_slots_change_one",[.pointer p,i,put] => occupancy ts w p (← i.asNat) (.change (← put.truth))
+  | "vv_slots_has",[.pointer p,i] => occupancy ts w p (← i.asNat) .has
+  | "vv_slots_vacant",[.pointer p,i] => occupancy ts w p (← i.asNat) .vacant
+  | "vv_slots_vacate",[.pointer p,i] => occupancy ts w p (← i.asNat) (.set false)
+  | "vv_slots_occupy",[.pointer p,i] => occupancy ts w p (← i.asNat) (.set true)
   | _,_ =>
     if name.startsWith "vv_buffer_" then return ← dense ts w name args xs
     if name.startsWith "vv_slots_" then return ← sparse ts w name args xs

@@ -5,10 +5,14 @@ import Vive.Core.Reference.Library.Body
     instruction, independently of its generated or linked name. -/
 namespace Vive.Core.Reference.Library.BufferRepeat
 
-def code : List Instr := [
+/-- Instantiating a generic copy at word lowers it to a word assignment. -/
+def seedOp (wordCopy : Bool) : Op :=
+  if wordCopy then .set 3 (.reg 2) else .scalar 3 (.copy 2)
+
+def code (wordCopy : Bool) : List Instr := [
   .step (.init 0 (.reg 1)) 1 12,
   .step (.cmp .eq (.reg 1) (.lit 0)) 10 2,
-  .step (.scalar 3 (.copy 2)) 3 3,
+  .step (seedOp wordCopy) 3 3,
   .step (.put 0 3) 4 11,
   .step (.len 4 0) 5 5,
   .step (.cmp .lt (.reg 4) (.reg 1)) 6 10,
@@ -17,8 +21,13 @@ def code : List Instr := [
   .step (.extendWithin 0 (.lit 0) (.reg 6)) 9 11,
   .jump 4,.ret true,.step (.drop 0) 12 12,.ret false]
 
-abbrev Worker (q : CheckedProc) := Library.Body q code 4
+abbrev Worker (q : CheckedProc) (wordCopy : Bool) := Library.Body q (code wordCopy) 4
 
-def worker? [DecidableEq Instr] (q : CheckedProc) : Option (PLift (Worker q)) := body? q code 4
+abbrev Selected (q : CheckedProc) := {wordCopy : Bool // Worker q wordCopy}
+
+def worker? [DecidableEq Instr] (q : CheckedProc) : Option (Selected q) := do
+  let wordCopy := (q.code[2]? : Option Instr) matches some (.step (.set ..) ..)
+  let ⟨body⟩ ← body? q (code wordCopy) 4
+  return ⟨wordCopy,body⟩
 
 end Vive.Core.Reference.Library.BufferRepeat

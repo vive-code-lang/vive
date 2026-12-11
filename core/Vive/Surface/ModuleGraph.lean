@@ -58,13 +58,15 @@ def entryLabel (name : String) : String :=
 
 /-- A direct command can name a standard module exactly as a caller imports
     it. Dotted names use lexical lookup, and file paths use Core lookup. -/
-def entryPath (path : FilePath) (files : Std.HashMap String String := {}) : IO FilePath := do
+def entryPath (path : FilePath) (files : Std.HashMap String String := {})
+    (project : Option FilePath := none) : IO FilePath := do
   let name := path.toString
   let label := entryLabel name
   unless standardLabel label do return path
   let lexical := label != name
-  if lexical && (files.contains name || (← path.pathExists)) then return path
-  let target := (← IO.currentDir) / label
+  let dir ← project.elim IO.currentDir pure
+  if lexical && (files.contains name || (← (dir / path).pathExists)) then return path
+  let target := dir / label
   return (← bundledFile label target files lexical).getD (FilePath.mk label)
 
 /-- The lexical reader keeps the source selected for the parser and

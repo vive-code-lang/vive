@@ -6,7 +6,6 @@ return or call. A lexical body has exactly one of its allowed transfers. -/
 namespace ViveProofs.Parser.Operations
 open Grammar (Rules Supplies)
 open Grammar.Rule (ref)
-open Declarations (Advancing)
 open Vive.Surface (Cursor)
 open Vive.Surface.Operations (Action)
 open Vive.Surface.Operations.Reader (terminal)
@@ -28,7 +27,7 @@ private theorem Exchange.syntax (r : Exchange site s a t) (plain : PlainNames s)
 def actionShape (a : Action) := if terminal a then Shapes.final_ else ref "operation-action"
 
 private theorem named_syntax (h : NamedAction child false s a t) (valid : ValidAction a) (plain : PlainNames s)
-    (rules : Supplies g operationShapes) (move : Advancing child) (bodies : Children g false child) :
+    (rules : Supplies g operationShapes) (move : Framed child) (bodies : Children g false child) :
     Syntax g (actionShape a) s t := by
   obtain ⟨hdr,acts,_⟩ := shape_parts rules
   cases h with
@@ -57,7 +56,7 @@ private theorem named_syntax (h : NamedAction child false s a t) (valid : ValidA
           (acts "operation-call" Shapes.split (by simp [Shapes.acts]))).right
 
 theorem ActionForm.ordinary (h : ActionForm child false s a t) (valid : ValidAction a) (plain : PlainNames s)
-    (rules : Supplies g operationShapes) (move : Advancing child) (bodies : Children g false child) :
+    (rules : Supplies g operationShapes) (move : Framed child) (bodies : Children g false child) :
     Syntax g (actionShape a) s t := by
   obtain ⟨hdr,acts,_⟩ := shape_parts rules
   cases h with
@@ -84,7 +83,7 @@ theorem ActionForm.ordinary (h : ActionForm child false s a t) (valid : ValidAct
 def LexicalStep (g : Rules) (s t : Cursor) := ∃ r ∈ Shapes.lexChoices, Syntax g r s t
 
 theorem ActionForm.lexical (h : ActionForm child true s a t) (valid : ValidAction a) (plain : PlainNames s)
-    (rules : Supplies g operationShapes) (move : Advancing child) (bodies : Children g true child) :
+    (rules : Supplies g operationShapes) (move : Framed child) (bodies : Children g true child) :
     LexicalStep g s t := by
   obtain ⟨hdr,acts,_⟩ := shape_parts rules
   cases h with

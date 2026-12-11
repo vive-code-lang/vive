@@ -5,6 +5,7 @@ import Vive.Compiler.LoopReport.Profiles
 import Vive.Core.Foreign.Origins
 import Vive.Core.Native.Callable
 import Vive.Core.Tabulate
+import Vive.JsonOutput
 
 /-! Prepare an export and resolve the requested source instance before reporting its workers. -/
 namespace Vive.Compiler.LoopReport

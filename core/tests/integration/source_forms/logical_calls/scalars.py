@@ -30,6 +30,29 @@ fn caller(flag:word) -> wide small ok:word
         assert observe(fn, 0, 1 << 40, 0) == (256, WORD(-2).value, 0x80000000)
         self.check_framed()
 
+    def test_negative_literals(self):
+        fn = self.export("""fn caller(flag:word) -> low shifted sign:word
+  floor := i64.min
+  step := if flag then -7 else 2
+  shift := min(0, -4)
+  return floor.bits, (step - shift).bits, -1 < 0
+""", [WORD])
+        assert observe(fn, 0) == (1 << 63, 6, 1)
+        assert observe(fn, 1) == (1 << 63, WORD(-3).value, 1)
+        self.check_framed()
+
+    def test_negative_literal_domains(self):
+        fn = self.export("""private fn mask [wrapping] -> value:word
+  value = -1 + -1
+fn caller(x:i8) -> total high bits:word
+  let sum:range<-9,-2> = -1 + -1
+  digit := if x < 0 then -7 else x
+  return i64(sum).bits, digit.high, mask()?
+""", [c.c_int8])
+        assert observe(fn, -1) == (WORD(-2).value, 15, WORD(-2).value)
+        assert observe(fn, 48) == (WORD(-2).value, 3, WORD(-2).value)
+        self.check_framed()
+
     def test_extremum_order(self):
         fn = self.export("""defaults word wrapping
 private fn max(edit trace:mutview<word>, id x) =>
@@ -338,6 +361,35 @@ fn caller(edit data:mutbytes, n, wide:u64, integer) -> a b c
         assert list(data) == [1, 7]
         assert [x.value for x in results] == [71, 72, 73]
         self.check_framed()
+
+    def test_generic_float_product(self):
+        fn = self.export("""places: word
+private fn product<T:float>(x y:T) -> out:T = x * y
+private fn compute(val xb yb:word) -> out:f32
+  let x y:f32
+  fp.from_bits(x, xb) ?
+  fp.from_bits(y, yb) ?
+  return product<f32>(x + y, -y)?
+fn caller(val xb yb) -> narrow wide negzero
+  let result:f32, x y z copy:f64
+  result = compute(xb, yb)?
+  narrow = result.bits
+  fp.of_word(x, 5)
+  fp.of_word(y, 2)
+  x, y = y, x
+  z = y / x - x
+  wide = z.bits
+  fp.of_word(z, 0)
+  z = product(z, x)?
+  z = -z
+  copy = z
+  negzero = copy.bits
+""", [WORD, WORD])
+        assert observe(fn, 0x3fc00000, 0x40000000) == (
+            0xc0e00000, 0x3fe0000000000000, 0x8000000000000000)
+        assert observe(fn, 0x4b800000, 0x3f800000)[0] == 0xcb800000
+        # Both concrete products retain the authored body alongside compute and caller.
+        assert self.check_framed()["framed"] == 4
 
     def test_signed_rounding(self):
         # The first result is live. Neither signed conversion can refuse.

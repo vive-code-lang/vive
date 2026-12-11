@@ -64,12 +64,23 @@ def sweepConflict (p : WindowIndex) : List WindowActual → Option WindowActual
     let group := p.getD a.slot .empty
     if group.accept a then sweepConflict (p.insert a.slot (group.add a)) rest else some a
 
-private def startOrder (a : WindowActual) : Nat × Nat := match a.window with
-  | some w => match w.start with | .lit i => (0,i.toNat) | .reg i => (1,i)
-  | none => (2,0)
+/-- Sweep literal starts first, then register starts, then whole descriptors. -/
+def startsLE (a b : WindowActual) : Bool :=
+  match a.window,b.window with
+  | _,none => true
+  | none,some _ => false
+  | some x,some y => match x.start,y.start with
+    | .lit i,.lit j => i ≤ j
+    | .reg i,.reg j => i ≤ j
+    | .lit _,.reg _ => true
+    | .reg _,.lit _ => false
+
+def ordered : List WindowActual → Bool
+  | a :: rest@(b :: _) => startsLE a b && ordered rest
+  | _ => true
 
 def conflict (xs : List WindowActual) :=
-  sweepConflict {} (xs.mergeSort fun a b => compare (startOrder a) (startOrder b) != .gt)
+  sweepConflict {} (if ordered xs then xs else xs.mergeSort startsLE)
 
 private structure Boundaries where
   size : Nat := 0
@@ -168,7 +179,8 @@ def firstConflict (xs : List WindowActual) : Option (WindowActual × WindowActua
   for a in xs.reverse do
     let suffix := homes.getD a.slot {}
     if suffix.conflicts a keys then first := some (a,tail)
-    homes := homes.insert a.slot (suffix.insert a keys)
+    -- Release the old group inside the update so its boundary tables can be reused.
+    homes := homes.alter a.slot fun old => some ((old.getD {}).insert a keys)
     tail := a :: tail
   return first.bind fun (a,rest) => (rest.find? fun b => !a.compatible b).map (a,·)
 

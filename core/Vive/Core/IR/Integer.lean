@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Decimal
+import Vive.Core.IR.Integer.Powers
 import Vive.Core.IR.Word
 import Vive.Core.Result
 
@@ -11,6 +12,8 @@ structure IntRep where
   signed : Bool
   width : IR.WordWidth
   deriving Inhabited, Repr, DecidableEq
+
+attribute [local csimp] shiftPowers_eq
 
 namespace IntRep
 

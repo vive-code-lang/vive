@@ -84,10 +84,17 @@ class HostPaths(unittest.TestCase):
                                 if entry=='deep':
                                     self.assertIn('Envelope.root',core);self.assertIn(':Root',core)
 
-    def test_selected_source_refusals_keep_adopted_diagnostics(self):
+    def test_checked_path_domains_and_remaining_refusals(self):
         for row in self.cases['refused']:
             code={'N07-store-child':'S_UNSUPPORTED','N09-return-child':'S_TYPE'}.get(row['id'],row['proposed_code'])
             with self.subTest(case=row['id']):
+                domain = {'N01-bare-word': 'Wide', 'N02-not-immediate': 'Count'}.get(row['id'])
+                if domain:
+                    source = source_for(row)
+                    control = source.replace('row.primary.value', f'{domain}(row.primary.value)', 1)
+                    with self.checked(source) as direct, self.checked(control) as explicit:
+                        self.assertEqual(export(direct, 'run')[0], export(explicit, 'run')[0])
+                    continue
                 with self.assertRaises(Diagnostic) as caught:
                     with self.checked(source_for(row)):pass
                 self.assertEqual(caught.exception.code,code)

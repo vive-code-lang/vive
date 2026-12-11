@@ -1,34 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.Instructions
 import Vive.Core.ByteInputsProof
 import Vive.Core.Reference.Provider.Scheduled
 import Vive.Core.Reference.FrameOccupancy.Facts
 
 namespace Vive.Core.Reference.Interleaving.Schedule
 
-/-- Typed views, byte and word spans are caller-owned descriptors. Transactions can
-    write their backing storage, but do not replace the descriptors. -/
-def descriptor (q : CheckedProc) (i : Nat) :=
-  q.decl.args[i]?.any fun slot => slot.live && (slot.ty.isMemoryView || slot.ty.isTypedView)
-
-private def additional (i : Nat) : Op → Bool
-  | .host h => h.destination != some i
-  | .boolEq .. => true
-  | .openSlice d .. | .releaseEmpty d | .sinit d .. => d != i
-  | .cellNew d s | .cellTake d s | .exchangeField d _ _ s
-  | .compactClose d s | .compactNext d s | .compactNextBack d s | .compactKeep d s => d != i && s != i
-  | _ => false
-
-private theorem additional_kept (ran : runOp policy s m op = .ok out) (away : additional i op) :
+private theorem additional_kept (ran : runOp policy s m op = .ok out) (away : preserves.additional i op) :
     out.slots[i]? = s[i]? := by
   cases op <;> try contradiction
   case host h =>
     obtain ⟨⟨_,value⟩,_,done⟩ := Result.bind_ok ran
     dsimp only at done
     cases dst : h.destination <;> cases value <;> simp only [dst] at done <;> cases done <;> try rfl
-    simp only [additional,dst,bne_iff_ne,ne_eq,Option.some.injEq] at away
+    simp only [preserves.additional,dst,bne_iff_ne,ne_eq,Option.some.injEq] at away
     simp [Array.set!_eq_setIfInBounds,away]
   all_goals
-    simp only [additional,Bool.and_eq_true,bne_iff_ne] at away
+    simp only [preserves.additional,Bool.and_eq_true,bne_iff_ne] at away
     apply (show Result.Ensures (fun e : Effect => e.slots[i]? = s[i]?) _ → _ from by
       intro h; unfold Result.Ensures at h; exact h _ ran)
     simp only [runOp]
@@ -38,21 +26,6 @@ private theorem additional_kept (ran : runOp policy s m op = .ok out) (away : ad
       | rfl
       | solve | simp [Array.set!_eq_setIfInBounds,away]
       | split
-
-def preserves (p : Checked) (d : Proc) (i : Nat) : Instr → Bool
-  | .step (.bank .cleanup) .. => !(Provider.cleanup d).contains i
-  | .step (.bank (.save ..)) .. => true
-  | .step (.bank (.restore j ..)) .. | .step (.bank (.views j ..)) .. |
-    .step (.bank (.copy j ..)) .. | .step (.protocol (.recvWord _ j)) .. => j != i
-  | .step (.protocol _) .. | .step .choice .. | .step .joinStart .. => true
-  | .step (.call name _ xs _) .. =>
-    xs.zipIdx.all fun (j,k) => j != i || (p.findProc? name).any fun child => descriptor child k
-  | .step (.borrowCell dst ..) .. | .step (.borrow dst ..) .. | .step (.init dst _) .. => dst != i
-  | .step op .. => Range.preservesSlot i op || additional i op
-  | _ => true
-
-def stable (p : Checked) (q : CheckedProc) (ins : Instr) :=
-  (List.range q.decl.args.length).all fun i => !descriptor q i || preserves p q.decl i ins
 
 theorem preserved (known : stable p q ins) (held : descriptor q i = true) :
     preserves p q.decl i ins = true := by

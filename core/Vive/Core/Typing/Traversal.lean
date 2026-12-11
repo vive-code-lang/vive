@@ -41,6 +41,13 @@ theorem packing : operands (.pack d ids) = (ids.reverse.map (.take,·) ++ [(.wri
 theorem unpacking : operands (.unpack d ids) = (ids.reverse.map (.write,·) ++ [(.take,d)],[]) := by
   simp [operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,recordSlot_run,slots_run]
 
+theorem fromWords : operands (.fromWords d args) = ([(.write,d)],args.reverse.flatMap registers) := by
+  simp [operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,recordSlot_run,args_run]
+
+theorem table : operands (.host (.table d h rows)) =
+    (rows.reverse.map (.address,·) ++ [(.address,h),(.write,d)],[]) := by
+  simp [operands_eq,Operation.traverse,StateT.run_bind,StateT.run_pure,recordSlot_run,slots_run]
+
 def windowRegisters (w : CallWindow) := registers w.count ++ registers w.start
 
 private def recordWindow (w : CallWindow) : StateM Indices CallWindow := do

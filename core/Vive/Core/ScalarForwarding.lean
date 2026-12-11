@@ -47,21 +47,6 @@ theorem reference_writes (raw : runOp policy s m op = .ok out)
     split at done <;> cases done <;> cases known
     · exact fun _ _ => rfl
     · exact Range.set_other dst _
-  case borrowCell dst store index =>
-    obtain ⟨_,_,next⟩ := Result.bind_ok raw
-    obtain ⟨_,_,done⟩ := Result.bind_ok next
-    dsimp only at done
-    split at done <;> try contradiction
-    all_goals dsimp only [Bind.bind, Except.bind, Pure.pure] at done
-    all_goals repeat' first | split at done | contradiction
-    all_goals cases done <;> cases known
-    all_goals first | exact Range.set_other dst _ | exact fun _ _ => rfl
-  case borrow dst source path =>
-    obtain ⟨_,_,done⟩ := Result.bind_ok raw
-    cases done
-    obtain ⟨indirect,fields⟩ := path
-    cases indirect <;> cases known
-    exact Range.set_other dst _
   case openSlice dst source start count =>
     obtain ⟨_,_,next⟩ := Result.bind_ok raw
     dsimp only at next

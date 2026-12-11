@@ -22,8 +22,6 @@ theorem group (h : Active c k) (mem : c ∈ sections) :
   obtain ⟨f,hs,hk⟩ := h.1
   exact catalog c mem f hs k hk
 
-theorem avoids (h : Active c k) (no : ¬Active c name) : k ≠ name := fun eq => no (eq ▸ h)
-
 theorem excluded (h : Active c k) : ¬Deferred k := h.2.2
 
 theorem ordinary (h : Active c k) :

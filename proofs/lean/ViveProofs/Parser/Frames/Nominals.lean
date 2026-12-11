@@ -31,12 +31,12 @@ theorem payloadGroup_iff : Reads Nominal.payloadGroup s fields t ↔ PayloadGrou
 
 def Payloads (s : Cursor) (args : List String) (t : Cursor) :=
   if (token s).text = "(" then
-    ∃ groups, Declarations.Parens PayloadGroup s groups t ∧ groups.flatten = args
+    ∃ groups, Parens PayloadGroup s groups t ∧ groups.flatten = args
   else args = [] ∧ t = s
 
 theorem payloads_iff : Reads Nominal.payloads s args t ↔ Payloads s args t := by
   by_cases has : (token s).text = "("
-  · simp [Nominal.payloads,Payloads,reads_ite,Declarations.parens_iff,and_assoc,exists_and_left,has]
+  · simp [Nominal.payloads,Payloads,reads_ite,parens_iff,and_assoc,exists_and_left,has]
     constructor
     · rintro ⟨xs,read,rfl⟩
       exact ⟨xs.toList,read.map (fun _ _ _ => payloadGroup_iff.mp),rfl⟩
