@@ -2,6 +2,7 @@
 import Vive.Core.Requirements.Structural
 import Vive.Surface.Frame.CallScope.Index
 import Vive.Surface.Frame.Family.Private
+import Vive.Surface.Frame.Projection
 
 /-! Resolve the declared storage of places without evaluating them. -/
 namespace Vive.Surface.Frame
@@ -36,7 +37,7 @@ def RecordShapes.placeEvidence (shapes : RecordShapes) (lookup : String → Opti
     let ty ← shapes.placeEvidence lookup e
     if op.text == "edit" || op.text == "move" then return ty
     guard (op.text == "&")
-    let ty := (ty.splitOn "@").head!
+    let ty := unanchored ty
     return if ty.startsWith "ref<" then ty else "ref<" ++ ty ++ ">"
   | _ => none
 
@@ -63,7 +64,7 @@ private def typeScope (s : Callables) : Core.TypeScope :=
   (s.aliasScope.bind fun f => f.get.toOption).getD {}
 
 def storageType? (s : Callables) (ty : String) : Option Core.Ty :=
-  (s.typeScope.resolve s.parameters (ty.splitOn "@").head!).toOption
+  (s.typeScope.resolve s.parameters (unanchored ty)).toOption
 
 def zeroFactory (name : String) := "__vive_empty_" ++ name
 

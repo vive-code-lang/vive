@@ -4,7 +4,7 @@ import Vive.Source.Rows
 import Vive.Source.Procedure
 import Vive.Source.TableOffsets
 import Vive.Surface.Frame.TypeNames
-import Vive.Surface.Frame.Projection
+import Vive.Surface.Frame.RecordShapes
 
 /-! Group physical rows into declarations and their bodies. A module
     containing embedded Surface or logical declarations also uses

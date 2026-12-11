@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.CallScope
 import Vive.Surface.Frame.PackedLayout
+import Vive.Surface.Frame.InputEdits
 
 /-! Capture coordinates and resolve a named place through records,
     indexed storage and packed views. -/
