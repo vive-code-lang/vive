@@ -117,6 +117,19 @@ def large_draft(path):
 
 
 def local_places(path):
+    path.write_text("""places: word
+fn score(n) => ??body
+fn delta(x:i16, flag:word): i16
+  if flag
+    x:i16 := ??seed
+    return x
+  return x
+""")
+    body, seed = query(path)
+    assert body["exit"] == "ok" and set(options(body)) == {"0", "n"}
+    assert seed["expected"] == [dict(name="x", type="i16", origins=[])] and "x" in options(seed)
+    assert not query(path, body="n", seed="x")
+
     path.write_text("""fn test(flag:word,x:word) -> y:word
   if flag
     let x:bool = ??shadow
@@ -146,6 +159,30 @@ def scalar(path):
     assert not query(path, value="helper.step(x)")
 
 
+def session(doc, draft, requests, *args):
+    data = [
+        message("initialize", {"capabilities": {}}, 1), message("initialized", {}),
+        message("textDocument/didOpen", dict(textDocument=dict(**doc, text=draft, languageId="vive"))),
+        *requests, message("shutdown", id=len(requests) + 2), message("exit"),
+    ]
+    p = subprocess.run([SERVER, *args], input=b"".join(data), capture_output=True, check=True)
+    return {r["id"]: r for r in replies(BytesIO(p.stdout)) if "id" in r}
+
+
+def cursor_completion(path):
+    draft = """fn ready(x:word) -> y:word = x
+fn waiting(x:word) -> y:word = ??later
+fn blocked(x:word) -> y:word = waiting(x)?
+fn choose(x:word) -> y:word = ??here
+"""
+    doc = dict(uri=path.as_uri(), version=1)
+    pos = at(3, draft.splitlines()[3].index("??"))
+    ask = message("textDocument/completion", dict(textDocument=doc, position=pos), 2)
+    choices = session(doc, draft, [ask])[2]["result"]
+    assert {c["label"] for c in choices} == {"0", "x", "ready(x)?"}
+    assert all(c["textEdit"]["range"]["start"] == pos for c in choices)
+
+
 def project(work):
     shutil.copytree(HERE.parent / "packages/mixed", work)
     path = work / "policy.vive"
@@ -163,16 +200,11 @@ implements valid(input, index) {
         return message("vive/holes", dict(textDocument=doc, fills=fills), id)
 
     pos = at(3, utf16(draft.splitlines()[3].split("??yes")[0]))
-    data = [
-        message("initialize", {"capabilities": {}}, 1), message("initialized", {}),
-        message("textDocument/didOpen", dict(textDocument=dict(**doc, text=draft, languageId="vive"))),
+    results = session(doc, draft, [
         ask(2), ask(3, yes="value != 0"), ask(4, yes="value != 0", no="false"),
         message("textDocument/completion", dict(textDocument=doc, position=pos), 5),
         message("vive/holes", dict(textDocument={**doc, "version": 0}), 6),
-        message("shutdown", id=7), message("exit"),
-    ]
-    p = subprocess.run([SERVER, "--project", work], input=b"".join(data), capture_output=True, check=True)
-    results = {r["id"]: r for r in replies(BytesIO(p.stdout)) if "id" in r}
+    ], "--project", work)
     yes, no = results[2]["result"]["holes"]
     assert yes["visible"]["value"] == "packet.Word" and "value" not in no["visible"]
     assert yes["range"]["start"] == pos
@@ -192,5 +224,6 @@ if __name__ == "__main__":
         large_draft(path)
         local_places(path)
         scalar(path)
+        cursor_completion(path)
         project(root / "packet")
     print("Hole completions, split duties, loan origins, grants, executable rejection and package overlays passed")
