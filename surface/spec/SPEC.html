@@ -2319,7 +2319,7 @@ package-exit = ( &quot;ok&quot; | &quot;err&quot; ), [ &quot;(&quot;, [ IDENT, {
 import-decl = &quot;import&quot;, ( path | STRING ), [ &quot;as&quot;, IDENT ], &quot;;&quot; ;
 declaration = braced-declaration | projection-group | [ &quot;pub&quot; ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
 projection-group = &quot;core&quot;, &quot;{&quot;, IDENT, { &quot;,&quot;, IDENT }, &quot;}&quot;, &quot;-&gt;&quot;, type, &quot;;&quot; ;
-domain-decl = &quot;domain&quot;, IDENT, &quot;=&quot;, ( signed-integer, &quot;..&quot;, signed-integer | &quot;word&quot; | integer-type ), &quot;;&quot; ;
+domain-decl = &quot;domain&quot;, IDENT, &quot;=&quot;, ( signed-integer, [ &quot;..&quot;, signed-integer ] | &quot;word&quot; | integer-type ), &quot;;&quot; ;
 alias-decl = &quot;type&quot;, IDENT, [ parameters ], &quot;=&quot;, type, &quot;;&quot; ;
 signed-integer = [ &quot;-&quot; ], INT ;
 record-decl = &quot;record&quot;, IDENT, [ parameters ], &quot;{&quot;, { field }, &quot;}&quot; ;
@@ -2896,6 +2896,8 @@ for word transport and <a href="#s-tool-001">integer tool JSON</a> for exact CLI
 an integer a name and two inclusive bounds. Two domains with the same bounds
 are distinct types. The lower bound determines how to interpret a word during
 arithmetic, comparison and conversion.</p>
+<p>A single integer sets both bounds. For example, <code>domain Done = 0;</code> and
+<code>domain Missing = -1;</code> each admit one value. The same carrier limits apply.</p>
 <p>For the full interval of a built-in integer, use <code>word</code>, <code>u8</code>, <code>i8</code>,
 <code>u16</code>, <code>i16</code>, <code>u32</code>, <code>i32</code>, <code>u64</code> or <code>i64</code> in place of the endpoints.
 For example, <code>domain Delta = i16;</code> is equivalent to

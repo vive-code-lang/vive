@@ -2707,7 +2707,7 @@ package-exit = ( "ok" | "err" ), [ "(", [ IDENT, { ",", IDENT } ], ")" ], "=", I
 import-decl = "import", ( path | STRING ), [ "as", IDENT ], ";" ;
 declaration = braced-declaration | projection-group | [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
 projection-group = "core", "{", IDENT, { ",", IDENT }, "}", "->", type, ";" ;
-domain-decl = "domain", IDENT, "=", ( signed-integer, "..", signed-integer | "word" | integer-type ), ";" ;
+domain-decl = "domain", IDENT, "=", ( signed-integer, [ "..", signed-integer ] | "word" | integer-type ), ";" ;
 alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
 signed-integer = [ "-" ], INT ;
 record-decl = "record", IDENT, [ parameters ], "{", { field }, "}" ;
@@ -3278,6 +3278,9 @@ In a scalar-0 value function, the declaration `domain Name = lo..hi;` gives
 an integer a name and two inclusive bounds. Two domains with the same bounds
 are distinct types. The lower bound determines how to interpret a word during
 arithmetic, comparison and conversion.
+
+A single integer sets both bounds. For example, `domain Done = 0;` and
+`domain Missing = -1;` each admit one value. The same carrier limits apply.
 
 For the full interval of a built-in integer, use `word`, `u8`, `i8`,
 `u16`, `i16`, `u32`, `i32`, `u64` or `i64` in place of the endpoints.
