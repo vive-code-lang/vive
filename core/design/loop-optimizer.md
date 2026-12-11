@@ -1311,6 +1311,12 @@ a refusal. [`clip_whole`](../Vive/Core/Optimize/Loops/Lanes/AccessProof.lean)
 proves that the capacity tests cover the requested group. The planner
 checks read/write separation independently.
 
+The [instruction counts](../Vive/Core/Optimize/Loops/Work.lean) used
+for code growth charge at least one unit per site for both loops and
+specialized calls. The estimate of execution work omits moves and
+jumps. Each site contributes to its innermost loop, then each child
+loop adds its total to its parent.
+
 The [cost model](../Vive/Core/Optimize/Loops/Pricing.lean) counts
 the work of a partial group according to the schedule. A direct map
 can save a bounds check per remaining element. A short bulk copy can
