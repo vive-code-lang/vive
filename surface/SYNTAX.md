@@ -662,7 +662,12 @@ from another argument or the result. Both literals must fit.
 With `fn first<T>(a b:T) -> value:T = a`, write
 `item := first(9, u16(n))?`. The second argument supplies the type
 of the first. Likewise, `first(1.5, f32(2))?` uses `f32` for both.
-The compiler reads the types first and evaluates arguments in order.
+Given `struct Cell value:word`, `first(.(9), Cell(n))?` returns a
+`Cell` whose value is 9. This also works in arrays and generic
+constructors, as in `cells := [Cell(n), .(7)]`. A row of literals
+can use the type of another row. With `b:u16`, `[[1 2], [b 4]]` has
+type `u16[2][2]`. The compiler reads the types first and evaluates
+arguments in order.
 
 An inferred arithmetic local keeps the chosen width. With `item:u16`
 and `fn second<T>(a b:T) -> value:T = b`, `v := second(9, item)? +% 1`

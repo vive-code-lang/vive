@@ -665,12 +665,15 @@ types. A concrete type argument supplies missing type information.</p>
 <p>An enclosing generic call can specialize the input type of a nested
 call, constructor, integer literal or integer conditional expression.
 It uses the declared types of sibling places, including later arguments,
-and known success destinations. If a bare numeric literal still needs
-a type, the ordinary type of a computed argument can determine the
-shared type parameter. With <code>fn first&lt;T&gt;(a b:T) -&gt; value:T = a</code>,
+and known success destinations. The ordinary type of a computed
+argument can determine the shared type parameter for a bare numeric
+literal or a <code>.(...)</code> constructor. A bracket list containing only
+these forms or nested lists of them can use that same context.
+With <code>fn first&lt;T&gt;(a b:T) -&gt; value:T = a</code>,
 <code>item := first(9, u16(n))?</code> infers <code>u16</code>, and
 <code>first(1.5, f32(2))?</code> infers <code>f32</code>. The same rule applies to
-named inputs and transparent aliases. An integer literal must fit the
+named inputs and transparent aliases. With <code>struct Cell value:word</code>,
+<code>first(.(9), Cell(n))?</code> infers <code>Cell</code>. An integer literal must fit the
 receiving domain, even in the unselected arm of a conditional. Only the selected
 arm evaluates. Reading a type does not evaluate an index, acquire a loan
 or transfer a value. Inputs still evaluate in source order. The checker
@@ -1423,8 +1426,9 @@ including through a transparent alias. Without that context, Vive
 expands field names, ranges and defaults, then matches declared places
 to their field types by the same structural rule as a generic call.
 For each remaining parameter, computed fields supply their ordinary
-types. Bare numeric literals take the resulting type or supply their
-ordinary types if the parameter is still unknown. <code>Pair(7, 8)</code>
+types. A <code>.(...)</code> or <code>.(...)?</code> field uses the resulting type.
+Numeric literals and bracket lists of literals take that type or
+supply their ordinary types if the parameter is still unknown. <code>Pair(7, 8)</code>
 infers <code>Pair&lt;word&gt;</code>, and <code>Pair(7, u16(8))</code> infers <code>Pair&lt;u16&gt;</code>.
 Bindings at each step must agree. If a parameter is absent
 from all fields or the types conflict, supply the full type list or
@@ -1437,10 +1441,12 @@ nested field, parameter, result or concrete alias can supply the
 element type and length. Without an expected type, a nonempty bracket
 list infers its length from the number of elements. Declared places
 supply a common element type. Without a declared place, computed
-elements supply that type before bare numeric literals, as for
-generic fields. With <code>n:u16</code>, <code>row := [7 n]</code> creates
-a <code>u16[2]</code>, and <code>grid := [row, [1 2]]</code> creates a <code>u16[2][2]</code>.
-Specify an array type to resolve conflicting types.
+elements supply that type to numeric literals and <code>.(...)</code>, as for
+generic fields. With <code>struct Cell value:word</code>, <code>[Cell(3), .(7)]</code> has
+type <code>Cell[2]</code>. With <code>n:u16</code>, <code>row := [7 n]</code> creates
+a <code>u16[2]</code>. Both <code>[row, [1 2]]</code> and <code>[[7 n], [1 2]]</code> have type
+<code>u16[2][2]</code>. A list of literals still needs the exact element count
+at each depth. Specify an array type to resolve conflicting types.
 In brackets, a comma may follow each expression.
 An operator continues the preceding expression, so write
 <code>[x, -y]</code> for two elements. Shared byte rows form a local <code>bytes[]</code>
