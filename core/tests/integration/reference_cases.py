@@ -109,17 +109,21 @@ def owner_trace(row):
     return int(status), int(digest), int(attempts), trace_events(events)
 
 
-def check_owner_calls(core, source, entry, host, trials, expected, *, fuel=None):
+def check_owner_rows(core, source, entry, rows, trials, expected, *, fuel=None):
     """Check native allocation traces and replay the same calls and refusals in Reference."""
     calls = []
-    for trial, row in zip(trials, native_rows(host, trials), strict=True):
+    for trial, row in zip(trials, rows, strict=True):
         args, deny = trial[:-1], trial[-1]
         want = expected(args, deny)
         assert owner_trace(row) == want, (entry, trial, row, want)
         ok, digest, _, _ = want
         calls.append(Call(entry, args, digest if ok else None, fuel=fuel, deny=deny))
-    check_calls(source, calls, core)
-    return len(calls)
+    return check_calls(source, calls, core)
+
+
+def check_owner_calls(core, source, entry, host, trials, expected, *, fuel=None):
+    rows = native_rows(host, trials)
+    return len(check_owner_rows(core, source, entry, rows, trials, expected, fuel=fuel))
 
 
 class ByteView:

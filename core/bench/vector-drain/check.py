@@ -15,6 +15,7 @@ SRC = HERE / "range.vive"
 MASK = 2**64 - 1
 
 sys.path.insert(0, str(CORE.parent))
+from core.bench.held_owners import held_pair
 from core.tests.integration.reference_cases import check_owner_calls, native_rows
 
 
@@ -76,22 +77,14 @@ def drain_trace(case, deny):
     return ok, h, attempts, [(item + 1, 16, item) for item in tags]
 
 
-def held_trace(case, deny):
-    a, b, _, _ = case
-    if 0 <= deny < 3:
-        return False, 0, deny + 1, [(1, 16, a)] if deny == 2 else []
-    h = ((7 * 33 + b) * 33 + a) & MASK
-    return True, h, 3, [(2, 16, b), (1, 16, a)]
-
-
 def held_resource(tmp, rust, cc, flags):
     exe = build(tmp, "held_trace", cc, flags)
     cases = [(a, b, transfer, 0) for a, b, transfer in product((0, 1, MASK), (0, 1, MASK), (0, 1))]
     for case, stock in zip(cases, native_rows(rust, cases, "held"), strict=True):
-        _, h, _, events = held_trace(case, -1)
+        _, h, _, events = held_pair(case, -1)
         assert list(map(int, stock.split())) == [h, *(tag for _, _, tag in events)], (case, stock)
     trials = [(*case, deny) for case in cases for deny in (-1, 0, 1, 2, 3)]
-    refs = check_owner_calls(CORE, SRC, "held_trace", exe, trials, held_trace, fuel=1_500_000)
+    refs = check_owner_calls(CORE, SRC, "held_trace", exe, trials, held_pair, fuel=1_500_000)
     return len(cases), len(trials), refs
 
 
