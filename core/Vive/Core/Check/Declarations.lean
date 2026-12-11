@@ -20,7 +20,7 @@ def Check.checkCallbackHeader (p : Program) (d : Proc) : Result Unit := do
   if let some (name,types) := d.callback then
     let target ← findProc p name
     if d.foreignSymbol.isSome || d.isRegion then
-      types.forM (validTy p d.params false)
+      types.forM (validType (findDecl? p.records Record.name) d.params false)
       Requirements.checkArguments p.records target (target.params.zip types)
       Foreign.checkDriverCallback d target types p.records
     else Foreign.checkCallbackArity target types
@@ -86,7 +86,7 @@ def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc)
 def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty : Ty) (mode : MethodMode) : Result Unit := do
   if Foreign.isStore ty || (Foreign.receiverStore? (ty,mode)).isSome then
     let store := ty.referent
-    validTy p [] false store
+    validType (findDecl? p.records Record.name) [] false store
     unless (store.dropParams records).isSome do throw s!"'{member}': open stores require disposable residents"
     return ()
   let loan := (Foreign.receiverLoan? (ty,mode)).isSome
@@ -98,7 +98,7 @@ def Check.methodSlot (p : Program) (records : List Record) (member : String) (ty
     throw s!"'{member}': open edits require a mobile owner, C product, mutable typed view, slot store or buffer"
   if ty.isTypedView && mode != .edit then throw s!"'{member}': an open mutable view requires edit"
   unless ty.isByteView do
-    validTy p [] false obj
+    validType (findDecl? p.records Record.name) [] false obj
     if (Foreign.privateCarrier? records (ty,mode)).isSome then
       unless Foreign.admitsOwner records obj && !Foreign.admitsSnapshot records obj do
         throw s!"'{member}': {Foreign.ownerRefusal records obj}"

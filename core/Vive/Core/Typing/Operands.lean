@@ -57,12 +57,6 @@ def Env.slot (g : Env) (i : Nat) := g.slots[i]?.getD default
 def Env.ty (g : Env) (i : Nat) := (g.slot i).ty
 abbrev Env.record (g : Env) := findDecl? g.records Record.name
 
-instance : Decidable (Formed (findDecl? rs Record.name) ps localOK t) :=
-  let p : Program := { records := rs, procs := [] }
-  match h : Check.validTy p ps localOK t with
-  | .ok () => isTrue ((Check.validTy_iff p).mp h)
-  | .error _ => isFalse fun ok => by cases h.symm.trans ((Check.validTy_iff p).mpr ok)
-
 def SlotType (rs : List Record) (params : List String) : Ty → Prop
   | .host (.record n) | .host (.slice (.record n)) => Found (findDecl? rs Record.name n) (·.isHostView = true)
   | .host .text | .host (.slice .text) | .span | .bytes | .mutbytes | .packedBytes .. | .slice .bytes => True
