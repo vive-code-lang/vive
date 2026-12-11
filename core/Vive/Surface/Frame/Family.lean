@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Pass
 import Vive.Surface.Frame.Family.StaticWord
-import Vive.Surface.Frame.Operands
 
 namespace Vive.Surface.Frame
 
@@ -16,14 +15,16 @@ def bindName (bindings : Std.HashMap String String) (name : String) : String :=
 /-- A finite initializer, positional constructor or call can select
     its entire operand list. A subscript is still an ordinary expression. -/
 def elementClose? (ts : Array Token) (i : Nat) : Option String := do
-  guard (i ≥ 2 && ts[i]!.text == "static" && ts[i+1]?.any (·.text == "for"))
-  match ts[i-2]!.text, ts[i-1]!.text with
-  | "=", "[" | ":=", "[" => some "]"
-  | ".", "(" => some ")"
-  | head, "(" =>
-    guard (Template.adjacent ts (i-2) && (Identifier.valid head || privateName head || head == ">"))
-    return ")"
-  | _, _ => none
+  guard (i > 0 && ts[i]!.text == "static" && ts[i+1]?.any (·.text == "for"))
+  let opening := ts[i-1]!
+  if opening.text == "[" then
+    guard (i == 1 || ts[i-2]!.line != opening.line ||
+      ["=",":=","=>","return","fail","then","else","(","[",",",":"].contains ts[i-2]!.text)
+    return "]"
+  guard (opening.text == "(" && i ≥ 2)
+  let head := ts[i-2]!.text
+  guard (head == "." || Template.adjacent ts (i-2) && (Identifier.valid head || privateName head || head == ">"))
+  return ")"
 
 private structure Scope where
   column : Nat

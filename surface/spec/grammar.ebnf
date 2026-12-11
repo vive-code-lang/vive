@@ -453,13 +453,13 @@ field-literal = [ "-" ], ( INT | FLOAT ) | "true" | "false" ;
    binding, a spaced column supplies one cell per destination. *)
 tuple-column = "each", finite-column ;
 (* A template supplies every positional operand of a call or constructor,
-   or every element of a byte table initializer, on one physical line. *)
+   or every element of a fixed array or byte table, on one physical line. *)
 static-elements = "static", "for", family-parameters, "in",
                   ( family-rows | code-name | family-name | "..", family-name ), "=>", logical-value ;
 frame-primary = "[", static-elements, "]"
               | tuple-column | column-test | family-name | [ [ code-name ], ":", ":" ], computed-word | atom | code-value | relative-code | BYTE-STRING | CORE-NAME | "..", "0" | "if", logical-value, "then", logical-value, "else", logical-value
               | ".", "(", [ frame-value-arguments ], ")"
-              | "(", [ logical-values ], ")" | "[", [ logical-values ], "]" ;
+              | "(", [ logical-values ], ")" | "[", { logical-value, [ "," ] }, "]" ;
 logical-field-offset = "edit", CORE-NAME | logical-value ;
 logical-field-group = CORE-NAME, "(", logical-values, ")" ;
 logical-place-call = [ call-policy ], logical-operation, logical-operand, { logical-operand } ;

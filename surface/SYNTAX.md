@@ -720,15 +720,19 @@ This refuses if `low` or `high` exceeds 65,535 or `scale` exceeds 255.
 An expression with typed operands finishes in its own arithmetic domain
 before the result is converted. A refusal skips the remaining fields.
 
-For a fixed array, list one value per element. With
-`struct Sample values:u16[2]`, write `let sample:Sample = .(.(7 9))`.
-To replace the pair together, write `sample.values = .(left right)?`.
+For a fixed array, put one value per element in brackets. The type can
+come from a local, field, parameter or result. With
+`struct Sample values:u16[2]`, write `let sample:Sample = .([7 9])`.
+To replace the pair together, write `sample.values = [left right]?`.
 If either conversion refuses, the previous pair stays in the field.
+Use commas between expressions, as in `[x + 1, y - 1]`.
+The contextual constructor `.(left right)?` works for the same array.
+See [arrays of records](../core/examples/compare_windows.vive).
 
 When the elements follow a pattern, write the pattern once.
 
 ```vive
-let offsets:word[4] = .(static for i in ..4 => base + i)
+let offsets:word[4] = [static for i in ..4 => base + i]
 let chunks:bytes[] = [static for n in [2 0 1] => data[4*n,4]]
 ```
 

@@ -36,22 +36,20 @@ private def initialValue (n : Token) (ty : String) (e : Expr) : Compile Unit := 
   nameLocal n dst false
 
 private def initializedPlace (n : Token) (ty : Option String) : Compile Unit := do
-  if (← peek).text == "[" then
-    let s ← get
-    let some ty := (ty <|> s.placeTypes.lookup n.text).filter (s.calls.storageType? · == some (.slice .bytes))
-      | problem n "a byte descriptor table needs a bytes[] declaration"
-    let rows ← (← syntaxP listLiteral).mapM byteTableRow
+  let input ← syntaxP localInitializer
+  let s ← get
+  let annotation := ty <|> s.placeTypes.lookup n.text
+  if let some (ty,items) := s.calls.descriptorTable? annotation input then
+    let rows ← items.mapM byteTableRow
     let home ← freshWord
     emit n.toSite ["set",home,toString rows.length]
     let dst ← localStorage n ty
     emit n.toSite (["slice.table",dst,home] ++ rows)
     nameLocal n dst false
     return
-  let e ← prepareSelection (← syntaxP valueExpression)
-  let s ← get
+  let e ← prepareSelection input
   if ty.isNone && !s.placeTypes.named.contains n.text && s.logical.isSome then
     if ← bindCall? #[n] e true then return
-  let annotation := ty <|> s.placeTypes.lookup n.text
   let ty ← if annotation.isNone && s.logical.isSome then bindingType e else pure (annotation.getD "")
   initialValue n ty e
 

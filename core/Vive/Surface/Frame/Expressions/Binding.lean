@@ -46,7 +46,7 @@ def receiverCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall
     ⟨token, #[arg] ++ args, c⟩
 
 def resolveCall? (t : Token) (args : Array Expr) (expression := true) : Compile (Option ResolvedCall) := do
-  if t.text == "." then return none
+  if contextualConstructor t.text then return none
   if t.indexedMethod?.isSome then return ← receiverCall? t args
   let token := {t with text := ← callTarget t.text}
   if t.text.contains '.' && !(← hasCall (Source.Targets.name token.text)) then
