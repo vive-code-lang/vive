@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Edits.Program
 import Vive.Compiler.Coverage
+import Vive.Compiler.Inspect
 import Vive.Compiler.Opt.ProbeABI
 
 namespace Vive.Editor.Edits
