@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Reachable.QueryProof
 import Vive.Core.StoredWordBounds
 import Vive.Core.CallFrameProof
 
@@ -27,7 +28,7 @@ private def successors (q : CheckedProc) (i limit : Nat) (src : Nat × Bool) : R
   | _ => .ok []
 
 def bounded (q : CheckedProc) (pc i limit : Nat) :=
-  (reachableFromRoots [(0,false)] (successors q i limit)).toOption.any fun xs => !(xs.contains (pc,false))
+  allFromRoots [(0,false)] (successors q i limit) (· != (pc,false))
 
 private abbrev Path (q : CheckedProc) (i limit pc : Nat) (seen : Bool) :=
   Reach [(0,false)] (successors q i limit) (pc,seen)
@@ -82,14 +83,11 @@ private theorem reached (trace : Analysis.Visit (RawStep q policy) entry_ pc s) 
 
 theorem bound (proof : bounded q pc i limit) (trace : Analysis.Visit (RawStep q policy) start pc s)
     (read : readArg s (.reg i) = .ok x) : x.toNat ≤ limit := by
-  cases result : reachableFromRoots [(0,false)] (successors q i limit) with
-  | error _ => simp [bounded,result,Except.toOption] at proof
-  | ok rows =>
-    obtain ⟨flag,visit,valid⟩ := reached (i := i) (limit := limit) trace
-    cases flag
-    · have mem := ((reachableFromRoots_exact result).2.1 _).mpr visit
-      simp [bounded,result,Except.toOption,mem] at proof
-    · rw [←Range.seen read]; exact valid rfl
+  obtain ⟨flag,visit,valid⟩ := reached (i := i) (limit := limit) trace
+  cases flag
+  · have excluded := allFromRoots_at proof visit
+    simp at excluded
+  · rw [←Range.seen read]; exact valid rfl
 
 private def lower (u : UInt64) := if u = 0 then 0 else u-1
 

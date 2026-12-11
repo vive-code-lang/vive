@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallFrame.Model
-import Vive.Analysis.Reachable
+import Vive.Analysis.Reachable.QueryProof
 
 namespace Vive.Core.CallFrame
 open Analysis.Reachable
@@ -38,7 +38,7 @@ theorem checks_iff : checks lookup s k ↔ Preserves lookup s k := by
   | some code =>
     obtain ⟨xs,ran⟩ := paths_finite code s k.2.1
     have exact_ := (reachableFromRoots_exact ran).2.1
-    simp only [checks,h,Option.any_some,ran,Except.toOption,List.all_eq_true]
+    simp only [checks,h,Option.any_some,allFromRoots_eq,ran,Except.toOption,List.all_eq_true]
     constructor
     · intro valid
       exact ⟨code,h,fun i b seen => valid _ ((exact_ _).mpr seen)⟩

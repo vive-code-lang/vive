@@ -69,8 +69,7 @@ def intact (code : Array Instr) (ok : Bool) (at_ : Nat × Bool) : Bool :=
 
 def checks (lookup : Bodies) (plan : Plan) (key : Claim) : Bool :=
   (lookup key.1).any fun code =>
-    (reachableFromRoots [(0,true)] (edges code plan key.2.1)).toOption.any
-      (·.all (intact code key.2.2))
+    allFromRoots [(0,true)] (edges code plan key.2.1) (intact code key.2.2)
 
 def closed (lookup : Bodies) (plan : Plan) := plan.toList.all (checks lookup plan)
 
