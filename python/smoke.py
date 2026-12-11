@@ -12,7 +12,7 @@ import traceback
 import zlib
 
 import vive
-from vive.ffi import Bindings
+from vive.ffi import Bindings, Reader
 
 FIXTURES = Path(__file__).resolve().parents[1] / "core/tests/integration"
 CC = os.environ.get("CC", "clang")
@@ -433,15 +433,17 @@ def resize_owner(work):
     src.mkdir()
     (src / "vive.toml").write_text(
         '[package]\nname="palette"\nversion="1"\n[dependencies]\nstd={modules=["owned_vector"]}\n[exports]\n'
-        'create="vive_create"\nadd="vive_add"\ncount="vive_count"\n'
+        'create="vive_create"\nadd="vive_add"\nborrow="vive_borrow"\ncount="vive_count"\n'
         '[native]\nsignatures="palette_api"\n')
-    # The private layout changes. All three native signatures stay the same.
+    # The owner size and field offset change. The native signatures stay the same.
     for i, extra in enumerate(["", "label:word "]):
-        (src / "lib.vive").write_text(f"""record Palette {extra}colors:buffer<u32>
+        (src / "lib.vive").write_text(f"""record Colors data:buffer<u32>
+record Palette {extra}colors:Colors
 fn create() -> p:Palette = .(..0)
 fn add(edit p:Palette, val color:u32)
-  vector_push(edit p.colors, move color)?
-fn count(p:&Palette) -> n:word = p.colors.len
+  vector_push(edit p.colors.data, move color)?
+fn borrow(p:&Palette) -> c:&Colors@p = &p.colors
+fn count(c:&Colors) -> n:word = c.data.len
 """)
         product = work / f"palette{i}.so"
         vive.build(src, product, cc=CC, cache=work / "cache")
@@ -450,7 +452,9 @@ fn count(p:&Palette) -> n:word = p.colors.len
         with api.owner("Palette") as p:
             assert api.bind("vive_create")(p)
             assert api.bind("vive_add")(p, 0xabcdef)
-            assert api.bind("vive_count", release_gil=False)(p, C.byref(n)) and n.value == 1
+            colors = Reader()
+            assert api.bind("vive_borrow", release_gil=False)(p, C.byref(colors))
+            assert api.bind("vive_count")(colors, C.byref(n)) and n.value == 1
 
 
 def package_cleanup(work):

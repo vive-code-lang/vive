@@ -308,17 +308,19 @@ example, the [installed-wheel test](smoke.py) calls an export from a
 
 ## Keep a Vive value between calls
 
-Put a buffer and its operations in `palette/lib.vive`.
+In `palette/lib.vive`, let a palette own its colors and lend them to a reader.
 
 ```vive
-record Palette colors:buffer<u32>
+record Colors data:buffer<u32>
+record Palette colors:Colors
 fn create() -> p:Palette = .(..0)
 fn add(edit p:Palette, val color:u32)
-  vector_push(edit p.colors, move color)?
-fn count(p:&Palette) -> n:word = p.colors.len
+  vector_push(edit p.colors.data, move color)?
+fn borrow(p:&Palette) -> c:&Colors@p = &p.colors
+fn count(c:&Colors) -> n:word = c.data.len
 ```
 
-In `palette/vive.toml`, select the vector library and export the three operations.
+In `palette/vive.toml`, select the vector library and export the operations.
 
 ```toml
 [package]
@@ -329,37 +331,46 @@ std = { modules = ["owned_vector"] }
 [exports]
 create = "vive_create"
 add = "vive_add"
+borrow = "vive_borrow"
 count = "vive_count"
 [native]
 signatures = "palette_api"
 ```
 
-Pass the same owner to the constructor, editor and reader.
+Pass the owner directly where Vive expects `&Palette`. To receive
+`&Colors@p`, pass a `Reader` by reference. Then pass it by value to
+any function that takes `&Colors`.
 
 ```python
 import ctypes as C
 import vive
-from vive.ffi import Bindings
+from vive.ffi import Bindings, Reader
 
 vive.build("palette", "palette.so")
 api = Bindings(C.CDLL("./palette.so"), "palette_api")
-create, add, count = map(api.bind, ("vive_create", "vive_add", "vive_count"))
+create, add = map(api.bind, ("vive_create", "vive_add"))
+borrow, count = map(api.bind, ("vive_borrow", "vive_count"))
 n = C.c_uint64()
 with api.owner("Palette") as p:
-    if not (create(p) and add(p, 0xabcdef) and count(p, C.byref(n))):
+    if not (create(p) and add(p, 0xabcdef)):
         raise RuntimeError("palette operation failed")
+    colors = Reader()
+    if not (borrow(p, C.byref(colors)) and count(colors, C.byref(n))):
+        raise RuntimeError("could not read colors")
     print(n.value)  # 1
 ```
 
-`api.owner_types` lists the available names. Each scope keeps the
-library loaded and the record at a fixed address. Its layout comes
-from that build. On exit, including an exception, the binding calls
+`api.owner_types` lists the names you can allocate. Here only `Palette`
+needs an owner. Each scope keeps the library loaded and the record at
+a fixed address. Its layout comes from that build.
+On exit, including an exception, the binding calls
 the record’s disposer if it still owns a value. A `take` can transfer
 that value to Vive.
 
-Finish using borrowed results before editing, transferring or closing
-their owner. The Python binding cannot track references retained by
-the caller or prevent concurrent calls on the same address.
+A `Reader` holds [two pointers](../core/design/packages.md#read-a-field-without-creating-another-owner).
+It does not keep the owner alive. Finish using all borrowed results
+before editing, transferring or closing their owner. The Python binding
+cannot track retained references or prevent concurrent calls on the same address.
 
 ## Inspect a loop
 
