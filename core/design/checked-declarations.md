@@ -220,6 +220,12 @@ to select features when resolving its sources and dependencies.
 
 With a file path alone, `coverage` reports its public procedures and those it re-exports through `pub import` or `pub imports`. Add a name to query one of these procedures or a private helper defined in the requested file.
 
+For a helper instantiated from a family, both `coverage` and `inspect`
+accept its unique local source name. For example, query the copy of
+`deque_wrap` in `owned_deque.vive` with
+`./dev coverage core/std/owned_deque.vive deque_wrap`. If several
+instances match, select the exact `procedure` listed in the diagnostic.
+
 From the repository root, query one named [deque operation](../std/owned_deque.vive).
 
 ```sh

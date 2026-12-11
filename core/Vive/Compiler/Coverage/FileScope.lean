@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
+import Vive.Compiler.Entries
 
 namespace Vive.Compiler.Coverage
 open Core
@@ -19,9 +20,10 @@ def ownedByFile (path : String) (q : CheckedProc) : Bool :=
 /-- A named query can inspect the root file's private helpers as well
     as its public re-exports. It cannot inspect other imported bodies. -/
 def fileMember (p : Checked) (files? : Option Source.Files) (root name : String) : Result String := do
-  let q ← p.procedure name
-  unless ownedByFile root q || fileExports files? (some root) q do
-    throw s!"procedure '{name}' is outside the public interface of '{root}'"
-  return name
+  if let some q := p.findProc? name then
+    unless ownedByFile root q || fileExports files? (some root) q do
+      throw s!"procedure '{name}' is outside the public interface of '{root}'"
+    return name
+  Entries.inFile p root name (fileExports files? (some root))
 
 end Vive.Compiler.Coverage

@@ -156,6 +156,11 @@ def check():
     with tempfile.TemporaryDirectory() as directory:
         package_selectors(Path(directory))
         policy_loan(Path(directory) / "fallback.vive")
+    # Both files instantiate DequeScope. Only the root's private wrap is visible.
+    file = "std/owned_deque.vive"
+    wrap, = query("coverage", file, "deque_wrap")["exports"]
+    assert query("inspect", file, "deque_wrap", "0")["procedure"] == wrap["procedure"]
+    assert query("coverage", file, wrap["procedure"])["exports"] == [wrap]
     scalar = query("coverage", "tests/integration/typed_lanes/maps.vive",
                    "payload_width", "--without", "loop-lowering")
     row, = scalar["exports"]
