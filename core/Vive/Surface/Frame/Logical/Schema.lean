@@ -49,6 +49,11 @@ def failureFits (s : Schema) (x : Parameter) :=
 @[specialize] def each (site : Token) (xs : List α) (ok : α → Bool) (problem : α → String) : Parse Unit := do
   if let some x := xs.find? (!ok ·) then Surface.syntaxError site (problem x)
 
+def distinctNames (site : Token) (kind : String) (names : List String) : Parse Unit :=
+  match Identifier.distinct kind names with
+  | .ok _ => pure ()
+  | .error why => Surface.syntaxError site why
+
 def validate (s : Schema) (site : Token) : Parse Unit := do
   let roots := Std.HashSet.ofList (s.inputs.filterMap (·.inputPath.head?))
   each site s.added (fun p => !roots.contains p.name) fun p => s!"duplicate input name '{p.name}'"
@@ -56,9 +61,9 @@ def validate (s : Schema) (site : Token) : Parse Unit := do
   each site suffix (·.defaultValue?.isSome) fun p => s!"required input '{p.name}' follows a default"
   each site s.outputs s.successFits fun x => s!"success result '{x.name}' must match a result place or a taken input"
   each site s.errors s.failureFits fun x => s!"conflicting failure type for '{x.name}'"
-  unless Vive.allDistinct ((s.declared ++ s.added).map Parameter.name) do Surface.syntaxError site "duplicate parameter or output"
-  unless Vive.allDistinct (s.outputs.map Parameter.name) do Surface.syntaxError site "duplicate success output"
-  unless Vive.allDistinct s.failure do Surface.syntaxError site "duplicate failure place"
+  distinctNames site "parameter or output" ((s.declared ++ s.added).map Parameter.name)
+  distinctNames site "success output" (s.outputs.map Parameter.name)
+  distinctNames site "failure place" s.failure
   each site s.failure s.allowed.contains fun f => s!"unknown or already retained failure place '{f}'"
 
 /-- Bind a loan to the nearest enclosing group that declares its source.

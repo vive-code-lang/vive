@@ -72,6 +72,7 @@ def main():
         reject(path, "places: word\nfn f()\n  let a b = =\n  return\n", "expected an identifier, found '='")
         reject(path, DIMS.replace("locals w h:word", "locals w\n  locals h:word"), "explicitly typed physical caller place")
         reject(path, DIMS.replace("w?", "w??"), "invalid name 'w?'")
+        reject(path, DIMS.replace("w? h?:word", "w? w?:word"), "duplicate explicit caller place 'w'")
         reject(path, DIMS.replace("ok = w h", "ok = packed w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w missing"), "unknown exit slot 'missing'")

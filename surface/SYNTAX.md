@@ -1434,7 +1434,9 @@ argument defaults. Use `pub imports queues` to re-export the group.
 For a [packed library](../core/design/packages.md#publish-source-templates),
 list the exporting file under `templates`.
 
-Give each splice a qualifier when a procedure needs two sets of the same inputs.
+If a splice repeats a place already in the header, the diagnostic names
+that place. Omit the extra declaration or give each splice a qualifier
+when a procedure needs two sets of the same inputs.
 
 ```vive
 places: word
