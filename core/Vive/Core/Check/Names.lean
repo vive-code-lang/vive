@@ -3,7 +3,7 @@ import Vive.Identifier.Distinct
 import Vive.Core.Check.Parameters
 import Vive.Core.IR.Program
 
-/-! Declaration names are unique when the ordinary set scan succeeds.
+/-! Checked declarations have distinct names.
     A dependency-order permutation of that list preserves named lookup. -/
 
 namespace Vive.Core

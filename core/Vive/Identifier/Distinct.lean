@@ -2,50 +2,30 @@
 import Vive.Identifier
 import Std.Data.HashSet.Lemmas
 
-/-! The hash-based source uniqueness check is a decision procedure for
-    distinct declarations in the input list. -/
-
 namespace Vive
 
-variable {α : Type} [BEq α] [Hashable α]
+variable {α : Type} [BEq α] [Hashable α] [LawfulBEq α] [LawfulHashable α]
 
-private abbrev Scan (α : Type) [BEq α] [Hashable α] := MProd (Option Bool) (Std.HashSet α)
+omit [Hashable α] [LawfulHashable α] in
+private theorem direct_iff (xs : List α) : allDistinct.direct xs ↔ xs.Nodup := by
+  induction xs <;> simp_all [allDistinct.direct]
 
-private def step (x : α) (s : Scan α) : Id (ForInStep (Scan α)) :=
-  if s.2.contains x then .done ⟨some false,s.2⟩ else .yield ⟨none,s.2.insert x⟩
-
-private def read (seen : Std.HashSet α) (xs : List α) :=
-  match (forIn xs ⟨none,seen⟩ step).run.1 with | none => true | some b => b
-
-private theorem read_cons (s : Std.HashSet α) (x : α) (xs : List α) :
-    read s (x :: xs) = (if s.contains x then false else read (s.insert x) xs) := by
-  unfold read
-  rw [List.forIn_cons]
-  cases h : s.contains x <;> simp [step, h] <;> rfl
-
-variable [LawfulBEq α] [LawfulHashable α]
-
-private theorem read_iff (s : Std.HashSet α) (xs : List α) :
-    read s xs ↔ xs.Nodup ∧ ∀ y ∈ xs, s.contains y = false := by
+private theorem scan_iff (s : Std.HashSet α) (xs : List α) :
+    allDistinct.scan s xs ↔ xs.Nodup ∧ ∀ y ∈ xs, s.contains y = false := by
   induction xs generalizing s with
-  | nil => simp [read, Id.run]
+  | nil => simp [allDistinct.scan]
   | cons x xs ih =>
-    rw [read_cons]
-    cases h : s.contains x
-    · simp only [Bool.false_eq_true, ↓reduceIte, ih, Std.HashSet.contains_insert, Bool.or_eq_false_iff,
-        beq_eq_false_iff_ne, List.nodup_cons, List.forall_mem_cons, h, true_and]
-      constructor
-      · rintro ⟨tail, rest⟩
-        exact ⟨⟨fun mem => (rest x mem).1 rfl, tail⟩, fun y mem => (rest y mem).2⟩
-      · rintro ⟨⟨ne, tail⟩, rest⟩
-        exact ⟨tail, fun y mem => ⟨fun eq => ne (eq ▸ mem), rest y mem⟩⟩
-    · simp [h]
+    simp only [allDistinct.scan,Std.HashSet.containsThenInsert_fst,Std.HashSet.containsThenInsert_snd,
+      Bool.and_eq_true,Bool.not_eq_true',ih,Std.HashSet.contains_insert,Bool.or_eq_false_iff,
+      beq_eq_false_iff_ne,List.nodup_cons,List.forall_mem_cons]
+    constructor
+    · rintro ⟨fresh,tail,rest⟩
+      exact ⟨⟨fun mem => (rest x mem).1 rfl,tail⟩,fresh,fun y mem => (rest y mem).2⟩
+    · rintro ⟨⟨ne,tail⟩,fresh,rest⟩
+      exact ⟨fresh,tail,fun y mem => ⟨fun eq => ne (eq ▸ mem),rest y mem⟩⟩
 
 theorem allDistinct_iff (xs : List α) : allDistinct xs ↔ xs.Nodup := by
-  match xs with
-  | [] | [_] => simp [allDistinct]
-  | x :: y :: tail =>
-    change read {} (x :: y :: tail) ↔ _
-    simp [read_iff]
+  simp only [allDistinct]
+  split <;> simp [direct_iff,scan_iff]
 
 end Vive

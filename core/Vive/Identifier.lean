@@ -1,14 +1,20 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Std.Data.HashSet
 
-/-- Check declaration names and slot indices once each, in source order. -/
-@[specialize] def Vive.allDistinct [BEq α] [Hashable α] : List α → Bool
-  | [] | [_] => true
-  | xs => Id.run do
-    let mut seen : Std.HashSet α := {}
-    for x in xs do
-      if seen.contains x then return false
-      seen := seen.insert x
-    return true
+/-- Compare short parameter and return lists directly. Larger scopes
+    need only one hash-table operation per name. -/
+@[specialize] def Vive.allDistinct [BEq α] [Hashable α] (xs : List α) : Bool :=
+  let n := xs.length
+  if n ≤ 16 then direct xs else scan (.emptyWithCapacity n) xs
+where
+  @[specialize] direct : List α → Bool
+    | [] => true
+    | x :: xs => !xs.contains x && direct xs
+  @[specialize] scan (seen : Std.HashSet α) : List α → Bool
+    | [] => true
+    | x :: xs =>
+      let next := seen.containsThenInsert x
+      !next.1 && scan next.2 xs
 
 namespace Vive.Identifier
 
