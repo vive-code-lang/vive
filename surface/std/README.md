@@ -19,6 +19,15 @@ After [building the compiler](../README.md#start-here), run the client from the 
 
 Run `vive signature std.order --entry max` to see the generic signature, or query the client with `--entry o.max` for its local spelling. To try a different module, change the import in your client. A local copy must declare the same module name. Include the repository’s [license and notices](../../docs/licensing.md) when redistributing the sources.
 
+A standalone line-based procedure can import the same value modules by name. This procedure returns the sum of the words in `src`.
+
+```vive
+import std.words as w
+fn sum(src:span) -> result:word = w.total(src)?
+```
+
+Use a file path such as `import std/search.vive` to call Core procedures directly. Use `import std.search as s` to call the value module’s public functions, such as `s.lower`.
+
 ## Choose a module and provider
 
 Some modules declare procedures implemented by a Core source file called a *provider*. A bundled value module selects the provider in the last column. If you import several modules, the compiler checks their providers together. Use `vive check FILE` to check the linked program, or `vive api FILE` to inspect the public Surface contract. A dash means the module supplies all its own definitions.

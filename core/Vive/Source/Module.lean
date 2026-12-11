@@ -80,7 +80,7 @@ def Snapshot.visit (path : System.FilePath) (prior : Snapshot) (supplied : Std.H
   let mut input := initial
   for dep in imports do
     let request := importPath path (frame.bind (·.sourceModule)) dep.name
-    let bundled ← Surface.ModuleGraph.bundledFile request.1 request.2 supplied
+    let bundled ← Surface.ModuleGraph.bundledFile request.1 request.2 supplied (!FileImport.isPath dep.name)
     let atLine := some s!"{path}:{dep.line}"
     let (resolved,child) ← input.resolve choices request.2 atLine bundled
     let deps := resolved.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))

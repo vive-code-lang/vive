@@ -380,6 +380,11 @@ when both modules export a value function named <code>value</code>. The
 calls <code>left.value(x)?</code> and <code>right.value(x)?</code> select their respective
 providers using the lowered signatures. With <code>import alpha.vive</code>,
 the caller and files that import it can use <code>value(x)?</code> directly.</p>
+<p>In a standalone file, <code>import std.utf8 as u</code> looks for a local module,
+then the bundled value module and its checked provider. A dotted name
+without a bundled value module can select a named Core module such as
+<code>std.map</code>. A path such as <code>import std/utf8.vive</code> selects a local file
+or the bundled Core file.</p>
 <p>In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. Importing two files from a
 third file gives each its own scope. To supply a procedure at composition
