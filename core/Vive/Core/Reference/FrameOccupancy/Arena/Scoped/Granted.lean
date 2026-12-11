@@ -24,8 +24,8 @@ private theorem elem_type (kind : Kind d i .ticket ∨ Kind d i .pool) :
     | .destination t | .destinations t => t
     | _ => .word) = itemType d i := by
   have role_ : role d i = some .ticket ∨ role d i = some .pool := kind.imp And.right And.right
-  unfold role at role_
-  unfold itemType
+  unfold role Linear.operand? at role_
+  unfold itemType Linear.operand?
   split at role_ <;> simp_all
 
 theorem Bound.view (hit : Bound d row j i) (seen : Matches rs args row s)
