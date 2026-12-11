@@ -43,7 +43,8 @@ private def Imports.modules (s : Imports) := s.fileAliases.foldl (·.erase ·) s
 private def Imports.read (s : Imports) (scope : Scope) (path : String) (site : Site)
     (name : String) (rest : List String) : Result (Imports × Bool) := do
   unless scope.names.contains name do
-    let entry := Source.FileImport.parse? site.line ("import" :: name :: rest)
+    let words := Source.PathLiteral.read ("import" :: name :: rest)
+    let entry := words.toOption.bind (Source.FileImport.parse? site.line)
     let some alias := entry.bind (·.alias) | return (s,false)
     let bindings ← bindImport path site s.bindings alias name
     return ({s with bindings,fileAliases := alias :: s.fileAliases},false)
