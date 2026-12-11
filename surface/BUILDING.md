@@ -73,7 +73,7 @@ Use `hex:` followed by byte pairs for `Bytes` and `span:` followed by comma-sepa
 {"status":"ok","value":10}
 ```
 
-For `edit data:Bytes`, the observation also contains `mutableBytes`, one array per editable input in argument order. A trap can leave earlier writes in those arrays. Fixed-input `build` and `emit-core` accept only scalars.
+For `edit data:Bytes`, the observation also contains `mutableBytes`, one array per editable input in argument order. A trap can leave earlier writes in those arrays. When you bind inputs for `build` or `emit-core`, use scalar arguments and a single scalar result.
 
 The same input forms work for framed procedures. This [procedure](../core/spec/examples/borrowed-fields.vive) reads the same six bytes at offset 0 in both byte orders.
 
@@ -179,6 +179,36 @@ Add `--debug` to step through the original files and imported calls. It
 selects `-O0`. Use `--debug-info` to keep the selected `--opt` level
 and include source locations. The compiler may fold an entire call
 with constant inputs. See [native debugging](../core/design/debugging.md#step-through-an-imported-call).
+
+## Build a service with no inputs
+
+An executable `main` starts with vacant slots. It can return several
+words, release all its owners and return nothing, or report protocol
+receipts. Check it with `./vive check-exe FILE` and use `./vive run FILE`
+for the Reference observation. Build it with `./vive build FILE -o PROGRAM`.
+The build reports profile `frame` when the entry supplies its own
+executable frame and `scalar-0` for a generated scalar caller.
+
+The [channel and transaction example](../core/examples/service.vive)
+commits once even when the acknowledgement is lost.
+
+<!-- vive:run -->
+```sh
+out=$(mktemp -d)
+./vive build core/examples/service.vive -o "$out/service" >/dev/null
+"$out/service" --lost-ack | python3 -c 'import json, sys
+r = json.load(sys.stdin)
+print(r["status"], r["channel"]["received"], r["transaction"]["applied"])'
+```
+
+```text
+ok [713] 1
+```
+
+If a file must keep a [private sibling grant](SYNTAX.md#share-private-operations-with-a-sibling)
+and you want to bind inputs, name the procedure something other than
+`main` and select it with `--entry`. A typed module can also export its
+own qualified `main`.
 
 ## Build a callable Linux library
 
