@@ -4,6 +4,7 @@ import Vive.Core.Native.ObjectC.Machine.Image
 import Vive.Core.Native.ObjectC.Machine.Declarations
 import Vive.Core.Native.ObjectC.Group.Protection
 import Vive.Core.Native.ObjectC.Partition.Plan
+import Vive.Core.Typing.Rules
 
 namespace Vive.Core.Native.ObjectC.Group
 open Machine (Scope)
