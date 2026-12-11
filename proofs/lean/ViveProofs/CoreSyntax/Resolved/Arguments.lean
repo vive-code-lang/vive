@@ -26,7 +26,7 @@ def Argument (resolve : Resolve) (params : List String) (loc : String) (s : Sign
     slot = {name := formal.name, ty, live := formal.live, origins, location := some loc,
             brand := formal.brand, binding := binding s formal}
 
-theorem argument_iff : argument resolve params loc s (.ofList (edits s)) f = .ok slot ↔
+theorem argument_iff : argument resolve params loc s.declaredType (.ofList (edits s)) f = .ok slot ↔
     Argument resolve params loc s f slot := by
   unfold argument slotType Argument
   simp only [Std.HashSet.contains_ofList, List.contains_iff_mem, bind_iff, pure, Except.pure,
@@ -56,7 +56,7 @@ inductive Arguments (resolve : Resolve) (params : List String) (loc : String) (s
   | cons (arg : Argument resolve params loc s f a) (rest : Arguments resolve params loc s fs args) :
       Arguments resolve params loc s (f :: fs) (a :: args)
 
-theorem arguments_iff : (fs : List Formal).mapM (argument resolve params loc s (.ofList (edits s))) =
+theorem arguments_iff : (fs : List Formal).mapM (argument resolve params loc s.declaredType (.ofList (edits s))) =
     .ok args ↔ Arguments resolve params loc s fs args := by
   induction fs generalizing args with
   | nil =>
