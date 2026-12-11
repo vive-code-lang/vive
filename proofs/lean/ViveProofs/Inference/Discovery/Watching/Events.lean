@@ -47,32 +47,24 @@ private theorem pair {f : Forest} (a : Fixed f.nodes i) (b : Fixed f.nodes j) (h
   · exact left a b hj l r v
   · exact right a b hi ne l r v
 
-private def event (f : Forest) (i j : Var) (g : Forest) :=
-  let left := (cell f.nodes i).type.isSome
-  let right := (cell f.nodes j).type.isSome
-  if i == j || (left && right) then Update.unchanged
-  else if left then .typed j
-  else if right then .typed i
-  else winner g i j
-
 private def combine (f : Forest) (i j : Var) (a : Fixed f.nodes i) (b : Fixed f.nodes j) : Forest × Update :=
   match f.union i j a b with
   | .error clash => (clash.state,.unchanged)
-  | .ok g => (g,event f i j g)
+  | .ok g => (g,g.event i j)
 
 private theorem combined {f : Forest} (a : Fixed f.nodes i) (b : Fixed f.nodes j) (hi : i < f.nodes.size)
     (hj : j < f.nodes.size) (v : Var) :
     let out := combine f i j a b
     live out.1 v = revise out.2 (live f v) := by
   by_cases same : i = j
-  · simp [combine,Forest.union,same,event,revise]
+  · simp [combine,Forest.union,same,Forest.event,revise]
   simp only [combine,Forest.union,beq_iff_eq,same,↓reduceIte]
   cases l : (cell f.nodes i).type <;> cases r : (cell f.nodes j).type
-  · simpa [event,l,r,same] using pair a b hi hj same l r v
-  · simp [event,l,r,same,linked a b hi l,own b,revise]
-  · simp [event,l,r,same,linked b a hj r,own a,revise]
+  · simpa [Forest.event,join_types,winner,l,r,same] using pair a b hi hj same l r v
+  · simp [Forest.event,link_types,l,r,same,linked a b hi l,own b,revise]
+  · simp [Forest.event,link_types,l,r,same,linked b a hj r,own a,revise]
   · rename_i x y
-    by_cases h : x = y <;> simp [h,event,l,r,revise]
+    by_cases h : x = y <;> simp [h,Forest.event,l,r,revise]
 
 theorem learns (f : Forest) (bound : Bounded f.nodes) (hi : i < f.nodes.size) (hj : j < f.nodes.size) (v : Var) :
     live (f.learn i j).1 v = revise (f.learn i j).2 (live f v) := by
