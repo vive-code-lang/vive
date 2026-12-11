@@ -38,14 +38,27 @@ def child (weights : Weights) (f : Member p u) (pc : Nat) :=
 def charge (weights : Weights) (f : Member p u) (pc : Nat) :=
   1 + child weights f pc + future weights f pc
 
-private def sweep (members : List (Member p u)) (weights : Weights) : Weights :=
-  members.foldr (fun f w =>
-    (List.range f.proc.code.size).foldr (fun pc table => table.insert (f.key,pc) (charge table f pc)) w) weights
+-- Compare old costs only until the first change. The rest of that
+-- sweep can then write the proposed costs without another lookup.
+private def update (f : Member p u) (pc : Nat) (state : Weights × Bool) :=
+  let (table,changed) := state
+  let steps := charge table f pc
+  if changed || steps != remaining table f pc then (table.insert (f.key,pc) steps,true) else state
+
+private def sweep (members : List (Member p u)) (weights : Weights) : Weights × Bool :=
+  members.foldr (fun f w => (List.range f.proc.code.size).foldr (update f) w) (weights,false)
+
+-- A round that changed no entry has reached the fixed point.
+private def propose (members : List (Member p u)) : Nat → Weights → Weights
+  | 0, table => table
+  | rounds+1, table =>
+    let (next,changed) := sweep members table
+    if changed then propose members rounds next else next
 
 variable {links : Links p u}
 
 def Image.weights (c : Image p n sym u links) : Weights :=
-  c.members.foldl (fun table _ => sweep c.members table) {}
+  propose c.members c.members.length {}
 
 def Image.budget (c : Image p n sym u links) := remaining c.weights c.root 0
 
