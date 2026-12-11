@@ -8,9 +8,6 @@ import Vive.Compiler.ProofReport.Claims
 namespace Vive.Compiler.ProofReport
 open Core JsonOutput
 
-abbrev TypeProof (graph : Checked) (root : String) :=
-  Certification.Result { notes // Typing.WellTyped graph root notes }
-
 abbrev FrameProof (graph : Checked) (root : String) (hosted := false) :=
   Certification.Result
     (Reference.FrameOccupancy.Composition.Certificate graph.declarations graph root hosted)
@@ -65,7 +62,7 @@ def ArenaProof.report (a : ArenaProof graph root) : Report := fun proofs facts g
 
 /-- The source and execution reports consume the same checked witnesses. -/
 structure EntryChecks (graph : Checked) (root : String) where
-  types : TypeProof graph root := Typing.certify graph root
+  types : Typing.CheckResult graph root := Typing.certify graph root
   frame : FrameProof graph root := Reference.FrameOccupancy.Composition.certify graph.declarations graph root
   hosted : Option (FrameProof graph root true) :=
     if frame.isOk || !graph.procs.any (·.decl.nativeLeaf.isSome) then none

@@ -25,7 +25,7 @@ open JsonOutput (Value encode object)
 
 open ProofReport
 
-def typingReport (graph : Checked) (root : String) (proof : TypeProof graph root) : Value :=
+def typingReport (graph : Checked) (root : String) (proof : Typing.CheckResult graph root) : Value :=
   match proof with
   | .error e => unsupported graph e.procedure e.pc e.reason
   | .ok _ => proved

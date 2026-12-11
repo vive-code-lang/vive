@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.ProofReport
+import Vive.Compiler.ProofReport.Claims
+import Vive.Core.Typing
 import Vive.Compiler.Coverage.Managed
 import Vive.Compiler.ValueABI.Rendered.Profiles
 
@@ -95,7 +96,7 @@ private def report {schema : Schema} (w : Witness schema source target root fals
   | .intermediate code why =>
     describe code.call "lowered" (withField (unsupported source why.procedure why.pc why.reason) "established" (proved proofs claims assumes))
 
-def tupleReport (graph : Checked) (root : String) (schema : Schema) (types : TypeProof graph root)
+def tupleReport (graph : Checked) (root : String) (schema : Schema) (types : Typing.CheckResult graph root)
     (lowering : Result Native.Lowering) (external : Thunk (Result C.Export)) (canonical lexical : Bool := false) : Value := Id.run do
   match lowering with
   | .error why => return unsupported graph root none why

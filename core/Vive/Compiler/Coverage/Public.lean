@@ -5,7 +5,8 @@ import Vive.Compiler.Coverage.WordServices
 import Vive.Compiler.Coverage.RenderedAggregates
 import Vive.Compiler.Coverage.ObjectExports
 import Vive.Compiler.Coverage.FloatingPublic
-import Vive.Compiler.ProofReport
+import Vive.Compiler.ProofReport.Claims
+import Vive.Core.Typing
 import Vive.Core.Native.ScalarC.Export
 
 namespace Vive.Compiler.Coverage
@@ -55,7 +56,7 @@ private def publicReport (mode : Rendered.Groups.Mode) (checked : Rendered.Artif
 /-- Query concrete public definitions with numerical parameters and
     a status, one result or several word results. The reader reports the first gap in
     the chosen worker or the actual exported definition. -/
-def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof graph q.decl.name)
+def renderedExport (input graph : Checked) (q : CheckedProc) (types : Typing.CheckResult graph q.decl.name)
     (units := products input graph q.decl.name) : Option Value := do
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone)

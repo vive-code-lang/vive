@@ -121,7 +121,7 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
     Its unbounded loop relation is independent of the generated commands. -/
 private def lexical (catalog : Catalog) (input graph : Checked) (named : Selection.Names) (q : CheckedProc)
     (proof : Result (Lexical.ProgramCertificate catalog graph named q.decl.name .vector))
-    (types : ProofReport.TypeProof graph q.decl.name) : Value :=
+    (types : Typing.CheckResult graph q.decl.name) : Value :=
   let equivalent := fun theorems claims assumptions =>
     ProofReport.withField (proved theorems claims assumptions) "direction" (encode "equivalence")
   match proof with
