@@ -55,26 +55,35 @@ def resolve (site : Source.Line) (spec stem : String) (params : List String) : C
 def retains (e : Environment) (exit_ : Source.Exit) :=
   exit_.inheritEntry || exit_.fields.contains e.call.inputs.head!.name
 
-/-- A contextual closure inherits all inputs and exits except the receiver.
-    It sees that place through the captured fields instead. -/
-def header (e : Environment) (site : Source.Line) (name : String) : Logical.Header :=
+/-- A contextual closure inherits the method's inputs and exits except for
+    the receiver. With `=>`, a single fresh result is anonymous, so its
+    method name cannot hide a capture. A returned input keeps its name. -/
+def header (e : Environment) (site : Source.Line) (name : String)
+    (expression? : Option (Array Token) := none) : Logical.Header :=
   let f := e.call.frame
   let self := e.call.inputs.head!.name
-  let rest := fun (xs : List String) => xs.filter (· != self)
+  let outputs := e.call.successResults.filter (·.name != self)
+  let key := match outputs with
+    | [out] => if expression?.isSome && !out.live then
+        fun n => if n == out.name then anonymousResult else n
+      else id
+    | _ => id
+  let rest := fun (xs : List String) => xs.filterMap fun n => if n == self then none else some (key n)
   let m := f.logical.get!
   let logical := {m with edits := rest m.edits, consumed := rest m.consumed, success := rest m.success, failure := rest m.failure}
   let formals := f.formals.filter (·.name != self)
   let readonly := formals.zipIdx.filterMap fun (a,i) => if e.call.mode a == .read then some i else none
   let frame : Source.Signature := {
-    entry := formals.map Source.Field.slot, requiredReadOnly := readonly, logical := some logical
+    entry := formals.map fun a => .slot {a with name := key a.name}
+    requiredReadOnly := readonly, logical := some logical
     ok := {f.ok with fields := rest f.ok.fields}
     err := {f.err with fields := rest f.err.fields}}
   let param := fun (a : Source.Formal) =>
-    ({name := a.name, ty := a.type.get!, mode := (e.call.mode a).parameter} : Logical.Parameter)
+    ({name := key a.name, ty := a.type.get!, mode := (e.call.mode a).parameter} : Logical.Parameter)
   {declaration := Source.Declaration.worker site name frame #[]
    inputs := e.call.inputs.tail!.map param
-   outputs := ((e.call.successResults.filter (·.name != self)).map param)
-   failure := logical.failure, expression := #[]}
+   outputs := outputs.map param
+   failure := logical.failure, expression := expression?.getD #[]}
 
 /-- The adapter lends fields for a reusable call and opens a consuming
     environment exactly once. Refusal may restore it if the method says so. -/

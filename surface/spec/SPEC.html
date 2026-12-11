@@ -2888,8 +2888,7 @@ lexical-function = ( lexical-head, frame-block | lexical-expression ), &quot;;&q
 lexical-binding = ( &quot;let&quot;, CORE-NAME, [ &quot;:&quot;, place-type ], &quot;=&quot; | CORE-NAME, [ &quot;:&quot;, place-type ], &quot;:=&quot;
                   | &quot;using&quot;, [ &quot;on&quot;, &quot;fail&quot; ], CORE-NAME, &quot;:&quot;, place-type, ( &quot;:=&quot; | &quot;=&quot; ) ), [ &quot;move&quot; ], &quot;fn&quot; ;
 lexical-head = lexical-binding, [ braced-signature | [ procedure-inputs ], &quot;=&gt;&quot; ] ;
-lexical-expression = lexical-binding, ( braced-signature, &quot;=&quot;, logical-body-results
-                     | [ procedure-inputs ], &quot;=&gt;&quot;, logical-value ) ;
+lexical-expression = lexical-binding, ( braced-signature, &quot;=&quot; | [ procedure-inputs ], &quot;=&gt;&quot; ), logical-body-results ;
 logical-statement = braced-assignment | conditional-rule, &quot;;&quot; | ( logical-binding | logical-chain | logical-locals ), &quot;;&quot; | logical-cleanup, &quot;;&quot; | static-bytes, &quot;;&quot; | &quot;with&quot;, &quot;ambient&quot;, frame-block
                   | &quot;match&quot;, logical-value, &quot;{&quot;, place-arm, { place-arm }, &quot;}&quot; | lexical-function | parallel-call, [ frame-successors | &quot;either&quot; ], &quot;;&quot;
                   | ( &quot;return&quot; | &quot;fail&quot; ), [ logical-results ], &quot;;&quot;
@@ -5653,6 +5652,15 @@ on every exit that runs the cleanup.
 Both forms allow <code>=</code> in place of <code>:=</code>. An indented function body belongs
 to the stored callable. Subsequent statements in the enclosing block
 can use the callable until its scope ends.</p>
+<p>With no explicit parameter list, <code>fn =&gt;</code> inherits the stored callable's
+method inputs and exits. For example, <code>using read:Sample := fn =&gt; input</code>
+can implement <code>fn get(self:ref&lt;Self&gt;, input:u8) -&gt; value:u8</code> without a
+<code>places:</code> default. A single fresh result is anonymous, so the method's
+result name does not hide a captured place. A returned input keeps its
+name. Supply multiple results in method order, as in
+<code>fn =&gt; input, input +% 1</code>.
+<a href="../../core/tests/integration/callable/implement.vive">Capturing an outer name</a>
+· <a href="../../core/tests/integration/callable/generic.vive">Returning a generic owner</a></p>
 <h4 id="inspecting-a-checked-declaration">Inspecting a checked declaration</h4>
 <p><code>./surface/vive core-api FILE</code> uses the running Surface compiler to obtain Core’s public <a href="../../core/spec/SPEC.html#declaration-queries">checked declaration query</a>. Standard names and paths follow the same project and bundled library lookup as <code>signature</code>. Use <code>./std/</code> to require a local file. Add <code>--within</code> for the entry file’s lexical view. Repeat <code>--select NAME</code> to return only the named procedures and the types they depend on. Selection preserves declaration order and happens after Core checks the entire graph. <a href="../tests/interfaces/README.md#query-adapter">Query examples and toolchain options</a></p>
 <p>Use <code>./dev coverage FILE PROCEDURE</code> or <code>./dev coverage PROJECT MODULE.MEMBER</code> to inspect proofs and assumptions for one entry. For a resolved graph and selected input-preservation plan, Core's typing decision succeeds exactly when its rules admit a derivation. The Surface decision covers resolved value annotations. Separate certificates relate expanded source, selected bodies and Reference execution. Lexical expansion, external replies and native rendering have separate trust boundaries. For an unfinished expression, the editor can report its type and exit duties using a typed hole. Executable builds require the completed body. <a href="../../core/design/checked-declarations.md#check-proof-coverage">Proof coverage</a> · <a href="../../core/design/explicit-typing.md">Core typing decision</a> · <a href="../design/inference-proof.md">Surface decision</a> · <a href="../../editors/vive/README.md#typed-holes">Typed holes</a></p>

@@ -652,8 +652,7 @@ lexical-function = ( lexical-head, frame-block | lexical-expression ), ";" ;
 lexical-binding = ( "let", CORE-NAME, [ ":", place-type ], "=" | CORE-NAME, [ ":", place-type ], ":="
                   | "using", [ "on", "fail" ], CORE-NAME, ":", place-type, ( ":=" | "=" ) ), [ "move" ], "fn" ;
 lexical-head = lexical-binding, [ braced-signature | [ procedure-inputs ], "=>" ] ;
-lexical-expression = lexical-binding, ( braced-signature, "=", logical-body-results
-                     | [ procedure-inputs ], "=>", logical-value ) ;
+lexical-expression = lexical-binding, ( braced-signature, "=" | [ procedure-inputs ], "=>" ), logical-body-results ;
 logical-statement = braced-assignment | conditional-rule, ";" | ( logical-binding | logical-chain | logical-locals ), ";" | logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
                   | "match", logical-value, "{", place-arm, { place-arm }, "}" | lexical-function | parallel-call, [ frame-successors | "either" ], ";"
                   | ( "return" | "fail" ), [ logical-results ], ";"

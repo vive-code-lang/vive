@@ -3537,6 +3537,9 @@ cleanup. Indent the function body, then resume at the declaration's
 indentation to call `task.get()?`. Use `using on fail` when success
 transfers the callable and refusal leaves it live for cleanup.
 [Stored closure in a fragment](../core/tests/integration/callable/private.vive)
+For one expression, use `using task:Read := fn => saved`. The method
+supplies the input names and result type. A single fresh result stays
+anonymous, so a method result named `saved` cannot hide the capture.
 Without a body, `value:word := fn` reads an ordinary place named `fn`.
 Private names follow the usual place rules. For example, `clz hi n`
 can introduce a word, and `each [hi mid]` can read both private places.

@@ -3295,8 +3295,7 @@ lexical-function = ( lexical-head, frame-block | lexical-expression ), ";" ;
 lexical-binding = ( "let", CORE-NAME, [ ":", place-type ], "=" | CORE-NAME, [ ":", place-type ], ":="
                   | "using", [ "on", "fail" ], CORE-NAME, ":", place-type, ( ":=" | "=" ) ), [ "move" ], "fn" ;
 lexical-head = lexical-binding, [ braced-signature | [ procedure-inputs ], "=>" ] ;
-lexical-expression = lexical-binding, ( braced-signature, "=", logical-body-results
-                     | [ procedure-inputs ], "=>", logical-value ) ;
+lexical-expression = lexical-binding, ( braced-signature, "=" | [ procedure-inputs ], "=>" ), logical-body-results ;
 logical-statement = braced-assignment | conditional-rule, ";" | ( logical-binding | logical-chain | logical-locals ), ";" | logical-cleanup, ";" | static-bytes, ";" | "with", "ambient", frame-block
                   | "match", logical-value, "{", place-arm, { place-arm }, "}" | lexical-function | parallel-call, [ frame-successors | "either" ], ";"
                   | ( "return" | "fail" ), [ logical-results ], ";"
@@ -5881,6 +5880,16 @@ on every exit that runs the cleanup.
 Both forms allow `=` in place of `:=`. An indented function body belongs
 to the stored callable. Subsequent statements in the enclosing block
 can use the callable until its scope ends.
+
+With no explicit parameter list, `fn =>` inherits the stored callable's
+method inputs and exits. For example, `using read:Sample := fn => input`
+can implement `fn get(self:ref<Self>, input:u8) -> value:u8` without a
+`places:` default. A single fresh result is anonymous, so the method's
+result name does not hide a captured place. A returned input keeps its
+name. Supply multiple results in method order, as in
+`fn => input, input +% 1`.
+[Capturing an outer name](../../core/tests/integration/callable/implement.vive)
+· [Returning a generic owner](../../core/tests/integration/callable/generic.vive)
 
 #### Inspecting a checked declaration
 
