@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.BitDemand.Plan
 import Vive.Core.Optimize.CallPlan
 import Vive.Core.Optimize.Compaction.Vacancy
+import Vive.Core.Optimize.SlotRestore
 import Vive.Core.Optimize.ElementCheck
 import Vive.Core.Optimize.Elision.Table
 import Vive.Core.Optimize.Initialization.Observed

@@ -25,7 +25,7 @@ inductive Supplies (b : MethodBinding) (dest : Proc) : Binding → Prop where
 def ReadOnly (m dest : Proc) := (m.isMethod || m.interfaceMember.isSome) → m.requiredReadOnly ⊆ dest.requiredReadOnly
 
 private theorem single (simple : b.params = []) (args : OpenArguments b m receiver)
-    (hit : singleBinding b dest receiver current = .ok result) : Supplies b dest result := by
+    (hit : singleBinding b m dest receiver registry = .ok result) : Supplies b dest result := by
   unfold singleBinding at hit
   rcases args.2 with ⟨fixed,none_⟩ | ⟨open_,_,n,ts,nominal,some_⟩
   · simp only [none_] at hit
@@ -51,7 +51,7 @@ private theorem family (generic : b.params ≠ []) (zero : b.openArity = 0)
   cases hit
   exact .family generic zero (by rw [shape,eq_of_beq labels])
 
-theorem installed (hit : selectBinding b m dest receiver current = .ok result)
+theorem installed (hit : selectBinding b m dest receiver registry = .ok result)
     (args : OpenArguments b m receiver) (allows : b.params ≠ [] → m.interfaceMember ≠ none ∧ b.openArity = 0) :
     ReadOnly m dest ∧ Supplies b dest result := by
   unfold selectBinding at hit

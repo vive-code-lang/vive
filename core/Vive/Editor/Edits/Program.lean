@@ -95,7 +95,7 @@ private def standalone (r : Input) : IO Program := do
     else continue
     let frontend ← if graph.frames.isEmpty then some <$> IO.ofExcept (files.admitValues graph)
       else pure (← IO.ofExcept (files.admitFrame graph)).2.2
-    let labels := Std.HashMap.ofList (graph.modules.toList.map fun u => (u.label,u.path))
+    let labels := graph.pathsByLabel
     for u in graph.modules do x := x.addModule u.path u.source u.parsed
     if let some f := frontend then
       for value in f.checked.functions do x := x.addValue (labels.get! value.path) value f.checked.types

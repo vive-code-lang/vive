@@ -45,11 +45,13 @@ private theorem rootsAt_iff : n ∈ rootsAt ts i ↔ ValueUse ts i (· = n) := b
 private theorem initial_iff : n ∈ initial ts ↔ ∃ i, Head ts i ∧ ValueUse ts i (· = n) := by
   simp [initial,List.mem_flatMap,rootsAt_iff,indexHeads_exact ts _]
 
+private def typeNames (ts : Array Token) := Thunk.mk fun _ => Vive.Surface.Frame.typeNames ts (indexHeads ts)
+
 private theorem choices (ts : Array Token) :
-    recordChoices ts = ⟨hasValueTypes ts,Vive.Source.Reachable.visit (.ofList (fieldRows ts)) {} (initial ts)⟩ := by
+    recordChoices ts = ⟨hasValueTypes ts,Vive.Source.Reachable.visit (.ofList (fieldRows ts)) {} (initial ts),typeNames ts⟩ := by
   simp only [recordChoices,(indexHeads_exact ts).types,Thunk.get]
-  change (if (initial ts).isEmpty then ({nominal := hasValueTypes ts} : RecordChoices)
-    else ⟨hasValueTypes ts,Vive.Source.Reachable.visit (.ofList (fieldRows ts)) {} (initial ts)⟩) = _
+  change (if (initial ts).isEmpty then ({nominal := hasValueTypes ts,types := typeNames ts} : RecordChoices)
+    else ⟨hasValueTypes ts,Vive.Source.Reachable.visit (.ofList (fieldRows ts)) {} (initial ts),typeNames ts⟩) = _
   cases eq : initial ts with
   | nil => simp [Vive.Source.Reachable.visit]
   | cons root rest => rfl
@@ -128,8 +130,9 @@ def MixedPlace (ts : Array Token) (i : Nat) (policy : RecordChoices) :=
   let j := keywordAt ts i
   if spelling ts j = "record" ∧ spelling ts (j+2) = "{" then
     let chosen := policy.values.contains (spelling ts (j+1))
-    Place ts i (policy.nominal || chosen) fun n =>
-      CoreType n ∧ (n ∉ ["bool","Bool","word"] ++ Surface.Intrinsic.widths ∨ ¬chosen)
+    (Place ts i (policy.nominal || chosen) fun n =>
+      CoreType n ∧ (n ∉ ["bool","Bool","word"] ++ Surface.Intrinsic.widths ∨ ¬chosen)) ∧
+      ¬Vive.Surface.Frame.publicProduct ts policy.types i
   else Place ts i
 
 theorem placeItem_iff (ts : Array Token) (i : Nat) (p : Thunk RecordChoices) :
@@ -139,7 +142,9 @@ theorem placeItem_iff (ts : Array Token) (i : Nat) (p : Thunk RecordChoices) :
     cases ts[j]? <;> simp
   simp only [placeItem,MixedPlace,head_eq,←spelling_bang,Bool.and_eq_true,beq_iff_eq,brace]
   split
-  · apply placeHead_iff
+  · rw [Bool.and_eq_true,Bool.not_eq_true',←Bool.not_eq_true]
+    refine and_congr_left fun _ => ?_
+    apply placeHead_iff
     intro n
     simp only [Bool.and_eq_true,Bool.or_eq_true,Bool.not_eq_true',←Bool.not_eq_true,
       reserved_iff,Vive.Surface.Frame.sharedField,Vive.Surface.Intrinsic.boolean,beq_iff_eq,Surface.Intrinsic.integer_name]

@@ -90,7 +90,8 @@ private theorem collect (h : Indexed p named) (xs : List ProcInstance) (start : 
       fun n => by simp [more,provider,or_assoc,or_left_comm]⟩
 
 private theorem site (h : Indexed p named) (m : w ∈ named) :
-    ∃ r, providerSite p p.proceduresByName (Std.HashMap.ofList named) w = .ok r ∧ (sources p named).Describes w r := by
+    ∃ r, providerSite p (p.methodReader named.length) p.proceduresByName (Std.HashMap.ofList named) w = .ok r ∧
+      (sources p named).Describes w r := by
   obtain ⟨i,n⟩ := w
   have mem : i ∈ named.map Prod.fst := List.mem_map.mpr ⟨(i,n),m,rfl⟩
   have q := h.covers.resolved i mem
@@ -122,7 +123,8 @@ theorem selected (h : Indexed p named) :
       ∀ n k, k ∈ table.getD n [] ↔ Requires p named n k := by
   unfold selectedProviders
   cases empty : p.methods.isEmpty
-  · have get : ∃ table, Dependencies.names.analyzeM named (providerSite p p.proceduresByName (Std.HashMap.ofList named)) = .ok table :=
+  · have get : ∃ table, Dependencies.names.analyzeM named
+        (providerSite p (p.methodReader named.length) p.proceduresByName (Std.HashMap.ofList named)) = .ok table :=
       (Dependencies.analyzeM_ok _).mpr fun _ m => let ⟨r,ok,_⟩ := site h m; ⟨r,ok⟩
     obtain ⟨table,done⟩ := get
     refine ⟨table,done,fun _ _ => Symbols.analyze ?_ done⟩

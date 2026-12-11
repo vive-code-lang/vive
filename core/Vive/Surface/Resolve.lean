@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Provider.Errors
 import Vive.Surface.Resolve.Contracts
+import Vive.Surface.Frame.SharedRecords
 
 namespace Vive.Surface
 
@@ -40,7 +41,7 @@ private def checkRoot (graph : ModuleGraph) (names : Names) (hasLibrary : Bool) 
       -- resolved types. An opaque resource needs a provider even without one.
       if let some owner := u.parsed.declarations.find? (fun d => d.value matches .resource _) then
         Provider.required u.label owner.name.toSite "resource modules require an explicit checked Core library"
-  if graph.frames.isEmpty && !graph.hasValueFunctions then
+  if graph.frames.isEmpty && !graph.hasValueFunctions && !Frame.hasPublicProduct root.unit.parsed then
     root.problem root.unit.parsed.name "S_ENTRY" "entry module has no function"
 
 /-- Declaration collection precedes expansion of forwarding bodies and

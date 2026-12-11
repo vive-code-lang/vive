@@ -2,13 +2,11 @@
 from contextlib import contextmanager
 from copy import deepcopy
 from pathlib import Path
-import json
 import shutil
-import subprocess
 import tempfile
 import unittest
 
-from benchmarks.build import lake_for
+from surface.tests.fixtures.core import CoreTestCase, ProviderTestCase
 from surface.tests.native import Diagnostic, Provider, export, load, request
 
 ROOT=Path(__file__).resolve().parents[3]
@@ -16,40 +14,27 @@ HERE=ROOT/'surface/tests/libraries/byte-module-dag'
 PROVIDER_SOURCE=ROOT/'core/std/byte_order.vive'
 
 
-class ByteModuleDAG(unittest.TestCase):
+class ByteModuleDAG(CoreTestCase):
     @contextmanager
-    def project(self,family='diamond'):
+    def project(self, family='diamond'):
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory)
-            if family=='diamond':
-                for path in (HERE/'diamond').glob('*.vive'):shutil.copy2(path,root/path.name)
-                entry=root/'source.vive'
+            root = Path(directory)
+            if family == 'diamond':
+                for path in (HERE / 'diamond').glob('*.vive'):
+                    shutil.copy2(path, root / path.name)
+                yield root, root / 'source.vive', None
             else:
-                (root/'std').mkdir()
-                for name in ['bytes','be']:shutil.copy2(ROOT/'surface/std'/(name+'.vive'),root/'std'/(name+'.vive'))
-                entry=root/'sibling.vive';shutil.copy2(HERE/'sibling.vive',entry)
-            if family=='sibling':
-                # The adopted comparison facade carries private provider
-                # prototypes, so the composed graph checks against the
-                # genuine byte-order provider.
-                run=subprocess.run([ROOT/'core/.lake/build/bin/vive','check',
-                    str(ROOT/'core/std/byte_order.vive')],capture_output=True,text=True,timeout=120)
-                self.assertEqual(run.returncode,0,run.stdout+run.stderr)
-                snapshot=subprocess.run([ROOT/'core/.lake/build/bin/declarations','--snapshot',
-                    str(ROOT/'core/std/byte_order.vive')],capture_output=True,text=True,timeout=120)
-                self.assertEqual(snapshot.returncode,0,snapshot.stdout+snapshot.stderr)
-                provider=Provider.for_source(ROOT/'core/std/byte_order.vive',
-                    json.loads(snapshot.stdout)['interface'],output_directory=root)
-                yield root,entry,provider
-                return
-            yield root,entry
+                (root / 'std').mkdir()
+                for name in ['bytes.vive', 'be.vive']:
+                    shutil.copy2(ROOT / 'surface/std' / name, root / 'std' / name)
+                entry = root / 'sibling.vive'
+                shutil.copy2(HERE / 'sibling.vive', entry)
+                yield root, entry, self.provider(PROVIDER_SOURCE, root)
 
     def test_sibling_diamond_domains_and_both_emission_routes(self):
         for family,entries in [('sibling',['paint_put','flip','read']),('diamond',['twice','once','read'])]:
-            with self.project(family) as packed:
-                _,entry = packed[:2] if family=='diamond' else packed[:2]
-                library = None if family=='diamond' else packed[2]
-                checked=load(entry) if family=='diamond' else load(entry,library)
+            with self.project(family) as (_, entry, library):
+                checked = load(entry, library)
                 self.assertEqual(set(checked.api()['functions']),set(entries))
                 self.assertNotIn('types.Unused',checked.api('read')['domains'])
                 for name in entries:
@@ -65,7 +50,7 @@ class ByteModuleDAG(unittest.TestCase):
         expected={'unused()->Byte;':'S_LIBRARY',
                   'unused(view input:host Order)->Byte {return Byte(0);}':'S_LIBRARY'}
         for addition in additions:
-            with self.subTest(addition=addition), self.project() as (root,entry):
+            with self.subTest(addition=addition), self.project() as (root, entry, _):
                 path=root/'types.vive';path.write_text(path.read_text()+'\n'+addition+'\n')
                 # The providerLeafCheck fence is deferred (Profiles.lean), so
                 # both stray prototypes reach provider matching; without a
@@ -76,7 +61,7 @@ class ByteModuleDAG(unittest.TestCase):
     def test_unused_copyable_record_is_adopted_without_public_exposure(self):
         # The frozen first-profile refusal remains historical; S-RECORD-005
         # admits this exact valid value-only leaf, without changing its API.
-        with self.project() as (root,entry):
+        with self.project() as (root, entry, _):
             before=load(entry).api('twice')
             path=root/'types.vive'
             path.write_text(path.read_text()+'\nrecord Hidden {value:Byte;}\n')
@@ -85,7 +70,7 @@ class ByteModuleDAG(unittest.TestCase):
             self.assertEqual(checked.api('twice'),before)
 
     def test_raw_scalar_root_and_private_member_refusals(self):
-        with self.project() as (_,entry), self.assertRaises(Diagnostic):load(entry,source_profile='control')
+        with self.project() as (_, entry, _), self.assertRaises(Diagnostic):load(entry,source_profile='control')
         with self.project('sibling') as (_,entry,provider):
             entry.write_text('module sibling; import std.bytes as b; import std.be as be; '
                 'pub scalar()->be.Word {return be.Word(1);}')
@@ -125,7 +110,7 @@ class ByteModuleDAG(unittest.TestCase):
             ('reachable cycle','types.vive','module types;','module types; import cell;','S_IMPORT'),
         ]
         for label, name, before, after, code in edits:
-            with self.subTest(label=label), self.project() as (root,entry):
+            with self.subTest(label=label), self.project() as (root, entry, _):
                 program = load(entry)
                 graph = request('authoring-graph', path=entry)
                 self.assertEqual({f['logical'] for f in graph['files']},
@@ -139,7 +124,7 @@ class ByteModuleDAG(unittest.TestCase):
                 self.assertEqual(caught.exception.code,code)
 
     def test_disconnected_cycle_cannot_supply_a_declaration_to_the_root(self):
-        with self.project() as (root,entry):
+        with self.project() as (root, entry, _):
             (root/'cell.vive').write_text('module cell; import left;')
             entry.write_text('module diamond; import types as t; '
                              'pub run(edit input:Bytes)->t.Byte {return left.bump(input);}')
@@ -148,21 +133,21 @@ class ByteModuleDAG(unittest.TestCase):
             self.assertEqual(caught.exception.code,'S_IMPORT')
 
     def test_type_only_dependency_needs_no_artificial_byte_API(self):
-        with self.project() as (root,entry):
+        with self.project() as (root, entry, _):
             entry.write_text('module source; import types as t; '
                 'pub run(edit input:Bytes)->t.Byte {input[0]=7;return t.Byte(input[0]);}')
             checked=load(entry)
             self.assertEqual(set(checked.api()['functions']),{'run'})
 
     def test_alias_sharing_preserves_canonical_identity(self):
-        with self.project() as (_,entry):
+        with self.project() as (_, entry, _):
             before=load(entry).api('twice')
             text=entry.read_text().replace('import left;','import left; import left as again;')
             entry.write_text(text.replace('first:=left.bump(input)','first:=again.bump(input)'))
             self.assertEqual(load(entry).api('twice'),before)
 
     def test_unimported_record_cannot_become_a_valid_dependency(self):
-        with self.project() as (root,entry):
+        with self.project() as (root, entry, _):
             program=load(entry)
             (root/'hidden.vive').write_text('module hidden; pub domain N=0..255; pub record Hidden {value:N;}')
             path=root/'types.vive'
@@ -172,7 +157,7 @@ class ByteModuleDAG(unittest.TestCase):
             self.assertEqual(caught.exception.code,'S_IMPORT')
 
     def test_graph_replay_checks_every_dependency_without_count_syntax(self):
-        with self.project() as (root,entry):
+        with self.project() as (root, entry, _):
             program=load(entry)
             graph=request('authoring-graph',path=entry)
             files={row['logical']:row['source'] for row in graph['files']}
@@ -186,7 +171,45 @@ class ByteModuleDAG(unittest.TestCase):
             self.assertEqual(request('api',path=entry,files=files,entry='twice'), before)
 
 
-class ProviderLeafGraphs(unittest.TestCase):
+class ProviderGraphs(ProviderTestCase):
+    dependencies = ()
+
+    @contextmanager
+    def project(self, client=None, files=None, facade=None, interface=None):
+        with tempfile.TemporaryDirectory(dir=self.directory) as directory:
+            root = Path(directory)
+            std = root / 'std'
+            std.mkdir()
+            (std / self.facade_name).write_text(self.ADOPTED_FACADE if facade is None else facade)
+            for name in self.dependencies:
+                shutil.copy2(ROOT / 'surface/std' / name, std / name)
+            for name, text in (files or {}).items():
+                (root / name).write_text(text)
+            entry = root / 'client.vive'
+            entry.write_text(self.CLIENT if client is None else client)
+            projection = self.library.interface if interface is None else interface
+            yield root, entry, Provider.for_source(self.provider_path, projection, output_directory=root)
+
+    def admits_both_routes(self, checked, entry='run'):
+        for calls in ('inline', 'shared'):
+            text, mapping = export(checked, entry, calls=calls)
+            self.assertTrue(text)
+            self.assertTrue(mapping)
+            target = Path(checked.fields['path']).parent / f'{entry}-{calls}-core.vive'
+            target.write_text(text)
+            self.core_admits(target)
+
+    def refused(self, code, message=None, **project):
+        with self.project(**project) as (_, entry, library):
+            with self.assertRaises(Diagnostic) as caught:
+                load(entry, library)
+        self.assertEqual(caught.exception.code, code)
+        if message is not None:
+            self.assertIn(message, caught.exception.message)
+        return caught.exception
+
+
+class ProviderLeafGraphs(ProviderGraphs):
     """Byte provider prototypes across a vendored facade graph. The adopted
     comparison facade (Comparison/Ordering sums, byte_equal/byte_compare
     prototypes, equal/compare members over fill/reverse Source bodies) is
@@ -195,6 +218,10 @@ class ProviderLeafGraphs(unittest.TestCase):
     Profiles.lean, so these tests pin the loader behavior with the fence off:
     the prototypes resolve against the supplied provider, and shape violations
     refuse through provider matching instead of the leaf profile."""
+
+    provider_path = PROVIDER_SOURCE
+    facade_name = 'bytes.vive'
+    dependencies = ('be.vive',)
 
     ADOPTED_FACADE='''module std.bytes;
 pub domain Count=0..18446744073709551615;
@@ -254,50 +281,6 @@ pub compare(view a:Bytes,view b:Bytes)->Count {
     AUX=('module aux;\n'
          'pub domain Tag=0..3;\n'
          'pub tag()->Tag {return Tag(1);}\n')
-
-    def core_admits(self,path):
-        run=subprocess.run([lake_for(ROOT/'core',None),'-d',ROOT/'core','env',
-                            str(ROOT/'core/.lake/build/bin/vive'),'check',str(path)],
-                           capture_output=True,text=True,timeout=120)
-        self.assertEqual(run.returncode,0,f'actual Core exit {run.returncode}\n{run.stdout}{run.stderr}')
-
-    def admits_both_routes(self,checked,entry='run'):
-        for calls in ('inline','shared'):
-            text,mapping=export(checked,entry,calls=calls)
-            self.assertTrue(text);self.assertTrue(mapping)
-            target=Path(checked.fields['path']).parent/(entry+'-'+calls+'-core.vive')
-            target.write_text(text)
-            self.core_admits(target)
-
-    def interface(self):
-        run=subprocess.run([ROOT/'core/.lake/build/bin/declarations','--snapshot',str(PROVIDER_SOURCE)],
-                           capture_output=True,text=True,timeout=120)
-        self.assertEqual(run.returncode,0,f'provider snapshot exit {run.returncode}\n{run.stdout}{run.stderr}')
-        return json.loads(run.stdout)['interface']
-
-    def provider(self,directory,interface=None):
-        run=subprocess.run([ROOT/'core/.lake/build/bin/vive','check',str(PROVIDER_SOURCE)],
-                           capture_output=True,text=True,timeout=120)
-        self.assertEqual(run.returncode,0,f'provider check exit {run.returncode}\n{run.stdout}{run.stderr}')
-        return Provider.for_source(PROVIDER_SOURCE,self.interface() if interface is None else interface,
-                                   output_directory=directory)
-
-    @contextmanager
-    def project(self,client=None,files=None,facade=None,interface=None):
-        with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);(root/'std').mkdir()
-            (root/'std/bytes.vive').write_text(self.ADOPTED_FACADE if facade is None else facade)
-            shutil.copy2(ROOT/'surface/std/be.vive',root/'std/be.vive')
-            for name,text in (files or {}).items():(root/name).write_text(text)
-            entry=root/'client.vive';entry.write_text(self.CLIENT if client is None else client)
-            yield root,entry,self.provider(root,interface)
-
-    def refused(self,code,message=None,**project):
-        with self.project(**project) as (_,entry,library):
-            with self.assertRaises(Diagnostic) as caught:load(entry,library)
-        self.assertEqual(caught.exception.code,code)
-        if message is not None:self.assertIn(message,caught.exception.message)
-        return caught.exception
 
     def test_sibling_client_uses_the_comparison_facade_in_both_routes(self):
         client='''module sibling;
@@ -452,7 +435,7 @@ pub order(view left:Bytes,view right:Bytes)->b.Count {return b.compare(left,righ
         self.refused('S_LIBRARY',"unexpected or duplicate parameter 'x'",facade=facade)
 
 
-class WordsProviderLeafGraphs(unittest.TestCase):
+class WordsProviderLeafGraphs(ProviderGraphs):
     """Word provider prototypes across a vendored facade graph. The adopted
     search facade (BoundReply/Search sums, lower_bound/upper_bound/binary_search
     prototypes, lower/upper/find/bounds members) is vendored verbatim from
@@ -463,7 +446,8 @@ class WordsProviderLeafGraphs(unittest.TestCase):
     refuse through provider matching or the downstream type/borrow checks
     instead of the leaf profile."""
 
-    WORD_PROVIDER_SOURCE=ROOT/'core/std/search.vive'
+    provider_path = ROOT / 'core/std/search.vive'
+    facade_name = 'search.vive'
     ADOPTED_FACADE=(ROOT/'surface/std/search.vive').read_text()
 
     MEMBERS=('module client;\n'
@@ -478,7 +462,7 @@ class WordsProviderLeafGraphs(unittest.TestCase):
              '  return Found(low,up);\n'
              '}\n')
 
-    RUN=('module client;\n'
+    CLIENT=('module client;\n'
          'import std.search as s;\n'
          'pub run(view input:Words,key:s.Value)->s.Index {return s.lower(input,key);}\n')
 
@@ -523,50 +507,6 @@ class WordsProviderLeafGraphs(unittest.TestCase):
             dict(name='Order',params=[],hostView=True,hostOwned=False,fields=[],constructible=True,anchor=None)]
         return data
 
-    def core_admits(self,path):
-        run=subprocess.run([lake_for(ROOT/'core',None),'-d',ROOT/'core','env',
-                            str(ROOT/'core/.lake/build/bin/vive'),'check',str(path)],
-                           capture_output=True,text=True,timeout=120)
-        self.assertEqual(run.returncode,0,f'actual Core exit {run.returncode}\n{run.stdout}{run.stderr}')
-
-    def admits_both_routes(self,checked,entry='run'):
-        for calls in ('inline','shared'):
-            text,mapping=export(checked,entry,calls=calls)
-            self.assertTrue(text);self.assertTrue(mapping)
-            target=Path(checked.fields['path']).parent/(entry+'-'+calls+'-core.vive')
-            target.write_text(text)
-            self.core_admits(target)
-
-    def interface(self):
-        run=subprocess.run([ROOT/'core/.lake/build/bin/declarations','--snapshot',str(self.WORD_PROVIDER_SOURCE)],
-                           capture_output=True,text=True,timeout=120)
-        self.assertEqual(run.returncode,0,f'provider snapshot exit {run.returncode}\n{run.stdout}{run.stderr}')
-        return json.loads(run.stdout)['interface']
-
-    def provider(self,directory,interface=None):
-        run=subprocess.run([ROOT/'core/.lake/build/bin/vive','check',str(self.WORD_PROVIDER_SOURCE)],
-                           capture_output=True,text=True,timeout=120)
-        self.assertEqual(run.returncode,0,f'provider check exit {run.returncode}\n{run.stdout}{run.stderr}')
-        return Provider.for_source(self.WORD_PROVIDER_SOURCE,
-                                   self.interface() if interface is None else interface,
-                                   output_directory=directory)
-
-    @contextmanager
-    def project(self,client=None,files=None,facade=None,interface=None):
-        with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);(root/'std').mkdir()
-            (root/'std/search.vive').write_text(self.ADOPTED_FACADE if facade is None else facade)
-            for name,text in (files or {}).items():(root/name).write_text(text)
-            entry=root/'client.vive';entry.write_text(self.RUN if client is None else client)
-            yield root,entry,self.provider(root,interface)
-
-    def refused(self,code,message=None,**project):
-        with self.project(**project) as (_,entry,library):
-            with self.assertRaises(Diagnostic) as caught:load(entry,library)
-        self.assertEqual(caught.exception.code,code)
-        if message is not None:self.assertIn(message,caught.exception.message)
-        return caught.exception
-
     def test_search_members_admit_both_emission_routes(self):
         with self.project(self.MEMBERS) as (root,entry,library):
             checked=load(entry,library)
@@ -609,7 +549,7 @@ class WordsProviderLeafGraphs(unittest.TestCase):
     def test_entirely_window_free_and_count_free_graph_admits_the_words_authority(self):
         # The viewGraph bypass fix: prototype-carrying Words graphs route
         # through the Words authority even with no windows and no count loops.
-        with self.project(self.RUN) as (root,entry,library):
+        with self.project(self.CLIENT) as (root,entry,library):
             checked=load(entry,library)
             self.assertEqual(set(checked.api()['functions']),{'run'})
             self.admits_both_routes(checked)
@@ -619,11 +559,11 @@ class WordsProviderLeafGraphs(unittest.TestCase):
         # forwarding binding over the provider facade admits. A forwarding
         # binding must still be a scalar literal, so the Words root formal can
         # never be bound by a nonliteral and that refusal stays.
-        with self.project(self.RUN+'pub alias=s.upper(key:2);\n') as (_,entry,library):
+        with self.project(self.CLIENT+'pub alias=s.upper(key:2);\n') as (_,entry,library):
             checked=load(entry,library)
             self.assertEqual(set(checked.api()['functions']),{'run','alias'})
         self.refused('S_FORWARD','forwarding bindings require scalar literals',
-                     client=self.RUN+'pub alias=s.upper(data:input,key:2);\n')
+                     client=self.CLIENT+'pub alias=s.upper(data:input,key:2);\n')
 
     def test_second_provider_owning_unit_is_refused(self):
         # The providerLeafCheck fence is deferred (Profiles.lean), so a second
@@ -775,7 +715,7 @@ pub marker()->Value {return Value(0);}
                   'resource Lease using finish;\n'
                   'finish(take owner:Lease)->Result[Done,Close];\n'
                   'pub run(view input:Words,key:s.Value)->s.Index {return s.lower(input,key);}\n')
-        host=self.RUN+'pub probe(view order:host Order)->Bool {return true;}\n'
+        host=self.CLIENT+'pub probe(view order:host Order)->Bool {return true;}\n'
         bytes_carrier=('module client;\n'
                        'import std.search as s;\n'
                        'pub run(view input:Words,view raw:Bytes)->s.Index '
@@ -784,21 +724,21 @@ pub marker()->Value {return Value(0);}
                      'import std.search as s;\n'
                      'pub run(view input:Words,key:s.Value)->s.Index '
                      '{sub:=input;return s.lower(sub,key);}\n')
-        escaping=self.RUN+'pub leak(view input:Words)->Words {return input;}\n'
+        escaping=self.CLIENT+'pub leak(view input:Words)->Words {return input;}\n'
         # The providerLeafCheck fence is deferred (Profiles.lean), so the
         # resident-resource and Bytes-carrier graphs are no longer refused by
         # the unified Words leaf fence; both admit against the supplied
         # search provider. Host-typed parameters and Words escapes are still
         # caught downstream by the type/borrow checks.
         for label,client,kwargs,code,message in [
-                ('host carrier',host,{'interface':self.with_host(self.interface())},'S_TYPE','Order: Bool expected'),
+                ('host carrier',host,{'interface':self.with_host(self.library.interface)},'S_TYPE','Order: Bool expected'),
                 ('Words local',words_local,{},'S_VIEW',
                  'a view is available only as a view argument or field path'),
                 ('escaping Words',escaping,{},'S_TYPE','a borrowed descriptor cannot be returned')]:
             with self.subTest(feature=label):
                 self.refused(code,message,client=client,**kwargs)
         for label,client,kwargs in [
-                ('resident resource',resource,{'interface':self.with_resource(self.interface())}),
+                ('resident resource',resource,{'interface':self.with_resource(self.library.interface)}),
                 ('Bytes carrier',bytes_carrier,{})]:
             with self.subTest(feature=label):
                 with self.project(client=client,**kwargs) as (_,entry,library):

@@ -15,7 +15,7 @@ private def writes? (p : CheckedProc) (stop : Nat) :
     | some (.jump _) =>
       return ⟨rest.val,by
         intro i h
-        simp [keeps,FixedGroups.untouched,hit,rest.property i h]⟩
+        simp [keeps_cons,FixedGroups.untouched,hit,rest.property i h]⟩
     | some (.step op ..) =>
       match known : Range.writtenSlots true op with
       | some slots =>
@@ -23,7 +23,7 @@ private def writes? (p : CheckedProc) (stop : Nat) :
           intro i h
           simp only [Std.HashSet.mem_insertMany_list,List.contains_iff_mem,not_or] at h
           have keep : Range.preservesSlot i op := by simp [Range.preservesSlot,known,h.2]
-          simp only [keeps,Bool.and_eq_true,rest.property i h.1,and_true,List.all_eq_true]
+          simp only [keeps_cons,Bool.and_eq_true,rest.property i h.1,and_true,List.all_eq_true]
           intro edge _
           obtain ⟨ds,writes,away⟩ := Range.preservesSlot_on_edge keep edge.2
           simp [FixedGroups.untouched,hit,writes,away]⟩

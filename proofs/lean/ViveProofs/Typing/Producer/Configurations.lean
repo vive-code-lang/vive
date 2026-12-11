@@ -52,7 +52,7 @@ theorem granted_records {p raw : Program} {gs : List HostOwned.Grant}
     refine ⟨distinct, ?_, by cases result; rfl⟩
     intro g member
     simp only [Vive.Analysis.NameIndex.first,ite_self] at all
-    have hit := Check.forM_ok all member
+    have hit := Result.forM_ok all member
     exact checked_grant hit
 
 theorem grants (metadata : String) : KeepsProcedures (HostOwned.bindMetadata metadata) := by

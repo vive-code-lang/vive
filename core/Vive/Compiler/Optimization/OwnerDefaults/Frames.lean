@@ -6,7 +6,7 @@ import Vive.Core.Reference.Provider.Invocation
     In the latter case the callee has identical inputs. Resuming it
     restores the proof in its caller, including on a refusal. -/
 namespace Vive.Compiler.Optimization.OwnerDefaults
-open Core Reference Machine ParallelReturn
+open Core Reference Machine
 
 inductive Fits (g : Checked) : List Caller → List Continuation → Prop
   | root : Fits g [] rest

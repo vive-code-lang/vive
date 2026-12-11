@@ -250,10 +250,18 @@ def arithmetic (t : Token) (x y : String) (dest : Option String := none)
   let some parsed := IntegerOp.parse? t.text | problem t "expected an integer operator"
   let op := if (← get).logical.any (·.arithmetic.word == .wrapping) then parsed.wrapping else parsed
   if !wordOnly then
-    if let some ty := (← integerType? x) <|> (← integerType? y) <|> (← dest.mapM integerType?).join then
+    let types := (← get).shapes
+    let left ← placeType x
+    let right ← placeType y
+    let operand := types.fixedOperation? t.text left right
+    if let some ty := operand <|> (← dest.mapM integerType?).join then
       let opcode := op.fixedOpcode
-      return ← scalarResult s ty dest expected fun dst =>
-        emit s ([opcode,dst,x,y] ++ if (Core.IntFn.parse? opcode).any (·.checked) then ["?"] else [])
+      let checked := (Core.IntFn.parse? opcode).any (·.checked)
+      let compute := fun dst a b => emit s ([opcode,dst,a,b] ++ if checked then ["?"] else [])
+      return ← scalarResult s ty dest expected fun dst => do
+        if (IntegerOp.shift? t.text).isSome then
+          types.shift checked ty left right dst x y freshSlot (integerInto s) compute
+        else compute dst x y
   Observe.calculate t x y (wordArithmetic s op x y dest test)
 
 /-- The byte operation checks the entire field. Its implicit offset must

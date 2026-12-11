@@ -11,7 +11,7 @@ private theorem input (size : args.size = q.decl.args.length)
   by_cases param : i < q.decl.args.length
   · rw [entrySlots_value (size ▸ param)] at read
     exact ⟨.arg i,by simp [inputs,param],Derived.sized read _⟩
-  have room : i < q.decl.slots.length := List.mem_range.mp (List.mem_filter.mp member).1
+  have room : i < q.decl.slots.length := Analysis.Indexed.lt_of_matching member
   have local_ : i-args.size < q.decl.locals.length := by simp [Proc.slots] at room; omega
   let slot := q.decl.locals[i-args.size]
   have where_ : q.decl.slots[i]! = slot := by

@@ -52,8 +52,8 @@ theorem finish (ready : v.ready m) (front : Front v.order key lo l r last last (
   have seen := front.seen
   refine a.exchange (g.partition.site 36) ready (i := r) (by omega) limit rfl ?_ ?_
   · intro t live same
-    refine At.write (g.partition.site 37) 3 (v.pos l).toUInt64 rfl ?_
-    refine At.compute (g.partition.site 38) 4 (v.after r) rfl ?_
+    refine At.set (g.partition.site 37) (v.pos l).toUInt64 rfl ?_
+    refine At.bin (g.partition.site 38) (v.after r) rfl ?_
     exact At.finish (g.partition.site 39) (args v lo (last+1) (some (l,r+1))) rfl
       ⟨some (l,r+1),rfl,rfl,live,one same ⟨by omega,by omega⟩ ⟨by omega,by omega⟩,same ▸ front.finish⟩
   · intro deny
@@ -77,7 +77,7 @@ private theorem advance (more : Next g pol v key lo k last) (ready : v.ready m)
     (placed : Front v.order key lo l r (k+1) last (v.read m)) (rank : UInt64) (b : Bank) :
     PC g pol 32 m (tested v lo l r k last rank b) (result v lo (last+1) key m) := by
   refine At.drop (g.partition.site 32) rank rfl rfl ?_
-  refine At.compute (g.partition.site 33) 11 (v.after k) rfl (At.jump (g.partition.site 34) ?_)
+  refine At.bin (g.partition.site 33) (v.after k) rfl (At.jump (g.partition.site 34) ?_)
   exact At.rebase (more l r m ready placed) rfl
 
 include a limit in
@@ -100,7 +100,7 @@ private theorem insert (more : Next g pol v key lo k last) (ready : v.ready m)
   · intro same
     obtain ⟨le,ge⟩ := cmp.equal same
     have placed : Front v.order key lo l (r+1) (k+1) last (v.read u) := first ▸ front.middle inside le ge
-    refine At.compute (g.partition.site 31) 14 (v.after r) rfl ?_
+    refine At.bin (g.partition.site 31) (v.after r) rfl ?_
     exact At.rebase (advance g more valid placed rank) rfl
   · intro _
     refine a.exchange (g.partition.site 29) valid (i := l) (j := r) (by omega) (by omega) rfl ?_ ?_
@@ -109,8 +109,8 @@ private theorem insert (more : Next g pol v key lo k last) (ready : v.ready m)
         rw [second,first]
         exact front.low inside (cmp.left smaller)
       refine before ?_ (one second ihL ihR)
-      refine At.compute (g.partition.site 30) 10 (v.after l) rfl ?_
-      refine At.compute (g.partition.site 31) 14 (v.after r) rfl ?_
+      refine At.bin (g.partition.site 30) (v.after l) rfl ?_
+      refine At.bin (g.partition.site 31) (v.after r) rfl ?_
       exact At.rebase (advance g more live placed rank) rfl
     · exact fun deny => refused g valid deny rfl
 
@@ -166,13 +166,13 @@ private theorem divide (more : Following g pol v key lo k last) (ready : v.ready
   refine At.selectEq (g.partition.site 15) rank 1 0 rfl rfl rfl (fun _ => rfl) ?_ ?_
   · intro lt
     refine At.drop (g.partition.site 16) rank rfl rfl ?_
-    refine At.compute (g.partition.site 17) 10 (v.after l) rfl ?_
-    refine At.compute (g.partition.site 18) 11 (v.after k) rfl (At.jump (g.partition.site 19) ?_)
+    refine At.bin (g.partition.site 17) (v.after l) rfl ?_
+    refine At.bin (g.partition.site 18) (v.after k) rfl (At.jump (g.partition.site 19) ?_)
     exact At.rebase (more (l+1) t live (same ▸ front.lowSwap inside (cmp.lower lt))) rfl
   · intro high
     refine At.drop (g.partition.site 16) rank rfl rfl ?_
-    refine At.compute (g.partition.site 17) 10 (UInt64.add_zero (v.pos l).toUInt64) rfl ?_
-    refine At.compute (g.partition.site 18) 11 (v.after k) rfl (At.jump (g.partition.site 19) ?_)
+    refine At.bin (g.partition.site 17) (UInt64.add_zero (v.pos l).toUInt64) rfl ?_
+    refine At.bin (g.partition.site 18) (v.after k) rfl (At.jump (g.partition.site 19) ?_)
     exact At.rebase (more l t live (same ▸ front.highSwap inside (cmp.right high))) rfl
 
 include a limit in
@@ -184,8 +184,8 @@ private theorem enterMiddle (ready : v.ready m) (front : Front v.order key lo l 
   refine a.exchange (g.partition.site 21) ready (i := l) (j := k) (by omega) (by omega) rfl ?_ ?_
   · intro t live same
     refine before ?_ (one same ⟨by omega,by omega⟩ ⟨by omega,by omega⟩)
-    refine At.compute (g.partition.site 22) 14 (v.after l) rfl ?_
-    refine At.compute (g.partition.site 23) 11 (v.after k) rfl ?_
+    refine At.bin (g.partition.site 22) (v.after l) rfl ?_
+    refine At.bin (g.partition.site 23) (v.after k) rfl ?_
     exact At.rebase (middle g a limit live (same ▸ front.middle inside eq.1 eq.2)) rfl
   · exact fun deny => refused g ready deny rfl
 
@@ -212,7 +212,7 @@ theorem start {k l : Nat} {m : Memory} (ready : v.ready m)
   · intro finished
     have eq : k = last := by omega
     subst k
-    refine At.write (g.partition.site 35) 14 (v.pos l).toUInt64 rfl ?_
+    refine At.set (g.partition.site 35) (v.pos l).toUInt64 rfl ?_
     exact finish g a limit ready front b
 termination_by last-k
 decreasing_by omega
@@ -238,12 +238,12 @@ private theorem place (ready : v.ready m) (limit : last < v.n)
     PC g pol 7 m (chosen v lo last pivot b) (result v lo (last+1) (v.read m pivot) m) := by
   have low := range.1
   have high := range.2
-  refine At.compute (g.partition.site 7) 6 (v.prior last) rfl ?_
+  refine At.bin (g.partition.site 7) (v.prior last) rfl ?_
   refine a.exchange (g.partition.site 8) ready (i := pivot) (by omega) limit rfl ?_ ?_
   · intro t live same
     refine before ?_ (one same range ⟨by omega,by omega⟩)
-    refine At.write (g.partition.site 9) 10 (v.pos lo).toUInt64 rfl ?_
-    refine At.write (g.partition.site 10) 11 (v.pos lo).toUInt64 rfl ?_
+    refine At.set (g.partition.site 9) (v.pos lo).toUInt64 rfl ?_
+    refine At.set (g.partition.site 10) (v.pos lo).toUInt64 rfl ?_
     have front : Front v.order (v.read m pivot) lo lo lo lo last (v.read t) := by
       have pos : v.read t last = v.read m pivot := by rw [same,swap_right]
       rw [←pos]
@@ -262,12 +262,12 @@ theorem run (ready : v.ready m) (limit : hi ≤ v.n) (inside : lo < hi) :
     have center : lo ≤ mid ∧ mid ≤ last := by dsimp [mid,midpoint]; omega
     have valid : last < v.n := by omega
     refine Produces.start g.partition (n := 17) (s := entry v lo last Bank.empty) ?_ rfl
-    refine At.write (g.partition.site 0) 15 (v.pos lo).toUInt64 rfl ?_
-    refine At.write (g.partition.site 1) 16 (v.pos (last+1)).toUInt64 rfl ?_
-    refine At.compute (g.partition.site 2) 6 (v.prior last) rfl ?_
-    refine At.compute (g.partition.site 3) 8 (v.span (Nat.le_of_lt inside)) rfl ?_
-    refine At.compute (g.partition.site 4) 9 (half (j := last+1-lo) (by omega)) rfl ?_
-    refine At.compute (g.partition.site 5) 7 (v.advance lo ((last+1-lo)/2)) rfl ?_
+    refine At.set (g.partition.site 0) (v.pos lo).toUInt64 rfl ?_
+    refine At.set (g.partition.site 1) (v.pos (last+1)).toUInt64 rfl ?_
+    refine At.bin (g.partition.site 2) (v.prior last) rfl ?_
+    refine At.bin (g.partition.site 3) (v.span (Nat.le_of_lt inside)) rfl ?_
+    refine At.bin (g.partition.site 4) (half (j := last+1-lo) (by omega)) rfl ?_
+    refine At.bin (g.partition.site 5) (v.advance lo ((last+1-lo)/2)) rfl ?_
     obtain ⟨fuel,_,_,_,call_,idx,rfl,rfl,rfl,median⟩ := Pivot.run (x := lo) (y := mid) g a ready valid (by omega) (by omega)
     refine At.call g.h.pivot (g.partition.site 6) (fun b => b.set 5 (idx.bind fun j => reg (v.pos j)))
       call_ rfl (by exact Nat.le_refl 5) (restore_set (by simp) rfl) ?_

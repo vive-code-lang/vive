@@ -3,12 +3,13 @@ import Vive.Surface.Operations.Elaborate
 import Vive.Surface.Operations.Syntax
 import Vive.Surface.Operations.Provider
 import Vive.Surface.Operations.Projections
+import Vive.Surface.Provider.Errors
 
 namespace Vive.Surface.Operations
 
 /-- A module-level import named `core` shadows the injected provider namespace for
     ordinary forwardings. An authored continuation has its own standalone authority. -/
-def selected (m : ParsedModule) : Bool := m.declarations.any fun decl =>
+def selected? (m : ParsedModule) : Option Decl := m.declarations.find? fun decl =>
   match decl.value with
   | .function fn => match fn.body with
     | .operation .. => true
@@ -17,7 +18,7 @@ def selected (m : ParsedModule) : Bool := m.declarations.any fun decl =>
   | _ => false
 
 def checkImport (path : String) (m : ParsedModule) : Except String PUnit := do
-  unless selected m do return ⟨⟩
+  unless (selected? m).isSome do return ⟨⟩
   for d in m.declarations do
     if let .function {body := .operation tokens,..} := d.value then
       discard <| parse path tokens
@@ -25,18 +26,18 @@ def checkImport (path : String) (m : ParsedModule) : Except String PUnit := do
 
 def checkModule (source : String) (m : ParsedModule) (provider : Option Provider.Catalog) (options : Options := {}) :
     Except String (Option Units) := do
-  unless selected m do return none
+  let some first := selected? m | return none
   let mut parsed : Std.HashMap String Syntax := {}
   let mut body : Option Token := none
   for d in m.declarations do
     if let .function {body := .operation tokens,..} := d.value then
       parsed := parsed.insert d.name.text (← parse source tokens)
       body := body.orElse fun _ => some d.name
-  let site := body.getD m.name
+  let site := body.getD first.name
   let code := if body.isSome then "S_BODY_SCOPE" else "S_OPERATION"
   if !m.imports.isEmpty || (body.isSome && (m.declarations.size != 1 || m.declarations.any (·.isPublic))) then
     failAt source site.toSite code "a private operation body requires a standalone module without other declarations or imports"
-  let some catalog := provider | failAt source site.toSite "S_LIBRARY" "private operations require a checked --core-library provider"
+  let some catalog := provider | Provider.required source site.toSite "private operations require a checked provider"
   let mut units := #[]
   let mut profile := Form.literal.profile
   for d in m.declarations do

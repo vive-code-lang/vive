@@ -1,10 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Signature.ResultTypes
 import Vive.Surface.Package.ABI
-import Vive.Source.Comments
-import Vive.Source.Procedure
-import Vive.Source.Targets
-import Vive.Surface.Frame.CallScope.Index
+import Vive.Source.FileNames
 
 namespace Vive.Surface.Package
 
@@ -46,7 +43,8 @@ private def Imports.modules (s : Imports) := s.fileAliases.foldl (·.erase ·) s
 private def Imports.read (s : Imports) (scope : Scope) (path : String) (site : Site)
     (name : String) (rest : List String) : Result (Imports × Bool) := do
   unless scope.names.contains name do
-    let ["as",alias] := rest | return (s,false)
+    let entry := Source.FileImport.parse? site.line ("import" :: name :: rest)
+    let some alias := entry.bind (·.alias) | return (s,false)
     let bindings ← bindImport path site s.bindings alias name
     return ({s with bindings,fileAliases := alias :: s.fileAliases},false)
   let other ← scope.module? name

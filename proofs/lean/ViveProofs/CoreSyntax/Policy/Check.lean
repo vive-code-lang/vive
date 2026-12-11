@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Effects.Policy
 import ViveProofs.CoreSyntax.Policy.Coverage
+import ViveProofs.Except.Checks
 
 /-! The resource checker resolves every permit against the
     selected implementation's instantiated formals. When the
@@ -23,20 +24,6 @@ def Route (ctx : Context) (call target : ProcInstance) (bounds : List Bound) :=
 def Accepted (ctx : Context) (call : ProcInstance) (ps : List Permit) :=
   ∃ target, ctx.program.selectMethod call = .ok target ∧
     ∃ bounds, Contextual ctx.program.records (parameters ctx target) ps bounds ∧ Route ctx call target bounds
-
-private abbrev Step := Event → Unit → Result (ForInStep Unit)
-
-private theorem verifies {move : Step} (one : ∀ e out, move e () = .ok out ↔ Within bs e ∧ out = .yield ()) :
-    forIn events () move = .ok () ↔ Confined bs events := by
-  unfold Confined
-  induction events with
-  | nil => simp [pure,Except.pure]
-  | cons e es ih =>
-    rw [List.forIn_cons,bind_iff,List.forall_mem_cons]
-    simp only [one]
-    constructor
-    · rintro ⟨_,⟨h,rfl⟩,rest⟩; exact ⟨h,ih.mp rest⟩
-    · rintro ⟨h,tail⟩; exact ⟨_,⟨h,rfl⟩,ih.mpr tail⟩
 
 private theorem within_iff {bs : List Bound} {e : Event} :
     (bs.any fun b => match e.resource with
@@ -77,7 +64,8 @@ theorem check_iff : check ctx call (.allows permissions) = .ok () ↔ Accepted c
     apply and_congr_right
     intro _
     rw [finish]
-    apply verifies
+    unfold Confined
+    apply except_forIn_ok_iff
     intro e out
     dsimp only
     split

@@ -104,6 +104,12 @@ use the checkout’s separate `viveCoverage` reader.
 
 ## Inspect, edit and export a function
 
+Point your editor at `vive lsp` for diagnostics, navigation and completions.
+For a package, use `vive lsp --project DIR`. The server uses the wheel's
+Python environment to resolve the manifest. To try an expression at a
+`??name` marker without saving an edit, run `vive holes FILE --fill name EXPRESSION`.
+See [editor setup and typed holes](../editors/vive/README.md).
+
 Use `vive context choice.vive --entry choose --format auto` to see the
 checked function in context. For a [checked edit](../surface/EDITING.md),
 run `vive edit inspect choice.vive --entry choose`. Supply its revision

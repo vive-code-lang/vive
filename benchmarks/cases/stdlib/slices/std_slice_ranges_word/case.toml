@@ -3,7 +3,6 @@ procedure = "timed_case"
 description = "Transfer word ranges across separate buffers or sibling views"
 evidence = "core/bench/slice-range-transforms/README.md"
 cpp = "core/bench/slice-range-transforms/cost.cpp"
-rust = "benchmarks/cases/stdlib/slices/std_slice_common/ranges.rs"
 cpp_symbol = "vive_ranges"
 rust_symbol = "vive_ranges"
 trusted_modules = ["benchmarks/cases/stdlib/slices/std_slice_common/clock.vive"]

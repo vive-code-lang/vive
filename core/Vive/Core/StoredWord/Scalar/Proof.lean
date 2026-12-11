@@ -35,11 +35,17 @@ theorem binaryUpper_sound {x y : UInt64} {fn : Bin} (hx : x.toNat ≤ a) (hy : y
     rw [UInt64.toNat_and]
     exact Nat.le_min.mpr ⟨Nat.le_trans Nat.and_le_left hx,Nat.le_trans Nat.and_le_right hy⟩
   | bor =>
+    simp only [binaryUpper,Nat.shiftLeft_eq,Nat.one_mul]
+    split
+    · exact wide
     change (x ||| y).toNat ≤ 2^bits - 1
     rw [UInt64.toNat_or]
     have h := Nat.or_lt_two_pow xbits ybits
     omega
   | xor =>
+    simp only [binaryUpper,Nat.shiftLeft_eq,Nat.one_mul]
+    split
+    · exact wide
     change (x ^^^ y).toNat ≤ 2^bits - 1
     rw [UInt64.toNat_xor]
     have h := Nat.xor_lt_two_pow xbits ybits

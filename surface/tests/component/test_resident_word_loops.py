@@ -3,31 +3,17 @@ from contextlib import contextmanager
 from pathlib import Path
 import re
 import tempfile
-import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import ProviderTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/resources/resident-word-loops'
 CORE = ROOT/'core/std/vector_transfer.vive'
 
 
-class ResidentWordLoops(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
-    @classmethod
-    def setUpClass(cls):
-        temporary = tempfile.TemporaryDirectory(prefix='vive-loop-resident-tests-')
-        cls.addClassCleanup(temporary.cleanup)
-        cls.directory = Path(temporary.name)
-        cls._provider = None
-
-    def setUp(self):
-        if type(self)._provider is None:
-            type(self)._provider = self.provider(CORE, self.directory)
-        self.library = type(self)._provider
+class ResidentWordLoops(ProviderTestCase):
+    provider_path = CORE
 
     def files(self, treatment='candidate'):
         return {name: (PACKET/treatment/name).read_text()

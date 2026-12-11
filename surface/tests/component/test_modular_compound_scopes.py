@@ -6,16 +6,13 @@ import tempfile
 import unittest
 
 from surface.tests.native import export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/resources/modular-compound-scopes'
 
 
-class ModularCompoundScopes(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class ModularCompoundScopes(CoreTestCase):
     def check_entries(self, treatment, directory, library):
         checked = load(PACKET / treatment / 'entry.vive', library)
         apis = json.loads((PACKET / 'API-SELECTION.json').read_text())

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Assumptions
+import Vive.Core.StoredWord.Scalar.Proof
 
 /-! Checked intervals for symbolic operands. Each comparison on a
     physical path contributes a fact. Its logical consequences can
@@ -84,12 +85,6 @@ private def order (lx : Limits facts x) (ly : Limits facts y) :
       · exact ordered e (Test.holds_flip (seen t (facts.relevant x y h)))⟩
   else none
 
-private theorem bit_xor (x y : UInt64) (a : x.toNat ≤ 1) (b : y.toNat ≤ 1) :
-    (Bin.xor.eval x y).toNat ≤ 1 := by
-  have xs : x = 0 ∨ x = 1 := by simp only [←UInt64.toNat_inj,UInt64.reduceToNat]; omega
-  have ys : y = 0 ∨ y = 1 := by simp only [←UInt64.toNat_inj,UInt64.reduceToNat]; omega
-  rcases xs with rfl|rfl <;> rcases ys with rfl|rfl <;> decide
-
 private def sum (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin .add x y) :=
   if exact_ : lx.hi+ly.hi < 2^64 then
     ⟨lx.lo+ly.lo,lx.hi+ly.hi,fun f => by
@@ -99,11 +94,6 @@ private def sum (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin
       omega⟩
   else word _ _
 
-private theorem divide_le {a b c : Nat} (h : a ≤ b) : a/c ≤ b/c := by
-  cases c with
-  | zero => simp
-  | succ c => exact (Nat.le_div_iff_mul_le (by omega)).mpr (Nat.le_trans (Nat.div_mul_le_self ..) h)
-
 private def shr (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin .shr x y) :=
   if fixed : ly.lo = ly.hi then
     let factor := 2^(ly.lo%64)
@@ -111,7 +101,7 @@ private def shr (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin
       have key : (y.eval v).toNat = ly.lo := by have := ly.valid f; omega
       simp only [Term.eval,(Arithmetic.shifts _ _).1,key]
       obtain ⟨a,b⟩ := lx.valid f
-      exact ⟨divide_le a,divide_le b⟩⟩
+      exact ⟨Core.WordProducts.div_mono a,Core.WordProducts.div_mono b⟩⟩
   else if small : ly.hi < 64 then
     ⟨lx.lo / 2^ly.hi,lx.hi,fun {v} f => by
       have a := lx.valid f
@@ -119,7 +109,7 @@ private def shr (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin
       have count : (y.eval v).toNat < 64 := by omega
       have k : 2 ^ (y.eval v).toNat ≤ 2 ^ ly.hi := Nat.pow_le_pow_right (by decide) b.2
       simp only [Term.eval,(Arithmetic.shifts _ _).1,Nat.mod_eq_of_lt count]
-      exact ⟨Nat.le_trans (divide_le a.1) (Nat.div_le_div_left k (Nat.pow_pos (by decide))),
+      exact ⟨Nat.le_trans (Core.WordProducts.div_mono a.1) (Nat.div_le_div_left k (Nat.pow_pos (by decide))),
         Nat.le_trans (Nat.div_le_self ..) a.2⟩⟩
   else upper lx.hi (fun f => by
     simp only [Term.eval,(Arithmetic.shifts _ _).1]
@@ -149,28 +139,11 @@ def binary (op : Bin) (lx : Limits facts x) (ly : Limits facts y) : Limits facts
         have := ly.valid v
         simp only [Term.eval,Bin.eval,UInt64.toNat_sub_of_le _ _ (h.down _ v)]
         omega⟩
-  | .mul => upper (lx.hi * ly.hi) (fun f => by
-      have h := Nat.mul_le_mul (lx.valid f).2 (ly.valid f).2
-      simp only [Term.eval,Bin.eval,UInt64.toNat_mul]
-      omega)
-  | .mulHi => upper ((lx.hi * ly.hi) / 2^64) (fun f => by
-      have h := Nat.mul_le_mul (lx.valid f).2 (ly.valid f).2
-      simp [Term.eval,Bin.eval]
-      omega)
-  | .xor =>
-    if bits : lx.hi ≤ 1 ∧ ly.hi ≤ 1 then upper 1 (fun f =>
-      bit_xor _ _ (Nat.le_trans (lx.valid f).2 bits.1) (Nat.le_trans (ly.valid f).2 bits.2))
-    else word _ _
-  | .band => upper (min lx.hi ly.hi) (fun {v} f => by
-      have := lx.valid f
-      have := ly.valid f
-      simp only [Term.eval,Bin.eval,UInt64.toNat_and]
-      have l := Nat.and_le_left (n := (x.eval v).toNat) (m := (y.eval v).toNat)
-      have r := Nat.and_le_right (n := (x.eval v).toNat) (m := (y.eval v).toNat)
-      omega)
   | .shl => shl lx ly
   | .shr => shr lx ly
-  | _ => word _ _
+  | fn => upper (Core.StoredWord.binaryUpper fn none none lx.hi ly.hi) (fun f =>
+      Core.StoredWord.binaryUpper_sound (fn := fn) (l := none) (r := none)
+        (lx.valid f).2 (ly.valid f).2 (by simp) (by simp))
 
 def divide (rem : Bool) (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.quotient rem x y) :=
   if pos : 0 < ly.lo then

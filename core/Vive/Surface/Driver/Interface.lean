@@ -143,7 +143,7 @@ def Interface.selectApi (i : Interface) (entry : Option String) :
     Except String (Array (String × CheckedFunction) × Array (String × NumericScheme)) := do
   let mut functions := #[]
   let mut schemes : Array (String × NumericScheme) := #[]
-  let schemeIndex := Std.HashMap.ofList (i.checked.numericSchemes.toList.map fun s => (s.decl.name.text,s))
+  let schemeIndex := numericIndex i.checked.numericSchemes
   if let some n := entry then
     let canonical := i.publicNames.getD n n
     if i.publicNames.contains n then

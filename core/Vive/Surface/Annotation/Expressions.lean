@@ -40,7 +40,7 @@ def field? (env : TypeEnv) (root : Ty) (name : String) : Option Ty :=
     else if kind != .words && (Core.ByteLayout.parse name).toOption.any (· != .u8) then some root
     else none
   | .hostSlice _ => if name == "len" then some .rawWord else none
-  | .host schema => (env.hosts[schema]?.bind fun fs => fs.find? (·.1 == name)).map (·.2)
+  | .host schema => (env.hosts.member schema name).toOption
   | .named n =>
     if name == "value" && env.residents[n]?.any (·.kind == .word) then some .rawWord
     else (env.fields root).find? (·.1 == name) |>.map (·.2)

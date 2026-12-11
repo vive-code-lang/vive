@@ -150,6 +150,21 @@ pub fn read(n:word) -> out:word {
                 result = request('run', path=str(root/'types.vive'), entry='read', inputs=[9])
                 self.assertEqual(result['observation']['value'], 9)
 
+    def test_public_primitive_product_supports_both_import_roles(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root/'client.vive'
+            body = 'module types; pub record Count { value:word; } '
+            pair = 'pub record Pair { lo hi:u8; } pub pair(p:Pair)->Pair => p; '
+            for extra in ('', 'pub sum Holder { SomeCount(Count), Empty }',
+                          pair, pair + 'pub fn copy(n:word)->out:word { out=n; }'):
+                (root/'types.vive').write_text(body + extra)
+                for reader in ('pub read(n:word)->word { c := t.Count(n); return c.value; }',
+                               'pub fn read(n:word)->out:word { let c:t.Count=t.Count(n); unpack(c,out); }'):
+                    path.write_text('module client; import types as t; ' + reader)
+                    result = request('run', path=str(path), entry='read', inputs=[513])
+                    self.assertEqual(result['observation']['value'], 513)
+
     def test_data_import_keeps_transitive_place_calls(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

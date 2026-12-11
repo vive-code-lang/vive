@@ -75,7 +75,7 @@ theorem same_scope [Measure] (sub : ∀ i ∈ live, i ∈ later) (held : ∀ i �
 theorem Knows.widen [Measure] (cert : Knows p q ids g from_ s) (fits : Allows ids from_ to_) : Knows p q ids g to_ s :=
   fun i at_ v read => (cert i at_ v read).move (fits _ at_)
 
-theorem recognizes (typed : Stored p q s) (fact : Present s[i]! v) : tracks p q i := by
+theorem recognizes (typed : Stored p q s) (fact : Present s[i]! v) : tracks p (Check.slotAt q.decl i) := by
   obtain ⟨value,at_,seen⟩ := fact
   unfold tracks
   rw [Bool.not_eq_true']
@@ -86,8 +86,9 @@ theorem Knows.all [Measure] (state : Knows p q (selected p q) g ms s) (exact_ : 
   intro i v h
   have what := recognizes typed h
   obtain ⟨value,at_,seen⟩ := h
-  have inside := Ownership.inFrame at_
-  exact state i (by simp [selected,what,←exact_,inside]) v ⟨value,at_,seen⟩
+  have inside : i < q.decl.slots.length := exact_ ▸ Ownership.inFrame at_
+  refine state i (Analysis.Indexed.mem_matching.mpr ?_) v ⟨value,at_,seen⟩
+  simpa only [Check.slotAt_eq,getElem!_pos q.decl.slots i inside,getElem?_pos q.decl.slots i inside,Option.any_some] using what
 
 theorem Every.derived [Measure] (known : Every p q (scope p q params live s) ms s) (src : Derived s[i]! v (stride p q i)) :
     Permitted (scope p q params live s) (ms i) v := by

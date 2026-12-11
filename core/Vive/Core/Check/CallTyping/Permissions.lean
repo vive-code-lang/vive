@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.CallTyping.Arguments
 import Vive.Core.Check.CallTyping.Positions
-import Vive.Core.Check.Declared
+import Vive.Core.Result.Lists
 
 /-! The two call argument checkers establish the same permission rule.
     Whole-view calls use a multiplicity index. Projected calls use the
@@ -33,7 +33,7 @@ theorem windowed (ok : checkWindowArgs (.ofProc d) xs = .ok ()) : Permissions d 
   intro a hit
   simp only [checkWindowArgs,pure_bind] at ok
   split at ok <;> try contradiction
-  have yes := forM_ok ok hit
+  have yes := Result.forM_ok ok hit
   exact allowed yes
 
 private def whole (a : Nat × Ty) : WindowActual := ⟨a.1,a.2,none⟩

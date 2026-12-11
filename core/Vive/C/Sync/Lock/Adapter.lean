@@ -61,7 +61,6 @@ def adapter (l : Layout) (ds : List String) (ts : Tokens) : Option Code := do
   let yes ← copies vars args a
   let no ← copies vars args b
   let worker := Callback.Workers.adapterWorker r.name r.symbol r.params r.locals args yes no
-  let extent := (vars.map (·.2.shape.width)).sum
-  return ⟨worker,modes,extent,false⟩
+  return ⟨worker,modes,vars.extent,false⟩
 
 end Vive.C.Sync.Lock

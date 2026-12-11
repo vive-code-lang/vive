@@ -13,20 +13,12 @@ open ViveProofs.Typing.Producer.Allocated (slots)
 /-- SSA and the typing transition clear exactly the same slots. -/
 theorem cleanup_iff (d : Proc) (i : Nat) :
     i ∈ (Builder.cleanup d).get ↔ i < d.slots.length ∧ cleanSlot (env p d plan) i := by
-  have target {s : Slot} {j : Nat} (hit : d.slots[j]? = some s) :
-      ValueInputs.clearing d (s,j) = if cleanSlot (env p d plan) j then some j else none := by
-    simp only [ValueInputs.clearing,ValueInputs.clearedSlot?,cleanSlot,Env.ty,Env.slot,env,List.getElem?_toArray,hit,Option.getD_some]
-  change i ∈ d.slots.zipIdx.filterMap (ValueInputs.clearing d) ↔ _
-  simp only [List.mem_filterMap,List.mem_zipIdx_iff_getElem?]
-  constructor
-  · rintro ⟨⟨s,j⟩,hit,eq⟩
-    rw [target hit] at eq
-    split at eq <;> try contradiction
-    cases Option.some.inj eq
-    exact ⟨(List.getElem?_eq_some_iff.mp hit).1,by assumption⟩
-  · rintro ⟨hi,yes⟩
-    have hit := getElem?_pos d.slots i hi
-    exact ⟨(d.slots[i],i),hit,by rw [target hit,if_pos yes]⟩
+  change i ∈ ValueInputs.cleanup d ↔ _
+  rw [ValueInputs.mem_cleanup]
+  by_cases h : i < d.slots.length
+  · simp only [h, true_and, cleanSlot, Env.ty, Env.slot, env, List.getElem?_toArray,
+      getElem?_pos d.slots i h, Option.any_some, Option.getD_some]
+  · simp [h, getElem?_neg d.slots i h]
 
 theorem Untouched.cleanup (safe : Untouched d calls retained pc (.step (.bank .cleanup) y n) i)
     (hi : i < d.slots.length) : ¬ cleanSlot (env p d plan) i := by

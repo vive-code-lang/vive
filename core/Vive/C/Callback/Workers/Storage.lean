@@ -112,6 +112,12 @@ def allocate (l : Layout) (base : Nat) : List Formal → Option Frame
     let shape ← l.shape v.ty.base
     return (Formal.place v,⟨shape,base,!v.ty.immutable⟩) :: (← allocate l (base+shape.width) rest)
 
+/-- The end of the last object in a frame allocated from zero. -/
+def Frame.extent (frame : Frame) : Nat :=
+  match frame.getLast? with
+  | none => 0
+  | some (_,obj) => obj.start + obj.shape.width
+
 def Object.referent (v : Object) : Option Object :=
   match v.shape with
   | .ref _ .word => some ⟨.word,v.start,false⟩

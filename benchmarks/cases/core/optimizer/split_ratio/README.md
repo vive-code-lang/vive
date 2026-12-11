@@ -12,7 +12,7 @@ from the seed. The seed also fixes each row's placement within 128 bytes
 so every provider sees the same cache-line offsets and spacing.
 Before timing, it checks every output byte and the gap. It also
 checks that a missing final byte refuses after the last quotient is stored.
-[Integration cases](../../../../../core/tests/integration/typed_lanes/maps.py)
+[Integration cases](../../../../../core/tests/integration/typed_lanes/map_arithmetic.py)
 also cover overlapping streams. The C++ and Rust controls use ordinary host
 division in the default floating-point environment. The warm clock includes
 one successful ABI call and a checksum contribution per [row](case.toml).

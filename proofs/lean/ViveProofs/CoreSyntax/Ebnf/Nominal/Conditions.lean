@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Nominals
+import Vive.Core.Check.Declared
 import ViveProofs.CoreSyntax.Ebnf.Nominal.Layout
 
 /-! The host name and allocator symbols receive their remaining

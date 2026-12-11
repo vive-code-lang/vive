@@ -99,7 +99,7 @@ theorem returned (ready : entry g.declineAssembly = .ok (q,grants))
   simp only [completed,Launch.observeStock,ready,end_,completion]
 
 def explore (g : Checked) (s : Launch.Domain) (done : Launch.Continue s (completed g) f) : Launch.Build s f :=
-  Launch.exploreStock g (fun _ => none) completion s done
+  Launch.exploreStock Launch.Profiles.collect g (fun _ => none) completion s done
 
 def cases (g : Checked) : Launch.Profiles {} (completed g) [] :=
   explore g {} (fun t x _ ok => Launch.Profiles.single t x ok) []

@@ -91,7 +91,10 @@ theorem StoredAt.leave [Measure] (h : StoredAt p q params pc s) (plan : Body p q
     Returned p q params s := by
   intro i bound view src
   have uses := recognizes typed src
-  have selected : i ∈ formal p q := by simp [formal,bound,uses]
+  have selected : i ∈ formal p q := by
+    apply Analysis.Indexed.mem_matching.mpr
+    have slot := getElem?_pos q.decl.args i bound
+    simpa only [Check.slotAt_eq,formalSlot slot,slot,Option.any_some] using uses
   have origin := (h.all width typed i _ src).move ((plan.outputs seen) _ selected)
   rw [loans.done seen] at origin
   exact origin.rebase (fun _ x => same_scope (by simp) (by simp) x)

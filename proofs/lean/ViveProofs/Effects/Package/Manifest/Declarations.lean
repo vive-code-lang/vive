@@ -57,9 +57,10 @@ theorem core_file : Addition m file text (core m file text calls) :=
   ⟨rfl,rfl,rfl,core_names ..,.none⟩
 
 inductive Parsed (file path text : String) : Option ParsedModule → Option Frame.Pending → Prop
-  | ordinary (role : ¬Frame.isModule text) (read : parseModule file text .implementation = .ok src) : Parsed file path text (some src) none
+  | ordinary (role : ¬Frame.isModule text) (read : parseModule file text .implementation = .ok src) :
+      Parsed file path text (some src) (Frame.productFrame? path src)
   | mixed (role : Frame.isModule text) (read : readModuleParts file text (some path) .implementation = .ok ⟨values,frame⟩) :
-      Parsed file path text (if values.declarations.isEmpty then none else some values) (some frame)
+      Parsed file path text (if values.declarations.isEmpty then none else some values) (some (Frame.visibleProducts frame values))
 
 private theorem more {values : Option ParsedModule}
     (ok : values.elim (pure m) (fun u => Interface.collect m u file true text) = .ok out) :
@@ -71,8 +72,7 @@ private theorem more {values : Option ParsedModule}
 private theorem frame_nominals (m : Interface) (f) : Extends m [] {m with nominals := nominals m f} :=
   Catalog.untouched rfl rfl (fun _ => rfl) id
 
-theorem frame_file (role : Frame.isModule text)
-    (parts : readModuleParts file text (some path) .implementation = .ok ⟨v,f⟩)
+theorem frame_file (source : Parsed file path text (if v.declarations.isEmpty then none else some v) (some f))
     (pass : mixed m file text v f = .ok recv) :
     Parsed file path text recv.unit.parsed recv.unit.framed ∧ Addition m file text recv := by
   unfold mixed at pass
@@ -83,7 +83,7 @@ theorem frame_file (role : Frame.isModule text)
   obtain ⟨env,_,pass⟩ := bind_ok pass
   cases pass
   have change_ := (core_names before file env.calls).append (frame_nominals _ f)
-  exact ⟨.mixed role parts,rfl,rfl,rfl,(more add).last change_,(optional_schemes add).later change_⟩
+  exact ⟨source,rfl,rfl,rfl,(more add).last change_,(optional_schemes add).later change_⟩
 
 theorem surface_file (ok : surface m file path text = .ok recv) :
     Parsed file path text recv.unit.parsed recv.unit.framed ∧ Addition m file text recv := by
@@ -93,11 +93,20 @@ theorem surface_file (ok : surface m file path text = .ok recv) :
   cases p with
   | some frame =>
     simp only [bind_pure] at ok
-    exact frame_file selected.1 selected.2 ok
+    exact frame_file (.mixed selected.1 selected.2) ok
   | none =>
-    simp only [pure_bind] at ok
-    obtain ⟨_,collect,ok⟩ := bind_ok ok
-    cases ok
-    exact ⟨.ordinary selected.1 selected.2,rfl,rfl,rfl,Collection.collected collect,collected_schemes collect⟩
+    have source := Parsed.ordinary (path := path) selected.1 selected.2
+    cases eq : Frame.productFrame? path u with
+    | some frame =>
+      have full : ¬u.declarations.isEmpty := by
+        intro h
+        simp [Frame.productFrame?,Frame.primitiveRecords,Array.isEmpty_iff.mp h] at eq
+      simp only [eq,bind_pure,pure_bind] at ok source
+      exact frame_file (by simpa only [full,↓reduceIte] using source) ok
+    | none =>
+      simp only [eq,pure_bind] at ok source
+      obtain ⟨_,collect,ok⟩ := bind_ok ok
+      cases ok
+      exact ⟨source,rfl,rfl,rfl,Collection.collected collect,collected_schemes collect⟩
 
 end ViveProofs.Effects.Package.Manifest

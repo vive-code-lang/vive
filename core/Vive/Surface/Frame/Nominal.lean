@@ -66,7 +66,7 @@ def adjacentNames (t next : Token) : Bool :=
 /-- A comma ends a field group. A type on its own denotes an anonymous field. -/
 def payloadGroup : Parse (List String) := do
   let names ← Parser.takePrefix adjacentNames
-  let field ← parseWord [",",")"]
+  let field ← typeOperand (parseWord [",",")"])
   unless names.isEmpty || field.contains ':' do
     syntaxError (← Surface.peek) "expected a shared payload type after ':' or a comma between types"
   return Source.sharedTypes (names.toList.map (·.text) ++ [field])
@@ -96,7 +96,7 @@ def member : Parse (List String) := do
     (Source.RecordMembers.isMarker t.text && next.text != ":" && next.text != "(") ||
     adjacentNames t next
   let selectors ← selectedPrefix
-  let field ← parseWord [";","}"]
+  let field ← typeOperand (parseWord [";","}"])
   unless field.contains ':' do syntaxError (← Surface.peek) "expected a type before the field terminator"
   let words := leading.toList.map (·.text) ++ selectors ++ [field]
   unless (Source.RecordMembers.expand [] [] (Source.RecordMembers.selections words).1).isSome do
@@ -121,7 +121,7 @@ def members (kind : String) : Parse (List String) := do
 
 def alias (name : String) : Parse (List String) := do
   Surface.expect "="
-  let target ← parseWord [";"]
+  let target ← typeOperand (parseWord [";"])
   Surface.expect ";"
   return ["type",name,"=",target]
 

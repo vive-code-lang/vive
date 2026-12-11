@@ -7,11 +7,11 @@ import Vive.Compiler.Correspondence.Selection.Layout
 namespace Vive.Compiler.Correspondence.Selection
 open Core
 
-def placeholder : Action := ⟨[],.fault⟩
+def omittedAction : Action := ⟨[],.fault⟩
 
 @[inline] private def resolve (omittable : Nat → Bool) (pc : Nat) : Option Action → Result Action
   | some a => .ok a
-  | none => if omittable pc then .ok placeholder else .error s!"unresolved source action {pc}"
+  | none => if omittable pc then .ok omittedAction else .error s!"unresolved source action {pc}"
 
 def deadCall (raw : Array Instr) (pc : Nat) : Bool :=
   (raw[pc]? matches some (.step (.call ..) ..)) && Alignment.unreachable raw pc
@@ -30,16 +30,16 @@ theorem materialize_omitted (h : materialize raw pc none = .ok a) :
   xs.mapIdxM fun pc x => resolve omittable pc (read pc x)
 
 private theorem resolve_ok (done : resolve omittable pc selected = .ok a) :
-    a = selected.getD placeholder := by
+    a = selected.getD omittedAction := by
   cases selected <;> simp [resolve] at done
   · split at done <;> cases done
     rfl
   · exact done.symm
 
 theorem expand_exact {xs : Array α} {read : Nat → α → Option Action} (run : expand xs read omittable = .ok steps) :
-    steps = xs.mapIdx fun pc x => (read pc x).getD placeholder := by
+    steps = xs.mapIdx fun pc x => (read pc x).getD omittedAction := by
   let f := fun i x => resolve omittable i (read i x)
-  let g := fun i x => (read i x).getD placeholder
+  let g := fun i x => (read i x).getD omittedAction
   have go {rest : List α} {acc : Array Action} {out : List Action}
       (ran : List.mapIdxM.go f rest acc = .ok out) :
       out = List.mapIdxM.go (m := Id) g rest acc := by
@@ -80,14 +80,14 @@ theorem Implements.visited (h : Implements code pc a can) (live : Alignment.Live
   decidable_of_iff (Certification.Every xs fun pc x => present code can read pc x) (by
     have exact_ {i x} (hit : xs[i]? = some x) :
         present code can read i x ↔ Implements code i (read i x) can := by
-      have madeAt : steps[i]? = some ((read i x).getD placeholder) := by
+      have madeAt : steps[i]? = some ((read i x).getD omittedAction) := by
         rw [expand_exact made,Array.getElem?_mapIdx,hit]
         rfl
       have path := assemble_sequence madeAt
       rw [←layout_] at path
       cases selected : read i x with
       | none =>
-        have fault : code[i]? = some .fault := by simpa [selected,placeholder,Sequence] using path
+        have fault : code[i]? = some .fault := by simpa [selected,omittedAction,Sequence] using path
         simp [present,Implements,selected,fault]
       | some a =>
         simp only [selected,Option.getD_some] at path

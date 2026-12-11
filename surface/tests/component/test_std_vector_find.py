@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 LIBRARY = ROOT/'surface/std/vector.vive'
@@ -12,10 +12,7 @@ PACKET = ROOT/'surface/tests/stdlib/vector-find'
 CORE = ROOT/'core/std/vector_transfer.vive'
 
 
-class StandardVectorFind(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class StandardVectorFind(CoreTestCase):
     def test_vendored_Source_and_exact_search_contract(self):
         # Frozen get-loop Source remains the genuine old implementation control.
         # Production may change its private algorithm while keeping this API.

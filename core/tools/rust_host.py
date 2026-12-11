@@ -13,6 +13,7 @@ import sys
 import tempfile
 from uuid import uuid4
 
+from native_artifacts import bind_rust
 from native_build_inputs import locked, publish_if_changed
 from native_objects import assemble_archive, build_rust_tool, compile_object
 
@@ -55,32 +56,36 @@ mod target_views {{
 """
 
 
-def emit_sources(entries, directory, library, native, host, members):
+def emit_sources(entries, directory, library, native, host, members, reuse):
     """Emit one checked C implementation and Rust interface per exported root."""
-    if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", library):
-        raise ValueError(f"invalid native library name {library!r}")
+    options = [*(["--host", host] if host else []), *(["--members", members] if members else [])]
     groups = defaultdict(list)
     for i, (source, procedure, path) in enumerate(entries):
         groups[Path(source)].append((procedure, f"vive_{library}_{i}", path))
+
     def emit(group):
         source, roots = group
-        cmd = [native, "bind-rust", *(["--host", host] if host else []),
-               *(["--members", members] if members else []), source, directory]
-        for procedure, symbol, _ in roots:
-            cmd.extend([procedure, symbol])
-        subprocess.run(cmd, check=True)
+        pairs = [arg for proc, symbol, _ in roots for arg in (proc, symbol)]
+        # Reordering entries can move a symbol between groups. Each group
+        # retires obsolete companions only in its own directory.
+        out = directory / pairs[1] if reuse else directory
+        if reuse:
+            bind_rust(native, source, out, pairs, options)
+        else:
+            subprocess.run([native, "bind-rust", *options, source, out, *pairs], check=True)
+        return [(out / (symbol + ".c"), path) for _, symbol, path in roots]
+
     with ThreadPoolExecutor() as pool:
-        list(pool.map(emit, groups.items()))
-    return [r for group in groups.values() for r in group]
+        return [root for batch in pool.map(emit, groups.items()) for root in batch]
 
 
-def compile_workers(directory, roots, cc, flags):
-    def compile_unit(root):
-        obj = directory / (root[1] + ".o")
-        compile_object(obj.with_suffix(".c"), obj, cc, flags)
+def compile_workers(roots, cc, flags):
+    def compile_unit(source):
+        obj = source.with_suffix(".o")
+        compile_object(source, obj, cc, flags)
         return obj
     with ThreadPoolExecutor() as pool:
-        return list(pool.map(compile_unit, roots))
+        return list(pool.map(compile_unit, (source for source, _ in roots)))
 
 
 def build(entries, libraries, library, native=NATIVE, cc=None, cflags=(), goal=None, host=None, target=None, members=None):
@@ -88,11 +93,15 @@ def build(entries, libraries, library, native=NATIVE, cc=None, cflags=(), goal=N
     named = bool(library)
     # Scratch modules may coexist with another version of the same procedure.
     library = library or ("vive_" + uuid4().hex)
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", library):
+        raise ValueError(f"invalid native library name {library!r}")
     archive = libraries / f"lib{library}.a"
     libraries.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=libraries, prefix=".build-") as tmp:
+    lock = locked(archive) if named else nullcontext()
+    with lock, tempfile.TemporaryDirectory(dir=libraries, prefix=".build-") as tmp:
         out = Path(tmp)
-        roots = emit_sources(entries, out, library, native, host, members)
+        units = libraries / ".vive" / library if named else out
+        roots = emit_sources(entries, units, library, native, host, members, named)
         if members:
             cflags = [*cflags, *member_flags(libraries, library, target, out)]
         cc = cc or os.environ.get("CC", "clang")
@@ -100,32 +109,26 @@ def build(entries, libraries, library, native=NATIVE, cc=None, cflags=(), goal=N
                  *(["--target=" + target] if target else []),
                  *shlex.split(os.environ.get("CFLAGS", "")), *cflags]
         modules = {}
-        for _, symbol, path in roots:
-            source = (out / (symbol + ".rs")).read_text()
+        for unit, path in roots:
+            source = unit.with_suffix(".rs").read_text()
             if members:
                 source = require_views(source, library)
             modules[path] = source.replace('unsafe extern "C-unwind" {',
                 f'#[link(name = "{library}", kind = "static")]\nunsafe extern "C-unwind" {{')
 
-        with locked(archive) if named else nullcontext():
-            units = libraries / ".vive" / library if named else out
-            if named:
-                for file in out.iterdir():
-                    if file.suffix in (".c", ".h"):
-                        publish_if_changed(units / file.name, file.read_bytes())
-            objects = compile_workers(units, roots, cc, flags)
-            # Scratch exports discard the object and archive receipts with the staging directory.
-            assemble_archive(archive if named else out / archive.name, objects)
-            if not named:
-                (out / archive.name).replace(archive)
-            if members:
-                witness = f"lib{view_crate(library)}.rlib"
-                (out / witness).replace(libraries / witness)
-            for output, source in modules.items():
-                if output is None:
-                    sys.stdout.write(source)
-                else:
-                    publish_if_changed(output, source.encode())
+        objects = compile_workers(roots, cc, flags)
+        # Scratch exports discard the object and archive receipts with the staging directory.
+        assemble_archive(archive if named else out / archive.name, objects)
+        if not named:
+            (out / archive.name).replace(archive)
+        if members:
+            witness = f"lib{view_crate(library)}.rlib"
+            (out / witness).replace(libraries / witness)
+        for output, source in modules.items():
+            if output is None:
+                sys.stdout.write(source)
+            else:
+                publish_if_changed(output, source.encode())
 
 
 def main(args):
@@ -135,7 +138,7 @@ def main(args):
     p.add_argument("mode", choices=("export", "export-many"))
     p.add_argument("entries", nargs="+")
     p.add_argument("--lib-dir", type=Path, default=LIBS)
-    p.add_argument("--library", help="name the shared archive and reuse unchanged native workers")
+    p.add_argument("--library", help="name the archive and reuse unchanged bindings and native workers")
     p.add_argument("--target", default=os.environ.get("VIVE_RUST_TARGET"), help="Clang target triple for the Rust caller")
     p.add_argument("--host", help="concrete Rust host type as seen by the generated module")
     p.add_argument("--members", type=Path, help="borrow these struct members from the concrete host")

@@ -51,8 +51,6 @@ def main(argv):
         return
     if argv and argv[0] in ("docs", "verify", "experiment"):
         utility(argv)
-    if argv[:1] == ["lsp"]:
-        tool("viveLsp", argv[1:])
     if argv[:1] == ["numeric"]:
         sys.path.insert(0, str(ROOT / "experiments"))
         from numeric import main as numeric_main
@@ -64,7 +62,7 @@ def main(argv):
 
 Checkout commands
   coverage FILE|PROJECT NAME         Full proof reports with viveCoverage
-  lsp | docs | numeric | experiment | verify""")
+  docs | numeric | experiment | verify""")
         return
     if route == "host":
         sys.path.insert(0, str(ROOT))
@@ -76,7 +74,7 @@ Checkout commands
         return package_main(args)
     if route == "core" and args[:1] == ["coverage"] and not (ROOT / "core/.lake/build/bin/vive").is_file():
         tool("viveCoverage", args[1:])
-    tool({"core": "vive", "surface": "surfaceCompiler", "native": "nativeC"}[route], args)
+    tool({"core": "vive", "surface": "surfaceCompiler", "native": "nativeC", "lsp": "viveLsp"}[route], args)
 
 
 if __name__ == "__main__":

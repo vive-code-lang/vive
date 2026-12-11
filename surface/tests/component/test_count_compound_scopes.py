@@ -6,16 +6,13 @@ import tempfile
 import unittest
 
 from surface.tests.native import export, load
-from surface.tests.component import test_unchanged_scalar_match as previous
+from surface.tests.fixtures.core import CoreTestCase
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/resources/count-compound-scopes'
 
 
-class CountCompoundScopes(unittest.TestCase):
-    provider = previous.UnchangedScalarMatch.provider
-    core_admits = previous.UnchangedScalarMatch.core_admits
-
+class CountCompoundScopes(CoreTestCase):
     def test_counted_actors_preserve_exact_APIs_and_checked_Core(self):
         apis = json.loads((PACKET / 'API-SELECTION.json').read_text())
         with tempfile.TemporaryDirectory() as temporary:

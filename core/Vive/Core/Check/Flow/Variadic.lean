@@ -48,7 +48,7 @@ theorem grouped_unpartitioned (one : grouped op) (plain : Unpartitioned c op) (r
     obtain ⟨_,action,_⟩ := bind_ok ran
     obtain ⟨_,head,more⟩ := bind_ok action
     obtain ⟨_,parts,_⟩ := bind_ok more
-    have fields := eachM parts
+    have fields := Result.forM_ok_iff.mp parts
   case fromWords =>
     exact words ⟨trivial,fresh head⟩ fun _ h => word (fields _ h)
   case pack | inject =>
