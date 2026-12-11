@@ -2107,8 +2107,11 @@ fragments. In `static for {n} in ..{n}`,
 the outer `{n}` supplies the limit. Within the body, the braced
 binder shadows only the braced spelling. Dedenting restores the
 outer binding. A literal list can refer to outer parameters.
-A named static table resolves symbolic cells at each use. A forwarded
-list, grouped expression or projected path occupies one cell.
+A named static table resolves symbolic cells at each use. For a cell
+named `amount` inside `static amount := 3`, both a loop over the table
+and an inline operand selection receive 3. Outside that scope the same
+cell can refer to a runtime place named `amount`. A forwarded list,
+grouped expression or projected path occupies one cell.
 Code-family members keep their spelling even if an outer parameter
 has the same name.
 

@@ -7,6 +7,11 @@ import Vive.Surface.Frame.Substitution
     shadow its enclosing name while its selector still sees that name. -/
 namespace Vive.Surface.Frame
 
+/-- Most selectors are written inline. Build the inherited environment
+    only when a nested selector reads symbolic cells from a table. -/
+def Family.Scope.withRow (tables : Family.Scope) (names values : Array String) : Family.Scope :=
+  {tables with rowBindings := Thunk.mk fun _ => tables.rowBindings.get.insertMany (Substitution.columns names values)}
+
 def bindName (bindings : Std.HashMap String String) (name : String) : String :=
   if !name.contains '{' then bindings.getD name name
   else if privateName name then

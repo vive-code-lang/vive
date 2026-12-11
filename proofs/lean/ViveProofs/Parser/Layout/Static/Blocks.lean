@@ -7,17 +7,17 @@ namespace ViveProofs.Parser.Layout.Static
 open Vive.Surface
 
 theorem Walk.ending (h : Walk codes path ts i levels xs) : ∃ ys, xs = ys ++ [ts.back!] := by
-  refine Walk.rec (motive_1:=fun _ _ _ => True) (motive_3:=fun _ _ _ _ => True)
-    (motive_2:=fun ts _ _ xs _ => ∃ ys, xs = ys ++ [ts.back!]) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h
+  refine Walk.rec (motive_1:=fun _ _ _ _ _ => True) (motive_3:=fun _ _ _ _ _ _ => True)
+    (motive_2:=fun _ _ ts _ _ xs _ => ∃ ys, xs = ys ++ [ts.back!]) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ h
   · intros; trivial
   · intros; trivial
   · intros; exact ⟨[],rfl⟩
-  · intro i ts levels row xs _ _ _ _ ih
+  · intro i ts _ _ levels row xs _ _ _ _ ih
     obtain ⟨ys,rfl⟩ := ih
     exact ⟨row.tokens.toList ++ ys, by simp⟩
   · intros; assumption
   · intros; assumption
-  · intro ts i f first body levels chunks xs _ _ _ _ ih
+  · intro _ _ ts i f first body levels chunks xs _ _ _ _ ih
     obtain ⟨ys,rfl⟩ := ih
     exact ⟨chunks ++ ys,by simp⟩
   · intros; trivial
@@ -39,7 +39,7 @@ theorem Expansion.terminal (h : Expansion codes path ts out) : out.back? = ts.ba
     simpa [Array.back?,Array.back!,getElem!_pos ts (ts.size-1) last,last] using marker
 
 def Instance (codes : Frame.Family.Scope) (path : String) (p : Pattern) (row : Array String) (body : Array Token) :=
-  ∃ bound, p.Binds row bound ∧ Expansion codes path (bound.push p.marker) body
+  ∃ bound, p.Binds row bound ∧ Expansion (codes.withRow p.names row) path (bound.push p.marker) body
 
 def Ordered (codes : Frame.Family.Scope) (path : String) (p : Pattern) (rows : List (Array String × Nat)) (xs : List Token) :=
   ∃ blocks : List ((Array String × Nat) × Array Token), blocks.map Prod.fst = rows ∧
@@ -50,7 +50,7 @@ theorem Copies.blocks (h : Copies codes path p rows xs) : Ordered codes path p r
   | nil => cases h; exact ⟨[],rfl,rfl,by simp⟩
   | cons row rest ih =>
     cases h with
-    | @cons body _ _ _ _ _ bound nested more =>
+    | @cons _ _ _ body _ _ _ _ bound nested more =>
       obtain ⟨done,names,laid,items⟩ := ih more
       exact ⟨(row,body)::done,by simp [names],by simp [laid],List.forall_mem_cons.mpr ⟨⟨_,bound,nested⟩,items⟩⟩
 

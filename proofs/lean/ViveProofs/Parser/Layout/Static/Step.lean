@@ -19,7 +19,7 @@ theorem start (codes path ts) :
 private def record (codes : Frame.Family.Scope) (path : String) (p : Pattern) (acc : Expanded) (row : Array String × Nat) :
     Except String Expanded := do
   let bound := bindRow p.names row.1 p.shift (rowTemplate p.source)
-  let nested ← expandWithQueries codes path (bound.push p.marker)
+  let nested ← expandWithQueries (codes.withRow p.names row.1) path (bound.push p.marker)
   let tokens := enclose acc.tokens p.anchor p.splice nested.tokens (p.outer codes) row.2
   return ({acc with tokens} : Expanded).merge nested.queries
 
@@ -27,7 +27,7 @@ private theorem record_tokens (codes path p acc row) :
     Expanded.tokens <$> record codes path p acc row = copy codes path p acc.tokens row := by
   unfold copy expand record
   dsimp only
-  cases expandWithQueries codes path ((bindRow p.names row.1 p.shift (rowTemplate p.source)).push p.marker) <;> rfl
+  cases expandWithQueries (codes.withRow p.names row.1) path ((bindRow p.names row.1 p.shift (rowTemplate p.source)).push p.marker) <;> rfl
 
 private theorem many (codes path p) (rows : List (Array String × Nat)) (acc : Expanded) :
     Expanded.tokens <$> rows.foldlM (record codes path p) acc = rows.foldlM (copy codes path p) acc.tokens := by

@@ -78,23 +78,23 @@ private theorem enclosed (h : Pattern.Binds p row made)
   · exact Traced.cons (brace p "{") (fresh.append (last "}"))
 
 theorem Expansion.traced (h : Expansion codes path ts out) : Traced ts.toList.dropLast out.toList.dropLast := by
-  refine @Expansion.rec codes path
-    (fun ts out _ => Traced ts.toList.dropLast out.toList.dropLast)
-    (fun ts _ _ xs _ => Traced ts.toList.dropLast xs.dropLast)
-    (fun p _ xs _ => Traced p.origins xs) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ _ _ h
+  refine @Expansion.rec
+    (fun _ _ ts out _ => Traced ts.toList.dropLast out.toList.dropLast)
+    (fun _ _ ts _ _ xs _ => Traced ts.toList.dropLast xs.dropLast)
+    (fun _ _ p _ xs _ => Traced p.origins xs) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ _ _ _ _ h
   · intros; exact Traced.refl
   · intros; assumption
   · intros; simp [Traced]
-  · intro i ts levels row xs live _ read rest ih
+  · intro i ts _ _ levels row xs live _ read rest ih
     rw [List.dropLast_append_of_ne_nil rest.nonempty]
     exact ((copied live).trans (Elements.sites read)).append ih
   · intros; assumption
   · intros; assumption
-  · intro ts i f first area levels chunks xs sel _ tail copied after
+  · intro _ _ ts i f first area levels chunks xs sel _ tail copied after
     rw [List.dropLast_append_of_ne_nil tail.nonempty]
     exact ((parents sel).trans copied).append after
   · intros; simp [Traced]
-  · intro body p rows xs row made bind _ _ inner more
+  · intro _ row _ body p rows xs made bind _ _ inner more
     exact (enclosed bind inner).append more
 
 private theorem splitEnd (xs : List Token) : xs.dropLast ++ xs.getLast?.toList = xs := by

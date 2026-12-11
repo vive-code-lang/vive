@@ -90,11 +90,11 @@ theorem Selected.smaller (s : Selected codes path ts i (.family f) first body)
 
 mutual
 
-inductive Expansion (codes : Frame.Family.Scope) (path : String) : Array Token → Array Token → Prop
+inductive Expansion : Frame.Family.Scope → String → Array Token → Array Token → Prop
   | raw (quiet : ¬HasStatic ts) : Expansion codes path ts ts
   | run (present : HasStatic ts) (walk : Walk codes path ts 0 [] out.toList) : Expansion codes path ts out
 
-inductive Walk (codes : Frame.Family.Scope) (path : String) : Array Token → Nat → List Level → List Token → Prop
+inductive Walk : Frame.Family.Scope → String → Array Token → Nat → List Level → List Token → Prop
   | done (last : ts.size ≤ i+1) : Walk codes path ts i levels [ts.back!]
   | plain (live : i+1 < ts.size) (ordinary : ¬At ts i)
       (read : Frame.Logical.Static.Elements.row codes path (copiedRow ts i levels) = .ok row)
@@ -113,9 +113,10 @@ inductive Walk (codes : Frame.Family.Scope) (path : String) : Array Token → Na
       (tail : Walk codes path ts body.stop (scope i levels) xs) :
       Walk codes path ts i levels (chunks ++ xs)
 
-inductive Copies (codes : Frame.Family.Scope) (path : String) : Pattern → List (Array String × Nat) → List Token → Prop
+inductive Copies : Frame.Family.Scope → String → Pattern → List (Array String × Nat) → List Token → Prop
   | nil : Copies codes path p [] []
-  | cons (bind : p.Binds row.1 bound) (nested : Expansion codes path (bound.push p.marker) body)
+  | cons (bind : p.Binds row.1 bound)
+      (nested : Expansion (Frame.Family.Scope.withRow codes p.names row.1) path (bound.push p.marker) body)
       (more : Copies codes path p rest tail) :
       Copies codes path p (row :: rest) (p.block codes row.2 body ++ tail)
 end

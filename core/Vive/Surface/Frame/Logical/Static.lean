@@ -143,7 +143,7 @@ def walkWithQueries (tables : Family.Scope) (path : String) (tokens : Array Toke
       let template := rowTemplate source
       let rows ← selection.rows.zipIdx.foldlM (fun (acc : Expanded) (row,n) => do
         let bound := bindRow selection.names row (body.shift+removed) template
-        let nested ← expandWithQueries tables path (bound.push tokens.back!)
+        let nested ← expandWithQueries (tables.withRow selection.names row) path (bound.push tokens.back!)
         let tokens := enclose acc.tokens anchor splice nested.tokens outer n
         return ({acc with tokens} : Expanded).merge nested.queries) {tokens := out,queries}
       if rows.queries.isEmpty then walkWithQueries tables path tokens body.stop active rows.tokens
