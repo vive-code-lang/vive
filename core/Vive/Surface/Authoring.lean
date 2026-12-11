@@ -4,8 +4,7 @@ import Vive.Surface.Authoring.Sites
 import Vive.Surface.Ownership.Reports
 import Vive.Surface.Authoring.Context
 import Vive.Surface.Driver.FrameInput
-import Vive.Surface.Driver.Interface
-import Vive.Surface.Program
+import Vive.Surface.Driver.Module
 
 namespace Vive.Surface.Authoring
 open Lean
@@ -91,14 +90,7 @@ def request (operation : String) (obj : Json) : IO Json := do
     return Json.null
   if operation != "authoring-context" && operation != "authoring-sites" then return ← parseRequest operation obj
   let path ← Driver.stringField obj "path"
-  let options : Program.LoadOptions := {
-    provider := (Driver.string? obj "provider").map System.FilePath.mk
-    providerInterface := Driver.field? obj "providerInterface"
-    source := Driver.string? obj "source"
-    files := ← IO.ofExcept <| fileOverrides obj
-    profile := Driver.string? obj "profile"
-    providerOptions := (Driver.field? obj "providerOptions").getD .null
-    features := (Driver.field? obj "features").getD .null }
+  let options ← IO.ofExcept (Driver.moduleOptions obj)
   if enabled obj "snapshot" then return ← snapshotContext path obj options
   let prog ← if let some topology := Driver.field? obj "capture" then do
     let captured ← IO.ofExcept <| fromJson? topology
@@ -109,7 +101,7 @@ def request (operation : String) (obj : Json) : IO Json := do
     let mut names := {}
     for (n,org) in prog.linked.origins.toList do
       if unit.label == org.label then names := names.insert org.name n
-    return sites unit prog.checked prog.ownership names (Driver.string? obj "entry")
+    return sites unit.parsed prog.checked prog.ownership names (Driver.string? obj "entry")
       ((Driver.string? obj "sourceName").getD unit.label)
   context prog obj
 
