@@ -30,6 +30,40 @@ class Recipe:
         return Recipe(header, list(map(term, records)), list(map(term, bodies)))
 
 
+class Reads:
+    """Validate a plan against the exact definitions it read on the preceding link."""
+
+    def __init__(self, store, key, base, bodies, located, debug):
+        self.store, self.key, self.base = store, key, base
+        self.bodies, self.debug = bodies, debug
+        # Loop profiles and bounds remarks need physical sites but share a
+        # non-debug link plan with ordinary builds.
+        self.sites = located and not debug
+        prior = store.json("plan-reads", key, {})
+        self.versions = prior.get("versions")
+        observed = prior.get("sites") if self.sites else self.versions
+        self.valid = False
+        self.changed = None
+        if prior.get("base") == base and observed is not None:
+            changed = {name for name, v in observed.items() if self.version(name, located) != v}
+            self.valid = not changed
+            if changed <= bodies.keys():
+                self.changed = changed
+
+    def version(self, name, located):
+        body = self.bodies.get(name)
+        if body and located:
+            return [*body, self.store.expected("body", encode([body[0], name]))]
+        return body
+
+    def save(self, names):
+        self.versions = {n: self.version(n, self.debug) for n in names}
+        receipt = dict(base=self.base, versions=self.versions)
+        if self.sites:
+            receipt["sites"] = {n: self.version(n, True) for n in names}
+        self.store.save("plan-reads", self.key, encode(receipt))
+
+
 class Recipes:
     """Keep the plan's shared terms, with private slots for each link target."""
 
