@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.BitClosure
+import Vive.Core.DeferredIndex
 import Vive.Core.IR.ControlFlow
+import Vive.Core.Check.SlotNames
 import Vive.Core.Check.LoanLiveness.Uses
 
 /-! Track scoped positions forward, then close backward demands over surviving parents. -/
@@ -9,11 +11,11 @@ namespace Vive.Core.Check.LoanLiveness
 open BitMask (bit)
 
 def parentsOf (slots : Array Slot) (info : Array Uses) : Array (List Nat) := Id.run do
-  let byName := Std.HashMap.ofList ((slots.toList.map (·.name)).zipIdx.reverse)
+  let byName := deferredIndex fun _ => SlotNames.build slots
   let mut parents := Array.replicate slots.size []
   for (s,i) in slots.toList.zipIdx do
     for n in s.roots do
-      if let some j := byName[n]? then parents := parents.modify i (j :: ·)
+      if let some j := byName.get[n]? then parents := parents.modify i (j :: ·)
   for u in info do
     for (child,parent) in u.parents do parents := parents.modify child (parent :: ·)
   return parents
@@ -121,9 +123,13 @@ def localLoans (d : Proc) (slots : Array Slot) := slots.toList.zipIdx.filterMap 
 def restrictParents (tracked : BitMask) (parents : Analysis.Links) : Analysis.Links :=
   parents.mapIdx fun i roots => if tracked.contains i then roots.filter tracked.contains else []
 
+/-- Keep the shared empty edge for operations that preserve their inputs. -/
+@[inline] def Edge.narrow (tracked : BitMask) : Edge → Edge
+  | e@⟨written,live⟩ =>
+    if written == 0 && live == 0 then e else ⟨written &&& tracked, live &&& tracked⟩
+
 def Uses.narrow (tracked : BitMask) (u : Uses) : Uses :=
-  let narrow := fun (e : Edge) => {written := e.written &&& tracked, live := e.live &&& tracked : Edge}
-  {u with read := u.read &&& tracked, yes := narrow u.yes, no := narrow u.no}
+  {u with read := u.read &&& tracked, yes := u.yes.narrow tracked, no := u.no.narrow tracked}
 
 /-- Children can keep a local loan alive. Resolve the parent links of
     those children, then restrict masks and links to the tracked values. -/
