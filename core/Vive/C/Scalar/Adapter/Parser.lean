@@ -56,7 +56,7 @@ def adapterBody (name : String) (params : List Variable) (rest : Tokens) : Optio
   let (checks, rest) := checks {names := inputs.map Variable.name} rest
   let ((slot,target),rest) ← singleResult rest
   guard (out.pointer && slot.ty == out.ty && Lexer.identifier target && name != target)
-  guard ((target :: slot.name :: params.map Variable.name).Nodup)
+  guard (allDistinct (target :: slot.name :: params.map Variable.name))
   let (passed, rest) ← arguments inputs rest
   let .symbol "&" :: .name tmp :: .symbol ")" :: .symbol ")" :: rest := rest | none
   guard (tmp == slot.name)

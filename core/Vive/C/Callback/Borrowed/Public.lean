@@ -47,7 +47,7 @@ private def pointer (u : TranslationUnit) (text : String) : Option Public := do
   let (sym,[a,b],.symbol "{" :: ts) ← Scalar.Parser.functionHeadWith (Callback.Parser.formal false) ts | none
   guard (a.ty.immutable && a.ty.pointer && b.ty == stageType)
   let ty := a.ty.base
-  guard ((sym :: ty :: a.name :: b.name :: Views.Guards.helpers).Nodup)
+  guard (allDistinct (sym :: ty :: a.name :: b.name :: Views.Guards.helpers))
   geometry u ty
   let (tests,rest) ← tests_ ty a.name b.name ts
   let adapter ← Scalar.Parser.adapterBody sym [⟨.u64,a.name,false⟩,⟨.u64,b.name,true⟩] rest

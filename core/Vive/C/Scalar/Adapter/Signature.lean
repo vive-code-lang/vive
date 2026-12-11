@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Function
+import Vive.Identifier
 
 /-! Public wrappers return a status or a guarded result struct.
     Scalar, view, object and mapped wrappers supply different parameter
@@ -35,7 +36,7 @@ def declaration (text : String) : Option (Option ResultType × Tokens) := do
   let tokens ← Lexer.tokenize (String.intercalate "\n" header)
   let .name "struct" :: .name tag :: .symbol "{" :: .name "bool" :: .name "ok" :: .symbol ";" :: rest := tokens | none
   let (fields,[.symbol "}", .symbol ";"]) := localDecls rest | none
-  guard (Lexer.identifier tag && decide (("ok" :: fields.map Variable.name).Nodup))
+  guard (Lexer.identifier tag && allDistinct ("ok" :: fields.map Variable.name))
   return (some ⟨macroName,tag,fields⟩, ← Lexer.functionTokens (String.intercalate "\n" body))
 
 /-- A struct result must be the one guarded for this symbol. -/

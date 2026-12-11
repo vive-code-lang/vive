@@ -94,7 +94,7 @@ def body (decl : Option ResultType) (name : String) (params : List Variable) (ts
   guard (vars.length == ys.length && (xs ++ ys ++ vars).all (·.ty == .u64))
   guard (call.target != name && call.status == .nonzero && call.supplied inputs)
   let names := call.target :: inputs ++ (ptrs ++ vars).map Variable.name
-  guard (("vv_byte_range_valid" :: "vv_byte_ranges_overlap" :: names).Nodup)
+  guard (allDistinct ("vv_byte_range_valid" :: "vv_byte_ranges_overlap" :: names))
   let passed := xs.zipWith (fun v arg => {v with pointer := arg.pointer}) call.actuals
   guard (publication decl ys vars (← decline decl ts))
   return ⟨name,passed,outputs,decl.map (·.tag),tests,regions,call.target⟩

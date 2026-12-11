@@ -45,7 +45,7 @@ private def distinct (head : Signature) (locals cached : List String) (call : Sc
   let reserved := Views.Guards.helpers ++ ["vv_addr_range","vv_slice","vv_bytes","vv_mutbytes","size_t","uintmax_t","SIZE_MAX"]
   let args := head.inputs.flatMap Input.names
   let ptr := if head.result.isSome then [] else head.outputs.map Variable.name
-  decide ((head.name :: call.target :: args ++ ptr ++ locals ++ cached ++ call.staged.map Variable.name ++ reserved).Nodup)
+  allDistinct (head.name :: call.target :: args ++ ptr ++ locals ++ cached ++ call.staged.map Variable.name ++ reserved)
 
 def parse (kinds : List Kind) (text : String) : Option Wrapper := do
   let (head,ts) ← signature kinds text

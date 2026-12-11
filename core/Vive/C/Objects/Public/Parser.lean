@@ -67,7 +67,7 @@ def parse (reg : Registry) (text : String) : Option Wrapper := do
   let (call,end_) ← Scalar.Parser.Tuple.caller ts
   let temps := call.staged
   let names := [name,call.target] ++ params.flatMap Formal.names ++ defs ++ ids ++ temps.map Scalar.Variable.name
-  guard (decide (names ++ reserved).Nodup)
+  guard (allDistinct (names ++ reserved))
   guard (temps.map Scalar.Variable.ty == outputs.map Scalar.Variable.ty && call.supplied operands)
   guard (Scalar.Parser.Tuple.publication none outputs temps (← Scalar.Parser.Tuple.decline none end_))
   return ⟨name,call.target,params.map Formal.shape,call.actuals.map Scalar.Actual.pointer,slices,shape,tests,call.status⟩
