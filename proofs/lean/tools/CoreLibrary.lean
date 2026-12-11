@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.JsonOutput
 import ViveProofs.Libraries.Authored.Client.Certificate
 
 /-! One JSON line per captured authored library. A directory
