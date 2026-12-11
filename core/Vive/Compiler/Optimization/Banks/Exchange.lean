@@ -7,7 +7,6 @@ namespace Vive.Compiler.Optimization.Banks
 open Core Reference Scheduler
 open Interleaving (hit)
 variable {a b : Context} {s : Slots} {ls rs : Rows} {src dst : Nat}
-private instance : Inhabited System.Row := ⟨System.Row.empty 0⟩
 
 def swapped (ls : Rows) (src dst : Nat) := (ls.set! src ls[dst]!).set! dst ls[src]!
 

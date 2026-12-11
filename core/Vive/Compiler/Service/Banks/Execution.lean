@@ -61,9 +61,7 @@ theorem launched (ins : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart 
   simp only [site,l,r,Except.bind,pure,Except.pure,bind] at ran
   split at ran <;> try contradiction
   cases ran
-  refine ⟨_,_,passing _ _ lh,passing _ _ rh,?_⟩
-  rw [←CallSlots.gather_eq,←CallSlots.gather_eq]
-  exact launching _ _ _ _ _
+  exact ⟨_,_,passing _ _ lh,passing _ _ rh,launching _ _ _ _ _⟩
 
 theorem joined (l : s.left.slots.length ≤ lb.size) (r : s.right.slots.length ≤ rb.size)
     (ran : Scheduler.step p cfg policy tick w
@@ -73,7 +71,7 @@ theorem joined (l : s.left.slots.length ≤ lb.size) (r : s.right.slots.length �
   simp only [Scheduler.step,Scheduler.visit] at ran
   obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   cases ran
-  rw [returning _ _ _ l,returning _ _ _ r,←CallSlots.restore_eq,←CallSlots.restore_eq]
+  rw [returning _ _ _ l,returning _ _ _ r]
   exact ⟨rfl,rfl⟩
 
 theorem called (ins : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts ids ws) y n))
@@ -94,9 +92,7 @@ theorem called (ins : a.frame.proc.code[a.frame.pc]? = some (.step (.call name t
   simp only [List.length_cons,Nat.add_one_ne_self,beq_iff_eq,Bool.and_eq_true,and_false,if_false,pure_bind] at ran
   obtain ⟨⟨_,_⟩,_,ran⟩ := Result.bind_ok ran
   cases ran
-  refine ⟨_,passing _ _ valid,?_⟩
-  rw [←CallSlots.gather_eq]
-  exact entering _ _ _
+  exact ⟨_,passing _ _ valid,entering _ _ _⟩
 
 theorem returned (ins : a.frame.proc.code[a.frame.pc]? = some (.ret tag))
     (stack : a.stack = k::ks) (saved : a.saved = caller::ss) (size : caller.actuals.length ≤ a.banks.size)
@@ -105,7 +101,7 @@ theorem returned (ins : a.frame.proc.code[a.frame.pc]? = some (.ret tag))
   simp only [Scheduler.active,Scheduler.advanceFrame,hit ins,Scheduler.allocation?,Machine.advance,ins,stack,saved,pure_bind] at ran
   obtain ⟨_,_,ran⟩ := Result.bind_ok ran
   cases ran
-  rw [returning _ _ _ size,←CallSlots.restore_eq]
+  rw [returning _ _ _ size]
   exact ⟨rfl,rfl⟩
 
 end Vive.Compiler.Service.Banks.Execution
