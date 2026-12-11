@@ -114,6 +114,18 @@ private def providerReply [ToJson α] (file : FilePath) : Except String α → I
   | .ok value => pure (toJson value)
   | .error why => throw <| IO.userError (CoreRejection.declarations file why).compress
 
+/-- Native line tables use the resolved files and original worker names.
+    Portable Core emission keeps the module labels. -/
+private def debugInput (p : Program) (input : Export.Input) : Export.Input := Id.run do
+  let paths := Std.HashMap.ofList p.graph.logicalFiles.toList
+  let locate := fun (line : Source.Line) => {line with file := line.file.map fun f => paths.getD f f}
+  let mut names : Std.HashMap String String := {}
+  for (name,symbol) in input.symbols do
+    if let some origin := p.linked.origins[name]? then names := names.insert symbol origin.name
+  let procedures := input.procedures.map fun d =>
+    {d with sourceName? := names[Export.nameOf d]?, header := locate d.header, body := d.body.map locate}
+  return {input with procedures, index := none}
+
 private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptions)
     (graph : ModuleGraph) (session? : Option Core.Declarations.Session) (mapped : Bool) : IO Json := do
   let buffers ← providerBuffers (FilePath.mk graph.modules[0]!.path) opts.files
@@ -157,11 +169,13 @@ private def handleValues (path op : String) (r : Json) (opts : Program.LoadOptio
     let words ← IO.ofExcept <| boundWords types fn args
     let dir ← if op == "emit-core" then outputDir r else IO.currentDir
     let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (some dir)
-    let prod ← IO.ofExcept <| Export.bindWords input words
+    let debug := if op == "build" then debugInfo? r else none
+    let input := if debug.isSome then debugInput p input else input
+    let prod ← IO.ofExcept <| Export.bindWords input words (if debug.any (·.stepping) then .shared else .inline)
     if op == "emit-core" then return productJson prod mapped
     let checked ← checkExecutableProduct prod buffers
     let result ← if op == "run" then IO.ofExcept (runCore checked types fn.result)
-      else buildCore checked (← stringField r "output") ((string? r "opt").getD "2")
+      else buildCore checked r
     return executionJson r prod result
   | _ => throw <| IO.userError s!"unknown native Surface request {op}"
 
