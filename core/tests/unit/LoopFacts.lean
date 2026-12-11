@@ -72,7 +72,8 @@ private def joinedOK : Bool := Id.run do
   let p := joined 2
   let info := discover p
   let decisions := (SSA.WordFacts.decisions (SSA.WordFacts.contextOf p #[none,none,some 1])).run' {}
-  let f := (Definitions.build p (.standalone p) info decisions).facts info.regions[0]!
+  let defs := (Definitions.build p (.standalone p) info).resolve info decisions
+  let f := defs.facts info.regions[0]!
   return f.guards.isEmpty && f.trip.any (·.step == 1) && f.accesses.isEmpty
 
 -- The comparison sees the already decremented counter. One lap is mandatory.

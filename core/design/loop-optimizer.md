@@ -68,6 +68,13 @@ When following an entry condition back through a join, the planner
 by the condition. Each lookup equals the corresponding entry in
 the simultaneous transfer.
 
+[Analysis](../Vive/Core/Optimize/Loops/Plan.lean) keeps the original
+access sites and effects before applying resolved comparisons for
+selection. A proof ties this index to the checked worker, its regions
+and effect plan. Ordered validation reconstructs loop facts from that
+index and the candidate’s guards. It does not inherit the scheduler’s
+branch decisions.
+
 Loop facts, entry checks and schedule validation share a slot array
 for each worker. Lane and affine candidates also use it during selection.
 The [indexed frame](../Vive/Core/SlotTable.lean) carries a proof that
@@ -1318,7 +1325,8 @@ during an iteration, including a callback followed by a fault.
 If a helper shrinks a buffer only on refusal and refusal exits the loop,
 the successful continuation still has its original length. If refusal
 rejoins the loop, the next access needs a new bound. The first ordering
-`barrier` identifies the operation that constrains motion.
+`barrier` identifies the operation that constrains motion. A call that
+might never return can be a barrier even when its footprint is empty.
 [Region effects](../Vive/Core/Optimize/Loops/Effects.lean) ·
 [Host projections](../Vive/HostView/ABI.lean)
 
