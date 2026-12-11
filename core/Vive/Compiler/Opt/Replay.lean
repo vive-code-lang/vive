@@ -74,9 +74,10 @@ def Snapshot.Linked.admit (linked : Snapshot.Linked) (frames : Array Frame) : Re
   let result ← Core.check {records := graph.records,procs}
   unless graph.residentEdits = result.residentEdits do
     throw "resident call admission depends on linked declarations; edit the module and use opt refresh"
+  let reader := result.instanceReader
   for p in graph.procs do
     unless edits.contains p.decl.name do
-      let other ← result.procedure p.decl.name
+      let other ← reader.procedure p.decl.name
       unless p.code = other.code do
         throw s!"{p.decl.name}: readmission changed an untouched worker; edit the linked declaration"
   return {program := result, name := linked.entry.name}
