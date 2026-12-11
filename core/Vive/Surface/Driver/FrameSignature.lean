@@ -109,10 +109,10 @@ private def templateParameter (f : TemplateFormal) : Json :=
     | .fallback value => [("default",toJson value)]
 
 private def groupParameters (inputs : PublishedInputs) : Array Json :=
-  let schema := (⟨inputs.val, [], []⟩ : Logical.Ports).schema {}
+  let known := Logical.indexPlaces inputs.val
   let paths : Paths := .ofList ((Logical.Schema.inputPaths? inputs.val).getD [])
   inputs.val.toArray.map fun p =>
-    let (name,ty) := display paths p.name (schema.annotation p)
+    let (name,ty) := display paths p.name (Logical.Schema.resolveType known p)
     let opened := match p.opening?.map (·.names) with
       | some (.fields xs) => [("opens",toJson xs)]
       | _ => []
