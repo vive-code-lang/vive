@@ -40,13 +40,13 @@ def workerSymbol (records : List Record) (p : CheckedProc) (i : ProcInstance) (p
   workerPrefix ++ Identifier.sequence (p.decl.linkageOrigin.getD p.decl.origin :: i.name :: (types ++ providers))
 
 /-- Direct method bindings and selected callees of a typed worker. -/
-def providerSite (p : Checked) (procedures : Std.HashMap String CheckedProc)
+def providerSite (p : Checked) (methods : MethodReader) (procedures : Std.HashMap String CheckedProc)
     (symbols : Std.HashMap ProcInstance String) (source : ProcInstance × String) :
     Result (Dependencies.Row (List String)) := do
   let (i,name) := source
   let calls ← procedures[i.name]!.calleesAt i.types
   let (callees,own) ← calls.foldlM (init := ([],[])) fun (callees,own) call => do
-    let chosen ← p.selectMethod call
+    let chosen ← methods.selectMethod call
     let own := if call == chosen then own else workerSymbol p.records procedures[chosen.name]! chosen :: own
     return (symbols[chosen]! :: callees,own)
   return ⟨name,callees,Analysis.unique own⟩
@@ -59,7 +59,7 @@ def selectedProviders (p : Checked) (named : List (ProcInstance × String)) :
   if p.methods.isEmpty then return {}
   let procedures := p.proceduresByName
   let symbols := Std.HashMap.ofList named
-  Dependencies.names.analyzeM named (providerSite p procedures symbols)
+  Dependencies.names.analyzeM named (providerSite p (p.methodReader named.length) procedures symbols)
 
 /-- On ordinary bodies, retained words already have a closed forwarding
     certificate. Specializations and published leaves need their own checks. -/
