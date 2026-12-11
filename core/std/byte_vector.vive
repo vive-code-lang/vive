@@ -34,7 +34,7 @@ fn from_bytes edit src:bytes -> vec
     u8.from_word byte value else held
     buffer.put data byte else held
     drop(value)
-    i += 1
+    i++
   pack vec data size
   return
   held:
@@ -113,7 +113,7 @@ private fn pair_position edit part val first second reverse -> at
   rank = starts - anchor
   select.nz rank reverse rank anchor
   guard rank > used else masks
-  rank -= 1
+  rank--
   used .= max(rank)
   masks:
   left = first * 0x0101010101010101
@@ -136,7 +136,7 @@ private fn pair_position edit part val first second reverse -> at
   value = part.u16be[pos]
   guard value != expected else found
   drop(value)
-  used += 1
+  used++
   goto scan
   found:
   return pos
@@ -251,8 +251,8 @@ fn vector_write(..ByteRead, edit out:mutbytes, offset)
   byte = part.u8[i]
   bytes.store out pos byte ?
   drop(byte)
-  i += 1
-  pos += 1
+  i++
+  pos++
   goto tail
   ready:
   drop(part)
@@ -488,7 +488,7 @@ fn equal_range edit left:ref<ByteVector> val start edit right:ref<ByteVector> va
     y = b.u8[i]
     guard x == y else different
     drop x, y
-    i += 1
+    i++
     goto next
     different:
     equal = 0
@@ -522,7 +522,7 @@ fn make_ascii_case_range edit vec val first stop upper
       u8.from_word byte raw else refused
       buffer.exchange data i byte else unplaced
       drop byte, raw
-      i += 1
+      i++
     return
     unplaced:
     drop(byte)

@@ -101,14 +101,14 @@ fn str_step_boundary ..Text val index reverse -> next
       goto found
       scan_right:
       drop(byte)
-      pos += 1
+      pos++
       guard pos != stop else found
       string_byte text pos byte?
       tag = byte & 192
       guard tag == 128 -> scan_right, found
     guard first < pos
     left:
-    pos -= 1
+    pos--
     guard pos != first else found
     string_byte text pos byte?
     guard byte & 192 == 128 else found
@@ -309,8 +309,8 @@ fn char_indices_next: char_indices_next_signature
       string_byte text pos byte?
       byte &= 63
       code = code << 6 | byte
-      pos += 1
-      tails -= 1
+      pos++
+      tails--
     utf8_scalar_from_word code scalar ?
     index = front - start
     front = pos
@@ -327,7 +327,7 @@ fn char_indices_next_back: char_indices_next_signature
     shift = acc = 0
     goto classify
     previous:
-    pos -= 1
+    pos--
     string_byte text pos byte?
     classify:
     if (byte & 192) == 128
