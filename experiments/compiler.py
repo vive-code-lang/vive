@@ -393,22 +393,65 @@ def compile_source(source):
     return check(functions)
 
 
-@functools.lru_cache(maxsize=1)
+@functools.cache
+def rust_sysroot(rustc):
+    return Path(subprocess.check_output([rustc, '--print', 'sysroot'], text=True).strip())
+
+
+def rust_linker(name):
+    rustc = shutil.which('rustc')
+    if rustc:
+        paths = rust_sysroot(rustc).glob(f'lib/rustlib/*/bin/{name}')
+        return next(map(str, paths), None)
+
+
+@functools.cache
 def elf_linker():
-    found=shutil.which('ld.lld')
-    if found:return found
-    if shutil.which('rustc'):
-        sysroot=Path(subprocess.check_output(['rustc','--print','sysroot'],text=True).strip())
-        found=list(sysroot.glob('lib/rustlib/*/bin/gcc-ld/ld.lld'))
-        if found:return str(found[0])
-    return None
+    return shutil.which('ld.lld') or rust_linker('gcc-ld/ld.lld')
 
 
 def native_link_flags():
-    flags=['-Wl,--gc-sections','-Wl,--build-id=none','-Wl,-z,relro,-z,now']
-    linker=elf_linker()
-    if linker:flags.append('-fuse-ld='+linker)
+    flags = ['-Wl,--gc-sections', '-Wl,--build-id=none', '-Wl,-z,relro,-z,now']
+    linker = elf_linker()
+    if linker:
+        flags.append('-fuse-ld=' + linker)
     return flags
+
+
+def wasm_link_flags(output, exports):
+    flags = ['--target=wasm32', '-nostdlib', '-Wl,--no-entry']
+    linker = shutil.which('wasm-ld')
+    if not linker and (lld := rust_linker('rust-lld')):
+        linker = output.parent.resolve() / 'toolchain/wasm-ld'
+        linker.parent.mkdir(exist_ok=True)
+        if not linker.exists():
+            linker.symlink_to(lld)
+    if linker:
+        # Keep the symlink name. LLD selects its driver from the executable name.
+        flags.append(f'-fuse-ld={Path(linker).absolute()}')
+    return flags + ['-Wl,--export=bl_fn_' + name for name in exports]
+
+
+def compile_artifact(clang, source, output, flags, levels):
+    attempts = {}
+    for level in levels:
+        path = output if len(levels) == 1 else output.with_name(f'{output.stem}.opt{level[2:]}{output.suffix}')
+        command = [clang, '-std=gnu11', '-fno-strict-aliasing', '-fno-fast-math',
+                   '-ffunction-sections', '-fdata-sections', level, *flags, str(source), '-o', str(path)]
+        started = time.perf_counter()
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode:
+            raise Diagnostic('T002', result.stderr.strip())
+        attempts[path] = dict(optimization=level, bytes=path.stat().st_size,
+                              seconds=time.perf_counter() - started, command=command)
+
+    # Insertion order breaks ties in favor of the first level.
+    winner = min(attempts, key=lambda path: attempts[path]['bytes'])
+    if winner != output:
+        staged = output.with_name(output.name + '.staged')
+        shutil.copy2(winner, staged)
+        staged.replace(output)
+    return attempts[winner], list(attempts.values())
 
 
 def default_output(source, target):
@@ -427,66 +470,43 @@ def build_program(functions, target, profile, output, exports=None, unwind_table
     if exports is None:
         exports = functions.public_exports
     if exports is not None:
-        exports=sorted(set(exports))
-        missing=set(exports)-{f['name'] for f in functions if not f.get('internal')}
-        if missing:raise Diagnostic('T004','Unknown export: '+', '.join(sorted(missing)))
+        requested = set(exports)
+        missing = requested - {f['name'] for f in functions if not f.get('internal')}
+        if missing:
+            raise Diagnostic('T004', 'Unknown export: ' + ', '.join(sorted(missing)))
+        exports = sorted(requested)
+    names = exports if exports is not None else [f['name'] for f in functions]
     clang = shutil.which('clang')
     if not clang:
         raise Diagnostic('T001', 'Clang is required for the feasibility bridge')
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    c_path = output.with_suffix('.c'); c_path.write_text(emit(functions,exports))
-    flags = {'dev': ['-O0', '-g'], 'size': ['-Oz', '-Wl,--strip-all'], 'speed': ['-O3', '-Wl,--strip-all']}[profile]
-    command = [clang, '-std=gnu11', '-fno-strict-aliasing', '-fno-fast-math', '-ffunction-sections', '-fdata-sections'] + flags
-    if exports is not None:command+=['-fvisibility=hidden']
+    c_path = output.with_suffix('.c')
+    c_path.write_text(emit(functions, exports))
+
+    levels = {'dev': ('-O0',), 'speed': ('-O3',),
+              'size': ('-O3', '-Os', '-Oz') if target == 'native' else ('-Oz',)}[profile]
+    flags = ['-g' if profile == 'dev' else '-Wl,--strip-all']
+    if exports is not None:
+        flags.append('-fvisibility=hidden')
     if target == 'wasm':
-        command += ['--target=wasm32', '-nostdlib', '-Wl,--no-entry']
-        linker = shutil.which('wasm-ld')
-        if not linker and shutil.which('rustc'):
-            sysroot = subprocess.check_output(['rustc', '--print', 'sysroot'], text=True).strip()
-            candidates = list(Path(sysroot).glob('lib/rustlib/*/bin/rust-lld'))
-            if candidates:
-                linker = output.parent.resolve() / 'toolchain/wasm-ld'
-                linker.parent.mkdir(exist_ok=True)
-                if not linker.exists():
-                    linker.symlink_to(candidates[0])
-        if linker:
-            # Keep the symlink name. LLD selects its driver from the executable name.
-            command.append(f'-fuse-ld={Path(linker).absolute()}')
-        command += ['-Wl,--export=bl_fn_' + name for name in (exports if exports is not None else [f['name'] for f in functions])]
+        flags += wasm_link_flags(output, names)
+        linker_policy = 'wasm'
+        unwind_tables = 'not-applicable'
     else:
-        command += ['-shared', '-fPIC', '-nostdlib'] + native_link_flags()
-        command += ['-funwind-tables','-fasynchronous-unwind-tables'] if unwind_tables=='keep' else ['-fno-unwind-tables','-fno-asynchronous-unwind-tables']
-    command += [str(c_path), '-o', str(output)]
-    attempts=[]
-    if target=='native' and profile=='size':
-        # Release-only bounded search; parse and check once. Do not assume Oz
-        # produces the smallest linked artifact. At equal bytes prefer O3/Os.
-        candidates=[]
-        for optimization in ('-O3','-Os','-Oz'):
-            candidate=output.with_name(output.stem+'.opt'+optimization[2:]+output.suffix)
-            invocation=[optimization if arg=='-Oz' else arg for arg in command]
-            invocation[-1]=str(candidate)
-            started=time.perf_counter();result=subprocess.run(invocation,capture_output=True,text=True)
-            if result.returncode:raise Diagnostic('T002',result.stderr.strip())
-            attempts.append(dict(optimization=optimization,bytes=candidate.stat().st_size,
-                                 seconds=time.perf_counter()-started,command=invocation))
-            candidates.append(candidate)
-        selected=min(range(len(candidates)),key=lambda i:(attempts[i]['bytes'],i))
-        staged=output.with_name(output.name+'.staged')
-        shutil.copy2(candidates[selected],staged);staged.replace(output)
-        command=attempts[selected]['command']
-    else:
-        started=time.perf_counter();result=subprocess.run(command,capture_output=True,text=True)
-        if result.returncode:raise Diagnostic('T002',result.stderr.strip())
-        attempts.append(dict(optimization=next(arg for arg in command if arg.startswith('-O')),
-                             bytes=output.stat().st_size,seconds=time.perf_counter()-started,command=command))
-    return dict(artifact=str(output), bytes=output.stat().st_size, target=target, profile=profile, command=command,
-                implementation='numeric-domain-subset-v1' if functions.domains else 'arithmetic-feasibility-subset-v2', generated_c=str(c_path),
-                exports=exports if exports is not None else [f['name'] for f in functions],
-                backend_attempts=attempts,selection='smallest linked bytes; equal-size preference O3, Os, Oz' if target=='native' and profile=='size' else 'fixed optimization level',
-                unwind_tables=unwind_tables if target=='native' else 'not-applicable',
-                linker_policy='lld' if target=='native' and elf_linker() else ('system' if target=='native' else 'wasm'))
+        flags += ['-shared', '-fPIC', '-nostdlib'] + native_link_flags()
+        flags += (['-funwind-tables', '-fasynchronous-unwind-tables'] if unwind_tables == 'keep'
+                  else ['-fno-unwind-tables', '-fno-asynchronous-unwind-tables'])
+        linker_policy = 'lld' if elf_linker() else 'system'
+
+    winner, attempts = compile_artifact(clang, c_path, output, flags, levels)
+    selection = ('smallest linked bytes; equal-size preference O3, Os, Oz' if len(levels) > 1
+                 else 'fixed optimization level')
+    implementation = 'numeric-domain-subset-v1' if functions.domains else 'arithmetic-feasibility-subset-v2'
+    return dict(artifact=str(output), bytes=winner['bytes'], target=target, profile=profile,
+                command=winner['command'], implementation=implementation, generated_c=str(c_path),
+                exports=names, backend_attempts=attempts, selection=selection,
+                unwind_tables=unwind_tables, linker_policy=linker_policy)
 
 
 def run(source_path, value=10, entry='kernel', profile='size'):
