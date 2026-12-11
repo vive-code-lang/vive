@@ -74,7 +74,8 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
     if args.action == "signature":
         header = images.header(root)
         query = dict(identity=root.identity, logical=header.get("logical", {}), entry=args.entry,
-                     templates=header.get("templates", []))
+                     templates=header.get("templates", []),
+                     frames=signature_frames(root.identity, header, args.entry))
         return session.query("signature", query), None
     if args.action == "interface":
         header = images.header(root)
@@ -103,6 +104,22 @@ def build(args, packages, store, work, compiler, compiler_id, wheel):
         query["entryRanges"] = images.header(root).get("entryRanges", {}).get(name, [])
         return session.query(args.action, query), None
     return args.native.NativeBuild(session, args, project, data).run()
+
+
+def signature_frames(identity, header, entry):
+    """Select admitted physical headers by their public source names."""
+    modules = [m for m in header.get("logical", {}).values() if m["package"] == identity]
+    if modules:
+        selected = {symbol for m in modules for name, symbol in m["core"].items()
+                    if not entry or entry == m["module"] + "." + name}
+    else:
+        signatures = (m["signature"] for m in header["members"])
+        selected = {s["name"] for s in signatures if not s["isPrivate"] and not s["isMethod"]
+                    and (not entry or s["name"] == entry)}
+    if not selected:
+        return []
+    return [d for file in header["headers"] if file["file"].startswith(identity + "/")
+            for d in file["declarations"] if d["procedure"] and d["procedure"]["name"] in selected]
 
 
 def build_target(args, root, name, entry):

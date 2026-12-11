@@ -7527,7 +7527,7 @@ For a scalar signature, the [binding theorem](../../proofs/lean/ViveProofs/Wire/
 #### Inspect a package's public callables
 
 <a id="s-tool-002"></a>
-**S-TOOL-002 - Checked package signatures.** From the repository root, run `./vive package signature ROOT [--entry MODULE.MEMBER]` on a source package directory or its root `.vpkg` archive. The report describes public logical Surface functions in that package, including required numeric schemes. The query MUST admit the package and decode every logical module before selecting entries. Each map key must match its module's canonical origin. Missing or malformed [required definitions](#s-infer-005) invalidate even a query for a different member. Dependency and cache checks apply to both forms of input.
+**S-TOOL-002 - Checked package signatures.** From the repository root, run `./vive package signature ROOT [--entry MODULE.MEMBER]` on a source package directory or its root `.vpkg` archive. The report describes public logical Surface functions, required numeric schemes and public procedures with an admitted frame in that package. Use the module-qualified name, or the procedure name in a package without logical modules. The query MUST admit the package and decode every logical module before selecting entries. Each map key must match its module's canonical origin. Missing or malformed [required definitions](#s-infer-005) invalidate even a query for a different member. Dependency and cache checks apply to both forms of input.
 
 `templates` describes the root package's published declarations in the same
 form as the file query. Use an unqualified template name to select it. This
@@ -7541,10 +7541,11 @@ A nonempty checked effect bound appears as `effects`. A package row reports the 
 | Selection | Result |
 | --- | --- |
 | Private member or finalizer, even if malformed metadata marks the finalizer public | `S_VISIBILITY` |
-| Unknown name or unqualified procedure name | `S_SIGNATURE` |
-| Physical Core export without a logical member | `S_UNSUPPORTED`. Use the source signature query for the procedure. |
+| Unknown name or missing module qualifier | `S_SIGNATURE` |
+| Public Core procedure with its checked header | A frame row with the original location, entry, exits and example calls |
+| Physical export in a logical-only projection without its checked header | `S_UNSUPPORTED` |
 
-[Signature projection](../../core/Vive/Surface/Package/Signature.lean) · [Design](../tests/queries/package-signatures/DESIGN.md) · [Expected reports](../tests/queries/package-signatures/EXPECTED.json) · [Effect cases](../tests/queries/package-signatures/EFFECTS.md) · [Recorded checks](../tests/queries/package-signatures/QUALIFIED.md)
+[Package query](../../core/Vive/Compiler/Package/Signature.lean) · [Logical projection](../../core/Vive/Surface/Package/Signature.lean) · [Design](../tests/queries/package-signatures/DESIGN.md) · [Expected reports](../tests/queries/package-signatures/EXPECTED.json) · [Effect cases](../tests/queries/package-signatures/EFFECTS.md) · [Recorded checks](../tests/queries/package-signatures/QUALIFIED.md)
 
 The [package query theorem](../../proofs/lean/ViveProofs/Signatures.lean) identifies every requested public row, its original module and its compact fields. The [required-definition proof](../../proofs/lean/ViveProofs/Signatures/DecodeRequired.lean) follows each embedded body through the ordinary parser and numeric checker before selection. For two admitted logical maps with unique names, [visible agreement](../../proofs/lean/ViveProofs/Signatures/Agreement.lean) transfers a successful reply when the requested public metadata and visibility agree.
 

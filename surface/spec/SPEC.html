@@ -7616,7 +7616,7 @@ mode mismatch identifies the formal and the required argument form.
 <p>For a scalar signature, the <a href="../../proofs/lean/ViveProofs/Wire/Arguments.lean">binding theorem</a> characterizes exactly which decoded JSON arrays the driver accepts. The <a href="../../proofs/lean/ViveProofs/Wire/Diagnostics.lean">rejection theorem</a> places every invalid input at the declaration site with code <code>S_INPUT</code>. When a successful observation carries the word of a parameter of the same type, the <a href="../../proofs/lean/ViveProofs/Wire.lean">result theorem</a> recovers the original JSON value.</p>
 <h4 id="inspect-a-packages-public-callables">Inspect a package's public callables</h4>
 <p><a id="s-tool-002"></a>
-<strong>S-TOOL-002 - Checked package signatures.</strong> From the repository root, run <code>./vive package signature ROOT [--entry MODULE.MEMBER]</code> on a source package directory or its root <code>.vpkg</code> archive. The report describes public logical Surface functions in that package, including required numeric schemes. The query MUST admit the package and decode every logical module before selecting entries. Each map key must match its module's canonical origin. Missing or malformed <a href="#s-infer-005">required definitions</a> invalidate even a query for a different member. Dependency and cache checks apply to both forms of input.</p>
+<strong>S-TOOL-002 - Checked package signatures.</strong> From the repository root, run <code>./vive package signature ROOT [--entry MODULE.MEMBER]</code> on a source package directory or its root <code>.vpkg</code> archive. The report describes public logical Surface functions, required numeric schemes and public procedures with an admitted frame in that package. Use the module-qualified name, or the procedure name in a package without logical modules. The query MUST admit the package and decode every logical module before selecting entries. Each map key must match its module's canonical origin. Missing or malformed <a href="#s-infer-005">required definitions</a> invalidate even a query for a different member. Dependency and cache checks apply to both forms of input.</p>
 <p><code>templates</code> describes the root package's published declarations in the same
 form as the file query. Use an unqualified template name to select it. This
 lookup uses the stored declaration and its original source location.
@@ -7636,16 +7636,20 @@ lookup uses the stored declaration and its original source location.
 <td><code>S_VISIBILITY</code></td>
 </tr>
 <tr>
-<td>Unknown name or unqualified procedure name</td>
+<td>Unknown name or missing module qualifier</td>
 <td><code>S_SIGNATURE</code></td>
 </tr>
 <tr>
-<td>Physical Core export without a logical member</td>
-<td><code>S_UNSUPPORTED</code>. Use the source signature query for the procedure.</td>
+<td>Public Core procedure with its checked header</td>
+<td>A frame row with the original location, entry, exits and example calls</td>
+</tr>
+<tr>
+<td>Physical export in a logical-only projection without its checked header</td>
+<td><code>S_UNSUPPORTED</code></td>
 </tr>
 </tbody>
 </table></div>
-<p><a href="../../core/Vive/Surface/Package/Signature.lean">Signature projection</a> · <a href="../tests/queries/package-signatures/DESIGN.md">Design</a> · <a href="../tests/queries/package-signatures/EXPECTED.json">Expected reports</a> · <a href="../tests/queries/package-signatures/EFFECTS.md">Effect cases</a> · <a href="../tests/queries/package-signatures/QUALIFIED.md">Recorded checks</a></p>
+<p><a href="../../core/Vive/Compiler/Package/Signature.lean">Package query</a> · <a href="../../core/Vive/Surface/Package/Signature.lean">Logical projection</a> · <a href="../tests/queries/package-signatures/DESIGN.md">Design</a> · <a href="../tests/queries/package-signatures/EXPECTED.json">Expected reports</a> · <a href="../tests/queries/package-signatures/EFFECTS.md">Effect cases</a> · <a href="../tests/queries/package-signatures/QUALIFIED.md">Recorded checks</a></p>
 <p>The <a href="../../proofs/lean/ViveProofs/Signatures.lean">package query theorem</a> identifies every requested public row, its original module and its compact fields. The <a href="../../proofs/lean/ViveProofs/Signatures/DecodeRequired.lean">required-definition proof</a> follows each embedded body through the ordinary parser and numeric checker before selection. For two admitted logical maps with unique names, <a href="../../proofs/lean/ViveProofs/Signatures/Agreement.lean">visible agreement</a> transfers a successful reply when the requested public metadata and visibility agree.</p>
 </section><section class="chapter"><h2 id="compilation-budgets-and-agent-cost">Compilation budgets and agent cost</h2>
 <p><a id="vc-019"></a></p>
