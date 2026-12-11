@@ -441,11 +441,16 @@ escapes in line-based or braced source. For example, write
 `import "my files/rows.vive"` on its own line, or end the same import
 with a semicolon inside a brace module.
 
-A line-based caller can use `import alpha as left` and `import beta as right`
+A line-based caller can use `import alpha` and `import beta as right`
 when both modules export a value function named `value`. The
-calls `left.value(x)?` and `right.value(x)?` select their respective
+calls `alpha.value(x)?` and `right.value(x)?` select their respective
 providers using the lowered signatures. With `import alpha.vive`,
 the caller and files that import it can use `value(x)?` directly.
+
+Without `as`, a module name supplies its last component as the qualifier.
+In line-based source, the three bare names `channel`, `publication` and
+`transaction` select protocols. Use an explicit alias to select a module
+with one of those names.
 
 In a standalone file, `import std.utf8 as u` looks for a local module,
 then the bundled value module and its checked provider. A dotted name

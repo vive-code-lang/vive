@@ -4,6 +4,7 @@ import Vive.Source.PathLiteral
 import Vive.Source.Procedure
 import Vive.Source.Comments
 import Vive.Source.Targets
+import Vive.Std.Manifest
 import Vive.Surface.Frame.CallScope.Index
 
 namespace Vive.Source
@@ -19,7 +20,12 @@ def FileImport.isPath (name : String) := name.endsWith ".vive" || name.contains 
 
 def FileImport.parse? (line : Nat) : List String → Option FileImport
   | ["import",name,"as",alias] => some ⟨name,some alias,line,false⟩
-  | ["import",name] => if FileImport.isPath name then some ⟨name,none,line,false⟩ else none
+  | ["import",name] =>
+    if FileImport.isPath name then some ⟨name,none,line,false⟩ else
+      let parts := name.splitOn "."
+      if !Vive.Std.Library.all.any (·.name == name) && parts.all (Identifier.valid · true) then
+        some ⟨name,some parts.getLast!,line,false⟩
+      else none
   | _ => none
 
 /-- Expand a group to the same paths as individual file imports. -/
@@ -36,8 +42,8 @@ def fileGroup? (r : Rows.Row) : Option (Array FileImport) := do
   match ← (PathLiteral.read (lineTokens r.slice)).toOption with
   | "imports" :: names => FileImport.group? r.number false names
   | "pub" :: "imports" :: names => FileImport.group? r.number true names
-  | ["pub","import",name] => (FileImport.parse? r.number ["import",name]).map fun dep =>
-    #[{dep with public_ := true}]
+  | ["pub","import",name] =>
+    if FileImport.isPath name then some #[⟨name,none,r.number,true⟩] else none
   | _ => none
 
 def FileImport.fromRow (r : Rows.Row) : Option FileImport := do
@@ -106,7 +112,7 @@ def link (names : FileNames) (unit : Module) : Module := Id.run do
   let rename := fun (l : Line) =>
     {l with content := Id.run (Targets.mapInstruction l.content (pure ∘ names.symbol))}
   let declarations := unit.declarations.map fun d => Id.run do
-    if let ["import",_,"as",alias] := d.words then
+    if let some alias := (FileImport.parse? d.header.number d.words).bind (·.alias) then
       return {d with header := {d.header with content := ["import",names.imports[alias]!]}}
     let body := d.body.map rename
     if let some p := d.procedure then
