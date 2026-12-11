@@ -231,6 +231,10 @@ namespace numbers
 static for i in [1, 2]
   fn pick{i}(x:word) -> y:word = x
 fn probe(x:word) -> y:word = pick1(pick2(x)?)?
+namespace
+calls numbers: pick2
+calls alpha: *
+fn last(x:word) -> y:word = pick2(one(x)?)?
 """
     (project / "names.vive").write_text(names)
     col = names.splitlines()[3].index("value")
@@ -243,7 +247,9 @@ fn probe(x:word) -> y:word = pick1(pick2(x)?)?
         ask(5, "documentSymbol", "names", 0, 0),
         ask(6, "definition", "names", 10, first),
         ask(7, "references", "names", 10, first, context={"includeDeclaration": False}),
-        message("shutdown", id=8), message("exit"),
+        ask(8, "definition", "names", 14, names.splitlines()[14].index("pick2")),
+        ask(9, "definition", "names", 14, names.splitlines()[14].index("one(")),
+        message("shutdown", id=10), message("exit"),
     ]
     for values in both_modes(stream):
         declared = {"start": at(2, 3), "end": at(2, 8)}
@@ -255,6 +261,8 @@ fn probe(x:word) -> y:word = pick1(pick2(x)?)?
         assert outline["numbers_pick1"]["range"] == outline["numbers_pick2"]["range"]
         assert values[6]["range"] == {"start": at(9, 5), "end": at(9, 12)}, values[6]
         assert [r["range"]["start"] for r in values[7]] == [at(10, first)], values[7]
+        assert values[8] == values[6], values[8]
+        assert values[9]["range"]["start"] == at(3, 3), values[9]
 
     # A retained shared reference can pass through a range. A loan of
     # a copy must stay distinct from borrowing the original field.

@@ -174,21 +174,36 @@ private def Document.namespaces (doc : Document) : Array (Nat × String) :=
     let qualifier ← (Source.Bodies.namespacePrefix doc.path t.line slice).toOption
     return (t.line,qualifier)
 
-/-- Namespace shorthands are lexical bindings. Like the compiler, offer
-    only names visible through this file's own declarations and imports. -/
-private def Index.namespaceAliases (idx : Index) : Array Binding := Id.run do
+/-- Index a family's possible short spellings. The caller's compiler
+    scope decides which of them an ordinary body can use. -/
+private def Index.family (idx : Index) (qualifier : String) : Array (String × Symbol) :=
+  idx.globals.fold (init := #[]) fun names key s =>
+    if s.kind != .function then names
+    else if let some suffix := key.dropPrefix? qualifier then
+      names.push (key,{s with name := suffix.toString})
+    else names
+
+private def Index.callBindings (idx : Index) : Array Binding := Id.run do
   let mut aliases := #[]
-  let mut stop : Position := ⟨idx.doc.rows.size,0⟩
+  let file : Range := ⟨⟨0,0⟩,⟨idx.doc.rows.size,0⟩⟩
+  let calls := idx.calls
+  -- A wildcard supplies an unambiguous name absent from the current scope.
+  for group in calls.localTargets.prefixes do
+    for (key,s) in idx.family group do
+      if idx.globals.contains s.name then continue
+      let .ok (selected,_) := calls.prefixTarget {} default s.name | continue
+      if selected == key then aliases := aliases.push ⟨s,file⟩
+  let mut stop := file.end
   for (line,qualifier) in idx.doc.namespaces.reverse do
     let start : Position := ⟨line-1,0⟩
     unless qualifier.isEmpty do
-      for (key,s) in idx.globals do
-        let some suffix := key.dropPrefix? qualifier | continue
-        unless s.kind == .function && idx.calls.lexical key do continue
-        let name := suffix.toString
-        if name.startsWith qualifier then continue
-        aliases := aliases.push ⟨{s with name,target := key},⟨start,stop⟩⟩
+      for (key,s) in idx.family qualifier do
+        if !s.name.startsWith qualifier && calls.lexical key then
+          aliases := aliases.push ⟨s,⟨start,stop⟩⟩
     stop := start
+  -- Explicit selections take precedence over a namespace abbreviation.
+  for (name,key) in calls.localTargets.selected do
+    if let some s := idx.globals[key]? then aliases := aliases.push ⟨{s with name},file⟩
   return aliases
 
 def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do
@@ -197,7 +212,7 @@ def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do
     let s ← index.globals[p.sourceName]?
     guard (s.location.any (·.uri == doc.uri))
     return (p,s)
-  let mut idx := {index with locals := index.namespaceAliases ++ index.locals}
+  let mut idx := {index with locals := index.callBindings ++ index.locals}
   let eof := doc.map.utf8PosToLspPos doc.map.source.endPos
   let mut bounds : Range := ⟨eof,eof⟩
   for (p,s) in own.mergeSort (fun a b => b.2.range.start < a.2.range.start) do
