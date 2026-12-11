@@ -34,6 +34,8 @@ import Vive.Core.Optimize.CounterCycles
 import Vive.Core.CallBounds.Plan
 import Vive.Core.CursorBounds
 import Vive.Core.Optimize.Compaction.Close
+import Vive.Core.WordNarrow.Plan
+import Vive.Core.WordDemand
 import Vive.Core.Optimize.Compaction.Vacancy
 
 /-! Render planned workers as C functions, including their loops and tables. -/
