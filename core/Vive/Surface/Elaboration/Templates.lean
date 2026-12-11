@@ -253,10 +253,8 @@ def collect (sources : Array (String × ParsedModule)) (env : TypeEnv)
 def substitute (binder : String) (argument : Ty) (t : Token) : Token :=
   if t.text == binder then {t with text := argument.spelling,role := .numeric} else t
 
-def typeRef (binder : String) (argument : Ty) : TypeRef → TypeRef
-  | .named n => .named (substitute binder argument n)
-  | .result a b => .result (substitute binder argument a) (substitute binder argument b)
-  | t => t
+def typeRef (binder : String) (argument : Ty) (ref : TypeRef) : TypeRef :=
+  ref.mapNamesM (m := Id) (substitute binder argument)
 
 def rewrite (binder : String) (argument : Ty) : NameRewrite := {
   call := fun t => pure (substitute binder argument t)
