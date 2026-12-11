@@ -70,8 +70,8 @@ def Inferred.resolveSites (row : Inferred) : Solve (SiteMap ExprInfo) :=
 def Inferred.resolveBindings (row : Inferred) : Solve (SiteMap Ty) :=
   row.resolveMap row.bindings id (fun _ ty => ty)
 
-def resolveParameter (p : Token × Var × ParamMode) : Solve (String × Ty) := do
-  let ty ← known p.1.toSite p.2.1 "unresolved private parameter contract; add an annotation"
+def resolveParameter (p : InputSlot) : Solve (String × Ty) := do
+  let ty ← Contract.readInput p.1 p.2.1
   return (p.1.text,ty)
 
 def finish (row : Inferred) : Solve CheckedFunction := do

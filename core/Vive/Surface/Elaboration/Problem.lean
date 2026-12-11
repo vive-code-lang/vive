@@ -15,8 +15,11 @@ structure Local where
   observation : Bool := false
   deriving Inhabited
 
+abbrev InputSlot := Token × Var × ParamMode
+abbrev FormalParams := Array InputSlot
+
 structure Signature where
-  params : Array (Token × Var × ParamMode)
+  params : FormalParams
   /-- One monomorphic identity shared by the body and all callers. -/
   result : Var
   deriving Inhabited

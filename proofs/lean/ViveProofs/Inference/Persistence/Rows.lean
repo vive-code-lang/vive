@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.Bodies
 import Vive.Surface.Elaboration.PrivateInputs
+import ViveProofs.Effects.Generation.Headers
 import ViveProofs.Inference.Persistence.Contract
 import ViveProofs.Inference.Persistence.Statements
 
@@ -16,9 +17,8 @@ open Unification
 open ViveProofs.Effects.Generation (Relates)
 open ViveProofs.Parser (Reads reads_bind)
 
-@[infer_steps] theorem checkContract_keeps (w : Work) (f) : Preserving (w.checkContract f) := by
-  unfold Work.checkContract
-  retains_types
+@[infer_steps] theorem checkContract_keeps (w : Work) (f) : Preserving (w.checkContract f) :=
+  Effects.Generation.contract_reads known_keeps w f
 
 @[infer_steps] theorem checkBody_keeps (w : Work) : Preserving w.checkBody := by
   unfold Work.checkBody
