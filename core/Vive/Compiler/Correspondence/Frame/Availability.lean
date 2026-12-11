@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Intervals
 import Vive.Compiler.Correspondence.Lifetimes
 import Vive.Compiler.Correspondence.Phases
 import Vive.Core.Dependents.Closure
@@ -43,7 +44,7 @@ private theorem covers {xs : Phases} (h : ∀ j ∈ targets ins, ¬ (xs.start < 
 
 private abbrev Window (start stop : Nat) (accept : Nat → Instr → Prop)
     (code : Array Instr) (back : Std.HashMap Nat (List Nat)) :=
-  ∀ j ∈ List.range' (start+1) (stop-start), ∀ i ∈ back[j]?.getD [], accept i code[i]!
+  Between start stop fun j => ∀ i ∈ back[j]?.getD [], accept i code[i]!
 
 private theorem window_iff {start stop : Nat} {accept : Nat → Instr → Prop}
     (outside : ∀ i ins, (∀ j ∈ targets ins, ¬ (start < j ∧ j ≤ stop)) → accept i ins) :
@@ -54,9 +55,9 @@ private theorem window_iff {start stop : Nat} {accept : Nat → Instr → Prop}
     rw [←getElem!_pos code i bound]
     by_cases active : ∃ j ∈ targets code[i]!, start < j ∧ j ≤ stop
     · obtain ⟨j,target,lo,hi⟩ := active
-      exact h j (List.mem_range'_1.mpr (by omega)) i (incoming_iff.mpr ⟨bound,target⟩)
+      exact h j lo hi i (incoming_iff.mpr ⟨bound,target⟩)
     · exact outside i _ fun j target inside => active ⟨j,target,inside⟩
-  · intro h j _ i edge
+  · intro h j _ _ i edge
     have bound := (incoming_iff.mp edge).1
     rw [getElem!_pos code i bound]
     exact h (Array.getElem?_eq_getElem bound)
